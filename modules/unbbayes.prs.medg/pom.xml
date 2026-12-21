@@ -4,7 +4,7 @@
 	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes.prs.medg</artifactId>
 	<name>Multi-Entity Decision Graph</name>
-	<version>0.0.6-SNAPSHOT</version>
+	<version>0.1.0</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
@@ -85,6 +85,9 @@
 		<url>http://www.gmu.edu</url>
 	</organization>
 	<properties>
+		<!-- The released core this plug-in is pinned to (versioning.md section 8; plugins-p2, #2370). A property, so
+		     set_versions.py, which moves every literal core version to the core's own SNAPSHOT, leaves the pin alone. -->
+		<unbbayes.core.release>4.49.0</unbbayes.core.release>
 		<!-- Felix 2.0 (embedded Protégé 4.1, which loads PR-OWL 2 files) needs these on Java 9+, as the core
 			jar's manifest gives them to users (#585); surefire passes argLine to the forked test JVM (#681). -->
 		<argLine>--add-opens java.base/java.security=ALL-UNNAMED --add-opens java.base/java.net=ALL-UNNAMED</argLine>
@@ -140,20 +143,20 @@
 <!-- 			<dependency> -->
 <!-- 				<groupId>org.unbbayes</groupId> -->
 <!-- 				<artifactId>unbbayes.prs.mebn</artifactId> -->
-<!-- 				<version>1.20.20</version> -->
+<!-- 				<version>1.21.0</version> -->
 <!-- 				<optional>false</optional> -->
 <!-- 			</dependency> -->
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes.gui.mebn.ontology.protege</artifactId>
-				<version>1.2.13</version>
+				<version>1.2.14</version>
 				<optional>false</optional>
 			</dependency>
 			<!-- The core is "provided" in unbbayes.gui.mebn.ontology.protege, so it is not inherited (#156) -->
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.49.0-SNAPSHOT</version>
+				<version>${unbbayes.core.release}</version>
 				<scope>provided</scope>
 			</dependency>
 			<!-- TutorialPage, for MedgPageTest (#681, #443) -->
@@ -241,4 +244,52 @@
 		<url>https://github.com/UnBBayes/unbbayes</url>
 		<tag>HEAD</tag>
 	</scm>
+	<!--
+		Release build (plugins-p2, #2370; versioning.md section 8, as PRM (RU) and MEBN in p1, #1504): a final MEDG release
+		has no SNAPSHOT in its own version or in any dependency, so it is built on the released core 4.49.0. Run:
+		mvn -Prelease verify. One exception (#1642, #2050): the core's tests jar is not on Maven Central, so the tests take
+		it from the reactor's core, at test scope only.
+	-->
+	<profiles>
+		<profile>
+			<id>release</id>
+			<properties>
+				<release.allowSnapshots>false</release.allowSnapshots>
+			</properties>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-enforcer-plugin</artifactId>
+						<version>3.7.0</version>
+						<executions>
+							<execution>
+								<id>released-dependencies-only</id>
+								<phase>validate</phase>
+								<goals>
+									<goal>enforce</goal>
+								</goals>
+								<configuration>
+									<skip>${release.allowSnapshots}</skip>
+									<rules>
+										<requireReleaseVersion>
+											<message>A final release cannot have a SNAPSHOT version (versioning.md section 8).</message>
+										</requireReleaseVersion>
+										<requireReleaseDeps>
+											<message>A final MEDG release cannot depend on a SNAPSHOT, the core included (versioning.md section 8).</message>
+											<onlyWhenRelease>false</onlyWhenRelease>
+											<excludes>
+												<exclude>org.unbbayes:unbbayes:*:test-jar:test</exclude>
+											</excludes>
+										</requireReleaseDeps>
+									</rules>
+									<fail>true</fail>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 </project>

@@ -10,7 +10,7 @@
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this 
 		is included as library -->
-	<version>0.2.0-SNAPSHOT</version>
+	<version>0.2.0</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<packaging>pom</packaging>
 
@@ -91,6 +91,9 @@
 
 
 	<properties>
+		<!-- The released core this plug-in is pinned to (versioning.md section 8; plugins-p2, #2370). A property, so
+		     set_versions.py, which moves every literal core version to the core's own SNAPSHOT, leaves the pin alone. -->
+		<unbbayes.core.release>4.49.0</unbbayes.core.release>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<java.version>11</java.version>
 
@@ -123,7 +126,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.49.0-SNAPSHOT</version>
+			<version>${unbbayes.core.release}</version>
 			<scope>compile</scope>
 			<exclusions>
 				<!-- Do not load old log4j -->
@@ -160,6 +163,13 @@
 
 		<!-- Logging (#1735): the core brings SLF4J, the log4j-1.2-api bridge and log4j-core. The plug-in ZIP still ships SLF4J,
 		     Log4j 2 and this binding in lib/, because the released core 4.49.0 has none of them (#2334, plugin/dist.xml). -->
+		<!-- SBN's classes log through SLF4J. On main the core brings slf4j-api; the released core 4.49.0 does not (its pom has
+		     only log4j 1.2), so it is declared here, at the version the plug-in ZIP ships in lib/ (#2334; plugins-p2, #2370). -->
+		<dependency>
+			<groupId>org.slf4j</groupId>
+			<artifactId>slf4j-api</artifactId>
+			<version>2.0.17</version>
+		</dependency>
 		<dependency>
 			<groupId>org.apache.logging.log4j</groupId>
 			<artifactId>log4j-slf4j2-impl</artifactId>
@@ -198,4 +208,52 @@
 		<url>https://github.com/UnBBayes/unbbayes</url>
 		<tag>HEAD</tag>
 	</scm>
+	<!--
+		Release build (plugins-p2, #2370; versioning.md section 8, as PRM (RU) and MEBN in p1, #1504): a final SBN release
+		has no SNAPSHOT in its own version or in any dependency, so it is built on the released core 4.49.0. Run:
+		mvn -Prelease verify. One exception (#1642, #2050): the core's tests jar is not on Maven Central, so the tests take
+		it from the reactor's core, at test scope only.
+	-->
+	<profiles>
+		<profile>
+			<id>release</id>
+			<properties>
+				<release.allowSnapshots>false</release.allowSnapshots>
+			</properties>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-enforcer-plugin</artifactId>
+						<version>3.7.0</version>
+						<executions>
+							<execution>
+								<id>released-dependencies-only</id>
+								<phase>validate</phase>
+								<goals>
+									<goal>enforce</goal>
+								</goals>
+								<configuration>
+									<skip>${release.allowSnapshots}</skip>
+									<rules>
+										<requireReleaseVersion>
+											<message>A final release cannot have a SNAPSHOT version (versioning.md section 8).</message>
+										</requireReleaseVersion>
+										<requireReleaseDeps>
+											<message>A final SBN release cannot depend on a SNAPSHOT, the core included (versioning.md section 8).</message>
+											<onlyWhenRelease>false</onlyWhenRelease>
+											<excludes>
+												<exclude>org.unbbayes:unbbayes:*:test-jar:test</exclude>
+											</excludes>
+										</requireReleaseDeps>
+									</rules>
+									<fail>true</fail>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 </project>
