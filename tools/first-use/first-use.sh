@@ -11,7 +11,7 @@
 #   <try-it>     the folder with the core and plug-in ZIPs and SHA256SUMS.txt
 #   <scratch>    where the installs are made (removed and recreated)
 #   <kit>        where logs and screenshots go (the release's report folder)
-# Rows: core (Asia), learning (Chest_Clinic: learned arcs and probabilities), prm-ru (schema only, see below),
+# Rows: core (Asia), prm (classic PRM, BloodType_AUX: George Washington's blood type), learning (Chest_Clinic: learned arcs and probabilities), prm-ru (schema only, see below),
 # prowl2-protege (VehicleIdentification: the SSBN's probabilities).
 # The GUI rules apply: window-placement agent, apple.awt.UIElement, printAll, no mouse or keyboard control.
 set -o pipefail
@@ -53,6 +53,7 @@ run() { # name, scenario, example (relative to the install), has-known-answers (
 }
 run core FirstNetworkTutorial "examples/bn/net/asia.net" no
 run learning LearningTutorial "plugins/unbbayes.learning-*/examples/Chest_Clinic.txt" yes 'unbbayes.learning-*-dist.zip'
+run prm PrmTutorial "plugins/unbbayes.prs.prm-*/examples/BloodType_AUX.sql" yes 'unbbayes.prs.prm-*-dist.zip'
 run prm-ru PrmRuTutorial "plugins/unbbayes.prs.prm2-*/examples/bloodType/BloodType.db" no 'unbbayes.prs.prm2-*-dist.zip'
 run prowl2-protege Prowl2ProtegeTutorial "plugins/unbbayes.gui.mebn.ontology.protege-*/examples/VehicleIdentification/VehicleIdentification.ubf" yes 'unbbayes.prs.mebn-*-dist.zip' 'unbbayes.gui.mebn.ontology.protege-*-dist.zip'
 echo; echo "== done $(date -u +%FT%TZ): $([ $FAILED = 0 ] && echo PASS || echo FAIL)"
