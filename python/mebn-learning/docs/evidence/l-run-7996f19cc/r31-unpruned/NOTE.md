@@ -1,0 +1,3 @@
+R31 fallback (research lead, 2026-12-21): the three queries on which the old pruner timed out at 120 s, count (hub) form, same commit 7996f19cc and classes as l-run-7996f19cc, -Xmx19g under heavyrun --max-gb 20, pruned (Bayes-ball) vs `-Dh9.pruner=off`.
+All six runs fit (peak footprint at most 0.28 GB). Largest clique pruned/unpruned: h9-09:case-05:4 24/124,416 cells; h9-09:case-08:0 12/746,496; h9-09:case-08:4 12/1,119,744.
+Largest posterior difference pruned vs unpruned: 5.96e-08, 8.94e-08, 1.19e-07 (bar 1e-6). Against the learner: pruned 6.7e-08, 1.3e-07, 2.5e-08; unpruned 1.3e-07, 7.0e-08, 9.4e-08.

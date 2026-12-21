@@ -1,0 +1,1 @@
+H9F {"triangulation":{"chosen_largest_clique_cells":24,"safety_net_fired":false,"restarts_run":0,"first_largest_clique_cells":24,"chosen_restart":-1},"vs_learner":6.731802248971519E-8,"seconds":0.985,"marginals":[0.9578393697738647,0.04216056317090988],"form":"hub","pruner":"bayes-ball","kind":"descendant","largest_clique_cells":24,"key":"h9-09:case-05:4"}

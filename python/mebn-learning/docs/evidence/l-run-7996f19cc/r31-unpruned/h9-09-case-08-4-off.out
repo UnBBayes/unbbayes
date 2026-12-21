@@ -1,0 +1,1 @@
+H9F {"triangulation":{"chosen_largest_clique_cells":1119744,"safety_net_fired":false,"restarts_run":40,"first_largest_clique_cells":1119744,"chosen_restart":-1},"vs_learner":9.405737799728087E-8,"seconds":1.191,"marginals":[0.9645892977714539,0.0354107990860939],"form":"hub","pruner":"off","kind":"descendant","largest_clique_cells":1119744,"key":"h9-09:case-08:4"}
