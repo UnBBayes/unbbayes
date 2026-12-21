@@ -11,6 +11,7 @@
 # Add a plug-in here in the PR that gives it its release profile (one issue per plug-in, split from #1481).
 modules/unbbayes.metaphor
 modules/unbbayes.prs.bn.inference.extension.NoisyMax
-modules/unbbayes.prs.bn.incrementalJT
+# modules/unbbayes.prs.bn.incrementalJT: not in plugins-p2 (still 1.0.5-SNAPSHOT); check-tag.sh refuses a snapshot on the list,
+# so the p2 tag publishes without it. Main's list keeps it (release/plugins-4.49.0-p2 only, #2370).
 modules/unbbayes.prs.msbn
 modules/unbbayes.prs.prm
