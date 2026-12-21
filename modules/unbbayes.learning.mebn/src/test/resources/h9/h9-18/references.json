@@ -1,10 +1,10 @@
 {
  "training_world": {
-  "relation_rows_checked": 88,
+  "relation_rows_checked": 13200,
   "references_left_out": 0
  },
  "all_worlds": {
-  "relation_rows_checked": 968,
+  "relation_rows_checked": 13640,
   "references_left_out": 0
  }
 }
