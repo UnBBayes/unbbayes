@@ -1366,6 +1366,10 @@ public class PNEditionPane extends JPanel {
 			// this.setBtnAddPluginButton(new
 			// SplitToggleButton(btnAddContinuousNode, SwingConstants.SOUTH));
 			this.setBtnAddPluginButton(new SplitToggleButton());
+			// the split button shows no text: a screen reader reads these (#1853)
+			this.getBtnAddPluginButton().setToolTipText(resource.getString("pluginNodeToolTip"));
+			this.getBtnAddPluginButton().getMainButton().setToolTipText(resource.getString("pluginNodeToolTip"));
+			this.getBtnAddPluginButton().getDropDownButton().setToolTipText(resource.getString("pluginNodeMenuToolTip"));
 			this.getBtnAddPluginButton().setMenu(
 					this.buildAddPluginSplitButtonMenu());
 
