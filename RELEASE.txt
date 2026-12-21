@@ -432,4 +432,5 @@ Number	Request ID	Summary
 27	1907947	We can't manipulate 2 MTheories at the same time 
 28	1907897	Update GUI when loading PowerLoom findings 
 29	1907290	Problems when pre-existing OV is resident's argument 
+30	1854		Help > About: the Collaborators list and the licence text use the theme's text colour and font, so they are readable in the dark theme (contrast at least 4.5:1, WCAG AA); before, the list was dark blue on dark grey
 
