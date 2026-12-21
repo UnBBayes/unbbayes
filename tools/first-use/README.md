@@ -23,4 +23,4 @@ tools/first-use/first-use.sh <repo> <try-it folder> <scratch> <kit folder>
 python3 -m unittest discover tools/checks -p test_known_answers.py   # the checker's own tests
 ```
 
-Run it with the window-placement agent (the script sets it); heavy runs go through `heavyrun`.
+Run it with `WINDOW_PLACEMENT_JAR` set to the window-placement agent (the script adds it to every Java it starts); heavy runs go through `heavyrun`.

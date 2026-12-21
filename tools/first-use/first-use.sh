@@ -13,11 +13,13 @@
 #   <kit>        where logs and screenshots go (the release's report folder)
 # Rows: core (Asia), prm (classic PRM, BloodType_AUX: George Washington's blood type), learning (Chest_Clinic: learned arcs and probabilities), prm-ru (schema only, see below),
 # prowl2-protege (VehicleIdentification: the SSBN's probabilities).
-# The GUI rules apply: window-placement agent, apple.awt.UIElement, printAll, no mouse or keyboard control.
+# The GUI rules apply: window-placement agent (WINDOW_PLACEMENT_JAR), apple.awt.UIElement, printAll, no mouse or
+# keyboard control.
 set -o pipefail
 REPO="${1:?repo}"; TRY="${2:?try-it folder}"; S="${3:?scratch}"; KIT="${4:?kit folder}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-GUI="-javaagent:/Users/rommelnc/Developer/unbbayes/dev-display/window-placement.jar -Dapple.awt.UIElement=true"
+AGENT="${WINDOW_PLACEMENT_JAR:?set WINDOW_PLACEMENT_JAR to the window-placement agent (it moves every window to the top monitor)}"
+GUI="-javaagent:$AGENT -Dapple.awt.UIElement=true"
 CORE="$(ls "$TRY"/unbbayes-*-dist.zip | head -1)"
 FAILED=0
 echo "== $(date -u +%FT%TZ) first use, $(java -version 2>&1 | head -1)"
