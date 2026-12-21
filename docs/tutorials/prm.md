@@ -132,9 +132,11 @@ To see one:
    ![File > New... with BN and PRM - RU and their icons](../assets/tutorials/prm-ru/light/00-menu.png#only-light)
    ![File > New... with BN and PRM - RU and their icons](../assets/tutorials/prm-ru/dark/00-menu.png#only-dark)
 
-2. In **New data source**, replace the URL by
+2. In **New data source**, replace the whole URL by
    `jdbc:derby:plugins/unbbayes.prs.prm2-<version>/examples/bloodType/BloodType.db` (if you started UnBBayes
-   from another folder, write the full path after `jdbc:derby:`) and click **OK**.
+   from another folder, write the full path after `jdbc:derby:`) and click **OK**. The field starts with the shape
+   of a MySQL URL whose `user=` and `password=` are empty: fill them in only for a database server of your own.
+   BloodType is an embedded Derby database and needs neither.
 
 ![The New data source dialog with the JDBC URL of the BloodType example](../assets/tutorials/prm-ru/light/06-ru-source.png#only-light)
 ![The New data source dialog with the JDBC URL of the BloodType example](../assets/tutorials/prm-ru/dark/06-ru-source.png#only-dark)

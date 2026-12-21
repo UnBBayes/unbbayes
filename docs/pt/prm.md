@@ -136,9 +136,11 @@ servidor. Para ver um:
    ![Arquivo > Novo... com BN e PRM - RU e seus ícones](../assets/tutorials/prm-ru-pt/light/00-menu.png#only-light)
    ![Arquivo > Novo... com BN e PRM - RU e seus ícones](../assets/tutorials/prm-ru-pt/dark/00-menu.png#only-dark)
 
-2. Em **Nova fonte de dados** (*New data source*), troque a URL por
+2. Em **Nova fonte de dados** (*New data source*), troque a URL inteira por
    `jdbc:derby:plugins/unbbayes.prs.prm2-<versão>/examples/bloodType/BloodType.db` (se você abriu o UnBBayes
-   a partir de outra pasta, escreva o caminho completo depois de `jdbc:derby:`) e clique em **OK**.
+   a partir de outra pasta, escreva o caminho completo depois de `jdbc:derby:`) e clique em **OK**. O campo começa
+   com o formato de uma URL MySQL com `user=` e `password=` vazios: preencha-os só para um servidor de banco de
+   dados seu. O BloodType é um banco Derby embutido e não precisa de nenhum dos dois.
 
 ![A caixa Nova fonte de dados com a URL JDBC do exemplo BloodType](../assets/tutorials/prm-ru-pt/light/06-ru-source.png#only-light)
 ![A caixa Nova fonte de dados com a URL JDBC do exemplo BloodType](../assets/tutorials/prm-ru-pt/dark/06-ru-source.png#only-dark)
