@@ -75,7 +75,7 @@ public final class H9Query {
 		for (int i = 0; i < expected.length(); i++) {
 			worst = Math.max(worst, Math.abs(expected.getDouble(i) - r.marginals[i]));
 		}
-		return new JSONObject().put("key", key(theoryName, caseName, index)).put("kind", kind(p.query)).put("attr", p.attr)
+		return withDouble(new JSONObject(), r.doubleMarginals, r.doubleError, expected).put("key", key(theoryName, caseName, index)).put("kind", kind(p.query)).put("attr", p.attr)
 				.put("entity", p.query.getString("entity")).put("difference", worst).put("seconds", (System.currentTimeMillis() - start) / 1000.0)
 				.put("largest_clique_cells", r.largestCliqueCells).put("total_clique_cells", r.totalCliqueCells).put("hub_count_nodes", RoundTrip.lastHubCountNodes).put("hub_count_families", new JSONArray(RoundTrip.lastHubFamilies))
 				.put("triangulation", RoundTrip.lastTriangulation == null ? JSONObject.NULL : RoundTrip.lastTriangulation);
@@ -89,6 +89,25 @@ public final class H9Query {
 		/** {@code out_of_memory}: the form did not fit; {@code not_built}: the build or the inference threw, which is not a size question (R34). */
 		String errorKind;
 		double seconds;
+		/** R43: the posterior in double precision (a record beside {@link #marginals}), or why there is none. */
+		double[] doubleMarginals;
+		String doubleError;
+	}
+
+	/**
+	 * R43: the double-precision record of a posterior, next to the float32 one: {@code double_vs_learner} (its worst difference to the learner's
+	 * expected values), {@code double_marginals}, and {@code double_error} when it could not be computed (then the first two are null). Never read
+	 * as a verdict: the float32 difference is the one the run is judged on.
+	 */
+	static JSONObject withDouble(JSONObject out, double[] doubleMarginals, String doubleError, JSONArray expected) {
+		if (doubleMarginals == null) {
+			return out.put("double_vs_learner", JSONObject.NULL).put("double_marginals", JSONObject.NULL).put("double_error", doubleError == null ? "not computed" : doubleError);
+		}
+		double worst = 0;
+		for (int i = 0; i < expected.length(); i++) {
+			worst = Math.max(worst, Math.abs(expected.getDouble(i) - doubleMarginals[i]));
+		}
+		return out.put("double_vs_learner", worst).put("double_marginals", new JSONArray(doubleMarginals)).put("double_error", JSONObject.NULL);
 	}
 
 	private static Form answer(File h9dir, String theoryName, String caseName, int index, boolean hubCounts) throws Exception {
@@ -106,6 +125,8 @@ public final class H9Query {
 			p = prepare(read(new File(dir, "theory.json")), theoryName, read(new File(dir, caseName.endsWith(".json") ? caseName : caseName + ".json")), index);
 			RoundTrip.Result r = RoundTrip.query(p.mebn, p.exporter, p.attr, p.query.getString("entity"));
 			f.marginals = r.marginals;
+			f.doubleMarginals = r.doubleMarginals;
+			f.doubleError = r.doubleError;
 			f.cells = r.largestCliqueCells;
 		} catch (OutOfMemoryError e) {
 			f.error = "OutOfMemoryError";
@@ -157,7 +178,7 @@ public final class H9Query {
 		for (int i = 0; i < expected.length(); i++) {
 			worst = Math.max(worst, Math.abs(expected.getDouble(i) - f.marginals[i]));
 		}
-		return out.put("vs_learner", worst).put("marginals", new JSONArray(f.marginals));
+		return withDouble(out, f.doubleMarginals, f.doubleError, expected).put("vs_learner", worst).put("marginals", new JSONArray(f.marginals));
 	}
 
 	/** The largest clique of one query, triangulated before inference (no tables, no propagation). */

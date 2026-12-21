@@ -196,6 +196,8 @@ def classify(
         hub_count_nodes=data.get("hub_count_nodes"),
         hub_count_families=data.get("hub_count_families"),
         safety_net_fired=bool(tri.get("safety_net_fired")),
+        double_vs_learner=data.get("double_vs_learner"),
+        double_error=data.get("double_error"),
     )
     footprint = row["peak_footprint_gb"]
     if row["safety_net_fired"]:
@@ -208,6 +210,60 @@ def classify(
     else:
         row["status"] = "ok"
     return row
+
+
+def double_record(rows: list[dict], float_key: str, double_key: str, error_key: str | None = None) -> dict:
+    """R43: the double-precision record next to the float32 one, for the rows that have a float32 difference.
+
+    ``worst_double_vs_learner``: the largest double difference to the learner's posterior. ``float_above_bar_double_within``: the queries whose float32
+    posterior is past the bar and whose double posterior is within it (their own row: they are still above the bar as measured, the double posterior
+    is a record beside the float32 one, never a replacement; a miss is never excused by it). ``not_computed``: every query with a float32 posterior and no
+    double one, with the reason (never silently dropped, and ``null`` never excuses a miss).
+    """
+    measured = [r for r in rows if r.get(float_key) is not None]
+    with_double = [r for r in measured if r.get(double_key) is not None]
+    return {
+        "queries_with_a_float32_posterior": len(measured),
+        "queries_with_a_double_posterior": len(with_double),
+        "worst_double_vs_learner": max((r[double_key] for r in with_double), default=None),
+        "float_above_bar_double_within": [r["key"] for r in with_double if r[float_key] > BAR and r[double_key] <= BAR],
+        "float_above_bar_double_above": [r["key"] for r in with_double if r[float_key] > BAR and r[double_key] > BAR],
+        "not_computed": [
+            {"key": r["key"], "reason": r.get(error_key or "double_error") or "not computed"}
+            for r in measured
+            if r.get(double_key) is None
+        ],
+    }
+
+
+def render_double_record(rec: dict, label: str = "") -> list[str]:
+    nc = rec["not_computed"]
+    return [
+        f"## Double-precision record{label} (R43)",
+        "",
+        (
+            "The same posterior summed out in double precision on the engine's own junction tree (`DoublePass`, no change to the core), a record "
+            "beside the float32 posterior, never a replacement: the bar is judged on the float32 one."
+        ),
+        "",
+        f"- queries with a float32 posterior: {rec['queries_with_a_float32_posterior']}; with a double one: {rec['queries_with_a_double_posterior']}",
+        f"- worst double-vs-learner difference: {rec['worst_double_vs_learner']}",
+        f"- float32 above the bar and double within it (own row): {len(rec['float_above_bar_double_within'])}"
+        + (
+            ": " + ", ".join(f"`{k}`" for k in rec["float_above_bar_double_within"])
+            if rec["float_above_bar_double_within"]
+            else ""
+        ),
+        f"- float32 above the bar and double above it: {len(rec['float_above_bar_double_above'])}"
+        + (
+            ": " + ", ".join(f"`{k}`" for k in rec["float_above_bar_double_above"])
+            if rec["float_above_bar_double_above"]
+            else ""
+        ),
+        f"- not computed (null, with the reason; null never excuses a miss): {len(nc)}"
+        + ("".join(f"\n  - `{u['key']}`: {u['reason']}" for u in nc) if nc else ""),
+        "",
+    ]
 
 
 def _cells(v) -> str:
@@ -261,6 +317,7 @@ def render(rows: list[dict], xmx: str, limit_gb: float) -> str:
                 f"largest clique {_cells(size)} cells."
             )
         out.append("")
+    out += render_double_record(double_record(rows, "difference", "double_vs_learner"))
     return "\n".join(out)
 
 
@@ -585,7 +642,17 @@ def run_all(
         )
         out.mkdir(parents=True, exist_ok=True)
         (out / "h9-memory.json").write_text(
-            json.dumps({"xmx": xmx, "limit_gb": limit_gb, "engine": engine, "queries": rows}, indent=1) + "\n"
+            json.dumps(
+                {
+                    "xmx": xmx,
+                    "limit_gb": limit_gb,
+                    "engine": engine,
+                    "double_record": double_record(rows, "difference", "double_vs_learner"),
+                    "queries": rows,
+                },
+                indent=1,
+            )
+            + "\n"
         )
         (out / "h9-memory.md").write_text(
             render(rows, xmx, limit_gb)
@@ -641,7 +708,7 @@ def classify_compare(key: str, hub: dict, direct: dict) -> dict:
         row[f"{name}_largest_clique_cells"] = f.get("largest_clique_cells")
         row[f"{name}_peak_footprint_gb"] = f.get("peak_footprint_gb")
         row[f"{name}_seconds"] = f.get("seconds")
-        for k in ("vs_learner", "error", "error_kind"):
+        for k in ("vs_learner", "error", "error_kind", "double_vs_learner", "double_error"):
             if k in f:
                 row[f"{name}_{k}"] = f[k]
     row["pruner"] = hub.get("pruner") or direct.get("pruner")
@@ -728,6 +795,10 @@ def compare_summary(rows: list[dict]) -> dict:
             if r.get("r33_direct_only")
         ],
         "not_built": listed("not_built", "reason"),
+        "double_record": {
+            "hub": double_record(rows, "hub_vs_learner", "hub_double_vs_learner", "hub_double_error"),
+            "direct": double_record(rows, "direct_vs_learner", "direct_double_vs_learner", "direct_double_error"),
+        },
     }
 
 
@@ -766,6 +837,8 @@ def render_compare(rows: list[dict], summary: dict) -> str:
         "",
         *lines(summary["not_built"]),
         "",
+        *render_double_record(summary["double_record"]["hub"], ", hub form"),
+        *render_double_record(summary["double_record"]["direct"], ", direct form"),
     ]
     return "\n".join(out)
 
