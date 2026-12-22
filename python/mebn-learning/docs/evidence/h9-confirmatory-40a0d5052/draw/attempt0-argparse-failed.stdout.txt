@@ -1,0 +1,5 @@
+usage: h9.py [-h] [--seeds [SEEDS ...]] [--cap [CAP]] [--classpath CLASSPATH]
+             [--java JAVA] [--allow-old-core]
+             out
+h9.py: error: argument --seeds: invalid int value: '3.8511e+09'
+heavyrun: H9 part 6 draw OUT1: exit 2; peak total 0.05 GB, peak of one process 0.05 GB (1 processes at most), 3 s, cap 20.0 GB, jobs limit 4
