@@ -379,21 +379,6 @@ jobs:
       # many module tests call Debug.setDebug(true); they printed 1.2 million "[DEBUG]" lines per run.
       # The tests keep their assertions and only stop printing (unbbayes.util.Debug).
       UNBBAYES_DEBUG_OFF: 'true'
-    # PRM.ru's PrmCompilerTest and PathFinderTest read the MySQL databases MDA and
-    # PathTesting (root, password "fds"). MySQL 8.4 LTS: the module's Connector/J
-    # talks to MySQL 8.0 and later (#322; the 5.1 driver needed 5.7, issue #500).
-    services:
-      mysql:
-        # The official image from its mirror on Amazon ECR Public, not Docker Hub, pinned by digest (#2257):
-        # a Docker Hub outage must not turn required checks red. Update the digest in the PR that bumps the tag.
-        image: public.ecr.aws/docker/library/mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
-        env:
-          MYSQL_ROOT_PASSWORD: fds
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -pfds"
-          --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -404,6 +389,27 @@ jobs:
           java-version: '21'
           scope: modules
           central-mirror: 'true'
+
+      # PRM.ru's PrmCompilerTest and PathFinderTest (shard `rest` only) read the MySQL databases MDA and PathTesting
+      # (root, password "fds"). MySQL 8.4 LTS: the module's Connector/J talks to MySQL 8.0 and later (#322; the 5.1
+      # driver needed 5.7, issue #500). A step, not a `services:` container, so only the one shard that needs it pulls
+      # the image (every shard pulled it, and ECR Public's anonymous limit turned PRs red, #2501). The official image
+      # from its mirror on Amazon ECR Public, not Docker Hub, pinned by digest (#2257); pull-image.sh falls back to
+      # other registries serving the same digest. Update the digest in the PR that bumps the tag.
+      - name: Start MySQL for PRM.ru
+        if: matrix.shard == 'rest'
+        run: |
+          image=$(tools/ci/pull-image.sh public.ecr.aws/docker/library/mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac)
+          docker run -d --name mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=fds \
+            --health-cmd "mysqladmin ping -h 127.0.0.1 -pfds" --health-interval 5s --health-timeout 5s --health-retries 20 \
+            "$image"
+          for i in $(seq 1 40); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' mysql)" = healthy ] && exit 0
+            sleep 3
+          done
+          docker logs mysql | tail -20
+          echo "MySQL did not become healthy" >&2
+          exit 1
 
       - name: Load the PRM.ru test databases
         if: matrix.shard == 'rest'
