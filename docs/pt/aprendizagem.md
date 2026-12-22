@@ -41,8 +41,8 @@ Abra o UnBBayes de novo: o menu **Ferramentas** (*Tools*) passa a ter **Aprendiz
   ([#1806](https://github.com/UnBBayes/unbbayes/issues/1806)): ficam nítidos em qualquer escala da tela e seguem
   o tema claro ou escuro, como os ícones do próprio UnBBayes.
 
-![O menu Ferramentas com Aprendizagem, TAN, BAN e Virtual Evidence Learning, cada um com o seu ícone](../assets/tutorials/learning-menu-pt/light/tools-menu.png#only-light)
-![O menu Ferramentas com Aprendizagem, TAN, BAN e Virtual Evidence Learning, cada um com o seu ícone](../assets/tutorials/learning-menu-pt/dark/tools-menu.png#only-dark)
+![O menu Ferramentas com os quatro itens da aprendizagem, Virtual Evidence Learning, BAN, TAN e Aprendizagem, cada um com o seu ícone](../assets/tutorials/learning-menu-pt/light/tools-menu.png#only-light)
+![O menu Ferramentas com os quatro itens da aprendizagem, Virtual Evidence Learning, BAN, TAN e Aprendizagem, cada um com o seu ícone](../assets/tutorials/learning-menu-pt/dark/tools-menu.png#only-dark)
 
 ## Os dados
 
@@ -153,6 +153,9 @@ abre larga o bastante para a rede inteira ([#491](https://github.com/UnBBayes/un
 
 ![A janela Edição da Rede de Aprendizagem: os nós aprendidos, todos os arcos com seta, dois deles tracejados, e dois botões na barra](../assets/tutorials/learning-pt/light/04-structure.png#only-light)
 ![A janela Edição da Rede de Aprendizagem: os nós aprendidos, todos os arcos com seta, dois deles tracejados, e dois botões na barra](../assets/tutorials/learning-pt/dark/04-structure.png#only-dark)
+
+O arco Cance → Dispneia passa por trás de XRay: o único arco que chega a XRay ou sai dela é TbOrca → XRay. Arraste
+XRay para baixo para ver o arco sozinho ([#2484](https://github.com/UnBBayes/unbbayes/issues/2484)).
 
 As arestas aprendidas:
 

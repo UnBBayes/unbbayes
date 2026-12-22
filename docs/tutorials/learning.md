@@ -37,8 +37,8 @@ UnBBayes again: the **Tools** menu now has **Learning**, **TAN**, **BAN** and **
   ([#1806](https://github.com/UnBBayes/unbbayes/issues/1806)): they stay sharp at any display scale and follow
   the light or dark theme, as the core's own icons do.
 
-![The Tools menu with Learning, TAN, BAN and Virtual Evidence Learning, each with its icon](../assets/tutorials/learning-menu/light/tools-menu.png#only-light)
-![The Tools menu with Learning, TAN, BAN and Virtual Evidence Learning, each with its icon](../assets/tutorials/learning-menu/dark/tools-menu.png#only-dark)
+![The Tools menu with the four Learning items, Virtual Evidence Learning, BAN, TAN and Learning, each with its icon](../assets/tutorials/learning-menu/light/tools-menu.png#only-light)
+![The Tools menu with the four Learning items, Virtual Evidence Learning, BAN, TAN and Learning, each with its icon](../assets/tutorials/learning-menu/dark/tools-menu.png#only-dark)
 
 ## The data
 
@@ -143,6 +143,9 @@ here with the first toolbar button. Since core 4.50.0 the dialog opens wide enou
 
 ![The Edit the Learned Network dialog: the learned nodes, every arc with an arrow, two of them dashed, and two toolbar buttons](../assets/tutorials/learning/light/04-structure.png#only-light)
 ![The Edit the Learned Network dialog: the learned nodes, every arc with an arrow, two of them dashed, and two toolbar buttons](../assets/tutorials/learning/dark/04-structure.png#only-dark)
+
+The Cance → Dispneia arc passes behind XRay: there is no arc into or out of XRay other than TbOrca → XRay. Drag XRay
+down to see the arc on its own ([#2484](https://github.com/UnBBayes/unbbayes/issues/2484)).
 
 The learned edges:
 
