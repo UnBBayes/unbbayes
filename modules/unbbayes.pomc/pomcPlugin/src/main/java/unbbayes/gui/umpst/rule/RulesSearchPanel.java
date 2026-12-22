@@ -122,7 +122,7 @@ public class RulesSearchPanel extends IUMPSTPanel {
 	public JLabel getLabelRule() {
 		
 		if(labelRule == null){
-			labelRule = new JLabel("Search for a rule: ");
+			labelRule = new JLabel(unbbayes.gui.umpst.resources.UmpstTexts.get("hpSearchRule") + ": ");
 			labelRule.setForeground(Color.white);
 		}
 		
@@ -206,7 +206,7 @@ public class RulesSearchPanel extends IUMPSTPanel {
 	}
 	
 	public void updateTableRules(){
-    	String[] columnNames = {"ID","Rule","",""};
+    	String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttRule"),"",""};
     	
 		Pattern pattern = Pattern.compile(textRule.getText()); 
 		Matcher m; 
@@ -249,7 +249,7 @@ public class RulesSearchPanel extends IUMPSTPanel {
     }
 	
 	   public void returnTableRules(){
-	    	String[] columnNames = {"ID","Rule","",""};
+	    	String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttRule"),"",""};
 	    	
 			Object[][] data = new Object[getUmpstProject().getMapRules().size()][4];
 			Integer i=0;

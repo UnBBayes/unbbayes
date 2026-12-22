@@ -29,7 +29,7 @@ public class TableRelationship extends TableObject{
 
 	private IconController iconController = IconController.getInstance(); 
 
-	String[] columnNames = {"Id","Hypothesis","",""};
+	String[] columnNames = {"Id",unbbayes.gui.umpst.resources.UmpstTexts.get("TtHypothesis"),"",""};
 	Object[][] data = {};
 
 	/**private constructors make class extension almost impossible,

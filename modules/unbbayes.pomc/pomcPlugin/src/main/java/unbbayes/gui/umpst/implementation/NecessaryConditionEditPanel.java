@@ -98,7 +98,7 @@ public class NecessaryConditionEditPanel extends IUMPSTPanel{
 		formulaVariablePane = new FormulaVariablePane(umpstProject, rule, formulaEditionPane);
 		editionList = createNCVariableTableAndEdit(rule.getNecessaryConditionList());
 		
-		titleLabel = mainPropertiesEditionPane.createTitleLabel("Necessary Condition");
+		titleLabel = mainPropertiesEditionPane.createTitleLabel(unbbayes.gui.umpst.resources.UmpstTexts.get("ttNecessaryCondition"));
 		
 		this.add(createMainPanel());
 	}
@@ -188,7 +188,7 @@ public class NecessaryConditionEditPanel extends IUMPSTPanel{
 	}
 	
 	public JScrollPane createNCVariableTableAndEdit(List<NecessaryConditionVariableModel> necessaryConditionList) {
-		Object[] columnNames = {"ID", "Necessary Condition", "", ""};
+		Object[] columnNames = {"ID", unbbayes.gui.umpst.resources.UmpstTexts.get("ttNecessaryCondition"), "", ""};
 		Object[][] data = new Object[necessaryConditionList.size()][NUM_COLUMNS_ICON];
 		
 		String formula = null;
