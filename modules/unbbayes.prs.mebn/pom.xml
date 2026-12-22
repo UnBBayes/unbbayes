@@ -6,7 +6,7 @@
 	<name>Multi-Entity Bayesian Network</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.21.0-SNAPSHOT</version>
+	<version>1.22.0-SNAPSHOT</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
@@ -317,7 +317,7 @@
 			<artifactId>unbbayes</artifactId>
 			<!-- test scope only, from the reactor's core: the 4.49.0 tests jar is not on Maven Central
 			     (it ships from 4.50.0, #1642). The release profile excludes exactly this artifact. -->
-			<version>4.50.0</version>
+			<version>4.51.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>

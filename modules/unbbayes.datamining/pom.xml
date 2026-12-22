@@ -193,7 +193,7 @@
 <!-- 			<dependency> -->
 <!-- 				<groupId>org.unbbayes</groupId> -->
 <!-- 				<artifactId>unbbayes</artifactId> -->
-<!-- 				<version>4.50.0</version> -->
+<!-- 				<version>4.51.0-SNAPSHOT</version> -->
 <!-- 			</dependency> -->
 			
 			<!-- This plugin has a dependency to, unbbayes.learning plugin -->
@@ -207,7 +207,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.50.0</version>
+				<version>4.51.0-SNAPSHOT</version>
 				<type>test-jar</type>
 				<scope>test</scope>
 			</dependency>

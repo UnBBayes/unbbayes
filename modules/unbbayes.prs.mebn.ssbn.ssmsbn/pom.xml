@@ -194,7 +194,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes.prs.mebn</artifactId>
-			<version>1.21.0-SNAPSHOT</version>
+			<version>1.22.0-SNAPSHOT</version>
 		</dependency>
 		<!--
 			This plugin generates a new MSBN, so it has a dependency to MSBN
