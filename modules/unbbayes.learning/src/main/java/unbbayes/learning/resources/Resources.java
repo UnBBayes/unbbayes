@@ -88,6 +88,13 @@ public class Resources extends ListResourceBundle {
 		// the structure step: arcs a DAG of the learned class may point either way (#1906)
 		{"reversibleArcTooltip","<html>The data cannot tell which way this arc points: the learned class leaves it undirected.<br>Click it to reverse it. Do not point two such arcs at one node from two unlinked nodes.</html>"},
 		{"classLeftWarning","The arcs you reversed give a network outside the learned equivalence class:\nit has a v-structure (two arcs into one node from two unlinked nodes) the class does not have, or lacks one it has.\nThe probabilities are learned anyway, but the data fit this network less well.\nDashed arcs can be reversed without leaving the class as long as no two of them point at one node from two unlinked nodes."},
+		// the likelihood parameter learning wizard (#1668)
+		{"likelihoodParameterLearningName","Likelihood parameter learning"},
+		{"openNetworkToTrain","Open network to train"},
+		{"openTrainingData","Open training data"},
+		{"skippedCellsMessage","{0} cell(s) of the training data were skipped:\n"},
+		{"skippedCellsAndMore","... and {0} more."},
+		{"skippedCellsTitle","Training data"},
 	};
 
 }
