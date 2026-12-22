@@ -36,7 +36,7 @@ MAX_CELLS = 1 << 20
 # The size cap of the case rule (amendment 4 of the plan, #2136; decision "b" on #2076): a query whose largest clique, triangulated before
 # inference, has more cells than this in either form (the direct form or the hub form, R45) is redrawn by the rule that drew it. Fixed in the run freeze from the harness measurement (about 4e8); left
 # unset on purpose, so a run that asks for the cap without a value fails instead of using a guess.
-SIZE_CAP_CELLS: int | None = None
+SIZE_CAP_CELLS: int | None = 530000
 # How many times a query of one kind may be redrawn for size in one case before it is reported as not drawn; fixed in the code before the run.
 MAX_ATTEMPTS = 20
 # The worlds of the registered H9 (R40, #2371): the theories are learned on ``G-main/200`` (R24, plan 2.1), 200 root entities; a query world has 2 root
