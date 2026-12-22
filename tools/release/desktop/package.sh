@@ -11,6 +11,10 @@
 #       macOS JDK with Contents/Home/jmods); it defaults to the JDK that runs this script. jpackage
 #       builds only for the platform it runs on, so each platform is built on its own runner (#1783).
 #
+#   tools/release/desktop/package.sh archive <folder>
+#       zips <folder> into <folder>.zip (zip, or 7z where zip is missing, as on the Windows runners); app-image
+#       uses it for its output, and test_package.py checks both ways.
+#
 #   tools/release/desktop/package.sh check-jdk
 #       prints the JDK this script would use and its version, and fails if it is not Java 21.
 #
@@ -138,6 +142,22 @@ check_pin() {
 	[ "$have" = "$pinned" ] || die "JDK $1 is $have, jdks.txt pins $pinned (ALLOW_UNPINNED_JDK=1 for a local try)"
 }
 
+# Zips the folder $1 into $1.zip, with the folder as the zip's top entry. zip keeps the macOS app's symbolic links
+# (-y); the Windows runners have 7z but no zip (#1279), so 7z is used when zip is missing (#1783).
+archive() {
+	[ -d "$1" ] || die "archive: no folder $1"
+	parent=$(dirname "$1")
+	base=$(basename "$1")
+	rm -f "$1.zip"
+	if command -v zip >/dev/null 2>&1; then
+		(cd "$parent" && zip -q -r -y "$base.zip" "$base")
+	elif command -v 7z >/dev/null 2>&1; then
+		(cd "$parent" && 7z a -tzip -bd "$base.zip" "$base" >/dev/null)
+	else
+		die "neither zip nor 7z found"
+	fi
+}
+
 make_image() {
 	[ $# -ge 1 ] || die "usage: package.sh app-image <platform> [<target JDK>]"
 	platform=$1
@@ -173,8 +193,9 @@ make_image() {
 	command -v zip >/dev/null 2>&1 || command -v 7z >/dev/null 2>&1 || die "zip not found"
 
 	mkdir -p "$work/in" "$work/image"
-	# the dist zip has one top folder: its content is what the app carries
-	unzip -q "$zip_in" -d "$work/unzipped"
+	# the dist zip has one top folder: its content is what the app carries. unzip-any.sh, because the Windows
+	# runners have 7z but no unzip (#1279, #1783)
+	"$ROOT/tools/ci/unzip-any.sh" "$zip_in" "$work/unzipped"
 	top=$(find "$work/unzipped" -mindepth 1 -maxdepth 1 -type d | head -n 1)
 	[ -n "$top" ] || die "$zip_in has no top folder"
 	cp -R "$top"/. "$work/in/"
@@ -223,19 +244,19 @@ make_image() {
 	cp -R "$work/image"/. "$OUT/$name/"
 	cp "$ROOT/LICENSE.txt" "$OUT/$name/LICENSE.txt"
 	cp "$HERE/README.txt" "$OUT/$name/README.txt"
-	rm -f "$OUT/$name.zip"
-	(cd "$OUT" && zip -q -r -y "$name.zip" "$name")
+	archive "$OUT/$name"
 	rm -rf "$work"
 	echo "package.sh: wrote $OUT/$name.zip ($(du -h "$OUT/$name.zip" | cut -f 1))"
 }
 
 case "${1:-}" in
 app-image) shift; mkdir -p "$OUT"; make_image "$@" ;;
+archive) shift; [ $# -eq 1 ] || die "usage: package.sh archive <folder>"; archive "$1" ;;
 check-jdk)
 	jlink=$(tool jlink)
 	echo "$(dirname "$(dirname "$jlink")")"
 	"$(tool java)" -version 2>&1 | head -n 1
 	"$(tool java)" -version 2>&1 | head -n 1 | grep -q '"21' || die "Java 21 needed"
 	;;
-*) die "usage: package.sh app-image <platform> [<target JDK>] | check-jdk" ;;
+*) die "usage: package.sh app-image <platform> [<target JDK>] | archive <folder> | check-jdk" ;;
 esac

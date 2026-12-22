@@ -9,6 +9,7 @@ import os
 import platform
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -22,6 +23,57 @@ def run(*args, env=None):
     e = dict(os.environ)
     e.update(env or {})
     return subprocess.run(["sh", SCRIPT, *args], capture_output=True, text=True, env=e)
+
+
+class ArchiveTest(unittest.TestCase):
+    """package.sh archive: zip where it exists, 7z where it does not, as on the Windows runners (#1783)."""
+
+    def make_folder(self, d):
+        folder = os.path.join(d, "unbbayes-9.9.9-windows-x64")
+        os.makedirs(os.path.join(folder, "UnBBayes"))
+        with open(os.path.join(folder, "UnBBayes", "README.txt"), "w") as f:
+            f.write("hello\n")
+        return folder
+
+    def test_archive_with_zip(self):
+        if not shutil.which("zip"):
+            self.skipTest("no zip on the PATH")
+        with tempfile.TemporaryDirectory() as d:
+            folder = self.make_folder(d)
+            r = run("archive", folder)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with zipfile.ZipFile(folder + ".zip") as z:
+                self.assertIn("unbbayes-9.9.9-windows-x64/UnBBayes/README.txt", z.namelist())
+
+    def test_archive_falls_back_to_7z_without_zip(self):
+        """With no zip on the PATH, package.sh calls 7z a -tzip -bd <name>.zip <name> from the folder's parent."""
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as bin_dir:
+            folder = self.make_folder(d)
+            # a PATH with only what the archive step needs, and a 7z stub that zips with Python
+            for tool in ("dirname", "basename", "rm"):
+                os.symlink(shutil.which(tool), os.path.join(bin_dir, tool))
+            stub = os.path.join(bin_dir, "7z")
+            with open(stub, "w") as f:
+                f.write("#!" + sys.executable + "\n"
+                        "import os, sys, zipfile\n"
+                        "assert sys.argv[1:4] == ['a', '-tzip', '-bd'], sys.argv\n"
+                        "out, top = sys.argv[4], sys.argv[5]\n"
+                        "with zipfile.ZipFile(out, 'w') as z:\n"
+                        "    for root, _, files in os.walk(top):\n"
+                        "        for name in files:\n"
+                        "            z.write(os.path.join(root, name))\n")
+            os.chmod(stub, 0o755)
+            r = subprocess.run([shutil.which("sh"), SCRIPT, "archive", folder], capture_output=True, text=True,
+                               env={"PATH": bin_dir})
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with zipfile.ZipFile(folder + ".zip") as z:
+                self.assertIn("unbbayes-9.9.9-windows-x64/UnBBayes/README.txt", z.namelist())
+
+    def test_archive_needs_a_folder(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = run("archive", os.path.join(d, "none"))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("archive: no folder", r.stderr)
 
 
 class UsageTest(unittest.TestCase):
