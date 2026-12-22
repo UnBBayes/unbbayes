@@ -298,6 +298,9 @@ public class TheoryExporter {
 	 * Gives every node of {@code mfrag} its own position (#2485), so that the MEBN editor does not draw them in one pile at
 	 * (0, 0): one row per kind of node, from the top, context nodes, ordinary variables, input nodes and resident nodes, in the
 	 * order the exporter added them, one column apart. A position is only drawing: no answer of the engine depends on it.
+	 * <p>
+	 * It runs once, at the end of {@link #export}: a node added to the MFrag afterwards (in the editor, or by code) keeps (0, 0), and
+	 * {@link #save} does not lay the MFrag out again (#2503).
 	 */
 	static void layOut(MFrag mfrag) {
 		java.util.List<java.util.List<? extends Node>> rows = new ArrayList<java.util.List<? extends Node>>();
