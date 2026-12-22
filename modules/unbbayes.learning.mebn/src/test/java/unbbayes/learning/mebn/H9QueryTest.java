@@ -19,6 +19,24 @@ public class H9QueryTest {
 		assertTrue(r.toString(), r.getLong("largest_clique_cells") > 0);
 		assertTrue(r.toString(), r.getLong("total_clique_cells") >= r.getLong("largest_clique_cells"));
 		assertTrue(r.getString("kind").length() > 0 && r.getDouble("seconds") >= 0);
+		// R43: the double-precision posterior is recorded beside the float32 one, for the memory run and for each form of the comparison
+		assertTrue(r.toString(), r.getDouble("double_vs_learner") <= 1e-6 && r.isNull("double_error"));
+		assertTrue(r.toString(), r.getJSONArray("double_marginals").length() > 0);
+		for (boolean hub : new boolean[] { true, false }) {
+			JSONObject f = H9Query.form(new File("src/test/resources/h9"), "h9-01", "case-00", 0, hub);
+			assertTrue(f.toString(), f.getDouble("double_vs_learner") <= 1e-6 && f.getDouble("vs_learner") <= 1e-6 && f.isNull("double_error"));
+			assertEquals(f.toString(), f.getJSONArray("marginals").length(), f.getJSONArray("double_marginals").length());
+		}
+	}
+
+	/** R43: a posterior that cannot be computed in double is recorded as null with the reason, never as a number and never silently. */
+	@Test
+	public void aDoublePosteriorThatWasNotComputedIsNullWithItsReason() {
+		JSONObject r = H9Query.withDouble(new JSONObject(), null, "out_of_memory", new org.json.JSONArray(new double[] { 0.5, 0.5 }));
+		assertTrue(r.toString(), r.isNull("double_vs_learner") && r.isNull("double_marginals") && "out_of_memory".equals(r.getString("double_error")));
+		JSONObject ok = H9Query.withDouble(new JSONObject(), new double[] { 0.25, 0.75 }, null, new org.json.JSONArray(new double[] { 0.5, 0.5 }));
+		assertEquals(0.25, ok.getDouble("double_vs_learner"), 1e-15);
+		assertTrue(ok.isNull("double_error"));
 	}
 
 	/** The size before inference is the engine's own triangulation, so it is the largest clique that the full run then builds. */
