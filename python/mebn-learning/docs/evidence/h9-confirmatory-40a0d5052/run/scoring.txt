@@ -1,0 +1,16 @@
+engine {'citable': True, 'allow_old_core': False, 'core_commit': '1fcf1f5eedca7833d2bf4c08458d02cdf31cbffb', 'plugin_commit': '1fcf1f5eedca7833d2bf4c08458d02cdf31cbffb', 'harness_commit': '1fcf1f5eedca7833d2bf4c08458d02cdf31cbffb', 'core_digest': '3da446e65476738306cbbc6d2c3f67e2baf4f04e8801c71630f5c662087d5b87', 'plugin_digest': '6be0104fe9d0f8cf5c6c7fbc803cf5dee480b0105bd0281d049ad83255d90bb9', 'harness_digest': 'd78c54f0dfd97b8361c79379989a994709d4070e5e0427dc913a7e3aa1b0650e', 'pruner': 'bayes-ball', 'pruner_forced': None, 'core_has_2109_min_fill': True, 'core_has_2151_restarts': True, 'core_has_2124_tolerance': True, 'plugin_has_2093': True}
+== direct: n=1000 status={'ok': 1000} worst float32=2.986e-07 (h9-3851096059:case-03:4) above 1e-6=0 []
+   double: 1000 with a double posterior, worst 3.015e-08, null 0, errors 0
+   above 5e-7 float32: 0; above 1e-7: 24; not built/failed: []
+   largest clique 524,288; peak footprint 1.15 GB; safety nets 0
+== hub: n=1000 status={'ok': 1000} worst float32=7.617e-07 (h9-3851096062:case-09:4) above 1e-6=0 []
+   double: 1000 with a double posterior, worst 3.476e-08, null 0, errors 0
+   above 5e-7 float32: 2; above 1e-7: 87; not built/failed: []
+   largest clique 262,144; peak footprint 1.05 GB; safety nets 0
+double_record {"direct": {"queries_with_a_float32_posterior": 1000, "queries_with_a_double_posterior": 1000, "worst_double_vs_learner": 3.014991600824857e-08, "float_above_bar_double_within": [], "float_above_bar_double_above": [], "not_computed": []}, "hub": {"queries_with_a_float32_posterior": 1000, "queries_with_a_double_posterior": 1000, "worst_double_vs_learner": 3.47641510023422e-08, "float_above_bar_double_within": [], "float_above_bar_double_above": [], "not_computed": []}}
+both_forms: measured both 1000 under budget 1000 max larger clique 524288
+sizes pass == built (direct): 1000
+sizes pass == built (hub): 1000
+sizes: max direct 524288 max hub 262144 above 530000 larger form: 0
+direct by kind {'all_causes': (200, '8.48e-08'), 'hidden_cause, with evidence': (381, '2.68e-07'), 'descendant': (200, '2.99e-07'), 'hidden_cause, no other evidence': (219, '1.62e-07')}
+#2192-pattern queries: 18 rows 36 all ok: True worst direct 6.22e-08

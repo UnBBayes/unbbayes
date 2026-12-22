@@ -45,19 +45,36 @@ public class H9QueryTest {
 		File dir = new File("src/test/resources/h9");
 		for (int q = 0; q < 5; q++) {
 			JSONObject before = H9Query.sizes(dir, "h9-05", "case-00", q);
-			JSONObject run = H9Query.run(dir, "h9-05", "case-00", q);
-			assertTrue(before + " vs " + run, before.getLong("largest_clique_cells") > 0);
-			assertEquals(before.toString(), run.getLong("largest_clique_cells"), before.getLong("largest_clique_cells"));
-			// with a core that has the restarts (#2151), sizing and running also agree on the plain order, the kept order and the restarts
-			if (!before.isNull("triangulation")) {
-				JSONObject a = before.getJSONObject("triangulation");
-				JSONObject b = run.getJSONObject("triangulation");
-				assertEquals(a + " vs " + b, a.toString(), b.toString());
-				assertEquals(a.toString(), before.getLong("largest_clique_cells"), a.getLong("chosen_largest_clique_cells"));
-				assertTrue(a.toString(), !a.getBoolean("safety_net_fired"));
-			} else {
-				assertTrue(run.toString(), run.isNull("triangulation"));
+			JSONObject hub = H9Query.run(dir, "h9-05", "case-00", q); // the JVM's default: the hub form
+			JSONObject direct;
+			System.setProperty("h9.hubcounts", "false");
+			try {
+				direct = H9Query.run(dir, "h9-05", "case-00", q);
+			} finally {
+				System.clearProperty("h9.hubcounts");
 			}
+			assertEquals("hub", hub.getString("form"));
+			assertEquals("direct", direct.getString("form"));
+			// R45: each form's size is what that form's run builds, and the cap's value is the larger of the two
+			sameSize(before, "direct_largest_clique_cells", "triangulation", direct);
+			sameSize(before, "hub_largest_clique_cells", "hub_triangulation", hub);
+			assertEquals(before.toString(), Math.max(direct.getLong("largest_clique_cells"), hub.getLong("largest_clique_cells")), before.getLong("largest_clique_cells"));
+		}
+	}
+
+	/** One form's size from the sizes pass against the run of that form: the same largest clique and, with the restarts (#2151), the same triangulation. */
+	private static void sameSize(JSONObject before, String cellsKey, String triangulationKey, JSONObject run) {
+		assertTrue(before + " vs " + run, before.getLong(cellsKey) > 0);
+		assertEquals(before + " vs " + run, run.getLong("largest_clique_cells"), before.getLong(cellsKey));
+		// with a core that has the restarts (#2151), sizing and running also agree on the plain order, the kept order and the restarts
+		if (!before.isNull(triangulationKey)) {
+			JSONObject a = before.getJSONObject(triangulationKey);
+			JSONObject b = run.getJSONObject("triangulation");
+			assertEquals(a + " vs " + b, a.toString(), b.toString());
+			assertEquals(a.toString(), before.getLong(cellsKey), a.getLong("chosen_largest_clique_cells"));
+			assertTrue(a.toString(), !a.getBoolean("safety_net_fired"));
+		} else {
+			assertTrue(run.toString(), run.isNull("triangulation"));
 		}
 	}
 
@@ -112,6 +129,37 @@ public class H9QueryTest {
 		RoundTrip.SizesReached r = RoundTrip.sizesOnly(mebn, exporter, q.getString("attr"), q.getString("entity"));
 		assertTrue(r.largestCliqueCells > 0);
 		assertTrue("no junction tree must exist after sizing", r.network.getJunctionTree() == null);
+	}
+
+	/**
+	 * R45 (#2076): the sizes pass sizes both forms of a query, and the value the cap compares with L is the larger of the two. h9-02 case-03 query 0
+	 * is a query whose direct form has the larger clique (32 cells against the hub form's 12 on the development runs at 7996f19cc): a cap that sized
+	 * only the hub form would keep it under an L of 12.
+	 */
+	@Test
+	public void theSizesPassSizesBothFormsAndReportsTheLarger() throws Exception {
+		JSONObject s = H9Query.sizes(new File("src/test/resources/h9"), "h9-02", "case-03", 0);
+		long direct = s.getLong("direct_largest_clique_cells"), hub = s.getLong("hub_largest_clique_cells");
+		assertTrue(s.toString(), direct > hub && hub > 0);
+		assertEquals(s.toString(), direct, s.getLong("largest_clique_cells"));
+		assertEquals("direct", s.getString("larger_form"));
+		assertTrue("each form has its own triangulation report", s.has("triangulation") && s.has("hub_triangulation"));
+		assertEquals("the sizes pass leaves the form switch alone", null, System.getProperty("h9.hubcounts"));
+	}
+
+	/** R45: the memory run's record names the form it was answered in, so a JVM started for the direct form can be checked to be one. */
+	@Test
+	public void theMemoryRecordNamesItsForm() throws Exception {
+		File dir = new File("src/test/resources/h9");
+		assertEquals("hub", H9Query.run(dir, "h9-05", "case-00", 0).getString("form"));
+		System.setProperty("h9.hubcounts", "false");
+		try {
+			JSONObject direct = H9Query.run(dir, "h9-05", "case-00", 0);
+			assertEquals("direct", direct.getString("form"));
+			assertTrue(direct.toString(), direct.getDouble("difference") <= 1e-6);
+		} finally {
+			System.clearProperty("h9.hubcounts");
+		}
 	}
 
 	/** R28's comparison (#2297): each form is answered on its own, within 1e-6 of the learner, and the two posteriors agree. */

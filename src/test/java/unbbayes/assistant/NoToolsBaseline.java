@@ -158,11 +158,15 @@ final class NoToolsBaseline {
 			tools.put(r.id, r);
 		}
 		Map<String, int[]> perKind = new LinkedHashMap<String, int[]>(); // kind -> with, without, tasks
-		int leftOut = 0;
+		int notGraded = 0, missing = 0;
 		for (EvalRunner.Result r : noTools) {
 			EvalRunner.Result t = tools.get(r.id);
-			if (t == null || EvalRunner.notGraded(r) || EvalRunner.notGraded(t)) {
-				leftOut++;
+			if (t == null) {
+				missing++; // e.g. the tools arm ran a narrower task prefix
+				continue;
+			}
+			if (EvalRunner.notGraded(r) || EvalRunner.notGraded(t)) {
+				notGraded++;
 				continue;
 			}
 			int[] c = perKind.get(r.kind);
@@ -189,9 +193,13 @@ final class NoToolsBaseline {
 				.append(" / ").append(tasks).append("** | **").append(signed(with - without)).append("** |\n\n");
 		out.append("The no-tools arm gets the network as text and is graded on its answer only; the tools arm must also "
 				+ "call the right tool and state no unsupported number. Other kinds need tools and are left out.\n");
-		if (leftOut > 0) {
-			out.append("\nLeft out of both columns: ").append(leftOut)
-					.append(" tasks that were not graded in one arm or both (a provider error, see each arm's table).\n");
+		if (notGraded > 0) {
+			out.append("\nLeft out of both columns: ").append(notGraded)
+					.append(notGraded == 1 ? " task that was" : " tasks that were").append(" not graded in one arm or both (a provider error, see each arm's table).\n");
+		}
+		if (missing > 0) {
+			out.append("\nLeft out of both columns: ").append(missing)
+					.append(missing == 1 ? " task" : " tasks").append(" the no-tools arm ran and the tools arm did not.\n");
 		}
 		return out.toString();
 	}
@@ -206,6 +214,6 @@ final class NoToolsBaseline {
 	 */
 	List<EvalRunner.Result> runAll(Iterable<JSONObject> tasks, String prefix) throws InterruptedException {
 		return EvalRunner.runEach(tasks, prefix, this::run, task -> grades(task.getString("kind")),
-				EvalRunner.PAUSE_SECONDS, Thread::sleep, " (no tools)");
+				EvalRunner.PAUSE_SECONDS, Thread::sleep, " (no tools)", EvalRunner.DAILY_LIMIT_REACHED);
 	}
 }

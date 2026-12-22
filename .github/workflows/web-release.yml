@@ -259,5 +259,9 @@ jobs:
         run: |
           prerelease=false
           case "$VERSION" in *-rc*) prerelease=true ;; esac
-          gh release create "$TAG" dist/* --repo "$REPO" --draft --latest=false --prerelease="$prerelease" \
+          # Only a desktop release (v4.*) is the repository's "latest" (#2439).
+          # GitHub defaults a newly published draft to latest, so the publish
+          # step must pass the flag again:
+          #   gh release edit "$TAG" --draft=false --latest=false
+          gh release create "$TAG" dist/* --repo "$REPO" --draft --prerelease="$prerelease" --latest=false \
             --title "UnBBayes Web $VERSION" --notes-file dist-notes.md

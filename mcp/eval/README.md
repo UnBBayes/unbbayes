@@ -26,10 +26,24 @@ Only the variable names, states and a short description of each are given. No ne
 |---|---|---|
 | `direct` | none | the model estimates the 8 query answers in one reply |
 | `knowledge` | the model's | the model's (it writes a JSON spec; UnBBayes builds it through the MCP tools, as a `create_network` tool would, and queries it) |
-| `data-k2-random-order` | UnBBayes K2 (MDL), columns in a random order | parameter learning; 100, 1,000 and 10,000 samples from the true network; 3 orders |
+| `data-k2-random-order` | UnBBayes K2 (BIC), a random variable order | parameter learning; 100, 1,000 and 10,000 samples from the true network; 3 orders |
+| `data-hill-climbing-bic` | hill climbing (BIC), no order | parameter learning |
 | `hybrid-fit` | the model's | the model's numbers as a prior of 10 pseudo-cases, refitted to the data |
 | `hybrid-k2-order` | K2 in the model's causal order | parameter learning |
-| `true-structure-fit` | the true graph (an oracle, for reference) | fitted to the data |
+| `true-structure-fit` | the true graph (the ceiling, for reference) | fitted to the data |
+
+Every arm that uses data runs through the MCP server's learning tools (#1092): `learn_network`
+finds the arcs (with `order` for K2), and `fit_cpts` fits the tables (prior weight 10 for
+`hybrid-fit`; 0 elsewhere, with `pseudocount` 1e-6, EvalKit's constant, #2451), so all arms and the ceiling share one
+parameter estimator. The 1e-6 keeps the weight-0 arms near maximum likelihood, as they were fitted before
+#1092: fit_cpts' default of one case per cell dominates large tables at 1,000 rows, and made the
+true-structure "ceiling" worse than `hybrid-fit` on Insurance. The tables are fitted on the true network's states, so a state that a small
+sample never shows still has a row. The server needs the Learning plug-in's jar (1.15.0 or later,
+which provides the learning tools): the script takes `modules/unbbayes.learning/target`'s jar when
+there is one, or `UNBBAYES_LEARNING_JAR`. The bnlearn networks keep their published state names
+(`<5`, `5-12`, `Asy/Patch`); a `work/` folder from before #1092 has renamed copies, and the run
+stops on them: delete `work/` once. Results before #1092 used EvalKit's own K2 (MDL), hill climbing (BDeu) and
+fitting, so compare them with care.
 
 Two more arms: `messy-data` (the model explores three untidy SQL tables made from 10,000 cases
 through a read-only `sql` tool and writes the network) and `coherence-direct` (four answers that

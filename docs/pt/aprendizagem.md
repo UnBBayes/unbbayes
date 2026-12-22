@@ -259,7 +259,12 @@ invertê-lo. O *GES_DAG* também escolhe uma rede da classe, e desenha todos os 
 padrão da janela desde a versão 1.15.0 do plug-in ([#1083](https://github.com/UnBBayes/unbbayes/issues/1083));
 a [seção 3](#3-confira-a-estrutura-aprendida) mostra os seus arcos tracejados nos dados deste tutorial. Use uma pontuação que dê a mesma
 pontuação a redes equivalentes: *BIC*, *MDL*, *AIC* ou *BDEU* (não *GH* nem *K2*). A caixa **Parâmetro** (Parameter)
-pode ter `maxMoves=N` para parar depois de N passos; senão, deixe-a vazia. A ordem das variáveis não importa,
+pode ter `maxMoves=N` para parar depois de N passos, e `turning=0` para deixar de fora a fase de inversão;
+senão, deixe-a vazia. Desde a versão 1.16.0 do plug-in ([#1091](https://github.com/UnBBayes/unbbayes/issues/1091)),
+depois de acrescentar e remover arestas o GES também tenta inverter cada arco que a classe obriga, e repete as
+três fases enquanto alguma melhora a pontuação; assim ele sai de classes em que só acrescentar e remover arestas
+ficaria preso. Ele também só pontua de novo os movimentos perto da última mudança, o que o torna várias vezes
+mais rápido em redes do tamanho da Alarm. A ordem das variáveis não importa,
 e os arcos obrigatórios e proibidos do botão **Relações** são mantidos. Em dados amostrados da rede Ásia, o
 GES com BIC acha a classe verdadeira a partir de cerca de 50.000 linhas; na rede Alarm, de 37 variáveis, ele
 acha 44 dos 46 arcos com 10.000 linhas, em uma fração de segundo.

@@ -701,6 +701,89 @@ public final class EvalRunner {
 		return text == null ? "" : text.replace("|", "\\|").replace("\n", " ");
 	}
 
+	/**
+	 * One result as JSON, for the saved runs of the weekly report (#1061). Everything the reports use is
+	 * kept, the answer too (the model's text); no key ever reaches a result.
+	 */
+	static JSONObject toJson(Result r) {
+		return new JSONObject().put("id", r.id).put("kind", r.kind).put("failure", r.failure == null ? JSONObject.NULL : r.failure)
+				.put("millis", r.millis).put("tools", new JSONArray(r.tools)).put("answer", r.answer).put("retries", r.retries);
+	}
+
+	/** The inverse of {@link #toJson}. */
+	static Result fromJson(JSONObject o) {
+		List<String> tools = new ArrayList<String>();
+		JSONArray t = o.optJSONArray("tools");
+		for (int i = 0; t != null && i < t.length(); i++) {
+			tools.add(t.getString(i));
+		}
+		Result r = new Result(o.getString("id"), o.getString("kind"), o.isNull("failure") ? null : o.getString("failure"),
+				o.optLong("millis"), tools, o.optString("answer", ""));
+		r.retries = o.optInt("retries");
+		return r;
+	}
+
+	/** Writes one run to {@code file}, one JSON object per line. */
+	static void save(File file, List<Result> results) throws IOException {
+		StringBuilder out = new StringBuilder();
+		for (Result r : results) {
+			out.append(toJson(r)).append('\n');
+		}
+		file.getAbsoluteFile().getParentFile().mkdirs();
+		Files.write(file.toPath(), out.toString().getBytes(StandardCharsets.UTF_8));
+	}
+
+	/** Reads a run written by {@link #save}; blank lines are skipped. */
+	static List<Result> load(File file) throws IOException {
+		List<Result> results = new ArrayList<Result>();
+		for (String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
+			if (!line.trim().isEmpty()) {
+				results.add(fromJson(new JSONObject(line)));
+			}
+		}
+		return results;
+	}
+
+	/** How a saved run of the tools arm is named: {@code run-1.jsonl}, {@code run-2.jsonl}, ... */
+	static final java.util.regex.Pattern RUN_FILE = java.util.regex.Pattern.compile("run-(\\d+)\\.jsonl");
+
+	/** The saved no-tools arm in a weekly folder (#1060, #1061). */
+	static final String NO_TOOLS_FILE = "no-tools.jsonl";
+
+	/**
+	 * The saved runs in {@code dir}, in run order (run-2 before run-10). A hosted model's free tier allows about
+	 * one full run a day, so a week's runs are added one invocation at a time (#1061).
+	 */
+	static List<File> runFiles(File dir) {
+		List<File> files = new ArrayList<File>();
+		File[] all = dir.listFiles();
+		for (int i = 0; all != null && i < all.length; i++) {
+			if (RUN_FILE.matcher(all[i].getName()).matches()) {
+				files.add(all[i]);
+			}
+		}
+		files.sort((a, b) -> Integer.compare(runNumber(a), runNumber(b)));
+		return files;
+	}
+
+	private static int runNumber(File f) {
+		java.util.regex.Matcher m = RUN_FILE.matcher(f.getName());
+		return m.matches() ? Integer.parseInt(m.group(1)) : 0;
+	}
+
+	/** The file for the next run in {@code dir}: one past the highest run there. */
+	static File nextRunFile(File dir) {
+		List<File> files = runFiles(dir);
+		int next = files.isEmpty() ? 1 : runNumber(files.get(files.size() - 1)) + 1;
+		return new File(dir, "run-" + next + ".jsonl");
+	}
+
+	/**
+	 * Where to save each run as JSON lines, for {@link WeeklyReport}: {@code -Dunbbayes.eval.saveDir=DIR}
+	 * (#1061). Unset: nothing is saved.
+	 */
+	static final String SAVE_DIR = System.getProperty("unbbayes.eval.saveDir", "").trim();
+
 	/** File in {@code ~/.unbbayes/} with one key per provider: {@code gemini=...}, {@code openai=...}. */
 	static final String KEYS_FILE = "eval-keys.properties";
 
@@ -739,7 +822,8 @@ public final class EvalRunner {
 	/**
 	 * Whether the provider turned the request away for now, so the task is run again after a wait:
 	 * a 429 on a per-minute limit, or a 503 when the model is overloaded (#1057: Gemini answered 503
-	 * on 17 of the 132 tasks of one run, and each of those tasks counted as a failure).
+	 * on 17 of the 132 tasks of one run, both arms together: 15 of the 98 with tools and 2 of the 34
+	 * without; each of those tasks counted as a failure).
 	 */
 	static boolean retryable(Result result) {
 		return result.failure != null
@@ -767,8 +851,35 @@ public final class EvalRunner {
 		}
 		return retryable(result) || dailyLimit(result) || f.startsWith(NOT_RUN)
 				|| f.startsWith("error: ") && (f.contains(": error 5") || f.contains("was cut off")
-						|| f.contains("no answer from"));
+						|| f.contains("no answer from") && !localNoAnswer(f));
 	}
+
+	/**
+	 * Hosts of a model on this machine (Ollama), as {@code ChatClient} names them in "no answer from HOST". An
+	 * Ollama on another machine of the network (192.168.x.x, a host name) is not listed: its timeouts count as not
+	 * graded, like a hosted provider's. That setup is rare in these runs; add its host here if it comes up.
+	 */
+	private static final String[] LOCAL_HOSTS = { "localhost", "127.0.0.1", "::1", "[::1]" };
+
+	/**
+	 * Whether {@code failure} is "no answer" from a model on this machine. That is a timeout of a model too
+	 * slow to answer, or a stopped Ollama: the model's or the setup's fault, not a provider's, so it stays a
+	 * failure (#2429 review: graded as "not graded", a slow local model would score higher than before).
+	 */
+	static boolean localNoAnswer(String failure) {
+		for (String host : LOCAL_HOSTS) {
+			if (failure.contains("no answer from " + host + ":")) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Set once a provider's daily limit is used up, and shared by both arms and every run of one invocation
+	 * (#2429 review): before, each arm and each run started afresh and spent one more refused request.
+	 */
+	static final java.util.concurrent.atomic.AtomicBoolean DAILY_LIMIT_REACHED = new java.util.concurrent.atomic.AtomicBoolean();
 
 	/** One task's run, for {@link #runEach}: the tools arm or the no-tools arm; null if the arm skips the task. */
 	interface TaskRun {
@@ -793,17 +904,18 @@ public final class EvalRunner {
 	 * @param arm          runs one task; returns null for a task this arm skips
 	 * @param applies      whether the arm runs this task at all (so skipped kinds are not listed as not run)
 	 * @param label        added to each progress line, e.g. " (no tools)"
+	 * @param limitReached set once the daily limit is used up; passed in, so that one flag spans both arms
+	 *                     and every run of an invocation ({@link #DAILY_LIMIT_REACHED})
 	 */
 	static List<Result> runEach(Iterable<JSONObject> tasks, String prefix, TaskRun arm,
-			java.util.function.Predicate<JSONObject> applies, int pauseSeconds, Sleeper sleeper, String label)
-			throws InterruptedException {
+			java.util.function.Predicate<JSONObject> applies, int pauseSeconds, Sleeper sleeper, String label,
+			java.util.concurrent.atomic.AtomicBoolean limitReached) throws InterruptedException {
 		List<Result> results = new ArrayList<Result>();
-		boolean limitReached = false;
 		for (JSONObject task : tasks) {
 			if (!task.getString("id").startsWith(prefix) || !applies.test(task)) {
 				continue;
 			}
-			if (limitReached) {
+			if (limitReached.get()) {
 				results.add(new Result(task.getString("id"), task.getString("kind"), NOT_RUN, 0,
 						new ArrayList<String>()));
 				continue;
@@ -822,7 +934,7 @@ public final class EvalRunner {
 			System.out.println(r.id + label + ": " + (r.passed() ? "pass" : "FAIL " + r.failure) + " ("
 					+ r.millis / 1000 + " s)");
 			if (dailyLimit(r)) {
-				limitReached = true;
+				limitReached.set(true);
 				System.out.println("The provider's daily request limit is used up: the tasks left are not run.");
 			} else if (pauseSeconds > 0) {
 				sleeper.sleep(pauseSeconds * 1000L);
@@ -877,6 +989,9 @@ public final class EvalRunner {
 		List<Result> baseline = null;
 		if (!"tools".equals(arm)) {
 			baseline = new NoToolsBaseline(runner, settings, Transport.DEFAULT).runAll(list(tasks), prefix);
+			if (!SAVE_DIR.isEmpty()) {
+				save(new File(SAVE_DIR, NO_TOOLS_FILE), baseline);
+			}
 		}
 		if ("no-tools".equals(arm)) {
 			String text = report(provider + " " + args[0] + " (no tools)", baseline);
@@ -890,7 +1005,15 @@ public final class EvalRunner {
 			if (RUNS > 1) {
 				System.out.println("run " + run + " of " + RUNS);
 			}
-			runs.add(runAll(runner, tasks, prefix));
+			// the run's number in the week (saved runs count), so each run of the week starts elsewhere in the list
+			int number = SAVE_DIR.isEmpty() ? run : runNumber(nextRunFile(new File(SAVE_DIR)));
+			runs.add(runAll(runner, tasks, prefix, number));
+			if (!SAVE_DIR.isEmpty()) {
+				// saved at once, so a run that dies later in the week keeps the runs before it
+				File saved = nextRunFile(new File(SAVE_DIR));
+				save(saved, runs.get(runs.size() - 1));
+				System.out.println("saved " + saved);
+			}
 		}
 		String text = RUNS == 1 ? report(provider + " " + args[0], runs.get(0))
 				: summary(provider + " " + args[0], runs) + "\n" + report(provider + " " + args[0] + ", run 1", runs.get(0));
@@ -904,59 +1027,140 @@ public final class EvalRunner {
 		System.out.println(text);
 	}
 
-	/** Runs every task whose id starts with {@code prefix} once (see {@link #runEach}). */
-	static List<Result> runAll(EvalRunner runner, JSONArray tasks, String prefix) throws InterruptedException {
-		return runEach(list(tasks), prefix, runner::run, task -> true, PAUSE_SECONDS, Thread::sleep, "");
+	/**
+	 * Runs every task whose id starts with {@code prefix} once (see {@link #runEach}), starting at the place
+	 * {@link #startOf} gives run {@code runNumber}; the results come back in the task file's order.
+	 */
+	static List<Result> runAll(EvalRunner runner, JSONArray tasks, String prefix, int runNumber)
+			throws InterruptedException {
+		List<JSONObject> all = list(tasks);
+		List<Result> results = runEach(rotate(all, startOf(runNumber, all.size())), prefix, runner::run, task -> true,
+				PAUSE_SECONDS, Thread::sleep, "", DAILY_LIMIT_REACHED);
+		return inTaskOrder(results, all);
 	}
 
 	/**
-	 * Several runs of the same model: the range of passes per kind and in all (one run of 24 tasks
-	 * can't tell apart models closer than a task or two), and how often each task passed, for
-	 * the tasks that didn't pass every time.
+	 * Where run {@code runNumber} (1, 2, ...) starts in a list of {@code size} tasks: run 1 at the top, and each
+	 * later run a fifth of the list further on (#2430 review). When a hosted provider's daily limit cuts a run
+	 * short, it cuts the tasks run last; with one order every run, that was always the Portuguese set at the end
+	 * of the file. Starting each run elsewhere spreads the lost tasks over every kind across a week's five runs.
+	 */
+	static int startOf(int runNumber, int size) {
+		if (size == 0) {
+			return 0;
+		}
+		int step = (size + WeeklyReport.PLANNED_RUNS - 1) / WeeklyReport.PLANNED_RUNS; // a fifth, rounded up
+		return (int) (((long) Math.max(0, runNumber - 1) * step) % size);
+	}
+
+	/** {@code tasks} starting at {@code start} and wrapping round: [start..end] then [0..start). */
+	static List<JSONObject> rotate(List<JSONObject> tasks, int start) {
+		List<JSONObject> out = new ArrayList<JSONObject>(tasks.subList(start, tasks.size()));
+		out.addAll(tasks.subList(0, start));
+		return out;
+	}
+
+	/**
+	 * {@code results} put back in the order of {@code tasks}, so a run's report and saved file read the same
+	 * whatever task the run started with; results of no listed task keep their place at the end.
+	 */
+	static List<Result> inTaskOrder(List<Result> results, List<JSONObject> tasks) {
+		final Map<String, Integer> index = new LinkedHashMap<String, Integer>();
+		for (int i = 0; i < tasks.size(); i++) {
+			index.put(tasks.get(i).getString("id"), i);
+		}
+		List<Result> out = new ArrayList<Result>(results);
+		out.sort((a, b) -> Integer.compare(index.getOrDefault(a.id, Integer.MAX_VALUE),
+				index.getOrDefault(b.id, Integer.MAX_VALUE)));
+		return out;
+	}
+
+	/**
+	 * Several runs of the same model (#1061: the weekly report spreads over 5): per kind, the pass rate's
+	 * range over the runs and each run's passed / graded; the same for all kinds; how many tasks each run
+	 * did not grade; and the tasks that did not pass every run that graded them. One run can't tell apart
+	 * models a task or two apart, so the range is the number to compare.
+	 *
+	 * <p>A task that ended on the provider's side ({@link #notGraded}) counts neither way, as in
+	 * {@link #report}; so a run's denominator can be smaller than the task count, and the rate, not the
+	 * count, is what is compared across runs.
 	 */
 	static String summary(String model, List<List<Result>> runs) {
-		Map<String, int[]> range = new LinkedHashMap<String, int[]>(); // kind -> min, max, tasks
-		Map<String, Integer> passesPerTask = new LinkedHashMap<String, Integer>();
-		int minAll = Integer.MAX_VALUE, maxAll = 0, tasks = 0;
-		for (List<Result> run : runs) {
-			Map<String, Integer> passed = new LinkedHashMap<String, Integer>();
-			Map<String, Integer> count = new LinkedHashMap<String, Integer>();
-			int all = 0;
-			for (Result r : run) {
-				passed.put(r.kind, (passed.containsKey(r.kind) ? passed.get(r.kind) : 0) + (r.passed() ? 1 : 0));
-				count.put(r.kind, (count.containsKey(r.kind) ? count.get(r.kind) : 0) + 1);
-				passesPerTask.put(r.id, (passesPerTask.containsKey(r.id) ? passesPerTask.get(r.id) : 0) + (r.passed() ? 1 : 0));
-				all += r.passed() ? 1 : 0;
-			}
-			for (Map.Entry<String, Integer> e : passed.entrySet()) {
-				int[] mm = range.get(e.getKey());
-				if (mm == null) {
-					range.put(e.getKey(), mm = new int[] { Integer.MAX_VALUE, 0, count.get(e.getKey()) });
+		// kind -> one {passed, graded} per run; "all" collects every kind
+		Map<String, List<int[]>> perKind = new LinkedHashMap<String, List<int[]>>();
+		Map<String, int[]> perTask = new LinkedHashMap<String, int[]>(); // id -> passed, graded
+		List<Integer> notGradedPerRun = new ArrayList<Integer>();
+		for (int k = 0; k < runs.size(); k++) {
+			int notGraded = 0;
+			for (Result r : runs.get(k)) {
+				if (notGraded(r)) {
+					notGraded++;
+					continue;
 				}
-				mm[0] = Math.min(mm[0], e.getValue());
-				mm[1] = Math.max(mm[1], e.getValue());
+				for (String kind : new String[] { r.kind, ALL }) {
+					List<int[]> counts = perKind.get(kind);
+					if (counts == null) {
+						perKind.put(kind, counts = new ArrayList<int[]>());
+					}
+					while (counts.size() <= k) {
+						counts.add(new int[2]);
+					}
+					counts.get(k)[0] += r.passed() ? 1 : 0;
+					counts.get(k)[1]++;
+				}
+				int[] t = perTask.get(r.id);
+				if (t == null) {
+					perTask.put(r.id, t = new int[2]);
+				}
+				t[0] += r.passed() ? 1 : 0;
+				t[1]++;
 			}
-			minAll = Math.min(minAll, all);
-			maxAll = Math.max(maxAll, all);
-			tasks = run.size();
+			notGradedPerRun.add(notGraded);
+		}
+		// "all" goes last, after the kinds in task order
+		List<int[]> all = perKind.remove(ALL);
+		if (all != null) {
+			perKind.put(ALL, all);
 		}
 		StringBuilder out = new StringBuilder();
-		out.append("### ").append(model).append(", ").append(runs.size()).append(" runs\n\n| Kind | Passed (min-max) |\n|---|---|\n");
-		for (Map.Entry<String, int[]> e : range.entrySet()) {
-			out.append("| ").append(e.getKey()).append(" | ").append(span(e.getValue()[0], e.getValue()[1])).append(" / ")
-					.append(e.getValue()[2]).append(" |\n");
+		out.append("### ").append(model).append(", ").append(runs.size()).append(runs.size() == 1 ? " run\n\n" : " runs\n\n")
+				.append("| Kind | Pass rate (min-max) | Passed / graded, per run |\n|---|---|---|\n");
+		for (Map.Entry<String, List<int[]>> e : perKind.entrySet()) {
+			boolean bold = ALL.equals(e.getKey());
+			int min = Integer.MAX_VALUE, max = -1;
+			StringBuilder each = new StringBuilder();
+			for (int k = 0; k < runs.size(); k++) {
+				int[] c = k < e.getValue().size() ? e.getValue().get(k) : new int[2];
+				each.append(k == 0 ? "" : ", ").append(c[0]).append(" / ").append(c[1]);
+				if (c[1] > 0) {
+					int rate = Math.round(100f * c[0] / c[1]);
+					min = Math.min(min, rate);
+					max = Math.max(max, rate);
+				}
+			}
+			String rate = max < 0 ? "-" : span(min, max) + "%";
+			out.append("| ").append(bold ? "**all**" : e.getKey()).append(" | ").append(bold ? "**" + rate + "**" : rate)
+					.append(" | ").append(each).append(" |\n");
 		}
-		out.append("| **all** | **").append(span(minAll, maxAll)).append(" / ").append(tasks).append("** |\n\n");
+		out.append("\nNot graded, per run (provider errors): ");
+		for (int k = 0; k < notGradedPerRun.size(); k++) {
+			out.append(k == 0 ? "" : ", ").append(notGradedPerRun.get(k));
+		}
+		out.append(".\n\n");
 		StringBuilder unstable = new StringBuilder();
-		for (Map.Entry<String, Integer> e : passesPerTask.entrySet()) {
-			if (e.getValue() < runs.size()) {
-				unstable.append(unstable.length() == 0 ? "" : ", ").append(e.getKey()).append(" ").append(e.getValue())
-						.append("/").append(runs.size());
+		for (Map.Entry<String, int[]> e : perTask.entrySet()) {
+			if (e.getValue()[0] < e.getValue()[1]) {
+				unstable.append(unstable.length() == 0 ? "" : ", ").append(e.getKey()).append(" ").append(e.getValue()[0])
+						.append("/").append(e.getValue()[1]);
 			}
 		}
-		out.append("Tasks that did not pass every run: ").append(unstable.length() == 0 ? "none" : unstable).append(".\n");
+		out.append("Tasks that did not pass every run that graded them: ").append(unstable.length() == 0 ? "none" : unstable)
+				.append(".\n");
 		return out.toString();
 	}
+
+	/** The key of the all-kinds row in {@link #summary}; not a task kind. */
+	private static final String ALL = "\u0000all";
 
 	private static String span(int min, int max) {
 		return min == max ? String.valueOf(min) : min + "-" + max;

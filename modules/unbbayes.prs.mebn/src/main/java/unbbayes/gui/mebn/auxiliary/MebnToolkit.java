@@ -21,7 +21,8 @@ public class MebnToolkit {
 	private static Color colorResident = new Color(254, 250, 158);
 	private static Color colorInput = new Color(220, 220, 220); 
 	
-	private static Color colorTabPanelButton = Color.WHITE; 
+	/** The background of the tab and option buttons; null (the default) means the theme's colours (#2316). */
+	private static Color colorTabPanelButton = null; 
 	
 	private static Color colorTextFieldUnselected = Color.WHITE; 
 	private static Color colorTextFieldSelected = new Color(53, 253, 193); //light green 
@@ -209,6 +210,15 @@ public class MebnToolkit {
 		MebnToolkit.color6 = color6;
 	}
 
+	/**
+	 * The background for the MEBN tab and option buttons (the five buttons above the MTheory tree filter,
+	 * the resident node options, the OWL property tabs). It used to be a fixed white, which stayed white in
+	 * the dark theme. It is now null unless {@link #setColorTabPanelButton(Color)} set a colour: callers pass
+	 * it to {@code setBackground}, and a null background lets the look and feel paint the button in the
+	 * theme's colours, selected state included (#2316).
+	 *
+	 * @return the colour set on purpose, or null for the theme's colours
+	 */
 	public static Color getColorTabPanelButton() {
 		return colorTabPanelButton;
 	}

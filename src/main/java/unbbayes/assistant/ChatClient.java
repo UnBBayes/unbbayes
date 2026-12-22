@@ -10,6 +10,7 @@ import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.json.JSONTokener;
 
 /**
  * A small client for OpenAI-compatible chat-completions APIs with tool calls (issue #488).
@@ -668,7 +669,7 @@ public class ChatClient {
 		String body = response.getBody() == null ? "" : response.getBody();
 		String detail = "";
 		try {
-			Object parsed = new org.json.JSONTokener(body).nextValue();
+			Object parsed = new JSONTokener(body).nextValue();
 			if (parsed instanceof JSONArray && ((JSONArray) parsed).length() > 0) {
 				parsed = ((JSONArray) parsed).opt(0); // Gemini: [{"error": {...}}]
 			}
