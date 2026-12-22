@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.50.0" date="unreleased" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="1843">
+				MCP server and action layer: nodes placed by default (add_node without x and y, create_network, bayes_update) are a belief card's width apart (300 px across, 200 px down) instead of 160, so their cards do not overlap once the network is compiled.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2316">
 				MEBN editor, dark theme: the five buttons above the MTheory tree filter (MTheory tree, ordinary variables, entities, entity findings, node findings) take the theme's button colours instead of a fixed white. The other MEBN tab and option buttons that used the same colour (resident node options, the OWL property tabs) follow the theme too. A colour set with MebnToolkit.setColorTabPanelButton still wins.
 			</action>
