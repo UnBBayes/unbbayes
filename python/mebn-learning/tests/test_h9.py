@@ -259,10 +259,16 @@ def test_a_kind_that_reaches_the_maximum_attempts_is_reported_as_not_drawn(tmp_p
     )
 
 
-def test_the_cap_constant_fails_while_it_is_unset(tmp_path):
+def test_the_cap_constant_is_the_frozen_l():
+    """Entry 53 (R39, R44, R45): L = 530,000 cells, the largest clique over both forms (531,441) rounded down to two significant figures;
+    ``--cap`` without a value uses it."""
+    assert h9.SIZE_CAP_CELLS == 530000 and h9.resolve_cap(-1) == 530000 and h9.resolve_cap(1000) == 1000
+
+
+def test_the_cap_constant_fails_while_it_is_unset(tmp_path, monkeypatch):
     import pytest
 
-    assert h9.SIZE_CAP_CELLS is None
+    monkeypatch.setattr(h9, "SIZE_CAP_CELLS", None)
     with pytest.raises(SystemExit, match="not fixed"):
         h9.main([str(tmp_path), "--seeds", "1", "--cap"])
 
