@@ -335,6 +335,8 @@ export interface Messages {
   /** The same number when some evidence is soft: the weights' scale makes it a likelihood (#906). */
   likelihoodOfEvidence: (p: number) => string;
   beliefsError: (message: string) => string;
+  /** Shown instead of the beliefs error on a network with a continuous node, which the web editor cannot compute beliefs for (#2423). */
+  beliefsNeedDesktop: string;
   /** New network, open a file, export (#800). */
   newNetwork: string;
   newNetworkName: string;
@@ -781,6 +783,7 @@ const messages: Record<Locale, Messages> = {
     probabilityOfEvidence: (p: number) => `P(evidence) = ${formatProbability(p, 'en')}`,
     likelihoodOfEvidence: (p: number) => `Likelihood of the evidence = ${formatProbability(p, 'en')}`,
     beliefsError: (message: string) => `Beliefs could not be computed: ${message}`,
+    beliefsNeedDesktop: 'Beliefs for a network with continuous nodes need the UnBBayes desktop app. This editor shows the network and its continuous nodes read-only.',
     newNetwork: 'New network',
     newNetworkName: 'Untitled',
     openFile: 'Open a file…',
@@ -1197,6 +1200,7 @@ const messages: Record<Locale, Messages> = {
     probabilityOfEvidence: (p: number) => `P(evidência) = ${formatProbability(p, 'pt')}`,
     likelihoodOfEvidence: (p: number) => `Verossimilhança da evidência = ${formatProbability(p, 'pt')}`,
     beliefsError: (message: string) => `Não foi possível calcular as crenças: ${message}`,
+    beliefsNeedDesktop: 'As crenças de uma rede com nós contínuos precisam do aplicativo UnBBayes para computador. Este editor mostra a rede e seus nós contínuos somente para leitura.',
     newNetwork: 'Nova rede',
     // create_network takes the same names as rename_network (#1296), so the default can have a space and an accent
     newNetworkName: 'Sem título',
