@@ -86,40 +86,44 @@ public class CiDraftGatingTest {
 				guarded++;
 			}
 		}
-		assertEquals("headless, newer-java, modules-shard, modules-shard-mac-pilot, modules-mac-compare, modules, launchers, learning-macos, plugins", 9, guarded);
+		assertEquals("headless, newer-java, route, modules-shard, modules-shard-mac, modules, launchers, learning-macos, plugins", 9, guarded);
 	}
 
 	/**
-	 * Only the Mac pilot may run on the self-hosted runner (#1533), and only behind the MAC_RUNNER variable and
-	 * for this repository's own code: a fork's pull request must never reach that machine.
+	 * Only the Mac shards may run on the self-hosted runner (#1533, #2490), and only when {@code route} sends them there:
+	 * behind the MAC_RUNNER variable and for this repository's own code, never for a fork's pull request.
 	 */
 	@Test
-	public void onlyTheMacPilotUsesTheSelfHostedRunnerAndNeverForAFork() throws Exception {
+	public void onlyTheMacShardsUseTheSelfHostedRunnerAndNeverForAFork() throws Exception {
 		int selfHosted = 0;
+		String route = "";
 		for (String[] job : jobs(build())) {
 			String text = job[1].replaceAll("\\s+", " ");
+			if (job[0].equals("route")) {
+				route = text;
+			}
 			if (!text.contains("self-hosted")) {
 				continue;
 			}
 			selfHosted++;
-			assertEquals("modules-shard-mac-pilot", job[0]);
-			assertTrue("behind the switch or the pilot label", text.contains(
-					"(vars.MAC_RUNNER == 'on' || contains(github.event.pull_request.labels.*.name, 'ci:mac-pilot'))"));
-			assertTrue("same repository only", text.contains(
-					"github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository"));
+			assertEquals("modules-shard-mac", job[0]);
+			assertTrue("only the shards route sent to the Mac", text.contains("needs.route.outputs.mac != ''"));
 		}
 		assertEquals(1, selfHosted);
+		assertTrue("behind the switch", route.contains("vars.MAC_RUNNER == 'on'"));
+		assertTrue("same repository only", route.contains(
+				"github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository"));
 	}
 
-	/** A Mac that is asleep leaves the pilot queued; no check may wait for it except the report-only compare job. */
+	/** A Mac that is asleep leaves its shards queued; no check may wait for them except the report-only {@code modules} summary. */
 	@Test
-	public void noJobWaitsForTheMacPilotExceptTheCompareJob() throws Exception {
+	public void noJobWaitsForTheMacShardsExceptTheSummary() throws Exception {
 		int waiting = 0;
 		for (String[] job : jobs(build())) {
 			Matcher m = Pattern.compile("(?m)^    needs:\\s*(.*)$").matcher(job[1]);
-			if (m.find() && m.group(1).contains("modules-shard-mac-pilot")) {
+			if (m.find() && m.group(1).contains("modules-shard-mac")) {
 				waiting++;
-				assertEquals("modules-mac-compare", job[0]);
+				assertEquals("modules", job[0]);
 				assertTrue("report-only", job[1].contains("continue-on-error: true"));
 			}
 		}
@@ -150,7 +154,7 @@ public class CiDraftGatingTest {
 				assertTrue(job[0] + " needs a fallback shard list for a push", text.contains("needs.select.outputs.shards || '["));
 			}
 		}
-		assertEquals("newer-java, modules-shard, modules-shard-mac-pilot, modules, launchers, learning-macos", 6, dependents);
+		assertEquals("newer-java, route, modules-shard, modules-shard-mac, modules, launchers, learning-macos", 7, dependents);
 	}
 
 	/** #1610: Java 25 gates and 27 is report-only, in one job: 27's steps cannot fail the job. */
