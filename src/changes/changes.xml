@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.50.0" date="unreleased" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2316">
+				MEBN editor, dark theme: the five buttons above the MTheory tree filter (MTheory tree, ordinary variables, entities, entity findings, node findings) take the theme's button colours instead of a fixed white. The other MEBN tab and option buttons that used the same colour (resident node options, the OWL property tabs) follow the theme too. A colour set with MebnToolkit.setColorTabPanelButton still wins.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="1853">
 				The buttons of the network window's toolbars have an accessible name, the same as their tooltip (English and Portuguese), so VoiceOver and UI automation no longer meet blank buttons. This includes the plug-in node button and its drop-down arrow, which now have tooltips. A test walks the window in edit, compiled and evaluation mode.
 			</action>

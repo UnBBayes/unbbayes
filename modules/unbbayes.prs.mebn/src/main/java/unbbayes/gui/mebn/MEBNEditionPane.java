@@ -1940,6 +1940,7 @@ public class MEBNEditionPane extends JPanel {
   		
   		public ButtonTab(ImageIcon image){
   			super(image); 
+  			// null unless a colour was set on purpose: the button then takes the theme's colours (#2316)
   			setBackground(MebnToolkit.getColorTabPanelButton()); 
   		}
   		
