@@ -23,9 +23,16 @@ public class SearchResult {
 	private final int restarts;
 	private final long cacheHits;
 	private final long cacheMisses;
+	private final boolean stoppedEarly;
 
 	SearchResult(String algorithm, DecomposableScore score, Dag dag, double bestScore, List<Double> trace,
 			int moves, int restarts) {
+		this(algorithm, score, dag, bestScore, trace, moves, restarts, false);
+	}
+
+	SearchResult(String algorithm, DecomposableScore score, Dag dag, double bestScore, List<Double> trace,
+			int moves, int restarts, boolean stoppedEarly) {
+		this.stoppedEarly = stoppedEarly;
 		this.algorithm = algorithm;
 		this.scoreName = score.getName();
 		this.names = new String[score.getVariableCount()];
@@ -47,6 +54,14 @@ public class SearchResult {
 			cacheHits = -1;
 			cacheMisses = -1;
 		}
+	}
+
+	/**
+	 * @return whether the search stopped because its time budget ran out (#1090): the structure is the
+	 *         best found by then, valid but perhaps not a local optimum.
+	 */
+	public boolean isStoppedEarly() {
+		return stoppedEarly;
 	}
 
 	/** @return the search's name, e.g. {@code "tabu"}. */
@@ -118,6 +133,9 @@ public class SearchResult {
 				.append(moves).append(" moves");
 		if (restarts > 0) {
 			text.append(", ").append(restarts).append(" restarts");
+		}
+		if (stoppedEarly) {
+			text.append(", stopped early");
 		}
 		text.append(" [");
 		boolean first = true;

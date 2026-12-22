@@ -40,6 +40,12 @@ public final class RoundTrip {
 		/** The cells of the largest clique of the junction tree and of all cliques (-1 when the network has none): what a query costs in memory. */
 		public final long largestCliqueCells;
 		public final long totalCliqueCells;
+		/**
+		 * The same posterior in double precision on the engine's own junction tree (R43, {@link DoublePass}), a record beside {@link #marginals}, never
+		 * a replacement; {@code null} when it could not be computed, and then {@link #doubleError} says why.
+		 */
+		public double[] doubleMarginals;
+		public String doubleError;
 
 		Result(double[] marginals, List<String> warnings, List<String> contextFailures, long largestCliqueCells, long totalCliqueCells) {
 			this.marginals = marginals;
@@ -344,7 +350,15 @@ public final class RoundTrip {
 				total += cells;
 			}
 		}
-		return new Result(marginals, warnings, failures, largest, total);
+		Result result = new Result(marginals, warnings, failures, largest, total);
+		try {
+			result.doubleMarginals = inLearnerOrder(resident, node, DoublePass.marginal((ProbabilisticNetwork) net, node));
+		} catch (OutOfMemoryError e) {
+			result.doubleError = "out_of_memory";
+		} catch (Exception | StackOverflowError e) {
+			result.doubleError = e.getClass().getSimpleName() + ": " + e.getMessage();
+		}
+		return result;
 	}
 
 	/**

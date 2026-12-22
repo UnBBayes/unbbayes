@@ -57,7 +57,13 @@ are in `python/mebn-learning/docs/export-mtheory.md`. The module stays on the pu
 with `--aggregators VALUE,ANY` so every family is exact), loads the data as findings and queries a sample of entities through a real SSBN
 against the learner's own row (tolerance 1e-4; measured worst difference below 1e-7). `GatedFamilyPosteriorTest` does the same for the two gate routes. `MainTest` runs the command line (exit codes, streams, posteriors through the files).
 
-## The editor opens an exported theory
+## The editor opens the exported theories
 
-`docs/editor-world-e.png`: world-e exported, saved as UBF, loaded and opened in the MEBN editor (the MTheory tree shows the MFrags). Painted with `printAll`
-by `RoundTripTest` when run with `-DargLine=-Dmebn.screenshots=<dir>`; never a screen capture.
+`RoundTripTest.theFiveWorldsOpenInTheMebnEditor` exports each of the five round-trip worlds (above), saves it as UBF, loads it back and opens it in the
+MEBN editor of this UnBBayes. `everyScriptOfTheFiveWorldsCompilesAfterSaveAndLoad` compiles every LPD script of the five, after the save and load.
+The editor test needs a display, so it is skipped where Java runs headless, as in CI's modules shard. It was last run with a display on macOS on
+22 December 2026 (#1756): all 8 `RoundTripTest` tests passed, none skipped.
+
+`docs/editor-world-a.png` to `docs/editor-world-e.png` show the editor after each world was opened: the MTheory tree with its MFrags. They are painted
+with `printAll` by that test when it runs with `-DargLine=-Dmebn.screenshots=<dir>`, never a screen capture. The MFrag graph itself does not paint
+this way, so the pictures show the tree, not a graph.

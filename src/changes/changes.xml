@@ -9,6 +9,12 @@
 	<body>
 	
 		<release version="4.50.0" date="unreleased" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2437">
+				Plug-in MEBN 1.22.0, headless queries: an entity of the call that the model already has under another type is a BAD_ARGUMENTS error naming both types, instead of being used silently under the model's type. The Javadoc and docs/developer/library.md say where a finding's and a question's entities may come from, and that the cell cap is checked after the build and does not bound its memory or time. (2437)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2316">
+				MEBN editor, dark theme: the five buttons above the MTheory tree filter (MTheory tree, ordinary variables, entities, entity findings, node findings) take the theme's button colours instead of a fixed white. The other MEBN tab and option buttons that used the same colour (resident node options, the OWL property tabs) follow the theme too. A colour set with MebnToolkit.setColorTabPanelButton still wins.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="1853">
 				The buttons of the network window's toolbars have an accessible name, the same as their tooltip (English and Portuguese), so VoiceOver and UI automation no longer meet blank buttons. This includes the plug-in node button and its drop-down arrow, which now have tooltips. A test walks the window in edit, compiled and evaluation mode.
 			</action>
@@ -26,6 +32,9 @@
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="1089">
 				load_data reads a data file in the allowed folders (path): CSV with a header row, or the learning text format. missing lists more missing-value markers. Files are UTF-8, at most 64 MiB (NetworkSession.setMaxDataFileBytes), and the row and column limits are checked while reading.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2451">
+				fit_cpts takes pseudocount: with prior_weight 0, the cases added to every cell of every table, above 0 (1, add-one smoothing, by default, so nothing changes without it; 1e-6 is near maximum likelihood). The result names the value used; 0 or less, or a pseudocount next to a prior, is refused. DataLearner has a five-argument fit with the pseudocount, a default method that takes only 1, so a learner written before it keeps working. (2451)
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="1088">
 				Learning from data through the action layer: load_data keeps a data set in the session, learn_network learns a network from it (with required and forbidden arcs and a variable order) and fit_cpts learns the tables of the open network, optionally with its current tables as a prior. They are registered when a learner (unbbayes.actions.DataLearner, found through java.util.ServiceLoader) is on the class path, as the Learning plug-in from 1.16.0 provides. learn_network and fit_cpts have their own time limit (120 s by default) and the error codes timeout and busy. (1088)
@@ -77,6 +86,12 @@
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="1805">
 				Plug-ins MEBN 1.21.0, PR-OWL 2 text mode 1.1.0 and MEDG 0.1.0: their icons are SVG icons that follow the light and dark themes (MEBN menu item, identity, decision and utility node buttons, MTheory view, PR-OWL 2 property icons and editor tabs). The PR-OWL 2 editor tab icons need MEBN 1.21.0. (1805)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="342">
+				Plug-ins MEBN 1.22.0 and PR-OWL 2 RL 1.0.10: names with special characters no longer break or change knowledge-base queries. The PowerLoom knowledge base writes a name it would misread (a space, a parenthesis, #, a comma, a slash) between vertical bars and reads it back; plain names are written as before. The triplestore knowledge base percent-encodes the characters SPARQL forbids in an IRI. (342)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="1772">
+				Plug-ins MEBN, PR-OWL 2 (Protege), PR-OWL 2 text mode and PR-OWL 2 RL build and pass their tests on Java 21 and Java 25, and compile with --release 21; their examples open the same way on both. A test keeps the PR-OWL 2 editor from turning on OSGi security, which would make the bundled Felix call System.setSecurityManager (it throws on Java 24 and later). The spike and its decision (merge the two PR-OWL 2 implementations, #344, before the OWL stack upgrade, #1436) are in docs/design/mebn-java-21-25.md. (1772)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="1759">
 				Plug-in MEBN 1.21.0: the chain option of a Boolean resident node (ResidentNode.setToLimitQuantityOfParentsInstances) works when another node reads the chained node, and the chain nodes count as instances of the other parent in the LPD script; before, such a child failed to compile or used only the last parent instance. (1759)
@@ -424,7 +439,7 @@
 				Remove Continuous Node.
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="3314852">
-				Remove Color Controller & Size Controller.
+				Remove Color Controller &amp; Size Controller.
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="3314838">
 				Auto complete probability tables.

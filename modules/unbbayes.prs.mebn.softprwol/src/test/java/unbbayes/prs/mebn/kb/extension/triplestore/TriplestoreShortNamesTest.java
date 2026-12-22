@@ -140,4 +140,18 @@ public class TriplestoreShortNamesTest {
 		assertEquals("urn:x:p", kb.toIRI(OVInstance.getInstance(procurement,
 				LiteralEntityInstance.getInstance("urn:x:p", procurement.getValueType()))));
 	}
+
+	/**
+	 * A name that would close the IRI and add a pattern to the query stays inside the IRI (#342): the
+	 * resolved IRI has its {@code >}, spaces and braces percent-encoded.
+	 */
+	@Test
+	public void toIRIEscapesTheName() throws Exception {
+		TriplestoreKnowledgeBase kb = knowledgeBase();
+		OrdinaryVariable procurement = mtheory.getDomainResidentNode("isSuspiciousProcurement").getOrdinaryVariableByIndex(0);
+		assertEquals(NS + "p1%3E%20%7B%20?s%20?p%20?o%20%7D", kb.toIRI(OVInstance.getInstance(procurement,
+				LiteralEntityInstance.getInstance("p1> { ?s ?p ?o }", procurement.getValueType()))));
+		assertEquals("urn:x:a%3Eb", kb.toIRI(OVInstance.getInstance(procurement,
+				LiteralEntityInstance.getInstance("urn:x:a>b", procurement.getValueType()))));
+	}
 }

@@ -165,6 +165,14 @@ public final class LearningActions {
 				: String.valueOf(rounded);
 	}
 
+	/**
+	 * A number for a sentence without rounding or exponent: "0.000001", "1", "2.5". For values
+	 * such as a pseudocount, which {@link #plain(double)} would round to 0 or print as "1.0E-6".
+	 */
+	static String exact(double value) {
+		return java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
+	}
+
 	/** A {@link BooleanSupplier} over a flag. */
 	private static BooleanSupplier reader(final AtomicBoolean flag) {
 		return new BooleanSupplier() {
@@ -525,13 +533,18 @@ public final class LearningActions {
 							+ "structure: every chance node with a column of the same name, by counting (with EM "
 							+ "when values are missing). The data's values must be the nodes' states. "
 							+ "'prior_weight' keeps the current tables as a prior worth that many cases per row, so "
-							+ "a model you or the user built moves only as far as the data says. Records source "
+							+ "a model you or the user built moves only as far as the data says. With no prior, "
+							+ "'pseudocount' sets the smoothing: cases added to every cell (1, add-one, by default). "
+							+ "Records source "
 							+ "data; one undo takes every table back. Stops with 'timeout' past the session's "
 							+ "learning time limit.",
 					Schema.object().optional("data", dataArgument())
 							.optional("prior_weight", Schema.number(
 									"Pseudo-cases per row from the current table; 0 (the default) uses the data, with one "
 											+ "case per cell of smoothing so no probability is 0 for want of a case"))
+							.optional("pseudocount", Schema.number(
+									"With prior_weight 0 only: cases added to every cell, above 0; 1 (the default) is "
+											+ "add-one smoothing, a tiny value such as 1e-6 is near maximum likelihood"))
 							.optional("reference", Schema.string("Where the data came from, recorded with the tables")),
 					false);
 			this.learner = learner;
@@ -547,6 +560,7 @@ public final class LearningActions {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS,
 						"'prior_weight' must be a number of at least 0, not " + weight);
 			}
+			final double pseudocount = pseudocount(args, weight);
 			for (Node node : net.getNodes()) {
 				if (!(node instanceof ProbabilisticNode) || node instanceof DecisionNode) {
 					throw new ActionException(ActionException.UNSUPPORTED_NODE, "fit_cpts takes a Bayesian network "
@@ -570,7 +584,7 @@ public final class LearningActions {
 			final AtomicBoolean cancel = new AtomicBoolean();
 			JSONObject report = worker.run(session, "fit_cpts", cancel, new Callable<JSONObject>() {
 				public JSONObject call() throws Exception {
-					return learner.fit(copy, data, weight, reader(cancel));
+					return learner.fit(copy, data, weight, pseudocount, reader(cancel));
 				}
 			});
 			JSONArray fittedNames = report.optJSONArray("fitted");
@@ -581,7 +595,9 @@ public final class LearningActions {
 			JSONObject entry = new JSONObject().put("source", Provenance.DATA).put("reference",
 					reference != null ? reference
 							: "fit_cpts from " + data.getName() + " (" + data.size() + " rows"
-									+ (weight > 0 ? ", prior weight " + plain(weight) : "") + ")");
+									+ (weight > 0 ? ", prior weight " + plain(weight)
+											: pseudocount != 1 ? ", pseudocount " + exact(pseudocount) : "")
+									+ ")");
 			boolean ownGroup = !session.isGroupOpen();
 			if (ownGroup) {
 				session.beginGroup(StructureActions.RESOURCES.getString("setTableEdit"));
@@ -622,12 +638,42 @@ public final class LearningActions {
 			List<String> ignored = new ArrayList<String>(data.getColumns());
 			ignored.removeAll(matched);
 			report.put("ignoredColumns", new JSONArray(ignored));
+			if (weight == 0) {
+				// the value used, named in the result whether the caller gave it or not (#2451)
+				report.put("pseudocount", pseudocount);
+			}
 			return ok("Fitted " + fittedNames.length() + " table" + (fittedNames.length() == 1 ? "" : "s") + " from "
 					+ data.getName() + " (" + data.size() + " rows"
-					+ (weight > 0 ? ", the current tables worth " + plain(weight) + " cases per row" : "")
+					+ (weight > 0 ? ", the current tables worth " + plain(weight) + " cases per row"
+							: ", " + exact(pseudocount) + (pseudocount == 1 ? " case" : " cases") + " per cell of smoothing")
 					+ ")" + (ignored.isEmpty() ? "." : "; columns that name no node were ignored: " + ignored + "."),
 					report, changed);
 		}
+	}
+
+	/**
+	 * fit_cpts' {@code pseudocount} (#2451): cases per cell when there is no prior, 1 when the
+	 * caller gives none. It must be a finite number above 0 (0 would leave a parent configuration
+	 * the data never shows with no numbers), and is refused alongside a prior, which it would not
+	 * change.
+	 */
+	static double pseudocount(Args args, double priorWeight) throws ActionException {
+		if (!args.has("pseudocount")) {
+			return 1;
+		}
+		double value = args.optNumber("pseudocount", 1);
+		if (!(value > 0) || Double.isInfinite(value)) {
+			throw new ActionException(ActionException.INVALID_ARGUMENTS,
+					"'pseudocount' must be a number above 0, not " + value,
+					"0 would leave the rows the data never shows undefined; use a tiny value such as 1e-6 "
+							+ "for a fit near maximum likelihood.");
+		}
+		if (priorWeight > 0) {
+			throw new ActionException(ActionException.INVALID_ARGUMENTS,
+					"'pseudocount' applies only with prior_weight 0",
+					"With a prior, the current tables keep every row defined; leave pseudocount out.");
+		}
+		return value;
 	}
 
 	/**

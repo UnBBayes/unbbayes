@@ -210,6 +210,14 @@ public class Resources_pt extends GuiResources_pt {
 
 		{"ttColType" , "Tipo"},
 		{"ttColDescription" , "Descrição"},
+		// títulos de colunas e de formulários que estavam fixos em inglês (#2327)
+		{"ttColName" , "Nome"},
+		{"ttCauseVariable" , "Variável causa"},
+		{"ttNecessaryCondition" , "Condição necessária"},
+		{"ttNecessaryConditions" , "Condições necessárias"},
+		{"ttOrdinaryVariables" , "Variáveis ordinárias"},
+		{"ttCauses" , "Causas"},
+		{"ttEffects" , "Efeitos"},
 
 		{"ttGoalDetails" , "Detalhes do objetivo"},
 		{"ttHypothesisDetails" , "Detalhes da hipótese"},

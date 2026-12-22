@@ -122,10 +122,6 @@ em controle de versão e comparar versões.
 
 ## Problemas conhecidos
 
-- [#2327](https://github.com/UnBBayes/unbbayes/issues/2327): desde o UMP-ST 1.2.0 ([#2308](https://github.com/UnBBayes/unbbayes/issues/2308)),
-  os formulários, botões, menus e mensagens estão em português, mas os rótulos de busca (*Search for a
-  entity:*), os títulos de colunas das tabelas (*ID*, *Entity*, *Hypothesis*) e os tipos nas tabelas de
-  rastreabilidade (*Hypothesis*, *Entity*) ainda estão em inglês.
 - [#559](https://github.com/UnBBayes/unbbayes/issues/559): nenhum projeto de exemplo abre, e o ZIP não traz
   exemplos; por isso este tutorial começa de um projeto vazio.
 - **Ajuda > Ajuda** abre a ajuda antiga do plug-in (JavaHelp, em inglês), não este site.

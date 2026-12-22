@@ -32,7 +32,7 @@ public class TableRules extends TableObject{
 	Object[] dataAux = new Object[4];
 	Integer i = 0;
 
-	String[] columnNames = {"ID","Rule","",""};
+	String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttRule"),"",""};
 
 	Object[][] data = {};
 
@@ -149,7 +149,7 @@ public class TableRules extends TableObject{
 					UmpstModule pai = getFatherPanel();
 					changePanel(pai.getMenuPanel());
 
-					String[] colunas = {"ID","Rule","",""};
+					String[] colunas = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttRule"),"",""};
 					JTable table = createTable(colunas,dataDel);
 
 					getScrollPanePergunta().setViewportView(table);
