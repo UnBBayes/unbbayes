@@ -111,10 +111,12 @@ to new keys (it answers 404).
 
 **Not graded (#1057).** A task that ends on the provider's side counts neither as a pass nor as a
 failure. That covers a provider still busy or rate limited after every wait, the daily limit, a server
-error (5xx), no answer at all, an answer cut off before its end, or a task not run. The report's table
+error (5xx), no answer from a hosted provider, an answer cut off before its end, or a task not run. The report's table
 then gets a "Not graded" column, the totals are passes out of graded tasks, and those rows read
 "not graded". The with-and-without-tools comparison counts a task only when both arms graded it.
-A refused key and every mistake of the model's are still failures.
+A refused key, every mistake of the model's, and no answer from a model on this machine (a timeout of a
+slow model, a stopped Ollama) are still failures. Once the daily limit is reached, it holds for the rest of
+the invocation, both arms and every run.
 
 One run of 24 tasks can't separate models a task or two apart: the same model scores differently from run
 to run. `-Dunbbayes.eval.runs=3` runs every task three times; the report then starts with the range of

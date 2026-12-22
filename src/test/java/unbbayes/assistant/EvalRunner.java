@@ -822,7 +822,8 @@ public final class EvalRunner {
 	/**
 	 * Whether the provider turned the request away for now, so the task is run again after a wait:
 	 * a 429 on a per-minute limit, or a 503 when the model is overloaded (#1057: Gemini answered 503
-	 * on 17 of the 132 tasks of one run, and each of those tasks counted as a failure).
+	 * on 17 of the 132 tasks of one run, both arms together: 15 of the 98 with tools and 2 of the 34
+	 * without; each of those tasks counted as a failure).
 	 */
 	static boolean retryable(Result result) {
 		return result.failure != null
@@ -850,8 +851,31 @@ public final class EvalRunner {
 		}
 		return retryable(result) || dailyLimit(result) || f.startsWith(NOT_RUN)
 				|| f.startsWith("error: ") && (f.contains(": error 5") || f.contains("was cut off")
-						|| f.contains("no answer from"));
+						|| f.contains("no answer from") && !localNoAnswer(f));
 	}
+
+	/** Hosts of a model on this machine (Ollama), as {@code ChatClient} names them in "no answer from HOST". */
+	private static final String[] LOCAL_HOSTS = { "localhost", "127.0.0.1", "::1", "[::1]" };
+
+	/**
+	 * Whether {@code failure} is "no answer" from a model on this machine. That is a timeout of a model too
+	 * slow to answer, or a stopped Ollama: the model's or the setup's fault, not a provider's, so it stays a
+	 * failure (#2429 review: graded as "not graded", a slow local model would score higher than before).
+	 */
+	static boolean localNoAnswer(String failure) {
+		for (String host : LOCAL_HOSTS) {
+			if (failure.contains("no answer from " + host + ":")) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Set once a provider's daily limit is used up, and shared by both arms and every run of one invocation
+	 * (#2429 review): before, each arm and each run started afresh and spent one more refused request.
+	 */
+	static final java.util.concurrent.atomic.AtomicBoolean DAILY_LIMIT_REACHED = new java.util.concurrent.atomic.AtomicBoolean();
 
 	/** One task's run, for {@link #runEach}: the tools arm or the no-tools arm; null if the arm skips the task. */
 	interface TaskRun {
@@ -876,17 +900,18 @@ public final class EvalRunner {
 	 * @param arm          runs one task; returns null for a task this arm skips
 	 * @param applies      whether the arm runs this task at all (so skipped kinds are not listed as not run)
 	 * @param label        added to each progress line, e.g. " (no tools)"
+	 * @param limitReached set once the daily limit is used up; passed in, so that one flag spans both arms
+	 *                     and every run of an invocation ({@link #DAILY_LIMIT_REACHED})
 	 */
 	static List<Result> runEach(Iterable<JSONObject> tasks, String prefix, TaskRun arm,
-			java.util.function.Predicate<JSONObject> applies, int pauseSeconds, Sleeper sleeper, String label)
-			throws InterruptedException {
+			java.util.function.Predicate<JSONObject> applies, int pauseSeconds, Sleeper sleeper, String label,
+			java.util.concurrent.atomic.AtomicBoolean limitReached) throws InterruptedException {
 		List<Result> results = new ArrayList<Result>();
-		boolean limitReached = false;
 		for (JSONObject task : tasks) {
 			if (!task.getString("id").startsWith(prefix) || !applies.test(task)) {
 				continue;
 			}
-			if (limitReached) {
+			if (limitReached.get()) {
 				results.add(new Result(task.getString("id"), task.getString("kind"), NOT_RUN, 0,
 						new ArrayList<String>()));
 				continue;
@@ -905,7 +930,7 @@ public final class EvalRunner {
 			System.out.println(r.id + label + ": " + (r.passed() ? "pass" : "FAIL " + r.failure) + " ("
 					+ r.millis / 1000 + " s)");
 			if (dailyLimit(r)) {
-				limitReached = true;
+				limitReached.set(true);
 				System.out.println("The provider's daily request limit is used up: the tasks left are not run.");
 			} else if (pauseSeconds > 0) {
 				sleeper.sleep(pauseSeconds * 1000L);
@@ -998,7 +1023,8 @@ public final class EvalRunner {
 
 	/** Runs every task whose id starts with {@code prefix} once (see {@link #runEach}). */
 	static List<Result> runAll(EvalRunner runner, JSONArray tasks, String prefix) throws InterruptedException {
-		return runEach(list(tasks), prefix, runner::run, task -> true, PAUSE_SECONDS, Thread::sleep, "");
+		return runEach(list(tasks), prefix, runner::run, task -> true, PAUSE_SECONDS, Thread::sleep, "",
+				DAILY_LIMIT_REACHED);
 	}
 
 	/**

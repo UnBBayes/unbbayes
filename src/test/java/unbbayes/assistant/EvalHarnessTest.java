@@ -707,6 +707,32 @@ public class EvalHarnessTest {
 		assertFalse(EvalRunner.notGraded(failed("f", G + "the key was refused")));
 		assertFalse(EvalRunner.notGraded(failed("g", "filled tables before the user agreed")));
 		assertFalse(EvalRunner.notGraded(failed("h", null)));
+		// no answer: from a hosted provider, not graded; from a local model (a timeout, a stopped Ollama), a failure
+		assertTrue(EvalRunner.notGraded(failed("i", "error: no answer from generativelanguage.googleapis.com: Read timed out")));
+		assertFalse(EvalRunner.notGraded(failed("j", "error: no answer from localhost: Read timed out")));
+		assertFalse(EvalRunner.notGraded(failed("k", "error: no answer from 127.0.0.1: Connection refused")));
+	}
+
+	/**
+	 * One daily-limit flag spans the calls of an invocation (both arms, every run): once it is set, a later
+	 * call sends nothing and lists its tasks as not run (#2429 review).
+	 */
+	@Test
+	public void dailyLimitHoldsAcrossArmsAndRuns() throws Exception {
+		java.util.concurrent.atomic.AtomicBoolean limit = new java.util.concurrent.atomic.AtomicBoolean();
+		final List<String> sent = new java.util.ArrayList<String>();
+		EvalRunner.TaskRun arm = task -> {
+			sent.add(task.getString("id"));
+			return failed(task.getString("id"), G + ChatClient.DAILY_LIMIT);
+		};
+		List<Long> sleeps = new java.util.ArrayList<Long>();
+		EvalRunner.runEach(Arrays.asList(plainTask("num-1"), plainTask("num-2")), "", arm, task -> true, 0, sleeps::add,
+				" (no tools)", limit);
+		List<EvalRunner.Result> second = EvalRunner.runEach(Arrays.asList(plainTask("num-1"), plainTask("num-2")), "",
+				arm, task -> true, 0, sleeps::add, "", limit);
+		assertEquals(Arrays.asList("num-1"), sent); // only the first request of the first arm was sent
+		assertEquals(EvalRunner.NOT_RUN, second.get(0).failure);
+		assertEquals(EvalRunner.NOT_RUN, second.get(1).failure);
 	}
 
 	private static JSONObject plainTask(String id) {
@@ -724,7 +750,7 @@ public class EvalHarnessTest {
 					int n = calls.merge(id, 1, Integer::sum);
 					// num-1 is busy twice, then answers
 					return failed(id, "num-1".equals(id) && n <= 2 ? G + ChatClient.BUSY : null);
-				}, task -> true, 5, sleeps::add, "");
+				}, task -> true, 5, sleeps::add, "", new java.util.concurrent.atomic.AtomicBoolean());
 		assertEquals(2, results.size());
 		assertTrue(results.get(0).passed());
 		assertEquals(Integer.valueOf(3), calls.get("num-1"));
@@ -743,7 +769,7 @@ public class EvalHarnessTest {
 				task -> {
 					sent.add(task.getString("id"));
 					return failed(task.getString("id"), "num-2".equals(task.getString("id")) ? G + ChatClient.DAILY_LIMIT : null);
-				}, task -> true, 0, sleeps::add, "");
+				}, task -> true, 0, sleeps::add, "", new java.util.concurrent.atomic.AtomicBoolean());
 		assertEquals(Arrays.asList("num-1", "num-2"), sent); // no request for num-3; dsep-1 is outside the prefix
 		assertEquals(3, results.size());
 		assertEquals(EvalRunner.NOT_RUN, results.get(2).failure);
