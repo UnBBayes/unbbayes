@@ -264,9 +264,20 @@ public class RoundTripTest {
 			unbbayes.controller.mebn.MEBNController controller = new unbbayes.controller.mebn.MEBNController(loaded,
 					new unbbayes.gui.mebn.MEBNNetworkWindow(loaded));
 			assertTrue(controller.getMebnEditionPane() != null);
+			assertSameMFrags(world, mebn, controller.getMultiEntityBayesianNetwork()); // #2485: what the editor opened is the export
 			String shots = System.getProperty("mebn.screenshots");
 			if (shots != null) { // every world, painted with printAll, never a screen capture
-				java.awt.Component pane = controller.getMebnEditionPane();
+				unbbayes.prs.mebn.MFrag largest = null; // shown in the graph: the MFrag with the most nodes (#2485)
+				for (unbbayes.prs.mebn.MFrag m : loaded.getMFragList()) {
+					if (largest == null || m.getNodeList().size() > largest.getNodeList().size()) {
+						largest = m;
+					}
+				}
+				controller.setCurrentMFrag(largest);
+				controller.getScreen().getGraphPane().update(); // the node shapes; the window is never shown, so nothing else makes them
+				// the edition pane that holds the graph (the network window's own), not a second one from getMebnEditionPane()
+				java.awt.Component pane = javax.swing.SwingUtilities.getAncestorOfClass(unbbayes.gui.mebn.MEBNEditionPane.class,
+						controller.getScreen().getGraphPane());
 				java.awt.Dimension size = new java.awt.Dimension(1100, 700);
 				pane.setSize(size);
 				layoutAll(pane);
@@ -278,6 +289,55 @@ public class RoundTripTest {
 				pane.printAll(g);
 				g.dispose();
 				javax.imageio.ImageIO.write(img, "png", new File(shots, "mebn-editor-" + world + ".png"));
+			}
+		}
+	}
+
+	/**
+	 * #2485: the exporter lays out every MFrag, so no two of its nodes share a position (they were all at (0, 0)), and the UBF
+	 * keeps the layout. Headless, so CI runs it.
+	 */
+	@Test
+	public void noTwoNodesOfAnMFragShareAPositionAndTheUbfKeepsThem() throws Exception {
+		for (String world : WORLDS) {
+			TheoryExporter exporter = new TheoryExporter();
+			MultiEntityBayesianNetwork mebn = exporter.export(read(world, "theory.json"), world);
+			assertTrue(world, mebn.getMFragList().size() > 1);
+			for (unbbayes.prs.mebn.MFrag mfrag : mebn.getMFragList()) {
+				java.util.Set<String> seen = new java.util.HashSet<String>();
+				for (unbbayes.prs.Node node : mfrag.getNodeList()) {
+					String at = node.getPosition().x + "," + node.getPosition().y;
+					assertTrue(world + " " + mfrag.getName() + ": " + node.getName() + " shares " + at, seen.add(at));
+				}
+				assertTrue(world + " " + mfrag.getName(), mfrag.getNodeList().size() > 1);
+			}
+			File ubf = new File(tmp.newFolder(), world + ".ubf");
+			exporter.save(mebn, ubf);
+			assertSameMFrags(world, mebn, unbbayes.io.mebn.UbfIO.getInstance().loadMebn(ubf));
+		}
+	}
+
+	/** The same MFrags by name, each with the same number of nodes of every kind, at the same positions. */
+	private static void assertSameMFrags(String world, MultiEntityBayesianNetwork exported, MultiEntityBayesianNetwork other) {
+		assertEquals(world + ": MFrag count", exported.getMFragList().size(), other.getMFragList().size());
+		for (unbbayes.prs.mebn.MFrag m : exported.getMFragList()) {
+			unbbayes.prs.mebn.MFrag o = other.getMFragByName(m.getName());
+			assertTrue(world + ": no MFrag " + m.getName(), o != null);
+			String at = world + " " + m.getName() + ": ";
+			assertEquals(at + "nodes", m.getNodeList().size(), o.getNodeList().size());
+			assertEquals(at + "resident nodes", m.getResidentNodeList().size(), o.getResidentNodeList().size());
+			assertEquals(at + "input nodes", m.getInputNodeList().size(), o.getInputNodeList().size());
+			assertEquals(at + "context nodes", m.getContextNodeList().size(), o.getContextNodeList().size());
+			assertEquals(at + "ordinary variables", m.getOrdinaryVariableList().size(), o.getOrdinaryVariableList().size());
+			for (unbbayes.prs.Node n : m.getNodeList()) {
+				unbbayes.prs.Node k = null;
+				for (unbbayes.prs.Node c : o.getNodeList()) {
+					if (c.getName().equals(n.getName()) && c.getClass() == n.getClass()) {
+						k = c;
+					}
+				}
+				assertTrue(at + "no node " + n.getName(), k != null);
+				assertEquals(at + n.getName(), n.getPosition(), k.getPosition());
 			}
 		}
 	}
