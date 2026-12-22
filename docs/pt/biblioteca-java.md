@@ -71,6 +71,8 @@ estáticos.
 
 ## A partir do Python e de chats com IA
 
+- **Python:** o pacote `unbbayes` é um cliente leve do servidor web do UnBBayes no seu computador; todo número vem do
+  motor. Veja [Use o UnBBayes a partir do Python](tutorial-python.md).
 - **Chats e agentes de IA (MCP):** o servidor MCP permite que o Claude, o ChatGPT e outros clientes MCP montem e
   consultem redes com inferência exata. Veja [Usar o UnBBayes a partir de um chat com IA](servidor-mcp.md) e
   [O servidor MCP do UnBBayes](guia-mcp.md).
