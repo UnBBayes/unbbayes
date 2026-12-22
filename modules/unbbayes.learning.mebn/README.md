@@ -71,8 +71,10 @@ skipped.
 **Layout.** The exporter gives every node of an MFrag its own position (#2485): one row per kind of node, from the top, context nodes, ordinary
 variables (drawn as their `isA` context), input nodes and resident nodes, one column apart, in the order they were added. Before, every node sat at
 (0, 0). `noTwoNodesOfAnMFragShareAPositionAndTheUbfKeepsThem` checks it on the five worlds and that the UBF keeps the positions; it is headless, so
-CI runs it. A position is only drawing: no answer of the engine depends on it.
+CI runs it. A position is only drawing: no answer of the engine depends on it. The layout is made once, by `export`: a node added to an
+MFrag afterwards (in the editor, or by code) stays at (0, 0) until it is moved, and `save` does not lay it out.
 
 `docs/editor-world-a.png` to `docs/editor-world-e.png` show the editor after each world was opened, with the MTheory tree and the graph of the
 world's largest MFrag. They are painted with `printAll` by that test when it runs with `-DargLine=-Dmebn.screenshots=<dir>`, never a screen
-capture.
+capture. The editor draws every node as a card of fixed width, so a long name or formula is cut off with "..." (for example `( oT1 = f...`
+for a context node, `A11(o...` for a resident node); the MTheory tree beside the graph gives the full names.

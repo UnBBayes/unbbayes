@@ -72,6 +72,13 @@ class ShardTest(unittest.TestCase):
         finally:
             shard.SPLIT = saved
 
+    def test_the_mebn_learning_export_has_its_own_shard(self):
+        """The module took 47 of the 56.7 minutes `rest` needed on #2482: it has a shard and `rest` does not run it."""
+        modules = shard.all_modules()
+        self.assertEqual(['unbbayes.learning.mebn'], shard.shard_modules('learning-mebn', modules))
+        self.assertNotIn('unbbayes.learning.mebn', shard.shard_modules('rest', modules))
+        self.assertIn('learning-mebn', shard.SHARDS)
+
     def test_the_two_sbn_modules_have_their_own_shards(self):
         """#1575: MarkovEngine and unbbayes.prs.sbn/cli ran one after the other in one shard (the critical path)."""
         modules = shard.all_modules()
@@ -87,15 +94,17 @@ class ShardTest(unittest.TestCase):
         # the shards are read from modules-shard.py, so a later split needs no change to build.yml (#1562)
         yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
         fallback = "'%s'" % json.dumps(shard.SHARDS)
-        self.assertIn('shard: ${{ fromJSON(needs.select.outputs.shards || %s) }}' % fallback, yml)
+        self.assertIn('shard: ${{ fromJSON(needs.route.outputs.hosted || needs.select.outputs.shards || %s) }}' % fallback, yml)
+        self.assertIn('shard: ${{ fromJSON(needs.route.outputs.mac) }}', yml)         # the Mac shards come from `route` (#1533)
+        self.assertIn('modules-shard.py --route', yml)
         self.assertIn('steps.shards.outputs.shards || steps.every.outputs.shards', yml)
         self.assertIn('modules-shard.py --shards-json', yml)
         self.assertIn('modules-shard.py --needed', yml)
         self.assertIn("modules-shard.py '${{ matrix.shard }}' --only", yml)
         # `select` does not run on a push (#1610), so its outputs are empty there and each use falls back to the
         # list of every shard; that literal is the only place the workflow names the shards, and equals modules-shard.py
-        self.assertEqual(2, yml.count(fallback), 'the matrix and the Mac pilot carry the same fallback')
-        self.assertEqual(2, len(re.findall(r'\["[a-z-]+"(?:, "[a-z-]+")*\]', yml)))
+        self.assertEqual(1, yml.count(fallback), 'the hosted matrix carries the fallback; the Mac matrix has none (route.mac is empty, not every shard)')
+        self.assertEqual(1, len(re.findall(r'\["[a-z-]+"(?:, "[a-z-]+")*\]', yml)))
 
     def test_the_shard_list_as_json_is_every_shard(self):
         import json, subprocess, sys
@@ -103,9 +112,41 @@ class ShardTest(unittest.TestCase):
         self.assertEqual(shard.SHARDS, json.loads(out))
 
 
+class RouteTest(unittest.TestCase):
+    """The Mac takes markov-sbn and sbn-cli only while MAC_RUNNER is on; everything else, and any doubt, stays hosted (#1533)."""
+
+    def test_off_keeps_everything_hosted(self):
+        r = shard.route('', False)
+        self.assertEqual(shard.SHARDS, r['hosted'])
+        self.assertEqual([], r['mac'])
+
+    def test_on_moves_the_two_shards_that_need_nothing(self):
+        r = shard.route('', True)
+        self.assertEqual(['markov-sbn', 'sbn-cli'], r['mac'])
+        self.assertEqual(['protege', 'protege-query', 'optimizer', 'learning-mebn', 'rest'], r['hosted'])
+
+    def test_only_the_selected_shards_and_every_shard_once(self):
+        r = shard.route('["rest", "sbn-cli"]', True)
+        self.assertEqual({'hosted': ['rest'], 'mac': ['sbn-cli']}, r)
+        self.assertEqual({'hosted': ['rest'], 'mac': []}, shard.route('["rest"]', True))
+
+    def test_rest_and_optimizer_never_move_and_the_list_can_grow(self):
+        self.assertEqual([], shard.route('', True, 'rest,optimizer-typo')['mac'])
+        self.assertEqual(['protege-query', 'markov-sbn', 'sbn-cli'], sorted(shard.route('', True, 'protege-query,markov-sbn,sbn-cli')['mac'], key=['protege-query', 'markov-sbn', 'sbn-cli'].index))
+
+    def test_the_command_line_prints_one_field(self):
+        import subprocess, sys
+        out = subprocess.run([sys.executable, str(HERE / 'modules-shard.py'), '--route', '', 'true', '', 'mac'], capture_output=True, text=True).stdout
+        self.assertEqual(['markov-sbn', 'sbn-cli'], json.loads(out))
+
+    def test_a_bad_list_means_every_shard_hosted_or_selected_by_default(self):
+        self.assertEqual(shard.SHARDS, sorted(shard.route('not json', False)['hosted'], key=shard.SHARDS.index))
+        self.assertEqual(shard.SHARDS, sorted(shard.route('"x"', False)['hosted'], key=shard.SHARDS.index))
+
+
 class AffectedShardsTest(unittest.TestCase):
     """#1562: a shard runs only the modules the change affects, and fails safe to all of them."""
-    MODULES = ['unbbayes.gui.mebn.ontology.protege', 'OptimizerUtils', 'MarkovEngine', 'unbbayes.prs.sbn/cli', 'a', 'b']
+    MODULES = ['unbbayes.gui.mebn.ontology.protege', 'OptimizerUtils', 'MarkovEngine', 'unbbayes.prs.sbn/cli', 'unbbayes.learning.mebn', 'a', 'b']
 
     def needed(self, listed):
         return shard.needed_shards(self.MODULES, listed)

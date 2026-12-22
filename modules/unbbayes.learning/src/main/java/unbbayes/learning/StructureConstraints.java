@@ -41,7 +41,10 @@ import java.util.Set;
  *         .forbid("Dyspnea", "Cancer")
  *         .addTier(Arrays.asList("VisitAsia", "Smoker"));
  * </pre>
+ * <p>
+ * Public API of the Learning module (issue #1720, {@link unbbayes.learning.PublicApi}).
  */
+@PublicApi
 public class StructureConstraints {
 
 	/** Arcs that must be in the result: child name to its required parent names. */

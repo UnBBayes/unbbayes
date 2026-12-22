@@ -1,0 +1,779 @@
+{
+ "roots": [
+  "examples/mebn",
+  "modules/unbbayes.prs.mebn/examples",
+  "modules/unbbayes.gui.mebn.ontology.protege/examples",
+  "modules/unbbayes.prs.mebn.softprwol/examples",
+  "modules/unbbayes.prs.medg/examples",
+  "modules/unbbayes.prs.medg/release-examples",
+  "modules/unbbayes.prs.mebn.ssbn.noisymax/examples",
+  "modules/edu.gmu.scicast.mebn.questionGenerator/examples",
+  "modules/unbbayes.pomc/generationOfPOPlugin/examples"
+ ],
+ "cases": [
+  {
+   "id": "CGU-FraudInPublicProcurement",
+   "model": "examples/mebn/CGU/FraudInPublicProcurement.ubf",
+   "kb": "examples/mebn/CGU/FraudInPublicProcurement-KB.plm"
+  },
+  {
+   "id": "CGU-FraudInPublicProcurement-v02",
+   "model": "examples/mebn/CGU/FraudInPublicProcurement-v02.ubf",
+   "kb": null
+  },
+  {
+   "id": "CGU-FraudInPublicProcurement-v03",
+   "model": "examples/mebn/CGU/FraudInPublicProcurement-v03.ubf",
+   "kb": "examples/mebn/CGU/FraudInPublicProcurement-v03-all.plm"
+  },
+  {
+   "id": "CGU-FraudInPublicProcurement-v04",
+   "model": "examples/mebn/CGU/FraudInPublicProcurement-v04.ubf",
+   "kb": null
+  },
+  {
+   "id": "CGU-Licitacao",
+   "model": "examples/mebn/CGU/Licitacao.ubf",
+   "kb": "examples/mebn/CGU/kb.plm",
+   "issues": [
+    "#2480"
+   ]
+  },
+  {
+   "id": "CGU-Licitacao-no-kb",
+   "model": "examples/mebn/CGU/Licitacao.ubf",
+   "kb": null
+  },
+  {
+   "id": "CGU-Licitacao_Indices",
+   "model": "examples/mebn/CGU/Licitacao_Indices.ubf",
+   "kb": "examples/mebn/CGU/kbIndice.plm"
+  },
+  {
+   "id": "CGU-Licitacao_Indices-kbtest",
+   "model": "examples/mebn/CGU/Licitacao_Indices.ubf",
+   "kb": "examples/mebn/CGU/kbtest.plm"
+  },
+  {
+   "id": "CGU-Procurement",
+   "model": "examples/mebn/CGU/Procurement.ubf",
+   "kb": null
+  },
+  {
+   "id": "CGU-Procurement_Indexes",
+   "model": "examples/mebn/CGU/Procurement_Indexes.ubf",
+   "kb": "examples/mebn/CGU/kbIndex.plm"
+  },
+  {
+   "id": "CGU-Procurement_Indexes_EvidenceAsParent",
+   "model": "examples/mebn/CGU/Procurement_Indexes_EvidenceAsParent.ubf",
+   "kb": "examples/mebn/CGU/kbIndexEvidenceAsParent.plm"
+  },
+  {
+   "id": "CGU-PublicProcuremnt",
+   "model": "examples/mebn/CGU/PublicProcuremnt.ubf",
+   "kb": null
+  },
+  {
+   "id": "CGU-Licitacao05",
+   "model": "examples/mebn/CGU/versao 2/Licitacao05.ubf",
+   "kb": null,
+   "issues": [
+    "#2480"
+   ]
+  },
+  {
+   "id": "HeparII",
+   "model": "examples/mebn/HeparII/HeparII_01.ubf",
+   "kb": null
+  },
+  {
+   "id": "LSERA",
+   "model": "examples/mebn/LSERA/lsera.ubf",
+   "kb": null,
+   "issues": [
+    "#2480"
+   ]
+  },
+  {
+   "id": "LahoreBombing30",
+   "model": "examples/mebn/LahoreBombing/LahoreBombing30.ubf",
+   "kb": null,
+   "entities": {
+    "AttackPlan": [
+     "attackplan1"
+    ],
+    "CellPhone": [
+     "cellphone1"
+    ],
+    "PrsnOfIntrst": [
+     "prsnofintrst1"
+    ],
+    "Venue": [
+     "venue1"
+    ]
+   },
+   "issues": [
+    "#2480"
+   ]
+  },
+  {
+   "id": "LahoreBombing31",
+   "model": "examples/mebn/LahoreBombing/LahoreBombing31.ubf",
+   "kb": null,
+   "entities": {
+    "AttackPlan": [
+     "attackplan1"
+    ],
+    "CellPhone": [
+     "cellphone1"
+    ],
+    "PrsnOfIntrst": [
+     "prsnofintrst1"
+    ],
+    "Venue": [
+     "venue1"
+    ]
+   },
+   "issues": [
+    "#2480"
+   ]
+  },
+  {
+   "id": "LahoreBombing32",
+   "model": "examples/mebn/LahoreBombing/LahoreBombing32.ubf",
+   "kb": null
+  },
+  {
+   "id": "LahoreBombing36",
+   "model": "examples/mebn/LahoreBombing/LahoreBombing36.ubf",
+   "kb": null
+  },
+  {
+   "id": "LahoreBombing37",
+   "model": "examples/mebn/LahoreBombing/LahoreBombing37.ubf",
+   "kb": null
+  },
+  {
+   "id": "LahoreBombing38",
+   "model": "examples/mebn/LahoreBombing/LahoreBombing38.ubf",
+   "kb": null
+  },
+  {
+   "id": "LahoreBombing39",
+   "model": "examples/mebn/LahoreBombing/LahoreBombing39.ubf",
+   "kb": null
+  },
+  {
+   "id": "MSO",
+   "model": "examples/mebn/MSO/MSO.ubf",
+   "kb": null,
+   "entities": {
+    "CrewMember": [
+     "crewmember1"
+    ],
+    "ErrorBound": [
+     "errorbound1"
+    ],
+    "Heading": [
+     "heading1"
+    ],
+    "Latitude": [
+     "latitude1"
+    ],
+    "Longitude": [
+     "longitude1"
+    ],
+    "MaritimeActivity": [
+     "maritimeactivity1"
+    ],
+    "Measurement": [
+     "measurement1"
+    ],
+    "NamedLocationType": [
+     "namedlocationtype1"
+    ],
+    "NamedLocation": [
+     "namedlocation1"
+    ],
+    "Number": [
+     "number1"
+    ],
+    "ObjectType": [
+     "objecttype1"
+    ],
+    "Object": [
+     "object1"
+    ],
+    "OrganizationType": [
+     "organizationtype1"
+    ],
+    "Organization": [
+     "organization1"
+    ],
+    "PersonOfInterest": [
+     "personofinterest1"
+    ],
+    "Person": [
+     "person1"
+    ],
+    "PersonalRelationship": [
+     "personalrelationship1"
+    ],
+    "SeamanshipQuality": [
+     "seamanshipquality1"
+    ],
+    "ShipCaptain": [
+     "shipcaptain1"
+    ],
+    "ShipCondition": [
+     "shipcondition1"
+    ],
+    "ShipOfInterest": [
+     "shipofinterest1"
+    ],
+    "ShipReaction": [
+     "shipreaction1"
+    ],
+    "ShipRegistration": [
+     "shipregistration1"
+    ],
+    "ShipReportingStatus": [
+     "shipreportingstatus1"
+    ],
+    "ShipState": [
+     "shipstate1"
+    ],
+    "ShipSystem": [
+     "shipsystem1"
+    ],
+    "ShipType": [
+     "shiptype1"
+    ],
+    "Ship": [
+     "ship1"
+    ],
+    "Speed": [
+     "speed1"
+    ],
+    "Time": [
+     "time1"
+    ],
+    "TransportMode": [
+     "transportmode1"
+    ],
+    "ViolentAct": [
+     "violentact1"
+    ],
+    "VisibleShipCharacteristic": [
+     "visibleshipcharacteristic1"
+    ],
+    "Weapon": [
+     "weapon1"
+    ]
+   },
+   "issues": [
+    "#2480"
+   ]
+  },
+  {
+   "id": "Names-HubOnto",
+   "model": "examples/mebn/Names/HubOnto.ubf",
+   "kb": null,
+   "entities": {
+    "Country": [
+     "country1"
+    ],
+    "O1_Country": [
+     "o1_country1"
+    ],
+    "O1_Duration": [
+     "o1_duration1"
+    ],
+    "O1_EthnicGroup": [
+     "o1_ethnicgroup1"
+    ],
+    "O1_Person": [
+     "o1_person1"
+    ],
+    "O1_PhoneCall": [
+     "o1_phonecall1"
+    ],
+    "O1_StartTime": [
+     "o1_starttime1"
+    ],
+    "Person": [
+     "person1"
+    ],
+    "PhoneCall": [
+     "phonecall1"
+    ]
+   },
+   "issues": [
+    "#2480"
+   ]
+  },
+  {
+   "id": "PROGNOS-prognos",
+   "model": "examples/mebn/PROGNOS/prognos.ubf",
+   "kb": "examples/mebn/PROGNOS/prognos.plm",
+   "issues": [
+    "#2480"
+   ]
+  },
+  {
+   "id": "PROGNOS-prognos-v02",
+   "model": "examples/mebn/PROGNOS/prognos-v02.ubf",
+   "kb": null
+  },
+  {
+   "id": "PROGNOS-prognos2",
+   "model": "examples/mebn/PROGNOS/prognos2.ubf",
+   "kb": null,
+   "entities": {
+    "Organization": [
+     "organization1"
+    ],
+    "Person": [
+     "person1"
+    ],
+    "Ship": [
+     "ship1"
+    ]
+   },
+   "issues": [
+    "#2480"
+   ]
+  },
+  {
+   "id": "PROGNOS-prognos2-v02",
+   "model": "examples/mebn/PROGNOS/prognos2-v02.ubf",
+   "kb": null
+  },
+  {
+   "id": "StarTrek",
+   "model": "examples/mebn/StarTrek/StarTrek.ubf",
+   "kb": null
+  },
+  {
+   "id": "StarTrek-Situation1",
+   "model": "examples/mebn/StarTrek/StarTrek.ubf",
+   "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation1.plm"
+  },
+  {
+   "id": "StarTrek-Situation2",
+   "model": "examples/mebn/StarTrek/StarTrek.ubf",
+   "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation2.plm"
+  },
+  {
+   "id": "StarTrek-Situation3",
+   "model": "examples/mebn/StarTrek/StarTrek.ubf",
+   "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation3.plm"
+  },
+  {
+   "id": "StarTrek-Situation4",
+   "model": "examples/mebn/StarTrek/StarTrek.ubf",
+   "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation4.plm"
+  },
+  {
+   "id": "StarTrek-Situation5",
+   "model": "examples/mebn/StarTrek/StarTrek.ubf",
+   "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation5.plm"
+  },
+  {
+   "id": "StarTrek-Situation6",
+   "model": "examples/mebn/StarTrek/StarTrek.ubf",
+   "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation6.plm"
+  },
+  {
+   "id": "StarTrek_Laxmi",
+   "model": "examples/mebn/StarTrek/StarTrek_Laxmi.ubf",
+   "kb": "examples/mebn/StarTrek/KB_Laxmi.plm",
+   "issues": [
+    "#2480"
+   ]
+  },
+  {
+   "id": "StarTrek_Laxmi-no-kb",
+   "model": "examples/mebn/StarTrek/StarTrek_Laxmi.ubf",
+   "kb": null
+  },
+  {
+   "id": "StarTrek_Simple_TwoSTs-HP_ST1_T1",
+   "model": "examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf",
+   "kb": "examples/mebn/StarTrek/KnowledgeBase_Simple_HP_ST1_T1.plm"
+  },
+  {
+   "id": "StarTrek_Simple_TwoSTs-HP_ST4_T1",
+   "model": "examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf",
+   "kb": "examples/mebn/StarTrek/KnowledgeBase_Simple_HP_ST4_T1.plm"
+  },
+  {
+   "id": "VehicleIdentification",
+   "model": "examples/mebn/VehicleIdentification/VehicleIdentification.ubf",
+   "kb": "examples/mebn/VehicleIdentification/VehicleIdentification.plm",
+   "issues": [
+    "#2419"
+   ]
+  },
+  {
+   "id": "WineAndPizza-ModeloArtigo",
+   "model": "examples/mebn/WineAndPizza/ModeloArtigo.ubf",
+   "kb": null,
+   "entities": {
+    "Pizza": [
+     "pizza1"
+    ],
+    "Topping": [
+     "topping1"
+    ],
+    "Wine": [
+     "wine1"
+    ]
+   }
+  },
+  {
+   "id": "WineAndPizza-ModeloArtigo_plusWineExtra",
+   "model": "examples/mebn/WineAndPizza/ModeloArtigo_plusWineExtra.ubf",
+   "kb": null,
+   "entities": {
+    "Number": [
+     "number1"
+    ],
+    "Pizza": [
+     "pizza1"
+    ],
+    "Topping": [
+     "topping1"
+    ],
+    "Wine": [
+     "wine1"
+    ]
+   }
+  },
+  {
+   "id": "WineAndPizza-ModeloArtigo_plusWineExtra_plusWineSubstitute",
+   "model": "examples/mebn/WineAndPizza/ModeloArtigo_plusWineExtra_plusWineSubstitute.ubf",
+   "kb": null,
+   "entities": {
+    "Client": [
+     "client1"
+    ],
+    "Number": [
+     "number1"
+    ],
+    "Pizza": [
+     "pizza1"
+    ],
+    "Topping": [
+     "topping1"
+    ],
+    "Wine": [
+     "wine1"
+    ]
+   },
+   "issues": [
+    "#2480"
+   ]
+  },
+  {
+   "id": "WineAndPizza-WineAndPizza_Recursion",
+   "model": "examples/mebn/WineAndPizza/WineAndPizza_Recursion.ubf",
+   "kb": null,
+   "entities": {
+    "Client": [
+     "client1"
+    ],
+    "Country": [
+     "country1"
+    ],
+    "Number": [
+     "number1"
+    ],
+    "Pizza": [
+     "pizza1"
+    ],
+    "Topping": [
+     "topping1"
+    ],
+    "Wine": [
+     "wine1"
+    ]
+   }
+  },
+  {
+   "id": "WineAndPizza",
+   "model": "examples/mebn/WineAndPizza/WineAndPizza.ubf",
+   "kb": "examples/mebn/WineAndPizza/WineForMuzzarelaPizza.plm"
+  },
+  {
+   "id": "module-HeparII",
+   "model": "modules/unbbayes.prs.mebn/examples/mebn/HeparII/HeparII_01.ubf",
+   "kb": null
+  },
+  {
+   "id": "module-StarTrek-Situation1",
+   "model": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf",
+   "kb": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm"
+  },
+  {
+   "id": "module-StarTrek_Simple_TwoSTs-HP_ST1_T1",
+   "model": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf",
+   "kb": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Simple_HP_ST1_T1.plm",
+   "issues": [
+    "#2480"
+   ]
+  },
+  {
+   "id": "module-StarTrek_Simple_TwoSTs-HP_ST4_T1",
+   "model": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf",
+   "kb": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Simple_HP_ST4_T1.plm",
+   "issues": [
+    "#2480"
+   ]
+  },
+  {
+   "id": "module-UAVCriticalMaterialTransportation",
+   "model": "modules/unbbayes.prs.mebn/examples/mebn/UAVCriticalMaterialTransportation/UAVCriticalMaterialTransportation.ubf",
+   "kb": "modules/unbbayes.prs.mebn/examples/mebn/UAVCriticalMaterialTransportation/UAVCriticalMaterialTransportation.plm"
+  },
+  {
+   "id": "module-VehicleIdentification",
+   "model": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification.ubf",
+   "kb": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification.plm",
+   "issues": [
+    "#2419"
+   ]
+  },
+  {
+   "id": "module-VehicleIdentification_extended",
+   "model": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification_extended.ubf",
+   "kb": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification_extended.plm",
+   "issues": [
+    "#2419"
+   ]
+  }
+ ],
+ "excluded": [
+  {
+   "file": "examples/mebn/Asia/asia3.ubf",
+   "reason": "does not load: the PR-OWL 1 reader fails with a NullPointerException on categoricalStateClass",
+   "issue": "#2413"
+  },
+  {
+   "file": "examples/mebn/LahoreBombing/LahoreBombing33.plm",
+   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
+   "issue": "#2477"
+  },
+  {
+   "file": "examples/mebn/LahoreBombing/LahoreBombing33.ubf",
+   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
+   "issue": "#2477"
+  },
+  {
+   "file": "examples/mebn/LahoreBombing/LahoreBombing34.plm",
+   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
+   "issue": "#2477"
+  },
+  {
+   "file": "examples/mebn/LahoreBombing/LahoreBombing34.ubf",
+   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
+   "issue": "#2477"
+  },
+  {
+   "file": "examples/mebn/LahoreBombing/LahoreBombing35.plm",
+   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
+   "issue": "#2477"
+  },
+  {
+   "file": "examples/mebn/LahoreBombing/LahoreBombing35.ubf",
+   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
+   "issue": "#2477"
+  },
+  {
+   "file": "examples/mebn/ProcurementRedFlags/ProcurementRedFlags.ubf",
+   "reason": "a PR-OWL 2 model: needs the PR-OWL 2 loader (step 2 of #358)",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/edu.gmu.scicast.mebn.questionGenerator/examples/NobelPrize/NobelPrizeToyDomain.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/edu.gmu.scicast.mebn.questionGenerator/examples/VehicleIdentification/VehicleIdentification.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.gui.mebn.ontology.protege/examples/Procurement Fraud Detection/FraudInPublicProcurement.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.gui.mebn.ontology.protege/examples/SPL/FeatureRecommendation10.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.gui.mebn.ontology.protege/examples/VehicleIdentification/VehicleIdentification.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.gui.mebn.ontology.protege/examples/requirements/UnBBayesFeatureRecommendation.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.gui.mebn.ontology.protege/examples/scicast/SampleDBPediaMTheory.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.pomc/generationOfPOPlugin/examples/RelatedToPreviousParticipants.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.mebn.softprwol/examples/FraudInPublicProcurement.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.mebn.softprwol/examples/vehicleIdentification.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.mebn.softprwol/examples/vehicleIdentification2.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.mebn.ssbn.noisymax/examples/or.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.mebn/examples/mebn/LahoreBombing/LahoreBombing.plm",
+   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
+   "issue": "#2477"
+  },
+  {
+   "file": "modules/unbbayes.prs.mebn/examples/mebn/LahoreBombing/LahoreBombing.ubf",
+   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
+   "issue": "#2477"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/examples/MSAW/MSAW.plm",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/examples/MSAW/MSAW.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/examples/SCITE/Process-Ontology/automatedsuggestion.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/examples/SCITE/Process-Ontology/probrcpclassification.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/examples/fisher/fisher.plm",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/examples/fisher/fisher.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/examples/fisher/fisherMEBN.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/examples/requirements/UnBBayesFeatureRecommendation.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/examples/requirements/test.plm",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/examples/requirements/test2.plm",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/release-examples/MSAW/MSAW.plm",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/release-examples/MSAW/MSAW.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/release-examples/Process-Ontology/automatedsuggestion.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/release-examples/Process-Ontology/probrcpclassification.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/release-examples/fisher/fisher.plm",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/release-examples/fisher/fisher.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/release-examples/fisher/fisherMEBN.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/release-examples/fisher/fisherMEDG/fisher.plm",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/release-examples/fisher/fisherMEDG/fisher.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/release-examples/requirements/UnBBayesFeatureRecommendation.ubf",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/release-examples/requirements/test.plm",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  },
+  {
+   "file": "modules/unbbayes.prs.medg/release-examples/requirements/test2.plm",
+   "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
+   "issue": "#2476"
+  }
+ ]
+}

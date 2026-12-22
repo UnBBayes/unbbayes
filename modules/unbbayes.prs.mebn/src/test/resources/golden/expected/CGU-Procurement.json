@@ -1,0 +1,379 @@
+{
+ "entities": {},
+ "kb": null,
+ "answers": [
+  {
+   "args": ["Licitacao1"],
+   "node": "IrregularidadeLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao2"],
+   "node": "IrregularidadeLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ProjetoBasico1",
+    "Objeto1"
+   ],
+   "node": "BasicProjectDerivedFromObject",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ProjetoBasico1",
+    "Objeto2"
+   ],
+   "node": "BasicProjectDerivedFromObject",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Empresa1",
+    "Empresa1"
+   ],
+   "node": "EnterpriseBusinessRelationship",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Empresa1",
+    "Empresa2"
+   ],
+   "node": "EnterpriseBusinessRelationship",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao1"],
+   "node": "ProcurementBasicProject",
+   "marginals": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "ProjetoBasico1",
+    "ProjetoBasico2",
+    "ProjetoBasico3",
+    "ProjetoBasico4"
+   ]
+  },
+  {
+   "args": ["Licitacao2"],
+   "node": "ProcurementBasicProject",
+   "marginals": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "ProjetoBasico1",
+    "ProjetoBasico2",
+    "ProjetoBasico3",
+    "ProjetoBasico4"
+   ]
+  },
+  {
+   "args": ["Licitacao1"],
+   "node": "ProcurementOwner",
+   "marginals": [1],
+   "ssbnNodes": 1,
+   "states": ["Orgao1"]
+  },
+  {
+   "args": ["Licitacao2"],
+   "node": "ProcurementOwner",
+   "marginals": [1],
+   "ssbnNodes": 1,
+   "states": ["Orgao1"]
+  },
+  {
+   "args": ["Licitacao1"],
+   "node": "ProcurementWinner",
+   "marginals": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Empresa1",
+    "Empresa2",
+    "Empresa3",
+    "Empresa4"
+   ]
+  },
+  {
+   "args": ["Licitacao2"],
+   "node": "ProcurementWinner",
+   "marginals": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Empresa1",
+    "Empresa2",
+    "Empresa3",
+    "Empresa4"
+   ]
+  },
+  {
+   "args": [
+    "Orgao1",
+    "Objeto1"
+   ],
+   "node": "ObjectKnowledge",
+   "marginals": [
+    0.7,
+    0.1,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Alto",
+    "Baixo",
+    "Medio"
+   ]
+  },
+  {
+   "args": [
+    "Orgao1",
+    "Objeto2"
+   ],
+   "node": "ObjectKnowledge",
+   "marginals": [
+    0.7,
+    0.1,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Alto",
+    "Baixo",
+    "Medio"
+   ]
+  },
+  {
+   "args": ["Licitacao1"],
+   "node": "ProcurementObject",
+   "marginals": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Objeto1",
+    "Objeto2",
+    "Objeto3",
+    "Objeto4"
+   ]
+  },
+  {
+   "args": ["Licitacao2"],
+   "node": "ProcurementObject",
+   "marginals": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Objeto1",
+    "Objeto2",
+    "Objeto3",
+    "Objeto4"
+   ]
+  },
+  {
+   "args": [
+    "Socio1",
+    "Empresa1"
+   ],
+   "node": "HasHouse",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "Socio1",
+    "Empresa2"
+   ],
+   "node": "HasHouse",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["Empresa1"],
+   "node": "Owner",
+   "marginals": [1],
+   "ssbnNodes": 1,
+   "states": ["Socio1"]
+  },
+  {
+   "args": ["Empresa2"],
+   "node": "Owner",
+   "marginals": [1],
+   "ssbnNodes": 1,
+   "states": ["Socio1"]
+  },
+  {
+   "args": [
+    "Socio1",
+    "Empresa1"
+   ],
+   "node": "HasCar",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "Socio1",
+    "Empresa2"
+   ],
+   "node": "HasCar",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["Empresa1"],
+   "node": "EnterpriseSize",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Grande",
+    "Medio",
+    "Pequena"
+   ]
+  },
+  {
+   "args": ["Empresa2"],
+   "node": "EnterpriseSize",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Grande",
+    "Medio",
+    "Pequena"
+   ]
+  },
+  {
+   "args": [
+    "Socio1",
+    "Empresa1"
+   ],
+   "node": "Education",
+   "marginals": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Analfabeto",
+    "EnsinoFudamental",
+    "EnsinoFundamental",
+    "EnsinoMedio",
+    "EnsinoSuperior"
+   ]
+  },
+  {
+   "args": [
+    "Socio1",
+    "Empresa2"
+   ],
+   "node": "Education",
+   "marginals": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Analfabeto",
+    "EnsinoFudamental",
+    "EnsinoFundamental",
+    "EnsinoMedio",
+    "EnsinoSuperior"
+   ]
+  },
+  {
+   "args": [
+    "Empresa1",
+    "Socio1"
+   ],
+   "node": "IsOwnerFront",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Empresa2",
+    "Socio1"
+   ],
+   "node": "IsOwnerFront",
+   "error": "SSBN_FAILED"
+  }
+ ],
+ "model": "examples/mebn/CGU/Procurement.ubf",
+ "id": "CGU-Procurement",
+ "issues": []
+}

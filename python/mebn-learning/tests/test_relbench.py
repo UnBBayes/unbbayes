@@ -229,6 +229,29 @@ def test_manifest_reader_takes_the_subset_and_refuses_the_rest(tmp_path):
             read_manifest(p)
 
 
+def test_each_input_is_parsed_from_the_bytes_that_were_checked(tmp_path, monkeypatch):
+    """#2499 (review of #2488): each file is read once, and the bytes checked are the bytes parsed.
+
+    Every file is overwritten on disk right after the loader reads it; the load must still give the original data.
+    """
+    folder, decl = make_db(tmp_path)
+    before = load_relbench(folder, decl)
+    reads = []
+    real = Path.read_bytes
+
+    def read_then_tamper(self):
+        data = real(self)
+        reads.append(self.name)
+        self.write_bytes(b"tampered after the check")  # a file changed between the check and any later read
+        return data
+
+    monkeypatch.setattr(Path, "read_bytes", read_then_tamper)
+    after = load_relbench(folder, decl)
+    assert sorted(reads) == sorted(["manifest.yaml", *(f"{t}.parquet" for t in before.tables)])
+    assert {t: tb.data for t, tb in after.tables.items()} == {t: tb.data for t, tb in before.tables.items()}
+    assert after.inputs == before.inputs
+
+
 def test_cli_dry_load_writes_the_report(tmp_path, capsys):
     folder, decl = make_db(tmp_path)
     assert main(["dry-load", str(folder), str(decl), "--out", str(tmp_path / "out")]) == 0
@@ -263,3 +286,55 @@ def test_the_h5_declarations_are_complete(db):
     assert len(decl["source"]["revision"]) == 40
     for cite in decl["doc"].values():
         assert cite["source"].startswith("https://")
+
+
+def test_h5_harness_runs_on_a_relbench_database_and_refuses_an_h5_one_before_reading_it(tmp_path, monkeypatch):
+    """#2426: ``mebn-learning h5 --relbench`` runs the harness on a RelBench database (the tiny one, root driver, two
+    folds since it has four drivers). An H5 name in the declaration is refused before ``load_relbench`` reads anything.
+    """
+    folder, decl = make_db(tmp_path)
+    out = tmp_path / "h5"
+    args = ["h5", "--relbench", str(folder), str(decl), "driver", "--folds", "2", "--resamples", "50"]
+    assert main([*args, "--no-second-rule-set", "--out", str(out)]) == 0
+    summary = json.loads((out / "h5.json").read_text())
+    assert summary["primary"]["databases"][0]["database"] == "tiny-rel"
+    assert summary["losses"][0]["split"]["root"] == "driver"
+    edit_declaration(decl, lambda d: d.update(name="rel-f1"))
+    import mebn_learning.relational as rel
+
+    monkeypatch.setattr(rel, "load_relbench", lambda *a: (_ for _ in ()).throw(AssertionError("data were read")))
+    assert main(args) == 1  # refused by the run freeze check, with no read of the data
+
+
+def test_h5_harness_runs_on_an_h5_database_only_with_a_matching_freeze(tmp_path, monkeypatch):
+    """#2514: with a freeze that names the database, root, time column, seed and commit, the run goes ahead; a run with
+    another seed is refused before ``load_relbench`` reads anything. The database here is the tiny one under an H5 name."""
+    from mebn_learning import h5
+
+    folder, decl = make_db(tmp_path)
+    edit_declaration(decl, lambda d: d.update(name="rel-f1"))
+    (folder / "manifest.yaml").write_text(MANIFEST.replace("name: tiny-rel", "name: rel-f1"))
+    edit_declaration(
+        decl, lambda d: d["source"]["files"].update({"manifest.yaml": sha256_file(folder / "manifest.yaml")})
+    )
+    commit = "d" * 40
+    freeze = tmp_path / "freeze.json"
+    freeze.write_text(
+        json.dumps(
+            {
+                "format": h5.FREEZE_FORMAT,
+                "harness_commit": commit,
+                "databases": {"rel-f1": {"root": "driver", "time_column": None, "seed": 3}},
+            }
+        )
+    )
+    monkeypatch.setattr(h5, "verify_harness_commit", lambda harness, freeze: harness)  # the git rule: test_h5.py
+    base = ["h5", "--relbench", str(folder), str(decl), "driver", "--folds", "2", "--resamples", "50"]
+    out = tmp_path / "h5"
+    common = ["--run-freeze", str(freeze), "--no-second-rule-set", "--out", str(out)]
+    assert main([*base, "--seed", "3", *common]) == 0
+    assert json.loads((out / "h5.json").read_text())["primary"]["databases"][0]["database"] == "rel-f1"
+    import mebn_learning.relational as rel
+
+    monkeypatch.setattr(rel, "load_relbench", lambda *a: (_ for _ in ()).throw(AssertionError("data were read")))
+    assert main([*base, "--seed", "4", *common]) == 1

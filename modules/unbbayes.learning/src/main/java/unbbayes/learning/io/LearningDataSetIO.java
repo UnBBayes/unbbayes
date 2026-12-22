@@ -3,6 +3,7 @@
  */
 package unbbayes.learning.io;
 
+import unbbayes.learning.PublicApi;
 import java.io.File;
 import java.io.IOException;
 import java.util.ResourceBundle;
@@ -19,9 +20,13 @@ import unbbayes.prs.Graph;
  * It is used by UnBBayes'core in order to correctly
  * identify that TXT files must be delegated to the owner
  * of this I/O
+ * <p>
+ * Public API of the Learning module (issue #1720, {@link unbbayes.learning.PublicApi}).
+ *
  * @author Shou Matsumoto
  *
  */
+@PublicApi
 public class LearningDataSetIO implements BaseIO {
 
 	private String name = "Learning";
