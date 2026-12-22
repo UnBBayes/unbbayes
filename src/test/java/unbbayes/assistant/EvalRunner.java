@@ -701,6 +701,89 @@ public final class EvalRunner {
 		return text == null ? "" : text.replace("|", "\\|").replace("\n", " ");
 	}
 
+	/**
+	 * One result as JSON, for the saved runs of the weekly report (#1061). Everything the reports use is
+	 * kept, the answer too (the model's text); no key ever reaches a result.
+	 */
+	static JSONObject toJson(Result r) {
+		return new JSONObject().put("id", r.id).put("kind", r.kind).put("failure", r.failure == null ? JSONObject.NULL : r.failure)
+				.put("millis", r.millis).put("tools", new JSONArray(r.tools)).put("answer", r.answer).put("retries", r.retries);
+	}
+
+	/** The inverse of {@link #toJson}. */
+	static Result fromJson(JSONObject o) {
+		List<String> tools = new ArrayList<String>();
+		JSONArray t = o.optJSONArray("tools");
+		for (int i = 0; t != null && i < t.length(); i++) {
+			tools.add(t.getString(i));
+		}
+		Result r = new Result(o.getString("id"), o.getString("kind"), o.isNull("failure") ? null : o.getString("failure"),
+				o.optLong("millis"), tools, o.optString("answer", ""));
+		r.retries = o.optInt("retries");
+		return r;
+	}
+
+	/** Writes one run to {@code file}, one JSON object per line. */
+	static void save(File file, List<Result> results) throws IOException {
+		StringBuilder out = new StringBuilder();
+		for (Result r : results) {
+			out.append(toJson(r)).append('\n');
+		}
+		file.getAbsoluteFile().getParentFile().mkdirs();
+		Files.write(file.toPath(), out.toString().getBytes(StandardCharsets.UTF_8));
+	}
+
+	/** Reads a run written by {@link #save}; blank lines are skipped. */
+	static List<Result> load(File file) throws IOException {
+		List<Result> results = new ArrayList<Result>();
+		for (String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
+			if (!line.trim().isEmpty()) {
+				results.add(fromJson(new JSONObject(line)));
+			}
+		}
+		return results;
+	}
+
+	/** How a saved run of the tools arm is named: {@code run-1.jsonl}, {@code run-2.jsonl}, ... */
+	static final java.util.regex.Pattern RUN_FILE = java.util.regex.Pattern.compile("run-(\\d+)\\.jsonl");
+
+	/** The saved no-tools arm in a weekly folder (#1060, #1061). */
+	static final String NO_TOOLS_FILE = "no-tools.jsonl";
+
+	/**
+	 * The saved runs in {@code dir}, in run order (run-2 before run-10). A hosted model's free tier allows about
+	 * one full run a day, so a week's runs are added one invocation at a time (#1061).
+	 */
+	static List<File> runFiles(File dir) {
+		List<File> files = new ArrayList<File>();
+		File[] all = dir.listFiles();
+		for (int i = 0; all != null && i < all.length; i++) {
+			if (RUN_FILE.matcher(all[i].getName()).matches()) {
+				files.add(all[i]);
+			}
+		}
+		files.sort((a, b) -> Integer.compare(runNumber(a), runNumber(b)));
+		return files;
+	}
+
+	private static int runNumber(File f) {
+		java.util.regex.Matcher m = RUN_FILE.matcher(f.getName());
+		return m.matches() ? Integer.parseInt(m.group(1)) : 0;
+	}
+
+	/** The file for the next run in {@code dir}: one past the highest run there. */
+	static File nextRunFile(File dir) {
+		List<File> files = runFiles(dir);
+		int next = files.isEmpty() ? 1 : runNumber(files.get(files.size() - 1)) + 1;
+		return new File(dir, "run-" + next + ".jsonl");
+	}
+
+	/**
+	 * Where to save each run as JSON lines, for {@link WeeklyReport}: {@code -Dunbbayes.eval.saveDir=DIR}
+	 * (#1061). Unset: nothing is saved.
+	 */
+	static final String SAVE_DIR = System.getProperty("unbbayes.eval.saveDir", "").trim();
+
 	/** File in {@code ~/.unbbayes/} with one key per provider: {@code gemini=...}, {@code openai=...}. */
 	static final String KEYS_FILE = "eval-keys.properties";
 
@@ -877,6 +960,9 @@ public final class EvalRunner {
 		List<Result> baseline = null;
 		if (!"tools".equals(arm)) {
 			baseline = new NoToolsBaseline(runner, settings, Transport.DEFAULT).runAll(list(tasks), prefix);
+			if (!SAVE_DIR.isEmpty()) {
+				save(new File(SAVE_DIR, NO_TOOLS_FILE), baseline);
+			}
 		}
 		if ("no-tools".equals(arm)) {
 			String text = report(provider + " " + args[0] + " (no tools)", baseline);
@@ -891,6 +977,12 @@ public final class EvalRunner {
 				System.out.println("run " + run + " of " + RUNS);
 			}
 			runs.add(runAll(runner, tasks, prefix));
+			if (!SAVE_DIR.isEmpty()) {
+				// saved at once, so a run that dies later in the week keeps the runs before it
+				File saved = nextRunFile(new File(SAVE_DIR));
+				save(saved, runs.get(runs.size() - 1));
+				System.out.println("saved " + saved);
+			}
 		}
 		String text = RUNS == 1 ? report(provider + " " + args[0], runs.get(0))
 				: summary(provider + " " + args[0], runs) + "\n" + report(provider + " " + args[0] + ", run 1", runs.get(0));
@@ -910,53 +1002,91 @@ public final class EvalRunner {
 	}
 
 	/**
-	 * Several runs of the same model: the range of passes per kind and in all (one run of 24 tasks
-	 * can't tell apart models closer than a task or two), and how often each task passed, for
-	 * the tasks that didn't pass every time.
+	 * Several runs of the same model (#1061: the weekly report spreads over 5): per kind, the pass rate's
+	 * range over the runs and each run's passed / graded; the same for all kinds; how many tasks each run
+	 * did not grade; and the tasks that did not pass every run that graded them. One run can't tell apart
+	 * models a task or two apart, so the range is the number to compare.
+	 *
+	 * <p>A task that ended on the provider's side ({@link #notGraded}) counts neither way, as in
+	 * {@link #report}; so a run's denominator can be smaller than the task count, and the rate, not the
+	 * count, is what is compared across runs.
 	 */
 	static String summary(String model, List<List<Result>> runs) {
-		Map<String, int[]> range = new LinkedHashMap<String, int[]>(); // kind -> min, max, tasks
-		Map<String, Integer> passesPerTask = new LinkedHashMap<String, Integer>();
-		int minAll = Integer.MAX_VALUE, maxAll = 0, tasks = 0;
-		for (List<Result> run : runs) {
-			Map<String, Integer> passed = new LinkedHashMap<String, Integer>();
-			Map<String, Integer> count = new LinkedHashMap<String, Integer>();
-			int all = 0;
-			for (Result r : run) {
-				passed.put(r.kind, (passed.containsKey(r.kind) ? passed.get(r.kind) : 0) + (r.passed() ? 1 : 0));
-				count.put(r.kind, (count.containsKey(r.kind) ? count.get(r.kind) : 0) + 1);
-				passesPerTask.put(r.id, (passesPerTask.containsKey(r.id) ? passesPerTask.get(r.id) : 0) + (r.passed() ? 1 : 0));
-				all += r.passed() ? 1 : 0;
-			}
-			for (Map.Entry<String, Integer> e : passed.entrySet()) {
-				int[] mm = range.get(e.getKey());
-				if (mm == null) {
-					range.put(e.getKey(), mm = new int[] { Integer.MAX_VALUE, 0, count.get(e.getKey()) });
+		// kind -> one {passed, graded} per run; "all" collects every kind
+		Map<String, List<int[]>> perKind = new LinkedHashMap<String, List<int[]>>();
+		Map<String, int[]> perTask = new LinkedHashMap<String, int[]>(); // id -> passed, graded
+		List<Integer> notGradedPerRun = new ArrayList<Integer>();
+		for (int k = 0; k < runs.size(); k++) {
+			int notGraded = 0;
+			for (Result r : runs.get(k)) {
+				if (notGraded(r)) {
+					notGraded++;
+					continue;
 				}
-				mm[0] = Math.min(mm[0], e.getValue());
-				mm[1] = Math.max(mm[1], e.getValue());
+				for (String kind : new String[] { r.kind, ALL }) {
+					List<int[]> counts = perKind.get(kind);
+					if (counts == null) {
+						perKind.put(kind, counts = new ArrayList<int[]>());
+					}
+					while (counts.size() <= k) {
+						counts.add(new int[2]);
+					}
+					counts.get(k)[0] += r.passed() ? 1 : 0;
+					counts.get(k)[1]++;
+				}
+				int[] t = perTask.get(r.id);
+				if (t == null) {
+					perTask.put(r.id, t = new int[2]);
+				}
+				t[0] += r.passed() ? 1 : 0;
+				t[1]++;
 			}
-			minAll = Math.min(minAll, all);
-			maxAll = Math.max(maxAll, all);
-			tasks = run.size();
+			notGradedPerRun.add(notGraded);
+		}
+		// "all" goes last, after the kinds in task order
+		List<int[]> all = perKind.remove(ALL);
+		if (all != null) {
+			perKind.put(ALL, all);
 		}
 		StringBuilder out = new StringBuilder();
-		out.append("### ").append(model).append(", ").append(runs.size()).append(" runs\n\n| Kind | Passed (min-max) |\n|---|---|\n");
-		for (Map.Entry<String, int[]> e : range.entrySet()) {
-			out.append("| ").append(e.getKey()).append(" | ").append(span(e.getValue()[0], e.getValue()[1])).append(" / ")
-					.append(e.getValue()[2]).append(" |\n");
+		out.append("### ").append(model).append(", ").append(runs.size()).append(" runs\n\n")
+				.append("| Kind | Pass rate (min-max) | Passed / graded, per run |\n|---|---|---|\n");
+		for (Map.Entry<String, List<int[]>> e : perKind.entrySet()) {
+			boolean bold = ALL.equals(e.getKey());
+			int min = Integer.MAX_VALUE, max = -1;
+			StringBuilder each = new StringBuilder();
+			for (int k = 0; k < runs.size(); k++) {
+				int[] c = k < e.getValue().size() ? e.getValue().get(k) : new int[2];
+				each.append(k == 0 ? "" : ", ").append(c[0]).append(" / ").append(c[1]);
+				if (c[1] > 0) {
+					int rate = Math.round(100f * c[0] / c[1]);
+					min = Math.min(min, rate);
+					max = Math.max(max, rate);
+				}
+			}
+			String rate = max < 0 ? "-" : span(min, max) + "%";
+			out.append("| ").append(bold ? "**all**" : e.getKey()).append(" | ").append(bold ? "**" + rate + "**" : rate)
+					.append(" | ").append(each).append(" |\n");
 		}
-		out.append("| **all** | **").append(span(minAll, maxAll)).append(" / ").append(tasks).append("** |\n\n");
+		out.append("\nNot graded, per run (provider errors): ");
+		for (int k = 0; k < notGradedPerRun.size(); k++) {
+			out.append(k == 0 ? "" : ", ").append(notGradedPerRun.get(k));
+		}
+		out.append(".\n\n");
 		StringBuilder unstable = new StringBuilder();
-		for (Map.Entry<String, Integer> e : passesPerTask.entrySet()) {
-			if (e.getValue() < runs.size()) {
-				unstable.append(unstable.length() == 0 ? "" : ", ").append(e.getKey()).append(" ").append(e.getValue())
-						.append("/").append(runs.size());
+		for (Map.Entry<String, int[]> e : perTask.entrySet()) {
+			if (e.getValue()[0] < e.getValue()[1]) {
+				unstable.append(unstable.length() == 0 ? "" : ", ").append(e.getKey()).append(" ").append(e.getValue()[0])
+						.append("/").append(e.getValue()[1]);
 			}
 		}
-		out.append("Tasks that did not pass every run: ").append(unstable.length() == 0 ? "none" : unstable).append(".\n");
+		out.append("Tasks that did not pass every run that graded them: ").append(unstable.length() == 0 ? "none" : unstable)
+				.append(".\n");
 		return out.toString();
 	}
+
+	/** The key of the all-kinds row in {@link #summary}; not a task kind. */
+	private static final String ALL = "\u0000all";
 
 	private static String span(int min, int max) {
 		return min == max ? String.valueOf(min) : min + "-" + max;
