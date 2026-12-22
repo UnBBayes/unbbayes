@@ -97,9 +97,24 @@ is read from the `UNBBAYES_ASSISTANT_KEY` environment variable, or else from `~/
 one line per provider (`gemini=...`, `openai=...`, `anthropic=...`). Make that file readable by you only
 (`chmod 600`). The key is never printed or written to the report.
 
-Free tiers limit requests per minute (Gemini's free tier allows only a few). A task the provider refuses
-with "too many requests" is run again after 20, 40, 60 and 90 seconds. To stay under the limit from the
-start, add a pause after every task: `java -Dunbbayes.eval.pauseSeconds=20 ...`.
+Free tiers limit requests per minute and per day. A task the provider turns away for now, with "too
+many requests" (429) or "the service is busy" (503, an overloaded model), is run again after 20, 40, 60
+and 90 seconds. To stay under the per-minute limit from the start, add a pause after every task:
+`java -Dunbbayes.eval.pauseSeconds=20 ...`.
+
+Gemini's free tier also allows **500 requests a day per model** (gemini-3.5-flash-lite, December 2026;
+the limits are on [Google's rate-limits page](https://aistudio.google.com/docs/rate-limits)). A full run
+of both arms sends about that many, so plan one full run per model per day. When the daily limit is used
+up, waiting does not help: the run stops sending, and the tasks left are listed as "not run". Use
+`gemini-3.5-flash-lite`, the assistant's default for Gemini: Google no longer serves `gemini-2.5-flash`
+to new keys (it answers 404).
+
+**Not graded (#1057).** A task that ends on the provider's side counts neither as a pass nor as a
+failure. That covers a provider still busy or rate limited after every wait, the daily limit, a server
+error (5xx), no answer at all, an answer cut off before its end, or a task not run. The report's table
+then gets a "Not graded" column, the totals are passes out of graded tasks, and those rows read
+"not graded". The with-and-without-tools comparison counts a task only when both arms graded it.
+A refused key and every mistake of the model's are still failures.
 
 One run of 24 tasks can't separate models a task or two apart: the same model scores differently from run
 to run. `-Dunbbayes.eval.runs=3` runs every task three times; the report then starts with the range of
@@ -153,9 +168,69 @@ First run (2026-12-14, qwen3.5:9b on Ollama, one run each):
 - **Time doesn't tie:** without tools, one answer took 75 minutes and was still wrong.
 - **The explain kind is graded more strictly with tools:** three of its four failures there are a
   missing `evidence_impact` call, not a wrong finding.
-- **Bigger networks and a hosted model (#1057) are the next comparison.**
+- **A hosted model:** see "Gemini, hosted" under Results (#1057). Bigger networks are the next comparison.
 
 ## Results
+
+### Gemini, hosted (#1057, 2026-12-22)
+
+The first hosted run: **gemini-3.5-flash-lite** on Google's free tier, the provider the setup screen
+offers when Ollama is not running. All 98 tasks, both arms (`-Dunbbayes.eval.arm=both`), one run, with
+a 20 s pause after every task. Run on main at **`bb6ce370c`** from 06:34 to 07:59 UTC, before this
+issue's changes to the harness. The counts below apply this issue's "not graded" rule by hand to that
+run's report.
+
+| Kind | With tools | Not graded |
+|---|---|---|
+| Probabilities | 9 / 9 | 3 |
+| D-separation | 8 / 8 | 1 |
+| Docs | 6 / 6 | 0 |
+| Edits | 3 / 3 | 1 |
+| Show | 9 / 9 | 3 |
+| Build | 2 / 7 | 4 |
+| Fix | 8 / 8 | 2 |
+| Explain | 9 / 10 | 3 |
+| Path | 0 / 0 | 1 |
+| Elicit | 8 / 8 | 2 |
+| Scope | 10 / 10 | 0 |
+| **All** | **72 / 78** | **20** |
+| Median time per task | 13 s | |
+
+The 98 tasks include the Portuguese ones (#1058), which the alpha 2 run below did not have, so the
+totals don't compare one to one.
+
+With and without tools, over the 24 tasks both arms graded:
+
+| Kind | With tools | No tools | Difference |
+|---|---|---|---|
+| number | 8 / 8 | 6 / 8 | +2 |
+| dsep | 7 / 7 | 5 / 7 | +2 |
+| explain | 9 / 9 | 6 / 9 | +3 |
+| **all** | **24 / 24** | **17 / 24** | **+7** |
+
+What it shows:
+
+- **Every graded failure but one is a build that fills its tables before asking.** Four of the five
+  build failures are "filled tables before the user agreed", as for the local models since #919. The
+  fifth left Alarm's table uniform. The one other failure is hands-explain-8, which did not name the
+  finding that moved the target most.
+- **The tools matter more here than for qwen3.5:9b.** Gemini without tools got two d-separation
+  verdicts wrong and misnamed the biggest mover in two explain tasks. qwen3.5:9b tied with and without
+  tools on asia (#1060, above).
+- **20 tasks were lost to the provider, not the model.**
+  - 15 got Gemini's 503 ("overloaded"): the harness ran a task again only after a 429 then, so each
+    ended at once.
+  - The last 5 hit the daily limit of 500 requests (the 429 body names
+    `GenerateRequestsPerDayPerProjectPerModel-FreeTier`).
+  - The no-tools arm lost 4: two 503s and two answers cut off mid-stream.
+- **What this issue changed in the harness.**
+  - A 503 is now waited out like a 429, and the run stops at the daily limit.
+  - Lost tasks are reported as not graded.
+  - The client now reads Gemini's error body, which comes as an array (`[{"error": ...}]`). Before,
+    every Gemini error, in the app too, reached the user without Google's own message.
+- **Caveat on the not-graded rule.** Tasks with more model calls (builds, elicitation) meet more 503s,
+  so leaving lost tasks out can favour the short kinds. The weekly runs (#1061) repeat the whole set and
+  show whether a kind's score moves.
 
 ### Alpha 2: all 41 tasks on main before the release (2026-12-12)
 

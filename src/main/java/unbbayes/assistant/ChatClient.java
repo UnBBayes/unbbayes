@@ -648,12 +648,31 @@ public class ChatClient {
 		}
 	}
 
-	/** A sentence for the user; never includes the key. */
-	private String describeError(Transport.Response response) {
+	/**
+	 * Words in a 429's body that mean a quota per day, not per minute, is used up (#1057). Gemini's
+	 * free tier allows 500 requests a day per model and names the quota
+	 * {@code GenerateRequestsPerDayPerProjectPerModel-FreeTier}; waiting a minute does not help then.
+	 */
+	private static final String[] PER_DAY = {"PerDay", "per day"};
+
+	/**
+	 * A sentence for the user; never includes the key. The provider's own message, when its body has
+	 * one, follows in brackets: only its first line, because Gemini's runs on with links and quota
+	 * names.
+	 *
+	 * <p>The body is read in both shapes seen so far: {@code {"error": ...}} (OpenAI, Ollama) and
+	 * {@code [{"error": ...}]}, the array Gemini's OpenAI-compatible route answers with (#1057).
+	 * Before that, every Gemini error lost its message.
+	 */
+	String describeError(Transport.Response response) {
+		String body = response.getBody() == null ? "" : response.getBody();
 		String detail = "";
 		try {
-			JSONObject body = new JSONObject(response.getBody());
-			Object error = body.opt("error");
+			Object parsed = new org.json.JSONTokener(body).nextValue();
+			if (parsed instanceof JSONArray && ((JSONArray) parsed).length() > 0) {
+				parsed = ((JSONArray) parsed).opt(0); // Gemini: [{"error": {...}}]
+			}
+			Object error = parsed instanceof JSONObject ? ((JSONObject) parsed).opt("error") : null;
 			if (error instanceof JSONObject) {
 				detail = ((JSONObject) error).optString("message", "");
 			} else if (error instanceof String) {
@@ -662,6 +681,8 @@ public class ChatClient {
 		} catch (JSONException e) {
 			// not JSON: no detail
 		}
+		int newline = detail.indexOf('\n');
+		detail = (newline >= 0 ? detail.substring(0, newline) : detail).trim();
 		String what;
 		switch (response.getStatus()) {
 		case 401:
@@ -672,11 +693,30 @@ public class ChatClient {
 			what = "the model or address was not found";
 			break;
 		case 429:
-			what = "too many requests (a rate or free-tier limit)";
+			what = mentionsAny(body, PER_DAY) ? DAILY_LIMIT : "too many requests (a rate or free-tier limit)";
+			break;
+		case 503:
+			// Gemini answers 503 when the model is overloaded; it passes within seconds or minutes
+			what = BUSY;
 			break;
 		default:
 			what = "error " + response.getStatus();
 		}
 		return host() + ": " + what + (detail.isEmpty() ? "" : " (" + detail + ")");
+	}
+
+	/** The words of {@link #describeError} for a 429 on a daily quota: try again tomorrow, not in a minute. */
+	static final String DAILY_LIMIT = "the daily request limit is used up (it resets the next day)";
+
+	/** The words of {@link #describeError} for a 503: the provider is overloaded for now. */
+	static final String BUSY = "the service is busy (try again in a minute)";
+
+	private static boolean mentionsAny(String text, String[] words) {
+		for (String w : words) {
+			if (text.contains(w)) {
+				return true;
+			}
+		}
+		return false;
 	}
 }

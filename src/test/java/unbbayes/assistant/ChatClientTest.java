@@ -162,6 +162,35 @@ public class ChatClientTest {
 		}
 	}
 
+	/**
+	 * Gemini's OpenAI-compatible route wraps its error in an array; its message is read, cut to the first
+	 * line, and a 429 on the daily quota says so (#1057). A 503 reads as busy.
+	 */
+	@Test
+	public void geminiErrorsInAnArray() throws Exception {
+		String daily = "[{\"error\": {\"code\": 429, \"message\": \"You exceeded your current quota.\\n* Quota exceeded "
+				+ "for metric: generate_content_free_tier_requests, limit: 500\", \"status\": \"RESOURCE_EXHAUSTED\", "
+				+ "\"details\": [{\"quotaId\": \"GenerateRequestsPerDayPerProjectPerModel-FreeTier\"}]}}]";
+		String minute = "[{\"error\": {\"code\": 429, \"message\": \"Resource has been exhausted.\", "
+				+ "\"details\": [{\"quotaId\": \"GenerateRequestsPerMinutePerProjectPerModel-FreeTier\"}]}}]";
+		String busy = "[{\"error\": {\"code\": 503, \"message\": \"The model is overloaded. Please try again later.\"}}]";
+		ChatClient client = new ChatClient(AssistantSettings.of(Provider.GEMINI, "k"),
+				new FakeTransport().reply(429, daily).reply(429, minute).reply(503, busy).reply(500, "{\"error\": \"boom\"}"));
+		String[] expected = {
+				"generativelanguage.googleapis.com: " + ChatClient.DAILY_LIMIT + " (You exceeded your current quota.)",
+				"generativelanguage.googleapis.com: too many requests (a rate or free-tier limit) (Resource has been exhausted.)",
+				"generativelanguage.googleapis.com: " + ChatClient.BUSY + " (The model is overloaded. Please try again later.)",
+				"generativelanguage.googleapis.com: error 500 (boom)" }; // the bare-object shape still reads
+		for (String e : expected) {
+			try {
+				client.complete(hello(), null);
+				fail();
+			} catch (ChatClient.ChatException x) {
+				assertEquals(e, x.getMessage());
+			}
+		}
+	}
+
 	@Test
 	public void detectsOllamaModels() {
 		FakeTransport transport = new FakeTransport()
