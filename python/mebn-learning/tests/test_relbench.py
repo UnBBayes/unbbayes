@@ -19,6 +19,7 @@ from mebn_learning.relational import (
     _parquet,
     dry_load_report,
     load_relbench,
+    parse_manifest,
     preprocess,
     read_declaration,
     read_manifest,
@@ -227,6 +228,32 @@ def test_manifest_reader_takes_the_subset_and_refuses_the_rest(tmp_path):
         p.write_text(bad)
         with pytest.raises(ValueError, match=why):
             read_manifest(p)
+
+
+def test_manifest_reader_drops_inline_comments_as_yaml_does():
+    """#2498 (review of #2488): a trailing ``# comment`` is not part of the value; a ``#`` inside quotes or a word is."""
+    m = parse_manifest(
+        "name: tiny  # the name\n"
+        "tables:  # all of them\n"
+        "  a:\n"
+        "    pkey: id # key\n"
+        "    time_col: null  # none\n"
+        "    note: 'x # y'  # a quoted hash is text\n"
+        "    tag: c#sharp\n"
+        "    q: 'it''s' # comment\n"
+        '    d: "a # b"\n'
+        "  b: {}  # empty\n"
+    )
+    assert m == {
+        "name": "tiny",
+        "tables": {
+            "a": {"pkey": "id", "time_col": None, "note": "x # y", "tag": "c#sharp", "q": "it's", "d": "a # b"},
+            "b": {},
+        },
+    }
+    for bad in ("a: 'x' y\n", "a: 'never closed\n", 'a: "x"y\n'):
+        with pytest.raises(ValueError, match="closing quote"):
+            parse_manifest(bad)
 
 
 def test_each_input_is_parsed_from_the_bytes_that_were_checked(tmp_path, monkeypatch):
