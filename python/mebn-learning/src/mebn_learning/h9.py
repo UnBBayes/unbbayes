@@ -34,8 +34,8 @@ QUERIES = 5
 MAX_RELATED = 8
 MAX_CELLS = 1 << 20
 # The size cap of the case rule (amendment 4 of the plan, #2136; decision "b" on #2076): a query whose largest clique, triangulated before
-# inference, has more cells than this in either form (the direct form or the hub form, R45) is redrawn by the rule that drew it. Fixed in the run freeze from the harness measurement (about 4e8); left
-# unset on purpose, so a run that asks for the cap without a value fails instead of using a guess.
+# inference, has more cells than this in either form (the direct form or the hub form, R45) is redrawn by the rule that drew it. Fixed in the run freeze
+# (entry 53, R39): the largest clique measured over both forms on the development set, 531,441 cells, rounded down to two significant figures.
 SIZE_CAP_CELLS: int | None = 530000
 # How many times a query of one kind may be redrawn for size in one case before it is reported as not drawn; fixed in the code before the run.
 MAX_ATTEMPTS = 20
