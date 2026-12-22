@@ -425,7 +425,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public void createEntityDefinition(ObjectEntity entity) {
 
-		LogicObject lo = PLI.sCreateConcept(entity.getType().getName(), null,
+		LogicObject lo = PLI.sCreateConcept(PowerLoomNames.symbol(entity.getType().getName()), null,
 				moduleGenerativeName, environment);
 		Debug.println(lo.toString());
 
@@ -475,12 +475,12 @@ public class PowerLoomKB implements KnowledgeBase {
 
 			String setofList = "";
 			for (StateLink state : links) {
-				setofList += state.getState().getName() + " ";
+				setofList += PowerLoomNames.symbol(state.getState().getName()) + " ";
 			}
 
 			// definition of the function image
-			String residentStateListName = resident.getName()
-					+ POSSIBLE_STATE_SUFIX;
+			String residentStateListName = PowerLoomNames.symbol(resident.getName()
+					+ POSSIBLE_STATE_SUFIX);
 			Stella_Object result = null;
 			try {
 				final String command = "(defconcept " + residentStateListName
@@ -509,7 +509,7 @@ public class PowerLoomKB implements KnowledgeBase {
 				if (!resident.getPossibleValueLinkList().isEmpty()) {
 					String type = resident.getPossibleValueLinkList().get(0)
 							.getState().getType().getName();
-					range = "(" + "?range " + type + ")";
+					range = "(" + "?range " + PowerLoomNames.symbol(type) + ")";
 				}
 			break;
 		}
@@ -521,7 +521,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		int i = 0; 
 		for(OrdinaryVariable variable: listVariables){
 			arguments+= "("; 
-			arguments+= "?arg_" + i + " " + variable.getValueType().getName(); 
+			arguments+= "?arg_" + i + " " + PowerLoomNames.symbol(variable.getValueType().getName()); 
 			arguments+= ")"; 
 			i++; 
 		}
@@ -530,7 +530,7 @@ public class PowerLoomKB implements KnowledgeBase {
 				&& !arguments.isEmpty()) {
 			Stella_Object result = null;
 			try {
-				final String command = "(defrelation " + resident.getName() + " (" + arguments + "))";
+				final String command = "(defrelation " + PowerLoomNames.symbol(resident.getName()) + " (" + arguments + "))";
 				result = query(command, () -> PLI.sEvaluate(command, moduleGenerativeName, null));
 			} catch (KnowledgeBaseQueryException e) {
 				result = null; // logged below, as before
@@ -543,7 +543,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		} else {
 			Stella_Object result = null;
 			try {
-				final String command = "(deffunction " + resident.getName() + " (" + arguments + range + "))";
+				final String command = "(deffunction " + PowerLoomNames.symbol(resident.getName()) + " (" + arguments + range + "))";
 				result = query(command, () -> PLI.sEvaluate(command, moduleGenerativeName, null));
 			} catch (KnowledgeBaseQueryException e) {
 				result = null; // logged below, as before
@@ -593,9 +593,9 @@ public class PowerLoomKB implements KnowledgeBase {
 
 		// (STARSHIP_LABEL ST0)
 		String assertCommand = "(";
-		assertCommand += entityInstance.getInstanceOf().getType().getName()
+		assertCommand += PowerLoomNames.symbol(entityInstance.getInstanceOf().getType().getName())
 				+ " ";
-		assertCommand += entityInstance.getName();
+		assertCommand += PowerLoomNames.symbol(entityInstance.getName());
 		assertCommand += ")";
 
 		PlIterator iterator = PLI.sAssertProposition(assertCommand,
@@ -629,10 +629,10 @@ public class PowerLoomKB implements KnowledgeBase {
 			    finding+= "NOT";
 				finding+= "("; 
 			}
-			   finding+= randonVariableFinding.getNode().getName(); 
+			   finding+= PowerLoomNames.symbol(randonVariableFinding.getNode().getName()); 
 			      finding+=" "; 
 			         for(ObjectEntityInstance argument: randonVariableFinding.getArguments()){
-			        	 finding+=argument.getName() + " ";
+			        	 finding+=findingArgument(argument) + " ";
 			        	 if (argument.getName().contains(getWildCardSymbol())) {
 			        		 wildCardArgs.add(argument);
 			        	 }
@@ -646,17 +646,17 @@ public class PowerLoomKB implements KnowledgeBase {
 		}else{ 
 			finding+= "(=";
 			finding+= "("; 
-			finding+= randonVariableFinding.getNode().getName(); 
+			finding+= PowerLoomNames.symbol(randonVariableFinding.getNode().getName()); 
 			finding+=" "; 
 			
 			for(ObjectEntityInstance argument: randonVariableFinding.getArguments()){
-			   	 finding+=argument.getName() + " ";
+			   	 finding+=findingArgument(argument) + " ";
 			   	 if (argument.getName().contains(getWildCardSymbol())) {
 	        		 wildCardArgs.add(argument);
 	        	 }
 			}
 			finding+= ") "; 
-			finding+= randonVariableFinding.getState().getName();  
+			finding+= PowerLoomNames.symbol(randonVariableFinding.getState().getName());  
 			finding+= ")";	
 		}
 
@@ -680,7 +680,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			// end of list of variables
 			command += ") (=> (";	
 			// print type of 1st arg
-			command += wildCardArgs.get(0).getType().getName().toUpperCase() + " ";
+			command += PowerLoomNames.symbol(wildCardArgs.get(0).getType().getName().toUpperCase()) + " ";
 			// print 1st wildcard arg
 			command += wildCardArgs.get(0).getName();
 			command += ")  ";
@@ -693,6 +693,19 @@ public class PowerLoomKB implements KnowledgeBase {
 			String ret = this.executeCommand(command);
 			Debug.println(ret);
 		}
+	}
+
+	/**
+	 * An argument of a finding as written in a PowerLoom command (#342): a wildcard argument (its name has
+	 * {@link #getWildCardSymbol()}) is a variable of the PRESUME command and is written as is; any other
+	 * argument is an entity instance, written by {@link PowerLoomNames#symbol(String)}.
+	 *
+	 * @param argument an argument of a random variable finding
+	 * @return the argument, safe to concatenate into a command
+	 */
+	private String findingArgument(ObjectEntityInstance argument) {
+		String name = argument.getName();
+		return (name != null && name.contains(getWildCardSymbol())) ? name : PowerLoomNames.symbol(name);
 	}
 
 	/**
@@ -768,7 +781,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		formula+=" all ";
 		
 		//List of variables of retrieve. Only one ordinary variable fault. 
-		formula+="(" + "?" + ovFault.getName() + " " + ovFault.getValueType().getName() + ")"; 
+		formula+="(" + PowerLoomNames.variable(ovFault.getName()) + " " + PowerLoomNames.symbol(ovFault.getValueType().getName()) + ")"; 
 		
 		//Formula
 		formula+= "(";  
@@ -782,7 +795,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			PlIterator iterator = PLI.sRetrieve(plQuery, moduleFindingName, null);
 			List<String> result = new ArrayList<String>();
 			while (iterator.nextP()) {
-				result.add(PLI.getNameInModule(iterator.value, moduleFinding, environment));
+				result.add(PowerLoomNames.fromPowerLoom(PLI.getNameInModule(iterator.value, moduleFinding, environment)));
 			}
 			return result;
 		});
@@ -816,7 +829,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		formula+="("; 
         for(OrdinaryVariable ov: ovFaultArray){
-        	formula+= "(" + " ?" + ov.getName() + " " + ov.getValueType().getName() + ")"; 
+        	formula+= "(" + " " + PowerLoomNames.variable(ov.getName()) + " " + PowerLoomNames.symbol(ov.getValueType().getName()) + ")"; 
         }
         
         formula+=")"; 
@@ -850,7 +863,11 @@ public class PowerLoomKB implements KnowledgeBase {
 				for(int i = 0; i < ovFaultArray.length; i++){ 
 //					resultN[i] = PLI.getNthString(iterator, i, moduleFinding, environment);
 					// This is just a quick fix to avoid weird names like /PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_1/FINDINGS_MODULE_1/PERSON1
-					resultN[i] = PLI.getNthString(iterator, i, moduleFinding, environment).replaceAll("/PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_[0-9]+/FINDINGS_MODULE_[0-9]+/", "").toLowerCase();
+					String printed = PLI.getNthString(iterator, i, moduleFinding, environment);
+					String name = PowerLoomNames.fromPowerLoom(printed);
+					// a barred name (#342) keeps its case; a bare one was upper-cased by PowerLoom
+					resultN[i] = !name.equals(printed) ? name
+							: printed.replaceAll("/PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_[0-9]+/FINDINGS_MODULE_[0-9]+/", "").toLowerCase();
 					Debug.print(" " + resultN[i]);
 				}
 				Debug.println(" <   "); 
@@ -901,7 +918,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		
         formula+="("; 
         for(OrdinaryVariable ov: ovFaultList){
-        	formula+= " ?" + ov.getName();
+        	formula+= " " + PowerLoomNames.variable(ov.getName());
         	values.put(ov, new ArrayList<String>()); 
         }
         
@@ -916,8 +933,8 @@ public class PowerLoomKB implements KnowledgeBase {
         
         for(OrdinaryVariable ov: ovFaultList){
         	formula+="("; 
-        	formula+= ov.getValueType().getName() + " ";
-        	formula+= " ?" + ov.getName();
+        	formula+= PowerLoomNames.symbol(ov.getValueType().getName()) + " ";
+        	formula+= " " + PowerLoomNames.variable(ov.getName());
     		formula+=")"; 
         }
         
@@ -941,7 +958,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			PlIterator iterator = PLI.sRetrieve(plQuery, moduleFindingName, null);
 			while (iterator.nextP()) {
 				for (int i = 0; i < ovFaultList.size(); i++) {
-					values.get(ovFaultList.get(0)).add(PLI.getNthString(iterator, i, moduleFinding, environment));
+					values.get(ovFaultList.get(0)).add(PowerLoomNames.fromPowerLoom(PLI.getNthString(iterator, i, moduleFinding, environment)));
 				}
 			}
 			return values;
@@ -961,7 +978,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public boolean existEntity(String name) {
 		
-		Stella_Object so = PLI.sGetObject(name, moduleFindingName, environment); 
+		Stella_Object so = PLI.sGetObject(PowerLoomNames.symbol(name), moduleFindingName, environment); 
 		
 		if (so != null){
 			return true;
@@ -979,9 +996,9 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		if(randomVariable.getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES
 				&& !listArguments.isEmpty()){
-			finding+= randomVariable.getName() + " ";
+			finding+= PowerLoomNames.symbol(randomVariable.getName()) + " ";
 			for(OVInstance argument: listArguments){
-				finding+= " " + argument.getEntity().getInstanceName(); 
+				finding+= " " + PowerLoomNames.symbol(argument.getEntity().getInstanceName()); 
 			}
 			TruthValue value = PLI.sAsk(finding, moduleFindingName, environment);
 			
@@ -1004,10 +1021,10 @@ public class PowerLoomKB implements KnowledgeBase {
 		}else{
 			finding+="all ?x"; 
 			finding+="("; 
-			finding+= randomVariable.getName();
+			finding+= PowerLoomNames.symbol(randomVariable.getName());
 			
 			for(OVInstance argument: listArguments){
-				finding+= " " + argument.getEntity().getInstanceName(); 
+				finding+= " " + PowerLoomNames.symbol(argument.getEntity().getInstanceName()); 
 			}
 			
 			finding += " ?x"; 
@@ -1018,7 +1035,7 @@ public class PowerLoomKB implements KnowledgeBase {
 				PlIterator iterator = PLI.sRetrieve(plQuery, moduleFindingName, environment);
 				//TODO throw a exception when the search return more than one result...
 				if (iterator.nextP()) {
-					String state = PLI.getNthString(iterator, 0, moduleFinding, environment);
+					String state = PowerLoomNames.fromPowerLoom(PLI.getNthString(iterator, 0, moduleFinding, environment));
 					return randomVariable.getPossibleValueByName(state);
 				}
 				return null;
@@ -1034,9 +1051,10 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		List<String> list = new ArrayList<String>(); 
 		
-		PlIterator iterator = PLI.sGetConceptInstances(type, moduleFindingName, environment); 
+		PlIterator iterator = PLI.sGetConceptInstances(PowerLoomNames.symbol(type), moduleFindingName, environment); 
 		while (iterator.nextP()){
-			list.add(PLI.getNthString(iterator, 0, moduleFinding, environment)); 
+			// #342: a barred name comes back barred
+			list.add(PowerLoomNames.fromPowerLoom(PLI.getNthString(iterator, 0, moduleFinding, environment))); 
 		}
 			
 		return list; 
@@ -1128,16 +1146,16 @@ public class PowerLoomKB implements KnowledgeBase {
 		String operator = ""; 
 		
 		ResidentNodePointer node = (ResidentNodePointer)operatorNode.getNodeVariable(); 
-		   operator+= node.getResidentNode().getName(); 
+		   operator+= PowerLoomNames.symbol(node.getResidentNode().getName()); 
 
 		   for(OrdinaryVariable ordVariable: node.getOrdinaryVariableList()){
 			   operator += " "; 
 			   OVInstance ovInstance = getOVInstanceForOV(ordVariable, ovInstances); 
 			   if(ovInstance != null){
-			       operator += ovInstance.getEntity().getInstanceName(); 
+			       operator += PowerLoomNames.symbol(ovInstance.getEntity().getInstanceName()); 
 			   }
 			   else{
-				   operator += "?" + ordVariable.getName(); 
+				   operator += PowerLoomNames.variable(ordVariable.getName()); 
 			   } 
 		   }
 		   
@@ -1173,27 +1191,27 @@ public class PowerLoomKB implements KnowledgeBase {
 			   OrdinaryVariable ov = (OrdinaryVariable)operator.getNodeVariable(); 
 			   OVInstance ovInstance = getOVInstanceForOV(ov, ovInstances); 
 			   if(ovInstance != null){
-			       operand+= ovInstance.getEntity().getInstanceName(); 
+			       operand+= PowerLoomNames.symbol(ovInstance.getEntity().getInstanceName()); 
 			   }
 			   else{ 
-				   operand+= "?" + ov.getName(); 
+				   operand+= PowerLoomNames.variable(ov.getName()); 
 			   }
 			   break; 
 		   
 		   case NODE:
 			   
 			   ResidentNodePointer node = (ResidentNodePointer)operator.getNodeVariable(); 
-			   operand+= node.getResidentNode().getName(); 
+			   operand+= PowerLoomNames.symbol(node.getResidentNode().getName()); 
 			   
 			   operand+= " "; 
 			   
 			   for(OrdinaryVariable ordVariable: node.getOrdinaryVariableList()){
 				   ovInstance = getOVInstanceForOV(ordVariable, ovInstances); 
 				   if(ovInstance != null){
-				       operand+= ovInstance.getEntity().getInstanceName(); 
+				       operand+= PowerLoomNames.symbol(ovInstance.getEntity().getInstanceName()); 
 				   }
 				   else{
-					   operand+= "?" + ordVariable.getName(); 
+					   operand+= PowerLoomNames.variable(ordVariable.getName()); 
 				   }
 				   operand+=" "; 
 			   }
@@ -1202,7 +1220,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			   
 		   case ENTITY:
 			   Entity entity = (Entity) operator.getNodeVariable(); 
-			   operand+= entity.getName(); 
+			   operand+= PowerLoomNames.symbol(entity.getName()); 
 		   }
 		   
 		break; 
@@ -1320,7 +1338,7 @@ public class PowerLoomKB implements KnowledgeBase {
     	retorno+="("; 
     	for(NodeFormulaTree exemplar : listExemplares.getChildren()){
     		OrdinaryVariable ov = (OrdinaryVariable)exemplar.getNodeVariable(); 
-    		retorno+= "?" + ov.getName() + ",";
+    		retorno+= PowerLoomNames.variable(ov.getName()) + ",";
     	}
     	
     	//delete the virgle
@@ -1418,7 +1436,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			
 			// filling ordinary
 			
-			queryString = "( retrieve all ( = ( " + resident.getName().toUpperCase(); 
+			queryString = "( retrieve all ( = ( " + PowerLoomNames.symbol(resident.getName().toUpperCase()); 
 			List<ObjectEntityInstance> argumentList = new ArrayList<ObjectEntityInstance>();
 			for(Argument argument: resident.getArgumentList()){
 				queryString += " ?x" + argcount;
@@ -1443,7 +1461,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			// filling false findings
 			booleanValue = false;
 			
-			queryString = "( retrieve all ( not ( " + resident.getName(); 
+			queryString = "( retrieve all ( not ( " + PowerLoomNames.symbol(resident.getName()); 
 			List<ObjectEntityInstance> argumentList = new ArrayList<ObjectEntityInstance>();
 			for(Argument argument: resident.getArgumentList()){
 				queryString += " ?x" + argcount++; 
@@ -1475,7 +1493,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			// filling true findings
 			booleanValue = true;			
 			
-			queryString = "( retrieve all ( " + resident.getName(); 
+			queryString = "( retrieve all ( " + PowerLoomNames.symbol(resident.getName()); 
 			argumentList = new ArrayList<ObjectEntityInstance>();
 			for(Argument argument: resident.getArgumentList()){
 				queryString += " ?x" + argcount++; 

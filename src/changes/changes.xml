@@ -78,6 +78,9 @@
 			<action dev="Rommel Carvalho" type="add" issue="1805">
 				Plug-ins MEBN 1.21.0, PR-OWL 2 text mode 1.1.0 and MEDG 0.1.0: their icons are SVG icons that follow the light and dark themes (MEBN menu item, identity, decision and utility node buttons, MTheory view, PR-OWL 2 property icons and editor tabs). The PR-OWL 2 editor tab icons need MEBN 1.21.0. (1805)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="342">
+				Plug-ins MEBN 1.22.0 and PR-OWL 2 RL 1.0.10: names with special characters no longer break or change knowledge-base queries. The PowerLoom knowledge base writes a name it would misread (a space, a parenthesis, #, a comma, a slash) between vertical bars and reads it back; plain names are written as before. The triplestore knowledge base percent-encodes the characters SPARQL forbids in an IRI. (342)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="1759">
 				Plug-in MEBN 1.21.0: the chain option of a Boolean resident node (ResidentNode.setToLimitQuantityOfParentsInstances) works when another node reads the chained node, and the chain nodes count as instances of the other parent in the LPD script; before, such a child failed to compile or used only the last parent instance. (1759)
 			</action>

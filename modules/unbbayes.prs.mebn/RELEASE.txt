@@ -10,6 +10,7 @@ Number	Request ID	Summary
 BUG LIST
 Number	Request ID	Summary
 1	2192		Two ordinary variables of one type, each bound by its own context node (o1 = TendererOf(k1), o2 = TendererOf(k2)), no longer make the query fail with "Ordinary Variable fault!!!" when both take the same entity: the entity tree kept only one of the two levels on such a path.
+2	342		Names with special characters no longer break or change PowerLoom knowledge-base queries: a name PowerLoom would misread (a space, a parenthesis, #, a comma, a slash, a vertical bar) is written between vertical bars and read back as itself; before, an instance named "x) (Person y" also asserted an instance y, and "a#b" was stored as a. Plain names are written as before.
 
 
 UNBBAYES PLUGIN - MEBN VERSION 1.21.0
