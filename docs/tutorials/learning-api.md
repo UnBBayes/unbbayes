@@ -728,9 +728,14 @@ take a `LearningBudget`: a deadline, plus an optional `CancelFlag`. A cancel and
 - **The flag is cancelled, or the thread is interrupted:** the search throws `LearningCancelledException`, as
   above.
 
-The searches check the budget before every candidate move, operator or independence test. A run therefore goes
-past its deadline by at most one such unit. A budget that has already run out (`ofMillis(0)`) gives the start
-network, with the required arcs.
+The searches check the budget before every candidate move, scored operator or independence test, so a run usually
+goes past its deadline by about one such unit. Some work between the checks is not bounded: GES still finishes
+enumerating its operators and applies the constraints' orientations at the end. A budget that has already run out
+(`ofMillis(0)`) gives the start network, with the required arcs.
+
+Since 1.16.0, interrupting the thread also stops hill climbing, tabu search, GES and MMHC with
+`LearningCancelledException`, even with no budget set. Before, only K2 and the old `HillClimbing` class saw an
+interrupt.
 
 ```java
 CancelFlag flag = new CancelFlag();                  // optional: cancel() still throws

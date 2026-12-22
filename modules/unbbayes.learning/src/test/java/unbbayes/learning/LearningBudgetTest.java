@@ -283,6 +283,43 @@ public class LearningBudgetTest {
 		assertEquals(plain.getSkeletonEdgeCount(), timedRun.getSkeletonEdgeCount());
 	}
 
+	/** Out of time in the search phase, after a finished skeleton: the best structure so far (#1090). */
+	@Test
+	public void mmhcStoppedInTheSearchKeepsItsSkeleton() {
+		MaxMinHillClimbing full = mmhc();
+		SearchResult unlimited = full.learn();
+		// a score that sleeps 20 ms per family scored (the cache keeps repeats quick): the skeleton's tests
+		// take a few ms, the start's 8 families about 160 ms, so the deadline falls in the search
+		final unbbayes.learning.score.LocalScore bic = Scores.parse("BIC");
+		MaxMinHillClimbing slow = mmhc().setScore(new unbbayes.learning.score.LocalScore() {
+			public double score(double[][] counts) {
+				try {
+					Thread.sleep(20);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+				return bic.score(counts);
+			}
+
+			public String getName() {
+				return bic.getName();
+			}
+		});
+		SearchResult result = slow.setBudget(LearningBudget.ofMillis(200)).learn();
+		assertTrue(result.isStoppedEarly());
+		// the skeleton finished, so it is the unlimited run's; the search stopped short of its end
+		assertEquals(full.getSkeletonEdgeCount(), slow.getSkeletonEdgeCount());
+		assertTrue(result.getMoves() < unlimited.getMoves());
+		assertTrue(Dag.fromParents(result.getParents()).isAcyclic());
+		boolean[][] skeleton = slow.getSkeleton();
+		int[][] parents = result.getParents();
+		for (int child = 0; child < parents.length; child++) {
+			for (int parent : parents[child]) {
+				assertTrue("an arc outside the skeleton", skeleton[parent][child]);
+			}
+		}
+	}
+
 	@Test
 	public void mmhcCancelStillThrows() {
 		CancelFlag flag = new CancelFlag();
