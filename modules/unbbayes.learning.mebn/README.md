@@ -63,9 +63,16 @@ against the learner's own row (tolerance 1e-4; measured worst difference below 1
 
 `RoundTripTest.theFiveWorldsOpenInTheMebnEditor` exports each of the five round-trip worlds (above), saves it as UBF, loads it back and opens it in the
 MEBN editor of this UnBBayes. `everyScriptOfTheFiveWorldsCompilesAfterSaveAndLoad` compiles every LPD script of the five, after the save and load.
-The editor test needs a display, so it is skipped where Java runs headless, as in CI's modules shard. It was last run with a display on macOS on
-22 December 2026 (#1756): all 8 `RoundTripTest` tests passed, none skipped.
+The editor test also checks that the editor opened the theory that was exported: the same MFrags by name, each with the same number of
+resident, input and context nodes and ordinary variables, at the same positions (#2485). It needs a display, so it is skipped where Java runs
+headless, as in CI's modules shard. It was last run with a display on macOS on 22 December 2026 (#2485): all 9 `RoundTripTest` tests passed, none
+skipped.
 
-`docs/editor-world-a.png` to `docs/editor-world-e.png` show the editor after each world was opened: the MTheory tree with its MFrags. They are painted
-with `printAll` by that test when it runs with `-DargLine=-Dmebn.screenshots=<dir>`, never a screen capture. The MFrag graph itself does not paint
-this way, so the pictures show the tree, not a graph.
+**Layout.** The exporter gives every node of an MFrag its own position (#2485): one row per kind of node, from the top, context nodes, ordinary
+variables (drawn as their `isA` context), input nodes and resident nodes, one column apart, in the order they were added. Before, every node sat at
+(0, 0). `noTwoNodesOfAnMFragShareAPositionAndTheUbfKeepsThem` checks it on the five worlds and that the UBF keeps the positions; it is headless, so
+CI runs it. A position is only drawing: no answer of the engine depends on it.
+
+`docs/editor-world-a.png` to `docs/editor-world-e.png` show the editor after each world was opened, with the MTheory tree and the graph of the
+world's largest MFrag. They are painted with `printAll` by that test when it runs with `-DargLine=-Dmebn.screenshots=<dir>`, never a screen
+capture.
