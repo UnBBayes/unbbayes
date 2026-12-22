@@ -50,6 +50,7 @@ PINS = {
     "1.2": "7ea3f64ac4eeb82ea55c8e2d408223cf2b3771bb",
     "1.3": "8f29d3945155903a76e8dc36d7edb34274a7fdf0",
     "1.4": "763ddcb18da9a90c23792fcb0f43f989ea0c022c",
+    "1.5": "2bc6ead26401dac1d6e6263e21bba90e6f026036",
 }
 
 #: Where the plan is at the pinned commits, from the root of the repository.
