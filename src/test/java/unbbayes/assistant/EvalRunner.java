@@ -607,28 +607,53 @@ public final class EvalRunner {
 		return data.similar(new JSONObject()) ? "" : data.toString() + tables(session.getNetwork());
 	}
 
-	/** The report: totals per kind, then one row per task. */
+	/**
+	 * The report: totals per kind, then one row per task. Tasks that ended on the provider's side
+	 * ({@link #notGraded}) count neither way: the totals are passes out of graded tasks, a "Not graded"
+	 * column appears when there are any, and a line under the table says how many and why (#1057).
+	 */
 	static String report(String model, List<Result> results) {
-		Map<String, int[]> perKind = new LinkedHashMap<String, int[]>();
+		Map<String, int[]> perKind = new LinkedHashMap<String, int[]>(); // kind -> passed, graded, not graded
 		long total = 0;
+		int notGraded = 0;
 		for (Result r : results) {
 			int[] counts = perKind.get(r.kind);
 			if (counts == null) {
-				perKind.put(r.kind, counts = new int[2]);
+				perKind.put(r.kind, counts = new int[3]);
 			}
-			counts[0] += r.passed() ? 1 : 0;
-			counts[1]++;
+			if (notGraded(r)) {
+				counts[2]++;
+				notGraded++;
+			} else {
+				counts[0] += r.passed() ? 1 : 0;
+				counts[1]++;
+			}
 			total += r.millis;
 		}
+		boolean column = notGraded > 0;
 		StringBuilder out = new StringBuilder();
-		out.append("### ").append(model).append("\n\n| Kind | Passed |\n|---|---|\n");
+		out.append("### ").append(model).append("\n\n| Kind | Passed |").append(column ? " Not graded |" : "")
+				.append("\n|---|---|").append(column ? "---|" : "").append("\n");
 		int passed = 0;
 		for (Map.Entry<String, int[]> e : perKind.entrySet()) {
-			out.append("| ").append(e.getKey()).append(" | ").append(e.getValue()[0]).append(" / ")
-					.append(e.getValue()[1]).append(" |\n");
-			passed += e.getValue()[0];
+			int[] c = e.getValue();
+			out.append("| ").append(e.getKey()).append(" | ").append(c[0]).append(" / ").append(c[1]).append(" |");
+			if (column) {
+				out.append(" ").append(c[2]).append(" |");
+			}
+			out.append("\n");
+			passed += c[0];
 		}
-		out.append("| **all** | **").append(passed).append(" / ").append(results.size()).append("** |\n\n");
+		out.append("| **all** | **").append(passed).append(" / ").append(results.size() - notGraded).append("** |");
+		if (column) {
+			out.append(" **").append(notGraded).append("** |");
+		}
+		out.append("\n\n");
+		if (column) {
+			out.append("Not graded: ").append(notGraded).append(" of ").append(results.size())
+					.append(" tasks ended on the provider's side (busy, rate or daily limit, server error, "
+							+ "answer cut off, or not run). They are marked \"not graded\" below and count neither way.\n\n");
+		}
 		out.append(String.format(Locale.ROOT, "Median time per task: %.0f s; total %.0f s.%n%n",
 				median(results) / 1000.0, total / 1000.0));
 		int retries = 0;
@@ -639,7 +664,7 @@ public final class EvalRunner {
 		out.append("Requests sent again after a malformed tool call (#1458): ").append(retries).append(".\n\n");
 		out.append("| Task | Result | Time | Tools called |\n|---|---|---|---|\n");
 		for (Result r : results) {
-			out.append("| ").append(r.id).append(" | ").append(r.passed() ? "pass" : "fail: " + escape(r.failure))
+			out.append("| ").append(r.id).append(" | ").append(r.passed() ? "pass" : (notGraded(r) ? "not graded: " : "fail: ") + escape(r.failure))
 					.append(" | ").append(r.millis / 1000).append(" s | ")
 					.append(r.retries > 0 ? "(retried " + r.retries + " malformed tool call) " : "")
 					.append(escape(String.join(", ", r.tools)))
@@ -647,7 +672,7 @@ public final class EvalRunner {
 		}
 		boolean anyFailed = false;
 		for (Result r : results) {
-			if (!r.passed()) {
+			if (!r.passed() && !notGraded(r)) {
 				if (!anyFailed) {
 					out.append("\n#### Answers of failed tasks\n\n");
 					anyFailed = true;
@@ -711,9 +736,99 @@ public final class EvalRunner {
 	/** How many times to run every task: {@code -Dunbbayes.eval.runs=N} (default 1). */
 	static final int RUNS = Math.max(1, Integer.getInteger("unbbayes.eval.runs", 1));
 
-	/** Whether the task failed only because the provider refused the request as over its rate limit (HTTP 429). */
-	static boolean rateLimited(Result result) {
-		return result.failure != null && result.failure.contains("too many requests");
+	/**
+	 * Whether the provider turned the request away for now, so the task is run again after a wait:
+	 * a 429 on a per-minute limit, or a 503 when the model is overloaded (#1057: Gemini answered 503
+	 * on 17 of the 132 tasks of one run, and each of those tasks counted as a failure).
+	 */
+	static boolean retryable(Result result) {
+		return result.failure != null
+				&& (result.failure.contains("too many requests") || result.failure.contains(ChatClient.BUSY));
+	}
+
+	/** Whether the provider's quota per day is used up: no wait helps, so the run stops (#1057). */
+	static boolean dailyLimit(Result result) {
+		return result.failure != null && result.failure.contains(ChatClient.DAILY_LIMIT);
+	}
+
+	/** The failure of a task the run skipped because the daily limit was used up first. */
+	static final String NOT_RUN = "not run: the provider's daily request limit was used up";
+
+	/**
+	 * Whether the task ended on the provider's side, not on the model's answer: still busy or rate limited
+	 * after every wait, the daily limit, a server error (5xx), no answer at all, an answer cut off before
+	 * its end, or not run (#1057). These are not graded: the report lists them apart and leaves them out
+	 * of the pass counts, so a busy afternoon at Google does not read as a weaker model.
+	 */
+	static boolean notGraded(Result result) {
+		String f = result.failure;
+		if (f == null) {
+			return false;
+		}
+		return retryable(result) || dailyLimit(result) || f.startsWith(NOT_RUN)
+				|| f.startsWith("error: ") && (f.contains(": error 5") || f.contains("was cut off")
+						|| f.contains("no answer from"));
+	}
+
+	/** One task's run, for {@link #runEach}: the tools arm or the no-tools arm; null if the arm skips the task. */
+	interface TaskRun {
+		Result run(JSONObject task);
+	}
+
+	/** A pause, for {@link #runEach}; tests pass one that only records it. */
+	interface Sleeper {
+		void sleep(long millis) throws InterruptedException;
+	}
+
+	/**
+	 * Runs {@code arm} on every task whose id starts with {@code prefix}, as both arms do:
+	 * <ol>
+	 * <li>a task the provider turned away for now ({@link #retryable}) is run again after each of
+	 * {@link #RATE_LIMIT_WAITS_SECONDS};</li>
+	 * <li>once the daily limit is used up ({@link #dailyLimit}), the tasks left are not sent at all but
+	 * listed as {@link #NOT_RUN}, since every request would be refused until the next day;</li>
+	 * <li>{@code pauseSeconds} is waited after every task that was sent.</li>
+	 * </ol>
+	 *
+	 * @param arm          runs one task; returns null for a task this arm skips
+	 * @param applies      whether the arm runs this task at all (so skipped kinds are not listed as not run)
+	 * @param label        added to each progress line, e.g. " (no tools)"
+	 */
+	static List<Result> runEach(Iterable<JSONObject> tasks, String prefix, TaskRun arm,
+			java.util.function.Predicate<JSONObject> applies, int pauseSeconds, Sleeper sleeper, String label)
+			throws InterruptedException {
+		List<Result> results = new ArrayList<Result>();
+		boolean limitReached = false;
+		for (JSONObject task : tasks) {
+			if (!task.getString("id").startsWith(prefix) || !applies.test(task)) {
+				continue;
+			}
+			if (limitReached) {
+				results.add(new Result(task.getString("id"), task.getString("kind"), NOT_RUN, 0,
+						new ArrayList<String>()));
+				continue;
+			}
+			Result r = arm.run(task);
+			if (r == null) {
+				continue;
+			}
+			for (int attempt = 0; retryable(r) && attempt < RATE_LIMIT_WAITS_SECONDS.length; attempt++) {
+				int wait = RATE_LIMIT_WAITS_SECONDS[attempt];
+				System.out.println(r.id + label + ": provider busy or rate limited; trying again in " + wait + " s");
+				sleeper.sleep(wait * 1000L);
+				r = arm.run(task);
+			}
+			results.add(r);
+			System.out.println(r.id + label + ": " + (r.passed() ? "pass" : "FAIL " + r.failure) + " ("
+					+ r.millis / 1000 + " s)");
+			if (dailyLimit(r)) {
+				limitReached = true;
+				System.out.println("The provider's daily request limit is used up: the tasks left are not run.");
+			} else if (pauseSeconds > 0) {
+				sleeper.sleep(pauseSeconds * 1000L);
+			}
+		}
+		return results;
 	}
 
 	/**
@@ -789,29 +904,9 @@ public final class EvalRunner {
 		System.out.println(text);
 	}
 
-	/** Runs every task whose id starts with {@code prefix} once, retrying rate-limited ones. */
+	/** Runs every task whose id starts with {@code prefix} once (see {@link #runEach}). */
 	static List<Result> runAll(EvalRunner runner, JSONArray tasks, String prefix) throws InterruptedException {
-		List<Result> results = new ArrayList<Result>();
-		for (int i = 0; i < tasks.length(); i++) {
-			JSONObject task = tasks.getJSONObject(i);
-			if (!task.getString("id").startsWith(prefix)) {
-				continue;
-			}
-			Result r = runner.run(task);
-			// free tiers (Gemini's: a few requests a minute) answer 429: wait and run the task again
-			for (int attempt = 0; rateLimited(r) && attempt < RATE_LIMIT_WAITS_SECONDS.length; attempt++) {
-				int wait = RATE_LIMIT_WAITS_SECONDS[attempt];
-				System.out.println(r.id + ": rate limited; trying again in " + wait + " s");
-				Thread.sleep(wait * 1000L);
-				r = runner.run(task);
-			}
-			results.add(r);
-			if (PAUSE_SECONDS > 0) {
-				Thread.sleep(PAUSE_SECONDS * 1000L);
-			}
-			System.out.println(r.id + ": " + (r.passed() ? "pass" : "FAIL " + r.failure) + " (" + r.millis / 1000 + " s)");
-		}
-		return results;
+		return runEach(list(tasks), prefix, runner::run, task -> true, PAUSE_SECONDS, Thread::sleep, "");
 	}
 
 	/**

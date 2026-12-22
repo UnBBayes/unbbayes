@@ -22,6 +22,9 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  */
 public class EvalHarnessTest {
 
+	/** How the Gemini client starts every error it reports. */
+	private static final String G = "error: generativelanguage.googleapis.com: ";
+
 	private final FakeTransport model = new FakeTransport();
 	private final EvalRunner runner = new EvalRunner(AssistantSettings.of(Provider.OLLAMA, null), model, null);
 
@@ -676,15 +679,95 @@ public class EvalHarnessTest {
 		assertTrue(text, text.contains("Median time per task: 3 s"));
 	}
 
-	/** Only a provider's 429 counts as rate limited, so only those tasks are run again. */
+	private static EvalRunner.Result failed(String id, String failure) {
+		return new EvalRunner.Result(id, "number", failure, 0, Arrays.<String>asList());
+	}
+
+	/** A per-minute 429 and a 503 are run again; a refused key, the daily limit and a model's mistake are not (#1057). */
 	@Test
-	public void rateLimitedTasksAreRecognised() {
-		assertTrue(EvalRunner.rateLimited(new EvalRunner.Result("num-6", "number",
-				"error: generativelanguage.googleapis.com: too many requests (a rate or free-tier limit)", 0,
-				Arrays.<String>asList())));
-		assertFalse(EvalRunner.rateLimited(new EvalRunner.Result("num-6", "number",
-				"error: generativelanguage.googleapis.com: the key was refused", 0, Arrays.<String>asList())));
-		assertFalse(EvalRunner.rateLimited(new EvalRunner.Result("num-1", "number", null, 0, Arrays.<String>asList())));
+	public void retryableTasksAreRecognised() {
+		assertTrue(EvalRunner.retryable(failed("num-6", G + "too many requests (a rate or free-tier limit)")));
+		assertTrue(EvalRunner.retryable(failed("num-2", G + ChatClient.BUSY)));
+		assertFalse(EvalRunner.retryable(failed("num-6", G + ChatClient.DAILY_LIMIT)));
+		assertFalse(EvalRunner.retryable(failed("num-6", G + "the key was refused")));
+		assertFalse(EvalRunner.retryable(failed("num-3", "does not state 0.8340")));
+		assertFalse(EvalRunner.retryable(failed("num-1", null)));
+	}
+
+	/** Provider-side endings are not graded; the model's own failures and a refused key are (#1057). */
+	@Test
+	public void providerErrorsAreNotGraded() {
+		assertTrue(EvalRunner.notGraded(failed("a", G + ChatClient.BUSY)));
+		assertTrue(EvalRunner.notGraded(failed("b", G + ChatClient.DAILY_LIMIT)));
+		assertTrue(EvalRunner.notGraded(failed("c", EvalRunner.NOT_RUN)));
+		assertTrue(EvalRunner.notGraded(failed("d", G + "error 500")));
+		assertTrue(EvalRunner.notGraded(failed("e",
+				"error: the answer from generativelanguage.googleapis.com was cut off before it ended")));
+		// a refused key is the user's to fix, and a wrong answer is the model's: both stay failures
+		assertFalse(EvalRunner.notGraded(failed("f", G + "the key was refused")));
+		assertFalse(EvalRunner.notGraded(failed("g", "filled tables before the user agreed")));
+		assertFalse(EvalRunner.notGraded(failed("h", null)));
+	}
+
+	private static JSONObject plainTask(String id) {
+		return new JSONObject().put("id", id).put("kind", "number");
+	}
+
+	/** A 503 is waited out and the task run again; the pause follows every task that was sent. */
+	@Test
+	public void runEachRetriesABusyProvider() throws Exception {
+		final java.util.Map<String, Integer> calls = new java.util.HashMap<String, Integer>();
+		final List<Long> sleeps = new java.util.ArrayList<Long>();
+		List<EvalRunner.Result> results = EvalRunner.runEach(Arrays.asList(plainTask("num-1"), plainTask("num-2")), "",
+				task -> {
+					String id = task.getString("id");
+					int n = calls.merge(id, 1, Integer::sum);
+					// num-1 is busy twice, then answers
+					return failed(id, "num-1".equals(id) && n <= 2 ? G + ChatClient.BUSY : null);
+				}, task -> true, 5, sleeps::add, "");
+		assertEquals(2, results.size());
+		assertTrue(results.get(0).passed());
+		assertEquals(Integer.valueOf(3), calls.get("num-1"));
+		// two waits from RATE_LIMIT_WAITS_SECONDS, then the 5 s pause after each task
+		assertEquals(Arrays.asList(EvalRunner.RATE_LIMIT_WAITS_SECONDS[0] * 1000L,
+				EvalRunner.RATE_LIMIT_WAITS_SECONDS[1] * 1000L, 5000L, 5000L), sleeps);
+	}
+
+	/** Once the daily limit is used up, the tasks left are listed as not run and no request is sent for them. */
+	@Test
+	public void runEachStopsAtTheDailyLimit() throws Exception {
+		final List<String> sent = new java.util.ArrayList<String>();
+		final List<Long> sleeps = new java.util.ArrayList<Long>();
+		List<EvalRunner.Result> results = EvalRunner.runEach(
+				Arrays.asList(plainTask("num-1"), plainTask("num-2"), plainTask("num-3"), plainTask("dsep-1")), "num",
+				task -> {
+					sent.add(task.getString("id"));
+					return failed(task.getString("id"), "num-2".equals(task.getString("id")) ? G + ChatClient.DAILY_LIMIT : null);
+				}, task -> true, 0, sleeps::add, "");
+		assertEquals(Arrays.asList("num-1", "num-2"), sent); // no request for num-3; dsep-1 is outside the prefix
+		assertEquals(3, results.size());
+		assertEquals(EvalRunner.NOT_RUN, results.get(2).failure);
+		assertEquals("num-3", results.get(2).id);
+		assertTrue("no wait helps a daily limit: " + sleeps, sleeps.isEmpty());
+	}
+
+	/** The report counts passes out of graded tasks and lists provider errors as not graded (#1057). */
+	@Test
+	public void reportLeavesProviderErrorsOutOfTheCounts() {
+		String text = EvalRunner.report("GEMINI m", Arrays.asList(failed("num-1", null),
+				failed("num-2", G + ChatClient.BUSY), failed("num-3", "does not state 0.8340")));
+		assertTrue(text, text.contains("| Kind | Passed | Not graded |"));
+		assertTrue(text, text.contains("| number | 1 / 2 | 1 |"));
+		assertTrue(text, text.contains("| **all** | **1 / 2** | **1** |"));
+		assertTrue(text, text.contains("Not graded: 1 of 3 tasks"));
+		assertTrue(text, text.contains("| num-2 | not graded: " + G));
+		// only the model's own failure has its answer quoted
+		assertTrue(text, text.contains("- **num-3**"));
+		assertFalse(text, text.contains("- **num-2**"));
+		// with no provider error, the table keeps its old shape
+		String plain = EvalRunner.report("OLLAMA m", Arrays.asList(failed("num-1", null)));
+		assertTrue(plain, plain.contains("| Kind | Passed |\n|---|---|\n"));
+		assertFalse(plain, plain.contains("Not graded"));
 	}
 
 	/** Several runs: the range per kind and in all, and the tasks that did not pass every time. */
