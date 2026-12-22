@@ -1,7 +1,52 @@
 {
+ "A11": {
+  "hidden": 4,
+  "many": 3,
+  "to_many_family": true
+ },
+ "A6": {
+  "hidden": 2,
+  "many": 2,
+  "to_many_family": true
+ },
+ "A4": {
+  "hidden": 3,
+  "many": 3,
+  "to_many_family": true
+ },
+ "A7": {
+  "hidden": 3,
+  "many": 2,
+  "to_many_family": true
+ },
  "A5": {
-  "hidden": 30,
-  "many": 24,
+  "hidden": 2,
+  "many": 2,
+  "to_many_family": true
+ },
+ "A12": {
+  "hidden": 5,
+  "many": 0,
+  "to_many_family": false
+ },
+ "A13": {
+  "hidden": 7,
+  "many": 0,
+  "to_many_family": false
+ },
+ "A8": {
+  "hidden": 2,
+  "many": 1,
+  "to_many_family": true
+ },
+ "A9": {
+  "hidden": 1,
+  "many": 0,
+  "to_many_family": false
+ },
+ "A3": {
+  "hidden": 1,
+  "many": 1,
   "to_many_family": true
  }
 }

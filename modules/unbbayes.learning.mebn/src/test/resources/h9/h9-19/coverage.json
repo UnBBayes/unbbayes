@@ -1,22 +1,72 @@
 {
- "A8": {
+ "A15": {
   "hidden": 7,
+  "many": 0,
+  "to_many_family": false
+ },
+ "A7": {
+  "hidden": 1,
+  "many": 1,
+  "to_many_family": true
+ },
+ "A8": {
+  "hidden": 1,
+  "many": 0,
+  "to_many_family": false
+ },
+ "A10": {
+  "hidden": 2,
+  "many": 2,
+  "to_many_family": true
+ },
+ "A2": {
+  "hidden": 1,
+  "many": 1,
+  "to_many_family": true
+ },
+ "A3": {
+  "hidden": 1,
+  "many": 0,
+  "to_many_family": false
+ },
+ "A6": {
+  "hidden": 2,
   "many": 0,
   "to_many_family": false
  },
  "A13": {
-  "hidden": 8,
-  "many": 7,
+  "hidden": 6,
+  "many": 6,
+  "to_many_family": true
+ },
+ "A0": {
+  "hidden": 1,
+  "many": 1,
   "to_many_family": true
  },
  "A11": {
-  "hidden": 7,
-  "many": 0,
-  "to_many_family": false
+  "hidden": 2,
+  "many": 2,
+  "to_many_family": true
  },
  "A12": {
-  "hidden": 8,
-  "many": 3,
+  "hidden": 2,
+  "many": 1,
+  "to_many_family": true
+ },
+ "A1": {
+  "hidden": 2,
+  "many": 2,
+  "to_many_family": true
+ },
+ "A9": {
+  "hidden": 1,
+  "many": 1,
+  "to_many_family": true
+ },
+ "A4": {
+  "hidden": 1,
+  "many": 1,
   "to_many_family": true
  }
 }
