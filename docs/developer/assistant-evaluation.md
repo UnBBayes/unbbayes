@@ -154,6 +154,14 @@ tools/assistant-eval/weekly.sh qwen3.5:9b OLLAMA              # all five runs in
   a Gemini week is six calls on six days. Each call adds to the folder and rebuilds the report from
   everything saved so far, so the report always says "k of 5". On Ollama there is no quota, so one call does
   all five runs and the baseline. `DRY_RUN=1` prints which arm the next call would run.
+- **Start a Gemini week on Monday or Tuesday.** The folder is named for the ISO week (Monday to Sunday), so
+  six daily calls fit only if the first is on a Monday or a Tuesday and none is missed. From the next Monday,
+  calls go to a new week's folder, and the old report stays at "k of 5". A call never adds more runs than
+  the week still needs.
+- **Each run starts at a different task.** Run 1 starts at the top of the task file, and each later run a
+  fifth of the list further on. When the daily limit cuts a run short, the tasks lost are the ones run
+  last. Before this, those were always the Portuguese tasks at the end of the file; now the losses spread
+  over every kind across the week. Reports and saved runs keep the task file's order.
 - **The report** opens with the spread: per kind, the pass rate's range over the runs (min-max) and
   each run's passed / graded. Tasks the provider lost are not graded (see "Run it"), so a run's denominator
   can be smaller; compare rates, not counts. Then it gives run 1 with and without tools, then run 1 task by

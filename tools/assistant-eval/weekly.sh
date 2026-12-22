@@ -46,14 +46,21 @@ export JAVA_TOOL_OPTIONS="$JTO"
 
 # the first call of the week runs the baseline too (#1060); later calls only add runs of the tools arm
 SAVED=$(ls "$DIR"/run-*.jsonl 2>/dev/null | wc -l | tr -d ' ')
+# never more runs than the week still needs: "weekly.sh m GEMINI 3" with 4 saved adds 1, not 3 (#2430 review)
+LEFT=$((5 - SAVED))
+if [ "$LEFT" -lt 0 ]; then LEFT=0; fi
+if [ "$RUNS_NOW" -gt "$LEFT" ]; then RUNS_NOW="$LEFT"; fi
 ARM=tools
 if [ "$PROVIDER" = OLLAMA ]; then
 	if [ ! -f "$DIR/no-tools.jsonl" ]; then ARM=both; fi
+	if [ "$RUNS_NOW" -eq 0 ]; then
+		if [ -f "$DIR/no-tools.jsonl" ]; then ARM=none; else ARM=no-tools; fi
+	fi
 elif [ "$SAVED" -ge 5 ]; then
 	# a hosted week's five runs are in: the baseline's own call, or nothing left to run
 	if [ -f "$DIR/no-tools.jsonl" ]; then ARM=none; else ARM=no-tools; fi
 fi
-if [ -n "${DRY_RUN:-}" ]; then echo "$DIR: $SAVED run(s) saved; this call runs arm $ARM"; exit 0; fi
+if [ -n "${DRY_RUN:-}" ]; then echo "$DIR: $SAVED run(s) saved; this call runs arm $ARM, $RUNS_NOW run(s)"; exit 0; fi
 # Build the test classes once; MVN lets the org's build lock wrap Maven (MVN="mvnlock.sh mvn").
 ${MVN:-mvn} -o -q test-compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt || exit 1
 CP="target/test-classes:target/classes:$(cat target/cp.txt)"

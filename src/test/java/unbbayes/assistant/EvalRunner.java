@@ -854,7 +854,11 @@ public final class EvalRunner {
 						|| f.contains("no answer from") && !localNoAnswer(f));
 	}
 
-	/** Hosts of a model on this machine (Ollama), as {@code ChatClient} names them in "no answer from HOST". */
+	/**
+	 * Hosts of a model on this machine (Ollama), as {@code ChatClient} names them in "no answer from HOST". An
+	 * Ollama on another machine of the network (192.168.x.x, a host name) is not listed: its timeouts count as not
+	 * graded, like a hosted provider's. That setup is rare in these runs; add its host here if it comes up.
+	 */
 	private static final String[] LOCAL_HOSTS = { "localhost", "127.0.0.1", "::1", "[::1]" };
 
 	/**
@@ -1001,7 +1005,9 @@ public final class EvalRunner {
 			if (RUNS > 1) {
 				System.out.println("run " + run + " of " + RUNS);
 			}
-			runs.add(runAll(runner, tasks, prefix));
+			// the run's number in the week (saved runs count), so each run of the week starts elsewhere in the list
+			int number = SAVE_DIR.isEmpty() ? run : runNumber(nextRunFile(new File(SAVE_DIR)));
+			runs.add(runAll(runner, tasks, prefix, number));
 			if (!SAVE_DIR.isEmpty()) {
 				// saved at once, so a run that dies later in the week keeps the runs before it
 				File saved = nextRunFile(new File(SAVE_DIR));
@@ -1021,10 +1027,52 @@ public final class EvalRunner {
 		System.out.println(text);
 	}
 
-	/** Runs every task whose id starts with {@code prefix} once (see {@link #runEach}). */
-	static List<Result> runAll(EvalRunner runner, JSONArray tasks, String prefix) throws InterruptedException {
-		return runEach(list(tasks), prefix, runner::run, task -> true, PAUSE_SECONDS, Thread::sleep, "",
-				DAILY_LIMIT_REACHED);
+	/**
+	 * Runs every task whose id starts with {@code prefix} once (see {@link #runEach}), starting at the place
+	 * {@link #startOf} gives run {@code runNumber}; the results come back in the task file's order.
+	 */
+	static List<Result> runAll(EvalRunner runner, JSONArray tasks, String prefix, int runNumber)
+			throws InterruptedException {
+		List<JSONObject> all = list(tasks);
+		List<Result> results = runEach(rotate(all, startOf(runNumber, all.size())), prefix, runner::run, task -> true,
+				PAUSE_SECONDS, Thread::sleep, "", DAILY_LIMIT_REACHED);
+		return inTaskOrder(results, all);
+	}
+
+	/**
+	 * Where run {@code runNumber} (1, 2, ...) starts in a list of {@code size} tasks: run 1 at the top, and each
+	 * later run a fifth of the list further on (#2430 review). When a hosted provider's daily limit cuts a run
+	 * short, it cuts the tasks run last; with one order every run, that was always the Portuguese set at the end
+	 * of the file. Starting each run elsewhere spreads the lost tasks over every kind across a week's five runs.
+	 */
+	static int startOf(int runNumber, int size) {
+		if (size == 0) {
+			return 0;
+		}
+		int step = (size + WeeklyReport.PLANNED_RUNS - 1) / WeeklyReport.PLANNED_RUNS; // a fifth, rounded up
+		return (int) (((long) Math.max(0, runNumber - 1) * step) % size);
+	}
+
+	/** {@code tasks} starting at {@code start} and wrapping round: [start..end] then [0..start). */
+	static List<JSONObject> rotate(List<JSONObject> tasks, int start) {
+		List<JSONObject> out = new ArrayList<JSONObject>(tasks.subList(start, tasks.size()));
+		out.addAll(tasks.subList(0, start));
+		return out;
+	}
+
+	/**
+	 * {@code results} put back in the order of {@code tasks}, so a run's report and saved file read the same
+	 * whatever task the run started with; results of no listed task keep their place at the end.
+	 */
+	static List<Result> inTaskOrder(List<Result> results, List<JSONObject> tasks) {
+		final Map<String, Integer> index = new LinkedHashMap<String, Integer>();
+		for (int i = 0; i < tasks.size(); i++) {
+			index.put(tasks.get(i).getString("id"), i);
+		}
+		List<Result> out = new ArrayList<Result>(results);
+		out.sort((a, b) -> Integer.compare(index.getOrDefault(a.id, Integer.MAX_VALUE),
+				index.getOrDefault(b.id, Integer.MAX_VALUE)));
+		return out;
 	}
 
 	/**

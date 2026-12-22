@@ -849,6 +849,38 @@ public class EvalHarnessTest {
 		assertNull(back.get(1).failure);
 	}
 
+	/**
+	 * Each run of a week starts a fifth of the list further on, so a daily limit that cuts runs short loses
+	 * different tasks each run; results come back in the task file's order (#2430 review).
+	 */
+	@Test
+	public void eachRunStartsElsewhereAndReportsInTaskOrder() {
+		assertEquals(0, EvalRunner.startOf(1, 98));
+		assertEquals(20, EvalRunner.startOf(2, 98)); // a fifth of 98, rounded up
+		assertEquals(80, EvalRunner.startOf(5, 98));
+		assertEquals(22, EvalRunner.startOf(7, 98)); // 6 * 20 = 120 wraps round to 22
+		assertEquals(0, EvalRunner.startOf(3, 0));
+		List<JSONObject> tasks = Arrays.asList(plainTask("a-1"), plainTask("a-2"), plainTask("a-3"), plainTask("a-4"));
+		List<JSONObject> rotated = EvalRunner.rotate(tasks, 1);
+		assertEquals(Arrays.asList("a-2", "a-3", "a-4", "a-1"), ids(rotated));
+		assertEquals(tasks, EvalRunner.rotate(tasks, 0));
+		List<EvalRunner.Result> results = Arrays.asList(failed("a-3", null), failed("a-1", null), failed("zz-9", null),
+				failed("a-2", null));
+		List<String> order = new java.util.ArrayList<String>();
+		for (EvalRunner.Result r : EvalRunner.inTaskOrder(results, tasks)) {
+			order.add(r.id);
+		}
+		assertEquals(Arrays.asList("a-1", "a-2", "a-3", "zz-9"), order); // an unlisted id goes last
+	}
+
+	private static List<String> ids(List<JSONObject> tasks) {
+		List<String> ids = new java.util.ArrayList<String>();
+		for (JSONObject t : tasks) {
+			ids.add(t.getString("id"));
+		}
+		return ids;
+	}
+
 	/** Runs are numbered on from the highest saved one and read in number order, run-2 before run-10 (#1061). */
 	@Test
 	public void runFilesInOrder() throws Exception {
