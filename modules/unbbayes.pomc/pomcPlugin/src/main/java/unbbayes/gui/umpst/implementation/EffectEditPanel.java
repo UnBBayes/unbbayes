@@ -92,7 +92,7 @@ public class EffectEditPanel extends IUMPSTPanel{
 		mainPropertiesEditionPane = new ImplementationMainPropertiesEditionPane(
 				getFatherPanel(), getUmpstProject(), rule);
 		
-		titleLabel = mainPropertiesEditionPane.createTitleLabel("Effects");
+		titleLabel = mainPropertiesEditionPane.createTitleLabel(unbbayes.gui.umpst.resources.UmpstTexts.get("ttEffects"));
 		
 		createRelationshipBox(); // add JComboBox at relationshipBox
 		createArgumentBox();
@@ -386,7 +386,7 @@ public class EffectEditPanel extends IUMPSTPanel{
 	}	
 	
 	public JScrollPane createEffectVariableTableAndEdit(List<EffectVariableModel> effectVariableList) {
-		Object[] columnNames = {"ID", "Cause Variable", "", ""};		
+		Object[] columnNames = {"ID", unbbayes.gui.umpst.resources.UmpstTexts.get("ttCauseVariable"), "", ""};		
 		Object[][] data = new Object[effectVariableList.size()][NUM_COLUMNS_ICON];
 		
 		String sentence = null;

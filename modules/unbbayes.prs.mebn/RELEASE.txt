@@ -6,6 +6,7 @@ Needs core 4.37.52 or later (the first with SVG icon support).
 FEATURE LIST
 Number	Request ID	Summary
 1	1805		The MEBN menu item, the identity-node button and the MTheory view icon are SVG icons that follow the light and dark themes; editor tabs that plug-ins add can use SVG icons too.
+2	358		Headless MEBN queries on UBF (PR-OWL 1) models with a PowerLoom knowledge base: unbbayes.prs.mebn.ssbn.HeadlessMebn.load(ubf[, plm]) reads a model and query(model, findings, questions) returns, for each question, the state names with their posteriors and the size of the SSBN (nodes, largest clique), as Java objects or toJson(), with the precision (float32), whether pruning ran (it can be switched off), the cells of the largest clique and of all cliques, the engine and build ids and SHA-256 hashes of the model, the knowledge base and the findings. Options give a cell cap and a time limit, each with its own error code, and an optional labelled double-precision posterior summed on the SSBN's junction tree; a call can add entities of its own (a learned MTheory has none); the command line unbbayes.prs.mebn.ssbn.HeadlessMebnCli reads entities, findings and queries from a JSON file and prints the JSON; unknown nodes, entities and states are errors. No window, no state kept between calls, same numbers as the GUI query on every call; the findings passed in are added for that call only.
 
 BUG LIST
 Number	Request ID	Summary
@@ -13,6 +14,7 @@ Number	Request ID	Summary
 2	2086		When two input nodes of one MFrag read the same node (for example Z(oP) and Z(oP2) with oP and oP2 bound to the same entity), the table now takes the row where both inputs have that node's state: before, it mixed rows silently and gave wrong probabilities (0.32 instead of 0.48 in the minimal case).
 3	667		In the dark theme, the SSBN warning dialog's button bar was white and its Close (Fechar) button unreadable; the bar now takes the theme's colours.
 4	573		In the dark theme, several MEBN editor texts were hard or impossible to read: the Description box (white, light-grey text), the MTheory Tree and Finding titles and the findings counts (dark blue on near-black), the argument type labels of the Query dialog and the findings editor (light grey on a light tint), and a white frame around the MFrag canvas. They now take the theme's colours.
+5	2192		Two ordinary variables of one type, each bound by its own context node (o1 = TendererOf(k1), o2 = TendererOf(k2)), no longer make the query fail with "Ordinary Variable fault!!!" when both take the same entity: the entity tree kept only one of the two levels on such a path.
 
 
 UNBBAYES PLUGIN - MEBN VERSION 1.20.20

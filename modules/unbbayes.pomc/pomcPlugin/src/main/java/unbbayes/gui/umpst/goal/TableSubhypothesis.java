@@ -43,7 +43,7 @@ public class TableSubhypothesis extends IUMPSTPanel{
 
 	private IconController iconController = IconController.getInstance(); 
 
-	String[] columnNames = {"id","","","","Hypothesis"};
+	String[] columnNames = {"id","","","",unbbayes.gui.umpst.resources.UmpstTexts.get("TtHypothesis")};
 	Object[][] data = {};
 
 	private static final int COLUMN_IDTF = 3; 

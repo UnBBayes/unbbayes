@@ -44,7 +44,7 @@ public class TableSubGoals extends IUMPSTPanel{
 	private static final int COLUMN_BTN2 = 1; 
 	private static final int COLUMN_BTN3 = 2; 
 
-	String[] columnNames = {"","","","Id","Hypothesis"};
+	String[] columnNames = {"","","","Id",unbbayes.gui.umpst.resources.UmpstTexts.get("TtHypothesis")};
 	Object[][] data = {};
 
 	/** Load resource file from this package */

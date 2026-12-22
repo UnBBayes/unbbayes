@@ -142,6 +142,37 @@ public class NoToolsBaselineTest {
 		assertTrue("gradable tasks: " + n, n >= 20);
 	}
 
+	/** A task with a provider error in either arm is left out of both columns, not scored against one (#1057). */
+	@Test
+	public void comparisonLeavesOutProviderErrors() {
+		String busy = "error: generativelanguage.googleapis.com: " + ChatClient.BUSY;
+		List<EvalRunner.Result> tools = new ArrayList<EvalRunner.Result>();
+		tools.add(result("num-1", "number", true));
+		tools.add(new EvalRunner.Result("num-2", "number", busy, 1, new ArrayList<String>()));
+		tools.add(result("num-3", "number", true));
+		List<EvalRunner.Result> none = new ArrayList<EvalRunner.Result>();
+		none.add(result("num-1", "number", false));
+		none.add(result("num-2", "number", true));
+		none.add(new EvalRunner.Result("num-3", "number", EvalRunner.NOT_RUN, 0, new ArrayList<String>()));
+		String table = NoToolsBaseline.comparison("GEMINI m", tools, none);
+		assertTrue(table, table.contains("| number | 1 / 1 | 0 / 1 | +1 |"));
+		assertTrue(table, table.contains("Left out of both columns: 2 tasks that were not graded"));
+		assertFalse(table, table.contains("the tools arm did not"));
+	}
+
+	/** A task the tools arm did not run is left out with that reason, not as a provider error (#2429 review). */
+	@Test
+	public void comparisonNamesTasksMissingFromTheToolsArm() {
+		List<EvalRunner.Result> tools = new ArrayList<EvalRunner.Result>();
+		tools.add(result("num-1", "number", true));
+		List<EvalRunner.Result> none = new ArrayList<EvalRunner.Result>();
+		none.add(result("num-1", "number", true));
+		none.add(result("dsep-1", "dsep", true));
+		String table = NoToolsBaseline.comparison("OLLAMA m", tools, none);
+		assertTrue(table, table.contains("Left out of both columns: 1 task the no-tools arm ran and the tools arm did not."));
+		assertFalse(table, table.contains("provider error"));
+	}
+
 	private static EvalRunner.Result result(String id, String kind, boolean passed) {
 		return new EvalRunner.Result(id, kind, passed ? null : "fail", 1, new ArrayList<String>());
 	}

@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from mebn_learning import h9_run, mtheory
 
 GB = 2**30
@@ -20,6 +22,13 @@ def _line(difference: float = 1e-8) -> str:
         "total_clique_cells": 5000,
     }
     return "noise\nH9Q " + json.dumps(data) + "\n"
+
+
+def _formed_line(cmd: list[str], difference: float = 1e-8, form: str | None = None) -> str:
+    """The record of a JVM started with ``cmd``: in the direct form when it was started with ``-Dh9.hubcounts=false`` (as H9Query does), else hub."""
+    data = json.loads(_line(difference).splitlines()[-1][4:])
+    data["form"] = form or ("direct" if "-Dh9.hubcounts=false" in cmd else "hub")
+    return "H9Q " + json.dumps(data) + "\n"
 
 
 def _hr(total: float, one: float | None = None) -> str:
@@ -81,12 +90,14 @@ def test_another_failure_keeps_its_last_line_and_a_busy_lock_is_not_a_result():
 def test_render_has_the_columns_of_the_ruling_with_two_decimals():
     md = h9_run.render([h9_run.classify("h9-01:case-00:0", 0, _line(), _hr(8.254), int(8.1 * GB))], "19g", 20.0)
     # the ruled columns, with the two sizes of the restarts (the plain order and the kept one) in place of the one
+    # R45 adds the form column; a row from before the forms (no form) shows "-" there and is judged, as before
     assert (
-        "| largest clique, plain order (cells) | largest clique, kept (cells) | restarts run | hub counts in the SSBN | all cliques (cells) | footprint GB | RSS GB | seconds | difference | status |"
+        "| query | form | kind | largest clique, plain order (cells) | largest clique, kept (cells) | restarts run | hub counts in the SSBN | all cliques (cells) | footprint GB | RSS GB | seconds | difference | status |"
         in md
     )
     assert (
-        "| h9-01:case-00:0 | all_causes | not measured | 1,000 | - | - | 5,000 | 8.25 | 8.10 | 2 | 1.0e-08 | ok |" in md
+        "| h9-01:case-00:0 | - | all_causes | not measured | 1,000 | - | - | 5,000 | 8.25 | 8.10 | 2 | 1.0e-08 | ok |"
+        in md
     )
 
 
@@ -381,11 +392,12 @@ def test_the_memory_json_records_the_engine_and_that_an_old_core_was_allowed(tmp
         "harness_commit": "x",
     }
     monkeypatch.setattr(h9_run, "list_queries", lambda *a, **k: [("h9-01", "case-00", 0)])
-    monkeypatch.setattr(h9_run, "run_measured", lambda cmd: (0, _line(), _hr(1.0), GB))
-    monkeypatch.setattr(h9_run.mtheory, "java_command", lambda *a, **k: ["java"])
+    monkeypatch.setattr(h9_run, "run_measured", lambda cmd: (0, _formed_line(cmd), _hr(1.0), GB))
+    monkeypatch.setattr(h9_run.mtheory, "java_command", lambda *a, **k: ["java", *k.get("jvm_options", ())])
     h9_run.run_all(tmp_path, tmp_path / "o", tmp_path / "heavyrun.py", engine=engine)
     data = json.loads((tmp_path / "o" / "h9-memory.json").read_text())
-    assert data["engine"]["allow_old_core"] is True and len(data["queries"]) == 1
+    # R45: the one query is measured in both forms, the direct form first
+    assert data["engine"]["allow_old_core"] is True and [r["form"] for r in data["queries"]] == ["direct", "hub"]
 
 
 def test_a_row_says_how_many_hub_counts_the_query_used_and_in_how_many_families():
@@ -684,18 +696,31 @@ def _run_main(tmp_path: Path, monkeypatch, hub: dict, direct: dict) -> int:
     return h9_run.main([str(tmp_path), "--out", str(tmp_path / "out"), "--heavyrun", str(heavy), "--compare-direct"])
 
 
-def test_a_hub_only_query_far_from_the_learner_exits_1(tmp_path: Path, monkeypatch):
+def test_the_comparison_run_is_judged_on_the_direct_form_and_the_hub_form_is_secondary(tmp_path: Path, monkeypatch):
+    # R45 (#2076, "B for H9"): this test asserted exit 1 for a hub form far from the learner beside a direct form that did not fit; the hub form is
+    # now secondary, so the exit code follows the direct form: no direct answer is 3 whatever the hub form did, a direct answer past the bar is 1.
     oom = {"largest_clique_cells": 9, "error": "OutOfMemoryError", "error_kind": "out_of_memory"}
     far = {"largest_clique_cells": 3, "vs_learner": 4e-3, "marginals": [0.6, 0.4]}
-    assert (
-        _run_main(tmp_path, monkeypatch, far, oom) == 1
-    )  # unchecked against the direct form only, never against the learner
     close = {**far, "vs_learner": 1e-8}
-    assert _run_main(tmp_path, monkeypatch, close, oom) == 0
+    assert _run_main(tmp_path, monkeypatch, far, oom) == 3  # the direct form has no answer: an R23-like outcome
+    rows = json.loads((tmp_path / "out" / "h9-compare.json").read_text())["queries"]
+    assert (
+        rows[0]["status"] == "learner_mismatch" and rows[0]["direct_verdict"] == "no_answer"
+    )  # the hub finding stays in the row
+    assert _run_main(tmp_path, monkeypatch, close, oom) == 3
     rows = json.loads((tmp_path / "out" / "h9-compare.json").read_text())["queries"]
     assert rows[0]["status"] == "unchecked"
     thrown = {"error": "boom", "error_kind": "not_built"}
-    assert _run_main(tmp_path, monkeypatch, thrown, close) == 3
+    assert (
+        _run_main(tmp_path, monkeypatch, thrown, close) == 0
+    )  # a hub form that throws beside a good direct answer: secondary
+    assert _run_main(tmp_path, monkeypatch, close, far) == 1  # the direct form past the bar: the verdict
+    assert (
+        _run_main(tmp_path, monkeypatch, far, close) == 0
+    )  # the hub form past the bar beside a good direct answer: secondary
+    text = (tmp_path / "out" / "h9-compare.md").read_text()
+    assert "The direct form is judged" in text and "secondary" in text
+    assert _run_main(tmp_path, monkeypatch, close, thrown) == 3  # the direct form not built: no verdict
 
 
 def test_a_fired_safety_net_is_an_error_and_counts_as_not_fitting():
@@ -769,3 +794,170 @@ def test_a_double_difference_above_the_bar_is_reported_as_such():
         and rec["float_above_bar_double_within"] == []
         and rec["not_computed"][0]["reason"] == "not computed"
     )
+
+
+# R45 (#2076, Rommel's "B for H9"): the direct form is judged, the hub form is reported beside it.
+
+
+def test_the_sizes_summary_counts_the_larger_form_against_each_limit_and_each_form_apart():
+    rows = [
+        {"key": "a", "largest_clique_cells": 32, "direct_largest_clique_cells": 32, "hub_largest_clique_cells": 12},
+        {
+            "key": "b",
+            "largest_clique_cells": 2**21,
+            "direct_largest_clique_cells": 2**19,
+            "hub_largest_clique_cells": 2**21,
+        },
+        {
+            "key": "c",
+            "largest_clique_cells": 2**21,
+            "direct_largest_clique_cells": 2**21,
+            "hub_largest_clique_cells": 2**18,
+        },
+    ]
+    s = h9_run.sizes_summary(rows, limits=(2**20,))
+    assert s["above"] == {str(2**20): 2}  # b by its hub form, c by its direct form
+    assert s["above_by_form"] == {"direct": {str(2**20): 1}, "hub": {str(2**20): 1}}
+    assert s["largest_by_form"] == {"direct": 2**21, "hub": 2**21} and s["direct_larger"] == 2 and s["hub_larger"] == 1
+    md = h9_run.render_sizes(rows, s)
+    assert "| 1,048,576 | 2 | 66.7% | 1 | 1 |" in md and "| a | - | 32 | 32 | 12 | - |" in md
+    assert "either form is above it" in md
+
+
+class _Done:
+    def __init__(self, *records):
+        self.returncode = 0
+        self.stdout = "".join("H9S " + json.dumps(r) + "\n" for r in records)
+        self.stderr = ""
+
+
+def _sized(key="h9-00:case-00:0", direct=32, hub=12, **kw):
+    return {
+        "key": key,
+        "largest_clique_cells": max(direct, hub),
+        "direct_largest_clique_cells": direct,
+        "hub_largest_clique_cells": hub,
+        "larger_form": "direct" if direct > hub else "hub" if hub > direct else "equal",
+        "triangulation": {"safety_net_fired": False},
+        "hub_triangulation": {"safety_net_fired": False},
+        **kw,
+    }
+
+
+def test_size_case_gives_both_forms_and_the_larger_for_each_query(monkeypatch):
+    monkeypatch.setattr(h9_run.mtheory, "java_command", lambda *a, **k: ["java"])
+    monkeypatch.setattr(h9_run.subprocess, "run", lambda *a, **k: _Done(_sized(), _sized("h9-00:case-00:1", 8, 40)))
+    got = h9_run.size_case({}, {"queries": [{}, {}]}, "h9-00")
+    assert got == [
+        {
+            "largest_clique_cells": 32,
+            "direct_largest_clique_cells": 32,
+            "hub_largest_clique_cells": 12,
+            "larger_form": "direct",
+        },
+        {
+            "largest_clique_cells": 40,
+            "direct_largest_clique_cells": 8,
+            "hub_largest_clique_cells": 40,
+            "larger_form": "hub",
+        },
+    ]
+
+
+def test_size_case_refuses_a_size_with_one_form_or_a_hub_safety_net(monkeypatch):
+    monkeypatch.setattr(h9_run.mtheory, "java_command", lambda *a, **k: ["java"])
+    old = {"key": "h9-00:case-00:0", "largest_clique_cells": 5, "triangulation": None}  # a sizes pass from before #2410
+    monkeypatch.setattr(h9_run.subprocess, "run", lambda *a, **k: _Done(old))
+    with pytest.raises(h9_run.mtheory.JavaSideError, match="both forms"):
+        h9_run.size_case({}, {"queries": [{}]}, "h9-00")
+    fired = _sized(hub_triangulation={"safety_net_fired": True})
+    monkeypatch.setattr(h9_run.subprocess, "run", lambda *a, **k: _Done(fired))
+    with pytest.raises(h9_run.mtheory.JavaSideError, match="safety net"):
+        h9_run.size_case({}, {"queries": [{}]}, "h9-00")
+
+
+def _memory(
+    tmp_path: Path, monkeypatch, direct_difference=1e-8, hub_difference=1e-8, hub_code=0, answer_form=None, sizes=None
+):
+    """The memory run on one query with a stand-in JVM: each form's record has its own difference; ``hub_code`` 77 stops the hub JVM at the cap.
+    ``sizes``: the query's row of a sizes pass written to the output folder first."""
+    _world(tmp_path, "h9-01", 4)
+    if sizes is not None:
+        (tmp_path / "o").mkdir(parents=True, exist_ok=True)
+        (tmp_path / "o" / "h9-sizes.json").write_text(json.dumps({"queries": [{"key": "h9-01:case-00:0", **sizes}]}))
+    monkeypatch.setattr(h9_run, "list_queries", lambda *a, **k: [("h9-01", "case-00", 0)])
+    monkeypatch.setattr(h9_run.mtheory, "java_command", lambda *a, **k: ["java", *k.get("jvm_options", ())])
+
+    def fake(cmd):
+        direct = "-Dh9.hubcounts=false" in cmd
+        if not direct and hub_code:
+            return hub_code, "", "heavyrun: stopped\n", GB
+        line = _formed_line(cmd, direct_difference if direct else hub_difference, answer_form)
+        return 0, line, _hr(1.5 if direct else 2.5), GB
+
+    monkeypatch.setattr(h9_run, "run_measured", fake)
+    rows = h9_run.run_all(tmp_path, tmp_path / "o", tmp_path / "heavyrun.py", engine=_engine())
+    return (
+        rows,
+        json.loads((tmp_path / "o" / "h9-memory.json").read_text()),
+        (tmp_path / "o" / "h9-memory.md").read_text(),
+    )
+
+
+def test_the_memory_run_measures_both_forms_and_judges_the_direct_one(tmp_path: Path, monkeypatch):
+    rows, data, md = _memory(tmp_path, monkeypatch)
+    assert [(r["form"], r["primary"], r["status"]) for r in rows] == [("direct", True, "ok"), ("hub", False, "ok")]
+    assert data["primary_form"] == "direct" and set(data["double_record"]) == {"direct", "hub"}
+    both = data["both_forms"][0]
+    assert both["both_measured"] and both["peak_footprint_gb"] == 2.5 and both["largest_clique_cells"] == 1000
+    assert (
+        "| h9-01:case-00:0 | direct | all_causes |" in md and "| h9-01:case-00:0 | hub (secondary) | all_causes |" in md
+    )
+    assert "**Direct form (judged): 1 queries; 1 ok; 0 R23 rows.**" in md
+    assert "largest footprint over both forms: 2.50 GB" in md
+    assert h9_run.memory_exit(rows) == 0
+
+
+def test_a_direct_form_past_the_bar_fails_the_memory_run(tmp_path: Path, monkeypatch):
+    rows, _data, md = _memory(tmp_path, monkeypatch, direct_difference=2e-6)
+    assert h9_run.memory_exit(rows) == 1 and "## R23 rows" in md
+
+
+def test_a_hub_form_past_the_bar_or_that_does_not_fit_is_secondary(tmp_path: Path, monkeypatch):
+    rows, _data, md = _memory(tmp_path, monkeypatch, hub_difference=2e-6)
+    assert rows[1]["status"] == "different" and h9_run.memory_exit(rows) == 0
+    assert "## R23 rows" not in md and "## Hub form, secondary: not ok (a secondary finding, not a refutation)" in md
+    (tmp_path / "cap").mkdir()
+    rows, data, md = _memory(tmp_path / "cap", monkeypatch, hub_code=h9_run.HEAVYRUN_EXIT_CAP)
+    assert rows[1]["status"] == "over_limit" and h9_run.memory_exit(rows) == 0
+    assert data["both_forms"][0]["both_measured"] is False and "measured in both forms: 0" in md
+
+
+def test_a_query_whose_hub_form_does_not_fit_counts_for_l_as_not_under_the_budget_at_its_size(
+    tmp_path: Path, monkeypatch
+):
+    """Review of #2418: a query with a form that gave no answer is not dropped from L's figures; it counts as not under the budget at the larger of
+    its cliques, the hub's taken from the sizes pass since that form gave none."""
+    sizes = {"largest_clique_cells": 5000, "direct_largest_clique_cells": 1000, "hub_largest_clique_cells": 5000}
+    rows, data, md = _memory(tmp_path, monkeypatch, hub_code=h9_run.HEAVYRUN_EXIT_CAP, sizes=sizes)
+    both = data["both_forms"][0]
+    assert (
+        both["under_budget"] is False and both["budget_clique_cells"] == 5000 and both["largest_clique_cells"] is None
+    )
+    assert "queries with a form not under the budget: 1" in md
+    assert "`h9-01:case-00:0`: 5,000 cells (direct ok, hub over_limit)" in md
+    assert h9_run.memory_exit(rows) == 0  # still secondary for the verdict
+    (tmp_path / "none").mkdir()
+    _rows, data, md = _memory(tmp_path / "none", monkeypatch, hub_code=h9_run.HEAVYRUN_EXIT_CAP)
+    assert data["both_forms"][0]["budget_clique_cells"] is None and "size unknown (no measured or sized clique)" in md
+    (tmp_path / "fit").mkdir()
+    _rows, data, md = _memory(tmp_path / "fit", monkeypatch)
+    assert data["both_forms"][0]["under_budget"] is True and "queries with a form not under the budget: 0" in md
+
+
+def test_a_jvm_that_answers_in_the_other_form_is_a_failed_row(tmp_path: Path, monkeypatch):
+    rows, _data, _md = _memory(tmp_path, monkeypatch, answer_form="hub")
+    assert rows[0]["status"] == "failed" and "not the direct form" in rows[0]["reason"]
+    assert (
+        h9_run.memory_exit(rows) == 3
+    )  # the direct form has no measurement: an R23 row, never counted as the hub form's

@@ -43,7 +43,7 @@ public class TableAtribute extends TableObject{
 	private Set<AttributeModel> set = new HashSet<AttributeModel>();
 	private Set<AttributeModel> setAux = new HashSet<AttributeModel>();
 
-	String[] columnNames = {"id",resource.getString("ttAtribute"),"","",""}; // column title in the interface's language (#2308); the "Atribute" row values stay, the code compares them
+	String[] columnNames = {"id",resource.getString("ttAtribute"),"","",""}; // column title in the interface's language (#2308)
 	Object[][] data = {};
 
 	AttributeModel atribute;

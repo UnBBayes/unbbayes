@@ -73,7 +73,7 @@ The distributions (ZIP files) can be found under the following link:
 (releases up to core 4.22.18 are in the [SourceForge files](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/)).
 
 If you only need the UnBBayes core (just for handling classic discrete Bayesian Networks and influence diagrams), then a shortcut is to
-simply download `unbbayes-<version>.zip` from the [latest release](https://github.com/UnBBayes/unbbayes/releases/latest). This is the UnBBayes core. 
+simply download `unbbayes-<version>.zip` from the current core release, linked from the [download page](https://unbbayes.org/download/#products). This is the UnBBayes core. 
 
 
 If you also need to include the functionalities offered by the plug-ins, then you'll also need to download the respective plug-ins as well as all associated plug-ins it depends to (i.e., the plug-in dependency tree).
