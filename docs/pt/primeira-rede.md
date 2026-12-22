@@ -62,7 +62,7 @@ formato XMLBIF em `examples/bn/xml-bif/asia.xml`.
 ![A janela Abrir da galeria com Asia selecionado: crédito, fonte e licença à direita](../assets/gallery-desktop/open-from-gallery-pt.png#only-light)
 ![A janela Abrir da galeria com Asia selecionado: crédito, fonte e licença à direita](../assets/gallery-desktop/open-from-gallery-pt-dark.png#only-dark)
 
-**Ou baixe pela galeria.** Em [Baixar um modelo da galeria](galeria-baixar.md), clique em **Baixar .net** no item *Asia (chest clinic)*. Depois escolha **Arquivo > Abrir...** (*File > Open...*), vá à sua pasta de downloads e abra `asia.net`. Funciona em qualquer versão do UnBBayes. É a mesma rede; o arquivo também traz o crédito dos autores e a fonte nas propriedades da rede.
+**Ou baixe pela galeria.** Em [Baixar um modelo da galeria](galeria-baixar.md), clique em **Baixar .net** no item *Asia (chest clinic)*. Depois escolha **Arquivo > Abrir...** (*File > Open...*), vá à sua pasta de downloads e abra `asia.net`. Abre também em versões antigas: conferido até o UnBBayes 4.22. É a mesma rede; o arquivo também traz o crédito dos autores e a fonte nas propriedades da rede.
 
 ![O item Asia na página de download da galeria: tamanho, os botões Baixar .net e Fonte, e o crédito](../assets/tutorials/first-network-gallery-pt/light/gallery-download.png#only-light)
 ![O item Asia na página de download da galeria: tamanho, os botões Baixar .net e Fonte, e o crédito](../assets/tutorials/first-network-gallery-pt/dark/gallery-download.png#only-dark)
