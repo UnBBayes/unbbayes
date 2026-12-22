@@ -19,6 +19,8 @@
 # Other environment variables (optional):
 #   UNBBAYES_SRC  another checkout to build and run instead of this one, e.g. an old commit for
 #                 "before" shots (capture-before.sh sets it). The scenarios still come from this folder.
+#   SCENARIO_LOG  a file that gets everything the scenario prints, not only the "wrote" lines (the first-use known-answer
+#                 checks of tools/first-use read it, #1850).
 #   THEMES        the themes to shoot, default "light dark". Builds older than the themes (#7) take "light".
 set -eo pipefail
 # The core jar of an UnBBayes folder: unbbayes.jar in a release download (unbbayes-<version>.zip),
@@ -69,6 +71,7 @@ for theme in ${THEMES:-light dark}; do
 	# plug-ins and config are read from the repository folder, or from UNBBAYES_HOME
 	java $OPENS -Dunbbayes.theme=$theme $LOCALE -Dunbbayes.home="$HOME_DIR" \
 		-Dapple.laf.useScreenMenuBar=false -cp "$CLASSES:$CP" "$SCENARIO" "$OUT/$theme" "$NET" 2>&1 \
+		| { if [ -n "${SCENARIO_LOG:-}" ]; then tee -a "$SCENARIO_LOG"; else cat; fi; } \
 		| grep -E '^wrote|Exception|Error' | grep -v DEBUG
 done
 if command -v pngquant >/dev/null; then
