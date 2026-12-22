@@ -10,7 +10,7 @@ net
 node GoodStudent
 {
      label = "";
-     position = (0 0);
+     position = (330 428);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("True" "False");
 }
@@ -18,7 +18,7 @@ node GoodStudent
 node Age
 {
      label = "";
-     position = (0 0);
+     position = (475 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Adolescent" "Adult" "Senior");
 }
@@ -26,7 +26,7 @@ node Age
 node SocioEcon
 {
      label = "";
-     position = (0 0);
+     position = (620 234);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Prole" "Middle" "UpperMiddle" "Wealthy");
 }
@@ -34,7 +34,7 @@ node SocioEcon
 node RiskAversion
 {
      label = "";
-     position = (0 0);
+     position = (620 428);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Psychopath" "Adventurous" "Normal" "Cautious");
 }
@@ -42,7 +42,7 @@ node RiskAversion
 node VehicleYear
 {
      label = "";
-     position = (0 0);
+     position = (620 622);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Current" "Older");
 }
@@ -50,7 +50,7 @@ node VehicleYear
 node ThisCarDam
 {
      label = "";
-     position = (0 0);
+     position = (1055 1438);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("None" "Mild" "Moderate" "Severe");
 }
@@ -58,7 +58,7 @@ node ThisCarDam
 node RuggedAuto
 {
      label = "";
-     position = (0 0);
+     position = (910 836);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("EggShell" "Football" "Tank");
 }
@@ -66,7 +66,7 @@ node RuggedAuto
 node Accident
 {
      label = "";
-     position = (0 0);
+     position = (620 1244);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("None" "Mild" "Moderate" "Severe");
 }
@@ -74,7 +74,7 @@ node Accident
 node MakeModel
 {
      label = "";
-     position = (0 0);
+     position = (330 622);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("SportsCar" "Economy" "FamilySedan" "Luxury" "SuperLuxury");
 }
@@ -82,7 +82,7 @@ node MakeModel
 node DrivQuality
 {
      label = "";
-     position = (0 0);
+     position = (765 1050);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Poor" "Normal" "Excellent");
 }
@@ -90,7 +90,7 @@ node DrivQuality
 node Mileage
 {
      label = "";
-     position = (0 0);
+     position = (765 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("FiveThou" "TwentyThou" "FiftyThou" "Domino");
 }
@@ -98,7 +98,7 @@ node Mileage
 node Antilock
 {
      label = "";
-     position = (0 0);
+     position = (620 836);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("True" "False");
 }
@@ -106,7 +106,7 @@ node Antilock
 node DrivingSkill
 {
      label = "";
-     position = (0 0);
+     position = (40 836);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("SubStandard" "Normal" "Expert");
 }
@@ -114,7 +114,7 @@ node DrivingSkill
 node SeniorTrain
 {
      label = "";
-     position = (0 0);
+     position = (40 622);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("True" "False");
 }
@@ -122,7 +122,7 @@ node SeniorTrain
 node ThisCarCost
 {
      label = "";
-     position = (0 0);
+     position = (620 1632);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Thousand" "TenThou" "HundredThou" "Million");
 }
@@ -130,7 +130,7 @@ node ThisCarCost
 node Theft
 {
      label = "";
-     position = (0 0);
+     position = (1055 1050);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("True" "False");
 }
@@ -138,7 +138,7 @@ node Theft
 node CarValue
 {
      label = "";
-     position = (0 0);
+     position = (1200 836);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("FiveThou" "TenThou" "TwentyThou" "FiftyThou" "Million");
 }
@@ -146,7 +146,7 @@ node CarValue
 node HomeBase
 {
      label = "";
-     position = (0 0);
+     position = (1200 622);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Secure" "City" "Suburb" "Rural");
 }
@@ -154,7 +154,7 @@ node HomeBase
 node AntiTheft
 {
      label = "";
-     position = (0 0);
+     position = (910 622);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("True" "False");
 }
@@ -162,7 +162,7 @@ node AntiTheft
 node PropCost
 {
      label = "";
-     position = (0 0);
+     position = (620 1826);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Thousand" "TenThou" "HundredThou" "Million");
 }
@@ -170,7 +170,7 @@ node PropCost
 node OtherCarCost
 {
      label = "";
-     position = (0 0);
+     position = (765 1438);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Thousand" "TenThou" "HundredThou" "Million");
 }
@@ -178,7 +178,7 @@ node OtherCarCost
 node OtherCar
 {
      label = "";
-     position = (0 0);
+     position = (910 428);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("True" "False");
 }
@@ -186,7 +186,7 @@ node OtherCar
 node MedCost
 {
      label = "";
-     position = (0 0);
+     position = (185 1438);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Thousand" "TenThou" "HundredThou" "Million");
 }
@@ -194,7 +194,7 @@ node MedCost
 node Cushioning
 {
      label = "";
-     position = (0 0);
+     position = (475 1050);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Poor" "Fair" "Good" "Excellent");
 }
@@ -202,7 +202,7 @@ node Cushioning
 node Airbag
 {
      label = "";
-     position = (0 0);
+     position = (330 836);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("True" "False");
 }
@@ -210,7 +210,7 @@ node Airbag
 node ILiCost
 {
      label = "";
-     position = (0 0);
+     position = (475 1438);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Thousand" "TenThou" "HundredThou" "Million");
 }
@@ -218,7 +218,7 @@ node ILiCost
 node DrivHist
 {
      label = "";
-     position = (0 0);
+     position = (185 1050);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Zero" "One" "Many");
 }

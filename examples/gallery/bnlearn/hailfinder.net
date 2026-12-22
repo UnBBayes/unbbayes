@@ -10,7 +10,7 @@ net
 node N0_7muVerMo
 {
      label = "";
-     position = (0 0);
+     position = (4100 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("StrongUp" "WeakUp" "Neutral" "Down");
 }
@@ -18,7 +18,7 @@ node N0_7muVerMo
 node SubjVertMo
 {
      label = "";
-     position = (0 0);
+     position = (4680 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("StronUp" "WeakUp" "Neutral" "Down");
 }
@@ -26,7 +26,7 @@ node SubjVertMo
 node QGVertMotion
 {
      label = "";
-     position = (0 0);
+     position = (4390 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("StrongUp" "WeakUp" "Neutral" "Down");
 }
@@ -34,7 +34,7 @@ node QGVertMotion
 node CombVerMo
 {
      label = "";
-     position = (0 0);
+     position = (2940 274);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("StrongUp" "WeakUp" "Neutral" "Down");
 }
@@ -42,7 +42,7 @@ node CombVerMo
 node AreaMeso_ALS
 {
      label = "";
-     position = (0 0);
+     position = (2650 608);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("StrongUp" "WeakUp" "Neutral" "Down");
 }
@@ -50,7 +50,7 @@ node AreaMeso_ALS
 node SatContMoist
 {
      label = "";
-     position = (0 0);
+     position = (3520 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("VeryWet" "Wet" "Neutral" "Dry");
 }
@@ -58,7 +58,7 @@ node SatContMoist
 node RaoContMoist
 {
      label = "";
-     position = (0 0);
+     position = (3230 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("VeryWet" "Wet" "Neutral" "Dry");
 }
@@ -66,7 +66,7 @@ node RaoContMoist
 node CombMoisture
 {
      label = "";
-     position = (0 0);
+     position = (2650 274);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("VeryWet" "Wet" "Neutral" "Dry");
 }
@@ -74,7 +74,7 @@ node CombMoisture
 node AreaMoDryAir
 {
      label = "";
-     position = (0 0);
+     position = (2360 942);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("VeryWet" "Wet" "Neutral" "Dry");
 }
@@ -82,7 +82,7 @@ node AreaMoDryAir
 node VISCloudCov
 {
      label = "";
-     position = (0 0);
+     position = (2650 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Cloudy" "PC" "Clear");
 }
@@ -90,7 +90,7 @@ node VISCloudCov
 node IRCloudCover
 {
      label = "";
-     position = (0 0);
+     position = (2070 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Cloudy" "PC" "Clear");
 }
@@ -98,7 +98,7 @@ node IRCloudCover
 node CombClouds
 {
      label = "";
-     position = (0 0);
+     position = (2360 274);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Cloudy" "PC" "Clear");
 }
@@ -106,7 +106,7 @@ node CombClouds
 node CldShadeOth
 {
      label = "";
-     position = (0 0);
+     position = (2360 1136);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Cloudy" "PC" "Clear");
 }
@@ -114,7 +114,7 @@ node CldShadeOth
 node AMInstabMt
 {
      label = "";
-     position = (0 0);
+     position = (1780 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("None" "Weak" "Strong");
 }
@@ -122,7 +122,7 @@ node AMInstabMt
 node InsInMt
 {
      label = "";
-     position = (0 0);
+     position = (2360 1310);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("None" "Weak" "Strong");
 }
@@ -130,7 +130,7 @@ node InsInMt
 node WndHodograph
 {
      label = "";
-     position = (0 0);
+     position = (2940 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("DCVZFavor" "StrongWest" "Westerly" "Other");
 }
@@ -138,7 +138,7 @@ node WndHodograph
 node OutflowFrMt
 {
      label = "";
-     position = (0 0);
+     position = (2650 1484);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("None" "Weak" "Strong");
 }
@@ -146,7 +146,7 @@ node OutflowFrMt
 node MorningBound
 {
      label = "";
-     position = (0 0);
+     position = (2360 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("None" "Weak" "Strong");
 }
@@ -154,7 +154,7 @@ node MorningBound
 node Boundaries
 {
      label = "";
-     position = (0 0);
+     position = (2360 1658);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("None" "Weak" "Strong");
 }
@@ -162,7 +162,7 @@ node Boundaries
 node CldShadeConv
 {
      label = "";
-     position = (0 0);
+     position = (2360 1484);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("None" "Some" "Marked");
 }
@@ -170,7 +170,7 @@ node CldShadeConv
 node CompPlFcst
 {
      label = "";
-     position = (0 0);
+     position = (2360 1832);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("IncCapDecIns" "LittleChange" "DecCapIncIns");
 }
@@ -178,7 +178,7 @@ node CompPlFcst
 node CapChange
 {
      label = "";
-     position = (0 0);
+     position = (2505 2006);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Decreasing" "LittleChange" "Increasing");
 }
@@ -186,7 +186,7 @@ node CapChange
 node LoLevMoistAd
 {
      label = "";
-     position = (0 0);
+     position = (910 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("StrongPos" "WeakPos" "Neutral" "Negative");
 }
@@ -194,7 +194,7 @@ node LoLevMoistAd
 node InsChange
 {
      label = "";
-     position = (0 0);
+     position = (2215 2006);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Decreasing" "LittleChange" "Increasing");
 }
@@ -202,7 +202,7 @@ node InsChange
 node MountainFcst
 {
      label = "";
-     position = (0 0);
+     position = (2070 1484);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("XNIL" "SIG" "SVR");
 }
@@ -210,7 +210,7 @@ node MountainFcst
 node Date
 {
      label = "";
-     position = (0 0);
+     position = (40 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("May15_Jun14" "Jun15_Jul1" "Jul2_Jul15" "Jul16_Aug10" "Aug11_Aug20" "Aug20_Sep15");
 }
@@ -218,7 +218,7 @@ node Date
 node Scenario
 {
      label = "";
-     position = (0 0);
+     position = (1780 274);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("A" "B" "C" "D" "E" "F" "G" "H" "I" "J" "K");
 }
@@ -226,7 +226,7 @@ node Scenario
 node ScenRelAMCIN
 {
      label = "";
-     position = (0 0);
+     position = (4100 608);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("AB" "CThruK");
 }
@@ -234,7 +234,7 @@ node ScenRelAMCIN
 node MorningCIN
 {
      label = "";
-     position = (0 0);
+     position = (3810 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("None" "PartInhibit" "Stifling" "TotalInhibit");
 }
@@ -242,7 +242,7 @@ node MorningCIN
 node AMCINInScen
 {
      label = "";
-     position = (0 0);
+     position = (2650 942);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LessThanAve" "Average" "MoreThanAve");
 }
@@ -250,7 +250,7 @@ node AMCINInScen
 node CapInScen
 {
      label = "";
-     position = (0 0);
+     position = (2505 2180);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LessThanAve" "Average" "MoreThanAve");
 }
@@ -258,7 +258,7 @@ node CapInScen
 node ScenRelAMIns
 {
      label = "";
-     position = (0 0);
+     position = (910 608);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("ABI" "CDEJ" "F" "G" "H" "K");
 }
@@ -266,7 +266,7 @@ node ScenRelAMIns
 node LIfr12ZDENSd
 {
      label = "";
-     position = (0 0);
+     position = (620 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LIGt0" "N1GtLIGt_4" "N5GtLIGt_8" "LILt_8");
 }
@@ -274,7 +274,7 @@ node LIfr12ZDENSd
 node AMDewptCalPl
 {
      label = "";
-     position = (0 0);
+     position = (330 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Instability" "Neutral" "Stability");
 }
@@ -282,7 +282,7 @@ node AMDewptCalPl
 node AMInsWliScen
 {
      label = "";
-     position = (0 0);
+     position = (2070 942);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LessUnstable" "Average" "MoreUnstable");
 }
@@ -290,7 +290,7 @@ node AMInsWliScen
 node InsSclInScen
 {
      label = "";
-     position = (0 0);
+     position = (2215 2180);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LessUnstable" "Average" "MoreUnstable");
 }
@@ -298,7 +298,7 @@ node InsSclInScen
 node ScenRel3_4
 {
      label = "";
-     position = (0 0);
+     position = (2070 608);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("ACEFK" "B" "D" "GJ" "HI");
 }
@@ -306,7 +306,7 @@ node ScenRel3_4
 node LatestCIN
 {
      label = "";
-     position = (0 0);
+     position = (1490 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("None" "PartInhibit" "Stifling" "TotalInhibit");
 }
@@ -314,7 +314,7 @@ node LatestCIN
 node LLIW
 {
      label = "";
-     position = (0 0);
+     position = (1200 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Unfavorable" "Weak" "Moderate" "Strong");
 }
@@ -322,7 +322,7 @@ node LLIW
 node CurPropConv
 {
      label = "";
-     position = (0 0);
+     position = (2070 274);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("None" "Slight" "Moderate" "Strong");
 }
@@ -330,7 +330,7 @@ node CurPropConv
 node ScnRelPlFcst
 {
      label = "";
-     position = (0 0);
+     position = (2360 608);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("A" "B" "C" "D" "E" "F" "G" "H" "I" "J" "K");
 }
@@ -338,7 +338,7 @@ node ScnRelPlFcst
 node PlainsFcst
 {
      label = "";
-     position = (0 0);
+     position = (2360 2354);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("XNIL" "SIG" "SVR");
 }
@@ -346,7 +346,7 @@ node PlainsFcst
 node N34StarFcst
 {
      label = "";
-     position = (0 0);
+     position = (2360 2528);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("XNIL" "SIG" "SVR");
 }
@@ -354,7 +354,7 @@ node N34StarFcst
 node R5Fcst
 {
      label = "";
-     position = (0 0);
+     position = (2360 2702);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("XNIL" "SIG" "SVR");
 }
@@ -362,7 +362,7 @@ node R5Fcst
 node Dewpoints
 {
      label = "";
-     position = (0 0);
+     position = (40 608);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LowEvrywhere" "LowAtStation" "LowSHighN" "LowNHighS" "LowMtsHighPl" "HighEvrywher" "Other");
 }
@@ -370,7 +370,7 @@ node Dewpoints
 node LowLLapse
 {
      label = "";
-     position = (0 0);
+     position = (330 608);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("CloseToDryAd" "Steep" "ModerateOrLe" "Stable");
 }
@@ -378,7 +378,7 @@ node LowLLapse
 node MeanRH
 {
      label = "";
-     position = (0 0);
+     position = (620 608);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("VeryMoist" "Average" "Dry");
 }
@@ -386,7 +386,7 @@ node MeanRH
 node MidLLapse
 {
      label = "";
-     position = (0 0);
+     position = (1200 608);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("CloseToDryAd" "Steep" "ModerateOrLe");
 }
@@ -394,7 +394,7 @@ node MidLLapse
 node MvmtFeatures
 {
      label = "";
-     position = (0 0);
+     position = (1490 608);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("StrongFront" "MarkedUpper" "OtherRapid" "NoMajor");
 }
@@ -402,7 +402,7 @@ node MvmtFeatures
 node RHRatio
 {
      label = "";
-     position = (0 0);
+     position = (1780 608);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("MoistMDryL" "DryMMoistL" "Other");
 }
@@ -410,7 +410,7 @@ node RHRatio
 node SfcWndShfDis
 {
      label = "";
-     position = (0 0);
+     position = (2940 608);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("DenvCyclone" "E_W_N" "E_W_S" "MovingFtorOt" "DryLine" "None" "Other");
 }
@@ -418,7 +418,7 @@ node SfcWndShfDis
 node SynForcng
 {
      label = "";
-     position = (0 0);
+     position = (3230 608);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("SigNegative" "NegToPos" "SigPositive" "PosToNeg" "LittleChange");
 }
@@ -426,7 +426,7 @@ node SynForcng
 node TempDis
 {
      label = "";
-     position = (0 0);
+     position = (3520 608);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("QStationary" "Moving" "None" "Other");
 }
@@ -434,7 +434,7 @@ node TempDis
 node WindAloft
 {
      label = "";
-     position = (0 0);
+     position = (3810 608);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LV" "SWQuad" "NWQuad" "AllElse");
 }
@@ -442,7 +442,7 @@ node WindAloft
 node WindFieldMt
 {
      label = "";
-     position = (0 0);
+     position = (4390 608);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Westerly" "LVorOther");
 }
@@ -450,7 +450,7 @@ node WindFieldMt
 node WindFieldPln
 {
      label = "";
-     position = (0 0);
+     position = (4680 608);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LV" "DenvCyclone" "LongAnticyc" "E_NE" "SEQuad" "WidespdDnsl");
 }
