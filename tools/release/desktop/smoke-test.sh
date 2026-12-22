@@ -15,7 +15,8 @@
 #   1. unbbayes.tools.PluginLoadCheck on every plug-in in the app's plugins/ (each registered, JPF's integrity check
 #      clean, every extension class loads);
 #   2. unbbayes.docs.FirstNetworkPageTest: the numbers of the first tutorial (English and Portuguese pages) from the
-#      app's code.
+#      app's code;
+#   3. check-launcher.sh: the packaged launcher users double-click, its .cfg and a headless run (#2546).
 # Any failure exits 1.
 set -eu
 
@@ -85,4 +86,7 @@ echo "smoke-test.sh: PluginLoadCheck on $# plug-ins"
 echo "smoke-test.sh: the first tutorial (FirstNetworkPageTest)"
 "$java" -Djava.awt.headless=true -Dbasedir="$(native "$repo")" -cp "$cp" org.junit.runner.JUnitCore \
 	unbbayes.docs.FirstNetworkPageTest || die "the first tutorial's numbers do not check"
+
+# 3. the packaged launcher, still with no system Java
+"$(dirname "$0")/check-launcher.sh" "$app_root" "$repo/examples/bn/net/asia.net" || die "the packaged launcher does not work"
 echo "smoke-test.sh: OK"
