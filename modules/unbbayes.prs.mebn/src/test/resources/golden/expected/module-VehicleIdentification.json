@@ -1,0 +1,317 @@
+{
+ "entities": {},
+ "kb": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification.plm",
+ "answers": [
+  {
+   "args": ["Rgn1"],
+   "node": "Weather",
+   "marginals": [
+    0.75,
+    0.25
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Clear",
+    "Cloudy"
+   ]
+  },
+  {
+   "args": ["Rgn2"],
+   "node": "Weather",
+   "marginals": [
+    0.75,
+    0.25
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Clear",
+    "Cloudy"
+   ]
+  },
+  {
+   "args": ["Rgn1"],
+   "node": "TerrainType",
+   "marginals": [
+    0,
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "OffRoad",
+    "Road",
+    "VeryRough"
+   ]
+  },
+  {
+   "args": ["Rgn2"],
+   "node": "TerrainType",
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "OffRoad",
+    "Road",
+    "VeryRough"
+   ]
+  },
+  {
+   "args": ["Rpt1"],
+   "node": "GISReport",
+   "marginals": [
+    0.10000001,
+    0.050000004,
+    0.85
+   ],
+   "ssbnNodes": 2,
+   "states": [
+    "OffRoad",
+    "Road",
+    "VeryRough"
+   ]
+  },
+  {
+   "args": ["Rpt2"],
+   "node": "GISReport",
+   "marginals": [
+    0.1,
+    0.85,
+    0.05
+   ],
+   "ssbnNodes": 2,
+   "states": [
+    "OffRoad",
+    "Road",
+    "VeryRough"
+   ]
+  },
+  {
+   "args": ["Obj1"],
+   "node": "ObjectType",
+   "marginals": [
+    0.032823827,
+    0.9491047,
+    0.018071476
+   ],
+   "ssbnNodes": 6,
+   "states": [
+    "NonVehicle",
+    "Tracked",
+    "Wheeled"
+   ]
+  },
+  {
+   "args": ["Obj2"],
+   "node": "ObjectType",
+   "marginals": [
+    0.1856162,
+    0.012708523,
+    0.80167526
+   ],
+   "ssbnNodes": 6,
+   "states": [
+    "NonVehicle",
+    "Tracked",
+    "Wheeled"
+   ]
+  },
+  {
+   "args": ["Rpt1"],
+   "node": "ImageTypeReport",
+   "marginals": [
+    0.089478225,
+    0.7165493,
+    0.19397253
+   ],
+   "ssbnNodes": 8,
+   "states": [
+    "NonVehicle",
+    "Tracked",
+    "Wheeled"
+   ]
+  },
+  {
+   "args": ["Rpt2"],
+   "node": "ImageTypeReport",
+   "marginals": [
+    0.25877744,
+    0.123662025,
+    0.6175605
+   ],
+   "ssbnNodes": 8,
+   "states": [
+    "NonVehicle",
+    "Tracked",
+    "Wheeled"
+   ]
+  },
+  {
+   "args": [
+    "Rpt1",
+    "T0"
+   ],
+   "node": "MTI",
+   "marginals": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Fast",
+    "Medium",
+    "NoReport",
+    "Slow"
+   ]
+  },
+  {
+   "args": [
+    "Rpt1",
+    "T1"
+   ],
+   "node": "MTI",
+   "marginals": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Fast",
+    "Medium",
+    "NoReport",
+    "Slow"
+   ]
+  },
+  {
+   "args": [
+    "Obj1",
+    "T0"
+   ],
+   "node": "Speed",
+   "marginals": [
+    2.5775487E-4,
+    0.013798783,
+    0.98428786,
+    0.0016406947,
+    1.49770885E-5
+   ],
+   "ssbnNodes": 6,
+   "states": [
+    "Fast",
+    "Medium",
+    "Slow",
+    "Stationary",
+    "VeryFast"
+   ]
+  },
+  {
+   "args": [
+    "Obj1",
+    "T1"
+   ],
+   "node": "Speed",
+   "marginals": [
+    4.592423E-5,
+    0.009452943,
+    0.99028856,
+    2.0918278E-4,
+    3.3926005E-6
+   ],
+   "ssbnNodes": 6,
+   "states": [
+    "Fast",
+    "Medium",
+    "Slow",
+    "Stationary",
+    "VeryFast"
+   ]
+  },
+  {
+   "args": ["Rpt1"],
+   "node": "ReportedObject",
+   "marginals": [
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Obj1",
+    "Obj2"
+   ]
+  },
+  {
+   "args": ["Rpt2"],
+   "node": "ReportedObject",
+   "marginals": [
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Obj1",
+    "Obj2"
+   ]
+  },
+  {
+   "args": ["Rpt1"],
+   "node": "ReportedRegion",
+   "marginals": [
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Rgn1",
+    "Rgn2"
+   ]
+  },
+  {
+   "args": ["Rpt2"],
+   "node": "ReportedRegion",
+   "marginals": [
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Rgn1",
+    "Rgn2"
+   ]
+  },
+  {
+   "args": ["Obj1"],
+   "node": "Location",
+   "marginals": [
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Rgn1",
+    "Rgn2"
+   ]
+  },
+  {
+   "args": ["Obj2"],
+   "node": "Location",
+   "marginals": [
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Rgn1",
+    "Rgn2"
+   ]
+  }
+ ],
+ "model": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification.ubf",
+ "id": "module-VehicleIdentification",
+ "issues": ["#2419"]
+}

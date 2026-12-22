@@ -214,6 +214,36 @@ Para criar a rede do zero:
    estão disponíveis. O que cada formato guarda está em [File formats](../reference/file-formats.md) (em
    inglês).
 
+## 6. Experimente um modelo maior
+
+A Asia tem oito nós. O UnBBayes também traz cinco modelos maiores da [galeria](galeria.md), em
+`examples/gallery/bnlearn/`. O *Insurance* tem 27 nós e 52 arcos. Ele estima os custos de um sinistro de
+seguro de carro a partir do motorista, do carro e de onde ele fica guardado (modelo de J. Binder,
+D. Koller, S. Russell e K. Kanazawa, 1997).
+
+1. Escolha **Arquivo > Abrir...** (*File > Open...*), vá a `examples/gallery/bnlearn/` e abra `insurance.net`.
+2. Compile.
+3. Na árvore de evidências, abra **Age** e dê um duplo clique em **Adolescent**; depois clique em
+   **Propagar as evidências**.
+4. Abra **Accident** e compare seus estados com os de antes do achado:
+
+| Accident | Antes | Age = Adolescent |
+|---|---:|---:|
+| None | 71,59 % | 58,09 % |
+| Mild | 8,85 % | 12,59 % |
+| Moderate | 8,03 % | 11,80 % |
+| Severe | 11,53 % | 17,52 % |
+
+Nada foi informado sobre como o adolescente dirige, mas a chance de nenhum acidente cai mais de 13
+pontos. Neste modelo, a idade define a aversão a risco e a habilidade do motorista, estas definem a
+qualidade da direção, e a qualidade da direção é uma das causas de Accident.
+
+![Insurance compilado, com Age = Adolescent: a árvore de evidências à esquerda mostra as crenças de Accident](../assets/tutorials/first-network-bigger-pt/light/06-insurance.png#only-light)
+![Insurance compilado, com Age = Adolescent: a árvore de evidências à esquerda mostra as crenças de Accident](../assets/tutorials/first-network-bigger-pt/dark/06-insurance.png#only-dark)
+
+Os outros quatro são Sachs, CHILD, Hailfinder e Win95pts. A [lista da galeria](galeria.md) traz as
+fontes e os créditos de cada um.
+
 ## Confira pela linha de comando
 
 O UnBBayes também roda sem o editor. Escreva as evidências num arquivo de texto, uma linha `NÓ: ESTADO` por

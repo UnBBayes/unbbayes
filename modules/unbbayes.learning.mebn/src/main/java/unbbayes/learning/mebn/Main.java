@@ -26,12 +26,33 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
  * {@code MODEL} is a {@code .ubf} file or a {@code theory.json}. Exit codes: 0 done, 1 the command failed (message on stderr), 2 usage
  * error (message and usage on stderr). {@code --help} prints the usage on stdout and exits 0.
  * <p>
- * A query whose network cannot be built is caught as {@code built=false} (it includes an {@link OutOfMemoryError}); after one the JVM may be in
+ * A query whose network cannot be built is caught as {@code built=false} (an {@link OutOfMemoryError}, or the core's error for a table
+ * above 2^31 cells, whichever comes first for the heap: {@link #notBuiltReason(Throwable)}); after one the JVM may be in
  * a poor state, so treat the rest of a multi-query run as suspect.
  */
 public final class Main {
 
 	static final int OK = 0, FAILED = 1, USAGE = 2;
+
+	/** The core's error for a table above 2^31 cells (#2244), named here because the module also compiles against a core released before it. */
+	static final String TABLE_TOO_LARGE = "unbbayes.prs.bn.TableTooLargeException";
+
+	/**
+	 * Why UnBBayes could not build a query's network, or null when {@code t} is not one of the ways a network is too large (#2471). Which of
+	 * them a too-large network gives depends on the heap: with a small one an earlier table runs out of memory ({@link OutOfMemoryError});
+	 * with a large one it fits and a later table passes 2^31 cells, which the core refuses with its own {@code TableTooLargeException}
+	 * (older cores: {@link NegativeArraySizeException} or {@link ArrayIndexOutOfBoundsException}). Each is a query that is not built, never
+	 * an error of the command.
+	 */
+	static String notBuiltReason(Throwable t) {
+		boolean tooLarge = t instanceof OutOfMemoryError || t instanceof NegativeArraySizeException
+				|| t instanceof ArrayIndexOutOfBoundsException || t.getClass().getName().equals(TABLE_TOO_LARGE);
+		if (!tooLarge) {
+			return null;
+		}
+		String reason = "UnBBayes could not build this query's network (a table over about 2^20 cells): " + t.getClass().getSimpleName();
+		return t.getClass().getName().equals(TABLE_TOO_LARGE) ? reason + ": " + t.getMessage() : reason;
+	}
 
 	static final String USAGE_TEXT = String.join("\n",
 			"usage: Main export THEORY.json OUT.ubf [--name N] [--report REPORT.json] [--gate-as context_node|input_node] [--any-as hub|chain|parents]",
@@ -260,9 +281,12 @@ public final class Main {
 				r.put("states", states).put("probabilities", probabilities).put("built", true)
 						.put("warnings", new JSONArray(result.warnings))
 						.put("context_failures", new JSONArray(result.contextFailures));
-			} catch (ArrayIndexOutOfBoundsException | OutOfMemoryError | NegativeArraySizeException e) {
-				r.put("built", false).put("error", "UnBBayes could not build this query's network (a table over about 2^20 cells): "
-						+ e.getClass().getSimpleName()).put("warnings", new JSONArray());
+			} catch (ArrayIndexOutOfBoundsException | OutOfMemoryError | NegativeArraySizeException | IllegalStateException e) {
+				String reason = notBuiltReason(e);
+				if (reason == null) {
+					throw e;
+				}
+				r.put("built", false).put("error", reason).put("warnings", new JSONArray());
 			}
 			results.put(r);
 		}

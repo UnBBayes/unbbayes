@@ -5,6 +5,16 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
+## Unreleased (1.2.3)
+
+A patch for the default layout of the networks the server builds.
+
+### Bugs fixed
+
+| Issue | Summary |
+|---|---|
+| 1843 | Nodes that `add_node`, `create_network` and `bayes_update` place by default no longer overlap once the network is compiled: they are 300 px apart across (a belief card is 250 px wide, they were 160 apart, so a second test's card was drawn over the first's) and 200 px down. Positions given with `x` and `y` are unchanged. |
+
 ## Unreleased (1.2.2)
 
 A patch for two defects of 1.2.1 found in Claude Desktop. In `create_network`'s result, `defaultTables` went back to

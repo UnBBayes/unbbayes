@@ -36,6 +36,7 @@ import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.util.ApplicationPropertyHolder;
+import unbbayes.util.Debug;
 
 /**
  * Headless query API for MEBN models in UBF files (PR-OWL 1) with the PowerLoom knowledge base (issue #358, step 1).
@@ -661,6 +662,7 @@ public final class HeadlessMebn {
 			List<ObjectEntityInstance> addedInstances = new ArrayList<ObjectEntityInstance>();
 			List<RandomVariableFinding> added = new ArrayList<RandomVariableFinding>();
 			ModelSnapshot snapshot = null;
+			KnowledgeBase kb = null;
 			try {
 				if (entities != null) {
 					for (Map.Entry<String, List<String>> e : entities.entrySet()) {
@@ -688,7 +690,7 @@ public final class HeadlessMebn {
 						extra.add(toFinding(mebn, f));
 					}
 				}
-				KnowledgeBase kb = service.fillKnowledgeBase(mebn, PowerLoomKB.getNewInstanceKB());
+				kb = service.fillKnowledgeBase(mebn, PowerLoomKB.getNewInstanceKB());
 				if (model.knowledgeBaseFile != null) {
 					kb.loadModule(model.knowledgeBaseFile, true);
 					// As the GUI does after loading a findings file (MEBNController.loadFindingsFile): copy the file's findings
@@ -719,6 +721,17 @@ public final class HeadlessMebn {
 			} catch (Exception e) {
 				throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN could not be built: " + e, e);
 			} finally {
+				// Empty the call's PowerLoom modules, whether the call worked or not. PowerLoom is one engine per JVM and finalises
+				// the definitions it still holds on every later call: a definition left over from a call whose SSBN failed (a
+				// context node that cannot be evaluated, a node with no states) made every later call fail too, on any model
+				// ("Can't evaluate the term null"), or hang (#1771, found by the golden tests). Emptying them keeps calls apart.
+				if (kb != null) {
+					try {
+						kb.clearKnowledgeBase();
+					} catch (RuntimeException e) {
+						Debug.println(HeadlessMebn.class, "Could not empty the call's PowerLoom modules", e);
+					}
+				}
 				for (RandomVariableFinding f : added) {
 					f.getNode().removeRandomVariableFinding(f);
 				}

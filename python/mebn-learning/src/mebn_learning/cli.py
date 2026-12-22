@@ -10,6 +10,7 @@ from pathlib import Path
 from . import __version__, confirm, mtheory
 from . import bootstrap as bs
 from .configs import MECHANISMS, PRESET_NAMES, preset
+from .core import PRIOR_BDEU1, PRIORS
 from .dataio import read_dataset
 from .datasets import describe
 from .generate import generate_to_folder
@@ -18,7 +19,7 @@ from .learn import learn_theory
 from .measure import Settings, run_h6c
 from .measure import render as render_h6c
 from .noisy_or import REGISTERED_MARGIN
-from .relational import RULE_SETS
+from .relational import RULE_SETS, dry_load_report, load_relbench, preprocess, read_declaration, render_dry_load
 from .report import render_report
 from .seeds import SeedPlan, checked_out_commit
 
@@ -67,6 +68,47 @@ def _confirmatory(args: argparse.Namespace) -> int:
         print(f"wrote {args.out / 'report.md'} and {', '.join(p.name for p in written)}")
     else:
         print(text)
+    return 0
+
+
+def _h5(args: argparse.Namespace) -> int:
+    """The H5 harness on the databases named by ``--relbench``, ``--db`` and ``--generated``.
+
+    A RelBench database's name is read from its declaration and checked against the run freeze before any of its data
+    is read, so an H5 database is not even loaded before the freeze.
+    """
+    from . import h5
+    from .relational import load_database, load_relbench, read_declaration
+
+    dbs = []
+    for item in args.relbench:
+        if len(item) not in (3, 4):
+            raise ValueError(f"--relbench takes FOLDER DECLARATION ROOT [TIME_COLUMN], got {' '.join(item)}")
+        h5.check_run_freeze(read_declaration(item[1])["name"], args.run_freeze)  # before any data is read
+        dbs.append((load_relbench(item[0], item[1]), item[2], item[3] if len(item) == 4 else None))
+    for item in args.db:
+        if len(item) not in (2, 3):
+            raise ValueError(f"--db takes SOURCE ROOT [TIME_COLUMN], got {' '.join(item)}")
+        raw = load_database(item[0])
+        h5.check_run_freeze(raw.name, args.run_freeze)
+        dbs.append((raw, item[1], item[2] if len(item) == 3 else None))
+    for seed in args.generated:
+        dbs.append((h5.generated_database(seed, args.root_entities, f"generated-{seed}"), "T0", None))
+    if not dbs:
+        raise ValueError("name at least one database (--relbench, --db or --generated)")
+    summary = h5.run(
+        dbs,
+        args.out,
+        seed=args.seed,
+        folds=args.folds,
+        second_rule_set=not args.no_second_rule_set,
+        resamples=args.resamples,
+        run_freeze=args.run_freeze,
+    )
+    if args.out:
+        print(f"wrote {args.out / 'h5.md'} and h5.json; verdict {summary['primary']['verdict']}")
+    else:
+        print(h5.render(summary))
     return 0
 
 
@@ -128,6 +170,57 @@ def _build_parser() -> argparse.ArgumentParser:
     i.add_argument("out", type=Path)
     i.add_argument("--rules", choices=sorted(RULE_SETS), default="main", help="preprocessing rule set (default main)")
 
+    y = sub.add_parser(
+        "dry-load",
+        help="load a RelBench database (parquet) against its declaration and report tables, kinds and order; no learning",
+    )
+    y.add_argument("source", type=Path, help="the database folder (manifest.yaml and db/*.parquet); never copied")
+    y.add_argument("declaration", type=Path, help="its declaration.json (data/h5/<db>/declaration.json)")
+    y.add_argument("--rules", choices=sorted(RULE_SETS), default="main", help="preprocessing rule set (default main)")
+    y.add_argument("--out", type=Path, default=None, help="folder for dry-load.md and dry-load.json (default: print)")
+
+    h = sub.add_parser(
+        "h5",
+        help="H5 harness: held-out log-loss of A0 against ONE (and FLAT) on relational databases (plan section 5, H5)",
+    )
+    h.add_argument(
+        "--relbench",
+        nargs="+",
+        action="append",
+        default=[],
+        metavar="ITEM",
+        help="a RelBench database: FOLDER DECLARATION ROOT [TIME_COLUMN] (read by load_relbench, every file checked "
+        "against the declaration; needs the extra 'parquet'); repeatable",
+    )
+    h.add_argument(
+        "--db",
+        nargs="+",
+        action="append",
+        default=[],
+        metavar="ITEM",
+        help="a database: SOURCE ROOT [TIME_COLUMN] (CSV folder with database.json, or SQLite; ROOT is the root table; "
+        "TIME_COLUMN, a declared date column of ROOT, gives a split by time); repeatable",
+    )
+    h.add_argument(
+        "--generated",
+        type=int,
+        action="append",
+        default=[],
+        metavar="SEED",
+        help="a generated G-main database from this seed (root T0); repeatable",
+    )
+    h.add_argument("--root-entities", type=int, default=60, help="--generated only: root entities (default 60)")
+    h.add_argument("--seed", type=int, default=0, help="seed of the split and of ONE's random instances (default 0)")
+    h.add_argument("--folds", type=int, default=5, help="folds of a random split (plan: 5)")
+    h.add_argument("--resamples", type=int, default=10_000, help="bootstrap resamples (plan: 10000)")
+    h.add_argument("--no-second-rule-set", action="store_true", help="skip the sensitivity rule set")
+    h.add_argument(
+        "--run-freeze",
+        type=Path,
+        help="the run freeze file; required for an H5 database (rel-f1, rel-stack, rel-salt, rel-arxiv)",
+    )
+    h.add_argument("--out", type=Path, help="folder for h5.md and h5.json (default: print the report)")
+
     d = sub.add_parser(
         "datasets", help="list the real data sets of the evaluation plan: source and licence status (no download)"
     )
@@ -147,8 +240,8 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     l.add_argument(
         "--prior",
-        choices=["BDeu1", "CELL1"],
-        default="BDeu1",
+        choices=list(PRIORS),
+        default=PRIOR_BDEU1,
         help="the prior over table cells, in every family's score and fitted table: BDeu1 (default; BDeu with "
         "equivalent sample size 1) or CELL1 (one imaginary case per cell; evaluation plan 1.7, section 3.1)",
     )
@@ -235,6 +328,33 @@ def _overrides(args: argparse.Namespace) -> dict:
     return out
 
 
+def _dry_load(args: argparse.Namespace) -> int:
+    """Load a RelBench database and report it, with the wall time and the process's peak memory (issue #2425).
+
+    Nothing is learned or scored, and nothing derived from the data is written except the report itself.
+    """
+    import resource
+    import time
+
+    t0 = time.perf_counter()
+    db = load_relbench(args.source, args.declaration)
+    loaded = preprocess(db, RULE_SETS[args.rules])
+    report = dry_load_report(db, loaded, read_declaration(args.declaration))
+    report["seconds"] = round(time.perf_counter() - t0, 1)
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    # ru_maxrss is in bytes on macOS and in kilobytes on Linux
+    report["peak_rss_mb"] = round(peak / (1 << 20) if sys.platform == "darwin" else peak / 1024, 1)
+    text = render_dry_load(report) + f"\nLoaded in {report['seconds']} s; peak memory {report['peak_rss_mb']} MB.\n"
+    if args.out:
+        args.out.mkdir(parents=True, exist_ok=True)
+        (args.out / "dry-load.md").write_text(text)
+        (args.out / "dry-load.json").write_text(json.dumps(report, indent=2) + "\n")
+        print(f"wrote {args.out / 'dry-load.md'} and dry-load.json")
+    else:
+        print(text, end="")
+    return 0
+
+
 def import_warnings(folder: Path) -> list[dict]:
     """What `import` recorded in the data folder about relations it dropped (empty for a folder that was not imported)."""
     marker = folder / WARNINGS_FILE
@@ -274,6 +394,10 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"wrote {args.out} ({len(ld.schema.types)} types, {len(ld.schema.attrs)} templates, {sum(ld.row_counts.values())} rows)"
             )
+        elif args.command == "dry-load":
+            return _dry_load(args)
+        elif args.command == "h5":
+            return _h5(args)
         elif args.command == "datasets":
             print(describe(args.name))
         elif args.command == "learn":
@@ -331,7 +455,13 @@ def main(argv: list[str] | None = None) -> int:
             out = args.out or args.theory.with_name("report.md")
             out.write_text(render_report(theory))
             print(f"wrote {out}")
-    except (OSError, ValueError, KeyError, RuntimeError) as e:  # BridgeError and JavaSideError are RuntimeErrors
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        RuntimeError,
+        ImportError,
+    ) as e:  # BridgeError and JavaSideError are RuntimeErrors
         print(f"mebn-learning: error: {e}", file=sys.stderr)
         return 1
     return 0

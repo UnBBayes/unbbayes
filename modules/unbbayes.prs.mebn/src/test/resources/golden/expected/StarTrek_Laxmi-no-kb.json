@@ -1,0 +1,637 @@
+{
+ "entities": {},
+ "kb": null,
+ "answers": [
+  {
+   "args": [
+    "R0",
+    "T0"
+   ],
+   "node": "SRDistance",
+   "marginals": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Nothing",
+    "OutOfRange",
+    "Phaser1Range",
+    "Phaser2Range",
+    "PulseCanonRange",
+    "TorpedoRange"
+   ]
+  },
+  {
+   "args": [
+    "R0",
+    "T1"
+   ],
+   "node": "SRDistance",
+   "marginals": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Nothing",
+    "OutOfRange",
+    "Phaser1Range",
+    "Phaser2Range",
+    "PulseCanonRange",
+    "TorpedoRange"
+   ]
+  },
+  {
+   "args": [
+    "R0",
+    "T0"
+   ],
+   "node": "SRClass",
+   "marginals": [
+    0,
+    0,
+    0,
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Cruiser",
+    "Explorer",
+    "Freighter",
+    "Frigate",
+    "Nothing",
+    "WarBird"
+   ]
+  },
+  {
+   "args": [
+    "R0",
+    "T1"
+   ],
+   "node": "SRClass",
+   "marginals": [
+    0,
+    0,
+    0,
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Cruiser",
+    "Explorer",
+    "Freighter",
+    "Frigate",
+    "Nothing",
+    "WarBird"
+   ]
+  },
+  {
+   "args": ["ST0"],
+   "node": "OperatorSpecies",
+   "marginals": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Absurd",
+    "Cardassian",
+    "Friend",
+    "Klingon",
+    "Romulan",
+    "Unknown"
+   ]
+  },
+  {
+   "args": ["ST1"],
+   "node": "OperatorSpecies",
+   "marginals": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Absurd",
+    "Cardassian",
+    "Friend",
+    "Klingon",
+    "Romulan",
+    "Unknown"
+   ]
+  },
+  {
+   "args": [
+    "ST0",
+    "T0"
+   ],
+   "node": "HarmPotential",
+   "marginals": [
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "ST0",
+    "T1"
+   ],
+   "node": "HarmPotential",
+   "marginals": [
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["ST0"],
+   "node": "CloakMode",
+   "marginals": [
+    0,
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["ST1"],
+   "node": "CloakMode",
+   "marginals": [
+    0,
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["ST0"],
+   "node": "StarshipClass",
+   "marginals": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Absurd",
+    "Cruiser",
+    "Explorer",
+    "Freighter",
+    "Frigate",
+    "WarBird"
+   ]
+  },
+  {
+   "args": ["ST1"],
+   "node": "StarshipClass",
+   "marginals": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Absurd",
+    "Cruiser",
+    "Explorer",
+    "Freighter",
+    "Frigate",
+    "WarBird"
+   ]
+  },
+  {
+   "args": [
+    "ST0",
+    "T0"
+   ],
+   "node": "DistFromOwn",
+   "marginals": [
+    0,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Absurd",
+    "OutOfRange",
+    "Phaser1Range",
+    "Phaser2Range",
+    "PulseCanonRange",
+    "TorpedoRange"
+   ]
+  },
+  {
+   "args": [
+    "ST0",
+    "T1"
+   ],
+   "node": "DistFromOwn",
+   "marginals": [
+    0,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Absurd",
+    "OutOfRange",
+    "Phaser1Range",
+    "Phaser2Range",
+    "PulseCanonRange",
+    "TorpedoRange"
+   ]
+  },
+  {
+   "args": ["Z0"],
+   "node": "ZoneEShips",
+   "marginals": [
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "C0",
+    "C1",
+    "C2",
+    "C3",
+    "MoreThan3"
+   ]
+  },
+  {
+   "args": ["Z1"],
+   "node": "ZoneEShips",
+   "marginals": [
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "C0",
+    "C1",
+    "C2",
+    "C3",
+    "MoreThan3"
+   ]
+  },
+  {
+   "args": [
+    "Z0",
+    "T0"
+   ],
+   "node": "ZoneMD",
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "High",
+    "Low",
+    "Medium"
+   ]
+  },
+  {
+   "args": [
+    "Z0",
+    "T1"
+   ],
+   "node": "ZoneMD",
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "High",
+    "Low",
+    "Medium"
+   ]
+  },
+  {
+   "args": ["Z0"],
+   "node": "ZoneNature",
+   "marginals": [
+    0.05,
+    0.8,
+    0.15
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "BlackHoleBoundary",
+    "DeepSpace",
+    "PlanetarySystem"
+   ]
+  },
+  {
+   "args": ["Z1"],
+   "node": "ZoneNature",
+   "marginals": [
+    0.05,
+    0.8,
+    0.15
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "BlackHoleBoundary",
+    "DeepSpace",
+    "PlanetarySystem"
+   ]
+  },
+  {
+   "args": ["Z0"],
+   "node": "ZoneFShips",
+   "marginals": [
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "C0",
+    "C1",
+    "C2",
+    "C3",
+    "MoreThan3"
+   ]
+  },
+  {
+   "args": ["Z1"],
+   "node": "ZoneFShips",
+   "marginals": [
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "C0",
+    "C1",
+    "C2",
+    "C3",
+    "MoreThan3"
+   ]
+  },
+  {
+   "args": ["ST0"],
+   "node": "StarshipZone",
+   "marginals": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Z0",
+    "Z1",
+    "Z2",
+    "Z3",
+    "Z4"
+   ]
+  },
+  {
+   "args": ["ST1"],
+   "node": "StarshipZone",
+   "marginals": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Z0",
+    "Z1",
+    "Z2",
+    "Z3",
+    "Z4"
+   ]
+  },
+  {
+   "args": ["ST0"],
+   "node": "IsOwnStarship",
+   "marginals": [
+    0.4,
+    0.1,
+    0.5
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["ST1"],
+   "node": "IsOwnStarship",
+   "marginals": [
+    0.4,
+    0.1,
+    0.5
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["R0"],
+   "node": "Subject",
+   "marginals": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "ST0",
+    "ST1",
+    "ST2",
+    "ST3",
+    "ST4"
+   ]
+  },
+  {
+   "args": ["R1"],
+   "node": "Subject",
+   "marginals": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "ST0",
+    "ST1",
+    "ST2",
+    "ST3",
+    "ST4"
+   ]
+  },
+  {
+   "args": ["ST0"],
+   "node": "ItExists",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST1"],
+   "node": "ItExists",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ST0",
+    "T0"
+   ],
+   "node": "DangerToSelf",
+   "marginals": [
+    0,
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Hi",
+    "Low",
+    "Medium",
+    "Un"
+   ]
+  },
+  {
+   "args": [
+    "ST0",
+    "T1"
+   ],
+   "node": "DangerToSelf",
+   "marginals": [
+    0,
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Hi",
+    "Low",
+    "Medium",
+    "Un"
+   ]
+  },
+  {
+   "args": [
+    "ST0",
+    "T0"
+   ],
+   "node": "DangerToOthers",
+   "marginals": [
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "ST0",
+    "T1"
+   ],
+   "node": "DangerToOthers",
+   "marginals": [
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  }
+ ],
+ "model": "examples/mebn/StarTrek/StarTrek_Laxmi.ubf",
+ "id": "StarTrek_Laxmi-no-kb",
+ "issues": []
+}

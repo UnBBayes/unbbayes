@@ -1,0 +1,645 @@
+{
+ "entities": {},
+ "kb": null,
+ "answers": [
+  {
+   "args": ["member1"],
+   "node": "OwnEnterpriseSuspendedForProcuring",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["member2"],
+   "node": "OwnEnterpriseSuspendedForProcuring",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "member1",
+    "member1"
+   ],
+   "node": "AreRelated",
+   "marginals": [
+    0.999,
+    0.001,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "member1",
+    "member2"
+   ],
+   "node": "AreRelated",
+   "marginals": [
+    0.9989101,
+    0.0010899,
+    0
+   ],
+   "ssbnNodes": 2,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "member1",
+    "member1"
+   ],
+   "node": "LiveInSameAddress",
+   "marginals": [
+    0.9999,
+    1.0E-4,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "member1",
+    "member2"
+   ],
+   "node": "LiveInSameAddress",
+   "marginals": [
+    0.9999,
+    1.0E-4,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["member1"],
+   "node": "AnnualIncome",
+   "marginals": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Greater100k",
+    "Lower10k",
+    "_10kTo30k",
+    "_30kTo60k",
+    "_60kTo100k"
+   ]
+  },
+  {
+   "args": ["member2"],
+   "node": "AnnualIncome",
+   "marginals": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Greater100k",
+    "Lower10k",
+    "_10kTo30k",
+    "_30kTo60k",
+    "_60kTo100k"
+   ]
+  },
+  {
+   "args": ["member1"],
+   "node": "Education",
+   "marginals": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Graduate",
+    "HighSchool",
+    "NoEducation",
+    "Undergraduate"
+   ]
+  },
+  {
+   "args": ["member2"],
+   "node": "Education",
+   "marginals": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Graduate",
+    "HighSchool",
+    "NoEducation",
+    "Undergraduate"
+   ]
+  },
+  {
+   "args": ["procurement1"],
+   "node": "DoFurtherInvestigation",
+   "marginals": [
+    0.9999,
+    1.0E-4,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["procurement2"],
+   "node": "DoFurtherInvestigation",
+   "marginals": [
+    0.9999,
+    1.0E-4,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["enterprise1"],
+   "node": "IsSuspendedForProcuring",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["enterprise2"],
+   "node": "IsSuspendedForProcuring",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "member1",
+    "enterprise1"
+   ],
+   "node": "IsResponsibleFor",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "member1",
+    "enterprise2"
+   ],
+   "node": "IsResponsibleFor",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "enterprise1",
+    "procurement1"
+   ],
+   "node": "IsParticipantIn",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "enterprise1",
+    "procurement2"
+   ],
+   "node": "IsParticipantIn",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "member1",
+    "procurement1"
+   ],
+   "node": "IsMemberOf",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "member1",
+    "procurement2"
+   ],
+   "node": "IsMemberOf",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["procurement1"],
+   "node": "ValueOf",
+   "marginals": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Greater1000k",
+    "Lower10k",
+    "_100kTo500k",
+    "_10kTo100k",
+    "_500kTo1000k"
+   ]
+  },
+  {
+   "args": ["procurement2"],
+   "node": "ValueOf",
+   "marginals": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Greater1000k",
+    "Lower10k",
+    "_100kTo500k",
+    "_10kTo100k",
+    "_500kTo1000k"
+   ]
+  },
+  {
+   "args": ["procurement1"],
+   "node": "WinnerOf",
+   "marginals": [
+    0.16666667,
+    0.16666667,
+    0.16666667,
+    0.16666667,
+    0.16666667,
+    0.16666667
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "enterprise1",
+    "enterprise2",
+    "enterprise3",
+    "enterprise4",
+    "enterprise5",
+    "enterprise6"
+   ]
+  },
+  {
+   "args": ["procurement2"],
+   "node": "WinnerOf",
+   "marginals": [
+    0.16666667,
+    0.16666667,
+    0.16666667,
+    0.16666667,
+    0.16666667,
+    0.16666667
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "enterprise1",
+    "enterprise2",
+    "enterprise3",
+    "enterprise4",
+    "enterprise5",
+    "enterprise6"
+   ]
+  },
+  {
+   "args": ["member1"],
+   "node": "WorksFor",
+   "marginals": [1],
+   "ssbnNodes": 1,
+   "states": ["agency1"]
+  },
+  {
+   "args": ["member2"],
+   "node": "WorksFor",
+   "marginals": [1],
+   "ssbnNodes": 1,
+   "states": ["agency1"]
+  },
+  {
+   "args": ["procurement1"],
+   "node": "OwnerOf",
+   "marginals": [1],
+   "ssbnNodes": 1,
+   "states": ["agency1"]
+  },
+  {
+   "args": ["procurement2"],
+   "node": "OwnerOf",
+   "marginals": [1],
+   "ssbnNodes": 1,
+   "states": ["agency1"]
+  },
+  {
+   "args": ["procurement1"],
+   "node": "IsCompetitionCompromised",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["procurement2"],
+   "node": "IsCompetitionCompromised",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "member1",
+    "enterprise1"
+   ],
+   "node": "IsFrontFor",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "member1",
+    "enterprise2"
+   ],
+   "node": "IsFrontFor",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["procurement1"],
+   "node": "HasToChangeCommittee",
+   "marginals": [
+    0,
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["procurement2"],
+   "node": "HasToChangeCommittee",
+   "marginals": [
+    0,
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["member1"],
+   "node": "CriminalHistory",
+   "marginals": [
+    1.0E-4,
+    0.001,
+    0.9989
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Convicted",
+    "Investigated",
+    "NeverInvestigated"
+   ]
+  },
+  {
+   "args": ["member2"],
+   "node": "CriminalHistory",
+   "marginals": [
+    1.0E-4,
+    0.001,
+    0.9989
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Convicted",
+    "Investigated",
+    "NeverInvestigated"
+   ]
+  },
+  {
+   "args": ["member1"],
+   "node": "AdministrativeHistory",
+   "marginals": [
+    1.0E-4,
+    0.001,
+    0.9989
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Convicted",
+    "Investigated",
+    "NeverInvestigated"
+   ]
+  },
+  {
+   "args": ["member2"],
+   "node": "AdministrativeHistory",
+   "marginals": [
+    1.0E-4,
+    0.001,
+    0.9989
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Convicted",
+    "Investigated",
+    "NeverInvestigated"
+   ]
+  },
+  {
+   "args": ["member1"],
+   "node": "HasCleanHistory",
+   "marginals": [
+    0.010975522,
+    0.9890245,
+    0
+   ],
+   "ssbnNodes": 3,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["member2"],
+   "node": "HasCleanHistory",
+   "marginals": [
+    0.010975522,
+    0.9890245,
+    0
+   ],
+   "ssbnNodes": 3,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  }
+ ],
+ "model": "examples/mebn/CGU/FraudInPublicProcurement-v02.ubf",
+ "id": "CGU-FraudInPublicProcurement-v02",
+ "issues": []
+}
