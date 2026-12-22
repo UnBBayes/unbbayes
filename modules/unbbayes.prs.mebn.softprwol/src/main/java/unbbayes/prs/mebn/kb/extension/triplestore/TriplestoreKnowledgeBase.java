@@ -1083,7 +1083,7 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 		
 		Entity entity = rOperand; 
 		IRI objectEntity = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(this.defaultMEBN, entity);
-		String constant = "<" + entity + ">"; 
+		String constant = "<" + escapeIRI(String.valueOf(entity)) + ">"; 
 
 		//Type of node have to be ObjectEntity 
 		//This already is validate in tree building. 
@@ -2733,13 +2733,17 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 	 * {@code ...ProcurementFraud.owl#procurement1}. If the type has no IRI, the ontology's own IRI is used. Names
 	 * that are IRIs already (the triplestore returns full IRIs) are kept.
 	 *
+	 * <p>
+	 * The IRI is escaped by {@link #escapeIRI(String)}, so a name with {@code >}, a space or a brace can't end
+	 * the IRI and change the query (#342).
+	 *
 	 * @param ovInstance an ordinary variable and its value
-	 * @return the value's IRI, without angle brackets
+	 * @return the value's IRI, escaped, without angle brackets
 	 */
 	protected String toIRI(OVInstance ovInstance) {
 		String name = ovInstance.getEntity().getInstanceName();
 		if (name == null || isAbsoluteIRI(name)) {
-			return name;
+			return escapeIRI(name);
 		}
 		String namespace = null;
 		Type type = ovInstance.getEntity().getType();
@@ -2764,7 +2768,39 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 				Debug.println(getClass(), "No ontology IRI to resolve " + name, e);
 			}
 		}
-		return (namespace == null) ? name : namespace + name;
+		return escapeIRI((namespace == null) ? name : namespace + name);
+	}
+
+	/**
+	 * Escapes text to write between the angle brackets of a SPARQL IRI ({@code IRIREF}), so the text can
+	 * never end the IRI and be read as more of the query (#342).
+	 * <p>
+	 * SPARQL 1.1 forbids {@code < > " { } | ^ ` \} and the characters up to U+0020 inside an IRI. Each one
+	 * is written percent-encoded ({@code %3E} for {@code >}, {@code %20} for a space), as RFC 3987 maps
+	 * them to a URI. Every other character, non-ASCII letters included, is kept, so the IRIs of an ontology
+	 * come out unchanged.
+	 *
+	 * @param iri an IRI or a name; null is returned as null
+	 * @return the text, safe between {@code <} and {@code >}
+	 */
+	static String escapeIRI(String iri) {
+		if (iri == null) {
+			return null;
+		}
+		StringBuilder escaped = null;
+		for (int i = 0; i < iri.length(); i++) {
+			char c = iri.charAt(i);
+			if (c <= 0x20 || "<>\"{}|^`\\".indexOf(c) >= 0) {
+				if (escaped == null) {
+					escaped = new StringBuilder(iri.length() + 8).append(iri, 0, i);
+				}
+				escaped.append('%').append(Character.toUpperCase(Character.forDigit(c >> 4, 16)))
+						.append(Character.toUpperCase(Character.forDigit(c & 0xF, 16)));
+			} else if (escaped != null) {
+				escaped.append(c);
+			}
+		}
+		return (escaped == null) ? iri : escaped.toString();
 	}
 
 	/**
