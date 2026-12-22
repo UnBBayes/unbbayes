@@ -8,6 +8,8 @@ Rules, one action per event:
   * issue closed        -> remove every `status:*`, `agent-ready` and `gate:*` label from it, except `gate:rommel`.
   * PR opened (not a draft), reopened or marked ready for review -> add `status:in-review` to each OPEN issue the PR
     closes (Fixes/Closes/Resolves #n, or owner/repo#n of this repository, in its title or body). A PR from a fork is ignored.
+    The same edit removes `status:claimed`: an issue is in one status column at a time, and the consistency check
+    listed 11 issues as claimed and in review at once (the Chief of Staff, 2026-12-22).
   * PR converted to draft or closed -> nothing is changed here (another PR may still fix the issue; the org's
     consistency check lists `status:in-review` without an open, ready PR for the owner to fix).
 
@@ -27,6 +29,7 @@ import sys
 CLOSES = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+((?:[\w.-]+/[\w.-]+)?)#(\d+)", re.I)
 KEEP = "gate:rommel"      # Rommel's own gate: no tool strips it, the Chief of Staff lifts it once his answer is posted
 IN_REVIEW = "status:in-review"
+CLAIMED = "status:claimed"
 
 
 def stale(labels):
@@ -74,6 +77,8 @@ def run(actions, repo, dry=False):
             if cur.get("state") != "OPEN" or any(l["name"] in labels for l in cur.get("labels", [])):
                 continue
         cmd = ["gh", "issue", "edit", str(n), "-R", repo] + [x for l in labels for x in (flag, l)]
+        if kind == "add" and IN_REVIEW in labels:
+            cmd += ["--remove-label", CLAIMED]          # one status at a time: a claimed issue whose PR is ready is in review, not both
         print(("DRY " if dry else "") + " ".join(cmd))
         if not dry:
             subprocess.run(cmd, check=False)

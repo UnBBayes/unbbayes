@@ -37,6 +37,20 @@ class PlanTest(unittest.TestCase):
         for action in ("converted_to_draft", "closed", "synchronize", "edited"):
             self.assertEqual(il.plan("pull_request_target", {"action": action, "pull_request": pr}, "UnBBayes/unbbayes"), [])
 
+    def test_marking_in_review_also_takes_the_claimed_label_off(self):
+        calls = []
+        real = il.subprocess.run
+        class R:                                   # `gh issue view` answers: open, no labels
+            stdout = '{"state": "OPEN", "labels": []}'
+        il.subprocess.run = lambda cmd, **k: (calls.append(cmd), R())[1]
+        try:
+            il.run([("add", 10, ["status:in-review"])], "UnBBayes/unbbayes")
+        finally:
+            il.subprocess.run = real
+        edit = next(c for c in calls if c[:3] == ["gh", "issue", "edit"])
+        self.assertIn("--add-label", edit)
+        self.assertEqual("status:claimed", edit[edit.index("--remove-label") + 1])
+
     REPO = "UnBBayes/unbbayes"
 
     def ready(self, body, head=REPO):
