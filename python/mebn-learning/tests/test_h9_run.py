@@ -715,3 +715,57 @@ def test_a_fired_safety_net_is_an_error_and_counts_as_not_fitting():
         "hub", largest_clique_cells=3, vs_learner=1e-9, marginals=[1.0], triangulation={"safety_net_fired": False}
     )
     assert "error_kind" not in quiet and "marginals" in quiet
+
+
+def test_the_double_precision_record_sits_beside_the_float32_one_and_never_replaces_it():
+    """R43: every row carries double_vs_learner; a float32 miss stays a miss, and the report counts the misses that double precision would explain."""
+    data = json.loads(_line().splitlines()[-1][4:])
+    miss = h9_run.classify(
+        "a", 0, "H9Q " + json.dumps({**data, "difference": 7.7e-7 * 2, "double_vs_learner": 5e-9}), _hr(1.0), GB
+    )
+    assert (
+        miss["status"] == "different" and miss["double_vs_learner"] == 5e-9
+    )  # judged on float32: the double record does not excuse it
+    fine = h9_run.classify(
+        "b", 0, "H9Q " + json.dumps({**data, "difference": 1e-8, "double_vs_learner": 2e-9}), _hr(1.0), GB
+    )
+    gone = h9_run.classify(
+        "c",
+        0,
+        "H9Q " + json.dumps({**data, "difference": 1e-9, "double_vs_learner": None, "double_error": "out_of_memory"}),
+        _hr(1.0),
+        GB,
+    )
+    assert (
+        fine["status"] == "ok"
+        and gone["status"] == "ok"
+        and gone["double_vs_learner"] is None
+        and gone["double_error"] == "out_of_memory"
+    )
+    rec = h9_run.double_record([miss, fine, gone], "difference", "double_vs_learner")
+    assert (
+        rec["worst_double_vs_learner"] == 5e-9
+        and rec["float_above_bar_double_within"] == ["a"]
+        and rec["float_above_bar_double_above"] == []
+    )
+    assert rec["not_computed"] == [{"key": "c", "reason": "out_of_memory"}]
+    md = h9_run.render([miss, fine, gone], "19g", 20.0)
+    assert (
+        "Double-precision record (R43)" in md
+        and "include the double-precision pass" in md
+        and "own row): 1: `a`" in md
+        and "`c`: out_of_memory" in md
+    )
+
+
+def test_a_double_difference_above_the_bar_is_reported_as_such():
+    rows = [
+        {"key": "a", "difference": 2e-6, "double_vs_learner": 3e-6},
+        {"key": "b", "difference": 2e-6, "double_vs_learner": None},
+    ]
+    rec = h9_run.double_record(rows, "difference", "double_vs_learner")
+    assert (
+        rec["float_above_bar_double_above"] == ["a"]
+        and rec["float_above_bar_double_within"] == []
+        and rec["not_computed"][0]["reason"] == "not computed"
+    )
