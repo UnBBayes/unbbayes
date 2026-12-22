@@ -165,7 +165,7 @@
 		     main, never from a branch. The "release" profile sets it to unbbayes.core.release, so a release is built
 		     only on a released core: Learning 1.16.0 needs a core release with DataLearner (4.50.0) and the pin
 		     raised to it, and until then its release build fails on the missing class. Move it with the core's version. -->
-		<unbbayes.core.version>4.50.0</unbbayes.core.version>
+		<unbbayes.core.version>4.51.0-SNAPSHOT</unbbayes.core.version>
    		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
  	</properties>
 	
