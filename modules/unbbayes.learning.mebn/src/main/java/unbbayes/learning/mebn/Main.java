@@ -80,7 +80,8 @@ public final class Main {
 			"query   loads MODEL (a .ubf, or a theory.json that is exported in memory), puts in the entities, relations, subclass",
 			"        flags and the states of the --observe attributes from FINDINGS.json, and runs one SSBN query per --node/--entity",
 			"        pair. POSTERIORS.json has, per query: node, entity, states, probabilities, built, warnings, context_failures. A query whose network",
-			"        UnBBayes cannot build (a table over about 2^20 cells) has built=false and the reason, and is not an error.",
+			"        UnBBayes cannot build (a table too large to build: the core refuses one over 2^31 cells, or it does not fit the heap)",
+			"        has built=false and the reason, and is not an error.",
 			"",
 			"exit codes: 0 done, 1 failed (message on stderr), 2 usage error.");
 

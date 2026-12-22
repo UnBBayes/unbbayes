@@ -45,6 +45,9 @@ public class MainTest {
 		assertTrue(r.out.contains("usage: Main export"));
 		assertEquals("", r.err);
 		assertEquals(0, run("export", "--help").code);
+		// #2496: the usage's built=false sentence names the real limit, not the exporter's 2^20 guard
+		String query = r.out.substring(r.out.indexOf("query   loads"), r.out.indexOf("exit codes"));
+		assertTrue(query, query.contains("built=false") && query.contains("2^31") && !query.contains("2^20"));
 	}
 
 	@Test
