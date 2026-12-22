@@ -527,7 +527,7 @@ def missing_notes_sections(root, versions, shipped):
     return found
 
 
-def frozen_notes_changes(root, tag, shipped=None, all_sections=False):
+def frozen_notes_changes(root, tag, shipped=None, release_of=None):
     """Return ``(path, version, problem)`` for each released RELEASE.txt section that changed since
     ``tag`` (#1556). ``problem`` is ``"changed"`` or ``"removed"``.
 
@@ -548,8 +548,12 @@ def frozen_notes_changes(root, tag, shipped=None, all_sections=False):
     ``unbbayes-4.49.0-dist.zip``, so the core's sections up to 4.49.0 are frozen at it (#2356). None
     (a core ``v*`` tag) means every plug-in at the tag was released.
 
-    ``all_sections`` is for a cut ``release/*`` branch that is not tagged yet (#2444): its pom still says the
-    next SNAPSHOT, but every section its notes have is the release's, so all of them are frozen.
+    ``release_of`` is ``(product, version)`` for a cut ``release/*`` branch that is not tagged yet (#2444;
+    ``branch_release``): only the section of that release is frozen, in the notes of the module it ships: the core's
+    (``unbbayes``) for ``release/4.50.0``, the module whose artifact name has the product as a word
+    (``unbbayes.learning`` for ``release/learning-1.16.0``) otherwise. Other sections on the branch, such as a
+    plug-in's next section being written on main, stay free: plug-ins carried by a core release ship first in
+    their own releases, whose tags freeze them.
     """
     found = []
     listing = _git(root, "ls-tree", "-r", "--name-only", tag)
@@ -567,7 +571,11 @@ def frozen_notes_changes(root, tag, shipped=None, all_sections=False):
                 continue  # the tag didn't publish this plug-in: nothing of it was released here
             released = shipped[artifact]
         sections = notes_sections(_git(root, "show", f"{tag}:{path}") or "")
-        if released and not all_sections:
+        if release_of:
+            product, wanted = release_of
+            ships = artifact == "unbbayes" if product is None else product in re.split(r"[._-]", artifact or "")
+            sections = [(v, t) for v, t in sections if ships and v == wanted]
+        elif released:
             number = re.match(r"\d+(?:\.\d+)*", released)
             if not number:
                 continue
@@ -632,12 +640,23 @@ def sections_touched(root, base):
     return touched
 
 
+#: a cut release branch: ``release/4.50.0`` (the core) or ``release/web-1.1.0`` (a product and its version)
+_RELEASE_BRANCH = re.compile(r"release/(?:([a-z][a-z0-9-]*?)-)?v?(\d+\.\d+\.\d+)")
+
+
+def branch_release(branch):
+    """``(product, version)`` of what a ``release/*`` branch ships: ``release/4.50.0`` -> ``(None, "4.50.0")`` (the
+    core), ``release/web-1.1.0`` -> ``("web", "1.1.0")``; None for a name that doesn't say (#2444)."""
+    match = _RELEASE_BRANCH.fullmatch(branch)
+    return (match.group(1), match.group(2)) if match else None
+
+
 def frozen_refs(root, since, repo="UnBBayes/unbbayes", skip_branch=None, assets=None):
     """``([(ref, kind, shipped)], [error])``: what a section can be frozen at (#2444). ``kind`` is ``"tag"`` or
     ``"branch"``. Tags: every final tag of any product (``_FINAL_TAG``) made at or after the ``since`` tag; a core ``v*``
     tag ships every plug-in (``shipped`` None), a product tag only the modules whose ``-dist.zip`` its release
     published (``assets``, default ``release_assets``; a tag with none, such as ``web-v*``, freezes nothing). Branches:
-    every ``release/*`` branch that is cut, tagged or not, except ``skip_branch`` (the branch the PR targets: its own
+    every ``release/*`` branch that is cut, tagged or not, whose name says what it ships (``branch_release``), except ``skip_branch`` (the branch the PR targets: its own
     pull requests write that release's notes)."""
     assets = assets or release_assets
     refs, errors = [], []
@@ -664,8 +683,8 @@ def frozen_refs(root, since, repo="UnBBayes/unbbayes", skip_branch=None, assets=
         branches.add(re.sub(r"^refs/(?:remotes/origin|heads)/", "", line))
     for branch in sorted(branches - {skip_branch}):
         ref = next((r for r in (f"refs/remotes/origin/{branch}", f"refs/heads/{branch}") if _git(root, "rev-parse", "--verify", "-q", r)), None)
-        if ref:
-            refs.append((ref, "branch", None))
+        if ref and branch_release(branch):  # a branch whose name doesn't say what it ships freezes nothing
+            refs.append((ref, "branch", branch_release(branch)))
     return refs, errors
 
 
@@ -675,7 +694,7 @@ def frozen_pr_problems(root, base, refs):
     touched = sections_touched(root, base)
     problems = []
     for ref, kind, shipped in refs:
-        for path, version, _ in frozen_notes_changes(root, ref, shipped, all_sections=(kind == "branch")):
+        for path, version, _ in frozen_notes_changes(root, ref, None if kind == "branch" else shipped, release_of=shipped if kind == "branch" else None):
             if (path, version) in touched:
                 where = f"released in {ref}" if kind == "tag" else f"already on the cut release branch {re.sub(r'^refs/(?:remotes/origin|heads)/', '', ref)}"
                 problems.append(f"error: {path}: this change edits the {version} section, {where}; raise the module's "

@@ -650,17 +650,44 @@ class FrozenPullRequestTest(unittest.TestCase):
         self.commit("earlier edit")
         self.assertEqual([], self.problems(self.RELEASED.replace("A fix.", "A fix, reworded.") + "\n"))
 
-    def test_a_cut_untagged_release_branch_freezes_its_sections(self):
-        self.git("branch", "release/4.50")
-        branch_notes = self.NEW + self.RELEASED
-        self.git("checkout", "-q", "release/4.50")
-        self.notes.write_text(branch_notes)
-        self.commit("0.2.0 notes")
+    def cut_branch(self, name, notes):
+        self.git("branch", name)
+        self.git("checkout", "-q", name)
+        self.notes.write_text(notes)
+        self.commit("notes on the branch")
         self.git("checkout", "-q", "main")
-        # main has no 0.2.0 section yet; a PR into main that writes one differently from the branch fails
-        found = self.problems(self.NEW.replace("New.", "New, differently.") + self.RELEASED)
+
+    def test_a_cut_release_branch_freezes_the_section_of_the_release_it_ships(self):
+        core = "UNBBAYES VERSION 4.50.0\n----\nBUG LIST\n1\t1\t\tA fix.\n"
+        self.git("checkout", "-q", "-b", "release/4.50.0")
+        (self.root / "pom.xml").write_text("<project><artifactId>unbbayes</artifactId><version>4.50.0-SNAPSHOT</version></project>\n")
+        (self.root / "RELEASE.txt").write_text(core)
+        self.commit("core notes on the branch")
+        self.git("checkout", "-q", "main")
+        (self.root / "pom.xml").write_text("<project><artifactId>unbbayes</artifactId><version>4.50.0-SNAPSHOT</version></project>\n")
+        (self.root / "RELEASE.txt").write_text(core.replace("A fix.", "A draft fix."))
+        self.commit("core notes on main, still a draft")
+        self.base = "HEAD"
+        (self.root / "RELEASE.txt").write_text(core.replace("A fix.", "A different fix."))
+        refs, _ = sv.frozen_refs(self.root, "v4.49.0", assets=lambda r, t, repo: self.assets.get(t))
+        found = sv.frozen_pr_problems(self.root, self.base, refs)
         self.assertEqual(1, len(found), found)
-        self.assertIn("cut release branch release/4.50", found[0])
+        self.assertIn("4.50.0 section, already on the cut release branch release/4.50.0", found[0])
+
+    def test_a_plugins_in_progress_section_on_a_cut_core_branch_stays_free(self):
+        # the Uber TL's case: release/4.50.0 carries learning's 1.16.0 section being written on main
+        self.cut_branch("release/4.50.0", self.NEW + self.RELEASED)
+        self.assertEqual([], self.problems(self.NEW.replace("New.", "New, and more.") + self.RELEASED))
+
+    def test_a_branch_name_that_does_not_say_what_it_ships_freezes_nothing(self):
+        self.cut_branch("release/next", self.NEW + self.RELEASED)
+        self.assertEqual([], self.problems(self.NEW.replace("New.", "New, and more.") + self.RELEASED))
+
+    def test_branch_release_names(self):
+        self.assertEqual((None, "4.50.0"), sv.branch_release("release/4.50.0"))
+        self.assertEqual(("web", "1.1.0"), sv.branch_release("release/web-1.1.0"))
+        self.assertEqual(("mebn-learning", "0.2.0"), sv.branch_release("release/mebn-learning-0.2.0"))
+        self.assertIsNone(sv.branch_release("release/next"))
 
     def test_the_branch_a_pr_targets_is_skipped(self):
         self.git("branch", "release/4.50")
