@@ -412,10 +412,37 @@ def sample(rng: np.random.Generator, theory: Theory, skel: Skeleton) -> dict[str
 # --------------------------------------------------------------------------------------
 
 
+#: The priors over table cells (evaluation plan 1.7, section 3.1). ``BDeu1``: BDeu with equivalent sample size ``alpha``
+#: (1), spread over the whole table, the learner's default and A0's prior. ``CELL1``: ``alpha`` (1) imaginary case in every
+#: cell of the table, a Dirichlet of the K2 kind, in the family score and in the fitted table (#2002, #2466).
+PRIOR_BDEU1 = "BDeu1"
+PRIOR_CELL1 = "CELL1"
+PRIORS = (PRIOR_BDEU1, PRIOR_CELL1)
+
+
+def check_prior(prior: str) -> str:
+    """The name of a prior over table cells, checked: one of :data:`PRIORS`."""
+    if prior not in PRIORS:
+        raise ValueError(f"prior must be one of {', '.join(PRIORS)}, got {prior!r}")
+    return prior
+
+
+def _cell_alpha(alpha: float, q_tot: int, r: int, prior: str) -> float:
+    """The imaginary cases in each cell of a table of ``q_tot`` rows and ``r`` states under ``prior``."""
+    return alpha / (q_tot * r) if check_prior(prior) == PRIOR_BDEU1 else alpha
+
+
 def log_ml(
-    y: np.ndarray, r: int, cols: list[np.ndarray], cards: list[int], alpha: float = 1.0, mask: np.ndarray | None = None
+    y: np.ndarray,
+    r: int,
+    cols: list[np.ndarray],
+    cards: list[int],
+    alpha: float = 1.0,
+    mask: np.ndarray | None = None,
+    prior: str = PRIOR_BDEU1,
 ) -> float:
-    """Log marginal likelihood of one family with a BDeu prior of equivalent sample size ``alpha``.
+    """Log marginal likelihood of one family with a BDeu prior of equivalent sample size ``alpha``, or with ``alpha``
+    imaginary cases per cell when ``prior`` is ``CELL1``.
 
     ``mask`` marks the groundings whose gating context holds; the others share one default row.
     """
@@ -426,13 +453,13 @@ def log_ml(
         cfg = np.where(mask, cfg, q)
         q_tot = q + 1
     counts = np.bincount(cfg * r + y, minlength=q_tot * r).reshape(q_tot, r).astype(float)
-    a = alpha / (q_tot * r)
+    a = _cell_alpha(alpha, q_tot, r, prior)
     nj = counts.sum(axis=1)
     return float((gammaln(a * r) - gammaln(a * r + nj)).sum() + (gammaln(a + counts) - gammaln(a)).sum())
 
 
-def fitted_table(y, r, cols, cards, alpha=1.0, mask=None) -> np.ndarray:
-    """Posterior-mean LPD rows (the last row is the default distribution when ``mask`` is given)."""
+def fitted_table(y, r, cols, cards, alpha=1.0, mask=None, prior: str = PRIOR_BDEU1) -> np.ndarray:
+    """Posterior-mean LPD rows under ``prior`` (the last row is the default distribution when ``mask`` is given)."""
     n = len(y)
     cfg, q = config_index(cols, cards, n)
     q_tot = q
@@ -440,7 +467,7 @@ def fitted_table(y, r, cols, cards, alpha=1.0, mask=None) -> np.ndarray:
         cfg = np.where(mask, cfg, q)
         q_tot = q + 1
     counts = np.bincount(cfg * r + y, minlength=q_tot * r).reshape(q_tot, r).astype(float)
-    a = alpha / (q_tot * r)
+    a = _cell_alpha(alpha, q_tot, r, prior)
     return (counts + a) / (counts.sum(axis=1, keepdims=True) + a * r)
 
 
@@ -474,6 +501,7 @@ def score_family(
     alpha: float = 1.0,
     gates: list[Gate | None] | None = None,
     aggregators: frozenset[str] | None = None,
+    prior: str = PRIOR_BDEU1,
 ) -> FamilyScores:
     a = schema.attr(child)
     y = values[child]
@@ -498,7 +526,7 @@ def score_family(
                     sets.append(tuple(zip(combo, choice)))
                     set_gates.append(gate)
                     gate_id.append(gi)
-                    logml.append(log_ml(y, a.r, list(cols), list(cards), alpha, mask))
+                    logml.append(log_ml(y, a.r, list(cols), list(cards), alpha, mask, prior))
                     m = np.zeros(len(slots), dtype=bool)
                     m[list(combo)] = True
                     member.append(m)
