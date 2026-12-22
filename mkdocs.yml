@@ -183,7 +183,7 @@ nav:
           - Aviso de segurança da lista de redes do servidor web: pt/seguranca-lista-redes-web.md
           - De onde vêm os números: pt/procedencia-das-tabelas.md
           - Modelos da galeria: pt/galeria.md
-          - "Galeria: baixar um modelo": pt/galeria-baixar.md
+          - Baixar um modelo da galeria: pt/galeria-baixar.md
           - Abrir um modelo da galeria: pt/abrir-da-galeria.md
   - Tutorials:
       - tutorials/index.md
@@ -281,7 +281,7 @@ nav:
       - reference/index.md
       - File formats: reference/file-formats.md
       - Inference and learning algorithms: reference/algorithms.md
-      - "Gallery: download a model": gallery/index.md
+      - Download a model from the gallery: gallery/index.md
       - Gallery models: gallery/list.md
   - Design:
       - Overview: design/index.md

@@ -52,7 +52,7 @@ Os testes da galeria comparam o UnBBayes com marginais de referência calculadas
 
 ## Quais modelos podem ser baixados
 
-**Download** diz se a galeria pode oferecer o arquivo do modelo para baixar (#1798). É **sim** só para um arquivo que podemos redistribuir: a cópia do próprio UnBBayes, ou uma cópia do bnlearn incluída com a permissão do autor. Cada **sim** cita a evidência e o arquivo oferecido. O revisor da documentação aprova cada **sim**. A evidência foi verificada em **15/12/2026**; `tools/gallery/catalogue.py` (`download()`) guarda os mesmos registros, e um teste verifica que os dois concordam. Para baixar um arquivo, veja [Galeria: baixar um modelo](galeria-baixar.md).
+**Download** diz se a galeria pode oferecer o arquivo do modelo para baixar (#1798). É **sim** só para um arquivo que podemos redistribuir: a cópia do próprio UnBBayes, ou uma cópia do bnlearn incluída com a permissão do autor. Cada **sim** cita a evidência e o arquivo oferecido. O revisor da documentação aprova cada **sim**. A evidência foi verificada em **15/12/2026**; `tools/gallery/catalogue.py` (`download()`) guarda os mesmos registros, e um teste verifica que os dois concordam. Para baixar um arquivo, veja [Baixar um modelo da galeria](galeria-baixar.md).
 
 | # | Id | Download | Evidência |
 |---|---|---|---|

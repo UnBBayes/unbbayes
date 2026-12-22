@@ -1,4 +1,4 @@
-# Gallery: download a model
+# Download a model from the gallery
 
 Take a classic Bayesian network from the gallery and open it in your own UnBBayes. Each download is a UnBBayes `.net` file. Its header credits the model's authors and says where the file comes from. **Source** opens the page where the model is published, so you can always get the original file there too.
 
@@ -13,4 +13,4 @@ A model gets a download button only when we may share its file: UnBBayes's own c
 
 Every file on this page is built from the gallery catalogue (`tools/gallery/catalogue.py`) when the site is built, and each one is tested: it opens in UnBBayes and gives the same marginals as an independent reference computed with pgmpy.
 
-In Portuguese: [Galeria: baixar um modelo](../pt/galeria-baixar.md).
+In Portuguese: [Baixar um modelo da galeria](../pt/galeria-baixar.md).
