@@ -251,9 +251,9 @@ def test_without_the_extra_the_error_names_it(monkeypatch):
 DECLARATIONS = Path(__file__).resolve().parents[1] / "data" / "h5"
 
 
-@pytest.mark.parametrize("db", ["rel-arxiv", "rel-f1", "rel-stack"])
+@pytest.mark.parametrize("db", ["rel-arxiv", "rel-f1", "rel-salt", "rel-stack"])
 def test_the_h5_declarations_are_complete(db):
-    """The three committed declarations parse, cite documentation for every kind and pin every input file (#2425)."""
+    """The committed declarations parse, cite documentation for every kind and pin every input file (#2425)."""
     decl = read_declaration(DECLARATIONS / db / "declaration.json")
     assert decl["name"] == db
     files = decl["source"]["files"]
