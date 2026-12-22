@@ -122,6 +122,42 @@ public class MainTest {
 		assertEquals(null, Main.notBuiltReason(new IllegalStateException("not a size")));
 	}
 
+	/**
+	 * #2471, through the command itself and on any heap: the core's TableTooLargeException is raised inside the SSBN build of a small query
+	 * (from the generator, through {@link RoundTrip#pruneProbe}, where the real one comes from a table being added) and the query is listed
+	 * as not built, with exit 0. On a large heap the world-big query of the next test reaches the real exception; on a small one (CI) it runs
+	 * out of memory first, so without this test CI would never take this branch.
+	 */
+	@Test
+	public void theCoresTableTooLargeErrorInTheBuildIsAQueryNotBuilt() throws Exception {
+		Class<?> tooLarge;
+		try {
+			tooLarge = Class.forName(Main.TABLE_TOO_LARGE);
+		} catch (ClassNotFoundException e) {
+			org.junit.Assume.assumeNoException("a core released before #2244 has no TableTooLargeException", e);
+			return;
+		}
+		final RuntimeException thrown = (RuntimeException) tooLarge.getConstructor(long.class).newInstance(3221225472L);
+		JSONObject fx = new JSONObject(new String(Files.readAllBytes(new File(res("world-e", "roundtrip.json")).toPath()), StandardCharsets.UTF_8));
+		JSONObject query = fx.getJSONArray("queries").getJSONObject(0);
+		File posteriors = new File(tmp.getRoot(), "too-large.json");
+		RoundTrip.pruneProbe = ssbn -> {
+			throw thrown;
+		};
+		Run q;
+		try {
+			q = run("query", res("world-e", "theory.json"), res("world-e", "roundtrip.json"), "--node", query.getString("attr"), "--entity",
+					query.getString("entity"), "--out", posteriors.getPath());
+		} finally {
+			RoundTrip.pruneProbe = null;
+		}
+		assertEquals(q.err, 0, q.code);
+		JSONObject got = new JSONObject(new String(Files.readAllBytes(posteriors.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries")
+				.getJSONObject(0);
+		assertEquals(false, got.getBoolean("built"));
+		assertTrue(got.getString("error"), got.getString("error").contains("TableTooLargeException") && got.getString("error").contains("3221225472"));
+	}
+
 	@Test
 	public void aQueryTheEngineCannotBuildIsListedNotAnError() throws Exception {
 		JSONObject fx = new JSONObject(new String(Files.readAllBytes(new File(res("world-big", "roundtrip.json")).toPath()), StandardCharsets.UTF_8));
