@@ -5,9 +5,11 @@ The older files from the [SourceForge files area](https://sourceforge.net/projec
 from the 2002 API to the 2023 snapshots, are mirrored there too, with the same names and contents, as
 *legacy* releases. SourceForge stays online as a read-only archive.
 
-## The latest release
+## The current release
 
-The [latest release](https://github.com/UnBBayes/unbbayes/releases/latest) always has the current core zip,
+Each product (the desktop app, the plug-ins, the web editor, the MCP server) has its own releases. The
+[download page](https://unbbayes.org/download/#products) links the current release of each. Don't use GitHub's "latest release": it is whichever
+product shipped last, which may not be the one you want (#1107). The current core release has the core zip,
 the plug-in zips and a `SHA256SUMS.txt`. [Install and run](install.md) explains what is in the zip and how to
 start it. The last release published on SourceForge was core 4.22.18 (March 2020); it is in the legacy list below.
 

@@ -13,7 +13,7 @@ Run from this folder (`python/mebn-learning/`); the first command creates the en
 Learn from the bundled example: writes `theory.json` and `report.md` to `examples/example/learned/`.
 
 ```bash
-uv run mebn-learning learn examples/example      # --min-support N marks table rows under N cases (default 20); --aggregators VALUE,ANY drops MODE (docs/aggregators.md)
+uv run mebn-learning learn examples/example      # --min-support N marks table rows under N cases (default 20); --aggregators VALUE,ANY drops MODE (docs/aggregators.md); --prior CELL1 puts one imaginary case in every table cell (docs/cell-prior.md)
 ```
 
 Generate a data set with a planted theory (the seed is required; there is no default). The sets G-main, G-large,
@@ -81,9 +81,9 @@ one per attribute, one 0/1 column per subclass) and, for generated data, `truth.
 ## Evaluation plan and pilot
 
 - `docs/evaluation-plan.md` is the pre-registered evaluation plan, **frozen on 13 December 2026**
-  (now version 1.4: version 1.0 with amendments 1 to 4; amendment 2 adds a learn-back demonstration on
+  (now version 1.8: version 1.0 with amendments 1 to 8; amendment 2 adds a learn-back demonstration on
   hand-built MTheories and measures of usefulness, and no hypothesis; amendment 3 adds benchmark B1 on
-  data backed by an ontology, with hypothesis H11; amendment 4 caps the size of H9's queries): the hypotheses, the result that
+  data backed by an ontology, with hypothesis H11; amendment 4 caps the size of H9's queries; amendment 5 names the models that write the C-indep domains; amendment 6 fixes H5's real databases by the licence rule; amendment 7 adds the cell prior `CELL1` as a secondary form; amendment 8 lets a real database enter H5 only if it keeps something to predict): the hypotheses, the result that
   would refute each, the data and the thresholds, fixed before the confirmation runs. Its SHA-256 is
   in `docs/evaluation-plan.sha256`. `docs/evaluation-plan-freeze.md` lists the versions and says how
   to check the hash, how a change becomes an amendment, and how the confirmation seeds follow from

@@ -457,6 +457,13 @@ the parameter: `{ "Scoring", "Tabu", "BIC", "tabu=10, maxNoImprovement=10" }` or
 gives the same networks as before, with each node's parents in the same order. On 2,000 cases sampled from the Alarm network, tabu search with BIC ends at -20,544 against
 hill climbing's -20,688, and its network is 27 arc changes from Alarm's instead of 42.
 
+Since 1.16.0 ([#883](https://github.com/UnBBayes/unbbayes/issues/883)) hill climbing, tabu search and GES
+replace the best move found so far only by one that beats it by more than 1e-9. Scores that are equal in exact
+arithmetic, such as BDeu's for two equivalent networks, can differ in the last bits of a `double`; the fixed
+order now decides between such moves, not the noise, so the result is the same on every platform. On data with
+such near-ties the networks can differ from 1.15.0's: on 5,000 cases sampled from Asia, hill climbing's
+structural Hamming distance to the true network went from 2 to 1 with BDeu, and from 9 to 1 with MDL.
+
 ## PC-stable without the toolkit
 
 The PC-stable learner (`unbbayes.learning.constraint`) also works on a plain matrix of state indexes, and
@@ -477,6 +484,20 @@ On wide or sparse data, bound the cost: `pc.setMinRowsPerDegreeOfFreedom(5)` tre
 5 rows per degree of freedom as "not enough data" (independence), as the learning dialog does, and
 `pc.setMaxConditioningSize(3)` stops at conditioning sets of 3 variables. `PCStable` sets neither by default.
 
+If you score the same data too, build the test from the `DiscreteData` of the scores
+([#888](https://github.com/UnBBayes/unbbayes/issues/888), since 1.16.0), so tests and scores count the same rows
+with the same weights:
+
+```java
+DiscreteData data = new DiscreteData(names, arities, rows, weights);  // weights: row counts, or null
+ContingencyTest test = ContingencyTest.fromData(data, ContingencyTest.Statistic.G_SQUARED);
+```
+
+`DiscreteData` has already left out the rows with a missing value (`data.getRows()`, `data.getWeights()`), so
+every test counts the same complete rows as every score; a test built from the plain matrix instead skips only
+the rows missing one of the variables it tests. MMHC builds its tests and its score this way from one
+`DiscreteData`. The p-values of both statistics come from commons-math3's chi-squared distribution.
+
 ## GES: search over equivalence classes
 
 Greedy equivalence search (issue [#830](https://github.com/UnBBayes/unbbayes/issues/830), Chickering 2002)
@@ -493,13 +514,20 @@ GreedyEquivalenceSearch.Result ges = new GreedyEquivalenceSearch(bic)
         .search();
 System.out.println(ges.getCpdag().getEdges()); // e.g. [A -- T, B -> D, ...]; "--" is undirected
 Pdag dag = ges.getDag();                       // one DAG of the class
-double[] trace = ges.getTrace();               // the score after every Insert and Delete
+double[] trace = ges.getTrace();               // the score after every Insert, Delete and Turn
 ```
+
+Since 1.16.0 ([#1091](https://github.com/UnBBayes/unbbayes/issues/1091)) GES has a turning phase: after the
+forward (Insert) and backward (Delete) phases it reverses compelled arcs while that raises the score, and runs
+the three phases again until a round makes no step (`getTurns()`, `getRounds()`). `setTurning(false)` gives
+Chickering's two phases, once each. GES also caches its operators: after a step only the targets whose
+neighbourhood changed are enumerated and scored again (`getOperatorsReused()`), with the same result as
+`setOperatorCaching(false)`. On Alarm with 1,000 rows it scores about 14,000 operators instead of 90,000.
 
 In `TextModeLearningToolkit` it is the algorithm `GES` or `GES_DAG`, with any metric. `AlgorithmController`
 leaves the class's undirected edges as mutual parents for `GES`, and `buildNet` then orients them as one DAG
 of the class (since 1.15.0, [#1672](https://github.com/UnBBayes/unbbayes/issues/1672)); `GES_DAG` gives
-that DAG directly; the parameter may be `maxMoves=N`. Parents the variables already
+that DAG directly; the parameter may be `maxMoves=N` and `turning=0` (no turning phase). Parents the variables already
 have are kept as required arcs. On data sampled from Alarm (37 variables, 10,000 cases), GES with BIC
 finds 44 of the 46 edges with 4 extra in about 0.15 seconds, and ends at a higher BIC than hill climbing
 and tabu search.
@@ -710,6 +738,38 @@ K2 finished with 7 arcs
 **Tools > Learning** has its own **Cancel run** button for bootstrap runs; see the
 [Learning tutorial](learning.md#bootstrap-averaging).
 
+### Give a search a time budget
+
+Since 1.16.0 ([#1090](https://github.com/UnBBayes/unbbayes/issues/1090)) hill climbing, tabu search, GES and MMHC
+take a `LearningBudget`: a deadline, plus an optional `CancelFlag`. A cancel and a deadline end a run differently:
+
+- **The deadline passes:** the search stops at its next check and **returns the best network it has so far**.
+  `isStoppedEarly()` on the result says so. That network is valid: it is acyclic, it keeps the required arcs,
+  and it has no forbidden arc.
+- **The flag is cancelled, or the thread is interrupted:** the search throws `LearningCancelledException`, as
+  above.
+
+The searches check the budget before every candidate move, operator or independence test. A run therefore goes
+past its deadline by at most one such unit. A budget that has already run out (`ofMillis(0)`) gives the start
+network, with the required arcs.
+
+```java
+CancelFlag flag = new CancelFlag();                  // optional: cancel() still throws
+LearningBudget budget = LearningBudget.ofSeconds(30).withCancelFlag(flag);
+SearchResult result = new HillClimbingSearch(bic).setBudget(budget).search();
+if (result.isStoppedEarly()) {
+    System.out.println("time is up; best so far: " + result);
+}
+GreedyEquivalenceSearch.Result ges = new GreedyEquivalenceSearch(bic)
+        .setBudget(LearningBudget.ofSeconds(30)).search();   // ges.isStoppedEarly()
+SearchResult mmhc = new MaxMinHillClimbing(names, arities, rows, null)
+        .setBudget(LearningBudget.ofSeconds(30)).learn();     // one budget for the skeleton and the search
+```
+
+The deadline starts when the budget is made, so make a new budget for each run. One budget that several steps
+share bounds their time together. MMHC stops in its skeleton phase if the deadline passes there: no arc may be
+added then, and the result is the start network.
+
 ## Learn through the action layer
 
 Since Learning 1.16.0 the same learning runs as three actions of the core's
@@ -723,7 +783,9 @@ JSON, and errors come back as a `code` and a hint, never as an exception:
 - `learn_network` learns a structure and its tables from it. It accepts `algorithm` (GES by default, `K2`,
   `HillClimbing`, `Tabu` or `MMHC`), `order`, `required_arcs` and `forbidden_arcs`, and opens the result in the session.
 - `fit_cpts` learns the tables of the network open now and keeps its structure. Use it for a structure you or a
-  language model drew; `prior_weight` keeps the current tables as a prior worth that many cases per row.
+  language model drew; `prior_weight` keeps the current tables as a prior worth that many cases per row. Without a
+  prior, every cell gets one case of smoothing, so no probability is 0 for want of a case; `pseudocount` sets
+  another number (`1e-6` is close to the plain frequencies, for comparing with another tool's maximum-likelihood fit).
 
 You don't register anything: with the Learning jar on the class path, `ActionRegistry.standard()` finds the
 learner and adds the three actions. A search that runs past the session's learning limit (120 s by default,

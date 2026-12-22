@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JInternalFrame;
 
@@ -26,7 +27,10 @@ import unbbayes.prs.Edge;
  * leaves undirected come with the direction the API gives them, drawn dashed, and the dialog goes on with no
  * click, as the page says (#1086, #1906);</li>
  * <li>{@code 05-learned.png}: the learned network, opened compiled, with its probabilities;</li>
- * <li>{@code 06-xray.png}: XRay = Abnormal entered and propagated.</li>
+ * <li>{@code 06-xray.png}: XRay = Abnormal entered and propagated;</li>
+ * <li>{@code 07-pcstable.png}: the algorithm dialog of step 3 with the paradigm IC and PC-stable chosen, which
+ * enables PC-stable's limit on sparse tests and its "No limit (may be slow)" option (#2266); taken before step 4,
+ * which then runs with the defaults again.</li>
  * </ol>
  * Arguments: output folder, data file ({@code Chest_Clinic.txt}).
  */
@@ -60,6 +64,9 @@ public final class LearningTutorial {
 		// warning comes up
 		JDialog algorithm = Dialogs.waitForDialogOfClass("OrdenationWindow");
 		Dialogs.shootWithDialog(frame, algorithm, out, "03-algorithm.png");
+		// 7. The PC-stable limit (#2266), enabled once the paradigm IC and PC-stable are chosen; then back to the
+		// defaults, so steps 4 to 6 are the same as without this shot
+		shootPcStable(frame, algorithm, out);
 		Dialogs.click(algorithm, "Continue", "Continuar"); // EN, PT (#492)
 
 		// 4. The learned structure, which can still be changed; the second toolbar button learns the
@@ -93,6 +100,47 @@ public final class LearningTutorial {
 		printMarginals(window, "given XRay = Abnormal");
 
 		Shots.quit();
+	}
+
+	/**
+	 * Chooses the paradigm IC (whose first algorithm is PC-stable), paints the dialog into {@code 07-pcstable.png}
+	 * with PC-stable's limit and its "No limit (may be slow)" option enabled (#2266), then chooses Scoring, GES
+	 * and BIC again. The dialog's combo boxes are, in order, the paradigm, the algorithm and the metric.
+	 *
+	 * @param frame the main window
+	 * @param algorithm the algorithm dialog
+	 * @param out the output folder
+	 */
+	private static void shootPcStable(UnBBayesFrame frame, JDialog algorithm, File out) throws Exception {
+		List<JComboBox<?>> combos = new ArrayList<JComboBox<?>>();
+		Shots.onEdt(() -> collectCombos(algorithm.getContentPane(), combos));
+		if (combos.size() < 3) {
+			throw new IllegalStateException("expected the paradigm, algorithm and metric lists, found " + combos.size());
+		}
+		Shots.onEdt(() -> combos.get(0).setSelectedItem("IC"));
+		Shots.settle();
+		Shots.onEdt(() -> System.out.println("pc-stable shot: " + combos.get(1).getSelectedItem()));
+		Dialogs.shootWithDialog(frame, algorithm, out, "07-pcstable.png");
+		Shots.onEdt(() -> {
+			combos.get(0).setSelectedItem("Scoring");
+			combos.get(1).setSelectedItem("GES");
+			combos.get(2).setSelectedItem("BIC");
+		});
+		Shots.settle();
+		Shots.onEdt(() -> System.out.println("back to: " + combos.get(0).getSelectedItem() + ", "
+				+ combos.get(1).getSelectedItem() + ", " + combos.get(2).getSelectedItem()));
+	}
+
+	/** Adds every {@link JComboBox} under {@code root} to {@code combos}, in the order of the component tree. */
+	private static void collectCombos(Container root, List<JComboBox<?>> combos) {
+		for (Component child : root.getComponents()) {
+			if (child instanceof JComboBox) {
+				combos.add((JComboBox<?>) child);
+			}
+			if (child instanceof Container) {
+				collectCombos((Container) child, combos);
+			}
+		}
 	}
 
 	/**

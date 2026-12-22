@@ -17,6 +17,9 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
  * states), the time, and the cells of the largest clique and of all cliques of the junction tree. {@code python -m mebn_learning.h9_run} starts it
  * once per query and measures the process's peak memory from outside. A query that cannot be answered ends the JVM (an OutOfMemoryError is
  * reported by the driver as an R23 row).
+ * <p>
+ * The record names its form ({@code form}: {@code direct} or {@code hub}). The memory run measures each query in both forms, each in its own JVM
+ * (R45 on #2076): the direct form with {@code -Dh9.hubcounts=false}, which H9 judges, and the hub form, the exporter's default, reported beside it.
  */
 public final class H9Query {
 
@@ -36,6 +39,14 @@ public final class H9Query {
 	}
 
 	private static Prepared prepare(JSONObject theory, String theoryName, JSONObject fx, int index) throws Exception {
+		return prepare(theory, theoryName, fx, index, null);
+	}
+
+	/**
+	 * @param hubCounts the form to export: {@code true} the hub form, {@code false} the direct form ({@code h9.hubcounts=false}), {@code null} the
+	 *            exporter's default (the hub form unless {@code -Dh9.hubcounts=false} is set for the JVM)
+	 */
+	private static Prepared prepare(JSONObject theory, String theoryName, JSONObject fx, int index, Boolean hubCounts) throws Exception {
 		Prepared p = new Prepared();
 		p.query = fx.getJSONArray("queries").getJSONObject(index);
 		p.attr = p.query.getString("attr");
@@ -45,6 +56,9 @@ public final class H9Query {
 			before.add(order.getString(k));
 		}
 		p.exporter = new TheoryExporter();
+		if (hubCounts != null) {
+			p.exporter.setHubCounts(hubCounts.booleanValue());
+		}
 		p.mebn = p.exporter.export(theory, theoryName);
 		if (p.query.has("evidence")) {
 			Findings.load(p.mebn, fx, new ArrayList<String>());
@@ -75,7 +89,7 @@ public final class H9Query {
 		for (int i = 0; i < expected.length(); i++) {
 			worst = Math.max(worst, Math.abs(expected.getDouble(i) - r.marginals[i]));
 		}
-		return withDouble(new JSONObject(), r.doubleMarginals, r.doubleError, expected).put("key", key(theoryName, caseName, index)).put("kind", kind(p.query)).put("attr", p.attr)
+		return withDouble(new JSONObject(), r.doubleMarginals, r.doubleError, expected).put("key", key(theoryName, caseName, index)).put("form", p.exporter.isHubCounts() ? "hub" : "direct").put("kind", kind(p.query)).put("attr", p.attr)
 				.put("entity", p.query.getString("entity")).put("difference", worst).put("seconds", (System.currentTimeMillis() - start) / 1000.0)
 				.put("largest_clique_cells", r.largestCliqueCells).put("total_clique_cells", r.totalCliqueCells).put("hub_count_nodes", RoundTrip.lastHubCountNodes).put("hub_count_families", new JSONArray(RoundTrip.lastHubFamilies))
 				.put("triangulation", RoundTrip.lastTriangulation == null ? JSONObject.NULL : RoundTrip.lastTriangulation);
@@ -181,16 +195,28 @@ public final class H9Query {
 		return withDouble(out, f.doubleMarginals, f.doubleError, expected).put("vs_learner", worst).put("marginals", new JSONArray(f.marginals));
 	}
 
-	/** The largest clique of one query, triangulated before inference (no tables, no propagation). */
+	/**
+	 * The largest clique of one query in both forms, each triangulated before inference (no tables, no propagation; R45 on #2076). The direct form
+	 * ({@code h9.hubcounts=false}) is the one H9 judges and the hub form is reported beside it, so the size cap must see both:
+	 * {@code largest_clique_cells} is the larger of the two, the value the cap compares with L, and {@code direct_largest_clique_cells} and
+	 * {@code hub_largest_clique_cells} are each form's own. {@code triangulation} is the direct form's report and {@code hub_triangulation} the hub
+	 * form's; the hub counts are the hub form's. A form that cannot be built throws: the query has no size.
+	 */
 	public static JSONObject sizes(File h9dir, String theoryName, String caseName, int index) throws Exception {
 		File dir = new File(h9dir, theoryName);
 		JSONObject theory = read(new File(dir, "theory.json"));
 		JSONObject fx = read(new File(dir, caseName.endsWith(".json") ? caseName : caseName + ".json"));
-		Prepared p = prepare(theory, theoryName, fx, index);
-		long cells = RoundTrip.largestCliqueBeforeInference(p.mebn, p.exporter, p.attr, p.query.getString("entity"));
-		return new JSONObject().put("key", key(theoryName, caseName, index)).put("kind", kind(p.query))
-				.put("largest_clique_cells", cells).put("hub_count_nodes", RoundTrip.lastHubCountNodes).put("hub_count_families", new JSONArray(RoundTrip.lastHubFamilies))
-				.put("triangulation", RoundTrip.lastTriangulation == null ? JSONObject.NULL : RoundTrip.lastTriangulation);
+		Prepared d = prepare(theory, theoryName, fx, index, Boolean.FALSE);
+		long direct = RoundTrip.largestCliqueBeforeInference(d.mebn, d.exporter, d.attr, d.query.getString("entity"));
+		Object directTriangulation = RoundTrip.lastTriangulation == null ? JSONObject.NULL : RoundTrip.lastTriangulation;
+		Prepared h = prepare(theory, theoryName, fx, index, Boolean.TRUE);
+		long hub = RoundTrip.largestCliqueBeforeInference(h.mebn, h.exporter, h.attr, h.query.getString("entity"));
+		return new JSONObject().put("key", key(theoryName, caseName, index)).put("kind", kind(d.query))
+				.put("largest_clique_cells", Math.max(direct, hub)).put("direct_largest_clique_cells", direct).put("hub_largest_clique_cells", hub)
+				.put("larger_form", direct > hub ? "direct" : hub > direct ? "hub" : "equal")
+				.put("hub_count_nodes", RoundTrip.lastHubCountNodes).put("hub_count_families", new JSONArray(RoundTrip.lastHubFamilies))
+				.put("triangulation", directTriangulation)
+				.put("hub_triangulation", RoundTrip.lastTriangulation == null ? JSONObject.NULL : RoundTrip.lastTriangulation);
 	}
 
 	/** The kind of a query as H9Test reports it: a hidden-cause query is split by whether it has any other evidence. */
@@ -255,8 +281,9 @@ public final class H9Query {
 	}
 
 	/**
-	 * {@code H9Query --engine} prints the engine this JVM runs on (one {@code H9E {json}} line); {@code H9Query H9DIR THEORY CASE INDEX} answers one query; {@code H9Query --sizes H9DIR [THEORY-PREFIX]} prints the largest clique, triangulated before
-	 * inference, of every query of every case in one JVM, one {@code H9S {json}} line each (a query that cannot be built prints its error).
+	 * {@code H9Query --engine} prints the engine this JVM runs on (one {@code H9E {json}} line); {@code H9Query H9DIR THEORY CASE INDEX} answers one query in the
+	 * JVM's form (the direct form with {@code -Dh9.hubcounts=false}, else the hub form); {@code H9Query --sizes H9DIR [THEORY-PREFIX]} prints the largest clique, triangulated before
+	 * inference, of every query of every case in both forms in one JVM, one {@code H9S {json}} line each (a query that cannot be built prints its error).
 	 */
 	/**
 	 * R31's pruner identity for one query in one form: the pruning input of the SSBN, the nodes the core's pruner removes and the nodes the old

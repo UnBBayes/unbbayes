@@ -116,6 +116,6 @@ public class TabuSearch extends LocalSearch<TabuSearch> {
 				sinceBest++;
 			}
 		}
-		return new SearchResult("tabu", score, best, bestScore, trace, moves, 0);
+		return new SearchResult("tabu", score, best, bestScore, trace, moves, 0, stoppedEarly());
 	}
 }

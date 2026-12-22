@@ -32,7 +32,7 @@ public class TableGroups extends TableObject{
 	Object[] dataAux = new Object[4];
 	Integer i = 0;
 
-	String[] columnNames = {"ID","Group","",""};
+	String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttGroup"),"",""};
 
 	Object[][] data = {};
 
@@ -152,7 +152,7 @@ public class TableGroups extends TableObject{
 					UmpstModule pai = getFatherPanel();
 					changePanel(pai.getMenuPanel());
 
-					String[] colunas = {"ID","Group","",""};
+					String[] colunas = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttGroup"),"",""};
 					JTable table = createTable(colunas,dataDel);
 
 					getScrollPanePergunta().setViewportView(table);

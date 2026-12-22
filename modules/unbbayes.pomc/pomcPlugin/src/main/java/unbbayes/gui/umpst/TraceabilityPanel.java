@@ -84,7 +84,7 @@ public class TraceabilityPanel extends IUMPSTPanel{
 	    	for (Iterator<EntityModel> it = aux.iterator(); it.hasNext(); ) {
 	    		entity = it.next();
 	    		data[i][0] = entity.getName();
-	    		data[i][1] = "Entity";
+	    		data[i][1] = unbbayes.gui.umpst.TraceType.ENTITY;
 	    	}
 
 			

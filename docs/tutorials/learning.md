@@ -33,6 +33,12 @@ UnBBayes again: the **Tools** menu now has **Learning**, **TAN**, **BAN** and **
 - The Learning windows follow the language of UnBBayes, English or Portuguese, and open centred on the UnBBayes
   window, which owns them ([#492](https://github.com/UnBBayes/unbbayes/issues/492)). The pictures of this page
   are in English; the [Portuguese tutorial](../pt/aprendizagem.md) shows the same windows in Portuguese.
+- Since version 1.16.0 the four menu items have icons drawn as SVG
+  ([#1806](https://github.com/UnBBayes/unbbayes/issues/1806)): they stay sharp at any display scale and follow
+  the light or dark theme, as the core's own icons do.
+
+![The Tools menu with the four Learning items, Virtual Evidence Learning, BAN, TAN and Learning, each with its icon](../assets/tutorials/learning-menu/light/tools-menu.png#only-light)
+![The Tools menu with the four Learning items, Virtual Evidence Learning, BAN, TAN and Learning, each with its icon](../assets/tutorials/learning-menu/dark/tools-menu.png#only-dark)
 
 ## The data
 
@@ -124,14 +130,22 @@ The next dialog sets how the structure is learned.
 GES doesn't need the order, so you can leave the list as it is. Keep the defaults, **Scoring**, **GES** and
 **BIC**, and click **Continue**.
 
+Since version 1.16.0 ([#883](https://github.com/UnBBayes/unbbayes/issues/883)), *HillClimbing*, *Tabu* and *GES*
+choose between two moves whose scores differ by less than 1e-9 in a fixed order, so rounding noise
+never picks between networks that fit the data equally well, and the same data give the same network on every
+computer. On data with such near-ties the network can differ from the one version 1.15.0 learned.
+
 ## 3. Check the learned structure
 
 UnBBayes learns the structure and shows it in the **Edit the Learned Network** dialog. You can still add arcs
-here with the first toolbar button. Some nodes are out of sight to the right: scroll, or enlarge the dialog
+here with the first toolbar button. Since core 4.50.0 the dialog opens wide enough for the whole network
 ([#491](https://github.com/UnBBayes/unbbayes/issues/491)).
 
 ![The Edit the Learned Network dialog: the learned nodes, every arc with an arrow, two of them dashed, and two toolbar buttons](../assets/tutorials/learning/light/04-structure.png#only-light)
 ![The Edit the Learned Network dialog: the learned nodes, every arc with an arrow, two of them dashed, and two toolbar buttons](../assets/tutorials/learning/dark/04-structure.png#only-dark)
+
+The Cance → Dispneia arc passes behind XRay: there is no arc into or out of XRay other than TbOrca → XRay. Drag XRay
+down to see the arc on its own ([#2484](https://github.com/UnBBayes/unbbayes/issues/2484)).
 
 The learned edges:
 
@@ -234,7 +248,10 @@ tuberculosis changes "either", only a little. A test needs at least 5 rows for e
 degrees of freedom before it can keep an arc, so on wide data with few rows PC-stable drops arcs it has too
 little data for, and finishes in seconds where it could run for more than half an hour. The window shows this limit under the
 algorithm list; tick **No limit (may be slow)** to test every pair anyway, or type `0.01, rows=10` in the
-**Parameter** box for another limit.
+**Parameter** box for another limit (`rows=0` is the same as no limit).
+
+![The algorithm dialog with the paradigm IC and PC-stable chosen: below the algorithm list the PC-stable limit, 5 rows per degree of freedom, and its "No limit (may be slow)" option are enabled](../assets/tutorials/learning/light/07-pcstable.png#only-light)
+![The algorithm dialog with the paradigm IC and PC-stable chosen: below the algorithm list the PC-stable limit, 5 rows per degree of freedom, and its "No limit (may be slow)" option are enabled](../assets/tutorials/learning/dark/07-pcstable.png#only-dark)
 
 ## GES
 
@@ -248,7 +265,11 @@ it. *GES_DAG* also picks one network of the class, and draws all its arcs solid.
 since version 1.15.0 of the plug-in ([#1083](https://github.com/UnBBayes/unbbayes/issues/1083));
 [section 3](#3-check-the-learned-structure) shows its dashed arcs on this tutorial's data. Use a score that gives equivalent networks the same
 score: *BIC*, *MDL*, *AIC* or *BDEU* (not *GH* or *K2*). The **Parameter** box may hold `maxMoves=N` to stop
-after N steps; leave it empty otherwise. The variable order does not matter, and the **Relations** button's
+after N steps, and `turning=0` to leave out the turning phase; leave it empty otherwise. Since version 1.16.0
+of the plug-in ([#1091](https://github.com/UnBBayes/unbbayes/issues/1091)), after adding and removing edges GES
+also tries reversing each arc the class compels, and repeats the three phases while any of them improves the
+score, so it can leave a class where adding and removing edges alone get stuck. It also re-scores only the
+moves near the last change, which makes it several times faster on networks of Alarm's size. The variable order does not matter, and the **Relations** button's
 required and forbidden arcs are kept. On data sampled from the Asia network, GES with BIC finds the true
 class from about 50,000 rows; on the 37-variable Alarm network it finds 44 of the 46 arcs from 10,000 rows,
 in a fraction of a second.
@@ -307,10 +328,16 @@ The [API](learning-api.md#how-sure-is-each-arc-bootstrap-arc-strength) gives the
 `BootstrapArcStrength` over the same search), and also each arc's strength and direction, so you can see how sure
 the data are about each one.
 
-## Known issues
+## Learn from a program or an assistant
 
-- [#491](https://github.com/UnBBayes/unbbayes/issues/491): the **Edit the Learned Network** dialog is too small for
-  the network; scroll or enlarge it.
+Since version 1.16.0 ([#1088](https://github.com/UnBBayes/unbbayes/issues/1088)) the same learning is also three
+actions of the core's action layer, the calls that the MCP server, the Assistant and Java programs share:
+`load_data` reads this tutorial's file (or a CSV file), `learn_network` learns the structure and the tables, as
+this dialog does, and `fit_cpts` learns only the tables of a network you already have, such as one you drew.
+Without a prior, `fit_cpts` adds one case to every cell of a table, as this dialog does; its `pseudocount` sets
+another number, such as `1e-6` to get almost the plain frequencies of the data
+([#2451](https://github.com/UnBBayes/unbbayes/issues/2451)). The
+[API tutorial](learning-api.md#learn-through-the-action-layer) runs the three actions on `Chest_Clinic.txt`.
 
 ## Next steps
 

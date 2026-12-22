@@ -58,6 +58,6 @@ jobs:
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" assets/* --repo "$REPO" --clobber
           else
-            gh release create "$TAG" assets/* --repo "$REPO" --draft --title "mebn-learning ${TAG#mebn-learning-v}" \
+            gh release create "$TAG" assets/* --repo "$REPO" --draft --latest=false --title "mebn-learning ${TAG#mebn-learning-v}" \
               --notes "Draft: the notes come with the release. Holds the Java bridge jar and its sha256 (#2100)."
           fi

@@ -69,6 +69,8 @@ jobs:
           # the step.
           status=0
           python3 tools/checks/private_paths.py $CHECK_MODE || status=1
+          # hand-edited XML parses: src/changes/changes.xml had a bare & (#2351)
+          python3 tools/checks/xml_wellformed.py || status=1
           python3 -m unittest discover tools/checks || status=1
           python3 -m unittest discover -s tools/ci -p 'test_*.py' || status=1
           # the gallery's unit tests: catalogue, download records and pages (#1798); no network, no Java
@@ -117,6 +119,24 @@ jobs:
         run: |
           git fetch --quiet --no-tags --depth=1 origin '+refs/tags/*:refs/tags/*'
           python3 tools/release/check_version_steps.py
+          # every workflow publish says --latest=false, so only a desktop release can be GitHub's latest (#2439)
+          python3 tools/release/check_latest.py --flags
+          python3 -m unittest discover tools/release -p 'test_check_latest.py'
+
+      # A pull request must not edit a RELEASE.txt section that a release tag since v4.49.0 shipped, or that a cut
+      # release/* branch already has (#2444; it would have failed #2404 and #2406). Reads the tags and the release
+      # branches at depth 1, and each product release's assets with gh. Only on pull requests.
+      - name: frozen-notes
+        id: frozen-notes
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ github.base_ref }}
+        run: |
+          git fetch --quiet --no-tags --depth=1 origin '+refs/tags/*:refs/tags/*'
+          git fetch --quiet --no-tags --depth=1 origin '+refs/heads/release/*:refs/remotes/origin/release/*' || true
+          python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen-pr --base HEAD^1 \
+            --target "$TARGET" --repo "$GITHUB_REPOSITORY"
 
       # The three results in one table on the run's page (a skipped mkdocs step is "skipped": nothing to build).
       - name: Summary of the three checks

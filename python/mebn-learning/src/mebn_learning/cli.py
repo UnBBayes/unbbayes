@@ -145,6 +145,13 @@ def _build_parser() -> argparse.ArgumentParser:
         "VALUE,ANY gives a theory whose every table family exports to UnBBayes as an exact table; MODE has no exact form there. "
         "With --noisy-or a chosen noisy-or is not an exact table (see docs/aggregators.md)",
     )
+    l.add_argument(
+        "--prior",
+        choices=["BDeu1", "CELL1"],
+        default="BDeu1",
+        help="the prior over table cells, in every family's score and fitted table: BDeu1 (default; BDeu with "
+        "equivalent sample size 1) or CELL1 (one imaginary case per cell; evaluation plan 1.7, section 3.1)",
+    )
     l.add_argument("--min-support", type=int, default=20, help="mark table rows fitted on fewer cases (default 20)")
     l.add_argument("--noisy-or", action="store_true", help="also fit a noisy-or candidate per family (off by default)")
     l.add_argument(
@@ -282,6 +289,7 @@ def main(argv: list[str] | None = None) -> int:
                 noisy_or_margin=args.noisy_or_margin,
                 min_support=args.min_support,
                 aggregators=None if args.aggregators is None else [x.strip() for x in args.aggregators.split(",")],
+                prior=args.prior,
             )
             out = args.out or args.folder / "learned"
             out.mkdir(parents=True, exist_ok=True)

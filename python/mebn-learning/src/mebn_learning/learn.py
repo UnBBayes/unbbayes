@@ -17,11 +17,13 @@ import numpy as np
 
 from . import noisy_or
 from .core import (
+    PRIOR_BDEU1,
     Gate,
     Grounder,
     Schema,
     Skeleton,
     candidate_slots,
+    check_prior,
     config_index,
     describe_path,
     fitted_table,
@@ -61,6 +63,7 @@ def learn_theory(
     noisy_or_margin: float = noisy_or.REGISTERED_MARGIN,
     min_support: int = MIN_SUPPORT,
     aggregators: Iterable[str] | None = None,
+    prior: str = PRIOR_BDEU1,
 ) -> dict:
     """Learn a theory and return it as a JSON-ready dict (see ``report.render_report`` for the reading).
 
@@ -76,7 +79,13 @@ def learn_theory(
     three, the learner as registered). ``("VALUE", "ANY")`` gives a theory every family of which exports to UnBBayes as an
     exact table (``MODE`` has no exact local-distribution form there). The slots left with no aggregator are not
     candidates, and the theory then carries ``"aggregators": [...]``; without the option the output has no such key.
+    ``prior`` is the prior over table cells, in every family's score and fitted table: ``BDeu1`` (default; BDeu with
+    equivalent sample size 1, A0's prior) or ``CELL1`` (one imaginary case per cell; evaluation plan 1.7, section 3.1).
+    With ``CELL1`` the theory carries ``"prior": "CELL1"``; with the default it has no such key, so its output is the
+    learner's as before, byte for byte. The subclass shares (``subclass_shares``) are not a learned family and keep
+    their smoothing under either prior.
     """
+    check_prior(prior)
     allowed = None if aggregators is None else frozenset(check_aggregators(aggregators))
     g = Grounder(schema, skel)
     families: dict[str, dict] = {}
@@ -87,12 +96,12 @@ def learn_theory(
             cand = [sl for sl in cand if variants(schema, sl, allowed)]
         if not cand:
             # The first templates of the order have no candidate parent: their theory is the marginal.
-            marginal = fitted_table(values[child], attr.r, [], [])
+            marginal = fitted_table(values[child], attr.r, [], [], prior=prior)
             families[child] = _family_json(schema, child, [], [], None, 0.0, marginal, 0.0, "data", 1.0)
             _add_support(families[child], schema, g, values, child, [], None, min_support)
             families[child]["local_distribution"] = "table"
             continue
-        m = map_family(schema, g, values, child, cand, max_parents, search_gates, allowed)
+        m = map_family(schema, g, values, child, cand, max_parents, search_gates, allowed, prior)
         fs, w, pip, evidence, best = m["fs"], m["w"], m["pip"], m["evidence"], m["best"]
         feats, gate, mask, table = m["feats"], m["gate"], m["mask"], m["table"]
         # Posterior probability that some gating context applies (weight of all gated sets).
@@ -135,6 +144,8 @@ def learn_theory(
     }
     if allowed is not None:
         out["aggregators"] = sorted(allowed)
+    if prior != PRIOR_BDEU1:
+        out["prior"] = prior
     return out
 
 
@@ -243,12 +254,14 @@ def map_family(
     max_parents: int = 2,
     search_gates: bool = True,
     aggregators: frozenset[str] | None = None,
+    prior: str = PRIOR_BDEU1,
 ) -> dict:
     """The exact posterior over the parent sets of ``child`` and its most probable (MAP) set with the fitted table.
 
     Returns ``fs`` (the scored sets), ``w`` (their posterior), ``pip`` (inclusion probability per candidate slot),
     ``evidence``, ``best`` (index of the MAP set), ``feats`` and ``gate`` of that set, ``mask`` (the gate's rows,
-    ``None`` without a gate) and ``table`` (posterior-mean probabilities; the last row is the default if gated).
+    ``None`` without a gate) and ``table`` (posterior-mean probabilities; the last row is the default if gated). ``prior`` is the prior over table
+    cells in the scores and the table (``BDeu1``, the default, or ``CELL1``; see :func:`learn_theory`).
     """
     attr = schema.attr(child)
     gates: list[Gate | None] = []
@@ -256,14 +269,16 @@ def map_family(
         for s in schema.subs.get(attr.etype, []):
             gates += [Gate(s, True), Gate(s, False)]
     logit = np.full(len(cand), math.log(1.0 / len(cand)))
-    fs = score_family(schema, g, values, child, cand, max_parents=max_parents, gates=gates, aggregators=aggregators)
+    fs = score_family(
+        schema, g, values, child, cand, max_parents=max_parents, gates=gates, aggregators=aggregators, prior=prior
+    )
     w, pip, evidence = posterior(fs, logit)
     best = int(np.argmax(w))
     feats = [f for _, f in fs.sets[best]]
     gate = fs.gates[best]
     mask = None if gate is None else g.gate_mask(gate, attr.etype)
     cols, cards = zip(*[g.column(attr.etype, f, values) for f in feats]) if feats else ((), ())
-    table = fitted_table(values[child], attr.r, list(cols), list(cards), mask=mask)
+    table = fitted_table(values[child], attr.r, list(cols), list(cards), mask=mask, prior=prior)
     return {
         "fs": fs,
         "w": w,
