@@ -445,8 +445,9 @@ def _git(where: Path, *args: str) -> str:
 def verify_harness_commit(harness_commit: str, freeze_path: str | Path, package_dir: str | Path = PACKAGE_DIR) -> str:
     """Check that the checked-out code is the frozen code, and that the freeze file is part of the checkout; return HEAD.
 
-    The freeze file is committed by the run-freeze pull request, whose merge is the run-freeze commit (plan section 1,
-    rule 1: the confirmatory scripts read no file that is not in it). That commit cannot name its own SHA, so
+    The freeze file is committed by the run-freeze pull request, and the run is made at that pull request's head commit,
+    tagged before the run (plan section 1, rule 1: the confirmatory scripts read no file that is not in it; Uber TL's
+    ruling on #2515; the pull request then merges with a merge commit). That commit cannot name its own SHA, so
     ``harness_commit`` names the commit whose code is frozen, and the run is accepted at that commit or at a descendant
     of it whose only change in the whole repository is the freeze file (review of #2515; Uber TL's rule). Refused:
     a working tree with changes (untracked files too), a freeze file outside the repository or not committed, a HEAD that
