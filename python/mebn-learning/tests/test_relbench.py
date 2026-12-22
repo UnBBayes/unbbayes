@@ -328,7 +328,7 @@ def test_h5_harness_runs_on_an_h5_database_only_with_a_matching_freeze(tmp_path,
             }
         )
     )
-    monkeypatch.setattr(h5, "checked_out_commit", lambda: commit)
+    monkeypatch.setattr(h5, "verify_harness_commit", lambda harness, freeze: harness)  # the git rule: test_h5.py
     base = ["h5", "--relbench", str(folder), str(decl), "driver", "--folds", "2", "--resamples", "50"]
     out = tmp_path / "h5"
     common = ["--run-freeze", str(freeze), "--no-second-rule-set", "--out", str(out)]

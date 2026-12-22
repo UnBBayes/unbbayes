@@ -40,6 +40,7 @@ import itertools
 import json
 import math
 import re
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -374,7 +375,7 @@ def read_run_freeze(path: str | Path) -> dict:
     """Read and check an H5 run freeze file (#2514), format :data:`FREEZE_FORMAT`::
 
         {"format": "mebn-learning-h5-freeze/1",
-         "harness_commit": "<40 hex digits: the commit the run must be checked out at>",
+         "harness_commit": "<40 hex digits: the commit whose code is frozen>",
          "databases": {"rel-f1": {"root": "<root table>", "time_column": "<date column of the root>" or null,
                                   "seed": <the split seed, an integer>}, ...}}
 
@@ -411,6 +412,63 @@ def read_run_freeze(path: str | Path) -> dict:
     return freeze
 
 
+#: The package's folder: the code a run freeze fixes. Changes outside it (other modules of the repository) do not touch
+#: the harness, so main may move on between the harness commit and the run-freeze commit.
+PACKAGE_DIR = Path(__file__).resolve().parents[2]
+
+
+def _git(where: Path, *args: str) -> str:
+    try:
+        out = subprocess.run(["git", "-C", str(where), *args], check=True, capture_output=True, text=True)
+    except (OSError, subprocess.CalledProcessError) as e:
+        raise RuntimeError(f"git {' '.join(args)} failed: {getattr(e, 'stderr', '') or e}".strip()) from e
+    return out.stdout.strip()
+
+
+def verify_harness_commit(harness_commit: str, freeze_path: str | Path, package_dir: str | Path = PACKAGE_DIR) -> str:
+    """Check that the checked-out code is the frozen code, and that the freeze file is part of the checkout; return HEAD.
+
+    The freeze file is committed by the run-freeze pull request, whose merge is the run-freeze commit (plan section 1,
+    rule 1: the confirmatory scripts read no file that is not in it). That commit cannot name its own SHA, so
+    ``harness_commit`` names the commit whose code is frozen, and the run is accepted at that commit or at a descendant
+    of it whose changes inside the package folder are the freeze file and nothing else (review of #2515). Refused:
+    a working tree with changes (untracked files too), a freeze file outside the repository or not committed, a HEAD that
+    does not descend from ``harness_commit``, and any other change to the package since it.
+    """
+    pkg = Path(package_dir).resolve()
+    head = checked_out_commit(pkg)  # RuntimeError on a dirty tree
+    top = Path(_git(pkg, "rev-parse", "--show-toplevel")).resolve()
+    freeze = Path(freeze_path).resolve()
+    try:
+        rel = freeze.relative_to(top).as_posix()
+    except ValueError:
+        raise RuntimeError(
+            f"the run freeze file {freeze} is outside the repository {top}: commit it in the run-freeze pull request"
+        ) from None
+    try:
+        _git(top, "ls-files", "--error-unmatch", "--", rel)
+    except RuntimeError:
+        raise RuntimeError(
+            f"the run freeze file {rel} is not committed: commit it in the run-freeze pull request"
+        ) from None
+    if head != harness_commit:
+        try:
+            _git(top, "merge-base", "--is-ancestor", harness_commit, head)
+        except RuntimeError:
+            raise RuntimeError(
+                f"the checked-out commit {head} does not descend from the harness commit {harness_commit}"
+            ) from None
+        pkg_rel = pkg.relative_to(top).as_posix()
+        changed = _git(top, "diff", "--name-only", harness_commit, head, "--", pkg_rel).splitlines()
+        other = sorted(set(changed) - {rel})
+        if other:
+            raise RuntimeError(
+                f"the package changed since the harness commit {harness_commit} (other than the freeze file): "
+                + ", ".join(other)
+            )
+    return head
+
+
 def check_run_freeze(
     name: str,
     run_freeze: str | Path | None,
@@ -423,7 +481,8 @@ def check_run_freeze(
 
     For a database on :data:`H5_DATABASES` the freeze file must exist, be a valid freeze (:func:`read_run_freeze`), name
     the database, and agree with the run on the root type, the time column and the split seed (each checked when given);
-    and its ``harness_commit`` must be the checked-out commit of a clean tree (``commit`` overrides that, for the tests).
+    and the checked-out code must be that of its ``harness_commit`` (:func:`verify_harness_commit`). ``commit`` replaces
+    the git check by "HEAD is ``commit`` and nothing changed since", for the tests of the format.
     Returns the database's freeze entry, or ``None`` for a database that is not an H5 one (no freeze is needed).
     """
     if name not in H5_DATABASES:
@@ -441,16 +500,17 @@ def check_run_freeze(
     for key, value in (("root", root), ("time_column", time_column), ("seed", seed)):
         if value is not _UNSET and value != entry[key]:
             raise ValueError(f"{run_freeze}: {name}: the run's {key} {value!r} is not the frozen {entry[key]!r}")
-    if commit is None:
+    if commit is not None:  # the tests of the format: HEAD is ``commit`` and nothing changed since
+        if commit != freeze["harness_commit"]:
+            raise ValueError(
+                f"{run_freeze}: the harness commit is {freeze['harness_commit']}, the checked-out commit is {commit}: "
+                "check out the frozen commit"
+            )
+    else:
         try:
-            commit = checked_out_commit()
+            verify_harness_commit(freeze["harness_commit"], run_freeze)
         except RuntimeError as e:  # a dirty tree, or no git: the code that runs is not the frozen code
             raise ValueError(f"{name}: cannot check the harness commit: {e}") from e
-    if commit != freeze["harness_commit"]:
-        raise ValueError(
-            f"{run_freeze}: the harness commit is {freeze['harness_commit']}, the checked-out commit is {commit}: "
-            "check out the frozen commit"
-        )
     return entry
 
 

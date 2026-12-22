@@ -70,7 +70,18 @@ and A0's learned parents per fold and template (the fragments for a reader).
 - the file is missing, empty, not JSON, or outside the format (every key is required and no other key is allowed);
 - it does not name the database;
 - the run's root type, time column (`null` means five folds) or `--seed` differs from the database's entry;
-- `harness_commit` is not the checked-out commit, or the working tree has changes (as `measure --freeze` refuses).
+- the checked-out code is not the frozen code (below), or the working tree has changes, untracked files included (as
+  `measure --freeze` refuses).
+
+**Where the file lives, and which commit it names.** The run-freeze pull request commits the freeze file at
+`python/mebn-learning/data/h5/run-freeze.json`. The merge of that pull request is the run-freeze commit, and the run reads
+no file outside it (plan, section 1, rule 1). That commit cannot name its own SHA, so `harness_commit` names the commit whose
+code is frozen, for example the main commit the pull request starts from. A run is accepted (`h5.verify_harness_commit`) at
+`harness_commit`, or at a clean descendant of it in which nothing under `python/mebn-learning/` changed except the freeze
+file. Changes elsewhere in the repository do not touch the harness, so main may move on in between. Refused:
+- a freeze file outside the repository, or one that is not committed;
+- a HEAD that does not descend from `harness_commit`;
+- any other change to the package since `harness_commit`.
 
 A database that is not an H5 one needs no freeze.
 

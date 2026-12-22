@@ -381,24 +381,108 @@ def test_a_freeze_at_another_commit_is_refused(tmp_path, monkeypatch):
     path = _freeze(tmp_path)
     with pytest.raises(ValueError, match="check out the frozen commit"):
         _check(path, commit="b" * 40)
-    # without an explicit commit the checked-out one is used; a dirty tree is refused, as measure --freeze refuses it
-    monkeypatch.setattr(h5, "checked_out_commit", lambda: "c" * 40)
-    with pytest.raises(ValueError, match=f"checked-out commit is {'c' * 40}"):
+    # without an explicit commit the git rule decides (tested on a real repository below); its refusal is a ValueError
+
+    def refuse(harness, freeze):
+        raise RuntimeError(f"the checked-out commit {'c' * 40} does not descend from the harness commit {harness}")
+
+    monkeypatch.setattr(h5, "verify_harness_commit", refuse)
+    with pytest.raises(ValueError, match="cannot check the harness commit: the checked-out commit"):
         h5.check_run_freeze("rel-f1", path, "drivers", "dob", 7)
-    monkeypatch.setattr(h5, "checked_out_commit", lambda: COMMIT)
+    monkeypatch.setattr(h5, "verify_harness_commit", lambda harness, freeze: harness)
     assert h5.check_run_freeze("rel-f1", path, "drivers", "dob", 7)["root"] == "drivers"
 
-    def dirty():
-        raise RuntimeError("the working tree has changes")
 
-    monkeypatch.setattr(h5, "checked_out_commit", dirty)
-    with pytest.raises(ValueError, match="cannot check the harness commit: the working tree has changes"):
-        h5.check_run_freeze("rel-f1", path, "drivers", "dob", 7)
+# --- the git rule (review of #2515): a freeze committed after the harness commit, in a throwaway repository
+
+
+def _git(repo, *args):
+    import subprocess
+
+    out = subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return out.stdout.strip()
+
+
+@pytest.fixture
+def repo(tmp_path):
+    """A repository with a package folder ``pkg`` (code.py) and an unrelated folder ``other``; returns (repo, harness)."""
+    r = tmp_path / "repo"
+    (r / "pkg" / "data").mkdir(parents=True)
+    (r / "other").mkdir()
+    (r / "pkg" / "code.py").write_text("x = 1\n")
+    (r / "other" / "a.txt").write_text("a\n")
+    _git(r, "init", "-q", "-b", "main")
+    _git(r, "add", "-A")
+    _git(r, "commit", "-q", "-m", "harness")
+    return r, _git(r, "rev-parse", "HEAD")
+
+
+def _commit_freeze(r, harness, also=None):
+    f = r / "pkg" / "data" / "run-freeze.json"
+    f.write_text(json.dumps({"harness_commit": harness}))
+    if also:
+        (r / also).write_text("changed\n")
+    _git(r, "add", "-A")
+    _git(r, "commit", "-q", "-m", "run freeze")
+    return f
+
+
+def test_a_freeze_committed_after_the_harness_commit_passes(repo):
+    r, harness = repo
+    f = _commit_freeze(r, harness)
+    assert h5.verify_harness_commit(harness, f, r / "pkg") == _git(r, "rev-parse", "HEAD")
+    # main moves on outside the package (other modules of the repository): still the frozen harness
+    (r / "other" / "a.txt").write_text("b\n")
+    _git(r, "commit", "-q", "-am", "elsewhere")
+    assert h5.verify_harness_commit(harness, f, r / "pkg") == _git(r, "rev-parse", "HEAD")
+
+
+def test_a_freeze_whose_commit_also_changes_the_package_is_refused(repo):
+    r, harness = repo
+    f = _commit_freeze(r, harness, also="pkg/code.py")
+    with pytest.raises(RuntimeError, match="the package changed since the harness commit .*pkg/code.py"):
+        h5.verify_harness_commit(harness, f, r / "pkg")
+
+
+def test_a_head_that_does_not_descend_from_the_harness_commit_is_refused(repo):
+    r, _ = repo
+    _git(r, "checkout", "-q", "-b", "side")
+    (r / "pkg" / "code.py").write_text("x = 2\n")
+    _git(r, "commit", "-q", "-am", "side")
+    side = _git(r, "rev-parse", "HEAD")
+    _git(r, "checkout", "-q", "main")
+    f = _commit_freeze(r, side)
+    with pytest.raises(RuntimeError, match="does not descend from the harness commit"):
+        h5.verify_harness_commit(side, f, r / "pkg")
+
+
+def test_an_untracked_outside_or_uncommitted_freeze_is_refused(repo, tmp_path):
+    r, harness = repo
+    f = r / "pkg" / "data" / "run-freeze.json"
+    f.write_text("{}")  # untracked: the tree is dirty
+    with pytest.raises(RuntimeError, match="working tree has changes"):
+        h5.verify_harness_commit(harness, f, r / "pkg")
+    f.unlink()
+    outside = tmp_path / "freeze.json"
+    outside.write_text("{}")
+    with pytest.raises(RuntimeError, match="outside the repository"):
+        h5.verify_harness_commit(harness, outside, r / "pkg")
+    with pytest.raises(RuntimeError, match="is not committed"):
+        h5.verify_harness_commit(harness, f, r / "pkg")  # inside, clean tree, but never committed (it does not exist)
+    _commit_freeze(r, harness)
+    (r / "pkg" / "code.py").write_text("x = 3\n")  # an uncommitted change to the code
+    with pytest.raises(RuntimeError, match="working tree has changes"):
+        h5.verify_harness_commit(harness, f, r / "pkg")
 
 
 def test_run_database_checks_the_freeze_with_its_own_settings(tmp_path, monkeypatch):
     """The settings the harness runs with are the ones checked: a seed other than the frozen one is refused."""
-    monkeypatch.setattr(h5, "checked_out_commit", lambda: COMMIT)
+    monkeypatch.setattr(h5, "verify_harness_commit", lambda harness, freeze: harness)
     db = RawDatabase("rel-f1", {"drivers": RawTable("drivers", ["id"], {"id": ["1"]}, ["id"])}, [])
     with pytest.raises(ValueError, match="seed 0 is not the frozen 7"):
         h5.run_database(db, "drivers", seed=0, time_column="dob", run_freeze=_freeze(tmp_path))
