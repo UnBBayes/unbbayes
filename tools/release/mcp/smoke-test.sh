@@ -53,12 +53,21 @@ if [ "${2:-}" = "--no-system-java" ]; then
 else
 	run() { "$@"; }
 fi
+# Run from an empty folder, as an MCP client does: the core looks for lib/plugins relative to where it was
+# started when it is not told, so from a source checkout the check below could never fail (#1541).
+cd "$WORK"
 if [ "${launcher%.cmd}" != "$launcher" ]; then
 	run cmd //c "$(cygpath -w "$launcher")" --root "$root" < "$WORK/in" > "$WORK/out" 2> "$WORK/err" || fail "launcher exited with $?"
 else
 	run "$launcher" --root "$root" < "$WORK/in" > "$WORK/out" 2> "$WORK/err" || fail "launcher exited with $?"
 fi
 tr -d '\r' < "$WORK/out" > "$WORK/out.lf" && mv "$WORK/out.lf" "$WORK/out"
+
+# the core warns on every start when lib/plugins is missing; a package must carry the folder (#1541)
+! grep -q 'plug-in folder not found' "$WORK/err" || fail "the core did not find lib/plugins: the package lost the folder"
+# and nothing else warns: the note in lib/plugins must not make the core complain about a stray file. The only
+# stderr lines allowed besides the server's own are log4j's two setup warnings (no appender configured).
+! grep -v '^log4j:WARN' "$WORK/err" | grep -q '\[WARNING\]' || fail "the core printed a warning on start"
 
 # one answer per request (stdout is only the protocol)
 [ "$(grep -c '"jsonrpc"' "$WORK/out")" -eq 4 ] || fail "expected 4 JSON-RPC answers"
@@ -71,5 +80,13 @@ grep '"id":4' "$WORK/out" | grep -Eq '"probabilities":\[0\.05(0{5}[0-9]*)?,' || 
 if [ "${2:-}" = "--no-system-java" ]; then
 	grep 'java.home = ' "$WORK/err" | tr -d '\r' | grep -Eq 'runtime$' ||
 		fail "the server did not run on the bundle's runtime ($(grep 'java.home = ' "$WORK/err"))"
+fi
+# a Java agent that cannot load (JAVA_TOOL_OPTIONS) must be named by the launcher, not reported as "no Java 17" (#1597)
+if [ "${launcher%.cmd}" = "$launcher" ]; then
+	if JAVA_TOOL_OPTIONS="-javaagent:$WORK/no-such-agent.jar" run "$launcher" --root "$root" < /dev/null > "$WORK/out2" 2> "$WORK/err2"; then
+		fail "a broken Java agent in JAVA_TOOL_OPTIONS did not stop the launcher"
+	fi
+	grep -q 'JAVA_TOOL_OPTIONS' "$WORK/err2" || fail "the launcher did not name JAVA_TOOL_OPTIONS for a broken agent ($(head -c 300 "$WORK/err2"))"
+	grep -q 'no Java 17' "$WORK/err2" && fail "a broken agent was reported as 'no Java 17'"
 fi
 echo "smoke-test: OK ($launcher: initialize, tools/list ($(grep '"id":2' "$WORK/out" | grep -o '"inputSchema"' | wc -l | tr -d ' ') tools), open_network, query)"

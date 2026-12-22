@@ -106,18 +106,18 @@ public class ObjectPanel extends JPanel {
 		this.setLayout(new BorderLayout(BORDER_HGAP, BORDER_VGAP));
 
 		// Tool bar to edit objects
-		objectDataToolBar = new JToolBar("Edit objects");
+		objectDataToolBar = new JToolBar(unbbayes.gui.prm.resources.Texts.get("editObjects"));
 		this.add(objectDataToolBar, BorderLayout.NORTH);
 
 		// Button to add object
 		addObjectButton = (new JButton(iconController.getMoreIcon()));
-		addObjectButton.setToolTipText("Add a new entry (PRM object/row).");
+		addObjectButton.setToolTipText(unbbayes.gui.prm.resources.Texts.get("addObjectTip"));
 		objectDataToolBar.add(addObjectButton);
 
 		// Button to remove selected object
 		removeObjectButton = (new JButton(iconController.getLessIcon()));
 		removeObjectButton
-				.setToolTipText("Remove selected entry (PRM object/row).");
+				.setToolTipText(unbbayes.gui.prm.resources.Texts.get("removeObjectTip"));
 		objectDataToolBar.add(removeObjectButton);
 
 		// Separator for object edition tool bar
@@ -125,17 +125,17 @@ public class ObjectPanel extends JPanel {
 
 		// Button to compile PRM using selected cell value
 		compilePRMButton = (new JButton(iconController.getCompileIcon()));
-		compilePRMButton.setToolTipText("Compile PRM using selected cell.");
+		compilePRMButton.setToolTipText(unbbayes.gui.prm.resources.Texts.get("compileTip"));
 		objectDataToolBar.add(compilePRMButton);
 
 		// Checkbox to show BN after compilation or just show a text message
 		// create new checkbox, but reuse the last one if it exists. Default =
 		// true
-		showBNCheckBox = (new JCheckBox("Show generated BN",
+		showBNCheckBox = (new JCheckBox(unbbayes.gui.prm.resources.Texts.get("showBn"),
 				((showBNCheckBox != null) ? (showBNCheckBox.isSelected())
 						: (true))));
 		showBNCheckBox
-				.setToolTipText("Display the generated Bayesian Network after compilation. If unchecked, only a message will be displayed");
+				.setToolTipText(unbbayes.gui.prm.resources.Texts.get("showBnTip"));
 		objectDataToolBar.add(showBNCheckBox);
 
 		// build header (name of attributes) of table
@@ -217,8 +217,8 @@ public class ObjectPanel extends JPanel {
 								JOptionPane
 										.showMessageDialog(
 												ObjectPanel.this,
-												"Could not obtain attribute (column) descriptor from the selected cell. Check data consistency.",
-												"No column descriptor",
+												unbbayes.gui.prm.resources.Texts.get("noColumnMessage"),
+												unbbayes.gui.prm.resources.Texts.get("noColumnTitle"),
 												JOptionPane.ERROR_MESSAGE);
 								return;
 							}
@@ -230,8 +230,8 @@ public class ObjectPanel extends JPanel {
 								JOptionPane
 										.showMessageDialog(
 												ObjectPanel.this,
-												"Could not obtain object (row) descriptor from the selected cell. Check data consistency.",
-												"No row descriptor",
+												unbbayes.gui.prm.resources.Texts.get("noRowMessage"),
+												unbbayes.gui.prm.resources.Texts.get("noRowTitle"),
 												JOptionPane.ERROR_MESSAGE);
 								return;
 							}
@@ -267,7 +267,7 @@ public class ObjectPanel extends JPanel {
 							exc.printStackTrace();
 							JOptionPane.showMessageDialog(ObjectPanel.this,
 									exc.getMessage(),
-									"Exception updating PRM object",
+									unbbayes.gui.prm.resources.Texts.get("updateObjectError"),
 									JOptionPane.ERROR_MESSAGE);
 							objectDataTable.revalidate();
 							if (cellDescriptor != null) {
@@ -309,8 +309,8 @@ public class ObjectPanel extends JPanel {
 					JOptionPane
 							.showMessageDialog(
 									ObjectPanel.this,
-									"Could not obtain object (row) descriptor from the selected cell. Check data consistency.",
-									"No row descriptor",
+									unbbayes.gui.prm.resources.Texts.get("noRowMessage"),
+									unbbayes.gui.prm.resources.Texts.get("noRowTitle"),
 									JOptionPane.ERROR_MESSAGE);
 					return;
 				}
@@ -325,8 +325,8 @@ public class ObjectPanel extends JPanel {
 					JOptionPane
 							.showMessageDialog(
 									ObjectPanel.this,
-									"Could not obtain attribute (column) descriptor from the selected cell. Check data consistency.",
-									"No column descriptor",
+									unbbayes.gui.prm.resources.Texts.get("noColumnMessage"),
+									unbbayes.gui.prm.resources.Texts.get("noColumnTitle"),
 									JOptionPane.ERROR_MESSAGE);
 					return;
 				}
@@ -358,8 +358,8 @@ public class ObjectPanel extends JPanel {
 				// If any cell is selected.
 				if (objectDataTable.getSelectedRow() < 0) {
 					JOptionPane.showMessageDialog(ObjectPanel.this,
-							"Select a cell as a compilation pivot.",
-							"No selection", JOptionPane.WARNING_MESSAGE);
+							unbbayes.gui.prm.resources.Texts.get("selectPivot"),
+							unbbayes.gui.prm.resources.Texts.get("noSelection"), JOptionPane.WARNING_MESSAGE);
 					return;
 				}
 
@@ -371,8 +371,8 @@ public class ObjectPanel extends JPanel {
 					JOptionPane
 							.showMessageDialog(
 									ObjectPanel.this,
-									"Could not obtain object (row) descriptor from the selected cell. Check data consistency.",
-									"No row descriptor",
+									unbbayes.gui.prm.resources.Texts.get("noRowMessage"),
+									unbbayes.gui.prm.resources.Texts.get("noRowTitle"),
 									JOptionPane.ERROR_MESSAGE);
 					return;
 				}
@@ -390,8 +390,8 @@ public class ObjectPanel extends JPanel {
 					JOptionPane
 							.showMessageDialog(
 									ObjectPanel.this,
-									"Could not obtain attribute (column) descriptor from the selected cell. Check data consistency.",
-									"No column descriptor",
+									unbbayes.gui.prm.resources.Texts.get("noColumnMessage"),
+									unbbayes.gui.prm.resources.Texts.get("noColumnTitle"),
 									JOptionPane.ERROR_MESSAGE);
 					return;
 				}
@@ -405,8 +405,8 @@ public class ObjectPanel extends JPanel {
 					JOptionPane
 							.showMessageDialog(
 									ObjectPanel.this,
-									"Could not obtain value (cell) descriptor from the selected cell. Check data consistency.",
-									"No cell descriptor",
+									unbbayes.gui.prm.resources.Texts.get("noCellMessage"),
+									unbbayes.gui.prm.resources.Texts.get("noCellTitle"),
 									JOptionPane.ERROR_MESSAGE);
 					return;
 				}
@@ -417,9 +417,9 @@ public class ObjectPanel extends JPanel {
 					// There is a value: this is not a random variable anymore,
 					// so, no compilation is needed to know its value
 					JOptionPane.showMessageDialog(ObjectPanel.this,
-							"This cell is an evidence, and its known value is: \""
+							unbbayes.gui.prm.resources.Texts.get("evidenceCell")
 									+ cellDescriptor.getValue() + "\"",
-							"No compilation needed",
+							unbbayes.gui.prm.resources.Texts.get("noCompilationNeeded"),
 							JOptionPane.INFORMATION_MESSAGE);
 					return;
 				}
@@ -431,8 +431,8 @@ public class ObjectPanel extends JPanel {
 					JOptionPane
 							.showMessageDialog(
 									ObjectPanel.this,
-									"This is a mandatory field (thus, it is not going to become a random variable). Select another cell.",
-									"Mandatory column",
+									unbbayes.gui.prm.resources.Texts.get("mandatoryMessage"),
+									unbbayes.gui.prm.resources.Texts.get("mandatoryTitle"),
 									JOptionPane.WARNING_MESSAGE);
 					return;
 				}
@@ -442,8 +442,8 @@ public class ObjectPanel extends JPanel {
 					JOptionPane
 							.showMessageDialog(
 									ObjectPanel.this,
-									"Random foreign key is not supported by ALPHA version.",
-									"ALPHA restriction",
+									unbbayes.gui.prm.resources.Texts.get("randomFkMessage"),
+									unbbayes.gui.prm.resources.Texts.get("alphaRestriction"),
 									JOptionPane.WARNING_MESSAGE);
 					return;
 				}
@@ -461,7 +461,7 @@ public class ObjectPanel extends JPanel {
 				} catch (Exception exc) {
 					exc.printStackTrace();
 					JOptionPane.showMessageDialog(ObjectPanel.this,
-							exc.getMessage(), "Compile error",
+							exc.getMessage(), unbbayes.gui.prm.resources.Texts.get("compileError"),
 							JOptionPane.ERROR_MESSAGE);
 					return;
 				}
@@ -484,14 +484,14 @@ public class ObjectPanel extends JPanel {
 									+ result.getMarginalAt(i) + ";\n";
 						}
 						JOptionPane.showMessageDialog(ObjectPanel.this, msg,
-								"Probability of the queried cell",
+								unbbayes.gui.prm.resources.Texts.get("queriedProbability"),
 								JOptionPane.INFORMATION_MESSAGE);
 					} catch (Exception e2) {
 						e2.printStackTrace();
 						JOptionPane
 								.showMessageDialog(
 										ObjectPanel.this,
-										"Could not obtain the query node from generated BN. Try checking the \"show BN\" checkbox.",
+										unbbayes.gui.prm.resources.Texts.get("noQueryNode"),
 										e2.getMessage(),
 										JOptionPane.ERROR_MESSAGE);
 					}
@@ -543,8 +543,8 @@ public class ObjectPanel extends JPanel {
 					JOptionPane
 							.showMessageDialog(
 									ObjectPanel.this,
-									"The compiled PRM does not form a consistent network class format. Check PRM compilation component.",
-									"Compiled PRM format error",
+									unbbayes.gui.prm.resources.Texts.get("formatErrorMessage"),
+									unbbayes.gui.prm.resources.Texts.get("formatErrorTitle"),
 									JOptionPane.ERROR_MESSAGE);
 				}
 

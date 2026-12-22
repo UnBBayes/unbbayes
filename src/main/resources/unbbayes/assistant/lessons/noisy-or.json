@@ -9,8 +9,8 @@
   "pt": "Uma febre com três causas tem uma tabela de 8 linhas. Preencha-a com quatro números, usando noisy-OR."
  },
  "tutorial": {
-  "en": "https://unbbayes.github.io/unbbayes/tutorials/noisy-max/",
-  "pt": "https://unbbayes.github.io/unbbayes/pt/tabela-noisy-max/"
+  "en": "https://unbbayes.org/unbbayes/tutorials/noisy-max/",
+  "pt": "https://unbbayes.org/unbbayes/pt/tabela-noisy-max/"
  },
  "start": "empty",
  "steps": [

@@ -32,12 +32,18 @@ public final class ServerConfig {
 			"  --http PORT             serve MCP over Streamable HTTP at http://HOST:PORT/mcp instead of stdio",
 			"                          (0 picks a free port)",
 			"  --host HOST             address to listen on with --http (default 127.0.0.1, this computer only)",
-			"  --token TOKEN           bearer token clients must send with --http (at least 16 characters);",
+			"  --token TOKEN           bearer token clients must send with --http (16+ characters, 8+ different, printable ASCII);",
 			"                          better: set UNBBAYES_MCP_TOKEN. Without either, one is made and printed",
 			"  --no-auth               accept requests without a token (only when HOST is a loopback address)",
 			"  --allow-origin ORIGIN   a browser Origin to accept besides loopback ones (repeatable)",
 			"  --debug                 turn on the core's debug output (it goes to stderr, like all logs)",
+			"  --version, -V           print the server's version (to stdout) and exit",
 			"  --help                  print this text (to stderr) and exit");
+
+	/** The options that take a value; any other argument is an unknown option. */
+	private static final java.util.Set<String> VALUE_OPTIONS = new java.util.HashSet<String>(java.util.Arrays.asList(
+			"--root", "--examples", "--max-file-mb", "--max-nodes", "--max-clique-entries", "--max-networks",
+			"--timeout-seconds", "--http", "--host", "--token", "--allow-origin"));
 
 	private final List<Path> roots;
 	/** Folders the tools may read but not write: the extension's bundled examples. */
@@ -48,6 +54,7 @@ public final class ServerConfig {
 	private int maxNetworks = 8;
 	private long timeoutMillis = 30_000L;
 	private boolean help;
+	private boolean version;
 	private boolean debug;
 	private boolean readOnly;
 	/** The HTTP port, or -1 for the stdio transport. */
@@ -66,6 +73,9 @@ public final class ServerConfig {
 
 	/** Shortest token accepted: a guessable token over a tunnel would expose the allowed folders. */
 	static final int MIN_TOKEN_LENGTH = 16;
+
+	/** Fewest different characters in a token: "aaaaaaaaaaaaaaaa" has the length but no strength. */
+	static final int MIN_TOKEN_DISTINCT = 8;
 
 	private ServerConfig(List<Path> roots) {
 		this.roots = roots;
@@ -105,6 +115,10 @@ public final class ServerConfig {
 				config.help = true;
 				continue;
 			}
+			if (arg.equals("--version") || arg.equals("-V")) {
+				config.version = true;
+				continue;
+			}
 			if (arg.equals("--read-only")) {
 				config.readOnly = true;
 				continue;
@@ -124,6 +138,10 @@ public final class ServerConfig {
 			if (arg.equals("--root") && (i + 1 >= args.length || args[i + 1].startsWith("--"))) {
 				// a launcher dropped an empty setting: the next argument is an option, not a folder
 				continue;
+			}
+			if (!VALUE_OPTIONS.contains(arg)) {
+				// name the culprit first: a misspelt flag must not read as "missing value", nor swallow the next argument
+				throw new IllegalArgumentException("unknown option: " + arg);
 			}
 			if (i + 1 >= args.length) {
 				throw new IllegalArgumentException("missing value after " + arg);
@@ -164,7 +182,7 @@ public final class ServerConfig {
 				config.allowedOrigins.add(origin(value));
 				break;
 			default:
-				throw new IllegalArgumentException("unknown option " + arg);
+				throw new IllegalArgumentException("unknown option: " + arg);
 			}
 		}
 		for (String value : rootValues) {
@@ -173,14 +191,14 @@ public final class ServerConfig {
 				roots.add(realFolder(value, createRoots));
 			}
 		}
-		if (roots.isEmpty() && createRoots && !config.help) {
+		if (roots.isEmpty() && createRoots && !config.help && !config.version) {
 			roots.add(realFolder(defaultRoot().toString(), true));
 		}
 		for (String value : exampleValues) {
 			Path examples = realFolder(value, false);
 			config.readOnlyRoots.add(examples);
 		}
-		if (roots.isEmpty() && !config.help) {
+		if (roots.isEmpty() && !config.help && !config.version) {
 			throw new IllegalArgumentException("give at least one --root folder; the server reads no file outside them");
 		}
 		config.checkHttpOptions(env);
@@ -223,8 +241,33 @@ public final class ServerConfig {
 		if (token == null) {
 			token = HttpTransport.randomToken();
 			tokenGenerated = true;
-		} else if (token.length() < MIN_TOKEN_LENGTH) {
+		} else {
+			checkTokenStrength(token);
+		}
+	}
+
+	/**
+	 * Refuses a token a person could not use or an attacker would guess. The message never repeats
+	 * the token: it would end up in a terminal, a log or a launcher's error dialog.
+	 *
+	 * @throws IllegalArgumentException if the token is short, has few different characters, or has
+	 * a character that cannot travel in an {@code Authorization} header unchanged (a space, a
+	 * control character, anything outside printable ASCII)
+	 */
+	static void checkTokenStrength(String token) {
+		if (token.length() < MIN_TOKEN_LENGTH) {
 			throw new IllegalArgumentException("the token must have at least " + MIN_TOKEN_LENGTH + " characters");
+		}
+		for (int i = 0; i < token.length(); i++) {
+			char c = token.charAt(i);
+			if (c <= ' ' || c >= 127) {
+				// a space at either end would also be trimmed off by the header check, so it could never match
+				throw new IllegalArgumentException("the token may only have printable ASCII characters, no spaces");
+			}
+		}
+		if (token.chars().distinct().count() < MIN_TOKEN_DISTINCT) {
+			throw new IllegalArgumentException("the token is too easy to guess: use at least " + MIN_TOKEN_DISTINCT
+					+ " different characters, for example the output of: openssl rand -hex 24");
 		}
 	}
 
@@ -402,6 +445,11 @@ public final class ServerConfig {
 	ServerConfig withMaxNetworks(int count) {
 		this.maxNetworks = count;
 		return this;
+	}
+
+	/** True when {@code --version} or {@code -V} was given: print the version and exit. */
+	boolean isVersion() {
+		return version;
 	}
 
 	boolean isHelp() {

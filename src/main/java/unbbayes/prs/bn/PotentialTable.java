@@ -243,6 +243,20 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	public int tableSize() {
 	   return dataPT.size;
 	}
+
+	/**
+	 * Checks that a cell count fits in a Java array.
+	 *
+	 * @param cells the number of cells a table would need, computed in <code>long</code>
+	 * @return <code>cells</code> as an <code>int</code>
+	 * @throws TableTooLargeException if <code>cells</code> is above {@link Integer#MAX_VALUE}
+	 */
+	public static int checkedTableSize(long cells) {
+		if (cells > Integer.MAX_VALUE) {
+			throw new TableTooLargeException(cells);
+		}
+		return (int) cells;
+	}
 	
 	// FIXME ROMMEL - THIS SHOULD NOT BE HERE!! FIX BUG REPORTED ABOUT ERROR WHEN REMOVING STATE FROM NODE
 	@Deprecated
@@ -399,7 +413,9 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 //			}
 		} else {
 			// the table will be expanded to this size
-			int newTableSize = numStatesOfNewVar * dataPT.size;
+			// #2194: multiply in long and refuse before allocating; an int product above 2^31 turns negative
+			// and used to crash with NegativeArraySizeException
+			int newTableSize = checkedTableSize((long) numStatesOfNewVar * dataPT.size);
 			// remember old values, because we are going to copy them into newer cells
 			int oldSize = dataPT.size;	// Unfortunately, dataPT.size can be different from dataPT.data.length
 			float[] oldValues = dataPT.data;
@@ -1080,11 +1096,19 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	}
 	
 	/**
+	 * How far from 1 the sum of a table may be before {@link #normalize()} rescales it (#2091). Above the float
+	 * rounding noise of a sum of table cells (about 1e-7), below anything a marginal could show.
+	 */
+	private static final double NORMALIZE_TOLERANCE = 1e-6;
+
+	/**
 	 * Default implementation of normalization.
 	 * It normalizes current content of table (the sum is going to be 1).
 	 * The sum of the cells is accumulated in double (the cells stay float), so that it stays
 	 * exact enough on tables of many millions of small cells (#847).
 	 * @return normalization factor (sum of the cells of this table); if table is already normalized, this is 1.
+	 * A table whose sum is more than 1e-6 from 1 is rescaled (#2091); the limit used to be 5e-5, which left junction tree
+	 * marginals that far from summing to 1.
 	 * @throws IllegalStateException : when an inconsistency or underflow is found
 	 * TODO migrate this method to ProbabilisticTable
 	 */
@@ -1099,7 +1123,13 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
             sum += this.getValue(c);
         }
         float n = (float) sum;
-        if (Math.abs(n - 1.0) > 0.00005) {	// if precision is 4 digits, error margin is half of precision (i.e. 0.00005)
+        // Rescale when the sum is more than 1e-6 away from 1 (#2091). This used to be 0.00005 ("precision is 4
+        // digits"), but then a table that summed to 0.99996 stayed that way, and every marginal read from it was
+        // off by the same 4e-5 factor (the H9 check of the MEBN learning export saw 3.5e-5). The margin cannot go to
+        // zero: the cells are floats, so a sum can sit 1e-7 off 1 from rounding alone, and dividing by it would only
+        // add rounding noise (it moved the recorded parity corpus by 1e-7 for no gain). 1e-6 is above that noise
+        // and 50 times tighter than before.
+        if (Math.abs(n - 1.0) > NORMALIZE_TOLERANCE) {
         	for (int c = 0; c < dataSize; c++) {
         		valor = this.getValue(c);
         		if (valor == 0.0) {

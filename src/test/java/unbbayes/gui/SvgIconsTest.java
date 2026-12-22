@@ -8,6 +8,11 @@ import static org.junit.Assert.assertTrue;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.io.File;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
@@ -17,7 +22,9 @@ import javax.swing.UIManager;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
@@ -31,6 +38,16 @@ public class SvgIconsTest {
 
 	/** Test fixture: a 24x24 square stroked with currentColor (see src/test/resources). */
 	static final String SQUARE = "svgicons-test/square.svg";
+
+	/** A 24x24 square stroked with currentColor, the same drawing as {@link #SQUARE}. */
+	private static final String SQUARE_SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\" "
+			+ "width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" "
+			+ "stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"3\" y=\"3\" "
+			+ "width=\"18\" height=\"18\"/></svg>";
+
+	/** Where a fake plug-in's resources folder is written. */
+	@Rule
+	public TemporaryFolder pluginFolder = new TemporaryFolder();
 
 	private LookAndFeel previousLaf;
 
@@ -93,6 +110,60 @@ public class SvgIconsTest {
 		Color disabled = strokeColor(paint(icon.getDisabledIcon()));
 		assertTrue("disabled icon should be lighter grey on the light theme",
 				luminance(disabled) > luminance(enabled));
+	}
+
+	/**
+	 * A plug-in's SVG is on the plug-in's class loader only (issue #1804). The core's
+	 * loader cannot see it, the plug-in's can, and the icon follows the theme like a core
+	 * icon.
+	 */
+	@Test
+	public void loadsAnSvgThatOnlyThePluginsClassLoaderSees() throws Exception {
+		String path = "icons/svg/plugin-only-1804.svg";
+		File svg = new File(pluginFolder.getRoot(), path);
+		assertTrue(svg.getParentFile().mkdirs());
+		Files.write(svg.toPath(), SQUARE_SVG.getBytes(StandardCharsets.UTF_8));
+		// parent null: like a JPF plug-in loader, it sees its own folder and the JDK only
+		try (URLClassLoader pluginLoader = new URLClassLoader(
+				new URL[] { pluginFolder.getRoot().toURI().toURL() }, null)) {
+			assertNull("the core loader must not see the plug-in's file",
+					SvgIcons.load(path, SvgIcons.TOOLBAR_SIZE));
+
+			ImageIcon icon = SvgIcons.load(path, SvgIcons.TOOLBAR_SIZE, pluginLoader);
+			assertNotNull(icon);
+			assertTrue(((FlatSVGIcon) icon).hasFound());
+			assertEquals(SvgIcons.TOOLBAR_SIZE, icon.getIconWidth());
+
+			UIManager.setLookAndFeel(new FlatLightLaf());
+			Color onLight = strokeColor(paint(icon));
+			UIManager.setLookAndFeel(new FlatDarkLaf());
+			Color onDark = strokeColor(paint(icon));
+			assertTrue("light theme stroke should be dark, was " + onLight, luminance(onLight) < 0.4);
+			assertTrue("dark theme stroke should be light, was " + onDark, luminance(onDark) > 0.6);
+		}
+	}
+
+	@Test
+	public void pluginLoaderMissingTheFileGivesNull() throws Exception {
+		try (URLClassLoader pluginLoader = new URLClassLoader(
+				new URL[] { pluginFolder.getRoot().toURI().toURL() }, null)) {
+			assertNull(SvgIcons.load(SQUARE, 16, pluginLoader));
+		}
+	}
+
+	@Test
+	public void nullLoaderMeansTheCoresLoader() {
+		assertNotNull(SvgIcons.load(SQUARE, 16, null));
+	}
+
+	@Test
+	public void forPluginUsesTheOwnersLoaderAtToolbarSize() {
+		ImageIcon icon = SvgIcons.forPlugin(SvgIconsTest.class, SQUARE);
+		assertNotNull(icon);
+		assertEquals(SvgIcons.TOOLBAR_SIZE, icon.getIconWidth());
+		assertEquals(SvgIcons.TOOLBAR_SIZE, icon.getIconHeight());
+		assertNull(SvgIcons.forPlugin(SvgIconsTest.class, "svgicons-test/no-such-icon.svg"));
+		assertNotNull("a null owner falls back to the core's loader", SvgIcons.forPlugin(null, SQUARE));
 	}
 
 	/** Paints an icon at (0,0) on a transparent image, against a fresh themed label. */

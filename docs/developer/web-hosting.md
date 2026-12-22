@@ -12,6 +12,21 @@ GitHub release is published, and it has no override.
 
 Deploying needs Rommel's go and his Google Cloud login. Agents prepare the steps and the checks and don't run them.
 
+## Self-hosting: the files of Web 1.0.0
+
+The [release page](https://github.com/UnBBayes/unbbayes/releases/tag/web-v1.0.0) has the two files for running your own copy,
+and `SHA256SUMS.txt` with their checksums:
+
+| File | What it is | SHA-256 |
+|---|---|---|
+| `unbbayes-web-1.0.0.jar` | the server and editor in one jar, `java -jar` | `2ac0e244a7a1e0f2b3713b66e2dfbec93652c6ad85af153bc6391da4f18d8e57` |
+| `unbbayes-web-1.0.0-compose.zip` | `compose.yaml` pinned to the 1.0.0 image, plus a short README (EN and PT), for `docker compose up` | `da0a40dc013c8fd497922f41acff5b736fee6430ba423e766ad2a89f9e047918` |
+
+Check a download with `shasum -a 256 unbbayes-web-1.0.0.jar` (macOS) or `sha256sum unbbayes-web-1.0.0.jar` (Linux)
+and compare the result with the table. Both start on `127.0.0.1` only; see [the safety limits](web-limits.md).
+
+**Apple-silicon Macs (M1 and later), Web 1.0.0 only:** the 1.0.0 container image is built for linux/amd64 only, so `docker compose up` from the release's compose zip stops with "no matching manifest for linux/arm64/v8". Add `platform: linux/amd64` under the service in `compose.yaml` (or pass `--platform linux/amd64` to `docker run`); Docker then runs it under emulation, a little slower. The jar runs natively. Web 1.1.0 and later publish one image for linux/amd64 and linux/arm64 (#2180), so this step is not needed there.
+
 ## What you need to do once (about 30 minutes)
 
 1. **Neon.** Create an account at neon.tech, a project, and pick the region nearest to your Cloud Run region (the
@@ -62,10 +77,14 @@ The public copy already exists (project `unbbayes`, region `us-east4`, service `
 | session affinity | on | a returning client reaches the same instance |
 | `SPRING_PROFILES_ACTIVE`, `SERVER_ADDRESS` | `postgres`, `0.0.0.0` | networks in Neon; listen inside the container |
 | `UNBBAYES_WEB_ALLOW_REMOTE` | `true` | the server refuses to listen beyond this computer otherwise (#1263) |
+| `UNBBAYES_WEB_EXPOSURE_ACK` | unset | the image and `compose.yaml` set it to `container`, which turns the "no sign-in" start-up warning into an info line because the port is published on `127.0.0.1` only. A public host sets it to empty (`UNBBAYES_WEB_EXPOSURE_ACK=`), so the warning stays (#2181) |
 | `UNBBAYES_WEB_TRUST_PROXY` | `true` | the per-client limits use `X-Forwarded-For` from Cloud Run's proxy |
+| `UNBBAYES_WEB_ALLOWED_ORIGINS` | `https://web.unbbayes.org` | the page's own origin may open the editing WebSocket. Behind Cloud Run the server sees http while the browser's origin is https, so without this every handshake is refused (403) and the editor stays on "Connecting…" (#1866) |
 | `UNBBAYES_WEB_ALLOW_DELETE` | `false` | with no sign-in, anyone could delete every network; the start page hides Delete (#1261) |
-| `UNBBAYES_WEB_LIST_NETWORKS` | `gallery` | with no sign-in a network is as private as its id: the list shows only example copies nobody edited (#1332, from Web 1.0.0-rc2) |
-| `UNBBAYES_WEB_ANALYTICS_GOATCOUNTER` | `https://unbbayes-web.goatcounter.com/count` | counts visits on this copy only (GoatCounter: no cookies, a fixed page name, never a network's id; #1398, from Web 1.0.0-rc2; see [Visit counting](../../web/README.md#visit-counting-off-by-default)). Leave it out to turn counting off |
+| `UNBBAYES_WEB_LIST_NETWORKS` | `gallery` | with no sign-in a network is as private as its id: the list shows no visitor's network: `gallery` lists curated gallery models, and none exist yet, so it lists nothing and a browser's own networks come from its local storage (#1332 from Web 1.0.0-rc3; #1882 stopped listing unedited example copies) |
+| `UNBBAYES_WEB_API_V1_ENABLED` | `false` | REST API v1 stays off on a public server until Web 1.2.0 brings login (ADR #1315, #1463); self-hosted and CI servers serve it |
+| `UNBBAYES_WEB_ANALYTICS_GOATCOUNTER` | `https://unbbayes-web.goatcounter.com/count` | counts visits on this copy only (GoatCounter: it uses no cookies, a fixed page name, never a network's id; #1398, from Web 1.0.0-rc3; see [Visit counting](../../web/README.md#visit-counting-off-by-default)). Leave it out to turn counting off. The hosted copy is not cookie-free: Cloud Run's session affinity sets one technical cookie, `GAESA`, for 30 days |
+| `UNBBAYES_WEB_LEARNING` | unset (off) | the learning actions `load_data`, `learn_network` and `fit_cpts` (the Learning plug-in, #1088) are offered only when this is `on` (also `true` or `1`; the system property `unbbayes.web.learning` does the same). Off by default so a build that bundles Learning does not give a public copy CPU-heavy learning nobody decided on (#2188). Before turning it on for a hosted copy, give it its own limits and a privacy note: uploaded data is the visitor's |
 | `UNBBAYES_WEB_LIMITS_STORAGE_BYTES` | `400000000` | Neon's free plan holds 0.5 GB |
 | `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` | from `DATABASE_URL`, `DATABASE_USER` | the Neon connection; not kept in the repository |
 | `SPRING_DATASOURCE_PASSWORD` | secret `unbbayes-db-password`, `latest` | never read, printed or changed by the scripts |
@@ -76,7 +95,7 @@ Flyway creates the tables on the first start. Networks live in Neon, so they sur
 
 ## Deploy a release
 
-Replace `web-v1.0.0-rc2` with the release's tag. The release must be published first (the tag is pushed, the
+Replace `web-v1.0.0-rc3` with the release's tag. The release must be published first (the tag is pushed, the
 workflow made the draft, Rommel published it).
 
 1. **Look first.** Check the running revision has every setting of the table above, in particular
@@ -92,7 +111,7 @@ workflow made the draft, Rommel published it).
    running revision's; `describe` above shows them):
 
     ```bash
-    git fetch --tags && git checkout web-v1.0.0-rc2
+    git fetch --tags && git checkout web-v1.0.0-rc3
     PROJECT=unbbayes DATABASE_URL='jdbc:postgresql://HOST/DATABASE?sslmode=require' \
     DATABASE_USER=USER deploy/cloudrun/deploy.sh
     ```
@@ -103,7 +122,7 @@ workflow made the draft, Rommel published it).
     Cloud Run can't pull it); applies `service.yaml`; and prints the URL. Nothing is deployed if a check fails.
 
     **First deploy with this script:** the tag check was tested only for its refusals (no tag, no release). Its
-    success path runs for the first time with the first release deployed this way, **web-v1.0.0-rc2**. Watch the
+    success path runs for the first time with the first release deployed this way. Watch the
     output, and if it fails before `gcloud builds submit`, nothing changed on the service.
 
 3. **Verify** against <https://web.unbbayes.org>:
@@ -111,7 +130,7 @@ workflow made the draft, Rommel published it).
     ```bash
     SMOKE_ALLOW_REMOTE=1 tools/release/web/smoke-test.sh https://web.unbbayes.org   # health, import Asia, a posterior
     curl -s https://web.unbbayes.org/actuator/health                                  # {"status":"UP"}
-    curl -s 'https://web.unbbayes.org/api/networks?limit=50'                           # only example copies, or []
+    curl -s 'https://web.unbbayes.org/api/networks?limit=50'                           # [] on rc5 or later; example copies mean rc3 or rc4: upgrade (#1882)
     ```
 
     - the start page loads and lists the networks this browser opened;

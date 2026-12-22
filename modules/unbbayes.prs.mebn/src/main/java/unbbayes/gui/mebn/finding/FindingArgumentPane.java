@@ -1,7 +1,6 @@
 package unbbayes.gui.mebn.finding;
 
 
-import java.awt.Color;
 import java.awt.GridLayout;
 import java.util.ArrayList;
 import java.util.List;
@@ -107,9 +106,8 @@ public class FindingArgumentPane extends JPanel{
 			
 			//Adicionando componentes ao painel. 
 			btnArgXNumber = new JButton("" + i);
-			btnArgXNumber.setBackground(new Color(193,207,180)); 
+			// the theme's button colours: a fixed light tint left the theme's light text unreadable (#573)
 			btnArgXType = new JButton(ov.getValueType().getName()); 
-			btnArgXType.setBackground(new Color(193, 210, 205)); 
 			
 			tbArgX.add(btnArgXNumber); 
 			tbArgX.add(btnArgXType); 

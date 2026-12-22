@@ -11,6 +11,7 @@ import {
   editorUrl,
   fetchInfo,
   importNetwork,
+  ownUneditedCopy,
   importWarnings,
   listNetworks,
   deleteNetwork,
@@ -45,6 +46,30 @@ export function Home({ messages, fetcher, open }: HomeProps) {
   const [work, setWork] = useState<Work>({ kind: 'idle' });
   const [dropping, setDropping] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  // Only the hosted public copy counts visits (#1398): the server says so in /api/info, and only then the page says what it
+  // counts and stores (#2137). A local or self-hosted copy sends nothing, so it shows no such line.
+  const [counting, setCounting] = useState(false);
+  useEffect(() => {
+    let current = true;
+    fetchInfo(fetcher)
+      .then((info) => current && setCounting(Boolean(info.analytics)))
+      .catch(() => current && setCounting(false));
+    return () => {
+      current = false;
+    };
+  }, [fetcher]);
+
+  // Back from the editor: the browser may restore this page from its back/forward cache (bfcache) exactly as it was left,
+  // "Working…" with every button disabled, since the page never reloads (#2162). A restored page is idle again.
+  useEffect(() => {
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setWork({ kind: 'idle' });
+      }
+    };
+    window.addEventListener('pageshow', restored);
+    return () => window.removeEventListener('pageshow', restored);
+  }, []);
 
   const explain = (error: unknown): string => {
     if (error instanceof ServiceError) {
@@ -62,7 +87,7 @@ export function Home({ messages, fetcher, open }: HomeProps) {
     }
   };
 
-  // `example` marks a start-page example, so opening it again reuses its unedited copy (#1260)
+  // `example` marks a start-page example's copy; opening it again reopens this browser's own unedited copy (#1260, #1879)
   const openFile = async (file: File, example?: string) => {
     if (!IMPORT_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext))) {
       setWork({ kind: 'failed', message: messages.unsupportedFile(file.name) });
@@ -84,6 +109,11 @@ export function Home({ messages, fetcher, open }: HomeProps) {
 
   const openExample = async (example: Example) => {
     setWork({ kind: 'busy' });
+    const mine = await ownUneditedCopy(example.id, fetcher);
+    if (mine) {
+      open(mine);
+      return;
+    }
     let text: string;
     try {
       text = await example.load();
@@ -223,6 +253,15 @@ export function Home({ messages, fetcher, open }: HomeProps) {
         </section>
 
         <Networks messages={messages} fetcher={fetcher} />
+
+        {counting && (
+          <p className="home-note home-privacy">
+            {messages.privacyNote}{' '}
+            <a href={messages.privacyUrl} target="_blank" rel="noreferrer">
+              {messages.privacyLinkText}
+            </a>
+          </p>
+        )}
       </main>
     </div>
   );
@@ -249,7 +288,11 @@ function Preview({ id }: { id: Example['id'] }) {
   );
 }
 
-type Listing = { kind: 'loading' } | { kind: 'loaded'; networks: ListedNetwork[] } | { kind: 'failed' };
+/**
+ * `onServer`: the server's own list had networks, so this is a list of the server's networks. Without
+ * any (a public server lists none, #1882) the rows are only what this browser opened, and the page says so.
+ */
+type Listing = { kind: 'loading' } | { kind: 'loaded'; networks: ListedNetwork[]; onServer: boolean } | { kind: 'failed' };
 
 /**
  * The server's list plus the networks this browser opened (#1332): a public server lists only its
@@ -323,9 +366,9 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
   useEffect(() => {
     let current = true;
     listNetworks(fetcher)
-      .then((networks) => current && setListing({ kind: 'loaded', networks: withMine(networks) }))
+      .then((networks) => current && setListing({ kind: 'loaded', networks: withMine(networks), onServer: networks.length > 0 }))
       // a server that lists nothing is not a failure: this browser's own networks still show
-      .catch(() => current && setListing(recentNetworks().length > 0 ? { kind: 'loaded', networks: withMine([]) } : { kind: 'failed' }));
+      .catch(() => current && setListing(recentNetworks().length > 0 ? { kind: 'loaded', networks: withMine([]), onServer: false } : { kind: 'failed' }));
     return () => {
       current = false;
     };
@@ -335,10 +378,15 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
     <section aria-labelledby="home-networks">
       <h2 id="home-networks" className="home-section">
         <Icon name="folder" />
-        {messages.networksHeading}
+        {listing.kind === 'loaded' && !listing.onServer ? messages.recentNetworksHeading : messages.networksHeading}
       </h2>
+      {listing.kind === 'loaded' && !listing.onServer && listing.networks.length > 0 && (
+        <p className="home-note">{messages.recentNetworksNote}</p>
+      )}
       {listing.kind === 'failed' && <p className="home-note">{messages.networksUnavailable}</p>}
-      {listing.kind === 'loaded' && listing.networks.length === 0 && <p className="home-note">{messages.networksEmpty}</p>}
+      {listing.kind === 'loaded' && listing.networks.length === 0 && (
+        <p className="home-note">{listing.onServer ? messages.networksEmpty : messages.recentNetworksEmpty}</p>
+      )}
       {listing.kind === 'loaded' && listing.networks.length > 0 && (
         <ul className="home-networks">
           {listing.networks.map((n) => (

@@ -1,0 +1,1495 @@
+net
+{
+     node_size = (0 0);
+     name = "win95pts.source";
+     tree = "()";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node AppOK
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Correct" "Incorrect_Corrupt");
+}
+
+node DataFile
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Correct" "Incorrect_Corrupt");
+}
+
+node AppData
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Correct" "Incorrect_or_corrupt");
+}
+
+node DskLocal
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Greater_than_2_Mb" "Less_than_2_Mb");
+}
+
+node PrtSpool
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Enabled" "Disabled");
+}
+
+node PrtOn
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node PrtPaper
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Has_Paper" "No_Paper");
+}
+
+node NetPrint
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("No__Local_printer_" "Yes__Network_printer_");
+}
+
+node PrtDriver
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node PrtThread
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("OK" "Corrupt_Buggy");
+}
+
+node EMFOK
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node GDIIN
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node DrvSet
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Correct" "Incorrect");
+}
+
+node DrvOK
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Reinstalled" "Corrupt");
+}
+
+node GDIOUT
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node PrtSel
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node PrtDataOut
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node PrtPath
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Correct" "Incorrect");
+}
+
+node NtwrkCnfg
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Correct" "Incorrect");
+}
+
+node PTROFFLINE
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Online" "Offline");
+}
+
+node NetOK
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node PrtCbl
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Connected" "Loose");
+}
+
+node PrtPort
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node CblPrtHrdwrOK
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Operational" "Not_Operational");
+}
+
+node LclOK
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node DSApplctn
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("DOS" "Windows");
+}
+
+node PrtMpTPth
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Correct" "Incorrect");
+}
+
+node DS_NTOK
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node DS_LCLOK
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node PC2PRT
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node PrtMem
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Greater_than_2_Mb" "Less_than_2Mb");
+}
+
+node PrtTimeOut
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Long_Enough" "Too_Short");
+}
+
+node FllCrrptdBffr
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Intact__not_Corrupt_" "Full_or_Corrupt");
+}
+
+node TnrSpply
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Adequate" "Low");
+}
+
+node PrtData
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node Problem1
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Normal_Output" "No_Output");
+}
+
+node AppDtGnTm
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Fast_Enough" "Too_Long");
+}
+
+node PrntPrcssTm
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Fast_Enough" "Too_Long");
+}
+
+node DeskPrntSpd
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("OK" "Too_Slow");
+}
+
+node PgOrnttnOK
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Correct" "Incorrect");
+}
+
+node PrntngArOK
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Correct" "Incorrect");
+}
+
+node ScrnFntNtPrntrFnt
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node CmpltPgPrntd
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node GrphcsRltdDrvrSttngs
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Correct" "Incorrect");
+}
+
+node EPSGrphc
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("No____TIF___WMF___BMP_" "Yes____EPS_");
+}
+
+node NnPSGrphc
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node PrtPScript
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node PSGRAPHIC
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node Problem4
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("No" "Yes");
+}
+
+node TrTypFnts
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node FntInstlltn
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Verified" "Faulty");
+}
+
+node PrntrAccptsTrtyp
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node TTOK
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node NnTTOK
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node Problem5
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("No" "Yes");
+}
+
+node LclGrbld
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node NtGrbld
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node GrbldOtpt
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("No" "Yes");
+}
+
+node HrglssDrtnAftrPrnt
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Fast_Enough" "Too_Long");
+}
+
+node REPEAT
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes__Always_the_Same_" "No__Different_Each_Time_");
+}
+
+node AvlblVrtlMmry
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Adequate____1Mb_" "Inadequate____1_Mb_");
+}
+
+node PSERRMEM
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("No_Error" "Low_Memory");
+}
+
+node TstpsTxt
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("x_1_Mb_Available_VM" "x_1_Mb_Available_VM2");
+}
+
+node GrbldPS
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("No" "Yes");
+}
+
+node IncmpltPS
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node PrtFile
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Yes" "No");
+}
+
+node PrtIcon
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Normal" "Grayed_Out");
+}
+
+node Problem6
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("No" "Yes");
+}
+
+node Problem3
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("No" "Yes");
+}
+
+node PrtQueue
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Short" "Long");
+}
+
+node NtSpd
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("OK" "Slow");
+}
+
+node Problem2
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("OK" "Too_Long");
+}
+
+node PrtStatPaper
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("No_Error" "Jam__Out__Bin_Full");
+}
+
+node PrtStatToner
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("No_Error" "Low__None");
+}
+
+node PrtStatMem
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("No_Error" "Out_of_Memory");
+}
+
+node PrtStatOff
+{
+     label = "";
+     position = (0 0);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("No_Error" "OFFLINE__OFF");
+}
+
+potential (AppOK)
+{
+ data = ( 0.995 0.005 );
+}
+
+potential (DataFile)
+{
+ data = ( 0.995 0.005 );
+}
+
+potential (AppData | AppOK DataFile)
+{
+ data = ((( 0.9999 1.0E-4 )
+( 0.0 1.0 ))
+(( 0.0 1.0 )
+( 0.5 0.5 )));
+}
+
+potential (DskLocal)
+{
+ data = ( 0.97 0.03 );
+}
+
+potential (PrtSpool)
+{
+ data = ( 0.95 0.05 );
+}
+
+potential (PrtOn)
+{
+ data = ( 0.9 0.1 );
+}
+
+potential (PrtPaper)
+{
+ data = ( 0.98 0.02 );
+}
+
+potential (NetPrint)
+{
+ data = ( 0.8 0.2 );
+}
+
+potential (PrtDriver)
+{
+ data = ( 0.9 0.1 );
+}
+
+potential (PrtThread)
+{
+ data = ( 0.9999 1.0E-4 );
+}
+
+potential (EMFOK | AppData DskLocal PrtThread)
+{
+ data = (((( 0.99 0.01 )
+( 0.05 0.95 ))
+(( 0.0 1.0 )
+( 0.5 0.5 )))
+((( 0.1 0.9 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))));
+}
+
+potential (GDIIN | AppData PrtSpool EMFOK)
+{
+ data = (((( 1.0 0.0 )
+( 0.0 1.0 ))
+(( 1.0 0.0 )
+( 1.0 0.0 )))
+((( 0.0 1.0 )
+( 0.0 1.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 ))));
+}
+
+potential (DrvSet)
+{
+ data = ( 0.99 0.01 );
+}
+
+potential (DrvOK)
+{
+ data = ( 0.99 0.01 );
+}
+
+potential (GDIOUT | PrtDriver GDIIN DrvSet DrvOK)
+{
+ data = ((((( 0.99 0.01 )
+( 0.2 0.8 ))
+(( 0.9 0.1 )
+( 0.5 0.5 )))
+((( 0.1 0.9 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))
+(((( 0.1 0.9 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))));
+}
+
+potential (PrtSel)
+{
+ data = ( 0.99 0.01 );
+}
+
+potential (PrtDataOut | GDIOUT PrtSel)
+{
+ data = ((( 0.99 0.01 )
+( 0.0 1.0 ))
+(( 0.0 1.0 )
+( 0.5 0.5 )));
+}
+
+potential (PrtPath)
+{
+ data = ( 0.97 0.03 );
+}
+
+potential (NtwrkCnfg)
+{
+ data = ( 0.98 0.02 );
+}
+
+potential (PTROFFLINE)
+{
+ data = ( 0.7 0.3 );
+}
+
+potential (NetOK | PrtPath NtwrkCnfg PTROFFLINE)
+{
+ data = (((( 0.99 0.01 )
+( 0.0 1.0 ))
+(( 0.1 0.9 )
+( 0.5 0.5 )))
+((( 0.0 1.0 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))));
+}
+
+potential (PrtCbl)
+{
+ data = ( 0.98 0.02 );
+}
+
+potential (PrtPort)
+{
+ data = ( 0.99 0.01 );
+}
+
+potential (CblPrtHrdwrOK)
+{
+ data = ( 0.99 0.01 );
+}
+
+potential (LclOK | PrtCbl PrtPort CblPrtHrdwrOK)
+{
+ data = (((( 0.999 0.001 )
+( 0.01 0.99 ))
+(( 0.0 1.0 )
+( 0.5 0.5 )))
+((( 0.0 1.0 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))));
+}
+
+potential (DSApplctn)
+{
+ data = ( 0.15 0.85 );
+}
+
+potential (PrtMpTPth)
+{
+ data = ( 0.8 0.2 );
+}
+
+potential (DS_NTOK | AppData PrtPath PrtMpTPth NtwrkCnfg PTROFFLINE)
+{
+ data = (((((( 0.99 0.01 )
+( 0.0 1.0 ))
+(( 0.1 0.9 )
+( 0.5 0.5 )))
+((( 0.0 1.0 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))
+(((( 0.0 1.0 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))))
+((((( 0.2 0.8 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))
+(((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))));
+}
+
+potential (DS_LCLOK | AppData PrtCbl PrtPort CblPrtHrdwrOK)
+{
+ data = ((((( 1.0 0.0 )
+( 0.1 0.9 ))
+(( 0.0 1.0 )
+( 0.5 0.5 )))
+((( 0.0 1.0 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))
+(((( 0.1 0.9 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))));
+}
+
+potential (PC2PRT | NetPrint PrtDataOut NetOK LclOK DSApplctn DS_NTOK DS_LCLOK)
+{
+ data = (((((((( 1.0 0.0 )
+( 0.0 1.0 ))
+(( 1.0 0.0 )
+( 0.0 1.0 )))
+((( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 1.0 0.0 )
+( 1.0 0.0 ))))
+(((( 1.0 0.0 )
+( 0.0 1.0 ))
+(( 1.0 0.0 )
+( 0.0 1.0 )))
+((( 0.0 1.0 )
+( 0.0 1.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 )))))
+((((( 1.0 0.0 )
+( 0.0 1.0 ))
+(( 1.0 0.0 )
+( 0.0 1.0 )))
+((( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 1.0 0.0 )
+( 1.0 0.0 ))))
+(((( 1.0 0.0 )
+( 0.0 1.0 ))
+(( 1.0 0.0 )
+( 0.0 1.0 )))
+((( 0.0 1.0 )
+( 0.0 1.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 ))))))
+(((((( 1.0 0.0 )
+( 0.0 1.0 ))
+(( 1.0 0.0 )
+( 0.0 1.0 )))
+((( 0.0 1.0 )
+( 0.0 1.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 ))))
+(((( 1.0 0.0 )
+( 0.0 1.0 ))
+(( 1.0 0.0 )
+( 0.0 1.0 )))
+((( 0.0 1.0 )
+( 0.0 1.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 )))))
+((((( 1.0 0.0 )
+( 0.0 1.0 ))
+(( 1.0 0.0 )
+( 0.0 1.0 )))
+((( 0.0 1.0 )
+( 0.0 1.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 ))))
+(((( 1.0 0.0 )
+( 0.0 1.0 ))
+(( 1.0 0.0 )
+( 0.0 1.0 )))
+((( 0.0 1.0 )
+( 0.0 1.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 )))))))
+((((((( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 )))
+((( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 1.0 0.0 )
+( 1.0 0.0 ))))
+(((( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 )))
+((( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 1.0 0.0 )
+( 1.0 0.0 )))))
+((((( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 )))
+((( 0.0 1.0 )
+( 0.0 1.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 ))))
+(((( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 )))
+((( 0.0 1.0 )
+( 0.0 1.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 ))))))
+(((((( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 )))
+((( 0.0 1.0 )
+( 0.0 1.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 ))))
+(((( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 )))
+((( 0.0 1.0 )
+( 0.0 1.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 )))))
+((((( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 )))
+((( 0.0 1.0 )
+( 0.0 1.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 ))))
+(((( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 )))
+((( 0.0 1.0 )
+( 0.0 1.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 ))))))));
+}
+
+potential (PrtMem)
+{
+ data = ( 0.95 0.05 );
+}
+
+potential (PrtTimeOut)
+{
+ data = ( 0.94 0.06 );
+}
+
+potential (FllCrrptdBffr)
+{
+ data = ( 0.85 0.15 );
+}
+
+potential (TnrSpply)
+{
+ data = ( 0.995 0.005 );
+}
+
+potential (PrtData | PrtOn PrtPaper PC2PRT PrtMem PrtTimeOut FllCrrptdBffr TnrSpply)
+{
+ data = (((((((( 0.99 0.01 )
+( 0.01 0.99 ))
+(( 0.02 0.98 )
+( 0.5 0.5 )))
+((( 0.0 1.0 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))
+(((( 0.1 0.9 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))))
+((((( 0.0 1.0 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))
+(((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))))
+(((((( 0.0 1.0 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))
+(((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))))
+((((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))
+(((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))))))
+((((((( 0.0 1.0 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))
+(((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))))
+((((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))
+(((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))))
+(((((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))
+(((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))))
+((((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))
+(((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))))));
+}
+
+potential (Problem1 | PrtData)
+{
+ data = (( 1.0 0.0 )
+( 0.0 1.0 ));
+}
+
+potential (AppDtGnTm | PrtSpool)
+{
+ data = (( 1.0 0.0 )
+( 0.99 0.00999999 ));
+}
+
+potential (PrntPrcssTm | PrtSpool)
+{
+ data = (( 0.99 0.00999999 )
+( 1.0 0.0 ));
+}
+
+potential (DeskPrntSpd | PrtMem AppDtGnTm PrntPrcssTm)
+{
+ data = (((( 0.999 9.9999E-4 )
+( 9.9999E-4 0.999 ))
+(( 9.9999E-4 0.999 )
+( 0.5 0.5 )))
+((( 0.25 0.75 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))));
+}
+
+potential (PgOrnttnOK)
+{
+ data = ( 0.95 0.05 );
+}
+
+potential (PrntngArOK)
+{
+ data = ( 0.98 0.02 );
+}
+
+potential (ScrnFntNtPrntrFnt)
+{
+ data = ( 0.95 0.05 );
+}
+
+potential (CmpltPgPrntd | PrtMem PgOrnttnOK PrntngArOK)
+{
+ data = (((( 0.99 0.01 )
+( 0.1 0.9 ))
+(( 0.00999999 0.99 )
+( 0.5 0.5 )))
+((( 0.3 0.7 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))));
+}
+
+potential (GrphcsRltdDrvrSttngs)
+{
+ data = ( 0.95 0.05 );
+}
+
+potential (EPSGrphc)
+{
+ data = ( 0.99 0.01 );
+}
+
+potential (NnPSGrphc | PrtMem GrphcsRltdDrvrSttngs EPSGrphc)
+{
+ data = (((( 0.999 0.001 )
+( 0.0 1.0 ))
+(( 0.1 0.9 )
+( 0.5 0.5 )))
+((( 0.25 0.75 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))));
+}
+
+potential (PrtPScript)
+{
+ data = ( 0.4 0.6 );
+}
+
+potential (PSGRAPHIC | PrtMem GrphcsRltdDrvrSttngs EPSGrphc)
+{
+ data = (((( 0.999 0.001 )
+( 1.0 0.0 ))
+(( 0.1 0.9 )
+( 0.5 0.5 )))
+((( 0.25 0.75 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))));
+}
+
+potential (Problem4 | NnPSGrphc PrtPScript PSGRAPHIC)
+{
+ data = (((( 0.0 1.0 )
+( 1.0 0.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 )))
+((( 0.0 1.0 )
+( 1.0 0.0 ))
+(( 1.0 0.0 )
+( 1.0 0.0 ))));
+}
+
+potential (TrTypFnts)
+{
+ data = ( 0.9 0.1 );
+}
+
+potential (FntInstlltn)
+{
+ data = ( 0.98 0.02 );
+}
+
+potential (PrntrAccptsTrtyp)
+{
+ data = ( 0.9 0.1 );
+}
+
+potential (TTOK | PrtMem FntInstlltn PrntrAccptsTrtyp)
+{
+ data = (((( 0.99 0.00999999 )
+( 0.0 1.0 ))
+(( 0.1 0.9 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))));
+}
+
+potential (NnTTOK | PrtMem ScrnFntNtPrntrFnt FntInstlltn)
+{
+ data = (((( 0.99 0.00999999 )
+( 0.1 0.9 ))
+(( 0.1 0.9 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))));
+}
+
+potential (Problem5 | TrTypFnts TTOK NnTTOK)
+{
+ data = (((( 0.0 1.0 )
+( 0.0 1.0 ))
+(( 1.0 0.0 )
+( 1.0 0.0 )))
+((( 0.0 1.0 )
+( 1.0 0.0 ))
+(( 0.0 1.0 )
+( 1.0 0.0 ))));
+}
+
+potential (LclGrbld | AppData PrtDriver PrtMem CblPrtHrdwrOK)
+{
+ data = ((((( 1.0 0.0 )
+( 0.1 0.9 ))
+(( 0.2 0.8 )
+( 0.5 0.5 )))
+((( 0.4 0.6 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))
+(((( 0.2 0.8 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))));
+}
+
+potential (NtGrbld | AppData PrtDriver PrtMem NtwrkCnfg)
+{
+ data = ((((( 1.0 0.0 )
+( 0.4 0.6 ))
+(( 0.2 0.8 )
+( 0.5 0.5 )))
+((( 0.4 0.6 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))))
+(((( 0.3 0.7 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))
+((( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )))));
+}
+
+potential (GrbldOtpt | NetPrint LclGrbld NtGrbld)
+{
+ data = (((( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 )))
+((( 1.0 0.0 )
+( 0.0 1.0 ))
+(( 1.0 0.0 )
+( 0.0 1.0 ))));
+}
+
+potential (HrglssDrtnAftrPrnt | AppDtGnTm)
+{
+ data = (( 0.99 0.01 )
+( 0.1 0.9 ));
+}
+
+potential (REPEAT | CblPrtHrdwrOK NtwrkCnfg)
+{
+ data = ((( 1.0 0.0 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )));
+}
+
+potential (AvlblVrtlMmry | PrtPScript)
+{
+ data = (( 0.98 0.02 )
+( 1.0 0.0 ));
+}
+
+potential (PSERRMEM | PrtPScript AvlblVrtlMmry)
+{
+ data = ((( 1.0 0.0 )
+( 0.05 0.95 ))
+(( 1.0 0.0 )
+( 1.0 0.0 )));
+}
+
+potential (TstpsTxt | PrtPScript AvlblVrtlMmry)
+{
+ data = ((( 0.999 9.9999E-4 )
+( 9.9999E-4 0.999 ))
+(( 1.0 0.0 )
+( 1.0 0.0 )));
+}
+
+potential (GrbldPS | GrbldOtpt AvlblVrtlMmry)
+{
+ data = ((( 1.0 0.0 )
+( 0.1 0.9 ))
+(( 0.0 1.0 )
+( 0.5 0.5 )));
+}
+
+potential (IncmpltPS | CmpltPgPrntd AvlblVrtlMmry)
+{
+ data = ((( 1.0 0.0 )
+( 0.3 0.7 ))
+(( 0.0 1.0 )
+( 0.5 0.5 )));
+}
+
+potential (PrtFile | PrtDataOut)
+{
+ data = (( 0.8 0.2 )
+( 0.2 0.8 ));
+}
+
+potential (PrtIcon | NtwrkCnfg PTROFFLINE)
+{
+ data = ((( 0.9999 1.0E-4 )
+( 0.7 0.3 ))
+(( 0.25 0.75 )
+( 0.5 0.5 )));
+}
+
+potential (Problem6 | GrbldOtpt PrtPScript GrbldPS)
+{
+ data = (((( 1.0 0.0 )
+( 0.0 1.0 ))
+(( 1.0 0.0 )
+( 1.0 0.0 )))
+((( 1.0 0.0 )
+( 0.0 1.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 ))));
+}
+
+potential (Problem3 | CmpltPgPrntd PrtPScript IncmpltPS)
+{
+ data = (((( 0.0 1.0 )
+( 1.0 0.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 )))
+((( 0.0 1.0 )
+( 1.0 0.0 ))
+(( 1.0 0.0 )
+( 1.0 0.0 ))));
+}
+
+potential (PrtQueue)
+{
+ data = ( 0.99 0.01 );
+}
+
+potential (NtSpd | DeskPrntSpd NtwrkCnfg PrtQueue)
+{
+ data = (((( 0.999 9.9999E-4 )
+( 0.25 0.75 ))
+(( 0.25 0.75 )
+( 0.5 0.5 )))
+((( 0.0 1.0 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 ))));
+}
+
+potential (Problem2 | NetPrint DeskPrntSpd NtSpd)
+{
+ data = (((( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 0.0 1.0 )
+( 0.0 1.0 )))
+((( 1.0 0.0 )
+( 0.0 1.0 ))
+(( 1.0 0.0 )
+( 0.0 1.0 ))));
+}
+
+potential (PrtStatPaper | PrtPaper)
+{
+ data = (( 0.999 9.9999E-4 )
+( 9.9999E-4 0.999 ));
+}
+
+potential (PrtStatToner | TnrSpply)
+{
+ data = (( 0.999 9.9999E-4 )
+( 9.9999E-4 0.999 ));
+}
+
+potential (PrtStatMem | PrtMem)
+{
+ data = (( 0.999 9.9999E-4 )
+( 0.2 0.8 ));
+}
+
+potential (PrtStatOff | PrtOn)
+{
+ data = (( 0.99 0.00999999 )
+( 0.00999999 0.99 ));
+}
+

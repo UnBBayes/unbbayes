@@ -5,6 +5,7 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.StreamTokenizer;
 import java.text.MessageFormat;
@@ -14,6 +15,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import javax.swing.JOptionPane;
+
+import unbbayes.learning.io.CsvDataSet;
 
 import unbbayes.controller.MainController;
 import unbbayes.gui.UnBBayesFrame;
@@ -76,21 +79,19 @@ public class ConstructionController {
 	@Deprecated
 	public ConstructionController(File file, ProbabilisticNetwork pn) {
 		try {
-			InputStreamReader isr = new InputStreamReader(new FileInputStream(
-					file));
+			InputStreamReader isr = new InputStreamReader(openDataSet(file));
 			BufferedReader br = new BufferedReader(isr);
 			int rows = getRowCount(br);
 			br.close();
 			isr.close();
-			isr = new InputStreamReader(new FileInputStream(file));
+			isr = new InputStreamReader(openDataSet(file));
 			br = new BufferedReader(isr);
 			StreamTokenizer cols = new StreamTokenizer(br);
 			setColsConstraints(cols);
 			variablesVector = new ArrayList<Node>(); 
 			variables = new ArrayList<Node>();
 			makeVariablesVector(cols);
-			new ChooseVariablesWindow(variablesVector);
-			new CompactFileWindow(variablesVector);
+			chooseColumns(false);
 			filterVariablesVector(rows);
 			verificarConsistencia(pn);
 			matrix = new int[rows][variables.size()];
@@ -107,13 +108,12 @@ public class ConstructionController {
 	@Deprecated
 	public ConstructionController(File file) {
 		try {
-			InputStreamReader isr = new InputStreamReader(new FileInputStream(
-					file));
+			InputStreamReader isr = new InputStreamReader(openDataSet(file));
 			BufferedReader br = new BufferedReader(isr);
 			int rows = getRowCount(br);
 			br.close();
 			isr.close();
-			isr = new InputStreamReader(new FileInputStream(file));
+			isr = new InputStreamReader(openDataSet(file));
 			br = new BufferedReader(isr);
 			StreamTokenizer cols = new StreamTokenizer(br);
 			setColsConstraints(cols);
@@ -136,6 +136,28 @@ public class ConstructionController {
 		loaded = true;
 	}
 
+	/**
+	 * Asks the user which columns the learning uses, in this order (#1857): whether the file is compacted and,
+	 * if so, which column counts the rows ({@link CompactFileWindow}, {@link CompactChooseWindow}); then the
+	 * class variable, for TAN and BAN; then the variables ({@link ChooseVariablesWindow}). The count column is
+	 * chosen first so the next windows do not offer it as a variable. It used to come last, after the
+	 * variables window had listed it (contact-lenses3.txt's {@code tot}), and a user who unchecked it there
+	 * could not choose it as the count any more.
+	 *
+	 * @param askClass whether to ask for the class variable
+	 * @return the class variable's index in {@link #variablesVector}; -1 if none was chosen; 0 when
+	 *         {@code askClass} is false
+	 */
+	private int chooseColumns(boolean askClass) {
+		new CompactFileWindow(variablesVector);
+		int classIndex = 0;
+		if (askClass) {
+			classIndex = new ChooseVariablesWindow(variablesVector, 0).classei;
+		}
+		new ChooseVariablesWindow(variablesVector);
+		return classIndex;
+	}
+
 	private void verificarConsistencia(ProbabilisticNetwork pn) {
 		for (int i = 0; i < variables.size(); i++) {
 			LearningNode variavel = (LearningNode) variables.get(i);
@@ -154,21 +176,19 @@ public class ConstructionController {
 	 */
 	public ConstructionController(File file, MainController controller) {
 		try {
-			InputStreamReader isr = new InputStreamReader(new FileInputStream(
-					file));
+			InputStreamReader isr = new InputStreamReader(openDataSet(file));
 			BufferedReader br = new BufferedReader(isr);
 			int rows = getRowCount(br);
 			br.close();
 			isr.close();
-			isr = new InputStreamReader(new FileInputStream(file));
+			isr = new InputStreamReader(openDataSet(file));
 			br = new BufferedReader(isr);
 			StreamTokenizer cols = new StreamTokenizer(br);
 			setColsConstraints(cols);
 			variablesVector = new ArrayList<Node>();
 			variables = new ArrayList<Node>();
 			makeVariablesVector(cols);
-			new ChooseVariablesWindow(variablesVector);
-			new CompactFileWindow(variablesVector);
+			chooseColumns(false);
 			filterVariablesVector(rows);
 			matrix = new int[rows][variables.size()];
 			setFrameCursor(Cursor.WAIT_CURSOR);
@@ -181,7 +201,8 @@ public class ConstructionController {
 			return;
 		}
 		loaded = true;
-		OrdenationWindow ordenationWindow = new OrdenationWindow(variables);
+		// with the data, so the window can offer bootstrap averaging (#1863)
+		OrdenationWindow ordenationWindow = new OrdenationWindow(variables, matrix, vector, caseNumber, compacted);
 		OrdenationInterationController ordenationController = ordenationWindow
 				.getController();
 		String[] pamp = ordenationController.getPamp();
@@ -190,8 +211,13 @@ public class ConstructionController {
 //		Date d = new Date();
 //		long time = d.getTime();
 		setFrameCursor(Cursor.WAIT_CURSOR);
-		AlgorithmController algorithmController = new AlgorithmController(
-				variables, matrix, vector, caseNumber, pamp, compacted);
+		if (ordenationController.getBootstrapNetwork() != null) {
+			// bootstrap averaging (#1863): the window already learned the averaged network; it becomes the
+			// parents, and the rest of the flow (structure step, parameters) is the same
+			BootstrapStructureRunner.applyTo(ordenationController.getBootstrapNetwork(), variables);
+		} else {
+			new AlgorithmController(variables, matrix, vector, caseNumber, pamp, compacted);
+		}
 		setFrameCursor(Cursor.DEFAULT_CURSOR);
 //		Date d2 = new Date();
 //		long time1 = d2.getTime();
@@ -216,23 +242,19 @@ public class ConstructionController {
 			int classei, boolean cbg) throws InvalidParentException {
 		int classex = 0;
 		try {
-			InputStreamReader isr = new InputStreamReader(new FileInputStream(
-					file));
+			InputStreamReader isr = new InputStreamReader(openDataSet(file));
 			BufferedReader br = new BufferedReader(isr);
 			int rows = getRowCount(br);
 			br.close();
 			isr.close();
-			isr = new InputStreamReader(new FileInputStream(file));
+			isr = new InputStreamReader(openDataSet(file));
 			br = new BufferedReader(isr);
 			StreamTokenizer cols = new StreamTokenizer(br);
 			setColsConstraints(cols);
 			variablesVector = new ArrayList<Node>();
 			variables = new ArrayList<Node>();
 			makeVariablesVector(cols);
-			ChooseVariablesWindow cvw = new ChooseVariablesWindow(variablesVector, 0);
-			classex = cvw.classei;
-			new ChooseVariablesWindow(variablesVector);
-			new CompactFileWindow(variablesVector);
+			classex = chooseColumns(true);
 			filterVariablesVector(rows);
 			matrix = new int[rows][variables.size()];
 			makeMatrix(cols, rows);
@@ -299,24 +321,19 @@ public class ConstructionController {
 			int classei) throws InvalidParentException {
 		int classex = 0;
 		try {
-			InputStreamReader isr = new InputStreamReader(new FileInputStream(
-					file));
+			InputStreamReader isr = new InputStreamReader(openDataSet(file));
 			BufferedReader br = new BufferedReader(isr);
 			int rows = getRowCount(br);
 			br.close();
 			isr.close();
-			isr = new InputStreamReader(new FileInputStream(file));
+			isr = new InputStreamReader(openDataSet(file));
 			br = new BufferedReader(isr);
 			StreamTokenizer cols = new StreamTokenizer(br);
 			setColsConstraints(cols);
 			variablesVector = new ArrayList<Node>();
 			variables = new ArrayList<Node>();
 			makeVariablesVector(cols);
-			ChooseVariablesWindow cvw = new ChooseVariablesWindow(
-					variablesVector, 0);
-			classex = cvw.classei;
-			new ChooseVariablesWindow(variablesVector);
-			new CompactFileWindow(variablesVector);
+			classex = chooseColumns(true);
 			filterVariablesVector(rows);
 			matrix = new int[rows][variables.size()];
 			makeMatrix(cols, rows);
@@ -388,6 +405,19 @@ public class ConstructionController {
 	}
 
 	/**
+	 * Opens a data set for reading: a whitespace {@code .txt} as it is, or a CSV file with a header row
+	 * converted to that table (#1084). An empty CSV field becomes {@link #DEFAULT_MISSING_VALUE_TOKEN}.
+	 *
+	 * @param file the data set
+	 * @return its whitespace table
+	 * @throws IOException if it can't be read
+	 * @see CsvDataSet
+	 */
+	static InputStream openDataSet(File file) throws IOException {
+		return CsvDataSet.open(file, DEFAULT_MISSING_VALUE_TOKEN);
+	}
+
+	/**
 	 * Sets the constraints of the StreamTokenizer. These constraint separates
 	 * the tokens
 	 * 
@@ -406,6 +436,9 @@ public class ConstructionController {
 		cols.wordChars('a', '}');
 		cols.wordChars('_', '_');
 		cols.wordChars('-', '-');
+		// '+' too, so that a signed value such as +1 is one word like -1 (issue #1539); without it '+' was
+		// an ordinary character and +1 became the state "0.0" followed by a stray "1".
+		cols.wordChars('+', '+');
 		cols.wordChars('0', '9');
 		cols.wordChars('.', '.');
 		cols.wordChars('?', '?');

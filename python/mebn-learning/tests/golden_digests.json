@@ -1,0 +1,10 @@
+{
+  "G-large": "80ac5fe35436ebdf48652f2492714d8341eb18dbc296a9fd02ba324eda279380",
+  "G-main": "887509be69f9fc48b9ad18fd412bbf57f98e26e92eb6fb873742d09d12a9db5b",
+  "G-out/gaussian-bins": "325900790b726c88f7d6854494c28059e4162e3f1da8a255cf9b41c226706a8b",
+  "G-out/hidden": "d68824f3563abbfbbfcc1ab3fd254cb3e4cd02bfb2b3acd8a87cf8d1a9cc85dc",
+  "G-out/missing": "315850de9e3fa002e90f1fd0c32a27237f267b8e173167a88a9fffc2b40cacbe",
+  "G-out/noisy-or": "7caf563820e55ba6d164eadd7d5d520b42bfa56217a78feace7ea9d43b4f454a",
+  "G-out/rewire": "48c15a5cd48f3116d93edf956f49c4dcf2a4ceb68ce126d2b3fa85d5a49cbaa5",
+  "G-shift": "6fe268bc77359ae8c13101ddb38bdd374d74a651d2e23da00f5989718b1d80ab"
+}

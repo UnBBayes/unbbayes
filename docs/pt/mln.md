@@ -2,7 +2,7 @@
 
 Uma rede lógica de Markov (MLN, *Markov logic network*) é um conjunto de fórmulas lógicas, cada uma com um
 peso: quanto maior o peso, menos provável é um mundo que viola a fórmula. O plug-in MLN abre uma rede dessas,
-com suas evidências e perguntas, numa janela do UnBBayes, e roda o [Tuffy](http://i.stanford.edu/hazy/tuffy/)
+com suas evidências e perguntas, numa janela do UnBBayes, e roda o [Tuffy](https://github.com/HazyResearch/tuffy)
 sobre ela. Aqui você carrega o exemplo clássico dos *fumantes*, examina seus predicados, fórmulas e evidências,
 prepara o banco de dados PostgreSQL de que o Tuffy precisa, roda a inferência e compara as respostas do Tuffy com
 as exatas. Carregar leva uns cinco minutos; preparar o PostgreSQL pela primeira vez, uns quinze.
@@ -11,12 +11,12 @@ as exatas. Carregar leva uns cinco minutos; preparar o PostgreSQL pela primeira 
 Sem o editor, em código Java (em inglês): [Read a Markov logic network with the API](../tutorials/mln-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md). Os nomes de menus abaixo são os da interface em
-português; entre parênteses, os da interface em inglês. A janela do plug-in MLN aparece em inglês em qualquer
-idioma ([#512](https://github.com/UnBBayes/unbbayes/issues/512)).
+português; entre parênteses, os da interface em inglês. A janela do plug-in MLN também segue o idioma do
+UnBBayes.
 
 !!! warning "Experimental"
-    O plug-in MLN é experimental: funciona só em parte, e sua janela está apenas em inglês. A inferência
-    (**Infer**) precisa de um servidor de banco de dados PostgreSQL ([passo 3](#3-prepare-o-postgresql-uma-vez)),
+    O plug-in MLN é experimental: funciona só em parte. A inferência
+    (**Inferir**) precisa de um servidor de banco de dados PostgreSQL ([passo 3](#3-prepare-o-postgresql-uma-vez)),
     e as respostas do Tuffy são estimativas grosseiras que mudam a cada execução
     ([passo 5](#5-confira-as-respostas)); veja [Problemas conhecidos](#problemas-conhecidos).
 
@@ -29,7 +29,7 @@ idioma ([#512](https://github.com/UnBBayes/unbbayes/issues/512)).
     [`MlnPageTest`](../../modules/unbbayes.prs.mln/src/test/java/unbbayes/docs/MlnPageTest.java), do mesmo jeito
     que a janela do MLN os lê: os números que você vê são os que o UnBBayes mostra. As probabilidades exatas do
     passo 5 são calculadas pelo mesmo teste, e os números do Tuffy são conferidos com dez execuções gravadas do
-    **Infer**
+    **Inferir**
     ([`mln-smoke-infer-runs.txt`](../../modules/unbbayes.prs.mln/src/test/resources/unbbayes/docs/mln-smoke-infer-runs.txt)),
     então o build não precisa de banco de dados.
 
@@ -54,30 +54,32 @@ Esta página usa `samples/smoke`, três arquivos de texto:
 
 ## 1. Abra a janela do MLN
 
-Escolha **Ferramentas > MLN** (*Tools > MLN*). Abre-se a janela **Tuffy-UnBBayes**: à esquerda, os arquivos e uma
-árvore com o que eles contêm; à direita, o tipo de inferência, o botão **Infer** e três abas, **Inference**,
-**MLN** (o texto do programa) e **Parameters** (as configurações do Tuffy).
+Escolha **Ferramentas > MLN** (*Tools > MLN*). Abre-se a janela **MLN**: à esquerda, os arquivos e uma árvore com o
+que eles contêm; à direita, o tipo de inferência, o botão **Inferir** (*Infer*) e três abas, **Inferência**
+(*Inference*), **MLN** (o texto do programa) e **Parâmetros** (*Parameters*: as configurações do Tuffy, cada uma
+com uma dica).
 
-![A janela Tuffy-UnBBayes vazia: MLN File, Evidency File e Query File, cada um com botões Load e Save; Inference Type Dual e o botão Infer desabilitado](../assets/tutorials/mln-pt/light/01-window.png#only-light)
-![A janela Tuffy-UnBBayes vazia: MLN File, Evidency File e Query File, cada um com botões Load e Save; Inference Type Dual e o botão Infer desabilitado](../assets/tutorials/mln-pt/dark/01-window.png#only-dark)
+![A janela MLN vazia: Arquivo MLN, Arquivo de evidências e Arquivo de consultas, cada um com botões Abrir e Salvar; Tipo de inferência Dual e o botão Inferir desabilitado](../assets/tutorials/mln-pt/light/01-window.png#only-light)
+![A janela MLN vazia: Arquivo MLN, Arquivo de evidências e Arquivo de consultas, cada um com botões Abrir e Salvar; Tipo de inferência Dual e o botão Inferir desabilitado](../assets/tutorials/mln-pt/dark/01-window.png#only-dark)
 
 ## 2. Carregue o exemplo
 
-1. Ao lado de **MLN File**, clique em **Load** e abra `samples/smoke/prog.mln`.
-2. Ao lado de **Evidency File** (*arquivo de evidências*), clique em **Load** e abra `samples/smoke/evidence.db`.
-3. Ao lado de **Query File**, clique em **Load** e abra `samples/smoke/query.db`. O botão **Infer** fica
-   habilitado.
-4. A aba **tree2**, à esquerda, lista o que os arquivos contêm. Dê um clique duplo em **Predicates**,
-   **Formulas** e **Evidences** para abri-los. Clique na aba **MLN**, à direita, para ver o texto do programa.
+1. Ao lado de **Arquivo MLN** (*MLN file*), clique em **Abrir** (*Load*) e abra `samples/smoke/prog.mln`.
+2. Ao lado de **Arquivo de evidências** (*Evidence file*), clique em **Abrir** e abra `samples/smoke/evidence.db`.
+3. Ao lado de **Arquivo de consultas** (*Query file*), clique em **Abrir** e abra `samples/smoke/query.db`. O
+   botão **Inferir** fica habilitado.
+4. A aba **Modelo** (*Model*), à esquerda, lista o que os arquivos contêm (a aba **Texto**, ao lado, mostra-os
+   como texto). Dê um clique duplo em **Predicados**, **Fórmulas** e **Evidências** para abri-los. Clique na aba
+   **MLN**, à direita, para ver o texto do programa.
 
 ![O exemplo carregado: a árvore lista 3 predicados, 3 fórmulas e 8 evidências; a aba MLN mostra prog.mln](../assets/tutorials/mln-pt/light/02-loaded.png#only-light)
 ![O exemplo carregado: a árvore lista 3 predicados, 3 fórmulas e 8 evidências; a aba MLN mostra prog.mln](../assets/tutorials/mln-pt/dark/02-loaded.png#only-dark)
 
 | Ramo | Itens |
 |---|---|
-| Predicates (predicados) | 3 |
-| Formulas (fórmulas) | 3 |
-| Evidences (evidências) | 8 |
+| Predicados (*Predicates*) | 3 |
+| Fórmulas (*Formulas*) | 3 |
+| Evidências (*Evidence*) | 8 |
 
 Os predicados, cada um com o tipo dos seus argumentos. Um `*` marca um predicado de *mundo fechado*: o que as
 evidências não dizem é falso.
@@ -102,11 +104,11 @@ fórmulas pesam isso.
 
 ## 3. Prepare o PostgreSQL (uma vez)
 
-**Infer** roda o Tuffy, que guarda seu trabalho num banco de dados PostgreSQL. Sem um servidor, **Infer** só
+**Inferir** roda o Tuffy, que guarda seu trabalho num banco de dados PostgreSQL. Sem um servidor, **Inferir** só
 avisa isso, com o endereço que tentou e o arquivo de configurações a alterar:
 
-![Depois de Infer sem servidor de banco de dados: "MLN: sem banco de dados. Infer executa o Tuffy, que precisa de um servidor de banco de dados PostgreSQL. Não foi possível conectar a jdbc:postgresql://localhost:5432/tuffydb como usuário tuffer: Conexão negada", o arquivo de configurações e uma dica para usar o arquivo do usuário](../assets/tutorials/mln-pt/light/03-no-database.png#only-light)
-![Depois de Infer sem servidor de banco de dados: "MLN: sem banco de dados. Infer executa o Tuffy, que precisa de um servidor de banco de dados PostgreSQL. Não foi possível conectar a jdbc:postgresql://localhost:5432/tuffydb como usuário tuffer: Conexão negada", o arquivo de configurações e uma dica para usar o arquivo do usuário](../assets/tutorials/mln-pt/dark/03-no-database.png#only-dark)
+![Depois de Inferir sem servidor de banco de dados: "MLN: sem banco de dados. Inferir executa o Tuffy, que precisa de um servidor de banco de dados PostgreSQL. Não foi possível conectar a jdbc:postgresql://localhost:5432/tuffydb como usuário tuffer: Connection to localhost:5432 refused" (a resposta do driver, em inglês), o arquivo de configurações e uma dica para usar o arquivo do usuário](../assets/tutorials/mln-pt/light/03-no-database.png#only-light)
+![Depois de Inferir sem servidor de banco de dados: "MLN: sem banco de dados. Inferir executa o Tuffy, que precisa de um servidor de banco de dados PostgreSQL. Não foi possível conectar a jdbc:postgresql://localhost:5432/tuffydb como usuário tuffer: Connection to localhost:5432 refused" (a resposta do driver, em inglês), o arquivo de configurações e uma dica para usar o arquivo do usuário](../assets/tutorials/mln-pt/dark/03-no-database.png#only-dark)
 
 Prepare um servidor no seu próprio computador, só para o Tuffy. Estes comandos foram testados no macOS com o
 [Homebrew](https://brew.sh) e o PostgreSQL 17; no Linux, instale o PostgreSQL da sua distribuição e rode os
@@ -158,18 +160,18 @@ LC_ALL=en_US.UTF-8 pg_ctl -D ~/tuffy-db -l ~/tuffy-db/server.log start
 
 ## 4. Inferência
 
-Deixe **Inference Type** em **Dual** e clique em **Infer**. O Tuffy roda duas vezes, e a aba **Inference** mostra
-as duas respostas:
+Deixe **Tipo de inferência** (*Inference type*) em **Dual** e clique em **Inferir**. O Tuffy roda duas vezes, e a
+aba **Inferência** mostra as duas respostas:
 
 - **MAP Inference**: o *mundo mais provável*, os átomos verdadeiros da atribuição que satisfaz mais peso de
   fórmulas. Aqui: Anna, Bob, Edward e Frank fumam.
 - **Marginal**: para cada pessoa em questão, a probabilidade de que fume, estimada por amostras (o MC-SAT do
   Tuffy, 20 amostras por padrão).
 
-![Depois de Infer com um servidor: a aba Inference mostra MAP Inference com Smokes de Anna, Bob, Edward e Frank, e Marginal com uma estimativa para Frank e uma para Bob](../assets/tutorials/mln-pt/light/04-infer.png#only-light)
-![Depois de Infer com um servidor: a aba Inference mostra MAP Inference com Smokes de Anna, Bob, Edward e Frank, e Marginal com uma estimativa para Frank e uma para Bob](../assets/tutorials/mln-pt/dark/04-infer.png#only-dark)
+![Depois de Inferir com um servidor: a aba Inferência mostra MAP Inference com Smokes de Anna, Bob, Edward e Frank, e Marginal com uma estimativa para Frank e uma para Bob](../assets/tutorials/mln-pt/light/04-infer.png#only-light)
+![Depois de Inferir com um servidor: a aba Inferência mostra MAP Inference com Smokes de Anna, Bob, Edward e Frank, e Marginal com uma estimativa para Frank e uma para Bob](../assets/tutorials/mln-pt/dark/04-infer.png#only-dark)
 
-Clique em **Infer** de novo e as marginais mudam: o Tuffy sorteia amostras, sem semente fixa. Gary e Helen não
+Clique em **Inferir** de novo e as marginais mudam: o Tuffy sorteia amostras, sem semente fixa. Gary e Helen não
 aparecem: o Tuffy só trabalha com átomos que alguma fórmula poderia tornar verdadeiros e, sem fumantes entre os
 amigos deles, deixa os dois como não fumantes ([#663](https://github.com/UnBBayes/unbbayes/issues/663)).
 
@@ -180,9 +182,9 @@ Este exemplo é pequeno o bastante para o cálculo exato: com Anna e Edward fuma
 peso de cada mundo é *e* elevado à soma dos pesos das fórmulas que ele satisfaz, e uma probabilidade é o peso dos
 mundos em que algo vale dividido pelo peso de todos os mundos. O teste desta página faz essa soma.
 
-O mundo mais provável, e quantas de dez execuções gravadas do **Infer** concordam com ele:
+O mundo mais provável, e quantas de dez execuções gravadas do **Inferir** concordam com ele:
 
-| Pessoa | Mundo mais provável | Execuções do Infer que concordam (de 10) |
+| Pessoa | Mundo mais provável | Execuções que concordam (de 10) |
 |---|---|---|
 | Anna | fuma (evidência) | 10 |
 | Bob | fuma | 9 |
@@ -213,12 +215,10 @@ também tenha câncer, então fumar custa peso.
   mudam a cada execução e ficam longe das exatas mesmo com muitas amostras; a resposta MAP esquece Bob em cerca de
   uma execução em oito; pessoas que nenhuma fórmula toca não aparecem.
 - [#654](https://github.com/UnBBayes/unbbayes/issues/654): se o Tuffy falhar (por exemplo, uma fórmula que usa
-  um predicado não declarado), o UnBBayes fecha. Salve seus outros trabalhos antes de **Infer**.
+  um predicado não declarado), o UnBBayes fecha. Salve seus outros trabalhos antes de **Inferir**.
 - [#509](https://github.com/UnBBayes/unbbayes/issues/509): se o UnBBayes não for aberto a partir da pasta dele,
   **Ferramentas > MLN** mostra antes *MLN Plugin Directory not found! Can't find parameters.txt file.* Clique em
-  **OK**: a janela abre mesmo assim, mas a aba **Parameters** fica vazia.
-- [#512](https://github.com/UnBBayes/unbbayes/issues/512): a janela está em inglês em qualquer idioma, com erros
-  (*Evidency*) e nomes pouco claros (as abas **tree** e **tree2**; só **tree2** lista algo).
+  **OK**: a janela abre mesmo assim, mas a aba **Parâmetros** fica vazia.
 - [#318](https://github.com/UnBBayes/unbbayes/issues/318): versões antigas do plug-in traziam
   `configuration.properties` com uma senha de banco de dados; guarde a sua em `~/.unbbayes/mln.properties`.
 

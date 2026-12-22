@@ -9,6 +9,9 @@ public class NeuralNetworkResource extends ListResourceBundle{
   }
 
   static final Object[][] contents = {
+		// Window titles and status texts that used to be hard-coded (#517)
+		{"windowTitle","Neural Network"},
+
     // NeuralNetworkMain e NeuralNetworkController
     {"openFile2","Open file"},
     {"txtFiles","Txt Files"},
@@ -35,7 +38,7 @@ public class NeuralNetworkResource extends ListResourceBundle{
     {"helpTopicsMenu","Help Topics"},
     {"advancedOptionsMenu","Advanced Options..."},
     {"settingsPanel","Settings"},
-    {"chartPanel","Trainning Chart"},
+    {"chartPanel","Training Chart"},
     {"inferencePanel","Inference"},
     {"exception","Exception"},
     {"openFileSuccess","File opened successfully"},

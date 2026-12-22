@@ -6,8 +6,8 @@
 	<name>Protégé Based Ontology Editor</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.2.13-SNAPSHOT</version>
-	<url>https://unbbayes.github.io/unbbayes/</url>
+	<version>1.2.13</version>
+	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
 			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
@@ -22,64 +22,9 @@
 	<inceptionYear>2010</inceptionYear>
 	<mailingLists>
 		<mailingList>
-			<name> Announcements. All messages on this list are also sent to the
-				users list.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-announce
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-announce
-			</unsubscribe>
-			<post>unbbayes-announce@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-announce
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in developing
-				UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-developers
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-developers
-			</unsubscribe>
-			<post>unbbayes-developers@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-developers
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in translating
-				UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-translators
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-translators
-			</unsubscribe>
-			<post>unbbayes-translators@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-translators
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in discussing
-				about UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-users
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-users
-			</unsubscribe>
-			<post>unbbayes-users@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-users
-			</archive>
+			<name>GitHub Discussions (questions, ideas and announcements; replaces the SourceForge mailing lists)</name>
+			<post>https://github.com/UnBBayes/unbbayes/discussions</post>
+			<archive>https://github.com/UnBBayes/unbbayes/discussions</archive>
 		</mailingList>
 	</mailingLists>
 	<developers>
@@ -134,6 +79,10 @@
 		<url>http://www.unb.br</url>
 	</organization>
 	<properties>
+		<!-- The released core this PR-OWL 2 release is pinned to (versioning.md section 8, #1504), from Maven
+		     Central. A property, so set_versions.py, which moves every literal core version to the core's own
+		     SNAPSHOT, leaves the pin alone, and its sibling check does not read it as a stale version (#1643). -->
+		<unbbayes.core.release>4.49.0</unbbayes.core.release>
 		<!-- Felix 2.0 (embedded Protégé 4.1) needs these on Java 9+, as the core jar's manifest gives them to
 			users (Add-Opens, issue #585). Surefire passes argLine to the forked test JVM. -->
 		<argLine>--add-opens java.base/java.security=ALL-UNNAMED --add-opens java.base/java.net=ALL-UNNAMED</argLine>
@@ -179,13 +128,13 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes.prs.mebn</artifactId>
-				<version>1.20.20-SNAPSHOT</version>
+				<version>1.20.20</version>
 			</dependency>
 			
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.49.0-SNAPSHOT</version>
+				<version>${unbbayes.core.release}</version>
 				<scope>provided</scope>
 			</dependency>
 			
@@ -194,7 +143,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes.gui.mebn.ontology.protege.libs</artifactId>
-				<version>1.2.7-SNAPSHOT</version>
+				<version>1.2.7</version>
 				<type>pom</type>
 			</dependency>
 			
@@ -419,6 +368,8 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
+			<!-- test scope only, from the reactor's core: the 4.49.0 tests jar is not on Maven Central
+			     (it ships from 4.50.0, #1642). The release profile excludes exactly this artifact. -->
 			<version>4.49.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
@@ -494,4 +445,53 @@
 		<url>https://github.com/UnBBayes/unbbayes</url>
 		<tag>HEAD</tag>
 	</scm>
+	<!--
+		Release build (#1504, versioning.md section 8): the same rule as the core's release profile. A final
+		PR-OWL 2 (Protégé) release has no SNAPSHOT in its own version or in any dependency, so it is built on a released
+		core (4.49.0 from the step-1 tag of the three-step cut). Run: mvn -Prelease verify.
+	-->
+	<profiles>
+		<profile>
+			<id>release</id>
+			<properties>
+				<release.allowSnapshots>false</release.allowSnapshots>
+			</properties>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-enforcer-plugin</artifactId>
+						<version>3.7.0</version>
+						<executions>
+							<execution>
+								<id>released-dependencies-only</id>
+								<phase>validate</phase>
+								<goals>
+									<goal>enforce</goal>
+								</goals>
+								<configuration>
+									<skip>${release.allowSnapshots}</skip>
+									<rules>
+										<requireReleaseVersion>
+											<message>A final release cannot have a SNAPSHOT version (versioning.md section 8).</message>
+										</requireReleaseVersion>
+										<requireReleaseDeps>
+											<message>A final PR-OWL 2 (Protégé) release cannot depend on a SNAPSHOT, the core included (versioning.md section 8).</message>
+											<onlyWhenRelease>false</onlyWhenRelease>
+											<!-- the one exception (Uber TL ruling, #1504/#1642): core's test helpers (TutorialPage) at
+											     test scope, which consumers never see; the core's tests jar is not on Maven Central; any version (*, #2050), since set_versions.py moves the core SNAPSHOT -->
+											<excludes>
+												<exclude>org.unbbayes:unbbayes:*:test-jar:test</exclude>
+											</excludes>
+										</requireReleaseDeps>
+									</rules>
+									<fail>true</fail>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 </project>

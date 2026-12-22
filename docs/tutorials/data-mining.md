@@ -33,6 +33,13 @@ UnBMiner is a plug-in, and it needs the Learning plug-in. From the
 `plugins/` folder of your UnBBayes folder. Start UnBBayes again (`unbbayes.sh`, or `unbbayes.bat` on
 Windows): the **Tools** menu now has **Data Mining Project**.
 
+### Find the plug-in
+
+Open the **Tools** menu: **Data Mining Project** has its own icon, a database with a magnifying glass, next to the Learning plug-in's items. Since the data-mining plug-in 1.3.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
+
+![The Tools menu with Data Mining Project and its icon](../assets/tutorials/data-mining/light/00-menu.png#only-light)
+![The Tools menu with Data Mining Project and its icon](../assets/tutorials/data-mining/dark/00-menu.png#only-dark)
+
 ## The data
 
 The plug-in folder has the example `examples/weather.nominal.arff`
@@ -129,6 +136,32 @@ On the right of the **Inference** tab, UnBMiner shows the branches of the select
 To keep the tree, choose **File > Save Model ...**: it saves an `.id3` file that **File > Open Model ...**
 reads back.
 
+## 4. Train a neural network on the same days
+
+UnBMiner can also learn a *neural network* from the same file. Its training chart shows how the network's
+error falls as it learns.
+
+1. In the UnBMiner window, choose **Select Program > Neural Network**. The **Backpropagation Neural Network**
+   window opens.
+2. Click its first toolbar button (*Open file*), open `weather.nominal.arff` again, and click **OK** in the dialog
+   of attribute types. The **Settings** tab shows the class, **play**, its values and the other attributes,
+   with the learning rate, the momentum and the activation function on the left. Keep the defaults.
+
+![The Backpropagation Neural Network window, Settings tab: Learning Rate 0.3, Momentum 0.2, Activation Function Sigmoid; Class = play with yes and no; the attributes outlook, temperature, humidity and windy](../assets/tutorials/data-mining/light/06-nn-settings.png#only-light)
+![The Backpropagation Neural Network window, Settings tab: Learning Rate 0.3, Momentum 0.2, Activation Function Sigmoid; Class = play with yes and no; the attributes outlook, temperature, humidity and windy](../assets/tutorials/data-mining/dark/06-nn-settings.png#only-dark)
+
+3. Click the second toolbar button (*Learn data*). UnBMiner trains the network and opens the **Training Chart**
+   tab: the mean squared error of each *epoch* (one pass over the 14 days). The error starts near 0.25 and
+   falls close to 0 within the first hundred epochs; training stops after 400 epochs, the default training time
+   (**Options > Advanced Options...**). The starting weights are random, so your curve differs a little.
+
+![The Training Chart tab: Mean Square Error X Epoch, a curve falling from about 0.25 to nearly 0, over 400 epochs](../assets/tutorials/data-mining/light/07-nn-chart.png#only-light)
+![The Training Chart tab: Mean Square Error X Epoch, a curve falling from about 0.25 to nearly 0, over 400 epochs](../assets/tutorials/data-mining/dark/07-nn-chart.png#only-dark)
+
+The chart is UnBMiner's own and follows the light or dark theme (since the data-mining plug-in 1.3.0; it used
+to be a white PtPlot chart in both themes). Its buttons fit the axes to the points, reset them, toggle the grid
+and print the chart. The **Inference** tab then classifies a new day with the trained network.
+
 ## The other UnBMiner tools
 
 The **Select Program** menu has more tools. They used to have a JavaHelp help of their own, which was removed
@@ -152,10 +185,6 @@ site. In short:
   wrong: the Laplace correction is added once per value instead of once per attribute, so P(class) and
   P(attribute | class) don't add up to 1 (P(play = yes) is 0.625 and P(play = no) 0.333 on this data). Its
   classifications are skewed accordingly.
-- [#517](https://github.com/UnBBayes/unbbayes/issues/517): UnBMiner's texts are half translated: the
-  preprocessor is called *Instances InitializePreprocessors*, some tools are always in English (C4.5,
-  Bayesian Learning, the neural networks, the *Id3 Decision Tree* window title, the *root* of the tree) and
-  *Discretizar* is always in Portuguese.
 - [#519](https://github.com/UnBBayes/unbbayes/issues/519): the **Attribute Type Chooser** is too narrow: it
   cuts its labels and types (*nomi...*) and hides the last column; scroll it.
 - [#523](https://github.com/UnBBayes/unbbayes/issues/523): the **Help** buttons open the algorithms reference,

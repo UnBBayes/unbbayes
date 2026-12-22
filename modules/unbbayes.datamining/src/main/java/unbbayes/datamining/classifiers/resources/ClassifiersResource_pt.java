@@ -23,7 +23,10 @@ public class ClassifiersResource_pt extends ListResourceBundle implements Serial
 
 	/** The resources */
 	static final Object[][] contents =
-	{	// Naive Bayes
+	{
+		// Top node of the ID3 and C4.5 trees (#517)
+		{"treeRoot","Raiz"},
+	// Naive Bayes
 		{"nullPrediction","Distribuição null"},
 		{"exception1","Não é aceito classe numérica!"},
 		{"attribute","Atributo"},

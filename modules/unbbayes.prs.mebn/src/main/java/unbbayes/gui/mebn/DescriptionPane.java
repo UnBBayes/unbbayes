@@ -1,7 +1,6 @@
 package unbbayes.gui.mebn;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.util.ResourceBundle;
@@ -81,10 +80,9 @@ public class DescriptionPane extends JPanel{
 
 		toolBar = new JToolBar(); 
 		toolBar.setFloatable(false); 
-		toolBar.setBackground(Color.white); 
+		// no fixed colours in this pane: it follows the light and dark themes (#573)
 
 		JLabel labelDescription = new JLabel(" " + resource.getString("descriptionLabel")); 
-		labelDescription.setBackground(Color.WHITE); 
 		toolBar.add(labelDescription); 
 		
 		add(scrollPane, BorderLayout.CENTER);
@@ -103,11 +101,9 @@ public class DescriptionPane extends JPanel{
 		}
 		JButton btn = new JButton(icon); 
 
-		btn.setBackground(Color.WHITE); 
 		btn.setSize(20, 20); 
 
 		JLabel labelDescription = new JLabel(" " + resource.getString("descriptionLabel")); 
-		labelDescription.setBackground(Color.WHITE); 
 		
 		toolBar.removeAll(); 
 		toolBar.add(btn); 

@@ -152,8 +152,10 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `undo`, `redo` | — | The session's undo history (in the editor, the editor's). | — |
 | `batch` | `actions`, `name` | Runs several actions as one undo step; if one fails, nothing changes. | yes |
 
-**Names.** Network and node names use letters, digits and `_`, starting with a letter (at most
-64 characters), so every file format can save them; readable text goes in the description. State
+**Names.** Node names use letters, digits and `_`, starting with a letter (at most 64
+characters), so every file format can save them; readable text goes in the description. A network's
+name (`new_network`, `create_network`, `rename_network`) is any text of 1 to 100 characters, trimmed,
+without control characters: "Sem título" is fine, and the `.net` and XMLBIF writers escape it (#1296). State
 names are any text up to 64 characters without double quotes.
 
 **Tables.** A table has one row per combination of the parents' states. `get_cpt` lists the
@@ -194,8 +196,14 @@ no longer reported or saved (undoing the change brings it back).
 example `asia.net.provenance.json`), keyed by node name and by the parents' states; the network
 file itself does not change, so other tools read it as before. `open_network` reads the side file
 when it is there and reports parts that no longer fit as warnings with the code `provenance`. A
-save without any provenance removes an earlier side file, which would describe old numbers. The
-editor does not read or write the side file yet.
+save without any provenance, and without a table still at its default, removes an earlier side
+file, which would describe old numbers. The side file also lists the tables nobody has set yet
+(`defaultTables`), because the `.net` format cannot: after `open_network`, those nodes are still
+reported as defaults, as long as their numbers are still the uniform ones the file was saved with
+(#1522). So `save_network` now writes a side file next to every network that still has a default table, even one
+with no provenance at all, and its `provenanceFile` result is that file (the field names the file written, not
+a promise that provenance is in it). A save with every table set removes the side file again. The editor does not
+read or write the side file yet.
 
 The side file also keeps each table's numbers. If another program (the editor, Hugin, a text
 editor) changed a row since the save, `open_network` drops that row's source and says so, since a
@@ -222,15 +230,52 @@ node's parents); weights above 1 are divided by their sum.
 `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`,
 `unsupported_node`, `invalid_table`, `invalid_evidence`, `impossible_evidence`,
 `compile_failed`, `too_large`, `io_error`, `unsupported_format`, `path_not_allowed`,
-`nothing_to_undo`, `internal`. Clients branch on the code, never on the message.
+`nothing_to_undo`, `timeout`, `busy`, `unknown_data`, `internal`. Clients branch on the code,
+never on the message.
+
+## Learning from data
+
+`load_data`, `learn_network` and `fit_cpts` (#1088; design: [mcp-learning.md](../design/mcp-learning.md))
+learn from data through a `DataLearner`, which the core does not have: the Learning plug-in provides
+one and names it in `META-INF/services/unbbayes.actions.DataLearner`. `ActionRegistry.standard()`
+registers the three actions only when `LearningActions.findLearner()` finds a learner on the class
+path, so without the Learning jar they are simply absent. A program with its own learner registers
+`LearningActions.all(learner)` itself.
+
+| Action | Arguments | Does | Undo |
+|---|---|---|---|
+| `load_data` | `columns` and `rows`, or `path`; `missing`, `name` | Keeps a data set in the session: column names and one row of values per case (text; numbers are read as text), inline or from a file in the allowed folders (#1089): a `.csv` file with a header row, or the learning text format (a line of names, then one case per line, separated by tabs or spaces, `%` starts a comment). `null`, `""`, `"?"` and every value in `missing` are missing values. Returns each column's states and missing count. A data set of the same name is replaced; the network is not touched. | read-only |
+| `learn_network` | `data`, `algorithm`, `required_arcs`, `forbidden_arcs`, `order`, `name` | Learns a structure and every table from a data set and opens it in place of the network, as `open_network` does. `required_arcs` and `forbidden_arcs` are `[from, to]` pairs; `order` lists variables causes first. Tables are recorded as `source: data`. | — |
+| `fit_cpts` | `data`, `prior_weight`, `reference` | Learns the tables of the network open now, keeping its structure: every chance node with a column of its name, with EM for missing values. `prior_weight` keeps the current tables as a prior worth that many cases per row. Records `source: data`. | one step |
+
+`data` names a data set; without it the last one loaded is used (`unknown_data` when there is
+none). Data sets belong to the session, not to the network: opening another network keeps them,
+and undo does not touch them. `session.setMaxDataRows` and `setMaxDataVariables` (100,000 and 200 by
+default) limit each one, and `setMaxDataCells` (20 million by default) all of them together; `load_data` refuses more with `too_large`, and an error names a row by its
+number, never by its values. A file goes through the same `path_not_allowed` check as `open_network`,
+must be UTF-8, and may have at most `setMaxDataFileBytes` (64 MiB by default); its size and rows are
+checked while it is read, and a malformed file fails with `invalid_arguments` naming the line.
+
+**Time limit.** `learn_network` and `fit_cpts` run the learner on a daemon thread for at most
+`session.setLearnTimeoutSeconds` (120 by default). Past it the call fails with `timeout`, the
+learner is asked to stop (a flag and an interrupt), and the session is as it was before the call.
+Until the stopped learner has ended, the next learning call fails with `busy`; every other action
+keeps working. The learner works on a copy of the network, so an abandoned one never changes the
+session.
+
+With the Learning plug-in, the searches are GES (the default, run as GES_DAG so every edge is
+oriented), `HillClimbing`, `Tabu`, `MMHC` and `K2`, all scored with BIC on the rows without
+missing values; tables come from every row with add-one smoothing (one case per cell), and EM where
+values are missing.
 
 ## Not yet
 
 - Decision and utility nodes in `create_network` (the other actions edit them since #908).
-- Learning from data, sensitivity, value of information, most probable explanation (plan
-  section 5.2) — as plug-in actions registered with `ActionRegistry.register`.
+- Sensitivity, value of information, most probable explanation (plan section 5.2) — as plug-in
+  actions registered with `ActionRegistry.register`.
 - MEBN (decision 6: later).
 - Time limits: the core runs actions synchronously; a server wraps them with its own timeout.
+  The learning actions are the exception: they have their own limit (above).
 
 ## Tests
 

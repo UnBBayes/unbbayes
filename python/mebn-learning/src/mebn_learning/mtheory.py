@@ -1,0 +1,92 @@
+"""Export a learned theory as an MTheory and query it, through UnBBayes (#1756, slice 6).
+
+The Java side is the internal module ``modules/unbbayes.learning.mebn`` (class ``unbbayes.learning.mebn.Main``); this file only builds
+its command line and runs it, so the learner stays pure Python. The Java class path comes from ``--classpath`` or the environment
+variable ``MEBN_LEARNING_CLASSPATH`` (the module's classes and the UnBBayes core with its dependencies); without either, the release's
+bridge jar that ``mebn-learning setup-java`` stored in the user cache (bridge.py).
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from mebn_learning import bridge
+
+MAIN_CLASS = "unbbayes.learning.mebn.Main"
+CLASSPATH_ENV = "MEBN_LEARNING_CLASSPATH"
+
+
+class JavaSideError(RuntimeError):
+    """Java or the class path is missing, or the Java command failed; the message says what to do."""
+
+
+def java_command(
+    args: list[str],
+    classpath: str | None = None,
+    java: str | None = None,
+    main_class: str = MAIN_CLASS,
+    jvm_options: tuple[str, ...] = (),
+) -> list[str]:
+    """``java -Djava.awt.headless=true [JVM_OPTIONS] -cp CLASSPATH unbbayes.learning.mebn.Main ARGS...``.
+
+    The class path is ``--classpath``, else ``$MEBN_LEARNING_CLASSPATH``, else the release's bridge jar in the cache (``mebn-learning
+    setup-java`` puts it there, #2100). A bridge jar given as the class path (or found in the cache) also gets its "home" folder.
+    """
+    cp = classpath or os.environ.get(CLASSPATH_ENV)
+    jvm: list[str] = []
+    if cp and cp.endswith(".jar") and Path(cp).name.startswith("mebn-learning-bridge-") and Path(cp).is_file():
+        cp, jvm = bridge.classpath_for(Path(cp))
+    if not cp:
+        try:
+            jar = bridge.cached_jar()
+        except bridge.BridgeError:
+            jar = None
+        if jar is not None and jar.is_file():
+            cp, jvm = bridge.classpath_for(jar)
+    if not cp:
+        raise JavaSideError(
+            "the Java side is not set up: run 'mebn-learning setup-java' (downloads the release's bridge jar once, no Maven), "
+            f"or pass --classpath / set {CLASSPATH_ENV} to the classes of modules/unbbayes.learning.mebn and the UnBBayes core "
+            "with its dependencies (the developer route, see docs/export-mtheory.md)"
+        )
+    exe = java or shutil.which("java")
+    if not exe:
+        raise JavaSideError(
+            "no 'java' on the PATH: install a JDK (21 builds it; the code targets Java 8) or pass --java"
+        )
+    return [exe, "-Djava.awt.headless=true", *jvm_options, *jvm, "-cp", cp, main_class, *args]
+
+
+def run_java(args: list[str], classpath: str | None = None, java: str | None = None) -> int:
+    """Runs the Java command; its stdout and stderr pass through; returns its exit code (0 done, 1 failed, 2 usage)."""
+    cmd = java_command(args, classpath, java)
+    done = subprocess.run(cmd, stdout=sys.stdout, stderr=sys.stderr, check=False)
+    return done.returncode
+
+
+def export_args(theory: Path, out: Path, name: str | None, report: Path | None, gate_as: str | None) -> list[str]:
+    args = ["export", str(theory), str(out)]
+    if name:
+        args += ["--name", name]
+    if report:
+        args += ["--report", str(report)]
+    if gate_as:
+        args += ["--gate-as", gate_as]
+    return args
+
+
+def query_args(
+    model: Path, findings: Path, nodes: list[str], entities: list[str], out: Path, observe: list[str] | None
+) -> list[str]:
+    if not nodes or len(nodes) != len(entities):
+        raise ValueError("give one --entity for every --node (at least one pair)")
+    args = ["query", str(model), str(findings)]
+    for node, entity in zip(nodes, entities, strict=True):
+        args += ["--node", node, "--entity", entity]
+    if observe:
+        args += ["--observe", ",".join(observe)]
+    return [*args, "--out", str(out)]

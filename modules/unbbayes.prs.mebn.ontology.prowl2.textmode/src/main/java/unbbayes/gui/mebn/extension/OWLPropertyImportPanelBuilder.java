@@ -65,6 +65,11 @@ import unbbayes.util.ResourceController;
  */
 public class OWLPropertyImportPanelBuilder extends JPanel implements IMEBNEditionPanelBuilder {
 
+	// before any Protege 3 class runs SystemUtilities' initializer: no warning for its Plastic look and feel (#2179)
+	static {
+		unbbayes.prs.mebn.prowl2.Protege3Logging.install();
+	}
+
 	private static final long serialVersionUID = 8944721051324996681L;
 
 	private String owlPropertyCardLayoutID = "PROWL2Properties";
@@ -98,7 +103,7 @@ public class OWLPropertyImportPanelBuilder extends JPanel implements IMEBNEditio
 		public ImageIcon getResidentNodeIcon() {
 			if (residentNodeIcon == null) {
 				try {
-					residentNodeIcon = new ImageIcon(getClass().getClassLoader().getResource("object_properties.png"));
+					residentNodeIcon = Prowl2Icons.objectProperty(); // SVG, bitmap fallback (#1805)
 				} catch (Throwable t) {
 					Debug.println(this.getClass(), t.getMessage(), t);
 					return super.getResidentNodeIcon();

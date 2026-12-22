@@ -1,9 +1,10 @@
 <?xml version="1.0" ?>
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
 <!-- This is a plugin descriptor for general learning module -->
-<plugin id="unbbayes.learning" version="1.14.11">
+<plugin id="unbbayes.learning" version="1.15.0">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
+        <!-- core 4.38.64 or later draws the .svg icons below (UnBBayesFrame and CoreCPFPluginManager load them with SvgIcons.fromUrl; #1806) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.38.64" match="greater-or-equal"/>
     </requires>
     <runtime>
     	 <library type="resources" path="icons/" id="learningIcons">
@@ -11,7 +12,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.learning" path="unbbayes.learning-1.14.11-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.learning" path="unbbayes.learning-1.15.0-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
     </runtime>
@@ -21,7 +22,7 @@
         <!-- parameter id="name" value="Learning" / -->
         <parameter id="builder" value="unbbayes.learning.gui.extension.LearningModule" />
 		<parameter id="description" value="Bayesian Learning Module" />
-		<parameter id="icon" value="learn.gif" />
+		<parameter id="icon" value="learning.svg" />
 		<parameter id="category" value="tool" />
     </extension>
     
@@ -30,7 +31,7 @@
         <parameter id="name" value="TAN" />
         <parameter id="builder" value="unbbayes.learning.gui.extension.TANModule" />
 		<parameter id="description" value="TAN Learning Module" />
-		<parameter id="icon" value="tan.png" />
+		<parameter id="icon" value="tan.svg" />
 		<parameter id="category" value="tool" />
     </extension>
     
@@ -39,7 +40,7 @@
         <parameter id="name" value="BAN" />
         <parameter id="builder" value="unbbayes.learning.gui.extension.BANModule" />
 		<parameter id="description" value="BAN Learning Module" />
-		<parameter id="icon" value="ban.png" />
+		<parameter id="icon" value="ban.svg" />
 		<parameter id="category" value="tool" />
     </extension>
     
@@ -48,7 +49,7 @@
         <parameter id="name" value="Virtual Evidence Learning" />
         <parameter id="builder" value="unbbayes.learning.gui.extension.virtualevidence.LikelihoodParameterLearningModule" />
 		<parameter id="description" value="Parameter learning of Naive Bayes model with virtual likelihood evidence" />
-		<parameter id="icon" value="virtual.gif" />
+		<parameter id="icon" value="virtual-evidence.svg" />
 		<parameter id="category" value="tool" />
     </extension>
 </plugin>

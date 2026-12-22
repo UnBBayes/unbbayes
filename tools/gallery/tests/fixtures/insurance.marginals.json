@@ -1,0 +1,299 @@
+{
+ "model": "insurance",
+ "pgmpy_version": "1.1.2",
+ "queries": [
+  {
+   "evidence": {},
+   "marginals": {
+    "Accident": {
+     "Mild": 0.0885096946213509,
+     "Moderate": 0.08032951971554375,
+     "None": 0.7158958152932029,
+     "Severe": 0.11526497036990249
+    },
+    "Age": {
+     "Adolescent": 0.2,
+     "Adult": 0.6,
+     "Senior": 0.2
+    },
+    "Airbag": {
+     "False": 0.5674815,
+     "True": 0.4325185
+    },
+    "AntiTheft": {
+     "False": 0.5810574266,
+     "True": 0.4189425734
+    },
+    "Antilock": {
+     "False": 0.79917181,
+     "True": 0.20082819000000002
+    },
+    "CarValue": {
+     "FiftyThou": 0.09481740019999998,
+     "FiveThou": 0.42575615971799996,
+     "Million": 0.0034099991999999996,
+     "TenThou": 0.23343741828799996,
+     "TwentyThou": 0.242579022594
+    },
+    "Cushioning": {
+     "Excellent": 0.161330405,
+     "Fair": 0.255445675,
+     "Good": 0.254586965,
+     "Poor": 0.32863695499999995
+    },
+    "DrivHist": {
+     "Many": 0.30408348656100004,
+     "One": 0.1191029949492,
+     "Zero": 0.5768135184898
+    },
+    "DrivQuality": {
+     "Excellent": 0.18517880387600003,
+     "Normal": 0.44337310079200004,
+     "Poor": 0.371448095332
+    },
+    "DrivingSkill": {
+     "Expert": 0.11340000360000002,
+     "Normal": 0.5617000018,
+     "SubStandard": 0.3248999946
+    },
+    "GoodStudent": {
+     "False": 0.9561999999999999,
+     "True": 0.043800000000000006
+    },
+    "HomeBase": {
+     "City": 0.38386543885,
+     "Rural": 0.11148155950000002,
+     "Secure": 0.26176254605,
+     "Suburb": 0.2428904556
+    },
+    "ILiCost": {
+     "HundredThou": 0.009325872323355081,
+     "Million": 0.006217277718801596,
+     "TenThou": 0.015631305697999545,
+     "Thousand": 0.9688255442598438
+    },
+    "MakeModel": {
+     "Economy": 0.3765999999999999,
+     "FamilySedan": 0.38189999999999996,
+     "Luxury": 0.09849999999999999,
+     "SportsCar": 0.141,
+     "SuperLuxury": 0.0019999999999999996
+    },
+    "MedCost": {
+     "HundredThou": 0.0227990391162369,
+     "Million": 0.016487079998552725,
+     "TenThou": 0.03263379809400346,
+     "Thousand": 0.9280800827912069
+    },
+    "Mileage": {
+     "Domino": 0.1,
+     "FiftyThou": 0.4,
+     "FiveThou": 0.1,
+     "TwentyThou": 0.4
+    },
+    "OtherCar": {
+     "False": 0.30350000000000005,
+     "True": 0.6965
+    },
+    "OtherCarCost": {
+     "HundredThou": 0.06783476259092376,
+     "Million": 1.0880798241549116e-05,
+     "TenThou": 0.07096778826448533,
+     "Thousand": 0.8611865683463493
+    },
+    "PropCost": {
+     "HundredThou": 0.10507029427017874,
+     "Million": 0.016796520050934155,
+     "TenThou": 0.31518759478276687,
+     "Thousand": 0.5629455908961202
+    },
+    "RiskAversion": {
+     "Adventurous": 0.2592,
+     "Cautious": 0.2446,
+     "Normal": 0.4812,
+     "Psychopath": 0.015000000000000001
+    },
+    "RuggedAuto": {
+     "EggShell": 0.49236050000000003,
+     "Football": 0.34992150000000005,
+     "Tank": 0.15771800000000002
+    },
+    "SeniorTrain": {
+     "False": 0.8829999820000001,
+     "True": 0.117000018
+    },
+    "SocioEcon": {
+     "Middle": 0.36,
+     "Prole": 0.42000000000000004,
+     "UpperMiddle": 0.21,
+     "Wealthy": 0.01
+    },
+    "Theft": {
+     "False": 0.9987661108274539,
+     "True": 0.0012338891725460226
+    },
+    "ThisCarCost": {
+     "HundredThou": 0.05007102234195984,
+     "Million": 0.00047821489466671243,
+     "TenThou": 0.1260704381831282,
+     "Thousand": 0.8233803245802451
+    },
+    "ThisCarDam": {
+     "Mild": 0.08031996034589234,
+     "Moderate": 0.06381248409894495,
+     "None": 0.7336468348694263,
+     "Severe": 0.12222072068573639
+    },
+    "VehicleYear": {
+     "Current": 0.34800000000000003,
+     "Older": 0.652
+    }
+   }
+  },
+  {
+   "evidence": {
+    "Accident": "Severe",
+    "Age": "Adolescent"
+   },
+   "marginals": {
+    "Airbag": {
+     "False": 0.6361603157213255,
+     "True": 0.3638396842786745
+    },
+    "AntiTheft": {
+     "False": 0.7846900930838432,
+     "True": 0.21530990691615676
+    },
+    "Antilock": {
+     "False": 0.9028507941406791,
+     "True": 0.0971492058593209
+    },
+    "CarValue": {
+     "FiftyThou": 0.048040134895953976,
+     "FiveThou": 0.5242255545945854,
+     "Million": 0.0023582536307761312,
+     "TenThou": 0.2263938655155176,
+     "TwentyThou": 0.19898219136316686
+    },
+    "Cushioning": {
+     "Excellent": 0.14281328091942205,
+     "Fair": 0.26769307220360883,
+     "Good": 0.2474077826961597,
+     "Poor": 0.34208586418080944
+    },
+    "DrivHist": {
+     "Many": 0.7774882777311076,
+     "One": 0.11925731984622728,
+     "Zero": 0.1032544024226651
+    },
+    "DrivQuality": {
+     "Excellent": 0.001764649918856504,
+     "Normal": 0.009145321178136934,
+     "Poor": 0.9890900289030066
+    },
+    "DrivingSkill": {
+     "Expert": 0.00163913736939721,
+     "Normal": 0.13110193352444732,
+     "SubStandard": 0.8672589291061555
+    },
+    "GoodStudent": {
+     "False": 0.8017993703473902,
+     "True": 0.19820062965260968
+    },
+    "HomeBase": {
+     "City": 0.443221580072,
+     "Rural": 0.1240206501588754,
+     "Secure": 0.15178474337270917,
+     "Suburb": 0.28097302639641547
+    },
+    "ILiCost": {
+     "HundredThou": 0.06,
+     "Million": 0.04,
+     "TenThou": 0.1,
+     "Thousand": 0.8
+    },
+    "MakeModel": {
+     "Economy": 0.4179983292759938,
+     "FamilySedan": 0.4069426101685481,
+     "Luxury": 0.05324242955013424,
+     "SportsCar": 0.12066502680341605,
+     "SuperLuxury": 0.0011516042019078885
+    },
+    "MedCost": {
+     "HundredThou": 0.12833207574000108,
+     "Million": 0.09908869069267857,
+     "TenThou": 0.17776731691127845,
+     "Thousand": 0.5948119166560419
+    },
+    "Mileage": {
+     "Domino": 0.15207674101251015,
+     "FiftyThou": 0.47486915731854534,
+     "FiveThou": 0.02894616716923565,
+     "TwentyThou": 0.34410793449970867
+    },
+    "OtherCar": {
+     "False": 0.31970511619189695,
+     "True": 0.6802948838081031
+    },
+    "OtherCarCost": {
+     "HundredThou": 0.4070029083424203,
+     "Million": 5.625237281942548e-05,
+     "TenThou": 0.45773132837966185,
+     "Thousand": 0.1352095109050986
+    },
+    "PropCost": {
+     "HundredThou": 0.5740078885187992,
+     "Million": 0.10293943077261344,
+     "TenThou": 0.3199020010595829,
+     "Thousand": 0.003150679649004386
+    },
+    "RiskAversion": {
+     "Adventurous": 0.5362046432418378,
+     "Cautious": 0.08800439333194521,
+     "Normal": 0.3500151377627992,
+     "Psychopath": 0.025775825663417774
+    },
+    "RuggedAuto": {
+     "EggShell": 0.5011218352616013,
+     "Football": 0.34200792662196117,
+     "Tank": 0.15687023811643744
+    },
+    "SeniorTrain": {
+     "False": 1.0,
+     "True": 0.0
+    },
+    "SocioEcon": {
+     "Middle": 0.40578666519173695,
+     "Prole": 0.4485968917794297,
+     "UpperMiddle": 0.13937030224786012,
+     "Wealthy": 0.00624614078097321
+    },
+    "Theft": {
+     "False": 0.9985789890528646,
+     "True": 0.0014210109471353737
+    },
+    "ThisCarCost": {
+     "HundredThou": 0.23207627737495898,
+     "Million": 0.002170185927697234,
+     "TenThou": 0.694711059582419,
+     "Thousand": 0.07104247711492498
+    },
+    "ThisCarDam": {
+     "Mild": 0.03172022363850019,
+     "Moderate": 0.03449721992805868,
+     "None": 0.007844355035583757,
+     "Severe": 0.9259382013978573
+    },
+    "VehicleYear": {
+     "Current": 0.2705633871719668,
+     "Older": 0.7294366128280332
+    }
+   }
+  }
+ ],
+ "reference": "reference marginals computed with pgmpy 1.1.2 (exact variable elimination) on the bnlearn BIF file",
+ "source": {
+  "sha256": "92bcecd1b85387726af564bf1b50cd400ddbbea1b017303cc54d4654e50a8971",
+  "url": "https://www.bnlearn.com/bnrepository/insurance/insurance.bif.gz"
+ }
+}

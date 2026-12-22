@@ -14,8 +14,7 @@ Sem o editor, em código Java (em inglês): [Approximate inference with the API]
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md): este tutorial usa a mesma rede e a mesma pergunta, a chance de
 câncer de pulmão depois de um raio X positivo (exatamente 48,87 %). Os nomes de menus e botões abaixo são os
-da interface em português; entre parênteses, os da interface em inglês. Os itens do menu **Amostragem**
-ainda aparecem em inglês ([#552](https://github.com/UnBBayes/unbbayes/issues/552)).
+da interface em português; entre parênteses, os da interface em inglês.
 
 <!-- tutorial-test: unbbayes.docs.ApproximateInferencePageTest -->
 <!-- The test redoes every step with the same seed as the screenshots, then reads the three tables and the
@@ -36,9 +35,10 @@ descompacte cada um na pasta `plugins/` da sua pasta do UnBBayes:
 - `unbbayes.simulation.likelihoodweighting.inference-<versão>-dist.zip`: ponderação pela verossimilhança.
 - `unbbayes.simulation.sampling.GibbsSampling-<versão>-dist.zip`: amostragem de Gibbs.
 
-Abra o UnBBayes de novo. Aparece um menu **Amostragem** (*Sampling*) com **Logic Sampling**, **Likelihood
-Weighting Sampling** e **Gibbs Sampling**, e a janela **Opções Globais** (*Global Option*) do editor de redes
-passa a listar **Likelihood** (*Likelihood weighting*) e **Gibbs** ao lado de **Árvore de Junção**
+Abra o UnBBayes de novo. Aparece um menu **Amostragem** (*Sampling*) com **Amostragem lógica** (*Logic
+Sampling*), **Ponderação pela verossimilhança** (*Likelihood Weighting Sampling*) e **Amostragem de Gibbs**
+(*Gibbs Sampling*), e a janela **Opções Globais** (*Global Option*) do editor de redes passa a listar
+**Ponderação pela verossimilhança** (*Likelihood weighting*) e **Gibbs** ao lado de **Árvore de Junção**
 (*Junction tree*).
 
 ## Números aleatórios e esta página
@@ -59,7 +59,7 @@ A amostragem lógica (também chamada amostragem direta ou de Monte Carlo) sorte
 os nós sem pais, pelas suas probabilidades, depois cada filho pela sua tabela, dados os estados que acabaram de
 sair para os pais. Cada caso é um paciente que a rede poderia produzir.
 
-1. Escolha **Amostragem > Logic Sampling** (*Sampling > Logic Sampling*).
+1. Escolha **Amostragem > Amostragem lógica** (*Sampling > Logic Sampling*).
 2. Na janela de arquivos, abra `asia.net` (na pasta `examples/bn/net/` da sua pasta do UnBBayes).
 3. A janela **Simulação Monte Carlo** (*Sampling / Simulation*) pede o **Número de casos** (*Sample size*).
    Digite `10000` e clique em **OK**.
@@ -68,8 +68,8 @@ sair para os pais. Cada caso é um paciente que a rede poderia produzir.
 ![A janela Simulação Monte Carlo: Número de casos 10000 e um botão OK](../assets/tutorials/approximate-inference-pt/dark/01-sample-size.png#only-dark)
 
 4. Na janela para salvar, dê o nome `samples.txt` e clique em **Salvar**. O UnBBayes diz
-   *Arquivo com amostragem dos estados salvo com sucesso*; clique em **OK** e feche a janela
-   **Simulação Monte Carlo**.
+   *Arquivo com amostragem dos estados salvo com sucesso*; clique em **OK**, e a janela **Simulação Monte
+   Carlo** se fecha.
 
 ![A mensagem: Arquivo com amostragem dos estados salvo com sucesso](../assets/tutorials/approximate-inference-pt/light/02-saved.png#only-light)
 ![A mensagem: Arquivo com amostragem dos estados salvo com sucesso](../assets/tutorials/approximate-inference-pt/dark/02-saved.png#only-dark)
@@ -103,8 +103,8 @@ probabilidade de 50 %); nas 200 execuções a maior diferença foi de 1,63 ponto
 erro umas três vezes menor.
 
 Um arquivo assim também é um conjunto de dados: você pode [aprender uma rede a partir dele](aprendizagem.md)
-e ver o quanto a rede aprendida se aproxima da *Asia*. **Likelihood Weighting Sampling** e **Gibbs Sampling**,
-no mesmo menu, gravam o mesmo tipo de arquivo com o seu próprio algoritmo.
+e ver o quanto a rede aprendida se aproxima da *Asia*. **Ponderação pela verossimilhança** e **Amostragem de
+Gibbs**, no mesmo menu, gravam o mesmo tipo de arquivo com o seu próprio algoritmo.
 
 A amostragem lógica também responde a uma pergunta com evidência, guardando só os casos que concordam com ela.
 Mas só 11 % dos casos têm `X = yes`, então 89 % do trabalho vai fora, e com uma evidência mais rara quase todo.
@@ -119,13 +119,13 @@ caso com `E = no` recebe 0,05. A estimativa de uma probabilidade é a parcela po
 
 1. Abra `asia.net` (**Arquivo > Abrir...**, *File > Open...*).
 2. Clique no botão **Opções Globais** (*Global Option*, a engrenagem na barra de ferramentas do editor). Na aba
-   **Algoritmo de Inferência** (*Inference Algorithm*), escolha **Likelihood** (*Likelihood weighting*).
-   Mantenha o tamanho da amostra, 100000, e clique em **Confirmar** (*Confirm*).
+   **Algoritmo de Inferência** (*Inference Algorithm*), escolha **Ponderação pela verossimilhança**
+   (*Likelihood weighting*). Mantenha o tamanho da amostra, 100000, e clique em **Confirmar** (*Confirm*).
 
-![A janela Opções Globais: Likelihood escolhido, tamanho da amostra 100000](../assets/tutorials/approximate-inference-pt/light/03-options-lw.png#only-light)
-![A janela Opções Globais: Likelihood escolhido, tamanho da amostra 100000](../assets/tutorials/approximate-inference-pt/dark/03-options-lw.png#only-dark)
+![A janela Opções Globais: Ponderação pela verossimilhança escolhida, tamanho da amostra 100000](../assets/tutorials/approximate-inference-pt/light/03-options-lw.png#only-light)
+![A janela Opções Globais: Ponderação pela verossimilhança escolhida, tamanho da amostra 100000](../assets/tutorials/approximate-inference-pt/dark/03-options-lw.png#only-dark)
 
-3. Clique em **Compilar árvore de junção** (*Compile Bayesian Network*). O UnBBayes sorteia 100.000 casos em
+3. Clique em **Compilar rede bayesiana** (*Compile Bayesian Network*). O UnBBayes sorteia 100.000 casos em
    vez de montar uma árvore de junção.
 4. Na árvore de evidências, sob **X**, dê um duplo clique em **yes** e clique em **Propagar as evidências**
    (*Propagate evidence*). O UnBBayes sorteia de novo, com a evidência.
@@ -182,7 +182,7 @@ Agora o UnBBayes evita a armadilha de três formas:
 ![A janela Opções Globais: Gibbs escolhido, tamanho da amostra 1000000, 4 cadeias](../assets/tutorials/approximate-inference-pt/light/05-options-gibbs.png#only-light)
 ![A janela Opções Globais: Gibbs escolhido, tamanho da amostra 1000000, 4 cadeias](../assets/tutorials/approximate-inference-pt/dark/05-options-gibbs.png#only-dark)
 
-3. Clique em **Compilar árvore de junção**, dê um duplo clique em **yes** sob **X** e clique em **Propagar as
+3. Clique em **Compilar rede bayesiana**, dê um duplo clique em **yes** sob **X** e clique em **Propagar as
    evidências**.
 
 ![Depois de X = yes e Propagar as evidências com Gibbs: L fica em yes com 48,7%](../assets/tutorials/approximate-inference-pt/light/06-gibbs.png#only-light)
@@ -224,9 +224,6 @@ diz isso.
 
 - [#551](https://github.com/UnBBayes/unbbayes/issues/551): a interface não tem opção de semente, então não dá
   para repetir uma execução.
-- [#552](https://github.com/UnBBayes/unbbayes/issues/552): em português os itens do menu **Amostragem** estão em
-  inglês e a ponderação pela verossimilhança aparece só como *Likelihood*; a ordem dos algoritmos em **Opções
-  Globais** muda de uma execução para outra; a janela **Simulação Monte Carlo** continua aberta depois de salvar.
 
 ## Próximos passos
 

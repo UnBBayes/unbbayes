@@ -39,6 +39,11 @@ exclude = [
   # mkdocs --strict at build time, and it is not published until GitHub Pages
   # is enabled for the repository.
   '^https://unbbayes\.github\.io/unbbayes',
+  # The same for the site's own domain since #1300. A page's canonical link names its live URL, which is 404 until
+  # the release that adds the page deploys, so a manual deploy's check reported every new page (#1929).
+  '^https://unbbayes\.org/unbbayes/',
+  # The web editor's own-computer address in the hosting pages: nothing listens there on a CI runner.
+  '^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?(/|$)',
   # Material's preconnect hints to Google Fonts: the bare hosts answer 404 by
   # design; they are not links a reader follows.
   '^https://fonts\.googleapis\.com/?$',
@@ -49,4 +54,19 @@ exclude = [
   # ACM Digital Library sits behind Cloudflare and answers 403 to automated
   # clients.
   '^https://dl\.acm\.org/',
+  # DOIs whose publisher answers 403 or 404 to automated clients after doi.org redirects (#817): ACM
+  # (dl.acm.org), Science, Oxford Academic for the Royal Statistical Society, PeerJ and Thieme. Listed one by
+  # one, so a new DOI from the same publishers is still checked. Nothing checks these automatically: each was
+  # checked by hand with Crossref on 2026-12-15 (#817; curl https://api.crossref.org/works/<doi> answers 200).
+  # Add a DOI here only after the same check.
+  '^https://(dx\.)?doi\.org/10\.1145/1102351\.1102407$',
+  '^https://(dx\.)?doi\.org/10\.1126/science\.1105809$',
+  '^https://(dx\.)?doi\.org/10\.1111/j\.2517-6161\.1988\.tb01721\.x$',
+  '^https://(dx\.)?doi\.org/10\.7717/peerj-cs\.77$',
+  '^https://(dx\.)?doi\.org/10\.1055/s-0038-1634867$',
+  # BayesiaLab's site answers 403 to automated clients; a browser opens the page (#817).
+  '^https?://(www\.)?bayesia\.com/',
+  # Archived SourceForge feature request 83 quotes GMU's retired DSpace address word for word; the
+  # archive keeps the original text, and the record is now https://hdl.handle.net/1920/455 (#817).
+  '^http://digilib\.gmu\.edu:8080/',
 ]

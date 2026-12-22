@@ -3,7 +3,8 @@
 <!-- This is the plugin descriptor for UnBBayes' datamining module (UnBMiner).-->
 <plugin id="unbbayes.datamining" version="1.2.9">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <!-- 4.38.64: the first core that draws a plug-in's .svg icon (#1810) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.38.64" match="greater-or-equal"/>
         <import plugin-id="unbbayes.learning"/>
     </requires>
     <runtime>
@@ -15,10 +16,10 @@
         <library id="unbbayes.datamining" path="unbbayes.datamining-1.2.9-SNAPSHOT.jar" type="code">
         	<export prefix="*"/>
         </library>
-        <library id="miglayout15-swing" path="lib/miglayout15-swing-1.0.jar" type="code">
+        <library id="miglayout-swing" path="lib/miglayout-swing-5.3.jar" type="code">
         	<export prefix="*"/>
         </library>
-        <library id="plot-1.0" path="lib/plot-1.0.jar" type="code">
+        <library id="miglayout-core" path="lib/miglayout-core-5.3.jar" type="code">
         	<export prefix="*"/>
         </library>
     </runtime>
@@ -27,7 +28,7 @@
         <parameter id="name" value="Data Mining Project" />
         <parameter id="builder" value="unbbayes.datamining.gui.extension.UnBMinerJPFModule" />
 		<parameter id="description" value="UnBBayes Dataminer - UnBMiner" />
-		<parameter id="icon" value="mining.png" />
+		<parameter id="icon" value="mining.svg" />
 		<parameter id="category" value="tool" />
     </extension>
 </plugin>

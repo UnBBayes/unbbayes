@@ -80,7 +80,6 @@ module artifacts from the local repository; the other artifacts were already the
 | unbbayes.simulation.montecarlo.sampling | yes | yes | 8 / 0 / 0 / 0 | tests write CSV files into the module folder |
 | unbbayes.plugins.examples.helloworld | no | yes | no tests | core 4.17.8 -> current; the plug-in template: `mvn package` builds its ZIP (#329) |
 | unbbayes.sample.helloworld | no | yes | no tests | pom repaired; artifactId now `unbbayes.sample.helloworld`; older copy of the template, see its README.txt (#329) |
-| unbbayes.server.springframework.boot | yes | yes | 3 / 3 / 0 / 0 | `testIndex` expects a literal `<html>`; two tests are "Not implemented yet" |
 | unbbayes.pomc/pomcPlugin | no | yes | no tests | `UMPSTProject` implements `Graph.getLabel`/`setLabel`; `Resources_pt.java` converted to UTF-8 (#155) |
 | unbbayes.learning.incrementalLearning | no | yes | 1 / 0 / 0 / 0 | |
 | unbbayes.datamining | no | yes | 11 / 1 / 0 / 0 | plot and miglayout jars from `lib/repository`; BOM removed from one source; `DiscretizationTest...Batch3aSampleNA` fails; tests write files into the module folder |
@@ -93,6 +92,7 @@ module artifacts from the local repository; the other artifacts were already the
 | MarkovEngine | no | yes | 108 / 10 / 2 / 0 (without `MarkovEngineBruteForceTest`) | `MarkovEngineBruteForceTest` waits for input in a dialog and hangs the run; 11 of the 12 failures are test resources that are not in the repository |
 | OptimizerUtils | no | yes | 27 / 5 / 5 / 0 | data/expectation mismatches, "Invalid number of samples: 30", two `OutOfMemoryError`s (default heap) |
 | unbbayes.prs.mebn.ssbn.noisymax | no | yes | no tests | |
+| unbbayes.learning.mebn | no | yes | 41 / 0 / 0 / 0 | internal, not shipped until 0.5.0 (#1756): the Java side of `python/mebn-learning`; new, written for this reactor |
 | unbbayes.prs.mebn.ssbn.ssmsbn | no | yes | no tests | |
 | unbbayes.prs.mebn.ontology.prowl2.textmode | no | yes | 43 / 0 / 4 / 0 | `SaveBNInPROWLSSBNTest` loads `http://www.pr-owl.org/pr-owl-ssbn.owl` from the network |
 | unbbayes.prs.mebn.simulation.sampling.GibbsSampling | no | yes | 1 / 0 / 1 / 0 | `2Groups.ubf` test resource rejected as "invalid pr-owl format" |

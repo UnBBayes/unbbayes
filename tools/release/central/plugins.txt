@@ -1,0 +1,16 @@
+# The plug-ins the Plug-ins team publishes to Maven Central (#2040, #1481, docs/design/maven-central.md item 5).
+#
+# One module folder per line, from the repository root. Each must:
+#   - pin a released core with the property unbbayes.core.release (it compiles against it, from Central);
+#   - have the `release` profile (as modules/unbbayes.metaphor/pom.xml): enforcer, sources, javadoc, signing,
+#     flatten and the Central publishing plug-in with autoPublish off;
+#   - depend only on artifacts that are on Central (the core, org.unbbayes.thirdparty, third-party releases),
+#     or on a plug-in listed above it, which is published first.
+# dry-run-plugins.sh builds and signs every bundle on this list with a throwaway key (CI: maven-central-dry-run.yml);
+# maven-central-plugins.yml publishes them, in this order, on a team tag plugins-v<core>-p<n>.
+# Add a plug-in here in the PR that gives it its release profile (one issue per plug-in, split from #1481).
+modules/unbbayes.metaphor
+modules/unbbayes.prs.bn.inference.extension.NoisyMax
+modules/unbbayes.prs.bn.incrementalJT
+modules/unbbayes.prs.msbn
+modules/unbbayes.prs.prm

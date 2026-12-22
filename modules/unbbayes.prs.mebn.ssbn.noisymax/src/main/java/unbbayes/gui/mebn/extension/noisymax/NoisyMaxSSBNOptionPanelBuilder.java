@@ -59,7 +59,7 @@ public class NoisyMaxSSBNOptionPanelBuilder extends JPanel implements ISSBNOptio
 			Logger.getLogger(getClass()).warn("SSBN generator was null while attempting to initialize option panel");
 			textField = new JTextField(""+NoisyMaxCPTConverter.DEFAULT_PROBABILITY_ERROR_MARGIN, 30);
 		}
-		textField.setBackground(Color.WHITE);
+		// the theme's text-field colours: white with the dark theme's light text was unreadable (#573)
 		
 		
 		this.setSize(100, 50);

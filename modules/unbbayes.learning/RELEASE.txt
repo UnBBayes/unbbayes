@@ -1,3 +1,50 @@
+UNBBAYES PLUGIN - LEARNING VERSION 1.16.0
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Needs core 4.50.0 or later (the first with the action layer's DataLearner, #1088; 4.38.64 drew the SVG icons of Tools menu plug-ins).
+
+FEATURE LIST
+Number	Request ID	Summary
+1	1806		The Learning, TAN, BAN and Virtual Evidence Learning menu items and the count-table tab of the second-order junction tree have SVG icons that follow the light and dark themes.
+2	1088		Learning runs through the core's action layer: with this jar on the class path, the actions load_data, learn_network (GES, K2, HillClimbing, Tabu or MMHC with BIC, with required and forbidden arcs and a variable order) and fit_cpts (the tables of a given structure, with EM for missing values and the current tables as an optional prior) appear in ActionRegistry.standard(), for the MCP server, the Assistant and Java programs. Class unbbayes.learning.EngineDataLearner. Needs core 4.50.0.
+3	883		Hill climbing, Tabu and GES break near-ties in a fixed order: a move must beat the best one by more than 1e-9 to replace it, so floating-point noise in a score no longer picks between equivalent networks (BDeu, for one, gives them the same value only in exact arithmetic). Results can differ from 1.15.0's on such data; on 5,000 Asia cases hill climbing's structural Hamming distance went from 2 to 1 with BDeu and from 9 to 1 with MDL. The chi-squared p-values of PC-stable and MMHC come from commons-math3.
+4	888		A conditional-independence test can be built on the same data as the scores: ContingencyTest.fromData(DiscreteData, Statistic) counts DiscreteData's complete, weighted rows (DiscreteData.getRows and getWeights), and MMHC builds its tests and its score from one DiscreteData.
+5	884		PC-stable from the learning dialog (PCStable.learnInto) needs 5 rows per degree of freedom before a conditional test can show a dependence, as pcalg does with 10: on wide, sparse data the number of tests no longer explodes (hailfinder, 56 variables, 10,000 rows: from more than 38 minutes to 5 seconds), at the cost of some recall on small samples. PCStable.setMinRowsPerDegreeOfFreedom sets the rule elsewhere; PCStable keeps no rule by default.
+6	2266		The learning window shows PC-stable's limit on sparse tests and offers "No limit (may be slow)"; the Parameter box also takes "alpha, rows=K" for another limit (rows=0: none).
+
+
+UNBBAYES PLUGIN - LEARNING VERSION 1.15.0
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+
+FEATURE LIST
+Number	Request ID	Summary
+1	1084		Comma-separated files with a header row load in the Learning plug-in (io.CsvDataSet): the header names the variables.
+2	1308		Declared missing-value markers (such as -99 or NA) in CSV files: each marker is read as a missing value, and the reader reports how many each column has.
+3	1083		The learning dialog's default learner is GES with BIC, the best single learner on the benchmark; running K2 without a chosen variable order shows a warning that offers the recommended learner.
+4	492		The learning windows are in English and Portuguese, owned by the UnBBayes window and centred on it.
+5	889		Hill climbing runs through HillClimbingSearch; the old HillClimbing class is deprecated and will be removed in 2.0.0.
+6	1687		HillClimbing and K2 can be cancelled with a CancelFlag or by interrupting their thread: a cancelled run throws LearningCancelledException and leaves every parent list as it was. The shared scoring step also makes the B algorithm throw LearningCancelledException when its thread is interrupted.
+7	1863		The learning dialog can average Tabu and HillClimbing over bootstrap resamples (50 by default, arc-strength threshold 0.5, seed 1), with a progress bar and a Cancel; it learns the network AveragedNetworkLearner learns, and counts compacted rows by their counts.
+
+BUG LIST
+Number	Request ID	Summary
+1	1539		The data reader split state values that start with a plus sign (such as +1): +1 became a state named 0.0 and the rest of the row shifted.
+2	391		CBL-B without a variable order could learn a cyclic structure; it now orients edges so that no directed cycle appears. Where the old output had a cycle, the learned structure can differ by one edge.
+3	1672		Undirected edges from GES, PC-stable and CBL-B became parents in list order, which could turn a common cause into a common effect (on the tutorial's data, Fumante); they are now oriented as a DAG of the equivalence class, with no new v-structure, both in the Java API (TextModeLearningToolkit) and in the Learning window (see 1906).
+4	1906		The Learning window's structure step refused to continue ("All arcs must be directed.") until the user clicked each edge the learner left undirected. Those edges now come oriented as in the Java API (1672), drawn dashed with a tooltip, and a click still reverses one; if the reversals take the network out of the equivalence class, a warning says so and the tables are learned anyway.
+5	1852		With the plug-in installed, File > Open of any .net file asked which reader to use (NET or NET (Dirichlet dist.)). The NET (Dirichlet dist.) reader now offers to open only .net files that have count tables, so a plain .net opens without the question; it can still save any .net.
+6	1857		On a compacted file, the Learning windows listed the count column (such as tot) as a variable before asking whether the file was compacted, and the frequency window chose the first column instead of the count; the question now comes first, the count column is not offered as a variable, and a column named tot or count comes chosen. Edit the Learned Network cut long node names (ast..., sp...); the nodes are now wide enough for their names.
+
+
+UNBBAYES PLUGIN - LEARNING VERSION 1.14.12
+----------------------------
+Replaces 1.14.11 and has exactly its fixes (the lists under 1.14.11 below), on core 4.49.0. The tag learning-v1.14.11
+was placed on a commit that also held Learning 1.15.0 work in progress (GES as the default learner, the new dialogs),
+so its download is not the fixes-only patch its notes describe; with it the tutorial's learned network did not open
+(#1503, #1672). 1.14.12 is built from the reviewed fixes-only commit. No other change.
+
+
 UNBBAYES PLUGIN - LEARNING VERSION 1.14.11
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.

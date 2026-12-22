@@ -1,3 +1,28 @@
+UNBBAYES PLUGIN - MEBN VERSION 1.21.0
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Needs core 4.37.52 or later (the first with SVG icon support).
+
+FEATURE LIST
+Number	Request ID	Summary
+1	1805		The MEBN menu item, the identity-node button and the MTheory view icon are SVG icons that follow the light and dark themes; editor tabs that plug-ins add can use SVG icons too.
+
+BUG LIST
+Number	Request ID	Summary
+1	1759		The chain option of a Boolean node (setToLimitQuantityOfParentsInstances) now works when a node of another resident node reads the chained node, and a chain node counts as an instance of the other parent: before, such a child failed to compile or counted only the last parent instance.
+2	2086		When two input nodes of one MFrag read the same node (for example Z(oP) and Z(oP2) with oP and oP2 bound to the same entity), the table now takes the row where both inputs have that node's state: before, it mixed rows silently and gave wrong probabilities (0.32 instead of 0.48 in the minimal case).
+3	667		In the dark theme, the SSBN warning dialog's button bar was white and its Close (Fechar) button unreadable; the bar now takes the theme's colours.
+4	573		In the dark theme, several MEBN editor texts were hard or impossible to read: the Description box (white, light-grey text), the MTheory Tree and Finding titles and the findings counts (dark blue on near-black), the argument type labels of the Query dialog and the findings editor (light grey on a light tint), and a white frame around the MFrag canvas. They now take the theme's colours.
+
+
+UNBBAYES PLUGIN - MEBN VERSION 1.20.20
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Numbered per release from here on (docs/design/versioning.md, section 4).
+
+No functional change; released so PR-OWL 2 1.2.13 has only released dependencies (#1504).
+Built on the released core 4.49.0. Not counted: the groupId org.unbbayes (#1474) and the JPF artifact (#1475).
+
 UNBBAYES PLUGIN - MEBN VERSION 1.20.19
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.

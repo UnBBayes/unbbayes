@@ -23,7 +23,10 @@ MIN_JAVA=17
 # Prints the major version of the java program $1 (8 for "1.8.0_292", 21 for "21.0.5"),
 # or nothing if it does not run.
 java_major() {
-	"$1" -version 2>&1 | sed -n 's/.*version "\([^"]*\)".*/\1/p' | head -n 1 |
+	# the agent variables are cleared for the probe: a Java agent in JAVA_TOOL_OPTIONS (an APM or a corporate tool)
+	# can stop a trimmed runtime from starting, and the probe would then call a good Java "not Java 17"; the check
+	# before the start below reports that case by name (#1597)
+	env -u JAVA_TOOL_OPTIONS -u JDK_JAVA_OPTIONS -u _JAVA_OPTIONS "$1" -version 2>&1 | sed -n 's/.*version "\([^"]*\)".*/\1/p' | head -n 1 |
 		awk -F. '{ if ($1 == "1") print $2; else { sub(/[^0-9].*/, "", $1); print $1 } }'
 }
 
@@ -63,6 +66,19 @@ else
 fi
 
 [ -f "$JAR" ] || fail "$JAR is missing; reinstall the extension or unzip the download again."
+
+# With a Java agent or other JVM options in the environment, make sure this Java starts with them: if not, say so
+# here, with the JVM's own message, rather than "no Java found" or an error with no hint where it comes from.
+if [ -n "$JAVA_TOOL_OPTIONS$JDK_JAVA_OPTIONS$_JAVA_OPTIONS" ]; then
+	if ! JVM_ERR=$("$JAVA" -version 2>&1 >/dev/null); then
+		echo "unbbayes-mcp: $JAVA does not start with the JVM options in your environment" \
+			"(JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS or _JAVA_OPTIONS: a Java agent?). Its message:" >&2
+		echo "$JVM_ERR" | head -n 5 >&2
+		echo "unbbayes-mcp: unset them for this program (the extension's environment or the MCP client's config)," \
+			"or set UNBBAYES_JAVA to a full JDK that accepts them." >&2
+		exit 1
+	fi
+fi
 
 if [ "$UNBBAYES_MCP_READ_ONLY" = "true" ]; then
 	set -- "$@" --read-only

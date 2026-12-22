@@ -34,7 +34,9 @@ network is still deleted in the same step that removes it (#1286).
 **Listing.** With no sign-in a network is as private as its id, and the list (`GET /api/networks`, the
 start page's "Networks on this server", MCP's `resources/list`) shows ids. `unbbayes.web.list-networks`
 chooses what it shows: `all` (the default, for your own computer or a private network), `gallery`
-(only example copies nobody has edited yet) or `none`; a value it doesn't know lists none. A public
+(curated gallery models only, and there are none yet: from Web 1.0.0-rc5; on rc3 and rc4 `gallery` listed
+visitors' unedited example copies, so set `none` there, see the
+[security note](../project/security-web-network-list.md)) or `none`; a value it doesn't know lists none. A public
 instance sets `gallery`: every other network is still reachable by its id, so anyone with a link can
 open it, but no one can find it. The start page then lists the networks this browser opened, from
 its local storage (#1332).
@@ -55,5 +57,7 @@ states.
 
 **Exposure.** The server listens on `127.0.0.1` and refuses to start on another address unless
 `unbbayes.web.allow-remote=true`. The Docker image sets that inside the container, and `compose.yaml`
-publishes the port on `127.0.0.1` only. Change the published address only on a private network you
-trust.
+publishes the port on `127.0.0.1` only. The image and `compose.yaml` also set
+`UNBBAYES_WEB_EXPOSURE_ACK=container`, so the start-up warning "Listening on 0.0.0.0 with no sign-in" is an
+info line there; any other start with `allow-remote` keeps the warning. Change the published address only
+on a private network you trust, and set the acknowledgement to empty then.

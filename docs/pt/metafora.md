@@ -44,6 +44,16 @@ Na [versão do GitHub](https://github.com/UnBBayes/unbbayes/releases), baixe
 o menu **Ferramentas** (Tools) passa a ter **Medical Metaphor** e **AFIN Metaphor**. Cada plug-in funciona
 sozinho.
 
+Para projetos Java, o Medical Metaphor também está no Maven Central, como `org.unbbayes:unbbayes.metaphor` (a
+partir da 1.3.0; veja o `README.txt` do módulo para a dependência).
+
+### Encontre os plug-ins
+
+Abra o menu **Ferramentas** (*Tools*): **Medical Metaphor** e **AFIN Metaphor** têm cada um o seu ícone. Desde Medical Metaphor e AFIN Metaphor 1.3.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
+![O menu Ferramentas com Medical Metaphor e AFIN Metaphor e seus ícones](../assets/tutorials/metaphor-pt/light/00-menu.png#only-light)
+![O menu Ferramentas com Medical Metaphor e AFIN Metaphor e seus ícones](../assets/tutorials/metaphor-pt/dark/00-menu.png#only-dark)
+
 ## A rede
 
 O exemplo da metáfora médica é `examples/bn/net/Cardio7Final4.net`, na sua pasta do UnBBayes. Tem 31
@@ -163,8 +173,6 @@ o sexo e a idade de um indivíduo a partir de traços do crânio. Essa rede aind
 
 - [#539](https://github.com/UnBBayes/unbbayes/issues/539): a janela da Medical Metaphor está em português em
   qualquer língua, sua linha de status em inglês em qualquer língua, e os botões da barra não têm dicas.
-- [#540](https://github.com/UnBBayes/unbbayes/issues/540): no tema escuro, o texto da descrição e do laudo fica
-  cinza-claro sobre amarelo-claro, difícil de ler.
 - [#541](https://github.com/UnBBayes/unbbayes/issues/541): em `Cardio7Final4.net` três diagnósticos chamam seu
   estado *sim* de *Estado 0*; `HumanIdentification_eng.net` não mostra caixas na metáfora AFIN.
 

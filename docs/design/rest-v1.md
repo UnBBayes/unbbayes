@@ -61,7 +61,9 @@ logic of its own: it is routing, validation and the contract.
 ### 1. Versioned paths
 
 - **Base:** `/api/v1/`. The major version is in the path and nowhere else.
-- **`/api/info`** (unversioned) adds `"api": {"versions": ["v1"]}`. That is additive.
+- **`/api/info`** (unversioned) adds `"api": {"versions": ["v1"]}`. That is additive. It is also a stable operational
+  endpoint (#1392): `version`, `commit` (short git sha, `unknown` without git) and `coreVersion`, with no sign-in,
+  no database access and no per-client limit, so a deploy check can poll it.
 - **The unversioned `/api/networks/...` stays as it is for the 1.x web client** until that client
   moves to v1. Then it is deprecated under §4. It is *not* promised to equal v1 where v1 differs
   (the list endpoint, §2).
@@ -77,7 +79,7 @@ logic of its own: it is routing, validation and the contract.
 | `GET /api/v1/networks` | **lists the gallery's models only. Every other network is unlisted: anyone with its link (its id) can open it.** **(Rommel to confirm; ties to decision 15, the data notice)** | paged: `?limit`, `?cursor`. Each entry links to `/gallery/{id}@{version}`. Web 2.0 (logins) may add the caller's own networks: an additive change |
 | `GET /api/v1/gallery/{id}@{version}` | one immutable gallery model (the model document) | the only way to fetch a gallery model; no `?gallery=` flag |
 | `POST /api/v1/networks` | create; body `{"name"?, "from"?: "<gallery id>@<version>"}` | `201`, `Location`, `ownerToken` (#1283); counts towards `create-per-minute` (#1263) |
-| `POST /api/v1/networks/import` | upload `.net`, `.dne`, XMLBIF; optional `example` part | as shipped in 1.0 (#1260/#1284): **`201`** for a new network; **`200`** when `example` names an example whose unedited copy exists (that copy is reopened); size caps from #1263 |
+| `POST /api/v1/networks/import` | upload `.net`, `.dne`, XMLBIF; optional `example` part | as shipped in 1.0 (#1260/#1284): **`201`**, always a new network of its own: since #1879 an import never reuses another visitor's copy (the **`200`** "reopened" answer of #1260 is gone; the start page reopens the visitor's own copy from the browser); size caps from #1263 |
 | `GET /api/v1/networks/{id}` | the network: nodes, states, arcs, tables, version | `ETag` (§5) |
 | `PATCH /api/v1/networks/{id}` | rename | same as `rename_network` |
 | `DELETE /api/v1/networks/{id}` | soft delete | `X-Owner-Token` (#1283) |
@@ -108,8 +110,13 @@ logic of its own: it is routing, validation and the contract.
   `{"actions": [{"action", "args"}…]}`. There is no second `{"ops": …}` endpoint.
   - It is atomic: it validates every call first, rolls back on the first failure and restores
     evidence.
-  - It refuses `new_network`, `undo` and `redo` inside.
-  - v1 caps it at **200 calls** (`batch_too_long`, 400), and `body-bytes` still applies.
+  - It refuses `new_network`, `undo` and `redo` inside, and a batch inside a batch (400
+    `invalid_arguments`), so 200 is the most calls one request runs.
+  - v1 caps it at **200 calls** (`batch_too_long`, 400), and `body-bytes` still applies: the request
+    body is at most `unbbayes.web.limits.body-bytes` (1 MiB by default; larger is 413 `too_large`).
+  - **Partial failure:** there is none. If any call fails, the earlier ones are taken back, the
+    network keeps its version, nothing is logged, and the answer is the failing call's error
+    (with `action: batch`). If all succeed, the batch is one version and one log record.
 - **Evidence levels** (MCP 1.1.0 result fields such as `exact`, `basis` and `warnings`) come through
   the action layer, so REST, MCP and Python get them together.
 
@@ -128,6 +135,18 @@ logic of its own: it is routing, validation and the contract.
   `rest` namespace is safe. A replay with the same key, from any address, returns the first result.
 - A client that resends someone else's key, seen in the broadcast, only gets back a result that
   client could already see. Nothing is applied twice.
+- **A key names one call.** A replay must carry the same action and arguments as the logged edit;
+  anything else is **422 `idempotency_key_reused`**, so a reused key never silently drops an edit
+  (#1465). A replay answers the logged result, whose `version` and `ETag` are those of the first edit,
+  not the network's current version: re-read before chaining `If-Match` from it.
+- **A rejected edit is not logged**, so after fixing its arguments the client sends a new key (the
+  server remembers a rejection per key only in memory).
+- **Without a key, a retry may apply twice.** After a lost answer or a 504 `timeout` the edit may
+  still run, so a client that will retry sends a key.
+- **Scope at login.** With `auth.mode=off` every REST caller is author `rest`, so keys share one
+  namespace per network; that is safe because a network id is already its capability and UUIDs are
+  unguessable. When login ships (Web 1.2.0, #1352), the author becomes the principal (`user:<uuid>`), and
+  keys are then scoped to each caller.
 
 **Optimistic concurrency (new, opt-in).**
 - `If-Match: "<etag>"` on an edit refuses it with **412 `stale_version`** (a new code) when the
@@ -147,7 +166,8 @@ logic of its own: it is routing, validation and the contract.
    "action": "set_evidence", "details": {}}
   ```
 - **`code` is the contract.** Clients branch on `code`, never on `message`; `message` and `hint` may
-  change. The registry is `ActionException`'s codes plus `NetworkService`/`ErrorCodes`'s, published as
+  change. **A client treats a `code` it does not know as an unknown error with that status**: new codes
+  are additive, so an older client keeps working when v1 adds one. The registry is `ActionException`'s codes plus `NetworkService`/`ErrorCodes`'s, published as
   an OpenAPI enum.
 - **The status is always `ErrorCodes.status(code)`**, for every endpoint, including a failed action:
   a failed action answers with *its code's* status, never a 200 with `ok: false`. MCP keeps its own
@@ -158,7 +178,7 @@ logic of its own: it is routing, validation and the contract.
 
 | Status | Codes |
 |---|---|
-| 400 | every code not listed below, among them `invalid_arguments`, `unknown_action`, `unknown_node`, `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`, `unsupported_node`, `invalid_table`, `invalid_evidence`, `unsupported_format`, `io_error`, `nothing_to_undo`, `invalid_op`, `not_allowed`; new in v1: `batch_too_long`, `non_canonical_args` (see §5) |
+| 400 | every code not listed below, among them `invalid_arguments`, `unknown_action`, `unknown_node`, `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`, `unsupported_node`, `invalid_table`, `invalid_evidence`, `unsupported_format`, `io_error`, `nothing_to_undo`, `unknown_data`, `invalid_op`, `not_allowed`; new in v1: `batch_too_long`, `non_canonical_args` (see §5) |
 | 401 | **added by the login ADR (§7):** `unauthenticated` (with `WWW-Authenticate: Bearer`); `login_required` (a guest limit that signing in lifts; **no** `WWW-Authenticate`) |
 | 403 | `deletes_disabled`, `not_owner`, `example_copy`; added by the login ADR: `forbidden_role` |
 | 404 | `unknown_network` |
@@ -167,7 +187,7 @@ logic of its own: it is routing, validation and the contract.
 | 412 | **new in v1:** `stale_version` |
 | 413 | `too_large` |
 | 414 | **new in v1:** `uri_too_long` (§5) |
-| 422 | `impossible_evidence`, `compile_failed` |
+| 422 | `impossible_evidence`, `compile_failed`; **new in v1:** `idempotency_key_reused` |
 | 429 | `rate_limited`, with a `Retry-After` header and `details.retryAfterSeconds` |
 | 500 | `internal`, `load_failed` |
 | 503 | `busy`, `closed`, `not_committed`, with `Retry-After` |
@@ -220,7 +240,8 @@ adds a random extra field to every response.
 **A breaking change means `/api/v2`**, served alongside v1 for the same 6 months.
 
 **CI enforces it:** an OpenAPI diff (`oasdiff`) runs between the checked-in document on the base
-branch and the generated one.
+branch and the generated one. A new error code (a value added to `ApiError.code`'s enum) is additive, as §3
+says, so the check reports it as a warning, not a failure (#1465).
 - A breaking change fails unless the major version is bumped.
 - An additive change needs the checked-in file updated in the same PR.
 - The check gates merges under the checks rule.
@@ -233,7 +254,10 @@ behind edits, and a fix to the engine must never leave stale numbers in a cache.
 - **Model documents:**
   - `GET /gallery/{id}@{version}` is immutable: `Cache-Control: public, max-age=31536000, immutable`.
     The model itself never changes; a new version gets a new URL.
-  - `GET /networks/{id}`: `private, no-cache`, plus an `ETag` equal to the network version.
+  - `GET /networks/{id}`: `private, no-cache`, plus an `ETag` of the network version and a short tag of
+    the engine version, `"<version>.<8 hex>"`: the model at a version never changes, but its JSON may
+    across a server upgrade, so a strong ETag must not outlive one. `If-Match` on an edit accepts it
+    and reads only the version.
     `If-None-Match` answers 304, read from the op log's head without opening the network.
 - **Results** (any read-only action, and `/query`) are never `immutable`, because the answer depends
   on the engine as well as on the model.
@@ -264,6 +288,21 @@ behind edits, and a fix to the engine must never leave stale numbers in a cache.
   - Changing `args` to bust the cache only spends the caller's own read bucket.
 - **Hook, not policy:** whether a CDN sits in front is the hosting decision. v1 guarantees the headers
   that make one safe.
+- **As built (#1466):**
+  - **The engine version in a result's ETag** is the core's version, which `/api/info` shows, together
+    with the web server's own version, because the action layer ships in both. Either changing
+    invalidates every result. A build without Maven metadata uses `dev`.
+  - **The 8 KiB cap is the URL:** path plus query. `server.max-http-request-header-size` is 16 KB, so
+    Tomcat's own bare 400 never comes before the 414.
+  - Numbers beyond ±2^53 include every number whose magnitude reaches 2^53, such as `1e21`, since
+    doubles that large are all integers and not all integers are doubles.
+  - The memo holds at most `unbbayes.web.rest.memo-entries` results (1000) and `memo-bytes` of them
+    (16 MiB, measured as JSON), keyed by the ETag. It never keeps a result over a sixteenth of that
+    (1 MiB), so one large answer cannot take it over. Least recently used goes first. Warming it
+    for gallery models waits for the gallery endpoint (#1467). So do the gallery's `Cache-Control` and
+    `GET /gallery/{id}@{version}`.
+  - The read bucket covers the GET and POST forms of read-only actions that reach the executor. `/query`
+    and `GET /networks/{id}` keep 1.0's behaviour.
 
 ### 6. Shared parity corpus (decision 19)
 
@@ -358,7 +397,7 @@ them.
   shared with the public list.
 
 **Gallery: one meaning.** A gallery model is the immutable, versioned document of §2. Until those ship
-(web-1.3.0), `list-networks=gallery` (#1342) lists unedited example copies as the stand-in. Login
+(web-1.3.0), `list-networks=gallery` lists nothing (#1882 withdrew #1342's stand-in of unedited example copies). Login
 doesn't add a third meaning.
 
 **Errors and access**
@@ -383,7 +422,7 @@ signed-in caller.** This section and the login ADR (#1350 §4) state the same po
 | Caller | May do | Limits |
 |---|---|---|
 | **`auth.mode=off`** (self-hosted, jar, Docker) | **everything in v1, with no credentials, as today.** `Bearer` headers are ignored | #1263's limits only |
-| **Anonymous, `auth.mode=on`** (no cookie, no token: scripts, curl, notebooks) | `GET /networks` (the gallery list), `GET /gallery/{id}@{v}`, the read-only gallery actions (`GET /gallery/{id}@{v}/actions/{action}?args=…` and its `POST` form, `query` included, with evidence in the request and nothing saved), `/api/info`, `/api/v1/actions` | §5's **`reads-per-second` / `read-burst` bucket per client address**. A 304 or a memo hit is free, and varying `args` spends only the caller's own bucket. `429 rate_limited` with `Retry-After` |
+| **Anonymous, `auth.mode=on`** (requests that send neither a cookie nor a token: scripts, curl, notebooks) | `GET /networks` (the gallery list), `GET /gallery/{id}@{v}`, the read-only gallery actions (`GET /gallery/{id}@{v}/actions/{action}?args=…` and its `POST` form, `query` included, with the evidence carried in the request; design: these routes must store neither the evidence nor any result and must not create or change a network. They are not built yet, and the shipped `/api/v1/networks/{id}/actions/{action}` routes are not this), `/api/v1/actions` (`/api/info` is exempt from every limit, §1) | §5's **`reads-per-second` / `read-burst` bucket per client address**. A 304 or a memo hit is free, and varying `args` spends only the caller's own bucket. `429 rate_limited` with `Retry-After` |
 | **Anonymous, `auth.mode=on`: not allowed** | creating or importing a network, MCP, and editing or deleting a guest or private network | **`401 login_required`** (no `WWW-Authenticate`), naming what a token unlocks. A guest or private network the caller can't read answers **`404 unknown_network`** instead, so ids aren't confirmed. **Legacy networks** follow the login ADR's `Authorizer` during the grace period: readable and editable by id, as today, until §4's announced end date |
 | **Guest** (the web studio's server-set cookie; browser only) | what the studio needs for the guest's own networks | the login ADR's guest limits (#1350 §4) |
 | **Token `read`**, or a signed-in session | the anonymous calls, plus the caller's own and shared networks, and `?scope=mine|shared` | a per-user read bucket |

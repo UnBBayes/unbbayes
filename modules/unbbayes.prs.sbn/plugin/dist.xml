@@ -27,7 +27,7 @@
 			</includes>
 		</fileSet>
 		<fileSet>
-			<directory>./</directory>
+			<directory>../</directory>
 			<outputDirectory>${artifactId}-${version}/</outputDirectory>
 			<includes>
 				<include>RELEASE.txt</include>
@@ -86,6 +86,10 @@
 				<exclude>*:xml-apis:*</exclude>
 				<!-- also in the core download's lib folder (#319) -->
 				<exclude>log4j:log4j</exclude>
+				<!-- SLF4J and Log4j 2 ship in lib/ (#2334): the released core 4.49.0's lib folder has neither (main's core has had
+				     them since #1735). JPF asks the core's class loader first, so on such a core the plug-in's copies are never
+				     loaded. The log4j-1.2-api bridge stays out: SBN must use the core's org.apache.log4j (#319). -->
+				<exclude>org.apache.logging.log4j:log4j-1.2-api</exclude>
 				<exclude>com.formdev:*</exclude>
 				<exclude>com.github.weisj:*</exclude>
 			</excludes>

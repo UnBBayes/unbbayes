@@ -30,6 +30,13 @@ MSBN é um plug-in. Na [página de releases do GitHub](https://github.com/UnBBay
 UnBBayes de novo: a barra de ferramentas ganha um botão para uma nova MSBN, e **Arquivo > Abrir...**
 (*File > Open...*) passa a abrir uma pasta de arquivos `.net` como uma MSBN.
 
+### Encontre o plug-in
+
+Abra **Arquivo > Novo...** (*File > New...*): **MSBN** tem seu próprio ícone, ao lado de **BN**, do núcleo. Desde a MSBN 1.2.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
+![Arquivo > Novo... com BN e MSBN e seus ícones](../assets/tutorials/msbn-pt/light/00-menu.png#only-light)
+![Arquivo > Novo... com BN e MSBN e seus ícones](../assets/tutorials/msbn-pt/dark/00-menu.png#only-dark)
+
 ## O modelo
 
 Uma MSBN é uma **pasta**, com um arquivo `.net` por seção. A pasta do plug-in tem o exemplo
@@ -82,7 +89,7 @@ arquivos ([#549](https://github.com/UnBBayes/unbbayes/issues/549)), então a sua
 
 ## 2. Compile
 
-Clique no terceiro botão acima da lista, **Compilar árvore de junção** (*Compile Bayesian Network*). O UnBBayes
+Clique no terceiro botão acima da lista, **Compilar rede bayesiana** (*Compile Bayesian Network*). O UnBBayes
 liga as seções numa árvore, a *hiperárvore*, pelos nós compartilhados, e compila cada uma. A lista vira essa
 árvore, e uma seção, a *ativa*, mostra a árvore de evidências e os nós com suas probabilidades.
 
@@ -95,11 +102,11 @@ compartilham.
 
 ## 3. Mude a atenção para a zona
 
-Na árvore, clique em **Zone8(Zone8)**. O UnBBayes pergunta *Shift Attention?* (mudar a atenção para esta
-seção?), em inglês ([#514](https://github.com/UnBBayes/unbbayes/issues/514)): clique em **Sim**.
+Na árvore, clique em **Zone8(Zone8)**. O UnBBayes pergunta *Mudar a atenção para esta seção?*: clique em
+**Sim**.
 
-![A pergunta "Shift Attention?" com os botões Cancelar, Não e Sim](../assets/tutorials/msbn-pt/light/03-shift.png#only-light)
-![A pergunta "Shift Attention?" com os botões Cancelar, Não e Sim](../assets/tutorials/msbn-pt/dark/03-shift.png#only-dark)
+![A pergunta "Mudar a atenção para esta seção?" com os botões Cancelar, Não e Sim](../assets/tutorials/msbn-pt/light/03-shift.png#only-light)
+![A pergunta "Mudar a atenção para esta seção?" com os botões Cancelar, Não e Sim](../assets/tutorials/msbn-pt/dark/03-shift.png#only-dark)
 
 ## 4. Duas naves inimigas
 
@@ -152,8 +159,6 @@ os mesmos números que uma rede grande com todos os nós daria.
 
 ## Problemas conhecidos
 
-- [#514](https://github.com/UnBBayes/unbbayes/issues/514): *Shift Attention?* aparece em inglês em qualquer
-  idioma.
 - [#549](https://github.com/UnBBayes/unbbayes/issues/549): a ordem das seções depende do sistema operacional.
 
 ## Próximos passos

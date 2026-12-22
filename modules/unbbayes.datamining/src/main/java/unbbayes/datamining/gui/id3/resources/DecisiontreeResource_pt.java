@@ -10,6 +10,9 @@ public class DecisiontreeResource_pt extends ListResourceBundle {
 		return contents;
 	}
 	static final Object[][] contents = {
+		// Window titles and status texts that used to be hard-coded (#517)
+		{"modelWindowTitle","Árvore de decisão Id3 - Modelo "},
+
 	// Decision Tree Main
 	{"open","Abrir ..."},
 	{"build","Construir Árvore de Decisão"},

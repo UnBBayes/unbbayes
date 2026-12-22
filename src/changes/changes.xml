@@ -8,6 +8,102 @@
 	</properties>
 	<body>
 	
+		<release version="4.50.0" date="unreleased" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="491">
+				The Edit the Learned Network dialog opens sized to the whole learned network (at least 550 x 470, at most the screen), over the UnBBayes window instead of on its own frame, and its "All arcs must be directed." message comes from the English and Portuguese bundles.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2287">
+				MCP server: the gallery's networks (child, hailfinder, insurance, sachs, win95pts) are bundled with the Claude Desktop extension and open by name; a file that cannot be opened gets an error naming the networks folder and the bundled networks.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2286">
+				MCP server: create_network's result matches its output schema: defaultTables lists node names and defaultTableReasons gives the reason per node (the entries were {node, reason} objects, which Claude Desktop rejected). A schema test covers a result of every tool.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="151">
+				Documentation, English and Portuguese: Evaluating a network (the evaluation dialog, PCC, MPCC, IPCC, MI, the confusion matrix and the standard error), Using UnBBayes as a library (Maven Central and a Java example run by a test), Architecture, Plug-ins: overview, and History.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1089">
+				load_data reads a data file in the allowed folders (path): CSV with a header row, or the learning text format. missing lists more missing-value markers. Files are UTF-8, at most 64 MiB (NetworkSession.setMaxDataFileBytes), and the row and column limits are checked while reading.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1088">
+				Learning from data through the action layer: load_data keeps a data set in the session, learn_network learns a network from it (with required and forbidden arcs and a variable order) and fit_cpts learns the tables of the open network, optionally with its current tables as a prior. They are registered when a learner (unbbayes.actions.DataLearner, found through java.util.ServiceLoader) is on the class path, as the Learning plug-in from 1.16.0 provides. learn_network and fit_cpts have their own time limit (120 s by default) and the error codes timeout and busy. (1088)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2109">
+				The junction tree is triangulated with the min-fill rule (the node whose elimination adds the fewest arcs; ties go to the smaller clique) instead of min-weight. Posteriors do not change. On its own this rule gave the same largest clique as min-weight on the ground networks of one MEBN study (143 million cells); the gain below comes from the restarts. Subclasses that override JunctionTreeAlgorithm.getMinWeightNode should also override getEliminationNode, which now picks the node. (2109)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2109">
+				Triangulation restarts: when the first (deterministic min-fill) order has a largest clique above 2^20 cells, JunctionTreeAlgorithm.triangulate also tries up to 150 more min-fill orders with random ties, each from a fixed seed (2109 plus its index), and keeps the one with the fewest cells in all, so the same network always gives the same tree on every machine. The restarts end early, by count, after 40 in a row without an improvement or when the largest clique is down to 2^20 cells. Smaller networks run no restarts: none of the 43 networks in examples/bn, examples/gallery/bnlearn and examples/msbn that were measured has a clique above 2^20 cells (the largest is 36,565), and the worst triangulation of them takes 0.23 ms. A wall-clock safety net of 5 minutes stops the restarts with the best order so far; getLastTriangulationReport().isSafetyNetFired() says when it did. The report also gives the largest clique of the first order and of the kept one. Setters: setTriangulationRestarts (0 turns it off), setTriangulationRestartThresholdCells, setTriangulationPatience, setTriangulationRestartSeed, setTriangulationSafetyNetMillis. Posteriors do not change. Measured on the ground network of one MEBN study (h9-10, 36 nodes): the largest clique falls from 143,327,232 to 8,388,608 cells, in about 21 ms (re-measured 2026-12-16 on a MacBook, Java 21: 16 runs of the fixture, 21 ms once warm, 34 ms the first call in a JVM). Shipped networks are unaffected (0.23 ms worst). Networks above 2^20 cells can take seconds more to compile: up to 150 extra triangulations, measured 4.4 to 8.3 seconds on random 400-node networks with cliques far above 2^20 cells (100 to 180 ms without the restarts). The report of the last triangulation (getLastTriangulationReport) gives the restarts run and allowed, the patience, the seed and the threshold. (2109)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1894">
+				Five bnlearn networks are bundled for the gallery in examples/gallery/bnlearn/ (Sachs, CHILD, Insurance, Hailfinder, Win95pts), with per-table provenance and attribution to bnlearn, the HUJI repository and the original papers, redistributed with permission from M. Scutari by email, 14 Dec 2026. (1894)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1983">
+				The repository bundles a demonstration MEBN, examples/mebn/ProcurementRedFlags (PR-OWL 2 .ubf and .owl): public procurement red flags (cartels, buyers that steer awards, related firms, cover bids, contract states) over periods, with hidden variables and a noisy-or for collusion. Every probability is illustrative; the winner rule is unchecked (Awarded per tender, not one winner per lot). A test opens it and compares two posteriors with hand calculations.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1801">
+				File > Open from Gallery... lists the gallery's models with their credit, source and licence on screen, downloads the one you choose from its source on your computer, checks it against its pinned SHA-256 (a mismatch opens nothing) and opens it; a typed URL opens without a check, and the dialog says so. English and Portuguese. File > Get All Gallery Models... saves every model, each from its own source and checked, in ~/.unbbayes/examples/gallery/ with a CREDITS.txt per model.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2069">
+				The d-separation pruner of the MEBN query (MSeparationUtility.isDSeparated and MSeparationUtilityIncludingSeparators.getAllDSeparatedNodes) finds the nodes with a route to the query with one breadth-first search (new MSeparationUtility.getAllNodesWithRouteTo) instead of enumerating every simple route per node, which did not finish when a node's neighbours form a large clique in the moral graph (a hub whose children are all parents of one node). It removes the same nodes as before wherever the old search finished.
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="633">
+				Moving nodes (move_node) or laying the network out (layout_network) in the action layer no longer drops the compiled junction tree: positions are not part of the network's fingerprint, so the next query answers without compiling again. Every other edit still does.
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="202">
+				Compiling a network the selected inference algorithm cannot handle (for example one with a node type it does not support) now shows a plain message naming the algorithm and the unsupported node types, instead of the raw ClassCastException text.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="236">
+				The Portuguese tooltip of the compile button no longer says "junction tree" (the button compiles with whichever algorithm is selected); it reads "Compilar rede bayesiana", like the English one.
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="203">
+				The graph's right-click menus (resize to fit text, change color, align, distribute, line size and shape, invert edge, belief bar) take their labels from the GUI resource bundles, so they follow the language (English and Portuguese) and can be translated.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2091">
+				Normalisation tolerance tightened from 5e-5 to 1e-6 (2091): a clique table whose sum was within 5e-5 of 1 was left as it was, so junction tree marginals could be off by that much.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="306">
+				The Evaluate probabilistic network dialog no longer fails with a ClassCastException on an influence diagram: it says that evaluation works on Bayesian networks only. (306)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="291">
+				Right-clicking a state of a decision node in the evidence tree does nothing, instead of showing a ClassCastException error; decision nodes take no likelihood evidence. (291)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="292">
+				The text-mode evidence file (-i FILE) accepts state names with spaces, quoted or not, and reports an unknown node, an unknown state or a state number out of range with its line number. (292)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1735">
+				log4j 1.2 (end of life, with open CVEs) is removed: logging goes through SLF4J with Log4j 2 as the backend; the zip's log4j2.xml sets the levels, and code that calls org.apache.log4j keeps working through log4j-1.2-api. (1735)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1805">
+				Plug-ins MEBN 1.21.0, PR-OWL 2 text mode 1.1.0 and MEDG 0.1.0: their icons are SVG icons that follow the light and dark themes (MEBN menu item, identity, decision and utility node buttons, MTheory view, PR-OWL 2 property icons and editor tabs). The PR-OWL 2 editor tab icons need MEBN 1.21.0. (1805)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1759">
+				Plug-in MEBN 1.21.0: the chain option of a Boolean resident node (ResidentNode.setToLimitQuantityOfParentsInstances) works when another node reads the chained node, and the chain nodes count as instances of the other parent in the LPD script; before, such a child failed to compile or used only the last parent instance. (1759)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="552">
+				A plug-in can translate the menu name and tool tip of its extensions with a resource bundle named &lt;plugin id&gt;.PluginResources (keys &lt;extension id&gt;.name and &lt;extension id&gt;.description); see unbbayes.util.extension.PluginTexts and the plug-in guide. Plug-ins with a bundle still load on 4.49.0, which shows the plugin.xml text. (552)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="552">
+				API changes (source and binary): GlobalOptionsDialog.getAlgorithmToOptionMap() and the protected loadAlgorithmsAsPlugins() and getDefaultAlgorithms() use Map&lt;JRadioButton, InferenceAlgorithmOptionPanel&gt; instead of JRadioButtonMenuItem keys. A third-party plug-in that calls or overrides them must be rebuilt. (552)
+			</action>
+		</release>
+
+		<release version="4.49.0" date="unreleased" description="Fixes after 4.48.85 and the Maven Central coordinates (org.unbbayes). Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="1404">
+				The core zip now contains examples/bn/net/Pathfinder.net, which the incremental junction tree tutorials open. (1404)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1224">
+				After setAsPermanentEvidence(..., true) deleted a node, the next propagate() gave wrong posteriors; the tables are now refreshed in that case too. (1224)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1402">
+				Help &gt; About showed the same Build ID for every build; it is now stamped at build time with the UTC build time and the git commit. (1402)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1474">
+				The Maven groupId is now org.unbbayes in every POM, with the project metadata Maven Central requires. (1474)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1475">
+				The Java Plug-in Framework jar is now org.unbbayes.thirdparty:jpf:1.5.0-unbbayes.1, so the core depends only on published versions. (1475)
+			</action>
+		</release>
+
 		<release version="4.48.85" date="unreleased" description="Bug fixes after 4.38.64 (XXE, atomic save, junction tree, soft evidence), plug-in resource bundles and the new brand mark. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="add" issue="444">
 				UnBBayes Assistant (alpha): a panel beside the editor that works in your window with a local (Ollama) or hosted language model. Every number comes from UnBBayes; a number no tool produced is flagged. Shown in development and alpha builds. (444, 918)

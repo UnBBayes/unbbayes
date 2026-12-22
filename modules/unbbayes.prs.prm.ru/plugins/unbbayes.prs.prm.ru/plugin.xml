@@ -4,7 +4,8 @@
 <!-- Its id must differ from unbbayes.prs.prm (the PRM module), so that both can be installed together (#176). -->
 <plugin id="unbbayes.prs.prm.ru" version="0.2.5">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <!-- 4.38.64: the first core that draws a plug-in's .svg icon (#1810) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.38.64" match="greater-or-equal"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">
@@ -12,7 +13,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.prs.prm.ru" path="unbbayes.prs.prm2-0.2.5-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.prs.prm.ru" path="unbbayes.prs.prm2-0.2.5.jar" type="code" >
         	<export prefix="*"/>
         </library>
         <!-- Libraries in lib/ (dist.xml copies them; keep both lists in step, #432) -->
@@ -60,7 +61,7 @@
         <parameter id="name" value="PRM - RU" />
         <parameter id="builder" value="unbbayes.prm.extension.PRMWindowBuilder" />
 		<parameter id="description" value="Probabilistic Relational Model with reference uncertainty" />
-		<parameter id="icon" value="prmIcon.png" />
+		<parameter id="icon" value="prm-ru.svg" />
 		<parameter id="category" value="bn" />
     </extension>
 </plugin>

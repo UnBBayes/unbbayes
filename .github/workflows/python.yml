@@ -1,19 +1,70 @@
 # The Python package under python/ (issue #1354): lint, tests on Linux, macOS and Windows for the
 # supported Pythons, and an sdist build. Nothing is uploaded to PyPI from here: Rommel owns the
 # PyPI project, and publishing comes with python-0.2.0 (#1322).
+#
+# This is the full matrix (11 jobs). It runs when the package can change, on python-v* tags, weekly
+# and by hand (#1583). A change that only feeds the package data (examples/, testdata/, the Java parity
+# runner, build files) runs python-quick.yml instead: the same tests on one Python, one job. The filter is
+# "everything except what is known to need only one Python", so a file nobody classified still runs the
+# full matrix. Tests pin both lists: tools/ci/test_workflow_paths.py.
+# The Python tutorial's two pages run it too: tests/test_tutorial.py runs their code (#1965).
 name: Python
 
 on:
+  # Pushes to main and release/* use the same list as a PR ("release/**-commit" branches are PR branches,
+  # so they are left out; #1566).
   push:
-    branches: [main]
-  # The package, the shared parity corpus its tests read (#1321), and this workflow. Like
-  # mcp-tests.yml, PRs from this repository are checked here, because the push trigger only
-  # covers main.
-  pull_request:
+    branches: [main, 'release/**', '!release/**-commit']
+    tags: ['python-v*']
     paths:
-      - 'python/**'
-      - 'testdata/parity/**'
+      - '**'
+      - '!docs/**'
+      - '!*.md'
+      - '!web/**'
+      - '!mcp/**'
+      - '!src/**'
+      - '!modules/**'
+      - '!plugins/**'
+      - '!lib/**'
+      - '!examples/**'
+      - '!testdata/**'
+      - '!tools/**'
+      - '!python/mebn-learning/**'
+      - '!pom.xml'
+      - '!.github/**'
       - '.github/workflows/python.yml'
+      - '.github/workflows/python-quick.yml'
+      - 'docs/tutorials/python.md'
+      - 'docs/pt/tutorial-python.md'
+  # A PR runs the full matrix unless every changed file is on the list below; the files that only feed the
+  # package run python-quick.yml (one job), and docs, web, MCP and the core run neither (#1566).
+  pull_request:
+    # opened/synchronize as by default, plus the draft switches: a draft runs only the light job(s), and
+    # marking it ready runs everything (#1625)
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!*.md'
+      - '!web/**'
+      - '!mcp/**'
+      - '!src/**'
+      - '!modules/**'
+      - '!plugins/**'
+      - '!lib/**'
+      - '!examples/**'
+      - '!testdata/**'
+      - '!tools/**'
+      - '!python/mebn-learning/**'
+      - '!pom.xml'
+      - '!.github/**'
+      - '.github/workflows/python.yml'
+      - '.github/workflows/python-quick.yml'
+      - 'docs/tutorials/python.md'
+      - 'docs/pt/tutorial-python.md'
+  # Weekly, so the Pythons and OSes the quick job skips are still exercised when nothing in python/ changes.
+  schedule:
+    - cron: '23 5 * * 1'
   workflow_dispatch:
 
 # Read-only token: this workflow never writes to the repository.
@@ -23,7 +74,7 @@ permissions:
 # One run per branch / PR; a newer push cancels the superseded run. Runs on main and release/* are never cancelled or replaced
 # (each has its own group: a group keeps one pending run, and a newer push would replace it; #1508).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || ((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) && github.run_id) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || (startsWith(github.ref, 'refs/heads/release/') && github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
@@ -32,7 +83,7 @@ defaults:
     shell: bash
 
 env:
-  # The uv release the lock file was written with; bump both together.
+  # The uv release the lock file was written with; bump both together (and python-quick.yml's).
   UV_VERSION: '0.13.12'
   # Fail instead of silently re-resolving when pyproject.toml and uv.lock disagree.
   UV_LOCKED: '1'
@@ -58,17 +109,19 @@ jobs:
   test:
     # Every supported Python on Linux; the oldest and newest on macOS and Windows, where the
     # differences are about paths and line endings rather than the interpreter.
+    # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
         python: ['3.11', '3.12', '3.13', '3.14', '3.15']
-        include:
-          - { os: macos-latest, python: '3.11' }
-          - { os: macos-latest, python: '3.15' }
-          - { os: windows-latest, python: '3.11' }
-          - { os: windows-latest, python: '3.15' }
+        # No macOS on a pull request, and macos-15-intel elsewhere (#2070): the macOS arm64 pool (macos-latest) cancelled
+        # jobs with 0 steps on 2026-12-15 ("not acquired by Runner of type hosted"), while macos-15-intel got a runner.
+        # The macOS legs run on main, release/* and tags, and report without blocking.
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"windows-latest","python":"3.11"},{"os":"windows-latest","python":"3.15"}]' || '[{"os":"macos-15-intel","python":"3.11"},{"os":"macos-15-intel","python":"3.15"},{"os":"windows-latest","python":"3.11"},{"os":"windows-latest","python":"3.15"}]') }}
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -86,6 +139,8 @@ jobs:
         run: uv run --python "${{ matrix.python }}" --managed-python pytest
 
   sdist:
+    # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -112,3 +167,59 @@ jobs:
           path: python/dist/*.tar.gz
           if-no-files-found: error
           retention-days: 14
+
+  live:
+    # The client against the real web server (#1320, #1355): the server's jar is built from this
+    # checkout, unbbayes.server.start() launches it (UNBBAYES_JAR), and the live tests and the whole
+    # parity corpus run through the client (UNBBAYES_LIVE_URL). Asia's beliefs must match the anchor.
+    # A change to web/ or the core alone does not start this workflow; the weekly run covers those.
+    # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # its own Maven cache, saved on main at the end of the job (CiCacheWiringTest)
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: '21'
+          scope: python-live
+          central-mirror: 'true'
+      # The core and the MCP module web/server names, as Web's server job installs them (versioning.md
+      # section 8); then the jar alone, without the editor (the tests use only the API)
+      - name: Install the core and the MCP module
+        working-directory: .
+        run: tools/release/web/install-pinned.sh
+      - name: Build the web server's jar
+        working-directory: .
+        run: mvn -B -q -DskipTests package -f web/server/pom.xml
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install uv
+        run: python -m pip install "uv==$UV_VERSION"
+      - name: Live tests through a server the package starts
+        run: |
+          shopt -s failglob
+          jars=("$GITHUB_WORKSPACE"/web/server/target/unbbayes-web-server-*.jar)
+          export UNBBAYES_JAR="${jars[0]}"
+          echo "jar: $UNBBAYES_JAR"
+          uv run python - <<'PYEOF'
+          import os, subprocess, sys
+          import unbbayes
+          with unbbayes.server.start() as server:
+              env = {**os.environ, "UNBBAYES_LIVE_URL": server.url}
+              code = subprocess.call(["pytest", "-ra"], env=env)
+              if code:
+                  print(f"server log: {server.log}")
+                  print(server.log.read_text(errors="replace")[-20000:])
+          sys.exit(code)
+          PYEOF
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: python-live
+          complete: ${{ job.status == 'success' }}

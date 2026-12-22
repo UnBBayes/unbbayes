@@ -77,6 +77,14 @@ public interface Workspace {
 	}
 
 	/**
+	 * The network as .net text, for a saved conversation (#1724), or null if this workspace has
+	 * none or cannot write it. It must not change the network. This default has none.
+	 */
+	default String networkText() {
+		return null;
+	}
+
+	/**
 	 * What the user sees in the window now, for a lesson's checkpoints (#914): whether the
 	 * network is compiled, and the evidence entered, as {@code {"compiled": bool, "evidence":
 	 * {"Node": "state" or a finding object}}}. This default reads them from describe_network;

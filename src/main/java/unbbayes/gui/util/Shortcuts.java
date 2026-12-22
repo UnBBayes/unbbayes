@@ -33,10 +33,27 @@ public final class Shortcuts {
 			return platformDefaultMask();
 		}
 		try {
-			return Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+			return toExtendedMask(Toolkit.getDefaultToolkit().getMenuShortcutKeyMask());
 		} catch (HeadlessException e) {
 			return platformDefaultMask();
 		}
+	}
+
+	/**
+	 * The extended (<code>*_DOWN_MASK</code>) form of an old-style modifier mask. {@code Toolkit.getMenuShortcutKeyMaskEx()}
+	 * is Java 10, so the core, compiled for Java 8 (#1440), asks for the old mask and converts it here.
+	 *
+	 * @param oldMask a mask of {@code InputEvent.*_MASK} bits
+	 * @return the same modifiers as {@code InputEvent.*_DOWN_MASK} bits
+	 */
+	static int toExtendedMask(int oldMask) {
+		int ex = 0;
+		if ((oldMask & java.awt.event.InputEvent.SHIFT_MASK) != 0) ex |= java.awt.event.InputEvent.SHIFT_DOWN_MASK;
+		if ((oldMask & java.awt.event.InputEvent.CTRL_MASK) != 0) ex |= java.awt.event.InputEvent.CTRL_DOWN_MASK;
+		if ((oldMask & java.awt.event.InputEvent.META_MASK) != 0) ex |= java.awt.event.InputEvent.META_DOWN_MASK;
+		if ((oldMask & java.awt.event.InputEvent.ALT_MASK) != 0) ex |= java.awt.event.InputEvent.ALT_DOWN_MASK;
+		if ((oldMask & java.awt.event.InputEvent.ALT_GRAPH_MASK) != 0) ex |= java.awt.event.InputEvent.ALT_GRAPH_DOWN_MASK;
+		return ex;
 	}
 
 	/** ⌘ on macOS, Ctrl elsewhere, without asking the toolkit. */

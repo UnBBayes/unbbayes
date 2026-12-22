@@ -6,17 +6,38 @@
 name: MCP tests
 
 on:
-  # Every push to main, so main always has a result for the server.
+  # Pushes to main and release/* use the same list as a PR (a merge that changes only docs needs no run;
+  # "release/**-commit" branches are PR branches, so they are left out); tags are never filtered (#1566).
   push:
-    branches: [main]
-  # PRs whose changes can break the server: the server itself, the core's action layer that its
-  # tools call, and this workflow. Unlike build.yml, PRs from this repository are checked here
-  # too, because the push trigger above only covers main.
+    branches: [main, 'release/**', '!release/**-commit']
+    tags: ['**']
+    paths:
+      - '**'
+      - '!docs/**'
+      - 'docs/design/mcp-server.md'
+      - '!*.md'
+      - '!python/**'
+      - '!testdata/**'
+      - '!web/**'
+      - '!modules/**'
+      - '!plugins/**'
+  # A PR skips this workflow only when every changed file is on the "cannot affect it" list below
+  # (#1566): a pattern with ! removes files from the match, so anything not listed there still runs it.
+  # The server depends on the core (src/, lib/, pom.xml, .github/ ...) and reads examples/bn/ and
+  # docs/design/mcp-server.md (DocsToolListTest), which is listed again after docs/**.
+  # Unlike build.yml, PRs from this repository are checked here too. Tests pin this list:
+  # tools/ci/test_workflow_paths.py.
   pull_request:
     paths:
-      - 'mcp/**'
-      - 'src/main/java/unbbayes/actions/**'
-      - '.github/workflows/mcp-tests.yml'
+      - '**'
+      - '!docs/**'
+      - 'docs/design/mcp-server.md'
+      - '!*.md'
+      - '!python/**'
+      - '!testdata/**'
+      - '!web/**'
+      - '!modules/**'
+      - '!plugins/**'
   workflow_dispatch:
 
 # Read-only token: this workflow never writes to the repository.
@@ -26,7 +47,7 @@ permissions:
 # One run per branch / PR; a newer push cancels the superseded run. Runs on main and release/* are never cancelled or replaced
 # (each has its own group: a group keeps one pending run, and a newer push would replace it; #1508).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || ((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) && github.run_id) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || (startsWith(github.ref, 'refs/heads/release/') && github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -55,8 +76,8 @@ jobs:
       - name: Test the MCP server
         run: |
           set -o pipefail   # so a failing mvn is not hidden by the tail below
-          # tail -n 1: after a retried download the wrapper has passed on the failed attempt's output too
-          core=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout | tail -n 1)
+          # read from the pom, not with Maven's help plugin, which hung downloading itself (#1639)
+          core=$(tools/release/central/pom-version.sh pom.xml)
           mvn -B -f mcp/pom.xml -Dunbbayes.version="$core" verify
 
       - name: Upload test reports

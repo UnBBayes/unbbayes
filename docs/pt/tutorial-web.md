@@ -10,7 +10,7 @@ nome a ela, exporta, exclui e restaura. Leva cerca de quinze minutos. O
 
 Antes de começar, rode o editor web no seu computador: descompacte o arquivo compose da versão e rode
 `docker compose up`, ou rode `java -jar unbbayes-web-1.0.0.jar` com Java 21 (veja
-[Iniciar](editor-web.md#iniciar)). Depois abra <http://localhost:8080/>.
+[Iniciar](editor-web.md#iniciar)). Depois abra <http://localhost:8080/>. Em um Mac com Apple silicon e a Web 1.0.0, veja o problema conhecido ([#2180](https://github.com/UnBBayes/unbbayes/issues/2180), em [Iniciar](editor-web.md#iniciar)): acrescente `platform: linux/amd64`.
 
 **Ou experimente online** em <https://web.unbbayes.org>: nada para instalar. Lá, qualquer pessoa com o link de uma rede
 pode abri-la e editá-la, então não coloque modelos privados, e excluir está desligado, então pule o
@@ -19,7 +19,7 @@ passo 10.
 ## 1. A página inicial
 
 A página inicial tem **Nova rede**, **Abrir um arquivo…** (ou solte um arquivo na página), quatro
-exemplos e as redes deste servidor. Abaixo da linha de conexão estão as versões do editor web e do
+exemplos e as suas redes recentes (em um servidor público, só as que este navegador abriu). Abaixo da linha de conexão estão as versões do editor web e do
 núcleo.
 
 ![A página inicial: nova rede, abrir um arquivo, exemplos e as redes deste servidor](../assets/tutorials/web-pt/1-start.png)
@@ -32,7 +32,7 @@ núcleo.
 
 ![A clínica de tórax no editor, sem evidências](../assets/tutorials/web-pt/2-asia.png)
 
-Abrir o mesmo exemplo de novo mais tarde reabre esta cópia, enquanto ninguém a editar.
+Abrir o mesmo exemplo de novo mais tarde, neste navegador, reabre esta cópia, enquanto você não a editar. A cópia é só sua: outros visitantes que abrem o mesmo exemplo recebem cópias próprias e nunca veem suas evidências nem suas edições.
 
 ## 3. Entre uma evidência e veja as crenças
 
@@ -93,7 +93,7 @@ P(evidência) = 0,6471 é a probabilidade de a grama estar molhada.
 
 ## 8. Dê um nome à sua rede
 
-A sua rede se chama Sem_titulo. Clique no nome na barra superior (ou tecle F2), digite `Meu irrigador` e
+A sua rede se chama Sem título. Clique no nome na barra superior (ou tecle F2), digite `Meu irrigador` e
 tecle Enter. Esc cancela. Renomear é uma edição: **Desfazer** volta atrás.
 
 ![Renomeando a rede pelo título](../assets/tutorials/web-pt/8-rename.png)

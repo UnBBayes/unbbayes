@@ -11,7 +11,7 @@
    the answers: the tool count is the manifest's, the server named itself, and the folder it works in exists.
 Needs python3 and Java 17+ on the machine; writes only into temporary folders.
 """
-import json, os, re, shutil, subprocess, sys, tempfile, zipfile
+import json, os, re, shutil, struct, subprocess, sys, tempfile, zipfile
 
 PLACEHOLDER = re.compile(r"\$\{([^}]*)\}")
 
@@ -96,6 +96,14 @@ def main():
         with open(os.path.join(folder, "manifest.json")) as f:
             manifest = json.load(f)
         lint(manifest)
+        # the icon the manifest names ships in the bundle, as a 512 px PNG (#1273)
+        icon = os.path.join(folder, manifest.get("icon", "icon.png"))
+        if not os.path.isfile(icon):
+            fail("the manifest's icon %s is not in the bundle" % manifest.get("icon"))
+        with open(icon, "rb") as f:
+            head = f.read(24)
+        if head[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", head[16:24]) != (512, 512):
+            fail("the icon is not a 512 x 512 PNG")
         want = len(manifest["tools"])
         for label, defaults in (("with the settings' defaults", True), ("with no saved settings", False)):
             home = os.path.join(work, "home-" + ("d" if defaults else "u"))

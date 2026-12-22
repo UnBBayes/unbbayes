@@ -88,7 +88,7 @@ public class EntitiesSearchPanel extends IUMPSTPanel {
 		if (buttonAddRelationship == null){
 			buttonAddRelationship = new JButton (IconController.getInstance().getRelationshipIcon());
 			buttonAddRelationship.setToolTipText(resource.getString("hpAddRelationship"));
-			buttonAddRelationship.setForeground(Color.blue);
+			// no blue foreground: the SVG icon is drawn in the button's foreground, and the theme's stays readable (#1809)
 			buttonAddRelationship.addActionListener(new ActionListener() {
 
 				public void actionPerformed(ActionEvent e) {
@@ -109,7 +109,7 @@ public class EntitiesSearchPanel extends IUMPSTPanel {
 		if (buttonAddEntity == null){
 			buttonAddEntity = new JButton (IconController.getInstance().getAddIconP());
 			buttonAddEntity.setToolTipText(resource.getString("hpAddEntity"));
-			buttonAddEntity.setForeground(Color.blue);
+			// no blue foreground: the SVG icon is drawn in the button's foreground, and the theme's stays readable (#1809)
 			
 			buttonAddEntity.addActionListener(new ActionListener() {
 
@@ -137,9 +137,10 @@ public class EntitiesSearchPanel extends IUMPSTPanel {
 	public JButton createButtonCancel() {
 
 		if (buttonCancel == null){
-			buttonCancel = new JButton (IconController.getInstance().getEditClear());
+			// the plug-in's cancel-search SVG, which follows the theme (#1809)
+			buttonCancel = new JButton (IconController.getInstance().getCancelSearchIcon());
 			buttonCancel.setToolTipText(resource.getString("hpCleanSearch"));
-			buttonCancel.setForeground(Color.blue);
+			// no blue foreground: the SVG icon is drawn in the button's foreground, and the theme's stays readable (#1809)
 
 			buttonCancel.addActionListener(new ActionListener() {
 
@@ -176,7 +177,7 @@ public class EntitiesSearchPanel extends IUMPSTPanel {
 		if(buttonSearch == null){
 			buttonSearch = new JButton(IconController.getInstance().getSearchIcon());
 			buttonSearch.setToolTipText(resource.getString("hpSearchEntity"));
-			buttonSearch.setForeground(Color.blue);
+			// no blue foreground: the SVG icon is drawn in the button's foreground, and the theme's stays readable (#1809)
 		}
 		buttonSearch.addActionListener(new ActionListener() {
 

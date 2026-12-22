@@ -33,22 +33,59 @@ public class CiSelectWiringTest {
 	@Test
 	public void selectableJobsFailSafe() throws Exception {
 		String yml = build().replaceAll("\\s+", " ");
+		for (String out : new String[] { "newer_java", "launchers", "learning_macos" }) {
+			// select's answer (a pull request), else the headless job's (a push to main, #1613), else empty = run
+			assertTrue(out, yml.contains("(needs.select.outputs." + out + " || needs.headless.outputs." + out + ") != 'false'"));
+			assertFalse("never == 'true': a failed select would skip the job", yml.contains("needs.headless.outputs." + out + " == 'true'"));
+		}
+		assertTrue("modules", yml.contains("needs.select.outputs.modules != 'false'"));
 		for (String out : new String[] { "newer_java", "launchers", "learning_macos", "modules" }) {
-			assertTrue(out, yml.contains("needs.select.outputs." + out + " != 'false'"));
 			assertFalse("never == 'true': a failed select would skip the job", yml.contains("needs.select.outputs." + out + " == 'true'"));
 		}
 		assertTrue("a failed select must not skip the job silently", yml.contains("!cancelled() &&"));
 	}
 
-	/** The select job exists, always runs, and passes the event and ref so main, release/* and tags run everything. */
+	/** The select job exists, runs for every pull request (not for a push, #1610), and passes the event and ref so main, release/* and tags run everything. */
 	@Test
 	public void selectJobPassesEventAndRef() throws Exception {
 		String yml = build();
 		String sel = yml.substring(yml.indexOf("\n  select:\n"), yml.indexOf("\n  build:\n"));
-		assertFalse("select has no if:", sel.contains("\n    if:"));
+		assertTrue("select runs only for a pull request; a push runs everything without it (#1610)",
+				sel.contains("\n    if: github.event_name == 'pull_request'\n"));
 		assertTrue(sel.contains("select_jobs.py --event \"$EVENT\" --ref \"$REF\""));
 		assertTrue(sel.contains("--github-output \"$GITHUB_OUTPUT\""));
 		assertTrue("build, headless and plugins stay unconditional", !yml.contains("needs.select.outputs.build")
 				&& !yml.contains("needs.select.outputs.headless") && !yml.contains("needs.select.outputs.plugins"));
+	}
+
+	/**
+	 * #1613: a push to main picks the compatibility jobs from the pushed range in the headless job (select does not
+	 * run there), a failure of that step leaves the outputs empty so the jobs run, and a nightly schedule runs all.
+	 */
+	@Test
+	public void pushToMainPicksCompatJobsFromTheRangeAndNightlyRunsAll() throws Exception {
+		String yml = build();
+		assertTrue(yml.contains("\n  schedule:\n    - cron:"));
+		String head = yml.substring(yml.indexOf("\n  headless:\n"), yml.indexOf("\n  newer-java:\n"));
+		assertTrue(head.contains("if: github.event_name == 'push' && github.ref == 'refs/heads/main'"));
+		assertTrue("fail safe: a failing pick leaves the outputs empty", head.contains("continue-on-error: true"));
+		assertTrue(head.contains("select_jobs.py --event push --ref \"$GITHUB_REF\" --before \"$base\""));
+		// the base is the head of the newest main push Build that ran, not event.before (#1614 replaces pending runs)
+		assertTrue(head.contains("gh run list --workflow Build --branch main --event push --status completed"));
+		assertTrue(head.contains("select(.conclusion == \"success\" or .conclusion == \"failure\")"));
+		assertFalse("not github.event.before: replaced runs would hide their commits", head.contains("event.before"));
+		assertTrue("gh run list needs actions: read", head.contains("actions: read"));
+		assertTrue("the nightly run has its own concurrency group", yml.contains("(github.event_name == 'schedule' && 'nightly')"));
+		String report = yml.substring(yml.indexOf("\n  nightly-report:\n"));
+		assertTrue(report.contains("github.event_name == 'schedule'"));
+		assertTrue(report.contains("compat: nightly failed"));
+		// a job that never got a runner is "cancelled", and the run is red all the same (first nightly, 2026-12-14);
+		// !cancelled() keeps a hand-cancelled run from opening an issue
+		String condition = report.substring(report.indexOf("    if:"), report.indexOf("\n    needs:"));
+		assertTrue(condition, condition.contains("contains(needs.*.result, 'failure')"));
+		assertTrue(condition, condition.contains("contains(needs.*.result, 'cancelled')"));
+		assertTrue(condition, condition.contains("!cancelled()"));
+		assertFalse(condition, condition.contains("always()"));
+		assertTrue("only this job may write", report.contains("issues: write") && yml.indexOf("issues: write") == yml.lastIndexOf("issues: write"));
 	}
 }

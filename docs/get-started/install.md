@@ -163,4 +163,10 @@ An example with evidence is at the end of [Your first Bayesian network](first-ne
 - **Messages on the console at start-up**, such as `log4j:WARN No appenders could be found`,
   `java.io.FileNotFoundException: config.cfg` or `Error reading base plugin name from application.properties`.
   They do not stop UnBBayes and can be ignored.
+- **`clique of N cells exceeds the 2^31 table limit` when I compile a network.** Compiling builds one probability
+  table per clique of the junction tree, and a table cannot hold more than 2^31 - 1 cells (about 2.1 billion).
+  `N` is the size this network would need, the product of the numbers of states of the nodes in its largest clique.
+  The network is too large for exact inference, so no memory setting will help: remove or merge nodes, reduce
+  the number of states of the nodes with most states, remove arcs, or evaluate with sampling instead of exact inference. Before UnBBayes 4.50.0 this showed up as
+  `java.lang.NegativeArraySizeException`.
 - More notes from the old wiki: [OpenJDK and the Java Plugin Framework](../wiki/compatibility-issue-of-openjdk-and-jpf.md).

@@ -261,7 +261,8 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 */
 	public void evaluateNetwork() {
 		if (singleEntityNetwork != null
-				&& singleEntityNetwork instanceof ProbabilisticNetwork) {
+				&& singleEntityNetwork instanceof ProbabilisticNetwork
+				&& EvaluationController.canEvaluate((ProbabilisticNetwork) singleEntityNetwork)) {
 			EvaluationController evaluationController = new EvaluationController(
 					(ProbabilisticNetwork) singleEntityNetwork);
 			screen.changeToPNEvaluationPane(evaluationController.getView());
@@ -269,8 +270,13 @@ public class NetworkController implements KeyListener, INetworkMediator {
 			// The texts of the evaluation dialog are in GuiResources (#74).
 			ResourceBundle guiResource = unbbayes.util.ResourceController.newInstance().getBundle(
 					unbbayes.gui.resources.GuiResources.class.getName());
+			// An influence diagram is a ProbabilisticNetwork too, but has decision and utility nodes (#306): say so.
+			// Both keys are read with a literal, so EvaluationI18nTest finds them in the source.
+			String message = singleEntityNetwork instanceof ProbabilisticNetwork
+					? guiResource.getString("evaluationNoDecisionNodes")
+					: guiResource.getString("evaluationNotProbabilisticNetwork");
 			JOptionPane.showMessageDialog(screen,
-					guiResource.getString("evaluationNotProbabilisticNetwork"),
+					message,
 					guiResource.getString("evaluationErrorTitle"), JOptionPane.ERROR_MESSAGE);
 		}
 	}

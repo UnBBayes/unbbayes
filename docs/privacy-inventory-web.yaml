@@ -1,0 +1,59 @@
+# Privacy inventory of UnBBayes Web 1.0.0 (the hosted copy, web.unbbayes.org, and the jar), for core/privacycheck.py.
+# Built from the client source at web-v1.0.0 (web/client/src: every localStorage and sessionStorage key, the visit-count image) and from the
+# Uber TL's ruling on #1393 / #2137: the hosting sets one technical cookie, GAESA (Cloud Run session affinity; kept, #2140 not planned).
+# This is the web product's inventory; docs/privacy-inventory.yaml is the desktop app's (#2144), so the web one has its own name (#2141).
+#   privacycheck.py --inventory docs/privacy-inventory-web.yaml --observed <web-e2e.json> --docs docs/user-guide docs/tutorials docs/developer docs/design docs/pt
+# Owner: Web team. Update it in the same PR as any change that adds a cookie, a storage key, a file or an outside host.
+cookies:
+  - name: GAESA
+    set_by: Google Cloud Run (the hosting, session affinity)
+    lifetime: about 30 days (observed expiry on 2026-12-16 was 2027-01-15)
+    purpose: keeps a visitor's requests on the same server instance
+    conditional: false
+storage:
+  - key: unbbayes.recent
+    kind: local
+    purpose: the start page's "Your recent networks (this browser)" list
+  - key: "unbbayes.owner.*"
+    kind: local
+    purpose: the edit token for each network this browser created (ownership)
+  - key: "unbbayes.example.*"
+    kind: local
+    purpose: remembers which example copies this browser opened
+    conditional: true
+  - key: unbbayes.theme
+    kind: local
+    purpose: light or dark theme
+    conditional: true
+  - key: unbbayes.leftPanel
+    kind: local
+    purpose: left panel open or closed
+    conditional: true
+  - key: unbbayes.nodeView
+    kind: local
+    purpose: node view (Beliefs or Compact)
+    conditional: true
+  - key: unbbayes.evidenceOrder
+    kind: local
+    purpose: order of nodes in the Evidence panel
+    conditional: true
+  - key: unbbayes.cptLayout
+    kind: local
+    purpose: layout of the probability table
+    conditional: true
+  - key: unbbayes.softEvidenceMode
+    kind: local
+    purpose: last mode used in the soft-evidence dialog
+    conditional: true
+  - key: unbbayes.author
+    kind: session
+    purpose: this tab's author name in the edit log, kept for the tab's life
+files: []
+hosts:
+  - host: unbbayes-web.goatcounter.com
+    purpose: visit counting, hosted copy only; one image request per page load, fixed path, never a network id, name or content
+subjects:
+  - GoatCounter
+  - visit counting
+  - contagem de visitas
+own_names: [UnBBayes]

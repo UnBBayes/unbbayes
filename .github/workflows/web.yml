@@ -1,5 +1,6 @@
 # Builds and tests the web platform's service in web/ (issue #715, design docs/design/web-platform.md).
-# Runs only when web/, the core it is built against, or this file changes.
+# On a PR it always starts, so its checks always report (#1733); the `changes` job skips the heavy jobs
+# when the change cannot affect the web server (docs, python/, modules/, plugins/: #1566).
 name: Web
 
 # Every PR that touches these paths runs here, from a fork or from a branch of this repository
@@ -8,38 +9,79 @@ name: Web
 # workflow_dispatch lets a reviewer start it by hand on any branch.
 on:
   workflow_dispatch:
+  # Pushes to main and release/* use the same list as a PR (a merge that changes only docs needs no run;
+  # "release/**-commit" branches are PR branches, so they are left out); tags are never filtered (#1566).
   push:
-    branches: [main]
+    branches: [main, 'release/**', '!release/**-commit']
+    tags: ['**']
     paths:
-      - 'web/**'
-      - 'examples/bn/**'
-      - 'src/main/**'
-      - 'mcp/**'
-      - 'pom.xml'
-      - '.github/workflows/web.yml'
-      - 'tools/release/web/test-install-pinned.sh'
-      - 'tools/release/web/install-pinned.sh'
+      - '**'
+      - '!docs/**'
+      - '!*.md'
+      - '!python/**'
+      - '!testdata/**'
+      - '!modules/**'
+      - '!plugins/**'
+  # A PR always starts this workflow, with no paths filter (#1733): a required check must report on every
+  # PR, and a path-filtered workflow never reports on the PRs it skips. The `changes` job applies the push
+  # list above to the PR's files instead (tools/ci/web_gate.py), so a PR still skips the heavy jobs only
+  # when every changed file is on the "cannot affect it" list (#1566): a pattern with ! removes files from
+  # the match, so anything not listed there still runs them. Web needs the core (src/, lib/, pom.xml,
+  # .github/ ...), mcp/ (it embeds the server) and examples/bn/. Tests pin the list:
+  # tools/ci/test_workflow_paths.py.
   pull_request:
-    paths:
-      - 'web/**'
-      - 'examples/bn/**'
-      - 'src/main/**'
-      - 'mcp/**'
-      - 'pom.xml'
-      - '.github/workflows/web.yml'
-      - 'tools/release/web/test-install-pinned.sh'
-      - 'tools/release/web/install-pinned.sh'
+    # opened/synchronize as by default, plus the draft switches: a draft runs only the light job(s), and
+    # marking it ready runs everything (#1625)
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
 
 # Read-only token: this workflow never writes to the repository.
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || ((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) && github.run_id) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || (startsWith(github.ref, 'refs/heads/release/') && github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Whether this run can affect the web server (#1733). Pushes and manual runs already passed the push
+  # paths filter, so they say yes; a PR applies the same list to its files. Light: it runs on a draft too.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      web: ${{ steps.pick.outputs.web }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/workflows/web.yml
+            tools/ci/web_gate.py
+          sparse-checkout-cone-mode: false
+
+      - name: Does this change affect the web server?
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -o pipefail
+          if [ "$EVENT" != pull_request ]; then echo "web=true" | tee -a "$GITHUB_OUTPUT"; exit 0; fi
+          # a renamed file counts at both paths: a rename out of web/ still affects the web server
+          gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)' \
+            > "$RUNNER_TEMP/files.txt"
+          echo "$(wc -l < "$RUNNER_TEMP/files.txt") changed files"
+          python3 tools/ci/web_gate.py affected < "$RUNNER_TEMP/files.txt" | tee -a "$GITHUB_OUTPUT"
+
   server:
+    # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -82,6 +124,8 @@ jobs:
           complete: ${{ job.status == 'success' }}
 
   client:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -107,8 +151,51 @@ jobs:
         run: npm run build
         working-directory: web/client
 
+  openapi:
+    # REST API v1's compatibility check (ADR #1315 section 4, #1463): oasdiff compares the checked-in
+    # web/server/api/openapi-v1.json on the PR's base with the PR's, and fails a breaking change (a breaking
+    # change needs /api/v2). The server job's OpenApiV1DocumentTest keeps the checked-in file equal to what
+    # the server generates, so an additive change shows up here as a change to that file. Light: no Maven,
+    # so it runs on a draft too (#1625).
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DOC: web/server/api/openapi-v1.json
+      BASE: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Compare the v1 document with the base branch's
+        run: |
+          mkdir -p "$RUNNER_TEMP/oas"
+          if ! git show "$BASE:$DOC" > "$RUNNER_TEMP/oas/base.json" 2>/dev/null; then
+            echo "::notice::the base branch has no $DOC yet; nothing to compare (#1463)"
+            exit 0
+          fi
+          cp "$DOC" "$RUNNER_TEMP/oas/head.json"
+          # A new error code is additive in v1: the document lists every code as the enum of
+          # ApiError.code, and clients treat an unknown code as unknown (ADR #1315 section 3). oasdiff
+          # counts a value added to a response enum as breaking, so that one rule is a warning (#1465).
+          echo 'response-property-enum-value-added warn' > "$RUNNER_TEMP/oas/levels.txt"
+          # oasdiff from its GitHub release, pinned by version and SHA-256, not its Docker Hub image (#2257):
+          # a Docker Hub outage must not turn this required check red.
+          curl -fsSL -o "$RUNNER_TEMP/oasdiff.tgz" \
+            https://github.com/oasdiff/oasdiff/releases/download/v1.46.0/oasdiff_1.46.0_linux_amd64.tar.gz
+          echo "f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9  $RUNNER_TEMP/oasdiff.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/oasdiff.tgz" -C "$RUNNER_TEMP" oasdiff
+          (cd "$RUNNER_TEMP/oas" && "$RUNNER_TEMP/oasdiff" \
+            breaking base.json head.json --fail-on ERR --severity-levels levels.txt --format githubactions)
+
   e2e:
     # The editor in a real browser against the service's jar (#959).
+    # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -142,13 +229,15 @@ jobs:
         run: npm ci
         working-directory: web/client
 
-      - name: Install Chromium for Playwright
-        run: npx playwright install --with-deps chromium
+      - name: Install the browsers for Playwright (Chromium, Firefox and WebKit, for the paint check of #1880)
+        run: npx playwright install --with-deps chromium firefox webkit
         working-directory: web/client
 
       - name: Browser tests
         run: npm run e2e -- --trace off
         working-directory: web/client
+        env:
+          UB_E2E_ENGINES: all
 
       - name: Upload the report
         if: failure()
@@ -171,11 +260,16 @@ jobs:
   # The image as Cloud Run runs it (#1266): the postgres profile configured only by environment
   # variables, the port from $PORT, listening beyond 127.0.0.1 with allow-remote and trust-proxy.
   image:
+    # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:17-alpine
+        # The official image from its mirror on Amazon ECR Public, not Docker Hub, pinned by digest (#2257):
+        # a Docker Hub outage must not turn required checks red. Update the digest in the PR that bumps the tag.
+        image: public.ecr.aws/docker/library/postgres:17-alpine@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
         env:
           POSTGRES_DB: unbbayes
           POSTGRES_USER: unbbayes
@@ -190,8 +284,41 @@ jobs:
         with:
           persist-credentials: false
 
+      # Seed the image build with the Maven repository that the e2e job saves on main (the same core, MCP
+      # module and web/server dependencies), so the build does not download them from Central again (#1606).
+      # Restore only, with the e2e job's key: this job saves nothing (a save here could take the exact key
+      # before e2e's, with less in it), so it does not use the maven-setup action, which every job must pair
+      # with a maven-cache-save (CiCacheWiringTest). web-release.yml does not do this and resolves from Central.
+      - name: Restore the e2e job's Maven repository cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-e2e-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            m2-e2e-${{ runner.os }}-${{ runner.arch }}-
+
+      # A cache saved while Central was throttling can hold failure markers (see the maven-setup action)
+      - name: Drop Maven failure markers from the restored cache
+        run: |
+          if [ -d "$HOME/.m2/repository" ]; then
+            find "$HOME/.m2/repository" \( -name '*.lastUpdated' -o -name '*.part' \) -type f -delete
+          fi
+
+      - name: Put the cached Maven repository in the build context
+        run: |
+          mkdir -p web/m2-seed
+          if [ -d "$HOME/.m2/repository" ]; then cp -a "$HOME/.m2/repository/." web/m2-seed/; fi
+          echo "seed: $(find web/m2-seed -type f | wc -l) files, $(du -sh web/m2-seed | cut -f1)"
+
       - name: Build the image
-        run: docker build -f web/Dockerfile -t unbbayes-web:ci .
+        run: |
+          set -o pipefail
+          docker build --progress=plain --build-arg COMMIT="$(git rev-parse --short HEAD)" -f web/Dockerfile -t unbbayes-web:ci . 2>&1 | tee image-build.log
+
+      # The build runs Maven with -q, which hides download lines, so the proof is a file count: the seeded
+      # repository, and how many files the build added to it (about 40 are the installed core and MCP module).
+      - name: What the build added to the Maven repository
+        run: grep -E 'Maven repository seeded|Maven files added' image-build.log
 
       - name: Run it with environment-variable configuration and smoke-test it
         run: |
@@ -208,3 +335,28 @@ jobs:
           curl -fsS http://127.0.0.1:9090/actuator/health/readiness | grep -q '"UP"'
           curl -fsS http://127.0.0.1:9090/actuator/health/liveness | grep -q '"UP"'
           docker rm -f web
+
+  # The `image` check, made always-reporting so it can be required (#1733): it passes when `image` passed,
+  # when the change cannot affect the web server (`image` skipped), or on a draft (`image` waits for ready
+  # for review, which runs the workflow again); it fails otherwise, including when `changes` failed.
+  # The required check's name is this job's: image-gate.
+  image-gate:
+    needs: [changes, image]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/workflows/web.yml
+            tools/ci/web_gate.py
+          sparse-checkout-cone-mode: false
+
+      - name: Did the image pass, or was it not needed?
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          WEB: ${{ needs.changes.outputs.web }}
+          IMAGE: ${{ needs.image.result }}
+        run: python3 tools/ci/web_gate.py gate

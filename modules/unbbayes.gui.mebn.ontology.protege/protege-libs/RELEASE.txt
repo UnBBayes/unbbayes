@@ -1,0 +1,8 @@
+UNBBAYES PR-OWL 2 PROTEGE LIBRARIES - VERSION 1.2.7
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Numbered per release from here on (docs/design/versioning.md, section 4).
+
+No functional change; released so PR-OWL 2 1.2.13 has only released dependencies (#1504).
+First release of this module: earlier versions were only built as SNAPSHOTs (4.48.85 shipped 1.2.7-SNAPSHOT).
+Changed since then, not counted: the groupId org.unbbayes (#1474).

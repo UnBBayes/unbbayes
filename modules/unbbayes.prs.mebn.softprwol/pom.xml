@@ -4,7 +4,7 @@
 	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes.gui.mebn.prowl2rl</artifactId>
 	<version>1.0.9-SNAPSHOT</version>
-	<url>https://unbbayes.github.io/unbbayes/</url>
+	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
 			<name> GNU General Public License, Version 3, 29 June 2007</name>
@@ -87,7 +87,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes.gui.mebn.ontology.protege</artifactId>
-			<version>1.2.13-SNAPSHOT</version>
+			<version>1.2.13</version>
 		</dependency>
 		<!-- The core is "provided" in unbbayes.gui.mebn.ontology.protege, so it is not inherited (#156) -->
 		<dependency>

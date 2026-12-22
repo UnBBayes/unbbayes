@@ -5,7 +5,7 @@
 	<artifactId>unbbayes.prs.medg</artifactId>
 	<name>Multi-Entity Decision Graph</name>
 	<version>0.0.6-SNAPSHOT</version>
-	<url>https://unbbayes.github.io/unbbayes/</url>
+	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
 			<name> GNU Lesser General Public License, Version 3, 29 June 2007</name>
@@ -20,64 +20,9 @@
 	<inceptionYear>2015</inceptionYear>
 	<mailingLists>
 		<mailingList>
-			<name> Announcements. All messages on this list are also sent to the
-				users list.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-announce
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-announce
-			</unsubscribe>
-			<post>unbbayes-announce@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-announce
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in developing
-				UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-developers
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-developers
-			</unsubscribe>
-			<post>unbbayes-developers@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-developers
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in translating
-				UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-translators
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-translators
-			</unsubscribe>
-			<post>unbbayes-translators@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-translators
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in discussing
-				about UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-users
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-users
-			</unsubscribe>
-			<post>unbbayes-users@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-users
-			</archive>
+			<name>GitHub Discussions (questions, ideas and announcements; replaces the SourceForge mailing lists)</name>
+			<post>https://github.com/UnBBayes/unbbayes/discussions</post>
+			<archive>https://github.com/UnBBayes/unbbayes/discussions</archive>
 		</mailingList>
 	</mailingLists>
 	<developers>
@@ -195,13 +140,13 @@
 <!-- 			<dependency> -->
 <!-- 				<groupId>org.unbbayes</groupId> -->
 <!-- 				<artifactId>unbbayes.prs.mebn</artifactId> -->
-<!-- 				<version>1.20.20-SNAPSHOT</version> -->
+<!-- 				<version>1.20.20</version> -->
 <!-- 				<optional>false</optional> -->
 <!-- 			</dependency> -->
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes.gui.mebn.ontology.protege</artifactId>
-				<version>1.2.13-SNAPSHOT</version>
+				<version>1.2.13</version>
 				<optional>false</optional>
 			</dependency>
 			<!-- The core is "provided" in unbbayes.gui.mebn.ontology.protege, so it is not inherited (#156) -->

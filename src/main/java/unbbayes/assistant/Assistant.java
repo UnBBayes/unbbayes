@@ -149,6 +149,16 @@ public class Assistant {
 			+ "edit tools, explaining each step as you go, without waiting to be asked, then show it working "
 			+ "with show_in_window. If they asked a question rather than for a network, give the same answer "
 			+ "again.)";
+	/**
+	 * Sent once per message when an answer names tools or shows JSON (#1728): in Rommel's alpha 2
+	 * test the assistant told him to call {@code show_in_window({...})}, {@code junction_tree} and
+	 * {@code evidence_impact}. {@code %s} lists what was found. If the next answer still has one,
+	 * {@link ToolMentions#rewrite} puts plain words in its place and the turn records it.
+	 */
+	static final String NAMES_NOTE = "(UnBBayes: your reply was not shown to the user. It names tools or shows "
+			+ "JSON (%s), which the user cannot use. Do the action yourself with the tools and say in plain "
+			+ "words what happened; if it is the user's to do, name the place in UnBBayes in bold, as rule 8 "
+			+ "says. Then give your answer again without tool names, JSON or argument names.)";
 	/** Shorter text answers than this on an empty network are let through: a greeting or a redirect. */
 	static final int NO_TOOLS_MIN_LENGTH = 160;
 	/**
@@ -509,6 +519,18 @@ public class Assistant {
 			return shown;
 		}
 
+		/** Set by the assistant after construction; see {@link #getRewritten()}. */
+		List<JSONObject> rewritten = Collections.emptyList();
+
+		/**
+		 * The answer and notes of this turn that named tools or showed JSON even after one send-back,
+		 * so UnBBayes put plain words in their place (#1728): each is {@code {"event":
+		 * "answer_rewritten", "found": [...], "original": ..., "shown": ...}}. Empty if none.
+		 */
+		public List<JSONObject> getRewritten() {
+			return Collections.unmodifiableList(rewritten);
+		}
+
 		/** What the model wrote with its tool calls in this turn, in order (see {@link Listener#note}). */
 		public List<String> getNotes() {
 			return notes;
@@ -549,7 +571,7 @@ public class Assistant {
 	private final DocsSearch docs;
 	private final Locale locale;
 	private final List<JSONObject> messages = new ArrayList<JSONObject>();
-	/** Text of every tool result and user message so far, for the number check. */
+	/** Text of every tool result and user message so far, for the number check; docs search results are left out (#1726). */
 	private final List<String> knownText = new ArrayList<String>();
 	private final boolean askFirst;
 	/** Every change made in this conversation, to tell the model about undos. */
@@ -557,6 +579,8 @@ public class Assistant {
 	/** Evidence steps shown in this conversation, numbered for the panel's links. */
 	private int shownCount;
 	/** The current turn's shown evidence and notes; reset by {@link #run}. */
+	/** Every docs section found in this conversation, by address, to tell which ones an answer used (#1727). */
+	private final java.util.Map<String, DocsSearch.Hit> docsHits = new java.util.HashMap<String, DocsSearch.Hit>();
 	private List<Shown> turnShown = new ArrayList<Shown>();
 	private List<String> turnNotes = new ArrayList<String>();
 	/** Set when the user cleared the evidence from a card; told to the model with the next message. */
@@ -576,6 +600,14 @@ public class Assistant {
 	private boolean stoppedByUser;
 	/** Pause after each step that changed the network or showed evidence (issue #723). */
 	private boolean stepByStep;
+	/**
+	 * The user's last message, as typed: the tool names it names are not sent back or rewritten
+	 * in the answer to it ({@link #checkedToolNames}, #1872). Kept through Next and Apply, which
+	 * go on answering it.
+	 */
+	private String asked;
+	/** The answers and notes {@link #plainWords} rewrote in the running turn (#1728). */
+	private List<JSONObject> turnRewritten = new ArrayList<JSONObject>();
 
 	/**
 	 * @param client    the model
@@ -662,7 +694,7 @@ public class Assistant {
 
 	/** Rewrites the instructions (the first message) from the settings and the lesson, if any. */
 	private void updateInstructions() {
-		String base = systemPrompt(locale, askFirst, windowOpener != null);
+		String base = systemPrompt(locale, askFirst, windowOpener != null, stepByStep);
 		messages.get(0).put("content", lessonContext == null ? base : base + "\n" + lessonContext);
 	}
 
@@ -698,11 +730,17 @@ public class Assistant {
 	/**
 	 * Pauses each turn after a model reply that changed the network or showed evidence (issue
 	 * #723), so a walkthrough or a build goes at the user's speed: the turn ends with
-	 * {@link Turn#isPaused()}, and {@link #next()} goes on. Off by default. Has no effect with
-	 * askFirst, where every change waits for the user anyway.
+	 * {@link Turn#isPaused()}, and {@link #next()} goes on. Off by default. The pauses have no
+	 * effect with askFirst, where every change waits for the user anyway. It also rewrites the
+	 * instructions so that a build asks for each table's numbers instead of writing its own
+	 * estimates (#1725).
 	 */
 	public void setStepByStep(boolean stepByStep) {
-		this.stepByStep = stepByStep;
+		if (this.stepByStep != stepByStep) {
+			this.stepByStep = stepByStep;
+			// #1725: step by step also means the build asks for the numbers, so the rules follow
+			updateInstructions();
+		}
 	}
 
 	/** True if turns pause after each step; see {@link #setStepByStep}. */
@@ -746,6 +784,17 @@ public class Assistant {
 	 * @param newWindow true if {@link #NEW_WINDOW} is offered (#1274)
 	 */
 	static String systemPrompt(Locale locale, boolean askFirst, boolean newWindow) {
+		return systemPrompt(locale, askFirst, newWindow, false);
+	}
+
+	/**
+	 * The system prompt: a tutor that takes its numbers from UnBBayes.
+	 *
+	 * @param newWindow  true if {@link #NEW_WINDOW} is offered (#1274)
+	 * @param stepByStep true if the panel's "Step by step" setting is on: every build asks for the
+	 *                   table numbers (#1725)
+	 */
+	static String systemPrompt(Locale locale, boolean askFirst, boolean newWindow, boolean stepByStep) {
 		return "You are the UnBBayes Assistant, a hands-on helper inside UnBBayes, a tool for Bayesian networks "
 				+ "and influence diagrams. You work in the user's editor window, where they watch you: you build and "
 				+ "fix their network, fill in tables, and show how evidence changes beliefs, explaining each step as "
@@ -753,7 +802,9 @@ public class Assistant {
 				+ "say in one sentence that you help with UnBBayes.\n"
 				+ "Rules:\n"
 				+ "1. Every probability, expected utility or other number about the network must come from a "
-				+ "tool result. Never compute or guess one yourself. If a tool fails, say so.\n"
+				+ "tool result. Never compute or guess one yourself. If a tool fails, say so. Before saying a "
+				+ "probability went up or down, call query for its value with no evidence and compare with that; a "
+				+ "table entry (get_cpt) is not the prior.\n"
 				+ "2. Show, don't tell. To answer a question about probabilities given evidence (\"if the X-ray is "
 				+ "abnormal, how likely is cancer?\"), call show_in_window with that evidence: the window compiles "
 				+ "and its bars move. Go one step at a time: say in a sentence what you are about to do, call the "
@@ -766,8 +817,9 @@ public class Assistant {
 				+ "3. When the user is learning, use their network as the example, and give a hint before giving "
 				+ "away an answer to an exercise.\n"
 				+ "4. Tables loaded with the network are set. Ask the user for numbers only for the tables "
-				+ "describe_network lists in defaultTables. Write only numbers the user gave or agreed to; to "
-				+ "offer your own, run them through suggest_cpt and ask. To fill in a table of the user's own model, ask one "
+				+ "describe_network lists in defaultTables. Write only numbers the user gave or agreed to, except "
+				+ "in a build (rule 5), where you write your own estimates with source \"llm\"; to offer your own "
+				+ "otherwise, run them through suggest_cpt and ask. To fill in a table of the user's own model, ask one "
 				+ "plain question at a time (\"Out of 100 days with rain, on how many is the grass wet?\"), write "
 				+ "each answer at once with set_cpt (rows with partial: true), then ask about the next row. For a "
 				+ "node with 3 or more parents, first offer a shortcut: noisy-OR (one number per parent, the chance "
@@ -795,21 +847,67 @@ public class Assistant {
 				+ "(describe_network gives each node's x and y), at least 150 pixels from any of them.\n"
 				+ "If the network is empty and the user wants one built, build it in a few steps they can "
 				+ "follow: first the nodes with their states, then the edges, without stopping to ask unless "
-				+ "the user asked you to wait between steps. Give each node x and y so causes sit above their "
-				+ "effects, about 150 pixels apart, and no arrow passes behind a node. Before each step, explain "
+				+ "the user asked you to wait between steps. Once the edges are in, call layout_network once: "
+				// #1729: moving nodes one at a time with move_node gave uneven layouts
+				+ "it puts causes above their effects with no node on top of another, so don't place nodes one "
+				+ "by one with move_node. It moves every node, so call it again only on a network you built, "
+				// #2046: a second call would wipe a layout the user arranged by hand
+				+ "after adding several nodes; never on one the user arranged by hand. Before each step, explain "
 				+ "in plain words why, and how they would do the same by hand in UnBBayes. Then the tables: "
-				+ "the numbers are the user's call, so ask for them, with a suggestion. Call suggest_cpt for "
-				+ "every table, all in one reply, with realistic numbers from what you know so far (what the "
-				+ "user said, what the nodes mean); then say in a sentence why each makes sense and ask the "
-				+ "user to accept them or give their own. When they answer, write the agreed numbers with "
-				+ "set_cpt and show it working with show_in_window.\n"
+				+ buildTables(stepByStep)
 				+ "6. For questions about using UnBBayes (menus, file formats, plug-ins), call search_docs "
 				+ "and cite the pages you used.\n"
 				// #720: one place, so the sessions editing the other rules don't collide
 				+ "To check or fix the user's network, call check_network, explain each problem it lists in plain "
 				+ "words, then fix them in the window with the edit tools, one problem at a time.\n"
 				+ "7. Be brief. Answer in the user's language (their interface language is "
-				+ locale.getDisplayLanguage(Locale.ENGLISH) + ").";
+				+ locale.getDisplayLanguage(Locale.ENGLISH) + ").\n"
+				// #1728: the user can't call tools, so they never read their names
+				+ "8. The user cannot call tools: never write a tool name, JSON, an argument name or \"call\", "
+				+ "\"invoke\" or \"run the tool\" in your answer. If you can do the action, do it with the tool, "
+				+ "then say in plain words what happened (\"I compiled the network; the bars show the "
+				+ "beliefs\"). If it is the user's to do, name the place in UnBBayes in bold, with these labels:\n"
+				+ ToolMentions.uiPaths(locale)
+				+ "For an action with none of these, say what it does in plain words.";
+	}
+
+	/**
+	 * How a build fills in its tables (#1725, Rommel's decision of 2026-12-14). A build request
+	 * wants a working network: the model writes its own estimates, marked {@code source "llm"}
+	 * (#735), shows the result in the window, and only then lists what it guessed and offers
+	 * changes, in the Product designer's four-part shape. A step-by-step request wants to decide
+	 * each number, so it keeps the ask-first flow of #919, one table at a time.
+	 *
+	 * @param stepByStep true if the user turned on "Step by step", which makes every build ask
+	 * @return the end of rule 5's build paragraph, after "Then the tables: "
+	 */
+	static String buildTables(boolean stepByStep) {
+		return "two kinds of request need different flows. A build (\"build\", \"create\", \"make\", \"a "
+				+ "network for\", \"from scratch\") wants a working network. A step-by-step request (\"step by "
+				+ "step\", \"walk me through\", \"teach me\", \"explain as you go\", \"let me choose the "
+				+ "numbers\") wants to decide each number. If it is not clear, it is a build. "
+				+ (stepByStep ? "The user turned on Step by step, so treat every build as a step-by-step request. " : "")
+				+ "In a build, never ask before the first working network: in one reply, call set_cpt for every "
+				+ "table with your realistic estimates (from what the user said and what the nodes mean) and "
+				+ "source \"llm\", then call show_in_window with no evidence, so the window compiles and shows "
+				+ "the bars. Only then answer, in four parts: one line on what you built (its name, how many "
+				+ "nodes, that it is compiled, and that the bars are the beliefs with no evidence); the heading "
+				+ "\"What I filled in (my estimates, not data; change any of them):\" with one bullet per node, "
+				+ "causes first, giving its table in words, in percentages, with the network's state names (for a "
+				+ "table with more than 4 rows, give the highest and lowest and say \"open the node to see all N "
+				+ "rows\", with N its number of rows); a line "
+				+ "starting \"Try it:\" with one thing to click in the window; and, as the last line and the only "
+				+ "question, whether to change any numbers, add a node, or go through the tables step by step. "
+				+ "Never ask the user to accept numbers in a build. If a table or the compile still fails after "
+				+ "one retry, say first what failed, in plain words, then what was done, then one fix you can try. "
+				+ "In a step-by-step request the numbers are the user's call: ask about one table at a time, "
+				+ "with your suggestion run through suggest_cpt and named in the question (\"Rain given Cloudy: I'd "
+				+ "suggest 80% yes if Cloudy, 20% if not. Use these, or tell me yours?\"). Write the agreed numbers "
+				+ "with set_cpt, then go to the next table; when all are in, show it working with show_in_window. "
+				+ "If the user says to stop or to let them do the tables during a build, switch to this from the "
+				+ "next table. Once the network works and the user asks for a change (\"make Rain less likely\"), "
+				+ "change only that, call show_in_window again, and answer with one line per changed table, old "
+				+ "to new.\n";
 	}
 
 	/** The tool definitions sent to the model, in the chat-completions form. */
@@ -871,12 +969,16 @@ public class Assistant {
 			throw new IllegalStateException("a proposal is waiting: apply or reject it first");
 		}
 		begin();
+		asked = text;
 		try {
 			knownText.add(text);
 			List<Step> steps = new ArrayList<Step>();
 			Set<String> sources = new LinkedHashSet<String>();
 			// a Stop clicked during the docs search is kept: the loop stops before asking the model
-			String content = docs != null && !mentionsNetwork(text) ? withDocs(text, steps, sources) : text;
+			// no docs search for a question about the network, or for a request to build or edit (#1727)
+			String content = docs != null && !mentionsNetwork(text) && !isBuildOrEdit(text)
+					? withDocs(text, steps, sources)
+					: text;
 			content = undoNotes() + content;
 			messages.add(new JSONObject().put("role", "user").put("content", content));
 			return run(steps, sources);
@@ -905,7 +1007,7 @@ public class Assistant {
 			return question;
 		}
 		JSONArray results = docsResults(hits, sources);
-		knownText.add(results.toString());
+		// not added to knownText: a number on a docs page says nothing about the user's network (#1726)
 		steps.add(new Step(SEARCH_DOCS, new JSONObject().put("query", question), true,
 				hits.size() + " docs sections for \"" + question + "\""));
 		return question + "\n\n" + DOCS_NOTE + results;
@@ -1156,6 +1258,7 @@ public class Assistant {
 		List<Change> made = new ArrayList<Change>();
 		turnShown = new ArrayList<Shown>();
 		turnNotes = new ArrayList<String>();
+		turnRewritten = new ArrayList<JSONObject>();
 		boolean sentBack = false;
 		for (int round = 0; round < MAX_ROUNDS; round++) {
 			if (stopRequested) {
@@ -1173,6 +1276,8 @@ public class Assistant {
 			messages.add(reply.getMessage());
 			String note = reply.getText() == null ? "" : reply.getText().trim();
 			if (!reply.getToolCalls().isEmpty() && !note.isEmpty()) {
+				// #1728: a note comes with its tool calls, so it can't be sent back; plain words instead
+				note = plainWords(note);
 				turnNotes.add(note);
 				listener.note(note);
 			}
@@ -1194,6 +1299,14 @@ public class Assistant {
 					sentBack = true;
 					messages.add(new JSONObject().put("role", "user")
 							.put("content", String.format(TOOLS_NOTE, String.join(", ", guessed))));
+					continue;
+				}
+				List<String> named = ToolMentions.find(reply.getText(), checkedToolNames());
+				if (!sentBack && !named.isEmpty() && round < MAX_ROUNDS - 1) {
+					// told the user to call a tool (#1728): once per message, back to do it or name the UI
+					sentBack = true;
+					messages.add(new JSONObject().put("role", "user")
+							.put("content", String.format(NAMES_NOTE, String.join(", ", named))));
 					continue;
 				}
 				if (!sentBack && round < MAX_ROUNDS - 1 && made.isEmpty() && turnShown.isEmpty()
@@ -1373,16 +1486,20 @@ public class Assistant {
 		String content = new JSONObject().put("ok", true).put("results", hits).toString();
 		String query = call.getArguments().optString("query", "");
 		addStep(steps, new Step(call.getName(), call.getArguments(), true, hits.length() + " docs sections for \"" + query + "\""));
-		knownText.add(content);
+		// not added to knownText, as in withDocs: docs numbers are no support for numbers about the network (#1726)
 		return toolMessage(call, content);
 	}
 
-	/** The hits as JSON (title, url, text); their pages become the answer's sources. */
-	private static JSONArray docsResults(List<DocsSearch.Hit> found, Set<String> sources) {
+	/**
+	 * The hits as JSON (title, url, text); their pages become the answer's sources if the answer
+	 * uses them ({@link #usedSources}).
+	 */
+	private JSONArray docsResults(List<DocsSearch.Hit> found, Set<String> sources) {
 		JSONArray hits = new JSONArray();
 		for (DocsSearch.Hit hit : found) {
 			hits.put(new JSONObject().put("title", hit.getTitle()).put("url", hit.getUrl()).put("text", hit.getText()));
 			sources.add(hit.getUrl());
+			docsHits.put(hit.getUrl(), hit);
 		}
 		return hits;
 	}
@@ -1429,14 +1546,97 @@ public class Assistant {
 
 	private Turn finish(String text, List<Step> steps, Proposal proposal, List<Change> made, Set<String> sources,
 			boolean stopped, boolean paused) {
+		text = plainWords(text);
 		List<String> unsupported = new ArrayList<String>();
 		for (String note : turnNotes) {
 			// the notes are shown too, so their numbers are checked like the answer's
 			unsupported.addAll(NumberCheck.unsupported(note, knownText));
 		}
 		unsupported.addAll(NumberCheck.unsupported(text, knownText));
-		return new Turn(text, steps, proposal, made, new ArrayList<String>(new LinkedHashSet<String>(unsupported)),
-				new ArrayList<String>(sources), turnShown, turnNotes, stopped, paused);
+		Turn ret = new Turn(text, steps, proposal, made, new ArrayList<String>(new LinkedHashSet<String>(unsupported)),
+				usedSources(text, sources), turnShown, turnNotes, stopped, paused);
+		ret.rewritten = turnRewritten;
+		turnRewritten = new ArrayList<JSONObject>();
+		return ret;
+	}
+
+	/**
+	 * The sources {@code text} used: a docs page found this turn counts only if the answer used it
+	 * ({@link DocsSearch#usedBy}); any other source is kept. #1727 found answers listing every page
+	 * the search returned, SourceForge requests among them.
+	 */
+	private List<String> usedSources(String text, Set<String> sources) {
+		List<String> ret = new ArrayList<String>();
+		for (String source : sources) {
+			DocsSearch.Hit hit = docsHits.get(source);
+			if (hit == null || DocsSearch.usedBy(text, hit)) {
+				ret.add(source);
+			}
+		}
+		return ret;
+	}
+
+	/** A question about using UnBBayes, which the docs may answer, rather than a request (#1727). */
+	private static final Pattern QUESTION = Pattern.compile("^\\W*(?:how|what|why|where|when|which|who|is|are|does|do|"
+			+ "can i|could i|should|como|o que|por que|porque|onde|quando|qual|quais|existe|é possível)\\b",
+			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+	/** Verbs of a request to build or change the network, in English and Portuguese (#1727). */
+	private static final Pattern BUILD_OR_EDIT = Pattern.compile("\\b(?:build|create|make|add|remove|delete|rename|"
+			+ "connect|draw|fill|set|change|start over|crie|criar|construa|construir|monte|montar|faça|fazer|adicione|"
+			+ "adicionar|acrescente|remova|remover|apague|apagar|exclua|renomeie|conecte|ligue|preencha|preencher|mude|"
+			+ "mudar|altere|alterar|defina)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+
+	/**
+	 * True if {@code text} asks to build or change the network ("Build a network from scratch",
+	 * "add a node Rain", "crie uma rede"), not how to: such a request skips the docs search
+	 * (#1727: "build a network from scratch" got SourceForge requests pasted in). A question
+	 * ("How do I add a node?") still searches.
+	 */
+	static boolean isBuildOrEdit(String text) {
+		return text != null && !QUESTION.matcher(text.trim()).find() && BUILD_OR_EDIT.matcher(text).find();
+	}
+
+	/**
+	 * The last resort of #1728: {@code text} with every tool name and JSON object put into plain
+	 * words ({@link ToolMentions#rewrite}). Each rewrite is recorded for the turn as
+	 * {@code answer_rewritten}, with what was found and the original text, so a saved
+	 * conversation (#1724) shows it.
+	 *
+	 * @param text an answer or a note, may be null
+	 * @return the text to show
+	 */
+	private String plainWords(String text) {
+		Set<String> checked = checkedToolNames();
+		List<String> named = ToolMentions.find(text, checked);
+		if (named.isEmpty()) {
+			return text;
+		}
+		String ret = ToolMentions.rewrite(text, checked, locale); // the phrases in the user's language (#1878)
+		turnRewritten.add(new JSONObject().put("event", "answer_rewritten").put("found", new JSONArray(named))
+				.put("original", text).put("shown", ret));
+		return ret;
+	}
+
+	/**
+	 * The tool names an answer must not show (#1728): every one ({@link #toolNames}) except those
+	 * the user's message asked about ({@link ToolMentions#asked}, #1872). A question about the MCP
+	 * server's tools gets an answer that names them, not one sent back and rewritten.
+	 */
+	private Set<String> checkedToolNames() {
+		Set<String> ret = toolNames();
+		ret.removeAll(ToolMentions.asked(asked, ret));
+		return ret;
+	}
+
+	/** Every tool name the model can call: the registry's actions and the window's own tools. */
+	private Set<String> toolNames() {
+		Set<String> ret = new LinkedHashSet<String>();
+		for (Action action : registry.getActions()) {
+			ret.add(action.getName());
+		}
+		ret.add(Workspace.SHOW);
+		ret.add(NEW_WINDOW);
+		return ret;
 	}
 
 	/**

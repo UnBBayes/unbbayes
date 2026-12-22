@@ -57,4 +57,43 @@ public class NumberCheckTest {
 		assertTrue(NumberCheck.unsupported("0.5 would be a coin flip; 100% is certainty.", none).isEmpty());
 		assertEquals(java.util.Arrays.asList("51%"), NumberCheck.unsupported("about 51%", none));
 	}
+
+	/**
+	 * #1726: "prior 0.5" was passed as a reference point, but the query said 0.55. 0.5 is a claim
+	 * here, and 0.55 rounds (half up) to 0.6, not 0.5.
+	 */
+	@Test
+	public void aPriorOfHalfNeedsAQueryBehindIt() {
+		List<String> query = Collections
+				.singletonList("{\"ok\":true,\"data\":{\"node\":\"Thunder\",\"probabilities\":{\"yes\":0.55,\"no\":0.45}}}");
+		assertEquals(Collections.singletonList("0.5"),
+				NumberCheck.unsupported("Thunder also shifts upward (CPT 0.7 vs prior 0.5).", Collections
+						.singletonList(query.get(0).replace("0.55", "0.7").replace("0.45", "0.3") + query.get(0))));
+		assertEquals(Collections.singletonList("50%"), NumberCheck.unsupported("its prior is about 50%", query));
+		// the real values, and their roundings, still pass
+		assertTrue(NumberCheck.unsupported("its prior is 0.55, about 0.6 or 55%; no is 0.45", query).isEmpty());
+	}
+
+	/** 0.5 stays a reference point next to a comparison or a coin, in English and Portuguese. */
+	@Test
+	public void halfIsAReferenceNextToAComparison() {
+		List<String> none = Collections.<String>emptyList();
+		for (String text : new String[] { "it is now more than 0.5", "still under 50%", "it crosses 50% here",
+				"fica abaixo de 50%", "passa a ser mais de 0,5", "ultrapassa 50%", "0,5 seria cara ou coroa" }) {
+			assertTrue(text, NumberCheck.unsupported(text, none).isEmpty());
+		}
+		assertEquals(Collections.singletonList("0,5"), NumberCheck.unsupported("a priori é 0,5", none));
+	}
+
+	/** Rounding is half up, and floating-point noise in a complement does not change it. */
+	@Test
+	public void roundingIsHalfUp() {
+		assertTrue(NumberCheck.roundsTo(0.55, 0.6, 1));
+		assertTrue(!NumberCheck.roundsTo(0.55, 0.5, 1));
+		assertTrue(NumberCheck.roundsTo(0.45, 0.5, 1));
+		// 1 - 0.45 is 0.5499999999999999 in floating point; it is still 0.55, so 0.6 at one place
+		assertTrue(NumberCheck.roundsTo(1 - 0.45, 0.6, 1));
+		assertTrue(NumberCheck.roundsTo(0.15384615384615385 * 100, 15.4, 1));
+		assertTrue(!NumberCheck.roundsTo(Double.NaN, 0.5, 1));
+	}
 }

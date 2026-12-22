@@ -9,7 +9,7 @@
 		included as library
 	-->
 	<version>0.0.4-SNAPSHOT</version>
-	<url>https://unbbayes.github.io/unbbayes/</url>
+	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
 			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
@@ -23,10 +23,9 @@
 	<inceptionYear>2017</inceptionYear>
 	<mailingLists>
 		<mailingList>
-			<name> Mailing list </name>
-			<subscribe>
-				https://sourceforge.net/p/unbbayes/mailman/
-			</subscribe>
+			<name>GitHub Discussions (questions, ideas and announcements; replaces the SourceForge mailing lists)</name>
+			<post>https://github.com/UnBBayes/unbbayes/discussions</post>
+			<archive>https://github.com/UnBBayes/unbbayes/discussions</archive>
 		</mailingList>
 	</mailingLists>
 	<developers>
@@ -140,7 +139,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes.prs.mebn</artifactId>
-			<version>1.20.20-SNAPSHOT</version>
+			<version>1.20.20</version>
 			<scope>provided</scope>
 		</dependency>
 		

@@ -24,6 +24,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
@@ -66,6 +67,7 @@ import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.LoadWarning;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.PluginCore;
+import unbbayes.util.extension.PluginTexts;
 import unbbayes.util.extension.UnBBayesModule;
 import unbbayes.util.extension.UnBBayesModuleBuilder;
 import unbbayes.util.extension.builder.NetworkWindowBuilder;
@@ -265,13 +267,30 @@ public class UnBBayesFrame extends JFrame {
 			return;
 		}
 		frame.setIconImages(images);
+		setTaskbarIcon(images.get(images.size() - 1)); // the largest
+	}
+
+	/**
+	 * Sets the Dock/taskbar icon where the Java runtime has {@code java.awt.Taskbar} (Java 9 and later).
+	 * It is called by reflection because the core is compiled for Java 8 (#1440), where the class does not exist;
+	 * on Java 8, or on a desktop that refuses it, nothing happens and the window icon is enough.
+	 *
+	 * @param image the icon, the largest size available
+	 */
+	static void setTaskbarIcon(java.awt.Image image) {
 		try {
-			if (java.awt.Taskbar.isTaskbarSupported()
-					&& java.awt.Taskbar.getTaskbar().isSupported(java.awt.Taskbar.Feature.ICON_IMAGE)) {
-				java.awt.Taskbar.getTaskbar().setIconImage(images.get(images.size() - 1)); // the largest
+			Class<?> taskbarClass = Class.forName("java.awt.Taskbar");
+			if (!Boolean.TRUE.equals(taskbarClass.getMethod("isTaskbarSupported").invoke(null))) {
+				return;
 			}
-		} catch (RuntimeException e) {
-			// a security manager or an unusual desktop may refuse it; the window icon is enough
+			Object taskbar = taskbarClass.getMethod("getTaskbar").invoke(null);
+			Class<?> featureClass = Class.forName("java.awt.Taskbar$Feature");
+			Object iconFeature = Enum.valueOf(featureClass.asSubclass(Enum.class), "ICON_IMAGE");
+			if (Boolean.TRUE.equals(taskbarClass.getMethod("isSupported", featureClass).invoke(taskbar, iconFeature))) {
+				taskbarClass.getMethod("setIconImage", java.awt.Image.class).invoke(taskbar, image);
+			}
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			// Java 8, a security manager or an unusual desktop: the window icon is enough
 		}
 	}
 
@@ -1051,6 +1070,14 @@ public class UnBBayesFrame extends JFrame {
 
 		JMenuItem openItem = new JMenuItem(resource.getString("openItem"),
 				iconController.getOpenIcon());
+		JMenuItem galleryItem = new JMenuItem(resource.getString("galleryOpenItem"));
+		galleryItem.setMnemonic(resource.getString("galleryOpenItemMn").charAt(0));
+		// the checked download is opened the way a chosen file is (module choice, load warnings)
+		galleryItem.addActionListener(ev -> GalleryOpenDialog.show(UnBBayesFrame.this, file -> new OpenFileUsingModulesActionListener(file)
+				.actionPerformed(new ActionEvent(UnBBayesFrame.this, ActionEvent.ACTION_PERFORMED, "gallery"))));
+		JMenuItem galleryAllItem = new JMenuItem(resource.getString("galleryAllItem"));
+		galleryAllItem.setMnemonic(resource.getString("galleryAllItemMn").charAt(0));
+		galleryAllItem.addActionListener(ev -> GalleryGetAllDialog.show(UnBBayesFrame.this));
 		JMenuItem saveItem = new JMenuItem(resource.getString("saveItem"),
 				iconController.getSaveIcon());
 		JMenuItem saveAsItem = new JMenuItem(resource.getString("saveAsItem"),
@@ -1219,6 +1246,8 @@ public class UnBBayesFrame extends JFrame {
 		// newMenu.add(newOOBN);
 		fileMenu.add(newMenu);
 		fileMenu.add(openItem);
+		fileMenu.add(galleryItem);
+		fileMenu.add(galleryAllItem);
 		fileMenu.add(saveItem);
 		fileMenu.add(saveAsItem);
 		fileMenu.addSeparator();
@@ -1641,9 +1670,15 @@ public class UnBBayesFrame extends JFrame {
 					icon = IconController.getInstance().getNewIcon();
 				}
 
+				// the tool tip and the menu name in UnBBayes' language, from the plug-in's optional
+				// <plugin id>.PluginResources bundle; plugin.xml's text otherwise (#552)
+				Locale language = unbbayes.util.ResourceController.newInstance().getDefaultLocale();
+				String description = PluginTexts.text(classLoader, descr.getId(), ext.getId(),
+						PluginTexts.DESCRIPTION, descriptionParam.valueAsString(), language);
+
 				// instantiate the button
 				JButton button = new JButton(icon);
-				button.setToolTipText(descriptionParam.valueAsString());
+				button.setToolTipText(description);
 
 				// extracting the module's name
 				String moduleName = "";
@@ -1657,9 +1692,12 @@ public class UnBBayesFrame extends JFrame {
 					}
 				}
 
+				moduleName = PluginTexts.text(classLoader, descr.getId(), ext.getId(), PluginTexts.NAME,
+						moduleName, language);
+
 				// filling menu item
 				JMenuItem menuItem = new JMenuItem(moduleName, icon);
-				menuItem.setToolTipText(descriptionParam.valueAsString());
+				menuItem.setToolTipText(description);
 
 				// creating action listener
 				ActionListener listener = new ActionListenerSupportingConstructorParam(

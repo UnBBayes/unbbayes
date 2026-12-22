@@ -58,14 +58,35 @@ public class DocsSearch {
 
 	private static final Set<String> STOP_WORDS = new HashSet<String>(java.util.Arrays.asList("a", "an", "the", "of",
 			"to", "in", "on", "and", "or", "is", "are", "do", "does", "how", "what", "i", "my", "it", "for", "with",
-			"can", "be", "this", "that", "o", "a", "de", "do", "da", "em", "um", "uma", "e", "como", "que", "para"));
+			"can", "be", "this", "that", "o", "a", "de", "do", "da", "em", "um", "uma", "e", "como", "que", "para",
+			// #1727: words that matched everything and made weak hits look relevant
+			"from", "about", "you", "your", "me", "there", "why", "which", "when", "will", "would", "should", "use",
+			"using", "get", "not", "but", "has", "have", "was", "were", "por", "meu", "minha", "não",
+			"mais", "qual", "quais", "isso", "esta", "este", "nos", "das", "dos"));
+
+	/**
+	 * Parts of the site that are not about using UnBBayes: design notes, research, project
+	 * records (old SourceForge requests among them), the old wiki and the developer pages (the
+	 * team's process, evaluations and release steps; the MCP server's user page is
+	 * {@code user-guide/mcp/}). #1727 found basic modelling answers citing such pages.
+	 */
+	private static final String[] NOT_SEARCHED = { "design/", "research/", "project/", "wiki/", "developer/",
+			"pt/seguranca-" };
+	/** Pages under {@link #NOT_SEARCHED} that are written for users after all. */
+	private static final String[] SEARCHED_ANYWAY = { "project/whats-new/", "project/why-your-numbers-changed" };
+
+	/**
+	 * The share of the question's words a section must contain to count as a hit (#1727): with
+	 * no floor, one common word was enough, and off-topic paragraphs reached the answer.
+	 */
+	static final double MIN_COVERAGE = 0.5;
 
 	private final String site;
 	private final Transport transport;
 	private List<JSONObject> sections;
 
 	/**
-	 * @param site      the docs site, ending in '/', e.g. {@code https://unbbayes.github.io/unbbayes/}
+	 * @param site      the docs site, ending in '/', e.g. {@code https://unbbayes.org/unbbayes/}
 	 * @param transport how to fetch the index
 	 */
 	public DocsSearch(String site, Transport transport) {
@@ -81,6 +102,24 @@ public class DocsSearch {
 	 */
 	public List<Hit> search(String query, int limit) throws IOException {
 		return search(query, limit, null);
+	}
+
+	/**
+	 * True if a page at {@code location} may answer a user's question: not a design note, research
+	 * page, project record or old wiki page (#1727).
+	 */
+	static boolean searchable(String location) {
+		for (String allowed : SEARCHED_ANYWAY) {
+			if (location.startsWith(allowed)) {
+				return true;
+			}
+		}
+		for (String prefix : NOT_SEARCHED) {
+			if (location.startsWith(prefix)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** Portuguese pages live under {@code pt/}; the other pages are in English. */
@@ -104,15 +143,22 @@ public class DocsSearch {
 			return Collections.emptyList();
 		}
 		List<Hit> hits = new ArrayList<Hit>();
+		// at least half the words, and at least one: "learning plug-in" needs both, "joint" alone its one
+		int needed = Math.max(1, (int) Math.ceil(words.size() * MIN_COVERAGE));
 		for (JSONObject section : sections) {
+			if (!searchable(section.optString("location", ""))) {
+				continue;
+			}
 			String title = section.optString("title", "");
 			String text = plain(section.optString("text", ""));
 			String titleLower = title.toLowerCase(Locale.ROOT);
 			String textLower = text.toLowerCase(Locale.ROOT);
 			double score = 0;
+			int matched = 0;
 			for (String word : words) {
 				// a word in the title counts more than one in the text
-				if (titleLower.contains(word)) {
+				boolean inTitle = titleLower.contains(word);
+				if (inTitle) {
 					score += 3;
 				}
 				int count = 0;
@@ -120,8 +166,11 @@ public class DocsSearch {
 					count++;
 				}
 				score += count;
+				if (inTitle || count > 0) {
+					matched++;
+				}
 			}
-			if (score > 0 && !text.isEmpty()) {
+			if (matched >= needed && !text.isEmpty()) {
 				String location = section.optString("location", "");
 				if (language != null && isPortuguese(location) != "pt".equals(language.getLanguage())) {
 					score /= 2;
@@ -133,6 +182,42 @@ public class DocsSearch {
 		Collections.sort(hits, (a, b) -> Double.compare(b.score, a.score));
 		return hits.subList(0, Math.min(limit, hits.size()));
 	}
+
+	/**
+	 * True if {@code answer} used {@code hit}: it gives the page's address, most of its title's
+	 * words, or at least {@link #DISTINCT_USED} of its long words (7 letters or more, as a sign of
+	 * the section's own subject). Sources list only such pages (#1727): a search result the answer
+	 * ignored is no source of it.
+	 */
+	static boolean usedBy(String answer, Hit hit) {
+		if (answer == null || answer.isEmpty()) {
+			return false;
+		}
+		String lower = answer.toLowerCase(Locale.ROOT);
+		if (lower.contains(hit.getUrl().toLowerCase(Locale.ROOT))) {
+			return true;
+		}
+		List<String> title = words(hit.getTitle());
+		int inTitle = 0;
+		for (String word : title) {
+			if (lower.contains(word)) {
+				inTitle++;
+			}
+		}
+		if (!title.isEmpty() && inTitle >= Math.max(1, (int) Math.ceil(title.size() * MIN_COVERAGE))) {
+			return true;
+		}
+		int distinct = 0;
+		for (String word : words(hit.getText())) {
+			if (word.length() >= 7 && lower.contains(word) && ++distinct >= DISTINCT_USED) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** How many of a section's long words an answer must share to count as using it. */
+	static final int DISTINCT_USED = 3;
 
 	/** Fetches and parses the index. */
 	private List<JSONObject> load() throws IOException {

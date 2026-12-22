@@ -22,6 +22,8 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
 - `FirstNetworkTutorial.java`: the scenario for "Your first Bayesian network".
 - `McpOpenedNetwork.java`: a network opened, compiled and (with `MCP_EVIDENCE="Node=state,..."`) given evidence, for the MCP tutorial (#1432).
 - `HelpMenuShots.java`: the Help menu (#449).
+- `ToolsMenuShots.java`: the Tools menu with the icons of the plug-ins in `UNBBAYES_HOME` (#1806), for before and after shots of plug-in icons. `-Dshots.menu=samplingMenu` (through `JAVA_TOOL_OPTIONS`) shoots the Sampling menu instead (#1807). A submenu works too: `-Dshots.menu=newMenu` shoots File > New (#1808).
+- `FileOpenCheck.java`: File > Open with the plug-ins in `UNBBAYES_HOME`; paints the file chooser, and exits with status 1 if another dialog comes first or the PRM (RU) plug-in is missing (#2034).
 - `NewsPostShots.java`: the before/after pictures of the release announcement (#406) and the What's new pages. It only uses API the
   SVN import already had, so it runs on old builds too.
 - `capture-before.sh`: the same as `capture.sh`, but builds and runs an old commit (default `eeaad58b0`,

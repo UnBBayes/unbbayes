@@ -35,6 +35,7 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JEditorPane;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
@@ -101,8 +102,6 @@ public class AssistantPanel extends JPanel {
 		/** Where the tools run. */
 		Workspace getWorkspace();
 
-		/** True if applied changes are allowed now (edit mode). */
-		boolean isEditable();
 	}
 
 	/** Supplies the current target, or null if no supported network is selected. */
@@ -164,9 +163,9 @@ public class AssistantPanel extends JPanel {
 
 	private static final String SETUP = "setup";
 	private static final String CHAT = "chat";
-	/** Links the conversation handles itself: {@code undo/ID}, {@code redo/ID}, {@code ask/N}. */
+	/** Links the conversation handles itself: {@code undo/ID}, {@code redo/ID}, {@code lesson/ID}, {@code new}, {@code open}. */
 	static final String LINK = "unbbayes-assistant:";
-	/** How many example questions the welcome note offers ({@code example1} ...). */
+	/** How many example questions the welcome offers as buttons ({@code example1} ...). */
 	private static final int EXAMPLES = 3;
 	/** The preference key for the "Step by step" box (issue #723), next to the dock state's. */
 	static final String STEP_BY_STEP_KEY = "assistant.stepByStep";
@@ -184,7 +183,41 @@ public class AssistantPanel extends JPanel {
 	private AssistantSettings settings;
 	private Assistant assistant;
 	private Target target;
+	/** This conversation, for Save (#1724); cleared by New chat. */
+	private final unbbayes.assistant.ConversationLog log = new unbbayes.assistant.ConversationLog();
 	private boolean busy;
+
+	/** Save in the header: off while an answer runs, like Send (#1876). */
+	private final JButton saveButton = quietButton("");
+
+	/** Save on the conversation's context menu: off while an answer runs (#1876). */
+	private final javax.swing.JMenuItem saveItem = new javax.swing.JMenuItem();
+
+	/**
+	 * Opens folders and web pages; {@link Desktop} unless a test replaces it, so the report's
+	 * order (folder first, then the browser) can be checked without a desktop (#1876).
+	 */
+	interface Opener {
+		/** Shows {@code folder} in the file manager. */
+		void open(File folder) throws Exception;
+
+		/** Shows {@code uri} in the browser. */
+		void browse(URI uri) throws Exception;
+	}
+
+	/** How folders and pages are opened. */
+	private Opener opener = new Opener() {
+		public void open(File folder) throws Exception {
+			Desktop.getDesktop().open(folder);
+		}
+
+		public void browse(URI uri) throws Exception {
+			Desktop.getDesktop().browse(uri);
+		}
+	};
+
+	/** Shows where the files are when the folder can't be opened; a dialog unless a test replaces it. */
+	private java.util.function.Consumer<File> pathNotice = this::showPath;
 
 	// setup card
 	private final JComboBox<Provider> providerBox = new JComboBox<Provider>(Provider.values());
@@ -226,6 +259,14 @@ public class AssistantPanel extends JPanel {
 	private final JButton closeButton = quietButton("✕");
 	private Dock dock;
 	private final JLabel status = new JLabel(" ");
+	/**
+	 * The starter suggestions (#1855): one real button per example question, above the message box
+	 * while the conversation is new. They used to be links inside the conversation's text pane,
+	 * which has no link role for VoiceOver or UI automation; buttons are in the tab order, answer
+	 * Space, and have a push-button role, a name and a click action.
+	 */
+	private final JPanel startersPanel = new JPanel();
+	private final List<JButton> starterButtons = new ArrayList<JButton>();
 	/** "Step by step": pause after each change or evidence shown (issue #723). */
 	private final JCheckBox stepBox = new JCheckBox();
 	/** Shown when a turn paused after a step: a note and the Next button. */
@@ -507,6 +548,12 @@ public class AssistantPanel extends JPanel {
 		lessons.addActionListener(e -> showLessons());
 		JButton setup = quietButton(text("settings"));
 		setup.addActionListener(e -> showSetup());
+		// an icon, not a word: the header is already full and the model's name must stay readable
+		JButton save = saveButton;
+		save.setIcon(unbbayes.gui.SvgIcons.lucide("save"));
+		save.setToolTipText(text("saveChatHint"));
+		save.getAccessibleContext().setAccessibleName(text("saveChatMenu"));
+		save.addActionListener(e -> saveConversation());
 		dockButton.addActionListener(e -> {
 			if (dock != null) {
 				dock.toggle();
@@ -524,6 +571,7 @@ public class AssistantPanel extends JPanel {
 		closeButton.setVisible(false);
 		headerButtons.add(lessons);
 		headerButtons.add(newChat);
+		headerButtons.add(save);
 		headerButtons.add(dockButton);
 		headerButtons.add(setup);
 		headerButtons.add(closeButton);
@@ -538,6 +586,12 @@ public class AssistantPanel extends JPanel {
 				link(e.getDescription());
 			}
 		});
+		// the same Save as a menu item, on the conversation's context menu (#1724)
+		javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+		saveItem.setText(text("saveChatMenu"));
+		saveItem.addActionListener(e -> saveConversation());
+		menu.add(saveItem);
+		conversation.setComponentPopupMenu(menu);
 		conversationScroll.setBorder(BorderFactory.createEmptyBorder());
 		panel.add(conversationScroll, BorderLayout.CENTER);
 
@@ -562,6 +616,45 @@ public class AssistantPanel extends JPanel {
 		proposalPanel.setVisible(false);
 		proposalPanel.setAlignmentX(LEFT_ALIGNMENT);
 		south.add(proposalPanel);
+
+		// the starter suggestions (#1855): real buttons, shown with the welcome until the first question
+		startersPanel.setLayout(new BoxLayout(startersPanel, BoxLayout.Y_AXIS));
+		startersPanel.setOpaque(false);
+		startersPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, 6, 0));
+		startersPanel.getAccessibleContext().setAccessibleName(text("examplesName"));
+		for (int i = 1; i <= EXAMPLES; i++) {
+			final String question = text("example" + i);
+			JButton starter = new WrappingButton(question);
+			starter.putClientProperty(FlatClientProperties.STYLE, STARTER_STYLE);
+			starter.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+			starter.setAlignmentX(LEFT_ALIGNMENT);
+			starter.getAccessibleContext().setAccessibleName(question); // the plain text, not the HTML
+			starter.addActionListener(e -> ask(question));
+			starterButtons.add(starter);
+			if (i > 1) {
+				startersPanel.add(Box.createVerticalStrut(4));
+			}
+			startersPanel.add(starter);
+		}
+		// a starter's height depends on the strip's width, which its parent sets only after asking
+		// the strip's preferred size: when the width changes, lay out again, or a starter that now
+		// wraps to more lines keeps its old height and its last lines are cut off (#2164)
+		startersPanel.addComponentListener(new java.awt.event.ComponentAdapter() {
+			private int laidOutAt = -1;
+
+			@Override
+			public void componentResized(java.awt.event.ComponentEvent e) {
+				int width = startersPanel.getWidth();
+				if (width != laidOutAt) {
+					laidOutAt = width;
+					starterRelayouts++;
+					startersPanel.revalidate();
+				}
+			}
+		});
+		startersPanel.setVisible(false);
+		startersPanel.setAlignmentX(LEFT_ALIGNMENT);
+		south.add(startersPanel);
 
 		// a lesson in progress (#914): the step, Check (or Next for a step with nothing to check), Hint, End
 		lessonPanel.setBorder(BorderFactory.createCompoundBorder(new RoundedBorder(accentColor(), 12),
@@ -716,15 +809,92 @@ public class AssistantPanel extends JPanel {
 		input.requestFocusInWindow();
 	}
 
-	/** The welcome note and a few example questions, which send themselves when clicked. */
+	/**
+	 * The starters' look in both themes (#2164, the Product designer's review of #2129): the
+	 * input's own look, the panel surface with a 1 px border, and the focus colour on hover and
+	 * focus. FlatLaf's default button is a solid grey fill in dark, which read as disabled.
+	 * Style keys, not colours, so each theme picks its own.
+	 */
+	static final String STARTER_STYLE = "arc: 12; margin: 4,10,4,10; borderWidth: 1; "
+			+ "background: $Panel.background; hoverBackground: $Panel.background; "
+			+ "pressedBackground: $Panel.background; borderColor: $Component.borderColor; "
+			+ "hoverBorderColor: $Component.focusColor; focusedBorderColor: $Component.focusColor";
+
+	/**
+	 * The welcome note, and the example questions as buttons that send themselves (#1855). Focus
+	 * goes to the message box, since typing is the main path; the starters come before it in the
+	 * Tab order, so Shift-Tab reaches them (#2164).
+	 */
 	private void welcome() {
 		note(text(settings.isAskFirst() ? "welcomeAskFirst" : "welcome"));
-		StringBuilder examples = new StringBuilder("<div class='examples'>");
-		for (int i = 1; i <= EXAMPLES; i++) {
-			examples.append("<a href='" + LINK + "ask/" + i + "'>").append(escape(text("example" + i)))
-					.append("</a><br>");
+		startersPanel.setVisible(true);
+		startersPanel.revalidate();
+		focusInput();
+	}
+
+	/** The component the panel last asked to focus, for tests: focus can't be seen headless. */
+	private java.awt.Component focusAsked;
+
+	/** Puts the focus in the message box now, or when the panel is first shown (#2164). */
+	private void focusInput() {
+		focusAsked = input;
+		if (!input.requestFocusInWindow() && !input.isShowing()) {
+			// not on screen yet (the window is still being built): once it is, unless the user moved on
+			input.addHierarchyListener(new java.awt.event.HierarchyListener() {
+				@Override
+				public void hierarchyChanged(java.awt.event.HierarchyEvent e) {
+					if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && input.isShowing()) {
+						input.removeHierarchyListener(this);
+						if (focusAsked == input) {
+							input.requestFocusInWindow();
+						}
+					}
+				}
+			});
 		}
-		append(examples.append("</div>").toString());
+	}
+
+	/** Sends {@code question} as if typed, as a starter button does. */
+	private void ask(String question) {
+		if (busy) {
+			return;
+		}
+		input.setText(question);
+		send();
+	}
+
+	/**
+	 * A button whose text wraps to the width it is given, so a long example question shows whole
+	 * in a narrow docked panel. The text is HTML for the wrapping; its height is that of the text
+	 * laid out at the parent's width.
+	 */
+	private static final class WrappingButton extends JButton {
+		private static final long serialVersionUID = 1L;
+
+		WrappingButton(String text) {
+			// no tooltip: it would repeat the label, and screen readers read both (#2164)
+			super("<html>" + escape(text) + "</html>");
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			Dimension natural = super.getPreferredSize();
+			int width = getParent() == null ? 0 : getParent().getWidth();
+			if (width <= 0 || natural.width <= width) {
+				return natural;
+			}
+			// a view of its own: sizing the button's painted view would make it wrap at this width for good
+			javax.swing.text.View view = javax.swing.plaf.basic.BasicHTML.createHTMLView(this, getText());
+			Insets in = getInsets();
+			view.setSize(width - in.left - in.right, 0);
+			int height = (int) Math.ceil(view.getPreferredSpan(javax.swing.text.View.Y_AXIS)) + in.top + in.bottom;
+			return new Dimension(width, Math.max(height, natural.height));
+		}
+
+		@Override
+		public Dimension getMaximumSize() {
+			return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+		}
 	}
 
 	// ------------------------------------------------------------------------------------
@@ -766,6 +936,7 @@ public class AssistantPanel extends JPanel {
 		assistant = null; // a new conversation, with the lesson in its instructions
 		target = null;
 		lesson = new unbbayes.assistant.LessonRun(chosen);
+		startersPanel.setVisible(false); // the lesson bar takes their place (#1855)
 		append("<div class='msg'><b>" + escape(chosen.getTitle(locale)) + "</b><br>" + escape(chosen.getSummary(locale))
 				+ " <a href='" + chosen.getTutorial(locale) + "'>" + escape(text("lessonTutorial")) + "</a></div>");
 		postStep();
@@ -848,6 +1019,7 @@ public class AssistantPanel extends JPanel {
 		}
 		assistant = null;
 		target = null;
+		log.clear();
 		parts.clear();
 		hideProposal();
 		nextPanel.setVisible(false);
@@ -891,7 +1063,10 @@ public class AssistantPanel extends JPanel {
 			}
 		}
 		nextPanel.setVisible(false); // a message instead of Next: the model reads it and goes on
+		startersPanel.setVisible(false); // the starters are for a new conversation (#1855)
 		input.setText("");
+		log.networkBefore(current.getWorkspace().networkText()); // kept once, before the first message
+		log.user(question);
 		userMessage(question);
 		run(new Work() {
 			public Assistant.Turn call() throws ChatClient.ChatException {
@@ -973,7 +1148,7 @@ public class AssistantPanel extends JPanel {
 		if (busy || assistant == null || assistant.getPending() == null) {
 			return;
 		}
-		if (apply && !target.isEditable()) {
+		if (apply && !target.getWorkspace().isEditable()) {
 			status.setText(text("compiledMode"));
 			return;
 		}
@@ -1019,11 +1194,6 @@ public class AssistantPanel extends JPanel {
 		}
 		if ("lesson".equals(what[0])) {
 			startLesson(what[1]);
-			return;
-		}
-		if ("ask".equals(what[0])) {
-			input.setText(text("example" + what[1]));
-			send();
 			return;
 		}
 		Assistant.Change change = changes.get(Integer.valueOf(what[1]));
@@ -1107,8 +1277,10 @@ public class AssistantPanel extends JPanel {
 	private void finish(Assistant.Turn turn, String error) {
 		setBusy(false);
 		if (error != null) {
+			log.error(error);
 			note(text("error", error));
 		} else if (turn != null) {
+			log.answer(turn);
 			show(turn);
 		}
 	}
@@ -1124,6 +1296,11 @@ public class AssistantPanel extends JPanel {
 		sendButton.getAccessibleContext().setAccessibleName(name);
 		applyButton.setEnabled(!busy);
 		rejectButton.setEnabled(!busy);
+		// Save waits for the answer: a half-written turn is not a conversation to share (#1876)
+		saveButton.setEnabled(!busy);
+		saveItem.setEnabled(!busy);
+		saveButton.setToolTipText(text(busy ? "saveBusyHint" : "saveChatHint"));
+		saveItem.setToolTipText(busy ? text("saveBusyHint") : null);
 		nextButton.setEnabled(!busy);
 		status.setText(busy ? text("thinking") : " ");
 		if (!busy) {
@@ -1242,7 +1419,7 @@ public class AssistantPanel extends JPanel {
 				list.append("&bull; ").append(escape(describe(call, null))).append("<br>");
 			}
 			proposalList.setText(list.append("</html>").toString());
-			applyButton.setToolTipText(target.isEditable() ? null : text("compiledMode"));
+			applyButton.setToolTipText(target.getWorkspace().isEditable() ? null : text("compiledMode"));
 			proposalPanel.setVisible(true);
 			input.setEnabled(false);
 			sendButton.setEnabled(false);
@@ -1474,9 +1651,39 @@ public class AssistantPanel extends JPanel {
 			return text("did.set_cpt_noisy_or", node);
 		case "move_node":
 			return text("did.move_node", name);
-		default:
-			return call.getName() + " " + args;
+		case "layout_network":
+			return text("did.layout_network");
+		// the edit tools the model has had since #862 (issue #1570)
+		case "rename_network":
+			return text("did.rename_network", args.optString("name", name));
+		case "set_explanation":
+			return text(args.optBoolean("explanation", true) ? "did.set_explanation" : "did.unset_explanation", name);
+		case "set_hierarchy": {
+			// an empty list removes every folder; anything else replaces them
+			JSONArray items = args.optJSONArray("hierarchy");
+			return text(items == null || items.length() == 0 ? "did.clear_hierarchy" : "did.set_hierarchy");
 		}
+		case "set_node_color": {
+			// no colour puts the node back to the theme's default
+			String color = args.optString("color", "");
+			return color.isEmpty() ? text("did.default_node_color", name) : text("did.set_node_color", name, color);
+		}
+		case "set_cpt_from_counts":
+			return text("did.set_cpt_from_counts", node);
+		default:
+			return fallback(call.getName(), node);
+		}
+	}
+
+	/**
+	 * Plain words for an edit tool with no text of its own, such as an action added to the
+	 * registry later (#862 offers every one): "Ran tool on node", never the raw arguments
+	 * (#1570).
+	 * @param tool the tool's name
+	 * @param node the node or name it was given, or "" if none
+	 */
+	String fallback(String tool, String node) {
+		return node.isEmpty() ? text("did.other", tool) : text("did.other_on", tool, node);
 	}
 
 	private static String join(JSONArray values) {
@@ -1566,6 +1773,53 @@ public class AssistantPanel extends JPanel {
 		conversationScroll.validate();
 		javax.swing.JScrollBar bar = conversationScroll.getVerticalScrollBar();
 		bar.setValue(bar.getMaximum());
+	}
+
+	/** Pixels shown above a question's text when a turn is scrolled to its start: the padding and a gap. */
+	static final int QUESTION_TOP = 8 + 14;
+
+	/**
+	 * Scrolls the conversation so the user's last message is at the top: a turn is read from
+	 * its question down, so a picture of one starts there rather than at its last line (#2237).
+	 * The user's messages are the {@code row} tables of {@link #userMessage(String)}; with none,
+	 * the conversation scrolls to its start.
+	 *
+	 * @return the vertical scroll position it set, in pixels
+	 */
+	int scrollToLastQuestion() {
+		int offset = lastQuestionOffset();
+		conversationScroll.validate();
+		javax.swing.JScrollBar bar = conversationScroll.getVerticalScrollBar();
+		int y = 0;
+		if (offset >= 0) {
+			try {
+				java.awt.Rectangle at = conversation.modelToView(offset); // Java 8 form of modelToView2D (#1440)
+				// the offset is the text's top: the bubble's padding (8) and a gap (14) above it
+				y = at == null ? 0 : Math.max(0, (int) at.getY() - QUESTION_TOP);
+			} catch (javax.swing.text.BadLocationException e) {
+				y = 0; // the document changed under us: the start is a safe place
+			}
+		}
+		bar.setValue(y);
+		return bar.getValue();
+	}
+
+	/** The document offset of the user's last message, or -1 when there is none. */
+	private int lastQuestionOffset() {
+		int ret = -1;
+		java.util.Deque<javax.swing.text.Element> todo = new java.util.ArrayDeque<>();
+		todo.push(conversation.getDocument().getDefaultRootElement());
+		while (!todo.isEmpty()) {
+			javax.swing.text.Element e = todo.pop();
+			Object cls = e.getAttributes().getAttribute(javax.swing.text.html.HTML.Attribute.CLASS);
+			if ("row".equals(cls) && e.getStartOffset() > ret) {
+				ret = e.getStartOffset();
+			}
+			for (int i = 0; i < e.getElementCount(); i++) {
+				todo.push(e.getElement(i));
+			}
+		}
+		return ret;
 	}
 
 	/** A path for the user, with the home folder as {@code ~}. */
@@ -1726,7 +1980,6 @@ public class AssistantPanel extends JPanel {
 				+ " h1, h2, h3, h4 { font-size: " + (size + 1) + "pt; margin-top: 4px; margin-bottom: 4px; }"
 				+ " .steps { margin-bottom: 6px; } .msg { margin-bottom: 10px; } .row { margin-bottom: 10px; }"
 				+ " .note { color: " + hex(muted, "#777777") + "; margin-bottom: 8px; }"
-				+ " .examples { margin-bottom: 12px; }"
 				+ " .step { color: " + hex(muted, "#777777") + "; font-size: " + (size - 1) + "pt; margin-bottom: 3px; }"
 				+ " .draft { color: " + hex(muted, "#777777") + "; margin-bottom: 10px; }"
 				+ " .flag { color: " + hex(errorColor(), "#b00020") + "; margin-bottom: 6px; }"
@@ -1890,15 +2143,229 @@ public class AssistantPanel extends JPanel {
 		return c != null ? c : new Color(0xb0, 0x00, 0x20);
 	}
 
-	private static void browse(String url) {
+	/**
+	 * Save conversation (#1724): asks which parts to include and where, writes the files, then
+	 * says where they are and offers to open the folder or report to the team. Nothing is sent:
+	 * the report opens a GitHub issue form in the browser and asks the user to attach the files.
+	 */
+	void saveConversation() {
+		if (busy) {
+			return;
+		}
+		if (log.isEmpty()) {
+			JOptionPane.showMessageDialog(this, text("saveNothing"), text("saveTitle"), JOptionPane.INFORMATION_MESSAGE);
+			return;
+		}
+		JCheckBox networks = new JCheckBox(text("saveNetworks"), true);
+		JCheckBox sources = new JCheckBox(text("saveSources"), true);
+		JCheckBox prompt = new JCheckBox(text("saveSystemPrompt"), false);
+		final File[] folder = { conversationsFolder() };
+		final JLabel where = new JLabel(homeRelative(folder[0]));
+		JButton change = new JButton(text("saveChange"));
+		change.addActionListener(e -> {
+			javax.swing.JFileChooser chooser = new javax.swing.JFileChooser(folder[0]);
+			chooser.setFileSelectionMode(javax.swing.JFileChooser.DIRECTORIES_ONLY);
+			if (chooser.showOpenDialog(this) == javax.swing.JFileChooser.APPROVE_OPTION) {
+				folder[0] = chooser.getSelectedFile();
+				where.setText(homeRelative(folder[0]));
+			}
+		});
+		JPanel form = saveForm(networks, sources, prompt, where, change);
+		if (choose(saveOptionPane(form), text("saveTitle")) != 0) {
+			return;
+		}
+		unbbayes.assistant.ConversationExport.Parts parts = new unbbayes.assistant.ConversationExport.Parts();
+		parts.networks = networks.isSelected();
+		parts.sources = sources.isSelected();
+		parts.systemPrompt = prompt.isSelected();
+		unbbayes.assistant.ConversationExport.Saved saved;
+		try {
+			saved = saveConversationTo(folder[0], parts);
+		} catch (IOException e) {
+			JOptionPane.showMessageDialog(this, text("saveFailed", e.getMessage()), text("saveTitle"),
+					JOptionPane.ERROR_MESSAGE);
+			return;
+		}
+		int next = choose(savedOptionPane(saved.files().size(), folder[0]), text("savedTitle"));
+		if (next == 0) {
+			openFolder(folder[0]);
+		} else if (next == 1) {
+			report(folder[0], saved);
+		}
+	}
+
+	/**
+	 * Report to the team (#1876): opens the folder first, then the issue form, so the files can
+	 * be dragged from one to the other. The default folder is a dot folder, hidden in Finder and
+	 * in the browser's file picker, so opening it is the way to find the files.
+	 */
+	void report(File folder, unbbayes.assistant.ConversationExport.Saved saved) {
+		openFolder(folder);
+		browse(reportUrl(saved));
+	}
+
+	/** Opens {@code folder}; when that fails, says where it is, with a Copy path button (#1876). */
+	private void openFolder(File folder) {
+		try {
+			opener.open(folder);
+		} catch (Exception e) {
+			pathNotice.accept(folder);
+		}
+	}
+
+	/** The folder's full path in a message, with a button that copies it to the clipboard. */
+	private void showPath(File folder) {
+		Object[] options = { text("copyPath"), text("savedClose") };
+		int choice = JOptionPane.showOptionDialog(this, text("openFolderFailed", folder.getPath()),
+				text("savedTitle"), JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
+		if (choice == 0) {
+			java.awt.Toolkit.getDefaultToolkit().getSystemClipboard()
+					.setContents(new java.awt.datatransfer.StringSelection(folder.getPath()), null);
+		}
+	}
+
+	/** The save dialog: its body, then Save and Cancel (#1724). */
+	JOptionPane saveOptionPane(JPanel form) {
+		return new JOptionPane(form, JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION, null,
+				new Object[] { text("saveDo"), text("cancel") }, text("saveDo"));
+	}
+
+	/** The message after saving: how many files and where, then Open folder, Report and Close. */
+	JOptionPane savedOptionPane(int files, File folder) {
+		Object[] options = { text("savedOpen"), text("savedReport"), text("savedClose") };
+		return new JOptionPane(text("saved", files, homeRelative(folder)), JOptionPane.INFORMATION_MESSAGE,
+				JOptionPane.DEFAULT_OPTION, null, options, options[2]);
+	}
+
+	/**
+	 * Shows {@code pane} as a modal dialog titled {@code title}, as
+	 * {@link JOptionPane#showOptionDialog} does.
+	 *
+	 * @return the index of the option chosen, or -1 when the dialog was closed
+	 */
+	private int choose(JOptionPane pane, String title) {
+		javax.swing.JDialog dialog = pane.createDialog(this, title);
+		dialog.setVisible(true);
+		dialog.dispose();
+		Object value = pane.getValue();
+		Object[] options = pane.getOptions();
+		for (int i = 0; options != null && i < options.length; i++) {
+			if (options[i].equals(value)) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	/** The save dialog's body: what the export holds, a box per optional part, and the folder. */
+	private JPanel saveForm(JCheckBox networks, JCheckBox sources, JCheckBox prompt, JLabel where, JButton change) {
+		JPanel form = new JPanel();
+		form.setLayout(new javax.swing.BoxLayout(form, javax.swing.BoxLayout.Y_AXIS));
+		JLabel intro = new JLabel("<html><body style='width: 320px'>" + escape(text("saveIntro")) + "</body></html>");
+		intro.setAlignmentX(0f);
+		form.add(intro);
+		form.add(javax.swing.Box.createVerticalStrut(8));
+		for (JCheckBox box : new JCheckBox[] { networks, sources, prompt }) {
+			box.setAlignmentX(0f);
+			form.add(box);
+		}
+		form.add(javax.swing.Box.createVerticalStrut(8));
+		JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+		row.setAlignmentX(0f);
+		row.add(new JLabel(text("saveFolder") + ":"));
+		row.add(where);
+		row.add(change);
+		form.add(row);
+		return form;
+	}
+
+	/**
+	 * Writes the conversation into {@code folder} (#1724): the network now is read from the
+	 * conversation's workspace, the key and the home folder are kept out.
+	 */
+	unbbayes.assistant.ConversationExport.Saved saveConversationTo(File folder,
+			unbbayes.assistant.ConversationExport.Parts parts) throws IOException {
+		String after = target == null ? null : target.getWorkspace().networkText();
+		String prompt = assistant == null ? null : assistant.getMessages().get(0).optString("content", null);
+		unbbayes.assistant.ConversationExport export = new unbbayes.assistant.ConversationExport(log,
+				unbbayes.assistant.ConversationExport.Info.of(settings, stepBox.isSelected(), unbbayesVersion(), locale),
+				parts, prompt, after, settings);
+		return export.save(folder, unbbayes.assistant.ConversationExport.baseName(System.currentTimeMillis()));
+	}
+
+	/** Where conversations are saved unless the user picks another folder. */
+	static File conversationsFolder() {
+		return new File(AssistantSettings.defaultFolder(), "conversations");
+	}
+
+	/** The UnBBayes version from application.properties, or null. */
+	private static String unbbayesVersion() {
+		try {
+			return unbbayes.util.ApplicationPropertyHolder.getProperty().getProperty("version");
+		} catch (RuntimeException e) {
+			return null;
+		}
+	}
+
+	/** {@code path} with the home folder written as {@code ~}, for messages. */
+	static String homeRelative(File path) {
+		String home = System.getProperty("user.home");
+		String p = path.getPath();
+		return home != null && p.startsWith(home) ? "~" + p.substring(home.length()) : p;
+	}
+
+	/**
+	 * A prefilled GitHub issue form for a saved conversation (#1724). It names the model and the
+	 * files to attach, never their folder; the user writes what happened and attaches the files.
+	 */
+	String reportUrl(unbbayes.assistant.ConversationExport.Saved saved) {
+		StringBuilder names = new StringBuilder();
+		for (File f : saved.files()) {
+			names.append(names.length() == 0 ? "" : ", ").append(f.getName());
+		}
+		String body = text("reportBody", settings.getModel(), String.valueOf(unbbayesVersion()), names.toString());
+		try {
+			return "https://github.com/UnBBayes/unbbayes/issues/new?labels="
+					+ java.net.URLEncoder.encode("project:assistant", "UTF-8") + "&title="
+					+ java.net.URLEncoder.encode(text("reportTitle"), "UTF-8").replace("+", "%20") + "&body="
+					+ java.net.URLEncoder.encode(body, "UTF-8").replace("+", "%20");
+		} catch (java.io.UnsupportedEncodingException e) {
+			throw new IllegalStateException(e); // UTF-8 is always there
+		}
+	}
+
+	private void browse(String url) {
 		if (url == null) {
 			return;
 		}
 		try {
-			Desktop.getDesktop().browse(new URI(url));
+			opener.browse(new URI(url));
 		} catch (Exception e) {
 			// no browser: nothing to do; the address is visible in the panel
 		}
+	}
+
+	/** For tests: replaces how folders and pages are opened, and the notice shown when a folder can't be. */
+	void setOpenerForTest(Opener opener, java.util.function.Consumer<File> pathNotice) {
+		this.opener = opener;
+		this.pathNotice = pathNotice;
+	}
+
+	/** For tests: the header's Save button. */
+	JButton saveButtonForTest() {
+		return saveButton;
+	}
+
+	/** For tests: Save on the conversation's context menu. */
+	javax.swing.JMenuItem saveItemForTest() {
+		return saveItem;
+	}
+
+	/** For screenshots (#1724): the save dialog's body as it first appears. */
+	JPanel saveFormForTest() {
+		JLabel where = new JLabel(homeRelative(conversationsFolder()));
+		return saveForm(new JCheckBox(text("saveNetworks"), true), new JCheckBox(text("saveSources"), true),
+				new JCheckBox(text("saveSystemPrompt"), false), where, new JButton(text("saveChange")));
 	}
 
 	/** For tests and screenshots: the conversation as HTML, change cards as they are now. */
@@ -1915,6 +2382,37 @@ public class AssistantPanel extends JPanel {
 	void sendForTest(String question) {
 		input.setText(question);
 		send();
+	}
+
+	/** For tests: the conversation's scroll pane. */
+	JScrollPane conversationScrollForTest() {
+		return conversationScroll;
+	}
+
+	/**
+	 * For tests: the conversation's text from the first character showing at the top of its
+	 * viewport, trimmed (what a reader sees first).
+	 */
+	String visibleConversationTextForTest() {
+		java.awt.Point top = conversationScroll.getViewport().getViewPosition();
+		int from = conversation.viewToModel(new java.awt.Point(10, top.y + 10)); // Java 8 form of viewToModel2D (#1440)
+		try {
+			javax.swing.text.Document doc = conversation.getDocument();
+			return doc.getText(Math.max(0, from), doc.getLength() - Math.max(0, from)).trim();
+		} catch (javax.swing.text.BadLocationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** For tests: the y, in the conversation, of the first line of the last {@code text} in it. */
+	int questionTextTopForTest(String text) {
+		try {
+			javax.swing.text.Document doc = conversation.getDocument();
+			int at = doc.getText(0, doc.getLength()).lastIndexOf(text);
+			return conversation.modelToView(at).y; // Java 8 form of modelToView2D (#1440)
+		} catch (javax.swing.text.BadLocationException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	/** For tests: whether a call to the model is running. */
@@ -1954,6 +2452,39 @@ public class AssistantPanel extends JPanel {
 	/** For tests: applies or rejects. */
 	void decideForTest(boolean apply) {
 		decide(apply);
+	}
+
+	/** For tests: the component the panel last asked to have the focus (#2164). */
+	java.awt.Component focusAskedForTest() {
+		return focusAsked;
+	}
+
+	/** How many times the starter strip asked to be laid out again for a new width (#2164). */
+	private int starterRelayouts;
+
+	/** For tests: how many times the starter strip was laid out again for a new width. */
+	int starterRelayoutsForTest() {
+		return starterRelayouts;
+	}
+
+	/** For tests: the strip that holds the starter buttons. */
+	JPanel startersPanelForTest() {
+		return startersPanel;
+	}
+
+	/** For tests: the message box. */
+	JTextArea inputForTest() {
+		return input;
+	}
+
+	/** For tests: the starter suggestion buttons (#1855), in order. */
+	List<JButton> starterButtonsForTest() {
+		return Collections.unmodifiableList(starterButtons);
+	}
+
+	/** For tests: whether the starter suggestions are showing. */
+	boolean startersShownForTest() {
+		return startersPanel.isVisible();
 	}
 
 	/** For tests: follows a link in the conversation, as a click would. */

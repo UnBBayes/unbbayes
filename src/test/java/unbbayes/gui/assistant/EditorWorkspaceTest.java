@@ -333,4 +333,45 @@ public class EditorWorkspaceTest {
 		assertTrue(window.getBoolean("compiled"));
 		assertEquals(state, window.getJSONObject("evidence").get("Dyspnoea"));
 	}
+
+	/**
+	 * Issue #1683: right after the assistant colours a node, the node is selected (#702) and
+	 * shows its new colour, with no click. Before the fix the red fill was mapped to the accent
+	 * blue, so a coloured, selected node looked like a selection fill. Paints the node with
+	 * printAll and counts its pixels.
+	 */
+	@Test
+	public void aColouredNodeShowsItsColourWhileSelected() throws Exception {
+		ActionResult coloured = workspace.apply(new JSONArray()
+				.put(json("{'action': 'set_node_color', 'args': {'name': 'Bronchitis', 'color': '#ff0000'}}")), null);
+		assertTrue(coloured.toString(), coloured.isOk());
+		final int[] counts = new int[2];
+		final boolean[] selected = new boolean[1];
+		SwingUtilities.invokeAndWait(() -> {
+			unbbayes.draw.UShape shape = window.getGraphPane().getNodeUShape(net.getNode("Bronchitis"));
+			selected[0] = unbbayes.draw.UShape.STATE_SELECTED.equals(shape.getState());
+			java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(shape.getWidth(), shape.getHeight(),
+					java.awt.image.BufferedImage.TYPE_INT_RGB);
+			java.awt.Graphics2D g = image.createGraphics();
+			shape.printAll(g);
+			g.dispose();
+			int accent = unbbayes.draw.CanvasPalette.current().accent().getRGB() & 0xffffff;
+			for (int x = 0; x < image.getWidth(); x++) {
+				for (int y = 0; y < image.getHeight(); y++) {
+					int rgb = image.getRGB(x, y) & 0xffffff;
+					if (rgb == 0xff0000) {
+						counts[0]++;
+					} else if (rgb == accent) {
+						counts[1]++;
+					}
+				}
+			}
+		});
+		assertTrue("selected, as #702 wants", selected[0]);
+		// the body is red (before the fix it was all accent: 2218 accent pixels, no red); the
+		// accent is left for the selection border and the eight resize handles
+		String counted = "red " + counts[0] + ", accent " + counts[1];
+		assertTrue(counted, counts[0] > 1000);
+		assertTrue(counted, counts[1] > 0 && counts[1] < counts[0] / 2);
+	}
 }

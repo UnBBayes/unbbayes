@@ -39,6 +39,13 @@ type, and its messages. Unzip it into `plugins/` too, and start UnBBayes in Japa
 `JAVA_OPTS="-Duser.language=ja" ./unbbayes.sh`. The rest of UnBBayes, and the MSBN window, stay in English, and
 four OOBN texts are not translated yet ([#520](https://github.com/UnBBayes/unbbayes/issues/520)).
 
+### Find the plug-in
+
+Open **File > New...**: **OOBN** and **MSBN** have their own icons, next to the core's **BN**. Since OOBN 1.4.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
+
+![File > New... with BN, MSBN and OOBN and their icons](../assets/tutorials/oobn/light/00-menu.png#only-light)
+![File > New... with BN, MSBN and OOBN and their icons](../assets/tutorials/oobn/dark/00-menu.png#only-dark)
+
 ## The model
 
 The plug-in folder has the example `examples/oobn/StarTrek/`
@@ -173,13 +180,10 @@ warbird, and the chance that it may harm you rises from 8.12 % to 57.45 %.
 
 ## Known issues
 
-- [#514](https://github.com/UnBBayes/unbbayes/issues/514): *Shift Attention?* is in English in every language.
 - [#518](https://github.com/UnBBayes/unbbayes/issues/518): the drawing's tooltip says *left* click to change a
   node's type (it is a right click), and the status bar says *editting*.
 - [#520](https://github.com/UnBBayes/unbbayes/issues/520): four texts of the Japanese translation are missing.
 - [#522](https://github.com/UnBBayes/unbbayes/issues/522): the order of the sections changes between runs.
-- [#538](https://github.com/UnBBayes/unbbayes/issues/538): in the dark theme, the names of the nodes in the OOBN
-  drawings are not readable.
 
 ## Next steps
 

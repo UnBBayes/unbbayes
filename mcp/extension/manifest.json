@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "unbbayes",
   "display_name": "UnBBayes",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Build, open, query and save Bayesian networks with UnBBayes. Every probability comes from exact inference, not from the model.",
   "long_description": "UnBBayes is an open-source Java library and studio for Bayesian networks and influence diagrams. This extension runs its MCP server on your computer, so Claude can open the networks in a folder you choose, describe them, set evidence, compute exact posterior probabilities with the junction tree algorithm, check d-separation, compute expected utilities, and build or edit networks (with undo and redo). The server makes no network calls and calls no language model: the numbers come from UnBBayes. It needs Java 17 or later on your computer.",
   "author": {
@@ -13,8 +13,8 @@
     "type": "git",
     "url": "https://github.com/UnBBayes/unbbayes"
   },
-  "homepage": "https://unbbayes.github.io/unbbayes/",
-  "documentation": "https://unbbayes.github.io/unbbayes/developer/mcp-server/",
+  "homepage": "https://unbbayes.org/unbbayes/",
+  "documentation": "https://unbbayes.org/unbbayes/developer/mcp-server/",
   "support": "https://github.com/UnBBayes/unbbayes/issues",
   "icon": "icon.png",
   "server": {
@@ -46,6 +46,7 @@
     { "name": "add_edge", "description": "Add an edge from a parent to a child." },
     { "name": "remove_edge", "description": "Remove an edge." },
     { "name": "move_node", "description": "Move a node on the canvas." },
+    { "name": "layout_network", "description": "Arrange the network in layers, causes above effects." },
     { "name": "set_explanation", "description": "Make a node an explanation node and set its text and phrases." },
     { "name": "set_hierarchy", "description": "Group the chance nodes into folders." },
     { "name": "set_node_color", "description": "Set or reset the colour a node is drawn in." },
@@ -68,7 +69,8 @@
     { "name": "check_network", "description": "List problems in a network (default tables, extreme probabilities, cut-off nodes, ...) with a fix for each." },
     { "name": "undo", "description": "Undo the last change to a network." },
     { "name": "redo", "description": "Redo the last undone change." },
-    { "name": "batch", "description": "Run several actions as one step that undo reverts at once." }
+    { "name": "batch", "description": "Run several actions as one step that undo reverts at once." },
+    { "name": "bayes_update", "description": "Answer a base-rate question in one call: the prior and each test result in, the exact posterior out." }
   ],
   "keywords": ["bayesian networks", "probabilistic reasoning", "inference", "influence diagrams", "causality"],
   "license": "LGPL-3.0-or-later",
@@ -79,7 +81,7 @@
     "networks_folder": {
       "type": "directory",
       "title": "Networks folder",
-      "description": "The folder UnBBayes may open networks from and save them to. Leave it empty to use Documents/UnBBayes in your home folder (made on first start if it does not exist). Files outside it are refused. A few example networks are always available to open, read-only.",
+      "description": "The folder UnBBayes may open networks from and save them to. Leave it empty to use Documents/UnBBayes in your home folder (made on first start if it does not exist). Files outside it are refused. A few example networks and the gallery's five (child, hailfinder, insurance, sachs, win95pts) are always available to open by name, read-only.",
       "required": false,
       "default": "${HOME}/Documents/UnBBayes"
     },

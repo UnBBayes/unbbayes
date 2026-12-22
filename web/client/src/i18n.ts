@@ -361,6 +361,10 @@ export interface Messages {
   nodeCount: (n: number) => string;
   networksHeading: string;
   networksEmpty: string;
+  /** The list's heading, note and empty state when it holds only what this browser opened (#1918). */
+  recentNetworksHeading: string;
+  recentNetworksNote: string;
+  recentNetworksEmpty: string;
   networksUnavailable: string;
   /** The start page's Delete on a network's row (#1261), its confirmation and its failure. */
   deleteNetwork: string;
@@ -403,6 +407,10 @@ export interface Messages {
   dropToOpen: string;
   userGuide: string;
   userGuideUrl: string;
+  /** The one line the hosted public copy shows on the start page about what it counts and stores (#2137). */
+  privacyNote: string;
+  privacyLinkText: string;
+  privacyUrl: string;
   sizeSummary: (nodes: number, arcs: number) => string;
   dismiss: string;
   /** Node view and minimap (#899). */
@@ -802,11 +810,15 @@ const messages: Record<Locale, Messages> = {
     nodeCount: (n: number) => (n === 1 ? '1 node' : `${n} nodes`),
     networksHeading: 'Networks on this server',
     networksEmpty: 'No networks yet. Start one above, or open an example.',
+    recentNetworksHeading: 'Your recent networks (this browser)',
+    recentNetworksNote: 'Kept in this browser only: another browser or device will not show them.',
+    recentNetworksEmpty:
+      'Nothing here yet. Start a network above, or open an example. This list is kept in this browser only.',
     deleteNetwork: 'Delete',
     deleteNetworkConfirm: (name, days) =>
       `Delete “${name}”? Anyone editing it is disconnected. ${days > 0 ? `You can restore it for ${days} ${days === 1 ? 'day' : 'days'}.` : "It can't be undone."}`,
     deleteNetworkFailed: 'The network could not be deleted. Try again.',
-    deleteExampleCopy: "This is an example's copy that nobody has edited: others opening the example may be using it.",
+    deleteExampleCopy: "This is an example's copy that you have not edited, so it can't be deleted. Change something in it first, or just leave it.",
     networkDeletedRow: (name, days) =>
       `“${name}” was deleted.${days > 0 ? ` You can restore it for ${days} ${days === 1 ? 'day' : 'days'}.` : ''}`,
     restoreNetwork: 'Restore',
@@ -838,7 +850,11 @@ const messages: Record<Locale, Messages> = {
     backToStart: 'UnBBayes start page: new network, open a file, examples',
     dropToOpen: 'Drop a file to open it as a new network',
     userGuide: 'User guide',
-    userGuideUrl: 'https://unbbayes.github.io/unbbayes/user-guide/web-editor/',
+    userGuideUrl: 'https://unbbayes.org/unbbayes/user-guide/web-editor/',
+    privacyNote:
+      'This site counts page views with GoatCounter, which uses no cookies. The hosting sets one technical cookie. Your recent networks, the keys to edit the ones you created, and your display settings are kept in this browser only.',
+    privacyLinkText: 'What it counts and stores',
+    privacyUrl: 'https://unbbayes.org/unbbayes/user-guide/web-editor/#privacy',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'node' : 'nodes'} · ${arcs} ${arcs === 1 ? 'arc' : 'arcs'}`,
     dismiss: 'Dismiss',
     viewLabel: 'Node view',
@@ -1182,8 +1198,8 @@ const messages: Record<Locale, Messages> = {
     likelihoodOfEvidence: (p: number) => `Verossimilhança da evidência = ${formatProbability(p, 'pt')}`,
     beliefsError: (message: string) => `Não foi possível calcular as crenças: ${message}`,
     newNetwork: 'Nova rede',
-    // create_network takes the core's identifier rule (letters, digits, _): no space here (#1294)
-    newNetworkName: 'Sem_titulo',
+    // create_network takes the same names as rename_network (#1296), so the default can have a space and an accent
+    newNetworkName: 'Sem título',
     openFile: 'Abrir um arquivo…',
     openFileHint: 'Abre um arquivo .net (Hugin), .dne (Netica) ou .xml (XMLBIF) de até 5 MB como uma nova rede.',
     working: 'Processando…',
@@ -1211,11 +1227,15 @@ const messages: Record<Locale, Messages> = {
     nodeCount: (n: number) => (n === 1 ? '1 nó' : `${n} nós`),
     networksHeading: 'Redes neste servidor',
     networksEmpty: 'Ainda não há redes. Comece uma acima ou abra um exemplo.',
+    recentNetworksHeading: 'Suas redes recentes (neste navegador)',
+    recentNetworksNote: 'Guardadas só neste navegador: outro navegador ou aparelho não as mostra.',
+    recentNetworksEmpty:
+      'Ainda não há nada aqui. Comece uma rede acima ou abra um exemplo. Esta lista fica só neste navegador.',
     deleteNetwork: 'Excluir',
     deleteNetworkConfirm: (name, days) =>
       `Excluir “${name}”? Quem a estiver editando é desconectado. ${days > 0 ? `Você pode restaurá-la por ${days} ${days === 1 ? 'dia' : 'dias'}.` : 'Não dá para desfazer.'}`,
     deleteNetworkFailed: 'Não foi possível excluir a rede. Tente de novo.',
-    deleteExampleCopy: 'Esta é uma cópia de um exemplo que ninguém editou: outras pessoas que abriram o exemplo podem estar usando.',
+    deleteExampleCopy: 'Esta é a cópia de um exemplo que você não editou, então não pode ser apagada. Mude algo nela primeiro, ou deixe como está.',
     networkDeletedRow: (name, days) =>
       `“${name}” foi excluída.${days > 0 ? ` Você pode restaurá-la por ${days} ${days === 1 ? 'dia' : 'dias'}.` : ''}`,
     restoreNetwork: 'Restaurar',
@@ -1247,7 +1267,11 @@ const messages: Record<Locale, Messages> = {
     backToStart: 'Página inicial do UnBBayes: nova rede, abrir um arquivo, exemplos',
     dropToOpen: 'Solte um arquivo para abri-lo como uma nova rede',
     userGuide: 'Guia do usuário',
-    userGuideUrl: 'https://unbbayes.github.io/unbbayes/pt/editor-web/',
+    userGuideUrl: 'https://unbbayes.org/unbbayes/pt/editor-web/',
+    privacyNote:
+      'Este site conta visualizações de página com o GoatCounter, que não usa cookies. A hospedagem define um cookie técnico. Suas redes recentes, as chaves para editar as que você criou e as suas preferências de exibição ficam guardadas só neste navegador.',
+    privacyLinkText: 'O que ele conta e guarda',
+    privacyUrl: 'https://unbbayes.org/unbbayes/pt/editor-web/#privacidade',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'nó' : 'nós'} · ${arcs} ${arcs === 1 ? 'arco' : 'arcos'}`,
     dismiss: 'Fechar',
     viewLabel: 'Exibição dos nós',

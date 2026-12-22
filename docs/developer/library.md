@@ -1,0 +1,78 @@
+# Using UnBBayes as a library
+
+The UnBBayes core is a Java library as well as an editor: your program can load a network, compile it,
+enter evidence, read the probabilities and save it, with no window. This page shows how from Java, and
+where to go for Python and AI chats.
+
+For the MEBN and PR-OWL plug-ins, and for the longer list of example classes, see the wiki page
+[Using UnBBayes as API](../wiki/using-unbbayes-as-api.md).
+
+## Get the jars
+
+**With Maven or Gradle**, depend on the core, which is on Maven Central from 4.49.0:
+
+```xml
+<dependency>
+  <groupId>org.unbbayes</groupId>
+  <artifactId>unbbayes</artifactId>
+  <version>4.49.0</version>
+</dependency>
+```
+
+**Without a build tool**, use the jar and the `lib/` folder of the release zip
+([`unbbayes-4.49.0.zip`](https://github.com/UnBBayes/unbbayes/releases/tag/v4.49.0)), or of a zip you build from the
+source code (see [Install and run](../get-started/install.md#option-b-build-from-the-source-code)). Put the jar **and
+every jar in `lib/`** on the classpath:
+
+```sh
+javac -cp "unbbayes-4.49.0.jar:lib/*" AsiaExample.java
+java  -cp ".:unbbayes-4.49.0.jar:lib/*" AsiaExample
+```
+
+On Windows, separate the entries with `;` instead of `:`.
+
+## Java: load, compile, query, save
+
+This example opens Asia, compiles it, reads P(T = yes), enters a positive X-ray, reads the new
+probability, removes the evidence and saves the network. It runs in the UnBBayes folder, where
+`examples/` is:
+
+```java
+--8<-- "src/test/java/unbbayes/docs/JavaApiPageTest.java:example"
+```
+
+The code above is included in this page, when the site is built, from the test
+[`JavaApiPageTest`](../../src/test/java/unbbayes/docs/JavaApiPageTest.java), which runs it with
+`mvn test` and checks the numbers in its comments. To run it on its own, put it in a `main` method that
+`throws Exception`, with `java.io.File` and the four classes `unbbayes.io.NetIO`,
+`unbbayes.prs.bn.JunctionTreeAlgorithm`, `unbbayes.prs.bn.ProbabilisticNetwork` and
+`unbbayes.prs.bn.ProbabilisticNode` imported, and set `outputFolder` to a folder of yours.
+
+### More about the API
+
+| To... | Use |
+|---|---|
+| open other formats | `new DneIO().load(file)` (`.dne`), `new XMLBIFIO().load(file)` (`.xml`), `new GZIPNetIO()` (`.net.gz`), all in `unbbayes.io`; see [File formats](../reference/file-formats.md) |
+| list the nodes | `net.getNodes()`; `node.getName()`, `getDescription()`, `getStatesSize()`, `getStateAt(i)`, `getParents()` |
+| hard evidence | `node.addFinding(stateIndex)` |
+| negative evidence (a state is impossible) | `node.addFinding(stateIndex, true)` |
+| likelihood evidence | `node.addLikeliHood(new float[] {1f, 0.8f})`, one value per state ([`SimpleTextMode`](../../src/main/java/unbbayes/example/SimpleTextMode.java) has an example) |
+| propagate | `algorithm.propagate()` after entering evidence |
+| remove all evidence | `algorithm.reset()` |
+| probability of the evidence | `net.PET()` (not meaningful for influence diagrams, [#193](https://github.com/UnBBayes/unbbayes/issues/193)) |
+| expected utilities | on an influence diagram, `decisionNode.getMarginalAt(i)` is the expected utility of option `i` (see [Make a decision with the API](../tutorials/influence-diagrams-api.md)) |
+| evaluate evidence nodes | `unbbayes.evaluation.ExactEvaluation` (see [Evaluating a network](../user-guide/evaluation.md#from-java)) |
+| build a network in code | [`SimpleTextMode`](../../src/main/java/unbbayes/example/SimpleTextMode.java) adds a node, an arc and a table to Asia |
+
+No display is needed: the example runs on a server without one (the test runs that way in CI).
+
+Evidence stays on the network until you call `reset()`: to ask several independent questions, reset
+between them. Do not run two inferences at the same time, even on different networks: the core keeps
+some state in static fields.
+
+## From Python, and from AI chats
+
+- **Python:** the `unbbayes` package is a thin client of the UnBBayes web server on your computer; every number comes
+  from the engine. See [Use UnBBayes from Python](../tutorials/python.md).
+- **AI chats and agents (MCP):** the MCP server lets Claude, ChatGPT and other MCP clients build and query networks
+  with exact inference. See [the MCP server](mcp-server.md) and its [user guide](../user-guide/mcp.md).

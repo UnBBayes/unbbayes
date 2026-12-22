@@ -36,6 +36,17 @@ UnBBayes again: **File > Open** now opens `.ubf` files (MTheories), and the tool
 MEBN. The last two sections also use the **MEBN Noisy-MAX** plug-in
 (`unbbayes.prs.mebn.ssbn.noisymax-<version>-dist.zip`) and the **MEBN Gibbs** plug-in
 (`unbbayes.prs.mebn.simulation.sampling.GibbsSampling-<version>-dist.zip`), installed the same way.
+MEBN Gibbs needs two more plug-ins, which you install the same way: the Gibbs sampling plug-in
+(`unbbayes.simulation.sampling.GibbsSampling-<version>-dist.zip`) and the one it needs, Monte Carlo sampling
+(`unbbayes.simulation.montecarlo.sampling-<version>-dist.zip`). If one of them is missing, **Grounded Gibbs Sampling**
+is not in the **SSBN Algorithm** list, and UnBBayes prints a warning on the console that names the missing plug-in.
+
+### Find the plug-in
+
+Open **File > New...**: **MEBN** has its own icon, an MFrag; the same icon is on its tool-bar button. Since MEBN 1.21.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
+
+![File > New... with BN and MEBN and their icons](../assets/tutorials/mebn/light/00-menu.png#only-light)
+![File > New... with BN and MEBN and their icons](../assets/tutorials/mebn/dark/00-menu.png#only-dark)
 
 ## The model
 

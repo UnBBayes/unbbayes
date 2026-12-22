@@ -33,259 +33,259 @@ net
 node MinVol
 {
     label = "MinVol";
-    position = (1170 258);
+    position = (2120 522);
     states = ("Zero" "Low" "Normal" "High");
 }
 
 node Press
 {
     label = "Press";
-    position = (1314 258);
+    position = (2380 522);
     states = ("Zero" "Low" "Normal" "High");
 }
 
 node PAP
 {
     label = "PAP";
-    position = (594 78);
+    position = (1080 194);
     states = ("Low" "Normal" "High");
 }
 
 node ExpCO2
 {
     label = "ExpCO2";
-    position = (1020 258);
+    position = (1860 522);
     states = ("Zero" "Low" "Normal" "High");
 }
 
 node HRBP
 {
     label = "HRBP";
-    position = (294 420);
+    position = (560 850);
     states = ("Low" "Normal" "High");
 }
 
 node ErrLowOutput
 {
     label = "ErrLowOutput";
-    position = (294 342);
+    position = (560 696);
     states = ("True" "False");
 }
 
 node HRSat
 {
     label = "HRSat";
-    position = (594 420);
+    position = (1080 850);
     states = ("Low" "Normal" "High");
 }
 
 node HREKG
 {
     label = "HREKG";
-    position = (444 420);
+    position = (820 850);
     states = ("Low" "Normal" "High");
 }
 
 node ErrCauter
 {
     label = "ErrCauter";
-    position = (594 342);
+    position = (1080 696);
     states = ("True" "False");
 }
 
 node BP
 {
     label = "BP";
-    position = (150 420);
+    position = (300 850);
     states = ("Low" "Normal" "High");
 }
 
 node History
 {
     label = "History";
-    position = (306 0);
+    position = (560 40);
     states = ("True" "False");
 }
 
 node CO
 {
     label = "CO";
-    position = (288 186);
+    position = (560 348);
     states = ("Low" "Normal" "High");
 }
 
 node HR
 {
     label = "HR";
-    position = (444 264);
+    position = (820 522);
     states = ("Low" "Normal" "High");
 }
 
 node Catechol
 {
     label = "Catechol";
-    position = (444 156);
+    position = (820 348);
     states = ("Normal" "High");
 }
 
 node ArtCO2
 {
     label = "ArtCO2";
-    position = (882 258);
+    position = (1600 522);
     states = ("Low" "Normal" "High");
 }
 
 node TPR
 {
     label = "TPR";
-    position = (150 342);
+    position = (300 696);
     states = ("Low" "Normal" "High");
 }
 
 node Anaphylaxis
 {
     label = "Anaphylaxis";
-    position = (0 342);
+    position = (40 696);
     states = ("True" "False");
 }
 
 node SaO2
 {
     label = "SaO2";
-    position = (630 156);
+    position = (1080 348);
     states = ("Low" "Normal" "High");
 }
 
 node PVSat
 {
     label = "PVSat";
-    position = (732 264);
+    position = (1340 522);
     states = ("Low" "Normal" "High");
 }
 
 node FiO2
 {
     label = "FiO2";
-    position = (582 264);
+    position = (1080 522);
     states = ("Low" "Normal");
 }
 
 node VentAlv
 {
     label = "VentAlv";
-    position = (816 138);
+    position = (1600 348);
     states = ("Zero" "Low" "Normal" "High");
 }
 
 node VentLung
 {
     label = "VentLung";
-    position = (978 138);
+    position = (1860 348);
     states = ("Zero" "Low" "Normal" "High");
 }
 
 node VentTube
 {
     label = "VentTube";
-    position = (1140 138);
+    position = (2120 348);
     states = ("Zero" "Low" "Normal" "High");
 }
 
 node Disconnect
 {
     label = "Disconnect";
-    position = (1140 36);
+    position = (2120 40);
     states = ("True" "False");
 }
 
 node VentMach
 {
     label = "VentMach";
-    position = (1308 138);
+    position = (2380 348);
     states = ("Zero" "Low" "Normal" "High");
 }
 
 node MinVolSet
 {
     label = "MinVolSet";
-    position = (1308 42);
+    position = (2380 40);
     states = ("Low" "Normal" "High");
 }
 
 node KinkedTube
 {
     label = "KinkedTube";
-    position = (978 36);
+    position = (1860 40);
     states = ("True" "False");
 }
 
 node Shunt
 {
     label = "Shunt";
-    position = (738 72);
+    position = (1340 194);
     states = ("Normal" "High");
 }
 
 node Intubation
 {
     label = "Intubation";
-    position = (816 6);
+    position = (1600 40);
     states = ("Normal" "Esophageal" "OneSided");
 }
 
 node PulmEmbolus
 {
     label = "PulmEmbolus";
-    position = (594 0);
+    position = (1080 40);
     states = ("True" "False");
 }
 
 node InsuffAnesth
 {
     label = "InsuffAnesth";
-    position = (444 0);
+    position = (820 40);
     states = ("True" "False");
 }
 
 node PCWP
 {
     label = "PCWP";
-    position = (150 186);
+    position = (300 348);
     states = ("Low" "Normal" "High");
 }
 
 node CVP
 {
     label = "CVP";
-    position = (2 186);
+    position = (40 348);
     states = ("Low" "Normal" "High");
 }
 
 node StrokeVolume
 {
     label = "StrokeVolume";
-    position = (288 90);
+    position = (560 194);
     states = ("Low" "Normal" "High");
 }
 
 node LVEDVolume
 {
     label = "LVEDVolume";
-    position = (66 96);
+    position = (40 194);
     states = ("Low" "Normal" "High");
 }
 
 node LVFailure
 {
     label = "LVFailure";
-    position = (156 0);
+    position = (300 40);
     states = ("True" "False");
 }
 
 node Hypovolemia
 {
     label = "Hypovolemia";
-    position = (6 0);
+    position = (40 40);
     states = ("True" "False");
 }
 

@@ -64,8 +64,8 @@ its parents. Each case is a patient the network could produce.
 ![The Sampling / Simulation window: Sample size 10000 and an OK button](../assets/tutorials/approximate-inference/dark/01-sample-size.png#only-dark)
 
 4. In the save dialog, name the file `samples.txt` and click **Save**. UnBBayes says
-   *File with sampled states saved successfully*; click **OK**, then close the **Sampling / Simulation**
-   window.
+   *File with sampled states saved successfully*; click **OK**, and the **Sampling / Simulation** window
+   closes.
 
 ![The message: File with sampled states saved successfully](../assets/tutorials/approximate-inference/light/02-saved.png#only-light)
 ![The message: File with sampled states saved successfully](../assets/tutorials/approximate-inference/dark/02-saved.png#only-dark)
@@ -216,9 +216,6 @@ says so.
 
 - [#551](https://github.com/UnBBayes/unbbayes/issues/551): the GUI has no seed option, so runs can't be
   repeated.
-- [#552](https://github.com/UnBBayes/unbbayes/issues/552): in Portuguese the **Amostragem** menu items are in
-  English and likelihood weighting is called just *Likelihood*; the order of the algorithms in **Global
-  Option** changes between runs; the **Sampling / Simulation** window stays open after saving.
 
 ## Next steps
 

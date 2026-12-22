@@ -15,6 +15,11 @@ import jakarta.annotation.PostConstruct;
  * sign-in, so anyone who can reach the server can read, change and delete every network. Setting
  * {@code unbbayes.web.allow-remote=true} says the operator knows (a private network, or a
  * container whose published port is on 127.0.0.1). The active limits are logged at start.
+ *
+ * <p>Inside a container the server must listen on every address, and the guard cannot see that the
+ * host publishes the port on 127.0.0.1 only. {@code unbbayes.web.exposure-ack=container} (env
+ * {@code UNBBAYES_WEB_EXPOSURE_ACK}, issue #2181) says the operator controls that: the warning
+ * becomes an INFO line naming the acknowledgement. Without it the warning stays.
  */
 @Component
 public class ExposureGuard {
@@ -22,13 +27,19 @@ public class ExposureGuard {
 	private static final Logger log = LoggerFactory.getLogger(ExposureGuard.class);
 
 	private final String address;
+	/** The only acknowledgement value: the port is published by a container runtime the operator controls. */
+	static final String ACK_CONTAINER = "container";
+
 	private final boolean allowRemote;
+	private final String ack;
 	private final Limits limits;
 
 	public ExposureGuard(@Value("${server.address:}") String address,
-			@Value("${unbbayes.web.allow-remote:false}") boolean allowRemote, Limits limits) {
+			@Value("${unbbayes.web.allow-remote:false}") boolean allowRemote,
+			@Value("${unbbayes.web.exposure-ack:}") String ack, Limits limits) {
 		this.address = address;
 		this.allowRemote = allowRemote;
+		this.ack = ack == null ? "" : ack.trim();
 		this.limits = limits;
 	}
 
@@ -38,10 +49,22 @@ public class ExposureGuard {
 		check(address, allowRemote);
 		log.info("Web limits: {}", limits.describe());
 		if (allowRemote && !isLoopback(address)) {
-			log.warn("Listening on {} with no sign-in: anyone who can reach this address can read, change and delete "
-					+ "every network. Run it on your own computer, or on a private network you trust.",
-					address == null || address.isBlank() ? "every address" : address);
+			String where = address == null || address.isBlank() ? "every address" : address;
+			if (isAcknowledged(ack)) {
+				log.info("Listening on {} with no sign-in; unbbayes.web.exposure-ack={} says the published port is "
+						+ "limited to this computer or a network you trust.", where, ACK_CONTAINER);
+			} else {
+				log.warn("Listening on {} with no sign-in: anyone who can reach this address can read, change and "
+						+ "delete every network. Run it on your own computer, or on a private network you trust.{}",
+						where, ack.isEmpty() ? "" : " (unbbayes.web.exposure-ack=" + ack + " is not recognised; "
+								+ "the only value is \"" + ACK_CONTAINER + "\".)");
+			}
 		}
+	}
+
+	/** True only for the exact value {@code container}; anything else leaves the warning on. */
+	static boolean isAcknowledged(String ack) {
+		return ACK_CONTAINER.equals(ack);
 	}
 
 	/**

@@ -2,7 +2,6 @@ package unbbayes.prm.view.graphicator;
 
 import java.util.HashMap;
 
-import javax.swing.ImageIcon;
 
 import org.apache.ddlutils.model.Database;
 import org.apache.ddlutils.model.ForeignKey;
@@ -14,6 +13,7 @@ import unbbayes.prm.model.ParentRel;
 import unbbayes.prm.util.RelSchemaConsult;
 import unbbayes.prm.view.graphicator.editor.BasicGraphEditor;
 import unbbayes.prm.view.graphicator.editor.EditorPalette;
+import unbbayes.prm.view.graphicator.editor.PrmIcons;
 import unbbayes.prm.view.graphicator.editor.SchemaGraphComponent;
 import unbbayes.prm.view.graphicator.editor.TableRenderer;
 
@@ -58,7 +58,7 @@ public class RelationalGraphicator extends BasicGraphEditor {
 			}
 		}, new RelSchemaConsult(dbSchema), tableListener);
 
-		initGraphEditor("PRM Plugin", schemaGraphComponent);
+		initGraphEditor(unbbayes.prm.view.resources.Texts.get("windowTitle"), schemaGraphComponent);
 
 		//
 
@@ -72,7 +72,7 @@ public class RelationalGraphicator extends BasicGraphEditor {
 	}
 
 	public void showPalette() {
-		EditorPalette shapesPalette = insertPalette("Dependency structure");
+		EditorPalette shapesPalette = insertPalette(unbbayes.prm.view.resources.Texts.get("dependencyStructure"));
 
 		mxCell tableTemplate = new mxCell("New Table", new mxGeometry(0, 0,
 				200, 280), null);
@@ -81,9 +81,8 @@ public class RelationalGraphicator extends BasicGraphEditor {
 		tableTemplate.setVertex(true);
 
 		shapesPalette.addEdgeTemplate(
-				"Arrow",
-				new ImageIcon(RelationalGraphicator.class
-						.getResource(TableRenderer.IMAGE_PATH + "arrow.png")),
+				unbbayes.prm.view.resources.Texts.get("arrow"),
+				PrmIcons.edgeArrow(),
 				"arrow", 120, 120, "");
 
 		// Show outline.

@@ -84,7 +84,7 @@ public class NeuralNetworkMain extends JInternalFrame {
   protected AdvancedOptionsPanel advancedOptionsPanel = new AdvancedOptionsPanel();
 
   public NeuralNetworkMain() {
-    super("Neural Network",true,true,true,true);
+    super("",true,true,true,true);
     try {
       jbInit();
     }
@@ -95,6 +95,7 @@ public class NeuralNetworkMain extends JInternalFrame {
   private void jbInit() throws Exception {
     resource = unbbayes.util.ResourceController.newInstance().getBundle(
     		unbbayes.datamining.gui.neuralnetwork.resources.NeuralNetworkResource.class.getName());
+    setTitle(resource.getString("windowTitle")); // was hard-coded "Neural Network" (#517)
     openIcon = iconController.getOpenIcon();
     openModelIcon = iconController.getOpenModelIcon();
     compileIcon = iconController.getCompileIcon();

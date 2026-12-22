@@ -1,17 +1,21 @@
-# Fast PR checks (issue #1509, phase 2 of the faster-CI plan #1508). Three jobs of about 30 s
-# each, meant to be required checks (Settings > Branches > main; Rommel's setting):
+# Fast PR checks (issue #1509, phase 2 of the faster-CI plan #1508). One job, `checks`, of three
+# checks of about 30 s each (#1615: three jobs paid three runner slots and three setups). `checks` is the
+# one to require (Settings > Branches > main; Rommel's setting). Each check is a step that keeps its
+# name and runs even if an earlier one failed, so one run reports every failure:
 #
 # - private-paths: no private local paths (a maintainer's home folder, macOS temp folders,
 #   the private workspace) and no secrets in the lines a PR adds;
 # - doc-links: relative links and anchors in changed Markdown files resolve, and when the
 #   PR touches the docs site, `mkdocs build --strict` passes;
 # - release-kit: every changed REVIEW*.md file accounts for the whole release kit.
+# - version-steps: each next version in tools/release/versions.txt is the released one or one
+#   versioning.md section 4 step from it (#2073).
 #
 # The scripts are in tools/checks/ (tests: python3 -m unittest discover tools/checks) and the
 # one allow-list is tools/checks/allowlist.toml. CONTRIBUTING.md, "Fast PR checks", says how to
 # fix a failure.
 #
-# A required check must report on every PR, so this workflow has no `paths:` filter: each job
+# A required check must report on every PR, so this workflow has no `paths:` filter: each step
 # decides from the diff what to check and passes quickly when there is nothing to do.
 # On a pull request the checkout is GitHub's merge commit, so HEAD^1 is the current base and
 # `git diff HEAD^1 HEAD` is exactly the PR's change. On main (and by hand) every file is checked.
@@ -19,6 +23,9 @@ name: Checks
 
 on:
   pull_request:
+    # opened/synchronize as by default, plus the draft switches: on a draft the docs-site build waits, and
+    # marking the PR ready runs it (#1625)
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
   push:
     branches: [main]
   workflow_dispatch:
@@ -37,39 +44,47 @@ env:
   CHECK_MODE: ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '--all' }}
 
 jobs:
-  private-paths:
-    name: private-paths
+  checks:
+    name: checks
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
           # The merge commit and its first parent (the base): enough for the PR's diff.
           fetch-depth: 2
-      # ubuntu-latest's python3 is 3.12; the checks need only the standard library (3.11+).
-      - name: Private paths and secrets
-        run: python3 tools/checks/private_paths.py $CHECK_MODE
-      - name: Unit tests for the checks
-        run: python3 -m unittest discover tools/checks
 
-  doc-links:
-    name: doc-links
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-      - name: Relative links in Markdown outside docs/
+      # Every step below has `!cancelled()`: without it a failed step would skip the ones after it, and one
+      # failure would hide another. The job still fails when any step fails.
+
+      # ubuntu-latest's python3 is 3.12; the checks need only the standard library (3.11+).
+      - name: private-paths
+        id: private-paths
+        if: ${{ !cancelled() }}
+        run: |
+          # no private local paths or secrets in the lines a PR adds; then the checks' own tests and EVERY
+          # test of tools/ci (path filters #1566, draft gating #1625, shards, counts, ...): discovery, so a new
+          # CI test cannot be forgotten as test_checks_workflow.py was (#1704). All run, and any failure fails
+          # the step.
+          status=0
+          python3 tools/checks/private_paths.py $CHECK_MODE || status=1
+          python3 -m unittest discover tools/checks || status=1
+          python3 -m unittest discover -s tools/ci -p 'test_*.py' || status=1
+          # the gallery's unit tests: catalogue, download records and pages (#1798); no network, no Java
+          python3 -I -m unittest discover -s tools/gallery/tests || status=1
+          exit "$status"
+
+      - name: doc-links
+        id: doc-links
+        if: ${{ !cancelled() }}
         run: python3 tools/checks/doc_links.py $CHECK_MODE
-      # The docs site itself: only when the PR touches it (docs.yml builds it on main).
-      # `!cancelled()` runs these steps even when the Markdown step failed, so one run reports
-      # every broken link.
-      - name: Does the PR touch the docs site?
+      # The docs site itself: only when the PR touches it (docs.yml builds it on main). These are part of
+      # doc-links; they run when the Markdown step failed too. Not on a draft: the site build, the only slow
+      # part of this job, waits for "ready for review" (#1625).
+      - name: doc-links - does the PR touch the docs site?
         id: docs
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.draft == false }}
         run: python3 tools/checks/doc_links.py --base HEAD^1 --docs-changed >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v7
         if: ${{ !cancelled() && steps.docs.outputs.docs_changed == 'true' }}
@@ -77,23 +92,48 @@ jobs:
           python-version: '3.13'
           cache: pip
           cache-dependency-path: docs/requirements.txt
-      - name: Install MkDocs
+      - name: doc-links - install MkDocs
         if: ${{ !cancelled() && steps.docs.outputs.docs_changed == 'true' }}
         run: pip install -r docs/requirements.txt
-      - name: mkdocs build --strict
+      - name: doc-links - mkdocs build --strict
+        id: mkdocs
         if: ${{ !cancelled() && steps.docs.outputs.docs_changed == 'true' }}
         env:
           NO_MKDOCS_2_WARNING: '1'
         run: mkdocs build --strict --site-dir site
 
-  release-kit:
-    name: release-kit
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-      - name: REVIEW files account for the whole release kit
+      - name: release-kit
+        id: release-kit
+        if: ${{ !cancelled() }}
         run: python3 tools/checks/release_kit.py $CHECK_MODE
+
+      # versions.txt against the last releases (#2073): each next version is the released one or one versioning.md
+      # §4 step from it, where "released" is versions.txt at the last core tag v<x.y.z> and any final pom version at
+      # a final tag since (Learning released on its own, the plug-ins team's tags). The tags come at depth 1: the
+      # check reads their files and dates, never their history.
+      - name: version-steps
+        id: version-steps
+        if: ${{ !cancelled() }}
+        run: |
+          git fetch --quiet --no-tags --depth=1 origin '+refs/tags/*:refs/tags/*'
+          python3 tools/release/check_version_steps.py
+
+      # The three results in one table on the run's page (a skipped mkdocs step is "skipped": nothing to build).
+      - name: Summary of the three checks
+        if: ${{ !cancelled() }}
+        env:
+          PRIVATE_PATHS: ${{ steps.private-paths.outcome }}
+          DOC_LINKS: ${{ steps.doc-links.outcome }}
+          MKDOCS: ${{ steps.mkdocs.outcome }}
+          RELEASE_KIT: ${{ steps.release-kit.outcome }}
+          VERSION_STEPS: ${{ steps.version-steps.outcome }}
+        run: |
+          {
+            echo '### Checks'
+            echo '| check | result |'
+            echo '|---|---|'
+            echo "| private-paths | $PRIVATE_PATHS |"
+            echo "| doc-links | $DOC_LINKS (docs site build: $MKDOCS) |"
+            echo "| release-kit | $RELEASE_KIT |"
+            echo "| version-steps | $VERSION_STEPS |"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,78 @@
+{
+  "_comment": [
+    "Which release each part of the docs site comes from (#2158). tools/mkdocs/compose_site.py builds the site from",
+    "the `site` tag (the core docs, mkdocs.yml, the nav and every page no product claims) and lays each product's pages",
+    "over it from that product's own tag, so a deploy for one product never rolls another back.",
+    "A product's release changes only its own `tag` line, in a pull request to main, before the release is published.",
+    "A page that a product adds must already be in the `site` tag's nav (mkdocs.yml), or the strict build fails.",
+    "`pages` are globs relative to the repository root. A product's pages bring the files under docs/ they link to",
+    "(pictures, downloads) from the same tag. A product's `tag` may be a docs release (docs-v*) when its pages were",
+    "written after its own tag was cut. See docs/developer/docs-on-release.md."
+  ],
+  "site": {
+    "tag": "docs-v4.49.0.3",
+    "tag_prefixes": ["docs-v", "v"]
+  },
+  "products": [
+    {
+      "name": "learning",
+      "_comment": "Rommel's go (2026-12-15, #2048): the Learning 1.15.0 pages go live with core 4.50.0, which sets learning-v1.15.0 here.",
+      "tag": "docs-v4.49.0.3",
+      "tag_prefix": "learning-v",
+      "pages": [
+        "docs/tutorials/learning*.md",
+        "docs/tutorials/incremental-learning*.md",
+        "docs/pt/aprendizagem*.md"
+      ]
+    },
+    {
+      "name": "plugins",
+      "tag": "plugins-v4.49.0-p1",
+      "tag_prefix": "plugins-v",
+      "pages": [
+        "docs/tutorials/prm*.md",
+        "docs/tutorials/mln*.md",
+        "docs/tutorials/sbn*.md",
+        "docs/tutorials/metaphor*.md",
+        "docs/tutorials/umpst*.md",
+        "docs/tutorials/data-mining*.md",
+        "docs/tutorials/medg*.md",
+        "docs/pt/prm.md",
+        "docs/pt/mln.md",
+        "docs/pt/sbn.md",
+        "docs/pt/metafora.md",
+        "docs/pt/umpst.md",
+        "docs/pt/mineracao-de-dados.md",
+        "docs/pt/medg.md",
+        "docs/pt/primeiro-plugin.md"
+      ]
+    },
+    {
+      "name": "mcp",
+      "tag": "mcp-v1.2.1",
+      "tag_prefix": "mcp-v",
+      "pages": [
+        "docs/tutorials/mcp*.md",
+        "docs/user-guide/mcp.md",
+        "docs/developer/mcp-server.md",
+        "docs/pt/tutorial-mcp*.md",
+        "docs/pt/servidor-mcp.md",
+        "docs/pt/guia-mcp.md"
+      ]
+    },
+    {
+      "name": "web",
+      "_comment": "The Web 1.0.0 pages were written after its tag was cut; docs-v4.49.0.3 carries them (#1393).",
+      "tag": "docs-v4.49.0.3",
+      "tag_prefix": "web-v",
+      "pages": [
+        "docs/tutorials/web*.md",
+        "docs/user-guide/web-editor.md",
+        "docs/developer/web-hosting.md",
+        "docs/pt/tutorial-web*.md",
+        "docs/pt/editor-web.md",
+        "docs/pt/web-hosting.md"
+      ]
+    }
+  ]
+}

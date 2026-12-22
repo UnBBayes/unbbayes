@@ -1,0 +1,223 @@
+package unbbayes.learning.mebn;
+
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Test;
+
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+
+/**
+ * H9, the export bar (#1758): 20 learned theories, 10 cases each, 5 queries per case, through the engine, against the learner's own
+ * answers, within 1e-6. The cases are written by <code>python -m mebn_learning.h9 OUTDIR</code> and committed under
+ * <code>src/test/resources/h9</code> (about 2.5 MB, development seeds 1 to 20, so they are fixed); <code>-Dh9.dir=OUTDIR</code> runs
+ * others and <code>-Dh9.out=FILE.md</code> writes the table of the report. The test always runs: it does not skip.
+ */
+public class H9Test {
+
+	private static final double TOLERANCE = 1e-6;
+
+	private static JSONObject read(File f) throws Exception {
+		return new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+	}
+
+	@Test
+	public void twentyTheoriesTenCasesFiveQueriesAgreeWithTheLearnerTo1e6() throws Exception {
+		String dir = System.getProperty("h9.dir", "src/test/resources/h9");
+		File[] theories = new File(dir).listFiles(f -> f.isDirectory() && f.getName().startsWith("h9-"));
+		Arrays.sort(theories);
+		StringBuilder table = new StringBuilder("| theory | families | gated | ANY features | cases | candidate queries | excluded (> 2^20 cells) | queries run | largest c | cells (largest built) | worst difference |\n"
+				+ "|---|---|---|---|---|---|---|---|---|---|---|\n");
+		int cases = 0, queries = 0, bad = 0, totalCandidates = 0, totalExcluded = 0, notDrawn = 0, skipped = 0;
+		java.math.BigInteger largestBuilt = java.math.BigInteger.ZERO;
+		double worstAll = 0;
+		java.util.Map<String, double[]> byKind = new java.util.TreeMap<String, double[]>(); // kind -> {queries, worst}
+		for (File t : theories) {
+			JSONObject theory = read(new File(t, "theory.json"));
+			TheoryExporter probe = new TheoryExporter();
+			probe.export(theory, t.getName());
+			int families = theory.getJSONObject("families").length(), gated = probe.getGateAs().size(), any = 0;
+			for (String attr : theory.getJSONObject("families").keySet()) {
+				JSONArray fs = theory.getJSONObject("families").getJSONObject(attr).getJSONObject("map").getJSONArray("features");
+				for (int j = 0; j < fs.length(); j++) {
+					any += "ANY".equals(fs.getJSONObject(j).getJSONArray("agg").getString(0)) ? 1 : 0;
+				}
+			}
+			assertTrue(t.getName() + " has a family that is not exported exactly: " + probe.getNotExported(), probe.getNotExported().isEmpty());
+			File[] files = t.listFiles(f -> f.getName().startsWith("case-"));
+			Arrays.sort(files);
+			double worst = 0;
+			int n = 0, largestC = 0, candidates = 0, excluded = 0;
+			java.math.BigInteger largestCells = java.math.BigInteger.ZERO;
+			for (File cf : files) {
+				JSONObject fx = read(cf);
+				candidates += fx.getJSONObject("selection").getInt("candidates");
+				excluded += fx.getJSONObject("selection").getInt("excluded_over_2^20_cells");
+				JSONArray order = fx.getJSONObject("states").getJSONArray("order");
+				JSONArray qs = fx.getJSONArray("queries");
+				int[] split = new int[3]; // all causes, hidden cause, descendant
+				for (int k = 0; k < qs.length(); k++) {
+					String kd = qs.getJSONObject(k).getString("kind");
+					split[kd.equals("all_causes") ? 0 : kd.equals("hidden_cause") ? 1 : 2]++;
+				}
+				String problem = shapeProblem(split, fx.getJSONObject("selection").optJSONArray("size_not_drawn"));
+				assertTrue(t.getName() + " " + cf.getName() + ": " + problem, problem == null);
+				notDrawn += 5 - qs.length();
+				for (int q = 0; q < qs.length(); q++) {
+					JSONObject query = qs.getJSONObject(q);
+					if (SKIP.containsKey(t.getName() + ":" + cf.getName().replace(".json", "") + ":" + q)) {
+						skipped++;
+						continue;
+					}
+					String attr = query.getString("attr");
+					List<String> before = new ArrayList<String>();
+					for (int k = 0; k < order.length() && !order.getString(k).equals(attr); k++) {
+						before.add(order.getString(k));
+					}
+					TheoryExporter exporter = new TheoryExporter();
+					MultiEntityBayesianNetwork mebn = exporter.export(theory, t.getName());
+					if (query.has("evidence")) {
+						Findings.load(mebn, fx, new ArrayList<String>());
+						JSONArray ev = query.getJSONArray("evidence");
+						for (int e = 0; e < ev.length(); e++) {
+							JSONObject o = ev.getJSONObject(e);
+							Findings.observe(mebn, o.getString("attr"), o.getString("entity"), o.getInt("state"));
+						}
+					} else {
+						Findings.load(mebn, fx, before);
+					}
+					RoundTrip.Result r = RoundTrip.query(mebn, exporter, attr, query.getString("entity"));
+					JSONArray expected = query.getJSONArray("expected");
+					for (int i = 0; i < expected.length(); i++) {
+						double d = Math.abs(expected.getDouble(i) - r.marginals[i]);
+						worst = Math.max(worst, d);
+						double[] k = byKind.computeIfAbsent(kindOf(query), x -> new double[2]);
+						k[1] = Math.max(k[1], d);
+						if (!(d <= TOLERANCE)) {
+							bad++;
+							System.out.println("H9 DIFFERENT " + t.getName() + " " + cf.getName() + " " + attr + "(" + query.getString("entity")
+									+ ") state " + i + ": " + expected.getDouble(i) + " vs " + r.marginals[i]);
+						}
+					}
+					byKind.computeIfAbsent(kindOf(query), x -> new double[2])[0]++;
+					JSONArray rel = query.getJSONArray("related");
+					for (int j = 0; j < rel.length(); j++) {
+						largestC = Math.max(largestC, rel.getJSONObject(j).getInt("count"));
+					}
+					java.math.BigInteger c = RoundTripTest.cells(query);
+					if (c.compareTo(largestBuilt) > 0) {
+						largestBuilt = c;
+					}
+					if (c.compareTo(largestCells) > 0) {
+						largestCells = c;
+					}
+					n++;
+				}
+				cases++;
+			}
+			queries += n;
+			worstAll = Math.max(worstAll, worst);
+			totalCandidates += candidates;
+			totalExcluded += excluded;
+			table.append(String.format("| %s | %d | %d | %d | %d | %d | %d | %d | %d | %s | %.1e |%n", t.getName(), families, gated, any, files.length,
+					candidates, excluded, n, largestC, largestCells, worst));
+		}
+		String summary = String.format("%d theories, %d cases, %d queries run of %d candidates (%d excluded for exceeding 2^20 cells), largest table built %s cells, "
+				+ "worst difference %.2e (bar %.0e), %d beyond the bar", theories.length, cases, queries, totalCandidates, totalExcluded, largestBuilt,
+				worstAll, TOLERANCE, bad);
+		for (java.util.Map.Entry<String, double[]> e : byKind.entrySet()) {
+			summary += String.format("%n- %s: %d queries, worst difference %.2e", e.getKey(), (int) e.getValue()[0], e.getValue()[1]);
+		}
+		summary += "\n" + engine();
+		if (!SKIP.isEmpty()) {
+			summary += "\nrefused (R29, not run): " + skipped + " of " + SKIP.size() + " listed: " + SKIP;
+		}
+		System.out.println("H9>>\n" + table + summary + "\n<<H9");
+		String out = System.getProperty("h9.out");
+		if (out != null) {
+			Files.write(new File(out).toPath(), (table + "\n" + summary + "\n").getBytes(StandardCharsets.UTF_8));
+		}
+		assertTrue(summary, bad == 0);
+		assertTrue(summary, theories.length == 20 && cases == 200 && queries + skipped == 1000 - notDrawn && skipped == SKIP.size());
+	}
+
+	/**
+	 * The shape of a case: 1 query with every cause observed, 3 with a hidden cause, 1 with evidence on a descendant (plan, H9). A shortfall is
+	 * accepted only when the size cap left those queries out and the case says so (amendment 4: a query that reaches the maximum number of attempts is
+	 * reported as not drawn): <code>size_not_drawn</code> must list, by kind, exactly the queries that are missing, no more and no fewer. Anything
+	 * else is a problem. Returns the problem, or null when the shape is right.
+	 *
+	 * @param split queries of the case by kind: all causes, hidden cause, descendant
+	 * @param notDrawn the case's <code>selection.size_not_drawn</code>: objects with a <code>kind</code> and a number <code>missing</code>; null if absent
+	 */
+	static String shapeProblem(int[] split, JSONArray notDrawn) {
+		String[] kinds = { "all_causes", "hidden_cause", "descendant" };
+		int[] wanted = { 1, 3, 1 };
+		int[] listed = new int[3];
+		if (notDrawn != null) {
+			for (int i = 0; i < notDrawn.length(); i++) {
+				JSONObject n = notDrawn.getJSONObject(i);
+				int k = java.util.Arrays.asList(kinds).indexOf(n.optString("kind"));
+				if (k < 0) {
+					return "size_not_drawn lists an unknown kind: " + n;
+				}
+				listed[k] += n.getInt("missing");
+			}
+		}
+		for (int k = 0; k < 3; k++) {
+			if (split[k] + listed[k] != wanted[k]) {
+				return kinds[k] + ": " + split[k] + " queries and " + listed[k] + " listed as not drawn, but " + wanted[k] + " are required";
+			}
+		}
+		return null;
+	}
+
+	/** Queries refused in a development run (R29): one <code>theory:case-NN:index CELLS</code> per line of <code>-Dh9.skip=FILE</code>, for example the queries whose largest clique is too big to infer with pruning off (#2069). Empty by default. A refusal is not a failure: the test then asserts equal + refused == 1000 (the refusals are printed with their sizes), and still fails on any difference above the bar. */
+	static final java.util.Map<String, String> SKIP = skipList();
+
+	static java.util.Map<String, String> skipList() {
+		java.util.Map<String, String> keys = new java.util.TreeMap<String, String>();
+		String f = System.getProperty("h9.skip");
+		if (f != null) {
+			try {
+				for (String l : java.nio.file.Files.readAllLines(new File(f).toPath())) {
+					String[] parts = l.trim().split("\\s+", 2);
+					if (!parts[0].isEmpty()) {
+						keys.put(parts[0], parts.length > 1 ? parts[1] : "?");
+					}
+				}
+			} catch (java.io.IOException e) {
+				throw new IllegalStateException(e);
+			}
+		}
+		return keys;
+	}
+
+	/**
+	 * Which engine this run met (#2130): the one line the H9 harness prints, {@link H9Query#engine()} (where the core and the plug-in are loaded from
+	 * and whether they have #2124, #2116, #2151 and #2093, with the restart constants), with the home folder written as <code>~</code> so the line can be
+	 * pasted. The module is pinned to a released core, so a green run on an old core says so here instead of looking the same as a run on the fixed one.
+	 */
+	static String engine() {
+		String home = System.getProperty("user.home");
+		String line = "engine: " + H9Query.engine();
+		return home == null || home.isEmpty() ? line : line.replace(home, "~");
+	}
+
+	/** The kind of a query; a hidden-cause query is split by whether it has any other evidence (the doc reports both parts). */
+	static String kindOf(JSONObject query) {
+		String kind = query.optString("kind", "all_causes");
+		if (kind.equals("hidden_cause")) {
+			return query.getJSONArray("evidence").length() == 0 ? "hidden_cause, no other evidence" : "hidden_cause, with evidence";
+		}
+		return kind;
+	}
+}

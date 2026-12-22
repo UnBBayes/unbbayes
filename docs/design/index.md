@@ -13,6 +13,10 @@ any large piece of work, so contributors can challenge the design before code ex
 | [Web login](web-login.md) | Google and GitHub sign-in, guests with limits, sharing and API tokens (ADR) | In review | #1346 |
 | [Web editor look and gaps](web-editor-ux.md) | A modern web editor in the desktop's palette, and its feature gap with desktop | Approved | #895 |
 | [MCP server](mcp-server.md) | Why the MCP server is useful, when calling it beats the model computing, an evaluation, and the design ([prior work](mcp-server-prior-work.md), [scenario research](mcp-server-scenarios-research.md)) | Approved | #730 |
+| [MCP learning tools](mcp-learning.md) | How learning reaches the MCP tools: layering, packaging, time limits, data access | Approved | #1007 |
+| [Learning dialog flow](learning-dialog.md) | One five-step Learning dialog (data, variables, learner, options, review) with a benchmark-chosen default | In review | #1082 |
+| [Influence-diagram nodes](influence-diagram-nodes.md) | UX spec: expected utilities on compiled decision and utility nodes, full node names, light and dark, desktop and web | In review | #1039 |
+| [MEBN editor 2.0](mebn-editor-2.md) | UX spec: the MEBN editor revamp, with tool bars with words, a query side panel, MFrag shapes on the canvas palette, light and dark, EN and PT | In review | #2206 |
 | [Template](template.md) | The skeleton for a new design doc | — | — |
 
 ## How it works

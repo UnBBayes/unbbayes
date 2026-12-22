@@ -54,7 +54,7 @@ Google) with owner, editor and viewer roles; no passwords to store", `web-platfo
 | WebSocket | cookie-authenticated handshake plus an `Origin` allow-list; **the server sets `author`**; per-op role checks; close codes 4401/4403 |
 | API | personal access tokens `ubb_pat_<id>_<secret>`, scoped, stored hashed; **bearer wins** over a cookie |
 | Today's networks | a **`legacy`** state: the id still grants access for a **90-day grace period** (confirmed by Rommel, 2026-12-12) with a banner, claimable after sign-in; owner-token holders can still claim afterwards, until purge |
-| Gallery | **one meaning:** curated, immutable, versioned models (#1329 §2). #1342's "unedited example copies" is the interim list until that ships |
+| Gallery | **one meaning:** curated, immutable, versioned models (#1329 §2). #1342's "unedited example copies" stand-in was withdrawn in #1882: until that ships the gallery lists nothing |
 | Self-hosted | `unbbayes.web.auth.mode=off` by default: today's behaviour |
 | Secrets | OAuth client secrets in **Secret Manager**, put there by Rommel; never in the repo or handled by an agent |
 
@@ -236,7 +236,7 @@ spring_session, spring_session_attributes
 **Gallery models aren't networks.** They're immutable rows in `gallery_models`, served as
 `/gallery/{id}@{version}` (#1329 §2). "Open a copy" creates a guest or private network.
 - Until the curated gallery ships (web-1.3.0, by the PM's re-plan), the list setting
-  `unbbayes.web.list-networks=gallery` (#1342) shows unedited example copies as its stand-in.
+  `unbbayes.web.list-networks=gallery` lists nothing (#1882: #1342's stand-in listed visitors' unedited example copies, which exposed their ids to every visitor).
 - When `gallery_models` exists, that same setting lists `gallery_models` instead.
 - One word, one meaning.
 
@@ -424,7 +424,7 @@ leave room for it.
     - where data is stored: Neon and Cloud Run in the US, Google and GitHub for sign-in, and the
       international transfers that implies;
     - the rights to access, export and deletion, and how to use them;
-    - **no ads, no selling, no tracking.**
+    - **no ads and no selling of data; visitors are not followed across sites or by identity (GoatCounter's visit counts stay aggregate, and GoatCounter sets no cookies of its own).**
   - **Two assumptions, unverified and not legal advice:**
     - LGPD's small-operator relief: a contact channel instead of a formal *encarregado* (DPO);
     - the GDPR Art. 27 exemption for occasional, low-risk processing: no EU representative.
@@ -436,7 +436,7 @@ leave room for it.
     - sensitive data;
     - identity-linked analytics;
     - institutional (UnB) branding.
-- **No analytics on identities.** Site analytics stay cookieless and aggregate.
+- **No analytics on identities.** GoatCounter's visit counting stays cookieless and aggregate.
 
 ### 8. Self-hosted, jar and Docker
 

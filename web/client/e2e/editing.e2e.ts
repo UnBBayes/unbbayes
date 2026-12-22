@@ -1,19 +1,81 @@
 // Building and editing a network in the browser (#959): nodes, arcs, a table, undo and redo,
 // copy and paste, and export.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { Beliefs, openFile, sentOps, waitForEditor } from './helpers';
 
-/** Drags from one node's bottom handle to another's top handle, as a person adds an arc. */
+/**
+ * The centre of an element once it has stopped moving: its box is read until two reads, a frame apart, agree.
+ * Right after a node is placed the layout is still settling (the inspector opens and narrows the canvas, React
+ * Flow measures the handles), and a drag aimed at the first box landed on nothing (#1293).
+ */
+async function settledCentre(page: Page, locator: Locator) {
+  await expect(locator).toBeVisible();
+  let last = '';
+  let box = (await locator.boundingBox())!;
+  for (let i = 0; i < 50; i++) {
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    box = (await locator.boundingBox())!;
+    const now = `${box.x},${box.y},${box.width},${box.height}`;
+    if (now === last && box.width > 0) {
+      break;
+    }
+    last = now;
+  }
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/**
+ * Drags from one node's source handle to another's target handle. The handles are measured when the drag starts,
+ * and the drag is tried again (at most 3 times) if the canvas shows no arc yet, which cannot make a second one:
+ * React Flow ignores a connection that already exists. Every retry is reported (annotation `drag-retry` and a console warning).
+ */
 async function connect(page: Page, from: string, to: string) {
   const source = page.getByTestId(`node-${from}`).locator('.react-flow__handle.source');
   const target = page.getByTestId(`node-${to}`).locator('.react-flow__handle.target');
-  const a = (await source.boundingBox())!;
-  const b = (await target.boundingBox())!;
-  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
-  await page.mouse.up();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const a = await settledCentre(page, source);
+    const b = await settledCentre(page, target);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(a.x + (b.x - a.x) / 4, a.y + (b.y - a.y) / 4, { steps: 4 });
+    await page.mouse.move(b.x, b.y, { steps: 12 });
+    await page.mouse.up();
+    try {
+      await expect(page.locator('.react-flow__edge')).toHaveCount(1, { timeout: 5000 });
+      return;
+    } catch {
+      // No arc: the drag started before the handles were ready; measure again and retry. Each retry is
+      // reported (an annotation in the report and a warning in the log), so that a real regression in drawing
+      // arcs shows up as retries on every run instead of passing silently (#1293).
+      const note = `${from} -> ${to}: no arc after drag ${attempt + 1} of 3`;
+      test.info().annotations.push({ type: 'drag-retry', description: note });
+      console.warn(`drag-retry: ${note}`);
+    }
+  }
 }
+
+// A new network has no nodes, which is how every network starts: the editor says nothing about beliefs that
+// cannot be computed yet (#1881). The server does answer the beliefs request with that error, so the check waits
+// for the answer before it looks for an alert.
+test('a new empty network shows no alert about beliefs', async ({ page }) => {
+  const answers: string[] = [];
+  page.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => answers.push(typeof payload === 'string' ? payload : payload.toString())));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New network', exact: true }).click();
+  await page.waitForURL(/\?network=/);
+  await waitForEditor(page);
+  await expect(page.getByText('0 nodes · 0 arcs')).toBeVisible();
+  await expect.poll(() => answers.some((a) => a.includes('beliefs')), { message: 'the server answered the beliefs request' }).toBe(true);
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByText(/Beliefs could not be computed/)).toHaveCount(0);
+
+  // placing the first node leaves the canvas without an alert too
+  await page.getByRole('button', { name: /^Chance node/ }).click();
+  await page.locator('.react-flow__pane').click({ position: { x: 300, y: 150 } });
+  await expect(page.getByTestId('node-Node1')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
 
 test('build a two-node network, fill a table, undo and redo', async ({ page }) => {
   const ops = sentOps(page);

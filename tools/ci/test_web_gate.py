@@ -1,0 +1,92 @@
+"""Tests the Web workflow's path decision and image gate (tools/ci/web_gate.py, #1733).
+
+Run: python3 tools/ci/test_web_gate.py
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import web_gate  # noqa: E402
+
+SCRIPT = Path(__file__).resolve().parent / "web_gate.py"
+
+
+class AffectedTest(unittest.TestCase):
+    def setUp(self):
+        self.patterns = web_gate.web_patterns()
+
+    def test_docs_python_and_modules_only_do_not_affect_the_web_server(self):
+        for files in (["docs/index.md"], ["README.md", "python/src/unbbayes/client.py"], ["modules/x/pom.xml"],
+                      ["plugins/p/src/A.java", "testdata/parity/cases/a.json"]):
+            with self.subTest(files=files):
+                self.assertFalse(web_gate.affected(files, self.patterns))
+
+    def test_web_core_workflows_and_unknown_paths_affect_it(self):
+        for files in (["web/server/pom.xml"], ["src/main/java/unbbayes/A.java"], [".github/workflows/web.yml"],
+                      ["something/new.txt"], ["docs/a.md", "pom.xml"]):
+            with self.subTest(files=files):
+                self.assertTrue(web_gate.affected(files, self.patterns))
+
+    def test_a_rename_out_of_web_counts_at_its_old_path(self):
+        # the changes job lists a renamed file at both paths (.previous_filename), as GitHub's paths
+        # filter did: a move from web/ into docs/ still affects the web server (Web review of #1898)
+        self.assertFalse(web_gate.affected(["docs/moved.md"], self.patterns))
+        self.assertTrue(web_gate.affected(["docs/moved.md", "web/README-old.txt"], self.patterns))
+        workflow = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "web.yml").read_text()
+        self.assertIn(".previous_filename // empty", workflow)
+
+    def test_no_list_or_a_list_at_the_api_limit_counts_as_affected(self):
+        self.assertTrue(web_gate.affected([], self.patterns))
+        self.assertTrue(web_gate.affected([""], self.patterns))
+        self.assertTrue(web_gate.affected(["docs/a.md"] * web_gate.API_FILE_LIMIT, self.patterns))
+
+    def test_the_command_prints_a_github_output_line(self):
+        out = subprocess.run([sys.executable, str(SCRIPT), "affected"], input="docs/a.md\n*.md\n",
+                             capture_output=True, text=True, check=True).stdout
+        self.assertEqual("web=false\n", out)
+        out = subprocess.run([sys.executable, str(SCRIPT), "affected"], input="docs/a.md\nweb/Dockerfile\n",
+                             capture_output=True, text=True, check=True).stdout
+        self.assertEqual("web=true\n", out)
+
+
+class GateTest(unittest.TestCase):
+    def test_passes_when_the_image_passed_or_was_not_needed(self):
+        self.assertTrue(web_gate.gate("success", "true", "success", False)[0])
+        self.assertTrue(web_gate.gate("success", "false", "skipped", False)[0])
+
+    def test_fails_when_the_image_failed_was_cancelled_or_skipped_on_a_ready_pr(self):
+        for image in ("failure", "cancelled", "skipped"):
+            with self.subTest(image=image):
+                self.assertFalse(web_gate.gate("success", "true", image, False)[0])
+
+    def test_a_draft_passes_while_the_image_waits_for_ready_for_review(self):
+        self.assertTrue(web_gate.gate("success", "true", "skipped", True)[0])
+        self.assertFalse(web_gate.gate("success", "true", "failure", True)[0])
+
+    def test_fails_when_the_changes_job_did_not_succeed(self):
+        for changes in ("failure", "cancelled", "skipped", ""):
+            with self.subTest(changes=changes):
+                self.assertFalse(web_gate.gate(changes, "false", "skipped", False)[0])
+
+    def test_the_command_reads_the_draft_flag_from_the_event_payload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            event = Path(tmp) / "event.json"
+
+            def run(draft):
+                event.write_text(json.dumps({"pull_request": {"draft": draft}}))
+                env = dict(os.environ, CHANGES="success", WEB="true", IMAGE="skipped", GITHUB_EVENT_PATH=str(event))
+                return subprocess.run([sys.executable, str(SCRIPT), "gate"], env=env, capture_output=True, text=True)
+
+            self.assertEqual(0, run(True).returncode)
+            failed = run(False)
+            self.assertEqual(1, failed.returncode)
+            self.assertIn("fail: the image job did not succeed (skipped)", failed.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -42,7 +42,7 @@ public class ParentPathDialog extends JDialog {
 	 */
 	public ParentPathDialog(List<Attribute[]> possiblePaths) {
 		this.possiblePaths = possiblePaths;
-		setTitle("Select a parent path");
+		setTitle(unbbayes.prm.view.resources.Texts.get("parentPathTitle"));
 		setBounds(100, 100, 451, 122);
 		getContentPane().setLayout(new BorderLayout());
 		contentPanel.setBorder(new EmptyBorder(5, 5, 5, 5));
@@ -55,7 +55,7 @@ public class ParentPathDialog extends JDialog {
 		gbl_contentPanel.rowWeights = new double[] { 0.0, 0.0, Double.MIN_VALUE };
 		contentPanel.setLayout(gbl_contentPanel);
 		{
-			JLabel lblAggregateFunction = new JLabel("Aggregate function:");
+			JLabel lblAggregateFunction = new JLabel(unbbayes.prm.view.resources.Texts.get("aggregateFunction"));
 			GridBagConstraints gbc_lblAggregateFunction = new GridBagConstraints();
 			gbc_lblAggregateFunction.anchor = GridBagConstraints.EAST;
 			gbc_lblAggregateFunction.insets = new Insets(0, 0, 5, 5);
@@ -75,8 +75,8 @@ public class ParentPathDialog extends JDialog {
 			contentPanel.add(comboAggregateFunction, gbc_comboBox_1);
 		}
 		{
-			JLabel lblSelectAPath = new JLabel("Parent path:");
-			lblSelectAPath.setToolTipText("Parent path (direction is parent to child)");
+			JLabel lblSelectAPath = new JLabel(unbbayes.prm.view.resources.Texts.get("parentPath"));
+			lblSelectAPath.setToolTipText(unbbayes.prm.view.resources.Texts.get("parentPathTip"));
 			GridBagConstraints gbc_lblSelectAPath = new GridBagConstraints();
 			gbc_lblSelectAPath.anchor = GridBagConstraints.WEST;
 			gbc_lblSelectAPath.insets = new Insets(0, 0, 0, 5);
@@ -103,7 +103,7 @@ public class ParentPathDialog extends JDialog {
 			buttonPane.setLayout(new FlowLayout(FlowLayout.RIGHT));
 			getContentPane().add(buttonPane, BorderLayout.SOUTH);
 			{
-				JButton okButton = new JButton("OK");
+				JButton okButton = new JButton(unbbayes.prm.view.resources.Texts.get("ok"));
 				okButton.addActionListener(new ActionListener() {
 					public void actionPerformed(ActionEvent e) {
 						int index = comboBox.getSelectedIndex();
@@ -118,7 +118,7 @@ public class ParentPathDialog extends JDialog {
 				getRootPane().setDefaultButton(okButton);
 			}
 			{
-				JButton cancelButton = new JButton("Cancel");
+				JButton cancelButton = new JButton(unbbayes.prm.view.resources.Texts.get("cancel"));
 				cancelButton.addActionListener(new ActionListener() {
 					public void actionPerformed(ActionEvent arg0) {
 						cancelled=true;

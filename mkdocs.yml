@@ -95,6 +95,13 @@ markdown_extensions:
   - pymdownx.details
   - pymdownx.highlight
   - pymdownx.inlinehilite
+  # Code included from a file, so a page shows code that a test runs (docs/developer/library.md):
+  #   --8<-- "src/test/java/unbbayes/docs/JavaApiPageTest.java:example"
+  # A missing file or section fails the build.
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+      dedent_subsections: true
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid
@@ -119,6 +126,7 @@ nav:
   - Get started:
       - get-started/index.md
       - Install and run: get-started/install.md
+      - Downloads: get-started/downloads.md
       - Your first Bayesian network: get-started/first-network.md
       - Português:
           - pt/index.md
@@ -138,7 +146,11 @@ nav:
           - Uma ontologia PR-OWL 2 no editor MEBN: pt/prowl2.md
           - Construir e aprender com o assistente: pt/tutorial-assistente.md
           - Sua primeira rede no navegador: pt/tutorial-web.md
+          - Pergunte mais à sua rede no navegador: pt/tutorial-web-evidencias.md
+          - Monte, organize e compartilhe no navegador: pt/tutorial-web-construir.md
           - Peça ao Claude probabilidades exatas com o UnBBayes: pt/tutorial-mcp.md
+          - Faça uma pergunta a uma rede da galeria pelo Claude: pt/tutorial-mcp-galeria.md
+          - Use o UnBBayes a partir do Python: pt/tutorial-python.md
           - Experimentar os modelos relacionais probabilísticos: pt/prm.md
           - Experimentar redes lógicas de Markov: pt/mln.md
           - Experimentar as redes bayesianas subjetivas: pt/sbn.md
@@ -153,6 +165,13 @@ nav:
           - O servidor MCP do UnBBayes: pt/guia-mcp.md
           - Demonstração: pt/demo-medico.md
           - Por que seus números mudaram: pt/por-que-seus-numeros-mudaram.md
+          - Seu primeiro plug-in, nomes traduzidos e ícones: pt/primeiro-plugin.md
+          - Avaliar uma rede: pt/avaliacao.md
+          - O que editar faz com as tabelas: pt/editar-tabelas.md
+          - Usar o UnBBayes como biblioteca Java: pt/biblioteca-java.md
+          - Arquitetura: pt/arquitetura.md
+          - Plug-ins: pt/plugins.md
+          - História: pt/historia.md
           - Novidades:
               - pt/novidades/index.md
               - pt/novidades/4.48.85.md
@@ -160,6 +179,8 @@ nav:
           - Aviso de segurança: pt/seguranca-xmlbif.md
           - Aviso de segurança da lista de redes do servidor web: pt/seguranca-lista-redes-web.md
           - De onde vêm os números: pt/procedencia-das-tabelas.md
+          - Modelos da galeria: pt/galeria.md
+          - Abrir um modelo da galeria: pt/abrir-da-galeria.md
   - Tutorials:
       - tutorials/index.md
       - Open and save other formats: tutorials/file-formats-tutorial.md
@@ -188,7 +209,11 @@ nav:
       - A PR-OWL 2 ontology with the API: tutorials/prowl2-api.md
       - Build and learn with the assistant: tutorials/assistant.md
       - Your first network in the browser: tutorials/web.md
+      - Ask more of your network in the browser: tutorials/web-evidence.md
+      - Build, organise and share in the browser: tutorials/web-build.md
       - Ask Claude for exact probabilities with UnBBayes: tutorials/mcp.md
+      - Ask a gallery network a question through Claude: tutorials/mcp-gallery.md
+      - Use UnBBayes from Python: tutorials/python.md
       - Experimental:
           - Try probabilistic relational models: tutorials/prm.md
           - Try PRM with the API: tutorials/prm-api.md
@@ -210,6 +235,8 @@ nav:
       - The web editor: user-guide/web-editor.md
       - The UnBBayes Assistant: user-guide/assistant.md
       - The MCP server (UnBBayes from an AI chat): user-guide/mcp.md
+      - Open a model from the gallery: user-guide/open-from-gallery.md
+      - Evaluating a network: user-guide/evaluation.md
   - Modelling:
       - modelling/index.md
       - MEBN and PR-OWL:
@@ -223,7 +250,9 @@ nav:
       - Monte Carlo samples: wiki/a-tutorial-on-how-to-create-monte-carlo-samples.md
   - Developer:
       - developer/index.md
-      - Using UnBBayes as API: wiki/using-unbbayes-as-api.md
+      - Using UnBBayes as a library: developer/library.md
+      - Using UnBBayes as API (wiki): wiki/using-unbbayes-as-api.md
+      - Architecture: developer/architecture.md
       - Action layer: developer/action-layer.md
       - MCP server (UnBBayes from an LLM): developer/mcp-server.md
       - MCP server design: developer/mcp-server-design.md
@@ -238,6 +267,7 @@ nav:
       - Learning benchmark results: developer/learning-benchmark-results.md
       - The agent team: developer/agent-team.md
       - Plug-ins:
+          - "Plug-ins: overview": developer/plugins.md
           - My first plug-in: wiki/my-first-plug-in.md
           - Building a plug-in with Maven: wiki/building-a-plug-in-with-eclipse.md
       - Running in debug mode: wiki/running-unbbayes-in-debug-mode.md
@@ -247,10 +277,12 @@ nav:
       - reference/index.md
       - File formats: reference/file-formats.md
       - Inference and learning algorithms: reference/algorithms.md
+      - Gallery models: gallery/list.md
   - Design:
       - Overview: design/index.md
       - Strategy: design/strategy.md
       - MCP server: design/mcp-server.md
+      - MCP learning tools: design/mcp-learning.md
       - MCP server prior work: design/mcp-server-prior-work.md
       - MCP server scenario research: design/mcp-server-scenarios-research.md
       - Template: design/template.md
@@ -260,6 +292,9 @@ nav:
       - REST API v1: design/rest-v1.md
       - Web login: design/web-login.md
       - Web editor look and gaps: design/web-editor-ux.md
+      - Learning dialog flow: design/learning-dialog.md
+      - Influence-diagram nodes: design/influence-diagram-nodes.md
+      - MEBN editor 2.0: design/mebn-editor-2.md
   - Research Corner:
       - research/index.md
       - Design deep dives:
@@ -280,6 +315,7 @@ nav:
   - Project:
       - project/index.md
       - Cite UnBBayes: project/cite.md
+      - History: project/history.md
       - What's new:
           - project/whats-new/index.md
           - project/whats-new/4.48.85.md

@@ -1,3 +1,23 @@
+UNBBAYES PLUGIN - MSBN VERSION 1.2.0
+----------------------------
+Published to Maven Central as org.unbbayes:unbbayes.prs.msbn:1.2.0, built on core 4.49.0 (#2061).
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Needs core 4.38.64 or later (the first that draws SVG icons of plug-in menu items).
+
+FEATURE LIST
+Number	Request ID	Summary
+1	1808		The MSBN item of File > New and the tool bar has an SVG icon (two sections that share a node) that follows the light and dark themes.
+
+BUG LIST
+Number	Request ID	Summary
+5	514		The shift-attention question and the compile error title were always in English.
+
+
+UNBBAYES PLUGIN - MSBN VERSION 1.1.5
+----------------------------
+Released with UnBBayes 4.49.0. No bug fixes or features: the version step came with the build change to the org.unbbayes Maven groupId and Central's POM metadata (#1474). This section was missing when 4.49.0 shipped (#2318).
+
+
 UNBBAYES PLUGIN - MSBN VERSION 1.1.4
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.

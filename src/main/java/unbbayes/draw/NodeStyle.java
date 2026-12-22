@@ -64,11 +64,13 @@ public final class NodeStyle {
 	/** Right padding of the label area. */
 	public static final int LABEL_INSET_RIGHT = 9;
 	/** Height of the title row of a compiled-view card. */
-	public static final int HEADER_HEIGHT = 28;
+	public static final int HEADER_HEIGHT = unbbayes.prs.NodeCardSize.HEADER_HEIGHT;
 	/** Height of one state row of a compiled-view card. */
-	public static final int STATE_ROW_HEIGHT = 20;
+	public static final int STATE_ROW_HEIGHT = unbbayes.prs.NodeCardSize.STATE_ROW_HEIGHT;
 	/** Space below the last state row of a compiled-view card. */
-	public static final int CARD_BOTTOM_PADDING = 6;
+	public static final int CARD_BOTTOM_PADDING = unbbayes.prs.NodeCardSize.BOTTOM_PADDING;
+	/** The narrowest a compiled-view card gets, in pixels, so the bars and percentages fit. */
+	public static final int CARD_MIN_WIDTH = unbbayes.prs.NodeCardSize.MIN_WIDTH;
 	/** Horizontal padding inside compiled-view cards. */
 	public static final int CARD_PADDING_X = 10;
 	/** Height of a probability bar (and its track). */
@@ -122,7 +124,27 @@ public final class NodeStyle {
 
 	/** The height of a compiled-view card component with {@code states} state rows. */
 	public static int cardHeight(int states) {
-		return UShape.GAP * 2 + HEADER_HEIGHT + Math.max(0, states) * STATE_ROW_HEIGHT + CARD_BOTTOM_PADDING;
+		return cardHeight(states, STATE_ROW_HEIGHT);
+	}
+
+	/**
+	 * The height of a compiled-view card component with {@code states} state rows of
+	 * {@code rowHeight} pixels each: the {@link UShape#GAP} margin above and below, the title
+	 * row, the state rows and the bottom padding ({@link unbbayes.prs.NodeCardSize#height(int, int)}).
+	 */
+	public static int cardHeight(int states, int rowHeight) {
+		return unbbayes.prs.NodeCardSize.height(states, rowHeight);
+	}
+
+	/**
+	 * The width of a compiled-view card component that was {@code width} pixels wide before:
+	 * never narrower than {@link #CARD_MIN_WIDTH}. The card keeps its top-left corner, so it
+	 * grows to the right (and down, see {@link #cardHeight(int)}). The formula is
+	 * {@link unbbayes.prs.NodeCardSize}'s, which the headless {@code layout_network} action uses
+	 * too, so the layout leaves room for the cards (issue #2046).
+	 */
+	public static int cardWidth(int width) {
+		return unbbayes.prs.NodeCardSize.width(width);
 	}
 
 	// ---------------------------------------------------------------- colours by state

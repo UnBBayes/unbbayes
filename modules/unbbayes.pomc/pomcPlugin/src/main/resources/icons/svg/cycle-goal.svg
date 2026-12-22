@@ -1,0 +1,5 @@
+<!-- UMP-ST: the goals, a blue circle with G (the model cycle) (#1809). The fill is the category's colour, mid-tone so it reads on light and dark backgrounds; the outline is currentColor, so it follows the theme. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="10" fill="#4F7FC0" stroke-width="1.5" />
+  <path d="M15.2 8.9A4.6 4.6 0 1 0 16.4 12.6H12.8" stroke="#FFFFFF" />
+</svg>

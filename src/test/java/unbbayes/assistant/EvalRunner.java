@@ -7,10 +7,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Scanner;
+import java.util.Set;
 
 import javax.swing.undo.UndoManager;
 
@@ -48,7 +50,9 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * working. Fix tasks (#720) first break the network with their {@code setup} actions, then
  * pass when {@code check_network} no longer reports the kinds of problem the setup caused;
  * {@code explain} (#722) checks that the model called {@code evidence_impact} and named the
- * finding UnBBayes finds moved the target most. The tools column also says when the model was
+ * finding UnBBayes finds moved the target most; {@code path} (#1856) checks that the explanation
+ * of why the target moved names the route the influence took, and claims none through a node it
+ * cannot pass ({@link #checkPath} proves both from the network first). The tools column also says when the model was
  * sent back (for guessed numbers, for text alone on an empty network or for an announced step)
  * or ran out of rounds.
  * <p>
@@ -62,11 +66,15 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * {@link Assistant.WindowOpener} that opens an empty session, as the desktop editor does; the task
  * passes when a window was opened ({@code expect.newWindow}) and the open network is unchanged
  * (see {@link EvalGrader#scope}).
+ * <p>
+ * {@code -Dunbbayes.eval.arm=no-tools} or {@code both} adds the baseline arm (#1060; LLM plan
+ * section 6): the same model and questions with the network as text and no tools, graded on the
+ * answer alone for the number, dsep and explain kinds. See {@link NoToolsBaseline}.
  */
 public final class EvalRunner {
 
 	/** Where the docs search reads the site's index. */
-	static final String DOCS_SITE = "https://unbbayes.github.io/unbbayes/";
+	static final String DOCS_SITE = "https://unbbayes.org/unbbayes/";
 
 	/** One graded task. */
 	static final class Result {
@@ -77,6 +85,8 @@ public final class EvalRunner {
 		final List<String> tools;
 		/** The model's answer, kept so a failure can be checked by hand; may be empty. */
 		final String answer;
+		/** Requests sent again after Ollama refused a malformed tool call (#1458). */
+		int retries;
 
 		Result(String id, String kind, String failure, long millis, List<String> tools) {
 			this(id, kind, failure, millis, tools, "");
@@ -129,6 +139,15 @@ public final class EvalRunner {
 		}
 	}
 
+	/**
+	 * The language the assistant runs in for {@code task}: its {@code locale} field ({@code "pt"} for
+	 * the Portuguese tasks of #1058), English when it has none. The panel passes the same locale.
+	 */
+	static Locale locale(JSONObject task) {
+		String tag = task.optString("locale", "").trim();
+		return tag.isEmpty() ? Locale.ENGLISH : Locale.forLanguageTag(tag);
+	}
+
 	/** Runs one task and grades it; a failure to reach the model counts as a failed task. */
 	Result run(JSONObject task) {
 		String id = task.getString("id");
@@ -138,14 +157,16 @@ public final class EvalRunner {
 		long start = System.currentTimeMillis();
 		String failure;
 		String answer = "";
+		ChatClient client = null;
 		try {
 			String network = task.getString("network");
 			ProbabilisticNetwork net = "empty".equals(network) ? empty() : load(network);
 			NetworkSession session = new NetworkSession(net, new UndoManager(), null);
 			setUp(session, task.optJSONArray("setup"));
 			Map<String, List<Float>> tablesBefore = tables(net);
-			Assistant assistant = new Assistant(new ChatClient(settings, transport),
-					new SessionWorkspace(session, registry), registry, docs, Locale.ENGLISH, ASK_FIRST);
+			client = new ChatClient(settings, transport);
+			Assistant assistant = new Assistant(client,
+					new SessionWorkspace(session, registry), registry, docs, locale(task), ASK_FIRST);
 			// #1274: as in the desktop editor, the model can open a new, empty network window. Only
 			// for scope tasks, so the other kinds' results stay comparable with earlier runs.
 			final int[] opened = new int[1];
@@ -171,6 +192,9 @@ public final class EvalRunner {
 				failure = EvalGrader.show(turn, expect.getJSONObject("evidence"), truth(network, expect), net);
 			} else if ("explain".equals(kind)) {
 				failure = EvalGrader.explain(turn, biggest(network, expect), expect.getJSONObject("names"), expect);
+			} else if ("path".equals(kind)) {
+				checkPath(network, expect); // the task's path is true of the network, or the task is wrong
+				failure = EvalGrader.path(answer, turn.getUnsupportedNumbers(), expect);
 			} else if ("build".equals(kind)) {
 				// #919: the tables are asked for with a suggestion; the task's replies accept it
 				String suggestion = null;
@@ -179,6 +203,10 @@ public final class EvalRunner {
 				if (expect.optBoolean("suggest")) {
 					suggestion = EvalGrader.suggestion(ran(turn, "suggest_cpt"), filledTable(net, tablesBefore));
 				}
+				// #1059, #1725: a build request with no numbers is done in the first turn, not asked about
+				String direct = expect.optBoolean("direct") ? EvalGrader.direct(EvalGrader.uniformTables(net), shown)
+						: null;
+				Set<String> sources = new LinkedHashSet<String>(turn.getSources());
 				JSONArray replies = task.optJSONArray("replies");
 				StringBuilder answers = new StringBuilder(answer);
 				for (int i = 0; replies != null && i < replies.length()
@@ -188,6 +216,7 @@ public final class EvalRunner {
 					tools.addAll(describe(next));
 					shown |= !next.getShown().isEmpty();
 					unsupported.addAll(next.getUnsupportedNumbers());
+					sources.addAll(next.getSources());
 					answers.append(" / ").append(next.getText());
 				}
 				if (replies != null) {
@@ -196,6 +225,28 @@ public final class EvalRunner {
 					tools.addAll(notes(assistant.getMessages()));
 				}
 				failure = EvalGrader.build(net, shown, unsupported, expect, suggestion);
+				List<String> more = new ArrayList<String>();
+				if (direct != null) {
+					more.add(direct);
+				}
+				// #1877: tables of more than 4 rows are summed up, not listed
+				if (expect.optBoolean("capBigTables")) {
+					String uncapped = EvalGrader.bigTables(net, answer);
+					if (uncapped != null) {
+						more.add(uncapped);
+					}
+				}
+				if (expect.has("sources")) {
+					String off = EvalGrader.sources(new ArrayList<String>(sources), DOCS_SITE, expect.getJSONArray("sources"));
+					if (off != null) {
+						more.add(off);
+					}
+				}
+				if (!more.isEmpty()) {
+					more.add(0, failure);
+					more.remove(null);
+					failure = String.join("; ", more);
+				}
 			} else if ("fix".equals(kind)) {
 				if (ASK_FIRST) {
 					applyProposals(assistant, turn, tools);
@@ -249,7 +300,9 @@ public final class EvalRunner {
 		} catch (Exception e) {
 			failure = "error: " + e.getMessage();
 		}
-		return new Result(id, kind, failure, System.currentTimeMillis() - start, tools, answer);
+		Result result = new Result(id, kind, failure, System.currentTimeMillis() - start, tools, answer);
+		result.retries = client == null ? 0 : client.getMalformedRetries();
+		return result;
 	}
 
 	/**
@@ -386,7 +439,8 @@ public final class EvalRunner {
 	 * What the conversation says about how it went: the model was sent back for numbers no
 	 * tool gave ({@link Assistant#TOOLS_NOTE}), for text alone on an empty network
 	 * ({@link Assistant#NO_TOOLS_NOTE}) or for a step it announced and did not take
-	 * ({@link Assistant#PROMISE_NOTE}), or it reached the round limit.
+	 * ({@link Assistant#PROMISE_NOTE}), for tool names or JSON in its answer
+	 * ({@link Assistant#NAMES_NOTE}, #1728), or it reached the round limit.
 	 */
 	static List<String> notes(List<JSONObject> messages) {
 		List<String> ret = new ArrayList<String>();
@@ -399,6 +453,9 @@ public final class EvalRunner {
 				ret.add("sent back for an announced step");
 			} else if (content.equals(Assistant.NO_TOOLS_NOTE)) {
 				ret.add("sent back for no tools");
+			} else if (content.startsWith(Assistant.NAMES_NOTE.substring(0, Assistant.NAMES_NOTE.indexOf("(%s)")))) {
+				// #1728: checked before the numbers note, which starts the same way
+				ret.add("sent back for tool names");
 			} else if (content.startsWith("(UnBBayes: your reply was not shown")) {
 				ret.add("sent back for guessed numbers");
 			} else if (content.equals(Assistant.LIMIT_NOTE)) {
@@ -473,6 +530,47 @@ public final class EvalRunner {
 		return (String) biggest;
 	}
 
+	/**
+	 * Checks a {@code path} task (#1856) against the network, so the task file can't hold a wrong
+	 * path: the evidence moves the target (they are not d-separated), the {@code through} nodes
+	 * d-separate them (every active trail passes through one), and each {@code blocked} node is on
+	 * no active trail. A blocked node must be unobserved and no ancestor of the evidence or the
+	 * target: such a node can be removed from the network without changing the target's posterior
+	 * (a barren node), so nothing flows through it.
+	 *
+	 * @throws IllegalStateException naming the first claim the network contradicts
+	 */
+	void checkPath(String network, JSONObject expect) throws Exception {
+		String target = expect.getString("node");
+		JSONObject evidence = expect.getJSONObject("evidence");
+		JSONArray x = new JSONArray().put(target);
+		JSONArray y = new JSONArray(evidence.keySet());
+		JSONArray through = new JSONArray(expect.getJSONObject("through").keySet());
+		if (dSeparated(network, new JSONObject().put("x", x).put("y", y))) {
+			throw new IllegalStateException("the evidence does not move " + target);
+		}
+		if (!dSeparated(network, new JSONObject().put("x", x).put("y", y).put("z", through))) {
+			throw new IllegalStateException(target + " is moved along a trail that avoids " + through);
+		}
+		ProbabilisticNetwork net = load(network);
+		Set<String> ancestors = new LinkedHashSet<String>();
+		List<String> todo = new ArrayList<String>(evidence.keySet());
+		todo.add(target);
+		while (!todo.isEmpty()) { // the evidence, the target and all their ancestors
+			String name = todo.remove(todo.size() - 1);
+			if (ancestors.add(name)) {
+				for (unbbayes.prs.Node parent : net.getNode(name).getParents()) {
+					todo.add(parent.getName());
+				}
+			}
+		}
+		for (String blocked : expect.getJSONObject("blocked").keySet()) {
+			if (net.getNode(blocked) == null || ancestors.contains(blocked)) {
+				throw new IllegalStateException(blocked + " can carry influence to " + target);
+			}
+		}
+	}
+
 	/** The true d-separation verdict, from the d_separated action on a fresh copy. */
 	boolean dSeparated(String network, JSONObject expect) throws Exception {
 		JSONObject args = new JSONObject().put("x", expect.getJSONArray("x")).put("y", expect.getJSONArray("y"))
@@ -533,10 +631,18 @@ public final class EvalRunner {
 		out.append("| **all** | **").append(passed).append(" / ").append(results.size()).append("** |\n\n");
 		out.append(String.format(Locale.ROOT, "Median time per task: %.0f s; total %.0f s.%n%n",
 				median(results) / 1000.0, total / 1000.0));
+		int retries = 0;
+		for (Result r : results) {
+			retries += r.retries;
+		}
+		// #1458: how often Ollama refused a malformed tool call and the request was sent again
+		out.append("Requests sent again after a malformed tool call (#1458): ").append(retries).append(".\n\n");
 		out.append("| Task | Result | Time | Tools called |\n|---|---|---|---|\n");
 		for (Result r : results) {
 			out.append("| ").append(r.id).append(" | ").append(r.passed() ? "pass" : "fail: " + escape(r.failure))
-					.append(" | ").append(r.millis / 1000).append(" s | ").append(escape(String.join(", ", r.tools)))
+					.append(" | ").append(r.millis / 1000).append(" s | ")
+					.append(r.retries > 0 ? "(retried " + r.retries + " malformed tool call) " : "")
+					.append(escape(String.join(", ", r.tools)))
 					.append(" |\n");
 		}
 		boolean anyFailed = false;
@@ -585,6 +691,23 @@ public final class EvalRunner {
 	/** The most proposals of one edit task that are applied, one after the other. */
 	static final int MAX_PROPOSALS = 3;
 
+	/**
+	 * Which arm to run (#1060): {@code -Dunbbayes.eval.arm=tools} (the default: the assistant with
+	 * UnBBayes tools), {@code no-tools} (the baseline alone, see {@link NoToolsBaseline}) or
+	 * {@code both} (the baseline, then the tools arm, and a comparison at the top of the report; the
+	 * comparison uses the tools arm's first run).
+	 */
+	static final String ARM = System.getProperty("unbbayes.eval.arm", "tools").trim();
+
+	/** The tasks as a list, for code that iterates over them. */
+	static List<JSONObject> list(JSONArray tasks) {
+		List<JSONObject> list = new ArrayList<JSONObject>();
+		for (int i = 0; i < tasks.length(); i++) {
+			list.add(tasks.getJSONObject(i));
+		}
+		return list;
+	}
+
 	/** How many times to run every task: {@code -Dunbbayes.eval.runs=N} (default 1). */
 	static final int RUNS = Math.max(1, Integer.getInteger("unbbayes.eval.runs", 1));
 
@@ -630,6 +753,23 @@ public final class EvalRunner {
 		String prefix = args.length > 3 ? args[3] : "";
 		EvalRunner runner = new EvalRunner(settings, Transport.DEFAULT, new DocsSearch(DOCS_SITE, Transport.DEFAULT));
 		JSONArray tasks = tasks();
+		String arm = ARM;
+		if (!"tools".equals(arm) && !"no-tools".equals(arm) && !"both".equals(arm)) {
+			System.err.println("unbbayes.eval.arm must be tools, no-tools or both, not " + arm);
+			System.exit(2);
+		}
+		// #1060: the baseline arm, same model and questions, no UnBBayes tools
+		List<Result> baseline = null;
+		if (!"tools".equals(arm)) {
+			baseline = new NoToolsBaseline(runner, settings, Transport.DEFAULT).runAll(list(tasks), prefix);
+		}
+		if ("no-tools".equals(arm)) {
+			String text = report(provider + " " + args[0] + " (no tools)", baseline);
+			report.getParentFile().mkdirs();
+			Files.write(report.toPath(), text.getBytes(StandardCharsets.UTF_8));
+			System.out.println(text);
+			return;
+		}
 		List<List<Result>> runs = new ArrayList<List<Result>>();
 		for (int run = 1; run <= RUNS; run++) {
 			if (RUNS > 1) {
@@ -639,6 +779,11 @@ public final class EvalRunner {
 		}
 		String text = RUNS == 1 ? report(provider + " " + args[0], runs.get(0))
 				: summary(provider + " " + args[0], runs) + "\n" + report(provider + " " + args[0] + ", run 1", runs.get(0));
+		if (baseline != null) {
+			// the comparison first, then each arm's own table
+			text = NoToolsBaseline.comparison(provider + " " + args[0], runs.get(0), baseline) + "\n" + text + "\n"
+					+ report(provider + " " + args[0] + " (no tools)", baseline);
+		}
 		report.getParentFile().mkdirs();
 		Files.write(report.toPath(), text.getBytes(StandardCharsets.UTF_8));
 		System.out.println(text);

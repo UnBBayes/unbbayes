@@ -4,7 +4,7 @@
 
 UnBBayes was hosted on [SourceForge](https://sourceforge.net/p/unbbayes/) until 2026, when it moved to GitHub (issue [\#187](https://github.com/UnBBayes/unbbayes/issues/187)). These pages are a read-only copy of its trackers, kept so that old links, answers and decisions are not lost. Posts keep their original language and wording; people are named by their SourceForge user name. Attachments are linked on SourceForge, not copied.
 
-Open tickets continue as GitHub issues labelled [`from-sourceforge`](https://github.com/UnBBayes/unbbayes/issues?q=label%3Afrom-sourceforge). Report bugs and ask questions on [GitHub](https://github.com/UnBBayes/unbbayes/issues).
+Open tickets continue as GitHub issues labelled [`from-sourceforge`](https://github.com/UnBBayes/unbbayes/issues?q=label%3Afrom-sourceforge). Report bugs in the [GitHub issues](https://github.com/UnBBayes/unbbayes/issues), and ask questions in [GitHub Discussions](https://github.com/UnBBayes/unbbayes/discussions).
 
 Copied on 2026-12-12 by `tools/sourceforge-import/import_sf.py`.
 
@@ -16,4 +16,4 @@ Copied on 2026-12-12 by `tools/sourceforge-import/import_sf.py`.
 | [Feature requests](feature-requests/index.md) | 138 | 38 | 38 |
 | [Support requests](support-requests/index.md) | 8 | 2 | 2 |
 
-The forums and news stay on SourceForge: see the [forums](https://sourceforge.net/p/unbbayes/discussion/) and [news](https://sourceforge.net/p/unbbayes/news/) there.
+The old forums and news stay on SourceForge as a read-only archive: see the [forums](https://sourceforge.net/p/unbbayes/discussion/) and [news](https://sourceforge.net/p/unbbayes/news/) there. New questions go to [GitHub Discussions](https://github.com/UnBBayes/unbbayes/discussions); the mailing lists are retired (#1954).

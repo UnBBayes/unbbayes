@@ -1,3 +1,22 @@
+UNBBAYES PLUGIN - OOBN VERSION 1.4.0
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Needs core 4.38.64 or later (the first that draws SVG icons of plug-in menu items).
+
+FEATURE LIST
+Number	Request ID	Summary
+1	1808		The OOBN item of File > New and the tool bar has an SVG icon (a class holding nodes) that follows the light and dark themes.
+
+BUG LIST
+Number	Request ID	Summary
+6	538		Node labels were light on the light fills in the dark theme: unreadable.
+
+
+UNBBAYES PLUGIN - OOBN VERSION 1.3.6
+----------------------------
+Released with UnBBayes 4.49.0. No bug fixes or features: the version step came with the build change to the org.unbbayes Maven groupId and Central's POM metadata (#1474). This section was missing when 4.49.0 shipped (#2318).
+
+
 UNBBAYES PLUGIN - OOBN VERSION 1.3.5
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.

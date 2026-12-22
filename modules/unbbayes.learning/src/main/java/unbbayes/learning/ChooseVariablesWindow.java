@@ -2,7 +2,6 @@ package unbbayes.learning;
 
 import java.awt.BorderLayout;
 import java.awt.Container;
-import java.awt.Frame;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -29,34 +28,38 @@ public class ChooseVariablesWindow extends JDialog {
 	private JScrollPane scrollPane;
 	private JPanel centerPanel;
 	private JPanel buttonPanel;
+	/** The variables the window offers: the file's columns but a compacted file's count (#1857). */
 	private ArrayList<Node> variablesVector;
+	/** Every column of the file, for the class variable's index; set by the class-variable window only. */
+	private ArrayList<Node> allVariables;
 	private JButton ok;
 	private ChooseInterationController chooseController;
 	public int classei = -1;
 
 	/**
 	 * Constructs the frame where the user decides which variables will
-	 * participate on the netwotk learning
+	 * participate on the netwotk learning. The column the user chose as the
+	 * count of a compacted file is not offered: it is not a variable (#1857).
 	 * 
 	 * @param variables -
 	 *            A NodeList with the variable read on the file
 	 */
 	public ChooseVariablesWindow(ArrayList<Node> variables) {
-		super(new Frame(), "UnBBayes - Learning Module", true);
+		super(LearningWindows.owner(), LearningWindows.title(), true);
 		setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 		Container container = getContentPane();
-		variablesVector = variables;
+		variablesVector = offered(variables);
 		choosePanel = new JPanel();
-		int length = variables.size();
-		choosePanel.setLayout(new GridLayout(variables.size(), 1, 3, 3));
+		int length = variablesVector.size();
+		choosePanel.setLayout(new GridLayout(length, 1, 3, 3));
 
 		/* Construct the checkboxes */
 		LearningNode variable;
 		for (int i = 0; i < length; i++) {
-			variable = (LearningNode) variables.get(i);
+			variable = (LearningNode) variablesVector.get(i);
 			choosePanel.add(new JCheckBox(variable.getName(), true));
 		}
-		ok = new JButton("Ok");
+		ok = new JButton(LearningWindows.text("ok"));
 		centerPanel = new JPanel(new GridLayout(1, 2, 10, 10));
 		scrollPane = new JScrollPane(choosePanel);
 		buttonPanel = new JPanel();
@@ -64,48 +67,78 @@ public class ChooseVariablesWindow extends JDialog {
 		buttonPanel.add(ok);
 		centerPanel.add(buttonPanel);
 		container.add(new JLabel(
-				"Check the fields to include on the believe network"),
+				LearningWindows.text("chooseVariablesLabel")),
 				BorderLayout.NORTH);
 		ok.addActionListener(okListener);
 		container.add(centerPanel, BorderLayout.CENTER);
 		chooseController = new ChooseInterationController(this);
 		setResizable(false);
 		pack();
+		setLocationRelativeTo(getOwner()); // centred on the UnBBayes window (#492)
 		setVisible(true);
 	}
 
+	/**
+	 * Constructs the frame where the user chooses the class variable (TAN and
+	 * BAN). As in {@link #ChooseVariablesWindow(ArrayList)}, the count column of a
+	 * compacted file is not offered (#1857); {@link #classei} is still the
+	 * chosen variable's index in {@code variables}, every column included.
+	 * 
+	 * @param variables the variables read on the file
+	 * @param classe    not used
+	 */
 	public ChooseVariablesWindow(ArrayList<Node> variables, int classe) {
-		super(new Frame(), "", true);
+		super(LearningWindows.owner(), LearningWindows.title(), true);
 		classei = -1;
 		setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 		Container container = getContentPane();
-		variablesVector = variables;
+		allVariables = variables;
+		variablesVector = offered(variables);
 		choosePanel = new JPanel();
-		int length = variables.size();
-		choosePanel.setLayout(new GridLayout(variables.size(), 1, 3, 3));
+		int length = variablesVector.size();
+		choosePanel.setLayout(new GridLayout(length, 1, 3, 3));
 
 		LearningNode variable;
 		for (int i = 0; i < length; i++) {
-			variable = (LearningNode) variables.get(i);
+			variable = (LearningNode) variablesVector.get(i);
 			// choosePanel.add(new JCheckBox(variable.getName(),true));
 			choosePanel.add(new JRadioButton(variable.getName(), false));
 		}
 
-		ok = new JButton("Ok");
+		ok = new JButton(LearningWindows.text("ok"));
 		centerPanel = new JPanel(new GridLayout(1, 2, 10, 10));
 		scrollPane = new JScrollPane(choosePanel);
 		buttonPanel = new JPanel();
 		centerPanel.add(scrollPane);
 		buttonPanel.add(ok);
 		centerPanel.add(buttonPanel);
-		container.add(new JLabel("Escolha a variável de Classe"),
+		container.add(new JLabel(LearningWindows.text("chooseClassVariableLabel")),
 				BorderLayout.NORTH);
 		ok.addActionListener(okListener2);
 		container.add(centerPanel, BorderLayout.CENTER);
 		chooseController = new ChooseInterationController(this);
 		setResizable(false);
 		pack();
+		setLocationRelativeTo(getOwner()); // centred on the UnBBayes window (#492)
 		setVisible(true);
+	}
+
+	/**
+	 * The columns this window offers (#1857): every column of the file but the
+	 * one the user chose as the count of a compacted file, which the
+	 * compacted-file question now asks first.
+	 * 
+	 * @param variables the columns of the file, in their order
+	 * @return those that are variables, in the same order
+	 */
+	static ArrayList<Node> offered(ArrayList<Node> variables) {
+		ArrayList<Node> offered = new ArrayList<Node>();
+		for (Node node : variables) {
+			if (!(node instanceof LearningNode) || !((LearningNode) node).getRep()) {
+				offered.add(node);
+			}
+		}
+		return offered;
 	}
 
 	public JPanel getChoosePanel() {
@@ -124,12 +157,14 @@ public class ChooseVariablesWindow extends JDialog {
 
 	ActionListener okListener2 = new ActionListener() {
 		public void actionPerformed(ActionEvent ae) {
-			classei = chooseController.setVariablesState(0);
+			int chosen = chooseController.setVariablesState(0);
+			// back to the index among all the columns, which the callers expect (#1857)
+			classei = chosen == -1 ? -1 : allVariables.indexOf(variablesVector.get(chosen));
 			if (classei != -1) {
 				dispose();
 			} else {
-				String msg = "Escolha a variável a ser predita!";
-				JOptionPane.showMessageDialog(null, msg, "ERROR",
+				String msg = LearningWindows.text("chooseClassVariableError");
+				JOptionPane.showMessageDialog(ChooseVariablesWindow.this, msg, LearningWindows.text("errorTitle"),
 						JOptionPane.ERROR_MESSAGE);
 			}
 		}

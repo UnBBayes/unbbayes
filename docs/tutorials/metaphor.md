@@ -39,6 +39,16 @@ From the [GitHub release](https://github.com/UnBBayes/unbbayes/releases), downlo
 `plugins/` folder of your UnBBayes folder. Start UnBBayes again (`unbbayes.sh`, or `unbbayes.bat` on Windows):
 the **Tools** menu now has **Medical Metaphor** and **AFIN Metaphor**. Each plug-in works on its own.
 
+For Java projects, Medical Metaphor is also on Maven Central, as `org.unbbayes:unbbayes.metaphor` (from 1.3.0;
+see the module's `README.txt` for the dependency).
+
+### Find the plug-ins
+
+Open the **Tools** menu: **Medical Metaphor** and **AFIN Metaphor** each have their own icon. Since Medical Metaphor and AFIN Metaphor 1.3.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
+
+![The Tools menu with Medical Metaphor and AFIN Metaphor and their icons](../assets/tutorials/metaphor/light/00-menu.png#only-light)
+![The Tools menu with Medical Metaphor and AFIN Metaphor and their icons](../assets/tutorials/metaphor/dark/00-menu.png#only-dark)
+
 ## The network
 
 The medical metaphor's example is `examples/bn/net/Cardio7Final4.net`, in your UnBBayes folder. It is in
@@ -162,8 +172,6 @@ guesses an individual's sex and age from features of the skull. That network doe
 
 - [#539](https://github.com/UnBBayes/unbbayes/issues/539): the Medical Metaphor window is in Portuguese in every
   language, its status line is in English in every language, and its toolbar buttons have no tooltips.
-- [#540](https://github.com/UnBBayes/unbbayes/issues/540): in the dark theme the description and report text is
-  light grey on light yellow, hard to read.
 - [#541](https://github.com/UnBBayes/unbbayes/issues/541): in `Cardio7Final4.net` three diagnoses call their
   *yes* state *Estado 0*; `HumanIdentification_eng.net` shows no check boxes in the AFIN metaphor.
 

@@ -30,12 +30,37 @@ import unbbayes.gui.Theme;
  * <p>
  * {@code mvn -o test-compile} then run this class with the test classpath and an output
  * folder as its argument.
+ * <p>
+ * Each conversation picture is scrolled so the question of the turn it shows is at the top
+ * ({@link AssistantPanel#scrollToLastQuestion()}, #2237), and light and dark are painted at
+ * the same size, so the two crops match.
  */
 public class AssistantScreenshots {
 
 	public static void main(String[] args) throws Exception {
 		File out = new File(args.length > 0 ? args[0] : "target/assistant-screenshots");
 		out.mkdirs();
+		if (args.length > 1 && "welcome".equals(args[1])) {
+			// only the welcome with its starter buttons (#1855), for a quick retake
+			welcomeShots(out);
+			System.exit(0);
+		}
+		if (args.length > 1 && "save".equals(args[1])) {
+			// only Save conversation (#1724, #1876): the panel, the save dialog and the saved message
+			for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+				save(theme, Locale.ENGLISH, out, theme == Theme.DARK ? "dark" : "light");
+			}
+			save(Theme.LIGHT, new Locale("pt", "BR"), out, "pt-light");
+			System.exit(0);
+		}
+		if (args.length > 1 && "build".equals(args[1])) {
+			// only the build scenario (#1725), for a quick retake
+			for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+				build(theme, Locale.ENGLISH, new File(out, "assistant-build-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
+			}
+			build(Theme.LIGHT, new Locale("pt", "BR"), new File(out, "assistant-build-pt-light.png"));
+			System.exit(0);
+		}
 		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
 			String suffix = theme == Theme.DARK ? "dark" : "light";
 			shoot(theme, Locale.ENGLISH, false, new File(out, "assistant-setup-" + suffix + ".png"));
@@ -62,11 +87,86 @@ public class AssistantScreenshots {
 			elicit(theme, new File(out, "assistant-elicit-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
 		}
 		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+			build(theme, Locale.ENGLISH, new File(out, "assistant-build-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
+		}
+		build(Theme.LIGHT, new Locale("pt", "BR"), new File(out, "assistant-build-pt-light.png"));
+		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
 			lesson(theme, Locale.ENGLISH, new File(out, "assistant-lesson-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
 		}
 		lesson(Theme.LIGHT, new Locale("pt", "BR"), new File(out, "assistant-lesson-pt-light.png"));
+		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+			save(theme, Locale.ENGLISH, out, theme == Theme.DARK ? "dark" : "light");
+		}
+		save(Theme.LIGHT, new Locale("pt", "BR"), out, "pt-light");
+		welcomeShots(out);
 		System.out.println("Screenshots in " + out.getAbsolutePath());
 		System.exit(0);
+	}
+
+	/** The welcome, light, dark and Portuguese ({@code assistant-welcome-<suffix>.png}). */
+	private static void welcomeShots(File out) throws Exception {
+		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+			welcome(theme, Locale.ENGLISH, new File(out, "assistant-welcome-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
+		}
+		welcome(Theme.LIGHT, new Locale("pt", "BR"), new File(out, "assistant-welcome-pt-light.png"));
+		narrowWelcome(Theme.LIGHT, new Locale("pt", "BR"), NARROW, new File(out, "assistant-welcome-pt-narrow.png"));
+	}
+
+	/** The narrowest docked width the Product designer asked to see (#2164), in pixels. */
+	private static final int NARROW = 280;
+
+	/**
+	 * The assistant panel alone, painted at {@code width}: the starters wrap to it, the longest
+	 * Portuguese one over several lines (#2164). It is moved into a window of that width, so it is
+	 * laid out as a narrow dock is: the strip's resize event lays it out again at its new width.
+	 */
+	private static void narrowWelcome(Theme theme, Locale locale, int width, File file) throws Exception {
+		Object[] opened = openAsia(theme, locale, new ScriptedTransport());
+		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
+		AssistantWindow assistant = (AssistantWindow) opened[1];
+		Thread.sleep(300);
+		AssistantPanel panel = assistant.getPanel();
+		int height = 640;
+		JFrame narrow = new JFrame();
+		SwingUtilities.invokeAndWait(() -> {
+			// a window of its own at the narrow width: the docked split would size it back
+			panel.getParent().remove(panel);
+			narrow.getContentPane().add(panel);
+			narrow.getContentPane().setPreferredSize(new java.awt.Dimension(width, height));
+			narrow.pack();
+			narrow.setVisible(true);
+		});
+		Thread.sleep(300); // the strip's resize event and the layout it asks for
+		SwingUtilities.invokeAndWait(() -> {
+			narrow.getContentPane().validate();
+			BufferedImage image = new BufferedImage(width * 2, height * 2, BufferedImage.TYPE_INT_RGB);
+			Graphics2D g = image.createGraphics();
+			g.scale(2, 2);
+			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			panel.printAll(g);
+			g.dispose();
+			try {
+				ImageIO.write(image, "png", file);
+			} catch (java.io.IOException e) {
+				throw new RuntimeException(e);
+			}
+			narrow.dispose();
+		});
+		capture(frame, assistant, null);
+	}
+
+	/**
+	 * A new conversation, docked next to asia.net: the welcome note and the starter suggestions,
+	 * which are buttons above the message box (#1855). No question is asked.
+	 */
+	private static void welcome(Theme theme, Locale locale, File file) throws Exception {
+		Object[] opened = openAsia(theme, locale, new ScriptedTransport());
+		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
+		AssistantWindow assistant = (AssistantWindow) opened[1];
+		Thread.sleep(300); // the docked panel's width settles, then the starters wrap to it
+		SwingUtilities.invokeAndWait(() -> frame.getContentPane().validate());
+		capture(frame, assistant, file);
+		capture(frame, assistant, null);
 	}
 
 	private static void shoot(Theme theme, Locale locale, boolean chat, File file) throws Exception {
@@ -132,9 +232,6 @@ public class AssistantScreenshots {
 					return new SessionWorkspace(session, registry);
 				}
 
-				public boolean isEditable() {
-					return true;
-				}
 			}, settings, model, locale);
 			frame[0] = new JFrame();
 			frame[0].setContentPane(panel[0]);
@@ -151,7 +248,7 @@ public class AssistantScreenshots {
 			frame[0].validate();
 			frame[0].setSize(460, 720);
 			frame[0].validate();
-			panel[0].scrollToEnd();
+			panel[0].scrollToLastQuestion();
 			frame[0].validate();
 			BufferedImage image = new BufferedImage(panel[0].getWidth() * 2, panel[0].getHeight() * 2,
 					BufferedImage.TYPE_INT_RGB);
@@ -246,7 +343,7 @@ public class AssistantScreenshots {
 		});
 		Thread.sleep(300);
 		SwingUtilities.invokeAndWait(() -> {
-			assistant[0].getPanel().scrollToEnd();
+			assistant[0].getPanel().scrollToLastQuestion();
 			java.awt.Container content = frame[0].getContentPane();
 			content.validate();
 			BufferedImage image = new BufferedImage(content.getWidth() * 2, content.getHeight() * 2,
@@ -327,7 +424,7 @@ public class AssistantScreenshots {
 		ask(assistant[0].getPanel(), "If the X-ray is abnormal, how likely is lung cancer? Show me.");
 		Thread.sleep(300);
 		SwingUtilities.invokeAndWait(() -> {
-			assistant[0].getPanel().scrollToEnd();
+			assistant[0].getPanel().scrollToLastQuestion();
 			java.awt.Container content = frame[0].getContentPane();
 			content.validate();
 			BufferedImage image = new BufferedImage(content.getWidth() * 2, content.getHeight() * 2, BufferedImage.TYPE_INT_RGB);
@@ -411,7 +508,60 @@ public class AssistantScreenshots {
 		ask(assistant.getPanel(), "Help me fill in the table of Fever.");
 		ask(assistant.getPanel(), "With only a cold, 40 of 100; only flu, 80; only malaria, 90. With none, 5 of 100.");
 		Thread.sleep(300);
-		SwingUtilities.invokeAndWait(assistant.getPanel()::scrollToEnd);
+		SwingUtilities.invokeAndWait(assistant.getPanel()::scrollToLastQuestion);
+		Thread.sleep(200);
+		capture(frame, assistant, file);
+		capture(frame, assistant, null);
+	}
+
+	/**
+	 * A build request (issue #1725): from an empty network, the assistant adds the nodes and
+	 * edges, writes its own estimates for every table with source llm, and shows the result, so
+	 * the window ends in run mode with bars before any question. The answer has the Product
+	 * designer's four parts: what was built, "What I filled in", "Try it:" and one closing
+	 * question. The percentages are the tables' own numbers.
+	 */
+	private static void build(Theme theme, Locale locale, File file) throws Exception {
+		// PT replies for the PT tutorial's picture; the tool calls and numbers are the same in both languages
+		boolean pt = "pt".equals(locale.getLanguage());
+		ScriptedTransport model = new ScriptedTransport();
+		model.calls(pt ? "Primeiro os três nós, as causas acima do efeito, e as duas setas."
+				: "First the three nodes, causes above their effect, and the two arrows.",
+				"add_node", "{'name': 'Rain', 'states': ['yes', 'no'], 'x': 120, 'y': 90}",
+				"add_node", "{'name': 'Sprinkler', 'states': ['on', 'off'], 'x': 380, 'y': 90}",
+				"add_node", "{'name': 'WetGrass', 'states': ['yes', 'no'], 'x': 250, 'y': 260}",
+				"add_edge", "{'from': 'Rain', 'to': 'WetGrass'}",
+				"add_edge", "{'from': 'Sprinkler', 'to': 'WetGrass'}");
+		model.calls(pt ? "Agora minhas estimativas para as três tabelas, e depois o resultado na janela."
+				: "Now my estimates for the three tables, then the result in the window.",
+				"set_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8], 'source': 'llm'}",
+				"set_cpt", "{'node': 'Sprinkler', 'probabilities': [0.3, 0.7], 'source': 'llm'}",
+				"set_cpt", "{'node': 'WetGrass', 'probabilities': [[0.99, 0.01], [0.8, 0.2], [0.9, 0.1], [0.05, 0.95]], "
+						+ "'source': 'llm'}",
+				"show_in_window", "{}");
+		model.text(pt ? "Montei **Sprinkler** com 3 nós e compilei. As barras na janela são as crenças sem "
+				+ "evidência.\n\n**O que preenchi** (estimativas minhas, não dados; mude qualquer uma):\n\n"
+				+ "- Rain: 20% yes\n- Sprinkler: 30% on\n"
+				+ "- WetGrass: 99% yes com Rain e Sprinkler on, 80% só com Rain, 90% só com o Sprinkler, "
+				+ "5% sem nenhum dos dois\n\n"
+				+ "Experimente: na árvore de evidências à esquerda, clique duas vezes em **yes** sob WetGrass, "
+				+ "depois em **Propagar as evidências**, e veja Rain e Sprinkler mudarem.\n\n"
+				+ "Quer que eu mude algum número, acrescente um nó ou passe pelas tabelas passo a passo?"
+				: "I built **Sprinkler** with 3 nodes and compiled it. The bars in the window are the beliefs "
+				+ "with no evidence.\n\n**What I filled in** (my estimates, not data; change any of them):\n\n"
+				+ "- Rain: 20% yes\n- Sprinkler: 30% on\n"
+				+ "- WetGrass: 99% yes if Rain and Sprinkler on, 80% if only Rain, 90% if only the Sprinkler, "
+				+ "5% if neither\n\n"
+				+ "Try it: in the evidence tree on the left, double-click **yes** under WetGrass, then click "
+				+ "**Propagate evidence**, and watch Rain and Sprinkler move.\n\n"
+				+ "Want me to change any of these numbers, add a node, or go through the tables step by step?");
+		Object[] opened = open(theme, locale, model, new unbbayes.prs.bn.ProbabilisticNetwork("Sprinkler"));
+		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
+		AssistantWindow assistant = (AssistantWindow) opened[1];
+		ask(assistant.getPanel(), pt ? "Monte uma rede para o porquê de a grama estar molhada: chuva ou o regador."
+				: "Build me a network for why the grass is wet: rain or the sprinkler.");
+		Thread.sleep(300);
+		SwingUtilities.invokeAndWait(assistant.getPanel()::scrollToLastQuestion);
 		Thread.sleep(200);
 		capture(frame, assistant, file);
 		capture(frame, assistant, null);
@@ -449,7 +599,7 @@ public class AssistantScreenshots {
 		ask(assistant.getPanel(), "Show me a smoker with an abnormal X-ray and dyspnoea. How likely is lung cancer?");
 		ask(assistant.getPanel(), "Why did it go up so much?");
 		Thread.sleep(300);
-		SwingUtilities.invokeAndWait(assistant.getPanel()::scrollToEnd);
+		SwingUtilities.invokeAndWait(assistant.getPanel()::scrollToLastQuestion);
 		Thread.sleep(200);
 		capture(frame, assistant, file);
 		capture(frame, assistant, null);
@@ -488,7 +638,7 @@ public class AssistantScreenshots {
 				SwingUtilities.invokeAndWait(() -> assistant.getPanel().sendForTest(question));
 				model.awaitHold();
 				Thread.sleep(400); // the draft's redraw
-				SwingUtilities.invokeAndWait(assistant.getPanel()::scrollToEnd);
+				SwingUtilities.invokeAndWait(assistant.getPanel()::scrollToLastQuestion);
 				Thread.sleep(200);
 				capture(frame, assistant, file);
 				model.release.countDown();
@@ -534,9 +684,10 @@ public class AssistantScreenshots {
 			panel.lessonHint();
 		});
 		Thread.sleep(300);
+		// a lesson has no question: its newest step and hint are at the end
 		SwingUtilities.invokeAndWait(panel::scrollToEnd);
 		Thread.sleep(200);
-		capture(frame, assistant, file);
+		capture(frame, assistant, file, false);
 		capture(frame, assistant, null);
 	}
 
@@ -587,8 +738,104 @@ public class AssistantScreenshots {
 	 * Paints the main window's content into {@code file} at twice the size (printAll, no screen
 	 * capture); with a null file, closes the windows instead.
 	 */
+	/**
+	 * Save conversation (#1724), on asia: the panel after one question, with Save in its
+	 * header ({@code assistant-save-<suffix>.png}), and the save dialog's body, painted on its
+	 * own ({@code assistant-save-dialog-<suffix>.png}).
+	 */
+	private static void save(Theme theme, Locale locale, File out, String suffix) throws Exception {
+		ScriptedTransport model = new ScriptedTransport();
+		model.calls(null, "query", "{'targets': ['L']}");
+		model.text(locale.getLanguage().equals("pt") ? "P(L = yes) é **5,5%** antes de qualquer evidência."
+				: "P(L = yes) is **5.5%** before any evidence.");
+		Object[] opened = openAsia(theme, locale, model);
+		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
+		AssistantWindow assistant = (AssistantWindow) opened[1];
+		ask(assistant.getPanel(), locale.getLanguage().equals("pt") ? "Qual a chance de câncer de pulmão?"
+				: "How likely is lung cancer?");
+		capture(frame, assistant, new File(out, "assistant-save-" + suffix + ".png"));
+		AssistantPanel panel = assistant.getPanel();
+		// the whole dialogs, title and buttons included (#1876): the save form, then the message after saving
+		dialog(panel.saveOptionPane(panel.saveFormForTest()), panel.text("saveTitle"),
+				new File(out, "assistant-save-dialog-" + suffix + ".png"));
+		dialog(panel.savedOptionPane(4, AssistantPanel.conversationsFolder()), panel.text("savedTitle"),
+				new File(out, "assistant-saved-" + suffix + ".png"));
+		capture(frame, assistant, null);
+	}
+
+	/**
+	 * Paints a dialog with {@code pane} and its title into {@code file} at twice the size. FlatLaf
+	 * draws the title bar itself (a decorated dialog), so printAll paints it; the dialog is packed
+	 * but never shown, so nothing appears on any screen.
+	 */
+	private static void dialog(javax.swing.JOptionPane pane, String title, File file) throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			javax.swing.JDialog.setDefaultLookAndFeelDecorated(true);
+			javax.swing.JDialog dialog;
+			try {
+				dialog = pane.createDialog(null, title);
+			} finally {
+				javax.swing.JDialog.setDefaultLookAndFeelDecorated(false);
+			}
+			dialog.pack();
+			dialog.validate();
+			javax.swing.JRootPane root = dialog.getRootPane();
+			// macOS keeps its native title bar, which printAll can't paint: when FlatLaf did not
+			// draw one, the title goes in a strip on top, in the theme's colours and font
+			boolean drawn = root.getWindowDecorationStyle() != javax.swing.JRootPane.NONE;
+			int bar = drawn ? 0 : 30;
+			BufferedImage image = new BufferedImage(root.getWidth() * 2, (root.getHeight() + bar) * 2,
+					BufferedImage.TYPE_INT_RGB);
+			Graphics2D g = image.createGraphics();
+			g.scale(2, 2);
+			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			if (bar > 0) {
+				java.awt.Color back = javax.swing.UIManager.getColor("TitlePane.background");
+				g.setColor(back != null ? back : javax.swing.UIManager.getColor("Panel.background"));
+				g.fillRect(0, 0, root.getWidth(), bar);
+				g.setColor(javax.swing.UIManager.getColor("Component.borderColor"));
+				g.drawLine(0, bar - 1, root.getWidth(), bar - 1);
+				g.setColor(javax.swing.UIManager.getColor("Label.foreground"));
+				java.awt.Font font = javax.swing.UIManager.getFont("Label.font").deriveFont(java.awt.Font.BOLD);
+				g.setFont(font);
+				java.awt.FontMetrics fm = g.getFontMetrics();
+				g.drawString(title, (root.getWidth() - fm.stringWidth(title)) / 2, (bar + fm.getAscent() - fm.getDescent()) / 2);
+				g.translate(0, bar);
+			}
+			root.printAll(g);
+			g.dispose();
+			dialog.dispose();
+			try {
+				ImageIO.write(image, "png", file);
+			} catch (java.io.IOException e) {
+				throw new RuntimeException(e);
+			}
+		});
+	}
+
+	/** Lays out a component and its children that is not in a window, so printAll draws them. */
+	private static void layout(java.awt.Component c) {
+		c.doLayout();
+		if (c instanceof java.awt.Container) {
+			for (java.awt.Component child : ((java.awt.Container) c).getComponents()) {
+				layout(child);
+			}
+		}
+	}
+
 	private static void capture(unbbayes.gui.UnBBayesFrame frame, AssistantWindow assistant, File file)
 			throws Exception {
+		capture(frame, assistant, file, true);
+	}
+
+	/**
+	 * As {@link #capture(unbbayes.gui.UnBBayesFrame, AssistantWindow, File)}; {@code toQuestion}
+	 * scrolls the conversation to the last question, otherwise to its end. The scroll runs after
+	 * the frame is sized again, since a new width reflows the text and moves the question (#2237).
+	 */
+	private static void capture(unbbayes.gui.UnBBayesFrame frame, AssistantWindow assistant, File file,
+			boolean toQuestion) throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
 			if (file == null) {
 				assistant.hide();
@@ -602,6 +849,12 @@ public class AssistantScreenshots {
 			frame.setBounds(frame.getX(), frame.getY(), 1360, 820);
 			frame.validate();
 			java.awt.Container content = frame.getContentPane();
+			content.validate();
+			if (toQuestion) {
+				assistant.getPanel().scrollToLastQuestion();
+			} else {
+				assistant.getPanel().scrollToEnd();
+			}
 			content.validate();
 			BufferedImage image = new BufferedImage(content.getWidth() * 2, content.getHeight() * 2, BufferedImage.TYPE_INT_RGB);
 			Graphics2D g = image.createGraphics();
@@ -630,6 +883,6 @@ public class AssistantScreenshots {
 		SwingUtilities.invokeAndWait(() -> {
 		});
 		Thread.sleep(200); // the caret scroll runs after the text is set
-		SwingUtilities.invokeAndWait(panel::scrollToEnd);
+		SwingUtilities.invokeAndWait(panel::scrollToLastQuestion);
 	}
 }

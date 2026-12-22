@@ -2,7 +2,7 @@
 
 A Markov logic network (MLN) is a set of logic formulas, each with a weight: the higher the weight, the less
 likely a world that breaks the formula. The MLN plug-in opens such a network, with its evidence and its
-questions, in a window of UnBBayes, and runs [Tuffy](http://i.stanford.edu/hazy/tuffy/) on it. Here you load
+questions, in a window of UnBBayes, and runs [Tuffy](https://github.com/HazyResearch/tuffy) on it. Here you load
 the classic *smokers* example, look at its predicates, formulas and evidence, set up the PostgreSQL database that
 Tuffy needs, run inference and compare Tuffy's answers with exact ones. Loading takes about five minutes; setting up
 PostgreSQL the first time, about fifteen.
@@ -13,7 +13,7 @@ Without the editor, from Java code: [Read a Markov logic network with the API](m
 Before you start, [install and run UnBBayes](../get-started/install.md).
 
 !!! warning "Experimental"
-    The MLN plug-in is experimental: it works only in part, and its window is in English only. Inference
+    The MLN plug-in is experimental: it works only in part. Inference
     (**Infer**) needs a PostgreSQL database server ([step 3](#3-set-up-postgresql-once)), and Tuffy's answers are
     rough estimates that change from run to run ([step 5](#5-check-the-answers)); see
     [Known issues](#known-issues).
@@ -51,21 +51,21 @@ This page uses `samples/smoke`, three text files:
 
 ## 1. Open the MLN window
 
-Choose **Tools > MLN**. The **Tuffy-UnBBayes** window opens: on the left, the files and a tree of what they
-hold; on the right, the inference type, the **Infer** button and three tabs, **Inference**, **MLN** (the
-program's text) and **Parameters** (Tuffy's settings).
+Choose **Tools > MLN**. The **MLN** window opens, in English or Portuguese as UnBBayes is: on the left, the files
+and a tree of what they hold; on the right, the inference type, the **Infer** button and three tabs, **Inference**,
+**MLN** (the program's text) and **Parameters** (Tuffy's settings, each with a tool tip).
 
-![The empty Tuffy-UnBBayes window: MLN File, Evidency File and Query File, each with Load and Save buttons; Inference Type Dual and a disabled Infer button](../assets/tutorials/mln/light/01-window.png#only-light)
-![The empty Tuffy-UnBBayes window: MLN File, Evidency File and Query File, each with Load and Save buttons; Inference Type Dual and a disabled Infer button](../assets/tutorials/mln/dark/01-window.png#only-dark)
+![The empty MLN window: MLN file, Evidence file and Query file, each with Load and Save buttons; Inference type Dual and a disabled Infer button](../assets/tutorials/mln/light/01-window.png#only-light)
+![The empty MLN window: MLN file, Evidence file and Query file, each with Load and Save buttons; Inference type Dual and a disabled Infer button](../assets/tutorials/mln/dark/01-window.png#only-dark)
 
 ## 2. Load the example
 
-1. Next to **MLN File**, click **Load** and open `samples/smoke/prog.mln`.
-2. Next to **Evidency File** ([#512](https://github.com/UnBBayes/unbbayes/issues/512)), click **Load** and open
-   `samples/smoke/evidence.db`.
-3. Next to **Query File**, click **Load** and open `samples/smoke/query.db`. **Infer** is now enabled.
-4. The **tree2** tab on the left lists what the files hold. Double-click **Predicates**, **Formulas** and
-   **Evidences** to open them. Click the **MLN** tab on the right to see the program's text.
+1. Next to **MLN file**, click **Load** and open `samples/smoke/prog.mln`.
+2. Next to **Evidence file**, click **Load** and open `samples/smoke/evidence.db`.
+3. Next to **Query file**, click **Load** and open `samples/smoke/query.db`. **Infer** is now enabled.
+4. The **Model** tab on the left lists what the files hold (the **Text** tab beside it shows them as text).
+   Double-click **Predicates**, **Formulas** and **Evidence** to open them. Click the **MLN** tab on the right to
+   see the program's text.
 
 ![The smoke example loaded: the tree lists 3 predicates, 3 formulas and 8 pieces of evidence; the MLN tab shows prog.mln](../assets/tutorials/mln/light/02-loaded.png#only-light)
 ![The smoke example loaded: the tree lists 3 predicates, 3 formulas and 8 pieces of evidence; the MLN tab shows prog.mln](../assets/tutorials/mln/dark/02-loaded.png#only-dark)
@@ -74,7 +74,7 @@ program's text) and **Parameters** (Tuffy's settings).
 |---|---|
 | Predicates | 3 |
 | Formulas | 3 |
-| Evidences | 8 |
+| Evidence | 8 |
 
 The predicates, each with the type of its arguments. A `*` marks a *closed-world* predicate: what the
 evidence doesn't say is false.
@@ -154,7 +154,7 @@ LC_ALL=en_US.UTF-8 pg_ctl -D ~/tuffy-db -l ~/tuffy-db/server.log start
 
 ## 4. Infer
 
-Keep **Inference Type** at **Dual** and click **Infer**. Tuffy runs twice and the **Inference** tab shows both
+Keep **Inference type** at **Dual** and click **Infer**. Tuffy runs twice and the **Inference** tab shows both
 answers:
 
 - **MAP Inference**: the *most likely world*, the true atoms of the one assignment that satisfies the most formula
@@ -213,8 +213,6 @@ also have cancer, so smoking costs weight.
 - [#509](https://github.com/UnBBayes/unbbayes/issues/509): unless UnBBayes is started from its own folder,
   **Tools > MLN** first shows *MLN Plugin Directory not found! Can't find parameters.txt file.* Click **OK**:
   the window still opens, but its **Parameters** tab is empty.
-- [#512](https://github.com/UnBBayes/unbbayes/issues/512): the window is in English in every language, with
-  typos (*Evidency*) and unclear names (the tabs **tree** and **tree2**; only **tree2** lists anything).
 - [#318](https://github.com/UnBBayes/unbbayes/issues/318): older versions of the plug-in shipped
   `configuration.properties` with a database password; keep yours in `~/.unbbayes/mln.properties`.
 

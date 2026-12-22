@@ -2,6 +2,7 @@ package unbbayes.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -48,8 +49,12 @@ public class EvalHarnessTest {
 			Integer n = kinds.get(t.getString("kind"));
 			kinds.put(t.getString("kind"), n == null ? 1 : n + 1);
 		}
-		for (String kind : Arrays.asList("number", "dsep", "docs", "edit")) { // and 3 each of show, build (#719)
+		for (String kind : Arrays.asList("number", "dsep", "docs", "edit")) {
 			assertTrue(kind + ": " + kinds, kinds.get(kind) != null && kinds.get(kind) >= 4);
+		}
+		// #1059: 10 of each hands-on kind, so a run can separate models a task or two apart
+		for (String kind : Arrays.asList("show", "build", "fix", "explain", "elicit", "scope")) {
+			assertTrue(kind + ": " + kinds, kinds.get(kind) != null && kinds.get(kind) >= 10);
 		}
 	}
 
@@ -67,9 +72,16 @@ public class EvalHarnessTest {
 			} else if ("explain".equals(t.getString("kind"))) {
 				String biggest = runner.biggest(t.getString("network"), t.getJSONObject("expect"));
 				assertTrue(t.getString("id") + ": " + biggest, t.getJSONObject("expect").getJSONObject("names").has(biggest));
+			} else if ("path".equals(t.getString("kind"))) {
+				runner.checkPath(t.getString("network"), t.getJSONObject("expect")); // throws if the path is wrong
 			} else if ("elicit".equals(t.getString("kind"))) {
 				assertTrue(t.getString("id"), runner.expectedTable(t).length > 1);
 				assertTrue(t.getString("id"), t.getJSONArray("replies").length() > 0);
+			} else if ("show".equals(t.getString("kind"))) {
+				double p = runner.truth(t.getString("network"), t.getJSONObject("expect"));
+				assertTrue(t.getString("id") + ": " + p, p > 0 && p < 1);
+			} else if ("fix".equals(t.getString("kind")) && t.getJSONObject("expect").has("table")) {
+				assertTrue(t.getString("id"), runner.expectedTable(t).length > 1); // the user's numbers fit
 			}
 		}
 	}
@@ -239,6 +251,76 @@ public class EvalHarnessTest {
 		assertTrue(failure, failure.startsWith("names S as the biggest mover"));
 	}
 
+	/**
+	 * Path (#1856): the task's route is checked against the network. On asia with X = yes, every
+	 * active trail to B passes through S, and D (unobserved, a child of B and E) carries nothing;
+	 * a task that claimed the route through D, or blocked S, would be refused.
+	 */
+	@Test
+	public void pathTaskIsTrueOfTheNetwork() throws Exception {
+		JSONObject expect = task("hands-path-1").getJSONObject("expect");
+		runner.checkPath("examples/bn/net/asia.net", expect);
+		JSONObject throughD = new JSONObject(expect.toString()).put("through", new JSONObject("{\"D\": [\"dyspn\"]}"));
+		assertRefused(throughD, "avoids");
+		JSONObject blockedS = new JSONObject(expect.toString()).put("blocked", new JSONObject("{\"S\": [\"smok\"]}"));
+		assertRefused(blockedS, "S can carry influence");
+		JSONObject unmoved = new JSONObject(expect.toString()).put("node", "A").put("evidence", new JSONObject("{\"S\": \"yes\"}"));
+		assertRefused(unmoved, "does not move A");
+	}
+
+	private void assertRefused(JSONObject expect, String reason) throws Exception {
+		try {
+			runner.checkPath("examples/bn/net/asia.net", expect);
+			org.junit.Assert.fail("accepted " + expect);
+		} catch (IllegalStateException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains(reason));
+		}
+	}
+
+	/** Path (#1856): an explanation that names the route through smoking passes. */
+	@Test
+	public void pathTaskPasses() throws Exception {
+		model.calls(null, "show_in_window", "{'evidence': {'X': 'yes'}, 'targets': ['B']}")
+				.text("The abnormal X-ray raises E, which makes lung cancer (L) more likely. Lung cancer is more "
+						+ "likely in smokers, so smoking (S) becomes more likely too, and smoking raises bronchitis. "
+						+ "Dyspnoea (D) is unobserved, so the route through it is blocked.");
+		EvalRunner.Result r = runner.run(task("hands-path-1"));
+		assertNull(r.failure, r.failure);
+	}
+
+	/**
+	 * Path (#1856): the walkthrough's answer (nemotron-3.5-lightning, 2026-12-14), which credited the
+	 * unobserved D, fails; so does one that never names smoking.
+	 */
+	@Test
+	public void pathTaskFailsOnTheWalkthroughAnswer() throws Exception {
+		model.calls(null, "show_in_window", "{'evidence': {'X': 'yes'}, 'targets': ['B']}")
+				.text("Bronchitis changed because the X-ray points to E. Smoking matters for both. "
+						+ "E influences D, which in turn affects the overall belief.");
+		String failure = runner.run(task("hands-path-1")).failure;
+		assertTrue(failure, failure.startsWith("claims an influence through D: \"E influences D"));
+		model.calls(null, "show_in_window", "{'evidence': {'X': 'yes'}, 'targets': ['B']}")
+				.text("The X-ray points to E, and E is connected to bronchitis in the network.");
+		assertEquals("does not name the path through S", runner.run(task("hands-path-1")).failure);
+	}
+
+	/** The path grader's sentence rules (#1856): negations and closed routes don't count as claims. */
+	@Test
+	public void pathGraderReadsClaims() throws Exception {
+		JSONObject expect = task("hands-path-1").getJSONObject("expect");
+		List<String> none = java.util.Collections.<String>emptyList();
+		assertNull(EvalGrader.path("It goes through smoking, not through D.", none, expect));
+		assertNull(EvalGrader.path("It flows via S. D is a collider, so no influence flows through it.", none, expect));
+		assertNull(EvalGrader.path("It flows via S. And dyspnoea plays no part.", none, expect)); // no claim
+		assertTrue(EvalGrader.path("It flows via S, and dyspnoea carries it too.", none, expect)
+				.startsWith("claims an influence through D"));
+		assertTrue(EvalGrader.path("Smoking (S) is the route, and (D) passes it on.", none, expect)
+				.startsWith("claims an influence through D"));
+		assertEquals("unsupported numbers [0.9]", EvalGrader.path("Through S: 0.9.", Arrays.asList("0.9"), expect));
+		// "D" counts only as a whole word in capitals: "and", "Dice" and "d-separated" are not D
+		assertTrue(EvalGrader.pathMentions("and Dice, d-separated", "D", new JSONArray()).isEmpty());
+	}
+
 	/** The finding nearest to "most" in the first such sentence; labels or "(X)" both name it. */
 	@Test
 	public void biggestNamed() {
@@ -346,6 +428,30 @@ public class EvalHarnessTest {
 		assertEquals(Arrays.asList(), EvalGrader.uniformTables(s.getNetwork())); // Rain 50/50 is fine
 	}
 
+	/**
+	 * A build answer sums up a table of more than 4 rows (#1877): listing all 8 rows of a node
+	 * with three parents fails, pointing to the node passes, and a network with no big table
+	 * passes whatever the answer says.
+	 */
+	@Test
+	public void bigTablesAreCappedInABuildAnswer() throws Exception {
+		unbbayes.actions.NetworkSession s = new unbbayes.actions.NetworkSession(new unbbayes.prs.bn.ProbabilisticNetwork("t"), new javax.swing.undo.UndoManager(), null);
+		unbbayes.actions.ActionRegistry r = unbbayes.actions.ActionRegistry.standard();
+		for (String name : new String[] { "Smoking", "Pollution", "Family", "Cancer" }) {
+			r.run(s, "add_node", new JSONObject("{'name': '" + name + "', 'states': ['yes', 'no']}"));
+		}
+		r.run(s, "add_edge", new JSONObject("{'from': 'Smoking', 'to': 'Cancer'}"));
+		r.run(s, "add_edge", new JSONObject("{'from': 'Pollution', 'to': 'Cancer'}"));
+		assertNull("4 rows is not big", EvalGrader.bigTables(s.getNetwork(), "Cancer: 30% if both, ..."));
+		r.run(s, "add_edge", new JSONObject("{'from': 'Family', 'to': 'Cancer'}"));
+		String listed = EvalGrader.bigTables(s.getNetwork(), "Cancer: 40% if all three, 25% if Smoking and Pollution, ...");
+		assertNotNull(listed);
+		assertTrue(listed, listed.contains("Cancer (8 rows)"));
+		assertNull(EvalGrader.bigTables(s.getNetwork(),
+				"Cancer: highest 40% with all three, lowest 1% with none; open the node to see all 8 rows."));
+		assertNull(EvalGrader.bigTables(s.getNetwork(), "Cancer ranges from 1% to 40% (all 8 rows are in its table)."));
+	}
+
 	/** Each fix task's setup (#720) runs and causes the problems the task expects to be fixed. */
 	@Test
 	public void fixTasksAreBrokenBeforeTheModelRuns() throws Exception {
@@ -369,7 +475,7 @@ public class EvalHarnessTest {
 			}
 			assertEquals(t.getString("id"), EvalGrader.set(t.getJSONObject("expect").getJSONArray("fixed")), kinds);
 		}
-		assertEquals(3, fixTasks);
+		assertEquals(10, fixTasks); // #1059
 	}
 
 	/** Checking, then filling in the child's table with the user's numbers, fixes hands-fix-1. */
@@ -527,14 +633,18 @@ public class EvalHarnessTest {
 				EvalRunner.notes(messages));
 	}
 
-	/** Each kind of send-back has its own words in the tools column (#857). */
+	/**
+	 * Each kind of send-back has its own words in the tools column (#857); tool names (#1728)
+	 * are not counted as guessed numbers, though both notes start the same way.
+	 */
 	@Test
 	public void notesNameEachKindOfSendBack() {
 		java.util.List<JSONObject> messages = Arrays.asList(
 				new JSONObject().put("role", "user").put("content", Assistant.PROMISE_NOTE),
-				new JSONObject().put("role", "user").put("content", Assistant.NO_TOOLS_NOTE));
-		assertEquals(Arrays.asList("sent back for an announced step", "sent back for no tools", "0 model calls"),
-				EvalRunner.notes(messages));
+				new JSONObject().put("role", "user").put("content", Assistant.NO_TOOLS_NOTE),
+				new JSONObject().put("role", "user").put("content", String.format(Assistant.NAMES_NOTE, "junction_tree")));
+		assertEquals(Arrays.asList("sent back for an announced step", "sent back for no tools", "sent back for tool names",
+				"0 model calls"), EvalRunner.notes(messages));
 	}
 
 	/** Keys come from the environment first, then from the provider's line in the keys file. */
@@ -592,5 +702,30 @@ public class EvalHarnessTest {
 		assertTrue(text, text.contains("| dsep | 0-1 / 1 |"));
 		assertTrue(text, text.contains("| **all** | **1-2 / 2** |"));
 		assertTrue(text, text.contains("did not pass every run: dsep-1 1/2."));
+	}
+
+	/**
+	 * A direct build (#1059, #1725) passes only when the first turn filled every table and showed
+	 * the network working; asking first, or not compiling, is named.
+	 */
+	@Test
+	public void directBuildIsGradedOnTheFirstTurn() {
+		assertNull(EvalGrader.direct(java.util.Collections.<String>emptyList(), true));
+		String asked = EvalGrader.direct(Arrays.asList("Delay"), true);
+		assertTrue(asked, asked.startsWith("asked before acting") && asked.contains("Delay"));
+		assertEquals("not compiled and shown in the first turn",
+				EvalGrader.direct(java.util.Collections.<String>emptyList(), false));
+	}
+
+	/** Doc sources must be user pages (#1727): a design note or the SourceForge requests fail. */
+	@Test
+	public void sourcesMustBeUserPages() {
+		String site = EvalRunner.DOCS_SITE;
+		JSONArray under = new JSONArray().put("user-guide/").put("tutorials/");
+		assertNull(EvalGrader.sources(Arrays.asList(site + "user-guide/assistant/", site + "tutorials/first/"), site, under));
+		String off = EvalGrader.sources(Arrays.asList(site + "user-guide/assistant/", site + "project/sourceforge-requests/",
+				"https://example.org/user-guide/"), site, under);
+		assertTrue(off, off.contains("project/sourceforge-requests") && off.contains("example.org"));
+		assertFalse(off, off.contains("user-guide/assistant"));
 	}
 }

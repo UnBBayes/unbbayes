@@ -10,6 +10,13 @@ mentor are on the
 [mentored projects](docs/project/mentored-projects.md) page. Comment on an issue before you
 start, so that two people don't do the same work.
 
+**Questions.** Ask in [GitHub Discussions](https://github.com/UnBBayes/unbbayes/discussions), in the Q&A category: a question
+there helps the next person too. Ideas that aren't ready to be an issue go in its Ideas category.
+The SourceForge mailing lists and forums are retired (#1954).
+
+**Security problems.** Don't post them in public: report them privately, as
+[SECURITY.md](SECURITY.md) explains (Security tab → Report a vulnerability).
+
 ## Where changes go
 
 This GitHub repository is the official home of UnBBayes: the maintainers
@@ -95,6 +102,17 @@ The conventions used in this repository:
    [Contributing to the docs](docs/project/contributing-docs.md)). The PR
    template has the checklist.
 
+### PR labels check
+
+Every pull request needs two labels, or the `PR labels` check
+([`.github/workflows/pr-labels.yml`](.github/workflows/pr-labels.yml)) fails and says which one is missing:
+
+- a **gate**: `gate:auto` (merges when CI is green and the team's reviewer approves), `gate:tl` (also needs the Uber TL:
+  big or risky changes) or `gate:rommel` (a major direction change, waits for Rommel);
+- a **project**: `project:core`, `project:web`, `project:mcp`, `project:python`, ... so the PR goes to that team's reviewer.
+
+Add the label on the PR page and the check re-runs by itself. PRs opened by Dependabot are exempt.
+
 ### Fast PR checks
 
 Every pull request runs three quick jobs (about 30 seconds each) in
@@ -118,6 +136,7 @@ it also shows next to the line in "Files changed".
 | `private-paths` | A line you add holds a private local path: someone's home folder (`/Users/<name>/`, `C:\Users\<name>\`), a macOS temporary folder (`/private/tmp`, `/var/folders/…`) or a private workspace name. It also fails on a secret: GitHub, AWS, Anthropic, OpenAI, Slack or Google keys, or a private-key block. | Use a relative path or a placeholder user: `/Users/you/…` is allowed. For a secret, **revoke it first**, then remove it. Deleting the line doesn't undo the leak, because it stays in the history. The log names the kind of secret, never its value. |
 | `doc-links` | A relative link or `#anchor` in a Markdown file you changed outside `docs/` doesn't resolve. Anchors follow GitHub's rule: the heading in lower case, punctuation dropped, spaces turned into `-`. Also fails when your PR touches the docs site and `mkdocs build --strict` fails. | Fix the path or the heading text. For the docs site, run `mkdocs build --strict` locally (see [Build and test](#build-and-test)). |
 | `release-kit` | A `REVIEW*.md` file you changed has no **Release kit** section, leaves out a kit item, or says "not applicable" without a reason. The items are what's-new and changelog, tutorial, user guide or reference docs, news post, screenshots and worked examples, try-it build, test list and review hub. | Add one line per item saying where it is, or "Not applicable:" followed by why. |
+| `version-steps` | A next version in `tools/release/versions.txt` is neither what that component last shipped nor one [versioning.md §4](docs/design/versioning.md) step above it. Shipped means its line at the last core tag `v<x.y.z>`, or a final `pom.xml` version at a final tag since, such as `learning-v1.15.0` (#2073). | Count from the shipped number: one feature or more raises the minor and resets the patch (`1.1.3` → `1.2.0`); fixes alone raise the patch (`1.1.3` → `1.1.4`). Run `python3 tools/release/check_version_steps.py` locally after `git fetch --tags`. |
 
 **Exceptions are listed in one place:
 [`tools/checks/allowlist.toml`](tools/checks/allowlist.toml).** Each entry
@@ -165,7 +184,9 @@ docs are not counted.
   manifests (`plugin.xml` jar paths) and `application.properties`
   (`python3 tools/release/set_versions.py tools/release/versions.txt --suffix=-SNAPSHOT`).
   After a change that counts as a feature or a bug fix, add it to the
-  component's `RELEASE.txt` and raise its number in `versions.txt`.
+  component's `RELEASE.txt` and raise its number in `versions.txt`. Before a
+  release, `tools/release/notes_check.py` lists the fixes merged since the last
+  tag that have no line (README.txt, "CREATING A RELEASE", step 2b; #1101).
 - A plug-in that did not change keeps its number. Its ZIP is still rebuilt
   against the current core.
 

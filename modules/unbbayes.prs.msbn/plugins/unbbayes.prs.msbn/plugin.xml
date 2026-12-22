@@ -3,7 +3,8 @@
 <!-- This is the plugin descriptor for UnBBayes' MEBN module. -->
 <plugin id="unbbayes.prs.msbn" version="1.1.5">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
+        <!-- core 4.38.64 or later draws the .svg icons below (UnBBayesFrame loads it with SvgIcons.fromUrl; #1808) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.38.64" match="greater-or-equal"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">
@@ -20,7 +21,7 @@
         <parameter id="name" value="MSBN" />
         <parameter id="builder" value="unbbayes.gui.msbn.extension.MSBNWindowBuilder" />
 		<parameter id="description" value="Multiple-Sectioned Bayesian Network" />
-		<parameter id="icon" value="new-msbn.png" />
+		<parameter id="icon" value="new-msbn.svg" />
 		<parameter id="category" value="bn" />
     </extension>
 </plugin>

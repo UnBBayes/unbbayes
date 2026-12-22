@@ -97,6 +97,14 @@ public final class MostProbableExplanationTutorial {
 			radio.doClick();
 		});
 		if (shot != null) {
+			// The algorithms are listed one under another since the plug-in names became longer (#640), so the node list
+			// below them is cut at the dialog's default height; the page shows all the nodes, as a reader sees them after
+			// dragging the dialog taller (#1248)
+			Shots.onEdt(() -> {
+				options.setSize(options.getWidth(), options.getHeight() + 130);
+				options.validate();
+			});
+			Shots.settle();
 			Dialogs.shootWithDialog(frame, options, out, shot);
 		}
 		Dialogs.click(options, text("confirmLabel"));

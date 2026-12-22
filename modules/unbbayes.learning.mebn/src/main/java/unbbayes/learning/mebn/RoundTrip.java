@@ -1,0 +1,466 @@
+package unbbayes.learning.mebn;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import unbbayes.prs.Network;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
+import unbbayes.prs.mebn.ssbn.Query;
+import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
+
+/**
+ * Queries an exported MTheory in this JVM (PowerLoom knowledge base, Laskey SSBN generator, no window) and warns about
+ * what UnBBayes would otherwise do silently (#1756).
+ */
+public final class RoundTrip {
+
+	/**
+	 * The marginals of the queried node, the warnings, and the context failures of the SSBN: each MFrag instance whose context nodes
+	 * failed, so that UnBBayes used the default distribution (the last else of the script) for its nodes without a word (#1756, slice 7).
+	 * A failed path context is expected for a helper node of an entity with no related instance (its default is "false"), and is
+	 * a wrong answer anywhere else, so the list is there to be read.
+	 */
+	public static final class Result {
+		public final double[] marginals;
+		public final List<String> warnings;
+		public final List<String> contextFailures;
+		/** The cells of the largest clique of the junction tree and of all cliques (-1 when the network has none): what a query costs in memory. */
+		public final long largestCliqueCells;
+		public final long totalCliqueCells;
+
+		Result(double[] marginals, List<String> warnings, List<String> contextFailures, long largestCliqueCells, long totalCliqueCells) {
+			this.marginals = marginals;
+			this.warnings = warnings;
+			this.contextFailures = contextFailures;
+			this.largestCliqueCells = largestCliqueCells;
+			this.totalCliqueCells = totalCliqueCells;
+		}
+	}
+
+	private RoundTrip() {
+	}
+
+	/**
+	 * Runs a query for {@code resident(arguments...)}; the findings are the ones already in the MTheory.
+	 *
+	 * @param exporter the exporter that wrote the MTheory (for the gates it wrote as context nodes)
+	 */
+	public static Result query(MultiEntityBayesianNetwork mebn, TheoryExporter exporter, String resident,
+			String... arguments) throws Exception {
+		currentHubReport = exporter.getHubReport();
+		return query(mebn, nativeGates(exporter), resident, arguments);
+	}
+
+	/**
+	 * Same, for an MTheory that was loaded from a file: {@code gates} maps each family whose gate is a context node to its subclass
+	 * (see {@link #nativeGatesOf(MultiEntityBayesianNetwork)}).
+	 */
+	public static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, String resident,
+			String... arguments) throws Exception {
+		return query(mebn, gates, false, resident, arguments);
+	}
+
+	/** Set by the pruner identity check (R31): called with the SSBN just before the d-separation pruner would run; the build then stops with {@link ProbeDone}. */
+	static java.util.function.Consumer<SSBN> pruneProbe;
+
+	/** Thrown after {@link #pruneProbe} ran. */
+	static final class ProbeDone extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+
+		ProbeDone() {
+			super("pruner probe done");
+		}
+	}
+
+	/** Thrown in place of the compilation by the sizes-only generator; carries the largest clique of the triangulated network. */
+	static final class SizesReached extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+		final long largestCliqueCells;
+		/** The network that was sized, still without a junction tree: the proof that no inference ran. */
+		final ProbabilisticNetwork network;
+
+		SizesReached(long cells, ProbabilisticNetwork network) {
+			super("largest clique " + cells + " cells");
+			this.largestCliqueCells = cells;
+			this.network = network;
+		}
+	}
+
+	/**
+	 * The cells of the largest clique of the network of the query, triangulated as the engine triangulates it (minimum fill, with the seeded restarts above 2^20 cells) and before any
+	 * inference: the SSBN is built, the engine's compilation is replaced by the moral graph and the triangulation, and no table is allocated for
+	 * the cliques. Cheap, and it is what the size limit of a query is judged on.
+	 */
+	public static long largestCliqueBeforeInference(MultiEntityBayesianNetwork mebn, TheoryExporter exporter, String resident,
+			String... arguments) throws Exception {
+		return sizesOnly(mebn, exporter, resident, arguments).largestCliqueCells;
+	}
+
+	static SizesReached sizesOnly(MultiEntityBayesianNetwork mebn, TheoryExporter exporter, String resident, String... arguments)
+			throws Exception {
+		currentHubReport = exporter.getHubReport();
+		try {
+			query(mebn, nativeGates(exporter), true, resident, arguments);
+		} catch (Exception e) {
+			for (Throwable t = e; t != null; t = t.getCause()) {
+				if (t instanceof SizesReached) {
+					return (SizesReached) t;
+				}
+			}
+			throw e;
+		}
+		throw new IllegalStateException("the generator did not reach the compilation step");
+	}
+
+	/**
+	 * What the last triangulation of this JVM did (#2109, #2151): the largest clique of the plain deterministic order, of the one kept, the
+	 * restarts run and whether the wall-clock safety net fired; null when the core has no restarts. Read by reflection because this module is
+	 * compiled against a released core. One query runs at a time in a JVM, so a static is enough.
+	 */
+	static volatile org.json.JSONObject lastTriangulation = null;
+	/** The nodes of the last SSBN that are hub counts (R28, #2175): 0 when the query applied no hub count. */
+	static volatile int lastHubCountNodes = 0;
+
+	/** The families whose ANY features read a hub count in the last SSBN. */
+	static volatile java.util.Set<String> lastHubFamilies = new java.util.TreeSet<String>();
+
+	/** The exporter's hub report of the query that runs (one query at a time in a JVM): the exact names of its hub counts and of the feature nodes that read them. */
+	static volatile org.json.JSONArray currentHubReport = new org.json.JSONArray();
+
+	/** The SSBN nodes that are hub counts, found from the exporter's hub report (an SSBN node is its resident's name, two underscores and the instance), never from a name pattern. */
+	static int hubCountNodes(ProbabilisticNetwork net) {
+		int n = 0;
+		java.util.Set<String> families = new java.util.TreeSet<String>();
+		for (unbbayes.prs.Node node : net.getNodes()) {
+			boolean isCount = false;
+			for (int i = 0; i < currentHubReport.length() && !isCount; i++) {
+				isCount = node.getName().startsWith(currentHubReport.getJSONObject(i).getString("hub_count") + "__");
+			}
+			if (!isCount) {
+				continue;
+			}
+			n++;
+			for (unbbayes.prs.INode child : node.getChildNodes()) {
+				for (int i = 0; i < currentHubReport.length(); i++) {
+					org.json.JSONObject row = currentHubReport.getJSONObject(i);
+					if (child.getName().startsWith(row.getString("node") + "__")) {
+						families.add(row.getString("family"));
+					}
+				}
+			}
+		}
+		lastHubFamilies = families;
+		return n;
+	}
+
+	static org.json.JSONObject triangulationOf(Object algorithm) {
+		try {
+			Object report = algorithm.getClass().getMethod("getLastTriangulationReport").invoke(algorithm);
+			if (report == null) {
+				return null;
+			}
+			Class<?> c = report.getClass();
+			return new org.json.JSONObject().put("first_largest_clique_cells", c.getMethod("getFirstLargestCliqueCells").invoke(report))
+					.put("chosen_largest_clique_cells", c.getMethod("getChosenLargestCliqueCells").invoke(report))
+					.put("restarts_run", c.getMethod("getRestartsRun").invoke(report))
+					.put("chosen_restart", c.getMethod("getChosenRestart").invoke(report))
+					.put("safety_net_fired", c.getMethod("isSafetyNetFired").invoke(report));
+		} catch (NoSuchMethodException e) {
+			return null;
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** Cells of the largest clique of the elimination: the node and the neighbours that come after it, in the triangulated graph. */
+	static long largestClique(ProbabilisticNetwork net) {
+		unbbayes.prs.bn.JunctionTreeAlgorithm jta = new unbbayes.prs.bn.JunctionTreeAlgorithm(net);
+		jta.moralize(net);
+		List<unbbayes.prs.INode> order = jta.triangulate(net);
+		lastTriangulation = triangulationOf(jta);
+		lastHubCountNodes = hubCountNodes(net);
+		Map<unbbayes.prs.INode, Integer> position = new java.util.HashMap<unbbayes.prs.INode, Integer>();
+		for (int i = 0; i < order.size(); i++) {
+			position.put(order.get(i), i);
+		}
+		long largest = 0;
+		for (unbbayes.prs.INode v : order) {
+			long cells = ((unbbayes.prs.Node) v).getStatesSize();
+			for (unbbayes.prs.Node u : ((unbbayes.prs.Node) v).getAdjacents()) {
+				Integer pu = position.get(u);
+				if (pu != null && pu > position.get(v)) {
+					cells = (cells > Long.MAX_VALUE / u.getStatesSize()) ? Long.MAX_VALUE : cells * u.getStatesSize();
+				}
+			}
+			largest = Math.max(largest, cells);
+		}
+		return largest;
+	}
+
+	/**
+	 * The d-separation pruning this JVM runs, one for every query of a run (#2069), found from the code that will run, never from a flag alone.
+	 * <code>bayes-ball</code> when the core's {@code MSeparationUtility} has the reachability search {@code getAllNodesWithRouteTo}, which the plug-in's pruner uses;
+	 * otherwise <code>off</code>, because the plug-in's route enumeration does not finish on a network with shared hub counts (R28) and a pruned and an unpruned
+	 * network give the same posteriors. {@code -Dh9.pruner=off} or {@code =routes} forces a setting for a development comparison; {@link #query} sets
+	 * {@code DO_PRUNE} from this value, so what the engine line says is what ran. The H9 engine report prints it, and a clique size measured on one setting never caps
+	 * a run on another.
+	 */
+	public static String pruner() {
+		String forced = System.getProperty("h9.pruner");
+		if ("off".equals(forced) || "routes".equals(forced)) {
+			return forced;
+		}
+		try {
+			Class.forName("unbbayes.util.dseparation.impl.MSeparationUtility").getMethod("getAllNodesWithRouteTo", java.util.Set.class, Map.class, java.util.Set.class);
+			return "bayes-ball";
+		} catch (ReflectiveOperationException e) {
+			return "off";
+		}
+	}
+
+	/**
+	 * The marginals in the learner's state order, state k first (#2182): UnBBayes lists a node's states sorted by name ({@code A_s10} before {@code A_s2}), so from 11
+	 * states up its position i is not the learner's state i. A node whose states do not all follow {@code <resident>_s<k>} keeps UnBBayes' order.
+	 */
+	static double[] inLearnerOrder(String resident, ProbabilisticNode node, double[] marginals) {
+		double[] ordered = new double[marginals.length];
+		boolean[] seen = new boolean[marginals.length];
+		for (int i = 0; i < marginals.length; i++) {
+			int k = TheoryExporter.stateIndex(resident + "_s", node.getStateAt(i));
+			if (k < 0 || k >= ordered.length || seen[k]) {
+				return marginals;
+			}
+			seen[k] = true;
+			ordered[k] = marginals[i];
+		}
+		return ordered;
+	}
+
+	static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, boolean sizesOnly, String resident,
+			String... arguments) throws Exception {
+		List<String> warnings = unobservedGates(mebn, gates);
+		warnings.addAll(missingRelations(mebn));
+		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, usesChain(mebn) || "off".equals(pruner()) ? "false" : "true");
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
+		LaskeySSBNGenerator generator = pruneProbe != null ? new LaskeySSBNGenerator(parameters) {
+			@Override
+			protected void pruneStruture(SSBN ssbn) {
+				unbbayes.prs.mebn.ssbn.pruner.impl.BarrenNodePruner.newInstance().prune(ssbn);
+				pruneProbe.accept(ssbn);
+				throw new ProbeDone();
+			}
+		} : sizesOnly ? new LaskeySSBNGenerator(parameters) {
+			@Override
+			protected void compileAndInitializeSSBN(SSBN ssbn) throws Exception {
+				throw new SizesReached(largestClique((ProbabilisticNetwork) ssbn.getNetwork()), (ProbabilisticNetwork) ssbn.getNetwork());
+			}
+		} : new LaskeySSBNGenerator(parameters);
+		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
+		MEBNQueryService service = new MEBNQueryService();
+		Query query = service.createQuery(mebn, resident, arguments);
+		SSBN ssbn;
+		try {
+			ssbn = service.executeQuery(mebn, PowerLoomKB.getNewInstanceKB(), generator, Collections.singletonList(query));
+		} catch (RuntimeException e) {
+			// a relation finding that is missing is an unknown context for UnBBayes' evaluator (open world, #2118); for the key of a hub count
+			// the evaluator unboxes the null and throws a NullPointerException (#2273): say what is missing instead
+			List<String> missing = new ArrayList<String>();
+			for (String w : warnings) {
+				if (w.startsWith("the relation ")) {
+					missing.add(w.substring(0, w.indexOf(" has no finding")).substring("the relation ".length()));
+				}
+			}
+			boolean npe = false;
+			for (Throwable t = e; t != null && !npe; t = t.getCause()) {
+				npe = t instanceof NullPointerException;
+			}
+			if (npe && !missing.isEmpty()) {
+				throw new IllegalStateException("The query " + resident + java.util.Arrays.toString(arguments) + " cannot be answered: the relation finding"
+						+ (missing.size() > 1 ? "s" : "") + " of " + missing + " " + (missing.size() > 1 ? "are" : "is") + " missing, which UnBBayes reads as unknown, "
+						+ "and its context evaluation fails on an unknown context (#2273, #2118); add the missing relation findings", e);
+			}
+			throw e;
+		}
+		Network net = ssbn.getNetwork();
+		StringBuilder name = new StringBuilder(resident).append("_");
+		for (int i = 0; i < arguments.length; i++) {
+			name.append(i == 0 ? "_" : "_").append(arguments[i]);
+		}
+		ProbabilisticNode node = (ProbabilisticNode) net.getNode(name.toString());
+		if (node == null) {
+			throw new IllegalStateException("The SSBN has no node " + name);
+		}
+		double[] marginals = new double[node.getStatesSize()];
+		for (int i = 0; i < marginals.length; i++) {
+			marginals[i] = node.getMarginalAt(i);
+		}
+		marginals = inLearnerOrder(resident, node, marginals);
+		List<String> failures = new ArrayList<String>();
+		if (ssbn.getWarningList() != null) {
+			for (unbbayes.prs.mebn.ssbn.SSBNWarning w : ssbn.getWarningList()) {
+				if (w.getCode() == unbbayes.prs.mebn.ssbn.SSBNWarning.CONTEXT_NODE_FAILURE) {
+					failures.add(String.valueOf(w.getExplanation()));
+				}
+			}
+		}
+		// a node built with the default distribution because the context of its MFrag could not be proved (UnBBayes says nothing about it for
+		// a parent node): for an ANY helper of an entity with no related instance this is expected, the default is false, which is the
+		// learner's ANY with none; for any other node it is a wrong answer in waiting
+		if (ssbn.getSsbnNodeList() != null) {
+			for (unbbayes.prs.mebn.ssbn.SSBNNode n : ssbn.getSsbnNodeList()) {
+				if (n.isUsingDefaultCPT()) {
+					failures.add(n.getName() + ": the path or context nodes of its MFrag failed, so UnBBayes used its default distribution"
+							+ (n.getResident().getName().matches(".*_any\\d+") ? " (an ANY helper with no related instance: false, as the learner reads it)" : ""));
+				}
+			}
+		}
+		lastTriangulation = triangulationOf(ssbn.getAlgorithm());
+		if (net instanceof unbbayes.prs.bn.ProbabilisticNetwork) {
+			lastHubCountNodes = hubCountNodes((unbbayes.prs.bn.ProbabilisticNetwork) net);
+		}
+		long largest = -1, total = -1;
+		if (net instanceof unbbayes.prs.bn.ProbabilisticNetwork && ((unbbayes.prs.bn.ProbabilisticNetwork) net).getJunctionTree() != null) {
+			largest = 0;
+			total = 0;
+			for (unbbayes.prs.bn.Clique c : ((unbbayes.prs.bn.ProbabilisticNetwork) net).getJunctionTree().getCliques()) {
+				long cells = c.getProbabilityFunction().tableSize();
+				largest = Math.max(largest, cells);
+				total += cells;
+			}
+		}
+		return new Result(marginals, warnings, failures, largest, total);
+	}
+
+	/**
+	 * Whether a resident node of the MTheory has the chain option (an ANY helper exported with {@code --any-as chain}). UnBBayes' pruning
+	 * of the SSBN enumerates the routes between nodes and takes for ever on the chains of such a model (measured: more than 20 minutes on
+	 * a case that takes 0.1 s without chains), so a query on it runs with pruning off, which gives the same posteriors.
+	 */
+	static boolean usesChain(MultiEntityBayesianNetwork mebn) {
+		for (unbbayes.prs.mebn.MFrag mfrag : mebn.getDomainMFragList()) {
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				if (node.isToLimitQuantityOfParentsInstances()) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** The families whose gate the exporter wrote as a context node, with the subclass of each. */
+	static Map<String, String> nativeGates(TheoryExporter exporter) {
+		Map<String, String> gates = new LinkedHashMap<String, String>();
+		for (Map.Entry<String, String> e : exporter.getGateAs().entrySet()) {
+			if (TheoryExporter.GATE_AS_CONTEXT_NODE.equals(e.getValue())) {
+				gates.put(e.getKey(), exporter.getGateSubclass().get(e.getKey()));
+			}
+		}
+		return gates;
+	}
+
+	/**
+	 * The same, read from a loaded MTheory: a context node named {@code <family>_gate} whose formula is {@code Sub(oX)} or
+	 * {@code not(Sub(oX))} (what the exporter writes).
+	 */
+	public static Map<String, String> nativeGatesOf(MultiEntityBayesianNetwork mebn) {
+		Map<String, String> gates = new LinkedHashMap<String, String>();
+		for (unbbayes.prs.mebn.MFrag mfrag : mebn.getDomainMFragList()) {
+			for (unbbayes.prs.mebn.ContextNode c : mfrag.getContextNodeList()) {
+				if (!c.getName().endsWith("_gate")) {
+					continue;
+				}
+				java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\w+)\\(").matcher(c.toString().replace("not(", ""));
+				if (m.find()) {
+					gates.put(c.getName().substring(0, c.getName().length() - "_gate".length()), m.group(1));
+				}
+			}
+		}
+		return gates;
+	}
+
+	/**
+	 * For every family whose gate was written as a context node: each entity of the subclass's type for which the
+	 * subclass has no finding. For such an entity UnBBayes cannot prove the context and silently uses the gate-false row.
+	 */
+	static List<String> unobservedGates(MultiEntityBayesianNetwork mebn, Map<String, String> gates) {
+		List<String> warnings = new ArrayList<String>();
+		for (Map.Entry<String, String> e : gates.entrySet()) {
+			String sub = e.getValue();
+			ResidentNode node = mebn.getDomainResidentNode(sub);
+			for (ObjectEntityInstance instance : mebn.getObjectEntityContainer().getListEntityInstances()) {
+				if (!instance.getInstanceOf().getType().equals(node.getOrdinaryVariableList().get(0).getValueType())) {
+					continue;
+				}
+				boolean seen = false;
+				for (RandomVariableFinding f : node.getRandomVariableFindingList()) {
+					for (ObjectEntityInstance a : f.getArguments()) {
+						seen |= a.getName().equals(instance.getName());
+					}
+				}
+				if (!seen) {
+					warnings.add(sub + "(" + instance.getName() + ") is not observed: " + e.getKey() + "(" + instance.getName()
+							+ ") silently uses the gate-false row (gate_as: context_node)");
+				}
+			}
+		}
+		return warnings;
+	}
+
+	/**
+	 * Every relation (foreign key) of the MTheory and each entity of its source type for which the relation has no finding. UnBBayes reads such
+	 * a relation as UNKNOWN and sums over the entities it could point to; the learner has no such case (a key is never null in its data, #2118),
+	 * so the answer is the open-world one, not the learner's. The query still runs.
+	 */
+	static final int MAX_RELATION_WARNINGS = 10;
+
+	static List<String> missingRelations(MultiEntityBayesianNetwork mebn) {
+		List<String> warnings = new ArrayList<String>();
+		int missing = 0;
+		List<ResidentNode> relations = new ArrayList<ResidentNode>();
+		for (unbbayes.prs.mebn.MFrag m : mebn.getDomainMFragList()) {
+			for (ResidentNode r : m.getResidentNodeList()) {
+				if (r.getTypeOfStates() == unbbayes.prs.mebn.IResidentNode.OBJECT_ENTITY) {
+					relations.add(r);
+				}
+			}
+		}
+		for (ResidentNode node : relations) {
+			for (ObjectEntityInstance instance : mebn.getObjectEntityContainer().getListEntityInstances()) {
+				if (!instance.getInstanceOf().getType().equals(node.getOrdinaryVariableList().get(0).getValueType())) {
+					continue;
+				}
+				boolean seen = false;
+				for (RandomVariableFinding f : node.getRandomVariableFindingList()) {
+					for (ObjectEntityInstance a : f.getArguments()) {
+						seen |= a.getName().equals(instance.getName());
+					}
+				}
+				if (!seen && ++missing <= MAX_RELATION_WARNINGS) {
+					warnings.add("the relation " + node.getName() + "(" + instance.getName() + ") has no finding: UnBBayes reads it as unknown "
+							+ "(it sums over every entity it could point to), not as 'none'; the learner's data has no null keys, so this answer is not "
+							+ "the learner's (#2118)");
+				}
+			}
+		}
+		if (missing > MAX_RELATION_WARNINGS) {
+			warnings.add("... and " + (missing - MAX_RELATION_WARNINGS) + " more relations with no finding (only the first " + MAX_RELATION_WARNINGS + " are listed)");
+		}
+		return warnings;
+	}
+}

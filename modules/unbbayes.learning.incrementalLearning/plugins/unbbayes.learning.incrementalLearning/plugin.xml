@@ -3,7 +3,8 @@
 <!-- This is a plugin descriptor for incremental learning module -->
 <plugin id="unbbayes.learning.incrementalLearning" version="1.2.6">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <!-- core 4.38.64 or later draws the .svg icons below (UnBBayesFrame and CoreCPFPluginManager load them with SvgIcons.fromUrl; #1806) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.38.64" match="greater-or-equal"/>
         <import plugin-id="unbbayes.learning"/>
     </requires>
    <runtime>
@@ -19,7 +20,7 @@
         <parameter id="name" value="Incremental Learning" />
         <parameter id="builder" value="unbbayes.learning.incrementalLearning.gui.extension.IncrementalLearningModule" />
 		<parameter id="description" value="Incremental Learning Module" />
-		<parameter id="icon" value="learning.png" />
+		<parameter id="icon" value="incremental-learning.svg" />
 		<parameter id="category" value="tool" />
     </extension>
 </plugin>

@@ -30,6 +30,7 @@ import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.Network;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.exception.InvalidParentException;
@@ -347,8 +348,53 @@ public class SENController {
 	 */
 	public void compilationFailed(Exception e) {
 		Debug.println(getClass(), "Error compiling network", e);
-		getErrorReporter().showError(resource.getString("statusError"), e.getMessage());
+		getErrorReporter().showError(resource.getString("statusError"),
+				compilationErrorMessage(e, singleEntityNetwork, getInferenceAlgorithm()));
 		screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+	}
+
+	/**
+	 * The text shown when compiling failed (issue #202). An algorithm that meets a node type it
+	 * does not support usually fails with a {@link ClassCastException} (or a null pointer), whose
+	 * own message ("class A cannot be cast to class B ...") means nothing to a user. When the
+	 * failure is one of those <em>and</em> the network holds node types that are not ordinary,
+	 * decision or utility nodes, this says in plain words that the selected algorithm cannot compile
+	 * this network and lists those types. In every other case (another exception, or a
+	 * ClassCastException or NullPointerException on a network of ordinary nodes, which is a real bug
+	 * and not the user's doing) the exception's own message is kept, or its {@code toString()} when
+	 * it has none.
+	 *
+	 * @param e         what the algorithm threw
+	 * @param network   the network that was being compiled; may be null
+	 * @param algorithm the algorithm that was run; may be null
+	 * @return the message, never null
+	 */
+	public static String compilationErrorMessage(Throwable e, Network network, IInferenceAlgorithm algorithm) {
+		String own = e == null ? null : e.getMessage();
+		String original = own != null && !own.trim().isEmpty() ? own : String.valueOf(e);
+		if (!(e instanceof ClassCastException || e instanceof NullPointerException)) {
+			return original;
+		}
+		java.util.TreeSet<String> odd = new java.util.TreeSet<String>();
+		if (network != null && network.getNodes() != null) {
+			for (Object node : network.getNodes()) {
+				if (!(node instanceof unbbayes.prs.bn.ProbabilisticNode
+						|| node instanceof unbbayes.prs.id.DecisionNode
+						|| node instanceof unbbayes.prs.id.UtilityNode)) {
+					odd.add(node.getClass().getSimpleName());
+				}
+			}
+		}
+		if (odd.isEmpty()) {
+			return original; // no unsupported node type found: do not blame the network
+		}
+		String name = algorithm == null ? "" : algorithm.getName();
+		StringBuilder ret = new StringBuilder(resource.getString("compileUnsupportedNodes"));
+		if (name != null && !name.isEmpty()) {
+			ret.append("\n").append(resource.getString("compileAlgorithm")).append(" ").append(name);
+		}
+		ret.append("\n").append(resource.getString("compileNodeTypes")).append(" ").append(String.join(", ", odd));
+		return ret.toString();
 	}
 
 	/**

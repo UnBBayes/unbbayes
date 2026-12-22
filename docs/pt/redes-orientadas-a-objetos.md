@@ -40,6 +40,13 @@ nó e suas mensagens. Descompacte-o também em `plugins/` e abra o UnBBayes em j
 `JAVA_OPTS="-Duser.language=ja" ./unbbayes.sh`. O resto do UnBBayes e a janela da MSBN continuam em inglês, e
 quatro textos da OOBN ainda não estão traduzidos ([#520](https://github.com/UnBBayes/unbbayes/issues/520)).
 
+### Encontre o plug-in
+
+Abra **Arquivo > Novo...** (*File > New...*): **OOBN** e **MSBN** têm seus próprios ícones, ao lado de **BN**, do núcleo. Desde a OOBN 1.4.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
+![Arquivo > Novo... com BN, MSBN e OOBN e seus ícones](../assets/tutorials/oobn-pt/light/00-menu.png#only-light)
+![Arquivo > Novo... com BN, MSBN e OOBN e seus ícones](../assets/tutorials/oobn-pt/dark/00-menu.png#only-dark)
+
 ## O modelo
 
 A pasta do plug-in tem o exemplo `examples/oobn/StarTrek/`
@@ -126,7 +133,7 @@ para ver as duas.
     ![A janela da MSBN: cinco seções listadas à esquerda, a primeira desenhada à direita](../assets/tutorials/oobn-pt/light/03-sections.png#only-light)
     ![A janela da MSBN: cinco seções listadas à esquerda, a primeira desenhada à direita](../assets/tutorials/oobn-pt/dark/03-sections.png#only-dark)
 
-2. Clique no terceiro botão acima da lista, **Compilar árvore de junção** (*Compile Bayesian Network*). O
+2. Clique no terceiro botão acima da lista, **Compilar rede bayesiana** (*Compile Bayesian Network*). O
    UnBBayes liga as seções numa árvore (a *hiperárvore*) e mostra uma seção, a *ativa*, compilada: sua árvore
    de evidências e seus nós com as probabilidades.
 
@@ -140,11 +147,11 @@ para ver as duas.
 
 Seus sensores contam duas naves inimigas na zona. É uma evidência para a seção Zone8.
 
-1. Na árvore de seções, clique em **Zone8(Zone8)**. O UnBBayes pergunta *Shift Attention?* (mudar a atenção
-   para esta seção?), em inglês ([#514](https://github.com/UnBBayes/unbbayes/issues/514)): clique em **Sim**.
+1. Na árvore de seções, clique em **Zone8(Zone8)**. O UnBBayes pergunta *Mudar a atenção para esta
+   seção?*: clique em **Sim**.
 
-    ![A pergunta "Shift Attention?" com os botões Cancelar, Não e Sim](../assets/tutorials/oobn-pt/light/05-shift.png#only-light)
-    ![A pergunta "Shift Attention?" com os botões Cancelar, Não e Sim](../assets/tutorials/oobn-pt/dark/05-shift.png#only-dark)
+    ![A pergunta "Mudar a atenção para esta seção?" com os botões Cancelar, Não e Sim](../assets/tutorials/oobn-pt/light/05-shift.png#only-light)
+    ![A pergunta "Mudar a atenção para esta seção?" com os botões Cancelar, Não e Sim](../assets/tutorials/oobn-pt/dark/05-shift.png#only-dark)
 
 2. Na árvore de evidências, em **Zone8_ZoneEShips**, clique duas vezes em **C2** e depois em **Propagar as
    evidências** (*Propagate evidence*). Agora a zona é provavelmente um sistema planetário.
@@ -177,14 +184,10 @@ ou romulana, muitas vezes uma *warbird*, e a chance de ela atacar você sobe de 
 
 ## Problemas conhecidos
 
-- [#514](https://github.com/UnBBayes/unbbayes/issues/514): *Shift Attention?* aparece em inglês em qualquer
-  idioma.
 - [#518](https://github.com/UnBBayes/unbbayes/issues/518): textos errados na interface em inglês (*left click*,
   *editting*).
 - [#520](https://github.com/UnBBayes/unbbayes/issues/520): faltam quatro textos na tradução para o japonês.
 - [#522](https://github.com/UnBBayes/unbbayes/issues/522): a ordem das seções muda entre execuções.
-- [#538](https://github.com/UnBBayes/unbbayes/issues/538): no tema escuro, os nomes dos nós nos desenhos da OOBN
-  não são legíveis.
 
 ## Próximos passos
 

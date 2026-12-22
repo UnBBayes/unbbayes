@@ -148,7 +148,7 @@ DOC) and the release binaries are still on SourceForge, so those links were kept
 | Page | What changed |
 |---|---|
 | [Home](home.md) | Feature list: what is in the core (BN, ID) and what comes from plug-ins (`modules/`, PR #144); HBN only as a deprecated core algorithm and third-party plug-ins. SourceForge macros replaced by links to the docs, GitHub and the install page. HML image over https. |
-| [License](license.md) | Link to `LICENSE.txt`; contributions through GitHub issues and pull requests (SourceForge discussion kept as the old forum). |
+| [License](license.md) | Link to `LICENSE.txt`; contributions through GitHub issues and pull requests (questions in GitHub Discussions; the SourceForge discussion kept as a read-only archive). |
 | [Using UnBBayes as API](using-unbbayes-as-api.md) | Building from source with git and Maven (`assembly:single`, `install`) instead of SVN. Release versions labelled as such. Plug-in code as `modules/` paths, test methods by name instead of line anchors. "JUnit4" tests are JUnit 3 style. DneIO links to the file-format reference. Java 11 Javadoc and Eclipse links replaced by an IDE-neutral sentence. Typo "Al". |
 | [Running UnBBayes in debug mode](running-unbbayes-in-debug-mode.md) | `unbbayes-<version>.jar` instead of 4.22.18; the launchers' flags; Log4j section (from `README.txt`); help through GitHub issues. |
 | [Building a plug-in with Eclipse](building-a-plug-in-with-eclipse.md) | Rewritten for git and Maven: clone, `mvn install` of the core, `lib/repository` instead of `install:install-file` (old commands kept in a collapsed note), `package assembly:single` instead of `assembly:assembly`, running `UnBBayesMainDelegator` with `mvn exec:java`, an IDE-neutral section. Eclipse screenshot removed. |

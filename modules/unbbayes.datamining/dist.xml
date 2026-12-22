@@ -26,6 +26,14 @@
         <include>README.txt</include>
       </includes>
     </fileSet>
+    <!-- the module's release notes next to its jar (#1619) -->
+    <fileSet>
+      <directory>./</directory>
+      <outputDirectory></outputDirectory>
+      <includes>
+        <include>RELEASE.txt</include>
+      </includes>
+    </fileSet>
     <fileSet>
       <directory>target/</directory>
       <outputDirectory></outputDirectory>
@@ -48,8 +56,8 @@
       <scope>runtime</scope>
       <includes>
       <!-- Only include UnBMiner-specific libs - do not include UnBBayes' dependency. Patterns are groupId:artifactId, not file names (#316) -->
-        <include>guess:plot</include>
-        <include>guess:miglayout15-swing</include>
+        <include>com.miglayout:miglayout-swing</include>
+        <include>com.miglayout:miglayout-core</include>
       </includes>
     </dependencySet>
   </dependencySets>

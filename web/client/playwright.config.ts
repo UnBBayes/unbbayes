@@ -33,7 +33,17 @@ export default defineConfig({
     viewport: { width: 1400, height: 860 },
     trace: 'off',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1400, height: 860 } } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1400, height: 860 } } },
+    // the paint check (#1880) also runs in the other two engines the editor's users have, where they are
+    // installed: the web CI sets UB_E2E_ENGINES=all; the release build and a local run use Chromium only
+    ...(process.env.UB_E2E_ENGINES === 'all'
+      ? [
+          { name: 'firefox', testMatch: '**/paint.e2e.ts', use: { ...devices['Desktop Firefox'], viewport: { width: 1400, height: 860 } } },
+          { name: 'webkit', testMatch: '**/paint.e2e.ts', use: { ...devices['Desktop Safari'], viewport: { width: 1400, height: 860 } } },
+        ]
+      : []),
+  ],
   webServer: {
     command: `java -jar ${jar()} --server.port=${port} --server.address=127.0.0.1 --unbbayes.web.limits.create-per-minute=1000`,
     url: `http://127.0.0.1:${port}/actuator/health`,

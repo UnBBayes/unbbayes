@@ -83,6 +83,8 @@ double-click **Object_MFrag**.
 and the region where the object is (**rgn = Location(obj)**). With PR-OWL 2 the OWL reasoner answers these
 questions from the ontology's classes and properties; there is no PowerLoom file to load.
 
+Next to **MTheory**, the PR-OWL 2 plug-in adds the **Property2Node** and **Imports** tabs, each with its icon. Since PR-OWL 2 text mode 1.1.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
+
 ## 3. Choose the PR-OWL 2 knowledge base
 
 The tool bar says **KB: Default**: the PowerLoom knowledge base of the MEBN tutorial, which knows nothing about

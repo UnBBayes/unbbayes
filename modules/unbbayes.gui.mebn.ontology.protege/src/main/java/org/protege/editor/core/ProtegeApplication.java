@@ -21,7 +21,6 @@ import org.protege.editor.core.editorkit.EditorKitManager;
 import org.protege.editor.core.editorkit.RecentEditorKitManager;
 import org.protege.editor.core.platform.OSUtils;
 import org.protege.editor.core.platform.PlatformArguments;
-import org.protege.editor.core.platform.apple.ProtegeAppleApplication;
 import org.protege.editor.core.plugin.PluginUtilities;
 import org.protege.editor.core.prefs.Preferences;
 import org.protege.editor.core.prefs.PreferencesManager;
@@ -110,9 +109,10 @@ public class ProtegeApplication implements BundleActivator {
     		displayPlatform();
     		initApplication();
 
-    		if (OSUtils.isOSX()){
-    			ProtegeAppleApplication.getInstance();
-    		}
+    		// No ProtegeAppleApplication here (#2179). It hooked Protege's About, Preferences and Quit into
+    		// the macOS application menu through com.apple.eawt, which Java 9 removed: on the JDKs UnBBayes
+    		// runs on it only logged "Could not initialize OS X specific settings". Protege runs inside
+    		// UnBBayes, which owns that menu.
 
     		ProtegeManager.getInstance().initialise(this);
     		startApplication();

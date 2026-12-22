@@ -3,7 +3,8 @@
 <!-- This is medical metaphor plugin (module plugin). -->
 <plugin id="unbbayes.metaphor" version="1.2.3">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <!-- 4.38.64: the first core that draws a plug-in's .svg icon (#1810) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.38.64" match="greater-or-equal"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">
@@ -20,7 +21,7 @@
         <parameter id="name" value="Medical Metaphor" />
         <parameter id="builder" value="unbbayes.metaphor.extension.MetaphorModule" />
 		<parameter id="description" value="Medical Metaphor Project" />
-		<parameter id="icon" value="open.png" />
+		<parameter id="icon" value="metaphor.svg" />
 		<parameter id="category" value="tool" />
     </extension>
 </plugin>

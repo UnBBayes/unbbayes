@@ -1,0 +1,4 @@
+# The CI job `image` fills this folder with a Maven repository (web/Dockerfile, #1606); never commit it.
+*
+!.gitignore
+!.keep

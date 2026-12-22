@@ -205,7 +205,7 @@ Stan, and its tools are dormant. MEBN shows the same pattern at a tenth of the s
 
 - **Markov logic**: grounding did not scale. Alchemy spent more than 96% of its time grounding;
   Tuffy cut a 7-hour grounding to under 2 minutes by moving it into a database
-  ([Niu et al., VLDB 2011](https://hazy.cs.wisc.edu/hazy/papers/tuffy-vldb11.pdf)). The approach
+  ([Niu et al., VLDB 2011](https://arxiv.org/abs/1104.3216)). The approach
   reached production inside DeepDive, which became Lattice.io (bought by Apple in 2017), not as a
   general language.
 - **BLOG and Figaro**: JVM languages without gradient-based learning *(opinion)*; last releases in
@@ -469,7 +469,7 @@ OpenAlex's `cites:` filter. Semantic Scholar refused requests (HTTP 429), so it 
 - Milch, B., et al. (2007). BLOG: probabilistic models with unknown objects. In *Introduction to Statistical Relational Learning*, MIT Press.
 - Nafar, A., et al. (2025). Extracting probabilistic knowledge from large language models for Bayesian network parameterization. [arXiv 2505.15918](https://arxiv.org/abs/2505.15918)
 - Natarajan, S., Khot, T., Kersting, K., Gutmann, B., Shavlik, J. (2012). Gradient-based boosting for statistical relational learning: the relational dependency network case. *Machine Learning* 86.
-- Niu, F., Ré, C., Doan, A., Shavlik, J. (2011). Tuffy: scaling up statistical inference in Markov logic networks using an RDBMS. *VLDB.* [PDF](https://hazy.cs.wisc.edu/hazy/papers/tuffy-vldb11.pdf)
+- Niu, F., Ré, C., Doan, A., Shavlik, J. (2011). Tuffy: scaling up statistical inference in Markov logic networks using an RDBMS. *VLDB.* [arXiv:1104.3216](https://arxiv.org/abs/1104.3216)
 - Park, C. Y. (2017). *MEBN Learning for Predictive Situation Awareness.* PhD dissertation, George Mason University. [handle](https://hdl.handle.net/1920/11328)
 - Park, C. Y., Laskey, K. B. (2018). Human-aided MEBN learning from relational data. [arXiv 1806.02421](https://arxiv.org/abs/1806.02421)
 - Park, C. Y., Laskey, K. B. (2019). MEBN-RM: a mapping between multi-entity Bayesian network and relational model. *Applied Sciences* 9(9):1743. [doi](https://doi.org/10.3390/app9091743)

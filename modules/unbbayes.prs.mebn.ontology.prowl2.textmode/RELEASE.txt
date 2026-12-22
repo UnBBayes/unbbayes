@@ -1,3 +1,24 @@
+UNBBAYES PLUGIN - PR-OWL 2 TEXTMODE VERSION 1.1.0
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Needs core 4.37.52 or later (the first with SVG icon support).
+Its editor tab icons need MEBN 1.21.0 or later (#1805); with an older MEBN the two tabs show no icon. The release that ships it raises its MEBN import to 1.21.0.
+
+FEATURE LIST
+Number	Request ID	Summary
+1	1805		The property icons and the Property2Node and Imports tab icons are SVG icons that follow the light and dark themes; the Imports tab had no icon of its own before.
+
+BUG LIST
+Number	Request ID	Summary
+2	2179		Opening a file logged two warnings that were not errors: Protege 3's "Look and feel not found: ...PlasticLookAndFeel" (the plug-in keeps UnBBayes's look and feel on purpose) and, at ERROR, "There is no undo for resetNonPROWLClassExtractor()" and "resetCache()" (both reset caches that refill on demand). Neither is logged now.
+3	2112		Opening a file logged "java.lang.NoClassDefFoundError: com/toedter/calendar/JDateChooser" twice: Protege 3's plug-in scan checks the date widgets that protege-owl-3.2.jar declares, which need JCalendar, which is not shipped. UnBBayes never shows those Protege 3 widgets, so the two lines are no longer logged; other classes that fail to load still are.
+
+
+UNBBAYES PLUGIN - PR-OWL 2 TEXTMODE VERSION 1.0.4
+----------------------------
+Released with UnBBayes 4.49.0. No bug fixes or features: the version step came with the build change to the org.unbbayes Maven groupId and Central's POM metadata (#1474). JPF, the plug-in framework, now comes as org.unbbayes.thirdparty:jpf (#1475). This section was missing when 4.49.0 shipped (#2318).
+
+
 UNBBAYES PLUGIN - PR-OWL 2 TEXTMODE VERSION 1.0.3
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.

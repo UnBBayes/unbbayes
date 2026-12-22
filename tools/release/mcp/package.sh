@@ -34,7 +34,8 @@ OUT=${OUT:-"$ROOT/target/mcp-release"}
 # Charsets: the core reads UTF-8, ISO-8859-1 and windows-1252 (DneIO), all in java.base. Add a
 # module here only with the feature that needs it. jdk.httpserver (--http, #725) needs no entry:
 # HttpTransport imports com.sun.net.httpserver, so jdeps finds it.
-EXTRA_MODULES="jdk.localedata"
+# java.instrument: so a Java agent in JAVA_TOOL_OPTIONS (APM, corporate tools) can load in the bundled runtime (#1597)
+EXTRA_MODULES="jdk.localedata,java.instrument"
 
 die() {
 	echo "package.sh: $*" >&2
@@ -70,8 +71,10 @@ stage() {
 	cp "$TARGET/unbbayes-mcp.jar" "$1/"
 	cp -R "$TARGET/lib" "$1/lib"
 	# the core looks for plug-ins in lib/plugins next to the jar and warns on every start when the folder
-	# is missing; the server loads none, so it is left empty
+	# is missing; the server loads none. The folder holds a note, not nothing: an empty folder does not
+	# survive every zip tool (the .mcpb lost it, #1541)
 	mkdir -p "$1/lib/plugins"
+	cp "$HERE/plugins-README.txt" "$1/lib/plugins/README.txt"
 	cp "$MCP/extension/server/unbbayes-mcp" "$MCP/extension/server/unbbayes-mcp.cmd" "$1/"
 	chmod 755 "$1/unbbayes-mcp"
 	cp "$HERE/README.txt" "$1/README.txt"

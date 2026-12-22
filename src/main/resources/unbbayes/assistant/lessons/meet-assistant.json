@@ -9,8 +9,8 @@
   "pt": "O que o assistente faz na sua janela: mostrar evidências, explicar uma mudança, conferir a rede, ir passo a passo."
  },
  "tutorial": {
-  "en": "https://unbbayes.github.io/unbbayes/user-guide/assistant/",
-  "pt": "https://unbbayes.github.io/unbbayes/pt/assistente/"
+  "en": "https://unbbayes.org/unbbayes/user-guide/assistant/",
+  "pt": "https://unbbayes.org/unbbayes/pt/assistente/"
  },
  "start": "asia.net",
  "steps": [

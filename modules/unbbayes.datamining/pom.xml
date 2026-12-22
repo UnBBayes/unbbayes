@@ -7,7 +7,7 @@
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
 	<version>1.2.9-SNAPSHOT</version>
-	<url>https://unbbayes.github.io/unbbayes/</url>
+	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
 			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
@@ -22,64 +22,9 @@
 	<inceptionYear>2010</inceptionYear>
 	<mailingLists>
 		<mailingList>
-			<name> Announcements. All messages on this list are also sent to the
-				users list.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-announce
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-announce
-			</unsubscribe>
-			<post>unbbayes-announce@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-announce
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in developing
-				UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-developers
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-developers
-			</unsubscribe>
-			<post>unbbayes-developers@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-developers
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in translating
-				UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-translators
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-translators
-			</unsubscribe>
-			<post>unbbayes-translators@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-translators
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in discussing
-				about UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-users
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-users
-			</unsubscribe>
-			<post>unbbayes-users@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-users
-			</archive>
+			<name>GitHub Discussions (questions, ideas and announcements; replaces the SourceForge mailing lists)</name>
+			<post>https://github.com/UnBBayes/unbbayes/discussions</post>
+			<archive>https://github.com/UnBBayes/unbbayes/discussions</archive>
 		</mailingList>
 	</mailingLists>
 	<developers>
@@ -255,7 +200,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes.learning</artifactId>
-				<version>1.14.11-SNAPSHOT</version>
+				<version>1.15.0-SNAPSHOT</version>
 			</dependency>
 
 			<!-- The core's tests jar: TutorialPage, which DataMiningPageTest uses to read the tutorial pages (#443, #507) -->
@@ -267,27 +212,18 @@
 				<scope>test</scope>
 			</dependency>
 
-			<!-- PLOT-GRAPHICS -->
-			<!-- Used for plotting some graphics. -->
-			<dependency>
-				<groupId>guess</groupId>
-				<artifactId>plot</artifactId>
-				<!-- If you change the below version, -->
-				<!-- change library settings on plugin.xml too, because this is included into lib folder -->
-				<version>1.0</version>
-			</dependency>
-		
 			<!--
-				MiGLayout is the most versatile and flexible Swing and SWT Layout
-				Manager for Java, yet it is very easy to learn and use.
-				http://www.miglayout.com/
+				MiGLayout, the Swing layout manager of the batch evaluation tabs: BSD licence, from Maven Central (#1478).
+				5.3 is the last release built for Java 8 (5.x is class version 52); 11.x needs Java 11. It replaces
+				guess:miglayout15-swing:1.0, a copy of an older MiGLayout kept in lib/repository. If you change the version,
+				change the library paths in plugins/unbbayes.datamining/plugin.xml too: the jars go to the zip's lib folder.
+				The neural network's error chart used Ptolemy's PtPlot (guess:plot:1.0, not on Central); it is now
+				unbbayes.datamining.gui.neuralnetwork.ErrorChart.
 			-->
 			<dependency>
-				<groupId>guess</groupId>
-				<artifactId>miglayout15-swing</artifactId>
-				<!-- If you change the below version, -->
-				<!-- change library settings on plugin.xml too, because this is included into lib folder -->
-				<version>1.0</version>
+				<groupId>com.miglayout</groupId>
+				<artifactId>miglayout-swing</artifactId>
+				<version>5.3</version>
 			</dependency>
 
 			<!-- JUNIT -->
@@ -369,13 +305,5 @@
    			<url>scp://shell.sourceforge.net/home/groups/u/un/unbbayes/htdocs</url>
   		</site>
 	</distributionManagement>
-	<!-- Dependencies that are not in Maven Central are here (#148) -->
-	<repositories>
-		<repository>
-			<id>unbbayes.datamining-repo</id>
-			<name>Jars kept in this module</name>
-			<url>file://${project.basedir}/lib/repository</url>
-		</repository>
-	</repositories>
 	<description>UnBMiner, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
 </project>

@@ -1,0 +1,106 @@
+{
+  "name": "financial-like",
+  "tables": {
+    "district": {
+      "primary_key": [
+        "district_id"
+      ]
+    },
+    "account": {
+      "primary_key": [
+        "account_id"
+      ]
+    },
+    "client": {
+      "primary_key": [
+        "client_id"
+      ],
+      "columns": {
+        "birth_number": "id"
+      }
+    },
+    "disp": {
+      "primary_key": [
+        "disp_id"
+      ]
+    },
+    "card": {
+      "primary_key": [
+        "card_id"
+      ]
+    },
+    "loan": {
+      "primary_key": [
+        "loan_id"
+      ]
+    },
+    "order": {
+      "primary_key": [
+        "order_id"
+      ]
+    },
+    "trans": {
+      "primary_key": [
+        "trans_id"
+      ]
+    }
+  },
+  "foreign_keys": [
+    {
+      "table": "account",
+      "columns": [
+        "district_id"
+      ],
+      "references": "district"
+    },
+    {
+      "table": "client",
+      "columns": [
+        "district_id"
+      ],
+      "references": "district"
+    },
+    {
+      "table": "disp",
+      "columns": [
+        "client_id"
+      ],
+      "references": "client"
+    },
+    {
+      "table": "disp",
+      "columns": [
+        "account_id"
+      ],
+      "references": "account"
+    },
+    {
+      "table": "card",
+      "columns": [
+        "disp_id"
+      ],
+      "references": "disp"
+    },
+    {
+      "table": "loan",
+      "columns": [
+        "account_id"
+      ],
+      "references": "account"
+    },
+    {
+      "table": "order",
+      "columns": [
+        "account_id"
+      ],
+      "references": "account"
+    },
+    {
+      "table": "trans",
+      "columns": [
+        "account_id"
+      ],
+      "references": "account"
+    }
+  ]
+}

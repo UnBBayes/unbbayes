@@ -16,13 +16,18 @@ import unbbayes.actions.ActionRegistry;
 import unbbayes.web.network.NetworkService;
 
 /**
- * {@code GET /api/info}: this service's version and the core's it was built with (#973), and the
- * actions it offers, from the core's action layer.
+ * {@code GET /api/info}: this service's version, the commit it was built from (#1392) and the core's
+ * version (#973), the actions it offers, from the core's action layer, and the REST API versions it serves (#1463).
  */
 @RestController
 public class InfoController {
 
-	private final ActionRegistry actions = ActionRegistry.standard();
+	/**
+	 * The actions this server runs: the registry without the ones it refuses (file and undo actions,
+	 * {@link NetworkService#REFUSED}), so nothing here advertises an action the server answers with
+	 * not_allowed (#1463, ADR #1315 §2).
+	 */
+	private final ActionRegistry actions = WebActions.registry();
 	/** From META-INF/build-info.properties; missing when run from an IDE without a Maven build. */
 	private final BuildProperties build;
 	/** Whether deleting is allowed (#1261); null in tests that build the controller alone. */
@@ -30,11 +35,22 @@ public class InfoController {
 	/** The visit counter's address (#1398); empty, the default, means the editor counts nothing. */
 	private final String analytics;
 
+	/** Whether /api/v1 is served (#1463); off on the public instance until Web 1.2.0. */
+	private final boolean v1;
+
 	public InfoController(ObjectProvider<BuildProperties> build, ObjectProvider<NetworkService> networks,
-			@Value("${unbbayes.web.analytics.goatcounter:}") String analytics) {
+			@Value("${unbbayes.web.analytics.goatcounter:}") String analytics,
+			@Value("${unbbayes.web.api.v1.enabled:true}") boolean v1) {
+		this.v1 = v1;
 		this.build = build.getIfAvailable();
 		this.networks = networks.getIfAvailable();
 		this.analytics = analytics == null ? "" : analytics.trim();
+	}
+
+	/** The build's commit, or {@code unknown} when it is missing or not a plain sha-like token. */
+	private String commit() {
+		String commit = build == null ? null : build.get("commit");
+		return commit != null && commit.matches("[0-9A-Za-z._-]{1,40}") ? commit : "unknown";
 	}
 
 	@GetMapping("/api/info")
@@ -47,12 +63,21 @@ public class InfoController {
 		info.put("service", "unbbayes-web-server");
 		info.put("version", build == null ? null : build.getVersion());
 		info.put("coreVersion", build == null ? null : build.get("core.version"));
+		// the short git sha this was built from (#1392); "unknown" for a build without git
+		info.put("commit", commit());
 		info.put("actions", names);
+		// the REST API versions served here (ADR #1315 §1): ["v1"], or none where v1 is off
+		info.put("api", Map.of("versions", v1 ? List.of("v1") : List.of()));
 		info.put("staticBuffersOff", CoreSetup.buffersOff());
 		// the start page shows Delete only when the server allows it (#1261)
 		info.put("deleteAllowed", networks == null || networks.isDeleteAllowed());
 		// how long a deleted network can be restored (#1283)
 		info.put("deleteRetentionDays", networks == null ? 7 : networks.retentionDays());
+		// how many networks are stored and the most it keeps (#2154): a test run compares the count before and after
+		if (networks != null) {
+			info.put("networkCount", networks.networkCount());
+			info.put("networkLimit", networks.networkLimit());
+		}
 		// where the editor counts a visit, only on a deployment that set it (#1398); absent otherwise
 		if (!analytics.isEmpty()) {
 			info.put("analytics", analytics);

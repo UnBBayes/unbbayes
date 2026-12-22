@@ -111,10 +111,12 @@ public final class IncrementalLearningTutorial {
 		Shots.quit();
 	}
 
-	/** Keeps every column ({@code Ok}) and says the file is not compacted ({@code No}). */
+	/** Keeps every column ({@code OK}) and says the file is not compacted ({@code No}). */
 	private static void answerDataDialogs() throws Exception {
-		Dialogs.click(Dialogs.waitForDialog("Ok"), "Ok");
-		Dialogs.click(Dialogs.waitForDialog("No"), "No");
+		// by class and by each language's text: the windows read their texts from EN/PT bundles (#492)
+		// the compacted-file question comes before the variables since #1857
+		Dialogs.click(Dialogs.waitForDialogOfClass("CompactFileWindow"), "No", "N\u00e3o");
+		Dialogs.click(Dialogs.waitForDialogOfClass("ChooseVariablesWindow"), "OK");
 	}
 
 	/** Clicks the second toolbar button, Rebuild net structure and return to edit mode. */

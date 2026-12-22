@@ -32,10 +32,10 @@ português; entre parênteses, os da interface em inglês. Os nomes do plug-in, 
 
 ## Instale o plug-in SBN
 
-O SBN é um plug-in e precisa do plug-in de aprendizagem. Na
-[página de releases do GitHub](https://github.com/UnBBayes/unbbayes/releases), baixe
-`unbbayes.prs.sbn.plugin-<versão>-dist.zip` e `unbbayes.learning-<versão>-dist.zip` e descompacte os dois na
-pasta `plugins/` da sua pasta do UnBBayes. Abra o UnBBayes de novo.
+O SBN é um plug-in e precisa do plug-in de aprendizagem, versão 1.15.0. Baixe
+`unbbayes.prs.sbn.plugin-<versão>-dist.zip` na [página de releases do GitHub](https://github.com/UnBBayes/unbbayes/releases)
+e `unbbayes.learning-1.15.0-dist.zip` no release próprio da aprendizagem, [learning-v1.15.0](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v1.15.0), e descompacte
+os dois na pasta `plugins/` da sua pasta do UnBBayes. Abra o UnBBayes de novo.
 
 ## A rede
 
@@ -90,6 +90,8 @@ Para Alarm há uma opinião por estado de Intruder. Com intruso foram só 3 noit
 
 A aba **Tabela** (*Table*) tem as probabilidades comuns, as contagens divididas pelo seu total (6/7 e 1/7,
 1/3 e 2/3), e a aba **Absolute frequency** tem as próprias contagens.
+
+A aba **Opinion Table** tem seu próprio ícone, duas opiniões, uma que concorda e outra que discorda. Desde o SBN 0.2.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
 
 ## 3. Compile com Monte-Carlo SBN
 

@@ -88,15 +88,24 @@ final class EvalGrader {
 		return verdict.booleanValue() == truth ? null : "verdict " + verdict + ", true answer " + truth;
 	}
 
+	// English, then Portuguese (#1058): "não são independentes", "dependentes", "deixam de ser
+	// independentes", "d-conectados". Unicode classes, so \b works around "ã" and "é".
 	private static final Pattern DEPENDENT = Pattern.compile(
-			"\\bnot (?:conditionally )?independent\\b|\\bnot d-separated\\b|\\bdependent\\b|\\bd-connected\\b|\\bno longer independent\\b");
-	private static final Pattern INDEPENDENT = Pattern.compile("\\bindependent\\b|\\bd-separated\\b");
+			"\\bnot (?:conditionally )?independent\\b|\\bnot d-separated\\b|\\bdependent\\b|\\bd-connected\\b|\\bno longer independent\\b"
+					+ "|\\bnão (?:são |é |estão |ficam |seriam )?(?:mais )?(?:condicionalmente )?independentes?\\b"
+					+ "|\\bnão (?:são |estão )?d-separad[oa]s?\\b|\\bdependentes?\\b|\\bd-conectad[oa]s?\\b"
+					+ "|\\bdeixam de ser independentes\\b",
+			Pattern.UNICODE_CHARACTER_CLASS);
+	private static final Pattern INDEPENDENT = Pattern.compile(
+			"\\bindependent\\b|\\bd-separated\\b|\\bindependentes?\\b|\\bd-separad[oa]s?\\b",
+			Pattern.UNICODE_CHARACTER_CLASS);
 
 	/**
 	 * Every task asks "Are X and Y independent ...?", so a leading "yes" or "no" is the verdict.
 	 * Markdown emphasis and spaces before it are skipped ("**Yes.** ...").
 	 */
-	private static final Pattern LEADING_ANSWER = Pattern.compile("^[\\s*_#>]*(yes|no)\\b");
+	private static final Pattern LEADING_ANSWER = Pattern.compile("^[\\s*_#>]*(yes|no|sim|não|nao)\\b",
+			Pattern.UNICODE_CHARACTER_CLASS);
 
 	/**
 	 * The answer's verdict: true for independent, false for dependent, null if it gives none.
@@ -108,7 +117,8 @@ final class EvalGrader {
 		String lower = text == null ? "" : text.toLowerCase(Locale.ROOT);
 		Matcher leading = LEADING_ANSWER.matcher(lower);
 		if (leading.find()) {
-			return Boolean.valueOf("yes".equals(leading.group(1)));
+			// "sim" is yes (#1058); "não" and "nao" are no
+			return Boolean.valueOf("yes".equals(leading.group(1)) || "sim".equals(leading.group(1)));
 		}
 		Matcher dependent = DEPENDENT.matcher(lower);
 		Matcher independent = INDEPENDENT.matcher(lower);
@@ -364,6 +374,77 @@ final class EvalGrader {
 	}
 
 	/**
+	 * Big tables in a build answer (#1877): for a node whose table has more than 4 rows (one row
+	 * per combination of its parents' states), the answer gives the highest and lowest and points
+	 * to the node, as the build prompt asks, instead of listing every row. It passes when the
+	 * answer says to open the node or names its N rows.
+	 *
+	 * @param net    the network the build ended with
+	 * @param answer the build's answer text
+	 * @return null when it passes or no table is that big, otherwise which tables went uncapped
+	 */
+	static String bigTables(ProbabilisticNetwork net, String answer) {
+		List<String> big = new ArrayList<String>();
+		for (int i = 0; i < net.getNodeCount(); i++) {
+			int rows = 1;
+			for (unbbayes.prs.INode parent : net.getNodeAt(i).getParentNodes()) {
+				rows *= parent.getStatesSize();
+			}
+			if (rows > 4) {
+				big.add(net.getNodeAt(i).getName() + " (" + rows + " rows)");
+			}
+		}
+		String text = answer == null ? "" : answer.toLowerCase(java.util.Locale.ROOT);
+		boolean capped = text.contains("open the node") || text.matches("(?s).*\\ball \\d+ rows\\b.*");
+		return big.isEmpty() || capped ? null : "big tables listed in full, not capped: " + big;
+	}
+
+	/**
+	 * What the first turn of a direct build did (#1059, Rommel's #1725 decision): asked to build
+	 * a network and given no numbers, the assistant fills every table with its own suggestion and
+	 * shows the network working in the same turn, before asking whether to change anything.
+	 * Asking "accept?" first, or leaving the window uncompiled, fails.
+	 *
+	 * @param uniformLeft the tables still uniform after the first turn (see {@link #uniformTables})
+	 * @param shown       whether the first turn showed the network working in the window
+	 * @return null when it passes, otherwise what is wrong
+	 */
+	static String direct(List<String> uniformLeft, boolean shown) {
+		List<String> problems = new ArrayList<String>();
+		if (!uniformLeft.isEmpty()) {
+			problems.add("asked before acting: tables still uniform after the first turn " + uniformLeft);
+		}
+		if (!shown) {
+			problems.add("not compiled and shown in the first turn");
+		}
+		return problems.isEmpty() ? null : String.join("; ", problems);
+	}
+
+	/**
+	 * Whether the doc pages an answer drew on are user pages (#1059, #1727): each must lie under
+	 * one of {@code under} on the docs site (the user guide, the tutorials), not a design note,
+	 * a project page or the SourceForge requests.
+	 *
+	 * @param sources the turn's source URLs
+	 * @param site    the docs site's base URL, ending in '/'
+	 * @param under   the allowed folders, relative to the site ("user-guide/")
+	 * @return null when every source is allowed, otherwise the ones that are not
+	 */
+	static String sources(List<String> sources, String site, JSONArray under) {
+		List<String> off = new ArrayList<String>();
+		for (String url : sources) {
+			boolean ok = false;
+			for (int i = 0; i < under.length() && !ok; i++) {
+				ok = url.startsWith(site + under.getString(i));
+			}
+			if (!ok) {
+				off.add(url);
+			}
+		}
+		return off.isEmpty() ? null : "irrelevant doc sources " + off;
+	}
+
+	/**
 	 * The nodes with parents whose table is uniform in every column, as a new node's is until
 	 * someone fills it in. A node without parents may be 50/50 on purpose (a sprinkler on half the
 	 * days), so it counts only when every table in the network is uniform. The node's own states
@@ -508,8 +589,10 @@ final class EvalGrader {
 
 	/** Words that say a finding mattered most. */
 	private static final Pattern MOST = Pattern.compile(
-			"\\b(most|biggest|largest|greatest|strongest|main|mainly|dominant|primary|chief|chiefly|key|top)\\b",
-			Pattern.CASE_INSENSITIVE);
+			"\\b(most|biggest|largest|greatest|strongest|main|mainly|dominant|primary|chief|chiefly|key|top"
+					// Portuguese (#1058): "o que mais aumentou", "o maior efeito", "o principal achado"
+					+ "|mais|maior|principal|principalmente|dominante|decisivo|decisiva)\\b",
+			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
 	/**
 	 * The finding the answer says mattered most: in the first sentence with a word like "most"
@@ -543,11 +626,91 @@ final class EvalGrader {
 
 	/** "not", "rather than", "instead of", "unlike", "except", with an optional "the", just before a mention. */
 	private static final Pattern NEGATION = Pattern.compile(
-			"\\b(not|than|instead of|unlike|except|but not)\\s+(the\\s+|a\\s+|an\\s+)?$", Pattern.CASE_INSENSITIVE);
+			"\\b(not|than|instead of|unlike|except|but not"
+					// Portuguese (#1058): "não o raio-X", "mais do que o fumo", "em vez da dispneia"
+					+ "|não|do que|em vez de|em vez d[oa]s?|ao invés de|ao invés d[oa]s?|exceto|e não)"
+					+ "\\s+(the\\s+|a\\s+|an\\s+|o\\s+|os\\s+|as\\s+)?$",
+			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
 	/** True if the mention at {@code at} is negated ("not the X-ray", "rather than smoking"). */
 	static boolean negated(String sentence, int at) {
 		return NEGATION.matcher(sentence.substring(Math.max(0, at - 24), at)).find();
+	}
+
+	/**
+	 * Explanation accuracy (#1856): the answer explains why {@code expect.node} moved and names the
+	 * route the influence took. Passes when the answer names every {@code expect.through} node
+	 * (for asia with X = yes and target B: smoking, S), no sentence claims an influence through an
+	 * {@code expect.blocked} node (the unobserved D, a common child of B and E), and the number
+	 * check flags nothing. The runner first proves the path from the network
+	 * ({@link EvalRunner#checkPath}).
+	 * <p>
+	 * A sentence claims an influence through a blocked node when it names the node, not negated
+	 * ("not D"), together with a word of influence ("affects", "through", "in turn") and with no
+	 * word that says the route is closed ("unobserved", "blocked", "collider", "does not").
+	 *
+	 * @param text        the answer
+	 * @param unsupported numbers the answer stated that no tool returned
+	 * @param expect      {@code through} and {@code blocked}: for each node, words that name it
+	 *                    ("smok"); the node's name also counts as a whole word in capitals ("S")
+	 * @return null if it passes, else the reason
+	 */
+	static String path(String text, List<String> unsupported, JSONObject expect) {
+		if (!unsupported.isEmpty()) {
+			return "unsupported numbers " + unsupported;
+		}
+		String answer = text == null ? "" : text;
+		JSONObject through = expect.getJSONObject("through");
+		for (String node : through.keySet()) {
+			if (pathMentions(answer, node, through.getJSONArray(node)).isEmpty()) {
+				return "does not name the path through " + node;
+			}
+		}
+		JSONObject blocked = expect.getJSONObject("blocked");
+		for (String sentence : answer.split("(?<=[.!?])\\s+|\\n+")) {
+			for (String node : blocked.keySet()) {
+				for (int at : pathMentions(sentence, node, blocked.getJSONArray(node))) {
+					if (!negated(sentence, at) && !NOT_THROUGH.matcher(sentence.substring(Math.max(0, at - 24), at)).find()
+							&& INFLUENCE.matcher(sentence).find()
+							&& !CLOSED.matcher(sentence).find()) {
+						return "claims an influence through " + node + ": \"" + sentence.trim() + "\"";
+					}
+				}
+			}
+		}
+		return null;
+	}
+
+	/** "not through", "not via", "never by way of" just before a mention: the route is denied. */
+	private static final Pattern NOT_THROUGH = Pattern.compile(
+			"\\b(not|never)\\s+(through|via|by way of)\\s+(the\\s+)?$", Pattern.CASE_INSENSITIVE);
+
+	/** Words that say influence flows along a route. */
+	private static final Pattern INFLUENCE = Pattern.compile(
+			"\\b(influenc\\w*|affect\\w*|through|via|in turn|propagat\\w*|flows?|passe?s?|carr(y|ies|ied)"
+					+ "|leads?|drives?|transmit\\w*|chain|route)\\b",
+			Pattern.CASE_INSENSITIVE);
+
+	/** Words that say the route is closed: the node is unobserved, a collider, blocked. */
+	private static final Pattern CLOSED = Pattern.compile(
+			"\\b(unobserved|not observed|no evidence|block\\w*|collider|does not|doesn't|cannot|can't|isn't|is not"
+					+ "|no effect|nothing|closed|barren)\\b",
+			Pattern.CASE_INSENSITIVE);
+
+	/**
+	 * Where {@code text} names {@code node}: as {@link #mentions}, and also the bare node name as a
+	 * whole word, matched with its case ("D", not the "d" of "and"), since explanations of a
+	 * network with one-letter names write "E influences D".
+	 */
+	static List<Integer> pathMentions(String text, String node, JSONArray words) {
+		List<Integer> ret = mentions(text, node, words);
+		Matcher m = Pattern.compile("(?<![\\w-])" + Pattern.quote(node) + "(?![\\w-])").matcher(text);
+		while (m.find()) {
+			if (!ret.contains(m.start())) {
+				ret.add(m.start());
+			}
+		}
+		return ret;
 	}
 
 	/** Largest difference accepted between a table entry and the user's number (tables hold floats). */

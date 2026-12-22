@@ -3,7 +3,10 @@
 
     tools/ci/surefire-counts.py count <dir> [--part <shard>]   TSV: module, tests, failures, errors, skipped
     tools/ci/surefire-counts.py merge <file>...      the sum of such TSVs, and a total row
-    tools/ci/surefire-counts.py verify <dir>         every shard's artifact folder is there and says success
+    tools/ci/surefire-counts.py latest <dir>         keep each shard's newest attempt: surefire-counts-<shard>-a<N> -> surefire-counts-<shard>
+    tools/ci/surefire-counts.py verify <dir> [shard,...]   every named shard's (default: every shard's) folder is
+                                                       there and says success
+    tools/ci/surefire-counts.py compare <a> <b>      exit 1 unless two TSVs hold the same counts per module (Mac pilot, #1533)
 
 The sharded `modules` job writes one TSV per shard; the aggregator job merges them into the job summary,
 so the number of tests a run executed can be compared with the one-job run it replaced (1037 tests in 31
@@ -11,6 +14,8 @@ modules on main, 2026-12-12). A module reported by two shards is a mistake and f
 modules-shard.py splits it by test class: then each of its shards counts with `--part <shard>`, which
 writes the module as `<module>#<shard>`, and the total still counts it as one module.
 """
+import re
+import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -53,6 +58,78 @@ def merge(files):
     return merged
 
 
+def compare(a_file, b_file):
+    """Differences between two count TSVs: a module in only one, or any of its four numbers unequal."""
+    a, b = merge([a_file]), merge([b_file])
+    problems = []
+    for module in sorted(set(a) | set(b)):
+        if module not in a:
+            problems.append('%s only in %s' % (module, b_file))
+        elif module not in b:
+            problems.append('%s only in %s' % (module, a_file))
+        elif a[module] != b[module]:
+            problems.append('%s: tests/failures/errors/skipped %s vs %s' % (module, a[module], b[module]))
+    return problems
+
+
+def collect(root):
+    """The count TSVs under root, found recursively (#1703), and an error if there are none.
+
+    download-artifact puts each artifact in its own folder when several match the pattern, but a single
+    matching artifact (one modules shard) straight into the folder itself, so a `root/*/` glob finds nothing.
+    """
+    found = sorted(str(p) for p in Path(root).rglob('surefire-counts.tsv'))
+    if not found:
+        raise SystemExit('no surefire-counts.tsv under %s: no shard uploaded its counts' % root)
+    return found
+
+
+def adopt_single(root, shards):
+    """With one shard selected, download-artifact leaves its files loose in root (#1703): move them into the
+    `surefire-counts-<shard>` folder the other commands expect. Does nothing when root has no loose files or does not exist."""
+    if not Path(root).is_dir():
+        return  # nothing was downloaded: `merge-dir` reports that clearly (#1704)
+    loose = [e for e in Path(root).iterdir() if e.is_file()]
+    if not loose:
+        return
+    if len(shards) != 1:
+        raise SystemExit('files directly under %s but %d shards were selected' % (root, len(shards)))
+    target = Path(root) / ('surefire-counts-%s' % shards[0])
+    target.mkdir(exist_ok=True)
+    for entry in loose:
+        entry.rename(target / entry.name)
+
+
+def latest(root):
+    """Keep the newest attempt of each shard (#1604): `surefire-counts-<shard>-a<N>` folders become
+    `surefire-counts-<shard>`, the highest N winning and the older attempts removed.
+
+    A shard that is re-run alone (`gh run rerun --failed`) uploads its counts again under the next attempt's
+    name (an artifact of the same name could not be uploaded twice), while the shards that passed keep their
+    first attempt's. Taking the highest attempt per shard gives the state of the run as it stands now. A folder
+    without the `-a<N>` suffix (an older naming) is left alone; one that clashes with a kept shard is replaced.
+    Returns the shard -> attempt chosen.
+    """
+    pattern = re.compile(r'^surefire-counts-(?P<shard>.+)-a(?P<attempt>\d+)$')
+    attempts = {}
+    for entry in sorted(Path(root).iterdir()):
+        match = pattern.match(entry.name)
+        if entry.is_dir() and match:
+            attempts.setdefault(match.group('shard'), []).append((int(match.group('attempt')), entry))
+    chosen = {}
+    for shard_name, found in attempts.items():
+        found.sort(key=lambda item: item[0])
+        number, newest = found[-1]
+        for _, older in found[:-1]:
+            shutil.rmtree(older)
+        target = Path(root) / ('surefire-counts-%s' % shard_name)
+        if target.exists():
+            shutil.rmtree(target)
+        newest.rename(target)
+        chosen[shard_name] = number
+    return chosen
+
+
 def verify(root, shards):
     """Problems with the shard artifacts under root: a shard missing, or one whose status is not success.
 
@@ -91,11 +168,27 @@ def main(argv):
         print(tsv(count(argv[2])))
     elif len(argv) == 5 and argv[1] == 'count' and argv[3] == '--part':
         print(tsv(count(argv[2], argv[4])))
+    elif len(argv) == 3 and argv[1] == 'merge-dir':
+        print(tsv(merge(collect(argv[2])), total_row=True))
+    elif len(argv) == 4 and argv[1] == 'adopt-single':
+        adopt_single(argv[2], [name for name in argv[3].split(',') if name])
     elif len(argv) >= 3 and argv[1] == 'merge':
         print(tsv(merge(argv[2:]), total_row=True))
-    elif len(argv) == 3 and argv[1] == 'verify':
-        shards = [line for line in subprocess.check_output(
-            [sys.executable, str(Path(__file__).with_name('modules-shard.py')), '--shards'], text=True).split() if line]
+    elif len(argv) == 4 and argv[1] == 'compare':
+        problems = compare(argv[2], argv[3])
+        for problem in problems:
+            print('DIFFERENT: ' + problem)
+        print('equal' if not problems else '%d module(s) differ' % len(problems))
+        raise SystemExit(1 if problems else 0)
+    elif len(argv) == 3 and argv[1] == 'latest':
+        for name, number in sorted(latest(argv[2]).items()):
+            print('shard %s: attempt %d' % (name, number))
+    elif len(argv) in (3, 4) and argv[1] == 'verify':
+        # the shards the run was told to start (select): a shard that was skipped has nothing to report
+        shards = [name for name in (argv[3].split(',') if len(argv) == 4 else []) if name]
+        if not shards:
+            shards = [line for line in subprocess.check_output(
+                [sys.executable, str(Path(__file__).with_name('modules-shard.py')), '--shards'], text=True).split() if line]
         problems = verify(argv[2], shards)
         for problem in problems:
             print('::error::' + problem)

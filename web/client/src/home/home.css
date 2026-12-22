@@ -211,6 +211,11 @@
   color: var(--ub-muted);
 }
 
+.home-privacy {
+  margin-top: 2rem;
+  font-size: 0.85em;
+}
+
 .home-networks {
   margin: 0;
   padding: 0;

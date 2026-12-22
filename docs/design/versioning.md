@@ -113,6 +113,21 @@ contract (§1):
     of `RELEASE.txt` and its pom at the SVN import) is retired, since every plug-in has a base by now.
   - `RELEASE.txt` keeps its FEATURE LIST and BUG LIST, numbered per release instead of as running
     totals.
+  - **Every version that ships gets a section** (the Uber TL's ruling, 2026-12-17, #2318). Any version of a
+    module that a release publishes in a ZIP has a `RELEASE.txt` section, even one that only says "released with
+    UnBBayes 4.49.0, no bug fixes or features". v4.49.0 shipped 17 module versions without one.
+    - The pre-tag check is `python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes`
+      (#2319). It fails when a module's `versions.txt` version, or a version that a published final release
+      shipped (its `<artifactId>-<version>-dist.zip`, or the core's ZIP), has no section.
+    - **Baseline: v4.49.0** (the Uber TL's ruling on #2319). Every version shipped in v4.49.0 or in a release
+      published after it must have a section; older releases aren't checked (their gaps are #2321). The check
+      reads the published final releases with `gh`, from v4.49.0's publish time on; `--since all` counts every
+      release.
+    - It runs in the Build workflow on `release/**` branches, release tags and pull requests into a `release/**`
+      branch (#2360), so a pull request that drops a section fails before it merges, a release branch is red
+      while it fails, and the TL's pre-tag GO needs it green. It isn't run on `main` or on other pull requests, where
+      `versions.txt` may name the next patch, which has no section until its release.
+    - A frozen section (above) is never renamed to fix this: the missing version gets a new section of its own.
 - **The JPF descriptor follows.** The core's plug-in descriptor (`unbbayes.util.extension.core`) takes
   the Maven version from that release on. Today it's set by hand, and plug-ins import versions from
   4.11.4 to 4.22.19.
@@ -201,8 +216,8 @@ If Rommel rejects trigger 2, only edit 7's id rename is skipped, and `core-java-
 
 Shou is the principal maintainer of core and most plug-ins: MEBN, PR-OWL 1 and 2, SBN, learning,
 sampling, LPE, NoisyMax, MEDG and datamining. That's from the SVN history since 2019, where he made
-most human commits in each of them. His current work is PR-OWL 2 text mode and the Spring Boot server
-(`unbbayes.server.springframework.boot`, which this repo doesn't touch). Decisions that change
+most human commits in each of them. His current work is PR-OWL 2 text mode. (The early Spring Boot server,
+`unbbayes.server.springframework.boot`, was retired in 4.50.0, #1564; REST API v1 replaces it.) Decisions that change
 contracts in his areas need his agreement, as `core-5.0` said.
 
 **His agreement is given.** Rommel recorded it on 2026-12-12, after talking with him. It covers the
@@ -266,11 +281,16 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
     2. **Modules.** Each carried module cuts its release branch from the core tag, pins that core,
        and ships its own tag, GitHub release (notes and jar), and kit, with its reviewer's
        sign-off. Their GitHub releases must not deploy the docs: the docs at those tags already
-       describe 4.49.0. `docs.yml` skips the tags of bundled modules (`learning-v*`, `plugins-v*`,
-       `assistant-v*`; #1506, merged in #1507), so their docs go live in step 3. Each GitHub release still mints its own Zenodo DOI.
+       describe 4.49.0. `docs.yml` deploys only a docs release (`docs-v*`) or a core `v*` release with no docs release of its version or newer
+       (#1859, building on #1506/#1507), so the carried modules' releases, like every other component's, only build and check, and their docs go live in step 3. Each GitHub release still mints its own Zenodo DOI.
     3. **Core release.** The desktop bundle is built only from released core and released
        modules, so the enforcer passes. Then the GitHub release for `v4.49.0` is created with the
        bundle attached. That publication deploys the docs from the tag, and the news follows.
+       The `v4.49.0` tag was cut at step 1, before the 4.49.0 pages and the carried releases' docs existed, and tags
+       cannot move; so its own deploy would show older docs. Step 3 therefore also publishes a **docs release**:
+       tag `docs-v4.49.0` on a reviewed commit of `release/4.49.0` with those pages, a GitHub release with
+       `--latest=false`, after the core's release, so the live docs are the ones of that commit
+       (`docs/developer/docs-on-release.md`).
 
     Core 4.49.0 counts as **released** only at step 3, when its GitHub release is published. Between
     steps 1 and 3 it stays active in the portfolio ("library tagged; final waits on its bundled

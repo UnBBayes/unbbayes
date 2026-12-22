@@ -127,7 +127,7 @@ public class ClassPanel extends JPanel {
 		this.add(this.getNamePanel(), BorderLayout.NORTH);
 		
 		// initialize the label and text field for name
-		this.getNamePanel().add(new JLabel("Entity Name: "), BorderLayout.WEST);
+		this.getNamePanel().add(new JLabel(unbbayes.gui.prm.resources.Texts.get("entityName")), BorderLayout.WEST);
 		this.setNameTextField(new JTextField(this.getPrmClass().getName(), 50));
 		this.getNamePanel().add(this.getNameTextField(), BorderLayout.CENTER);
 		
@@ -149,25 +149,25 @@ public class ClassPanel extends JPanel {
 		this.getAttributePanel().add(attributeList, BorderLayout.CENTER);
 		
 		// Toolbar to edit list of attributes
-		this.setAttributeEditionToolbar(new JToolBar("Attributes"));
+		this.setAttributeEditionToolbar(new JToolBar(unbbayes.gui.prm.resources.Texts.get("attributes")));
 		this.getAttributePanel().add(this.getAttributeEditionToolbar(), BorderLayout.NORTH);
 		
 		// add and remove attributes buttons
 		this.setAddAttributeButton(new JButton(this.getIconController().getNewIcon()));
 		this.setRemoveAttributeButton(new JButton(this.getIconController().getDeleteClassIcon()));
-		this.getAddAttributeButton().setToolTipText("Add attribute");
-		this.getRemoveAttributeButton().setToolTipText("Remove attribute");
+		this.getAddAttributeButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("addAttribute"));
+		this.getRemoveAttributeButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("removeAttribute"));
 		this.getAttributeEditionToolbar().add(this.getAddAttributeButton());
 		this.getAttributeEditionToolbar().add(this.getRemoveAttributeButton());
 		
 		// button to edit attribute
 		this.setEditAttributeButton(new JButton(this.getIconController().getEdit()));
-		this.getEditAttributeButton().setToolTipText("Edit attribute");
+		this.getEditAttributeButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("editAttribute"));
 		this.getAttributeEditionToolbar().add(this.getEditAttributeButton());
 		
 		// button for key edition
 		this.setEditKeysButton(new JButton(this.getIconController().getEdgeIcon()));
-		this.getEditKeysButton().setToolTipText("Edit keys and references");
+		this.getEditKeysButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("editKeys"));
 		this.getAttributeEditionToolbar().add(this.getEditKeysButton());
 		
 		// commit/cancel panel
@@ -175,10 +175,10 @@ public class ClassPanel extends JPanel {
 		this.add(this.getCommitCancelPanel(), BorderLayout.SOUTH);
 		
 		// commit/cancel buttons
-		this.setCommitButton(new JButton("Commit"));
-		this.setCancelButton(new JButton("Cancel"));
-		this.getCommitButton().setToolTipText("Commit changes");
-		this.getCancelButton().setToolTipText("Cancel changes");
+		this.setCommitButton(new JButton(unbbayes.gui.prm.resources.Texts.get("commit")));
+		this.setCancelButton(new JButton(unbbayes.gui.prm.resources.Texts.get("cancel")));
+		this.getCommitButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("commitChanges"));
+		this.getCancelButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("cancelChanges"));
 		this.getCommitCancelPanel().add(this.getCommitButton());
 		this.getCommitCancelPanel().add(this.getCancelButton());
 		
@@ -607,11 +607,11 @@ public class ClassPanel extends JPanel {
 			this.add(new JScrollPane(attributeNameTypePKMandatoryPanel) , BorderLayout.NORTH);
 			
 			// Toolbar for name
-			this.setAttributeNameToolbar(new JToolBar("Name and properties"));
+			this.setAttributeNameToolbar(new JToolBar(unbbayes.gui.prm.resources.Texts.get("nameAndProperties")));
 			attributeNameTypePKMandatoryPanel.add(this.getAttributeNameToolbar());
 			
 			// label
-			this.getAttributeNameToolbar().add(new JLabel("Name: "));
+			this.getAttributeNameToolbar().add(new JLabel(unbbayes.gui.prm.resources.Texts.get("name")));
 			
 			// text field for name
 			this.setAttributeNameTextField(new JTextField(this.getAttributeDescriptor().getName(), 20));
@@ -620,7 +620,7 @@ public class ClassPanel extends JPanel {
 			// panel for type list (TODO this is a stub)
 //			this.setTypeToolBar(new JToolBar("Type"));
 			this.setTypeToolBar(this.getAttributeNameToolbar());
-			JLabel typeLabel = new JLabel("Type: ");
+			JLabel typeLabel = new JLabel(unbbayes.gui.prm.resources.Texts.get("type"));
 			typeLabel.setEnabled(false);
 			this.getTypeToolBar().add(typeLabel);
 			attributeNameTypePKMandatoryPanel.add(this.getTypeToolBar());
@@ -634,7 +634,7 @@ public class ClassPanel extends JPanel {
 			// the down arrow button for type popup menu (TODO this is a stub)
 			this.setTypeDownArrowButton(new BasicArrowButton(BasicArrowButton.SOUTH));
 			this.getTypeDownArrowButton().setEnabled(false);
-			this.getTypeDownArrowButton().setToolTipText("Only \"String\" is allowed in ALPHA version.");
+			this.getTypeDownArrowButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("onlyString"));
 			this.getTypeToolBar().add(this.getTypeDownArrowButton());
 			
 
@@ -646,12 +646,12 @@ public class ClassPanel extends JPanel {
 			
 			// PK checkbox
 			this.setCheckBoxPK(new JCheckBox("PK", this.getAttributeDescriptor().isPrimaryKey()));
-			this.getCheckBoxPK().setToolTipText("Mark this attribute as a primary key");
+			this.getCheckBoxPK().setToolTipText(unbbayes.gui.prm.resources.Texts.get("pkTip"));
 			this.getCheckBoxToolBar().add(this.getCheckBoxPK());
 			
 			// mandatory checkbox
-			this.setCheckBoxMandatory(new JCheckBox("Mandatory", this.getAttributeDescriptor().isMandatory()));
-			this.getCheckBoxMandatory().setToolTipText("Mark this attribute as non-null value");
+			this.setCheckBoxMandatory(new JCheckBox(unbbayes.gui.prm.resources.Texts.get("mandatory"), this.getAttributeDescriptor().isMandatory()));
+			this.getCheckBoxMandatory().setToolTipText(unbbayes.gui.prm.resources.Texts.get("mandatoryTip"));
 			this.getCheckBoxToolBar().add(this.getCheckBoxMandatory());
 			
 			// mark as disabled if PK is on
@@ -661,7 +661,7 @@ public class ClassPanel extends JPanel {
 			
 			// Panel to edit probabilistic dependency
 			JPanel cptEditionPanel = new JPanel(new BorderLayout(10,10));
-			cptEditionPanel.setBorder(new TitledBorder("Probabilistic dependency"));
+			cptEditionPanel.setBorder(new TitledBorder(unbbayes.gui.prm.resources.Texts.get("probabilisticDependency")));
 			
 			// scroll pane for the panel to edit probabilistic dependency
 			this.setCptEditionScrollPane(new JScrollPane(cptEditionPanel));
@@ -677,24 +677,24 @@ public class ClassPanel extends JPanel {
 			}
 			
 			// toolbars to edit CPT
-			this.setCptEditionToolBar(new JToolBar("Edit CPT"));
+			this.setCptEditionToolBar(new JToolBar(unbbayes.gui.prm.resources.Texts.get("editCpt")));
 			cptEditionPanel.add(this.getCptEditionToolBar(), BorderLayout.NORTH);
 			
 			// state buttons for the cpt edition toolbar
 //			JPanel addRemoveStateButtonPanel = new JPanel(new FlowLayout(FlowLayout.LEADING));
 //			addRemoveStateButtonPanel.add(new JLabel("Possible Values "));
 //			this.getCptEditionToolBar().add(addRemoveStateButtonPanel);
-			this.getCptEditionToolBar().add(new JLabel("Values: ", getIconController().getGrayBorderBoxIcon(), JLabel.LEADING));
+			this.getCptEditionToolBar().add(new JLabel(unbbayes.gui.prm.resources.Texts.get("values"), getIconController().getGrayBorderBoxIcon(), JLabel.LEADING));
 			
 			// button to add state
 			this.setAddStateCPTButton(new JButton(getIconController().getMoreIcon()));
-			this.getAddStateCPTButton().setToolTipText("Add a possible value");
+			this.getAddStateCPTButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("addValue"));
 //			addRemoveStateButtonPanel.add(this.getAddStateCPTButton());
 			this.getCptEditionToolBar().add(this.getAddStateCPTButton());
 			
 			// button to remove state
 			this.setRemoveStateCPTButton(new JButton(getIconController().getLessIcon()));
-			this.getRemoveStateCPTButton().setToolTipText("Remove a possible value");
+			this.getRemoveStateCPTButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("removeValue"));
 //			addRemoveStateButtonPanel.add(this.getRemoveStateCPTButton());
 			this.getCptEditionToolBar().add(this.getRemoveStateCPTButton());
 			
@@ -705,18 +705,18 @@ public class ClassPanel extends JPanel {
 //			JPanel addRemoveParentButtonPanel = new JPanel(new FlowLayout(FlowLayout.LEADING));
 //			addRemoveParentButtonPanel.add(new JLabel("Parents "));
 //			this.getCptEditionToolBar().add(addRemoveParentButtonPanel);
-			this.getCptEditionToolBar().add(new JLabel("Parents: ", getIconController().getYellowBallIcon(), JLabel.LEADING));
+			this.getCptEditionToolBar().add(new JLabel(unbbayes.gui.prm.resources.Texts.get("parents"), getIconController().getYellowBallIcon(), JLabel.LEADING));
 			
 			
 			// button to add parent
 			this.setAddParentCPTButton(new JButton(getIconController().getMoreIcon()));
-			this.getAddParentCPTButton().setToolTipText("Add a probabilistic dependency");
+			this.getAddParentCPTButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("addDependency"));
 //			addRemoveParentButtonPanel.add(this.getAddParentCPTButton());
 			this.getCptEditionToolBar().add(this.getAddParentCPTButton());
 			
 			// button to remove parent
 			this.setRemoveParentCPTButton(new JButton(getIconController().getLessIcon()));
-			this.getRemoveParentCPTButton().setToolTipText("Remove a probabilistic dependency - disabled in ALPHA.");
+			this.getRemoveParentCPTButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("removeDependency"));
 //			addRemoveParentButtonPanel.add(this.getRemoveParentCPTButton());
 			this.getCptEditionToolBar().add(this.getRemoveParentCPTButton());
 			// TODO enable getRemoveParentCPTButton
@@ -724,7 +724,7 @@ public class ClassPanel extends JPanel {
 
 			// buton to edit parent's aggregation
 			this.setEditParentCPTButton(new JButton(getIconController().getEditIcon()));
-			this.getEditParentCPTButton().setToolTipText("Edit probabilistic dependency's aggregation function - disabled in ALPHA");
+			this.getEditParentCPTButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("editAggregation"));
 			this.getCptEditionToolBar().add(this.getEditParentCPTButton());
 			// TODO enable getEditParentCPTButton
 			this.getEditParentCPTButton().setEnabled(false);
@@ -740,13 +740,13 @@ public class ClassPanel extends JPanel {
 			this.add(commitChangesPanel, BorderLayout.SOUTH);
 			
 			// button to commit changes
-			this.setCommitCPTButton(new JButton("Commit"));
-			this.getCommitCPTButton().setToolTipText("Commit changes to attribute and the conditional probability table");
+			this.setCommitCPTButton(new JButton(unbbayes.gui.prm.resources.Texts.get("commit")));
+			this.getCommitCPTButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("commitCpt"));
 			commitChangesPanel.add(this.getCommitCPTButton());
 			
 			// button to cancel changes
-			this.setCancelCPTButton(new JButton("Cancel"));
-			this.getCancelCPTButton().setToolTipText("Cancel changes and close upperDialog");
+			this.setCancelCPTButton(new JButton(unbbayes.gui.prm.resources.Texts.get("cancel")));
+			this.getCancelCPTButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("cancelCpt"));
 			commitChangesPanel.add(this.getCancelCPTButton());
 			
 //			typeDropDownList = new JList
@@ -798,11 +798,11 @@ public class ClassPanel extends JPanel {
 							if (attribute.isPrimaryKey() && !attribute.equals(getAttributeDescriptor())) {
 								JOptionPane.showMessageDialog(
 										AttributePanel.this, 
-										"ALPHA version does not allow more than 1 primary key.", 
-										"ALPHA restriction", 
+										unbbayes.gui.prm.resources.Texts.get("onePk"), 
+										unbbayes.gui.prm.resources.Texts.get("alphaRestriction"), 
 										JOptionPane.ERROR_MESSAGE);
 								return;
-//								throw new RuntimeException("ALPHA version does not allow more than 1 primary key.");
+//								throw new RuntimeException(unbbayes.gui.prm.resources.Texts.get("onePk"));
 							}
 						}
 					}
@@ -1268,8 +1268,8 @@ public class ClassPanel extends JPanel {
 			this.add(northPanel, BorderLayout.NORTH);
 			
 			// tool bar for PK's name (label + text field)
-			this.setPkNameToolBar(new JToolBar("PK name"));
-			this.getPkNameToolBar().add(new JLabel("Primary key name: "));
+			this.setPkNameToolBar(new JToolBar(unbbayes.gui.prm.resources.Texts.get("pkName")));
+			this.getPkNameToolBar().add(new JLabel(unbbayes.gui.prm.resources.Texts.get("pkNameLabel")));
 			this.setPkNameTextField(new TextField(this.getPrmClass().getPrimaryKeyName(), 30));
 			this.getPkNameToolBar().add(this.getPkNameTextField());
 			
@@ -1282,22 +1282,22 @@ public class ClassPanel extends JPanel {
 			}
 			
 			// tool bar to add/remove FK
-			this.setFkListToolBar(new JToolBar("Add/remove foreign keys"));
+			this.setFkListToolBar(new JToolBar(unbbayes.gui.prm.resources.Texts.get("addRemoveFks")));
 			northPanel.add(this.getFkListToolBar());
 			
 			// add FK button
 			this.setAddFKButton(new JButton(getIconController().getMoreIcon()));
-			this.getAddFKButton().setToolTipText("Add new foreign key");
+			this.getAddFKButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("addFk"));
 			this.getFkListToolBar().add(this.getAddFKButton());
 			
 			// remove FK button
 			this.setRemoveFKButton(new JButton(getIconController().getLessIcon()));
-			this.getRemoveFKButton().setToolTipText("Remove selected foreign key");
+			this.getRemoveFKButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("removeFk"));
 			this.getFkListToolBar().add(this.getRemoveFKButton());
 			
 			// edit FK button
 			this.setEditFKButton(new JButton(getIconController().getEditIcon()));
-			this.getEditFKButton().setToolTipText("Edit selected foreign key");
+			this.getEditFKButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("editFk"));
 			this.getFkListToolBar().add(this.getEditFKButton());
 			
 			// FK list
@@ -1309,7 +1309,7 @@ public class ClassPanel extends JPanel {
 					return getForeignKeyCopy().size();
 				}
 			}));
-			this.getFkList().setBorder(new TitledBorder("Foreign Keys"));
+			this.getFkList().setBorder(new TitledBorder(unbbayes.gui.prm.resources.Texts.get("foreignKeys")));
 			this.add(new JScrollPane(this.getFkList()), BorderLayout.CENTER);
 			
 			
@@ -1318,13 +1318,13 @@ public class ClassPanel extends JPanel {
 			this.add(southPanel, BorderLayout.SOUTH);
 			
 			// commit button
-			this.setCommitFKButton(new JButton("Commit"));
-			this.getCommitFKButton().setToolTipText("Commit changes");
+			this.setCommitFKButton(new JButton(unbbayes.gui.prm.resources.Texts.get("commit")));
+			this.getCommitFKButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("commitChanges"));
 			southPanel.add(this.getCommitFKButton());
 			
 			// cancel button
-			this.setCancelFKButton(new JButton("Cancel"));
-			this.getCancelFKButton().setToolTipText("Cancel changes");
+			this.setCancelFKButton(new JButton(unbbayes.gui.prm.resources.Texts.get("cancel")));
+			this.getCancelFKButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("cancelChanges"));
 			southPanel.add(this.getCancelFKButton());
 			
 		}
@@ -1416,7 +1416,7 @@ public class ClassPanel extends JPanel {
 			this.getUpperDialog().getContentPane().add(this);
 			this.getUpperDialog().setPreferredSize(new Dimension(600,400));
 			this.getUpperDialog().pack();
-			this.getUpperDialog().setTitle("FK of " + getPrmClass().getName());
+			this.getUpperDialog().setTitle(unbbayes.gui.prm.resources.Texts.get("fkOf") + getPrmClass().getName());
 //			this.getUpperDialog().setAlwaysOnTop(true);
 			return this.getUpperDialog();
 		}
@@ -1640,8 +1640,8 @@ public class ClassPanel extends JPanel {
 			this.setLayout(new BorderLayout());
 			
 			// name edition toolbar
-			JToolBar nameEditionToolbar = new JToolBar("Name of FK");
-			nameEditionToolbar.add(new JLabel("Name: "));
+			JToolBar nameEditionToolbar = new JToolBar(unbbayes.gui.prm.resources.Texts.get("fkNameBar"));
+			nameEditionToolbar.add(new JLabel(unbbayes.gui.prm.resources.Texts.get("name")));
 			fkNameTextField = new JTextField(fk.getName(), 20);
 			nameEditionToolbar.add(fkNameTextField);
 			this.add(nameEditionToolbar, BorderLayout.NORTH);
@@ -1685,7 +1685,7 @@ public class ClassPanel extends JPanel {
 					return getPrmClass().getPRM().getIPRMClasses().size();
 				}
 			});
-			classesToList.setBorder(new TitledBorder("Select a class to reference"));
+			classesToList.setBorder(new TitledBorder(unbbayes.gui.prm.resources.Texts.get("selectClass")));
 			classesToList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 			// initialize selection
 			if (fk.getClassTo() != null) {
@@ -1703,12 +1703,12 @@ public class ClassPanel extends JPanel {
 			this.add(commitCancelPanel, BorderLayout.SOUTH);
 			
 			// commit/cancel button.
-			commitFKButton = new JButton("Commit");
-			commitFKButton.setToolTipText("Commit changes");
+			commitFKButton = new JButton(unbbayes.gui.prm.resources.Texts.get("commit"));
+			commitFKButton.setToolTipText(unbbayes.gui.prm.resources.Texts.get("commitChanges"));
 			commitCancelPanel.add(commitFKButton);
 			
-			cancelFKButton = new JButton("Cancel");
-			cancelFKButton.setToolTipText("Cancel changes");
+			cancelFKButton = new JButton(unbbayes.gui.prm.resources.Texts.get("cancel"));
+			cancelFKButton.setToolTipText(unbbayes.gui.prm.resources.Texts.get("cancelChanges"));
 			commitCancelPanel.add(cancelFKButton);
 		}
 
@@ -1814,14 +1814,14 @@ public class ClassPanel extends JPanel {
 			this.setLayout(new BorderLayout());
 			
 			// a label indicating current navigation hierarchy (i.e. "ClassA > ParentOfClassA > ParentOfParentOfClassA > ..." )
-			this.setNavigationLabel(new JLabel("Path: " + getCurrentChain().getDependencyTo().getAttributeDescriptor().getPRMClass().getName()));
+			this.setNavigationLabel(new JLabel(unbbayes.gui.prm.resources.Texts.get("path") + getCurrentChain().getDependencyTo().getAttributeDescriptor().getPRMClass().getName()));
 			this.add(this.getNavigationLabel(), BorderLayout.NORTH);
 			
 			// panel containing a list and editor for currently selected class' attributes
 			JPanel targetAttributePanel = new JPanel(new BorderLayout());
 			
 			// toolbar to append aggregate function
-			this.setAggregateFunctionToolbar(new JToolBar("Aggregate function"));
+			this.setAggregateFunctionToolbar(new JToolBar(unbbayes.gui.prm.resources.Texts.get("aggregateFunction")));
 			targetAttributePanel.add(this.getAggregateFunctionToolbar(), BorderLayout.NORTH);
 			
 			// inner panel to group aggregate function drop down list
@@ -1829,7 +1829,7 @@ public class ClassPanel extends JPanel {
 			this.getAggregateFunctionToolbar().add(aggregateFunctionDropDownListPanel);
 			
 			// a dropdown list to select aggregation function
-			JLabel aggregateFunctionLabel = new JLabel("Aggregation: ");
+			JLabel aggregateFunctionLabel = new JLabel(unbbayes.gui.prm.resources.Texts.get("aggregation"));
 //			aggregateFunctionLabel.setEnabled(false);
 			aggregateFunctionDropDownListPanel.add(aggregateFunctionLabel);
 			
@@ -1838,7 +1838,7 @@ public class ClassPanel extends JPanel {
 			this.getAggregateFunctionComboBox().addItem(AggregateFunctionMode.newInstance(null));
 			this.getAggregateFunctionComboBox().addItem(AggregateFunctionMin.newInstance(null));
 			this.getAggregateFunctionComboBox().addItem(AggregateFunctionMax.newInstance(null));
-			this.getAggregateFunctionComboBox().setToolTipText("Select a function to aggregate parents of same class.");
+			this.getAggregateFunctionComboBox().setToolTipText(unbbayes.gui.prm.resources.Texts.get("aggregationTip"));
 			aggregateFunctionDropDownListPanel.add(this.getAggregateFunctionComboBox());
 			
 			// list containing attributes of currently selected class
@@ -1850,7 +1850,7 @@ public class ClassPanel extends JPanel {
 					return getCurrentChain().getDependencyFrom().getAttributeDescriptor().getPRMClass().getAttributeDescriptors().size();
 				}
 			}));
-			this.getChainAttributeList().setBorder(new TitledBorder("Select parent attribute"));
+			this.getChainAttributeList().setBorder(new TitledBorder(unbbayes.gui.prm.resources.Texts.get("selectParent")));
 			this.getChainAttributeList().setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 			targetAttributePanel.add(this.getChainAttributeList(), BorderLayout.CENTER);
 			
@@ -1872,7 +1872,7 @@ public class ClassPanel extends JPanel {
 						 + getCurrentChain().getDependencyFrom().getAttributeDescriptor().getPRMClass().getIncomingForeignKeys().size(); // inverse (outgoing) FK
 				}
 			}));
-			this.getFkList().setBorder(new TitledBorder("Foreign keys"));
+			this.getFkList().setBorder(new TitledBorder(unbbayes.gui.prm.resources.Texts.get("foreignKeysLower")));
 			this.getFkList().setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 			fkPanel.add(this.getFkList(), BorderLayout.CENTER);
 			
@@ -1882,12 +1882,12 @@ public class ClassPanel extends JPanel {
 			
 			// button to go inside FK
 			this.setButtonGoFK(new JButton(getIconController().getGoNextInstance()));
-			this.getButtonGoFK().setToolTipText("Go to the class referenced by selected foreign key");
+			this.getButtonGoFK().setToolTipText(unbbayes.gui.prm.resources.Texts.get("goFk"));
 			fkNavigationButtonPanel.add(this.getButtonGoFK());
 			
 			// button to go back from FK
 			this.setButtonBackFK(new JButton(getIconController().getGoPreviousInstance()));
-			this.getButtonBackFK().setToolTipText("Go back to previous class (disabled in ALPHA)");
+			this.getButtonBackFK().setToolTipText(unbbayes.gui.prm.resources.Texts.get("backFk"));
 			fkNavigationButtonPanel.add(this.getButtonBackFK());
 			if ((getCurrentChain() != null) && (getCurrentChain().getForeignKeyChain() != null) && (!getCurrentChain().getForeignKeyChain().isEmpty())) {
 				// enable "go back" button if chain contains any FK
@@ -1907,8 +1907,8 @@ public class ClassPanel extends JPanel {
 			this.add(commitPanel, BorderLayout.SOUTH);
 			
 			// button to commit
-			this.setCommitChainButton(new JButton("Commit"));
-			this.getCommitChainButton().setToolTipText("Commit changes on this dependency chain.");
+			this.setCommitChainButton(new JButton(unbbayes.gui.prm.resources.Texts.get("commit")));
+			this.getCommitChainButton().setToolTipText(unbbayes.gui.prm.resources.Texts.get("commitChain"));
 			commitPanel.add(this.getCommitChainButton());
 		}
 
@@ -1929,8 +1929,8 @@ public class ClassPanel extends JPanel {
 						// there was no selection...
 						JOptionPane.showMessageDialog(
 								DependencyChainPanel.this, 
-								"Select a foreign key.", 
-								"No selection", 
+								unbbayes.gui.prm.resources.Texts.get("selectFk"), 
+								unbbayes.gui.prm.resources.Texts.get("noSelection"), 
 								JOptionPane.WARNING_MESSAGE);
 						return;
 					}
@@ -1960,8 +1960,8 @@ public class ClassPanel extends JPanel {
 						// no target attribute was extracted... There was an error...
 						JOptionPane.showMessageDialog(
 								DependencyChainPanel.this, 
-								"No attribute could be extracted from foreign key. Check FK or attribute consistency.", 
-								"Invalid FK", 
+								unbbayes.gui.prm.resources.Texts.get("noFkAttribute"), 
+								unbbayes.gui.prm.resources.Texts.get("invalidFk"), 
 								JOptionPane.ERROR_MESSAGE);
 						return;
 					}
@@ -2021,8 +2021,8 @@ public class ClassPanel extends JPanel {
 						e2.printStackTrace();
 						JOptionPane.showMessageDialog(
 								DependencyChainPanel.this, 
-								"Could not extract foreign key.", 
-								"FK extraction", 
+								unbbayes.gui.prm.resources.Texts.get("fkExtractionMessage"), 
+								unbbayes.gui.prm.resources.Texts.get("fkExtraction"), 
 								JOptionPane.WARNING_MESSAGE);
 						return;
 					}
@@ -2068,8 +2068,8 @@ public class ClassPanel extends JPanel {
 						e2.printStackTrace();
 						JOptionPane.showMessageDialog(
 								DependencyChainPanel.this, 
-								"Could not update the navigation bar, but the program can keep running.", 
-								"Internal error", 
+								unbbayes.gui.prm.resources.Texts.get("navigationError"), 
+								unbbayes.gui.prm.resources.Texts.get("internalError"), 
 								JOptionPane.WARNING_MESSAGE);
 					}
 					getNavigationLabel().repaint();
@@ -2101,8 +2101,8 @@ public class ClassPanel extends JPanel {
 						// no selection
 						JOptionPane.showMessageDialog(
 								DependencyChainPanel.this, 
-								"Select an attribute as a parent.", 
-								"No parent", 
+								unbbayes.gui.prm.resources.Texts.get("selectParentAttribute"), 
+								unbbayes.gui.prm.resources.Texts.get("noParent"), 
 								JOptionPane.WARNING_MESSAGE);
 						return;
 					}
@@ -2111,8 +2111,8 @@ public class ClassPanel extends JPanel {
 					if (((IAttributeDescriptor)getChainAttributeList().getSelectedValue()).isMandatory()) {
 						JOptionPane.showMessageDialog(
 								DependencyChainPanel.this, 
-								"ALPHA version does not allow non-random (mandatory) fields as parent.", 
-								"Invalid parent", 
+								unbbayes.gui.prm.resources.Texts.get("noMandatoryParent"), 
+								unbbayes.gui.prm.resources.Texts.get("invalidParent"), 
 								JOptionPane.WARNING_MESSAGE);
 						return;
 					}
@@ -2126,8 +2126,8 @@ public class ClassPanel extends JPanel {
 							// cycle to itself...
 							JOptionPane.showMessageDialog(
 									DependencyChainPanel.this, 
-									"An attribute cannot be a parent of itself.", 
-									"Cycle", 
+									unbbayes.gui.prm.resources.Texts.get("selfParent"), 
+									unbbayes.gui.prm.resources.Texts.get("cycle"), 
 									JOptionPane.WARNING_MESSAGE);
 							return;
 						}
@@ -2178,7 +2178,7 @@ public class ClassPanel extends JPanel {
 			this.upperDialog.getContentPane().add(this);
 			this.upperDialog.setPreferredSize(new Dimension(500,500));
 			this.upperDialog.pack();
-			this.upperDialog.setTitle("Dependency of " + getCurrentChain().getDependencyTo().getAttributeDescriptor().getName());
+			this.upperDialog.setTitle(unbbayes.gui.prm.resources.Texts.get("dependencyOf") + getCurrentChain().getDependencyTo().getAttributeDescriptor().getName());
 			return this.upperDialog;
 		}
 

@@ -6,6 +6,8 @@ package unbbayes.io.mebn.protege;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.osgi.framework.BundleException;
 import org.protege.editor.core.ProtegeManager;
@@ -14,6 +16,8 @@ import org.protege.editor.owl.model.OWLModelManager;
 import org.protege.editor.owl.model.inference.ProtegeOWLReasonerInfo;
 import org.protege.editor.owl.model.inference.ReasonerStatus;
 import org.protege.editor.owl.ui.inference.ReasonerProgressUI;
+import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.OWLOntologyIRIMapper;
 import org.semanticweb.owlapi.reasoner.ConsoleProgressMonitor;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
@@ -170,6 +174,46 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 	}
 
 	/**
+	 * The IRI mappers that resolve the definitions ontologies a PR-OWL 2 file imports to the local copies
+	 * the plug-in ships. {@link #startProtegeEditorKit(URI)} hands them to {@link ProtegeManager} before
+	 * Protege loads the file, so that opening a file does not contact www.pr-owl.org (#2177). This class
+	 * returns the PR-OWL 2 definitions mapper ({@link #getProwl2DefinitionIRIMapper()}), but only if it
+	 * resolves to a local copy; subclasses whose files import more definitions add their own.
+	 *
+	 * @return the mappers, possibly empty; never {@code null}
+	 */
+	protected List<OWLOntologyIRIMapper> getLocalIRIMappers() {
+		List<OWLOntologyIRIMapper> mappers = new ArrayList<OWLOntologyIRIMapper>();
+		OWLOntologyIRIMapper prowl2 = this.getProwl2DefinitionIRIMapper();
+		if (isLocalCopy(prowl2, IRI.create(PROWL2_NAMESPACEURI))) {
+			mappers.add(prowl2);
+		}
+		return mappers;
+	}
+
+	/**
+	 * Tells whether a mapper resolves an ontology IRI to a local copy, that is, to a document that is not
+	 * read over HTTP or HTTPS. When the plug-in's copy of the PR-OWL 2 definitions is not found,
+	 * {@link OWLAPICompatiblePROWL2IO} maps their IRI to itself: such a mapper reads the network and
+	 * must not take the place of Protege's https redirection.
+	 *
+	 * @param mapper the mapper; may be {@code null}
+	 * @param ontologyIRI the IRI an import names
+	 * @return true if the mapper resolves the IRI to a document outside the web (a file or a jar entry)
+	 */
+	static boolean isLocalCopy(OWLOntologyIRIMapper mapper, IRI ontologyIRI) {
+		if (mapper == null || ontologyIRI == null) {
+			return false;
+		}
+		IRI document = mapper.getDocumentIRI(ontologyIRI);
+		if (document == null) {
+			return false;
+		}
+		String scheme = document.toURI().getScheme();
+		return scheme != null && !scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https");
+	}
+
+	/**
 	 * It starts protege and obtains the editor kit (a link to protege GUI and ontology)
 	 * @param uri : the default ontology to be opened by protege. If set to null, it will load nothing
 	 * @return
@@ -180,6 +224,12 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 	 */
 	protected OWLEditorKit startProtegeEditorKit(URI uri) throws BundleException, IOException, InstantiationException, IllegalAccessException {
 		OWLEditorKit kit = null;
+		
+		// resolve the definitions ontologies to the copies the plug-in ships, not to www.pr-owl.org: Protege
+		// loads the file with its own manager, which knows only the https redirection (#2177, as #601 did for RL)
+		for (OWLOntologyIRIMapper mapper : this.getLocalIRIMappers()) {
+			ProtegeManager.addIRIMapperForNewEditorKits(mapper);
+		}
 		
 		// specify the bundle laucher that the desired URI is from file (this will set up the system properties and force protege to load this file)
 		this.getProtegeBundleLauncher().setDefaultOntolgyURI(uri);

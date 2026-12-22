@@ -3,6 +3,7 @@ package unbbayes.learning;
 import java.util.ArrayList;
 import java.util.List;
 
+import unbbayes.learning.constraint.Pdag;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
 
@@ -100,24 +101,47 @@ public class CBLB extends CBLToolkit {
 		
 	}	
 
+	/**
+	 * Writes the learned graph into the variables' parent lists: an edge left in {@code es} is
+	 * undirected (each end a parent of the other, CBL-B's form for an edge it cannot orient), and an
+	 * arc {@code {from, to}} in {@code esFinal} makes {@code from} a parent of {@code to}.
+	 * <p>
+	 * The arcs come from the v-structures and rule CBL1, each oriented on its own. When the
+	 * independence tests disagree they can close a directed cycle (#391: age -&gt; contact -&gt;
+	 * astigmatism -&gt; age on contact-lenses with no variable order, which then fails to compile).
+	 * So the arcs are placed one by one, in the order CBL-B found them, and an arc whose head already
+	 * reaches its tail through the arcs placed so far is not oriented: its edge stays undirected, as
+	 * PC-stable does since #1444. An arc whose reverse is already placed keeps the first direction.
+	 */
 	private void mapStructure() {
-		int[] peace;
-		LearningNode var1;
-		LearningNode var2;
+		List<String> names = new ArrayList<String>();
+		for (int i = 0; i < variablesVector.size(); i++) {
+			names.add(variablesVector.get(i).getName());
+		}
+		Pdag graph = new Pdag(names);
 		for (int i = 0; i < es.size(); i++) {
-			peace = (int[]) es.get(i);
-			var1 = (LearningNode) variablesVector.get(peace[1]);
-			var2 = (LearningNode) variablesVector.get(peace[0]);
-			var1.adicionaPai(var2);
-			var2.adicionaPai(var1);
+			int[] peace = es.get(i);
+			graph.addUndirected(peace[0], peace[1]);
 		}
 		for (int i = 0; i < esFinal.size(); i++) {
-			peace = esFinal.get(i);
-			var1 = (LearningNode) variablesVector.get(peace[1]);
-			var2 = (LearningNode) variablesVector.get(peace[0]);
-			var1.adicionaPai(var2);
+			int[] arc = esFinal.get(i);
+			if (arc[0] == arc[1] || graph.isDirected(arc[1], arc[0])) {
+				continue; // a self-loop, or the reverse arc is already placed: keep the first direction
+			}
+			if (graph.hasDirectedPath(arc[1], arc[0])) {
+				graph.addUndirected(arc[0], arc[1]); // would close a directed cycle: leave it undirected
+			} else {
+				graph.addDirected(arc[0], arc[1]);
+			}
 		}
-
+		for (int i = 0; i < names.size(); i++) {
+			for (int j = 0; j < names.size(); j++) {
+				// i is a parent of j for the arc i -> j and for an undirected edge i - j
+				if (i != j && graph.isAdjacent(i, j) && !graph.isDirected(j, i)) {
+					((LearningNode) variablesVector.get(j)).adicionaPai((LearningNode) variablesVector.get(i));
+				}
+			}
+		}
 	}
 
 	/* Coloca os primeiros arcos da estrutura */

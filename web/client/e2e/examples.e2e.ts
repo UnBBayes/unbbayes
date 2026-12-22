@@ -1,4 +1,4 @@
-// Opening a start-page example again reopens its unedited copy (#1260).
+// Opening a start-page example again in this browser reopens its own unedited copy (#1260, #1879).
 import { expect, test, type Page } from '@playwright/test';
 import { waitForEditor } from './helpers';
 

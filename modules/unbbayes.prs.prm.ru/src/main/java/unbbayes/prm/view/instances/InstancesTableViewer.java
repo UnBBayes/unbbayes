@@ -164,9 +164,7 @@ public class InstancesTableViewer extends JPanel implements MouseListener {
 	 * 
 	 */
 	class MyRenderer extends DefaultTableCellRenderer {
-		ImageIcon icon = new ImageIcon(
-				TableRenderer.class.getResource(TableRenderer.IMAGE_PATH
-						+ "question.png"));
+		ImageIcon icon = unbbayes.prm.view.graphicator.editor.PrmIcons.unknownValue();
 		/**
 		 * 
 		 */

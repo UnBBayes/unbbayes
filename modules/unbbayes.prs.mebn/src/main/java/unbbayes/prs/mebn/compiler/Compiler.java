@@ -580,6 +580,15 @@ public class Compiler implements ICompiler {
 	}
 	
 	/**
+	 * A parent that is a node of the chain which limits the quantity of parents: a node of the same resident node as the child, whose
+	 * resident node has {@link ResidentNode#isToLimitQuantityOfParentsInstances()}. A parent of another resident node that merely has the
+	 * option set (a node read by a child that is not its own chain, #1759) is an ordinary parent.
+	 */
+	private boolean isChainNode(SSBNNode parent) {
+		return parent.getResident().isToLimitQuantityOfParentsInstances() && parent.getResident() == getSSBNNode().getResident();
+	}
+
+	/**
 	 * This method actually regenerates a CPT.
 	 * This method will not parse. Use parse() before this.
 	 * Please, note that this method will generate linear (equal) distribution
@@ -691,7 +700,7 @@ public class Compiler implements ICompiler {
 				residentNameToCurrentValueMap = new HashMap<>();
 				// fill map with SSBN nodes (i.e. parent nodes)
 				for (SSBNNode parentSSBNNode : parents) {
-					if (parentSSBNNode.getResident().isToLimitQuantityOfParentsInstances()) {
+					if (isChainNode(parentSSBNNode)) {
 						// do not add nodes in the chain which limits the max quantity of parents.
 						// this is because such parents must be considered as instances of the other parent
 						continue;
@@ -708,24 +717,43 @@ public class Compiler implements ICompiler {
 					SSBNNode parentSSBNNode = parents.get(j);
 					// val will be added to map using following key
 					String key = parentSSBNNode.getResident().getName();
-					if (parentSSBNNode.getResident().isToLimitQuantityOfParentsInstances()) {
+					SSBNNode argumentsFrom = parentSSBNNode;
+					if (isChainNode(parentSSBNNode)) {
 						// nodes in the chain which limits the max quantity of parents has special meaning:
 						// such parents must be considered as instances of another parent, although it points to another resident node
 						// in order to simulate such behavior, we adjust the content of map
 						if (j != 0) {
 							// if this is not the first parent, use the first parent as the "another" parent
 							key = parents.get(0).getResident().getName();
+							argumentsFrom = parents.get(0);
 						} else if ( (parents.size() - 1) != j ) {
 							// use the last element instead, because the special parent is the first parent
 							key = parents.get((parents.size() - 1)).getResident().getName();
+							argumentsFrom = parents.get((parents.size() - 1));
 						} else {
 							// there is only 1 parent, and the parent is a node in the chain which limits the max quantity of parents.
 							// this is an error, because such chain must contain at least 2 nodes: the dynamically generated node, and one of the original parent.
 							throw new IllegalStateException("Node " + getSSBNNode() + " has only 1 parent (" + parents.get(j) + "), but the parent has isToLimitQuantityOfParentsInstances() == true.");
 						}
 					}
-					EntityAndArguments val = new EntityAndArguments(currentIteratorValue.get(j),new ArrayList<>(parentSSBNNode.getArguments()));
+					// a node of the chain is an instance of the other parent, so it takes that parent's arguments: its own are those of the child,
+					// and "any o have (...)" would filter it out as an instance of another ordinary variable (#1759)
+					EntityAndArguments val = new EntityAndArguments(currentIteratorValue.get(j),new ArrayList<>(argumentsFrom.getArguments()));
 					residentNameToCurrentValueMap.get(removeMFragScopePrefix(key)).add(val);
+					List<List<OVInstance>> namings = parentSSBNNode.getAllArgumentsForMFrag(this.getSSBNNode().getResident().getMFrag());
+					if (argumentsFrom == parentSSBNNode && namings.size() > 1) {
+						// One SSBN parent can stand for several input nodes of this MFrag, e.g. Z(oP) and
+						// Z(oP2) when oP and oP2 are bound to the same entity (issue #2086). Its arguments
+						// name only one of those OVs, so "if any oP2 have (Z = ...)" would not find it and
+						// the compiler took a row that mixes two values of one node. Offer the same value
+						// under each other naming too; each "any" clause keeps the naming of its own OVs.
+						for (List<OVInstance> alternative : namings) {
+							if (!alternative.equals(val.arguments)) {
+								residentNameToCurrentValueMap.get(removeMFragScopePrefix(key))
+										.add(new EntityAndArguments(currentIteratorValue.get(j), new ArrayList<>(alternative)));
+							}
+						}
+					}
 				}
 				
 				MultiEntityBayesianNetwork mebn = getMEBN();

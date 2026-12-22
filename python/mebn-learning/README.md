@@ -1,0 +1,100 @@
+# mebn-learning
+
+Reference learner and generator for MEBN / PR-OWL learning: the Python package of the UnBBayes project
+`mebn-learning` (release mebn-learning-0.1.0, issue #1721). Research code with unit tests; it is not
+published to PyPI. Licence: LGPL-3.0-or-later.
+
+It is its own [uv](https://docs.astral.sh/uv/) project, apart from the client package in `../`.
+
+## Use
+
+Run from this folder (`python/mebn-learning/`); the first command creates the environment.
+
+Learn from the bundled example: writes `theory.json` and `report.md` to `examples/example/learned/`.
+
+```bash
+uv run mebn-learning learn examples/example      # --min-support N marks table rows under N cases (default 20); --aggregators VALUE,ANY drops MODE (docs/aggregators.md)
+```
+
+Generate a data set with a planted theory (the seed is required; there is no default). The sets G-main, G-large,
+G-shift and G-out and every setting are described in [docs/generator.md](docs/generator.md):
+
+```bash
+uv run mebn-learning generate /tmp/my-data --seed 1234 --config G-main --root-entities 100
+```
+
+Render the report again from a theory file:
+
+```bash
+uv run mebn-learning report examples/example/learned/theory.json
+```
+
+The measures of the evaluation plan (H1, H2, H6 A and B; seeds from the checked-out commit, clean tree required) are
+described in [docs/measures.md](docs/measures.md).
+What part of a hand-built MTheory the learner's language can state is counted by `python -m mebn_learning.coverage`, described in
+[docs/coverage.md](docs/coverage.md).
+
+Read a relational database (a folder of CSV tables with a `database.json`, or a SQLite file) with the plan's
+preprocessing; see [docs/loaders.md](docs/loaders.md). Nothing is downloaded:
+
+```bash
+uv run mebn-learning import tests/fixtures/uw-cse-like /tmp/uw-data
+```
+
+```bash
+uv run mebn-learning datasets
+```
+
+Tests, including the checks of the score against brute force (numerical integration, sampler
+frequencies, path semantics, normalisation):
+
+```bash
+uv run pytest
+```
+
+`export` and `query` (0.2.0) run a learned theory in UnBBayes through Java (`mebn-learning setup-java` fetches the Java side once, no Maven): see [docs/export-mtheory.md](docs/export-mtheory.md) (and read its limits first).
+
+## What `learn` writes
+
+- `theory.json` (format `mebn-learning-theory/1`): per template, every candidate arc with its posterior
+  inclusion probability and its `source` (`data`: counts only), the most probable parent set with
+  aggregators and gate, the fitted probability table and the log evidence.
+- `report.md`: the same as Markdown, every arc with its probability and source.
+
+## Data folder format
+
+`schema.json` (types, relations, templates with their number of states, subclasses and the order of
+the templates), one `<Type>.csv` per entity type (`id`, one column per relation starting at the type,
+one per attribute, one 0/1 column per subclass) and, for generated data, `truth.json`. Real databases come in through `import` (issue #1715).
+
+## Limits (the pilot's, stated on purpose)
+
+- The order of the templates is given, not learned.
+- At most two parents per template; relational paths up to length 2.
+- The posterior over parent sets is found by enumeration, so it does not scale to many candidate slots.
+- Arc probabilities are posterior inclusion probabilities under a uniform inclusion prior: there is no
+  elicited prior in this release. Recall of planted arcs is partial on small data.
+- The numbers of the pilot (`pilot/`) and of the confirmation run all come from generated data. The confirmation run of release 0.1.0
+  (H1, H2 and H6 supported) is described in [docs/release-0.1.0.md](docs/release-0.1.0.md); nothing here has run on real data.
+
+## Evaluation plan and pilot
+
+- `docs/evaluation-plan.md` is the pre-registered evaluation plan, **frozen on 13 December 2026**
+  (now version 1.4: version 1.0 with amendments 1 to 4; amendment 2 adds a learn-back demonstration on
+  hand-built MTheories and measures of usefulness, and no hypothesis; amendment 3 adds benchmark B1 on
+  data backed by an ontology, with hypothesis H11; amendment 4 caps the size of H9's queries): the hypotheses, the result that
+  would refute each, the data and the thresholds, fixed before the confirmation runs. Its SHA-256 is
+  in `docs/evaluation-plan.sha256`. `docs/evaluation-plan-freeze.md` lists the versions and says how
+  to check the hash, how a change becomes an amendment, and how the confirmation seeds follow from
+  the commit of the run freeze. A test fails if the text changes without its hash and version.
+- `pilot/` is the research lead's pilot code with its results, as handed over: seven experiments and
+  the re-run by model tier. It has its own uv project and is not part of the package, its lint or its
+  tests. None of its numbers is a confirmation.
+
+## Provenance
+
+`src/mebn_learning/core.py` was copied from the pilot core of the research lead (`pilot/mebnlearn/core.py`). Since
+then it has been extended with the generator settings of #1731 (the defaults reproduce the pilot's draws) and
+formatted, so the two files differ on purpose (the checks of the pilot are in `tests/test_core_checks.py`). The examples folder
+holds one generated data set (`generate --seed 7342103 --config G-main --root-entities 60 --set p_gated_theories=0`;
+a test regenerates it and compares byte for byte).

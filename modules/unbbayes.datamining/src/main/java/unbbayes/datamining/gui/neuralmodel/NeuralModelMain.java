@@ -93,10 +93,11 @@ public class NeuralModelMain extends JInternalFrame{
    * @param controller the behaviour controller of the framework.
    */
   public NeuralModelMain(NeuralModelController controller){
-    super("Combinatorial Neural Model",true,true,true,true);
+    super("",true,true,true,true);
     this.controller = controller;
     resource = unbbayes.util.ResourceController.newInstance().getBundle(
     		unbbayes.datamining.gui.neuralmodel.resources.NeuralModelResource.class.getName());
+    setTitle(resource.getString("windowTitle")); // was hard-coded "Combinatorial Neural Model" (#517)
     enableEvents(AWTEvent.WINDOW_EVENT_MASK);
     try{
       jbInit();

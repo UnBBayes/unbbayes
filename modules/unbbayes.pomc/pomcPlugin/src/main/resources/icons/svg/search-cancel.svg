@@ -1,0 +1,6 @@
+<!-- UMP-ST: cancel the search: a magnifier with a cross (#1809). Drawn in Lucide's style (24x24, 2px round stroke, currentColor, no fill), so it follows the light and dark themes. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="10.5" cy="10.5" r="7" />
+  <path d="M21 21l-5.5-5.5" />
+  <path d="M8.3 8.3l4.4 4.4M12.7 8.3l-4.4 4.4" />
+</svg>
