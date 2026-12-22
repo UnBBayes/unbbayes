@@ -31,6 +31,7 @@ Number	Request ID	Summary
 15	1777	The ALARM example (examples/bn/net/alarm.net) stores a layout with no overlapping nodes.
 16	1853	The network window's toolbar buttons have accessible names (screen readers and test tools no longer see blank buttons).
 17	1457, 1570, 1726, 1727, 1728, 1855, 1872, 2046	UnBBayes Assistant (alpha) fixes: suggest_cpt names its own arguments; cards for the edit tools show plain words; explanation numbers are checked against a query; doc sources are relevant; answers act instead of naming tools; starter suggestions are accessible; a question about the MCP tools is answered once; layout_network leaves room for compiled cards. Details: the Assistant's own release notes.
+18	2467	The five bundled bnlearn networks (Sachs, CHILD, Insurance, Hailfinder, Win95pts) open with their nodes laid out (causes above effects), not all piled at (0, 0): bnlearn's .net files have no positions, so the importer now lays them out before saving.
 
 
 API CHANGES (source and binary)
