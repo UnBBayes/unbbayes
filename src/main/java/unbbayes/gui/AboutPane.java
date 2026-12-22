@@ -46,6 +46,27 @@ public class AboutPane extends JDialog{
 	
 	private ResourceBundle resource = ResourceController.RS_GUI; 
 	
+	/**
+	 * Makes an HTML pane of this dialog use the look and feel's text colour and font (#1854). An
+	 * {@link JEditorPane} showing HTML paints with the HTML kit's own defaults (black text), or with a colour the
+	 * page hard-codes, so in the dark theme the Collaborators list was dark blue on dark grey. With
+	 * {@link JEditorPane#HONOR_DISPLAY_PROPERTIES} the page takes the pane's foreground and font instead; set it
+	 * before the page is loaded.
+	 *
+	 * @param pane the pane, before {@link JEditorPane#setPage(java.net.URL)}
+	 */
+	static void applyThemeColours(JEditorPane pane) {
+		pane.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+		java.awt.Color text = javax.swing.UIManager.getColor("Label.foreground");
+		if (text != null) {
+			pane.setForeground(text);
+		}
+		java.awt.Font font = javax.swing.UIManager.getFont("Label.font");
+		if (font != null) {
+			pane.setFont(font);
+		}
+	}
+
 	public AboutPane(){
 		super(UnBBayesFrame.getIUnBBayes(), true); 
 		initialize(); 
@@ -100,6 +121,7 @@ public class AboutPane extends JDialog{
 			
 			JEditorPane editorPane = new JEditorPane();
 			editorPane.setEditable(false);
+			applyThemeColours(editorPane);
 			java.net.URL helpURL = AboutPane.class.getResource(
 					GNU_LICENCE_PREVIEW_PAGE);
 			
@@ -189,6 +211,7 @@ public class AboutPane extends JDialog{
 			
 			JEditorPane editorPane = new JEditorPane();
 			editorPane.setEditable(false);
+			applyThemeColours(editorPane);
 			java.net.URL helpURL = AboutPane.class.getResource(COLABORATORS_PAGE);
 			
 			if (helpURL != null) {
