@@ -14,6 +14,9 @@ Number	Request ID	Summary
 3	667		In the dark theme, the SSBN warning dialog's button bar was white and its Close (Fechar) button unreadable; the bar now takes the theme's colours.
 4	573		In the dark theme, several MEBN editor texts were hard or impossible to read: the Description box (white, light-grey text), the MTheory Tree and Finding titles and the findings counts (dark blue on near-black), the argument type labels of the Query dialog and the findings editor (light grey on a light tint), and a white frame around the MFrag canvas. They now take the theme's colours.
 
+NOTES
+- Java 21 and 25 (1772): this plug-in and the PR-OWL 2 plug-ins build and pass their tests on both, and compile with --release 21. No code changed; see docs/design/mebn-java-21-25.md.
+
 
 UNBBAYES PLUGIN - MEBN VERSION 1.20.20
 ----------------------------
