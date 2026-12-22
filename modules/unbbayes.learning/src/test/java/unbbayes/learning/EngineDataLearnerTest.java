@@ -247,6 +247,21 @@ public class EngineDataLearnerTest {
 		}
 	}
 
+	/**
+	 * On core 4.50.0, whose Request has no getSearchSeconds (#1090), the call throws NoSuchMethodError
+	 * and the search runs with no deadline instead of learn_network failing; on a newer core the limit
+	 * is read as given.
+	 */
+	@Test
+	public void aCoreWithoutTheSearchLimitGivesNoDeadline() {
+		assertEquals(0, EngineDataLearner.searchSeconds(() -> {
+			throw new NoSuchMethodError("unbbayes.actions.DataLearner$Request.getSearchSeconds()D");
+		}), 0);
+		assertEquals(2.5, EngineDataLearner.searchSeconds(() -> 2.5), 0);
+		DataLearner.Request request = new DataLearner.Request("GES", null, null, null, 4);
+		assertEquals(4, EngineDataLearner.searchSeconds(() -> request.getSearchSeconds()), 0);
+	}
+
 	/** Missing values go to EM, and every row counts. */
 	@Test
 	public void missingValuesUseEm() {
