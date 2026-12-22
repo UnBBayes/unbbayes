@@ -20,10 +20,11 @@ import unbbayes.prs.Graph;
  * It is used by UnBBayes'core in order to correctly
  * identify that TXT files must be delegated to the owner
  * of this I/O
- * @author Shou Matsumoto
- *
  * <p>
  * Public API of the Learning module (issue #1720, {@link unbbayes.learning.PublicApi}).
+ *
+ * @author Shou Matsumoto
+ *
  */
 @PublicApi
 public class LearningDataSetIO implements BaseIO {

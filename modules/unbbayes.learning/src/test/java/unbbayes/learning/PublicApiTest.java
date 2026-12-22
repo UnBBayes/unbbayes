@@ -57,19 +57,19 @@ public class PublicApiTest {
 		for (Field f : type.getDeclaredFields()) {
 			if (visible(f.getModifiers())) {
 				lines.add(name + " : field " + Modifier.toString(f.getModifiers()) + " "
-						+ f.getType().getName() + " " + f.getName());
+						+ f.getGenericType().getTypeName() + " " + f.getName());
 			}
 		}
 		for (Constructor<?> c : type.getDeclaredConstructors()) {
 			if (visible(c.getModifiers())) {
 				lines.add(name + " : constructor " + Modifier.toString(c.getModifiers()) + " ("
-						+ names(c.getParameterTypes()) + ")" + throwsOf(c.getExceptionTypes()));
+						+ genericNames(c.getGenericParameterTypes()) + ")" + throwsOf(c.getExceptionTypes()));
 			}
 		}
 		for (Method m : type.getDeclaredMethods()) {
 			if (visible(m.getModifiers()) && !m.isSynthetic() && !m.isBridge()) {
 				lines.add(name + " : method " + Modifier.toString(m.getModifiers()) + " "
-						+ m.getReturnType().getName() + " " + m.getName() + "(" + names(m.getParameterTypes()) + ")"
+						+ m.getGenericReturnType().getTypeName() + " " + m.getName() + "(" + genericNames(m.getGenericParameterTypes()) + ")"
 						+ throwsOf(m.getExceptionTypes()));
 			}
 		}
@@ -85,6 +85,15 @@ public class PublicApiTest {
 		StringBuilder out = new StringBuilder();
 		for (Class<?> t : types) {
 			out.append(out.length() == 0 ? "" : ", ").append(t.getName());
+		}
+		return out.toString();
+	}
+
+	/** Parameter types with their type arguments, so a changed {@code List<String>} to {@code List<Integer>} shows. */
+	private static String genericNames(java.lang.reflect.Type[] types) {
+		StringBuilder out = new StringBuilder();
+		for (java.lang.reflect.Type t : types) {
+			out.append(out.length() == 0 ? "" : ", ").append(t.getTypeName());
 		}
 		return out.toString();
 	}
@@ -118,6 +127,36 @@ public class PublicApiTest {
 		for (String name : MARKED) {
 			assertTrue(name + " is on the public API list and must be marked @PublicApi",
 					Class.forName(name).isAnnotationPresent(PublicApi.class));
+		}
+	}
+
+	@Test
+	public void everyClassMarkedPublicApiIsOnTheList() throws Exception {
+		// a class marked @PublicApi but missing from MARKED would be pinned by nothing
+		java.io.File root = new java.io.File(PublicApi.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+		List<String> marked = new ArrayList<String>();
+		collectMarked(root, root, marked);
+		Collections.sort(marked);
+		List<String> listed = new ArrayList<String>(Arrays.asList(MARKED));
+		Collections.sort(listed);
+		assertEquals("the classes marked @PublicApi and PublicApiTest.MARKED differ", listed, marked);
+	}
+
+	private static void collectMarked(java.io.File root, java.io.File dir, List<String> out) throws Exception {
+		java.io.File[] children = dir.listFiles();
+		if (children == null) {
+			return;
+		}
+		for (java.io.File f : children) {
+			if (f.isDirectory()) {
+				collectMarked(root, f, out);
+			} else if (f.getName().endsWith(".class")) {
+				String rel = root.toURI().relativize(f.toURI()).getPath();
+				String name = rel.substring(0, rel.length() - ".class".length()).replace('/', '.');
+				if (Class.forName(name, false, PublicApiTest.class.getClassLoader()).isAnnotationPresent(PublicApi.class)) {
+					out.add(name);
+				}
+			}
 		}
 	}
 
@@ -174,7 +213,7 @@ public class PublicApiTest {
 	public void aSignatureNamesTypesAndLeavesOutWhatIsNotPublicOrProtected() {
 		String n = Fixture.class.getName();
 		List<String> sig = signatureOf(Fixture.class);
-		assertTrue(sig.toString(), sig.contains(n + " : method public double score(int, [I)"));
+		assertTrue(sig.toString(), sig.contains(n + " : method public double score(int, int[])"));
 		assertTrue(sig.toString(), sig.contains(n + " : method protected void helper()"));
 		assertTrue(sig.toString(), sig.contains(n + " : constructor public (java.lang.String) throws [java.io.IOException]"));
 		assertTrue(sig.toString(), sig.contains(n + " : field public static final int LIMIT"));
@@ -184,10 +223,23 @@ public class PublicApiTest {
 		}
 	}
 
+	/** A class with type arguments: erasure would hide a change of {@code List<String>} to {@code List<Integer>}. */
+	public static class Generic {
+		public java.util.List<String> names(java.util.Map<String, Integer> byName) {
+			return null;
+		}
+	}
+
+	@Test
+	public void typeArgumentsAreWrittenDown() {
+		assertTrue(signatureOf(Generic.class).contains(Generic.class.getName()
+				+ " : method public java.util.List<java.lang.String> names(java.util.Map<java.lang.String, java.lang.Integer>)"));
+	}
+
 	@Test
 	public void aChangedParameterTypeIsADifferentLine() {
 		// the list is compared line by line, so one changed type is a removed and an added line
 		String n = Fixture.class.getName();
-		assertTrue(!signatureOf(Fixture.class).contains(n + " : method public double score(long, [I)"));
+		assertTrue(!signatureOf(Fixture.class).contains(n + " : method public double score(long, int[])"));
 	}
 }
