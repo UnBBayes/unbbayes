@@ -62,7 +62,6 @@ and A0's learned parents per fold and template (the fragments for a reader).
 ```json
 {"format": "mebn-learning-h5-freeze/2",
  "harness_commit": "<40 hex digits>",
- "seed": <an integer, at least 0>,
  "folds": 5, "resamples": 10000,
  "databases": {"rel-f1":    {"root": "<root table>", "time_column": "<date column of the root>",
                              "seed_name": "H5/rel-f1", "declaration_sha256": "<64 hex digits>"},
@@ -71,15 +70,27 @@ and A0's learned parents per fold and template (the fragments for a reader).
 ```
 
 `folds` and `resamples` may be left out, and then are the plan's 5 and 10,000. Every other key is required, no unknown key
-is allowed, and `databases` names exactly rel-f1, rel-stack and rel-salt.
+is allowed, `databases` names exactly rel-f1, rel-stack and rel-salt, and each `seed_name` is `H5/<database>`. No seed is
+written in the file.
 
-**Seeds.** A frozen run takes no `--seed`. Each database's split seed is `base_seed(harness_commit, "<seed_name>#<seed>")`,
-and the bootstrap's is `base_seed(harness_commit, "bootstrap/H5#<seed>")` (`h5.frozen_seed`; plan section 1, rule 2).
-They do not depend on the commit that holds the freeze file, so recommitting or amending the freeze cannot re-roll them
-(Uber TL's ruling on #2524).
+**Seeds and the run-freeze commit** (plan section 1, rule 2; research lead's ruling on #2524, which the Uber TL
+adopted). The seeds are seeds nobody chose, which do not exist before the freeze merges. `<c>` is the merge commit that the
+run-freeze pull request creates on main, and the run takes it as `--freeze-commit <c>`. Each database's split seed is
+`base_seed(<c>, "H5/<database>")`, and the bootstrap's is `base_seed(<c>, "H5/bootstrap")`. A frozen run takes no `--seed`.
+`h5.verify_freeze_commit` refuses the run unless:
+- `<c>` is on `origin/main`'s first-parent line;
+- `<c>^2` is HEAD, so the run is made after the merge, checked out at the pull request's head;
+- `<c>^1..<c>` changes only the freeze file.
 
-**The record.** `h5.json` gains `run_freeze`: the file and its sha256, `harness_commit`, `run_commit` (HEAD at the run:
-the tagged head of the run-freeze pull request), `seed`, `folds`, `resamples`, each database's seed and the bootstrap's.
+A merge on main cannot be amended or repeated, so the seeds cannot be re-rolled. Amending or recommitting the freeze
+before the merge changes nothing, because no seed exists yet. A second freeze is a new merge, with new seeds, reported
+under rule 8.
+
+**The record.** `h5.json` gains `run_freeze`, and `h5.md` a line, with:
+- the freeze file and its sha256;
+- `freeze_commit` (`<c>`), `run_commit` (`<c>^2`) and `harness_commit`;
+- `folds` and `resamples`;
+- every data-set name *S* and every seed.
 
 **What a frozen run refuses** (`h5.check_frozen_options`, the research lead's list on #2519), all before any data is read:
 
@@ -92,7 +103,7 @@ the tagged head of the run-freeze pull request), `seed`, `folds`, `resamples`, e
 | 5 | the `--relbench` folder | every file's sha256 must equal its declaration's (`load_relbench`, as without a freeze) |
 | 6 | the `--relbench` root | must equal the freeze's |
 | 7 | the `--relbench` time column | must equal the freeze's, its absence (`null`, five folds) included |
-| 8 | `--seed` | refused: the seeds come from the run-freeze commit, so the default 0 is refused too |
+| 8 | `--seed` | refused: the seeds come from the run-freeze merge commit (`--freeze-commit`), so the default 0 is refused too |
 | 9 | `--folds` | must equal the freeze's value (or 5) |
 | 10 | `--resamples` | must equal the freeze's value (or 10,000) |
 | 11 | `--no-second-rule-set` | refused: the second rule set is a registered secondary |
@@ -108,10 +119,11 @@ checked-out code is not the frozen code (below), or the working tree has changes
 
 **Where the file lives, and which commit it names.** The run-freeze pull request commits the freeze file at
 `python/mebn-learning/data/h5/run-freeze.json`, on top of the commit whose code is frozen, which `harness_commit` names (a
-commit cannot name its own SHA). Main is not frozen. As the Uber TL ruled on #2515:
-- the run is made at the **head commit of the run-freeze pull request** (the code plus the freeze, nothing else), tagged
-  before the run, so the run reads no file outside it (plan, section 1, rule 1);
-- that pull request then merges with a **merge commit, not a squash**, so the tagged head stays in main's history.
+commit cannot name its own SHA). Main is not frozen. As the Uber TL and the research lead ruled (#2515, #2524):
+- the pull request merges with a **merge commit, not a squash**; that merge is `<c>`, the run-freeze commit, and the tag
+  goes on `<c>`;
+- the run is made **after the merge**, checked out at `<c>^2`, the head of the pull request (the code plus the freeze,
+  nothing else), so it reads no file outside the run-freeze commit (plan, section 1, rule 1).
 
 A run is accepted (`h5.verify_harness_commit`) at `harness_commit`, or at a clean descendant of it whose only change
 (`git diff --name-only harness_commit HEAD`, the whole repository) is the freeze file. Refused:

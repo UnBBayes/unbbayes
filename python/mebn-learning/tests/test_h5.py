@@ -6,6 +6,7 @@ before the run freeze, which is tested too).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 
@@ -306,32 +307,39 @@ def _entries():
 
 def _freeze(tmp_path, **override) -> object:
     """A valid run freeze of the three H5 databases at COMMIT, with ``override`` applied to its top level."""
-    freeze = {"format": h5.FREEZE_FORMAT, "harness_commit": COMMIT, "seed": 11, "databases": _entries()}
+    freeze = {"format": h5.FREEZE_FORMAT, "harness_commit": COMMIT, "databases": _entries()}
     freeze.update(override)
     path = tmp_path / "freeze.json"
     path.write_text(json.dumps(freeze))
     return path
 
 
-def _check(path, name="rel-f1", root="drivers", time_column="dob", seed=h5._UNSET, commit=COMMIT):
-    return h5.check_run_freeze(name, path, root, time_column, seed, commit=commit)
+FREEZE_COMMIT = "c" * 40  # <c>: the run-freeze merge commit (git checks: the tests on a throwaway repository below)
 
 
-def test_a_correct_freeze_passes_and_its_seeds_come_from_the_commit(tmp_path):
+def _check(path, name="rel-f1", root="drivers", time_column="dob", seed=h5._UNSET, head=COMMIT, c=FREEZE_COMMIT):
+    return h5.check_run_freeze(name, path, root, time_column, seed, c, head=head)
+
+
+def test_a_correct_freeze_passes_and_its_seeds_come_from_the_merge_commit(tmp_path):
     """#2514, #2519: the freeze names the database with the run's root and time column at the frozen code; each seed is
-    base_seed(harness commit, "seed_name#seed") (plan section 1, rule 2; Uber TL on #2524), and the bootstrap's comes
-    from bootstrap/H5."""
+    base_seed(<c>, "H5/<database>") and the bootstrap's base_seed(<c>, "H5/bootstrap"), with <c> the run-freeze merge
+    commit (plan section 1, rule 2; research lead's ruling on #2524). No seed is written anywhere."""
     from mebn_learning.seeds import base_seed
 
     entry = _check(_freeze(tmp_path))
-    assert entry["root"] == "drivers" and entry["seed"] == base_seed(COMMIT, "H5/rel-f1#11")
-    fr = h5.load_frozen_run(_freeze(tmp_path), commit=COMMIT)
+    assert entry["root"] == "drivers" and entry["seed"] == base_seed(FREEZE_COMMIT, "H5/rel-f1")
+    fr = h5.load_frozen_run(_freeze(tmp_path), FREEZE_COMMIT, head=COMMIT)
     assert (fr.folds, fr.resamples) == (h5.FOLDS, bs.RESAMPLES)  # absent from the freeze: the plan's values
-    assert fr.seeds == {n: base_seed(COMMIT, f"H5/{n}#11") for n in h5.H5_RUN_SET}
-    assert fr.bootstrap_seed == base_seed(COMMIT, "bootstrap/H5#11")
-    assert h5.load_frozen_run(_freeze(tmp_path, seed=12), commit=COMMIT).seeds != fr.seeds  # the seed matters
+    assert fr.seeds == {n: base_seed(FREEZE_COMMIT, f"H5/{n}") for n in h5.H5_RUN_SET}
+    assert fr.bootstrap_seed == base_seed(FREEZE_COMMIT, "H5/bootstrap")
+    assert h5.load_frozen_run(_freeze(tmp_path), "e" * 40, head=COMMIT).seeds != fr.seeds  # another merge, new seeds
     assert len(set(fr.seeds.values())) == 3
     assert h5.check_run_freeze("generated", None) is None  # not an H5 database: no freeze needed
+    with pytest.raises(ValueError, match="needs the run-freeze commit"):
+        h5.load_frozen_run(_freeze(tmp_path), None, head=COMMIT)
+    with pytest.raises(ValueError, match="full SHA"):
+        h5.load_frozen_run(_freeze(tmp_path), "abc", head=COMMIT)
 
 
 @pytest.mark.parametrize("name", h5.H5_DATABASES)
@@ -339,7 +347,7 @@ def test_an_h5_database_is_refused_without_a_freeze_file(name, tmp_path):
     with pytest.raises(ValueError, match="run freeze file"):
         h5.check_run_freeze(name, None)
     with pytest.raises(ValueError, match="missing"):
-        h5.check_run_freeze(name, tmp_path / "missing.json", commit=COMMIT)
+        h5.check_run_freeze(name, tmp_path / "missing.json", freeze_commit=FREEZE_COMMIT, head=COMMIT)
     db = RawDatabase(name, {"T": RawTable("T", ["id"], {"id": ["1"]}, ["id"])}, [])
     with pytest.raises(ValueError, match="run freeze"):
         h5.run_database(db, "T")
@@ -374,9 +382,7 @@ def _entry_with(name, **change):
         ({"format": "mebn-learning-h5-freeze/1"}, "format 'mebn-learning-h5-freeze/1' is not"),  # #2514's keys
         ({"harness_commit": "abc"}, "40 lower-case hex"),
         ({"extra": 1}, "has the keys"),
-        ({"seed": -1}, "seed must be an integer of at least 0"),
-        ({"seed": True}, "seed must be an integer"),
-        ({"seed": "11"}, "seed must be an integer"),
+        ({"seed": 11}, "has the keys"),  # no seed of anyone's choosing (research lead's ruling on #2524)
         ({"folds": 1}, "folds must be an integer of at least 2"),
         ({"resamples": "10000"}, "resamples must be an integer"),
         ({"databases": {}}, "name exactly rel-f1, rel-stack, rel-salt"),
@@ -385,7 +391,8 @@ def _entry_with(name, **change):
         (_entry_with("rel-f1", seed=7), "exactly the keys"),
         (_entry_with("rel-f1", root=""), "root must be"),
         (_entry_with("rel-f1", time_column=""), "time_column must be"),
-        (_entry_with("rel-f1", seed_name=""), "seed_name must be"),
+        (_entry_with("rel-f1", seed_name=""), "seed_name must be H5/rel-f1"),
+        (_entry_with("rel-f1", seed_name="H5/rel-stack"), "seed_name must be H5/rel-f1"),
         (_entry_with("rel-f1", declaration_sha256="abc"), "declaration_sha256 must be"),
     ],
 )
@@ -411,21 +418,21 @@ def test_a_run_whose_settings_differ_from_the_freeze_is_refused(tmp_path, change
 def test_a_freeze_at_another_commit_is_refused(tmp_path, monkeypatch):
     path = _freeze(tmp_path)
     with pytest.raises(ValueError, match="check out the frozen commit"):
-        _check(path, commit="b" * 40)
+        _check(path, head="b" * 40)
 
     def refuse(harness, freeze, *_):
         raise RuntimeError(f"the checked-out commit {'c' * 40} does not descend from the harness commit {harness}")
 
     monkeypatch.setattr(h5, "verify_harness_commit", refuse)
-    with pytest.raises(ValueError, match="cannot check the harness commit: the checked-out commit"):
-        h5.check_run_freeze("rel-f1", path, "drivers", "dob")
+    with pytest.raises(ValueError, match="cannot check the run freeze: the checked-out commit"):
+        h5.check_run_freeze("rel-f1", path, "drivers", "dob", freeze_commit=FREEZE_COMMIT)
 
 
 # --- #2519: every result-changing option of the command (the research lead's 11), checked against the freeze
 
 
 def _frozen(tmp_path, **override):
-    return h5.load_frozen_run(_freeze(tmp_path, **override), commit=COMMIT)
+    return h5.load_frozen_run(_freeze(tmp_path, **override), FREEZE_COMMIT, head=COMMIT)
 
 
 def _given(**change):
@@ -638,36 +645,99 @@ def test_an_untracked_outside_or_uncommitted_freeze_is_refused(repo, tmp_path):
         h5.verify_harness_commit(harness, f, r / "pkg")
 
 
-def _real_freeze(r, harness, seed=11):
-    """A valid freeze file at the harness commit of the throwaway repository (not yet committed)."""
+def _merged_freeze(r, harness, *, amend=False, evil=None, main_moves=False):
+    """Open a run-freeze "pull request" (a branch holding the freeze), merge it into main with a merge commit, and check
+    out its head, as the run does (research lead's ruling on #2524). Returns (freeze path, <c>, run commit)."""
+    _git(r, "checkout", "-q", "-b", "freeze")
     f = r / "pkg" / "data" / "run-freeze.json"
-    f.parent.mkdir(exist_ok=True)  # git keeps no empty folder: a reset removes it
-    freeze = {"format": h5.FREEZE_FORMAT, "harness_commit": harness, "seed": seed, "databases": _entries()}
-    f.write_text(json.dumps(freeze))
-    return f
-
-
-def test_a_recommitted_or_amended_freeze_gives_the_same_seeds(repo):
-    """Uber TL on #2524: the seeds do not depend on the commit that holds the freeze."""
-    r, harness = repo
-    f = _real_freeze(r, harness)
+    f.parent.mkdir(exist_ok=True)  # git keeps no empty folder
+    f.write_text(json.dumps({"format": h5.FREEZE_FORMAT, "harness_commit": harness, "databases": _entries()}))
     _git(r, "add", "-A")
     _git(r, "commit", "-q", "-m", "run freeze")
-    first = h5.load_frozen_run(f, package_dir=r / "pkg")
-    assert first.run_commit == _git(r, "rev-parse", "HEAD") and first.harness_commit == harness
-    _git(r, "commit", "-q", "--amend", "-m", "run freeze, amended")  # amended: a new SHA
-    amended = h5.load_frozen_run(f, package_dir=r / "pkg")
-    _git(r, "reset", "-q", "--hard", harness)  # recommitted: the same file in a new commit, another time
-    _real_freeze(r, harness)
-    _git(r, "add", "-A")
-    _git(r, "commit", "-q", "--date", "2000-01-01T00:00:00", "-m", "run freeze again")
-    again = h5.load_frozen_run(f, package_dir=r / "pkg")
-    assert len({first.run_commit, amended.run_commit, again.run_commit}) == 3
-    for fr in (amended, again):
-        assert (fr.seeds, fr.bootstrap_seed) == (first.seeds, first.bootstrap_seed)
-    rec = again.record()
-    assert (rec["harness_commit"], rec["run_commit"], rec["seeds"]) == (harness, again.run_commit, first.seeds)
-    assert rec["file_sha256"] == first.freeze_sha256
+    if amend:  # amended before the merge: it does not matter, the seeds exist only after the merge
+        _git(r, "commit", "-q", "--amend", "-m", "run freeze, amended")
+    head = _git(r, "rev-parse", "HEAD")
+    _git(r, "checkout", "-q", "main")
+    if main_moves:
+        (r / "other" / "a.txt").write_text("main moved\n")
+        _git(r, "commit", "-q", "-am", "main moves on")
+    _git(r, "merge", "-q", "--no-ff", "--no-commit", "freeze")
+    if evil:  # a merge commit that also changes another file
+        (r / evil).write_text("in the merge\n")
+        _git(r, "add", "-A")
+    _git(r, "commit", "-q", "-m", "Merge the run freeze")
+    c = _git(r, "rev-parse", "HEAD")
+    _git(r, "checkout", "-q", head)
+    return f, c, head
+
+
+def _load(r, f, c):
+    return h5.load_frozen_run(f, c, package_dir=r / "pkg", main_ref="main")
+
+
+def test_a_frozen_run_at_the_merge_heads_second_parent_passes(repo):
+    from mebn_learning.seeds import base_seed
+
+    r, harness = repo
+    f, c, head = _merged_freeze(r, harness)
+    fr = _load(r, f, c)
+    assert (fr.freeze_commit, fr.run_commit, fr.harness_commit) == (c, head, harness)
+    assert fr.seeds == {n: base_seed(c, f"H5/{n}") for n in h5.H5_RUN_SET}
+    assert fr.bootstrap_seed == base_seed(c, "H5/bootstrap")
+    rec = fr.record()
+    assert (rec["freeze_commit"], rec["run_commit"], rec["harness_commit"]) == (c, head, harness)
+    assert rec["seed_names"] == {**{n: f"H5/{n}" for n in h5.H5_RUN_SET}, "bootstrap": "H5/bootstrap"}
+    assert rec["seeds"] == {**fr.seeds, "bootstrap": fr.bootstrap_seed}
+    assert rec["file_sha256"] == hashlib.sha256(f.read_bytes()).hexdigest()
+
+
+def test_an_amended_freeze_before_the_merge_does_not_matter(repo):
+    """Uber TL's test: recommitting or amending before the merge changes nothing that exists, since seeds come only
+    from <c>; before the merge there is no <c> to run with (the freeze commit itself is refused)."""
+    from mebn_learning.seeds import base_seed
+
+    r, harness = repo
+    f, c, head = _merged_freeze(r, harness, amend=True)
+    assert _load(r, f, c).seeds == {n: base_seed(c, f"H5/{n}") for n in h5.H5_RUN_SET}
+    with pytest.raises(ValueError, match="is not on main's first-parent line"):
+        _load(r, f, head)  # the pull request's head is not the merge: no seeds before the merge
+
+
+def test_main_moving_on_before_the_merge_is_fine(repo):
+    r, harness = repo
+    f, c, head = _merged_freeze(r, harness, main_moves=True)
+    assert _load(r, f, c).run_commit == head  # <c>^1..<c> is still the freeze only
+
+
+def test_a_freeze_commit_off_mains_first_parent_line_is_refused(repo):
+    r, harness = repo
+    f, c, _ = _merged_freeze(r, harness)
+    with pytest.raises(ValueError, match="is not on main's first-parent line"):
+        _load(r, f, harness[:-1] + ("0" if harness[-1] != "0" else "1"))  # not a commit at all
+    _git(r, "checkout", "-q", "-b", "side", c)
+    (r / "other" / "a.txt").write_text("side\n")
+    _git(r, "commit", "-q", "-am", "side")
+    _git(r, "checkout", "-q", "main")
+    _git(r, "merge", "-q", "--no-ff", "-m", "merge side", "side")
+    side_merge_parent = _git(r, "rev-parse", "side")
+    _git(r, "checkout", "-q", f"{c}^2")
+    with pytest.raises(ValueError, match="is not on main's first-parent line"):
+        _load(r, f, side_merge_parent)  # on main, but through a second parent
+
+
+def test_a_run_not_at_the_merges_second_parent_is_refused(repo):
+    r, harness = repo
+    f, c, _ = _merged_freeze(r, harness)
+    _git(r, "checkout", "-q", c)  # at <c> itself: the code is the same, but the run must be at <c>^2
+    with pytest.raises(ValueError, match=r"is not the second parent of the run-freeze commit"):
+        _load(r, f, c)
+
+
+def test_a_merge_that_changes_another_file_is_refused(repo):
+    r, harness = repo
+    f, c, _ = _merged_freeze(r, harness, evil="other/a.txt")
+    with pytest.raises(ValueError, match="must change only the freeze file .*; it changes .*other/a.txt"):
+        _load(r, f, c)
 
 
 def _fake_dbs():
@@ -681,20 +751,23 @@ def test_run_takes_each_database_seed_from_the_freeze(tmp_path, monkeypatch):
     """A frozen ``run``: no seed may be given; each database runs with its derived seed, the bootstrap with its own."""
     path = _freeze(tmp_path)
     monkeypatch.setattr(h5, "verify_harness_commit", lambda harness, freeze, *_: harness)
-    fr = h5.load_frozen_run(path)
+    monkeypatch.setattr(h5, "verify_freeze_commit", lambda c, freeze, *_: COMMIT)
+    fr = h5.load_frozen_run(path, FREEZE_COMMIT)
     with pytest.raises(ValueError, match="--seed is refused under --run-freeze"):
-        h5.run(_fake_dbs(), seed=0, run_freeze=path)
+        h5.run(_fake_dbs(), seed=0, run_freeze=path, freeze_commit=FREEZE_COMMIT)
+    with pytest.raises(ValueError, match="needs the run-freeze commit"):
+        h5.run(_fake_dbs(), seed=None, run_freeze=path)
     seen = []
 
-    def fake_run_database(db, root, rules, seed, tc, folds, arms=h5.ARMS, run_freeze=None):
+    def fake_run_database(db, root, rules, seed, tc, folds, arms=h5.ARMS, run_freeze=None, freeze_commit=None):
         seen.append((db.name, rules.name, seed))
-        h5.check_run_freeze(db.name, run_freeze, root, tc, seed)
+        h5.check_run_freeze(db.name, run_freeze, root, tc, seed, freeze_commit)
         return _fake(db.name, [0.0], [0.0], [0])
 
     monkeypatch.setattr(h5, "run_database", fake_run_database)
     boot = []
     monkeypatch.setattr(h5, "summarise", lambda main, second, seed, resamples: boot.append(seed) or {"primary": {}})
-    summary = h5.run(_fake_dbs(), seed=None, run_freeze=path)
+    summary = h5.run(_fake_dbs(), seed=None, run_freeze=path, freeze_commit=FREEZE_COMMIT)
     assert summary["run_freeze"] == fr.record()
     assert sorted(seen) == sorted((n, r, fr.seeds[n]) for n in h5.H5_RUN_SET for r in ("main", "sensitivity"))
     assert boot == [fr.bootstrap_seed]

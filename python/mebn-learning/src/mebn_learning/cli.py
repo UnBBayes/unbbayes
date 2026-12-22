@@ -76,7 +76,7 @@ def _h5(args: argparse.Namespace) -> int:
 
     With ``--run-freeze`` (#2514, #2519) every result-changing option is checked against the freeze before any data is
     read: only ``--relbench`` with exactly the frozen databases, declarations, roots and time columns, the frozen folds
-    and resamples, the second rule set, and no ``--seed`` (the seeds come from the freeze). Without it, an H5
+    and resamples, the second rule set, and no ``--seed`` (the seeds come from the run-freeze merge commit, --freeze-commit). Without it, an H5
     database is refused, before its data is read.
     """
     from . import h5
@@ -89,8 +89,10 @@ def _h5(args: argparse.Namespace) -> int:
         if len(item) not in (2, 3):
             raise ValueError(f"--db takes SOURCE ROOT [TIME_COLUMN], got {' '.join(item)}")
     frozen = args.run_freeze is not None
+    if args.freeze_commit is not None and not frozen:
+        raise ValueError("--freeze-commit goes with --run-freeze")
     if frozen:  # every check before any data is read
-        fr = h5.load_frozen_run(args.run_freeze)
+        fr = h5.load_frozen_run(args.run_freeze, args.freeze_commit)
         h5.check_frozen_options(
             fr,
             [
@@ -129,6 +131,7 @@ def _h5(args: argparse.Namespace) -> int:
         second_rule_set=not args.no_second_rule_set,
         resamples=args.resamples,
         run_freeze=args.run_freeze,
+        freeze_commit=args.freeze_commit,
     )
     if args.out:
         print(f"wrote {args.out / 'h5.md'} and h5.json; verdict {summary['primary']['verdict']}")
@@ -239,7 +242,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--seed",
         type=int,
         help="seed of the split, of ONE's random instances and of the bootstrap (default 0); refused with --run-freeze, "
-        "where each database's seed comes from the freeze (harness commit, seed, seed_name)",
+        "where each database's seed comes from the run-freeze merge commit (--freeze-commit)",
     )
     h.add_argument("--folds", type=int, default=5, help="folds of a random split (plan: 5)")
     h.add_argument("--resamples", type=int, default=10_000, help="bootstrap resamples (plan: 10000)")
@@ -247,10 +250,16 @@ def _build_parser() -> argparse.ArgumentParser:
     h.add_argument(
         "--run-freeze",
         type=Path,
-        help="the run freeze file (format mebn-learning-h5-freeze/2), committed by the run-freeze pull request; required for an "
-        "H5 database. A frozen run takes exactly rel-f1, rel-stack and rel-salt through --relbench, with the frozen "
+        help="the run freeze file (format mebn-learning-h5-freeze/2), committed by the run-freeze pull request; "
+        "required for an H5 database, with --freeze-commit. A frozen run takes exactly rel-f1, rel-stack and rel-salt through --relbench, with the frozen "
         "declarations, roots, time columns, folds and resamples; --db, --generated, --root-entities, --seed and "
         "--no-second-rule-set are refused",
+    )
+    h.add_argument(
+        "--freeze-commit",
+        help="with --run-freeze: <c>, the merge commit of the run-freeze pull request on main (40 hex digits). The seeds "
+        "are base_seed(<c>, S); the run must be checked out at <c>^2, <c> on origin/main's first-parent line, and "
+        "<c>^1..<c> must change only the freeze file",
     )
     h.add_argument("--out", type=Path, help="folder for h5.md and h5.json (default: print the report)")
 

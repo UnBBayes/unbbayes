@@ -331,7 +331,6 @@ def _frozen_cli(tmp_path, monkeypatch):
             {
                 "format": h5.FREEZE_FORMAT,
                 "harness_commit": commit,
-                "seed": 5,
                 "folds": 2,  # four drivers: two folds
                 "resamples": 50,
                 "databases": {
@@ -346,15 +345,16 @@ def _frozen_cli(tmp_path, monkeypatch):
             }
         )
     )
-    monkeypatch.setattr(h5, "verify_harness_commit", lambda harness, f, *_: harness)  # the git rule: test_h5.py
-    args = ["h5", "--run-freeze", str(freeze), "--folds", "2", "--resamples", "50"]
+    monkeypatch.setattr(h5, "verify_harness_commit", lambda harness, f, *_: harness)  # the git rules: test_h5.py
+    monkeypatch.setattr(h5, "verify_freeze_commit", lambda c, f, *_: commit)
+    args = ["h5", "--run-freeze", str(freeze), "--freeze-commit", "c" * 40, "--folds", "2", "--resamples", "50"]
     for f, d in dbs.values():
         args += ["--relbench", str(f), str(d), "driver"]
     return args, dbs, h5
 
 
 def test_h5_harness_runs_on_the_h5_databases_only_with_a_matching_freeze(tmp_path, monkeypatch):
-    """#2514, #2519: a run that matches the freeze goes ahead, with each database's seed from the harness commit and the freeze's seed;
+    """#2514, #2519: a run that matches the freeze goes ahead, with each database's seed from the run-freeze merge commit;
     a run that differs in any option is refused before ``load_relbench`` reads anything."""
     from mebn_learning.seeds import base_seed
 
@@ -364,10 +364,13 @@ def test_h5_harness_runs_on_the_h5_databases_only_with_a_matching_freeze(tmp_pat
     summary = json.loads((out / "h5.json").read_text())
     assert sorted(d["database"] for d in summary["primary"]["databases"]) == ["rel-f1", "rel-salt", "rel-stack"]
     seeds = {r["name"]: r["split"]["seed"] for r in summary["losses"]}
-    assert seeds == {n: base_seed("d" * 40, f"H5/{n}#5") for n in seeds}
-    rec = summary["run_freeze"]  # h5.json records the freeze (Uber TL, #2524)
-    assert (rec["harness_commit"], rec["run_commit"], rec["seed"]) == ("d" * 40, "d" * 40, 5)
-    assert rec["seeds"] == seeds and rec["resamples"] == 50
+    assert seeds == {n: base_seed("c" * 40, f"H5/{n}") for n in seeds}
+    rec = summary["run_freeze"]  # h5.json records the freeze (research lead's ruling on #2524)
+    assert (rec["freeze_commit"], rec["run_commit"], rec["harness_commit"]) == ("c" * 40, "d" * 40, "d" * 40)
+    assert {n: rec["seeds"][n] for n in seeds} == seeds and rec["resamples"] == 50
+    assert rec["seeds"]["bootstrap"] == base_seed("c" * 40, "H5/bootstrap")
+    md = (out / "h5.md").read_text()
+    assert f"Frozen run: run-freeze commit {'c' * 40}, run commit {'d' * 40}" in md and "H5/bootstrap" in md
     import mebn_learning.relational as rel
 
     monkeypatch.setattr(rel, "load_relbench", lambda *a: (_ for _ in ()).throw(AssertionError("data were read")))
@@ -380,6 +383,9 @@ def test_h5_harness_runs_on_the_h5_databases_only_with_a_matching_freeze(tmp_pat
     ):
         assert main([*args, *extra]) == 1, extra
     assert main(args[: len(args) - 4]) == 1  # one database fewer
+    i = args.index("--freeze-commit")
+    assert main(args[:i] + args[i + 2 :]) == 1  # no run-freeze commit: no seeds
+    assert main(["h5", "--generated", "1", "--freeze-commit", "c" * 40]) == 1  # --freeze-commit goes with --run-freeze
 
 
 def test_h5_frozen_run_refuses_data_that_differ_from_their_declaration(tmp_path, monkeypatch):
