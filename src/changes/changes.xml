@@ -87,6 +87,9 @@
 			<action dev="Rommel Carvalho" type="add" issue="1805">
 				Plug-ins MEBN 1.21.0, PR-OWL 2 text mode 1.1.0 and MEDG 0.1.0: their icons are SVG icons that follow the light and dark themes (MEBN menu item, identity, decision and utility node buttons, MTheory view, PR-OWL 2 property icons and editor tabs). The PR-OWL 2 editor tab icons need MEBN 1.21.0. (1805)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="342">
+				Plug-ins MEBN 1.22.0 and PR-OWL 2 RL 1.0.10: names with special characters no longer break or change knowledge-base queries. The PowerLoom knowledge base writes a name it would misread (a space, a parenthesis, #, a comma, a slash) between vertical bars and reads it back; plain names are written as before. The triplestore knowledge base percent-encodes the characters SPARQL forbids in an IRI. (342)
+			</action>
 			<action dev="Rommel Carvalho" type="update" issue="1772">
 				Plug-ins MEBN, PR-OWL 2 (Protege), PR-OWL 2 text mode and PR-OWL 2 RL build and pass their tests on Java 21 and Java 25, and compile with --release 21; their examples open the same way on both. A test keeps the PR-OWL 2 editor from turning on OSGi security, which would make the bundled Felix call System.setSecurityManager (it throws on Java 24 and later). The spike and its decision (merge the two PR-OWL 2 implementations, #344, before the OWL stack upgrade, #1436) are in docs/design/mebn-java-21-25.md. (1772)
 			</action>
