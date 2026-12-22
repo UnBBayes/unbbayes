@@ -158,7 +158,28 @@ public class Prowl2Tutorial {
 		// 4. Execute Query
 		MebnTutorial.query(frame, window, out, null, steps.queryImage, steps.randomVariable, steps.arguments);
 		MebnTutorial.waitForSsbn(window);
+		printSsbn(window);
 		Shots.shoot(frame, out, steps.ssbnImage);
+	}
+
+	/**
+	 * Prints the SSBN's probabilities as one line per state, {@code ssbn <node> <state>=<percent>}, so the
+	 * first-use run ({@code tools/first-use}, #1850) can compare them with the answer the page gives.
+	 *
+	 * @param window the MTheory window whose query has just finished
+	 * @throws Exception if the SSBN cannot be read
+	 */
+	private static void printSsbn(JInternalFrame window) throws Exception {
+		Object controller = window.getClass().getMethod("getController").invoke(window);
+		Object network = controller.getClass().getMethod("getSpecificSituationBayesianNetwork").invoke(controller);
+		@SuppressWarnings("unchecked")
+		List<unbbayes.prs.Node> nodes = (List<unbbayes.prs.Node>) network.getClass().getMethod("getNodes").invoke(network);
+		for (unbbayes.prs.Node node : nodes) {
+			for (int i = 0; i < node.getStatesSize(); i++) {
+				System.out.println("ssbn " + node.getName() + " " + node.getStateAt(i) + "=" + String.format(
+						java.util.Locale.ROOT, "%.2f", 100 * ((unbbayes.prs.bn.TreeVariable) node).getMarginalAt(i)));
+			}
+		}
 	}
 
 	/**

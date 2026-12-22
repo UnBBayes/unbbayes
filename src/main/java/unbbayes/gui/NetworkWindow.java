@@ -220,6 +220,9 @@ public class NetworkWindow extends UnBBayesModule {
 			contentPane.add(pnCompilationPane, PN_PANE_PN_COMPILATION_PANE);
 			contentPane.add(hierarchyPanel, PN_PANE_HIERARCHY_PANE);
 
+			// the toolbar buttons show only an icon: a screen reader reads their tooltip (#1853)
+			unbbayes.gui.util.AccessibleNames.fromToolTips(contentPane);
+
 			// inicia com a tela de edicao de rede(PNEditionPane)
 			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
 			card.show(getContentPane(), PN_PANE_PN_EDITION_PANE);
@@ -478,6 +481,7 @@ public class NetworkWindow extends UnBBayesModule {
 			mainPane.setDividerLocation(500);
 			
 			getContentPane().add(mainPane, PN_PANE_EVALUATION_PANE);
+			unbbayes.gui.util.AccessibleNames.fromToolTips(mainPane);
 
 			card.show(getContentPane(), PN_PANE_EVALUATION_PANE);
 		}
