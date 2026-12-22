@@ -104,7 +104,30 @@ class ShardTest(unittest.TestCase):
         # `select` does not run on a push (#1610), so its outputs are empty there and each use falls back to the
         # list of every shard; that literal is the only place the workflow names the shards, and equals modules-shard.py
         self.assertEqual(1, yml.count(fallback), 'the hosted matrix carries the fallback; the Mac matrix has none (route.mac is empty, not every shard)')
-        self.assertEqual(1, len(re.findall(r'\["[a-z-]+"(?:, "[a-z-]+")*\]', yml)))
+        self.assertEqual(1, len(re.findall(r'\["[a-z0-9-]+"(?:, "[a-z0-9-]+")*\]', yml)))
+
+    def test_h9_runs_in_two_disjoint_parts_and_every_other_class_in_one_shard(self):
+        """#2533: 40 of learning-mebn's 50 minutes are the H9 bar; its two parts plus the catch-all run every test once."""
+        modules = shard.all_modules()
+        for name in ('learning-mebn', 'learning-mebn-h9-1', 'learning-mebn-h9-2'):
+            self.assertEqual(['unbbayes.learning.mebn'], shard.shard_modules(name, modules))
+        self.assertNotIn('unbbayes.learning.mebn', shard.shard_modules('rest', modules))
+        bar = shard.H9_BAR
+        self.assertEqual(bar, shard.test_filter('learning-mebn-h9-1'))
+        self.assertEqual(bar, shard.test_filter('learning-mebn-h9-2'))
+        self.assertEqual('!' + bar, shard.test_filter('learning-mebn'))      # a class added later is not named here: it runs in the catch-all, once
+        # the parts are K/N of one N, every K exactly once: together they are every theory
+        parts = sorted(a.split('=')[1] for n in ('learning-mebn-h9-1', 'learning-mebn-h9-2') for a in shard.ARGS[n])
+        n = {int(p.split('/')[1]) for p in parts}
+        self.assertEqual(1, len(n))
+        self.assertEqual(list(range(1, n.pop() + 1)), sorted(int(p.split('/')[0]) for p in parts))
+        self.assertEqual([], shard.ARGS.get('learning-mebn', []))
+        self.assertEqual(len(modules), len(shard.check(modules)))
+
+    def test_every_run_command_of_a_shard_passes_its_args(self):
+        yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
+        self.assertEqual(2, yml.count('modules-shard.py --args'))                 # the hosted and the Mac pick step
+        self.assertEqual(2, yml.count('$SHARD_ARGS test'))
 
     def test_the_shard_list_as_json_is_every_shard(self):
         import json, subprocess, sys
@@ -123,7 +146,7 @@ class RouteTest(unittest.TestCase):
     def test_on_moves_the_two_shards_that_need_nothing(self):
         r = shard.route('', True)
         self.assertEqual(['markov-sbn', 'sbn-cli'], r['mac'])
-        self.assertEqual(['protege', 'protege-query', 'optimizer', 'learning-mebn', 'rest'], r['hosted'])
+        self.assertEqual(['protege', 'protege-query', 'optimizer', 'learning-mebn', 'learning-mebn-h9-1', 'learning-mebn-h9-2', 'rest'], r['hosted'])
 
     def test_only_the_selected_shards_and_every_shard_once(self):
         r = shard.route('["rest", "sbn-cli"]', True)

@@ -19,7 +19,7 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
  * H9, the export bar (#1758): 20 learned theories, 10 cases each, 5 queries per case, through the engine, against the learner's own
  * answers, within 1e-6. The cases are written by <code>python -m mebn_learning.h9 OUTDIR</code> and committed under
  * <code>src/test/resources/h9</code> (about 2.5 MB, development seeds 1 to 20, so they are fixed); <code>-Dh9.dir=OUTDIR</code> runs
- * others and <code>-Dh9.out=FILE.md</code> writes the table of the report. The test always runs: it does not skip.
+ * others and <code>-Dh9.out=FILE.md</code> writes the table of the report; <code>-Dh9.slice=K/N</code> runs part K of N of the theories (CI runs two parts in two shards, #2533). The test always runs: it does not skip.
  * <p>
  * <b>Two forms, one verdict</b> (Rommel's "B for H9", R45 on #2076): every query is answered in the <b>direct form</b>
  * (<code>h9.hubcounts=false</code>), which is the one judged against the bar, and again in the <b>hub form</b> (the exporter's default), which is
@@ -53,14 +53,59 @@ public class H9Test {
 		String dir = System.getProperty("h9.dir", "src/test/resources/h9");
 		File[] theories = new File(dir).listFiles(f -> f.isDirectory() && f.getName().startsWith("h9-"));
 		Arrays.sort(theories);
-		Run r = judge(theories, HUB);
+		String slice = System.getProperty("h9.slice");
+		final File[] mine = slice == null ? theories : slice(theories, slice);
+		Run r = judge(mine, HUB);
 		System.out.println("H9>>\n" + r.table + r.summary + "\n<<H9");
 		String out = System.getProperty("h9.out");
 		if (out != null) {
 			Files.write(new File(out).toPath(), (r.table + "\n" + r.summary + "\n").getBytes(StandardCharsets.UTF_8));
 		}
 		assertTrue(r.summary, r.bad == 0);
-		assertTrue(r.summary, r.theories == 20 && r.cases == 200 && r.queries + r.skipped == 1000 - r.notDrawn && r.skipped == SKIP.size());
+		// the bar's totals: 20 theories, 200 cases, 1000 queries; a slice (CI runs the theories in parts, #2533) owes its share of them
+		int n = mine.length;
+		long mySkips = SKIP.keySet().stream().filter(k -> Arrays.stream(mine).anyMatch(t -> k.startsWith(t.getName() + ":"))).count();
+		assertTrue(r.summary, slice != null || n == 20);
+		assertTrue(r.summary, r.theories == n && r.cases == 10 * n && r.queries + r.skipped == 50 * n - r.notDrawn && r.skipped == mySkips);
+	}
+
+	/**
+	 * One part of the sorted theories for {@code -Dh9.slice=K/N} (K from 1): the theories whose position modulo N is K - 1. The parts are disjoint and together
+	 * are every theory, so N CI shards that each run one part run H9 in full, in about 1/N of the time (#2533). Nothing is skipped or sampled.
+	 */
+	static File[] slice(File[] sorted, String spec) {
+		String[] kn = spec.split("/");
+		int k = Integer.parseInt(kn[0].trim()), n = Integer.parseInt(kn[1].trim());
+		if (n < 1 || k < 1 || k > n) {
+			throw new IllegalArgumentException("h9.slice must be K/N with 1 <= K <= N: " + spec);
+		}
+		List<File> part = new ArrayList<File>();
+		for (int i = 0; i < sorted.length; i++) {
+			if (i % n == k - 1) {
+				part.add(sorted[i]);
+			}
+		}
+		return part.toArray(new File[0]);
+	}
+
+	/** The slices are disjoint, cover every theory once, and keep sorted order (#2533). */
+	@Test
+	public void theSlicesAreDisjointAndCoverEveryTheory() {
+		File[] all = new File[20];
+		for (int i = 0; i < 20; i++) {
+			all[i] = new File(String.format("h9-%02d", i + 1));
+		}
+		for (int n = 1; n <= 4; n++) {
+			List<String> seen = new ArrayList<String>();
+			for (int k = 1; k <= n; k++) {
+				File[] part = slice(all, k + "/" + n);
+				assertTrue(part.length >= 20 / n && part.length <= (20 + n - 1) / n);
+				for (File f : part) {
+					seen.add(f.getName());
+				}
+			}
+			assertTrue("every theory once for n=" + n, seen.size() == 20 && new java.util.HashSet<String>(seen).size() == 20);
+		}
 	}
 
 	/**
