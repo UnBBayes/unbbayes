@@ -84,26 +84,26 @@ Uma edição muda a rede para todos que a têm aberta, então a v1 oferece duas 
     curl -s -D - -o /dev/null http://localhost:8080/api/v1/networks/$ID
     ```
 
-    Ele é `"1.d58b3b73"`: a versão 1, depois uma marca do motor. Pergunte de novo com
-    `-H 'If-None-Match: "1.d58b3b73"'` e o servidor responde `304 Not Modified` sem mandar a rede outra vez.
+    Ele é `"1.70580d7d"`: a versão 1, depois uma marca do motor. Pergunte de novo com
+    `-H 'If-None-Match: "1.70580d7d"'` e o servidor responde `304 Not Modified` sem mandar a rede outra vez.
 
 2. Defina a evidência pela ação `set_evidence`, com esse ETag em `If-Match` e um UUID novo em `Idempotency-Key`
    (o `uuidgen` cria um):
 
     ```bash
     curl -s -X POST http://localhost:8080/api/v1/networks/$ID/actions/set_evidence \
-      -H 'Content-Type: application/json' -H 'If-Match: "1.d58b3b73"' -H "Idempotency-Key: $(uuidgen)" \
+      -H 'Content-Type: application/json' -H 'If-Match: "1.70580d7d"' -H "Idempotency-Key: $(uuidgen)" \
       -d '{"evidence": {"X": "yes"}}'
     ```
 
-    A resposta é a versão 2, *Evidence now: X = yes.*, com o ETag novo `"2.d58b3b73"`.
+    A resposta é a versão 2, *Evidence now: X = yes.*, com o ETag novo `"2.70580d7d"`.
 
 3. Abra `http://localhost:8080/?network=$ID` no editor: X está observado e L está em 48,9%. Um editor que já estava
    com a rede aberta mostra a mudança na hora.
 
     ![O editor mostra a evidência que a chamada REST definiu: X observado, L em 48,9%](../assets/tutorials/web-rest-api-pt/4-evidence-from-rest.png)
 
-4. Mande a mesma edição com o ETag antigo `"1.d58b3b73"`. Ela é recusada com `412` e o código `stale_version`:
+4. Mande a mesma edição com o ETag antigo `"1.70580d7d"`. Ela é recusada com `412` e o código `stale_version`:
    *the network is at version 2, not 1*. Alguém (aqui, você) mudou a rede depois que você a leu; leia de novo e decida.
 
 5. Mande o passo 2 de novo com a **mesma** chave, como um script faria depois de perder a resposta. O servidor não

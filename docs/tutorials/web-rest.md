@@ -84,7 +84,7 @@ An edit changes the network for everyone who has it open, so v1 gives you two gu
     curl -s -D - -o /dev/null http://localhost:8080/api/v1/networks/$ID
     ```
 
-    It is `"1.d58b3b73"`: version 1, then a tag of the engine. Ask again with `-H 'If-None-Match: "1.d58b3b73"'`
+    It is `"1.70580d7d"`: version 1, then a tag of the engine. Ask again with `-H 'If-None-Match: "1.70580d7d"'`
     and the server answers `304 Not Modified` without sending the network again.
 
 2. Set evidence through the `set_evidence` action, with that ETag in `If-Match` and a new UUID in
@@ -92,18 +92,18 @@ An edit changes the network for everyone who has it open, so v1 gives you two gu
 
     ```bash
     curl -s -X POST http://localhost:8080/api/v1/networks/$ID/actions/set_evidence \
-      -H 'Content-Type: application/json' -H 'If-Match: "1.d58b3b73"' -H "Idempotency-Key: $(uuidgen)" \
+      -H 'Content-Type: application/json' -H 'If-Match: "1.70580d7d"' -H "Idempotency-Key: $(uuidgen)" \
       -d '{"evidence": {"X": "yes"}}'
     ```
 
-    The answer is version 2, *Evidence now: X = yes.*, with the new ETag `"2.d58b3b73"`.
+    The answer is version 2, *Evidence now: X = yes.*, with the new ETag `"2.70580d7d"`.
 
 3. Open `http://localhost:8080/?network=$ID` in the editor: X is observed, and L is at 48.9%. An editor that already
    had the network open shows the change as it happens.
 
     ![The editor shows the evidence the REST call set: X observed, L at 48.9%](../assets/tutorials/web-rest-api/4-evidence-from-rest.png)
 
-4. Send the same edit with the old ETag `"1.d58b3b73"`. It is refused with `412` and the code `stale_version`:
+4. Send the same edit with the old ETag `"1.70580d7d"`. It is refused with `412` and the code `stale_version`:
    *the network is at version 2, not 1*. Someone (here, you) changed it since you read it; read it again and decide.
 
 5. Send step 2 again with the **same** key, as a script would after a lost answer. The server does not apply it twice:
