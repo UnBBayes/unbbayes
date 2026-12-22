@@ -7,6 +7,7 @@
     tools/ci/modules-shard.py --shards         prints the shard names, one per line
     tools/ci/modules-shard.py --shards-json    the shard names as a JSON array, for a workflow matrix
     tools/ci/modules-shard.py --needed LIST    the shards that have an affected module, as a JSON array (#1562)
+    tools/ci/modules-shard.py --route SHARDS MAC_ON MAC_SHARDS [hosted|mac]   the hosted or the Mac shards as a JSON array (#1533, see route())
     tools/ci/modules-shard.py <shard> --only LIST   the shard's affected modules only
 
 LIST is the `module_list` output of select_jobs.py: a JSON array of folders such as
@@ -109,6 +110,26 @@ def needed_shards(modules, module_list):
     return [name for name in SHARDS if affected.intersection(shard_modules(name, modules))]
 
 
+DEFAULT_MAC_SHARDS = ['markov-sbn', 'sbn-cli']
+
+
+def route(shards, mac_on, mac_shards=None):
+    """Which of `shards` (a JSON array text, or empty for every shard) run on the maintainer's Mac and which on GitHub's runners (#1533).
+    The Mac takes only `mac_shards` (comma separated; default markov-sbn,sbn-cli: shards that need no service, no R and no display) and only when
+    `mac_on` is true: the repository variable MAC_RUNNER is `on` and the run is allowed on a self-hosted runner (a push here, or a pull request from this
+    repository, never a fork). Anything else, an unreadable list included, keeps every shard hosted: MAC_RUNNER=off is the way back."""
+    try:
+        wanted = json.loads(shards) if str(shards or '').strip() else list(SHARDS)
+        if not isinstance(wanted, list):
+            raise ValueError
+    except ValueError:
+        wanted = list(SHARDS)
+    names = [m.strip() for m in (mac_shards or ','.join(DEFAULT_MAC_SHARDS)).split(',') if m.strip()]
+    movable = [n for n in names if n in SHARDS and n != 'rest']
+    mac = [n for n in wanted if mac_on and n in movable]
+    return {'hosted': [n for n in wanted if n not in mac], 'mac': mac}
+
+
 def all_modules(pom=None):
     """The <module> entries of modules/pom.xml, in order, ignoring commented-out ones."""
     pom = pom or Path(__file__).resolve().parents[2] / 'modules' / 'pom.xml'
@@ -149,6 +170,10 @@ def main(argv):
         return
     if len(argv) == 3 and argv[1] == '--needed':
         print(json.dumps(needed_shards(all_modules(), argv[2])))
+        return
+    if len(argv) >= 4 and argv[1] == '--route':
+        routed = route(argv[2], argv[3].strip().lower() in ('1', 'true', 'on', 'yes'), argv[4] if len(argv) > 4 else None)
+        print(json.dumps(routed[argv[5]] if len(argv) > 5 and argv[5] in routed else routed))
         return
     if len(argv) == 4 and argv[2] == '--only':
         modules = all_modules()
