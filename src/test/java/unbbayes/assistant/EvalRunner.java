@@ -1075,7 +1075,7 @@ public final class EvalRunner {
 			perKind.put(ALL, all);
 		}
 		StringBuilder out = new StringBuilder();
-		out.append("### ").append(model).append(", ").append(runs.size()).append(" runs\n\n")
+		out.append("### ").append(model).append(", ").append(runs.size()).append(runs.size() == 1 ? " run\n\n" : " runs\n\n")
 				.append("| Kind | Pass rate (min-max) | Passed / graded, per run |\n|---|---|---|\n");
 		for (Map.Entry<String, List<int[]>> e : perKind.entrySet()) {
 			boolean bold = ALL.equals(e.getKey());

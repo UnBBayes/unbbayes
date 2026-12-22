@@ -814,6 +814,8 @@ public class EvalHarnessTest {
 		assertTrue(text, text.contains("did not pass every run that graded them: dsep-1 1/2."));
 		// "all" is the last row
 		assertTrue(text, text.indexOf("| dsep |") < text.indexOf("| **all** |"));
+		// one run reads "1 run", not "1 runs"
+		assertTrue(EvalRunner.summary("OLLAMA m", Arrays.asList(first)).startsWith("### OLLAMA m, 1 run\n"));
 	}
 
 	/** Across runs, a provider error counts neither way: the rate is over graded tasks only (#1057, #1061). */

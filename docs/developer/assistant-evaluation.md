@@ -138,18 +138,22 @@ Once a week, each model gets five runs of the whole task set on the Mac, and the
 can't tell apart models a task or two apart; five show how far a score moves on its own.
 
 ```bash
-tools/assistant-eval/weekly.sh gemini-3.5-flash-lite GEMINI   # one run a day, Monday to Friday
+tools/assistant-eval/weekly.sh gemini-3.5-flash-lite GEMINI   # once a day: five runs, then the baseline
 tools/assistant-eval/weekly.sh qwen3.5:9b OLLAMA              # all five runs in one call
 ```
 
 - **Where it goes:** `tools/assistant-eval/results/<ISO week>-<model>/`.
   - `run-1.jsonl` to `run-5.jsonl`: every task's result, one JSON object per line.
-  - `no-tools.jsonl`: the baseline, run in the week's first call only.
+  - `no-tools.jsonl`: the baseline. On Ollama it runs in the week's first call; on Gemini it gets a sixth
+    call of its own, after the five runs.
   - `calls.txt`: when each call ran and at which commit.
   - `report.md`: the report.
-- **Why one run a day for Gemini:** the free tier's 500 requests a day per model are about one full run.
-  Each call adds a run and rebuilds the report from every run saved so far, so the report always says
-  "k of 5". On Ollama there is no quota, so one call does all five.
+- **Why one call a day for Gemini:** the free tier's 500 requests a day per model are about one full run.
+  W52's first call ran the baseline and a run together and went past the limit, because every retry of a 503
+  is a request. Its last 10 tasks, the Portuguese ones, were not run. So the baseline gets its own call, and
+  a Gemini week is six calls on six days. Each call adds to the folder and rebuilds the report from
+  everything saved so far, so the report always says "k of 5". On Ollama there is no quota, so one call does
+  all five runs and the baseline. `DRY_RUN=1` prints which arm the next call would run.
 - **The report** opens with the spread: per kind, the pass rate's range over the runs (min-max) and
   each run's passed / graded. Tasks the provider lost are not graded (see "Run it"), so a run's denominator
   can be smaller; compare rates, not counts. Then it gives run 1 with and without tools, then run 1 task by

@@ -10,6 +10,12 @@
 #               a hosted provider 1, since Gemini's free tier allows 500 requests a day per model and one
 #               full run sends about that many (#1057). Call it again on the next days until the week has 5.
 #
+# The no-tools baseline: on Ollama, the week's first call runs it too. On a hosted provider it gets a call of its
+# own, the sixth, once the five runs are in: the baseline and a run together went past 500 requests on W52's first
+# call (503s are retried, and every retry is a request), and the tasks left at the end, the Portuguese ones, were
+# not run. So a Gemini week is six calls on six days; a call after that only rebuilds the report.
+#
+# DRY_RUN=1 (env) prints which arm this call would run, and stops: nothing is built, sent or saved.
 # TASK_PREFIX=num (env) runs only the tasks whose id starts with it: for a quick check of this script, not for the
 # weekly report.
 #
@@ -37,20 +43,32 @@ JTO="-Djava.awt.headless=true"
 if [ -n "${WINDOW_PLACEMENT_JAR:-}" ]; then JTO="-javaagent:$WINDOW_PLACEMENT_JAR -Dapple.awt.UIElement=true $JTO"; fi
 export JAVA_TOOL_OPTIONS="$JTO"
 
+
+# the first call of the week runs the baseline too (#1060); later calls only add runs of the tools arm
+SAVED=$(ls "$DIR"/run-*.jsonl 2>/dev/null | wc -l | tr -d ' ')
+ARM=tools
+if [ "$PROVIDER" = OLLAMA ]; then
+	if [ ! -f "$DIR/no-tools.jsonl" ]; then ARM=both; fi
+elif [ "$SAVED" -ge 5 ]; then
+	# a hosted week's five runs are in: the baseline's own call, or nothing left to run
+	if [ -f "$DIR/no-tools.jsonl" ]; then ARM=none; else ARM=no-tools; fi
+fi
+if [ -n "${DRY_RUN:-}" ]; then echo "$DIR: $SAVED run(s) saved; this call runs arm $ARM"; exit 0; fi
 # Build the test classes once; MVN lets the org's build lock wrap Maven (MVN="mvnlock.sh mvn").
 ${MVN:-mvn} -o -q test-compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt || exit 1
 CP="target/test-classes:target/classes:$(cat target/cp.txt)"
-
-# the first call of the week runs the baseline too (#1060); later calls only add runs of the tools arm
-ARM=tools
-if [ ! -f "$DIR/no-tools.jsonl" ]; then ARM=both; fi
 STARTED="$(date -u +%FT%TZ)"
-java -Dunbbayes.eval.runs="$RUNS_NOW" -Dunbbayes.eval.pauseSeconds="$PAUSE" -Dunbbayes.eval.arm="$ARM" \
-	-Dunbbayes.eval.saveDir="$DIR" -cp "$CP" \
-	unbbayes.assistant.EvalRunner "$MODEL" "$PROVIDER" "$DIR/last-call.md" "${TASK_PREFIX:-}" | tee -a "$DIR/runs.log"
-STATUS=$?
-echo "$STARTED to $(date -u +%FT%TZ): $RUNS_NOW run(s), arm $ARM${TASK_PREFIX:+, only tasks $TASK_PREFIX*}, commit $(git rev-parse --short HEAD), exit $STATUS" \
-	>> "$DIR/calls.txt"
+STATUS=0
+if [ "$ARM" = none ]; then
+	echo "week complete: 5 runs and the baseline are in $DIR; rebuilding the report only"
+else
+	java -Dunbbayes.eval.runs="$RUNS_NOW" -Dunbbayes.eval.pauseSeconds="$PAUSE" -Dunbbayes.eval.arm="$ARM" \
+		-Dunbbayes.eval.saveDir="$DIR" -cp "$CP" \
+		unbbayes.assistant.EvalRunner "$MODEL" "$PROVIDER" "$DIR/last-call.md" "${TASK_PREFIX:-}" | tee -a "$DIR/runs.log"
+	STATUS=$?
+	echo "$STARTED to $(date -u +%FT%TZ): $([ "$ARM" = no-tools ] && echo "baseline" || echo "$RUNS_NOW run(s)"), arm $ARM${TASK_PREFIX:+, only tasks $TASK_PREFIX*}, commit $(git rev-parse --short HEAD), exit $STATUS" \
+		>> "$DIR/calls.txt"
+fi
 
 # the report from every run saved so far; calls.txt is its provenance (commit and dates of each call)
 PROVENANCE="Calls (UTC): $(paste -sd ';' "$DIR/calls.txt" | sed 's/;/; /g')."
