@@ -188,6 +188,7 @@
 						<!-- Protege writes logs/protege_0.log under protege.dir (default: the working directory);
 							keep it in target/ so that tests leave the source tree clean (#160) -->
 						<protege.dir>${project.build.directory}</protege.dir>
+						<unbbayes.user.plugins>${project.build.directory}/test-user-plugins</unbbayes.user.plugins>
 					</systemPropertyVariables>
 				</configuration>
 			</plugin>

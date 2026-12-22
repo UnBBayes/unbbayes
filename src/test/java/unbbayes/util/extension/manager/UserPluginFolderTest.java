@@ -82,4 +82,29 @@ public class UserPluginFolderTest {
 		assertEquals("the bundled one is the one loaded", "1.0.0",
 				h.getPluginManager().getRegistry().getPluginDescriptor("test.same").getVersion().toString());
 	}
+
+	@Test
+	public void theSystemPropertyMovesTheUserFolder() throws IOException {
+		String old = System.getProperty(UnBBayesPluginContextHolder.USER_PLUGINS_PROPERTY);
+		File moved = new File(tmp.getRoot(), "moved");
+		System.setProperty(UnBBayesPluginContextHolder.USER_PLUGINS_PROPERTY, moved.getAbsolutePath());
+		try {
+			assertEquals(moved, new UnBBayesPluginContextHolder().getUserPluginsDirectory());
+		} finally {
+			if (old == null) {
+				System.clearProperty(UnBBayesPluginContextHolder.USER_PLUGINS_PROPERTY);
+			} else {
+				System.setProperty(UnBBayesPluginContextHolder.USER_PLUGINS_PROPERTY, old);
+			}
+		}
+	}
+
+	/** The build points the property at target/, so no test touches the real home folder. */
+	@Test
+	public void theBuildKeepsTestsOffTheRealHomeFolder() {
+		String configured = System.getProperty(UnBBayesPluginContextHolder.USER_PLUGINS_PROPERTY);
+		assertNotNull("surefire sets " + UnBBayesPluginContextHolder.USER_PLUGINS_PROPERTY, configured);
+		assertFalse(configured, new File(configured).getAbsolutePath()
+				.startsWith(new File(System.getProperty("user.home"), ".unbbayes").getAbsolutePath()));
+	}
 }

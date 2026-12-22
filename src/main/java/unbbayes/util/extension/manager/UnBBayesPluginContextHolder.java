@@ -126,8 +126,11 @@ public class UnBBayesPluginContextHolder {
 	/**
 	 * Loads plugins situated at {@link #getPluginsDirectory()} folder
 	 * and publish them (make them usable).
-	 * If that folder does not exist, a warning is printed to the standard error
-	 * and no plugin is published.
+	 * Plug-ins of the per-user folder ({@link #getUserPluginsDirectory()}, created if missing) are loaded too, also
+	 * when the folder above does not exist (#1782). A user plug-in whose id is already installed is refused with a
+	 * warning; one whose id cannot be read (a broken manifest) skips that check and is passed on as before.
+	 * If the folder above does not exist, a warning is printed to the standard error
+	 * and only the user plug-ins are published.
 	 * @throws IOException
 	 */
 	public synchronized void publishPlugins() throws IOException {
