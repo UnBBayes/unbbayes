@@ -14,8 +14,11 @@ databases you supply under other names.
 ```bash
 uv run mebn-learning h5 --generated 4 --out /tmp/h5                  # a generated G-main database, root T0
 uv run mebn-learning h5 --db path/to/db T0 created --out /tmp/h5     # CSV folder or SQLite: SOURCE ROOT [TIME_COLUMN]
+uv run --extra parquet mebn-learning h5 --relbench FOLDER DECLARATION ROOT [TIME_COLUMN] --run-freeze FREEZE --out /tmp/h5
 ```
 
+`--relbench` reads a RelBench database through `load_relbench` (every file checked against its declaration, see
+[loaders](loaders.md)); the declaration's name is checked against the run freeze before any data is read. `--relbench`,
 `--db` and `--generated` can each be repeated: the verdict is taken over all the databases of one run. The other
 options are `--seed` (the split and `ONE`'s random instances, default 0), `--folds` (5), `--resamples` (10,000),
 `--no-second-rule-set` and `--out` (writes `h5.md` and `h5.json`; without it the report is printed). From Python,

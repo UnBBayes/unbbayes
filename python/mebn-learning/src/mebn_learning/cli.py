@@ -72,11 +72,20 @@ def _confirmatory(args: argparse.Namespace) -> int:
 
 
 def _h5(args: argparse.Namespace) -> int:
-    """The H5 harness on the databases named by ``--db`` and ``--generated``."""
+    """The H5 harness on the databases named by ``--relbench``, ``--db`` and ``--generated``.
+
+    A RelBench database's name is read from its declaration and checked against the run freeze before any of its data
+    is read, so an H5 database is not even loaded before the freeze.
+    """
     from . import h5
-    from .relational import load_database
+    from .relational import load_database, load_relbench, read_declaration
 
     dbs = []
+    for item in args.relbench:
+        if len(item) not in (3, 4):
+            raise ValueError(f"--relbench takes FOLDER DECLARATION ROOT [TIME_COLUMN], got {' '.join(item)}")
+        h5.check_run_freeze(read_declaration(item[1])["name"], args.run_freeze)  # before any data is read
+        dbs.append((load_relbench(item[0], item[1]), item[2], item[3] if len(item) == 4 else None))
     for item in args.db:
         if len(item) not in (2, 3):
             raise ValueError(f"--db takes SOURCE ROOT [TIME_COLUMN], got {' '.join(item)}")
@@ -86,7 +95,7 @@ def _h5(args: argparse.Namespace) -> int:
     for seed in args.generated:
         dbs.append((h5.generated_database(seed, args.root_entities, f"generated-{seed}"), "T0", None))
     if not dbs:
-        raise ValueError("name at least one database (--db or --generated)")
+        raise ValueError("name at least one database (--relbench, --db or --generated)")
     summary = h5.run(
         dbs,
         args.out,
@@ -173,6 +182,15 @@ def _build_parser() -> argparse.ArgumentParser:
     h = sub.add_parser(
         "h5",
         help="H5 harness: held-out log-loss of A0 against ONE (and FLAT) on relational databases (plan section 5, H5)",
+    )
+    h.add_argument(
+        "--relbench",
+        nargs="+",
+        action="append",
+        default=[],
+        metavar="ITEM",
+        help="a RelBench database: FOLDER DECLARATION ROOT [TIME_COLUMN] (read by load_relbench, every file checked "
+        "against the declaration; needs the extra 'parquet'); repeatable",
     )
     h.add_argument(
         "--db",
