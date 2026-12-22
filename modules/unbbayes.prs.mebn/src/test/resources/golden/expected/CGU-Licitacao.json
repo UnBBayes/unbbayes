@@ -1,0 +1,191 @@
+{
+ "entities": {},
+ "kb": "examples/mebn/CGU/kb.plm",
+ "answers": [
+  {
+   "args": [
+    "Empresa1",
+    "Socio1"
+   ],
+   "node": "SocioLaranja",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Empresa2",
+    "Socio1"
+   ],
+   "node": "SocioLaranja",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Empresa1"],
+   "node": "Socio",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Empresa2"],
+   "node": "Socio",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Socio1",
+    "Empresa1"
+   ],
+   "node": "PossuiCarro",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Socio1",
+    "Empresa2"
+   ],
+   "node": "PossuiCarro",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Empresa1"],
+   "node": "Tamanho",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Empresa2"],
+   "node": "Tamanho",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Socio1",
+    "Empresa1"
+   ],
+   "node": "PossuiImovel",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Socio1",
+    "Empresa2"
+   ],
+   "node": "PossuiImovel",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Socio1",
+    "Empresa1"
+   ],
+   "node": "Escolaridade",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Socio1",
+    "Empresa2"
+   ],
+   "node": "Escolaridade",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao1"],
+   "node": "VencedorLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao2"],
+   "node": "VencedorLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao1"],
+   "node": "DonoLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao2"],
+   "node": "DonoLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao1"],
+   "node": "ProjetoBasicoLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao2"],
+   "node": "ProjetoBasicoLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao1"],
+   "node": "ObjetoLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao2"],
+   "node": "ObjetoLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Orgao1",
+    "Objeto1"
+   ],
+   "node": "ConhecimentoDoObjeto",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Orgao1",
+    "Objeto2"
+   ],
+   "node": "ConhecimentoDoObjeto",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Empresa1",
+    "Empresa1"
+   ],
+   "node": "RelacaoPessoal",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Empresa1",
+    "Empresa2"
+   ],
+   "node": "RelacaoPessoal",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ProjetoBasico1",
+    "Objeto1"
+   ],
+   "node": "ProjetoBasicoDerivadoObjeto",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ProjetoBasico1",
+    "Objeto2"
+   ],
+   "node": "ProjetoBasicoDerivadoObjeto",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao1"],
+   "node": "IrregularidadeLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao2"],
+   "node": "IrregularidadeLicitacao",
+   "error": "SSBN_FAILED"
+  }
+ ],
+ "model": "examples/mebn/CGU/Licitacao.ubf",
+ "id": "CGU-Licitacao",
+ "issues": ["#2480"]
+}

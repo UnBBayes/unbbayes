@@ -1,0 +1,151 @@
+{
+ "entities": {
+  "Pizza": ["pizza1"],
+  "Wine": ["wine1"],
+  "Topping": ["topping1"],
+  "Number": ["number1"],
+  "Country": ["country1"],
+  "Client": ["client1"]
+ },
+ "kb": null,
+ "answers": [
+  {
+   "args": [
+    "wine1",
+    "number1"
+   ],
+   "node": "WineType",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["country1"],
+   "node": "OriginCountry",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["topping1"],
+   "node": "PizzaTopping",
+   "marginals": [
+    0.2,
+    0.2,
+    0.1,
+    0.1,
+    0.2,
+    0.1,
+    0.1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "CheeseTopping",
+    "FishTopping",
+    "FruitTopping",
+    "HerbSpiceTopping",
+    "MeatTopping",
+    "SauceTopping",
+    "VegetableTopping"
+   ]
+  },
+  {
+   "args": ["wine1"],
+   "node": "WineBody",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["wine1"],
+   "node": "WineFlavour",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Delicate",
+    "Moderate",
+    "Strong"
+   ]
+  },
+  {
+   "args": ["pizza1"],
+   "node": "PizzaBase",
+   "marginals": [
+    0.6,
+    0.4
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "DeepPanBase",
+    "ThinAndCrispyBase"
+   ]
+  },
+  {
+   "args": ["wine1"],
+   "node": "WineSugar",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Dry",
+    "OffDry",
+    "Sweet"
+   ]
+  },
+  {
+   "args": ["wine1"],
+   "node": "WineColour",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Red",
+    "Rose",
+    "White"
+   ]
+  },
+  {
+   "args": [
+    "pizza1",
+    "wine1"
+   ],
+   "node": "ServedTogether",
+   "marginals": [
+    0.7,
+    0.3,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "pizza1",
+    "topping1"
+   ],
+   "node": "ToppedBy",
+   "marginals": [
+    0.7,
+    0.3,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  }
+ ],
+ "model": "examples/mebn/WineAndPizza/WineAndPizza_Recursion.ubf",
+ "id": "WineAndPizza-WineAndPizza_Recursion",
+ "issues": []
+}
