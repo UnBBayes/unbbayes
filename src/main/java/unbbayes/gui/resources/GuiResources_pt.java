@@ -644,7 +644,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"CPFTableToolTip", "Editar probabilidade condicional usando tabela"},
 		
 		{"IOConflictTitle", "Conflito de extensão de E/S"},
-		{"IOConflictMessage", "Mais de um componente de E/S é compatível esta extensão de arquivo. Favor, selecionar o desejado."},
+		{"IOConflictMessage", "Mais de um componente de E/S é compatível com esta extensão de arquivo. Selecione o desejado."},
 
 		// log dialogue
 		{"printLogToolTip", "Imprimir log"},

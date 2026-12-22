@@ -165,7 +165,11 @@ public class PluginAwareFileExtensionIODelegator extends
 		            pluginCls = classLoader.loadClass(classParam.valueAsString());
 					
 		            BaseIO pluginIOObject = (BaseIO)pluginCls.newInstance();
-		            pluginIOObject.setName(nameParam.valueAsString());
+		            // the name shows in dialogs (e.g. the I/O conflict choice): in UnBBayes' language when the plug-in ships
+		            // a PluginResources bundle with <extension id>.name (#2368, like the menu names of #552)
+		            pluginIOObject.setName(unbbayes.util.extension.PluginTexts.text(classLoader, descr.getId(), ext.getId(),
+		            		unbbayes.util.extension.PluginTexts.NAME, nameParam.valueAsString(),
+		            		unbbayes.util.ResourceController.newInstance().getDefaultLocale()));
 		            ret.add(pluginIOObject);
 		            
 				} catch (Throwable e) {
