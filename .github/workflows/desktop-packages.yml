@@ -149,6 +149,7 @@ jobs:
             docs/get-started/first-network.md
             docs/pt/primeira-rede.md
             examples/bn/net/asia.net
+            examples/gallery/bnlearn/insurance.net
           sparse-checkout-cone-mode: false
 
       - uses: actions/download-artifact@v8
