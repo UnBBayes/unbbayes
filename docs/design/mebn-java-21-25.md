@@ -1,14 +1,14 @@
 # MEBN and PR-OWL on Java 21 and 25: spike and decision
 
-Status: **Decided (spike result)** · Issue: #1772 · Release: mebn-1.21.0 · Owner: MEBN team
+Status: **Decided (spike result)** · Issue: #1772 · Release: mebn-1.22.0 · Owner: MEBN team
 
 ## Question
 
 PR-OWL 2 runs on an old OWL stack: OWL API 3.1 and Protégé 4.1 (2010) on Felix 2.0.4 in
 `unbbayes.gui.mebn.ontology.protege`, and OWL API 5.1.11 with HermiT in
 `unbbayes.prs.mebn.ontology.prowl2.textmode`. PR-OWL 1 still uses Protégé 3.2 and Jena 2.4. Before
-mebn-1.23.0 moves the PR-OWL 2 modules to Java 21 and 25 (#1436), we wanted to know what breaks today.
-We also had to decide what comes first inside mebn-1.23.0: #1436 (Java 21/25 for the OWL stack) or
+mebn-1.24.0 moves the PR-OWL 2 modules to Java 21 and 25 (#1436), we wanted to know what breaks today.
+We also had to decide what comes first inside mebn-1.24.0: #1436 (Java 21/25 for the OWL stack) or
 #344 (merge the two PR-OWL 2 implementations).
 
 ## Answer in short
@@ -71,7 +71,7 @@ None of these depends on the JDK: each fails the same way on 21 and 25.
    bundles, Felix and the OWL API 5 line.
 3. **#344 fixes a user-visible problem now.** A PR-OWL 2 file made by one module can't be opened by
    the other (ProcurementRedFlags). Moving to Java 21 changes nothing a user sees.
-4. **Core 5.0 is not held up.** core-5.0 needs mebn-1.23.0 for its Java 21 baseline. Since the PR-OWL
+4. **Core 5.0 is not held up.** core-5.0 needs mebn-1.24.0 for its Java 21 baseline. Since the PR-OWL
    modules already build with `--release 21` and pass on 21 and 25, a small `--release 21` change can
    land early if core-5.0 needs it before #1436 is done.
 
