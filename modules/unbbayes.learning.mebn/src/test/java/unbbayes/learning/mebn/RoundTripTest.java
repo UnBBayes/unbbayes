@@ -317,8 +317,12 @@ public class RoundTripTest {
 		}
 	}
 
-	/** The same MFrags by name, each with the same number of nodes of every kind, at the same positions. */
-	private static void assertSameMFrags(String world, MultiEntityBayesianNetwork exported, MultiEntityBayesianNetwork other) {
+	/**
+	 * The same MFrags by name, each with the same number of nodes of every kind, and the same nodes at the same positions. A node is
+	 * matched by its class, name and arguments ({@link #nodeKey}), and a key must be unique in each MFrag, so no node can stand in for
+	 * another (#2503).
+	 */
+	static void assertSameMFrags(String world, MultiEntityBayesianNetwork exported, MultiEntityBayesianNetwork other) {
 		assertEquals(world + ": MFrag count", exported.getMFragList().size(), other.getMFragList().size());
 		for (unbbayes.prs.mebn.MFrag m : exported.getMFragList()) {
 			unbbayes.prs.mebn.MFrag o = other.getMFragByName(m.getName());
@@ -329,17 +333,85 @@ public class RoundTripTest {
 			assertEquals(at + "input nodes", m.getInputNodeList().size(), o.getInputNodeList().size());
 			assertEquals(at + "context nodes", m.getContextNodeList().size(), o.getContextNodeList().size());
 			assertEquals(at + "ordinary variables", m.getOrdinaryVariableList().size(), o.getOrdinaryVariableList().size());
-			for (unbbayes.prs.Node n : m.getNodeList()) {
-				unbbayes.prs.Node k = null;
-				for (unbbayes.prs.Node c : o.getNodeList()) {
-					if (c.getName().equals(n.getName()) && c.getClass() == n.getClass()) {
-						k = c;
-					}
-				}
-				assertTrue(at + "no node " + n.getName(), k != null);
-				assertEquals(at + n.getName(), n.getPosition(), k.getPosition());
+			Map<String, unbbayes.prs.Node> mine = byKey(at, m), theirs = byKey(at, o);
+			assertEquals(at + "nodes by class, name and arguments", new java.util.TreeSet<String>(mine.keySet()),
+					new java.util.TreeSet<String>(theirs.keySet()));
+			for (Map.Entry<String, unbbayes.prs.Node> e : mine.entrySet()) {
+				assertEquals(at + e.getKey(), e.getValue().getPosition(), theirs.get(e.getKey()).getPosition());
 			}
 		}
+	}
+
+	/** The nodes of an MFrag by {@link #nodeKey}; fails if two share a key. */
+	private static Map<String, unbbayes.prs.Node> byKey(String at, unbbayes.prs.mebn.MFrag mfrag) {
+		Map<String, unbbayes.prs.Node> out = new java.util.HashMap<String, unbbayes.prs.Node>();
+		for (unbbayes.prs.Node n : mfrag.getNodeList()) {
+			String key = nodeKey(n);
+			assertTrue(at + "two nodes are " + key, out.put(key, n) == null);
+		}
+		return out;
+	}
+
+	/**
+	 * A node's class, name and arguments: the ordinary variables of a resident or input node, the formula of a context node, the type of
+	 * an ordinary variable.
+	 */
+	static String nodeKey(unbbayes.prs.Node n) {
+		StringBuilder key = new StringBuilder(n.getClass().getSimpleName()).append(' ').append(n.getName());
+		List<unbbayes.prs.mebn.OrdinaryVariable> args = n instanceof unbbayes.prs.mebn.ResidentNode
+				? ((unbbayes.prs.mebn.ResidentNode) n).getOrdinaryVariableList()
+				: n instanceof unbbayes.prs.mebn.InputNode ? ((unbbayes.prs.mebn.InputNode) n).getOrdinaryVariableList() : null;
+		if (args != null) {
+			key.append('(');
+			for (int i = 0; i < args.size(); i++) {
+				key.append(i == 0 ? "" : ",").append(args.get(i).getName());
+			}
+			key.append(')');
+		} else if (n instanceof unbbayes.prs.mebn.ContextNode) {
+			key.append(' ').append(((unbbayes.prs.mebn.ContextNode) n).getFormula());
+		} else if (n instanceof unbbayes.prs.mebn.OrdinaryVariable) {
+			key.append(" : ").append(((unbbayes.prs.mebn.OrdinaryVariable) n).getValueType());
+		}
+		return key.toString();
+	}
+
+	/** #2503: the comparison of the editor check can fail: on a moved node, and on a node whose argument changed. */
+	@Test
+	public void theMFragComparisonFailsOnAMovedNodeOrAChangedArgument() throws Exception {
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(read("world-a", "theory.json"), "world-a");
+		File ubf = new File(tmp.newFolder(), "world-a.ubf");
+		exporter.save(mebn, ubf);
+		assertSameMFrags("world-a", mebn, unbbayes.io.mebn.UbfIO.getInstance().loadMebn(ubf));
+
+		MultiEntityBayesianNetwork moved = unbbayes.io.mebn.UbfIO.getInstance().loadMebn(ubf);
+		unbbayes.prs.Node node = moved.getMFragList().get(moved.getMFragList().size() - 1).getNodeList().get(0);
+		node.setPosition(node.getPosition().x + 1, node.getPosition().y);
+		assertComparisonFails("a moved node", mebn, moved);
+
+		MultiEntityBayesianNetwork renamed = unbbayes.io.mebn.UbfIO.getInstance().loadMebn(ubf);
+		unbbayes.prs.mebn.ResidentNode resident = null;
+		for (unbbayes.prs.mebn.MFrag m : renamed.getMFragList()) {
+			for (unbbayes.prs.mebn.ResidentNode r : m.getResidentNodeList()) {
+				if (resident == null && !r.getOrdinaryVariableList().isEmpty()) {
+					resident = r;
+				}
+			}
+		}
+		assertTrue(resident != null);
+		String before = nodeKey(resident);
+		resident.getOrdinaryVariableList().get(0).setName("oRenamed");
+		assertTrue(before + " vs " + nodeKey(resident), !before.equals(nodeKey(resident)));
+		assertComparisonFails("a changed argument", mebn, renamed);
+	}
+
+	private static void assertComparisonFails(String what, MultiEntityBayesianNetwork exported, MultiEntityBayesianNetwork other) {
+		try {
+			assertSameMFrags("world-a", exported, other);
+		} catch (AssertionError expected) {
+			return;
+		}
+		throw new AssertionError("the comparison passed with " + what);
 	}
 
 	/** The export report puts every family in a class, and says which tables UnBBayes can build on the training data. */
