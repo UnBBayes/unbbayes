@@ -36,6 +36,7 @@ Nothing here is run on an H5 database before the run freeze: :func:`run_database
 
 from __future__ import annotations
 
+import hashlib
 import itertools
 import json
 import math
@@ -364,10 +365,12 @@ class DatabaseResult:
         }
 
 
-FREEZE_FORMAT = "mebn-learning-h5-freeze/1"
+#: /2 (#2519): entries name ``seed_name`` and ``declaration_sha256`` instead of ``seed``; optional ``folds``, ``resamples``.
+#: /1 (#2514) is refused: a new set of keys is a new format (Uber TL).
+FREEZE_FORMAT = "mebn-learning-h5-freeze/2"
 #: The databases a frozen H5 run must name, exactly (plan 1.8, amendment 8): rel-arxiv is refused.
 H5_RUN_SET = ("rel-f1", "rel-stack", "rel-salt")
-_FREEZE_KEYS = {"format", "harness_commit", "databases"}
+_FREEZE_KEYS = {"format", "harness_commit", "seed", "databases"}
 _FREEZE_OPTIONAL = {"folds", "resamples"}  # absent: the plan's FOLDS and RESAMPLES
 _ENTRY_KEYS = {"root", "time_column", "seed_name", "declaration_sha256"}
 _SHA1 = re.compile(r"^[0-9a-f]{40}$")
@@ -380,15 +383,17 @@ _UNSET = object()  # "not checked": a time column of None is a value (a split in
 def read_run_freeze(path: str | Path) -> dict:
     """Read and check an H5 run freeze file (#2514, #2519), format :data:`FREEZE_FORMAT`::
 
-        {"format": "mebn-learning-h5-freeze/1",
+        {"format": "mebn-learning-h5-freeze/2",
          "harness_commit": "<40 hex digits: the commit whose code is frozen>",
+         "seed": <an integer of at least 0, the research lead's>,
          "folds": 5, "resamples": 10000,                      (optional: the plan's values when absent)
          "databases": {"rel-f1": {"root": "<root table>", "time_column": "<date column of the root>" or null,
                                   "seed_name": "H5/rel-f1", "declaration_sha256": "<64 hex digits>"},
                        "rel-stack": {...}, "rel-salt": {...}}}
 
-    ``databases`` names exactly :data:`H5_RUN_SET`. A database's seed is not written here: it is derived from the run-freeze
-    commit and ``seed_name`` (plan section 1, rule 2; :func:`load_frozen_run`). Every other key is required and no unknown
+    ``databases`` names exactly :data:`H5_RUN_SET`. Each database's seed is derived from ``harness_commit``, ``seed`` and its
+    ``seed_name`` (:func:`frozen_seed`), never from the commit that holds the freeze, so recommitting or amending the
+    freeze cannot re-roll it (Uber TL, #2524).
     key is allowed, so a typo cannot pass as a default. Errors name the file.
     """
     p = Path(path)
@@ -409,6 +414,8 @@ def read_run_freeze(path: str | Path) -> dict:
         raise ValueError(f"{p}: format {freeze['format']!r} is not {FREEZE_FORMAT!r}")
     if not isinstance(freeze["harness_commit"], str) or not _SHA1.match(freeze["harness_commit"]):
         raise ValueError(f"{p}: harness_commit must be a full commit SHA (40 lower-case hex digits)")
+    if not isinstance(freeze["seed"], int) or isinstance(freeze["seed"], bool) or freeze["seed"] < 0:
+        raise ValueError(f"{p}: seed must be an integer of at least 0")
     for key, least in (("folds", 2), ("resamples", 1)):
         v = freeze.get(key)
         if v is not None and (not isinstance(v, int) or isinstance(v, bool) or v < least):
@@ -486,40 +493,54 @@ def verify_harness_commit(harness_commit: str, freeze_path: str | Path, package_
     return head
 
 
-def freeze_commit_of(freeze_path: str | Path, package_dir: str | Path = PACKAGE_DIR) -> str:
-    """The run-freeze commit: the commit on HEAD's first-parent line that last changed the freeze file.
+def frozen_seed(harness_commit: str, seed: int, stream: str) -> int:
+    """A seed of a frozen H5 run: ``base_seed(harness_commit, f"{stream}#{seed}")`` (plan section 1, rule 2).
 
-    With a merged run-freeze pull request that is its merge (or squash) commit, whose SHA the seeds come from (plan section 1,
-    rule 2). Later commits on main that do not touch the file do not move it.
+    It depends on the frozen code's commit, the freeze's ``seed`` and the stream (a database's ``seed_name``, or
+    :data:`BOOTSTRAP_STREAM`), and not on the commit that holds the freeze file: recommitting or amending the freeze gives
+    the same seeds (Uber TL's ruling on #2524).
     """
-    pkg = Path(package_dir).resolve()
-    top = Path(_git(pkg, "rev-parse", "--show-toplevel")).resolve()
-    rel = Path(freeze_path).resolve().relative_to(top).as_posix()
-    c = _git(top, "log", "--first-parent", "-n", "1", "--format=%H", "HEAD", "--", rel)
-    if not _SHA1.match(c):
-        raise RuntimeError(f"no commit on HEAD's first-parent line adds the run freeze file {rel}")
-    return c
+    return base_seed(harness_commit, f"{stream}#{seed}")
 
 
 @dataclass
 class FrozenRun:
-    """What a run freeze fixes, with the seeds derived from the run-freeze commit."""
+    """What a run freeze fixes, with the derived seeds and the commit the run is made at."""
 
     path: str
+    freeze_sha256: str
     harness_commit: str
-    freeze_commit: str
+    run_commit: str  # HEAD at the run: the tagged head of the run-freeze pull request
+    seed: int
     folds: int
     resamples: int
     databases: dict[str, dict]
-    seeds: dict[str, int]  # database -> split seed, base_seed(freeze commit, seed_name)
-    bootstrap_seed: int  # base_seed(freeze commit, BOOTSTRAP_STREAM)
+    seeds: dict[str, int]  # database -> split seed, frozen_seed(harness_commit, seed, seed_name)
+    bootstrap_seed: int  # frozen_seed(harness_commit, seed, BOOTSTRAP_STREAM)
+
+    def record(self) -> dict:
+        """What ``h5.json`` records of the freeze (Uber TL, #2524)."""
+        return {
+            "file": self.path,
+            "file_sha256": self.freeze_sha256,
+            "harness_commit": self.harness_commit,
+            "run_commit": self.run_commit,
+            "seed": self.seed,
+            "folds": self.folds,
+            "resamples": self.resamples,
+            "seeds": dict(self.seeds),
+            "bootstrap_seed": self.bootstrap_seed,
+        }
 
 
-def load_frozen_run(run_freeze: str | Path, commit: str | None = None) -> FrozenRun:
+def load_frozen_run(
+    run_freeze: str | Path, commit: str | None = None, package_dir: str | Path = PACKAGE_DIR
+) -> FrozenRun:
     """Read the freeze, check that the checked-out code is the frozen code, and derive the seeds.
 
-    ``commit`` replaces the git checks, for the tests of the format: HEAD is ``commit``, nothing changed since, and the
-    seeds come from ``commit``. Raises ``ValueError`` (a refusal, as the command line reports it).
+    ``commit`` replaces the git checks, for the tests of the format: HEAD is ``commit`` and nothing changed since.
+    ``package_dir`` says which checkout to check (the tests use a throwaway repository). Raises ``ValueError`` (a refusal,
+    as the command line reports it).
     """
     freeze = read_run_freeze(run_freeze)
     if commit is not None:
@@ -528,23 +549,24 @@ def load_frozen_run(run_freeze: str | Path, commit: str | None = None) -> Frozen
                 f"{run_freeze}: the harness commit is {freeze['harness_commit']}, the checked-out commit is {commit}: "
                 "check out the frozen commit"
             )
-        c = commit
+        head = commit
     else:
         try:
-            verify_harness_commit(freeze["harness_commit"], run_freeze)
-            c = freeze_commit_of(run_freeze)
+            head = verify_harness_commit(freeze["harness_commit"], run_freeze, package_dir)
         except RuntimeError as e:  # a dirty tree, or no git: the code that runs is not the frozen code
             raise ValueError(f"cannot check the harness commit: {e}") from e
-    dbs = freeze["databases"]
+    hc, sd, dbs = freeze["harness_commit"], freeze["seed"], freeze["databases"]
     return FrozenRun(
         str(run_freeze),
-        freeze["harness_commit"],
-        c,
+        hashlib.sha256(Path(run_freeze).read_bytes()).hexdigest(),
+        hc,
+        head,
+        sd,
         freeze.get("folds", FOLDS),
         freeze.get("resamples", bs.RESAMPLES),
         dbs,
-        {n: base_seed(c, e["seed_name"]) for n, e in dbs.items()},
-        base_seed(c, BOOTSTRAP_STREAM),
+        {n: frozen_seed(hc, sd, e["seed_name"]) for n, e in dbs.items()},
+        frozen_seed(hc, sd, BOOTSTRAP_STREAM),
     )
 
 
@@ -603,7 +625,7 @@ def check_frozen_options(
     flags say whether ``--db``, ``--generated``, ``--root-entities`` or ``--seed`` were given. The research lead's list of
     11 options (comment 7967408910 on #2519): the set of databases (exactly the freeze's, no repeat), ``--db`` and
     ``--generated``, ``--root-entities``, each declaration's sha256, root and time column (its absence too), ``--seed``
-    (derived from the run-freeze commit, so none may be given), ``--folds``, ``--resamples`` and
+    (derived from the harness commit and the freeze's seed, so none may be given), ``--folds``, ``--resamples`` and
     ``--no-second-rule-set``. The data files themselves are checked by ``load_relbench`` against the declaration.
     """
     where = fr.path
@@ -614,8 +636,8 @@ def check_frozen_options(
             )
     if seed:
         raise ValueError(
-            f"{where}: --seed is refused under --run-freeze: each database's seed comes from the run-freeze commit "
-            f"{fr.freeze_commit} (plan section 1, rule 2)"
+            f"{where}: --seed is refused under --run-freeze: each database's seed comes from the harness commit "
+            f"{fr.harness_commit} and the freeze's seed {fr.seed} (plan section 1, rule 2)"
         )
     if not second_rule_set:
         raise ValueError(
@@ -933,7 +955,7 @@ def run(
 
     With ``run_freeze`` and an H5 database, the run is a frozen one (#2519): the databases must be exactly the freeze's,
     folds and resamples the frozen values, the second rule set on, and ``seed`` must be ``None``: each database's split seed
-    and the bootstrap's come from the run-freeze commit. Otherwise ``seed`` (default 0) is used for every database.
+    and the bootstrap's come from the harness commit and the freeze's seed. Otherwise ``seed`` (default 0) is used for every database.
     With ``out`` it writes ``h5.json`` and ``h5.md`` there.
     """
     frozen = run_freeze is not None and any(db.name in H5_DATABASES for db, _, _ in databases)
@@ -975,6 +997,8 @@ def run(
         else None
     )
     summary = summarise(main, second, boot, resamples)
+    if frozen:
+        summary["run_freeze"] = fr.record()
     if out is not None:
         o = Path(out)
         o.mkdir(parents=True, exist_ok=True)

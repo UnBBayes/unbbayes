@@ -331,6 +331,7 @@ def _frozen_cli(tmp_path, monkeypatch):
             {
                 "format": h5.FREEZE_FORMAT,
                 "harness_commit": commit,
+                "seed": 5,
                 "folds": 2,  # four drivers: two folds
                 "resamples": 50,
                 "databases": {
@@ -345,8 +346,7 @@ def _frozen_cli(tmp_path, monkeypatch):
             }
         )
     )
-    monkeypatch.setattr(h5, "verify_harness_commit", lambda harness, f: harness)  # the git rule: test_h5.py
-    monkeypatch.setattr(h5, "freeze_commit_of", lambda f: commit)
+    monkeypatch.setattr(h5, "verify_harness_commit", lambda harness, f, *_: harness)  # the git rule: test_h5.py
     args = ["h5", "--run-freeze", str(freeze), "--folds", "2", "--resamples", "50"]
     for f, d in dbs.values():
         args += ["--relbench", str(f), str(d), "driver"]
@@ -354,7 +354,7 @@ def _frozen_cli(tmp_path, monkeypatch):
 
 
 def test_h5_harness_runs_on_the_h5_databases_only_with_a_matching_freeze(tmp_path, monkeypatch):
-    """#2514, #2519: a run that matches the freeze goes ahead, with each database's seed from the run-freeze commit;
+    """#2514, #2519: a run that matches the freeze goes ahead, with each database's seed from the harness commit and the freeze's seed;
     a run that differs in any option is refused before ``load_relbench`` reads anything."""
     from mebn_learning.seeds import base_seed
 
@@ -364,7 +364,10 @@ def test_h5_harness_runs_on_the_h5_databases_only_with_a_matching_freeze(tmp_pat
     summary = json.loads((out / "h5.json").read_text())
     assert sorted(d["database"] for d in summary["primary"]["databases"]) == ["rel-f1", "rel-salt", "rel-stack"]
     seeds = {r["name"]: r["split"]["seed"] for r in summary["losses"]}
-    assert seeds == {n: base_seed("d" * 40, f"H5/{n}") for n in seeds}
+    assert seeds == {n: base_seed("d" * 40, f"H5/{n}#5") for n in seeds}
+    rec = summary["run_freeze"]  # h5.json records the freeze (Uber TL, #2524)
+    assert (rec["harness_commit"], rec["run_commit"], rec["seed"]) == ("d" * 40, "d" * 40, 5)
+    assert rec["seeds"] == seeds and rec["resamples"] == 50
     import mebn_learning.relational as rel
 
     monkeypatch.setattr(rel, "load_relbench", lambda *a: (_ for _ in ()).throw(AssertionError("data were read")))

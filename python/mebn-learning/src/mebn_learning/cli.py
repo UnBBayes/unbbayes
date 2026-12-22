@@ -76,7 +76,7 @@ def _h5(args: argparse.Namespace) -> int:
 
     With ``--run-freeze`` (#2514, #2519) every result-changing option is checked against the freeze before any data is
     read: only ``--relbench`` with exactly the frozen databases, declarations, roots and time columns, the frozen folds
-    and resamples, the second rule set, and no ``--seed`` (the seeds come from the run-freeze commit). Without it, an H5
+    and resamples, the second rule set, and no ``--seed`` (the seeds come from the freeze). Without it, an H5
     database is refused, before its data is read.
     """
     from . import h5
@@ -239,7 +239,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--seed",
         type=int,
         help="seed of the split, of ONE's random instances and of the bootstrap (default 0); refused with --run-freeze, "
-        "where each database's seed comes from the run-freeze commit",
+        "where each database's seed comes from the freeze (harness commit, seed, seed_name)",
     )
     h.add_argument("--folds", type=int, default=5, help="folds of a random split (plan: 5)")
     h.add_argument("--resamples", type=int, default=10_000, help="bootstrap resamples (plan: 10000)")
@@ -247,7 +247,7 @@ def _build_parser() -> argparse.ArgumentParser:
     h.add_argument(
         "--run-freeze",
         type=Path,
-        help="the run freeze file (format mebn-learning-h5-freeze/1), committed in the run-freeze commit; required for an "
+        help="the run freeze file (format mebn-learning-h5-freeze/2), committed by the run-freeze pull request; required for an "
         "H5 database. A frozen run takes exactly rel-f1, rel-stack and rel-salt through --relbench, with the frozen "
         "declarations, roots, time columns, folds and resamples; --db, --generated, --root-entities, --seed and "
         "--no-second-rule-set are refused",

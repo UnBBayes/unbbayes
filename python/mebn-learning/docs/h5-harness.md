@@ -57,11 +57,12 @@ and A0's learned parents per fold and template (the fragments for a reader).
 
 ## The run freeze file
 
-`--run-freeze FILE` (format `mebn-learning-h5-freeze/1`; #2514, #2519) fixes everything in a run that can change a result:
+`--run-freeze FILE` (format `mebn-learning-h5-freeze/2`; #2514, #2519; `/1` is refused) fixes everything in a run that can change a result:
 
 ```json
-{"format": "mebn-learning-h5-freeze/1",
+{"format": "mebn-learning-h5-freeze/2",
  "harness_commit": "<40 hex digits>",
+ "seed": <an integer, at least 0>,
  "folds": 5, "resamples": 10000,
  "databases": {"rel-f1":    {"root": "<root table>", "time_column": "<date column of the root>",
                              "seed_name": "H5/rel-f1", "declaration_sha256": "<64 hex digits>"},
@@ -72,9 +73,13 @@ and A0's learned parents per fold and template (the fragments for a reader).
 `folds` and `resamples` may be left out, and then are the plan's 5 and 10,000. Every other key is required, no unknown key
 is allowed, and `databases` names exactly rel-f1, rel-stack and rel-salt.
 
-**Seeds.** A frozen run takes no `--seed`. Each database's split seed is `base_seed(c, seed_name)`, and the bootstrap's is
-`base_seed(c, "bootstrap/H5")`, where `c` is the run-freeze commit (plan section 1, rule 2): the commit on HEAD's
-first-parent line that last changed the freeze file (`h5.freeze_commit_of`), so the merge of the run-freeze pull request.
+**Seeds.** A frozen run takes no `--seed`. Each database's split seed is `base_seed(harness_commit, "<seed_name>#<seed>")`,
+and the bootstrap's is `base_seed(harness_commit, "bootstrap/H5#<seed>")` (`h5.frozen_seed`; plan section 1, rule 2).
+They do not depend on the commit that holds the freeze file, so recommitting or amending the freeze cannot re-roll them
+(Uber TL's ruling on #2524).
+
+**The record.** `h5.json` gains `run_freeze`: the file and its sha256, `harness_commit`, `run_commit` (HEAD at the run:
+the tagged head of the run-freeze pull request), `seed`, `folds`, `resamples`, each database's seed and the bootstrap's.
 
 **What a frozen run refuses** (`h5.check_frozen_options`, the research lead's list on #2519), all before any data is read:
 
