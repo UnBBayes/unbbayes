@@ -9,7 +9,7 @@ CI or docs are not listed.
 ## 1.1.0 (unreleased until it is published)
 
 Web 1.1.0 adds the public REST API v1 (`/api/v1`), the contract the Python client builds on, and
-quiets and hardens the server. Built on released core 4.49.0 and MCP module 1.2.2, pinned to their release
+quiets and hardens the server. Built on released core 4.50.0 and MCP module 1.2.2, pinned to their release
 commits (`web/pins.env`). Operators: the hosted copy keeps v1 off until sign-in exists (ADR #1315, #1468);
 a server you run yourself has it on.
 
@@ -36,6 +36,7 @@ change. Errors carry `code`, `message`, `hint` and, in v1, `action` and `details
 
 | Issue | Summary |
 |---|---|
+| 2423 | Opening a network with continuous nodes no longer raises an alert that sends you to the desktop's Global Options; the editor shows a note that its beliefs need the desktop app, and the network still shows read-only. |
 | 2162 | Going Back from the editor to the start page no longer leaves it on "Working..." with every button disabled. |
 | 1343 | The gallery list reads each network's log once, not on every request. |
 | 2103, 2181 | Starting the jar or the container logs no warnings you did not cause: a missing plug-in folder is an information line, the API documentation settings are explicit, and the container's "no sign-in" warning is an information line (`UNBBAYES_WEB_EXPOSURE_ACK=container`, set by the image and `compose.yaml`). |

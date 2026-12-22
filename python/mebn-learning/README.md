@@ -72,6 +72,7 @@ one per attribute, one 0/1 column per subclass) and, for generated data, `truth.
 - The order of the templates is given, not learned.
 - At most two parents per template; relational paths up to length 2.
 - The posterior over parent sets is found by enumeration, so it does not scale to many candidate slots.
+- A learned theory's query can be too large for exact inference in UnBBayes (its junction tree does not fit in memory). Then select **Grounded Gibbs Sampling** as the SSBN algorithm in UnBBayes (it needs three plug-ins: MEBN Gibbs, Gibbs sampling and Monte Carlo sampling, see [Install the MEBN plug-in](../../docs/tutorials/mebn.md#install-the-mebn-plug-in)) and check its warnings (R-hat and standard error); see [docs/export-mtheory.md](docs/export-mtheory.md) and the [MEBN tutorial, step 6](../../docs/tutorials/mebn.md#6-another-ssbn-algorithm-gibbs-sampling).
 - Arc probabilities are posterior inclusion probabilities under a uniform inclusion prior: there is no
   elicited prior in this release. Recall of planted arcs is partial on small data.
 - The numbers of the pilot (`pilot/`) and of the confirmation run all come from generated data. The confirmation run of release 0.1.0
@@ -80,9 +81,9 @@ one per attribute, one 0/1 column per subclass) and, for generated data, `truth.
 ## Evaluation plan and pilot
 
 - `docs/evaluation-plan.md` is the pre-registered evaluation plan, **frozen on 13 December 2026**
-  (now version 1.4: version 1.0 with amendments 1 to 4; amendment 2 adds a learn-back demonstration on
+  (now version 1.5: version 1.0 with amendments 1 to 5; amendment 2 adds a learn-back demonstration on
   hand-built MTheories and measures of usefulness, and no hypothesis; amendment 3 adds benchmark B1 on
-  data backed by an ontology, with hypothesis H11; amendment 4 caps the size of H9's queries): the hypotheses, the result that
+  data backed by an ontology, with hypothesis H11; amendment 4 caps the size of H9's queries; amendment 5 names the models that write the C-indep domains): the hypotheses, the result that
   would refute each, the data and the thresholds, fixed before the confirmation runs. Its SHA-256 is
   in `docs/evaluation-plan.sha256`. `docs/evaluation-plan-freeze.md` lists the versions and says how
   to check the hash, how a change becomes an amendment, and how the confirmation seeds follow from
