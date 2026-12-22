@@ -143,10 +143,10 @@ MTheory. Ele traz o próprio leitor e a própria base de conhecimento, com uma e
 Descompacte-o em `plugins/`, ao lado do plug-in MEBN, e abra o UnBBayes de novo. A pasta dele,
 `plugins/unbbayes.gui.mebn.ontology.protege-<versão>/`, tem o mesmo exemplo em `examples/VehicleIdentification/`.
 
-Abra `VehicleIdentification.ubf` dessa pasta e escolha **UnBBayes File with PR-OWL 2.0**.
+Abra `VehicleIdentification.ubf` dessa pasta e escolha **Arquivo UnBBayes com PR-OWL 2.0**.
 
-![A pergunta "Conflito de extensão de E/S", com UnBBayes File with PR-OWL 2.0 escolhido](../assets/tutorials/prowl2-protege-pt/light/01-reader.png#only-light)
-![A pergunta "Conflito de extensão de E/S", com UnBBayes File with PR-OWL 2.0 escolhido](../assets/tutorials/prowl2-protege-pt/dark/01-reader.png#only-dark)
+![A pergunta "Conflito de extensão de E/S", com Arquivo UnBBayes com PR-OWL 2.0 escolhido](../assets/tutorials/prowl2-protege-pt/light/01-reader.png#only-light)
+![A pergunta "Conflito de extensão de E/S", com Arquivo UnBBayes com PR-OWL 2.0 escolhido](../assets/tutorials/prowl2-protege-pt/dark/01-reader.png#only-dark)
 
 A janela MEBN tem mais uma aba, **OWL2Entities**: as vistas do Protégé das classes, propriedades e indivíduos
 da ontologia. Em **Opções para MEBN > Base de Conhecimento** (*MEBN Options > Knowledge Base*), selecione

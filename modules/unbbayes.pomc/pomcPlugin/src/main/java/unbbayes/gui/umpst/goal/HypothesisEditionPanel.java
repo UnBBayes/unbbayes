@@ -144,13 +144,13 @@ public class HypothesisEditionPanel extends IUMPSTPanel {
 
 		if( hypothesis == null){
 			if (hypothesisFather!=null){
-				title = "Sub Hypothesis";
+				title = unbbayes.gui.umpst.resources.UmpstTexts.get("TtSubhypothesis");
 			}
 			else{
-				title = "Hypothesis";
+				title = unbbayes.gui.umpst.resources.UmpstTexts.get("TtHypothesis");
 			}
 		} else {
-			title =  "Hypothesis";	
+			title = unbbayes.gui.umpst.resources.UmpstTexts.get("TtHypothesis");	
 		}
 
 		// CREATE FORM 
@@ -469,7 +469,7 @@ public class HypothesisEditionPanel extends IUMPSTPanel {
 			data = new Object[30][3];
 		}
 
-		String[] columnNames = {"Type", "Name"};
+		String[] columnNames = {unbbayes.gui.umpst.resources.UmpstTexts.get("ttColType"), unbbayes.gui.umpst.resources.UmpstTexts.get("ttColName")};
 		
 		i=0;
 
@@ -479,7 +479,7 @@ public class HypothesisEditionPanel extends IUMPSTPanel {
 
 			for (Iterator<EntityModel> it = aux.iterator(); it.hasNext(); ) {
 				entity = it.next();
-				data[i][0] = "Entity";
+				data[i][0] = unbbayes.gui.umpst.TraceType.ENTITY;
 				data[i][1] = entity.getName();
 				i++;
 			}
@@ -490,7 +490,7 @@ public class HypothesisEditionPanel extends IUMPSTPanel {
 			TreeSet<String> sortedKeys = new TreeSet<String>(keys);
 
 			for (String key: sortedKeys){
-				data[i][0] = "Hypothesis";
+				data[i][0] = unbbayes.gui.umpst.TraceType.HYPOTHESIS;
 				data[i][1] = hypothesis.getMapSubHypothesis().get(key).getName();
 				i++;
 			}
@@ -503,7 +503,7 @@ public class HypothesisEditionPanel extends IUMPSTPanel {
 
 			for (Iterator<GroupModel> it = aux.iterator(); it.hasNext(); ) {
 				group = it.next();
-				data[i][0] = "Group";
+				data[i][0] = unbbayes.gui.umpst.TraceType.GROUP;
 				data[i][1] = group.getName();
 				i++;
 			}

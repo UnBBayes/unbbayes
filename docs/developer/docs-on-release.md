@@ -55,6 +55,10 @@ Every component's release checklist gets one more check after publishing:
       job shows **success**: a green build alone is not a deploy. Check it with
       `gh run list --workflow docs.yml --event release --limit 3` and `gh run view <id>`.
 - [ ] Each new page returns 200 on the live site, signed out (`curl -s -o /dev/null -w '%{http_code}' <url>`).
+- [ ] Update the product's line in the site's `src/data/releases.ts` (UnBBayes/unbbayes.github.io) to the new
+      tag, in a pull request, and run `node scripts/check-releases.mjs` there: every pin must say `ok`. The download
+      page and these docs link each product's own release, never GitHub's "latest release", which is whichever
+      product shipped last (#1107).
 - [ ] **Only then** merge any news post that links those pages. On 2026-12-14 the gallery post went live while
       docs-v4.49.0 had silently not deployed, and its links answered 404 for about 18.5 hours (#1929).
 

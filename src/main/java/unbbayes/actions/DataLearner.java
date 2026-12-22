@@ -127,4 +127,30 @@ public interface DataLearner {
 	 */
 	JSONObject fit(ProbabilisticNetwork network, DataTable data, double priorWeight, BooleanSupplier cancelled)
 			throws Exception;
+
+	/**
+	 * Like {@link #fit(ProbabilisticNetwork, DataTable, double, BooleanSupplier)}, with the
+	 * smoothing named: when {@code priorWeight} is 0, every cell of every table gets
+	 * {@code pseudocount} cases on top of its count, so a probability is
+	 * {@code (n[k] + c) / (n + states * c)}. 1 is add-one smoothing, the four-argument
+	 * method's; a tiny value such as {@code 1e-6} is near maximum likelihood (issue #2451). With
+	 * a prior ({@code priorWeight} above 0) the prior keeps every row defined and
+	 * {@code pseudocount} is not used.
+	 * <p>
+	 * Added in learning-1.16.0 as a {@code default} method, so a learner written before it keeps
+	 * working: the default takes only 1 and refuses any other value.
+	 *
+	 * @param pseudocount cases per cell when {@code priorWeight} is 0; above 0
+	 * @return a report as the four-argument method's
+	 * @throws IllegalArgumentException for a pseudocount this learner cannot use
+	 * @throws Exception                as the four-argument method
+	 */
+	default JSONObject fit(ProbabilisticNetwork network, DataTable data, double priorWeight, double pseudocount,
+			BooleanSupplier cancelled) throws Exception {
+		if (pseudocount != 1 && priorWeight == 0) {
+			throw new IllegalArgumentException(
+					"this learner smooths with one case per cell only; it takes no other pseudocount");
+		}
+		return fit(network, data, priorWeight, cancelled);
+	}
 }

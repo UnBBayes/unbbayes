@@ -20,6 +20,13 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
 
 - `Shots.java`: start UnBBayes at a fixed window size, open a network, paint the window at 2x.
 - `FirstNetworkTutorial.java`: the scenario for "Your first Bayesian network".
+- `GalleryDownloadTutorial.java`: File > Open with `asia.net` as the gallery's download page serves it, for the
+  "Or download it from the gallery" paragraph of the same page (#2433). Make the file with
+  `tools/gallery/downloads.py` (`credited_net("asia", ".")`) into a folder named `Downloads`, then
+  `capture.sh GalleryDownloadTutorial <Downloads>/asia.net docs/assets/tutorials/first-network-gallery` (and
+  `first-network-gallery-pt pt`). Its own folders, because `capture.sh` empties the output folder first. The
+  picture of the download page beside it (`gallery-download.png`) is a browser screenshot of the Asia entry
+  (`#asia`) in the built site, 900 px wide at 2x, light and dark.
 - `McpOpenedNetwork.java`: a network opened, compiled and (with `MCP_EVIDENCE="Node=state,..."`) given evidence, for the MCP tutorial (#1432).
 - `HelpMenuShots.java`: the Help menu (#449).
 - `ToolsMenuShots.java`: the Tools menu with the icons of the plug-ins in `UNBBAYES_HOME` (#1806), for before and after shots of plug-in icons. `-Dshots.menu=samplingMenu` (through `JAVA_TOOL_OPTIONS`) shoots the Sampling menu instead (#1807). A submenu works too: `-Dshots.menu=newMenu` shoots File > New (#1808).

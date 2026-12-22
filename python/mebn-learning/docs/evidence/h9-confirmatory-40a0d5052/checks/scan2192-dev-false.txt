@@ -1,0 +1,10 @@
+PATTERN h9-02 A0_any0_MFrag type T0_label: [oT0 <- ( oT0 = f0(oT1) ), oT02 <- ( oT02 = f3(oT1) )]
+PATTERN h9-03 A3_any0_MFrag type T0_label: [oT0 <- ( oT0 = f2(oT3) ), oT02 <- ( oT02 = f3(oT3) )]
+PATTERN h9-03 A10_MFrag type T0_label: [oT0 <- ( oT0 = f2(oT3) ), oT02 <- ( oT02 = f3(oT3) )]
+PATTERN h9-05 A5_any0_MFrag type T1_label: [oT1 <- ( oT1 = f3(oT2) ), oT12 <- ( oT12 = f1(oT2) )]
+PATTERN h9-05 A9_MFrag type T1_label: [oT1 <- ( oT1 = f1(oT2) ), oT12 <- ( oT12 = f3(oT2) )]
+PATTERN h9-06 A7_any0_MFrag type T1_label: [oT1 <- ( oT1 = f3(oT3) ), oT12 <- ( oT12 = f4(oT3) )]
+PATTERN h9-14 A1_any0_MFrag type T0_label: [oT0 <- ( oT0 = f0(oT1) ), oT02 <- ( oT02 = f3(oT1) )]
+PATTERN h9-16 A6_any0_MFrag type T1_label: [oT1 <- ( oT1 = f3(oT3) ), oT12 <- ( oT12 = f4(oT3) )]
+PATTERN h9-19 A4_any0_MFrag type T1_label: [oT1 <- ( oT1 = f3(oT2) ), oT12 <- ( oT12 = f1(oT2) )]
+SUMMARY form=direct theories=20 mfrags=529 equality_context_nodes=326 mfrags_with_pattern=9

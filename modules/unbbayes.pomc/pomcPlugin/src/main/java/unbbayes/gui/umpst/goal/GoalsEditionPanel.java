@@ -632,7 +632,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 			for (Iterator<EntityModel> it = aux.iterator(); it.hasNext(); ) {
 				entity = it.next();
 
-				data[i][0] = "Entity";
+				data[i][0] = unbbayes.gui.umpst.TraceType.ENTITY;
 				data[i][1] = entity;
 
 				i++;
@@ -642,7 +642,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 					for (Iterator<RuleModel> itRules = auxRules.iterator(); itRules.hasNext(); ) {
 						rule = itRules.next();
 
-						data[i][0] = "Rule";
+						data[i][0] = unbbayes.gui.umpst.TraceType.RULE;
 						data[i][1] = rule;
 						i++;
 					}
@@ -654,7 +654,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 					AttributeModel atribute;
 					for(String keyAtribute : sortedKeysAtribute){
 
-						data[i][0] = "Atribute";
+						data[i][0] = unbbayes.gui.umpst.TraceType.ATTRIBUTE;
 						data[i][1] = entity.getMapAtributes().get(keyAtribute);
 						i++;
 					}
@@ -666,7 +666,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 					for (Iterator<RelationshipModel> itRelationship = auxRelationship.iterator(); itRelationship.hasNext(); ) {
 						relationship = itRelationship.next();
 
-						data[i][0] = "Relationship";
+						data[i][0] = unbbayes.gui.umpst.TraceType.RELATIONSHIP;
 						data[i][1] = relationship;
 						i++;
 					}
@@ -677,7 +677,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 					for (Iterator<GroupModel> itGroups = auxGroups.iterator(); itGroups.hasNext(); ) {
 						group = itGroups.next();
 
-						data[i][0] = "Group";
+						data[i][0] = unbbayes.gui.umpst.TraceType.GROUP;
 						data[i][1] = group;
 						i++;
 					}
@@ -692,7 +692,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 
 			for (String key: sortedKeys){
 
-				data[i][0] = "Goals";
+				data[i][0] = unbbayes.gui.umpst.TraceType.SUBGOAL;
 				data[i][1] = goal.getSubgoals().get(key);
 				i++;
 			}
@@ -703,7 +703,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 
 			for (String key: sortedKeys){
 
-				data[i][0] = "Hypothesis";
+				data[i][0] = unbbayes.gui.umpst.TraceType.HYPOTHESIS;
 				data[i][1] = goal.getMapHypothesis().get(key);
 				i++;
 			}    	
@@ -716,7 +716,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 			for (Iterator<GroupModel> it = aux.iterator(); it.hasNext(); ) {
 				group = it.next();
 
-				data[i][0] = "Group";
+				data[i][0] = unbbayes.gui.umpst.TraceType.GROUP;
 				data[i][1] = group;
 
 				i++;

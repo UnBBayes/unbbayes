@@ -32,7 +32,7 @@ public class TableGoals extends TableObject{
 	
 	Integer i = 0;
 
-	String[] columnNames = {"ID","Goal","","",""};
+	String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttGoal"),"","",""};
 
 	Object[][] data = {};
 

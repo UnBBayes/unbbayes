@@ -35,7 +35,7 @@ public class TableSubatribute extends TableObject{
 	private IconController iconController = IconController.getInstance(); 
 
 
-	String[] columnNames = {"id","Attribute","","",""};
+	String[] columnNames = {"id",unbbayes.gui.umpst.resources.UmpstTexts.get("ttAtribute"),"","",""};
 	Object[][] data = {};
 
 	/**private constructors make class extension almost impossible,

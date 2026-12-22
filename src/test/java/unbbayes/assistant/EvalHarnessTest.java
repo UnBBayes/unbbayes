@@ -22,6 +22,9 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  */
 public class EvalHarnessTest {
 
+	/** How the Gemini client starts every error it reports. */
+	private static final String G = "error: generativelanguage.googleapis.com: ";
+
 	private final FakeTransport model = new FakeTransport();
 	private final EvalRunner runner = new EvalRunner(AssistantSettings.of(Provider.OLLAMA, null), model, null);
 
@@ -676,18 +679,124 @@ public class EvalHarnessTest {
 		assertTrue(text, text.contains("Median time per task: 3 s"));
 	}
 
-	/** Only a provider's 429 counts as rate limited, so only those tasks are run again. */
-	@Test
-	public void rateLimitedTasksAreRecognised() {
-		assertTrue(EvalRunner.rateLimited(new EvalRunner.Result("num-6", "number",
-				"error: generativelanguage.googleapis.com: too many requests (a rate or free-tier limit)", 0,
-				Arrays.<String>asList())));
-		assertFalse(EvalRunner.rateLimited(new EvalRunner.Result("num-6", "number",
-				"error: generativelanguage.googleapis.com: the key was refused", 0, Arrays.<String>asList())));
-		assertFalse(EvalRunner.rateLimited(new EvalRunner.Result("num-1", "number", null, 0, Arrays.<String>asList())));
+	private static EvalRunner.Result failed(String id, String failure) {
+		return new EvalRunner.Result(id, "number", failure, 0, Arrays.<String>asList());
 	}
 
-	/** Several runs: the range per kind and in all, and the tasks that did not pass every time. */
+	/** A per-minute 429 and a 503 are run again; a refused key, the daily limit and a model's mistake are not (#1057). */
+	@Test
+	public void retryableTasksAreRecognised() {
+		assertTrue(EvalRunner.retryable(failed("num-6", G + "too many requests (a rate or free-tier limit)")));
+		assertTrue(EvalRunner.retryable(failed("num-2", G + ChatClient.BUSY)));
+		assertFalse(EvalRunner.retryable(failed("num-6", G + ChatClient.DAILY_LIMIT)));
+		assertFalse(EvalRunner.retryable(failed("num-6", G + "the key was refused")));
+		assertFalse(EvalRunner.retryable(failed("num-3", "does not state 0.8340")));
+		assertFalse(EvalRunner.retryable(failed("num-1", null)));
+	}
+
+	/** Provider-side endings are not graded; the model's own failures and a refused key are (#1057). */
+	@Test
+	public void providerErrorsAreNotGraded() {
+		assertTrue(EvalRunner.notGraded(failed("a", G + ChatClient.BUSY)));
+		assertTrue(EvalRunner.notGraded(failed("b", G + ChatClient.DAILY_LIMIT)));
+		assertTrue(EvalRunner.notGraded(failed("c", EvalRunner.NOT_RUN)));
+		assertTrue(EvalRunner.notGraded(failed("d", G + "error 500")));
+		assertTrue(EvalRunner.notGraded(failed("e",
+				"error: the answer from generativelanguage.googleapis.com was cut off before it ended")));
+		// a refused key is the user's to fix, and a wrong answer is the model's: both stay failures
+		assertFalse(EvalRunner.notGraded(failed("f", G + "the key was refused")));
+		assertFalse(EvalRunner.notGraded(failed("g", "filled tables before the user agreed")));
+		assertFalse(EvalRunner.notGraded(failed("h", null)));
+		// no answer: from a hosted provider, not graded; from a local model (a timeout, a stopped Ollama), a failure
+		assertTrue(EvalRunner.notGraded(failed("i", "error: no answer from generativelanguage.googleapis.com: Read timed out")));
+		assertFalse(EvalRunner.notGraded(failed("j", "error: no answer from localhost: Read timed out")));
+		assertFalse(EvalRunner.notGraded(failed("k", "error: no answer from 127.0.0.1: Connection refused")));
+	}
+
+	/**
+	 * One daily-limit flag spans the calls of an invocation (both arms, every run): once it is set, a later
+	 * call sends nothing and lists its tasks as not run (#2429 review).
+	 */
+	@Test
+	public void dailyLimitHoldsAcrossArmsAndRuns() throws Exception {
+		java.util.concurrent.atomic.AtomicBoolean limit = new java.util.concurrent.atomic.AtomicBoolean();
+		final List<String> sent = new java.util.ArrayList<String>();
+		EvalRunner.TaskRun arm = task -> {
+			sent.add(task.getString("id"));
+			return failed(task.getString("id"), G + ChatClient.DAILY_LIMIT);
+		};
+		List<Long> sleeps = new java.util.ArrayList<Long>();
+		EvalRunner.runEach(Arrays.asList(plainTask("num-1"), plainTask("num-2")), "", arm, task -> true, 0, sleeps::add,
+				" (no tools)", limit);
+		List<EvalRunner.Result> second = EvalRunner.runEach(Arrays.asList(plainTask("num-1"), plainTask("num-2")), "",
+				arm, task -> true, 0, sleeps::add, "", limit);
+		assertEquals(Arrays.asList("num-1"), sent); // only the first request of the first arm was sent
+		assertEquals(EvalRunner.NOT_RUN, second.get(0).failure);
+		assertEquals(EvalRunner.NOT_RUN, second.get(1).failure);
+	}
+
+	private static JSONObject plainTask(String id) {
+		return new JSONObject().put("id", id).put("kind", "number");
+	}
+
+	/** A 503 is waited out and the task run again; the pause follows every task that was sent. */
+	@Test
+	public void runEachRetriesABusyProvider() throws Exception {
+		final java.util.Map<String, Integer> calls = new java.util.HashMap<String, Integer>();
+		final List<Long> sleeps = new java.util.ArrayList<Long>();
+		List<EvalRunner.Result> results = EvalRunner.runEach(Arrays.asList(plainTask("num-1"), plainTask("num-2")), "",
+				task -> {
+					String id = task.getString("id");
+					int n = calls.merge(id, 1, Integer::sum);
+					// num-1 is busy twice, then answers
+					return failed(id, "num-1".equals(id) && n <= 2 ? G + ChatClient.BUSY : null);
+				}, task -> true, 5, sleeps::add, "", new java.util.concurrent.atomic.AtomicBoolean());
+		assertEquals(2, results.size());
+		assertTrue(results.get(0).passed());
+		assertEquals(Integer.valueOf(3), calls.get("num-1"));
+		// two waits from RATE_LIMIT_WAITS_SECONDS, then the 5 s pause after each task
+		assertEquals(Arrays.asList(EvalRunner.RATE_LIMIT_WAITS_SECONDS[0] * 1000L,
+				EvalRunner.RATE_LIMIT_WAITS_SECONDS[1] * 1000L, 5000L, 5000L), sleeps);
+	}
+
+	/** Once the daily limit is used up, the tasks left are listed as not run and no request is sent for them. */
+	@Test
+	public void runEachStopsAtTheDailyLimit() throws Exception {
+		final List<String> sent = new java.util.ArrayList<String>();
+		final List<Long> sleeps = new java.util.ArrayList<Long>();
+		List<EvalRunner.Result> results = EvalRunner.runEach(
+				Arrays.asList(plainTask("num-1"), plainTask("num-2"), plainTask("num-3"), plainTask("dsep-1")), "num",
+				task -> {
+					sent.add(task.getString("id"));
+					return failed(task.getString("id"), "num-2".equals(task.getString("id")) ? G + ChatClient.DAILY_LIMIT : null);
+				}, task -> true, 0, sleeps::add, "", new java.util.concurrent.atomic.AtomicBoolean());
+		assertEquals(Arrays.asList("num-1", "num-2"), sent); // no request for num-3; dsep-1 is outside the prefix
+		assertEquals(3, results.size());
+		assertEquals(EvalRunner.NOT_RUN, results.get(2).failure);
+		assertEquals("num-3", results.get(2).id);
+		assertTrue("no wait helps a daily limit: " + sleeps, sleeps.isEmpty());
+	}
+
+	/** The report counts passes out of graded tasks and lists provider errors as not graded (#1057). */
+	@Test
+	public void reportLeavesProviderErrorsOutOfTheCounts() {
+		String text = EvalRunner.report("GEMINI m", Arrays.asList(failed("num-1", null),
+				failed("num-2", G + ChatClient.BUSY), failed("num-3", "does not state 0.8340")));
+		assertTrue(text, text.contains("| Kind | Passed | Not graded |"));
+		assertTrue(text, text.contains("| number | 1 / 2 | 1 |"));
+		assertTrue(text, text.contains("| **all** | **1 / 2** | **1** |"));
+		assertTrue(text, text.contains("Not graded: 1 of 3 tasks"));
+		assertTrue(text, text.contains("| num-2 | not graded: " + G));
+		// only the model's own failure has its answer quoted
+		assertTrue(text, text.contains("- **num-3**"));
+		assertFalse(text, text.contains("- **num-2**"));
+		// with no provider error, the table keeps its old shape
+		String plain = EvalRunner.report("OLLAMA m", Arrays.asList(failed("num-1", null)));
+		assertTrue(plain, plain.contains("| Kind | Passed |\n|---|---|\n"));
+		assertFalse(plain, plain.contains("Not graded"));
+	}
+
+	/** Several runs: the pass rate's range per kind and in all, each run's counts, and the unstable tasks (#1061). */
 	@Test
 	public void summaryOfSeveralRuns() {
 		List<EvalRunner.Result> first = Arrays.asList(
@@ -698,10 +807,113 @@ public class EvalHarnessTest {
 				new EvalRunner.Result("dsep-1", "dsep", null, 1000, Arrays.<String>asList()));
 		String text = EvalRunner.summary("OLLAMA m", Arrays.asList(first, second));
 		assertTrue(text, text.contains("### OLLAMA m, 2 runs"));
-		assertTrue(text, text.contains("| number | 1 / 1 |"));
-		assertTrue(text, text.contains("| dsep | 0-1 / 1 |"));
-		assertTrue(text, text.contains("| **all** | **1-2 / 2** |"));
-		assertTrue(text, text.contains("did not pass every run: dsep-1 1/2."));
+		assertTrue(text, text.contains("| number | 100% | 1 / 1, 1 / 1 |"));
+		assertTrue(text, text.contains("| dsep | 0-100% | 0 / 1, 1 / 1 |"));
+		assertTrue(text, text.contains("| **all** | **50-100%** | 1 / 2, 2 / 2 |"));
+		assertTrue(text, text.contains("Not graded, per run (provider errors): 0, 0."));
+		assertTrue(text, text.contains("did not pass every run that graded them: dsep-1 1/2."));
+		// "all" is the last row
+		assertTrue(text, text.indexOf("| dsep |") < text.indexOf("| **all** |"));
+		// one run reads "1 run", not "1 runs"
+		assertTrue(EvalRunner.summary("OLLAMA m", Arrays.asList(first)).startsWith("### OLLAMA m, 1 run\n"));
+	}
+
+	/** Across runs, a provider error counts neither way: the rate is over graded tasks only (#1057, #1061). */
+	@Test
+	public void summaryLeavesProviderErrorsOut() {
+		List<EvalRunner.Result> busy = Arrays.asList(failed("num-1", null), failed("num-2", G + ChatClient.BUSY));
+		List<EvalRunner.Result> clean = Arrays.asList(failed("num-1", null), failed("num-2", "does not state 0.5"));
+		String text = EvalRunner.summary("GEMINI m", Arrays.asList(busy, clean));
+		assertTrue(text, text.contains("| number | 50-100% | 1 / 1, 1 / 2 |"));
+		assertTrue(text, text.contains("Not graded, per run (provider errors): 1, 0."));
+		assertTrue(text, text.contains("num-2 0/1"));
+	}
+
+	/** A saved run reads back as it was written, failures, tools, answer and retries included (#1061). */
+	@Test
+	public void savedRunsReadBack() throws Exception {
+		java.io.File dir = java.nio.file.Files.createTempDirectory("weekly").toFile();
+		EvalRunner.Result r = new EvalRunner.Result("num-3", "number", "does not state 0.8340", 1234,
+				Arrays.asList("describe_network", "query"), "About 0.83 | with a bar");
+		r.retries = 1;
+		java.io.File f = new java.io.File(dir, "run-1.jsonl");
+		EvalRunner.save(f, Arrays.asList(r, failed("num-1", null)));
+		List<EvalRunner.Result> back = EvalRunner.load(f);
+		assertEquals(2, back.size());
+		assertEquals("num-3", back.get(0).id);
+		assertEquals("does not state 0.8340", back.get(0).failure);
+		assertEquals(1234, back.get(0).millis);
+		assertEquals(Arrays.asList("describe_network", "query"), back.get(0).tools);
+		assertEquals("About 0.83 | with a bar", back.get(0).answer);
+		assertEquals(1, back.get(0).retries);
+		assertNull(back.get(1).failure);
+	}
+
+	/**
+	 * Each run of a week starts a fifth of the list further on, so a daily limit that cuts runs short loses
+	 * different tasks each run; results come back in the task file's order (#2430 review).
+	 */
+	@Test
+	public void eachRunStartsElsewhereAndReportsInTaskOrder() {
+		assertEquals(0, EvalRunner.startOf(1, 98));
+		assertEquals(20, EvalRunner.startOf(2, 98)); // a fifth of 98, rounded up
+		assertEquals(80, EvalRunner.startOf(5, 98));
+		assertEquals(22, EvalRunner.startOf(7, 98)); // 6 * 20 = 120 wraps round to 22
+		assertEquals(0, EvalRunner.startOf(3, 0));
+		List<JSONObject> tasks = Arrays.asList(plainTask("a-1"), plainTask("a-2"), plainTask("a-3"), plainTask("a-4"));
+		List<JSONObject> rotated = EvalRunner.rotate(tasks, 1);
+		assertEquals(Arrays.asList("a-2", "a-3", "a-4", "a-1"), ids(rotated));
+		assertEquals(tasks, EvalRunner.rotate(tasks, 0));
+		List<EvalRunner.Result> results = Arrays.asList(failed("a-3", null), failed("a-1", null), failed("zz-9", null),
+				failed("a-2", null));
+		List<String> order = new java.util.ArrayList<String>();
+		for (EvalRunner.Result r : EvalRunner.inTaskOrder(results, tasks)) {
+			order.add(r.id);
+		}
+		assertEquals(Arrays.asList("a-1", "a-2", "a-3", "zz-9"), order); // an unlisted id goes last
+	}
+
+	private static List<String> ids(List<JSONObject> tasks) {
+		List<String> ids = new java.util.ArrayList<String>();
+		for (JSONObject t : tasks) {
+			ids.add(t.getString("id"));
+		}
+		return ids;
+	}
+
+	/** Runs are numbered on from the highest saved one and read in number order, run-2 before run-10 (#1061). */
+	@Test
+	public void runFilesInOrder() throws Exception {
+		java.io.File dir = java.nio.file.Files.createTempDirectory("weekly").toFile();
+		assertEquals("run-1.jsonl", EvalRunner.nextRunFile(dir).getName());
+		for (String name : new String[] { "run-10.jsonl", "run-2.jsonl", "no-tools.jsonl", "report.md" }) {
+			new java.io.File(dir, name).createNewFile();
+		}
+		List<java.io.File> files = EvalRunner.runFiles(dir);
+		assertEquals(2, files.size());
+		assertEquals("run-2.jsonl", files.get(0).getName());
+		assertEquals("run-11.jsonl", EvalRunner.nextRunFile(dir).getName());
+	}
+
+	/** The weekly report merges the saved runs and the baseline, and says how many of the planned runs it has (#1061). */
+	@Test
+	public void weeklyReportMergesSavedRuns() throws Exception {
+		java.io.File dir = new java.io.File(java.nio.file.Files.createTempDirectory("weekly").toFile(), "2026-W52-m");
+		EvalRunner.save(new java.io.File(dir, "run-1.jsonl"), Arrays.asList(failed("num-1", null), failed("num-2", "does not state 0.5")));
+		EvalRunner.save(new java.io.File(dir, "run-2.jsonl"), Arrays.asList(failed("num-1", null), failed("num-2", null)));
+		EvalRunner.save(new java.io.File(dir, "no-tools.jsonl"), Arrays.asList(failed("num-1", "x"), failed("num-2", "y")));
+		String text = WeeklyReport.text(dir, "GEMINI m", 5, "Calls (UTC): a.");
+		assertTrue(text, text.startsWith("# Weekly assistant evaluation: GEMINI m, 2026-W52-m"));
+		assertTrue(text, text.contains("Runs: **2 of 5** planned (the week is not complete yet). Calls (UTC): a."));
+		assertTrue(text, text.contains("| number | 50-100% | 1 / 2, 2 / 2 |"));
+		assertTrue(text, text.contains("| number | 1 / 2 | 0 / 2 | +1 |")); // run 1 against the baseline
+		assertTrue(text, text.contains("### Task by task: GEMINI m, run 1"));
+		try {
+			WeeklyReport.text(java.nio.file.Files.createTempDirectory("empty").toFile(), "m", 5, "");
+			throw new AssertionError("an empty folder has no report");
+		} catch (IllegalStateException expected) {
+			assertTrue(expected.getMessage().contains("no saved run"));
+		}
 	}
 
 	/**

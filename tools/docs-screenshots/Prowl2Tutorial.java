@@ -91,7 +91,7 @@ public class Prowl2Tutorial {
 		JComboBox<?> readers = Dialogs.component(question, JComboBox.class);
 		Shots.onEdt(() -> {
 			for (int i = 0; i < readers.getItemCount(); i++) {
-				if (String.valueOf(readers.getItemAt(i)).contains(steps.reader)) {
+				if (isReader(readers.getItemAt(i), steps.reader)) {
 					readers.setSelectedIndex(i);
 				}
 			}
@@ -234,6 +234,17 @@ public class Prowl2Tutorial {
 		}
 	}
 
+	/**
+	 * Whether a list entry of the I/O conflict question is this reader, by its English name or by the Portuguese one
+	 * ("UnBBayes File with PR-OWL 2.0" is "Arquivo UnBBayes com PR-OWL 2.0" in the PT run, #2368).
+	 */
+	static boolean isReader(Object item, String reader) {
+		String text = String.valueOf(item);
+		String english = "UnBBayes File with ";
+		return text.contains(reader)
+				|| (reader.startsWith(english) && text.contains("Arquivo UnBBayes com " + reader.substring(english.length())));
+	}
+
 	/** Waits for the "I/O extension conflict" question: a dialog whose list offers this reader. */
 	static JDialog waitForReaderQuestion(String reader) throws Exception {
 		long end = System.currentTimeMillis() + 60000;
@@ -243,7 +254,7 @@ public class Prowl2Tutorial {
 					JComboBox<?> combo = Dialogs.component((JDialog) w, JComboBox.class);
 					if (combo != null) {
 						for (int i = 0; i < combo.getItemCount(); i++) {
-							if (String.valueOf(combo.getItemAt(i)).contains(reader)) {
+							if (isReader(combo.getItemAt(i), reader)) {
 								return (JDialog) w;
 							}
 						}

@@ -47,7 +47,7 @@ The Docs workflow runs `--check` (without `--site`) and the tests, so a change t
 plug-in fails the render.
 
 Pages outside this list (install, first network, home page, banner, nav) carry no version number on purpose:
-they link to the [latest release](https://github.com/UnBBayes/unbbayes/releases/latest). Page and image file
+they link to the site's [download page](https://unbbayes.org/download/#products), which pins each product's current release (#1107). Page and image file
 names carry no version either, so links stay the same.
 
 **Published vs. new.** 4.38.64 was published on 2026-12-06 and its home-site post (`2026-12-new-editor.md`) is
