@@ -72,7 +72,5 @@ some state in static fields.
 
 ## From Python, and from AI chats
 
-- **Python:** the `unbbayes` package is a thin client of the UnBBayes web server on your computer; every number comes
-  from the engine. See [Use UnBBayes from Python](../tutorials/python.md).
 - **AI chats and agents (MCP):** the MCP server lets Claude, ChatGPT and other MCP clients build and query networks
   with exact inference. See [the MCP server](mcp-server.md) and its [user guide](../user-guide/mcp.md).

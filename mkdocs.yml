@@ -16,6 +16,9 @@ copyright: UnBBayes is free software under the GNU LGPL v3.
 docs_dir: docs
 exclude_docs: |
   requirements.txt
+  # held until web-1.1.0 and python-0.1.0 are released (ruled on #1038, #1992); kept on disk for test_tutorial.py
+  /tutorials/python.md
+  /pt/tutorial-python.md
 # One page per SourceForge ticket (issue #188): reached from the tracker tables, not the nav.
 not_in_nav: |
   /project/sourceforge/bugs/[0-9]*.md
@@ -148,7 +151,6 @@ nav:
           - Monte, organize e compartilhe no navegador: pt/tutorial-web-construir.md
           - Peça ao Claude probabilidades exatas com o UnBBayes: pt/tutorial-mcp.md
           - Faça uma pergunta a uma rede da galeria pelo Claude: pt/tutorial-mcp-galeria.md
-          - Use o UnBBayes a partir do Python: pt/tutorial-python.md
           - Experimentar os modelos relacionais probabilísticos: pt/prm.md
           - Experimentar redes lógicas de Markov: pt/mln.md
           - Experimentar as redes bayesianas subjetivas: pt/sbn.md
@@ -211,7 +213,6 @@ nav:
       - Build, organise and share in the browser: tutorials/web-build.md
       - Ask Claude for exact probabilities with UnBBayes: tutorials/mcp.md
       - Ask a gallery network a question through Claude: tutorials/mcp-gallery.md
-      - Use UnBBayes from Python: tutorials/python.md
       - Experimental:
           - Try probabilistic relational models: tutorials/prm.md
           - Try PRM with the API: tutorials/prm-api.md
