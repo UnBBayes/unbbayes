@@ -256,7 +256,8 @@ make_image() {
 	cp "$HERE/README.txt" "$OUT/$name/README.txt"
 	archive "$OUT/$name"
 	rm -rf "$work"
-	echo "package.sh: wrote $OUT/$name.zip ($(du -h "$OUT/$name.zip" | cut -f 1))"
+	# the file's size in MiB (wc -c), not du's disk usage, which rounds up to blocks
+	echo "package.sh: wrote $OUT/$name.zip ($(wc -c < "$OUT/$name.zip" | awk '{ printf "%.1f MiB", $1 / 1048576 }'))"
 }
 
 case "${1:-}" in

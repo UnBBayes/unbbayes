@@ -6,8 +6,8 @@
 #
 # Output: the artifact `desktop-packages`, with unbbayes-<version>-<platform>.zip for the four platforms and
 # SHA256SUMS.txt. On a v4.* tag the desktop release workflow (#1118) attaches those files to the release: it calls
-# this workflow (workflow_call) and downloads the artifact `desktop-packages` from the same run. This workflow never
-# writes to a release itself, so its token is read-only.
+# this workflow (workflow_call) and downloads the artifact `desktop-packages` from the same run; #1118 then drops
+# this workflow's own v4.* tag trigger. This workflow never writes to a release itself, so its token is read-only.
 name: Desktop packages
 
 on:
@@ -15,6 +15,8 @@ on:
   # packaging changes, because the four runners (two of them macOS) are the scarce ones (see mcp-packages.yml).
   push:
     branches: [main]
+    # Until the desktop release workflow (#1118) exists, a v4.* tag builds the archives here. #1118 calls this
+    # workflow (workflow_call) on the tag, and then removes this tag trigger, so a tag is not built twice.
     tags: ['v4.*']
     paths:
       - 'tools/release/desktop/**'
@@ -39,7 +41,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # a literal name, not github.workflow: under workflow_call that is the caller's name, and the caller's own group
+  # would then match this one and wait on itself (#1118)
+  group: desktop-packages-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
