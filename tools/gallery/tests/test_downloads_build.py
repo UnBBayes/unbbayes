@@ -138,6 +138,18 @@ class BuildTest(Built):
             self.assertEqual((self.out / again["zip"]["file"]).read_bytes(),
                              (pathlib.Path(other) / again["zip"]["file"]).read_bytes())
 
+    def test_alarm_says_our_file_differs_from_bnlearns(self):
+        differs = catalogue.OWN_COPIES["alarm"]["differs"]
+        self.assertIn(differs["en"], downloads.credits_txt("alarm"))
+        for lang in ("en", "pt"):
+            entry = downloads.render_entry("alarm", self.manifest, "downloads/", lang)
+            self.assertIn('<p class="gallery-note">%s</p>' % html.escape(differs[lang]), entry)
+        self.assertIn("Disconnect is 0.05 here and 0.10 there", differs["en"])
+        # the other entries carry no such line: Asia agrees with bnlearn's reference
+        for m in catalogue.MODELS:
+            if m != "alarm":
+                self.assertNotIn("gallery-note", downloads.render_entry(m, self.manifest, "downloads/", "en"), m)
+
     def test_win95pts_carries_its_note(self):
         self.assertIn(catalogue.MODELS["win95pts"]["note"], downloads.credits_txt("win95pts"))
 

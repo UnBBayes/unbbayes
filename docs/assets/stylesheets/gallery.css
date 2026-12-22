@@ -26,3 +26,9 @@
 .gallery-entry details pre code {
   white-space: pre-wrap;
 }
+/* A note that the offered file differs from the source's copy (ALARM, #1799 review). */
+.gallery-note {
+  border-left: 0.2rem solid var(--md-accent-fg-color);
+  padding-left: 0.6rem;
+  font-size: 0.7rem;
+}

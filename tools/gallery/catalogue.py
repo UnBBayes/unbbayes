@@ -58,7 +58,16 @@ OWN_COPIES = {
     "asia": {"file": "examples/bn/net/asia.net", "since": "2009-09-14", "commit": "fbfd006f7",
              "model_by": "Lauritzen and Spiegelhalter (1988)"},
     "alarm": {"file": "examples/bn/net/alarm.net", "since": "2002-04-13", "commit": "b0015555a",
-              "model_by": "Beinlich et al. (1989)"},
+              "model_by": "Beinlich et al. (1989)",
+              # Our ALARM's numbers are not bnlearn's: 25 of its 37 prior marginals differ (checked 2026-12-22,
+              # #1799 review). The gallery entry and CREDITS.txt say so, since Source links to bnlearn's copy.
+              "differs": {
+                  "en": "This file is UnBBayes's own version: its probabilities differ from bnlearn's copy "
+                  "(for example, Disconnect is 0.05 here and 0.10 there), so results won't match bnlearn's file.",
+                  "pt": "Este arquivo é a versão do próprio UnBBayes: as probabilidades dele são diferentes das da "
+                  "cópia do bnlearn (por exemplo, Disconnect é 0,05 aqui e 0,10 lá), então os resultados não vão "
+                  "coincidir com os do arquivo do bnlearn.",
+              }},
 }
 
 #: When the download evidence below was last checked (#1798).

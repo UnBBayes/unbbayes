@@ -178,6 +178,9 @@ def credits_txt(model_id):
         lines.append("Parameters: " + m["parameters_from"] + ".")
     if m.get("note"):
         lines.append("Note: " + m["note"] + ".")
+    differs = catalogue.OWN_COPIES.get(model_id, {}).get("differs")
+    if differs:
+        lines.append("Note: " + differs["en"])
     return "\n".join(lines) + "\n"
 
 
@@ -260,6 +263,8 @@ def render_entry(model_id, manifest, prefix, lang="en"):
         credit += ' · <a href="https://doi.org/%s">doi:%s</a>' % (html.escape(m["doi"]), html.escape(m["doi"]))
     if item:
         credit += "<br>" + html.escape(file_origin(model_id, lang))
+    differs = catalogue.OWN_COPIES.get(model_id, {}).get("differs")
+    note = '<p class="gallery-note">%s</p>\n\n' % html.escape(differs[lang]) if differs and item else ""
     cite = m["citation"] + (" doi:" + m["doi"] if m["doi"] else "")
     return (
         '<div class="gallery-entry" id="%s" markdown>\n\n'
@@ -267,11 +272,12 @@ def render_entry(model_id, manifest, prefix, lang="en"):
         '<p class="gallery-size">%s</p>\n\n'
         '<p class="gallery-actions">%s</p>\n\n'
         '<p class="gallery-credit">%s</p>\n\n'
+        "%s"
         '??? quote "%s"\n\n'
         "    ```text\n    %s\n    ```\n\n"
         "</div>\n"
         % (model_id, m["title"], html.escape(c["size"].format(nodes=m["nodes"], arcs=m["arcs"])), actions,
-           credit, c["cite"], cite)
+           credit, note, c["cite"], cite)
     )
 
 
