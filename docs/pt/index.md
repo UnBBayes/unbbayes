@@ -9,10 +9,11 @@ O UnBBayes é software livre sob a [GNU LGPL v3](https://github.com/UnBBayes/unb
 2. [Sua primeira rede bayesiana](primeira-rede.md): abrir o exemplo *Asia*, ler as tabelas de
    probabilidade, compilar, inserir evidências e ler as probabilidades a posteriori; depois, montar a rede
    do zero.
-
-3. [Novidades](novidades/index.md): o que mudou desde a 4.22.18; o anúncio, com imagens
+3. [Início rápido do MEBN](mebn-inicio-rapido.md): do download a uma primeira consulta numa rede bayesiana
+   multi-entidade, em sete passos, com o tempo de cada um.
+4. [Novidades](novidades/index.md): o que mudou desde a 4.22.18; o anúncio, com imagens
    de antes e depois, está no [site principal](https://unbbayes.org/news/2026-12-new-editor/) (em inglês).
-4. [O editor web](editor-web.md): o editor no navegador, rodando no seu computador.
+5. [O editor web](editor-web.md): o editor no navegador, rodando no seu computador.
 
 ## Ajuda
 
