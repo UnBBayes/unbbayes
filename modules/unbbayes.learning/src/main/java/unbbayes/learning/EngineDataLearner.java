@@ -33,8 +33,10 @@ import unbbayes.prs.exception.InvalidParentException;
  * add-one smoothing (one case per cell, as Tools &gt; Learning), so no probability is 0 for want of
  * a case.</li>
  * </ul>
- * K2 stops when its thread is interrupted (#1687); the other searches run to their end, and the
- * action's time limit abandons them (#1090 gives every search a time budget).
+ * The search gets a {@link LearningBudget} from {@link Request#getSearchSeconds()} (#1090): when it runs
+ * out, every search keeps the best structure it has, and the report says {@code "stoppedEarly": true}.
+ * The action's cancel comes with an interrupt of the thread, which stops the search with
+ * {@link LearningCancelledException}.
  */
 public class EngineDataLearner implements DataLearner {
 
@@ -96,9 +98,14 @@ public class EngineDataLearner implements DataLearner {
 		String search = AlgorithmController.SCORING_ALGORITHMS.GES.name().equals(algorithm)
 				? AlgorithmController.SCORING_ALGORITHMS.GES_DAG.name()
 				: algorithm;
+		// the searches stop at the deadline with what they have; the action's cancel comes with an
+		// interrupt of this thread, which cancels them (#1687)
+		LearningBudget budget = request.getSearchSeconds() > 0 ? LearningBudget.ofSeconds(request.getSearchSeconds())
+				: LearningBudget.unlimited();
 		// throws IllegalArgumentException for constraints that contradict each other
-		new AlgorithmController(variables, matrix, repetitions, matrix.length,
-				new String[] { AlgorithmController.PARADIGMS.Scoring.name(), search, METRIC, "" }, false, constraints);
+		AlgorithmController run = new AlgorithmController(variables, matrix, repetitions, matrix.length,
+				new String[] { AlgorithmController.PARADIGMS.Scoring.name(), search, METRIC, "" }, false, constraints,
+				budget);
 		double searchSeconds = (System.nanoTime() - start) / 1e9;
 		stopIfCancelled(cancelled);
 
@@ -129,6 +136,7 @@ public class EngineDataLearner implements DataLearner {
 		stopIfCancelled(cancelled);
 		JSONObject report = new JSONObject().put("algorithm", algorithm).put("search", search).put("score", METRIC)
 				.put("rowsForStructure", complete.size()).put("searchSeconds", Math.round(searchSeconds * 1000) / 1000.0)
+				.put("searchTimeLimitSeconds", request.getSearchSeconds()).put("stoppedEarly", run.isStoppedEarly())
 				.put("prior", "add-one (one case per cell)");
 		describe(fitted, report);
 		return new Learned(net, report);

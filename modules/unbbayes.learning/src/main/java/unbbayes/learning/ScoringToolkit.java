@@ -30,6 +30,9 @@ public abstract class ScoringToolkit extends LearningToolkit{
     /** The switch that stops the search, or null (issue #1687). */
     private CancelFlag cancelFlag;
 
+    /** The time budget, or null for none (issue #1090). */
+    private LearningBudget budget;
+
     private double equivalentSampleSize = DEFAULT_EQUIVALENT_SAMPLE_SIZE;
     
     
@@ -221,6 +224,27 @@ public abstract class ScoringToolkit extends LearningToolkit{
    protected void checkCancelled(){
        if ((cancelFlag != null && cancelFlag.isCancelled()) || Thread.currentThread().isInterrupted()) {
            throw new LearningCancelledException();
+       }
+       if (budget != null && budget.shouldStop()) {
+           throw new OutOfTime();
+       }
+   }
+
+   /**
+    * Sets the time budget (issue #1090); null for none. Its cancel flag cancels the search too. When
+    * its deadline passes, the next score throws {@link OutOfTime}, which the learner catches to stop
+    * with what it has.
+    */
+   protected void setBudget(LearningBudget budget){
+       this.budget = budget;
+   }
+
+   /** Thrown by {@link #checkCancelled()} when the time budget runs out (issue #1090): control flow only. */
+   protected static final class OutOfTime extends RuntimeException {
+       private static final long serialVersionUID = 1L;
+
+       OutOfTime() {
+           super("the time budget ran out", null, false, false);
        }
    }
 

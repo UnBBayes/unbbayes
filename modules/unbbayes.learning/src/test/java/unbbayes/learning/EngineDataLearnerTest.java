@@ -95,6 +95,34 @@ public class EngineDataLearnerTest {
 		ok("query", null);
 	}
 
+	/** Every search, out of time at once, keeps the start: the required arc, and tables that answer queries (#1090). */
+	@Test
+	public void aSearchOutOfTimeStillGivesANetwork() {
+		for (String algorithm : EngineDataLearner.ALGORITHMS) {
+			ok("load_data", weather(2000, false));
+			JSONObject learned = ok("learn_network", json("{'algorithm': '" + algorithm
+					+ "', 'time_limit_seconds': 1e-6, 'required_arcs': [['Rain', 'Wet']]}"));
+			assertTrue(algorithm + ": " + learned, learned.getBoolean("stopped_early"));
+			assertTrue(learned.getJSONObject("report").getBoolean("stoppedEarly"));
+			assertEquals(algorithm + ": " + learned, 1, learned.getJSONArray("arcs").length());
+			assertTrue(hasArc(learned, "Rain", "Wet"));
+			ok("query", null);
+		}
+	}
+
+	/** With time to spare, a time limit changes nothing (#1090). */
+	@Test
+	public void aSearchWithTimeToSpareGivesTheSameNetwork() {
+		for (String algorithm : EngineDataLearner.ALGORITHMS) {
+			ok("load_data", weather(2000, false));
+			JSONObject free = ok("learn_network", json("{'algorithm': '" + algorithm + "'}"));
+			JSONObject timed = ok("learn_network", json("{'algorithm': '" + algorithm + "', 'time_limit_seconds': 20}"));
+			assertFalse(timed.getBoolean("stopped_early"));
+			assertEquals(algorithm, free.getJSONArray("arcs").toString(), timed.getJSONArray("arcs").toString());
+			assertEquals(16, timed.getJSONObject("report").getDouble("searchTimeLimitSeconds"), 1e-9);
+		}
+	}
+
 	@Test
 	public void honoursBackgroundKnowledge() {
 		ok("load_data", weather(2000, false));
