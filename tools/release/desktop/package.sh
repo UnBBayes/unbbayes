@@ -14,7 +14,13 @@
 #   tools/release/desktop/package.sh check-jdk
 #       prints the JDK this script would use and its version, and fails if it is not Java 21.
 #
-# Before it: build the core and its dist with `mvn -DskipTests package assembly:single` at the repository root;
+# Release build (the default): the runtime comes from the pinned Temurin archive of tools/release/mcp/jdks.txt for
+# <platform>. The script downloads it with fetch-jdk.sh, which checks the archive's SHA-256 against the pin and
+# refuses a mismatch, and runs jlink and jpackage from that JDK. A JDK from the PATH or JAVA_HOME is never used,
+# and a <target JDK> argument is refused. For a local try, ALLOW_UNPINNED_JDK=1 uses the JDK of JAVA_HOME or the PATH
+# (or <target JDK>) instead, after checking its version against the pin; a release build never sets it.
+#
+# Before it: build the plug-ins with tools/release/desktop/build-plugins.sh, and build the core and its dist with `mvn -DskipTests package assembly:single` at the repository root;
 # that makes target/unbbayes-<version>-dist.zip, the same zip the classic download is. This script
 # unpacks that zip as the content of the app, so the classic zip and the app never differ in files.
 #
@@ -26,14 +32,18 @@
 #   UNBBAYES_VERSION  version in the file names (default: the version in pom.xml, without -SNAPSHOT
 #                     if UNBBAYES_RELEASE=1)
 #   DIST_ZIP          the dist zip to use (default: target/unbbayes-<version>-dist.zip)
-#   PLUGINS_DIR       a folder of extra plug-in folders (for example the verified plug-ins of #916)
-#                     copied into the app's plugins/; none by default
+#   PLUGINS_DIR       the folder of built plug-ins (default: target/desktop-plugins, made by build-plugins.sh):
+#                     one folder per plug-in. Every supported plug-in of tools/release/announce/plugins.tsv
+#                     (the verified list of #916) must be there, or the build fails
 #   OUT               output folder (default: target/desktop-release at the repository root)
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
 OUT=${OUT:-"$ROOT/target/desktop-release"}
+# the pinned Temurin table, and the supported plug-ins (the verified list, #916)
+JDKS=${JDKS_FILE:-"$ROOT/tools/release/mcp/jdks.txt"}
+PLUGIN_TABLE="$ROOT/tools/release/announce/plugins.tsv"
 
 # Modules the app needs beyond what jdeps finds in the jar and lib/ (reflection and service loading
 # hide them from jdeps). A module is added only with the feature that needs it.
@@ -79,6 +89,22 @@ app_version() {
 	echo "$1" | sed 's/[^0-9.].*$//'
 }
 
+# Prints "<os> <arch>" of jdks.txt for the platform name $1.
+jdk_row() {
+	case "$1" in
+	macos-aarch64) echo "mac aarch64" ;;
+	macos-x64) echo "mac x64" ;;
+	linux-x64) echo "linux x64" ;;
+	windows-x64) echo "windows x64" ;;
+	*) die "unknown platform $1 (macos-aarch64, macos-x64, linux-x64, windows-x64)" ;;
+	esac
+}
+
+# Prints the artifactIds of the supported plug-ins (tier "supported" of plugins.tsv): the verified list of #916.
+supported_plugins() {
+	awk -F'\t' '!/^#/ && $2 == "supported" { print $1 }' "$PLUGIN_TABLE"
+}
+
 # Prints the jmods folder of the JDK $1.
 jmods() {
 	for dir in "$1/jmods" "$1/Contents/Home/jmods"; do
@@ -100,11 +126,10 @@ modules() {
 
 # Fails unless the JDK $1 is the Temurin release pinned in tools/release/mcp/jdks.txt (jlink needs the host JDK
 # and the target's jmods at exactly one version, and the pin is the reviewed trust root). The pinned release
-# is in the download URL: .../jdk-21.0.13.1%2B2/... gives 21.0.13.1. ALLOW_UNPINNED_JDK=1 skips the check
-# for a local try; a release build never sets it.
+# is in the download URL: .../jdk-21.0.13.1%2B2/... gives 21.0.13.1. Used for local tries only; a release build
+# fetches the pinned archive and checks its SHA-256 instead.
 check_pin() {
-	[ "${ALLOW_UNPINNED_JDK:-0}" = 1 ] && { echo "package.sh: warning: JDK pin not checked" >&2; return; }
-	pinned=$(sed -n 's#.*jdk-\([0-9.]*\)%2B.*#\1#p' "$ROOT/tools/release/mcp/jdks.txt" | sort -u)
+	pinned=$(sed -n 's#.*jdk-\([0-9.]*\)%2B.*#\1#p' "$JDKS" | sort -u)
 	[ "$(echo "$pinned" | wc -l)" -eq 1 ] && [ -n "$pinned" ] || die "jdks.txt does not pin exactly one JDK release"
 	rel=""
 	for f in "$1/release" "$1/Contents/Home/release"; do [ -f "$f" ] && rel=$f; done
@@ -116,18 +141,37 @@ check_pin() {
 make_image() {
 	[ $# -ge 1 ] || die "usage: package.sh app-image <platform> [<target JDK>]"
 	platform=$1
+	row=$(jdk_row "$platform")
+	work="$OUT/work-$platform"
+	if [ "${ALLOW_UNPINNED_JDK:-0}" = 1 ]; then
+		# local try: the JDK of JAVA_HOME or the PATH, or the one given; only its version is checked
+		jdk=${2:-$(dirname "$(dirname "$(tool jlink)")")}
+		check_pin "$jdk"
+	else
+		[ $# -lt 2 ] || die "a <target JDK> is only for local tries (ALLOW_UNPINNED_JDK=1): a release build uses the pinned archive"
+		# release build: the pinned archive, its SHA-256 checked by fetch-jdk.sh, never a JDK from the PATH
+		rm -rf "$work"
+		mkdir -p "$work/jdk"
+		# shellcheck disable=SC2086
+		jdk=$(JDKS_FILE="$JDKS" "$ROOT/tools/release/mcp/fetch-jdk.sh" $row "$work/jdk") || die "could not fetch the pinned JDK for $platform"
+		case "$jdk" in
+		"$work"/*) ;;
+		*) die "fetch-jdk.sh printed $jdk, outside $work" ;;
+		esac
+		JAVA_HOME=$jdk
+		[ -d "$jdk/Contents/Home" ] && JAVA_HOME=$jdk/Contents/Home
+		export JAVA_HOME
+		PATH="$JAVA_HOME/bin:$PATH"
+		export PATH
+	fi
 	jlink=$(tool jlink)
 	jpackage=$(tool jpackage)
-	jdk=${2:-$(dirname "$(dirname "$jlink")")}
-	check_pin "$jdk"
 	ver=$(version)
 	name="unbbayes-$ver-$platform"
 	zip_in=${DIST_ZIP:-"$ROOT/target/unbbayes-$ver-dist.zip"}
-	[ -f "$zip_in" ] || die "no $zip_in: build it first with mvn -DskipTests package at the repository root"
+	[ -f "$zip_in" ] || die "no $zip_in: build it first with mvn -DskipTests package assembly:single at the repository root"
 	command -v zip >/dev/null 2>&1 || command -v 7z >/dev/null 2>&1 || die "zip not found"
 
-	work="$OUT/work-$platform"
-	rm -rf "$work"
 	mkdir -p "$work/in" "$work/image"
 	# the dist zip has one top folder: its content is what the app carries
 	unzip -q "$zip_in" -d "$work/unzipped"
@@ -139,11 +183,15 @@ make_image() {
 	jarname=$(basename "$jar")
 	# the classic launchers do not belong in an app that has its own
 	rm -f "$work/in/unbbayes.sh" "$work/in/unbbayes.bat"
-	if [ -n "${PLUGINS_DIR:-}" ]; then
-		[ -d "$PLUGINS_DIR" ] || die "PLUGINS_DIR $PLUGINS_DIR is not a folder"
-		mkdir -p "$work/in/plugins"
-		cp -R "$PLUGINS_DIR"/. "$work/in/plugins/"
-	fi
+	# the plug-ins: every supported one (#916's list) from the built plug-in folders, or the build fails
+	plugins=${PLUGINS_DIR:-"$ROOT/target/desktop-plugins"}
+	[ -d "$plugins" ] || die "no plug-ins folder $plugins: run tools/release/desktop/build-plugins.sh first"
+	mkdir -p "$work/in/plugins"
+	for id in $(supported_plugins); do
+		dir=$(ls -d "$plugins/$id" "$plugins/$id"-[0-9]* 2>/dev/null | head -n 1)
+		[ -n "$dir" ] && [ -f "$dir/plugin.xml" ] || die "supported plug-in $id is missing from $plugins (or has no plugin.xml)"
+		cp -R "$dir" "$work/in/plugins/"
+	done
 
 	mods=$(modules "$work/in" "$jar")
 	echo "package.sh: jlink $platform from $jdk with $mods"
