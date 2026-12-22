@@ -21,7 +21,7 @@ What is new:
 - Large MEBN ground networks compile: the largest clique of one study falls from 143 million to 8 million cells.
 - log4j 1.2 is removed. Posteriors are normalised to 1e-6. Empty or garbage .dne files are refused with an error.
   The network window's toolbar has names for screen readers.
-- The early Spring Boot REST server module is removed; use the web server's REST API v1.
+- The early Spring Boot REST server module is removed; its replacement, the web server's REST API v1, comes with Web 1.1.0, the next release.
 
 Not on Maven Central yet: the upload waits for Central's monthly cap, until 2027-01-01 (UTC).
 

@@ -22,7 +22,7 @@ O que há de novo:
 - Redes MEBN grandes compilam: a maior clique de um estudo cai de 143 milhões para 8 milhões de células.
 - O log4j 1.2 foi removido. As probabilidades são normalizadas até 1e-6. Arquivos .dne vazios ou com lixo são
   recusados com um erro. A barra de ferramentas da janela da rede tem nomes para leitores de tela.
-- O módulo do servidor REST inicial em Spring Boot foi removido; use a API REST v1 do servidor web.
+- O módulo do servidor REST inicial em Spring Boot foi removido; a substituta, a API REST v1 do servidor web, vem com o Web 1.1.0, a próxima versão.
 
 Ainda não está no Maven Central: o envio espera o limite mensal do Central, até 1º de janeiro de 2027 (UTC).
 
