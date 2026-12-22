@@ -123,7 +123,7 @@ public class ImplementationEditPanel extends IUMPSTPanel {
 				getUmpstProject(), rule);
 		ordVariablePane.setPreferredSize(new Dimension(500, 300));
 //		tabbedPane.addTab(resource.getString("ttOrdinaryVariable"),
-		tabbedPane.addTab("Ordinary Variable",
+		tabbedPane.addTab(unbbayes.gui.umpst.resources.UmpstTexts.get("ttOrdinaryVariable"),
 				iconController.getImplementingIcon(),
 				ordVariablePane,
 				resource.getString("hpOrdinaryVariableTab"));
@@ -134,7 +134,7 @@ public class ImplementationEditPanel extends IUMPSTPanel {
 				getUmpstProject(), rule);
 		necConditionPane.setPreferredSize(new Dimension(500, 300));
 //		tabbedPane.addTab(resource.getString("ttOrdinaryVariable"),
-		tabbedPane.addTab("Necessary Conditions",
+		tabbedPane.addTab(unbbayes.gui.umpst.resources.UmpstTexts.get("ttNecessaryConditions"),
 				iconController.getImplementingIcon(),
 				necConditionPane,
 				resource.getString("hpNecessaryConditionTab"));
