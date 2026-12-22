@@ -13,6 +13,7 @@ Issues: #1719 (the confirmation run) and #1721 (the release).
 | 1.4 | written 16 December 2026 (UTC); in force since its merge | `0e5c641f34653b3d72036bfcaeb33e2ddbf572d04af567e55bbee2d41baed421` | `763ddcb18da9a90c23792fcb0f43f989ea0c022c` (#2136) | amendment 4, the size cap of H9 that reading R27 (entry 34) asked for: each drawn query is sized before any query runs, by build and triangulation only, with no table, no inference and no posterior seen; the size is the largest clique of the triangulated network, in cells; a query above L is redrawn, and the redraws are counted and reported; H9's claim narrows to queries whose largest clique is at most L cells; L is fixed in the run freeze from the frozen harness's measurement (#2127). No bar changes. Rommel's decision, verbatim, recorded by the Chief of Staff on issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7759636881): "B", on 16 December 2026 at 04:50 UTC, answering the Uber TL's question of 03:51 UTC (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7758547533), whose option (b) is this cap |
 | 1.5 | written 22 December 2026 (UTC); in force since its merge | `c0cff724abdb3093e2c3e4dc8dd24987af36b7a20e7cd9f1b88cf81d3eb4926a` | `2bc6ead26401dac1d6e6263e21bba90e6f026036` (#2411) | amendment 5, the authors of C-indep after Rommel's decision of 21 December 2026 (#2409), verbatim: "gemini and local". Block G is Gemini (Google) through Google's API, block O `gpt-oss:20b` (OpenAI), block M `muse-glimmer-1.5:30b` (Meta) in place of block X, N and Q unchanged; nobody writes a block by hand; `llama3.2` and `muse-glimmer-1.5:30b` are not scored on block M; tier M is three models of three makers and the rule for a model of 70 billion parameters or more is dropped; no second-lab frontier elicitor (sections 2.2, 2.4, 3.3, 6, 8). No bar and no hypothesis changes. Merged only with Rommel's agreement to its text (#2409) |
 | 1.6 | written 22 December 2026 (UTC); in force since its merge | `ce865ca1cc3ce07d930ae2600760be8171738e0d4614cf29e34678228c29b29b` | `d529cfba4f350e84f49b2ea0bcc924a721221837` (#2417) | amendment 6, H5's real databases fixed by the licence rule of section 2.3 after Rommel's decision of 21 December 2026 (#1984), verbatim: "apply the licence rule". No licence was found for the classic four, so rel-f1, rel-arxiv and rel-stack enter, with the duties on derived files (rel-stack's share-alike). H5's bar is spelled out for three databases and is unchanged. No real database had been downloaded or loaded |
+| 1.7 | written 22 December 2026 (UTC); in force since its merge | `24c266a96b934832df6301af5d37e8fcf58380794aa6efbf9ac5458752fa9e04` | to be added by the first pull request after its merge (step 5 of "Changing the plan") | amendment 7, the cell prior `CELL1` as a secondary form for H3, H4, H5, H10 and H11, after Rommel's decision of 22 December 2026 (#2002), verbatim: "go with your recommendations on all three". No primary test or bar changes; H1, H2, H6 and H9 keep A0. `CELL1` is the learner's default from release 0.5.0, stated as resting on development data |
 
 The text of a version is the file at its commit. For version 1.0, this prints the hash of the table,
 from anywhere in a clone that has the history:
@@ -45,6 +46,9 @@ block, and nothing that the other sets or hypotheses use.
 
 When version 1.6 was written, no real database had been downloaded or loaded, and no H5 data existed. The
 amendment fixes the list of section 2.3 by its licence rule and changes no bar.
+
+When version 1.7 was written, H1, H2, H6 and H9 had been run under A0, and no confirmatory data of H3, H4,
+H5, H10 or H11 existed. The amendment adds a secondary form of the arms and changes no primary test or bar.
 
 ## Check it
 
@@ -117,6 +121,9 @@ amendment 5 in place of a rule. The Gemini model of block G is fixed by a rule a
 C-indep (section 2.2, rule 1).
 
 Since version 1.6 another is closed: which real databases enter (section 2.3), fixed by amendment 6.
+
+Since version 1.7 another is closed: the learner's prior over table cells. The registered arms keep A0's prior,
+and `CELL1` is reported beside them as a secondary (section 3.1), fixed by amendment 7.
 
 ## Seeds that do not exist before the run freeze
 
