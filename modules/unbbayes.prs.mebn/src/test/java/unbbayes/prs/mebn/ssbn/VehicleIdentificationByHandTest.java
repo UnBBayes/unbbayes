@@ -14,7 +14,9 @@ import org.junit.Test;
  * <p>One object's SSBN: TerrainType(rgn) (evidence), ObjectType(obj) | TerrainType, Weather(rgn), Speed(obj, T1) | ObjectType,
  * TerrainType, Speed(obj, T0) | ObjectType, Speed(obj, T1), TerrainType, MTI(rpt, T0) | Speed(obj, T0) and MTI(rpt, T1) |
  * Speed(obj, T1) (evidence), ImageTypeReport(rpt) | ObjectType, Weather (evidence when given). The time direction (T1 the
- * parent of T0) is the engine's, a known bug (#2419); the ObjectType posteriors are the same with either direction.</p>
+ * parent of T0) is the engine's, a known bug (#2419), and {@link #objectType} takes it as a flag. With Slow at both times
+ * (Obj1) the ObjectType posteriors are the same either way; with Medium then Fast (Obj2) they are not, so the Obj2 goldens
+ * are #2419 values and the correct ones (T0 the parent of T1) are checked here too.</p>
  *
  * <p>Index orders: object types {NonVehicle, Tracked, Wheeled} (the engine's order of states), speeds {Stationary, Slow,
  * Medium, Fast, VeryFast}, weather {Clear, Cloudy}.</p>
@@ -75,15 +77,18 @@ public class VehicleIdentificationByHandTest {
 	/**
 	 * The posterior of ObjectType(obj), by summing the joint over every combination of the hidden nodes.
 	 *
-	 * @param image the observed image type (an object-type index), or -1 for no image report
+	 * @param image    the observed image type (an object-type index), or -1 for no image report
+	 * @param reversed true for the engine's chain (Speed(T1) first, Speed(T0) given it, #2419), false for the declared one
+	 *                 (Speed(T0) first, Speed(T1) given it)
 	 */
-	static double[] objectType(Terrain t, double[] mtiT0, double[] mtiT1, int image) {
+	static double[] objectType(Terrain t, double[] mtiT0, double[] mtiT1, int image, boolean reversed) {
 		double[] p = new double[3];
 		for (int o = 0; o < 3; o++) {
 			for (int w = 0; w < 2; w++) {
 				for (int s0 = 0; s0 < 5; s0++) {
 					for (int s1 = 0; s1 < 5; s1++) {
-						double x = t.objectType[o] * WEATHER[w] * t.firstSpeed[o][s1] * t.speed[o][s1][s0] * mtiT0[s0] * mtiT1[s1];
+						double chain = reversed ? t.firstSpeed[o][s1] * t.speed[o][s1][s0] : t.firstSpeed[o][s0] * t.speed[o][s0][s1];
+						double x = t.objectType[o] * WEATHER[w] * chain * mtiT0[s0] * mtiT1[s1];
 						p[o] += image < 0 ? x : x * IMAGE[o][w][image];
 					}
 				}
@@ -96,14 +101,28 @@ public class VehicleIdentificationByHandTest {
 		return p;
 	}
 
-	/** The constants of {@link HeadlessMebnTest} are the enumeration's, to 1e-9. */
+	/** The constants of {@link HeadlessMebnTest} are the enumeration's on the engine's chain, to 1e-9. */
 	@Test
 	public void goldensOfHeadlessMebnTestAreThisDerivation() {
 		double tol = 1e-9;
-		assertArrayEquals(HeadlessMebnTest.OBJ1, objectType(VERY_ROUGH, MTI_SLOW, MTI_SLOW, -1), tol);
-		assertArrayEquals(HeadlessMebnTest.OBJ2, objectType(ROAD, MTI_MEDIUM, MTI_FAST, -1), tol);
-		assertArrayEquals(HeadlessMebnTest.OBJ1_WHEELED_IMAGE, objectType(VERY_ROUGH, MTI_SLOW, MTI_SLOW, WHEELED), tol);
-		assertArrayEquals(HeadlessMebnTest.OBJ1_TRACKED_IMAGE, objectType(VERY_ROUGH, MTI_SLOW, MTI_SLOW, TRACKED), tol);
-		assertArrayEquals(HeadlessMebnTest.OBJ2_TRACKED_IMAGE, objectType(ROAD, MTI_MEDIUM, MTI_FAST, TRACKED), tol);
+		assertArrayEquals(HeadlessMebnTest.OBJ1, objectType(VERY_ROUGH, MTI_SLOW, MTI_SLOW, -1, true), tol);
+		assertArrayEquals(HeadlessMebnTest.OBJ2, objectType(ROAD, MTI_MEDIUM, MTI_FAST, -1, true), tol);
+		assertArrayEquals(HeadlessMebnTest.OBJ1_WHEELED_IMAGE, objectType(VERY_ROUGH, MTI_SLOW, MTI_SLOW, WHEELED, true), tol);
+		assertArrayEquals(HeadlessMebnTest.OBJ1_TRACKED_IMAGE, objectType(VERY_ROUGH, MTI_SLOW, MTI_SLOW, TRACKED, true), tol);
+		assertArrayEquals(HeadlessMebnTest.OBJ2_TRACKED_IMAGE, objectType(ROAD, MTI_MEDIUM, MTI_FAST, TRACKED, true), tol);
+	}
+
+	/**
+	 * On the declared chain (after #2419): Obj1's goldens do not change (Slow at both times), Obj2's become the
+	 * {@code _AFTER_2419} values of {@link HeadlessMebnTest}.
+	 */
+	@Test
+	public void timeDirectionMattersForObj2Only() {
+		double tol = 1e-9;
+		assertArrayEquals(HeadlessMebnTest.OBJ1, objectType(VERY_ROUGH, MTI_SLOW, MTI_SLOW, -1, false), tol);
+		assertArrayEquals(HeadlessMebnTest.OBJ1_WHEELED_IMAGE, objectType(VERY_ROUGH, MTI_SLOW, MTI_SLOW, WHEELED, false), tol);
+		assertArrayEquals(HeadlessMebnTest.OBJ1_TRACKED_IMAGE, objectType(VERY_ROUGH, MTI_SLOW, MTI_SLOW, TRACKED, false), tol);
+		assertArrayEquals(HeadlessMebnTest.OBJ2_AFTER_2419, objectType(ROAD, MTI_MEDIUM, MTI_FAST, -1, false), tol);
+		assertArrayEquals(HeadlessMebnTest.OBJ2_TRACKED_IMAGE_AFTER_2419, objectType(ROAD, MTI_MEDIUM, MTI_FAST, TRACKED, false), tol);
 	}
 }
