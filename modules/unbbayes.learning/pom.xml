@@ -158,7 +158,7 @@
 		<!-- The released core this Learning release is pinned to (versioning.md section 8, #1503), from Maven
 		     Central. A property, so set_versions.py, which moves every literal core version to the core's own
 		     SNAPSHOT, leaves the pin alone, and its sibling check does not read it as a stale version. -->
-		<unbbayes.core.release>4.50.0</unbbayes.core.release>
+		<unbbayes.core.release>4.49.0</unbbayes.core.release>
 		<!-- The core the module is built and tested on (#1088, as #2130/#2133 for MEBN learning): the reactor's
 		     4.49.0-SNAPSHOT, which "mvn install" of the repository root puts in the local repository, so the plug-in
 		     can use core API that is on main but not yet released (DataLearner, #2152). Install the root core from
