@@ -81,9 +81,9 @@ one per attribute, one 0/1 column per subclass) and, for generated data, `truth.
 ## Evaluation plan and pilot
 
 - `docs/evaluation-plan.md` is the pre-registered evaluation plan, **frozen on 13 December 2026**
-  (now version 1.5: version 1.0 with amendments 1 to 5; amendment 2 adds a learn-back demonstration on
+  (now version 1.6: version 1.0 with amendments 1 to 6; amendment 2 adds a learn-back demonstration on
   hand-built MTheories and measures of usefulness, and no hypothesis; amendment 3 adds benchmark B1 on
-  data backed by an ontology, with hypothesis H11; amendment 4 caps the size of H9's queries; amendment 5 names the models that write the C-indep domains): the hypotheses, the result that
+  data backed by an ontology, with hypothesis H11; amendment 4 caps the size of H9's queries; amendment 5 names the models that write the C-indep domains; amendment 6 fixes H5's real databases by the licence rule): the hypotheses, the result that
   would refute each, the data and the thresholds, fixed before the confirmation runs. Its SHA-256 is
   in `docs/evaluation-plan.sha256`. `docs/evaluation-plan-freeze.md` lists the versions and says how
   to check the hash, how a change becomes an amendment, and how the confirmation seeds follow from
