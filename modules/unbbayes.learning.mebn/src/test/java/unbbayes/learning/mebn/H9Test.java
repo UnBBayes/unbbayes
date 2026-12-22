@@ -54,6 +54,7 @@ public class H9Test {
 		File[] theories = new File(dir).listFiles(f -> f.isDirectory() && f.getName().startsWith("h9-"));
 		Arrays.sort(theories);
 		String slice = System.getProperty("h9.slice");
+		requireAllTheories(theories);
 		final File[] mine = slice == null ? theories : slice(theories, slice);
 		Run r = judge(mine, HUB);
 		System.out.println("H9>>\n" + r.table + r.summary + "\n<<H9");
@@ -65,8 +66,14 @@ public class H9Test {
 		// the bar's totals: 20 theories, 200 cases, 1000 queries; a slice (CI runs the theories in parts, #2533) owes its share of them
 		int n = mine.length;
 		long mySkips = SKIP.keySet().stream().filter(k -> Arrays.stream(mine).anyMatch(t -> k.startsWith(t.getName() + ":"))).count();
-		assertTrue(r.summary, slice != null || n == 20);
 		assertTrue(r.summary, r.theories == n && r.cases == 10 * n && r.queries + r.skipped == 50 * n - r.notDrawn && r.skipped == mySkips);
+	}
+
+	/** The bar is 20 theories, in every run and every part: a missing theory must fail, not pass as 9 + 9 (#2533). */
+	static void requireAllTheories(File[] all) {
+		if (all == null || all.length != 20) {
+			throw new AssertionError("H9 needs all 20 theories, found " + (all == null ? "none" : String.valueOf(all.length)));
+		}
 	}
 
 	/**
@@ -86,6 +93,22 @@ public class H9Test {
 			}
 		}
 		return part.toArray(new File[0]);
+	}
+
+	/** A list of 19 theories fails before any slice is taken, so 9 + 9 cannot pass for 20 (#2533). */
+	@Test
+	public void aListOfNineteenTheoriesFailsInEveryRun() {
+		File[] nineteen = new File[19];
+		for (int i = 0; i < 19; i++) {
+			nineteen[i] = new File(String.format("h9-%02d", i + 1));
+		}
+		try {
+			requireAllTheories(nineteen);
+			throw new IllegalStateException("19 theories passed");
+		} catch (AssertionError expected) {
+			assertTrue(expected.getMessage(), expected.getMessage().contains("19"));
+		}
+		requireAllTheories(new File[20]);
 	}
 
 	/** The slices are disjoint, cover every theory once, and keep sorted order (#2533). */
