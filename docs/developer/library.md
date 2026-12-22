@@ -48,6 +48,40 @@ The code above is included in this page, when the site is built, from the test
 `unbbayes.prs.bn.JunctionTreeAlgorithm`, `unbbayes.prs.bn.ProbabilisticNetwork` and
 `unbbayes.prs.bn.ProbabilisticNode` imported, and set `outputFolder` to a folder of yours.
 
+### Query a MEBN (UBF) without a window
+
+*Coming in the MEBN plug-in 1.21.0 (it is on `main`, not yet released).* A MEBN model in a UBF file
+(PR-OWL 1), with its PowerLoom facts, is queried in two calls from the `unbbayes.prs.mebn` module:
+
+```java
+HeadlessMebn.Model model = HeadlessMebn.load(new File("VehicleIdentification.ubf"), new File("VehicleIdentification.plm"));
+HeadlessMebn.Result result = HeadlessMebn.query(model,
+        Arrays.asList(new HeadlessMebn.Finding("ImageTypeReport", new String[] {"Rpt1"}, "Wheeled")),
+        Arrays.asList(new HeadlessMebn.Question("ObjectType", "Obj1")));
+System.out.println(result.toJson());
+// {"precision":"float32","algorithm":"...","pruningRan":true,"ssbn":{"nodes":8,"largestClique":4,"largestCliqueCells":225,"totalCells":283},
+//  "provenance":{"engineVersion":"..","buildId":"..","modelSha256":"..","knowledgeBaseSha256":"..","findingsSha256":".."},
+//  "answers":[{"node":"ObjectType","arguments":["Obj1"],"ssbnNode":"ObjectType__Obj1",
+//              "states":["NonVehicle","Tracked","Wheeled"],"marginals":[0.012691419,0.9174347,0.06987383]}]}
+```
+
+Each call builds its own SSBN with the Laskey algorithm the GUI uses, so the posteriors are the GUI's. They are
+`float32` (the junction tree's precision, said in the result), not a promise of any tolerance. The facts and findings of the PowerLoom file are used as the GUI uses them, and the findings you pass
+count for that call only, and a finding that contradicts a fact of the file is an error. `Options` switches pruning off,
+caps the cells of the largest clique (checked once the junction tree exists) and sets a time limit; every failure has an
+`ErrorCode` (unknown node, entity or state, a cap or a time limit hit, an SSBN that could not be built).
+SSBNs grow fast: the StarTrek example's situation 1 gives 33 nodes and a largest clique of 140,625 cells for most
+questions, so on models of that size or larger set `maxCells` as the guard, since a time limit cannot stop the engine's
+thread.
+Entity names stay as in the file. Calls are safe to repeat in one JVM (hundreds of queries give identical
+numbers) but run one at a time: PowerLoom is one engine per process. The tests
+([`HeadlessMebnTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/HeadlessMebnTest.java))
+check the posteriors of the shipped VehicleIdentification and StarTrek examples to 1e-6; the VehicleIdentification
+values are derived without UnBBayes, by an enumeration that
+[`VehicleIdentificationByHandTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/VehicleIdentificationByHandTest.java)
+re-runs. PR-OWL 2 files are not
+covered yet (step 2 of [#358](https://github.com/UnBBayes/unbbayes/issues/358)).
+
 ### More about the API
 
 | To... | Use |
