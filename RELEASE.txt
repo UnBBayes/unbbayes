@@ -37,6 +37,7 @@ Number	Request ID	Summary
 1	552		GlobalOptionsDialog.getAlgorithmToOptionMap() and the protected loadAlgorithmsAsPlugins() and getDefaultAlgorithms() now use Map<JRadioButton, InferenceAlgorithmOptionPanel> instead of Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>. Nothing in this repository calls or overrides them elsewhere. A third-party plug-in that calls or overrides them must change the key type and be rebuilt.
 2	1088		New public types unbbayes.actions.DataLearner, DataTable and LearningActions; ActionException gains the codes timeout, busy and unknown_data; NetworkSession gains getDatasets() and the limits setMaxDataRows, setMaxDataVariables and setLearnTimeoutSeconds. Additions only: no existing signature changes.
 3	1089		load_data's columns argument is optional (required with rows; a file names its own columns), and it gains path and missing. NetworkSession gains getMaxDataFileBytes/setMaxDataFileBytes and DEFAULT_MAX_DATA_FILE_BYTES.
+4	1564		The module unbbayes.server.springframework.boot (the early Spring Boot REST server, deprecated in 4.49.0) is removed. Use the web server's REST API v1. The code stays in the git history.
 
 UNBBAYES VERSION 4.49.0
 -----------------------------
