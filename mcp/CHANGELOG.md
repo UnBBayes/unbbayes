@@ -13,7 +13,7 @@ A patch for the default layout of the networks the server builds.
 
 | Issue | Summary |
 |---|---|
-| 1843 | Nodes that `add_node`, `create_network` and `bayes_update` place by default no longer overlap once the network is compiled: they are 300 px apart across (a belief card is 250 px wide, they were 160 apart, so a second test's card was drawn over the first's) and 200 px down. Positions given with `x` and `y` are unchanged. |
+| 1843 | Nodes that `add_node`, `create_network` and `bayes_update` place by default no longer overlap once the network is compiled: they are 300 px apart across (a belief card is 250 px wide, they were 160 apart, so a second test's card was drawn over the first's) and 254 px down (a card of eight states and a gap). The server places them itself, so the fix does not wait for a new core release. Positions given with `x` and `y` are unchanged. |
 
 ## Unreleased (1.2.2)
 
