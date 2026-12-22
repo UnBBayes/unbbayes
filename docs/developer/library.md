@@ -70,13 +70,19 @@ Each call builds its own SSBN with the Laskey algorithm the GUI uses, so the pos
 count for that call only, and a finding that contradicts a fact of the file is an error. `Options` switches pruning off,
 caps the cells of the largest clique (checked once the junction tree exists) and sets a time limit; every failure has an
 `ErrorCode` (unknown node, entity or state, a cap or a time limit hit, an SSBN that could not be built).
+SSBNs grow fast: the StarTrek example's situation 1 gives 33 nodes and a largest clique of 140,625 cells for most
+questions, so on models of that size or larger set `maxCells` as the guard, since a time limit cannot stop the engine's
+thread.
 `new Options().doublePosterior(true)` adds, per answer, the posterior summed out again in double precision on the SSBN's
 own junction tree, labelled in the result as a record beside the float32 answer, never a replacement. A learned MTheory
 has no entities of its own: `query(model, entities, findings, questions, options)` adds them for the call.
 Entity names stay as in the file. Calls are safe to repeat in one JVM (hundreds of queries give identical
 numbers) but run one at a time: PowerLoom is one engine per process. The tests
 ([`HeadlessMebnTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/HeadlessMebnTest.java))
-check the posteriors of the shipped VehicleIdentification and StarTrek examples to 1e-6. The same call from a shell prints the JSON
+check the posteriors of the shipped VehicleIdentification and StarTrek examples to 1e-6; the VehicleIdentification
+values are derived without UnBBayes, by an enumeration that
+[`VehicleIdentificationByHandTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/VehicleIdentificationByHandTest.java)
+re-runs. The same call from a shell prints the JSON
 (`java -cp <core and MEBN jars> unbbayes.prs.mebn.ssbn.HeadlessMebnCli --model m.ubf [--kb facts.plm] --input call.json
 [--no-prune] [--max-cells N] [--timeout-ms N] [--double]`, the input file has `entities`, `findings` and `queries`; see
 the class comment). Two fresh JVMs give byte-identical output on the two examples (a test checks it). PR-OWL 2 files are not
