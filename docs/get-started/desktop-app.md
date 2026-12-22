@@ -72,7 +72,7 @@ The window that opens is the one described in [Install and run](install.md#3-sta
 
 ## Where plug-ins go
 
-The plug-ins that come with the app, the same sixteen supported ones as in the release notes, are in the
+The plug-ins that come with the app, the supported ones named in the release notes, are in the
 app's own `plugins` folder. That folder is read-only on purpose. To add a plug-in of your own, unzip it into
 **`~/.unbbayes/plugins`** (your home folder; UnBBayes creates the folder the first time it starts), so that
 `~/.unbbayes/plugins/<plug-in>/plugin.xml` exists, then restart UnBBayes or choose **Plugins > Reload Plugins**.

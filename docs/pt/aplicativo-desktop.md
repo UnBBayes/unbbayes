@@ -73,7 +73,7 @@ A janela que abre é a descrita em [Instalar e executar](instalar.md); continue 
 
 ## Onde ficam os plug-ins
 
-Os plug-ins que vêm com o aplicativo, os mesmos dezesseis com suporte das notas da versão, estão na pasta
+Os plug-ins que vêm com o aplicativo, os com suporte citados nas notas da versão, estão na pasta
 `plugins` do próprio aplicativo. Essa pasta é somente leitura de propósito. Para acrescentar um plug-in seu,
 descompacte-o em **`~/.unbbayes/plugins`** (na sua pasta pessoal; o UnBBayes cria a pasta na primeira vez que
 inicia), de modo que exista `~/.unbbayes/plugins/<plug-in>/plugin.xml`, e reinicie o UnBBayes ou escolha
