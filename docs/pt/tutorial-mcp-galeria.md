@@ -41,6 +41,14 @@ As chamadas foram `open_network` (`{"path": "insurance.net"}`) e `query` (alvo `
 `Age = Adolescent`, `Accident = Severe`). O assistente respondeu **92,9%**: a soma de `TenThou`, `HundredThou` e
 `Million`. A transcrição completa, em inglês, está na [versão em inglês](../tutorials/mcp-gallery.md#in-claude-code).
 
+## No Claude Desktop
+
+A mesma pergunta no Claude Desktop, com a extensão do UnBBayes 1.2.2 instalada de um download novo e sem cópia do `insurance.net` na pasta de redes: a extensão traz as redes da galeria, então o Claude abre a rede pelo nome e responde cerca de 92,9%, com os mesmos quatro números.
+
+![O Claude Desktop responde a pergunta do Insurance com o UnBBayes: cerca de 92,9% e as quatro probabilidades de ThisCarCost](../assets/mcp-gallery/claude-desktop-insurance.png)
+
+(A versão 1.2.1 exigia copiar o arquivo para a pasta de redes antes.)
+
 ## O número está certo?
 
 Duas conferências, ambas reproduzíveis:

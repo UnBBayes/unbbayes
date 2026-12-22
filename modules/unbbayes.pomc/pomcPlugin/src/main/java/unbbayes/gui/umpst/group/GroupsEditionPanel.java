@@ -99,7 +99,7 @@ public class GroupsEditionPanel extends IUMPSTPanel {
 
 		listeners();
 
-		titulo.setText("Group");
+		titulo.setText(unbbayes.gui.umpst.resources.UmpstTexts.get("ttGroup"));
 
 	}
 
@@ -275,7 +275,7 @@ public class GroupsEditionPanel extends IUMPSTPanel {
 
 
 	public void updateTableGroups(){
-		String[] columnNames = {"ID","Group","",""};	    
+		String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttGroup"),"",""};	    
 
 		Object[][] data = new Object[getUmpstProject().getMapGroups().size()][4];
 		Integer i=0;
@@ -341,29 +341,29 @@ public class GroupsEditionPanel extends IUMPSTPanel {
 			for (Object obj: listModel.toArray()) {
 				if(obj instanceof EntityModel){
 					dataBacktracking[i][0] = (EntityModel) obj;
-					dataBacktracking[i][1] = "Entity";
+					dataBacktracking[i][1] = unbbayes.gui.umpst.TraceType.ENTITY;
 					dataBacktracking[i][2] = "";
 				}
 				if(obj instanceof AttributeModel){
 					dataBacktracking[i][0] = (AttributeModel) obj;
-					dataBacktracking[i][1] = "Atribute";
+					dataBacktracking[i][1] = unbbayes.gui.umpst.TraceType.ATTRIBUTE;
 					dataBacktracking[i][2] = "";
 				}
 				if(obj instanceof RelationshipModel){
 					dataBacktracking[i][0] = (RelationshipModel) obj;
-					dataBacktracking[i][1] = "Relationship";
+					dataBacktracking[i][1] = unbbayes.gui.umpst.TraceType.RELATIONSHIP;
 					dataBacktracking[i][2] = "";
 				}
 				
 				if(obj instanceof RuleModel){
 					dataBacktracking[i][0] = (RuleModel) obj;
-					dataBacktracking[i][1] = "Rule";
+					dataBacktracking[i][1] = unbbayes.gui.umpst.TraceType.RULE;
 					dataBacktracking[i][2] = "";
 				}
 				i++; 
 			}
 
-			String[] columns = {"Name","Type",""};
+			String[] columns = {unbbayes.gui.umpst.resources.UmpstTexts.get("ttColName"),unbbayes.gui.umpst.resources.UmpstTexts.get("ttColType"),""};
 			DefaultTableModel model = new DefaultTableModel(dataBacktracking,columns);
 			JTable table = new JTable(model);
 
@@ -383,22 +383,22 @@ public class GroupsEditionPanel extends IUMPSTPanel {
 			buttonDel.addHandler(new TableButton.TableButtonPressedHandler() {	
 				public void onButtonPress(int row, int column) {
 					
-					if ((dataBacktracking[row][1]).toString().equals("Entity")) {
+					if (dataBacktracking[row][1] == unbbayes.gui.umpst.TraceType.ENTITY) {
 						
 						EntityModel entity = (EntityModel)dataBacktracking[row][0];
 						controller.removeEntityFromGroupBackTrackingList(entity, group); 
 						
-					} else if ((dataBacktracking[row][1]).toString().equals("Atribute")) {
+					} else if (dataBacktracking[row][1] == unbbayes.gui.umpst.TraceType.ATTRIBUTE) {
 						
 						AttributeModel attribute = (AttributeModel)dataBacktracking[row][0];
 						controller.removeAttributeFromGroupBackTrackingList(attribute, group);
 						
-					} else if ((dataBacktracking[row][1]).toString().equals("Relationship")) {
+					} else if (dataBacktracking[row][1] == unbbayes.gui.umpst.TraceType.RELATIONSHIP) {
 						
 						RelationshipModel relationship = (RelationshipModel)dataBacktracking[row][0];
 						controller.removeRelationshipFromGroupBackTrackingList(relationship, group);
 						
-					} else if ((dataBacktracking[row][1]).toString().equals("Rule")) {
+					} else if (dataBacktracking[row][1] == unbbayes.gui.umpst.TraceType.RULE) {
 						
 						RuleModel rule = (RuleModel)dataBacktracking[row][0];
 						controller.removeRuleFromGroupBackTrackingList(rule, group);
@@ -449,7 +449,7 @@ public class GroupsEditionPanel extends IUMPSTPanel {
 		JPanel panel = new JPanel();
 		panel.setLayout(new BorderLayout());
 
-		String[] columnNames = {"ID","Entity",""};
+		String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttEntity"),""};
 
 		dataFrame = new Object[getUmpstProject().getMapEntity().size()][3];
 
@@ -534,7 +534,7 @@ public class GroupsEditionPanel extends IUMPSTPanel {
 		JPanel panel = new JPanel();
 		panel.setLayout(new BorderLayout());
 
-		String[] columnNames = {"ID",resource.getString("ttAtribute"),""}; // column title in the interface's language (#2308); the "Atribute" row values stay, the code compares them
+		String[] columnNames = {"ID",resource.getString("ttAtribute"),""}; // column title in the interface's language (#2308)
 
 		dataFrame = new Object[getUmpstProject().getMapAtribute().size()][3];
 
@@ -625,7 +625,7 @@ public class GroupsEditionPanel extends IUMPSTPanel {
 		JPanel panel = new JPanel();
 		panel.setLayout(new BorderLayout());
 
-		String[] columnNames = {"ID","Relationship",""};
+		String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttRelationship"),""};
 
 		dataFrame = new Object[getUmpstProject().getMapRelationship().size()][3];
 
@@ -716,7 +716,7 @@ public class GroupsEditionPanel extends IUMPSTPanel {
 		JPanel panel = new JPanel();
 		panel.setLayout(new BorderLayout());
 
-		String[] columnNames = {"ID","Rule",""};
+		String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttRule"),""};
 
 		dataFrame = new Object[getUmpstProject().getMapRules().size()][3];
 

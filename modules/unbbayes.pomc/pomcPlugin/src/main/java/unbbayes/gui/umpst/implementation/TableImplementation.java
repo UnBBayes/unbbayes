@@ -33,7 +33,7 @@ public class TableImplementation extends TableObject{
 	
 	private IconController iconController = IconController.getInstance();	
 	
-	String[] columnNames = {"ID", "Rules", ""};	
+	String[] columnNames = {"ID", unbbayes.gui.umpst.resources.UmpstTexts.get("ttRules"), ""};	
 
 	public TableImplementation(UmpstModule janelaPai, UMPSTProject umpstProject) {
 		super(janelaPai, umpstProject);

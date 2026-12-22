@@ -154,7 +154,7 @@ public class RVTreeForReplaceInFormula extends JTree{
 	}
 	
 	public JScrollPane createRVDataTable(List<CauseVariableModel> causeVariableList) {
-		Object[] columnNames = {"ID", "Cause Variable", ""};
+		Object[] columnNames = {"ID", unbbayes.gui.umpst.resources.UmpstTexts.get("ttCauseVariable"), ""};
 		Object[][] data = new Object[causeVariableList.size()][3];
 		
 		String sentence = null;
