@@ -1,10 +1,21 @@
 package unbbayes.prs.mebn.ssbn;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
@@ -21,6 +32,7 @@ import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
+import unbbayes.util.ApplicationPropertyHolder;
 
 /**
  * Headless query API for MEBN models in UBF files (PR-OWL 1) with the PowerLoom knowledge base (issue #358, step 1).
@@ -49,17 +61,52 @@ public final class HeadlessMebn {
 	/** PowerLoom is one engine per JVM, so two calls must not interleave. */
 	private static final Object LOCK = new Object();
 
+	/** The junction tree propagates in 32-bit floats; the marginals are those floats. */
+	static final String PRECISION = "float32";
+	/** What builds the SSBN: the same pieces {@link unbbayes.TextModeRunner} uses by default. */
+	static final String ALGORITHM = "Laskey SSBN generator (BuilderStructureImpl), exact junction-tree inference";
+
 	private HeadlessMebn() {
+	}
+
+	/** @return the module's version from its jar manifest, or "unknown" when run from a class folder */
+	static String engineVersion() {
+		String v = HeadlessMebn.class.getPackage() == null ? null : HeadlessMebn.class.getPackage().getImplementationVersion();
+		return v == null ? "unknown" : v;
+	}
+
+	/** @return the core's build id as stamped by Maven, or "unknown" when it is still the raw placeholder */
+	static String buildId() {
+		String id = ApplicationPropertyHolder.getProperty().getProperty("buildId", "");
+		return id.isEmpty() || id.startsWith("${") ? "unknown" : id;
+	}
+
+	/** @return the SHA-256 of the bytes, as 64 lowercase hex digits */
+	static String sha256(byte[] bytes) {
+		try {
+			byte[] d = MessageDigest.getInstance("SHA-256").digest(bytes);
+			StringBuilder sb = new StringBuilder();
+			for (byte b : d) {
+				sb.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+			}
+			return sb.toString();
+		} catch (java.security.NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e); // every JRE has SHA-256
+		}
 	}
 
 	/** A loaded model: the MTheory read from a UBF file and, optionally, a PowerLoom module with its facts. */
 	public static final class Model {
 		private final MultiEntityBayesianNetwork mebn;
 		private final File knowledgeBaseFile;
+		private final String modelSha256;
+		private final String knowledgeBaseSha256;
 
-		Model(MultiEntityBayesianNetwork mebn, File knowledgeBaseFile) {
+		Model(MultiEntityBayesianNetwork mebn, File knowledgeBaseFile, String modelSha256, String knowledgeBaseSha256) {
 			this.mebn = mebn;
 			this.knowledgeBaseFile = knowledgeBaseFile;
+			this.modelSha256 = modelSha256;
+			this.knowledgeBaseSha256 = knowledgeBaseSha256;
 		}
 
 		/** @return the MTheory (shared, do not change it while a query runs) */
@@ -152,21 +199,51 @@ public final class HeadlessMebn {
 		}
 	}
 
-	/** The answers to the questions of one call, and the size of the SSBN they came from. */
+	/** The answers to the questions of one call, how they were computed, the size of the SSBN and where they came from. */
 	public static final class Result {
 		private final List<Answer> answers;
+		private final boolean pruningRan;
 		private final int ssbnNodes;
 		private final int largestClique;
+		private final long largestCliqueCells;
+		private final long totalCells;
+		private final String buildId;
+		private final String modelSha256;
+		private final String knowledgeBaseSha256;
+		private final String findingsSha256;
 
-		Result(List<Answer> answers, int ssbnNodes, int largestClique) {
+		Result(List<Answer> answers, boolean pruningRan, int ssbnNodes, int largestClique, long largestCliqueCells,
+				long totalCells, Model model, String findingsSha256) {
 			this.answers = Collections.unmodifiableList(answers);
+			this.pruningRan = pruningRan;
 			this.ssbnNodes = ssbnNodes;
 			this.largestClique = largestClique;
+			this.largestCliqueCells = largestCliqueCells;
+			this.totalCells = totalCells;
+			this.buildId = buildId();
+			this.modelSha256 = model.modelSha256;
+			this.knowledgeBaseSha256 = model.knowledgeBaseSha256;
+			this.findingsSha256 = findingsSha256;
 		}
 
 		/** @return one answer per question, in the order the questions were given */
 		public List<Answer> getAnswers() {
 			return answers;
+		}
+
+		/** @return the precision the posteriors were computed in: the junction tree propagates in 32-bit floats */
+		public String getPrecision() {
+			return PRECISION;
+		}
+
+		/** @return the name of the algorithm that built the SSBN */
+		public String getAlgorithm() {
+			return ALGORITHM;
+		}
+
+		/** @return whether the SSBN step pruned (d-separated and barren nodes): the {@link Options#prune(boolean)} of the call */
+		public boolean isPruningRan() {
+			return pruningRan;
 		}
 
 		/** @return the number of nodes of the SSBN */
@@ -179,14 +256,52 @@ public final class HeadlessMebn {
 			return largestClique;
 		}
 
+		/** @return the number of cells of the largest clique table (the product of its variables' state counts) */
+		public long getLargestCliqueCells() {
+			return largestCliqueCells;
+		}
+
+		/** @return the number of cells of all clique tables together (separators not counted) */
+		public long getTotalCells() {
+			return totalCells;
+		}
+
+		/** @return the core's build id (UTC build time and git commit), or "unknown" when run from a class folder */
+		public String getBuildId() {
+			return buildId;
+		}
+
+		/** @return SHA-256 (hex) of the UBF file's bytes */
+		public String getModelSha256() {
+			return modelSha256;
+		}
+
+		/** @return SHA-256 (hex) of the PowerLoom file's bytes, or "none" */
+		public String getKnowledgeBaseSha256() {
+			return knowledgeBaseSha256;
+		}
+
+		/** @return SHA-256 (hex) of the findings of the call, one {@code node(arg,...)=state} line each, in the order given */
+		public String getFindingsSha256() {
+			return findingsSha256;
+		}
+
 		/**
-		 * @return the result as JSON: {@code {"ssbn":{"nodes":n,"largestClique":c},"answers":[{"node":..,"arguments":[..],
-		 *         "ssbnNode":..,"states":[..],"marginals":[..]}]}}; doubles are written with Java's shortest exact form
+		 * @return the result as JSON: {@code {"precision":..,"algorithm":..,"pruningRan":..,"ssbn":{"nodes":n,"largestClique":c,
+		 *         "largestCliqueCells":..,"totalCells":..},"provenance":{"engineVersion":..,"buildId":..,"modelSha256":..,
+		 *         "knowledgeBaseSha256":..,"findingsSha256":..},"answers":[{"node":..,"arguments":[..],"ssbnNode":..,
+		 *         "states":[..],"marginals":[..]}]}}; marginals are the float32 values written in their shortest decimal form
 		 */
 		public String toJson() {
 			StringBuilder sb = new StringBuilder();
-			sb.append("{\"ssbn\":{\"nodes\":").append(ssbnNodes).append(",\"largestClique\":").append(largestClique)
-					.append("},\"answers\":[");
+			sb.append("{\"precision\":").append(quote(PRECISION)).append(",\"algorithm\":").append(quote(ALGORITHM))
+					.append(",\"pruningRan\":").append(pruningRan)
+					.append(",\"ssbn\":{\"nodes\":").append(ssbnNodes).append(",\"largestClique\":").append(largestClique)
+					.append(",\"largestCliqueCells\":").append(largestCliqueCells).append(",\"totalCells\":").append(totalCells)
+					.append("},\"provenance\":{\"engineVersion\":").append(quote(engineVersion()))
+					.append(",\"buildId\":").append(quote(buildId)).append(",\"modelSha256\":").append(quote(modelSha256))
+					.append(",\"knowledgeBaseSha256\":").append(quote(knowledgeBaseSha256))
+					.append(",\"findingsSha256\":").append(quote(findingsSha256)).append("},\"answers\":[");
 			for (int i = 0; i < answers.size(); i++) {
 				Answer a = answers.get(i);
 				if (i > 0) {
@@ -230,16 +345,78 @@ public final class HeadlessMebn {
 		}
 	}
 
-	/** The call could not be answered: bad input (unknown node, entity or state) or an SSBN that could not be built. */
+	/** Why a call could not be answered: the caller can tell a bad input from a limit that was hit from an engine failure. */
+	public enum ErrorCode {
+		/** a file is missing, a model is missing, or no question was given */
+		BAD_INPUT,
+		/** the UBF file could not be read */
+		LOAD_FAILED,
+		/** a finding or question names a resident node that is not in the MTheory */
+		UNKNOWN_NODE,
+		/** a finding or question gives a wrong number of arguments */
+		BAD_ARGUMENTS,
+		/** a finding or question names an entity that is not in the model or its knowledge base */
+		UNKNOWN_ENTITY,
+		/** a finding names a state the node does not have */
+		UNKNOWN_STATE,
+		/** the largest clique has more cells than {@link Options#maxCells(long)} allows */
+		CELL_CAP_EXCEEDED,
+		/** the call took longer than {@link Options#timeoutMillis(long)} */
+		TIMEOUT,
+		/** the SSBN could not be built or has no node for a question (context nodes failed, contradicting finding, engine error) */
+		SSBN_FAILED
+	}
+
+	/** The call could not be answered: {@link #getCode()} says why, the message says which input or limit. */
 	public static final class HeadlessMebnException extends Exception {
 		private static final long serialVersionUID = 1L;
+		private final ErrorCode code;
 
-		HeadlessMebnException(String message) {
+		HeadlessMebnException(ErrorCode code, String message) {
 			super(message);
+			this.code = code;
 		}
 
-		HeadlessMebnException(String message, Throwable cause) {
+		HeadlessMebnException(ErrorCode code, String message, Throwable cause) {
 			super(message, cause);
+			this.code = code;
+		}
+
+		/** @return why the call failed */
+		public ErrorCode getCode() {
+			return code;
+		}
+	}
+
+	/** Limits and switches of one call; the defaults are no cap, no time limit and pruning on. */
+	public static final class Options {
+		private boolean prune = true;
+		private long maxCells = 0;
+		private long timeoutMillis = 0;
+
+		/** @param prune whether the SSBN step prunes (d-separated and barren nodes); default true */
+		public Options prune(boolean prune) {
+			this.prune = prune;
+			return this;
+		}
+
+		/**
+		 * @param maxCells largest number of cells a clique table may have; more is a {@link ErrorCode#CELL_CAP_EXCEEDED} error
+		 *                 that gives the clique's size. It is checked once the junction tree exists, so it reports the size
+		 *                 but cannot stop the engine from allocating a table too big for the memory. 0 (default) for no cap.
+		 */
+		public Options maxCells(long maxCells) {
+			this.maxCells = maxCells;
+			return this;
+		}
+
+		/**
+		 * @param timeoutMillis time limit of the call; more is a {@link ErrorCode#TIMEOUT} error. The engine's thread cannot be
+		 *                      killed, so it may run on, and the next call waits for it. 0 (default) for no limit.
+		 */
+		public Options timeoutMillis(long timeoutMillis) {
+			this.timeoutMillis = timeoutMillis;
+			return this;
 		}
 	}
 
@@ -260,52 +437,106 @@ public final class HeadlessMebn {
 	 */
 	public static Model load(File ubfFile, File knowledgeBaseFile) throws HeadlessMebnException {
 		if (ubfFile == null || !ubfFile.isFile()) {
-			throw new HeadlessMebnException("No such UBF file: " + ubfFile);
+			throw new HeadlessMebnException(ErrorCode.BAD_INPUT, "No such UBF file: " + ubfFile);
 		}
 		if (knowledgeBaseFile != null && !knowledgeBaseFile.isFile()) {
-			throw new HeadlessMebnException("No such PowerLoom file: " + knowledgeBaseFile);
+			throw new HeadlessMebnException(ErrorCode.BAD_INPUT, "No such PowerLoom file: " + knowledgeBaseFile);
 		}
 		try {
+			String modelHash = sha256(Files.readAllBytes(ubfFile.toPath()));
+			String kbHash = knowledgeBaseFile == null ? "none" : sha256(Files.readAllBytes(knowledgeBaseFile.toPath()));
 			synchronized (LOCK) {
-				return new Model((MultiEntityBayesianNetwork) UbfIO.getInstance().load(ubfFile), knowledgeBaseFile);
+				return new Model((MultiEntityBayesianNetwork) UbfIO.getInstance().load(ubfFile), knowledgeBaseFile, modelHash, kbHash);
 			}
 		} catch (Exception e) {
-			throw new HeadlessMebnException("Cannot load " + ubfFile + ": " + e, e);
+			throw new HeadlessMebnException(ErrorCode.LOAD_FAILED, "Cannot load " + ubfFile + ": " + e, e);
 		}
+	}
+
+	/** {@link #query(Model, List, List, Options)} with the default options (pruning on, no cap, no time limit). */
+	public static Result query(Model model, List<Finding> findings, List<Question> questions) throws HeadlessMebnException {
+		return query(model, findings, questions, new Options());
 	}
 
 	/**
 	 * Answers the questions on one SSBN built with the given findings added to the model's own.
 	 *
 	 * @param model      from {@link #load}
-	 * @param findings   extra findings (may be empty); not kept after the call
+	 * @param findings   extra findings (may be empty or null); not kept after the call
 	 * @param questions  the queries (at least one)
-	 * @return one answer per question and the SSBN size
-	 * @throws HeadlessMebnException an unknown node, entity or state, a wrong number of arguments, or a query for
-	 *                               which no SSBN node was built (the message says which)
+	 * @param options    pruning, cell cap and time limit (null for the defaults)
+	 * @return one answer per question, the SSBN size and the provenance
+	 * @throws HeadlessMebnException see {@link ErrorCode}: an input that is not in the model, a limit that was hit, or an
+	 *                               SSBN that could not be built; never a partial answer
 	 */
-	public static Result query(Model model, List<Finding> findings, List<Question> questions) throws HeadlessMebnException {
+	public static Result query(final Model model, final List<Finding> findings, final List<Question> questions, Options options)
+			throws HeadlessMebnException {
 		if (model == null) {
-			throw new HeadlessMebnException("No model");
+			throw new HeadlessMebnException(ErrorCode.BAD_INPUT, "No model");
 		}
 		if (questions == null || questions.isEmpty()) {
-			throw new HeadlessMebnException("No question was given");
+			throw new HeadlessMebnException(ErrorCode.BAD_INPUT, "No question was given");
 		}
+		final Options opt = options == null ? new Options() : options;
+		if (opt.timeoutMillis <= 0) {
+			return run(model, findings, questions, opt);
+		}
+		// With a time limit the call runs on a thread of its own, so this one can give up; the engine cannot be stopped.
+		ExecutorService executor = Executors.newSingleThreadExecutor(new ThreadFactory() {
+			public Thread newThread(Runnable r) {
+				Thread t = new Thread(r, "HeadlessMebn");
+				t.setDaemon(true);
+				return t;
+			}
+		});
+		Future<Result> future = executor.submit(new Callable<Result>() {
+			public Result call() throws Exception {
+				return run(model, findings, questions, opt);
+			}
+		});
+		try {
+			return future.get(opt.timeoutMillis, TimeUnit.MILLISECONDS);
+		} catch (TimeoutException e) {
+			future.cancel(true);
+			throw new HeadlessMebnException(ErrorCode.TIMEOUT, "The query took more than " + opt.timeoutMillis
+					+ " ms; the engine may still be running it, and the next call waits for it");
+		} catch (ExecutionException e) {
+			if (e.getCause() instanceof HeadlessMebnException) {
+				throw (HeadlessMebnException) e.getCause();
+			}
+			throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN could not be built: " + e.getCause(), e.getCause());
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new HeadlessMebnException(ErrorCode.TIMEOUT, "The call was interrupted");
+		} finally {
+			executor.shutdown();
+		}
+	}
+
+	/** The call itself, without a time limit. */
+	private static Result run(Model model, List<Finding> findings, List<Question> questions, Options opt) throws HeadlessMebnException {
 		MultiEntityBayesianNetwork mebn = model.mebn;
 		List<RandomVariableFinding> extra = new ArrayList<RandomVariableFinding>();
+		StringBuilder findingsText = new StringBuilder();
 		if (findings != null) {
 			for (Finding f : findings) {
 				extra.add(toFinding(mebn, f));
+				findingsText.append(f.node).append('(').append(String.join(",", f.arguments)).append(")=").append(f.state).append('\n');
 			}
 		}
+		String findingsHash = sha256(findingsText.toString().getBytes(StandardCharsets.UTF_8));
 		MEBNQueryService service = new MEBNQueryService();
 		List<Query> queries = new ArrayList<Query>();
 		for (Question q : questions) {
-			try {
-				queries.add(service.createQuery(mebn, q.node, q.arguments));
-			} catch (IllegalArgumentException e) {
-				throw new HeadlessMebnException("Bad query " + q.node + ": " + e.getMessage(), e);
+			ResidentNode node = mebn.getDomainResidentNode(q.node);
+			if (node == null) {
+				throw new HeadlessMebnException(ErrorCode.UNKNOWN_NODE, "Query on unknown resident node " + q.node);
 			}
+			if (node.getArgumentList().size() != q.arguments.length) {
+				throw new HeadlessMebnException(ErrorCode.BAD_ARGUMENTS, "Query on " + q.node + ": " + node.getArgumentList().size()
+						+ " arguments expected, " + q.arguments.length + " given");
+			}
+			queries.add(service.createQuery(mebn, q.node, q.arguments));
 		}
 		synchronized (LOCK) {
 			// The generator reads evidence from the findings kept on the model's resident nodes (as the GUI's findings are), and
@@ -318,17 +549,25 @@ public final class HeadlessMebn {
 				if (model.knowledgeBaseFile != null) {
 					kb.loadModule(model.knowledgeBaseFile, true);
 				}
+				// an entity the question names must exist, in the model or in the PowerLoom facts: no silent empty answer
+				for (Question q : questions) {
+					for (String entity : q.arguments) {
+						if (mebn.getObjectEntityContainer().getEntityInstanceByName(entity) == null && !kb.existEntity(entity)) {
+							throw new HeadlessMebnException(ErrorCode.UNKNOWN_ENTITY, "Query on " + q.node + ": unknown entity " + entity);
+						}
+					}
+				}
 				for (RandomVariableFinding f : extra) {
 					f.getNode().addRandomVariableFinding(f);
 					added.add(f);
 					kb.insertRandomVariableFinding(f);
 				}
-				SSBN ssbn = service.generateSSBN(queries, kb, newGenerator());
-				return answers(ssbn, questions);
+				SSBN ssbn = service.generateSSBN(queries, kb, newGenerator(opt.prune));
+				return answers(ssbn, questions, opt, model, findingsHash);
 			} catch (HeadlessMebnException e) {
 				throw e;
 			} catch (Exception e) {
-				throw new HeadlessMebnException("The SSBN could not be built: " + e, e);
+				throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN could not be built: " + e, e);
 			} finally {
 				for (RandomVariableFinding f : added) {
 					f.getNode().removeRandomVariableFinding(f);
@@ -337,12 +576,12 @@ public final class HeadlessMebn {
 		}
 	}
 
-	/** The Laskey generator with the parameters of the GUI's query: initialise, build, prune, generate the tables. */
-	private static LaskeySSBNGenerator newGenerator() {
+	/** The Laskey generator with the parameters of the GUI's query: initialise, build, prune (unless switched off), generate the tables. */
+	private static LaskeySSBNGenerator newGenerator(boolean prune) {
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
-		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true");
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, prune ? "true" : "false");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
 		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters);
 		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
@@ -353,32 +592,48 @@ public final class HeadlessMebn {
 	private static RandomVariableFinding toFinding(MultiEntityBayesianNetwork mebn, Finding f) throws HeadlessMebnException {
 		ResidentNode node = mebn.getDomainResidentNode(f.node);
 		if (node == null) {
-			throw new HeadlessMebnException("Finding on unknown resident node " + f.node);
+			throw new HeadlessMebnException(ErrorCode.UNKNOWN_NODE, "Finding on unknown resident node " + f.node);
 		}
 		if (node.getArgumentList().size() != f.arguments.length) {
-			throw new HeadlessMebnException("Finding on " + f.node + ": " + node.getArgumentList().size()
+			throw new HeadlessMebnException(ErrorCode.BAD_ARGUMENTS, "Finding on " + f.node + ": " + node.getArgumentList().size()
 					+ " arguments expected, " + f.arguments.length + " given");
 		}
 		ObjectEntityInstance[] arguments = new ObjectEntityInstance[f.arguments.length];
 		for (int i = 0; i < arguments.length; i++) {
 			arguments[i] = mebn.getObjectEntityContainer().getEntityInstanceByName(f.arguments[i]);
 			if (arguments[i] == null) {
-				throw new HeadlessMebnException("Finding on " + f.node + ": unknown entity " + f.arguments[i]);
+				throw new HeadlessMebnException(ErrorCode.UNKNOWN_ENTITY, "Finding on " + f.node + ": unknown entity " + f.arguments[i]);
 			}
 		}
 		StateLink state = node.getPossibleValueByName(f.state);
 		if (state == null) {
-			throw new HeadlessMebnException("Finding on " + f.node + ": unknown state " + f.state);
+			throw new HeadlessMebnException(ErrorCode.UNKNOWN_STATE, "Finding on " + f.node + ": unknown state " + f.state);
 		}
 		Entity value = state.getState();
 		return new RandomVariableFinding(node, arguments, value, mebn);
 	}
 
-	/** Reads the posteriors of the questions off the SSBN. */
-	private static Result answers(SSBN ssbn, List<Question> questions) throws HeadlessMebnException {
+	/** Reads the posteriors of the questions off the SSBN, after the size checks. */
+	private static Result answers(SSBN ssbn, List<Question> questions, Options opt, Model model, String findingsHash)
+			throws HeadlessMebnException {
 		ProbabilisticNetwork net = ssbn == null ? null : ssbn.getProbabilisticNetwork();
 		if (net == null) {
-			throw new HeadlessMebnException("The SSBN is empty: no network was built");
+			throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN is empty: no network was built");
+		}
+		int largest = 0;
+		long largestCells = 0;
+		long totalCells = 0;
+		if (net.getJunctionTree() != null) {
+			for (Clique clique : net.getJunctionTree().getCliques()) {
+				largest = Math.max(largest, clique.getNodes().size());
+				long cells = clique.getProbabilityFunction().tableSize();
+				largestCells = Math.max(largestCells, cells);
+				totalCells += cells;
+			}
+		}
+		if (opt.maxCells > 0 && largestCells > opt.maxCells) {
+			throw new HeadlessMebnException(ErrorCode.CELL_CAP_EXCEEDED, "The largest clique has " + largestCells + " cells ("
+					+ largest + " variables), more than the cap of " + opt.maxCells);
 		}
 		List<Answer> answers = new ArrayList<Answer>();
 		for (Question q : questions) {
@@ -388,8 +643,8 @@ public final class HeadlessMebn {
 			}
 			ProbabilisticNode node = find(net, name.toString());
 			if (node == null) {
-				throw new HeadlessMebnException("No SSBN node was built for " + q.node + "(" + String.join(",", q.arguments)
-						+ "): its context nodes failed or the model has no distribution for it");
+				throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "No SSBN node was built for " + q.node + "("
+						+ String.join(",", q.arguments) + "): its context nodes failed or the model has no distribution for it");
 			}
 			List<String> states = new ArrayList<String>();
 			double[] marginals = new double[node.getStatesSize()];
@@ -400,13 +655,7 @@ public final class HeadlessMebn {
 			}
 			answers.add(new Answer(q.node, q.arguments, node.getName(), states, marginals));
 		}
-		int largest = 0;
-		if (net.getJunctionTree() != null) {
-			for (Clique clique : net.getJunctionTree().getCliques()) {
-				largest = Math.max(largest, clique.getNodes().size());
-			}
-		}
-		return new Result(answers, net.getNodeCount(), largest);
+		return new Result(answers, opt.prune, net.getNodeCount(), largest, largestCells, totalCells, model, findingsHash);
 	}
 
 	/** The SSBN node with this name: the exact name first, else the one that differs only in case. */

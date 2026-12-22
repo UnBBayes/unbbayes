@@ -59,12 +59,17 @@ HeadlessMebn.Result result = HeadlessMebn.query(model,
         Arrays.asList(new HeadlessMebn.Finding("ImageTypeReport", new String[] {"Rpt1"}, "Wheeled")),
         Arrays.asList(new HeadlessMebn.Question("ObjectType", "Obj1")));
 System.out.println(result.toJson());
-// {"ssbn":{"nodes":4,"largestClique":3},"answers":[{"node":"ObjectType","arguments":["Obj1"],
-//  "ssbnNode":"ObjectType__Obj1","states":["NonVehicle","Tracked","Wheeled"],"marginals":[0.032258064,0.64516133,0.32258064]}]}
+// {"precision":"float32","algorithm":"...","pruningRan":true,"ssbn":{"nodes":4,"largestClique":3,"largestCliqueCells":18,"totalCells":..},
+//  "provenance":{"engineVersion":"..","buildId":"..","modelSha256":"..","knowledgeBaseSha256":"..","findingsSha256":".."},
+//  "answers":[{"node":"ObjectType","arguments":["Obj1"],"ssbnNode":"ObjectType__Obj1",
+//              "states":["NonVehicle","Tracked","Wheeled"],"marginals":[0.032258064,0.64516133,0.32258064]}]}
 ```
 
-Each call builds its own SSBN with the Laskey algorithm the GUI uses, so the posteriors are the GUI's; the
-findings you pass count for that call only, and a finding that contradicts a fact of the file is an error.
+Each call builds its own SSBN with the Laskey algorithm the GUI uses, so the posteriors are the GUI's. They are
+`float32` (the junction tree's precision, said in the result), not a promise of any tolerance. The findings you pass
+count for that call only, and a finding that contradicts a fact of the file is an error. `Options` switches pruning off,
+caps the cells of the largest clique (checked once the junction tree exists) and sets a time limit; every failure has an
+`ErrorCode` (unknown node, entity or state, a cap or a time limit hit, an SSBN that could not be built).
 Entity names stay as in the file. Calls are safe to repeat in one JVM (hundreds of queries give identical
 numbers) but run one at a time: PowerLoom is one engine per process. The tests
 ([`HeadlessMebnTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/HeadlessMebnTest.java))

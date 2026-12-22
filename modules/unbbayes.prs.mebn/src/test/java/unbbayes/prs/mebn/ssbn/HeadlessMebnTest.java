@@ -17,7 +17,9 @@ import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Answer;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Finding;
+import unbbayes.prs.mebn.ssbn.HeadlessMebn.ErrorCode;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.HeadlessMebnException;
+import unbbayes.prs.mebn.ssbn.HeadlessMebn.Options;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Model;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Question;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Result;
@@ -158,34 +160,105 @@ public class HeadlessMebnTest {
 		}
 	}
 
-	/** The JSON of the plainest call, character for character. */
+	/** The JSON of the plainest call: the fixed parts character for character, the hashes against the files' own. */
 	@Test
 	public void jsonShape() throws Exception {
-		String json = ask(vehicles, none(), new Question("ObjectType", "Obj1")).toJson();
-		assertEquals("{\"ssbn\":{\"nodes\":2,\"largestClique\":2},\"answers\":[{\"node\":\"ObjectType\",\"arguments\":[\"Obj1\"],"
-				+ "\"ssbnNode\":\"ObjectType__Obj1\",\"states\":[\"NonVehicle\",\"Tracked\",\"Wheeled\"],\"marginals\":[0.1,0.8,0.1]}]}", json);
+		Result r = ask(vehicles, none(), new Question("ObjectType", "Obj1"));
+		String json = r.toJson();
+		String modelHash = HeadlessMebn.sha256(java.nio.file.Files.readAllBytes(new File(VEHICLES, "VehicleIdentification.ubf").toPath()));
+		String kbHash = HeadlessMebn.sha256(java.nio.file.Files.readAllBytes(new File(VEHICLES, "VehicleIdentification.plm").toPath()));
+		String noFindings = HeadlessMebn.sha256(new byte[0]);
+		assertEquals("{\"precision\":\"float32\",\"algorithm\":\"" + HeadlessMebn.ALGORITHM + "\",\"pruningRan\":true,"
+				+ "\"ssbn\":{\"nodes\":2,\"largestClique\":2,\"largestCliqueCells\":9,\"totalCells\":9},"
+				+ "\"provenance\":{\"engineVersion\":\"" + HeadlessMebn.engineVersion() + "\",\"buildId\":\"" + HeadlessMebn.buildId()
+				+ "\",\"modelSha256\":\"" + modelHash + "\",\"knowledgeBaseSha256\":\"" + kbHash + "\",\"findingsSha256\":\"" + noFindings
+				+ "\"},\"answers\":[{\"node\":\"ObjectType\",\"arguments\":[\"Obj1\"],\"ssbnNode\":\"ObjectType__Obj1\","
+				+ "\"states\":[\"NonVehicle\",\"Tracked\",\"Wheeled\"],\"marginals\":[0.1,0.8,0.1]}]}", json);
+		assertEquals(64, modelHash.length());
+		assertEquals("float32", r.getPrecision());
 	}
 
-	/** Bad input gives a message that names what is wrong, never a stack trace. */
+	/** The findings' hash follows the findings, in the order given. */
+	@Test
+	public void findingsHashFollowsTheFindings() throws Exception {
+		Question q = new Question("ObjectType", "Obj1");
+		String a = ask(vehicles, Arrays.asList(finding("ImageTypeReport", "Wheeled", "Rpt1")), q).getFindingsSha256();
+		String b = ask(vehicles, Arrays.asList(finding("ImageTypeReport", "Tracked", "Rpt1")), q).getFindingsSha256();
+		assertTrue(!a.equals(b));
+		assertEquals(a, HeadlessMebn.sha256("ImageTypeReport(Rpt1)=Wheeled\n".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+		assertEquals(a, ask(vehicles, Arrays.asList(finding("ImageTypeReport", "Wheeled", "Rpt1")), q).getFindingsSha256());
+	}
+
+	/** Pruning can be switched off and the result says whether it ran; the posteriors of a question do not change. */
+	@Test
+	public void pruningSwitch() throws Exception {
+		Question q = new Question("ObjectType", "Obj1");
+		List<Finding> image = Arrays.asList(finding("ImageTypeReport", "Wheeled", "Rpt1"));
+		Result on = HeadlessMebn.query(vehicles, image, Arrays.asList(q), new Options());
+		Result off = HeadlessMebn.query(vehicles, image, Arrays.asList(q), new Options().prune(false));
+		assertTrue(on.isPruningRan());
+		assertTrue(!off.isPruningRan());
+		assertTrue("pruning off keeps at least the nodes pruning on keeps", off.getSsbnNodes() >= on.getSsbnNodes());
+		assertArrayEquals(on.getAnswers().get(0).getMarginals(), off.getAnswers().get(0).getMarginals(), TOL);
+	}
+
+	/** The clique size in cells: a table over two three-state variables and one two-state variable has 18 cells. */
+	@Test
+	public void cellsAndTheCap() throws Exception {
+		Question q = new Question("ObjectType", "Obj1");
+		List<Finding> image = Arrays.asList(finding("ImageTypeReport", "Wheeled", "Rpt1"));
+		Result r = HeadlessMebn.query(vehicles, image, Arrays.asList(q), null);
+		assertEquals(3, r.getLargestClique());
+		assertEquals(18, r.getLargestCliqueCells());
+		assertTrue(r.getTotalCells() >= r.getLargestCliqueCells());
+		HeadlessMebn.query(vehicles, image, Arrays.asList(q), new Options().maxCells(18)); // at the cap: allowed
+		try {
+			HeadlessMebn.query(vehicles, image, Arrays.asList(q), new Options().maxCells(17));
+			fail("cap");
+		} catch (HeadlessMebnException e) {
+			assertEquals(ErrorCode.CELL_CAP_EXCEEDED, e.getCode());
+			assertTrue(e.getMessage(), e.getMessage().contains("18 cells (3 variables)"));
+		}
+	}
+
+	/** A time limit that is never reached changes nothing; one that is gives its own code (here 1 ms, then the next call works). */
+	@Test
+	public void timeLimit() throws Exception {
+		Question q = new Question("OperatorSpecies", "ST1");
+		String plain = ask(starTrek, none(), q).toJson();
+		assertEquals(plain, HeadlessMebn.query(starTrek, none(), Arrays.asList(q), new Options().timeoutMillis(60000)).toJson());
+		try {
+			HeadlessMebn.query(starTrek, none(), Arrays.asList(q), new Options().timeoutMillis(1));
+			// a very fast machine may finish in 1 ms: then the answer is the plain one, which is also correct
+		} catch (HeadlessMebnException e) {
+			assertEquals(ErrorCode.TIMEOUT, e.getCode());
+		}
+		assertEquals(plain, ask(starTrek, none(), q).toJson()); // waits for the engine's thread, then answers
+	}
+
+	/** Bad input gives a code and a message that names what is wrong, never a stack trace or a silent drop. */
 	@Test
 	public void badInputIsReported() throws Exception {
 		Question q = new Question("ObjectType", "Obj1");
-		expect("unknown resident node Nope", vehicles, Arrays.asList(finding("Nope", "true", "Obj1")), q);
-		expect("2 arguments expected, 1 given", vehicles, Arrays.asList(finding("Speed", "Fast", "Obj1")), q);
-		expect("unknown entity Rpt9", vehicles, Arrays.asList(finding("ImageTypeReport", "Wheeled", "Rpt9")), q);
-		expect("unknown state Heavy", vehicles, Arrays.asList(finding("ImageTypeReport", "Heavy", "Rpt1")), q);
-		expect("Bad query ObjectType", vehicles, none(), new Question("ObjectType", "Obj1", "Obj2"));
-		expect("Bad query Nope", vehicles, none(), new Question("Nope", "Obj1"));
+		expect(ErrorCode.UNKNOWN_NODE, "unknown resident node Nope", vehicles, Arrays.asList(finding("Nope", "true", "Obj1")), q);
+		expect(ErrorCode.BAD_ARGUMENTS, "2 arguments expected, 1 given", vehicles, Arrays.asList(finding("Speed", "Fast", "Obj1")), q);
+		expect(ErrorCode.UNKNOWN_ENTITY, "unknown entity Rpt9", vehicles, Arrays.asList(finding("ImageTypeReport", "Wheeled", "Rpt9")), q);
+		expect(ErrorCode.UNKNOWN_STATE, "unknown state Heavy", vehicles, Arrays.asList(finding("ImageTypeReport", "Heavy", "Rpt1")), q);
+		expect(ErrorCode.BAD_ARGUMENTS, "Query on ObjectType: 1 arguments expected, 2 given", vehicles, none(), new Question("ObjectType", "Obj1", "Obj2"));
+		expect(ErrorCode.UNKNOWN_NODE, "Query on unknown resident node Nope", vehicles, none(), new Question("Nope", "Obj1"));
+		expect(ErrorCode.UNKNOWN_ENTITY, "unknown entity Obj9", vehicles, none(), new Question("ObjectType", "Obj9"));
 		try {
 			HeadlessMebn.query(vehicles, none(), Collections.<Question>emptyList());
 			fail("no question");
 		} catch (HeadlessMebnException e) {
+			assertEquals(ErrorCode.BAD_INPUT, e.getCode());
 			assertTrue(e.getMessage(), e.getMessage().contains("No question"));
 		}
 		try {
 			HeadlessMebn.load(new File("does-not-exist.ubf"));
 			fail("no file");
 		} catch (HeadlessMebnException e) {
+			assertEquals(ErrorCode.BAD_INPUT, e.getCode());
 			assertTrue(e.getMessage(), e.getMessage().contains("No such UBF file"));
 		}
 	}
@@ -194,17 +267,18 @@ public class HeadlessMebnTest {
 	@Test
 	public void contradictingFindingIsAnErrorAndTheNextCallStillWorks() throws Exception {
 		Question q = new Question("OperatorSpecies", "ST1");
-		expect("could not be built", starTrek, Arrays.asList(finding("CloakMode", "true", "ST1")), q);
+		expect(ErrorCode.SSBN_FAILED, "could not be built", starTrek, Arrays.asList(finding("CloakMode", "true", "ST1")), q);
 		check(ask(starTrek, none(), q).getAnswers().get(0), "OperatorSpecies__ST1",
 				Arrays.asList("Absurd", "Cardassian", "Friend", "Klingon", "Romulan", "Unknown"),
 				0.9604024, 0.0092134, 0.01005642, 0.008773951, 0.008330231, 0.0032236502);
 	}
 
-	private static void expect(String messagePart, Model model, List<Finding> findings, Question... questions) {
+	private static void expect(ErrorCode code, String messagePart, Model model, List<Finding> findings, Question... questions) {
 		try {
 			HeadlessMebn.query(model, findings, Arrays.asList(questions));
 			fail("expected an error with " + messagePart);
 		} catch (HeadlessMebnException e) {
+			assertEquals(e.getMessage(), code, e.getCode());
 			assertTrue(e.getMessage(), e.getMessage().contains(messagePart));
 		}
 	}
