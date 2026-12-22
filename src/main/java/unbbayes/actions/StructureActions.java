@@ -65,8 +65,13 @@ public final class StructureActions {
 	static final ResourceBundle RESOURCES = unbbayes.util.ResourceController.newInstance()
 			.getBundle(unbbayes.actions.resources.ActionResources.class.getName());
 
-	/** Distance between automatically placed nodes, in canvas pixels. */
-	private static final int GRID = 160;
+	/**
+	 * Distance between automatically placed nodes, in canvas pixels: across, a belief card's width
+	 * ({@link unbbayes.prs.NodeCardSize#MIN_WIDTH}) and a gap, so two cards never overlap once the network compiles
+	 * (they did at 160, #1843); down, a card of up to eight states and a gap.
+	 */
+	static final int GRID_X = unbbayes.prs.NodeCardSize.MIN_WIDTH + 50;
+	static final int GRID_Y = unbbayes.prs.NodeCardSize.height(8) + 40;
 
 	/**
 	 * Checks a list of state names: at least two, no repeats, no double quotes (which the
@@ -259,12 +264,12 @@ public final class StructureActions {
 				return new double[] { args.optNumber("x", 100), args.optNumber("y", 100) };
 			}
 			for (int cell = 0;; cell++) {
-				double x = 100 + GRID * (cell % 5);
-				double y = 80 + GRID * (cell / 5);
+				double x = 100 + GRID_X * (cell % 5);
+				double y = 80 + GRID_Y * (cell / 5);
 				boolean free = true;
 				for (Node other : net.getNodes()) {
-					free &= Math.abs(other.getPosition().getX() - x) > GRID / 2
-							|| Math.abs(other.getPosition().getY() - y) > GRID / 2;
+					free &= Math.abs(other.getPosition().getX() - x) > GRID_X / 2
+							|| Math.abs(other.getPosition().getY() - y) > GRID_Y / 2;
 				}
 				if (free) {
 					return new double[] { x, y };
