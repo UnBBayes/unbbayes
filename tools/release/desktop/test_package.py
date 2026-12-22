@@ -43,6 +43,18 @@ class UsageTest(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("build it first with mvn", r.stderr)
 
+    def test_an_unpinned_jdk_is_refused_unless_allowed(self):
+        if not shutil.which("jlink") or not shutil.which("jpackage"):
+            self.skipTest("no JDK with jlink and jpackage on the PATH")
+        with tempfile.TemporaryDirectory() as out, tempfile.TemporaryDirectory() as jdk:
+            os.makedirs(os.path.join(jdk, "jmods"))
+            open(os.path.join(jdk, "jmods", "java.base.jmod"), "w").close()
+            with open(os.path.join(jdk, "release"), "w") as f:
+                f.write('JAVA_VERSION="21.0.1"\n')
+            r = run("app-image", "linux-x64", jdk, env={"OUT": out, "DIST_ZIP": os.path.join(out, "x.zip")})
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("jdks.txt pins", r.stderr)
+
     def test_the_script_names_the_pinned_jdk_and_the_no_installer_rule(self):
         with open(SCRIPT) as f:
             text = f.read()
@@ -87,6 +99,18 @@ class BuildTest(unittest.TestCase):
         self.assertIn("/plugins/unbbayes.core/", names)
         self.assertIn("LICENSE.txt", names)
         self.assertIn("README.txt", names)
+
+    def test_the_runtime_has_tls_elliptic_curves(self):
+        # without jdk.crypto.ec every HTTPS handshake fails (gallery fetch, Assistant)
+        with tempfile.TemporaryDirectory() as d:
+            with zipfile.ZipFile(self.zip) as z:
+                z.extractall(d)
+            java = glob.glob(os.path.join(d, "*", "**", "runtime", "**", "bin", "java"), recursive=True) or \
+                glob.glob(os.path.join(d, "**", "runtime", "bin", "java"), recursive=True)
+            self.assertTrue(java, "no bundled java found")
+            os.chmod(java[0], 0o755)
+            r = subprocess.run([java[0], "--list-modules"], capture_output=True, text=True)
+        self.assertIn("jdk.crypto.ec", r.stdout)
 
     def test_no_classic_launcher_and_no_installer(self):
         names = self.names()

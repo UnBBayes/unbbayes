@@ -41,8 +41,10 @@ OUT=${OUT:-"$ROOT/target/desktop-release"}
 #       access, settings, JMX used by libraries in lib/
 #   jdk.unsupported: sun.misc.Unsafe, used by some libraries
 #   jdk.localedata: Portuguese number and date formats (--include-locales en,pt)
+#   jdk.crypto.ec: elliptic-curve key exchange; it is loaded as a security provider, so jdeps cannot see it,
+#       and without it every HTTPS handshake fails (the gallery fetch and the Assistant need HTTPS)
 #   java.instrument: so a Java agent in JAVA_TOOL_OPTIONS can load in the bundled runtime (#1597)
-EXTRA_MODULES="java.desktop,java.sql,java.naming,java.prefs,java.management,java.logging,jdk.unsupported,jdk.localedata,java.instrument"
+EXTRA_MODULES="java.desktop,java.sql,java.naming,java.prefs,java.management,java.logging,jdk.unsupported,jdk.localedata,jdk.crypto.ec,java.instrument"
 
 die() {
 	echo "package.sh: $*" >&2
@@ -93,7 +95,22 @@ modules() {
 	java.base*) ;;
 	*) die "jdeps did not print a module list (got: $found)" ;;
 	esac
-	echo "$found,$EXTRA_MODULES"
+	echo "$found,$EXTRA_MODULES" | tr , "\n" | awk '!seen[$0]++' | paste -sd, -
+}
+
+# Fails unless the JDK $1 is the Temurin release pinned in tools/release/mcp/jdks.txt (jlink needs the host JDK
+# and the target's jmods at exactly one version, and the pin is the reviewed trust root). The pinned release
+# is in the download URL: .../jdk-21.0.13.1%2B2/... gives 21.0.13.1. ALLOW_UNPINNED_JDK=1 skips the check
+# for a local try; a release build never sets it.
+check_pin() {
+	[ "${ALLOW_UNPINNED_JDK:-0}" = 1 ] && { echo "package.sh: warning: JDK pin not checked" >&2; return; }
+	pinned=$(sed -n 's#.*jdk-\([0-9.]*\)%2B.*#\1#p' "$ROOT/tools/release/mcp/jdks.txt" | sort -u)
+	[ "$(echo "$pinned" | wc -l)" -eq 1 ] && [ -n "$pinned" ] || die "jdks.txt does not pin exactly one JDK release"
+	rel=""
+	for f in "$1/release" "$1/Contents/Home/release"; do [ -f "$f" ] && rel=$f; done
+	[ -n "$rel" ] || die "no release file in $1: cannot check it against the pin $pinned"
+	have=$(sed -n 's/^JAVA_VERSION="\(.*\)"/\1/p' "$rel")
+	[ "$have" = "$pinned" ] || die "JDK $1 is $have, jdks.txt pins $pinned (ALLOW_UNPINNED_JDK=1 for a local try)"
 }
 
 make_image() {
@@ -102,6 +119,7 @@ make_image() {
 	jlink=$(tool jlink)
 	jpackage=$(tool jpackage)
 	jdk=${2:-$(dirname "$(dirname "$jlink")")}
+	check_pin "$jdk"
 	ver=$(version)
 	name="unbbayes-$ver-$platform"
 	zip_in=${DIST_ZIP:-"$ROOT/target/unbbayes-$ver-dist.zip"}
