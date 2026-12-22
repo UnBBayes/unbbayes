@@ -133,7 +133,8 @@ Redes com nós contínuos (uma média e uma variância em vez de estados) abrem 
 
 1. Baixe o [CN.xml](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/examples/bn/xml-bif/CN.xml), uma rede com
    três nós contínuos (C0, C1, C2) e um com estados (C3), e abra-o com **Abrir um arquivo…** na página inicial.
-2. Os nós contínuos aparecem como cartões arredondados, sem barras de crença. Clique no título de **C2**: o inspetor
+2. Os nós contínuos aparecem como cartões arredondados, sem barras de crença. Uma nota embaixo diz que as crenças de
+   uma rede com nós contínuos precisam do aplicativo UnBBayes para computador. Clique no título de **C2**: o inspetor
    diz *Nó contínuo* e, em **Distribuição**, mostra C2 como *k1 \* C0 + k2 \* C1 + N(média, variância)*, com a média, a
    variância e os multiplicadores para cada estado de C3. Uma nota diz que o nó é contínuo e que o editor web o
    mostra, mas ainda não consegue alterá-lo.

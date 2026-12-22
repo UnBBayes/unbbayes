@@ -83,6 +83,10 @@ test('screenshot of step 9 of "Build, organise and share": continuous nodes', as
   await page.locator('input[type=file]').first().setInputFiles(continuousXml);
   await page.waitForURL(/\?network=/);
   await waitForEditor(page);
+  // #2423: no alert the visitor did not cause, and a note that beliefs need the desktop app instead
+  await expect(page.getByRole('status').filter({ hasText: m.beliefsNeedDesktop })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByText('Global Options')).toHaveCount(0);
   await page.getByTestId('node-C2').locator('.belief-title').click();
   await expect(page.locator('aside.node-panel')).toContainText(m.distributionReadOnly);
   await shot(page, buildOut, '9-continuous');

@@ -131,7 +131,8 @@ Networks with continuous nodes (a mean and a variance instead of states) open in
 
 1. Download [CN.xml](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/examples/bn/xml-bif/CN.xml), a network
    with three continuous nodes (C0, C1, C2) and one with states (C3), and open it with **Open a file…** on the start page.
-2. Continuous nodes are drawn as rounded cards without belief bars. Click the title of **C2**: the inspector says
+2. Continuous nodes are drawn as rounded cards without belief bars. A note at the bottom says that beliefs for a
+   network with continuous nodes need the UnBBayes desktop app. Click the title of **C2**: the inspector says
    *Continuous node*, and under **Distribution** it shows C2 as *k1 \* C0 + k2 \* C1 + N(mean, variance)*, with the
    mean, the variance and the multipliers for each state of C3. A note says the node is continuous and that the
    web editor shows it but cannot change it yet.
