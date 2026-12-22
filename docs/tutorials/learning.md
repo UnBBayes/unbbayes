@@ -248,7 +248,11 @@ it. *GES_DAG* also picks one network of the class, and draws all its arcs solid.
 since version 1.15.0 of the plug-in ([#1083](https://github.com/UnBBayes/unbbayes/issues/1083));
 [section 3](#3-check-the-learned-structure) shows its dashed arcs on this tutorial's data. Use a score that gives equivalent networks the same
 score: *BIC*, *MDL*, *AIC* or *BDEU* (not *GH* or *K2*). The **Parameter** box may hold `maxMoves=N` to stop
-after N steps; leave it empty otherwise. The variable order does not matter, and the **Relations** button's
+after N steps, and `turning=0` to leave out the turning phase; leave it empty otherwise. Since version 1.16.0
+of the plug-in ([#1091](https://github.com/UnBBayes/unbbayes/issues/1091)), after adding and removing edges GES
+also tries reversing each arc the class compels, and repeats the three phases while any of them improves the
+score, so it can leave a class where adding and removing edges alone get stuck. It also re-scores only the
+moves near the last change, which makes it several times faster on networks of Alarm's size. The variable order does not matter, and the **Relations** button's
 required and forbidden arcs are kept. On data sampled from the Asia network, GES with BIC finds the true
 class from about 50,000 rows; on the 37-variable Alarm network it finds 44 of the 46 arcs from 10,000 rows,
 in a fraction of a second.
