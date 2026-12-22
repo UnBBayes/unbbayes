@@ -111,10 +111,12 @@ to new keys (it answers 404).
 
 **Not graded (#1057).** A task that ends on the provider's side counts neither as a pass nor as a
 failure. That covers a provider still busy or rate limited after every wait, the daily limit, a server
-error (5xx), no answer at all, an answer cut off before its end, or a task not run. The report's table
+error (5xx), no answer from a hosted provider, an answer cut off before its end, or a task not run. The report's table
 then gets a "Not graded" column, the totals are passes out of graded tasks, and those rows read
 "not graded". The with-and-without-tools comparison counts a task only when both arms graded it.
-A refused key and every mistake of the model's are still failures.
+A refused key, every mistake of the model's, and no answer from a model on this machine (a timeout of a
+slow model, a stopped Ollama) are still failures. Once the daily limit is reached, it holds for the rest of
+the invocation, both arms and every run.
 
 One run of 24 tasks can't separate models a task or two apart: the same model scores differently from run
 to run. `-Dunbbayes.eval.runs=3` runs every task three times; the report then starts with the range of
@@ -129,6 +131,37 @@ tasks so you can check the grading.
 
 `EvalHarnessTest` checks the task file and the grading with scripted replies, so CI tests the harness
 without a model.
+
+### Weekly runs (#1061)
+
+Once a week, each model gets five runs of the whole task set on the Mac, and the report is committed. One run
+can't tell apart models a task or two apart; five show how far a score moves on its own.
+
+```bash
+tools/assistant-eval/weekly.sh gemini-3.5-flash-lite GEMINI   # once a day: five runs, then the baseline
+tools/assistant-eval/weekly.sh qwen3.5:9b OLLAMA              # all five runs in one call
+```
+
+- **Where it goes:** `tools/assistant-eval/results/<ISO week>-<model>/`.
+  - `run-1.jsonl` to `run-5.jsonl`: every task's result, one JSON object per line.
+  - `no-tools.jsonl`: the baseline. On Ollama it runs in the week's first call; on Gemini it gets a sixth
+    call of its own, after the five runs.
+  - `calls.txt`: when each call ran and at which commit.
+  - `report.md`: the report.
+- **Why one call a day for Gemini:** the free tier's 500 requests a day per model are about one full run.
+  W52's first call ran the baseline and a run together and went past the limit, because every retry of a 503
+  is a request. Its last 10 tasks, the Portuguese ones, were not run. So the baseline gets its own call, and
+  a Gemini week is six calls on six days. Each call adds to the folder and rebuilds the report from
+  everything saved so far, so the report always says "k of 5". On Ollama there is no quota, so one call does
+  all five runs and the baseline. `DRY_RUN=1` prints which arm the next call would run.
+- **The report** opens with the spread: per kind, the pass rate's range over the runs (min-max) and
+  each run's passed / graded. Tasks the provider lost are not graded (see "Run it"), so a run's denominator
+  can be smaller; compare rates, not counts. Then it gives run 1 with and without tools, then run 1 task by
+  task.
+- **Rebuilding by hand:** `WeeklyReport <folder> <label>` (test classes) rebuilds the report from the
+  saved runs; `EvalHarnessTest.weeklyReportMergesSavedRuns` checks it.
+- **Not on CI:** CI runners and cloud agents have neither the key nor a local model. The key stays in
+  `~/.unbbayes/eval-keys.properties`.
 
 ### The no-tools baseline (#1060)
 
