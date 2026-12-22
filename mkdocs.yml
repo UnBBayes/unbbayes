@@ -138,7 +138,7 @@ nav:
       - Português:
           - pt/index.md
           - Instalar e executar: pt/instalar.md
-          - Aplicativo de desktop com Java incluído: pt/aplicativo-desktop.md
+          - O aplicativo de desktop, com Java incluído: pt/aplicativo-desktop.md
           - Sua primeira rede bayesiana: pt/primeira-rede.md
           - Início rápido do MEBN: pt/mebn-inicio-rapido.md
           - Abrir e salvar outros formatos: pt/formatos-de-arquivo.md
