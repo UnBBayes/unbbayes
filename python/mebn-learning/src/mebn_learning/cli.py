@@ -19,7 +19,7 @@ from .learn import learn_theory
 from .measure import Settings, run_h6c
 from .measure import render as render_h6c
 from .noisy_or import REGISTERED_MARGIN
-from .relational import RULE_SETS
+from .relational import RULE_SETS, dry_load_report, load_relbench, preprocess, read_declaration, render_dry_load
 from .report import render_report
 from .seeds import SeedPlan, checked_out_commit
 
@@ -129,6 +129,15 @@ def _build_parser() -> argparse.ArgumentParser:
     i.add_argument("out", type=Path)
     i.add_argument("--rules", choices=sorted(RULE_SETS), default="main", help="preprocessing rule set (default main)")
 
+    y = sub.add_parser(
+        "dry-load",
+        help="load a RelBench database (parquet) against its declaration and report tables, kinds and order; no learning",
+    )
+    y.add_argument("source", type=Path, help="the database folder (manifest.yaml and db/*.parquet); never copied")
+    y.add_argument("declaration", type=Path, help="its declaration.json (data/h5/<db>/declaration.json)")
+    y.add_argument("--rules", choices=sorted(RULE_SETS), default="main", help="preprocessing rule set (default main)")
+    y.add_argument("--out", type=Path, default=None, help="folder for dry-load.md and dry-load.json (default: print)")
+
     d = sub.add_parser(
         "datasets", help="list the real data sets of the evaluation plan: source and licence status (no download)"
     )
@@ -236,6 +245,33 @@ def _overrides(args: argparse.Namespace) -> dict:
     return out
 
 
+def _dry_load(args: argparse.Namespace) -> int:
+    """Load a RelBench database and report it, with the wall time and the process's peak memory (issue #2425).
+
+    Nothing is learned or scored, and nothing derived from the data is written except the report itself.
+    """
+    import resource
+    import time
+
+    t0 = time.perf_counter()
+    db = load_relbench(args.source, args.declaration)
+    loaded = preprocess(db, RULE_SETS[args.rules])
+    report = dry_load_report(db, loaded, read_declaration(args.declaration))
+    report["seconds"] = round(time.perf_counter() - t0, 1)
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    # ru_maxrss is in bytes on macOS and in kilobytes on Linux
+    report["peak_rss_mb"] = round(peak / (1 << 20) if sys.platform == "darwin" else peak / 1024, 1)
+    text = render_dry_load(report) + f"\nLoaded in {report['seconds']} s; peak memory {report['peak_rss_mb']} MB.\n"
+    if args.out:
+        args.out.mkdir(parents=True, exist_ok=True)
+        (args.out / "dry-load.md").write_text(text)
+        (args.out / "dry-load.json").write_text(json.dumps(report, indent=2) + "\n")
+        print(f"wrote {args.out / 'dry-load.md'} and dry-load.json")
+    else:
+        print(text, end="")
+    return 0
+
+
 def import_warnings(folder: Path) -> list[dict]:
     """What `import` recorded in the data folder about relations it dropped (empty for a folder that was not imported)."""
     marker = folder / WARNINGS_FILE
@@ -275,6 +311,8 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"wrote {args.out} ({len(ld.schema.types)} types, {len(ld.schema.attrs)} templates, {sum(ld.row_counts.values())} rows)"
             )
+        elif args.command == "dry-load":
+            return _dry_load(args)
         elif args.command == "datasets":
             print(describe(args.name))
         elif args.command == "learn":
@@ -332,7 +370,13 @@ def main(argv: list[str] | None = None) -> int:
             out = args.out or args.theory.with_name("report.md")
             out.write_text(render_report(theory))
             print(f"wrote {out}")
-    except (OSError, ValueError, KeyError, RuntimeError) as e:  # BridgeError and JavaSideError are RuntimeErrors
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        RuntimeError,
+        ImportError,
+    ) as e:  # BridgeError and JavaSideError are RuntimeErrors
         print(f"mebn-learning: error: {e}", file=sys.stderr)
         return 1
     return 0
