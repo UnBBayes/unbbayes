@@ -11,6 +11,9 @@ BUG LIST
 Number	Request ID	Summary
 1	2192		Two ordinary variables of one type, each bound by its own context node (o1 = TendererOf(k1), o2 = TendererOf(k2)), no longer make the query fail with "Ordinary Variable fault!!!" when both take the same entity: the entity tree kept only one of the two levels on such a path.
 
+NOTES
+- Java 21 and 25 (1772): this plug-in and the PR-OWL 2 plug-ins build and pass their tests on both, and compile with --release 21. No code changed; see docs/design/mebn-java-21-25.md.
+
 
 UNBBAYES PLUGIN - MEBN VERSION 1.21.0
 ----------------------------
