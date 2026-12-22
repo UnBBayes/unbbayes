@@ -52,7 +52,7 @@ The gallery's tests compare UnBBayes with reference marginals computed with pgmp
 
 ## Which models you can download
 
-**Download** says whether the gallery may offer the model's file for download (#1798). It's **yes** only for a file we may redistribute: UnBBayes's own copy, or a bnlearn copy bundled with its author's permission. Every **yes** names its evidence and the file it offers. The Docs reviewer signs off each **yes**. The evidence was checked on **2026-12-15**; `tools/gallery/catalogue.py` (`download()`) holds the same records, and a test checks that both agree.
+**Download** says whether the gallery may offer the model's file for download (#1798). It's **yes** only for a file we may redistribute: UnBBayes's own copy, or a bnlearn copy bundled with its author's permission. Every **yes** names its evidence and the file it offers. The Docs reviewer signs off each **yes**. The evidence was checked on **2026-12-15**; `tools/gallery/catalogue.py` (`download()`) holds the same records, and a test checks that both agree. To get a file, see [Download a model from the gallery](index.md).
 
 | # | Id | Download | Evidence |
 |---|---|---|---|
