@@ -436,16 +436,23 @@ def test_a_freeze_committed_after_the_harness_commit_passes(repo):
     r, harness = repo
     f = _commit_freeze(r, harness)
     assert h5.verify_harness_commit(harness, f, r / "pkg") == _git(r, "rev-parse", "HEAD")
-    # main moves on outside the package (other modules of the repository): still the frozen harness
-    (r / "other" / "a.txt").write_text("b\n")
-    _git(r, "commit", "-q", "-am", "elsewhere")
-    assert h5.verify_harness_commit(harness, f, r / "pkg") == _git(r, "rev-parse", "HEAD")
+    assert h5.verify_harness_commit(harness, f, r / "pkg") == _git(r, "rev-parse", "HEAD")  # HEAD is harness + freeze
 
 
 def test_a_freeze_whose_commit_also_changes_the_package_is_refused(repo):
     r, harness = repo
     f = _commit_freeze(r, harness, also="pkg/code.py")
-    with pytest.raises(RuntimeError, match="the package changed since the harness commit .*pkg/code.py"):
+    with pytest.raises(RuntimeError, match="the repository changed since the harness commit .*pkg/code.py"):
+        h5.verify_harness_commit(harness, f, r / "pkg")
+
+
+def test_a_change_anywhere_else_in_the_repository_is_refused(repo):
+    """The Uber TL's rule: the diff from the harness commit lists only the freeze file, in the whole repository."""
+    r, harness = repo
+    f = _commit_freeze(r, harness)
+    (r / "other" / "a.txt").write_text("b\n")
+    _git(r, "commit", "-q", "-am", "elsewhere")
+    with pytest.raises(RuntimeError, match="the repository changed since the harness commit .*other/a.txt"):
         h5.verify_harness_commit(harness, f, r / "pkg")
 
 
