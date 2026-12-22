@@ -133,10 +133,12 @@ nav:
       - Install and run: get-started/install.md
       - Downloads: get-started/downloads.md
       - Your first Bayesian network: get-started/first-network.md
+      - MEBN quick start: get-started/mebn-quick-start.md
       - Português:
           - pt/index.md
           - Instalar e executar: pt/instalar.md
           - Sua primeira rede bayesiana: pt/primeira-rede.md
+          - Início rápido do MEBN: pt/mebn-inicio-rapido.md
           - Abrir e salvar outros formatos: pt/formatos-de-arquivo.md
           - Tomar uma decisão com um diagrama de influência: pt/diagramas-de-influencia.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
