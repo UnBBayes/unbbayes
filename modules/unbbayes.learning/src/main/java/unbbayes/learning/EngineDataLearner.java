@@ -136,17 +136,40 @@ public class EngineDataLearner implements DataLearner {
 
 	public JSONObject fit(ProbabilisticNetwork network, DataTable data, double priorWeight, BooleanSupplier cancelled)
 			throws Exception {
+		return fit(network, data, priorWeight, 1, cancelled);
+	}
+
+	/**
+	 * Fits with {@code pseudocount} cases per cell when there is no prior (issue #2451): 1 is
+	 * add-one smoothing, as Tools &gt; Learning; {@code 1e-6} is near maximum likelihood, as the
+	 * MCP eval's EvalKit fits. With a prior the pseudocount is not used.
+	 */
+	@Override
+	public JSONObject fit(ProbabilisticNetwork network, DataTable data, double priorWeight, double pseudocount,
+			BooleanSupplier cancelled) throws Exception {
+		if (!(pseudocount > 0) || Double.isInfinite(pseudocount)) {
+			// 0 would leave a parent configuration the data never shows with no numbers at all
+			throw new IllegalArgumentException("the pseudocount must be a number above 0, not " + pseudocount);
+		}
 		ParameterFitter fitter = new ParameterFitter(network);
 		if (priorWeight > 0) {
 			// the network's numbers are read before any is changed
 			fitter.setPrior(network, priorWeight);
+		} else {
+			fitter.setUniformPrior(pseudocount);
 		}
 		stopIfCancelled(cancelled);
 		ParameterFitter.Report fitted = fitter.fit(data.getColumns().toArray(new String[0]), data.getRows(), null);
 		stopIfCancelled(cancelled);
-		JSONObject report = new JSONObject().put("prior",
-				priorWeight > 0 ? "the current tables, worth " + priorWeight + " cases per row"
-						: "add-one (one case per cell)");
+		JSONObject report = new JSONObject();
+		if (priorWeight > 0) {
+			report.put("prior", "the current tables, worth " + priorWeight + " cases per row");
+		} else {
+			String exact = java.math.BigDecimal.valueOf(pseudocount).stripTrailingZeros().toPlainString();
+			report.put("prior", pseudocount == 1 ? "add-one (one case per cell)"
+					: "add-" + exact + " (" + exact + " cases per cell)");
+			report.put("pseudocount", pseudocount);
+		}
 		describe(fitted, report);
 		return report;
 	}

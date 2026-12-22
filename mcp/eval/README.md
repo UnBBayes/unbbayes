@@ -34,8 +34,10 @@ Only the variable names, states and a short description of each are given. No ne
 
 Every arm that uses data runs through the MCP server's learning tools (#1092): `learn_network`
 finds the arcs (with `order` for K2), and `fit_cpts` fits the tables (prior weight 10 for
-`hybrid-fit`, 0 elsewhere, with its one-case smoothing), so all arms and the ceiling share one
-parameter estimator. The tables are fitted on the true network's states, so a state that a small
+`hybrid-fit`; 0 elsewhere, with `pseudocount` 1e-6, EvalKit's constant, #2451), so all arms and the ceiling share one
+parameter estimator. The 1e-6 keeps the weight-0 arms near maximum likelihood, as they were fitted before
+#1092: fit_cpts' default of one case per cell dominates large tables at 1,000 rows, and made the
+true-structure "ceiling" worse than `hybrid-fit` on Insurance. The tables are fitted on the true network's states, so a state that a small
 sample never shows still has a row. The server needs the Learning plug-in's jar (1.15.0 or later,
 which provides the learning tools): the script takes `modules/unbbayes.learning/target`'s jar when
 there is one, or `UNBBAYES_LEARNING_JAR`. The bnlearn networks keep their published state names
