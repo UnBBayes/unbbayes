@@ -20,6 +20,7 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
 
 - `Shots.java`: start UnBBayes at a fixed window size, open a network, paint the window at 2x.
 - `FirstNetworkTutorial.java`: the scenario for "Your first Bayesian network".
+- `BiggerModelTutorial.java`: section 6 of the same page, "Try a bigger model" (#2464): `examples/gallery/bnlearn/insurance.net` compiled, Age = Adolescent, Accident open in the evidence tree. Run `capture.sh BiggerModelTutorial examples/gallery/bnlearn/insurance.net docs/assets/tutorials/first-network-bigger` (and `first-network-bigger-pt pt`): its own folders, because `capture.sh` empties the output folder.
 - `GalleryDownloadTutorial.java`: File > Open with `asia.net` as the gallery's download page serves it, for the
   "Or download it from the gallery" paragraph of the same page (#2433). Make the file with
   `tools/gallery/downloads.py` (`credited_net("asia", ".")`) into a folder named `Downloads`, then
