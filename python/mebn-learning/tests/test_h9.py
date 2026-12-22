@@ -126,6 +126,78 @@ def test_a_forced_small_cap_redraws_only_the_big_query_and_keeps_its_kind_and_th
     )
 
 
+def _two_form_sizer(monkeypatch, big_form, too_big):
+    """A stand-in for the two-form sizes pass (R45): ``big_form`` of a query for which ``too_big(query)`` has 10**9 cells, the other form 10; any other
+    query has 100 cells in both forms. ``largest_clique_cells`` is the larger, as the Java side gives it."""
+    from mebn_learning import h9_run
+
+    _sizer(monkeypatch, lambda q: False)  # the engine check
+
+    def fake(theory, fixture, name="h9-00", classpath=None, java=None, workdir=None):
+        out = []
+        for q in fixture["queries"]:
+            if too_big(q):
+                sizes = {"direct": 10, "hub": 10, big_form: 10**9}
+            else:
+                sizes = {"direct": 100, "hub": 100}
+            out.append(
+                {
+                    "largest_clique_cells": max(sizes.values()),
+                    "direct_largest_clique_cells": sizes["direct"],
+                    "hub_largest_clique_cells": sizes["hub"],
+                }
+            )
+        return out
+
+    monkeypatch.setattr(h9_run, "size_case", fake)
+
+
+def test_the_cap_redraws_a_query_whose_direct_form_alone_is_above_l(tmp_path, monkeypatch):
+    # R45: the hub form of these queries is far under L (10 cells); only the direct form, the one H9 judges, is above it, and that is enough
+    base = tmp_path / "base"
+    assert h9.main([str(base), "--seeds", "1"]) == 0
+    big = _first_all_causes(base)
+    _two_form_sizer(monkeypatch, "direct", lambda q: q["kind"] == "all_causes" and (q["attr"], q["entity"]) in big)
+    capped = tmp_path / "capped"
+    assert h9.main([str(capped), "--seeds", "1", "--cap", "1000"]) == 0
+    rep = json.loads((capped / "size-cap.json").read_text())
+    assert rep["redrawn"] > 0 and rep["redrawn_by_form"] == {
+        "direct_only": rep["redrawn"],
+        "hub_only": 0,
+        "both": 0,
+        "unknown": 0,
+    }
+    for r in rep["redrawn_queries"]:
+        assert (r["attr"], r["entity"]) in big and r["forms_over_cap"] == ["direct"]
+        assert (
+            r["direct_largest_clique_cells"] == r["largest_clique_cells"] == 10**9
+            and r["hub_largest_clique_cells"] == 10
+        )
+    for case in range(h9.CASES):
+        b = json.loads((capped / "h9-01" / f"case-{case:02d}.json").read_text())
+        assert all((q["attr"], q["entity"]) not in big for q in b["queries"] if q["kind"] == "all_causes")
+        # every kept query carries both forms' sizes, each within L
+        assert all(
+            q["direct_largest_clique_cells"] <= 1000 and q["hub_largest_clique_cells"] <= 1000 for q in b["queries"]
+        )
+    md = (capped / "size-cap.md").read_text()
+    assert "either** form's largest clique is above L" in md
+    assert f"| the direct form only (the hub form within L) | {rep['redrawn']} |" in md
+    assert "| 1,000,000,000 | 1,000,000,000 | 10 | direct |" in md
+
+
+def test_the_cap_redraws_a_query_whose_hub_form_alone_is_above_l(tmp_path, monkeypatch):
+    base = tmp_path / "base"
+    assert h9.main([str(base), "--seeds", "1"]) == 0
+    big = _first_all_causes(base)
+    _two_form_sizer(monkeypatch, "hub", lambda q: q["kind"] == "all_causes" and (q["attr"], q["entity"]) in big)
+    capped = tmp_path / "capped"
+    assert h9.main([str(capped), "--seeds", "1", "--cap", "1000"]) == 0
+    rep = json.loads((capped / "size-cap.json").read_text())
+    assert rep["redrawn"] > 0 and rep["redrawn_by_form"]["hub_only"] == rep["redrawn"]
+    assert all(r["forms_over_cap"] == ["hub"] for r in rep["redrawn_queries"])
+
+
 def test_the_same_seed_gives_the_same_draw_with_a_cap(tmp_path, monkeypatch):
     base = tmp_path / "base"
     assert h9.main([str(base), "--seeds", "1"]) == 0

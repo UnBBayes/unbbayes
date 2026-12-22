@@ -20,6 +20,11 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
  * answers, within 1e-6. The cases are written by <code>python -m mebn_learning.h9 OUTDIR</code> and committed under
  * <code>src/test/resources/h9</code> (about 2.5 MB, development seeds 1 to 20, so they are fixed); <code>-Dh9.dir=OUTDIR</code> runs
  * others and <code>-Dh9.out=FILE.md</code> writes the table of the report. The test always runs: it does not skip.
+ * <p>
+ * <b>Two forms, one verdict</b> (Rommel's "B for H9", R45 on #2076): every query is answered in the <b>direct form</b>
+ * (<code>h9.hubcounts=false</code>), which is the one judged against the bar, and again in the <b>hub form</b> (the exporter's default), which is
+ * reported beside it as secondary. A hub-form answer past the bar is a secondary finding, not a refutation, and does not fail the test; the
+ * summary says so and counts it. Each form is set on its own exporter, so <code>-Dh9.hubcounts</code> does not change which form is judged.
  */
 public class H9Test {
 
@@ -34,11 +39,11 @@ public class H9Test {
 		String dir = System.getProperty("h9.dir", "src/test/resources/h9");
 		File[] theories = new File(dir).listFiles(f -> f.isDirectory() && f.getName().startsWith("h9-"));
 		Arrays.sort(theories);
-		StringBuilder table = new StringBuilder("| theory | families | gated | ANY features | cases | candidate queries | excluded (> 2^20 cells) | queries run | largest c | cells (largest built) | worst difference |\n"
-				+ "|---|---|---|---|---|---|---|---|---|---|---|\n");
-		int cases = 0, queries = 0, bad = 0, totalCandidates = 0, totalExcluded = 0, notDrawn = 0, skipped = 0;
+		StringBuilder table = new StringBuilder("| theory | families | gated | ANY features | cases | candidate queries | excluded (> 2^20 cells) | queries run | largest c | cells (largest built) | worst difference, direct form (judged) | worst difference, hub form (secondary) |\n"
+				+ "|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+		int cases = 0, queries = 0, bad = 0, hubBad = 0, totalCandidates = 0, totalExcluded = 0, notDrawn = 0, skipped = 0;
 		java.math.BigInteger largestBuilt = java.math.BigInteger.ZERO;
-		double worstAll = 0;
+		double worstAll = 0, worstHubAll = 0;
 		java.util.Map<String, double[]> byKind = new java.util.TreeMap<String, double[]>(); // kind -> {queries, worst}
 		for (File t : theories) {
 			JSONObject theory = read(new File(t, "theory.json"));
@@ -54,7 +59,7 @@ public class H9Test {
 			assertTrue(t.getName() + " has a family that is not exported exactly: " + probe.getNotExported(), probe.getNotExported().isEmpty());
 			File[] files = t.listFiles(f -> f.getName().startsWith("case-"));
 			Arrays.sort(files);
-			double worst = 0;
+			double worst = 0, worstHub = 0;
 			int n = 0, largestC = 0, candidates = 0, excluded = 0;
 			java.math.BigInteger largestCells = java.math.BigInteger.ZERO;
 			for (File cf : files) {
@@ -78,33 +83,27 @@ public class H9Test {
 						continue;
 					}
 					String attr = query.getString("attr");
-					List<String> before = new ArrayList<String>();
-					for (int k = 0; k < order.length() && !order.getString(k).equals(attr); k++) {
-						before.add(order.getString(k));
-					}
-					TheoryExporter exporter = new TheoryExporter();
-					MultiEntityBayesianNetwork mebn = exporter.export(theory, t.getName());
-					if (query.has("evidence")) {
-						Findings.load(mebn, fx, new ArrayList<String>());
-						JSONArray ev = query.getJSONArray("evidence");
-						for (int e = 0; e < ev.length(); e++) {
-							JSONObject o = ev.getJSONObject(e);
-							Findings.observe(mebn, o.getString("attr"), o.getString("entity"), o.getInt("state"));
-						}
-					} else {
-						Findings.load(mebn, fx, before);
-					}
-					RoundTrip.Result r = RoundTrip.query(mebn, exporter, attr, query.getString("entity"));
 					JSONArray expected = query.getJSONArray("expected");
+					double[] direct = answer(theory, t.getName(), fx, query, false);
 					for (int i = 0; i < expected.length(); i++) {
-						double d = Math.abs(expected.getDouble(i) - r.marginals[i]);
+						double d = Math.abs(expected.getDouble(i) - direct[i]);
 						worst = Math.max(worst, d);
 						double[] k = byKind.computeIfAbsent(kindOf(query), x -> new double[2]);
 						k[1] = Math.max(k[1], d);
 						if (!(d <= TOLERANCE)) {
 							bad++;
-							System.out.println("H9 DIFFERENT " + t.getName() + " " + cf.getName() + " " + attr + "(" + query.getString("entity")
-									+ ") state " + i + ": " + expected.getDouble(i) + " vs " + r.marginals[i]);
+							System.out.println("H9 DIFFERENT (direct form, judged) " + t.getName() + " " + cf.getName() + " " + attr + "(" + query.getString("entity")
+									+ ") state " + i + ": " + expected.getDouble(i) + " vs " + direct[i]);
+						}
+					}
+					double[] hub = answer(theory, t.getName(), fx, query, true);
+					for (int i = 0; i < expected.length(); i++) {
+						double d = Math.abs(expected.getDouble(i) - hub[i]);
+						worstHub = Math.max(worstHub, d);
+						if (!(d <= TOLERANCE)) {
+							hubBad++;
+							System.out.println("H9 DIFFERENT (hub form, secondary: not a refutation) " + t.getName() + " " + cf.getName() + " " + attr + "("
+									+ query.getString("entity") + ") state " + i + ": " + expected.getDouble(i) + " vs " + hub[i]);
 						}
 					}
 					byKind.computeIfAbsent(kindOf(query), x -> new double[2])[0]++;
@@ -125,17 +124,20 @@ public class H9Test {
 			}
 			queries += n;
 			worstAll = Math.max(worstAll, worst);
+			worstHubAll = Math.max(worstHubAll, worstHub);
 			totalCandidates += candidates;
 			totalExcluded += excluded;
-			table.append(String.format("| %s | %d | %d | %d | %d | %d | %d | %d | %d | %s | %.1e |%n", t.getName(), families, gated, any, files.length,
-					candidates, excluded, n, largestC, largestCells, worst));
+			table.append(String.format("| %s | %d | %d | %d | %d | %d | %d | %d | %d | %s | %.1e | %.1e |%n", t.getName(), families, gated, any, files.length,
+					candidates, excluded, n, largestC, largestCells, worst, worstHub));
 		}
-		String summary = String.format("%d theories, %d cases, %d queries run of %d candidates (%d excluded for exceeding 2^20 cells), largest table built %s cells, "
-				+ "worst difference %.2e (bar %.0e), %d beyond the bar", theories.length, cases, queries, totalCandidates, totalExcluded, largestBuilt,
+		String summary = String.format("%d theories, %d cases, %d queries run of %d candidates (%d excluded for exceeding 2^20 cells), largest table built %s cells; "
+				+ "direct form (judged): worst difference %.2e (bar %.0e), %d beyond the bar", theories.length, cases, queries, totalCandidates, totalExcluded, largestBuilt,
 				worstAll, TOLERANCE, bad);
 		for (java.util.Map.Entry<String, double[]> e : byKind.entrySet()) {
-			summary += String.format("%n- %s: %d queries, worst difference %.2e", e.getKey(), (int) e.getValue()[0], e.getValue()[1]);
+			summary += String.format("%n- %s: %d queries, worst difference %.2e (direct form)", e.getKey(), (int) e.getValue()[0], e.getValue()[1]);
 		}
+		summary += String.format("%nhub form (secondary, reported beside the direct form; a difference past the bar here is a secondary finding, not a refutation): "
+				+ "worst difference %.2e, %d beyond the bar", worstHubAll, hubBad);
 		summary += "\n" + engine();
 		if (!SKIP.isEmpty()) {
 			summary += "\nrefused (R29, not run): " + skipped + " of " + SKIP.size() + " listed: " + SKIP;
@@ -147,6 +149,33 @@ public class H9Test {
 		}
 		assertTrue(summary, bad == 0);
 		assertTrue(summary, theories.length == 20 && cases == 200 && queries + skipped == 1000 - notDrawn && skipped == SKIP.size());
+	}
+
+	/**
+	 * The posterior of one query in one form: {@code hubCounts} false is the direct form (the one H9 judges, R45), true the hub form (secondary). The
+	 * form is set on the exporter itself, so the JVM's {@code h9.hubcounts} property does not decide it.
+	 */
+	static double[] answer(JSONObject theory, String theoryName, JSONObject fx, JSONObject query, boolean hubCounts) throws Exception {
+		String attr = query.getString("attr");
+		JSONArray order = fx.getJSONObject("states").getJSONArray("order");
+		List<String> before = new ArrayList<String>();
+		for (int k = 0; k < order.length() && !order.getString(k).equals(attr); k++) {
+			before.add(order.getString(k));
+		}
+		TheoryExporter exporter = new TheoryExporter();
+		exporter.setHubCounts(hubCounts);
+		MultiEntityBayesianNetwork mebn = exporter.export(theory, theoryName);
+		if (query.has("evidence")) {
+			Findings.load(mebn, fx, new ArrayList<String>());
+			JSONArray ev = query.getJSONArray("evidence");
+			for (int e = 0; e < ev.length(); e++) {
+				JSONObject o = ev.getJSONObject(e);
+				Findings.observe(mebn, o.getString("attr"), o.getString("entity"), o.getInt("state"));
+			}
+		} else {
+			Findings.load(mebn, fx, before);
+		}
+		return RoundTrip.query(mebn, exporter, attr, query.getString("entity")).marginals;
 	}
 
 	/**

@@ -13,6 +13,13 @@ listed with its clique size from the sizes pass when there is one, never dropped
 ``--cliques-only`` (also ``--sizes``) is the other mode: no inference. One JVM builds the SSBN of every query, triangulates it as the engine does (minimum fill, with the seeded restarts above 2^20 cells) and writes
 the cells of the largest clique of each, ``h9-sizes.json`` and ``h9-sizes.md``, with a count of the queries above a size limit L for a few values of
 L, so the share a limit would redraw can be estimated. The memory run reads ``h9-sizes.json`` from the same ``--out`` folder when it is there.
+
+**Two forms, one verdict** (Rommel's "B for H9", R45 on #2076). Every query is exported in two forms: the **direct form** (``h9.hubcounts=false``),
+which is the one H9 judges, and the **hub form** (count nodes over the children of a hub, the exporter's default), reported beside it as secondary.
+The memory run answers each query in both forms, each in its own JVM (the direct form first, with ``-Dh9.hubcounts=false``); the bar, the R23 rows
+and the exit code are the direct form's, and a hub form past the bar or that does not fit is a secondary finding, not a refutation. The sizes pass
+sizes both forms, and the value it compares with a limit L is the larger of the two (the rule of the cap in ``h9.py``). The comparison run
+(``--compare-direct``) is judged on the direct form too; R33 (the hub form fits wherever the direct form does) is a secondary report.
 """
 
 from __future__ import annotations
@@ -39,6 +46,11 @@ LIMITS = (2**20, 10**7, 10**8, 10**9)  # the size limits L of the redraw estimat
 GB = 2**30
 HEAVYRUN_EXIT_CAP = 77  # heavyrun stopped the run: its footprint passed the cap (or swap or pressure rose)
 HEAVYRUN_EXIT_LOCK = 75  # heavyrun could not take the lock: another heavy run held it
+FORMS = (
+    "direct",
+    "hub",
+)  # R45: the direct form is judged, the hub form is reported beside it (the order the memory run measures them in)
+PRIMARY_FORM = "direct"
 
 _HEAVYRUN_LINE = re.compile(r"peak total ([0-9.]+) GB, peak of one process ([0-9.]+) GB")
 
@@ -147,15 +159,20 @@ def classify(
     rss: int,
     limit_gb: float = PEAK_LIMIT_GB,
     sizes: dict[str, int] | None = None,
+    form: str | None = None,
 ) -> dict:
     """One row of the report.
 
     ``status`` is ``ok`` or one of the R23 reasons: ``over_limit`` (footprint past the limit, heavyrun stopped it), ``out_of_memory``, ``failed``
     or ``different`` (a posterior beyond the bar). ``peak_footprint_gb`` is heavyrun's peak total, ``peak_rss_gb`` the resident peak.
+
+    With ``form`` (R45) the row is that form's: ``primary`` says whether it is judged (the direct form) or reported beside it (the hub form), and a
+    record answered in another form than the one asked for is ``failed`` (the JVM's switch did not take), never counted as the form asked for.
     """
     total, one = parse_heavyrun(err)
     row: dict = {
         "key": key,
+        **({"form": form, "primary": form == PRIMARY_FORM} if form is not None else {}),
         "peak_footprint_gb": None if total is None else round(total, 2),
         "peak_footprint_one_process_gb": None if one is None else round(one, 2),
         "peak_rss_gb": round(rss / GB, 2),
@@ -182,6 +199,15 @@ def classify(
             )[-1][:200]
         return row
     data = json.loads(line[4:])
+    if form is not None and data.get("form") != form:
+        row.update(
+            difference=None, seconds=None, largest_clique_cells=None, total_clique_cells=None, kind=data.get("kind")
+        )
+        row["status"] = "failed"
+        row["reason"] = (
+            f"the JVM answered in the {data.get('form') or 'unnamed'} form, not the {form} form it was started for"
+        )
+        return row
     row.update(
         kind=data["kind"],
         difference=data["difference"],
@@ -274,7 +300,53 @@ def _gb(v) -> str:
     return "not measured" if v is None else f"{v:.2f}"
 
 
+def both_forms(rows: list[dict]) -> list[dict]:
+    """R45: per query, the larger of the two forms' largest cliques and footprints (plan §5's rule for L reads the larger of the two), with each form's."""
+    per: dict[str, dict] = {}
+    for r in rows:
+        f = r.get("form")
+        if f is None:
+            continue
+        q = per.setdefault(r["key"], {"key": r["key"], "kind": None})
+        q["kind"] = q["kind"] or r.get("kind")
+        q[f"{f}_largest_clique_cells"] = r.get("largest_clique_cells")
+        q[f"{f}_peak_footprint_gb"] = r.get("peak_footprint_gb")
+        q[f"{f}_status"] = r["status"]
+    for q in per.values():
+        cells = [q.get(f"{f}_largest_clique_cells") for f in FORMS]
+        gbs = [q.get(f"{f}_peak_footprint_gb") for f in FORMS]
+        q["both_measured"] = all(c is not None for c in cells) and all(g is not None for g in gbs)
+        q["largest_clique_cells"] = max(cells) if all(c is not None for c in cells) else None
+        q["peak_footprint_gb"] = max(gbs) if all(g is not None for g in gbs) else None
+    return list(per.values())
+
+
+def render_both_forms(per: list[dict]) -> list[str]:
+    measured = [q for q in per if q["both_measured"]]
+    largest = max(measured, key=lambda q: q["largest_clique_cells"], default=None)
+    heaviest = max(measured, key=lambda q: q["peak_footprint_gb"], default=None)
+    out = [
+        "## Both forms per query (R45: the larger of the two is what L is read from)",
+        "",
+        f"- queries: {len(per)}; measured in both forms: {len(measured)}; not measured in both (listed above with the reason): {len(per) - len(measured)}",
+    ]
+    if largest:
+        out.append(
+            f"- largest clique over both forms: {largest['largest_clique_cells']:,} cells (`{largest['key']}`: direct "
+            f"{_cells(largest.get('direct_largest_clique_cells'))}, hub {_cells(largest.get('hub_largest_clique_cells'))})"
+        )
+    if heaviest:
+        out.append(
+            f"- largest footprint over both forms: {heaviest['peak_footprint_gb']:.2f} GB (`{heaviest['key']}`: direct "
+            f"{_gb(heaviest.get('direct_peak_footprint_gb'))}, hub {_gb(heaviest.get('hub_peak_footprint_gb'))})"
+        )
+    bigger = sum(1 for q in measured if q["direct_largest_clique_cells"] > q["hub_largest_clique_cells"])
+    out += [f"- queries whose direct form has the larger clique: {bigger}", ""]
+    return out
+
+
 def render(rows: list[dict], xmx: str, limit_gb: float) -> str:
+    formed = any(r.get("form") for r in rows)
     out = [
         "# H9 memory per query (R27)",
         "",
@@ -285,23 +357,59 @@ def render(rows: list[dict], xmx: str, limit_gb: float) -> str:
             "The footprint, RSS and seconds include the double-precision pass (R43), which runs in the same JVM after the float32 answer."
         ),
         "",
-        "| query | kind | largest clique, plain order (cells) | largest clique, kept (cells) | restarts run | hub counts in the SSBN | all cliques (cells) | footprint GB | RSS GB | seconds | difference | status |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    if formed:
+        out += [
+            (
+                "**Two forms, one verdict** (R45): each query is answered in the **direct form** (`-Dh9.hubcounts=false`), which is judged against "
+                "the bar, and in the **hub form**, reported beside it as secondary, each in its own JVM. A hub-form row past the bar or that does not "
+                "fit is a secondary finding, not a refutation, and is listed apart from the R23 rows."
+            ),
+            "",
+        ]
+    out += [
+        "| query | form | kind | largest clique, plain order (cells) | largest clique, kept (cells) | restarts run | hub counts in the SSBN | all cliques (cells) | footprint GB | RSS GB | seconds | difference | status |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         diff = "-" if r["difference"] is None else f"{r['difference']:.1e}"
         secs = "-" if r["seconds"] is None else f"{r['seconds']:.0f}"
+        form = r.get("form") or "-"
+        if r.get("form") and not r.get("primary"):
+            form += " (secondary)"
         out.append(
-            f"| {r['key']} | {r['kind'] or '-'} | {_cells(r.get('first_order_largest_clique'))} | {_cells(r['largest_clique_cells'])} | "
+            f"| {r['key']} | {form} | {r['kind'] or '-'} | {_cells(r.get('first_order_largest_clique'))} | {_cells(r['largest_clique_cells'])} | "
             f"{'-' if r.get('restarts_run') is None else r['restarts_run']} | "
             f"{_hubs(r)} | {_cells(r['total_clique_cells'])} | "
             f"{_gb(r['peak_footprint_gb'])} | {_gb(r['peak_rss_gb'])} | {secs} | {diff} | {r['status']} |"
         )
-    r23 = [r for r in rows if r["status"] != "ok"]
-    out += ["", f"**{len(rows)} queries; {len(rows) - len(r23)} ok; {len(r23)} R23 rows.**", ""]
-    if r23:
-        out += ["## R23 rows (reported, not dropped)", ""]
-        for r in r23:
+    judged = [r for r in rows if r.get("primary", True)]
+    secondary = [r for r in rows if not r.get("primary", True)]
+    r23 = [r for r in judged if r["status"] != "ok"]
+    if formed:
+        off = [r for r in secondary if r["status"] != "ok"]
+        out += [
+            "",
+            f"**Direct form (judged): {len(judged)} queries; {len(judged) - len(r23)} ok; {len(r23)} R23 rows.**",
+            "",
+            f"Hub form (secondary, not a verdict): {len(secondary)} queries; {len(secondary) - len(off)} ok; {len(off)} not ok.",
+            "",
+        ]
+    else:
+        out += ["", f"**{len(rows)} queries; {len(rows) - len(r23)} ok; {len(r23)} R23 rows.**", ""]
+    lists = [("## R23 rows (reported, not dropped)", r23)]
+    if formed:
+        lists.append(
+            (
+                "## Hub form, secondary: not ok (a secondary finding, not a refutation)",
+                [r for r in secondary if r["status"] != "ok"],
+            )
+        )
+    for title, listed in lists:
+        if not listed:
+            continue
+        out += [title, ""]
+        for r in listed:
             why = (
                 r.get("reason")
                 or {"over_limit": f"footprint above {limit_gb:.2f} GB", "different": "difference above the bar"}[
@@ -314,11 +422,19 @@ def render(rows: list[dict], xmx: str, limit_gb: float) -> str:
                 else r.get("largest_clique_before_inference")
             )
             out.append(
-                f"- `{r['key']}`: {r['status']} ({why}); footprint {_gb(r['peak_footprint_gb'])} GB; RSS {_gb(r['peak_rss_gb'])} GB; "
-                f"largest clique {_cells(size)} cells."
+                f"- `{r['key']}`{' (' + r['form'] + ' form)' if r.get('form') else ''}: {r['status']} ({why}); footprint {_gb(r['peak_footprint_gb'])} GB; "
+                f"RSS {_gb(r['peak_rss_gb'])} GB; largest clique {_cells(size)} cells."
             )
         out.append("")
-    out += render_double_record(double_record(rows, "difference", "double_vs_learner"))
+    if formed:
+        out += render_both_forms(both_forms(rows))
+        for f in FORMS:
+            label = ", direct form (judged)" if f == PRIMARY_FORM else ", hub form (secondary)"
+            out += render_double_record(
+                double_record([r for r in rows if r.get("form") == f], "difference", "double_vs_learner"), label
+            )
+    else:
+        out += render_double_record(double_record(rows, "difference", "double_vs_learner"))
     return "\n".join(out)
 
 
@@ -603,15 +719,14 @@ def render_size_cap(h9dir: Path) -> str:
     )
 
 
-def load_sizes(out: Path) -> dict[str, int]:
+def load_sizes(out: Path, form: str | None = None) -> dict[str, int]:
+    """The largest clique of each query from the sizes pass in ``out``: the larger of the two forms, or ``form``'s own (R45; none from a sizes file
+    written before the forms were sized apart)."""
     f = out / "h9-sizes.json"
     if not f.is_file():
         return {}
-    return {
-        r["key"]: r["largest_clique_cells"]
-        for r in json.loads(f.read_text())["queries"]
-        if r.get("largest_clique_cells") is not None
-    }
+    field = "largest_clique_cells" if form is None else f"{form}_largest_clique_cells"
+    return {r["key"]: r[field] for r in json.loads(f.read_text())["queries"] if r.get(field) is not None}
 
 
 def run_all(
@@ -625,22 +740,26 @@ def run_all(
     limit_gb: float = PEAK_LIMIT_GB,
     engine: dict | None = None,
 ) -> list[dict]:
+    """Every query that is listed, in both forms (R45): the direct form (judged) and then the hub form (secondary), each in its own JVM under
+    heavyrun, one JVM at a time; ``h9-memory.*`` is rewritten after each query, so a stopped run keeps what it measured."""
     rows: list[dict] = []
-    sizes = load_sizes(out)
+    sizes = {f: load_sizes(out, f) for f in FORMS}
     refs = load_references(h9dir)
     theories = sorted({t for t, _c, _q in list_queries(h9dir, only)})
     for theory, case, q in list_queries(h9dir, only):
         key = f"{theory}:{case}:{q}"
-        jvm = mtheory.java_command(
-            [str(h9dir), theory, case, str(q)], classpath, java, main_class=H9_QUERY_CLASS, jvm_options=(f"-Xmx{xmx}",)
-        )
-        code, so, se, rss = run_measured(heavyrun_command(heavyrun, key, jvm, limit_gb))
-        row = classify(key, code, so, se, rss, limit_gb, sizes)
-        rows.append(row)
-        print(
-            f"{key}: {row['status']} footprint {_gb(row['peak_footprint_gb'])} GB, RSS {_gb(row['peak_rss_gb'])} GB",
-            flush=True,
-        )
+        for form in FORMS:
+            options = (f"-Xmx{xmx}",) + (("-Dh9.hubcounts=false",) if form == "direct" else ())
+            jvm = mtheory.java_command(
+                [str(h9dir), theory, case, str(q)], classpath, java, main_class=H9_QUERY_CLASS, jvm_options=options
+            )
+            code, so, se, rss = run_measured(heavyrun_command(heavyrun, f"{key} {form}", jvm, limit_gb))
+            row = classify(key, code, so, se, rss, limit_gb, sizes[form], form)
+            rows.append(row)
+            print(
+                f"{key} {form}: {row['status']} footprint {_gb(row['peak_footprint_gb'])} GB, RSS {_gb(row['peak_rss_gb'])} GB",
+                flush=True,
+            )
         out.mkdir(parents=True, exist_ok=True)
         (out / "h9-memory.json").write_text(
             json.dumps(
@@ -648,7 +767,12 @@ def run_all(
                     "xmx": xmx,
                     "limit_gb": limit_gb,
                     "engine": engine,
-                    "double_record": double_record(rows, "difference", "double_vs_learner"),
+                    "primary_form": PRIMARY_FORM,
+                    "double_record": {
+                        f: double_record([r for r in rows if r["form"] == f], "difference", "double_vs_learner")
+                        for f in FORMS
+                    },
+                    "both_forms": both_forms(rows),
                     "queries": rows,
                 },
                 indent=1,
@@ -662,6 +786,23 @@ def run_all(
             + render_references(refs, theories)
         )
     return rows
+
+
+def memory_exit(rows: list[dict]) -> int:
+    """The memory run's exit code, from the judged rows only (R45: the direct form; a row without a form is judged, as before): 1 when a posterior
+    is past the bar, 3 when any other row is an R23 row, 0 otherwise. A hub-form row never changes it."""
+    judged = [r for r in rows if r.get("primary", True)]
+    if any(r["status"] == "different" for r in judged):
+        return 1
+    return 3 if any(r["status"] != "ok" for r in judged) else 0
+
+
+def compare_exit(rows: list[dict]) -> int:
+    """The comparison run's exit code (R45): 1 when the direct form's posterior is past the bar, 3 when the direct form has no answer (it did not
+    fit or was not built), 0 otherwise. The hub form, hub vs direct and R33 are reported in ``h9-compare.*`` and never change it."""
+    if any(r["direct_verdict"] == "past_bar" for r in rows):
+        return 1
+    return 3 if any(r["direct_verdict"] == "no_answer" for r in rows) else 0
 
 
 def classify_form(code: int, out: str, err: str, rss: int, limit_gb: float = PEAK_LIMIT_GB) -> dict:
@@ -714,6 +855,10 @@ def classify_compare(key: str, hub: dict, direct: dict) -> dict:
                 row[f"{name}_{k}"] = f[k]
     row["pruner"] = hub.get("pruner") or direct.get("pruner")
     hub_ok, direct_ok = "marginals" in hub, "marginals" in direct
+    # R45: the verdict is the direct form's; everything about the hub form in this row is secondary
+    row["direct_verdict"] = (
+        "no_answer" if not direct_ok else "past_bar" if direct.get("vs_learner", 0) > BAR else "within_bar"
+    )
     thrown = [n for n, f in (("hub", hub), ("direct", direct)) if f.get("error_kind") == "not_built"]
     off = [n for n, f in (("hub", hub), ("direct", direct)) if f.get("vs_learner", 0) > BAR]
     if off:  # an answer that is not the learner's posterior is wrong whatever the other form did
@@ -796,6 +941,9 @@ def compare_summary(rows: list[dict]) -> dict:
             if r.get("r33_direct_only")
         ],
         "not_built": listed("not_built", "reason"),
+        "direct_verdict": {
+            v: [r["key"] for r in rows if r.get("direct_verdict") == v] for v in ("within_bar", "past_bar", "no_answer")
+        },
         "double_record": {
             "hub": double_record(rows, "hub_vs_learner", "hub_double_vs_learner", "hub_double_error"),
             "direct": double_record(rows, "direct_vs_learner", "direct_double_vs_learner", "direct_double_error"),
@@ -810,8 +958,16 @@ def render_compare(rows: list[dict], summary: dict) -> str:
             for u in items
         ] or ["none"]
 
+    dv = summary.get("direct_verdict") or {}
     out = [
         "# Hub form vs direct form (R28)",
+        "",
+        (
+            "**The direct form is judged** (R45): it is the form H9's verdict is computed on. Direct form within the bar of the learner: "
+            f"{len(dv.get('within_bar', []))}; past the bar: {', '.join(dv.get('past_bar', [])) or 'none'}; no answer: "
+            f"{', '.join(dv.get('no_answer', [])) or 'none'}. The hub form, hub vs direct and R33 below are secondary: a hub form past the bar or "
+            "that does not fit is a secondary finding, not a refutation."
+        ),
         "",
         (
             f"{summary['queries']} queries; **{summary['compared']} compared** (both forms answered): worst hub vs direct "
@@ -823,7 +979,7 @@ def render_compare(rows: list[dict], summary: dict) -> str:
         "",
         *lines(summary["learner_mismatch"]),
         "",
-        f"## R33 acceptance failures: the direct form answered and the hub form did not fit ({len(summary['direct_only'])})",
+        f"## R33, secondary (R45): the direct form answered and the hub form did not fit ({len(summary['direct_only'])})",
         "",
         *lines(summary["direct_only"]),
         "",
@@ -888,15 +1044,39 @@ def compare_all(
 
 
 def sizes_summary(rows: list[dict], limits: tuple[int, ...] = LIMITS) -> dict:
-    """How many queries have a largest clique above each limit L, of those that could be sized."""
+    """How many queries have a largest clique above each limit L, of those that could be sized.
+
+    ``above`` counts the larger of the two forms (R45: the cap redraws a query when either form is above L); ``above_by_form`` counts each form on its
+    own, and ``direct_larger`` / ``hub_larger`` how many queries have the larger clique in that form.
+    """
     sized = [r["largest_clique_cells"] for r in rows if r.get("largest_clique_cells") is not None]
-    return {
+    both = [
+        r
+        for r in rows
+        if r.get("largest_clique_cells") is not None
+        and all(r.get(f"{f}_largest_clique_cells") is not None for f in FORMS)
+    ]
+    out = {
         "queries": len(rows),
         "sized": len(sized),
         "errors": len(rows) - len(sized),
         "largest": max(sized) if sized else None,
         "above": {str(limit): sum(1 for c in sized if c > limit) for limit in limits},
     }
+    if both:
+        out["above_by_form"] = {
+            f: {str(limit): sum(1 for r in both if r[f"{f}_largest_clique_cells"] > limit) for limit in limits}
+            for f in FORMS
+        }
+        out["largest_by_form"] = {f: max(r[f"{f}_largest_clique_cells"] for r in both) for f in FORMS}
+        out["direct_larger"] = sum(1 for r in both if r["direct_largest_clique_cells"] > r["hub_largest_clique_cells"])
+        out["hub_larger"] = sum(1 for r in both if r["hub_largest_clique_cells"] > r["direct_largest_clique_cells"])
+    return out
+
+
+def safety_net_fired(r: dict) -> bool:
+    """Whether the triangulation's wall-clock safety net fired for either form of a sized query (its size then depends on the machine)."""
+    return any((r.get(k) or {}).get("safety_net_fired") for k in ("triangulation", "hub_triangulation"))
 
 
 def render_sizes(rows: list[dict], summary: dict) -> str:
@@ -908,24 +1088,37 @@ def render_sizes(rows: list[dict], summary: dict) -> str:
             f"{summary['queries']} queries; {summary['sized']} sized, {summary['errors']} could not be built or sized (an error row has the reason)."
         ),
         "",
-        "| limit L (cells) | queries with a largest clique above L | share |",
-        "|---|---|---|",
+        (
+            "Each query is sized in both forms (R45): the direct form, which H9 judges, and the hub form, reported beside it. A limit L redraws a "
+            "query when either form is above it, so the count is of the larger of the two."
+        ),
+        "",
+        "| limit L (cells) | queries above L, larger form | share | direct form above L | hub form above L |",
+        "|---|---|---|---|---|",
     ]
+    by_form = summary.get("above_by_form") or {}
     for limit, n in summary["above"].items():
         share = n / summary["sized"] if summary["sized"] else 0
-        out.append(f"| {int(limit):,} | {n} | {share:.1%} |")
+        out.append(
+            f"| {int(limit):,} | {n} | {share:.1%} | {by_form.get('direct', {}).get(limit, '-')} | {by_form.get('hub', {}).get(limit, '-')} |"
+        )
+    out += ["", f"Largest of all: {_cells(summary['largest'])} cells."]
+    if "largest_by_form" in summary:
+        out.append(
+            f"Largest per form: direct {_cells(summary['largest_by_form']['direct'])}, hub {_cells(summary['largest_by_form']['hub'])} cells. "
+            f"Queries with the larger clique in the direct form: {summary['direct_larger']}; in the hub form: {summary['hub_larger']}."
+        )
     out += [
         "",
-        f"Largest of all: {_cells(summary['largest'])} cells.",
-        "",
-        "| query | kind | largest clique (cells) | hub counts in the SSBN |",
-        "|---|---|---|---|",
+        "| query | kind | largest clique, larger form (cells) | direct form | hub form | hub counts in the SSBN |",
+        "|---|---|---|---|---|---|",
     ]
     for r in rows:
         cells = r.get("largest_clique_cells")
         hubs = r.get("hub_count_nodes")
         out.append(
             f"| {r['key']} | {r.get('kind', '-')} | {'error: ' + r['error'][:80] if cells is None else f'{cells:,}'} | "
+            f"{_cells(r.get('direct_largest_clique_cells'))} | {_cells(r.get('hub_largest_clique_cells'))} | "
             f"{'-' if hubs is None else hubs} |"
         )
     return "\n".join(out) + "\n"
@@ -938,11 +1131,12 @@ def size_case(
     classpath: str | None = None,
     java: str | None = None,
     workdir: Path | None = None,
-) -> list[int]:
-    """The largest clique, triangulated before inference, of each query of one drawn case (no tables, no inference, no answers read).
+) -> list[dict]:
+    """The largest clique, triangulated before inference, of each query of one drawn case in both forms (no tables, no inference, no answers read).
 
-    Writes the theory and the case to a scratch folder and asks the sizes pass for them; one value per query, in order. A query that cannot be
-    built is an error, not a size: the draw must not go on with it unseen.
+    Writes the theory and the case to a scratch folder and asks the sizes pass for them; one record per query, in order:
+    ``largest_clique_cells`` (the larger of the two forms, the value the cap compares with L, R45), ``direct_largest_clique_cells`` and
+    ``hub_largest_clique_cells``. A query that cannot be built in either form is an error, not a size: the draw must not go on with it unseen.
     """
     import tempfile
 
@@ -956,7 +1150,7 @@ def size_case(
         )
         done = subprocess.run(cmd, capture_output=True, text=True, check=False)
     rows = [json.loads(ln[4:]) for ln in done.stdout.splitlines() if ln.startswith("H9S ")]
-    fired = [r for r in rows if (r.get("triangulation") or {}).get("safety_net_fired")]
+    fired = [r for r in rows if safety_net_fired(r)]
     if fired:
         raise mtheory.JavaSideError(
             f"{name}: the triangulation's wall-clock safety net fired on {fired[0]['key']}, so its size depends on the machine "
@@ -967,7 +1161,19 @@ def size_case(
             f"{name}: the size of the drawn queries could not be read (exit {done.returncode}): "
             + (next((r["error"] for r in rows if "error" in r), "") or done.stderr.strip()[-300:])
         )
-    return [r["largest_clique_cells"] for r in rows]
+    missing = [r["key"] for r in rows if any(r.get(f"{f}_largest_clique_cells") is None for f in FORMS)]
+    if missing:
+        raise mtheory.JavaSideError(
+            f"{name}: the sizes pass did not size both forms of {missing[0]} (R45 needs the direct and the hub form): an engine from before #2410?"
+        )
+    return [
+        {
+            k: r[k]
+            for k in ("largest_clique_cells", "direct_largest_clique_cells", "hub_largest_clique_cells", "larger_form")
+            if k in r
+        }
+        for r in rows
+    ]
 
 
 def run_sizes(
@@ -986,10 +1192,13 @@ def run_sizes(
     if done.returncode != 0 or not rows:
         raise mtheory.JavaSideError(f"the sizes pass failed (exit {done.returncode}): {done.stderr.strip()[-300:]}")
     for r in rows:
-        if (r.get("triangulation") or {}).get("safety_net_fired"):
+        if safety_net_fired(r):
             # its size depends on the machine's speed: not a size, an error (a failed query, as in the memory run)
             r["unreliable_largest_clique_cells"] = r.pop("largest_clique_cells", None)
             r["largest_clique_cells"] = None
+            for f in FORMS:
+                if f"{f}_largest_clique_cells" in r:
+                    r[f"unreliable_{f}_largest_clique_cells"] = r.pop(f"{f}_largest_clique_cells")
             r["error"] = "the triangulation's wall-clock safety net fired, so its size depends on the machine"
     out.mkdir(parents=True, exist_ok=True)
     summary = sizes_summary(rows)
@@ -1078,14 +1287,9 @@ def main(argv: list[str] | None = None) -> int:
         return refused
     if args.compare_direct:
         crows = compare_all(args.h9dir, args.out, args.heavyrun, args.classpath, args.java, only, engine=engine)
-        if any(r["status"] in ("different", "direct_only", "learner_mismatch") for r in crows):
-            return 1  # past the bar, or the direct form fit where the hub form did not (R33)
-        # an unchecked query is listed, not a failure
-        return 3 if any(r["status"] == "not_built" for r in crows) else 0
+        return compare_exit(crows)
     rows = run_all(args.h9dir, args.out, args.heavyrun, args.classpath, args.java, only, engine=engine)
-    if any(r["status"] == "different" for r in rows):
-        return 1
-    return 3 if any(r["status"] != "ok" for r in rows) else 0
+    return memory_exit(rows)
 
 
 if __name__ == "__main__":

@@ -117,10 +117,22 @@ cd python/mebn-learning
 uv run python -m mebn_learning.h9 /tmp/h9            # 20 theories, 10 cases each (a few seconds)
 cd ../..
 mvn -B test -f modules/pom.xml -pl unbbayes.learning.mebn -am -Dsurefire.failIfNoSpecifiedTests=false \
-  -Dtest=H9Test -DargLine="-Dh9.dir=/tmp/h9 -Dh9.out=/tmp/h9-table.md"        # about 1.5 minutes
+  -Dtest=H9Test -DargLine="-Dh9.dir=/tmp/h9 -Dh9.out=/tmp/h9-table.md"        # about 5 minutes: every query in both forms
 ```
 
 `H9Test` runs in CI on the cases committed under `modules/unbbayes.learning.mebn/src/test/resources/h9` (3.5 MB, written by the command above, development seeds 1 to 6 and 8 to 21); `-Dh9.dir` runs a folder of your own. Do not install UnBBayes into the shared Maven repository from a branch (use `-Dmaven.repo.local`). Install the root core from `main` first, never from a branch, and read the `engine:` line the run prints at the end of its summary (and writes into `-Dh9.out`): it is the same line as `H9Query --engine`, with the home folder as `~`, and says whether the core has #2124, the minimum-fill triangulation (#2116) and the seeded restarts (#2151), and whether the plug-in has #2093; a run on a core without them has different clique sizes.
+
+## Two forms, one verdict (R45, #2410)
+
+An ANY over the children of a hub can be exported in two forms: the **hub form**, with count nodes (the exporter's default, #2175), and the **direct form** (`-Dh9.hubcounts=false`, or `TheoryExporter.setHubCounts(false)`). Rommel's decision "B for H9" ([R45 on #2076](https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7940563181)) makes the **direct form the one H9 judges**: its posterior is compared with the Python reference within 1e-6, and the supported/refuted rule (with R43's limit) applies to it. The hub form is run and reported beside it as **secondary**: a hub form past the bar, or one that does not fit, is a secondary finding, not a refutation, and R33 ("the hub form fits wherever the direct form does") is a secondary report. What that means in each part of the harness:
+
+- **`H9Test`** answers every query in both forms, each on its own exporter (so `-Dh9.hubcounts` does not change which form is judged). It fails on a direct-form difference past the bar; the hub form's worst difference and count past the bar are printed beside it, in the table and in the summary, and never fail the test.
+- **The size cap** (`h9.py --cap`) sizes each drawn query in **both** forms (`H9Query --sizes` triangulates the direct form and then the hub form, in one JVM) and compares the **larger** of the two with L, so a query is redrawn when **either** form's largest clique is above L. A redrawn query lists `forms_over_cap`; a kept query carries `direct_largest_clique_cells` and `hub_largest_clique_cells`; `size-cap.md` counts the redraws by the form that put them over L. On the development runs at 7996f19cc the direct form's clique was the larger in 304 of 1000 queries (up to 531,441 cells against the hub form's 262,144), so a cap on the hub form alone would have let direct queries above L into the run.
+- **The sizes pass** (`h9_run --cliques-only`) writes both forms' cliques per query, and its counts above each L are of the larger form, with each form's count beside it.
+- **The memory run** (`h9_run`) answers each query in both forms, each in its own JVM under heavyrun: the direct form first (`-Dh9.hubcounts=false`), then the hub form. The record of each JVM names its form, and a JVM that answered in the other form is a failed row. The bar, the R23 rows and the exit code are the direct form's; the hub form's rows are listed apart. `h9-memory.*` gives, per query, the larger of the two forms' largest cliques and footprints (`both_forms`), which is what plan §5's rule for L reads, and a double-precision record (R43) per form.
+- **The comparison run** (`h9_run --compare-direct`, R28) is judged on the direct form too: exit 1 when its posterior is past the bar, 3 when it has no answer; the hub form, hub vs direct and R33 are in `h9-compare.*` and never change the exit code.
+
+The tests of each part on the real path (the Java sizes pass and `H9Query`, no stand-in) are `tests/test_h9_forms_java.py`; they need `MEBN_LEARNING_CLASSPATH`, and the bridge jar check runs them in CI on the jar it builds.
 
 ## Running the memory harness (R27)
 
