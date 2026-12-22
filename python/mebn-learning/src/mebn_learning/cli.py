@@ -84,14 +84,18 @@ def _h5(args: argparse.Namespace) -> int:
     for item in args.relbench:
         if len(item) not in (3, 4):
             raise ValueError(f"--relbench takes FOLDER DECLARATION ROOT [TIME_COLUMN], got {' '.join(item)}")
-        h5.check_run_freeze(read_declaration(item[1])["name"], args.run_freeze)  # before any data is read
-        dbs.append((load_relbench(item[0], item[1]), item[2], item[3] if len(item) == 4 else None))
+        tc = item[3] if len(item) == 4 else None
+        h5.check_run_freeze(
+            read_declaration(item[1])["name"], args.run_freeze, item[2], tc, args.seed
+        )  # before any read
+        dbs.append((load_relbench(item[0], item[1]), item[2], tc))
     for item in args.db:
         if len(item) not in (2, 3):
             raise ValueError(f"--db takes SOURCE ROOT [TIME_COLUMN], got {' '.join(item)}")
         raw = load_database(item[0])
-        h5.check_run_freeze(raw.name, args.run_freeze)
-        dbs.append((raw, item[1], item[2] if len(item) == 3 else None))
+        tc = item[2] if len(item) == 3 else None
+        h5.check_run_freeze(raw.name, args.run_freeze, item[1], tc, args.seed)
+        dbs.append((raw, item[1], tc))
     for seed in args.generated:
         dbs.append((h5.generated_database(seed, args.root_entities, f"generated-{seed}"), "T0", None))
     if not dbs:
@@ -217,7 +221,8 @@ def _build_parser() -> argparse.ArgumentParser:
     h.add_argument(
         "--run-freeze",
         type=Path,
-        help="the run freeze file; required for an H5 database (rel-f1, rel-stack, rel-salt, rel-arxiv)",
+        help="the run freeze file (format mebn-learning-h5-freeze/1); required for an H5 database (rel-f1, rel-stack, "
+        "rel-salt, rel-arxiv), which must be named in it with this root, time column and --seed, at its harness commit",
     )
     h.add_argument("--out", type=Path, help="folder for h5.md and h5.json (default: print the report)")
 

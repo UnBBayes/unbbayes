@@ -39,6 +39,7 @@ from __future__ import annotations
 import itertools
 import json
 import math
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -51,6 +52,7 @@ from .core import PRIOR_BDEU1, Feature, Grounder, Schema, Skeleton, candidate_sl
 from .generate import generate_config
 from .learn import map_family
 from .relational import _DATE, MAIN, SENSITIVITY, ForeignKey, RawDatabase, RawTable, Rules, preprocess
+from .seeds import checked_out_commit
 
 #: The databases of H5 since version 1.8 (amendment 8); rel-arxiv left the list. The harness refuses all four names
 #: before the run freeze (rel-arxiv too, so that no run on it slips in).
@@ -361,13 +363,95 @@ class DatabaseResult:
         }
 
 
-def check_run_freeze(name: str, run_freeze: str | Path | None) -> None:
-    """Refuse an H5 database without the run freeze file (issue #2426: no H5 run before the freeze)."""
-    if name in H5_DATABASES and (run_freeze is None or not Path(run_freeze).is_file()):
+FREEZE_FORMAT = "mebn-learning-h5-freeze/1"
+_FREEZE_KEYS = {"format", "harness_commit", "databases"}
+_ENTRY_KEYS = {"root", "time_column", "seed"}
+_SHA1 = re.compile(r"^[0-9a-f]{40}$")
+_UNSET = object()  # "not checked": a time column of None is a value (a split into folds), so None cannot mean this
+
+
+def read_run_freeze(path: str | Path) -> dict:
+    """Read and check an H5 run freeze file (#2514), format :data:`FREEZE_FORMAT`::
+
+        {"format": "mebn-learning-h5-freeze/1",
+         "harness_commit": "<40 hex digits: the commit the run must be checked out at>",
+         "databases": {"rel-f1": {"root": "<root table>", "time_column": "<date column of the root>" or null,
+                                  "seed": <the split seed, an integer>}, ...}}
+
+    Every key is required and no other key is allowed, so a typo cannot pass as a default. Errors name the file.
+    """
+    p = Path(path)
+    if not p.is_file():
+        raise ValueError(f"{p}: the run freeze file is missing")
+    text = p.read_text(encoding="utf-8")
+    if not text.strip():
+        raise ValueError(f"{p}: the run freeze file is empty")
+    try:
+        freeze = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"{p}: the run freeze file is not JSON ({e.msg}, line {e.lineno})") from e
+    if not isinstance(freeze, dict) or set(freeze) != _FREEZE_KEYS:
+        raise ValueError(f"{p}: a run freeze has exactly the keys {sorted(_FREEZE_KEYS)}")
+    if freeze["format"] != FREEZE_FORMAT:
+        raise ValueError(f"{p}: format {freeze['format']!r} is not {FREEZE_FORMAT!r}")
+    if not isinstance(freeze["harness_commit"], str) or not _SHA1.match(freeze["harness_commit"]):
+        raise ValueError(f"{p}: harness_commit must be a full commit SHA (40 lower-case hex digits)")
+    dbs = freeze["databases"]
+    if not isinstance(dbs, dict) or not dbs:
+        raise ValueError(f"{p}: databases must name at least one database")
+    for name, e in dbs.items():
+        if not isinstance(e, dict) or set(e) != _ENTRY_KEYS:
+            raise ValueError(f"{p}: database {name} must have exactly the keys {sorted(_ENTRY_KEYS)}")
+        if not isinstance(e["root"], str) or not e["root"]:
+            raise ValueError(f"{p}: database {name}: root must be a table name")
+        if e["time_column"] is not None and (not isinstance(e["time_column"], str) or not e["time_column"]):
+            raise ValueError(f"{p}: database {name}: time_column must be a column name or null")
+        if not isinstance(e["seed"], int) or isinstance(e["seed"], bool):
+            raise ValueError(f"{p}: database {name}: seed must be an integer")  # noqa: TRY004 - a refused file, as the CLI reports it
+    return freeze
+
+
+def check_run_freeze(
+    name: str,
+    run_freeze: str | Path | None,
+    root=_UNSET,
+    time_column=_UNSET,
+    seed=_UNSET,
+    commit: str | None = None,
+) -> dict | None:
+    """Refuse a run on an H5 database unless the run freeze file names it with these settings (#2426, #2514).
+
+    For a database on :data:`H5_DATABASES` the freeze file must exist, be a valid freeze (:func:`read_run_freeze`), name
+    the database, and agree with the run on the root type, the time column and the split seed (each checked when given);
+    and its ``harness_commit`` must be the checked-out commit of a clean tree (``commit`` overrides that, for the tests).
+    Returns the database's freeze entry, or ``None`` for a database that is not an H5 one (no freeze is needed).
+    """
+    if name not in H5_DATABASES:
+        return None
+    if run_freeze is None:
         raise ValueError(
-            f"{name} is an H5 database: the harness runs on it only with the run freeze file (--run-freeze), "
-            "which does not exist yet"
+            f"{name} is an H5 database: the harness runs on it only with the run freeze file (--run-freeze)"
         )
+    freeze = read_run_freeze(run_freeze)
+    entry = freeze["databases"].get(name)
+    if entry is None:
+        raise ValueError(
+            f"{run_freeze}: the run freeze does not name {name} (it names {', '.join(sorted(freeze['databases']))})"
+        )
+    for key, value in (("root", root), ("time_column", time_column), ("seed", seed)):
+        if value is not _UNSET and value != entry[key]:
+            raise ValueError(f"{run_freeze}: {name}: the run's {key} {value!r} is not the frozen {entry[key]!r}")
+    if commit is None:
+        try:
+            commit = checked_out_commit()
+        except RuntimeError as e:  # a dirty tree, or no git: the code that runs is not the frozen code
+            raise ValueError(f"{name}: cannot check the harness commit: {e}") from e
+    if commit != freeze["harness_commit"]:
+        raise ValueError(
+            f"{run_freeze}: the harness commit is {freeze['harness_commit']}, the checked-out commit is {commit}: "
+            "check out the frozen commit"
+        )
+    return entry
 
 
 def run_database(
@@ -386,7 +470,7 @@ def run_database(
     The preprocessing of each fold is the plan's, with cut points and frequent values from the training rows; the
     templates of a fold are those its preprocessing keeps. Families are visited in the template order of section 2.3.
     """
-    check_run_freeze(db.name, run_freeze)
+    check_run_freeze(db.name, run_freeze, root, time_column, seed)
     unknown = [a for a in arms if a not in ARMS]
     if unknown:
         raise ValueError(f"unknown arms {unknown}; the arms are {', '.join(ARMS)}")
@@ -662,8 +746,8 @@ def run(
 
     With ``out`` it writes ``h5.json`` and ``h5.md`` there.
     """
-    for db, _, _ in databases:
-        check_run_freeze(db.name, run_freeze)
+    for db, root, tc in databases:
+        check_run_freeze(db.name, run_freeze, root, tc, seed)
     main = [run_database(db, root, MAIN, seed, tc, folds, run_freeze=run_freeze) for db, root, tc in databases]
     second = (
         [run_database(db, root, SENSITIVITY, seed, tc, folds, ("A0", "ONE"), run_freeze) for db, root, tc in databases]

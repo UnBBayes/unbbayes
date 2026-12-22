@@ -304,3 +304,37 @@ def test_h5_harness_runs_on_a_relbench_database_and_refuses_an_h5_one_before_rea
 
     monkeypatch.setattr(rel, "load_relbench", lambda *a: (_ for _ in ()).throw(AssertionError("data were read")))
     assert main(args) == 1  # refused by the run freeze check, with no read of the data
+
+
+def test_h5_harness_runs_on_an_h5_database_only_with_a_matching_freeze(tmp_path, monkeypatch):
+    """#2514: with a freeze that names the database, root, time column, seed and commit, the run goes ahead; a run with
+    another seed is refused before ``load_relbench`` reads anything. The database here is the tiny one under an H5 name."""
+    from mebn_learning import h5
+
+    folder, decl = make_db(tmp_path)
+    edit_declaration(decl, lambda d: d.update(name="rel-f1"))
+    (folder / "manifest.yaml").write_text(MANIFEST.replace("name: tiny-rel", "name: rel-f1"))
+    edit_declaration(
+        decl, lambda d: d["source"]["files"].update({"manifest.yaml": sha256_file(folder / "manifest.yaml")})
+    )
+    commit = "d" * 40
+    freeze = tmp_path / "freeze.json"
+    freeze.write_text(
+        json.dumps(
+            {
+                "format": h5.FREEZE_FORMAT,
+                "harness_commit": commit,
+                "databases": {"rel-f1": {"root": "driver", "time_column": None, "seed": 3}},
+            }
+        )
+    )
+    monkeypatch.setattr(h5, "checked_out_commit", lambda: commit)
+    base = ["h5", "--relbench", str(folder), str(decl), "driver", "--folds", "2", "--resamples", "50"]
+    out = tmp_path / "h5"
+    common = ["--run-freeze", str(freeze), "--no-second-rule-set", "--out", str(out)]
+    assert main([*base, "--seed", "3", *common]) == 0
+    assert json.loads((out / "h5.json").read_text())["primary"]["databases"][0]["database"] == "rel-f1"
+    import mebn_learning.relational as rel
+
+    monkeypatch.setattr(rel, "load_relbench", lambda *a: (_ for _ in ()).throw(AssertionError("data were read")))
+    assert main([*base, "--seed", "4", *common]) == 1

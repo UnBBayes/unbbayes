@@ -277,19 +277,131 @@ def test_to_many_share_counts_the_learned_parents():
 # ----------------------------------------------------------------------------------------------
 
 
+COMMIT = "a" * 40
+
+
+def _freeze(tmp_path, **override) -> object:
+    """A valid run freeze for rel-f1 (root drivers, split by time on dob, seed 7) at COMMIT, with ``override`` applied."""
+    freeze = {
+        "format": h5.FREEZE_FORMAT,
+        "harness_commit": COMMIT,
+        "databases": {"rel-f1": {"root": "drivers", "time_column": "dob", "seed": 7}},
+    }
+    freeze.update(override)
+    path = tmp_path / "freeze.json"
+    path.write_text(json.dumps(freeze))
+    return path
+
+
+def _check(path, name="rel-f1", root="drivers", time_column="dob", seed=7, commit=COMMIT):
+    return h5.check_run_freeze(name, path, root, time_column, seed, commit=commit)
+
+
+def test_a_correct_freeze_passes(tmp_path):
+    """#2514: the freeze names the database with the run's root, time column and seed, at the checked-out commit."""
+    assert _check(_freeze(tmp_path)) == {"root": "drivers", "time_column": "dob", "seed": 7}
+    assert (
+        h5.check_run_freeze("rel-f1", _freeze(tmp_path), commit=COMMIT)["seed"] == 7
+    )  # settings not given: not checked
+    assert h5.check_run_freeze("generated", None) is None  # not an H5 database: no freeze needed
+
+
 @pytest.mark.parametrize("name", h5.H5_DATABASES)
-def test_an_h5_database_is_refused_without_the_run_freeze(name, tmp_path):
-    with pytest.raises(ValueError, match="run freeze"):
+def test_an_h5_database_is_refused_without_a_freeze_file(name, tmp_path):
+    with pytest.raises(ValueError, match="run freeze file"):
         h5.check_run_freeze(name, None)
-    with pytest.raises(ValueError, match="run freeze"):
-        h5.check_run_freeze(name, tmp_path / "missing.json")
-    freeze = tmp_path / "freeze.json"
-    freeze.write_text("{}")
-    h5.check_run_freeze(name, freeze)  # accepted once the file exists
-    h5.check_run_freeze("generated", None)
+    with pytest.raises(ValueError, match="missing"):
+        h5.check_run_freeze(name, tmp_path / "missing.json", commit=COMMIT)
     db = RawDatabase(name, {"T": RawTable("T", ["id"], {"id": ["1"]}, ["id"])}, [])
     with pytest.raises(ValueError, match="run freeze"):
         h5.run_database(db, "T")
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        ("", "empty"),
+        ("  \n", "empty"),
+        ("{}", "exactly the keys"),
+        ("not json", "not JSON"),
+        ("[]", "exactly the keys"),
+    ],
+)
+def test_an_empty_or_malformed_freeze_is_refused(tmp_path, content, message):
+    path = tmp_path / "freeze.json"
+    path.write_text(content)
+    with pytest.raises(ValueError, match=message):
+        _check(path)
+
+
+@pytest.mark.parametrize(
+    ("override", "message"),
+    [
+        ({"format": "mebn-learning-h5-freeze/0"}, "format"),
+        ({"harness_commit": "abc"}, "40 lower-case hex"),
+        ({"databases": {}}, "at least one database"),
+        ({"databases": {"rel-f1": {"root": "drivers", "seed": 7}}}, "exactly the keys"),
+        (
+            {"databases": {"rel-f1": {"root": "drivers", "time_column": "dob", "seed": 7, "folds": 5}}},
+            "exactly the keys",
+        ),
+        ({"databases": {"rel-f1": {"root": "", "time_column": None, "seed": 7}}}, "root must be"),
+        ({"databases": {"rel-f1": {"root": "drivers", "time_column": "", "seed": 7}}}, "time_column must be"),
+        ({"databases": {"rel-f1": {"root": "drivers", "time_column": None, "seed": "7"}}}, "seed must be an integer"),
+        ({"databases": {"rel-f1": {"root": "drivers", "time_column": None, "seed": True}}}, "seed must be an integer"),
+        ({"extra": 1}, "exactly the keys"),
+    ],
+)
+def test_a_freeze_outside_the_format_is_refused(tmp_path, override, message):
+    with pytest.raises(ValueError, match=message):
+        _check(_freeze(tmp_path, **override))
+
+
+def test_a_freeze_for_another_database_is_refused(tmp_path):
+    path = _freeze(tmp_path)
+    with pytest.raises(ValueError, match="does not name rel-stack"):
+        _check(path, name="rel-stack")
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"root": "results"}, "root 'results' is not the frozen 'drivers'"),
+        ({"time_column": None}, "time_column None is not the frozen 'dob'"),
+        ({"time_column": "date"}, "time_column 'date' is not the frozen 'dob'"),
+        ({"seed": 8}, "seed 8 is not the frozen 7"),
+    ],
+)
+def test_a_run_whose_settings_differ_from_the_freeze_is_refused(tmp_path, change, message):
+    with pytest.raises(ValueError, match=message):
+        _check(_freeze(tmp_path), **change)
+
+
+def test_a_freeze_at_another_commit_is_refused(tmp_path, monkeypatch):
+    path = _freeze(tmp_path)
+    with pytest.raises(ValueError, match="check out the frozen commit"):
+        _check(path, commit="b" * 40)
+    # without an explicit commit the checked-out one is used; a dirty tree is refused, as measure --freeze refuses it
+    monkeypatch.setattr(h5, "checked_out_commit", lambda: "c" * 40)
+    with pytest.raises(ValueError, match=f"checked-out commit is {'c' * 40}"):
+        h5.check_run_freeze("rel-f1", path, "drivers", "dob", 7)
+    monkeypatch.setattr(h5, "checked_out_commit", lambda: COMMIT)
+    assert h5.check_run_freeze("rel-f1", path, "drivers", "dob", 7)["root"] == "drivers"
+
+    def dirty():
+        raise RuntimeError("the working tree has changes")
+
+    monkeypatch.setattr(h5, "checked_out_commit", dirty)
+    with pytest.raises(ValueError, match="cannot check the harness commit: the working tree has changes"):
+        h5.check_run_freeze("rel-f1", path, "drivers", "dob", 7)
+
+
+def test_run_database_checks_the_freeze_with_its_own_settings(tmp_path, monkeypatch):
+    """The settings the harness runs with are the ones checked: a seed other than the frozen one is refused."""
+    monkeypatch.setattr(h5, "checked_out_commit", lambda: COMMIT)
+    db = RawDatabase("rel-f1", {"drivers": RawTable("drivers", ["id"], {"id": ["1"]}, ["id"])}, [])
+    with pytest.raises(ValueError, match="seed 0 is not the frozen 7"):
+        h5.run_database(db, "drivers", seed=0, time_column="dob", run_freeze=_freeze(tmp_path))
 
 
 def test_cli_runs_on_a_generated_database(tmp_path, capsys):
