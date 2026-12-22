@@ -613,7 +613,12 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   );
   // what the beliefs say about the evidence, only when they are for the network shown. A network with no nodes
   // has no beliefs to compute, and that is how every network starts, so it is not a problem to report (#1881).
-  const beliefsError = !stale && doc && doc.nodes.length > 0 && beliefs?.error ? messages.beliefsError(beliefs.error.message) : null;
+  const beliefsFailed = !stale && doc && doc.nodes.length > 0 && beliefs?.error ? beliefs.error : null;
+  // The web editor only shows a continuous node (#1206) and has no algorithm that computes beliefs for one, so the
+  // core's "go to the Global Options" advice is one nobody here can follow (#2423). Say what is true instead, as a
+  // note rather than an alert: the visitor did nothing wrong.
+  const needsDesktop = !!beliefsFailed && !!doc && doc.nodes.some((n) => n.type === 'continuous');
+  const beliefsError = beliefsFailed && !needsDesktop ? messages.beliefsError(beliefsFailed.message) : null;
   const pEvidence =
     !stale && doc && Object.keys(doc.evidence).length > 0 && typeof beliefs?.probabilityOfEvidence === 'number'
       ? // with soft evidence the weights are not probabilities, so the number is a likelihood (#906)
@@ -1047,6 +1052,12 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
                 </button>
               )}
               <a href={homeUrl()}>{messages.deletedBackToStart}</a>
+            </div>
+          )}
+          {needsDesktop && !deleted && !notice && (
+            <div role="status" className="ub-notice ub-note">
+              <Icon name="info" />
+              <span>{messages.beliefsNeedDesktop}</span>
             </div>
           )}
           {(notice ?? (deleted ? null : beliefsError)) && (
