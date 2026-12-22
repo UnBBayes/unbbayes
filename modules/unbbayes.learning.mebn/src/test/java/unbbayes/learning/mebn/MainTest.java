@@ -99,6 +99,29 @@ public class MainTest {
 		}
 	}
 
+	/**
+	 * #2471: which error a network too large to build gives depends on the heap (an OutOfMemoryError with a small one, as on CI's runners;
+	 * the core's TableTooLargeException above 2^31 cells with a large one, as on a 32 GB default heap). Each is a query not built.
+	 */
+	@Test
+	public void everyWayANetworkIsTooLargeIsAQueryNotBuilt() throws Exception {
+		Class<?> tooLarge;
+		try {
+			tooLarge = Class.forName(Main.TABLE_TOO_LARGE);
+		} catch (ClassNotFoundException e) {
+			org.junit.Assume.assumeNoException("a core released before #2244 has no TableTooLargeException", e);
+			return;
+		}
+		Throwable t = (Throwable) tooLarge.getConstructor(long.class).newInstance(3221225472L);
+		String reason = Main.notBuiltReason(t);
+		assertTrue(reason, reason != null && reason.contains("TableTooLargeException") && reason.contains("3221225472"));
+		for (Throwable other : new Throwable[] { new OutOfMemoryError(), new NegativeArraySizeException(), new ArrayIndexOutOfBoundsException() }) {
+			assertTrue(other.toString(), Main.notBuiltReason(other).contains(other.getClass().getSimpleName()));
+		}
+		// any other IllegalStateException is still an error of the command
+		assertEquals(null, Main.notBuiltReason(new IllegalStateException("not a size")));
+	}
+
 	@Test
 	public void aQueryTheEngineCannotBuildIsListedNotAnError() throws Exception {
 		JSONObject fx = new JSONObject(new String(Files.readAllBytes(new File(res("world-big", "roundtrip.json")).toPath()), StandardCharsets.UTF_8));

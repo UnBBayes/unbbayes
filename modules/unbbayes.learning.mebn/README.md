@@ -29,8 +29,10 @@ before the 0.2.0 line of `mebn-learning`; it is a reactor module with `maven.dep
   (#1759: 24 instances at r = 2, 2^25 cells, in 117 s; the engine did not fail). **2^20 cells is the exporter's own guard** (`CELL_LIMIT_BITS`,
   and `MAX_CELLS` in the round trip), a policy fixed before any run (the research lead's ruling, R3), not a limit of the engine. An earlier
   version of this page said UnBBayes cannot build such a table ("`ArrayIndexOutOfBounds`" above 2^20 cells): that was wrong as written; I
-  did not observe it at that size, and the #1759 runs built 2^25. `Main` still turns an `ArrayIndexOutOfBounds`, `NegativeArraySize` or `OutOfMemory`
-  error of a query into `built: false`, as a safety net for tables beyond what an array can hold; that path is untested. The report says, per family,
+  did not observe it at that size, and the #1759 runs built 2^25. `Main` turns an `OutOfMemory`, `NegativeArraySize` or `ArrayIndexOutOfBounds`
+  error of a query, and the core's `TableTooLargeException` for a table above 2^31 cells (#2244), into `built: false`. Which of them a network
+  too large to build gives depends on the heap: with a small one (CI's runners) an earlier table runs out of memory; with a large one (a 32 GB
+  default heap) it fits and a later table passes 2^31 cells (#2471, tested by `MainTest`). The report says, per family,
   the table size on the training data's largest count, and a theory `counts` only when every table is within the guard there. On generated data with
   fan-in 3 and 6 root entities some entities already need 2^22 to 2^74 cells.
   A round-trip query over the guard is listed (node, c, cells) and is neither a match nor an export failure. In `world-big` 3 of 252 queries are over
