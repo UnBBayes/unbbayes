@@ -278,6 +278,23 @@ public class LearningActionsTest {
 		assertEquals(2, session.getNetwork().getNodeCount());
 	}
 
+	/** time_limit_seconds bounds the whole call, not only the search: past it, timeout (#1090). */
+	@Test(timeout = 20000)
+	public void learnNetworkTimesOutAtItsOwnLimit() throws Exception {
+		buildModel();
+		ProbabilisticNetwork before = session.getNetwork();
+		loadSmokers();
+		session.setLearnTimeoutSeconds(60);
+		learner.hang = true;
+		long start = System.nanoTime();
+		ActionException e = fails(ActionException.TIMEOUT, "learn_network", "{'time_limit_seconds': 0.5}");
+		double took = (System.nanoTime() - start) / 1e9;
+		assertTrue("took " + took + " s", took < 10);
+		assertTrue(e.getMessage(), e.getMessage().contains("within 0.5 s"));
+		assertTrue(learner.stopped.await(5, TimeUnit.SECONDS));
+		assertSame(before, session.getNetwork());
+	}
+
 	/** time_limit_seconds must be above 0 and within the session's limit (#1090). */
 	@Test
 	public void learnNetworkRefusesABadTimeLimit() {

@@ -262,8 +262,8 @@ learner is asked to stop (a flag and an interrupt), and the session is as it was
 Until the stopped learner has ended, the next learning call fails with `busy`; every other action
 keeps working. The learner works on a copy of the network, so an abandoned one never changes the
 session.
-`learn_network` also gives the search a deadline inside that limit, at 80% of `time_limit_seconds`
-(#1090; the session's limit by default). A learner that supports it (the Learning plug-in's
+`learn_network` takes its own `time_limit_seconds` (#1090), at most the session's limit and that limit
+by default; past it the call fails with `timeout`. It gives the search a deadline at 80% of it. A learner that supports it (the Learning plug-in's
 does) stops there and keeps the best structure it has, so the call still returns a network, and
 its result says `stopped_early`. `DataLearner.Request.getSearchSeconds()` carries the deadline.
 

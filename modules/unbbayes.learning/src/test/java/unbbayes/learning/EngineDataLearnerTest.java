@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
@@ -17,6 +18,8 @@ import org.junit.Test;
 
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
+import unbbayes.actions.DataLearner;
+import unbbayes.actions.DataTable;
 import unbbayes.actions.LearningActions;
 import unbbayes.actions.NetworkSession;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -95,18 +98,33 @@ public class EngineDataLearnerTest {
 		ok("query", null);
 	}
 
-	/** Every search, out of time at once, keeps the start: the required arc, and tables that answer queries (#1090). */
+	/**
+	 * Every search, out of time at once, keeps the start: the required arc, with tables (#1090). Called on
+	 * the learner itself, since the action's time_limit_seconds also bounds the whole call.
+	 */
 	@Test
-	public void aSearchOutOfTimeStillGivesANetwork() {
+	public void aSearchOutOfTimeStillGivesANetwork() throws Exception {
+		JSONObject weather = weather(2000, false);
+		List<String> columns = new ArrayList<String>();
+		for (int c = 0; c < weather.getJSONArray("columns").length(); c++) {
+			columns.add(weather.getJSONArray("columns").getString(c));
+		}
+		List<String[]> rows = new ArrayList<String[]>();
+		for (int r = 0; r < weather.getJSONArray("rows").length(); r++) {
+			JSONArray row = weather.getJSONArray("rows").getJSONArray(r);
+			rows.add(new String[] { row.getString(0), row.getString(1), row.getString(2) });
+		}
+		DataTable data = new DataTable("weather", columns, rows);
+		List<String[]> required = new ArrayList<String[]>();
+		required.add(new String[] { "Rain", "Wet" });
 		for (String algorithm : EngineDataLearner.ALGORITHMS) {
-			ok("load_data", weather(2000, false));
-			JSONObject learned = ok("learn_network", json("{'algorithm': '" + algorithm
-					+ "', 'time_limit_seconds': 1e-6, 'required_arcs': [['Rain', 'Wet']]}"));
-			assertTrue(algorithm + ": " + learned, learned.getBoolean("stopped_early"));
-			assertTrue(learned.getJSONObject("report").getBoolean("stoppedEarly"));
-			assertEquals(algorithm + ": " + learned, 1, learned.getJSONArray("arcs").length());
-			assertTrue(hasArc(learned, "Rain", "Wet"));
-			ok("query", null);
+			DataLearner.Learned learned = new EngineDataLearner().learn(data,
+					new DataLearner.Request(algorithm, required, null, null, 1e-9), () -> false);
+			assertTrue(algorithm + ": " + learned.getReport(), learned.getReport().getBoolean("stoppedEarly"));
+			ProbabilisticNetwork net = learned.getNetwork();
+			assertEquals(algorithm + ": " + learned.getReport(), 1, net.getEdges().size());
+			assertEquals("Rain", net.getEdges().get(0).getOriginNode().getName());
+			assertEquals("Wet", net.getEdges().get(0).getDestinationNode().getName());
 		}
 	}
 

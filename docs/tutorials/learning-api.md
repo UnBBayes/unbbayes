@@ -785,8 +785,8 @@ JSON, and errors come back as a `code` and a hint, never as an exception:
 
 You don't register anything: with the Learning jar on the class path, `ActionRegistry.standard()` finds the
 learner and adds the three actions. The search stops at its deadline with what it has, so `learn_network` fails with
-the code `timeout` only if the whole call still runs past the session's learning limit (120 s by default,
-`session.setLearnTimeoutSeconds`). The session is then left as it was.
+the code `timeout` only if the whole call still runs past `time_limit_seconds` (the session's learning limit, 120 s
+by default, `session.setLearnTimeoutSeconds`). The session is then left as it was.
 
 <!-- api-tutorial: plugin=unbbayes.learning main=LearnWithActions args=modules/unbbayes.learning/examples/Chest_Clinic.txt -->
 

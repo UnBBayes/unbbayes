@@ -108,6 +108,17 @@ public final class LearningActions {
 		 */
 		<T> T run(NetworkSession session, String what, final AtomicBoolean cancel, final Callable<T> work)
 				throws ActionException {
+			return run(session.getLearnTimeoutSeconds(), what, cancel, work);
+		}
+
+		/**
+		 * Runs {@code work} and waits for it at most {@code seconds}.
+		 *
+		 * @param seconds the time limit, above 0; learn_network's {@code time_limit_seconds} (#1090)
+		 * @see #run(NetworkSession, String, AtomicBoolean, Callable)
+		 */
+		<T> T run(double seconds, String what, final AtomicBoolean cancel, final Callable<T> work)
+				throws ActionException {
 			final Object[] result = new Object[1];
 			final Throwable[] failure = new Throwable[1];
 			Thread thread;
@@ -130,9 +141,8 @@ public final class LearningActions {
 				running = thread;
 			}
 			thread.start();
-			int seconds = session.getLearnTimeoutSeconds();
 			try {
-				thread.join(seconds * 1000L);
+				thread.join(Math.max(1L, Math.round(seconds * 1000)));
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 			}
@@ -140,7 +150,7 @@ public final class LearningActions {
 				cancel.set(true);
 				thread.interrupt();
 				throw new ActionException(ActionException.TIMEOUT,
-						what + " did not finish within " + seconds + " s and was stopped; nothing was changed",
+						what + " did not finish within " + exact(seconds) + " s and was stopped; nothing was changed",
 						"Use fewer variables or rows, give an order or required arcs, or try another algorithm.");
 			}
 			Throwable e = failure[0];
@@ -398,8 +408,8 @@ public final class LearningActions {
 							+ "fit_cpts instead to keep a structure you or the user built and learn only its numbers. "
 							+ "The search has a time limit (time_limit_seconds, the session's learning limit if "
 							+ "omitted): when it runs out, the best network found so far is kept and the result says "
-							+ "stopped_early. Stops with 'timeout' only if even that cannot finish in the session's "
-							+ "learning time limit.",
+							+ "stopped_early. Stops with 'timeout' only if the whole call (the search, then the "
+							+ "tables) does not finish within time_limit_seconds.",
 					Schema.object().optional("data", dataArgument())
 							.optional("algorithm", Schema.choice("The search; " + learner.getAlgorithms().get(0)
 									+ " if omitted", learner.getAlgorithms().toArray(new String[0])))
@@ -474,7 +484,7 @@ public final class LearningActions {
 				}
 			}
 			int sessionLimit = session.getLearnTimeoutSeconds();
-			double limit = args.optNumber("time_limit_seconds", sessionLimit);
+			final double limit = args.optNumber("time_limit_seconds", sessionLimit);
 			if (!(limit > 0) || limit > sessionLimit) {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS,
 						"time_limit_seconds must be above 0 and at most " + sessionLimit + ", not " + exact(limit),
@@ -502,7 +512,7 @@ public final class LearningActions {
 			}
 			final AtomicBoolean cancel = new AtomicBoolean();
 			long start = System.nanoTime();
-			DataLearner.Learned learned = worker.run(session, "learn_network", cancel,
+			DataLearner.Learned learned = worker.run(limit, "learn_network", cancel,
 					new Callable<DataLearner.Learned>() {
 						public DataLearner.Learned call() throws Exception {
 							return learner.learn(data, request, reader(cancel));
