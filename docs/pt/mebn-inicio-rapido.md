@@ -131,14 +131,15 @@ downloads. Cada linha está arredondada ao segundo; o total, não.
 |---|---|---|---|---|
 | 1. Baixe o UnBBayes | 2 | 0 | 1: o ZIP entre os arquivos da versão | 4 |
 | 2. Baixe o plug-in MEBN | 2 | 0 | 2: a versão de plug-ins, depois o ZIP do MEBN entre 16 | 5 |
-| 3. Descompacte os dois | 3 | 0 | 1: a pasta `plugins/` | 5 |
+| 3. Descompacte os dois | 0 (num gerenciador de arquivos: 3) | 93 (os dois comandos `unzip` e Enter) | 1: a pasta `plugins/` | 27 |
 | 4. Abra o UnBBayes | 0 (Windows: 1) | 36 (`cd unbbayes-4.49.0 && ./unbbayes.sh` e Enter) | 1 | 11 |
 | 5. Abra a MTheory | 8 (Arquivo, Abrir..., cinco pastas, o arquivo) | 0 | 1: o arquivo, cinco pastas abaixo | 12 |
 | 6. Carregue a situação | 3 (o botão, o arquivo, OK) | 0 | 1: um botão com ícone e sem texto | 5 |
 | 7. Faça a pergunta | 9 (o botão, o nó, a seta, duas listas de dois cliques, Executar, a resposta na árvore) | 0 | 2: um botão sem texto, depois os argumentos | 14 |
-| **Total** | **27** | **36** | **9** | **57** |
+| **Total** | **24** | **129** | **9** | **79** |
 
-Um usuário experiente precisa então de cerca de um minuto, mais os downloads (32 MB: uns 5 s a 50 Mbit/s, 26 s a
+Um usuário experiente precisa então de cerca de 80 s com os comandos de terminal do passo 3, ou cerca de 57 s
+descompactando num gerenciador de arquivos (3 cliques em vez de 93 caracteres), mais os downloads (32 MB: uns 5 s a 50 Mbit/s, 26 s a
 10 Mbit/s). Quem faz pela primeira vez leva mais, e quanto mais é o que uma pessoa com um cronômetro precisa
 medir. Ler a página em inglês do passo 1 até a resposta (270 palavras), a 200 palavras por minuto, acrescenta
 cerca de 1,4 minuto.
@@ -152,7 +153,7 @@ Os passos mais lentos, e o que a #358 pode tirar:
 - **Passos 6 e 7, achar os botões.** **Carregar Base de Conhecimento** e **Executar Query** têm ícone e não
   têm texto; esta página e o tutorial os indicam pela posição na barra de ferramentas.
 - **O passo 7 é também o mais lento para o programa** (1,65 s), porque monta e compila a SSBN. Os
-  passos anteriores levam PRE_1,65 s juntos.
+  passos anteriores levam 1,23 s juntos.
 
 Para medir de novo, em outra versão ou outro computador:
 

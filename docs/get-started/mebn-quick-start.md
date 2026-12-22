@@ -130,14 +130,15 @@ is rounded to the second; the total is not.
 |---|---|---|---|---|
 | 1. Download UnBBayes | 2 | 0 | 1: the ZIP among the release's files | 4 |
 | 2. Download the MEBN plug-in | 2 | 0 | 2: the plug-ins release, then its MEBN ZIP among 16 | 5 |
-| 3. Unzip both | 3 | 0 | 1: the `plugins/` folder | 5 |
+| 3. Unzip both | 0 (in a file manager: 3) | 93 (the two `unzip` commands and Enter) | 1: the `plugins/` folder | 27 |
 | 4. Start UnBBayes | 0 (Windows: 1) | 36 (`cd unbbayes-4.49.0 && ./unbbayes.sh` and Enter) | 1 | 11 |
 | 5. Open the MTheory | 8 (File, Open..., five folders, the file) | 0 | 1: the file, five folders deep | 12 |
 | 6. Load the situation | 3 (the button, the file, OK) | 0 | 1: a button with an icon and no text | 5 |
 | 7. Ask the question | 9 (the button, the node, the arrow, two lists of two clicks, Execute, the answer in the tree) | 0 | 2: a button with no text, then the arguments | 14 |
-| **Total** | **27** | **36** | **9** | **57** |
+| **Total** | **24** | **129** | **9** | **79** |
 
-So a practised user needs about a minute, plus the downloads (32 MB: about 5 s at 50 Mbit/s, 26 s at
+So a practised user needs about 80 s with the terminal commands of step 3, or about 57 s when unzipping
+in a file manager (3 clicks instead of 93 characters), plus the downloads (32 MB: about 5 s at 50 Mbit/s, 26 s at
 10 Mbit/s). A first-time user needs longer, and how much longer is what a person with a stopwatch has to measure.
 Reading this page from step 1 to the answer (270 words), at 200 words a minute, adds about 1.4 minutes.
 
@@ -150,7 +151,7 @@ The slowest steps, and what #358 can remove:
 - **Steps 6 and 7, finding the buttons.** **Load Knowledge Base** and **Execute Query** have icons and no text;
   this page and the tutorial point to them by their place in the tool bar.
 - **Step 7 is also the slowest for the program** (1.65 s), since it builds and compiles the SSBN. The
-  steps before it take PRE_1.65 s together.
+  steps before it take 1.23 s together.
 
 To measure again, on another release or computer:
 

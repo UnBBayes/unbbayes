@@ -13,6 +13,8 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -53,6 +55,14 @@ import unbbayes.util.Debug;
  */
 @RunWith(Parameterized.class)
 public class MebnQuickStartPageTest {
+
+	/**
+	 * A placeholder left in the page by hand or by a script: a word of three or more capitals followed by an
+	 * underscore, such as {@code PROGRAM_TABLE} or what is left of {@code PRE_QUERY_SECONDS} when only part of it
+	 * was replaced. The model's names never look like this: they mix cases ({@code DangerToSelf__ST0_T0}), and
+	 * {@code ST0_} has a digit.
+	 */
+	static final Pattern PLACEHOLDER = Pattern.compile("\\b[A-Z]{3,}_");
 
 	/** Where the page says the example is, inside the plug-in's folder (and the module's folder). */
 	static final String EXAMPLE_FOLDER = "examples/mebn/StarTrek/";
@@ -124,6 +134,19 @@ public class MebnQuickStartPageTest {
 			assertTrue(pagePath + " names " + EXAMPLE_FOLDER + name, text.contains(EXAMPLE_FOLDER + name));
 			File file = TutorialPage.projectFile("modules/unbbayes.prs.mebn/" + EXAMPLE_FOLDER + name);
 			assertTrue("Missing " + file.getAbsolutePath(), file.isFile());
+		}
+	}
+
+	/**
+	 * The page's numbers were filled in after it was written (the timings), so no placeholder may be left, whole or
+	 * in part (the review of #2487 found {@code PRE_1.65 s}).
+	 */
+	@Test
+	public void noPlaceholderIsLeft() throws Exception {
+		List<String> lines = Files.readAllLines(TutorialPage.projectFile(pagePath).toPath(), StandardCharsets.UTF_8);
+		for (int i = 0; i < lines.size(); i++) {
+			Matcher m = PLACEHOLDER.matcher(lines.get(i));
+			assertTrue(pagePath + ":" + (i + 1) + " has a placeholder: " + lines.get(i).trim(), !m.find());
 		}
 	}
 
