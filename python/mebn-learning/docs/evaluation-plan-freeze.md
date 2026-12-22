@@ -1230,3 +1230,74 @@ and R15 and R16 in
       - the #2192 scan (R34);
       - the sha256 of the case files.
     - **Freezes reported.** `a801469b5` (superseded, unused), `9f8e15b6e` (drawn, not used, entry 51) and this one.
+
+54. **H9 results: supported.** Read by the Org research lead on 22 December 2026 on #2076
+    (https://github.com/UnBBayes/unbbayes/issues/2076), from the confirmatory draw and run made by MEBN Learning
+    implementer 1. Evidence: `python/mebn-learning/docs/evidence/h9-confirmatory-40a0d5052/`, with its `SHA256SUMS`.
+    - **Seeds.** From the run freeze `40a0d5052bab574aafeb13f11079879c1d589a66` (#2456's merge) alone, with *S* =
+      `H9/theories`: `seed_base` = 3851096056 (entry 50). The candidates were base + 0 to base + 19. None was skipped
+      (no learned theory without a parent), and none falls in 1 to 1000. So the 20 theories are `h9-3851096056` to
+      `h9-3851096075`.
+    - **Code.** Every step ran from a clean detached checkout of the run commit `1fcf1f5ee` (entry 53), with
+      `git status` empty before and after. The core, plug-in and learning classes were built from it. Every engine
+      block reads `1fcf1f5ee` for all three commits, `citable` true, `allow_old_core` false, pruner `bayes-ball`,
+      and entry 53's class digests. `git diff --stat 1fcf1f5ee 40a0d5052` lists 27 files (workflows, docs,
+      `mcp/eval`, the `unbbayes.learning` module, the core's `actions` classes and assistant evaluation), none on
+      the MEBN or H9 path.
+    - **Part 6, the draw, recorded before any posterior** (#2076, comment 7949933362, accepted by the research lead
+      and checked by the Uber TL):
+      - **One draw folder.** The first call, `python -m mebn_learning.h9 OUT1 --cap --seeds ...`, exited at
+        argument parsing and wrote nothing: zsh's `seq` had printed the seeds as `3.8511e+09`. Its command and
+        output are kept. The same command was then run once with the seeds written out. It is the draw; there
+        were no rerun folders.
+      - **Worlds (R24, R25, R41).** 200 cases were drawn and 0 not drawn. 16.47% of 1214 query worlds were
+        accepted, with a mean of 6.07 attempts per case and a maximum of 186. Every theory had 0 references left
+        out. The read-back gave 200 root entities and 600 at the next level (fan-in 3) in all 20 training worlds,
+        and 2 root entities and 4 at the next level (fan-in 2) in all 200 query worlds. The largest related count
+        of any query was 8.
+      - **Size cap (amendment 4, R39, R45).** L = 530,000 cells, in both forms: 1003 queries sized, 1000 kept,
+        **3 redrawn**, **0 not drawn**. All 3 were over L in the direct form only: one descendant query and two
+        evidence draws of one hidden-cause query, all in `h9-3851096065`.
+      - **R24's floor**, counted on the 600 hidden-cause queries drawn, in distinct families checked:
+        - two parents: **55**;
+        - a gate: **42**;
+        - `ANY` over a to-many slot with c ≥ 2 and an instance hidden: **107**;
+        - a hidden ancestor two steps above the queried node: **79**.
+
+        Each is at least 5, so the floor is met. The counter rebuilds each case's ground network from the case file
+        with the harness's `ve.ground`, and it reproduces the recorded hidden count of all 600 queries. The
+        research lead accepted its four definitions as R24's reading.
+      - **#2192's pattern (R34).** The run commit's exporter writes 6 MFrags of the drawn theories with two
+        ordinary variables of one type, each bound by its own context node, the same in both forms. 18 drawn
+        queries are on those families.
+      - **The sha256 of the files the draw wrote** (265 files, 200 of them case files) is in
+        `draw/files-sha256.txt`. The list hashes to `63739b78eeb031f2f4e6b2bd17d4b82a072d5b251669533bbd2acc9ee0228311`.
+    - **The run** (#2076, comment 7951163811) was made on exactly that draw, after both GOs. It ran `h9_run --sizes`
+      and the R27 memory run: each of the 1000 queries in the direct form and then the hub form, each in its own
+      JVM under heavyrun (`--max-gb 20`, `-Xmx19g`), with the double pass (R43) in the same JVM. Both exited 0.
+      - **Direct form (primary, entry 53):** 1000 of 1000 ok. **0 posteriors are more than 1e-6 from the Python
+        reference**; the worst is 2.99e-07 (`h9-3851096059:case-03:4`). A double posterior exists for all 1000,
+        the worst 3.02e-08 from the reference. By kind, the worst float32 differences are:
+        - all causes: 8.48e-08 (200 queries);
+        - hidden cause with other evidence: 2.68e-07 (381);
+        - hidden cause with no other evidence: 1.62e-07 (219);
+        - descendant: 2.99e-07 (200).
+      - **Hub form (secondary):** 1000 of 1000 ok, 0 above 1e-6, worst 7.62e-07.
+      - **Not built (R34, R23):** none in either form. The 18 queries on #2192's pattern all built and agree, with
+        the worst direct-form difference 6.22e-08.
+      - **Sizes:** the largest clique built is 524,288 cells (direct form) and 262,144 (hub form), under L. The
+        sizes pass predicted each form's clique for 1000 of 1000 queries. The peak footprint was 1.15 GB.
+    - **Reading: H9 is supported**, for the registered worlds and query kinds and for queries whose largest clique
+      is at most L = 530,000 cells. The claim is no wider. Every one of the 1000 registered queries ran in UnBBayes
+      in the direct form, and each posterior is within 1e-6 of the Python reference.
+    - **R43 was never needed.** Both of R43's lists are empty in both forms, so no float32 difference had to be
+      attributed to the documented limit. The precision of float32 propagation was not tested by this run.
+    - **R45 was a change made before any confirmatory data.** Rommel's "B for H9" (21 December 2026) made the
+      direct form primary and the hub form secondary. It was decided on development precision data alone, before
+      any confirmation seed existed (entry 53). The plan's text names no form, so its text and hash don't change.
+    - **R34's development-set note.** R34 said that no development MFrag has #2192's pattern. That described the
+      development set before #2393. The current set (`resources/h9`, regenerated at G-main/200) has 9 such MFrags,
+      and all 2000 of its (query, form) rows built at `7f3fba424`, which has #2192's fix (d57444b41). R34's rule
+      doesn't change.
+    - **Freezes reported.** `a801469b5` (superseded, unused), `9f8e15b6e` (drawn, not used; entry 51) and
+      `40a0d5052` (this draw and run).
