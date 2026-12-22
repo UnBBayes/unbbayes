@@ -15,6 +15,8 @@ import unbbayes.learning.score.DataScore;
 import unbbayes.learning.score.DecomposableScore;
 import unbbayes.learning.score.Scores;
 import unbbayes.learning.search.Dag;
+import unbbayes.learning.search.GreedyEquivalenceSearch;
+import unbbayes.learning.search.MaxMinHillClimbing;
 import unbbayes.learning.search.HillClimbingSearch;
 import unbbayes.learning.search.LocalSearch;
 import unbbayes.learning.search.SearchResult;
@@ -186,6 +188,104 @@ public class LearningBudgetTest {
 			} catch (LearningCancelledException expected) {
 				// cancelled, not stopped early with a network
 			}
+		}
+	}
+
+	// ---------------------------------------------------------------- GES
+
+	@Test
+	public void gesWithAZeroBudgetKeepsTheRequiredArc() {
+		GreedyEquivalenceSearch.Result result = new GreedyEquivalenceSearch(score())
+				.setConstraints(new StructureConstraints().require("A", "X")).setBudget(LearningBudget.ofMillis(0))
+				.search();
+		assertTrue(result.isStoppedEarly());
+		assertEquals(0, result.getInserts() + result.getDeletes() + result.getTurns());
+		assertEquals("[A -> X]", result.getCpdag().getEdges().toString());
+		assertTrue(result.toString(), result.toString().contains("stopped early"));
+	}
+
+	@Test
+	public void gesWithAGenerousBudgetGivesTheUnlimitedResult() {
+		GreedyEquivalenceSearch.Result free = new GreedyEquivalenceSearch(score()).search();
+		GreedyEquivalenceSearch.Result timed = new GreedyEquivalenceSearch(score())
+				.setBudget(LearningBudget.ofSeconds(600)).search();
+		assertFalse(timed.isStoppedEarly());
+		assertEquals(free.getCpdag().getEdges(), timed.getCpdag().getEdges());
+		assertEquals(free.getScore(), timed.getScore(), 0);
+		assertArrayEquals(free.getTrace(), timed.getTrace(), 0);
+	}
+
+	@Test
+	public void gesStoppedMidRunReturnsAFinishedStep() {
+		GreedyEquivalenceSearch.Result full = new GreedyEquivalenceSearch(score()).search();
+		GreedyEquivalenceSearch.Result result = new GreedyEquivalenceSearch(slow(score(), 2))
+				.setBudget(LearningBudget.ofMillis(150)).search();
+		assertTrue(result.isStoppedEarly());
+		int steps = result.getInserts() + result.getDeletes() + result.getTurns();
+		assertTrue(steps < full.getInserts() + full.getDeletes() + full.getTurns());
+		// the class is the one the last finished step left: its score ends the trace, which rises
+		double[] trace = result.getTrace();
+		assertEquals(steps + 1, trace.length);
+		assertEquals(trace[trace.length - 1], result.getScore(), 1e-9);
+		for (int i = 1; i < trace.length; i++) {
+			assertTrue(trace[i] > trace[i - 1]);
+		}
+		result.getDag(); // has a consistent extension
+	}
+
+	@Test
+	public void gesCancelStillThrows() {
+		CancelFlag flag = new CancelFlag();
+		flag.cancel();
+		try {
+			new GreedyEquivalenceSearch(score()).setBudget(LearningBudget.ofSeconds(600).withCancelFlag(flag)).search();
+			fail("a cancelled GES returned");
+		} catch (LearningCancelledException expected) {
+			// cancelled
+		}
+	}
+
+	// ---------------------------------------------------------------- MMHC
+
+	private static MaxMinHillClimbing mmhc() {
+		String[] names = KnownNetworks.columns(asia);
+		int[] arities = new int[names.length];
+		for (int i = 0; i < names.length; i++) {
+			arities[i] = asia.getNode(names[i]).getStatesSize();
+		}
+		return new MaxMinHillClimbing(names, arities, rows, null);
+	}
+
+	@Test
+	public void mmhcWithAZeroBudgetKeepsTheRequiredArc() {
+		SearchResult result = mmhc().setConstraints(new StructureConstraints().require("A", "X"))
+				.setBudget(LearningBudget.ofMillis(0)).learn();
+		assertTrue(result.isStoppedEarly());
+		assertEquals(1, result.getArcs().size());
+		assertArrayEquals(new String[] { "A", "X" }, result.getArcs().get(0));
+	}
+
+	@Test
+	public void mmhcWithAGenerousBudgetGivesTheUnlimitedResult() {
+		MaxMinHillClimbing plain = mmhc();
+		SearchResult free = plain.learn();
+		MaxMinHillClimbing timedRun = mmhc().setBudget(LearningBudget.ofSeconds(600));
+		SearchResult timed = timedRun.learn();
+		assertFalse(timed.isStoppedEarly());
+		assertArrayEquals(free.getParents(), timed.getParents());
+		assertEquals(plain.getTestCount(), timedRun.getTestCount());
+		assertEquals(plain.getSkeletonEdgeCount(), timedRun.getSkeletonEdgeCount());
+	}
+
+	@Test
+	public void mmhcCancelStillThrows() {
+		CancelFlag flag = new CancelFlag();
+		flag.cancel();
+		try {
+			mmhc().setBudget(LearningBudget.ofSeconds(600).withCancelFlag(flag)).learn();
+			fail("a cancelled MMHC returned");
+		} catch (LearningCancelledException expected) {
+			// cancelled
 		}
 	}
 

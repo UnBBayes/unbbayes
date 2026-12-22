@@ -6,6 +6,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
+import unbbayes.learning.LearningBudget;
+import unbbayes.learning.LearningCancelledException;
 import unbbayes.learning.StructureConstraints;
 import unbbayes.learning.constraint.PCStable;
 import unbbayes.learning.constraint.Pdag;
@@ -76,6 +78,7 @@ public class GreedyEquivalenceSearch {
 	private int maxSteps = LocalSearch.DEFAULT_MAX_MOVES;
 	private boolean turning = true;
 	private boolean operatorCaching = true;
+	private LearningBudget budget = LearningBudget.unlimited();
 
 	// per search
 	private boolean[][] allowed;
@@ -84,6 +87,8 @@ public class GreedyEquivalenceSearch {
 	private long operatorsReused;
 	private OperatorCache insertCache;
 	private OperatorCache deleteCache;
+	/** Whether this run's time budget ran out (#1090). */
+	private boolean stoppedEarly;
 
 	/**
 	 * @param score the score to maximize; its variables are the graph's.
@@ -175,6 +180,25 @@ public class GreedyEquivalenceSearch {
 		return this;
 	}
 
+	/**
+	 * Sets a time limit and cancel switch (#1090). When the time runs out, GES drops the step it is
+	 * scoring and returns the class it has so far ({@link Result#isStoppedEarly()}); the constraints'
+	 * orientations are still applied. A cancel throws {@link LearningCancelledException}.
+	 *
+	 * @param budget the budget of each run; null for unlimited. Make a fresh one per run: its deadline
+	 *        is fixed when it is made.
+	 * @return this
+	 */
+	public GreedyEquivalenceSearch setBudget(LearningBudget budget) {
+		this.budget = budget == null ? LearningBudget.unlimited() : budget;
+		return this;
+	}
+
+	/** @return the time limit and cancel switch; never null. */
+	public LearningBudget getBudget() {
+		return budget;
+	}
+
 	/** @return the score being maximized. */
 	public DecomposableScore getScore() {
 		return score;
@@ -193,6 +217,7 @@ public class GreedyEquivalenceSearch {
 		operatorsReused = 0;
 		insertCache = new OperatorCache(true);
 		deleteCache = new OperatorCache(false);
+		stoppedEarly = false;
 		Pdag graph = startGraph();
 		List<Double> trace = new ArrayList<Double>();
 		trace.add(scoreOf(graph));
@@ -201,44 +226,49 @@ public class GreedyEquivalenceSearch {
 		int turns = 0;
 		int rounds = 0;
 		boolean changed = true;
-		// one round: the three phases, each one loop of best steps (a per-step check, such as a time
-		// budget, goes at the top of each loop); without turning, a single round of two phases
-		while (changed && inserts + deletes + turns < maxSteps) {
-			changed = false;
-			rounds++;
-			while (inserts + deletes + turns < maxSteps) {
-				Pdag next = bestStep(graph, inserts(graph));
-				if (next == null) {
+		// one round: the three phases, each one loop of best steps; without turning, a single round
+		// of two phases. The time budget is checked per operator scored (#1090): when it runs out,
+		// the step being scored throws OutOfTime and the graph stays as the last finished step left it.
+		try {
+			while (changed && inserts + deletes + turns < maxSteps) {
+				changed = false;
+				rounds++;
+				while (inserts + deletes + turns < maxSteps) {
+					Pdag next = bestStep(graph, inserts(graph));
+					if (next == null) {
+						break;
+					}
+					graph = next;
+					trace.add(scoreOf(graph));
+					inserts++;
+					changed = true;
+				}
+				while (inserts + deletes + turns < maxSteps) {
+					Pdag next = bestStep(graph, deletes(graph));
+					if (next == null) {
+						break;
+					}
+					graph = next;
+					trace.add(scoreOf(graph));
+					deletes++;
+					changed = true;
+				}
+				if (!turning) {
 					break;
 				}
-				graph = next;
-				trace.add(scoreOf(graph));
-				inserts++;
-				changed = true;
-			}
-			while (inserts + deletes + turns < maxSteps) {
-				Pdag next = bestStep(graph, deletes(graph));
-				if (next == null) {
-					break;
+				while (inserts + deletes + turns < maxSteps) {
+					Pdag next = bestStep(graph, turns(graph));
+					if (next == null) {
+						break;
+					}
+					graph = next;
+					trace.add(scoreOf(graph));
+					turns++;
+					changed = true;
 				}
-				graph = next;
-				trace.add(scoreOf(graph));
-				deletes++;
-				changed = true;
 			}
-			if (!turning) {
-				break;
-			}
-			while (inserts + deletes + turns < maxSteps) {
-				Pdag next = bestStep(graph, turns(graph));
-				if (next == null) {
-					break;
-				}
-				graph = next;
-				trace.add(scoreOf(graph));
-				turns++;
-				changed = true;
-			}
+		} catch (OutOfTime expired) {
+			stoppedEarly = true; // the operator caches may be half updated; they are not used again
 		}
 		List<String> oriented = applyKnowledge(graph);
 		double[] scores = new double[trace.size()];
@@ -246,7 +276,7 @@ public class GreedyEquivalenceSearch {
 			scores[i] = trace.get(i);
 		}
 		return new Result(graph, scoreOf(graph), scores, inserts, deletes, turns, rounds, operatorsScored,
-				operatorsReused, oriented, score);
+				operatorsReused, oriented, score, stoppedEarly);
 	}
 
 	// ------------------------------------------------------------------ constraints
@@ -396,7 +426,7 @@ public class GreedyEquivalenceSearch {
 			return; // supersets of T are larger still
 		}
 		double gain = score.familyScore(y, append(withoutX, x)) - score.familyScore(y, withoutX);
-		operatorsScored++;
+		scored();
 		if (gain > MIN_GAIN) {
 			found.add(new Operator(true, x, y, t, union(na, t), gain));
 		}
@@ -443,7 +473,7 @@ public class GreedyEquivalenceSearch {
 		if (orientationsAllowed(g, x, y, h)) {
 			int[] withoutX = union(parents, c);
 			double gain = score.familyScore(y, withoutX) - score.familyScore(y, append(withoutX, x));
-			operatorsScored++;
+			scored();
 			if (gain > MIN_GAIN) {
 				found.add(new Operator(false, x, y, h, null, gain));
 			}
@@ -498,7 +528,7 @@ public class GreedyEquivalenceSearch {
 					continue;
 				}
 				double gain = scoreOf(next) - current;
-				operatorsScored++;
+				scored();
 				if (gain > MIN_GAIN) {
 					found.add(Operator.turn(x, y, next, gain));
 				}
@@ -793,6 +823,30 @@ public class GreedyEquivalenceSearch {
 		return Arrays.copyOf(result, k);
 	}
 
+	// ------------------------------------------------------------------ time budget
+
+	/**
+	 * Counts one scored operator and checks the budget (#1090).
+	 *
+	 * @throws OutOfTime if the time has run out.
+	 * @throws LearningCancelledException if the run was cancelled.
+	 */
+	private void scored() {
+		operatorsScored++;
+		if (budget.shouldStop()) {
+			throw new OutOfTime();
+		}
+	}
+
+	/** Unwinds the step being scored when the time budget runs out; caught in {@link #search()}. */
+	private static final class OutOfTime extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+
+		OutOfTime() {
+			super(null, null, false, false); // control flow only: no stack trace
+		}
+	}
+
 	// ------------------------------------------------------------------ result
 
 	/** What a run of GES found. */
@@ -810,10 +864,12 @@ public class GreedyEquivalenceSearch {
 		private final String scoreName;
 		private final long cacheHits;
 		private final long cacheMisses;
+		private final boolean stoppedEarly;
 
 		Result(Pdag cpdag, double score, double[] trace, int inserts, int deletes, int turns, int rounds,
 				long operatorsScored, long operatorsReused, List<String> orientedByConstraints,
-				DecomposableScore scorer) {
+				DecomposableScore scorer, boolean stoppedEarly) {
+			this.stoppedEarly = stoppedEarly;
 			this.cpdag = cpdag;
 			this.score = score;
 			this.trace = trace;
@@ -858,6 +914,14 @@ public class GreedyEquivalenceSearch {
 		 */
 		public double[] getTrace() {
 			return trace.clone();
+		}
+
+		/**
+		 * @return whether the time budget ran out (#1090): the class is the one the last finished step
+		 *         left, valid but perhaps not GES's optimum.
+		 */
+		public boolean isStoppedEarly() {
+			return stoppedEarly;
 		}
 
 		/** @return the Insert steps of the forward phase. */
@@ -912,8 +976,9 @@ public class GreedyEquivalenceSearch {
 
 		@Override
 		public String toString() {
-			return String.format(Locale.ROOT, "GES (%s): score %.4f, %d inserts, %d deletes, %d turns, %d edges %s",
-					scoreName, score, inserts, deletes, turns, cpdag.getEdgeCount(), cpdag.getEdges());
+			return String.format(Locale.ROOT, "GES (%s): score %.4f, %d inserts, %d deletes, %d turns, %d edges%s %s",
+					scoreName, score, inserts, deletes, turns, cpdag.getEdgeCount(), stoppedEarly ? ", stopped early" : "",
+					cpdag.getEdges());
 		}
 	}
 }
