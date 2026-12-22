@@ -65,6 +65,8 @@ plugins:
 # build like any other broken link.
 hooks:
   - tools/mkdocs/repo_links.py
+  # The gallery's downloads and entries, built from tools/gallery/catalogue.py (#1799).
+  - tools/mkdocs/gallery_downloads.py
   # Repeated headings get GitHub's anchors (#name-1, not #name_1).
   - tools/mkdocs/github_anchors.py
   # The roadmap tables come from docs/roadmap/roadmap.json, not from hand-written pages.
@@ -112,6 +114,9 @@ markdown_extensions:
   # Formulas ($...$, $$...$$) in the Research Corner notes, rendered by MathJax.
   - pymdownx.arithmatex:
       generic: true
+
+extra_css:
+  - assets/stylesheets/gallery.css
 
 extra_javascript:
   - assets/javascripts/mathjax.js
@@ -180,6 +185,7 @@ nav:
           - Aviso de segurança da lista de redes do servidor web: pt/seguranca-lista-redes-web.md
           - De onde vêm os números: pt/procedencia-das-tabelas.md
           - Modelos da galeria: pt/galeria.md
+          - Baixar um modelo da galeria: pt/galeria-baixar.md
           - Abrir um modelo da galeria: pt/abrir-da-galeria.md
   - Tutorials:
       - tutorials/index.md
@@ -277,6 +283,7 @@ nav:
       - reference/index.md
       - File formats: reference/file-formats.md
       - Inference and learning algorithms: reference/algorithms.md
+      - Download a model from the gallery: gallery/index.md
       - Gallery models: gallery/list.md
   - Design:
       - Overview: design/index.md
