@@ -1,5 +1,9 @@
 import java.io.File;
 
+import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.TreePath;
+
+import unbbayes.gui.EvidenceTree;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.UnBBayesFrame;
 
@@ -8,7 +12,8 @@ import unbbayes.gui.UnBBayesFrame;
  * ({@code docs/get-started/first-network.md}, {@code docs/pt/primeira-rede.md}), issue #2464.
  * <p>
  * {@code 06-insurance.png}: {@code examples/gallery/bnlearn/insurance.net} opened and compiled, then Age =
- * Adolescent double-clicked in the evidence tree and Propagate evidence clicked, the steps the page gives.
+ * Adolescent double-clicked in the evidence tree and Propagate evidence clicked, then Accident opened in
+ * the tree (the others closed) and the tree scrolled to it: the steps the page gives.
  * The page's table of Accident before and after the finding is checked by
  * {@code unbbayes.docs.FirstNetworkPageTest}.
  * <p>
@@ -39,6 +44,28 @@ public final class BiggerModelTutorial {
 				"Adolescent"));
 		Shots.settle();
 		Shots.onEdt(() -> window.getNetWindowCompilation().getPropagate().doClick());
+		Shots.settle();
+
+		// 4. Open Accident: in the tree only Age (the finding) and Accident stay open, scrolled to Accident
+		Shots.onEdt(() -> {
+			EvidenceTree tree = window.getEvidenceTree();
+			tree.collapseTree();
+			for (int row = tree.getRowCount() - 1; row >= 0; row--) {
+				TreePath path = tree.getPathForRow(row);
+				unbbayes.prs.Node node = tree.getNodeMap((DefaultMutableTreeNode) path.getLastPathComponent());
+				if (node != null && ("Age".equals(node.getName()) || "Accident".equals(node.getName()))) {
+					tree.expandPath(path);
+				}
+			}
+			tree.scrollRowToVisible(tree.getRowCount() - 1);
+			for (int row = 0; row < tree.getRowCount(); row++) {
+				TreePath path = tree.getPathForRow(row);
+				unbbayes.prs.Node node = tree.getNodeMap((DefaultMutableTreeNode) path.getLastPathComponent());
+				if (node != null && "Accident".equals(node.getName())) {
+					tree.scrollRowToVisible(Math.min(row + 4, tree.getRowCount() - 1)); // its four states
+				}
+			}
+		});
 		Shots.settle();
 		Shots.shoot(frame, out, "06-insurance.png");
 
