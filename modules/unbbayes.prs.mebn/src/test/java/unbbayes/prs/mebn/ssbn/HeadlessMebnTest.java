@@ -204,12 +204,23 @@ public class HeadlessMebnTest {
 		String modelHash = HeadlessMebn.sha256(java.nio.file.Files.readAllBytes(new File(VEHICLES, "VehicleIdentification.ubf").toPath()));
 		String kbHash = HeadlessMebn.sha256(java.nio.file.Files.readAllBytes(new File(VEHICLES, "VehicleIdentification.plm").toPath()));
 		String noFindings = HeadlessMebn.sha256(new byte[0]);
+		// The marginals are compared within TOL, not as text: the last float32 digit may differ between cores (0.9491047 on
+		// this one, 0.9491048 on core 4.37.52, the release's floor; Uber TL on #1773). The rest stays character for character.
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"marginals\":\\[([^\\]]*)\\]").matcher(json);
+		assertTrue(json, m.find());
+		String[] printed = m.group(1).split(",");
+		double[] marginals = new double[printed.length];
+		for (int i = 0; i < printed.length; i++) {
+			marginals[i] = Double.parseDouble(printed[i]);
+		}
+		assertArrayEquals(OBJ1, marginals, TOL);
+		json = json.substring(0, m.start(1)) + "M" + json.substring(m.end(1));
 		assertEquals("{\"precision\":\"float32\",\"algorithm\":\"" + HeadlessMebn.ALGORITHM + "\",\"pruningRan\":true,\"doublePosterior\":null,"
 				+ "\"ssbn\":{\"nodes\":6,\"largestClique\":4,\"largestCliqueCells\":225,\"totalCells\":265},"
 				+ "\"provenance\":{\"engineVersion\":\"" + HeadlessMebn.engineVersion() + "\",\"buildId\":\"" + HeadlessMebn.buildId()
 				+ "\",\"modelSha256\":\"" + modelHash + "\",\"knowledgeBaseSha256\":\"" + kbHash + "\",\"findingsSha256\":\"" + noFindings
 				+ "\"},\"answers\":[{\"node\":\"ObjectType\",\"arguments\":[\"Obj1\"],\"ssbnNode\":\"ObjectType__Obj1\","
-				+ "\"states\":[\"NonVehicle\",\"Tracked\",\"Wheeled\"],\"marginals\":[0.032823827,0.9491047,0.018071476]}]}", json); // OBJ1, as float32 prints it
+				+ "\"states\":[\"NonVehicle\",\"Tracked\",\"Wheeled\"],\"marginals\":[M]}]}", json); // M: the marginals, checked above against OBJ1
 		assertEquals(64, modelHash.length());
 		assertEquals("float32", r.getPrecision());
 	}
@@ -307,6 +318,27 @@ public class HeadlessMebnTest {
 		check(ask(starTrek, none(), q).getAnswers().get(0), "OperatorSpecies__ST1", SPECIES, SPECIES_ST1);
 	}
 
+	/**
+	 * A call whose SSBN fails on another model leaves nothing behind (#1771): LahoreBombing30, given one entity of each type,
+	 * fails on a resident node with no states; before the fix, PowerLoom kept that call's definitions and every later call
+	 * in the JVM failed on any model ("Can't evaluate the term null"), so the VehicleIdentification golden below failed too.
+	 */
+	@Test
+	public void aFailedCallOnAnotherModelLeavesTheNextCallAlone() throws Exception {
+		Model lahore = HeadlessMebn.load(new File("../../examples/mebn/LahoreBombing/LahoreBombing30.ubf"));
+		java.util.Map<String, List<String>> entities = new java.util.LinkedHashMap<String, List<String>>();
+		for (String type : new String[] { "AttackPlan", "CellPhone", "PrsnOfIntrst", "Venue" }) {
+			entities.put(type, Arrays.asList(type.toLowerCase() + "1"));
+		}
+		try {
+			HeadlessMebn.query(lahore, entities, none(), Arrays.asList(new Question("IsActivePlan", "attackplan1")), null);
+			fail("LahoreBombing30 has a node with no states: its SSBN cannot be built");
+		} catch (HeadlessMebnException e) {
+			assertEquals(e.getMessage(), ErrorCode.SSBN_FAILED, e.getCode());
+		}
+		check(ask(vehicles, none(), new Question("ObjectType", "Obj1")).getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1);
+	}
+
 	/** The labelled double-precision posterior: off by default; on, it is within float steps of the float32 one and of the hand calculation. */
 	@Test
 	public void doublePosterior() throws Exception {
@@ -324,9 +356,11 @@ public class HeadlessMebnTest {
 		assertArrayEquals("float32 answer unchanged", plain.getMarginals(), a.getMarginals(), 0);
 		assertTrue(r.toJson(), r.toJson().contains("\"doublePosterior\":\"" + HeadlessMebn.DOUBLE_LABEL + "\""));
 		assertTrue(r.toJson(), r.toJson().contains("\"doubleMarginals\":["));
-		// StarTrek: a four-node SSBN with a clique of three
-		Answer st = HeadlessMebn.query(starTrek, none(), Arrays.asList(new Question("OperatorSpecies", "ST1")),
-				new Options().doublePosterior(true)).getAnswers().get(0);
+		// StarTrek: a 33-node SSBN since the knowledge-base findings reach it (#2406); it used to be four nodes
+		Result starTrekResult = HeadlessMebn.query(starTrek, none(), Arrays.asList(new Question("OperatorSpecies", "ST1")),
+				new Options().doublePosterior(true));
+		assertEquals(33, starTrekResult.getSsbnNodes());
+		Answer st = starTrekResult.getAnswers().get(0);
 		assertArrayEquals(st.getMarginals(), st.getDoubleMarginals(), TOL);
 	}
 
@@ -341,6 +375,16 @@ public class HeadlessMebnTest {
 		assertEquals("ObjectType__Obj9", r.getAnswers().get(0).getSsbnNode());
 		assertEquals(null, vehicles.getMebn().getObjectEntityContainer().getEntityInstanceByName("Obj9"));
 		expect(ErrorCode.UNKNOWN_ENTITY, "unknown entity Obj9", vehicles, none(), q);
+		// Obj1 is an Object of the model: given as a Region it is an error naming both types, not silently an Object (#2437)
+		entities.clear();
+		entities.put("Region", Arrays.asList("Obj1"));
+		try {
+			HeadlessMebn.query(vehicles, entities, none(), Arrays.asList(new Question("ObjectType", "Obj1")), null);
+			fail("Obj1 given under another type");
+		} catch (HeadlessMebnException e) {
+			assertEquals(e.getMessage(), ErrorCode.BAD_ARGUMENTS, e.getCode());
+			assertTrue(e.getMessage(), e.getMessage().contains("Region") && e.getMessage().contains("Object"));
+		}
 		entities.clear();
 		entities.put("Spaceship", Arrays.asList("X"));
 		try {

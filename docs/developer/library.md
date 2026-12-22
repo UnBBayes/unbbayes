@@ -68,14 +68,19 @@ System.out.println(result.toJson());
 Each call builds its own SSBN with the Laskey algorithm the GUI uses, so the posteriors are the GUI's. They are
 `float32` (the junction tree's precision, said in the result), not a promise of any tolerance. The facts and findings of the PowerLoom file are used as the GUI uses them, and the findings you pass
 count for that call only, and a finding that contradicts a fact of the file is an error. `Options` switches pruning off,
-caps the cells of the largest clique (checked once the junction tree exists) and sets a time limit; every failure has an
+caps the cells of the largest clique and sets a time limit; every failure has an
 `ErrorCode` (unknown node, entity or state, a cap or a time limit hit, an SSBN that could not be built).
 SSBNs grow fast: the StarTrek example's situation 1 gives 33 nodes and a largest clique of 140,625 cells for most
 questions, so on models of that size or larger set `maxCells` as the guard, since a time limit cannot stop the engine's
-thread.
+thread. The cap is checked after the build, once the junction tree exists: it refuses the answer, but it does not bound
+the memory or the time the build itself takes. Give the JVM the heap the largest SSBN you expect needs.
 `new Options().doublePosterior(true)` adds, per answer, the posterior summed out again in double precision on the SSBN's
 own junction tree, labelled in the result as a record beside the float32 answer, never a replacement. A learned MTheory
-has no entities of its own: `query(model, entities, findings, questions, options)` adds them for the call.
+has no entities of its own: `query(model, entities, findings, questions, options)` adds them for the call. A name the
+model already has under another type is a `BAD_ARGUMENTS` error that names both types.
+Where entities may come from: a finding's entities must be instances of the model (the UBF file) or the call's own
+entities; a question's entities may also come from the PowerLoom file (`.plm`). An entity known only to the `.plm` is an
+`UNKNOWN_ENTITY` error in a finding.
 Entity names stay as in the file. Calls are safe to repeat in one JVM (hundreds of queries give identical
 numbers) but run one at a time: PowerLoom is one engine per process. The tests
 ([`HeadlessMebnTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/HeadlessMebnTest.java))

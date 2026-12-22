@@ -58,6 +58,12 @@ plug-ins it finds there (`UnBBayesPluginContextHolder`). So:
 - to install a plug-in, **unzip** its distribution zip into `plugins/`, so that `plugins/<plug-in>/plugin.xml`
   exists. Copying the zip itself into `plugins/` is not enough: in a test with the hello-world example
   the zip was ignored and the unzipped folder worked;
+- UnBBayes also reads a second, per-user folder, **`~/.unbbayes/plugins`** (in your home folder; created the first
+  time UnBBayes starts). Put your own plug-ins there, unzipped the same way. This is the folder to use with the
+  zero-install desktop app, whose own `plugins` folder is read-only. To use another folder, start UnBBayes with
+  `-Dunbbayes.user.plugins=<folder>`;
+- a plug-in in your folder with the **same id** as one that is already installed is not loaded: UnBBayes says so
+  on its error output and keeps the installed one. Remove one of the two;
 - **Plugins > Reload Plugins** loads plug-ins added while UnBBayes is running.
 
 When a plug-in is loaded, its menu items and buttons appear: with the hello-world example unzipped into

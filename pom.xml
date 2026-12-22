@@ -293,6 +293,7 @@
 						<!-- the shared parity corpus (#1321): language-neutral, read in place, not a test resource -->
 						<parity.dir>${project.basedir}/testdata/parity</parity.dir>
 						<parity.root>${project.basedir}</parity.root>
+						<unbbayes.user.plugins>${project.build.directory}/test-user-plugins</unbbayes.user.plugins>
 					</systemPropertyVariables>
 					<properties>
 						<property>

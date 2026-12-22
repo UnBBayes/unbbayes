@@ -86,5 +86,7 @@ jobs:
       # -n auto runs the tests in parallel on the runner's cores (266 tests took about 4 minutes in one process, and a loaded
       # runner came close to the job's 15-minute timeout, #2016); --timeout makes a hung test fail with its own name
       # instead of the whole job being cancelled. No test is left out of this run.
+      # --extra parquet: pyarrow, the optional extra of the RelBench loader (#2425). The Uber TL's ruling: the parquet
+      # tests must really run here, not be skipped, so the job installs the extra.
       - name: Test
-        run: uv run --python "${{ matrix.python }}" --managed-python pytest -n auto --timeout 300
+        run: uv run --python "${{ matrix.python }}" --managed-python --extra parquet pytest -n auto --timeout 300

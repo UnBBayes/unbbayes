@@ -1,0 +1,221 @@
+{
+ "entities": {},
+ "kb": "examples/mebn/StarTrek/KB_Laxmi.plm",
+ "answers": [
+  {
+   "args": [
+    "R0",
+    "T0"
+   ],
+   "node": "SRDistance",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T1"
+   ],
+   "node": "SRDistance",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T0"
+   ],
+   "node": "SRClass",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T1"
+   ],
+   "node": "SRClass",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST0"],
+   "node": "OperatorSpecies",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST1"],
+   "node": "OperatorSpecies",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ST0",
+    "T0"
+   ],
+   "node": "HarmPotential",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ST0",
+    "T1"
+   ],
+   "node": "HarmPotential",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST0"],
+   "node": "CloakMode",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST1"],
+   "node": "CloakMode",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST0"],
+   "node": "StarshipClass",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST1"],
+   "node": "StarshipClass",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ST0",
+    "T0"
+   ],
+   "node": "DistFromOwn",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ST0",
+    "T1"
+   ],
+   "node": "DistFromOwn",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Z0"],
+   "node": "ZoneEShips",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Z1"],
+   "node": "ZoneEShips",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Z0",
+    "T0"
+   ],
+   "node": "ZoneMD",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Z0",
+    "T1"
+   ],
+   "node": "ZoneMD",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Z0"],
+   "node": "ZoneNature",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Z1"],
+   "node": "ZoneNature",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Z0"],
+   "node": "ZoneFShips",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Z1"],
+   "node": "ZoneFShips",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST0"],
+   "node": "StarshipZone",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST1"],
+   "node": "StarshipZone",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST0"],
+   "node": "IsOwnStarship",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST1"],
+   "node": "IsOwnStarship",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["R0"],
+   "node": "Subject",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["R1"],
+   "node": "Subject",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST0"],
+   "node": "ItExists",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST1"],
+   "node": "ItExists",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ST0",
+    "T0"
+   ],
+   "node": "DangerToSelf",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ST0",
+    "T1"
+   ],
+   "node": "DangerToSelf",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ST0",
+    "T0"
+   ],
+   "node": "DangerToOthers",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ST0",
+    "T1"
+   ],
+   "node": "DangerToOthers",
+   "error": "SSBN_FAILED"
+  }
+ ],
+ "model": "examples/mebn/StarTrek/StarTrek_Laxmi.ubf",
+ "id": "StarTrek_Laxmi",
+ "issues": ["#2480"]
+}

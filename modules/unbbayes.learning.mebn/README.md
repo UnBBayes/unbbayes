@@ -29,8 +29,10 @@ before the 0.2.0 line of `mebn-learning`; it is a reactor module with `maven.dep
   (#1759: 24 instances at r = 2, 2^25 cells, in 117 s; the engine did not fail). **2^20 cells is the exporter's own guard** (`CELL_LIMIT_BITS`,
   and `MAX_CELLS` in the round trip), a policy fixed before any run (the research lead's ruling, R3), not a limit of the engine. An earlier
   version of this page said UnBBayes cannot build such a table ("`ArrayIndexOutOfBounds`" above 2^20 cells): that was wrong as written; I
-  did not observe it at that size, and the #1759 runs built 2^25. `Main` still turns an `ArrayIndexOutOfBounds`, `NegativeArraySize` or `OutOfMemory`
-  error of a query into `built: false`, as a safety net for tables beyond what an array can hold; that path is untested. The report says, per family,
+  did not observe it at that size, and the #1759 runs built 2^25. `Main` turns an `OutOfMemory`, `NegativeArraySize` or `ArrayIndexOutOfBounds`
+  error of a query, and the core's `TableTooLargeException` for a table above 2^31 cells (#2244), into `built: false`. Which of them a network
+  too large to build gives depends on the heap: with a small one (CI's runners) an earlier table runs out of memory; with a large one (a 32 GB
+  default heap) it fits and a later table passes 2^31 cells (#2471, tested by `MainTest`). The report says, per family,
   the table size on the training data's largest count, and a theory `counts` only when every table is within the guard there. On generated data with
   fan-in 3 and 6 root entities some entities already need 2^22 to 2^74 cells.
   A round-trip query over the guard is listed (node, c, cells) and is neither a match nor an export failure. In `world-big` 3 of 252 queries are over
@@ -57,7 +59,22 @@ are in `python/mebn-learning/docs/export-mtheory.md`. The module stays on the pu
 with `--aggregators VALUE,ANY` so every family is exact), loads the data as findings and queries a sample of entities through a real SSBN
 against the learner's own row (tolerance 1e-4; measured worst difference below 1e-7). `GatedFamilyPosteriorTest` does the same for the two gate routes. `MainTest` runs the command line (exit codes, streams, posteriors through the files).
 
-## The editor opens an exported theory
+## The editor opens the exported theories
 
-`docs/editor-world-e.png`: world-e exported, saved as UBF, loaded and opened in the MEBN editor (the MTheory tree shows the MFrags). Painted with `printAll`
-by `RoundTripTest` when run with `-DargLine=-Dmebn.screenshots=<dir>`; never a screen capture.
+`RoundTripTest.theFiveWorldsOpenInTheMebnEditor` exports each of the five round-trip worlds (above), saves it as UBF, loads it back and opens it in the
+MEBN editor of this UnBBayes. `everyScriptOfTheFiveWorldsCompilesAfterSaveAndLoad` compiles every LPD script of the five, after the save and load.
+The editor test also checks that the editor opened the theory that was exported: the same MFrags by name, each with the same number of
+resident, input and context nodes and ordinary variables, at the same positions (#2485). It needs a display, so it is skipped where Java runs
+headless, as in CI's modules shard. It was last run with a display on macOS on 22 December 2026 (#2485): all 9 `RoundTripTest` tests passed, none
+skipped.
+
+**Layout.** The exporter gives every node of an MFrag its own position (#2485): one row per kind of node, from the top, context nodes, ordinary
+variables (drawn as their `isA` context), input nodes and resident nodes, one column apart, in the order they were added. Before, every node sat at
+(0, 0). `noTwoNodesOfAnMFragShareAPositionAndTheUbfKeepsThem` checks it on the five worlds and that the UBF keeps the positions; it is headless, so
+CI runs it. A position is only drawing: no answer of the engine depends on it. The layout is made once, by `export`: a node added to an
+MFrag afterwards (in the editor, or by code) stays at (0, 0) until it is moved, and `save` does not lay it out.
+
+`docs/editor-world-a.png` to `docs/editor-world-e.png` show the editor after each world was opened, with the MTheory tree and the graph of the
+world's largest MFrag. They are painted with `printAll` by that test when it runs with `-DargLine=-Dmebn.screenshots=<dir>`, never a screen
+capture. The editor draws every node as a card of fixed width, so a long name or formula is cut off with "..." (for example `( oT1 = f...`
+for a context node, `A11(o...` for a resident node); the MTheory tree beside the graph gives the full names.

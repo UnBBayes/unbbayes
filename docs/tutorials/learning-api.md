@@ -457,6 +457,13 @@ the parameter: `{ "Scoring", "Tabu", "BIC", "tabu=10, maxNoImprovement=10" }` or
 gives the same networks as before, with each node's parents in the same order. On 2,000 cases sampled from the Alarm network, tabu search with BIC ends at -20,544 against
 hill climbing's -20,688, and its network is 27 arc changes from Alarm's instead of 42.
 
+Since 1.16.0 ([#883](https://github.com/UnBBayes/unbbayes/issues/883)) hill climbing, tabu search and GES
+replace the best move found so far only by one that beats it by more than 1e-9. Scores that are equal in exact
+arithmetic, such as BDeu's for two equivalent networks, can differ in the last bits of a `double`; the fixed
+order now decides between such moves, not the noise, so the result is the same on every platform. On data with
+such near-ties the networks can differ from 1.15.0's: on 5,000 cases sampled from Asia, hill climbing's
+structural Hamming distance to the true network went from 2 to 1 with BDeu, and from 9 to 1 with MDL.
+
 ## PC-stable without the toolkit
 
 The PC-stable learner (`unbbayes.learning.constraint`) also works on a plain matrix of state indexes, and
@@ -476,6 +483,20 @@ freedom adjusted for empty cells; `pc.getSepset("A", "E")` gives the set that se
 On wide or sparse data, bound the cost: `pc.setMinRowsPerDegreeOfFreedom(5)` treats a test with fewer than
 5 rows per degree of freedom as "not enough data" (independence), as the learning dialog does, and
 `pc.setMaxConditioningSize(3)` stops at conditioning sets of 3 variables. `PCStable` sets neither by default.
+
+If you score the same data too, build the test from the `DiscreteData` of the scores
+([#888](https://github.com/UnBBayes/unbbayes/issues/888), since 1.16.0), so tests and scores count the same rows
+with the same weights:
+
+```java
+DiscreteData data = new DiscreteData(names, arities, rows, weights);  // weights: row counts, or null
+ContingencyTest test = ContingencyTest.fromData(data, ContingencyTest.Statistic.G_SQUARED);
+```
+
+`DiscreteData` has already left out the rows with a missing value (`data.getRows()`, `data.getWeights()`), so
+every test counts the same complete rows as every score; a test built from the plain matrix instead skips only
+the rows missing one of the variables it tests. MMHC builds its tests and its score this way from one
+`DiscreteData`. The p-values of both statistics come from commons-math3's chi-squared distribution.
 
 ## GES: search over equivalence classes
 

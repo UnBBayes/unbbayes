@@ -1,0 +1,231 @@
+{
+  "name": "rel-stack",
+  "about": "Column kinds for the H5 loader (issue #2425), written from the documentation cited in 'doc' and the manifest, never from data values. Keys and time columns come from manifest.yaml. Columns not listed are classified by the plan's rules (section 2.3).",
+  "source": {
+    "repository": "stanford-star/relbench-v1",
+    "revision": "21d7284df2a9621c71f21bc4a1a30b7e8effb8dd",
+    "licence": "CC BY-SA 4.0 (posts before 2018: 2.5 or 3.0; plan 2.3)",
+    "files": {
+      "db/badges.parquet": "14d75037870632795cda368fd6516adb1e0fa24fcbdad8e21011f8f81d0c8bb6",
+      "db/comments.parquet": "a31d0e7faf17298f3eddab6a13463be05ac60a0bc1cdbc84cafc45bdcbf80f94",
+      "db/postHistory.parquet": "ceb2680328d30b2e5ce57572dcc659446556450481fadab4e6384a35979ec8ec",
+      "db/postLinks.parquet": "a3b6f7fcd52115004bed2e077a842e3e625c19cec838daed77941990195ce40d",
+      "db/posts.parquet": "a49e3c5e55e45212230c6ad290bb352930e9a4dc4a3a9882b36121a0566fbd3b",
+      "db/users.parquet": "6326edcecdc02f0364114a12d8ea602b01e9b23798f3a71ca6d884030712e96f",
+      "db/votes.parquet": "f2f90de004bfc41f187e8c43dab472e227480914261acf63af7d4c57e06f8e99",
+      "manifest.yaml": "154ff5950daf9a283ead0654abf24f6e72bd705cce1aeea7b7647f25613772e8"
+    }
+  },
+  "tables": {
+    "badges": {
+      "columns": {
+        "Class": "categorical",
+        "Name": "categorical",
+        "TagBased": "categorical",
+        "Date": "date"
+      }
+    },
+    "comments": {
+      "columns": {
+        "ContentLicense": "drop",
+        "UserDisplayName": "id",
+        "Text": "text",
+        "CreationDate": "date"
+      }
+    },
+    "postHistory": {
+      "columns": {
+        "PostHistoryTypeId": "categorical",
+        "UserDisplayName": "id",
+        "ContentLicense": "drop",
+        "RevisionGUID": "id",
+        "Text": "text",
+        "Comment": "text",
+        "CreationDate": "date"
+      }
+    },
+    "postLinks": {
+      "columns": {
+        "LinkTypeId": "categorical",
+        "CreationDate": "date"
+      }
+    },
+    "posts": {
+      "columns": {
+        "PostTypeId": "categorical",
+        "OwnerDisplayName": "id",
+        "Title": "text",
+        "Tags": "text",
+        "ContentLicense": "drop",
+        "Body": "text",
+        "CreationDate": "date"
+      }
+    },
+    "users": {
+      "columns": {
+        "AccountId": "id",
+        "DisplayName": "id",
+        "Location": "text",
+        "WebsiteUrl": "id",
+        "AboutMe": "text",
+        "CreationDate": "date"
+      }
+    },
+    "votes": {
+      "columns": {
+        "VoteTypeId": "categorical",
+        "CreationDate": "date"
+      }
+    }
+  },
+  "doc": {
+    "badges.Class": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "Class: 1 = Gold 2 = Silver 3 = Bronze"
+    },
+    "badges.Date": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "Date: e.g. 2008-09-15T08:55:03.923",
+      "note": "the manifest's time column"
+    },
+    "badges.Name": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "Name: Name of the badge",
+      "note": "the badge awarded; many users share one badge"
+    },
+    "badges.TagBased": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "TagBased = True if badge is for a tag, otherwise it is a named badge"
+    },
+    "comments.ContentLicense": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "ContentLicense: one of three Creative Commons versions",
+      "note": "a licence string, not an attribute of the comment"
+    },
+    "comments.CreationDate": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "CreationDate",
+      "note": "the manifest's time column"
+    },
+    "comments.Text": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "Text: Comment body"
+    },
+    "comments.UserDisplayName": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "UserDisplayName",
+      "note": "listed by name only; a person's display name"
+    },
+    "postHistory.Comment": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "Comment: comment made by the user who edited a post",
+      "note": "for some types a close reason or notice id: mixed, so not used"
+    },
+    "postHistory.ContentLicense": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "ContentLicense: one of three Creative Commons versions",
+      "note": "a licence string"
+    },
+    "postHistory.CreationDate": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "CreationDate: e.g. 2009-03-05T22:28:34.823",
+      "note": "the manifest's time column"
+    },
+    "postHistory.PostHistoryTypeId": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "PostHistoryTypeId: listed in the PostHistoryTypes table"
+    },
+    "postHistory.RevisionGUID": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "RevisionGUID: groups history rows of one action"
+    },
+    "postHistory.Text": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "Text: A raw version of the new value for a given revision"
+    },
+    "postHistory.UserDisplayName": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "UserDisplayName: populated if a user has been removed",
+      "note": "a person's display name"
+    },
+    "postLinks.CreationDate": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "CreationDate: when the link was created",
+      "note": "the manifest's time column"
+    },
+    "postLinks.LinkTypeId": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "LinkTypeId: 1 = Linked, 3 = Duplicate"
+    },
+    "posts.Body": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "Body: as rendered HTML"
+    },
+    "posts.ContentLicense": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "ContentLicense: one of three Creative Commons versions",
+      "note": "a licence string"
+    },
+    "posts.CreationDate": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "CreationDate",
+      "note": "the manifest's time column"
+    },
+    "posts.OwnerDisplayName": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "OwnerDisplayName",
+      "note": "a person's display name"
+    },
+    "posts.PostTypeId": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "PostTypeId: 1 = Question, 2 = Answer, ..."
+    },
+    "posts.Tags": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "Tags: question tags",
+      "note": "a list of tags in one string, not one category"
+    },
+    "posts.Title": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "Title: question title"
+    },
+    "users.AboutMe": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "AboutMe",
+      "note": "listed by name only; free profile text"
+    },
+    "users.AccountId": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "AccountId: User's Stack Exchange Network profile ID"
+    },
+    "users.CreationDate": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "CreationDate",
+      "note": "the manifest's time column"
+    },
+    "users.DisplayName": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "DisplayName",
+      "note": "listed by name only; a person's display name"
+    },
+    "users.Location": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "Location",
+      "note": "listed by name only; a free-form profile string"
+    },
+    "users.WebsiteUrl": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "WebsiteUrl",
+      "note": "listed by name only; a URL names one site"
+    },
+    "votes.CreationDate": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "CreationDate: date only, time purposefully removed",
+      "note": "the manifest's time column"
+    },
+    "votes.VoteTypeId": {
+      "source": "https://web.archive.org/web/2024/https://meta.stackexchange.com/questions/2677/database-schema-documentation-for-the-public-data-dump-and-sede",
+      "line": "VoteTypeId: listed in the VoteTypes table"
+    }
+  }
+}

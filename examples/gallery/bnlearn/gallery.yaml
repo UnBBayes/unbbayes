@@ -7,7 +7,7 @@ models:
     title: "CHILD"
     file: "child.net"
     provenance_file: "child.net.provenance.json"
-    sha256: "6432bb13b5abf4095b48905f1557f3bfb1462bdee302ff277ea702e8dc7a8d2f"
+    sha256: "73575a195da2c01787e229ffc312c17eec0ca37c9d6f045073bd2a23a31a1406"
     nodes: 20
     arcs: 25
     citation: "D. J. Spiegelhalter, R. G. Cowell. Learning in probabilistic expert systems. Bayesian Statistics 4, Clarendon Press, 1992."
@@ -19,7 +19,7 @@ models:
       repository: "bnlearn Bayesian network repository"
       url: "https://www.bnlearn.com/bnrepository/child/child.net.gz"
       sha256: "4697e600b0099bef5f2e554052c15ed2d1e289300f31e54cfad162d556a095ea"
-      retrieved: "2026-12-14"
+      retrieved: "2026-12-22"
     attribution:
       file: "https://www.bnlearn.com/bnrepository/child/child.net.gz"
       repository: "https://www.bnlearn.com/bnrepository/"
@@ -35,7 +35,7 @@ models:
     title: "Hailfinder"
     file: "hailfinder.net"
     provenance_file: "hailfinder.net.provenance.json"
-    sha256: "0e698c848ff9eed7c1e76a3ba9059508595e2feb9933c51b111676786fbdd076"
+    sha256: "c4ebbee6558f8f753ff11c24f19bbac34a0bbd7f37e07b00d766a94d5f32c686"
     nodes: 56
     arcs: 66
     citation: "B. Abramson, J. Brown, W. Edwards, A. Murphy, R. L. Winkler. Hailfinder: a Bayesian system for forecasting severe weather. Int. J. Forecasting 12(1), 1996."
@@ -47,7 +47,7 @@ models:
       repository: "bnlearn Bayesian network repository"
       url: "https://www.bnlearn.com/bnrepository/hailfinder/hailfinder.net.gz"
       sha256: "59d8b0a70b2f2d69e4ab1a427988fd4e838e1d705c35cd4d444cbffaad27cff7"
-      retrieved: "2026-12-14"
+      retrieved: "2026-12-22"
     attribution:
       file: "https://www.bnlearn.com/bnrepository/hailfinder/hailfinder.net.gz"
       repository: "https://www.bnlearn.com/bnrepository/"
@@ -65,7 +65,7 @@ models:
     title: "Insurance"
     file: "insurance.net"
     provenance_file: "insurance.net.provenance.json"
-    sha256: "8be11601be061e621dd5f31c3dbc833768a954932cbd746ee9c197d13445da9a"
+    sha256: "218529b2a7fdc6890f956595d26254e197c37dc7c33273db3d12b3d8e97eb13c"
     nodes: 27
     arcs: 52
     citation: "J. Binder, D. Koller, S. Russell, K. Kanazawa. Adaptive probabilistic networks with hidden variables. Machine Learning 29, 1997."
@@ -77,7 +77,7 @@ models:
       repository: "bnlearn Bayesian network repository"
       url: "https://www.bnlearn.com/bnrepository/insurance/insurance.net.gz"
       sha256: "f2904bc5db503397e99d64b46f2935a6a817c377ccd4b9d4946272a132f50c73"
-      retrieved: "2026-12-14"
+      retrieved: "2026-12-22"
     attribution:
       file: "https://www.bnlearn.com/bnrepository/insurance/insurance.net.gz"
       repository: "https://www.bnlearn.com/bnrepository/"
@@ -95,7 +95,7 @@ models:
     title: "Sachs protein signalling"
     file: "sachs.net"
     provenance_file: "sachs.net.provenance.json"
-    sha256: "b9cf8571f487ff5f6f3e223ab37100c4b439e9b550726667e0b14db732031c29"
+    sha256: "96c3e9cb586879dafa552a4ce17cc47751ef8ffc1b7283b590999c40badc9fa7"
     nodes: 11
     arcs: 17
     citation: "K. Sachs, O. Perez, D. Pe'er, D. A. Lauffenburger, G. P. Nolan. Causal protein-signaling networks derived from multiparameter single-cell data. Science 308, 2005."
@@ -107,7 +107,7 @@ models:
       repository: "bnlearn Bayesian network repository"
       url: "https://www.bnlearn.com/bnrepository/sachs/sachs.net.gz"
       sha256: "3aa4b51d4ac5dc402a0ae4a5bc081136305dc68d93c522334f6abe5ececb2f1d"
-      retrieved: "2026-12-14"
+      retrieved: "2026-12-22"
     attribution:
       file: "https://www.bnlearn.com/bnrepository/sachs/sachs.net.gz"
       repository: "https://www.bnlearn.com/bnrepository/"
@@ -123,7 +123,7 @@ models:
     title: "Win95pts (printer troubleshooting)"
     file: "win95pts.net"
     provenance_file: "win95pts.net.provenance.json"
-    sha256: "27a1645d9a1a1b14fa19a70eda446b75d154009c522c598e9cc6aa30fc19a107"
+    sha256: "fcaf1383d06cbb9dd8845e310d8a881c50382786a989293577c829ab80ffe3ae"
     nodes: 76
     arcs: 112
     citation: "An expert system for printer troubleshooting in Windows 95 (Microsoft Research), contributed by J. Breese to the HUJI Bayesian network repository."
@@ -135,7 +135,7 @@ models:
       repository: "bnlearn Bayesian network repository"
       url: "https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz"
       sha256: "c28f838774615a28a8f814343d6559aa4546b6d3e4797abe08fd077317841604"
-      retrieved: "2026-12-14"
+      retrieved: "2026-12-22"
     attribution:
       file: "https://www.bnlearn.com/bnrepository/win95pts/win95pts.net.gz"
       repository: "https://www.bnlearn.com/bnrepository/"

@@ -1,0 +1,290 @@
+{
+ "entities": {},
+ "kb": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Simple_HP_ST1_T1.plm",
+ "answers": [
+  {
+   "args": ["R0"],
+   "node": "Subject",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["R1"],
+   "node": "Subject",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ST0",
+    "T0"
+   ],
+   "node": "DangerToOthers",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ST0",
+    "T1"
+   ],
+   "node": "DangerToOthers",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ST0",
+    "T0"
+   ],
+   "node": "DangerToSelf",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ST0",
+    "T1"
+   ],
+   "node": "DangerToSelf",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T0"
+   ],
+   "node": "SRDistance",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T1"
+   ],
+   "node": "SRDistance",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T0"
+   ],
+   "node": "SRClass",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T1"
+   ],
+   "node": "SRClass",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T0"
+   ],
+   "node": "SRDistance_1",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T1"
+   ],
+   "node": "SRDistance_1",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T0"
+   ],
+   "node": "SRDistance_2",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T1"
+   ],
+   "node": "SRDistance_2",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T0"
+   ],
+   "node": "SRDistance_3",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T1"
+   ],
+   "node": "SRDistance_3",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T0"
+   ],
+   "node": "SRDistance_4",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T1"
+   ],
+   "node": "SRDistance_4",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T0"
+   ],
+   "node": "SRDistance_5",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T1"
+   ],
+   "node": "SRDistance_5",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T0"
+   ],
+   "node": "SRDistance_6",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T1"
+   ],
+   "node": "SRDistance_6",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T0"
+   ],
+   "node": "SRDistance_7",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T1"
+   ],
+   "node": "SRDistance_7",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T0"
+   ],
+   "node": "SRDistance_8",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "R0",
+    "T1"
+   ],
+   "node": "SRDistance_8",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST0"],
+   "node": "ItExists",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST1"],
+   "node": "ItExists",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST0"],
+   "node": "IsOwnStarship",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST1"],
+   "node": "IsOwnStarship",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST0"],
+   "node": "StarshipZone",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST1"],
+   "node": "StarshipZone",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Z0"],
+   "node": "ZoneEShips",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Z0",
+    "T0"
+   ],
+   "node": "ZoneMD",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Z0",
+    "T1"
+   ],
+   "node": "ZoneMD",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Z0"],
+   "node": "ZoneNature",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Z0"],
+   "node": "ZoneFShips",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST0"],
+   "node": "OperatorSpecies",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ST1"],
+   "node": "OperatorSpecies",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ST0",
+    "T0"
+   ],
+   "node": "HarmPotential",
+   "error": "SSBN_FAILED"
+  }
+ ],
+ "model": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf",
+ "id": "module-StarTrek_Simple_TwoSTs-HP_ST1_T1",
+ "issues": ["#2480"]
+}
