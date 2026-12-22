@@ -5,15 +5,15 @@ import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.ResourceBundle;
 
 import javax.swing.AbstractButton;
 import javax.swing.JToolBar;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -40,6 +40,8 @@ public class MainToolbarAccessibleNamesTest {
 
 	@Before
 	public void openMainWindow() throws Throwable {
+		// the main window is a real JFrame: the headless CI job has no display (the bundle test is in MainToolbarTextsTest)
+		Assume.assumeFalse(GraphicsEnvironment.isHeadless());
 		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
 			public void run() {
 				frame = new MainController().getScreen();
@@ -111,17 +113,5 @@ public class MainToolbarAccessibleNamesTest {
 		assertEquals(tip, split.getAccessibleContext().getAccessibleName());
 		assertEquals(tip, split.getMainButton().getAccessibleContext().getAccessibleName());
 		assertEquals(tip, split.getDropDownButton().getAccessibleContext().getAccessibleName());
-	}
-
-	/** The two tooltips exist in English and in Portuguese, so the names do. */
-	@Test
-	public void theSplitButtonTextsAreInBothLanguages() {
-		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt") }) {
-			ResourceBundle texts = ResourceBundle.getBundle("unbbayes.gui.resources.GuiResources", locale);
-			assertTrue(locale + " pluginMenu", !texts.getString("pluginMenu").trim().isEmpty());
-			assertTrue(locale + " toolsMenu", !texts.getString("toolsMenu").trim().isEmpty());
-		}
-		assertEquals("Ferramentas", ResourceBundle.getBundle("unbbayes.gui.resources.GuiResources",
-				new Locale("pt")).getString("toolsMenu"));
 	}
 }
