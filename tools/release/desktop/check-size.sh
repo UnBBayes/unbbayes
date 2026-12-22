@@ -14,7 +14,9 @@
 # print. MAX_BYTES overrides it (the tests use a small one).
 #
 # Called from desktop-packages.yml (#1783), in the package job right after the app is built, on all four
-# runners. It needs only sh, wc, awk, sort and unzip, so it runs in Git Bash on Windows too (no stat -c).
+# runners. The size needs only sh and wc -c, so it runs in Git Bash on Windows too (no stat -c). The part
+# split lists the zip with unzip, or 7z where there is no unzip (the Windows images, #1279), and is skipped
+# with a note if there is neither.
 #
 # Exit status: 0 all archives within the limit; 1 one or more over it; 2 a usage error or a missing archive.
 set -eu
@@ -32,21 +34,52 @@ mib() {
 	awk -v b="$1" 'BEGIN { printf "%.1f", b / 1048576 }'
 }
 
-# Prints "<compressed bytes> <part>" lines for the zip $1, one per part, largest first. The part of an entry
-# comes from its path in the app image, which differs per platform:
+# Prints the tool that lists zip entries here: unzip (Linux and macOS images) or 7z (the Windows images,
+# whose Git Bash has no unzip, #1279), or nothing if there is neither. Only the part split needs it: the size
+# check itself does not.
+lister() {
+	if command -v unzip >/dev/null 2>&1; then
+		echo unzip
+	elif command -v 7z >/dev/null 2>&1; then
+		echo 7z
+	fi
+}
+
+# Prints "<compressed bytes>\t<path>" for each entry of the zip $1, with the tool $2 (from lister).
+#   unzip -v: length, method, compressed size, ratio, date, time, CRC, name per entry; an entry line is one
+#       with a number first and a ratio (NN%) fourth, which skips the header and the totals line.
+#   7z l -slt: a block of "Key = value" lines per entry after the "----------" line; "Path" starts a block
+#       and "Packed Size" is the compressed size (empty for a folder).
+entries() {
+	case "$2" in
+	unzip)
+		unzip -v "$1" | awk '
+			$1 ~ /^[0-9]+$/ && $4 ~ /%$/ && NF >= 8 {
+				name = $8
+				for (i = 9; i <= NF; i++) name = name " " $i
+				printf "%s\t%s\n", $3, name
+			}'
+		;;
+	7z)
+		7z l -slt "$1" | tr -d '\r' | awk '
+			/^----------$/ { on = 1; next }
+			on && /^Path = / { path = substr($0, 8) }
+			on && /^Packed Size = [0-9]+$/ { printf "%s\t%s\n", substr($0, 15), path }'
+		;;
+	esac
+}
+
+# Reads entries lines and prints "<compressed bytes> <part>", one per part, largest first. The part of an
+# entry comes from its path in the app image, which differs per platform:
 #   macOS    <top>/UnBBayes.app/Contents/{runtime,app/...}
 #   Linux    <top>/UnBBayes/lib/{runtime,app/...}
 #   Windows  <top>/UnBBayes/{runtime,app/...}
-# so a path segment decides it: "runtime" anywhere, or the folder right after "app".
-# `unzip -v` lists each entry as: length, method, compressed size, ratio, date, time, CRC, name; an entry
-# line is one with a number first and a ratio (NN%) fourth, which skips the header and the totals line.
+# so a path segment decides it: "runtime" anywhere before "app", or the folder right after "app".
+# 7z on Windows may print paths with backslashes, so both separators split a path.
 parts() {
-	unzip -v "$1" | awk '
-		$1 ~ /^[0-9]+$/ && $4 ~ /%$/ && NF >= 8 {
-			size = $3
-			name = $8
-			for (i = 9; i <= NF; i++) name = name " " $i
-			n = split(name, seg, "/")
+	awk -F '\t' '
+		{
+			n = split($2, seg, /[\/\\]/)
 			part = "other (launcher, README, LICENSE)"
 			for (i = 1; i <= n; i++) {
 				if (seg[i] == "runtime") { part = "Java runtime"; break }
@@ -58,21 +91,19 @@ parts() {
 					break
 				}
 			}
-			total[part] += size
+			total[part] += $1
 		}
 		END { for (p in total) print total[p], p }
 	' | sort -rn
 }
 
-# Prints "<compressed bytes> <plug-in folder>" for the five largest plug-ins of the zip $1.
+# Reads entries lines and prints "<compressed bytes> <plug-in folder>" for the five largest plug-ins.
 plugins() {
-	unzip -v "$1" | awk '
-		$1 ~ /^[0-9]+$/ && $4 ~ /%$/ && NF >= 8 {
-			name = $8
-			for (i = 9; i <= NF; i++) name = name " " $i
-			n = split(name, seg, "/")
+	awk -F '\t' '
+		{
+			n = split($2, seg, /[\/\\]/)
 			for (i = 1; i < n - 1; i++)
-				if (seg[i] == "app" && seg[i + 1] == "plugins") { total[seg[i + 2]] += $3; break }
+				if (seg[i] == "app" && seg[i + 1] == "plugins") { total[seg[i + 2]] += $1; break }
 		}
 		END { for (p in total) print total[p], p }
 	' | sort -rn | head -n 5
@@ -96,11 +127,17 @@ for f in "$@"; do
 	echo "$(basename "$f"): $(mib "$bytes") MiB ($bytes bytes), $verdict"
 	case "$f" in
 	*.zip)
+		tool=$(lister)
+		if [ -z "$tool" ]; then
+			echo "  parts: not shown (neither unzip nor 7z found); the size check above still holds"
+			continue
+		fi
+		list=$(entries "$f" "$tool")
 		echo "  parts, compressed, largest first:"
-		parts "$f" | while read -r size part; do
+		printf '%s\n' "$list" | parts | while read -r size part; do
 			printf '    %8s MiB  %s\n' "$(mib "$size")" "$part"
 		done
-		top=$(plugins "$f")
+		top=$(printf '%s\n' "$list" | plugins)
 		if [ -n "$top" ]; then
 			echo "  largest plug-ins:"
 			echo "$top" | while read -r size name; do
