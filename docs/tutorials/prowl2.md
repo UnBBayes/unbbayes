@@ -306,16 +306,21 @@ UnBBayes asks which reader to use, choose **UnBBayes File with PR-OWL 2 and stru
 
 The MEBN editor opens with the MTheory tree. Double-click **Rigging_MF**: its resident node **Collusion(l)** is a
 noisy-or of three causes, an active cartel in the lot's market, a buyer that steers awards and two tenderers that
-are related, which are the input nodes of the MFrag. The model's description (select the MTheory) lists the
-hidden variables and the numbers' source.
+are related; they are the input nodes of the MFrag. The model's description (select the MTheory) lists the hidden
+variables and where the numbers come from.
 
-**What you cannot do in the editor yet.** The file holds the model, not a situation: it has no individuals (no
-market, lot or organisation), so a query such as Collusion(L1) has nothing to ask about, and the nodes of each MFrag
-have no stored positions (they start in one corner: drag them apart). The query is run by a test instead:
+![The MEBN editor with Rigging_MF selected in the MTheory tree and the MFrag open; the file stores no node positions, so its nodes sit in the top left corner of the canvas](../assets/tutorials/prowl2-procurement/light/02-collusion.png#only-light)
+![The MEBN editor with Rigging_MF selected in the MTheory tree and the MFrag open; the file stores no node positions, so its nodes sit in the top left corner of the canvas](../assets/tutorials/prowl2-procurement/dark/02-collusion.png#only-dark)
+
+**The file ships the model without a scene.** It has no individuals (no market, lot or organisation), so a query
+such as Collusion(L1) has nothing to ask about in the editor, and the nodes of each MFrag have no stored positions
+(they start in one corner, as above: drag them apart). The query is run by a test instead:
 [`ProcurementRedFlagsTest`](../../modules/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/java/unbbayes/prs/mebn/prowl2/procurement/ProcurementRedFlagsTest.java)
-adds a small scene (one market, one lot, two tenderers and the person who controls both), queries `CartelActive`
-and `Collusion`, and checks the answers against a hand calculation to four decimals. A scene to open in the
-editor is a follow-up.
+adds a small scene (market M1, lot L1 of period Q3, two tenderers O1 and O2 and the person H1 who may control both),
+asks the same kind of query and checks the answer against a hand calculation to four decimals: the probability of
+**CartelActive(M1, Q3)** is **0.1592** and that of **Collusion(L1)** is **0.1702**, the noisy-or of the cartel, the
+steering buyer and the related tenderers. A scene to open in the editor, and stored node positions, are a later
+feature.
 
 ## Known issues
 

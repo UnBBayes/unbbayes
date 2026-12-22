@@ -294,16 +294,21 @@ UnBBayes perguntar qual leitor usar, escolha **UnBBayes File with PR-OWL 2 and s
 
 O editor MEBN abre com a árvore da MTheory. Clique duas vezes em **Rigging_MF**: o nó residente **Collusion(l)** é
 um noisy-or de três causas, um cartel ativo no mercado do lote, um comprador que direciona adjudicações e duas
-licitantes relacionadas, que são os nós de entrada da MFrag. A descrição do modelo (selecione a MTheory) lista as
+licitantes relacionadas; são os nós de entrada da MFrag. A descrição do modelo (selecione a MTheory) lista as
 variáveis ocultas e a origem dos números.
 
-**O que ainda não dá para fazer no editor.** O arquivo tem o modelo, não uma situação: não tem indivíduos (nenhum
-mercado, lote ou organização), então uma consulta como Collusion(L1) não tem sobre o que perguntar, e os nós de cada
-MFrag não têm posição gravada (começam num canto: arraste-os). A consulta é feita por um teste:
+![O editor MEBN com Rigging_MF selecionada na árvore da MTheory e a MFrag aberta; o arquivo não guarda posições dos nós, então eles ficam no canto superior esquerdo da área de desenho](../assets/tutorials/prowl2-procurement/light/02-collusion.png#only-light)
+![O editor MEBN com Rigging_MF selecionada na árvore da MTheory e a MFrag aberta; o arquivo não guarda posições dos nós, então eles ficam no canto superior esquerdo da área de desenho](../assets/tutorials/prowl2-procurement/dark/02-collusion.png#only-dark)
+
+**O arquivo traz o modelo sem uma cena.** Não tem indivíduos (nenhum mercado, lote ou organização), então uma
+consulta como Collusion(L1) não tem sobre o que perguntar no editor, e os nós de cada MFrag não têm posição gravada
+(começam num canto, como acima: arraste-os). A consulta é feita por um teste:
 [`ProcurementRedFlagsTest`](../../modules/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/java/unbbayes/prs/mebn/prowl2/procurement/ProcurementRedFlagsTest.java)
-acrescenta uma cena pequena (um mercado, um lote, duas licitantes e a pessoa que controla as duas), consulta
-`CartelActive` e `Collusion` e confere as respostas com um cálculo à mão, com quatro casas decimais. Uma cena para
-abrir no editor fica como próximo passo.
+acrescenta uma cena pequena (mercado M1, lote L1 do período Q3, duas licitantes O1 e O2 e a pessoa H1, que pode
+controlar as duas), faz o mesmo tipo de consulta e confere a resposta com um cálculo à mão, com quatro casas
+decimais: a probabilidade de **CartelActive(M1, Q3)** é **0,1592** e a de **Collusion(L1)** é **0,1702**, o
+noisy-or do cartel, do comprador que direciona e das licitantes relacionadas. Uma cena para abrir no editor, e
+posições gravadas dos nós, ficam para uma versão futura.
 
 ## Problemas conhecidos
 
