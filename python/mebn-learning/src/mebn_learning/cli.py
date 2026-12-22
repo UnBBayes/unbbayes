@@ -10,6 +10,7 @@ from pathlib import Path
 from . import __version__, confirm, mtheory
 from . import bootstrap as bs
 from .configs import MECHANISMS, PRESET_NAMES, preset
+from .core import PRIOR_BDEU1, PRIORS
 from .dataio import read_dataset
 from .datasets import describe
 from .generate import generate_to_folder
@@ -147,8 +148,8 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     l.add_argument(
         "--prior",
-        choices=["BDeu1", "CELL1"],
-        default="BDeu1",
+        choices=list(PRIORS),
+        default=PRIOR_BDEU1,
         help="the prior over table cells, in every family's score and fitted table: BDeu1 (default; BDeu with "
         "equivalent sample size 1) or CELL1 (one imaginary case per cell; evaluation plan 1.7, section 3.1)",
     )
