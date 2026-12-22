@@ -238,7 +238,8 @@ spec, so the model doesn't need dozens of `add_node`, `add_edge` and `set_cpt` c
   each row divided by its sum instead.
 - Some things are reported rather than refused, so the model knows what to fix:
   - `refusedArcs`: arcs that would make a cycle. The child's table is left at its default.
-  - `defaultTables`: nodes without a `cpt`. Their tables stay uniform.
+  - `defaultTables`: the names of nodes without a `cpt` (or whose table could not be matched to its parents); their
+    tables stay uniform. `defaultTableReasons` says why, per node.
   - `defaultRows`: tables where some rows were left out. Those rows are uniform, and they are
     listed.
 - The result ends with a `check_network` report on the new network (`check`).

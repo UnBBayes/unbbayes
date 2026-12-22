@@ -30,7 +30,9 @@ amendment concerns B1 only and changes nothing that H1 to H10 use.
 When version 1.4 was written, development runs of H9 had been seen (#2053, #2068, #2076) and no confirmatory data
 of H9 existed. Confirmatory data of H1, H2 and H6 existed; the amendment concerns H9 only. On the development run of
 `G-main/200`, 1 query of 1000 did not fit (h9-12 case-00 q3, largest clique 1,162,261,467 cells), and a query of
-387,420,489 cells peaked at 19.33 GB of resident memory, one process per query. These are development figures, not
+387,420,489 cells peaked at 19.33 GB of resident memory, one process per query [these two figures are unverified
+and not relied on: they don't come from the committed development cases, and their generation can't be identified;
+entry 48]. These are development figures, not
 L: L is the largest number of cells such that every development query at or under it stayed under 20.00 GB of peak
 physical footprint (reading R27) in the frozen harness's measurement, rounded down to two significant figures, and
 it is written in the run freeze.
@@ -640,8 +642,531 @@ and R15 and R16 in
       peak footprint, the peak RSS and the time. The rule is judged on the footprint.
     - A query that doesn't fit, or that `heavyrun` stops at 20 GB, is treated by R23. In the
       development run on `G-main/200` that was one query of 1000 (h9-12 case-00 q3, largest clique
-      1,162,261,467 cells).
+      1,162,261,467 cells) [unverified and not relied on: not from the committed development cases, where that
+      query has 6 cells; entry 48].
     - R23 makes H9 inconclusive if one registered query can't be built. So a size guard on the
       drawing of queries (a largest clique of at most a fixed number of cells, set from development
       measurements) is to be proposed as an amendment of H9's case rule. That needs Rommel's
       agreement, before the run. Until it's agreed, this reading doesn't narrow H9.
+35. **R28 (reading): H9's `ANY` aggregations exported as counts.** Ruled on 16 December 2026 at 07:08 UTC on
+    issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7762340388). Only development
+    runs had been seen. No confirmatory H9 data existed.
+    - **The construct.** A learned `ANY` feature is a deterministic OR over related instances (over the
+      *other* ones when the slot excludes the entity itself). The count form adds, for each parent entity,
+      aggregated attribute and state, one count of the related instances in that state, capped. Each
+      entity's feature is a deterministic function of that count and, where the slot excludes it, of its
+      own value. In exact arithmetic the distribution is the same, so this is an encoding, as the copy node
+      of R26 is. The plan's text doesn't change.
+    - **In the export, not after it.** The counts are written in the exported MTheory, and UnBBayes builds
+      the situation-specific network from it. A rewrite of the network after UnBBayes has built it never
+      enters H9's registered run. It may be reported as exploratory.
+    - **Chosen from the model, and the default.** The rule that picks the families reads the learned
+      theory and is fixed in code before the run freeze. It never depends on query sizes, cliques or
+      results. One form (a count node per parent entity, or a chain of capped counters) is the export as
+      shipped for every qualifying family in every query.
+    - **Exact.** The cap is above every threshold that a feature asks (2 for "any" and "any other"). A
+      family that would need more isn't exported with the construct, and isn't approximated.
+    - **Accepted before the run freeze** when its posteriors equal the direct form within 1e-6 on every
+      development query where the direct form fits, and the learner's exact reference within 1e-6 on all
+      development queries. A test makes the same comparison on a small fixture.
+    - **Reported** per query: whether the construct was used, and in how many families. If any query uses
+      it, those queries are their own row (count and worst difference), and the release text says the
+      export aggregates by counts.
+    - **The size cap of version 1.4 stays.** L is measured at the run freeze with this construct and the
+      core that has the seeded restarts of #2151 (`7dd6f3c78`). If the construct isn't in the exporter by
+      then, the cap and R23 apply as they stand.
+36. **R29 (reading): the exporter's state-order bug (#2182) and H9.** Ruled on 16 December 2026 at 07:34 UTC on
+    issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7762911962). Only development
+    runs had been seen. No confirmatory H9 data existed.
+    - **The bug.** UnBBayes sorts a node's states by name, and the exporter picks states by list position.
+      From 11 states up, the exported MTheory silently uses the wrong state (#2182).
+    - **H9 is outside it.** Section 2.1 gives G-main 2 to 4 states per attribute. The generator draws them
+      in that range, and H9's harness keeps the G-main range. The nodes the exporter adds (the `ANY`
+      helpers, the copy nodes of R26, the counts of R28) have 2 or 3 states.
+    - **Checked, not asserted.** Before the run, H9's harness reads the state count of every attribute of
+      every training and query world and learned theory, and of every node of every exported MTheory.
+      It writes the largest in the run report, and it refuses to start if any attribute has more than
+      10 states. A world with 11 or more states is never dropped or skipped: the run waits until #2182
+      merges. Under section 2.1 that can't happen, so the check narrows nothing.
+37. **R30 (reading): no old core in a registered H9 run.** Ruled on 16 December 2026 at 07:47 UTC on issue
+    #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7763178475). Only development
+    runs had been seen. No confirmatory H9 data existed.
+    - **The flag.** H9's harness refuses a core without the restarts of #2151. `--allow-old-core` (#2127)
+      waives that refusal for a comparison with an old core, and records it in the report: `allow_old_core`
+      in the engine block and an "OLD CORE ALLOWED" line. The harness doesn't stop a freeze run from
+      using it.
+    - **The check.** The report of the confirmatory H9 run, and that of the development measurement that
+      sets L (amendment 4), must have no `allow_old_core`, no "OLD CORE ALLOWED" line, and
+      `core_has_2151_restarts` true, with the core's triangulation constants as merged in `7dd6f3c78`.
+      The run-freeze pull request quotes those fields from the report of the run it records, and its
+      reviewer checks them.
+    - **A report that fails** belongs to a run that isn't the registered run and can't set L. The run is
+      made again on the right core. It is never kept with a note, and its numbers aren't mixed into the
+      record. A comparison run made with the flag may be reported as exploratory, under its own label.
+38. **R31 (reading): the Bayes-ball pruner in a registered H9 run.** Ruled on 16 December 2026 at 13:32 UTC on
+    issue #2069 (https://github.com/UnBBayes/unbbayes/issues/2069#issuecomment-7772433843), with a follow-up at
+    14:28 UTC (https://github.com/UnBBayes/unbbayes/issues/2069#issuecomment-7774163550). Only development runs
+    had been seen. No confirmatory H9 data existed.
+    - **Why it needs an entry.** R30 pins the restarts of #2151 and the triangulation constants of `7dd6f3c78`.
+      A core that keeps both and only changes how d-separated nodes are found passes R30's check. But the pruner
+      decides which nodes reach triangulation, and so the cliques, L and which queries are drawn. The change of
+      #2069 (Bayes-ball in place of the route enumeration) is a reading, not an amendment, when this evidence holds:
+    - **The core.** The commit H9 runs on contains `7dd6f3c78`. Its diff against `7dd6f3c78` touches nothing
+      outside `unbbayes/util/dseparation` and its tests, so the triangulation code and constants are unchanged.
+    - **The same pruned network, not only the same answers.** After `DSeparationPruner.prune`, the node set and
+      the evidence kept are equal, as sets, under the old and the new pruner, on every case where the old one
+      finishes: the existing `MSeparationUtility*Test` cases, the small networks and the hub network of the new
+      test, and the H9 development queries where the old pruner finishes within a fixed time bound, in both
+      export forms. The counts are reported, with the queries skipped because the old pruner didn't finish. Equal
+      posteriors alone aren't enough: two pruned sets can give the same answer and different cliques.
+    - **Where the old pruner never finishes**, the new pruner's posteriors equal those with pruning off within
+      1e-6, query by query. Where the network without pruning also doesn't fit in memory, agreement with the
+      learner's exact reference within 1e-6 takes its place. That reference is computed apart from UnBBayes, and
+      it is as strong as pruning off, because both compare answers. Neither proves the removed set right: a
+      dropped node with a very small effect could pass either check. These queries are their own row: their IDs,
+      which check each had (pruning off, the learner, or both), the heap size at which the network without
+      pruning failed, and the old pruner's time bound. A check of every removed node against the moralized
+      ancestral graph (Lauritzen's criterion) is welcome and is recorded when made; a node that fails it comes
+      back to the research lead.
+    - **The report.** The engine block of H9's report has a `pruner` field (`bayes-ball`, `routes` or `off`). The
+      run-freeze pull request quotes it next to R30's fields.
+    - **If a development query has a different pruned set**, this reading no longer covers the change, and it
+      comes back to the research lead before the run freeze.
+39. **R32 (reading): pruning off in H9.** Ruled on 16 December 2026 at 13:32 UTC on issue #2069
+    (https://github.com/UnBBayes/unbbayes/issues/2069#issuecomment-7772433843) and narrowed at 13:36 UTC
+    (https://github.com/UnBBayes/unbbayes/issues/2069#issuecomment-7772540581), after development sizes with
+    pruning off. Only development runs had been seen. No confirmatory H9 data existed.
+    - **Exactness isn't at stake.** Pruning drops only nodes that are d-separated from the query given the
+      findings, or barren, so exact posteriors are the same either way. Size is: without pruning, more nodes
+      reach triangulation. In the development sizes, an L measured with pruning off would be far larger, and
+      impractical as a cap.
+    - **Development runs** may use pruning off, with `pruner: off` in the report and the engine line.
+    - **The measurement that sets L (amendment 4) and the confirmatory H9 run** use the Bayes-ball pruner of
+      #2069, with R31's evidence. They wait for it, as R29's run waits for #2182, and they don't fall back to
+      pruning off.
+    - **One setting.** The measurement that sets L and the confirmatory run use the same `pruner` setting. The
+      run-freeze pull request quotes both reports' field, and its reviewer checks that they match. An L measured
+      with one setting never caps a run made with another. A mismatch is handled like a failed R30 check: the
+      run is made again, never kept with a note. One setting holds for every query of a run: never pruning on
+      where it finishes and off where it hangs.
+    - **Another route** comes back to the research lead before the run freeze, as an amendment if the floors of
+      R24 or the cap move.
+40. **R33 (reading): what "on all 1000" means in R28's acceptance (its condition 5).** Ruled by the Org research lead
+    on 17 December 2026 at 02:19 UTC on issue #2076
+    (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7792688023). Only development runs had been
+    seen. No confirmatory H9 data existed.
+    - **The queries covered.** R28's acceptance asks the count form to equal the learner's exact reference
+      within 1e-6 on all development queries. That means every development query that fits the 20.00 GB budget,
+      on the frozen harness, in at least one of the two forms (count or direct).
+    - **Fits in neither form.** Such a query has no posterior to compare. It is listed by name and size as
+      unchecked, and it doesn't count as a pass. Under amendment 4 it is above L, so it is outside the claim.
+    - **Fits in only one form.** If it fits the direct form but not the count form, the acceptance fails: the
+      count form may not lose a query the direct form can answer. If it fits the count form but not the direct
+      form, it is compared with the learner only, and listed as unchecked against the direct form, with both
+      sizes.
+    - **Choice of form.** This reading changes no rule on choosing the form: one form for every query, chosen
+      from the model and never from sizes (R28 conditions 2 and 3; R35, entry 42).
+    - **Measurement.** Sizes, posteriors and footprints for the acceptance come from one commit, at the pruner
+      setting of the confirmatory run.
+41. **R34 (reading): an H9 query whose build throws.** Ruled by the Org research lead on 17 December 2026 at
+    02:19 UTC on issue #2192 (https://github.com/UnBBayes/unbbayes/issues/2192#issuecomment-7792688367), the
+    "Ordinary Variable fault" of two same-type ordinary variables bound by separate context nodes. Only
+    development runs had been seen. No confirmatory H9 data existed.
+    - **Not built.** A registered H9 query whose situation-specific network can't be built, because UnBBayes
+      throws (that fault or any other), is a query that can't be built, and R23 treats it: it has no posterior,
+      so it neither agrees nor refutes; H9 is then inconclusive, unless another query refutes it; it is listed in
+      H9's secondary output with its size, when known, and its error, naming #2192 when that fault is the cause.
+    - **No redraw.** Under amendment 4 only a query above L is redrawn, so a query that throws stays registered.
+    - **Not dropped.** It is never skipped quietly. A rejected world stays under R25.
+    - **Development theories.** A structural scan, not a run: by the exporter's path rules (helper and copy MFrags
+      included), no MFrag of the 20 development theories committed under
+      `modules/unbbayes.learning.mebn/src/test/resources/h9` has the pattern. The exporter can still write it (two
+      features of one family whose paths reach the same type through different steps, or one path that passes a
+      type twice), so the run-freeze entry reports the same scan on the frozen theories.
+    - **#2192 doesn't hold H9.**
+42. **R35 (reading): one export form for every H9 query.** Ruled on 16 December 2026 at 20:49 UTC on issue
+    #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7785342002), after development sizes on
+    the Bayes-ball core in which the count form of R28 left far fewer queries over the size guard than the direct
+    form, but had a much larger largest clique than the direct form on a few queries of one development case.
+    Only development runs had been seen. No confirmatory H9 data existed.
+    - **No choice by size.** A choice of the smaller form per query or per family reads clique sizes, which R28
+      excludes ("never depends on query sizes, cliques or results"; one form "for every qualifying family in
+      every query"). It would also make the shipped exporter depend on the triangulation heuristic. It is outside
+      R28, and no amendment for it is proposed.
+    - **A rule from the model may refine the families** before the run freeze, when it reads only the learned
+      theory (paths, feature kinds, thresholds, state counts, how many keys share a parent entity) and never a
+      query, findings, a ground network or a clique; stays exact under R28's acceptance; and is fixed in code,
+      with a test and a reading, before the run freeze. Development sizes may guide it.
+    - **Otherwise one form holds for the whole run.** A query whose largest clique is above L is not drawn, under
+      amendment 4 and the reading of #2138: redrawn in the same case, counted and reported, outside H9's claim.
+      R28 doesn't require every refused query, that is every query above L, to run. A query whose build
+      throws is not such a query: R34 (entry 41) treats it.
+    - **Reported either way.** The run record gives each query's largest clique in both forms. The queries the
+      count form leaves out and the direct form would keep are their own row, with their count. L is measured,
+      never chosen to avoid such a query.
+43. **R36 (reading): the exporter's helper nodes as two-state nodes, and its size guard.** Ruled on 16 December
+    2026 at 20:51 UTC on issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7785406730),
+    after a development diagnosis: the largest clique on those queries was mostly the per-child indicators of
+    one parent entity, written as Boolean resident nodes, to which UnBBayes gives a third state, `absurd`. Only
+    development runs had been seen. No confirmatory H9 data existed. The change is #2258 (pull request #2267).
+    - **The encoding.** The exporter writes its helper nodes (the indicators, own-in nodes and features of the
+      count form, and the `ANY` helpers of the direct form) as two-state categorical nodes, not Boolean. Like
+      R26's copy node and R28's counts, this is an encoding: it reads only the learned theory, the same in every
+      query. It applies to both forms, so the comparison between them stays like for like.
+    - **Only where `absurd` can carry no probability.** A helper with a context that can fail in a ground network
+      (for example the nullable keys of #2105) stays Boolean, unless a test shows that `absurd` has zero
+      probability there.
+    - **Exact** under R28's acceptance test and a fixture test, and fixed in code before the run freeze.
+    - **The counts keep three states.** A two-state count, {zero, at least one}, has a cap of 1. R28 fixes the
+      cap "above every threshold that a feature asks (2 for "any" and "any other")", so it is outside R28, and no
+      amendment for it is proposed.
+    - **The size guard counts real states.** The exporter's cell guard computes each table from the actual state
+      counts of each node's parents, whatever the encoding. It had assumed two-state parents. Issue #2259 states it
+      as the state counts of the node and its parents; pull request #2275 makes the change.
+    - **After the change**, the sizes of all development queries in both forms, and the queries the count form
+      leaves out by L, are measured again on the Bayes-ball core (R31), and R28's acceptance is made again on that
+      build. Sizes, posteriors and footprints come from one build, whose commits and sha256 are in the report.
+    - **Larger in the count form.** Any query whose largest clique is still larger in the count form than in the
+      direct form is reported in its own row, with both sizes, whether or not it is under L. L is measured, never
+      chosen to avoid such a query.
+44. **R37 (reading): which build ran, in the reports that set L and that register H9.** Ruled by the Org research
+    lead on 17 December 2026 at 02:22 UTC on issue #2076
+    (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7792741485). It adds to R30 (entry 37). Only
+    development runs had been seen. No confirmatory H9 data existed. The harness change is #2296 (pull request #2298).
+    - **Two fields per source.** For each of the three code sources (the core, the MEBN plug-in and the learning
+      harness), the engine block of the report that sets L and of the confirmatory H9 run carries, both written by
+      the harness:
+      - the commit of a clean checkout. A source reported as `+dirty`, or with no commit, makes the run not
+        citable;
+      - a content hash of the exact classes that ran: sha256 over the sorted list of each `.class` file's
+        relative path and sha256 (a jar is hashed as a file).
+    - **A citable run refuses to start** (`--require-citable`) if either field is missing for any source, or if any
+      source is `+dirty`. A development run may record `+dirty` and go on. It can't set L or count for H9.
+    - **Nothing by hand.** A commit or hash written into a freeze entry by hand doesn't count. Packing classes into
+      jars to get a hash is not enough, because the commit is lost.
+    - **The other fields stay.** R30's field (no `--allow-old-core`) and the pruner field (R31, R32) stay in the same
+      engine block.
+    - **Development evidence.** A development run from a clean checkout, with all three commits but no hash, can be
+      cited as development evidence. It can't set L.
+45. **H9 run freeze, part 1: the frozen harness.** Recorded by the Org research lead on 17 December 2026, before the
+    run that sets L and before any confirmatory H9 data. Plan version 1.4, pinned to `763ddcb18` (row 1.4 above).
+    Part 2, a later entry, records L and its run. Part 3 records the confirmatory cases.
+    - **The frozen commit.** Main at `08f75d254c21929e69d1b206a6a07b31fd06728f`. The core, the MEBN plug-in, the
+      exporter and the learning harness (Java and Python) are all built from a clean checkout of this commit. It
+      contains:
+      - #2151's seeded restarts (core `7dd6f3c78`), R30;
+      - #2093;
+      - R28's count form as the default (#2175, pull request #2195; R35, entry 42), with R36's two-state helpers and
+        guard (pull requests #2267 and #2275);
+      - R29's state check, R30's refusals and the `allow_old_core` field in the engine block (#2127, `ab2eda16a`);
+      - the size cap and its redraw (#2138, `f58d7a6e1`);
+      - R37's commit, hash and `--require-citable` (#2296, `186bccb55`);
+      - the comparison of the two forms (#2297, `08f75d254`).
+    - **One change allowed after this.** Between this commit and the confirmatory run, the code may change only in
+      `SIZE_CAP_CELLS` in `python/mebn-learning/src/mebn_learning/h9.py`, set to L by part 2. The freeze record and
+      the docs may change too. Part 3 shows this with the diff of the code between the two commits. Any other code
+      change means a new part 1, and L is measured again.
+    - **The run that sets L.** On the 20 development theories and cases committed under
+      `modules/unbbayes.learning.mebn/src/test/resources/h9` (R24's development seeds), with the frozen commit:
+      - **memory:** `python -m mebn_learning.h9_run ... --require-citable` with `heavyrun` at 20 GB. It runs all 1000
+        queries, each in its own JVM, in the count form, and gives each query's largest clique and peak physical
+        footprint (R27);
+      - **both forms:** `--compare-direct --require-citable` gives the count form against the direct form and
+        against the learner, for every query that fits in at least one form (R28 condition 5, R33);
+      - **the pruner** is the default, Bayes-ball. `pruner_forced` is null and no `-Dh9.pruner` is set (R31,
+        R32). The confirmatory run uses the same setting;
+      - **never** `--allow-old-core` or `--heavy`.
+    - **What part 2 quotes from the reports** of both runs:
+      - the three commits, equal to the frozen commit and not `+dirty`, and the three hashes;
+      - `allow_old_core` false and no "OLD CORE ALLOWED" line;
+      - `core_has_2151_restarts` true, and the triangulation constants;
+      - `pruner` `bayes-ball` with `pruner_forced` null;
+      - the largest state count, at most 10 (R29).
+      A report that fails any of these sets nothing (R30). The run is made again.
+    - **L and R28's acceptance** come from these two runs only:
+      - L by amendment 4's rule: the largest number of cells such that every development query at or under it
+        stayed under 20.00 GB of peak physical footprint, rounded down to two significant figures. It isn't set
+        past the largest measured query;
+      - R28's acceptance by its condition 5 and R33: a query the count form loses, by size or by an exception, out
+        of memory or the safety net, while the direct form answers, fails it (ruling of 17 December on pull request
+        #2307, https://github.com/UnBBayes/unbbayes/pull/2307#issuecomment-7794083197).
+      Earlier development runs are evidence only, and their figures aren't carried into the record.
+    - **Before the confirmatory run (part 3):**
+      - the confirmatory cases are drawn with the cap at L (#2138). Redraws, and queries not drawn (`max_attempts` or
+        `no_candidates`), are counted by kind (R25);
+      - R24's floor is checked on the queries actually drawn. A shortfall needs an amendment, which needs Rommel's
+        agreement, before any run;
+      - the frozen theories are scanned for #2192's pattern (R34), and the result is stated.
+46. **R38 (reading): which development cases set L.** Ruled by the Org research lead on 17 December 2026 at 05:51
+    UTC on issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7796641581), and applied at
+    05:55 UTC (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7796712159). No confirmatory H9 data
+    existed.
+    - **What had been seen.** Every earlier development size measurement of H9 had used uncommitted
+      work-in-progress cases from another worktree, with the same theory names and query keys as the committed
+      cases but different content. Run (1) of entry 45 on the committed cases had finished and been reported.
+      The rule doesn't depend on either result.
+    - **The rule.** Amendment 4's "frozen harness's development measurement" is made on the cases that the generator
+      at the frozen commit draws from R24's development seeds, without a cap, from a clean checkout:
+      - uncommitted cases never set L;
+      - committed cases count only if they are identical to that draw.
+    - **Applied.** At a clean `08f75d254`, the regenerated cases differed from the committed ones only in each case's
+      `selection` bookkeeping. The 20 theories were byte-equal and all 1000 queries were equal. Because the files
+      weren't byte-identical, the strict branch applied:
+      - the runs of entry 45 on the committed cases are superseded, kept as diagnostic evidence, never cited;
+      - both runs were made again at the frozen code on the regenerated cases;
+      - those cases replaced `resources/h9` as data only (#2325, pull request #2328).
+47. **R39 (reading): a finite L when every development query fits the budget.** Ruled by the Org research lead on
+    17 December 2026 at 07:35 UTC on issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7798773501).
+    No confirmatory H9 data existed. The development measurement of entry 45, as repeated under R38, had been seen.
+    - **The wording.** Amendment 4 defines L as "the largest number of cells such that every development query with
+      a largest clique at or under it stayed under 20.00 GB of peak physical memory, rounded down to two significant
+      figures".
+    - **The problem.** When every development query stays under 20.00 GB, the condition holds for every number of
+      cells. Read literally, the rule then gives no finite L.
+    - **The reading.** The largest number is taken over the sizes the measurement covers. L is the largest measured
+      largest clique, rounded down to two significant figures as the plan says.
+    - **Why it is the only defensible reading.**
+      - **It extrapolates nothing.** No query of a larger size was measured, so none "stayed under" the budget.
+      - **The alternatives can't be used:**
+        - no finite L leaves the cap undefined;
+        - a value from memory headroom would be a model the plan doesn't contain, chosen after the measurement was
+          seen;
+        - any other choice is an amendment, which needs Rommel's agreement.
+      - **Its cost is stated.** Larger confirmatory queries are redrawn and counted (#2138, R25).
+    - **Timing.** This is a choice made before part 3 and before any confirmatory draw. Part 2 (entry 48) applies it.
+48. **H9 run freeze, part 2: L and R28's acceptance.** Recorded by the Org research lead on 17 December 2026. No
+    confirmatory H9 data exist, and no confirmation seed exists. The evidence is committed under
+    `python/mebn-learning/docs/evidence/l-run-08f75d254/` (pull request #2342, merged as `d3175a811`), with `SHA256SUMS`.
+    - **Input.** The cases that a clean `08f75d254` regenerates from R24's development seeds (1 to 21 without 7).
+      The sha256 of all 261 files is in `h9dir-sha256.txt`. They equal `resources/h9` on main since pull request
+      #2328, file by file (checked by the research lead).
+    - **The runs**, both from a clean checkout of `08f75d254` with `--require-citable`, one JVM per query, under
+      `heavyrun` at 20 GB:
+      - run 1 (`run1-memory/`): the memory run on all 1000 queries in the count form;
+      - run 2 (`run2-compare/`): `--compare-direct`, both forms.
+    - **Fields quoted from both engine blocks** (entry 45; R30, R31, R32, R37):
+      - `core_commit`, `plugin_commit` and `harness_commit` are all `08f75d254c21929e69d1b206a6a07b31fd06728f`, none
+        `+dirty`;
+      - the digests are `core_digest` `7470ce6908f8a8a56c3d875477024b9dabbbbb138296600d3efe1038e4257b25`,
+        `plugin_digest` `e9ba35801f62ca2bb2660bcd8185c98e979f1e11d228e06283580bdb50d4461c` and `harness_digest`
+        `2c0cca569c66b25ba7e740f5a6a4e479e9467125a3d2c3d72e534cb89af36c73`;
+      - `citable` true, `not_citable` empty, `allow_old_core` false;
+      - `core_has_2151_restarts` true;
+      - `pruner` `bayes-ball`, `pruner_forced` null;
+      - `largest_states` 4 (R29's limit is 10).
+    - **Run 1.** All 1000 queries ok, with no safety net fired:
+      - largest clique 131,072 cells (two queries);
+      - largest peak physical footprint 1.28 GB;
+      - worst difference from the learner 4.17e-7.
+    - **L = 130,000 cells, by the frozen rule, with two development queries above it by design.**
+      - **The rule** (plan 1.4, §5, H9, "Size cap"): "L is fixed in the run freeze from the measurement of the
+        frozen harness on development data, each query in its own process as for the run: the largest number of
+        cells such that every development query with a largest clique at or under it stayed under 20.00 GB of peak
+        physical memory, rounded down to two significant figures."
+      - **The arithmetic:**
+        - **Every query stayed under the budget.** In run 1 every one of the 1000 development queries stayed under
+          20.00 GB, the highest at 1.28 GB.
+        - **So the rule's maximum is the largest measured clique.** Read literally, the condition then holds for any
+          number of cells, and the rule gives no finite L. By R39 (entry 47) the largest number is taken over the
+          measured sizes. That makes it the largest measured clique, 131,072 (2^17).
+        - **Rounded down.** Rounding 131,072 down to two significant figures gives 130,000.
+        - **No extrapolation.** Memory headroom isn't used to go further.
+      - **Above L by design.** The rounding down is the plan's own, a conservative step. So two development queries
+        in the count form, the form of the run (R35), have a largest clique above L: h9-10:case-00:2 and
+        h9-20:case-03:1, both with a hidden cause and evidence, at 131,072 cells. In the direct form, which isn't
+        run, seven are (those two and five of h9-10 that the count form brings down to 768 cells).
+      - **What the cap does with them.** Nothing, in the development set: development queries aren't registered,
+        drawn with the cap or redrawn. The cap acts only when the confirmatory cases are drawn (#2138). A confirmatory
+        query above 130,000 cells is redrawn by the rule that drew it, and counted by kind (R25). If it reaches the
+        maximum of attempts it is reported as not drawn, and R24's floor is checked on the queries actually drawn
+        (part 3). The sizing pass below found no query above L on 20 fresh development seeds.
+      - **Not 131,072.** Setting L at 131,072, or anywhere above 130,000, would set aside the plan's rounding, and
+        that needs an amendment with Rommel's agreement. None is proposed: the rounding costs the claim only cliques
+        between 130,000 and 131,072 cells, and the sizing pass shows no such query on fresh seeds.
+    - **R28's acceptance is met** (conditions 5 and 6, R33, and the ruling on #2307). Run 2 compared all 1000
+      queries:
+      - **Over the bar:** none.
+      - **Unchecked, direct-only, not built, or mismatched with the learner:** none. The count form never threw,
+        ran out of memory or hit the safety net.
+      - **Worst differences:** count against direct 3.58e-7, count against the learner 4.17e-7, direct against
+        the learner 1.88e-7.
+      - **Largest clique:** 131,072 cells in both forms. The largest footprint is 1.26 GB for the count form and
+        1.29 GB for the direct form.
+      The count form stays R28's default (R35, entry 42), even though no committed development query needs it to fit.
+      - **The two queries above L still count for the acceptance.** R28's acceptance tests whether the encoding is
+        exact. It isn't a test of the claim's range. R33 (entry 40) makes it cover every development query that fits
+        the 20.00 GB budget, which includes queries above L. Both queries above L agree:
+        - h9-10:case-00:2: count against the learner 5.0e-8, count against direct 0;
+        - h9-20:case-03:1: count against the learner 2.6e-8, count against direct 0.
+        Leaving them out would only remove two passing comparisons. The acceptance holds with or without them.
+    - **Own row (R36, entry 43).** The count form's largest clique is larger than the direct form's in 124 queries
+      and smaller in 138. The per-query sizes of both forms are in `run2-compare/h9-compare.json`.
+    - **R24's floor, checked by sizes only, before the run freeze.** The plan was posted beforehand on #2076
+      (comment 7796712159):
+      - **What was sized.** At a clean `08f75d254`, the next 20 development seeds that qualify under R24's rule
+        were drawn from 22 up. Seeds 22 to 41 were kept and none skipped (`sizing-seeds-22-41/seeds.json`). Each
+        query was sized by build and triangulation only.
+      - **Result.** The largest clique is 13,122 cells. None of the 1000 queries is above L, so the cap would cause
+        no redraw and no query "not drawn".
+      - **No change is proposed.** The check could only have led to an amendment proposal to Rommel.
+    - **Seeds.** Seeds 1 to 50 have been used in development: the development set, the sizing pass, and a trial
+      of the seed rule up to 50. None of them is used for confirmation. Confirmation seeds derive from the SHA of
+      the run-freeze commit (plan §1, rule 2).
+    - **Earlier figures and the readings they informed.** Several figures quoted while the harness was being
+      prepared came from the work-in-progress cases of entry 46, or from a generation that can't be identified:
+      - **The two figures** in this record's 1.4 note and in entry 34 (1,162,261,467 cells; 387,420,489 cells at
+        19.33 GB) are marked there as unverified and not relied on. On the committed cases the h9-12 query in
+        question has 6 cells in both forms, and every h9-12 query has at most 24 cells in the direct form.
+        Amendment 4's rule doesn't depend on them.
+      - **The observations behind R35 (entry 42) and R36 (entry 43)** came from the work-in-progress cases. Neither
+        rule depends on sizes:
+        - R35 follows from R28's text;
+        - R36 is an encoding, accepted here by run 2.
+        On the counting cases, no query is above 2^20 cells in either form, and the count form is larger in 124
+        queries and smaller in 138.
+      - **R28's sizing context** (the count of development queries the direct form fitted, discussed when R28 was
+        ruled) is superseded by run 2: the direct form fits all 1000.
+      - **R31's identity evidence** for the Bayes-ball pruner is being re-checked on the counting cases by the
+        MEBN Learning research lead. Part 3 cites that re-check before the confirmatory run. If R31 fails, the
+        pruner changes, and L is measured again.
+    - **Next (part 3).** After this entry merges:
+      - `SIZE_CAP_CELLS` in `python/mebn-learning/src/mebn_learning/h9.py` is set to 130,000 in its own pull request,
+        the only code change entry 45 allows;
+      - part 3 records that diff;
+      - part 3 records the confirmatory draw with the cap, with redraws and queries not drawn counted by kind (R25);
+      - part 3 records R24's floor on the queries drawn and the #2192 scan of the confirmatory theories (R34).
+49. **H9 run freeze, part 3: the run commit.** Recorded by the Org research lead on 17 December 2026. No confirmatory
+    H9 data exist, and no confirmation seed exists. Entry 48's "part 3" is split in two: this entry freezes the run,
+    and part 4, a later entry, records the confirmatory draw before any posterior is run.
+    - **The run commit.** `1a8f0e533ea72580aaa91bc60870eb91b6fd5793`, on branch `h9/run-08f75d254-cap` of the
+      repository. It is one commit cut from `08f75d254`. The branch is never rebased, force-pushed or deleted.
+      `git diff --stat 08f75d254 1a8f0e533` gives `python/mebn-learning/src/mebn_learning/h9.py | 2 +-`, one file
+      with one insertion and one deletion. The diff in full:
+      ```
+      -SIZE_CAP_CELLS: int | None = None
+      +SIZE_CAP_CELLS: int | None = 130000
+      ```
+      This is the only code change entry 45 allows, and it sets L = 130,000 from entry 48. Main may get the same
+      line in its own pull request, but the H9 run uses the branch commit, not main.
+    - **The run** checks out exactly `1a8f0e533`, builds the core, the MEBN plug-in and the learning classes from
+      that clean tree, and runs with `--require-citable`. Its engine block must show `1a8f0e533` for all three
+      commits, not `+dirty`, with the fields entry 45 lists. The cap is applied by `--cap` without a value, which
+      reads `SIZE_CAP_CELLS` and refuses `--allow-old-core`.
+    - **R31 re-checked on the counting cases.** The MEBN Learning research lead posted it on 17 December 2026 on
+      issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7799948710):
+      - **Result.** The pruned networks are identical (removed nodes, kept nodes and findings, by count and sha256)
+        on every development query in both forms, with no timeouts. The pruner removes nodes in a minority of
+        queries in each form, so the comparison isn't vacuous. Bayes-ball stays, and L stands.
+      - **The records.** `python/mebn-learning/docs/evidence/r31-identity-08f75d254/` (sha256 of every file in its
+        `SHA256SUMS`; its README gives a recount command). `prune-identity.jsonl` has 2000 records, 1000 per form,
+        all `identical`. Nodes are removed in 125 hub-form and 126 direct-form queries. The old pruner's longest
+        time is 0.03 s against its 120 s bound. The input list `h9dir-sha256.txt` is the same 261 files as entry
+        48's. `summary.json` holds the digests of the four class folders (core `7470ce69…`, plug-in `e9ba3580…`,
+        learning `5ba9fe8a…`, old pruner `b5f6c4cb…`).
+      - **What ran it.** A diagnostic probe, commit `67a946c8c` (branch `mebn-learning/r31-pruner-identity-run`;
+        pull request #2347, merged as `d937efc8f`, whose main sources are byte-equal to `67a946c8c`). It ran with
+        the core and plug-in classes of a clean `08f75d254`, recorded by digest.
+        `git diff --stat 08f75d254 67a946c8c` gives `H9Query.java | 62 +`, `PrunerIdentity.java | 103 +` (new) and
+        `RoundTrip.java | 21 +-`: 3 files, 185 insertions, 1 deletion, all in the learning module, none in the core
+        or the plug-in.
+      - **The one changed line.** One existing line of `RoundTrip.query` changes: the generator is chosen by
+        `pruneProbe` first. With `pruneProbe` null, the default, the same generator is built as before. The probe is
+        in no build that sets L or runs H9.
+    - **How this entry merges.** This pull request is the run-freeze pull request of plan §1, rule 1. It is merged by
+      the Uber TL, who is not the author of the frozen code, with a merge commit (`--match-head-commit`), not a
+      squash or rebase. That merge commit is the run freeze.
+    - **Seeds.** By plan §1, rule 2, the confirmation seeds of H9 are derived from the SHA of that merge commit.
+      Nobody derives seeds or draws cases from any other SHA, including this pull request's head. Part 4 opens with
+      "seeds from <merge SHA>" and the command that derives them. The development seeds 1 to 50 are never used
+      (entry 48).
+    - **Part 4, before any posterior:**
+      - the confirmatory cases are drawn at `1a8f0e533` with the cap;
+      - redraws and queries not drawn (`max_attempts`, `no_candidates`) are counted by kind (R25);
+      - R24's floor is checked on the queries drawn. A shortfall needs an amendment, which needs Rommel's
+        agreement;
+      - the frozen theories are scanned for #2192's pattern (R34);
+      - the sha256 of the drawn case files is recorded.
+50. **H9 run freeze, part 3b: H9's data set and its seeds.** Recorded by the Org research lead on 17 December 2026. No
+    confirmatory H9 data exist, and no confirmation seed has been derived from any commit.
+    - **The gap in part 3.** Plan §1, rule 1, says the run freeze lists every *S* it uses, and rule 2 derives the
+      seeds from the SHA of the run-freeze commit and *S*. Part 3 (entry 49, pull request #2349, merged as
+      `a801469b55768be4f8d8f1e8f3204df7994f6073`) named the run commit but no *S* for H9, and no entry before it
+      did. It also did not say how base + *i* becomes H9's 20 theories. Naming *S* after that merge would choose it
+      when the SHA that seeds it is already known, which rule 2 is there to prevent. So no seed is derived from
+      `a801469b5`, and nothing is drawn or run on it. Per rule 2, the report gives it as a run freeze that was
+      superseded before use, for this reason.
+    - **H9's data set.** *S* = `H9/theories`. It is the only *S* of H9: the cases and queries of each theory come
+      from that theory's seed through the generator's own streams at `1a8f0e533` (case worlds from
+      `numpy.random.default_rng([seed, case, attempt])`, queries from `seed * 100 + case`).
+    - **From base + *i* to 20 theories.** The candidates are base + *i* for *i* = 0, 1, 2, ... in that order. A
+      candidate whose learned theory has no parent is skipped, by the generator's rule for development seeds. A
+      candidate from 1 to 1000 is also skipped, so that no development seed is used. The first 20 candidates that
+      are not skipped are H9's 20 theories. Part 4 lists every candidate it skipped and why.
+    - **How the draw is made.** Generation is deterministic per seed. Part 4 runs, from a clean checkout of
+      `1a8f0e533`, `python -m mebn_learning.h9 OUT --cap --seeds <base> <base + 1> ... <base + 19>` (`--cap` without
+      a value reads `SIZE_CAP_CELLS` and checks the engine as citable). Candidates from 1 to 1000 are left out of
+      `--seeds`: the generator doesn't skip them, so part 4 lists them itself. If `seeds.json` lists *s*
+      skipped candidates, it runs again into a new folder with the next *s* candidates added, until 20 theories
+      are written. Every folder is kept and reported, and the last one is the draw.
+    - **The run freeze.** This pull request is now the run-freeze pull request of plan §1, rule 1. It is merged by
+      the Uber TL, who is not the author of the frozen code, with a merge commit (`--match-head-commit`), not a
+      squash or rebase. That merge commit is the run freeze of H9, and its SHA is `<c>` in
+      `seed_base(<c>, "H9/theories")`. Everything else in entry 49 stands: the run commit `1a8f0e533`, the cap, the
+      R31 evidence, and the list for part 4. Nobody derives seeds from any other SHA, including `a801469b5` and
+      this pull request's head.
+51. **R40 (reading): the draw at run freeze `9f8e15b6e` is not H9's confirmatory draw, because the frozen harness
+    does not build R24's and R25's worlds.** Ruled by the Org research lead on 17 December 2026, after the draw and
+    before any posterior. No posterior has been run on any confirmation seed.
+    - **Seeds from `9f8e15b6edff677264c057b1878773aafb67aca9`** (pull request #2363, a merge commit whose second
+      parent is the approved head `13b0a6612`). *S* = `H9/theories` gives base 3822548701 by the record's
+      `seed_base`, which reproduces the record's three examples. No candidate falls in 1 to 1000.
+    - **The draw, made by MEBN Learning implementer 1 and checked by me.** Evidence:
+      `python/mebn-learning/docs/evidence/h9-draw-9f8e15b6e/`, with sha256 in its `SHA256SUMS`.
+      - **Code:** a clean detached checkout of `1a8f0e533` (`git status` empty), with the core, plug-in and learning
+        classes built from it. The engine block shows `1a8f0e533` for all three, no `+dirty`, `citable` true,
+        `allow_old_core` false, pruner `bayes-ball`. The class digests are core `7470ce69…`, plug-in `e9ba3580…`
+        and learning `2c0cca56…`, the same as at `08f75d254`, as the diff is `h9.py` only.
+      - **`OUT1`:** `--cap --seeds` 3822548701 to 3822548720. 19 theories, with 3822548716 skipped (its learned
+        theory has no parent).
+      - **`OUT2`:** by entry 50's rule, the same command with 3822548721 added. 20 theories: 3822548701 to
+        3822548715 and 3822548717 to 3822548721. 3822548716 was skipped for the same reason, and no candidate
+        for any other reason. 1000 queries were sized in 200 cases at L = 130,000, with 0 redrawn and 0 not drawn,
+        and every theory reports 0 references left out.
+      - **No choice was made:** the files of `OUT1` are byte-equal to those of `OUT2` for the 19 shared theories, so
+        the second folder differs from the first only by the candidate the rule added. No other run was made.
+        `OUT2/files-sha256.txt` (263 files, sha256 `8f78f4cc…`) records every case file. No `H9Test`, `h9_run`
+        memory or compare run, or reference posterior was run.
+    - **The finding.** The frozen generator learns each theory on a G-main world of **4 root entities**
+      (`ROOTS = 4`, `preset("G-main", root_entities=ROOTS, ...)` in `h9.py`), and draws each query world with
+      **4 root entities** (`_world(rng, ..., ROOTS, FAN_IN, 0.5)` in `draw_case`). R24 fixes training at
+      `G-main/200`, and gives as its reason that at 4 root entities, "a size G-main doesn't have", too few
+      families have a parent. R25 fixes query worlds at **2 root entities**. `ROOTS = 4` has not changed since
+      the harness merged (#2053), and the freeze (entries 44 to 50) didn't check it. The drawn training world of
+      `h9-3822548701` has 120 relation rows, a world of 4 root entities. The 20 training worlds have 64 to 120
+      relation rows each (`OUT2/references/` in the evidence). Implementer 1, who wrote `ROOTS = 4` in
+      #2053, says it was chosen to keep case worlds under the exporter's 2^20-cell guard, before R24, and was
+      never checked against R24 or R25. Merged code never trained at 200 root entities, so "G-main/200" in
+      comments on #2076 doesn't describe merged code. Plan 1.4's figures came from an uncommitted generation whose
+      settings weren't recorded, and stay unverified (entry 48).
+    - **Ruling.** H9's registered worlds are R24's and R25's. A draw from other worlds is not H9's confirmatory
+      draw. This draw is kept and reported with its freeze (plan §1, rules 2 and 8), and no posterior is run on
+      it, now or later. R24's floor and the #2192 scan are not checked on it, since its theories are not H9's.
+      R24 and R25 stand, and the plan doesn't change.
+    - **What else rests on the 4-root worlds.** Entry 48's L of 130,000 and its floor sizing, R28's acceptance
+      run, and R31's identity re-check were all made by the same harness on development worlds of 4 root
+      entities. They stay as records of what was run, but they don't set L or decide R28 and R31 for R24's and
+      R25's worlds.
+    - **The way on, in order, each step a pull request reviewed as before:**
+      1. the harness builds R24's training worlds and R25's query worlds, with a test that reads the root
+         entities and fan-in back from a drawn world. `G-main/200` is `preset("G-main", root_entities=200)` with
+         nothing else overridden. G-main's fan-in is 3 (plan §2.1: three times as many entities at each further
+         level, the preset's default), so the frozen `FAN_IN = 2` departs from G-main too. Query worlds have 2 root
+         entities at G-main's fan-in, drawn by rejection to at most 8 related instances, with attempts seeded
+         `[seed, case, attempt]`. Any other fan-in for them needs a ruling first;
+      2. the L run, the floor sizing, R28's comparison and R31's identity check are made again on development
+         seeds at that commit, with the rules of entries 44 to 48;
+      3. a new run commit (that commit plus `SIZE_CAP_CELLS`) and a new run-freeze entry, which also states the
+         root entities and checks them in the draw;
+      4. seeds from that merge alone, with *S* = `H9/theories` and entry 50's rule.
+      Run freezes `a801469b5` (superseded unused) and `9f8e15b6e` (this draw, not used) are reported with the
+      final one.

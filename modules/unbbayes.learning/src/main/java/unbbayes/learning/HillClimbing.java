@@ -234,6 +234,14 @@ public class HillClimbing extends ScoringToolkit {
 		return getG(variable(i), parents);
 	}
 
+	/**
+	 * The rule of {@code LocalSearch}: the first move must gain more than MIN_GAIN, and a later one must
+	 * beat the best by more than MIN_GAIN, so floating-point noise cannot break a near-tie (#883).
+	 */
+	private static boolean better(double gain, double bestGain, char bestOperation) {
+		return bestOperation == 0 ? gain > bestGain : unbbayes.learning.search.LocalSearch.clearlyBetter(gain, bestGain);
+	}
+
 	private void search() {
 		int n = variablesVector.size();
 		while (steps < MAX_STEPS) {
@@ -259,7 +267,7 @@ public class HillClimbing extends ScoringToolkit {
 						without.remove(fromNode);
 						double toScore = score(to, without);
 						double gain = toScore - familyScore[to];
-						if (gain > bestGain) {
+						if (better(gain, bestGain, bestOperation)) {
 							bestGain = gain;
 							bestOperation = 'd';
 							bestFrom = from;
@@ -273,7 +281,7 @@ public class HillClimbing extends ScoringToolkit {
 							fromParents.add(variablesVector.get(to));
 							double fromScore = score(from, fromParents);
 							gain = (toScore - familyScore[to]) + (fromScore - familyScore[from]);
-							if (gain > bestGain) {
+							if (better(gain, bestGain, bestOperation)) {
 								bestGain = gain;
 								bestOperation = 'r';
 								bestFrom = from;
@@ -289,7 +297,7 @@ public class HillClimbing extends ScoringToolkit {
 						with.add(fromNode);
 						double toScore = score(to, with);
 						double gain = toScore - familyScore[to];
-						if (gain > bestGain) {
+						if (better(gain, bestGain, bestOperation)) {
 							bestGain = gain;
 							bestOperation = 'a';
 							bestFrom = from;

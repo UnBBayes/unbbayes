@@ -10,7 +10,29 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
     uma rede pode abri-la e editá-la, então não coloque nada privado ali, e excluir está desligado.
     A lista de redes mostra só a galeria, mais as redes que o seu navegador abriu (#1332). Esta cópia conta visitas
     com o GoatCounter, que não usa cookies: envia só o nome fixo de uma página, nunca o link, o nome ou o conteúdo de uma
-    rede. As cópias que você roda por conta própria não enviam nada.
+    rede. A hospedagem define um cookie técnico, `GAESA` (afinidade de sessão), por 30 dias, e o editor guarda
+    as suas redes recentes e quais são suas no armazenamento local deste navegador. As cópias que você roda por conta própria não enviam nada.
+
+## Novidades da 1.0.0
+
+A 1.0.0 é a primeira versão final do editor web. Ela traz tudo o que os candidatos a versão já tinham, descrito
+mais abaixo, e estas mudanças desde o primeiro candidato (rc1):
+
+- **Seu trabalho é privado na cópia pública.** A página inicial não lista mais as redes de outros visitantes
+  (#1332, #1882), e abrir um exemplo dá a cada visitante uma cópia só sua, então ninguém vê as suas evidências ou
+  edições (#1879). A lista da página inicial diz o que ela contém: num servidor público aparece "Suas redes recentes
+  (este navegador)", e uma lista vazia avisa que outro navegador ou aparelho não vai mostrá-las (#1918).
+  Quem opera servidores públicos: leia a [nota de segurança](seguranca-lista-redes-web.md).
+- **Uma rede nova começa em silêncio.** Uma rede sem nós não mostra alerta sobre crenças, porque ainda não tem
+  nenhuma (#1881).
+- **A cópia hospedada abre redes atrás de um proxy.** O canal ao vivo funciona atrás do TLS do Cloud Run, e o
+  servidor lista a própria origem como permitida (#1866).
+- **Assistentes de IA** (ChatGPT, Claude) podem usar um servidor por MCP em `/mcp`, com um token de acesso (#851).
+- **Contagem de visitas** na cópia pública: a contagem de visitas não usa cookies próprios e nunca vê o link, o nome ou o conteúdo de uma rede (#1398).
+- **Só versões publicadas.** A versão usa o núcleo 4.48.85 e o módulo MCP 1.0.0, e `GET /api/info` mostra a
+  versão do núcleo.
+
+A lista completa, linha por linha, é o [histórico de mudanças da web](https://github.com/UnBBayes/unbbayes/blob/main/web/CHANGELOG.md).
 
 ## Iniciar
 
@@ -23,6 +45,12 @@ docker compose up --build
 
 Depois abra <http://localhost:8080/>. As redes ficam guardadas entre execuções; `docker compose down -v`
 apaga todas.
+
+!!! warning "Macs com Apple silicon (M1 e posteriores), só na Web 1.0.0"
+    A imagem de contêiner da 1.0.0 foi gerada só para linux/amd64, então `docker compose up` com o arquivo compose da
+    versão para com "no matching manifest for linux/arm64/v8". Acrescente `platform: linux/amd64` sob o serviço em
+    `compose.yaml` (ou passe `--platform linux/amd64` ao `docker run`); o Docker a executa então sob emulação, um pouco
+    mais devagar. O jar roda nativamente. A Web 1.1.0 e as seguintes publicam uma imagem para linux/amd64 e linux/arm64 (#2180); ali esse passo não é necessário.
 
 Sem Docker, com Java 21 ou mais novo, gere o jar uma vez e execute-o:
 
@@ -184,8 +212,19 @@ Os nós de que um resultado trata ficam destacados no canvas.
 - **Imprimir rede…** (⌘P / Ctrl+P) imprime a rede inteira em fundo branco, ajustada à página; **Imprimir
   tabela…** em Buscar imprime a tabela de um nó.
 
+## Privacidade
+
+O que a cópia pública em <https://web.unbbayes.org> conta e guarda (a página inicial aponta para cá). As cópias que você roda por conta própria não enviam nada.
+
+- **Contagem de visitas.** O GoatCounter conta visualizações de página. O GoatCounter não define cookie e recebe só o nome fixo de uma página: nunca o link, o nome ou o conteúdo de uma rede.
+- **Um cookie técnico.** A hospedagem (Google Cloud Run) define o `GAESA`, para afinidade de sessão, por cerca de 30 dias. Ele não carrega informação sobre você.
+- **O armazenamento do seu navegador.** Suas redes recentes, as chaves para editar as que você criou, as suas cópias dos exemplos e as suas preferências de exibição (tema, painéis) ficam guardadas só no armazenamento local deste navegador; o seu nome de autor do histórico de edições fica no armazenamento de sessão da aba. Nada disso é enviado para outro lugar.
+
 ## Limitações conhecidas
 
+- **Botão Voltar (problema conhecido, #2162):** em um navegador que guarda as páginas para o botão Voltar (a maioria),
+  voltar do editor para a página inicial pode deixá-la em "Working…" com todos os botões desativados. Volte pelo
+  link UnBBayes no cabeçalho da página, ou recarregue a página. Corrigido na Web 1.1.
 - **Ainda não está no editor web:** aprendizagem a partir de dados e os plug-ins (MEBN, OOBN, MSBN, PRM e
   outros) só existem no programa de desktop. O plano da primeira versão, e o que ainda falta em relação ao
   desktop, está na [issue #974](https://github.com/UnBBayes/unbbayes/issues/974).
@@ -200,7 +239,7 @@ qualquer pessoa com o link de uma rede pode abri-la e editá-la; lá, excluir es
 cliente tem no máximo 10 conexões e 10 redes novas por minuto. A lista de redes mostra só modelos
 selecionados da galeria, nenhum ainda (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, desde a Web 1.0.0-rc5): ninguém acha as suas
 redes pela lista, mas o link ainda abre a rede. Se você opera um servidor que outras pessoas alcançam, configure
-isso também: veja o [aviso de segurança](../pt/seguranca-lista-redes-web.md). Por isso o servidor também se protege contra um
+isso também: veja o [aviso de segurança](seguranca-lista-redes-web.md). Por isso o servidor também se protege contra um
 cliente que o esgote. Os limites (com o padrão) são propriedades `unbbayes.web.limits.*`, que se mudam em
 `application.properties`, com `--unbbayes.web.limits.<nome>=<valor>` ou por variável de ambiente
 (`UNBBAYES_WEB_LIMITS_NETWORKS=100`); o servidor registra os limites ao iniciar.

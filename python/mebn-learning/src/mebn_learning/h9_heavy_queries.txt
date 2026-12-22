@@ -1,0 +1,18 @@
+# The 17 heaviest H9 queries (R27): the ones the one-JVM run could not hold under 20 GB or that took over 50 s. One key per line: THEORY:CASE:QUERY-INDEX.
+h9-10:case-00:1
+h9-10:case-00:4
+h9-10:case-01:2
+h9-10:case-02:2
+h9-10:case-02:4
+h9-10:case-03:3
+h9-10:case-05:3
+h9-10:case-07:3
+h9-10:case-09:2
+h9-12:case-00:1
+h9-12:case-00:3
+h9-12:case-03:1
+h9-12:case-04:3
+h9-12:case-06:1
+h9-12:case-07:3
+h9-12:case-08:1
+h9-12:case-08:3

@@ -140,6 +140,25 @@ public class DiscreteData {
 		return rows.length;
 	}
 
+	/**
+	 * The rows used, so that other statistics on the same data (a conditional-independence test,
+	 * #888) count the same cases as the scores. Not a copy: do not change it.
+	 *
+	 * @return the complete rows, in order; none holds {@link #MISSING}.
+	 */
+	public int[][] getRows() {
+		return rows;
+	}
+
+	/**
+	 * Not a copy: do not change it.
+	 *
+	 * @return the weight of each row of {@link #getRows()}, or null if every row weighs one.
+	 */
+	public double[] getWeights() {
+		return weights;
+	}
+
 	/** @return how many rows were left out because they had a missing value. */
 	public int getDroppedRowCount() {
 		return dropped;

@@ -586,7 +586,7 @@ public final class StructureActions {
 			NodePositionEdit edit = NodePositionEdit.between(node, oldX, oldY, RESOURCES.getString("moveNodeEdit"),
 					session.refreshHook());
 			if (edit != null) {
-				session.record(edit);
+				session.recordLayout(edit); // positions only: the compiled tree stays (#633)
 			}
 			return ok("Moved " + node.getName() + " to (" + x + ", " + y + ").",
 					new JSONObject().put("name", node.getName()).put("x", x).put("y", y), edit != null)
@@ -642,7 +642,7 @@ public final class StructureActions {
 			moves.end();
 			boolean changed = moved.length() > 0;
 			if (changed) {
-				session.record(new RefreshingEdit(moves, session.refreshHook()));
+				session.recordLayout(new RefreshingEdit(moves, session.refreshHook())); // positions only: the compiled tree stays (#633)
 			}
 			ActionResult result = ok(changed
 					? "Arranged " + nodes.size() + " nodes in " + layerCount(nodes) + " layers, causes above effects."

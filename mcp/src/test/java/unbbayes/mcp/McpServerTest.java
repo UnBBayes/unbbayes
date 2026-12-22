@@ -280,7 +280,7 @@ public class McpServerTest {
 				.getJSONObject("result");
 		assertEquals("n3", again.getJSONObject("structuredContent").getString("network"));
 		assertEquals("A", again.getJSONObject("structuredContent").getJSONObject("data").getJSONArray("defaultTables")
-				.getJSONObject(0).getString("node"));
+				.getString(0));
 	}
 
 	/** The analyses through tools/call. */

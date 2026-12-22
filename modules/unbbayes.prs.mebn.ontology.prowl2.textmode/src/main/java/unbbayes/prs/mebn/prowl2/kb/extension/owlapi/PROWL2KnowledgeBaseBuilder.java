@@ -15,6 +15,11 @@ import unbbayes.prs.mebn.kb.KnowledgeBase;
  */
 public class PROWL2KnowledgeBaseBuilder extends OWL2KnowledgeBaseBuilder {
 
+	// opening a file is the first use of Protege 3: install the filter before SystemUtilities' initializer (#2179)
+	static {
+		unbbayes.prs.mebn.prowl2.Protege3Logging.install();
+	}
+
 	/**
 	 * Default constructor must be public for plug-in support
 	 */

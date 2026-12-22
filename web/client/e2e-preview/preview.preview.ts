@@ -2,11 +2,12 @@
 // two visitors on one example (#1879), run in each browser against a deployed preview (#1393). Screenshots go to
 // test-results/preview/<browser>-<step>.png and are attached to the report. A browser context is a separate
 // browser profile (no shared storage, cookies or tabs), so the two visitors never share a profile.
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { chromium, expect, test, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { COOKIE_PATHS, emptyObserved, outsideHost, problems } from './observedStorage';
 
 const SHOTS = 'test-results/preview';
 
@@ -42,6 +43,72 @@ async function reserveCreations(count: number) {
     await new Promise((resolve) => setTimeout(resolve, wait));
   }
 }
+
+// The store count and clean-up (#2154). A run against a server whose store other people share must not leave
+// networks behind: the live copy refuses new ones at its cap, and deleting is off there. Every network this run
+// makes is noted (id and owner token, from the browser's storage), deleted at the end where the server allows it,
+// and the count in /api/info before and after is compared. A run that grew the store fails, unless
+// PREVIEW_ALLOW_GROWTH=1 says that is expected (a throwaway preview). The counts go to store-count-<browser>.json.
+interface Made { id: string; token?: string }
+const made: Made[] = [];
+let countBefore: number | null = null;
+
+/**
+ * Notes the networks this browser context made. The editor keeps each new network's owner token in localStorage
+ * (unbbayes.owner.<id>, #1283), so the context's storage says which networks it made and lets this run delete them.
+ * (The creating response's body is no use: a browser drops it once the page moves on.) Call before a context closes.
+ */
+async function harvest(context: BrowserContext) {
+  const state = await context.storageState();
+  for (const origin of state.origins) {
+    for (const item of origin.localStorage) {
+      if (item.name.startsWith('unbbayes.owner.') && !made.some((m) => m.id === item.name.slice('unbbayes.owner.'.length))) {
+        made.push({ id: item.name.slice('unbbayes.owner.'.length), token: item.value });
+      }
+    }
+  }
+}
+
+async function storeCount(baseURL: string): Promise<{ count: number | null; limit: number | null; deleteAllowed: boolean }> {
+  const info = (await (await fetch(new URL('/api/info', baseURL))).json()) as { networkCount?: number; networkLimit?: number; deleteAllowed?: boolean };
+  return { count: info.networkCount ?? null, limit: info.networkLimit ?? null, deleteAllowed: info.deleteAllowed ?? false };
+}
+
+test.beforeAll(async ({}, testInfo) => {
+  countBefore = (await storeCount(testInfo.project.use.baseURL!)).count;
+});
+
+test.afterEach(async ({ context }) => {
+  await harvest(context);
+});
+
+test.afterAll(async ({}, testInfo) => {
+  const baseURL = testInfo.project.use.baseURL!;
+  const before = await storeCount(baseURL);
+  let deleted = 0;
+  if (before.deleteAllowed) {
+    for (const network of made) {
+      const answer = await fetch(new URL(`/api/networks/${network.id}`, baseURL), {
+        method: 'DELETE',
+        headers: network.token ? { 'X-Owner-Token': network.token } : {},
+      });
+      deleted += answer.status === 204 ? 1 : 0;
+    }
+  }
+  const after = await storeCount(baseURL);
+  const grew = countBefore !== null && after.count !== null ? after.count - countBefore : null;
+  mkdirSync(SHOTS, { recursive: true });
+  writeFileSync(`${SHOTS}/store-count-${testInfo.project.name}.json`, JSON.stringify({
+    project: testInfo.project.name, url: baseURL, countBefore, countAfter: after.count, limit: after.limit,
+    created: made.length, deleted, deleteAllowed: before.deleteAllowed, grew,
+  }, null, 2));
+  console.log(`store: ${countBefore} before, ${after.count} after (limit ${after.limit}); this run made ${made.length}, deleted ${deleted}`);
+  if (grew !== null && grew > 0 && process.env.PREVIEW_ALLOW_GROWTH !== '1') {
+    throw new Error(`this run left ${grew} network(s) in the server's store: it made ${made.length}, deleted ${deleted} (`
+      + (before.deleteAllowed ? 'an unedited example copy cannot be deleted, and a deleted network counts until the purge' : 'deleting is off there')
+      + '). Run against a throwaway server, or set PREVIEW_ALLOW_GROWTH=1 if growth is expected.');
+  }
+});
 
 /** examples/bn/net in the repository. */
 const EXAMPLES = fileURLToPath(new URL('../../../examples/bn/net/', import.meta.url));
@@ -108,8 +175,10 @@ test('evidence and beliefs', async ({ page }, testInfo) => {
 
 test('two visitors see only their own evidence and edits', async ({ browser }, testInfo) => {
   await reserveCreations(2);
-  const a = await (await browser.newContext()).newPage();
-  const b = await (await browser.newContext()).newPage();
+  const contextA = await browser.newContext();
+  const contextB = await browser.newContext();
+  const a = await contextA.newPage();
+  const b = await contextB.newPage();
   const idA = await openAsia(a);
   const idB = await openAsia(b);
   expect(idB, 'each visitor has a network of their own').not.toBe(idA);
@@ -134,8 +203,10 @@ test('two visitors see only their own evidence and edits', async ({ browser }, t
   await expect(b.getByRole('heading', { level: 1 })).not.toHaveText("A's clinic");
   await shot(b, testInfo, '5-two-visitor-B-after');
 
-  await a.context().close();
-  await b.context().close();
+  await harvest(contextA);
+  await harvest(contextB);
+  await contextA.close();
+  await contextB.close();
 });
 
 // The first five minutes of a new visitor (#1881): an empty canvas, two nodes and an arc, evidence. A visitor
@@ -159,6 +230,26 @@ test('first five minutes: no alert nobody asked for', async ({ page }, testInfo)
   const alerts = () => page.evaluate(() => (window as unknown as { __alerts: string[] }).__alerts);
   const frames: string[] = [];
   page.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => frames.push(typeof payload === 'string' ? payload : payload.toString())));
+
+  // what this browser really ends up with: Set-Cookie of the page and the info call, outside hosts, storage (#2142)
+  const observed = emptyObserved();
+  const origin = new URL(testInfo.project.use.baseURL ?? process.env.PREVIEW_URL ?? '').origin;
+  page.on('request', (r) => {
+    const host = outsideHost(r.url(), origin);
+    if (host && !observed.hosts.includes(host)) {
+      observed.hosts.push(host);
+    }
+  });
+  page.on('response', async (r) => {
+    const u = new URL(r.url());
+    if (u.origin === origin && (COOKIE_PATHS as readonly string[]).includes(u.pathname)) {
+      for (const h of await r.headersArray()) {
+        if (h.name.toLowerCase() === 'set-cookie') {
+          observed.set_cookie[u.pathname].push(h.value);
+        }
+      }
+    }
+  });
 
   await page.goto('/');
   await page.getByRole('button', { name: 'New network', exact: true }).click();
@@ -205,9 +296,64 @@ test('first five minutes: no alert nobody asked for', async ({ page }, testInfo)
   await page.waitForTimeout(1500);
   await shot(page, testInfo, '6-first-five-minutes-3-evidence');
 
+  // the storage the flow left, for the privacy check (#2142); the /api/info call is made in the page's own cookie jar
+  await page.request.get('/api/info').then(async (r) => {
+    for (const h of r.headersArray()) {
+      if (h.name.toLowerCase() === 'set-cookie') {
+        observed.set_cookie['/api/info'].push(h.value);
+      }
+    }
+  });
+  const inPage = await page.evaluate(() => ({
+    document_cookie: document.cookie,
+    local_storage: Object.keys(localStorage),
+    session_storage: Object.keys(sessionStorage),
+  }));
+  Object.assign(observed, inPage, { cookies: (await page.context().cookies()).map((c) => c.name) });
+  expect(problems(observed), 'the observed_storage block must have every key').toEqual([]);
+  mkdirSync(SHOTS, { recursive: true });
+  writeFileSync(`${SHOTS}/${testInfo.project.name}-6-first-five-minutes-observed-storage.json`, JSON.stringify(observed, null, 1));
+
   // the alerts go to a file per browser, for the gate's manifest (flow first-five-minutes, unexpected_alerts)
   const seen = await alerts();
   mkdirSync(SHOTS, { recursive: true });
   writeFileSync(`${SHOTS}/${testInfo.project.name}-6-first-five-minutes-alerts.json`, JSON.stringify({ unexpected_alerts: seen }, null, 1));
   expect(seen, 'alerts that appeared in the first five minutes').toEqual([]);
+});
+
+// Back from the editor to the start page (#2162). A browser may restore the start page from its back/forward cache
+// exactly as it was left, "Working…" with every button disabled. Playwright's Chromium switches that cache off, so this
+// test turns it back on; it asserts the page really was restored (pageshow with persisted=true), so it cannot pass by
+// reloading. Chromium only: it is the browser whose cache this models, and the other two behave as their own.
+test.describe('Back to the start page', () => {
+  test('the start page restored by Back is usable, not stuck on Working…', async ({ browserName, baseURL }, testInfo) => {
+    test.skip(browserName !== 'chromium', 'back/forward cache is modelled in Chromium only');
+    await reserveCreations(1);
+    // a browser of its own, started without the flag that switches the cache off, so the other tests are unchanged
+    const browser = await chromium.launch({ ignoreDefaultArgs: ['--disable-back-forward-cache'], channel: testInfo.project.use.channel });
+    const ownContext = await browser.newContext({ baseURL: baseURL! });
+    const page = await ownContext.newPage();
+    await page.addInitScript(() => {
+      window.addEventListener('pageshow', (event) => {
+        (window as unknown as { __restored: boolean[] }).__restored ??= [];
+        (window as unknown as { __restored: boolean[] }).__restored.push(event.persisted);
+      });
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'New network', exact: true }).click();
+    await page.waitForURL(/\?network=/);
+    await connected(page);
+
+    // a page restored from the cache fires no load event, so wait for the navigation to commit only
+    await page.goBack({ waitUntil: 'commit' });
+    await page.waitForURL((u) => !u.search.includes('network='), { waitUntil: 'commit' });
+    // the first pageshow after Back must be a restore from the cache, or this test proves nothing
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __restored?: boolean[] }).__restored ?? []))
+      .toContain(true);
+    await expect(page.getByText('Working…')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'New network', exact: true })).toBeEnabled();
+    await harvest(ownContext);
+    await browser.close();
+  });
 });

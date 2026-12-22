@@ -45,6 +45,7 @@ import jakarta.annotation.PreDestroy;
 import unbbayes.actions.Action;
 import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
+import unbbayes.web.WebActions;
 import unbbayes.actions.ActionResult;
 import unbbayes.actions.FileAccess;
 import unbbayes.actions.NetworkSession;
@@ -152,7 +153,7 @@ public class NetworkService {
 	private final NetworkSnapshots codec;
 	private final int snapshotEvery;
 	/** The core's actions without the refused ones, so not even a batch can reach those (#749). */
-	private final ActionRegistry actions = ActionRegistry.standardWithout(REFUSED);
+	private final ActionRegistry actions = WebActions.registry();
 	private final int queueCapacity;
 	private final int maxNodes;
 	private final FileAccess noFiles;
@@ -386,7 +387,9 @@ public class NetworkService {
 		long count = oplog.count();
 		if (count >= limits.networks()) {
 			throw new LimitExceededException(NETWORK_LIMIT,
-					"this server already has " + count + " networks, the most it keeps", "Delete some networks.");
+					"this server already has " + count + " networks, the most it keeps",
+					allowDelete ? "Delete some networks."
+							: "Deleting is turned off here, so ask whoever runs this server to raise unbbayes.web.limits.networks.");
 		}
 		checkStorage();
 	}
@@ -1012,6 +1015,20 @@ public class NetworkService {
 	/** Whether networks may be deleted here (#1261); the start page hides Delete when not. */
 	public boolean isDeleteAllowed() {
 		return allowDelete;
+	}
+
+	/**
+	 * How many networks the server holds, deleted ones awaiting the purge included: the number the
+	 * network limit is checked against (#2154). /api/info shows it so a test run can see whether it
+	 * left networks behind.
+	 */
+	public long networkCount() {
+		return oplog.count();
+	}
+
+	/** The most networks this server keeps ({@code unbbayes.web.limits.networks}). */
+	public long networkLimit() {
+		return limits.networks();
 	}
 
 	/** For tests: replaces the clock that times idle networks. */

@@ -79,6 +79,7 @@ theory infers.
 
 `posteriors.json` has one record per `--node`/`--entity` pair: the node, the entity, `states`, `probabilities`, `built` and
 `warnings`. A query whose network UnBBayes cannot build has `built: false` and the reason; it is not an error.
+`states` and `probabilities` are in the learner's order, state k first: UnBBayes lists a node's states sorted by name (`A_s10` before `A_s2`), and the exporter and `query` read a state by its name `<node>_s<k>`, never by its position in that list (#2182).
 
 ## Limits (read these first)
 
@@ -92,11 +93,25 @@ theory infers.
   engine builds bigger ones, slowly) comes back `built: false` with its size, never a match. `export --any-as chain` writes an `ANY` over
   such a slot as a chain of two-parent nodes (500 instances in 2.4 s), but UnBBayes' pruning then does not finish, so a query on it must
   run with pruning off (`query` does so by itself): see the same page.
-* **A query too large for exact inference can be answered by sampling (UnBBayes, not `mebn-learning query`).** When a query's SSBN needs a junction tree with billions of cells (on generated worlds this came from aggregations over all the siblings under one parent, for example "is any other child of my parent in state 0"), exact inference does not fit in memory. Open the exported MTheory in UnBBayes, click **Open MEBN Options**, choose **Grounded Gibbs Sampling** in the tab **SSBN Algorithm** (it needs the MEBN Gibbs plug-in), and run the query. The answer is an estimate, not exact: **check its warnings**. A run with no warning is within about 2 percentage points of the exact value on the tutorial's examples; a warning gives the largest R-hat and the standard error, and then the probabilities may be off by more. `mebn-learning query` has no sampling option and stays exact. Step by step: [tutorial, MEBN step 6](../../../docs/tutorials/mebn.md#6-another-ssbn-algorithm-gibbs-sampling).
+* **A query too large for exact inference can be answered by sampling (UnBBayes, not `mebn-learning query`).** When a query's junction tree does not fit in memory, exact inference cannot answer it (on the H9 development worlds at the merged harness, 7996f19cc, the largest clique of any query is 262,144 cells, and 4,194,304 on sizing seeds 22 to 41, so those fit; the limit is for larger worlds). Open the exported MTheory in UnBBayes, click **Open MEBN Options**, choose **Grounded Gibbs Sampling** in the tab **SSBN Algorithm** (it needs the MEBN Gibbs plug-in), and run the query. The answer is an estimate, not exact: **check its warnings**. A run with no warning is within about 2 percentage points of the exact value on the tutorial's examples; a warning gives the largest R-hat and the standard error, and then the probabilities may be off by more. `mebn-learning query` has no sampling option and stays exact. Step by step: [tutorial, MEBN step 6](../../../docs/tutorials/mebn.md#6-another-ssbn-algorithm-gibbs-sampling).
 * **A gate written as a context node** (`gate_as: context_node`, the default) needs the subclass observed for every queried entity;
   if it is not, UnBBayes cannot prove the context and silently uses the gate-false row. `query` warns about each such entity.
   `--gate-as input_node` writes the gate as an input node, which marginalises an unobserved subclass; it does not work for a family
   whose first feature is `ANY`.
+* **`ANY` over the children of a hub is written as shared count nodes** (R28, #2175; the default, `--any-as hub`). A feature whose path goes
+  up one foreign key and comes down another to the same hub type (the other children of my parent), or comes down one foreign key from
+  the entity (my children), is not written as a helper that reads every child. It reads a **hub count**: a node on the hub with three
+  states, zero, one or many children in the state, fed by a Boolean **indicator** of each child ("the attribute is in the state"), and,
+  when the entity is itself one of the children of its hub, an **own-in** node (true when the entity is in the group and in the state).
+  The feature is true when the count is many, or one and the entity is not that one. The count is capped at two, which is exact for "any"
+  and for "any other", so nothing is approximated. The nodes are shared by key (hub type, relation of the children, attribute, state), so
+  features of several families that ask the same question read one count; this is what keeps the cliques small, because the helpers that
+  overlap on the same siblings no longer meet in one clique (measured offline on the 17 heaviest development queries of H9: the largest
+  clique falls from 143 to 1,162 million cells to at most 2 million, with the posteriors within 2e-07 of the learner's). The hub count has
+  3 x 2^c cells for c children of one hub, so the 2^20 guard applies at about 18 children per hub (`table_cells_log2` and
+  `hub_count_table_cells_log2` in the report); above it the family is `buildable_on_training_data: false`, never approximated. Longer
+  paths, forward-only paths, `VALUE` and noisy-or features keep the direct form below. The report lists each hub feature under `hub_counts`
+  (family, feature, shape, the three nodes), and `--any-as parents` writes the direct form for a comparison.
 * **`ANY` over a to-many slot is a helper node** (#1756, slice 7). The exporter writes each such feature as a Boolean resident node of its
   own (`<family>_any<j>`), deterministic (true when some related instance is in the state, false otherwise), with `false` as its default
   distribution, so an entity with no related instance reads `false` as the learner does, and the family keeps its other parents (gate,

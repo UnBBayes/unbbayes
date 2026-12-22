@@ -250,9 +250,17 @@ public class GreedyEquivalenceSearch {
 	 * @return the CPDAG after the chosen operator, or null if there is none
 	 */
 	private Pdag bestStep(Pdag g, List<Operator> candidates) {
-		// stable: equal gains keep the name order
-		Collections.sort(candidates, (a, b) -> Double.compare(b.gain, a.gain));
-		for (Operator candidate : candidates) {
+		// the largest gain first; gains within MIN_GAIN of each other keep the name order, so noise in
+		// the score cannot choose between them (#883; a sort cannot use a tolerance, it is not transitive)
+		List<Operator> left = new ArrayList<Operator>(candidates);
+		while (!left.isEmpty()) {
+			int best = 0;
+			for (int i = 1; i < left.size(); i++) {
+				if (LocalSearch.clearlyBetter(left.get(i).gain, left.get(best).gain)) {
+					best = i;
+				}
+			}
+			Operator candidate = left.remove(best);
 			if (candidate.insert && !noSemiDirectedPath(g, candidate.y, candidate.x, candidate.blocking)) {
 				continue;
 			}

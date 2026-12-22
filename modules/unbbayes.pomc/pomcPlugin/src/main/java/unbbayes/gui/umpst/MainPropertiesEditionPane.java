@@ -1,5 +1,6 @@
 package unbbayes.gui.umpst;
 
+import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -40,6 +41,15 @@ public class MainPropertiesEditionPane {
 	private MaskFormatter maskFormatter;
 	
 	private JPanel panel; 
+
+	/**
+	 * What {@link #getPanel()} returns: the titled border around {@link #panel} (the form), which sits in a scroll
+	 * pane. The border's title used to be on the form itself; when a split pane gave the form less height than it
+	 * needs, GridBagLayout centred the form's rows and pushed the blue title banner over the border's title, so
+	 * "Goals Details" ("Detalhes do objetivo") was cut in half (#2364). Now the title belongs to this wrapper, and
+	 * a short form scrolls instead.
+	 */
+	private final JPanel wrapper = new JPanel(new BorderLayout());
 	
 	private final JButton btnCancel;
 	private final JButton btnOK; 
@@ -109,23 +119,23 @@ public class MainPropertiesEditionPane {
 		c.gridx    = 0; 
 		c.gridy    = 3; 
 		c.gridwidth= 1;
-		panel.add( new JLabel("Description: "), c);
+		panel.add( new JLabel(resource.getString("ttDescription")), c); // "Description: " (#2308: in the interface's language)
 
 		c.gridx = 0; 
 		c.gridy = 4;
 		c.gridwidth=1;
 		
-		panel.add(new JLabel("Author Name: "), c);
+		panel.add(new JLabel(resource.getString("ttAuthorName")), c);
 
 		c.gridx = 0; 
 		c.gridy = 5;
 		c.gridwidth=1;
-		panel.add( new JLabel("Date: "), c);
+		panel.add( new JLabel(resource.getString("ttDate")), c);
 
 		c.gridx = 0; 
 		c.gridy = 6;
 		c.gridwidth=1;
-		panel.add( new JLabel("Comments: "), c);
+		panel.add( new JLabel(resource.getString("ttComments")), c);
 
 		if (nameLimited){
 			nameText = new JTextArea(1,SIZE_COLUMNS_TEXT);
@@ -241,7 +251,11 @@ public class MainPropertiesEditionPane {
 			
 		}
 		
-		panel.setBorder(BorderFactory.createTitledBorder(panelName));
+		// the title on the wrapper, the form in a scroll pane without a border of its own (#2364)
+		JScrollPane scroll = new JScrollPane(panel);
+		scroll.setBorder(BorderFactory.createEmptyBorder());
+		wrapper.add(scroll, BorderLayout.CENTER);
+		wrapper.setBorder(BorderFactory.createTitledBorder(panelName));
 		
 		titleLabel.setText(_title);
 		
@@ -294,7 +308,22 @@ public class MainPropertiesEditionPane {
 		c.weightx = weightx;
 	}
 
+	/**
+	 * The form with its titled border, to add to an editor (#2364: the border is on this wrapper, the form scrolls
+	 * inside it). Callers may replace the border, as the hypothesis editor does.
+	 *
+	 * @return the panel to show
+	 */
 	public JPanel getPanel(){
+		return wrapper; 
+	}
+
+	/**
+	 * The form itself, the rows of labels and fields inside {@link #getPanel()}'s scroll pane; for tests.
+	 *
+	 * @return the form
+	 */
+	JPanel getForm(){
 		return panel; 
 	}
 	

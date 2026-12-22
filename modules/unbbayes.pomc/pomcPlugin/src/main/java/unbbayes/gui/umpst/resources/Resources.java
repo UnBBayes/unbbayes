@@ -198,10 +198,16 @@ public class Resources extends GuiResources {
 		
 		{"ttType" , "Type: "},
 		{"ttDescription" , "Description: "},
+		{"ttAuthorName" , "Author Name: "},
+		{"ttDate" , "Date: "},
+		{"ttComments" , "Comments: "},
 		
 		{"ttColType" , "Type"},
 		{"ttColDescription" , "Description"},
 		
+		{"ttGoalDetails" , "Goal Details"},
+		{"ttHypothesisDetails" , "Hypothesis Details"},
+		{"ttEntityDetails" , "Entity Details"},
 		{"ttRuleDetails" , "Rule Details"},
 		{"ttGroupDetails" , "Group Details"},
 		

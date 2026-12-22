@@ -464,4 +464,69 @@ public class PCStableTest {
 		}
 		return true;
 	}
+
+	/** #884: a test with too few rows per degree of freedom is taken as independence. */
+	@Test
+	public void tooFewRowsPerDegreeOfFreedomSeparate() {
+		// four rows with x = y: G2 = 8 ln 2 = 5.55 on 1 df, p = 0.019 < 0.05, so a dependence
+		int[][] rows = { { 0, 0 }, { 0, 0 }, { 1, 1 }, { 1, 1 } };
+		ContingencyTest test = new ContingencyTest(rows, new int[] { 2, 2 }, null, Statistic.G_SQUARED);
+		List<String> names = Arrays.asList("x", "y");
+		assertTrue(new PCStable(test, names).setAlpha(0.05).learn().isAdjacent(0, 1));
+		assertTrue(new PCStable(test, names).setAlpha(0.05).setMinRowsPerDegreeOfFreedom(4).learn().isAdjacent(0, 1));
+		// 4 rows < 5 per df: not enough data to show the dependence
+		PCStable sparse = new PCStable(test, names).setAlpha(0.05).setMinRowsPerDegreeOfFreedom(5);
+		assertFalse(sparse.learn().isAdjacent(0, 1));
+		assertEquals(5, sparse.getMinRowsPerDegreeOfFreedom(), 0);
+	}
+
+	@Test(expected = IllegalArgumentException.class)
+	public void rowsPerDegreeOfFreedomIsFinite() {
+		ContingencyTest test = new ContingencyTest(new int[][] { { 0, 0 } }, new int[] { 2, 2 }, null,
+				Statistic.G_SQUARED);
+		new PCStable(test, Arrays.asList("x", "y")).setMinRowsPerDegreeOfFreedom(Double.POSITIVE_INFINITY);
+	}
+
+	@Test(expected = IllegalArgumentException.class)
+	public void rowsPerDegreeOfFreedomIsNotNegative() {
+		ContingencyTest test = new ContingencyTest(new int[][] { { 0, 0 } }, new int[] { 2, 2 }, null,
+				Statistic.G_SQUARED);
+		new PCStable(test, Arrays.asList("x", "y")).setMinRowsPerDegreeOfFreedom(-1);
+	}
+
+	/** #884: the toolkit path needs 5 rows per degree of freedom before a test shows a dependence. */
+	@Test
+	public void learnIntoNeedsFiveRowsPerDegreeOfFreedom() {
+		int[][] rows = { { 0, 0 }, { 1, 1 } };
+		// 4 rows with x = y: dependent at 0.05 (p = 0.019) but fewer than 5 rows for 1 df
+		assertTrue(skeleton(PCStable.learnInto(binaryNodes("x", "y"), rows, new int[] { 2, 2 }, 2, "0.05",
+				true, false)).isEmpty());
+		// 6 rows: enough, and p = 0.0014
+		assertEquals(Collections.singleton("x|y"), skeleton(PCStable.learnInto(binaryNodes("x", "y"), rows,
+				new int[] { 3, 3 }, 2, "0.05", true, false)));
+	}
+
+	/** #2266: the toolkit parameter is alpha, then optionally rows=K; rows=0 lifts the limit. */
+	@Test
+	public void theToolkitParameterTakesRowsPerDegreeOfFreedom() {
+		assertEquals(PCStable.TOOLKIT_MIN_ROWS_PER_DEGREE_OF_FREEDOM, PCStable.parseRowsPerDegreeOfFreedom("0.01"), 0);
+		assertEquals(PCStable.TOOLKIT_MIN_ROWS_PER_DEGREE_OF_FREEDOM, PCStable.parseRowsPerDegreeOfFreedom(null), 0);
+		assertEquals(0, PCStable.parseRowsPerDegreeOfFreedom("0.01, rows=0"), 0);
+		assertEquals(10, PCStable.parseRowsPerDegreeOfFreedom(", ROWS = 10"), 0);
+		assertEquals(0.01, PCStable.parseAlpha("0.01, rows=0"), 0);
+		assertEquals(PCStable.DEFAULT_ALPHA, PCStable.parseAlpha(", rows=0"), 0);
+		for (String bad : new String[] { "0.01, depth=3", "0.01, rows=-1", "0.01, rows=many", "0.01, rows",
+				"0.01, rows=Infinity", "0.01, rows=NaN" }) {
+			try {
+				PCStable.parseRowsPerDegreeOfFreedom(bad);
+				throw new AssertionError("accepted " + bad);
+			} catch (IllegalArgumentException expected) {
+				// the message names the option
+			}
+		}
+		// rows=0 keeps the arc the default rule drops at 4 rows (learnIntoNeedsFiveRowsPerDegreeOfFreedom)
+		int[][] rows = { { 0, 0 }, { 1, 1 } };
+		assertEquals(Collections.singleton("x|y"), skeleton(PCStable.learnInto(binaryNodes("x", "y"), rows,
+				new int[] { 2, 2 }, 2, "0.05, rows=0", true, false)));
+	}
 }

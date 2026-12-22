@@ -60,7 +60,7 @@ doenças possíveis, e a maioria dos outros 134 nós são coisas que um patologi
 
 ## 3. Compile
 
-Clique em **Compilar árvore de junção** (*Compile Bayesian Network*) na barra de ferramentas.
+Clique em **Compilar rede bayesiana** (*Compile Bayesian Network*) na barra de ferramentas.
 
 ![O Pathfinder compilado: a árvore de evidências à esquerda, os nós com suas probabilidades à direita](../assets/tutorials/incremental-junction-tree-pt/light/02-compiled.png#only-light)
 ![O Pathfinder compilado: a árvore de evidências à esquerda, os nós com suas probabilidades à direita](../assets/tutorials/incremental-junction-tree-pt/dark/02-compiled.png#only-dark)

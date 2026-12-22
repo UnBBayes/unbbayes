@@ -38,6 +38,10 @@ UnBBayes de novo: **Arquivo > Abrir...** (*File > Open...*) passa a abrir arquiv
 barra de ferramentas ganha um botão para uma nova MEBN. As duas últimas seções usam também o plug-in
 **MEBN Noisy-MAX** (`unbbayes.prs.mebn.ssbn.noisymax-<versão>-dist.zip`) e o plug-in **MEBN Gibbs**
 (`unbbayes.prs.mebn.simulation.sampling.GibbsSampling-<versão>-dist.zip`), instalados do mesmo jeito.
+O MEBN Gibbs precisa de mais dois plug-ins, instalados do mesmo jeito: o plug-in de amostragem de Gibbs
+(`unbbayes.simulation.sampling.GibbsSampling-<versão>-dist.zip`) e o que ele usa, a amostragem de Monte Carlo
+(`unbbayes.simulation.montecarlo.sampling-<versão>-dist.zip`). Se faltar um deles, **Grounded Gibbs Sampling**
+não aparece na lista **SSBN Algorithm**, e o UnBBayes escreve um aviso no console com o nome do plug-in que falta.
 
 ### Encontre o plug-in
 

@@ -5,12 +5,26 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
+## Unreleased (1.2.2)
+
+A patch for two defects of 1.2.1 found in Claude Desktop. In `create_network`'s result, `defaultTables` went back to
+plain node names, as the output schema and the other tools have it; the reasons are in the new `defaultTableReasons`.
+
+### Bugs fixed
+
+| Issue | Summary |
+|---|---|
+| 2287 | The gallery's networks open by name in the Claude Desktop extension: `child`, `hailfinder`, `insurance`, `sachs` and `win95pts` are bundled with it (read-only, with their attribution), next to the other examples, and a bare file name that is not in the networks folder, with or without its `.net`, opens from them. When a file cannot be opened, the error names the networks folder, lists the bundled networks and says to copy the file into the networks folder; before, the model could not tell the user what to do and asked for access to a folder the server cannot widen. |
+| 2286 | `create_network` no longer fails the output schema in clients that validate it (Claude Desktop): `defaultTables` lists plain node names, as in every other tool, and the new `defaultTableReasons` says why each table was left at its default. Before, its entries were `{node, reason}` objects, the client rejected the result, and the model went on without UnBBayes. A test now runs a result of every tool, and the partly filled shape of `create_network`, against the declared schema. A `create_network` that fails leaves the network that was open as it was. |
+
 ## Unreleased (1.2.1)
 
 ### Features
 
 | Issue | Summary |
 |---|---|
+| 1314 | A worked gallery demo, EN and PT (`docs/tutorials/mcp-gallery.md`): Claude Code opens the Insurance network, enters a teenager's severe accident and quotes 92.9% for a repair bill of $10,000 or more; the engine's four numbers match pgmpy's. `mcp/eval/demo_gallery.py` and `demo_gallery_claude_code.py` repeat it. The Claude Desktop transcript and the screen capture follow. |
+| 739 | The release page now carries all five zips: 1.2.0 listed Linux, Windows and Intel macOS downloads in the docs but only the Apple-silicon one was attached. The packages workflow now attaches every file it built and checked, with `SHA256SUMS`, when an `mcp-v*` tag is pushed. |
 | 1313 | The entry for the official MCP registry is ready (`mcp/registry/server.json`, an `mcpb` package, checked against the registry's schema on every build; the release step writes its version, URL and SHA-256 from the built `.mcpb`), with a `glama.json`, the steps for Smithery and mcp.so, and a test of a listing after it is published. Nothing is listed yet: each registry waits for Rommel's account and OK. |
 
 ### Bugs fixed

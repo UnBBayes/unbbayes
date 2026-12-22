@@ -2,7 +2,6 @@ package unbbayes.gui.umpst.goal;
 
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
@@ -159,7 +158,7 @@ public class HypothesisEditionPanel extends IUMPSTPanel {
 				new MainPropertiesEditionPane(buttonCancel, 
 						buttonSave, 
 						title, 
-						"Hypothesis Details",
+						resource.getString("ttHypothesisDetails"),
 						null,
 						null, false); 
 
@@ -514,8 +513,8 @@ public class HypothesisEditionPanel extends IUMPSTPanel {
 		
 		DefaultTableModel tableModel = new DefaultTableModel(data, columnNames);
 		JTable table = new JTable(tableModel);
-		table.setEnabled(false);
-		table.setGridColor(Color.WHITE); 
+		// read-only, in the theme's colours (#570)
+		unbbayes.gui.umpst.TraceabilityTables.readOnly(table);
 		
 		table.getColumnModel().getColumn(0).setMaxWidth(100); 
 		table.getColumnModel().getColumn(1).setMinWidth(1000); 

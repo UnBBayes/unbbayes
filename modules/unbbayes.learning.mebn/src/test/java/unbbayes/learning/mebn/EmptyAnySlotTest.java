@@ -91,10 +91,10 @@ public class EmptyAnySlotTest {
 		TheoryExporter exporter = new TheoryExporter();
 		MultiEntityBayesianNetwork mebn = exporter.export(new JSONObject(THEORY), "E");
 		String script = mebn.getDomainResidentNode("Y_any1").getTableFunction();
-		assertTrue(script, script.contains("true = 1.000000000") && script.contains("true = 0.000000000"));
-		// the last else, the default distribution of the MFrag, is [true 0, false 1]
+		assertTrue(script, script.contains("Y_any1_true = 1.000000000") && script.contains("Y_any1_true = 0.000000000"));
+		// the last else, the default distribution of the MFrag, is [true 0, false 1]; the helper has two states, no absurd (#2258)
 		String dflt = script.substring(script.lastIndexOf("else"));
-		assertTrue(dflt, dflt.contains("true = 0.000000000") && dflt.contains("false = 1.000000000") && dflt.contains("absurd = 0.000000000"));
+		assertTrue(dflt, dflt.contains("Y_any1_true = 0.000000000") && dflt.contains("Y_any1_false = 1.000000000") && !dflt.contains("absurd"));
 		boolean noted = false;
 		for (String n : exporter.getAddedByExporter()) {
 			noted |= n.startsWith("Y_any1:") && n.contains("added by the exporter, deterministic, not learned");

@@ -90,6 +90,13 @@ ALLOW: tuple[Allow, ...] = (
         exact=False,
     ),
     Allow(
+        paths=("docs/project/history.md", "docs/pt/historia.md"),
+        url=r"sourceforge\.net/projects/unbbayes/",
+        reason="History: the History page (#151) cites the paper's 2002 reference to the SourceForge project page "
+               "and says where the project grew up.",
+        exact=False,
+    ),
+    Allow(
         paths=("docs/get-started/downloads.md",),
         url=r"sourceforge\.net/projects/unbbayes/files/.*",
         reason="History: the legacy-release list names each file's original SourceForge folder (#190), and the "

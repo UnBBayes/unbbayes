@@ -36,6 +36,10 @@ UnBBayes again: **File > Open** now opens `.ubf` files (MTheories), and the tool
 MEBN. The last two sections also use the **MEBN Noisy-MAX** plug-in
 (`unbbayes.prs.mebn.ssbn.noisymax-<version>-dist.zip`) and the **MEBN Gibbs** plug-in
 (`unbbayes.prs.mebn.simulation.sampling.GibbsSampling-<version>-dist.zip`), installed the same way.
+MEBN Gibbs needs two more plug-ins, which you install the same way: the Gibbs sampling plug-in
+(`unbbayes.simulation.sampling.GibbsSampling-<version>-dist.zip`) and the one it needs, Monte Carlo sampling
+(`unbbayes.simulation.montecarlo.sampling-<version>-dist.zip`). If one of them is missing, **Grounded Gibbs Sampling**
+is not in the **SSBN Algorithm** list, and UnBBayes prints a warning on the console that names the missing plug-in.
 
 ### Find the plug-in
 

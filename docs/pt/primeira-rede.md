@@ -57,6 +57,11 @@ Ou inicie o UnBBayes já com o arquivo: `java -jar unbbayes.jar -gui -n examples
 A mesma rede está em [`examples/bn/net/asia.net`](../../examples/bn/net/asia.net) no código-fonte, e no
 formato XMLBIF em `examples/bn/xml-bif/asia.xml`.
 
+**Ou abra pela galeria.** Escolha **Arquivo > Abrir da galeria...** (*File > Open from Gallery...*), selecione *Asia (chest clinic)* na lista e clique em **Abrir**. O UnBBayes mostra antes o crédito, a fonte e a licença do modelo, baixa o arquivo da fonte no seu computador, confere com o SHA-256 fixado e o abre. Veja [Abrir um modelo da galeria](abrir-da-galeria.md) (disponível a partir do UnBBayes 4.50.0).
+
+![A janela Abrir da galeria com Asia selecionado: crédito, fonte e licença à direita](../assets/gallery-desktop/open-from-gallery-pt.png#only-light)
+![A janela Abrir da galeria com Asia selecionado: crédito, fonte e licença à direita](../assets/gallery-desktop/open-from-gallery-pt-dark.png#only-dark)
+
 ![A rede Asia aberta no modo de edição: oito nós, A, S, T, L, B, E, X e D, ligados por setas](../assets/tutorials/first-network-pt/light/01-open.png#only-light)
 ![A rede Asia aberta no modo de edição: oito nós, A, S, T, L, B, E, X e D, ligados por setas](../assets/tutorials/first-network-pt/dark/01-open.png#only-dark)
 
@@ -102,7 +107,7 @@ estados do nó selecionado.
 
 ## 3. Compile
 
-Clique no botão **Compilar árvore de junção** (*Compile Bayesian Network*) da barra de ferramentas da janela
+Clique no botão **Compilar rede bayesiana** (*Compile Bayesian Network*) da barra de ferramentas da janela
 (passe o mouse sobre os botões para ver seus nomes). O UnBBayes monta uma *árvore de junção*, a estrutura que
 usa para calcular as probabilidades, e passa ao *modo compilado*:
 

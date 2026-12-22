@@ -71,6 +71,10 @@ public class Resources_pt extends ListResourceBundle {
 		// média sobre reamostras bootstrap na janela do algoritmo (#1863)
 		{"bootstrapCheck","Média sobre reamostras bootstrap"},
 		{"bootstrapTooltip","<html>Só Tabu e HillClimbing: aprende a estrutura em cada reamostra dos dados e mantém<br>os arcos encontrados em mais que a fração do limiar delas. Leva cerca de reamostras \u00d7 uma execução.</html>"},
+		{"pcBoundLabel","PC-stable: {0} linhas por grau de liberdade"},
+		{"pcNoBoundLabel","PC-stable: sem limite para testes esparsos"},
+		{"pcNoLimitCheck","Sem limite (pode ser lento)"},
+		{"pcNoLimitTooltip","<html>Só PC-stable e PC-stable-DAG: testa cada par por menos linhas que o teste tenha.<br>Em dados largos ou esparsos isso pode levar horas; com o limite leva segundos, mas pode perder arcos com poucos dados.</html>"},
 		{"bootstrapResamplesLabel","Reamostras:"},
 		{"bootstrapThresholdLabel","Limiar de força do arco:"},
 		{"bootstrapSeedLabel","Semente:"},
@@ -84,6 +88,13 @@ public class Resources_pt extends ListResourceBundle {
 		// o passo da estrutura: arcos que um DAG da classe aprendida pode apontar para qualquer lado (#1906)
 		{"reversibleArcTooltip","<html>Os dados não dizem para que lado este arco aponta: a classe aprendida o deixa sem direção.<br>Clique nele para invertê-lo. Não aponte dois desses arcos para um mesmo nó a partir de dois nós não ligados.</html>"},
 		{"classLeftWarning","Os arcos que você inverteu dão uma rede fora da classe de equivalência aprendida:\nela tem uma estrutura em v (dois arcos para um mesmo nó vindos de dois nós não ligados) que a classe não tem, ou perde uma que ela tem.\nAs probabilidades são aprendidas mesmo assim, mas os dados se ajustam pior a esta rede.\nOs arcos tracejados podem ser invertidos sem sair da classe desde que dois deles não apontem para um mesmo nó a partir de dois nós não ligados."},
+		// o assistente de aprendizagem de parâmetros por verossimilhança (#1668)
+		{"likelihoodParameterLearningName","Aprendizagem de parâmetros por verossimilhança"},
+		{"openNetworkToTrain","Abrir rede para treinar"},
+		{"openTrainingData","Abrir dados de treinamento"},
+		{"skippedCellsMessage","{0} célula(s) dos dados de treinamento foram ignoradas:\n"},
+		{"skippedCellsAndMore","... e mais {0}."},
+		{"skippedCellsTitle","Dados de treinamento"},
 	};
 
 }

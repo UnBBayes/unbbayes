@@ -1,0 +1,214 @@
+{
+ "per_theory": [
+  {
+   "theory": "h9-01",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 11,
+   "accepted_share": 0.9090909090909091,
+   "attempts_mean": 1.1,
+   "attempts_max": 2,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-02",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 10,
+   "accepted_share": 1.0,
+   "attempts_mean": 1.0,
+   "attempts_max": 1,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-03",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 41,
+   "accepted_share": 0.24390243902439024,
+   "attempts_mean": 4.1,
+   "attempts_max": 11,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-04",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 10,
+   "accepted_share": 1.0,
+   "attempts_mean": 1.0,
+   "attempts_max": 1,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-05",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 12,
+   "accepted_share": 0.8333333333333334,
+   "attempts_mean": 1.2,
+   "attempts_max": 2,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-06",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 132,
+   "accepted_share": 0.07575757575757576,
+   "attempts_mean": 13.2,
+   "attempts_max": 47,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-07",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 98,
+   "accepted_share": 0.10204081632653061,
+   "attempts_mean": 9.8,
+   "attempts_max": 23,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-08",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 10,
+   "accepted_share": 1.0,
+   "attempts_mean": 1.0,
+   "attempts_max": 1,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-09",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 10,
+   "accepted_share": 1.0,
+   "attempts_mean": 1.0,
+   "attempts_max": 1,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-10",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 15,
+   "accepted_share": 0.6666666666666666,
+   "attempts_mean": 1.5,
+   "attempts_max": 4,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-11",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 47,
+   "accepted_share": 0.2127659574468085,
+   "attempts_mean": 4.7,
+   "attempts_max": 11,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-12",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 174,
+   "accepted_share": 0.05747126436781609,
+   "attempts_mean": 17.4,
+   "attempts_max": 62,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-13",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 10,
+   "accepted_share": 1.0,
+   "attempts_mean": 1.0,
+   "attempts_max": 1,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-14",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 10,
+   "accepted_share": 1.0,
+   "attempts_mean": 1.0,
+   "attempts_max": 1,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-15",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 10,
+   "accepted_share": 1.0,
+   "attempts_mean": 1.0,
+   "attempts_max": 1,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-16",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 1139,
+   "accepted_share": 0.00877963125548727,
+   "attempts_mean": 113.9,
+   "attempts_max": 392,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-17",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 10,
+   "accepted_share": 1.0,
+   "attempts_mean": 1.0,
+   "attempts_max": 1,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-18",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 15,
+   "accepted_share": 0.6666666666666666,
+   "attempts_mean": 1.5,
+   "attempts_max": 4,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-19",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 10,
+   "accepted_share": 1.0,
+   "attempts_mean": 1.0,
+   "attempts_max": 1,
+   "world_attempts_bound": 1000
+  },
+  {
+   "theory": "h9-20",
+   "cases_drawn": 10,
+   "cases_not_drawn": 0,
+   "worlds_drawn": 10,
+   "accepted_share": 1.0,
+   "attempts_mean": 1.0,
+   "attempts_max": 1,
+   "world_attempts_bound": 1000
+  }
+ ],
+ "total": {
+  "theory": "total",
+  "cases_drawn": 200,
+  "cases_not_drawn": 0,
+  "worlds_drawn": 1784,
+  "accepted_share": 0.11210762331838565,
+  "attempts_mean": 8.92,
+  "attempts_max": 392,
+  "world_attempts_bound": 1000
+ }
+}

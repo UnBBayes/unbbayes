@@ -51,6 +51,10 @@ release issue. 4.48.85 shipped with 12 fixes missing from its notes (#1000) for 
 2c. A released section never changes: a fix merged after a release goes under the next version's section,
 not under the header of a version already tagged. CI checks it against the newest v* tag (#1556):
 python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen
+2d. Every module version this release ships, and every version an earlier release shipped, has a RELEASE.txt
+section, even one that only says it was released with this core version (#2319, docs/design/versioning.md
+section 4). The Build workflow checks it on release/** branches and tags; to run it by hand:
+python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes
 3. Change the unbbayes.properties file to the correct version
 3b. A final release depends only on released versions: no -SNAPSHOT in the poms, the plug-in versions or
 the jars it bundles (docs/design/versioning.md section 8). Build it with the release profile, which runs
@@ -91,7 +95,9 @@ raised by one (1.14.10 becomes 1.14.11; Maven sorts 1.14.10-SNAPSHOT below the r
 python3 tools/release/set_versions.py tools/release/versions.txt --suffix=-SNAPSHOT (it exits 1 if a plug-in's own
 descriptor still names an older jar of its module). The first feature of a plug-in
 raises its minor instead. Keep the core descriptor (plugins/unbbayes.core/plugin.xml) and the pinned copies of other
-plug-ins' descriptors as they are: revert what the tool changes there. Regenerate tools/plugin-check/descriptor-baseline.txt
+plug-ins' descriptors as they are: revert what the tool changes there. The copies of the core descriptor in
+modules/*/plugins/unbbayes.core are for the IDE launchers (UnBBayesMainDelegator); CoreDescriptorCopiesTest keeps
+them equal to the core's descriptor apart from their pinned version (#2310). Regenerate tools/plugin-check/descriptor-baseline.txt
 with "java -cp target/test-classes:target/classes unbbayes.tools.PluginDescriptorCheck . --all" and run
 PluginDescriptorCheckTest. See docs/design/versioning.md section 4 and issue #1448.
 

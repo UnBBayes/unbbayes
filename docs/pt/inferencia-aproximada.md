@@ -125,7 +125,7 @@ caso com `E = no` recebe 0,05. A estimativa de uma probabilidade é a parcela po
 ![A janela Opções Globais: Ponderação pela verossimilhança escolhida, tamanho da amostra 100000](../assets/tutorials/approximate-inference-pt/light/03-options-lw.png#only-light)
 ![A janela Opções Globais: Ponderação pela verossimilhança escolhida, tamanho da amostra 100000](../assets/tutorials/approximate-inference-pt/dark/03-options-lw.png#only-dark)
 
-3. Clique em **Compilar árvore de junção** (*Compile Bayesian Network*). O UnBBayes sorteia 100.000 casos em
+3. Clique em **Compilar rede bayesiana** (*Compile Bayesian Network*). O UnBBayes sorteia 100.000 casos em
    vez de montar uma árvore de junção.
 4. Na árvore de evidências, sob **X**, dê um duplo clique em **yes** e clique em **Propagar as evidências**
    (*Propagate evidence*). O UnBBayes sorteia de novo, com a evidência.
@@ -182,7 +182,7 @@ Agora o UnBBayes evita a armadilha de três formas:
 ![A janela Opções Globais: Gibbs escolhido, tamanho da amostra 1000000, 4 cadeias](../assets/tutorials/approximate-inference-pt/light/05-options-gibbs.png#only-light)
 ![A janela Opções Globais: Gibbs escolhido, tamanho da amostra 1000000, 4 cadeias](../assets/tutorials/approximate-inference-pt/dark/05-options-gibbs.png#only-dark)
 
-3. Clique em **Compilar árvore de junção**, dê um duplo clique em **yes** sob **X** e clique em **Propagar as
+3. Clique em **Compilar rede bayesiana**, dê um duplo clique em **yes** sob **X** e clique em **Propagar as
    evidências**.
 
 ![Depois de X = yes e Propagar as evidências com Gibbs: L fica em yes com 48,7%](../assets/tutorials/approximate-inference-pt/light/06-gibbs.png#only-light)

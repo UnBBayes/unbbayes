@@ -48,6 +48,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import unbbayes.actions.Action;
 import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
+import unbbayes.web.WebActions;
 import unbbayes.web.limits.RateLimiter;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
@@ -99,7 +100,7 @@ public class ActionsController {
 	private static final Pattern VERSION_TAG = Pattern.compile("^(?:W/)?\"(\\d{1,18})(?:\\.[0-9a-f]{1,64})?\"$");
 
 	/** The actions this server runs: the same filtered registry as the network service and /api/info. */
-	private final ActionRegistry actions = ActionRegistry.standardWithout(NetworkService.REFUSED);
+	private final ActionRegistry actions = WebActions.registry();
 
 	private final NetworkService networks;
 	private final long timeoutSeconds;

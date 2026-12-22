@@ -30,6 +30,8 @@ services:
         # shown by /api/info (#1392): COMMIT=$(git rev-parse --short HEAD) docker compose up --build
         COMMIT: ${COMMIT:-unknown}
     environment:
+      # the port is published on 127.0.0.1 below, so the "no sign-in" warning is an INFO line (#2181)
+      UNBBAYES_WEB_EXPOSURE_ACK: container
       SPRING_PROFILES_ACTIVE: postgres
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/unbbayes
       SPRING_DATASOURCE_USERNAME: unbbayes

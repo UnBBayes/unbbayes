@@ -54,6 +54,11 @@ Or start UnBBayes with the file: `java -jar unbbayes.jar -gui -n examples/bn/net
 The same network is in [`examples/bn/net/asia.net`](../../examples/bn/net/asia.net) in the
 source code, and in XMLBIF format in `examples/bn/xml-bif/asia.xml`.
 
+**Or open it from the gallery.** Choose **File > Open from Gallery...**, pick *Asia (chest clinic)* in the list and press **Open**. UnBBayes shows the model's credit, source and licence first, downloads the file from its source on your computer, checks it against its pinned SHA-256 and opens it. See [Open a model from the gallery](../user-guide/open-from-gallery.md) (available from UnBBayes 4.50.0).
+
+![The Open from Gallery window with Asia selected: its credit, source and licence on the right](../assets/gallery-desktop/open-from-gallery-en.png#only-light)
+![The Open from Gallery window with Asia selected: its credit, source and licence on the right](../assets/gallery-desktop/open-from-gallery-en-dark.png#only-dark)
+
 A window titled **Chest-clinic [asia.net]** opens in *edit mode*: each node is a rounded box with its name,
 and the arcs are arrows.
 

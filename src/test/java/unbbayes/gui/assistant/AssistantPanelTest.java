@@ -8,6 +8,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -385,6 +386,282 @@ public class AssistantPanelTest {
 			panel.newChat();
 			assertTrue(panel.startersShownForTest());
 		});
+	}
+
+	/**
+	 * #2164: the welcome puts the focus in the message box, the starters have no tooltip (it
+	 * would repeat their label to a screen reader) and come before the box in the Tab order, so
+	 * Shift-Tab from the box reaches them.
+	 */
+	@Test
+	public void startersLeaveTheFocusInTheMessageBox() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		SwingUtilities.invokeAndWait(() -> {
+			assertTrue(panel.startersShownForTest());
+			assertSame(panel.inputForTest(), panel.focusAskedForTest());
+			for (JButton b : panel.starterButtonsForTest()) {
+				assertNull(b.getToolTipText());
+				assertTrue(b + " comes before the message box", precedes(b, panel.inputForTest()));
+			}
+		});
+	}
+
+	/**
+	 * #2164: the starters take the input's look through FlatLaf style keys, the same in light and
+	 * dark: the panel surface, a 1 px border, the focus colour on hover and focus.
+	 */
+	@Test
+	public void startersHaveTheSameStyleInBothThemes() throws Exception {
+		javax.swing.LookAndFeel before = javax.swing.UIManager.getLookAndFeel();
+		try {
+			for (javax.swing.LookAndFeel laf : new javax.swing.LookAndFeel[] { new com.formdev.flatlaf.FlatLightLaf(),
+					new com.formdev.flatlaf.FlatDarkLaf() }) {
+				SwingUtilities.invokeAndWait(() -> {
+					try {
+						javax.swing.UIManager.setLookAndFeel(laf);
+					} catch (javax.swing.UnsupportedLookAndFeelException e) {
+						throw new AssertionError(e);
+					}
+				});
+				AssistantPanel panel = fluPanel(false);
+				SwingUtilities.invokeAndWait(() -> {
+					JButton b = panel.starterButtonsForTest().get(0);
+					assertTrue(b.getUI() instanceof com.formdev.flatlaf.ui.FlatButtonUI);
+					assertEquals(AssistantPanel.STARTER_STYLE, b.getClientProperty("FlatLaf.style"));
+					assertEquals(laf.getName(), javax.swing.UIManager.getColor("Panel.background"), b.getBackground());
+					com.formdev.flatlaf.ui.FlatButtonUI ui = (com.formdev.flatlaf.ui.FlatButtonUI) b.getUI();
+					java.util.Map<String, Class<?>> keys = ui.getStyleableInfos(b);
+					for (String key : new String[] { "borderWidth", "hoverBorderColor", "focusedBorderColor",
+							"borderColor", "hoverBackground" }) {
+						assertTrue(key + " is a style key of FlatLaf's button", keys.containsKey(key));
+					}
+					assertEquals(javax.swing.UIManager.getColor("Component.focusColor"),
+							ui.getStyleableValue(b, "focusedBorderColor"));
+				});
+			}
+		} finally {
+			SwingUtilities.invokeAndWait(() -> {
+				try {
+					javax.swing.UIManager.setLookAndFeel(before);
+				} catch (javax.swing.UnsupportedLookAndFeelException e) {
+					throw new AssertionError(e);
+				}
+			});
+		}
+	}
+
+	/**
+	 * #2164: when the starter strip's width changes, it is laid out again, so a starter that now
+	 * wraps to more lines gets their height. Its parent asks its preferred size before giving it
+	 * the new width, so without the second layout the starters keep the old width's heights and
+	 * their last lines are cut off (the narrow docked panel in the designer's review).
+	 */
+	@Test
+	public void startersAreLaidOutAgainWhenTheirWidthChanges() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		JPanel strip = panel.startersPanelForTest();
+		JPanel parent = new JPanel(new java.awt.BorderLayout()); // stands for the south panel
+		SwingUtilities.invokeAndWait(() -> {
+			strip.getParent().remove(strip);
+			parent.add(strip, java.awt.BorderLayout.NORTH);
+			parent.setSize(900, 400);
+			layOut(parent);
+		});
+		SwingUtilities.invokeAndWait(() -> { }); // its resize event
+		int before = panel.starterRelayoutsForTest();
+		SwingUtilities.invokeAndWait(() -> {
+			parent.setSize(900, 500); // taller only: nothing to wrap again
+			layOut(parent);
+		});
+		SwingUtilities.invokeAndWait(() -> { });
+		assertEquals(before, panel.starterRelayoutsForTest());
+		SwingUtilities.invokeAndWait(() -> {
+			parent.setSize(280, 500); // the dock narrows: one pass, at the old width's heights
+			layOut(parent);
+			JButton first = panel.starterButtonsForTest().get(0);
+			assertTrue("the first pass cuts the wrapped text off", first.getHeight() < first.getPreferredSize().height);
+		});
+		SwingUtilities.invokeAndWait(() -> { });
+		assertEquals("a new width asks for another layout", before + 1, panel.starterRelayoutsForTest());
+		SwingUtilities.invokeAndWait(() -> {
+			layOut(parent); // the layout it asked for (revalidate, which needs a window here)
+			for (JButton b : panel.starterButtonsForTest()) {
+				assertEquals(280, b.getWidth());
+				assertTrue(b.getHeight() + " < " + b.getPreferredSize().height,
+						b.getHeight() >= b.getPreferredSize().height);
+			}
+		});
+	}
+
+	/**
+	 * A picture of a turn starts at its question (#2237): after two turns with long answers,
+	 * the conversation scrolls so the second question is at the top, past the first turn and
+	 * short of the end.
+	 */
+	@Test
+	public void scrollsToTheStartOfTheLastTurn() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		StringBuilder longReply = new StringBuilder();
+		for (int i = 0; i < 40; i++) {
+			longReply.append("Line ").append(i).append(" of a long answer.\n\n");
+		}
+		model.text(longReply.toString()).text(longReply.toString());
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("First question?"));
+		settle(panel);
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Second question?"));
+		settle(panel);
+		SwingUtilities.invokeAndWait(() -> {
+			panel.setSize(420, 600);
+			layOut(panel);
+			int y = panel.scrollToLastQuestion();
+			javax.swing.JScrollBar bar = panel.conversationScrollForTest().getVerticalScrollBar();
+			assertTrue("past the first turn: " + y, y > 0);
+			assertTrue("short of the end: " + y + " < " + (bar.getMaximum() - bar.getVisibleAmount()),
+					y < bar.getMaximum() - bar.getVisibleAmount());
+			String shown = panel.visibleConversationTextForTest();
+			assertTrue(shown, shown.startsWith("Second question?"));
+			// the whole bubble shows: its text sits the padding and gap below the top edge
+			assertEquals(AssistantPanel.QUESTION_TOP, panel.questionTextTopForTest("Second question?") - y);
+		});
+	}
+
+	/** With no question yet, the conversation scrolls to its start. */
+	@Test
+	public void scrollsToTheStartWithNoQuestion() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		SwingUtilities.invokeAndWait(() -> {
+			panel.setSize(420, 600);
+			layOut(panel);
+			assertEquals(0, panel.scrollToLastQuestion());
+		});
+	}
+
+	/**
+	 * Save waits for the answer (#1876): while a turn runs, the header button and the menu item
+	 * are off and the button says why; when it ends, both are on again.
+	 */
+	@Test
+	public void saveIsOffWhileAnAnswerRuns() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.holdAt(0).text("P(Flu = yes) is **0.1**.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("How likely is flu?"));
+		model.awaitHold();
+		SwingUtilities.invokeAndWait(() -> {
+			assertFalse(panel.saveButtonForTest().isEnabled());
+			assertFalse(panel.saveItemForTest().isEnabled());
+			assertEquals("Save is available when the answer is finished", panel.saveButtonForTest().getToolTipText());
+		});
+		model.release.countDown();
+		settle(panel);
+		SwingUtilities.invokeAndWait(() -> {
+			assertTrue(panel.saveButtonForTest().isEnabled());
+			assertTrue(panel.saveItemForTest().isEnabled());
+			assertEquals("Save this conversation to share it with the UnBBayes team",
+					panel.saveButtonForTest().getToolTipText());
+		});
+	}
+
+	/**
+	 * Report to the team (#1876) opens the conversations folder before the browser, so the
+	 * files can be dragged into the issue form.
+	 */
+	@Test
+	public void reportOpensTheFolderBeforeTheBrowser() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.text("P(Flu = yes) is **0.1**.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("How likely is flu?"));
+		settle(panel);
+		File folder = this.folder.newFolder("conversations");
+		unbbayes.assistant.ConversationExport.Saved saved = panel.saveConversationTo(folder,
+				new unbbayes.assistant.ConversationExport.Parts());
+		List<String> calls = new ArrayList<>();
+		List<File> notices = new ArrayList<>();
+		panel.setOpenerForTest(new AssistantPanel.Opener() {
+			public void open(File f) {
+				calls.add("open " + f.getName());
+			}
+
+			public void browse(java.net.URI uri) {
+				calls.add("browse " + uri.getHost());
+			}
+		}, notices::add);
+		panel.report(folder, saved);
+		assertEquals(Arrays.asList("open conversations", "browse github.com"), calls);
+		assertTrue(notices.isEmpty());
+	}
+
+	/**
+	 * When the folder can't be opened (no file manager), the report says where the files are
+	 * instead of failing silently (#1876), and still opens the issue form.
+	 */
+	@Test
+	public void aFolderThatWontOpenShowsItsPath() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.text("P(Flu = yes) is **0.1**.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("How likely is flu?"));
+		settle(panel);
+		File folder = this.folder.newFolder("conversations");
+		unbbayes.assistant.ConversationExport.Saved saved = panel.saveConversationTo(folder,
+				new unbbayes.assistant.ConversationExport.Parts());
+		List<String> calls = new ArrayList<>();
+		List<File> notices = new ArrayList<>();
+		panel.setOpenerForTest(new AssistantPanel.Opener() {
+			public void open(File f) throws Exception {
+				throw new java.io.IOException("no file manager");
+			}
+
+			public void browse(java.net.URI uri) {
+				calls.add("browse");
+			}
+		}, notices::add);
+		panel.report(folder, saved);
+		assertEquals(Arrays.asList(folder), notices);
+		assertEquals(Arrays.asList("browse"), calls);
+	}
+
+	/**
+	 * Step by step also means "ask for the numbers" (#1725, #1877), so its tooltip says both,
+	 * in a sentence with no stray quote marks.
+	 */
+	@Test
+	public void stepByStepTooltipSaysItAsksForTheNumbers() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		assertEquals("Pause after each change until you click Next, and ask you for each table's numbers "
+				+ "instead of filling them in", panel.stepBoxForTest().getToolTipText());
+	}
+
+	/**
+	 * One layout pass over {@code c} and its descendants, top down. {@code validate()} does nothing
+	 * without a native window, so the headless tests lay out by hand.
+	 */
+	private static void layOut(java.awt.Component c) {
+		if (c instanceof java.awt.Container) {
+			java.awt.Container container = (java.awt.Container) c;
+			container.invalidate();
+			container.doLayout();
+			for (java.awt.Component child : container.getComponents()) {
+				layOut(child);
+			}
+		}
+	}
+
+	/** True if {@code a} comes before {@code b} in a depth-first walk of their common window. */
+	private static boolean precedes(java.awt.Component a, java.awt.Component b) {
+		java.awt.Container root = SwingUtilities.getAncestorOfClass(AssistantPanel.class, a) instanceof java.awt.Container
+				? (java.awt.Container) SwingUtilities.getAncestorOfClass(AssistantPanel.class, a)
+				: null;
+		List<java.awt.Component> order = new java.util.ArrayList<java.awt.Component>();
+		walk(root, order);
+		return order.indexOf(a) >= 0 && order.indexOf(a) < order.indexOf(b);
+	}
+
+	private static void walk(java.awt.Component c, List<java.awt.Component> into) {
+		into.add(c);
+		if (c instanceof java.awt.Container) {
+			for (java.awt.Component child : ((java.awt.Container) c).getComponents()) {
+				walk(child, into);
+			}
+		}
 	}
 
 	/** A long starter wraps to a narrow panel instead of being cut off (#1855). */

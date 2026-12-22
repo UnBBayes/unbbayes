@@ -1,3 +1,14 @@
+UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.14
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Numbered per release from here on (docs/design/versioning.md, section 4).
+
+BUG LIST
+Number	Request ID	Summary
+1	2177		Opening a PR-OWL 2 file through Protege read the PR-OWL 2 definitions from www.pr-owl.org instead of the copy the plug-in ships, so the examples needed the network and did not open offline. They now open without contacting any host.
+2	2179		On macOS, starting Protege logged "Could not initialize OS X specific settings" at ERROR: its macOS menu handlers need com.apple.eawt, which current Java no longer has. Protege no longer installs them; UnBBayes owns the macOS menu.
+
+
 UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.13
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.

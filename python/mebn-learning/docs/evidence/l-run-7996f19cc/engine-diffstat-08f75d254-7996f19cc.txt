@@ -1,0 +1,26 @@
+ modules/unbbayes.learning.mebn/src/main/java/unbbayes/learning/mebn/H9Query.java                         |  62 +++++++++++++
+ modules/unbbayes.learning.mebn/src/main/java/unbbayes/learning/mebn/PrunerIdentity.java                  | 103 +++++++++++++++++++++
+ modules/unbbayes.learning.mebn/src/main/java/unbbayes/learning/mebn/RoundTrip.java                       |  21 ++++-
+ modules/unbbayes.learning.mebn/src/test/java/unbbayes/learning/mebn/H9QueryTest.java                     |  59 ++++++++++++
+ modules/unbbayes.prs.mebn/RELEASE.txt                                                                    |   1 +
+ modules/unbbayes.prs.mebn/plugins/unbbayes.core/plugin.xml                                               |  11 +++
+ modules/unbbayes.prs.mebn/src/main/java/unbbayes/gui/mebn/DescriptionPane.java                           |   6 +-
+ modules/unbbayes.prs.mebn/src/main/java/unbbayes/gui/mebn/MEBNEditionPane.java                           |  11 +--
+ modules/unbbayes.prs.mebn/src/main/java/unbbayes/gui/mebn/MTheoryTree.java                               |   6 +-
+ modules/unbbayes.prs.mebn/src/main/java/unbbayes/gui/mebn/MTheoryViewTree.java                           |   5 +-
+ modules/unbbayes.prs.mebn/src/main/java/unbbayes/gui/mebn/QueryArgumentsPane.java                        |   4 +-
+ modules/unbbayes.prs.mebn/src/main/java/unbbayes/gui/mebn/auxiliary/MebnToolkit.java                     |  62 ++++++++++++-
+ modules/unbbayes.prs.mebn/src/main/java/unbbayes/gui/mebn/finding/FindingArgumentPane.java               |   4 +-
+ modules/unbbayes.prs.mebn/src/main/java/unbbayes/gui/mebn/finding/RandomVariableFindingEdtitionPane.java |  13 +--
+ modules/unbbayes.prs.mebn/src/test/java/unbbayes/gui/mebn/MebnDarkThemeTest.java                         | 128 ++++++++++++++++++++++++++
+ src/changes/changes.xml                                                                                  |   6 ++
+ src/main/java/unbbayes/gui/LearningPNEditionDialog.java                                                  |  82 +++++++++++++++--
+ src/main/java/unbbayes/gui/resources/GuiResources.java                                                   |   1 +
+ src/main/java/unbbayes/gui/resources/GuiResources_pt.java                                                |   1 +
+ src/test/java/unbbayes/docs/EditingTablesPageTest.java                                                   |  69 ++++++++++++++
+ src/test/java/unbbayes/gui/EditNetworkIntegrityTest.java                                                 | 425 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ src/test/java/unbbayes/gui/LearningPNEditionDialogSizeTest.java                                          | 142 +++++++++++++++++++++++++++++
+ src/test/java/unbbayes/tools/ExtensionConnectionCheck.java                                               | 205 ++++++++++++++++++++++++++++++++++++++++++
+ src/test/java/unbbayes/tools/ExtensionConnectionCheckTest.java                                           | 113 +++++++++++++++++++++++
+ src/test/java/unbbayes/util/extension/manager/CoreDescriptorCopiesTest.java                              |  92 +++++++++++++++++++
+ (summary line omitted: it counted the resources/h9 data files; 25 files listed)
