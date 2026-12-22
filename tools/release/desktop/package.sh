@@ -119,11 +119,12 @@ jmods() {
 
 # Prints the modules for jlink: what jdeps finds the jar and lib/ need, plus EXTRA_MODULES.
 modules() {
+	err="$OUT/jdeps-errors.txt"
 	found=$("$(tool jdeps)" --multi-release 21 --ignore-missing-deps --print-module-deps \
-		--class-path "$1/lib/*" "$2" 2>/dev/null | tail -n 1)
+		--class-path "$1/lib/*" "$2" 2>"$err" | tail -n 1 | tr -d '\r')
 	case "$found" in
-	java.base*) ;;
-	*) die "jdeps did not print a module list (got: $found)" ;;
+	java.base*) rm -f "$err" ;;
+	*) die "jdeps did not print a module list (got: $found); jdeps said: $(head -n 20 "$err")" ;;
 	esac
 	echo "$found,$EXTRA_MODULES" | tr , "\n" | awk '!seen[$0]++' | paste -sd, -
 }
