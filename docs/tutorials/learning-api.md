@@ -749,7 +749,9 @@ K2 takes it through `K2.withBudget(...)`, which returns the run, so `isStoppedEa
 passes, the variables K2 finished keep the parents it chose, and the ones it had not reached keep their start. The
 toolkits and `AlgorithmController` have the same overloads: a constructor that ends with a `LearningBudget`, and
 `AlgorithmController.isStoppedEarly()`. The other algorithms (`AlgorithmController.supportsBudget` says which) run
-without a deadline.
+without a deadline. The bootstrap (`BootstrapArcStrength.setBudget`) checks the budget between resamples. The first
+resample always runs, and then the strengths are over the resamples it finished (`ArcStrengths.isStoppedEarly()`,
+`getReplicates()`).
 
 The deadline starts when the budget is made, so make a new budget for each run. One budget that several steps
 share bounds their time together. MMHC stops in its skeleton phase if the deadline passes there: no arc may be

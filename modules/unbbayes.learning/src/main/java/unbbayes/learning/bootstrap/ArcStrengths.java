@@ -28,6 +28,7 @@ public final class ArcStrengths {
 	private final double[][] weight;
 	private final int replicates;
 	private final int failed;
+	private final boolean stoppedEarly;
 	private final String firstFailure;
 
 	/**
@@ -39,6 +40,16 @@ public final class ArcStrengths {
 	 * @param firstFailure the reason of the first failure, or null.
 	 */
 	ArcStrengths(String[] names, double[][] weight, int replicates, int failed, String firstFailure) {
+		this(names, weight, replicates, failed, firstFailure, false);
+	}
+
+	/**
+	 * @param stoppedEarly whether the time budget ended the run before every resample (#1090).
+	 * @see #ArcStrengths(String[], double[][], int, int, String)
+	 */
+	ArcStrengths(String[] names, double[][] weight, int replicates, int failed, String firstFailure,
+			boolean stoppedEarly) {
+		this.stoppedEarly = stoppedEarly;
 		this.names = names.clone();
 		this.weight = weight;
 		this.replicates = replicates;
@@ -49,6 +60,14 @@ public final class ArcStrengths {
 	/** @return the variable names, in the data's column order. */
 	public String[] getNames() {
 		return names.clone();
+	}
+
+	/**
+	 * @return whether the time budget ended the run early (#1090): the frequencies are over the
+	 *         resamples finished by then, {@link #getReplicates()} of them.
+	 */
+	public boolean isStoppedEarly() {
+		return stoppedEarly;
 	}
 
 	/** @return the number of networks the frequencies are computed from. */
