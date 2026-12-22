@@ -430,8 +430,7 @@ def read_run_freeze(path: str | Path) -> dict:
     return freeze
 
 
-#: The package's folder: the code a run freeze fixes. Changes outside it (other modules of the repository) do not touch
-#: the harness, so main may move on between the harness commit and the run-freeze commit.
+#: The package's folder: where the repository is found (the rule itself covers the whole repository).
 PACKAGE_DIR = Path(__file__).resolve().parents[2]
 
 
@@ -449,9 +448,9 @@ def verify_harness_commit(harness_commit: str, freeze_path: str | Path, package_
     The freeze file is committed by the run-freeze pull request, whose merge is the run-freeze commit (plan section 1,
     rule 1: the confirmatory scripts read no file that is not in it). That commit cannot name its own SHA, so
     ``harness_commit`` names the commit whose code is frozen, and the run is accepted at that commit or at a descendant
-    of it whose changes inside the package folder are the freeze file and nothing else (review of #2515). Refused:
+    of it whose only change in the whole repository is the freeze file (review of #2515; Uber TL's rule). Refused:
     a working tree with changes (untracked files too), a freeze file outside the repository or not committed, a HEAD that
-    does not descend from ``harness_commit``, and any other change to the package since it.
+    does not descend from ``harness_commit``, and any other change since it, anywhere in the repository.
     """
     pkg = Path(package_dir).resolve()
     head = checked_out_commit(pkg)  # RuntimeError on a dirty tree
@@ -476,12 +475,11 @@ def verify_harness_commit(harness_commit: str, freeze_path: str | Path, package_
             raise RuntimeError(
                 f"the checked-out commit {head} does not descend from the harness commit {harness_commit}"
             ) from None
-        pkg_rel = pkg.relative_to(top).as_posix()
-        changed = _git(top, "diff", "--name-only", harness_commit, head, "--", pkg_rel).splitlines()
+        changed = _git(top, "diff", "--name-only", harness_commit, head).splitlines()
         other = sorted(set(changed) - {rel})
         if other:
             raise RuntimeError(
-                f"the package changed since the harness commit {harness_commit} (other than the freeze file): "
+                f"the repository changed since the harness commit {harness_commit} (other than the freeze file): "
                 + ", ".join(other)
             )
     return head

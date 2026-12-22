@@ -105,11 +105,12 @@ checked-out code is not the frozen code (below), or the working tree has changes
 `python/mebn-learning/data/h5/run-freeze.json`. The merge of that pull request is the run-freeze commit, and the run reads
 no file outside it (plan, section 1, rule 1). That commit cannot name its own SHA, so `harness_commit` names the commit whose
 code is frozen, for example the main commit the pull request starts from. A run is accepted (`h5.verify_harness_commit`) at
-`harness_commit`, or at a clean descendant of it in which nothing under `python/mebn-learning/` changed except the freeze
-file. Changes elsewhere in the repository do not touch the harness, so main may move on in between. Refused:
+`harness_commit`, or at a clean descendant of it whose only change (`git diff --name-only harness_commit HEAD`, the whole
+repository) is the freeze file, as the Uber TL ruled. So `harness_commit` is the commit the run-freeze pull request starts
+from, and nothing else may land in between. Refused:
 - a freeze file outside the repository, or one that is not committed;
 - a HEAD that does not descend from `harness_commit`;
-- any other change to the package since `harness_commit`.
+- any other change since `harness_commit`, anywhere in the repository.
 
 A database that is not an H5 one needs no freeze.
 
