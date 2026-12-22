@@ -7,7 +7,15 @@
 
 Usage, from the repository root (uv reads the pinned dependency above):
 
-    uv run tools/gallery/make_reference_marginals.py
+    uv run tools/gallery/make_reference_marginals.py          # every fixture
+    uv run tools/gallery/make_reference_marginals.py --own    # only UnBBayes's own copies (#1799)
+
+**UnBBayes's own copies** (#1799). The gallery offers UnBBayes's own Asia and ALARM files for download
+(``catalogue.OWN_COPIES``, #1798). They are not bnlearn's copies: our ALARM's numbers differ from bnlearn's in
+25 of its 37 prior marginals (checked 2026-12-22), so bnlearn's reference cannot check it. ``--own`` writes
+``<id>-unbbayes.marginals.json`` for each, from the repository file pinned by SHA-256 (``OWN``). pgmpy has
+no Hugin NET reader, so ``read_net`` below is a small one of our own, written apart from the core's: the
+file is still parsed and solved independently of UnBBayes.
 
 **Reference marginals computed with pgmpy, not published ones** (TL ruling, 2026-12-13). The
 issue asks for "bnlearn's published marginals", but the bnlearn repository publishes none: its pages give sizes, citations and downloads only (checked on
@@ -26,11 +34,17 @@ import gzip
 import hashlib
 import json
 import os
+import re
+import sys
 import tempfile
 import urllib.request
 
+import numpy as np
+
 import pgmpy
 from pgmpy.inference import VariableElimination
+from pgmpy.factors.discrete import TabularCPD
+from pgmpy.models import DiscreteBayesianNetwork
 from pgmpy.readwrite import BIFReader
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -65,6 +79,77 @@ EVIDENCE = {
 }
 
 
+#: UnBBayes's own copies the gallery offers (#1799), pinned on 2026-12-22, with queries in their own node names.
+OWN = {
+    "asia": ("examples/bn/net/asia.net", "7211f1e54facd367083bc4ccb786bb6bcc805d52e8634f2f77fe6b8500e85c8a",
+             [{"X": "yes"}, {"X": "yes", "S": "no"}]),
+    "alarm": ("examples/bn/net/alarm.net", "da216fa55cb61fc276d4511b454563f5c0c5de7b75ae39661de2d48db8a6a163",
+              [{"HRBP": "High", "BP": "Low"}]),
+}
+
+_NODE = re.compile(r'\bnode\s+(\w+)\s*\{(.*?)\}', re.S)
+_STATES = re.compile(r'\bstates\s*=\s*\(([^)]*)\)')
+_POTENTIAL = re.compile(r'\bpotential\s*\(\s*(\w+)\s*(?:\|([^)]*))?\)\s*\{(.*?)\}', re.S)
+_DATA = re.compile(r'\bdata\s*=\s*(.*?);', re.S)
+
+
+def read_net(text):
+    """A discrete Hugin NET file as a pgmpy network: nodes, states, and each ``potential``'s ``data``.
+
+    Enough for the gallery's own Asia and ALARM; ``%`` starts a comment that runs to the end of the line.
+    ``data`` lists the table with the first parent slowest and the child's states fastest, which is
+    reshaped into pgmpy's (child states x parent configurations) layout, the last parent fastest.
+    """
+    text = re.sub(r"%[^\n]*", "", text)
+    states = {name: re.findall(r'"([^"]*)"', _STATES.search(body).group(1)) for name, body in _NODE.findall(text)}
+    model = DiscreteBayesianNetwork()
+    model.add_nodes_from(states)
+    cpds = []
+    for child, parents, body in _POTENTIAL.findall(text):
+        parents = (parents or "").split()
+        model.add_edges_from((p, child) for p in parents)
+        numbers = [float(x) for x in re.findall(r"[-+0-9.eE]+", _DATA.search(body).group(1))]
+        shape = [len(states[p]) for p in parents] + [len(states[child])]
+        table = np.array(numbers).reshape(shape)
+        values = np.moveaxis(table, -1, 0).reshape(len(states[child]), -1)
+        cpds.append(TabularCPD(child, len(states[child]), values, evidence=parents or None,
+                               evidence_card=[len(states[p]) for p in parents] or None,
+                               state_names={n: states[n] for n in parents + [child]}))
+    model.add_cpds(*cpds)
+    model.check_model()
+    return model
+
+
+def write_fixture(name, doc):
+    out = os.path.join(FIXTURES, name + ".marginals.json")
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(doc, f, indent=1, sort_keys=True)
+        f.write("\n")
+    print("wrote", os.path.relpath(out))
+
+
+def own_fixtures():
+    """``<id>-unbbayes.marginals.json`` for each of UnBBayes's own copies (#1799)."""
+    root = os.path.dirname(os.path.dirname(HERE))
+    for model_id, (path, expected, evidence) in OWN.items():
+        with open(os.path.join(root, path), "rb") as f:
+            data = f.read()
+        actual = hashlib.sha256(data).hexdigest()
+        if actual != expected:
+            raise SystemExit("%s changed: %s, pinned %s" % (path, actual, expected))
+        model = read_net(data.decode("latin-1"))
+        queries = [{"evidence": {}, "marginals": marginals(model, {})}]
+        queries += [{"evidence": ev, "marginals": marginals(model, ev)} for ev in evidence]
+        write_fixture(model_id + "-unbbayes", {
+            "model": model_id,
+            "reference": "reference marginals computed with pgmpy %s (exact variable elimination) on UnBBayes's "
+            "own file, read by make_reference_marginals.read_net" % pgmpy.__version__,
+            "pgmpy_version": pgmpy.__version__,
+            "source": {"file": path, "sha256": actual},
+            "queries": queries,
+        })
+
+
 def download(model_id, expected):
     """Downloads a BIF file into a fresh folder, checks its hash, returns the unpacked text."""
     url = "%s%s/%s.bif.gz" % (BASE, model_id, model_id)
@@ -91,6 +176,9 @@ def marginals(model, evidence):
 
 def main():
     os.makedirs(FIXTURES, exist_ok=True)
+    own_fixtures()
+    if "--own" in sys.argv[1:]:
+        return
     for model_id, expected in BIF.items():
         url, sha, text = download(model_id, expected)
         with tempfile.TemporaryDirectory(prefix="gallery-bif-") as fresh:
@@ -109,11 +197,7 @@ def main():
             "source": {"url": url, "sha256": sha},
             "queries": queries,
         }
-        out = os.path.join(FIXTURES, model_id + ".marginals.json")
-        with open(out, "w", encoding="utf-8") as f:
-            json.dump(doc, f, indent=1, sort_keys=True)
-            f.write("\n")
-        print("wrote", os.path.relpath(out))
+        write_fixture(model_id, doc)
 
 
 if __name__ == "__main__":

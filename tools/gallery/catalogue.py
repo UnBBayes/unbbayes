@@ -195,6 +195,43 @@ MODELS = {
 }
 
 
+#: The bnlearn page of each model, by the size class bnlearn files it under (``discrete-<size>.html``). The
+#: gallery's "Source" link opens it (Rommel's request in #1803: a source link on every entry, #1799).
+BNLEARN_PAGE = {
+    "asia": "small", "sachs": "small",
+    "child": "medium", "alarm": "medium", "insurance": "medium", "water": "medium", "mildew": "medium",
+    "win95pts": "medium",
+    "hailfinder": "large", "hepar2": "large",
+    "andes": "verylarge",
+}
+
+#: Who made each model and when, for the gallery's credit line "Model by <authors> (<year>)" (#1799). The
+#: authors are the first citation's; ``None`` for the year means the model has no dated paper.
+MODEL_BY = {
+    "asia": ("S. L. Lauritzen and D. J. Spiegelhalter", 1988),
+    "sachs": ("K. Sachs, O. Perez, D. Pe'er, D. A. Lauffenburger and G. P. Nolan", 2005),
+    "child": ("D. J. Spiegelhalter and R. G. Cowell", 1992),
+    "alarm": ("I. A. Beinlich, H. J. Suermondt, R. M. Chavez and G. F. Cooper", 1989),
+    "insurance": ("J. Binder, D. Koller, S. Russell and K. Kanazawa", 1997),
+    "water": ("F. V. Jensen, U. Kjaerulff, K. G. Olesen and J. Pedersen", 1989),
+    "mildew": ("A. L. Jensen and F. V. Jensen", 1996),
+    "hailfinder": ("B. Abramson, J. Brown, W. Edwards, A. Murphy and R. L. Winkler", 1996),
+    "win95pts": ("J. Breese (Microsoft Research)", None),
+    "andes": ("C. Conati, A. S. Gertner, K. VanLehn and M. J. Druzdzel", 1997),
+    "hepar2": ("A. Onisko", 2003),
+}
+
+
+def source_page(model_id):
+    """The page where the model is published (its bnlearn entry), for the gallery's "Source" link (#1803)."""
+    return "%sdiscrete-%s.html#%s" % (BNLEARN_BASE, BNLEARN_PAGE[model_id], model_id)
+
+
+def model_by(model_id):
+    """``(authors, year)`` of the model, for its credit line; ``year`` is ``None`` when there is no paper."""
+    return MODEL_BY[model_id]
+
+
 def ship(model_id):
     """True when the gallery bundles the model (#1894)."""
     return model_id in SHIPPED

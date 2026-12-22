@@ -1,0 +1,28 @@
+/* The gallery's download entries (issue #1799). The credit line uses the theme's muted text colour,
+   which keeps a contrast of 4.5:1 or more on the page background in both palettes. */
+.gallery-entry {
+  border-top: 1px solid var(--md-default-fg-color--lightest);
+  padding-top: 0.4rem;
+}
+.gallery-entry h3 {
+  margin-top: 0.6rem;
+}
+.gallery-size,
+.gallery-credit,
+.gallery-hint {
+  color: var(--md-default-fg-color--light);
+  font-size: 0.7rem;
+}
+.gallery-size {
+  margin-top: -0.6rem;
+}
+.gallery-actions .md-button {
+  margin: 0.2rem 0.6rem 0.2rem 0;
+}
+.gallery-all .md-button {
+  margin-left: 0.4rem;
+}
+/* The citation wraps, so it can be read and copied without scrolling sideways. */
+.gallery-entry details pre code {
+  white-space: pre-wrap;
+}
