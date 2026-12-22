@@ -286,3 +286,21 @@ def test_the_h5_declarations_are_complete(db):
     assert len(decl["source"]["revision"]) == 40
     for cite in decl["doc"].values():
         assert cite["source"].startswith("https://")
+
+
+def test_h5_harness_runs_on_a_relbench_database_and_refuses_an_h5_one_before_reading_it(tmp_path, monkeypatch):
+    """#2426: ``mebn-learning h5 --relbench`` runs the harness on a RelBench database (the tiny one, root driver, two
+    folds since it has four drivers). An H5 name in the declaration is refused before ``load_relbench`` reads anything.
+    """
+    folder, decl = make_db(tmp_path)
+    out = tmp_path / "h5"
+    args = ["h5", "--relbench", str(folder), str(decl), "driver", "--folds", "2", "--resamples", "50"]
+    assert main([*args, "--no-second-rule-set", "--out", str(out)]) == 0
+    summary = json.loads((out / "h5.json").read_text())
+    assert summary["primary"]["databases"][0]["database"] == "tiny-rel"
+    assert summary["losses"][0]["split"]["root"] == "driver"
+    edit_declaration(decl, lambda d: d.update(name="rel-f1"))
+    import mebn_learning.relational as rel
+
+    monkeypatch.setattr(rel, "load_relbench", lambda *a: (_ for _ in ()).throw(AssertionError("data were read")))
+    assert main(args) == 1  # refused by the run freeze check, with no read of the data

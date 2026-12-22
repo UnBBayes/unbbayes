@@ -71,6 +71,47 @@ def _confirmatory(args: argparse.Namespace) -> int:
     return 0
 
 
+def _h5(args: argparse.Namespace) -> int:
+    """The H5 harness on the databases named by ``--relbench``, ``--db`` and ``--generated``.
+
+    A RelBench database's name is read from its declaration and checked against the run freeze before any of its data
+    is read, so an H5 database is not even loaded before the freeze.
+    """
+    from . import h5
+    from .relational import load_database, load_relbench, read_declaration
+
+    dbs = []
+    for item in args.relbench:
+        if len(item) not in (3, 4):
+            raise ValueError(f"--relbench takes FOLDER DECLARATION ROOT [TIME_COLUMN], got {' '.join(item)}")
+        h5.check_run_freeze(read_declaration(item[1])["name"], args.run_freeze)  # before any data is read
+        dbs.append((load_relbench(item[0], item[1]), item[2], item[3] if len(item) == 4 else None))
+    for item in args.db:
+        if len(item) not in (2, 3):
+            raise ValueError(f"--db takes SOURCE ROOT [TIME_COLUMN], got {' '.join(item)}")
+        raw = load_database(item[0])
+        h5.check_run_freeze(raw.name, args.run_freeze)
+        dbs.append((raw, item[1], item[2] if len(item) == 3 else None))
+    for seed in args.generated:
+        dbs.append((h5.generated_database(seed, args.root_entities, f"generated-{seed}"), "T0", None))
+    if not dbs:
+        raise ValueError("name at least one database (--relbench, --db or --generated)")
+    summary = h5.run(
+        dbs,
+        args.out,
+        seed=args.seed,
+        folds=args.folds,
+        second_rule_set=not args.no_second_rule_set,
+        resamples=args.resamples,
+        run_freeze=args.run_freeze,
+    )
+    if args.out:
+        print(f"wrote {args.out / 'h5.md'} and h5.json; verdict {summary['primary']['verdict']}")
+    else:
+        print(h5.render(summary))
+    return 0
+
+
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="mebn-learning", description="Reference learner and generator for MEBN learning.")
     p.add_argument("--version", action="version", version=f"mebn-learning {__version__}")
@@ -137,6 +178,48 @@ def _build_parser() -> argparse.ArgumentParser:
     y.add_argument("declaration", type=Path, help="its declaration.json (data/h5/<db>/declaration.json)")
     y.add_argument("--rules", choices=sorted(RULE_SETS), default="main", help="preprocessing rule set (default main)")
     y.add_argument("--out", type=Path, default=None, help="folder for dry-load.md and dry-load.json (default: print)")
+
+    h = sub.add_parser(
+        "h5",
+        help="H5 harness: held-out log-loss of A0 against ONE (and FLAT) on relational databases (plan section 5, H5)",
+    )
+    h.add_argument(
+        "--relbench",
+        nargs="+",
+        action="append",
+        default=[],
+        metavar="ITEM",
+        help="a RelBench database: FOLDER DECLARATION ROOT [TIME_COLUMN] (read by load_relbench, every file checked "
+        "against the declaration; needs the extra 'parquet'); repeatable",
+    )
+    h.add_argument(
+        "--db",
+        nargs="+",
+        action="append",
+        default=[],
+        metavar="ITEM",
+        help="a database: SOURCE ROOT [TIME_COLUMN] (CSV folder with database.json, or SQLite; ROOT is the root table; "
+        "TIME_COLUMN, a declared date column of ROOT, gives a split by time); repeatable",
+    )
+    h.add_argument(
+        "--generated",
+        type=int,
+        action="append",
+        default=[],
+        metavar="SEED",
+        help="a generated G-main database from this seed (root T0); repeatable",
+    )
+    h.add_argument("--root-entities", type=int, default=60, help="--generated only: root entities (default 60)")
+    h.add_argument("--seed", type=int, default=0, help="seed of the split and of ONE's random instances (default 0)")
+    h.add_argument("--folds", type=int, default=5, help="folds of a random split (plan: 5)")
+    h.add_argument("--resamples", type=int, default=10_000, help="bootstrap resamples (plan: 10000)")
+    h.add_argument("--no-second-rule-set", action="store_true", help="skip the sensitivity rule set")
+    h.add_argument(
+        "--run-freeze",
+        type=Path,
+        help="the run freeze file; required for an H5 database (rel-f1, rel-stack, rel-salt, rel-arxiv)",
+    )
+    h.add_argument("--out", type=Path, help="folder for h5.md and h5.json (default: print the report)")
 
     d = sub.add_parser(
         "datasets", help="list the real data sets of the evaluation plan: source and licence status (no download)"
@@ -313,6 +396,8 @@ def main(argv: list[str] | None = None) -> int:
             )
         elif args.command == "dry-load":
             return _dry_load(args)
+        elif args.command == "h5":
+            return _h5(args)
         elif args.command == "datasets":
             print(describe(args.name))
         elif args.command == "learn":
