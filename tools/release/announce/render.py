@@ -99,19 +99,24 @@ def _parse(version):
 
 
 def counts(core, previous=PREVIOUS):
-    """Return the count placeholders for the features and bugs added from ``previous`` to ``core``."""
+    """Return the count placeholders for the features and bugs added from ``previous`` to ``core``.
+
+    A release that adds features can reset the patch number (``4.49.0``, ``4.50.0``: versioning.md section 4), so
+    its bug fixes cannot be counted from its number: when the patch is below ``previous``'s, the ``bugs``
+    placeholders are empty, and a template for such a release must not use them."""
     major, features, bugs = _parse(core)
     old_major, old_features, old_bugs = _parse(previous)
-    if major != old_major or features < old_features or bugs < old_bugs:
+    if major != old_major or features < old_features or (features == old_features and bugs < old_bugs):
         raise ValueError(f"core {core} does not follow the previous release {previous}")
-    return {
+    out = {
         "features": str(features - old_features),
         "feature_first": str(old_features + 1),
         "feature_last": str(features),
-        "bugs": str(bugs - old_bugs),
-        "bug_first": str(old_bugs + 1),
-        "bug_last": str(bugs),
+        "bugs": "", "bug_first": "", "bug_last": "",
     }
+    if bugs >= old_bugs:
+        out.update({"bugs": str(bugs - old_bugs), "bug_first": str(old_bugs + 1), "bug_last": str(bugs)})
+    return out
 
 
 def read_plugins(path):

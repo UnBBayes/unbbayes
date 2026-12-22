@@ -278,6 +278,33 @@ de suspeita continuam improváveis, porque os dados não dizem nada sobre eles:
 | hasRelatedParticipants__procurement1 | 0,22 % |
 | hasMemberRelatedToParticipant__procurement1 | 0,22 % |
 
+## Um segundo exemplo: sinais de alerta em compras públicas
+
+O repositório também tem um exemplo PR-OWL 2 maior, `examples/mebn/ProcurementRedFlags/` (#1983): sinais de alerta
+em compras públicas (cartel de licitantes, comprador que direciona adjudicações, empresas relacionadas, propostas
+de cobertura) como uma MTheory de 20 MFrags, com variáveis ocultas e tabelas noisy-or. Está no repositório, não no
+ZIP do plug-in. **Toda probabilidade nele é ilustrativa: não é um modelo de nenhuma organização real.** Copie a
+pasta (`ProcurementRedFlags.ubf` e `ProcurementRedFlags.owl`, juntos) para o seu computador.
+
+Abra-o como no [passo 1](#1-abra-a-ontologia): **Arquivo > Abrir...**, escolha `ProcurementRedFlags.ubf` e, quando o
+UnBBayes perguntar qual leitor usar, escolha **UnBBayes File with PR-OWL 2 and structural reasoner**.
+
+![A pergunta "I/O extension conflict" com UnBBayes File with PR-OWL 2 and structural reasoner escolhido, para ProcurementRedFlags.ubf](../assets/tutorials/prowl2-procurement/light/01-reader.png#only-light)
+![A pergunta "I/O extension conflict" com UnBBayes File with PR-OWL 2 and structural reasoner escolhido, para ProcurementRedFlags.ubf](../assets/tutorials/prowl2-procurement/dark/01-reader.png#only-dark)
+
+O editor MEBN abre com a árvore da MTheory. Clique duas vezes em **Rigging_MF**: o nó residente **Collusion(l)** é
+um noisy-or de três causas, um cartel ativo no mercado do lote, um comprador que direciona adjudicações e duas
+licitantes relacionadas, que são os nós de entrada da MFrag. A descrição do modelo (selecione a MTheory) lista as
+variáveis ocultas e a origem dos números.
+
+**O que ainda não dá para fazer no editor.** O arquivo tem o modelo, não uma situação: não tem indivíduos (nenhum
+mercado, lote ou organização), então uma consulta como Collusion(L1) não tem sobre o que perguntar, e os nós de cada
+MFrag não têm posição gravada (começam num canto: arraste-os). A consulta é feita por um teste:
+[`ProcurementRedFlagsTest`](../../modules/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/java/unbbayes/prs/mebn/prowl2/procurement/ProcurementRedFlagsTest.java)
+acrescenta uma cena pequena (um mercado, um lote, duas licitantes e a pessoa que controla as duas), consulta
+`CartelActive` e `Collusion` e confere as respostas com um cálculo à mão, com quatro casas decimais. Uma cena para
+abrir no editor fica como próximo passo.
+
 ## Problemas conhecidos
 
 - [#602](https://github.com/UnBBayes/unbbayes/issues/602): na interface em português, o leitor, a base de

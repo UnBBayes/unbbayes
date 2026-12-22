@@ -4,31 +4,27 @@
 
 ## Lista de e-mails / versão longa
 
-**Assunto:** Saiu o UnBBayes {{core}}: correção de segurança (arquivos XMLBIF), salvamento atômico e correções de inferência
+**Assunto:** Saiu o UnBBayes {{core}}: arquivos mais robustos, uma galeria de redes e aprendizado a partir de dados na camada de ações
 
 Olá,
 
 Saiu o UnBBayes {{core}}. O UnBBayes é um editor e framework livre, de código aberto, para redes probabilísticas
 (redes bayesianas, diagramas de influência e, com plug-ins, MEBN/PR-OWL), criado na Universidade de Brasília.
-Ele vem depois da {{published}} (6 de dezembro de 2026), a primeira versão no GitHub desde a 4.22.18, de 2020.
+Vem depois da 4.49.0 (13 de dezembro de 2026).
 
-**Atualize: esta versão corrige um problema de segurança.** Arquivos XMLBIF (.xml) podiam fazer as versões
-antigas lerem um arquivo local ou acessarem uma URL (entidades externas de XML, XXE, #752). A {{published}} e todas
-as anteriores são afetadas, no aplicativo, no servidor MCP e na importação pela web. Até atualizar, abra
-arquivos XMLBIF só de quem você conhece. Detalhes: https://unbbayes.org/unbbayes/pt/seguranca-xmlbif/
+O que há de novo:
 
-O que mais é novo desde a {{published}}:
+- Arquivo > Abrir da galeria... lista cinco redes do bnlearn (Sachs, CHILD, Insurance, Hailfinder, Win95pts) com
+  crédito, fonte e licença, confere cada download com um SHA-256 fixo e o abre.
+- `load_data`, `learn_network` e `fit_cpts` trazem o aprendizado a partir de dados para a camada de ações (o
+  plug-in Learning 1.16.0 vem depois desta versão).
+- Redes MEBN grandes compilam: a maior clique de um estudo cai de 143 milhões para 8 milhões de células.
+- O log4j 1.2 foi removido. As probabilidades são normalizadas até 1e-6. Arquivos .dne vazios ou com lixo são
+  recusados com um erro. A barra de ferramentas da janela da rede tem nomes para leitores de tela.
+- O módulo do servidor REST inicial em Spring Boot foi removido; use a API REST v1 do servidor web.
 
-- Salvar um arquivo .net, .dne ou .xml é atômico: um salvamento que falha não deixa mais um arquivo pela metade.
-- Redes que não sobreviviam a salvar e abrir de novo (nomes com espaço, vírgula, aspas ou barra invertida) foram
-  corrigidas, e um arquivo .net truncado dá uma mensagem clara.
-- Correções na árvore de junção e na evidência: absorção errada de mensagens, tabelas temporárias compartilhadas,
-  lentidão depois de tabelas enormes, evidência suave aplicada duas vezes e probabilidades de evidência erradas
-  em diagramas de influência.
-- A nova marca do UnBBayes na janela, no Dock e na caixa Sobre; novos algoritmos de aprendizagem de estrutura no
-  plug-in Aprendizagem; nomes e textos traduzidos nos plug-ins LPE e Noisy-MAX.
+Ainda não está no Maven Central: o envio espera o limite mensal do Central, até 1º de janeiro de 2027 (UTC).
 
-Anúncio (em inglês): https://unbbayes.org/news/2026-12-core-stable/
 Download (precisa do Java 21): https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 Limites conhecidos, e o que fazer em cada caso (em inglês): https://unbbayes.org/unbbayes/user-guide/#known-limits
@@ -39,7 +35,7 @@ Para onde ir agora:
   (em inglês) aponta a versão em português de cada um. https://unbbayes.org/unbbayes/tutorials/
 - Guia do usuário (em inglês): cada menu, painel e configuração, e onde olhar quando algo surpreender.
   https://unbbayes.org/unbbayes/user-guide/
-- Novidades: cada mudança desde a {{published}}; cada versão tem a sua página.
+- Novidades: o que há de novo nesta versão; cada versão tem a sua página.
   https://unbbayes.org/unbbayes/pt/novidades/{{core}}/
 - Página da versão: o download, os checksums SHA-256 e as notas completas da versão.
   https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
@@ -49,19 +45,15 @@ Rommel Carvalho
 
 ## Post curto (cerca de 280 caracteres)
 
-Saiu o UnBBayes {{core}}, com uma correção de segurança: arquivos XMLBIF podiam fazer as versões antigas lerem
-arquivos locais (XXE). Atualize. Também: salvamento atômico, correções de inferência e uma nova marca. Detalhes
-(em inglês): https://unbbayes.org/news/2026-12-core-stable/
+Saiu o UnBBayes {{core}}: galeria de redes do bnlearn (Arquivo > Abrir da galeria...), aprendizado a partir de dados na camada de ações, compilação MEBN mais rápida, log4j 1.2 removido. Baixe: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 ## Post mais longo (LinkedIn e similares)
 
-O UnBBayes, editor livre de redes bayesianas criado na Universidade de Brasília, tem uma versão nova: a {{core}},
-pouco depois da {{published}}.
+O UnBBayes, o editor de redes bayesianas de código aberto criado na Universidade de Brasília, tem versão nova:
+{{core}}.
 
-[Frase pessoal opcional do Rommel.] Ela corrige um problema de segurança nos leitores de XMLBIF (entidades
-externas de XML: um arquivo preparado podia ler um arquivo local); atualize. Também salva arquivos de forma
-atômica, de modo que um salvamento que falha nunca deixa uma rede pela metade, e corrige erros de árvore de
-junção, evidência suave e diagramas de influência encontrados por testes novos.
+[Linha pessoal opcional do Rommel.] Traz uma galeria de cinco redes do bnlearn com crédito, fonte e licença,
+aprendizado a partir de dados na camada de ações e compilação mais rápida de redes MEBN grandes. Remove o log4j 1.2,
+deixa os números mais precisos e dá nomes à barra de ferramentas da janela da rede, para leitores de tela.
 
-Detalhes (em inglês): https://unbbayes.org/news/2026-12-core-stable/
-Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
+Baixe: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}

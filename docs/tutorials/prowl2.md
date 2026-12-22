@@ -290,6 +290,33 @@ reasons for suspicion stay unlikely, because the data says nothing about them:
 
     For UnBBayes in general, see [Cite UnBBayes](../project/cite.md).
 
+## A second example: public procurement red flags
+
+The repository also has a larger PR-OWL 2 example, `examples/mebn/ProcurementRedFlags/` (#1983): red flags in
+public procurement (a bidding cartel, a buyer that steers awards, firms that are related, cover bids) as an MTheory
+of 20 MFrags, with hidden variables and noisy-or tables. It is in the repository, not in the plug-in's ZIP. **Every
+probability in it is illustrative: it is not a model of any real organisation.** Copy the folder
+(`ProcurementRedFlags.ubf` and `ProcurementRedFlags.owl`, kept together) to your computer.
+
+Open it as in [step 1](#1-open-the-ontology): **File > Open...**, choose `ProcurementRedFlags.ubf`, and when
+UnBBayes asks which reader to use, choose **UnBBayes File with PR-OWL 2 and structural reasoner**.
+
+![The question "I/O extension conflict" with UnBBayes File with PR-OWL 2 and structural reasoner chosen, for ProcurementRedFlags.ubf](../assets/tutorials/prowl2-procurement/light/01-reader.png#only-light)
+![The question "I/O extension conflict" with UnBBayes File with PR-OWL 2 and structural reasoner chosen, for ProcurementRedFlags.ubf](../assets/tutorials/prowl2-procurement/dark/01-reader.png#only-dark)
+
+The MEBN editor opens with the MTheory tree. Double-click **Rigging_MF**: its resident node **Collusion(l)** is a
+noisy-or of three causes, an active cartel in the lot's market, a buyer that steers awards and two tenderers that
+are related, which are the input nodes of the MFrag. The model's description (select the MTheory) lists the
+hidden variables and the numbers' source.
+
+**What you cannot do in the editor yet.** The file holds the model, not a situation: it has no individuals (no
+market, lot or organisation), so a query such as Collusion(L1) has nothing to ask about, and the nodes of each MFrag
+have no stored positions (they start in one corner: drag them apart). The query is run by a test instead:
+[`ProcurementRedFlagsTest`](../../modules/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/java/unbbayes/prs/mebn/prowl2/procurement/ProcurementRedFlagsTest.java)
+adds a small scene (one market, one lot, two tenderers and the person who controls both), queries `CartelActive`
+and `Collusion`, and checks the answers against a hand calculation to four decimals. A scene to open in the
+editor is a follow-up.
+
 ## Known issues
 
 - [#602](https://github.com/UnBBayes/unbbayes/issues/602): in the Portuguese interface, the PR-OWL 2 reader,
