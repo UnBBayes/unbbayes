@@ -142,6 +142,7 @@ jobs:
           set -euo pipefail
           tools/release/desktop/package.sh app-image ${{ matrix.platform }}
           ls -l target/desktop-release/
+          tools/release/desktop/check-size.sh target/desktop-release/unbbayes-$UNBBAYES_VERSION-${{ matrix.platform }}.zip
 
       - uses: actions/upload-artifact@v7
         with:
