@@ -10,6 +10,7 @@ Number	Request ID	Summary
 BUG LIST
 Number	Request ID	Summary
 1	2192		Two ordinary variables of one type, each bound by its own context node (o1 = TendererOf(k1), o2 = TendererOf(k2)), no longer make the query fail with "Ordinary Variable fault!!!" when both take the same entity: the entity tree kept only one of the two levels on such a path.
+2	2316		In the dark theme, the five buttons above the MTheory tree filter, and the other MEBN tab and option buttons, take the theme's button colours instead of a fixed white.
 
 
 UNBBAYES PLUGIN - MEBN VERSION 1.21.0
