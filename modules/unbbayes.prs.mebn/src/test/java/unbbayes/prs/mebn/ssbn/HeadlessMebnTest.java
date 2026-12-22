@@ -168,7 +168,7 @@ public class HeadlessMebnTest {
 		String modelHash = HeadlessMebn.sha256(java.nio.file.Files.readAllBytes(new File(VEHICLES, "VehicleIdentification.ubf").toPath()));
 		String kbHash = HeadlessMebn.sha256(java.nio.file.Files.readAllBytes(new File(VEHICLES, "VehicleIdentification.plm").toPath()));
 		String noFindings = HeadlessMebn.sha256(new byte[0]);
-		assertEquals("{\"precision\":\"float32\",\"algorithm\":\"" + HeadlessMebn.ALGORITHM + "\",\"pruningRan\":true,"
+		assertEquals("{\"precision\":\"float32\",\"algorithm\":\"" + HeadlessMebn.ALGORITHM + "\",\"pruningRan\":true,\"doublePosterior\":null,"
 				+ "\"ssbn\":{\"nodes\":2,\"largestClique\":2,\"largestCliqueCells\":9,\"totalCells\":9},"
 				+ "\"provenance\":{\"engineVersion\":\"" + HeadlessMebn.engineVersion() + "\",\"buildId\":\"" + HeadlessMebn.buildId()
 				+ "\",\"modelSha256\":\"" + modelHash + "\",\"knowledgeBaseSha256\":\"" + kbHash + "\",\"findingsSha256\":\"" + noFindings
@@ -271,6 +271,50 @@ public class HeadlessMebnTest {
 		check(ask(starTrek, none(), q).getAnswers().get(0), "OperatorSpecies__ST1",
 				Arrays.asList("Absurd", "Cardassian", "Friend", "Klingon", "Romulan", "Unknown"),
 				0.9604024, 0.0092134, 0.01005642, 0.008773951, 0.008330231, 0.0032236502);
+	}
+
+	/** The labelled double-precision posterior: off by default; on, it is within float steps of the float32 one and of the hand calculation. */
+	@Test
+	public void doublePosterior() throws Exception {
+		Question q = new Question("ObjectType", "Obj1");
+		List<Finding> image = Arrays.asList(finding("ImageTypeReport", "Wheeled", "Rpt1"));
+		Answer plain = ask(vehicles, image, q).getAnswers().get(0);
+		assertEquals(null, plain.getDoubleMarginals());
+		Result r = HeadlessMebn.query(vehicles, image, Arrays.asList(q), new Options().doublePosterior(true));
+		assertTrue(r.isDoublePosterior());
+		Answer a = r.getAnswers().get(0);
+		assertEquals(null, a.getDoubleError());
+		// the tables hold float32 numbers (0.1f is 0.10000000149...), so the double answer is within 1e-7 of the exact fractions
+		assertArrayEquals(new double[] { 1 / 31.0, 20 / 31.0, 10 / 31.0 }, a.getDoubleMarginals(), 1e-7);
+		assertArrayEquals(a.getMarginals(), a.getDoubleMarginals(), TOL);
+		assertArrayEquals("float32 answer unchanged", plain.getMarginals(), a.getMarginals(), 0);
+		assertTrue(r.toJson(), r.toJson().contains("\"doublePosterior\":\"" + HeadlessMebn.DOUBLE_LABEL + "\""));
+		assertTrue(r.toJson(), r.toJson().contains("\"doubleMarginals\":["));
+		// StarTrek: a four-node SSBN with a clique of three
+		Answer st = HeadlessMebn.query(starTrek, none(), Arrays.asList(new Question("OperatorSpecies", "ST1")),
+				new Options().doublePosterior(true)).getAnswers().get(0);
+		assertArrayEquals(st.getMarginals(), st.getDoubleMarginals(), TOL);
+	}
+
+	/** Entities of the call: a new object is queried, then it is gone from the model. */
+	@Test
+	public void entitiesOfTheCall() throws Exception {
+		Question q = new Question("ObjectType", "Obj9");
+		expect(ErrorCode.UNKNOWN_ENTITY, "unknown entity Obj9", vehicles, none(), q);
+		java.util.Map<String, List<String>> entities = new java.util.LinkedHashMap<String, List<String>>();
+		entities.put("Object", Arrays.asList("Obj9"));
+		Result r = HeadlessMebn.query(vehicles, entities, none(), Arrays.asList(q), null);
+		assertEquals("ObjectType__Obj9", r.getAnswers().get(0).getSsbnNode());
+		assertEquals(null, vehicles.getMebn().getObjectEntityContainer().getEntityInstanceByName("Obj9"));
+		expect(ErrorCode.UNKNOWN_ENTITY, "unknown entity Obj9", vehicles, none(), q);
+		entities.clear();
+		entities.put("Spaceship", Arrays.asList("X"));
+		try {
+			HeadlessMebn.query(vehicles, entities, none(), Arrays.asList(q), null);
+			fail("unknown type");
+		} catch (HeadlessMebnException e) {
+			assertEquals(ErrorCode.UNKNOWN_TYPE, e.getCode());
+		}
 	}
 
 	private static void expect(ErrorCode code, String messagePart, Model model, List<Finding> findings, Question... questions) {

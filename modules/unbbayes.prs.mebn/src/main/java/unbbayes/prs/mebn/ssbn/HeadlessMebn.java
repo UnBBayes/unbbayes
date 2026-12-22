@@ -6,7 +6,9 @@ import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -26,6 +28,7 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
@@ -64,6 +67,8 @@ public final class HeadlessMebn {
 	/** The junction tree propagates in 32-bit floats; the marginals are those floats. */
 	static final String PRECISION = "float32";
 	/** What builds the SSBN: the same pieces {@link unbbayes.TextModeRunner} uses by default. */
+	/** The label of the optional double-precision posterior, written in the JSON when it was asked for. */
+	static final String DOUBLE_LABEL = "float64 re-summation on the SSBN's junction tree (record only; the answer is the float32 marginals)";
 	static final String ALGORITHM = "Laskey SSBN generator (BuilderStructureImpl), exact junction-tree inference";
 
 	private HeadlessMebn() {
@@ -155,13 +160,32 @@ public final class HeadlessMebn {
 		private final String ssbnNode;
 		private final List<String> states;
 		private final double[] marginals;
+		private final double[] doubleMarginals;
+		private final String doubleError;
 
-		Answer(String node, String[] arguments, String ssbnNode, List<String> states, double[] marginals) {
+		Answer(String node, String[] arguments, String ssbnNode, List<String> states, double[] marginals, double[] doubleMarginals,
+				String doubleError) {
 			this.node = node;
 			this.arguments = arguments;
 			this.ssbnNode = ssbnNode;
 			this.states = Collections.unmodifiableList(states);
 			this.marginals = marginals;
+			this.doubleMarginals = doubleMarginals;
+			this.doubleError = doubleError;
+		}
+
+		/**
+		 * @return the posterior summed out again in double precision on the SSBN's own junction tree, same order as
+		 *         {@link #getStates()}; null when {@link Options#doublePosterior(boolean)} was off or the pass failed
+		 *         ({@link #getDoubleError()}). A record beside {@link #getMarginals()}, never a replacement.
+		 */
+		public double[] getDoubleMarginals() {
+			return doubleMarginals == null ? null : doubleMarginals.clone();
+		}
+
+		/** @return why the double-precision pass gave no posterior (soft evidence, a clique too big for one array), or null */
+		public String getDoubleError() {
+			return doubleError;
 		}
 
 		/** @return the resident node that was queried */
@@ -203,6 +227,7 @@ public final class HeadlessMebn {
 	public static final class Result {
 		private final List<Answer> answers;
 		private final boolean pruningRan;
+		private final boolean doublePosterior;
 		private final int ssbnNodes;
 		private final int largestClique;
 		private final long largestCliqueCells;
@@ -212,10 +237,11 @@ public final class HeadlessMebn {
 		private final String knowledgeBaseSha256;
 		private final String findingsSha256;
 
-		Result(List<Answer> answers, boolean pruningRan, int ssbnNodes, int largestClique, long largestCliqueCells,
+		Result(List<Answer> answers, boolean pruningRan, boolean doublePosterior, int ssbnNodes, int largestClique, long largestCliqueCells,
 				long totalCells, Model model, String findingsSha256) {
 			this.answers = Collections.unmodifiableList(answers);
 			this.pruningRan = pruningRan;
+			this.doublePosterior = doublePosterior;
 			this.ssbnNodes = ssbnNodes;
 			this.largestClique = largestClique;
 			this.largestCliqueCells = largestCliqueCells;
@@ -244,6 +270,11 @@ public final class HeadlessMebn {
 		/** @return whether the SSBN step pruned (d-separated and barren nodes): the {@link Options#prune(boolean)} of the call */
 		public boolean isPruningRan() {
 			return pruningRan;
+		}
+
+		/** @return whether each answer also carries a double-precision posterior ({@link Options#doublePosterior(boolean)}) */
+		public boolean isDoublePosterior() {
+			return doublePosterior;
 		}
 
 		/** @return the number of nodes of the SSBN */
@@ -296,6 +327,7 @@ public final class HeadlessMebn {
 			StringBuilder sb = new StringBuilder();
 			sb.append("{\"precision\":").append(quote(PRECISION)).append(",\"algorithm\":").append(quote(ALGORITHM))
 					.append(",\"pruningRan\":").append(pruningRan)
+					.append(",\"doublePosterior\":").append(doublePosterior ? quote(DOUBLE_LABEL) : "null")
 					.append(",\"ssbn\":{\"nodes\":").append(ssbnNodes).append(",\"largestClique\":").append(largestClique)
 					.append(",\"largestCliqueCells\":").append(largestCliqueCells).append(",\"totalCells\":").append(totalCells)
 					.append("},\"provenance\":{\"engineVersion\":").append(quote(engineVersion()))
@@ -319,7 +351,20 @@ public final class HeadlessMebn {
 				for (int j = 0; j < a.marginals.length; j++) {
 					sb.append(j > 0 ? "," : "").append(a.marginals[j]);
 				}
-				sb.append("]}");
+				sb.append(']');
+				if (doublePosterior) {
+					sb.append(",\"doubleMarginals\":");
+					if (a.doubleMarginals == null) {
+						sb.append("null,\"doubleError\":").append(quote(a.doubleError));
+					} else {
+						sb.append('[');
+						for (int j = 0; j < a.doubleMarginals.length; j++) {
+							sb.append(j > 0 ? "," : "").append(a.doubleMarginals[j]);
+						}
+						sb.append(']');
+					}
+				}
+				sb.append('}');
 			}
 			return sb.append("]}").toString();
 		}
@@ -355,8 +400,10 @@ public final class HeadlessMebn {
 		UNKNOWN_NODE,
 		/** a finding or question gives a wrong number of arguments */
 		BAD_ARGUMENTS,
-		/** a finding or question names an entity that is not in the model or its knowledge base */
+		/** a finding or question names an entity that is not in the model, its knowledge base or the call's entities */
 		UNKNOWN_ENTITY,
+		/** the call's entities name an entity type that is not in the MTheory */
+		UNKNOWN_TYPE,
 		/** a finding names a state the node does not have */
 		UNKNOWN_STATE,
 		/** the largest clique has more cells than {@link Options#maxCells(long)} allows */
@@ -393,6 +440,16 @@ public final class HeadlessMebn {
 		private boolean prune = true;
 		private long maxCells = 0;
 		private long timeoutMillis = 0;
+		private boolean doublePosterior = false;
+
+		/**
+		 * @param doublePosterior also sum each answer out in double precision on the SSBN's own junction tree (the method of
+		 *                        #2391), recorded beside the float32 posterior and labelled; default false
+		 */
+		public Options doublePosterior(boolean doublePosterior) {
+			this.doublePosterior = doublePosterior;
+			return this;
+		}
 
 		/** @param prune whether the SSBN step prunes (d-separated and barren nodes); default true */
 		public Options prune(boolean prune) {
@@ -469,8 +526,19 @@ public final class HeadlessMebn {
 	 * @throws HeadlessMebnException see {@link ErrorCode}: an input that is not in the model, a limit that was hit, or an
 	 *                               SSBN that could not be built; never a partial answer
 	 */
-	public static Result query(final Model model, final List<Finding> findings, final List<Question> questions, Options options)
+	public static Result query(Model model, List<Finding> findings, List<Question> questions, Options options)
 			throws HeadlessMebnException {
+		return query(model, null, findings, questions, options);
+	}
+
+	/**
+	 * Like {@link #query(Model, List, List, Options)}, with entities of the call: instances added to the model for this call
+	 * only (a learned MTheory has none of its own), by type name, in the order given. A name the model already has is used as is.
+	 *
+	 * @param entities type name to entity names, or null
+	 */
+	public static Result query(final Model model, final Map<String, List<String>> entities, final List<Finding> findings,
+			final List<Question> questions, Options options) throws HeadlessMebnException {
 		if (model == null) {
 			throw new HeadlessMebnException(ErrorCode.BAD_INPUT, "No model");
 		}
@@ -479,7 +547,7 @@ public final class HeadlessMebn {
 		}
 		final Options opt = options == null ? new Options() : options;
 		if (opt.timeoutMillis <= 0) {
-			return run(model, findings, questions, opt);
+			return run(model, entities, findings, questions, opt);
 		}
 		// With a time limit the call runs on a thread of its own, so this one can give up; the engine cannot be stopped.
 		ExecutorService executor = Executors.newSingleThreadExecutor(new ThreadFactory() {
@@ -491,7 +559,7 @@ public final class HeadlessMebn {
 		});
 		Future<Result> future = executor.submit(new Callable<Result>() {
 			public Result call() throws Exception {
-				return run(model, findings, questions, opt);
+				return run(model, entities, findings, questions, opt);
 			}
 		});
 		try {
@@ -514,17 +582,24 @@ public final class HeadlessMebn {
 	}
 
 	/** The call itself, without a time limit. */
-	private static Result run(Model model, List<Finding> findings, List<Question> questions, Options opt) throws HeadlessMebnException {
+	private static Result run(Model model, Map<String, List<String>> entities, List<Finding> findings, List<Question> questions,
+			Options opt) throws HeadlessMebnException {
 		MultiEntityBayesianNetwork mebn = model.mebn;
-		List<RandomVariableFinding> extra = new ArrayList<RandomVariableFinding>();
-		StringBuilder findingsText = new StringBuilder();
-		if (findings != null) {
-			for (Finding f : findings) {
-				extra.add(toFinding(mebn, f));
-				findingsText.append(f.node).append('(').append(String.join(",", f.arguments)).append(")=").append(f.state).append('\n');
+		// the hash covers what the call adds: its entities, then its findings, one line each, in the order given
+		StringBuilder callText = new StringBuilder();
+		if (entities != null) {
+			for (Map.Entry<String, List<String>> e : entities.entrySet()) {
+				for (String name : e.getValue()) {
+					callText.append("entity ").append(e.getKey()).append(' ').append(name).append('\n');
+				}
 			}
 		}
-		String findingsHash = sha256(findingsText.toString().getBytes(StandardCharsets.UTF_8));
+		if (findings != null) {
+			for (Finding f : findings) {
+				callText.append(f.node).append('(').append(String.join(",", f.arguments)).append(")=").append(f.state).append('\n');
+			}
+		}
+		String findingsHash = sha256(callText.toString().getBytes(StandardCharsets.UTF_8));
 		MEBNQueryService service = new MEBNQueryService();
 		List<Query> queries = new ArrayList<Query>();
 		for (Question q : questions) {
@@ -539,12 +614,34 @@ public final class HeadlessMebn {
 			queries.add(service.createQuery(mebn, q.node, q.arguments));
 		}
 		synchronized (LOCK) {
-			// The generator reads evidence from the findings kept on the model's resident nodes (as the GUI's findings are), and
-			// PowerLoom needs them too. So after the file's own facts are in, put each extra finding on its node and in
-			// PowerLoom for this call, and take it off the node in the end. A finding that contradicts a fact of the file
-			// makes PowerLoom raise a clash: an error, not a silent choice.
+			// The call's entities and findings are put on the model for this call and taken off in the end (finally): the
+			// generator reads evidence from the findings kept on the model's resident nodes (as the GUI's findings are), and
+			// fillKnowledgeBase copies the model's instances to PowerLoom. The extra findings go into PowerLoom after the file's
+			// own facts, so one that contradicts a fact makes PowerLoom raise a clash: an error, not a silent choice.
+			List<ObjectEntityInstance> addedInstances = new ArrayList<ObjectEntityInstance>();
 			List<RandomVariableFinding> added = new ArrayList<RandomVariableFinding>();
 			try {
+				if (entities != null) {
+					for (Map.Entry<String, List<String>> e : entities.entrySet()) {
+						ObjectEntity type = mebn.getObjectEntityContainer().getObjectEntityByName(e.getKey());
+						if (type == null) {
+							throw new HeadlessMebnException(ErrorCode.UNKNOWN_TYPE, "Unknown entity type " + e.getKey());
+						}
+						for (String name : e.getValue()) {
+							if (mebn.getObjectEntityContainer().getEntityInstanceByName(name) == null) {
+								ObjectEntityInstance instance = type.addInstance(name);
+								mebn.getObjectEntityContainer().addEntityInstance(instance);
+								addedInstances.add(instance);
+							}
+						}
+					}
+				}
+				List<RandomVariableFinding> extra = new ArrayList<RandomVariableFinding>();
+				if (findings != null) {
+					for (Finding f : findings) {
+						extra.add(toFinding(mebn, f));
+					}
+				}
 				KnowledgeBase kb = service.fillKnowledgeBase(mebn, PowerLoomKB.getNewInstanceKB());
 				if (model.knowledgeBaseFile != null) {
 					kb.loadModule(model.knowledgeBaseFile, true);
@@ -571,6 +668,10 @@ public final class HeadlessMebn {
 			} finally {
 				for (RandomVariableFinding f : added) {
 					f.getNode().removeRandomVariableFinding(f);
+				}
+				for (ObjectEntityInstance instance : addedInstances) {
+					instance.getInstanceOf().removeInstance(instance);
+					mebn.getObjectEntityContainer().removeEntityInstance(instance);
 				}
 			}
 		}
@@ -653,9 +754,20 @@ public final class HeadlessMebn {
 				// the network keeps floats: go through the float's own decimal form, so 0.1f is written 0.1
 				marginals[i] = Double.parseDouble(Float.toString(node.getMarginalAt(i)));
 			}
-			answers.add(new Answer(q.node, q.arguments, node.getName(), states, marginals));
+			double[] doubleMarginals = null;
+			String doubleError = null;
+			if (opt.doublePosterior) {
+				try {
+					doubleMarginals = DoublePosterior.marginal(net, node);
+				} catch (RuntimeException e) {
+					doubleError = e.getMessage();
+				} catch (OutOfMemoryError e) {
+					doubleError = "out of memory in the double-precision pass";
+				}
+			}
+			answers.add(new Answer(q.node, q.arguments, node.getName(), states, marginals, doubleMarginals, doubleError));
 		}
-		return new Result(answers, opt.prune, net.getNodeCount(), largest, largestCells, totalCells, model, findingsHash);
+		return new Result(answers, opt.prune, opt.doublePosterior, net.getNodeCount(), largest, largestCells, totalCells, model, findingsHash);
 	}
 
 	/** The SSBN node with this name: the exact name first, else the one that differs only in case. */
