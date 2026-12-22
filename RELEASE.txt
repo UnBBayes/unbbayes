@@ -24,6 +24,12 @@ Number	Request ID	Summary
 8	1440		The core is compiled with one declared Java level, release 8 (parent POM property maven.compiler.release), so its bytecode and API are Java 8's on any JDK; four calls that needed Java 9 or 10 (the Dock icon, the menu shortcut mask, two Assistant text-pane calls, a UTF-8 PrintStream) have Java 8 forms.
 9	2367		A plug-in whose prerequisite plug-in is not installed (for example MEBN Gibbs without the Monte Carlo sampling plug-in) is no longer dropped silently: UnBBayes prints a warning on the console that names the plug-in and the missing prerequisite. The MEBN tutorial lists the three plug-ins MEBN Gibbs needs.
 10	1854		Help > About: the Collaborators list and the licence text use the theme's text colour and font, so they are readable in the dark theme (contrast at least 4.5:1, WCAG AA); before, the list was dark blue on dark grey
+11	491	Learning: the Edit the Learned Network dialog opens sized to the learned network and no longer truncates node names.
+12	1200	DneIO refuses a file without a bnet declaration (an empty or garbage file) with a clear error, instead of loading it as an empty network.
+13	998	The compile log no longer races with the junction tree build: the junction tree builders pass their tree to the log thread, with a deterministic test for the Markov-net and LPE builders.
+14	1777	The ALARM example (examples/bn/net/alarm.net) stores a layout with no overlapping nodes.
+15	1853	The network window's toolbar buttons have accessible names (screen readers and test tools no longer see blank buttons).
+16	1457, 1570, 1726, 1727, 1728, 1855, 1872, 2046	UnBBayes Assistant (alpha) fixes: suggest_cpt names its own arguments; cards for the edit tools show plain words; explanation numbers are checked against a query; doc sources are relevant; answers act instead of naming tools; starter suggestions are accessible; a question about the MCP tools is answered once; layout_network leaves room for compiled cards. Details: the Assistant's own release notes.
 
 
 API CHANGES (source and binary)
