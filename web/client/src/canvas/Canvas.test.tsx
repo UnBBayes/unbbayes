@@ -238,6 +238,36 @@ describe('Canvas', () => {
       expect(card.querySelectorAll('.belief-bar')).toHaveLength(0);
       expect(screen.getByTestId('node-C').className).toContain('kind-chance');
     });
+
+    it('says beliefs need the desktop app, as a note and not an alert, instead of the core\'s Global Options advice (#2423)', () => {
+      const hybrid = {
+        type: 'state', networkId: 'n1', version: 3, name: 'Hybrid',
+        nodes: [
+          { name: 'C', type: 'chance', states: ['a', 'b'], parents: [], children: ['X'], x: 100, y: 80, table: { rows: [{ given: {}, probabilities: [0.5, 0.5] }], defaultTable: false } },
+          { name: 'X', type: 'continuous', readOnly: true, states: [], parents: ['C'], children: [], x: 100, y: 240, distribution: { kind: 'normal', discreteParents: ['C'], continuousParents: [], functions: [] } },
+        ],
+        edges: [{ from: 'C', to: 'X' }], evidence: {}, defaultTables: [],
+      } as const;
+      const failed = { type: 'beliefs', networkId: 'n1', version: 3, error: { code: 'compile_failed', message: 'Junction tree cannot handle continuous nodes. Please, go to the Global Options and choose another inference algorithm.', hint: null } } as const;
+      for (const [locale, note] of [['en', 'Beliefs for a network with continuous nodes need the UnBBayes desktop app'], ['pt', 'As crenças de uma rede com nós contínuos precisam do aplicativo UnBBayes']] as const) {
+        const { unmount } = render(<Canvas store={store} messages={messagesFor(locale)} />);
+        socket.push(hybrid);
+        socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+        socket.push(failed);
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.getByText(new RegExp(note))).toBeTruthy();
+        expect(document.body.textContent).not.toContain('Global Options');
+        unmount();
+      }
+    });
+
+    it('still shows the beliefs error on a network without continuous nodes (#2423)', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      socket.push({ type: 'state', ...garden });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+      socket.push({ type: 'beliefs', networkId: 'n1', version: 3, error: { code: 'compile_failed', message: 'a table is empty', hint: null } });
+      expect(screen.getByRole('alert').textContent).toBe('Beliefs could not be computed: a table is empty');
+    });
   });
 
   describe('influence diagrams (#908)', () => {
