@@ -16,7 +16,7 @@ Cada versão do aplicativo de desktop tem quatro arquivos. Baixe o do seu sistem
 | Linux, 64 bits | `unbbayes-<versão>-linux-x64.zip` | `UnBBayes/bin/UnBBayes` |
 | Windows, 64 bits | `unbbayes-<versão>-windows-x64.zip` | `UnBBayes\UnBBayes.exe` |
 
-Cada zip tem cerca de 145 MB (a compilação recusa um zip acima de 150 MB). O tamanho exato e o SHA-256 de cada
+Cada zip tem entre 130 e 150 MiB (a compilação recusa um zip acima de 150 MiB). O tamanho exato e o SHA-256 de cada
 arquivo estão na página da versão, no `SHA256SUMS.txt`, junto dos arquivos: os números são gerados quando a
 versão é compilada, por isso não são copiados aqui. [Downloads](../get-started/downloads.md) (em inglês) explica
 como achar a versão atual e conferir um arquivo.

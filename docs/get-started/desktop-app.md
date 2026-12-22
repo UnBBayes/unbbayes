@@ -16,7 +16,7 @@ Each release of the desktop app has four archives. Take the one for your system:
 | Linux, 64-bit | `unbbayes-<version>-linux-x64.zip` | `UnBBayes/bin/UnBBayes` |
 | Windows, 64-bit | `unbbayes-<version>-windows-x64.zip` | `UnBBayes\UnBBayes.exe` |
 
-Each zip is about 145 MB (the build refuses a zip over 150 MB). The exact size and the SHA-256 of each
+Each zip is between 130 and 150 MiB (the build refuses a zip over 150 MiB). The exact size and the SHA-256 of each
 archive are on the release page, in its `SHA256SUMS.txt`, next to the archives: the numbers are made when
 the release is built, so they are not copied here. [Downloads](downloads.md) says how to find the current
 release and how to check a file.
