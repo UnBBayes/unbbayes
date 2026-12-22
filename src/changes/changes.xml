@@ -9,9 +9,6 @@
 	<body>
 	
 		<release version="4.50.0" date="unreleased" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
-			<action dev="Rommel Carvalho" type="fix" issue="1843">
-				MCP server and action layer: nodes placed by default (add_node without x and y, create_network, bayes_update) are a belief card's width apart (300 px across, 254 px down) instead of 160, so their cards do not overlap once the network is compiled.
-			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2287">
 				MCP server: the gallery's networks (child, hailfinder, insurance, sachs, win95pts) are bundled with the Claude Desktop extension and open by name; a file that cannot be opened gets an error naming the networks folder and the bundled networks.
 			</action>
