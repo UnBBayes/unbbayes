@@ -103,7 +103,8 @@ public class GreedyEquivalenceSearchTest {
 			for (int i = 1; i < trace.length; i++) {
 				assertTrue("step " + i, trace[i] > trace[i - 1]);
 			}
-			assertEquals(result.getInserts() + result.getDeletes() + 1, trace.length);
+			// one score per step: Inserts, Deletes and the turning phase's Turns (#1091)
+			assertEquals(result.getInserts() + result.getDeletes() + result.getTurns() + 1, trace.length);
 			assertTrue(result.getDag().isFullyDirected());
 			assertTrue(result.getCpdag().toDag().isConsistent());
 		}
