@@ -120,8 +120,17 @@ jmods() {
 # Prints the modules for jlink: what jdeps finds the jar and lib/ need, plus EXTRA_MODULES.
 modules() {
 	err="$OUT/jdeps-errors.txt"
+	# the jars of lib/ one by one: jdeps on Windows does not expand a "lib/*" class path (InvalidPathException:
+	# Illegal char <*>, #1783). There the list takes Windows paths and ";" (Git Bash's cygpath), elsewhere ":".
+	cp="" sep=":" main=$2
+	command -v cygpath >/dev/null 2>&1 && { sep=";"; main=$(cygpath -w "$2"); }
+	for j in "$1"/lib/*.jar; do
+		[ -f "$j" ] || continue
+		command -v cygpath >/dev/null 2>&1 && j=$(cygpath -w "$j")
+		cp="$cp${cp:+$sep}$j"
+	done
 	found=$("$(tool jdeps)" --multi-release 21 --ignore-missing-deps --print-module-deps \
-		--class-path "$1/lib/*" "$2" 2>"$err" | tail -n 1 | tr -d '\r')
+		--class-path "$cp" "$main" 2>"$err" | tail -n 1 | tr -d '\r')
 	case "$found" in
 	java.base*) rm -f "$err" ;;
 	*) die "jdeps did not print a module list (got: $found); jdeps said: $(head -n 20 "$err")" ;;
