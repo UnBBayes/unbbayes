@@ -5,7 +5,7 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
-## Unreleased (1.2.3)
+## 1.2.3 (2026-12-22)
 
 A patch for the default layout of the networks the server builds.
 

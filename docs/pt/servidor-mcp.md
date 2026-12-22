@@ -16,6 +16,15 @@ ferramentas e mais soluções de problemas estão no guia em inglês,
 [guia do usuário](guia-mcp.md) cobre cada ferramenta, configuração e limite. Esta página é a de instalação e
 referência.
 
+## Novidades da 1.2.3
+
+Uma correção: as ferramentas do servidor são as mesmas da 1.2.2 (36).
+
+- **Os nós que o servidor posiciona por padrão não se sobrepõem mais.** `add_node` sem `x` e `y`, `create_network` e
+  `bayes_update` agora afastam os nós 300 px na horizontal e 200 px na vertical, o bastante para um cartão de
+  crença (250 px de largura) depois de compilar a rede. Antes eram 160 px e o cartão de um segundo teste cobria o
+  do primeiro. As posições dadas com `x` e `y` não mudam. A correção está no núcleo, que o jar do servidor inclui.
+
 ## Novidades da 1.2.2
 
 Uma correção: as ferramentas do servidor são as mesmas da 1.2.1 (36).
