@@ -281,7 +281,8 @@ def render(rows: list[dict], xmx: str, limit_gb: float) -> str:
         (
             f"One JVM per query under `heavyrun --max-gb {limit_gb:g}`, `-Xmx{xmx}`, sequential. **Footprint** = heavyrun's peak physical footprint "
             f"(compressed and swapped pages included), the figure R17's {limit_gb:.2f} GB is judged on; **RSS** = the JVM's peak resident size. "
-            f"GB = 2^30 bytes. Bar for the difference: {BAR:.0e}. Cells of the largest clique and of all cliques are those of the compiled junction tree."
+            f"GB = 2^30 bytes. Bar for the difference: {BAR:.0e}. Cells of the largest clique and of all cliques are those of the compiled junction tree. "
+            "The footprint, RSS and seconds include the double-precision pass (R43), which runs in the same JVM after the float32 answer."
         ),
         "",
         "| query | kind | largest clique, plain order (cells) | largest clique, kept (cells) | restarts run | hub counts in the SSBN | all cliques (cells) | footprint GB | RSS GB | seconds | difference | status |",

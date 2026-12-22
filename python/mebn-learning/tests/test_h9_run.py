@@ -750,7 +750,12 @@ def test_the_double_precision_record_sits_beside_the_float32_one_and_never_repla
     )
     assert rec["not_computed"] == [{"key": "c", "reason": "out_of_memory"}]
     md = h9_run.render([miss, fine, gone], "19g", 20.0)
-    assert "Double-precision record (R43)" in md and "own row): 1: `a`" in md and "`c`: out_of_memory" in md
+    assert (
+        "Double-precision record (R43)" in md
+        and "include the double-precision pass" in md
+        and "own row): 1: `a`" in md
+        and "`c`: out_of_memory" in md
+    )
 
 
 def test_a_double_difference_above_the_bar_is_reported_as_such():

@@ -200,11 +200,18 @@ final class DoublePass {
 			java.util.Arrays.fill(t.x, 1.0);
 			table.put(c, t);
 		}
-		Set<Node> placed = new HashSet<Node>();
+		Map<Node, Integer> placed = new HashMap<Node, Integer>();
 		for (Clique c : cliques) {
 			for (Node n : c.getAssociatedProbabilisticNodes()) {
 				timesInto(table.get(c), cpt(((ProbabilisticNode) n).getProbabilityFunction(), id));
-				placed.add(n);
+				placed.merge(n, 1, Integer::sum);
+			}
+		}
+		// every probabilistic node's table must have been multiplied in exactly once, or the answer is not the network's
+		for (Node n : nodes) {
+			if (n instanceof ProbabilisticNode && !Integer.valueOf(1).equals(placed.get(n))) {
+				throw new IllegalStateException("the table of " + n.getName() + " is in " + (placed.containsKey(n) ? placed.get(n) : 0)
+						+ " cliques of the junction tree, not exactly one");
 			}
 		}
 		for (Node n : observed) {

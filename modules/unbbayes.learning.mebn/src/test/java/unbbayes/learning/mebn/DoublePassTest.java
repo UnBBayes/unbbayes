@@ -79,6 +79,41 @@ public class DoublePassTest {
 		assertEquals(1.0, Arrays.stream(pass).sum(), 1e-14);
 	}
 
+	/** A node whose table is in no clique, or in two, would give a wrong answer without a word: the pass refuses it. */
+	@Test
+	public void aNodeThatIsNotPlacedInExactlyOneCliqueIsRefused() throws Exception {
+		for (boolean twice : new boolean[] { false, true }) {
+			ProbabilisticNetwork net = new ProbabilisticNetwork("chain");
+			ProbabilisticNode a = node(net, "A", 2), b = node(net, "B", 2), c = node(net, "C", 2);
+			edge(net, a, b);
+			edge(net, b, c);
+			int k = 0;
+			for (ProbabilisticNode n : new ProbabilisticNode[] { a, b, c }) {
+				fill(n, k++);
+			}
+			net.compile();
+			assertNotNull(DoublePass.marginal(net, c));
+			unbbayes.prs.bn.Clique holder = null;
+			for (unbbayes.prs.bn.Clique q : net.getJunctionTree().getCliques()) {
+				if (holder == null && q.getAssociatedProbabilisticNodesList().contains(b)) {
+					holder = q;
+				}
+			}
+			assertNotNull(holder);
+			if (twice) {
+				holder.getAssociatedProbabilisticNodesList().add(b);
+			} else {
+				holder.getAssociatedProbabilisticNodesList().remove(b);
+			}
+			try {
+				DoublePass.marginal(net, c);
+				org.junit.Assert.fail("a node placed " + (twice ? "twice" : "nowhere") + " must be refused");
+			} catch (IllegalStateException e) {
+				org.junit.Assert.assertTrue(e.getMessage(), e.getMessage().contains("B"));
+			}
+		}
+	}
+
 	/** The posterior of {@code q} by summing the product of every table over all joint states that agree with the evidence, in double. */
 	private static double[] enumerate(ProbabilisticNetwork net, ProbabilisticNode q) {
 		java.util.List<unbbayes.prs.Node> nodes = net.getNodes();
