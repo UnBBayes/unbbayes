@@ -123,7 +123,7 @@ class RouteTest(unittest.TestCase):
     def test_on_moves_the_two_shards_that_need_nothing(self):
         r = shard.route('', True)
         self.assertEqual(['markov-sbn', 'sbn-cli'], r['mac'])
-        self.assertEqual(['protege', 'protege-query', 'optimizer', 'rest'], r['hosted'])
+        self.assertEqual(['protege', 'protege-query', 'optimizer', 'learning-mebn', 'rest'], r['hosted'])
 
     def test_only_the_selected_shards_and_every_shard_once(self):
         r = shard.route('["rest", "sbn-cli"]', True)
