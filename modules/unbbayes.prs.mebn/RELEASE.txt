@@ -6,6 +6,7 @@ Needs core 4.37.52 or later (the first with SVG icon support).
 FEATURE LIST
 Number	Request ID	Summary
 1	1805		The MEBN menu item, the identity-node button and the MTheory view icon are SVG icons that follow the light and dark themes; editor tabs that plug-ins add can use SVG icons too.
+2	358		Headless MEBN queries on UBF (PR-OWL 1) models with a PowerLoom knowledge base: unbbayes.prs.mebn.ssbn.HeadlessMebn.load(ubf[, plm]) reads a model and query(model, findings, questions) returns, for each question, the state names with their posteriors and the size of the SSBN (nodes, largest clique), as Java objects or toJson(). No window, no state kept between calls, same numbers as the GUI query on every call; the findings passed in are added for that call only.
 
 BUG LIST
 Number	Request ID	Summary

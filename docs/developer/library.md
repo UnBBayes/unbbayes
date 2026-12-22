@@ -48,6 +48,29 @@ The code above is included in this page, when the site is built, from the test
 `unbbayes.prs.bn.JunctionTreeAlgorithm`, `unbbayes.prs.bn.ProbabilisticNetwork` and
 `unbbayes.prs.bn.ProbabilisticNode` imported, and set `outputFolder` to a folder of yours.
 
+### Query a MEBN (UBF) without a window
+
+*Coming in the MEBN plug-in 1.21.0 (it is on `main`, not yet released).* A MEBN model in a UBF file
+(PR-OWL 1), with its PowerLoom facts, is queried in two calls from the `unbbayes.prs.mebn` module:
+
+```java
+HeadlessMebn.Model model = HeadlessMebn.load(new File("VehicleIdentification.ubf"), new File("VehicleIdentification.plm"));
+HeadlessMebn.Result result = HeadlessMebn.query(model,
+        Arrays.asList(new HeadlessMebn.Finding("ImageTypeReport", new String[] {"Rpt1"}, "Wheeled")),
+        Arrays.asList(new HeadlessMebn.Question("ObjectType", "Obj1")));
+System.out.println(result.toJson());
+// {"ssbn":{"nodes":4,"largestClique":3},"answers":[{"node":"ObjectType","arguments":["Obj1"],
+//  "ssbnNode":"ObjectType__Obj1","states":["NonVehicle","Tracked","Wheeled"],"marginals":[0.032258064,0.64516133,0.32258064]}]}
+```
+
+Each call builds its own SSBN with the Laskey algorithm the GUI uses, so the posteriors are the GUI's; the
+findings you pass count for that call only, and a finding that contradicts a fact of the file is an error.
+Entity names stay as in the file. Calls are safe to repeat in one JVM (hundreds of queries give identical
+numbers) but run one at a time: PowerLoom is one engine per process. The tests
+([`HeadlessMebnTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/HeadlessMebnTest.java))
+check the posteriors of the shipped VehicleIdentification and StarTrek examples to 1e-6. PR-OWL 2 files are not
+covered yet (step 2 of [#358](https://github.com/UnBBayes/unbbayes/issues/358)).
+
 ### More about the API
 
 | To... | Use |
