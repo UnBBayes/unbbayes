@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import unbbayes.learning.LearningBudget;
+import unbbayes.learning.LearningCancelledException;
 import unbbayes.learning.StructureConstraints;
 import unbbayes.learning.score.DecomposableScore;
 
@@ -23,6 +25,10 @@ import unbbayes.learning.score.DecomposableScore;
  * <li>{@link #setCandidateParents(boolean[][])}: only these arcs may be added, e.g. MMHC's
  * candidate parents.</li>
  * <li>{@link #setMaxMoves(int)}: a safety limit on the number of moves.</li>
+ * <li>{@link #setBudget(LearningBudget)}: a time limit and a cancel switch (#1090). When the time
+ * runs out the search stops and returns the best structure so far, and
+ * {@link SearchResult#isStoppedEarly()} says so; a cancel throws {@link LearningCancelledException}.
+ * Unlimited by default.</li>
  * </ul>
  * Settings return the search, so they chain. A search object can run more than once.
  *
@@ -61,6 +67,10 @@ public abstract class LocalSearch<S extends LocalSearch<S>> {
 	private int[][] start;
 	private boolean[][] candidateParents;
 	private int maxMoves = DEFAULT_MAX_MOVES;
+	private LearningBudget budget = LearningBudget.unlimited();
+
+	/** Whether the current run hit its time limit; reset by {@link #prepare()}. */
+	private boolean stoppedEarly;
 
 	// derived from the settings by prepare()
 	private boolean[][] allowed;
@@ -174,6 +184,41 @@ public abstract class LocalSearch<S extends LocalSearch<S>> {
 	}
 
 	/**
+	 * @param budget the time limit and cancel switch of each run; null for unlimited. The deadline is
+	 *        fixed when the budget is made, so make a fresh budget for each run.
+	 * @return this search.
+	 */
+	public S setBudget(LearningBudget budget) {
+		this.budget = budget == null ? LearningBudget.unlimited() : budget;
+		return self();
+	}
+
+	/** @return the time limit and cancel switch; never null. */
+	public LearningBudget getBudget() {
+		return budget;
+	}
+
+	/**
+	 * The check made once per candidate move. Once it returns true it keeps doing so for the rest of
+	 * the run, and the run's result is marked as stopped early.
+	 *
+	 * @return true if the time is up and the search should stop with what it has.
+	 * @throws LearningCancelledException if the run was cancelled.
+	 */
+	protected boolean outOfTime() {
+		budget.checkCancelled();
+		if (!stoppedEarly && budget.isExpired()) {
+			stoppedEarly = true;
+		}
+		return stoppedEarly;
+	}
+
+	/** @return whether the current (or last) run stopped because its time ran out. */
+	protected boolean stoppedEarly() {
+		return stoppedEarly;
+	}
+
+	/**
 	 * Checks the settings and builds the start structure: the start's arcs that are allowed or
 	 * required, plus every required arc. A child's allowed start arcs past its parent limit are
 	 * dropped, keeping the first ones in the start's order.
@@ -181,6 +226,7 @@ public abstract class LocalSearch<S extends LocalSearch<S>> {
 	 * @return the start structure.
 	 */
 	protected Dag prepare() {
+		stoppedEarly = false;
 		String[] names = new String[n];
 		for (int i = 0; i < n; i++) {
 			names[i] = score.getVariableName(i);
@@ -269,7 +315,8 @@ public abstract class LocalSearch<S extends LocalSearch<S>> {
 	 *
 	 * @param dag the current structure.
 	 * @param familyScores its family scores.
-	 * @return the moves.
+	 * @return the moves; none once the time budget has run out ({@link #outOfTime()}).
+	 * @throws LearningCancelledException if the run was cancelled.
 	 */
 	protected List<Candidate> legalMoves(Dag dag, double[] familyScores) {
 		boolean[][] reach = dag.reachability();
@@ -282,6 +329,10 @@ public abstract class LocalSearch<S extends LocalSearch<S>> {
 			for (int to = 0; to < n; to++) {
 				if (from == to) {
 					continue;
+				}
+				if (outOfTime()) {
+					// a partial list could offer a worse move than the full one: offer none
+					return new ArrayList<Candidate>();
 				}
 				if (dag.hasArc(from, to)) {
 					if (required[from][to]) {
@@ -334,7 +385,7 @@ public abstract class LocalSearch<S extends LocalSearch<S>> {
 
 	/**
 	 * Climbs: applies the best improving move until none improves the score by more than
-	 * {@link #MIN_GAIN} or the move budget runs out.
+	 * {@link #MIN_GAIN}, the move budget runs out or the time budget does ({@link #outOfTime()}).
 	 *
 	 * @param dag the structure, changed in place.
 	 * @param familyScores its family scores, kept up to date.

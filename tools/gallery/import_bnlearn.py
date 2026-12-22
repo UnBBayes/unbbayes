@@ -347,6 +347,11 @@ def import_model(mcp, model_id, out_dir, fetcher=fetch, retrieved=None):
     try:
         mcp.call("open_network", {"path": source})
         add_provenance(mcp, catalogue.reference(model_id))
+        # bnlearn's files have no positions, so every node would be saved at (0, 0), one pile on the
+        # canvas (#2467). layout_network places them in layers, causes above effects, with boxes as
+        # large as the compiled belief cards, so no two nodes overlap before or after compiling.
+        # It moves nodes only: tables and beliefs stay the same.
+        mcp.call("layout_network", {})
         mcp.call("save_network", {"path": model_id + ".net"})
     finally:
         os.remove(source_path)

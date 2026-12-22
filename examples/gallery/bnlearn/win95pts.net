@@ -10,7 +10,7 @@ net
 node AppOK
 {
      label = "";
-     position = (0 0);
+     position = (2070 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Correct" "Incorrect_Corrupt");
 }
@@ -18,7 +18,7 @@ node AppOK
 node DataFile
 {
      label = "";
-     position = (0 0);
+     position = (2360 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Correct" "Incorrect_Corrupt");
 }
@@ -26,7 +26,7 @@ node DataFile
 node AppData
 {
      label = "";
-     position = (0 0);
+     position = (3665 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Correct" "Incorrect_or_corrupt");
 }
@@ -34,7 +34,7 @@ node AppData
 node DskLocal
 {
      label = "";
-     position = (0 0);
+     position = (7870 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Greater_than_2_Mb" "Less_than_2_Mb");
 }
@@ -42,7 +42,7 @@ node DskLocal
 node PrtSpool
 {
      label = "";
-     position = (0 0);
+     position = (9320 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Enabled" "Disabled");
 }
@@ -50,7 +50,7 @@ node PrtSpool
 node PrtOn
 {
      label = "";
-     position = (0 0);
+     position = (6420 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -58,7 +58,7 @@ node PrtOn
 node PrtPaper
 {
      label = "";
-     position = (0 0);
+     position = (6710 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Has_Paper" "No_Paper");
 }
@@ -66,7 +66,7 @@ node PrtPaper
 node NetPrint
 {
      label = "";
-     position = (0 0);
+     position = (3810 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("No__Local_printer_" "Yes__Network_printer_");
 }
@@ -74,7 +74,7 @@ node NetPrint
 node PrtDriver
 {
      label = "";
-     position = (0 0);
+     position = (1200 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -82,7 +82,7 @@ node PrtDriver
 node PrtThread
 {
      label = "";
-     position = (0 0);
+     position = (8160 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("OK" "Corrupt_Buggy");
 }
@@ -90,7 +90,7 @@ node PrtThread
 node EMFOK
 {
      label = "";
-     position = (0 0);
+     position = (5550 348);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -98,7 +98,7 @@ node EMFOK
 node GDIIN
 {
      label = "";
-     position = (0 0);
+     position = (4970 502);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -106,7 +106,7 @@ node GDIIN
 node DrvSet
 {
      label = "";
-     position = (0 0);
+     position = (5550 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Correct" "Incorrect");
 }
@@ -114,7 +114,7 @@ node DrvSet
 node DrvOK
 {
      label = "";
-     position = (0 0);
+     position = (5260 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Reinstalled" "Corrupt");
 }
@@ -122,7 +122,7 @@ node DrvOK
 node GDIOUT
 {
      label = "";
-     position = (0 0);
+     position = (4825 656);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -130,7 +130,7 @@ node GDIOUT
 node PrtSel
 {
      label = "";
-     position = (0 0);
+     position = (8740 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -138,7 +138,7 @@ node PrtSel
 node PrtDataOut
 {
      label = "";
-     position = (0 0);
+     position = (4970 810);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -146,7 +146,7 @@ node PrtDataOut
 node PrtPath
 {
      label = "";
-     position = (0 0);
+     position = (1490 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Correct" "Incorrect");
 }
@@ -154,7 +154,7 @@ node PrtPath
 node NtwrkCnfg
 {
      label = "";
-     position = (0 0);
+     position = (2650 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Correct" "Incorrect");
 }
@@ -162,7 +162,7 @@ node NtwrkCnfg
 node PTROFFLINE
 {
      label = "";
-     position = (0 0);
+     position = (910 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Online" "Offline");
 }
@@ -170,7 +170,7 @@ node PTROFFLINE
 node NetOK
 {
      label = "";
-     position = (0 0);
+     position = (3375 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -178,7 +178,7 @@ node NetOK
 node PrtCbl
 {
      label = "";
-     position = (0 0);
+     position = (330 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Connected" "Loose");
 }
@@ -186,7 +186,7 @@ node PrtCbl
 node PrtPort
 {
      label = "";
-     position = (0 0);
+     position = (620 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -194,7 +194,7 @@ node PrtPort
 node CblPrtHrdwrOK
 {
      label = "";
-     position = (0 0);
+     position = (40 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Operational" "Not_Operational");
 }
@@ -202,7 +202,7 @@ node CblPrtHrdwrOK
 node LclOK
 {
      label = "";
-     position = (0 0);
+     position = (3085 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -210,7 +210,7 @@ node LclOK
 node DSApplctn
 {
      label = "";
-     position = (0 0);
+     position = (1780 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("DOS" "Windows");
 }
@@ -218,7 +218,7 @@ node DSApplctn
 node PrtMpTPth
 {
      label = "";
-     position = (0 0);
+     position = (2940 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Correct" "Incorrect");
 }
@@ -226,7 +226,7 @@ node PrtMpTPth
 node DS_NTOK
 {
      label = "";
-     position = (0 0);
+     position = (4100 348);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -234,7 +234,7 @@ node DS_NTOK
 node DS_LCLOK
 {
      label = "";
-     position = (0 0);
+     position = (3810 348);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -242,7 +242,7 @@ node DS_LCLOK
 node PC2PRT
 {
      label = "";
-     position = (0 0);
+     position = (4680 964);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -250,7 +250,7 @@ node PC2PRT
 node PrtMem
 {
      label = "";
-     position = (0 0);
+     position = (4970 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Greater_than_2_Mb" "Less_than_2Mb");
 }
@@ -258,7 +258,7 @@ node PrtMem
 node PrtTimeOut
 {
      label = "";
-     position = (0 0);
+     position = (6130 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Long_Enough" "Too_Short");
 }
@@ -266,7 +266,7 @@ node PrtTimeOut
 node FllCrrptdBffr
 {
      label = "";
-     position = (0 0);
+     position = (5840 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Intact__not_Corrupt_" "Full_or_Corrupt");
 }
@@ -274,7 +274,7 @@ node FllCrrptdBffr
 node TnrSpply
 {
      label = "";
-     position = (0 0);
+     position = (7290 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Adequate" "Low");
 }
@@ -282,7 +282,7 @@ node TnrSpply
 node PrtData
 {
      label = "";
-     position = (0 0);
+     position = (4825 1118);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -290,7 +290,7 @@ node PrtData
 node Problem1
 {
      label = "";
-     position = (0 0);
+     position = (4825 1272);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Normal_Output" "No_Output");
 }
@@ -298,7 +298,7 @@ node Problem1
 node AppDtGnTm
 {
      label = "";
-     position = (0 0);
+     position = (7145 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Fast_Enough" "Too_Long");
 }
@@ -306,7 +306,7 @@ node AppDtGnTm
 node PrntPrcssTm
 {
      label = "";
-     position = (0 0);
+     position = (6855 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Fast_Enough" "Too_Long");
 }
@@ -314,7 +314,7 @@ node PrntPrcssTm
 node DeskPrntSpd
 {
      label = "";
-     position = (0 0);
+     position = (6130 348);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("OK" "Too_Slow");
 }
@@ -322,7 +322,7 @@ node DeskPrntSpd
 node PgOrnttnOK
 {
      label = "";
-     position = (0 0);
+     position = (4100 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Correct" "Incorrect");
 }
@@ -330,7 +330,7 @@ node PgOrnttnOK
 node PrntngArOK
 {
      label = "";
-     position = (0 0);
+     position = (4390 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Correct" "Incorrect");
 }
@@ -338,7 +338,7 @@ node PrntngArOK
 node ScrnFntNtPrntrFnt
 {
      label = "";
-     position = (0 0);
+     position = (8450 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -346,7 +346,7 @@ node ScrnFntNtPrntrFnt
 node CmpltPgPrntd
 {
      label = "";
-     position = (0 0);
+     position = (4535 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -354,7 +354,7 @@ node CmpltPgPrntd
 node GrphcsRltdDrvrSttngs
 {
      label = "";
-     position = (0 0);
+     position = (3520 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Correct" "Incorrect");
 }
@@ -362,7 +362,7 @@ node GrphcsRltdDrvrSttngs
 node EPSGrphc
 {
      label = "";
-     position = (0 0);
+     position = (3230 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("No____TIF___WMF___BMP_" "Yes____EPS_");
 }
@@ -370,7 +370,7 @@ node EPSGrphc
 node NnPSGrphc
 {
      label = "";
-     position = (0 0);
+     position = (3955 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -378,7 +378,7 @@ node NnPSGrphc
 node PrtPScript
 {
      label = "";
-     position = (0 0);
+     position = (4680 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -386,7 +386,7 @@ node PrtPScript
 node PSGRAPHIC
 {
      label = "";
-     position = (0 0);
+     position = (4245 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -394,7 +394,7 @@ node PSGRAPHIC
 node Problem4
 {
      label = "";
-     position = (0 0);
+     position = (4390 348);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("No" "Yes");
 }
@@ -402,7 +402,7 @@ node Problem4
 node TrTypFnts
 {
      label = "";
-     position = (0 0);
+     position = (9030 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -410,7 +410,7 @@ node TrTypFnts
 node FntInstlltn
 {
      label = "";
-     position = (0 0);
+     position = (7580 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Verified" "Faulty");
 }
@@ -418,7 +418,7 @@ node FntInstlltn
 node PrntrAccptsTrtyp
 {
      label = "";
-     position = (0 0);
+     position = (7000 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -426,7 +426,7 @@ node PrntrAccptsTrtyp
 node TTOK
 {
      label = "";
-     position = (0 0);
+     position = (5695 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -434,7 +434,7 @@ node TTOK
 node NnTTOK
 {
      label = "";
-     position = (0 0);
+     position = (5985 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -442,7 +442,7 @@ node NnTTOK
 node Problem5
 {
      label = "";
-     position = (0 0);
+     position = (5840 348);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("No" "Yes");
 }
@@ -450,7 +450,7 @@ node Problem5
 node LclGrbld
 {
      label = "";
-     position = (0 0);
+     position = (3230 348);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -458,7 +458,7 @@ node LclGrbld
 node NtGrbld
 {
      label = "";
-     position = (0 0);
+     position = (3520 348);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -466,7 +466,7 @@ node NtGrbld
 node GrbldOtpt
 {
      label = "";
-     position = (0 0);
+     position = (4390 502);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("No" "Yes");
 }
@@ -474,7 +474,7 @@ node GrbldOtpt
 node HrglssDrtnAftrPrnt
 {
      label = "";
-     position = (0 0);
+     position = (6420 348);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Fast_Enough" "Too_Long");
 }
@@ -482,7 +482,7 @@ node HrglssDrtnAftrPrnt
 node REPEAT
 {
      label = "";
-     position = (0 0);
+     position = (2505 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes__Always_the_Same_" "No__Different_Each_Time_");
 }
@@ -490,7 +490,7 @@ node REPEAT
 node AvlblVrtlMmry
 {
      label = "";
-     position = (0 0);
+     position = (4825 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Adequate____1Mb_" "Inadequate____1_Mb_");
 }
@@ -498,7 +498,7 @@ node AvlblVrtlMmry
 node PSERRMEM
 {
      label = "";
-     position = (0 0);
+     position = (4970 348);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("No_Error" "Low_Memory");
 }
@@ -506,7 +506,7 @@ node PSERRMEM
 node TstpsTxt
 {
      label = "";
-     position = (0 0);
+     position = (5260 348);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("x_1_Mb_Available_VM" "x_1_Mb_Available_VM2");
 }
@@ -514,7 +514,7 @@ node TstpsTxt
 node GrbldPS
 {
      label = "";
-     position = (0 0);
+     position = (4535 656);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("No" "Yes");
 }
@@ -522,7 +522,7 @@ node GrbldPS
 node IncmpltPS
 {
      label = "";
-     position = (0 0);
+     position = (4680 348);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -530,7 +530,7 @@ node IncmpltPS
 node PrtFile
 {
      label = "";
-     position = (0 0);
+     position = (4970 964);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Yes" "No");
 }
@@ -538,7 +538,7 @@ node PrtFile
 node PrtIcon
 {
      label = "";
-     position = (0 0);
+     position = (2795 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Normal" "Grayed_Out");
 }
@@ -546,7 +546,7 @@ node PrtIcon
 node Problem6
 {
      label = "";
-     position = (0 0);
+     position = (4680 810);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("No" "Yes");
 }
@@ -554,7 +554,7 @@ node Problem6
 node Problem3
 {
      label = "";
-     position = (0 0);
+     position = (4680 502);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("No" "Yes");
 }
@@ -562,7 +562,7 @@ node Problem3
 node PrtQueue
 {
      label = "";
-     position = (0 0);
+     position = (9610 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Short" "Long");
 }
@@ -570,7 +570,7 @@ node PrtQueue
 node NtSpd
 {
      label = "";
-     position = (0 0);
+     position = (5260 502);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("OK" "Slow");
 }
@@ -578,7 +578,7 @@ node NtSpd
 node Problem2
 {
      label = "";
-     position = (0 0);
+     position = (5115 656);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("OK" "Too_Long");
 }
@@ -586,7 +586,7 @@ node Problem2
 node PrtStatPaper
 {
      label = "";
-     position = (0 0);
+     position = (6275 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("No_Error" "Jam__Out__Bin_Full");
 }
@@ -594,7 +594,7 @@ node PrtStatPaper
 node PrtStatToner
 {
      label = "";
-     position = (0 0);
+     position = (6565 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("No_Error" "Low__None");
 }
@@ -602,7 +602,7 @@ node PrtStatToner
 node PrtStatMem
 {
      label = "";
-     position = (0 0);
+     position = (5115 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("No_Error" "Out_of_Memory");
 }
@@ -610,7 +610,7 @@ node PrtStatMem
 node PrtStatOff
 {
      label = "";
-     position = (0 0);
+     position = (5405 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("No_Error" "OFFLINE__OFF");
 }
