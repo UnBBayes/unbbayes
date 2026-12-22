@@ -150,7 +150,7 @@
 	<properties>
 		<!-- The released core the plug-in compiles and runs on (#1482); the test-jar below stays the reactor's
 		     SNAPSHOT, at test scope, as in unbbayes.learning (#1642). -->
-		<unbbayes.core.release>4.49.0</unbbayes.core.release>
+		<unbbayes.core.release>4.50.0</unbbayes.core.release>
 	</properties>
 
 	<build>
