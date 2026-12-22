@@ -347,6 +347,20 @@ public class UnBBayesFrame extends JFrame {
 
 		// hide menu item if empty
 		updatePluginMenuVisibility();
+
+		nameToolbarButtons();
+	}
+
+	/**
+	 * Gives every icon button of the toolbars (new, open, save, the plug-in buttons...) an accessible name equal to
+	 * its tooltip, so VoiceOver and UI automation do not read blank buttons (#2385, #1853). The split buttons name
+	 * themselves ({@link SplitToggleButton#setToolTipText(String)}). Called again after the plug-ins reload, which
+	 * adds buttons.
+	 */
+	private void nameToolbarButtons() {
+		if (topPanel != null) {
+			unbbayes.gui.util.AccessibleNames.fromToolTips(topPanel);
+		}
 	}
 
 	/**
@@ -1464,6 +1478,7 @@ public class UnBBayesFrame extends JFrame {
 		this.loadPlugins(); // reload plugins
 		this.updatePluginMenuVisibility(); // show menus if it is not empty
 											// again
+		this.nameToolbarButtons();
 
 		// reloads every plugin managed by UnBBayesPluginContextHolder by
 		// notifying it
