@@ -233,6 +233,26 @@ class Learner:
         """Loads a data file into the network open now (the server keeps data per network)."""
         return self._ok("load_data", {"path": self.rel(data)})
 
+    @staticmethod
+    def varied_columns(data):
+        """Returns (a data file without the columns that hold one value, those columns' names).
+
+        The data file itself when every column varies; else a copy next to it, "-varied" added to
+        its name. Files are tab-separated with a header row, as EvalKit's sample writes them.
+        """
+        with open(data) as f:
+            rows = [line.rstrip("\n").split("\t") for line in f if line.strip()]
+        header, body = rows[0], rows[1:]
+        keep = [i for i in range(len(header)) if len({r[i] for r in body}) > 1]
+        constant = [header[i] for i in range(len(header)) if i not in keep]
+        if not constant:
+            return data, []
+        out = os.path.splitext(data)[0] + "-varied.tsv"
+        with open(out, "w") as f:
+            for r in rows:
+                f.write("\t".join(r[i] for i in keep) + "\n")
+        return out, constant
+
     def fit(self, net_path, data, out, prior_weight):
         """Refits every table of net_path to data and saves the result to out."""
         self._ok("open_network", {"path": self.rel(net_path)})
@@ -246,12 +266,18 @@ class Learner:
 
         states_net gives each variable's full list of states (the true network's). Returns the
         learned arcs as [from, to] pairs.
+
+        A column with one value in the sample (Alarm's Anaphylaxis in 100 rows) is left out of the
+        search, which learn_network refuses ("a variable needs at least two" states): a constant
+        column shows no dependency, so any search would leave it without arcs. It stays in the
+        network as an unconnected node, and fit_cpts fits its table from the full data.
         """
+        searched, constant = self.varied_columns(data)
         self._ok("new_network", {"name": "learning"})
-        self.load(data)
+        self.load(searched)
         args = {"algorithm": algorithm}
         if order:
-            args["order"] = order
+            args["order"] = [v for v in order if v not in constant]
         arcs = self._ok("learn_network", args)["arcs"]
         parents = {}
         for frm, to in arcs:

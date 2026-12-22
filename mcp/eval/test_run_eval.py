@@ -56,6 +56,20 @@ class WithoutJava(unittest.TestCase):
             self.assertEqual(os.path.join("nets", "a.net"), run_eval.Learner.rel("/w/nets/a.net"))
             self.assertEqual("child-100.tsv", run_eval.Learner.rel("/w/child-100.tsv"))
 
+    def test_varied_columns_leaves_out_a_column_with_one_value(self):
+        with tempfile.TemporaryDirectory() as work:
+            data = os.path.join(work, "alarm-100.tsv")
+            with open(data, "w") as f:
+                f.write("A\tAnaphylaxis\tB\nyes\tfalse\tlow\nno\tfalse\thigh\n")
+            out, constant = run_eval.Learner.varied_columns(data)
+            self.assertEqual(["Anaphylaxis"], constant)
+            with open(out) as f:
+                self.assertEqual("A\tB\nyes\tlow\nno\thigh\n", f.read())
+            # every column varies: the file itself, no copy
+            with open(data, "w") as f:
+                f.write("A\tB\nyes\tlow\nno\thigh\n")
+            self.assertEqual((data, []), run_eval.Learner.varied_columns(data))
+
     def test_a_cached_bnlearn_copy_with_renamed_states_stops_the_run(self):
         # a work/ folder from before #1092 holds a copy whose states were renamed; using it would
         # mix two spellings of the same states, so the run stops instead
@@ -150,6 +164,19 @@ class ThroughTheLearningTools(unittest.TestCase):
         self.assertEqual([["Age", "Sick"]], arcs)
         self.assertEqual({"Age": AGE, "Sick": ["yes", "no"]}, self.states(out))
         self.assertEqual(0, run_eval.kit("compare", self.truth, out)["shd"])
+
+    def test_a_column_with_one_value_stays_as_an_unconnected_node(self):
+        # learn_network refuses a one-state column (Alarm's Anaphylaxis in 100 rows); the search
+        # runs without it and the node keeps its true states, unconnected
+        only = os.path.join(self.tmp, "young-only.tsv")
+        with open(self.data) as f:
+            rows = [line for line in f if line.strip()]
+        with open(only, "w") as f:
+            f.writelines([rows[0]] + [r for r in rows[1:] if r.startswith("0-3_days")][:200])
+        out = os.path.join(self.tmp, "young.net")
+        arcs = self.learner.learn(only, self.truth, out, "K2", ["Age", "Sick"])
+        self.assertEqual([], arcs)
+        self.assertEqual({"Age": AGE, "Sick": ["yes", "no"]}, self.states(out))
 
     def test_learning_keeps_a_state_the_data_never_shows(self):
         # 30 rows with no "11-30_days": learn_network alone would drop that state, and every query
