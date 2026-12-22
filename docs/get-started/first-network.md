@@ -59,6 +59,14 @@ source code, and in XMLBIF format in `examples/bn/xml-bif/asia.xml`.
 ![The Open from Gallery window with Asia selected: its credit, source and licence on the right](../assets/gallery-desktop/open-from-gallery-en.png#only-light)
 ![The Open from Gallery window with Asia selected: its credit, source and licence on the right](../assets/gallery-desktop/open-from-gallery-en-dark.png#only-dark)
 
+**Or download it from the gallery.** On [Download a model from the gallery](../gallery/index.md), press **Download .net** in the *Asia (chest clinic)* entry. Then choose **File > Open...**, go to your downloads folder and open `asia.net`. It opens in older versions too: checked back to UnBBayes 4.22. It is the same network; the file also credits its authors and its source in the network's properties.
+
+![The Asia entry on the gallery's download page: its size, the Download .net and Source buttons, and its credit](../assets/tutorials/first-network-gallery/light/gallery-download.png#only-light)
+![The Asia entry on the gallery's download page: its size, the Download .net and Source buttons, and its credit](../assets/tutorials/first-network-gallery/dark/gallery-download.png#only-dark)
+
+![File > Open... with asia.net selected in the downloads folder](../assets/tutorials/first-network-gallery/light/gallery-download-open.png#only-light)
+![File > Open... with asia.net selected in the downloads folder](../assets/tutorials/first-network-gallery/dark/gallery-download-open.png#only-dark)
+
 A window titled **Chest-clinic [asia.net]** opens in *edit mode*: each node is a rounded box with its name,
 and the arcs are arrows.
 

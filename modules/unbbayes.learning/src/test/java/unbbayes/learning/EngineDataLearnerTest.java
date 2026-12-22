@@ -134,6 +134,73 @@ public class EngineDataLearnerTest {
 		assertEquals(0.5, p(net, "Wet", 0), 0.02);
 	}
 
+	/** A small Rain -&gt; Wet network with uniform tables, and data with a row Wet never shows. */
+	private void rainWetWithAGap() {
+		ok("new_network", json("{'name': 'Smoothing'}"));
+		ok("add_node", json("{'name': 'Rain', 'states': ['yes', 'no']}"));
+		ok("add_node", json("{'name': 'Wet', 'states': ['wet', 'dry', 'flooded']}"));
+		ok("add_edge", json("{'from': 'Rain', 'to': 'Wet'}"));
+		// Rain: 3 yes, 1 no; Wet | yes: 2 wet, 1 dry, 0 flooded; Wet | no: 1 dry
+		ok("load_data", json("{'columns': ['Rain', 'Wet'], 'rows': [['yes', 'wet'], ['yes', 'wet'], "
+				+ "['yes', 'dry'], ['no', 'dry']]}"));
+	}
+
+	/**
+	 * Issue #2451: fit_cpts' pseudocount c gives (n[k] + c) / (n + states * c) in every cell, and
+	 * names the value it used.
+	 */
+	@Test
+	public void aPseudocountIsAddedToEveryCell() {
+		rainWetWithAGap();
+		double c = 1e-6;
+		JSONObject fitted = ok("fit_cpts", new JSONObject().put("pseudocount", c));
+		assertEquals(c, fitted.getDouble("pseudocount"), 0);
+		assertTrue(fitted.toString(), fitted.getString("prior").contains("0.000001 cases per cell"));
+		ProbabilisticNetwork net = session.getNetwork();
+		assertEquals((3 + c) / (4 + 2 * c), p(net, "Rain", 0), 1e-7);
+		assertEquals((2 + c) / (3 + 3 * c), p(net, "Wet", 0), 1e-7);
+		assertEquals((1 + c) / (3 + 3 * c), p(net, "Wet", 1), 1e-7);
+		assertEquals(c / (3 + 3 * c), p(net, "Wet", 2), 1e-7);
+		assertTrue("an unseen cell stays above 0", p(net, "Wet", 2) > 0);
+		assertEquals((1 + c) / (1 + 3 * c), p(net, "Wet", 4), 1e-7);
+
+		ok("undo", null);
+		ok("fit_cpts", new JSONObject().put("pseudocount", 2.5));
+		assertEquals((2 + 2.5) / (3 + 3 * 2.5), p(net, "Wet", 0), 1e-7);
+	}
+
+	/** Without the argument, fit_cpts is still add-one, as before #2451 and as Tools &gt; Learning. */
+	@Test
+	public void theDefaultIsStillAddOne() {
+		rainWetWithAGap();
+		JSONObject fitted = ok("fit_cpts", null);
+		assertEquals(1, fitted.getDouble("pseudocount"), 0);
+		assertEquals("add-one (one case per cell)", fitted.getString("prior"));
+		ProbabilisticNetwork net = session.getNetwork();
+		assertEquals(4.0 / 6, p(net, "Rain", 0), 1e-7);
+		assertEquals(3.0 / 6, p(net, "Wet", 0), 1e-7);
+		assertEquals(1.0 / 6, p(net, "Wet", 2), 1e-7);
+		// pseudocount 1, given, is the same fit
+		ok("undo", null);
+		ok("fit_cpts", json("{'pseudocount': 1}"));
+		assertEquals(3.0 / 6, p(net, "Wet", 0), 1e-7);
+	}
+
+	/** The learner itself refuses 0, a negative or an infinite pseudocount. */
+	@Test
+	public void theLearnerRefusesAPseudocountOfZeroOrLess() throws Exception {
+		EngineDataLearner learner = new EngineDataLearner();
+		ProbabilisticNetwork net = new ProbabilisticNetwork("x");
+		for (double bad : new double[] { 0, -1, Double.NaN, Double.POSITIVE_INFINITY }) {
+			try {
+				learner.fit(net, null, 0, bad, () -> false);
+				org.junit.Assert.fail("pseudocount " + bad + " was taken");
+			} catch (IllegalArgumentException e) {
+				assertTrue(e.getMessage(), e.getMessage().contains("above 0"));
+			}
+		}
+	}
+
 	/** Missing values go to EM, and every row counts. */
 	@Test
 	public void missingValuesUseEm() {

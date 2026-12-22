@@ -93,6 +93,16 @@ jobs:
             exit 1
           fi
 
+      # the tests that need the Java side, on the jar just built: the real path of the H9 harness (R45, #2410: the sizes pass, the cap and the memory
+      # run in both forms, no stand-in sizer or JVM) and the real export; they skip without MEBN_LEARNING_CLASSPATH, so they run here only
+      - name: Tests on the Java side of the built jar
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          export MEBN_LEARNING_CLASSPATH="$RUNNER_TEMP/release/mebn-learning-v$VERSION/mebn-learning-bridge-$VERSION.jar"
+          test -f "$MEBN_LEARNING_CLASSPATH"
+          uv run pytest -q -rs tests/test_h9_forms_java.py tests/test_mtheory_cli.py
+
       - uses: actions/upload-artifact@v7
         if: inputs.upload
         with:

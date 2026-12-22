@@ -34,9 +34,9 @@ QUERIES = 5
 MAX_RELATED = 8
 MAX_CELLS = 1 << 20
 # The size cap of the case rule (amendment 4 of the plan, #2136; decision "b" on #2076): a query whose largest clique, triangulated before
-# inference, has more cells than this is redrawn by the rule that drew it. Fixed in the run freeze from the harness measurement (about 4e8); left
+# inference, has more cells than this in either form (the direct form or the hub form, R45) is redrawn by the rule that drew it. Fixed in the run freeze from the harness measurement (about 4e8); left
 # unset on purpose, so a run that asks for the cap without a value fails instead of using a guess.
-SIZE_CAP_CELLS: int | None = None
+SIZE_CAP_CELLS: int | None = 530000
 # How many times a query of one kind may be redrawn for size in one case before it is reported as not drawn; fixed in the code before the run.
 MAX_ATTEMPTS = 20
 # The worlds of the registered H9 (R40, #2371): the theories are learned on ``G-main/200`` (R24, plan 2.1), 200 root entities; a query world has 2 root
@@ -53,6 +53,9 @@ QUERY_FAN_IN = 2
 P_SUBCLASS = preset("G-main").subclass_probability
 # How many draws of the evidence a candidate hidden-cause node gets before it is passed over (frozen as written, ruling on #2374).
 EVIDENCE_DRAWS = 2
+# The two forms of an exported query (R45 on #2076, Rommel's "B for H9"): the direct form (``h9.hubcounts=false``) is the one H9 judges, the hub form
+# (count nodes over the children of a hub, the exporter's default) is reported beside it. The cap sizes both and compares the larger with L.
+FORMS = ("direct", "hub")
 
 
 def training_config():
@@ -105,6 +108,12 @@ def draw_queries(
     as the engine does) before it is kept; one above ``cap`` is redrawn by the same rule, in the same world and with the same kind of evidence, from
     the seeded stream, and counted in ``stats["size_redrawn"]``. After ``max_attempts`` redraws of one kind the query is not drawn: it is listed in
     ``stats["size_not_drawn"]`` and the case goes on without it. The decision reads sizes only, never an answer.
+
+    Both forms (R45 on #2076): ``size_of`` returns the sizes of :func:`mebn_learning.h9_run.size_case`, a dict with the largest clique of the direct
+    form (the one H9 judges) and of the hub form (reported beside it) and ``largest_clique_cells``, the larger of the two. The cap compares that larger
+    value with ``cap``, so a query is redrawn when **either** form is above it; a redrawn query lists ``forms_over_cap``, and a kept one carries
+    both sizes. A size without both forms (a plain number, or a dict missing a form) is refused with ``ValueError``: the cap never sizes one form
+    quietly (review of #2418).
     """
     values = w.values
     inner = [n for n in net.parents if net.parents[n]]
@@ -124,17 +133,38 @@ def draw_queries(
         stats["size_not_drawn"] = []
 
     def fits(q: dict) -> bool:
-        """Whether the sized candidate is within the cap; a kept query carries its size, a redrawn one is logged with it."""
+        """Whether the sized candidate is within the cap (both forms, R45); a kept query carries its sizes, a redrawn one is logged with them."""
         if size_of is None or cap is None:
             return True
-        cells_ = int(size_of(q))
+        sized = size_of(q)
+        missing = (
+            list(FORMS)
+            if not isinstance(sized, dict)
+            else [f for f in FORMS if sized.get(f"{f}_largest_clique_cells") is None]
+        )
+        if missing:
+            raise ValueError(
+                f"the size cap needs the largest clique of both forms (R45), but the size of {q['kind']} {q['attr']}({q['entity']}) "
+                f"has no {' or '.join(missing)} form: {sized!r}"
+            )
+        forms = {f: int(sized[f"{f}_largest_clique_cells"]) for f in FORMS}
+        cells_ = max(int(sized.get("largest_clique_cells") or 0), *forms.values())
+        per_form = {f"{f}_largest_clique_cells": c for f, c in forms.items()}
         if cells_ > cap:
             rejected[q["kind"]] += 1
             stats["size_redrawn"].append(
-                {"kind": q["kind"], "attr": q["attr"], "entity": q["entity"], "largest_clique_cells": cells_}
+                {
+                    "kind": q["kind"],
+                    "attr": q["attr"],
+                    "entity": q["entity"],
+                    "largest_clique_cells": cells_,
+                    **per_form,
+                    "forms_over_cap": [f for f, c in forms.items() if c > cap],
+                }
             )
             return False
         q["largest_clique_cells"] = cells_
+        q.update(per_form)
         return True
 
     def ok(nodes) -> bool:
@@ -320,6 +350,21 @@ def size_report(cap: int, max_attempts: int, log: dict, engine: dict | None = No
     kinds: dict[str, int] = {}
     for r in redrawn:
         kinds[r["kind"]] = kinds.get(r["kind"], 0) + 1
+    # R45: which form put each redrawn query above L (a size from before R45 has no forms and is counted as unknown)
+    by_form = {"direct_only": 0, "hub_only": 0, "both": 0, "unknown": 0}
+    for r in redrawn:
+        over = r.get("forms_over_cap")
+        by_form[
+            "unknown"
+            if over is None
+            else "both"
+            if set(over) == set(FORMS)
+            else "direct_only"
+            if over == ["direct"]
+            else "hub_only"
+            if over == ["hub"]
+            else "unknown"
+        ] += 1
     by_reason: dict[str, int] = {}
     for q in log["not_drawn"]:
         k = f"{q['kind']}: {q['not_drawn_reason']}"
@@ -333,6 +378,7 @@ def size_report(cap: int, max_attempts: int, log: dict, engine: dict | None = No
         "redrawn": len(redrawn),
         "redrawn_share": len(redrawn) / sized if sized else 0.0,
         "redrawn_by_kind": kinds,
+        "redrawn_by_form": by_form,
         "redrawn_queries": redrawn,
         "not_drawn": log["not_drawn"],
         "not_drawn_by_kind_and_reason": by_reason,
@@ -347,6 +393,11 @@ def render_size_report(r: dict) -> str:
         "",
         f"L = {r['cap_cells']:,} cells of the largest clique, triangulated before inference. Maximum attempts per kind in a case: {r['max_attempts']}.",
         "",
+        (
+            "Each query is sized in both forms (R45): the direct form, which H9 judges, and the hub form, reported beside it. A query is redrawn when "
+            "**either** form's largest clique is above L, so every kept query has both forms within L."
+        ),
+        "",
         f"{r['queries_sized']} queries sized, {r['queries_kept']} kept in {r['cases']} cases; **{r['redrawn']} redrawn ({r['redrawn_share']:.2%})**.",
         "",
         "| kind of evidence | redrawn |",
@@ -354,11 +405,32 @@ def render_size_report(r: dict) -> str:
     ]
     for kind in ("all_causes", "hidden_cause", "descendant"):
         out.append(f"| {kind} | {r['redrawn_by_kind'].get(kind, 0)} |")
-    out += ["", "## Redrawn queries (each one's largest clique)", ""]
-    if r["redrawn_queries"]:
-        out += ["| theory | case | kind | query | largest clique (cells) |", "|---|---|---|---|---|"]
+    bf = r.get("redrawn_by_form")
+    if bf:
         out += [
-            f"| {q['theory']} | {q['case']} | {q['kind']} | {q['attr']}({q['entity']}) | {q['largest_clique_cells']:,} |"
+            "",
+            "| over L | redrawn |",
+            "|---|---|",
+            f"| the direct form only (the hub form within L) | {bf['direct_only']} |",
+            f"| the hub form only (the direct form within L) | {bf['hub_only']} |",
+            f"| both forms | {bf['both']} |",
+        ]
+        if bf.get("unknown"):
+            out.append(f"| not known (sized in one form only) | {bf['unknown']} |")
+    out += ["", "## Redrawn queries (each one's largest clique, both forms)", ""]
+    if r["redrawn_queries"]:
+
+        def form_cells(q: dict, f: str) -> str:
+            v = q.get(f"{f}_largest_clique_cells")
+            return "-" if v is None else f"{v:,}"
+
+        out += [
+            "| theory | case | kind | query | largest clique, larger form (cells) | direct form | hub form | over L |",
+            "|---|---|---|---|---|---|---|---|",
+        ]
+        out += [
+            f"| {q['theory']} | {q['case']} | {q['kind']} | {q['attr']}({q['entity']}) | {q['largest_clique_cells']:,} | "
+            f"{form_cells(q, 'direct')} | {form_cells(q, 'hub')} | {', '.join(q.get('forms_over_cap') or ['-'])} |"
             for q in r["redrawn_queries"]
         ]
     else:
@@ -464,8 +536,8 @@ def draw_case(
     """A fresh world of the planted theory with at most 8 related instances per entity and 5 queries answered by exact inference.
 
     With ``sizer`` and ``cap`` (the size cap of the case rule, amendment 4 of the plan and Rommel's decision "b" on #2076) a query above ``cap``
-    cells is redrawn inside the world, see :func:`draw_queries`; ``sizer(fixture)`` gives the cells of the largest clique of each query of a
-    fixture, triangulated as the engine does and without inference.
+    cells is redrawn inside the world, see :func:`draw_queries`; ``sizer(fixture)`` gives the sizes of each query of a fixture, triangulated as the
+    engine does and without inference, in both forms (R45; :func:`mebn_learning.h9_run.size_case`).
     """
     for attempt in range(WORLD_ATTEMPTS if world_attempts is None else world_attempts):
         rng = np.random.default_rng([seed, case, attempt])
@@ -538,7 +610,8 @@ def main(argv: list[str] | None = None) -> int:
         nargs="?",
         const=-1,
         default=None,
-        help="the size cap of the case rule: a query whose largest clique, triangulated before inference, has more cells than this is redrawn "
+        help="the size cap of the case rule: a query whose largest clique, triangulated before inference, has more cells than this in either form "
+        "(the direct form H9 judges or the hub form beside it, R45) is redrawn "
         "(same kind, same world, seeded; MAX_ATTEMPTS then 'not drawn'). Without a value it is SIZE_CAP_CELLS, which the run freeze sets and "
         "which fails while unset; a value is for development. Needs the Java side.",
     )

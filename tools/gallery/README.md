@@ -7,7 +7,8 @@ This tool converts bnlearn networks into gallery files with provenance. The mode
 | `catalogue.py` | the importable bnlearn models: download URL, pinned SHA-256, citation, DOI, size, licence evidence |
 | `import_bnlearn.py` | the importer: download, check, convert through the UnBBayes MCP server, write `gallery.yaml` |
 | `crosscheck_huji.py` | compares a bnlearn copy with the HUJI repository's original file, table row by table row (#1894); results in docs/gallery/list.md |
-| `make_reference_marginals.py` | writes the reference marginals computed with pgmpy (on bnlearn's BIF copies; each fixture records the pgmpy version and the BIF file's SHA-256), which the tests check against; run it with `uv run` |
+| `downloads.py` | the gallery's downloads (#1799): each downloadable model's `.net` file with the credit in its header, `CREDITS.txt`, the "download all" archive, and the entries of the gallery page; the MkDocs hook `tools/mkdocs/gallery_downloads.py` runs it on every docs build |
+| `make_reference_marginals.py` | writes the reference marginals computed with pgmpy (on bnlearn's BIF copies; each fixture records the pgmpy version and the BIF file's SHA-256), which the tests check against; run it with `uv run` (`--own` writes the references for UnBBayes's own Asia and ALARM, whose numbers aren't bnlearn's) |
 | `tests/` | unit tests and hand calculations (no network, no Java), and end-to-end tests (opt-in) |
 
 ## Use
