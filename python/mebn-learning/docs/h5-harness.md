@@ -6,8 +6,8 @@ value of the learner A0 against the one-row baseline `ONE`, per database, with `
 preprocessing rule set as secondaries.
 
 **No H5 database has been run.** The harness refuses rel-f1, rel-stack, rel-salt and rel-arxiv unless it is given a run
-freeze file (`--run-freeze`) that names the database with the run's settings, at the checked-out commit (see "The run
-freeze file" below). The freeze (#2427) does not exist yet. Until then the harness runs on generated databases and on
+freeze file (`--run-freeze`), and a frozen run must use exactly the frozen databases and options (see "The run freeze
+file" below). rel-arxiv is not an H5 database since plan 1.8 and is refused in every case. The freeze (#2427) does not exist yet. Until then the harness runs on generated databases and on
 databases you supply under other names.
 
 ## Running
@@ -21,7 +21,7 @@ uv run --extra parquet mebn-learning h5 --relbench FOLDER DECLARATION ROOT [TIME
 `--relbench` reads a RelBench database through `load_relbench` (every file checked against its declaration, see
 [loaders](loaders.md)); the declaration's name is checked against the run freeze before any data is read. `--relbench`,
 `--db` and `--generated` can each be repeated: the verdict is taken over all the databases of one run. The other
-options are `--seed` (the split and `ONE`'s random instances, default 0), `--folds` (5), `--resamples` (10,000),
+options are `--seed` (the split, `ONE`'s random instances and the bootstrap, default 0; refused with `--run-freeze`), `--folds` (5), `--resamples` (10,000),
 `--no-second-rule-set` and `--out` (writes `h5.md` and `h5.json`; without it the report is printed). From Python,
 `h5.run([(raw_database, root, time_column), ...], out)` does the same.
 
@@ -57,21 +57,49 @@ and A0's learned parents per fold and template (the fragments for a reader).
 
 ## The run freeze file
 
-`--run-freeze FILE` (format `mebn-learning-h5-freeze/1`, #2514) fixes what a run on an H5 database may use:
+`--run-freeze FILE` (format `mebn-learning-h5-freeze/1`; #2514, #2519) fixes everything in a run that can change a result:
 
 ```json
 {"format": "mebn-learning-h5-freeze/1",
  "harness_commit": "<40 hex digits>",
- "databases": {"rel-f1": {"root": "<root table>", "time_column": "<date column of the root>", "seed": 0},
-               "rel-stack": {"root": "...", "time_column": null, "seed": 0}}}
+ "folds": 5, "resamples": 10000,
+ "databases": {"rel-f1":    {"root": "<root table>", "time_column": "<date column of the root>",
+                             "seed_name": "H5/rel-f1", "declaration_sha256": "<64 hex digits>"},
+               "rel-stack": {"root": "...", "time_column": null, "seed_name": "H5/rel-stack", "declaration_sha256": "..."},
+               "rel-salt":  {"root": "...", "time_column": null, "seed_name": "H5/rel-salt", "declaration_sha256": "..."}}}
 ```
 
-`h5.check_run_freeze` refuses the run, before any data of the database is read, when:
-- the file is missing, empty, not JSON, or outside the format (every key is required and no other key is allowed);
-- it does not name the database;
-- the run's root type, time column (`null` means five folds) or `--seed` differs from the database's entry;
-- the checked-out code is not the frozen code (below), or the working tree has changes, untracked files included (as
-  `measure --freeze` refuses).
+`folds` and `resamples` may be left out, and then are the plan's 5 and 10,000. Every other key is required, no unknown key
+is allowed, and `databases` names exactly rel-f1, rel-stack and rel-salt.
+
+**Seeds.** A frozen run takes no `--seed`. Each database's split seed is `base_seed(c, seed_name)`, and the bootstrap's is
+`base_seed(c, "bootstrap/H5")`, where `c` is the run-freeze commit (plan section 1, rule 2): the commit on HEAD's
+first-parent line that last changed the freeze file (`h5.freeze_commit_of`), so the merge of the run-freeze pull request.
+
+**What a frozen run refuses** (`h5.check_frozen_options`, the research lead's list on #2519), all before any data is read:
+
+| # | option | rule |
+|---|---|---|
+| 1 | the databases given by `--relbench` | exactly the freeze's three, once each; rel-arxiv is refused |
+| 2 | `--db`, `--generated` | refused |
+| 3 | `--root-entities` | refused |
+| 4 | the `--relbench` declaration | its sha256 must equal the freeze's |
+| 5 | the `--relbench` folder | every file's sha256 must equal its declaration's (`load_relbench`, as without a freeze) |
+| 6 | the `--relbench` root | must equal the freeze's |
+| 7 | the `--relbench` time column | must equal the freeze's, its absence (`null`, five folds) included |
+| 8 | `--seed` | refused: the seeds come from the run-freeze commit, so the default 0 is refused too |
+| 9 | `--folds` | must equal the freeze's value (or 5) |
+| 10 | `--resamples` | must equal the freeze's value (or 10,000) |
+| 11 | `--no-second-rule-set` | refused: the second rule set is a registered secondary |
+
+`--out` and `--run-freeze` itself do not change a result. The test share (0.2), the bar (0.01 nats), `MAX_LEN` and
+`MAX_PARENTS` (2), the arms and both preprocessing rule sets are constants of `h5.py`: the commit fixes them, and no
+environment variable or configuration file overrides them (a test checks that `h5.py` reads none).
+
+The file itself is refused when it is missing, empty, not JSON or outside the format, and the run is refused when the
+checked-out code is not the frozen code (below), or the working tree has changes, untracked files included (as
+`measure --freeze` refuses). `h5.check_run_freeze` applies the same checks to a single database from Python
+(`run_database`).
 
 **Where the file lives, and which commit it names.** The run-freeze pull request commits the freeze file at
 `python/mebn-learning/data/h5/run-freeze.json`. The merge of that pull request is the run-freeze commit, and the run reads
@@ -87,5 +115,5 @@ A database that is not an H5 one needs no freeze.
 
 ## Not yet fixed (for the run freeze)
 
-The root type and time column of each H5 database, the seed of the split, and the resources (`FLAT`'s joined rows grow
+The root type and time column of each H5 database and the seed names (the research lead's, for #2427), and the resources (`FLAT`'s joined rows grow
 with the product of two slots' instances, so the run needs a memory check under heavyrun). See the PR's Revisit list.

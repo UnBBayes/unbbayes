@@ -306,17 +306,24 @@ def test_h5_harness_runs_on_a_relbench_database_and_refuses_an_h5_one_before_rea
     assert main(args) == 1  # refused by the run freeze check, with no read of the data
 
 
-def test_h5_harness_runs_on_an_h5_database_only_with_a_matching_freeze(tmp_path, monkeypatch):
-    """#2514: with a freeze that names the database, root, time column, seed and commit, the run goes ahead; a run with
-    another seed is refused before ``load_relbench`` reads anything. The database here is the tiny one under an H5 name."""
-    from mebn_learning import h5
-
-    folder, decl = make_db(tmp_path)
-    edit_declaration(decl, lambda d: d.update(name="rel-f1"))
-    (folder / "manifest.yaml").write_text(MANIFEST.replace("name: tiny-rel", "name: rel-f1"))
+def _h5_named(tmp_path, name):
+    """The tiny database under an H5 name: its own folder, manifest and declaration (digests recomputed)."""
+    base = tmp_path / name
+    base.mkdir()
+    folder, decl = make_db(base)
+    (folder / "manifest.yaml").write_text(MANIFEST.replace("name: tiny-rel", f"name: {name}"))
+    edit_declaration(decl, lambda d: d.update(name=name))
     edit_declaration(
         decl, lambda d: d["source"]["files"].update({"manifest.yaml": sha256_file(folder / "manifest.yaml")})
     )
+    return folder, decl
+
+
+def _frozen_cli(tmp_path, monkeypatch):
+    """Three tiny databases named rel-f1, rel-stack and rel-salt, a freeze of them, and the --relbench arguments."""
+    from mebn_learning import h5
+
+    dbs = {n: _h5_named(tmp_path, n) for n in h5.H5_RUN_SET}
     commit = "d" * 40
     freeze = tmp_path / "freeze.json"
     freeze.write_text(
@@ -324,17 +331,57 @@ def test_h5_harness_runs_on_an_h5_database_only_with_a_matching_freeze(tmp_path,
             {
                 "format": h5.FREEZE_FORMAT,
                 "harness_commit": commit,
-                "databases": {"rel-f1": {"root": "driver", "time_column": None, "seed": 3}},
+                "folds": 2,  # four drivers: two folds
+                "resamples": 50,
+                "databases": {
+                    n: {
+                        "root": "driver",
+                        "time_column": None,
+                        "seed_name": f"H5/{n}",
+                        "declaration_sha256": sha256_file(d),
+                    }
+                    for n, (_, d) in dbs.items()
+                },
             }
         )
     )
-    monkeypatch.setattr(h5, "verify_harness_commit", lambda harness, freeze: harness)  # the git rule: test_h5.py
-    base = ["h5", "--relbench", str(folder), str(decl), "driver", "--folds", "2", "--resamples", "50"]
+    monkeypatch.setattr(h5, "verify_harness_commit", lambda harness, f: harness)  # the git rule: test_h5.py
+    monkeypatch.setattr(h5, "freeze_commit_of", lambda f: commit)
+    args = ["h5", "--run-freeze", str(freeze), "--folds", "2", "--resamples", "50"]
+    for f, d in dbs.values():
+        args += ["--relbench", str(f), str(d), "driver"]
+    return args, dbs, h5
+
+
+def test_h5_harness_runs_on_the_h5_databases_only_with_a_matching_freeze(tmp_path, monkeypatch):
+    """#2514, #2519: a run that matches the freeze goes ahead, with each database's seed from the run-freeze commit;
+    a run that differs in any option is refused before ``load_relbench`` reads anything."""
+    from mebn_learning.seeds import base_seed
+
+    args, _, _ = _frozen_cli(tmp_path, monkeypatch)
     out = tmp_path / "h5"
-    common = ["--run-freeze", str(freeze), "--no-second-rule-set", "--out", str(out)]
-    assert main([*base, "--seed", "3", *common]) == 0
-    assert json.loads((out / "h5.json").read_text())["primary"]["databases"][0]["database"] == "rel-f1"
+    assert main([*args, "--out", str(out)]) == 0
+    summary = json.loads((out / "h5.json").read_text())
+    assert sorted(d["database"] for d in summary["primary"]["databases"]) == ["rel-f1", "rel-salt", "rel-stack"]
+    seeds = {r["name"]: r["split"]["seed"] for r in summary["losses"]}
+    assert seeds == {n: base_seed("d" * 40, f"H5/{n}") for n in seeds}
     import mebn_learning.relational as rel
 
     monkeypatch.setattr(rel, "load_relbench", lambda *a: (_ for _ in ()).throw(AssertionError("data were read")))
-    assert main([*base, "--seed", "4", *common]) == 1
+    for extra in (
+        ["--seed", "0"],
+        ["--folds", "5"],
+        ["--no-second-rule-set"],
+        ["--generated", "1"],
+        ["--root-entities", "9"],
+    ):
+        assert main([*args, *extra]) == 1, extra
+    assert main(args[: len(args) - 4]) == 1  # one database fewer
+
+
+def test_h5_frozen_run_refuses_data_that_differ_from_their_declaration(tmp_path, monkeypatch):
+    """Option 5 (#2519): under --run-freeze the data files are still checked against the declaration by load_relbench."""
+    args, dbs, _ = _frozen_cli(tmp_path, monkeypatch)
+    folder, _ = dbs["rel-stack"]
+    pq.write_table(pa.table({"teamId": [9]}), folder / "db" / "team.parquet")
+    assert main(args) == 1
