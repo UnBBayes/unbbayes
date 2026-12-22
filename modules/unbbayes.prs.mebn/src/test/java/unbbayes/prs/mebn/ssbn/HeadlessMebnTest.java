@@ -89,12 +89,12 @@ public class HeadlessMebnTest {
 
 	private static final List<String> TYPES = Arrays.asList("NonVehicle", "Tracked", "Wheeled");
 
-	// hand-derived posteriors (class comment), over (NonVehicle, Tracked, Wheeled)
-	private static final double[] OBJ1 = { 0.0328238254, 0.949104701, 0.0180714737 };
-	private static final double[] OBJ2 = { 0.185616191, 0.012708524, 0.801675285 };
-	private static final double[] OBJ1_WHEELED_IMAGE = { 0.0126914207, 0.917434738, 0.0698738409 };
-	private static final double[] OBJ1_TRACKED_IMAGE = { 0.00343561439, 0.993411868, 0.00315251773 };
-	private static final double[] OBJ2_TRACKED_IMAGE = { 0.112574698, 0.0770761563, 0.810349146 };
+	// hand-derived posteriors (class comment), over (NonVehicle, Tracked, Wheeled); VehicleIdentificationByHandTest re-derives them
+	static final double[] OBJ1 = { 0.0328238254, 0.949104701, 0.0180714737 };
+	static final double[] OBJ2 = { 0.185616191, 0.012708524, 0.801675285 };
+	static final double[] OBJ1_WHEELED_IMAGE = { 0.0126914207, 0.917434738, 0.0698738409 };
+	static final double[] OBJ1_TRACKED_IMAGE = { 0.00343561439, 0.993411868, 0.00315251773 };
+	static final double[] OBJ2_TRACKED_IMAGE = { 0.112574698, 0.0770761563, 0.810349146 };
 
 	/** The file's own facts alone (terrain and MTI reports): two independent objects, six nodes each. */
 	@Test
