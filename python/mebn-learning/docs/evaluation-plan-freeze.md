@@ -12,7 +12,7 @@ Issues: #1719 (the confirmation run) and #1721 (the release).
 | 1.3 | written 15 December 2026 (UTC); in force since its merge | `4dce8eb782d98923311adc39cd61decc31fc1eab669f4113717600d0b8c8853c` | `8f29d3945155903a76e8dc36d7edb34274a7fdf0` (#2013) | amendment 3, after Rommel's approval of benchmark B1 on 15 December 2026 (#1982), its pilot on OWL2Bench and a development study of the contexts named where none was planted: the set B1 (section 2.7), its arms (section 3.4), four measures (section 4), hypothesis H11 with three primary tests and their bars (section 5), threats T18 to T21. It changes nothing that H1 to H10 use. Rommel agreed to its text on 15 December 2026, with the development numbers in H11's "Pilot" field (#1982) |
 | 1.4 | written 16 December 2026 (UTC); in force since its merge | `0e5c641f34653b3d72036bfcaeb33e2ddbf572d04af567e55bbee2d41baed421` | `763ddcb18da9a90c23792fcb0f43f989ea0c022c` (#2136) | amendment 4, the size cap of H9 that reading R27 (entry 34) asked for: each drawn query is sized before any query runs, by build and triangulation only, with no table, no inference and no posterior seen; the size is the largest clique of the triangulated network, in cells; a query above L is redrawn, and the redraws are counted and reported; H9's claim narrows to queries whose largest clique is at most L cells; L is fixed in the run freeze from the frozen harness's measurement (#2127). No bar changes. Rommel's decision, verbatim, recorded by the Chief of Staff on issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7759636881): "B", on 16 December 2026 at 04:50 UTC, answering the Uber TL's question of 03:51 UTC (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7758547533), whose option (b) is this cap |
 | 1.5 | written 22 December 2026 (UTC); in force since its merge | `c0cff724abdb3093e2c3e4dc8dd24987af36b7a20e7cd9f1b88cf81d3eb4926a` | `2bc6ead26401dac1d6e6263e21bba90e6f026036` (#2411) | amendment 5, the authors of C-indep after Rommel's decision of 21 December 2026 (#2409), verbatim: "gemini and local". Block G is Gemini (Google) through Google's API, block O `gpt-oss:20b` (OpenAI), block M `muse-glimmer-1.5:30b` (Meta) in place of block X, N and Q unchanged; nobody writes a block by hand; `llama3.2` and `muse-glimmer-1.5:30b` are not scored on block M; tier M is three models of three makers and the rule for a model of 70 billion parameters or more is dropped; no second-lab frontier elicitor (sections 2.2, 2.4, 3.3, 6, 8). No bar and no hypothesis changes. Merged only with Rommel's agreement to its text (#2409) |
-| 1.6 | written 22 December 2026 (UTC); in force since its merge | `ce865ca1cc3ce07d930ae2600760be8171738e0d4614cf29e34678228c29b29b` | to be added by the first pull request after its merge (step 5 of "Changing the plan") | amendment 6, H5's real databases fixed by the licence rule of section 2.3 after Rommel's decision of 21 December 2026 (#1984), verbatim: "apply the licence rule". No licence was found for the classic four, so rel-f1, rel-arxiv and rel-stack enter, with the duties on derived files (rel-stack's share-alike). H5's bar is spelled out for three databases and is unchanged. No real database had been downloaded or loaded |
+| 1.6 | written 22 December 2026 (UTC); in force since its merge | `ce865ca1cc3ce07d930ae2600760be8171738e0d4614cf29e34678228c29b29b` | `d529cfba4f350e84f49b2ea0bcc924a721221837` (#2417) | amendment 6, H5's real databases fixed by the licence rule of section 2.3 after Rommel's decision of 21 December 2026 (#1984), verbatim: "apply the licence rule". No licence was found for the classic four, so rel-f1, rel-arxiv and rel-stack enter, with the duties on derived files (rel-stack's share-alike). H5's bar is spelled out for three databases and is unchanged. No real database had been downloaded or loaded |
 
 The text of a version is the file at its commit. For version 1.0, this prints the hash of the table,
 from anywhere in a clone that has the history:
@@ -1185,3 +1185,23 @@ and R15 and R16 in
       4. seeds from that merge alone, with *S* = `H9/theories` and entry 50's rule.
       Run freezes `a801469b5` (superseded unused) and `9f8e15b6e` (this draw, not used) are reported with the
       final one.
+52. **R46 (reading): H5 has three places, not four.** Ruled by the Org research lead on 22 December 2026, before any
+    real database was downloaded or loaded; no H5 data exist. Posted on
+    [#1984](https://github.com/UnBBayes/unbbayes/issues/1984#issuecomment-7941177391).
+    - **The two meanings.** Plan §2.3: "If fewer than three enter, RelBench databases take the free places." The free
+      places can be the places below three, the number of the rule's own condition, or the four places of the classic
+      four.
+    - **Ruling: three.** The condition fixes three as the number below which the list is completed, and the free places
+      are the ones it leaves empty. Reading four would leave the condition's "three" with no work to do: three classics
+      entering would also need a fourth database, which the rule does not say. H5's bar is written in fractions and
+      holds for any number of databases; amendment 6 spells it out for three, and Rommel approved that text
+      ("approve amendment 6", #1984).
+    - **What four would have added:** rel-salt, the next smallest by rows (CC BY-NC-SA 4.0; 4,257,145 rows in the
+      RelBench paper). It does not enter.
+    - **The row counts.** The licence record lists all eleven RelBench databases of v1 and v2, each with its licence and
+      two counts: the paper's (Table 1, rows up to the test cutoff) and the Hugging Face cards' (whole tables). In §2.3,
+      rel-f1's 97,606 in the older table is the card's count and 74,063 in amendment 6 is the paper's. "Next smallest by
+      rows" uses the paper's counts; the order is the same under both.
+    - **One gap, checked before any download.** The record does not say whether RelBench's `contrib` collection holds more
+      databases. If it holds one with fewer rows than rel-arxiv whose licence allows research use, that is reported as a
+      deviation before anything is loaded.
