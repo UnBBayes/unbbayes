@@ -301,9 +301,15 @@ def read_manifest(path: str | Path) -> dict:
     anchors, no lists); anything outside it is an error naming the line. Indentation is spaces only.
     """
     p = Path(path)
+    return parse_manifest(p.read_text(encoding="utf-8"), str(p))
+
+
+def parse_manifest(text: str, name: str = "manifest.yaml") -> dict:
+    """:func:`read_manifest` on text already read (``name`` is used in the errors): the subset, nothing else."""
+    p = name
     root: dict = {}
     stack: list[tuple[int, dict]] = [(-1, root)]
-    for no, line in enumerate(p.read_text(encoding="utf-8").splitlines(), start=1):
+    for no, line in enumerate(text.splitlines(), start=1):
         where = f"{p}: line {no}"
         if not line.strip() or line.lstrip().startswith("#"):
             continue
@@ -377,25 +383,31 @@ def read_declaration(path: str | Path) -> dict:
     return decl
 
 
-def _checked_file(folder: Path, rel: str, files: dict[str, str], decl_path: Path) -> Path:
-    """``folder/rel`` after checking its SHA-256 against the declaration; refuses a file the declaration lacks."""
+def _checked_bytes(folder: Path, rel: str, files: dict[str, str], decl_path: Path) -> tuple[Path, bytes]:
+    """``folder/rel`` and its bytes, read once, after checking their SHA-256 against the declaration.
+
+    The bytes that were checked are the bytes that are parsed, so a file changed between the check and the read cannot
+    slip in (review of #2488). Refuses a file the declaration lacks.
+    """
     if rel not in files:
         raise ValueError(f"{decl_path}: source.files has no sha256 for '{rel}', so it is not read")
     path = folder / rel
     if not path.is_file():
         raise ValueError(f"{path}: file is missing")
-    got = sha256_file(path)
+    data = path.read_bytes()
+    got = hashlib.sha256(data).hexdigest()
     if got != files[rel]:
         raise ValueError(f"{path}: sha256 {got} differs from its declaration ({files[rel]}); the file is refused")
-    return path
+    return path, data
 
 
 def load_relbench(folder: str | Path, declaration: str | Path) -> RawDatabase:
     """Read a RelBench database: ``<folder>/manifest.yaml`` and ``<folder>/db/<table>.parquet``.
 
     Keys and time columns come from the manifest (``pkey``, ``fkeys``, ``time_col``); column kinds from the
-    declaration (``read_declaration``). Every file is checked against the declaration's SHA-256 before it is read, and a
-    file whose digest differs is refused. The data stay where they are: nothing is written.
+    declaration (``read_declaration``). Every file is read once into memory and its SHA-256 checked against the
+    declaration; a file whose digest differs is refused, and the checked bytes are the ones parsed (#2499), so a file
+    changed on disk after the check cannot reach the result. The data stay where they are: nothing is written.
 
     * a table with ``pkey: null`` (a link table) gets no primary key; its rows are still entities (plan 2.3, "Relations");
     * a time column must be declared ``date``: its values are kept as text (``YYYY-MM-DD HH:MM:SS...``) to order a split;
@@ -410,9 +422,9 @@ def load_relbench(folder: str | Path, declaration: str | Path) -> RawDatabase:
     decl = read_declaration(decl_path)
     files = decl["source"]["files"]
     inputs: dict[str, str] = {}
-    manifest_path = _checked_file(src, "manifest.yaml", files, decl_path)
+    manifest_path, manifest_bytes = _checked_bytes(src, "manifest.yaml", files, decl_path)
     inputs["manifest.yaml"] = files["manifest.yaml"]
-    manifest = read_manifest(manifest_path)
+    manifest = parse_manifest(manifest_bytes.decode("utf-8"), str(manifest_path))
     if manifest.get("name") != decl["name"]:
         raise ValueError(f"{decl_path}: name '{decl['name']}' differs from the manifest's '{manifest.get('name')}'")
     mtables = manifest.get("tables") or {}
@@ -424,13 +436,14 @@ def load_relbench(folder: str | Path, declaration: str | Path) -> RawDatabase:
     for t in sorted(mtables):  # by name, so the result does not depend on the manifest's order
         spec = mtables[t] or {}
         rel = f"db/{t}.parquet"
-        path = _checked_file(src, rel, files, decl_path)
+        path, raw_bytes = _checked_bytes(src, rel, files, decl_path)
+        buf = pa.BufferReader(raw_bytes)  # parse the checked bytes, never the file again
         inputs[rel] = files[rel]
         kinds = dict(decl["tables"].get(t, {}).get("columns", {}))
         pkey = spec.get("pkey")
         time_col = spec.get("time_col")
         fkeys = spec.get("fkeys") or {}
-        schema = pq.read_schema(path)
+        schema = pq.read_schema(buf)
         header = list(schema.names)
         for c in [*kinds, *([pkey] if pkey else []), *([time_col] if time_col else []), *fkeys]:
             if c not in header:
@@ -439,7 +452,7 @@ def load_relbench(folder: str | Path, declaration: str | Path) -> RawDatabase:
             raise ValueError(f"{decl_path}: table {t}: time column '{time_col}' must be declared 'date'")
         keys = {pkey, *fkeys} - {None}
         read = [c for c in header if c in keys or kinds.get(c) not in _UNREAD_KINDS]
-        arrow = pq.read_table(path, columns=read)
+        arrow = pq.read_table(pa.BufferReader(raw_bytes), columns=read)
         n = arrow.num_rows
         data: dict[str, list] = {}
         for c in header:
