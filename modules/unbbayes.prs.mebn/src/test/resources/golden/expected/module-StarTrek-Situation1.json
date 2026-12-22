@@ -1,0 +1,649 @@
+{
+ "entities": {},
+ "kb": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm",
+ "answers": [
+  {
+   "args": [
+    "ST0",
+    "T0"
+   ],
+   "node": "DangerToOthers",
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 5,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "ST0",
+    "T1"
+   ],
+   "node": "DangerToOthers",
+   "marginals": [
+    0.4950364,
+    0.5049639,
+    0
+   ],
+   "ssbnNodes": 17,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "ST0",
+    "T0"
+   ],
+   "node": "DangerToSelf",
+   "marginals": [
+    0.13913973,
+    0.043715764,
+    0.07135923,
+    0.74578524
+   ],
+   "ssbnNodes": 41,
+   "states": [
+    "Hi",
+    "Low",
+    "Medium",
+    "Un"
+   ]
+  },
+  {
+   "args": [
+    "ST0",
+    "T1"
+   ],
+   "node": "DangerToSelf",
+   "marginals": [
+    0.14089984,
+    0.087809704,
+    0.07669248,
+    0.69459796
+   ],
+   "ssbnNodes": 53,
+   "states": [
+    "Hi",
+    "Low",
+    "Medium",
+    "Un"
+   ]
+  },
+  {
+   "args": ["ST0"],
+   "node": "ItExists",
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 2,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["ST1"],
+   "node": "ItExists",
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["R0"],
+   "node": "Subject",
+   "marginals": [
+    0,
+    1,
+    0,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "ST0",
+    "ST1",
+    "ST2",
+    "ST3",
+    "ST4"
+   ]
+  },
+  {
+   "args": ["R1"],
+   "node": "Subject",
+   "marginals": [
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "ST0",
+    "ST1",
+    "ST2",
+    "ST3",
+    "ST4"
+   ]
+  },
+  {
+   "args": ["ST0"],
+   "node": "IsOwnStarship",
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["ST1"],
+   "node": "IsOwnStarship",
+   "marginals": [
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["ST0"],
+   "node": "StarshipZone",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Z0",
+    "Z1",
+    "Z2"
+   ]
+  },
+  {
+   "args": ["ST1"],
+   "node": "StarshipZone",
+   "marginals": [
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Z0",
+    "Z1",
+    "Z2"
+   ]
+  },
+  {
+   "args": ["Z0"],
+   "node": "ZoneEShips",
+   "marginals": [
+    0.37761065,
+    0.18255392,
+    0.2744713,
+    0.10298228,
+    0.062381815
+   ],
+   "ssbnNodes": 33,
+   "states": [
+    "C0",
+    "C1",
+    "C2",
+    "C3",
+    "MoreThan3"
+   ]
+  },
+  {
+   "args": ["Z1"],
+   "node": "ZoneEShips",
+   "marginals": [
+    0.467881,
+    0.20941396,
+    0.21324116,
+    0.07080883,
+    0.03865503
+   ],
+   "ssbnNodes": 33,
+   "states": [
+    "C0",
+    "C1",
+    "C2",
+    "C3",
+    "MoreThan3"
+   ]
+  },
+  {
+   "args": [
+    "Z0",
+    "T0"
+   ],
+   "node": "ZoneMD",
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "High",
+    "Low",
+    "Medium"
+   ]
+  },
+  {
+   "args": [
+    "Z0",
+    "T1"
+   ],
+   "node": "ZoneMD",
+   "marginals": [
+    0.1338179,
+    0.6852806,
+    0.1809015
+   ],
+   "ssbnNodes": 7,
+   "states": [
+    "High",
+    "Low",
+    "Medium"
+   ]
+  },
+  {
+   "args": ["Z0"],
+   "node": "ZoneNature",
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "BlackHoleBoundary",
+    "DeepSpace",
+    "PlanetarySystem"
+   ]
+  },
+  {
+   "args": ["Z1"],
+   "node": "ZoneNature",
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "BlackHoleBoundary",
+    "DeepSpace",
+    "PlanetarySystem"
+   ]
+  },
+  {
+   "args": ["Z0"],
+   "node": "ZoneFShips",
+   "marginals": [
+    0.6066749,
+    0.14095455,
+    0.16001235,
+    0.05851467,
+    0.033843488
+   ],
+   "ssbnNodes": 33,
+   "states": [
+    "C0",
+    "C1",
+    "C2",
+    "C3",
+    "MoreThan3"
+   ]
+  },
+  {
+   "args": ["Z1"],
+   "node": "ZoneFShips",
+   "marginals": [
+    0.5189605,
+    0.19485828,
+    0.19101581,
+    0.061572466,
+    0.033592943
+   ],
+   "ssbnNodes": 33,
+   "states": [
+    "C0",
+    "C1",
+    "C2",
+    "C3",
+    "MoreThan3"
+   ]
+  },
+  {
+   "args": ["ST0"],
+   "node": "OperatorSpecies",
+   "marginals": [
+    0,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Absurd",
+    "Cardassian",
+    "Friend",
+    "Klingon",
+    "Romulan",
+    "Unknown"
+   ]
+  },
+  {
+   "args": ["ST1"],
+   "node": "OperatorSpecies",
+   "marginals": [
+    0,
+    0.23572774,
+    0.20308861,
+    0.15834156,
+    0.14870408,
+    0.25413808
+   ],
+   "ssbnNodes": 33,
+   "states": [
+    "Absurd",
+    "Cardassian",
+    "Friend",
+    "Klingon",
+    "Romulan",
+    "Unknown"
+   ]
+  },
+  {
+   "args": [
+    "ST0",
+    "T0"
+   ],
+   "node": "HarmPotential",
+   "marginals": [
+    0.9,
+    0.1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "ST0",
+    "T1"
+   ],
+   "node": "HarmPotential",
+   "marginals": [
+    0.9,
+    0.1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["ST0"],
+   "node": "CloakMode",
+   "marginals": [
+    0.9,
+    0.1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["ST1"],
+   "node": "CloakMode",
+   "marginals": [
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["ST0"],
+   "node": "StarshipClass",
+   "marginals": [
+    0,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Absurd",
+    "Cruiser",
+    "Explorer",
+    "Freighter",
+    "Frigate",
+    "WarBird"
+   ]
+  },
+  {
+   "args": ["ST1"],
+   "node": "StarshipClass",
+   "marginals": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Absurd",
+    "Cruiser",
+    "Explorer",
+    "Freighter",
+    "Frigate",
+    "WarBird"
+   ]
+  },
+  {
+   "args": [
+    "ST0",
+    "T0"
+   ],
+   "node": "DistFromOwn",
+   "marginals": [
+    0,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Absurd",
+    "OutOfRange",
+    "Phaser1Range",
+    "Phaser2Range",
+    "PulseCanonRange",
+    "TorpedoRange"
+   ]
+  },
+  {
+   "args": [
+    "ST0",
+    "T1"
+   ],
+   "node": "DistFromOwn",
+   "marginals": [
+    0,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Absurd",
+    "OutOfRange",
+    "Phaser1Range",
+    "Phaser2Range",
+    "PulseCanonRange",
+    "TorpedoRange"
+   ]
+  },
+  {
+   "args": [
+    "R0",
+    "T0"
+   ],
+   "node": "SRDistance",
+   "marginals": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Nothing",
+    "OutOfRange",
+    "Phaser1Range",
+    "Phaser2Range",
+    "PulseCanonRange",
+    "TorpedoRange"
+   ]
+  },
+  {
+   "args": [
+    "R0",
+    "T1"
+   ],
+   "node": "SRDistance",
+   "marginals": [
+    0.49999997,
+    0.10000001,
+    0.10000001,
+    0.10000001,
+    0.10000001,
+    0.10000001
+   ],
+   "ssbnNodes": 7,
+   "states": [
+    "Nothing",
+    "OutOfRange",
+    "Phaser1Range",
+    "Phaser2Range",
+    "PulseCanonRange",
+    "TorpedoRange"
+   ]
+  },
+  {
+   "args": [
+    "R0",
+    "T0"
+   ],
+   "node": "SRClass",
+   "marginals": [
+    0,
+    0,
+    1,
+    0,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Cruiser",
+    "Explorer",
+    "Freighter",
+    "Frigate",
+    "Nothing",
+    "WarBird"
+   ]
+  },
+  {
+   "args": [
+    "R0",
+    "T1"
+   ],
+   "node": "SRClass",
+   "marginals": [
+    0.01,
+    0.02,
+    0.95,
+    0.01,
+    0,
+    0.01
+   ],
+   "ssbnNodes": 4,
+   "states": [
+    "Cruiser",
+    "Explorer",
+    "Freighter",
+    "Frigate",
+    "Nothing",
+    "WarBird"
+   ]
+  }
+ ],
+ "model": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf",
+ "id": "module-StarTrek-Situation1",
+ "issues": []
+}

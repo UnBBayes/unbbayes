@@ -307,6 +307,27 @@ public class HeadlessMebnTest {
 		check(ask(starTrek, none(), q).getAnswers().get(0), "OperatorSpecies__ST1", SPECIES, SPECIES_ST1);
 	}
 
+	/**
+	 * A call whose SSBN fails on another model leaves nothing behind (#1771): LahoreBombing30, given one entity of each type,
+	 * fails on a resident node with no states; before the fix, PowerLoom kept that call's definitions and every later call
+	 * in the JVM failed on any model ("Can't evaluate the term null"), so the VehicleIdentification golden below failed too.
+	 */
+	@Test
+	public void aFailedCallOnAnotherModelLeavesTheNextCallAlone() throws Exception {
+		Model lahore = HeadlessMebn.load(new File("../../examples/mebn/LahoreBombing/LahoreBombing30.ubf"));
+		java.util.Map<String, List<String>> entities = new java.util.LinkedHashMap<String, List<String>>();
+		for (String type : new String[] { "AttackPlan", "CellPhone", "PrsnOfIntrst", "Venue" }) {
+			entities.put(type, Arrays.asList(type.toLowerCase() + "1"));
+		}
+		try {
+			HeadlessMebn.query(lahore, entities, none(), Arrays.asList(new Question("IsActivePlan", "attackplan1")), null);
+			fail("LahoreBombing30 has a node with no states: its SSBN cannot be built");
+		} catch (HeadlessMebnException e) {
+			assertEquals(e.getMessage(), ErrorCode.SSBN_FAILED, e.getCode());
+		}
+		check(ask(vehicles, none(), new Question("ObjectType", "Obj1")).getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1);
+	}
+
 	/** The labelled double-precision posterior: off by default; on, it is within float steps of the float32 one and of the hand calculation. */
 	@Test
 	public void doublePosterior() throws Exception {

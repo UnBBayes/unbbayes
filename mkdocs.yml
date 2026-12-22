@@ -269,6 +269,7 @@ nav:
       - Hosting the public web copy (Cloud Run + Neon): developer/web-hosting.md
       - Assistant evaluation: developer/assistant-evaluation.md
       - Assistant lessons: developer/assistant-lessons.md
+      - MEBN golden tests: developer/mebn-golden-tests.md
       - Learning benchmark: developer/learning-benchmark.md
       - Learning benchmark results: developer/learning-benchmark-results.md
       - The agent team: developer/agent-team.md

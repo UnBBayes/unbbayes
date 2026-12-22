@@ -1,0 +1,153 @@
+{
+ "entities": {
+  "Organization": ["organization1"],
+  "Ship": ["ship1"],
+  "Person": ["person1"]
+ },
+ "kb": null,
+ "answers": [
+  {
+   "args": [
+    "ship1",
+    "ship1"
+   ],
+   "node": "IsWithinRadarRange",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ship1"],
+   "node": "UnusualRoute",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ship1"],
+   "node": "UnusualRouteReport",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ship1"],
+   "node": "HasTerroristCrew",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ship1",
+    "ship1"
+   ],
+   "node": "AreMeeting",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ship1",
+    "ship1"
+   ],
+   "node": "AreMeetingReport",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "person1",
+    "organization1"
+   ],
+   "node": "IsMemberOfOrganization",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["person1"],
+   "node": "IsTerroristPerson",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["organization1"],
+   "node": "IsTerroristOrganization",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "person1",
+    "person1"
+   ],
+   "node": "AreRelated",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ship1"],
+   "node": "EletronicsNotWorking",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ship1"],
+   "node": "ResponsiveRadar",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ship1"],
+   "node": "ResponsiveAIS",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "person1",
+    "person1"
+   ],
+   "node": "HadPhoneContact",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "person1",
+    "person1"
+   ],
+   "node": "HadMailContact",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "person1",
+    "person1"
+   ],
+   "node": "HadEmailContact",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "person1",
+    "person1"
+   ],
+   "node": "InContact",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ship1"],
+   "node": "ShipOfInterest",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "person1",
+    "ship1"
+   ],
+   "node": "IsCrewMember",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ship1"],
+   "node": "DetectedECM",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ship1"],
+   "node": "EvasiveBehavior",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["ship1"],
+   "node": "DeployedECM",
+   "error": "SSBN_FAILED"
+  }
+ ],
+ "model": "examples/mebn/PROGNOS/prognos2.ubf",
+ "id": "PROGNOS-prognos2",
+ "issues": ["#2480"]
+}
