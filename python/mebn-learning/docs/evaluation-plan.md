@@ -1,12 +1,12 @@
 # Evaluation plan — pre-registered
 
-**Version 1.7.** Version 1.0 was frozen on 13 December 2026 (local date; 14 December UTC); version
+**Version 1.8.** Version 1.0 was frozen on 13 December 2026 (local date; 14 December UTC); version
 1.1 is version 1.0 with amendment 1 (§11), written the same night; version 1.2 adds amendment 2
 (§11), written on 14 December 2026 (local date; 15 December UTC); version 1.3 adds amendment 3
 (§11), written on 15 December 2026 (UTC); version 1.4 adds amendment 4 (§11, last row), written
 on 16 December 2026 (UTC); version 1.5 adds amendment 5 (§11), written on 22 December
 2026 (UTC); version 1.6 adds amendment 6 (§11), written the same day; version 1.7 adds amendment 7
-(§11, last row), written the same day. Written by the
+(§11), written the same day; version 1.8 adds amendment 8 (§11, last row), written the same day. Written by the
 research lead of the MEBN Learning project. Rommel approved the plan on 13 December, and after the
 freeze he confirmed the four rows of §11 that had been written after his approval (the rows above
 "version 1.0, frozen"): who writes the confirmation domains and at what cost, the loader's rules,
@@ -345,6 +345,26 @@ rule:
 | **rel-f1** | 9; 74,063 | RelBench's sources disagree: CC BY-NC-SA 3.0 (its data card), CC BY 4.0 (a page of its site), not stated (its paper); the upstream licence was not found | research use under every reading. The strictest, CC BY-NC-SA 3.0, is followed: attribution, no commercial use, derived files under the same licence |
 | **rel-arxiv** | 6; 2,146,112 | CC BY 4.0 | research use and redistribution, with attribution |
 | **rel-stack** | 7; 4,247,264 | CC BY-SA 4.0 (posts before 2018 under CC BY-SA 2.5 or 3.0) | research use and redistribution, with attribution; **every derived file we publish (preprocessed tables, folds, learned theories with their counts) carries CC BY-SA, with the version of the posts it comes from** |
+
+**Something to predict, since version 1.8 (amendment 8).** A database enters only if §2.3's
+registered preprocessing (the main rule set), applied to its declaration file, leaves **at least one
+attribute template**. The check is made by a dry load: the tables are read and the templates
+counted, with no learning and no score. It looks at the schema and the documentation, never at a
+result. A database that fails it leaves the list, and its place goes to the next smallest eligible
+RelBench database by rows, by the rule above. That database is downloaded only after this check is
+fixed, and it is checked the same way. The dry loads of 22 December 2026 (#2425) found 25 templates
+in rel-f1, 7 in rel-stack and **none in rel-arxiv**: its only columns besides keys are identifiers,
+free text and dates, and a paper's category is a reference, while the learner does not model links.
+So rel-arxiv leaves the list and no test uses it. Its place goes to **rel-salt**:
+
+| database | tables; rows (RelBench paper) | licence as read | what it allows, and the duty on files we publish |
+|---|---|---|---|
+| **rel-salt** (SAP SALT, from RelBench) | 4; 4,257,145 | CC BY-NC-SA 4.0 | research use and redistribution: attribution, no commercial use, derived files under the same licence |
+
+If rel-salt also keeps no template, rel-trial (ClinicalTrials.gov, US government data, attribution)
+takes the place by the same rule, with no further amendment; the run freeze records which one
+entered. H5 stays at three databases, and its bar is unchanged. Rommel chose this on 22 December
+2026 (#1984), verbatim: "A".
 
 The source, the licence page and the size are recorded again with each download. rel-mimic was
 not eligible (credentialed access, no redistribution). The row counts differ from the data
@@ -938,7 +958,8 @@ changes.
   the learned theory predicts held-out attribute values no worse than flat models.
 - **Primary test.** Held-out log-loss per attribute value, A0 minus `ONE`, per database (five
   folds, all attributes), on the databases that enter by the rule of §2.3: since version 1.6, rel-f1,
-  rel-arxiv and rel-stack (no licence was found for the classic four).
+  rel-arxiv and rel-stack (no licence was found for the classic four); since version 1.8, rel-f1, rel-stack
+  and rel-salt (rel-arxiv keeps nothing to predict, amendment 8).
 - **Supported if** on at least three quarters of them (three of four) the interval lies below
   +0.01 nats and on none wholly above it. **Refuted if** on half of them or more it lies wholly
   above +0.01. With the three databases of version 1.6 this reads: supported if all three lie
@@ -1365,3 +1386,4 @@ the fact.
 | 2026-12-22 | **version 1.5, amendment 5.** §2.2, rule 1: the authors of C-indep. Block G is Gemini (Google), by script through Google's API, the first of Pro, Flash and Flash-Lite that the key can call on the day of the rehearsal, its label recorded in the run freeze; block O is `gpt-oss:20b` (OpenAI); block M, which replaces block X, is `muse-glimmer-1.5:30b` (Meta); N and Q are unchanged. Nobody writes a block by hand. Rule 2: the steward runs the script for every block. Rule 3: `llama3.2` and `muse-glimmer-1.5:30b` are not scored on block M, so every elicitor but Claude Fable 5.2 is scored on 32 domains. §2.4: the paraphrasing model is `muse-glimmer-1.5:30b`. §3.3: tier M at the confirmation is `gpt-oss:20b`, `nemotron-3.5-lightning:30b` and `muse-glimmer-1.5:30b`; the rule for a model of 70 billion parameters or more is dropped; no second-lab frontier elicitor. §6 (T3, T13) and §8 follow. The header and the list of open items follow. Version 1.4 had SHA-256 `0e5c641f34653b3d72036bfcaeb33e2ddbf572d04af567e55bbee2d41baed421` | Rommel chose on 21 December 2026, verbatim: "gemini and local" (issue #2409). Gemini and `gemma4:12b` are both Google's, so `gemma4:12b` stops writing and only elicits; the local models of other makers fill the other blocks. **No C-indep domain had been written; no elicitor or learner had seen one.** No other hypothesis uses the authors |
 | 2026-12-22 | **version 1.6, amendment 6.** §2.3: the list of real databases fixed by the licence rule. No licence was found for UW-CSE, Mutagenesis, Hepatitis or Financial, so none enters; rel-f1, rel-arxiv and rel-stack (RelBench) take the places, with their licences as read and the duties on derived files (CC BY-NC-SA 3.0 followed for rel-f1, CC BY 4.0, CC BY-SA 4.0). §5, H5: the list, and the bar spelled out for three databases, unchanged. §2.4 and §6 (T7) follow; the header and the list of open items follow. H7's databases are not fixed by this amendment. Version 1.5 had SHA-256 `c0cff724abdb3093e2c3e4dc8dd24987af36b7a20e7cd9f1b88cf81d3eb4926a` | Rommel chose on 21 December 2026, verbatim: "apply the licence rule" (issue #1984). The licences were read by a session that had not read this plan. **No real database had been downloaded or loaded; no H5 data existed.** |
 | 2026-12-22 | **version 1.7, amendment 7.** §3.1: the cell prior `CELL1` (one imaginary case per cell of a family's table, in the score and the fitted tables, in place of BDeu with equivalent sample size 1) is a secondary form of the arms that use A0's prior. §5: H3, H4, H5, H10 and H11 report each primary test again with the `CELL1` form of its arms, beside the registered result, with no verdict of its own; no primary test, bar or family changes. Baselines keep their registered settings (H5's secondary is A0-`CELL1` minus the registered `ONE`). H1, H2, H6 and H9 keep A0 and are not rerun, and so do H7 and H8; §3.4 sets B1's learner to A0 whatever the release's default. The registered arms keep A0's prior whatever the learner's default is, and each run freeze names the prior of every arm it runs. `CELL1` becomes the learner's default from release 0.5.0, stated as resting on development data | Rommel's decision of 22 December 2026 on #2002, verbatim: "go with your recommendations on all three" (option A of the research lead's recommendation). A development study (#2002, B1 and G-main at development seeds only) found that `CELL1` cut contexts named where none is planted and met the four conditions fixed before it ran. When version 1.7 was written, H1, H2, H6 and H9 had been run under A0, and no confirmatory data of H3, H4, H5, H10 or H11 existed |
+| 2026-12-22 | **version 1.8, amendment 8.** §2.3: a database enters only if the registered preprocessing, applied to its declaration file, leaves at least one attribute template, checked by a dry load with no learning and no score. rel-arxiv keeps none (only identifiers, text and dates besides keys), so it leaves the list. rel-salt (CC BY-NC-SA 4.0), the next smallest eligible RelBench database by rows, takes its place, with rel-trial next by the same rule if rel-salt also keeps none. §5, H5: the databases are rel-f1, rel-stack and rel-salt; three databases and the bar are unchanged | Rommel's decision of 22 December 2026 on #1984, verbatim: "A". The dry loads of #2425 found 25 templates in rel-f1, 7 in rel-stack and none in rel-arxiv; H5's held-out log-loss cannot be computed on a database with nothing to predict. When version 1.8 was written, nothing had been learned or scored on any real database, and rel-salt had not been downloaded |
