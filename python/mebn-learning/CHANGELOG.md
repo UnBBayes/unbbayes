@@ -43,6 +43,10 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 - **Fix: the copy node's default is state 0** (#2090). The copy's last block is now state 0, where the learner reads an empty VALUE slot, instead of the last state; the exported answer for a path with a failed context follows the learner. New tests: the copy's fallback, `ANY` over a to-one path through a copy, and a marker test that fails once the engine bug of #2086 is fixed (the signal to remove the copy node). Known, not fixed here: UnBBayes treats a missing relation finding as unknown, not as empty, so a nullable foreign key does not give an empty path in the engine at all (see #2090's comment).
 
+### Known issues
+
+- **Known issue (#2078): a query on an entity whose subclass is unobserved gets the family's default distribution.** The learner treats subclass membership as given (observed data, like the relations), not as something to infer, so with the default gate route (`gate_as: context_node`) UnBBayes cannot prove the context and silently uses the gate-false (default) row instead of marginalising over the subclass share. The answer looks like a real posterior but is the default row. Workaround: observe the subclass - give a subclass finding for every queried entity in the findings file, as `roundtrip` does from the data; `query` warns about each entity whose subclass is not observed. The real fix is [#2077](https://github.com/UnBBayes/unbbayes/issues/2077). Stated in [docs/export-mtheory.md](docs/export-mtheory.md) (Limits).
+
 ### Where each 0.2.0 change is documented
 
 | Change | Page |
@@ -54,6 +58,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 | Related instances that compile, `ANY` as a chain, decision on `MODE` (#1759) | [docs/scaling-related-instances.md](docs/scaling-related-instances.md) |
 | `python -m mebn_learning.coverage` (#1910) | [docs/coverage.md](docs/coverage.md) |
 | Scope of a 0.1.0 verdict (#1980) | [docs/release-0.1.0.md](docs/release-0.1.0.md) |
+| Known issue: an unobserved subclass gets the default distribution (#2078) | [docs/export-mtheory.md](docs/export-mtheory.md) (Limits) |
 
 ## 0.1.0 (2026-12-15, tag `mebn-learning-v0.1.0`)
 

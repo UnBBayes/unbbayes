@@ -94,10 +94,14 @@ theory infers.
   such a slot as a chain of two-parent nodes (500 instances in 2.4 s), but UnBBayes' pruning then does not finish, so a query on it must
   run with pruning off (`query` does so by itself): see the same page.
 * **A query too large for exact inference can be answered by sampling (UnBBayes, not `mebn-learning query`).** When a query's junction tree does not fit in memory, exact inference cannot answer it (on the H9 development worlds at the merged harness, 7996f19cc, the largest clique of any query is 262,144 cells, and 4,194,304 on sizing seeds 22 to 41, so those fit; the limit is for larger worlds). Open the exported MTheory in UnBBayes, click **Open MEBN Options**, choose **Grounded Gibbs Sampling** in the tab **SSBN Algorithm** (it needs three plug-ins: MEBN Gibbs, Gibbs sampling and Monte Carlo sampling, see [Install the MEBN plug-in](../../../docs/tutorials/mebn.md#install-the-mebn-plug-in)), and run the query. The answer is an estimate, not exact: **check its warnings**. A run with no warning is within about 2 percentage points of the exact value on the tutorial's examples; a warning gives the largest R-hat and the standard error, and then the probabilities may be off by more. `mebn-learning query` has no sampling option and stays exact. Step by step: [tutorial, MEBN step 6](../../../docs/tutorials/mebn.md#6-another-ssbn-algorithm-gibbs-sampling).
-* **A gate written as a context node** (`gate_as: context_node`, the default) needs the subclass observed for every queried entity;
-  if it is not, UnBBayes cannot prove the context and silently uses the gate-false row. `query` warns about each such entity.
-  `--gate-as input_node` writes the gate as an input node, which marginalises an unobserved subclass; it does not work for a family
-  whose first feature is `ANY`.
+* **Known issue (0.2.0, #2078): a query on an entity whose subclass is unobserved gets the family's default distribution.**
+  The learner treats subclass membership as given (observed data, like the relations), not as something to infer, so with a gate
+  written as a context node (`gate_as: context_node`, the default) UnBBayes cannot prove the context and silently uses the
+  gate-false (default) row; the subclass is not marginalised over. The answer looks like a real posterior but is the
+  default row. Workaround: observe the subclass - give a subclass finding for every queried entity in the findings file, as
+  `roundtrip` does from the data. `query` warns about each entity whose subclass is not observed. `--gate-as input_node` writes
+  the gate as an input node, which marginalises an unobserved subclass; it does not work for a family whose first feature is `ANY`.
+  The real fix is [#2077](https://github.com/UnBBayes/unbbayes/issues/2077).
 * **`ANY` over the children of a hub is written as shared count nodes** (R28, #2175; the default, `--any-as hub`). A feature whose path goes
   up one foreign key and comes down another to the same hub type (the other children of my parent), or comes down one foreign key from
   the entity (my children), is not written as a helper that reads every child. It reads a **hub count**: a node on the hub with three
