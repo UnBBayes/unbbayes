@@ -20,6 +20,15 @@ or ``(x+1).0.0``. A skip (1.1.3 -> 1.2.3) or a step back fails. A component with
 checked. Lines whose version is not ``x.y.z`` (``@core``) are not checked.
 
     python3 tools/release/check_version_steps.py              # from anywhere in a checkout with the tags fetched
+    python3 tools/release/check_version_steps.py --branch release/web-1.1.0   # a product's release branch (also read from GitHub's env)
+
+**Product release branches.** A branch ``release/<product>-<version>`` (``release/web-1.1.0``) is cut for one product and
+can predate the core release that came after it, so its versions.txt looks like a step back for every component that
+is not the product's own (#2526). On such a branch only the product's own components are checked: ``web``, ``mcp``,
+``python``, ``docs`` and ``rest`` have none in versions.txt (nothing to check), ``learning`` has ``unbbayes.learning*``,
+``plugins`` has every plug-in (everything but core). A branch that is not of that form (``release/4.50.0``, a pull
+request into main) and a product not listed here get the full check. The branch is the pull request's head or base
+branch, or the pushed one.
 
 Needs the release tags locally; CI fetches them at depth 1 (``checks.yml``, step ``version-steps``). Exits 1 with
 one line per wrong component, 0 otherwise. Only the standard library.
@@ -40,6 +49,29 @@ SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 CORE_TAG = re.compile(r"^v(\d+\.\d+\.\d+)$")
 #: a final tag of anything: <prefix->v<x.y.z>, optionally -p<n> (the plug-ins team) or .<n> (docs); no rc, alpha, beta
 FINAL_TAG = re.compile(r"^(?:[a-z][a-z0-9-]*-)?v\d+\.\d+\.\d+(?:-p\d+|\.\d+)?$")
+
+
+#: release/<product>-<version>: the product is a lower-case word, then a dash and a version that starts with a digit
+PRODUCT_BRANCH = re.compile(r"^release/([a-z][a-z0-9]*)-\d")
+#: product -> predicate on a versions.txt component name; a product not in this table is checked in full (fail safe)
+PRODUCT_COMPONENTS = {
+    "web": lambda name: False,
+    "mcp": lambda name: False,
+    "python": lambda name: False,
+    "docs": lambda name: False,
+    "rest": lambda name: False,
+    "learning": lambda name: name.startswith("unbbayes.learning"),
+    "plugins": lambda name: name not in ("unbbayes", "unbbayes.modules"),
+}
+
+
+def branch_scope(branches) -> "callable | None":
+    """The predicate that keeps a product's own components, from the first of ``branches`` that is a product release branch; None means check everything."""
+    for b in branches:
+        m = PRODUCT_BRANCH.match(b or "")
+        if m and m[1] in PRODUCT_COMPONENTS:
+            return PRODUCT_COMPONENTS[m[1]]
+    return None
 
 
 def parse(version: str) -> tuple[int, int, int] | None:
@@ -142,13 +174,20 @@ def released_versions() -> tuple[str, dict[str, tuple[int, int, int]]]:
     return base, merge_released(*sources)
 
 
-def main() -> int:
+def main(argv=None) -> int:
+    import os
+    argv = sys.argv[1:] if argv is None else argv
+    branches = [argv[i + 1] for i, a in enumerate(argv) if a == "--branch" and i + 1 < len(argv)]
+    branches += [os.environ.get(k, "") for k in ("GITHUB_HEAD_REF", "GITHUB_BASE_REF", "GITHUB_REF_NAME")]
     base, released = released_versions()
     current = read_versions((ROOT / VERSIONS).read_text(encoding="utf-8"))
+    scope = branch_scope(branches)
+    if scope is not None:
+        current = {n: v for n, v in current.items() if scope(n)}
     bad = wrong_steps(current, released)
     for line in bad:
         print(f"::error file={VERSIONS}::{line}")
-    print(f"version-steps: {len(current)} components against {base} and the final tags since; "
+    print(f"version-steps: {len(current)} components{' of the release branch product' if scope is not None else ''} against {base} and the final tags since; "
           f"{'all one step or unchanged' if not bad else f'{len(bad)} wrong'}")
     return 1 if bad else 0
 

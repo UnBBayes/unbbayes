@@ -20,6 +20,32 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "release"
 import check_version_steps as cvs  # noqa: E402
 
 
+class ProductBranchTest(unittest.TestCase):
+    """#2526: on release/<product>-<version> only the product's own components are checked."""
+
+    def keep(self, branch, name):
+        scope = cvs.branch_scope([branch])
+        return True if scope is None else scope(name)
+
+    def test_a_web_release_branch_checks_no_core_or_plugin_component(self):
+        for name in ("unbbayes", "unbbayes.prs.mebn", "unbbayes.gui.mebn.prowl2rl", "unbbayes.model.umpst", "unbbayes.learning"):
+            self.assertFalse(self.keep("release/web-1.1.0", name), name)
+
+    def test_learning_keeps_its_own_and_plugins_keep_every_plugin(self):
+        self.assertTrue(self.keep("release/learning-1.16.0", "unbbayes.learning.incrementalLearning"))
+        self.assertFalse(self.keep("release/learning-1.16.0", "unbbayes.prs.mebn"))
+        self.assertTrue(self.keep("release/plugins-4.50.0", "unbbayes.prs.mebn"))
+        self.assertFalse(self.keep("release/plugins-4.50.0", "unbbayes"))
+
+    def test_anything_else_is_checked_in_full(self):
+        for branch in ("release/4.50.0", "release/4.50.0-commit", "release/475-core-4.37.56", "main", "feature/web-1.1.0", "", None, "release/newthing-1.0.0"):
+            self.assertIsNone(cvs.branch_scope([branch]), branch)
+
+    def test_the_first_product_branch_of_head_base_and_ref_wins(self):
+        self.assertIsNotNone(cvs.branch_scope(["feature/x", "release/web-1.1.0", "main"]))
+        self.assertIsNone(cvs.branch_scope(["feature/x", "main"]))
+
+
 class StepRuleTest(unittest.TestCase):
     released = {"montecarlo": (1, 1, 3), "gibbs": (1, 3, 4), "lw": (1, 2, 1)}
 
