@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.50.0" date="unreleased" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="1843">
+				MCP server and action layer: nodes placed by default (add_node without x and y, create_network, bayes_update) are a belief card's width apart (300 px across, 200 px down) instead of 160, so their cards do not overlap once the network is compiled.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2437">
 				Plug-in MEBN 1.22.0, headless queries: an entity of the call that the model already has under another type is a BAD_ARGUMENTS error naming both types, instead of being used silently under the model's type. The Javadoc and docs/developer/library.md say where a finding's and a question's entities may come from, and that the cell cap is checked after the build and does not bound its memory or time. (2437)
 			</action>
