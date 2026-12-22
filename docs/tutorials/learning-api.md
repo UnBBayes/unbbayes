@@ -717,6 +717,38 @@ K2 finished with 7 arcs
 **Tools > Learning** has its own **Cancel run** button for bootstrap runs; see the
 [Learning tutorial](learning.md#bootstrap-averaging).
 
+### Give a search a time budget
+
+Since 1.16.0 ([#1090](https://github.com/UnBBayes/unbbayes/issues/1090)) hill climbing, tabu search, GES and MMHC
+take a `LearningBudget`: a deadline, plus an optional `CancelFlag`. A cancel and a deadline end a run differently:
+
+- **The deadline passes:** the search stops at its next check and **returns the best network it has so far**.
+  `isStoppedEarly()` on the result says so. That network is valid: it is acyclic, it keeps the required arcs,
+  and it has no forbidden arc.
+- **The flag is cancelled, or the thread is interrupted:** the search throws `LearningCancelledException`, as
+  above.
+
+The searches check the budget before every candidate move, operator or independence test. A run therefore goes
+past its deadline by at most one such unit. A budget that has already run out (`ofMillis(0)`) gives the start
+network, with the required arcs.
+
+```java
+CancelFlag flag = new CancelFlag();                  // optional: cancel() still throws
+LearningBudget budget = LearningBudget.ofSeconds(30).withCancelFlag(flag);
+SearchResult result = new HillClimbingSearch(bic).setBudget(budget).search();
+if (result.isStoppedEarly()) {
+    System.out.println("time is up; best so far: " + result);
+}
+GreedyEquivalenceSearch.Result ges = new GreedyEquivalenceSearch(bic)
+        .setBudget(LearningBudget.ofSeconds(30)).search();   // ges.isStoppedEarly()
+SearchResult mmhc = new MaxMinHillClimbing(names, arities, rows, null)
+        .setBudget(LearningBudget.ofSeconds(30)).learn();     // one budget for the skeleton and the search
+```
+
+The deadline starts when the budget is made, so make a new budget for each run. One budget that several steps
+share bounds their time together. MMHC stops in its skeleton phase if the deadline passes there: no arc may be
+added then, and the result is the start network.
+
 ## Learn through the action layer
 
 Since Learning 1.16.0 the same learning runs as three actions of the core's

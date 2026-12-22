@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.50.0" date="unreleased" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2437">
+				Plug-in MEBN 1.22.0, headless queries: an entity of the call that the model already has under another type is a BAD_ARGUMENTS error naming both types, instead of being used silently under the model's type. The Javadoc and docs/developer/library.md say where a finding's and a question's entities may come from, and that the cell cap is checked after the build and does not bound its memory or time. (2437)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2316">
 				MEBN editor, dark theme: the five buttons above the MTheory tree filter (MTheory tree, ordinary variables, entities, entity findings, node findings) take the theme's button colours instead of a fixed white. The other MEBN tab and option buttons that used the same colour (resident node options, the OWL property tabs) follow the theme too. A colour set with MebnToolkit.setColorTabPanelButton still wins.
 			</action>

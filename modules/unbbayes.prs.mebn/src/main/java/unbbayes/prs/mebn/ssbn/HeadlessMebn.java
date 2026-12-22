@@ -129,7 +129,10 @@ public final class HeadlessMebn {
 
 		/**
 		 * @param node       name of a resident node of the MTheory
-		 * @param arguments  entity instance names, in argument order (they must exist in the model)
+		 * @param arguments  entity instance names, in argument order. Each must be an instance of the model (the UBF file)
+		 *                   or one of the call's own entities ({@link HeadlessMebn#query(Model, Map, List, List, Options)}).
+		 *                   An entity known only to the PowerLoom module ({@code .plm}) is an {@link ErrorCode#UNKNOWN_ENTITY}
+		 *                   error here, unlike in a {@link Question}: the finding is checked before the module is loaded.
 		 * @param state      name of one of the node's states, e.g. {@code true}, or an entity name
 		 */
 		public Finding(String node, String[] arguments, String state) {
@@ -146,7 +149,9 @@ public final class HeadlessMebn {
 
 		/**
 		 * @param node       name of a resident node of the MTheory
-		 * @param arguments  entity instance names, in argument order
+		 * @param arguments  entity instance names, in argument order. Each must be an instance of the model (the UBF file),
+		 *                   one of the call's own entities, or an entity of the PowerLoom module ({@code .plm}) given to
+		 *                   {@link HeadlessMebn#load(File, File)}; anything else is an {@link ErrorCode#UNKNOWN_ENTITY} error.
 		 */
 		public Question(String node, String... arguments) {
 			this.node = node;
@@ -399,7 +404,7 @@ public final class HeadlessMebn {
 		LOAD_FAILED,
 		/** a finding or question names a resident node that is not in the MTheory */
 		UNKNOWN_NODE,
-		/** a finding or question gives a wrong number of arguments */
+		/** a finding or question gives a wrong number of arguments, or the call's entities list a name the model has under another type */
 		BAD_ARGUMENTS,
 		/** a finding or question names an entity that is not in the model, its knowledge base or the call's entities */
 		UNKNOWN_ENTITY,
@@ -460,8 +465,10 @@ public final class HeadlessMebn {
 
 		/**
 		 * @param maxCells largest number of cells a clique table may have; more is a {@link ErrorCode#CELL_CAP_EXCEEDED} error
-		 *                 that gives the clique's size. It is checked once the junction tree exists, so it reports the size
-		 *                 but cannot stop the engine from allocating a table too big for the memory. 0 (default) for no cap.
+		 *                 that gives the clique's size. It is checked after the build, once the junction tree exists: it
+		 *                 refuses the answer, but it does not bound the memory or the time the build itself takes, and it
+		 *                 cannot stop the engine from allocating a table too big for the memory. Use
+		 *                 {@link #timeoutMillis(long)} and the JVM's heap size for those. 0 (default) for no cap.
 		 */
 		public Options maxCells(long maxCells) {
 			this.maxCells = maxCells;
@@ -534,7 +541,9 @@ public final class HeadlessMebn {
 
 	/**
 	 * Like {@link #query(Model, List, List, Options)}, with entities of the call: instances added to the model for this call
-	 * only (a learned MTheory has none of its own), by type name, in the order given. A name the model already has is used as is.
+	 * only (a learned MTheory has none of its own), by type name, in the order given. A name the model already has under the
+	 * same type is used as is; a name it has under another type is a {@link ErrorCode#BAD_ARGUMENTS} error that names both
+	 * types (it used to be reused silently under its own type, #2437).
 	 *
 	 * @param entities type name to entity names, or null
 	 */
@@ -662,10 +671,15 @@ public final class HeadlessMebn {
 							throw new HeadlessMebnException(ErrorCode.UNKNOWN_TYPE, "Unknown entity type " + e.getKey());
 						}
 						for (String name : e.getValue()) {
-							if (mebn.getObjectEntityContainer().getEntityInstanceByName(name) == null) {
+							ObjectEntityInstance existing = mebn.getObjectEntityContainer().getEntityInstanceByName(name);
+							if (existing == null) {
 								ObjectEntityInstance instance = type.addInstance(name);
 								mebn.getObjectEntityContainer().addEntityInstance(instance);
 								addedInstances.add(instance);
+							} else if (existing.getInstanceOf() != type) {
+								// reusing it would query an entity of the wrong type without a word (#2437)
+								throw new HeadlessMebnException(ErrorCode.BAD_ARGUMENTS, "Entity " + name + " of the call is given as "
+										+ type.getName() + ", but the model has it as " + existing.getInstanceOf().getName());
 							}
 						}
 					}

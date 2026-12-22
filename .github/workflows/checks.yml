@@ -117,6 +117,9 @@ jobs:
         run: |
           git fetch --quiet --no-tags --depth=1 origin '+refs/tags/*:refs/tags/*'
           python3 tools/release/check_version_steps.py
+          # every workflow publish says --latest=false, so only a desktop release can be GitHub's latest (#2439)
+          python3 tools/release/check_latest.py --flags
+          python3 -m unittest discover tools/release -p 'test_check_latest.py'
 
       # The three results in one table on the run's page (a skipped mkdocs step is "skipped": nothing to build).
       - name: Summary of the three checks
