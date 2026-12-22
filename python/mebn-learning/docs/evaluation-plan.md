@@ -1,10 +1,11 @@
 # Evaluation plan — pre-registered
 
-**Version 1.4.** Version 1.0 was frozen on 13 December 2026 (local date; 14 December UTC); version
+**Version 1.6.** Version 1.0 was frozen on 13 December 2026 (local date; 14 December UTC); version
 1.1 is version 1.0 with amendment 1 (§11), written the same night; version 1.2 adds amendment 2
 (§11), written on 14 December 2026 (local date; 15 December UTC); version 1.3 adds amendment 3
 (§11), written on 15 December 2026 (UTC); version 1.4 adds amendment 4 (§11, last row), written
-on 16 December 2026 (UTC). Written by the
+on 16 December 2026 (UTC); version 1.5 adds amendment 5 (§11), written on 22 December
+2026 (UTC); version 1.6 adds amendment 6 (§11, last row), written the same day. Written by the
 research lead of the MEBN Learning project. Rommel approved the plan on 13 December, and after the
 freeze he confirmed the four rows of §11 that had been written after his approval (the rows above
 "version 1.0, frozen"): who writes the confirmation domains and at what cost, the loader's rules,
@@ -34,17 +35,30 @@ H9's queries. It adds a size cap to H9's case rule and narrows H9's claim to the
 the cap (§5, H9). It changes no bar and nothing that the other hypotheses use. When it was
 written, development runs of H9 had been seen; no confirmatory data of H9 existed.
 
+Amendment 5 came from Rommel's decision of 21 December 2026 (issue #2409) on who writes the
+C-indep domains: "gemini and local". Google's Gemini, called through its API, and four local
+models of other makers write the five blocks; nobody writes a block by hand, and the rule for a
+larger open-weight model of 70 billion parameters or more is dropped (§2.2, rule 1; §2.4; §3.3;
+§6; §8). It changes no bar and no hypothesis. It is merged only with his agreement to its text.
+When it was written, no C-indep domain had been written and no elicitor or learner had seen one.
+
+Amendment 6 fixes the real databases of H5 by the licence rule of §2.3, after Rommel's decision
+of 21 December 2026 (issue #1984): "apply the licence rule". No licence was found for any of the
+classic four, so RelBench's rel-f1, rel-arxiv and rel-stack enter (§2.3, §2.4, §5 H5, §6). It
+changes no bar. When it was written, no real database had been downloaded or loaded.
+
 **What this file is.** The claims of this program, written as hypotheses with the result that
 would refute each, fixed before the confirmatory runs. Everything in `pilot/` is the **pilot**:
 it shaped the method and the thresholds below, so none of its numbers counts as confirmation.
 
 **Status.** Frozen. The SHA-256 of this file is in `evaluation-plan.sha256` beside it. From
 version 1.0 on, a change is an **amendment**: a new version number and a dated row in §11 with the
-reason and with whether any confirmatory data existed when it was made. Four things are not fixed
-yet and are named where they occur: which real databases enter (§2.3, by a rule that looks at
-licences only), the list of published models of C-pub (§2.2, by a rule), the larger open-weight
-model (§3.3, by a rule), and the brief for the authors of C-indep (§2.2). Fixing each of the first
-three is an amendment made before the data it concerns are seen; the brief is fixed by the run
+reason and with whether any confirmatory data existed when it was made. Two things are not fixed
+yet and are named where they occur: the list of published models of C-pub (§2.2, by a rule), and
+the brief for the authors of C-indep (§2.2). (Version 1.4 named two more: the larger open-weight
+model of §3.3, which amendment 5 replaced by a named model, and which real databases enter, which
+amendment 6 fixed by the licence rule of §2.3.) Fixing the first
+is an amendment made before the data it concerns are seen; the brief is fixed by the run
 freeze of the named domains. Since version 1.2 three more are open, each fixed before the data
 it concerns exist: the run record of the learn-back demonstration (§2.6: before any learner
 runs on its data); the hypothesis that the set C-rich will test, with its bars and the number
@@ -221,11 +235,15 @@ the confirmation domains, and no person does, he included, because whoever knows
 is not blind. A language model that is given one brief through an API or a temporary chat can
 read nothing else, so it is blind by construction. Five rules follow.
 
-1. *Authors.* Block O: ChatGPT, the model its application offers as the most capable on the day,
-   by hand in a temporary chat outside any project (OpenAI). Block G: `gemma4:12b` (Google). Block
-   N: `nemotron-3.5-lightning:30b` (NVIDIA). Block Q: `qwen3.5:9b` (Alibaba). Block X: the larger
-   open-weight model of §3.3, of a maker with no other model in the study. The local models are
-   called by a script. Every author gets the same eight areas, drawn by seed (§1, rule 2) from the
+1. *Authors* (since version 1.5). Block G: Gemini (Google), called by a script through Google's
+   API with the evaluation key of the Mac; the model is the first of Gemini Pro, Flash and
+   Flash-Lite, in that order, that the key can call on the day of the rehearsal, and its label is
+   recorded in the run freeze. Block O: `gpt-oss:20b` (OpenAI). Block N:
+   `nemotron-3.5-lightning:30b` (NVIDIA). Block Q: `qwen3.5:9b` (Alibaba). Block M:
+   `muse-glimmer-1.5:30b` (Meta; 32.5 billion parameters, digest 48d59e0e5f2d, Apache 2.0). The
+   local models are called by a script through Ollama, one at a time. Nobody writes a block by
+   hand. The brief and the area names are sent to Google for block G; they hold nothing
+   private, and the report says so. Every author gets the same eight areas, drawn by seed (§1, rule 2) from the
    sections of the United Nations' industrial classification (ISIC, revision 4: 21 sections,
    lettered A to U) after two of them are set apart. Those two serve for trying and rehearsing the
    brief before the run freeze and are never test areas: they are the sections whose letters give
@@ -239,8 +257,7 @@ read nothing else, so it is blind by construction. Five rules follow.
    reaches several entities it draws the aggregator by seed, and it draws the twin.
 2. *Isolation and order.* The brief has no example from a real area and names no method,
    hypothesis or result. The method is frozen before the first author is called (§1, rule 1). A
-   steward session that has not read the research runs the script and handles the block written
-   by hand. The research lead does not open the sealed folder before the confirmation run and
+   steward session that has not read the research runs the script for every block. The research lead does not open the sealed folder before the confirmation run and
    is told the manifest hash and the counts per author, nothing else. Every raw answer,
    accepted or not, is hashed when it is written. The steward's isolation is a rule, not a
    technical wall (T15). The working protocol, the brief and the validator are the research
@@ -249,7 +266,8 @@ read nothing else, so it is blind by construction. Five rules follow.
 3. *Who is scored.* No elicitor is scored for benefit on a domain written by a model of its
    maker. Claude Fable 5.2, the frontier elicitor, is therefore scored on every domain.
    `gpt-oss:20b` is not scored on block O, `gemma4:12b` on G, `nemotron-3.5-lightning:30b` on N,
-   the two qwen models on Q, the larger model on X.
+   the two qwen models on Q, `llama3.2` and `muse-glimmer-1.5:30b` on M. Every elicitor but
+   Claude Fable 5.2 is therefore scored on 32 domains.
 4. *Habits of form.* An author and an elicitor can agree for reasons that have nothing to do
    with meaning: both may prefer the first candidates listed, short paths, or attributes of the
    same entity. Candidates are therefore listed in an order drawn by seed, apart for the author
@@ -314,6 +332,23 @@ the classic four that enter. If fewer than three enter, RelBench databases take 
 places, rel-f1 first and then the next smallest by rows, and the amendment that fixes the list
 is made before any of them is loaded.
 
+**The list, since version 1.6 (amendment 6).** The licences were read on 21 December 2026 by a
+session that had not read this plan, from the web, with no data downloaded; the record is
+published with the report. **None of the classic four enters:** no licence is stated by the CTU
+repository, by the original sources or by the repository's paper, and the mirror's label
+"research use" is not the owners' licence. So three RelBench databases take the places, by the
+rule:
+
+| database | tables; rows (RelBench paper, up to the test cutoff) | licence as read | what it allows, and the duty on files we publish |
+|---|---|---|---|
+| **rel-f1** | 9; 74,063 | RelBench's sources disagree: CC BY-NC-SA 3.0 (its data card), CC BY 4.0 (a page of its site), not stated (its paper); the upstream licence was not found | research use under every reading. The strictest, CC BY-NC-SA 3.0, is followed: attribution, no commercial use, derived files under the same licence |
+| **rel-arxiv** | 6; 2,146,112 | CC BY 4.0 | research use and redistribution, with attribution |
+| **rel-stack** | 7; 4,247,264 | CC BY-SA 4.0 (posts before 2018 under CC BY-SA 2.5 or 3.0) | research use and redistribution, with attribution; **every derived file we publish (preprocessed tables, folds, learned theories with their counts) carries CC BY-SA, with the version of the posts it comes from** |
+
+The source, the licence page and the size are recorded again with each download. rel-mimic was
+not eligible (credentialed access, no redistribution). The row counts differ from the data
+cards, which count whole tables; the loader records the counts it reads.
+
 None has a ground-truth structure. They are used in three ways (the tasks for the procurement
 database and for a RelBench database with an ontology layer are worked out as benchmarks B2 and
 B3 in `use-cases-and-benchmarks.md`, §5; nothing there changes a registered test):
@@ -357,11 +392,11 @@ orders drawn by seed.
 | arm | what changes | what it shows |
 |---|---|---|
 | **renamed** | every type, relation and attribute name becomes an opaque code; descriptions are removed | what the elicitor gets from structure alone. Expected: nothing; learned trust near 0; results equal to the uniform prior. On C-indep it also measures what author and elicitor share in habits of form (§2.2, rule 4) |
-| **paraphrased** | names and descriptions rewritten with synonyms by one language model from a fixed prompt (the larger open-weight model of §3.3) and checked by script: as many names as before, none kept. That model's own results in this arm are reported apart | whether a gain on a public database or a published model is recall of it. A large drop means recall |
+| **paraphrased** | names and descriptions rewritten with synonyms by one language model from a fixed prompt (`muse-glimmer-1.5:30b`, the tier M model added for the confirmation) and checked by script: as many names as before, none kept. That model's own results in this arm are reported apart | whether a gain on a public database or a published model is recall of it. A large drop means recall |
 | **corrupted** | 25%, 50% or 100% of the statements permuted among the candidates of the same family | that the learner degrades towards the uniform prior and not below it |
 | **unread** | C-indep domains and the post-cut-off database of §2.3 | results that cannot be recall. Of these, only the real database is reported as what a language model's prior is worth in practice; C-indep carries the label of §2.2, rule 5 |
 
-Results on the CTU classics are reported apart from the "unread" arm. Structures learned on
+Results on the CTU classics are reported apart from the "unread" arm; since version 1.6 the same holds for the three public databases of H5, which a model may have read. Structures learned on
 them appear in papers, so a model may have read an answer that was derived from the very data we
 test on. That breaks the assumption that statements are independent of the data
 (`problem-formulation.md`, §8).
@@ -659,8 +694,8 @@ flowchart LR
 | tier | definition (fixed before the runs) | in the pilot (13 December 2026) | in the confirmation, at least |
 |---|---|---|---|
 | **S** small local | open weights, up to about 12 billion parameters | `llama3.2` 3.2B, `qwen3:8b` 8.2B, `qwen3.5:9b` 9.7B, `gemma4:12b` 12.4B | the four of the pilot, from three makers |
-| **M** mid-size open weights | open weights, 20 billion parameters and more | `gpt-oss:20b` 20.9B, `nemotron-3.5-lightning:30b` 32.9B | the two of the pilot, and the larger open-weight model of the approved download: 70 billion parameters or more, of a maker with no other model in the study, the one with the most pulls on the Ollama library on the day it is chosen. Its name is recorded by an amendment before it is run |
-| **F** frontier lab models | hosted by a research lab | Claude Fable 5.2, of the family that wrote the test structures | Claude Fable 5.2, run by script through a subscription as in the pilot, and scored on every C-indep domain because no Claude model writes one (§2.2). A frontier model of a second lab is added only if it costs nothing per token: by hand in a chat application, one combined message per domain, on 12 domains drawn by seed among those its maker did not write. It is reported beside the tier and is not part of the tier's primary test. With one model, every statement about tier F says "one model" |
+| **M** mid-size open weights | open weights, 20 billion parameters and more | `gpt-oss:20b` 20.9B, `nemotron-3.5-lightning:30b` 32.9B | the two of the pilot, and `muse-glimmer-1.5:30b` 32.5B (Meta), since version 1.5: three models of three makers, none of 70 billion parameters or more, and the report says so. (Version 1.4 asked for a model of 70 billion parameters or more, chosen by a rule; amendment 5 replaced it.) |
+| **F** frontier lab models | hosted by a research lab | Claude Fable 5.2, of the family that wrote the test structures | Claude Fable 5.2, run by script through a subscription as in the pilot, and scored on every C-indep domain because no Claude model writes one (§2.2). Since version 1.5 no second-lab frontier elicitor is planned: Gemini writes block G of C-indep and elicits nothing. With one model, every statement about tier F says "one model" |
 
 Names, digests, quantisation and settings of the pilot models are in
 `pilot/exp3b_model_tiers/README.md`.
@@ -873,11 +908,12 @@ changes.
 - **Claim.** On real databases, where nothing guarantees that the data come from the model class,
   the learned theory predicts held-out attribute values no worse than flat models.
 - **Primary test.** Held-out log-loss per attribute value, A0 minus `ONE`, per database (five
-  folds, all attributes), on the databases that enter by the rule of §2.3: UW-CSE, Mutagenesis,
-  Hepatitis and Financial if their licences allow.
+  folds, all attributes), on the databases that enter by the rule of §2.3: since version 1.6, rel-f1,
+  rel-arxiv and rel-stack (no licence was found for the classic four).
 - **Supported if** on at least three quarters of them (three of four) the interval lies below
   +0.01 nats and on none wholly above it. **Refuted if** on half of them or more it lies wholly
-  above +0.01.
+  above +0.01. With the three databases of version 1.6 this reads: supported if all three lie
+  below and none wholly above; refuted if two or more lie wholly above. The bar is unchanged.
 - **Secondary.** Against `FLAT`, with one prediction per entity made by averaging over its joined
   rows (the comparison the earlier note asked for); the second preprocessing rule set; the share
   of learned parents that use a to-many slot; a list of the learned fragments for a reader.
@@ -1114,17 +1150,17 @@ of the model, and about what stops a weak model from doing harm.
 |---|---|---|---|
 | **T1** | the generator produces data from the class the learner searches | G-out; real databases (H5, H7) | real data have no ground-truth structure |
 | **T2** | **memorised benchmarks**: a language model recites a public network or schema, or has read a structure that was learned from the test data | generated structures; twins; the renamed, paraphrased and corrupted arms; C-indep and a database of post-cut-off notices; CTU results reported apart (§2.4) | a model trained later may have read anything public; the arms are re-run for each new model |
-| **T3** | the author of the structures and the elicitor are the same model family. In the pilot this holds for the one frontier model, whose +0.21 is therefore inflated by an unknown amount | no elicitor is scored on a domain that a model of its maker wrote; no Claude model writes a domain, so the pilot's frontier model is cross-maker on every confirmation domain; the same-maker cells of C-indep measure the effect (H10, secondary); twins; the silver standard on real data | an author of any kind shares common sense with the elicitors (T14); tier F has one model unless a second is added by hand |
+| **T3** | the author of the structures and the elicitor are the same model family. In the pilot this holds for the one frontier model, whose +0.21 is therefore inflated by an unknown amount | no elicitor is scored on a domain that a model of its maker wrote; no Claude model writes a domain, so the pilot's frontier model is cross-maker on every confirmation domain; the same-maker cells of C-indep measure the effect (H10, secondary); twins; the silver standard on real data | an author of any kind shares common sense with the elicitors (T14); tier F has one elicitor |
 | **T4** | the cap and the defaults were chosen after seeing the pilot | the freeze; confirmation on new domains and seeds (H3) | none if H3 holds; if it fails, the pilot result was overfitting and is reported as such |
 | **T5** | weak baselines: our own re-implementations, untuned | external flat learners; original systems where they run; equal tuning budget | published trust systems may not be runnable; then only their forms are compared |
 | **T6** | answers of one language model are correlated, and models change | temperature 0 where it can be set; three repetitions to measure variation (the hosted model: on 8 domains); exact model versions, settings and cached answers in the repository (§3.3, rule 3); hosted models asked again at report time and the share of changed statements reported | hosted models are withdrawn; cached answers keep the result reproducible, not the elicitation. The hosted model runs through a subscription client, where temperature cannot be set. Open-weight models with a recorded digest can be re-run |
-| **T7** | groundings of one database are not independent, so naive intervals are too narrow | the cluster is the theory, domain or database, never the row | few real databases: intervals over four databases are wide |
+| **T7** | groundings of one database are not independent, so naive intervals are too narrow | the cluster is the theory, domain or database, never the row | few real databases: intervals over three databases (four before version 1.6) are wide |
 | **T8** | many comparisons | one primary test per hypothesis part; Holm's correction | secondary results are not corrected and are labelled |
 | **T9** | discretisation and other preprocessing decide the result on real data | rules fixed in §2.3; a second rule set as a sensitivity check | information lost by binning counts against us in H7 and is reported |
 | **T10** | the template order is given, which hides the hardest part of structure learning | an ablation without the order (§7); orders elicited from the language model, with their errors counted; on real data one fixed order for every system, with the reverse order and 20 random orders as secondary (§2.3) | the first study claims results for a given order only; on real data the fixed order rules out aggregates of referencing rows as parents |
 | **T11** | slot F1 of the single best structure hides uncertainty | log-loss of inclusion probabilities; held-out log-loss | — |
 | **T12** | evaluation at the training fan-in hides extrapolation errors | H6 | one kind of shift |
-| **T13** | **a tier is not a quality.** Between tiers, size, maker, training date, quantisation, thinking mode and fit of the prompt change together, and one to four models stand for a tier | tiers fixed by size and hosting before the runs; three makers in tier S, three in M; every model reported beside its tier; quality measured and used as the explanatory variable (H10 a); thinking, quantisation and prompt as secondary arms | a claim about a tier holds for the models run, on the date run; tier F is one model of one lab unless a second is added by hand; the report says so in every table |
+| **T13** | **a tier is not a quality.** Between tiers, size, maker, training date, quantisation, thinking mode and fit of the prompt change together, and one to four models stand for a tier | tiers fixed by size and hosting before the runs; three makers in tier S, three in M; every model reported beside its tier; quality measured and used as the explanatory variable (H10 a); thinking, quantisation and prompt as secondary arms | a claim about a tier holds for the models run, on the date run; tier F is one model of one lab; the report says so in every table |
 | **T14** | **author and elicitor are both language models.** By Rommel's decision no person writes a confirmation domain, he included: whoever knows the hypotheses is not blind. Models of different makers have read much of the same text, so an elicitor can agree with an author of another maker more than with the world, and the two can share habits of form | authors of five makers crossed with the elicitors; no elicitor scored on its maker's domains; candidates in random order and the renamed arm for habits of form; the silver standard on real data is the check against the world, and the unqualified benefit claim needs it (H3); C-pub is the one person-written truth | no domain is written by a person blind to the study; agreement across makers cannot be told from true plausibility without real data, so a gain on C-indep can overstate the gain on real domains and carries that label; C-pub is small and may have been read |
 | **T15** | **the isolation of the domain steward is a rule, not a technical wall:** agent sessions on one machine can read any file | the authors are model calls that receive the brief only, which is a wall; the method is frozen before the first domain exists; every raw answer is hashed when written; the seal is merged before any learner runs | a breach of the rule would show in the steward's transcript; it would not be prevented |
 | **T16** | **learn-back is easy by construction, and its models are public** (since version 1.2). Data sampled from a hand-built MTheory come from a model close to the learner's class, the builders of the learner may read the model, and a language model may have read it | L-back tests no hypothesis and its numbers carry the label of §2.6; the data are sampled from the whole MTheory, also from what the language cannot state; an elicited prior on it runs with the arms of §2.4 | it shows where the learner stops on a structure that an expert wrote, not that the method works on real data |
@@ -1181,9 +1217,9 @@ of the model, and about what stops a weak model from doing harm.
 | H11 on B1 (since version 1.3) | 500 replicates × 2 kinds of class × 2 worlds × 5 sizes × 4 records × 5 arms, with the twins, the questions and the trees; a pool of 40 universities generated once | minutes to an hour expected (the development study: 200 replicates of two worlds and four sizes in 81 seconds with two worker processes); the pool, the trees and the largest size are not measured before the rehearsal (§9) |
 
 Nothing in the first study needs a GPU or a cluster, and nothing is paid per token: the hosted
-model runs through the subscription. People's time is the scarce resource: Rommel's review, and
-about 16 pastes for the block of C-indep that ChatGPT writes (§2.2). The other blocks are
-written by local models and cost nothing.
+model runs through the subscription. People's time is the scarce resource: Rommel's review.
+Since version 1.5 no block of C-indep is written by hand: four blocks are written by local models
+and one by Gemini through Google's API, on the key's free quota where it suffices (§2.2).
 
 **Cost and time per tier.** They are results of the study, because they decide what a user can
 run.
@@ -1291,3 +1327,5 @@ the fact.
 | 2026-12-14 | **version 1.2, amendment 2.** New §2.6: the set L-back of hand-built MTheories, learned back as a demonstration, with its label, its isolation rules, how its data are sampled, the learner's settings and the rules of coverage. §2.2: the set C-rich and the six rules of a second, richer brief. §4: three measures of usefulness (decision quality, repair effort, coverage). §6: threats T16 and T17. The header, the status, §0, §9 and §10: where the track stands in the plan, in the order of work and in the report. No hypothesis and no bar is added, and nothing that H1 to H10 use is changed. Version 1.1 had SHA-256 `2c4aa8463310fe251006ca25372fdb3d4c0791e28146bd3ec419be91beb4265f` | Rommel's remark of 14 December 2026 that the theories being built are small and simplified; the research lead's note `realistic-mtheories.md`, which counts what hand-built MTheories have beyond them; and Rommel's decision of that day ("go on all four", issue #1761). The note and the decision call this "amendment 3"; amendments are numbered in the order in which they enter this file, and it is the second. No confirmatory data existed. It is merged only with Rommel's agreement to its text (issue #1909) |
 | 2026-12-15 | **version 1.3, amendment 3.** Benchmark B1: what an ontology adds when class assertions are incomplete. New §2.7: the set B1 (a pool of OWL2Bench universities, the added attributes and planted families, the two worlds, the defined class and an independent one, the records, five sizes, planted effects in a stated range, ten twins, six questions; a second ontology left open). New §3.4: the arms `UNAWARE`, `GIVEN`, `MINED`, `NOCLASS` and `ORACLE`, the likelihood rule of `MINED`, and the tree baseline with its tuning. §4: claimed context, kind of a learned family, loss per kind of entity, definition found. §5: hypothesis H11 with three primary tests and their bars. §6: threats T18 to T21. The header, the status, §0 and §7 to §10: where B1 stands in the plan, in the cost, in the order of work and in the report. It changes nothing that H1 to H10 use | Rommel's approval of B1 on 15 December 2026 (issue #1982), after the pilot on OWL2Bench and the development study of the contexts named where none was planted; the amendment takes up the ten design points of the first and the seven of the second. **Confirmatory data of H1, H2 and H6 existed when it was written, and the research lead had read their reports; no confirmatory data of B1 existed, and no seed of B1 exists before its run freeze.** The pilot and the development study are pilot data. Rommel agreed to its text on 15 December 2026, with the development numbers in H11's "Pilot" field (issue #1982) |
 | 2026-12-16 | **version 1.4, amendment 4.** §5, H9: a size cap on the queries. Each drawn query is sized before any query runs (the situation-specific network built and triangulated, no table filled, no inference, no posterior seen); a query whose largest clique has more than L cells is redrawn; L is fixed in the run freeze from the frozen harness's measurement on development data; the number redrawn is reported. H9's claim is narrowed to queries whose largest clique is at most L cells. The header, §0 and H9's secondary output follow. No bar changes. Version 1.3 had SHA-256 `4dce8eb782d98923311adc39cd61decc31fc1eab669f4113717600d0b8c8853c` | in the development runs of H9, one query in 1000 did not fit under the 20 GB rule of the machine. A registered query that cannot be built leaves H9 inconclusive, so a confirmatory set drawn the same way could end inconclusive on size alone. H9 tests whether the export is correct, not how large a network the engine holds; capacity stays a secondary output. Rommel chose to cap the size on 16 December 2026 ("B", issue #2076). **Development runs of H9 had been seen; no confirmatory data of H9 existed.** Confirmatory data of H1, H2 and H6 existed, and this amendment changes nothing that they use |
+| 2026-12-22 | **version 1.5, amendment 5.** §2.2, rule 1: the authors of C-indep. Block G is Gemini (Google), by script through Google's API, the first of Pro, Flash and Flash-Lite that the key can call on the day of the rehearsal, its label recorded in the run freeze; block O is `gpt-oss:20b` (OpenAI); block M, which replaces block X, is `muse-glimmer-1.5:30b` (Meta); N and Q are unchanged. Nobody writes a block by hand. Rule 2: the steward runs the script for every block. Rule 3: `llama3.2` and `muse-glimmer-1.5:30b` are not scored on block M, so every elicitor but Claude Fable 5.2 is scored on 32 domains. §2.4: the paraphrasing model is `muse-glimmer-1.5:30b`. §3.3: tier M at the confirmation is `gpt-oss:20b`, `nemotron-3.5-lightning:30b` and `muse-glimmer-1.5:30b`; the rule for a model of 70 billion parameters or more is dropped; no second-lab frontier elicitor. §6 (T3, T13) and §8 follow. The header and the list of open items follow. Version 1.4 had SHA-256 `0e5c641f34653b3d72036bfcaeb33e2ddbf572d04af567e55bbee2d41baed421` | Rommel chose on 21 December 2026, verbatim: "gemini and local" (issue #2409). Gemini and `gemma4:12b` are both Google's, so `gemma4:12b` stops writing and only elicits; the local models of other makers fill the other blocks. **No C-indep domain had been written; no elicitor or learner had seen one.** No other hypothesis uses the authors |
+| 2026-12-22 | **version 1.6, amendment 6.** §2.3: the list of real databases fixed by the licence rule. No licence was found for UW-CSE, Mutagenesis, Hepatitis or Financial, so none enters; rel-f1, rel-arxiv and rel-stack (RelBench) take the places, with their licences as read and the duties on derived files (CC BY-NC-SA 3.0 followed for rel-f1, CC BY 4.0, CC BY-SA 4.0). §5, H5: the list, and the bar spelled out for three databases, unchanged. §2.4 and §6 (T7) follow; the header and the list of open items follow. H7's databases are not fixed by this amendment. Version 1.5 had SHA-256 `c0cff724abdb3093e2c3e4dc8dd24987af36b7a20e7cd9f1b88cf81d3eb4926a` | Rommel chose on 21 December 2026, verbatim: "apply the licence rule" (issue #1984). The licences were read by a session that had not read this plan. **No real database had been downloaded or loaded; no H5 data existed.** |

@@ -144,7 +144,7 @@ public class GroupsSearchPanel extends IUMPSTPanel {
 	public JLabel getLabelGroup() {
 		
 		if(labelGroup == null){
-			labelGroup = new JLabel("Search for a group: ");
+			labelGroup = new JLabel(unbbayes.gui.umpst.resources.UmpstTexts.get("hpSearchGroup") + ": ");
 			labelGroup.setForeground(Color.white);
 		}
 		
@@ -206,7 +206,7 @@ public class GroupsSearchPanel extends IUMPSTPanel {
 	}
 	
 	public void updateTableGroups(){
-    	String[] columnNames = {"ID","Group","",""};
+    	String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttGroup"),"",""};
     	
 		Pattern pattern = Pattern.compile(textGroup.getText()); 
 		Matcher m; 
@@ -252,7 +252,7 @@ public class GroupsSearchPanel extends IUMPSTPanel {
 	
 	 
     public void returnTableGroups(){
-    	String[] columnNames = {"ID","Group","",""};	    
+    	String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttGroup"),"",""};	    
 	    
 		Object[][] data = new Object[getUmpstProject().getMapGroups().size()][4];
 		Integer i=0;

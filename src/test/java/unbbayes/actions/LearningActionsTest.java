@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -47,6 +48,7 @@ public class LearningActionsTest {
 		final CountDownLatch stopped = new CountDownLatch(1);
 		DataLearner.Request lastRequest;
 		double lastWeight = -1;
+		double lastPseudocount = -1;
 
 		public List<String> getAlgorithms() {
 			return Arrays.asList("Fast", "Slow");
@@ -98,6 +100,13 @@ public class LearningActionsTest {
 				}
 			}
 			return new Learned(net, new JSONObject().put("algorithm", request.getAlgorithm()));
+		}
+
+		@Override
+		public JSONObject fit(ProbabilisticNetwork network, DataTable data, double priorWeight, double pseudocount,
+				BooleanSupplier cancelled) throws Exception {
+			lastPseudocount = pseudocount;
+			return fit(network, data, priorWeight, cancelled);
 		}
 
 		public JSONObject fit(ProbabilisticNetwork network, DataTable data, double priorWeight,
@@ -327,6 +336,76 @@ public class LearningActionsTest {
 		ActionException e = fails(ActionException.INVALID_ARGUMENTS, "fit_cpts", null);
 		assertTrue(e.getMessage(), e.getMessage().contains("no state bad"));
 		assertEquals(0.5f, cell(session.getNetwork(), "A", 0), 1e-6);
+	}
+
+	/** fit_cpts' pseudocount (#2451) reaches the learner, and the result names the value used. */
+	@Test
+	public void fitCptsPassesThePseudocount() {
+		buildModel();
+		ok("load_data", "{'columns': ['A', 'B'], 'rows': [['yes', 'high']]}");
+		ActionResult result = okResult("fit_cpts", "{'pseudocount': 0.000001}");
+		assertEquals(1e-6, learner.lastPseudocount, 0);
+		assertEquals(0.0, learner.lastWeight, 0);
+		assertEquals(1e-6, result.getData().getDouble("pseudocount"), 0);
+		assertTrue(result.getSummary(), result.getSummary().contains("0.000001 cases per cell of smoothing"));
+		ok("undo", null);
+		// without it, 1: add-one, as before
+		result = okResult("fit_cpts", null);
+		assertEquals(1, learner.lastPseudocount, 0);
+		assertEquals(1, result.getData().getDouble("pseudocount"), 0);
+		assertTrue(result.getSummary(), result.getSummary().contains("1 case per cell of smoothing"));
+		// with a prior it is not used, and the result does not name one
+		ok("undo", null);
+		result = okResult("fit_cpts", "{'prior_weight': 2}");
+		assertFalse(result.getData().has("pseudocount"));
+	}
+
+	/** 0 or less, or a pseudocount next to a prior, is refused before the learner runs. */
+	@Test
+	public void fitCptsRefusesABadPseudocount() {
+		buildModel();
+		ok("load_data", "{'columns': ['A', 'B'], 'rows': [['yes', 'high']]}");
+		fails(ActionException.INVALID_ARGUMENTS, "fit_cpts", "{'pseudocount': 0}");
+		fails(ActionException.INVALID_ARGUMENTS, "fit_cpts", "{'pseudocount': -1}");
+		ActionException e = fails(ActionException.INVALID_ARGUMENTS, "fit_cpts", "{'pseudocount': 0.5, 'prior_weight': 2}");
+		assertTrue(e.getMessage(), e.getMessage().contains("prior_weight 0"));
+		assertEquals(-1, learner.lastPseudocount, 0);
+		assertEquals(0.5f, cell(session.getNetwork(), "A", 0), 1e-6);
+	}
+
+	/**
+	 * A learner written before #2451 (only the four-argument fit) keeps working with the default
+	 * pseudocount and refuses another one, so the caller is told rather than smoothed silently.
+	 */
+	@Test
+	public void anOlderLearnerTakesOnlyAddOne() throws Exception {
+		final double[] weight = { -1 };
+		DataLearner older = new DataLearner() {
+			public List<String> getAlgorithms() {
+				return Arrays.asList("Only");
+			}
+
+			public Learned learn(DataTable data, Request request, BooleanSupplier cancelled) {
+				throw new UnsupportedOperationException();
+			}
+
+			public JSONObject fit(ProbabilisticNetwork network, DataTable data, double priorWeight,
+					BooleanSupplier cancelled) {
+				weight[0] = priorWeight;
+				return new JSONObject().put("fitted", new JSONArray());
+			}
+		};
+		BooleanSupplier never = () -> false;
+		older.fit(null, null, 0, 1, never);
+		assertEquals(0, weight[0], 0);
+		older.fit(null, null, 3, 1e-6, never); // a prior: the pseudocount is not used
+		assertEquals(3, weight[0], 0);
+		try {
+			older.fit(null, null, 0, 1e-6, never);
+			fail("an older learner smoothed with 1e-6");
+		} catch (IllegalArgumentException expected) {
+			assertTrue(expected.getMessage(), expected.getMessage().contains("one case per cell"));
+		}
 	}
 
 	/** Inside a batch, fit_cpts joins the batch's undo step. */

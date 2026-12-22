@@ -331,4 +331,46 @@ public class EntityTreeTest extends TestCase{
 		
 	}
 
+	/**
+	 * #2192: two ordinary variables of one type that take the same entity on a path (o1 = X and o2 = X, as
+	 * "o1 = TendererOf(k1)" and "o2 = TendererOf(k2)" do for two tenders of one organisation) both keep a level
+	 * in the tree, so a later search for both finds the path instead of failing with "Ordinary Variable fault!!!".
+	 */
+	public void testSameEntityForTwoOrdinaryVariablesKeepsBothLevels() throws Exception {
+		
+		OrdinaryVariable k = new OrdinaryVariable("k", testType, null);
+		OrdinaryVariable o1 = new OrdinaryVariable("o1", testType, null);
+		OrdinaryVariable o2 = new OrdinaryVariable("o2", testType, null);
+		EntityTree entityTree = new EntityTree();
+		
+		// one level: k = K1
+		List<String[]> kValues = new ArrayList<String[]>();
+		kValues.add(new String[] { "K1" });
+		entityTree.updateTreeForNewInformation(new OrdinaryVariable[] { k }, kValues);
+		
+		List<OVInstance> path = new ArrayList<OVInstance>();
+		path.add(OVInstance.getInstance(k, LiteralEntityInstance.getInstance("K1", testType)));
+		
+		// second level: o1 = X
+		List<String[]> o1Values = new ArrayList<String[]>();
+		o1Values.add(new String[] { "X" });
+		entityTree.updatePathOnTreeWithNewInformation(path, new OrdinaryVariable[] { o1 }, o1Values);
+		
+		// third level: o2 = X too (the same entity name as the leaf above)
+		List<String[]> o2Values = new ArrayList<String[]>();
+		o2Values.add(new String[] { "X" });
+		entityTree.updatePathOnTreeWithNewInformation(path, new OrdinaryVariable[] { o2 }, o2Values);
+		
+		List<String[]> combinations = entityTree.recoverCombinationsEntitiesPossibles(
+				new OrdinaryVariable[0], new ILiteralEntityInstance[0], new OrdinaryVariable[] { o1, o2 });
+		assertEquals(1, combinations.size());
+		assertEquals("X", combinations.get(0)[0]);
+		assertEquals("X", combinations.get(0)[1]);
+		
+		// adding o2 again does not duplicate its level
+		entityTree.updatePathOnTreeWithNewInformation(path, new OrdinaryVariable[] { o2 }, o2Values);
+		assertEquals(1, entityTree.recoverCombinationsEntitiesPossibles(
+				new OrdinaryVariable[0], new ILiteralEntityInstance[0], new OrdinaryVariable[] { o1, o2 }).size());
+	}
+
 }

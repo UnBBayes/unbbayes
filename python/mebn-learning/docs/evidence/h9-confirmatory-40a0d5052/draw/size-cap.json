@@ -1,0 +1,95 @@
+{
+ "cap_cells": 530000,
+ "max_attempts": 20,
+ "cases": 200,
+ "queries_kept": 1000,
+ "queries_sized": 1003,
+ "redrawn": 3,
+ "redrawn_share": 0.0029910269192422734,
+ "redrawn_by_kind": {
+  "descendant": 1,
+  "hidden_cause": 2
+ },
+ "redrawn_by_form": {
+  "direct_only": 3,
+  "hub_only": 0,
+  "both": 0,
+  "unknown": 0
+ },
+ "redrawn_queries": [
+  {
+   "theory": "h9-3851096065",
+   "case": 1,
+   "kind": "descendant",
+   "attr": "A14",
+   "entity": "T3x15",
+   "largest_clique_cells": 1048576,
+   "direct_largest_clique_cells": 1048576,
+   "hub_largest_clique_cells": 2304,
+   "forms_over_cap": [
+    "direct"
+   ]
+  },
+  {
+   "theory": "h9-3851096065",
+   "case": 2,
+   "kind": "hidden_cause",
+   "attr": "A1",
+   "entity": "T0x1",
+   "largest_clique_cells": 67108864,
+   "direct_largest_clique_cells": 67108864,
+   "hub_largest_clique_cells": 2304,
+   "forms_over_cap": [
+    "direct"
+   ]
+  },
+  {
+   "theory": "h9-3851096065",
+   "case": 2,
+   "kind": "hidden_cause",
+   "attr": "A1",
+   "entity": "T0x1",
+   "largest_clique_cells": 67108864,
+   "direct_largest_clique_cells": 67108864,
+   "hub_largest_clique_cells": 2304,
+   "forms_over_cap": [
+    "direct"
+   ]
+  }
+ ],
+ "not_drawn": [],
+ "not_drawn_by_kind_and_reason": {},
+ "coverage_gaps": [],
+ "engine": {
+  "core_has_2109_min_fill": true,
+  "core_source": "~/Developer/unbbayes/git/wt-p6-1fcf1f5ee/target/run-1fcf1f5ee/core/",
+  "java": "21.0.13.1",
+  "core_has_2124_tolerance": true,
+  "harness_source": "~/Developer/unbbayes/git/wt-p6-1fcf1f5ee/target/run-1fcf1f5ee/learning/",
+  "pruner": "bayes-ball",
+  "triangulation_constants": {
+   "DEFAULT_TRIANGULATION_RESTARTS": 150,
+   "DEFAULT_TRIANGULATION_PATIENCE": 40,
+   "DEFAULT_TRIANGULATION_SAFETY_NET_MILLIS": 300000,
+   "DEFAULT_TRIANGULATION_RESTART_SEED": 2109,
+   "DEFAULT_TRIANGULATION_RESTART_THRESHOLD_CELLS": 1048576
+  },
+  "exporter_hub_counts_default": true,
+  "pruner_forced": null,
+  "core_has_2151_restarts": true,
+  "plugin_has_2093": true,
+  "plugin_source": "~/Developer/unbbayes/git/wt-p6-1fcf1f5ee/target/run-1fcf1f5ee/mebn/",
+  "core_commit": "1fcf1f5eedca7833d2bf4c08458d02cdf31cbffb",
+  "core_sha256": null,
+  "core_digest": "3da446e65476738306cbbc6d2c3f67e2baf4f04e8801c71630f5c662087d5b87",
+  "plugin_commit": "1fcf1f5eedca7833d2bf4c08458d02cdf31cbffb",
+  "plugin_sha256": null,
+  "plugin_digest": "6be0104fe9d0f8cf5c6c7fbc803cf5dee480b0105bd0281d049ad83255d90bb9",
+  "harness_commit": "1fcf1f5eedca7833d2bf4c08458d02cdf31cbffb",
+  "harness_sha256": null,
+  "harness_digest": "d78c54f0dfd97b8361c79379989a994709d4070e5e0427dc913a7e3aa1b0650e",
+  "allow_old_core": false,
+  "citable": true,
+  "not_citable": []
+ }
+}

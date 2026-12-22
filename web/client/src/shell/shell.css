@@ -208,6 +208,13 @@
   z-index: 10;
 }
 
+.ub-note {
+  /* information, not a warning: the visitor did nothing wrong (#2423) */
+  border-color: var(--ub-border);
+  background: var(--ub-surface);
+  color: var(--ub-text-muted, var(--ub-text));
+}
+
 .ub-notice span {
   color: var(--ub-text);
 }

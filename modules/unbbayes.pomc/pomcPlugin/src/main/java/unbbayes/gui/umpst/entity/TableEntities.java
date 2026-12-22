@@ -33,7 +33,7 @@ public class TableEntities extends TableObject{
 	Integer i = 0;
 
 
-	String[] columnNames = {"ID","Entity","",""};
+	String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttEntity"),"",""};
 
 	Object[][] data = {};
 
@@ -152,7 +152,7 @@ public class TableEntities extends TableObject{
 
 					//TableGoals goalsTable = pai.getMenuPanel().getRequirementsPane().getGoalsTable();
 					String[] colunas = {"ID",
-							"Entity",
+							unbbayes.gui.umpst.resources.UmpstTexts.get("ttEntity"),
 							"",
 					""};
 

@@ -1,0 +1,24 @@
+h9-3851096056: 10 cases of 5 queries; references left out: 0 (15520 relation rows checked in the training world and the 10 case worlds)
+h9-3851096057: 10 cases of 5 queries; references left out: 0 (9960 relation rows checked in the training world and the 10 case worlds)
+h9-3851096058: 10 cases of 5 queries; references left out: 0 (14280 relation rows checked in the training world and the 10 case worlds)
+h9-3851096059: 10 cases of 5 queries; references left out: 0 (9960 relation rows checked in the training world and the 10 case worlds)
+h9-3851096060: 10 cases of 5 queries; references left out: 0 (14280 relation rows checked in the training world and the 10 case worlds)
+h9-3851096061: 10 cases of 5 queries; references left out: 0 (19200 relation rows checked in the training world and the 10 case worlds)
+h9-3851096062: 10 cases of 5 queries; references left out: 0 (13640 relation rows checked in the training world and the 10 case worlds)
+h9-3851096063: 10 cases of 5 queries; references left out: 0 (15520 relation rows checked in the training world and the 10 case worlds)
+h9-3851096064: 10 cases of 5 queries; references left out: 0 (14280 relation rows checked in the training world and the 10 case worlds)
+h9-3851096065: 10 cases of 5 queries; references left out: 0 (13640 relation rows checked in the training world and the 10 case worlds)
+h9-3851096066: 10 cases of 5 queries; references left out: 0 (19200 relation rows checked in the training world and the 10 case worlds)
+h9-3851096067: 10 cases of 5 queries; references left out: 0 (9960 relation rows checked in the training world and the 10 case worlds)
+h9-3851096068: 10 cases of 5 queries; references left out: 0 (13640 relation rows checked in the training world and the 10 case worlds)
+h9-3851096069: 10 cases of 5 queries; references left out: 0 (19200 relation rows checked in the training world and the 10 case worlds)
+h9-3851096070: 10 cases of 5 queries; references left out: 0 (9960 relation rows checked in the training world and the 10 case worlds)
+h9-3851096071: 10 cases of 5 queries; references left out: 0 (13640 relation rows checked in the training world and the 10 case worlds)
+h9-3851096072: 10 cases of 5 queries; references left out: 0 (11840 relation rows checked in the training world and the 10 case worlds)
+h9-3851096073: 10 cases of 5 queries; references left out: 0 (14280 relation rows checked in the training world and the 10 case worlds)
+h9-3851096074: 10 cases of 5 queries; references left out: 0 (10600 relation rows checked in the training world and the 10 case worlds)
+h9-3851096075: 10 cases of 5 queries; references left out: 0 (15520 relation rows checked in the training world and the 10 case worlds)
+size cap 530,000 cells: 1000 queries kept, 3 redrawn for size (0.30% of the 1003 sized), 0 not drawn
+worlds: 200 cases drawn, 0 not drawn; 16.47% of 1214 worlds accepted, attempts per case mean 6.07, maximum 186
+seeds skipped (the learned theory has no parent): []
+heavyrun: H9 part 6 draw OUT1: exit 0; peak total 2.2 GB, peak of one process 1.44 GB (2 processes at most), 735 s, cap 20.0 GB, jobs limit 4
