@@ -108,8 +108,11 @@ mebn-learning dry-load <database folder> data/h5/<db>/declaration.json [--rules 
   `drop`, `categorical`, `numeric`); for each declared kind, `doc` gives the documentation line it comes from and where.
   Columns it does not declare are classified by the rules above, so a quantity still gets the plan's rule for
   few-valued numbers. A time column must be declared `date`; its values are kept as text to order a split.
-- **Every input is checked against the declaration's SHA-256** (taken from the download record) before it is read: a
-  file whose digest differs, or that the declaration does not list, is refused.
+- **Every input is checked against the declaration's SHA-256** (taken from the download record): a file whose digest
+  differs, or that the declaration does not list, is refused. Each file is read once into memory, hashed, and parsed from
+  those same bytes (#2499), so a file changed on disk after the check cannot reach the result. The cost is the largest
+  file's size in memory while its table is read: on rel-stack (posts history, 0.56 GB) the dry load's peak went from
+  1.62 GB to 2.23 GB under heavyrun, with the same report.
 - **Columns declared `id`, `text` or `drop` are not read**, since they are dropped anyway (rel-stack's posts and
   history are mostly text).
 - **The dry-load report** (`dry-load.md`, `dry-load.json`) gives the input digests, the rows per table, each column's

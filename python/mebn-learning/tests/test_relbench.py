@@ -229,6 +229,29 @@ def test_manifest_reader_takes_the_subset_and_refuses_the_rest(tmp_path):
             read_manifest(p)
 
 
+def test_each_input_is_parsed_from_the_bytes_that_were_checked(tmp_path, monkeypatch):
+    """#2499 (review of #2488): each file is read once, and the bytes checked are the bytes parsed.
+
+    Every file is overwritten on disk right after the loader reads it; the load must still give the original data.
+    """
+    folder, decl = make_db(tmp_path)
+    before = load_relbench(folder, decl)
+    reads = []
+    real = Path.read_bytes
+
+    def read_then_tamper(self):
+        data = real(self)
+        reads.append(self.name)
+        self.write_bytes(b"tampered after the check")  # a file changed between the check and any later read
+        return data
+
+    monkeypatch.setattr(Path, "read_bytes", read_then_tamper)
+    after = load_relbench(folder, decl)
+    assert sorted(reads) == sorted(["manifest.yaml", *(f"{t}.parquet" for t in before.tables)])
+    assert {t: tb.data for t, tb in after.tables.items()} == {t: tb.data for t, tb in before.tables.items()}
+    assert after.inputs == before.inputs
+
+
 def test_cli_dry_load_writes_the_report(tmp_path, capsys):
     folder, decl = make_db(tmp_path)
     assert main(["dry-load", str(folder), str(decl), "--out", str(tmp_path / "out")]) == 0
