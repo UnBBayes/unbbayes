@@ -1,5 +1,6 @@
 package unbbayes.learning.score;
 
+import unbbayes.learning.PublicApi;
 import org.apache.commons.math3.special.Gamma;
 
 /**
@@ -13,7 +14,10 @@ import org.apache.commons.math3.special.Gamma;
  *
  * @see BDeuScore
  * @see K2Score
+ * <p>
+ * Public API of the Learning module (issue #1720, {@link unbbayes.learning.PublicApi}).
  */
+@PublicApi
 public abstract class BayesianDirichletScore implements LocalScore {
 
 	/**

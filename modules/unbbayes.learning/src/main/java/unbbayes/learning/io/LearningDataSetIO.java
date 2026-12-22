@@ -3,6 +3,7 @@
  */
 package unbbayes.learning.io;
 
+import unbbayes.learning.PublicApi;
 import java.io.File;
 import java.io.IOException;
 import java.util.ResourceBundle;
@@ -21,7 +22,10 @@ import unbbayes.prs.Graph;
  * of this I/O
  * @author Shou Matsumoto
  *
+ * <p>
+ * Public API of the Learning module (issue #1720, {@link unbbayes.learning.PublicApi}).
  */
+@PublicApi
 public class LearningDataSetIO implements BaseIO {
 
 	private String name = "Learning";
