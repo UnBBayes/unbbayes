@@ -38,9 +38,10 @@ import unbbayes.util.Debug;
  * question on one does not move the other.</p>
  *
  * <p><b>Known engine bug (#2419), pinned.</b> In the engine's SSBN, Speed(obj, T0) is conditioned on Speed(obj, T1), not the
- * other way round. The ObjectType posteriors are the same either way here; the Speed(Obj1, T1) values below are those of
- * the reversed chain, and change to (Fast 6.70e-4, Medium 0.01834, Slow 0.97933, Stationary 1.61e-3, VeryFast 5.79e-5) when
- * #2419 is fixed.</p>
+ * other way round. The goldens below are derived on the engine's (reversed) chain. For Obj1 the MTI evidence is Slow at
+ * both times, so the direction does not change its ObjectType posteriors; for Obj2 (Medium, then Fast) it does: OBJ2 and
+ * OBJ2_TRACKED_IMAGE are #2419 values, and the values after the fix (the T0 to T1 chain) are written beside them. The
+ * Speed(Obj1, T1) values change to (Fast 6.70e-4, Medium 0.01834, Slow 0.97933, Stationary 1.61e-3, VeryFast 5.79e-5).</p>
  *
  * <p><b>StarTrek</b> builds one SSBN of 33 nodes with a largest clique of 140,625 cells for any question that the file's
  * facts do not answer, which is beyond a hand calculation. Its golden checks are the ones that follow from the files alone:
@@ -91,10 +92,12 @@ public class HeadlessMebnTest {
 
 	// hand-derived posteriors (class comment), over (NonVehicle, Tracked, Wheeled); VehicleIdentificationByHandTest re-derives them
 	static final double[] OBJ1 = { 0.0328238254, 0.949104701, 0.0180714737 };
-	static final double[] OBJ2 = { 0.185616191, 0.012708524, 0.801675285 };
+	static final double[] OBJ2 = { 0.185616191, 0.012708524, 0.801675285 }; // known bug #2419
+	static final double[] OBJ2_AFTER_2419 = { 0.119121565, 0.0118849092, 0.868993526 };
 	static final double[] OBJ1_WHEELED_IMAGE = { 0.0126914207, 0.917434738, 0.0698738409 };
 	static final double[] OBJ1_TRACKED_IMAGE = { 0.00343561439, 0.993411868, 0.00315251773 };
-	static final double[] OBJ2_TRACKED_IMAGE = { 0.112574698, 0.0770761563, 0.810349146 };
+	static final double[] OBJ2_TRACKED_IMAGE = { 0.112574698, 0.0770761563, 0.810349146 }; // known bug #2419
+	static final double[] OBJ2_TRACKED_IMAGE_AFTER_2419 = { 0.0706410754, 0.0704794943, 0.85887943 };
 
 	/** The file's own facts alone (terrain and MTI reports): two independent objects, six nodes each. */
 	@Test
@@ -103,7 +106,7 @@ public class HeadlessMebnTest {
 		assertEquals(12, r.getSsbnNodes());
 		assertEquals(4, r.getLargestClique());
 		check(r.getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1);
-		check(r.getAnswers().get(1), "ObjectType__Obj2", TYPES, OBJ2);
+		check(r.getAnswers().get(1), "ObjectType__Obj2", TYPES, OBJ2); // known bug #2419: OBJ2_AFTER_2419 once fixed
 	}
 
 	/** An image report of type Wheeled adds the report and the weather: eight nodes. */
@@ -126,7 +129,7 @@ public class HeadlessMebnTest {
 				q1, new Question("ObjectType", "Obj2"));
 		assertEquals(16, both.getSsbnNodes());
 		check(both.getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1_WHEELED_IMAGE);
-		check(both.getAnswers().get(1), "ObjectType__Obj2", TYPES, OBJ2_TRACKED_IMAGE);
+		check(both.getAnswers().get(1), "ObjectType__Obj2", TYPES, OBJ2_TRACKED_IMAGE); // known bug #2419
 	}
 
 	/** Two questions of different nodes share one SSBN. The Speed values are those of the reversed time chain of #2419. */
