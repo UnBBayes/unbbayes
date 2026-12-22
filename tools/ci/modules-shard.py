@@ -42,6 +42,8 @@ SLOW = {
     'optimizer': ['OptimizerUtils'],
     'markov-sbn': ['MarkovEngine'],
     'sbn-cli': ['unbbayes.prs.sbn/cli'],
+    # the MEBN-learning export took 47 of the 56.7 minutes `rest` needed on #2482 (#2508); it needs no MySQL or R
+    'learning-mebn': ['unbbayes.learning.mebn'],
 }
 SHARDS = list(SLOW) + ['rest']
 

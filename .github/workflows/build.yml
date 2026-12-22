@@ -372,7 +372,7 @@ jobs:
       matrix:
         # only the shards that hold an affected module (select); every shard when select narrowed nothing or did
         # not run (a push). The list after || is every shard of tools/ci/modules-shard.py; a test keeps them equal.
-        shard: ${{ fromJSON(needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "rest"]') }}
+        shard: ${{ fromJSON(needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "learning-mebn", "rest"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -511,7 +511,7 @@ jobs:
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository) &&
-      contains(fromJSON(needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "rest"]'), 'markov-sbn')
+      contains(fromJSON(needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "learning-mebn", "rest"]'), 'markov-sbn')
     runs-on: [self-hosted, macOS, unbbayes-mac]
     continue-on-error: true
     timeout-minutes: 60
