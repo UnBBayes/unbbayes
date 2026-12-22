@@ -47,6 +47,8 @@ deploys the docs from that tag. The Docs workflow refuses a `docs-v*` tag whose 
 branch. The tag needs the `docs-v*` pattern in the `github-pages` environment and in the "release tags" ruleset.
 `--latest=false` keeps the core's release as the repository's latest.
 
+**Release kit (#2439):** every non-desktop publish says `--latest=false` (`python3 tools/release/check_latest.py --flags` fails a workflow that doesn't, in the `checks` job). Before and after every publish, run `python3 tools/release/check_latest.py --latest`: it fails, and the kit stays open, unless GitHub's latest release is the newest `v4.*` desktop tag. If it fails, reset it with `gh release edit v<core> --latest`.
+
 ## Release checklist line
 
 Every component's release checklist gets one more check after publishing:
