@@ -594,6 +594,93 @@ class ShippedNotesTest(unittest.TestCase):
         self.assertEqual(0, sv.main(args))
 
 
+class FrozenPullRequestTest(unittest.TestCase):
+    """``--check-frozen-pr`` (#2444): a change may not edit a section frozen at a tag or on a cut release branch."""
+
+    RELEASED = ("UNBBAYES PLUGIN - SBN VERSION 0.1.4\n----\nBUG LIST\n1\t10\t\tA fix.\n\n"
+                "UNBBAYES PLUGIN - SBN VERSION 0.1.3\n----\nBUG LIST\n1\t9\t\tAn older fix.\n")
+    NEW = "UNBBAYES PLUGIN - SBN VERSION 0.2.0\n----\nFEATURE LIST\n1\t12\t\tNew.\n\n"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.git("init", "-q", "-b", "main")
+        folder = self.root / "modules" / "unbbayes.prs.sbn"
+        folder.mkdir(parents=True)
+        (folder / "pom.xml").write_text(
+            "<project><artifactId>unbbayes.prs.sbn</artifactId><version>0.1.4-SNAPSHOT</version></project>\n")
+        self.notes = folder / "RELEASE.txt"
+        self.notes.write_text(self.RELEASED)
+        self.commit("release")
+        self.git("tag", "v4.49.0")
+        self.git("tag", "web-v1.0.0")  # a tag of a product with no module ZIP: freezes nothing
+        self.assets = {"v4.49.0": None, "web-v1.0.0": ["SHA256SUMS", "unbbayes-web-1.0.0-compose.zip"]}
+        self.base = "HEAD"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def git(self, *args):
+        sv.subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", message)
+
+    def problems(self, notes, target=None):
+        """Edit the notes after the base commit, then run the check the way CI does."""
+        self.notes.write_text(notes)
+        refs, errors = sv.frozen_refs(self.root, "v4.49.0", skip_branch=target,
+                                      assets=lambda root, tag, repo: self.assets.get(tag))
+        self.assertEqual([], errors)
+        return sv.frozen_pr_problems(self.root, self.base, refs)
+
+    def test_editing_a_frozen_section_fails_and_names_the_tag(self):
+        found = self.problems(self.RELEASED.replace("A fix.", "A fix.\n2\t11\t\tLate."))
+        self.assertEqual(1, len(found))
+        self.assertIn("0.1.4 section, released in v4.49.0", found[0])
+        self.assertIn("raise the module's version", found[0])
+
+    def test_only_adding_a_new_section_passes(self):
+        self.assertEqual([], self.problems(self.NEW + self.RELEASED))
+
+    def test_an_edit_already_on_main_is_not_this_prs_fault(self):
+        # main already differs from the tag (the edit merged earlier): a PR that does not touch it passes
+        self.notes.write_text(self.RELEASED.replace("A fix.", "A fix, reworded."))
+        self.commit("earlier edit")
+        self.assertEqual([], self.problems(self.RELEASED.replace("A fix.", "A fix, reworded.") + "\n"))
+
+    def test_a_cut_untagged_release_branch_freezes_its_sections(self):
+        self.git("branch", "release/4.50")
+        branch_notes = self.NEW + self.RELEASED
+        self.git("checkout", "-q", "release/4.50")
+        self.notes.write_text(branch_notes)
+        self.commit("0.2.0 notes")
+        self.git("checkout", "-q", "main")
+        # main has no 0.2.0 section yet; a PR into main that writes one differently from the branch fails
+        found = self.problems(self.NEW.replace("New.", "New, differently.") + self.RELEASED)
+        self.assertEqual(1, len(found), found)
+        self.assertIn("cut release branch release/4.50", found[0])
+
+    def test_the_branch_a_pr_targets_is_skipped(self):
+        self.git("branch", "release/4.50")
+        self.assertEqual([], self.problems(self.NEW + self.RELEASED, target="release/4.50"))
+
+    def test_a_product_tag_freezes_only_what_it_shipped(self):
+        self.git("tag", "plugins-v4.49.0-p1")
+        self.assets["plugins-v4.49.0-p1"] = ["unbbayes.prs.mln-1.0.6-dist.zip"]  # sbn not shipped: free
+        found = self.problems(self.RELEASED.replace("A fix.", "A fix, reworded."))
+        # only the core tag freezes it: the product tag, which did not ship sbn, is not named
+        self.assertEqual(1, len(found), found)
+        self.assertIn("released in v4.49.0", found[0])
+
+    def test_an_unreadable_release_is_an_error_not_a_pass(self):
+        self.git("tag", "plugins-v4.49.0-p1")
+        refs, errors = sv.frozen_refs(self.root, "v4.49.0", assets=lambda root, tag, repo: self.assets.get(tag))
+        self.assertEqual(1, len(errors))
+        self.assertIn("plugins-v4.49.0-p1", errors[0])
+
+
 if __name__ == "__main__":
     unittest.main()
 
