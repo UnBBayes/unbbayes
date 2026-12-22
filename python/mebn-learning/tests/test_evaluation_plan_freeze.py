@@ -37,6 +37,7 @@ VERSIONS = {
     "1.2": "c4d113f117bc714c4354cf6957ba05e5d05ff140b10f250bf13da4886efbb547",
     "1.3": "4dce8eb782d98923311adc39cd61decc31fc1eab669f4113717600d0b8c8853c",
     "1.4": "0e5c641f34653b3d72036bfcaeb33e2ddbf572d04af567e55bbee2d41baed421",
+    "1.5": "c0cff724abdb3093e2c3e4dc8dd24987af36b7a20e7cd9f1b88cf81d3eb4926a",
 }
 
 #: The commit on ``main`` that holds the text of each version: the merge of the pull request that made it.
