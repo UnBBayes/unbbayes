@@ -3,7 +3,8 @@
 This is the second part of the web editor's tutorials. [Your first network](web.md) builds a network, and
 [Ask more of your network](web-evidence.md) asks it more. Here you use an influence diagram, organise a network with
 folders, colours and an explanation, copy and paste nodes, bring files in and out, open a large network, watch a second
-tab follow your edits, and drive a server from an AI assistant. It takes about twenty minutes.
+tab follow your edits, drive a server from an AI assistant, and open a network with continuous nodes. It takes about
+twenty minutes.
 
 *Em português: [Monte, organize e compartilhe no navegador](../pt/tutorial-web-construir.md).*
 
@@ -88,7 +89,7 @@ A server can serve AI assistants over MCP (the Model Context Protocol), at `/mcp
 Start the server with one, and give the assistant the same token as a bearer token:
 
 ```bash
-UNBBAYES_WEB_MCP_TOKEN=choose-a-long-random-string java -jar unbbayes-web-1.0.0.jar
+UNBBAYES_WEB_MCP_TOKEN=choose-a-long-random-string java -jar unbbayes-web-1.1.0.jar
 ```
 
 The web server offers 31 tools (the same actions as the editor: building a network, evidence, `query`,
@@ -113,7 +114,7 @@ client create or delete ten a minute, caps a file at a few megabytes and refuses
 tree is too large. You change any limit when you start the server. As a test, start it with room for one network only:
 
 ```bash
-java -jar unbbayes-web-1.0.0.jar --unbbayes.web.limits.networks=1
+java -jar unbbayes-web-1.1.0.jar --unbbayes.web.limits.networks=1
 ```
 
 Create two networks (**New network** twice). The second is refused, and the start page shows the server's message under the buttons:
@@ -124,7 +125,23 @@ refuses to listen on a public address unless you say `--unbbayes.web.allow-remot
 The operator's table of every limit,
 with its default, is in [Safety limits of the web server](../developer/web-limits.md).
 
+## 9. A network with continuous nodes
+
+Networks with continuous nodes (a mean and a variance instead of states) open in the web editor, read-only.
+
+1. Download [CN.xml](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/examples/bn/xml-bif/CN.xml), a network
+   with three continuous nodes (C0, C1, C2) and one with states (C3), and open it with **Open a file…** on the start page.
+2. Continuous nodes are drawn as rounded cards without belief bars. Click the title of **C2**: the inspector says
+   *Continuous node*, and under **Distribution** it shows C2 as *k1 \* C0 + k2 \* C1 + N(mean, variance)*, with the
+   mean, the variance and the multipliers for each state of C3. A note says the node is continuous and that the
+   web editor shows it but cannot change it yet.
+
+![C2 in the inspector: a continuous node, its distribution, and the read-only note](../assets/tutorials/web-build/9-continuous.png)
+
+To change a continuous node, or to compute beliefs for such a network, open the file in the desktop program.
+
 ## What next
 
+- [Script your network with the REST API](web-rest-api.md) does from a script what these tutorials do by hand.
 - The [user guide](../user-guide/web-editor.md) describes every part of the editor.
 - [Make a decision with an influence diagram](influence-diagrams.md) explains the diagrams of step 1 in the desktop program.
