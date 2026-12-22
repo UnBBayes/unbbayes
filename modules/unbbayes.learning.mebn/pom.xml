@@ -107,6 +107,7 @@
 				<configuration>
 					<systemPropertyVariables>
 						<protege.dir>${project.build.directory}</protege.dir>
+						<unbbayes.user.plugins>${project.build.directory}/test-user-plugins</unbbayes.user.plugins>
 						<java.awt.headless>true</java.awt.headless>
 					</systemPropertyVariables>
 				</configuration>

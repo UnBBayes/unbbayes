@@ -1,5 +1,6 @@
 package unbbayes.learning.score;
 
+import unbbayes.learning.PublicApi;
 import org.apache.commons.math3.special.Gamma;
 
 /**
@@ -10,10 +11,13 @@ import org.apache.commons.math3.special.Gamma;
  * sum_j [ lnGamma(alpha_ij) - lnGamma(alpha_ij + N_ij) + sum_k (lnGamma(alpha_ijk + N_ijk) - lnGamma(alpha_ijk)) ]
  * </pre>
  * with {@code alpha_ij = sum_k alpha_ijk}. Subclasses choose the pseudo-count (issue #829).
+ * <p>
+ * Public API of the Learning module (issue #1720, {@link unbbayes.learning.PublicApi}).
  *
  * @see BDeuScore
  * @see K2Score
  */
+@PublicApi
 public abstract class BayesianDirichletScore implements LocalScore {
 
 	/**
