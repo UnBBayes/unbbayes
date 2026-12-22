@@ -277,19 +277,222 @@ def test_to_many_share_counts_the_learned_parents():
 # ----------------------------------------------------------------------------------------------
 
 
+COMMIT = "a" * 40
+
+
+def _freeze(tmp_path, **override) -> object:
+    """A valid run freeze for rel-f1 (root drivers, split by time on dob, seed 7) at COMMIT, with ``override`` applied."""
+    freeze = {
+        "format": h5.FREEZE_FORMAT,
+        "harness_commit": COMMIT,
+        "databases": {"rel-f1": {"root": "drivers", "time_column": "dob", "seed": 7}},
+    }
+    freeze.update(override)
+    path = tmp_path / "freeze.json"
+    path.write_text(json.dumps(freeze))
+    return path
+
+
+def _check(path, name="rel-f1", root="drivers", time_column="dob", seed=7, commit=COMMIT):
+    return h5.check_run_freeze(name, path, root, time_column, seed, commit=commit)
+
+
+def test_a_correct_freeze_passes(tmp_path):
+    """#2514: the freeze names the database with the run's root, time column and seed, at the checked-out commit."""
+    assert _check(_freeze(tmp_path)) == {"root": "drivers", "time_column": "dob", "seed": 7}
+    assert (
+        h5.check_run_freeze("rel-f1", _freeze(tmp_path), commit=COMMIT)["seed"] == 7
+    )  # settings not given: not checked
+    assert h5.check_run_freeze("generated", None) is None  # not an H5 database: no freeze needed
+
+
 @pytest.mark.parametrize("name", h5.H5_DATABASES)
-def test_an_h5_database_is_refused_without_the_run_freeze(name, tmp_path):
-    with pytest.raises(ValueError, match="run freeze"):
+def test_an_h5_database_is_refused_without_a_freeze_file(name, tmp_path):
+    with pytest.raises(ValueError, match="run freeze file"):
         h5.check_run_freeze(name, None)
-    with pytest.raises(ValueError, match="run freeze"):
-        h5.check_run_freeze(name, tmp_path / "missing.json")
-    freeze = tmp_path / "freeze.json"
-    freeze.write_text("{}")
-    h5.check_run_freeze(name, freeze)  # accepted once the file exists
-    h5.check_run_freeze("generated", None)
+    with pytest.raises(ValueError, match="missing"):
+        h5.check_run_freeze(name, tmp_path / "missing.json", commit=COMMIT)
     db = RawDatabase(name, {"T": RawTable("T", ["id"], {"id": ["1"]}, ["id"])}, [])
     with pytest.raises(ValueError, match="run freeze"):
         h5.run_database(db, "T")
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        ("", "empty"),
+        ("  \n", "empty"),
+        ("{}", "exactly the keys"),
+        ("not json", "not JSON"),
+        ("[]", "exactly the keys"),
+    ],
+)
+def test_an_empty_or_malformed_freeze_is_refused(tmp_path, content, message):
+    path = tmp_path / "freeze.json"
+    path.write_text(content)
+    with pytest.raises(ValueError, match=message):
+        _check(path)
+
+
+@pytest.mark.parametrize(
+    ("override", "message"),
+    [
+        ({"format": "mebn-learning-h5-freeze/0"}, "format"),
+        ({"harness_commit": "abc"}, "40 lower-case hex"),
+        ({"databases": {}}, "at least one database"),
+        ({"databases": {"rel-f1": {"root": "drivers", "seed": 7}}}, "exactly the keys"),
+        (
+            {"databases": {"rel-f1": {"root": "drivers", "time_column": "dob", "seed": 7, "folds": 5}}},
+            "exactly the keys",
+        ),
+        ({"databases": {"rel-f1": {"root": "", "time_column": None, "seed": 7}}}, "root must be"),
+        ({"databases": {"rel-f1": {"root": "drivers", "time_column": "", "seed": 7}}}, "time_column must be"),
+        ({"databases": {"rel-f1": {"root": "drivers", "time_column": None, "seed": "7"}}}, "seed must be an integer"),
+        ({"databases": {"rel-f1": {"root": "drivers", "time_column": None, "seed": True}}}, "seed must be an integer"),
+        ({"extra": 1}, "exactly the keys"),
+    ],
+)
+def test_a_freeze_outside_the_format_is_refused(tmp_path, override, message):
+    with pytest.raises(ValueError, match=message):
+        _check(_freeze(tmp_path, **override))
+
+
+def test_a_freeze_for_another_database_is_refused(tmp_path):
+    path = _freeze(tmp_path)
+    with pytest.raises(ValueError, match="does not name rel-stack"):
+        _check(path, name="rel-stack")
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"root": "results"}, "root 'results' is not the frozen 'drivers'"),
+        ({"time_column": None}, "time_column None is not the frozen 'dob'"),
+        ({"time_column": "date"}, "time_column 'date' is not the frozen 'dob'"),
+        ({"seed": 8}, "seed 8 is not the frozen 7"),
+    ],
+)
+def test_a_run_whose_settings_differ_from_the_freeze_is_refused(tmp_path, change, message):
+    with pytest.raises(ValueError, match=message):
+        _check(_freeze(tmp_path), **change)
+
+
+def test_a_freeze_at_another_commit_is_refused(tmp_path, monkeypatch):
+    path = _freeze(tmp_path)
+    with pytest.raises(ValueError, match="check out the frozen commit"):
+        _check(path, commit="b" * 40)
+    # without an explicit commit the git rule decides (tested on a real repository below); its refusal is a ValueError
+
+    def refuse(harness, freeze):
+        raise RuntimeError(f"the checked-out commit {'c' * 40} does not descend from the harness commit {harness}")
+
+    monkeypatch.setattr(h5, "verify_harness_commit", refuse)
+    with pytest.raises(ValueError, match="cannot check the harness commit: the checked-out commit"):
+        h5.check_run_freeze("rel-f1", path, "drivers", "dob", 7)
+    monkeypatch.setattr(h5, "verify_harness_commit", lambda harness, freeze: harness)
+    assert h5.check_run_freeze("rel-f1", path, "drivers", "dob", 7)["root"] == "drivers"
+
+
+# --- the git rule (review of #2515): a freeze committed after the harness commit, in a throwaway repository
+
+
+def _git(repo, *args):
+    import subprocess
+
+    out = subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return out.stdout.strip()
+
+
+@pytest.fixture
+def repo(tmp_path):
+    """A repository with a package folder ``pkg`` (code.py) and an unrelated folder ``other``; returns (repo, harness)."""
+    r = tmp_path / "repo"
+    (r / "pkg" / "data").mkdir(parents=True)
+    (r / "other").mkdir()
+    (r / "pkg" / "code.py").write_text("x = 1\n")
+    (r / "other" / "a.txt").write_text("a\n")
+    _git(r, "init", "-q", "-b", "main")
+    _git(r, "add", "-A")
+    _git(r, "commit", "-q", "-m", "harness")
+    return r, _git(r, "rev-parse", "HEAD")
+
+
+def _commit_freeze(r, harness, also=None):
+    f = r / "pkg" / "data" / "run-freeze.json"
+    f.write_text(json.dumps({"harness_commit": harness}))
+    if also:
+        (r / also).write_text("changed\n")
+    _git(r, "add", "-A")
+    _git(r, "commit", "-q", "-m", "run freeze")
+    return f
+
+
+def test_a_freeze_committed_after_the_harness_commit_passes(repo):
+    r, harness = repo
+    f = _commit_freeze(r, harness)
+    assert h5.verify_harness_commit(harness, f, r / "pkg") == _git(r, "rev-parse", "HEAD")
+    assert h5.verify_harness_commit(harness, f, r / "pkg") == _git(r, "rev-parse", "HEAD")  # HEAD is harness + freeze
+
+
+def test_a_freeze_whose_commit_also_changes_the_package_is_refused(repo):
+    r, harness = repo
+    f = _commit_freeze(r, harness, also="pkg/code.py")
+    with pytest.raises(RuntimeError, match="the repository changed since the harness commit .*pkg/code.py"):
+        h5.verify_harness_commit(harness, f, r / "pkg")
+
+
+def test_a_change_anywhere_else_in_the_repository_is_refused(repo):
+    """The Uber TL's rule: the diff from the harness commit lists only the freeze file, in the whole repository."""
+    r, harness = repo
+    f = _commit_freeze(r, harness)
+    (r / "other" / "a.txt").write_text("b\n")
+    _git(r, "commit", "-q", "-am", "elsewhere")
+    with pytest.raises(RuntimeError, match="the repository changed since the harness commit .*other/a.txt"):
+        h5.verify_harness_commit(harness, f, r / "pkg")
+
+
+def test_a_head_that_does_not_descend_from_the_harness_commit_is_refused(repo):
+    r, _ = repo
+    _git(r, "checkout", "-q", "-b", "side")
+    (r / "pkg" / "code.py").write_text("x = 2\n")
+    _git(r, "commit", "-q", "-am", "side")
+    side = _git(r, "rev-parse", "HEAD")
+    _git(r, "checkout", "-q", "main")
+    f = _commit_freeze(r, side)
+    with pytest.raises(RuntimeError, match="does not descend from the harness commit"):
+        h5.verify_harness_commit(side, f, r / "pkg")
+
+
+def test_an_untracked_outside_or_uncommitted_freeze_is_refused(repo, tmp_path):
+    r, harness = repo
+    f = r / "pkg" / "data" / "run-freeze.json"
+    f.write_text("{}")  # untracked: the tree is dirty
+    with pytest.raises(RuntimeError, match="working tree has changes"):
+        h5.verify_harness_commit(harness, f, r / "pkg")
+    f.unlink()
+    outside = tmp_path / "freeze.json"
+    outside.write_text("{}")
+    with pytest.raises(RuntimeError, match="outside the repository"):
+        h5.verify_harness_commit(harness, outside, r / "pkg")
+    with pytest.raises(RuntimeError, match="is not committed"):
+        h5.verify_harness_commit(harness, f, r / "pkg")  # inside, clean tree, but never committed (it does not exist)
+    _commit_freeze(r, harness)
+    (r / "pkg" / "code.py").write_text("x = 3\n")  # an uncommitted change to the code
+    with pytest.raises(RuntimeError, match="working tree has changes"):
+        h5.verify_harness_commit(harness, f, r / "pkg")
+
+
+def test_run_database_checks_the_freeze_with_its_own_settings(tmp_path, monkeypatch):
+    """The settings the harness runs with are the ones checked: a seed other than the frozen one is refused."""
+    monkeypatch.setattr(h5, "verify_harness_commit", lambda harness, freeze: harness)
+    db = RawDatabase("rel-f1", {"drivers": RawTable("drivers", ["id"], {"id": ["1"]}, ["id"])}, [])
+    with pytest.raises(ValueError, match="seed 0 is not the frozen 7"):
+        h5.run_database(db, "drivers", seed=0, time_column="dob", run_freeze=_freeze(tmp_path))
 
 
 def test_cli_runs_on_a_generated_database(tmp_path, capsys):
