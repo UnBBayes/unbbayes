@@ -12,8 +12,10 @@ Two experiments (see README.md in this folder and docs/design/mcp-server.md):
            UnBBayes learns from data sampled from the true network (data); the LLM's network is
            refitted to the data (hybrid). Scored on structure (SHD) and on posterior error.
 
-Standard library only. Ground truth, sampling, learning and scoring go through EvalKit.java
-(UnBBayes); model networks are built through the real MCP server jar over stdio.
+Standard library only. Ground truth, sampling and scoring go through EvalKit.java (UnBBayes);
+model networks are built through the real MCP server jar over stdio, and every network learned or
+refitted from data goes through the server's learning tools, load_data, learn_network and fit_cpts
+(#1092), with the Learning plug-in's jar on the server's class path.
 
   python3 mcp/eval/run_eval.py compute --models ollama:qwen3:8b,claude:sonnet
   python3 mcp/eval/run_eval.py build   --models ollama:gpt-oss:20b,claude:sonnet
@@ -43,10 +45,27 @@ WORK = os.path.join(HERE, "work")          # generated networks, data, scratch (
 NETS = os.path.join(WORK, "nets")          # the MCP server's --root
 RESULTS = os.path.join(HERE, "results")
 JAR = os.path.join(REPO, "mcp", "target", "unbbayes-mcp.jar")
-LEARNING_JAR = os.environ.get("UNBBAYES_LEARNING_JAR", os.path.expanduser(
-    "~/.m2/repository/br/unb/cic/unbbayes.learning/1.4.10/unbbayes.learning-1.4.10.jar"))
+
+
+def default_learning_jar():
+    """The Learning plug-in's jar: the one built in this checkout, else the last one installed.
+
+    The learning tools (load_data, learn_network, fit_cpts) need a Learning jar that provides
+    unbbayes.actions.DataLearner (Learning 1.15.0 on), so a jar built from this checkout
+    (mvn package in modules/unbbayes.learning) comes first; UNBBAYES_LEARNING_JAR overrides both.
+    """
+    import glob
+    built = sorted(glob.glob(os.path.join(REPO, "modules", "unbbayes.learning", "target", "unbbayes.learning-*.jar")))
+    built = [j for j in built if not j.endswith(("-sources.jar", "-javadoc.jar", "-tests.jar"))]
+    if built:
+        return built[-1]
+    return os.path.expanduser("~/.m2/repository/br/unb/cic/unbbayes.learning/1.4.10/unbbayes.learning-1.4.10.jar")
+
+
+LEARNING_JAR = os.environ.get("UNBBAYES_LEARNING_JAR") or default_learning_jar()
 CLASSPATH = os.path.join(REPO, "mcp", "target", "lib", "*") + os.pathsep + LEARNING_JAR
 OLLAMA = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
+HYBRID_PRIOR_WEIGHT = 10  # hybrid-fit: the model's tables count as this many cases per row (fit_cpts prior_weight)
 TOLERANCE = 0.01  # an answer is "correct" when every state is within this of UnBBayes's value
 
 
@@ -67,11 +86,24 @@ def kit(*args):
     return json.loads(out.stdout.strip().splitlines()[-1])
 
 
+def server_command(root, learning=False):
+    """The command line that starts the MCP server over stdio with root as its allowed folder.
+
+    With learning, the Learning plug-in's jar joins the class path, so the server finds its
+    DataLearner and offers load_data, learn_network and fit_cpts (#1088, #1092); -jar would ignore
+    any -cp, so the main class is named instead.
+    """
+    if learning:
+        return ["java", "-Djava.awt.headless=true", "-cp", JAR + os.pathsep + LEARNING_JAR,
+                "unbbayes.mcp.McpMain", "--root", root]
+    return ["java", "-Djava.awt.headless=true", "-jar", JAR, "--root", root]
+
+
 class Mcp:
     """A minimal MCP client for the UnBBayes server over stdio."""
 
-    def __init__(self, root=NETS):
-        self.proc = subprocess.Popen(["java", "-Djava.awt.headless=true", "-jar", JAR, "--root", root],
+    def __init__(self, root=NETS, learning=False):
+        self.proc = subprocess.Popen(server_command(root, learning),
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                      text=True, env=java_env())
         self.next_id = 1
@@ -162,6 +194,99 @@ def configurations(state_lists):
     for states in state_lists:
         ret = [c + (s,) for c in ret for s in states]
     return ret
+
+
+class Learner:
+    """Learns and refits networks through the MCP server's learning tools (#1092).
+
+    One server process with the Learning plug-in on its class path and WORK as its allowed folder,
+    so it reaches both the networks (WORK/nets) and the sampled data (WORK/*.tsv). Every arm that
+    uses data goes through here, the true-structure ceiling included, so they share one parameter
+    estimator: fit_cpts.
+
+    - fit(): open a network, load the data, fit_cpts with the current tables as a prior worth
+      prior_weight cases per row (0: the data alone, with fit_cpts' one-case smoothing), save.
+    - learn(): learn_network finds the arcs; the tables are then fitted with fit_cpts on a copy
+      of those arcs that has the true network's states. learn_network's own network knows only the
+      states that occur in the data, and a state that 100 rows never show would make every query
+      about it unanswerable, which is a fault of the sample, not of the learner.
+    """
+
+    def __init__(self):
+        self.mcp = Mcp(WORK, learning=True)
+
+    def close(self):
+        self.mcp.close()
+
+    @staticmethod
+    def rel(path):
+        """A path as the server takes it: relative to its root, WORK."""
+        return os.path.relpath(os.path.abspath(path), WORK)
+
+    def _ok(self, tool, args):
+        r = self.mcp.call(tool, args)
+        if not r["ok"]:
+            raise RuntimeError("%s %s: %s" % (tool, json.dumps(args)[:200], r["error"]))
+        return r["data"]
+
+    def load(self, data):
+        """Loads a data file into the network open now (the server keeps data per network)."""
+        return self._ok("load_data", {"path": self.rel(data)})
+
+    @staticmethod
+    def varied_columns(data):
+        """Returns (a data file without the columns that hold one value, those columns' names).
+
+        The data file itself when every column varies; else a copy next to it, "-varied" added to
+        its name. Files are tab-separated with a header row, as EvalKit's sample writes them.
+        """
+        with open(data) as f:
+            rows = [line.rstrip("\n").split("\t") for line in f if line.strip()]
+        header, body = rows[0], rows[1:]
+        keep = [i for i in range(len(header)) if len({r[i] for r in body}) > 1]
+        constant = [header[i] for i in range(len(header)) if i not in keep]
+        if not constant:
+            return data, []
+        out = os.path.splitext(data)[0] + "-varied.tsv"
+        with open(out, "w") as f:
+            for r in rows:
+                f.write("\t".join(r[i] for i in keep) + "\n")
+        return out, constant
+
+    def fit(self, net_path, data, out, prior_weight):
+        """Refits every table of net_path to data and saves the result to out."""
+        self._ok("open_network", {"path": self.rel(net_path)})
+        self.load(data)
+        self._ok("fit_cpts", {"prior_weight": prior_weight})
+        self._ok("save_network", {"path": self.rel(out)})
+        return out
+
+    def learn(self, data, states_net, out, algorithm="K2", order=None):
+        """Learns a structure from data with learn_network, then its tables with fit_cpts.
+
+        states_net gives each variable's full list of states (the true network's). Returns the
+        learned arcs as [from, to] pairs.
+
+        A column with one value in the sample (Alarm's Anaphylaxis in 100 rows) is left out of the
+        search, which learn_network refuses ("a variable needs at least two" states): a constant
+        column shows no dependency, so any search would leave it without arcs. It stays in the
+        network as an unconnected node, and fit_cpts fits its table from the full data.
+        """
+        searched, constant = self.varied_columns(data)
+        self._ok("new_network", {"name": "learning"})
+        self.load(searched)
+        args = {"algorithm": algorithm}
+        if order:
+            args["order"] = [v for v in order if v not in constant]
+        arcs = self._ok("learn_network", args)["arcs"]
+        parents = {}
+        for frm, to in arcs:
+            parents.setdefault(to, []).append(frm)
+        nodes = [{"name": n["name"], "states": n["states"], "parents": parents.get(n["name"], []), "cpt": []}
+                 for n in kit("describe", states_net)["nodes"]]
+        build_network(self.mcp, "learned", nodes, self.rel(out))  # uniform tables: "issues" expected
+        self.fit(out, data, out, 0)
+        return arcs
 
 
 # ---------------------------------------------------------------- LLM back ends
@@ -716,18 +841,12 @@ BNLEARN_URL = "https://www.bnlearn.com/bnrepository/%s/%s.net.gz"
 BNLEARN_SHA256 = {"child": "7baa8ffe6a52154ce4a3e5dbdbdc1202daba1079f2117d2fb536381d3c5e8fa3",
                   "insurance": "c9e3bb9b0a144e784cf6f35b56e2703361b2beedac2b260ec86840c8ded0e651"}
 
-# state names renamed in the downloaded copy: the MCP tools take letters, digits and _ only, and the
-# Learning plug-in's data reader splits a value that starts with a digit ("5to12" -> 5, "to12")
-STATE_RENAMES = {"<5": "below5", "5-12": "from5to12", "12+": "over12", "<7.5": "below7_5", ">=7.5": "over7_5",
-                 "Asy/Patch": "Asy_Patch", "Asy/Patchy": "Asy_Patchy", "Transp.": "Transposed",
-                 "0-3_days": "days0to3", "4-10_days": "days4to10", "11-30_days": "days11to30"}
-
 CHILD_DESCRIPTIONS = {
     "BirthAsphyxia": "lack of oxygen to the baby during birth",
     "HypDistrib": "whether low blood oxygen is equal or unequal between the upper and lower body",
     "HypoxiaInO2": "low blood oxygen while the baby breathes added oxygen",
     "CO2": "carbon dioxide level in the blood",
-    "ChestXray": "what the chest X-ray shows (Grd_Glass = ground glass, Asy_Patch = asymmetric or patchy)",
+    "ChestXray": "what the chest X-ray shows (Grd_Glass = ground glass, Asy/Patch = asymmetric or patchy)",
     "Grunting": "the baby grunts while breathing",
     "LVHreport": "the echocardiogram report says left ventricular hypertrophy",
     "LowerBodyO2": "oxygen saturation measured in the lower body (kPa)",
@@ -806,22 +925,31 @@ INCIDENT_NETWORK = [
 
 
 def fetch_bnlearn(name):
-    """Downloads a bnlearn network (Hugin .net) once and renames states the MCP tools reject."""
+    """Downloads a bnlearn network (Hugin .net) once, byte for byte as published.
+
+    The state names are kept as they are ("<5", "5-12", "Asy/Patch", "0-3_days"): the MCP tools
+    and the learning tools' data reader take them (#1089, #1092), so the copy no longer needs the
+    renaming it had for #742. A cached copy is checked against the pinned SHA-256 too: one made
+    before #1092 has renamed states, and so do the data and queries made from it, so it stops the
+    run with a message to delete work/ rather than mixing the two spellings.
+    """
     import gzip
     import hashlib
     path = os.path.join(NETS, "true-%s.net" % name)
     if os.path.exists(path):
+        with open(path, "rb") as f:
+            digest = hashlib.sha256(f.read()).hexdigest()
+        if digest != BNLEARN_SHA256[name]:
+            raise RuntimeError("%s is not bnlearn's file as published (a copy with renamed states, from before "
+                               "#1092?): delete %s and run again" % (path, WORK))
         return path
     with urllib.request.urlopen(BNLEARN_URL % (name, name), timeout=60) as resp:
         raw = gzip.decompress(resp.read())
     digest = hashlib.sha256(raw).hexdigest()
     if digest != BNLEARN_SHA256[name]:
         raise RuntimeError("%s.net from bnlearn has SHA-256 %s, expected %s" % (name, digest, BNLEARN_SHA256[name]))
-    text = raw.decode("utf-8")
-    for old, new in STATE_RENAMES.items():
-        text = text.replace('"%s"' % old, '"%s"' % new)
-    with open(path, "w") as f:
-        f.write(text)
+    with open(path, "wb") as f:
+        f.write(raw)
     return path
 
 
@@ -982,15 +1110,6 @@ def topological_names(net_path):
     return order
 
 
-def reorder_columns(src, dst, order):
-    with open(src) as f:
-        rows = [line.rstrip("\n").split("\t") for line in f if line.strip()]
-    idx = [rows[0].index(c) for c in order]
-    with open(dst, "w") as f:
-        for r in rows:
-            f.write("\t".join(r[i] for i in idx) + "\n")
-
-
 def file_tag(model, rep=1):
     return re.sub(r"\W", "_", model) + ("" if rep == 1 else "_r%d" % rep)
 
@@ -1023,20 +1142,23 @@ def run_build_llm(model, name, task, rep=1):
     out.append({"arm": "knowledge", "parsed": True, "issues": len(issues), "issue_samples": issues[:5],
                 "arcs": spec_arcs(nodes), **summarize_errors(query_errors(llm_path, task["queries"])), "structure": structure, **usage})
 
-    # hybrids: the model's network as a prior refitted to data; the model's order for K2
+    # hybrids, through the learning tools (#1092): the model's network as a prior refitted to data
+    # (fit_cpts, prior weight 10), and the model's order for K2 (learn_network's order argument)
     order = topological_names(llm_path)
-    for size, data in task["data"].items():
-        fitted = os.path.join(WORK, "hybrid-%s-%s-%s.net" % (tag, name, size))
-        kit("fit", llm_path, data, fitted, 10)
-        out.append({"arm": "hybrid-fit", "n": int(size), **summarize_errors(query_errors(fitted, task["queries"])),
-                    "structure": structure})
-        ordered = os.path.join(WORK, "order-%s-%s-%s.tsv" % (tag, name, size))
-        reorder_columns(data, ordered, order)
-        learned = os.path.join(WORK, "hybrid-k2-%s-%s-%s.net" % (tag, name, size))
-        kit("learn", ordered, task["file"], learned)
-        out.append({"arm": "hybrid-k2-order", "n": int(size),
-                    **summarize_errors(query_errors(learned, task["queries"])),
-                    "structure": kit("compare", task["file"], learned)})
+    learner = Learner()
+    try:
+        for size, data in task["data"].items():
+            fitted = learner.fit(llm_path, data, os.path.join(WORK, "hybrid-%s-%s-%s.net" % (tag, name, size)),
+                                 HYBRID_PRIOR_WEIGHT)
+            out.append({"arm": "hybrid-fit", "n": int(size),
+                        **summarize_errors(query_errors(fitted, task["queries"])), "structure": structure})
+            learned = os.path.join(WORK, "hybrid-k2-%s-%s-%s.net" % (tag, name, size))
+            learner.learn(data, task["file"], learned, "K2", order)
+            out.append({"arm": "hybrid-k2-order", "n": int(size),
+                        **summarize_errors(query_errors(learned, task["queries"])),
+                        "structure": kit("compare", task["file"], learned)})
+    finally:
+        learner.close()
     return out
 
 
@@ -1044,28 +1166,31 @@ def run_build_data(name, task, seeds=(1, 2, 3)):
     """The data-only arm: K2 in a random column order (no domain knowledge), then parameters."""
     out = []
     names = [n["name"] for n in task["desc"]["nodes"]]
-    for size, data in task["data"].items():
-        for seed in seeds:
-            order = names[:]
-            random.Random(seed).shuffle(order)
-            shuffled = os.path.join(WORK, "shuffled-%s-%s-%d.tsv" % (name, size, seed))
-            reorder_columns(data, shuffled, order)
-            learned = os.path.join(WORK, "data-%s-%s-%d.net" % (name, size, seed))
-            kit("learn", shuffled, task["file"], learned)
-            out.append({"arm": "data-k2-random-order", "n": int(size), "seed": seed,
+    learner = Learner()  # the learning tools, as for the hybrids (#1092)
+    try:
+        for size, data in task["data"].items():
+            for seed in seeds:
+                order = names[:]
+                random.Random(seed).shuffle(order)
+                learned = os.path.join(WORK, "data-%s-%s-%d.net" % (name, size, seed))
+                learner.learn(data, task["file"], learned, "K2", order)
+                out.append({"arm": "data-k2-random-order", "n": int(size), "seed": seed,
+                            **summarize_errors(query_errors(learned, task["queries"])),
+                            "structure": kit("compare", task["file"], learned)})
+            # hill climbing needs no order (#377): one run per size; learn_network scores every search
+            # with BIC, so the arm is no longer the BDeu one of #742's results
+            learned = os.path.join(WORK, "data-hc-%s-%s.net" % (name, size))
+            learner.learn(data, task["file"], learned, "HillClimbing")
+            out.append({"arm": "data-hill-climbing-bic", "n": int(size),
                         **summarize_errors(query_errors(learned, task["queries"])),
                         "structure": kit("compare", task["file"], learned)})
-        # hill climbing with BDeu needs no order (#377): one run per size
-        learned = os.path.join(WORK, "data-hc-%s-%s.net" % (name, size))
-        kit("learn", data, task["file"], learned, "HC")
-        out.append({"arm": "data-hill-climbing-bdeu", "n": int(size),
-                    **summarize_errors(query_errors(learned, task["queries"])),
-                    "structure": kit("compare", task["file"], learned)})
-        # the oracle: the true structure, CPTs from data (the best any structure can do with this data)
-        oracle = os.path.join(WORK, "oracle-%s-%s.net" % (name, size))
-        kit("fit", task["file"], data, oracle, 0)
-        out.append({"arm": "true-structure-fit", "n": int(size),
-                    **summarize_errors(query_errors(oracle, task["queries"]))})
+            # the ceiling: the true structure, tables from data (the best any structure can do with
+            # this data), fitted the same way as every other arm
+            oracle = learner.fit(task["file"], data, os.path.join(WORK, "oracle-%s-%s.net" % (name, size)), 0)
+            out.append({"arm": "true-structure-fit", "n": int(size),
+                        **summarize_errors(query_errors(oracle, task["queries"]))})
+    finally:
+        learner.close()
     return out
 
 

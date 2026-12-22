@@ -411,7 +411,10 @@ Arms:
 - **knowledge:** the model writes the structure and CPTs; UnBBayes computes (way a).
 - **data:** UnBBayes learns from 100, 1,000 or 10,000 sampled rows (K2 with random orders, and
   hill climbing with BDeu); **true-structure-fit** learns only the CPTs on the true graph, as a
-  ceiling for parameter learning.
+  ceiling for parameter learning. Since #1092 every arm that uses data runs through the MCP
+  server's learning tools (`learn_network` for the arcs, scored with BIC; `fit_cpts` for the
+  tables) on the bnlearn files' own state names; the results in this section predate that
+  change and used EvalKit's K2 (MDL), hill climbing (BDeu) and fitting.
 - **hybrid-fit:** the model's network is the Dirichlet prior (weight 10), refitted on the data;
   **hybrid-k2-order:** K2 learns the structure using the model's arc order (way c).
 - **messy-data:** the model gets no rows, only a read-only SQL tool on three "business tables"
