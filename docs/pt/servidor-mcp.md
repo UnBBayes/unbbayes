@@ -21,9 +21,9 @@ referência.
 Uma correção: as ferramentas do servidor são as mesmas da 1.2.2 (36).
 
 - **Os nós que o servidor posiciona por padrão não se sobrepõem mais.** `add_node` sem `x` e `y`, `create_network` e
-  `bayes_update` agora afastam os nós 300 px na horizontal e 200 px na vertical, o bastante para um cartão de
+  `bayes_update` agora afastam os nós 300 px na horizontal e 254 px na vertical, o bastante para um cartão de
   crença (250 px de largura) depois de compilar a rede. Antes eram 160 px e o cartão de um segundo teste cobria o
-  do primeiro. As posições dadas com `x` e `y` não mudam. A correção está no núcleo, que o jar do servidor inclui.
+  do primeiro. As posições dadas com `x` e `y` não mudam. O próprio servidor posiciona os nós, então a correção não espera uma versão nova do núcleo.
 
 ## Novidades da 1.2.2
 

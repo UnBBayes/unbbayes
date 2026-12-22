@@ -393,7 +393,16 @@ public class McpTools implements ToolBackend {
 				synchronized (runner) {
 					runner[0] = Thread.currentThread();
 				}
-				return registry.run(session, name, args);
+				if (args != null && "add_node".equals(name)) {
+					DefaultSpacing.place(session, args); // #1843: room for a belief card
+				} else if (args != null && "batch".equals(name) && args.optJSONArray("actions") != null) {
+					DefaultSpacing.place(session, args.optJSONArray("actions"));
+				}
+				ActionResult result = registry.run(session, name, args);
+				if (result.isOk() && ("create_network".equals(name) || BayesUpdate.NAME.equals(name))) {
+					DefaultSpacing.spread(session);
+				}
+				return result;
 			}
 		});
 		try {

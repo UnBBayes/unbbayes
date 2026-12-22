@@ -19,9 +19,9 @@ reference page.
 A patch: the server's tools are the same as 1.2.2 (36).
 
 - **Nodes the server places by default no longer overlap.** `add_node` without `x` and `y`, `create_network` and
-  `bayes_update` now put nodes 300 px apart across and 200 px down, enough for a belief card (250 px wide) once the
+  `bayes_update` now put nodes 300 px apart across and 254 px down, enough for a belief card (250 px wide) once the
   network is compiled. Before, they were 160 px apart and a second test's card was drawn over the first's. Positions
-  you give with `x` and `y` are unchanged. The fix is in the core, which the server's jar includes.
+  you give with `x` and `y` are unchanged. The server places them itself, so the fix does not wait for a core release.
 
 ## What's new in 1.2.2
 
