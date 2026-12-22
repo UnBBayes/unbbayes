@@ -1,0 +1,331 @@
+package unbbayes.learning;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.junit.BeforeClass;
+import org.junit.Test;
+
+import unbbayes.learning.score.DataScore;
+import unbbayes.learning.score.DecomposableScore;
+import unbbayes.learning.score.Scores;
+import unbbayes.learning.search.Dag;
+import unbbayes.learning.search.GreedyEquivalenceSearch;
+import unbbayes.learning.search.MaxMinHillClimbing;
+import unbbayes.learning.search.HillClimbingSearch;
+import unbbayes.learning.search.LocalSearch;
+import unbbayes.learning.search.SearchResult;
+import unbbayes.learning.search.TabuSearch;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+
+/**
+ * The time budget of the structure learners (issue #1090): {@link LearningBudget} itself, and hill
+ * climbing and tabu search under it. A zero budget gives a valid network marked as stopped early, a
+ * generous one gives the unlimited result, a deadline that passes mid-run keeps the best so far, and a
+ * cancel still throws.
+ */
+public class LearningBudgetTest {
+
+	private static ProbabilisticNetwork asia;
+	private static int[][] rows;
+
+	@BeforeClass
+	public static void sample() throws Exception {
+		asia = KnownNetworks.load("asia");
+		rows = KnownNetworks.sample(asia, 2000, 1090L);
+	}
+
+	private static DecomposableScore score() {
+		return new DataScore(ScoresTest.data(asia, rows), Scores.parse("BIC"));
+	}
+
+	/** Both searches, fresh, on the same score. */
+	private static LocalSearch<?>[] searches(DecomposableScore score) {
+		return new LocalSearch<?>[] { new HillClimbingSearch(score).setRestarts(3).setSeed(7), new TabuSearch(score) };
+	}
+
+	// ---------------------------------------------------------------- the budget
+
+	@Test
+	public void unlimitedNeverExpires() {
+		LearningBudget budget = LearningBudget.unlimited();
+		assertFalse(budget.hasDeadline());
+		assertFalse(budget.isExpired());
+		assertFalse(budget.shouldStop());
+		assertEquals(Long.MAX_VALUE, budget.remainingMillis());
+	}
+
+	@Test
+	public void zeroIsExpiredAtOnce() {
+		assertTrue(LearningBudget.ofSeconds(0).isExpired());
+		assertTrue(LearningBudget.ofMillis(0).shouldStop());
+		assertEquals(0, LearningBudget.ofMillis(0).remainingMillis());
+	}
+
+	@Test
+	public void aLongBudgetIsNotExpired() {
+		LearningBudget budget = LearningBudget.ofSeconds(3600);
+		assertTrue(budget.hasDeadline());
+		assertFalse(budget.isExpired());
+		assertTrue(budget.remainingMillis() > 3_000_000L);
+		// huge values saturate instead of overflowing into the past
+		assertFalse(LearningBudget.ofSeconds(1e300).isExpired());
+		assertFalse(LearningBudget.ofMillis(Long.MAX_VALUE).isExpired());
+	}
+
+	@Test
+	public void badDurationsAreRefused() {
+		for (double seconds : new double[] { -1, Double.NaN, Double.POSITIVE_INFINITY }) {
+			try {
+				LearningBudget.ofSeconds(seconds);
+				fail("accepted " + seconds);
+			} catch (IllegalArgumentException expected) {
+				// refused
+			}
+		}
+		try {
+			LearningBudget.ofMillis(-1);
+			fail("accepted -1 ms");
+		} catch (IllegalArgumentException expected) {
+			// refused
+		}
+	}
+
+	@Test
+	public void aCancelWinsOverTheDeadline() {
+		CancelFlag flag = new CancelFlag();
+		LearningBudget budget = LearningBudget.ofMillis(0).withCancelFlag(flag);
+		assertTrue(budget.shouldStop());
+		flag.cancel();
+		try {
+			budget.shouldStop();
+			fail("a cancelled budget did not throw");
+		} catch (LearningCancelledException expected) {
+			// cancelled
+		}
+	}
+
+	// ---------------------------------------------------------------- the searches
+
+	@Test
+	public void aZeroBudgetGivesTheStartWithItsRequiredArcs() {
+		StructureConstraints constraints = new StructureConstraints().require("A", "X").forbid("S", "L");
+		for (LocalSearch<?> search : searches(score())) {
+			SearchResult result = search.setConstraints(constraints).setBudget(LearningBudget.ofMillis(0)).search();
+			assertTrue(result.getAlgorithm(), result.isStoppedEarly());
+			assertEquals(result.getAlgorithm(), 0, result.getMoves());
+			assertTrue(Dag.fromParents(result.getParents()).isAcyclic());
+			assertEquals("only the required arc", 1, result.getArcs().size());
+			assertArrayEquals(new String[] { "A", "X" }, result.getArcs().get(0));
+			assertTrue(result.toString(), result.toString().contains("stopped early"));
+		}
+	}
+
+	@Test
+	public void aGenerousBudgetGivesTheUnlimitedResult() {
+		LocalSearch<?>[] unlimited = searches(score());
+		LocalSearch<?>[] budgeted = searches(score());
+		for (int i = 0; i < unlimited.length; i++) {
+			SearchResult free = unlimited[i].search();
+			SearchResult timed = budgeted[i].setBudget(LearningBudget.ofSeconds(600)).search();
+			assertFalse(timed.isStoppedEarly());
+			assertArrayEquals(free.getParents(), timed.getParents());
+			assertEquals(free.getScore(), timed.getScore(), 0);
+			assertEquals(free.getMoves(), timed.getMoves());
+		}
+	}
+
+	@Test
+	public void aDeadlineMidRunKeepsTheBestSoFar() {
+		DecomposableScore data = score();
+		SearchResult full = new HillClimbingSearch(data).search();
+		assertTrue("the test needs a search of several moves", full.getMoves() >= 3);
+		for (int run = 0; run < 2; run++) {
+			// a score that sleeps, so a short budget runs out after a move or two
+			DecomposableScore slow = slow(score(), 2);
+			LocalSearch<?> search = run == 0 ? new HillClimbingSearch(slow) : new TabuSearch(slow);
+			SearchResult result = search.setBudget(LearningBudget.ofMillis(150)).search();
+			assertTrue(result.getAlgorithm(), result.isStoppedEarly());
+			assertTrue(Dag.fromParents(result.getParents()).isAcyclic());
+			// a real structure with the score it reports, and the best one the trace reached
+			assertEquals(data.score(result.getParents()), result.getScore(), 1e-6);
+			double best = Double.NEGATIVE_INFINITY;
+			for (double s : result.getTrace()) {
+				best = Math.max(best, s);
+			}
+			assertEquals(best, result.getScore(), 1e-9);
+			if (run == 0) {
+				// hill climbing only climbs: stopped early, it is below the full climb
+				assertTrue(result.getMoves() < full.getMoves());
+				assertTrue(result.getScore() <= full.getScore() + 1e-9);
+			}
+		}
+	}
+
+	@Test
+	public void aCancelStillThrows() {
+		for (int run = 0; run < 2; run++) {
+			final CancelFlag flag = new CancelFlag();
+			final AtomicInteger calls = new AtomicInteger();
+			DecomposableScore cancelling = new Wrapped(score()) {
+				@Override
+				public double familyScore(int child, int[] parents) {
+					if (calls.incrementAndGet() == 50) {
+						flag.cancel();
+					}
+					return super.familyScore(child, parents);
+				}
+			};
+			LocalSearch<?> search = run == 0 ? new HillClimbingSearch(cancelling) : new TabuSearch(cancelling);
+			try {
+				search.setBudget(LearningBudget.ofSeconds(600).withCancelFlag(flag)).search();
+				fail("a cancelled search returned");
+			} catch (LearningCancelledException expected) {
+				// cancelled, not stopped early with a network
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- GES
+
+	@Test
+	public void gesWithAZeroBudgetKeepsTheRequiredArc() {
+		GreedyEquivalenceSearch.Result result = new GreedyEquivalenceSearch(score())
+				.setConstraints(new StructureConstraints().require("A", "X")).setBudget(LearningBudget.ofMillis(0))
+				.search();
+		assertTrue(result.isStoppedEarly());
+		assertEquals(0, result.getInserts() + result.getDeletes() + result.getTurns());
+		assertEquals("[A -> X]", result.getCpdag().getEdges().toString());
+		assertTrue(result.toString(), result.toString().contains("stopped early"));
+	}
+
+	@Test
+	public void gesWithAGenerousBudgetGivesTheUnlimitedResult() {
+		GreedyEquivalenceSearch.Result free = new GreedyEquivalenceSearch(score()).search();
+		GreedyEquivalenceSearch.Result timed = new GreedyEquivalenceSearch(score())
+				.setBudget(LearningBudget.ofSeconds(600)).search();
+		assertFalse(timed.isStoppedEarly());
+		assertEquals(free.getCpdag().getEdges(), timed.getCpdag().getEdges());
+		assertEquals(free.getScore(), timed.getScore(), 0);
+		assertArrayEquals(free.getTrace(), timed.getTrace(), 0);
+	}
+
+	@Test
+	public void gesStoppedMidRunReturnsAFinishedStep() {
+		GreedyEquivalenceSearch.Result full = new GreedyEquivalenceSearch(score()).search();
+		GreedyEquivalenceSearch.Result result = new GreedyEquivalenceSearch(slow(score(), 2))
+				.setBudget(LearningBudget.ofMillis(150)).search();
+		assertTrue(result.isStoppedEarly());
+		int steps = result.getInserts() + result.getDeletes() + result.getTurns();
+		assertTrue(steps < full.getInserts() + full.getDeletes() + full.getTurns());
+		// the class is the one the last finished step left: its score ends the trace, which rises
+		double[] trace = result.getTrace();
+		assertEquals(steps + 1, trace.length);
+		assertEquals(trace[trace.length - 1], result.getScore(), 1e-9);
+		for (int i = 1; i < trace.length; i++) {
+			assertTrue(trace[i] > trace[i - 1]);
+		}
+		result.getDag(); // has a consistent extension
+	}
+
+	@Test
+	public void gesCancelStillThrows() {
+		CancelFlag flag = new CancelFlag();
+		flag.cancel();
+		try {
+			new GreedyEquivalenceSearch(score()).setBudget(LearningBudget.ofSeconds(600).withCancelFlag(flag)).search();
+			fail("a cancelled GES returned");
+		} catch (LearningCancelledException expected) {
+			// cancelled
+		}
+	}
+
+	// ---------------------------------------------------------------- MMHC
+
+	private static MaxMinHillClimbing mmhc() {
+		String[] names = KnownNetworks.columns(asia);
+		int[] arities = new int[names.length];
+		for (int i = 0; i < names.length; i++) {
+			arities[i] = asia.getNode(names[i]).getStatesSize();
+		}
+		return new MaxMinHillClimbing(names, arities, rows, null);
+	}
+
+	@Test
+	public void mmhcWithAZeroBudgetKeepsTheRequiredArc() {
+		SearchResult result = mmhc().setConstraints(new StructureConstraints().require("A", "X"))
+				.setBudget(LearningBudget.ofMillis(0)).learn();
+		assertTrue(result.isStoppedEarly());
+		assertEquals(1, result.getArcs().size());
+		assertArrayEquals(new String[] { "A", "X" }, result.getArcs().get(0));
+	}
+
+	@Test
+	public void mmhcWithAGenerousBudgetGivesTheUnlimitedResult() {
+		MaxMinHillClimbing plain = mmhc();
+		SearchResult free = plain.learn();
+		MaxMinHillClimbing timedRun = mmhc().setBudget(LearningBudget.ofSeconds(600));
+		SearchResult timed = timedRun.learn();
+		assertFalse(timed.isStoppedEarly());
+		assertArrayEquals(free.getParents(), timed.getParents());
+		assertEquals(plain.getTestCount(), timedRun.getTestCount());
+		assertEquals(plain.getSkeletonEdgeCount(), timedRun.getSkeletonEdgeCount());
+	}
+
+	@Test
+	public void mmhcCancelStillThrows() {
+		CancelFlag flag = new CancelFlag();
+		flag.cancel();
+		try {
+			mmhc().setBudget(LearningBudget.ofSeconds(600).withCancelFlag(flag)).learn();
+			fail("a cancelled MMHC returned");
+		} catch (LearningCancelledException expected) {
+			// cancelled
+		}
+	}
+
+	/** @return the score, sleeping {@code millis} before each family score. */
+	private static DecomposableScore slow(DecomposableScore base, final long millis) {
+		return new Wrapped(base) {
+			@Override
+			public double familyScore(int child, int[] parents) {
+				try {
+					Thread.sleep(millis);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+				return super.familyScore(child, parents);
+			}
+		};
+	}
+
+	/** A score that hands every call to another one. */
+	private static class Wrapped implements DecomposableScore {
+		private final DecomposableScore base;
+
+		Wrapped(DecomposableScore base) {
+			this.base = base;
+		}
+
+		public int getVariableCount() {
+			return base.getVariableCount();
+		}
+
+		public String getVariableName(int variable) {
+			return base.getVariableName(variable);
+		}
+
+		public double familyScore(int child, int[] parents) {
+			return base.familyScore(child, parents);
+		}
+
+		public String getName() {
+			return base.getName();
+		}
+	}
+}
