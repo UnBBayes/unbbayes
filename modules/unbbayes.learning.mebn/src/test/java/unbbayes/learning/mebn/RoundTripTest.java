@@ -265,7 +265,7 @@ public class RoundTripTest {
 					new unbbayes.gui.mebn.MEBNNetworkWindow(loaded));
 			assertTrue(controller.getMebnEditionPane() != null);
 			String shots = System.getProperty("mebn.screenshots");
-			if (shots != null && world.equals("world-e")) { // painted with printAll, never a screen capture
+			if (shots != null) { // every world, painted with printAll, never a screen capture
 				java.awt.Component pane = controller.getMebnEditionPane();
 				java.awt.Dimension size = new java.awt.Dimension(1100, 700);
 				pane.setSize(size);

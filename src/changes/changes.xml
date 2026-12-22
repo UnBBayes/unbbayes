@@ -445,7 +445,7 @@
 				Remove Continuous Node.
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="3314852">
-				Remove Color Controller & Size Controller.
+				Remove Color Controller &amp; Size Controller.
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="3314838">
 				Auto complete probability tables.

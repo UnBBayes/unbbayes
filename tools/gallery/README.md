@@ -21,7 +21,7 @@ python3 -I tools/gallery/import_bnlearn.py asia alarm child   # or --all
 
 For each model it writes into `tools/gallery/out/` (not committed):
 
-- `<id>.net`;
+- `<id>.net`, laid out by the MCP server's `layout_network` (causes above effects, no two nodes overlapping in the editor or as compiled cards): bnlearn's files have no positions, and without it every node was saved at (0, 0) (#2467);
 - `<id>.net.provenance.json`, where every table has `source: literature` and the model's DOI or citation;
 - `gallery.yaml`, which records:
   - the title and the file's hash;
@@ -57,6 +57,7 @@ UNBBAYES_GALLERY_E2E=1 python3 -I -m unittest discover -s tools/gallery/tests   
 The end-to-end tests download Asia, ALARM and CHILD and check three things:
 
 - **Provenance:** every table has its provenance.
+- **Layout:** every imported node has its own position (`unbbayes.io.BundledGalleryLayoutTest` checks that the bundled files have no overlapping nodes or cards).
 - **Round trip:** import → save `.net` → reopen gives the same structure, tables and provenance, and the tables equal those of the bnlearn file opened directly.
 - **Beliefs:** the marginals, with and without evidence, match the reference marginals computed with pgmpy within 1e-5. Cancer is checked too, opened straight from its pinned download; it's never imported.
 

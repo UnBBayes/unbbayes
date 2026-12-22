@@ -29,6 +29,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -260,6 +261,12 @@ class ManifestChecks(unittest.TestCase):
 BUNDLED = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "examples", "gallery", "bnlearn")
 
 
+def positions(net_file):
+    """The ``position = (x y);`` of every node of a .net file, in file order."""
+    with open(net_file, encoding="utf-8") as f:
+        return re.findall(r"position\s*=\s*\(\s*(-?[\d.]+)\s+(-?[\d.]+)\s*\)", f.read())
+
+
 class BundledFiles(unittest.TestCase):
     """The committed copies in examples/gallery/bnlearn/ (#1894): no Java, no network."""
 
@@ -287,6 +294,18 @@ class BundledFiles(unittest.TestCase):
                 self.assertEqual(f.read(), committed)
         self.assertEqual(committed.count("ship: true"), len(catalogue.SHIPPED))
         self.assertEqual(committed.count("permission from M. Scutari by email, 14 Dec 2026"), len(catalogue.SHIPPED))
+
+    def test_every_node_has_its_own_position(self):
+        """bnlearn's files have no layout; the import lays them out, so no two nodes share a corner (#2467).
+
+        Overlaps of whole boxes and compiled cards are checked by the Java test
+        unbbayes.io.BundledGalleryLayoutTest.
+        """
+        for model_id in catalogue.SHIPPED:
+            found = positions(os.path.join(BUNDLED, model_id + ".net"))
+            with self.subTest(model=model_id):
+                self.assertEqual(len(found), catalogue.MODELS[model_id]["nodes"])
+                self.assertEqual(len(set(found)), len(found), "nodes sharing a position")
 
     def test_every_table_names_its_literature_source(self):
         for model_id in catalogue.SHIPPED:
@@ -343,6 +362,14 @@ class ImportEndToEnd(unittest.TestCase):
             for (given, pa), (_, pb) in zip(rows_a, rows_b):
                 for x, y in zip(pa, pb):
                     self.assertAlmostEqual(x, y, delta=TABLE_TOLERANCE, msg="%s %s" % (node, given))
+
+    def test_import_stores_a_layout(self):
+        """Every imported node gets its own position, not bnlearn's none, i.e. (0, 0) (#2467)."""
+        for model_id in self.MODELS:
+            found = positions(os.path.join(self.out, model_id + ".net"))
+            with self.subTest(model=model_id):
+                self.assertEqual(len(found), catalogue.MODELS[model_id]["nodes"])
+                self.assertEqual(len(set(found)), len(found), "nodes sharing a position")
 
     def test_every_table_has_literature_provenance(self):
         for model_id in self.MODELS:
