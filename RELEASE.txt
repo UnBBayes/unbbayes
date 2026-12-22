@@ -23,7 +23,8 @@ Number	Request ID	Summary
 7	2194		A clique table of more than 2^31 cells (a network too large for exact inference) fails with a clear "clique of N cells exceeds the 2^31 table limit" error instead of NegativeArraySizeException.
 8	1440		The core is compiled with one declared Java level, release 8 (parent POM property maven.compiler.release), so its bytecode and API are Java 8's on any JDK; four calls that needed Java 9 or 10 (the Dock icon, the menu shortcut mask, two Assistant text-pane calls, a UTF-8 PrintStream) have Java 8 forms.
 9	2367		A plug-in whose prerequisite plug-in is not installed (for example MEBN Gibbs without the Monte Carlo sampling plug-in) is no longer dropped silently: UnBBayes prints a warning on the console that names the plug-in and the missing prerequisite. The MEBN tutorial lists the three plug-ins MEBN Gibbs needs.
-10	2368		Portuguese I/O conflict dialog: the message reads "compatível com esta extensão de arquivo. Selecione o desejado." (a word was missing), and the file formats it lists have Portuguese names ("Arquivo UnBBayes com PR-OWL 2.0"): the core reads a name from the plug-in's PluginResources bundle (key <extension id>.name) for I/O extensions as it does for menu names (#552)
+10	1854		Help > About: the Collaborators list and the licence text use the theme's text colour and font, so they are readable in the dark theme (contrast at least 4.5:1, WCAG AA); before, the list was dark blue on dark grey
+11	2368		Portuguese I/O conflict dialog: the message reads "compatível com esta extensão de arquivo. Selecione o desejado." (a word was missing), and the file formats it lists have Portuguese names ("Arquivo UnBBayes com PR-OWL 2.0"): the core reads a name from the plug-in's PluginResources bundle (key <extension id>.name) for I/O extensions as it does for menu names (#552)
 
 
 API CHANGES (source and binary)

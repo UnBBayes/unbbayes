@@ -350,6 +350,8 @@ public class GuiResources extends ListResourceBundle {
         {"tbTools","Tools Toolbar"},
         {"tbWindow","Window Toolbar"},
         {"tbHelp","Help Toolbar"},
+        {"pluginNodeToolTip","Add a node of a type that a plug-in provides"},
+        {"pluginNodeMenuToolTip","Choose the type of plug-in node"},
         {"tbPlugin","Plugin Toolbar"},
         {"editMenu","Edit"},
         {"editMenuMn","E"},

@@ -349,6 +349,8 @@ public class GuiResources_pt extends ListResourceBundle {
         {"tbTools","Barra de Ferramenta de Ferramentas"},
         {"tbWindow","Barra de Ferramenta de Janela"},
         {"tbHelp","Barra de Ferramenta de Ajuda"},
+        {"pluginNodeToolTip","Inserir um nó de um tipo fornecido por um plug-in"},
+        {"pluginNodeMenuToolTip","Escolher o tipo de nó do plug-in"},
         {"tbPlugin","Barra de Ferramenta de Plugins"},
         {"editMenu","Editar"},
         {"editMenuMn","E"},
