@@ -161,7 +161,7 @@ public class EntitiesSearchPanel extends IUMPSTPanel {
 	public JLabel createLabelEntity() {
 
 		if(labelEntity == null){
-			labelEntity = new JLabel("Search for a entity: ");
+			labelEntity = new JLabel(unbbayes.gui.umpst.resources.UmpstTexts.get("hpSearchEntity") + ": ");
 			labelEntity.setForeground(Color.white);
 		}
 
@@ -221,7 +221,7 @@ public class EntitiesSearchPanel extends IUMPSTPanel {
 
 	public void updateTableEntities(){
 
-		String[] columnNames = {"ID","Entity","",""};
+		String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttEntity"),"",""};
 
 		Pattern pattern = Pattern.compile(textEntity.getText()); 
 		Matcher m; 
@@ -263,7 +263,7 @@ public class EntitiesSearchPanel extends IUMPSTPanel {
 
 
 	public void returnTableEntities(){
-		String[] columnNames = {"ID","Entity","",""};	    
+		String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttEntity"),"",""};	    
 
 		Object[][] data = new Object[getUmpstProject().getMapEntity().size()][4];
 		Integer i=0;

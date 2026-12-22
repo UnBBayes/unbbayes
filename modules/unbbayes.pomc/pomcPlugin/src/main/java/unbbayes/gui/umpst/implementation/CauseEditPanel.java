@@ -95,7 +95,7 @@ public class CauseEditPanel extends IUMPSTPanel{
 		mainPropertiesEditionPane = new ImplementationMainPropertiesEditionPane(
 				getFatherPanel(), getUmpstProject(), rule);
 		
-		titleLabel = mainPropertiesEditionPane.createTitleLabel("Causes");
+		titleLabel = mainPropertiesEditionPane.createTitleLabel(unbbayes.gui.umpst.resources.UmpstTexts.get("ttCauses"));
 		
 		// Used to keep relationship related to the rule
 		relatedRelationshipList = new ArrayList<RelationshipModel>();
@@ -427,7 +427,7 @@ public class CauseEditPanel extends IUMPSTPanel{
 	
 	public JScrollPane createCauseVariableTableAndEdit(List<CauseVariableModel> causeVariableList) {
 		
-		Object[] columnNames = {"ID", "Cause Variable", "", ""};		
+		Object[] columnNames = {"ID", unbbayes.gui.umpst.resources.UmpstTexts.get("ttCauseVariable"), "", ""};		
 		Object[][] data = new Object[causeVariableList.size()][NUM_COLUMNS_ICON];
 		
 		String sentence = null;

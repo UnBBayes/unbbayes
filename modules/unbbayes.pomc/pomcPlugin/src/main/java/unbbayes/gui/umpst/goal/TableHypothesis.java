@@ -51,7 +51,7 @@ public class TableHypothesis extends IUMPSTPanel{
 	private static int WIDTH_COLUMN_ID = 50; 
 	private static int WIDTH_COLUMN_EDIT = 25; 
 
-	String[] columnNames = {"","","","id","Hypothesis"};
+	String[] columnNames = {"","","","id",unbbayes.gui.umpst.resources.UmpstTexts.get("TtHypothesis")};
 	Object[][] data = {};
 
 

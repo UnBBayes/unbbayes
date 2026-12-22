@@ -337,7 +337,7 @@ public class EntitiesEditionPanel extends IUMPSTPanel
 	}
 
 	public void updateTableEntities(){
-		String[] columnNames = {"ID","Entity","",""};	    
+		String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttEntity"),"",""};	    
 
 		Object[][] data = new Object[getUmpstProject().getMapEntity().size()][4];
 		Integer i=0;
@@ -387,7 +387,7 @@ public class EntitiesEditionPanel extends IUMPSTPanel
 				}
 			}
 
-			String[] columns = {"","ID","Name"};
+			String[] columns = {"","ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttColName")};
 
 			DefaultTableModel model = new DefaultTableModel(dataBacktracking, 
 					columns);
@@ -466,7 +466,7 @@ public class EntitiesEditionPanel extends IUMPSTPanel
 				}
 			}
 
-			String[] columns = {" ","ID","Name"};
+			String[] columns = {" ","ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttColName")};
 
 			DefaultTableModel model = new DefaultTableModel(dataBacktracking, 
 					columns);
@@ -610,7 +610,7 @@ public class EntitiesEditionPanel extends IUMPSTPanel
 		if(listObjectModel.size() > 0){
 			data = new String[listObjectModel.size()][2]; 
 			for(ObjectModel objectModel: listObjectModel){
-				data[i][0] = objectModel.getType(); 
+				data[i][0] = unbbayes.gui.umpst.TraceType.displayNameOfModelType(objectModel.getType()); // in the interface's language (#2327) 
 				data[i][1] = objectModel.getName(); 
 				i++; 
 			}
@@ -752,7 +752,7 @@ public class EntitiesEditionPanel extends IUMPSTPanel
 		GridBagConstraints c = new GridBagConstraints();
 
 
-		String[] columnNames = {"ID","Goal",""};
+		String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttGoal"),""};
 
 		dataFrame = new Object[getUmpstProject().getMapGoal().size()][3];
 
@@ -817,7 +817,7 @@ public class EntitiesEditionPanel extends IUMPSTPanel
 		panel.setLayout(new GridBagLayout());
 		GridBagConstraints c = new GridBagConstraints();
 
-		String[] columnNames = {"Hypothesis",""};
+		String[] columnNames = {unbbayes.gui.umpst.resources.UmpstTexts.get("TtHypothesis"),""};
 
 		dataFrameHypo = new Object[getUmpstProject().getMapHypothesis().size()][2];
 
