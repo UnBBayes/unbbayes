@@ -6,7 +6,7 @@ mudança na hora. Este tutorial usa o `curl` no exemplo da clínica do tórax: v
 altera a rede com segurança usando um ETag e uma chave de idempotência, roda qualquer ação da camada de ações e
 exporta a rede. Leva uns quinze minutos.
 
-*In English: [Script your network with the REST API](../tutorials/web-rest-api.md).*
+*In English: [Script your network with the REST API](../tutorials/web-rest.md).*
 
 **Antes de começar**, rode o editor web no seu computador (veja [Inicie](editor-web.md#iniciar)) e abra
 <http://localhost:8080/>. A API vem ligada num servidor que você mesmo roda. Na cópia pública em

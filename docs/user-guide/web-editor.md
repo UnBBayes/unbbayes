@@ -20,7 +20,7 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
   Python client build on: the network calls, plus `POST /api/v1/networks/{id}/actions/{action}` for every action of
   the editor and the MCP tools. Errors say what to do next (`code`, `message`, `hint`), reads send an `ETag`, and edits
   accept `If-Match` and an `Idempotency-Key`, so a retry never applies an edit twice. The tutorial
-  [Script your network with the REST API](../tutorials/web-rest-api.md) walks through it. v1 is on for a server you
+  [Script your network with the REST API](../tutorials/web-rest.md) walks through it. v1 is on for a server you
   run yourself and off on the public copy until sign-in exists.
 - **Networks with continuous nodes open** (#1206 to #1208), read-only: the editor draws them and the inspector shows
   each continuous node's distribution. Edit them in the desktop program

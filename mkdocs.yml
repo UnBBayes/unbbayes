@@ -212,7 +212,7 @@ nav:
       - Your first network in the browser: tutorials/web.md
       - Ask more of your network in the browser: tutorials/web-evidence.md
       - Build, organise and share in the browser: tutorials/web-build.md
-      - Script your network with the REST API: tutorials/web-rest-api.md
+      - Script your network with the REST API: tutorials/web-rest.md
       - Ask Claude for exact probabilities with UnBBayes: tutorials/mcp.md
       - Ask a gallery network a question through Claude: tutorials/mcp-gallery.md
       - Use UnBBayes from Python: tutorials/python.md

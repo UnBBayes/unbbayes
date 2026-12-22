@@ -33,7 +33,7 @@ versions it serves (`"api": {"versions": ["v1"]}`), how many networks it stores 
 and arguments as the MCP tools. The API's full description is the OpenAPI document at `/api/v1/openapi.json`; open
 <http://localhost:8080/swagger-ui.html> to read it in the browser and try calls from there.
 
-![The Swagger UI of REST v1, with the networks calls](../assets/tutorials/web-rest-api/1-swagger.png)
+![The Swagger UI of REST v1, with the networks calls](../assets/tutorials/web-rest/1-swagger.png)
 
 ## 2. Import a network
 
@@ -101,7 +101,7 @@ An edit changes the network for everyone who has it open, so v1 gives you two gu
 3. Open `http://localhost:8080/?network=$ID` in the editor: X is observed, and L is at 48.9%. An editor that already
    had the network open shows the change as it happens.
 
-    ![The editor shows the evidence the REST call set: X observed, L at 48.9%](../assets/tutorials/web-rest-api/4-evidence-from-rest.png)
+    ![The editor shows the evidence the REST call set: X observed, L at 48.9%](../assets/tutorials/web-rest/4-evidence-from-rest.png)
 
 4. Send the same edit with the old ETag `"1.d58b3b73"`. It is refused with `412` and the code `stale_version`:
    *the network is at version 2, not 1*. Someone (here, you) changed it since you read it; read it again and decide.

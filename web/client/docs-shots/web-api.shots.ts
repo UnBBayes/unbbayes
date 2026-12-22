@@ -1,5 +1,5 @@
 // Screenshots for Web 1.1.0's new tutorial steps (#1688), in one language per run, like web-build.shots.ts:
-// - "Script your network with the REST API" (docs/tutorials/web-rest-api.md and its Portuguese twin): the
+// - "Script your network with the REST API" (docs/tutorials/web-rest.md and its Portuguese twin): the
 //   Swagger UI of REST v1, and the editor showing evidence that a REST call set (#1463 to #1467);
 // - step 9 of "Build, organise and share" (docs/tutorials/web-build.md): a network with continuous nodes,
 //   which the editor shows read-only (#1206 to #1208).

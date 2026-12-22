@@ -143,6 +143,6 @@ To change a continuous node, or to compute beliefs for such a network, open the 
 
 ## What next
 
-- [Script your network with the REST API](web-rest-api.md) does from a script what these tutorials do by hand.
+- [Script your network with the REST API](web-rest.md) does from a script what these tutorials do by hand.
 - The [user guide](../user-guide/web-editor.md) describes every part of the editor.
 - [Make a decision with an influence diagram](influence-diagrams.md) explains the diagrams of step 1 in the desktop program.
