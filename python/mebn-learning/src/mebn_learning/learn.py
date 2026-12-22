@@ -81,8 +81,8 @@ def learn_theory(
     candidates, and the theory then carries ``"aggregators": [...]``; without the option the output has no such key.
     ``prior`` is the prior over table cells, in every family's score and fitted table: ``BDeu1`` (default; BDeu with
     equivalent sample size 1, A0's prior) or ``CELL1`` (one imaginary case per cell; evaluation plan 1.7, section 3.1).
-    With ``CELL1`` the theory carries ``"prior": "CELL1"``; with the default it has no such key, so its output is the
-    learner's as before, byte for byte. The subclass shares (``subclass_shares``) are not a learned family and keep
+    With ``CELL1`` the theory carries ``"prior": "CELL1"``; with the default it has no such key, so ``theory.json`` is
+    the learner's as before, byte for byte (``report.md`` gains one sentence naming the prior). The subclass shares (``subclass_shares``) are not a learned family and keep
     their smoothing under either prior.
     """
     check_prior(prior)

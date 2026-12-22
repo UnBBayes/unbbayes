@@ -40,13 +40,16 @@ from . import bootstrap as bs
 from . import measure as h6c_dev
 from .configs import preset
 from .core import (
+    PRIOR_BDEU1,
     Gate,
     Grounder,
     Slot,
     candidate_slots,
+    check_prior,
     config_index,
     fitted_table,
     log_ml,
+    prior_kwargs,
 )
 from .generate import Generated, generate_config
 from .learn import family_noisy_or, map_family
@@ -154,16 +157,17 @@ def _planted_ll_vec(fam, gt: Grounder, a, tvals, child) -> np.ndarray:
     return np.log(p[np.arange(len(cfg)), tvals[child]])
 
 
-def _a0_ll_rows(train: Generated, test: Generated, child: str, feats, gate):
+def _a0_ll_rows(train: Generated, test: Generated, child: str, feats, gate, prior: str = PRIOR_BDEU1):
     """A0's table on a test world: the log-likelihood per test grounding, the table row of each, and the training
-    groundings behind each row (the default row of a gated table is one more row)."""
+    groundings behind each row (the default row of a gated table is one more row). ``prior`` is A0's prior over table
+    cells (``BDeu1``, as registered, or ``CELL1`` for A0-``CELL1``; plan 1.7, section 3.1)."""
     a = train.schema.attr(child)
     g = Grounder(train.schema, train.skeleton)
     gt = Grounder(test.schema, test.skeleton)
     cols, cards = zip(*[g.column(a.etype, f, train.values) for f in feats]) if feats else ((), ())
     cols, cards = list(cols), list(cards)
     mask = None if gate is None else g.gate_mask(gate, a.etype)
-    table = fitted_table(train.values[child], a.r, cols, cards, 1.0, mask)
+    table = fitted_table(train.values[child], a.r, cols, cards, 1.0, mask, **prior_kwargs(prior))
     tcols = [gt.column(a.etype, f, test.values)[0] for f in feats]
     tcfg, q = config_index(tcols, cards, test.skeleton.n[a.etype])
     cfg, _ = config_index(cols, cards, train.skeleton.n[a.etype])
@@ -177,8 +181,11 @@ def _a0_ll_rows(train: Generated, test: Generated, child: str, feats, gate):
 LOW_SUPPORT = 20  # H6 secondary: rows fitted on fewer training groundings than this
 
 
-def _heldout(train: Generated, test: Generated, child: str, feats, gate, extra_subs=()) -> float:
-    """Mean held-out log-likelihood of a table (parents ``feats``, optional ``gate``, optional extra context columns)."""
+def _heldout(
+    train: Generated, test: Generated, child: str, feats, gate, extra_subs=(), prior: str = PRIOR_BDEU1
+) -> float:
+    """Mean held-out log-likelihood of a table (parents ``feats``, optional ``gate``, optional extra context columns),
+    fitted under ``prior`` (the prior of the A0 arm the table belongs to)."""
     a = train.schema.attr(child)
     g = Grounder(train.schema, train.skeleton)
     gt = Grounder(test.schema, test.skeleton)
@@ -190,7 +197,7 @@ def _heldout(train: Generated, test: Generated, child: str, feats, gate, extra_s
         cards.append(2)
         tcols.append(test.skeleton.sub[s].astype(np.int64))
     mask = None if gate is None else g.gate_mask(gate, a.etype)
-    table = fitted_table(train.values[child], a.r, cols, cards, 1.0, mask)
+    table = fitted_table(train.values[child], a.r, cols, cards, 1.0, mask, **prior_kwargs(prior))
     cfg, q = config_index(tcols, cards, test.skeleton.n[a.etype])
     if gate is not None:
         cfg = np.where(gt.gate_mask(gate, a.etype), cfg, q)
@@ -245,13 +252,30 @@ def _gate_key(gate: Gate | None):
 # ----------------------------------------------------------------------------------------------
 
 
+def _with_prior(args, n: int) -> tuple:
+    """A worker's argument tuple of ``n`` items, plus A0's prior over table cells: the optional last item (#2479)."""
+    if len(args) == n:
+        return (*args, PRIOR_BDEU1)
+    if len(args) == n + 1:
+        return (*args[:n], check_prior(args[n]))
+    raise ValueError(f"expected {n} or {n + 1} arguments, got {len(args)}")
+
+
+def _arm_priors(prior: str, baselines=()) -> dict:
+    """The prior over table cells of every arm of a record: A0's, and the baselines' registered BDeu1 (plan 1.7, 3.1)."""
+    return {"a0": prior, **{b: PRIOR_BDEU1 for b in baselines}}
+
+
 def gmain_theory(args) -> list[dict]:
     """The records (one per family with candidate slots) of one G-main theory: H1 and H2 measures together.
 
     ``args`` = (seed, size, flags) with flags a set of the parts to compute: "h1" (ONE and FLAT) and "h2" (gates).
     The test world is a fresh draw from the same theory with the same number of root entities (fan-in 3).
+    An optional fourth item is A0's prior over table cells (default ``BDeu1``, as registered; ``CELL1`` runs every A0
+    arm as A0-``CELL1``, plan 1.7, section 3.1). ONE and FLAT keep their registered settings either way, and a record
+    made with ``CELL1`` names the prior of every arm (``arm_priors``); a default record is what it was.
     """
-    seed, size, flags = args
+    seed, size, flags, prior = _with_prior(args, 3)
     cfg = preset("G-main", root_entities=size, test_root_entities=size, test_fan_ins=(3,))
     try:
         gs = generate_config(seed, cfg)
@@ -269,7 +293,9 @@ def gmain_theory(args) -> list[dict]:
         if not cand:
             continue
         true_slots = {f.slot for f in fam.features}
-        m = map_family(train.schema, gr, train.values, child, cand, 2, True)  # A0, with gate search
+        m = map_family(
+            train.schema, gr, train.values, child, cand, 2, True, **prior_kwargs(prior)
+        )  # A0, with gate search
         pred = {f.slot for f in m["feats"]}
         rec = {
             "seed": seed,
@@ -283,7 +309,9 @@ def gmain_theory(args) -> list[dict]:
             "true_slots": sorted(_slot_key(s) for s in true_slots),
             "a0_slots": _chosen(m["feats"]),
         }
-        nog = map_family(train.schema, gr, train.values, child, cand, 2, False)  # A0 without gate search, every family
+        nog = map_family(
+            train.schema, gr, train.values, child, cand, 2, False, **prior_kwargs(prior)
+        )  # A0 without gate search
         pred_nog = {f.slot for f in nog["feats"]}
         rec["a0_nogate"] = [len(pred_nog & true_slots), len(pred_nog - true_slots), len(true_slots - pred_nog)]
         rec["a0_nogate_slots"] = _chosen(nog["feats"])
@@ -300,10 +328,12 @@ def gmain_theory(args) -> list[dict]:
             rec["flat_slots"] = sorted(_slot_key(s) for s in flat)
         if "h2" in flags and fam.gate is not None:
             subs = train.schema.subs.get(a.etype, [])
-            rec["ll_gate"] = _heldout(train, test, child, m["feats"], m["gate"])
-            rec["ll_nogate"] = _heldout(train, test, child, nog["feats"], None)
-            rec["ll_asparent"] = _heldout(train, test, child, nog["feats"], None, extra_subs=subs)
+            rec["ll_gate"] = _heldout(train, test, child, m["feats"], m["gate"], prior=prior)
+            rec["ll_nogate"] = _heldout(train, test, child, nog["feats"], None, prior=prior)
+            rec["ll_asparent"] = _heldout(train, test, child, nog["feats"], None, extra_subs=subs, prior=prior)
             rec["ll_true"] = _planted_loglik(fam, gt, a, test.values, child)
+        if prior != PRIOR_BDEU1:
+            rec["arm_priors"] = _arm_priors(prior, ("one", "flat") if "h1" in flags else ())
         rows.append(rec)
     return (rows or [_dropped(seed, size, "no family with candidate slots")]) + _world_rows(seed, size, gs)
 
@@ -312,9 +342,10 @@ def gshift_theory(args) -> list[dict]:
     """The records of one G-shift theory: for each family with a planted to-many parent, excess log-loss per fan-in.
 
     ``args`` = (seed, size). Excess = planted minus model mean log-likelihood on a fresh world at that fan-in, for A0
-    (structure by the relational score, table fitted on the training world) and for ``ONE``.
+    (structure by the relational score, table fitted on the training world) and for ``ONE``. An optional third item is
+    A0's prior over table cells, as in :func:`gmain_theory`; ``ONE`` keeps its registered settings.
     """
-    seed, size = args
+    seed, size, prior = _with_prior(args, 2)
     cfg = preset("G-shift", root_entities=size, test_fan_ins=FAN_INS)
     try:
         gs = generate_config(seed, cfg)
@@ -330,7 +361,7 @@ def gshift_theory(args) -> list[dict]:
             continue  # the family's planted table has no to-many parent
         a = train.schema.attr(child)
         cand = _candidates(train, child)
-        m = map_family(train.schema, gr, train.values, child, cand, 2, True)
+        m = map_family(train.schema, gr, train.values, child, cand, 2, True, **prior_kwargs(prior))
         base = math.log(1.0 / len(cand))
         y = train.values[child]
         cols, cards = _one_columns(rng, gr, a.etype, cand, train.values)
@@ -353,7 +384,7 @@ def gshift_theory(args) -> list[dict]:
             gt = Grounder(test.schema, test.skeleton)
             ll_true_vec = _planted_ll_vec(fam, gt, a, test.values, child)
             ll_true = float(ll_true_vec.mean())
-            ll_vec, rows_of, cases = _a0_ll_rows(train, test, child, m["feats"], m["gate"])
+            ll_vec, rows_of, cases = _a0_ll_rows(train, test, child, m["feats"], m["gate"], prior)
             ll_a0 = float(ll_vec.mean())
             on_low = cases[rows_of] < LOW_SUPPORT  # test groundings whose row had few training groundings
             low[str(k)] = {
@@ -365,20 +396,22 @@ def gshift_theory(args) -> list[dict]:
             ll_one = float(np.log(one_table[ocfg, test.values[child]]).mean())
             ex_a0[str(k)] = ll_true - ll_a0
             ex_one[str(k)] = ll_true - ll_one
-        rows.append(
-            {
-                "seed": seed, "size": size, "child": child, "ex_a0": ex_a0, "ex_one": ex_one,
-                "low_support": low, "checks": checks, "planted_parents": planted_parents,
-            }
-        )  # fmt: skip
+        row = {
+            "seed": seed, "size": size, "child": child, "ex_a0": ex_a0, "ex_one": ex_one,
+            "low_support": low, "checks": checks, "planted_parents": planted_parents,
+        }  # fmt: skip
+        if prior != PRIOR_BDEU1:
+            row["arm_priors"] = _arm_priors(prior, ("one",))
+        rows.append(row)
     return (rows or [_dropped(seed, size, "no family with a planted to-many parent")]) + _world_rows(seed, size, gs)
 
 
 def gout_theory(args) -> list[dict]:
     """H6 part C, benefit: one G-out noisy-or theory (the record of ``measure.benefit_one``), or a drop marker."""
-    seed, size, margin = args
+    seed, size, margin, prior = _with_prior(args, 3)
     s = h6c_dev.Settings(seed0=seed, theories=1, root_entities=size, test_root_entities=H6C_TEST_SIZE, margin=margin)
-    r = h6c_dev.benefit_one(seed, s)
+    # the default call is the one made before #2479, so the registered path is unchanged
+    r = h6c_dev.benefit_one(seed, s) if prior == PRIOR_BDEU1 else h6c_dev.benefit_one(seed, s, prior=prior)
     if r is None:
         return [
             _dropped(
@@ -393,13 +426,17 @@ def gout_theory(args) -> list[dict]:
 
 def gshift_false_theory(args) -> list[dict]:
     """H6 part C, false selection: the G-shift families with a to-many planted parent that BIC gives the noisy-or."""
-    seed, size, margin = args
+    seed, size, margin, prior = _with_prior(args, 3)
     s = h6c_dev.Settings(seed0=seed, theories=1, root_entities=size, margin=margin)
     try:
         gs = generate_config(seed, preset("G-shift", root_entities=size, test_fan_ins=()))
     except ValueError as e:
         return [_dropped(seed, size, f"the generator failed: {e}")]
-    rows = h6c_dev.false_selection_one(seed, s, gs)
+    rows = (
+        h6c_dev.false_selection_one(seed, s, gs)
+        if prior == PRIOR_BDEU1
+        else h6c_dev.false_selection_one(seed, s, gs, prior=prior)
+    )
     return (rows or [_dropped(seed, size, "no family with a planted to-many parent and a noisy-or candidate")]) + (
         _world_rows(seed, size, gs)
     )

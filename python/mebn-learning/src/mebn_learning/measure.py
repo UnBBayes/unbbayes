@@ -24,7 +24,18 @@ import numpy as np
 
 from . import noisy_or
 from .configs import preset
-from .core import Grounder, Slot, Step, candidate_slots, config_index, log_ml, variants
+from .core import (
+    PRIOR_BDEU1,
+    Grounder,
+    Slot,
+    Step,
+    candidate_slots,
+    check_prior,
+    config_index,
+    log_ml,
+    prior_kwargs,
+    variants,
+)
 from .generate import Generated, generate_config
 from .learn import family_noisy_or, map_family
 
@@ -157,8 +168,13 @@ def _table_loglik(g_train: Generated, g_test: Generated, child: str, m: dict) ->
     return float(np.log(m["table"][cfg, g_test.values[child]]).mean())
 
 
-def benefit_one(seed: int, s: Settings) -> dict | None:
-    """One theory of G-out noisy-or: the excess log-loss of A0 and of A0 with the candidate; ``None`` if no template fits."""
+def benefit_one(seed: int, s: Settings, prior: str = PRIOR_BDEU1) -> dict | None:
+    """One theory of G-out noisy-or: the excess log-loss of A0 and of A0 with the candidate; ``None`` if no template fits.
+
+    ``prior`` is A0's prior over table cells (``BDeu1`` as registered, or ``CELL1``; plan 1.7, section 3.1). A record made
+    with ``CELL1`` says so (``arm_priors``); the noisy-or candidate has no prior over table cells.
+    """
+    check_prior(prior)
     cfg = preset(
         "G-out", mechanism="noisy-or", root_entities=s.root_entities, test_root_entities=s.test_root_entities,
         test_fan_ins=(s.test_fan_in,),
@@ -173,7 +189,9 @@ def benefit_one(seed: int, s: Settings) -> dict | None:
     a = train.schema.attr(child)
     gr = Grounder(train.schema, train.skeleton)
     cand = _candidates(train, child)
-    m = map_family(train.schema, gr, train.values, child, cand, 2, True)  # A0: the learner, with gate search
+    m = map_family(
+        train.schema, gr, train.values, child, cand, 2, True, **prior_kwargs(prior)
+    )  # A0: the learner, with gate search
     m["values"] = train.values
     no = family_noisy_or(train.schema, gr, train.values, child, cand, m, s.margin)  # what learn_theory does
     # the planted probabilities in the test world
@@ -203,15 +221,20 @@ def benefit_one(seed: int, s: Settings) -> dict | None:
         gain, gain_slots = float(no["bic_gain"]), float(no["bic_gain_slots"])
     chosen = bool(no is not None and no["chosen"])
     ll_with = ll_no if chosen and ll_no is not None else ll_a0
-    return {
+    out = {
         "seed": seed, "child": child, "checks": checks, "planted_parents": [parent], "world_stats": {"train": train.stats, f"test{s.test_fan_in}": test.stats}, "chosen": chosen, "bic_gain": gain, "bic_gain_slots": gain_slots, "excess_a0": ll_true - ll_a0,
         "excess_no": None if ll_no is None else ll_true - ll_no, "excess_with": ll_true - ll_with,
         "difference": (ll_true - ll_with) - (ll_true - ll_a0), "test_entities": len(y),
     }  # fmt: skip
+    if prior != PRIOR_BDEU1:
+        out["arm_priors"] = {"a0": prior}
+    return out
 
 
-def false_selection_one(seed: int, s: Settings, gs=None) -> list[dict]:
-    """One G-shift theory: for each family with a to-many planted parent, would BIC choose the noisy-or?"""
+def false_selection_one(seed: int, s: Settings, gs=None, prior: str = PRIOR_BDEU1) -> list[dict]:
+    """One G-shift theory: for each family with a to-many planted parent, would BIC choose the noisy-or? ``prior`` is A0's
+    prior over table cells, as in :func:`benefit_one`."""
+    check_prior(prior)
     if gs is None:
         gs = generate_config(seed, preset("G-shift", root_entities=s.root_entities, test_fan_ins=()))
     g = gs.train
@@ -223,7 +246,7 @@ def false_selection_one(seed: int, s: Settings, gs=None) -> list[dict]:
         slots = _candidates(g, name)
         if not slots:
             continue
-        m = map_family(g.schema, gr, g.values, name, slots, 2, True)  # A0, with gate search
+        m = map_family(g.schema, gr, g.values, name, slots, 2, True, **prior_kwargs(prior))  # A0, with gate search
         m["values"] = g.values
         cand = family_noisy_or(g.schema, gr, g.values, name, slots, m, s.margin)  # what learn_theory does
         parents, deg = shift_inputs(gr, g.schema.attr(name), fam, g.values, m)
@@ -238,6 +261,7 @@ def false_selection_one(seed: int, s: Settings, gs=None) -> list[dict]:
                     "gain_slots": float(cand["bic_gain_slots"]),
                     "checks": training_checks(gr, g.schema.attr(name), g.values[name], m, *dsl),
                     "planted_parents": to_many_parents(fam, g.schema.attr(name), {"train": (gr, g.values)}),
+                    **({"arm_priors": {"a0": prior}} if prior != PRIOR_BDEU1 else {}),
                 }
             )
     return rows
