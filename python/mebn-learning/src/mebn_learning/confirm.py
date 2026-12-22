@@ -371,7 +371,7 @@ def gshift_theory(args) -> list[dict]:
         m["values"] = train.values
         parents, deg = shift_inputs(gr, a, fam, train.values, m)
         checks = {
-            **training_checks(gr, a, y, m, deg, parents),
+            **training_checks(gr, a, y, m, deg, parents, **prior_kwargs(prior)),
             "bic_gain_slots": None,
         }
         wgr = {"train": (gr, train.values)}
@@ -401,7 +401,7 @@ def gshift_theory(args) -> list[dict]:
             "low_support": low, "checks": checks, "planted_parents": planted_parents,
         }  # fmt: skip
         if prior != PRIOR_BDEU1:
-            row["arm_priors"] = _arm_priors(prior, ("one",))
+            row["arm_priors"] = {**_arm_priors(prior, ("one",)), "checks": prior}
         rows.append(row)
     return (rows or [_dropped(seed, size, "no family with a planted to-many parent")]) + _world_rows(seed, size, gs)
 

@@ -111,7 +111,9 @@ def to_many_parents(fam, a, worlds: dict) -> list[dict]:
     return out
 
 
-def training_checks(g: Grounder, a, y, m: dict, degree_slots: list, parents: list = ()) -> dict:
+def training_checks(
+    g: Grounder, a, y, m: dict, degree_slots: list, parents: list = (), prior: str = PRIOR_BDEU1
+) -> dict:
     """Experiment 6's training-data checks (1) and (2) for one family (``m`` is A0's ``map_family`` result), as
     the research lead ruled them (R15). Check (3), the noisy-or's BIC gain over the best table with no parent or one
     to-many parent, is ``bic_gain_slots``.
@@ -125,15 +127,21 @@ def training_checks(g: Grounder, a, y, m: dict, degree_slots: list, parents: lis
       ``None`` without a slot that varies. The median is over all groundings of the child's type.
     * ``cnt4_minus_a0``: the same count tables minus A0's own table (R15: the count table of check (1)); the largest
       over ``parents``, ``None`` when there are none.
+
+    ``prior`` is the prior over table cells of every term (#2479): the A0 arm's (``m`` was learned under it). Every term
+    follows it, the one-parent tables of check (1) included, so that a record scores all its tables under one prior and
+    ``cnt4_minus_a0`` and ``cnt4_minus_best_one_parent`` share their count table. A record made with ``CELL1`` says so
+    (``arm_priors["checks"]``).
     """
+    kw = prior_kwargs(prior)
     one_parent, minus_a0 = None, None
     for slot, cnt in parents:
         c4 = np.minimum(np.asarray(cnt), 3).astype(np.int64)
         best_single = max(
-            log_ml(y, a.r, [col], [card])
+            log_ml(y, a.r, [col], [card], **kw)
             for col, card in (g.column(a.etype, f, m["values"]) for f in variants(g.schema, slot))
         )
-        count_table = log_ml(y, a.r, [c4], [4])
+        count_table = log_ml(y, a.r, [c4], [4], **kw)
         v = float(count_table - best_single)
         one_parent = v if one_parent is None else max(one_parent, v)
         w = float(count_table - m["fs"].logml[m["best"]])
@@ -141,14 +149,14 @@ def training_checks(g: Grounder, a, y, m: dict, degree_slots: list, parents: lis
     cols, cards = zip(*[g.column(a.etype, f, m["values"]) for f in m["feats"]]) if m["feats"] else ((), ())
     cols, cards = list(cols), list(cards)
     mask = m.get("mask")
-    base = log_ml(y, a.r, cols, cards, 1.0, mask)
+    base = log_ml(y, a.r, cols, cards, 1.0, mask, **kw)
     best = None
     for sl in degree_slots:
         d = g.counts(a.etype, sl, m["values"]).sum(axis=1)
         hi = (d > np.median(d)).astype(np.int64)
         if hi.min() == hi.max():
             continue
-        bf = float(log_ml(y, a.r, cols + [hi], cards + [2], 1.0, mask) - base)
+        bf = float(log_ml(y, a.r, cols + [hi], cards + [2], 1.0, mask, **kw) - base)
         best = bf if best is None else max(best, bf)
     return {"cnt4_minus_a0": minus_a0, "cnt4_minus_best_one_parent": one_parent, "degree_bf": best}
 
@@ -204,7 +212,7 @@ def benefit_one(seed: int, s: Settings, prior: str = PRIOR_BDEU1) -> dict | None
     ll_a0 = _table_loglik(train, test, child, m)
     tr_slot = Slot((Step(p["slot"]["path"][0]["fk"], False),), p["slot"]["attr"])
     tr_count = gr.counts(a.etype, tr_slot, train.values)[:, p["on_state"]]
-    checks = training_checks(gr, a, train.values[child], m, [tr_slot], [(tr_slot, tr_count)])
+    checks = training_checks(gr, a, train.values[child], m, [tr_slot], [(tr_slot, tr_count)], **prior_kwargs(prior))
     worlds = {"train": (gr, train.values), f"test{s.test_fan_in}": (gt, test.values)}
     parent = {
         "slot": slot_key(tr_slot),
@@ -227,7 +235,7 @@ def benefit_one(seed: int, s: Settings, prior: str = PRIOR_BDEU1) -> dict | None
         "difference": (ll_true - ll_with) - (ll_true - ll_a0), "test_entities": len(y),
     }  # fmt: skip
     if prior != PRIOR_BDEU1:
-        out["arm_priors"] = {"a0": prior}
+        out["arm_priors"] = {"a0": prior, "checks": prior}
     return out
 
 
@@ -259,9 +267,9 @@ def false_selection_one(seed: int, s: Settings, gs=None, prior: str = PRIOR_BDEU
                     "chosen": bool(cand["chosen"]),
                     "gain": float(cand["bic_gain"]),
                     "gain_slots": float(cand["bic_gain_slots"]),
-                    "checks": training_checks(gr, g.schema.attr(name), g.values[name], m, *dsl),
+                    "checks": training_checks(gr, g.schema.attr(name), g.values[name], m, *dsl, **prior_kwargs(prior)),
                     "planted_parents": to_many_parents(fam, g.schema.attr(name), {"train": (gr, g.values)}),
-                    **({"arm_priors": {"a0": prior}} if prior != PRIOR_BDEU1 else {}),
+                    **({"arm_priors": {"a0": prior, "checks": prior}} if prior != PRIOR_BDEU1 else {}),
                 }
             )
     return rows

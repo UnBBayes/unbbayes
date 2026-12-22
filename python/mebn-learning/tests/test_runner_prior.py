@@ -112,10 +112,10 @@ def test_a_cell1_record_names_the_prior_of_every_arm():
     for r in _records(confirm.gmain_theory((GMAIN[0], GMAIN[1], {"h2"}, PRIOR_CELL1))):
         assert r["arm_priors"] == {"a0": PRIOR_CELL1}  # no ONE or FLAT in an H2-only record
     for r in _records(confirm.gshift_theory((*GSHIFT, PRIOR_CELL1))):
-        assert r["arm_priors"] == {"a0": PRIOR_CELL1, "one": PRIOR_BDEU1}
+        assert r["arm_priors"] == {"a0": PRIOR_CELL1, "one": PRIOR_BDEU1, "checks": PRIOR_CELL1}
     for fn, args in ((confirm.gout_theory, GOUT), (confirm.gshift_false_theory, GFALSE)):
         recs = _records(fn((*args, PRIOR_CELL1)))
-        assert recs and all(r["arm_priors"] == {"a0": PRIOR_CELL1} for r in recs), fn.__name__
+        assert recs and all(r["arm_priors"] == {"a0": PRIOR_CELL1, "checks": PRIOR_CELL1} for r in recs), fn.__name__
 
 
 def test_an_unknown_prior_is_refused():
@@ -123,3 +123,34 @@ def test_an_unknown_prior_is_refused():
         confirm.gmain_theory((*GMAIN, "BDeu2"))
     with pytest.raises(ValueError):
         h6c_dev.benefit_one(GOUT[0], h6c_dev.Settings(seed0=GOUT[0], theories=1, root_entities=40), prior="nope")
+
+
+def test_the_training_checks_score_every_term_under_the_arms_prior(monkeypatch):
+    """Review of #2483: every log_ml call of measure.training_checks (count table, one-parent tables, A0's table with
+    and without the degree parent) uses A0's prior, in all three runners that record the checks."""
+    seen = []
+    real = core.log_ml
+
+    def spy(*a, prior=PRIOR_BDEU1, **k):
+        seen.append(prior)
+        return real(*a, prior=prior, **k)
+
+    monkeypatch.setattr(h6c_dev, "log_ml", spy)
+    for fn, args in (
+        (confirm.gshift_theory, GSHIFT),
+        (confirm.gout_theory, GOUT),
+        (confirm.gshift_false_theory, GFALSE),
+    ):
+        seen.clear()
+        recs = _records(fn((*args, PRIOR_CELL1)))
+        assert recs and seen and set(seen) == {PRIOR_CELL1}, fn.__name__
+        seen.clear()
+        _records(fn(args))
+        assert seen and set(seen) == {PRIOR_BDEU1}, fn.__name__
+
+
+def test_the_training_checks_change_under_cell1():
+    """Not inert: on the same G-shift seed, the checks of some family differ between A0 and A0-CELL1."""
+    a = _records(confirm.gshift_theory(GSHIFT))
+    b = _records(confirm.gshift_theory((*GSHIFT, PRIOR_CELL1)))
+    assert any(x["checks"]["degree_bf"] != y["checks"]["degree_bf"] for x, y in zip(a, b))

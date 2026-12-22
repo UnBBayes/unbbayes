@@ -54,7 +54,9 @@ shared workers of the confirmation runners take the prior of A0 as an optional l
 - `measure.benefit_one(seed, settings, prior=...)` and `measure.false_selection_one(seed, settings, gs, prior=...)`.
 
 Every learner call of A0 takes it: the structure search (`map_family`, with and without gate search) and every table A0
-fits, H2's held-out tables included. The baselines keep their registered settings: `ONE`'s and `FLAT`'s parent sets and
+fits, H2's held-out tables included. So do the training-data checks of `measure.training_checks` (R15), every term of
+them: A0's own table, the count table and the one-parent tables of check (1), so that a record scores all its tables
+under one prior (`arm_priors["checks"]`). The baselines keep their registered settings: `ONE`'s and `FLAT`'s parent sets and
 `ONE`'s table do not change. A record made with `CELL1` carries `arm_priors`, the prior of every arm in it (for example
 `{"a0": "CELL1", "one": "BDeu1", "flat": "BDeu1"}`). Without a prior, or with `BDeu1`, a worker makes the call it made
 before, and its records are the same bytes with no `arm_priors` key. H1, H2 and H6 keep A0 and are not rerun, so their
