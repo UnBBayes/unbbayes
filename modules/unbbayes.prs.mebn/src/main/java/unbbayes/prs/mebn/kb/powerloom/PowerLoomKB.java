@@ -679,8 +679,8 @@ public class PowerLoomKB implements KnowledgeBase {
 			}
 			// end of list of variables
 			command += ") (=> (";	
-			// print type of 1st arg
-			command += PowerLoomNames.symbol(wildCardArgs.get(0).getType().getName().toUpperCase()) + " ";
+			// print type of 1st arg; not upper-cased: a barred name is case-sensitive (#342)
+			command += PowerLoomNames.symbol(wildCardArgs.get(0).getType().getName()) + " ";
 			// print 1st wildcard arg
 			command += wildCardArgs.get(0).getName();
 			command += ")  ";
@@ -1434,9 +1434,9 @@ public class PowerLoomKB implements KnowledgeBase {
 		int argcount = 0;
 		if(resident.getTypeOfStates() != IResidentNode.BOOLEAN_RV_STATES){
 			
-			// filling ordinary
+			// filling ordinary; the name is not upper-cased: a barred name is case-sensitive (#342)
 			
-			queryString = "( retrieve all ( = ( " + PowerLoomNames.symbol(resident.getName().toUpperCase()); 
+			queryString = "( retrieve all ( = ( " + PowerLoomNames.symbol(resident.getName()); 
 			List<ObjectEntityInstance> argumentList = new ArrayList<ObjectEntityInstance>();
 			for(Argument argument: resident.getArgumentList()){
 				queryString += " ?x" + argcount;

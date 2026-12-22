@@ -14,10 +14,14 @@ import org.junit.Before;
 import org.junit.Test;
 
 import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.mebn.IResidentNode;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.CategoricalStateEntity;
+import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.ssbn.LiteralEntityInstance;
@@ -102,5 +106,77 @@ public class PowerLoomKBNameEscapingTest {
 				LiteralEntityInstance.getInstance("x) (EX2_label y", ox2.getValueType()))));
 		assertNotNull("RX2(x) (EX2_label y) has a finding", otherValue);
 		assertEquals("false", otherValue.getState().getName());
+	}
+
+	/**
+	 * Adds, before the knowledge base is built, an entity {@code my type} and a non-boolean resident
+	 * {@code rn x(ov)}, ov of type {@code my type}, with states {@code high} and {@code low}. Both names need
+	 * bars, and a barred name is case-sensitive: an upper-cased {@code |RN X|} is another, undeclared, name.
+	 *
+	 * @return the resident {@code rn x}
+	 */
+	private ResidentNode addNonBooleanResidentOnAnOddType() throws Exception {
+		ObjectEntity myType = mebn.getObjectEntityContainer().createObjectEntity("my type");
+		MFrag mfrag = mebn.getDomainMFragList().get(0);
+		OrdinaryVariable ov = new OrdinaryVariable("ov", myType.getType(), mfrag);
+		mfrag.addOrdinaryVariable(ov);
+		ResidentNode rnx = new ResidentNode("rn x", mfrag);
+		mfrag.addResidentNode(rnx);
+		rnx.addArgument(ov, true);
+		rnx.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
+		for (String state : new String[] { "high", "low" }) {
+			CategoricalStateEntity value = mebn.getCategoricalStatesEntityContainer().createCategoricalEntity(state);
+			rnx.addPossibleValueLink(value);
+			value.addNodeToListIsPossibleValueOf(rnx);
+		}
+		kb = PowerLoomKB.getNewInstanceKB();
+		kb.createGenerativeKnowledgeBase(mebn);
+		return rnx;
+	}
+
+	/**
+	 * @param type the entity
+	 * @param name a name
+	 * @return a new instance of that entity with that name, in the model and in the knowledge base
+	 */
+	private ObjectEntityInstance insertInstance(ObjectEntity type, String name) throws Exception {
+		ObjectEntityInstance instance = type.addInstance(name);
+		mebn.getObjectEntityContainer().addEntityInstance(instance);
+		kb.insertEntityInstance(instance);
+		return instance;
+	}
+
+	/** fillFindings reads back a finding of a non-boolean resident whose name needs bars. */
+	@Test
+	public void fillFindingsOfANonBooleanResidentWithAnOddName() throws Exception {
+		ResidentNode rnx = addNonBooleanResidentOnAnOddType();
+		ObjectEntity myType = mebn.getObjectEntityContainer().getObjectEntityByName("my type");
+		ObjectEntityInstance i1 = insertInstance(myType, "i1");
+		kb.insertRandomVariableFinding(new RandomVariableFinding(rnx, new ObjectEntityInstance[] { i1 },
+				mebn.getCategoricalStatesEntityContainer().getCategoricalState("high"), mebn));
+		rnx.cleanRandomVariableFindingList();
+
+		kb.fillFindings(rnx);
+
+		List<RandomVariableFinding> findings = rnx.getRandomVariableFindingList();
+		assertEquals("one finding read back: " + findings, 1, findings.size());
+		assertEquals("high", findings.get(0).getState().getName());
+	}
+
+	/** A wildcard finding on an argument whose type needs bars is presumed for every instance of the type. */
+	@Test
+	public void wildcardFindingOnAnOddType() throws Exception {
+		ResidentNode rnx = addNonBooleanResidentOnAnOddType();
+		ObjectEntity myType = mebn.getObjectEntityContainer().getObjectEntityByName("my type");
+		ObjectEntityInstance any = myType.addInstance(kb.getWildCardSymbol() + "w");
+		kb.insertRandomVariableFinding(new RandomVariableFinding(rnx, new ObjectEntityInstance[] { any },
+				mebn.getCategoricalStatesEntityContainer().getCategoricalState("low"), mebn));
+		insertInstance(myType, "i2");
+
+		OrdinaryVariable ov = rnx.getOrdinaryVariableList().get(0);
+		StateLink value = kb.searchFinding(rnx, Arrays.asList(OVInstance.getInstance(ov,
+				LiteralEntityInstance.getInstance("i2", ov.getValueType()))));
+		assertNotNull("rn x(i2) is presumed from the wildcard finding", value);
+		assertEquals("low", value.getState().getName());
 	}
 }
