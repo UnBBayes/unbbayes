@@ -41,9 +41,20 @@ class ProductBranchTest(unittest.TestCase):
         for branch in ("release/4.50.0", "release/4.50.0-commit", "release/475-core-4.37.56", "main", "feature/web-1.1.0", "", None, "release/newthing-1.0.0"):
             self.assertIsNone(cvs.branch_scope([branch]), branch)
 
-    def test_the_first_product_branch_of_head_base_and_ref_wins(self):
+    def test_the_first_product_branch_wins(self):
         self.assertIsNotNone(cvs.branch_scope(["feature/x", "release/web-1.1.0", "main"]))
         self.assertIsNone(cvs.branch_scope(["feature/x", "main"]))
+
+    def test_a_forward_merge_into_main_keeps_the_full_check(self):
+        """A pull request from release/web-1.1.0 into main has that head; the head is never read, so core's check still runs."""
+        env = {"GITHUB_HEAD_REF": "release/web-1.1.0", "GITHUB_BASE_REF": "main", "GITHUB_REF_NAME": "123/merge"}
+        self.assertIsNone(cvs.scope_from([], env))
+
+    def test_scope_comes_from_the_flag_then_the_base_then_the_pushed_branch(self):
+        self.assertIsNotNone(cvs.scope_from([], {"GITHUB_BASE_REF": "release/web-1.1.0"}))            # a PR into the product branch
+        self.assertIsNotNone(cvs.scope_from([], {"GITHUB_BASE_REF": "", "GITHUB_REF_NAME": "release/web-1.1.0"}))   # a push to it
+        self.assertIsNotNone(cvs.scope_from(["--branch", "release/web-1.1.0"], {"GITHUB_BASE_REF": "main"}))
+        self.assertIsNone(cvs.scope_from([], {"GITHUB_REF_NAME": "main"}))
 
 
 class StepRuleTest(unittest.TestCase):

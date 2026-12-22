@@ -20,15 +20,15 @@ or ``(x+1).0.0``. A skip (1.1.3 -> 1.2.3) or a step back fails. A component with
 checked. Lines whose version is not ``x.y.z`` (``@core``) are not checked.
 
     python3 tools/release/check_version_steps.py              # from anywhere in a checkout with the tags fetched
-    python3 tools/release/check_version_steps.py --branch release/web-1.1.0   # a product's release branch (also read from GitHub's env)
+    python3 tools/release/check_version_steps.py --branch release/web-1.1.0   # a product's release branch (also read from GitHub's base/ref env)
 
 **Product release branches.** A branch ``release/<product>-<version>`` (``release/web-1.1.0``) is cut for one product and
 can predate the core release that came after it, so its versions.txt looks like a step back for every component that
 is not the product's own (#2526). On such a branch only the product's own components are checked: ``web``, ``mcp``,
 ``python``, ``docs`` and ``rest`` have none in versions.txt (nothing to check), ``learning`` has ``unbbayes.learning*``,
 ``plugins`` has every plug-in (everything but core). A branch that is not of that form (``release/4.50.0``, a pull
-request into main) and a product not listed here get the full check. The branch is the pull request's head or base
-branch, or the pushed one.
+request into main) and a product not listed here get the full check. The branch is the pull request's base branch or the pushed one,
+never the pull request's head (a forward merge from the product branch into main gets the full check).
 
 Needs the release tags locally; CI fetches them at depth 1 (``checks.yml``, step ``version-steps``). Exits 1 with
 one line per wrong component, 0 otherwise. Only the standard library.
@@ -72,6 +72,14 @@ def branch_scope(branches) -> "callable | None":
         if m and m[1] in PRODUCT_COMPONENTS:
             return PRODUCT_COMPONENTS[m[1]]
     return None
+
+
+def scope_from(argv, env) -> "callable | None":
+    """The scope of this run: from ``--branch``, then the pull request's base branch, then the pushed branch. Never the pull request's head branch: a forward
+    merge from release/web-1.1.0 into main has that head, and must still get core's full check (Uber TL on #2527)."""
+    branches = [argv[i + 1] for i, a in enumerate(argv) if a == "--branch" and i + 1 < len(argv)]
+    branches += [env.get(k, "") for k in ("GITHUB_BASE_REF", "GITHUB_REF_NAME")]
+    return branch_scope(branches)
 
 
 def parse(version: str) -> tuple[int, int, int] | None:
@@ -177,11 +185,9 @@ def released_versions() -> tuple[str, dict[str, tuple[int, int, int]]]:
 def main(argv=None) -> int:
     import os
     argv = sys.argv[1:] if argv is None else argv
-    branches = [argv[i + 1] for i, a in enumerate(argv) if a == "--branch" and i + 1 < len(argv)]
-    branches += [os.environ.get(k, "") for k in ("GITHUB_HEAD_REF", "GITHUB_BASE_REF", "GITHUB_REF_NAME")]
+    scope = scope_from(argv, os.environ)
     base, released = released_versions()
     current = read_versions((ROOT / VERSIONS).read_text(encoding="utf-8"))
-    scope = branch_scope(branches)
     if scope is not None:
         current = {n: v for n, v in current.items() if scope(n)}
     bad = wrong_steps(current, released)
