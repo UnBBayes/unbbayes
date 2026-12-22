@@ -1,6 +1,6 @@
 # Instalar e executar
 
-O UnBBayes é um programa Java para desktop. Você precisa de um Java instalado e do zip da versão publicada
+O UnBBayes é um programa Java para desktop. Sem Java próprio? Use o [aplicativo de desktop com Java incluído](aplicativo-desktop.md). Caso contrário, você precisa de um Java instalado e do zip da versão publicada
 ou de uma compilação a partir do código-fonte. Os passos são os mesmos no Windows, no macOS e no Linux.
 
 *In English: [Install and run](../get-started/install.md).*

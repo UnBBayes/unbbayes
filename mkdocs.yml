@@ -131,12 +131,14 @@ nav:
   - Get started:
       - get-started/index.md
       - Install and run: get-started/install.md
+      - Desktop app with its own Java: get-started/desktop-app.md
       - Downloads: get-started/downloads.md
       - Your first Bayesian network: get-started/first-network.md
       - MEBN quick start: get-started/mebn-quick-start.md
       - Português:
           - pt/index.md
           - Instalar e executar: pt/instalar.md
+          - Aplicativo de desktop com Java incluído: pt/aplicativo-desktop.md
           - Sua primeira rede bayesiana: pt/primeira-rede.md
           - Início rápido do MEBN: pt/mebn-inicio-rapido.md
           - Abrir e salvar outros formatos: pt/formatos-de-arquivo.md

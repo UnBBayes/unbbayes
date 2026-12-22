@@ -10,7 +10,7 @@ from the 2002 API to the 2023 snapshots, are mirrored there too, with the same n
 Each product (the desktop app, the plug-ins, the web editor, the MCP server) has its own releases. The
 [download page](https://unbbayes.org/download/#products) links the current release of each. Don't use GitHub's "latest release": it is whichever
 product shipped last, which may not be the one you want (#1107). The current core release has the core zip,
-the plug-in zips and a `SHA256SUMS.txt`. [Install and run](install.md) explains what is in the zip and how to
+the plug-in zips and a `SHA256SUMS.txt`. The desktop app with its own Java has four archives, one per system: see [The desktop app with its own Java](desktop-app.md). [Install and run](install.md) explains what is in the classic zip and how to
 start it. The last release published on SourceForge was core 4.22.18 (March 2020); it is in the legacy list below.
 
 Plug-ins are separate zips. Each plug-in page says which one to use, for example
