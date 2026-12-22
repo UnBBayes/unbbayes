@@ -300,8 +300,21 @@ def _gb(v) -> str:
     return "not measured" if v is None else f"{v:.2f}"
 
 
+FITS = (
+    "ok",
+    "different",
+)  # the statuses of a form that ran within the budget (a difference past the bar is a verdict, not a size)
+
+
 def both_forms(rows: list[dict]) -> list[dict]:
-    """R45: per query, the larger of the two forms' largest cliques and footprints (plan §5's rule for L reads the larger of the two), with each form's."""
+    """R45: per query, the larger of the two forms' largest cliques and footprints (plan §5's rule for L reads the larger of the two), with each form's.
+
+    A query is ``under_budget`` only when both forms ran within the budget (status ``ok`` or ``different``). One whose form did not (R23: stopped
+    past the limit, out of memory, failed) is not dropped from L's figures (review of #2418): its ``budget_clique_cells`` is the larger of the two
+    forms' cliques, each the measured one or, for a form that gave no answer, the sizes pass's (``largest_clique_before_inference``), and it counts
+    for L as a query that is **not** under the budget at that size (R39: L is the largest measured clique under the budget, so L stays below it).
+    ``budget_clique_cells`` is None only when a form has neither a measured nor a sized clique.
+    """
     per: dict[str, dict] = {}
     for r in rows:
         f = r.get("form")
@@ -312,12 +325,21 @@ def both_forms(rows: list[dict]) -> list[dict]:
         q[f"{f}_largest_clique_cells"] = r.get("largest_clique_cells")
         q[f"{f}_peak_footprint_gb"] = r.get("peak_footprint_gb")
         q[f"{f}_status"] = r["status"]
+        q[f"{f}_sized_clique_cells"] = r.get("largest_clique_before_inference")
     for q in per.values():
         cells = [q.get(f"{f}_largest_clique_cells") for f in FORMS]
         gbs = [q.get(f"{f}_peak_footprint_gb") for f in FORMS]
         q["both_measured"] = all(c is not None for c in cells) and all(g is not None for g in gbs)
         q["largest_clique_cells"] = max(cells) if all(c is not None for c in cells) else None
         q["peak_footprint_gb"] = max(gbs) if all(g is not None for g in gbs) else None
+        q["under_budget"] = all(q.get(f"{f}_status") in FITS for f in FORMS)
+        known = [
+            q.get(f"{f}_largest_clique_cells")
+            if q.get(f"{f}_largest_clique_cells") is not None
+            else q.get(f"{f}_sized_clique_cells")
+            for f in FORMS
+        ]
+        q["budget_clique_cells"] = max(known) if all(c is not None for c in known) else None
     return list(per.values())
 
 
@@ -341,7 +363,25 @@ def render_both_forms(per: list[dict]) -> list[str]:
             f"{_gb(heaviest.get('direct_peak_footprint_gb'))}, hub {_gb(heaviest.get('hub_peak_footprint_gb'))})"
         )
     bigger = sum(1 for q in measured if q["direct_largest_clique_cells"] > q["hub_largest_clique_cells"])
-    out += [f"- queries whose direct form has the larger clique: {bigger}", ""]
+    out.append(f"- queries whose direct form has the larger clique: {bigger}")
+    over = sorted(
+        (q for q in per if not q["under_budget"]),
+        key=lambda q: (q["budget_clique_cells"] is None, q["budget_clique_cells"] or 0),
+    )
+    out.append(
+        f"- queries with a form not under the budget: {len(over)}. Each counts for L as **not under the budget** at the larger of its two "
+        "cliques (the measured one, or the sizes pass's for a form that gave no answer), so L stays below it (R39); none is left out of L's figures"
+        + (":" if over else ".")
+    )
+    for q in over:
+        forms = ", ".join(f"{f} {q.get(f'{f}_status')}" for f in FORMS)
+        size = (
+            f"{q['budget_clique_cells']:,} cells"
+            if q["budget_clique_cells"] is not None
+            else "size unknown (no measured or sized clique)"
+        )
+        out.append(f"  - `{q['key']}`: {size} ({forms})")
+    out.append("")
     return out
 
 

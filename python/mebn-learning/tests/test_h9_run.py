@@ -876,9 +876,15 @@ def test_size_case_refuses_a_size_with_one_form_or_a_hub_safety_net(monkeypatch)
         h9_run.size_case({}, {"queries": [{}]}, "h9-00")
 
 
-def _memory(tmp_path: Path, monkeypatch, direct_difference=1e-8, hub_difference=1e-8, hub_code=0, answer_form=None):
-    """The memory run on one query with a stand-in JVM: each form's record has its own difference; ``hub_code`` 77 stops the hub JVM at the cap."""
+def _memory(
+    tmp_path: Path, monkeypatch, direct_difference=1e-8, hub_difference=1e-8, hub_code=0, answer_form=None, sizes=None
+):
+    """The memory run on one query with a stand-in JVM: each form's record has its own difference; ``hub_code`` 77 stops the hub JVM at the cap.
+    ``sizes``: the query's row of a sizes pass written to the output folder first."""
     _world(tmp_path, "h9-01", 4)
+    if sizes is not None:
+        (tmp_path / "o").mkdir(parents=True, exist_ok=True)
+        (tmp_path / "o" / "h9-sizes.json").write_text(json.dumps({"queries": [{"key": "h9-01:case-00:0", **sizes}]}))
     monkeypatch.setattr(h9_run, "list_queries", lambda *a, **k: [("h9-01", "case-00", 0)])
     monkeypatch.setattr(h9_run.mtheory, "java_command", lambda *a, **k: ["java", *k.get("jvm_options", ())])
 
@@ -925,6 +931,28 @@ def test_a_hub_form_past_the_bar_or_that_does_not_fit_is_secondary(tmp_path: Pat
     rows, data, md = _memory(tmp_path / "cap", monkeypatch, hub_code=h9_run.HEAVYRUN_EXIT_CAP)
     assert rows[1]["status"] == "over_limit" and h9_run.memory_exit(rows) == 0
     assert data["both_forms"][0]["both_measured"] is False and "measured in both forms: 0" in md
+
+
+def test_a_query_whose_hub_form_does_not_fit_counts_for_l_as_not_under_the_budget_at_its_size(
+    tmp_path: Path, monkeypatch
+):
+    """Review of #2418: a query with a form that gave no answer is not dropped from L's figures; it counts as not under the budget at the larger of
+    its cliques, the hub's taken from the sizes pass since that form gave none."""
+    sizes = {"largest_clique_cells": 5000, "direct_largest_clique_cells": 1000, "hub_largest_clique_cells": 5000}
+    rows, data, md = _memory(tmp_path, monkeypatch, hub_code=h9_run.HEAVYRUN_EXIT_CAP, sizes=sizes)
+    both = data["both_forms"][0]
+    assert (
+        both["under_budget"] is False and both["budget_clique_cells"] == 5000 and both["largest_clique_cells"] is None
+    )
+    assert "queries with a form not under the budget: 1" in md
+    assert "`h9-01:case-00:0`: 5,000 cells (direct ok, hub over_limit)" in md
+    assert h9_run.memory_exit(rows) == 0  # still secondary for the verdict
+    (tmp_path / "none").mkdir()
+    _rows, data, md = _memory(tmp_path / "none", monkeypatch, hub_code=h9_run.HEAVYRUN_EXIT_CAP)
+    assert data["both_forms"][0]["budget_clique_cells"] is None and "size unknown (no measured or sized clique)" in md
+    (tmp_path / "fit").mkdir()
+    _rows, data, md = _memory(tmp_path / "fit", monkeypatch)
+    assert data["both_forms"][0]["under_budget"] is True and "queries with a form not under the budget: 0" in md
 
 
 def test_a_jvm_that_answers_in_the_other_form_is_a_failed_row(tmp_path: Path, monkeypatch):

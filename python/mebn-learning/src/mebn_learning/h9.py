@@ -112,7 +112,8 @@ def draw_queries(
     Both forms (R45 on #2076): ``size_of`` returns the sizes of :func:`mebn_learning.h9_run.size_case`, a dict with the largest clique of the direct
     form (the one H9 judges) and of the hub form (reported beside it) and ``largest_clique_cells``, the larger of the two. The cap compares that larger
     value with ``cap``, so a query is redrawn when **either** form is above it; a redrawn query lists ``forms_over_cap``, and a kept one carries
-    both sizes. A plain number is taken as the size of a single form (``largest_clique_cells`` only).
+    both sizes. A size without both forms (a plain number, or a dict missing a form) is refused with ``ValueError``: the cap never sizes one form
+    quietly (review of #2418).
     """
     values = w.values
     inner = [n for n in net.parents if net.parents[n]]
@@ -136,13 +137,18 @@ def draw_queries(
         if size_of is None or cap is None:
             return True
         sized = size_of(q)
-        sizes = dict(sized) if isinstance(sized, dict) else {"largest_clique_cells": sized}
-        cells_ = int(sizes["largest_clique_cells"])
-        forms = {
-            f: int(sizes[f"{f}_largest_clique_cells"])
-            for f in FORMS
-            if sizes.get(f"{f}_largest_clique_cells") is not None
-        }
+        missing = (
+            list(FORMS)
+            if not isinstance(sized, dict)
+            else [f for f in FORMS if sized.get(f"{f}_largest_clique_cells") is None]
+        )
+        if missing:
+            raise ValueError(
+                f"the size cap needs the largest clique of both forms (R45), but the size of {q['kind']} {q['attr']}({q['entity']}) "
+                f"has no {' or '.join(missing)} form: {sized!r}"
+            )
+        forms = {f: int(sized[f"{f}_largest_clique_cells"]) for f in FORMS}
+        cells_ = max(int(sized.get("largest_clique_cells") or 0), *forms.values())
         per_form = {f"{f}_largest_clique_cells": c for f, c in forms.items()}
         if cells_ > cap:
             rejected[q["kind"]] += 1
@@ -153,7 +159,7 @@ def draw_queries(
                     "entity": q["entity"],
                     "largest_clique_cells": cells_,
                     **per_form,
-                    **({"forms_over_cap": [f for f, c in forms.items() if c > cap]} if forms else {}),
+                    "forms_over_cap": [f for f, c in forms.items() if c > cap],
                 }
             )
             return False

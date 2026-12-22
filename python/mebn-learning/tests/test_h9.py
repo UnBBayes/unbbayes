@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from mebn_learning import h9
 
 
@@ -61,12 +63,22 @@ def _first_all_causes(out) -> set:
 asked: list = []  # the require_citable the cap passed to check_engine
 
 
+def _both(cells: int) -> dict:
+    """The sizes of a query that has ``cells`` cells in both forms, as the two-form sizes pass gives them."""
+    return {
+        "largest_clique_cells": cells,
+        "direct_largest_clique_cells": cells,
+        "hub_largest_clique_cells": cells,
+        "larger_form": "equal",
+    }
+
+
 def _sizer(monkeypatch, too_big):
-    """A stand-in for the Java sizes pass: the size of a one-query fixture is 10**9 when ``too_big(query)``, else 100."""
+    """A stand-in for the Java sizes pass: the size of a one-query fixture is 10**9 cells in both forms when ``too_big(query)``, else 100."""
     from mebn_learning import h9_run
 
     def fake(theory, fixture, name="h9-00", classpath=None, java=None, workdir=None):
-        return [10**9 if too_big(q) else 100 for q in fixture["queries"]]
+        return [_both(10**9 if too_big(q) else 100) for q in fixture["queries"]]
 
     monkeypatch.setattr(h9_run, "size_case", fake)
     engine = {
@@ -105,7 +117,7 @@ def test_a_forced_small_cap_redraws_only_the_big_query_and_keeps_its_kind_and_th
         kinds = [q["kind"] for q in b["queries"]]
         assert kinds.count("all_causes") == 1 and kinds.count("hidden_cause") == 3 and kinds.count("descendant") == 1
         assert [q for q in b["queries"] if q["kind"] != "all_causes"] == [
-            {k: v for k, v in q.items() if k != "largest_clique_cells"} | {"largest_clique_cells": 100}
+            q | {"largest_clique_cells": 100, "direct_largest_clique_cells": 100, "hub_largest_clique_cells": 100}
             for q in a["queries"]
             if q["kind"] != "all_causes"
         ], "the queries that fit are the ones drawn without a cap"
@@ -196,6 +208,21 @@ def test_the_cap_redraws_a_query_whose_hub_form_alone_is_above_l(tmp_path, monke
     rep = json.loads((capped / "size-cap.json").read_text())
     assert rep["redrawn"] > 0 and rep["redrawn_by_form"]["hub_only"] == rep["redrawn"]
     assert all(r["forms_over_cap"] == ["hub"] for r in rep["redrawn_queries"])
+
+
+@pytest.mark.parametrize(
+    "size",
+    [100, {"largest_clique_cells": 100}, {"largest_clique_cells": 100, "direct_largest_clique_cells": 100}],
+    ids=["plain number", "no form", "direct form only"],
+)
+def test_the_cap_refuses_a_size_without_both_forms(tmp_path, monkeypatch, size):
+    """Review of #2418: with --cap, a sizer that sizes one form (or none) is refused, never taken as the size of a single form."""
+    from mebn_learning import h9_run
+
+    _sizer(monkeypatch, lambda q: False)
+    monkeypatch.setattr(h9_run, "size_case", lambda theory, fixture, **kw: [size for _ in fixture["queries"]])
+    with pytest.raises(ValueError, match="both forms"):
+        h9.main([str(tmp_path), "--seeds", "1", "--cap", "1000"])
 
 
 def test_the_same_seed_gives_the_same_draw_with_a_cap(tmp_path, monkeypatch):
