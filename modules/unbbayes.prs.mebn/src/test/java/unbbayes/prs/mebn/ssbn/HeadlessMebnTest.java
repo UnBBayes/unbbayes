@@ -29,9 +29,24 @@ import unbbayes.util.Debug;
  * Issue #358, step 1 (also the first slice of the golden tests of #1771): the headless query API on the shipped UBF /
  * PR-OWL 1 examples {@code VehicleIdentification} and {@code StarTrek}, each with its PowerLoom facts.
  *
- * <p>Golden values are the posteriors of the engine's own SSBN (the one the GUI builds), written to 1e-6, the limit the float
- * marginals of the network allow. Where a hand calculation exists it is given: with one image report of type Wheeled, the
- * posterior is the prior (0.1, 0.8, 0.1) times the likelihood of that report, normalised, which is (1, 20, 10) / 31.</p>
+ * <p><b>Golden values (1e-6, the limit of the network's float marginals), derived without UnBBayes.</b> The VehicleIdentification
+ * ones come from an exact enumeration of the SSBN for each object, with every table typed from the declarations in
+ * {@code VehicleIdentification.owl} and the evidence of {@code VehicleIdentification.plm}: TerrainType(Rgn1) = VeryRough and
+ * TerrainType(Rgn2) = Road set the ObjectType priors (0.8, 0.1, 0.1) and (0.1, 0.8, 0.1) over (Tracked, Wheeled, NonVehicle);
+ * MTI(Rpt1, T0) = MTI(Rpt1, T1) = Slow and MTI(Rpt2, T0) = Medium, MTI(Rpt2, T1) = Fast weigh the two Speed nodes;
+ * Weather is (0.75, 0.25). The enumeration agrees with the engine to about 1e-8. The two objects share no node, so a
+ * question on one does not move the other.</p>
+ *
+ * <p><b>Known engine bug (#2419), pinned.</b> In the engine's SSBN, Speed(obj, T0) is conditioned on Speed(obj, T1), not the
+ * other way round. The ObjectType posteriors are the same either way here; the Speed(Obj1, T1) values below are those of
+ * the reversed chain, and change to (Fast 6.70e-4, Medium 0.01834, Slow 0.97933, Stationary 1.61e-3, VeryFast 5.79e-5) when
+ * #2419 is fixed.</p>
+ *
+ * <p><b>StarTrek</b> builds one SSBN of 33 nodes with a largest clique of 140,625 cells for any question that the file's
+ * facts do not answer, which is beyond a hand calculation. Its golden checks are the ones that follow from the files alone:
+ * StarshipClass(ST1) = Freighter is a fact, so P(Freighter) = 1; ZoneNature(Z1) = DeepSpace likewise; and the StarshipClass
+ * table gives Freighter probability 0 under OperatorSpecies = Absurd, so P(OperatorSpecies(ST1) = Absurd) = 0. The rest
+ * of the OperatorSpecies distribution is pinned as a regression value of the engine, not a derived golden.</p>
  */
 public class HeadlessMebnTest {
 
@@ -74,23 +89,30 @@ public class HeadlessMebnTest {
 
 	private static final List<String> TYPES = Arrays.asList("NonVehicle", "Tracked", "Wheeled");
 
-	/** The file's own facts alone: two independent objects, one SSBN of four nodes. */
+	// hand-derived posteriors (class comment), over (NonVehicle, Tracked, Wheeled)
+	private static final double[] OBJ1 = { 0.0328238254, 0.949104701, 0.0180714737 };
+	private static final double[] OBJ2 = { 0.185616191, 0.012708524, 0.801675285 };
+	private static final double[] OBJ1_WHEELED_IMAGE = { 0.0126914207, 0.917434738, 0.0698738409 };
+	private static final double[] OBJ1_TRACKED_IMAGE = { 0.00343561439, 0.993411868, 0.00315251773 };
+	private static final double[] OBJ2_TRACKED_IMAGE = { 0.112574698, 0.0770761563, 0.810349146 };
+
+	/** The file's own facts alone (terrain and MTI reports): two independent objects, six nodes each. */
 	@Test
 	public void vehicleIdentificationWithoutFindings() throws Exception {
 		Result r = ask(vehicles, none(), new Question("ObjectType", "Obj1"), new Question("ObjectType", "Obj2"));
-		assertEquals(4, r.getSsbnNodes());
-		assertEquals(2, r.getLargestClique());
-		check(r.getAnswers().get(0), "ObjectType__Obj1", TYPES, 0.1, 0.8, 0.1);
-		check(r.getAnswers().get(1), "ObjectType__Obj2", TYPES, 0.1, 0.1, 0.8);
+		assertEquals(12, r.getSsbnNodes());
+		assertEquals(4, r.getLargestClique());
+		check(r.getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1);
+		check(r.getAnswers().get(1), "ObjectType__Obj2", TYPES, OBJ2);
 	}
 
-	/** An image report of type Wheeled: the hand calculation of the class comment. */
+	/** An image report of type Wheeled adds the report and the weather: eight nodes. */
 	@Test
 	public void vehicleIdentificationWithAnImageReport() throws Exception {
 		Result r = ask(vehicles, Arrays.asList(finding("ImageTypeReport", "Wheeled", "Rpt1")), new Question("ObjectType", "Obj1"));
-		assertEquals(4, r.getSsbnNodes());
-		assertEquals(3, r.getLargestClique());
-		check(r.getAnswers().get(0), "ObjectType__Obj1", TYPES, 1 / 31.0, 20 / 31.0, 10 / 31.0);
+		assertEquals(8, r.getSsbnNodes());
+		assertEquals(4, r.getLargestClique());
+		check(r.getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1_WHEELED_IMAGE);
 	}
 
 	/** An image report of type Tracked, then one report per object: the objects are independent, so each keeps its own posterior. */
@@ -98,55 +120,65 @@ public class HeadlessMebnTest {
 	public void vehicleIdentificationWithReportsOnBothObjects() throws Exception {
 		Question q1 = new Question("ObjectType", "Obj1");
 		Result tracked = ask(vehicles, Arrays.asList(finding("ImageTypeReport", "Tracked", "Rpt1")), q1);
-		assertEquals(4, tracked.getSsbnNodes());
-		// likelihoods of a Tracked report (NonVehicle : Tracked : Wheeled) are 15 : 150 : 25, so (0.1, 0.8, 0.1) gives (1.5, 120, 2.5) / 124
-		check(tracked.getAnswers().get(0), "ObjectType__Obj1", TYPES, 1.5 / 124, 120 / 124.0, 2.5 / 124);
+		assertEquals(8, tracked.getSsbnNodes());
+		check(tracked.getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1_TRACKED_IMAGE);
 		Result both = ask(vehicles, Arrays.asList(finding("ImageTypeReport", "Wheeled", "Rpt1"), finding("ImageTypeReport", "Tracked", "Rpt2")),
 				q1, new Question("ObjectType", "Obj2"));
-		assertEquals(8, both.getSsbnNodes());
-		check(both.getAnswers().get(0), "ObjectType__Obj1", TYPES, 1 / 31.0, 20 / 31.0, 10 / 31.0);
-		// the same likelihoods on the prior (0.1, 0.1, 0.8) of Obj2 give (1.5, 15, 20) / 36.5
-		check(both.getAnswers().get(1), "ObjectType__Obj2", TYPES, 1.5 / 36.5, 15 / 36.5, 20 / 36.5);
+		assertEquals(16, both.getSsbnNodes());
+		check(both.getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1_WHEELED_IMAGE);
+		check(both.getAnswers().get(1), "ObjectType__Obj2", TYPES, OBJ2_TRACKED_IMAGE);
 	}
 
-	/** Two questions of different nodes share one SSBN. */
+	/** Two questions of different nodes share one SSBN. The Speed values are those of the reversed time chain of #2419. */
 	@Test
 	public void twoNodesOnOneSsbn() throws Exception {
 		Result r = ask(vehicles, Arrays.asList(finding("ImageTypeReport", "Wheeled", "Rpt1")),
 				new Question("ObjectType", "Obj1"), new Question("Speed", "Obj1", "T1"));
-		assertEquals(5, r.getSsbnNodes());
-		check(r.getAnswers().get(0), "ObjectType__Obj1", TYPES, 1 / 31.0, 20 / 31.0, 10 / 31.0);
+		assertEquals(8, r.getSsbnNodes());
+		check(r.getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1_WHEELED_IMAGE);
 		check(r.getAnswers().get(1), "Speed__Obj1_T1", Arrays.asList("Fast", "Medium", "Slow", "Stationary", "VeryFast"),
-				0.016129032, 0.31612903, 0.5870968, 0.06451613, 0.016129032);
+				1.77567271e-4, 0.0189277112, 0.980679401, 2.0220273e-4, 1.31175822e-5); // known bug #2419
 	}
 
-	/** StarTrek, situation 1: a node with six states (one is Absurd) and a four-node SSBN. */
+	private static final List<String> SPECIES = Arrays.asList("Absurd", "Cardassian", "Friend", "Klingon", "Romulan", "Unknown");
+	// engine regression values, not derived by hand (class comment); Absurd = 0 is derived
+	private static final double[] SPECIES_ST1 = { 0.0, 0.23572774, 0.20308861, 0.15834156, 0.14870408, 0.25413808 };
+
+	/**
+	 * StarTrek, situation 1: StarshipClass(ST1) = Freighter is a fact of the file, and the StarshipClass table gives Freighter
+	 * probability 0 under OperatorSpecies = Absurd, so P(Absurd) must be exactly 0 (the #2406 review; before the fix of that
+	 * review the file's findings never reached the SSBN and this was 0.96).
+	 */
 	@Test
 	public void starTrekOperatorSpecies() throws Exception {
 		Result r = ask(starTrek, none(), new Question("OperatorSpecies", "ST1"));
-		assertEquals(4, r.getSsbnNodes());
-		assertEquals(3, r.getLargestClique());
-		check(r.getAnswers().get(0), "OperatorSpecies__ST1",
-				Arrays.asList("Absurd", "Cardassian", "Friend", "Klingon", "Romulan", "Unknown"),
-				0.9604024, 0.0092134, 0.01005642, 0.008773951, 0.008330231, 0.0032236502);
+		assertEquals(33, r.getSsbnNodes());
+		Answer a = r.getAnswers().get(0);
+		assertEquals(0.0, a.getMarginal("Absurd"), 0.0); // derived golden: exactly 0
+		check(a, "OperatorSpecies__ST1", SPECIES, SPECIES_ST1); // regression
 	}
 
-	/** StarTrek: a node the facts decide (probability 1) and one that takes its table as is. */
+	/** StarTrek: nodes the file's facts decide, so their posteriors follow from the files alone. */
 	@Test
-	public void starTrekFactAndTable() throws Exception {
+	public void starTrekFacts() throws Exception {
 		Result r = ask(starTrek, none(), new Question("StarshipClass", "ST1"));
 		assertEquals(1, r.getSsbnNodes());
 		check(r.getAnswers().get(0), "StarshipClass__ST1",
 				Arrays.asList("Absurd", "Cruiser", "Explorer", "Freighter", "Frigate", "WarBird"), 0, 0, 0, 1, 0, 0);
-		r = ask(starTrek, none(), new Question("DangerToSelf", "ST1", "ST0"));
-		check(r.getAnswers().get(0), "DangerToSelf__ST1_ST0", Arrays.asList("Hi", "Low", "Medium", "Un"), 0.2, 0.4, 0.3, 0.1);
+		r = ask(starTrek, none(), new Question("ZoneNature", "Z1"));
+		assertEquals(1, r.getSsbnNodes());
+		check(r.getAnswers().get(0), "ZoneNature__Z1", Arrays.asList("BlackHoleBoundary", "DeepSpace", "PlanetarySystem"), 0, 1, 0);
 	}
 
-	/** One model, hundreds of calls in one JVM: same numbers every time, and no finding is left on the model. */
+	/**
+	 * One model, hundreds of calls in one JVM: same numbers every time, and the model is left as it was: no finding (neither the
+	 * call's nor the knowledge-base file's) and no entity instance the file added.
+	 */
 	@Test
 	public void repeatedCallsAreIdenticalAndLeaveTheModelAsItWas() throws Exception {
 		Question q = new Question("ObjectType", "Obj1");
 		List<Finding> image = Arrays.asList(finding("ImageTypeReport", "Wheeled", "Rpt1"));
+		int instancesBefore = vehicles.getMebn().getObjectEntityContainer().getListEntityInstances().size();
 		String baseline = ask(vehicles, none(), q).toJson();
 		String withImage = ask(vehicles, image, q).toJson();
 		for (int i = 0; i < 100; i++) {
@@ -158,6 +190,7 @@ public class HeadlessMebnTest {
 				assertTrue(n + " keeps no finding", n.getRandomVariableFindingList().isEmpty());
 			}
 		}
+		assertEquals(instancesBefore, vehicles.getMebn().getObjectEntityContainer().getListEntityInstances().size());
 	}
 
 	/** The JSON of the plainest call: the fixed parts character for character, the hashes against the files' own. */
@@ -169,11 +202,11 @@ public class HeadlessMebnTest {
 		String kbHash = HeadlessMebn.sha256(java.nio.file.Files.readAllBytes(new File(VEHICLES, "VehicleIdentification.plm").toPath()));
 		String noFindings = HeadlessMebn.sha256(new byte[0]);
 		assertEquals("{\"precision\":\"float32\",\"algorithm\":\"" + HeadlessMebn.ALGORITHM + "\",\"pruningRan\":true,"
-				+ "\"ssbn\":{\"nodes\":2,\"largestClique\":2,\"largestCliqueCells\":9,\"totalCells\":9},"
+				+ "\"ssbn\":{\"nodes\":6,\"largestClique\":4,\"largestCliqueCells\":225,\"totalCells\":265},"
 				+ "\"provenance\":{\"engineVersion\":\"" + HeadlessMebn.engineVersion() + "\",\"buildId\":\"" + HeadlessMebn.buildId()
 				+ "\",\"modelSha256\":\"" + modelHash + "\",\"knowledgeBaseSha256\":\"" + kbHash + "\",\"findingsSha256\":\"" + noFindings
 				+ "\"},\"answers\":[{\"node\":\"ObjectType\",\"arguments\":[\"Obj1\"],\"ssbnNode\":\"ObjectType__Obj1\","
-				+ "\"states\":[\"NonVehicle\",\"Tracked\",\"Wheeled\"],\"marginals\":[0.1,0.8,0.1]}]}", json);
+				+ "\"states\":[\"NonVehicle\",\"Tracked\",\"Wheeled\"],\"marginals\":[0.032823827,0.9491047,0.018071476]}]}", json); // OBJ1, as float32 prints it
 		assertEquals(64, modelHash.length());
 		assertEquals("float32", r.getPrecision());
 	}
@@ -202,22 +235,22 @@ public class HeadlessMebnTest {
 		assertArrayEquals(on.getAnswers().get(0).getMarginals(), off.getAnswers().get(0).getMarginals(), TOL);
 	}
 
-	/** The clique size in cells: a table over two three-state variables and one two-state variable has 18 cells. */
+	/** The clique size in cells: the largest clique holds the two five-state Speed nodes and two three-state nodes, 225 cells. */
 	@Test
 	public void cellsAndTheCap() throws Exception {
 		Question q = new Question("ObjectType", "Obj1");
 		List<Finding> image = Arrays.asList(finding("ImageTypeReport", "Wheeled", "Rpt1"));
 		Result r = HeadlessMebn.query(vehicles, image, Arrays.asList(q), null);
-		assertEquals(3, r.getLargestClique());
-		assertEquals(18, r.getLargestCliqueCells());
+		assertEquals(4, r.getLargestClique());
+		assertEquals(225, r.getLargestCliqueCells());
 		assertTrue(r.getTotalCells() >= r.getLargestCliqueCells());
-		HeadlessMebn.query(vehicles, image, Arrays.asList(q), new Options().maxCells(18)); // at the cap: allowed
+		HeadlessMebn.query(vehicles, image, Arrays.asList(q), new Options().maxCells(225)); // at the cap: allowed
 		try {
-			HeadlessMebn.query(vehicles, image, Arrays.asList(q), new Options().maxCells(17));
+			HeadlessMebn.query(vehicles, image, Arrays.asList(q), new Options().maxCells(224));
 			fail("cap");
 		} catch (HeadlessMebnException e) {
 			assertEquals(ErrorCode.CELL_CAP_EXCEEDED, e.getCode());
-			assertTrue(e.getMessage(), e.getMessage().contains("18 cells (3 variables)"));
+			assertTrue(e.getMessage(), e.getMessage().contains("225 cells (4 variables)"));
 		}
 	}
 
@@ -268,9 +301,7 @@ public class HeadlessMebnTest {
 	public void contradictingFindingIsAnErrorAndTheNextCallStillWorks() throws Exception {
 		Question q = new Question("OperatorSpecies", "ST1");
 		expect(ErrorCode.SSBN_FAILED, "could not be built", starTrek, Arrays.asList(finding("CloakMode", "true", "ST1")), q);
-		check(ask(starTrek, none(), q).getAnswers().get(0), "OperatorSpecies__ST1",
-				Arrays.asList("Absurd", "Cardassian", "Friend", "Klingon", "Romulan", "Unknown"),
-				0.9604024, 0.0092134, 0.01005642, 0.008773951, 0.008330231, 0.0032236502);
+		check(ask(starTrek, none(), q).getAnswers().get(0), "OperatorSpecies__ST1", SPECIES, SPECIES_ST1);
 	}
 
 	private static void expect(ErrorCode code, String messagePart, Model model, List<Finding> findings, Question... questions) {

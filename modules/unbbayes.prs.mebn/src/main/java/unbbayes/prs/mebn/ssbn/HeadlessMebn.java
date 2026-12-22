@@ -6,7 +6,9 @@ import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -513,6 +515,37 @@ public final class HeadlessMebn {
 		}
 	}
 
+	/**
+	 * The findings on each resident node and the entity instances of the model before the knowledge-base file's findings are
+	 * copied onto it, so that each call leaves the model as it found it (calls are repeatable, #358).
+	 */
+	private static final class ModelSnapshot {
+		private final MultiEntityBayesianNetwork mebn;
+		private final Map<ResidentNode, List<RandomVariableFinding>> findings = new LinkedHashMap<ResidentNode, List<RandomVariableFinding>>();
+		private final List<ObjectEntityInstance> instances;
+
+		ModelSnapshot(MultiEntityBayesianNetwork mebn) {
+			this.mebn = mebn;
+			for (ResidentNode r : mebn.getDomainResidentNodes()) {
+				findings.put(r, new ArrayList<RandomVariableFinding>(r.getRandomVariableFindingList()));
+			}
+			instances = new ArrayList<ObjectEntityInstance>(mebn.getObjectEntityContainer().getListEntityInstances());
+		}
+
+		/** Puts back the findings and removes the instances that were added since the snapshot. */
+		void restore() {
+			for (Map.Entry<ResidentNode, List<RandomVariableFinding>> e : findings.entrySet()) {
+				e.getKey().getRandomVariableFindingList().retainAll(e.getValue());
+			}
+			for (ObjectEntityInstance i : new ArrayList<ObjectEntityInstance>(mebn.getObjectEntityContainer().getListEntityInstances())) {
+				if (!instances.contains(i)) {
+					i.getInstanceOf().removeInstance(i);
+					mebn.getObjectEntityContainer().removeEntityInstance(i);
+				}
+			}
+		}
+	}
+
 	/** The call itself, without a time limit. */
 	private static Result run(Model model, List<Finding> findings, List<Question> questions, Options opt) throws HeadlessMebnException {
 		MultiEntityBayesianNetwork mebn = model.mebn;
@@ -544,10 +577,18 @@ public final class HeadlessMebn {
 			// PowerLoom for this call, and take it off the node in the end. A finding that contradicts a fact of the file
 			// makes PowerLoom raise a clash: an error, not a silent choice.
 			List<RandomVariableFinding> added = new ArrayList<RandomVariableFinding>();
+			ModelSnapshot snapshot = null;
 			try {
 				KnowledgeBase kb = service.fillKnowledgeBase(mebn, PowerLoomKB.getNewInstanceKB());
 				if (model.knowledgeBaseFile != null) {
 					kb.loadModule(model.knowledgeBaseFile, true);
+					// As the GUI does after loading a findings file (MEBNController.loadFindingsFile): copy the file's findings
+					// onto the resident nodes, which is where the generator reads evidence. Without it a fact of the file such as
+					// StarshipClass(ST1) = Freighter never reaches the SSBN (#2406 review). What it adds is taken off in finally.
+					snapshot = new ModelSnapshot(mebn);
+					for (ResidentNode resident : mebn.getDomainResidentNodes()) {
+						kb.fillFindings(resident);
+					}
 				}
 				// an entity the question names must exist, in the model or in the PowerLoom facts: no silent empty answer
 				for (Question q : questions) {
@@ -571,6 +612,9 @@ public final class HeadlessMebn {
 			} finally {
 				for (RandomVariableFinding f : added) {
 					f.getNode().removeRandomVariableFinding(f);
+				}
+				if (snapshot != null) {
+					snapshot.restore();
 				}
 			}
 		}
@@ -616,6 +660,7 @@ public final class HeadlessMebn {
 	/** Reads the posteriors of the questions off the SSBN, after the size checks. */
 	private static Result answers(SSBN ssbn, List<Question> questions, Options opt, Model model, String findingsHash)
 			throws HeadlessMebnException {
+
 		ProbabilisticNetwork net = ssbn == null ? null : ssbn.getProbabilisticNetwork();
 		if (net == null) {
 			throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN is empty: no network was built");
