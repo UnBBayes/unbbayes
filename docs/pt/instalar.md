@@ -22,8 +22,8 @@ Se o comando não for encontrado, instale um JDK ou JRE e abra um novo terminal.
 
 As versões são publicadas no GitHub. Abaixo, `<versão>` é o número que aparece na página da versão.
 
-1. Baixe `unbbayes-<versão>.zip` da
-   [versão mais recente](https://github.com/UnBBayes/unbbayes/releases/latest).
+1. Baixe `unbbayes-<versão>.zip` da versão atual do núcleo, com link na
+   [página de download](https://unbbayes.org/download/#products).
    A mesma página tem os ZIPs dos plug-ins e o `SHA256SUMS.txt`, para conferir os arquivos baixados
    (`shasum -a 256 -c SHA256SUMS.txt` no macOS e no Linux). As mudanças estão em
    [Novidades](novidades/index.md).

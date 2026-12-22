@@ -22,8 +22,8 @@ If the command is not found, install a JDK or JRE and open a new terminal.
 
 Releases are published on GitHub. Below, `<version>` stands for the number on the release page.
 
-1. Download `unbbayes-<version>.zip` from the
-   [latest release](https://github.com/UnBBayes/unbbayes/releases/latest).
+1. Download `unbbayes-<version>.zip` from the current core release, linked from the
+   [download page](https://unbbayes.org/download/#products).
    The same page has the plug-in ZIPs and `SHA256SUMS.txt`, to check the downloads
    (`shasum -a 256 -c SHA256SUMS.txt` on macOS and Linux). [What's new](../project/whats-new/index.md) lists
    the changes.
