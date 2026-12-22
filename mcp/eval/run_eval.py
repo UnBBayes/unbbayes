@@ -66,6 +66,11 @@ LEARNING_JAR = os.environ.get("UNBBAYES_LEARNING_JAR") or default_learning_jar()
 CLASSPATH = os.path.join(REPO, "mcp", "target", "lib", "*") + os.pathsep + LEARNING_JAR
 OLLAMA = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
 HYBRID_PRIOR_WEIGHT = 10  # hybrid-fit: the model's tables count as this many cases per row (fit_cpts prior_weight)
+# Every arm fitted with prior weight 0 (true-structure-fit, data-k2-random-order, data-hill-climbing-bic and
+# hybrid-k2-order's refit) adds this many cases per cell (fit_cpts pseudocount), EvalKit's constant: a fit near
+# maximum likelihood, as the arms were fitted before #1092. fit_cpts' own default, one case per cell, dominates
+# large tables at 1,000 rows and made the true-structure ceiling worse than hybrid-fit on Insurance (#2451).
+EVAL_PSEUDOCOUNT = 1e-6
 TOLERANCE = 0.01  # an answer is "correct" when every state is within this of UnBBayes's value
 
 
@@ -205,7 +210,7 @@ class Learner:
     estimator: fit_cpts.
 
     - fit(): open a network, load the data, fit_cpts with the current tables as a prior worth
-      prior_weight cases per row (0: the data alone, with fit_cpts' one-case smoothing), save.
+      prior_weight cases per row (0: the data alone, with EVAL_PSEUDOCOUNT cases per cell, #2451), save.
     - learn(): learn_network finds the arcs; the tables are then fitted with fit_cpts on a copy
       of those arcs that has the true network's states. learn_network's own network knows only the
       states that occur in the data, and a state that 100 rows never show would make every query
@@ -253,11 +258,18 @@ class Learner:
                 f.write("\t".join(r[i] for i in keep) + "\n")
         return out, constant
 
-    def fit(self, net_path, data, out, prior_weight):
-        """Refits every table of net_path to data and saves the result to out."""
+    def fit(self, net_path, data, out, prior_weight, pseudocount=EVAL_PSEUDOCOUNT):
+        """Refits every table of net_path to data and saves the result to out.
+
+        With prior_weight 0 the tables get pseudocount cases per cell (EvalKit's 1e-6 by default,
+        #2451); with a prior, fit_cpts takes no pseudocount.
+        """
         self._ok("open_network", {"path": self.rel(net_path)})
         self.load(data)
-        self._ok("fit_cpts", {"prior_weight": prior_weight})
+        args = {"prior_weight": prior_weight}
+        if prior_weight == 0:
+            args["pseudocount"] = pseudocount
+        self._ok("fit_cpts", args)
         self._ok("save_network", {"path": self.rel(out)})
         return out
 

@@ -730,7 +730,9 @@ JSON, and errors come back as a `code` and a hint, never as an exception:
 - `learn_network` learns a structure and its tables from it. It accepts `algorithm` (GES by default, `K2`,
   `HillClimbing`, `Tabu` or `MMHC`), `order`, `required_arcs` and `forbidden_arcs`, and opens the result in the session.
 - `fit_cpts` learns the tables of the network open now and keeps its structure. Use it for a structure you or a
-  language model drew; `prior_weight` keeps the current tables as a prior worth that many cases per row.
+  language model drew; `prior_weight` keeps the current tables as a prior worth that many cases per row. Without a
+  prior, every cell gets one case of smoothing, so no probability is 0 for want of a case; `pseudocount` sets
+  another number (`1e-6` is close to the plain frequencies, for comparing with another tool's maximum-likelihood fit).
 
 You don't register anything: with the Learning jar on the class path, `ActionRegistry.standard()` finds the
 learner and adds the three actions. A search that runs past the session's learning limit (120 s by default,

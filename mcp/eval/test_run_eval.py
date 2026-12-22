@@ -95,6 +95,69 @@ class WithoutJava(unittest.TestCase):
                 self.assertEqual(os.path.join(nets, "true-child.net"), run_eval.fetch_bnlearn("child"))
 
 
+class FakeMcp:
+    """Stands in for the learning server: records every call, answers learn_network with no arcs."""
+
+    calls = []
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def call(self, tool, args):
+        FakeMcp.calls.append((tool, args))
+        return {"ok": True, "data": {"arcs": []} if tool == "learn_network" else {}}
+
+    def close(self):
+        pass
+
+
+class EveryWeightZeroArmIsNearMle(unittest.TestCase):
+    """#2451: every arm fitted without a prior sends EvalKit's 1e-6 per cell; hybrid-fit keeps its prior."""
+
+    def setUp(self):
+        FakeMcp.calls = []
+        self.work = tempfile.mkdtemp(prefix="eval-2451-")
+        self.data = os.path.join(self.work, "two-100.tsv")
+        with open(self.data, "w") as f:
+            f.write("A\tB\nyes\tlow\nno\thigh\n")
+        desc = {"nodes": [{"name": "A", "states": ["yes", "no"], "parents": []},
+                          {"name": "B", "states": ["low", "high"], "parents": []}]}
+        self.task = {"file": os.path.join(self.work, "true-two.net"), "desc": desc, "data": {"100": self.data},
+                     "queries": []}
+        self.patches = [mock.patch.object(run_eval, "WORK", self.work),
+                        mock.patch.object(run_eval, "Mcp", FakeMcp),
+                        mock.patch.object(run_eval, "kit", lambda *a: desc if a[0] == "describe" else {}),
+                        mock.patch.object(run_eval, "build_network", lambda *a: []),
+                        mock.patch.object(run_eval, "query_errors", lambda *a: [0.0])]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        shutil.rmtree(self.work, ignore_errors=True)
+
+    def fits(self):
+        return [args for tool, args in FakeMcp.calls if tool == "fit_cpts"]
+
+    def test_the_constant_is_evalkits(self):
+        self.assertEqual(1e-6, run_eval.EVAL_PSEUDOCOUNT)
+
+    def test_the_data_arms_and_the_ceiling_send_it(self):
+        out = run_eval.run_build_data("two", self.task, seeds=(1, 2))
+        self.assertEqual(["data-k2-random-order", "data-k2-random-order", "data-hill-climbing-bic",
+                          "true-structure-fit"], [r["arm"] for r in out])
+        # one refit per learned network, and the ceiling's own fit
+        self.assertEqual([{"prior_weight": 0, "pseudocount": 1e-6}] * 4, self.fits())
+
+    def test_hybrid_k2_order_refits_with_it_and_hybrid_fit_keeps_its_prior(self):
+        learner = run_eval.Learner()
+        learner.fit(self.task["file"], self.data, os.path.join(self.work, "h.net"), run_eval.HYBRID_PRIOR_WEIGHT)
+        learner.learn(self.data, self.task["file"], os.path.join(self.work, "k2.net"), "K2", ["A", "B"])
+        # a prior keeps every row defined: fit_cpts refuses a pseudocount next to one
+        self.assertEqual([{"prior_weight": 10}, {"prior_weight": 0, "pseudocount": 1e-6}], self.fits())
+
+
 def learning_jar_has_the_tools():
     """True when the Learning jar provides the learning tools (a DataLearner service)."""
     try:
@@ -157,6 +220,22 @@ class ThroughTheLearningTools(unittest.TestCase):
         errors = run_eval.query_errors(out, run_eval.make_queries(self.truth, run_eval.kit("describe", self.truth), 4, 1))
         # 2,000 rows and a correct prior: every answer close to the truth
         self.assertLess(max(errors), 0.05)
+
+    def test_the_true_structure_fit_matches_evalkits_fit(self):
+        # #2451, the real path: the ceiling arm through fit_cpts (pseudocount 1e-6) and EvalKit's own
+        # fit (counts + 1e-6, the pre-#1092 estimator) give the same tables on the same rows
+        ours = self.learner.fit(self.truth, self.data, os.path.join(self.tmp, "oracle.net"), 0)
+        theirs = os.path.join(self.tmp, "evalkit.net")
+        run_eval.kit("fit", self.truth, self.data, theirs, 0)
+        cells = 0
+        for a, b in zip(run_eval.kit("describe", ours)["nodes"], run_eval.kit("describe", theirs)["nodes"]):
+            self.assertEqual(a["name"], b["name"])
+            for row_a, row_b in zip(a["cpt"], b["cpt"]):
+                self.assertEqual(row_a["given"], row_b["given"])
+                for x, y in zip(row_a["p"], row_b["p"]):
+                    self.assertAlmostEqual(x, y, delta=1e-9)
+                    cells += 1
+        self.assertEqual(3 + 6, cells)
 
     def test_k2_in_causal_order_finds_the_arc_and_keeps_every_state(self):
         out = os.path.join(self.tmp, "k2.net")
