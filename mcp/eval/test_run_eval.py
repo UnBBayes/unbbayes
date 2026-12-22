@@ -1,0 +1,169 @@
+"""Tests for run_eval.py's learning path (#1092): the arms that use data go through the MCP
+server's learning tools (load_data, learn_network, fit_cpts), and state names are no longer renamed.
+
+    python3 -m unittest discover -s mcp/eval -p 'test_run_eval.py'
+
+The first class needs no Java. The second starts the real server and EvalKit, so it runs only when
+mcp/target/unbbayes-mcp.jar and a Learning jar with the learning tools (1.15.0 or later, for
+example modules/unbbayes.learning/target's) exist; it is skipped otherwise.
+"""
+import glob
+import hashlib
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+import zipfile
+from unittest import mock
+
+import run_eval
+
+
+class WithoutJava(unittest.TestCase):
+
+    def test_state_renames_are_gone(self):
+        # the issue's exit criterion: the eval runs with the networks' own state names
+        self.assertFalse(hasattr(run_eval, "STATE_RENAMES"))
+
+    def test_learning_server_puts_the_learning_jar_on_the_class_path(self):
+        cmd = run_eval.server_command("/root", learning=True)
+        cp = cmd[cmd.index("-cp") + 1].split(os.pathsep)
+        self.assertEqual([run_eval.JAR, run_eval.LEARNING_JAR], cp)
+        # -jar would ignore -cp, so the main class is named
+        self.assertNotIn("-jar", cmd)
+        self.assertEqual(["unbbayes.mcp.McpMain", "--root", "/root"], cmd[-3:])
+
+    def test_plain_server_is_unchanged(self):
+        self.assertEqual(["java", "-Djava.awt.headless=true", "-jar", run_eval.JAR, "--root", "/root"],
+                         run_eval.server_command("/root"))
+
+    def test_default_learning_jar_prefers_the_one_built_here(self):
+        with tempfile.TemporaryDirectory() as repo:
+            target = os.path.join(repo, "modules", "unbbayes.learning", "target")
+            os.makedirs(target)
+            for name in ("unbbayes.learning-1.15.0-SNAPSHOT.jar", "unbbayes.learning-1.15.0-SNAPSHOT-sources.jar"):
+                open(os.path.join(target, name), "w").close()
+            with mock.patch.object(run_eval, "REPO", repo):
+                self.assertEqual(os.path.join(target, "unbbayes.learning-1.15.0-SNAPSHOT.jar"),
+                                 run_eval.default_learning_jar())
+                os.remove(os.path.join(target, "unbbayes.learning-1.15.0-SNAPSHOT.jar"))
+                # only a sources jar: fall back to the installed one
+                self.assertTrue(run_eval.default_learning_jar().endswith("unbbayes.learning-1.4.10.jar"))
+
+    def test_rel_is_relative_to_the_learning_server_root(self):
+        with mock.patch.object(run_eval, "WORK", "/w"):
+            self.assertEqual(os.path.join("nets", "a.net"), run_eval.Learner.rel("/w/nets/a.net"))
+            self.assertEqual("child-100.tsv", run_eval.Learner.rel("/w/child-100.tsv"))
+
+    def test_a_cached_bnlearn_copy_with_renamed_states_stops_the_run(self):
+        # a work/ folder from before #1092 holds a copy whose states were renamed; using it would
+        # mix two spellings of the same states, so the run stops instead
+        with tempfile.TemporaryDirectory() as work:
+            nets = os.path.join(work, "nets")
+            os.makedirs(nets)
+            with open(os.path.join(nets, "true-child.net"), "w") as f:
+                f.write('node Age { states = ("days0to3" "days4to10" "days11to30"); }\n')
+            with mock.patch.object(run_eval, "WORK", work), mock.patch.object(run_eval, "NETS", nets):
+                with self.assertRaisesRegex(RuntimeError, "delete"):
+                    run_eval.fetch_bnlearn("child")
+
+    def test_a_cached_copy_as_published_is_used_without_a_download(self):
+        with tempfile.TemporaryDirectory() as work:
+            nets = os.path.join(work, "nets")
+            os.makedirs(nets)
+            raw = b"net { }\n"
+            with open(os.path.join(nets, "true-child.net"), "wb") as f:
+                f.write(raw)
+            pinned = dict(run_eval.BNLEARN_SHA256, child=hashlib.sha256(raw).hexdigest())
+            with mock.patch.object(run_eval, "NETS", nets), mock.patch.object(run_eval, "BNLEARN_SHA256", pinned), \
+                    mock.patch.object(run_eval.urllib.request, "urlopen", side_effect=AssertionError("downloaded")):
+                self.assertEqual(os.path.join(nets, "true-child.net"), run_eval.fetch_bnlearn("child"))
+
+
+def learning_jar_has_the_tools():
+    """True when the Learning jar provides the learning tools (a DataLearner service)."""
+    try:
+        with zipfile.ZipFile(run_eval.LEARNING_JAR) as z:
+            return "META-INF/services/unbbayes.actions.DataLearner" in z.namelist()
+    except (OSError, zipfile.BadZipFile):
+        return False
+
+
+HAVE_SERVER = (shutil.which("java") is not None and os.path.exists(run_eval.JAR)
+               and glob.glob(os.path.join(os.path.dirname(run_eval.JAR), "lib", "*.jar")) != []
+               and learning_jar_has_the_tools())
+
+# Child's age states as bnlearn publishes them, which the eval used to rename (#742)
+AGE = ["0-3_days", "4-10_days", "11-30_days"]
+
+
+@unittest.skipUnless(HAVE_SERVER, "needs java, mcp/target/unbbayes-mcp.jar with its lib/ and a Learning jar "
+                                  "with the learning tools (1.15.0 or later)")
+class ThroughTheLearningTools(unittest.TestCase):
+    """A two-node network with Child's awkward state names, sampled, refitted and learned."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="eval-1092-")
+        cls.patches = [mock.patch.object(run_eval, "WORK", cls.tmp),
+                       mock.patch.object(run_eval, "NETS", os.path.join(cls.tmp, "nets"))]
+        for p in cls.patches:
+            p.start()
+        os.makedirs(run_eval.NETS)
+        spec = [("Age", "the newborn's age", AGE, [], [[0.6, 0.3, 0.1]]),
+                ("Sick", "the baby is sick", ["yes", "no"], ["Age"], [[0.9, 0.1], [0.5, 0.5], [0.1, 0.9]])]
+        mcp = run_eval.Mcp(run_eval.NETS)
+        try:
+            cls.truth, _ = run_eval.synthetic_network(mcp, spec, "true-ages")
+        finally:
+            mcp.close()
+        cls.data = os.path.join(cls.tmp, "ages-2000.tsv")
+        run_eval.kit("sample", cls.truth, 2000, 42, cls.data)
+        cls.learner = run_eval.Learner()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.learner.close()
+        for p in cls.patches:
+            p.stop()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def states(self, path):
+        return {n["name"]: n["states"] for n in run_eval.kit("describe", path)["nodes"]}
+
+    def test_the_sample_keeps_the_published_state_names(self):
+        with open(self.data) as f:
+            values = {line.split("\t")[0] for line in list(f)[1:] if line.strip()}
+        self.assertEqual(set(AGE), values)
+
+    def test_fit_with_the_true_tables_as_prior_lands_near_the_truth(self):
+        out = self.learner.fit(self.truth, self.data, os.path.join(self.tmp, "fitted.net"), 10)
+        self.assertEqual(AGE, self.states(out)["Age"])
+        errors = run_eval.query_errors(out, run_eval.make_queries(self.truth, run_eval.kit("describe", self.truth), 4, 1))
+        # 2,000 rows and a correct prior: every answer close to the truth
+        self.assertLess(max(errors), 0.05)
+
+    def test_k2_in_causal_order_finds_the_arc_and_keeps_every_state(self):
+        out = os.path.join(self.tmp, "k2.net")
+        arcs = self.learner.learn(self.data, self.truth, out, "K2", ["Age", "Sick"])
+        self.assertEqual([["Age", "Sick"]], arcs)
+        self.assertEqual({"Age": AGE, "Sick": ["yes", "no"]}, self.states(out))
+        self.assertEqual(0, run_eval.kit("compare", self.truth, out)["shd"])
+
+    def test_learning_keeps_a_state_the_data_never_shows(self):
+        # 30 rows with no "11-30_days": learn_network alone would drop that state, and every query
+        # about it would fail; the tables are fitted on the true states instead
+        small = os.path.join(self.tmp, "no-old.tsv")
+        with open(self.data) as f:
+            rows = [line for line in f if line.strip()]
+        kept = [rows[0]] + [r for r in rows[1:] if not r.startswith("11-30_days")][:30]
+        with open(small, "w") as f:
+            f.writelines(kept)
+        out = os.path.join(self.tmp, "small.net")
+        self.learner.learn(small, self.truth, out, "HillClimbing")
+        self.assertEqual(AGE, self.states(out)["Age"])
+
+
+if __name__ == "__main__":
+    unittest.main()
