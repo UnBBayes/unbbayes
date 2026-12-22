@@ -1,66 +1,231 @@
 {
- "entities": {},
+ "entities": {"Pessoa": ["pessoa1"]},
  "kb": null,
  "answers": [
   {
+   "args": [
+    "Empresa1",
+    "pessoa1"
+   ],
+   "node": "SocioLaranja",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Empresa2",
+    "pessoa1"
+   ],
+   "node": "SocioLaranja",
+   "error": "SSBN_FAILED"
+  },
+  {
    "args": ["Empresa1"],
    "node": "Socio",
-   "error": "SSBN_FAILED"
+   "marginals": [1],
+   "ssbnNodes": 1,
+   "states": ["pessoa1"]
   },
   {
    "args": ["Empresa2"],
    "node": "Socio",
-   "error": "SSBN_FAILED"
+   "marginals": [1],
+   "ssbnNodes": 1,
+   "states": ["pessoa1"]
+  },
+  {
+   "args": ["pessoa1"],
+   "node": "PossuiCarro",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": ["Empresa1"],
    "node": "Tamanho",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Grande",
+    "Medio",
+    "Pequena"
+   ]
   },
   {
    "args": ["Empresa2"],
    "node": "Tamanho",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Grande",
+    "Medio",
+    "Pequena"
+   ]
+  },
+  {
+   "args": ["pessoa1"],
+   "node": "PossuiImovel",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["pessoa1"],
+   "node": "Escolaridade",
+   "marginals": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Analfabeto",
+    "EnsinoFudamental",
+    "EnsinoFundamental",
+    "EnsinoMedio",
+    "EnsinoSuperior"
+   ]
   },
   {
    "args": ["Licitacao1"],
    "node": "VencedorLicitacao",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Empresa1",
+    "Empresa2",
+    "Empresa3",
+    "Empresa4"
+   ]
   },
   {
    "args": ["Licitacao2"],
    "node": "VencedorLicitacao",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Empresa1",
+    "Empresa2",
+    "Empresa3",
+    "Empresa4"
+   ]
   },
   {
    "args": ["Licitacao1"],
    "node": "DonoLicitacao",
-   "error": "SSBN_FAILED"
+   "marginals": [1],
+   "ssbnNodes": 1,
+   "states": ["Orgao1"]
   },
   {
    "args": ["Licitacao2"],
    "node": "DonoLicitacao",
-   "error": "SSBN_FAILED"
+   "marginals": [1],
+   "ssbnNodes": 1,
+   "states": ["Orgao1"]
   },
   {
    "args": ["Licitacao1"],
    "node": "ProjetoBasicoLicitacao",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "ProjetoBasico1",
+    "ProjetoBasico2",
+    "ProjetoBasico3",
+    "ProjetoBasico4"
+   ]
   },
   {
    "args": ["Licitacao2"],
    "node": "ProjetoBasicoLicitacao",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "ProjetoBasico1",
+    "ProjetoBasico2",
+    "ProjetoBasico3",
+    "ProjetoBasico4"
+   ]
   },
   {
    "args": ["Licitacao1"],
    "node": "ObjetoLicitacao",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Objeto1",
+    "Objeto2",
+    "Objeto3",
+    "Objeto4"
+   ]
   },
   {
    "args": ["Licitacao2"],
    "node": "ObjetoLicitacao",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Objeto1",
+    "Objeto2",
+    "Objeto3",
+    "Objeto4"
+   ]
   },
   {
    "args": [
@@ -68,7 +233,17 @@
     "Objeto1"
    ],
    "node": "ConhecimentoDoObjeto",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.7,
+    0.1,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Alto",
+    "Baixo",
+    "Medio"
+   ]
   },
   {
    "args": [
@@ -76,7 +251,17 @@
     "Objeto2"
    ],
    "node": "ConhecimentoDoObjeto",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.7,
+    0.1,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Alto",
+    "Baixo",
+    "Medio"
+   ]
   },
   {
    "args": [
@@ -84,7 +269,17 @@
     "Empresa1"
    ],
    "node": "RelacaoPessoal",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.99,
+    0.01,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": [
@@ -92,7 +287,17 @@
     "Empresa2"
    ],
    "node": "RelacaoPessoal",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.99,
+    0.01,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": [
@@ -100,7 +305,17 @@
     "Objeto1"
    ],
    "node": "ProjetoBasicoDerivadoObjeto",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.99,
+    0.01,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": [
@@ -108,20 +323,50 @@
     "Objeto2"
    ],
    "node": "ProjetoBasicoDerivadoObjeto",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.99,
+    0.01,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": ["Licitacao1"],
    "node": "IrregularidadeLicitacao",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.999,
+    0.001,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": ["Licitacao2"],
    "node": "IrregularidadeLicitacao",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.999,
+    0.001,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   }
  ],
  "model": "examples/mebn/CGU/versao 2/Licitacao05.ubf",
  "id": "CGU-Licitacao05",
- "issues": ["#2480"]
+ "issues": []
 }

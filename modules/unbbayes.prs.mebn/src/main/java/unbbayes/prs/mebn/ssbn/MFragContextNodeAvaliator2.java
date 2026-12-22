@@ -497,8 +497,12 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 							Boolean result = kb.evaluateContextNodeFormula(contextNode, 
 									                                       listOVInstanceOfContextNode); 
 							
+							// The knowledge base answers null when the formula is UNKNOWN (no fact says it is true or
+							// false, #2480: CGU/Licitacao with kb.plm). Unboxing it threw a NullPointerException; it is not
+							// a valid result, so the path is eliminated as for false, the way the all-OVs-set branch above
+							// treats an unknown result when the simple context uncertainty does not apply.
 							//If the evaluation if false, we have to eliminate this evaluation of ordinary variables  
-							if(result){
+							if(Boolean.TRUE.equals(result)){
 								haveValidResult = true; 
 							}else{
 								OrdinaryVariable[] ovEvaluationArray = new OrdinaryVariable[newOVInstanceList.size()];

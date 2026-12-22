@@ -8,5 +8,5 @@
  }],
  "model": "examples/mebn/LSERA/lsera.ubf",
  "id": "LSERA",
- "issues": ["#2480"]
+ "issues": []
 }

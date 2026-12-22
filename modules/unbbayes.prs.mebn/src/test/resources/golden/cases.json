@@ -35,9 +35,7 @@
    "id": "CGU-Licitacao",
    "model": "examples/mebn/CGU/Licitacao.ubf",
    "kb": "examples/mebn/CGU/kb.plm",
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "CGU-Licitacao-no-kb",
@@ -78,9 +76,12 @@
    "id": "CGU-Licitacao05",
    "model": "examples/mebn/CGU/versao 2/Licitacao05.ubf",
    "kb": null,
-   "issues": [
-    "#2480"
-   ]
+   "entities": {
+    "Pessoa": [
+     "pessoa1"
+    ]
+   },
+   "issues": []
   },
   {
    "id": "HeparII",
@@ -91,9 +92,7 @@
    "id": "LSERA",
    "model": "examples/mebn/LSERA/lsera.ubf",
    "kb": null,
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "LahoreBombing30",
@@ -113,9 +112,7 @@
      "venue1"
     ]
    },
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "LahoreBombing31",
@@ -135,9 +132,7 @@
      "venue1"
     ]
    },
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "LahoreBombing32",
@@ -272,9 +267,7 @@
      "weapon1"
     ]
    },
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "Names-HubOnto",
@@ -309,17 +302,13 @@
      "phonecall1"
     ]
    },
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "PROGNOS-prognos",
    "model": "examples/mebn/PROGNOS/prognos.ubf",
    "kb": "examples/mebn/PROGNOS/prognos.plm",
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "PROGNOS-prognos-v02",
@@ -341,9 +330,7 @@
      "ship1"
     ]
    },
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "PROGNOS-prognos2-v02",
@@ -390,7 +377,7 @@
    "model": "examples/mebn/StarTrek/StarTrek_Laxmi.ubf",
    "kb": "examples/mebn/StarTrek/KB_Laxmi.plm",
    "issues": [
-    "#2480"
+    "#2517"
    ]
   },
   {
@@ -472,9 +459,7 @@
      "wine1"
     ]
    },
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "WineAndPizza-WineAndPizza_Recursion",
@@ -520,17 +505,13 @@
    "id": "module-StarTrek_Simple_TwoSTs-HP_ST1_T1",
    "model": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf",
    "kb": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Simple_HP_ST1_T1.plm",
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "module-StarTrek_Simple_TwoSTs-HP_ST4_T1",
    "model": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf",
    "kb": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Simple_HP_ST4_T1.plm",
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "module-UAVCriticalMaterialTransportation",

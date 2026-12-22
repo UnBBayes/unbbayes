@@ -404,4 +404,41 @@ public class HeadlessMebnTest {
 			assertTrue(e.getMessage(), e.getMessage().contains(messagePart));
 		}
 	}
+
+	/**
+	 * #2480: a context node that PowerLoom can only answer UNKNOWN (no fact says it is true or false) while the generator
+	 * searches for an ordinary variable's entities. The evaluator unboxed the null answer, so every query on CGU/Licitacao
+	 * with its situation file failed with a NullPointerException; the path is now dropped as for a false answer.
+	 */
+	@Test
+	public void unknownContextNodeDuringSearchDoesNotFailTheQuery() throws Exception {
+		Model m = HeadlessMebn.load(new File("../../examples/mebn/CGU/Licitacao.ubf"), new File("../../examples/mebn/CGU/kb.plm"));
+		Result r = HeadlessMebn.query(m, null, Collections.singletonList(new Question("SocioLaranja", "Empresa1", "Socio1")),
+				new Options().timeoutMillis(120000));
+		Answer a = r.getAnswers().get(0);
+		double sum = 0;
+		for (double p : a.getMarginals()) {
+			sum += p;
+		}
+		assertEquals("the posterior of SocioLaranja(Empresa1, Socio1) sums to 1", 1.0, sum, TOL);
+	}
+
+	/**
+	 * #2480: a model with resident nodes that declare no states is unfinished, and the generator refuses it as a whole. With a
+	 * situation file the error came from PowerLoom ("Can't evaluate the term null", from the node's empty state concept); it
+	 * now names the nodes before PowerLoom is reached.
+	 */
+	@Test
+	public void unfinishedModelNamesTheNodesWithNoStates() throws Exception {
+		Model m = HeadlessMebn.load(new File("examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf"),
+				new File("examples/mebn/StarTrek/KnowledgeBase_Simple_HP_ST1_T1.plm"));
+		try {
+			HeadlessMebn.query(m, null, Collections.singletonList(new Question("Subject", "R0")), new Options());
+			fail("a model with nodes that declare no states must not answer");
+		} catch (HeadlessMebnException e) {
+			assertEquals(ErrorCode.SSBN_FAILED, e.getCode());
+			assertTrue(e.getMessage(), e.getMessage().contains("declare no states") && e.getMessage().contains("SRDistance_1"));
+			assertTrue(e.getMessage(), !e.getMessage().contains("Can't evaluate"));
+		}
+	}
 }

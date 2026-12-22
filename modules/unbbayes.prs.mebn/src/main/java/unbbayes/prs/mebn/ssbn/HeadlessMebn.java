@@ -622,6 +622,31 @@ public final class HeadlessMebn {
 		}
 	}
 
+	/**
+	 * Fails the call, naming the nodes, when a resident node of the MTheory declares no states: an unfinished model. The
+	 * generator refuses such a model as a whole ({@code LaskeySSBNGenerator.sanityCheck}: one node with no states stops every
+	 * query, whatever it asks), and with a knowledge base the failure came first from PowerLoom as "Can't evaluate the term
+	 * null", because the node's state concept is an empty {@code (SETOF)} (#2480). A node whose states are the entities of a
+	 * type declares that type, so it passes here: its instances may still come from the knowledge base, and the generator
+	 * checks it once they are loaded.
+	 *
+	 * @param mebn the MTheory
+	 * @throws HeadlessMebnException {@link ErrorCode#SSBN_FAILED} naming each node that declares no states
+	 */
+	static void checkEveryNodeHasStates(MultiEntityBayesianNetwork mebn) throws HeadlessMebnException {
+		List<String> names = new ArrayList<String>();
+		for (ResidentNode node : mebn.getDomainResidentNodes()) {
+			if (node.getPossibleValueLinkList() == null || node.getPossibleValueLinkList().isEmpty()) {
+				names.add(node.getName());
+			}
+		}
+		if (!names.isEmpty()) {
+			throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN could not be built: the model is unfinished, "
+					+ names.size() + " resident node(s) declare no states, and the generator refuses a model with any: "
+					+ String.join(", ", names));
+		}
+	}
+
 	/** The call itself, without a time limit. */
 	private static Result run(Model model, Map<String, List<String>> entities, List<Finding> findings, List<Question> questions,
 			Options opt) throws HeadlessMebnException {
@@ -690,6 +715,7 @@ public final class HeadlessMebn {
 						extra.add(toFinding(mebn, f));
 					}
 				}
+				checkEveryNodeHasStates(mebn);
 				kb = service.fillKnowledgeBase(mebn, PowerLoomKB.getNewInstanceKB());
 				if (model.knowledgeBaseFile != null) {
 					kb.loadModule(model.knowledgeBaseFile, true);

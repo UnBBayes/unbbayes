@@ -399,12 +399,28 @@
   {
    "args": ["procurement1"],
    "node": "hasToChangeCommittee",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.999,
+    0.001
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true"
+   ]
   },
   {
    "args": ["procurement2"],
    "node": "hasToChangeCommittee",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.999,
+    0.001
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true"
+   ]
   },
   {
    "args": ["enterprise1"],
