@@ -131,6 +131,7 @@ public class EditingHandler extends TextWebSocketHandler {
 		this.bufferSizeLimit = bufferSizeLimit;
 		service.addListener(this::accepted);
 		service.addDeleteListener(this::deleted);
+		service.addAccessListener(this::accessChanged);
 	}
 
 	/**
@@ -146,6 +147,32 @@ public class EditingHandler extends TextWebSocketHandler {
 		for (Outbox out : room) {
 			close(out.session(), new CloseStatus(DELETED, "this network was deleted"));
 		}
+	}
+
+	/**
+	 * Who may open a network changed (#1349): everyone who has it open and may no longer is disconnected now, not at
+	 * their next edit, so that they stop seeing the edits of others.
+	 */
+	private void accessChanged(String networkId) {
+		for (Outbox out : rooms.getOrDefault(networkId, Set.of())) {
+			disconnectWithoutAccess(networkId, out);
+		}
+	}
+
+	private void disconnectWithoutAccess(String networkId, Outbox out) {
+		Caller caller = callerOf(out.session());
+		if (!authorizer.may(caller, networkId, Need.READ, null)) {
+			leave(networkId, out);
+			// a close waits for a browser that stopped reading, and nobody else should
+			Thread.ofVirtual().name("close-no-access").start(() -> close(out.session(), noAccess(caller)));
+		}
+	}
+
+	private void leave(String networkId, Outbox out) {
+		rooms.computeIfPresent(networkId, (id, room) -> {
+			room.remove(out);
+			return room.isEmpty() ? null : room;
+		});
 	}
 
 	@PreDestroy
@@ -246,6 +273,8 @@ public class EditingHandler extends TextWebSocketHandler {
 			}
 			send(out, ready);
 		}).get(30, TimeUnit.SECONDS);
+		// again, now that accessChanged finds this socket: access may have changed since it was checked above
+		disconnectWithoutAccess(networkId, out);
 		if (!joined.isAccepted()) {
 			session.close(new CloseStatus(TRY_AGAIN_LATER, joined.code()));
 			return;
@@ -266,10 +295,7 @@ public class EditingHandler extends TextWebSocketHandler {
 			out.dispose();
 		}
 		if (out != null && networkId != null) {
-			rooms.computeIfPresent((String) networkId, (id, room) -> {
-				room.remove(out);
-				return room.isEmpty() ? null : room;
-			});
+			leave((String) networkId, out);
 		}
 	}
 

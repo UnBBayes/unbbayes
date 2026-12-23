@@ -148,6 +148,52 @@ class AuthorizerTest {
 		assertEquals(Authorizer.Proof.TOKEN, on.requireManager(OWNER, networks.create(), null));
 	}
 
+	/** "ok", or the code of the refusal. */
+	private String claim(Authorizer authorizer, Caller caller, String id, String token) {
+		try {
+			authorizer.claim(caller, id, token);
+			return "ok";
+		} catch (LimitExceededException e) {
+			return e.getCode();
+		}
+	}
+
+	@Test
+	void onlyASignedInTokenHolderClaimsANetwork() {
+		networks.setAdminToken("operator-secret");
+		for (Ownership from : new Ownership[] { Ownership.LEGACY, Ownership.TOKEN_ONLY }) {
+			boolean legacy = from == Ownership.LEGACY;
+			String id = networks.create(null, from);
+			String token = networks.issueOwnerToken(id);
+			// the link alone does not make it theirs, nor does another network's token or the operator's
+			for (String wrong : new String[] { null, "", "wrong", "operator-secret" }) {
+				assertEquals(legacy ? "not_owner" : "unknown_network", claim(on, OWNER, id, wrong));
+			}
+			assertEquals("login_required", claim(on, NOBODY, id, token));
+			assertEquals("login_required", claim(on, GUEST, id, token));
+			assertEquals(from, networks.ownership(id).orElseThrow());
+
+			assertEquals("ok", claim(on, OWNER, id, token));
+			assertEquals(Ownership.ofUser(UUID.fromString(ANA)), networks.ownership(id).orElseThrow());
+			assertEquals("ok", claim(on, OWNER, id, token), "again does nothing");
+			assertEquals("unknown_network", claim(on, OTHER, id, token), "it is taken, and hidden");
+			check(id, NOBODY, token, "unknown_network", "unknown_network", "unknown_network");
+		}
+	}
+
+	@Test
+	void someNetworksCannotBeClaimed() {
+		String guests = networks.create(null, Ownership.ofGuest(GUEST.principalId()));
+		assertEquals("unknown_network", claim(on, OWNER, guests, networks.issueOwnerToken(guests)));
+		assertEquals("unknown_network", claim(on, OWNER, UUID.randomUUID().toString(), "x"));
+		String deleted = networks.create();
+		String token = networks.issueOwnerToken(deleted);
+		networks.delete(deleted, null, token);
+		assertEquals("deleted_network", claim(on, OWNER, deleted, token));
+		String plain = networks.create();
+		assertEquals("not_allowed", claim(authorizer("off"), NOBODY, plain, networks.issueOwnerToken(plain)));
+	}
+
 	@Test
 	void whoANewNetworkBelongsToAndWhoItsEditsAreLoggedAs() {
 		assertEquals(Ownership.ofUser(UUID.fromString(ANA)), on.ownershipFor(OWNER));

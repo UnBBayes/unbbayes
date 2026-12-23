@@ -71,6 +71,28 @@ public abstract class OpLogContract {
 	}
 
 	@Test
+	void aClaimMovesANetworkOnceAndDropsItsOwnerToken() {
+		UUID ana = newUser();
+		UUID bia = newUser();
+		for (Ownership from : List.of(Ownership.LEGACY, Ownership.TOKEN_ONLY, Ownership.ofGuest("ab12"))) {
+			String id = newId();
+			log().create(id, from);
+			log().setOwnerHash(id, "hash");
+			assertFalse(log().claim(id, Ownership.ofGuest("other"), ana), "it is not theirs to give");
+			assertTrue(log().claim(id, from, ana));
+			assertEquals(Ownership.ofUser(ana), log().ownership(id).orElseThrow());
+			assertTrue(log().ownerHash(id).isEmpty());
+			assertFalse(log().claim(id, from, bia), "too late");
+			assertEquals(Ownership.ofUser(ana), log().ownership(id).orElseThrow());
+		}
+		String deleted = newId();
+		log().create(deleted);
+		log().markDeleted(deleted, Instant.now());
+		assertFalse(log().claim(deleted, Ownership.LEGACY, ana));
+		assertFalse(log().claim(newId(), Ownership.LEGACY, ana));
+	}
+
+	@Test
 	void listOwnedHasOnlyThatAccountsLiveNetworksLatestChangeFirst() {
 		UUID ana = newUser();
 		UUID bia = newUser();
