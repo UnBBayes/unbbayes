@@ -22,11 +22,14 @@ record SignedInSession(UUID userId, String displayName, String provider, Instant
 	/** A session ends this long after sign-in, however much it is used. */
 	static final Duration ABSOLUTE_LIFETIME = Duration.ofDays(90);
 
+	/** Changing how an account is opened needs a sign-in at most this long ago. */
+	static final Duration RECENT = Duration.ofMinutes(10);
+
 	private static final String USER = "ubb.user";
 	static final String NAME = "ubb.name";
 	private static final String PROVIDER = "ubb.provider";
 	private static final String AUTHENTICATED_AT = "ubb.authenticatedAt";
-	private static final String CREATED_AT = "ubb.createdAt";
+	static final String CREATED_AT = "ubb.createdAt";
 
 	/** Writes this sign-in into a session made for it. */
 	void store(HttpSession session, Instant now) {
@@ -43,6 +46,17 @@ record SignedInSession(UUID userId, String displayName, String provider, Instant
 	static boolean holds(org.springframework.session.Session session, Instant now) {
 		return session.getAttribute(USER) != null && session.getAttribute(CREATED_AT) instanceof Long createdAt
 				&& now.isBefore(Instant.ofEpochMilli(createdAt).plus(ABSOLUTE_LIFETIME));
+	}
+
+	/**
+	 * True if this browser signed in at most {@link #RECENT} ago. It counts from when the session was made, not from
+	 * {@link #authenticatedAt}: the provider's own time may be hours old right after a sign-in, and the person would be
+	 * asked again and again.
+	 */
+	static boolean isRecent(HttpServletRequest request, Instant now) {
+		HttpSession session = request.getSession(false);
+		return session != null && session.getAttribute(CREATED_AT) instanceof Long at
+				&& !now.isAfter(Instant.ofEpochMilli(at).plus(RECENT));
 	}
 
 	/**
