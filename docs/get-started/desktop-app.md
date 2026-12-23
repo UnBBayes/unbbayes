@@ -42,16 +42,37 @@ Compare the SHA-256 of the zip with its line in `SHA256SUMS.txt`:
 
 ## Open it the first time
 
-Unzip the archive anywhere you can write to. The app is **not signed yet**, so macOS and Windows ask once
-before they open it. This is expected; it does not mean the file is damaged.
+Unzip the archive anywhere you can write to. The app is **not signed yet**, so macOS and Windows stop it
+the first time and you have to allow it once. This is expected; it does not mean the file is damaged.
 
 === "macOS"
 
-    1. In Finder, right-click `UnBBayes.app` and choose **Open**, then **Open** again in the dialog.
-    2. If the dialog has no **Open** button (macOS 15 and later), try to open the app once, then choose the
-       Apple menu, **System Settings**, **Privacy & Security**, scroll to **Security** and choose
-       **Open Anyway** next to UnBBayes. Confirm with your password.
-    3. From then on, double-click it as usual.
+    On macOS 15 and later (the pictures are from macOS 27):
+
+    1. Double-click `UnBBayes.app`. macOS says **"UnBBayes" Not Opened**. Choose **Done**, not **Move to Trash**.
+
+        ![The macOS message "UnBBayes" Not Opened, with the buttons Move to Trash and Done](../assets/desktop-first-open/macos-1-not-opened.png)
+
+    2. Choose the Apple menu, **System Settings**, **Privacy & Security**, and scroll down to **Security**. Next to
+       *"UnBBayes" was blocked to protect your Mac*, choose **Open Anyway**. The button is there for about an hour
+       after step 1; if it is gone, repeat step 1.
+
+        ![The Security section of Privacy & Security, with the Open Anyway button next to the UnBBayes line](../assets/desktop-first-open/macos-2-privacy-security.png)
+
+    3. macOS asks **Open "UnBBayes"?** Choose **Open Anyway**. Take care: the highlighted button is
+       **Move to Trash**, which deletes the app instead of opening it.
+
+        ![The macOS question Open "UnBBayes"?, with Move to Trash highlighted above Open Anyway and Done](../assets/desktop-first-open/macos-3-open-anyway.png)
+
+    4. Confirm with Touch ID, or choose **Use Password...** and type an administrator's name and password.
+
+        ![The macOS request for Touch ID or an administrator's password, with the buttons Use Password and Cancel](../assets/desktop-first-open/macos-4-touch-id.png)
+
+    From then on, double-click it as usual.
+
+    On macOS 14 and earlier there is a shorter way: right-click `UnBBayes.app`, choose **Open**, then **Open** again
+    in the dialog. Apple
+    [removed it in macOS 15](https://developer.apple.com/news/?id=saqachfa).
 
     The program files and the plug-ins are inside the app: right-click `UnBBayes.app`, choose
     **Show Package Contents**, then **Contents**, then **app**.

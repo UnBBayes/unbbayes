@@ -43,15 +43,38 @@ Compare o SHA-256 do zip com a sua linha no `SHA256SUMS.txt`:
 ## Abra pela primeira vez
 
 Descompacte o arquivo em qualquer pasta onde você possa gravar. O aplicativo **ainda não é assinado**, por isso o
-macOS e o Windows perguntam uma vez antes de abrir. É esperado; não significa que o arquivo está danificado.
+macOS e o Windows o barram na primeira vez e você precisa permitir uma vez. É esperado; não significa que o arquivo está danificado.
 
 === "macOS"
 
-    1. No Finder, clique com o botão direito em `UnBBayes.app`, escolha **Abrir** e, no diálogo, **Abrir** de novo.
-    2. Se o diálogo não tiver o botão **Abrir** (macOS 15 e posteriores), tente abrir o aplicativo uma vez, depois
-       escolha o menu Apple, **Ajustes do Sistema**, **Privacidade e Segurança**, role até **Segurança** e escolha
-       **Abrir Mesmo Assim** ao lado de UnBBayes. Confirme com a sua senha.
-    3. Dali em diante, dê dois cliques como de costume.
+    No macOS 15 e posteriores (as imagens são do macOS 27, em inglês):
+
+    1. Dê dois cliques em `UnBBayes.app`. O macOS avisa que o UnBBayes não foi aberto. Feche o aviso com o botão de
+       baixo (**Done**, em inglês), e não com o que move o aplicativo para o Lixo (**Move to Trash**).
+
+        ![O aviso do macOS de que o UnBBayes não foi aberto, com os botões Move to Trash e Done](../assets/desktop-first-open/macos-1-not-opened.png)
+
+    2. Escolha o menu Apple, **Ajustes do Sistema**, **Privacidade e Segurança** e role até **Segurança**. Ao lado do
+       aviso de que o UnBBayes foi bloqueado, escolha **Abrir Mesmo Assim** (**Open Anyway**). O botão fica ali por
+       cerca de uma hora depois do passo 1; se ele sumiu, repita o passo 1.
+
+        ![A seção Segurança de Privacidade e Segurança, com o botão Open Anyway ao lado da linha do UnBBayes](../assets/desktop-first-open/macos-2-privacy-security.png)
+
+    3. O macOS pergunta se você quer abrir o UnBBayes. Escolha **Abrir Mesmo Assim** (**Open Anyway**). Atenção: o
+       botão em destaque é o que move o aplicativo para o Lixo (**Move to Trash**), e não o que abre.
+
+        ![A pergunta do macOS sobre abrir o UnBBayes, com Move to Trash em destaque acima de Open Anyway e Done](../assets/desktop-first-open/macos-3-open-anyway.png)
+
+    4. Confirme com o Touch ID, ou escolha usar a senha (**Use Password...**) e digite o nome e a senha de um
+       administrador.
+
+        ![O pedido de Touch ID ou da senha de um administrador, com os botões Use Password e Cancel](../assets/desktop-first-open/macos-4-touch-id.png)
+
+    Dali em diante, dê dois cliques como de costume.
+
+    No macOS 14 e anteriores há um caminho mais curto: clique com o botão direito em `UnBBayes.app`, escolha
+    **Abrir** e, no diálogo, **Abrir** de novo. A Apple
+    [retirou esse caminho no macOS 15](https://developer.apple.com/news/?id=saqachfa).
 
     Os arquivos do programa e os plug-ins estão dentro do aplicativo: clique com o botão direito em `UnBBayes.app`,
     escolha **Mostrar Conteúdo do Pacote**, depois **Contents** e **app**.
