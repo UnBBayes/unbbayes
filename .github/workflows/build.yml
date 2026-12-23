@@ -179,9 +179,19 @@ jobs:
       - name: Build
         run: mvn -B -DskipTests package
 
+      # Every test class gets a time budget (#2611): one that runs past it fails within minutes, names itself in the log
+      # and leaves a thread dump, instead of holding the job until the job's own timeout (as #2600's hang did). The agent
+      # does nothing outside a Surefire fork. Budgets: tools/ci/class-timeouts.properties.
+      # Built with javac and jar, not Maven: a second or two instead of 6 to 9 s in every test job (#2687).
+      - name: Build the class-timeout agent
+        if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+        run: tools/ci/class-timeout-agent/build.sh
+
       # Some tests touch Swing/AWT, so run them under a virtual display. Not on a draft PR (see the header).
       - name: Test
         if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+        env:
+          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties
         run: xvfb-run -a mvn -B test
 
       - name: Upload test reports
@@ -306,7 +316,16 @@ jobs:
           scope: core
           central-mirror: 'true'
 
+      # Every test class gets a time budget (#2611): one that runs past it fails within minutes, names itself in the log
+      # and leaves a thread dump, instead of holding the job until the job's own timeout (as #2600's hang did). The agent
+      # does nothing outside a Surefire fork. Budgets: tools/ci/class-timeouts.properties.
+      # Built with javac and jar, not Maven: a second or two instead of 6 to 9 s in every test job (#2687).
+      - name: Build the class-timeout agent
+        run: tools/ci/class-timeout-agent/build.sh
+
       - name: Test headless
+        env:
+          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties
         run: mvn -B test -Djava.awt.headless=true
 
       - name: Upload test reports
@@ -576,12 +595,20 @@ jobs:
       - name: Install what the shard's modules need
         run: mvn -B -DskipTests -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' -am install
 
+      # Every test class gets a time budget (#2611): one that runs past it fails within minutes, names itself in the log
+      # and leaves a thread dump, instead of holding the job until the job's own timeout (as #2600's hang did). The agent
+      # does nothing outside a Surefire fork. Budgets: tools/ci/class-timeouts.properties.
+      # Built with javac and jar, not Maven: a second or two instead of 6 to 9 s in every test job (#2687).
+      - name: Build the class-timeout agent
+        run: tools/ci/class-timeout-agent/build.sh
+
       - name: Test the shard's modules
         # under a virtual display, as in AGENTS.md: the Protégé-based tests need a screen. Headless loading (OWLAPI fallback) is tracked in #650
         # a shard that splits a module by test class passes its classes to surefire (-Dtest); the others run all
         env:
           SHARD_TESTS: ${{ steps.pick.outputs.tests }}
           SHARD_ARGS: ${{ steps.pick.outputs.args }}
+          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties
         run: xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS test
 
       # continue-on-error hides a failed shard from `needs.<job>.result`, so the shard writes its own

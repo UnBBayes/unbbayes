@@ -37,6 +37,14 @@ SHA-256 of the bytes of the child values and the counts. A repeat gets a deep co
 the fit, so it is not part of the key. The golden records stay byte-identical, and the Python suite runs about a third faster
 (111 s to 73-80 s on 4 workers on a Mac).
 
+**The optimiser is SciPy's Nelder-Mead, written out for two parameters** (#2680, a speed-up that changes no number). The fit
+calls it tens of thousands of times on a likelihood that takes microseconds, so SciPy's per-step work on 3-by-2 arrays was most
+of the fit's time. `noisy_or._nelder_mead2` is the same algorithm with SciPy's defaults (SciPy 1.17 and 1.18): the same initial
+simplex, coefficients, tolerances (1e-4) and limit (400 calls and 400 iterations), the same floating-point operations in the same
+order, and ties kept in order as `np.argsort` keeps them. `tests/test_noisy_or.py` checks that it returns SciPy's bits, on random
+likelihoods and on functions that reach the call limit, tie and shrink. The likelihood itself does the same operations with less
+per-call overhead. The golden records stay byte-identical; the slowest golden-record test takes about half the time.
+
 ## Measuring it
 
 ```bash

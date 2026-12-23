@@ -494,6 +494,8 @@ public final class Grounder {
 				// no junction tree: a whole-world network is large, and forward sampling needs only the tables
 			}
 		};
+		// a world is grounded and sampled whatever its size, as before the MEBN plug-in's cell budgets (#2592): its sampling does not depend on the heap
+		unbbayes.learning.mebn.RoundTrip.noEngineBudgets(generator);
 		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
 		return generator;
 	}
