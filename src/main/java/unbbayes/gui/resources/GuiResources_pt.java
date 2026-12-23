@@ -659,6 +659,11 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"pluginDependencyLogID", "ID do plugin: "},
 		{"pluginDependencyLogDependencies", "Dependências não resolvidas:"},
 		{"pluginDependencyLogPleaseCheck", "Por favor, verifique a existência das dependências na sua pasta de plugins."},
+		// #2377: one-time notice for plug-ins whose prerequisite is missing
+		{"pluginProblemsTitle", "Alguns plug-ins não puderam ser carregados"},
+		{"pluginProblemsHeader", "Estes plug-ins estão na pasta plugins, mas não podem ser usados, porque falta instalar um plug-in de que eles precisam:"},
+		{"pluginProblemsAdvice", "Baixe o ZIP de cada plug-in que falta na mesma página da versão e descompacte-o dentro da pasta plugins; depois reinicie o UnBBayes. Este aviso aparece uma vez por sessão."},
+		{"pluginProblemsDocs", "Como instalar um plug-in: "},
 		
 
 		{"addNodeInConditionalEvidence","Adiciona nós do mesmo clique como novas condições de uma evidência condicional"},
