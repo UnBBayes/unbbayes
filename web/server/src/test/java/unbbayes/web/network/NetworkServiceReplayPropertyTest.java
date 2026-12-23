@@ -87,7 +87,7 @@ class NetworkServiceReplayPropertyTest {
 	}
 
 	/**
-	 * The state with the order of edges, children and parents ignored. A restart from a snapshot
+	 * The state with the order of edges and children ignored; parents stay in order, because it fixes the layout of the node's table. A restart from a snapshot
 	 * (a .net file) lists a node's children in file order, not in the order the edges were added;
 	 * the order carries no meaning, everything else must match exactly.
 	 */
@@ -98,7 +98,6 @@ class NetworkServiceReplayPropertyTest {
 		for (int i = 0; i < nodes.length(); i++) {
 			JSONObject node = nodes.getJSONObject(i);
 			sorted(node.getJSONArray("children"), false);
-			sorted(node.getJSONArray("parents"), false);
 		}
 		return state.toString();
 	}
