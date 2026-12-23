@@ -1,5 +1,7 @@
 package unbbayes.learning.score;
 
+import unbbayes.learning.PublicApi;
+
 /**
  * The score of one family (a variable and its parents) computed from its count table (issue
  * #829). A network's score is the sum of its families' scores, so a structure search only rescores
@@ -9,7 +11,10 @@ package unbbayes.learning.score;
  * Implementations: {@link BicScore}, {@link AicScore}, {@link BDeuScore} and {@link K2Score};
  * {@link Scores#parse(String)} makes one from its name. A local score is stateless and can be
  * shared between threads.
+ * <p>
+ * Public API of the Learning module (issue #1720, {@link unbbayes.learning.PublicApi}).
  */
+@PublicApi
 public interface LocalScore {
 
 	/**

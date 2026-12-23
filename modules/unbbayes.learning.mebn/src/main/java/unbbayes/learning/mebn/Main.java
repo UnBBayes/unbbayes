@@ -42,7 +42,7 @@ public final class Main {
 	 * them a too-large network gives depends on the heap: with a small one an earlier table runs out of memory ({@link OutOfMemoryError});
 	 * with a large one it fits and a later table passes 2^31 cells, which the core refuses with its own {@code TableTooLargeException}
 	 * (older cores: {@link NegativeArraySizeException} or {@link ArrayIndexOutOfBoundsException}). Each is a query that is not built, never
-	 * an error of the command.
+	 * an error of the command. The text names the cause (#2496): the core's refusal, the heap, or an index past 2^31.
 	 */
 	static String notBuiltReason(Throwable t) {
 		boolean tooLarge = t instanceof OutOfMemoryError || t instanceof NegativeArraySizeException
@@ -50,8 +50,14 @@ public final class Main {
 		if (!tooLarge) {
 			return null;
 		}
-		String reason = "UnBBayes could not build this query's network (a table over about 2^20 cells): " + t.getClass().getSimpleName();
-		return t.getClass().getName().equals(TABLE_TOO_LARGE) ? reason + ": " + t.getMessage() : reason;
+		String name = t.getClass().getSimpleName();
+		if (t.getClass().getName().equals(TABLE_TOO_LARGE)) {
+			return "UnBBayes refused a table too large to build (over 2^31 cells): " + name + ": " + t.getMessage();
+		}
+		if (t instanceof OutOfMemoryError) {
+			return "UnBBayes ran out of memory building this query's network (a table too large for the heap): " + name;
+		}
+		return "UnBBayes could not build this query's network (a table too large to index, over 2^31 cells): " + name;
 	}
 
 	static final String USAGE_TEXT = String.join("\n",
@@ -74,7 +80,8 @@ public final class Main {
 			"query   loads MODEL (a .ubf, or a theory.json that is exported in memory), puts in the entities, relations, subclass",
 			"        flags and the states of the --observe attributes from FINDINGS.json, and runs one SSBN query per --node/--entity",
 			"        pair. POSTERIORS.json has, per query: node, entity, states, probabilities, built, warnings, context_failures. A query whose network",
-			"        UnBBayes cannot build (a table over about 2^20 cells) has built=false and the reason, and is not an error.",
+			"        UnBBayes cannot build (a table too large to build: the core refuses one over 2^31 cells, or it does not fit the heap)",
+			"        has built=false and the reason, and is not an error.",
 			"",
 			"exit codes: 0 done, 1 failed (message on stderr), 2 usage error.");
 

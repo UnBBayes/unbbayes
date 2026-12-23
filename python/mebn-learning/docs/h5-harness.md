@@ -5,8 +5,9 @@
 value of the learner A0 against the one-row baseline `ONE`, per database, with `FLAT`, the cell prior and the second
 preprocessing rule set as secondaries.
 
-**No H5 database has been run.** The harness refuses rel-f1, rel-stack, rel-salt and rel-arxiv unless it is given the
-run freeze file (`--run-freeze`), which does not exist yet. Until then it runs on generated databases and on
+**No H5 database has been run.** The harness refuses rel-f1, rel-stack, rel-salt and rel-arxiv unless it is given a run
+freeze file (`--run-freeze`) that names the database with the run's settings, at the checked-out commit (see "The run
+freeze file" below). The freeze (#2427) does not exist yet. Until then the harness runs on generated databases and on
 databases you supply under other names.
 
 ## Running
@@ -53,6 +54,39 @@ and A0's learned parents per fold and template (the fragments for a reader).
   is every root entity dated on or after the first entity of the last fifth, so no date is on both sides. Root entities
   with no date stay in training.
 * **Clusters.** A held-out value belongs to its root entity, and an independent entity is a cluster of its own.
+
+## The run freeze file
+
+`--run-freeze FILE` (format `mebn-learning-h5-freeze/1`, #2514) fixes what a run on an H5 database may use:
+
+```json
+{"format": "mebn-learning-h5-freeze/1",
+ "harness_commit": "<40 hex digits>",
+ "databases": {"rel-f1": {"root": "<root table>", "time_column": "<date column of the root>", "seed": 0},
+               "rel-stack": {"root": "...", "time_column": null, "seed": 0}}}
+```
+
+`h5.check_run_freeze` refuses the run, before any data of the database is read, when:
+- the file is missing, empty, not JSON, or outside the format (every key is required and no other key is allowed);
+- it does not name the database;
+- the run's root type, time column (`null` means five folds) or `--seed` differs from the database's entry;
+- the checked-out code is not the frozen code (below), or the working tree has changes, untracked files included (as
+  `measure --freeze` refuses).
+
+**Where the file lives, and which commit it names.** The run-freeze pull request commits the freeze file at
+`python/mebn-learning/data/h5/run-freeze.json`, on top of the commit whose code is frozen, which `harness_commit` names (a
+commit cannot name its own SHA). Main is not frozen. As the Uber TL ruled on #2515:
+- the run is made at the **head commit of the run-freeze pull request** (the code plus the freeze, nothing else), tagged
+  before the run, so the run reads no file outside it (plan, section 1, rule 1);
+- that pull request then merges with a **merge commit, not a squash**, so the tagged head stays in main's history.
+
+A run is accepted (`h5.verify_harness_commit`) at `harness_commit`, or at a clean descendant of it whose only change
+(`git diff --name-only harness_commit HEAD`, the whole repository) is the freeze file. Refused:
+- a freeze file outside the repository, or one that is not committed;
+- a HEAD that does not descend from `harness_commit`;
+- any other change since `harness_commit`, anywhere in the repository.
+
+A database that is not an H5 one needs no freeze.
 
 ## Not yet fixed (for the run freeze)
 
