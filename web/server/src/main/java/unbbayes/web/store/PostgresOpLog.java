@@ -293,20 +293,26 @@ public class PostgresOpLog implements OpLog {
 
 	@Override
 	public List<Entry> list(int limit) {
-		return list(limit, null);
+		return list(limit, "");
+	}
+
+	@Override
+	public List<Entry> listLegacy(int limit) {
+		return list(limit, "AND n.state = 'legacy' ");
 	}
 
 	@Override
 	public List<Entry> listOwned(UUID user, int limit) {
-		return list(limit, Objects.requireNonNull(user, "user"));
+		return list(limit, "AND n.owner_user_id = ? ", Objects.requireNonNull(user, "user"));
 	}
 
-	/** @param owner only this account's networks; null for every network */
-	private List<Entry> list(int limit, UUID owner) {
+	/**
+	 * @param condition more SQL for the WHERE clause, a constant of this class; may be empty
+	 * @param values    the condition's parameters
+	 */
+	private List<Entry> list(int limit, String condition, Object... values) {
 		List<Object> args = new ArrayList<>(List.of(RENAME));
-		if (owner != null) {
-			args.add(owner);
-		}
+		args.addAll(List.of(values));
 		args.add(Math.max(limit, 0));
 		try {
 			// one round trip: each network with its latest op's version and time, and the op that named
@@ -319,7 +325,7 @@ public class PostgresOpLog implements OpLog {
 					+ "ORDER BY version DESC LIMIT 1) l ON true "
 					+ "LEFT JOIN LATERAL (SELECT * FROM op WHERE op.network_id = n.id AND (op.version = 1 OR op.action = ?) "
 					+ "ORDER BY version DESC LIMIT 1) f ON true "
-					+ "WHERE n.deleted_at IS NULL " + (owner == null ? "" : "AND n.owner_user_id = ? ")
+					+ "WHERE n.deleted_at IS NULL " + condition
 					+ "ORDER BY coalesce(l.created_at, n.created_at) DESC, n.id LIMIT ?", (rs, row) -> {
 						String id = rs.getString("id");
 						Instant created = instant(rs, "created_at");

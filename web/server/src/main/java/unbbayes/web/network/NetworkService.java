@@ -632,6 +632,18 @@ public class NetworkService {
 	 * alone, so no network is opened. What it lists depends on {@link ListMode}.
 	 */
 	public List<Listed> list(int limit) {
+		return list(limit, oplog::list);
+	}
+
+	/**
+	 * As {@link #list}, without the networks made while sign-in was on (#2968): what everyone may see when it is off,
+	 * whatever {@link ListMode} says.
+	 */
+	public List<Listed> listLegacy(int limit) {
+		return list(limit, oplog::listLegacy);
+	}
+
+	private List<Listed> list(int limit, java.util.function.IntFunction<List<OpLog.Entry>> entries) {
 		List<Listed> listed = new ArrayList<>();
 		if (listMode == ListMode.NONE) {
 			return listed;
@@ -643,7 +655,7 @@ public class NetworkService {
 		if (listMode == ListMode.GALLERY) {
 			return listed;
 		}
-		for (OpLog.Entry e : oplog.list(limit)) {
+		for (OpLog.Entry e : entries.apply(limit)) {
 			listed.add(new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange()));
 			if (listed.size() >= limit) {
 				break;

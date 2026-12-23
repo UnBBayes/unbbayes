@@ -249,11 +249,12 @@ public class McpBackend implements ToolBackend {
 				.put("description", "describe_network of a network on this server, by its id"));
 	}
 
-	/** One resource per network on the server, the most recently changed first. */
+	/** One resource per network on the server, the most recently changed first; with sign-in off, legacy ones only (#2968). */
 	@Override
 	public JSONArray resources() {
 		JSONArray ret = new JSONArray();
-		for (NetworkService.Listed network : networks.list(LIST_LIMIT)) {
+		for (NetworkService.Listed network : authorizer.enabled() ? networks.list(LIST_LIMIT)
+				: networks.listLegacy(LIST_LIMIT)) {
 			String title = network.name() == null ? network.id() : network.name();
 			ret.put(new JSONObject().put("uri", RESOURCE_SCHEME + network.id()).put("name", network.id())
 					.put("title", title).put("mimeType", RESOURCE_MIME_TYPE));
