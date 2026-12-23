@@ -435,6 +435,11 @@ public final class EvalRunner {
 		return new ProbabilisticNetwork("NewBN");
 	}
 
+	/** Whether {@code content} is {@code note} with its {@code %s} filled in. */
+	private static boolean startsLike(String content, String note) {
+		return content.startsWith(note.substring(0, note.indexOf("%s")));
+	}
+
 	/**
 	 * What the conversation says about how it went: the model was sent back for numbers no
 	 * tool gave ({@link Assistant#TOOLS_NOTE}), for text alone on an empty network
@@ -456,6 +461,12 @@ public final class EvalRunner {
 			} else if (content.startsWith(Assistant.NAMES_NOTE.substring(0, Assistant.NAMES_NOTE.indexOf("(%s)")))) {
 				// #1728: checked before the numbers note, which starts the same way
 				ret.add("sent back for tool names");
+			} else if (startsLike(content, Assistant.BUILD_NOTE) || startsLike(content, Assistant.NOT_SHOWN_NOTE)) {
+				ret.add("sent back for an unfinished build"); // #3069
+			} else if (content.equals(Assistant.MALFORMED_NOTE)) {
+				ret.add("build went on after an unreadable tool call");
+			} else if (startsLike(content, Assistant.FINISHED_NOTE)) {
+				ret.add("build arranged and shown by the assistant");
 			} else if (content.startsWith("(UnBBayes: your reply was not shown")) {
 				ret.add("sent back for guessed numbers");
 			} else if (content.equals(Assistant.LIMIT_NOTE)) {
