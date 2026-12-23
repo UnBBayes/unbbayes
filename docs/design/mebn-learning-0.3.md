@@ -143,8 +143,9 @@ all rows apart, and how many rows each link matches. A link to a table with a ke
 ![Learning settings, with the time beside each choice, and the question before a long run](../assets/design/mebn-learning-0.3/dark/21-time.png#only-dark)
 
 - **Beside each choice of *Most parents*,** its own time. The status line of Columns has the time of the current choice: *7 columns to learn, from 5 tables. Takes at least 4 minutes.*
-- **The time is for everything:** learning, the test on hidden rows, the 20 random halves and the final model. It says *at least*, because the test of each arc is added only when the arcs are known.
-- **Rounded,** never exact: *less than a minute*, *at least 4 minutes*, *at least 1 hour 20 minutes*. While it is being worked out, *Working out the time…*; when it can't be, *Time not known*. Neither blocks **Learn**.
+- **The time is for everything:** learning, the test on hidden rows, the 20 random halves, the reversed order and the final model. It says *at least*, because the time to score the hidden rows and to test each arc is added only later.
+- **Rounded down,** never exact: *less than a minute*, *at least 4 minutes*, *at least 1 hour 20 minutes*. While it is being worked out, *Working out the time…*; when it can't be, *Time not known*.
+- **Learn can be pressed before the time is known.** The question then comes as soon as it is, before learning starts. If the time can't be worked out, the page says so, and learning starts.
 - **The question** comes after **Learn** and before anything runs, when the whole run would take over 10 minutes or need over half of the computer's memory. Both limits are the Research lead's choice, not measured.
     - **Learn with 3** goes on. **Use 2 parents** changes the setting and starts, and isn't there when the setting is already 2: then the button is **Learn anyway**, and the text says *Learning fewer columns takes less time.* If 2 parents are over a limit too, **Use 2 parents** asks again with the new numbers.
     - **Back to Columns,** or Esc, starts nothing.

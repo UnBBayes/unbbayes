@@ -341,7 +341,8 @@ the others. Five or fewer keep the order of the file. The panel has all of them,
 - **The list has only what Core itself knows:** files with changes, and a network that is compiling or updating.
 - **Closing one tab** asks the same about that tab: **Save**, **Don't save**, **Cancel** ([#2908](https://github.com/UnBBayes/unbbayes/issues/2908)).
 - The button says what it does: **Save and quit**, or **Quit without saving** when nothing is checked. Esc means *Keep working*.
-- **While a network compiles,** its tab can't close, as today, and UnBBayes can't quit. The list says *Is still compiling. You can quit when it's done.*, and the button is off until then. **While a network updates its beliefs,** it is the same, with *Is updating its beliefs. You can quit when it's done.* When the work ends, the line goes away and the button comes on by itself.
+- **While a network compiles or updates,** its tab can't close, as today while it compiles, and UnBBayes can't quit. The list says *Is still calculating. You can quit when it's done.*, and the button is off until then. When the work ends, the line goes away and the button comes on by itself.
+- **When a file can't be saved,** or the user cancels the file window of a network that has no file yet, UnBBayes doesn't quit. The question comes back, and that network's line says *Wasn't saved.*, with the reason if there is one. What was already saved stays saved and leaves the list.
 - **A plug-in's work,** such as a MEBN question or a learning run, isn't listed in 5.0, and the question never says that everything else is finished. A window that refuses to close still refuses. In 5.1, a plug-in's window can say that it is still working.
 
 ## MEBN and Learning in this window
@@ -539,8 +540,8 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | Get all gallery models… | Baixar todos da galeria… |
 | Quit UnBBayes? · Save and quit · Quit without saving · Keep working | Sair do UnBBayes? · Salvar e sair · Sair sem salvar · Continuar trabalhando |
 | Has changes that aren't saved. · Save it | Tem mudanças que não foram salvas. · Salvar |
-| Is still compiling. You can quit when it's done. | Ainda está compilando. Você pode sair quando terminar. |
-| Is updating its beliefs. You can quit when it's done. | Está atualizando as crenças. Você pode sair quando terminar. |
+| Is still calculating. You can quit when it's done. | Ainda está calculando. Você pode sair quando terminar. |
+| Wasn't saved. | Não foi salva. |
 | Undo in Model: … · Undo in Beliefs: … | Desfazer no Modelo: … · Desfazer em Crenças: … |
 
 ![The Beliefs view in Portuguese](../assets/design/core-5/light-pt/04-beliefs.png)
