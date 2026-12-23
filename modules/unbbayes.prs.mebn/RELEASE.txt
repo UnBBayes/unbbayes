@@ -3,8 +3,12 @@ UNBBAYES PLUGIN - MEBN VERSION 1.24.0
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 Base: 1.23.1 (release/mebn-1.23.1).
 
+BUG LIST
+Number	Request ID	Summary
+1	2959		Two things no longer use the MEBN engine at the same moment in one program. While a query runs, or a knowledge base is loaded, saved, cleared or created, the same actions in another MEBN window show a message that says what is using the engine and change nothing; before, both ran in the one PowerLoom engine and could disturb each other. Headless queries (HeadlessMebn) and MEBN Learning wait for their turn instead, as headless queries already did among themselves. For plug-ins and scripts: the controller's methods for queries, findings and the knowledge base, IMEBNMediator.getKnowledgeBase() included, can throw EngineBusyException (an IllegalStateException).
+
 NOTES
-- No changes yet.
+- The classic editor's controller is split (2959): the new ModelController edits a model and answers queries without a window, and MEBNGraphPane can edit through any MFragCommands. MEBNController and MEBNGraphPane keep their constructors and public methods. Not a counted change.
 
 
 UNBBAYES PLUGIN - MEBN VERSION 1.23.1
