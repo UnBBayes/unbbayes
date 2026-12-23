@@ -46,8 +46,9 @@ def test_findings_too_improbable_for_floats_are_answered(tmp_path):
     code, out = ask(tmp_path, [0] * 60 + [1] * 61)
     assert code == 0
     dry, wet = 0.75 * 0.89, 0.25 * 0.01  # 60 pairs cancel; one reading of 1 is left
-    answer = json.loads(out.read_text())["queries"][0]["probabilities"]
-    assert answer == pytest.approx([dry / (dry + wet), wet / (dry + wet)], abs=1e-5)
+    answer = json.loads(out.read_text())["queries"][0]
+    assert answer["precision"] == "float64"  # the output says which pass answered
+    assert answer["probabilities"] == pytest.approx([dry / (dry + wet), wet / (dry + wet)], abs=1e-5)
 
 
 def test_impossible_findings_are_an_error_not_zeros(tmp_path, capfd):

@@ -95,6 +95,7 @@ public class MainTest {
 			JSONObject got = new JSONObject(new String(Files.readAllBytes(posteriors.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries")
 					.getJSONObject(0);
 			assertTrue(got.getBoolean("built"));
+			assertEquals("float32", got.getString("precision"));
 			for (int i = 0; i < got.getJSONArray("probabilities").length(); i++) {
 				assertEquals(model + " state " + i, query.getJSONArray("expected").getDouble(i), got.getJSONArray("probabilities").getDouble(i),
 						RoundTripTest.TOLERANCE);
@@ -289,6 +290,7 @@ public class MainTest {
 		Run q = wet(sensors(readings), out);
 		assertEquals(q.err, 0, q.code);
 		JSONObject got = new JSONObject(new String(Files.readAllBytes(out.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries").getJSONObject(0);
+		assertEquals("the output says which pass answered", "float64", got.getString("precision"));
 		double dry = 0.75 * 0.89, wet = 0.25 * 0.01;
 		assertEquals(dry / (dry + wet), got.getJSONArray("probabilities").getDouble(0), 1e-5);
 		assertEquals(wet / (dry + wet), got.getJSONArray("probabilities").getDouble(1), 1e-5);
@@ -302,6 +304,20 @@ public class MainTest {
 		assertEquals(q.out, 1, q.code);
 		assertTrue(q.err, q.err.contains("probability zero") && q.err.contains("Wet(site)") && q.err.contains("Reading__n1"));
 		assertTrue("no answer is written", !out.exists());
+	}
+
+	/** #2712: when the double-precision pass can't run either, the question fails; whatever the engine's floats hold, zeros are never returned. */
+	@Test
+	public void noAnswerFromEitherPassIsAnError() {
+		for (double[] floats : new double[][] { { 0, 0 }, { Double.NaN, Double.NaN } }) {
+			try {
+				RoundTrip.posterior("Wet(site)", floats, null, "out_of_memory", null);
+				org.junit.Assert.fail("returned a posterior for " + java.util.Arrays.toString(floats));
+			} catch (IllegalStateException e) {
+				assertTrue(e.getMessage(), e.getMessage().contains("Wet(site)") && e.getMessage().contains("out_of_memory"));
+				assertEquals("not listed as a query that was not built, so the command exits 1", null, Main.notBuiltReason(e));
+			}
+		}
 	}
 
 	/** #2712: Protege's .repository file beside the .owl holds the absolute path of the PR-OWL file on this computer; the export opens without it. */

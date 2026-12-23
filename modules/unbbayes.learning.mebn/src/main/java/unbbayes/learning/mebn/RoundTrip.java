@@ -46,6 +46,8 @@ public final class RoundTrip {
 		 */
 		public double[] doubleMarginals;
 		public String doubleError;
+		/** Whether {@link #marginals} come from the double-precision pass instead of the engine's floats (#2712, see {@link #posterior}). */
+		public boolean answeredInDouble;
 
 		Result(double[] marginals, List<String> warnings, List<String> contextFailures, long largestCliqueCells, long totalCliqueCells) {
 			this.marginals = marginals;
@@ -400,10 +402,12 @@ public final class RoundTrip {
 		} catch (Exception | StackOverflowError e) {
 			doubleError = e.getClass().getSimpleName() + ": " + e.getMessage();
 		}
+		double[] floats = marginals;
 		if (engineBudgets) {
 			marginals = posterior(resident + "(" + String.join(", ", arguments) + ")", marginals, doubleMarginals, doubleError, net);
 		}
 		Result result = new Result(marginals, warnings, failures, largest, total);
+		result.answeredInDouble = marginals != floats;
 		result.doubleMarginals = doubleMarginals;
 		result.doubleError = doubleError;
 		return result;
