@@ -68,6 +68,9 @@ public final class PosteriorBounds {
 	}
 
 	/**
+	 * Bounds P(query | evidence) over every table whose rows are given a range. Findings already set on
+	 * the network's nodes are ignored: only {@code evidence} is observed.
+	 *
 	 * @param net                  a network of chance nodes only; it is not changed
 	 * @param query                the node whose states are bounded
 	 * @param evidence             hard findings: node to observed state index (may be empty or null)

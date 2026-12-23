@@ -335,6 +335,18 @@ public class PosteriorBoundsTest {
 		}
 	}
 
+	/** Findings already on the network's nodes are ignored: only the evidence argument is observed. */
+	@Test
+	public void findingsAlreadyOnTheNetworkAreIgnored() throws Exception {
+		IntervalCases.Case a = IntervalCases.load("disease");
+		IntervalCases.Case b = IntervalCases.load("disease");
+		((ProbabilisticNode) b.net.getNode("D")).addFinding(1);
+		BoundsResult plain = PosteriorBounds.compute(a.net, a.query, a.evidence, a.ranges);
+		BoundsResult withFinding = PosteriorBounds.compute(b.net, b.query, b.evidence, b.ranges);
+		assertEquals(plain.getLower(0), withFinding.getLower(0), 0.0);
+		assertEquals(plain.getUpper(0), withFinding.getUpper(0), 0.0);
+	}
+
 	/** The network is only read: tables, findings and marginals are as they were. */
 	@Test
 	public void theNetworkIsNotChanged() throws Exception {
@@ -379,6 +391,20 @@ public class PosteriorBoundsTest {
 			fail("one interval per state");
 		} catch (IllegalArgumentException expected) {
 			// expected
+		}
+		for (double[] bad : new double[][] { { -0.1, 0.5 }, { 0.2, 1.1 }, { Double.NaN, 0.5 } }) {
+			try {
+				RowRanges.builder().firstState(d, 0, bad[0], bad[1]);
+				fail("a range outside [0, 1] must be refused: " + java.util.Arrays.toString(bad));
+			} catch (IllegalArgumentException expected) {
+				// expected
+			}
+			try {
+				RowRanges.builder().perState(d, 0, new double[] { bad[0], 0.1 }, new double[] { bad[1], 0.9 });
+				fail("a per-state range outside [0, 1] must be refused");
+			} catch (IllegalArgumentException expected) {
+				// expected
+			}
 		}
 		assertEquals(0, RowRanges.none().size());
 	}
