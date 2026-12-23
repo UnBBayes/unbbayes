@@ -693,7 +693,7 @@ final class DesignKit {
 		g.setColor(p.divider());
 		g.fill(new Rectangle2D.Double(x + 1, y + 30, w - 2, 1));
 		g.setFont(font(Font.PLAIN, 12f));
-		double bw = w * .34, top = largest(rows);
+		double bw = Math.min(w * .34, w - 136), top = largest(rows);
 		for (int i = 0; i < rows.length; i++) {
 			double by = y + 34 + i * 19, v = (Double) rows[i][1];
 			// a possible "absurd" means that the model contradicts its evidence
@@ -712,10 +712,11 @@ final class DesignKit {
 
 	/** One decimal; never "0.0%" for something possible, nor "100.0%" for something uncertain. */
 	static String percent(double v) {
-		if (v > 1e-7 && v < .0005) {
+		// the engine counts in floats, so 0.9999999 is still exactly 1
+		if (v > 1e-6 && v < .0005) {
 			return t("<0.1%", "<0,1%");
 		}
-		if (v >= .9995 && v < 1 - 1e-7) {
+		if (v >= .9995 && v < 1 - 1e-6) {
 			return t(">99.9%", ">99,9%");
 		}
 		return String.format(pt ? new Locale("pt", "BR") : Locale.US, "%.1f%%", v * 100);
