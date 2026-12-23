@@ -164,15 +164,39 @@ class AuthorizerTest {
 	}
 
 	@Test
-	void withSignInOffNothingIsAskedAndNothingChanges() {
+	void withSignInOffNothingIsAskedAboutALegacyNetwork() {
 		Authorizer off = authorizer("off");
 		for (Need need : Need.values()) {
 			assertEquals("ok", ask(off, NOBODY, networks.create(), need, null));
-			assertEquals("ok", ask(off, NOBODY, "no-such-network", need, null));
+			assertEquals("unknown_network", ask(off, NOBODY, "no-such-network", need, null));
 		}
 		assertEquals(Ownership.LEGACY, off.ownershipFor(NOBODY));
 		assertEquals("mcp-agent", off.author(OPERATOR, "mcp-agent"));
-		assertEquals(Authorizer.Proof.TOKEN, off.requireManager(NOBODY, "x", null));
+		assertEquals(Authorizer.Proof.TOKEN, off.requireManager(NOBODY, networks.create(), null));
+	}
+
+	/** Turning sign-in off, for example because it has a fault, must not open what was made with it on (#2968). */
+	@Test
+	void withSignInOffAnOwnedNetworkKeepsItsRule() {
+		Authorizer off = authorizer("off");
+		for (Ownership owned : new Ownership[] { Ownership.ofUser(UUID.fromString(ANA)),
+				Ownership.ofGuest(GUEST.principalId()) }) {
+			String id = networks.create(null, owned);
+			String token = networks.issueOwnerToken(id);
+			for (Need need : Need.values()) {
+				assertEquals("unknown_network", ask(off, NOBODY, id, need, null), owned.state() + " " + need);
+				assertEquals("unknown_network", ask(off, NOBODY, id, need, token), owned.state() + " " + need);
+				assertEquals("ok", ask(off, OPERATOR, id, need, null), owned.state() + " " + need);
+			}
+			assertEquals("unknown_network",
+					assertThrows(LimitExceededException.class, () -> off.requireManager(NOBODY, id, token)).getCode());
+		}
+		String agents = networks.create(null, Ownership.TOKEN_ONLY);
+		String token = networks.issueOwnerToken(agents);
+		assertEquals("ok", ask(off, NOBODY, agents, Need.READ, token));
+		// not login_required: there is no way to sign in
+		assertEquals("forbidden_role", ask(off, NOBODY, agents, Need.EDIT, token));
+		assertEquals("unknown_network", ask(off, NOBODY, agents, Need.READ, null));
 	}
 
 	@Test

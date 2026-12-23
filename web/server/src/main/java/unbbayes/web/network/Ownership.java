@@ -16,7 +16,7 @@ public record Ownership(State state, UUID ownerUser, String ownerGuest) {
 
 	/** The states a network can be in. */
 	public enum State {
-		/** Made without accounts: whoever has the id may read and edit it. All networks with {@code auth.mode=off}. */
+		/** Made without accounts: whoever has the id may read and edit it. What every network made with {@code auth.mode=off} is. */
 		LEGACY,
 		/** Made by a guest: only that guest's. */
 		GUEST,

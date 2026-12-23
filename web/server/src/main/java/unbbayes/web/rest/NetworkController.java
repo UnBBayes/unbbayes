@@ -194,7 +194,7 @@ public class NetworkController {
 		return authorizer.author(caller(http), AUTHOR);
 	}
 
-	/** Refuses a caller who may not do this with the network (#1349); does nothing with {@code auth.mode=off}. */
+	/** Refuses a caller who may not do this with the network (#1349). */
 	private void require(HttpServletRequest http, String id, Need need) {
 		call(() -> {
 			authorizer.require(caller(http), id, need, http.getHeader(OWNER_TOKEN));
@@ -219,7 +219,7 @@ public class NetworkController {
 					"Send a smaller limit.");
 		}
 		if (!authorizer.enabled()) {
-			return ResponseEntity.ok(networks.list(limit));
+			return ResponseEntity.ok(networks.listLegacy(limit));
 		}
 		Caller caller = caller(http);
 		// everyone else sees the gallery only, which has no models before web-1.3.0 (#1882); never the server's
@@ -273,8 +273,18 @@ public class NetworkController {
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public NetworkView restore(@PathVariable String id, HttpServletRequest http) {
 		String token = http.getHeader(OWNER_TOKEN);
-		boolean restored = call(() -> authorizer.requireManager(caller(http), id, token) == Authorizer.Proof.PRINCIPAL
-				? networks.restoreAsOwner(id) : networks.restore(id, token));
+		boolean restored = call(() -> {
+			Authorizer.Proof proof;
+			try {
+				proof = authorizer.requireManager(caller(http), id, token);
+			} catch (LimitExceededException e) {
+				if (ErrorCodes.UNKNOWN_NETWORK.equals(e.getCode())) {
+					return false; // said below, in the same words whether it is hidden, purged or never was
+				}
+				throw e;
+			}
+			return proof == Authorizer.Proof.PRINCIPAL ? networks.restoreAsOwner(id) : networks.restore(id, token);
+		});
 		if (!restored) {
 			throw ApiException.of(ErrorCodes.UNKNOWN_NETWORK, "no deleted network " + id,
 					"It may have been purged: deleted networks are kept for a limited time.");

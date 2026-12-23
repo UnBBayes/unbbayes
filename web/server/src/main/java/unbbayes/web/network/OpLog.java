@@ -71,6 +71,9 @@ public interface OpLog {
 	/** The networks, the most recently changed first, at most {@code limit} of them. */
 	List<Entry> list(int limit);
 
+	/** As {@link #list(int)}, only the {@link Ownership.State#LEGACY} networks (#2968). */
+	List<Entry> listLegacy(int limit);
+
 	/** As {@link #list(int)}, only the networks this account owns (#1349). */
 	List<Entry> listOwned(java.util.UUID user, int limit);
 
