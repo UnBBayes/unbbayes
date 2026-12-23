@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2775">
+				PR-OWL 2 1.2.15: opening a PR-OWL 2 file, and a MEDG decision model that is read through it, no longer waits for the reasoner in whole 0.9-second steps; the reasoner's status is read every 25 ms, with the same longest wait. On a 2-core machine each load spent one to three of those steps.
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2588">
 				Interval answers, step 3: a new IntervalProvenance turns the table ranges the user gave into the ranges the interval computation uses, and the answer names which tables it used as ranges and which it treated as single numbers.
 			</action>
