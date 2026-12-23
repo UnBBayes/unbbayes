@@ -54,6 +54,12 @@ com algo para clicar; e uma pergunta, se você quer mudar algum número, acresce
 pelas tabelas passo a passo. As estimativas ficam marcadas como do assistente (fonte *llm*); mude
 qualquer uma no editor de tabelas ou pedindo a ele.
 
+Um modelo pequeno às vezes para antes de preencher todas as tabelas. O assistente então o manda
+terminar, até cinco vezes, e ele mesmo organiza e compila a rede se só faltar isso. Se mesmo assim a
+rede não ficar pronta, a resposta termina com os nós que ainda precisam de tabela: peça por eles ou
+preencha você. Para dar ou conferir os números, diga isso no pedido ("eu quero dar os números"); o
+assistente então espera suas respostas.
+
 Para aprender a montar, diga isso: "Crie uma rede média e me ensine a montá-la, passo a passo", ou
 marque **Passo a passo** abaixo da caixa de mensagem. Aí ele monta a rede em passos: os nós, as setas
 e as tabelas, e explica antes de cada passo por que e como fazer à mão. Cada passo tem seu cartão
