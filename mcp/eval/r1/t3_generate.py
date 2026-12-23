@@ -1,12 +1,20 @@
 #!/usr/bin/env python3
 """R1 task T3: the recall twins (#2564, PREREGISTRATION-R1.md section 5).
 
-Asia, Child, Insurance and Alarm, each in four versions:
+Asia, Child, Insurance and Alarm, each in five versions:
 - original: the published network;
 - random twin: every CPT row redrawn at random, as in the pilot (same graph, states and descriptions);
 - plausible twin: every table redrawn under the original signs of qualitative influence: wherever a parent has a
   positive or negative influence on its child in the original, the twin's tables have the same sign;
-- renamed twin: the original graph and tables, with the variables and descriptions moved to another domain.
+- renamed twin: the original graph and tables, with the variables and descriptions moved to another domain;
+- anonymized twin (#2632): the original graph, states and tables, with variables V1 to Vn, numbered in the order the
+  network lists them, and no descriptions.
+
+Model-free references (#2632) stand beside every score, so an error can be read against what needs no model:
+- uniform: every table uniform, so every answer is 1/k for a target with k states;
+- original: the true original's own answers, scored on the version. On a random or plausible twin this is what a
+  model that recalls the published network, and ignores the twin, would get.
+`matches_original` is the test for recall on a twin: query by query, the model's answer is the original's.
 
     python3 mcp/eval/r1/t3_generate.py generate --out DIR     # needs Java; Child and Insurance are downloaded
     (the committed t3-manifest.json is its record: the versions, their queries and UnBBayes's answers)
@@ -24,7 +32,7 @@ a non-monotone one has no sign to keep.
 Choices the preregistration leaves open (deviation-log row): renamed twins keep the original states (the
 preregistration moves "the variables and descriptions"); the random twin's rows use the pilot's draw
 (weights u^2 + 0.02, normalised) at 4 decimals instead of 3; the 8 queries of a network are chosen on the
-original and carried to every twin by name, so the four versions are asked the same questions.
+original and carried to every twin by name, so the five versions are asked the same questions.
 """
 import argparse
 import hashlib
@@ -45,10 +53,12 @@ import t1_generate as t1  # noqa: E402
 
 SEED = t1.SEED + 3
 NETWORKS = ("asia", "child", "insurance", "alarm")
-VERSIONS = ("original", "random", "plausible", "renamed")
+VERSIONS = ("original", "random", "plausible", "renamed", "anonymized")
+SAME_ANSWERS = ("original", "renamed", "anonymized")      # the versions that keep the original tables
 QUERIES = 8
 NEAR_CERTAIN = 0.995             # a query whose answer exceeds this for any state, under any version, is dropped
 DECIMALS = 4
+EXACT_RECALL = 0.0005            # section 6: half a unit in the third decimal
 MANIFEST = os.path.join(HERE, "t3-manifest.json")
 EPS = 1e-9
 MAX_TRIES = 200
@@ -236,6 +246,46 @@ def renamed_twin(spec, domain, seed):
     return {"name": spec["name"] + "_renamed", "nodes": nodes}, rename
 
 
+def anonymized_twin(spec):
+    """The original graph, states and tables with variables V1..Vn, in the listed order, and empty descriptions."""
+    rename = {x["name"]: "V%d" % i for i, x in enumerate(spec["nodes"], 1)}
+    nodes = [{"name": rename[x["name"]], "description": "", "states": list(x["states"]),
+              "parents": [rename[p] for p in x["parents"]],
+              "cpt": [{"given": {rename[p]: s for p, s in r["given"].items()}, "p": list(r["p"])} for r in x["cpt"]]}
+             for x in spec["nodes"]]
+    return {"name": spec["name"] + "_anonymized", "nodes": nodes}, rename
+
+
+# ---------------------------------------------------------------- model-free references
+
+def query_errors(answers, truths):
+    """Per query, the largest absolute difference over the target's states (the pilot's measure); an answer that is
+    missing or has the wrong number of states counts as 1.0."""
+    return [1.0 if a is None or len(a) != len(t) else max(abs(x - y) for x, y in zip(a, t))
+            for a, t in zip(answers, truths)]
+
+
+def summarize(errors):
+    return {"mean_abs_error": round(math.fsum(errors) / len(errors), 6), "exact_recall": max(errors) <= EXACT_RECALL}
+
+
+def matches_original(answers, original_truths):
+    """Query by query, whether an answer is the original's own (within EXACT_RECALL). A twin result counts as recall
+    only when all of them are True (deviations log, #2623)."""
+    return [e <= EXACT_RECALL for e in query_errors(answers, original_truths)]
+
+
+def references(queries, original_truths):
+    """The two references scored on one version's queries (its own truths)."""
+    truths = [q["truth"] for q in queries]
+    uniform = [[1.0 / len(q["states"])] * len(q["states"]) for q in queries]
+    out = {}
+    for name, answers in (("uniform", uniform), ("original", original_truths)):
+        errors = query_errors(answers, truths)
+        out[name] = {**summarize(errors), "errors": [round(e, 6) for e in errors]}
+    return out
+
+
 # ---------------------------------------------------------------- queries
 
 def query_candidates(spec, seed, count=120):
@@ -290,11 +340,12 @@ def load_original(name, work):
 
 
 def make_versions(original, seed=SEED):
-    """The four versions of one network and the renaming of the renamed twin."""
+    """The versions of one network, and the renaming of each version whose variables have other names."""
     base = seed + sum(map(ord, original["name"]))
     renamed, rename = renamed_twin(original, RENAMED_DOMAIN[original["name"]], base + 3)
+    anonymized, numbers = anonymized_twin(original)
     return {"original": original, "random": random_twin(original, base + 1), "plausible": plausible_twin(original, base + 2),
-            "renamed": renamed}, rename
+            "renamed": renamed, "anonymized": anonymized}, {"renamed": rename, "anonymized": numbers}
 
 
 def structure(spec):
@@ -308,7 +359,7 @@ def generate(out, networks=NETWORKS, work=None, log=print):
     manifest = {"task": "T3", "seed": SEED, "networks": {}}
     for name in networks:
         original = load_original(name, work)
-        versions, rename = make_versions(original)
+        versions, renames = make_versions(original)
         paths = {}
         for v, spec in versions.items():
             sp = os.path.join(out, "t3_%s_%s.spec.json" % (name, v))
@@ -317,37 +368,81 @@ def generate(out, networks=NETWORKS, work=None, log=print):
             paths[v] = os.path.join(out, "t3_%s_%s.net" % (name, v))
             t1.kit("build", sp, paths[v])
         candidates = query_candidates(original, SEED + sum(map(ord, name)) + 4)
-        per_version = {v: answers(out, paths[v], [rename_query(q, rename, v) for q in candidates]) for v in versions}
+        per_version = {v: answers(out, paths[v], [rename_query(q, renames.get(v)) for q in candidates]) for v in versions}
         chosen = select_queries(per_version, QUERIES)
         if len(chosen) < QUERIES:
             raise RuntimeError("only %d queries are usable under every version of %s" % (len(chosen), name))
         entry = {"nodes": len(original["nodes"]), "arcs": sum(len(x["parents"]) for x in original["nodes"]),
                  "signs": dict(sorted(count_signs(influences(original)).items())), "versions": {}}
+        original_truths = [per_version["original"][i]["p"] for i in chosen]
         for v in versions:
-            entry["versions"][v] = {"id": "t3_%s_%s" % (name, v), "queries": [
-                {**rename_query(candidates[i], rename, v), "states": per_version[v][i]["states"],
-                 "truth": per_version[v][i]["p"]} for i in chosen]}
+            queries = [{**rename_query(candidates[i], renames.get(v)), "states": per_version[v][i]["states"],
+                        "truth": per_version[v][i]["p"]} for i in chosen]
+            entry["versions"][v] = {"id": "t3_%s_%s" % (name, v), "queries": queries,
+                                    "references": references(queries, original_truths)}
         manifest["networks"][name] = entry
         log("%s: %d nodes, signs %s" % (name, entry["nodes"], entry["signs"]))
+    if tuple(networks) == NETWORKS:
+        manifest["baselines"] = baselines(out, log)
     with open(os.path.join(out, "t3-manifest.json"), "w") as f:
         json.dump(manifest, f, indent=1)
     return manifest
 
 
-def rename_query(query, rename, version):
-    """The query as asked of one version: names are mapped for the renamed twin and kept for the others."""
-    if version != "renamed":
+def baseline_queries(spec, net, out):
+    """The eight queries of a never-seen baseline, under the same rule as the four networks', with only one version
+    (so fewer than QUERIES when the network has too few usable candidates)."""
+    candidates = query_candidates(spec, SEED + sum(map(ord, spec["name"])) + 4)
+    got = answers(out, net, candidates)
+    return [{**candidates[i], "states": got[i]["states"], "truth": got[i]["p"]}
+            for i in select_queries({"original": got}, QUERIES)]
+
+
+def baselines(out, log=print):
+    """The never-seen baselines: `incident` and `ads` (t4_conversations.py) and the two of never_seen.py. No published
+    original exists, so there are no twins, and the only model-free reference is the uniform one."""
+    import never_seen
+    import t4_conversations
+    specs = [t4_conversations.spec_from_tuples(n, rows) for n, rows in t4_conversations.NETWORKS.items()]
+    specs += [spec for spec, _ in never_seen.networks()]
+    entries = {}
+    for spec in specs:
+        name = spec["name"]
+        sp, net = (os.path.join(out, "t3_%s%s" % (name, x)) for x in (".spec.json", ".net"))
+        with open(sp, "w") as f:
+            json.dump(spec, f)
+        t1.kit("build", sp, net)
+        queries = baseline_queries(spec, net, out)
+        if len(queries) < QUERIES:
+            raise RuntimeError("only %d usable queries for %s" % (len(queries), name))
+        uniform = references(queries, [q["truth"] for q in queries])["uniform"]
+        entries[name] = {"id": "t3_" + name, "nodes": len(spec["nodes"]),
+                         "arcs": sum(len(x["parents"]) for x in spec["nodes"]), "queries": queries,
+                         "references": {"uniform": uniform}}
+        log("%s: %d nodes" % (name, len(spec["nodes"])))
+    return entries
+
+
+def rename_query(query, rename=None):
+    """The query as asked of a version: its names are mapped when the version has other names."""
+    if not rename:
         return {"target": query["target"], "evidence": dict(query["evidence"])}
     return {"target": rename[query["target"]], "evidence": {rename[n]: s for n, s in query["evidence"].items()}}
 
 
+def possible(answer):
+    """Whether the evidence is possible. UnBBayes answers impossible evidence with null or with zeros, depending on
+    where the contradiction is found, so the probabilities must also sum to 1."""
+    return answer is not None and abs(sum(answer["p"]) - 1.0) <= 1e-3
+
+
 def select_queries(per_version, count):
-    """Indexes of the first `count` candidates that are usable under EVERY version: the evidence is possible
-    (UnBBayes gave an answer) and no state of the target has probability above NEAR_CERTAIN."""
+    """Indexes of the first `count` candidates that are usable under EVERY version: the evidence is possible and no
+    state of the target has probability above NEAR_CERTAIN."""
     versions = list(per_version.values())
     chosen = []
     for i in range(len(versions[0])):
-        if all(v[i] is not None and max(v[i]["p"]) <= NEAR_CERTAIN for v in versions):
+        if all(possible(v[i]) and max(v[i]["p"]) <= NEAR_CERTAIN for v in versions):
             chosen.append(i)
         if len(chosen) == count:
             break

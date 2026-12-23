@@ -80,6 +80,16 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-session-jdbc</artifactId>
 		</dependency>
+		<!-- sign-in with OAuth 2.0 and OpenID Connect providers (#1347). The libraries, not Boot's starter: SignInConfig
+		     builds the providers from unbbayes.web.auth.*, so no auto-configuration (which would keep provider tokens) -->
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-oauth2-client</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-oauth2-jose</artifactId>
+		</dependency>
 		<!-- the PostgreSQL op log and snapshots (design D7, issue #746), used with the postgres profile -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

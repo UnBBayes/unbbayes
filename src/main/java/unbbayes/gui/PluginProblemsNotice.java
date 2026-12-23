@@ -19,8 +19,8 @@ import unbbayes.util.ResourceController;
 import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 
 /**
- * A one-time notice that names the plug-ins that could not be loaded because a plug-in they need is not installed
- * (#2377, follow-up to #2367).
+ * A one-time notice that names the plug-ins that could not be loaded, mostly because a plug-in they need is not
+ * installed (#2377, follow-up to #2367). It is the only window about them (#2866).
  * <p>
  * {@link UnBBayesPluginContextHolder#publishPlugins()} prints these problems as {@code [WARNING]} lines on the
  * console, but a user who starts UnBBayes from the launcher or the Dock never sees the console: the plug-in just does

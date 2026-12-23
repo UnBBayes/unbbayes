@@ -85,6 +85,9 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           ls target/desktop-plugins
 
+      - name: Tests of the packaging script
+        run: python3 tools/release/desktop/test_package.py
+
       # for the smoke test (#1784): PluginLoadCheck and the first tutorial's page test, and JUnit to run it
       - name: Tests of the launcher check
         run: python3 tools/release/desktop/test_check_launcher.py
