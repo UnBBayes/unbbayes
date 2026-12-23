@@ -1,231 +1,66 @@
 {
- "entities": {"Pessoa": ["pessoa1"]},
+ "entities": {},
  "kb": null,
  "answers": [
   {
-   "args": [
-    "Empresa1",
-    "pessoa1"
-   ],
-   "node": "SocioLaranja",
-   "error": "SSBN_FAILED"
-  },
-  {
-   "args": [
-    "Empresa2",
-    "pessoa1"
-   ],
-   "node": "SocioLaranja",
-   "error": "SSBN_FAILED"
-  },
-  {
    "args": ["Empresa1"],
    "node": "Socio",
-   "marginals": [1],
-   "ssbnNodes": 1,
-   "states": ["pessoa1"]
+   "error": "SSBN_FAILED"
   },
   {
    "args": ["Empresa2"],
    "node": "Socio",
-   "marginals": [1],
-   "ssbnNodes": 1,
-   "states": ["pessoa1"]
-  },
-  {
-   "args": ["pessoa1"],
-   "node": "PossuiCarro",
-   "marginals": [
-    0.33333334,
-    0.33333334,
-    0.33333334
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": ["Empresa1"],
    "node": "Tamanho",
-   "marginals": [
-    0.33333334,
-    0.33333334,
-    0.33333334
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Grande",
-    "Medio",
-    "Pequena"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": ["Empresa2"],
    "node": "Tamanho",
-   "marginals": [
-    0.33333334,
-    0.33333334,
-    0.33333334
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Grande",
-    "Medio",
-    "Pequena"
-   ]
-  },
-  {
-   "args": ["pessoa1"],
-   "node": "PossuiImovel",
-   "marginals": [
-    0.33333334,
-    0.33333334,
-    0.33333334
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
-  },
-  {
-   "args": ["pessoa1"],
-   "node": "Escolaridade",
-   "marginals": [
-    0.2,
-    0.2,
-    0.2,
-    0.2,
-    0.2
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Analfabeto",
-    "EnsinoFudamental",
-    "EnsinoFundamental",
-    "EnsinoMedio",
-    "EnsinoSuperior"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": ["Licitacao1"],
    "node": "VencedorLicitacao",
-   "marginals": [
-    0.25,
-    0.25,
-    0.25,
-    0.25
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Empresa1",
-    "Empresa2",
-    "Empresa3",
-    "Empresa4"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": ["Licitacao2"],
    "node": "VencedorLicitacao",
-   "marginals": [
-    0.25,
-    0.25,
-    0.25,
-    0.25
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Empresa1",
-    "Empresa2",
-    "Empresa3",
-    "Empresa4"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": ["Licitacao1"],
    "node": "DonoLicitacao",
-   "marginals": [1],
-   "ssbnNodes": 1,
-   "states": ["Orgao1"]
+   "error": "SSBN_FAILED"
   },
   {
    "args": ["Licitacao2"],
    "node": "DonoLicitacao",
-   "marginals": [1],
-   "ssbnNodes": 1,
-   "states": ["Orgao1"]
+   "error": "SSBN_FAILED"
   },
   {
    "args": ["Licitacao1"],
    "node": "ProjetoBasicoLicitacao",
-   "marginals": [
-    0.25,
-    0.25,
-    0.25,
-    0.25
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "ProjetoBasico1",
-    "ProjetoBasico2",
-    "ProjetoBasico3",
-    "ProjetoBasico4"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": ["Licitacao2"],
    "node": "ProjetoBasicoLicitacao",
-   "marginals": [
-    0.25,
-    0.25,
-    0.25,
-    0.25
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "ProjetoBasico1",
-    "ProjetoBasico2",
-    "ProjetoBasico3",
-    "ProjetoBasico4"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": ["Licitacao1"],
    "node": "ObjetoLicitacao",
-   "marginals": [
-    0.25,
-    0.25,
-    0.25,
-    0.25
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Objeto1",
-    "Objeto2",
-    "Objeto3",
-    "Objeto4"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": ["Licitacao2"],
    "node": "ObjetoLicitacao",
-   "marginals": [
-    0.25,
-    0.25,
-    0.25,
-    0.25
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Objeto1",
-    "Objeto2",
-    "Objeto3",
-    "Objeto4"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": [
@@ -233,17 +68,7 @@
     "Objeto1"
    ],
    "node": "ConhecimentoDoObjeto",
-   "marginals": [
-    0.7,
-    0.1,
-    0.2
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Alto",
-    "Baixo",
-    "Medio"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": [
@@ -251,17 +76,7 @@
     "Objeto2"
    ],
    "node": "ConhecimentoDoObjeto",
-   "marginals": [
-    0.7,
-    0.1,
-    0.2
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Alto",
-    "Baixo",
-    "Medio"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": [
@@ -269,17 +84,7 @@
     "Empresa1"
    ],
    "node": "RelacaoPessoal",
-   "marginals": [
-    0.99,
-    0.01,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": [
@@ -287,17 +92,7 @@
     "Empresa2"
    ],
    "node": "RelacaoPessoal",
-   "marginals": [
-    0.99,
-    0.01,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": [
@@ -305,17 +100,7 @@
     "Objeto1"
    ],
    "node": "ProjetoBasicoDerivadoObjeto",
-   "marginals": [
-    0.99,
-    0.01,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": [
@@ -323,47 +108,17 @@
     "Objeto2"
    ],
    "node": "ProjetoBasicoDerivadoObjeto",
-   "marginals": [
-    0.99,
-    0.01,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": ["Licitacao1"],
    "node": "IrregularidadeLicitacao",
-   "marginals": [
-    0.999,
-    0.001,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": ["Licitacao2"],
    "node": "IrregularidadeLicitacao",
-   "marginals": [
-    0.999,
-    0.001,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "SSBN_FAILED"
   }
  ],
  "model": "examples/mebn/CGU/versao 2/Licitacao05.ubf",

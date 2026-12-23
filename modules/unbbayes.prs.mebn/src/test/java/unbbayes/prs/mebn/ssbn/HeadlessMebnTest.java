@@ -408,19 +408,22 @@ public class HeadlessMebnTest {
 	/**
 	 * #2480: a context node that PowerLoom can only answer UNKNOWN (no fact says it is true or false) while the generator
 	 * searches for an ordinary variable's entities. The evaluator unboxed the null answer, so every query on CGU/Licitacao
-	 * with its situation file failed with a NullPointerException; the path is now dropped as for a false answer.
+	 * with its situation file failed with a NullPointerException. Reading UNKNOWN as false would invent an answer, so the query
+	 * fails with an error that names the context node, its MFrag and the entities (Uber TL ruling on #2536; #2549).
 	 */
 	@Test
-	public void unknownContextNodeDuringSearchDoesNotFailTheQuery() throws Exception {
+	public void unknownContextNodeFailsWithAClearError() throws Exception {
 		Model m = HeadlessMebn.load(new File("../../examples/mebn/CGU/Licitacao.ubf"), new File("../../examples/mebn/CGU/kb.plm"));
-		Result r = HeadlessMebn.query(m, null, Collections.singletonList(new Question("SocioLaranja", "Empresa1", "Socio1")),
-				new Options().timeoutMillis(120000));
-		Answer a = r.getAnswers().get(0);
-		double sum = 0;
-		for (double p : a.getMarginals()) {
-			sum += p;
+		try {
+			HeadlessMebn.query(m, null, Collections.singletonList(new Question("SocioLaranja", "Empresa1", "Socio1")),
+					new Options().timeoutMillis(120000));
+			fail("an UNKNOWN context node must not be read as false (Uber TL ruling on #2536)");
+		} catch (HeadlessMebnException e) {
+			assertEquals(ErrorCode.SSBN_FAILED, e.getCode());
+			assertTrue(e.getMessage(), e.getMessage().contains("is unknown for") && e.getMessage().contains("of MFrag")
+					&& e.getMessage().contains("#2480"));
+			assertTrue(e.getMessage(), !e.getMessage().contains("NullPointerException"));
 		}
-		assertEquals("the posterior of SocioLaranja(Empresa1, Socio1) sums to 1", 1.0, sum, TOL);
 	}
 
 	/**

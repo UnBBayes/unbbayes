@@ -399,28 +399,12 @@
   {
    "args": ["procurement1"],
    "node": "hasToChangeCommittee",
-   "marginals": [
-    0.999,
-    0.001
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "false",
-    "true"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": ["procurement2"],
    "node": "hasToChangeCommittee",
-   "marginals": [
-    0.999,
-    0.001
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "false",
-    "true"
-   ]
+   "error": "SSBN_FAILED"
   },
   {
    "args": ["enterprise1"],
@@ -605,5 +589,5 @@
  ],
  "model": "examples/mebn/CGU/FraudInPublicProcurement-v04.ubf",
  "id": "CGU-FraudInPublicProcurement-v04",
- "issues": []
+ "issues": ["#2549"]
 }

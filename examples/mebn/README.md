@@ -37,10 +37,16 @@ PowerLoom is reached (#2480).
 
 - `CGU/versao 2/Licitacao05.ubf`: one row of the `SocioLaranja` table reads `true = 0.20, false = 0.30`, which sums to
   0.5, so the questions on `SocioLaranja` fail with "The probability distribution is invalid (the sum must be 1)". The
-  other questions answer. The model has no person (`Pessoa`) of its own; its golden case adds one for each query.
+  other questions answer once a query gives it a person. The model has no person (`Pessoa`) of its own, so without one
+  every question fails ("no possible states"); its golden case pins that error.
 
 ### Situation files the engine cannot answer yet
 
 - `StarTrek/StarTrek_Laxmi.ubf` with `KB_Laxmi.plm`: PowerLoom fails while reading the file's facts when a starship's
   `OperatorSpecies` is `Cardassian` or `Klingon`
   ([#2517](https://github.com/UnBBayes/unbbayes/issues/2517)). The model answers without the situation file.
+- `CGU/Licitacao.ubf` with `kb.plm`: the situation leaves a context node unknown (no finding says it is true or false)
+  while the engine looks for an ordinary variable's entities. Every query stops with an error that names the context
+  node, its MFrag and the entities; before, it was a NullPointerException (#2480). An unknown context is not read as
+  false. Taking the context-uncertainty path instead is
+  [#2549](https://github.com/UnBBayes/unbbayes/issues/2549). The model answers without the situation file.

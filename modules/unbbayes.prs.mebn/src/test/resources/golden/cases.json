@@ -29,13 +29,18 @@
   {
    "id": "CGU-FraudInPublicProcurement-v04",
    "model": "examples/mebn/CGU/FraudInPublicProcurement-v04.ubf",
-   "kb": null
+   "kb": null,
+   "issues": [
+    "#2549"
+   ]
   },
   {
    "id": "CGU-Licitacao",
    "model": "examples/mebn/CGU/Licitacao.ubf",
    "kb": "examples/mebn/CGU/kb.plm",
-   "issues": []
+   "issues": [
+    "#2549"
+   ]
   },
   {
    "id": "CGU-Licitacao-no-kb",
@@ -76,11 +81,6 @@
    "id": "CGU-Licitacao05",
    "model": "examples/mebn/CGU/versao 2/Licitacao05.ubf",
    "kb": null,
-   "entities": {
-    "Pessoa": [
-     "pessoa1"
-    ]
-   },
    "issues": []
   },
   {

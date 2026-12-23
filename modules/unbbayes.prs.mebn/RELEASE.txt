@@ -5,11 +5,11 @@ Needs core 4.37.52 or later (the first with SVG icon support).
 
 BUG LIST
 Number	Request ID	Summary
-1	2480		A query no longer fails with a NullPointerException when a context node that binds an ordinary variable can only be answered "unknown" by the situation file (no fact says it is true or false): that entity is left out, as for a false answer. Every query on CGU/Licitacao with kb.plm failed this way; all its questions now answer.
+1	2480		A query no longer fails with a NullPointerException when a context node that binds an ordinary variable can only be answered "unknown" by the situation file (no fact says it is true or false). It fails with an error that names the context node, its MFrag and the entities, so the missing finding can be added; an unknown context is not read as false. Every query on CGU/Licitacao with kb.plm failed with the NullPointerException. Taking the context-uncertainty path instead is 2549.
 2	2480		Headless queries on an unfinished model, one with resident nodes that declare no states, fail with an SSBN_FAILED error that names those nodes. With a situation file the error was PowerLoom's "Can't evaluate the term null".
 
 NOTES
-- Shipped examples that answer no query (2480): unfinished drafts (LahoreBombing30/31, prognos and prognos2, ModeloArtigo_plusWineExtra_plusWineSubstitute, MSO, lsera, HubOnto and the plug-in's StarTrek_Simple_TwoSTs), a table row that sums to 0.5 in Licitacao05, and StarTrek_Laxmi with KB_Laxmi.plm, which PowerLoom cannot read (2517). examples/mebn/README.md lists them, with the finished version where there is one.
+- Shipped examples that answer no query (2480): unfinished drafts (LahoreBombing30/31, prognos and prognos2, ModeloArtigo_plusWineExtra_plusWineSubstitute, MSO, lsera, HubOnto and the plug-in's StarTrek_Simple_TwoSTs), Licitacao05, which has no person (Pessoa) of its own and a table row that sums to 0.5, CGU/Licitacao with kb.plm, whose situation leaves a context node unknown (2549), and StarTrek_Laxmi with KB_Laxmi.plm, which PowerLoom cannot read (2517). examples/mebn/README.md lists them, with the finished version where there is one.
 
 
 UNBBAYES PLUGIN - MEBN VERSION 1.22.0

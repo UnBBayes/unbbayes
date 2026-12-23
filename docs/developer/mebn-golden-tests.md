@@ -95,8 +95,9 @@ each one a test:
   [#2476](https://github.com/UnBBayes/unbbayes/issues/2476).
 - `Asia/asia3.ubf` does not load ([#2413](https://github.com/UnBBayes/unbbayes/issues/2413)).
 - Some cases pin an error on every question: unfinished models (resident nodes that declare no states), a table that
-  does not sum to 1, and a situation file PowerLoom cannot read
-  ([#2517](https://github.com/UnBBayes/unbbayes/issues/2517)). The examples' own
+  does not sum to 1, a situation file PowerLoom cannot read
+  ([#2517](https://github.com/UnBBayes/unbbayes/issues/2517)), and a situation that leaves a context node unknown
+  ([#2549](https://github.com/UnBBayes/unbbayes/issues/2549)). The examples' own
   [README](../../examples/mebn/README.md) lists them and why
   ([#2480](https://github.com/UnBBayes/unbbayes/issues/2480)). They are tested, so a fix shows up as a changed expected
   file; regenerate it in the fix's pull request.

@@ -23,6 +23,7 @@ import unbbayes.prs.mebn.kb.SearchResult;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.MFragContextFailException;
 import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
+import unbbayes.prs.mebn.ssbn.exception.UnknownContextNodeException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.util.Debug;
@@ -497,12 +498,15 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 							Boolean result = kb.evaluateContextNodeFormula(contextNode, 
 									                                       listOVInstanceOfContextNode); 
 							
-							// The knowledge base answers null when the formula is UNKNOWN (no fact says it is true or
-							// false, #2480: CGU/Licitacao with kb.plm). Unboxing it threw a NullPointerException; it is not
-							// a valid result, so the path is eliminated as for false, the way the all-OVs-set branch above
-							// treats an unknown result when the simple context uncertainty does not apply.
+							// The knowledge base answers null when the formula is UNKNOWN: no finding says it is true or
+							// false (#2480: CGU/Licitacao with kb.plm). Unboxing it threw a NullPointerException. Reading it
+							// as false would invent a confident answer, so the query fails with an error that names what
+							// is missing (Uber TL ruling on #2536; learning.mebn's RoundTrip catches it, #2273).
+							if (result == null) {
+								throw new UnknownContextNodeException(unknownContextMessage(contextNode, mFragInstance, listOVInstanceOfContextNode));
+							}
 							//If the evaluation if false, we have to eliminate this evaluation of ordinary variables  
-							if(Boolean.TRUE.equals(result)){
+							if(result){
 								haveValidResult = true; 
 							}else{
 								OrdinaryVariable[] ovEvaluationArray = new OrdinaryVariable[newOVInstanceList.size()];
@@ -1281,6 +1285,24 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 			
 			throw new RuntimeException(e.getMessage()); 
 		} 
+	}
+
+	/**
+	 * The message of the error a query fails with when a context node's formula is UNKNOWN for some entities (#2480):
+	 * the context node, its MFrag and the entities, so the missing finding can be added to the situation.
+	 */
+	static String unknownContextMessage(ContextNode contextNode, MFragInstance mFragInstance, List<OVInstance> ovInstances) {
+		StringBuilder entities = new StringBuilder();
+		for (OVInstance ovInstance : ovInstances) {
+			if (entities.length() > 0) {
+				entities.append(", ");
+			}
+			entities.append(ovInstance.getOv().getName()).append(" = ").append(ovInstance.getEntity().getInstanceName());
+		}
+		String mFrag = mFragInstance.getMFragOrigin() == null ? "?" : mFragInstance.getMFragOrigin().getName();
+		return "The context node " + contextNode.getName() + " (" + contextNode + ") of MFrag " + mFrag + " is unknown for "
+				+ (entities.length() == 0 ? "its arguments" : entities.toString())
+				+ ": the situation has no finding that makes it true or false. Add that finding (#2480)";
 	}
 }
 
