@@ -1,7 +1,7 @@
 # What would make MEBN and PR-OWL 2 widely used, and what UnBBayes should build first
 
-**Status:** Draft — **Issue:** [#1184](https://github.com/UnBBayes/unbbayes/issues/1184) (part of
-[#804](https://github.com/UnBBayes/unbbayes/issues/804)) — **Updated:** 2026-12-09 —
+**Status:** Reviewed — **Issue:** [#1184](https://github.com/UnBBayes/unbbayes/issues/1184) (part of
+[#804](https://github.com/UnBBayes/unbbayes/issues/804)) — **Updated:** 2026-12-22 (freshness pass) —
 **Code:** [`MEBNQueryService`](../../../modules/unbbayes.prs.mebn/src/main/java/unbbayes/prs/mebn/ssbn/MEBNQueryService.java),
 [`TextModeRunner`](../../../modules/unbbayes.prs.mebn/src/main/java/unbbayes/TextModeRunner.java),
 [LPD `Compiler`](../../../modules/unbbayes.prs.mebn/src/main/java/unbbayes/prs/mebn/compiler/Compiler.java),
@@ -23,27 +23,36 @@ The formalisms that did win users (Stan, PyMC, Pyro, NumPyro, pgmpy; and, among 
 ProbLog, as far as its unexplained download count shows) share most of four traits: a **Python front door**, **learning from data built in**, **worked
 examples and notebooks**, and a **backer with a use case**. The first-order languages that lacked
 them (BLOG, Figaro, Alchemy for Markov logic) went dormant, even Markov logic with ten times MEBN's
-citations. MEBN lacks all four.
+citations. MEBN lacked all four when this note was written (2026-12-09). Since then a research
+learner (`mebn-learning` 0.1.0, #1721) and a headless Java query API (in `main`, unreleased, #358)
+exist; neither is yet a released, `pip`-installable path.
 
 **Recommendation.** Build access first, then learning, then the LLM front end:
 
 1. a **headless MEBN query API** exposed as MCP tools and a thin Python client (#358), first for
-   models in UBF/PR-OWL 1 with the PowerLoom knowledge base, which already run headless;
+   models in UBF/PR-OWL 1 with the PowerLoom knowledge base, most of which already run headless
+   (11 shipped examples do not yet, #2480, including the procurement models); the Java API and a
+   JSON command line are in `main` since 2026-12-22;
 2. **one headless PR-OWL 2 reader** (#344, already approved), which extends the API to PR-OWL 2;
-3. a **text format for MTheories** that round-trips to PR-OWL 2;
-4. **parameter learning from relational data**, by bringing in the HMLP source code, which is public
-   under Apache-2.0 but depends on the GPL Tetrad library, so its licence needs work first (#157);
-5. **one flagship open-data case study with a benchmark** against ProbLog, PSL and Markov logic;
+3. a **text format for MTheories** that round-trips to PR-OWL 2 (#1213);
+4. **learning from relational data**: the project's own learner, `mebn-learning` (0.1.0 released
+   2026-12-15; structure within templates, context gates and tables; research code, tested on
+   generated data), made to run in UnBBayes (0.2.0, #1761). The HMLP code (#157) stays a
+   compatibility path for Park and Laskey's published models; it is public under Apache-2.0 but
+   depends on the GPL Tetrad library, so its licence needs work before it ships;
+5. **one flagship open-data case study with a benchmark** against ProbLog, PSL and Markov logic (#1214);
 6. **LLM-assisted drafting** of MFrags and LPD scripts, checked by the compiler (#357);
-7. **knowledge-graph interop** (findings from any SPARQL endpoint).
+7. **knowledge-graph interop** (findings from any SPARQL endpoint, #1215).
 
 Learning matters, but on the evidence it is the second gate, not the first: a user who cannot
 install and call MEBN from a script never reaches the learning step. That ordering is a judgement
-from comparison with other tools, not a measurement; the cheapest test of it (a timed onboarding
-run) is listed below. Search over MFrags and context nodes stays a research track.
+from comparison with other tools, not a measurement; the cheapest test of it, a timed onboarding
+run, has a first baseline (#1212); see below. Search over MFrags and context nodes stays a research track.
 
 !!! info "Facts, sources and recommendations"
-    Facts about UnBBayes come from reading `main` at `cc719cc60` (2026-12-09). Download counts come
+    Facts about UnBBayes come from reading `main` at `cc719cc60` (2026-12-09), re-checked at
+    `6b5d67b1a` (2026-12-22) for the code, issue and release claims; the outside-world numbers below
+    were not re-fetched and stay dated 2026-12-09. Download counts come
     from SourceForge's statistics API and pypistats.org; citation counts from OpenAlex; repository
     data from the GitHub API, all retrieved on 2026-12-09 (commands in
     [Appendix A](#appendix-a-how-the-numbers-were-collected)). OpenAlex counts run below Google Scholar's,
@@ -121,7 +130,7 @@ parent per starship, and the LPD script says how to combine any number of them.*
 | **HML-UnBBayes** ([HML-UnBBayes/hml](https://github.com/HML-UnBBayes/hml)) | Adapter that opens a learned MTheory in UnBBayes | Java, Apache-2.0; last push 2021-11-11 |
 | **EM-MEBN-training** ([giannisChnts/EM-MEBN-training](https://github.com/giannisChnts/EM-MEBN-training)) | EM parameter training on top of UnBBayes jars (CERTH, Thessaloniki) | Java, no licence; last push 2019-10-28 |
 | **Quiddity\*Suite** (IET) | Commercial toolkit; the PLASMA prototype used MEBN as its logic ([Fung et al., 2005](https://cdn.aaai.org/Symposia/Spring/2005/SS-05-02/SS05-02-008.pdf)) | No public release or documentation found; appears defunct *(unverified)* |
-| Python | — | No MEBN or PR-OWL package on PyPI or GitHub found by name search |
+| Python | — | No MEBN or PR-OWL package on PyPI; on GitHub, only UnBBayes's own `mebn-learning` (learning, research code, not on PyPI; added 2026-12-15) |
 
 Two tools are sometimes mentioned with MEBN and are not MEBN: **Pronto** implements a different
 probabilistic description logic (P-SROIQ), and SciCast's **MarkovEngine** reused UnBBayes's BN
@@ -141,15 +150,22 @@ edition was found *(unverified)*.
   `HMLP_LN_RN_Mlib_v001.jar` (128 classes, no source, licence unknown). It is not in the aggregator
   build and needs PROGNOS plug-ins that are not in the repository
   ([#157](https://github.com/UnBBayes/unbbayes/issues/157); [`lib/README.md`](../../../modules/unbbayesplugin.hmlp/lib/README.md)).
+  The PROGNOS sources were since located on SourceForge, and reviving them is planned for
+  plug-ins P4 (#157, 2026-12-09).
   The jar's packages (`mebn_rm`, `mebn_ln`) match the folders of the public GMU_HMLP repository, so
   that repository is very likely its source *(likely, not yet verified class by class)*.
 - Two PR-OWL 2 readers have diverged (OWL API 3.1 in the Protégé plug-in, 5.1.11 in text mode), and
   the Protégé one fails headless ([#344](https://github.com/UnBBayes/unbbayes/issues/344),
   [#650](https://github.com/UnBBayes/unbbayes/issues/650)). PR-OWL 1 still loads through Protégé
   3.2 and Jena 2.4 jars from about 2006 ([#345](https://github.com/UnBBayes/unbbayes/issues/345)).
-- A GUI-free query service exists: `MEBNQueryService`, shipped in MEBN 1.20.19 (#346). Nothing
-  exposes it outside Java yet: the MCP server's tools cover Bayesian networks and influence diagrams
-  only ([`mcp/README.md`](../../../mcp/README.md)).
+- A GUI-free query service exists: `MEBNQueryService`, shipped in MEBN 1.20.19 (#346), and, in
+  `main` since 2026-12-22, `HeadlessMebn` with a JSON command line (`HeadlessMebnCli`; #358 step 1,
+  PR #2406; it ships in MEBN 1.22.0, not yet released). No released MCP tool or Python client
+  exposes MEBN yet: the MCP server (1.2.3) covers Bayesian networks and influence diagrams only
+  ([`mcp/README.md`](../../../mcp/README.md)), and the Python client `unbbayes` 0.1.0 (alpha, over the
+  web server's REST API, not on PyPI) covers Bayesian networks.
+- `mebn-learning`, the MEBN learning project's own learner (LGPL, Python), released 0.1.0 on
+  2026-12-15 (#1721); see [learning](#learning-in-more-detail).
 
 ### Which first-order and probabilistic languages won users
 
@@ -302,10 +318,10 @@ have filed an issue.
 
 | # | Hypothesis | Evidence for | Evidence against or missing | Verdict |
 |---|---|---|---|---|
-| H1 | **Access**: no `pip install`, no headless API, Java and Swing only, so MEBN cannot be called from where people work (Python, notebooks, agents) | Every high-download tool above has a Python front door; the JVM languages faded; outside users asked to embed UnBBayes (#254); `MEBNQueryService` exists but is reachable only from Java | No survey of MEBN users and no measured time to first query; Python is confounded with domain, community size and funding (the winners are general ML libraries); pyAgrum has a Python door *and* a PRM language (O3PRM), and O3PRM stayed niche (47 citations); the one embedding request (#254) came from a Java user | **Plausible: necessary, not sufficient.** The cheapest barrier to remove; measure it first with a timed onboarding test |
+| H1 | **Access**: no `pip install`, no headless API, Java and Swing only, so MEBN cannot be called from where people work (Python, notebooks, agents) | Every high-download tool above has a Python front door; the JVM languages faded; outside users asked to embed UnBBayes (#254); `MEBNQueryService` and `HeadlessMebn` are GUI-free but reachable only from Java or a JSON command line | No survey of MEBN users; time to first query measured only for a practised user of the desktop GUI (#1212: 2.5–3.2 minutes, keystroke-level model); Python is confounded with domain, community size and funding (the winners are general ML libraries); pyAgrum has a Python door *and* a PRM language (O3PRM), and O3PRM stayed niche (47 citations); the one embedding request (#254) came from a Java user | **Plausible: necessary, not sufficient.** The cheapest barrier to remove; measure it first with a timed onboarding test |
 | H2 | **Modelling cost**: MFrags and LPD scripts are written by hand with experts; learning or drafting help would cut it | Park and Laskey (2018) call manual MEBN modelling "labor-intensive"; the UMP-ST paper says the literature gives little guidance on building a probabilistic ontology; the winners learn from data by default | MEBN users are domain experts who often have *no* data (defence, fraud): learning helps only where relational data exists | **Strong**, split in two: learning (where data exists) and drafting (where it does not) |
-| H3 | **Robustness and scale**: diverged readers, 2006 jars, OWL 2 DL reasoning that does not scale | Two readers (#344) and headless failures (#650); dos Santos et al. (2015) could not load the LUBM-100 benchmark with HermiT in Protégé, which led to PR-OWL 2 RL; SSBN construction bugs (#244, #246, #248) | No measurement of SSBN size limits on realistic models; grounding cost is the problem lifted inference addresses (Poole, 2003; de Salvo Braz et al., 2005; Milch et al., 2008; Van den Broeck et al., 2011), which UnBBayes does not use | **Medium.** Blocks serious use; invisible to a first-time user |
-| H4 | **No flagship case and no benchmark**: no open-data example a newcomer can reproduce, and no comparison with ProbLog, PSL or Markov logic | The application papers use closed or defence data; the HML evaluation measured modelling time, not accuracy; the winners spread through worked examples | Starship, Vehicle Identification and the procurement example ship with UnBBayes, but are toys or synthetic | **Medium–strong** |
+| H3 | **Robustness and scale**: diverged readers, 2006 jars, OWL 2 DL reasoning that does not scale | Two readers (#344) and headless failures (#650); dos Santos et al. (2015) could not load the LUBM-100 benchmark with HermiT in Protégé, which led to PR-OWL 2 RL; SSBN construction bugs (#244, #246, #248) | Measurements so far are on generated and shipped models, not realistic ones: per-node tables grow as states × r^c in the number c of related instances (#1759: c = 24, 2^25 cells, 117 s), and a shipped example reaches 3.9 × 10^8 cells on one node (#2477; MEBN 1.23.0 adds a cell cap); the systematic study is #1218. Grounding cost is the problem lifted inference addresses (Poole, 2003; de Salvo Braz et al., 2005; Milch et al., 2008; Van den Broeck et al., 2011), which UnBBayes does not use | **Medium.** Blocks serious use; a first-time user who loads their own data with dozens of related instances can hit it |
+| H4 | **No flagship case and no benchmark**: no open-data example a newcomer can reproduce, and no comparison with ProbLog, PSL or Markov logic | The application papers use closed or defence data; the HML evaluation measured modelling time, not accuracy; the winners spread through worked examples | Starship, Vehicle Identification and the procurement example ship with UnBBayes, but are toys or synthetic (and the procurement models fail headless, #2480) | **Medium–strong** |
 | H5 | **No standard** | PR-OWL never reached a standards track | ProbLog, PSL and Stan won without one | **Weak.** Not worth effort now |
 
 Two more that the issue listed, folded into the ones above: **LPD scripting effort** (#357) is part
@@ -317,7 +333,7 @@ graphs and LLM tools** is an opportunity rather than a barrier, and appears in t
 The issue's starting hypothesis was that robust learning is what MEBN most lacks. The evidence agrees
 that it is missing, and says what exists:
 
-- **Mostly parameter learning has been built.** Park and Laskey
+- **Outside UnBBayes, mostly parameter learning has been built.** Park and Laskey
   ([arXiv 1806.02421](https://arxiv.org/abs/1806.02421), 2018) split MEBN learning into structure
   and parameters and implement parameters: Dirichlet counts for discrete variables and conditional
   linear Gaussian regression for continuous ones, over datasets built by SQL joins on a relational
@@ -325,23 +341,33 @@ that it is missing, and says what exists:
   reference model and **MEBN-RM**, a *mapping* from a relational schema to MEBN entities, random
   variables and context nodes ([Park and Laskey, 2019](https://doi.org/10.3390/app9091743)).
   Their evaluation measured how fast people built models, not predictive accuracy.
+- **In UnBBayes, since 2026-12-15:** `mebn-learning` 0.1.0 learns, per random-variable template, a
+  posterior over parent sets (with aggregators such as `ANY` and noisy-or) and over subclass
+  *gates*, which are exported as context nodes; its confirmation run supports parent and gate
+  recovery on generated data only
+  ([release page](../../../python/mebn-learning/docs/release-0.1.0.md)). It does not learn MFrag
+  boundaries, nothing yet shows it on real or model-written domains, and running a learned theory
+  in UnBBayes is the next release (0.2.0, #1761).
 - **EM training** for MEBN parameters exists as an outside code base built on UnBBayes jars
   (CERTH, 2018–2019).
 - **Structure learning is partial.** The GMU_HMLP code has an experimental learner for the parents
   inside one MFrag (`BNStructureLearning`, Tetrad's FGES search with a BDe score), switched off at
   its call site (commented out in `MFrag_Learning`). Bouhamed et al. (2011) studied organising data
-  before learning MEBN structure. No learner was found that searches over MFrags or context nodes
-  *(absence, unverified)*.
+  before learning MEBN structure. Outside UnBBayes, no learner was found that searches over MFrags
+  or context nodes *(absence, unverified)*; `mebn-learning` (above) learns gates, a restricted form
+  of context node.
 - **The relational learners that did win** all ship learning inside the tool: PRMs (structure and
   parameters; Friedman, Getoor, Koller and Pfeffer, 1999), Markov logic structure learning (Kok and
   Domingos, 2005), ProbLog's learning from interpretations, DeepProbLog's gradient training,
   PSL's weight learning, boosted relational dependency networks (BoostSRL; Natarajan et al., 2012),
   and cplint's EMBLEM and SLIPCOVER for probabilistic logic programs (Bellodi and Riguzzi, 2013, 2015).
 
-What follows (opinion): parameter learning is **fairly cheap to revive** because the code is public,
-once its Tetrad dependency is dealt with; it
-helps where the data is relational, which is exactly MEBN's home ground. Structure learning is a
-research project (PRM-style search over MFrag parents, with context nodes as the hard part). And
+What follows (opinion): learning helps where the data is relational, which is exactly MEBN's home
+ground. The project took its own route (`mebn-learning`) rather than reviving HMLP first; HMLP's
+parameter learning stays **fairly cheap to revive** for compatibility with the published models,
+once its Tetrad dependency is dealt with. Structure learning beyond parents and gates within a given
+template (search over MFrag boundaries) is a research project, and the go/no-go for 2027 is decided
+in [MEBN structure learning](mebn-structure-learning.md) (#1217). And
 learning alone would not have saved MEBN: Markov logic shipped structure learning in 2005 and still
 faded, for want of scale and a Python front door.
 
@@ -353,27 +379,27 @@ the repository's scale (S: days; M: weeks; L: one to three months).
 ```mermaid
 flowchart LR
   A["1. MEBN API: MCP tools + Python client (#358)"] -. "extended to PR-OWL 2 by" .-> R["2. One headless PR-OWL 2 reader (#344)"]
-  T["3. Text format for MTheories"] --> L["6. LLM drafting (#357)"]
-  A --> F["5. Flagship case study + benchmark"]
-  H["4. Parameter learning from HMLP source (#157)"] --> F
+  T["3. Text format for MTheories (#1213)"] --> L["6. LLM drafting (#357)"]
+  A --> F["5. Flagship case study + benchmark (#1214)"]
+  H["4. Learning: mebn-learning (#1761); HMLP (#157)"] --> F
   T --> F
-  A --> K["7. Knowledge-graph findings"]
-  A --> W["Web platform MEBN view (#525, #715)"]
+  A --> K["7. Knowledge-graph findings (#1215)"]
+  A --> W["Web platform MEBN view (#1216)"]
   A --> D["DBN bridge (#1183)"]
   H -.-> S["Research: structure learning"]
 ```
 
 | Rank | Intervention | Evidence behind it | Size | Adoption metric |
 |---|---|---|---|---|
-| 1 | **MEBN query API for scripts and agents**: load an MTheory, add findings, query, get marginals and SSBN warnings as JSON; as MCP tools next to the BN ones, and a thin Python client (`pip install`) that starts the server | H1; all high-download tools have a Python door; no MCP server for a first-order language was found; `MEBNQueryService` is already GUI-free, and its tests load the Starship model with PowerLoom and build SSBNs without a display (`MEBNQueryServiceTest`); only PR-OWL 2 needs a display today | S–M for MCP tools over UBF/PR-OWL 1 now; M for the Python client and packaging; PR-OWL 2 once rank 2 lands | Median time to first query across 5 testers new to MEBN ≤ 10 minutes (baseline: the same test on today's GUI, run first); ≥ 3 outside GitHub repositories importing the client by 2027-12; PyPI downloads counted without mirrors, as a secondary signal only |
+| 1 | **MEBN query API for scripts and agents**: load an MTheory, add findings, query, get marginals and SSBN warnings as JSON; as MCP tools next to the BN ones, and a thin Python client (`pip install`) that starts the server | H1; all high-download tools have a Python door; no MCP server for a first-order language was found; `MEBNQueryService` is already GUI-free, and its tests load the Starship model with PowerLoom and build SSBNs without a display (`MEBNQueryServiceTest`); `HeadlessMebn` and its JSON command line are in `main` (#2406); only PR-OWL 2 needs a display today | Java API and JSON command line for UBF/PR-OWL 1: done in `main` (#2406), to release in MEBN 1.22.0; S for MCP tools on top; S–M to extend the existing `unbbayes` Python client (rather than a new package) and publish it to PyPI; PR-OWL 2 once rank 2 lands | Median time, across 5 testers new to MEBN, to answer a *scripted* query (load a model, add two findings, read a posterior into a variable) from Python or an agent, against the same task through the desktop GUI (baseline, #1212: 2.5–3.2 minutes for a practised user, keystroke-level model; first-time users not yet timed). Target: the scripted path faster than the GUI path, and under 10 minutes; ≥ 3 outside GitHub repositories importing the client by 2027-12; PyPI downloads counted without mirrors, as a secondary signal only |
 | 2 | **One headless PR-OWL 2 reader** (#344, with #650, #649) | H3; the readers' divergence causes the headless failures that keep PR-OWL 2 models out of rank 1 on a server | L (already approved as the MEBN family's main project) | Every shipped PR-OWL 2 example loads, saves and reloads headless in CI; zero PR-OWL 2 I/O bugs open for 90 days |
-| 3 | **A text format for MTheories** that round-trips to PR-OWL 2: entities, random variables, MFrags and LPD scripts in one readable file, starting from Park and Laskey's "script MEBN" | Winners are code-first, and models are learned from examples with code; OWL/XML is unreadable in a diff or a notebook; an LLM writes and a reviewer checks text far better than OWL *(opinion)* | M | Share of shipped examples available in the format (target: all); outside repositories that contain the format; LLM drafts that compile (rank 6) |
-| 4 | **Parameter learning from relational data**: bring the GMU_HMLP source in under Apache-2.0, build it in the aggregator, and expose `learn_parameters(mtheory, data)` (CSV or SQL) as an action and an MCP tool | H2; the code exists under Apache-2.0, but 14 of its files import Tetrad (GPL), including the LPD learning classes, and two files are marked as decompiled (`BNStructureLearning`, `RDB/Bin`); could unblock #157 without the missing PROGNOS jars *(to confirm)*. Steps: audit the decompiled files, replace Tetrad's data set and discretizer or confirm a compatible licence, then build | M–L, pending the licence work | A notebook that goes from a dataset to a fitted MTheory in one call, by 2027-06; held-out log-likelihood against hand-written LPDs on one example, reported either way |
-| 5 | **One flagship case study with open data and a benchmark**: a notebook series on one domain (candidates: Brazilian procurement open data, which the fraud work used; or open maritime AIS data), plus a comparison with ProbLog, PSL and Markov logic on a standard relational dataset | H4; the winners spread through worked examples; no MEBN accuracy benchmark exists | M | ≥ 2 outside reproductions (an issue, fork or paper that reruns the notebook) within a year of publication; the benchmark result, reported either way |
+| 3 | **A text format for MTheories** (#1213) that round-trips to PR-OWL 2: entities, random variables, MFrags and LPD scripts in one readable file, starting from Park and Laskey's "script MEBN" | Winners are code-first, and models are learned from examples with code; OWL/XML is unreadable in a diff or a notebook; an LLM writes and a reviewer checks text far better than OWL *(opinion)* | M | Share of shipped examples available in the format (target: all); outside repositories that contain the format; LLM drafts that compile (rank 6) |
+| 4 | **Learning from relational data**: run a theory learned by `mebn-learning` in UnBBayes (export and query, 0.2.0, #1761), and expose learning as an action and an MCP tool | H2; `mebn-learning` 0.1.0 learns parent sets, gates and tables, supported on generated data only. HMLP (#157) is the compatibility path for Park and Laskey's models, planned for plug-ins P4: its code is under Apache-2.0, but 14 of its files import Tetrad (GPL), including the LPD learning classes, and two files are marked as decompiled (`BNStructureLearning`, `RDB/Bin`); Tetrad's search can be replaced by UnBBayes's own learners ([MEBN structure learning](mebn-structure-learning.md)), its data set and discretizer still need replacing | M for 0.2.0; HMLP M–L, licence audit first | A notebook that goes from a dataset to a fitted MTheory in one call, by 2027-06; held-out log-likelihood against hand-written LPDs on one example, reported either way |
+| 5 | **One flagship case study with open data and a benchmark** (#1214): a notebook series on one domain (candidates: Brazilian procurement open data, which the fraud work used, and which needs #2480 fixed first; or open maritime AIS data; candidate domains are compared in [Public ontologies for example MEBN and PR-OWL 2 models](mebn-example-ontologies.md), #1517), plus a comparison with ProbLog, PSL and Markov logic on a standard relational dataset | H4; the winners spread through worked examples; no MEBN accuracy benchmark exists | M | ≥ 2 outside reproductions (an issue, fork or paper that reruns the notebook) within a year of publication; the benchmark result, reported either way |
 | 6 | **LLM-assisted drafting** of MFrags and LPD scripts from a description or an ontology, following UMP-ST steps, each draft checked by the LPD compiler and shown as a diff (#357) | H2 for the many MEBN users without data; LLMs already draft flat BNs (Babakov et al., 2024; Nafar et al., 2025) and first-order or higher-order programs (Wong et al., 2023, into Church; Li, Fox and Goodman, 2024). What none of them does, as far as found, is draft MFrags and LPD scripts over an OWL ontology with a compiler in the loop | L | ≥ 70% of drafts compile on first try; node recall and posterior error against the published models of two shipped examples; time to a reviewed model |
-| 7 | **Knowledge-graph findings**: read findings from any SPARQL endpoint (generalising PR-OWL 2 RL's GraphDB knowledge base), and accept per-triple confidence (RDF-star) as soft evidence | The neuro-symbolic tools (DeepProbLog, Scallop, Logic Tensor Networks) do not target OWL; the maintained probabilistic-OWL reasoners are TRILL and BUNDLE (DISPONTE semantics, in cplint), which attach probabilities to axioms rather than build Bayesian networks over entities; 2026 MEBN citations come from KG and LLM papers | M | Number of public knowledge graphs demonstrated; outside users who connect their own endpoint |
-| — | **Already tracked, follow rank 1:** a MEBN view in the web platform (design #525, closed; phase 1 is #715; no MEBN issue yet) and the MEBN–DBN bridge (#1183) | Access for non-programmers; temporal models | L, M | Covered by their own issues |
-| — | **Research track, not a build item:** MEBN structure learning (PRM-style search over MFrag parents and context nodes); SSBN scale on realistic models (measure first) | H2, H3 | Research | A note with a go or no-go for 2027 (`strategy/learning.md`, question 6) |
+| 7 | **Knowledge-graph findings** (#1215): read findings from any SPARQL endpoint (generalising PR-OWL 2 RL's GraphDB knowledge base), and accept per-triple confidence (RDF-star) as soft evidence | The neuro-symbolic tools (DeepProbLog, Scallop, Logic Tensor Networks) do not target OWL; the maintained probabilistic-OWL reasoners are TRILL and BUNDLE (DISPONTE semantics, in cplint), which attach probabilities to axioms rather than build Bayesian networks over entities; 2026 MEBN citations come from KG and LLM papers | M | Number of public knowledge graphs demonstrated; outside users who connect their own endpoint |
+| — | **Already tracked, follow rank 1:** a MEBN view in the web platform (#1216; the platform shipped as Web 1.0.0 on 2026-12-16) and the MEBN–DBN bridge (#1183) | Access for non-programmers; temporal models | L, M | Covered by their own issues |
+| — | **Research track, not a build item:** MEBN structure learning (PRM-style search over MFrag parents and context nodes); SSBN scale on realistic models (#1218) | H2, H3 | Research | Decided 2026-12-12: a bounded track for parents inside a given MFrag, no product feature in 2027 ([MEBN structure learning](mebn-structure-learning.md), #1217); SSBN scale is #1218 |
 
 **Considered and not recommended now** (opinion):
 
@@ -388,10 +414,13 @@ flowchart LR
 
 ## What would change this ranking
 
-- **If the onboarding test (size S, run first) shows newcomers already reach a query quickly** in the desktop GUI, H1
-  weakens and the flagship case study (rank 5) should move up.
-- **If the GMU_HMLP source does not build without PROGNOS or without Tetrad**, or is not the same
-  code as the jar, rank 4 becomes L and moves below rank 6.
+- **The onboarding baseline (#1212, 2026-12-22)** gives 2.5–3.2 minutes for a practised user on the
+  desktop GUI, and names finding the plug-in and the model file as the slowest steps. If
+  stopwatch-timed newcomers are also under about 10 minutes, H1 weakens for *one-off* use and the
+  flagship case study (rank 5) should move up; H1 for *scripted* use is unaffected.
+- **If `mebn-learning` 0.2.0 cannot run a learned theory in UnBBayes within the SSBN size guard on
+  real data** (#1761, #1218), learning moves below rank 6. If the GMU_HMLP source does not build
+  without PROGNOS or Tetrad, or is not the same code as the jar, the HMLP path becomes L.
 - **If the benchmark shows MEBN far behind** ProbLog or PSL on accuracy or speed, the message should
   shift from "a better relational learner" to "a modelling language for experts without data", and
   rank 6 moves up.
@@ -408,7 +437,8 @@ flowchart LR
 3. Is it worth contacting Cheol Young Park and Kathryn Laskey before importing the HMLP code, to
    confirm it is the jar's source and to ask whether they would co-maintain it?
 4. Which flagship domain has open data and a story outsiders care about: procurement fraud (Brazil's
-   open data), maritime (AIS), or something new?
+   open data), maritime (AIS), or something new? Candidates are compared in
+   [Public ontologies for example MEBN and PR-OWL 2 models](mebn-example-ontologies.md) (#1517).
 
 ## Appendix A: how the numbers were collected
 
