@@ -31,18 +31,23 @@ public final class Identifiers {
 	 * The identifier of {@code name}: each dot becomes two underscores ({@code Object.ObjectType} -> {@code Object__ObjectType}),
 	 * each other character that is not an ASCII letter, digit or underscore becomes one underscore, and a name that does not
 	 * start with a letter gets the prefix {@code x}. A name that is already an identifier is returned as it is.
+	 * <p>
+	 * The name is read by Unicode code point, not by UTF-16 unit, so a character outside the Basic Multilingual Plane (an
+	 * emoji, which Java stores as two units) gives one underscore, as in the Python side's {@code mtheory.identifier}, which
+	 * reads code points (#2709). A combining mark is a code point of its own and gives one underscore on both sides.
 	 *
 	 * @param name a name of the theory (not null)
 	 * @return the name as UnBBayes reads it
 	 */
 	public static String of(String name) {
 		StringBuilder b = new StringBuilder(name.length() + 4);
-		for (int i = 0; i < name.length(); i++) {
-			char c = name.charAt(i);
+		for (int i = 0; i < name.length();) {
+			int c = name.codePointAt(i);
+			i += Character.charCount(c); // two UTF-16 units outside the BMP: still one character (#2709)
 			if (c == '.') {
 				b.append("__");
 			} else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_') {
-				b.append(c);
+				b.append((char) c);
 			} else {
 				b.append('_');
 			}

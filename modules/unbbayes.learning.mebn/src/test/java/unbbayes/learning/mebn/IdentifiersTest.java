@@ -43,6 +43,18 @@ public class IdentifiersTest {
 		assertEquals("a__b__c", Identifiers.of("a.b.c"));
 	}
 
+	/**
+	 * #2709: one character outside the BMP (an emoji, two UTF-16 units in Java) gives one underscore, as Python's
+	 * {@code mtheory.identifier} gives it; a combining mark is a character of its own. test_identifiers.py has the same cases.
+	 */
+	@Test
+	public void aCharacterOutsideTheBmpGivesOneUnderscoreAsInPython() {
+		assertEquals("T__a_b", Identifiers.of("T.a\uD83D\uDE00b")); // U+1F600
+		assertEquals("x_x", Identifiers.of("\uD83D\uDE00x"));
+		assertEquals("e_", Identifiers.of("e\u0301")); // e and a combining acute accent: two code points
+		assertEquals("T__a_b", Identifiers.of("T__a_b"));
+	}
+
 	@Test
 	public void aValidNameIsKeptAsItIs() {
 		for (String name : new String[] { "A0", "T0", "f0", "Object_TimeStep", "Region" }) {
