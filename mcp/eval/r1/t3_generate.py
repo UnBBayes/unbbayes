@@ -387,6 +387,15 @@ def generate(out, networks=NETWORKS, work=None, log=print):
     return manifest
 
 
+def baseline_queries(spec, net, out):
+    """The eight queries of a never-seen baseline, under the same rule as the four networks', with only one version
+    (so fewer than QUERIES when the network has too few usable candidates)."""
+    candidates = query_candidates(spec, SEED + sum(map(ord, spec["name"])) + 4)
+    got = answers(out, net, candidates)
+    return [{**candidates[i], "states": got[i]["states"], "truth": got[i]["p"]}
+            for i in select_queries({"original": got}, QUERIES)]
+
+
 def rename_query(query, rename=None):
     """The query as asked of a version: its names are mapped when the version has other names."""
     if not rename:
