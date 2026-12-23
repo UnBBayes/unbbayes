@@ -48,6 +48,7 @@ E1 writes the run folder; the report only reads it.
 | `data/conditionals.jsonl` | per sampled ground node and world: the original's conditional distribution that the sampler drew its value from | the sampler |
 | `learned/theory.json`, `learned/learned.ubf`, `learned/export-report.json` | the learner's theory, its export, and the export's fidelity per family | E1 (`learn`, `export`) |
 | `mapping.json` | how the learned names map to the original's (below) | E1 |
+| `original/theory.json` (optional) | the original as a theory in the learner's language, when it is one (a generated planted theory): structure is then compared exactly | E1 or the test |
 | `queries.json` | the questions of part (c) (below) | E1 |
 
 ### `mapping.json`
@@ -154,8 +155,17 @@ A seeded run gives the **same bytes**: no time, date, host, path or memory goes 
 - **Arcs are compared as slots:** a slot is a child, a parent attribute and a path, in the original's names. It is
   `usefulness.Slot`, read through `mapping.json`.
 - **The original's side:**
-  - It is its *reference inside the language*. `coverage.py` reads it from `original.owl` (plan 2.6), and the report
-    turns each stated arc into a slot.
+  - It is its *reference inside the language*, read in one of two ways:
+    - **`original/theory.json`, when the run folder has one:** the original is itself a theory in the learner's
+      language, such as a generated planted theory. It is read exactly, slot by slot, with the paths in relation ids
+      (`usefulness.theory_from_families`).
+    - **Otherwise:** `coverage.py` reads it from `original.owl` (plan 2.6), and the report turns each stated arc into a
+      slot.
+  - Coverage records the child, the parent and the number of steps of an arc, but not the relations of its path. So
+    on this route a slot's path is compared by its number of steps only, and `other_path` cannot be told from
+    `in_both` when the number is the same. The report says which route it used (`"reference": "theory"` or
+    `"coverage"`). Comparing exact paths on hand-built models needs coverage to record the chain, which is a later
+    change to `coverage.py`.
   - The arcs the language cannot state are counted under `unstated_arcs` and listed with their reason, never compared
     as missing.
 - **The learned side:** `usefulness.theory_from_families` of `learned/theory.json`.
