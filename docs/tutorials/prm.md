@@ -130,17 +130,17 @@ To see one:
 
 1. Choose **File > New... > PRM - RU**. Its icon shows the same two tables as PRM's, with a dashed, uncertain relation. Since PRM - RU 0.3.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
 
-   ![File > New... with BN and PRM - RU and their icons](../assets/tutorials/prm-ru/light/00-menu.png#only-light)
-   ![File > New... with BN and PRM - RU and their icons](../assets/tutorials/prm-ru/dark/00-menu.png#only-dark)
+    ![File > New... with BN and PRM - RU and their icons](../assets/tutorials/prm-ru/light/00-menu.png#only-light)
+    ![File > New... with BN and PRM - RU and their icons](../assets/tutorials/prm-ru/dark/00-menu.png#only-dark)
 
 2. In **New data source**, replace the whole URL by
-   `jdbc:derby:plugins/unbbayes.prs.prm2-<version>/examples/bloodType/BloodType.db` (if you started UnBBayes
-   from another folder, write the full path after `jdbc:derby:`) and click **OK**. The field starts with the shape
-   of a MySQL URL whose `user=` and `password=` are empty: fill them in only for a database server of your own.
-   BloodType is an embedded Derby database and needs neither.
+    `jdbc:derby:plugins/unbbayes.prs.prm2-<version>/examples/bloodType/BloodType.db` (if you started UnBBayes
+    from another folder, write the full path after `jdbc:derby:`) and click **OK**. The field starts with the shape
+    of a MySQL URL whose `user=` and `password=` are empty: fill them in only for a database server of your own.
+    BloodType is an embedded Derby database and needs neither.
 
-![The New data source dialog with the JDBC URL of the BloodType example](../assets/tutorials/prm-ru/light/06-ru-source.png#only-light)
-![The New data source dialog with the JDBC URL of the BloodType example](../assets/tutorials/prm-ru/dark/06-ru-source.png#only-dark)
+    ![The New data source dialog with the JDBC URL of the BloodType example](../assets/tutorials/prm-ru/light/06-ru-source.png#only-light)
+    ![The New data source dialog with the JDBC URL of the BloodType example](../assets/tutorials/prm-ru/dark/06-ru-source.png#only-dark)
 
 The window shows the database's table `PERSON`, with the arrows of its two foreign keys, `FATHER` and
 `MOTHER`, to its own `ID`. Derby writes into the database folder it opens: work on a copy if you want to keep
@@ -154,36 +154,38 @@ the example as it is.
 The database knows some blood types and not others. `XX` (id 34) has none, but her mother, `baraja` (id 12),
 is B. Make a person's blood type depend on the mother's, then ask for XX's.
 
-3. In the `PERSON` table of the window, click `BLOODTYPE` (the parent: the mother's), then `BLOODTYPE` again (the
-   child: the person's). The **Select a parent path** dialog lists the ways from one to the other through the
-   foreign keys. Choose `PERSON.BLOODTYPE PERSON.ID PERSON.MOTHER PERSON.BLOODTYPE`: from the mother's blood
-   type, through her `ID`, to the `MOTHER` of her child. Keep the aggregate function as it is (with one mother it
-   is not used) and click **OK**. A table button appears at the end of the `BLOODTYPE` row.
+1. In the `PERSON` table of the window, click `BLOODTYPE` (the parent: the mother's), then `BLOODTYPE` again
+    (the child: the person's). The **Select a parent path** dialog lists the ways from one to the other
+    through the foreign keys. Choose `PERSON.BLOODTYPE PERSON.ID PERSON.MOTHER PERSON.BLOODTYPE`: from the
+    mother's blood type, through her `ID`, to the `MOTHER` of her child. If the paths are cut off, widen the
+    dialog until you can read `PERSON.ID PERSON.MOTHER`: the father's path starts with the same words. Keep
+    the aggregate function as it is (with one mother it is not used) and click **OK**. A table button appears
+    at the end of the `BLOODTYPE` row.
 
-   ![The Select a parent path dialog with the path PERSON.BLOODTYPE PERSON.ID PERSON.MOTHER PERSON.BLOODTYPE](../assets/tutorials/prm-ru/light/08-ru-dependency.png#only-light)
-   ![The Select a parent path dialog with the path PERSON.BLOODTYPE PERSON.ID PERSON.MOTHER PERSON.BLOODTYPE](../assets/tutorials/prm-ru/dark/08-ru-dependency.png#only-dark)
+    ![The Select a parent path dialog with the path PERSON.BLOODTYPE PERSON.ID PERSON.MOTHER PERSON.BLOODTYPE](../assets/tutorials/prm-ru/light/08-ru-dependency.png#only-light)
+    ![The Select a parent path dialog with the path PERSON.BLOODTYPE PERSON.ID PERSON.MOTHER PERSON.BLOODTYPE](../assets/tutorials/prm-ru/dark/08-ru-dependency.png#only-dark)
 
-4. Click that table button. The first table is for a person whose mother is not in the database: the plug-in
-   fills it with the share of each blood type among the known ones. Click **Accept**. The second table is the
-   child's blood type (rows) given the mother's (columns). Type these numbers in it and click **Accept**:
+2. Click that table button. The first table is for a person whose mother is not in the database: the plug-in
+    fills it with the share of each blood type among the known ones. Click **Accept**. The second table is the
+    child's blood type (rows) given the mother's (columns). Type these numbers in it and click **Accept**:
 
-   | Child ↓ · mother → | A | AB | B | O |
-   |---|---|---|---|---|
-   | A | 0.7 | 0.1 | 0.1 | 0.1 |
-   | AB | 0.1 | 0.7 | 0.1 | 0.1 |
-   | B | 0.1 | 0.1 | 0.7 | 0.1 |
-   | O | 0.1 | 0.1 | 0.1 | 0.7 |
+    | Child ↓ · mother → | A | AB | B | O |
+    |---|---|---|---|---|
+    | A | 0.7 | 0.1 | 0.1 | 0.1 |
+    | AB | 0.1 | 0.7 | 0.1 | 0.1 |
+    | B | 0.1 | 0.1 | 0.7 | 0.1 |
+    | O | 0.1 | 0.1 | 0.1 | 0.7 |
 
-   They are made up for this page: the child has the mother's type with 70 %, each other type with 10 %. Real
-   inheritance depends on both parents, as in the PRM example above.
+    They are made up for this page: the child has the mother's type with 70 %, each other type with 10 %. Real
+    inheritance depends on both parents, as in the PRM example above.
 
-   ![The table of PERSON.BLOODTYPE given the mother's, with 0.7 on the diagonal and 0.1 elsewhere](../assets/tutorials/prm-ru/light/09-ru-table.png#only-light)
-   ![The table of PERSON.BLOODTYPE given the mother's, with 0.7 on the diagonal and 0.1 elsewhere](../assets/tutorials/prm-ru/dark/09-ru-table.png#only-dark)
+    ![The table of PERSON.BLOODTYPE given the mother's, with 0.7 on the diagonal and 0.1 elsewhere](../assets/tutorials/prm-ru/light/09-ru-table.png#only-light)
+    ![The table of PERSON.BLOODTYPE given the mother's, with 0.7 on the diagonal and 0.1 elsewhere](../assets/tutorials/prm-ru/dark/09-ru-table.png#only-dark)
 
-5. Click the button at the right of the `PERSON` title: the table's rows appear under the diagram. Click XX's
-   empty `BLOODTYPE` cell (row `34`).
+3. Click the button at the right of the `PERSON` title: the table's rows appear under the diagram. Click XX's
+    empty `BLOODTYPE` cell (row `34`).
 
-UnBBayes builds a Bayesian network from the rows related to XX and opens it compiled: one node per blood type,
+UnBBayes builds a Bayesian network from the rows related to XX and opens it compiled: one node per person,
 named `PERSON <id> BLOODTYPE`. The blood types the database knows are evidence: `baraja`'s B and the O of her
 other child, `bacteria cabeluda` (id 10).
 
