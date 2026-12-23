@@ -25,6 +25,18 @@ class ImagePullsTest(unittest.TestCase):
         self.assertIn('docker run -d --name postgres -p 5432:5432', job)
         self.assertIn("pg_isready -U unbbayes -d unbbayes", job)
 
+    def test_the_web_image_build_gets_its_base_images_from_pull_image(self):
+        """`docker build` has no fallback for a FROM: every FROM is an argument that the image job pulled first (#2376)."""
+        root = WORKFLOWS.parents[1]
+        dockerfile = (root / "web" / "Dockerfile").read_text(encoding="utf-8")
+        web = (WORKFLOWS / "web.yml").read_text(encoding="utf-8")
+        froms = re.findall(r"^FROM (?:--\S+ )?(\S+)", dockerfile, re.M)
+        self.assertEqual(["$BUILD_BASE", "$RUNTIME_BASE"], froms)
+        for name in (f[1:] for f in froms):
+            self.assertRegex(dockerfile, r"(?m)^ARG %s=%s$" % (name, PIN.pattern))
+            self.assertIn("pull %s &" % name, web)
+            self.assertIn('--build-arg %s="$%s"' % (name, name), web)
+
 
 if __name__ == "__main__":
     unittest.main()
