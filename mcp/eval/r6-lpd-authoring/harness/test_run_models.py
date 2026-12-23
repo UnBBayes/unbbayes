@@ -136,7 +136,7 @@ class RunnerTest(unittest.TestCase):
             self.assertTrue(run["ended"] and run["git_commit"])
             # conversation shape: system, user; the repair adds assistant + user (the repair template + diagnostics)
             for b in Fake.log:
-                self.assertEqual(b["options"], {"temperature": 0, "seed": 1})
+                self.assertEqual(b["options"], {"temperature": 0, "seed": 1, "num_predict": 8192})
                 self.assertFalse(b["stream"])
             repairs = [b for b in Fake.log if len(b["messages"]) == 4]
             self.assertEqual(len(repairs), 4)   # r6-01 and r6-02, in two languages
@@ -175,3 +175,39 @@ class RunnerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class TimeoutIsScoredNotFatal(unittest.TestCase):
+    """PROTOCOL §10, deviation 2: a call past the timeout gives an empty reply marked "timeout", not an abort."""
+
+    def test_timeout_returns_empty_reply(self):
+        import http.server
+        import threading
+        import time as _t
+
+        class Slow(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                _t.sleep(2)
+                try:
+                    self.send_response(200)
+                    self.end_headers()
+                except OSError:
+                    pass
+
+            def log_message(self, *a):
+                pass
+
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("run_models", RUNNER)
+        run_models = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(run_models)
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Slow)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        old = run_models.CALL_TIMEOUT_S
+        run_models.CALL_TIMEOUT_S = 0.5
+        try:
+            reply, stop = run_models.Ollama("127.0.0.1:%d" % srv.server_address[1]).chat("m", [])
+        finally:
+            run_models.CALL_TIMEOUT_S = old
+            srv.shutdown()
+        self.assertEqual((reply, stop), ("", "timeout"))

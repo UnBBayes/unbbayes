@@ -19,6 +19,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import socket
 import os
 import re
 import subprocess
@@ -33,7 +34,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(HERE)
 TOL = 1e-6
 LANGS = ("today", "lpd2")
-CALL_TIMEOUT_S = 3600
+CALL_TIMEOUT_S = 1800  # PROTOCOL §10, deviation 2
+NUM_PREDICT = 8192  # PROTOCOL §10, deviation 2: the most tokens a reply may have (thinking included)
+OPTIONS = {"temperature": 0, "seed": 1, "num_predict": NUM_PREDICT}
 
 
 def die(msg):
@@ -104,11 +107,21 @@ class Ollama(object):
         return None
 
     def chat(self, model, messages):
+        """The reply and why it stopped: Ollama's done_reason ("stop", "length"), or "timeout" with an empty reply
+        when the call passes CALL_TIMEOUT_S (PROTOCOL §10, deviation 2: scored like any other reply)."""
         body = json.dumps({"model": model, "messages": messages, "stream": False,
-                           "options": {"temperature": 0, "seed": 1}}).encode("utf-8")
+                           "options": OPTIONS}).encode("utf-8")
         req = urllib.request.Request(self.base + "/api/chat", data=body, headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=CALL_TIMEOUT_S) as r:
-            return json.loads(r.read().decode("utf-8"))["message"]["content"]
+        try:
+            with urllib.request.urlopen(req, timeout=CALL_TIMEOUT_S) as r:
+                d = json.loads(r.read().decode("utf-8"))
+        except (TimeoutError, socket.timeout):
+            return "", "timeout"
+        except urllib.error.URLError as e:
+            if isinstance(e.reason, (TimeoutError, socket.timeout)):
+                return "", "timeout"
+            raise
+        return d["message"]["content"], d.get("done_reason")
 
 
 # ---------------------------------------------------------------- conversations and scoring
@@ -188,19 +201,20 @@ def converse(ollama, model, system, user, scorer, lang, item, repair_template):
     out = {}
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
     t0 = time.time()
-    reply1 = ollama.chat(model, messages)
+    reply1, out["stop_first"] = ollama.chat(model, messages)
     out["wall_s_first"] = round(time.time() - t0, 3)
     script1 = extract_script(reply1)
     r1 = scorer.score(lang, item, script1)
     out.update(reply_first=reply1, script_first=script1, result_first=r1, reply_repair=None,
                script_repair=None, result_repair=None, wall_s_repair=None)
+    out.setdefault("stop_repair", None)
     final = r1
     if not r1["ok"]:
         diag = r1["diagnostics"] or ""
         messages = messages + [{"role": "assistant", "content": reply1},
                                {"role": "user", "content": fill(repair_template, diagnostics=diag)}]
         t0 = time.time()
-        reply2 = ollama.chat(model, messages)
+        reply2, out["stop_repair"] = ollama.chat(model, messages)
         out["wall_s_repair"] = round(time.time() - t0, 3)
         script2 = extract_script(reply2)
         r2 = scorer.score(lang, item, script2)
@@ -274,7 +288,7 @@ def main(argv=None):
            "git_commit": git("rev-parse", "HEAD"),
            "git_dirty": bool(git("status", "--porcelain", "--", "mcp/eval/r6-lpd-authoring")),
            "prompts_sha256sums_ok": True, "prompts_checked": checked,
-           "options": {"temperature": 0, "seed": 1}, "tolerance": TOL, "langs": list(langs),
+           "options": OPTIONS, "call_timeout_s": CALL_TIMEOUT_S, "tolerance": TOL, "langs": list(langs),
            "items": [i["id"] for i in items], "started": now(), "ended": None, "resumed_at": []}
     if os.path.exists(run_path):
         old = json.load(open(run_path, encoding="utf-8"))
