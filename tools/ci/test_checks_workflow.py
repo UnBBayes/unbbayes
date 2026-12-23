@@ -62,5 +62,45 @@ class ChecksWorkflowTest(unittest.TestCase):
         self.assertIn('exit "$status"', block)
 
 
+class PythonLintStepTest(unittest.TestCase):
+    """The Python lint runs inside the required `checks` job (#2839): #2821 merged with python.yml's `lint` failed,
+    because python.yml does not start in the merge queue and none of its jobs is required."""
+
+    PYTHON = WORKFLOW.parent / "python.yml"
+
+    def setUp(self):
+        self.text = WORKFLOW.read_text()
+        self.block = dict(jobs_and_steps(self.text)[1])["python-lint"]
+        self.python = self.PYTHON.read_text()
+
+    def test_it_runs_the_same_two_ruff_commands_as_the_python_workflow(self):
+        for command in ("uv run ruff check --output-format=github .", "uv run ruff format --check ."):
+            self.assertIn(command, self.python, "python.yml's lint changed: change the python-lint step with it")
+            self.assertIn(command + " || status=1", self.block)
+        self.assertIn("cd python\n", self.block)
+        self.assertIn('exit "$status"', self.block)
+
+    def test_it_uses_the_same_uv_as_the_python_workflow(self):
+        pin = re.compile(r"^  UV_VERSION: '([0-9.]+)'", re.M)
+        self.assertEqual(pin.search(self.python).group(1), pin.search(self.text).group(1))
+        self.assertRegex(self.text, r"(?m)^  UV_LOCKED: '1'")
+        self.assertIn('pip install --quiet "uv==$UV_VERSION"', self.block)
+
+    def test_it_runs_on_pull_requests_and_in_the_merge_queue(self):
+        condition = re.search(r"if: (.+)", self.block).group(1)
+        for event in ("pull_request", "merge_group"):
+            self.assertIn("github.event_name == '%s'" % event, condition)
+        self.assertNotIn("'push'", condition)                    # python.yml lints main
+
+    def test_it_lints_only_when_python_is_touched_and_lints_when_the_diff_cannot_be_read(self):
+        # `git diff --quiet` exits 0 only when it could read the diff and found nothing: an error (no parent) falls through to the lint
+        self.assertIn("git diff --quiet HEAD^1 HEAD -- python/; then", self.block)
+        self.assertLess(self.block.index("git diff --quiet"), self.block.index("uv run ruff"))
+        self.assertIn("fetch-depth: 2", self.text)                # HEAD^1 exists
+
+    def test_the_summary_shows_it(self):
+        self.assertIn("PYTHON_LINT: ${{ steps.python-lint.outcome }}", self.text)
+
+
 if __name__ == "__main__":
     unittest.main()
