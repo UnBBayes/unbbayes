@@ -46,6 +46,8 @@ public final class ErrorCodes {
 			ActionException.IMPOSSIBLE_EVIDENCE, ActionException.COMPILE_FAILED, ActionException.TOO_LARGE,
 			ActionException.IO_ERROR, ActionException.UNSUPPORTED_FORMAT, ActionException.PATH_NOT_ALLOWED,
 			ActionException.NOTHING_TO_UNDO, ActionException.UNKNOWN_DATA, ActionException.INTERNAL,
+			// the bounds action's refusals (#2589); 400, as a question these findings or ranges cannot answer
+			ActionException.BOUNDS_REFUSED, ActionException.BOUNDS_FINDING_NOT_HARD, ActionException.BOUNDS_FINDING_STALE,
 			NetworkService.BUSY, NetworkService.UNKNOWN_NETWORK, NetworkService.INVALID_OP, NetworkService.NOT_ALLOWED,
 			NetworkService.NOT_COMMITTED, NetworkService.LOAD_FAILED, NetworkService.CLOSED,
 			NetworkService.NETWORK_LIMIT, NetworkService.RATE_LIMITED, NetworkService.DELETES_DISABLED,
