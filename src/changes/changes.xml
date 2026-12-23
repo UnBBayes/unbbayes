@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="520">
+				Plug-in Japanese OOBN resources 1.1.2: four texts of the OOBN module were in English in Japanese, the module's name, a new network's name, and the node's right-click items "Resize to fit text" and "Change color". They now have Japanese texts, and a test checks that every key of each English OOBN bundle has a Japanese and a Portuguese text.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2620">
 				Plug-ins Gibbs Sampling 1.4.1, Logic Sampling (Monte Carlo) 1.2.1 and Likelihood Weighting 1.3.1: File > Open and Open from Gallery of a .net or XMLBIF network no longer ask which module to use, with Gibbs Sampling preselected. The three sampling tools ask for their network themselves from their menu items, so they no longer claim network files, and the network opens straight in the editor (as #565 and #1943 for the learning wizards). (2620)
 			</action>
