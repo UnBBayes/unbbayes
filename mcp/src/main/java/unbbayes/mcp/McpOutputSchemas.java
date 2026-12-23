@@ -169,6 +169,11 @@ public final class McpOutputSchemas {
 		put("query", obj("posteriors,evidence", "posteriors", list(posterior()), "evidence", map(),
 				"probabilityOfEvidence", num(), "algorithm", str(), "compiledNow", bool(), "defaultTables", list(str()),
 				"notes", list(str())));
+		put("bounds", obj("node,states,lower,upper,method", "node", str(), "states", list(str()), "lower", list(num()),
+				"upper", list(num()), "method", str(), "vertexCombinations", num(), "rowsDropped", num(), "evidence", map(),
+				"tablesUsed", list(obj("node,rows", "node", str(), "rows", list(any()))),
+				"tablesNotNeeded", list(obj("node,rows", "node", str(), "rows", list(any()))),
+				"tablesAsPoints", list(obj("node,why", "node", str(), "why", str()))));
 		put("d_separated", obj("dSeparated,x,y", "dSeparated", bool(), "x", list(str()), "y", list(str()), "z", list(str()),
 				"dSeparatedFromX", list(str())));
 		put("evidence_impact", obj("target,state,impacts", "target", str(), "state", str(), "prior", num(), "with", num(),

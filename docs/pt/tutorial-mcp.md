@@ -241,6 +241,68 @@ Os passos, com as telas de cada aplicativo, estão no
 [guia do usuário](guia-mcp.md#chatgpt-e-claudeai-por-um-túnel). Use uma pasta só com as redes que quer
 compartilhar, mantenha `--read-only` ligado e encerre o túnel ao terminar.
 
+## 9. Quão certa é a resposta? Intervalos e limites
+
+Um número publicado muitas vezes vem como intervalo: "a sensibilidade fica entre 0,85 e 0,95". Quando o Claude
+preenche uma tabela com `set_cpt`, ele pode registrar esse intervalo junto do número (`range`, com `source` e
+`reference`), e `bounds` responde então com a menor e a maior probabilidade, sobre todas as escolhas de números
+dentro dos intervalos. A pergunta:
+
+> Use o UnBBayes. Uma doença atinge entre 0,5% e 2% das pessoas. O exame encontra entre 85% e 95% dos casos, e
+> entre 3% e 8% das pessoas saudáveis dão positivo. Alguém deu positivo. Qual a chance de ter a doença, e quão
+> certa é essa resposta?
+
+As chamadas, e os números que o servidor devolve (o teste deste passo roda exatamente estas chamadas):
+
+```text
+[tool] new_network {"name": "DiseaseTest"}
+[tool] add_node {"name": "Disease", "states": ["yes", "no"]}
+[tool] add_node {"name": "Test", "states": ["positive", "negative"]}
+[tool] add_edge {"from": "Disease", "to": "Test"}
+[tool] set_cpt {"node": "Disease", "probabilities": [0.01, 0.99], "source": "literature", "reference": "prevalence study", "range": [0.005, 0.02]}
+[tool] set_cpt {"node": "Test", "source": "literature", "reference": "test accuracy study", "rows": [{"given": {"Disease": "yes"}, "probabilities": [0.9, 0.1], "range": [0.85, 0.95]}, {"given": {"Disease": "no"}, "probabilities": [0.05, 0.95], "range": [0.03, 0.08]}]}
+[tool] set_evidence {"evidence": {"Test": "positive"}}
+[tool] bounds {"node": "Disease"}
+```
+
+`bounds` responde "Disease = yes: between 0.0507 and 0.393 given Test = positive (exact; 2 tables' ranges used)"
+(o servidor escreve em inglês):
+
+| Disease | Menor | Maior |
+|---|---|---|
+| yes | 0,050686 | 0,392562 |
+| no | 0,607438 | 0,949314 |
+
+Só com os números do meio, `query` dá 0,1538; os intervalos dizem que o valor verdadeiro pode estar em qualquer
+ponto entre cerca de 5% e 39%. As duas pontas são a regra de Bayes num canto dos intervalos: a menor com
+prevalência 0,005, sensibilidade 0,85 e taxa de falsos positivos 0,08; a maior com 0,02, 0,95 e 0,03. A resposta
+diz também:
+
+- **`method`**: `exact` quer dizer que todos os cantos dos intervalos foram testados (aqui 2 × 2 × 2 = 8, em
+  `vertexCombinations`). Acima de 4.096 cantos o método é `outer`: um intervalo que com certeza contém o
+  verdadeiro, mas pode ser mais largo. Cite a palavra junto com os números.
+- **Quais tabelas usou** (`tablesUsed`), quais tinham intervalo mas não mudam esta resposta (`tablesNotNeeded`)
+  e quais foram lidas como números simples (`tablesAsPoints`, com o motivo: nenhum intervalo dado, ou a tabela
+  mudou depois que o intervalo foi registrado).
+- **Só achados do tipo "o nó está no estado S".** Um achado suave ou de verossimilhança é recusado
+  (`bounds_finding_not_hard`), nunca ignorado, porque deixá-lo de fora responderia outra pergunta.
+
+Os intervalos são salvos com a rede, em `DiseaseTest.net.provenance.json` ao lado do arquivo `.net`, então
+`bounds` dá a mesma resposta depois de `save_network` e `open_network`. A matemática e os limites estão na
+[nota de projeto](../design/interval-answers.md) (em inglês).
+
+O editor do desktop mostra a mesma resposta. Salve a rede (`save_network`), abra o arquivo `.net` no UnBBayes e
+compile: sob a árvore de evidências, **Limites pelos intervalos das tabelas** dá a menor e a maior probabilidade de
+cada estado do nó escolhido, com o método, e acompanha os achados que você informa com um clique duplo num estado.
+Ele lê os intervalos do arquivo de procedência e só aparece para uma rede salva com intervalos. (A figura mostra a
+interface em inglês.)
+
+![O painel de limites sob a árvore de evidências: Disease = yes entre 5,07% e 39,26% dado Test = positive](../assets/mcp-tutorial/bounds/bounds-panel.png)
+
+!!! success "Conferido por um teste"
+    `McpTutorialBoundsStepTest` roda as chamadas acima e compara o resultado com a tabela, em inglês e em
+    português.
+
 ## Para onde ir depois
 
 - O [guia do usuário](guia-mcp.md): cada grupo de ferramentas com um exemplo, as configurações, os limites e o

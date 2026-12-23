@@ -1,0 +1,271 @@
+package unbbayes.gui;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
+
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.text.NumberFormat;
+import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicReference;
+
+import javax.imageio.ImageIO;
+import javax.swing.JComponent;
+import javax.swing.JDesktopPane;
+import javax.swing.JFrame;
+import javax.swing.SwingUtilities;
+import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.TreePath;
+
+import org.json.JSONObject;
+import org.junit.After;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import unbbayes.actions.ActionRegistry;
+import unbbayes.actions.ActionResult;
+import unbbayes.actions.NetworkSession;
+import unbbayes.controller.CompilationThread;
+import unbbayes.io.NetIO;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+
+/**
+ * The bounds display under the evidence tree (#2589, C4): a finding set through the window's evidence tree, by a
+ * synthetic double-click as a user's, changes the bounds; a "not" finding is refused by name, as the {@code bounds}
+ * action refuses it; a network saved without ranges never shows the display. This is the Uber TL's acceptance test
+ * carried from #2588.
+ * <p>
+ * The network is the design note's known-answer example (prevalence in [0.005, 0.02], sensitivity in [0.85, 0.95],
+ * false-positive rate in [0.03, 0.08]), built and saved through the actions, so its ranges are in the side file
+ * the desktop reads. Needs a display; run it with the window-placement agent in {@code JAVA_TOOL_OPTIONS} and
+ * {@code -Dapple.awt.UIElement=true} so the window stays off the main screen. The picture of the display is
+ * painted with {@code printAll} into {@code target/bounds-panel.png}, never captured from the screen.
+ */
+public class BoundsPanelTest {
+
+	private static final double EPS = 1e-6;
+	/** How long to wait for the background computation of the bounds. */
+	private static final long WAIT_MS = 30000;
+
+	@Rule
+	public TemporaryFolder folder = new TemporaryFolder();
+
+	private JFrame frame;
+	private NetworkWindow window;
+
+	/** Builds the disease and test network with or without ranges and saves it; returns the .net file. */
+	private File saveNetwork(boolean withRanges) {
+		ActionRegistry actions = ActionRegistry.standard();
+		NetworkSession session = new NetworkSession();
+		String range = withRanges ? ", 'source': 'literature', 'reference': 'study', 'range': [0.005, 0.02]" : "";
+		String[][] calls = { { "new_network", "{'name': 'DiseaseTest'}" },
+				{ "add_node", "{'name': 'Disease', 'states': ['yes', 'no']}" },
+				{ "add_node", "{'name': 'Test', 'states': ['positive', 'negative']}" },
+				{ "add_edge", "{'from': 'Disease', 'to': 'Test'}" },
+				{ "set_cpt", "{'node': 'Disease', 'probabilities': [0.01, 0.99]" + range + "}" },
+				{ "set_cpt", withRanges
+						? "{'node': 'Test', 'source': 'literature', 'reference': 'study', 'rows': ["
+								+ "{'given': {'Disease': 'yes'}, 'probabilities': [0.9, 0.1], 'range': [0.85, 0.95]},"
+								+ "{'given': {'Disease': 'no'}, 'probabilities': [0.05, 0.95], 'range': [0.03, 0.08]}]}"
+						: "{'node': 'Test', 'probabilities': [[0.9, 0.1], [0.05, 0.95]]}" } };
+		for (String[] call : calls) {
+			ActionResult result = actions.run(session, call[0], new JSONObject(call[1].replace('\'', '"')));
+			assertTrue(call[0] + ": " + result, result.isOk());
+		}
+		File file = new File(folder.getRoot(), withRanges ? "ranged.net" : "plain.net");
+		assertTrue(actions.run(session, "save_network", new JSONObject().put("path", file.getAbsolutePath())).isOk());
+		assertEquals("a side file only with ranges", withRanges, new File(file.getPath() + ".provenance.json").isFile());
+		return file;
+	}
+
+	/** Opens the file in a window, as File > Open does (the window knows its file), and compiles it. */
+	private void openAndCompile(File file) throws Exception {
+		assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		final ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(file);
+		onEdt(() -> {
+			window = new NetworkWindow(net);
+			window.setFile(file);
+			JDesktopPane desktop = new JDesktopPane();
+			frame = new JFrame("BoundsPanelTest");
+			frame.setContentPane(desktop);
+			frame.setBounds(0, 0, 1100, 750);
+			desktop.add(window);
+			window.setBounds(0, 0, 1100, 750);
+			frame.setVisible(true);
+		});
+		onEdt(() -> window.getNetWindowEdition().getBtnCompile().doClick());
+		CompilationThread.t.join(30000); // the compile button compiles on a background thread
+		EdtTestSupport.settle();
+		assertTrue("compiled", call(() -> window.isCompiled()));
+	}
+
+	@After
+	public void tearDown() throws Exception {
+		if (frame != null) {
+			onEdt(() -> {
+				window.dispose();
+				frame.dispose();
+			});
+			EdtTestSupport.settle();
+		}
+	}
+
+	/** The display; call it on the Swing thread (inside {@link #call} or {@link #onEdt}). */
+	private BoundsPanel panel() {
+		return window.getNetWindowCompilation().getBoundsPanel();
+	}
+
+	/** Waits until the display shows an answer whose evidence is {@code findings} (as JSON text), or a refusal. */
+	private ActionResult waitForAnswer(String wanted) throws Exception {
+		long deadline = System.currentTimeMillis() + WAIT_MS;
+		while (System.currentTimeMillis() < deadline) {
+			EdtTestSupport.settle();
+			ActionResult shown = call(() -> panel().getShown());
+			if (shown != null && (wanted == null ? !shown.isOk()
+					: shown.isOk() && shown.getData().getJSONObject("evidence").similar(new JSONObject(wanted)))) {
+				return shown;
+			}
+			Thread.sleep(50);
+		}
+		throw new AssertionError("the bounds display did not show " + (wanted == null ? "a refusal" : wanted)
+				+ "; it shows " + call(() -> panel().getShown()));
+	}
+
+	/**
+	 * Double-clicks the row of {@code state} under {@code node} in the evidence tree, with synthetic mouse events, as
+	 * a user sets a finding; {@code not} holds Ctrl for a "not in this state" finding.
+	 */
+	@SuppressWarnings("deprecation") // the tree reads the old BUTTON1_MASK through getModifiers()
+	private void doubleClickState(String node, String state, boolean not) throws Exception {
+		onEdt(() -> {
+			EvidenceTree tree = window.getEvidenceTree();
+			DefaultMutableTreeNode root = (DefaultMutableTreeNode) tree.getModel().getRoot();
+			for (int i = 0; i < root.getChildCount(); i++) {
+				DefaultMutableTreeNode row = (DefaultMutableTreeNode) root.getChildAt(i);
+				Node mapped = tree.getNodeMap(row);
+				if (mapped == null || !mapped.getName().equals(node)) {
+					continue;
+				}
+				TreePath parent = new TreePath(row.getPath());
+				tree.expandPath(parent);
+				DefaultMutableTreeNode leaf = (DefaultMutableTreeNode) row.getChildAt(stateIndex(mapped, state));
+				TreePath path = new TreePath(leaf.getPath());
+				tree.scrollPathToVisible(path);
+				Rectangle r = tree.getPathBounds(path);
+				assertNotNull("the row of " + node + " = " + state + " is laid out", r);
+				int modifiers = InputEvent.BUTTON1_MASK | (not ? InputEvent.CTRL_MASK : 0);
+				tree.dispatchEvent(new MouseEvent(tree, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), modifiers,
+						r.x + r.width / 2, r.y + r.height / 2, 2, false, MouseEvent.BUTTON1));
+				return;
+			}
+			throw new AssertionError("no row for " + node);
+		});
+	}
+
+	private static int stateIndex(Node node, String state) {
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			if (node.getStateAt(i).equals(state)) {
+				return i;
+			}
+		}
+		throw new AssertionError(node.getName() + " has no state " + state);
+	}
+
+	/**
+	 * With no finding the display shows the prior range of Disease = yes, [0.5 %, 2 %]; after a double-click on
+	 * Test = positive it shows the known answer, [0.050686, 0.392562], exact from 8 corners, in its table too.
+	 */
+	@Test
+	public void aFindingSetInTheTreeChangesTheBounds() throws Exception {
+		openAndCompile(saveNetwork(true));
+		ActionResult prior = waitForAnswer("{}");
+		assertEquals(0.005, prior.getData().getJSONArray("lower").getDouble(0), 1e-4);
+		assertEquals(0.02, prior.getData().getJSONArray("upper").getDouble(0), 1e-4);
+		assertTrue("visible for a network with ranges", call(() -> panel().isVisible()));
+		assertEquals("Disease", call(() -> panel().getNodeBox().getSelectedItem()));
+
+		doubleClickState("Test", "positive", false);
+		ActionResult after = waitForAnswer("{'Test': 'positive'}".replace('\'', '"'));
+		assertEquals(0.0506857483602, after.getData().getJSONArray("lower").getDouble(0), EPS);
+		assertEquals(0.3925619834711, after.getData().getJSONArray("upper").getDouble(0), EPS);
+		NumberFormat percent = NumberFormat.getPercentInstance();
+		percent.setMinimumFractionDigits(2);
+		percent.setMaximumFractionDigits(2);
+		assertEquals(percent.format(0.0506857483602), call(() -> panel().getTable().getValueAt(0, 1)));
+		assertEquals(percent.format(0.3925619834711), call(() -> panel().getTable().getValueAt(0, 2)));
+		assertEquals(BoundsPanel.methodText(after.getData()), call(() -> panel().getMessage().getText()));
+		assertTrue(call(() -> panel().getMessage().getText()), call(() -> panel().getMessage().getText()).contains("8"));
+		paint(new File("target/bounds-panel.png"));
+	}
+
+	/** A "not" finding (Ctrl + double-click) is refused with the reason, never read as a hard finding. */
+	@Test
+	public void aNotFindingIsRefusedByName() throws Exception {
+		openAndCompile(saveNetwork(true));
+		waitForAnswer("{}");
+		doubleClickState("Test", "positive", true);
+		ActionResult refused = waitForAnswer(null);
+		assertEquals("bounds_finding_not_hard", refused.getError().getCode());
+		assertEquals(BoundsPanel.refusalText(refused), call(() -> panel().getMessage().getText()));
+		assertEquals("no numbers for a refused question", 0, (int) call(() -> panel().getTable().getRowCount()));
+	}
+
+	/** A network saved without ranges never shows the display. */
+	@Test
+	public void aNetworkWithoutRangesHidesTheDisplay() throws Exception {
+		openAndCompile(saveNetwork(false));
+		doubleClickState("Test", "positive", false);
+		Thread.sleep(500); // give a wrong background answer time to arrive
+		EdtTestSupport.settle();
+		assertFalse("hidden without ranges", call(() -> panel().isVisible()));
+		assertNull(call(() -> panel().getShown()));
+	}
+
+	/** Paints the evidence side of the compiled pane (tree and bounds) with printAll, never a screen capture. */
+	private void paint(File out) throws Exception {
+		onEdt(() -> {
+			JComponent left = (JComponent) panel().getParent();
+			BufferedImage image = new BufferedImage(Math.max(1, left.getWidth()), Math.max(1, left.getHeight()),
+					BufferedImage.TYPE_INT_RGB);
+			java.awt.Graphics2D g = image.createGraphics();
+			left.printAll(g);
+			g.dispose();
+			try {
+				out.getParentFile().mkdirs();
+				ImageIO.write(image, "png", out);
+			} catch (java.io.IOException e) {
+				throw new RuntimeException(e);
+			}
+		});
+	}
+
+	private static void onEdt(Runnable r) throws Exception {
+		SwingUtilities.invokeAndWait(r);
+	}
+
+	private static <T> T call(Callable<T> c) throws Exception {
+		AtomicReference<T> ret = new AtomicReference<T>();
+		AtomicReference<Exception> thrown = new AtomicReference<Exception>();
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				ret.set(c.call());
+			} catch (Exception e) {
+				thrown.set(e);
+			}
+		});
+		if (thrown.get() != null) {
+			throw thrown.get();
+		}
+		return ret.get();
+	}
+}

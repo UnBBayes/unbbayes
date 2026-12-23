@@ -710,5 +710,21 @@ public class GuiResources extends ListResourceBundle {
 		{"loadWarningsClose", "Close"},
 		{"loadWarningsCopy", "Copy"},
 		{"loadWarningsCopyToolTip", "Copy the warnings to the clipboard"},
+
+		// the bounds display under the evidence tree (#2589): interval answers from the tables' ranges
+		{"boundsTitle", "Bounds from the tables' ranges"},
+		{"boundsToolTip", "The lowest and highest probability of each state over every choice of numbers inside the ranges saved with this network"},
+		{"boundsNode", "Node:"},
+		{"boundsState", "State"},
+		{"boundsLowest", "Lowest"},
+		{"boundsHighest", "Highest"},
+		{"boundsWorking", "Computing..."},
+		{"boundsExact", "Exact: every corner of the ranges was tried ({0})."},
+		{"boundsOuter", "Outer: too many corners ({0}); the true interval is inside and may be narrower."},
+		{"boundsNoRangeUsed", "No range changes this probability: it is the ordinary one."},
+		{"boundsRefused", "No bounds: {0}"},
+		{"boundsRefused.bounds_finding_not_hard", "they take only findings of the form \"node is in state S\". Remove the soft, likelihood or \"not\" finding, or set a state."},
+		{"boundsRefused.bounds_finding_stale", "a finding names a state its node no longer has. Set it again."},
+		{"boundsRefused.impossible_evidence", "the findings are impossible in this network."},
 	};
 }
