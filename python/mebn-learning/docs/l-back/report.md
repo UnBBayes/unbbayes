@@ -1,5 +1,11 @@
 # Learn-back (demonstration): the counted runs
 
+> **Do not cite any decision-quality number on this page.** They are being computed again (23 December 2026, [#2567](https://github.com/UnBBayes/unbbayes/issues/2567)).
+>
+> - **Why:** with many findings, the engine can give a wrong answer that looks normal and still adds up to 1 ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). The checks used here catch only answers that vanish or don't add up to 1. Answers in double precision (#2792) don't remove the problem.
+> - **What it covers:** every decision-quality table, paired table and log-loss below, for small queries as well as large ones.
+> - **What still stands:** repair effort, the 40 worlds and both archives. None of them asks the engine a question.
+
 Made at commit `086aff1b5601d480e4f0ec678e7f39fe1f041e24` (#2757), as amendment 2 of the [run record](run-record.md) fixes, on 2026-12-23: 40 worlds (Vehicle Identification at scales 10 and 20, Fraud in Public Procurement v04 at scales 3 and 5, five worlds each, settings A0 and G-large), each through `heavyrun`, one at a time. The frozen learner ran from a clean checkout; each world's `run.json` records its commit, interpreter and `uv.lock` hash, and all 40 agree with the line below. How the runs work: [runs.md](runs.md).
 
 The stored worlds (every world folder, its `run.json` and `measures.json`, and the run log) are kept as one archive, 4.3 MB, sha256 `8f6852e99cb6a9982dcdbb5631c7599c8271bc456b36163d466227bffd6fa44a`. The gradient-boosting column is computed later on exactly these worlds.
@@ -8,9 +14,8 @@ The stored worlds (every world folder, its `run.json` and `measures.json`, and t
 
 - the evaluation ran at amendment 4's merge commit, `66025447d052692beef29637d83222a41b9a5c8a` (#2794), recorded in every world's `measures.json`. Each world keeps its earlier measures as `measures.before-amendment-4.json`;
 - the engine it called is the counted runs' build, at `086aff1b`. Section 12 runs only the evaluation again: main's engine has since changed its answers themselves (#2731 refuses evidence of probability zero; #2792 answers underflowing evidence in double precision), which would change what the systems answer, not only how the answers are read;
-- the re-evaluated worlds are one archive, 4.2 MB, sha256 `feff158543d0ce5a7c9f30bf064732a086510ea15d0ef8fe81f6291e302c6979`, with the run's log.
-
-- No decision-quality number from a large mechanical query is read as a model comparison until the queries are evaluated again with an engine that includes #2792 (float64 answers when float32 underflows). The engine these tables used, 086aff1b, does not include it. Those are the queries where the reference went unanswered, or could have.
+- the re-evaluated worlds are one archive, 4.2 MB, sha256 `feff158543d0ce5a7c9f30bf064732a086510ea15d0ef8fe81f6291e302c6979`, with the run's log;
+- an earlier caveat here covered only the large mechanical queries, and said that an engine with #2792 would be enough. Both were wrong: see the note at the top.
 
 **Reading the Vehicle Identification tables** (the research lead's read of the re-evaluation):
 
