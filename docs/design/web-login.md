@@ -348,6 +348,10 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 
 - A caller who can't read a network gets **`404 unknown_network`**, so ids aren't confirmed.
 - A signed-in caller without the needed role gets `403 forbidden_role`.
+- **Renaming from the editor** goes over the WebSocket, as every edit does. Where only the owner token's holder may rename,
+  the server's `ready` message says `renameNeedsToken`, and the editor sends the token its browser keeps inside the rename
+  op, never in the URL (#2972). The server checks it for each such op and keeps it neither in the log nor for the connection.
+  A browser without the token is offered no rename.
 - Nobody replaces a network with a new one (`new_network`, `create_network`), its owner included: REST has no such action
   on a network, and the WebSocket answers `not_allowed`.
 - With `auth.mode=off`, everything is `legacy` forever: today's behaviour.
