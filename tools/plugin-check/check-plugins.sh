@@ -223,4 +223,9 @@ phase "every ZIP checked ($((ok + failed + known)) JVM starts, one per plug-in Z
 echo "== Summary"
 printf '%s\n' "${summary[@]}"
 echo "ok=$ok failed=$failed known=$known skipped=$skipped"
+
+# A release branch, or a pull request into one: the final ZIPs also link against the released core they target (#2335)
+case "$GITHUB_REF $GITHUB_BASE_REF" in
+	refs/heads/release/*|*" release/"*) "$ROOT/tools/plugin-check/check-released-core.sh" --release-branch || failed=$((failed + 1)) ;;
+esac
 [ $failed -eq 0 ]

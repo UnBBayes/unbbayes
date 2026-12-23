@@ -46,6 +46,31 @@ passes, so CI stays green while the fix is open. When a listed plug-in loads aga
 with **FIXED** until its line is removed, so the list can't go stale. Add a line only together
 with an open issue.
 
+## Against the released core (release kit)
+
+Everything above uses the core of the checkout. Users have a **released** core, and main's can hide a gap: SBN 0.2.0
+needed a library that only main's core had, so it didn't start on 4.49.0 (#2334). `check-released-core.sh` checks that
+plug-in ZIPs link against a released core (#2335): every class, method and field that a plug-in's own code names must
+be in the JDK, that core, the libraries its `plugin.xml` declares, or a plug-in it imports.
+
+```sh
+tools/plugin-check/check-released-core.sh 4.50.0 <plug-in zip>...             # downloads that core once, SHA-256 checked
+tools/plugin-check/check-released-core.sh unbbayes-4.50.0.zip <plug-in zip>...  # or a ZIP you have
+```
+
+**When to run it, for every release that ships or carries plug-ins:** on the final ZIPs, before the first-use runs and
+again if a ZIP is rebuilt. Use the released core each plug-in names in its notes ("Needs core …") or, in its pom, as
+`unbbayes.core.release`; run it once per core if they differ. Give the ZIPs of the plug-ins it imports too. Keep the
+output in the kit. It takes about 2 seconds for 16 ZIPs and exits 1 with what is missing and which class needs it.
+
+On a `release/*` branch, and in a pull request into one, `check-plugins.sh` runs it by itself
+(`check-released-core.sh --release-branch`) for each module whose version is final, against the `unbbayes.core.release` of
+its pom, else the newest release; on a core release branch, against the core just built. Snapshots are not checked.
+
+What it doesn't see: classes that code looks up by name (`check-plugins.sh` loads those of the extensions), gaps
+inside third-party libraries, and code that links but behaves differently on that core. The first-use runs are for those.
+`test-check-released-core.sh` has its tests.
+
 ## API tutorials
 
 `run-api-tutorials.sh` checks that each plug-in also **runs** the way an API tutorial tells readers to use it
