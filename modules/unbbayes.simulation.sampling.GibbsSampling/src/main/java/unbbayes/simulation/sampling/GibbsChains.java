@@ -2,6 +2,8 @@ package unbbayes.simulation.sampling;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -84,6 +86,14 @@ class GibbsChains {
 	private int[][] blockTables;
 	/** Per free node, per block member, per table of the block: the member's factor in that table (0 if absent). */
 	private int[][][] blockStrides;
+	/**
+	 * Per block and odometer digit k: the first position in the block's tables whose family holds one of the block's
+	 * members 0 to k. When digit k moves (and the lower ones go back to 0), the tables before that position keep their
+	 * values, so their product is reused (#2745).
+	 */
+	private int[][] blockFirstChanged;
+	/** Per block and odometer digit k: the positions of the tables whose family holds member k (non-zero stride). */
+	private int[][][] blockMoved;
 
 	private final Random random;
 
@@ -224,6 +234,8 @@ class GibbsChains {
 		blockNodes = new int[free.length][];
 		blockTables = new int[free.length][];
 		blockStrides = new int[free.length][][];
+		blockFirstChanged = new int[free.length][];
+		blockMoved = new int[free.length][][];
 		for (int b = 0; b < free.length; b++) {
 			int node = free[b];
 			List<Integer> block = new ArrayList<Integer>();
@@ -266,6 +278,15 @@ class GibbsChains {
 					}
 				}
 			}
+			// tables whose lowest block member is a slow odometer digit first, the ones holding the node (digit 0,
+			// the fastest) last, so a move reuses the product of the tables that did not change (#2745); a stable sort
+			// keeps the order of tables with the same lowest member
+			final List<Integer> blockList = block;
+			Collections.sort(tables, new Comparator<Integer>() {
+				public int compare(Integer t1, Integer t2) {
+					return lowestMember(blockList, t2) - lowestMember(blockList, t1);
+				}
+			});
 			blockNodes[b] = toArray(block);
 			blockTables[b] = toArray(tables);
 			blockStrides[b] = new int[block.size()][tables.size()];
@@ -279,7 +300,35 @@ class GibbsChains {
 					}
 				}
 			}
+			blockFirstChanged[b] = new int[block.size()];
+			blockMoved[b] = new int[block.size()][];
+			for (int k = 0; k < block.size(); k++) {
+				int first = tables.size();
+				while (first > 0 && lowestMember(block, tables.get(first - 1)) <= k) {
+					first--;
+				}
+				blockFirstChanged[b][k] = first;
+				List<Integer> moved = new ArrayList<Integer>();
+				for (int t = 0; t < tables.size(); t++) {
+					if (blockStrides[b][k][t] != 0) {
+						moved.add(t);
+					}
+				}
+				blockMoved[b][k] = toArray(moved);
+			}
 		}
+	}
+
+	/** @return the position in {@code block} of the first member in the family of {@code table} */
+	private int lowestMember(List<Integer> block, int table) {
+		for (int k = 0; k < block.size(); k++) {
+			for (int m : family[table]) {
+				if (m == block.get(k)) {
+					return k;
+				}
+			}
+		}
+		return block.size();
 	}
 
 	private boolean hasZero(int node) {
@@ -646,25 +695,65 @@ class GibbsChains {
 		for (int t = 0; t < tables.length; t++) {
 			index[t] = linearIndex(tables[t], x);
 		}
+		// prefix[t] is the product of the first t tables; after a step of digit k only the tables from
+		// firstChanged[k] on hold a member that moved, so the product of the ones before is kept (#2745)
+		int[] firstChanged = blockFirstChanged[b];
+		int[][] moved = blockMoved[b];
+		double[] prefix = new double[tables.length + 1];
+		prefix[0] = 1;
+		int from = 0;
+		// the first t with prefix[t] == 0 (past the last table if none): a product from there on is 0, as in the
+		// early stop the loop had before
+		int zeroFrom = tables.length + 1;
+		// span[k]: joint states of the digits below k, so digit k moves every span[k] states
+		int[] span = new int[block.length + 1];
+		span[0] = 1;
+		for (int k = 0; k < block.length; k++) {
+			span[k + 1] = span[k] * states[block[k]];
+		}
 		double[] joint = new double[size];
 		double total = 0;
 		int[] s = new int[block.length];
-		for (int j = 0; j < size; j++) {
-			double p = 1;
-			for (int t = 0; t < tables.length && p > 0; t++) {
-				p *= cpt[tables[t]][index[t]];
+		for (int j = 0;;) {
+			if (from < zeroFrom) {
+				zeroFrom = tables.length + 1;
+				for (int t = from; t < tables.length; t++) {
+					if ((prefix[t + 1] = prefix[t] * cpt[tables[t]][index[t]]) == 0) {
+						zeroFrom = t + 1;
+						break;
+					}
+				}
 			}
+			double p = zeroFrom <= tables.length ? 0 : prefix[tables.length];
 			joint[j] = p;
 			total += p;
-			for (int k = 0; k < block.length; k++) {
+			// a zero in a table that digits 0 to top do not touch: every state left with the same higher digits is 0
+			// too, so it stays 0 in joint and the odometer goes straight to the next step of digit top + 1
+			int top = -1;
+			while (top + 1 < block.length && firstChanged[top + 1] >= zeroFrom) {
+				top++;
+			}
+			for (int k = 0; k <= top; k++) {
+				int[] stride = strides[k];
+				for (int t : moved[k]) {
+					index[t] -= s[k] * stride[t];
+				}
+				s[k] = 0;
+			}
+			j += span[top + 1] - j % span[top + 1];
+			if (j >= size) {
+				break;
+			}
+			for (int k = top + 1; k < block.length; k++) {
 				int[] stride = strides[k];
 				if (++s[k] < states[block[k]]) {
-					for (int t = 0; t < tables.length; t++) {
+					for (int t : moved[k]) {
 						index[t] += stride[t];
 					}
+					from = firstChanged[k];
 					break;
 				}
-				for (int t = 0; t < tables.length; t++) {
+				for (int t : moved[k]) {
 					index[t] -= (s[k] - 1) * stride[t];
 				}
 				s[k] = 0;
@@ -676,8 +765,11 @@ class GibbsChains {
 		}
 		// the node is the fastest-changing digit: its state is j % states[node]
 		int at = offset[node];
-		for (int j = 0; j < size; j++) {
-			estimate[at + j % states[node]] += joint[j] / total;
+		for (int j = 0, state = 0; j < size; j++) {
+			estimate[at + state] += joint[j] / total;
+			if (++state == states[node]) {
+				state = 0;
+			}
 		}
 		int j = draw(joint);
 		for (int k = 0; k < block.length; k++) {
