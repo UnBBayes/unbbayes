@@ -146,8 +146,7 @@ for this study, so this is a judgement from our measurements:
 - **There is little to save at these sizes.** With chains, a query with 24 ships takes 0.44 s in all, loading included. So
   there is little to save, whichever part a new engine would speed up.
 - **Findings make entities different.** As far as we know, once each ship has its own sensor report, the ships are no longer
-  interchangeable. A
-  chain doesn't need them to be.
+  interchangeable. A chain doesn't need them to be.
 - **It could matter for hundreds or thousands of entities,** where grounding itself becomes the cost. We didn't measure that.
 
 ## Candidates, ranked
@@ -158,7 +157,7 @@ one has a check that would prove it.
 | # | Change | What it would buy | Risk | Check that would prove it |
 |---|---|---|---|---|
 | 1 | **Build chains from the script,** before any full table exists ([#2593](https://github.com/UnBBayes/unbbayes/issues/2593)) | Removes the exponential growth for `any`, `all` and capped counts | Deriving a chain automatically hasn't been shown. It must choose by size, since a chain is larger for few entities | Same answers as the full table within 1e-6 on every example, and a smaller largest clique |
-| 2 | **Fill and compile the same table faster** ([#2684](https://github.com/UnBBayes/unbbayes/issues/2684), partly merged after this code) | Even if both steps took no time: at the sizes we profiled, at most 11× on StarTrek (5 ships) and 4 to 6× on the ORs (20 parents). The limit rises with N, but the growth stays: one more ship costs 14 to 21× | Low: the same table | Bit-identical tables, and the time before and after |
+| 2 | **Fill and compile the same table faster.** Filling was already made faster in [#2670](https://github.com/UnBBayes/unbbayes/issues/2670), which these measurements include; [#2910](https://github.com/UnBBayes/unbbayes/pull/2910) (filling) and [#2909](https://github.com/UnBBayes/unbbayes/pull/2909) (compiling) merged after them | Even if both steps took no time: at the sizes we profiled, at most 11× on StarTrek (5 ships) and 4 to 6× on the ORs (20 parents). The limit rises with N, but the growth stays: one more ship costs 14 to 21× | Low: the same table | Bit-identical tables, and the time before and after |
 | 3 | **Lifted inference** | Little at the sizes measured | High: a new engine | First, a profile with hundreds of entities in which grounding dominates and the entities are interchangeable |
 
 Recognising an OR *after* building its table, as noisy-MAX does, isn't on the list, because the cost has already been paid by
