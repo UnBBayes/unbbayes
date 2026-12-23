@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Properties;
 
+import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.JUnitCore;
@@ -17,8 +18,14 @@ import org.junit.runner.Result;
 /** The per-test time limit of #2600: a hang fails within its budget and names the test and the case; budgets and the scale are read strictly. */
 public class TimeoutBudgetTest {
 
-	/** A test that hangs on a named case; run only through {@link JUnitCore} below (surefire skips nested classes). */
+	/**
+	 * A test that hangs on a named case. It runs only when the test below arms it through {@link JUnitCore}; run any other way (CI's shards
+	 * run nested classes too) it is skipped, so it never fails a build on its own.
+	 */
 	public static class Hangs {
+		/** Set by {@link TimeoutBudgetTest#aHangFailsWithinItsBudgetAndNamesTheTestAndTheCase} just around its own run. */
+		static volatile boolean armed;
+
 		@Rule
 		public final TimeoutBudget budget = new TimeoutBudget(Hangs.class, 0.5, 1.0);
 
@@ -27,6 +34,7 @@ public class TimeoutBudgetTest {
 
 		@Test
 		public void spins() {
+			Assume.assumeTrue("runs only from TimeoutBudgetTest", armed);
 			TimeoutBudget.at("world-x A3(e7), query 4");
 			long sink = 0;
 			while (!release) { // ignores interrupts, like a busy engine loop
@@ -53,9 +61,11 @@ public class TimeoutBudgetTest {
 		Files.deleteIfExists(out.toPath());
 		long start = System.nanoTime();
 		Result r;
+		Hangs.armed = true;
 		try {
 			r = JUnitCore.runClasses(Hangs.class);
 		} finally {
+			Hangs.armed = false;
 			Hangs.release = true;
 		}
 		double seconds = (System.nanoTime() - start) / 1e9;
@@ -68,6 +78,13 @@ public class TimeoutBudgetTest {
 		assertTrue(report, report.contains("case: world-x A3(e7), query 4"));
 		assertTrue("the stuck thread's stack: " + report, report.contains("TimeoutBudgetTest$Hangs.spins"));
 		assertTrue(report, report.contains("all threads:"));
+	}
+
+	@Test
+	public void runOnItsOwnTheHangingTestIsSkipped() {
+		Result r = JUnitCore.runClasses(Hangs.class);
+		assertTrue(r.getFailures().toString(), r.wasSuccessful());
+		assertEquals(1, r.getRunCount()); // JUnit 4.12 counts an assumption failure as a run that did not fail
 	}
 
 	@Test
