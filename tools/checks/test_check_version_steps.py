@@ -151,6 +151,45 @@ class TagsTest(unittest.TestCase):
         self.cut("release/mebn-1.23.0-commit", "1.23.0")        # a PR's branch: its name isn't a release's
         self.assertFalse(self.mebn_steps()["1.23.1"])
 
+    def run_main(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cvs.main(list(args))
+        return code, out.getvalue()
+
+    def carry(self, mebn: str, core: str = "4.51.0"):
+        """MEBN 1.23.0 is tagged, 1.23.1 is final on its cut branch, and versions.txt names ``mebn`` and ``core``."""
+        self.build_mebn()
+        self.commit({"modules/mebn/pom.xml": _pom("unbbayes.prs.mebn", "1.23.0")}, "mebn-v1.23.0", "2026-12-14T13:00:00Z")
+        self.cut("release/mebn-1.23.1", "1.23.1")
+        self.commit({cvs.VERSIONS: f"unbbayes {core}\nunbbayes.prs.mebn {mebn}\n"}, None, "2026-12-16T12:00:00Z")
+
+    def test_a_core_release_branch_may_carry_an_older_released_plugin(self):
+        # #2856: 4.51.0 carries MEBN 1.23.0, and MEBN 1.23.1 is released before it
+        self.carry("1.23.0")
+        for target in ("release/4.51.0", "refs/tags/v4.51.0"):
+            code, out = self.run_main("--target", target)
+            self.assertEqual(0, code, out)
+            self.assertIn("note: unbbayes.prs.mebn: this core release carries 1.23.0; 1.23.1 is newer", out)
+
+    def test_the_same_older_plugin_fails_anywhere_else(self):
+        self.carry("1.23.0")
+        for args in ((), ("--target", "main"), ("--target", "release/mebn-1.23.1"), ("--target", "release/4.51.0-commit")):
+            code, out = self.run_main(*args)
+            self.assertEqual(1, code, args)
+            self.assertIn("a step back", out)
+
+    def test_a_core_release_branch_may_not_name_a_version_nobody_released(self):
+        self.carry("1.22.9")
+        self.assertEqual(1, self.run_main("--target", "release/4.51.0")[0])
+
+    def test_the_core_itself_may_not_step_back(self):
+        self.carry("1.23.1", core="4.49.0")
+        self.commit({"pom.xml": _pom("unbbayes", "4.49.0")}, "learning-v1.15.0", "2026-12-17T12:00:00Z")
+        code, out = self.run_main("--target", "release/4.49.0")
+        self.assertEqual(1, code)
+        self.assertIn("unbbayes: next 4.49.0, but it last shipped 4.50.0", out)
+
     def test_main_runs_on_the_repository(self):
         self.build_history()
         self.commit({cvs.VERSIONS: "unbbayes 4.49.0\nunbbayes.learning 1.16.0\nmontecarlo 1.2.3\n"}, None,
