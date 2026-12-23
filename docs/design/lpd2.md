@@ -1,6 +1,6 @@
 # LPD 2: one language for MEBN distributions, model files and numeric nodes
 
-**Status:** In review (Part A first, then Part B; the Research lead rules on each) · **Issue:** #2597 — **Updated:** 2026-12-23
+**Status:** In review (the Research lead approved Part A on #2869 with five edits, applied; Part B is open) · **Issue:** #2597 — **Updated:** 2026-12-23
 
 An **LPD** (local probability distribution) is the script that says how a MEBN node depends on its parents. This
 note defines its next version, **LPD 2**. The same language covers the text format for whole models (#1213) and the
@@ -84,7 +84,7 @@ Arguments may be named, and the formatter writes the names: `normal(mean: 85, sd
 |---|---|---|---|
 | Continuous, linear in its parents | `Z ~ normal(c0 + c1*X1 + c2*X2, sd)` | bins, **approximate** | **exact** (Lauritzen–Jensen junction tree), where no discrete node depends on a numeric one |
 | Continuous, any other form | `Z ~ normal(exp(X1) / X2, sd)` | bins, **approximate** | sampling |
-| Discrete, by thresholds | `Y = case { X < 3.5 -> low; X < 7 -> mid; else -> high }` | bins with edges at 3.5 and 7, **exact** under the rule below | — |
+| Discrete, by thresholds | `Y = case { X < 3.5 -> low; X < 7 -> mid; else -> high }` | bins with edges at 3.5 and 7, **exact** under [the rule below](#when-an-answer-is-exact) | — |
 | Discrete, by a link | `Y ~ bernoulli(logistic(a*X + b))`, `bernoulli(probit(a*X + b))`, `categorical(softmax([a1*X + b1, a2*X + b2, 0]))` | bins, **approximate** | sampling |
 | Mixtures of truncated exponentials or polynomials | not in the language | — | exact only for the fitted curve, so it would be labelled approximate |
 
@@ -120,24 +120,49 @@ plan:
 
 ### When an answer is exact
 
-An answer about a discrete node, or about the probability of a bin, is **exact** (to the tables' float precision) when
-every numeric node that can affect it meets one of these conditions. "Can affect" is the d-separation test that
-interval answers already use.
+An answer about the states of a discrete node, or about whole bins of a numeric node, is **exact** (to float precision)
+when, for every table that can affect it:
 
-1. **Observed at a point.** Its value is known, and each of its parents is discrete or is itself observed at a point.
-2. **Read only through thresholds.** Its parents are discrete or observed at a point. Every unobserved child reads it
-   only by comparing it with constants, and each constant is a bin edge. Any evidence on it covers whole bins.
+1. each numeric parent of that table is either observed at a point, or read by it only through comparisons with
+   constants that are edges of that parent's bins; and
+2. every numeric node with evidence is observed at a point, or its evidence covers whole bins.
 
-Otherwise it is **approximate**. Why the two conditions are enough:
+"Can affect" is the interval answers' test: a virtual parent added to the table's node is not d-separated from the
+query, given the evidence. Every other answer is **approximate**.
 
-- **Condition 2.** The children depend on the node only through its bin, and the bin's probability comes straight from
-  the cumulative function. Replacing the node by its bin loses nothing.
-- **Condition 1.** Once `X = x0` is known, only its density at `x0` and its children's rows at `x0` matter.
+The rule looks at each table and what it reads, because that is where the error comes from:
 
-**So point evidence enters as a density.** The engine weighs each parent configuration by `f(x0 | parents)` and
-evaluates the children at `x0`. It doesn't replace `x0` by "somewhere in its bin". That shortcut was off by up to 0.135
-with 4 bins in experiment 2B, and by 0.0005 to 0.005 with 64 to 128. With point evidence, `P(e)` is a density, so it is
-not shown as a probability.
+- **A threshold on an edge loses nothing.** The table depends on the parent only through its bin.
+- **A parent observed at a point loses nothing.** The table is evaluated at that value.
+- **Any other use of a numeric parent is approximate, even when the child is observed.** An observed logistic child is
+  the main case of experiment 2B.
+- **Evidence on part of a bin is approximate.**
+
+The Research lead wrote this rule and checked it against direct integration on 400 random small networks. A numeric
+parent read by a threshold agreed within 1e-9, both with point evidence and with a threshold child. The two approximate
+cases can be far off: up to 0.28 with evidence on part of a bin, and up to 0.30 in the worst bin for an observed logistic
+child with 8 bins ([the ruling](https://github.com/UnBBayes/unbbayes/pull/2869)).
+
+**Comparing two numeric nodes** (`X < Y`) is not a comparison with a constant, so it is approximate. If `Y` is observed at
+`y0`, it becomes one: it is exact when `y0` is an edge of `X`'s bins, and approximate otherwise.
+
+### Point evidence
+
+Evidence `X = x0` enters as a **density**: the engine weighs each parent configuration by `f(x0 | parents)` and evaluates
+the children at `x0`. This is Bayes' rule. Replacing `x0` by "somewhere in its bin" was off by up to 0.135 with 4 bins
+in experiment 2B, and by 0.0005 to 0.005 with 64 to 128.
+
+| Case | What happens |
+|---|---|
+| `Real` with a density | As above. `P(e)` is a density, so it is not shown as a probability |
+| `Int` | Uses the probability of the value, so `P(e)` stays a probability |
+| A value fixed by the parents (`X = 2 * W`) | Refused, with the reason: there is no density. Families also require a standard deviation above 0 |
+| `bins { … }` | Refused in the first release: nothing is known about the density inside a bin |
+| Outside the range, or density 0 for every parent configuration | An error for impossible evidence, never a row of zeros |
+
+**Densities are scaled before they reach the tables.** A density can be very large or extremely small, and the tables are
+`float`. Unscaled, it could vanish and return [0, 0] with no error, as in #2792. So the row of densities is divided by
+its largest value, computed in logarithms, and the factor is kept. The posterior doesn't change.
 
 **Means, standard deviations and percentiles** carry their own label. It is **approximate** in the first release.
 
@@ -182,11 +207,17 @@ This is the contract for #2803. Class names are Core's choice.
       still accepts.
 - [ ] The five functions of a family, for the first families in the table.
 - [ ] Parameters as expression trees over parents. Core owns the small numeric expression evaluator, and MEBN reuses it.
-- [ ] Point, range and bin evidence, with point evidence as a density.
+- [ ] Point, range and bin evidence. Point evidence is a scaled density, and the refusals above name their reason.
 - [ ] The exact-or-approximate rule above, as one function that every surface calls.
 - [ ] Files: the bins are saved as ordinary states and the numeric part as extra attributes, so an older UnBBayes
       opens the network as a discrete one.
-- [ ] Tests against 2B's closed-form networks, including the threshold and the point-evidence cases.
+- [ ] Tests against 2B's closed-form networks, including the threshold and the point-evidence cases, and these five, each
+      against a closed form or direct integration:
+    - an observed logistic child: labelled **approximate**;
+    - a numeric parent read by a threshold: labelled **exact**;
+    - a logistic child that can't affect the answer: labelled **exact**;
+    - evidence covering part of a bin: labelled **approximate**;
+    - point evidence far in a tail: an answer, not zeros.
 
 **The old classes.** `ContinuousNode` stays readable and converts to a numeric node. The claim in #2595 is confirmed,
 with one correction: the empty `propagate()` is in `GaussianMixture`, not in `ContinuousNode`. It holds only a "to do"
@@ -227,8 +258,14 @@ noisy_or {
 - **`{ variables where D : C }`.** `where` says which instances are considered, and `:` says what is asked of them.
   `all` needs the difference: `all { st where IsClose(st) : Friendly(st) }`. Without `where`, every instance that
   satisfies the MFrag's context is considered.
-- **`all` over nothing is true, and `any` over nothing is false,** as in logic. Today's `if all` is false over nothing,
+- **`all` over nothing is true, and `any` over nothing is false,** as in logic. So `all { x : C }` always equals
+  `not any { x : not C }`, and rewriting one as the other never changes a script. Today's `if all` is false over nothing,
   so the translator adds a test.
+- **An `all` that had nothing to check is reported.** "All nearby ships are friendly, so it's safe" is also true with no
+  ship nearby. The compile report names the node and the instance, and the guide shows the safer form beside `all`:
+  `any { st } and all { st : Friendly(st) }`.
+- **The other aggregates over nothing.** `count` and `sum` are 0. `mean`, `min`, `max` and `mode` have no answer, so they
+  are errors unless the script guards the case, for example with `count { … } >= 1`.
 - **`case` is total.** The first true guard wins, and `else` is required.
 - **Rows add up.** A state left out has probability 0, and the row must sum to 1 within 1e-6. `rest` gives the remainder
   to the states left out, in equal shares. `normalize { … }` rescales a row. Nothing else changes a number the author
@@ -427,9 +464,12 @@ This is the noisy-MAX example `or.ubf`: 30 parents give 2^31 cells, which today'
 - **Before grounding,** `cells` is a formula in the number of instances. **After grounding,** the report adds the real
   number and the network's largest clique, because small tables can still join into a large clique.
 - **No silent fallback.** A node that misses a better route says why, in `reason`.
+- **Vacuous `all`.** After grounding, `warnings` lists each node instance where an `all` was true because there was
+  nothing to check.
 - **Diagnostics** share the format: line, column, a stable code, a message and, where there is one, a fix. A check
   reports every error it finds, not just the first. The MCP server can return the same report, so an assistant can
-  repair its own script.
+  repair its own script. Two mistakes need especially clear messages, because they kept coming back in the authoring
+  pilot (R6): a wrong instance name, and a missing final `else`.
 
 ### The syntax tree expected from #2602
 
@@ -464,7 +504,7 @@ Three points matter most to #2602:
 - **D2. A numeric node is a discrete node with a type and a distribution.** Every engine and file reader works from the
   start, and exact linear-Gaussian inference can later read the distribution instead of the bins.
 - **D3. Two labels, exact and approximate.** The bounded route was measured (#2603) and is too wide.
-- **D4. Point evidence enters as a density.** It costs nothing more and removes the rounding error.
+- **D4. Point evidence enters as a scaled density.** It is Bayes' rule, and it removes the error of rounding to a bin.
 - **D5. LPD 2 is a new syntax with a marker, not an extension of the old one.** Old scripts carry hidden behaviour that
   new scripts shouldn't inherit.
 - **D6. The author's numbers are never changed silently.** `rest`, `normalize` and `truncate` make each adjustment
@@ -485,15 +525,13 @@ Three points matter most to #2602:
 
 ## Risks and open questions
 
-- **Risk: the syntax suits us but not its authors.** The LLM authoring pilot (R6) compares this draft with today's
-  syntax. The surface syntax is frozen only after it reports. The tree and Part A don't depend on it.
+- **Risk: the syntax suits us but not its authors.** The LLM authoring pilot (R6) has reported, and it isn't strong
+  enough to choose between this syntax and today's. So the choice rests on this review, not on evidence about authors.
+  The tree and Part A don't depend on it.
 - **Risk: "approximate" is read as "wrong", or ignored.** The label goes with every answer on every surface, and 2B's
   measured errors belong in the documentation.
 - **Risk: a translated table differs in a case no test covers.** Old scripts stay on the old front end unless their user
   converts them, and conversion compares the tables first.
-- **Question (Research lead, Part A):** is the rule for "exact" right, including point evidence as a density? The
-  argument above is ours. 2B measured the threshold case but not the density case.
-- **Question (Research lead, Part B):** should `all` over nothing be true in LPD 2, unlike today?
 - **Question (Uber TL and Core, #2803):** the default number of bins, and the Core class names.
 - **Question (Uber TL):** should an approximate route need an `approx` keyword in the script? This note proposes the
   label and the report instead, because every link would need the keyword in the first release.
@@ -504,7 +542,7 @@ Three points matter most to #2602:
 |---|---|---|
 | Part A approved | #2803, then #2804 | The contract's checklist passes |
 | Now | #2602: the syntax tree on today's grammar, and the wider test set | Golden tables unchanged |
-| Part B approved, pilot reported | LPD 2's parser, checker, formatter and translator | Every test script translates and gives the same table |
+| Part B approved | LPD 2's parser, checker, formatter and translator | Every test script translates and gives the same table |
 | Next | Counting (#2594); chains if #2593's measurements support them; noisy-or; the compile report | Each has its own issue |
 | Later | The text format's reader and writer (#1213); numeric MEBN nodes (#2595); exact linear-Gaussian inference | Placed by the Uber TL and Rommel |
 
