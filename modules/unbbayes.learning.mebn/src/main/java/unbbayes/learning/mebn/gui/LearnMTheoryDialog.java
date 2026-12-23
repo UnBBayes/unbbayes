@@ -277,7 +277,7 @@ public class LearnMTheoryDialog extends JDialog {
 			return programOverride;
 		}
 		if (locator.refuses(programField.getText())) {
-			status.setText(resource.getString("problemBatchProgram"));
+			status.setText(resource.getString("problemNotExe"));
 			return null;
 		}
 		locator.setSetting(programField.getText());

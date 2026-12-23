@@ -40,7 +40,7 @@ public class Resources extends ListResourceBundle {
 			{ "statusFailed2", "mebn-learning stopped: bad input, or the Java side is missing (exit code 2). The output above says which." },
 			{ "statusFailed3", "mebn-learning could not write the run folder (exit code 3)." },
 			{ "statusFailed4", "A step of mebn-learning failed (exit code 4). The output above names the step and its log." },
-			{ "problemBatchProgram", "On Windows, choose mebn-learning.exe: a batch file (.bat or .cmd) cannot be run safely with file paths as its arguments." },
+			{ "problemNotExe", "On Windows, choose mebn-learning.exe: UnBBayes runs only an .exe program, since a batch file (.bat, .cmd) cannot be run safely with file paths as its arguments." },
 			{ "problemNoOutDir", "Choose the run folder." },
 			{ "problemOutDirIsFile", "The run folder is a file." },
 			{ "problemNumber", "The seed must be a whole number." },
