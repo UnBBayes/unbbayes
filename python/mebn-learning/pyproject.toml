@@ -6,6 +6,9 @@ version = "0.1.0"
 description = "Reference learner and generator of relational data with planted structure (MEBN learning research code)"
 readme = "README.md"
 license = "LGPL-3.0-or-later"  # confirmed by Rommel, 2026-12-13 (#1714)
+# SciPy's BSD-3-Clause notice for the Nelder-Mead adapted in noisy_or.py (#2680): in the sdist and in the wheel's
+# .dist-info/licenses
+license-files = ["THIRD_PARTY_NOTICES"]
 authors = [{ name = "The UnBBayes developers" }]
 requires-python = ">=3.11"
 dependencies = ["numpy>=2.0", "scipy>=1.13"]
