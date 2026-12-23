@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-import org.junit.Assume;
 import org.junit.BeforeClass;
 import org.junit.ClassRule;
 import org.junit.Test;
@@ -25,12 +24,12 @@ import org.junit.rules.TemporaryFolder;
 import unbbayes.learning.LearnerDefaults;
 
 /**
- * Pins the CPDAG SHD of the dialog's default learner (GES with BIC, {@link LearnerDefaults}) on Asia and Sachs
- * (#1085). It guards the metric "default at or below pgmpy's best" between full benchmark runs, which take about 70
+ * Pins the CPDAG SHD of the dialog's default learner (GES with BIC, {@link LearnerDefaults}) on Sachs and Child
+ * (#1085; Asia until #1895). It guards the metric "default at or below pgmpy's best" between full benchmark runs, which take about 70
  * minutes.
  *
  * <p>The test runs the benchmark itself ({@link LearningBenchmark}) on the same samples as the published results:
- * Asia and Sachs at 100, 1,000 and 10,000 cases, seeds 1 to 3. It checks two things against
+ * Sachs and Child at 100, 1,000 and 10,000 cases, seeds 1 to 3. It checks two things against
  * {@code docs/developer/learning-benchmark-results.csv}, the published numbers:
  * <ol>
  * <li>every run gives the published CPDAG SHD of "UnBBayes GES (BIC)", so a change to the learner, the scores or
@@ -40,17 +39,16 @@ import unbbayes.learning.LearnerDefaults;
  * the benchmark page reports.</li>
  * </ol>
  *
- * <p>The networks come from the bnlearn repository, which the repository does not commit (its pages are CC BY-SA;
- * see {@code modules/unbbayes.learning/bench/README.md}). {@link BenchmarkNetworks} downloads them and checks their
- * SHA-256. Without a network connection the test is skipped, not failed; a file whose digest changed still fails.
- * Set {@code -Dbench.cache=<folder>} to keep the downloads between builds.
+ * <p>Both networks are bundled in the plug-in ({@link BenchmarkNetworks#load(String)}, #1895), so the test needs no
+ * network access. The published results were computed from bnlearn's downloaded files, so matching them also shows
+ * that the bundled copies give the same samples.
  */
 public class DefaultLearnerShdTest {
 
 	/** The learner name the benchmark and the published results give the default. */
 	private static final String DEFAULT = "UnBBayes GES (BIC)";
 
-	private static final List<String> NETWORKS = Arrays.asList("asia", "sachs");
+	private static final List<String> NETWORKS = Arrays.asList("sachs", "child");
 	private static final List<Integer> SIZES = Arrays.asList(100, 1000, 10000);
 	private static final List<Long> SEEDS = Arrays.asList(1L, 2L, 3L);
 
@@ -62,20 +60,9 @@ public class DefaultLearnerShdTest {
 
 	@BeforeClass
 	public static void runTheBenchmark() throws Exception {
-		File cache = new File(System.getProperty("bench.cache", "target/bench-networks"));
-		for (String network : NETWORKS) {
-			try {
-				BenchmarkNetworks.load(network, cache);
-			} catch (IOException e) {
-				// no connection: skip. A digest mismatch is not a download problem, so it fails.
-				Assume.assumeTrue("cannot download " + network + ": " + e, e.getMessage() != null
-						&& e.getMessage().contains("SHA-256"));
-				throw e;
-			}
-		}
 		LearningBenchmark benchmark = new LearningBenchmark().addLearner(UnBBayesLearner.gesBic())
 				.setNetworks(NETWORKS).setSizes(SIZES).setSeeds(SEEDS).setWork(folder.newFolder("work"))
-				.setCache(cache).setTimeoutSeconds(300).setLog(new PrintStream(new java.io.ByteArrayOutputStream()));
+				.setTimeoutSeconds(300).setLog(new PrintStream(new java.io.ByteArrayOutputStream()));
 		for (LearningBenchmark.Result row : benchmark.run()) {
 			if (DEFAULT.equals(row.learner)) {
 				assertEquals(row.network + " " + row.size + " " + row.seed + ": " + row.message, "ok", row.status);
