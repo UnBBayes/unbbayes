@@ -161,10 +161,36 @@ public class LearnMTheoryTest {
 	}
 
 	@Test
-	public void windowsNames() throws IOException {
-		File cmd = executable(tmp.newFolder("scripts"), "mebn-learning.cmd");
-		assertEquals(cmd, new ProgramLocator(prefs, cmd.getParent(), true).locate());
-		assertNull(new ProgramLocator(prefs, cmd.getParent(), false).locate());
+	public void windowsRunsOnlyTheExe() throws IOException {
+		File scripts = tmp.newFolder("scripts");
+		File exe = executable(scripts, "mebn-learning.exe");
+		assertEquals(exe, new ProgramLocator(prefs, scripts.getPath(), true).locate());
+		assertNull(new ProgramLocator(prefs, scripts.getPath(), false).locate());
+	}
+
+	/**
+	 * Java starts a batch file through cmd.exe, which reads & | ^ % in the chosen file paths as commands (BatBadBut): on
+	 * Windows the locator neither finds one on PATH nor runs one saved as the setting.
+	 */
+	@Test
+	public void windowsRefusesBatchFiles() throws IOException {
+		File scripts = tmp.newFolder("scripts");
+		File cmd = executable(scripts, "mebn-learning.cmd");
+		File bat = executable(scripts, "mebn-learning.BAT");
+		ProgramLocator windows = new ProgramLocator(prefs, scripts.getPath(), true);
+		assertNull("not found on PATH", windows.locate());
+		for (File batch : new File[] { cmd, bat }) {
+			windows.setSetting(batch.getPath());
+			assertTrue(windows.refuses(batch.getPath()));
+			assertNull("not run as the setting: " + batch, windows.locate());
+		}
+		assertTrue(ProgramLocator.isBatch(" C:\\tools\\mebn-learning.Cmd "));
+		assertFalse(ProgramLocator.isBatch("C:\\tools\\mebn-learning.exe"));
+		assertFalse(ProgramLocator.isBatch(null));
+		ProgramLocator unix = new ProgramLocator(prefs, null, false);
+		assertFalse("elsewhere a .cmd is a plain executable", unix.refuses(cmd.getPath()));
+		unix.setSetting(cmd.getPath());
+		assertEquals(cmd, unix.locate());
 	}
 
 	// ---- the report
