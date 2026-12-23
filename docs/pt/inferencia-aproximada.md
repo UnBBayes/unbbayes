@@ -9,7 +9,7 @@ evidência e a **amostragem de Gibbs** responde a ela com cadeias de Markov, e c
 uns quinze minutos.
 
 *In English: [Approximate inference](../tutorials/approximate-inference.md).
-Sem o editor, em código Java (em inglês): [Approximate inference with the API](../tutorials/approximate-inference-api.md).*
+Sem o editor, em código Java: [Inferência aproximada com a API](inferencia-aproximada-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md): este tutorial usa a mesma rede e a mesma pergunta, a chance de
@@ -47,7 +47,7 @@ A amostragem sorteia números aleatórios, então duas execuções dão resultad
 não tem opção para fixar a semente aleatória ([#551](https://github.com/UnBBayes/unbbayes/issues/551)), então
 **os seus números vão ser um pouco diferentes dos daqui**. Para que esta página e as imagens sejam as mesmas a
 cada build, o programa que tira as imagens fixa a semente 417 dentro do UnBBayes, e o teste usa a mesma
-semente. Em Java você mesmo pode fixá-la: veja [a página da API](../tutorials/approximate-inference-api.md).
+semente. Em Java você mesmo pode fixá-la: veja [a página da API](inferencia-aproximada-api.md).
 
 Quão longe dos exatos podem ficar os seus números? Cada tabela informa uma tolerância. Ela vem de 200
 execuções com 200 sementes diferentes: a tolerância fica um pouco acima da maior diferença vista nessas
@@ -227,6 +227,6 @@ diz isso.
 
 ## Próximos passos
 
-- [Approximate inference with the API](../tutorials/approximate-inference-api.md) (em inglês): os mesmos três
+- [Inferência aproximada com a API](inferencia-aproximada-api.md): os mesmos três
   algoritmos em código Java, com semente fixa.
 - [Aprender uma rede a partir de dados](aprendizagem.md).

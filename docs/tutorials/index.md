@@ -20,18 +20,18 @@ the plug-in installed from its ZIP, as you install it.
 | Plug-in or feature | Tutorial | Status |
 |---|---|---|
 | Core: Bayesian networks | [Your first Bayesian network](../get-started/first-network.md) ([português](../pt/primeira-rede.md)) | Verified |
-| Core: file formats (Netica, XMLBIF, GZIP) | [Open and save other formats](file-formats-tutorial.md) ([português](../pt/formatos-de-arquivo.md)); [with the API](file-formats-tutorial-api.md) | Verified |
-| Core: influence diagrams | [Make a decision with an influence diagram](influence-diagrams.md) ([português](../pt/diagramas-de-influencia.md)); [with the API](influence-diagrams-api.md) | Verified |
-| Learning | [Learn a network from data](learning.md) ([português](../pt/aprendizagem.md)); [with the API](learning-api.md) | Verified |
-| Incremental learning | [Update a network with new data](incremental-learning.md) ([português](../pt/aprendizagem-incremental.md)); [with the API](incremental-learning-api.md) | Verified |
-| Sampling: Monte Carlo, likelihood weighting, Gibbs | [Approximate inference](approximate-inference.md) ([português](../pt/inferencia-aproximada.md)); [with the API](approximate-inference-api.md) | Verified |
-| OOBN | [Object-oriented networks](oobn.md) ([português](../pt/redes-orientadas-a-objetos.md)); [with the API](oobn-api.md) | Verified |
-| MSBN | [Multiply-sectioned networks](msbn.md) ([português](../pt/redes-multisseccionadas.md)); [with the API](msbn-api.md) | Verified |
-| Most and least probable explanation (JunctionTreeLPEAlgorithm) | [Find the most probable explanation](most-probable-explanation.md) ([português](../pt/explicacao-mais-provavel.md)); [with the API](most-probable-explanation-api.md) | Verified |
-| Noisy-MAX tables | [Fill a table with Noisy-MAX](noisy-max.md) ([português](../pt/tabela-noisy-max.md)); [with the API](noisy-max-api.md) | Verified |
-| Incremental junction tree | [Choose the incremental junction tree](incremental-junction-tree.md) ([português](../pt/arvore-de-juncao-incremental.md)); [with the API](incremental-junction-tree-api.md) | Verified |
-| MEBN / PR-OWL, MEBN Noisy-MAX, MEBN Gibbs | [A first MEBN model and query](mebn.md) ([português](../pt/mebn.md)); [with the API](mebn-api.md) (and [Noisy-MAX](mebn-api.md#another-ssbn-algorithm-noisy-max), [Gibbs](mebn-api.md#another-ssbn-algorithm-gibbs-sampling)) | Verified |
-| PR-OWL 2 (text mode; Protégé editor, PR-OWL 2 RL) | [A PR-OWL 2 ontology in the MEBN editor](prowl2.md) ([português](../pt/prowl2.md)); [in text mode](prowl2-api.md), [with the Protégé plug-in](prowl2-api.md#with-the-protégé-plug-in), [with the PR-OWL 2 RL plug-in](prowl2-api.md#with-the-pr-owl-2-rl-plug-in) | Verified (PR-OWL 2 RL with GraphDB 10.8, [#606](https://github.com/UnBBayes/unbbayes/issues/606)) |
+| Core: file formats (Netica, XMLBIF, GZIP) | [Open and save other formats](file-formats-tutorial.md) ([português](../pt/formatos-de-arquivo.md)); [with the API](file-formats-tutorial-api.md) ([português](../pt/formatos-de-arquivo-api.md)) | Verified |
+| Core: influence diagrams | [Make a decision with an influence diagram](influence-diagrams.md) ([português](../pt/diagramas-de-influencia.md)); [with the API](influence-diagrams-api.md) ([português](../pt/diagramas-de-influencia-api.md)) | Verified |
+| Learning | [Learn a network from data](learning.md) ([português](../pt/aprendizagem.md)); [with the API](learning-api.md) ([português](../pt/aprendizagem-api.md)) | Verified |
+| Incremental learning | [Update a network with new data](incremental-learning.md) ([português](../pt/aprendizagem-incremental.md)); [with the API](incremental-learning-api.md) ([português](../pt/aprendizagem-incremental-api.md)) | Verified |
+| Sampling: Monte Carlo, likelihood weighting, Gibbs | [Approximate inference](approximate-inference.md) ([português](../pt/inferencia-aproximada.md)); [with the API](approximate-inference-api.md) ([português](../pt/inferencia-aproximada-api.md)) | Verified |
+| OOBN | [Object-oriented networks](oobn.md) ([português](../pt/redes-orientadas-a-objetos.md)); [with the API](oobn-api.md) ([português](../pt/redes-orientadas-a-objetos-api.md)) | Verified |
+| MSBN | [Multiply-sectioned networks](msbn.md) ([português](../pt/redes-multisseccionadas.md)); [with the API](msbn-api.md) ([português](../pt/redes-multisseccionadas-api.md)) | Verified |
+| Most and least probable explanation (JunctionTreeLPEAlgorithm) | [Find the most probable explanation](most-probable-explanation.md) ([português](../pt/explicacao-mais-provavel.md)); [with the API](most-probable-explanation-api.md) ([português](../pt/explicacao-mais-provavel-api.md)) | Verified |
+| Noisy-MAX tables | [Fill a table with Noisy-MAX](noisy-max.md) ([português](../pt/tabela-noisy-max.md)); [with the API](noisy-max-api.md) ([português](../pt/tabela-noisy-max-api.md)) | Verified |
+| Incremental junction tree | [Choose the incremental junction tree](incremental-junction-tree.md) ([português](../pt/arvore-de-juncao-incremental.md)); [with the API](incremental-junction-tree-api.md) ([português](../pt/arvore-de-juncao-incremental-api.md)) | Verified |
+| MEBN / PR-OWL, MEBN Noisy-MAX, MEBN Gibbs | [A first MEBN model and query](mebn.md) ([português](../pt/mebn.md)); [with the API](mebn-api.md) ([português](../pt/mebn-api.md)) (and [Noisy-MAX](mebn-api.md#another-ssbn-algorithm-noisy-max), [Gibbs](mebn-api.md#another-ssbn-algorithm-gibbs-sampling)) | Verified |
+| PR-OWL 2 (text mode; Protégé editor, PR-OWL 2 RL) | [A PR-OWL 2 ontology in the MEBN editor](prowl2.md) ([português](../pt/prowl2.md)); [in text mode](prowl2-api.md) ([português](../pt/prowl2-api.md)), [with the Protégé plug-in](prowl2-api.md#with-the-protégé-plug-in), [with the PR-OWL 2 RL plug-in](prowl2-api.md#with-the-pr-owl-2-rl-plug-in) | Verified (PR-OWL 2 RL with GraphDB 10.8, [#606](https://github.com/UnBBayes/unbbayes/issues/606)) |
 | UnBBayes Assistant (LLM, preview) | [Build and learn with the assistant](assistant.md) ([português](../pt/tutorial-assistente.md)) | Preview: lessons replayed by `LessonTest`; screenshots from scripted replies |
 | Web editor (Web 1.0, 1.1) | [Your first network in the browser](web.md) ([português](../pt/tutorial-web.md)); [Ask more of your network in the browser](web-evidence.md) ([português](../pt/tutorial-web-evidencias.md)); [Build, organise and share in the browser](web-build.md) ([português](../pt/tutorial-web-construir.md)); [Script your network with the REST API](web-rest.md) ([português](../pt/tutorial-web-api-rest.md)) | Screenshots taken by `npm run docs-shots` (web/client), which drives the editor in both languages |
 | MCP server (UnBBayes from an AI chat) | [Ask Claude for exact probabilities with UnBBayes](mcp.md) ([português](../pt/tutorial-mcp.md)); [Ask a gallery network a question through Claude](mcp-gallery.md) ([português](../pt/tutorial-mcp-galeria.md)) | Preview: transcripts are real runs of the 1.0.0 server; screenshots painted in-process |
@@ -43,13 +43,13 @@ Short "try it" pages, labelled experimental, tested like the others ([#422](http
 
 | Plug-in or feature | Tutorial | Status |
 |---|---|---|
-| PRM, PRM - RU | [Try probabilistic relational models](prm.md) ([português](../pt/prm.md)); [with the API](prm-api.md) (and [PRM - RU](prm-api.md#the-other-prm-plug-in-prm---ru)) | Verified |
-| MLN | [Try Markov logic networks](mln.md) ([português](../pt/mln.md)); [with the API](mln-api.md) | Verified (inference needs a PostgreSQL server; the page shows how, [#511](https://github.com/UnBBayes/unbbayes/issues/511)) |
-| SBN | [Try subjective Bayesian networks](sbn.md) ([português](../pt/sbn.md)); [with the API](sbn-api.md) | Verified |
-| Metaphor, AFIN metaphor | [Try the metaphor plug-ins](metaphor.md) ([português](../pt/metafora.md)); [with the API](metaphor-api.md) (and [AFIN](metaphor-api.md#the-afin-metaphor)) | Verified |
-| UMP-ST / POMC | [Write the requirements of a model with UMP-ST](umpst.md) ([português](../pt/umpst.md)); [with the API](umpst-api.md) | Verified |
-| Data mining | [Learn a decision tree with UnBMiner](data-mining.md) ([português](../pt/mineracao-de-dados.md)); [with the API](data-mining-api.md) | Verified |
-| MEDG (multi-entity decision graphs) | [Try multi-entity decision graphs](medg.md) ([português](../pt/medg.md)); [with the API](medg-api.md) | Verified |
+| PRM, PRM - RU | [Try probabilistic relational models](prm.md) ([português](../pt/prm.md)); [with the API](prm-api.md) ([português](../pt/prm-api.md)) (and [PRM - RU](prm-api.md#the-other-prm-plug-in-prm---ru)) | Verified |
+| MLN | [Try Markov logic networks](mln.md) ([português](../pt/mln.md)); [with the API](mln-api.md) ([português](../pt/mln-api.md)) | Verified (inference needs a PostgreSQL server; the page shows how, [#511](https://github.com/UnBBayes/unbbayes/issues/511)) |
+| SBN | [Try subjective Bayesian networks](sbn.md) ([português](../pt/sbn.md)); [with the API](sbn-api.md) ([português](../pt/sbn-api.md)) | Verified |
+| Metaphor, AFIN metaphor | [Try the metaphor plug-ins](metaphor.md) ([português](../pt/metafora.md)); [with the API](metaphor-api.md) ([português](../pt/metafora-api.md)) (and [AFIN](metaphor-api.md#the-afin-metaphor)) | Verified |
+| UMP-ST / POMC | [Write the requirements of a model with UMP-ST](umpst.md) ([português](../pt/umpst.md)); [with the API](umpst-api.md) ([português](../pt/umpst-api.md)) | Verified |
+| Data mining | [Learn a decision tree with UnBMiner](data-mining.md) ([português](../pt/mineracao-de-dados.md)); [with the API](data-mining-api.md) ([português](../pt/mineracao-de-dados-api.md)) | Verified |
+| MEDG (multi-entity decision graphs) | [Try multi-entity decision graphs](medg.md) ([português](../pt/medg.md)); [with the API](medg-api.md) ([português](../pt/medg-api.md)) | Verified |
 
 ## Writing a verified tutorial
 
