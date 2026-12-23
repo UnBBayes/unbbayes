@@ -140,7 +140,7 @@ public class MebnEditor2Mockups extends JComponent {
 	}
 
 	static JComponent insertBar(Doc d) {
-		List<JComponent> c = new ArrayList<>(List.of(DesignKit.tool(DesignKit.arrowIcon(), t("Select", "Selecionar"), true), DesignKit.bar(),
+		List<JComponent> c = new ArrayList<>(List.of(DesignKit.tool(DesignKit.arrowIcon(), t("Select", "Seleção"), true), DesignKit.bar(),
 				DesignKit.tool(DesignKit.glyph(DesignKit.Kind.MFRAG), "MFrag", false),
 				DesignKit.tool(DesignKit.glyph(DesignKit.Kind.RESIDENT), t("Resident", "Residente"), false),
 				DesignKit.tool(DesignKit.glyph(DesignKit.Kind.INPUT), t("Input", "Entrada"), false),
@@ -163,7 +163,7 @@ public class MebnEditor2Mockups extends JComponent {
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 		x.add(DesignKit.row(0, c.toArray(new JComponent[0])));
 		DesignKit.edge(x, 0, 0, 1, 0);
-		return DesignKit.pad(x, 5, 8, 5, 8);
+		return DesignKit.pad(x, 5, 8, 5, 4);
 	}
 
 	static JComponent editor(Doc d, int mode, JComponent side, JComponent centre, JComponent right, String status) {

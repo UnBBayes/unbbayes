@@ -448,7 +448,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 |---|---|
 | Model · Map · Results | Modelo · Mapa · Resultados |
 | Model · Variables · Entities · Findings | Modelo · Variáveis · Entidades · Evidências |
-| Select · MFrag · Resident · Input · Context · Variable · Edge · More nodes · Delete | Selecionar · MFrag · Residente · Entrada · Contexto · Variável · Arco · Mais nós · Excluir |
+| Select · MFrag · Resident · Input · Context · Variable · Edge · More nodes · Delete | Seleção · MFrag · Residente · Entrada · Contexto · Variável · Arco · Mais nós · Excluir |
 | Knowledge base: 36 findings / empty | Base: 36 evidências / vazia |
 | Load findings… · Save findings… · Clear findings… | Carregar evidências… · Salvar evidências… · Limpar evidências… |
 | Clear all findings and entities? This can't be undone. | Limpar todas as evidências e entidades? Não dá para desfazer. |
