@@ -1773,6 +1773,9 @@ public class Compiler implements ICompiler {
 		return this.removeMFragScopePrefix(name1).equalsIgnoreCase(this.removeMFragScopePrefix(name2));
 	}
 
+	/** {@link SaverPrOwlIO#SCOPE_SEPARATOR} as a literal pattern, compiled once. */
+	private static final Pattern SCOPE_SEPARATOR_PATTERN = Pattern.compile(Pattern.quote(SaverPrOwlIO.SCOPE_SEPARATOR));
+
 	/**
 	 * Remove MFrag name prefix from a name of a resident node.
 	 * 
@@ -1784,9 +1787,6 @@ public class Compiler implements ICompiler {
 	 * 
 	 * @see SaverPrOwlIO.SCOPE_SEPARATOR
 	 */
-	/** {@link SaverPrOwlIO#SCOPE_SEPARATOR} as a literal pattern, compiled once. */
-	private static final Pattern SCOPE_SEPARATOR_PATTERN = Pattern.compile(Pattern.quote(SaverPrOwlIO.SCOPE_SEPARATOR));
-
 	protected String removeMFragScopePrefix(String name) {
 		if (name == null) {
 			return "";
