@@ -208,9 +208,10 @@ paged tables.
 ![After: the compiled network with three observations](../assets/design/core-5/dark/04-beliefs.png#only-dark)
 
 - **Observe:** a click on a state, on a card or in the list. Another click takes it back. The panel offers the same as a choice, for the keyboard.
+    - **A double-click counts as one click,** because that is how a state is observed today. The first click acts at once. The second one is ignored, even when the list has moved under the pointer.
 - **Update:** beliefs change at once. *More › Update while I work* turns that off. It starts off when compiling took more than 2 seconds, and with any algorithm but Core's junction tree, and the status line says so.
 - While an update runs, the window takes no input. The wait state shows only after 0.2 seconds.
-- **Not this state:** ⌘ and a double-click, as today, or a right-click on the state. The *Evidence* list shows *not no*.
+- **Not this state:** ⌘ and a double-click, as today, or a right-click on the state and *Not this state*. One click with ⌘ does nothing. The *Evidence* list shows *not no*.
 - **Bars:** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed. Uncertain evidence has a dashed outline and ≈, and its bars stay blue and neutral.
 - **What the evidence changed:** each state's bar, with a line where it was before any evidence.
 - **Edit in Model** goes to the same node in *Model*. The evidence is kept by the names of the node and the state. If an edit removes one, the status line says which observation was dropped.
@@ -362,10 +363,21 @@ off while a setting is not valid, and the field says why.
 
 | Today | Core 5.0 |
 |---|---|
-| New, Open, Save | The tool bar, with words, and the File menu |
+| New (⌘N), Open (⌘O), Save (⌘S) | The tool bar, with words, and the *File* menu |
+| *File*: *Save as…* (⇧⌘S), *Open from Gallery…*, *Exit* | The same menu |
+| *File › Recent Files* | *File › Open recent*, and the start page |
+| *Edit*: Undo (⌘Z), Redo (⇧⌘Z) | The tool bar, and the same menu |
+| *Edit*: Cut (⌘X), Copy (⌘C), Paste (⌘V), Delete, Select All (⌘A) | The same menu |
+| *View › Show Grid* (⌘') | The same menu |
+| *View*: Zoom In (⌘+), Zoom Out (⌘−), Zoom to Fit (⇧⌘1) | **+**, **−** and **Fit** at the bottom right of the canvas, and the same menu |
+| *View › Actual Size* (⌘0) | The same menu. The status line shows the zoom |
+| Move around the canvas: drag with the middle button, or with Space held | The same |
 | Light, dark and system theme (3 buttons) | One button at the top right, and *View › Look and Feel* |
 | Cascade, tile (3 buttons) | The *Window* menu, with *Tabs* to go back. See [side by side](#two-networks-side-by-side) |
 | User guide, Assistant, plug-in buttons | The right end of the tool bar, and the *Help* and *Plugins* menus |
+| *Plugins › Reload Plugins* | The same menu |
+| Menus that plug-ins fill, such as *Tools* and *Sampling* | The same menus. They show only when a plug-in adds something, as today |
+| *Help › About UnBBayes* | The same menu, with today's window |
 | *View › Toolbars*: show or hide each bar | Goes away: there is only one bar |
 | *View › Evidence Tree Order* | **List**, next to *Nodes* in Beliefs, and the *View* menu |
 | Get All Gallery Models | *File › Get all gallery models…*, with today's window (5.1: a button in *Open from gallery…*) |
@@ -385,6 +397,7 @@ off while a setting is not valid, and the field says why.
 | Search (⌘F) | The *Filter nodes* field. ⌘F puts the cursor there |
 | Filter (⌘L) | **More › Show only some nodes…**, with today's filter (5.1: also *Show only its neighbours* on a node) |
 | Expand canvas size | **More › Canvas size…**, with today's window |
+| Double-click a node: rename it | Opens its table. The name is in the panel on the right |
 | Name, description, add and remove state | The panel on the right, and *Edit…* next to *States* |
 | Table, its function list and *Apply* | The table under the network. The list becomes **Fill** |
 | A plug-in's tabs next to *Table* | The same tabs, on the table's title line |
@@ -403,14 +416,17 @@ off while a setting is not valid, and the field says why.
 | Propagate evidence (⌘P) | Beliefs update by themselves. **More › Update now** (⌘↩) when that is off. ⌘P now prints, as in other programs |
 | Log | **More › How it was calculated…**, with today's log window (5.1: a new one) |
 | Junction-tree view (when its option is on) | A tab of its own after compiling, by *Options › Calculation › Show the junction tree after compiling* |
-| Reset beliefs (⌘R) | **Clear evidence** |
-| Remove the selected node's evidence (⇧⌘R) | The × in the *Evidence* list, or another click on the state |
-| *Not this state* (⌘ and double-click) | The same, and a right-click on the state. The *Evidence* list shows it as *not yes* |
-| Likelihood, soft evidence | *Uncertain evidence…*, in the panel on the right, opens today's dialog (5.1: a grid for many states) |
+| Double-click a state: observe it | One click. A double-click still works: it counts as one click |
+| Reset beliefs (⌘R) | **Clear evidence** (⌘R) |
+| Remove the selected node's evidence (⇧⌘R) | The × in the *Evidence* list, another click on the state, or ⇧⌘R |
+| *Not this state* (⌘ and double-click) | The same, and in the menu of a right-click on the state. The *Evidence* list shows it as *not yes* |
+| Likelihood, soft evidence (right-click a node or a state in the evidence tree) | *Uncertain evidence…*, in the menu of the same right-click and in the panel on the right, opens today's dialog (5.1: a grid for many states) |
 | *Bounds from the tables' ranges* | A part of the panel on the right, for the networks that have ranges |
 | Return to edit mode | **Model** |
 
 **Nothing is dropped** except *View › Toolbars*, which has no bars left to show or hide.
+
+**Every shortcut of today stays, except ⌘P,** which now prints. On Windows and Linux, ⌘ is Ctrl.
 
 ## How it is built
 
@@ -487,6 +503,7 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | What the evidence changed | O que as evidências mudaram |
 | What do you know about it? | O que você sabe sobre ele? |
 | Uncertain evidence | Evidência incerta |
+| Not this state | Não é este estado |
 | best choice · expected value | melhor escolha · valor esperado |
 | if you test · best choice for each result | se testar · melhor escolha por resultado |
 | Decide Seismic test? first | Decida Teste sísmico? primeiro |
@@ -525,7 +542,7 @@ keyboard. *View › Keys* hides it.
 | Tab | Next control inside a part. On the canvas and in the lists, Tab leaves them |
 | ↑ ↓ on a card | Next state |
 | ⌥ and an arrow on a card, an arrow alone in *Model* | The nearest node in that direction |
-| Space | Observes the state, or takes it back |
+| Space | Observes the state, or takes it back, when the key is let go. Held while dragging, it moves the canvas, as today, and changes no evidence |
 | Enter | Opens the table in *Model* |
 | Esc | Closes what opened last: a menu, the table, the panel. The focus returns to where it was |
 
@@ -554,7 +571,7 @@ keyboard. *View › Keys* hides it.
 - **MEBN Learning puts the original model, the learned one and its report side by side.** In 5.0 they are three tabs, and *Tile* brings them together. Its new design has one window.
 - **Updating at once** can be slow in a large network, so it starts off when compiling was slow (see *Beliefs*).
 - **Two fixes come first:** contradictory evidence (#2923), without which 5.0 can't ship, and closing with unsaved changes (#2908).
-- **People who know the icons** lose them. The table above goes in the release notes and the user guide, and each new menu item keeps its old shortcut.
+- **People who know the icons** lose them. The table above goes in the release notes and the user guide, and every shortcut stays except ⌘P.
 - **Too much for one release.** The nine parts ship in the order below, and the last ones can move to 5.1 without breaking the first.
 - **The web editor** has the green-to-blue bars approved earlier. They need the same change as here, in an issue of their own, or the two will disagree.
 
@@ -568,7 +585,7 @@ runs out, the cards of decisions keep today's look in the new colours, still wit
 | 1 | Palette roles, theme colours and shared parts (D3, D4) | A test checks every contrast on this page, in both themes |
 | 2 | Main window, tabs, menus, quitting (parts 1, 9) | Every plug-in's window opens, saves and closes in a tab. LPE and NoisyMax pass with their published ZIP files |
 | 3 | Model and the table (3, 4) | The first-network tutorial works from start to end with the new tools |
-| 4 | Beliefs, uncertain evidence, options (5, 7, 8) | #2923 is fixed. *asia.net* with three observations shows the numbers of 4.50.0, and an impossible one changes nothing. A state that shows 0 after 23 agreeing reports, but is possible, can still be observed |
+| 4 | Beliefs, uncertain evidence, options (5, 7, 8) | #2923 is fixed. *asia.net* with three observations shows the numbers of 4.50.0, and an impossible one changes nothing. A state that shows 0 after 23 agreeing reports, but is possible, can still be observed. A double-click on a state observes it and doesn't take it back, also with *Observed nodes on top*. ⌘ and one click change nothing |
 | 5 | Start page and decisions (2, 6) | A new user opens an example with one click. *oil-wildcatter* shows no number that ignores an open decision |
 | Extra | Curved arcs, after phase 4, and only once phase 5's work is safe | The conditions of D5 are met before the release candidate is cut. Otherwise they come in 5.1 |
 
