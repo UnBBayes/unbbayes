@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 import java.util.function.BiFunction;
 
 import org.junit.Test;
@@ -164,33 +165,49 @@ public class ContradictingFindingsTest {
 	}
 
 	/**
-	 * The rule itself on a chain of two-state nodes with one reading each (#2916). At 400 readings the findings' probability is
-	 * 1e-62 or so, far below the limit, although no single step is improbable.
+	 * The rule itself on the chain of #2916: two hidden states that stay the same with probability 0.9, and one noisy reading a step, as
+	 * a likelihood whose larger value is 1. From 240 readings the junction tree's float total ({@code getN()}) is far too large, 7e-20
+	 * instead of 1e-62 at 400, so a rule that reads it trusts floats it should not.
 	 */
 	@Test
 	public void aLongChainOfReadingsIsBelowTheSafeWeight() throws Exception {
-		for (int steps : new int[] { 5, 120, 240, 300, 400 }) {
+		for (int steps : new int[] { 120, 180, 240, 300, 400 }) {
 			ProbabilisticNetwork net = new ProbabilisticNetwork("chain");
+			Random random = new Random(3);
 			List<ProbabilisticNode> readings = new ArrayList<ProbabilisticNode>();
-			ProbabilisticNode before = null;
-			for (int i = 0; i < steps; i++) {
-				ProbabilisticNode x = node(net, "X" + i, before, 0.8f, 0.3f);
-				readings.add(node(net, "R" + i, x, 0.9f, 0.2f));
-				before = x;
+			ProbabilisticNode a = null;
+			int hidden = 0;
+			double f0 = 0.5, f1 = 0.5, log10 = 0; // a forward pass: the right total
+			for (int t = 0; t < steps; t++) {
+				a = t == 0 ? node(net, "A0", null, 0.5, 0.5) : node(net, "A" + t, a, 0.9, 0.1, 0.1, 0.9);
+				if (t > 0 && random.nextDouble() < 0.1) {
+					hidden = 1 - hidden;
+				}
+				double x = 2 * hidden + random.nextGaussian();
+				double l0 = -x * x / 2, l1 = -(x - 2) * (x - 2) / 2, max = Math.max(l0, l1);
+				double w0 = StrictMath.exp(l0 - max), w1 = StrictMath.exp(l1 - max);
+				readings.add(node(net, "X" + t, a, w0, 1 - w0, w1, 1 - w1));
+				double g0 = t == 0 ? f0 : 0.9 * f0 + 0.1 * f1, g1 = t == 0 ? f1 : 0.1 * f0 + 0.9 * f1;
+				double z = g0 * w0 + g1 * w1;
+				f0 = g0 * w0 / z;
+				f1 = g1 * w1 / z;
+				log10 += Math.log10(z);
 			}
 			JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
 			algorithm.run();
-			for (int i = 0; i < steps; i++) {
-				readings.get(i).addFinding(i % 3 == 0 ? 1 : 0);
+			for (ProbabilisticNode reading : readings) {
+				reading.addFinding(0);
 			}
 			algorithm.propagate();
-			double log10 = LogPosterior.of(net, before).logWeight / Math.log(10);
-			assertEquals(steps + " readings, log10 of their probability " + log10, log10 >= -30, HeadlessMebn.floatsAreSafe(net));
+			LogPosterior exact = LogPosterior.of(net, a);
+			assertEquals(steps + " readings, the second pass's total", log10, exact.logWeight / Math.log(10), 1e-4);
+			assertEquals(steps + " readings, the last state", f0, exact.posterior[0], 1e-6);
+			assertEquals(steps + " readings, probability 1e" + log10 + ": are the floats trusted?", log10 >= -30, HeadlessMebn.floatsAreSafe(net));
 		}
 	}
 
-	/** A two-state node: P(state 0) is p0 when the parent is in state 0 and p1 when it is in state 1; with no parent, 0.5. */
-	private static ProbabilisticNode node(ProbabilisticNetwork net, String name, ProbabilisticNode parent, float p0, float p1) throws Exception {
+	/** A two-state node with this table: P(first state), P(second state), for each state of the parent. */
+	private static ProbabilisticNode node(ProbabilisticNetwork net, String name, ProbabilisticNode parent, double... table) throws Exception {
 		ProbabilisticNode n = new ProbabilisticNode();
 		n.setName(name);
 		n.appendState("a");
@@ -201,9 +218,8 @@ public class ContradictingFindingsTest {
 		if (parent != null) {
 			net.addEdge(new Edge(parent, n));
 		}
-		float[] cells = parent == null ? new float[] { 0.5f, 0.5f } : new float[] { p0, 1 - p0, p1, 1 - p1 };
-		for (int i = 0; i < cells.length; i++) {
-			t.setValue(i, cells[i]);
+		for (int i = 0; i < table.length; i++) {
+			t.setValue(i, (float) table[i]);
 		}
 		return n;
 	}
