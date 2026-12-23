@@ -22,9 +22,11 @@ import java.beans.VetoableChangeListener;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.Set;
 
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -52,12 +54,15 @@ import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.LoadWarning;
 import unbbayes.io.extension.jpf.PluginAwareFileExtensionIODelegator;
 import unbbayes.prs.Graph;
+import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.UnBBayesModule;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
 /**
  * Class responsible for representing the network window.
@@ -89,6 +94,15 @@ public class NetworkWindow extends UnBBayesModule {
 	private  Network net = null; 
 	
 	private String fileName = null; 
+	/** The network as opened, created or last saved, to tell unsaved changes (#2908); null if it could not be taken. */
+	private NetworkContent savedContent = null;
+
+	/** What the last save could not write of the user's changes; see {@link NetworkContent#lost}. */
+	private Set<String> notKept = Collections.emptySet();
+
+	/** Whether the network had no unsaved changes when its compilation started. */
+	private boolean unchangedBeforeCompiling = false;
+
 	/** The file the network was opened from or last saved to, or null (#2589: the bounds display reads its side file). */
 	private java.io.File file = null;
 
@@ -273,7 +287,8 @@ public class NetworkWindow extends UnBBayesModule {
 			super.setTitle((String) example); // an example is a copy: it has no file until it is saved (#2905)
 			return;
 		}
-		super.setTitle(net.getName() + " " + "[" + fileName + "]"); 
+		// no file yet, for example after saving to the first one failed
+		super.setTitle(fileName == null ? net.getName() : net.getName() + " " + "[" + fileName + "]");
 	}
 	
 	/**
@@ -603,6 +618,12 @@ public class NetworkWindow extends UnBBayesModule {
 		if (this.compiling == compiling) {
 			return;
 		}
+		// compiling scales the rows of a table that do not add up to 1 exactly; that is not a change of the user
+		if (compiling) {
+			unchangedBeforeCompiling = !hasUnsavedChanges();
+		} else if (unchangedBeforeCompiling) {
+			markUnchanged();
+		}
 		this.compiling = compiling;
 		if (compiling && !vetoesCloseWhileCompiling) {
 			addVetoableChangeListener(new VetoableChangeListener() {
@@ -637,6 +658,70 @@ public class NetworkWindow extends UnBBayesModule {
 
 	/** True once {@link #setCompiling(boolean)} added the listener that calls {@link #vetoCloseWhileCompiling(PropertyChangeEvent)}. */
 	private boolean vetoesCloseWhileCompiling = false;
+
+	/** Takes the network as it is now as the one without unsaved changes: it was just opened or created. */
+	void markUnchanged() {
+		savedContent = content();
+		notKept = Collections.emptySet();
+	}
+
+	/**
+	 * Call after the network was saved. If the user changed something, it reads the file again, because a format may not
+	 * hold everything: what the file did not keep still counts as an unsaved change.
+	 * @param io the reader of the format that was written
+	 * @param written the file
+	 */
+	void markSaved(BaseIO io, File written) {
+		NetworkContent now = content();
+		if (now == null || savedContent == null || now.equals(savedContent)) {
+			savedContent = now;
+			notKept = Collections.emptySet();
+			return;
+		}
+		try {
+			NetworkContent reopened = NetworkContent.of((SingleEntityNetwork) io.load(written),
+					Collections.<INode>emptyList());
+			notKept = now.lost(savedContent, reopened);
+			savedContent = now.withPartsOf(savedContent, notKept);
+		} catch (Exception e) {
+			// not known to be saved, so the old content stays and closing asks
+			Debug.println(getClass(), "Could not check what " + written + " kept", e);
+			notKept = Collections.emptySet();
+		}
+	}
+
+	/**
+	 * @return the parts of the network that the last save could not write, if there is no other unsaved change; else empty
+	 */
+	Set<String> getOnlyNotKept() {
+		NetworkContent now = content();
+		if (now == null || savedContent == null || !notKept.containsAll(now.differences(savedContent))) {
+			return Collections.emptySet();
+		}
+		return now.differences(savedContent);
+	}
+
+	/** {@inheritDoc} It compares the network with how it was when it was opened, created or last saved. */
+	@Override
+	public boolean hasUnsavedChanges() {
+		NetworkContent now = content();
+		return now == null || !now.equals(savedContent); // not known: ask, never lose something silently
+	}
+
+	/** @return what the network holds now, or null if that cannot be told */
+	private NetworkContent content() {
+		try {
+			Collection<? extends INode> helpers = Collections.<INode>emptyList();
+			IInferenceAlgorithm algorithm = getController().getInferenceAlgorithm();
+			if (algorithm instanceof JunctionTreeAlgorithm) { // likelihood evidence adds virtual nodes
+				helpers = ((JunctionTreeAlgorithm) algorithm).getVirtualNodesToCliquesAndSeparatorsMap().keySet();
+			}
+			return NetworkContent.of((SingleEntityNetwork) getPersistingGraph(), helpers);
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "Could not read the network to tell its changes", e);
+			return null;
+		}
+	}
 
 	/**
 	 * Refuses to close this window while it compiles (issue #125): the compilation cannot

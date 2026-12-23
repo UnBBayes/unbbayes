@@ -1,0 +1,161 @@
+package unbbayes.gui;
+
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Window;
+import java.awt.event.KeyEvent;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.ResourceBundle;
+
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
+import javax.swing.UIManager;
+
+import unbbayes.util.extension.UnBBayesModule;
+
+/**
+ * The one question of quitting with unsaved changes (#2908): every changed window with its own <i>Save it</i>, already
+ * checked, instead of one dialog after another. See "Closing and quitting" in docs/design/core-5.md.
+ * @see UnBBayesFrame#confirmQuit()
+ */
+class QuitDialog extends JDialog {
+
+	private static final long serialVersionUID = 1L;
+
+	/** Lines taller than this scroll. */
+	private static final int MAX_LIST_HEIGHT = 360;
+
+	/** One changed window, and what the user wants for it. */
+	static final class Line {
+		final UnBBayesModule module;
+		final String name;
+		/** What to say about it: that it has changes, or why it wasn't saved. */
+		String message;
+		/** Whether to save it before quitting. */
+		boolean save = true;
+
+		Line(UnBBayesModule module, String name, String message) {
+			this.module = module;
+			this.name = name;
+			this.message = message;
+		}
+	}
+
+	private final ResourceBundle resource;
+	private final List<JCheckBox> checks = new ArrayList<JCheckBox>();
+	private final JButton quit = new JButton();
+	private final JButton keepWorking;
+	private boolean quitting = false;
+
+	/**
+	 * Builds the dialog; it is not shown.
+	 * @param owner the main window
+	 * @param lines the changed windows, not empty; what the user checks is written into them
+	 */
+	QuitDialog(Window owner, List<Line> lines, ResourceBundle resource) {
+		super(owner, resource.getString("quitTitle"), ModalityType.APPLICATION_MODAL);
+		this.resource = resource;
+		setDefaultCloseOperation(DISPOSE_ON_CLOSE); // the same as "Keep working"
+
+		JPanel list = new JPanel();
+		list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
+		for (final Line line : lines) {
+			if (list.getComponentCount() > 0) {
+				list.add(Box.createVerticalStrut(14));
+			}
+			addLine(list, line);
+		}
+		JScrollPane scroll = new JScrollPane(list, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+				JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+		scroll.setBorder(BorderFactory.createEmptyBorder());
+		scroll.getVerticalScrollBar().setUnitIncrement(16);
+
+		keepWorking = new JButton(resource.getString("quitKeepWorking"));
+		keepWorking.addActionListener(e -> dispose());
+		quit.addActionListener(e -> {
+			quitting = true;
+			dispose();
+		});
+		updateQuitButton();
+		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING));
+		buttons.add(keepWorking);
+		buttons.add(quit);
+
+		JPanel content = new JPanel(new BorderLayout(0, 12));
+		content.setBorder(BorderFactory.createEmptyBorder(16, 16, 8, 16));
+		content.add(scroll, BorderLayout.CENTER);
+		content.add(buttons, BorderLayout.SOUTH);
+		setContentPane(content);
+		getRootPane().setDefaultButton(quit);
+		getRootPane().registerKeyboardAction(e -> dispose(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+				JComponent.WHEN_IN_FOCUSED_WINDOW);
+		pack();
+		int height = Math.min(list.getPreferredSize().height, MAX_LIST_HEIGHT);
+		scroll.setPreferredSize(new Dimension(Math.max(420, list.getPreferredSize().width + 20), height));
+		pack();
+		setLocationRelativeTo(owner);
+	}
+
+	private void addLine(JPanel list, final Line line) {
+		JLabel name = new JLabel(line.name);
+		name.putClientProperty("html.disable", Boolean.TRUE); // a file's name is text, never markup
+		name.setFont(name.getFont().deriveFont(Font.BOLD));
+		addLeft(list, name);
+
+		// a text area, because the reason of a failure can be long
+		JTextArea message = new JTextArea(line.message);
+		message.setEditable(false);
+		message.setFocusable(false);
+		message.setOpaque(false);
+		message.setLineWrap(true);
+		message.setWrapStyleWord(true);
+		message.setFont(UIManager.getFont("Label.font"));
+		message.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
+		message.setSize(400, Short.MAX_VALUE); // so that the wrapped text knows its height
+		addLeft(list, message);
+
+		final JCheckBox check = new JCheckBox(resource.getString("quitSaveIt"), line.save);
+		// a screen reader reads the box alone, so its name says which network
+		check.getAccessibleContext().setAccessibleName(resource.getString("quitSaveIt") + ": " + line.name);
+		check.addActionListener(e -> {
+			line.save = check.isSelected();
+			updateQuitButton();
+		});
+		checks.add(check);
+		addLeft(list, check);
+	}
+
+	private static void addLeft(JPanel list, JComponent component) {
+		component.setAlignmentX(Component.LEFT_ALIGNMENT);
+		list.add(component);
+	}
+
+	/** The button says what it does. */
+	private void updateQuitButton() {
+		boolean any = false;
+		for (JCheckBox check : checks) {
+			any |= check.isSelected();
+		}
+		quit.setText(resource.getString(any ? "quitSaveAndQuit" : "quitWithoutSaving"));
+	}
+
+	/** Shows the question and waits. @return whether to quit, after saving the checked lines */
+	boolean ask() {
+		setVisible(true);
+		return quitting;
+	}
+}

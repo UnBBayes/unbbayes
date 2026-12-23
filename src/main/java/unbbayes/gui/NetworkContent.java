@@ -38,6 +38,9 @@ final class NetworkContent {
 	/** Name of a part (such as "node/Asia/table") to its value, which has a value-based equals. */
 	private final Map<String, Object> parts = new LinkedHashMap<String, Object>();
 
+	/** Largest difference that rounding makes when a reader scales a column. */
+	private static final double ROUNDING = 1e-4;
+
 	private NetworkContent() {
 	}
 
@@ -103,11 +106,14 @@ final class NetworkContent {
 			parts.put(key + "table", normal(((ContinuousNode) node).getCnNormalDistribution()));
 		} else if (node instanceof IRandomVariable
 				&& ((IRandomVariable) node).getProbabilityFunction() instanceof PotentialTable) {
-			addTable(parts, key + "table", (PotentialTable) ((IRandomVariable) node).getProbabilityFunction());
+			PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
+			// only probabilities come in columns that add up to 1; a utility's numbers do not
+			boolean probabilities = node.getType() == Node.PROBABILISTIC_NODE_TYPE;
+			addTable(parts, key + "table", table, probabilities ? node.getStatesSize() : 1);
 		}
 		Object counts = net.getProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + node.getName());
 		if (counts instanceof PotentialTable) {
-			addTable(parts, key + "counts", (PotentialTable) counts);
+			addTable(parts, key + "counts", (PotentialTable) counts, 1);
 		}
 	}
 
@@ -122,7 +128,8 @@ final class NetworkContent {
 		return ret;
 	}
 
-	private static void addTable(Map<String, Object> parts, String key, PotentialTable table) {
+	/** @param column how many numbers in a row add up to 1, or 1 if they do not have to */
+	private static void addTable(Map<String, Object> parts, String key, PotentialTable table, int column) {
 		List<String> variables = new ArrayList<String>();
 		for (int i = 0; i < table.getVariablesSize(); i++) {
 			variables.add(table.getVariableAt(i).getName());
@@ -131,7 +138,7 @@ final class NetworkContent {
 		for (int i = 0; i < values.length; i++) {
 			values[i] = table.getValue(i);
 		}
-		parts.put(key, Arrays.<Object>asList(variables, FloatBuffer.wrap(values)));
+		parts.put(key, new Table(variables, FloatBuffer.wrap(values), column));
 	}
 
 	private static List<Object> normal(CNNormalDistribution normal) {
@@ -166,6 +173,23 @@ final class NetworkContent {
 	}
 
 	/**
+	 * What to compare with after a save that lost something: this content, but with the lost parts as they were before, so
+	 * that they still count as changes until a file keeps them or the user takes them back.
+	 */
+	NetworkContent withPartsOf(NetworkContent before, Set<String> lost) {
+		NetworkContent ret = new NetworkContent();
+		ret.parts.putAll(parts);
+		for (String name : lost) {
+			if (before.parts.containsKey(name)) {
+				ret.parts.put(name, before.parts.get(name));
+			} else {
+				ret.parts.remove(name);
+			}
+		}
+		return ret;
+	}
+
+	/**
 	 * What a file did not keep of the user's changes. A file that is opened again can differ in parts the user never touched
 	 * (the NET reader makes a hierarchy, for example); those are not a loss.
 	 * @param before the network before the user's changes
@@ -174,7 +198,60 @@ final class NetworkContent {
 	Set<String> lost(NetworkContent before, NetworkContent reopened) {
 		Set<String> ret = differences(before);
 		ret.retainAll(differences(reopened));
+		for (java.util.Iterator<String> names = ret.iterator(); names.hasNext();) {
+			String name = names.next();
+			Object here = parts.get(name);
+			Object there = reopened.parts.get(name);
+			if (here instanceof Table && there instanceof Table && ((Table) here).sameButForScale((Table) there)) {
+				names.remove();
+			}
+		}
 		return ret;
+	}
+
+	/** The numbers of a table, with its variables in their order. */
+	private static final class Table {
+		private final List<String> variables;
+		private final FloatBuffer values;
+		private final int column;
+
+		Table(List<String> variables, FloatBuffer values, int column) {
+			this.variables = variables;
+			this.values = values;
+			this.column = column;
+		}
+
+		@Override
+		public boolean equals(Object other) {
+			return other instanceof Table && variables.equals(((Table) other).variables)
+					&& values.equals(((Table) other).values);
+		}
+
+		@Override
+		public int hashCode() {
+			return variables.hashCode();
+		}
+
+		/** Whether the numbers are the same but for the scale of a column: a reader makes each one add up to 1. */
+		boolean sameButForScale(Table other) {
+			if (!variables.equals(other.variables) || values.limit() != other.values.limit()) {
+				return false;
+			}
+			for (int i = 0; i < values.limit(); i++) {
+				if (!(Math.abs(scaled(i) - other.scaled(i)) <= ROUNDING)) { // written so that NaN is a difference
+					return false;
+				}
+			}
+			return true;
+		}
+
+		private double scaled(int i) {
+			double sum = 0;
+			for (int j = i - i % Math.max(1, column); column > 1 && j < Math.min(values.limit(), i - i % column + column); j++) {
+				sum += values.get(j);
+			}
+			return sum > 0 ? values.get(i) / sum : values.get(i);
+		}
 	}
 
 	@Override
