@@ -17,8 +17,9 @@ Number	Request ID	Summary
 4	2693		Compiling a large network into a junction tree is faster, with the same junction tree: matching nodes to cliques and dropping contained cliques look only at the cliques that hold the node.
 5	2694		The progress dialog of loading and saving data (more than 1,000 rows) closes as soon as the work ends, not at the next tick of its half-second timer.
 6	2684		Inference with the junction tree is faster: the two operations it repeats, summing a variable out of a table and multiplying two tables, use plain loops instead of a recursive call per cell. A test class of 56 MEBN examples takes 28 s instead of 33 s (median of three runs each). The results are the same, bit for bit.
-7	2905		Open and Save no longer start at the root of the disk. The desktop app starts them in the Documents folder, or in the home folder if there is none. The ZIP still starts them in the folder it was started from, unless that is the root. The last folder used in the session still wins.
+7	2905		Open and Save no longer start at the root of the disk. When UnBBayes is started from there, they start in the Documents folder, or in the home folder if there is none. Otherwise they still start in the folder UnBBayes was started from. The last folder used in the session still wins.
 8	2903		Start-up no longer looks up the name of the computer: Log4j did it for a property that UnBBayes does not use. On Linux, Java itself still looks it up once.
+9	2906		UnBBayes Assistant (alpha): the setup screen shows two of Google's rules when Google Gemini is chosen, before a key is saved. Gemini is no longer selected by itself when Ollama isn't running, and its name no longer says "free key".
 
 KNOWN LIMITS (also in 4.50.0; fixes are planned for 4.51.1)
 - 2923: after observations that can't all be true, every probability shows as 0 with no message. If one of them is then removed, the numbers look normal but are wrong. Reset beliefs and entering the evidence again gives the right ones.
