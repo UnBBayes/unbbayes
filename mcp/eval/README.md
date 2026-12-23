@@ -112,6 +112,9 @@ parallel; Ollama runs one model at a time.
   `r1/results.py` and `r1/judge-prompt.md` are the result lines and the judge (#2566): `validate_line` rejects a line that does not
   pin model id, provider, access date, client, server version, task, arm, seed and tier; `accuracy_table` is per tier and
   model, and `pool` refuses to mix tiers; the judge prompt is frozen by the SHA-256 recorded in `results.py`.
+  `r1/t2_generate.py` is task T2 (#2563): 100 natural-language questions on the n = 20 and 50 networks renamed into a
+  domain, each with a gold mapping, and `check_mapping`, which scores a mapping against it. `r1/t2-manifest.json`
+  is the question set.
 - `run_eval.py`: the harness (tasks, prompts, model back ends, a small MCP client, scoring).
 - `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning
   (the Learning plug-in), CPT fitting with a Dirichlet prior, SHD.

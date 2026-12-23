@@ -79,6 +79,17 @@ def item_from_manifest(out, query):
                 truth=query["truth"])
 
 
+def item_from_t2(out, question):
+    """The T2 item for a question of t2-questions.json (t2_generate.py writes the files into `out`): the model
+    is given the natural-language text; the engine arm is given the gold mapping."""
+    name = question["network"]
+    with open(os.path.join(out, name + ".spec.json")) as f:
+        spec = json.load(f)
+    return Item(id=question["id"], spec=spec, net=os.path.join(out, name + ".net"), bif=os.path.join(out, name + ".bif"),
+                query=question["gold"], states=question["states"], truth=question["truth"], gold=question["gold"],
+                text=question["text"])
+
+
 @dataclass
 class Reply:
     """What a ChatModel returns: text, tool calls [{id, name, arguments}], and the tokens it used."""

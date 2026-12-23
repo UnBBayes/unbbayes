@@ -11,6 +11,10 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.Properties;
+import java.util.TimeZone;
+import java.util.logging.LogManager;
 
 /**
  * Runs the programs of the API tutorials in ONE JVM (issue #2688), each in its own class loader, instead of a JVM per
@@ -26,10 +30,16 @@ import java.util.List;
  * Isolation: the class loader's parent is the platform loader, so every program loads its own copy of UnBBayes and of its
  * plug-ins (no static state is shared), and the programs run one after another. Programs that call {@code System.exit},
  * need a display or Java options, or run in the download's folder are not in the manifest: they keep their own JVM.
- * A program that does not finish in {@code API_TUTORIAL_TIMEOUT} seconds (default 600) is a failure, and the harness ends
- * the JVM after the last program (a program's threads may keep running).
+ * Between programs the system properties, the default locale and time zone and the java.util.logging handlers are put back, so
+ * what one program changes (derby.stream.error.file, user.dir, a locale) does not decide the next one's output. A program that
+ * does not finish in {@code API_TUTORIAL_TIMEOUT} seconds (default 600) is a failure, and the harness stops there: its thread
+ * could write into the next program's output, so the programs after it get no {@code shared.rc} and the script runs them in
+ * their own JVM. The JVM ends after the last program (a program's threads may keep running).
  */
 public class RunAll {
+	/** The result code of a program that did not finish in time (any other failure is 1). */
+	static final int TIMED_OUT = 124;
+
 	public static void main(String[] args) throws Exception {
 		long timeoutMs = Long.parseLong(System.getenv().getOrDefault("API_TUTORIAL_TIMEOUT", "600")) * 1000L;
 		PrintStream realOut = System.out, realErr = System.err;
@@ -42,6 +52,11 @@ public class RunAll {
 			String main = fields[1];
 			String[] programArgs = fields.length > 2 && !fields[2].trim().isEmpty() ? fields[2].trim().split("\\s+") : new String[0];
 			int rc = 1;
+			// what a program may change in the JVM, put back after it (#2688): system properties (derby.stream.error.file,
+			// user.dir, ...), the default locale and time zone, and the java.util.logging handlers
+			Properties properties = (Properties) System.getProperties().clone();
+			Locale locale = Locale.getDefault();
+			TimeZone zone = TimeZone.getDefault();
 			try (PrintStream out = new PrintStream(new FileOutputStream(new File(dir, "actual.txt")), false, "UTF-8");
 					PrintStream err = new PrintStream(new FileOutputStream(new File(dir, "java.err")), false, "UTF-8")) {
 				System.setOut(out);
@@ -51,8 +66,17 @@ public class RunAll {
 			} finally {
 				System.setOut(realOut);
 				System.setErr(realErr);
+				System.setProperties(properties);
+				Locale.setDefault(locale);
+				TimeZone.setDefault(zone);
+				LogManager.getLogManager().reset();
 			}
 			Files.write(new File(dir, "shared.rc").toPath(), Integer.toString(rc).getBytes(StandardCharsets.UTF_8));
+			if (rc == TIMED_OUT) {
+				// the program's thread is still running and could write into the next program's output: stop here;
+				// the programs after it have no shared.rc, and run-api-tutorials.sh runs each in its own JVM
+				System.exit(0);
+			}
 		}
 		System.exit(0);
 	}
@@ -76,7 +100,7 @@ public class RunAll {
 			if (thread.isAlive()) {
 				err.println("timed out after " + timeoutMs / 1000 + " s: " + main);
 				thread.interrupt();
-				return 1;
+				return TIMED_OUT;
 			}
 		} catch (Throwable t) {
 			failure[0] = t;
