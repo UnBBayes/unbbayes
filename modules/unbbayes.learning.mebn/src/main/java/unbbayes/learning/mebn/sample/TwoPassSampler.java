@@ -335,30 +335,49 @@ public final class TwoPassSampler {
 			Map<String, String> drawn) throws Exception {
 		Names names = new Names(population);
 		List<Population.Relation> relations = new ArrayList<Population.Relation>(population.getRelations());
-		Map<String, String> firstByVariable = new HashMap<String, String>();
 		for (Node n : first.getNetwork().getNodes()) {
 			GroundWorld.Variable v = first.variable(n.getName());
-			if (v == null || !plan.getFirstPass().contains(v.getResident())) {
+			if (v == null || !plan.getDrawnFirst().contains(v.getResident())) {
 				continue;
 			}
 			List<String> args = names.canonical(v.getArgs());
-			String state = drawn.get(n.getName());
-			firstByVariable.put(key(v.getResident(), args), state);
-			if (plan.getDrawnFirst().contains(v.getResident())) {
-				relations.add(new Population.Relation(v.getResident(), args, state)); // decides the contexts that read it
-			}
+			relations.add(new Population.Relation(v.getResident(), args, drawn.get(n.getName()))); // decides the contexts that read it
 		}
 		Population withDraws = new Population(population.getEntities(), relations);
 		GroundWorld second = Grounder.groundWorld(load.call(), withDraws);
-		Map<String, String> kept = Grounder.givenStates(second, withDraws);
+		return new Second(second, kept(second, population, plan, first, drawn));
+	}
+
+	/**
+	 * The states the second pass's nodes keep: the population's given relations, and every first-pass draw (the context-read variables, given
+	 * as relations in the second pass, and their ancestors). The second pass's network depends on the draws of the context-read variables only,
+	 * so one grounding serves every first-pass draw that agrees on them: this gives the kept states of any such draw (#2786).
+	 *
+	 * @param second     a second pass's grounded world
+	 * @param population the population
+	 * @param plan       the plan
+	 * @param first      the first pass's grounded world
+	 * @param drawn      a world of the first pass's network, agreeing with the one {@code second} was grounded for on the context-read variables
+	 * @return node name of {@code second} to the state it keeps
+	 */
+	static Map<String, String> kept(GroundWorld second, Population population, Plan plan, GroundWorld first, Map<String, String> drawn) {
+		Names names = new Names(population);
+		Map<String, String> firstByVariable = new HashMap<String, String>();
+		for (Node n : first.getNetwork().getNodes()) {
+			GroundWorld.Variable v = first.variable(n.getName());
+			if (v != null && plan.getFirstPass().contains(v.getResident())) {
+				firstByVariable.put(key(v.getResident(), names.canonical(v.getArgs())), drawn.get(n.getName()));
+			}
+		}
+		Map<String, String> kept = Grounder.givenStates(second, population);
 		for (Node n : second.getNetwork().getNodes()) {
 			GroundWorld.Variable v = second.variable(n.getName());
 			String state = v == null ? null : firstByVariable.get(key(v.getResident(), names.canonical(v.getArgs())));
 			if (state != null) {
-				kept.put(n.getName(), state); // an ancestor drawn in the first pass keeps its draw
+				kept.put(n.getName(), state); // a first-pass draw keeps its state
 			}
 		}
-		return new Second(second, kept);
+		return kept;
 	}
 
 	private static String key(String resident, List<String> args) {
