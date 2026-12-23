@@ -22,6 +22,10 @@ import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Answer;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.ErrorCode;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Finding;
@@ -117,8 +121,11 @@ public class ContradictingFindingsTest {
 		String what = Arrays.toString(counts) + " reports, " + order;
 		Answer a = ask(prior, counts, order);
 		assertEquals(what, Arrays.asList(STATES), a.getStates());
-		assertArrayEquals(what + ": " + Arrays.toString(a.getMarginals()), closedForm(prior, counts), a.getMarginals(), 1e-6);
-		assertEquals(what, precision, a.getPrecision());
+		assertArrayEquals(what + ": " + Arrays.toString(a.getMarginals()), closedForm(prior, counts), a.getMarginals(),
+				"float64".equals(a.getPrecision()) ? 1e-6 : 1.1e-5); // floats this close to the pass are the answer
+		if (precision != null) {
+			assertEquals(what, precision, a.getPrecision());
+		}
 	}
 
 	/** Three states that the findings leave equally likely, and two (the third is ruled out by its prior) that they leave at 3 and 97 %. */
@@ -135,21 +142,21 @@ public class ContradictingFindingsTest {
 		}
 	}
 
-	/** Below the safe weight the floats lose a state and still add up to 1: [0, 0.5, 0.5] at 15 of each kind. */
+	/** The floats lose a state and still add up to 1: [0, 0.5, 0.5] at 15 of each kind, in blocks. */
 	@Test
 	public void aStateTheFloatsLoseIsNotLost() throws Exception {
-		for (int n : new int[] { 15, 35, 40 }) {
+		check(new double[] { 1 / 3.0, 1 / 3.0, 1 / 3.0 }, new int[] { 15, 15, 15 }, Order.BLOCKS, "float64");
+		for (int n : new int[] { 15, 35, 50 }) {
 			for (Order order : Order.values()) {
-				checkBoth(n, order, "float64");
+				checkBoth(n, order, null); // in some orders the floats are right, and either answer will do
 			}
 		}
 	}
 
-	/** Past about 155 of each kind the ratio between two states leaves the range of doubles too. {@link LogPosteriorTest} goes to 400. */
+	/** Past about 155 of each kind the ratio between two states leaves the range of doubles too. {@link LogPosteriorTest} has more cases. */
 	@Test
 	public void aStateRescaledDoublesWouldLoseIsNotLost() throws Exception {
-		checkBoth(170, Order.BLOCKS, "float64");
-		checkBoth(170, Order.REVERSED, "float64");
+		check(new double[] { 1 / 3.0, 1 / 3.0, 1 / 3.0 }, new int[] { 400, 400, 400 }, Order.BLOCKS, "float64");
 	}
 
 	/** Findings that all agree are not improbable, but the other states leave the range of floats: 100 give NaN there (#2926). */
@@ -165,12 +172,12 @@ public class ContradictingFindingsTest {
 	}
 
 	/**
-	 * The rule itself on the chain of #2916: two hidden states that stay the same with probability 0.9, and one noisy reading a step, as
-	 * a likelihood whose larger value is 1. From 240 readings the junction tree's float total ({@code getN()}) is far too large, 7e-20
-	 * instead of 1e-62 at 400, so a rule that reads it trusts floats it should not.
+	 * The pass on the chain of #2916: two hidden states that stay the same with probability 0.9, and one noisy reading a step, as a
+	 * likelihood whose larger value is 1. At 400 readings the findings' probability is 1e-62, and the junction tree's float total says
+	 * 7e-20. The network is built directly, since an SSBN of this depth takes minutes.
 	 */
 	@Test
-	public void aLongChainOfReadingsIsBelowTheSafeWeight() throws Exception {
+	public void aLongChainOfReadingsIsAnswered() throws Exception {
 		for (int steps : new int[] { 120, 180, 240, 300, 400 }) {
 			ProbabilisticNetwork net = new ProbabilisticNetwork("chain");
 			Random random = new Random(3);
@@ -202,7 +209,6 @@ public class ContradictingFindingsTest {
 			LogPosterior exact = LogPosterior.of(net, a);
 			assertEquals(steps + " readings, the second pass's total", log10, exact.logWeight / Math.log(10), 1e-4);
 			assertEquals(steps + " readings, the last state", f0, exact.posterior[0], 1e-6);
-			assertEquals(steps + " readings, probability 1e" + log10 + ": are the floats trusted?", log10 >= -30, HeadlessMebn.floatsAreSafe(net));
 		}
 	}
 
@@ -224,6 +230,25 @@ public class ContradictingFindingsTest {
 		return n;
 	}
 
+	/** Likelihood and soft findings, which a program can put on the model, are checked by the pass too, and are still answered. */
+	@Test
+	public void likelihoodAndSoftFindingsAreAnswered() throws Exception {
+		for (boolean likelihood : new boolean[] { true, false }) {
+			Model m = HeadlessMebn.load(new File(VEHICLES, "VehicleIdentification.ubf"), new File(VEHICLES, "VehicleIdentification.plm"));
+			ResidentNode type = m.getMebn().getDomainResidentNode("ObjectType");
+			type.setTableFunction("[ NonVehicle = 0.1, Tracked = 0.8, Wheeled = 0.1 ]");
+			ObjectEntityInstance obj = m.getMebn().getObjectEntityContainer().getEntityInstanceByName("Obj1");
+			type.addRandomVariableFinding(new RandomVariableFinding(type, new ObjectEntityInstance[] { obj },
+					new SoftEvidenceEntity("evidence", new ArrayList<Float>(Arrays.asList(0.9f, 0.05f, 0.05f)), likelihood), m.getMebn()));
+			Answer a = HeadlessMebn.query(m, Collections.<Finding>emptyList(), Collections.singletonList(new Question("ObjectType", "Obj1")),
+					new Options()).getAnswers().get(0);
+			// a likelihood multiplies the prior; soft evidence is the posterior itself
+			double[] expected = likelihood ? new double[] { 0.09 / 0.135, 0.04 / 0.135, 0.005 / 0.135 } : new double[] { 0.9, 0.05, 0.05 };
+			assertArrayEquals("likelihood " + likelihood + ": " + Arrays.toString(a.getMarginals()), expected, a.getMarginals(), 1e-6);
+			assertEquals("float32", a.getPrecision());
+		}
+	}
+
 	/** When the second pass cannot run, floats that look normal are not returned: 0.5, 0.5 and 0 add up to 1 and are wrong. */
 	@Test
 	public void normalLookingFloatsAreNotReturnedWhenTheSecondPassCannotRun() throws Exception {
@@ -241,7 +266,7 @@ public class ContradictingFindingsTest {
 			fail("an answer that the floats cannot give safely was returned");
 		} catch (HeadlessMebnException e) {
 			assertEquals(e.getMessage(), ErrorCode.EVIDENCE_UNDERFLOW, e.getCode());
-			assertTrue(e.getMessage(), e.getMessage().startsWith("The findings are too improbable to compute ObjectType(Obj1) safely"));
+			assertTrue(e.getMessage(), e.getMessage().startsWith("No safe answer for ObjectType(Obj1): "));
 		} finally {
 			HeadlessMebn.exactPass = pass;
 		}

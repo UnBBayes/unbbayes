@@ -73,12 +73,13 @@ caps the cells of the largest clique and sets a time limit; every failure has an
 probability zero). Findings that the model rules out, alone or together, leave a question with no posterior: the call
 fails with `IMPOSSIBLE_EVIDENCE`, naming the question and the SSBN's findings, where MEBN 1.22.0 answered with all zeros
 (#2731). The zero is checked in double precision, so evidence that is only very improbable is not reported as impossible:
-when the junction tree's floats underflow, or the findings together are less probable than 1e-30, the question is answered
-from that double-precision pass instead (#2792, #2926; the
-answer's own `precision`, `getPrecision()` and in the JSON, is then `float64`, otherwise `float32`), and if
-the pass cannot run (soft evidence, a clique too large for one array) the call fails with `EVIDENCE_UNDERFLOW`. The limit is
-there because many findings that contradict each other can push a state out of the range of floats for good, and what is left
-still adds up to 1: MEBN 1.23.0 returned such answers. The pass works in logarithms, so no state is lost in it. A marginal
+every question with findings is checked that way, and when the junction tree's floats are more than 1e-5 away the answer is
+the double-precision one (#2792, #2926; the
+answer's own `precision`, `getPrecision()` and in the JSON, is then `float64`, otherwise `float32`). If
+the check cannot run (a clique too large for one array, out of memory) the call fails with `EVIDENCE_UNDERFLOW`. The check is
+needed because many findings that contradict each other can push a state out of the range of floats for good, and what is left
+still adds up to 1: MEBN 1.23.0 returned such answers. The check works in logarithms, so no state is lost in it. The MEBN
+window has no such check yet (#2923). A marginal
 that sums to zero is never returned. In an answer the floats do give, a state can still read 0 when its probability is
 only below the range of floats (about 1e-45); `Options.doublePosterior(true)` gives those values in double precision.
 SSBNs grow fast: the StarTrek example's situation 1 gives 33 nodes and a largest clique of 140,625 cells for most

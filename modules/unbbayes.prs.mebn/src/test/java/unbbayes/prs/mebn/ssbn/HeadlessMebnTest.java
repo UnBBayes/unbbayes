@@ -417,9 +417,9 @@ public class HeadlessMebnTest {
 	}
 
 	/**
-	 * When the double-precision check cannot run, a question the floats cannot answer fails with EVIDENCE_UNDERFLOW (#2792):
-	 * a marginal that sums to zero is never returned. The check is made to fail here; in use it fails on soft evidence, a clique
-	 * too large for one array, or lack of memory.
+	 * When the double-precision check cannot run, a question with findings fails with EVIDENCE_UNDERFLOW (#2792), also when the
+	 * floats look normal, since they can be wrong without a sign (#2926). The check is made to fail here; in use it fails on a
+	 * clique too large for one array, or lack of memory.
 	 */
 	@Test
 	public void aFailedDoubleCheckIsEvidenceUnderflow() throws Exception {
@@ -430,9 +430,10 @@ public class HeadlessMebnTest {
 				throw new IllegalStateException("stubbed failure");
 			};
 			expect(ErrorCode.EVIDENCE_UNDERFLOW, "could not run: stubbed failure", sixty, none(), new Question("ObjectType", "Obj1"));
-			// a question that the floats answer does not need the check
-			check(ask(vehicles, none(), new Question("ObjectType", "Obj1")).getAnswers().get(0), "ObjectType__Obj1", TYPES,
-					ask(vehicles, none(), new Question("ObjectType", "Obj1")).getAnswers().get(0).getMarginals());
+			expect(ErrorCode.EVIDENCE_UNDERFLOW, "could not run: stubbed failure", vehicles, none(), new Question("ObjectType", "Obj1"));
+			// a question without findings does not need the check
+			Model noFindings = HeadlessMebn.load(new File(VEHICLES, "VehicleIdentification.ubf"));
+			assertEquals("float32", ask(noFindings, none(), new Question("ObjectType", "Obj1")).getAnswers().get(0).getPrecision());
 		} finally {
 			HeadlessMebn.exactPass = pass;
 		}

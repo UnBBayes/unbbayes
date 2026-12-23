@@ -193,8 +193,8 @@ public final class HeadlessMebn {
 
 		/**
 		 * @return the precision of {@link #getMarginals()}: {@code float32}, the junction tree's, for nearly every answer, or
-		 *         {@code float64} when the findings were too improbable for floats and the answer comes from the double-precision
-		 *         pass (#2792)
+		 *         {@code float64} when the floats were more than 1e-5 away from the double-precision pass, or gave no posterior,
+		 *         and the answer is that pass's (#2792, #2926)
 		 */
 		public String getPrecision() {
 			return precision;
@@ -494,15 +494,15 @@ public final class HeadlessMebn {
 		/**
 		 * the findings of a question's SSBN have probability zero under the model: the model rules out the values they give,
 		 * alone or together, so no posterior exists. The message names the question and the SSBN's findings (#2731). Checked
-		 * in double precision with rescaled messages, so a probability that is only too small for floats, or for doubles, is not
+		 * in double precision, in logarithms, so a probability that is only too small for floats, or for doubles, is not
 		 * reported as zero.
 		 */
 		IMPOSSIBLE_EVIDENCE,
 		/**
-		 * the findings are too improbable for the junction tree's floats to answer a question safely (their probability is below
-		 * 1e-30, even if the marginals look normal, or the marginals sum to zero or are not numbers), and the double-precision check
-		 * that would answer it, or show the evidence impossible, could not run (soft evidence, a clique too large for one array, out
-		 * of memory). The evidence is too improbable, or impossible: which one is not known (#2792, #2926). When the check runs, the question is answered from it instead, or fails with {@link #IMPOSSIBLE_EVIDENCE}.
+		 * the question has findings, or its marginals sum to zero or are not numbers, and the double-precision check of the junction
+		 * tree's floats could not run (a clique too large for one array, out of memory). Without it the floats can be wrong with no sign
+		 * of it, so there is no answer; whether the findings are only improbable or impossible is not known (#2792, #2926). When the
+		 * check runs, the question is answered, or fails with {@link #IMPOSSIBLE_EVIDENCE}.
 		 */
 		EVIDENCE_UNDERFLOW
 	}
@@ -976,40 +976,52 @@ public final class HeadlessMebn {
 	}
 
 	/**
-	 * The double-precision pass of a question whose float marginals give no posterior; a field so that a test can make it fail.
+	 * The double-precision pass that checks a question's float marginals; a field so that a test can make it fail.
 	 * For tests only: production code never assigns it (the module runs no tests in parallel in one JVM).
 	 */
 	static java.util.function.BiFunction<ProbabilisticNetwork, ProbabilisticNode, double[]> exactPass = (net, node) -> LogPosterior.of(net, node).posterior;
 
 	/**
-	 * The smallest probability of the findings at which the junction tree's floats are trusted (#2926). A state's share of any clique, at
-	 * any step of the propagation, is at least its posterior times this probability: with 1e-30, a state with a posterior of 1e-7 or more
-	 * stays above 1e-37, inside the range of floats (1.2e-38). Below it a state can drop to zero on the way and never come back, and
-	 * the others still add up to 1, so the marginals themselves cannot show it.
+	 * How far a float marginal may be from the double-precision pass before the pass gives the answer (#2926). The ordinary rounding of
+	 * the junction tree's floats stays well below it.
 	 */
-	static final double SAFE_EVIDENCE_WEIGHT = 1e-30;
+	static final double FLOAT_TOLERANCE = 1e-5;
 
-	/** @return whether the findings are probable enough ({@link #SAFE_EVIDENCE_WEIGHT}) for the floats of this propagated network */
-	static boolean floatsAreSafe(ProbabilisticNetwork net) {
-		// TODO #2916: read the logarithm of the total that Core will keep; getN() is a float product that can come out far too large
-		return net.getJunctionTree() == null || net.getJunctionTree().getN() >= SAFE_EVIDENCE_WEIGHT;
+	/** @return whether a node of the propagated network has a finding; the core makes likelihood evidence a finding on a virtual node */
+	private static boolean hasFindings(ProbabilisticNetwork net) {
+		for (Node n : net.getNodes()) {
+			if (n instanceof ProbabilisticNode && ((ProbabilisticNode) n).hasEvidence()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** @return whether a marginal is more than {@link #FLOAT_TOLERANCE} from the pass's, or not a number */
+	private static boolean differs(double[] marginals, double[] exact) {
+		for (int i = 0; i < marginals.length; i++) {
+			if (!(Math.abs(marginals[i] - exact[i]) <= FLOAT_TOLERANCE)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
-	 * A question that the junction tree's floats cannot be trusted with: its marginals sum to zero or are not numbers (#2731, #2792), or
-	 * they look normal but the findings are less probable than {@link #SAFE_EVIDENCE_WEIGHT} (#2926). The double-precision pass
-	 * decides:
+	 * The double-precision posterior of a question whose float marginals need a check: every question of a network with findings
+	 * (#2926), because many findings that contradict each other can push a state out of the range of floats for good, and what is left
+	 * still adds up to 1; and any marginals that sum to zero or are not numbers (#2731, #2792).
 	 * <ul>
-	 * <li>it finds a posterior: the evidence is only very improbable, and the question is answered from that pass (#2792);</li>
-	 * <li>the evidence has probability exactly zero: the call fails with {@link ErrorCode#IMPOSSIBLE_EVIDENCE}, naming the question
-	 * and the findings of its SSBN;</li>
-	 * <li>the pass cannot run: the call fails with {@link ErrorCode#EVIDENCE_UNDERFLOW}. The floats' marginals are never returned
-	 * then, even if they add up to 1.</li>
+	 * <li>The findings are possible: this is the posterior, and the caller answers with it where the floats differ from it.</li>
+	 * <li>The findings have probability exactly zero: the call fails with {@link ErrorCode#IMPOSSIBLE_EVIDENCE}, naming the question
+	 * and the findings of its SSBN.</li>
+	 * <li>The pass cannot run: the call fails with {@link ErrorCode#EVIDENCE_UNDERFLOW}. The floats are not returned unchecked, even if
+	 * they look normal.</li>
 	 * </ul>
 	 *
-	 * @return the marginals to answer with
+	 * @return the posterior, in the node's state order
 	 */
-	private static double[] answerOrRefuse(SSBN ssbn, ProbabilisticNetwork net, ProbabilisticNode node, Question q)
+	private static double[] exactOrRefuse(SSBN ssbn, ProbabilisticNetwork net, ProbabilisticNode node, Question q)
 			throws HeadlessMebnException {
 		String name = q.node + "(" + String.join(",", q.arguments) + ")";
 		double[] exact;
@@ -1029,7 +1041,7 @@ public final class HeadlessMebn {
 			}
 		}
 		if (numbers && sum > 0) {
-			return exact; // the evidence is possible: the float zeros were underflow (#2792)
+			return exact;
 		}
 		if (exact != null && !numbers && !allNaN(exact)) {
 			throw underflow(name, "the double-precision pass gave " + java.util.Arrays.toString(exact), null);
@@ -1056,9 +1068,9 @@ public final class HeadlessMebn {
 	}
 
 	private static HeadlessMebnException underflow(String question, String why, Throwable cause) {
-		return new HeadlessMebnException(ErrorCode.EVIDENCE_UNDERFLOW, "The findings are too improbable to compute " + question
-				+ " safely: their probability is too small for the junction tree's floats, or zero. The double-precision check that would "
-				+ "tell which could not run: " + why, cause);
+		return new HeadlessMebnException(ErrorCode.EVIDENCE_UNDERFLOW, "No safe answer for " + question + ": with findings, the junction "
+				+ "tree's floats can be wrong without a sign, so they are checked in double precision, and that check could not run: "
+				+ why, cause);
 	}
 
 	/** The early cell cap of {@link #newGenerator(boolean, long)}: thrown inside the engine, read back as {@link ErrorCode#CELL_CAP_EXCEEDED}. */
@@ -1118,6 +1130,7 @@ public final class HeadlessMebn {
 			throw new HeadlessMebnException(ErrorCode.CELL_CAP_EXCEEDED, "The largest clique has " + largestCells + " cells ("
 					+ largest + " variables), more than the cap of " + opt.maxCells);
 		}
+		boolean findings = hasFindings(net);
 		List<Answer> answers = new ArrayList<Answer>();
 		for (Question q : questions) {
 			StringBuilder name = new StringBuilder(q.node).append("__");
@@ -1139,8 +1152,9 @@ public final class HeadlessMebn {
 				sum += marginals[i];
 			}
 			String precision = PRECISION;
-			if (!(sum > 0) || !floatsAreSafe(net)) {
-				marginals = answerOrRefuse(ssbn, net, node, q);
+			double[] exact = findings || !(sum > 0) ? exactOrRefuse(ssbn, net, node, q) : null;
+			if (exact != null && differs(marginals, exact)) {
+				marginals = exact;
 				precision = PRECISION_DOUBLE;
 			}
 			double[] doubleMarginals = null;
