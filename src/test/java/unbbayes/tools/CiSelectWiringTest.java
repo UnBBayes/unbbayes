@@ -89,7 +89,10 @@ public class CiSelectWiringTest {
 		String yml = build();
 		assertTrue(yml.contains("\n  schedule:\n    - cron:"));
 		String head = yml.substring(yml.indexOf("\n  compat:\n"), yml.indexOf("\n  headless:\n"));
-		assertTrue(head.contains("if: github.event_name == 'push' && github.ref == 'refs/heads/main'"));
+		// compat also runs for release pushes since #2612 (the fast path), but its pick runs only for a push to main
+		assertTrue(head.contains("if: >-\n      github.event_name == 'push' &&"));
+		String pick = head.substring(head.indexOf("- name: Pick the compatibility jobs the pushed range needs"));
+		assertTrue(pick.startsWith("- name: Pick the compatibility jobs the pushed range needs\n        id: compat\n        if: github.ref == 'refs/heads/main'\n"));
 		for (String job : new String[] { "newer-java", "launchers", "learning-macos" }) {
 			String text = yml.substring(yml.indexOf("\n  " + job + ":\n"));
 			text = text.substring(0, text.indexOf("\n    steps:") > 0 ? text.indexOf("\n    steps:") : text.length());

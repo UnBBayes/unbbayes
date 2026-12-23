@@ -86,7 +86,9 @@ public class CiDraftGatingTest {
 				// main the queue already built), which says nothing about drafts
 				assertEquals("build has one condition", 1, head.split("\n    if:", -1).length - 1);
 				assertTrue("and it is the merge-queue one", head.contains("\n    if: ${{ !cancelled() && needs.compat.outputs.build != 'skip' }}\n"));
-				assertTrue("only the tests of build wait for a ready PR", job[1].contains("- name: Test\n        if: " + HEAVY_GUARD));
+				// a release push that reuses a green Build skips them too (#2612); the draft guard is unchanged
+				assertTrue("only the tests of build wait for a ready PR", job[1].contains("- name: Test\n        if: (" + HEAVY_GUARD
+						+ ") && needs.compat.outputs.release_reuse == ''"));
 			} else {
 				assertTrue(name + " must skip on a draft: " + HEAVY_GUARD, text.contains(HEAVY_GUARD));
 				guarded++;
