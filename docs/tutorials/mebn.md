@@ -42,6 +42,9 @@ MEBN Gibbs needs two more plug-ins, which you install the same way: the Gibbs sa
 is not in the **SSBN Algorithm** list, and UnBBayes shows a notice at start-up that names the missing plug-in:
 unzip its ZIP too and start UnBBayes again.
 
+![The notice at start-up: Gibbs sampling cannot be used, because it needs the Monte Carlo sampling plug-in](../assets/tutorials/mebn/light/missing-plugin.png#only-light)
+![The notice at start-up: Gibbs sampling cannot be used, because it needs the Monte Carlo sampling plug-in](../assets/tutorials/mebn/dark/missing-plugin.png#only-dark)
+
 You can also unzip plug-ins into **`~/.unbbayes/plugins`**, a folder of your own in your home folder, which UnBBayes
 creates the first time it starts. Plug-ins there stay when you replace the installation. Put each plug-in in only one
 of the two folders: a second copy is refused.
