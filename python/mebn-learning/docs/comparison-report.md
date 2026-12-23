@@ -47,6 +47,7 @@ E1 writes the run folder; the report only reads it.
 | `data/` | the sampled tables in the loader's format ([#1715](https://github.com/UnBBayes/unbbayes/issues/1715)) | E1, from the sampler ([#1911](https://github.com/UnBBayes/unbbayes/issues/1911)) |
 | `data/conditionals.jsonl` | per sampled ground node and world: the original's conditional distribution that the sampler drew its value from | the sampler |
 | `learned/theory.json`, `learned/learned.ubf`, `learned/export-report.json` | the learner's theory, its export, and the export's fidelity per family | E1 (`learn`, `export`) |
+| `learned/data/` | the data folder `learn` read (`schema.json` and one CSV per type, after the import of `data/`): part (b) computes the learned rows on it | E1 (`import`) |
 | `mapping.json` | how the learned names map to the original's (below) | E1 |
 | `original/theory.json` (optional) | the original as a theory in the learner's language, when it is one (a generated planted theory): structure is then compared exactly | E1 or the test |
 | `queries.json` | the questions of part (c) (below) | E1 |
@@ -60,13 +61,19 @@ come from the learner's loading of those tables, so E1, which holds both sides, 
 ```json
 {
   "entity_types": {"T_Vehicle": "Vehicle"},
-  "attributes": {"Vehicle.ObjectType": {"resident": "ObjectType", "states": {"0": "NonVehicle", "1": "Tracked", "2": "Wheeled"}}},
-  "relations": {"f0": {"resident": "Location", "from": "Vehicle", "to": "Region"}}
+  "attributes": {"Vehicle.ObjectType": {"resident": "ObjectType", "states": {"0": "NonVehicle", "1": "Tracked", "2": "Wheeled"},
+                                        "original_states": ["NonVehicle", "Tracked", "Wheeled"]}},
+  "relations": {"f0": {"resident": "Location", "from": "Vehicle", "to": "Region"}},
+  "entities": {"Obj1": ["T_Vehicle", 0]}
 }
 ```
 
 - **Relations:** a learned path step (`f0>` forwards, `<f0` backwards) maps to a relation of the original through
   `relations`.
+- **States:** `states` maps each learned state index to the original's state name, and `original_states` is the
+  original resident's own order, the order of `p` in `conditionals.jsonl` and of the marginals of part (c).
+- **Entities:** `entities` maps each entity, in the population's spelling, to its learned type and row in
+  `learned/data/`, so part (b) finds the learned row of each ground node.
 - **What has no counterpart:** a resident with no counterpart is listed in `report.json` under `unmapped`, never
   dropped. This covers the exporter's helper nodes, such as `A11_v1`, `A5_any0` and the hub counts, which its report
   marks "added by the exporter, deterministic, not learned".
