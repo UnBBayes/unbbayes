@@ -4,6 +4,7 @@ import java.lang.reflect.InvocationTargetException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -11,6 +12,7 @@ import javax.swing.SwingUtilities;
 import unbbayes.controller.INetworkMediator;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
@@ -214,6 +216,21 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 	}
 
 	/**
+	 * The probability of the evidence as a percentage. One that is too small for a float is written from its logarithm,
+	 * such as 1.29E-60%, however small it is (#2916).
+	 * @param probability the probability as a float
+	 * @param log its natural logarithm, see {@link unbbayes.prs.bn.IJunctionTree#getLogN()}
+	 */
+	static String percentText(float probability, double log) {
+		if (!(probability < Float.MIN_NORMAL) || Double.isNaN(log) || Double.isInfinite(log)) {
+			return (probability * 100.0) + "%";
+		}
+		double log10 = log / Math.log(10) + 2;	// + 2: a percentage
+		long exponent = (long) Math.floor(log10);
+		return String.format(Locale.ROOT, "%.2fE%d%%", Math.pow(10, log10 - exponent), exponent);
+	}
+
+	/**
 	 * Sets the status label of the mediator's window to the probability of evidence
 	 * (see {@link unbbayes.prs.bn.SingleEntityNetwork#PET()}).
 	 * Failures are only logged, as before.
@@ -223,9 +240,9 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 			NetworkWindow screen = getScreen(algorithm);
 			if (screen != null && algorithm instanceof JunctionTreeAlgorithm) {
 				// if we have access to the controller, update status label
-				float totalEstimateProb = ((JunctionTreeAlgorithm) algorithm).getNet().PET();
+				SingleEntityNetwork net = ((JunctionTreeAlgorithm) algorithm).getNet();
 				screen.setStatus(JunctionTreeAlgorithm.getResource().getString("statusEvidenceProbabilistic")
-						+ (totalEstimateProb * 100.0) + "%");
+						+ percentText(net.PET(), net.getJunctionTree().getLogN()));
 			}
 		} catch (Exception e) {
 			Debug.println(getClass(), "Failed to update status label.", e);

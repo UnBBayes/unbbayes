@@ -124,6 +124,36 @@ class SignedInSocketsTest {
 		checked.shutdown();
 	}
 
+	/** One session that cannot be read does not keep the check from the others. */
+	@Test
+	void aSessionThatCannotBeReadDoesNotStopTheCheck() throws Exception {
+		boolean[] damaged = new boolean[1];
+		SignedInSockets checked = new SignedInSockets((String id) -> {
+			if (damaged[0] && id.startsWith("bad")) {
+				throw new IllegalStateException("cannot read it");
+			}
+			return live.contains(id);
+		});
+		live.add("s1");
+		WebSocketSession one = socket("s1");
+		checked.add(one);
+		// many, since they are looked at in no set order
+		WebSocketSession[] bad = new WebSocketSession[20];
+		for (int i = 0; i < bad.length; i++) {
+			live.add("bad" + i);
+			bad[i] = socket("bad" + i);
+			checked.add(bad[i]);
+		}
+		damaged[0] = true;
+		live.clear();
+		checked.closeExpired();
+		assertClosed(one);
+		for (WebSocketSession socket : bad) {
+			assertFalse(SignedInSockets.ended(socket));
+		}
+		checked.shutdown();
+	}
+
 	@Test
 	void socketsNobodySignedInForAreLeftAlone() throws Exception {
 		WebSocketSession anonymous = socket(null);

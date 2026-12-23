@@ -61,6 +61,21 @@ class SignInStartFilter extends OncePerRequestFilter {
 		return request.getServletPath().startsWith(LINK);
 	}
 
+	/**
+	 * Refuses a start. The editor's sign-in button is a form, so its answer replaces the page: a browser is sent back to
+	 * the page it was on, which says why, and any other client gets the plain status. Nothing changes here, so it is
+	 * safe for a request that failed the CSRF check.
+	 */
+	static void refuse(HttpServletRequest request, HttpServletResponse response, String baseUrl, String outcome,
+			int status) throws IOException {
+		String accept = request.getHeader(HttpHeaders.ACCEPT);
+		if (accept != null && accept.contains("text/html")) {
+			response.sendRedirect(ReturnPath.parse(request.getParameter(RETURN_TO)).url(baseUrl, outcome, null));
+		} else {
+			response.sendError(status);
+		}
+	}
+
 	/** The provider's id in a start's path, or null for any other path. */
 	static String provider(HttpServletRequest request) {
 		String path = request.getServletPath();
@@ -100,7 +115,7 @@ class SignInStartFilter extends OncePerRequestFilter {
 				ClientAddress.of(request.getRemoteAddr(), request.getHeader("X-Forwarded-For"), trustProxy));
 		if (wait > 0) {
 			response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf((wait + 999) / 1000));
-			response.sendError(429);
+			refuse(request, response, baseUrl, SignInOutcome.BUSY, 429);
 			return;
 		}
 		ReturnPath back = ReturnPath.parse(request.getParameter(RETURN_TO));
@@ -108,6 +123,11 @@ class SignInStartFilter extends OncePerRequestFilter {
 		if (isLink(request) && signedIn == null) {
 			// signed out in another tab: back to the page, which says so
 			response.sendRedirect(back.url(baseUrl, SignInOutcome.LINK_FAILED, provider(request)));
+			return;
+		}
+		if (isLink(request) && !SignedInSession.isRecent(request, Instant.now())) {
+			// a stolen session must not be able to add a way in of its own, which would outlive every sign-out
+			response.sendRedirect(back.url(baseUrl, SignInOutcome.SIGN_IN_AGAIN, provider(request)));
 			return;
 		}
 		HttpSession session = request.getSession(true);

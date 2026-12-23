@@ -89,7 +89,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     `POST /auth/login/<provider>` starts a sign-in, `POST /auth/logout` ends it, and `GET /api/account` says who is signed
     in. `POST /account/link/<provider>` adds a provider to the account; `PATCH /api/account`,
     `DELETE /api/account/identities/<provider>` and `POST /api/account/sign-out-everywhere` change it. These are the
-    editor's own calls, not part of the public API. Behind a proxy that ends TLS, set `unbbayes.web.trust-proxy=true`; do not set `server.forward-headers-strategy`.
+    editor's own calls, not part of the public API. The editor shows its sign-in button, account menu and `/account` page
+    only when `/api/info` says `signIn: true`. Behind a proxy that ends TLS, set `unbbayes.web.trust-proxy=true`; do not set `server.forward-headers-strategy`.
 
     **Who may open a network** (#1349, `unbbayes.web.access.Authorizer`), with sign-in `on`:
 
@@ -190,6 +191,10 @@ cd web/server && mvn -B -q -DskipTests -Pclient package && cd ../client
 npx playwright install chromium     # once
 npm run e2e
 ```
+
+`npm run e2e-auth` runs the sign-in flows against a small provider on this computer (`e2e-auth/provider.mjs`; Google and
+GitHub are never contacted). It needs an empty PostgreSQL: `playwright.auth.config.ts` says how to start one. Set
+`UB_AUTH_SHOTS` to a folder to get a screenshot of each step.
 
 ### MCP for agents (#851)
 

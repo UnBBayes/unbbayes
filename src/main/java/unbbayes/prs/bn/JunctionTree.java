@@ -28,7 +28,39 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	
 	private boolean initialized = false;
 
-	private float totalEstimatedProb;
+	/**
+	 * The probability of the evidence, as {@link #totalMantissa} times 2 to the power of {@link #totalExponent}: the
+	 * product of the normalising factors of all cliques. One float ran out of range with many findings and then gave a
+	 * value that was far too large (#2916). Zero until the first propagation.
+	 */
+	private double totalMantissa;
+	private long totalExponent;
+
+	/**
+	 * The same product in one float, or NaN once it left a float's normal range or a table was rescaled. {@link #getN()}
+	 * returns it while it is usable, so that ordinary results keep the digits they had before #2916.
+	 */
+	private float floatTotal;
+
+	/** True if a clique became all zeros and a float cannot tell whether the evidence is impossible or only too improbable. */
+	private boolean totalUnknown;
+
+	/**
+	 * While messages are multiplied into a clique table, its largest cell stays below 2 to the power of this number, so
+	 * that many findings around one clique do not overflow it (#2916). A float ends at 2 to the power of 128; the rest is
+	 * room for the sum of the table. It is high on purpose: scaling down pushes the smallest cells towards 0, so it is
+	 * only done when the next message could overflow the table, and not for tables whose cells become small.
+	 */
+	private static final int LARGEST_EXPONENT = 100;
+
+	/** What a scaled table's largest cell becomes, as a power of 2, unless the next message needs more room. */
+	private static final int RESCALED_EXPONENT = 60;
+
+	/** A clique's cells are compared with {@link #SMALLEST_SAFE_CELL} after each group of this many messages, to save time. */
+	private static final int MESSAGES_PER_CHECK = 4;
+
+	/** A cell below this is close enough to the end of a float's range that the next messages may turn it into 0. */
+	private static final float SMALLEST_SAFE_CELL = 1e-20f;
 
 	
 	private List<Clique> cliques;
@@ -74,7 +106,35 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	 * @see unbbayes.prs.bn.IJunctionTree#getN()
 	 */
 	public float getN() {
-		return totalEstimatedProb;
+		return ownN();
+	}
+
+	/** The total of this class, also when a subclass overrides {@link #getN()}. */
+	private float ownN() {
+		if (totalUnknown) {
+			return 0f;	// as before #2916: a clique became all zeros
+		}
+		if (floatTotal >= Float.MIN_NORMAL) {
+			return floatTotal;
+		}
+		// the exponent is limited only to fit an int; far outside of the range of a double, the result is 0 or infinity
+		return (float) Math.scalb(totalMantissa, (int) Math.max(-5000, Math.min(5000, totalExponent)));
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * @see unbbayes.prs.bn.IJunctionTree#getLogN()
+	 */
+	public double getLogN() {
+		float n = getN();
+		if (n != ownN() && !(Float.isNaN(n) && Float.isNaN(ownN()))) {
+			// a subclass has a total of its own, such as the max-product tree of the LPE plug-in
+			return Math.log(n);
+		}
+		if (totalUnknown) {
+			return Double.NaN;
+		}
+		return Math.log(totalMantissa) + totalExponent * Math.log(2);
 	}
 	
 	/**
@@ -177,7 +237,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	 */
 	protected void initConsistency() throws Exception {
 		Clique rootClique = cliques.get(0);
-		totalEstimatedProb = 1;
+		resetTotal();
 		collectEvidence(rootClique,true, true);
 		distributeEvidences(rootClique, true);
 	}
@@ -210,7 +270,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		if (rootClique == null) {
 			rootClique = cliques.get(0);
 		}
-		totalEstimatedProb = 1;
+		resetTotal();
 		collectEvidence(rootClique, isToContinueOnEmptySep);
 		distributeEvidences(rootClique, isToContinueOnEmptySep);
 	}
@@ -241,35 +301,149 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	 *@param isInitialization: if true, will attempt to run optimizations for the context of {@link #initBeliefs()}.
 	 */
 	private void collectEvidence(Clique clique, boolean isToContinueOnEmptySep, boolean isInitialization) throws Exception {
+		boolean hadTinyCell = false;	// whether a cell of this clique came close to the end of a float's range
+		int messages = 0;	// absorbed so far
+		// one message alone cannot overflow the table: a cell is not above the separator value it is divided by
+		boolean mayOverflow = !isInitialization && clique.getChildren().size() > 1;
+		int largestExponent = 0;	// no cell is above 2 to this power: a table starts as probabilities
 		for (Clique auxClique : clique.getChildren()) {
 			if (isToContinueOnEmptySep) {
 				// call recursive regardless of separator
 				this.collectEvidence(auxClique,isToContinueOnEmptySep, isInitialization);
+				if (mayOverflow) {
+					largestExponent = makeRoom(clique, getSeparator(clique, auxClique), largestExponent);
+				}
 				absorb(clique, auxClique);
 				if (isInitialization) {
 					// not normalizing now may cause underflow if there are plenty of child cliques during initBelief
 					clique.normalize();
+				} else if (++messages % MESSAGES_PER_CHECK == 0) {
+					hadTinyCell = hadTinyCell || hasTinyCell(clique);
 				}
 			} else {
 				// call recursive only if separator can propagate evidence (non-empty and more than 1 state)
 				Separator sep = getSeparator(clique, auxClique); 
 				if (sep.getProbabilityFunction().tableSize() > 1) {
 					this.collectEvidence(auxClique,isToContinueOnEmptySep, isInitialization);
+					if (mayOverflow) {
+						largestExponent = makeRoom(clique, sep, largestExponent);
+					}
 					absorb(clique, auxClique);
 					if (isInitialization) {
 						// not normalizing now may cause underflow if there are plenty of child cliques during initBelief
 						clique.normalize();
+					} else if (++messages % MESSAGES_PER_CHECK == 0) {
+						hadTinyCell = hadTinyCell || hasTinyCell(clique);
 					}
 				}
 			}
 		}
 
 		if (!isInitialization) {
-			totalEstimatedProb *= clique.normalize();
+			float factor = clique.normalize();
+			if (factor == 0 && hadTinyCell && totalMantissa != 0) {
+				// the cells may have been possible, and only too small for a float
+				totalUnknown = true;
+			} else if (Float.isNaN(factor) || Float.isInfinite(factor)) {
+				totalUnknown = true;	// the table overflowed all the same: its numbers mean nothing
+			} else if (!(factor == 0 && totalUnknown)) {
+				// (a clique above one that became all zeros is all zeros too, which says nothing new)
+				multiplyTotal(factor);
+			}
 		} else if (clique.getChildren().isEmpty()) {
 			// leaf cliques may not have been normalized in initialization
 			clique.normalize();
 		}
+	}
+
+	/** Starts the total of a propagation at 1. */
+	private void resetTotal() {
+		totalMantissa = 1;
+		totalExponent = 0;
+		totalUnknown = false;
+		floatTotal = 1;
+	}
+
+	/** Multiplies the total by a factor. The mantissa stays between 1 and 2, so the total never leaves the range of a double. */
+	private void multiplyTotal(float factor) {
+		floatTotal *= factor;
+		if (!(floatTotal >= Float.MIN_NORMAL) || Float.isInfinite(floatTotal)) {
+			floatTotal = Float.NaN;	// and it stays NaN: a larger factor later would not bring the lost digits back
+		}
+		totalMantissa *= factor;
+		if (totalMantissa != 0 && !Double.isNaN(totalMantissa) && !Double.isInfinite(totalMantissa)) {
+			int exponent = Math.getExponent(totalMantissa);
+			totalMantissa = Math.scalb(totalMantissa, -exponent);
+			totalExponent += exponent;
+		}
+	}
+
+	/**
+	 * Called before a clique absorbs a message: scales its table down if the message could overflow it, and puts the
+	 * scale into the total. The scale is a power of two, so the digits of the cells do not change. Without this, findings
+	 * that agree overflow the table and the marginals are NaN (#2916): 100 of them on an ordinary state, 12 on a state
+	 * with probability 1e-6.
+	 * <p>
+	 * A message multiplies a cell by new / old, the two values of a separator cell. The new one comes from a normalized
+	 * table and is at most 1, so 1 / (the smallest old cell) bounds the growth. The table itself is only read when the sum
+	 * of these bounds says that it may be needed.
+	 * @param clique : the clique that is going to absorb.
+	 * @param separator : the separator of the message, with its values before it; null if there is none.
+	 * @param largestExponent : no cell of the clique is above 2 to the power of this.
+	 * @return the same limit for the table after the message.
+	 */
+	private int makeRoom(Clique clique, Separator separator, int largestExponent) {
+		if (separator == null) {
+			return largestExponent;
+		}
+		PotentialTable old = separator.getProbabilityFunction();
+		float smallest = 1;
+		for (int i = old.tableSize() - 1; i >= 0; i--) {
+			float cell = old.getValue(i);
+			if (cell < smallest && cell > 0) {
+				smallest = cell;
+			}
+		}
+		int growth = -Math.getExponent(smallest);
+		if (largestExponent + growth <= LARGEST_EXPONENT) {
+			return largestExponent + growth;
+		}
+		// the sum of the bounds is too large: look at the real cells
+		PotentialTable table = clique.getProbabilityFunction();
+		int size = table.tableSize();
+		float largest = 0;
+		for (int i = 0; i < size; i++) {
+			largest = Math.max(largest, table.getValue(i));
+		}
+		if (largest == 0 || Float.isNaN(largest) || Float.isInfinite(largest)) {
+			return largestExponent;	// nothing to save
+		}
+		int exponent = Math.getExponent(largest) + 1;	// every cell is below 2 to this power
+		if (exponent + growth > LARGEST_EXPONENT) {
+			int shift = exponent - Math.min(RESCALED_EXPONENT, LARGEST_EXPONENT - growth);
+			for (int i = 0; i < size; i++) {
+				table.setValue(i, Math.scalb(table.getValue(i), -shift));
+			}
+			totalExponent += shift;
+			floatTotal = Float.NaN;
+			exponent -= shift;
+		}
+		return exponent + growth;
+	}
+
+	/**
+	 * @param clique : a clique that has absorbed messages.
+	 * @return true if a cell that is not 0 is so small that the next messages may turn it into 0.
+	 */
+	private static boolean hasTinyCell(Clique clique) {
+		PotentialTable table = clique.getProbabilityFunction();
+		for (int i = table.tableSize() - 1; i >= 0; i--) {
+			float cell = table.getValue(i);
+			if (cell > 0 && cell < SMALLEST_SAFE_CELL) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

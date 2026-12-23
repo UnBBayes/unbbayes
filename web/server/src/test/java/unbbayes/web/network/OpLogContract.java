@@ -105,7 +105,9 @@ public abstract class OpLogContract {
 		log().create(newId(), Ownership.ofUser(bia));
 		log().create(newId());
 		log().markDeleted(deleted, Instant.now());
-		log().append(op(first, 1, "a", "c1"));
+		// well ahead: a network's creation is dated by the database, whose clock may differ from this one's
+		log().append(new OpRecord(first, 1, "a", "c1", 0, "compile", null, null,
+				Instant.now().truncatedTo(ChronoUnit.MICROS).plusSeconds(3600)));
 		assertEquals(List.of(first, second), log().listOwned(ana, 10).stream().map(OpLog.Entry::networkId).toList());
 		assertEquals(1, log().listOwned(ana, 1).size());
 		assertEquals(List.of(), log().listOwned(newUser(), 10));

@@ -73,7 +73,8 @@ final class QueryScenarios extends AbstractAction {
 				targets.add(StructureActions.chanceNode(session, name));
 			}
 		}
-		JSONArray results = new JSONArray();
+		final JSONArray results = new JSONArray();
+		final List<String> tinyNotes = new ArrayList<String>();	// P(evidence) too small for a number (#2916)
 		int impossible = 0;
 		for (Map<String, Finding> row : rows) {
 			try {
@@ -91,8 +92,12 @@ final class QueryScenarios extends AbstractAction {
 							}
 							posteriors.put(new JSONObject().put("node", node.getName()).put("probabilities", values));
 						}
+						String tinyNote = session.tinyEvidenceNote();
+						if (tinyNote != null) {
+							tinyNotes.add("Scenario " + (results.length() + 1) + ": " + tinyNote);
+						}
 						return new JSONObject().put("posteriors", posteriors).put("probabilityOfEvidence",
-								NetworkSession.decimal(session.getNetwork().PET()));
+								session.probabilityOfEvidence());
 					}
 				}));
 			} catch (ActionException e) {
@@ -119,6 +124,10 @@ final class QueryScenarios extends AbstractAction {
 				noteTexts.add(note);
 				notes.put(note);
 			}
+		}
+		for (String note : tinyNotes) {
+			noteTexts.add(note);
+			notes.put(note);
 		}
 		data.put("notes", notes);
 		return ok("Ran " + rows.size() + " scenario" + (rows.size() == 1 ? "" : "s")

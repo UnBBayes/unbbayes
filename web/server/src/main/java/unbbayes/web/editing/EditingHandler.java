@@ -168,13 +168,6 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 	}
 
-	private void leave(String networkId, Outbox out) {
-		rooms.computeIfPresent(networkId, (id, room) -> {
-			room.remove(out);
-			return room.isEmpty() ? null : room;
-		});
-	}
-
 	@PreDestroy
 	public void shutdown() {
 		scheduler.shutdownNow();
@@ -267,6 +260,12 @@ public class EditingHandler extends TextWebSocketHandler {
 				ret.add(out);
 				return ret;
 			});
+			// Checked after it was added, not before: a socket that closed while this waited for the network was looked for
+			// in the room too early, and nothing would ever take it out
+			if (out.isOver()) {
+				leave(networkId, out);
+				return;
+			}
 			JSONObject ready = new JSONObject().put("type", "ready").put("networkId", networkId).put("version", version);
 			if (!authorizer.may(caller, networkId, Need.MANAGE, null)) {
 				ready.put("renameNeedsToken", true);
@@ -297,6 +296,13 @@ public class EditingHandler extends TextWebSocketHandler {
 		if (out != null && networkId != null) {
 			leave((String) networkId, out);
 		}
+	}
+
+	private void leave(String networkId, Outbox out) {
+		rooms.computeIfPresent(networkId, (id, room) -> {
+			room.remove(out);
+			return room.isEmpty() ? null : room;
+		});
 	}
 
 	@Override
@@ -421,7 +427,7 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		JSONObject message = opMessage(record);
 		for (Outbox out : room) {
-			if (!isSender(out, record) && !SignedInSockets.ended(out.session())) {
+			if (!isSender(out, record)) {
 				send(out, message);
 			}
 		}
