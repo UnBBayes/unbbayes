@@ -36879,13 +36879,39 @@ public class MarkovEngineTest extends TestCase {
 	}
 	
 
+	/** System property that sets the seed of {@link #testDynamicJTCompilationPerformanceRandomNet()} (#2693). */
+	public static final String RANDOM_NET_SEED_PROPERTY = "markovengine.randomnet.seed";
+
+	/** The seed of {@link #testDynamicJTCompilationPerformanceRandomNet()} on pull requests and pushes (#2693). */
+	public static final long RANDOM_NET_FIXED_SEED = 2693L;
+
+	/**
+	 * The seed of {@link #testDynamicJTCompilationPerformanceRandomNet()} (#2693, Rommel's option A): the system property
+	 * {@link #RANDOM_NET_SEED_PROPERTY} if set; else the clock on the nightly CI run (GitHub's GITHUB_EVENT_NAME is
+	 * "schedule"), so random networks are still explored every night, with the seed printed so a failure can be
+	 * replayed; else {@link #RANDOM_NET_FIXED_SEED}, so a pull request always compiles the same network and its time is steady.
+	 * @return the seed of the random network
+	 */
+	static long randomNetSeed() {
+		Long seed = Long.getLong(RANDOM_NET_SEED_PROPERTY);
+		if (seed != null) {
+			return seed;
+		}
+		if ("schedule".equals(System.getenv("GITHUB_EVENT_NAME"))) {
+			return System.currentTimeMillis();
+		}
+		return RANDOM_NET_FIXED_SEED;
+	}
+
 	/**
 	 * Randomly creates a network and checks performance of dynamic/incremental junction tree compilation.
 	 */
 	public final void testDynamicJTCompilationPerformanceRandomNet()  {
-		long seed = System.currentTimeMillis();
+		long seed = randomNetSeed();
 		Random rand = new Random(seed);
-		Debug.println("Seed = " + seed);
+		// printed, not Debug.println: CI turns debug output off, and a failure must be reproducible
+		System.out.println("[testDynamicJTCompilationPerformanceRandomNet] Random seed = " + seed
+				+ " (replay with -D" + RANDOM_NET_SEED_PROPERTY + "=" + seed + ")");
 		
 		int averageNumArcs = 50;
 //		float probAddArcs = .25f;
