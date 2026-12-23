@@ -3,18 +3,22 @@
 !!! warning "Preview"
     The [UnBBayes Assistant](assistant.md) is in development builds and in alpha and beta releases for now.
 
-The assistant needs a language model. If this computer can't run one, a hosted service can: Google Gemini has a
-free tier, and OpenAI and Anthropic take a paid key. This page shows how to set up Gemini, what leaves your
+The assistant needs a language model. If this computer can't run one, a hosted service can:
+Google Gemini, OpenAI, Anthropic or another compatible one, each with your own key. This page shows how to set up Gemini, what leaves your
 computer, and which limits you may meet.
 
-!!! danger "Before you use the free tier with your own network"
-    With Gemini's free tier, Google uses what you send, and the answers, to improve its products, and
-    human reviewers may read them. Google's terms say not to submit "sensitive, confidential, or personal
-    information" to it. For a private network, use [Ollama](assistant.md#set-it-up): everything stays on your
-    computer.
+UnBBayes never chooses a hosted service for you. If Ollama isn't running on this computer, no service is selected
+until you pick one.
 
-    Google's terms differ for the European Economic Area, Switzerland and the United Kingdom: see
-    [Before you start](#before-you-start).
+!!! danger "Two things to know before you use Gemini"
+    **In the European Economic Area, Switzerland or the United Kingdom, you need a paid key.** Google's
+    [terms](https://aistudio.google.com/docs/terms) allow only the paid service in apps offered to people there.
+
+    **On the free tier, don't use a private network.** Google uses what you send, and the answers, to improve its products, and
+    human reviewers may read them. Google's terms say not to submit "sensitive, confidential, or personal
+    information" to it. With [Ollama](assistant.md#set-it-up), everything stays on your computer.
+
+    The setup screen shows both notes when you choose Gemini.
 
 What this page says about Google comes from Google's own pages, read on 2026-12-23. Services change their terms,
 prices and limits, so check the linked pages.
@@ -28,21 +32,18 @@ prices and limits, so check the linked pages.
 - You may not use it in clinical practice or to provide medical advice. UnBBayes comes with medical example networks;
   they are for learning.
 - It is only for people in an [available region](https://aistudio.google.com/docs/available-regions).
-- The European Economic Area, Switzerland and the United Kingdom have their own rules. An app offered to users
-  there may use only the paid service. Google's paid-service data rules apply there even to free use. If you live
-  there, read the terms before you use a free key.
+- In the European Economic Area, Switzerland and the United Kingdom, you need a paid key: one from a Google Cloud
+  project with active billing.
 
 ## Set up Gemini
 
-1. In the assistant's setup screen, choose **Google Gemini (free key)** as the service. If you already use another
-   service, click **Settings** first.
+1. In the assistant's setup screen, choose **Google Gemini** as the service. If you already use another service,
+   click **Settings** first. Read the two notes that appear.
 2. Click **Get a key**. Google AI Studio opens in your browser. Sign in and accept the terms; a new user gets a
-   project and a key automatically. Otherwise, create a key on the **API Keys** page.
+   project and a key automatically. Otherwise, create a key on the **API Keys** page. For the paid service, the key's
+   project needs [billing](https://aistudio.google.com/docs/billing).
 3. Copy the key into **API key**, and leave the model as it is: `gemini-3.5-flash-lite`.
 4. Click **Save and start**.
-
-![The setup screen: the service, the model and the key](../assets/user-guide/assistant-setup-light.png#only-light)
-![The setup screen: the service, the model and the key](../assets/user-guide/assistant-setup-dark.png#only-dark)
 
 If the first message says the key was refused, wait a minute and send it again: Google says a new key can take up to
 one minute to work.

@@ -95,13 +95,17 @@ Na primeira vez, escolha o serviço:
 
 - o **Ollama** neste computador, gratuito, e a rede não sai do computador (para instalar o
   modelo padrão: `ollama pull qwen3.5:9b`);
-- o **Google Gemini**, com uma chave gratuita;
-- uma chave paga.
+- o **Google Gemini**, com a sua própria chave, do nível gratuito ou paga; no Espaço Econômico Europeu, na Suíça e no
+  Reino Unido, uma chave paga;
+- outro serviço, com uma chave paga.
+
+O UnBBayes seleciona o Ollama quando ele está rodando com um modelo. Sem ele, nenhum serviço vem selecionado: o UnBBayes
+nunca escolhe um serviço hospedado por você.
 
 A chave fica só no seu computador, em `~/.unbbayes/assistant.properties`. A página
 [Usar um modelo hospedado](assistente-modelo-hospedado.md) mostra como obter uma chave do Gemini, o que é enviado e os
-limites. No nível gratuito, o Google pode usar o que você envia para melhorar os produtos dele; os
-termos são diferentes para o Espaço Econômico Europeu, a Suíça e o Reino Unido.
+limites. No nível gratuito, o Google pode usar o que você envia, e as respostas, para melhorar os
+produtos dele, e pessoas podem ler esse conteúdo; então não o use com uma rede privada.
 
 ![Conversa com o assistente](../assets/user-guide/assistant-chat-pt-light.png)
 

@@ -7,16 +7,22 @@
     beta.
 
 O assistente precisa de um modelo de linguagem. Se este computador não consegue rodar um, um serviço hospedado
-consegue: o Google Gemini tem um nível gratuito, e a OpenAI e a Anthropic usam uma chave paga. Esta página mostra
+consegue: o Google Gemini, a OpenAI, a Anthropic ou outro compatível, cada um com a sua própria chave. Esta página mostra
 como configurar o Gemini, o que sai do seu computador e quais limites você pode encontrar.
 
-!!! danger "Antes de usar o nível gratuito com a sua rede"
-    No nível gratuito do Gemini, o Google usa o que você envia, e as respostas, para melhorar os produtos dele, e
-    revisores humanos podem ler esse conteúdo. Os termos do Google pedem para não enviar informações sensíveis,
-    confidenciais ou pessoais. Para uma rede privada, use o [Ollama](assistente.md): tudo fica no seu computador.
+O UnBBayes nunca escolhe um serviço hospedado por você. Se o Ollama não está rodando neste computador, nenhum serviço
+vem selecionado até você escolher um.
 
-    Os termos do Google são diferentes para o Espaço Econômico Europeu, a Suíça e o Reino Unido: veja
-    [Antes de começar](#antes-de-começar).
+!!! danger "Duas coisas que você precisa saber antes de usar o Gemini"
+    **No Espaço Econômico Europeu, na Suíça ou no Reino Unido, você precisa de uma chave paga.** Os
+    [termos do Google](https://aistudio.google.com/docs/terms) só permitem o serviço pago em aplicativos oferecidos a
+    pessoas de lá.
+
+    **No nível gratuito, não use uma rede privada.** O Google usa o que você envia, e as respostas, para melhorar os produtos dele, e
+    revisores humanos podem ler esse conteúdo. Os termos do Google pedem para não enviar informações sensíveis,
+    confidenciais ou pessoais. Com o [Ollama](assistente.md), tudo fica no seu computador.
+
+    A tela de configuração mostra os dois avisos quando você escolhe o Gemini.
 
 O que esta página diz sobre o Google vem das páginas do próprio Google, lidas em 23/12/2026. Os serviços mudam os
 termos, os preços e os limites, então confira as páginas dos links.
@@ -30,16 +36,16 @@ Os [termos do Google](https://aistudio.google.com/docs/terms) para a API do Gemi
 - Você não pode usá-la na prática clínica nem para dar orientação médica. O UnBBayes vem com redes de exemplo da área
   médica; elas são para aprender.
 - Ela é só para quem está numa [região disponível](https://aistudio.google.com/docs/available-regions).
-- O Espaço Econômico Europeu, a Suíça e o Reino Unido têm regras próprias. Um aplicativo oferecido a usuários de lá
-  só pode usar o serviço pago. Lá, as regras de dados do serviço pago do Google valem até para o uso gratuito. Se você
-  mora num desses lugares, leia os termos antes de usar uma chave gratuita.
+- No Espaço Econômico Europeu, na Suíça e no Reino Unido, você precisa de uma chave paga: a de um projeto do Google
+  Cloud com faturamento ativo.
 
 ## Configure o Gemini
 
-1. Na tela de configuração do assistente, escolha **Google Gemini (chave gratuita)** como serviço. Se você já usa
-   outro serviço, clique antes em **Configurar**.
+1. Na tela de configuração do assistente, escolha o **Google Gemini** como serviço. Se você já usa outro serviço,
+   clique antes em **Configurar**. Leia os dois avisos que aparecem.
 2. Clique em **Obter uma chave**. O Google AI Studio abre no navegador. Entre e aceite os termos; um usuário novo
    recebe um projeto e uma chave automaticamente. Se não for o seu caso, crie uma chave na página **API Keys**.
+   Para o serviço pago, o projeto da chave precisa de [faturamento](https://aistudio.google.com/docs/billing).
 3. Copie a chave para **Chave de API** e deixe o modelo como está: `gemini-3.5-flash-lite`.
 4. Clique em **Salvar e começar**.
 
