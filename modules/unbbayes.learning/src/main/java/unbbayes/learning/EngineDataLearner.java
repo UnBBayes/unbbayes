@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.DoubleSupplier;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -33,8 +34,11 @@ import unbbayes.prs.exception.InvalidParentException;
  * add-one smoothing (one case per cell, as Tools &gt; Learning), so no probability is 0 for want of
  * a case.</li>
  * </ul>
- * K2 stops when its thread is interrupted (#1687); the other searches run to their end, and the
- * action's time limit abandons them (#1090 gives every search a time budget).
+ * The search gets a {@link LearningBudget} from {@link Request#getSearchSeconds()} (#1090): when it runs
+ * out, every search keeps the best structure it has, and the report says {@code "stoppedEarly": true}.
+ * The action's cancel comes with an interrupt of the thread, which stops the search with
+ * {@link LearningCancelledException}. {@code getSearchSeconds} is new in core 4.51.0: on an older core
+ * the search has no deadline (see {@link #searchSeconds(DoubleSupplier)}).
  */
 public class EngineDataLearner implements DataLearner {
 
@@ -96,9 +100,14 @@ public class EngineDataLearner implements DataLearner {
 		String search = AlgorithmController.SCORING_ALGORITHMS.GES.name().equals(algorithm)
 				? AlgorithmController.SCORING_ALGORITHMS.GES_DAG.name()
 				: algorithm;
+		// the searches stop at the deadline with what they have; the action's cancel comes with an
+		// interrupt of this thread, which cancels them (#1687)
+		double limit = searchSeconds(() -> request.getSearchSeconds());
+		LearningBudget budget = limit > 0 ? LearningBudget.ofSeconds(limit) : LearningBudget.unlimited();
 		// throws IllegalArgumentException for constraints that contradict each other
-		new AlgorithmController(variables, matrix, repetitions, matrix.length,
-				new String[] { AlgorithmController.PARADIGMS.Scoring.name(), search, METRIC, "" }, false, constraints);
+		AlgorithmController run = new AlgorithmController(variables, matrix, repetitions, matrix.length,
+				new String[] { AlgorithmController.PARADIGMS.Scoring.name(), search, METRIC, "" }, false, constraints,
+				budget);
 		double searchSeconds = (System.nanoTime() - start) / 1e9;
 		stopIfCancelled(cancelled);
 
@@ -129,6 +138,7 @@ public class EngineDataLearner implements DataLearner {
 		stopIfCancelled(cancelled);
 		JSONObject report = new JSONObject().put("algorithm", algorithm).put("search", search).put("score", METRIC)
 				.put("rowsForStructure", complete.size()).put("searchSeconds", Math.round(searchSeconds * 1000) / 1000.0)
+				.put("searchTimeLimitSeconds", limit).put("stoppedEarly", run.isStoppedEarly())
 				.put("prior", "add-one (one case per cell)");
 		describe(fitted, report);
 		return new Learned(net, report);
@@ -183,6 +193,23 @@ public class EngineDataLearner implements DataLearner {
 		}
 		if (!fitted.getPriorNotes().isEmpty()) {
 			report.put("priorNotes", new JSONObject(fitted.getPriorNotes()));
+		}
+	}
+
+	/**
+	 * The search's time limit from the request, or 0 (no limit) on a core older than 4.51.0, whose
+	 * {@code DataLearner.Request} has no {@code getSearchSeconds} (#1090): Learning 1.17.0 also runs on
+	 * core 4.50.0, where the call would throw {@link NoSuchMethodError}. That core's
+	 * {@code learn_network} takes no time limit, so no limit is lost.
+	 *
+	 * @param read reads the limit, as {@code () -> request.getSearchSeconds()}: a lambda, not a method
+	 *            reference, so a missing method fails here when called and not where the lambda is made
+	 */
+	static double searchSeconds(DoubleSupplier read) {
+		try {
+			return read.getAsDouble();
+		} catch (NoSuchMethodError e) {
+			return 0;
 		}
 	}
 

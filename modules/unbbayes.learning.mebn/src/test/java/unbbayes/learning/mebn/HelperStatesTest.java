@@ -151,7 +151,11 @@ public class HelperStatesTest {
 			throw new AssertionError("the query was answered");
 		} catch (IllegalStateException e) {
 			assertTrue(e.getMessage(), e.getMessage().contains("fb(c0)") && e.getMessage().contains("#2273"));
-			assertTrue("the NullPointerException is the cause", e.getCause() instanceof NullPointerException || e.getCause().getCause() instanceof NullPointerException);
+			boolean unknown = false;
+			for (Throwable t = e.getCause(); t != null && !unknown; t = t.getCause()) {
+				unknown = t instanceof unbbayes.prs.mebn.ssbn.exception.UnknownContextNodeException;
+			}
+			assertTrue("the evaluator's UnknownContextNodeException is the cause (#2480)", unknown);
 		}
 		// the direct form answers the same query (open world), and a complete case is not refused
 		TheoryExporter direct = new TheoryExporter();

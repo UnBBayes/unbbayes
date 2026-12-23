@@ -29,14 +29,17 @@
   {
    "id": "CGU-FraudInPublicProcurement-v04",
    "model": "examples/mebn/CGU/FraudInPublicProcurement-v04.ubf",
-   "kb": null
+   "kb": null,
+   "issues": [
+    "#2549"
+   ]
   },
   {
    "id": "CGU-Licitacao",
    "model": "examples/mebn/CGU/Licitacao.ubf",
    "kb": "examples/mebn/CGU/kb.plm",
    "issues": [
-    "#2480"
+    "#2549"
    ]
   },
   {
@@ -78,9 +81,7 @@
    "id": "CGU-Licitacao05",
    "model": "examples/mebn/CGU/versao 2/Licitacao05.ubf",
    "kb": null,
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "HeparII",
@@ -91,9 +92,7 @@
    "id": "LSERA",
    "model": "examples/mebn/LSERA/lsera.ubf",
    "kb": null,
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "LahoreBombing30",
@@ -113,9 +112,7 @@
      "venue1"
     ]
    },
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "LahoreBombing31",
@@ -135,14 +132,29 @@
      "venue1"
     ]
    },
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "LahoreBombing32",
    "model": "examples/mebn/LahoreBombing/LahoreBombing32.ubf",
    "kb": null
+  },
+  {
+   "id": "LahoreBombing33",
+   "model": "examples/mebn/LahoreBombing/LahoreBombing33.ubf",
+   "kb": "examples/mebn/LahoreBombing/LahoreBombing33.plm",
+   "maxCells": 10000000
+  },
+  {
+   "id": "LahoreBombing34",
+   "model": "examples/mebn/LahoreBombing/LahoreBombing34.ubf",
+   "kb": "examples/mebn/LahoreBombing/LahoreBombing34.plm",
+   "maxCells": 10000000
+  },
+  {
+   "id": "LahoreBombing35",
+   "model": "examples/mebn/LahoreBombing/LahoreBombing35.ubf",
+   "kb": "examples/mebn/LahoreBombing/LahoreBombing35.plm"
   },
   {
    "id": "LahoreBombing36",
@@ -272,9 +284,7 @@
      "weapon1"
     ]
    },
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "Names-HubOnto",
@@ -309,17 +319,13 @@
      "phonecall1"
     ]
    },
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "PROGNOS-prognos",
    "model": "examples/mebn/PROGNOS/prognos.ubf",
    "kb": "examples/mebn/PROGNOS/prognos.plm",
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "PROGNOS-prognos-v02",
@@ -341,9 +347,7 @@
      "ship1"
     ]
    },
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "PROGNOS-prognos2-v02",
@@ -390,7 +394,7 @@
    "model": "examples/mebn/StarTrek/StarTrek_Laxmi.ubf",
    "kb": "examples/mebn/StarTrek/KB_Laxmi.plm",
    "issues": [
-    "#2480"
+    "#2517"
    ]
   },
   {
@@ -472,9 +476,7 @@
      "wine1"
     ]
    },
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "WineAndPizza-WineAndPizza_Recursion",
@@ -512,6 +514,11 @@
    "kb": null
   },
   {
+   "id": "module-LahoreBombing",
+   "model": "modules/unbbayes.prs.mebn/examples/mebn/LahoreBombing/LahoreBombing.ubf",
+   "kb": "modules/unbbayes.prs.mebn/examples/mebn/LahoreBombing/LahoreBombing.plm"
+  },
+  {
    "id": "module-StarTrek-Situation1",
    "model": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf",
    "kb": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm"
@@ -520,17 +527,13 @@
    "id": "module-StarTrek_Simple_TwoSTs-HP_ST1_T1",
    "model": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf",
    "kb": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Simple_HP_ST1_T1.plm",
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "module-StarTrek_Simple_TwoSTs-HP_ST4_T1",
    "model": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf",
    "kb": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Simple_HP_ST4_T1.plm",
-   "issues": [
-    "#2480"
-   ]
+   "issues": []
   },
   {
    "id": "module-UAVCriticalMaterialTransportation",
@@ -559,36 +562,6 @@
    "file": "examples/mebn/Asia/asia3.ubf",
    "reason": "does not load: the PR-OWL 1 reader fails with a NullPointerException on categoricalStateClass",
    "issue": "#2413"
-  },
-  {
-   "file": "examples/mebn/LahoreBombing/LahoreBombing33.plm",
-   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
-   "issue": "#2477"
-  },
-  {
-   "file": "examples/mebn/LahoreBombing/LahoreBombing33.ubf",
-   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
-   "issue": "#2477"
-  },
-  {
-   "file": "examples/mebn/LahoreBombing/LahoreBombing34.plm",
-   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
-   "issue": "#2477"
-  },
-  {
-   "file": "examples/mebn/LahoreBombing/LahoreBombing34.ubf",
-   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
-   "issue": "#2477"
-  },
-  {
-   "file": "examples/mebn/LahoreBombing/LahoreBombing35.plm",
-   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
-   "issue": "#2477"
-  },
-  {
-   "file": "examples/mebn/LahoreBombing/LahoreBombing35.ubf",
-   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
-   "issue": "#2477"
   },
   {
    "file": "examples/mebn/ProcurementRedFlags/ProcurementRedFlags.ubf",
@@ -654,16 +627,6 @@
    "file": "modules/unbbayes.prs.mebn.ssbn.noisymax/examples/or.ubf",
    "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
    "issue": "#2476"
-  },
-  {
-   "file": "modules/unbbayes.prs.mebn/examples/mebn/LahoreBombing/LahoreBombing.plm",
-   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
-   "issue": "#2477"
-  },
-  {
-   "file": "modules/unbbayes.prs.mebn/examples/mebn/LahoreBombing/LahoreBombing.ubf",
-   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
-   "issue": "#2477"
   },
   {
    "file": "modules/unbbayes.prs.medg/examples/MSAW/MSAW.plm",
