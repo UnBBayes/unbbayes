@@ -257,6 +257,7 @@ public final class RoundTrip {
 
 	static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, boolean sizesOnly, String resident,
 			String... arguments) throws Exception {
+		resident = Identifiers.of(resident); // the learner's name or the MTheory's (#2700)
 		List<String> warnings = unobservedGates(mebn, gates);
 		warnings.addAll(missingRelations(mebn));
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
