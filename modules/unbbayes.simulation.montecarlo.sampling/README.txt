@@ -1,6 +1,6 @@
 MAVEN CENTRAL
 -------------
-From its 1.2.1 release, the Monte Carlo (logic sampling) plug-in is published to Maven Central (#2062):
+The Monte Carlo (logic sampling) plug-in goes to Maven Central from 1.2.1, once core 4.50.0 is there (#2062):
 
     <dependency>
         <groupId>org.unbbayes</groupId>
