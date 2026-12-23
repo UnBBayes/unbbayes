@@ -14,9 +14,21 @@ Two new tools, and the core moves from 4.49.0 to 4.51.0. The learning tools once
 | Issue | Summary |
 |---|---|
 | 2589 | A new tool, `bounds`: when the tables' numbers were entered with ranges (`set_cpt`'s `range`), it gives the lowest and highest probability of each state of a node, given the findings, with `method` `exact` (every corner of the ranges tried) or `outer` (a sound interval that may be wider), and which tables it used. It refuses a soft or likelihood finding by name. Needs core 4.51.0, which the downloads include. The MCP tutorial has a new step 9 with the example. |
-| 1729 | A new tool, `layout_network`: it arranges the whole network in layers, causes above effects, with room for compiled cards, in one step that `undo` takes back. |
+| 1729 | A new tool, `layout_network`: it arranges the whole network in layers, causes above effects, with room for compiled cards, in one step that `undo` takes back. The MCP tutorial has a new step 10 with the example. |
+
+### Bugs fixed
+
+These come with the core, from 4.49.0 to 4.51.0; each was tried on the published 1.2.3 and on this version.
+
+| Issue | Summary |
+|---|---|
+| 1522 | A table that nobody filled in is still known as a default table after `save_network` and `open_network`, and `query` warns about it. Before, the reopened network said "Every table is set" and gave the default numbers with no warning. |
+| 2109 | Larger networks compile: triangulation uses the min-fill heuristic, so the clique tables are smaller. A 15 by 15 grid of two-state nodes, refused before as too large, compiles in about half a second. |
 | 1296 | `new_network` and `create_network` take names with spaces and accents, up to 100 characters, the same names as `rename_network`. |
 | 1457 | `set_cpt` and `suggest_cpt` take the whole table as one flat list, row after row, also when the node has parents. |
+| 1200 | A `.dne` file that is not a network is refused, with the reason. Before, it opened as an empty network. |
+| 1684 | A `.net` file with numbers in exponent form, such as `0.000e+00`, opens. |
+| 844 | `set_cpt` stores rounding noise just below zero, such as -1e-10, as 0 instead of refusing the table. |
 
 ### Evaluation (not in the release files)
 
@@ -29,7 +41,7 @@ Two new tools, and the core moves from 4.49.0 to 4.51.0. The learning tools once
 - 2563: R1 harness part 3 of 6: task T2 (`mcp/eval/r1/t2_generate.py`): 100 natural-language questions on renamed T1 networks, each with a gold mapping to variables and states, and a checker that scores a model's mapping against gold. No model runs.
 - 2565: R1 harness part 5 of 6: task T4 (`mcp/eval/r1/t4_conversations.py`): the 12-turn what-if conversations on `ads` and `incident` for the `no-tools` and `mcp` arms, with the five identities scored per turn. No model runs.
 
-## 1.2.3 (2026-12-22)
+## 1.2.3 (2026-12-23)
 
 A patch for the default layout of the networks the server builds.
 

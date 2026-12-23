@@ -24,10 +24,18 @@ Duas ferramentas novas (38 ao todo), e o núcleo 4.51.0 do UnBBayes dentro dos a
   e 0,95"), ela dá a menor e a maior probabilidade de cada estado, e diz se são exatas ou um intervalo externo. O
   [passo 9 do tutorial](tutorial-mcp.md#9-quão-certa-é-a-resposta-intervalos-e-limites) tem um exemplo.
 - **`layout_network`: um desenho arrumado num passo.** Organiza a rede em camadas, causas acima dos efeitos, para o
-  arquivo ficar legível quando você o abre na janela do UnBBayes. `undo` devolve cada nó ao seu lugar.
+  arquivo ficar legível quando você o abre na janela do UnBBayes. `undo` devolve cada nó ao seu lugar
+  ([passo 10](tutorial-mcp.md#10-um-desenho-arrumado)).
+- **Uma tabela que ninguém preencheu não é mais esquecida.** Depois de salvar e reabrir uma rede, a 1.2.3 dizia que todas as
+  tabelas estavam preenchidas e dava os números padrão, meio a meio, sem aviso. Agora `open_network` cita essas tabelas e
+  `query` avisa.
 - **Os nomes de rede podem ter espaços e acentos,** como "Triagem do câncer", em `new_network` e `create_network`.
 - **`set_cpt` e `suggest_cpt` aceitam uma lista única de números,** linha após linha. Antes, uma tabela com pais
   precisava de uma lista por linha, e a chamada falhava sem isso.
+- **Cabem redes maiores.** Uma ordem de eliminação melhor faz tabelas menores: uma grade de 15 por 15, que a 1.2.3 recusava
+  por ser grande demais, agora compila em cerca de meio segundo.
+- **Arquivos:** arquivos `.net` com números como `0.000e+00` abrem, e um arquivo `.dne` que não é uma rede é recusado com o
+  motivo, em vez de abrir como uma rede vazia.
 
 ## Novidades da 1.2.3
 

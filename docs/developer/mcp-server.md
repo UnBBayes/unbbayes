@@ -22,10 +22,17 @@ Two new tools (38 in all), and UnBBayes core 4.51.0 inside the downloads.
   it gives the lowest and the highest probability of each state, and says whether they are exact or an outer
   interval. The [tutorial's step 9](../tutorials/mcp.md#9-how-sure-is-the-answer-ranges-and-bounds) has an example.
 - **`layout_network`: a tidy drawing in one step.** It arranges the network in layers, causes above effects, so the
-  file is readable when you open it in the UnBBayes window. `undo` puts every node back.
+  file is readable when you open it in the UnBBayes window. `undo` puts every node back
+  ([step 10](../tutorials/mcp.md#10-a-tidy-drawing)).
+- **A table nobody filled in is no longer forgotten.** After saving and reopening a network, 1.2.3 said that every table
+  was set, and gave the default 50/50 numbers without a warning. Now `open_network` names those tables and `query` warns.
 - **Network names can have spaces and accents,** such as "Triagem do câncer", in `new_network` and `create_network`.
 - **`set_cpt` and `suggest_cpt` take one flat list of numbers,** row after row. Before, a table with parents needed one
   list per row and the call failed otherwise.
+- **Larger networks fit.** A better elimination order makes smaller tables: a 15 by 15 grid that 1.2.3 refused as too
+  large now compiles in about half a second.
+- **Files:** `.net` files with numbers such as `0.000e+00` open, and a `.dne` file that isn't a network is refused with
+  the reason, not opened as an empty network.
 
 ## What's new in 1.2.3
 

@@ -303,6 +303,39 @@ It reads the ranges from the side file, and it appears only for a network saved 
     `McpTutorialBoundsStepTest` runs the calls above and compares the result with the table, in English and in
     Portuguese.
 
+## 10. A tidy drawing
+
+A network that Claude builds one node at a time gets its nodes in the order they were added, not in the order of
+cause and effect. `layout_network` arranges the whole drawing in one step, which matters when you open the saved file in
+UnBBayes. The question:
+
+> Use UnBBayes. Build a network for a house alarm, node by node: Mary calls, the alarm, John calls, a burglary, an
+> earthquake. A burglary or an earthquake sets off the alarm, and the alarm makes John and Mary call. Then arrange it.
+
+The calls (this step needs MCP 1.3.0 or later):
+
+```text
+[tool] new_network {"name": "House alarm"}
+[tool] add_node {"name": "MaryCalls", "states": ["yes", "no"]}
+[tool] add_node {"name": "Alarm", "states": ["on", "off"]}
+[tool] add_node {"name": "JohnCalls", "states": ["yes", "no"]}
+[tool] add_node {"name": "Burglary", "states": ["yes", "no"]}
+[tool] add_node {"name": "Earthquake", "states": ["yes", "no"]}
+[tool] add_edge {"from": "Burglary", "to": "Alarm"}
+[tool] add_edge {"from": "Earthquake", "to": "Alarm"}
+[tool] add_edge {"from": "Alarm", "to": "JohnCalls"}
+[tool] add_edge {"from": "Alarm", "to": "MaryCalls"}
+[tool] layout_network {}
+```
+
+`layout_network` answers "Arranged 5 nodes in 3 layers, causes above effects.": Burglary and Earthquake at the top, Alarm
+below them, JohnCalls and MaryCalls at the bottom. Only the positions change, and `undo` puts every node back. A network
+made in one call with `create_network` is already arranged this way.
+
+!!! success "Checked by a test"
+    `McpTutorialLayoutStepTest` runs the calls above, checks the three layers and the undo, in English and in
+    Portuguese.
+
 ## Where to go next
 
 - The [user guide](../user-guide/mcp.md): every group of tools with an example, the settings, the limits and

@@ -306,6 +306,38 @@ interface em inglês.)
     `McpTutorialBoundsStepTest` roda as chamadas acima e compara o resultado com a tabela, em inglês e em
     português.
 
+## 10. Um desenho arrumado
+
+Numa rede que o Claude monta nó por nó, os nós ficam na ordem em que foram criados, não na ordem de causa e efeito.
+`layout_network` organiza o desenho inteiro num passo, o que faz diferença quando você abre o arquivo salvo no UnBBayes.
+A pergunta:
+
+> Use o UnBBayes. Monte uma rede para o alarme de uma casa, nó por nó: Mary liga, o alarme, John liga, um roubo, um
+> terremoto. Um roubo ou um terremoto dispara o alarme, e o alarme faz John e Mary ligarem. Depois arrume o desenho.
+
+As chamadas (este passo precisa do MCP 1.3.0 ou mais novo):
+
+```text
+[tool] new_network {"name": "House alarm"}
+[tool] add_node {"name": "MaryCalls", "states": ["yes", "no"]}
+[tool] add_node {"name": "Alarm", "states": ["on", "off"]}
+[tool] add_node {"name": "JohnCalls", "states": ["yes", "no"]}
+[tool] add_node {"name": "Burglary", "states": ["yes", "no"]}
+[tool] add_node {"name": "Earthquake", "states": ["yes", "no"]}
+[tool] add_edge {"from": "Burglary", "to": "Alarm"}
+[tool] add_edge {"from": "Earthquake", "to": "Alarm"}
+[tool] add_edge {"from": "Alarm", "to": "JohnCalls"}
+[tool] add_edge {"from": "Alarm", "to": "MaryCalls"}
+[tool] layout_network {}
+```
+
+`layout_network` responde "Arranged 5 nodes in 3 layers, causes above effects." (o servidor escreve em inglês): Burglary e
+Earthquake no alto, Alarm abaixo deles, JohnCalls e MaryCalls embaixo. Só as posições mudam, e `undo` devolve cada nó ao
+seu lugar. Uma rede feita numa chamada só, com `create_network`, já sai arrumada assim.
+
+!!! success "Conferido por um teste"
+    `McpTutorialLayoutStepTest` roda as chamadas acima e confere as três camadas e o `undo`, em inglês e em português.
+
 ## Para onde ir depois
 
 - O [guia do usuário](guia-mcp.md): cada grupo de ferramentas com um exemplo, as configurações, os limites e o
