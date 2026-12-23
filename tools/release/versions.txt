@@ -30,9 +30,9 @@ unbbayes.gui.mebn.ontology.protege                        1.2.14  # 1.2.13 (rele
 unbbayes.prs.prm2                                         0.3.0   # 0.2.5 (released, plugins-v4.49.0-p1) + 1 feature (#1810): minor, + 1 bug (#2034)
 unbbayes.prs.prm                                          0.2.0   # 0.1.1 (released) + 1 feature (#1810): minor
 unbbayes.model.umpst                                      1.2.1   # 1.2.0 (released, plugins-v4.49.0-p2) + 1 bug (#2327)
-unbbayes.prs.sbn.plugin                                   0.2.0   # 0.1.3 + #561, the first feature since: minor (#1403)
-unbbayes.prs.sbn                                          0.2.0   # parent of the SBN plug-in, CLI and server
-unbbayes.prs.sbn.cli                                      0.2.0   # inherits it; the SBN server names it
+unbbayes.prs.sbn.plugin                                   0.2.1   # 0.2.0 (v4.50.0) + 1 bug (#2719)
+unbbayes.prs.sbn                                          0.2.1   # parent of the SBN plug-in, CLI and server
+unbbayes.prs.sbn.cli                                      0.2.1   # inherits it; the SBN server names it
 unbbayes.prs.mln                                          1.0.7   # 1.0.0 + 7 bugs (#512)
 unbbayes.prs.msbn                                         1.2.0   # 1.1.5 + its first feature since 4.48.85 (#1808): minor
 unbbayes.prs.mebn.simulation.sampling.GibbsSampling       0.1.5   # 0.0.1 + 1 feature, 3 bugs

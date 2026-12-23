@@ -98,13 +98,6 @@
 		<maven.compiler.source>${java.version}</maven.compiler.source>
 		<version.compiler.plugin>3.10.1</version.compiler.plugin>
 		<version.assembly.plugin>3.4.2</version.assembly.plugin>
-		<!-- The Learning release SBN builds on (#2329). A property, so tools/release/set_versions.py leaves it alone: SBN 0.2.0
-		     ships with plugins-p2 on the released core 4.49.0, and Learning 1.16.0 (versions.txt, the Learning team's next
-		     release) needs core 4.50.0. SBN needs nothing newer than learning-v1.15.0 (TextModeConstructionController,
-		     TextModeLearningToolkit). Move it with the release that puts SBN on core 4.50.0.
-		     #2719: Learning's EM learned wrong tables for SBN networks with deterministic OR/AND nodes (fixed in 1.17.0);
-		     SBN now builds on the Learning of this checkout, so SBN's next release needs Learning 1.17.0 (and core 4.50.0). -->
-		<unbbayes.learning.release>1.17.0-SNAPSHOT</unbbayes.learning.release>
 
 	</properties>
 
@@ -144,10 +137,15 @@
 
 		<!-- This plug-in project also uses Beta & Diriclet distribution features 
 			from the unbbayes.learning -->
+		<!-- The Learning of this checkout, a literal version so the release commit (set_versions.py) makes it the
+		     released one from versions.txt (#2719). SBN needs Learning 1.17.0: before it, Learning's EM learned wrong
+		     tables for SBN networks with deterministic OR/AND nodes that are not in the data. Until #2719 this was the
+		     property unbbayes.learning.release, pinned to the released 1.15.0 so SBN 0.2.0 could ship on core 4.49.0
+		     (#2329). -->
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes.learning</artifactId>
-			<version>${unbbayes.learning.release}</version>
+			<version>1.17.0-SNAPSHOT</version>
 			<scope>compile</scope>
 		</dependency>
 
