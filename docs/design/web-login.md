@@ -360,7 +360,11 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 - A signed-in caller without the needed role gets `403 forbidden_role`.
 - Nobody replaces a network with a new one (`new_network`, `create_network`), its owner included: REST has no such action
   on a network, and the WebSocket answers `not_allowed`.
-- With `auth.mode=off`, everything is `legacy` forever: today's behaviour.
+- With `auth.mode=off`, every network made is `legacy`, and `legacy` networks behave as before accounts. **A network made
+  while sign-in was on keeps its row of this table** (#2968): nobody is signed in, so a private one answers `404
+  unknown_network` (a WebSocket closes with 4404), one made over MCP still opens with its owner token, and the operator's
+  token works as with sign-in on. No list shows them. The server starts, and nothing is converted: they are their owners'
+  again when sign-in is back on, and networks made in between stay `legacy`.
 
 **Share links**
 - **The token travels in the fragment:** `/n/{id}#s=<token>`. The fragment never reaches the server,
@@ -499,8 +503,9 @@ leave room for it.
 ### 8. Self-hosted, jar and Docker
 
 - **`unbbayes.web.auth.mode`:**
-  - **`off`** (the default): today's behaviour exactly. All networks are effectively `legacy`, there
-    are no guest limits beyond #1263, and no login UI.
+  - **`off`** (the default): today's behaviour exactly on a server that never had accounts. All its networks are
+    `legacy`, there are no guest limits beyond #1263, and no login UI. On a server where sign-in has been on, the
+    networks made then stay closed (section 5, #2968).
   - **`on`:** startup **fails closed** without at least one provider configured, with a provider that has
     only half its credentials, without `base-url` (https, or http on this computer) or a database, or with
     `allowed-origins` empty on a non-local host.

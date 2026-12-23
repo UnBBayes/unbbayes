@@ -118,6 +118,28 @@ tests.
 
 Known JPF issues are on [Compatibility issue of OpenJDK and JPF](../wiki/compatibility-issue-of-openjdk-and-jpf.md).
 
+## Examples for File > Open Example
+
+Put example models in an `examples/` folder at the top of the plug-in's folder. **File > Open Example...** shows them under
+the plug-in's name. To give them names, add `examples/examples.json` (UTF-8):
+
+```json
+{
+  "examples": [
+    {
+      "file": "mebn/StarTrek/StarTrek.ubf",
+      "name": {"en": "Star Trek", "pt": "Star Trek"},
+      "description": {"en": "Which starships are a danger?", "pt": "Quais naves são um perigo?"}
+    }
+  ]
+}
+```
+
+- They show in the order of the list. Files that are not on it, such as data files, stay hidden.
+- `file` is relative to `examples/` and must be inside it. For a model made of several files, name their folder.
+- An entry that names no such file is left out. Without a list, or with one that is not valid JSON, every file UnBBayes can
+  open shows by its file name.
+
 ## Where this is in the code
 
 | Part | Class |

@@ -43,5 +43,14 @@ public class Resources extends ListResourceBundle {
 		{"LineAndColumn","line {0}, column {1}"},
 		{"EndOfScript","the end of the script"},
 		{"NonNumericOperand","The operand of {0} at {1} is not a number: a quoted string, or a name that is not a state or a variable declared before."},
+		{"ExpectedButFoundAt","Line {0}, column {1}: {2} expected, but found {3}."},
+		{"MissingElse","Line {0}, column {1}: this \"if\" has no \"else\". Every \"if\" needs a final \"else\", for when no condition holds."},
+		{"AName","a name"},
+		{"AValue","a number, a name or a function"},
+		{"AnyOrAll","'any' or 'all'"},
+		{"IfOrBlock","'if' or '['"},
+		{"BlockOrIf","'[' or 'if'"},
+		{"CommaOrBracket","',' or ']'"},
+		{"NameWithoutSpace","a name right after the separator, without a space,"},
 	};
 }

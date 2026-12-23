@@ -105,6 +105,10 @@ issue #525). Phase 1, the service, is tracked in #715.
     the operator's token edits it, and its `ownerToken` lets its holder read it. Over the WebSocket, `new_network` and
     `create_network` are refused (`not_allowed`): they would replace the whole network.
 
+    Turning sign-in `off` again opens none of these networks (#2968): with nobody signed in, a private one is `404
+    unknown_network` for everyone but the operator's token, and no list shows it, until sign-in is on again. Never go back
+    to a server version from before #2968 instead: it would open them all.
+
     **Actions** (#1465): `POST /api/v1/networks/{id}/actions/{action}` runs any action of the action
     layer (the MCP tools' names and arguments; `GET /api/v1/actions` lists them). Read-only actions take
     `?version=N`. Edits are logged as author `rest`, with the `Idempotency-Key` header (a UUID) as their
