@@ -64,6 +64,9 @@ class MergeQueueTest(unittest.TestCase):
         settings = "\n".join(line for line in labels.splitlines() if not line.lstrip().startswith("#"))
         self.assertNotIn("concurrency", settings)            # a group cancels waiting runs even with cancel-in-progress: false
         self.assertNotIn("cancel-in-progress", settings)
+        # and no run judges a stale payload: the script gets a token to read the labels as they are now
+        self.assertIn("  pull-requests: read\n", labels)
+        self.assertIn("          GH_TOKEN: ${{ github.token }}\n        run: python3 tools/ci/pr_labels.py\n", labels)
 
     def test_the_web_gate_reads_the_queue_entrys_files(self):
         web = text("web.yml")
