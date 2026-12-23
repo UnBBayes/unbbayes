@@ -11,6 +11,7 @@ Number	Request ID	Summary
 BUG LIST
 Number	Request ID	Summary
 1	552		In Portuguese the Sampling menu item said "Likelihood Weighting Sampling" and Global Option said just "Likelihood"; both now say "Ponderação pela verossimilhança", and the sample size window is a dialog of the UnBBayes window that closes after saving. Needs Monte Carlo simulation 1.2.0 or later (its sample size dialog, #552), released with it.
+2	2620		File > Open (and Open from Gallery) of a .net or XMLBIF network no longer asks which module to use with Likelihood Weighting Sampling preselected: the Likelihood Weighting Sampling module claims no file type, since its menu item asks for the network itself, so the network opens straight in the editor (as #565 and #1943 for the learning wizards).
 
 
 UNBBAYES PLUGIN - LIKELIHOOD WEIGHTING SIMULATION VERSION 1.2.1

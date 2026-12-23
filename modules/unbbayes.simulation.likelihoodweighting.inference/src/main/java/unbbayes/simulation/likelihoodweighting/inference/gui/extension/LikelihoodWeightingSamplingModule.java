@@ -29,6 +29,9 @@ public class LikelihoodWeightingSamplingModule extends UnBBayesModule implements
 	
 	private BaseIO io;
 
+	/** The .net and XMLBIF I/O {@link #openFile(File)} reads with; not exposed as {@link #getIO()} (#2620). */
+	private BaseIO networkIO;
+
 	private MCMainController lastBuiltMcMainController;
 	
 	/**
@@ -39,6 +42,12 @@ public class LikelihoodWeightingSamplingModule extends UnBBayesModule implements
 		
 		// setting up the i/o classes used by UnBBayesFrame in order to load a file from the main pane
 		this.io = new OwnerAwareFileExtensionIODelegator(this);
+		// The tool is started from its menu item and asks for the network itself (MCMainController#loadNet). It must
+		// not claim any file type, or File > Open of every .net asks which module to use, with a sampling module
+		// preselected (#2620, as #565 and #1943 for the learning wizards). So the I/O File > Open sees delegates to
+		// nothing, and openFile(File) reads networks through its own one.
+		((OwnerAwareFileExtensionIODelegator) this.io).getDelegators().clear();
+		this.networkIO = new OwnerAwareFileExtensionIODelegator(this);
 		
 		// let this frame to be invisible
 		this.setVisible(false);
@@ -112,7 +121,7 @@ public class LikelihoodWeightingSamplingModule extends UnBBayesModule implements
 	public UnBBayesModule openFile(File file) throws IOException {
 		try {
 			this.lastBuiltMcMainController = new MCMainController(new LikelihoodWeightingSampling(), false, this.getUnbbayesFrame()); // #552
-			this.lastBuiltMcMainController.setPn((ProbabilisticNetwork)this.getIO().load(file));
+			this.lastBuiltMcMainController.setPn((ProbabilisticNetwork)this.getNetworkIO().load(file));
 		} catch (ClassCastException e) {
 			throw new IllegalArgumentException("The loaded file must be a ProbabilisticNetwork", e);
 		}
@@ -133,9 +142,10 @@ public class LikelihoodWeightingSamplingModule extends UnBBayesModule implements
 	
 	
 
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.gui.IPersistenceAwareWindow#getIO()
+	/**
+	 * @return an I/O that supports no file, so that File &gt; Open never routes a file to this module (#2620): the
+	 *         Likelihood Weighting Sampling menu item asks for the network itself. {@link #openFile(File)} reads with
+	 *         {@link #getNetworkIO()} instead.
 	 */
 	public BaseIO getIO() {
 		return io;
@@ -146,6 +156,14 @@ public class LikelihoodWeightingSamplingModule extends UnBBayesModule implements
 	 */
 	public void setIO(BaseIO io) {
 		this.io = io;
+	}
+
+	/**
+	 * @return the I/O {@link #openFile(File)} reads networks with: the .net and XMLBIF formats. Not exposed as
+	 *         {@link #getIO()}, which File &gt; Open uses (#2620).
+	 */
+	public BaseIO getNetworkIO() {
+		return this.networkIO;
 	}
 
 }
