@@ -67,7 +67,7 @@ own record of time and heap moves there from `data/`, because `data/` is hashed 
     relations, so they are left out.
   - `states` lists the states that occur in the sample, because `import` keeps only those. `original_states` lists all
     of the resident's states, in the original's order. A state the sample never drew gets probability 0 in the learned
-    model, and the report counts it under `kl_infinite`.
+    model: part (b) counts it under `kl_infinite`, and part (c) compares it as 0.
   - `entities` gives each entity of the population, by name, with its learned type and row.
 - **`queries.json`.** One question per sampled resident that has one argument and that the learner modelled, in name
   order. The question is about the first entity the sampler drew that resident for. It has no findings, so each model

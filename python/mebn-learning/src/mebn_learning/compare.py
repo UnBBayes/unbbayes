@@ -469,8 +469,12 @@ def queries(run: Run, runner: Runner) -> dict:
         row = {"question": q["question"], "original": o, "learned": lr}
         if "error" not in o and "error" not in lr:
             attr_of = {v["resident"]: k for k, v in run.mapping.get("attributes", {}).items()}
-            names = run.mapping.get("attributes", {}).get(attr_of.get(q["question"]["node"], ""), {}).get("states", {})
+            m = run.mapping.get("attributes", {}).get(attr_of.get(q["question"]["node"], ""), {})
+            names = m.get("states", {})
             lm = {_state_name(st, names): v for st, v in zip(lr["states"], lr["marginals"])}
+            # a state of the original that the sample never drew is not a learned state: the learned model gives it 0 (#2580)
+            for s in m.get("original_states", []):
+                lm.setdefault(s, 0.0)
             diffs = [abs(om - lm.get(s, float("nan"))) for s, om in zip(o["states"], o["marginals"])]
             if any(math.isnan(d) for d in diffs):
                 row["state_mismatch"] = {"original": o["states"], "learned": lr["states"]}
