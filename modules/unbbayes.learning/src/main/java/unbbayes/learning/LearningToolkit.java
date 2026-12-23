@@ -322,8 +322,42 @@ public abstract class LearningToolkit{
 		// rows in the data with any missing data in the variable itself or in its parents
 		List<Integer> missingRows = new ArrayList<>();
 		
+		// Fast path (#2694): when every parent is a column of the data, the joint parent state of a row is plain integer
+		// arithmetic, so no list is built per row. It counts exactly as the general loop below does (that loop's list
+		// has one entry here, so it adds 1f, or vector[row] / 1f), and leaves maxVector as that loop leaves it.
+		boolean allParentsInData = true;
+		for (int position : positionVector) {
+			allParentsInData &= position >= 0;
+		}
+		if (allParentsInData && caseNumber > 0) {
+			// stride[p]: the product of the state counts of the parents after p (the general loop's cumulative maxVector)
+			int[] stride = new int[parentsLength];
+			for (int p = parentsLength - 1; p >= 0; p--) {
+				stride[p] = (p == parentsLength - 1) ? 1 : stride[p + 1] * maxVector[p + 1];
+			}
+			for (int p = parentsLength - 2; p >= 0; p--) {
+				maxVector[p] *= maxVector[p + 1];
+			}
+			for (int dataRow = 0; dataRow < caseNumber; dataRow++) {
+				int[] row = dataBase[dataRow];
+				boolean missing = row[pos] == -1;
+				int index = 0;
+				for (int p = 0; p < parentsLength && !missing; p++) {
+					int state = row[positionVector[p]];
+					missing = state == -1;
+					index += state * stride[p];
+				}
+				if (missing) {
+					missingRows.add(dataRow);
+				} else if (!compacted) {
+					arrayNijk[row[pos]][index] += 1f / 1f;
+				} else {
+					arrayNijk[row[pos]][index] += vector[dataRow] / 1f;
+				}
+			}
+		}
 		
-		for (int dataRow = 0; dataRow < caseNumber; dataRow++) {
+		for (int dataRow = 0; dataRow < (allParentsInData ? 0 : caseNumber); dataRow++) {
 //			int index = 0;
 			// use a list to support parents not declared in data
 			// (parents declared in data will have only 1 entry, while the number of entries
