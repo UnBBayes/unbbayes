@@ -5,9 +5,8 @@ import java.util.Arrays;
 import unbbayes.learning.LearningBudget;
 import unbbayes.learning.LearningCancelledException;
 import unbbayes.learning.StructureConstraints;
-import unbbayes.learning.constraint.ConditionalIndependenceTest;
+import unbbayes.learning.constraint.BudgetedIndependenceTest;
 import unbbayes.learning.constraint.ContingencyTest;
-import unbbayes.learning.constraint.IndependenceTestResult;
 import unbbayes.learning.constraint.MaxMinParentsChildren;
 import unbbayes.learning.score.BicScore;
 import unbbayes.learning.score.DataScore;
@@ -187,12 +186,12 @@ public class MaxMinHillClimbing {
 	 */
 	public SearchResult learn() {
 		ContingencyTest contingency = ContingencyTest.fromData(data, ContingencyTest.Statistic.G_SQUARED);
-		BudgetedTest test = new BudgetedTest(contingency, budget);
+		BudgetedIndependenceTest test = new BudgetedIndependenceTest(contingency, budget);
 		MaxMinParentsChildren mmpc = new MaxMinParentsChildren(test, Arrays.asList(names)).setAlpha(alpha)
 				.setMaxConditioningSize(maxConditioningSize);
 		try {
 			skeleton = mmpc.skeleton();
-		} catch (BudgetedTest.OutOfTime expired) {
+		} catch (BudgetedIndependenceTest.OutOfTime expired) {
 			// no finished skeleton: allow no arc, so the search (whose budget has run out too) keeps the start
 			skeleton = new boolean[names.length][names.length];
 		}
@@ -237,43 +236,5 @@ public class MaxMinHillClimbing {
 	/** @return how many rows were left out because they had a missing value. */
 	public int getDroppedRowCount() {
 		return data.getDroppedRowCount();
-	}
-
-	/** The skeleton's test, checking the budget before each test (#1090). */
-	private static final class BudgetedTest implements ConditionalIndependenceTest {
-		private final ConditionalIndependenceTest test;
-		private final LearningBudget budget;
-
-		BudgetedTest(ConditionalIndependenceTest test, LearningBudget budget) {
-			this.test = test;
-			this.budget = budget;
-		}
-
-		@Override
-		public IndependenceTestResult test(int x, int y, int[] z) {
-			if (budget.shouldStop()) {
-				throw new OutOfTime();
-			}
-			return test.test(x, y, z);
-		}
-
-		@Override
-		public int getVariableCount() {
-			return test.getVariableCount();
-		}
-
-		@Override
-		public long getTestCount() {
-			return test.getTestCount();
-		}
-
-		/** Unwinds the skeleton when the time runs out; caught in {@link MaxMinHillClimbing#learn()}. */
-		static final class OutOfTime extends RuntimeException {
-			private static final long serialVersionUID = 1L;
-
-			OutOfTime() {
-				super(null, null, false, false); // control flow only: no stack trace
-			}
-		}
 	}
 }

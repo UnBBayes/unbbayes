@@ -33,6 +33,7 @@ public interface DataLearner {
 		private final List<String[]> requiredArcs;
 		private final List<String[]> forbiddenArcs;
 		private final List<String> order;
+		private final double searchSeconds;
 
 		/**
 		 * @param algorithm     one of {@link DataLearner#getAlgorithms()}; null for the first
@@ -41,6 +42,23 @@ public interface DataLearner {
 		 * @param order         variables that come first, causes before effects; null for none
 		 */
 		public Request(String algorithm, List<String[]> requiredArcs, List<String[]> forbiddenArcs, List<String> order) {
+			this(algorithm, requiredArcs, forbiddenArcs, order, 0);
+		}
+
+		/**
+		 * A request with a time limit for the structure search (issue #1090).
+		 *
+		 * @param algorithm     one of {@link DataLearner#getAlgorithms()}; null for the first
+		 * @param requiredArcs  arcs {from, to} the network must have; null for none
+		 * @param forbiddenArcs arcs {from, to} it must not have; null for none
+		 * @param order         variables that come first, causes before effects; null for none
+		 * @param searchSeconds how long the structure search may run; when it runs out, a learner
+		 *                      that supports it keeps the best structure so far and says so in its
+		 *                      report ({@code "stoppedEarly": true}). 0 or less for no limit.
+		 */
+		public Request(String algorithm, List<String[]> requiredArcs, List<String[]> forbiddenArcs, List<String> order,
+				double searchSeconds) {
+			this.searchSeconds = Double.isNaN(searchSeconds) || searchSeconds < 0 ? 0 : searchSeconds;
 			this.algorithm = algorithm;
 			this.requiredArcs = requiredArcs == null ? Collections.<String[]>emptyList() : requiredArcs;
 			this.forbiddenArcs = forbiddenArcs == null ? Collections.<String[]>emptyList() : forbiddenArcs;
@@ -65,6 +83,11 @@ public interface DataLearner {
 		/** Variables that come first, causes before effects; empty for none. */
 		public List<String> getOrder() {
 			return order;
+		}
+
+		/** How long the structure search may run, in seconds; 0 for no limit (issue #1090). */
+		public double getSearchSeconds() {
+			return searchSeconds;
 		}
 	}
 

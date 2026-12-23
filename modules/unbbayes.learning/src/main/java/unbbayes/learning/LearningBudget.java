@@ -13,8 +13,11 @@ package unbbayes.learning;
  * <li><b>The flag is cancelled, or the running thread is interrupted:</b> the learner gives no network
  * and throws {@link LearningCancelledException}, as #1687 does.</li>
  * </ul>
- * Learners check the budget once per unit of work (one candidate move, one test), so a run overshoots
- * its deadline by at most one such unit.
+ * Learners check the budget once per unit of work (one candidate move, one scored operator, one test,
+ * one resample), so a run usually overshoots its deadline by about one such unit. Work between the
+ * checks is not bounded by it: GES's operator enumeration and the closing steps (applying the
+ * constraints' orientations, the final score) still run, and the bootstrap's first resample always
+ * runs in full.
  * <pre>
  * LearningBudget budget = LearningBudget.ofSeconds(30).withCancelFlag(flag);
  * SearchResult result = new HillClimbingSearch(score).setBudget(budget).search();

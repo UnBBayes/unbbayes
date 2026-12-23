@@ -75,29 +75,54 @@ public class AlgorithmController{
 	 */
 	public AlgorithmController(List<Node> variables,int[][] matrix, int[] vector,
 	        long caseNumber, String[] pamp, boolean compacted, StructureConstraints constraints){
+		this(variables, matrix, vector, caseNumber, pamp, compacted, constraints, null);
+	}
+
+	/** Whether the search's time budget ran out (issue #1090). */
+	private boolean stoppedEarly;
+
+	/**
+	 * Runs a structure search under background knowledge and a time budget (issue #1090).
+	 * <p>
+	 * K2, hill climbing, tabu, GES and MMHC take the budget ({@link #supportsBudget}): when its deadline
+	 * passes, the search stops and the variables' parent lists get the best structure it has, and
+	 * {@link #isStoppedEarly()} says so. A cancel through the budget's {@link CancelFlag} throws
+	 * {@link LearningCancelledException}. The other algorithms ignore the budget.
+	 *
+	 * @param budget the time budget and cancel switch; null for unlimited.
+	 * @see #AlgorithmController(List, int[][], int[], long, String[], boolean, StructureConstraints)
+	 */
+	public AlgorithmController(List<Node> variables,int[][] matrix, int[] vector,
+	        long caseNumber, String[] pamp, boolean compacted, StructureConstraints constraints,
+	        LearningBudget budget){
 	        if (constraints != null && !constraints.isEmpty() && !supportsConstraints(pamp)) {
 	        	throw new IllegalArgumentException("Structure constraints are used by MMHC, Tabu, GES, GES_DAG, K2 and HillClimbing only, not by "
 	        			+ pamp[0] + " " + pamp[1]);
 	        }
 	        if(pamp[0].equalsIgnoreCase(PARADIGMS.Scoring.name())){
 	        	if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.K2.name())){
-	        		new K2(variables, matrix, vector, caseNumber,pamp[2],pamp[3],compacted, constraints);
+	        		stoppedEarly = K2.withBudget(variables, matrix, vector, caseNumber, pamp[2], pamp[3], compacted,
+	        				constraints, budget).isStoppedEarly();
 	        	}
 	        	else if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.B.name())){
 	        		B b = new B(variables, matrix, vector,caseNumber,pamp[2], pamp[3],compacted);	        			
 	        	}
 	        	else if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.HillClimbing.name())){
-	        		runHillClimbing(variables, matrix, vector, caseNumber, pamp, compacted, constraints);
+	        		stoppedEarly = new LocalSearchToolkit(false, variables, matrix, vector, caseNumber, pamp[2], pamp[3],
+	        				compacted, constraints, budget).getResult().isStoppedEarly();
 	        	}
 	        	else if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.Tabu.name())){
-	        		new LocalSearchToolkit(true, variables, matrix, vector, caseNumber, pamp[2], pamp[3], compacted, constraints);
+	        		stoppedEarly = new LocalSearchToolkit(true, variables, matrix, vector, caseNumber, pamp[2], pamp[3],
+	        				compacted, constraints, budget).getResult().isStoppedEarly();
 	        	}
 	        	else if(isGes(pamp)){
-	        		new GesToolkit(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.GES_DAG.name()), variables, matrix, vector,
-	        				caseNumber, pamp[2], pamp[3], compacted, constraints);
+	        		stoppedEarly = new GesToolkit(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.GES_DAG.name()), variables,
+	        				matrix, vector, caseNumber, pamp[2], pamp[3], compacted, constraints, budget).getResult()
+	        				.isStoppedEarly();
 	        	}
 	        	else if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.MMHC.name())){
-	        		LocalSearchToolkit.mmhc(variables, matrix, vector, caseNumber, pamp[2], pamp[3], compacted, constraints);
+	        		stoppedEarly = LocalSearchToolkit.mmhc(variables, matrix, vector, caseNumber, pamp[2], pamp[3], compacted,
+	        				constraints, budget).getResult().isStoppedEarly();
 	        	}        		        		        	
 	        } else if (pamp[0].equalsIgnoreCase(PARADIGMS.IC.name())){ 
 	        	if(pamp[1].equalsIgnoreCase(INDEPENDENCE_ALGORITHM_CBLA)){
@@ -113,6 +138,20 @@ public class AlgorithmController{
 	        }	        
 	} 
 	
+	/** @return whether the search stopped because its time budget ran out (issue #1090). */
+	public boolean isStoppedEarly() {
+		return stoppedEarly;
+	}
+
+	/**
+	 * @param pamp paradigm, algorithm, metric and parameter.
+	 * @return whether the algorithm takes a time budget (issue #1090): the same ones as
+	 *         {@link #supportsConstraints}, K2, hill climbing, tabu, GES and MMHC.
+	 */
+	public static boolean supportsBudget(String[] pamp) {
+		return supportsConstraints(pamp);
+	}
+
 	/**
 	 * @param pamp paradigm, algorithm, metric and parameter.
 	 * @return whether the algorithm applies {@link StructureConstraints}: K2, hill climbing, tabu, GES and MMHC.

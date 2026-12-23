@@ -5,6 +5,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 ## 0.2.0 (unreleased)
 
+- **A test pins which relation a dependant follows in the H5 split** (#2559, asked on #2427 before the run freeze): in rel-salt's shape, `salesdocumentitem`'s customer relations (`BILLTOPARTY` and the others) sort before `SALESDOCUMENT` but reach no root entity, so the item follows its sales document, in random folds and in the split by time. No code change: `make_split` already takes the first relation by name whose target reaches the root.
 - **`h5 --run-freeze` refuses every result-changing option that differs from the freeze** (#2519): the databases
   (exactly rel-f1, rel-stack and rel-salt), `--db`, `--generated`, `--root-entities`, each declaration's sha256, root and
   time column, `--seed`, `--folds`, `--resamples` and `--no-second-rule-set`, all before any data is read. **Seeds come
