@@ -10,6 +10,8 @@ The stored worlds (every world folder, its `run.json` and `measures.json`, and t
 - the engine it called is the counted runs' build, at `086aff1b`. Section 12 runs only the evaluation again: main's engine has since changed its answers themselves (#2731 refuses evidence of probability zero; #2792 answers underflowing evidence in double precision), which would change what the systems answer, not only how the answers are read;
 - the re-evaluated worlds are one archive, 4.2 MB, sha256 `feff158543d0ce5a7c9f30bf064732a086510ea15d0ef8fe81f6291e302c6979`, with the run's log.
 
+**Standing caveat** (the reviewer's and the research lead's, edit 4 of the read of #2791): no decision-quality number from a large mechanical query is read as a model comparison until #2792 (the engine's float32 underflow) is fixed. Those are the queries where the reference went unanswered, or could have: the many findings of a large query make the probability of the evidence fall below float32's range, and the engine of these runs then gives no answer.
+
 **Reading the Vehicle Identification tables** (the research lead's read of the re-evaluation):
 
 - the learned model's decision-quality column depends on the learner not choosing MODE. A family whose aggregator is MODE, or that has such a family among its parents, is not exported yet: the exporter does not write it at all (the learned `.ubf` has no such node), so the learned model answers no query on it. The worlds the learned model answers are therefore chosen by its own output; the "paired" table under each decision-quality table gives every system's means over the same worlds, and is the one to compare systems by;
