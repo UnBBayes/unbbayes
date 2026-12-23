@@ -1,3 +1,13 @@
+UNBBAYES PLUGIN - SBN VERSION 0.2.1
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Needs Learning 1.17.0 or later.
+
+BUG LIST
+Number	Request ID	Summary
+1	2719		Parameter learning from the sbn command line (-n network -t data) learned wrong tables for the children of a deterministic node that is not in the data and has two or more parents (the OR and AND nodes of the SBN networks): Learning's EM started such a node from a uniform table and never converged. SBN now builds on Learning 1.17.0, which has the fix; on the test network sv6 the first two counts of sv4_ccs0_10 are 24 and 15 where 19.5 and 19.5 were learned, and the fit takes about 1 s instead of 75 s.
+
+
 UNBBAYES PLUGIN - SBN VERSION 0.2.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
