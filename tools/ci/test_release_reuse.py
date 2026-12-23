@@ -22,13 +22,28 @@ POM = """<project>
 \t\t\t<artifactId>unbbayes</artifactId>
 \t\t\t<version>{v}</version>
 \t\t</dependency>
+\t\t<dependency>
+\t\t\t<groupId>junit</groupId>
+\t\t\t<artifactId>junit</artifactId>
+\t\t\t<version>{junit}</version>
+\t\t</dependency>
 \t</dependencies>
+\t<build>
+\t\t<plugins>
+\t\t\t<plugin>
+\t\t\t\t<groupId>org.apache.maven.plugins</groupId>
+\t\t\t\t<artifactId>maven-surefire-plugin</artifactId>
+\t\t\t\t<version>{surefire}</version>
+\t\t\t</plugin>
+\t\t</plugins>
+\t</build>
 </project>
 """
 PLUGIN = """<?xml version="1.0" ?>
 <plugin id="unbbayes.learning" version="{v}">
     <runtime>
         <library id="unbbayes.learning" path="unbbayes.learning-{v}.jar" type="code" />
+        <library id="weka" path="lib/weka-{weka}.jar" type="code" />
     </runtime>
 </plugin>
 """
@@ -36,8 +51,15 @@ PROPS = "name=UnBBayes\nversion={v}\n"
 JAVA = "class A {{ int x = {x}; }}\n"
 
 
-def pom(v="1.16.0-SNAPSHOT", core="4.50.0", timeout="10"):
-    return POM.format(v=v, core=core, timeout=timeout)
+VERSIONS = "# what set_versions writes (#475)\nunbbayes        4.51.0\nunbbayes.learning   1.16.0  # a comment\n"
+
+
+def pom(v="1.16.0-SNAPSHOT", core="4.50.0", timeout="10", junit="4.13.2", surefire="3.5.2"):
+    return POM.format(v=v, core=core, timeout=timeout, junit=junit, surefire=surefire)
+
+
+def plugin(v="1.16.0-SNAPSHOT", weka="3.8.6"):
+    return PLUGIN.format(v=v, weka=weka)
 
 
 class Repo:
@@ -69,7 +91,8 @@ class Repo:
 def base_files(v="1.16.0-SNAPSHOT"):
     return {
         "modules/unbbayes.learning/pom.xml": pom(v),
-        "modules/unbbayes.learning/plugins/unbbayes.learning/plugin.xml": PLUGIN.format(v=v),
+        "modules/unbbayes.learning/plugins/unbbayes.learning/plugin.xml": plugin(v),
+        "tools/release/versions.txt": VERSIONS,
         "src/main/resources/application.properties": PROPS.format(v=v),
         "src/main/java/A.java": JAVA.format(x=1),
     }
@@ -148,6 +171,43 @@ class ReleaseReuseTest(unittest.TestCase):
         f["modules/unbbayes.learning/pom.xml"] = pom(timeout="20")
         self.repo.commit(f)
         self.assertRuns([run(self.green)], "changes more than a version")
+
+    def test_a_third_party_dependency_bump_runs_everything(self):
+        # a release branch may get a cherry-picked library bump: the green run never tested it (#2612 review)
+        files = base_files("1.16.0")
+        files["modules/unbbayes.learning/pom.xml"] = pom("1.16.0", junit="4.13.3")
+        self.repo.commit(files)
+        self.assertRuns([run(self.green)], "the version of dependency junit, which the release commit does not write")
+
+    def test_a_third_party_maven_plugin_bump_runs_everything(self):
+        files = base_files()
+        files["modules/unbbayes.learning/pom.xml"] = pom(surefire="3.5.3")
+        self.repo.commit(files)
+        self.assertRuns([run(self.green)], "the version of plugin maven-surefire-plugin")
+
+    def test_a_third_party_library_jar_rename_runs_everything(self):
+        files = base_files("1.16.0")
+        files["modules/unbbayes.learning/plugins/unbbayes.learning/plugin.xml"] = plugin("1.16.0", weka="3.8.7")
+        self.repo.commit(files)
+        self.assertRuns([run(self.green)], "renames a library that is not an UnBBayes module")
+
+    def test_an_unbbayes_inter_module_bump_still_reuses(self):
+        # the dependency on core (unbbayes, in versions.txt) moves with the release, as set_versions writes it
+        files = base_files()
+        old = "<artifactId>unbbayes</artifactId>\n\t\t\t<version>1.16.0-SNAPSHOT</version>"
+        self.assertIn(old, files["modules/unbbayes.learning/pom.xml"])
+        files["modules/unbbayes.learning/pom.xml"] = files["modules/unbbayes.learning/pom.xml"].replace(
+            old, "<artifactId>unbbayes</artifactId>\n\t\t\t<version>4.51.0</version>")
+        self.repo.commit(files)
+        reused, report = self.decide([run(self.green)])
+        self.assertEqual(111, reused["databaseId"], report)
+
+    def test_without_a_versions_file_only_the_own_versions_may_differ(self):
+        green = self.repo.commit({}, remove=["tools/release/versions.txt"])
+        files = base_files("1.16.0")
+        del files["tools/release/versions.txt"]
+        self.repo.commit(files)
+        self.assertRuns([run(green)], "not an UnBBayes module")  # fail safe: no module is known
 
     def test_a_line_added_to_a_pom_runs_everything(self):
         f = base_files()
@@ -257,6 +317,24 @@ class MaskTest(unittest.TestCase):
         self.assertIsNone(rr.mask('<import plugin-id="y" plugin-version="1.0.0"/>', "plugin.xml"))
         self.assertEqual("version=<V>", rr.mask("version=4.51.0", "application.properties"))
         self.assertIsNone(rr.mask("api.version=4.51.0", "application.properties"))
+
+    def test_whose_version_a_pom_line_is(self):
+        owners = rr.pom_version_owners(pom())
+        self.assertEqual(sorted([("project", "unbbayes.learning"), ("dependency", "unbbayes"), ("dependency", "junit"),
+                                 ("plugin", "maven-surefire-plugin")]), sorted(owners.values()))
+        modules = rr.read_modules(VERSIONS)
+        self.assertEqual({"unbbayes", "unbbayes.learning"}, modules)
+        self.assertTrue(rr.written_by_release(("project", "x"), modules))
+        self.assertTrue(rr.written_by_release(("parent", "unbbayes"), modules))
+        self.assertFalse(rr.written_by_release(("parent", "spring-boot-starter-parent"), modules))
+        self.assertFalse(rr.written_by_release(("plugin", "unbbayes"), modules))  # set_versions writes no plugin
+        self.assertTrue(rr.library_written_by_release('<library path="unbbayes.learning-1.0.jar"/>', modules))
+        self.assertFalse(rr.library_written_by_release('<library path="lib/weka-3.8.6.jar"/>', modules))
+
+    def test_a_commented_out_version_is_no_owner(self):
+        text = ("<project>\n<!-- <dependency><artifactId>junit</artifactId>\n<version>1.0</version></dependency> -->\n"
+                "<version>2.0</version>\n</project>\n")
+        self.assertEqual({3: ("project", None)}, rr.pom_version_owners(text))
 
 
 class WorkflowTest(unittest.TestCase):
