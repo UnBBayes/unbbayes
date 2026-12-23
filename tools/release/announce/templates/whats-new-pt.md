@@ -35,9 +35,9 @@ intervalos, o UnBBayes dá a menor e a maior probabilidade que eles permitem, e 
 
 ### Corrigido
 
-- **Redes grandes compilam e propagam mais rápido**, com os mesmos resultados (#2692, #2693).
-- **Abrir e Salvar não começam mais na raiz do disco** (#2905). O aplicativo para desktop começa na sua pasta
-  Documentos; o ZIP continua na pasta em que foi aberto.
+- **Redes grandes compilam e propagam mais rápido**, com os mesmos resultados (#2684, #2692, #2693).
+- **Abrir e Salvar não começam mais na raiz do disco** (#2905). Quando o UnBBayes é aberto a partir dela, eles
+  começam na sua pasta Documentos; senão, na pasta em que ele foi aberto.
 - **A abertura não consulta mais o nome do computador** (#2903), que o UnBBayes não usa. No Linux, o próprio Java
   ainda o consulta uma vez.
 - **Os cartões de crença não se sobrepõem mais** nas redes criadas sem posições pela camada de ações (#1843). O
