@@ -77,6 +77,8 @@ Each plug-in ZIP below was installed into a fresh copy of this download and chec
 - **Learning from data needs the Learning plug-in 1.16.0**, which follows this release.
 - Compiling a network with a clique above 2^20 cells can take seconds longer. A clique above 2^31 cells is refused.
 - **Win95pts** differs from the HUJI original in 269 of 574 table rows (bnlearn's version); **ProcurementRedFlags** probabilities are illustrative. A typed URL in File > Open from Gallery... opens without the SHA-256 check, and the dialog says so. The Assistant is alpha.
+- **Open dialogs.** With the sampling plug-ins installed (Gibbs Sampling, Logic Sampling, Likelihood Weighting Sampling), opening a network asks which module should handle it. Pick **Probabilistic Network** to open it in the editor with exact inference (junction tree), as the tutorials do ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
+- **Open dialogs.** With the PR-OWL 2 RL plug-in installed, opening a `.ubf` file asks for the file format. Pick **UnBBayes File with PR-OWL 2.0** for PR-OWL 2 models ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
 - **MLN** inference needs a PostgreSQL server, and **PR-OWL 2 RL** queries need a GraphDB server; the tutorials show how to set them up (#511, #606).
 
 Please report problems as [GitHub issues](https://github.com/UnBBayes/unbbayes/issues).
