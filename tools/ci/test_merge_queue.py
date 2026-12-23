@@ -1,8 +1,11 @@
 """Pins what the merge queue needs from the workflows (#1508).
 
 The ruleset of main requires five checks: build, headless (build.yml), checks (checks.yml), image-gate (web.yml) and
-labels (pr-labels.yml). In a merge queue GitHub runs them on a `merge_group` event; a workflow that does not start on
-it never reports, and the queue waits until it times out.
+labels (pr-labels.yml on a pull request, queue-labels.yml on a queue entry). In a merge queue GitHub runs them on a
+`merge_group` event; a workflow that does not start on it never reports, and the queue waits until it times out.
+
+What these tests cannot show is that GitHub starts a workflow on a queue run: pr-labels.yml had the trigger, passed
+them, and was refused on the first real queue run (2026-12-23). Only a queue run shows that.
 """
 import re
 import unittest
@@ -10,7 +13,7 @@ from pathlib import Path
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 REQUIRED = {"build.yml": ("build", "headless"), "checks.yml": ("checks",), "web.yml": ("image-gate",),
-            "pr-labels.yml": ("labels",)}
+            "queue-labels.yml": ("labels",)}
 
 
 def text(name):
@@ -35,7 +38,7 @@ class MergeQueueTest(unittest.TestCase):
         # queue, and with cancel-in-progress one entry would cancel the required check of another
         for name in REQUIRED:
             found = re.search(r"(?m)^  group: (.*)$", text(name))
-            if name == "pr-labels.yml":                      # it has no group at all: see the test on its cancelled runs
+            if name == "queue-labels.yml":                   # no group at all: nothing may cancel a required check
                 self.assertIsNone(found)
                 continue
             self.assertRegex(found.group(1), r"\|\| github\.ref \}\}$", name)
@@ -53,10 +56,15 @@ class MergeQueueTest(unittest.TestCase):
                       "fromJSON('[\"ubuntu-latest\",\"windows-latest\"]')", build)
         self.assertIn("github.event_name != 'pull_request' && github.event_name != 'merge_group' &&", build)
 
-    def test_labels_passes_on_a_queue_entry_without_running_the_script(self):
-        labels = text("pr-labels.yml")
-        self.assertEqual(2, labels.count("if: github.event_name != 'merge_group'"))
-        self.assertIn("if: github.event_name == 'merge_group'", labels)
+    def test_the_queues_labels_check_is_its_own_workflow_with_that_one_trigger(self):
+        # pr-labels.yml (pull_request_target) is refused on a queue run, so it must not carry the trigger again,
+        # and the queue's workflow must never run on a pull request, where it would pass in place of the real check
+        self.assertEqual({"pull_request_target"}, triggers("pr-labels.yml"))
+        self.assertEqual({"merge_group"}, triggers("queue-labels.yml"))
+        queue = text("queue-labels.yml")
+        self.assertIn("\npermissions: {}\n", queue)
+        self.assertNotIn("checkout", "\n".join(l for l in queue.splitlines() if not l.lstrip().startswith("#")))
+        self.assertNotIn("merge_group", "\n".join(l for l in text("pr-labels.yml").splitlines() if not l.lstrip().startswith("#")))
 
     def test_no_run_of_the_required_labels_check_is_ever_cancelled(self):
         """A cancelled run of a required check counts as failed: a relabel blocked #2697 until the runs were re-run."""

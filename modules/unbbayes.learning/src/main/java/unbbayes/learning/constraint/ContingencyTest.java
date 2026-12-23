@@ -255,6 +255,9 @@ public class ContingencyTest implements ConditionalIndependenceTest {
 			}
 			radix *= arities[v];
 		}
+		if (denseStrata && fitsInLong && radix <= Math.max(DENSE_STRATA_MIN, data.length)) {
+			return countDense(x, y, z, rx, ry, (int) radix);
+		}
 		Map<Object, double[]> strata = new HashMap<Object, double[]>();
 		rows: for (int r = 0; r < data.length; r++) {
 			int[] row = data[r];
@@ -287,6 +290,81 @@ public class ContingencyTest implements ConditionalIndependenceTest {
 				strata.put(stratum, cells);
 			}
 			cells[vx * ry + vy] += weights == null ? 1 : weights[r];
+		}
+		return strata;
+	}
+
+	/** Up to this many strata (or one per row, if more), {@link #count} counts in an array (#2694). */
+	private static final int DENSE_STRATA_MIN = 4096;
+
+	/** Whether {@link #count} may count in an array; tests turn it off to compare both ways (#2694). */
+	boolean denseStrata = true;
+
+	/** The data by column, made on the first array count (#2694); see {@link #columns()}. */
+	private int[][] columns;
+
+	/**
+	 * The data by column: {@code columns()[v][r] == data[r][v]}. A test reads two or three columns of every row, and
+	 * reading them from their own arrays, in order, is much faster than visiting one row array after another.
+	 */
+	private int[][] columns() {
+		if (columns == null) {
+			int[][] byColumn = new int[arities.length][data.length];
+			for (int r = 0; r < data.length; r++) {
+				int[] row = data[r];
+				for (int v = 0; v < arities.length; v++) {
+					byColumn[v][r] = row[v];
+				}
+			}
+			columns = byColumn;
+		}
+		return columns;
+	}
+
+	/**
+	 * {@link #count} when every stratum key fits in an array of {@code radix} entries (#2694): no boxed key and no map
+	 * lookup per row, and the rows read by column, which were most of PCStableTest's time. The map it returns has the same keys, values and
+	 * insertion order (each stratum's first row) as {@link #count}'s own, so it iterates in the same order and the
+	 * statistic sums the same numbers in the same order.
+	 */
+	private Map<Object, double[]> countDense(int x, int y, int[] z, int rx, int ry, int radix) {
+		double[][] dense = new double[radix][];
+		int[] firstSeen = new int[Math.min(radix, data.length)];
+		int seen = 0;
+		int[][] columns = columns();
+		int[] xs = columns[x];
+		int[] ys = columns[y];
+		int[][] zs = new int[z.length][];
+		int[] zArities = new int[z.length];
+		for (int i = 0; i < z.length; i++) {
+			zs[i] = columns[z[i]];
+			zArities[i] = arities[z[i]];
+		}
+		rows: for (int r = 0; r < data.length; r++) {
+			int vx = xs[r];
+			int vy = ys[r];
+			if (vx == MISSING || vy == MISSING) {
+				continue;
+			}
+			int key = 0;
+			for (int i = 0; i < zs.length; i++) {
+				int value = zs[i][r];
+				if (value == MISSING) {
+					continue rows;
+				}
+				key = key * zArities[i] + value;
+			}
+			double[] cells = dense[key];
+			if (cells == null) {
+				cells = new double[rx * ry];
+				dense[key] = cells;
+				firstSeen[seen++] = key;
+			}
+			cells[vx * ry + vy] += weights == null ? 1 : weights[r];
+		}
+		Map<Object, double[]> strata = new HashMap<Object, double[]>();
+		for (int i = 0; i < seen; i++) {
+			strata.put(Long.valueOf(firstSeen[i]), dense[firstSeen[i]]);
 		}
 		return strata;
 	}
