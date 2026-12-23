@@ -6,6 +6,7 @@ BUG LIST
 Number	Request ID	Summary
 1	2544		The README.txt in the plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page (https://unbbayes.org/unbbayes/get-started/install/).
 2	2775		Opening a PR-OWL 2 file (and a MEDG decision model) waited for the reasoner in whole 0.9-second steps even when it was ready sooner; it now goes on as soon as the reasoner is ready (the longest wait is unchanged).
+3	2236		Every PR-OWL 2 or MEDG file opened through Protégé added its definitions mappers once more to the list that every later Protégé editor kit gets, so the list grew by one or two entries per file for the whole session. A mapper that resolves the same ontology to the same file now takes the place of the earlier one, and the list stays as it was after the first file. What a file opens to is unchanged.
 
 
 UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.14
