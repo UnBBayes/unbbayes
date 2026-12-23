@@ -25,7 +25,7 @@ import zipfile
 from pathlib import Path
 
 REPO = "UnBBayes/unbbayes"
-MEBN_PLUGIN_VERSION = "1.22.0"  # the unbbayes.prs.mebn release in the core release below; 1.22.0 is the first with HeadlessMebnCli, which `compare` runs (#2581)
+MEBN_PLUGIN_VERSION = "1.22.0"  # the unbbayes.prs.mebn release in the core release below; 1.22.0 is the first with HeadlessMebnCli, whose engine `compare` runs, through QueryWorld (#2581, #2886)
 MAIN_CLASS = "unbbayes.learning.mebn.Main"
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)  # reproducible jar
 SIGNATURES = (".SF", ".DSA", ".RSA", ".EC")

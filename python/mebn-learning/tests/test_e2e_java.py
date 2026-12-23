@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -73,6 +74,20 @@ def test_every_question_is_answered_by_both_models(run_dir):
         assert "error" not in row["original"], (qid, row["original"])
         assert "error" not in row["learned"], (qid, row["learned"])
         assert "tv" in row and "state_mismatch" not in row, (qid, row)  # every question is compared, state by state
+
+
+def test_a_plm_beside_the_mtheory_does_not_change_the_answers(run_dir, tmp_path):
+    """#2886: the data are sampled without the facts of the MTheory's own ``.plm``, so both models answer without them.
+
+    ``run_dir`` ran on the example folder, which has the ``.plm``; this run is on a copy of the ``.ubf`` and ``.owl`` only.
+    """
+    assert (run_dir / "original.plm").is_file()
+    for suffix in (".ubf", ".owl"):
+        shutil.copyfile(VI.with_suffix(suffix), tmp_path / f"VehicleIdentification{suffix}")
+    alone = tmp_path / "run"
+    assert e2e.run(tmp_path / VI.name, POPULATION, SEED, alone) == e2e.EXIT_OK
+    assert not (alone / "original.plm").exists()
+    assert _report(alone) == _report(run_dir)
 
 
 def test_the_learned_model_answers_a_root_question_with_its_learned_table(run_dir):

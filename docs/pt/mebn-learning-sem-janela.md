@@ -100,14 +100,16 @@ amostra, como variação total (TV; 0 é igual, 1 é o mais distante possível):
 
 `MTI` e `Speed` têm dois argumentos (um objeto e um instante de tempo), e esta parte cobre só nós com um.
 
-**(c) Perguntas.** Cada pergunta é feita às duas MTheories, sem evidências:
+**(c) Perguntas.** Cada pergunta é feita às duas MTheories na população amostrada, sem evidências. Os fatos de
+`VehicleIdentification.plm`, a base de conhecimento do próprio exemplo, não são usados: os dados não foram
+amostrados a partir deles.
 
 | pergunta | original | aprendida | TV |
 |---|---|---|---|
 | TerrainType(r1): OffRoad, Road, VeryRough | 0,30; 0,50; 0,20 | 0,21; 0,67; 0,12 | 0,1667 |
 | Weather(r1): Clear, Cloudy | 0,75; 0,25 | 0,86; 0,14 | 0,1136 |
 | ObjectType(o1): NonVehicle, Tracked, Wheeled | 0,10; 0,45; 0,45 | 0,12; 0,87; 0,01 | 0,4410 |
-| GISReport(p1): OffRoad, Road, VeryRough | 0,29; 0,45; 0,26 | 0,24; 0,59; 0,17 | 0,1385 |
+| GISReport(p1): OffRoad, Road, VeryRough | 0,325; 0,45; 0,225 | 0,24; 0,59; 0,17 | 0,1385 |
 | ImageTypeReport(p1) | 0,70; 0,15; 0,15 | SSBN_FAILED | - |
 
 Uma pergunta que falha é uma linha do relatório, não uma queda do programa. Aqui a rede da MTheory aprendida para

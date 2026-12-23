@@ -98,14 +98,15 @@ ground node of the sample, as total variation (TV, 0 is equal, 1 is as far apart
 
 `MTI` and `Speed` have two arguments (an object and a time step), and this part covers only nodes with one.
 
-**(c) Questions.** Each question is asked of both MTheories, with no findings:
+**(c) Questions.** Each question is asked of both MTheories on the sampled population, with no findings. The facts in
+`VehicleIdentification.plm`, the example's own knowledge base, are not used: the data weren't sampled from them.
 
 | question | original | learned | TV |
 |---|---|---|---|
 | TerrainType(r1): OffRoad, Road, VeryRough | 0.30, 0.50, 0.20 | 0.21, 0.67, 0.12 | 0.1667 |
 | Weather(r1): Clear, Cloudy | 0.75, 0.25 | 0.86, 0.14 | 0.1136 |
 | ObjectType(o1): NonVehicle, Tracked, Wheeled | 0.10, 0.45, 0.45 | 0.12, 0.87, 0.01 | 0.4410 |
-| GISReport(p1): OffRoad, Road, VeryRough | 0.29, 0.45, 0.26 | 0.24, 0.59, 0.17 | 0.1385 |
+| GISReport(p1): OffRoad, Road, VeryRough | 0.325, 0.45, 0.225 | 0.24, 0.59, 0.17 | 0.1385 |
 | ImageTypeReport(p1) | 0.70, 0.15, 0.15 | SSBN_FAILED | - |
 
 A question that fails is a row of the report, not a crash. Here the learned MTheory's network for
