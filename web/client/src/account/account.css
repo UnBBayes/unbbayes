@@ -1,0 +1,244 @@
+/* The sign-in screens and the account page (docs/design/web-sign-in-ux.md), in the editor's tokens. */
+
+.ub-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* top bar */
+.sign-in-open {
+  flex: none;
+  color: var(--ub-accent);
+}
+
+.account-chip {
+  flex: none;
+  padding-left: 4px;
+}
+
+.account-initials {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ub-accent);
+  color: var(--ub-on-accent);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.account-menu-head {
+  display: flex;
+  flex-direction: column;
+  max-width: 280px;
+  padding: 6px 10px;
+  overflow-wrap: anywhere;
+}
+
+.account-menu-head span {
+  color: var(--ub-muted);
+}
+
+/* the dialog */
+.ub-dialog.sign-in {
+  box-sizing: border-box;
+  width: 400px;
+}
+
+.sign-in-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sign-in-problem,
+.account-invalid {
+  color: var(--ub-warning);
+}
+
+.sign-in-problem {
+  padding: 8px 10px;
+  border: 1px solid currentColor;
+  border-radius: 7px;
+}
+
+/* the colours Google's brand rules give for a light and a dark page; every provider's button takes them */
+.sign-in-provider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  margin-bottom: 8px;
+  border: 1px solid #747775;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #1f1f1f;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+:root[data-theme='dark'] .sign-in-provider {
+  border-color: #8e918f;
+  background: #131314;
+  color: #e3e3e3;
+}
+
+.sign-in-provider:hover:not(:disabled) {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.sign-in-provider:disabled {
+  cursor: default;
+}
+
+.sign-in-provider:disabled:not([aria-busy='true']) {
+  opacity: 0.5;
+}
+
+.sign-in-privacy {
+  color: var(--ub-muted);
+}
+
+.sign-in-skip {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--ub-accent);
+  cursor: pointer;
+}
+
+.ub-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ub-spin 0.8s linear infinite;
+}
+
+@keyframes ub-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ub-spinner {
+    animation-duration: 4s;
+  }
+}
+
+/* on a phone the dialog is a full sheet, and the chip keeps only its circle */
+@media (max-width: 480px) {
+  .ub-dialog.sign-in {
+    width: 100vw;
+    min-width: 0;
+    max-width: none;
+    height: 100vh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .account-chip .account-name {
+    display: none;
+  }
+}
+
+/* toasts */
+.ub-toasts {
+  position: fixed;
+  bottom: 40px;
+  left: 50%;
+  z-index: 60;
+  transform: translateX(-50%);
+}
+
+.ub-toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--ub-node-border);
+  border-radius: 9px;
+  background: var(--ub-surface);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+
+.ub-toast.problem {
+  border-color: var(--ub-warning);
+}
+
+/* the account page */
+.account-page {
+  min-height: 100vh;
+  background: var(--ub-canvas);
+}
+
+.account-page > .ub-topbar {
+  height: 46px;
+}
+
+.account {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.account section {
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--ub-node-border);
+  border-radius: 9px;
+  background: var(--ub-surface);
+}
+
+.account h2 {
+  margin: 0 0 0.5rem;
+  font-size: 16px;
+}
+
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.account-row input {
+  flex: 1;
+  min-width: 0;
+  max-width: 320px;
+}
+
+.account-hint {
+  color: var(--ub-muted);
+}
+
+.account-methods {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.account-methods li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ub-divider);
+}
+
+.account-method {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.account form + form {
+  margin-top: 8px;
+}

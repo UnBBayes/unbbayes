@@ -3,14 +3,16 @@ UNBBAYES PLUGIN - MEBN VERSION 1.24.0
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 Base: 1.23.1 (release/mebn-1.23.1).
 
-NOTES
-- No changes yet.
+BUG LIST
+Number	Request ID	Summary
+1	2997		One reader (UbfIO or PrOwlIO) can open several different MEBN files, one after the other. The second, different file failed with "File contains invalid pr-owl format", because the reader kept the nodes of the first; each load now starts empty, also after a file that failed to load. Only code that reuses a reader was affected: the MEBN window makes a new one for each window.
 
 
 UNBBAYES PLUGIN - MEBN VERSION 1.23.1
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 Base: 1.23.0 (release/mebn-1.23.0).
+Needs core 4.37.52 or later, as 1.23.0 does.
 
 BUG LIST
 Number	Request ID	Summary
