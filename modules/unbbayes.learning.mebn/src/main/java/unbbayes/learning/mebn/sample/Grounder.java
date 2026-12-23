@@ -82,23 +82,29 @@ public final class Grounder {
 		addEntities(mebn, population);
 		addRelations(mebn, population);
 		MEBNQueryService service = new MEBNQueryService();
-		KnowledgeBase kb = service.fillKnowledgeBase(mebn, PowerLoomKB.getNewInstanceKB());
-		Set<String> given = new java.util.HashSet<String>();
-		for (Population.Relation r : population.getRelations()) {
-			given.add(r.getNode());
-		}
-		List<Query> queries = worldQueries(mebn, kb, given);
-		if (queries.isEmpty()) {
-			throw new IllegalArgumentException("The population grounds no variable: every variable is given or has an argument type with no entity");
-		}
+		// from here on the knowledge base is in the PowerLoom engine: everything that can throw is inside the try, so the
+		// finally takes it out again whichever step fails (filling it, building the queries, or the SSBN)
+		KnowledgeBase kb = PowerLoomKB.getNewInstanceKB();
 		try {
-			SSBN ssbn = service.generateSSBN(queries, kb, newGenerator());
+			service.fillKnowledgeBase(mebn, kb);
+			Set<String> given = new java.util.HashSet<String>();
+			for (Population.Relation r : population.getRelations()) {
+				given.add(r.getNode());
+			}
+			List<Query> queries = worldQueries(mebn, kb, given);
+			if (queries.isEmpty()) {
+				throw new IllegalArgumentException("The population grounds no variable: every variable is given or has an argument type with no entity");
+			}
+			SSBN ssbn;
+			try {
+				ssbn = service.generateSSBN(queries, kb, newGenerator());
+			} catch (NullPointerException e) {
+				// MFragContextNodeAvaliator2 dereferences an undecided context's result: a variable that a context reads is not given
+				throw new IllegalArgumentException("UnBBayes could not decide a context node: give every variable that a context reads in the "
+						+ "population's relations (" + e.getMessage() + ")", e);
+			}
 			ProbabilisticNetwork net = (ProbabilisticNetwork) ssbn.getNetwork();
 			return new GroundWorld(net, variables(ssbn));
-		} catch (NullPointerException e) {
-			// MFragContextNodeAvaliator2 dereferences an undecided context's result: a variable that a context reads is not given
-			throw new IllegalArgumentException("UnBBayes could not decide a context node: give every variable that a context reads in the "
-					+ "population's relations (" + e.getMessage() + ")", e);
 		} finally {
 			// this world's knowledge base is done, however the call ended: out of the PowerLoom engine with its modules (#2617)
 			unbbayes.learning.mebn.RoundTrip.destroyQuietly(kb);
