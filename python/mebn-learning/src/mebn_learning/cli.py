@@ -74,40 +74,64 @@ def _confirmatory(args: argparse.Namespace) -> int:
 def _h5(args: argparse.Namespace) -> int:
     """The H5 harness on the databases named by ``--relbench``, ``--db`` and ``--generated``.
 
-    A RelBench database's name is read from its declaration and checked against the run freeze before any of its data
-    is read, so an H5 database is not even loaded before the freeze.
+    With ``--run-freeze`` (#2514, #2519) every result-changing option is checked against the freeze before any data is
+    read: only ``--relbench`` with exactly the frozen databases, declarations, roots and time columns, the frozen folds
+    and resamples, the second rule set, and no ``--seed`` (the seeds come from the run-freeze merge commit, --freeze-commit). Without it, an H5
+    database is refused, before its data is read.
     """
     from . import h5
-    from .relational import load_database, load_relbench, read_declaration
+    from .relational import load_database, load_relbench, read_declaration, sha256_file
 
-    dbs = []
     for item in args.relbench:
         if len(item) not in (3, 4):
             raise ValueError(f"--relbench takes FOLDER DECLARATION ROOT [TIME_COLUMN], got {' '.join(item)}")
-        tc = item[3] if len(item) == 4 else None
-        h5.check_run_freeze(
-            read_declaration(item[1])["name"], args.run_freeze, item[2], tc, args.seed
-        )  # before any read
-        dbs.append((load_relbench(item[0], item[1]), item[2], tc))
     for item in args.db:
         if len(item) not in (2, 3):
             raise ValueError(f"--db takes SOURCE ROOT [TIME_COLUMN], got {' '.join(item)}")
+    frozen = args.run_freeze is not None
+    if args.freeze_commit is not None and not frozen:
+        raise ValueError("--freeze-commit goes with --run-freeze")
+    if frozen:  # every check before any data is read
+        fr = h5.load_frozen_run(args.run_freeze, args.freeze_commit)
+        h5.check_frozen_options(
+            fr,
+            [
+                (read_declaration(it[1])["name"], it[2], it[3] if len(it) == 4 else None, sha256_file(it[1]))
+                for it in args.relbench
+            ],
+            db=bool(args.db),
+            generated=bool(args.generated),
+            root_entities=args.root_entities is not None,
+            seed=args.seed is not None,
+            folds=args.folds,
+            resamples=args.resamples,
+            second_rule_set=not args.no_second_rule_set,
+        )
+    else:
+        for item in args.relbench:
+            name = read_declaration(item[1])["name"]
+            h5.check_run_freeze(name, None)  # an H5 database is refused here, before its data is read
+    dbs = []
+    for item in args.relbench:
+        dbs.append((load_relbench(item[0], item[1]), item[2], item[3] if len(item) == 4 else None))
+    for item in args.db:
         raw = load_database(item[0])
-        tc = item[2] if len(item) == 3 else None
-        h5.check_run_freeze(raw.name, args.run_freeze, item[1], tc, args.seed)
-        dbs.append((raw, item[1], tc))
+        h5.check_run_freeze(raw.name, None)
+        dbs.append((raw, item[1], item[2] if len(item) == 3 else None))
     for seed in args.generated:
-        dbs.append((h5.generated_database(seed, args.root_entities, f"generated-{seed}"), "T0", None))
+        n = args.root_entities if args.root_entities is not None else 60
+        dbs.append((h5.generated_database(seed, n, f"generated-{seed}"), "T0", None))
     if not dbs:
         raise ValueError("name at least one database (--relbench, --db or --generated)")
     summary = h5.run(
         dbs,
         args.out,
-        seed=args.seed,
+        seed=None if frozen else (args.seed if args.seed is not None else 0),
         folds=args.folds,
         second_rule_set=not args.no_second_rule_set,
         resamples=args.resamples,
         run_freeze=args.run_freeze,
+        freeze_commit=args.freeze_commit,
     )
     if args.out:
         print(f"wrote {args.out / 'h5.md'} and h5.json; verdict {summary['primary']['verdict']}")
@@ -213,16 +237,29 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar="SEED",
         help="a generated G-main database from this seed (root T0); repeatable",
     )
-    h.add_argument("--root-entities", type=int, default=60, help="--generated only: root entities (default 60)")
-    h.add_argument("--seed", type=int, default=0, help="seed of the split and of ONE's random instances (default 0)")
+    h.add_argument("--root-entities", type=int, help="--generated only: root entities (default 60)")
+    h.add_argument(
+        "--seed",
+        type=int,
+        help="seed of the split, of ONE's random instances and of the bootstrap (default 0); refused with --run-freeze, "
+        "where each database's seed comes from the run-freeze merge commit (--freeze-commit)",
+    )
     h.add_argument("--folds", type=int, default=5, help="folds of a random split (plan: 5)")
     h.add_argument("--resamples", type=int, default=10_000, help="bootstrap resamples (plan: 10000)")
     h.add_argument("--no-second-rule-set", action="store_true", help="skip the sensitivity rule set")
     h.add_argument(
         "--run-freeze",
         type=Path,
-        help="the run freeze file (format mebn-learning-h5-freeze/1); required for an H5 database (rel-f1, rel-stack, "
-        "rel-salt, rel-arxiv), which must be named in it with this root, time column and --seed, at its harness commit",
+        help="the run freeze file (format mebn-learning-h5-freeze/2), committed by the run-freeze pull request; "
+        "required for an H5 database, with --freeze-commit. A frozen run takes exactly rel-f1, rel-stack and rel-salt through --relbench, with the frozen "
+        "declarations, roots, time columns, folds and resamples; --db, --generated, --root-entities, --seed and "
+        "--no-second-rule-set are refused",
+    )
+    h.add_argument(
+        "--freeze-commit",
+        help="with --run-freeze: <c>, the merge commit of the run-freeze pull request on main (40 hex digits). The seeds "
+        "are base_seed(<c>, S); the run must be checked out at <c>^2, <c> on origin/main's first-parent line, and "
+        "<c>^1..<c> must change only the freeze file",
     )
     h.add_argument("--out", type=Path, help="folder for h5.md and h5.json (default: print the report)")
 

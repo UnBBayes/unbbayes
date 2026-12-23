@@ -286,5 +286,5 @@
  ],
  "model": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf",
  "id": "module-StarTrek_Simple_TwoSTs-HP_ST1_T1",
- "issues": ["#2480"]
+ "issues": []
 }

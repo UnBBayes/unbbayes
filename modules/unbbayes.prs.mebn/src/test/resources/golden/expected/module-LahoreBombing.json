@@ -1,0 +1,550 @@
+{
+ "entities": {},
+ "kb": "modules/unbbayes.prs.mebn/examples/mebn/LahoreBombing/LahoreBombing.plm",
+ "answers": [
+  {
+   "args": [
+    "AD",
+    "ConfAtk"
+   ],
+   "node": "SuppliesWpnMtrl",
+   "marginals": [
+    0.017057177,
+    0.9829428
+   ],
+   "ssbnNodes": 72,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "C",
+    "ConfAtk"
+   ],
+   "node": "SuppliesWpnMtrl",
+   "marginals": [
+    0.9960661,
+    0.0039338176
+   ],
+   "ssbnNodes": 72,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": ["Conf"],
+   "node": "PoliticalImportance",
+   "marginals": [
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "High",
+    "Low"
+   ]
+  },
+  {
+   "args": ["ResC"],
+   "node": "PoliticalImportance",
+   "marginals": [
+    0.045281027,
+    0.954719
+   ],
+   "ssbnNodes": 71,
+   "states": [
+    "High",
+    "Low"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "ConfAtk"
+   ],
+   "node": "IsAgentOf",
+   "marginals": [
+    0.0071284613,
+    0.99287164
+   ],
+   "ssbnNodes": 71,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "C",
+    "ConfAtk"
+   ],
+   "node": "IsAgentOf",
+   "marginals": [
+    0.9693651,
+    0.03063484
+   ],
+   "ssbnNodes": 71,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": ["ConfAtk"],
+   "node": "IsActivePlan",
+   "marginals": [
+    2.8044255E-5,
+    0.999972
+   ],
+   "ssbnNodes": 71,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "Conf",
+    "ConfAtk"
+   ],
+   "node": "IsTarget",
+   "marginals": [
+    0.50162816,
+    0.49837187
+   ],
+   "ssbnNodes": 71,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "ResC",
+    "ConfAtk"
+   ],
+   "node": "IsTarget",
+   "marginals": [
+    0.98801494,
+    0.011985233
+   ],
+   "ssbnNodes": 71,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "Conf"
+   ],
+   "node": "MissingCarReport",
+   "marginals": [
+    0.9849893,
+    0.01501067
+   ],
+   "ssbnNodes": 73,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "ResC"
+   ],
+   "node": "MissingCarReport",
+   "marginals": [
+    0.9869727,
+    0.013027184
+   ],
+   "ssbnNodes": 73,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "Conf"
+   ],
+   "node": "HUMINTLocationReport",
+   "marginals": [
+    0.99422234,
+    0.0057776878
+   ],
+   "ssbnNodes": 73,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "ResC"
+   ],
+   "node": "HUMINTLocationReport",
+   "marginals": [
+    0.95666647,
+    0.043333508
+   ],
+   "ssbnNodes": 73,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "AD"
+   ],
+   "node": "SNRival",
+   "marginals": [
+    0.99,
+    0.01
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "C"
+   ],
+   "node": "SNRival",
+   "marginals": [
+    0.9834436,
+    0.016556282
+   ],
+   "ssbnNodes": 71,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "AD"
+   ],
+   "node": "SNRelated",
+   "marginals": [
+    0.98,
+    0.02
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "C"
+   ],
+   "node": "SNRelated",
+   "marginals": [
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": ["AD"],
+   "node": "IsWeaponSupplier",
+   "marginals": [
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": ["C"],
+   "node": "IsWeaponSupplier",
+   "marginals": [
+    0.9871082,
+    0.01289182
+   ],
+   "ssbnNodes": 71,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "Conf",
+    "Conf",
+    "AD"
+   ],
+   "node": "LocationConstraint",
+   "marginals": [
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "impossible",
+    "possible"
+   ]
+  },
+  {
+   "args": [
+    "Conf",
+    "Conf",
+    "C"
+   ],
+   "node": "LocationConstraint",
+   "marginals": [
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "impossible",
+    "possible"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "Conf"
+   ],
+   "node": "ResidesAt",
+   "marginals": [
+    0.9990001,
+    0.001
+   ],
+   "ssbnNodes": 71,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "ResC"
+   ],
+   "node": "ResidesAt",
+   "marginals": [
+    0.99899995,
+    9.999999E-4
+   ],
+   "ssbnNodes": 71,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "Conf"
+   ],
+   "node": "AgentAt",
+   "marginals": [
+    0.9789314,
+    0.021068456
+   ],
+   "ssbnNodes": 72,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "ResC"
+   ],
+   "node": "AgentAt",
+   "marginals": [
+    0.5392443,
+    0.46075585
+   ],
+   "ssbnNodes": 72,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "Conf"
+   ],
+   "node": "IsExpectedAt",
+   "marginals": [
+    0.9896601,
+    0.010340004
+   ],
+   "ssbnNodes": 71,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "ResC"
+   ],
+   "node": "IsExpectedAt",
+   "marginals": [
+    0.98966,
+    0.0103400005
+   ],
+   "ssbnNodes": 71,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "Conf",
+    "ConfAtk"
+   ],
+   "node": "IsMeetingVenue",
+   "marginals": [
+    0.9713303,
+    0.02866988
+   ],
+   "ssbnNodes": 71,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "ResC",
+    "ConfAtk"
+   ],
+   "node": "IsMeetingVenue",
+   "marginals": [
+    0.08120338,
+    0.9187967
+   ],
+   "ssbnNodes": 71,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": ["AD"],
+   "node": "ExplosiveResidueReport",
+   "marginals": [
+    0.9973868,
+    0.0026131505
+   ],
+   "ssbnNodes": 75,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": ["C"],
+   "node": "ExplosiveResidueReport",
+   "marginals": [
+    0.9975201,
+    0.0024800093
+   ],
+   "ssbnNodes": 75,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "ConfAtk"
+   ],
+   "node": "Executes",
+   "marginals": [
+    0.9970956,
+    0.0029044945
+   ],
+   "ssbnNodes": 72,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "C",
+    "ConfAtk"
+   ],
+   "node": "Executes",
+   "marginals": [
+    0.9972786,
+    0.0027214945
+   ],
+   "ssbnNodes": 72,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "Conf"
+   ],
+   "node": "PlantsExplosives",
+   "marginals": [
+    0.8275774,
+    0.17242272
+   ],
+   "ssbnNodes": 73,
+   "states": [
+    "false",
+    "true"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "ResC"
+   ],
+   "node": "PlantsExplosives",
+   "marginals": [
+    0.99755055,
+    0.0024495376
+   ],
+   "ssbnNodes": 73,
+   "states": [
+    "false",
+    "true"
+   ]
+  }
+ ],
+ "model": "modules/unbbayes.prs.mebn/examples/mebn/LahoreBombing/LahoreBombing.ubf",
+ "id": "module-LahoreBombing",
+ "issues": []
+}

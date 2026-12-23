@@ -75,7 +75,48 @@ public class K2 extends K2Toolkit{
     public K2(List<Node> variables, int[][] dataBase, int vector[], long
             caseNumber, String metric, String param, boolean compacted, StructureConstraints constraints,
             CancelFlag cancelFlag){
+    	this(variables, dataBase, vector, caseNumber, metric, param, compacted, constraints, cancelFlag,
+    			(LearningBudget) null);
+    }
+
+    /**
+     * Runs K2 under background knowledge with a time budget (issue #1090).
+     * <p>
+     * When the budget's deadline passes, K2 stops at its next score and keeps what it has: the
+     * parents it chose for the variables it finished, plus the parents chosen so far for the one it
+     * was on. The variables it had not reached keep their start (with constraints, their required
+     * parents). Parents come only from earlier variables in K2's order, so the result has no cycle.
+     * {@link #isStoppedEarly()} says whether it stopped. A cancel, through the budget's
+     * {@link CancelFlag} or an interrupt, throws as in
+     * {@link #K2(List, int[][], int[], long, String, String, boolean, StructureConstraints, CancelFlag)}.
+     *
+     * @param budget the time budget and cancel switch; null for unlimited.
+     * @return the finished run, for {@link #isStoppedEarly()}.
+     * @see #K2(List, int[][], int[], long, String, String, boolean, StructureConstraints, CancelFlag)
+     * @throws LearningCancelledException if the run was cancelled; the parent lists are as they were.
+     */
+    public static K2 withBudget(List<Node> variables, int[][] dataBase, int vector[], long
+            caseNumber, String metric, String param, boolean compacted, StructureConstraints constraints,
+            LearningBudget budget){
+    	// a factory, not a constructor: a constructor would make a literal null in the CancelFlag
+    	// constructor's last argument ambiguous
+    	return new K2(variables, dataBase, vector, caseNumber, metric, param, compacted, constraints,
+    			budget == null ? null : budget.getCancelFlag(), budget);
+    }
+
+    /** Whether the time budget ran out (issue #1090). */
+    private boolean stoppedEarly;
+
+    /** @return whether the run stopped because its time budget ran out (issue #1090). */
+    public boolean isStoppedEarly() {
+    	return stoppedEarly;
+    }
+
+    private K2(List<Node> variables, int[][] dataBase, int vector[], long
+            caseNumber, String metric, String param, boolean compacted, StructureConstraints constraints,
+            CancelFlag cancelFlag, LearningBudget budget){
     	setCancelFlag(cancelFlag);
+    	setBudget(budget);
     	// the parent lists the run will change, to put back if it is cancelled
     	List<List<Node>> start = new ArrayList<List<Node>>();
     	for (Node node : variables) {
@@ -83,6 +124,8 @@ public class K2 extends K2Toolkit{
     	}
     	try {
     		run(variables, dataBase, vector, caseNumber, metric, param, compacted, constraints);
+    	} catch (OutOfTime expired) {
+    		stoppedEarly = true; // keep what was chosen: see the budget constructor
     	} catch (LearningCancelledException cancelled) {
     		for (int i = 0; i < variables.size(); i++) {
     			List<Node> parents = variables.get(i).getParents();
