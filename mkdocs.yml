@@ -140,17 +140,29 @@ nav:
           - Sua primeira rede bayesiana: pt/primeira-rede.md
           - Início rápido do MEBN: pt/mebn-inicio-rapido.md
           - Abrir e salvar outros formatos: pt/formatos-de-arquivo.md
+          - Abrir e salvar outros formatos com a API: pt/formatos-de-arquivo-api.md
           - Tomar uma decisão com um diagrama de influência: pt/diagramas-de-influencia.md
+          - Tomar uma decisão com um diagrama de influência com a API: pt/diagramas-de-influencia-api.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
+          - Aprender uma rede a partir de dados com a API: pt/aprendizagem-api.md
           - Atualizar uma rede com dados novos: pt/aprendizagem-incremental.md
+          - Atualizar uma rede com dados novos com a API: pt/aprendizagem-incremental-api.md
           - Inferência aproximada: pt/inferencia-aproximada.md
+          - Inferência aproximada com a API: pt/inferencia-aproximada-api.md
           - Redes orientadas a objetos: pt/redes-orientadas-a-objetos.md
+          - Redes orientadas a objetos com a API: pt/redes-orientadas-a-objetos-api.md
           - Redes multisseccionadas: pt/redes-multisseccionadas.md
+          - Redes multisseccionadas com a API: pt/redes-multisseccionadas-api.md
           - Encontrar a explicação mais provável: pt/explicacao-mais-provavel.md
+          - Encontrar a explicação mais provável com a API: pt/explicacao-mais-provavel-api.md
           - Preencher uma tabela com Noisy-MAX: pt/tabela-noisy-max.md
+          - Preencher uma tabela com Noisy-MAX com a API: pt/tabela-noisy-max-api.md
           - Escolher a árvore de junção incremental: pt/arvore-de-juncao-incremental.md
+          - Escolher a árvore de junção incremental com a API: pt/arvore-de-juncao-incremental-api.md
           - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
+          - Um primeiro modelo MEBN e uma consulta com a API: pt/mebn-api.md
           - Uma ontologia PR-OWL 2 no editor MEBN: pt/prowl2.md
+          - Uma ontologia PR-OWL 2 com a API: pt/prowl2-api.md
           - Construir e aprender com o assistente: pt/tutorial-assistente.md
           - Sua primeira rede no navegador: pt/tutorial-web.md
           - Pergunte mais à sua rede no navegador: pt/tutorial-web-evidencias.md
@@ -160,12 +172,19 @@ nav:
           - Faça uma pergunta a uma rede da galeria pelo Claude: pt/tutorial-mcp-galeria.md
           - Use o UnBBayes a partir do Python: pt/tutorial-python.md
           - Experimentar os modelos relacionais probabilísticos: pt/prm.md
+          - Experimentar os modelos relacionais probabilísticos com a API: pt/prm-api.md
           - Experimentar redes lógicas de Markov: pt/mln.md
+          - Ler uma rede lógica de Markov com a API: pt/mln-api.md
           - Experimentar as redes bayesianas subjetivas: pt/sbn.md
+          - Experimentar as redes bayesianas subjetivas com a API: pt/sbn-api.md
           - Experimentar os plug-ins de metáfora: pt/metafora.md
+          - Os plug-ins de metáfora com a API: pt/metafora-api.md
           - Escrever os requisitos de um modelo com o UMP-ST: pt/umpst.md
+          - Escrever os requisitos de um modelo com a API: pt/umpst-api.md
           - Aprender uma árvore de decisão com o UnBMiner: pt/mineracao-de-dados.md
+          - Aprender uma árvore de decisão com a API: pt/mineracao-de-dados-api.md
           - Experimentar os grafos de decisão multi-entidade: pt/medg.md
+          - Experimentar os grafos de decisão multi-entidade com a API: pt/medg-api.md
           - O editor web: pt/editor-web.md
           - Hospedar a versão web: pt/web-hosting.md
           - O Assistente UnBBayes: pt/assistente.md
@@ -309,6 +328,7 @@ nav:
       - Influence-diagram nodes: design/influence-diagram-nodes.md
       - MEBN editor 2.0: design/mebn-editor-2.md
       - MEBN on Java 21 and 25: design/mebn-java-21-25.md
+      - Interval answers: design/interval-answers.md
   - Research Corner:
       - research/index.md
       - Design deep dives:
@@ -317,6 +337,7 @@ nav:
       - "Template: algorithm note": research/template-algorithm.md
       - Algorithm notes:
           - "The junction tree, from theory to code": research/algorithms/junction-tree.md
+          - "Building the situation-specific Bayesian network (SSBN)": research/algorithms/ssbn-construction.md
           - "Dynamic Bayesian networks": research/algorithms/dynamic-bayesian-networks.md
       - Performance studies:
           - "Where inference spends its time": research/performance/inference-performance.md

@@ -174,6 +174,36 @@ public class HeadlessMebnTest {
 	}
 
 	/**
+	 * Each call's PowerLoom modules are taken out of the engine when it ends (#2617), and that removes nothing a later call
+	 * needs: after fifty calls, and fifty more knowledge bases made and destroyed in between, the answers are still the ones
+	 * a fresh JVM gives (the constants of this class), and the engine holds no more modules than after the first call.
+	 */
+	@Test
+	public void callsLeaveNoPowerLoomModuleBehindAndLaterAnswersAreAFreshJvms() throws Exception {
+		Question q = new Question("ObjectType", "Obj1");
+		check(ask(vehicles, none(), q).getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1);
+		int modules = powerLoomModules();
+		for (int i = 0; i < 25; i++) {
+			check(ask(vehicles, none(), q).getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1);
+			check(ask(vehicles, Arrays.asList(finding("ImageTypeReport", "Wheeled", "Rpt1")), q).getAnswers().get(0), "ObjectType__Obj1", TYPES,
+					OBJ1_WHEELED_IMAGE);
+			unbbayes.prs.mebn.kb.powerloom.PowerLoomKB.getNewInstanceKB().destroy();
+			unbbayes.prs.mebn.kb.powerloom.PowerLoomKB.getNewInstanceKB().destroy();
+		}
+		assertEquals("no module left behind by 50 calls and 50 knowledge bases", modules, powerLoomModules());
+		check(ask(vehicles, none(), q).getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1);
+	}
+
+	/** The number of modules the PowerLoom engine holds now. */
+	private static int powerLoomModules() {
+		int n = 0;
+		for (edu.isi.stella.Iterator it = edu.isi.stella.Stella.allModules(); it.nextP();) {
+			n++;
+		}
+		return n;
+	}
+
+	/**
 	 * One model, hundreds of calls in one JVM: same numbers every time, and the model is left as it was: no finding (neither the
 	 * call's nor the knowledge-base file's) and no entity instance the file added.
 	 */

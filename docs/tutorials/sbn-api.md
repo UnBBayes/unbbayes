@@ -4,6 +4,8 @@ This is [Try subjective Bayesian networks](sbn.md) without the editor: a Java pr
 network with its counts, prints the opinions of the Opinion Table tab, compiles it with Monte-Carlo SBN and
 asks what an alarm says about an intruder. Use it to run SBNs in your own programs.
 
+*Em português: [Experimentar as redes bayesianas subjetivas com a API](../pt/sbn-api.md).*
+
 !!! warning "Experimental"
     The SBN plug-in is **experimental**: it works for the steps below, but it has rough edges (see the
     [known issues](sbn.md#known-issues) of the GUI tutorial) and may change.

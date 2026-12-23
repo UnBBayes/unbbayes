@@ -33,6 +33,9 @@ on:
     # opened/synchronize as by default, plus the draft switches: a draft runs only the light job(s), and
     # marking it ready runs everything (#1625)
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
+  # The merge queue (#1508): `image-gate` is a required check. `changes` applies the same list to the queue
+  # entry's files.
+  merge_group:
 
 # Read-only token: this workflow never writes to the repository.
 permissions:
@@ -69,8 +72,22 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
+          QUEUE_HEAD: ${{ github.event.merge_group.head_sha }}
         run: |
           set -o pipefail
+          if [ "$EVENT" = merge_group ]; then
+            # a queue entry: the files between its base and its head. The compare API lists at most 300 files, so
+            # a larger entry counts as affecting the web server.
+            gh api "repos/$REPO/compare/$QUEUE_BASE...$QUEUE_HEAD" --jq '.files[] | .filename, (.previous_filename // empty)' \
+              > "$RUNNER_TEMP/files.txt"
+            echo "$(wc -l < "$RUNNER_TEMP/files.txt") changed files"
+            if [ "$(wc -l < "$RUNNER_TEMP/files.txt")" -ge 300 ] || [ ! -s "$RUNNER_TEMP/files.txt" ]; then
+              echo "web=true" | tee -a "$GITHUB_OUTPUT"; exit 0
+            fi
+            python3 tools/ci/web_gate.py affected < "$RUNNER_TEMP/files.txt" | tee -a "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "$EVENT" != pull_request ]; then echo "web=true" | tee -a "$GITHUB_OUTPUT"; exit 0; fi
           # a renamed file counts at both paths: a rename out of web/ still affects the web server
           gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)' \

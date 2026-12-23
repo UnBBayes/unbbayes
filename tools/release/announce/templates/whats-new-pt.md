@@ -77,6 +77,8 @@ para a camada de ações, uma galeria de redes e a compilação mais rápida de 
 - Compilar uma rede com clique acima de 2^20 células pode levar alguns segundos a mais (até 150 triangulações
   extras). As redes que acompanham o programa não são afetadas.
 - Uma URL digitada em **Arquivo > Abrir da galeria...** abre sem a conferência do SHA-256, e a janela avisa.
+- Com os plug-ins de amostragem instalados (Gibbs Sampling, Logic Sampling, Likelihood Weighting Sampling), abrir uma rede pergunta qual módulo deve tratá-la. Escolha **Probabilistic Network** para abrir no editor com inferência exata (árvore de junção), como nos tutoriais ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
+- Com o plug-in PR-OWL 2 RL instalado, abrir um arquivo `.ubf` pergunta o formato do arquivo. Escolha **Arquivo UnBBayes com PR-OWL 2.0** para modelos PR-OWL 2 ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
 - O Assistente é alfa.
 
 ## Números de versão
