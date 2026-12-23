@@ -35,6 +35,7 @@ import re
 import subprocess
 import sys
 from collections import defaultdict
+from pathlib import Path
 
 REPO = "UnBBayes/unbbayes"
 WORKFLOW = "build.yml"
@@ -50,21 +51,59 @@ SUREFIRE_CLASS = re.compile(r"Tests run: (\d+), Failures: (\d+), Errors: (\d+), 
                             r"Time elapsed: ([0-9.,]+) s(?: <<< [A-Z]+!)? -{1,2} in (\S+)")
 
 
-def parse_surefire(text):
+PARALLEL_BUILD = "Using the MultiThreadedBuilder implementation"
+_INDEX = None
+
+
+def module_index(root=None):
+    """{test class name: artifactId} for the test classes under modules/, read from the source tree; a class name
+    that two modules have maps to "?".
+
+    For a job that tests several modules at a time (`mvn -T`, the rest shard since #2617): its log interleaves the
+    modules, so the line before a class no longer says which module it ran in."""
+    root = Path(root) if root else Path(__file__).resolve().parents[2] / "modules"
+    index = {}
+    for pom in sorted(root.glob("**/pom.xml")):
+        tests = pom.parent / "src" / "test" / "java"
+        if "target" in pom.parts or not tests.is_dir():
+            continue
+        text = re.sub(r"(?s)<parent>.*?</parent>", "", pom.read_text(encoding="utf-8", errors="replace"))
+        m = re.search(r"<artifactId>\s*([^<\s]+)\s*</artifactId>", text)
+        if not m:
+            continue
+        for src in tests.rglob("*.java"):
+            cls = ".".join(src.relative_to(tests).with_suffix("").parts)
+            index[cls] = "?" if index.get(cls, m.group(1)) != m.group(1) else m.group(1)
+    return index
+
+
+def parse_surefire(text, index=None):
     """[(module, class, seconds, tests)] for every test class a job log reports, in log order.
 
     The module is the artifactId of the surefire execution the class ran under (`--- surefire:...:test ... @ id ---`);
-    "?" before any such line."""
+    "?" before any such line. In the log of a parallel build (`mvn -T`) that line is no guide, so from the first
+    "Using the MultiThreadedBuilder" on the module comes from `index` (module_index(); the source tree's by default),
+    "?" for a class it does not know."""
     out = []
     module = "?"
+    parallel = False
     for line in text.splitlines():
+        if PARALLEL_BUILD in line:
+            parallel = True
+            if index is None:
+                global _INDEX
+                if _INDEX is None:
+                    _INDEX = module_index()
+                index = _INDEX
+            continue
         m = SUREFIRE_MODULE.search(line)
         if m:
             module = m.group(1)
             continue
         m = SUREFIRE_CLASS.search(line)
         if m:
-            out.append((module, m.group(6), float(m.group(5).replace(",", "")), int(m.group(1))))
+            cls = m.group(6)
+            out.append((index.get(cls, "?") if parallel else module, cls, float(m.group(5).replace(",", "")), int(m.group(1))))
     return out
 
 
