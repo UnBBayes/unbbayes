@@ -4,6 +4,8 @@ This is [Object-oriented networks](oobn.md) without the editor: a Java program t
 classes, compiles the top class into a multiply-sectioned network (MSBN), enters the same evidence and reads the
 same probabilities. Use it to build and query OOBNs in your own programs.
 
+*Em português: [Redes orientadas a objetos com a API](../pt/redes-orientadas-a-objetos-api.md).*
+
 <!-- api-tutorial: plugin=unbbayes.prs.oobn main=StarTrekOOBN args=modules/unbbayes.prs.oobn/examples/oobn/StarTrek/HarmPotentialST4T3.oobn -->
 <!-- tools/plugin-check/run-api-tutorials.sh compiles the program below against the installed OOBN ZIP (with the
      MSBN ZIP it needs), runs it and compares its output with the Output block, on every build (#417, #443). -->

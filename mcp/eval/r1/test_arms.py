@@ -200,6 +200,25 @@ class ProbLogArm(ArmTest):
     def test_a_missing_state_is_no_answer(self):
         self.assertIsNone(arms.parse_problog("disease(yes):\t0.1\n", self.item))
 
+    def test_a_repair_that_works_leaves_no_failure(self):
+        """Offline: the first reply has no program, the second one runs (run_problog is replaced by a canned output)."""
+        real = arms.run_problog
+        arms.run_problog = lambda program, python, workdir, timeout=0: ("disease(yes):\t0.10204082\ndisease(no):\t0.89795918\n", "")
+        try:
+            model = arms.StubModel(["I forgot the program.", PROBLOG_PROGRAM])
+            result = arms.ARMS["problog"]().run(self.item, model, self.work())
+        finally:
+            arms.run_problog = real
+        self.assertEqual(result.repairs, 1)
+        self.assertIsNone(result.failure)
+        self.assertTrue(arms.score(result, self.item)["correct"])
+
+    def test_two_bad_replies_are_an_exec_failure(self):
+        model = arms.StubModel(["no program", "still none"])
+        result = arms.ARMS["problog"]().run(self.item, model, self.work())
+        self.assertEqual(result.failure, "exec")
+        self.assertEqual(result.repairs, 1)
+
     @unittest.skipUnless(python_with("problog"), "needs problog (R1_PGMPY_PYTHON)")
     def test_problog_runs_the_program(self):
         model = arms.StubModel([PROBLOG_PROGRAM])

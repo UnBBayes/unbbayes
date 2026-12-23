@@ -7,8 +7,8 @@ salva-a nos dois formatos, abre os arquivos salvos e confere que as probabilidad
 minutos.
 
 *In English: [Open and save other formats](../tutorials/file-formats-tutorial.md).
-Sem o editor, em código Java (em inglês):
-[Open and save other formats with the API](../tutorials/file-formats-tutorial-api.md).*
+Sem o editor, em código Java:
+[Abrir e salvar outros formatos com a API](formatos-de-arquivo-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md), que mostra como abrir uma rede e compilá-la.
@@ -91,7 +91,7 @@ que salva. Nenhum arquivo é gravado.
 ![O erro: Este módulo não pode tratar este tipo de arquivo; Formato esperado: Net (.net), XMLBIF (.xml), NET in GZIP (.net.gz), LibDAI's factor graph (.fg)](../assets/tutorials/file-formats-pt/dark/05-dne-refused.png#only-dark)
 
 O gravador do Netica existe, mas só é oferecido em Java até que os seus arquivos sejam conferidos no Netica:
-[Open and save other formats with the API](../tutorials/file-formats-tutorial-api.md) salva um `.dne` e o lê de
+[Abrir e salvar outros formatos com a API](formatos-de-arquivo-api.md) salva um `.dne` e o lê de
 volta.
 
 ## 6. Abra os arquivos salvos
@@ -127,6 +127,6 @@ formatos.
 
 ## Próximos passos
 
-- [Open and save other formats with the API](../tutorials/file-formats-tutorial-api.md) (em inglês): as mesmas
-  conversões em código Java, incluindo o Netica.
+- [Abrir e salvar outros formatos com a API](formatos-de-arquivo-api.md): as mesmas conversões em código Java,
+  incluindo o Netica.
 - [File formats](../reference/file-formats.md) (em inglês): todos os formatos e o que cada um mantém.

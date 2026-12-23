@@ -7,6 +7,8 @@ value of the junction tree, and prints the check of the Gibbs chains. Unlike the
 same numbers on every run: the numbers of [the GUI tutorial](approximate-inference.md), whose screenshots use
 the same seed.
 
+*Em português: [Inferência aproximada com a API](../pt/inferencia-aproximada-api.md).*
+
 <!-- api-tutorial: plugin=unbbayes.simulation.sampling.GibbsSampling,unbbayes.simulation.likelihoodweighting.inference main=ApproximateInference args=examples/bn/net/asia.net -->
 <!-- tools/plugin-check/run-api-tutorials.sh compiles the program below against the installed Gibbs and
      likelihood weighting ZIPs (each brings the Monte Carlo plug-in), runs it and compares its output with the

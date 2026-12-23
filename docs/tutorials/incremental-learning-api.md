@@ -5,6 +5,8 @@ updates the network learned from the chest clinic's 1,000 patients, first with t
 new ones, and asks the updated network about a patient who visited Asia. Use it to update networks in your own
 programs, for example each time a new batch of data arrives.
 
+*Em português: [Atualizar uma rede com dados novos com a API](../pt/aprendizagem-incremental-api.md).*
+
 <!-- api-tutorial: plugin=unbbayes.learning.incrementalLearning main=UpdateWithNewData args=modules/unbbayes.learning.incrementalLearning/examples/Chest_Clinic_learned.net modules/unbbayes.learning.incrementalLearning/examples/Chest_Clinic.txt modules/unbbayes.learning.incrementalLearning/examples/Chest_Clinic_new_cases.txt -->
 <!-- tools/plugin-check/run-api-tutorials.sh compiles the program below against the installed Incremental
      Learning ZIP, runs it and compares its output with the Output block, on every build (#415, #443). -->

@@ -5,6 +5,8 @@ network made with [Netica](https://www.norsys.com/) (`.dne`), saves it as XMLBIF
 GZIP (`.net.gz`) and as Netica again, opens each saved file and checks that the probabilities are the same. Use it
 to convert networks between formats in your own programs, or in a batch.
 
+*Em português: [Abrir e salvar outros formatos com a API](../pt/formatos-de-arquivo-api.md).*
+
 <!-- api-tutorial: plugin=core main=ConvertFormats args=release-examples/bn/dne/Threat_Assessment.dne target/api-tutorials/file-formats-converted -->
 <!-- tools/plugin-check/run-api-tutorials.sh compiles the program below against the core download (plugin=core:
      these readers and writers are part of it, no ZIP), runs it and compares its output with the Output block, on
