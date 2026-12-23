@@ -26,6 +26,13 @@ inputs:
 runs:
   using: composite
   steps:
+    # Only downloads are worth caching: our own jars are main's code, and a pull request's job must never
+    # resolve a sibling module from them (#2743). This is the job's last step, so nothing needs them after it.
+    - name: Drop our own jars before the save
+      if: (github.ref == 'refs/heads/main' || inputs.any-ref == 'true') && env.M2_CACHE_HIT != 'true'
+      shell: bash
+      run: '"$GITHUB_WORKSPACE/tools/ci/drop-own-jars.sh"'
+
     # Skipped on an exact hit (the cache already holds this pom set) and outside main, which never
     # writes the cache (#1242). An incomplete run saves under a key made for it (…-partial-<run id>):
     # an exact-key save of a partial repository would be an exact hit for every later run, which
