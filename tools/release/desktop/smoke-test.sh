@@ -103,8 +103,9 @@ echo "smoke-test.sh: the first tutorial (FirstNetworkPageTest)"
 	unbbayes.docs.FirstNetworkPageTest || die "the first tutorial's numbers do not check"
 
 # 3. a MEBN file with the standard reader, which comes inside the MEBN plug-in's ZIP as a plug-in of its own
-ubf=$(find "$home/plugins" -name VehicleIdentification.ubf -type f | head -n 1)
-[ -n "$ubf" ] || die "no VehicleIdentification.ubf in $home/plugins"
+# MEBN's own example: the PR-OWL 2 plug-ins have files of the same name in a later format, which this reader refuses
+ubf=$(find "$home/plugins"/unbbayes.prs.mebn-[0-9]*/examples -name VehicleIdentification.ubf -type f)
+[ -f "$ubf" ] || die "not exactly one VehicleIdentification.ubf in the MEBN plug-in's examples: $ubf"
 echo "smoke-test.sh: opening and saving a MEBN file (UbfRoundTripCheck)"
 "$java" -Djava.awt.headless=true -Dunbbayes.home="$(native "$home")" -cp "$cp" unbbayes.tools.UbfRoundTripCheck \
 	"$(native "$ubf")" || die "MEBN's standard UBF reader does not work"
