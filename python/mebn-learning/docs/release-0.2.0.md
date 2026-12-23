@@ -53,7 +53,7 @@ $ mebn-learning e2e --mtheory VehicleIdentification.ubf --population VehicleIden
 wrote vi-run/report.md: 6 arcs compared (3 in both, 1 by another path, 2 missing, 2 added), 5 questions (1 failed)
 ```
 
-The run takes about 35 seconds on a laptop. The
+The run takes about 20 seconds on a laptop. The
 [headless tutorial](../../../docs/tutorials/mebn-learning-headless.md) explains the report, the failed question included. Inside UnBBayes, the
 menu item runs the same command and opens the original MTheory, the learned one and the report.
 
@@ -73,8 +73,4 @@ menu item runs the same command and opens the original MTheory, the learned one 
   entity whose subclass is unobserved gets the family's default distribution.
 - `MODE` is learned but not exported ([scaling-related-instances.md](scaling-related-instances.md)).
 - A query too large for exact inference: use Grounded Gibbs Sampling in UnBBayes (see the CHANGELOG's "Limits").
-- A `.plm` knowledge base beside the MTheory is used when the original answers the report's questions, so its answers can
-  differ from the sampled population's (#2886). To compare on the sampled population only, run on a copy of the `.ubf` and
-  `.owl` without the `.plm`. The headless tutorial runs in the examples folder, which has a `.plm`, so the original's
-  answers for `GISReport(p1)` there (0.29, 0.45, 0.26) differ from those of the GUI tutorial's run (0.325, 0.45, 0.225).
 - The plug-in is a preview. On Windows it runs only an `.exe` given by its normal path (#2735).

@@ -116,6 +116,23 @@ public class QueryWorldTest {
 		}
 	}
 
+	/** The limits of a query reach the engine: one cell is too few for any clique (#2886). A bad option is a usage error. */
+	@Test
+	public void theLimitsOfAQueryReachTheEngine() throws Exception {
+		File f = tmp.newFile("limits.json");
+		Files.write(f.toPath(), fraudCall().toString().getBytes(StandardCharsets.UTF_8));
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		PrintStream quiet = new PrintStream(new ByteArrayOutputStream(), true, "UTF-8");
+		String[] model = {GrounderTest.FRAUD.getPath(), f.getPath()};
+		assertEquals(2, QueryWorld.run(new String[] {model[0], model[1], "--max-cells", "1"}, new PrintStream(out, true, "UTF-8"), quiet));
+		String text = new String(out.toByteArray(), StandardCharsets.UTF_8).trim();
+		assertTrue(text, new JSONObject(text).has("error"));
+		assertEquals(0, QueryWorld.run(new String[] {model[0], model[1], "--max-cells", "1000000", "--timeout-ms", "600000"}, quiet, quiet));
+		assertEquals(1, QueryWorld.run(new String[] {model[0], model[1], "--max-cells"}, quiet, quiet));
+		assertEquals(1, QueryWorld.run(new String[] {model[0], model[1], "--max-cells", "many"}, quiet, quiet));
+		assertEquals(1, QueryWorld.run(new String[] {model[0], model[1], "--kb", "facts.plm"}, quiet, quiet));
+	}
+
 	/** A call without questions is an error in JSON with exit code 2; a wrong command line is exit code 1. */
 	@Test
 	public void errorsAreJsonAndBadCommandLinesAreUsage() throws Exception {

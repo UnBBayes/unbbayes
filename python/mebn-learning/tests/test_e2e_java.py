@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -30,6 +31,10 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 VI = REPO / "examples" / "mebn" / "VehicleIdentification" / "VehicleIdentification.ubf"
 POPULATION = REPO / "modules" / "unbbayes.learning.mebn" / "samples" / "vehicle-identification.population.json"
+FRAUD = REPO / "examples" / "mebn" / "CGU" / "FraudInPublicProcurement-v04.ubf"
+FRAUD_POPULATION = (
+    REPO / "modules" / "unbbayes.learning.mebn" / "samples" / "fraud-in-public-procurement-v04.population.json"
+)
 SEED = 7
 # VehicleIdentification.ubf's own tables of its two root residents of a region
 TERRAIN_TYPE = {"OffRoad": 0.3, "Road": 0.5, "VeryRough": 0.2}
@@ -73,6 +78,43 @@ def test_every_question_is_answered_by_both_models(run_dir):
         assert "error" not in row["original"], (qid, row["original"])
         assert "error" not in row["learned"], (qid, row["learned"])
         assert "tv" in row and "state_mismatch" not in row, (qid, row)  # every question is compared, state by state
+
+
+def test_a_plm_beside_the_mtheory_does_not_change_the_answers(run_dir, tmp_path):
+    """#2886: the data are sampled without the facts of the MTheory's own ``.plm``, so both models answer without them.
+
+    ``run_dir`` ran on the example folder, which has the ``.plm``; this run is on a copy of the ``.ubf`` and ``.owl`` only.
+    """
+    assert (run_dir / "original.plm").is_file()
+    for suffix in (".ubf", ".owl"):
+        shutil.copyfile(VI.with_suffix(suffix), tmp_path / f"VehicleIdentification{suffix}")
+    alone = tmp_path / "run"
+    assert e2e.run(tmp_path / VI.name, POPULATION, SEED, alone) == e2e.EXIT_OK
+    assert not (alone / "original.plm").exists()
+    assert _report(alone) == _report(run_dir)
+
+
+def test_an_entity_stored_in_the_mtheory_does_not_reach_a_question_with_findings():
+    """#2886: FraudInPublicProcurement-v04.ubf stores a ``procurement1`` of its own. Kept, it leaves a context node unknown
+    and the question fails; removed, as the sampler removes it, the question is answered on its own findings."""
+    population = json.loads(FRAUD_POPULATION.read_text(encoding="utf-8"))
+    given = [{"node": r["node"], "arguments": r["args"], "state": r["value"]} for r in population["relations"]]
+    procurement = population["entities"]["Procurement"][0]
+    finished = next(f for f in given if f["node"] == "isProcurementFinished")
+    call = {
+        "entities": population["entities"],
+        "findings": given,
+        "queries": [
+            {"node": "doFurtherInvestigation", "arguments": [procurement]},
+            {"node": finished["node"], "arguments": finished["arguments"]},
+        ],
+    }
+    result = compare.headless_runner()(FRAUD, call)
+    assert "error" not in result, result
+    asked, given_back = result["answers"]
+    assert abs(sum(asked["marginals"]) - 1) < 1e-5
+    # the question's own findings are used: a finding asked back has probability 1
+    assert abs(dict(zip(given_back["states"], given_back["marginals"], strict=True))[finished["state"]] - 1) < 1e-5
 
 
 def test_the_learned_model_answers_a_root_question_with_its_learned_table(run_dir):

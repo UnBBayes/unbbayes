@@ -24,7 +24,7 @@ Then open `vi-run/report.md`, or open `vi-run/learned/learned.ubf` in the UnBBay
 
 | step | what | writes |
 |---|---|---|
-| copy | copies the MTheory as `original.ubf`, with its `.owl` (and `.plm` if there is one). Only the line that names the OWL file changes. | `original.*` |
+| copy | copies the MTheory as `original.ubf`, with its `.owl` (and `.plm` if there is one, only for you to load in the GUI: neither the sampler nor the questions read it, #2886). Only the line that names the OWL file changes. | `original.*` |
 | sample | samples one world of tables from `original.ubf` with the seed (`SampleTables`, [sampling.md](sampling.md)) | `data/` |
 | import | reads the tables into the learner's data folder (`mebn-learning import`) | `learned/data/` |
 | learn | learns a theory (`mebn-learning learn`), by default with only the `VALUE` and `ANY` aggregators, whose families export as exact tables | `learned/theory.json`, `learned/report.md` |
@@ -54,7 +54,7 @@ own record of time and heap moves there from `data/`, because `data/` is hashed 
 | `--aggregators` | `VALUE,ANY` | the aggregators the learner may use. `MODE` has no exact form in UnBBayes ([aggregators.md](aggregators.md)) |
 | `--no-queries` | off | leave out part (c) of the report, the questions |
 | `--max-queries` | 10 | at most this many questions (each starts two JVMs) |
-| `--max-cells`, `--timeout-ms` | none | limits on each question (`HeadlessMebnCli`) |
+| `--max-cells`, `--timeout-ms` | none | limits on each question |
 | `--classpath`, `--java` | as `export` | the Java side |
 
 ## What the files say
@@ -100,4 +100,4 @@ wrote vi-run/report.md: 6 arcs compared (0 in both, 0 by another path, 6 missing
   relations to be translated to the learned model as well.
 - **The size of the population.** The sampler grounds the whole MTheory on it, and the questions build an SSBN with all
   of its entities. On Vehicle Identification, a population of 10 regions, 60 objects and 2 time steps samples in about
-  4 s, but each question on the original takes up to 20 s.
+  2 s, and each question takes about 2 s on each model.

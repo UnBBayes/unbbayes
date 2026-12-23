@@ -6,6 +6,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 ## 0.2.0 (2026-12-24)
 
+- **`compare` and `e2e` ask both models on the sampled population only** (#2886). A `.plm` knowledge base beside the MTheory was loaded for the original's answers, though the data were not sampled from its facts and the learned model does not have them: on Vehicle Identification the original's answer for `GISReport(p1)` was 0.2875, 0.45, 0.2625 with the example's `.plm` and 0.325, 0.45, 0.225 without. The questions now go through the module's `QueryWorld`, which also removes the entities and findings stored in the MTheory's own file, as the sampler does. The report is the same with or without a `.plm`. **`compare` no longer reads a `.plm`:** facts that both models should use go into the question's `findings` in `queries.json`. See [docs/comparison-report.md](docs/comparison-report.md).
 - **Learn an MTheory from data inside UnBBayes: Tools > "Learn MTheory from data... (preview)"** (#2582, E3 of #2578). A preview JPF plug-in, `unbbayes.learning.mebn` 0.2.0, for UnBBayes 4.50.0 or later with the MEBN plug-in 1.22.0 or later. Its dialog asks for the MTheory (the active MEBN window's file by default), the population file, the seed and a run folder, runs `mebn-learning e2e` as a child process (an argument list, no shell), streams its output, and Cancel ends it and every process it started. When the run is done the original and the learned MTheory open side by side in the MEBN editor, with the comparison report below. The program is found through the dialog's setting, then the `PATH`; when it is missing, a dialog says how to install it from this release's tag. EN and PT. See the module's [README](../../modules/unbbayes.learning.mebn/README.md).
 - **On Windows the plug-in runs only an `.exe`** (#2735): the program's name must end in `.exe` once Windows' own normalisation (trailing dots and spaces) is applied, with no `:` but the drive letter's, and device paths (`\\?\`, `\\.\`) are refused with a message asking for the normal path. A `.bat` or `.cmd` file would be run through `cmd.exe`, which reads `& | ^ %` in its arguments as commands.
 - **The plug-in zip is a preview asset of the GitHub release, built without Maven** (#2714): `bridge/build_plugin_zip.py` compiles the module against the released core 4.50.0 and MEBN 1.22.0, writes `unbbayes.learning.mebn-<version>-dist.zip` with a `.sha256` (the same bytes for the same inputs), and fails unless the core's `PluginLoadCheck` loads it. The release workflow attaches it next to the bridge jar; it is not on Maven Central.
@@ -25,7 +26,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
   - **(a) structure:** each arc in both, missing, added, reversed or on another path, with the repair effort of #1912;
   - **(b) parameters:** per attribute, the total variation and KL between the original's distribution of each sampled
     ground node and the learned row;
-  - **(c) queries:** the same questions asked of both models through `HeadlessMebnCli`, one JVM per question and model
+  - **(c) queries:** the same questions asked of both models through `QueryWorld` (#2886), one JVM per question and model
     (#1771). A failed query is a row, not a crash.
 
   The schema is a design note agreed with the pipeline: [docs/comparison-report.md](docs/comparison-report.md). The
@@ -33,7 +34,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
   fails a query); the engine tests run in the bridge-jar job. The isolation test of #1912 now lets `compare.py` import
   `mebn_learning.usefulness`, and a new test checks that loading the command line loads neither module.
 - **The bridge jar is built from the core release v4.50.0, with the MEBN plug-in 1.22.0** (#2581; it was v4.49.0 and
-  1.20.20). MEBN 1.22.0 is the first release with `HeadlessMebnCli`, which `compare` runs for its queries; with the old
+  1.20.20). MEBN 1.22.0 is the first release with the `HeadlessMebn` engine that `compare` needs for its queries; with the old
   jar the queries part could not run from a release. The module's sources and the plug-ins' own core pin are unchanged.
   Clique sizes, and so H9's numbers (sizes, memory, the cap's redraws), can differ from runs on the 4.49.0 bridge: the
   newer core triangulates differently (on h9-02, 15 of 50 queries change size; the largest drops from 1,024 to 512 cells).
