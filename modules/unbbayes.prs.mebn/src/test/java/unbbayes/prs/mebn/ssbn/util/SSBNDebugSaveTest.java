@@ -44,6 +44,7 @@ public class SSBNDebugSaveTest {
 	@After
 	public void restoreDefault() {
 		SSBNDebugInformationUtil.setSaveToDisk(false);
+		SSBNDebugInformationUtil.setToAssertPath(false);
 	}
 
 	/** With the defaults, the query writes no file, and its log still names the network. */
@@ -69,6 +70,8 @@ public class SSBNDebugSaveTest {
 		File folder = folderOf(NET);
 		deleteTree(folder);
 		SSBNDebugInformationUtil.setSaveToDisk(true);
+		// the module has examples/mebn, not examples/MEBN: on a case-sensitive file system (Linux CI) the util must create the path
+		SSBNDebugInformationUtil.setToAssertPath(true);
 		try {
 			SSBN ssbn = queryMain();
 			File xml = new File(folder, NET + ".xml");
