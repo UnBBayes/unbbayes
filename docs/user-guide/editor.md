@@ -218,6 +218,11 @@ In the evidence tree:
 Then click **Propagate evidence** (or press Ctrl + P). Enter more evidence the same way and propagate
 again.
 
+### Bounds from the tables' ranges
+
+For a network saved with ranges, a box under the evidence tree gives the lowest and the highest probability of each
+state of the chosen node (from version 4.51.0). See [See how sure an answer is](../tutorials/interval-answers.md).
+
 ### Remove evidence
 
 - **Reset beliefs (Ctrl + R)** removes all evidence.

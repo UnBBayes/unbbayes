@@ -22,6 +22,7 @@ the plug-in installed from its ZIP, as you install it.
 | Core: Bayesian networks | [Your first Bayesian network](../get-started/first-network.md) ([português](../pt/primeira-rede.md)) | Verified |
 | Core: file formats (Netica, XMLBIF, GZIP) | [Open and save other formats](file-formats-tutorial.md) ([português](../pt/formatos-de-arquivo.md)); [with the API](file-formats-tutorial-api.md) ([português](../pt/formatos-de-arquivo-api.md)) | Verified |
 | Core: influence diagrams | [Make a decision with an influence diagram](influence-diagrams.md) ([português](../pt/diagramas-de-influencia.md)); [with the API](influence-diagrams-api.md) ([português](../pt/diagramas-de-influencia-api.md)) | Verified |
+| Core: interval answers | [See how sure an answer is](interval-answers.md) ([português](../pt/respostas-em-intervalo.md)) | Verified |
 | Learning | [Learn a network from data](learning.md) ([português](../pt/aprendizagem.md)); [with the API](learning-api.md) ([português](../pt/aprendizagem-api.md)) | Verified |
 | Incremental learning | [Update a network with new data](incremental-learning.md) ([português](../pt/aprendizagem-incremental.md)); [with the API](incremental-learning-api.md) ([português](../pt/aprendizagem-incremental-api.md)) | Verified |
 | Sampling: Monte Carlo, likelihood weighting, Gibbs | [Approximate inference](approximate-inference.md) ([português](../pt/inferencia-aproximada.md)); [with the API](approximate-inference-api.md) ([português](../pt/inferencia-aproximada-api.md)) | Verified |
