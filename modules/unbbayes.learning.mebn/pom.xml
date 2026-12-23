@@ -3,7 +3,9 @@
   Internal module of the mebn-learning project (#1756, release mebn-learning-0.2.0): turns a theory learned by
   python/mebn-learning into an MTheory through the public API of the MEBN classes, and saves it as UBF.
 
-  Rules until 0.5.0 (Uber TL, #1756): internal reactor module, not shipped, not on Maven Central; it depends on
+  Rules until 0.5.0 (Uber TL, #1756): internal reactor module, not on Maven Central. One exception (Uber TL's ruling A on #2582):
+  its JPF plug-in zip (dist.xml, plugins/unbbayes.learning.mebn) ships as a PREVIEW asset of the mebn-learning GitHub release,
+  for Tools > "Learn MTheory from data...". It depends on
   unbbayes.prs.mebn and the core through the reactor (MEBN is not on Central yet, #1481); public API only. Its tests run on the
   core of the reactor (the installed 4.49.0-SNAPSHOT), so a core fix is under test as soon as it is on main (#2130); the bridge jar
   and the "release" profile use the released core (below).
@@ -22,7 +24,7 @@
 			<url>https://www.gnu.org/licenses/lgpl-3.0.html</url>
 		</license>
 	</licenses>
-	<description>Internal module of the MEBN learning project, part of UnBBayes: turns a theory learned by python/mebn-learning into an MTheory through the public API of the MEBN classes and saves it as UBF. Not shipped before release 0.5.0.</description>
+	<description>Internal module of the MEBN learning project, part of UnBBayes: turns a theory learned by python/mebn-learning into an MTheory through the public API of the MEBN classes and saves it as UBF; with its preview plug-in, Tools > "Learn MTheory from data..." (#2582). Not on Maven Central before release 0.5.0; the plug-in zip is a preview asset of the mebn-learning GitHub release.</description>
 	<inceptionYear>2026</inceptionYear>
 	<developers>
 		<developer>
@@ -99,6 +101,15 @@
 					<source>1.8</source>
 					<target>1.8</target>
 					<encoding>UTF-8</encoding>
+				</configuration>
+			</plugin>
+			<plugin>
+				<!-- the preview plug-in zip (#2582): mvn package org.apache.maven.plugins:maven-assembly-plugin:single -->
+				<artifactId>maven-assembly-plugin</artifactId>
+				<configuration>
+					<descriptors>
+						<descriptor>dist.xml</descriptor>
+					</descriptors>
 				</configuration>
 			</plugin>
 			<plugin>

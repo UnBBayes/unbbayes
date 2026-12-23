@@ -1,0 +1,27 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+<!-- MEBN Learning (PREVIEW), part of release mebn-learning-0.2.0 (#2582; Uber TL's ruling A on #2582): adds
+     Tools > "Learn MTheory from data... (preview)", which runs the mebn-learning program (python/mebn-learning)
+     and opens the original and the learned MTheory and the comparison report. Shipped only as a preview asset
+     of the mebn-learning GitHub release, never on Maven Central. -->
+<plugin id="unbbayes.learning.mebn" version="0.2.0">
+    <requires>
+        <!-- 4.50.0: the core release that ships the MEBN plug-in 1.22.0, the first with HeadlessMebnCli, which mebn-learning's compare runs (#2581) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.50.0" match="greater-or-equal"/>
+        <!-- opens the original and the learned MTheory in the MEBN editor -->
+        <import plugin-id="unbbayes.prs.mebn" plugin-version="1.22.0" match="greater-or-equal"/>
+    </requires>
+    <runtime>
+        <!-- If you change the library, change the pom's version too (set_versions.py keeps them in step) -->
+        <library id="unbbayes.learning.mebn" path="unbbayes.learning.mebn-0.2.0-SNAPSHOT.jar" type="code" >
+            <export prefix="*"/>
+        </library>
+    </runtime>
+
+    <extension plugin-id="unbbayes.util.extension.core" point-id="Module" id="LearnMTheoryFromData">
+        <parameter id="class" value="unbbayes.learning.mebn.gui.LearnMTheoryModule" />
+        <parameter id="builder" value="unbbayes.learning.mebn.gui.LearnMTheoryModule" />
+        <parameter id="description" value="MEBN Learning (preview): learn an MTheory from data sampled from an MTheory, and compare the two" />
+        <parameter id="category" value="tool" />
+    </extension>
+</plugin>
