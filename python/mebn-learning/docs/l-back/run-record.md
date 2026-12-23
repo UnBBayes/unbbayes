@@ -19,7 +19,7 @@ It enters no confirmatory test and is never pooled with a generated set, C-indep
 |---|---|---|
 | Vehicle Identification | `VehicleIdentification/VehicleIdentification.owl` (`.ubf`) | yes |
 | Fraud in Public Procurement v04 | `CGU/FraudInPublicProcurement-v04.owl` (`.ubf`) | yes |
-| StarTrek | `StarTrek/StarTrek.owl` (`.ubf`) | named; **data pending the exact sampler, issue #TBD** (section 8) |
+| StarTrek | `StarTrek/StarTrek.owl` (`.ubf`) | named; **data pending the exact sampler, issue [#2741](https://github.com/UnBBayes/unbbayes/issues/2741)** (section 8) |
 
 Lahore Bombing and PROGNOS are not in this run (the research lead's ruling of 2026-12-23). Vehicle Identification and
 Fraud run first. StarTrek runs only once an exact sampler exists: #1911's sampler can't sample it (section 8). Its
@@ -208,7 +208,7 @@ sample do(ItExists), not the world. Found on a two-starship test population; no 
 
 **The ruling** (research lead, 2026-12-23): option (c) with (a) filed. StarTrek is named in this record, and its data
 wait for an exact sampler: (a), a two-pass sampler that grounds and draws ItExists's ancestors and ItExists, then grounds
-the rest with them as findings. Its issue is filed by the PM and placed by the Uber TL's split test: issue #TBD.
+the rest with them as findings. Its issue is filed by the PM and placed by the Uber TL's split test: issue [#2741](https://github.com/UnBBayes/unbbayes/issues/2741).
 Giving ItExists as true for every starship (option (b)) is out, since the plan asks for data with the meaning the engine
 gives the theory.
 
