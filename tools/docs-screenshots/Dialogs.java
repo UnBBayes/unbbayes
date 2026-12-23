@@ -138,6 +138,42 @@ final class Dialogs {
 		return waitForDialog(simpleName, w -> w.getClass().getSimpleName().equals(simpleName));
 	}
 
+	/**
+	 * Waits until a dialog is showing that holds a component of the given class and is not {@code other}, for plain
+	 * {@code JDialog}s a plug-in fills with its own panel (the probability tables of PRM - RU, #2384), one after
+	 * the other.
+	 *
+	 * @param simpleName the class name of the component inside, without its package, e.g. {@code PrmTable}
+	 * @param other a dialog to skip (the previous one, still disposing), or null
+	 * @return the dialog
+	 * @throws Exception if none appears within a minute
+	 */
+	static JDialog waitForDialogContaining(String simpleName, JDialog other) throws Exception {
+		return waitForDialog("a " + simpleName, w -> w != other && componentOfClass((Container) w, simpleName) != null);
+	}
+
+	/**
+	 * Finds a component by its class name, for the classes of a plug-in, which are not on the scenarios' class path.
+	 *
+	 * @param root where to look
+	 * @param simpleName the class name without its package
+	 * @return the first such component under {@code root}, depth first, or null
+	 */
+	static Component componentOfClass(Container root, String simpleName) {
+		for (Component c : root.getComponents()) {
+			if (c.getClass().getSimpleName().equals(simpleName)) {
+				return c;
+			}
+			if (c instanceof Container) {
+				Component found = componentOfClass((Container) c, simpleName);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
+	}
+
 	private static JDialog waitForDialog(String what, Predicate<Window> match) throws Exception {
 		long end = System.currentTimeMillis() + TIMEOUT;
 		while (System.currentTimeMillis() < end) {
