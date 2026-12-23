@@ -162,14 +162,35 @@ for page in docs/tutorials/*-api.md; do
 	if [ -z "$markers" ]; then
 		echo "FAIL $page: no <!-- api-tutorial: plugin=... main=... --> marker"; failed=$((failed + 1)); continue
 	fi
-	# a page may show several programs, one marker each (#691); each runs in its own folder
+	# a page may show several programs, one marker each (#691); each runs in its own folder, a few at a time
+	# (API_TUTORIAL_JOBS, default 3: the runner has 4 cores and the page tests run alongside, #2688). Each
+	# program's lines go to its own file, printed in page order below, so the log reads as it did when they ran in turn.
+	mkdir -p "$WORK/$name"
 	while IFS= read -r marker; do
 		main="$(echo "$marker" | sed -nE 's/.*main=([A-Za-z0-9_]+).*/\1/p')"
-		t0=$SECONDS
-		run_program "$page" "$marker" "$WORK/$name/${main:-unnamed}" < /dev/null
-		echo "$((SECONDS - t0)) $name/${main:-unnamed}" >> "$WORK/timings.txt"
+		out="$WORK/$name/${main:-unnamed}.out"
+		echo "$out" >> "$WORK/order.txt"
+		while [ "$(jobs -rp | wc -l | tr -d ' ')" -ge "${API_TUTORIAL_JOBS:-3}" ]; do sleep 0.2; done
+		(
+			t0=$SECONDS
+			set +e
+			# set -e stays on inside (a step that fails stops the program's check, as it did in the main shell);
+			# a stop that printed no result line is a failure here, so it is not lost with the sub-shell
+			( set -e; run_program "$page" "$marker" "$WORK/$name/${main:-unnamed}" < /dev/null )
+			rc=$?
+			[ $rc -eq 0 ] || echo "FAIL $page (${main:-unnamed}): the check stopped (exit $rc)"
+			echo "$((SECONDS - t0)) $name/${main:-unnamed}" >> "$WORK/timings.txt"
+		) > "$out" 2>&1 &
 	done <<< "$markers"
 done
+wait
+# the counters of the programs that ran in sub-shells come from their result lines
+if [ -f "$WORK/order.txt" ]; then
+	while IFS= read -r out; do cat "$out"; done < "$WORK/order.txt"
+	ok=$((ok + $(cat $(cat "$WORK/order.txt") | grep -c '^OK ' || true)))
+	skipped=$((skipped + $(cat $(cat "$WORK/order.txt") | grep -c '^SKIP ' || true)))
+	failed=$((failed + $(cat $(cat "$WORK/order.txt") | grep -c '^FAIL ' || true)))
+fi
 # where the time went (#2688): the slowest programs, seconds each (compile and run), and the total
 if [ -s "$WORK/timings.txt" ]; then
 	echo "== Slowest programs (s)"
