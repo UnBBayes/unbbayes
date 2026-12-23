@@ -50,6 +50,8 @@
 		<!-- The released core the bridge jar of a release is built on (#2100; the same property and rule as the MEBN plug-in's, versioning.md section 8):
 		     python/mebn-learning/bridge/build_bridge.py takes it as its core-release option (the workflows pass it explicitly) and Maven is not involved. -->
 		<unbbayes.core.release>4.49.0</unbbayes.core.release>
+		<!-- The tests run headless (java.awt.headless) unless a display is set; the "display" profile below turns it off under xvfb-run (#2738). -->
+		<learning.mebn.headless>true</learning.mebn.headless>
 	</properties>
 
 	<dependencies>
@@ -120,7 +122,7 @@
 					<systemPropertyVariables>
 						<protege.dir>${project.build.directory}</protege.dir>
 						<unbbayes.user.plugins>${project.build.directory}/test-user-plugins</unbbayes.user.plugins>
-						<java.awt.headless>true</java.awt.headless>
+						<java.awt.headless>${learning.mebn.headless}</java.awt.headless>
 					</systemPropertyVariables>
 				</configuration>
 			</plugin>
@@ -133,6 +135,19 @@
 		python/mebn-learning/bridge/build_bridge.py.
 	-->
 	<profiles>
+		<!-- A display is set (DISPLAY, as under the CI shards' xvfb-run): the tests get it, so RoundTripTest's editor case runs instead of
+		     skipping itself (#2738). macOS sets no DISPLAY, so a Mac and the macOS job stay headless. -->
+		<profile>
+			<id>display</id>
+			<activation>
+				<property>
+					<name>env.DISPLAY</name>
+				</property>
+			</activation>
+			<properties>
+				<learning.mebn.headless>false</learning.mebn.headless>
+			</properties>
+		</profile>
 		<profile>
 			<id>release</id>
 			<properties>
