@@ -12,6 +12,9 @@
 			<action dev="Rommel Carvalho" type="add" issue="2587">
 				Core API, unbbayes.prs.bn: PosteriorBounds.compute gives a lower and an upper posterior for every state of a node from ranges on rows of the tables (RowRanges), instead of one number. The result (BoundsResult) is exact up to 4096 combinations of row vertices and otherwise a labelled outer bound; a request that cannot be answered (an empty range set, decision or utility nodes, evidence of probability zero, a table too large) is refused with a BoundsRefusedException naming the cause. The network is not changed and findings already on its nodes are ignored. Design: docs/design/interval-answers.md. (2587)
 			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2692">
+				Core, unbbayes.prs.bn: SingleEntityNetwork.isConnected(), which the junction tree algorithm calls after every propagation, keeps the visited nodes in a set instead of a list, so the check is linear instead of quadratic in the number of nodes. An EM fit of the 729 tables of a network from 300 rows with missing values (60,000 propagations) takes 77 s instead of 103 s; the results are the same. (2692)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2545">
 				Plug-ins Learning 1.17.0 and Incremental Learning 1.3.1: the README.txt in each zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page.
 			</action>
