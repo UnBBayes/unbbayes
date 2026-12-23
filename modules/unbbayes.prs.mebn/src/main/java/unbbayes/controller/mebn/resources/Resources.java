@@ -37,6 +37,13 @@ public class Resources extends ControllerResources {
 	static final Object[][] contents =
 	{	
 		
+		/* The engine's lock (#2959): {0} is one of the holders below, or a plug-in's name */
+		{"engineBusy", "The MEBN engine is busy with {0}. Try again when it has finished."},
+		/* {0} is the model's name */
+		{"engineHolderQuery", "a query on {0}"},
+		{"engineHolderKnowledgeBase", "the knowledge base of {0}"},
+		{"engineHolderHeadless", "a question from a script or a plug-in"},
+
 		/* Exceptions MEBN */
 		{"withoutMFrag", "No MFrag found"}, 
 		

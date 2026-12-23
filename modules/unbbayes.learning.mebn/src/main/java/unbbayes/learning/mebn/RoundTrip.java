@@ -317,8 +317,9 @@ public final class RoundTrip {
 		MEBNQueryService service = new MEBNQueryService();
 		Query query = service.createQuery(mebn, resident, arguments);
 		SSBN ssbn;
-		PowerLoomKB kb = PowerLoomKB.getNewInstanceKB();
-		try {
+		// waits for the engine if an editor's window has it (#2959)
+		try (EngineUse engine = EngineUse.begin("MEBN Learning")) {
+			PowerLoomKB kb = PowerLoomKB.getNewInstanceKB();
 			try {
 				ssbn = service.executeQuery(mebn, kb, generator, Collections.singletonList(query));
 			} finally {
