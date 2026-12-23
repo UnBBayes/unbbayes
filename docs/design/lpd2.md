@@ -179,8 +179,11 @@ cancel each other to zero.
 
 **An answer that is too extreme to compute is refused.** Observed nodes with *different* parents can still disagree so
 strongly that their product leaves the range of `float`. The answer can be wrong before that product reaches zero, because
-some terms are lost while others survive. So the engine tracks the **total weight** left after scaling:
+some terms are lost while others survive. On 4.50.0, a total weight of 1e-44 gave 0.286 where 0.25 is right, and 1e-36
+was still right ([measured on #2803](https://github.com/UnBBayes/unbbayes/issues/2803#issuecomment-8008186314)). So the
+engine tracks the **total weight** left after scaling:
 
+- **Only queries with point evidence are checked.** Ordinary discrete networks keep their answers.
 - **Below 1e-30, the answer is refused as "too extreme to compute".** That is a different message from impossible evidence,
   where a density really is 0. Zeros are never shown.
 - **The total covers the whole query.** It is the product of every factor that the engine divides out on the way, not the
@@ -252,7 +255,7 @@ confuses it with the old one.
 - [ ] Parents in a plain network, which have no arguments, are written as a bare name: `0.5 * Load`. A name that isn't
       simple goes in back-quotes: `` `Oil temperature` ``. A discrete parent is compared with a state: `IsFaulty = true`.
 - [ ] Point, range and bin evidence. Point evidence is a scaled density, and the refusals above name their reason.
-- [ ] The total-weight check above, for every query with point evidence.
+- [ ] The total-weight check above, for every query with point evidence and for no other.
 - [ ] Point evidence never changes a stored table. Test: the tables are identical after setting and clearing it, and in a
       file saved while it is set.
 - [ ] A change that would move the edges under a child's hand-written table is refused, naming the child.
