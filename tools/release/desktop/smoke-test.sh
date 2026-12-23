@@ -44,17 +44,31 @@ home=$(dirname "$jar")
 win=0
 command -v cygpath >/dev/null 2>&1 && win=1
 
+# found before PATH is cleaned: this script's folder (check-launcher.sh), and the tools check-launcher.sh needs
+here=$(cd "$(dirname "$0")" && pwd)
+ln=$(command -v ln)
+tools=$(mktemp -d)
+
 # no system Java: JAVA_HOME unset, and no folder on PATH with a java launcher
 unset JAVA_HOME
-clean=""
+clean="" removed=""
 old_ifs=$IFS
 IFS=:
 for d in $PATH; do
-	[ -x "$d/java" ] || [ -x "$d/java.exe" ] && continue
+	if [ -x "$d/java" ] || [ -x "$d/java.exe" ]; then removed="$removed${removed:+:}$d"; continue; fi
 	clean="$clean${clean:+:}$d"
 done
-IFS=$old_ifs
+# a removed folder can also hold the usual tools (/usr/bin on the Linux and macOS runners): link each one that is
+# no longer found, never java
 PATH=$clean
+for t in basename cat dirname find grep head mkdir mktemp rm sed tr; do
+	command -v "$t" >/dev/null 2>&1 && continue
+	for d in $removed; do
+		if [ -x "$d/$t" ]; then "$ln" -s "$d/$t" "$tools/$t"; break; fi
+	done
+done
+IFS=$old_ifs
+PATH=$clean${clean:+:}$tools
 export PATH
 if command -v java >/dev/null 2>&1; then die "a java is still on PATH: $(command -v java)"; fi
 echo "smoke-test.sh: no system Java; using $java"
@@ -88,5 +102,5 @@ echo "smoke-test.sh: the first tutorial (FirstNetworkPageTest)"
 	unbbayes.docs.FirstNetworkPageTest || die "the first tutorial's numbers do not check"
 
 # 3. the packaged launcher, still with no system Java
-"$(dirname "$0")/check-launcher.sh" "$app_root" "$repo/examples/bn/net/asia.net" || die "the packaged launcher does not work"
+"$here/check-launcher.sh" "$app_root" "$repo/examples/bn/net/asia.net" || die "the packaged launcher does not work"
 echo "smoke-test.sh: OK"

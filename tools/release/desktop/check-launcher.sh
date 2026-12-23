@@ -36,7 +36,8 @@ appdir=$(dirname "$cfg")
 jar=$(find "$appdir" -maxdepth 1 -name 'unbbayes-*.jar' ! -name '*-sources*' ! -name '*-javadoc*' ! -name '*-tests*' \
 	-type f | head -n 1)
 [ -n "$jar" ] || die "no unbbayes-<version>.jar next to $cfg"
-lines=$(tr -d '\r' < "$cfg")
+# Windows: CRLF, and $APPDIR\lib\x.jar
+lines=$(tr -d '\r' < "$cfg" | tr '\\' '/')
 main=$(printf '%s\n' "$lines" | sed -n 's/^app\.mainclass=//p')
 [ "$main" = unbbayes.Main ] || die "$cfg: main class '$main', expected unbbayes.Main"
 first=$(printf '%s\n' "$lines" | sed -n 's/^app\.classpath=//p' | head -n 1)

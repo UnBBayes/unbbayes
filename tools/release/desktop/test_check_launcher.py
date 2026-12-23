@@ -95,6 +95,14 @@ class CheckLauncherTest(unittest.TestCase):
         r = self.check()
         self.assertEqual(0, r.returncode, r.stdout + r.stderr)
 
+    def test_windows_backslashes_pass(self):
+        cfg = CFG.format(jar=JAR)
+        cfg = "\n".join(l.replace("/", "\\") if l.startswith("app.classpath=") else l for l in cfg.split("\n"))
+        self.write_cfg(cfg.replace("\n", "\r\n"))
+        r = self.check()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("3 class path entries, all present", r.stdout)
+
     def test_a_wrong_main_class_fails(self):
         self.write_cfg(CFG.format(jar=JAR).replace("unbbayes.Main", "unbbayes.Mian"))
         self.assertFails(self.check(), "main class 'unbbayes.Mian', expected unbbayes.Main")
