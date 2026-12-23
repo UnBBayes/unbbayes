@@ -1,6 +1,6 @@
 # LPD 2: one language for MEBN distributions, model files and numeric nodes
 
-**Status:** In review (the design is approved by the Research lead and the Uber TL on #2869; the Uber TL is checking their last edits) · **Issue:** #2597 — **Updated:** 2026-12-23
+**Status:** In review (D1 to D8 are approved on #2869; Core and the Uber TL are checking the last edits to Part A) · **Issue:** #2597 — **Updated:** 2026-12-23
 
 An **LPD** (local probability distribution) is the script that says how a MEBN node depends on its parents. This
 note defines its next version, **LPD 2**. The same language covers the text format for whole models (#1213) and the
@@ -72,12 +72,14 @@ Conventions, fixed here because every layer depends on them:
 
 ### Named distributions
 
-Every family gives Core five functions: cumulative probability, density (or mass, for `Int`), quantile, mean and
+Every numeric family gives Core five functions: cumulative probability, density (or mass, for `Int`), quantile, mean and
 support. `bins { … }` is the exception: it knows only its edges and their probabilities.
+`bernoulli` and `categorical` describe discrete children, so they need none of the five. `bernoulli(p)` gives `p` to the
+state `true` and the rest to `false`. `categorical` lists one probability per state, in the order the node declares them.
 
 | Stage | Families |
 |---|---|
-| First (#2803) | `normal(mean, sd)`, `uniform(low, high)`, `truncate(d, low, high)`, `bins { … }` (probabilities given per bin) |
+| First (#2803) | `normal(mean, sd)`, `uniform(low, high)`, `truncate(d, low, high)`, `bins { … }` (probabilities given per bin). For a discrete child: `bernoulli(p)` and `categorical([ … ])`, with the links `logistic`, `probit` and `softmax` |
 | Later | `lognormal`, `exponential`, `gamma`, `beta`, `triangular`, `student_t`, `weibull`, `poisson`, `binomial` |
 
 Arguments may be named, and the formatter writes the names: `normal(mean: 85, sd: 10)`.
@@ -167,10 +169,26 @@ note chooses, it was off by up to 0.042 with 64 bins and 0.021 with 128, for evi
 | A value fixed by the parents (`X = 2 * W`) | Doesn't arise in #2803, which refuses such a node. Later: refused, because there is no density. Families also require a standard deviation above 0 |
 | `bins { … }` | Refused in the first release: nothing is known about the density inside a bin |
 | Outside the range, or density 0 for every parent configuration | An error for impossible evidence, never a row of zeros |
+| Total weight too small to trust | An error, "too extreme to compute", never a row of zeros. See below |
 
 **Densities are scaled before they reach the tables.** A density can be very large or extremely small, and the tables are
-`float`. Unscaled, it could vanish and return [0, 0] with no error, as in #2792. So the row of densities is divided by
-its largest value, computed in logarithms, and the factor is kept. The posterior doesn't change.
+`float`. Unscaled, it could vanish and return [0, 0] with no error, as in #2792. So each row of densities is computed in
+logarithms, divided by its largest value, and the factor is kept. The posterior doesn't change. The rows of observed nodes
+with the **same parents** are first added in logarithms and then scaled once, so that two readings that disagree can't
+cancel each other to zero.
+
+**An answer that is too extreme to compute is refused.** Observed nodes with *different* parents can still disagree so
+strongly that their product leaves the range of `float`. The answer can be wrong before that product reaches zero, because
+some terms are lost while others survive. So the engine tracks the **total weight** left after scaling:
+
+- **Below 1e-30, the answer is refused as "too extreme to compute".** That is a different message from impossible evidence,
+  where a density really is 0. Zeros are never shown.
+- **The total covers the whole query.** It is the product of every factor that the engine divides out on the way, not the
+  last one. Checking each step alone isn't enough: in a small `float` calculation, every step stayed above 1e-30 and the
+  answer was still the wrong state.
+- **1e-30 is a starting value, and it is stricter than needed.** The total also shrinks with every ordinary reading: 120
+  unremarkable readings along a chain took it to about 4e-32, although `float` lost nothing and the answer was right. #2803 should
+  therefore refuse only if a nonzero term also fell below `float`'s normal range, or compute in double precision. The check itself stays.
 
 **The stored tables are never touched.** The scaled densities, and the children's rows at `x0`, belong to the query.
 Clearing the evidence gives the original tables back, and a file saved while evidence is set holds the original tables.
@@ -227,24 +245,37 @@ confuses it with the old one.
 - [ ] A numeric type (real or integer, range, unit) and edges with their origin, on a node that every discrete engine
       still accepts.
 - [ ] The five functions of a family, for the first families in the table.
+- [ ] `bernoulli` and `categorical`, with `logistic`, `probit` and `softmax`, for a discrete child of a numeric parent.
 - [ ] Parameters as expression trees over parents. Core owns the small numeric expression evaluator, and MEBN reuses it.
+- [ ] A small parser for Part A's forms, in exactly [Part B's syntax](#grammar): numeric expressions, `case`, the families
+      and the links. MEBN's parser calls it, so each form has one parser. A file holds the distribution as this text.
+- [ ] Parents in a plain network, which have no arguments, are written as a bare name: `0.5 * Load`. A name that isn't
+      simple goes in back-quotes: `` `Oil temperature` ``. A discrete parent is compared with a state: `IsFaulty = true`.
 - [ ] Point, range and bin evidence. Point evidence is a scaled density, and the refusals above name their reason.
+- [ ] The total-weight check above, for every query with point evidence.
 - [ ] Point evidence never changes a stored table. Test: the tables are identical after setting and clearing it, and in a
       file saved while it is set.
 - [ ] A change that would move the edges under a child's hand-written table is refused, naming the child.
 - [ ] A size check of its own, before a table is built. Today's budget (`SSBNTableBudget`) is MEBN's, not Core's.
 - [ ] The exact-or-approximate rule above, as one function that every surface calls.
 - [ ] Files: the bins are saved as ordinary states and the numeric part as extra attributes, so an older UnBBayes
-      opens the network as a discrete one.
-- [ ] Tests against 2B's closed-form networks, including the threshold and the point-evidence cases, and these five, each
+      opens the network as a discrete one. The documentation says that saving it there **loses the numeric part**. The
+      released versions can't be changed to prevent that.
+- [ ] Tests against 2B's closed-form networks, including the threshold and the point-evidence cases, and these, each
       against a closed form or direct integration:
     - an observed logistic child: labelled **approximate**;
     - a numeric parent read by a threshold: labelled **exact**;
     - a logistic child that can't affect the answer: labelled **exact**;
     - evidence covering part of a bin: labelled **approximate**;
-    - point evidence far in a tail: an answer, not zeros.
+    - point evidence far in a tail: an answer, not zeros;
+    - two observed nodes with the same parent that disagree strongly: the right answer;
+    - two that disagree strongly and have different parents: the right answer or "too extreme to compute", never zeros;
+    - a case just above the limit: the right answer;
+    - several steps that are each above the limit, with a total below it: the right answer or a refusal;
+    - 120 ordinary readings along a chain: the right answer.
 
-**The old classes.** `ContinuousNode` stays readable and converts to a numeric node. The claim in #2595 is confirmed,
+**The old classes.** `ContinuousNode` stays readable. Its converter to a numeric node isn't in #2803; it gets its own later
+issue. The claim in #2595 is confirmed,
 with one correction: the empty `propagate()` is in `GaussianMixture`, not in `ContinuousNode`. It holds only a "to do"
 comment, so evidence has no effect there.
 
@@ -296,7 +327,8 @@ noisy_or {
 - **Rows add up.** A state left out has probability 0, and the row must sum to 1 within 1e-6. `rest` gives the remainder
   to the states left out, in equal shares. `normalize { … }` rescales a row. Nothing else changes a number the author
   wrote.
-- **Parents are always written with their arguments,** so a reader can see which instance is meant.
+- **Parents are always written with their arguments** in a MEBN script, so a reader can see which instance is meant. A
+  plain network has no instances, so there a parent is a bare name.
 - **`~` or `=`.** `X ~ …` gives a distribution. `X = …` says that the value is determined. The checker verifies that every
   branch is a single state, or a number or formula for a numeric node: `X = 2 * W`.
 - **`X = 2 * W` is in the language, but #2803 refuses it,** with the reason: a value fixed by its parents has no density. The
@@ -357,6 +389,7 @@ name      = letter { letter | digit | "_" } | "`" any text "`"
 - **A lone name after `=`** can be a state or a formula. The node's declared type decides.
 - **Which name is which.** `parent`, `call` and `family` look alike. The checker resolves them by name: first the
   model's nodes, then the built-in list. A model node that shares a built-in's name wins, with a warning.
+  A bare name compared with a discrete parent is read as that parent's state.
 
 ### The text format for models (#1213)
 
