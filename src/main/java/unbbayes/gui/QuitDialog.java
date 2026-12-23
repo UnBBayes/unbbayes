@@ -45,6 +45,10 @@ class QuitDialog extends JDialog {
 		final String name;
 		/** What to say about it: that it has changes, or why it wasn't saved. */
 		String message;
+		/** Whether the last attempt to save it failed; the message then has the reason. */
+		boolean failed = false;
+		/** Whether its file's format can't keep the changes, so that saving opens the file window. */
+		boolean needsAnotherFile = false;
 		/** Whether to save it before quitting. */
 		boolean save = true;
 
@@ -95,8 +99,12 @@ class QuitDialog extends JDialog {
 		buttons.add(keepWorking);
 		buttons.add(quit);
 
+		JLabel heading = new JLabel(resource.getString("quitTitle")); // the title bar alone is easy to miss
+		heading.setFont(heading.getFont().deriveFont(Font.BOLD, heading.getFont().getSize2D() + 3));
+
 		JPanel content = new JPanel(new BorderLayout(0, 12));
 		content.setBorder(BorderFactory.createEmptyBorder(16, 16, 8, 16));
+		content.add(heading, BorderLayout.NORTH);
 		content.add(scroll, BorderLayout.CENTER);
 		content.add(buttons, BorderLayout.SOUTH);
 		setContentPane(content);
@@ -128,9 +136,10 @@ class QuitDialog extends JDialog {
 		message.setSize(400, Short.MAX_VALUE); // so that the wrapped text knows its height
 		addLeft(list, message);
 
-		final JCheckBox check = new JCheckBox(resource.getString("quitSaveIt"), line.save);
+		String action = resource.getString(line.needsAnotherFile ? "closeSaveAs" : "quitSaveIt");
+		final JCheckBox check = new JCheckBox(action, line.save);
 		// a screen reader reads the box alone, so its name says which network
-		check.getAccessibleContext().setAccessibleName(resource.getString("quitSaveIt") + ": " + line.name);
+		check.getAccessibleContext().setAccessibleName(action + ": " + line.name);
 		check.addActionListener(e -> {
 			line.save = check.isSelected();
 			updateQuitButton();

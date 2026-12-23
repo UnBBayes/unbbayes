@@ -318,7 +318,7 @@ public class UnsavedChangesTest {
 		press(question("closeQuestionTitle"), "closeSave");
 		JDialog again = question("closeQuestionTitle");
 		String message = String.valueOf(onEdt(() -> all(again, JOptionPane.class, new ArrayList<>()).get(0).getMessage()));
-		assertTrue(message, message.contains("a.net doesn't have all your changes")
+		assertTrue(message, message.startsWith("a.net doesn't have all your changes.")
 				&& message.contains("can't keep: the size of nodes"));
 		press(again, "closeSaveAs"); // XML-BIF has the size
 		choose(new File(folder.getRoot(), "a.xml"));
@@ -454,6 +454,33 @@ public class UnsavedChangesTest {
 		assertFalse(result(quitting));
 	}
 
+	/** What a format can't keep: the line says it and offers another file, and a save that fails there shows its reason. */
+	@Test(timeout = 120000)
+	public void quittingSaysWhatTheFormatCannotKeep() throws Exception {
+		NetworkWindow window = open("a.net");
+		onEdt(() -> {
+			Node node = window.getNet().getNodeAt(0);
+			node.setSize(node.getWidth() + 60, node.getHeight() + 30);
+			return null;
+		});
+		FutureTask<Boolean> quitting = quit();
+		press(quitQuestion(), "quitSaveAndQuit");
+		JDialog lossy = quitQuestion();
+		String sentence = "[Doesn't have all your changes. Its format can't keep: the size of nodes.]";
+		assertEquals(sentence, messages(lossy).toString());
+		assertEquals("Save as...", onEdt(() -> all(lossy, JCheckBox.class, new ArrayList<>()).get(0).getText()));
+		press(lossy, "quitSaveAndQuit");
+		choose(null);
+		JDialog cancelled = quitQuestion();
+		assertEquals("cancelled", sentence, messages(cancelled).toString());
+		press(cancelled, "quitSaveAndQuit");
+		choose(unwritable(folder.getRoot()));
+		JDialog failed = quitQuestion();
+		assertTrue(messages(failed).toString(), messages(failed).get(0).startsWith("Wasn't saved. "));
+		press(failed, "quitKeepWorking");
+		assertFalse(result(quitting));
+	}
+
 	/** The close button of the main window asks too, and "Keep working" keeps it. */
 	@Test(timeout = 120000)
 	public void closingTheMainWindowAsks() throws Exception {
@@ -582,7 +609,7 @@ public class UnsavedChangesTest {
 	public void portugueseHasTheTexts() {
 		ResourceBundle portuguese = new GuiResources_pt();
 		for (String key : new String[] { "closeQuestionTitle", "closeQuestion", "closeSave", "closeDontSave", "closeCancel",
-				"closeNotKept", "closeSaveAs", "notKept", "notKeptSize", "notKeptCounts", "notKeptPosition", "notKeptOther", "quitTitle",
+				"closeNotKept", "closeSaveAs", "closeAnyway", "quitNotKept", "notKept", "notKeptSize", "notKeptCounts", "notKeptPosition", "notKeptOther", "quitTitle",
 				"quitUnsaved", "quitSaveIt", "quitNotSaved", "quitSaveAndQuit", "quitWithoutSaving", "quitKeepWorking" }) {
 			assertFalse(key, portuguese.getString(key).equals(new GuiResources().getString(key)));
 		}

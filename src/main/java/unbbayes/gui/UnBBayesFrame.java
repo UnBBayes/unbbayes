@@ -1278,7 +1278,8 @@ public class UnBBayesFrame extends JFrame {
 			String notKept = notKept(module);
 			// what a format cannot keep needs another file, so the button says so
 			Object[] answers = { resource.getString(notKept == null ? "closeSave" : "closeSaveAs"),
-					resource.getString("closeDontSave"), resource.getString("closeCancel") };
+					resource.getString(notKept == null ? "closeDontSave" : "closeAnyway"),
+					resource.getString("closeCancel") };
 			String question = notKept == null
 					? java.text.MessageFormat.format(resource.getString("closeQuestion"), nameOf(module))
 					: java.text.MessageFormat.format(resource.getString("closeNotKept"), nameOf(module), notKept);
@@ -1321,8 +1322,9 @@ public class UnBBayesFrame extends JFrame {
 				if (line == null) {
 					line = new QuitDialog.Line(module, nameOf(module), resource.getString("quitUnsaved"));
 				}
-				if (notKept != null) {
-					line.message = notKept;
+				line.needsAnotherFile = notKept != null;
+				if (notKept != null && !line.failed) { // the reason of a failed save matters more
+					line.message = java.text.MessageFormat.format(resource.getString("quitNotKept"), notKept);
 				}
 				lines.put(module, line);
 			}
@@ -1337,6 +1339,7 @@ public class UnBBayesFrame extends JFrame {
 				if (line.save) {
 					bringToFront(line.module);
 					String problem = saveModule(line.module, notKept(line.module) != null);
+					line.failed = problem != null && problem.length() > 0;
 					if (problem != null) {
 						line.message = (resource.getString("quitNotSaved") + " " + problem).trim();
 					}
