@@ -9,6 +9,14 @@
 # so a Docker Hub outage does not break the build. Update a digest in the PR that bumps its tag.
 FROM --platform=$BUILDPLATFORM public.ecr.aws/docker/library/maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS build
 WORKDIR /src
+# The released versions this build is made from (Web 1.1.0, versioning.md section 8): the core and the MCP
+# module are built from their release tags, not from this branch's tree. Each tag is pinned to its commit
+# too, because a tag can move: the build fails if a tag no longer points at CORE_SHA / MCP_SHA.
+# tools/release/web/install-pinned.sh reads these same lines, so CI and the image use one source.
+ARG CORE_REF=v4.50.0
+ARG CORE_SHA=44e540db4d78876e727be928025bcf0b4c9ffaac
+ARG MCP_REF=mcp-v1.2.2
+ARG MCP_SHA=8df96d752f30551fddda46d8c0b030df82912b98
 # A local Maven repository inside the image, so the core installed here is still there in the
 # next layer, and the core's layer is reused when only web/ changes.
 ENV MAVEN_OPTS="-Dmaven.repo.local=/m2"
