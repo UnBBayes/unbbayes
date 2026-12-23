@@ -82,8 +82,8 @@ earlier, on 4.x.
 ## Rules for the whole window
 
 **Numbers.** One decimal. *0.0%* and *100.0%* are only for exactly 0 and 1. What would round to them shows as *<0.1%* and
-*>99.9%*. Within 0.000001 counts as exact, because the engine's own rounding is of that size. A percentage always has its
-state beside it: *no 55.6%*. *Options › Nodes and names* sets the decimals, from 0 to 4.
+*>99.9%*. The engine rounds near 1, so a value within 0.000001 of 1 counts as 1. Near 0 there is no such allowance: only 0
+is *0.0%*. A percentage always has its state beside it: *no 55.6%*. *Options › Nodes and names* sets the decimals, from 0 to 4.
 
 **When a change counts.** One rule for Core and the MEBN editor:
 
