@@ -246,7 +246,18 @@ jobs:
         run: npm ci
         working-directory: web/client
 
+      # The merge queue waits for this job (image-gate reads it, #2839), so a download that hangs must not hold the queue: on
+      # 2026-12-23 it hung for 15 minutes with eight pull requests waiting behind it. A short limit, then one more try.
       - name: Install the browsers for Playwright (Chromium, Firefox and WebKit, for the paint check of #1880)
+        id: browsers
+        continue-on-error: true
+        timeout-minutes: 4
+        run: npx playwright install --with-deps chromium firefox webkit
+        working-directory: web/client
+
+      - name: Install the browsers, second try
+        if: steps.browsers.outcome != 'success'
+        timeout-minutes: 6
         run: npx playwright install --with-deps chromium firefox webkit
         working-directory: web/client
 
