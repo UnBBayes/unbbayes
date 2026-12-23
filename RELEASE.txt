@@ -18,6 +18,11 @@ Number	Request ID	Summary
 5	2693		Compiling a large network into a junction tree is faster, with the same junction tree: matching nodes to cliques and dropping contained cliques look only at the cliques that hold the node.
 6	2694		The progress dialog of loading and saving data (more than 1,000 rows) closes as soon as the work ends, not at the next tick of its half-second timer.
 
+KNOWN LIMITS (also in 4.50.0; fixes are planned for a later release)
+- 2923: after observations that can't all be true, every probability shows as 0 with no message. If one of them is then removed, the numbers look normal but are wrong. Reset beliefs and entering the evidence again gives the right ones.
+- 2923: many strong observations that contradict each other can give a wrong answer with no error. In a test on one node with three states, 35 observations for one state and 35 for another were enough.
+- 2916: the probability of the evidence can be far too large when many nodes are observed.
+
 API CHANGES (source and binary)
 Number	Request ID	Summary
 1	2587		New public types in unbbayes.prs.bn: PosteriorBounds, RowRanges, BoundsResult and BoundsRefusedException.
