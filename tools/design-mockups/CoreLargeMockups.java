@@ -442,9 +442,9 @@ final class CoreLargeMockups {
 			}
 		};
 		JPanel note = DesignKit.filled(new BorderLayout(), DesignKit.p.selectionFill());
-		note.add(DesignKit.row(12, DesignKit.body(t("Showing SINUSES and the 3 nodes it depends on. 131 nodes are hidden.", "Mostrando SINUSES e os 3 nós de que ele depende. 131 nós estão ocultos.")), DesignKit.push(), DesignKit.link(t("Show all", "Mostrar todos"))));
+		note.add(DesignKit.row(12, DesignKit.body(t("Showing SINUSES and the 3 nodes it depends on. 131 nodes are hidden.", "Mostrando SINUSES e os 3 nós de que ele depende. 131 nós estão ocultos.")), DesignKit.push(), DesignKit.button(t("Show all", "Mostrar todos"))));
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
-		x.add(DesignKit.pad(note, 7, 14, 7, 14), BorderLayout.NORTH);
+		x.add(DesignKit.pad(note, 4, 14, 4, 10), BorderLayout.NORTH);
 		x.add(c);
 		return app("Pathfinder.net", CoreMockups.document(1, null, beliefList(m, FAULT, 17, only), x, statesInspector(m, FAULT, 12)), t("Junction tree · updated in 0.01 s", "Árvore de junção · atualizado em 0,01 s"), "100%");
 	}
