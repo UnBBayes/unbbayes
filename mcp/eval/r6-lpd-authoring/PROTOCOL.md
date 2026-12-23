@@ -139,7 +139,7 @@ The pilot reports; the #2597 design note decides. These readings are fixed in ad
 - Today's compiler is the real one. LPD 2's is a pilot interpreter, validated only on the reference
   scripts.
 
-## 10. Deviations (recorded before any model run)
+## 10. Deviations (each recorded with what had been seen when it was made)
 
 | # | Date | Change | Why |
 |---|---|---|---|
