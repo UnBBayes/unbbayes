@@ -1,0 +1,7 @@
+id,Report,TimeStep,MTI
+0:p1|0:T0,0:p1,0:T0,NoReport
+0:p1|0:T1,0:p1,0:T1,Slow
+0:p2|0:T0,0:p2,0:T0,Slow
+0:p2|0:T1,0:p2,0:T1,Slow
+0:p3|0:T0,0:p3,0:T0,Slow
+0:p3|0:T1,0:p3,0:T1,Medium
