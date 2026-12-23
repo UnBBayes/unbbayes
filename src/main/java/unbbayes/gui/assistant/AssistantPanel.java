@@ -236,6 +236,7 @@ public class AssistantPanel extends JPanel {
 	private final JTextField urlField = new JTextField(12);
 	private final JPasswordField keyField = new JPasswordField(12);
 	private final JLabel keyLabel = new JLabel();
+	private final JLabel modelRowLabel = new JLabel(), urlLabel = new JLabel();
 	private final JButton keyLink = new JButton();
 	private final JLabel privacyNote = new JLabel();
 	/** Google's two rules for Gemini, shown whenever it is selected, above the key (#2906). */
@@ -361,10 +362,12 @@ public class AssistantPanel extends JPanel {
 		c.gridwidth = 2;
 		form.add(buildGeminiNotes(), c);
 		c.gridwidth = 1;
-		row(form, c, text("model"), modelField);
-		row(form, c, text("baseUrl"), urlField);
+		row(form, c, modelRowLabel, modelField);
+		row(form, c, urlLabel, urlField);
 		row(form, c, keyLabel, keyField);
 		keyLabel.setText(text("apiKey"));
+		modelRowLabel.setText(text("model"));
+		urlLabel.setText(text("baseUrl"));
 
 		c.gridx = 1;
 		c.gridy++;
@@ -490,6 +493,7 @@ public class AssistantPanel extends JPanel {
 		if (provider != null && provider == settings.getProvider()) {
 			modelField.setText(settings.getModel());
 			urlField.setText(settings.getBaseUrl());
+			urlField.setCaretPosition(0);
 			keyField.setText(settings.getApiKey() == null ? "" : settings.getApiKey());
 		}
 		askFirstBox.setSelected(settings.isAskFirst());
@@ -530,6 +534,8 @@ public class AssistantPanel extends JPanel {
 		geminiNotes.setVisible(provider == Provider.GEMINI);
 		modelField.setEnabled(provider != null);
 		urlField.setEnabled(provider != null);
+		modelRowLabel.setEnabled(provider != null);
+		urlLabel.setEnabled(provider != null);
 		ollamaNote.setVisible(provider == null || provider == Provider.OLLAMA);
 		ollamaNote.setText("<html><body style='width: 270px'>" + escape(ollamaModels == null ? text("ollamaMissing")
 				: ollamaModels.isEmpty() ? text("ollamaNoModel") : text("ollamaRunning", String.join(", ", ollamaModels)))
@@ -544,6 +550,7 @@ public class AssistantPanel extends JPanel {
 		}
 		modelField.setText(model);
 		urlField.setText(provider.getBaseUrl());
+		urlField.setCaretPosition(0); // a long address shows its start, https://...
 		keyField.setText("");
 		keyField.setEnabled(provider.needsKey() || provider == Provider.CUSTOM);
 		keyLabel.setEnabled(keyField.isEnabled());

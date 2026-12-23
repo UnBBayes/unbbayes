@@ -163,6 +163,7 @@ public class AssistantPanelTest {
 			assertNull(panel.selectedProviderForTest());
 			assertFalse(panel.geminiNotesForTest().isVisible());
 			assertFalse(panel.keyFieldForTest().isEnabled());
+			assertTrue(panel.setupTextsForTest().contains("UnBBayes never chooses a cloud service for you."));
 			String texts = panel.setupTextsForTest();
 			assertTrue(texts, texts.contains(models == null ? "Ollama is not running on this computer."
 					: "Ollama is running but has no model yet."));
@@ -208,7 +209,7 @@ public class AssistantPanelTest {
 			});
 			assertTrue(panel.geminiNotesForTest().isVisible());
 			assertTrue(notes.toString(), notes.toString().contains(pt ? "você precisa de uma chave paga" : "you need a paid key"));
-			assertTrue(notes.toString(), notes.toString().contains(pt ? "não use uma rede privada" : "don't use a private network"));
+			assertTrue(notes.toString(), notes.toString().contains(pt ? "não use uma rede com dados confidenciais" : "don't use a network with private data"));
 			assertEquals(Arrays.asList(AssistantPanel.GEMINI_TERMS, unbbayes.util.DocsLinks.hostedModel(locale).toString()),
 					opened);
 
