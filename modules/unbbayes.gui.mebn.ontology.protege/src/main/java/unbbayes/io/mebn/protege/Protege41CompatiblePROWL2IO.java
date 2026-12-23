@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 import org.osgi.framework.BundleException;
 import org.protege.editor.core.ProtegeManager;
@@ -42,6 +43,9 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 	
 	private long maximumBusyWaitingCount = 1000;
 	private long sleepTimeWaitingReasonerInitialization = 900;
+
+	/** How often, in milliseconds, the reasoner's status is read while waiting for it (#2775). */
+	static final long REASONER_POLL_MILLIS = 25;
 	
 	private IBundleLauncher protegeBundleLauncher;
 	private boolean isToShowProgressMonitorUI = false;
@@ -366,13 +370,16 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 								break;
 							}
 							Debug.println(this.getClass(), "Waiting for reasoner initialization...");
-							try {
-								// sleep and try reasoner status after
-								Thread.sleep(this.getSleepTimeWaitingReasonerInitialization());
-							} catch (Throwable t) {
-								// a thread sleep should not break normal program flow...
-								t.printStackTrace();
-							}
+							// wait up to the same time as before, but stop as soon as the reasoner reaches a status this
+							// loop acts on: a whole 0.9 s step was spent even when HermiT was ready a moment later (#2775)
+							final OWLModelManager modelManager = protegeModelManager;
+							waitUntil(new BooleanSupplier() {
+								public boolean getAsBoolean() {
+									ReasonerStatus status = modelManager.getOWLReasonerManager().getReasonerStatus();
+									return ReasonerStatus.INITIALIZED.equals(status)
+											|| ReasonerStatus.NO_REASONER_FACTORY_CHOSEN.equals(status);
+								}
+							}, this.getSleepTimeWaitingReasonerInitialization(), REASONER_POLL_MILLIS);
 						}
 						
 						// if the reasoner tells the ontology is consistent, use it to load MEBN.
@@ -546,5 +553,40 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 //	}
 	
 	
+
+	/**
+	 * Waits until a condition holds or a time has passed, reading the condition every {@code pollMillis}.
+	 * It replaces a plain {@link Thread#sleep(long)} of {@code maxMillis}: the longest wait is the same, but it ends as
+	 * soon as there is something to act on (#2775; the PR-OWL 2 RL reader has the same helper since #2694). It never
+	 * returns before {@code maxMillis} unless the condition holds. An interrupt ends this wait only, as the plain
+	 * sleep's catch did: the flag stays cleared, so the caller's polling loop goes on waiting instead of running through
+	 * every step at once.
+	 * @param condition what to wait for; read at once, then after each poll.
+	 * @param maxMillis the longest wait, in milliseconds.
+	 * @param pollMillis the time between two reads of the condition, in milliseconds (at least 1).
+	 * @return whether the condition held when the wait ended.
+	 */
+	static boolean waitUntil(BooleanSupplier condition, long maxMillis, long pollMillis) {
+		long deadline = System.nanoTime() + maxMillis * 1000000L;
+		long step = Math.max(1, pollMillis);
+		while (true) {
+			if (condition.getAsBoolean()) {
+				return true;
+			}
+			// compare in nanoseconds and round the sleep up, so the wait never ends early
+			long leftNanos = deadline - System.nanoTime();
+			if (leftNanos <= 0) {
+				return false;
+			}
+			long leftMillis = (leftNanos + 999999L) / 1000000L;
+			try {
+				Thread.sleep(Math.min(step, leftMillis));
+			} catch (InterruptedException e) {
+				// a waiting time that was interrupted should not interrupt the loading
+				e.printStackTrace();
+				return condition.getAsBoolean();
+			}
+		}
+	}
 
 }

@@ -7,6 +7,12 @@ on the "Unreleased" heading.
 
 ## Unreleased (1.3.0)
 
+### New features
+
+| Issue | Summary |
+|---|---|
+| 2589 | A new tool, `bounds`: when the tables' numbers were entered with ranges (`set_cpt`'s `range`), it gives the lowest and highest probability of each state of a node, given the findings, with `method` `exact` (every corner of the ranges tried) or `outer` (a sound interval that may be wider), and which tables it used. It refuses a soft or likelihood finding by name. Needs core 4.51.0. The MCP tutorial has a new step 9 with the example. |
+
 ### Evaluation (not in the release files)
 
 - 2561: R1 harness part 1 of 6, `mcp/eval/r1/`: the generator of task T1, the treewidth sweep (42 networks, 210 stratified queries, deterministic from one seed), with a cross-check of every answer against pgmpy. No model runs.

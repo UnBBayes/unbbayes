@@ -66,6 +66,9 @@ public class EvidenceTree extends JTree {
 	
 	//Link DefaultMutableTreeNode <-> Node
 	private ArrayMap<Object, Node> objectsMap = new ArrayMap<Object, Node>();
+
+	/** Run after every {@link #updateTree} (#2589). */
+	private final transient List<Runnable> updateListeners = new ArrayList<Runnable>();
      
 	protected IconController iconController = IconController.getInstance();
 
@@ -553,6 +556,32 @@ public class EvidenceTree extends JTree {
 		
 		//by young
 		netWindow.getGraphPane().compiled(reset, null);
+
+		fireUpdateListeners();
+	}
+
+	/** Tells whoever shows something that depends on the findings (the bounds display, #2589). */
+	private void fireUpdateListeners() {
+		for (Runnable listener : new ArrayList<Runnable>(updateListeners)) {
+			listener.run();
+		}
+	}
+
+	/**
+	 * Runs {@code listener} on the Swing thread after every {@link #updateTree} (after propagation, after a
+	 * finding is removed and after the beliefs are reset) and when a double-click sets a finding (issue #2589). The tree is the one place every
+	 * change of the findings passes through, so a display that depends on them listens here instead of on each
+	 * button.
+	 *
+	 * @param listener what to run; added once per call
+	 */
+	public void addUpdateListener(Runnable listener) {
+		updateListeners.add(listener);
+	}
+
+	/** @param listener a listener given to {@link #addUpdateListener}; nothing happens if it is not there */
+	public void removeUpdateListener(Runnable listener) {
+		updateListeners.remove(listener);
 	}
 	
 	//by young, modified
@@ -695,6 +724,8 @@ public class EvidenceTree extends JTree {
 				
 				//by young
 				netWindow.getGraphPane().selectNode(node);
+				// the finding is set before it is propagated: a display of the findings follows it now (#2589)
+				fireUpdateListeners();
 			}
 		}
 	}
