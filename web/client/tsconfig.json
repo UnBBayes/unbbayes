@@ -14,5 +14,5 @@
     "noEmit": true,
     "types": ["vitest/globals", "node"]
   },
-  "include": ["src", "e2e", "docs-shots", "vite.config.ts", "playwright.config.ts", "playwright.docs.config.ts", "playwright.preview.config.ts", "e2e-preview"]
+  "include": ["src", "e2e", "e2e-auth", "playwright.auth.config.ts", "docs-shots", "vite.config.ts", "playwright.config.ts", "playwright.docs.config.ts", "playwright.preview.config.ts", "e2e-preview"]
 }

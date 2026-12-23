@@ -124,6 +124,9 @@ providers.
   access to it.
 - **The outcome** is added to that address for the editor: `signin=done`, `failed` (cancelled, or the
   answer didn't check out) or `error` (this server couldn't store it), and `provider=<id>`.
+  A start that is refused before it reaches the provider comes back too, because the button is a form and the
+  answer replaces the page: `signin=busy` (too many starts) or `expired` (no valid CSRF token). A client that
+  does not ask for HTML gets the plain 429 or 403.
 - **Signing out:** `POST /auth/logout` with the CSRF token ends the session and answers 204.
   `POST /api/account/sign-out-everywhere` ends every session of the account.
 - **The `SignedOut` event** (user id, and the session id or null for all of them) is published inside the

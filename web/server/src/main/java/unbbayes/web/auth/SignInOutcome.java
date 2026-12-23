@@ -38,6 +38,10 @@ class SignInOutcome implements AuthenticationSuccessHandler, AuthenticationFailu
 	static final String LINK_FAILED = "link-failed";
 	/** Linking needs a more recent sign-in ({@link SignedInSession#RECENT}); nothing was sent to the provider. */
 	static final String SIGN_IN_AGAIN = "sign-in-again";
+	/** Too many sign-ins were started from this address; nothing was sent to the provider. */
+	static final String BUSY = "busy";
+	/** The form's CSRF token was missing or old; nothing was sent to the provider. */
+	static final String EXPIRED = "expired";
 	/** That identity already opens another account; nothing changed. */
 	static final String LINK_TAKEN = "link-taken";
 	/** The account already has another identity of that provider; nothing changed. */
