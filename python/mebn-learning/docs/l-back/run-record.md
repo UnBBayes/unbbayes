@@ -1,6 +1,7 @@
 # Run record: the learn-back demonstration (L-back), first run
 
-**DRAFT for the research lead's review. No learner has run on any L-back data.** Issue
+**DRAFT, revised after the research lead's review on #2737 (issuecomment-7992975633). No learner has run on any L-back
+data, and none runs before this record merges.** Issue
 [#2567](https://github.com/UnBBayes/unbbayes/issues/2567) (S3), which supersedes #1913. Evaluation plan,
 [section 2.6](../evaluation-plan.md#26-hand-built-mtheories-learned-back-a-demonstration-since-version-12).
 
@@ -55,17 +56,20 @@ StarTrek data.
 
 ## 4. Populations and sizes
 
-A population gives the number of entities of each type and how each relation given as data is drawn. Scale 1 has the
-entity counts of the committed sample population of #1911 (`modules/unbbayes.learning.mebn/samples/`).
+A population gives the number of entities of each type and how each relation given as data is drawn. A scale is a
+multiple of the entity counts of the committed sample population of #1911 (`modules/unbbayes.learning.mebn/samples/`).
+Every rule below, the sizes and the number of worlds are **a choice of this record**: plan 2.6 asks for a population
+rule, at least two sizes and seeds, and leaves their values to the record.
 
-**Vehicle Identification**, at scales **1 and 10**: per scale 2 regions, 3 objects, 3 reports; 2 time steps at every
-scale.
-- `Location(object)` (V2): a region drawn uniformly.
-- `ReportedObject(report)` (V2): an object drawn uniformly, with replacement.
-- `ReportedRegion(report)` (V2): the region of the reported object. The model reads both relations in one MFrag, and a
+**Vehicle Identification**, at scales **10 and 20** (a choice of this record): per scale 2 regions, 3 objects, 3
+reports; 2 time steps at every scale (a choice of this record).
+- `Location(object)` (V2): a region drawn uniformly (a choice of this record).
+- `ReportedObject(report)` (V2): an object drawn uniformly, with replacement (a choice of this record).
+- `ReportedRegion(report)` (V2): the region of the reported object (a choice of this record). The model reads both relations in one MFrag, and a
   report about an object in another region describes no situation the model was built for.
 
-**Fraud v04**, at scales **1 and 5**: per scale 2 agencies, 3 enterprises, 4 people, 2 procurements.
+**Fraud v04**, at scales **3 and 5** (a choice of this record): per scale 2 agencies, 3 enterprises, 4 people, 2
+procurements. Each relation's rule below is a choice of this record.
 - `worksFor(person)`, `hasProcurementOwner(procurement)` (V2): an agency drawn uniformly. No context reads them, so the
   sampler grounds neither.
 - `isParticipantIn(enterprise, procurement)` (V3): 3 enterprises per procurement, drawn without replacement.
@@ -92,11 +96,22 @@ on one world, with a seed that is not one of this record's:
 | 7 | 3,752 | 1,666 | 44 s | 1.3 GB |
 | 10 | — | — | out of a 3 GB heap after 10 min | — |
 
-Vehicle Identification at scale 10: 340 ground nodes, 250 drawn, 2.2 s, 0.8 GB.
+Vehicle Identification, measured the same way:
 
-**Worlds.** Each model and scale has **3 training worlds**, and each training world a test world, drawn by the same rule
-with a seed of its own. The population of a world is drawn by its rule with the world's seed, so populations differ
-between worlds.
+| Vehicle Identification scale | ground nodes | drawn | sampling time | peak memory |
+|---|---|---|---|---|
+| 1 | 34 | 25 | 1.6 s | 0.4 GB |
+| 10 | 340 | 250 | 2.2 s | 0.8 GB |
+| 20 | 680 | 500 | 3.4 s | 1.0 GB |
+
+**Worlds.** Each model and scale has **5 training worlds** (a choice of this record), and each training world a test
+world, drawn by the same rule with a seed of its own. The population of a world is drawn by its rule with the world's
+seed, so populations differ between worlds.
+
+**Smoke run, not counted.** Each model also runs once at scale 1 (one training world and its test world), to check the
+pipeline end to end before the counted runs. Its numbers are reported as "smoke, not counted" and enter no table of
+results: at scale 1, Vehicle Identification has 3 objects and Fraud 2 procurements, fewer than the budget's minimum of 5
+entities.
 
 ## 5. Seeds
 
@@ -106,18 +121,25 @@ between worlds.
 - **Derivation:** plan section 1, rule 2, with the base in place of a run-freeze commit. The base seed of a data set *S*
   is the first eight hexadecimal digits, read as an integer, of the SHA-256 of `<base>:<S>` (UTF-8). *S* is
   `L-back/<model>/x<scale>/<train|test>`. World *i*, counted from 0, uses base + *i*. The same integer seeds the
-  population rule (Python's `random.Random`) and the sampler (Java), which are separate generators.
+  population rule (Python's `random.Random`) and the sampler (Java), which are separate generators. The base string and
+  the naming of *S* are a choice of this record.
 
-| *S* | base seed |
-|---|---|
-| `L-back/vehicle-identification/x1/train` | 4091882851 |
-| `L-back/vehicle-identification/x1/test` | 4283027191 |
-| `L-back/vehicle-identification/x10/train` | 656986289 |
-| `L-back/vehicle-identification/x10/test` | 3860632897 |
-| `L-back/fraud-v04/x1/train` | 95678385 |
-| `L-back/fraud-v04/x1/test` | 609131698 |
-| `L-back/fraud-v04/x5/train` | 3512229265 |
-| `L-back/fraud-v04/x5/test` | 1331724849 |
+| *S* | base seed | |
+|---|---|---|
+| `L-back/vehicle-identification/x1-smoke/train` | 1874607265 | smoke, not counted |
+| `L-back/vehicle-identification/x1-smoke/test` | 2334997747 | smoke, not counted |
+| `L-back/vehicle-identification/x10/train` | 656986289 | |
+| `L-back/vehicle-identification/x10/test` | 3860632897 | |
+| `L-back/vehicle-identification/x20/train` | 3361811607 | |
+| `L-back/vehicle-identification/x20/test` | 1448898410 | |
+| `L-back/fraud-v04/x1-smoke/train` | 2050075168 | smoke, not counted |
+| `L-back/fraud-v04/x1-smoke/test` | 1032806324 | smoke, not counted |
+| `L-back/fraud-v04/x3/train` | 442905937 | |
+| `L-back/fraud-v04/x3/test` | 3871391249 | |
+| `L-back/fraud-v04/x5/train` | 3512229265 | |
+| `L-back/fraud-v04/x5/test` | 1331724849 | |
+
+44 worlds in all: per model, 2 smoke worlds and 2 scales × 5 items × 2 roles.
 
 `python -m mebn_learning.lback populations --out DIR` writes every population with its SHA-256 in `populations.json`.
 
@@ -138,6 +160,9 @@ between worlds.
   the one-row table with count and mode features. The budget is 10% of the target's entities in the test world, rounded
   up, and at least 5. A query whose reference difference is below 0.05, or that the engine can't compute, is listed and
   gives no lift.
+  - **The number of target entities is printed next to every decision-quality number.** When the budget is half the
+    target's entities or more, the query gives no lift and is listed: picking half or more of the entities says little
+    about the ranking (the research lead's rule for this record).
   - **Mechanical queries:** every attribute of the reference inside the language that has a parent or a child there.
     Its state is the rarest that occurs in the largest training world of the model (that of the first seed listed
     among several of that size; ties between states: the first in the schema), the same for every size and seed. It is
@@ -153,8 +178,13 @@ between worlds.
 
 ## 7. Listed decision queries
 
-Each one cites a source that was opened and read, with the section read. **None is final: the research lead approves
-them before any learner runs.** The models ship without documentation in the repository (no README, and the `.owl`
+Each one cites a source that was opened and read, with the section read. The research lead approved them on #2737:
+the three Fraud queries with these citations and the note on the paper's earlier model, the Vehicle Identification one
+as "ours", kept apart, and the two StarTrek ones for the amendment that fixes StarTrek's data.
+
+**No descendant of the target is known when deciding** (the research lead's rule for this record). The descendants are
+those of the whole MTheory, arcs stated or not (`lback.context_check`), and each "known" list below leaves them out.
+This applies to the listed queries. The mechanical queries keep the plan's rule (section 4): every other column known. The models ship without documentation in the repository (no README, and the `.owl`
 comments are PR-OWL's own boilerplate), so the sources are papers. Page numbers were not checked; sections were.
 
 | model | target and state | known when deciding | source (opened) |
@@ -162,8 +192,8 @@ comments are PR-OWL's own boilerplate), so the sources are papers. Page numbers 
 | Fraud v04 | `doFurtherInvestigation(procurement) = true` | the procurement's `hasValue` and `isProcurementFinished`; the people's `hasCriminalHistory`, `hasAdministrativeHistory`, `hasAnnualIncome`, `hasEducationLevel`; the enterprises' `isSuspendedForBiddingInPublicProcurements` | Carvalho, Laskey, Costa, Ladeira, Santos, Matsumoto, "Probabilistic Ontology and Knowledge Fusion for Procurement Fraud Detection in Brazil", URSW 2009, CEUR-WS Vol-527, paper 1 ([pdf](https://ceur-ws.org/Vol-527/paper1.pdf)). Section 1: the auditors decide whether further action, such as an investigation, is required. Section 3: procurements whose probability of fraud is above a threshold go to the responsible department |
 | Fraud v04 | `isCompetitionCompromised(procurement) = true` | as above | the same paper, Section 3: a fake competition, when different bidders are in fact owned by the same person |
 | Fraud v04 | `existsFrontInEnterprise(enterprise) = true` | as above | the same paper, Section 3 and its Fig. 8 (OwnerFront MFrag): detecting owners who act as a front for the real owner from their socio-economic attributes (education, income) |
-| StarTrek (data pending) | `HarmPotential(starship, t) = true`; `OperatorSpecies(starship) = Klingon` | the sensor reports `SRClass`, `SRDistance`; the zones' `ZoneMD` | Laskey and Costa, "Of Starships and Klingons: Bayesian Logic for the 23rd Century", UAI 2005 ([arXiv 1207.1354](https://arxiv.org/abs/1207.1354)). Section 2, "On Planets and Starships": the task is to detect Klingon starships and assess the level of danger they pose to one's own starship |
-| Vehicle Identification | `ObjectType(object) = Tracked` | every report about the object (`GISReport`, `ImageTypeReport`, `MTI`), its region's `Weather` | **ours, not from the documentation**, kept apart: no source describing this model was found. A different "Vehicle Identification" MTheory, in the MEBN-RM paper ([arXiv 1806.02455](https://arxiv.org/abs/1806.02455)), has other variables (VehicleClass, Follow) and is not this one |
+| StarTrek (data pending) | `HarmPotential(starship, t) = true`; `OperatorSpecies(starship) = Klingon` | for `HarmPotential`: the sensor reports `SRClass`, `SRDistance` and the zones' `ZoneMD` (its only descendant is `DangerToSelf`). For `OperatorSpecies`: every sensor and zone variable descends from it (`SRClass`, `SRDistance`, `ZoneMD`, `CloakMode`, `StarshipClass`, `HarmPotential`, `DangerToSelf`), so only the zones' `ZoneNature`, `ZoneEShips` and `ZoneFShips` remain; the amendment settles whether the query keeps its place | Laskey and Costa, "Of Starships and Klingons: Bayesian Logic for the 23rd Century", UAI 2005 ([arXiv 1207.1354](https://arxiv.org/abs/1207.1354)). Section 2, "On Planets and Starships": the task is to detect Klingon starships and assess the level of danger they pose to one's own starship |
+| Vehicle Identification | `ObjectType(object) = Tracked` | the reports' `GISReport`, and its region's `TerrainType` and `Weather`. `ImageTypeReport`, `MTI` and `Speed` descend from `ObjectType` and are not known | **ours, not from the documentation**, kept apart: no source describing this model was found. A different "Vehicle Identification" MTheory, in the MEBN-RM paper ([arXiv 1806.02455](https://arxiv.org/abs/1806.02455)), has other variables (VehicleClass, Follow) and is not this one |
 
 The 2009 paper describes an earlier version of the procurement model, with other MFrags and variable names. The
 queries take what the paper says the model is for and name v04's variables for it.
@@ -210,10 +240,7 @@ not; `tests/test_lback.py` pins the result.
 So (a) is exact for StarTrek. Its issue still needs the 1e-6 agreement test against the engine on a small StarTrek case
 (plan 2.6) before StarTrek's data are drawn.
 
-## 9. Open questions for the research lead
+## 9. CI cost
 
-1. **Scale 1 can't give a decision-quality lift.** At scale 1, Vehicle Identification has 3 objects and Fraud 2
-   procurements, fewer than the budget's minimum of 5 entities. Keep scale 1 (it still gives repair effort and the
-   comparison report), or replace it with a larger size (for example Vehicle Identification 10 and 20, Fraud 3 and 5)?
-2. **Items:** 3 training worlds per model and scale. Enough?
-3. **Listed queries:** approve, change or replace those of section 7.
+`tests/test_lback.py`: 16 tests, 0.16 s on a laptop, no Java, in the mebn-learning job's Python suite; the slowest is
+0.05 s (coverage of Fraud v04). Nothing else in CI changes: no new job, and the record's data are not sampled in CI.

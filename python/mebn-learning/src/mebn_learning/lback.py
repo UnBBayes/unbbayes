@@ -31,7 +31,11 @@ from pathlib import Path
 BASE = "L-back development 2026-12-23"
 #: Scale 1 is the committed sample population of each model (#1911); each model's ``scales`` lists the two it runs at.
 #: Training worlds per model and scale; each has a test world of its own, drawn by the same rule with its own seed.
-ITEMS = 3
+ITEMS = 5
+#: A smoke run at scale 1, one world per model, to check the pipeline end to end. Its numbers are **not counted**: scale 1
+#: has fewer target entities than the decision-quality budget's minimum of 5.
+SMOKE_SCALE = 1
+SMOKE_ITEMS = 1
 ROLES = ("train", "test")
 
 
@@ -40,9 +44,10 @@ def seed_base(data_set: str, base: str = BASE) -> int:
     return int(hashlib.sha256(f"{base}:{data_set}".encode()).hexdigest()[:8], 16)
 
 
-def data_set_name(model: str, scale: int, role: str) -> str:
-    """``S`` of a data set of this record, for example ``L-back/vehicle-identification/x10/train``."""
-    return f"L-back/{model}/x{scale}/{role}"
+def data_set_name(model: str, scale: int, role: str, smoke: bool = False) -> str:
+    """``S`` of a data set of this record, for example ``L-back/vehicle-identification/x10/train``; the smoke run's
+    data sets are ``L-back/<model>/x1-smoke/<role>``."""
+    return f"L-back/{model}/x{scale}{'-smoke' if smoke else ''}/{role}"
 
 
 def seed(model: str, scale: int, role: str, item: int) -> int:
@@ -145,9 +150,9 @@ class Model:
     name: str
     mtheory: str
     rule: Callable[[int, random.Random], dict]
-    #: The two sizes, as multiples of the committed sample population. Fraud v04 stops at 5: its ground network grows
-    #: with the square of the scale (pairs of people), and at 10 the grounding ran out of a 3 GB heap (5: 1,980 ground
-    #: nodes, 3 s, 1.0 GB; 7: 3,752 nodes, 44 s, 1.3 GB).
+    #: The two sizes, as multiples of the committed sample population (a choice of this record). Fraud v04 stops at 5:
+    #: its ground network grows with the square of the scale (pairs of people), and at 10 the grounding ran out of a 3 GB
+    #: heap (5: 1,980 ground nodes, 3 s, 1.0 GB; 7: 3,752 nodes, 44 s, 1.3 GB).
     scales: tuple[int, int]
 
 
@@ -157,9 +162,9 @@ MODELS = (
         "Vehicle Identification",
         "VehicleIdentification/VehicleIdentification.ubf",
         vehicle_identification,
-        (1, 10),
+        (10, 20),
     ),
-    Model("fraud-v04", "Fraud in Public Procurement v04", "CGU/FraudInPublicProcurement-v04.ubf", fraud_v04, (1, 5)),
+    Model("fraud-v04", "Fraud in Public Procurement v04", "CGU/FraudInPublicProcurement-v04.ubf", fraud_v04, (3, 5)),
 )
 
 
@@ -305,22 +310,26 @@ def canonical(obj) -> bytes:
 
 
 def worlds() -> list[dict]:
-    """Every world of the record, in a fixed order: model, scale, item, role."""
+    """Every world of the record, in a fixed order: model, then the smoke run, then each scale, item and role.
+    ``counted`` is false for the smoke run's worlds."""
     out = []
     for m in MODELS:
-        for scale in m.scales:
-            for item in range(ITEMS):
+        runs = [(SMOKE_SCALE, SMOKE_ITEMS, True)] + [(k, ITEMS, False) for k in m.scales]
+        for scale, items, smoke in runs:
+            for item in range(items):
                 for role in ROLES:
-                    s = data_set_name(m.id, scale, role)
+                    s = data_set_name(m.id, scale, role, smoke)
+                    tag = f"x{scale}-smoke" if smoke else f"x{scale}"
                     out.append(
                         {
                             "model": m.id,
                             "scale": scale,
+                            "counted": not smoke,
                             "role": role,
                             "item": item,
                             "data_set": s,
                             "seed": seed_base(s) + item,
-                            "file": f"{m.id}-x{scale}-{role}-{item}.population.json",
+                            "file": f"{m.id}-{tag}-{role}-{item}.population.json",
                         }
                     )
     return out

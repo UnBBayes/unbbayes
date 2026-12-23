@@ -41,7 +41,10 @@ def test_the_base_is_no_commit_and_no_data_set_of_the_freeze_record_is_an_l_back
 
 def test_every_world_has_its_own_seed():
     seeds = [w["seed"] for w in lback.worlds()]
-    assert len(seeds) == len(set(seeds)) == sum(len(m.scales) for m in lback.MODELS) * lback.ITEMS * len(lback.ROLES)
+    per_model = (len(lback.MODELS[0].scales) * lback.ITEMS + lback.SMOKE_ITEMS) * len(lback.ROLES)
+    assert len(seeds) == len(set(seeds)) == len(lback.MODELS) * per_model
+    smoke = [w for w in lback.worlds() if not w["counted"]]
+    assert {w["scale"] for w in smoke} == {1} and all("-smoke/" in w["data_set"] for w in smoke)
 
 
 @pytest.mark.parametrize("model", lback.MODELS, ids=lambda m: m.id)
@@ -51,7 +54,7 @@ def test_scale_one_has_the_entity_counts_of_the_committed_sample_population(mode
         "fraud-v04": "fraud-in-public-procurement-v04.population.json",
     }[model.id]
     sample = json.loads((SAMPLES / committed).read_text())
-    pop = lback.population(model, 1, 7)
+    pop = lback.population(model, lback.SMOKE_SCALE, 7)
     assert {t: len(v) for t, v in pop["entities"].items()} == {t: len(v) for t, v in sample["entities"].items()}
     assert {r["node"] for r in pop["relations"]} == {r["node"] for r in sample["relations"]}
 
