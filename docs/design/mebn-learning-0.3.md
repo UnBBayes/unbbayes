@@ -126,8 +126,10 @@ all rows apart, and how many rows each link matches. A link to a table with a ke
 - **Columns that give the answer away** can be left out here, and the panel on the right says when to. The user often notices only later, so
   Review offers it too: *TerrainType gives the answer away…* asks *Leave TerrainType out and learn again?*
 - **What the learner can and can't find** states the limits before the user waits for a result.
-- **Learning settings…** holds the most parents (2), the fewest cases before a warning (20) and the seed. The defaults suit
+- **Learning settings…** holds **Most parents**, the fewest cases before a warning (20) and the seed. The defaults suit
   a first run.
+- **Most parents** is a choice of 2 or 3 and starts at 2. The text beside it says *3 can predict better, but makes bigger tables.* The line
+  *At most two parents for each column* in the picture follows this setting.
 
 ### 3. Learn
 
@@ -222,20 +224,10 @@ about the **later months**.
 
 In this made-up example, two codes of the image report were swapped in May. *ImageTypeReport* looks useful on random days (gain 0.15) and is worse on the later months (−0.59).
 
-**Later, with tuning.** A third period, *Tune*, sits between the two in the strip, as Rommel [asked](https://github.com/UnBBayes/unbbayes/issues/2852#issuecomment-8007290192).
-
-**What tuning changed** names each change and compares it with the usual settings on the same test months. Tuning doesn't always win, so the
-card has three endings:
-
-| Result on the test months | The card says |
-|---|---|
-| Clearly better | *With the usual settings, its gain is 0.05. With tuning, it is 0.20.* |
-| No clear difference | *With the usual settings, its gain is 0.15, which isn't clear either.* |
-| Clearly worse | *Tuning made this worse: 0.05 instead of 0.20. The usual settings are the better choice here.* |
-
-The numbers in this table are examples. With fewer than three periods, there is no tuning. Tuning stays a separate option until it
-has been checked on other datasets, so 0.3.0 splits by time without it, as the PM recommends on
-[#2852](https://github.com/UnBBayes/unbbayes/issues/2852).
+**Tuning is on hold.** Rommel [asked](https://github.com/UnBBayes/unbbayes/issues/2852#issuecomment-8007290192) for a third period, *Tune*, between the two. The Research
+lead [tested it](https://github.com/UnBBayes/unbbayes/issues/2852#issuecomment-8009160893) on a year of flights the learner hadn't seen: it did no better than allowing a third parent.
+So 0.3.0 offers that choice in **Learning settings…** and has no tuning. If tuning comes back, its card must compare it with the usual settings on the same test
+months, and say so when it isn't better.
 
 #### When nothing can be predicted
 
@@ -258,6 +250,8 @@ from, or the word *verdict*. Without an original, none of them can be known.
 - **Each arc carries two facts:** its support in the data, and a mark for whether **this arc** helps on hidden rows. **✓** means *Helps, beyond the
   column's other arcs*; **?** means *Not clear that it adds anything*, and the arc is also dashed. The ✓ needs the arc's own range to be wholly above
   zero, and at least 30 days or groups. A useless second parent of a well-predicted column gets a **?**.
+- **An arc is compared only with the column's other arcs.** The learner isn't asked to find a replacement for it, so **Help** on this page adds: *Another
+  column could sometimes take this arc's place.*
 - **When two arcs carry the same information,** each can look useless alone. If the column is *Better* and none of its arcs gets a ✓, the panel says *These arcs say the
   same thing: together they help, and either one may be enough.*
 - **Selecting an arc** shows both facts in words, how many of the 20 random halves found it, the table behind it with its number of cases, and any equal paths.
@@ -342,17 +336,17 @@ HTML or Markdown.
 |---|---|---|
 | **Look** | Today's palette and node cards | The new design, when the plug-in moves to Core 5.0 |
 | **Own data** | All six steps, CSV and SQLite, keys of several columns, dates | Other databases; typing in a table |
-| **Data with dates** | Learn on earlier rows, test on later ones | Tuning on a period in between |
+| **Data with dates** | Learn on earlier rows, test on later ones | Tuning on a period in between, on hold |
 | **Order** | The user sets it; the effect of reversing it is shown | Suggesting an order |
 | **Review** | Read-only picture; remove an arc; choose between equal paths | Editing on the MEBN 2.0 canvas |
 | **Ask** | Its own small form, one row at a time | The MEBN 2.0 panel *Ask a question*; many rows at once |
-| **Learner** | Two parents, paths of two steps, three groups for a number | More parents; previous time step (#2584, #2585) |
+| **Learner** | Two parents, or three if the user chooses; paths of two steps; three groups for a number | Paths of three steps, and three parents from the start if they hold up (#2585); previous time step (#2584) |
 | **Layout** | A, steps | B, one window, if people ask for it |
 
 ## What the pipeline must do
 
 A new command does the own-data run (#2852; called `learn-data` in the pictures). It reuses the learner's functions and
-leaves `h5.py` and its published results alone. Changes 3, 5 and 6 come from running the tool for these pictures.
+leaves `h5.py` and its published results alone. It takes `--max-parents` (2 or 3), as `learn` does today. Changes 3, 5 and 6 come from running the tool for these pictures.
 
 | # | Change | Why |
 |---|---|---|
@@ -453,9 +447,11 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | Overall frequencies | Frequências gerais | Base rate, prior, marginal |
 | Hidden rows, rows it has not seen | Linhas escondidas, linhas que ele não viu | Held-out set, test fold |
 | Helps, beyond the column's other arcs · Not clear that it adds anything | Ajuda, além dos outros arcos da coluna · Não está claro se acrescenta algo | Significant, redundant |
+| Another column could sometimes take this arc's place | Às vezes, outra coluna poderia ocupar o lugar deste arco | Redundant, replaceable |
+| Most parents: 3 can predict better, but makes bigger tables | Máximo de pais: 3 pode prever melhor, mas cria tabelas maiores | Max fan-in, complexity |
 | Found in 14 of 20 random halves of your regions | Achado em 14 de 20 metades sorteadas das regiões | Stable, 5 of 5 rounds, bootstrap |
 | Calculated exactly from the learned model | Calculada exatamente a partir do modelo aprendido | Exact answer |
-| Learn · Tune · Test, once | Aprender · Ajustar · Testar, uma vez | Train, validation, test set |
+| Learn · Test, once | Aprender · Testar, uma vez | Train, validation, test set |
 | Later months · Random days | Meses seguintes · Dias sorteados | Out-of-time, cross-validation |
 | Test, used 2 times on this computer | Teste, usado 2 vezes neste computador | Leakage, contaminated |
 | Too few separate days for a firm answer | Poucos dias diferentes para uma resposta firme | Insufficient sample |
@@ -503,8 +499,10 @@ Portuguese pictures: [Start](../assets/design/mebn-learning-0.3/light-pt/01-star
   is one click away.
 - **Removing arcs until the score improves** fits the model to the test. From the first removal on,
   Quality says that the score is no longer an independent test.
-- **Tuning, later.** The Research lead fixes its rules on #2852. The tuned page shows the simplest one: drop a link that doesn't
-  help on the tuning months. More rules change only the card *What tuning changed*.
+- **Three parents** did better on one kind of data, so 2 stays the start value until other datasets, small ones above all, have been checked
+  ([#2585](https://github.com/UnBBayes/unbbayes/issues/2585)).
+- **Tuning is on hold.** The rule drawn earlier, dropping an arc that didn't help on the tuning months, isn't the one to build: it predicted lateness worse than
+  today's settings in both years the Research lead tried.
 
 ## Plan
 
