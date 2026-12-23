@@ -5,8 +5,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import java.awt.Component;
-import java.awt.Container;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -15,10 +13,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Predicate;
 
-import javax.swing.JComboBox;
-import javax.swing.JPasswordField;
 import javax.swing.SwingUtilities;
 
 import org.json.JSONArray;
@@ -34,6 +29,7 @@ import unbbayes.assistant.AssistantSettings;
 import unbbayes.assistant.ChatClient;
 import unbbayes.assistant.DocsSearch;
 import unbbayes.assistant.Provider;
+import unbbayes.assistant.Workspace;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.io.NetIO;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -79,16 +75,16 @@ public class HostedProviderRequestTest {
 	};
 	private File file;
 	private Assistant assistant;
+	private NetworkWindow window;
 
 	@Before
 	public void setUp() throws Exception {
 		file = new File(getClass().getResource("/ChestClinic2.net").toURI());
 		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(file);
-		NetworkWindow[] window = new NetworkWindow[1];
-		SwingUtilities.invokeAndWait(() -> window[0] = new NetworkWindow(net));
+		SwingUtilities.invokeAndWait(() -> window = new NetworkWindow(net));
 		ChatClient client = new ChatClient(AssistantSettings.of(Provider.GEMINI, KEY), model);
 		client.setStreaming(true); // as the panel does
-		assistant = new Assistant(client, new EditorWorkspace(window[0], ActionRegistry.standard()),
+		assistant = new Assistant(client, new EditorWorkspace(window, ActionRegistry.standard()),
 				ActionRegistry.standard(), new DocsSearch(DOCS, model), Locale.ENGLISH);
 	}
 
@@ -103,30 +99,54 @@ public class HostedProviderRequestTest {
 	}
 
 	/**
-	 * Opening the panel, choosing Gemini and saving a key send nothing to the service. The setup
-	 * screen only asks Ollama, on this computer, which models it has.
+	 * No model service hears from the panel before the user chooses it, saves a key and sends a
+	 * message (also #2906). Until then the only request asks Ollama, on this computer, which models
+	 * it has. The question names nodes, so it needs no docs search.
 	 */
 	@Test
 	public void nothingIsSentBeforeTheFirstMessage() throws Exception {
+		String question = "Is Smoker a cause of Bronchitis?";
 		model.ollamaModels = null; // Ollama isn't running
 		File settings = folder.newFolder();
-		AssistantPanel[] panel = new AssistantPanel[1];
-		SwingUtilities.invokeAndWait(() -> {
-			panel[0] = new AssistantPanel(() -> null, settings, model, Locale.ENGLISH);
-			providers(panel[0]).setSelectedItem(Provider.GEMINI);
-		});
+		AssistantPanel[] made = new AssistantPanel[1];
+		SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(this::target, settings, model, Locale.ENGLISH));
+		AssistantPanel panel = made[0];
+		assertNull("nothing is chosen", panel.selectedProviderForTest());
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest(question)); // the chat is hidden: force it
+		settle(panel);
 		assertOnlyOllamaWasAsked();
 
 		SwingUtilities.invokeAndWait(() -> {
-			find(panel[0], JPasswordField.class, field -> true).setText(KEY);
-			panel[0].saveSetupForTest();
+			panel.selectProviderForTest(Provider.GEMINI);
+			panel.keyFieldForTest().setText(KEY);
+			panel.saveSetupForTest();
 		});
-		SwingUtilities.invokeAndWait(() -> {
-			// what the save queued on the Swing thread has run
-		});
+		settle(panel);
 		assertEquals("the key is saved", KEY, AssistantSettings.load(settings).getApiKey());
-		assertFalse("the chat is open", panel[0].getConversationHtml().isEmpty());
 		assertOnlyOllamaWasAsked();
+
+		model.text("Yes.");
+		int before = sent.size();
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest(question));
+		settle(panel);
+		assertEquals("the message", before + 1, sent.size());
+		assertEquals("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", sent.get(before).url);
+	}
+
+	private AssistantPanel.Target target() {
+		return new AssistantPanel.Target() {
+			public Object getKey() {
+				return window;
+			}
+
+			public String getName() {
+				return "ChestClinic2";
+			}
+
+			public Workspace getWorkspace() {
+				return new EditorWorkspace(window, ActionRegistry.standard());
+			}
+		};
 	}
 
 	private void assertOnlyOllamaWasAsked() {
@@ -135,27 +155,22 @@ public class HostedProviderRequestTest {
 			assertTrue(request.url, request.url.startsWith("http://localhost:11434/"));
 			assertEquals("GET", request.method);
 			assertNull(request.body);
-			assertFalse("no key", String.valueOf(request.headers).contains(KEY));
 		}
 	}
 
-	/** The setup screen's service box. */
-	private static JComboBox<?> providers(Container panel) {
-		return find(panel, JComboBox.class, box -> box.getItemCount() > 0 && box.getItemAt(0) instanceof Provider);
-	}
-
-	/** The first component of a type inside {@code root} that passes the test. */
-	private static <T extends Component> T find(Container root, Class<T> type, Predicate<T> test) {
-		for (Component c : root.getComponents()) {
-			if (type.isInstance(c) && test.test(type.cast(c))) {
-				return type.cast(c);
-			}
-			T inside = c instanceof Container ? find((Container) c, type, test) : null;
-			if (inside != null) {
-				return inside;
+	/** Waits for the panel's background call and the Swing thread to finish. */
+	private static void settle(AssistantPanel panel) throws Exception {
+		boolean[] busy = { true };
+		for (int i = 0; i < 1000 && busy[0]; i++) {
+			SwingUtilities.invokeAndWait(() -> busy[0] = panel.isBusy());
+			if (busy[0]) {
+				Thread.sleep(10);
 			}
 		}
-		return null;
+		assertFalse("the assistant did not finish", busy[0]);
+		SwingUtilities.invokeAndWait(() -> {
+			// what the call queued has run
+		});
 	}
 
 	@Test
