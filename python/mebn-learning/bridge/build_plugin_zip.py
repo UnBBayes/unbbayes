@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Build the preview plug-in zip of unbbayes.learning.mebn (Tools > Learn MTheory from data...) from released UnBBayes (#2714, #2582).
+
+    python3 bridge/build_plugin_zip.py [--version 0.2.0] [--core-release 4.50.0] [--out DIR] [--core-zip F --mebn-zip F --sums F]
+
+The Uber TL's ruling on #2714: the 0.2.0 zip ships only if it comes from this committed script at the release tag, from the released
+core and MEBN plug-in, without Maven, with the plug-in load check passing and its sha256 recorded. What it does:
+  * checks ``unbbayes-<core>.zip`` and ``unbbayes.prs.mebn-<mebn>-dist.zip`` of release v<core> against that release's SHA256SUMS.txt
+    (build_bridge.py's checks, the same assets the bridge jar is built from);
+  * compiles modules/unbbayes.learning.mebn/src/main/java with javac --release 8 against their jars;
+  * writes the module jar under the name the plug-in's plugin.xml gives its library, with fixed timestamps (the same sources give the
+    same bytes);
+  * packs ``unbbayes.learning.mebn-<version>/`` with plugin.xml, README.txt, RELEASE.txt and that jar into
+    ``unbbayes.learning.mebn-<version>-dist.zip``, the layout of the module's dist.xml;
+  * installs the zip and the MEBN plug-in into a fresh copy of the released core, and runs the core's PluginLoadCheck there (compiled
+    here from src/test/java against the released jars), the check tools/plugin-check/check-plugins.sh runs on every module's zip;
+  * writes ``<zip>.sha256``.
+Run it from a checkout of the tag; needs a JDK (javac, java) and Python 3.11+, no Maven.
+"""
+
+import argparse
+import importlib.util
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+_spec = importlib.util.spec_from_file_location(
+    "build_bridge", HERE / "build_bridge.py"
+)  # by path: python -I leaves HERE off sys.path
+build_bridge = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(build_bridge)
+
+PLUGIN_ID = "unbbayes.learning.mebn"
+FIXED_TIME = build_bridge.FIXED_TIME
+
+
+def plugin_descriptor(plugin_xml: str) -> tuple[str, str]:
+    """The plug-in's version and the path of its one code library, from plugin.xml."""
+    m = re.search(r'<plugin\s[^>]*\bid="' + re.escape(PLUGIN_ID) + r'"[^>]*\bversion="([^"]+)"', plugin_xml)
+    if not m:
+        raise SystemExit(f'plugin.xml: no <plugin id="{PLUGIN_ID}" version=...>')
+    libs = re.findall(r'<library\s[^>]*\bpath="([^"]+)"[^>]*\btype="code"', plugin_xml)
+    if len(libs) != 1:
+        raise SystemExit(f"plugin.xml: expected one code library, found {libs}")
+    return m.group(1), libs[0]
+
+
+def add(zf: zipfile.ZipFile, name: str, data: bytes) -> None:
+    zi = zipfile.ZipInfo(name, FIXED_TIME)
+    zi.compress_type = zipfile.ZIP_DEFLATED
+    zi.external_attr = 0o644 << 16
+    zf.writestr(zi, data)
+
+
+def write_module_jar(jar: Path, classes: Path, version: str) -> None:
+    manifest = (
+        f"Manifest-Version: 1.0\r\nImplementation-Title: {PLUGIN_ID}\r\nImplementation-Version: {version}\r\n\r\n"
+    )
+    with zipfile.ZipFile(jar, "w") as zf:
+        add(zf, "META-INF/MANIFEST.MF", manifest.encode())
+        for p in sorted(classes.rglob("*")):
+            if p.is_file():
+                add(zf, p.relative_to(classes).as_posix(), p.read_bytes())
+
+
+def write_plugin_zip(zip_path: Path, version: str, files: dict[str, Path]) -> None:
+    """``files``: name inside the plug-in folder -> file. Everything goes under ``<id>-<version>/``, as dist.xml packs it."""
+    folder = f"{PLUGIN_ID}-{version}/"
+    with zipfile.ZipFile(zip_path, "w") as zf:
+        for name in sorted(files):
+            add(zf, folder + name, files[name].read_bytes())
+
+
+def extract(z: Path, d: Path) -> Path:
+    with zipfile.ZipFile(z) as zf:
+        for m in zf.infolist():  # no path may leave the folder
+            if os.path.isabs(m.filename) or ".." in Path(m.filename).parts:
+                raise SystemExit(f"{z.name}: unsafe member {m.filename}")
+        zf.extractall(d)
+    return d
+
+
+def load_check(core_root: Path, plugin_dirs: list[Path], checked: Path, repo_root: Path, work: Path) -> None:
+    """Installs the plug-in folders into a copy of the released core and runs PluginLoadCheck on ``checked`` (a folder in plugins/)."""
+    home = work / "home"
+    shutil.copytree(core_root, home)
+    for d in plugin_dirs:
+        shutil.copytree(d, home / "plugins" / d.name)
+    core_jar = next((home / n for n in ("unbbayes.jar",) if (home / n).is_file()), None) or next(
+        iter(sorted(home.glob("unbbayes-*.jar"))), None
+    )
+    if core_jar is None:
+        raise SystemExit(f"no core jar in the released core ({core_root.name})")
+    cp = os.pathsep.join([str(core_jar), str(home / "lib" / "*")])
+    check_classes = work / "check-classes"
+    check_classes.mkdir()
+    src = repo_root / "src" / "test" / "java" / "unbbayes" / "tools" / "PluginLoadCheck.java"
+    subprocess.run(
+        ["javac", "--release", "8", "-encoding", "UTF-8", "-nowarn", "-d", str(check_classes), "-cp", cp, str(src)],
+        check=True,
+    )
+    r = subprocess.run(
+        [
+            "java",
+            "-Djava.awt.headless=true",
+            f"-Dunbbayes.home={home}",
+            "-Dlog4j.configuration=file:/dev/null",
+            "-cp",
+            os.pathsep.join([cp, str(check_classes)]),
+            "unbbayes.tools.PluginLoadCheck",
+            str(home / "plugins" / checked.name),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,  # its verdict lines are printed first, then a failure stops the build
+    )
+    verdict = [ln for ln in r.stdout.splitlines() if ln.startswith(("OK ", "FAIL", "FAILED "))]
+    print("\n".join("plugin-check: " + ln for ln in verdict))
+    if r.returncode != 0:
+        sys.stderr.write(r.stderr[-2000:])
+        raise SystemExit(f"plugin-check failed (exit {r.returncode})")
+
+
+def build(args: argparse.Namespace) -> Path:
+    repo_root = HERE.parents[2]
+    module = repo_root / "modules" / PLUGIN_ID
+    plugin_dir = module / "plugins" / PLUGIN_ID
+    plugin_xml = plugin_dir / "plugin.xml"
+    version, library = plugin_descriptor(plugin_xml.read_text(encoding="utf-8"))
+    if args.version is not None and version != args.version:
+        raise SystemExit(f"plugin.xml says version {version}, not {args.version}: build from the tag of the release")
+    tag = f"v{args.core_release}"
+    out = Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="mebn-plugin-zip-") as tmp:
+        work = Path(tmp)
+        sums_file = work / "SHA256SUMS.txt"
+        if args.sums:
+            shutil.copy(args.sums, sums_file)
+        else:
+            build_bridge.fetch(
+                f"https://github.com/{build_bridge.REPO}/releases/download/{tag}/SHA256SUMS.txt", sums_file
+            )
+        sums = build_bridge.expected_sums(sums_file.read_text())
+        mebn_name = f"unbbayes.prs.mebn-{build_bridge.MEBN_PLUGIN_VERSION}-dist.zip"
+        core_zip = build_bridge.checked_asset(f"unbbayes-{args.core_release}.zip", args.core_zip, sums, work, tag)
+        mebn_zip = build_bridge.checked_asset(mebn_name, args.mebn_zip, sums, work, tag)
+        core_dir = extract(core_zip, work / "core")
+        mebn_dir = extract(mebn_zip, work / "mebn")
+        core_root = next(p for p in core_dir.iterdir() if p.is_dir())
+        mebn_root = next(p for p in mebn_dir.iterdir() if p.is_dir() and p.name.startswith("unbbayes.prs.mebn-"))
+        dep_jars = build_bridge.jars_of(mebn_root) + build_bridge.jars_of(core_root)
+        classes = work / "classes"
+        classes.mkdir()
+        java_files = sorted(str(p) for p in (module / "src" / "main" / "java").rglob("*.java"))
+        subprocess.run(
+            [
+                "javac",
+                "--release",
+                "8",
+                "-encoding",
+                "UTF-8",
+                "-nowarn",
+                "-d",
+                str(classes),
+                "-cp",
+                os.pathsep.join(map(str, dep_jars)),
+                *java_files,
+            ],
+            check=True,
+        )
+        resources = module / "src" / "main" / "resources"
+        if resources.is_dir():
+            shutil.copytree(resources, classes, dirs_exist_ok=True)
+        jar = work / library
+        write_module_jar(jar, classes, version)
+        zip_path = out / f"{PLUGIN_ID}-{version}-dist.zip"
+        write_plugin_zip(
+            zip_path,
+            version,
+            {
+                "plugin.xml": plugin_xml,
+                "README.txt": plugin_dir / "README.txt",
+                "RELEASE.txt": module / "RELEASE.txt",
+                library: jar,
+            },
+        )
+        installed = extract(zip_path, work / "zip") / f"{PLUGIN_ID}-{version}"
+        load_check(core_root, [mebn_root, installed], installed, repo_root, work)
+    digest = build_bridge.sha256(zip_path)
+    (out / (zip_path.name + ".sha256")).write_text(f"{digest}  {zip_path.name}\n")
+    print(
+        f"{zip_path} {digest} ({zip_path.stat().st_size} bytes; core {args.core_release}, mebn {build_bridge.MEBN_PLUGIN_VERSION})"
+    )
+    return zip_path
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument(
+        "--version",
+        help="the release version, which plugin.xml must give (the release workflow passes it on a tag); default plugin.xml's",
+    )
+    ap.add_argument(
+        "--core-release", default="4.50.0", help="the released core that provides the core and the MEBN plug-in zips"
+    )
+    ap.add_argument("--out", default=str(HERE / "out"))
+    ap.add_argument(
+        "--core-zip", help="a local copy of the core release asset (still checked against --sums or the release)"
+    )
+    ap.add_argument("--mebn-zip", help="a local copy of the MEBN plug-in dist asset")
+    ap.add_argument("--sums", help="a local SHA256SUMS.txt (else downloaded from the release)")
+    build(ap.parse_args())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
