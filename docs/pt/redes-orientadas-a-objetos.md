@@ -7,7 +7,7 @@ classes, vê como as instâncias se ligam, compila o modelo e pergunta se uma na
 inimigas pode atacar você. Leva uns quinze minutos.
 
 *In English: [Object-oriented networks](../tutorials/oobn.md).
-Sem o editor, em código Java (em inglês): [Object-oriented networks with the API](../tutorials/oobn-api.md).*
+Sem o editor, em código Java: [Redes orientadas a objetos com a API](redes-orientadas-a-objetos-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md): aqui você insere evidências e lê probabilidades do mesmo jeito.
@@ -191,7 +191,7 @@ ou romulana, muitas vezes uma *warbird*, e a chance de ela atacar você sobe de 
 
 ## Próximos passos
 
-- [Object-oriented networks with the API](../tutorials/oobn-api.md) (em inglês): os mesmos passos em código
+- [Redes orientadas a objetos com a API](redes-orientadas-a-objetos-api.md): os mesmos passos em código
   Java.
 - [Redes multisseccionadas](redes-multisseccionadas.md): seções, a hiperárvore e a
   mudança de atenção, na MSBN em que este modelo se compila.

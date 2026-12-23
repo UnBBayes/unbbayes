@@ -3,6 +3,9 @@
 Turns a `theory.json` learned by `python/mebn-learning` into an MTheory through the public MEBN API and saves it as UBF. Not shipped
 before the 0.2.0 line of `mebn-learning`; it is a reactor module with `maven.deploy.skip`.
 
+
+The package `unbbayes.learning.mebn.sample` goes the other way: it samples relational tables from a hand-built MTheory and a population (#1911). See [python/mebn-learning/docs/sampling.md](../../python/mebn-learning/docs/sampling.md).
+
 ## What is written
 
 | In `theory.json` | In the MTheory |

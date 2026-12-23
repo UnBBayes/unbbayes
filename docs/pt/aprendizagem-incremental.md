@@ -6,8 +6,8 @@ plug-in de aprendizagem incremental compara os casos novos com as contagens guar
 estrutura onde os dados mudaram e aprende novas tabelas de probabilidade. Leva uns quinze minutos.
 
 *In English: [Update a network with new data](../tutorials/incremental-learning.md).
-Sem o editor, em código Java (em inglês):
-[Update a network with new data with the API](../tutorials/incremental-learning-api.md).*
+Sem o editor, em código Java:
+[Atualizar uma rede com dados novos com a API](aprendizagem-incremental-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e faça
 [Aprender uma rede a partir de dados](aprendizagem.md): este tutorial parte da rede aprendida lá. Os nomes de
@@ -195,6 +195,6 @@ atualizada dá 25,43 %, perto dos 30 % com que os pacientes novos foram sorteado
 
 ## Próximos passos
 
-- [Update a network with new data with the API](../tutorials/incremental-learning-api.md) (em inglês): os
+- [Atualizar uma rede com dados novos com a API](aprendizagem-incremental-api.md): os
   mesmos passos em código Java.
 - [Learning](../wiki/unbbayes-learning.md) (em inglês): os outros algoritmos de aprendizagem.

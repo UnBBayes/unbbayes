@@ -50,7 +50,7 @@ The code above is included in this page, when the site is built, from the test
 
 ### Query a MEBN (UBF) without a window
 
-*Coming in the MEBN plug-in 1.21.0 (it is on `main`, not yet released).* A MEBN model in a UBF file
+*From the MEBN plug-in 1.22.0.* A MEBN model in a UBF file
 (PR-OWL 1), with its PowerLoom facts, is queried in two calls from the `unbbayes.prs.mebn` module:
 
 ```java
@@ -82,7 +82,8 @@ Where entities may come from: a finding's entities must be instances of the mode
 entities; a question's entities may also come from the PowerLoom file (`.plm`). An entity known only to the `.plm` is an
 `UNKNOWN_ENTITY` error in a finding.
 Entity names stay as in the file. Calls are safe to repeat in one JVM (hundreds of queries give identical
-numbers) but run one at a time: PowerLoom is one engine per process. The tests
+numbers) but run one at a time: PowerLoom is one engine per process. In 1.22.0, a query whose SSBN cannot be built can make later
+calls in the same program fail; the next MEBN release fixes this (#1771). The tests
 ([`HeadlessMebnTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/HeadlessMebnTest.java))
 check the posteriors of the shipped VehicleIdentification and StarTrek examples to 1e-6; the VehicleIdentification
 values are derived without UnBBayes, by an enumeration that

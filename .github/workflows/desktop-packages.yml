@@ -83,6 +83,26 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           ls target/desktop-plugins
 
+      # for the smoke test (#1784): PluginLoadCheck and the first tutorial's page test, and JUnit to run it
+      - name: Tests of the launcher check
+        run: python3 tools/release/desktop/test_check_launcher.py
+
+      - name: Smoke-test classes
+        run: |
+          mvn -B -q dependency:copy-dependencies -DincludeArtifactIds=junit,hamcrest-core -DoutputDirectory=target/smoke-junit
+          test -f target/test-classes/unbbayes/tools/PluginLoadCheck.class
+          test -f target/test-classes/unbbayes/docs/FirstNetworkPageTest.class
+          ls target/smoke-junit
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-smoke
+          path: |
+            target/test-classes/
+            target/smoke-junit/
+          if-no-files-found: error
+          retention-days: 1
+
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-inputs
@@ -128,6 +148,11 @@ jobs:
             tools/ci
             pom.xml
             LICENSE.txt
+            mkdocs.yml
+            docs/get-started/first-network.md
+            docs/pt/primeira-rede.md
+            examples/bn/net/asia.net
+            examples/gallery/bnlearn/insurance.net
           sparse-checkout-cone-mode: false
 
       - uses: actions/download-artifact@v8
@@ -143,6 +168,38 @@ jobs:
           tools/release/desktop/package.sh app-image ${{ matrix.platform }}
           ls -l target/desktop-release/
           tools/release/desktop/check-size.sh target/desktop-release/unbbayes-$UNBBAYES_VERSION-${{ matrix.platform }}.zip
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: desktop-smoke
+          path: smoke
+
+      # #1784: the unzipped app, with no system Java, loads every bundled plug-in and gives the first tutorial's numbers;
+      # #2546: its packaged launcher starts and computes asia.net (check-launcher.sh)
+      - name: Smoke test without a system Java
+        env:
+          UNBBAYES_VERSION: ${{ needs.inputs.outputs.version }}
+        run: |
+          set -euo pipefail
+          # relative folders: Git Bash on Windows can't glob in RUNNER_TEMP (see mcp-packages.yml)
+          tools/ci/unzip-any.sh "target/desktop-release/unbbayes-$UNBBAYES_VERSION-${{ matrix.platform }}.zip" unzipped
+          tools/release/desktop/smoke-test.sh "unzipped/unbbayes-$UNBBAYES_VERSION-${{ matrix.platform }}" \
+            smoke/test-classes smoke/smoke-junit .
+
+      # #2546: a broken launcher .cfg, here a wrong main class in a copy of the real app, must fail the launcher check
+      - name: A broken launcher .cfg fails the check
+        env:
+          UNBBAYES_VERSION: ${{ needs.inputs.outputs.version }}
+        run: |
+          set -euo pipefail
+          cp -R "unzipped/unbbayes-$UNBBAYES_VERSION-${{ matrix.platform }}" broken
+          cfg=$(find broken -name UnBBayes.cfg -type f)
+          sed 's/^app\.mainclass=unbbayes\.Main/app.mainclass=unbbayes.Mian/' "$cfg" > cfg.tmp && mv cfg.tmp "$cfg"
+          if tools/release/desktop/check-launcher.sh broken examples/bn/net/asia.net; then
+            echo "::error::check-launcher.sh passed an app whose .cfg names the main class unbbayes.Mian"
+            exit 1
+          fi
+          rm -rf broken
 
       - uses: actions/upload-artifact@v7
         with:

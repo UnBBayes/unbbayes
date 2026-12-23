@@ -1,0 +1,26 @@
+{
+ "format": "mebn-learning-h5-freeze/2",
+ "harness_commit": "847c9e67e85870951d9c7dac0071a47fe0be2c27",
+ "folds": 5,
+ "resamples": 10000,
+ "databases": {
+  "rel-f1": {
+   "root": "races",
+   "time_column": "date",
+   "seed_name": "H5/rel-f1",
+   "declaration_sha256": "f30ad7326f21b46904443f0b1e6c026b32e63fe472a06b88c09df1b625a3914a"
+  },
+  "rel-stack": {
+   "root": "users",
+   "time_column": "CreationDate",
+   "seed_name": "H5/rel-stack",
+   "declaration_sha256": "3e8307a278d0c7a5804d1e04115a9b570bbddeb32e79d9254d3d71ee292ad895"
+  },
+  "rel-salt": {
+   "root": "salesdocument",
+   "time_column": "CREATIONTIMESTAMP",
+   "seed_name": "H5/rel-salt",
+   "declaration_sha256": "b83fe10364e986d27a11d48edb39b0baf1245d33df523199f1998db6b864d3de"
+  }
+ }
+}
