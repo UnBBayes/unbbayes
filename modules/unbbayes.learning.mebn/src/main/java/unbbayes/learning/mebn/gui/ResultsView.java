@@ -14,7 +14,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 
 import unbbayes.gui.UnBBayesFrame;
-import unbbayes.gui.mebn.MEBNNetworkWindow;
+import unbbayes.gui.mebn.extension.MEBNWindowBuilder;
 import unbbayes.util.extension.UnBBayesModule;
 
 /**
@@ -70,7 +70,9 @@ public class ResultsView {
 
 	private UnBBayesModule openUbf(File ubf, String titleKey) {
 		try {
-			UnBBayesModule module = new MEBNNetworkWindow().openFile(ubf);
+			// built as the plug-in framework builds the MEBN module, so the window has its controller and UBF I/O
+			// (a window from MEBNNetworkWindow's no-argument constructor has neither)
+			UnBBayesModule module = new MEBNWindowBuilder().buildUnBBayesModule().openFile(ubf);
 			module.setFile(ubf);
 			frame.addWindow(module);
 			module.setTitle(MessageFormat.format(resource.getString(titleKey), ubf.getName()));
@@ -120,6 +122,7 @@ public class ResultsView {
 	}
 
 	private void fail(File file, Exception e) {
+		e.printStackTrace(); // the dialog shows the message; the console keeps the cause
 		JOptionPane.showMessageDialog(frame,
 				MessageFormat.format(resource.getString("openFailed"), file.getAbsolutePath(), String.valueOf(e.getMessage())),
 				resource.getString("dialogTitle"), JOptionPane.ERROR_MESSAGE);

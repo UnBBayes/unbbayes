@@ -32,7 +32,8 @@ import unbbayes.gui.UnBBayesFrame;
  *
  * System properties (pass them through JAVA_TOOL_OPTIONS): {@code shots.population} (the population file; default
  * {@code <name>.population.json} next to the MTheory, as the dialog suggests),
- * {@code shots.seed} (1), {@code shots.run} (the run folder; default a new temporary folder), {@code shots.program}
+ * {@code shots.seed} (1), {@code shots.run} (the run folder; default the dialog's, {@code <name>-learned-seed<seed>} next
+ * to the MTheory, removed first when it holds this scenario's earlier run), {@code shots.program}
  * (the mebn-learning program; default the dialog's setting, then the PATH).
  */
 public class LearnMTheoryTutorial {
@@ -49,8 +50,13 @@ public class LearnMTheoryTutorial {
 		String population = System.getProperty("shots.population");
 		String seed = System.getProperty("shots.seed", "1");
 		String program = System.getProperty("shots.program");
+		// the dialog's own default run folder, <name>-learned-seed<seed> next to the MTheory; the scenario's earlier run
+		// there (the other theme's) is removed first, since a run never writes into a folder that holds one
 		File run = System.getProperty("shots.run") != null ? new File(System.getProperty("shots.run"))
-				: new File(java.nio.file.Files.createTempDirectory("learn-mtheory").toFile(), "run");
+				: new File(ubf.getParentFile(), ubf.getName().replaceFirst("(?i)\\.ubf$", "") + "-learned-seed" + seed);
+		if (run.isDirectory() && new File(run, "run.json").isFile()) {
+			deleteTree(run);
+		}
 
 		UnBBayesFrame frame = Shots.start();
 		Shots.settle();
@@ -80,6 +86,15 @@ public class LearnMTheoryTutorial {
 		String status = ((JLabel) named(dialog, "status")).getText();
 		System.out.println("status: " + status);
 		Dialogs.shootWithDialog(frame, dialog, out, "03-run.png");
+		for (javax.swing.JInternalFrame f : frame.getDesktop().getAllFrames()) {
+			System.out.println("window: " + f.getClass().getSimpleName() + " \"" + f.getTitle() + "\" visible=" + f.isVisible()
+					+ " bounds=" + f.getBounds());
+		}
+		for (java.awt.Window w : java.awt.Window.getWindows()) {
+			if (w.isShowing() && w != frame && w != dialog) {
+				System.out.println("other window: " + w.getClass().getSimpleName() + " " + w.getName());
+			}
+		}
 
 		Dialogs.clickLater((AbstractButton) named(dialog, "close"));
 		Shots.settle();
@@ -127,6 +142,16 @@ public class LearnMTheoryTutorial {
 		} catch (Exception e) {
 			throw new RuntimeException(e);
 		}
+	}
+
+	private static void deleteTree(File f) {
+		File[] children = f.listFiles();
+		if (children != null) {
+			for (File c : children) {
+				deleteTree(c);
+			}
+		}
+		f.delete();
 	}
 
 	private static JTextComponent text(Container root, String name) {

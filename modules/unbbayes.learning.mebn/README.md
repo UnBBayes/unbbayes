@@ -120,5 +120,7 @@ Plugins > Reload Plugins.
 `LearnMTheoryTest` tests the logic headless, with a fake `mebn-learning` (`FakeMebnLearning`, started in a child JVM): the form,
 the program lookup, the report's HTML, a run that is done, failed or missing a file, a program that can't start, and Cancel
 ending the process tree. No window is opened. The pictures of each step come from
-`tools/docs-screenshots/LearnMTheoryTutorial.java` (in-process, printAll), with the plug-ins in `UNBBAYES_HOME`.
+`tools/docs-screenshots/LearnMTheoryTutorial.java` (in-process, printAll), with the plug-ins in `UNBBAYES_HOME`:
+`docs/assets/tutorials/mebn-learning-gui/{light,dark}/` (EN) and `mebn-learning-gui-pt/` (PT), made on a released UnBBayes
+4.50.0 with the MEBN plug-in 1.22.0 and a real `mebn-learning e2e` run on Vehicle Identification, seed 1.
 
