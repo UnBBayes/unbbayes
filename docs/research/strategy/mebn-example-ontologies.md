@@ -39,7 +39,7 @@ easier once the text format (#1213) exists.
       (#1983, bundled with core 4.50.0). It does **not** bind to ePO or use TED data; see
       [What the first build taught us](#what-the-first-build-taught-us-procurementredflags-1983).
     - **Headless queries and tests:** a headless MEBN query API, `HeadlessMebn`, for UBF and PR-OWL 1
-      models is merged for MEBN 1.22.0, not in a plug-in release yet (#358, step 1, PR #2406; PR-OWL 2 is a later
+      models is released in MEBN 1.22.0 (2026-12-23; #358, step 1, PR #2406; PR-OWL 2 is a later
       step). Golden tests pin the PR-OWL 1 examples' posteriors (#1771, merged for MEBN 1.23.0;
       PR-OWL 2 examples in #2476).
 
@@ -465,8 +465,7 @@ kept, what it dropped, and why:
   function.
 - **Needed engine workarounds.** The file's description lists two workaround nodes, `RivalPair` and
   `InLot` (#1983). The patterns behind them match engine bugs found around the same time: #2192
-  (two same-type variables bound by separate context nodes; fixed for MEBN 1.22.0, not in a plug-in
-  release) and #2086 (two inputs reading the same node; fixed in MEBN 1.21.0).
+  (two same-type variables bound by separate context nodes; fixed in MEBN 1.22.0) and #2086 (two inputs reading the same node; fixed in MEBN 1.21.0).
 
 **Binding to the public vocabulary** *(decided by the research lead, 2026-12-23, on #2557)*: the four
 remaining builds bind every random variable that has a public property (for example P101 for
@@ -500,7 +499,7 @@ For the entity-import test cases, the short form:
 | What | Today (PR-OWL 2 text-mode plug-in) | After #1213 (text format) | After #344 (one PR-OWL 2 reader) | After #1215 (SPARQL findings) |
 |---|---|---|---|---|
 | Author an example | In the MEBN editor, saved as OWL; hard to review in a diff | **Written and reviewed as text**, converted to PR-OWL 2 | — | — |
-| Load an ontology slice with individuals and query it headless | **Yes**: the text-mode reader runs headless (the [PR-OWL 2 API tutorial](../../tutorials/prowl2-api.md) does it for Vehicle Identification); `HeadlessMebn` (MEBN 1.22.0, not in a plug-in release) covers UBF and PR-OWL 1, PR-OWL 2 later (#358) | — | — | — |
+| Load an ontology slice with individuals and query it headless | **Yes**: the text-mode reader runs headless (the [PR-OWL 2 API tutorial](../../tutorials/prowl2-api.md) does it for Vehicle Identification); `HeadlessMebn` (MEBN 1.22.0) covers UBF and PR-OWL 1, PR-OWL 2 later (#358) | — | — | — |
 | Edit the example in the Protégé-based editor | Through the separate Protégé reader, which fails headless (#650) and diverges from text mode | — | **Same reader everywhere** | — |
 | Findings from a live endpoint (Wikidata, TED) | No: extract a slice offline with a SPARQL `CONSTRUCT` and ship it | — | — | **Yes** |
 | Soft evidence from ranks or confidence | No | — | — | **Yes** |
