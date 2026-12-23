@@ -61,6 +61,7 @@
     { "name": "set_evidence", "description": "Set findings (hard or soft evidence) on nodes." },
     { "name": "clear_evidence", "description": "Remove findings." },
     { "name": "query", "description": "Compute exact posterior probabilities given the evidence." },
+    { "name": "bounds", "description": "Lower and upper probability of each state when the tables' numbers have ranges, given the hard findings." },
     { "name": "d_separated", "description": "Check whether two sets of nodes are d-separated given a third." },
     { "name": "evidence_impact", "description": "Explain why a probability changed: how much each finding moves a target state." },
     { "name": "query_scenarios", "description": "Run one query per evidence scenario, each on its own, like the desktop's CSV scenarios." },

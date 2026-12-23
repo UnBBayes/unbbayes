@@ -1,0 +1,44 @@
+package unbbayes.web.auth;
+
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.session.jdbc.config.annotation.web.http.EnableJdbcHttpSession;
+import org.springframework.session.web.http.CookieSerializer;
+import org.springframework.session.web.http.DefaultCookieSerializer;
+
+/**
+ * Server-side sessions in the database, with sign-in on only (login ADR docs/design/web-login.md §2): Spring
+ * Session over JDBC, so a session survives a restart and works with several instances. The cookie is
+ * {@code __Host-ubb_session}: {@code Secure}, {@code HttpOnly}, {@code SameSite=Lax}, {@code Path=/}, and with no
+ * {@code Domain}, which is what the {@code __Host-} prefix requires. A session ends after 14 idle days; the
+ * 90-day absolute limit is a filter of the sign-in item (#1347), since Spring Session has none. Last-access
+ * writes are batched to once a minute. The tables are created by Flyway (V3), not by Spring Session, so the schema
+ * has one owner; Boot's own session auto-configuration is excluded in {@code application.properties} so that with
+ * {@code auth.mode=off} no session store exists at all.
+ */
+@Configuration
+@ConditionalOnProperty(name = "unbbayes.web.auth.mode", havingValue = "on")
+@EnableJdbcHttpSession(maxInactiveIntervalInSeconds = SessionConfig.IDLE_SECONDS, tableName = "SPRING_SESSION",
+		flushMode = org.springframework.session.FlushMode.ON_SAVE,
+		saveMode = org.springframework.session.SaveMode.ON_SET_ATTRIBUTE)
+public class SessionConfig {
+
+	/** Idle timeout: 14 days. */
+	static final int IDLE_SECONDS = 14 * 24 * 60 * 60;
+
+	/** The session cookie's name. */
+	static final String COOKIE_NAME = SecurityConfig.COOKIE_PREFIX + "session";
+
+	@Bean
+	CookieSerializer cookieSerializer() {
+		DefaultCookieSerializer serializer = new DefaultCookieSerializer();
+		serializer.setCookieName(COOKIE_NAME);
+		serializer.setUseSecureCookie(true);
+		serializer.setUseHttpOnlyCookie(true);
+		serializer.setSameSite("Lax");
+		serializer.setCookiePath("/");
+		serializer.setDomainName(null);
+		return serializer;
+	}
+}

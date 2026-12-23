@@ -54,6 +54,18 @@ public final class TutorialPage {
 	}
 
 	/**
+	 * A part of a page (one step, say) read as a page of its own, so a test can look only at that part's
+	 * tables (#2589: the MCP tutorial's step 9).
+	 *
+	 * @param where a name for messages, e.g. {@code "step 9"}
+	 * @param lines the lines of that part
+	 * @return the part as a page
+	 */
+	static TutorialPage ofLines(String where, List<String> lines) {
+		return new TutorialPage(where, new ArrayList<String>(lines));
+	}
+
+	/**
 	 * A file of the repository, so the test works from any folder: from the core, whose folder is the
 	 * repository's, and from a plug-in module under {@code modules/}, whose tutorial pages are still in the
 	 * repository's {@code docs/} (#443).

@@ -133,6 +133,8 @@ public class OutputSchemaTest {
 		ok("query", "{'targets':['L']}");
 		ok("evidence_impact", "{'target':'L','state':'yes'}");
 		ok("query_scenarios", "{'scenarios':[{'X':'yes'},{'X':'no'}],'targets':['L']}");
+		// #2589: asia has no ranges, so every table is listed as a point
+		ok("bounds", "{'node':'L'}");
 		ok("d_separated", "{'x':'A','y':['S']}");
 		ok("clear_evidence", "{}");
 		ok("evaluate", "{'target':'L','evidence':['X','S']}");

@@ -3,6 +3,7 @@ package unbbayes.web.editing;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import unbbayes.web.auth.CallerHandshakeInterceptor;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
@@ -39,7 +40,7 @@ public class EditingConfig implements WebSocketConfigurer {
 
 	@Override
 	public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-		var registration = registry.addHandler(handler, "/ws/networks/*");
+		var registration = registry.addHandler(handler, "/ws/networks/*").addInterceptors(new CallerHandshakeInterceptor());
 		if (allowedOrigins.length > 0) {
 			registration.setAllowedOrigins(allowedOrigins);
 		}
