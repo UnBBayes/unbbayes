@@ -38,6 +38,8 @@ intervalos, o UnBBayes dá a menor e a maior probabilidade que eles permitem, e 
 - **Redes grandes compilam e propagam mais rápido**, com os mesmos resultados (#2692, #2693).
 - **Abrir e Salvar não começam mais na raiz do disco** (#2905). O aplicativo para desktop começa na sua pasta
   Documentos; o ZIP continua na pasta em que foi aberto.
+- **A abertura não consulta mais o nome do computador** (#2903), que o UnBBayes não usa. No Linux, o próprio Java
+  ainda o consulta uma vez.
 - **Os cartões de crença não se sobrepõem mais** nas redes criadas sem posições pela camada de ações (#1843). O
   servidor MCP tem isso desde a versão 1.2.3.
 - Carregar e salvar mais de 1.000 linhas de dados termina assim que o trabalho acaba (#2694).

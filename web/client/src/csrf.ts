@@ -1,9 +1,9 @@
 // CSRF for a server with sign-in on (login ADR docs/design/web-login.md §2, #1351). The server hands out a token in
-// the `XSRF-TOKEN` cookie (readable by script on purpose) and refuses a state change that a session cookie
+// the `__Host-XSRF-TOKEN` cookie (readable by script on purpose) and refuses a state change that a session cookie
 // authenticates unless the same token comes back in the `X-XSRF-TOKEN` header. A page of another site cannot read
 // the cookie, so it cannot send the header. With sign-in off the server sets no such cookie and this does nothing.
 
-const COOKIE = 'XSRF-TOKEN';
+const COOKIE = '__Host-XSRF-TOKEN';
 const HEADER = 'X-XSRF-TOKEN';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'TRACE']);
 

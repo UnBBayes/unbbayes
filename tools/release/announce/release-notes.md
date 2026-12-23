@@ -27,6 +27,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 
 - Large networks compile and propagate faster, with the same results (#2692, #2693).
 - Open and Save no longer start at the root of the disk: the desktop app starts them in the Documents folder (#2905).
+- Start-up no longer looks up the name of the computer, for a property that UnBBayes does not use (#2903). On Linux, Java itself still looks it up once.
 - Nodes placed by default no longer overlap once compiled (#1843). Loading and saving more than 1,000 rows of data ends as soon as the work does (#2694). The main window's toolbar buttons have accessible names (#2385).
 
 ## API changes

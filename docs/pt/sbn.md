@@ -32,9 +32,9 @@ português; entre parênteses, os da interface em inglês. Os nomes do plug-in, 
 
 ## Instale o plug-in SBN
 
-O SBN é um plug-in e precisa do plug-in de aprendizagem, versão 1.15.0. Baixe
+O SBN é um plug-in e precisa do plug-in de aprendizagem, versão 1.17.0 ou mais nova. Baixe
 `unbbayes.prs.sbn.plugin-<versão>-dist.zip` na [página de releases do GitHub](https://github.com/UnBBayes/unbbayes/releases)
-e `unbbayes.learning-1.15.0-dist.zip` no release próprio da aprendizagem, [learning-v1.15.0](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v1.15.0), e descompacte
+e `unbbayes.learning-1.17.0-dist.zip` no release próprio da aprendizagem, [learning-v1.17.0](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v1.17.0), e descompacte
 os dois na pasta `plugins/` da sua pasta do UnBBayes. Abra o UnBBayes de novo.
 
 ## A rede

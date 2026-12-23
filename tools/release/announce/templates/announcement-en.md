@@ -15,7 +15,8 @@ It follows 4.50.0 (23 December 2026).
 What is new:
 
 - Interval answers: when the numbers of a table are known only as ranges, UnBBayes gives the lowest and highest
-  probability they allow, in the desktop and in the action layer. The MCP server gets it in its next release.
+  probability they allow, in the desktop and in the action layer. The MCP server gets it in version 1.3.0,
+  its next release.
 - Plug-ins also load from a folder of your own, ~/.unbbayes/plugins.
 - One notice at start-up names every plug-in that cannot be used, and says why.
 - Large networks compile and propagate faster, with the same results.

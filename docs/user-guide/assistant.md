@@ -68,7 +68,7 @@ The first time, pick the model service:
 | Service | Cost | Where your network goes |
 |---|---|---|
 | **Ollama** on this computer | free | stays on this computer |
-| **Google Gemini** | free key from Google AI Studio | Google |
+| **Google Gemini** | your own key: free tier or paid; in the European Economic Area, Switzerland and the United Kingdom, a paid key | Google |
 | **OpenAI**, **Anthropic** or another compatible service | your paid key | that service |
 
 UnBBayes selects Ollama when it's running and has a model. To install one, run
@@ -77,11 +77,14 @@ UnBBayes selects Ollama when it's running and has a model. To install one, run
 networks well, at about 10 seconds per task. If you have the memory for it,
 nemotron-3.5-lightning:30b built networks a little better but takes two to three times as long.
 If several models are installed, UnBBayes picks the first of nemotron-3.5-lightning:30b,
-qwen3.5:9b, gpt-oss:20b, gemma4:12b, qwen3:8b and llama3.2. Without a model, Gemini is selected; click **Get a key**
-to get a free one.
+qwen3.5:9b, gpt-oss:20b, gemma4:12b, qwen3:8b and llama3.2. Without a
+model, no service is selected: pick one yourself. UnBBayes never chooses a cloud service for you.
 
 Your key is saved only on your computer, in `~/.unbbayes/assistant.properties`, and only you
 can read that file. UnBBayes ships with no key and sends nothing until you send a message.
+[Use a hosted model](assistant-hosted.md) shows how to get a Gemini key, what is sent, and the limits. On the free
+tier, Google may use what you send, and the answers, to improve its products, and people may read them, so don't use it
+with a network that has private data.
 
 ![Setting up the assistant](../assets/user-guide/assistant-setup-light.png#only-light)
 ![Setting up the assistant](../assets/user-guide/assistant-setup-dark.png#only-dark)

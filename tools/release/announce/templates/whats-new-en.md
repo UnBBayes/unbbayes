@@ -38,6 +38,8 @@ UnBBayes gives the lowest and the highest probability they allow, not one number
 - **Large networks compile and propagate faster**, with the same results (#2692, #2693).
 - **Open and Save no longer start at the root of the disk** (#2905). The desktop app starts them in your Documents
   folder; the ZIP keeps the folder it was started from.
+- **Start-up no longer looks up the name of the computer** (#2903), which UnBBayes does not use. On Linux, Java itself
+  still looks it up once.
 - **Belief cards no longer overlap** in networks built through the action layer without positions (#1843). The
   MCP server has this since its version 1.2.3.
 - Loading and saving more than 1,000 rows of data ends as soon as the work does (#2694).

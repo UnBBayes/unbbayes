@@ -97,4 +97,10 @@ class AuthModeOffTest {
 		assertEquals(404, send(request("/api/networks/nope").DELETE().build()).statusCode());
 		assertEquals(200, send(request("/api/networks/" + id).GET().build()).statusCode());
 	}
+
+	@Test
+	void thereIsNoSignIn() throws Exception {
+		assertTrue(!new JSONObject(send(request("/api/info").GET().build()).body()).has("signIn"));
+		assertEquals(404, send(request("/api/account").GET().build()).statusCode());
+	}
 }

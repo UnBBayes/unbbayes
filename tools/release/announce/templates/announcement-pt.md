@@ -15,8 +15,8 @@ Vem depois da 4.50.0 (23 de dezembro de 2026).
 O que há de novo:
 
 - Respostas em intervalo: quando os números de uma tabela são conhecidos só como intervalos, o UnBBayes dá a menor e
-  a maior probabilidade que eles permitem, no programa e na camada de ações. O servidor MCP recebe isso na próxima versão
-  dele.
+  a maior probabilidade que eles permitem, no programa e na camada de ações. O servidor MCP recebe isso na versão
+  1.3.0, a próxima dele.
 - Os plug-ins também são carregados de uma pasta só sua, ~/.unbbayes/plugins.
 - Um só aviso na abertura diz quais plug-ins não podem ser usados, e por quê.
 - Redes grandes compilam e propagam mais rápido, com os mesmos resultados.

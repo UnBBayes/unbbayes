@@ -16,6 +16,12 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
  */
 public class CallerHandshakeInterceptor implements HandshakeInterceptor {
 
+	/**
+	 * The WebSocket attribute with the id of the session that opened it, only for a signed-in caller, so that
+	 * {@link SignedOut} can be matched to its sockets. It is a credential: never log it or send it to a browser.
+	 */
+	public static final String SESSION_ID = CallerHandshakeInterceptor.class.getName() + ".session";
+
 	@Override
 	public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response, WebSocketHandler handler,
 			Map<String, Object> attributes) {
@@ -23,6 +29,9 @@ public class CallerHandshakeInterceptor implements HandshakeInterceptor {
 			Object caller = servlet.getServletRequest().getAttribute(CallerFilter.ATTRIBUTE);
 			if (caller != null) {
 				attributes.put(CallerFilter.ATTRIBUTE, caller);
+			}
+			if (caller instanceof Caller c && c.kind() == Caller.Kind.USER) {
+				attributes.put(SESSION_ID, servlet.getServletRequest().getSession(false).getId());
 			}
 		}
 		return true;
