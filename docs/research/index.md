@@ -40,7 +40,7 @@ The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issue
 
 | Note | Status | Issue |
 |---|---|---|
-| [Language models recall Asia: memorization in LLM tests on classic BNs](evaluation/llm-memorization.md) | Draft | [#1318](https://github.com/UnBBayes/unbbayes/issues/1318) |
+| [Language models recall Asia: memorization in LLM tests on classic BNs](evaluation/llm-memorization.md) | Reviewed | [#1318](https://github.com/UnBBayes/unbbayes/issues/1318) |
 
 ## Strategy notes
 
