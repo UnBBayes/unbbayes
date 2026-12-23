@@ -238,6 +238,7 @@ public class NetworkWindow extends UnBBayesModule {
 
 			// the toolbar buttons show only an icon: a screen reader reads their tooltip (#1853)
 			unbbayes.gui.util.AccessibleNames.fromToolTips(contentPane);
+			markUnchanged(); // also for a window that a plug-in adds without UnBBayesFrame.addWindow
 
 			// inicia com a tela de edicao de rede(PNEditionPane)
 			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
@@ -701,9 +702,15 @@ public class NetworkWindow extends UnBBayesModule {
 		return now.differences(savedContent);
 	}
 
-	/** {@inheritDoc} It compares the network with how it was when it was opened, created or last saved. */
+	/**
+	 * {@inheritDoc} It compares the network with how it was when it was opened, created or last saved. A plug-in's window
+	 * that extends this one without giving it a network, as the MEBN editor does, has to answer for itself.
+	 */
 	@Override
 	public boolean hasUnsavedChanges() {
+		if (controller == null || !(net instanceof SingleEntityNetwork)) {
+			return false;
+		}
 		NetworkContent now = content();
 		return now == null || !now.equals(savedContent); // not known: ask, never lose something silently
 	}
@@ -716,7 +723,7 @@ public class NetworkWindow extends UnBBayesModule {
 			if (algorithm instanceof JunctionTreeAlgorithm) { // likelihood evidence adds virtual nodes
 				helpers = ((JunctionTreeAlgorithm) algorithm).getVirtualNodesToCliquesAndSeparatorsMap().keySet();
 			}
-			return NetworkContent.of((SingleEntityNetwork) getPersistingGraph(), helpers);
+			return NetworkContent.of((SingleEntityNetwork) net, helpers);
 		} catch (RuntimeException e) {
 			Debug.println(getClass(), "Could not read the network to tell its changes", e);
 			return null;

@@ -510,6 +510,23 @@ public class UnsavedChangesTest {
 		}
 	}
 
+	/** A window with a network of its own kind, as the MEBN editor is, and one added without addWindow: no question. */
+	@Test(timeout = 120000)
+	public void windowsThatExtendTheNetworkWindowAreNotAskedAbout() throws Exception {
+		NetworkWindow own = onEdt(() -> {
+			NetworkWindow window = new NetworkWindow() {
+				private static final long serialVersionUID = 1L;
+			};
+			window.setDefaultCloseOperation(NetworkWindow.DISPOSE_ON_CLOSE);
+			frame.addWindow(window);
+			window.setVisible(true);
+			frame.getDesktop().add(new NetworkWindow(new ProbabilisticNetwork("added")));
+			return window;
+		});
+		assertTrue(result(quit()));
+		assertTrue(result(close(own)));
+	}
+
 	private static class PluginWindow extends UnBBayesModule {
 		private static final long serialVersionUID = 1L;
 		private final Boolean answer;
