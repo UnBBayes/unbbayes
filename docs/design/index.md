@@ -9,7 +9,7 @@ any large piece of work, so contributors can challenge the design before code ex
 | [Web platform](web-platform.md) | A collaborative, AI-native web version of UnBBayes | In review | #525 |
 | [Versioning](versioning.md) | Semver per project, breaking-change triggers, deprecation, core 4.x to 5.0 (ADR) | In review | #1372 |
 | [Maven Central](maven-central.md) | Publishing releases to Maven Central under `org.unbbayes` (ADR) | In review | — |
-| [REST API v1](rest-v1.md) | The web server's REST API as a public, versioned contract (ADR) | In review | #1315 |
+| [REST API v1](rest-v1.md) | The web server's REST API as a public, versioned contract (ADR) | Approved | #1315 |
 | [Web login](web-login.md) | Google and GitHub sign-in, guests with limits, sharing and API tokens (ADR) | In review | #1346 |
 | [Web sign-in screens](web-sign-in-ux.md) | UX spec: sign-in dialog, guest banner and limits, keeping networks, account, sharing, tokens, where the privacy notice sits | In review | #1347 |
 | [Web editor look and gaps](web-editor-ux.md) | A modern web editor in the desktop's palette, and its feature gap with desktop | Approved | #895 |
