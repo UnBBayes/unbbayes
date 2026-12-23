@@ -181,6 +181,16 @@ jobs:
       - name: Build
         run: mvn -B -DskipTests package
 
+      # The nightly coverage map (#2819): which production files each test class runs, for test selection (#2799). Only on the schedule. A second Java agent
+      # writes one list per test class; if it cannot be built, COVERAGE_AGENT stays empty and the tests run as always. tools/ci/coverage-map-agent/README.md.
+      - name: Build the coverage-map agent (nightly)
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        run: |
+          agent=$(tools/ci/coverage-map-agent/build.sh)
+          echo "COVERAGE_AGENT=$agent" >> "$GITHUB_ENV"
+          echo "COVERAGE_START=$(date +%s)" >> "$GITHUB_ENV"
+
       # Every test class gets a time budget (#2611): one that runs past it fails within minutes, names itself in the log
       # and leaves a thread dump, instead of holding the job until the job's own timeout (as #2600's hang did). The agent
       # does nothing outside a Surefire fork. Budgets: tools/ci/class-timeouts.properties.
@@ -195,8 +205,25 @@ jobs:
       - name: Test
         if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.compat.outputs.release_reuse == ''
         env:
-          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties
+          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties ${{ env.COVERAGE_AGENT }}
         run: xvfb-run -a mvn -B test
+
+      - name: Keep the coverage part (nightly)
+        if: ${{ always() && github.event_name == 'schedule' && env.COVERAGE_AGENT != '' }}
+        continue-on-error: true
+        run: python3 tools/ci/coverage_map.py part . --name 'build' --seconds $(( $(date +%s) - COVERAGE_START )) -o 'part-build.json'
+
+      - name: Upload the coverage part (nightly)
+        if: ${{ always() && github.event_name == 'schedule' && env.COVERAGE_AGENT != '' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-part-build
+          path: part-build.json
+          if-no-files-found: ignore
+          # a shard re-run alone replaces its part
+          overwrite: true
+          retention-days: 7
 
       - name: Upload test reports
         if: failure()
@@ -659,6 +686,16 @@ jobs:
           mysql -h 127.0.0.1 -uroot -pfds MDA < $prm/examples/maritimeDomainAwareness/creationScript.SQL.sql
           mysql -h 127.0.0.1 -uroot -pfds < $prm/src/test/resources/db/PathTesting.sql
 
+      # The nightly coverage map (#2819): which production files each test class runs, for test selection (#2799). Only on the schedule. A second Java agent
+      # writes one list per test class; if it cannot be built, COVERAGE_AGENT stays empty and the tests run as always. tools/ci/coverage-map-agent/README.md.
+      - name: Build the coverage-map agent (nightly)
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        run: |
+          agent=$(tools/ci/coverage-map-agent/build.sh)
+          echo "COVERAGE_AGENT=$agent" >> "$GITHUB_ENV"
+          echo "COVERAGE_START=$(date +%s)" >> "$GITHUB_ENV"
+
       # Every test class gets a time budget (#2611): one that runs past it fails within minutes, names itself in the log
       # and leaves a thread dump, instead of holding the job until the job's own timeout (as #2600's hang did). The agent
       # does nothing outside a Surefire fork. Budgets: tools/ci/class-timeouts.properties.
@@ -675,8 +712,25 @@ jobs:
           # the nightly slow profile: tests behind -Dunbbayes.test.full=true run only at night (#2786: TwoPassSamplerTest's
           # draw-by-draw comparison; pinned by tools/ci/test_nightly_full_tests.py)
           NIGHTLY_ARGS: ${{ github.event_name == 'schedule' && '-Dunbbayes.test.full=true' || '' }}
-          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties
+          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties ${{ env.COVERAGE_AGENT }}
         run: xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test
+
+      - name: Keep the coverage part (nightly)
+        if: ${{ always() && github.event_name == 'schedule' && env.COVERAGE_AGENT != '' }}
+        continue-on-error: true
+        run: python3 tools/ci/coverage_map.py part . --name '${{ matrix.shard }}' --seconds $(( $(date +%s) - COVERAGE_START )) -o 'part-${{ matrix.shard }}.json'
+
+      - name: Upload the coverage part (nightly)
+        if: ${{ always() && github.event_name == 'schedule' && env.COVERAGE_AGENT != '' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-part-${{ matrix.shard }}
+          path: part-${{ matrix.shard }}.json
+          if-no-files-found: ignore
+          # a shard re-run alone replaces its part
+          overwrite: true
+          retention-days: 7
 
       # continue-on-error hides a failed shard from `needs.<job>.result`, so the shard writes its own
       # status (job.status is `failure` once any step failed) next to its counts for the aggregator
@@ -1085,6 +1139,40 @@ jobs:
         with:
           scope: plugins
           complete: ${{ job.status == 'success' }}
+
+  # The nightly coverage map (#2819, test selection stage 0): joins the parts the test jobs left into coverage-map.json. Nothing reads it to skip a
+  # test yet. Report-only, and not in `nightly-report`'s needs: a night without a map breaks nothing, the readers fall back to running everything.
+  coverage-map:
+    needs: [build, modules-shard]
+    if: ${{ !cancelled() && github.event_name == 'schedule' }}
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: coverage-part-*
+          path: parts
+
+      - name: Join the parts
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          expect="build,$(python3 tools/ci/modules-shard.py --shards | paste -sd, -)"
+          python3 tools/ci/coverage_map.py merge parts --commit "$GITHUB_SHA" --run-url "$RUN_URL" --expect "$expect" --summary "$GITHUB_STEP_SUMMARY" -o coverage-map.json
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-map
+          path: coverage-map.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
 
   # The nightly run's failure notice (#1613). One issue, "compat: nightly failed": opened on the first red
   # night, commented on every later red night, so it is not missed and not duplicated. Only for the schedule

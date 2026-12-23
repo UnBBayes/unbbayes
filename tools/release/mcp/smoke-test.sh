@@ -1,7 +1,8 @@
 #!/bin/sh
 # Checks an unpacked MCP server download the way an MCP client uses it (issue #739): starts its
 # launcher, speaks MCP over stdin/stdout, and checks the answers to initialize, tools/list,
-# open_network (asia.net) and query (P(T = yes | A = yes) = 0.05 to 6 places, as in McpServerIT).
+# open_network (asia.net) and query (P(T = yes | A = yes) = 0.05 to 6 places, as in McpServerIT). Then it builds the
+# MCP tutorial's step 9 (a disease and its test, with ranges) and checks bounds: 0.050686 to 0.392562 (#2935).
 #
 #   tools/release/mcp/smoke-test.sh <unpacked folder> [--no-system-java]
 #
@@ -41,6 +42,14 @@ cat > "$WORK/in" <<'EOF'
 {"jsonrpc":"2.0","id":2,"method":"tools/list"}
 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"open_network","arguments":{"path":"asia.net"}}}
 {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"query","arguments":{"evidence":{"A":"yes"},"targets":["T"]}}}
+{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"new_network","arguments":{"name":"DiseaseTest"}}}
+{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"add_node","arguments":{"name":"Disease","states":["yes","no"]}}}
+{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"add_node","arguments":{"name":"Test","states":["positive","negative"]}}}
+{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"add_edge","arguments":{"from":"Disease","to":"Test"}}}
+{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"set_cpt","arguments":{"node":"Disease","probabilities":[0.01,0.99],"source":"literature","reference":"prevalence study","range":[0.005,0.02]}}}
+{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"set_cpt","arguments":{"node":"Test","source":"literature","reference":"test accuracy study","rows":[{"given":{"Disease":"yes"},"probabilities":[0.9,0.1],"range":[0.85,0.95]},{"given":{"Disease":"no"},"probabilities":[0.05,0.95],"range":[0.03,0.08]}]}}}
+{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"set_evidence","arguments":{"evidence":{"Test":"positive"}}}}
+{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"bounds","arguments":{"node":"Disease"}}}
 EOF
 
 if [ "${2:-}" = "--no-system-java" ]; then
@@ -70,13 +79,19 @@ tr -d '\r' < "$WORK/out" > "$WORK/out.lf" && mv "$WORK/out.lf" "$WORK/out"
 ! grep -v '^log4j:WARN' "$WORK/err" | grep -q '\[WARNING\]' || fail "the core printed a warning on start"
 
 # one answer per request (stdout is only the protocol)
-[ "$(grep -c '"jsonrpc"' "$WORK/out")" -eq 4 ] || fail "expected 4 JSON-RPC answers"
+[ "$(grep -c '"jsonrpc"' "$WORK/out")" -eq 12 ] || fail "expected 12 JSON-RPC answers"
 grep '"id":1' "$WORK/out" | grep -q '"serverInfo"' || fail "initialize: no serverInfo"
 grep '"id":2' "$WORK/out" | grep -q '"name":"open_network"' || fail "tools/list: no open_network"
 grep '"id":2' "$WORK/out" | grep -q '"name":"query"' || fail "tools/list: no query"
 grep '"id":3' "$WORK/out" | grep -q '"isError":false' || fail "open_network asia.net failed"
 grep '"id":4' "$WORK/out" | grep -q '"isError":false' || fail "query failed"
 grep '"id":4' "$WORK/out" | grep -Eq '"probabilities":\[0\.05(0{5}[0-9]*)?,' || fail "query: P(T = yes | A = yes) is not 0.05"
+for id in 5 6 7 8 9 10 11; do
+	grep "\"id\":$id," "$WORK/out" | grep -q '"isError":false' || fail "building the network with ranges failed at request $id"
+done
+grep '"id":12' "$WORK/out" | grep -q '"isError":false' || fail "bounds failed"
+grep '"id":12' "$WORK/out" | grep -Eq '"lower":\[0\.05068[0-9]*,' || fail "bounds: the lowest P(Disease = yes) is not 0.050686"
+grep '"id":12' "$WORK/out" | grep -Eq '"upper":\[0\.39256[0-9]*,' || fail "bounds: the highest P(Disease = yes) is not 0.392562"
 if [ "${2:-}" = "--no-system-java" ]; then
 	grep 'java.home = ' "$WORK/err" | tr -d '\r' | grep -Eq 'runtime$' ||
 		fail "the server did not run on the bundle's runtime ($(grep 'java.home = ' "$WORK/err"))"
@@ -89,4 +104,4 @@ if [ "${launcher%.cmd}" = "$launcher" ]; then
 	grep -q 'JAVA_TOOL_OPTIONS' "$WORK/err2" || fail "the launcher did not name JAVA_TOOL_OPTIONS for a broken agent ($(head -c 300 "$WORK/err2"))"
 	grep -q 'no Java 17' "$WORK/err2" && fail "a broken agent was reported as 'no Java 17'"
 fi
-echo "smoke-test: OK ($launcher: initialize, tools/list ($(grep '"id":2' "$WORK/out" | grep -o '"inputSchema"' | wc -l | tr -d ' ') tools), open_network, query)"
+echo "smoke-test: OK ($launcher: initialize, tools/list ($(grep '"id":2' "$WORK/out" | grep -o '"inputSchema"' | wc -l | tr -d ' ') tools), open_network, query, bounds)"

@@ -607,11 +607,12 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
 - **Errors have codes.** An unknown node, entity or state, a finding that contradicts the situation file, or an
   SSBN that cannot be built throws a `HeadlessMebnException` whose `getCode()` says which. Findings that the model
   rules out (their probability is zero, so the question has no posterior) are `IMPOSSIBLE_EVIDENCE`, with the
-  question and the findings in the message; before MEBN 1.23.0 such a question was answered with all zeros. Findings
-  that are possible but too improbable for `float32` (many reports in a row) are answered in double precision, and
-  that answer's `getPrecision()` says `float64` (in a `float32` answer a state can still read 0 when it is only below
-  about 1e-45; `doublePosterior(true)` gives it in double); if that
-  pass cannot run, the code is `EVIDENCE_UNDERFLOW`.
+  question and the findings in the message; before MEBN 1.23.0 such a question was answered with all zeros. A
+  question with findings is also computed in double precision, because many findings that contradict each other can make
+  `float32` wrong with no sign of it. Where the two differ by more than 1e-5, the double-precision one is the answer, and
+  its `getPrecision()` says `float64` (in a `float32` answer a state can still read 0 when it is only below
+  about 1e-45; `doublePosterior(true)` gives it in double). If that
+  check cannot run, the code is `EVIDENCE_UNDERFLOW`.
 - **More in the result.** `result.toJson()` gives the whole answer as JSON, with the SSBN's size and SHA-256
   hashes of the model, the situation and the findings. `new HeadlessMebn.Options()` switches pruning off, caps
   the cells of the largest clique (`maxCells`, the guard to set on large models), sets a time limit or adds a

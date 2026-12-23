@@ -77,8 +77,8 @@ public class CiDraftGatingTest {
 			if (name.equals("compat")) {
 				continue; // only for a push to main (#1613, #2622), so it never runs for a pull request
 			}
-			if (name.equals("nightly-report")) {
-				continue; // only for the schedule event (#1613), so it never runs for a pull request
+			if (name.equals("nightly-report") || name.equals("coverage-map")) {
+				continue; // only for the schedule event (#1613, #2819), so they never run for a pull request
 			}
 			if (name.equals("build")) {
 				String head = job[1].substring(0, job[1].indexOf("steps:"));
