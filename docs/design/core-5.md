@@ -19,26 +19,30 @@ and get their own pages. File formats, algorithms and results don't change.
 
 ## Waiting for Rommel
 
+All five are open. The parts of this page that depend on one say **Open** and its number, and are written for the
+recommended answer.
+
 | # | Question | Recommendation |
 |---|---|---|
 | 1 | Is this the direction for Core 5.0? | Yes. It is the same layout as the MEBN editor 2.0 |
 | 2 | Open files as tabs, instead of windows inside the window? | Yes. Tile and Cascade stay in the *Window* menu |
 | 3 | One colour for the belief bars, with the most likely state in blue? | Yes. Green then means only *you observed this* |
-| 4 | Is the closed list right? | Asked after the Uber TL's review of what fits |
+| 4 | Until a decision is made, what do the nodes after it show (#627)? | What follows from the best choice, and say so |
+| 5 | Is the closed list right? | Asked after the Uber TL's review of what fits |
 
 ## The closed list
 
-Core 5.0 has these nine parts and no others. A new idea goes to 5.1. The second table still opens from the new menus in
+**Open (5).** Core 5.0 has these nine parts and no others. A new idea goes to 5.1. The second table still opens from the new menus in
 5.0, as today's windows in the new colours.
 
 | | In Core 5.0 | Smallest version that can ship |
 |---|---|---|
 | 1 | **Main window:** menus, one tool bar, tabs, status line | Tool bar without *Search commands…* |
 | 2 | **Start page:** new, open, recent files, examples | Without the small pictures of the examples |
-| 3 | **Network, Model:** node list, tools with words, canvas, the node's panel | All of it |
+| 3 | **Network, Model:** node list, tools with words, canvas, the node's panel | Arcs stay straight |
 | 4 | **Probability table** under the network, also for decisions and utilities | All of it, without *Open large* |
 | 5 | **Network, Beliefs:** evidence, node list, cards, what the evidence changed | All of it. This is the reason for the release |
-| 6 | **Decisions:** expected values on the network | All of it |
+| 6 | **Decisions:** expected values on the network | A later node shows no numbers, only *Decide Seismic test? first* |
 | 7 | **Uncertain evidence** in the node's panel | Today's dialog, opened from the panel |
 | 8 | **Options** | Today's options, regrouped, with one line that explains each method |
 | 9 | **The menus** *File*, *More* and *List* | All of it: this is where the old buttons went |
@@ -95,7 +99,7 @@ earlier, on 4.x.
 
 | Part | Rules |
 |---|---|
-| **Tabs** | One for each open file. A dot before the name means unsaved changes. ⌘W closes, ⌃Tab goes to the next. When they no longer fit, a menu at the end lists the rest |
+| **Tabs** (**Open, 2**) | One for each open file. A dot before the name means unsaved changes. ⌘W closes, ⌃Tab goes to the next. When they no longer fit, a menu at the end lists the rest |
 | **Model · Beliefs** | *Beliefs* compiles first when it has to. If the network can't be compiled, the view stays on *Model* and says why above the canvas |
 | **Node list**, left | 252 px, can be resized or hidden. ⌘F puts the cursor in the filter. Choosing a node brings it into view |
 | **Tools** | *Select* is active again after one node is drawn; a double-click on a tool keeps it on. A plug-in's nodes come after *Utility* |
@@ -105,6 +109,23 @@ earlier, on 4.x.
 **Names.** A node shows its label from the file, or its short name when it has none. A long name goes to a second line,
 then ends in "…", with the whole name as tooltip. **Opening a file never moves or saves a node's size:** a node whose
 larger box would touch another keeps its old size. *View › Names on nodes* goes back to short names.
+
+**Arcs avoid nodes.** An arc that passes behind a node looks as if it started there. The positions in the files make this
+common, and more so in *Beliefs*, where the cards are larger:
+
+| Network | Arcs | Behind a node in Model | Behind a card in Beliefs |
+|---|---|---|---|
+| asia, oil-wildcatter | 15 | 0 | 0 |
+| car_buyer | 16 | 6 | 13 |
+| alarm | 46 | 6 | 24 |
+| Pathfinder | 200 | 87 | 124 |
+
+(Counted with straight arcs, the positions in the files, nodes of 80 × 44 and cards 190 wide.)
+
+- An arc is straight, unless it would pass behind a node that isn't one of its ends. Then it is one gentle curve around that node, on the shorter side, at least 12 px away.
+- If neither side is free, it stays straight. Selecting a node colours its own arcs, so they can still be followed.
+- Arcs are straight while a node is being moved, and below 40% zoom.
+- The curve is only drawn. No position changes and nothing is saved.
 
 ![After: the states and the appearance of a node, in its panel](../assets/design/core-5/light/06-states.png#only-light)
 ![After: the states and the appearance of a node, in its panel](../assets/design/core-5/dark/06-states.png#only-dark)
@@ -144,7 +165,7 @@ paged tables.
 
 - **Observe:** a click on a state, on a card or in the list. Another click takes it back. The panel offers the same as a choice, for the keyboard.
 - **Update:** beliefs change at once. *More › Update while I work* turns that off, and **Update** then appears next to *Clear evidence*. It turns itself off, and says so, when an update takes more than 2 seconds.
-- **Bars:** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed.
+- **Bars (Open, 3):** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed.
 - **What the evidence changed:** each state's bar, with a line where it was before any evidence.
 - **Edit in Model** goes to the same node in *Model*. The evidence is kept, unless the edit changes that node's states.
 
@@ -158,8 +179,23 @@ paged tables.
 ![After: the Oil Wildcatter network, with expected values on its decisions](../assets/design/core-5/light/05-decisions.png#only-light)
 ![After: the Oil Wildcatter network, with expected values on its decisions](../assets/design/core-5/dark/05-decisions.png#only-dark)
 
-**Decisions** show the expected value of each option, and *best choice* in words. When a decision depends on something not
-yet known, the panel says so: *This can change once you know the seismic structure.*
+**Decisions** show the expected value of each option, and *best choice* in words. These numbers already count the cost of
+the test and the best choices that follow.
+
+**After a decision that isn't made yet (Open, 4).** Today *Drill?* shows 20 for *yes* and 0 for *no* right after
+compiling. Those are the numbers *without* the test, although the test is the better choice. *Seismic structure* shows an
+average over testing and not testing. The user guide warns about both. In 5.0, a node after an open decision shows what
+follows from that decision's best choice, and says so in its title line:
+
+| Node | Title line | What it shows | How UnBBayes gets it |
+|---|---|---|---|
+| *Seismic structure* | *if you test* | 24%, 35%, 41% | The network with *Seismic test?* = yes |
+| *Drill?* | *best choice for each result* | closed: yes, 77.5. open: yes, 22.9. diffuse: no, −10.0 | The same, with each result observed in turn |
+
+- The numbers are what UnBBayes 4.50.0 gives in those situations. They include the 10 the test costs.
+- As soon as the user decides or observes something, the cards show the numbers for that. After *Seismic test?* = no, *Drill?* shows 20 and 0, and its title line says *expected value*.
+- A decision with more than five possible results shows the five most likely and *12 more*. With more than 100, the card says only *Depends on what you know by then*.
+- If the best plan can't be calculated, the card shows no numbers and says *Decide Seismic test? first*. **A number that ignores an open decision is never shown.**
 
 ![After: uncertain evidence for a node, in its panel](../assets/design/core-5/light/07-uncertain.png#only-light)
 ![After: uncertain evidence for a node, in its panel](../assets/design/core-5/dark/07-uncertain.png#only-dark)
@@ -262,7 +298,9 @@ These are proposals for the Uber TL, who decides.
 - **D2. The start page is not a frame.** It shows when its tab is chosen or no frame is open, so code that asks for the selected frame gets what it gets today.
 - **D3. One set of parts.** The side list, the panel on the right, the tool with a word, the view switch and the title line become shared components in Core. MEBN editor 2.0 needs the same ones.
 - **D4. Colours only from `CanvasPalette`.** New roles: control outline, observed, most likely, other states.
-- **D5. Beliefs before evidence** are kept when the network compiles. *What the evidence changed* reads them.
+- **D5. Curved arcs** need a new shape in `UShapeLine`, which draws a straight `Line2D` today. Clicks, the arrow head and the picture export must follow the curve.
+- **D6. The best plan (#627)** takes one update for the best choice, and one more for each result of the next decision, on a copy of the network, so the user's own evidence is never touched.
+- **D7. Beliefs before evidence** are kept when the network compiles. *What the evidence changed* reads them.
 
 | Plug-ins add | Where it shows in 5.0 | Must keep working |
 |---|---|---|
@@ -301,6 +339,8 @@ flowchart LR
 | What do you know about it? | O que você sabe sobre ele? |
 | Uncertain evidence | Evidência incerta |
 | best choice · expected value | melhor escolha · valor esperado |
+| if you test · best choice for each result | se testar · melhor escolha por resultado |
+| Decide Seismic test? first | Decida Teste sísmico? primeiro |
 | Show only some nodes… · Show only its neighbours | Mostrar só alguns nós… · Mostrar só os vizinhos |
 | Order: As on the canvas · Alphabetical · As in the file | Ordem: Como na rede · Alfabética · Como no arquivo |
 | Observed nodes on top · Open all · Close all | Observados no topo · Abrir todos · Fechar todos |
@@ -337,7 +377,7 @@ Each phase leaves Core working and can be released.
 | 2 | Main window, tabs, menus (parts 1, 9) | Every plug-in's window opens, saves and closes in a tab |
 | 3 | Model and the table (3, 4) | The first-network tutorial works from start to end with the new tools |
 | 4 | Beliefs, uncertain evidence, options (5, 7, 8) | *asia.net* with three observations shows the numbers of 4.50.0 |
-| 5 | Start page and decisions (2, 6) | A new user opens an example with one click |
+| 5 | Start page and decisions (2, 6) | A new user opens an example with one click. *oil-wildcatter* shows the numbers of this page |
 
 **Done when, for the release:** every row of the tables in [Where every function goes](#where-every-function-goes) works
 in the program; each picture on this page has its real counterpart in light, dark and Portuguese; and no plug-in needed a
@@ -347,5 +387,6 @@ change.
 
 They are Swing components painted off screen, not a working program. UnBBayes 4.50.0 calculated the numbers for the
 networks that come with it: *asia*, *oil-wildcatter*, *Pathfinder* (with *SINUSES* and *FCB* observed) and *alarm*. The
+decisions screen has the numbers of *oil-wildcatter* with *Seismic test?* = yes, as its section explains. The
 recent files and their dates are illustrative, and the 80% and 20% of the uncertain evidence are made up. The *before*
 picture is UnBBayes 4.50.0. Source: `tools/design-mockups/`.

@@ -14,8 +14,8 @@ import unbbayes.gui.Theme;
 /**
  * Pictures of Core 5.0's windows for docs/design/core-5.md (#1768). Never shipped. Real Swing components on
  * {@link DesignKit}, painted off screen. The networks are the ones in examples/bn; the probabilities are what UnBBayes
- * 4.50.0 gives for asia.net, with no evidence and with X, D and A observed as yes, and for oil-wildcatter.net with no
- * evidence; {@link CoreLargeMockups} computes its own. The 80% and 20% of the uncertain evidence are made up.
+ * 4.50.0 gives for asia.net, with no evidence and with X, D and A observed as yes, and for oil-wildcatter.net (see
+ * {@link #oil()}); {@link CoreLargeMockups} computes its own. The 80% and 20% of the uncertain evidence are made up.
  * Arguments: output folder, folder of the example networks, optional filter.
  */
 public final class CoreMockups {
@@ -670,7 +670,11 @@ public final class CoreMockups {
 
 	static final DesignKit.Kind DE = DesignKit.Kind.DECISION, UT = DesignKit.Kind.UTILITY;
 
-	/** oil-wildcatter.net compiled with no evidence: probabilities, and expected values for the decisions. */
+	/**
+	 * oil-wildcatter.net with nothing decided. The test's own numbers are final. What comes after it is shown as it is if
+	 * she tests, the best choice: the results' probabilities with Test = yes, and Drill's best choice for each result (the
+	 * numbers of Drill with Test = yes and that result). A row of Drill is a result, its expected value and the choice.
+	 */
 	record O(String id, String en, String pt, DesignKit.Kind kind, double x, double y, Object[][] rows) {
 		String label() {
 			return t(en, pt);
@@ -680,8 +684,8 @@ public final class CoreMockups {
 	static List<O> oil() {
 		return List.of(new O("Oil", "Amount of oil", "Quantidade de petróleo", CH, .17, 0, new Object[][] { { t("dry", "seco"), .5 }, { t("wet", "molhado"), .3 }, { t("soaking", "encharcado"), .2 } }),
 				new O("Test", "Seismic test?", "Teste sísmico?", DE, .52, 0, new Object[][] { { yes(), 22.5 }, { no(), 20. } }), new O("Cost", "Cost of the test", "Custo do teste", UT, .855, 0, null),
-				new O("Seismic", "Seismic structure", "Estrutura sísmica", CH, .36, 1, new Object[][] { { t("closed", "fechada"), .2867 }, { t("open", "aberta"), .3417 }, { t("diffuse", "difusa"), .3717 } }),
-				new O("Drill", "Drill?", "Perfurar?", DE, .78, 1, new Object[][] { { yes(), 20. }, { no(), 0. } }), new O("Payoff", "Payoff of drilling", "Ganho com a perfuração", UT, .36, 2, null));
+				new O("Seismic", "Seismic structure", "Estrutura sísmica", CH, .43, 1, new Object[][] { { t("closed", "fechada"), .24 }, { t("open", "aberta"), .35 }, { t("diffuse", "difusa"), .41 } }),
+				new O("Drill", "Drill?", "Perfurar?", DE, .81, 1, new Object[][] { { t("closed", "fechada"), 77.5, yes() }, { t("open", "aberta"), 22.857, yes() }, { t("diffuse", "difusa"), -10., no() } }), new O("Payoff", "Payoff of drilling", "Ganho com a perfuração", UT, .17, 2, null));
 	}
 
 	static final String[][] OIL_ARCS = { { "Oil", "Seismic" }, { "Oil", "Payoff" }, { "Test", "Seismic" }, { "Test", "Cost" }, { "Test", "Drill" }, { "Seismic", "Drill" }, { "Drill", "Payoff" } };
@@ -697,7 +701,7 @@ public final class CoreMockups {
 		}
 
 		Rectangle2D at(O o) {
-			double w = o.kind == UT ? 176 : DesignKit.pt ? 212 : 196, h = o.kind == UT ? 74 : 38 + o.rows.length * 20, step = (getHeight() - 250) / 2d;
+			double w = o.kind == UT ? 176 : o.id.equals("Drill") ? DesignKit.pt ? 246 : 232 : DesignKit.pt ? 212 : 196, h = o.kind == UT ? 74 : 38 + o.rows.length * 20, step = (getHeight() - 250) / 2d;
 			return new Rectangle2D.Double(getWidth() * o.x - w / 2, 50 + o.y * step + (o.kind == UT ? 4 : 0), w, h);
 		}
 
@@ -751,10 +755,11 @@ public final class CoreMockups {
 			g.setColor(DesignKit.p.text());
 			g.setFont(DesignKit.font(Font.BOLD, 12.5f));
 			g.drawString(o.label(), (float) x + 12, (float) y + 20);
-			if (de) {
+			boolean policy = o.rows[0].length > 2, after = o.id.equals("Seismic");
+			if (de || after) {
 				g.setFont(DesignKit.font(Font.PLAIN, 11f));
 				g.setColor(DesignKit.p.mutedText());
-				String q = t("expected value", "valor esperado");
+				String q = policy ? t("best choice for each result", "melhor escolha por resultado") : after ? t("if you test", "se testar") : t("expected value", "valor esperado");
 				g.drawString(q, (float) (x + w - 12 - g.getFontMetrics().getStringBounds(q, g).getWidth()), (float) y + 20);
 			}
 			g.setColor(DesignKit.p.divider());
@@ -766,12 +771,17 @@ public final class CoreMockups {
 			for (int i = 0; i < o.rows.length; i++) {
 				double by = y + 33 + i * 20, v = (Double) o.rows[i][1];
 				boolean most = v == top;
-				g.setFont(DesignKit.font(de && most ? Font.BOLD : Font.PLAIN, 12f));
+				g.setFont(DesignKit.font(de && most && !policy ? Font.BOLD : Font.PLAIN, 12f));
 				g.setColor(DesignKit.p.text());
 				g.drawString((String) o.rows[i][0], (float) x + 12, (float) by + 14);
 				String q = de ? value(v) : DesignKit.percent(v);
 				double right = de ? x + w - 12 : x + w - bw - 22;
 				g.drawString(q, (float) (right - g.getFontMetrics().getStringBounds(q, g).getWidth()), (float) by + 14);
+				if (policy) {
+					g.setFont(DesignKit.font(Font.BOLD, 12f));
+					g.drawString((String) o.rows[i][2], (float) x + 106, (float) by + 14);
+					continue;
+				}
 				if (de) {
 					if (most) {
 						g.setFont(DesignKit.font(Font.BOLD, 11f));
@@ -793,18 +803,19 @@ public final class CoreMockups {
 				DesignKit.wrapped(t("Click a state on the canvas to say what you observed or decided.", "Clique em um estado na rede para dizer o que observou ou decidiu."), 165, 12f, DesignKit.p.mutedText()), DesignKit.gap(18), DesignKit.section(t("Decisions", "Decisões")), DesignKit.gap(6)));
 		for (O o : oil()) {
 			if (o.kind == DE) {
-				c.add(DesignKit.item(0, DesignKit.glyph(DE), o.label(), yes() + "  " + value((Double) o.rows[0][1]), o.id.equals("Test")));
+				c.add(DesignKit.item(0, DesignKit.glyph(DE), o.label(), o.rows[0].length > 2 ? t("depends", "depende") : yes() + "  " + value((Double) o.rows[0][1]), o.id.equals("Test")));
 			}
 		}
 		c.addAll(List.of(DesignKit.gap(18), DesignKit.section(t("Nodes", "Nós")), DesignKit.gap(8), DesignKit.search(t("Filter nodes", "Filtrar nós")), DesignKit.gap(8), DesignKit.item(0, DesignKit.glyph(CH), t("Amount of oil", "Quant. de petróleo"), t("dry", "seco") + "  " + DesignKit.percent(.5), false),
-				DesignKit.item(0, DesignKit.glyph(CH), t("Seismic struct…", "Estrut. sísm…"), t("diffuse", "difusa") + "  " + DesignKit.percent(.3717), false), DesignKit.item(0, DesignKit.glyph(UT), t("Cost of the test", "Custo do teste"), null, false),
+				DesignKit.item(0, DesignKit.glyph(CH), t("Seismic struct…", "Estrut. sísm…"), t("diffuse", "difusa") + "  " + DesignKit.percent(.41), false), DesignKit.item(0, DesignKit.glyph(UT), t("Cost of the test", "Custo do teste"), null, false),
 				DesignKit.item(0, DesignKit.glyph(UT), t("Payoff of drilling", "Ganho com a perfuração"), null, false)));
 		return top(DesignKit.column(c.toArray(new JComponent[0])));
 	}
 
 	static JComponent decisionInspector() {
 		return inspector(DE, t("Seismic test?", "Teste sísmico?"), DesignKit.strong(t("Best choice: yes", "Melhor escolha: sim")), DesignKit.gap(4),
-				DesignKit.wrapped(t("Expected value <b>22.5</b> with the test and <b>20.0</b> without it. Testing first is worth 2.5 more.", "Valor esperado de <b>22,5</b> com o teste e <b>20,0</b> sem ele. Testar antes vale 2,5 a mais."), 186, 12.5f, DesignKit.p.text()), DesignKit.gap(22),
+				DesignKit.wrapped(t("Expected value <b>22.5</b> with the test and <b>20.0</b> without it. Testing first is worth 2.5 more.", "Valor esperado de <b>22,5</b> com o teste e <b>20,0</b> sem ele. Testar antes vale 2,5 a mais."), 186, 12.5f, DesignKit.p.text()), DesignKit.gap(6),
+				DesignKit.wrapped(t("Both assume the best choice in&nbsp;<b>Drill?</b> afterwards. The nodes that come later show what happens if you test.", "Os dois supõem a melhor escolha em <b>Perfurar?</b> depois. Os nós seguintes mostram o que acontece se testar."), 186, 11.5f, DesignKit.p.mutedText()), DesignKit.gap(22),
 				DesignKit.strong(t("What did you decide?", "O que você decidiu?")), DesignKit.gap(6), radio(t("Nothing yet", "Nada ainda"), true), radio(yes(), false), radio(no(), false), DesignKit.gap(18), head(t("Known when deciding", "Conhecido ao decidir"), t("Edit in Model", "Editar no Modelo")), DesignKit.gap(6),
 				DesignKit.caption(t("Nothing: this decision comes first.", "Nada: esta decisão vem primeiro.")), DesignKit.gap(18), DesignKit.strong(t("Leads to", "Leva a")), DesignKit.gap(4), DesignKit.item(-8, DesignKit.glyph(CH), t("Seismic structure", "Estrutura sísmica"), null, false),
 				DesignKit.item(-8, DesignKit.glyph(DE), t("Drill?", "Perfurar?"), null, false), DesignKit.item(-8, DesignKit.glyph(UT), t("Cost of the test", "Custo do teste"), null, false));
