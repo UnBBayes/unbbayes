@@ -113,10 +113,12 @@ run_program() {
 				rp="${rp%/}"; rp="${rp#./}"; rp="${rp#.}"; if [ -d "$pd/$rp" ]; then echo "$pd${rp:+/$rp}"; fi
 			done; fi
 	done; done | awk '!seen[$0]++' | tr '\n' ':')"
+	tc0="${EPOCHREALTIME:-$SECONDS}"
 	if ! javac -nowarn -encoding UTF-8 -d "$dir/classes" -cp "$cp" "$dir/src/$main.java" 2> "$dir/javac.err"; then
 		echo "FAIL $page ($main): does not compile"; sed 's/^/   /' "$dir/javac.err" | head -20
 		failed=$((failed + 1)); return
 	fi
+	tc1="${EPOCHREALTIME:-$SECONDS}"
 	# a skipped program is still compiled, so that it keeps up with the API
 	if [ -n "$skip" ]; then
 		echo "SKIP $page ($main): $skip"; skipped=$((skipped + 1)); return
@@ -146,6 +148,8 @@ run_program() {
 		echo "FAIL $page ($main): the program failed"; tail -20 "$dir/java.err" | sed 's/^/   /'
 		failed=$((failed + 1)); return
 	fi
+	# seconds of javac and of java, for the profile at the end (#2688)
+	echo "$tc0 $tc1 ${EPOCHREALTIME:-$SECONDS} $(basename "$dir")" >> "$WORK/phases.txt"
 	if diff -u "$dir/expected.txt" "$dir/actual.txt" > "$dir/diff.txt"; then
 		echo "OK   $page ($main, $plugin)"; ok=$((ok + 1))
 	else
@@ -175,6 +179,9 @@ if [ -s "$WORK/timings.txt" ]; then
 	echo "== Slowest programs (s)"
 	sort -rn "$WORK/timings.txt" | head -8 | sed 's/^/   /'
 	echo "   total $(awk '{ t += $1 } END { print t }' "$WORK/timings.txt") s over $(wc -l < "$WORK/timings.txt" | tr -d ' ') programs"
+fi
+if [ -s "$WORK/phases.txt" ]; then
+	awk '{ c += $2 - $1; r += $3 - $2; n++ } END { printf "   javac %.0f s, java %.0f s, over %d programs that ran\n", c, r, n }' "$WORK/phases.txt"
 fi
 echo "ok=$ok failed=$failed skipped=$skipped"
 [ $failed -eq 0 ]
