@@ -1,3 +1,13 @@
+UNBBAYES PLUGIN - MEBN VERSION 1.23.1
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 1.23.0 (release/mebn-1.23.0).
+
+BUG LIST
+Number	Request ID	Summary
+1	2620		File > Open of a .ubf no longer asks which reader to use when only one installed reader is for that file. Each .ubf says its format in its first line (Version=0.04 for PR-OWL 1, 2.0 for PR-OWL 2, 2.5 for PR-OWL 2 RL); the UnBBayes File reader now claims only PR-OWL 1 files (up to its own 0.04), and readers of other formats can do the same through UbfIO.claimsUbfVersion. A reader that does not, such as those of PR-OWL 2 1.2.14, PR-OWL 2 TextMode 1.1.0 and PR-OWL 2 RL 1.0.10, keeps claiming every .ubf, so with those plug-ins the question stays as before. With the PR-OWL 2 and PR-OWL 2 RL plug-ins installed, opening a .ubf asked between three readers, with PR-OWL 2 RL preselected even for a PR-OWL 2 file. A .ubf whose version cannot be read is offered to every reader, as before.
+
+
 UNBBAYES PLUGIN - MEBN VERSION 1.23.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
