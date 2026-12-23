@@ -141,18 +141,24 @@ public class SignedInSockets {
 	/** Closes the sockets whose session idled out or passed its age limit. */
 	void closeExpired() {
 		Map<String, Boolean> live = new HashMap<>(); // one look per session, however many tabs it has
+		RuntimeException[] failure = new RuntimeException[1];
 		for (Set<WebSocketSession> sockets : open.values()) {
 			for (WebSocketSession socket : sockets) {
-				try {
-					if (!live.computeIfAbsent(sessionOf(socket), signedIn::test)) {
-						end(socket);
+				boolean signed = live.computeIfAbsent(sessionOf(socket), session -> {
+					try {
+						return signedIn.test(session);
+					} catch (RuntimeException e) {
+						failure[0] = e;
+						return true; // not knowing is no reason to cut anyone off: the next round looks again
 					}
-				} catch (RuntimeException e) {
-					// not knowing is no reason to cut anyone off: the next round looks again
-					log.warn("could not check whether open editors are still signed in: {}", e.toString());
-					return;
+				});
+				if (!signed) {
+					end(socket);
 				}
 			}
+		}
+		if (failure[0] != null) {
+			log.warn("could not check whether every open editor is still signed in: {}", failure[0].toString());
 		}
 	}
 
