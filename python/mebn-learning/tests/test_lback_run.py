@@ -668,6 +668,23 @@ def test_an_answer_moved_when_any_state_changed_by_more_than_the_tolerance():
         got = lback_run.compare_answers(a, b)
         assert got[which] == 1 and got["both"] == got["moved"] == 0
         assert got["gained"] + got["lost"] + got["neither"] == 1
+    # a number that is not finite on one side is a move, wherever the state stands, and never the largest change
+    nan = float("nan")
+    for x, y in (
+        ((0.0, nan), (0.9, 0.1)),
+        ((nan, 0.0), (0.1, 0.9)),
+        ((nan, 0.9), (0.1, 0.9)),
+        ((0.1, 0.9), (0.1, nan)),
+    ):
+        got = lback_run.compare_answers({"answers": [_answer(*x)]}, {"answers": [_answer(*y)]})
+        assert (got["both"], got["moved"], got["not_finite"]) == (1, 1, 1), (x, y)
+        assert got["largest"] == (0.9 if 0.0 in x else 0.0)
+    got = lback_run.compare_answers({"answers": [_answer(nan, 0.9)]}, {"answers": [_answer(nan, 0.9)]})
+    assert (got["moved"], got["not_finite"], got["largest"]) == (
+        0,
+        1,
+        0.0,
+    )  # the same on both sides: counted, not moved
     with pytest.raises(ValueError, match="different states"):
         lback_run.compare_answers({"answers": [_answer(1.0)]}, {"answers": [_answer(0.5, 0.5)]})
 
@@ -679,6 +696,10 @@ def test_the_class_path_hash_tells_two_builds_apart(tmp_path):
     (tmp_path / "lib.jar").write_bytes(b"jar")
     a, b, c = (lback_run.classpath_sha256(f"{tmp_path / n}{os.pathsep}{tmp_path / 'lib.jar'}") for n in "abc")
     assert a == b != c
+
+
+#: The evaluation's code in these tests: a clean commit, whatever the checkout they run in.
+CODE = {"commit": "c0de", "dirty": False, "amendment": 5}
 
 
 def _evaluated(root, monkeypatch, commit, reference, published=None, learned=0.6, setting="A0"):
@@ -708,6 +729,7 @@ def _evaluated(root, monkeypatch, commit, reference, published=None, learned=0.6
 
         return engine
 
+    monkeypatch.setattr(lback_run, "evaluation_source", lambda: dict(CODE))
     monkeypatch.setattr(lback_dq, "engine_runner", runner)
     monkeypatch.setattr(
         lback_dq, "one_system", lambda *_: lambda q, targets: [0.5] * len(targets)
@@ -726,8 +748,8 @@ def test_the_comparison_shows_both_engines_and_refuses_an_old_one_that_does_not_
     _evaluated(tmp_path / "new", monkeypatch, "new", _reference(0.4, 0.2), published)
     assert json.loads((tmp_path / "new" / "worlds" / "vi-0-A0" / lback_run.BEFORE).read_text()) == published
     text = lback_run.render_comparison(tmp_path / "old", tmp_path / "new")
-    assert "| reference | vi, x10 | all | 2 | 1 | 5.0e-01 | 0 | 0 | 0 |" in text
-    assert "| learned | vi, x10 | A0 | 2 | 0 | 0.0e+00 | 0 | 0 | 0 |" in text
+    assert "| reference | vi, x10 | all | 2 | 1 | 5.0e-01 | 0 | 0 | 0 | 0 |" in text
+    assert "| learned | vi, x10 | A0 | 2 | 0 | 0.0e+00 | 0 | 0 | 0 | 0 |" in text
     rows = [x for x in text.splitlines() if x.startswith("| Speed = Fast | mechanical |")]
     assert [r.split(" | ")[2] for r in rows if "| **no** |" in r] == ["reference"]
     assert "STOP" not in text and "Over the worlds both engines answered" not in text
@@ -747,7 +769,7 @@ def test_a_learned_answer_that_moved_says_stop_and_one_not_checked_does_not(tmp_
     refused = {"error": {"code": "EVIDENCE_UNDERFLOW", "message": "x"}}
     _evaluated(tmp_path / "refused", monkeypatch, "new", refused, published)
     text = lback_run.render_comparison(tmp_path / "old", tmp_path / "refused")
-    assert "| reference | vi, x10 | all | 0 | 0 | 0.0e+00 | 0 | 1 | 0 |" in text and "STOP" not in text
+    assert "| reference | vi, x10 | all | 0 | 0 | 0.0e+00 | 0 | 0 | 1 | 0 |" in text and "STOP" not in text
     assert "| Speed = Fast | mechanical | reference | 0 / 0 | - / - / - | - / - / - |" in text
 
 
@@ -764,10 +786,11 @@ def test_the_references_answers_are_counted_once_over_the_settings(tmp_path, mon
             both = tmp_path / f"{root}-both"
             (both / "worlds").mkdir(parents=True, exist_ok=True)
             (tmp_path / root / setting / "worlds" / f"vi-0-{setting}").rename(both / "worlds" / f"vi-0-{setting}")
+            # the two folders' class paths are the same file by content, so one engine.json fits both worlds
             (both / "engine.json").write_text((tmp_path / root / setting / "engine.json").read_text())
     text = lback_run.render_comparison(tmp_path / "old-both", tmp_path / "new-both")
     counted = [x for x in text.splitlines() if x.startswith("| reference | vi")]
-    assert counted == ["| reference | vi, x10 | all | 2 | 1 | 5.0e-01 | 0 | 0 | 0 |"]
+    assert counted == ["| reference | vi, x10 | all | 2 | 1 | 5.0e-01 | 0 | 0 | 0 | 0 |"]
     # test worlds that are not the same are refused, not counted once
     f = tmp_path / "new-both" / "worlds" / "vi-0-G-large" / "answers.json"
     rows = json.loads(f.read_text())
@@ -791,3 +814,44 @@ def test_the_means_over_the_worlds_both_engines_answered():
         "0.700 / 1.000 / 0.500",
         "0.700 / 1.000 / 0.500",
     )
+
+
+def test_a_run_that_stopped_leaves_no_answers_under_the_new_engines_name(tmp_path, monkeypatch):
+    """The reviewer's case: an evaluated folder copied, and the next engine's run stopped in its first world."""
+    import shutil
+
+    published = _evaluated(tmp_path / "published", monkeypatch, "old", _reference(0.9, 0.2))
+    _evaluated(tmp_path / "old", monkeypatch, "old", _reference(0.9, 0.2), published)
+    old, new = tmp_path / "old", tmp_path / "new"
+    shutil.copytree(old, new)
+    (new / "engine.class").write_text("new")
+    measure = lback_run.measure_world
+
+    def stops(*_):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(lback_run, "measure_world", stops)
+    with pytest.raises(KeyboardInterrupt):
+        lback_run.reevaluate(new, str(new / "engine.class"), engine_commit="new")
+    for refuses in (lambda: lback_run.render_comparison(old, new), lambda: lback_run.render_report(new)):
+        with pytest.raises(ValueError, match="vi-0-A0 was not evaluated with the engine of .* none on record"):
+            refuses()
+    # a world that another engine answered is refused by name
+    (new / "worlds" / "vi-0-A0" / "engine.json").write_text((old / "engine.json").read_text())
+    with pytest.raises(ValueError, match="but with old"):
+        lback_run.render_comparison(old, new)
+    monkeypatch.setattr(lback_run, "measure_world", measure)
+    lback_run.reevaluate(new, str(new / "engine.class"), engine_commit="new")  # the whole run again
+    assert "- the evaluation's code, for both: `c0de`" in lback_run.render_comparison(old, new)
+
+
+def test_the_comparison_refuses_code_it_cannot_name(tmp_path, monkeypatch):
+    published = _evaluated(tmp_path / "published", monkeypatch, "old", _reference(0.9, 0.2))
+    for code in ({"commit": "c0de", "dirty": True}, {"commit": None, "dirty": None}):
+        monkeypatch.setitem(CODE, "commit", code["commit"])
+        monkeypatch.setitem(CODE, "dirty", code["dirty"])
+        root = tmp_path / str(code["dirty"])
+        _evaluated(root / "old", monkeypatch, "old", _reference(0.9, 0.2), published)
+        _evaluated(root / "new", monkeypatch, "new", _reference(0.9, 0.2), published)
+        with pytest.raises(ValueError, match="does not name its code"):
+            lback_run.render_comparison(root / "old", root / "new")

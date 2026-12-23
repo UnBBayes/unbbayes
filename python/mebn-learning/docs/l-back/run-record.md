@@ -408,7 +408,8 @@ as below.
    - where the two engines answered different worlds for a query and system, also both engines' means over the worlds
      that both answered, since the means over each engine's own worlds can't be compared;
    - for each model, how many answers moved, and the largest change. An answer moved when the probability of any of its
-     states changed by more than 1e-5. The two settings share their test worlds, so the reference's answers are counted
+     states changed by more than 1e-5, or when one engine gave a number that is not finite (NaN) and the other a finite
+     one. The answers with such a number are also counted apart, and the largest change leaves them out. The two settings share their test worlds, so the reference's answers are counted
      once, over the distinct test worlds, and only that number is quoted;
    - the calls that only one of the two engines answered;
    - the infinite rows of both engines, described as "probability 0, or below 1e-5" (item 4).
@@ -422,4 +423,4 @@ as below.
      run.
 8. **What replaces the report's do-not-cite note** (#2939): the new tables, or the statement that nothing changed. The
    earlier tables stay in the side-by-side view.
-9. **CI cost:** `tests/test_lback_run.py` gains 6 tests, well under a second together, with no Java.
+9. **CI cost:** `tests/test_lback_run.py` gains 8 tests, about a second together, with no Java.

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import subprocess
 import sys
@@ -122,22 +123,47 @@ def reevaluate(
     first time, each world's ``measures.json`` is kept as ``measures.before-amendment-5.json``.
 
     ``engine_commit`` is the commit the class path was built from. With the class path's hash it goes to
-    ``out/engine.json``, which the report prints."""
+    ``out/engine.json``, which the report prints, and to each world's own ``engine.json``. A world's is removed before its
+    evaluation and written after everything else, so a run that stopped leaves no world under the wrong engine
+    (:func:`engine_of`)."""
     done = []
+    engine = None
     cp = classpath or os.environ.get(mtheory.CLASSPATH_ENV)
     if engine_commit:
         if not cp:
             raise ValueError(f"an engine commit needs its class path (--classpath or {mtheory.CLASSPATH_ENV})")
-        e2e._write_json(out / "engine.json", {"commit": engine_commit, "classpath_sha256": classpath_sha256(cp)})
+        engine = {"commit": engine_commit, "classpath_sha256": classpath_sha256(cp)}
+        e2e._write_json(out / "engine.json", engine)
     for folder in sorted(p.parent.parent for p in (out / "worlds").glob("*/train/run.json")):
         model = json.loads((folder / "train" / "run.json").read_text(encoding="utf-8"))["lback"]["model"]
         fixed = json.loads((out / "queries" / f"{model}.json").read_text(encoding="utf-8"))
         before = folder / BEFORE
         if (folder / "measures.json").is_file() and not before.is_file():
             (folder / "measures.json").rename(before)
+        (folder / "engine.json").unlink(missing_ok=True)
         measure_world(folder, fixed, classpath, java, extra)
+        if engine:
+            e2e._write_json(folder / "engine.json", engine)
         done.append(folder)
     return done
+
+
+def engine_of(out: Path) -> dict | None:
+    """The engine that answered every world of ``out``, or ``None`` when none was recorded (before amendment 5). Refuses
+    when a world has no engine of its own or another one: its evaluation stopped, or was never made with this engine."""
+    path = out / "engine.json"
+    if not path.is_file():
+        return None
+    engine = json.loads(path.read_text(encoding="utf-8"))
+    for folder in sorted(p.parent for p in (out / "worlds").glob("*/measures*.json")):
+        own = folder / "engine.json"
+        got = json.loads(own.read_text(encoding="utf-8")) if own.is_file() else None
+        if got != engine:
+            raise ValueError(
+                f"{folder.name} was not evaluated with the engine of {path} ({engine['commit']}), but with"
+                f" {got['commit'] if got else 'none on record'}: run evaluate again on the whole folder"
+            )
+    return engine
 
 
 def frozen_source(checkout: Path) -> Path:
@@ -677,8 +703,8 @@ def render_report(out: Path) -> str:
                 f"Evaluated at `{e.get('commit')}`{dirty}, under amendment {e.get('amendment')} of the record.",
                 "",
             ]
-    if (out / "engine.json").is_file():
-        engine = json.loads((out / "engine.json").read_text(encoding="utf-8"))
+    engine = engine_of(out)
+    if engine:
         lines += [f"Engine at `{engine['commit']}`; class path sha256 `{engine['classpath_sha256']}`.", ""]
     groups: dict[tuple, list] = {}
     for w in worlds:
@@ -776,7 +802,10 @@ MOVED = 1e-5
 def compare_answers(old: dict, new: dict) -> dict:
     """Two engines' answers to one call of one model. ``both``: the answers both gave; ``moved``: those of them where any
     state's probability changed by more than :data:`MOVED`; ``largest``: the largest change; ``gained`` / ``lost``: a call
-    that only the new / only the old engine answered. A call whose marginals vanished is not answered (amendment 4)."""
+    that only the new / only the old engine answered. A call whose marginals vanished is not answered (amendment 4).
+
+    ``not_finite``: the answers with a number that is not finite (NaN) from either engine. Such an answer moved when the
+    other engine's number for that state is finite; ``largest`` is over the finite numbers only."""
 
     from . import lback_dq
 
@@ -787,16 +816,21 @@ def compare_answers(old: dict, new: dict) -> dict:
         return got
 
     a, b = given(old), given(new)
-    row = {"both": 0, "moved": 0, "largest": 0.0, "gained": int(a is None and b is not None), "lost": 0, "neither": 0}
+    row = {"both": 0, "moved": 0, "largest": 0.0, "not_finite": 0, "gained": 0, "lost": 0, "neither": 0}
+    row["gained"] = int(a is None and b is not None)
     row["lost"], row["neither"] = int(a is not None and b is None), int(a is None and b is None)
     if a is None or b is None:
         return row
     for x, y in zip(a, b, strict=True):
         if x["states"] != y["states"]:
             raise ValueError(f"the two engines answered different states: {x['states']}, {y['states']}")
-        change = max(abs(p - q) for p, q in zip(x["marginals"], y["marginals"], strict=True))
+        pairs = [
+            (p, q, math.isfinite(p), math.isfinite(q)) for p, q in zip(x["marginals"], y["marginals"], strict=True)
+        ]
+        change = max((abs(p - q) for p, q, fp, fq in pairs if fp and fq), default=0.0)
         row["both"] += 1
-        row["moved"] += change > MOVED
+        row["not_finite"] += any(not (fp and fq) for _, _, fp, fq in pairs)
+        row["moved"] += change > MOVED or any(fp != fq for _, _, fp, fq in pairs)
         row["largest"] = max(row["largest"], change)
     return row
 
@@ -811,7 +845,7 @@ def _reproduces(folder: Path) -> list[str]:
     return [
         f"{folder.name}: {b['query']['target']} = {b['query']['state']}"
         for b, n in zip(before, now)
-        if any(b.get(k) != n.get(k) for k in keys)
+        if any(json.dumps(b.get(k), sort_keys=True) != json.dumps(n.get(k), sort_keys=True) for k in keys)
     ]
 
 
@@ -850,6 +884,9 @@ def render_comparison(old: Path, new: Path) -> str:
     names = sorted(p.parent.name for p in (new / "worlds").glob("*/measures.json"))
     if names != sorted(p.parent.name for p in (old / "worlds").glob("*/measures.json")):
         raise ValueError("the two folders do not hold the same worlds")
+    engines = [engine_of(r) for r in (old, new)]
+    if None in engines:
+        raise ValueError("no engine on record: run evaluate with --engine-commit in both folders")
     differ = [x for n in names for x in _reproduces(old / "worlds" / n)]
     if differ:
         raise ValueError("the old engine does not reproduce the published scores: " + "; ".join(differ[:5]))
@@ -860,10 +897,14 @@ def render_comparison(old: Path, new: Path) -> str:
     sources = {json.dumps(read(r, n, "measures.json")["evaluation"], sort_keys=True) for r in (old, new) for n in names}
     if len(sources) != 1:
         raise ValueError(f"the worlds were not all evaluated by the same code: {sorted(sources)}")
-    engines = [json.loads((r / "engine.json").read_text(encoding="utf-8")) for r in (old, new)]
+    (code,) = map(json.loads, sources)
+    if not code.get("commit") or code.get("dirty") is not False:
+        raise ValueError(
+            f"the evaluation does not name its code: commit {code.get('commit')}, dirty {code.get('dirty')}"
+        )
     counts: dict[tuple, dict] = {}
     groups: dict[tuple, tuple[list, list]] = {}
-    seen: dict[tuple, list] = {}  # the reference's answers on each test world, which the two settings share
+    seen: dict[tuple, str] = {}  # the reference's answers on each test world, which the two settings share
     for n in names:
         a, b = read(old, n, "measures.json"), read(new, n, "measures.json")
         key = (b["world"]["model"], b["world"]["scale"], b["learner"]["setting"])
@@ -872,7 +913,8 @@ def render_comparison(old: Path, new: Path) -> str:
         pair[1].append(b)
         rows = list(zip(read(old, n, "answers.json"), read(new, n, "answers.json"), strict=True))
         world = (key[0], key[1], b["world"]["item"])
-        reference = [(x.get("reference"), y.get("reference")) for x, y in rows]
+        # as text: a NaN is not equal to itself
+        reference = json.dumps([(x.get("reference"), y.get("reference")) for x, y in rows], sort_keys=True)
         repeated = world in seen
         if seen.setdefault(world, reference) != reference:
             raise ValueError(f"the reference's answers on the test world {world} differ between the settings")
@@ -899,6 +941,7 @@ def render_comparison(old: Path, new: Path) -> str:
             " The old engine reproduced every score published before."
         ),
         "",
+        f"- the evaluation's code, for both: `{code['commit']}`, with no uncommitted changes.",
         *(
             f"- {label}: `{e['commit']}`; class path sha256 `{e['classpath_sha256']}`."
             for label, e in zip(("old", "new"), engines)
@@ -906,19 +949,20 @@ def render_comparison(old: Path, new: Path) -> str:
         "",
         (
             f"**Answers.** One answer is one instance of a query's target. It moved when the probability of any state changed"
-            f" by more than {MOVED:g}. A call is one query on one world. The two settings share their test worlds,"
+            f" by more than {MOVED:g}, or when one engine gave a number that is not finite and the other a finite one (not"
+            " finite counts the answers with such a number from either engine; the largest change leaves them out). A call is one query on one world. The two settings share their test worlds,"
             " so the reference's answers are counted once, over the distinct worlds (setting: all)."
         ),
         "",
         (
-            "| model asked | theory | setting | answers from both | moved | largest change | calls only the new answered"
+            "| model asked | theory | setting | answers from both | moved | largest change | not finite | calls only the new answered"
             " | calls only the old answered | calls neither answered |"
         ),
-        "|" + "---|" * 9,
+        "|" + "---|" * 10,
     ]
     for (system, model, scale, setting), c in sorted(counts.items()):
         lines.append(
-            f"| {system} | {model}, x{scale} | {setting} | {c['both']} | {c['moved']} | {c['largest']:.1e} | {c['gained']}"
+            f"| {system} | {model}, x{scale} | {setting} | {c['both']} | {c['moved']} | {c['largest']:.1e} | {c['not_finite']} | {c['gained']}"
             f" | {c['lost']} | {c['neither']} |"
         )
     for (model, scale, setting), (a, b) in sorted(groups.items()):
