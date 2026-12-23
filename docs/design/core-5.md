@@ -42,10 +42,13 @@ new menus in 5.0, as today's windows in the new colours. The last column is what
 | 3 | **Network, Model:** node list, tools with words, canvas, the node's panel | Arcs stay straight, and every node keeps its words at any zoom |
 | 4 | **Probability table** under the network, also for decisions and utilities | All of it, without *Open large* |
 | 5 | **Network, Beliefs:** evidence, node list, cards, what the evidence changed | All of it. This is the reason for the release |
-| 6 | **Decisions:** expected values on the network | A node after an open decision shows no numbers, only *Decide Seismic test? first*. The best plan joins if its calculation is ready and tested in time |
+| 6 | **Decisions:** expected values on the network | A node after an open decision shows no numbers, only *Decide Seismic test? first*. The best plan joins if its calculation is in Core, with tests, before phase 5 starts |
 | 7 | **Uncertain evidence** in the node's panel | Today's dialog, opened from the panel |
 | 8 | **Options** | Today's options, regrouped, with one line that explains each method |
 | 9 | **The menus** *File*, *More* and *List* | All of it: this is where the old buttons went |
+
+**The only optional extra:** arcs that curve around nodes join 5.0 if phases 1 to 4 of the [plan](#plan) are merged and the tests in
+[D5](#how-it-is-built) pass before the release candidate is cut. Otherwise they come in 5.1. They never hold 5.0.
 
 | In Core 5.1 | In 5.0 |
 |---|---|
@@ -53,7 +56,7 @@ new menus in 5.0, as today's windows in the new colours. The last column is what
 | *Show only its neighbours* | *Show only some nodes…* opens today's filter |
 | *Print…* and *Save as picture…* as one window each, with a preview | The choice of network or table comes first, then today's windows |
 | *Search commands…* | Not there |
-| Arcs that curve around nodes | Straight arcs, and the selected node's arcs in blue |
+| Arcs that curve around nodes (the optional extra above) | Straight arcs, and the selected node's arcs in blue |
 | Marks and chosen names below 40% zoom | The whole network at a size that fits. The filter brings a node into view |
 | Uncertain evidence as a grid, with its effect before you apply it | Today's dialog, opened from the panel, and the ≈ mark |
 | *Compare*: the differences between two tabs | *Open a copy*, then *Tile* |
@@ -143,7 +146,7 @@ larger box would touch another keeps its old size. *View › Names on nodes* has
 **The selected node's arcs are blue,** in *Model* and in *Beliefs*. Only the screen shows it: printed pages and saved
 pictures keep the arcs' own colours, and nothing in the network changes.
 
-**Arcs avoid nodes (5.1).** In 5.0 arcs stay straight. An arc that passes behind a node looks as if it started there. The positions in the files make this
+**Arcs avoid nodes (5.1, or 5.0 if there is time).** Until then arcs stay straight. An arc that passes behind a node looks as if it started there. The positions in the files make this
 common, and more so in *Beliefs*, where the cards are larger:
 
 | Network | Arcs | Behind a node in Model | Behind a card in Beliefs |
@@ -255,8 +258,8 @@ the test and the best choices that follow.
 **After a decision that isn't made yet.** Today *Drill?* shows 20 for *yes* and 0 for *no* right after
 compiling. Those are the numbers *without* the test, although the test is the better choice. *Seismic structure* shows an
 average over testing and not testing. The user guide warns about both. In the new design, a node after an open decision shows what
-follows from that decision's best choice, and says so in its title line. If this calculation isn't ready and tested in time for
-5.0, it comes in 5.1, and 5.0 shows no numbers there, only *Decide Seismic test? first*:
+follows from that decision's best choice, and says so in its title line. This joins 5.0 if the calculation is in
+Core, with tests, before phase 5 starts. Otherwise it comes in 5.1, and 5.0 shows no numbers there, only *Decide Seismic test? first*:
 
 | Node | Title line | What it shows | How UnBBayes gets it |
 |---|---|---|---|
@@ -423,7 +426,12 @@ The Uber TL reviewed these on [the pull request](https://github.com/UnBBayes/unb
 - **D2. The start page is not a frame.** It stands beside the desktop. Choosing its tab also deselects the frame, so *Save* or a plug-in never acts on a network that the user can't see. A frame that opens brings its own tab forward.
 - **D3. One set of parts.** The side list, the panel on the right, the tool with a word, the view switch and the title line become shared components in Core. MEBN editor 2.0 needs the same ones.
 - **D4. Colours only from `CanvasPalette`.** New roles: control outline, observed, most likely, other states. The theme's outlines (`Component.borderColor` and the check boxes') go to at least 3:1, and its link colour (`Component.linkColor`), 3.7:1 in light and 4.2:1 in dark today, to at least 4.5:1.
-- **D5. Curved arcs, 5.1.** They need a new shape in `UShapeLine`, which draws a straight `Line2D` today. Clicks, the arrow head, the picture export and the plug-ins that draw arcs must follow the curve.
+- **D5. Curved arcs (5.1, or 5.0 if there is time).** They need a new shape in `UShapeLine`, which draws a straight `Line2D` today. Clicks, the arrow head and the picture export must follow the curve. To join 5.0:
+    - They start only when phases 1 to 4 are merged, in their own pull request (`gate:tl`), behind the setting of D10.
+    - Only Core's own arcs curve. A plug-in that draws its own arcs keeps them.
+    - The curve is worked out when drawing and never saved in the file, so older versions open the same files.
+    - Tests: a click on a curved arc selects it, the arrow head meets the node, and saved pictures, print and undo are right.
+    - If one of these isn't met when the release candidate is cut, arcs stay straight in 5.0.
 - **D6. The best plan (#627)** takes one update for the best choice, and one more for each result of the next decision, on a copy of the network, so the user's own evidence is never touched. It belongs in Core, not in the window, so that the web version and the Assistant's tools give the same answer. Tests: *oil-wildcatter*, a network with three decisions, and one with a tie.
 - **D7. Beliefs before evidence** are copied when the network compiles, and the engine never writes to the copy. *What the evidence changed* reads them.
 - **D8. Updates run in the background,** with the window closed to input, as compiling does today. Measured on 4.50.0 with up to three observations, the median update takes under 0.1 ms for *asia* and *alarm*, and 7 ms for *Pathfinder*. An update can't be stopped halfway, so the time that compiling took decides whether they start at once.
@@ -562,6 +570,7 @@ runs out, the cards of decisions keep today's look in the new colours, still wit
 | 3 | Model and the table (3, 4) | The first-network tutorial works from start to end with the new tools |
 | 4 | Beliefs, uncertain evidence, options (5, 7, 8) | #2923 is fixed. *asia.net* with three observations shows the numbers of 4.50.0, and an impossible one changes nothing. A state that shows 0 after 23 agreeing reports, but is possible, can still be observed |
 | 5 | Start page and decisions (2, 6) | A new user opens an example with one click. *oil-wildcatter* shows no number that ignores an open decision |
+| Extra | Curved arcs, after phase 4, and only once phase 5's work is safe | The conditions of D5 are met before the release candidate is cut. Otherwise they come in 5.1 |
 
 **Done when, for the release:** every row of the tables in [Where every function goes](#where-every-function-goes) works
 in the program; each picture on this page has its real counterpart in light, dark and Portuguese; and no plug-in needed a
