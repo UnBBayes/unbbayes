@@ -6,6 +6,7 @@ Needs core 4.38.64 or later (the first that draws SVG icons of plug-in menu item
 BUG LIST
 Number	Request ID	Summary
 1	2694		Every database query read the whole schema again from the database's metadata (about half a second on MySQL 8); the schema is now read once per connection, so compiling a PRM query is about three times faster. A schema changed while connected is seen after reconnecting.
+2	2543		The README.txt in the plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page (https://unbbayes.org/unbbayes/get-started/install/).
 
 
 UNBBAYES PLUGIN - PRM (RU) VERSION 0.3.0
