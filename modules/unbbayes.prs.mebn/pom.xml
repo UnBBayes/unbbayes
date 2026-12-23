@@ -189,6 +189,12 @@
 						that takes under a second; with the runner's default heap (a quarter of its memory) it took full
 						garbage collections and, on loaded hosted runners, more than the golden tests' 120 s query limit. -->
 					<argLine>-Xmx2g</argLine>
+					<!-- Two test JVMs (#2689): the module's classes run two at a time on the runner's cores, and the golden cases are
+						split over two classes (MebnExampleGoldenTest, MebnExampleGoldenPart2Test) so that they run side by side; the
+						golden tests were 108 of the module's 155 s on CI. Each JVM has its own PowerLoom engine. reuseForks keeps one
+						JVM per fork for its classes, as before. Two heaps of 2 GB fit the hosted runner's 16 GB. -->
+					<forkCount>2</forkCount>
+					<reuseForks>true</reuseForks>
 					<systemPropertyVariables>
 						<!-- Protege writes logs/protege_0.log under protege.dir (default: the working directory);
 							keep it in target/ so that tests leave the source tree clean (#160) -->

@@ -8,8 +8,10 @@ engine: if a change moves any posterior that a shipped example gives, by more th
 
 The tests are in `modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/golden/`.
 
-- `MebnExampleGoldenTest` runs one case per example. A case loads a UBF model (with its PR-OWL 1 ontology) and, when the
-  case names one, a PowerLoom knowledge base (`.plm`) with the situation's facts. It asks a fixed set of questions through
+- `MebnExampleGoldenTest` and `MebnExampleGoldenPart2Test` run one case per example, each on every other case of the list,
+  so that the module's two test JVMs run them side by side
+  ([#2689](https://github.com/UnBBayes/unbbayes/issues/2689)). A case loads a UBF model (with its PR-OWL 1 ontology) and,
+  when the case names one, a PowerLoom knowledge base (`.plm`) with the situation's facts. It asks a fixed set of questions through
   the headless API (`HeadlessMebn`), one SSBN per question, with the example's own findings. For each question it
   compares the answer with the committed expected file: the same SSBN size, the same states, the same posteriors within
   1e-6. A question the engine cannot answer today must fail with the same error code.
@@ -75,7 +77,7 @@ Only when a change is meant to move posteriors (a bug fix, an engine change), or
 `modules/unbbayes.prs.mebn`:
 
 ```sh
-mvn test -Dtest=MebnExampleGoldenTest -Dgolden.regenerate=true
+mvn test -Dtest='MebnExampleGolden*Test' -Dgolden.regenerate=true
 git diff src/test/resources/golden/expected src/test/resources/golden/tables
 ```
 

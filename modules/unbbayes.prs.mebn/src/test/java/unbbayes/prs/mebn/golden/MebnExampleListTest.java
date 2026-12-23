@@ -23,6 +23,32 @@ import org.junit.Test;
  */
 public class MebnExampleListTest {
 
+	/**
+	 * The golden classes split the cases into parts (#2689): together the parts hold every case of {@code cases.json}, each
+	 * exactly once, so splitting the class runs no case twice and drops none.
+	 */
+	@Test
+	public void theGoldenPartsHoldEveryCaseExactlyOnce() throws Exception {
+		List<String> all = new ArrayList<String>();
+		JSONArray cases = GoldenCases.list().getJSONArray("cases");
+		for (int i = 0; i < cases.length(); i++) {
+			all.add(cases.getJSONObject(i).getString("id"));
+		}
+		List<String> inParts = new ArrayList<String>();
+		for (int k = 1; k <= MebnExampleGoldenTest.PARTS; k++) {
+			List<Object[]> part = MebnExampleGoldenTest.part(k);
+			assertTrue("part " + k + " is empty", !part.isEmpty());
+			for (Object[] c : part) {
+				inParts.add((String) c[0]);
+			}
+		}
+		assertEquals("every case once", all.size(), inParts.size());
+		assertEquals("the same cases", new TreeSet<String>(all), new TreeSet<String>(inParts));
+		assertEquals("no case twice", all.size(), new TreeSet<String>(inParts).size());
+		assertEquals(MebnExampleGoldenTest.cases().size(), MebnExampleGoldenTest.part(1).size());
+		assertEquals(MebnExampleGoldenPart2Test.cases().size(), MebnExampleGoldenTest.part(2).size());
+	}
+
 	/** Every example file under the roots is a case's model or knowledge base, or excluded with a reason and an issue. */
 	@Test
 	public void everyExampleHasACaseOrANamedExclusion() throws Exception {

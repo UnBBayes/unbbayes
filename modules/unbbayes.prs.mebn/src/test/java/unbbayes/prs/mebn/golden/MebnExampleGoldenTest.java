@@ -35,8 +35,12 @@ import org.junit.runners.Parameterized.Parameters;
  * {@code HeadlessMebnTest}).</p>
  *
  * <p>To rewrite the expected files on purpose (an engine change that moves posteriors for a reason, or a new case):
- * {@code mvn test -Dtest=MebnExampleGoldenTest -Dgolden.regenerate=true} in this module, then review the diff. See
+ * {@code mvn test -Dtest='MebnExampleGolden*Test' -Dgolden.regenerate=true} in this module, then review the diff. See
  * {@code docs/developer/mebn-golden-tests.md}.</p>
+ *
+ * <p>The cases are run in {@link #PARTS} parts, this class and {@link MebnExampleGoldenPart2Test}, so that the module's two
+ * Surefire forks run them side by side (#2689): one class took 108 of the module's 155 s on CI. Every case is in exactly one
+ * part ({@code MebnExampleListTest} checks it), and each is run and asserted the same way as before.</p>
  */
 @RunWith(Parameterized.class)
 public class MebnExampleGoldenTest {
@@ -48,14 +52,34 @@ public class MebnExampleGoldenTest {
 		this.golden = golden;
 	}
 
-	/** @return one {id, case} pair per case of the list */
+	/** The number of classes the cases are split over: this one and {@link MebnExampleGoldenPart2Test}. */
+	static final int PARTS = 2;
+
+	/** @return one {id, case} pair per case of part 1 */
 	@Parameters(name = "{0}")
 	public static Collection<Object[]> cases() throws Exception {
+		return part(1);
+	}
+
+	/**
+	 * The cases of one part: case i (counted from 0 in {@code cases.json}) is in part {@code i % PARTS + 1}. Taking every
+	 * other case, not the first half, spreads the slow examples (the StarTrek and Lahore cases are next to each other in the
+	 * list) over both parts.
+	 *
+	 * @param k the part, 1 to {@link #PARTS}
+	 * @return one {id, case} pair per case of that part
+	 */
+	static List<Object[]> part(int k) throws Exception {
+		if (k < 1 || k > PARTS) {
+			throw new IllegalArgumentException("part " + k + " is not 1 to " + PARTS);
+		}
 		List<Object[]> out = new ArrayList<Object[]>();
 		JSONArray cases = GoldenCases.list().getJSONArray("cases");
 		for (int i = 0; i < cases.length(); i++) {
-			JSONObject c = cases.getJSONObject(i);
-			out.add(new Object[] { c.getString("id"), c });
+			if (i % PARTS + 1 == k) {
+				JSONObject c = cases.getJSONObject(i);
+				out.add(new Object[] { c.getString("id"), c });
+			}
 		}
 		return out;
 	}
@@ -63,6 +87,16 @@ public class MebnExampleGoldenTest {
 	/** The engine's answers to the case's questions equal the expected file's. */
 	@Test
 	public void answersMatchTheExpectedFile() throws Exception {
+		check(golden);
+	}
+
+	/**
+	 * Runs one case and compares it with its expected file and tables file, or rewrites both with
+	 * {@code -Dgolden.regenerate=true}: the whole test of a case, shared by every part.
+	 *
+	 * @param golden the case entry of {@code cases.json}
+	 */
+	static void check(JSONObject golden) throws Exception {
 		JSONObject actual = GoldenCases.run(golden);
 		JSONArray tables = (JSONArray) actual.remove("tables");
 		assertTrue(golden.getString("id") + " asks no question: its model and knowledge base have no entity of any node's"
