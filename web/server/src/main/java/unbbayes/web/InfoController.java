@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import unbbayes.actions.Action;
 import unbbayes.actions.ActionRegistry;
+import unbbayes.web.auth.AuthProperties;
 import unbbayes.web.network.NetworkService;
 
 /**
@@ -38,10 +39,14 @@ public class InfoController {
 	/** Whether /api/v1 is served (#1463); off on the public instance until Web 1.2.0. */
 	private final boolean v1;
 
-	public InfoController(ObjectProvider<BuildProperties> build, ObjectProvider<NetworkService> networks,
+	/** Whether this server has sign-in (#1347); null in tests that build the controller alone. */
+	private final AuthProperties auth;
+
+	public InfoController(ObjectProvider<BuildProperties> build, ObjectProvider<AuthProperties> auth, ObjectProvider<NetworkService> networks,
 			@Value("${unbbayes.web.analytics.goatcounter:}") String analytics,
 			@Value("${unbbayes.web.api.v1.enabled:true}") boolean v1) {
 		this.v1 = v1;
+		this.auth = auth.getIfAvailable();
 		this.build = build.getIfAvailable();
 		this.networks = networks.getIfAvailable();
 		this.analytics = analytics == null ? "" : analytics.trim();
@@ -81,6 +86,10 @@ public class InfoController {
 		// where the editor counts a visit, only on a deployment that set it (#1398); absent otherwise
 		if (!analytics.isEmpty()) {
 			info.put("analytics", analytics);
+		}
+		// only with sign-in on: the editor then asks GET /api/account who is here (#1347)
+		if (auth != null && auth.enabled()) {
+			info.put("signIn", true);
 		}
 		return info;
 	}
