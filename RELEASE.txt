@@ -10,6 +10,7 @@ Number	Request ID	Summary
 1	2385		Main window toolbars: every button has an accessible name (its tooltip, in English or Portuguese), so VoiceOver and UI automation no longer read blank buttons: the plug-in and tools split buttons (and the two halves of each) and the icon buttons (new, open, save, view, window, help and plug-in buttons)
 2	2617		PR-OWL 2 queries with the Protégé knowledge base run 2 to 3 times faster: a query that names an individual (inverse P value i, P value i, {i}) is answered from the reasoner's property values instead of one HermiT satisfiability test per individual of the ontology (about 1 s per question on the VehicleIdentification example); the answers are the same.
 3	2692		Inference on large networks is faster: the check that the network is connected, which runs after every propagation, took time quadratic in the number of nodes (it kept the visited nodes in a list); it now keeps them in a set. Fitting the 729 tables of a network with EM from 300 rows with missing values (200 iterations, 60,000 propagations) takes 77 s instead of 103 s. The results are the same.
+4	2684		Inference with the junction tree is faster: the two operations it repeats, summing a variable out of a table and multiplying two tables, use plain loops instead of a recursive call per cell. A test class of 56 MEBN examples takes 28 s instead of 33 s (median of three runs each). The results are the same, bit for bit.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
