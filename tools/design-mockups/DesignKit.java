@@ -710,10 +710,15 @@ final class DesignKit {
 		}
 	}
 
+	/** The other state of a two-state node. The mockups keep only one number; the engine has a 0 of its own for the other. */
+	static double rest(double v) {
+		return v >= 1 - 1e-6 ? 0 : 1 - v;
+	}
+
 	/** One decimal; never "0.0%" for something possible, nor "100.0%" for something uncertain. */
 	static String percent(double v) {
-		// the engine counts in floats, so 0.9999999 is still exactly 1
-		if (v > 1e-6 && v < .0005) {
+		// only an exact zero is 0.0%; near 1 the engine counts in floats, so 0.9999999 is still exactly 1
+		if (v > 0 && v < .0005) {
 			return t("<0.1%", "<0,1%");
 		}
 		if (v >= .9995 && v < 1 - 1e-6) {

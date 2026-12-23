@@ -742,7 +742,7 @@ final class CoreLargeMockups {
 			CoreMockups.N n = CoreMockups.node(s);
 			c.add(DesignKit.item(0, DesignKit.glyph(CoreMockups.CH), n.label(), null, false));
 			c.add(stateLine(CoreMockups.yes(), n.now(), n.now() >= .5));
-			c.add(stateLine(CoreMockups.no(), 1 - n.now(), n.now() < .5));
+			c.add(stateLine(CoreMockups.no(), DesignKit.rest(n.now()), n.now() < .5));
 		}
 		JComponent back = CoreMockups.app(1, CoreMockups.document(1, null, CoreMockups.top(DesignKit.column(c.toArray(new JComponent[0]))), new CoreMockups.Beliefs(""), CoreMockups.evidenceInspector()), t("Junction tree · updated in 0.02 s", "Árvore de junção · atualizado em 0,02 s"), "100%");
 		JComponent list = popup(236, t("#Order", "#Ordem"), "", t("✓As on the canvas", "✓Como na rede"), "", t("Alphabetical", "Alfabética"), "", t("As in the file", "Como no arquivo"), "", "-", "", t("✓Observed nodes on top", "✓Observados no topo"), "", "-", "", t("Open all", "Abrir todos"), "", t("Close all", "Fechar todos"), "");

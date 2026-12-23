@@ -328,13 +328,12 @@ public class CoreStatesMockups {
 
 	static JComponent quit() {
 		CoreMockups.undo = true;
-		JComponent back = CoreMockups.app(1, CoreMockups.document(1, null, CoreMockups.beliefSide("L"), new CoreMockups.Beliefs("L"), CoreMockups.evidenceInspector()), "", "100%", t("Start", "Início"), "• asia.net", "StarTrek.ubf", t("Learning: vehicle-tables", "Aprendizado: vehicle-tables"));
+		JComponent back = CoreMockups.app(1, CoreMockups.document(1, null, CoreMockups.beliefSide("L"), new CoreMockups.Beliefs("L"), CoreMockups.evidenceInspector()), "", "100%", t("Start", "Início"), "• asia.net", "• oil-wildcatter.net");
 		JPanel d = new DesignKit.Rounded(DesignKit.panel(), DesignKit.outline(), 11);
 		d.setLayout(new BorderLayout());
 		d.add(DesignKit.pad(DesignKit.column(DesignKit.text(t("Quit UnBBayes?", "Sair do UnBBayes?"), Font.BOLD, 17f, DesignKit.p.text()), DesignKit.gap(10),
 				job("asia.net", t("Has changes that aren't saved.", "Tem mudanças que não foram salvas."), t("Save it", "Salvar"), true),
-				job("StarTrek.ubf", t("Is answering a question. Quitting stops it. The model is saved.", "Está respondendo a uma pergunta. Sair interrompe. O modelo está salvo."), null, false),
-				job(t("Learning: vehicle-tables", "Aprendizado: vehicle-tables"), t("Is at step 3 of 6. The finished steps are kept, and it can go on later.", "Está no passo 3 de 6. O que terminou fica guardado para continuar depois."), null, false), DesignKit.gap(12),
+				job("oil-wildcatter.net", t("Has changes that aren't saved.", "Tem mudanças que não foram salvas."), t("Save it", "Salvar"), true), DesignKit.gap(12),
 				DesignKit.row(8, DesignKit.push(), DesignKit.button(t("Keep working", "Continuar trabalhando")), DesignKit.primary(t("Save and quit", "Salvar e sair")))), 20, 24, 18, 24));
 		return modal(back, d);
 	}
