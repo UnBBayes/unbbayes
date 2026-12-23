@@ -1,0 +1,530 @@
+{
+ "tolerance_per_cell": 1e-12,
+ "base_commit": "636614de1c7281afd906e9befff2f7d90194e207",
+ "tree_dirty_at_run": false,
+ "source_sha256": {
+  "lpd2/lpd2.py": "a5f503ed2447790400bb04a5a88ec7205ce351973d0246faa40dd9b93c1d4289",
+  "today/src/R6Today.java": "fa4108eadeb63957d8565e1bb7e8eb0babea0faa76d64a83a306045ddf787111",
+  "today/run.sh": "ac26c10cfcfa484da0a679a9dbda4871431579566b9858c72a91c6c6758211ce",
+  "today/build.sh": "9c8e59c641c8d76252ffc75571e88a20d6cbaeea871c7aa8dd98d65b6b2a38b6",
+  "validate.py": "753e0c633a0cac96f53df5bdb7dfbfa21f2e9e954049ba4fa6748574a3c027c0",
+  "make_items_structured.py": "eec2bba4edf48fd325d50f1ff01c25bbf8e9b04eb12841f6e36553a33b14c3c6",
+  "make_input.py": "622515ee91584a7d56dc2e7e5cf381fd5370cb27c40b777d359bce5daf03dd49",
+  "items_structured.json": "8479e3e3806b96353fa72e6bf4c3c11534125c388cfb3e7a9ea61f2c9dcf9cc3"
+ },
+ "counts": {
+  "today": {
+   "reference_scripts": 29,
+   "match_1e-12": 20,
+   "mismatch": 9,
+   "match_float32_exact": 21,
+   "mismatch_all_within_1e-7": true,
+   "max_abs_diff_over_items": 5.000000002919336e-08,
+   "max_float32_ulps_over_items": 13,
+   "compiler_error": 0,
+   "skipped": 1,
+   "examples_pass": 1,
+   "examples": 2,
+   "broken_rejected": 5,
+   "broken": 5
+  },
+  "lpd2": {
+   "reference_scripts": 30,
+   "match_1e-12": 30,
+   "mismatch": 0,
+   "match_float32_exact": 30,
+   "mismatch_all_within_1e-7": true,
+   "max_abs_diff_over_items": 1.1102230246251565e-16,
+   "max_float32_ulps_over_items": 0,
+   "compiler_error": 0,
+   "skipped": 0,
+   "examples_pass": 2,
+   "examples": 2,
+   "broken_rejected": 6,
+   "broken": 6
+  }
+ },
+ "references": {
+  "today": {
+   "r6-22": {
+    "status": "skipped",
+    "reason": "no reference script in this language"
+   },
+   "r6-01": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 8,
+    "max_float32_ulps": 0
+   },
+   "r6-02": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 16,
+    "max_float32_ulps": 0
+   },
+   "r6-03": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 16,
+    "max_float32_ulps": 0
+   },
+   "r6-04": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 16,
+    "max_float32_ulps": 0
+   },
+   "r6-05": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 16,
+    "max_float32_ulps": 0
+   },
+   "r6-06": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 64,
+    "max_float32_ulps": 0
+   },
+   "r6-07": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 16,
+    "max_float32_ulps": 0
+   },
+   "r6-08": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 16,
+    "max_float32_ulps": 0
+   },
+   "r6-09": {
+    "status": "mismatch",
+    "max_abs_diff": 4.8000000002490495e-08,
+    "rows": 16,
+    "max_float32_ulps": 13,
+    "detail": "row 7 state Evacuate differs by 4.8e-08"
+   },
+   "r6-10": {
+    "status": "mismatch",
+    "max_abs_diff": 1.0000000022492017e-08,
+    "rows": 64,
+    "max_float32_ulps": 1,
+    "detail": "row 0 state false differs by 1e-08"
+   },
+   "r6-11": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 32,
+    "max_float32_ulps": 0
+   },
+   "r6-12": {
+    "status": "mismatch",
+    "max_abs_diff": 5.000000002919336e-08,
+    "rows": 16,
+    "max_float32_ulps": 2,
+    "detail": "row 3 state false differs by 5e-08"
+   },
+   "r6-13": {
+    "status": "mismatch",
+    "max_abs_diff": 1.0000000022492017e-08,
+    "rows": 8,
+    "max_float32_ulps": 1,
+    "detail": "row 1 state Reject differs by 1e-08"
+   },
+   "r6-14": {
+    "status": "mismatch",
+    "max_abs_diff": 1.0000000022492017e-08,
+    "rows": 32,
+    "max_float32_ulps": 1,
+    "detail": "row 7 state Alarm differs by 1e-08"
+   },
+   "r6-15": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 64,
+    "max_float32_ulps": 0
+   },
+   "r6-16": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 64,
+    "max_float32_ulps": 0
+   },
+   "r6-17": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 9,
+    "max_float32_ulps": 0
+   },
+   "r6-18": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 125,
+    "max_float32_ulps": 0
+   },
+   "r6-19": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 48,
+    "max_float32_ulps": 0
+   },
+   "r6-20": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 72,
+    "max_float32_ulps": 0
+   },
+   "r6-21": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 48,
+    "max_float32_ulps": 0
+   },
+   "r6-23": {
+    "status": "mismatch",
+    "max_abs_diff": 1.0000000022492017e-08,
+    "rows": 64,
+    "max_float32_ulps": 1,
+    "detail": "row 35 state Scram differs by 1e-08"
+   },
+   "r6-24": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 48,
+    "max_float32_ulps": 0
+   },
+   "r6-25": {
+    "status": "mismatch",
+    "max_abs_diff": 1.0000000050247593e-08,
+    "rows": 8,
+    "max_float32_ulps": 0,
+    "detail": "row 0 state true differs by 1e-08"
+   },
+   "r6-26": {
+    "status": "mismatch",
+    "max_abs_diff": 2.9999999984209325e-08,
+    "rows": 16,
+    "max_float32_ulps": 1,
+    "detail": "row 2 state true differs by 3e-08"
+   },
+   "r6-27": {
+    "status": "mismatch",
+    "max_abs_diff": 5.000000002919336e-08,
+    "rows": 16,
+    "max_float32_ulps": 3,
+    "detail": "row 3 state true differs by 5e-08"
+   },
+   "r6-28": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 1,
+    "max_float32_ulps": 0
+   },
+   "r6-29": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 3,
+    "max_float32_ulps": 0
+   },
+   "r6-30": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 4,
+    "max_float32_ulps": 0
+   }
+  },
+  "lpd2": {
+   "r6-01": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 8,
+    "max_float32_ulps": 0
+   },
+   "r6-02": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 16,
+    "max_float32_ulps": 0
+   },
+   "r6-03": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 16,
+    "max_float32_ulps": 0
+   },
+   "r6-04": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 16,
+    "max_float32_ulps": 0
+   },
+   "r6-05": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 16,
+    "max_float32_ulps": 0
+   },
+   "r6-06": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 64,
+    "max_float32_ulps": 0
+   },
+   "r6-07": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 16,
+    "max_float32_ulps": 0
+   },
+   "r6-08": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 16,
+    "max_float32_ulps": 0
+   },
+   "r6-09": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 16,
+    "max_float32_ulps": 0
+   },
+   "r6-10": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 64,
+    "max_float32_ulps": 0
+   },
+   "r6-11": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 32,
+    "max_float32_ulps": 0
+   },
+   "r6-12": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 16,
+    "max_float32_ulps": 0
+   },
+   "r6-13": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 8,
+    "max_float32_ulps": 0
+   },
+   "r6-14": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 32,
+    "max_float32_ulps": 0
+   },
+   "r6-15": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 64,
+    "max_float32_ulps": 0
+   },
+   "r6-16": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 64,
+    "max_float32_ulps": 0
+   },
+   "r6-17": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 9,
+    "max_float32_ulps": 0
+   },
+   "r6-18": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 125,
+    "max_float32_ulps": 0
+   },
+   "r6-19": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 48,
+    "max_float32_ulps": 0
+   },
+   "r6-20": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 72,
+    "max_float32_ulps": 0
+   },
+   "r6-21": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 48,
+    "max_float32_ulps": 0
+   },
+   "r6-22": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 64,
+    "max_float32_ulps": 0
+   },
+   "r6-23": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 64,
+    "max_float32_ulps": 0
+   },
+   "r6-24": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 48,
+    "max_float32_ulps": 0
+   },
+   "r6-25": {
+    "status": "match",
+    "max_abs_diff": 1.1102230246251565e-16,
+    "rows": 8,
+    "max_float32_ulps": 0
+   },
+   "r6-26": {
+    "status": "match",
+    "max_abs_diff": 1.1102230246251565e-16,
+    "rows": 16,
+    "max_float32_ulps": 0
+   },
+   "r6-27": {
+    "status": "match",
+    "max_abs_diff": 1.1102230246251565e-16,
+    "rows": 16,
+    "max_float32_ulps": 0
+   },
+   "r6-28": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 1,
+    "max_float32_ulps": 0
+   },
+   "r6-29": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 3,
+    "max_float32_ulps": 0
+   },
+   "r6-30": {
+    "status": "match",
+    "max_abs_diff": 0.0,
+    "rows": 4,
+    "max_float32_ulps": 0
+   }
+  }
+ },
+ "examples": {
+  "today": [
+   {
+    "example": 1,
+    "status": "match",
+    "max_abs_diff": 5.551115123125783e-17
+   },
+   {
+    "example": 2,
+    "status": "mismatch",
+    "max_abs_diff": 9.999999966980866e-09,
+    "detail": "row 0 state Quiet differs by 1e-08"
+   }
+  ],
+  "lpd2": [
+   {
+    "example": 1,
+    "status": "match",
+    "max_abs_diff": 5.551115123125783e-17
+   },
+   {
+    "example": 2,
+    "status": "match",
+    "max_abs_diff": 5.551115123125783e-17
+   }
+  ]
+ },
+ "broken_scripts": {
+  "today": [
+   {
+    "case": "missing else branch",
+    "passed": true,
+    "stage": "parse",
+    "diagnostics": "SepsisRisk(p) : A default distribution (else clause) must be declared within table. : Unexpected token found.",
+    "expected_stage": null
+   },
+   {
+    "case": "unknown parent in the condition",
+    "passed": true,
+    "stage": "parse",
+    "diagnostics": "SepsisRisk(p) : An invalid conditionant was found within the table declaration. : Unexpected token found.",
+    "expected_stage": null
+   },
+   {
+    "case": "unclosed bracket",
+    "passed": true,
+    "stage": "parse",
+    "diagnostics": "SepsisRisk(p) : ] : Unexpected token found.",
+    "expected_stage": null
+   },
+   {
+    "case": "probabilities that do not add up",
+    "passed": true,
+    "stage": "parse",
+    "diagnostics": "SepsisRisk(p) : The probability distribution is invalid (the sum must be 1). : Unexpected token found.",
+    "expected_stage": null
+   },
+   {
+    "case": "two operators in one expression",
+    "passed": true,
+    "stage": "parse",
+    "diagnostics": "SepsisRisk(p) : ] : Unexpected token found.",
+    "expected_stage": null
+   }
+  ],
+  "lpd2": [
+   {
+    "case": "missing otherwise",
+    "passed": true,
+    "stage": "parse",
+    "diagnostics": "line 2, column 90: 'case' needs an 'otherwise ->' branch; the script ends first",
+    "expected_stage": "parse"
+   },
+   {
+    "case": "unknown state",
+    "passed": true,
+    "stage": "compile",
+    "diagnostics": "line 2, column 79: 'Severe' is not a state of SepsisRisk (states: Low, Elevated, High)",
+    "expected_stage": "compile"
+   },
+   {
+    "case": "table that does not sum to 1",
+    "passed": true,
+    "stage": "compile",
+    "diagnostics": "line 2, column 52: the table sums to 0.9, not 1",
+    "expected_stage": "compile"
+   },
+   {
+    "case": "unknown parent",
+    "passed": true,
+    "stage": "compile",
+    "diagnostics": "line 2, column 25: unknown parent 'LabNormal' (parents: LabAbnormal)",
+    "expected_stage": "compile"
+   },
+   {
+    "case": "bad character",
+    "passed": true,
+    "stage": "parse",
+    "diagnostics": "line 2, column 41: expected a state name but found '='",
+    "expected_stage": "parse"
+   },
+   {
+    "case": "min over an empty range at run time",
+    "passed": true,
+    "stage": "eval",
+    "diagnostics": "line 2, column 3: min over an empty range (no Test satisfies the filter) [parents: LabAbnormal(Test1)=true, LabAbnormal(Test2)=true, LabAbnormal(Test3)=true]",
+    "expected_stage": "eval"
+   }
+  ]
+ }
+}

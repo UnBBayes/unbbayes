@@ -1,0 +1,2314 @@
+{
+ "r6-01": {
+  "child": {
+   "name": "SepsisRisk",
+   "args": [
+    "p"
+   ],
+   "vars": [
+    {
+     "name": "p",
+     "type": "Patient"
+    }
+   ],
+   "states": [
+    "Low",
+    "Elevated",
+    "High"
+   ]
+  },
+  "parents": [
+   {
+    "name": "LabAbnormal",
+    "args": [
+     "t"
+    ],
+    "vars": [
+     {
+      "name": "t",
+      "type": "Test"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Test1"
+     ],
+     [
+      "Test2"
+     ],
+     [
+      "Test3"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Patient": [
+    "Patient1"
+   ],
+   "Test": [
+    "Test1",
+    "Test2",
+    "Test3"
+   ]
+  },
+  "child_binding": {
+   "p": "Patient1"
+  }
+ },
+ "r6-02": {
+  "child": {
+   "name": "OnTimeDelivery",
+   "args": [
+    "o"
+   ],
+   "vars": [
+    {
+     "name": "o",
+     "type": "Order"
+    }
+   ],
+   "states": [
+    "true",
+    "false"
+   ]
+  },
+  "parents": [
+   {
+    "name": "CheckpointClear",
+    "args": [
+     "c"
+    ],
+    "vars": [
+     {
+      "name": "c",
+      "type": "Checkpoint"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Checkpoint1"
+     ],
+     [
+      "Checkpoint2"
+     ],
+     [
+      "Checkpoint3"
+     ],
+     [
+      "Checkpoint4"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Order": [
+    "Order1"
+   ],
+   "Checkpoint": [
+    "Checkpoint1",
+    "Checkpoint2",
+    "Checkpoint3",
+    "Checkpoint4"
+   ]
+  },
+  "child_binding": {
+   "o": "Order1"
+  }
+ },
+ "r6-03": {
+  "child": {
+   "name": "BreachAlert",
+   "args": [
+    "h"
+   ],
+   "vars": [
+    {
+     "name": "h",
+     "type": "Host"
+    }
+   ],
+   "states": [
+    "None",
+    "Suspicious",
+    "Confirmed"
+   ]
+  },
+  "parents": [
+   {
+    "name": "MalwareFlag",
+    "args": [
+     "h"
+    ],
+    "vars": [
+     {
+      "name": "h",
+      "type": "Host"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Host1"
+     ]
+    ]
+   },
+   {
+    "name": "FailedLogin",
+    "args": [
+     "u"
+    ],
+    "vars": [
+     {
+      "name": "u",
+      "type": "Account"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Account1"
+     ],
+     [
+      "Account2"
+     ],
+     [
+      "Account3"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Host": [
+    "Host1"
+   ],
+   "Account": [
+    "Account1",
+    "Account2",
+    "Account3"
+   ]
+  },
+  "child_binding": {
+   "h": "Host1"
+  }
+ },
+ "r6-04": {
+  "child": {
+   "name": "AlgalBloom",
+   "args": [
+    "l"
+   ],
+   "vars": [
+    {
+     "name": "l",
+     "type": "Lake"
+    }
+   ],
+   "states": [
+    "true",
+    "false"
+   ]
+  },
+  "parents": [
+   {
+    "name": "HighPhosphate",
+    "args": [
+     "s"
+    ],
+    "vars": [
+     {
+      "name": "s",
+      "type": "Station"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Station1"
+     ],
+     [
+      "Station2"
+     ],
+     [
+      "Station3"
+     ]
+    ]
+   },
+   {
+    "name": "WarmWater",
+    "args": [
+     "l"
+    ],
+    "vars": [
+     {
+      "name": "l",
+      "type": "Lake"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Lake1"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Lake": [
+    "Lake1"
+   ],
+   "Station": [
+    "Station1",
+    "Station2",
+    "Station3"
+   ]
+  },
+  "child_binding": {
+   "l": "Lake1"
+  }
+ },
+ "r6-05": {
+  "child": {
+   "name": "FraudAlert",
+   "args": [
+    "t"
+   ],
+   "vars": [
+    {
+     "name": "t",
+     "type": "Transaction"
+    }
+   ],
+   "states": [
+    "Clear",
+    "Review",
+    "Block"
+   ]
+  },
+  "parents": [
+   {
+    "name": "VelocityBreach",
+    "args": [
+     "w"
+    ],
+    "vars": [
+     {
+      "name": "w",
+      "type": "Window"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Window1"
+     ],
+     [
+      "Window2"
+     ]
+    ]
+   },
+   {
+    "name": "ForeignIP",
+    "args": [
+     "t"
+    ],
+    "vars": [
+     {
+      "name": "t",
+      "type": "Transaction"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Transaction1"
+     ]
+    ]
+   },
+   {
+    "name": "NewDevice",
+    "args": [
+     "t"
+    ],
+    "vars": [
+     {
+      "name": "t",
+      "type": "Transaction"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Transaction1"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Transaction": [
+    "Transaction1"
+   ],
+   "Window": [
+    "Window1",
+    "Window2"
+   ]
+  },
+  "child_binding": {
+   "t": "Transaction1"
+  }
+ },
+ "r6-06": {
+  "child": {
+   "name": "PumpFailure",
+   "args": [
+    "u"
+   ],
+   "vars": [
+    {
+     "name": "u",
+     "type": "Unit"
+    }
+   ],
+   "states": [
+    "true",
+    "false"
+   ]
+  },
+  "parents": [
+   {
+    "name": "VibrationHigh",
+    "args": [
+     "b"
+    ],
+    "vars": [
+     {
+      "name": "b",
+      "type": "Bearing"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Bearing1"
+     ],
+     [
+      "Bearing2"
+     ],
+     [
+      "Bearing3"
+     ]
+    ]
+   },
+   {
+    "name": "TempHigh",
+    "args": [
+     "b"
+    ],
+    "vars": [
+     {
+      "name": "b",
+      "type": "Bearing"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Bearing1"
+     ],
+     [
+      "Bearing2"
+     ],
+     [
+      "Bearing3"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Unit": [
+    "Unit1"
+   ],
+   "Bearing": [
+    "Bearing1",
+    "Bearing2",
+    "Bearing3"
+   ]
+  },
+  "child_binding": {
+   "u": "Unit1"
+  }
+ },
+ "r6-07": {
+  "child": {
+   "name": "StudentStanding",
+   "args": [
+    "s"
+   ],
+   "vars": [
+    {
+     "name": "s",
+     "type": "Student"
+    }
+   ],
+   "states": [
+    "Poor",
+    "Fair",
+    "Good",
+    "Excellent"
+   ]
+  },
+  "parents": [
+   {
+    "name": "ExamResult",
+    "args": [
+     "e"
+    ],
+    "vars": [
+     {
+      "name": "e",
+      "type": "Exam"
+     }
+    ],
+    "states": [
+     "Failed",
+     "Passed"
+    ],
+    "instances": [
+     [
+      "Exam1"
+     ],
+     [
+      "Exam2"
+     ],
+     [
+      "Exam3"
+     ]
+    ]
+   },
+   {
+    "name": "Attendance",
+    "args": [
+     "s"
+    ],
+    "vars": [
+     {
+      "name": "s",
+      "type": "Student"
+     }
+    ],
+    "states": [
+     "Low",
+     "High"
+    ],
+    "instances": [
+     [
+      "Student1"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Student": [
+    "Student1"
+   ],
+   "Exam": [
+    "Exam1",
+    "Exam2",
+    "Exam3"
+   ]
+  },
+  "child_binding": {
+   "s": "Student1"
+  }
+ },
+ "r6-08": {
+  "child": {
+   "name": "FlightDelay",
+   "args": [
+    "f"
+   ],
+   "vars": [
+    {
+     "name": "f",
+     "type": "Flight"
+    }
+   ],
+   "states": [
+    "OnTime",
+    "Minor",
+    "Major"
+   ]
+  },
+  "parents": [
+   {
+    "name": "StormCell",
+    "args": [
+     "r"
+    ],
+    "vars": [
+     {
+      "name": "r",
+      "type": "Region"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Region1"
+     ],
+     [
+      "Region2"
+     ],
+     [
+      "Region3"
+     ],
+     [
+      "Region4"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Flight": [
+    "Flight1"
+   ],
+   "Region": [
+    "Region1",
+    "Region2",
+    "Region3",
+    "Region4"
+   ]
+  },
+  "child_binding": {
+   "f": "Flight1"
+  }
+ },
+ "r6-09": {
+  "child": {
+   "name": "Evacuation",
+   "args": [
+    "f"
+   ],
+   "vars": [
+    {
+     "name": "f",
+     "type": "Floor"
+    }
+   ],
+   "states": [
+    "Hold",
+    "Prepare",
+    "Evacuate"
+   ]
+  },
+  "parents": [
+   {
+    "name": "SmokeDetected",
+    "args": [
+     "d"
+    ],
+    "vars": [
+     {
+      "name": "d",
+      "type": "Detector"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Detector1"
+     ],
+     [
+      "Detector2"
+     ],
+     [
+      "Detector3"
+     ],
+     [
+      "Detector4"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Floor": [
+    "Floor1"
+   ],
+   "Detector": [
+    "Detector1",
+    "Detector2",
+    "Detector3",
+    "Detector4"
+   ]
+  },
+  "child_binding": {
+   "f": "Floor1"
+  }
+ },
+ "r6-10": {
+  "child": {
+   "name": "PowerOutage",
+   "args": [
+    "s"
+   ],
+   "vars": [
+    {
+     "name": "s",
+     "type": "Substation"
+    }
+   ],
+   "states": [
+    "true",
+    "false"
+   ]
+  },
+  "parents": [
+   {
+    "name": "LineDown",
+    "args": [
+     "l"
+    ],
+    "vars": [
+     {
+      "name": "l",
+      "type": "Line"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Line1"
+     ],
+     [
+      "Line2"
+     ],
+     [
+      "Line3"
+     ]
+    ]
+   },
+   {
+    "name": "Overloaded",
+    "args": [
+     "l"
+    ],
+    "vars": [
+     {
+      "name": "l",
+      "type": "Line"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Line1"
+     ],
+     [
+      "Line2"
+     ],
+     [
+      "Line3"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Substation": [
+    "Substation1"
+   ],
+   "Line": [
+    "Line1",
+    "Line2",
+    "Line3"
+   ]
+  },
+  "child_binding": {
+   "s": "Substation1"
+  }
+ },
+ "r6-11": {
+  "child": {
+   "name": "VoteOutcome",
+   "args": [
+    "m"
+   ],
+   "vars": [
+    {
+     "name": "m",
+     "type": "Meeting"
+    }
+   ],
+   "states": [
+    "Valid",
+    "Contested",
+    "Void"
+   ]
+  },
+  "parents": [
+   {
+    "name": "Present",
+    "args": [
+     "b"
+    ],
+    "vars": [
+     {
+      "name": "b",
+      "type": "Member"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Member1"
+     ],
+     [
+      "Member2"
+     ],
+     [
+      "Member3"
+     ],
+     [
+      "Member4"
+     ],
+     [
+      "Member5"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Meeting": [
+    "Meeting1"
+   ],
+   "Member": [
+    "Member1",
+    "Member2",
+    "Member3",
+    "Member4",
+    "Member5"
+   ]
+  },
+  "child_binding": {
+   "m": "Meeting1"
+  }
+ },
+ "r6-12": {
+  "child": {
+   "name": "Rework",
+   "args": [
+    "j"
+   ],
+   "vars": [
+    {
+     "name": "j",
+     "type": "Job"
+    }
+   ],
+   "states": [
+    "true",
+    "false"
+   ]
+  },
+  "parents": [
+   {
+    "name": "DefectFound",
+    "args": [
+     "c"
+    ],
+    "vars": [
+     {
+      "name": "c",
+      "type": "Check"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Check1"
+     ],
+     [
+      "Check2"
+     ],
+     [
+      "Check3"
+     ],
+     [
+      "Check4"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Job": [
+    "Job1"
+   ],
+   "Check": [
+    "Check1",
+    "Check2",
+    "Check3",
+    "Check4"
+   ]
+  },
+  "child_binding": {
+   "j": "Job1"
+  }
+ },
+ "r6-13": {
+  "child": {
+   "name": "Decision",
+   "args": [
+    "p"
+   ],
+   "vars": [
+    {
+     "name": "p",
+     "type": "Paper"
+    }
+   ],
+   "states": [
+    "Accept",
+    "Revise",
+    "Reject"
+   ]
+  },
+  "parents": [
+   {
+    "name": "ReviewerLikes",
+    "args": [
+     "r"
+    ],
+    "vars": [
+     {
+      "name": "r",
+      "type": "Reviewer"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Reviewer1"
+     ],
+     [
+      "Reviewer2"
+     ],
+     [
+      "Reviewer3"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Paper": [
+    "Paper1"
+   ],
+   "Reviewer": [
+    "Reviewer1",
+    "Reviewer2",
+    "Reviewer3"
+   ]
+  },
+  "child_binding": {
+   "p": "Paper1"
+  }
+ },
+ "r6-14": {
+  "child": {
+   "name": "SiteAlert",
+   "args": [
+    "z"
+   ],
+   "vars": [
+    {
+     "name": "z",
+     "type": "Site"
+    }
+   ],
+   "states": [
+    "Calm",
+    "Watch",
+    "Alarm"
+   ]
+  },
+  "parents": [
+   {
+    "name": "MotionCam",
+    "args": [
+     "c"
+    ],
+    "vars": [
+     {
+      "name": "c",
+      "type": "Camera"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Camera1"
+     ],
+     [
+      "Camera2"
+     ],
+     [
+      "Camera3"
+     ]
+    ]
+   },
+   {
+    "name": "DoorOpen",
+    "args": [
+     "d"
+    ],
+    "vars": [
+     {
+      "name": "d",
+      "type": "Door"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Door1"
+     ],
+     [
+      "Door2"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Site": [
+    "Site1"
+   ],
+   "Camera": [
+    "Camera1",
+    "Camera2",
+    "Camera3"
+   ],
+   "Door": [
+    "Door1",
+    "Door2"
+   ]
+  },
+  "child_binding": {
+   "z": "Site1"
+  }
+ },
+ "r6-15": {
+  "child": {
+   "name": "TsunamiWarning",
+   "args": [
+    "c"
+   ],
+   "vars": [
+    {
+     "name": "c",
+     "type": "Coast"
+    }
+   ],
+   "states": [
+    "None",
+    "Advisory",
+    "Watch",
+    "Warning"
+   ]
+  },
+  "parents": [
+   {
+    "name": "WaveHeight",
+    "args": [
+     "g"
+    ],
+    "vars": [
+     {
+      "name": "g",
+      "type": "Gauge"
+     }
+    ],
+    "states": [
+     "Calm",
+     "Moderate",
+     "High",
+     "Extreme"
+    ],
+    "instances": [
+     [
+      "Gauge1"
+     ],
+     [
+      "Gauge2"
+     ],
+     [
+      "Gauge3"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Coast": [
+    "Coast1"
+   ],
+   "Gauge": [
+    "Gauge1",
+    "Gauge2",
+    "Gauge3"
+   ]
+  },
+  "child_binding": {
+   "c": "Coast1"
+  }
+ },
+ "r6-16": {
+  "child": {
+   "name": "ProjectHealth",
+   "args": [
+    "p"
+   ],
+   "vars": [
+    {
+     "name": "p",
+     "type": "Project"
+    }
+   ],
+   "states": [
+    "Red",
+    "Amber",
+    "Green"
+   ]
+  },
+  "parents": [
+   {
+    "name": "MilestoneStatus",
+    "args": [
+     "m"
+    ],
+    "vars": [
+     {
+      "name": "m",
+      "type": "Milestone"
+     }
+    ],
+    "states": [
+     "Missed",
+     "Late",
+     "OnTrack",
+     "Early"
+    ],
+    "instances": [
+     [
+      "Milestone1"
+     ],
+     [
+      "Milestone2"
+     ],
+     [
+      "Milestone3"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Project": [
+    "Project1"
+   ],
+   "Milestone": [
+    "Milestone1",
+    "Milestone2",
+    "Milestone3"
+   ]
+  },
+  "child_binding": {
+   "p": "Project1"
+  }
+ },
+ "r6-17": {
+  "child": {
+   "name": "MarginCall",
+   "args": [
+    "a"
+   ],
+   "vars": [
+    {
+     "name": "a",
+     "type": "Account"
+    }
+   ],
+   "states": [
+    "true",
+    "false"
+   ]
+  },
+  "parents": [
+   {
+    "name": "Collateral",
+    "args": [
+     "a"
+    ],
+    "vars": [
+     {
+      "name": "a",
+      "type": "Account"
+     }
+    ],
+    "states": [
+     "Low",
+     "Medium",
+     "High"
+    ],
+    "instances": [
+     [
+      "Account1"
+     ]
+    ]
+   },
+   {
+    "name": "Exposure",
+    "args": [
+     "a"
+    ],
+    "vars": [
+     {
+      "name": "a",
+      "type": "Account"
+     }
+    ],
+    "states": [
+     "Low",
+     "Medium",
+     "High"
+    ],
+    "instances": [
+     [
+      "Account1"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Account": [
+    "Account1"
+   ]
+  },
+  "child_binding": {
+   "a": "Account1"
+  }
+ },
+ "r6-18": {
+  "child": {
+   "name": "ReviewConflict",
+   "args": [
+    "p"
+   ],
+   "vars": [
+    {
+     "name": "p",
+     "type": "Paper"
+    }
+   ],
+   "states": [
+    "Low",
+    "High"
+   ]
+  },
+  "parents": [
+   {
+    "name": "Rating",
+    "args": [
+     "r"
+    ],
+    "vars": [
+     {
+      "name": "r",
+      "type": "Rater"
+     }
+    ],
+    "states": [
+     "One",
+     "Two",
+     "Three",
+     "Four",
+     "Five"
+    ],
+    "instances": [
+     [
+      "Rater1"
+     ],
+     [
+      "Rater2"
+     ],
+     [
+      "Rater3"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Paper": [
+    "Paper1"
+   ],
+   "Rater": [
+    "Rater1",
+    "Rater2",
+    "Rater3"
+   ]
+  },
+  "child_binding": {
+   "p": "Paper1"
+  }
+ },
+ "r6-19": {
+  "child": {
+   "name": "LoanDefault",
+   "args": [
+    "a"
+   ],
+   "vars": [
+    {
+     "name": "a",
+     "type": "Applicant"
+    }
+   ],
+   "states": [
+    "true",
+    "false"
+   ]
+  },
+  "parents": [
+   {
+    "name": "Employed",
+    "args": [
+     "a"
+    ],
+    "vars": [
+     {
+      "name": "a",
+      "type": "Applicant"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Applicant1"
+     ]
+    ]
+   },
+   {
+    "name": "LatePayment",
+    "args": [
+     "m"
+    ],
+    "vars": [
+     {
+      "name": "m",
+      "type": "Month"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Month1"
+     ],
+     [
+      "Month2"
+     ],
+     [
+      "Month3"
+     ]
+    ]
+   },
+   {
+    "name": "Collateral",
+    "args": [
+     "a"
+    ],
+    "vars": [
+     {
+      "name": "a",
+      "type": "Applicant"
+     }
+    ],
+    "states": [
+     "None",
+     "Partial",
+     "Full"
+    ],
+    "instances": [
+     [
+      "Applicant1"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Applicant": [
+    "Applicant1"
+   ],
+   "Month": [
+    "Month1",
+    "Month2",
+    "Month3"
+   ]
+  },
+  "child_binding": {
+   "a": "Applicant1"
+  }
+ },
+ "r6-20": {
+  "child": {
+   "name": "TreatmentPlan",
+   "args": [
+    "p"
+   ],
+   "vars": [
+    {
+     "name": "p",
+     "type": "Patient"
+    }
+   ],
+   "states": [
+    "Observe",
+    "Medicate",
+    "Operate"
+   ]
+  },
+  "parents": [
+   {
+    "name": "Severity",
+    "args": [
+     "p"
+    ],
+    "vars": [
+     {
+      "name": "p",
+      "type": "Patient"
+     }
+    ],
+    "states": [
+     "Mild",
+     "Moderate",
+     "Severe"
+    ],
+    "instances": [
+     [
+      "Patient1"
+     ]
+    ]
+   },
+   {
+    "name": "AgeGroup",
+    "args": [
+     "p"
+    ],
+    "vars": [
+     {
+      "name": "p",
+      "type": "Patient"
+     }
+    ],
+    "states": [
+     "Child",
+     "Adult",
+     "Senior"
+    ],
+    "instances": [
+     [
+      "Patient1"
+     ]
+    ]
+   },
+   {
+    "name": "Comorbidity",
+    "args": [
+     "c"
+    ],
+    "vars": [
+     {
+      "name": "c",
+      "type": "Condition"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Condition1"
+     ],
+     [
+      "Condition2"
+     ],
+     [
+      "Condition3"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Patient": [
+    "Patient1"
+   ],
+   "Condition": [
+    "Condition1",
+    "Condition2",
+    "Condition3"
+   ]
+  },
+  "child_binding": {
+   "p": "Patient1"
+  }
+ },
+ "r6-21": {
+  "child": {
+   "name": "ShipmentRisk",
+   "args": [
+    "s"
+   ],
+   "vars": [
+    {
+     "name": "s",
+     "type": "Shipment"
+    }
+   ],
+   "states": [
+    "Low",
+    "Medium",
+    "High"
+   ]
+  },
+  "parents": [
+   {
+    "name": "RouteZone",
+    "args": [
+     "s"
+    ],
+    "vars": [
+     {
+      "name": "s",
+      "type": "Shipment"
+     }
+    ],
+    "states": [
+     "Safe",
+     "Contested",
+     "Hostile"
+    ],
+    "instances": [
+     [
+      "Shipment1"
+     ]
+    ]
+   },
+   {
+    "name": "CheckpointPassed",
+    "args": [
+     "c"
+    ],
+    "vars": [
+     {
+      "name": "c",
+      "type": "Checkpoint"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Checkpoint1"
+     ],
+     [
+      "Checkpoint2"
+     ],
+     [
+      "Checkpoint3"
+     ]
+    ]
+   },
+   {
+    "name": "Escorted",
+    "args": [
+     "s"
+    ],
+    "vars": [
+     {
+      "name": "s",
+      "type": "Shipment"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Shipment1"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Shipment": [
+    "Shipment1"
+   ],
+   "Checkpoint": [
+    "Checkpoint1",
+    "Checkpoint2",
+    "Checkpoint3"
+   ]
+  },
+  "child_binding": {
+   "s": "Shipment1"
+  }
+ },
+ "r6-22": {
+  "child": {
+   "name": "SiteSecure",
+   "args": [
+    "b"
+   ],
+   "vars": [
+    {
+     "name": "b",
+     "type": "Building"
+    }
+   ],
+   "states": [
+    "true",
+    "false"
+   ]
+  },
+  "parents": [
+   {
+    "name": "GuardCheck",
+    "args": [
+     "r",
+     "g"
+    ],
+    "vars": [
+     {
+      "name": "r",
+      "type": "Room"
+     },
+     {
+      "name": "g",
+      "type": "Guard"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Room1",
+      "Guard1"
+     ],
+     [
+      "Room1",
+      "Guard2"
+     ],
+     [
+      "Room2",
+      "Guard1"
+     ],
+     [
+      "Room2",
+      "Guard2"
+     ],
+     [
+      "Room3",
+      "Guard1"
+     ],
+     [
+      "Room3",
+      "Guard2"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Building": [
+    "Building1"
+   ],
+   "Room": [
+    "Room1",
+    "Room2",
+    "Room3"
+   ],
+   "Guard": [
+    "Guard1",
+    "Guard2"
+   ]
+  },
+  "child_binding": {
+   "b": "Building1"
+  }
+ },
+ "r6-23": {
+  "child": {
+   "name": "ControlMode",
+   "args": [
+    "r"
+   ],
+   "vars": [
+    {
+     "name": "r",
+     "type": "Reactor"
+    }
+   ],
+   "states": [
+    "Normal",
+    "Throttle",
+    "Scram"
+   ]
+  },
+  "parents": [
+   {
+    "name": "CoreTemp",
+    "args": [
+     "r"
+    ],
+    "vars": [
+     {
+      "name": "r",
+      "type": "Reactor"
+     }
+    ],
+    "states": [
+     "Nominal",
+     "Warm",
+     "Hot",
+     "Critical"
+    ],
+    "instances": [
+     [
+      "Reactor1"
+     ]
+    ]
+   },
+   {
+    "name": "CoolantPump",
+    "args": [
+     "p"
+    ],
+    "vars": [
+     {
+      "name": "p",
+      "type": "Pump"
+     }
+    ],
+    "states": [
+     "Running",
+     "Failed"
+    ],
+    "instances": [
+     [
+      "Pump1"
+     ],
+     [
+      "Pump2"
+     ],
+     [
+      "Pump3"
+     ]
+    ]
+   },
+   {
+    "name": "Override",
+    "args": [
+     "r"
+    ],
+    "vars": [
+     {
+      "name": "r",
+      "type": "Reactor"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Reactor1"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Reactor": [
+    "Reactor1"
+   ],
+   "Pump": [
+    "Pump1",
+    "Pump2",
+    "Pump3"
+   ]
+  },
+  "child_binding": {
+   "r": "Reactor1"
+  }
+ },
+ "r6-24": {
+  "child": {
+   "name": "AuditPriority",
+   "args": [
+    "f"
+   ],
+   "vars": [
+    {
+     "name": "f",
+     "type": "Firm"
+    }
+   ],
+   "states": [
+    "Routine",
+    "Elevated",
+    "Urgent",
+    "Immediate"
+   ]
+  },
+  "parents": [
+   {
+    "name": "PriorFinding",
+    "args": [
+     "f"
+    ],
+    "vars": [
+     {
+      "name": "f",
+      "type": "Firm"
+     }
+    ],
+    "states": [
+     "None",
+     "Minor",
+     "Major"
+    ],
+    "instances": [
+     [
+      "Firm1"
+     ]
+    ]
+   },
+   {
+    "name": "Size",
+    "args": [
+     "f"
+    ],
+    "vars": [
+     {
+      "name": "f",
+      "type": "Firm"
+     }
+    ],
+    "states": [
+     "Small",
+     "Large"
+    ],
+    "instances": [
+     [
+      "Firm1"
+     ]
+    ]
+   },
+   {
+    "name": "RedFlag",
+    "args": [
+     "k"
+    ],
+    "vars": [
+     {
+      "name": "k",
+      "type": "Indicator"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Indicator1"
+     ],
+     [
+      "Indicator2"
+     ],
+     [
+      "Indicator3"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Firm": [
+    "Firm1"
+   ],
+   "Indicator": [
+    "Indicator1",
+    "Indicator2",
+    "Indicator3"
+   ]
+  },
+  "child_binding": {
+   "f": "Firm1"
+  }
+ },
+ "r6-25": {
+  "child": {
+   "name": "ServerOutage",
+   "args": [
+    "c"
+   ],
+   "vars": [
+    {
+     "name": "c",
+     "type": "Cluster"
+    }
+   ],
+   "states": [
+    "true",
+    "false"
+   ]
+  },
+  "parents": [
+   {
+    "name": "PowerSag",
+    "args": [
+     "c"
+    ],
+    "vars": [
+     {
+      "name": "c",
+      "type": "Cluster"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Cluster1"
+     ]
+    ]
+   },
+   {
+    "name": "NetworkLoss",
+    "args": [
+     "c"
+    ],
+    "vars": [
+     {
+      "name": "c",
+      "type": "Cluster"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Cluster1"
+     ]
+    ]
+   },
+   {
+    "name": "DiskFault",
+    "args": [
+     "c"
+    ],
+    "vars": [
+     {
+      "name": "c",
+      "type": "Cluster"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Cluster1"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Cluster": [
+    "Cluster1"
+   ]
+  },
+  "child_binding": {
+   "c": "Cluster1"
+  }
+ },
+ "r6-26": {
+  "child": {
+   "name": "Wildfire",
+   "args": [
+    "f"
+   ],
+   "vars": [
+    {
+     "name": "f",
+     "type": "Forest"
+    }
+   ],
+   "states": [
+    "true",
+    "false"
+   ]
+  },
+  "parents": [
+   {
+    "name": "LightningStrike",
+    "args": [
+     "s"
+    ],
+    "vars": [
+     {
+      "name": "s",
+      "type": "Storm"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Storm1"
+     ],
+     [
+      "Storm2"
+     ],
+     [
+      "Storm3"
+     ]
+    ]
+   },
+   {
+    "name": "CampfireLeft",
+    "args": [
+     "f"
+    ],
+    "vars": [
+     {
+      "name": "f",
+      "type": "Forest"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Forest1"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Forest": [
+    "Forest1"
+   ],
+   "Storm": [
+    "Storm1",
+    "Storm2",
+    "Storm3"
+   ]
+  },
+  "child_binding": {
+   "f": "Forest1"
+  }
+ },
+ "r6-27": {
+  "child": {
+   "name": "Infection",
+   "args": [
+    "p"
+   ],
+   "vars": [
+    {
+     "name": "p",
+     "type": "Patient"
+    }
+   ],
+   "states": [
+    "true",
+    "false"
+   ]
+  },
+  "parents": [
+   {
+    "name": "WoundExposed",
+    "args": [
+     "w"
+    ],
+    "vars": [
+     {
+      "name": "w",
+      "type": "Wound"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Wound1"
+     ],
+     [
+      "Wound2"
+     ]
+    ]
+   },
+   {
+    "name": "LineInserted",
+    "args": [
+     "k"
+    ],
+    "vars": [
+     {
+      "name": "k",
+      "type": "Catheter"
+     }
+    ],
+    "states": [
+     "true",
+     "false"
+    ],
+    "instances": [
+     [
+      "Catheter1"
+     ],
+     [
+      "Catheter2"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Patient": [
+    "Patient1"
+   ],
+   "Wound": [
+    "Wound1",
+    "Wound2"
+   ],
+   "Catheter": [
+    "Catheter1",
+    "Catheter2"
+   ]
+  },
+  "child_binding": {
+   "p": "Patient1"
+  }
+ },
+ "r6-28": {
+  "child": {
+   "name": "DailyDemand",
+   "args": [
+    "s"
+   ],
+   "vars": [
+    {
+     "name": "s",
+     "type": "Store"
+    }
+   ],
+   "states": [
+    "Low",
+    "Normal",
+    "High",
+    "Peak"
+   ]
+  },
+  "parents": [],
+  "grounding": {
+   "Store": [
+    "Store1"
+   ]
+  },
+  "child_binding": {
+   "s": "Store1"
+  }
+ },
+ "r6-29": {
+  "child": {
+   "name": "Germination",
+   "args": [
+    "p"
+   ],
+   "vars": [
+    {
+     "name": "p",
+     "type": "Plot"
+    }
+   ],
+   "states": [
+    "Fail",
+    "Partial",
+    "Full"
+   ]
+  },
+  "parents": [
+   {
+    "name": "SoilMoisture",
+    "args": [
+     "p"
+    ],
+    "vars": [
+     {
+      "name": "p",
+      "type": "Plot"
+     }
+    ],
+    "states": [
+     "Dry",
+     "Moist",
+     "Wet"
+    ],
+    "instances": [
+     [
+      "Plot1"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Plot": [
+    "Plot1"
+   ]
+  },
+  "child_binding": {
+   "p": "Plot1"
+  }
+ },
+ "r6-30": {
+  "child": {
+   "name": "Escalate",
+   "args": [
+    "t"
+   ],
+   "vars": [
+    {
+     "name": "t",
+     "type": "Ticket"
+    }
+   ],
+   "states": [
+    "true",
+    "false"
+   ]
+  },
+  "parents": [
+   {
+    "name": "Priority",
+    "args": [
+     "t"
+    ],
+    "vars": [
+     {
+      "name": "t",
+      "type": "Ticket"
+     }
+    ],
+    "states": [
+     "Low",
+     "Medium",
+     "High",
+     "Urgent"
+    ],
+    "instances": [
+     [
+      "Ticket1"
+     ]
+    ]
+   }
+  ],
+  "grounding": {
+   "Ticket": [
+    "Ticket1"
+   ]
+  },
+  "child_binding": {
+   "t": "Ticket1"
+  }
+ }
+}
