@@ -1,7 +1,7 @@
 # Aprender uma MTheory a partir de dados, do começo ao fim, sem janela
 
 <!-- RASCUNHO da #2583 (E4, metade sem janela). Só entra depois da E1 (#2580), com cada comando executado de novo na main.
-     TODO(E1): trocar os passos 1 e 5 pelo comando único da E1 e pela sua execução de resposta conhecida; citar a saída dela. -->
+     TODO(E1): refazer em torno de `mebn-learning e2e --mtheory examples/mebn/VehicleIdentification/VehicleIdentification.ubf --population modules/unbbayes.learning.mebn/samples/vehicle-identification.population.json --seed 7 --out DIR` (a execução de resposta conhecida da E1); citar a saída dela; nunca fixar nomes de nós aprendidos (a #2700 os renomeia). -->
 
 *In English: [Learn an MTheory from data, end to end, without a window](../tutorials/mebn-learning-headless.md).*
 

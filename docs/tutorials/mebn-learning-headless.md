@@ -1,7 +1,7 @@
 # Learn an MTheory from data, end to end, without a window
 
 <!-- DRAFT for #2583 (E4, headless half). Merges only after E1 (#2580), with every command re-run on main.
-     TODO(E1): replace steps 1 and 5 with E1's one command and its known-answer run; quote that run's output. -->
+     TODO(E1): rebuild around `mebn-learning e2e --mtheory examples/mebn/VehicleIdentification/VehicleIdentification.ubf --population modules/unbbayes.learning.mebn/samples/vehicle-identification.population.json --seed 7 --out DIR` (E1's known-answer run); quote that run's output; never hard-code learned node names (#2700 renames them). -->
 
 This tutorial runs the whole MEBN learning cycle from a terminal: it makes data whose true model is known, learns an
 MTheory from the data, saves it as a file the MEBN editor opens, asks it a question, and compares what was learned
