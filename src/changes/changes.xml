@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="update" issue="2745">
+				Plug-in Gibbs Sampling 1.4.0: a block-Gibbs move (the default four chains, and MEBN Gibbs queries) is faster, with the same results for a given seed. A move multiplied every table of the block for each joint state of the block; it now orders the tables so the ones that hold the fastest-changing block member come last, keeps the product of the ones that did not change, and moves the table indexes only for the members that changed. When a product is zero in a table the faster members do not touch, every state left with the same slower members is zero too and is skipped. The tables are multiplied in another order, so a probability could in principle differ in its last bit; on the OR and Starship queries of the tests (nine seeded runs, every node) every marginal is the same to the last digit. On the MEBN Starship query the Gibbs examples test class takes 6.8 s instead of 8.3 s on a Mac. (2745)
+			</action>
 			<action dev="Rommel Carvalho" type="update" issue="2693">
 				Core: compiling a large network into a junction tree is faster, with the same junction tree. Matching each node to its smallest clique and separator (associateCliques), and dropping the cliques contained in another (cliques), compared every node or clique with every other; they now look only at the cliques and separators that hold the node, from an index, in the same order and with the same tests. The dynamic compilation of a network of 2,000 nodes in the MarkovEngine tests takes under a quarter of the time it did (86 s to 19 s on a Mac), and the whole MarkovEngineTest class 58 s instead of 152 s. A test runs the old and the new code on the bundled networks, influence diagrams and random networks and finds the same cliques, associations and links.
 			</action>

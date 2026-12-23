@@ -6,6 +6,7 @@ Needs core 4.38.64 or later (the first that draws SVG icons of plug-in menu item
 FEATURE LIST
 Number	Request ID	Summary
 1	1807		The Gibbs Sampling menu item has an SVG icon (a Markov chain) that follows the light and dark themes.
+2	2745		Block-Gibbs moves are faster (about 20% less time on the MEBN Starship query), with the same results for a given seed (the tables are multiplied in another order, so a probability could differ in its last bit; none did on the tested queries): a move reuses the product of the tables that did not change and skips the joint states that a zero makes impossible.
 
 BUG LIST
 Number	Request ID	Summary
