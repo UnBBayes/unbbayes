@@ -66,6 +66,8 @@ If anything fails, it prints a `[coverage-map]` warning and the tests run withou
 be built, the nightly's tests run as on any other day.
 
 On the core suite, without a display (a Mac, 2026-12-23), the same 2107 tests passed with and without the agent. Maven took 72 s with it and 57 s without.
+On GitHub's runners the same day, the test steps of the core and the seven module shards took 24 min with the agent and
+the nightly's slow tests, against 18 min in an ordinary full run without either.
 
 ## Try it
 
