@@ -4,6 +4,8 @@
     UMP-ST is an experimental plug-in: its classes may change. The supported plug-ins are in
     [Tutorials](index.md).
 
+*Em português: [Escrever os requisitos de um modelo com a API](../pt/umpst-api.md).*
+
 This is [Write the requirements of a model with UMP-ST](umpst.md) without the window: a Java program that
 writes the same goal, hypotheses and entities, saves them in a `.ump` file and opens the file again. Use it to
 create or check UMP-ST projects from your own programs, for example to list the requirements of many projects.

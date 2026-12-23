@@ -8,8 +8,8 @@ possível porém menos provável, útil para achar casos estranhos. O plug-in *J
 as duas ao UnBBayes. Leva uns dez minutos.
 
 *In English: [Find the most probable explanation](../tutorials/most-probable-explanation.md).
-Sem o editor, em código Java (em inglês):
-[Find the most probable explanation with the API](../tutorials/most-probable-explanation-api.md).*
+Sem o editor, em código Java:
+[Encontrar a explicação mais provável com a API](explicacao-mais-provavel-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md): esta página usa a mesma rede *Asia* e a mesma evidência, um
@@ -152,5 +152,5 @@ acontecer. Ela é mesmo muito improvável:
 
 ## Próximos passos
 
-- [Find the most probable explanation with the API](../tutorials/most-probable-explanation-api.md) (em inglês):
-  as mesmas perguntas em código Java.
+- [Encontrar a explicação mais provável com a API](explicacao-mais-provavel-api.md): as mesmas perguntas em
+  código Java.

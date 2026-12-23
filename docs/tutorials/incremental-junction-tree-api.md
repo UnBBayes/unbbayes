@@ -5,6 +5,8 @@ junction tree works today. The program compiles the *Pathfinder* network, edits 
 after each edit with the same algorithm: once it reuses the junction tree, once it compiles from scratch. Use it
 in programs that edit and recompile large networks.
 
+*Em português: [Escolher a árvore de junção incremental com a API](../pt/arvore-de-juncao-incremental-api.md).*
+
 <!-- api-tutorial: plugin=unbbayes.prs.bn.incrementalJT main=IncrementalCompile args=examples/bn/net/Pathfinder.net -->
 <!-- tools/plugin-check/run-api-tutorials.sh compiles the program below against the installed plug-in ZIP,
      runs it and compares its output with the Output block, on every build (#419, #443). -->

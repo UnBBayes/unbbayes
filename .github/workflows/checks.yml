@@ -28,6 +28,9 @@ on:
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
   push:
     branches: [main]
+  # The merge queue (#1508): GitHub builds main + the queued pull requests and runs the required checks on that
+  # tree before it merges. A required workflow must start on this event, or its check never reports in the queue.
+  merge_group:
   workflow_dispatch:
 
 # Read-only token: this workflow never writes to the repository.

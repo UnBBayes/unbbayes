@@ -75,6 +75,8 @@ of networks, and faster compiling of large MEBN ground networks.
 - Compiling a network with a clique above 2^20 cells can take seconds longer (up to 150 extra triangulations).
   Shipped networks are unaffected.
 - A URL typed into **File > Open from Gallery...** opens without the SHA-256 check, and the dialog says so.
+- With the sampling plug-ins installed (Gibbs Sampling, Logic Sampling, Likelihood Weighting Sampling), opening a network asks which module should handle it. Pick **Probabilistic Network** to open it in the editor with exact inference (junction tree), as the tutorials do ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
+- With the PR-OWL 2 RL plug-in installed, opening a `.ubf` file asks for the file format. Pick **UnBBayes File with PR-OWL 2.0** for PR-OWL 2 models ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
 - The Assistant is alpha.
 
 ## Version numbers

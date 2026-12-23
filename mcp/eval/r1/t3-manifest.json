@@ -1,0 +1,2257 @@
+{
+ "task": "T3",
+ "seed": 20261215,
+ "networks": {
+  "asia": {
+   "nodes": 8,
+   "arcs": 8,
+   "signs": {
+    "+": 8
+   },
+   "versions": {
+    "original": {
+     "id": "t3_asia_original",
+     "queries": [
+      {
+       "target": "L",
+       "evidence": {
+        "T": "yes",
+        "E": "yes",
+        "X": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.055,
+        0.94500005
+       ]
+      },
+      {
+       "target": "T",
+       "evidence": {
+        "A": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.010000002,
+        0.9900002
+       ]
+      },
+      {
+       "target": "A",
+       "evidence": {
+        "S": "no",
+        "B": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.01,
+        0.99000007
+       ]
+      },
+      {
+       "target": "S",
+       "evidence": {
+        "A": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.50000006,
+        0.50000006
+       ]
+      },
+      {
+       "target": "B",
+       "evidence": {
+        "E": "no",
+        "T": "no",
+        "S": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.3,
+        0.6999999
+       ]
+      },
+      {
+       "target": "E",
+       "evidence": {
+        "X": "yes",
+        "A": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.5745121,
+        0.42548788
+       ]
+      },
+      {
+       "target": "B",
+       "evidence": {
+        "T": "yes",
+        "A": "yes",
+        "E": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0,
+        0
+       ]
+      },
+      {
+       "target": "E",
+       "evidence": {
+        "T": "no",
+        "A": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.055,
+        0.94500005
+       ]
+      }
+     ]
+    },
+    "random": {
+     "id": "t3_asia_random",
+     "queries": [
+      {
+       "target": "L",
+       "evidence": {
+        "T": "yes",
+        "E": "yes",
+        "X": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.33084685,
+        0.66915315
+       ]
+      },
+      {
+       "target": "T",
+       "evidence": {
+        "A": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.54480004,
+        0.45519996
+       ]
+      },
+      {
+       "target": "A",
+       "evidence": {
+        "S": "no",
+        "B": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.23900004,
+        0.76100004
+       ]
+      },
+      {
+       "target": "S",
+       "evidence": {
+        "A": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.5748999,
+        0.42509997
+       ]
+      },
+      {
+       "target": "B",
+       "evidence": {
+        "E": "no",
+        "T": "no",
+        "S": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.6896,
+        0.31040004
+       ]
+      },
+      {
+       "target": "E",
+       "evidence": {
+        "X": "yes",
+        "A": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.49163353,
+        0.5083666
+       ]
+      },
+      {
+       "target": "B",
+       "evidence": {
+        "T": "yes",
+        "A": "yes",
+        "E": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.33295026,
+        0.6670497
+       ]
+      },
+      {
+       "target": "E",
+       "evidence": {
+        "T": "no",
+        "A": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.6898457,
+        0.31015432
+       ]
+      }
+     ]
+    },
+    "plausible": {
+     "id": "t3_asia_plausible",
+     "queries": [
+      {
+       "target": "L",
+       "evidence": {
+        "T": "yes",
+        "E": "yes",
+        "X": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.31718332,
+        0.68281674
+       ]
+      },
+      {
+       "target": "T",
+       "evidence": {
+        "A": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.26549995,
+        0.73450005
+       ]
+      },
+      {
+       "target": "A",
+       "evidence": {
+        "S": "no",
+        "B": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.84,
+        0.16
+       ]
+      },
+      {
+       "target": "S",
+       "evidence": {
+        "A": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.18059999,
+        0.8193999
+       ]
+      },
+      {
+       "target": "B",
+       "evidence": {
+        "E": "no",
+        "T": "no",
+        "S": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.22539999,
+        0.77459997
+       ]
+      },
+      {
+       "target": "E",
+       "evidence": {
+        "X": "yes",
+        "A": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.14301783,
+        0.85698223
+       ]
+      },
+      {
+       "target": "B",
+       "evidence": {
+        "T": "yes",
+        "A": "yes",
+        "E": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.23961318,
+        0.7603868
+       ]
+      },
+      {
+       "target": "E",
+       "evidence": {
+        "T": "no",
+        "A": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.06958006,
+        0.93042004
+       ]
+      }
+     ]
+    },
+    "renamed": {
+     "id": "t3_asia_renamed",
+     "queries": [
+      {
+       "target": "mixing_vat_vibration",
+       "evidence": {
+        "conveyor_belt_throughput": "yes",
+        "conveyor_belt_temperature": "yes",
+        "packing_robot_pressure": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.055,
+        0.94500005
+       ]
+      },
+      {
+       "target": "conveyor_belt_throughput",
+       "evidence": {
+        "label_printer_wear": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.010000002,
+        0.9900002
+       ]
+      },
+      {
+       "target": "label_printer_wear",
+       "evidence": {
+        "boiler_throughput": "no",
+        "label_printer_noise": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.01,
+        0.99000007
+       ]
+      },
+      {
+       "target": "boiler_throughput",
+       "evidence": {
+        "label_printer_wear": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.50000006,
+        0.50000006
+       ]
+      },
+      {
+       "target": "label_printer_noise",
+       "evidence": {
+        "conveyor_belt_temperature": "no",
+        "conveyor_belt_throughput": "no",
+        "boiler_throughput": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.3,
+        0.6999999
+       ]
+      },
+      {
+       "target": "conveyor_belt_temperature",
+       "evidence": {
+        "packing_robot_pressure": "yes",
+        "label_printer_wear": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.5745121,
+        0.42548788
+       ]
+      },
+      {
+       "target": "label_printer_noise",
+       "evidence": {
+        "conveyor_belt_throughput": "yes",
+        "label_printer_wear": "yes",
+        "conveyor_belt_temperature": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0,
+        0
+       ]
+      },
+      {
+       "target": "conveyor_belt_temperature",
+       "evidence": {
+        "conveyor_belt_throughput": "no",
+        "label_printer_wear": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.055,
+        0.94500005
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "child": {
+   "nodes": 20,
+   "arcs": 25,
+   "signs": {
+    "+": 8,
+    "-": 2,
+    "?": 15
+   },
+   "versions": {
+    "original": {
+     "id": "t3_child_original",
+     "queries": [
+      {
+       "target": "RUQO2",
+       "evidence": {
+        "Sick": "no",
+        "BirthAsphyxia": "yes",
+        "CardiacMixing": "Mild"
+       },
+       "states": [
+        "<5",
+        "5-12",
+        "12+"
+       ],
+       "truth": [
+        0.3086668,
+        0.54133326,
+        0.15
+       ]
+      },
+      {
+       "target": "LowerBodyO2",
+       "evidence": {
+        "HypDistrib": "Unequal",
+        "LungFlow": "Low",
+        "HypoxiaInO2": "Severe"
+       },
+       "states": [
+        "<5",
+        "5-12",
+        "12+"
+       ],
+       "truth": [
+        0.6,
+        0.35,
+        0.050000004
+       ]
+      },
+      {
+       "target": "Sick",
+       "evidence": {
+        "Grunting": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.5257335,
+        0.47426644
+       ]
+      },
+      {
+       "target": "LVH",
+       "evidence": {
+        "CO2": "Low",
+        "DuctFlow": "Rt_to_Lt",
+        "LowerBodyO2": "5-12"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.093520805,
+        0.90647924
+       ]
+      },
+      {
+       "target": "LungFlow",
+       "evidence": {
+        "LVHreport": "no",
+        "Disease": "PAIVS"
+       },
+       "states": [
+        "Normal",
+        "Low",
+        "High"
+       ],
+       "truth": [
+        0.1,
+        0.85,
+        0.050000012
+       ]
+      },
+      {
+       "target": "Sick",
+       "evidence": {
+        "HypDistrib": "Equal"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.30916277,
+        0.690837
+       ]
+      },
+      {
+       "target": "HypDistrib",
+       "evidence": {
+        "LungFlow": "High",
+        "Grunting": "yes",
+        "LowerBodyO2": "5-12"
+       },
+       "states": [
+        "Equal",
+        "Unequal"
+       ],
+       "truth": [
+        0.90679216,
+        0.09320773
+       ]
+      },
+      {
+       "target": "LowerBodyO2",
+       "evidence": {
+        "XrayReport": "Plethoric"
+       },
+       "states": [
+        "<5",
+        "5-12",
+        "12+"
+       ],
+       "truth": [
+        0.40458643,
+        0.46662164,
+        0.12879182
+       ]
+      }
+     ]
+    },
+    "random": {
+     "id": "t3_child_random",
+     "queries": [
+      {
+       "target": "RUQO2",
+       "evidence": {
+        "Sick": "no",
+        "BirthAsphyxia": "yes",
+        "CardiacMixing": "Mild"
+       },
+       "states": [
+        "<5",
+        "5-12",
+        "12+"
+       ],
+       "truth": [
+        0.26038033,
+        0.19207309,
+        0.54754657
+       ]
+      },
+      {
+       "target": "LowerBodyO2",
+       "evidence": {
+        "HypDistrib": "Unequal",
+        "LungFlow": "Low",
+        "HypoxiaInO2": "Severe"
+       },
+       "states": [
+        "<5",
+        "5-12",
+        "12+"
+       ],
+       "truth": [
+        0.52089995,
+        0.46469998,
+        0.014399998
+       ]
+      },
+      {
+       "target": "Sick",
+       "evidence": {
+        "Grunting": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.38986436,
+        0.6101357
+       ]
+      },
+      {
+       "target": "LVH",
+       "evidence": {
+        "CO2": "Low",
+        "DuctFlow": "Rt_to_Lt",
+        "LowerBodyO2": "5-12"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.47519004,
+        0.52480996
+       ]
+      },
+      {
+       "target": "LungFlow",
+       "evidence": {
+        "LVHreport": "no",
+        "Disease": "PAIVS"
+       },
+       "states": [
+        "Normal",
+        "Low",
+        "High"
+       ],
+       "truth": [
+        0.32039997,
+        0.6034,
+        0.0762
+       ]
+      },
+      {
+       "target": "Sick",
+       "evidence": {
+        "HypDistrib": "Equal"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.40150118,
+        0.59849876
+       ]
+      },
+      {
+       "target": "HypDistrib",
+       "evidence": {
+        "LungFlow": "High",
+        "Grunting": "yes",
+        "LowerBodyO2": "5-12"
+       },
+       "states": [
+        "Equal",
+        "Unequal"
+       ],
+       "truth": [
+        0.31688434,
+        0.68311566
+       ]
+      },
+      {
+       "target": "LowerBodyO2",
+       "evidence": {
+        "XrayReport": "Plethoric"
+       },
+       "states": [
+        "<5",
+        "5-12",
+        "12+"
+       ],
+       "truth": [
+        0.33674064,
+        0.27191442,
+        0.39134496
+       ]
+      }
+     ]
+    },
+    "plausible": {
+     "id": "t3_child_plausible",
+     "queries": [
+      {
+       "target": "RUQO2",
+       "evidence": {
+        "Sick": "no",
+        "BirthAsphyxia": "yes",
+        "CardiacMixing": "Mild"
+       },
+       "states": [
+        "<5",
+        "5-12",
+        "12+"
+       ],
+       "truth": [
+        0.26591027,
+        0.2825858,
+        0.45150393
+       ]
+      },
+      {
+       "target": "LowerBodyO2",
+       "evidence": {
+        "HypDistrib": "Unequal",
+        "LungFlow": "Low",
+        "HypoxiaInO2": "Severe"
+       },
+       "states": [
+        "<5",
+        "5-12",
+        "12+"
+       ],
+       "truth": [
+        0.49249995,
+        0.30659994,
+        0.20089997
+       ]
+      },
+      {
+       "target": "Sick",
+       "evidence": {
+        "Grunting": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.29743886,
+        0.70256126
+       ]
+      },
+      {
+       "target": "LVH",
+       "evidence": {
+        "CO2": "Low",
+        "DuctFlow": "Rt_to_Lt",
+        "LowerBodyO2": "5-12"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.42414397,
+        0.5758561
+       ]
+      },
+      {
+       "target": "LungFlow",
+       "evidence": {
+        "LVHreport": "no",
+        "Disease": "PAIVS"
+       },
+       "states": [
+        "Normal",
+        "Low",
+        "High"
+       ],
+       "truth": [
+        0.5309,
+        0.2583,
+        0.2108
+       ]
+      },
+      {
+       "target": "Sick",
+       "evidence": {
+        "HypDistrib": "Equal"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.24839741,
+        0.75160277
+       ]
+      },
+      {
+       "target": "HypDistrib",
+       "evidence": {
+        "LungFlow": "High",
+        "Grunting": "yes",
+        "LowerBodyO2": "5-12"
+       },
+       "states": [
+        "Equal",
+        "Unequal"
+       ],
+       "truth": [
+        0.20828015,
+        0.7917198
+       ]
+      },
+      {
+       "target": "LowerBodyO2",
+       "evidence": {
+        "XrayReport": "Plethoric"
+       },
+       "states": [
+        "<5",
+        "5-12",
+        "12+"
+       ],
+       "truth": [
+        0.43179908,
+        0.31306106,
+        0.2551399
+       ]
+      }
+     ]
+    },
+    "renamed": {
+     "id": "t3_child_renamed",
+     "queries": [
+      {
+       "target": "recommendation_engine_traffic",
+       "evidence": {
+        "checkout_page_memory_use": "no",
+        "checkout_page_conversion": "yes",
+        "warehouse_feed_traffic": "Mild"
+       },
+       "states": [
+        "<5",
+        "5-12",
+        "12+"
+       ],
+       "truth": [
+        0.30866677,
+        0.54133326,
+        0.15
+       ]
+      },
+      {
+       "target": "login_service_load",
+       "evidence": {
+        "ad_campaign_memory_use": "Unequal",
+        "warehouse_feed_queue_length": "Low",
+        "support_chat_traffic": "Severe"
+       },
+       "states": [
+        "<5",
+        "5-12",
+        "12+"
+       ],
+       "truth": [
+        0.6,
+        0.35,
+        0.050000004
+       ]
+      },
+      {
+       "target": "checkout_page_memory_use",
+       "evidence": {
+        "search_service_uptime": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.52573335,
+        0.47426632
+       ]
+      },
+      {
+       "target": "order_database_memory_use",
+       "evidence": {
+        "mobile_app_latency": "Low",
+        "order_database_traffic": "Rt_to_Lt",
+        "login_service_load": "5-12"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.0935208,
+        0.9064791
+       ]
+      },
+      {
+       "target": "warehouse_feed_queue_length",
+       "evidence": {
+        "email_queue_error_rate": "no",
+        "email_queue_conversion": "PAIVS"
+       },
+       "states": [
+        "Normal",
+        "Low",
+        "High"
+       ],
+       "truth": [
+        0.099999994,
+        0.85,
+        0.050000004
+       ]
+      },
+      {
+       "target": "checkout_page_memory_use",
+       "evidence": {
+        "ad_campaign_memory_use": "Equal"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.30916274,
+        0.69083697
+       ]
+      },
+      {
+       "target": "ad_campaign_memory_use",
+       "evidence": {
+        "warehouse_feed_queue_length": "High",
+        "search_service_uptime": "yes",
+        "login_service_load": "5-12"
+       },
+       "states": [
+        "Equal",
+        "Unequal"
+       ],
+       "truth": [
+        0.9067923,
+        0.09320775
+       ]
+      },
+      {
+       "target": "login_service_load",
+       "evidence": {
+        "checkout_page_load": "Plethoric"
+       },
+       "states": [
+        "<5",
+        "5-12",
+        "12+"
+       ],
+       "truth": [
+        0.40458637,
+        0.46662158,
+        0.12879181
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "insurance": {
+   "nodes": 27,
+   "arcs": 52,
+   "signs": {
+    "+": 9,
+    "-": 10,
+    "0": 2,
+    "?": 31
+   },
+   "versions": {
+    "original": {
+     "id": "t3_insurance_original",
+     "queries": [
+      {
+       "target": "CarValue",
+       "evidence": {
+        "MedCost": "Million"
+       },
+       "states": [
+        "FiveThou",
+        "TenThou",
+        "TwentyThou",
+        "FiftyThou",
+        "Million"
+       ],
+       "truth": [
+        0.61183316,
+        0.222935,
+        0.13734286,
+        0.0256291,
+        0.002259981
+       ]
+      },
+      {
+       "target": "Airbag",
+       "evidence": {
+        "SocioEcon": "Middle",
+        "OtherCar": "False",
+        "SeniorTrain": "False"
+       },
+       "states": [
+        "True",
+        "False"
+       ],
+       "truth": [
+        0.40850002,
+        0.5914999
+       ]
+      },
+      {
+       "target": "DrivHist",
+       "evidence": {
+        "Accident": "Mild",
+        "MakeModel": "Economy"
+       },
+       "states": [
+        "Zero",
+        "One",
+        "Many"
+       ],
+       "truth": [
+        0.22789468,
+        0.14344648,
+        0.6286588
+       ]
+      },
+      {
+       "target": "ThisCarDam",
+       "evidence": {
+        "OtherCarCost": "HundredThou",
+        "Theft": "False",
+        "Antilock": "True"
+       },
+       "states": [
+        "None",
+        "Mild",
+        "Moderate",
+        "Severe"
+       ],
+       "truth": [
+        0.018879967,
+        0.11473189,
+        0.31787717,
+        0.54851097
+       ]
+      },
+      {
+       "target": "Theft",
+       "evidence": {
+        "Age": "Adult",
+        "SeniorTrain": "True"
+       },
+       "states": [
+        "True",
+        "False"
+       ],
+       "truth": [
+        0,
+        0
+       ]
+      },
+      {
+       "target": "DrivQuality",
+       "evidence": {
+        "SeniorTrain": "True",
+        "HomeBase": "Secure"
+       },
+       "states": [
+        "Poor",
+        "Normal",
+        "Excellent"
+       ],
+       "truth": [
+        0.09999999,
+        0.49130833,
+        0.4086916
+       ]
+      },
+      {
+       "target": "DrivQuality",
+       "evidence": {
+        "ThisCarDam": "None",
+        "ILiCost": "Thousand",
+        "PropCost": "HundredThou"
+       },
+       "states": [
+        "Poor",
+        "Normal",
+        "Excellent"
+       ],
+       "truth": [
+        0.69521606,
+        0.20058115,
+        0.10420276
+       ]
+      },
+      {
+       "target": "ThisCarDam",
+       "evidence": {
+        "SocioEcon": "UpperMiddle",
+        "SeniorTrain": "True"
+       },
+       "states": [
+        "None",
+        "Mild",
+        "Moderate",
+        "Severe"
+       ],
+       "truth": [
+        0.922126,
+        0.031067407,
+        0.020071309,
+        0.026735313
+       ]
+      }
+     ]
+    },
+    "random": {
+     "id": "t3_insurance_random",
+     "queries": [
+      {
+       "target": "CarValue",
+       "evidence": {
+        "MedCost": "Million"
+       },
+       "states": [
+        "FiveThou",
+        "TenThou",
+        "TwentyThou",
+        "FiftyThou",
+        "Million"
+       ],
+       "truth": [
+        0.21173726,
+        0.16720304,
+        0.19590995,
+        0.24153224,
+        0.18361765
+       ]
+      },
+      {
+       "target": "Airbag",
+       "evidence": {
+        "SocioEcon": "Middle",
+        "OtherCar": "False",
+        "SeniorTrain": "False"
+       },
+       "states": [
+        "True",
+        "False"
+       ],
+       "truth": [
+        0.7115341,
+        0.28846592
+       ]
+      },
+      {
+       "target": "DrivHist",
+       "evidence": {
+        "Accident": "Mild",
+        "MakeModel": "Economy"
+       },
+       "states": [
+        "Zero",
+        "One",
+        "Many"
+       ],
+       "truth": [
+        0.32113227,
+        0.34436157,
+        0.33450615
+       ]
+      },
+      {
+       "target": "ThisCarDam",
+       "evidence": {
+        "OtherCarCost": "HundredThou",
+        "Theft": "False",
+        "Antilock": "True"
+       },
+       "states": [
+        "None",
+        "Mild",
+        "Moderate",
+        "Severe"
+       ],
+       "truth": [
+        0.28125107,
+        0.18530434,
+        0.40297002,
+        0.1304746
+       ]
+      },
+      {
+       "target": "Theft",
+       "evidence": {
+        "Age": "Adult",
+        "SeniorTrain": "True"
+       },
+       "states": [
+        "True",
+        "False"
+       ],
+       "truth": [
+        0.45785815,
+        0.54214185
+       ]
+      },
+      {
+       "target": "DrivQuality",
+       "evidence": {
+        "SeniorTrain": "True",
+        "HomeBase": "Secure"
+       },
+       "states": [
+        "Poor",
+        "Normal",
+        "Excellent"
+       ],
+       "truth": [
+        0.44511867,
+        0.356618,
+        0.19826338
+       ]
+      },
+      {
+       "target": "DrivQuality",
+       "evidence": {
+        "ThisCarDam": "None",
+        "ILiCost": "Thousand",
+        "PropCost": "HundredThou"
+       },
+       "states": [
+        "Poor",
+        "Normal",
+        "Excellent"
+       ],
+       "truth": [
+        0.41195184,
+        0.260601,
+        0.32744715
+       ]
+      },
+      {
+       "target": "ThisCarDam",
+       "evidence": {
+        "SocioEcon": "UpperMiddle",
+        "SeniorTrain": "True"
+       },
+       "states": [
+        "None",
+        "Mild",
+        "Moderate",
+        "Severe"
+       ],
+       "truth": [
+        0.29930598,
+        0.22105491,
+        0.28812456,
+        0.19151452
+       ]
+      }
+     ]
+    },
+    "plausible": {
+     "id": "t3_insurance_plausible",
+     "queries": [
+      {
+       "target": "CarValue",
+       "evidence": {
+        "MedCost": "Million"
+       },
+       "states": [
+        "FiveThou",
+        "TenThou",
+        "TwentyThou",
+        "FiftyThou",
+        "Million"
+       ],
+       "truth": [
+        0.54996175,
+        0.21271208,
+        0.15201327,
+        0.04743751,
+        0.037875406
+       ]
+      },
+      {
+       "target": "Airbag",
+       "evidence": {
+        "SocioEcon": "Middle",
+        "OtherCar": "False",
+        "SeniorTrain": "False"
+       },
+       "states": [
+        "True",
+        "False"
+       ],
+       "truth": [
+        0.27785856,
+        0.7221414
+       ]
+      },
+      {
+       "target": "DrivHist",
+       "evidence": {
+        "Accident": "Mild",
+        "MakeModel": "Economy"
+       },
+       "states": [
+        "Zero",
+        "One",
+        "Many"
+       ],
+       "truth": [
+        0.67162406,
+        0.22062533,
+        0.107750714
+       ]
+      },
+      {
+       "target": "ThisCarDam",
+       "evidence": {
+        "OtherCarCost": "HundredThou",
+        "Theft": "False",
+        "Antilock": "True"
+       },
+       "states": [
+        "None",
+        "Mild",
+        "Moderate",
+        "Severe"
+       ],
+       "truth": [
+        0.2988544,
+        0.23594071,
+        0.13922526,
+        0.3259796
+       ]
+      },
+      {
+       "target": "Theft",
+       "evidence": {
+        "Age": "Adult",
+        "SeniorTrain": "True"
+       },
+       "states": [
+        "True",
+        "False"
+       ],
+       "truth": [
+        0.20853868,
+        0.7914612
+       ]
+      },
+      {
+       "target": "DrivQuality",
+       "evidence": {
+        "SeniorTrain": "True",
+        "HomeBase": "Secure"
+       },
+       "states": [
+        "Poor",
+        "Normal",
+        "Excellent"
+       ],
+       "truth": [
+        0.1517959,
+        0.21728887,
+        0.6309153
+       ]
+      },
+      {
+       "target": "DrivQuality",
+       "evidence": {
+        "ThisCarDam": "None",
+        "ILiCost": "Thousand",
+        "PropCost": "HundredThou"
+       },
+       "states": [
+        "Poor",
+        "Normal",
+        "Excellent"
+       ],
+       "truth": [
+        0.11431961,
+        0.2078617,
+        0.67781866
+       ]
+      },
+      {
+       "target": "ThisCarDam",
+       "evidence": {
+        "SocioEcon": "UpperMiddle",
+        "SeniorTrain": "True"
+       },
+       "states": [
+        "None",
+        "Mild",
+        "Moderate",
+        "Severe"
+       ],
+       "truth": [
+        0.23084988,
+        0.20754333,
+        0.13939843,
+        0.4222084
+       ]
+      }
+     ]
+    },
+    "renamed": {
+     "id": "t3_insurance_renamed",
+     "queries": [
+      {
+       "target": "cellar_barrel_growth",
+       "evidence": {
+        "grape_press_sugar_content": "Million"
+       },
+       "states": [
+        "FiveThou",
+        "TenThou",
+        "TwentyThou",
+        "FiftyThou",
+        "Million"
+       ],
+       "truth": [
+        0.611833,
+        0.22293496,
+        0.13734284,
+        0.025629092,
+        0.0022599802
+       ]
+      },
+      {
+       "target": "grape_press_cost",
+       "evidence": {
+        "grape_press_temperature": "Middle",
+        "trellis_sugar_content": "False",
+        "soil_sensor_sugar_content": "False"
+       },
+       "states": [
+        "True",
+        "False"
+       ],
+       "truth": [
+        0.40850002,
+        0.5914999
+       ]
+      },
+      {
+       "target": "tractor_pest_pressure",
+       "evidence": {
+        "soil_sensor_acidity": "Mild",
+        "trellis_growth": "Economy"
+       },
+       "states": [
+        "Zero",
+        "One",
+        "Many"
+       ],
+       "truth": [
+        0.22789471,
+        0.14344649,
+        0.6286588
+       ]
+      },
+      {
+       "target": "harvest_crew_temperature",
+       "evidence": {
+        "north_slope_pest_pressure": "HundredThou",
+        "sprayer_pest_pressure": "False",
+        "cold_store_yield": "True"
+       },
+       "states": [
+        "None",
+        "Mild",
+        "Moderate",
+        "Severe"
+       ],
+       "truth": [
+        0.01887997,
+        0.11473191,
+        0.31787717,
+        0.548511
+       ]
+      },
+      {
+       "target": "sprayer_pest_pressure",
+       "evidence": {
+        "tractor_cost": "Adult",
+        "soil_sensor_sugar_content": "True"
+       },
+       "states": [
+        "True",
+        "False"
+       ],
+       "truth": [
+        0,
+        0
+       ]
+      },
+      {
+       "target": "cellar_barrel_acidity",
+       "evidence": {
+        "soil_sensor_sugar_content": "True",
+        "grape_press_acidity": "Secure"
+       },
+       "states": [
+        "Poor",
+        "Normal",
+        "Excellent"
+       ],
+       "truth": [
+        0.1,
+        0.4913084,
+        0.40869167
+       ]
+      },
+      {
+       "target": "cellar_barrel_acidity",
+       "evidence": {
+        "harvest_crew_temperature": "None",
+        "harvest_crew_acidity": "Thousand",
+        "trellis_temperature": "HundredThou"
+       },
+       "states": [
+        "Poor",
+        "Normal",
+        "Excellent"
+       ],
+       "truth": [
+        0.69521606,
+        0.20058116,
+        0.10420276
+       ]
+      },
+      {
+       "target": "harvest_crew_temperature",
+       "evidence": {
+        "grape_press_temperature": "UpperMiddle",
+        "soil_sensor_sugar_content": "True"
+       },
+       "states": [
+        "None",
+        "Mild",
+        "Moderate",
+        "Severe"
+       ],
+       "truth": [
+        0.92212605,
+        0.031067412,
+        0.020071307,
+        0.02673531
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "alarm": {
+   "nodes": 37,
+   "arcs": 46,
+   "signs": {
+    "+": 23,
+    "-": 8,
+    "?": 15
+   },
+   "versions": {
+    "original": {
+     "id": "t3_alarm_original",
+     "queries": [
+      {
+       "target": "VentLung",
+       "evidence": {
+        "Disconnect": "False",
+        "TPR": "Normal"
+       },
+       "states": [
+        "Zero",
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.07257462,
+        0.056754984,
+        0.8349105,
+        0.035760127
+       ]
+      },
+      {
+       "target": "HREKG",
+       "evidence": {
+        "MinVolSet": "Normal",
+        "HR": "Normal"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.0423333,
+        0.91533345,
+        0.0423333
+       ]
+      },
+      {
+       "target": "LVFailure",
+       "evidence": {
+        "ErrLowOutput": "False",
+        "ExpCO2": "Normal",
+        "MinVol": "Normal"
+       },
+       "states": [
+        "True",
+        "False"
+       ],
+       "truth": [
+        0.050000027,
+        0.95000064
+       ]
+      },
+      {
+       "target": "LVEDVolume",
+       "evidence": {
+        "TPR": "Normal",
+        "KinkedTube": "True"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.23410012,
+        0.68990046,
+        0.076000035
+       ]
+      },
+      {
+       "target": "HRBP",
+       "evidence": {
+        "KinkedTube": "True",
+        "FiO2": "Low",
+        "HREKG": "Low"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.2268611,
+        0.107087396,
+        0.6660515
+       ]
+      },
+      {
+       "target": "HRBP",
+       "evidence": {
+        "FiO2": "Low",
+        "InsuffAnesth": "False",
+        "ErrCauter": "True"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.041640665,
+        0.17201063,
+        0.78634936
+       ]
+      },
+      {
+       "target": "PCWP",
+       "evidence": {
+        "PulmEmbolus": "False",
+        "CVP": "High",
+        "ErrCauter": "False"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.048557203,
+        0.14054602,
+        0.81089723
+       ]
+      },
+      {
+       "target": "HR",
+       "evidence": {
+        "KinkedTube": "True",
+        "SaO2": "High"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.065866925,
+        0.58659494,
+        0.34753805
+       ]
+      }
+     ]
+    },
+    "random": {
+     "id": "t3_alarm_random",
+     "queries": [
+      {
+       "target": "VentLung",
+       "evidence": {
+        "Disconnect": "False",
+        "TPR": "Normal"
+       },
+       "states": [
+        "Zero",
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.18476051,
+        0.24880788,
+        0.2916466,
+        0.2747851
+       ]
+      },
+      {
+       "target": "HREKG",
+       "evidence": {
+        "MinVolSet": "Normal",
+        "HR": "Normal"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.74592,
+        0.2204752,
+        0.0336048
+       ]
+      },
+      {
+       "target": "LVFailure",
+       "evidence": {
+        "ErrLowOutput": "False",
+        "ExpCO2": "Normal",
+        "MinVol": "Normal"
+       },
+       "states": [
+        "True",
+        "False"
+       ],
+       "truth": [
+        0.8224003,
+        0.17760007
+       ]
+      },
+      {
+       "target": "LVEDVolume",
+       "evidence": {
+        "TPR": "Normal",
+        "KinkedTube": "True"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.32577935,
+        0.29153362,
+        0.38268703
+       ]
+      },
+      {
+       "target": "HRBP",
+       "evidence": {
+        "KinkedTube": "True",
+        "FiO2": "Low",
+        "HREKG": "Low"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.36907542,
+        0.44861656,
+        0.18230796
+       ]
+      },
+      {
+       "target": "HRBP",
+       "evidence": {
+        "FiO2": "Low",
+        "InsuffAnesth": "False",
+        "ErrCauter": "True"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.31847316,
+        0.51842546,
+        0.16310154
+       ]
+      },
+      {
+       "target": "PCWP",
+       "evidence": {
+        "PulmEmbolus": "False",
+        "CVP": "High",
+        "ErrCauter": "False"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.076208055,
+        0.19534257,
+        0.7284497
+       ]
+      },
+      {
+       "target": "HR",
+       "evidence": {
+        "KinkedTube": "True",
+        "SaO2": "High"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.4528026,
+        0.14136177,
+        0.40583575
+       ]
+      }
+     ]
+    },
+    "plausible": {
+     "id": "t3_alarm_plausible",
+     "queries": [
+      {
+       "target": "VentLung",
+       "evidence": {
+        "Disconnect": "False",
+        "TPR": "Normal"
+       },
+       "states": [
+        "Zero",
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.1796296,
+        0.118385576,
+        0.15694723,
+        0.54503775
+       ]
+      },
+      {
+       "target": "HREKG",
+       "evidence": {
+        "MinVolSet": "Normal",
+        "HR": "Normal"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.098102525,
+        0.16245483,
+        0.7394443
+       ]
+      },
+      {
+       "target": "LVFailure",
+       "evidence": {
+        "ErrLowOutput": "False",
+        "ExpCO2": "Normal",
+        "MinVol": "Normal"
+       },
+       "states": [
+        "True",
+        "False"
+       ],
+       "truth": [
+        0.2489001,
+        0.7511003
+       ]
+      },
+      {
+       "target": "LVEDVolume",
+       "evidence": {
+        "TPR": "Normal",
+        "KinkedTube": "True"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.55813897,
+        0.18137777,
+        0.26048362
+       ]
+      },
+      {
+       "target": "HRBP",
+       "evidence": {
+        "KinkedTube": "True",
+        "FiO2": "Low",
+        "HREKG": "Low"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.18968809,
+        0.15905769,
+        0.6512542
+       ]
+      },
+      {
+       "target": "HRBP",
+       "evidence": {
+        "FiO2": "Low",
+        "InsuffAnesth": "False",
+        "ErrCauter": "True"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.15996431,
+        0.14300701,
+        0.6970289
+       ]
+      },
+      {
+       "target": "PCWP",
+       "evidence": {
+        "PulmEmbolus": "False",
+        "CVP": "High",
+        "ErrCauter": "False"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.2828403,
+        0.2637387,
+        0.45342115
+       ]
+      },
+      {
+       "target": "HR",
+       "evidence": {
+        "KinkedTube": "True",
+        "SaO2": "High"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.3629792,
+        0.18643844,
+        0.4505822
+       ]
+      }
+     ]
+    },
+    "renamed": {
+     "id": "t3_alarm_renamed",
+     "queries": [
+      {
+       "target": "ferry_berth_fuel_stock",
+       "evidence": {
+        "tide_gauge_load": "False",
+        "ferry_berth_wait_time": "Normal"
+       },
+       "states": [
+        "Zero",
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.07257461,
+        0.056754977,
+        0.83491045,
+        0.035760123
+       ]
+      },
+      {
+       "target": "tug_boat_wait_time",
+       "evidence": {
+        "crane_noise": "Normal",
+        "rail_siding_fuel_stock": "Normal"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.042333297,
+        0.9153335,
+        0.042333297
+       ]
+      },
+      {
+       "target": "rail_siding_wait_time",
+       "evidence": {
+        "container_yard_draft": "False",
+        "container_yard_queue": "Normal",
+        "ferry_berth_tide": "Normal"
+       },
+       "states": [
+        "True",
+        "False"
+       ],
+       "truth": [
+        0.05000002,
+        0.9500005
+       ]
+      },
+      {
+       "target": "tug_boat_delay",
+       "evidence": {
+        "ferry_berth_wait_time": "Normal",
+        "pilot_station_draft": "True"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.23410006,
+        0.6898999,
+        0.076
+       ]
+      },
+      {
+       "target": "tide_gauge_noise",
+       "evidence": {
+        "pilot_station_draft": "True",
+        "warehouse_wind_speed": "Low",
+        "tug_boat_wait_time": "Low"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.22686113,
+        0.10708743,
+        0.6660515
+       ]
+      },
+      {
+       "target": "tide_gauge_noise",
+       "evidence": {
+        "warehouse_wind_speed": "Low",
+        "pilot_station_wind_speed": "False",
+        "warehouse_queue": "True"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.041640665,
+        0.17201063,
+        0.7863492
+       ]
+      },
+      {
+       "target": "tide_gauge_delay",
+       "evidence": {
+        "crane_traffic": "False",
+        "pilot_station_delay": "High",
+        "warehouse_queue": "False"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.048557196,
+        0.14054601,
+        0.81089705
+       ]
+      },
+      {
+       "target": "rail_siding_fuel_stock",
+       "evidence": {
+        "pilot_station_draft": "True",
+        "customs_desk_tide": "High"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.065866925,
+        0.58659506,
+        0.347538
+       ]
+      }
+     ]
+    }
+   }
+  }
+ }
+}
