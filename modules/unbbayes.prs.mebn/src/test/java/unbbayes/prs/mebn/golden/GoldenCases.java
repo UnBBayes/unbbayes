@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.golden;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
@@ -309,21 +310,23 @@ final class GoldenCases {
 
 	/**
 	 * @return one stored table: {@code key} (its variables, the node first, joined by {@code " | "}), {@code variables},
-	 *         {@code cells}, {@code sha256} ({@link #sha256(JSONArray, JSONArray)}) and, for a table of at most
+	 *         {@code cells}, {@code sha256} ({@link #sha256(List, float[])}) and, for a table of at most
 	 *         {@link #TABLE_VALUES_MAX} cells, {@code values} (the first variable varies fastest)
 	 */
 	static JSONObject tableEntry(HeadlessMebn.NodeTable t) {
-		JSONArray variables = new JSONArray(t.getVariables());
-		JSONArray values = new JSONArray();
-		for (double v : t.getValues()) {
-			values.put(v);
-		}
+		// hash the float cells directly and write decimals only for a table that keeps its values: the golden run reads
+		// every table of every SSBN, up to 400,000 cells each, and must not make the per-PR build slower
+		float[] cells = t.getCells();
 		JSONObject entry = new JSONObject();
 		entry.put("key", String.join(" | ", t.getVariables()));
-		entry.put("variables", variables);
-		entry.put("cells", values.length());
-		entry.put("sha256", sha256(variables, values));
-		if (values.length() <= TABLE_VALUES_MAX) {
+		entry.put("variables", new JSONArray(t.getVariables()));
+		entry.put("cells", cells.length);
+		entry.put("sha256", sha256(t.getVariables(), cells));
+		if (cells.length <= TABLE_VALUES_MAX) {
+			JSONArray values = new JSONArray();
+			for (double v : t.getValues()) {
+				values.put(v);
+			}
 			entry.put("values", values);
 		}
 		return entry;
@@ -339,19 +342,37 @@ final class GoldenCases {
 	}
 
 	/**
-	 * @return SHA-256 (hex) of a table: each variable name on its own line, then each value's {@link Double#toString} on its
-	 *         own line, in UTF-8. It is computed again from a stored table, so a hand edit of a stored value is caught.
+	 * @return SHA-256 (hex) of a stored table, from its stored decimal values: each value read back as the float it was
+	 *         written from ({@link #sha256(List, float[])}). A hand edit of a stored value is caught this way.
 	 */
 	static String sha256(JSONArray variables, JSONArray values) {
-		StringBuilder text = new StringBuilder();
+		List<String> names = new ArrayList<String>();
 		for (int i = 0; i < variables.length(); i++) {
-			text.append(variables.getString(i)).append('\n');
+			names.add(variables.getString(i));
 		}
-		for (int i = 0; i < values.length(); i++) {
-			text.append(Double.toString(values.getDouble(i))).append('\n');
+		float[] cells = new float[values.length()];
+		for (int i = 0; i < cells.length; i++) {
+			// a float's shortest decimal form reads back as the same float
+			cells[i] = (float) values.getDouble(i);
 		}
+		return sha256(names, cells);
+	}
+
+	/**
+	 * @return SHA-256 (hex) of a table: each variable name followed by a newline, in UTF-8, then each cell's 4 bytes of IEEE
+	 *         754 float bits, big-endian. Hashing the bits keeps the per-PR build fast and is exact.
+	 */
+	static String sha256(List<String> variables, float[] cells) {
 		try {
-			byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.toString().getBytes(StandardCharsets.UTF_8));
+			MessageDigest md = MessageDigest.getInstance("SHA-256");
+			for (String v : variables) {
+				md.update((v + "\n").getBytes(StandardCharsets.UTF_8));
+			}
+			ByteBuffer bits = ByteBuffer.allocate(4 * cells.length);	// big-endian by default
+			for (float c : cells) {
+				bits.putFloat(c);
+			}
+			byte[] digest = md.digest(bits.array());
 			StringBuilder hex = new StringBuilder();
 			for (byte b : digest) {
 				hex.append(String.format(Locale.ROOT, "%02x", b & 0xff));

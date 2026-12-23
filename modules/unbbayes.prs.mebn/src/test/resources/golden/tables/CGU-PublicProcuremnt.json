@@ -1,7 +1,7 @@
 {
  "id": "CGU-PublicProcuremnt",
  "tables": [
-  {"variables":["HasContract__ITEnterprise_Procurement1_IRS_Contract1"],"cells":2,"sha256":"03aae1ae96d81aec15168bf03adaf4accdbaaeef02662714196a0a448cfc1bfd","values":[0.5,0.5],"key":"HasContract__ITEnterprise_Procurement1_IRS_Contract1"},
-  {"variables":["HasContract__ITEnterprise_Procurement1_IRS_Contract2"],"cells":2,"sha256":"7a8a9b778d6835d6b61d1ae50e68098ceed73c15be52cd95ee68d8023ee1d4be","values":[0.5,0.5],"key":"HasContract__ITEnterprise_Procurement1_IRS_Contract2"}
+  {"variables":["HasContract__ITEnterprise_Procurement1_IRS_Contract1"],"cells":2,"sha256":"63de2dd6474477c4940b60926156a9adc99d63383139fb282aafc12e0df5cd1c","values":[0.5,0.5],"key":"HasContract__ITEnterprise_Procurement1_IRS_Contract1"},
+  {"variables":["HasContract__ITEnterprise_Procurement1_IRS_Contract2"],"cells":2,"sha256":"60b123ebb2c800143c4777ac2c3bf093e32aea7b67a7335920c0ba4e7716f184","values":[0.5,0.5],"key":"HasContract__ITEnterprise_Procurement1_IRS_Contract2"}
  ]
 }

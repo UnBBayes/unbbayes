@@ -242,12 +242,12 @@ public final class HeadlessMebn {
 	public static final class NodeTable {
 		private final String node;
 		private final List<String> variables;
-		private final double[] values;
+		private final float[] cells;
 
-		NodeTable(String node, List<String> variables, double[] values) {
+		NodeTable(String node, List<String> variables, float[] cells) {
 			this.node = node;
 			this.variables = Collections.unmodifiableList(variables);
-			this.values = values;
+			this.cells = cells;
 		}
 
 		/** @return the SSBN node's name, such as {@code DangerToSelf__ST0_T0} */
@@ -265,7 +265,16 @@ public final class HeadlessMebn {
 
 		/** @return the table's cells (float32 values written in their shortest decimal form, as the answers are) */
 		public double[] getValues() {
-			return values.clone();
+			double[] values = new double[cells.length];
+			for (int i = 0; i < values.length; i++) {
+				values[i] = Double.parseDouble(Float.toString(cells[i]));
+			}
+			return values;
+		}
+
+		/** @return the table's cells as the network keeps them, in float32, without the decimal round trip of {@link #getValues()} */
+		public float[] getCells() {
+			return cells.clone();
 		}
 	}
 
@@ -1028,12 +1037,13 @@ public final class HeadlessMebn {
 			for (int i = 0; i < cpt.getVariablesSize(); i++) {
 				variables.add(cpt.getVariableAt(i).getName());
 			}
-			double[] values = new double[cpt.tableSize()];
-			for (int i = 0; i < values.length; i++) {
-				// the table keeps floats: go through the float's own decimal form, as the answers do
-				values[i] = Double.parseDouble(Float.toString(cpt.getValue(i)));
+			// the float cells as they are: the decimal form is made only when asked (getValues), since a table can have 400,000
+			// cells and the golden run reads every table of every SSBN (#2012)
+			float[] cells = new float[cpt.tableSize()];
+			for (int i = 0; i < cells.length; i++) {
+				cells[i] = cpt.getValue(i);
 			}
-			tables.put(n.getName(), new NodeTable(n.getName(), variables, values));
+			tables.put(n.getName(), new NodeTable(n.getName(), variables, cells));
 		}
 		return tables;
 	}

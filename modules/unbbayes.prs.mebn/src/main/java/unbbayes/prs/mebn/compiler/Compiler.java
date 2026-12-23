@@ -2130,13 +2130,13 @@ public class Compiler implements ICompiler {
 			throws TableFunctionMalformedException, InvalidProbabilityRangeException, SomeStateUndeclaredException {
 
 		// temp table already created by upper caller
-		String leftAt = currentPosition();
+		int leftAt = mark();
 		IExpressionValue left = term();
 		// LOOK FOR +/- (OPTIONAL, ANY NUMBER OF THEM)
 		while (look == '+' || look == '-') {
 			char operator = look;
 			match(operator);
-			String rightAt = currentPosition();
+			int rightAt = mark();
 			left = operation(operator, left, leftAt, term(), rightAt);
 		}
 		return left;
@@ -2151,13 +2151,13 @@ public class Compiler implements ICompiler {
 	protected IExpressionValue term()
 			throws TableFunctionMalformedException, InvalidProbabilityRangeException, SomeStateUndeclaredException {
 
-		String leftAt = currentPosition();
+		int leftAt = mark();
 		IExpressionValue left = signedFactor();
 		// LOOK FOR * OR / (OPTIONAL, ANY NUMBER OF THEM)
 		while (look == '*' || look == '/') {
 			char operator = look;
 			match(operator);
-			String rightAt = currentPosition();
+			int rightAt = mark();
 			left = operation(operator, left, leftAt, signedFactor(), rightAt);
 		}
 		return left;
@@ -2173,13 +2173,13 @@ public class Compiler implements ICompiler {
 	 *
 	 * @param operator one of + - * /
 	 * @param left     the left operand
-	 * @param leftAt   where the left operand starts, for the error message
+	 * @param leftAt   where the left operand starts ({@link #mark()}), for the error message
 	 * @param right    the right operand
-	 * @param rightAt  where the right operand starts, for the error message
+	 * @param rightAt  where the right operand starts ({@link #mark()}), for the error message
 	 * @return the operation
 	 * @throws TableFunctionMalformedException if an operand can never be a number
 	 */
-	protected IExpressionValue operation(char operator, IExpressionValue left, String leftAt, IExpressionValue right, String rightAt)
+	protected IExpressionValue operation(char operator, IExpressionValue left, int leftAt, IExpressionValue right, int rightAt)
 			throws TableFunctionMalformedException, InvalidProbabilityRangeException {
 		requireNumber(operator, left, leftAt);
 		requireNumber(operator, right, rightAt);
@@ -2215,12 +2215,12 @@ public class Compiler implements ICompiler {
 	 *
 	 * @param operator the operator, for the message
 	 * @param operand  the operand
-	 * @param at       where the operand starts, for the message
+	 * @param at       where the operand starts ({@link #mark()}), for the message
 	 */
-	private void requireNumber(char operator, IExpressionValue operand, String at) throws TableFunctionMalformedException {
+	private void requireNumber(char operator, IExpressionValue operand, int at) throws TableFunctionMalformedException {
 		if (operand == null || operand instanceof SimpleStringValue) {
 			throw new TableFunctionMalformedException(getNode() + " : " + MessageFormat.format(getResource().getString("NonNumericOperand"),
-					"'" + operator + "'", at));
+					"'" + operator + "'", positionOf(at)));
 		}
 	}
 
@@ -2234,7 +2234,7 @@ public class Compiler implements ICompiler {
 													SomeStateUndeclaredException{
 
 		boolean isMinus = false;
-		String at = null;
+		int at = -1;
 		
 		// CHECK TO SEE IF THERE IS A -/+ UNARY SIGN
 		if (isAddOp(look)) {
@@ -2245,7 +2245,7 @@ public class Compiler implements ICompiler {
 			
 			nextChar();
 			skipWhite();
-			at = currentPosition();
+			at = mark();
 		}
 		if (isMinus) {
 			IExpressionValue operand = factor();
@@ -2537,10 +2537,27 @@ public class Compiler implements ICompiler {
 	 *         character in the script as written, or "the end of the script"
 	 */
 	protected String currentPosition() {
-		if (atEndOfScript() || offsetInScript == null || scriptAsWritten == null) {
+		return positionOf(mark());
+	}
+
+	/**
+	 * @return a cheap mark of where the parser is (the lookahead's index, or -1 at the end of the script), turned into a line
+	 *         and column by {@link #positionOf(int)} only if an error needs it: counting lines on every operand would make
+	 *         parsing quadratic in the script's length, and the SSBN parses each script once per node (#2012)
+	 */
+	private int mark() {
+		return atEndOfScript() ? -1 : index;
+	}
+
+	/**
+	 * @param mark a mark from {@link #mark()}
+	 * @return "line L, column C" (both from 1) of the marked character in the script as written, or "the end of the script"
+	 */
+	private String positionOf(int mark) {
+		if (mark < 0 || offsetInScript == null || scriptAsWritten == null || offsetInScript.length == 0) {
 			return getResource().getString("EndOfScript");
 		}
-		int offset = offsetInScript[Math.max(0, Math.min(index - 1, offsetInScript.length - 1))];
+		int offset = offsetInScript[Math.max(0, Math.min(mark - 1, offsetInScript.length - 1))];
 		int line = 1;
 		int lineStart = 0;
 		for (int i = 0; i < offset; i++) {
