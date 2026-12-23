@@ -286,6 +286,10 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
   nothing on main pins an old release.
 - **Order.** A project's final release waits for the releases it depends on: Web 1.0.0 final needs a
   released core and MCP module (#1452), and Python 0.1.0 needs a released Web (agent-org#59).
+- **A plug-in's final ZIP links against the released core it targets** (#2335): run
+  `tools/plugin-check/check-released-core.sh` on the final ZIPs, a release-kit step described in
+  [tools/plugin-check](https://github.com/UnBBayes/unbbayes/blob/main/tools/plugin-check/README.md#against-the-released-core-release-kit). Release branches run it
+  in CI too.
 - **Carried modules are released first** (Rommel, 2026-12-12: "let's always make sure we release the
   plugin before the core makes it available then"). Every module a Core release carries with its own
   version (Learning, each plug-in, the Assistant) is released on its own before the Core release
