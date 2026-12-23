@@ -145,6 +145,19 @@ class EditingHandlerTest {
 		throw new AssertionError("no " + node + " in " + beliefs);
 	}
 
+	/** With no sign-in a client may not pick an author name the server uses itself (login ADR §2, #1351). */
+	@Test
+	void aReservedAuthorNameIsRefused() throws Exception {
+		String id = service.create();
+		for (String author : new String[] { "admin", "rest", "user:7", "guest:ab", "link:9", "ADMIN" }) {
+			Client refused = connect(id, "author=" + author);
+			assertEquals(EditingHandler.BAD_REQUEST, refused.closed.get(30, TimeUnit.SECONDS).intValue(), author);
+		}
+		// an ordinary name still connects
+		Client ana = connect(id, "author=ana");
+		ana.next("state");
+	}
+
 	@Test
 	void eachClientGetsTheOtherClientsAcceptedOpsAndVersionedBeliefs() throws Exception {
 		String id = service.create();

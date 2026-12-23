@@ -20,6 +20,7 @@ on:
       - 'modules/unbbayes.prs.bn.incrementalJT/pom.xml'
       - 'modules/unbbayes.prs.msbn/pom.xml'
       - 'modules/unbbayes.prs.prm/pom.xml'
+      - 'modules/unbbayes.simulation.montecarlo.sampling/pom.xml'
       - 'mcp/pom.xml'
       - 'tools/release/central/**'
       - '.github/workflows/maven-central*.yml'
@@ -33,6 +34,7 @@ on:
       - 'modules/unbbayes.prs.bn.incrementalJT/pom.xml'
       - 'modules/unbbayes.prs.msbn/pom.xml'
       - 'modules/unbbayes.prs.prm/pom.xml'
+      - 'modules/unbbayes.simulation.montecarlo.sampling/pom.xml'
       - 'mcp/pom.xml'
       - 'tools/release/central/**'
       - '.github/workflows/maven-central*.yml'
@@ -72,6 +74,10 @@ jobs:
       # the Learning dry run skips (warning) on a pinned core without DataLearner, except on a Learning tag (#1088, #2647)
       - name: Learning core gate skips on branches and other tags and fails on Learning tags
         run: tools/release/central/test-learning-core-gate.sh
+
+      # the plug-ins dry run skips (warning) a plug-in whose pinned core is not on Central yet, except on a plugins tag (#2062)
+      - name: Plug-ins tag check
+        run: tools/release/central/test-plugins-tag.sh
 
       # a published Learning POM with a SNAPSHOT or a test-scope dependency is refused (#1482)
       - name: Published-POM check refuses SNAPSHOT and test-scope dependencies

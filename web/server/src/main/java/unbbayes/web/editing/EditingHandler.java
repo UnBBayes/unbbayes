@@ -20,6 +20,7 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.util.UriComponentsBuilder;
+import unbbayes.web.auth.ReservedAuthors;
 
 import jakarta.annotation.PreDestroy;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -170,6 +171,11 @@ public class EditingHandler extends TextWebSocketHandler {
 			return;
 		}
 		String author = query.getFirst(AUTHOR);
+		if (ReservedAuthors.isReserved(author)) {
+			// only the server may use these names (the REST layer's, an account's, the operator's): see ReservedAuthors
+			session.close(new CloseStatus(BAD_REQUEST, "that author name is reserved"));
+			return;
+		}
 		Outbox out = new Outbox(session, sendTimeLimitMillis, bufferSizeLimit);
 		session.getAttributes().put(OUT, out);
 		session.getAttributes().put(NETWORK, networkId);

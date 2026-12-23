@@ -10,10 +10,16 @@
 	
 		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="2236">
-				Plug-ins PR-OWL 2 1.2.15 and PR-OWL 2 RL 1.0.10: every PR-OWL 2, PR-OWL 2 RL or MEDG file opened through Protégé added its definitions mappers once more to the list that every later Protégé editor kit gets, so the list grew by one or two entries per file for the whole session. A mapper that resolves the same ontology to the same file now takes the place of the earlier one; what a file opens to is unchanged. (2236)
+				Plug-ins PR-OWL 2 1.2.15 and PR-OWL 2 RL 1.0.10: every PR-OWL 2, PR-OWL 2 RL or MEDG file opened through Protege added its definitions mappers once more to the list that every later Protege editor kit gets, so the list grew by one or two entries per file for the whole session. A mapper that resolves the same ontology to the same file now takes the place of the earlier one; what a file opens to is unchanged. (2236)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2589">
+				Interval answers, step 4: a new bounds action, also a tool of the MCP server, gives the lowest and highest probability of each state when the tables' numbers have ranges, says whether the interval is exact, and refuses a finding it cannot use. The desktop shows the same answer under the evidence tree for a network saved with ranges, and the MCP tutorial has a new step 9 in English and Portuguese with the known-answer example, checked by a test.
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2775">
 				PR-OWL 2 1.2.15: opening a PR-OWL 2 file, and a MEDG decision model that is read through it, no longer waits for the reasoner in whole 0.9-second steps; the reasoner's status is read every 25 ms, with the same longest wait. On a 2-core machine each load spent one to three of those steps.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2377">
+				A plug-in whose prerequisite plug-in is not installed is now named in a notice in the main window, not only on the console, which users who start UnBBayes from the launcher never see. The notice says which plug-in is missing, to unzip its ZIP into the plugins folder, and links the install page. It appears once per session: reloading the plug-ins shows it again only for a new problem, and the console warning is printed once too. (2377)
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2588">
 				Interval answers, step 3b: the bounds of a node are computed for the findings the user has set now, so setting a finding changes them. A finding that is not "the node is in state S" is refused with its name instead of being left out.

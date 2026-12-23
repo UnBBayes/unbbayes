@@ -1027,7 +1027,7 @@ public class UnBBayesFrame extends JFrame {
 	 */
 	protected void showSavedFileName(UnBBayesModule savedWindow, File file) {
 		if (savedWindow instanceof NetworkWindow && file != null) {
-			((NetworkWindow) savedWindow).setFileName(file.getName()); // as on disk (#622)
+			((NetworkWindow) savedWindow).setFile(file); // the name as on disk (#622)
 		}
 	}
 
@@ -1618,6 +1618,9 @@ public class UnBBayesFrame extends JFrame {
 
 		// show dependency error if detected:
 		this.showPluginDependencyError();
+
+		// #2377: plug-ins whose prerequisite is missing, once per session (also after a reload)
+		PluginProblemsNotice.showIfNew(this, this.getUnbbayesPluginContextHolder());
 	}
 
 	/**
