@@ -76,7 +76,8 @@ fails with `IMPOSSIBLE_EVIDENCE`, naming the question and the SSBN's findings, w
 when the junction tree's floats underflow, the question is answered from that double-precision pass instead (#2792; the
 answer's own `precision`, `getPrecision()` and in the JSON, is then `float64`, otherwise `float32`), and if
 the pass cannot run (soft evidence, a clique too large for one array) the call fails with `EVIDENCE_UNDERFLOW`. A marginal
-that sums to zero is never returned.
+that sums to zero is never returned. In an answer the floats do give, a state can still read 0 when its probability is
+only below the range of floats (about 1e-45); `Options.doublePosterior(true)` gives those values in double precision.
 SSBNs grow fast: the StarTrek example's situation 1 gives 33 nodes and a largest clique of 140,625 cells for most
 questions, so on models of that size or larger set `maxCells` as the guard, since a time limit cannot stop the engine's
 thread. With the cap, a node whose own table passes it is refused before the tables are filled; the largest clique is
