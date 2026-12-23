@@ -6,6 +6,7 @@ BUG LIST
 Number	Request ID	Summary
 1	2544		The README.txt in the plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page (https://unbbayes.org/unbbayes/get-started/install/).
 2	2775		Opening a PR-OWL 2 file (and a MEDG decision model) waited for the reasoner in whole 0.9-second steps even when it was ready sooner; it now goes on as soon as the reasoner is ready (the longest wait is unchanged).
+3	2620		File > Open of a .ubf no longer asks which reader to use when only one installed reader is for that file: UnBBayes File with PR-OWL 2.0 claims only the files that declare Version=2.0, and PR-OWL 2 RL's reader, which extends it, only those that declare 2.5. With the PR-OWL 2 RL plug-in installed, its example FraudInPublicProcurement.ubf now opens with no question; before, the question listed three readers. The question stays when two installed readers are for the same version (this one and PR-OWL 2's structural reasoner).
 
 
 UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.14
