@@ -547,12 +547,12 @@
   {
    "args": ["ST0"],
    "node": "ItExists",
-   "error": "SSBN_FAILED"
+   "error": "CELL_CAP_EXCEEDED"
   },
   {
    "args": ["ST1"],
    "node": "ItExists",
-   "error": "SSBN_FAILED"
+   "error": "CELL_CAP_EXCEEDED"
   },
   {
    "args": [

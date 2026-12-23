@@ -39,5 +39,9 @@ public class Resources_pt extends ListResourceBundle {
 		{"NonNumericProbAssignment","Número (probabilidade) esperado em atribuições de valores aos estados do nó."},
 		{"CyclicCellDependency","Falha ao tratar dependência entre células da tabela. Isto pode ser dependência cíclica."},
 		{"InvalidArgument","Argumento ou número de argumentos inválido."},
+		{"ExpectedButFound","{0} era esperado, mas foi encontrado {1} em {2}."},
+		{"LineAndColumn","linha {0}, coluna {1}"},
+		{"EndOfScript","o fim do script"},
+		{"NonNumericOperand","O operando de {0} em {1} não é um número: um texto entre aspas, ou um nome que não é um estado nem uma variável declarada antes."},
 	};
 }

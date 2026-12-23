@@ -106,24 +106,47 @@ workflow made the draft, Rommel published it).
     gcloud run services describe unbbayes-web --region us-east4 --project unbbayes --format export
     ```
 
-2. **Deploy from the tag.** From a **clean checkout** of the repository (the script refuses if `git status` shows
-   modified or untracked files, because Cloud Build uploads the working tree), with the Neon URL and user (the same as the
-   running revision's; `describe` above shows them):
+2. **Deploy from the tag, with no traffic first** (#1874). From a **clean checkout** of the release tag (the script
+   refuses if `git status` shows modified or untracked files, because Cloud Build uploads the working tree):
 
     ```bash
-    git fetch --tags && git checkout web-v1.0.0-rc3
+    git clone --depth 1 --branch web-v1.1.0 https://github.com/UnBBayes/unbbayes.git && cd unbbayes
+    PROJECT=unbbayes PREVIEW=v110 deploy/cloudrun/deploy.sh
+    ```
+
+    The script checks that HEAD is a published release's tag and prints `deploying release <tag>`. Then:
+    - It builds the image from `web/Dockerfile` with Cloud Build, with BuildKit on. The Dockerfile's
+      `FROM --platform=$BUILDPLATFORM` needs BuildKit; the classic builder fails at step 1 with
+      "failed to parse platform". The image is tagged with the short commit SHA, in Artifact Registry. The
+      `ghcr.io/unbbayes/unbbayes-web` image that `web-release.yml` pushes is for people running it themselves,
+      and Cloud Run can't pull it.
+    - It deploys the image as a new revision with **0% traffic** under the Cloud Run tag `v110`, and prints that
+      tag's URL (`https://v110---<service host>`). The revision copies the live one's settings, database
+      included, so no database values are typed. It adds the tag URL to `UNBBAYES_WEB_ALLOWED_ORIGINS`; without
+      that, the editor's WebSocket on the preview gets 403 (#1866).
+
+    Run the web release gate (PLAYBOOK §5) on that URL. The preview shares the production database, so it gets
+    only flows that create nothing. At least 60 minutes after the preview, and after the go, move traffic:
+
+    ```bash
+    PROJECT=unbbayes PROMOTE=v110 deploy/cloudrun/deploy.sh
+    ```
+
+    It sends 100% of traffic to the tag and prints the rollback line for the revision that had it. The promoted
+    revision keeps the preview's URL among its allowed origins. That URL serves the same revision, so it opens
+    nothing new.
+
+    **Direct mode** is for the first deploy or a change to `service.yaml`: without `PREVIEW` or `PROMOTE`, the
+    script needs the Neon URL and user (the running revision's; `describe` above shows them). It applies
+    `service.yaml` and moves 100% of traffic at once:
+
+    ```bash
     PROJECT=unbbayes DATABASE_URL='jdbc:postgresql://HOST/DATABASE?sslmode=require' \
     DATABASE_USER=USER deploy/cloudrun/deploy.sh
     ```
 
-    The script checks the tag and the release and prints `deploying release <tag>`; builds the image from
-    `web/Dockerfile` with Cloud Build (tagged with the short commit SHA, in Artifact Registry; the
-    `ghcr.io/unbbayes/unbbayes-web` image that `web-release.yml` pushes is for people running it themselves, and
-    Cloud Run can't pull it); applies `service.yaml`; and prints the URL. Nothing is deployed if a check fails.
-
-    **First deploy with this script:** the tag check was tested only for its refusals (no tag, no release). Its
-    success path runs for the first time with the first release deployed this way. Watch the
-    output, and if it fails before `gcloud builds submit`, nothing changed on the service.
+    Nothing is deployed if a check fails. Tests: `python3 -m unittest tools/ci/test_deploy_cloudrun.py` (stub
+    `gcloud` and `gh`; nothing reaches the cloud).
 
 3. **Verify** against <https://web.unbbayes.org>:
 

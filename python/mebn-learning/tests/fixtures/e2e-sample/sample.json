@@ -1,0 +1,10 @@
+{
+  "mtheory": "VehicleIdentification.ubf",
+  "ungrounded_given": [],
+  "mtheory_sha256": "33aec6f4011c176dc804e30197d8c3a39a9a049f30650c872e704ac3ad6ce75a",
+  "worlds": 1,
+  "seed": 7,
+  "ground_nodes": 34,
+  "population_sha256": "73b20b88085ff8d17f3f23443403efc05dffc0c2b0bfcb4b4e264acf1854dfb7",
+  "sampled_nodes": 25
+}

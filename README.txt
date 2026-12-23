@@ -100,6 +100,11 @@ modules/*/plugins/unbbayes.core are for the IDE launchers (UnBBayesMainDelegator
 them equal to the core's descriptor apart from their pinned version (#2310). Regenerate tools/plugin-check/descriptor-baseline.txt
 with "java -cp target/test-classes:target/classes unbbayes.tools.PluginDescriptorCheck . --all" and run
 PluginDescriptorCheckTest. See docs/design/versioning.md section 4 and issue #1448.
+12b. In the same PR, open the next version's section: add a <release version="<next>" date="unreleased"> at the top of
+src/changes/changes.xml (and a section at the top of RELEASE.txt), and set the date of the release you just cut (the day
+its GitHub release was published). Otherwise every PR merged after the tag adds its entry to the released section
+(#2666, #2658). The released section stays as it is in the tag; check with
+"git diff v<released> main -- src/changes/changes.xml" that only the new section gained lines.
 
 -> MAVEN CENTRAL (issue #1476; design in docs/design/maven-central.md)
 13. Before tagging a FINAL release, on the release branch run "mvn -B -P release -DskipTests validate". The release

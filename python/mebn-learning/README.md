@@ -62,6 +62,10 @@ structure (arcs in both, missing, added, reversed, and the repair effort), param
 attribute) and queries asked of both models through UnBBayes' `HeadlessMebnCli`. It writes `report.json` and
 `report.md` into the run folder; see [docs/comparison-report.md](docs/comparison-report.md).
 
+`mebn-learning e2e --mtheory X.ubf --population P.json --seed S --out DIR` (0.2.0) runs the whole cycle in one command, with no window: it
+samples tables from an MTheory, then imports, learns, exports a UBF the GUI opens, and writes the comparison report. The same seed gives the same
+files. See [docs/e2e.md](docs/e2e.md).
+
 ## What `learn` writes
 
 - `theory.json` (format `mebn-learning-theory/1`): per template, every candidate arc with its posterior

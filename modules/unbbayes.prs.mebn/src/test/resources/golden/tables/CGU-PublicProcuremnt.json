@@ -1,0 +1,7 @@
+{
+ "id": "CGU-PublicProcuremnt",
+ "tables": [
+  {"variables":["HasContract__ITEnterprise_Procurement1_IRS_Contract1"],"cells":2,"sha256":"9ac6d6c962e3ee109eda9a3456e50497756f8ff3553508dbc44016b75dd6473d","values":[0.5,0.5],"key":"HasContract__ITEnterprise_Procurement1_IRS_Contract1"},
+  {"variables":["HasContract__ITEnterprise_Procurement1_IRS_Contract2"],"cells":2,"sha256":"c30b5b059dcc96d44f1b9f1b740a3326573890731189669cac8d337986989e0b","values":[0.5,0.5],"key":"HasContract__ITEnterprise_Procurement1_IRS_Contract2"}
+ ]
+}
