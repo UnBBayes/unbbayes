@@ -409,3 +409,13 @@ after amendment 4 in this file because it was merged later. Rommel allowed sciki
    - It would be numpy only: gradient boosting on log-loss with leaf-limited trees over histogram bins (255, as the
      library uses), with the same target, features, candidates, validation fold, tie rule and seed.
    - It would be reported under that name, never as scikit-learn's, and fixed by its own amendment before it runs.
+10. **What the items above left open,** fixed on 2026-12-23 by the research lead's ruling (#2567,
+    issuecomment-8011597136), before the baseline ran on any stored world:
+    - **The fold** (item 5) is the first fifth of `default_rng([test seed, target index]).permutation(n)`, where `n` is
+      the number of training rows.
+    - **One thread,** so that a second run gives the same bytes.
+    - **A query with no known attribute to read** gets one constant column, so the library itself gives the training
+      share. There the baseline is the overall rate; the report counts these queries and names them.
+    - **Paired tables:** the learned model's paired table keeps the worlds it was published with, and boosting is not in
+      it. Boosting gets its own, over the worlds where every system including boosting answered, with their number.
+11. **When it runs:** after amendment 5's evaluation, because the lift is measured against the reference's precision.

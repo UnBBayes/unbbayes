@@ -265,3 +265,34 @@ def test_the_report_refuses_a_baseline_on_some_worlds_only_and_pairs_boosting(wo
     assert "| Risk = High | mechanical | boosting | not answered (one class in training): 1 of 2 | 0 | 0 / 0 |" in text
     assert "paired, on boosting's worlds (a presentation added after amendment 4; descriptive)" in text
     assert "| Risk = High | mechanical | 1 of 2 | 0.500 / 0.250 / 0.400 | 1.000 / 1.000 / 0.100 |" in text
+
+    # the learned model answered the second world only, where boosting did not: its table keeps that world, without boosting
+    m["decision_quality"][0]["result"]["systems"]["learned"] = {
+        "precision": 0.8,
+        "log_loss": 0.2,
+        "lift_recovered": 0.7,
+    }
+    (other / "measures.json").write_text(json.dumps(m))
+    text = lback_run.render_report(root / "out")
+    learned, boosting = text.split("paired, on the learned model's worlds")[1].split("paired, on boosting's worlds")
+    assert "| Risk = High | mechanical | 1 of 2 | 0.800 / 0.700 / 0.200 | 1.000 / 1.000 / 0.100 |" in learned
+    assert "boosting" not in learned
+    assert "| Risk = High | mechanical | 0 of 2 | - | - | - |" in boosting
+
+
+def test_a_query_with_nothing_to_read_gives_the_training_share_and_is_named_in_the_report(worlds):
+    pytest.importorskip("sklearn", reason="needs the optional extra 'boosting'")
+    root, pop, risk = worlds
+    folder, _ = stored_world(root, pop, risk)
+    m = json.loads((folder / "measures.json").read_text())
+    q = m["decision_quality"][0]["query"] | {"known": [], "origin": "listed"}
+    m["decision_quality"][0]["query"] = q
+    (folder / "measures.json").write_text(json.dumps(m))
+    (root / "out" / "queries" / "fraud-v04.json").write_text(json.dumps({"queries": [q]}))
+    lback_run.boost(root / "out")
+    (row,) = json.loads((folder / lback_boost.MEASURES).read_text())["queries"]
+    assert row["fit"]["slots"] == [] and row["fit"]["features"] == 1
+    share, base = row["fit"]["train_rows_in_state"] / row["fit"]["train_rows"], risk.count("High") / len(risk)
+    assert row["score"]["log_loss"] == pytest.approx(-base * math.log(share) - (1 - base) * math.log(1 - share))
+    text = lback_run.render_report(root / "out")
+    assert "where boosting is the overall rate: 1 (fraud-v04 x3 Risk = High (listed))." in text

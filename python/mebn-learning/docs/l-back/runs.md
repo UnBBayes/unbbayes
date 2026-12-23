@@ -86,13 +86,10 @@ needs the optional extra `boosting`.
   interpreter, `uv.lock` hash and library versions of the baseline's own run.
 - **It reads the same rows and candidate slots as `ONE`** (`lback_dq.OneRowWorlds`), so the two baselines differ only in
   what they do with them.
-- `report` then shows it as one more system, with its own paired table. It refuses a run where only some worlds have it.
+- `report` then shows it as one more system, with its own paired table; the learned model's stays without it. It refuses a run where only some worlds have it.
 
-What amendment 3 leaves to the code:
-
-- the fold is the first fifth of `default_rng([test seed, target index]).permutation(n)`;
-- everything runs on one thread, so that a second run gives the same bytes;
-- a query with no known attribute to read gets one constant column, so the library itself gives the training share.
+The fold, the single thread, the queries with nothing to read and the paired tables are in items 10 and 11 of the
+amendment. The baseline runs after amendment 5's evaluation, whose reference its lift uses.
 
 ## Choices the record did not make, and the research lead's rulings
 

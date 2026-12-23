@@ -561,16 +561,19 @@ PAIRED_WHY = {
 }
 
 
-def _paired_lines(by_q: dict[tuple, list], sysnames: list[str], subject: str = "learned") -> list[str]:
+def _paired_lines(
+    by_q: dict[tuple, list], sysnames: list[str], subject: str = "learned", always: bool = False
+) -> list[str]:
     """Per query that ``subject`` answered on some worlds but not all: every system's means over the same worlds, the
     worlds where ``subject`` and every other system answered. ``subject`` answers only where its own learned structure
     allowed it (an exported family), so its worlds are chosen by its own output and the main table's means are not
-    comparable across systems; this table is. Nothing when ``subject`` answered every world or none."""
+    comparable across systems; this table is. Nothing when ``subject`` answered every world or none; with ``always``, a row
+    also where it answered every world."""
     who = {"learned": "the learned model"}.get(subject, subject)
     rows = []
     for (origin, target, state), ds in sorted(by_q.items()):
         answered = [d for d in ds if d["result"] and subject in d["result"]["systems"]]
-        if not answered or len(answered) == len(ds):
+        if not answered or (len(answered) == len(ds) and not always):
             continue
         both = [d for d in answered if all(s in d["result"]["systems"] for s in sysnames)]
         cells = []
@@ -587,7 +590,7 @@ def _paired_lines(by_q: dict[tuple, list], sysnames: list[str], subject: str = "
     return [
         "",
         (
-            f"Decision quality, {PAIRED_LABELS[subject]}: per query that {who} answered on some worlds only, every"
+            f"Decision quality, {PAIRED_LABELS[subject]}: per query that {who} answered{'' if always else ' on some worlds only'}, every"
             f" system's means over the worlds where {who} and every other system answered. {PAIRED_WHY[subject]}, so its"
             " worlds are chosen by its own output; compare the systems here, not in the table above."
         ),
@@ -632,8 +635,9 @@ def _boosting_line(b: dict) -> str:
     )
 
 
-def _selection_line(boosting: list[dict]) -> str:
-    """How often the fold chose a setting, and why it could not when it could not (amendment 3, item 5)."""
+def _selection_line(boosting: list[dict], worlds: list[dict]) -> str:
+    """How often the fold chose a setting, and why it could not when it could not (amendment 3, item 5); and the
+    queries where boosting had no attribute to read, by name (item 10)."""
     fits = [q["fit"] for b in boosting for q in b["queries"] if "selection" in q.get("fit", {})]
     why: dict[str, int] = {}
     for f in fits:
@@ -646,7 +650,18 @@ def _selection_line(boosting: list[dict]) -> str:
         f"Boosting's settings, over {len(fits)} fits: the fold chose in {chosen} (the library's defaults in {default}"
         " of them)"
     )
-    return text + "".join(f"; {k}, {v}" for k, v in sorted(why.items())) + "."
+    text += "".join(f"; {k}, {v}" for k, v in sorted(why.items())) + "."
+    nothing = sorted(
+        {
+            f"{w['world']['model']} x{w['world']['scale']} {q['query']['target']} = {q['query']['state']}"
+            f" ({q['query']['origin']})"
+            for w, b in zip(worlds, boosting, strict=True)
+            for q in b["queries"]
+            if "selection" in q.get("fit", {}) and not q["fit"]["slots"]
+        }
+    )
+    text += f" Queries with no known attribute to read, where boosting is the overall rate: {len(nothing)}"
+    return text + (f" ({'; '.join(nothing)})." if nothing else ".")
 
 
 def render_report(out: Path) -> str:
@@ -701,7 +716,7 @@ def render_report(out: Path) -> str:
     for text in sorted({_boosting_line(b) for b in boosting}):
         lines += [text, ""]
     if boosting:
-        lines += [_selection_line(boosting), ""]
+        lines += [_selection_line(boosting, worlds), ""]
     groups: dict[tuple, list] = {}
     for w in worlds:
         key = (w["world"]["model"], w["learner"]["setting"], w["world"]["counted"], w["world"]["scale"])
@@ -766,9 +781,10 @@ def render_report(out: Path) -> str:
                 + " | ".join(cells)
                 + " |"
             )
-        for subject in PAIRED_LABELS:
-            if subject in sysnames:
-                lines += _paired_lines(by_q, sysnames, subject)
+        # the learned model's table keeps the worlds it was published with: boosting does not choose them (the ruling)
+        lines += _paired_lines(by_q, [s for s in sysnames if s != "boosting"], "learned")
+        if "boosting" in sysnames:
+            lines += _paired_lines(by_q, sysnames, "boosting", always=True)
         lines += [
             "",
             *LOG_LOSS_LEGEND,
