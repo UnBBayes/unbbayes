@@ -288,7 +288,7 @@ public final class Main {
 			JSONObject r = new JSONObject();
 			r.put("node", nodes.get(i)).put("entity", entities.get(i));
 			try {
-				RoundTrip.Result result = RoundTrip.query(mebn, gates, nodes.get(i), entities.get(i));
+				RoundTrip.Result result = RoundTrip.queryWithEngineBudgets(mebn, gates, nodes.get(i), entities.get(i));
 				JSONArray states = new JSONArray(), probabilities = new JSONArray();
 				for (String s : TheoryExporter.stateNames(mebn.getDomainResidentNode(nodes.get(i)))) {
 					states.put(s);
@@ -306,11 +306,16 @@ public final class Main {
 				}
 				r.put("built", false).put("error", reason).put("warnings", new JSONArray());
 			} catch (Exception e) {
-				// the MEBN plug-in's cell budget (#2592) is a checked exception: a query not built, like the errors above
-				if (!e.getClass().getName().equals(SSBN_TABLE_TOO_LARGE)) {
+				// the MEBN plug-in's cell budget (#2592) is a checked exception: a query not built, like the errors above. Found in the
+				// causes too, should a later engine wrap it
+				Throwable budget = e;
+				while (budget != null && !budget.getClass().getName().equals(SSBN_TABLE_TOO_LARGE)) {
+					budget = budget.getCause();
+				}
+				if (budget == null) {
 					throw e;
 				}
-				r.put("built", false).put("error", notBuiltReason(e)).put("warnings", new JSONArray());
+				r.put("built", false).put("error", notBuiltReason(budget)).put("warnings", new JSONArray());
 			}
 			results.put(r);
 		}
