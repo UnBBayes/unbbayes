@@ -37,17 +37,16 @@
 #                     if UNBBAYES_RELEASE=1)
 #   DIST_ZIP          the dist zip to use (default: target/unbbayes-<version>-dist.zip)
 #   PLUGINS_DIR       the folder of built plug-ins (default: target/desktop-plugins, made by build-plugins.sh):
-#                     one folder per plug-in. Every supported plug-in of tools/release/announce/plugins.tsv
-#                     (the verified list of #916) must be there, or the build fails
+#                     one folder per plug-in, and folders.tsv. Every supported plug-in of
+#                     tools/release/announce/plugins.tsv (the verified list of #916) must be there, or the build fails
 #   OUT               output folder (default: target/desktop-release at the repository root)
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
 OUT=${OUT:-"$ROOT/target/desktop-release"}
-# the pinned Temurin table, and the supported plug-ins (the verified list, #916)
+# the pinned Temurin table
 JDKS=${JDKS_FILE:-"$ROOT/tools/release/mcp/jdks.txt"}
-PLUGIN_TABLE="$ROOT/tools/release/announce/plugins.tsv"
 
 # Modules the app needs beyond what jdeps finds in the jar and lib/ (reflection and service loading
 # hide them from jdeps). A module is added only with the feature that needs it.
@@ -102,11 +101,6 @@ jdk_row() {
 	windows-x64) echo "windows x64" ;;
 	*) die "unknown platform $1 (macos-aarch64, macos-x64, linux-x64, windows-x64)" ;;
 	esac
-}
-
-# Prints the artifactIds of the supported plug-ins (tier "supported" of plugins.tsv): the verified list of #916.
-supported_plugins() {
-	awk -F'\t' '!/^#/ && $2 == "supported" { print $1 }' "$PLUGIN_TABLE"
 }
 
 # Prints the jmods folder of the JDK $1.
@@ -214,15 +208,11 @@ make_image() {
 	jarname=$(basename "$jar")
 	# the classic launchers do not belong in an app that has its own
 	rm -f "$work/in/unbbayes.sh" "$work/in/unbbayes.bat"
-	# the plug-ins: every supported one (#916's list) from the built plug-in folders, or the build fails
+	# the plug-ins: every folder of the supported plug-ins' ZIPs (#916's list, #2974), or the build fails
 	plugins=${PLUGINS_DIR:-"$ROOT/target/desktop-plugins"}
 	[ -d "$plugins" ] || die "no plug-ins folder $plugins: run tools/release/desktop/build-plugins.sh first"
 	mkdir -p "$work/in/plugins"
-	for id in $(supported_plugins); do
-		dir=$(ls -d "$plugins/$id" "$plugins/$id"-[0-9]* 2>/dev/null | head -n 1)
-		[ -n "$dir" ] && [ -f "$dir/plugin.xml" ] || die "supported plug-in $id is missing from $plugins (or has no plugin.xml)"
-		cp -R "$dir" "$work/in/plugins/"
-	done
+	python3 "$HERE/plugins.py" install "$plugins" "$work/in/plugins" || die "could not add the plug-ins"
 
 	mods=$(modules "$work/in" "$jar")
 	echo "package.sh: jlink $platform from $jdk with $mods"
