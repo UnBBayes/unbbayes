@@ -13,6 +13,9 @@ computer, and which limits you may meet.
     information" to it. For a private network, use [Ollama](assistant.md#set-it-up): everything stays on your
     computer.
 
+    Google's terms differ for the European Economic Area, Switzerland and the United Kingdom: see
+    [Before you start](#before-you-start).
+
 What this page says about Google comes from Google's own pages, read on 2026-12-23. Services change their terms,
 prices and limits, so check the linked pages.
 
@@ -22,6 +25,8 @@ prices and limits, so check the linked pages.
 
 - You must be 18 or older.
 - The API is meant for professional or business use, not consumer use.
+- You may not use it in clinical practice or to provide medical advice. UnBBayes comes with medical example networks;
+  they are for learning.
 - It is only for people in an [available region](https://aistudio.google.com/docs/available-regions).
 - The European Economic Area, Switzerland and the United Kingdom have their own rules. An app offered to users
   there may use only the paid service. Google's paid-service data rules apply there even to free use. If you live
@@ -82,11 +87,14 @@ key goes only to the service, the network goes when the model reads it, and file
 
 ## What Google does with it
 
-| | Free tier | Paid (a project with billing) |
+| | Free tier* | Paid (a project with billing) |
 |---|---|---|
 | Used to improve Google's products | yes | no |
 | Human reviewers may read it | yes; Google first separates it from your account, key and project | not to improve products |
 | Kept to detect misuse | 55 days | for a limited time |
+
+\* In the European Economic Area, Switzerland and the United Kingdom, Google's terms apply the paid tier's data rules to
+free use too: see [Before you start](#before-you-start).
 
 Sources: Google's [terms](https://aistudio.google.com/docs/terms),
 [pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) and
@@ -112,7 +120,8 @@ When something goes wrong, the assistant says the model couldn't answer and give
 | "too many requests (a rate or free-tier limit)" | Wait a minute, then send it again. |
 | "the daily request limit is used up" | Wait until after midnight Pacific time, or use Ollama. |
 | "the service is busy" | Google's side is overloaded. Try again in a minute. |
-| "the key was refused" | Check the key in **Settings**. A new key can take a minute to work. |
+| "error 400 (Please pass a valid API key)" | The key is wrong, perhaps copied only in part. Paste it again in **Settings**. |
+| "the key was refused" | A new key can take a minute to work. If it still fails, check the key in **Settings**. |
 | "the model or address was not found" | Check the model's name in **Settings**. |
 
 ## How well it does

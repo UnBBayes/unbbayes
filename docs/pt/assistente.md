@@ -100,7 +100,8 @@ Na primeira vez, escolha o serviço:
 
 A chave fica só no seu computador, em `~/.unbbayes/assistant.properties`. A página
 [Usar um modelo hospedado](assistente-modelo-hospedado.md) mostra como obter uma chave do Gemini, o que é enviado e os
-limites. No nível gratuito, o Google pode usar o que você envia para melhorar os produtos dele.
+limites. No nível gratuito, o Google pode usar o que você envia para melhorar os produtos dele; os
+termos são diferentes para o Espaço Econômico Europeu, a Suíça e o Reino Unido.
 
 ![Conversa com o assistente](../assets/user-guide/assistant-chat-pt-light.png)
 

@@ -15,6 +15,9 @@ como configurar o Gemini, o que sai do seu computador e quais limites você pode
     revisores humanos podem ler esse conteúdo. Os termos do Google pedem para não enviar informações sensíveis,
     confidenciais ou pessoais. Para uma rede privada, use o [Ollama](assistente.md): tudo fica no seu computador.
 
+    Os termos do Google são diferentes para o Espaço Econômico Europeu, a Suíça e o Reino Unido: veja
+    [Antes de começar](#antes-de-comecar).
+
 O que esta página diz sobre o Google vem das páginas do próprio Google, lidas em 23/12/2026. Os serviços mudam os
 termos, os preços e os limites, então confira as páginas dos links.
 
@@ -24,6 +27,8 @@ Os [termos do Google](https://aistudio.google.com/docs/terms) para a API do Gemi
 
 - Você precisa ter 18 anos ou mais.
 - A API é para uso profissional ou comercial, não para uso como consumidor.
+- Você não pode usá-la na prática clínica nem para dar orientação médica. O UnBBayes vem com redes de exemplo da área
+  médica; elas são para aprender.
 - Ela é só para quem está numa [região disponível](https://aistudio.google.com/docs/available-regions).
 - O Espaço Econômico Europeu, a Suíça e o Reino Unido têm regras próprias. Um aplicativo oferecido a usuários de lá
   só pode usar o serviço pago. Lá, as regras de dados do serviço pago do Google valem até para o uso gratuito. Se você
@@ -31,7 +36,7 @@ Os [termos do Google](https://aistudio.google.com/docs/terms) para a API do Gemi
 
 ## Configure o Gemini
 
-1. Na tela de configuração do assistente, escolha o **Google Gemini** com chave gratuita como serviço. Se você já usa
+1. Na tela de configuração do assistente, escolha **Google Gemini (chave gratuita)** como serviço. Se você já usa
    outro serviço, clique antes em **Configurar**.
 2. Clique em **Obter uma chave**. O Google AI Studio abre no navegador. Entre e aceite os termos; um usuário novo
    recebe um projeto e uma chave automaticamente. Se não for o seu caso, crie uma chave na página **API Keys**.
@@ -80,11 +85,14 @@ chave só vai para o serviço, a rede vai quando o modelo a lê, e caminhos de a
 
 ## O que o Google faz com isso
 
-| | Nível gratuito | Pago (um projeto com faturamento) |
+| | Nível gratuito* | Pago (um projeto com faturamento) |
 |---|---|---|
 | Usado para melhorar os produtos do Google | sim | não |
 | Revisores humanos podem ler | sim; antes, o Google separa o conteúdo da sua conta, chave e projeto | não para melhorar produtos |
 | Guardado para detectar abusos | 55 dias | por tempo limitado |
+
+\* No Espaço Econômico Europeu, na Suíça e no Reino Unido, os termos do Google aplicam as regras de dados do nível pago
+também ao uso gratuito: veja [Antes de começar](#antes-de-comecar).
 
 Fontes: os [termos](https://aistudio.google.com/docs/terms), os
 [preços](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) e as
@@ -110,7 +118,8 @@ Quando algo dá errado, o assistente diz que o modelo não conseguiu responder e
 | "too many requests (a rate or free-tier limit)" | Pedidos demais. Espere um minuto e envie de novo. |
 | "the daily request limit is used up" | O limite do dia acabou. Espere passar a meia-noite no horário do Pacífico, ou use o Ollama. |
 | "the service is busy" | O Google está sobrecarregado. Tente de novo em um minuto. |
-| "the key was refused" | A chave foi recusada. Confira em **Configurar**. Uma chave nova pode levar um minuto para funcionar. |
+| "error 400 (Please pass a valid API key)" | A chave está errada, talvez copiada pela metade. Cole de novo em **Configurar**. |
+| "the key was refused" | A chave foi recusada. Uma chave nova pode levar um minuto para funcionar. Se continuar, confira em **Configurar**. |
 | "the model or address was not found" | Modelo ou endereço não encontrado. Confira o nome do modelo em **Configurar**. |
 
 ## Como ele se sai

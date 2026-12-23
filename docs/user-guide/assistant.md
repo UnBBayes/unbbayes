@@ -83,7 +83,8 @@ to get a free one.
 Your key is saved only on your computer, in `~/.unbbayes/assistant.properties`, and only you
 can read that file. UnBBayes ships with no key and sends nothing until you send a message.
 [Use a hosted model](assistant-hosted.md) shows how to get a Gemini key, what is sent, and the limits. On the free
-tier, Google may use what you send to improve its products.
+tier, Google may use what you send to improve its products; its terms differ for the European Economic Area,
+Switzerland and the United Kingdom.
 
 ![Setting up the assistant](../assets/user-guide/assistant-setup-light.png#only-light)
 ![Setting up the assistant](../assets/user-guide/assistant-setup-dark.png#only-dark)
