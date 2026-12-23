@@ -4,11 +4,14 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -47,6 +50,13 @@ import unbbayes.prs.mebn.ssbn.HeadlessMebn.HeadlessMebnException;
  * knowledge base (the type assertions of the {@code .plm}), in alphabetical order, up to {@code maxQueries} questions in all (default 40). Each question is its own
  * {@link HeadlessMebn#query} call with no extra findings, so the answer is the SSBN the GUI would build for that one query
  * with the example's own findings.</p>
+ *
+ * <p><b>The tables</b> (#2012): every question's SSBN also gives the table the LPD compiler filled for each of its nodes.
+ * A case keeps each distinct table once, keyed by its variables (the node, then its parents), with the SHA-256 of the
+ * table, in {@code golden/tables/<id>.json}, one table per line. They are the compatibility contract of the LPD compiler: a
+ * change to it must leave them equal within {@link #TABLE_TOL}. A table of more than {@link #TABLE_VALUES_MAX} cells is stored
+ * by its cell count and SHA-256 only, which keeps the files small (all values of the examples' SSBNs would be 150 MB) and is
+ * an exact comparison.</p>
  */
 final class GoldenCases {
 
@@ -60,6 +70,12 @@ final class GoldenCases {
 	static final String REGENERATE = "golden.regenerate";
 	/** Marginals are float32 numbers: equal within this. */
 	static final double TOL = 1e-6;
+	/** The folder of the stored LPD tables (#2012). */
+	static final File TABLES = new File("src/test/resources/golden/tables");
+	/** The stored tables are the compiler's own float32 cells: equal within this, which is equality of the floats (#2012). */
+	static final double TABLE_TOL = 1e-12;
+	/** A stored table of more cells than this keeps only its cell count and SHA-256, not its values (#2012). */
+	static final int TABLE_VALUES_MAX = 1024;
 
 	static final int DEFAULT_PER_NODE = 2;
 	static final int DEFAULT_MAX_QUERIES = 40;
@@ -87,6 +103,11 @@ final class GoldenCases {
 		return new File(EXPECTED, c.getString("id") + ".json");
 	}
 
+	/** @return the file of a case's stored LPD tables (#2012) */
+	static File tablesFile(JSONObject c) {
+		return new File(TABLES, c.getString("id") + ".json");
+	}
+
 	/** @return true when the run should rewrite the expected files */
 	static boolean regenerate() {
 		return Boolean.getBoolean(REGENERATE);
@@ -94,7 +115,8 @@ final class GoldenCases {
 
 	/**
 	 * Runs one case: loads the model (and knowledge base), asks every question and returns the answers as the JSON an
-	 * expected file holds.
+	 * expected file holds, plus a {@code tables} array: the LPD tables of every question's SSBN, as a tables file holds them
+	 * ({@link #tableEntry}). The caller splits the two.
 	 */
 	static JSONObject run(JSONObject c) throws Exception {
 		long start = System.nanoTime();
@@ -109,11 +131,13 @@ final class GoldenCases {
 		out.put("entities", c.has("entities") ? c.getJSONObject("entities") : new JSONObject());
 		out.put("issues", c.optJSONArray("issues") == null ? new JSONArray() : c.getJSONArray("issues"));
 		JSONArray answers = new JSONArray();
+		SortedMap<String, JSONObject> tables = new TreeMap<String, JSONObject>();
 		for (String[] q : questions(m.getMebn(), kb, entities, c.optInt("perNode", DEFAULT_PER_NODE),
 				c.optInt("maxQueries", DEFAULT_MAX_QUERIES))) {
-			answers.put(answer(c.getString("id"), m, entities, q, c.optLong("maxCells", 0L)));
+			answers.put(answer(c.getString("id"), m, entities, q, c.optLong("maxCells", 0L), tables));
 		}
 		out.put("answers", answers);
+		out.put("tables", new JSONArray(tables.values()));
 		// one line per case in the build log, so the hosted runners' times can be read without the test reports (#2555)
 		System.out.println("golden case " + c.getString("id") + ": " + answers.length() + " questions in "
 				+ (System.nanoTime() - start) / 1000000L + " ms");
@@ -238,10 +262,11 @@ final class GoldenCases {
 	/**
 	 * @param id the case id, for the timeout message
 	 * @param maxCells the case's cell cap, 0 for none
+	 * @param tables    the case's LPD tables so far, by key ({@link #tableEntry}): this question's SSBN adds its own
 	 * @return one question's answer: the states and marginals and the SSBN's size, or the error code
 	 */
 	private static JSONObject answer(String id, HeadlessMebn.Model m, Map<String, List<String>> entities, String[] q,
-			long maxCells) throws HeadlessMebnException {
+			long maxCells, SortedMap<String, JSONObject> tables) throws HeadlessMebnException {
 		long start = System.nanoTime();
 		JSONObject a = new JSONObject();
 		a.put("node", q[0]);
@@ -251,7 +276,16 @@ final class GoldenCases {
 		try {
 			HeadlessMebn.Result r = HeadlessMebn.query(m, entities, null,
 					Collections.singletonList(new HeadlessMebn.Question(q[0], args)),
-					new HeadlessMebn.Options().timeoutMillis(QUERY_TIMEOUT_MS).maxCells(maxCells));
+					new HeadlessMebn.Options().timeoutMillis(QUERY_TIMEOUT_MS).maxCells(maxCells).nodeTables(true));
+			for (HeadlessMebn.NodeTable t : r.getNodeTables().values()) {
+				JSONObject entry = tableEntry(t);
+				JSONObject before = tables.put(entry.getString("key"), entry);
+				if (before != null && !before.getString("sha256").equals(entry.getString("sha256"))) {
+					// the same node with the same parents must get the same table in every SSBN
+					throw new AssertionError("golden case " + id + ": the table of " + entry.getString("key")
+							+ " differs between two questions' SSBNs");
+				}
+			}
 			HeadlessMebn.Answer ans = r.getAnswers().get(0);
 			a.put("ssbnNodes", r.getSsbnNodes());
 			a.put("states", new JSONArray(ans.getStates()));
@@ -271,6 +305,61 @@ final class GoldenCases {
 			a.put("error", e.getCode().name());
 		}
 		return a;
+	}
+
+	/**
+	 * @return one stored table: {@code key} (its variables, the node first, joined by {@code " | "}), {@code variables},
+	 *         {@code cells}, {@code sha256} ({@link #sha256(JSONArray, JSONArray)}) and, for a table of at most
+	 *         {@link #TABLE_VALUES_MAX} cells, {@code values} (the first variable varies fastest)
+	 */
+	static JSONObject tableEntry(HeadlessMebn.NodeTable t) {
+		JSONArray variables = new JSONArray(t.getVariables());
+		JSONArray values = new JSONArray();
+		for (double v : t.getValues()) {
+			values.put(v);
+		}
+		JSONObject entry = new JSONObject();
+		entry.put("key", String.join(" | ", t.getVariables()));
+		entry.put("variables", variables);
+		entry.put("cells", values.length());
+		entry.put("sha256", sha256(variables, values));
+		if (values.length() <= TABLE_VALUES_MAX) {
+			entry.put("values", values);
+		}
+		return entry;
+	}
+
+	/** @return a case's tables as a tables file holds them: the case id, then one table per line */
+	static String tablesFileText(String id, JSONArray tables) {
+		StringBuilder text = new StringBuilder("{\n \"id\": ").append(JSONObject.quote(id)).append(",\n \"tables\": [");
+		for (int i = 0; i < tables.length(); i++) {
+			text.append(i == 0 ? "\n  " : ",\n  ").append(tables.getJSONObject(i).toString());
+		}
+		return text.append("\n ]\n}\n").toString();
+	}
+
+	/**
+	 * @return SHA-256 (hex) of a table: each variable name on its own line, then each value's {@link Double#toString} on its
+	 *         own line, in UTF-8. It is computed again from a stored table, so a hand edit of a stored value is caught.
+	 */
+	static String sha256(JSONArray variables, JSONArray values) {
+		StringBuilder text = new StringBuilder();
+		for (int i = 0; i < variables.length(); i++) {
+			text.append(variables.getString(i)).append('\n');
+		}
+		for (int i = 0; i < values.length(); i++) {
+			text.append(Double.toString(values.getDouble(i))).append('\n');
+		}
+		try {
+			byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.toString().getBytes(StandardCharsets.UTF_8));
+			StringBuilder hex = new StringBuilder();
+			for (byte b : digest) {
+				hex.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+			}
+			return hex.toString();
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException("no SHA-256 in this JVM", e);
+		}
 	}
 
 	/** @return a label for one answer, for failure messages */

@@ -1,0 +1,25 @@
+{
+ "id": "CGU-Procurement",
+ "tables": [
+  {"variables":["Education__Socio1_Empresa1"],"cells":5,"sha256":"e7696d1128a48b8b7e7c49def44990866bccd4b2eba42589306def628f508d1d","values":[0.2,0.2,0.2,0.2,0.2],"key":"Education__Socio1_Empresa1"},
+  {"variables":["Education__Socio1_Empresa2"],"cells":5,"sha256":"02948c569dc3d5f944d9d6348a87d1295a56d0e0b909d25a615610d383a4c9b0","values":[0.2,0.2,0.2,0.2,0.2],"key":"Education__Socio1_Empresa2"},
+  {"variables":["EnterpriseSize__Empresa1"],"cells":3,"sha256":"9524cd1d88131aeae82b74c8e8de1e93986ea9043b63491f845b20f80e97f58c","values":[0.33333334,0.33333334,0.33333334],"key":"EnterpriseSize__Empresa1"},
+  {"variables":["EnterpriseSize__Empresa2"],"cells":3,"sha256":"145eac3d970130aeca6b1f6d931e449ee1c0aa634f4e8017e0e7f98223fb85fa","values":[0.33333334,0.33333334,0.33333334],"key":"EnterpriseSize__Empresa2"},
+  {"variables":["HasCar__Socio1_Empresa1"],"cells":3,"sha256":"4c2787bb18efb330451ce052e630345fa10614e0e3e46c807d6377d82ac4a5df","values":[0.33333334,0.33333334,0.33333334],"key":"HasCar__Socio1_Empresa1"},
+  {"variables":["HasCar__Socio1_Empresa2"],"cells":3,"sha256":"7282dde1f2f0edba43bed5ee3a0ecda81f8284aa69a823b8250665130bc00615","values":[0.33333334,0.33333334,0.33333334],"key":"HasCar__Socio1_Empresa2"},
+  {"variables":["HasHouse__Socio1_Empresa1"],"cells":3,"sha256":"c802a3ef12b81a3d6cec0522310733c882639bff63e972e562639c8dae235ced","values":[0.33333334,0.33333334,0.33333334],"key":"HasHouse__Socio1_Empresa1"},
+  {"variables":["HasHouse__Socio1_Empresa2"],"cells":3,"sha256":"7615119e57a4a0ea66f44b1b156ef1d0e4b70e55664ac89e68ba4df07c6053db","values":[0.33333334,0.33333334,0.33333334],"key":"HasHouse__Socio1_Empresa2"},
+  {"variables":["ObjectKnowledge__Orgao1_Objeto1"],"cells":3,"sha256":"d836e197a7ae559b0af59220d0d6762928d3175151c6355e797df53ece2d9882","values":[0.7,0.1,0.2],"key":"ObjectKnowledge__Orgao1_Objeto1"},
+  {"variables":["ObjectKnowledge__Orgao1_Objeto2"],"cells":3,"sha256":"54ad7c0e229f89109b5f5d84e8366fb1921b89d886232850a43112894d551b8a","values":[0.7,0.1,0.2],"key":"ObjectKnowledge__Orgao1_Objeto2"},
+  {"variables":["Owner__Empresa1"],"cells":1,"sha256":"71bf71b5da47d25692a0e83d4c2232dcddd1287f56798d3a7218f94373555c69","values":[1],"key":"Owner__Empresa1"},
+  {"variables":["Owner__Empresa2"],"cells":1,"sha256":"2c9267caf0ec4557abcc62f1eb17c3e8c92a0b8bf7f379b0fd94933edc703ee0","values":[1],"key":"Owner__Empresa2"},
+  {"variables":["ProcurementBasicProject__Licitacao1"],"cells":4,"sha256":"d21c5b45dd6118375e28e04890f25a79fcf5eccfa518748666b0bb077b3e1fbe","values":[0.25,0.25,0.25,0.25],"key":"ProcurementBasicProject__Licitacao1"},
+  {"variables":["ProcurementBasicProject__Licitacao2"],"cells":4,"sha256":"6fa90d2d8ffe70cdacc4479844bd5688201e9316d7478a307898c0cdc55c94e9","values":[0.25,0.25,0.25,0.25],"key":"ProcurementBasicProject__Licitacao2"},
+  {"variables":["ProcurementObject__Licitacao1"],"cells":4,"sha256":"376c3b81a8bb0261413d04fe7b96f4b77851a81523d7c78353998c9625e53b88","values":[0.25,0.25,0.25,0.25],"key":"ProcurementObject__Licitacao1"},
+  {"variables":["ProcurementObject__Licitacao2"],"cells":4,"sha256":"2dadd2e2933d4dd099550025b3f2a2914d8501d5f7c3c4d211418756819480d0","values":[0.25,0.25,0.25,0.25],"key":"ProcurementObject__Licitacao2"},
+  {"variables":["ProcurementOwner__Licitacao1"],"cells":1,"sha256":"4b6356052c0b2a61af705192cf76ce95e263988a12731d9ebbe35c3d121cbc26","values":[1],"key":"ProcurementOwner__Licitacao1"},
+  {"variables":["ProcurementOwner__Licitacao2"],"cells":1,"sha256":"30152aead5f58afd72764a5dc64f8f67d6557f2d808edb9f67b368f707a8b6b8","values":[1],"key":"ProcurementOwner__Licitacao2"},
+  {"variables":["ProcurementWinner__Licitacao1"],"cells":4,"sha256":"dbccb23fd3be7dd5b42900ba81401f91467e60db8e4d65b601280a248658e05d","values":[0.25,0.25,0.25,0.25],"key":"ProcurementWinner__Licitacao1"},
+  {"variables":["ProcurementWinner__Licitacao2"],"cells":4,"sha256":"37ac62031c146e43ae7b5e79d59f50252c20621c6d94d7167344b4c73b33a611","values":[0.25,0.25,0.25,0.25],"key":"ProcurementWinner__Licitacao2"}
+ ]
+}

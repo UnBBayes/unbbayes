@@ -1,0 +1,18 @@
+{
+ "id": "LahoreBombing34",
+ "tables": [
+  {"variables":["Executes__AD_ConfAtk"],"cells":3,"sha256":"19bd796f3ba7e3490767a4cc68722b9a16ada484e0fb6c75d8ae63acec0fcf8f","values":[0.9999,1.0E-4,0],"key":"Executes__AD_ConfAtk"},
+  {"variables":["Executes__C_ConfAtk"],"cells":3,"sha256":"8b3856cdc73f6bde32e62c3a3423160a94e0300a6f4d454f86599208a383fc6f","values":[0.9999,1.0E-4,0],"key":"Executes__C_ConfAtk"},
+  {"variables":["ExplosiveResidueReport__AD"],"cells":3,"sha256":"36e273ad379fcbff7f280886368cfc0278f9a099dd37d2e8cb35c185853ec39f","values":[0.9995,5.0E-4,0],"key":"ExplosiveResidueReport__AD"},
+  {"variables":["ExplosiveResidueReport__C"],"cells":3,"sha256":"bf1bb1b7ad4ec6dd42faab6a6dcbfb063b384cfaffdaa678fe7b5eaeddc11b2a","values":[0.9995,5.0E-4,0],"key":"ExplosiveResidueReport__C"},
+  {"variables":["IsWeaponSupplier__AD"],"cells":3,"sha256":"1c6e08737397228fcfdaca31a31345c0a4e4ff1c1b243d4f91d86f465bfed368","values":[0.01,0.99,0],"key":"IsWeaponSupplier__AD"},
+  {"variables":["LocationConstraint__Conf_Conf_AD"],"cells":2,"sha256":"d7288c4610d7d05eb1747ae790f63af59dd1d2c6ae994ff048d49f810c1fcd69","values":[1.0E-4,0.9999],"key":"LocationConstraint__Conf_Conf_AD"},
+  {"variables":["LocationConstraint__Conf_Conf_C"],"cells":2,"sha256":"d7432bf07aa936ea412c43ee0d4baccb8688e2b7dd29558053c26161540033a8","values":[1.0E-4,0.9999],"key":"LocationConstraint__Conf_Conf_C"},
+  {"variables":["PlantsExplosives__AD_Conf"],"cells":3,"sha256":"ba1fbe96b7a30015cf28bb59f9061d6ac6f6f6c18866544292f973fd77bce881","values":[0.9999,1.0E-4,0],"key":"PlantsExplosives__AD_Conf"},
+  {"variables":["PlantsExplosives__AD_ResC"],"cells":3,"sha256":"23992fc325431b471fff423c95792862d1b38148d8aee71584d8fbb36010c518","values":[0.9999,1.0E-4,0],"key":"PlantsExplosives__AD_ResC"},
+  {"variables":["PoliticalImportance__Conf"],"cells":2,"sha256":"b207a350ec1b4834c7e3cd94622c7f8054345127dacaa08585755a0300617d20","values":[0.05,0.95],"key":"PoliticalImportance__Conf"},
+  {"variables":["SNRelated__AD_AD"],"cells":3,"sha256":"f890ac65d67cf2ec565c968e4cd396d82db6ee3238379ebff8c87d4f4568f240","values":[0.001,0.02,0.979],"key":"SNRelated__AD_AD"},
+  {"variables":["SNRelated__AD_C"],"cells":3,"sha256":"50f68af08b304315d15a55a69c76acb82072df025f6fcb1d81ed931aa66984f1","values":[0.001,0.02,0.979],"key":"SNRelated__AD_C"},
+  {"variables":["SNRival__AD_AD"],"cells":3,"sha256":"7393a14b0836a9a999319e787a55ec0b382afeb9dadb3e69147f44bfc2b7e2f9","values":[0.99,0.01,0],"key":"SNRival__AD_AD"}
+ ]
+}

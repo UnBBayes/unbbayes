@@ -1,0 +1,13 @@
+{
+ "id": "WineAndPizza-ModeloArtigo",
+ "tables": [
+  {"variables":["PizzaBase__pizza1"],"cells":2,"sha256":"d90023ace3430ac209cc41f3cee3dcfae5878d982fac6fc5c1bff450dab9692e","values":[0.5,0.5],"key":"PizzaBase__pizza1"},
+  {"variables":["PizzaTopping__topping1"],"cells":7,"sha256":"280cce2a5f52f97868b9f99cedf490bbfdc027be0c9f436f85d97cc2eb99fe52","values":[0.14285715,0.14285715,0.14285715,0.14285715,0.14285715,0.14285715,0.14285715],"key":"PizzaTopping__topping1"},
+  {"variables":["ServedTogether__pizza1_wine1"],"cells":3,"sha256":"104e3f962f47eeb19ba77aafbf67f8facfb2e1a3d38427ee6f46f02aff1f86cd","values":[0.33333334,0.33333334,0.33333334],"key":"ServedTogether__pizza1_wine1"},
+  {"variables":["ToppedBy__pizza1_topping1"],"cells":3,"sha256":"5bec9c032446d78c16cf4894c592d8fd8162feac50843eb7bf7e0b44719f0fff","values":[0.33333334,0.33333334,0.33333334],"key":"ToppedBy__pizza1_topping1"},
+  {"variables":["WineBody__wine1","WineType__wine1"],"cells":21,"sha256":"23dbec12888accdf95e2e580501d439aaeb59ab6b5ca945c93b324eedb256f67","values":[0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334],"key":"WineBody__wine1 | WineType__wine1"},
+  {"variables":["WineColour__wine1","WineType__wine1"],"cells":21,"sha256":"7dffaa0f68a99a5be446cf76b0e0a750d54afaffd98b6f26bdf30f4ee59def8c","values":[0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334],"key":"WineColour__wine1 | WineType__wine1"},
+  {"variables":["WineFlavour__wine1","WineType__wine1"],"cells":21,"sha256":"604970602a52aac5255cb8191b29a5dbd2e2f1101c322493c0f8c812d17ee910","values":[0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334,0.33333334],"key":"WineFlavour__wine1 | WineType__wine1"},
+  {"variables":["WineType__wine1"],"cells":7,"sha256":"477b69bd5f5f839bab9876de7a28fb520e6d652e90fb8b3c00ed3a8a99e0d009","values":[0.14285715,0.14285715,0.14285715,0.14285715,0.14285715,0.14285715,0.14285715],"key":"WineType__wine1"}
+ ]
+}

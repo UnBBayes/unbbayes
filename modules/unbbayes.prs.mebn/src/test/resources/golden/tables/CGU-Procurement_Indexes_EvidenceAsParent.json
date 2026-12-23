@@ -1,0 +1,25 @@
+{
+ "id": "CGU-Procurement_Indexes_EvidenceAsParent",
+ "tables": [
+  {"variables":["ExperienceInOnlyOneContract__proc1"],"cells":3,"sha256":"eddcf45c7474d4fb49fa429043729ad4ddad9a59374767f17d3e8347474867cb","values":[0.95,0.05,0],"key":"ExperienceInOnlyOneContract__proc1"},
+  {"variables":["ExperienceInOnlyOneContract__proc2"],"cells":3,"sha256":"30e81401a5db73d164e6a13ce8e450cfec71c496f371a6f0caa4d3eb799db0a2","values":[0.95,0.05,0],"key":"ExperienceInOnlyOneContract__proc2"},
+  {"variables":["IndexMinValue__ind1"],"cells":4,"sha256":"6086b0c375fc8eb6bee6bc17df72e94d0996a21784e09e971450691a6fe706b1","values":[0.9,0.09,0.009,0.001],"key":"IndexMinValue__ind1"},
+  {"variables":["IndexMinValue__ind2"],"cells":4,"sha256":"5b81e5cff86c0783628b449522ae6a337a005362c8d2d8f861eb8485ac204a43","values":[0.9,0.09,0.009,0.001],"key":"IndexMinValue__ind2"},
+  {"variables":["IndexMinValue__ind3"],"cells":4,"sha256":"7f6cdd34f7ddf0d45e3a0ce6de983d0dfa73c7c33dec30084d282755b3f54a16","values":[0.9,0.09,0.009,0.001],"key":"IndexMinValue__ind3"},
+  {"variables":["IndexMinValue__ind4"],"cells":4,"sha256":"241fcc6425615715bf72cee961efa38ce5e57aaf4bb4c96ef836e2c56052e123","values":[0.9,0.09,0.009,0.001],"key":"IndexMinValue__ind4"},
+  {"variables":["IndexMinValue__ind5"],"cells":4,"sha256":"10651811d6b9aac7c6019cbaa6fe1494dfd6bb09ff9477d17a59ee7c123aafd6","values":[0.9,0.09,0.009,0.001],"key":"IndexMinValue__ind5"},
+  {"variables":["IndexMinValue__ind6"],"cells":4,"sha256":"00f71eca1ac6466b39edbb3cc454cfa74306c00103622bd80443944b2840c492","values":[0.9,0.09,0.009,0.001],"key":"IndexMinValue__ind6"},
+  {"variables":["IndexProcurement__ind1"],"cells":2,"sha256":"740e3f383628388e37c85e3fff5efc6a0860aa959f1b988cc196d247a6af5ea9","values":[0.5,0.5],"key":"IndexProcurement__ind1"},
+  {"variables":["IndexProcurement__ind2"],"cells":2,"sha256":"6f50033a03a8ea79566fcb5141dfcfd7e47db4ef214971019687b38d2051a12c","values":[0.5,0.5],"key":"IndexProcurement__ind2"},
+  {"variables":["IndexType__ind1"],"cells":5,"sha256":"631b74b871085c5fc4d8172a680a787fab7f19006618cb4b8db2813b7fcb1e25","values":[0.24,0.24,0.24,0.24,0.04],"key":"IndexType__ind1"},
+  {"variables":["IndexType__ind2"],"cells":5,"sha256":"0f32903a1c9ffe1688391eec8f5468e9c6186a2183cbbcb3fbca4acb6eb79335","values":[0.24,0.24,0.24,0.24,0.04],"key":"IndexType__ind2"},
+  {"variables":["IndexType__ind3"],"cells":5,"sha256":"602307ac823f1ed687f27fa4d8420ffc39397f62a356f6da4d787e8fde197d63","values":[0.24,0.24,0.24,0.24,0.04],"key":"IndexType__ind3"},
+  {"variables":["IndexType__ind4"],"cells":5,"sha256":"1373aded3eea4eed53f09a2cf353a6ce9671387c6931f053f80c88a5570c4170","values":[0.24,0.24,0.24,0.24,0.04],"key":"IndexType__ind4"},
+  {"variables":["IndexType__ind5"],"cells":5,"sha256":"400ca6db13d6e5704009f097b535c9126c974011c94d925ea97f6ddfab77c905","values":[0.24,0.24,0.24,0.24,0.04],"key":"IndexType__ind5"},
+  {"variables":["IndexType__ind6"],"cells":5,"sha256":"86faba3c49a3ce50774e8338056d69ac93c1a13788f09020256ed0e78a72e853","values":[0.24,0.24,0.24,0.24,0.04],"key":"IndexType__ind6"},
+  {"variables":["IsProcurementDirectedByIndexes__proc1","IndexMinValue__ind1","IndexMinValue__ind2","IndexMinValue__ind3","IndexType__ind1","IndexType__ind2","IndexType__ind3"],"cells":24000,"sha256":"b049828bb404b18dec483bba8c13a3db3ea21f6dcf41b6cfb47206f7ddd97ffa","key":"IsProcurementDirectedByIndexes__proc1 | IndexMinValue__ind1 | IndexMinValue__ind2 | IndexMinValue__ind3 | IndexType__ind1 | IndexType__ind2 | IndexType__ind3"},
+  {"variables":["IsProcurementDirectedByIndexes__proc2","IndexMinValue__ind4","IndexMinValue__ind5","IndexMinValue__ind6","IndexType__ind4","IndexType__ind5","IndexType__ind6"],"cells":24000,"sha256":"bc87a5e3d7f0c3763c2eefe5c020ac68b2ac334805c55345af21e0707c6ed1e3","key":"IsProcurementDirectedByIndexes__proc2 | IndexMinValue__ind4 | IndexMinValue__ind5 | IndexMinValue__ind6 | IndexType__ind4 | IndexType__ind5 | IndexType__ind6"},
+  {"variables":["IsProcurementDirected__proc1","ExperienceInOnlyOneContract__proc1","IsProcurementDirectedByIndexes__proc1"],"cells":27,"sha256":"1676e272114178bdd6a475b7447ea3ed91b87ec6d39aae507490daa3f4cfd118","values":[0.999,0.001,0,0.5,0.5,0,0.999,0.001,0,0.5,0.5,0,0.1,0.9,0,0.5,0.5,0,0.999,0.001,0,0.5,0.5,0,0.999,0.001,0],"key":"IsProcurementDirected__proc1 | ExperienceInOnlyOneContract__proc1 | IsProcurementDirectedByIndexes__proc1"},
+  {"variables":["IsProcurementDirected__proc2","ExperienceInOnlyOneContract__proc2","IsProcurementDirectedByIndexes__proc2"],"cells":27,"sha256":"eb78667a79038443518ac2c4acf82f55b7e031ee8b85cbd1b1810ad650d7e6b3","values":[0.999,0.001,0,0.5,0.5,0,0.999,0.001,0,0.5,0.5,0,0.1,0.9,0,0.5,0.5,0,0.999,0.001,0,0.5,0.5,0,0.999,0.001,0],"key":"IsProcurementDirected__proc2 | ExperienceInOnlyOneContract__proc2 | IsProcurementDirectedByIndexes__proc2"}
+ ]
+}

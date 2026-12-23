@@ -1,0 +1,19 @@
+{
+ "id": "LahoreBombing33",
+ "tables": [
+  {"variables":["Executes__AD_ConfAtk"],"cells":3,"sha256":"1db6f16c804c649220e55ab09fde9ebd625608261826c30ff11f98522a1bcb56","values":[1,0,0],"key":"Executes__AD_ConfAtk"},
+  {"variables":["Executes__C_ConfAtk"],"cells":3,"sha256":"bcc0b06cadb0b3a0f887daf9de04fed03067c87addb2f2b6a71029e31973dcd0","values":[1,0,0],"key":"Executes__C_ConfAtk"},
+  {"variables":["ExplosiveResidueReport__AD","PlantsExplosives__AD_CONF","PlantsExplosives__AD_RESC"],"cells":27,"sha256":"07e1e55763fa4bc29c12d06fbc0833e6b6071eb1cfe0ae470b5afc7d01a5178f","values":[0.9995,5.0E-4,0,0.2,0.8,0,0.9995,5.0E-4,0,0.2,0.8,0,0.2,0.8,0,0.2,0.8,0,0.9995,5.0E-4,0,0.2,0.8,0,0.9995,5.0E-4,0],"key":"ExplosiveResidueReport__AD | PlantsExplosives__AD_CONF | PlantsExplosives__AD_RESC"},
+  {"variables":["ExplosiveResidueReport__C","PlantsExplosives__C_CONF","PlantsExplosives__C_RESC"],"cells":27,"sha256":"df0edfb98418cae96d13dd211f9ac315aaeb7ddfd4ae998e09925610780f993c","values":[0.9995,5.0E-4,0,0.2,0.8,0,0.9995,5.0E-4,0,0.2,0.8,0,0.2,0.8,0,0.2,0.8,0,0.9995,5.0E-4,0,0.2,0.8,0,0.9995,5.0E-4,0],"key":"ExplosiveResidueReport__C | PlantsExplosives__C_CONF | PlantsExplosives__C_RESC"},
+  {"variables":["IsWeaponSupplier__AD"],"cells":3,"sha256":"1c6e08737397228fcfdaca31a31345c0a4e4ff1c1b243d4f91d86f465bfed368","values":[0.01,0.99,0],"key":"IsWeaponSupplier__AD"},
+  {"variables":["LocationConstraint__Conf_Conf_AD"],"cells":2,"sha256":"2a7d708c24e4851eb37281a5634daa7b5444ee96170187bfa1e1f2c2e762f187","values":[0,1],"key":"LocationConstraint__Conf_Conf_AD"},
+  {"variables":["LocationConstraint__Conf_Conf_C"],"cells":2,"sha256":"c2831803c2125ecbf01af9a1a4bfb51c3300e0da6f7ac581e89f3576f8dd9134","values":[0,1],"key":"LocationConstraint__Conf_Conf_C"},
+  {"variables":["PlantsExplosives__AD_CONF"],"cells":3,"sha256":"9414a4375165d3a2745710d2c4c61430f00c441285f4ea350fde29f5ab4a70ca","values":[1,0,0],"key":"PlantsExplosives__AD_CONF"},
+  {"variables":["PlantsExplosives__AD_Conf"],"cells":3,"sha256":"7867f463048c0c0f58a60fee3f2af5aa01414566dad8e35fb0dbd63e1785c77c","values":[1,0,0],"key":"PlantsExplosives__AD_Conf"},
+  {"variables":["PlantsExplosives__AD_RESC"],"cells":3,"sha256":"cfeb9e27646eee144bda66a20e235f5e70161c6b78ddd5ddd1a7beab8d367e45","values":[1,0,0],"key":"PlantsExplosives__AD_RESC"},
+  {"variables":["PlantsExplosives__AD_ResC"],"cells":3,"sha256":"293da0df2ed8a81dffa2c2da11237f5ddfbdf9c66b0d33d0946cd1a0d2bda72d","values":[1,0,0],"key":"PlantsExplosives__AD_ResC"},
+  {"variables":["PlantsExplosives__C_CONF"],"cells":3,"sha256":"a092ede8cb46aaf8136075b542ac7bfeb5098a347d74a89648c2fb0e20d78395","values":[1,0,0],"key":"PlantsExplosives__C_CONF"},
+  {"variables":["PlantsExplosives__C_RESC"],"cells":3,"sha256":"8406a9d20ebdd8ff4bca1d5b132f94c8f0eec7f45709a746075b91dcde9a387f","values":[1,0,0],"key":"PlantsExplosives__C_RESC"},
+  {"variables":["PoliticalImportance__Conf"],"cells":2,"sha256":"b207a350ec1b4834c7e3cd94622c7f8054345127dacaa08585755a0300617d20","values":[0.05,0.95],"key":"PoliticalImportance__Conf"}
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "id": "CGU-Licitacao_Indices-kbtest",
+ "tables": [
+  {"variables":["DirecionamentoDaLicitacaoPorIndice__lic1","TipoDeIndice__ind1","TipoDeIndice__ind2","ValorMinimoDoIndice__ind1","ValorMinimoDoIndice__ind2"],"cells":1200,"sha256":"961bfcb14b12848bdeb3ec47faec2f9cd7a4e219c4d70b47116d9a006b0fc656","key":"DirecionamentoDaLicitacaoPorIndice__lic1 | TipoDeIndice__ind1 | TipoDeIndice__ind2 | ValorMinimoDoIndice__ind1 | ValorMinimoDoIndice__ind2"},
+  {"variables":["DirecionamentoDaLicitacaoPorIndice__lic2"],"cells":3,"sha256":"efe30c5384d7ebf1e53b9a9ad787243065bc5fb85fc2afe5dfb37d786b8c300b","values":[0.9999,1.0E-4,0],"key":"DirecionamentoDaLicitacaoPorIndice__lic2"},
+  {"variables":["DirecionamentoDaLicitacao__lic1","DirecionamentoDaLicitacaoPorIndice__lic1","ExigeExperienciaEmUnicoContrato__lic1"],"cells":27,"sha256":"23bd5123ea15c42504561ec486219132c1393910f4992cb184bdc7b82fdb10a1","values":[0.999,0.001,0,0.5,0.5,0,0.999,0.001,0,0.5,0.5,0,0.1,0.9,0,0.5,0.5,0,0.999,0.001,0,0.5,0.5,0,0.999,0.001,0],"key":"DirecionamentoDaLicitacao__lic1 | DirecionamentoDaLicitacaoPorIndice__lic1 | ExigeExperienciaEmUnicoContrato__lic1"},
+  {"variables":["DirecionamentoDaLicitacao__lic2","DirecionamentoDaLicitacaoPorIndice__lic2","ExigeExperienciaEmUnicoContrato__lic2"],"cells":27,"sha256":"40c5e25fc81fdd6a6fa946925b35fd3e9331a6db2e23846f104027c03477a0c9","values":[0.999,0.001,0,0.5,0.5,0,0.999,0.001,0,0.5,0.5,0,0.1,0.9,0,0.5,0.5,0,0.999,0.001,0,0.5,0.5,0,0.999,0.001,0],"key":"DirecionamentoDaLicitacao__lic2 | DirecionamentoDaLicitacaoPorIndice__lic2 | ExigeExperienciaEmUnicoContrato__lic2"},
+  {"variables":["ExigeExperienciaEmUnicoContrato__lic1"],"cells":3,"sha256":"3ca0af79bc5bcf0c30db53766c71bdbef67846e9beb0c8aebcb84ffee8316e32","values":[0.95,0.05,0],"key":"ExigeExperienciaEmUnicoContrato__lic1"},
+  {"variables":["ExigeExperienciaEmUnicoContrato__lic2"],"cells":3,"sha256":"3b60eda2b41a3aeeee152e01ee094b20a16b5e03bc0d7feef8158cff3f58e7ce","values":[0.95,0.05,0],"key":"ExigeExperienciaEmUnicoContrato__lic2"},
+  {"variables":["IndiceUtilizadoNaLicitacao__ind1"],"cells":2,"sha256":"ae84eeb8e15e68be24d33685e4dc02867be4a6390e2a3b173ea8e257d4fb7d08","values":[0.5,0.5],"key":"IndiceUtilizadoNaLicitacao__ind1"},
+  {"variables":["IndiceUtilizadoNaLicitacao__ind2"],"cells":2,"sha256":"d642c7640ac1110dcdb2cb107f69e9e8adca5e9cb97fd08780383d3882b4b3af","values":[0.5,0.5],"key":"IndiceUtilizadoNaLicitacao__ind2"},
+  {"variables":["TipoDeIndice__ind1"],"cells":5,"sha256":"84ab90fc894d5d805cb46d4baf50b440e46039ac3a7e26d622c0ea7f42d630bc","values":[0.24,0.24,0.24,0.24,0.04],"key":"TipoDeIndice__ind1"},
+  {"variables":["TipoDeIndice__ind2"],"cells":5,"sha256":"681c1c7189e506da95a38b58bbfa34fa0d61a3f40433c882504b4121dfe49cd2","values":[0.24,0.24,0.24,0.24,0.04],"key":"TipoDeIndice__ind2"},
+  {"variables":["ValorMinimoDoIndice__ind1"],"cells":4,"sha256":"f203df1149e2e6001f935b271d7c102501f5f63f9bc789f85bb7c34b0267b92d","values":[0.9,0.09,0.009,0.001],"key":"ValorMinimoDoIndice__ind1"},
+  {"variables":["ValorMinimoDoIndice__ind2"],"cells":4,"sha256":"62733a705577f41cf70147c178b1b5a2744bed9a77e0385bcf91e60b0916d175","values":[0.9,0.09,0.009,0.001],"key":"ValorMinimoDoIndice__ind2"}
+ ]
+}

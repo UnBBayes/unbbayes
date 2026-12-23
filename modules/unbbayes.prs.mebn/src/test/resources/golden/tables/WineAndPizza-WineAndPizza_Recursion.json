@@ -1,0 +1,12 @@
+{
+ "id": "WineAndPizza-WineAndPizza_Recursion",
+ "tables": [
+  {"variables":["PizzaBase__pizza1"],"cells":2,"sha256":"ea608e8f9e174bb7ad32fae1aa0ff8f64d2760c432c6668ee95b52841182d96a","values":[0.6,0.4],"key":"PizzaBase__pizza1"},
+  {"variables":["PizzaTopping__topping1"],"cells":7,"sha256":"a413ab8e4cfd0dbc4b104bc60053aec521adf025930af5cf25ae98827f4214ea","values":[0.2,0.2,0.1,0.1,0.2,0.1,0.1],"key":"PizzaTopping__topping1"},
+  {"variables":["ServedTogether__pizza1_wine1"],"cells":3,"sha256":"030064794d06744b782ae256062931916ff884bdb933a9e498f11ee254926e8c","values":[0.7,0.3,0],"key":"ServedTogether__pizza1_wine1"},
+  {"variables":["ToppedBy__pizza1_topping1"],"cells":3,"sha256":"111be65d9b9dee1b814674e13a4b2a7978efffe270750029b235623586a2c8fa","values":[0.7,0.3,0],"key":"ToppedBy__pizza1_topping1"},
+  {"variables":["WineColour__wine1"],"cells":3,"sha256":"0fede44542dc6f196e37e51684e426bd1fb3ecccda0c7a712d0694d665ebae6a","values":[0.33333334,0.33333334,0.33333334],"key":"WineColour__wine1"},
+  {"variables":["WineFlavour__wine1"],"cells":3,"sha256":"760714008c595ef45cc7e7e8f41b07c87956982519489afc516eff3a9d3803c8","values":[0.33333334,0.33333334,0.33333334],"key":"WineFlavour__wine1"},
+  {"variables":["WineSugar__wine1"],"cells":3,"sha256":"2f2440d5957379a024d50c457a5b8774b4a032b033c0b5529c707871abd5a26c","values":[0.33333334,0.33333334,0.33333334],"key":"WineSugar__wine1"}
+ ]
+}

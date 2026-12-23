@@ -1,0 +1,25 @@
+{
+ "id": "CGU-Licitacao_Indices",
+ "tables": [
+  {"variables":["DirecionamentoDaLicitacaoPorIndice__lic1","TipoDeIndice__ind1","TipoDeIndice__ind2","TipoDeIndice__ind3","ValorMinimoDoIndice__ind1","ValorMinimoDoIndice__ind2","ValorMinimoDoIndice__ind3"],"cells":24000,"sha256":"8dff43ca295a577995b2412530e20be5ad20e78556436a2b2a18d85f3c6483d2","key":"DirecionamentoDaLicitacaoPorIndice__lic1 | TipoDeIndice__ind1 | TipoDeIndice__ind2 | TipoDeIndice__ind3 | ValorMinimoDoIndice__ind1 | ValorMinimoDoIndice__ind2 | ValorMinimoDoIndice__ind3"},
+  {"variables":["DirecionamentoDaLicitacaoPorIndice__lic2","TipoDeIndice__ind4","TipoDeIndice__ind5","TipoDeIndice__ind6","ValorMinimoDoIndice__ind4","ValorMinimoDoIndice__ind5","ValorMinimoDoIndice__ind6"],"cells":24000,"sha256":"1b942a4510ffc14dffcf5cddb0fbd005834652b36d0e71ed5c197dd715826412","key":"DirecionamentoDaLicitacaoPorIndice__lic2 | TipoDeIndice__ind4 | TipoDeIndice__ind5 | TipoDeIndice__ind6 | ValorMinimoDoIndice__ind4 | ValorMinimoDoIndice__ind5 | ValorMinimoDoIndice__ind6"},
+  {"variables":["DirecionamentoDaLicitacao__lic1","DirecionamentoDaLicitacaoPorIndice__lic1","ExigeExperienciaEmUnicoContrato__lic1"],"cells":27,"sha256":"23bd5123ea15c42504561ec486219132c1393910f4992cb184bdc7b82fdb10a1","values":[0.999,0.001,0,0.5,0.5,0,0.999,0.001,0,0.5,0.5,0,0.1,0.9,0,0.5,0.5,0,0.999,0.001,0,0.5,0.5,0,0.999,0.001,0],"key":"DirecionamentoDaLicitacao__lic1 | DirecionamentoDaLicitacaoPorIndice__lic1 | ExigeExperienciaEmUnicoContrato__lic1"},
+  {"variables":["DirecionamentoDaLicitacao__lic2","DirecionamentoDaLicitacaoPorIndice__lic2","ExigeExperienciaEmUnicoContrato__lic2"],"cells":27,"sha256":"40c5e25fc81fdd6a6fa946925b35fd3e9331a6db2e23846f104027c03477a0c9","values":[0.999,0.001,0,0.5,0.5,0,0.999,0.001,0,0.5,0.5,0,0.1,0.9,0,0.5,0.5,0,0.999,0.001,0,0.5,0.5,0,0.999,0.001,0],"key":"DirecionamentoDaLicitacao__lic2 | DirecionamentoDaLicitacaoPorIndice__lic2 | ExigeExperienciaEmUnicoContrato__lic2"},
+  {"variables":["ExigeExperienciaEmUnicoContrato__lic1"],"cells":3,"sha256":"3ca0af79bc5bcf0c30db53766c71bdbef67846e9beb0c8aebcb84ffee8316e32","values":[0.95,0.05,0],"key":"ExigeExperienciaEmUnicoContrato__lic1"},
+  {"variables":["ExigeExperienciaEmUnicoContrato__lic2"],"cells":3,"sha256":"3b60eda2b41a3aeeee152e01ee094b20a16b5e03bc0d7feef8158cff3f58e7ce","values":[0.95,0.05,0],"key":"ExigeExperienciaEmUnicoContrato__lic2"},
+  {"variables":["IndiceUtilizadoNaLicitacao__ind1"],"cells":2,"sha256":"ae84eeb8e15e68be24d33685e4dc02867be4a6390e2a3b173ea8e257d4fb7d08","values":[0.5,0.5],"key":"IndiceUtilizadoNaLicitacao__ind1"},
+  {"variables":["IndiceUtilizadoNaLicitacao__ind2"],"cells":2,"sha256":"d642c7640ac1110dcdb2cb107f69e9e8adca5e9cb97fd08780383d3882b4b3af","values":[0.5,0.5],"key":"IndiceUtilizadoNaLicitacao__ind2"},
+  {"variables":["TipoDeIndice__ind1"],"cells":5,"sha256":"84ab90fc894d5d805cb46d4baf50b440e46039ac3a7e26d622c0ea7f42d630bc","values":[0.24,0.24,0.24,0.24,0.04],"key":"TipoDeIndice__ind1"},
+  {"variables":["TipoDeIndice__ind2"],"cells":5,"sha256":"681c1c7189e506da95a38b58bbfa34fa0d61a3f40433c882504b4121dfe49cd2","values":[0.24,0.24,0.24,0.24,0.04],"key":"TipoDeIndice__ind2"},
+  {"variables":["TipoDeIndice__ind3"],"cells":5,"sha256":"74074060b6504b2f89488ce879b6f3e651e0ec5031d7c1bea7ea7944003ab88b","values":[0.24,0.24,0.24,0.24,0.04],"key":"TipoDeIndice__ind3"},
+  {"variables":["TipoDeIndice__ind4"],"cells":5,"sha256":"fc2748dfe81cd0699fe7da1b50ab1814745e27bd7fc6e5769f05061c050f6071","values":[0.24,0.24,0.24,0.24,0.04],"key":"TipoDeIndice__ind4"},
+  {"variables":["TipoDeIndice__ind5"],"cells":5,"sha256":"b152a6b3dac258d0e08d28351326456bd9ee2b2f737519e5e385348ee726b913","values":[0.24,0.24,0.24,0.24,0.04],"key":"TipoDeIndice__ind5"},
+  {"variables":["TipoDeIndice__ind6"],"cells":5,"sha256":"689337fa9b32636bbb87a8955366949c4246cfaf0d05b08642409d9ddc93ab01","values":[0.24,0.24,0.24,0.24,0.04],"key":"TipoDeIndice__ind6"},
+  {"variables":["ValorMinimoDoIndice__ind1"],"cells":4,"sha256":"f203df1149e2e6001f935b271d7c102501f5f63f9bc789f85bb7c34b0267b92d","values":[0.9,0.09,0.009,0.001],"key":"ValorMinimoDoIndice__ind1"},
+  {"variables":["ValorMinimoDoIndice__ind2"],"cells":4,"sha256":"62733a705577f41cf70147c178b1b5a2744bed9a77e0385bcf91e60b0916d175","values":[0.9,0.09,0.009,0.001],"key":"ValorMinimoDoIndice__ind2"},
+  {"variables":["ValorMinimoDoIndice__ind3"],"cells":4,"sha256":"adce2c9d5bffb33e81d53dea0691557ea4d491a3d159754a26f5140d8f7a7afb","values":[0.9,0.09,0.009,0.001],"key":"ValorMinimoDoIndice__ind3"},
+  {"variables":["ValorMinimoDoIndice__ind4"],"cells":4,"sha256":"38a01896679519282ab1751545927bb173a1f0c6df6cdf3871794cf9d04acadf","values":[0.9,0.09,0.009,0.001],"key":"ValorMinimoDoIndice__ind4"},
+  {"variables":["ValorMinimoDoIndice__ind5"],"cells":4,"sha256":"d00d9d4f59aab165fbb6a3d05bdf7daa9603c86b1de86b1742b9eef5b4eab391","values":[0.9,0.09,0.009,0.001],"key":"ValorMinimoDoIndice__ind5"},
+  {"variables":["ValorMinimoDoIndice__ind6"],"cells":4,"sha256":"171470a3f94990c57322017a8a68678f64c5579e0a75ff1bf68a8debf0446c48","values":[0.9,0.09,0.009,0.001],"key":"ValorMinimoDoIndice__ind6"}
+ ]
+}

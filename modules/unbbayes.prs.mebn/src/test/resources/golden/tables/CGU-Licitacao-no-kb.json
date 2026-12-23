@@ -1,0 +1,33 @@
+{
+ "id": "CGU-Licitacao-no-kb",
+ "tables": [
+  {"variables":["ConhecimentoDoObjeto__Orgao1_Objeto1"],"cells":3,"sha256":"945bcdfe6b1002acbeea91d5b884a9ec05453cef9746f55ef29599c1edd012be","values":[0.7,0.1,0.2],"key":"ConhecimentoDoObjeto__Orgao1_Objeto1"},
+  {"variables":["ConhecimentoDoObjeto__Orgao1_Objeto2"],"cells":3,"sha256":"451a601377965823c825e59500c184eeb1ec5a0c4ef94d8c30e5752e03c30285","values":[0.7,0.1,0.2],"key":"ConhecimentoDoObjeto__Orgao1_Objeto2"},
+  {"variables":["DonoLicitacao__Licitacao1"],"cells":1,"sha256":"f37562f3d9eb3a38e79a957d3139e6aa0abe28fbe34e2be13ed2c2613f5c156b","values":[1],"key":"DonoLicitacao__Licitacao1"},
+  {"variables":["DonoLicitacao__Licitacao2"],"cells":1,"sha256":"f114da130f849949f188bb8c5928bc4fb93dc21e47fa2f7728ac1729e30fdb42","values":[1],"key":"DonoLicitacao__Licitacao2"},
+  {"variables":["Escolaridade__Socio1_Empresa1"],"cells":5,"sha256":"256f4eccebec0d7989ca51c15563a45bec4b541d4f3a7cafc54a5eeab6207587","values":[0.2,0.2,0.2,0.2,0.2],"key":"Escolaridade__Socio1_Empresa1"},
+  {"variables":["Escolaridade__Socio1_Empresa2"],"cells":5,"sha256":"c525629642b6ad793bff4495d97694f3dc9deb2f4f3a8227bce4dfc0f0aad4eb","values":[0.2,0.2,0.2,0.2,0.2],"key":"Escolaridade__Socio1_Empresa2"},
+  {"variables":["IrregularidadeLicitacao__Licitacao1"],"cells":3,"sha256":"520e2be1cf7fe395f52b0bb4c2f996a61d0e59bad90e3610b8819c1ea088ee24","values":[0.999,0.001,0],"key":"IrregularidadeLicitacao__Licitacao1"},
+  {"variables":["IrregularidadeLicitacao__Licitacao2"],"cells":3,"sha256":"943d9b881a35f5a1611ded78cc9cad41765472edba07728ca03f42d0383b78a2","values":[0.999,0.001,0],"key":"IrregularidadeLicitacao__Licitacao2"},
+  {"variables":["ObjetoLicitacao__Licitacao1"],"cells":4,"sha256":"d1f61065e1ba3d389d10a2afb1d3f8b470adca4d39b901ac83843ccaa0368f95","values":[0.25,0.25,0.25,0.25],"key":"ObjetoLicitacao__Licitacao1"},
+  {"variables":["ObjetoLicitacao__Licitacao2"],"cells":4,"sha256":"0f1fca640af7a706516fd5b098138257c37bb0c5333b9a9934d5543ff33f96d7","values":[0.25,0.25,0.25,0.25],"key":"ObjetoLicitacao__Licitacao2"},
+  {"variables":["PossuiCarro__Socio1_Empresa1"],"cells":3,"sha256":"00e94ef1b84613943a255be0c03c07b055a2247470de816c696901d48810245d","values":[0.33333334,0.33333334,0.33333334],"key":"PossuiCarro__Socio1_Empresa1"},
+  {"variables":["PossuiCarro__Socio1_Empresa2"],"cells":3,"sha256":"b1f2c159e7a3cc476493036d248fabefcc1e0eff2b82f3acabc9aa847ae9e37f","values":[0.33333334,0.33333334,0.33333334],"key":"PossuiCarro__Socio1_Empresa2"},
+  {"variables":["PossuiImovel__Socio1_Empresa1"],"cells":3,"sha256":"ea757dc578241a9c29cdd86e9237041ff626980752a3a2371650e35d56fea4bd","values":[0.33333334,0.33333334,0.33333334],"key":"PossuiImovel__Socio1_Empresa1"},
+  {"variables":["PossuiImovel__Socio1_Empresa2"],"cells":3,"sha256":"731a1e6c8ba15f1ca39e695f2cc10e69931b7ab3b213fc3e03e3664a4e360518","values":[0.33333334,0.33333334,0.33333334],"key":"PossuiImovel__Socio1_Empresa2"},
+  {"variables":["ProjetoBasicoDerivadoObjeto__ProjetoBasico1_Objeto1"],"cells":3,"sha256":"01070b268140536cae18bcac79c956bbda603cf939a9142220cb852dd7c6f086","values":[0.99,0.01,0],"key":"ProjetoBasicoDerivadoObjeto__ProjetoBasico1_Objeto1"},
+  {"variables":["ProjetoBasicoDerivadoObjeto__ProjetoBasico1_Objeto2"],"cells":3,"sha256":"face083b0a63f20f2d645bb40f03759eff842340a1447d27e938abb0fb734d1d","values":[0.99,0.01,0],"key":"ProjetoBasicoDerivadoObjeto__ProjetoBasico1_Objeto2"},
+  {"variables":["ProjetoBasicoLicitacao__Licitacao1"],"cells":4,"sha256":"7b36d199125eea642faa37080d4e3e62d887d1d110cb6717caf32e9318ae8160","values":[0.25,0.25,0.25,0.25],"key":"ProjetoBasicoLicitacao__Licitacao1"},
+  {"variables":["ProjetoBasicoLicitacao__Licitacao2"],"cells":4,"sha256":"a770417af58e48fc27700e7a24b83488a9e4999fec85c430b0a81a34390ff378","values":[0.25,0.25,0.25,0.25],"key":"ProjetoBasicoLicitacao__Licitacao2"},
+  {"variables":["RelacaoPessoal__Empresa1_Empresa1"],"cells":3,"sha256":"220b2ec9a745a5378abab75696405fbf7ec3571cd4ab9239faba9c887ba23e61","values":[0.99,0.01,0],"key":"RelacaoPessoal__Empresa1_Empresa1"},
+  {"variables":["RelacaoPessoal__Empresa1_Empresa2"],"cells":3,"sha256":"54456acaf9d613cf12eadcd9b8cff119d207590ca7945a1cf9b3c469ca27bc31","values":[0.99,0.01,0],"key":"RelacaoPessoal__Empresa1_Empresa2"},
+  {"variables":["SocioLaranja__Empresa1_Socio1"],"cells":3,"sha256":"994c3ceb05f8065176ccfe31754d085c8011738fd8d3830c6d343f5c660a3e4b","values":[0.999,0.001,0],"key":"SocioLaranja__Empresa1_Socio1"},
+  {"variables":["SocioLaranja__Empresa2_Socio1"],"cells":3,"sha256":"e19e81e6b436b9735921465989732fdcaafc86ba3060cf861182655a459ad461","values":[0.999,0.001,0],"key":"SocioLaranja__Empresa2_Socio1"},
+  {"variables":["Socio__Empresa1"],"cells":1,"sha256":"ccce1158809a88cff2c94dba4905052c0dad35ee6b723c5e875cdeee881e4dc3","values":[1],"key":"Socio__Empresa1"},
+  {"variables":["Socio__Empresa2"],"cells":1,"sha256":"de13b57820e16e08b375deab3e51ef98e824c1f73132041887b0a5debc0aa438","values":[1],"key":"Socio__Empresa2"},
+  {"variables":["Tamanho__Empresa1"],"cells":3,"sha256":"df064531fbca9a88d56fa1660d7b6a452cf8ec01c51b5cf91429658b06ea559b","values":[0.33333334,0.33333334,0.33333334],"key":"Tamanho__Empresa1"},
+  {"variables":["Tamanho__Empresa2"],"cells":3,"sha256":"31a00270cd0a34902974dad181418e5a7f6a921436dea2445ea2ead029a67a40","values":[0.33333334,0.33333334,0.33333334],"key":"Tamanho__Empresa2"},
+  {"variables":["VencedorLicitacao__Licitacao1"],"cells":4,"sha256":"359ba0c7bc1150e98110bf4ad67d71cfab0636e536d1a1e9450663637616d341","values":[0.25,0.25,0.25,0.25],"key":"VencedorLicitacao__Licitacao1"},
+  {"variables":["VencedorLicitacao__Licitacao2"],"cells":4,"sha256":"deb3a524e790f19c96b7b716be398a5c46e55394fb307dec11164977c1b2626c","values":[0.25,0.25,0.25,0.25],"key":"VencedorLicitacao__Licitacao2"}
+ ]
+}
