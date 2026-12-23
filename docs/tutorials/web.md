@@ -9,8 +9,8 @@ fill its tables, name it, export it, and delete and restore it. It takes about f
 *Em português: [Sua primeira rede no navegador](../pt/tutorial-web.md).*
 
 Before you start, run the web editor on your computer: unzip the release's compose file and run
-`docker compose up`, or run `java -jar unbbayes-web-1.0.0.jar` with Java 21 (see
-[Start it](../user-guide/web-editor.md#start-it)). Then open <http://localhost:8080/>. On an Apple-silicon Mac with Web 1.0.0, see the known issue ([#2180](https://github.com/UnBBayes/unbbayes/issues/2180), in [Start it](../user-guide/web-editor.md#start-it)): add `platform: linux/amd64`.
+`docker compose up`, or run `java -jar unbbayes-web-1.1.0.jar` with Java 21 (see
+[Start it](../user-guide/web-editor.md#start-it)). Then open <http://localhost:8080/>.
 
 **Or try it online** at <https://web.unbbayes.org>: nothing to install. There, anyone with a network's link can open
 and edit it, so keep private models off it, and deleting is turned off, so skip step 10.
@@ -19,7 +19,8 @@ and edit it, so keep private models off it, and deleting is turned off, so skip 
 
 The start page has **New network**, **Open a file…** (or drop a file on the page), four examples, and
 your recent networks (on a public server, only those this browser opened). Under the connection line are the versions of the web editor and of the
-core.
+core. On the public copy, a note under them says what that site counts and stores, with a link, **What it counts
+and stores**, to the user guide's Privacy section; a server you run yourself sends nothing and shows no such note.
 
 ![The start page: new network, open a file, examples and the networks on this server](../assets/tutorials/web/1-start.png)
 

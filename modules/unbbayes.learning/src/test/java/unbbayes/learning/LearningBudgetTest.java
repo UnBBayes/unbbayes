@@ -6,6 +6,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.BeforeClass;
@@ -21,6 +26,7 @@ import unbbayes.learning.search.HillClimbingSearch;
 import unbbayes.learning.search.LocalSearch;
 import unbbayes.learning.search.SearchResult;
 import unbbayes.learning.search.TabuSearch;
+import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /**
@@ -277,6 +283,43 @@ public class LearningBudgetTest {
 		assertEquals(plain.getSkeletonEdgeCount(), timedRun.getSkeletonEdgeCount());
 	}
 
+	/** Out of time in the search phase, after a finished skeleton: the best structure so far (#1090). */
+	@Test
+	public void mmhcStoppedInTheSearchKeepsItsSkeleton() {
+		MaxMinHillClimbing full = mmhc();
+		SearchResult unlimited = full.learn();
+		// a score that sleeps 20 ms per family scored (the cache keeps repeats quick): the skeleton's tests
+		// take a few ms, the start's 8 families about 160 ms, so the deadline falls in the search
+		final unbbayes.learning.score.LocalScore bic = Scores.parse("BIC");
+		MaxMinHillClimbing slow = mmhc().setScore(new unbbayes.learning.score.LocalScore() {
+			public double score(double[][] counts) {
+				try {
+					Thread.sleep(20);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+				return bic.score(counts);
+			}
+
+			public String getName() {
+				return bic.getName();
+			}
+		});
+		SearchResult result = slow.setBudget(LearningBudget.ofMillis(200)).learn();
+		assertTrue(result.isStoppedEarly());
+		// the skeleton finished, so it is the unlimited run's; the search stopped short of its end
+		assertEquals(full.getSkeletonEdgeCount(), slow.getSkeletonEdgeCount());
+		assertTrue(result.getMoves() < unlimited.getMoves());
+		assertTrue(Dag.fromParents(result.getParents()).isAcyclic());
+		boolean[][] skeleton = slow.getSkeleton();
+		int[][] parents = result.getParents();
+		for (int child = 0; child < parents.length; child++) {
+			for (int parent : parents[child]) {
+				assertTrue("an arc outside the skeleton", skeleton[parent][child]);
+			}
+		}
+	}
+
 	@Test
 	public void mmhcCancelStillThrows() {
 		CancelFlag flag = new CancelFlag();
@@ -287,6 +330,80 @@ public class LearningBudgetTest {
 		} catch (LearningCancelledException expected) {
 			// cancelled
 		}
+	}
+
+	// ---------------------------------------------------------------- K2 and the toolkits
+
+	@Test
+	public void k2WithAZeroBudgetKeepsItsRequiredParents() {
+		List<Node> variables = KnownNetworks.learningVariables(asia);
+		K2 run = K2.withBudget(variables, rows, null, rows.length, "MDL", "", false,
+				new StructureConstraints().require("A", "T"), LearningBudget.ofMillis(0));
+		assertTrue(run.isStoppedEarly());
+		for (Node variable : variables) {
+			if (variable.getName().equals("T")) {
+				assertEquals(1, variable.getParents().size());
+				assertEquals("A", variable.getParents().get(0).getName());
+			} else {
+				assertEquals(variable.getName(), 0, variable.getParents().size());
+			}
+		}
+	}
+
+	@Test
+	public void k2WithAGenerousBudgetGivesTheUnlimitedResult() {
+		List<Node> plain = KnownNetworks.learningVariables(asia);
+		new K2(plain, rows, null, rows.length, "MDL", "", false);
+		List<Node> timed = KnownNetworks.learningVariables(asia);
+		assertFalse(K2.withBudget(timed, rows, null, rows.length, "MDL", "", false, null, LearningBudget.ofSeconds(600))
+				.isStoppedEarly());
+		assertEquals(parents(plain), parents(timed));
+	}
+
+	@Test
+	public void k2CancelStillThrowsAndRestores() {
+		List<Node> variables = KnownNetworks.learningVariables(asia);
+		CancelFlag flag = new CancelFlag();
+		flag.cancel();
+		try {
+			K2.withBudget(variables, rows, null, rows.length, "MDL", "", false, null,
+					LearningBudget.ofSeconds(600).withCancelFlag(flag));
+			fail("a cancelled K2 returned");
+		} catch (LearningCancelledException expected) {
+			assertEquals("[]", parents(variables).values().stream().filter(p -> !p.isEmpty()).collect(
+					java.util.stream.Collectors.toList()).toString());
+		}
+	}
+
+	/** Every algorithm that takes a budget, through the controller: out of time at once, it keeps the start. */
+	@Test
+	public void theControllerPassesTheBudgetOn() {
+		for (String algorithm : new String[] { "K2", "HillClimbing", "Tabu", "GES_DAG", "MMHC" }) {
+			String[] pamp = { AlgorithmController.PARADIGMS.Scoring.name(), algorithm, "BIC", "" };
+			assertTrue(algorithm, AlgorithmController.supportsBudget(pamp));
+			List<Node> variables = KnownNetworks.learningVariables(asia);
+			AlgorithmController run = new AlgorithmController(variables, rows, null, rows.length, pamp, false,
+					new StructureConstraints().require("A", "T"), LearningBudget.ofMillis(0));
+			assertTrue(algorithm, run.isStoppedEarly());
+			Map<String, List<String>> found = parents(variables);
+			assertEquals(algorithm + " " + found, Arrays.asList("A"), found.get("T"));
+			List<Node> free = KnownNetworks.learningVariables(asia);
+			assertFalse(algorithm, new AlgorithmController(free, rows, null, rows.length, pamp, false, null,
+					LearningBudget.ofSeconds(600)).isStoppedEarly());
+		}
+		assertFalse(AlgorithmController.supportsBudget(new String[] { "IC", "PC-stable", "", "" }));
+	}
+
+	private static Map<String, List<String>> parents(List<Node> variables) {
+		Map<String, List<String>> ret = new TreeMap<String, List<String>>();
+		for (Node variable : variables) {
+			List<String> names = new ArrayList<String>();
+			for (Node parent : variable.getParents()) {
+				names.add(parent.getName());
+			}
+			ret.put(variable.getName(), names);
+		}
+		return ret;
 	}
 
 	/** @return the score, sleeping {@code millis} before each family score. */

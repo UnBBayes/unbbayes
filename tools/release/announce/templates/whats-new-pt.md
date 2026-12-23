@@ -1,88 +1,89 @@
 # Novidades: versão {{core}}
 
-O UnBBayes {{core}} (dezembro de 2026) vem depois da [{{published}}](https://github.com/UnBBayes/unbbayes/releases/tag/v{{published}}),
-publicada em 6 de dezembro de 2026 como a primeira versão no GitHub desde a 4.22.18 (março de 2020). Baixe a {{core}} na
+O UnBBayes {{core}} (dezembro de 2026) vem depois da 4.49.0 (13 de dezembro de 2026). Baixe-a na
 [página da versão {{core}}](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}})
-e siga [Instalar e executar](../instalar.md). Os anúncios estão no site principal, em inglês:
-[UnBBayes {{core}}: security and reliability fixes](https://unbbayes.org/news/2026-12-core-stable/); o da {{published}}, com imagens de antes e depois, é
-[UnBBayes {{published}}: a new editor](https://unbbayes.org/news/2026-12-new-editor/). Esta página lista o que é novo desde a {{published}}; as versões anteriores têm página própria, na lista de
-[Novidades](index.md), e a da {{published}} é [esta]({{published}}.md).
+e siga [Instalar e executar](../instalar.md). As versões anteriores têm página própria, na lista de
+[Novidades](index.md).
 
-![asia.net no editor da {{core}}](../../assets/whats-new/{{core}}/after-pt/light/02-edit.png#only-light)
-![asia.net no editor da {{core}}](../../assets/whats-new/{{core}}/after-pt/dark/02-edit.png#only-dark)
+![Arquivo > Abrir da galeria... na versão {{core}} do programa: os modelos da galeria com crédito, fonte e licença](../../assets/whats-new/{{core}}/after-pt/light/open-from-gallery.png#only-light)
+![Arquivo > Abrir da galeria... na versão {{core}} do programa: os modelos da galeria com crédito, fonte e licença](../../assets/whats-new/{{core}}/after-pt/dark/open-from-gallery.png#only-dark)
 
 *In English: [What's new in {{core}}](../../project/whats-new/{{core}}.md).*
 
 ## O que mudou
 
-A {{published}} foi publicada em 6 de dezembro de 2026. A {{core}} acrescenta {{since_bugs}} correções de erros (números {{since_bug_first}} a {{since_bug_last}} no
-[`RELEASE.txt`](../../../RELEASE.txt)), duas pequenas funcionalidades visíveis e uma nova versão de três plug-ins.
+A {{core}} trata de arquivos robustos e números honestos: arquivos ruins falham com uma mensagem clara, os números
+são mais precisos e o programa fica mais fácil de usar com leitor de tela. Traz o aprendizado a partir de dados
+para a camada de ações, uma galeria de redes e a compilação mais rápida de redes MEBN grandes.
 
-### Segurança
+### Novo
 
-- **Arquivos XMLBIF não podem mais ler os seus arquivos.** Os leitores de XMLBIF (`.xml`) resolviam *entidades
-  externas de XML* (XXE): um arquivo preparado de propósito podia fazer o UnBBayes ler um arquivo local ou
-  acessar uma URL (#752). Agora eles recusam qualquer declaração `DOCTYPE`. A {{published}} e as anteriores
-  são afetadas, no aplicativo, no servidor MCP e na importação pela web. O
-  [aviso de segurança](../seguranca-xmlbif.md) diz o que fazer; até atualizar, abra arquivos XMLBIF só de
-  quem você conhece.
+- **Uma galeria de redes** (#1894, #1801). Cinco redes do bnlearn (Sachs, CHILD, Insurance, Hailfinder e Win95pts)
+  estão em `examples/gallery/bnlearn/` no repositório, com a origem de cada tabela, e suas crenças coincidem com as
+  do pgmpy até 1e-5. **Arquivo > Abrir da galeria...** lista cada modelo com crédito, fonte e licença, baixa-o da
+  fonte, confere-o com um SHA-256 fixo e o abre. As redes estão no repositório, não no ZIP do programa.
+- **Aprendizado a partir de dados na camada de ações** (#1088, #1089). `load_data` guarda um conjunto de dados na
+  sessão (um arquivo CSV com linha de cabeçalho ou o formato de texto do aprendizado), `learn_network` aprende uma
+  rede com ele e `fit_cpts` aprende as tabelas da rede aberta. Aparecem quando há um aprendiz instalado: o plug-in
+  Learning 1.16.0, que vem depois desta versão.
+- **Redes MEBN grandes compilam** (#2109, #2069). A árvore de junção é triangulada com a regra min-fill e
+  reinícios com semente; na rede de um estudo MEBN, a maior clique cai de 143.327.232 para 8.388.608 células. As
+  probabilidades a posteriori não mudam.
+- **Uma MEBN de demonstração**, `examples/mebn/ProcurementRedFlags` (#1983): sinais de alerta em compras públicas,
+  com variáveis ocultas e tabelas noisy-or. Está no repositório; toda probabilidade é ilustrativa. Veja
+  [Uma ontologia PR-OWL 2 no editor MEBN](../prowl2.md#um-segundo-exemplo-sinais-de-alerta-em-compras-públicas).
+- **Plug-ins podem traduzir seus menus** (#552): um pacote de recursos `<id do plug-in>.PluginResources` dá os
+  nomes dos itens de menu e as dicas em cada idioma.
+- **Documentação** (#151): cinco páginas novas, em inglês e português: Avaliar uma rede, Usar o UnBBayes como
+  biblioteca, Arquitetura, Plug-ins: visão geral e História.
 
-### Arquivos
+### Corrigido
 
-- **Salvar é atômico** (#1035): um arquivo `.net`, `.dne` ou `.xml` é escrito num arquivo temporário ao lado do
-  destino e depois renomeado por cima dele; se algo falhar no meio, o arquivo antigo continua intacto, em vez de
-  um arquivo pela metade.
-- Corrigidos casos em que salvar e abrir de novo perdia dados: nome de nó `.net` com espaço, vírgula, aspas,
-  barra invertida ou parêntese aberto (#775, #879) e `#` em texto de explicação; tabulação ou quebra de linha
-  em nome de nó ou de estado do XMLBIF (#777). Um arquivo `.net` truncado agora informa que não está conforme,
-  em vez de gerar um `NullPointerException` (#776), e redes cujas tabelas guardam um ruído minúsculo de ponto
-  flutuante, como `Pathfinder.net`, compilam em vez de serem recusadas por "não ser uma distribuição" (#714).
-
-### Inferência
-
-- Árvore de junção: absorver uma mensagem estava errado quando as tabelas listavam as variáveis em ordens
-  diferentes (#815); propagações na mesma sessão compartilhavam tabelas temporárias e podiam se corromper
-  (#816); depois de uma tabela enorme, toda propagação seguinte ficava até 228 vezes mais lenta (#838); as
-  marginais perdiam precisão em cliques muito grandes (#847); a inferência não depende mais do código hash de
-  identidade dos objetos (#760).
-- Evidência: a probabilidade conjunta de "não estado" num nó com três ou mais estados estava errada (#920);
-  informar uma nova verossimilhança de evidência suave sem reiniciar aplicava a antiga e a nova (#921);
-  evidência suave condicional em nós sem clique em comum dá um erro claro em vez de um `NullPointerException`
-  (#922). Diagramas de influência: a probabilidade da evidência era 0 depois de qualquer achado e as marginais
-  dos nós de chance não eram normalizadas (#193). `getAllDSeparatedNodes` deixava nós de fora quando recebia
-  todos os nós da rede (#192).
-
-### O editor
-
-- A janela, o Dock, a caixa Sobre e os ícones do lançador mostram a **nova marca do UnBBayes**, a mesma do site
-  (#1271).
-- Redimensionar ou mover um nó enquanto seus arcos eram criados ou removidos podia gerar uma
-  `ConcurrentModificationException` (#1289).
-- O título da janela de aprendizagem em inglês é "Edit the Learned Network" (#245), e os menus que os plug-ins
-  acrescentam nunca vêm depois de **Ajuda**, que é sempre o último menu (#242).
-
-### Plug-ins
-
-- **Aprendizagem** ({{plugin:unbbayes.learning}}): novos algoritmos de aprendizagem de estrutura (escores BDeu, BIC, AIC e K2; busca tabu e subida de
-  encosta com reinícios; PC-stable; busca gulosa de equivalência; subida de encosta max-min; força dos arcos por
-  bootstrap), arcos obrigatórios e proibidos, e um ajustador de parâmetros com priors e EM. Ferramentas >
-  Aprendizagem preenche valores faltantes com um único EM sobre a rede toda.
-- **Árvore de junção LPE** ({{plugin:unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm}}) e **Noisy-MAX** ({{plugin:unbbayes.prs.bn.inference.extension.NoisyMax}}): nomes dos algoritmos, painéis de opções, nomes das abas e
-  textos de status seguem o idioma da interface (#534, #554).
+- **O log4j 1.2 foi removido** (#1735): chegou ao fim da vida em 2015 e tem CVEs abertas. O registro passa pelo
+  SLF4J com o Log4j 2, e o `log4j2.xml`, ao lado dos lançadores, define os níveis. Um arquivo `log4j.properties`
+  não é mais lido.
+- **A normalização é mais precisa** (#2091): uma probabilidade a posteriori podia somar 0,9999646; a tolerância
+  agora é 1e-6.
+- **Arquivos corrompidos**: um arquivo `.dne` vazio ou com lixo é recusado com um erro, não carregado como rede
+  vazia (#1200); uma clique de mais de 2^31 células dá um erro claro, não `NegativeArraySizeException` (#2194).
+- **Decisões e diagramas de influência**: Avaliar num diagrama de influência diz que a avaliação vale só para redes
+  bayesianas (#306), e clicar com o botão direito num estado de nó de decisão na árvore de evidências não mostra
+  mais um erro (#291).
+- **Arquivos de evidência em modo texto** (`-i ARQUIVO`) aceitam nomes de estado com espaços, e um nó ou estado
+  desconhecido é informado com o número da linha (#292).
+- **Consultas MEBN terminam** quando todos os filhos de um nó central são pais de um mesmo nó (#2069).
+- **Acessibilidade e temas**: os botões da barra de ferramentas da janela da rede têm nome (#1853); Ajuda > Sobre
+  é legível no tema escuro, com contraste de pelo menos 4,5:1 (#1854).
+- Um plug-in cujo plug-in pré-requisito falta agora recebe um aviso no console em vez de sumir (#2367); a janela de
+  conflito de E/S em português lê-se corretamente (#2368); as redes do bnlearn abrem organizadas, não empilhadas
+  num só ponto (#2467); a janela Editar a rede aprendida abre no tamanho da rede (#491); o registro da compilação
+  não compete mais com a construção (#998); o exemplo ALARM não tem nós sobrepostos (#1777).
+- Correções do **Assistente do UnBBayes (alfa)**: veja as notas de versão do próprio Assistente.
 
 ### Para desenvolvedores
 
-- Um plug-in pode indicar um **resource bundle** para os nomes e descrições dos painéis de função de
-  probabilidade que ele acrescenta (o parâmetro opcional `resourceBundle` do ponto de extensão
-  `ProbabilityFunctionPanel`), para que os nomes das abas sigam o idioma do usuário (#554).
-- Na [camada de ações](../../developer/action-layer.md) (em inglês), `remove_node` não falha mais depois de
-  `set_states` numa rede compilada (#789).
+- **O servidor REST inicial em Spring Boot foi removido na 4.50.0** (#1564): o módulo `modules/unbbayes.server.springframework.boot`
+  e seus endpoints `/api/networks`, obsoletos desde a 4.49.0 (#1329). Use a API REST v1 do servidor web.
+- O mapa de algoritmos de `GlobalOptionsDialog` agora tem chaves `JRadioButton` (#552): um plug-in que o
+  sobrescreve deve mudar o tipo da chave e ser recompilado. Tipos públicos novos: `DataLearner`, `DataTable` e
+  `LearningActions`; o resto são acréscimos. O núcleo é compilado com um só nível de Java, `--release 8` (#1440).
+
+## Limites conhecidos
+
+- **A {{core}} ainda não está no Maven Central.** O envio espera o limite mensal do Central para versões novas de
+  artefatos, até 1º de janeiro de 2027 (UTC). Até lá, use o arquivo para baixar.
+- **O aprendizado a partir de dados precisa do plug-in Learning 1.16.0**, que exige o núcleo {{core}} e vem depois
+  desta versão.
+- Compilar uma rede com clique acima de 2^20 células pode levar alguns segundos a mais (até 150 triangulações
+  extras). As redes que acompanham o programa não são afetadas.
+- Uma URL digitada em **Arquivo > Abrir da galeria...** abre sem a conferência do SHA-256, e a janela avisa.
+- O Assistente é alfa.
 
 ## Números de versão
 
 Cada componente do UnBBayes é numerado `maior.funcionalidades.correções`, contando as funcionalidades e as
 correções de erros desde a primeira versão dele. Da 4.22.18 à {{core}} o núcleo ganhou **{{features}} funcionalidades**
-(números {{feature_first}} a {{feature_last}}) e **{{bugs}} correções** ({{bug_first}} a {{bug_last}}). A lista completa, com a issue do GitHub de cada item, está no
+(números {{feature_first}} a {{feature_last}}) (o número de correção recomeça a cada funcionalidade nova, então as correções não são contadas aqui). A lista completa, com a issue do GitHub de cada item, está no
 [`RELEASE.txt`](../../../RELEASE.txt) (em inglês). Cada plug-in tem seu próprio número e seu `RELEASE.txt`. A seção
 "Names and versions" do [CONTRIBUTING.md](../../../CONTRIBUTING.md) explica o esquema.
 

@@ -56,6 +56,18 @@ public class GesToolkit {
 	 */
 	public GesToolkit(boolean extendToDag, List<Node> variables, int[][] dataBase, int[] vector, long caseNumber,
 			String metric, String param, boolean compacted, StructureConstraints constraints) {
+		this(extendToDag, variables, dataBase, vector, caseNumber, metric, param, compacted, constraints, null);
+	}
+
+	/**
+	 * Runs GES with a time budget (issue #1090): when its deadline passes, GES keeps the class its last
+	 * finished step left ({@code getResult().isStoppedEarly()}).
+	 *
+	 * @param budget the time budget and cancel switch; null for unlimited.
+	 * @see #GesToolkit(boolean, List, int[][], int[], long, String, String, boolean, StructureConstraints)
+	 */
+	public GesToolkit(boolean extendToDag, List<Node> variables, int[][] dataBase, int[] vector, long caseNumber,
+			String metric, String param, boolean compacted, StructureConstraints constraints, LearningBudget budget) {
 		Boolean turning = turningOption(param);
 		Map<String, Long> options = LocalSearchToolkit.parseOptions(withoutTurning(param));
 		for (String key : options.keySet()) {
@@ -66,7 +78,7 @@ public class GesToolkit {
 		LocalSearchToolkit.ToolkitScore score = new LocalSearchToolkit.ToolkitScore(variables, dataBase, vector,
 				caseNumber, metric, compacted);
 		GreedyEquivalenceSearch ges = new GreedyEquivalenceSearch(score)
-				.setConstraints(withCurrentParents(variables, constraints));
+				.setConstraints(withCurrentParents(variables, constraints)).setBudget(budget);
 		if (options.containsKey("maxmoves")) {
 			ges.setMaxSteps(options.get("maxmoves").intValue());
 		}

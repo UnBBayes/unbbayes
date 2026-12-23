@@ -41,6 +41,10 @@ import unbbayes.prs.bn.ProbabilisticNode;
  * <ul>
  * <li>{@code describe NET}: nodes, states, parents and every CPT row, by name</li>
  * <li>{@code sample NET N SEED OUT.tsv}: N cases by forward sampling, tab-separated with a header</li>
+ * <li>{@code build SPEC.json OUT.net}: writes a network from {name, nodes: [{name, states, parents,
+ * cpt: [{given, p}]}]} (the shape {@code describe} returns); the R1 generators use it (#2561)</li>
+ * <li>{@code treewidth NET}: {treewidth, cliques, max_clique_states} from UnBBayes's own triangulation
+ * and junction tree (largest clique size minus one: an upper bound on the true treewidth)</li>
  * <li>{@code query NET QUERIES.json}: exact posteriors of [{target, evidence}] (null if P(e)=0)</li>
  * <li>{@code learn DATA.tsv STATES_NET OUT.net [K2|HC]}: K2 with MDL in the column order of the
  * file, or hill climbing with BDeu, then parameter learning; STATES_NET fixes the states</li>
@@ -59,7 +63,13 @@ public class EvalKit {
 		Object result;
 		switch (args[0]) {
 		case "describe":
-			result = describe(load(args[1]));
+			result = describe(load(args[1]), args.length > 2 && "exact".equals(args[2]));
+			break;
+		case "build":
+			result = build(new JSONObject(Files.readString(new File(args[1]).toPath())), new File(args[2]));
+			break;
+		case "treewidth":
+			result = treewidth(load(args[1]));
 			break;
 		case "sample":
 			result = sample(load(args[1]), Integer.parseInt(args[2]), Long.parseLong(args[3]), new File(args[4]));
@@ -80,6 +90,68 @@ public class EvalKit {
 			throw new IllegalArgumentException("unknown command " + args[0]);
 		}
 		out.println(result);
+	}
+
+	/** Builds and saves the network a spec describes; CPT rows not in the spec stay uniform. */
+	static JSONObject build(JSONObject spec, File out) throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork(spec.optString("name", "net"));
+		JSONArray nodes = spec.getJSONArray("nodes");
+		int i = 0;
+		for (int k = 0; k < nodes.length(); k++) {
+			JSONObject n = nodes.getJSONObject(k);
+			ProbabilisticNode node = new ProbabilisticNode();
+			node.setName(n.getString("name"));
+			node.setDescription(n.optString("description", n.getString("name")));
+			JSONArray states = n.getJSONArray("states");
+			for (int s = 0; s < states.length(); s++) {
+				node.appendState(states.getString(s));
+			}
+			node.getProbabilityFunction().addVariable(node);
+			node.setPosition(100 + 300 * (i % 10), 80 + 254 * (i / 10));
+			i++;
+			net.addNode(node);
+		}
+		for (int k = 0; k < nodes.length(); k++) {
+			JSONObject n = nodes.getJSONObject(k);
+			JSONArray parents = n.getJSONArray("parents");
+			for (int j = 0; j < parents.length(); j++) {
+				net.addEdge(new Edge(net.getNode(parents.getString(j)), net.getNode(n.getString("name"))));
+			}
+		}
+		for (int k = 0; k < nodes.length(); k++) {
+			JSONObject n = nodes.getJSONObject(k);
+			ProbabilisticNode node = (ProbabilisticNode) net.getNode(n.getString("name"));
+			PotentialTable table = node.getProbabilityFunction();
+			JSONArray rows = n.getJSONArray("cpt");
+			for (int r = 0; r < rows.length(); r++) {
+				JSONObject given = rows.getJSONObject(r).getJSONObject("given");
+				JSONArray p = rows.getJSONObject(r).getJSONArray("p");
+				int[] coord = new int[table.getVariablesSize()];
+				for (int v = 1; v < coord.length; v++) {
+					ProbabilisticNode parent = (ProbabilisticNode) table.getVariableAt(v);
+					coord[v] = stateIndex(parent, given.getString(parent.getName()));
+				}
+				for (int s = 0; s < p.length(); s++) {
+					coord[0] = s;
+					table.setValue(coord, (float) p.getDouble(s));
+				}
+			}
+		}
+		new NetIO().save(out, net);
+		return new JSONObject().put("file", out.getPath()).put("nodes", nodes.length());
+	}
+
+	/** The width UnBBayes's junction tree gives: the largest clique's size minus one. */
+	static JSONObject treewidth(ProbabilisticNetwork net) {
+		new JunctionTreeAlgorithm(net).run();
+		int widest = 0;
+		double cells = 0;
+		for (unbbayes.prs.bn.Clique clique : net.getJunctionTree().getCliques()) {
+			widest = Math.max(widest, clique.getNodesList().size());
+			cells = Math.max(cells, clique.getProbabilityFunction().tableSize());
+		}
+		return new JSONObject().put("treewidth", widest - 1).put("cliques", net.getJunctionTree().getCliques().size())
+				.put("max_clique_states", cells);
 	}
 
 	static ProbabilisticNetwork load(String path) throws Exception {
@@ -130,6 +202,11 @@ public class EvalKit {
 	}
 
 	static JSONObject describe(ProbabilisticNetwork net) {
+		return describe(net, false);
+	}
+
+	/** @param exact keep every CPT value as stored (a float), instead of rounding to 6 decimals */
+	static JSONObject describe(ProbabilisticNetwork net, boolean exact) {
 		JSONArray nodes = new JSONArray();
 		for (Node n : net.getNodes()) {
 			ProbabilisticNode node = (ProbabilisticNode) n;
@@ -150,7 +227,7 @@ public class EvalKit {
 				}
 				JSONArray p = new JSONArray();
 				for (double v : row(node, config)) {
-					p.put(Math.round(v * 1e6) / 1e6);
+					p.put(exact ? v : Math.round(v * 1e6) / 1e6);
 				}
 				rows.put(new JSONObject().put("given", given).put("p", p));
 			}

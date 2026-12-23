@@ -43,7 +43,9 @@ import unbbayes.prs.id.DecisionNode;
  * <b>Time limit (D3).</b> learn_network and fit_cpts run the learner on a worker thread for at
  * most {@link NetworkSession#getLearnTimeoutSeconds()}. Past it the call fails with
  * {@link ActionException#TIMEOUT}, the learner is asked to stop, and the session is left as it
- * was. Until that worker has ended, every other learning call of the same {@link #all} set fails
+ * was. learn_network also gives the search a deadline inside that limit ({@code time_limit_seconds},
+ * issue #1090): a learner that supports it stops there and keeps the best structure so far, so the
+ * call returns a network ({@code stopped_early}) instead of a timeout. Until that worker has ended, every other learning call of the same {@link #all} set fails
  * with {@link ActionException#BUSY}; the other actions keep working.
  */
 public final class LearningActions {
@@ -106,6 +108,17 @@ public final class LearningActions {
 		 */
 		<T> T run(NetworkSession session, String what, final AtomicBoolean cancel, final Callable<T> work)
 				throws ActionException {
+			return run(session.getLearnTimeoutSeconds(), what, cancel, work);
+		}
+
+		/**
+		 * Runs {@code work} and waits for it at most {@code seconds}.
+		 *
+		 * @param seconds the time limit, above 0; learn_network's {@code time_limit_seconds} (#1090)
+		 * @see #run(NetworkSession, String, AtomicBoolean, Callable)
+		 */
+		<T> T run(double seconds, String what, final AtomicBoolean cancel, final Callable<T> work)
+				throws ActionException {
 			final Object[] result = new Object[1];
 			final Throwable[] failure = new Throwable[1];
 			Thread thread;
@@ -128,9 +141,8 @@ public final class LearningActions {
 				running = thread;
 			}
 			thread.start();
-			int seconds = session.getLearnTimeoutSeconds();
 			try {
-				thread.join(seconds * 1000L);
+				thread.join(Math.max(1L, Math.round(seconds * 1000)));
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 			}
@@ -138,7 +150,7 @@ public final class LearningActions {
 				cancel.set(true);
 				thread.interrupt();
 				throw new ActionException(ActionException.TIMEOUT,
-						what + " did not finish within " + seconds + " s and was stopped; nothing was changed",
+						what + " did not finish within " + exact(seconds) + " s and was stopped; nothing was changed",
 						"Use fewer variables or rows, give an order or required arcs, or try another algorithm.");
 			}
 			Throwable e = failure[0];
@@ -394,7 +406,10 @@ public final class LearningActions {
 							+ "open_network does (undo history included). Background knowledge narrows the search: "
 							+ "arcs that must or must not be there, and an order of variables (causes first). Use "
 							+ "fit_cpts instead to keep a structure you or the user built and learn only its numbers. "
-							+ "Stops with 'timeout' past the session's learning time limit.",
+							+ "The search has a time limit (time_limit_seconds, the session's learning limit if "
+							+ "omitted): when it runs out, the best network found so far is kept and the result says "
+							+ "stopped_early. Stops with 'timeout' only if the whole call (the search, then the "
+							+ "tables) does not finish within time_limit_seconds.",
 					Schema.object().optional("data", dataArgument())
 							.optional("algorithm", Schema.choice("The search; " + learner.getAlgorithms().get(0)
 									+ " if omitted", learner.getAlgorithms().toArray(new String[0])))
@@ -402,11 +417,18 @@ public final class LearningActions {
 							.optional("forbidden_arcs", arcs("Arcs the network must not have"))
 							.optional("order", Schema.strings("Variables in causal order: no arc goes from a later one "
 									+ "to an earlier one"))
-							.optional("name", Schema.string("The network's name; the data set's if omitted")),
+							.optional("name", Schema.string("The network's name; the data set's if omitted"))
+							.optional("time_limit_seconds", Schema.number("Seconds for the whole call, above 0 and "
+									+ "at most the session's learning time limit (its default). The search gets "
+									+ (int) Math.round(SEARCH_SHARE * 100) + "% of it and then keeps the best "
+									+ "network so far; the rest is for the tables")),
 					false);
 			this.learner = learner;
 			this.worker = worker;
 		}
+
+		/** The share of the time limit the structure search gets; the rest fits the tables (#1090). */
+		static final double SEARCH_SHARE = 0.8;
 
 		private static JSONObject arcs(String description) {
 			return Schema.list(description + ", each [from, to]", new JSONObject().put("type", "array")
@@ -461,8 +483,15 @@ public final class LearningActions {
 					checkColumn(data, name, "order");
 				}
 			}
+			int sessionLimit = session.getLearnTimeoutSeconds();
+			final double limit = args.optNumber("time_limit_seconds", sessionLimit);
+			if (!(limit > 0) || limit > sessionLimit) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS,
+						"time_limit_seconds must be above 0 and at most " + sessionLimit + ", not " + exact(limit),
+						"The session's learning time limit is " + sessionLimit + " s.");
+			}
 			final DataLearner.Request request = new DataLearner.Request(algorithm, arcs(args, "required_arcs", data),
-					arcs(args, "forbidden_arcs", data), order);
+					arcs(args, "forbidden_arcs", data), order, limit * SEARCH_SHARE);
 			String name = args.optString("name");
 			name = NetworkActions.checkNetworkName(name == null ? data.getName() : name);
 			if (data.getColumns().size() > session.getMaxNodes()) {
@@ -483,7 +512,7 @@ public final class LearningActions {
 			}
 			final AtomicBoolean cancel = new AtomicBoolean();
 			long start = System.nanoTime();
-			DataLearner.Learned learned = worker.run(session, "learn_network", cancel,
+			DataLearner.Learned learned = worker.run(limit, "learn_network", cancel,
 					new Callable<DataLearner.Learned>() {
 						public DataLearner.Learned call() throws Exception {
 							return learner.learn(data, request, reader(cancel));
@@ -511,10 +540,14 @@ public final class LearningActions {
 			for (Edge edge : net.getEdges()) {
 				arcs.put(new JSONArray().put(edge.getOriginNode().getName()).put(edge.getDestinationNode().getName()));
 			}
+			boolean stoppedEarly = learned.getReport().optBoolean("stoppedEarly", false);
 			described.put("arcs", arcs).put("data", data.getName()).put("seconds", NetworkSession.round(seconds))
-					.put("report", learned.getReport());
+					.put("stopped_early", stoppedEarly).put("report", learned.getReport());
 			return ok("Learned " + name + " from " + data.getName() + ": " + net.getNodeCount() + " nodes and "
-					+ net.getEdges().size() + " arcs. Check the arcs with the user: data shows association, and an "
+					+ net.getEdges().size() + " arcs."
+					+ (stoppedEarly ? " The search ran out of time and kept the best network it had found; a longer "
+							+ "time_limit_seconds, an order or required arcs may find a better one." : "")
+					+ " Check the arcs with the user: data shows association, and an "
 					+ "arc's direction may not be the causal one.", described, false);
 		}
 	}

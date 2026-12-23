@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.50.0" date="unreleased" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2477">
+				Plug-in MEBN 1.23.0: a query whose SSBN is too large no longer runs for hours. With a cell cap (HeadlessMebn Options.maxCells), a node whose own table would pass the cap is refused with CELL_CAP_EXCEEDED, naming the node and its size, before the tables are filled; in LahoreBombing33, IsAgentOf reads "any" agent at "any" venue and gets 17 parents, 387,420,489 cells. The MEBN d-separation pruner uses one breadth-first search instead of listing routes (the search of core #2069, for cores before 4.50.0), so LahoreBombing33 to 35 answer in about a second. The golden tests cover the three examples and the plug-in's own LahoreBombing, with a cap of 10,000,000 cells for 33 and 34. (2477)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="1843">
 				MCP server and action layer: nodes placed by default (add_node without x and y, create_network, bayes_update) are a belief card's width apart (300 px across, 200 px down) instead of 160, so their cards do not overlap once the network is compiled.
 			</action>
@@ -35,6 +38,9 @@
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="1089">
 				load_data reads a data file in the allowed folders (path): CSV with a header row, or the learning text format. missing lists more missing-value markers. Files are UTF-8, at most 64 MiB (NetworkSession.setMaxDataFileBytes), and the row and column limits are checked while reading.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1090">
+				learn_network takes time_limit_seconds: the whole call's time, above 0 and at most the session's learning limit (its default); past it the call fails with timeout. The search gets 80% of it (DataLearner.Request.getSearchSeconds, a five-argument Request): a learner that supports it keeps the best network so far when that runs out and the result says stopped_early, so the tables still have the remaining 20%. A four-argument Request has no search limit, as before. (1090)
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2451">
 				fit_cpts takes pseudocount: with prior_weight 0, the cases added to every cell of every table, above 0 (1, add-one smoothing, by default, so nothing changes without it; 1e-6 is near maximum likelihood). The result names the value used; 0 or less, or a pseudocount next to a prior, is refused. DataLearner has a five-argument fit with the pseudocount, a default method that takes only 1, so a learner written before it keeps working. (2451)
@@ -94,10 +100,13 @@
 				Plug-ins MEBN 1.22.0 and PR-OWL 2 RL 1.0.10: names with special characters no longer break or change knowledge-base queries. The PowerLoom knowledge base writes a name it would misread (a space, a parenthesis, #, a comma, a slash) between vertical bars and reads it back; plain names are written as before. The triplestore knowledge base percent-encodes the characters SPARQL forbids in an IRI. (342)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="1771">
-				Plug-in MEBN 1.22.0: a headless MEBN query (HeadlessMebn) whose SSBN cannot be built no longer breaks the queries after it. The query's PowerLoom modules are emptied when it ends, so a definition left by a failed query no longer makes every later query in the same program fail ("Can't evaluate the term null") or hang, on any model. (1771)
+				Plug-in MEBN 1.23.0: a headless MEBN query (HeadlessMebn) whose SSBN cannot be built no longer breaks the queries after it. The query's PowerLoom modules are emptied when it ends, so a definition left by a failed query no longer makes every later query in the same program fail ("Can't evaluate the term null") or hang, on any model. (1771)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2480">
+				Plug-in MEBN 1.23.0: a query no longer fails with a NullPointerException when the situation leaves a context node unknown (no finding says it is true or false) while the engine looks for an ordinary variable's entities. It fails with an error that names the context node, its MFrag and the entities; an unknown context is not read as false (the context-uncertainty path is 2549). Headless queries on an unfinished model, with resident nodes that declare no states, fail with an SSBN_FAILED error that names those nodes. examples/mebn/README.md lists the shipped examples that answer no query and why.
 			</action>
 			<action dev="Rommel Carvalho" type="update" issue="1771">
-				Plug-in MEBN 1.22.0: golden tests for the shipped MEBN examples. Each PR-OWL 1 example the MEBN plug-in loads (52 cases over examples/mebn and the plug-in's own examples, with their PowerLoom situation files) is queried through the headless API, and every posterior is compared with a committed expected file within 1e-6, so an engine change that moves a shipped example's numbers fails the build. The test list is the example list: an example with no case fails the build unless it is excluded with the issue that will test it (PR-OWL 2 and other plug-ins' examples, #2476). How to add a case and regenerate an expected file: docs/developer/mebn-golden-tests.md. (1771)
+				Plug-in MEBN 1.23.0: golden tests for the shipped MEBN examples. Each PR-OWL 1 example the MEBN plug-in loads (52 cases over examples/mebn and the plug-in's own examples, with their PowerLoom situation files) is queried through the headless API, and every posterior is compared with a committed expected file within 1e-6, so an engine change that moves a shipped example's numbers fails the build. The test list is the example list: an example with no case fails the build unless it is excluded with the issue that will test it (PR-OWL 2 and other plug-ins' examples, #2476). How to add a case and regenerate an expected file: docs/developer/mebn-golden-tests.md. (1771)
 			</action>
 			<action dev="Rommel Carvalho" type="update" issue="1772">
 				Plug-ins MEBN, PR-OWL 2 (Protege), PR-OWL 2 text mode and PR-OWL 2 RL build and pass their tests on Java 21 and Java 25, and compile with --release 21; their examples open the same way on both. A test keeps the PR-OWL 2 editor from turning on OSGi security, which would make the bundled Felix call System.setSecurityManager (it throws on Java 24 and later). The spike and its decision (merge the two PR-OWL 2 implementations, #344, before the OWL stack upgrade, #1436) are in docs/design/mebn-java-21-25.md. (1772)

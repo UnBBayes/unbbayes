@@ -8,7 +8,7 @@ prepara o banco de dados PostgreSQL de que o Tuffy precisa, roda a inferência e
 as exatas. Carregar leva uns cinco minutos; preparar o PostgreSQL pela primeira vez, uns quinze.
 
 *In English: [Try Markov logic networks](../tutorials/mln.md).
-Sem o editor, em código Java (em inglês): [Read a Markov logic network with the API](../tutorials/mln-api.md).*
+Sem o editor, em código Java: [Ler uma rede lógica de Markov com a API](mln-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md). Os nomes de menus abaixo são os da interface em
 português; entre parênteses, os da interface em inglês. A janela do plug-in MLN também segue o idioma do
@@ -224,7 +224,7 @@ também tenha câncer, então fumar custa peso.
 
 ## Próximos passos
 
-- [Read a Markov logic network with the API](../tutorials/mln-api.md) (em inglês): ler o mesmo programa em
+- [Ler uma rede lógica de Markov com a API](mln-api.md): ler o mesmo programa em
   código Java.
 - Os outros exemplos em `samples/` (`cse`, `ie`, `class`; veja `samples/USAGE.txt`) são MLNs maiores do projeto
   Alchemy.
