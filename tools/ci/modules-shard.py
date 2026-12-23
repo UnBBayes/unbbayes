@@ -65,7 +65,13 @@ SPLIT = {
 
 # extra Maven arguments of a shard (a `-D` the tests read), by shard name; none at present (the H9 halves used
 # -Dh9.slice=K/2 until #2679)
-ARGS = {}
+ARGS = {
+    # `rest` holds about 30 small modules whose tests ran one module after the other: 357 s of test classes (median
+    # of three main runs, 2026-12-23) on a runner with four cores, three of them idle. `-T 3` lets Maven test three
+    # modules at a time. Each module keeps its own JVM and its own folder, so nothing is shared that was not shared
+    # before, every module is still tested once, and no job is added (#2617).
+    'rest': ['-T', '3'],
+}
 
 
 def test_filter(shard):
