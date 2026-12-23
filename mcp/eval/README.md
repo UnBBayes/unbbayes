@@ -103,6 +103,9 @@ parallel; Ollama runs one model at a time.
   achieved treewidth per network, and each query with its answer. Generated networks go to `work/`.
   `r1/arms.py` is the arms (#2562): one `run(item, model, workdir)` interface for each arm of the
   preregistration, a `ChatModel` interface (`StubModel` for the tests) and the scoring of one answer.
+  `r1/t3_generate.py` is the T3 twins (#2564): random, plausible (same signs of qualitative influence) and renamed
+  twins of Asia, Child, Insurance and Alarm. `r1/t3-manifest.json` is the record: the eight queries of each version and
+  UnBBayes's answers. Child and Insurance are downloaded from bnlearn by `generate`, checked against a pinned SHA-256.
 - `run_eval.py`: the harness (tasks, prompts, model back ends, a small MCP client, scoring).
 - `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning
   (the Learning plug-in), CPT fitting with a Dirichlet prior, SHD.
