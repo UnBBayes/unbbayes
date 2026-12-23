@@ -198,6 +198,22 @@ public class CanvasPaletteTest {
 		assertEquals(new Color(0x343A46), CanvasPalette.DARK.nodeBorder());
 	}
 
+	/** The roles of Core 5.0's windows (#2980), against the backgrounds that the design page names. */
+	@Test
+	public void newWindowRolesHaveEnoughContrast() {
+		for (CanvasPalette p : new CanvasPalette[] {CanvasPalette.LIGHT, CanvasPalette.DARK}) {
+			for (Color role : new Color[] {p.controlOutline(), p.observed(), p.mostLikely(), p.otherStates()}) {
+				assertAtLeast(3, role, p.canvas());
+				assertAtLeast(3, role, p.nodeFill());
+			}
+			assertAtLeast(4.5, p.mostLikely(), p.canvas());
+			for (Color background : new Color[] {p.canvas(), p.nodeFill()}) {
+				assertAtLeast(4.5, p.text(), background);
+				assertAtLeast(4.5, p.mutedText(), background);
+			}
+		}
+	}
+
 	@Test
 	public void barColourGoesFromLowToHigh() {
 		CanvasPalette p = CanvasPalette.LIGHT;

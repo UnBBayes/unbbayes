@@ -5,6 +5,8 @@ import './theme/base.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { readOutcome } from './account/account';
+import { AccountProvider } from './account/AccountProvider';
 import { App } from './App';
 import { installCsrf } from './csrf';
 import { startVisitCount } from './analytics';
@@ -20,10 +22,23 @@ startVisitCount(); // only if this server turns it on (#1398)
 const locale = localeFor(navigator.language);
 document.documentElement.lang = locale;
 
+// what a sign-in came back with (#1347): read once, and taken out of the address
+const arrival = readOutcome(location.href);
+if (arrival.url !== location.href) {
+  history.replaceState(history.state, '', arrival.url);
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <TipProvider>
-      <App messages={messagesFor(locale)} networkId={new URLSearchParams(location.search).get('network')} author={tabAuthor()} />
+      <AccountProvider messages={messagesFor(locale)} outcome={arrival.outcome}>
+        <App
+          messages={messagesFor(locale)}
+          networkId={new URLSearchParams(location.search).get('network')}
+          author={tabAuthor()}
+          path={location.pathname}
+        />
+      </AccountProvider>
     </TipProvider>
   </StrictMode>,
 );

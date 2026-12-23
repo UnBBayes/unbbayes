@@ -81,6 +81,13 @@ public class SecurityConfig {
 				.requireCsrfProtectionMatcher(SecurityConfig::needsCsrf))
 				.headers(h -> h.cacheControl(cc -> cc.disable()).frameOptions(f -> f.deny())
 						.contentTypeOptions(Customizer.withDefaults()))
+				.exceptionHandling(e -> e.accessDeniedHandler((request, response, denied) -> {
+					if (SignInStartFilter.isStart(request)) {
+						SignInStartFilter.refuse(request, response, auth.baseUrl(), SignInOutcome.EXPIRED, 403);
+					} else {
+						response.sendError(403);
+					}
+				}))
 				.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED));
 		signIn.getObject().customize(http);
 		return http.build();

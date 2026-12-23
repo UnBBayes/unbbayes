@@ -41,14 +41,19 @@ class AccountSessions {
 		events.publishEvent(new SignedOut(signedIn.userId(), id));
 	}
 
-	/** Ends every session of an account, this browser's included. */
+	/**
+	 * Ends every session of an account, this browser's last: if the database fails half-way, the person is still signed
+	 * in here and can try again.
+	 */
 	void endAll(HttpServletRequest request, UUID userId) {
 		HttpSession session = request.getSession(false);
+		String current = session == null ? null : session.getId();
+		sessions.findByPrincipalName(userId.toString()).keySet().stream().filter(id -> !id.equals(current))
+				.forEach(sessions::deleteById);
 		if (session != null) {
 			// through the request, so this browser's cookie is taken back too
 			session.invalidate();
 		}
-		sessions.findByPrincipalName(userId.toString()).keySet().forEach(sessions::deleteById);
 		events.publishEvent(new SignedOut(userId, null));
 	}
 

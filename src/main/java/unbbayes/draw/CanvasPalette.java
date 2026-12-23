@@ -395,6 +395,36 @@ public final class CanvasPalette {
 	 */
 	public Color outline() { return outline; }
 
+	// The roles of Core 5.0's windows (#2980). They work whether that window is on or off, because the MEBN
+	// editor 2.0 uses them too. They may change until MEBN 2.0 has confirmed that they fit.
+
+	/**
+	 * The outline of a control, such as a field or a check box: the same as {@link #outline()}, at least 3:1
+	 * against {@link #canvas()} and {@link #nodeFill()}.
+	 * <p>
+	 * <b>Not yet public API:</b> it may change until the MEBN editor 2.0 has confirmed that it fits.
+	 */
+	public Color controlOutline() { return outline; }
+
+	/**
+	 * Marks what the user observed, and nothing else: its bar, check mark and outline. At least 3:1 on a card
+	 * and on the canvas, but not on a selected row, where the mark needs a {@link #nodeFill()} disc behind it.
+	 * Not yet public API (see {@link #controlOutline()}).
+	 */
+	public Color observed() { return evidence; }
+
+	/**
+	 * The bar of a node's most likely state. It says nothing about good or bad. Not yet public API (see
+	 * {@link #controlOutline()}).
+	 */
+	public Color mostLikely() { return accent; }
+
+	/**
+	 * The bars of the states that are neither observed nor the most likely. Always draw the number beside a
+	 * bar: a bar has less than 3:1 against its own track. Not yet public API (see {@link #controlOutline()}).
+	 */
+	public Color otherStates() { return outline; }
+
 	/** The colour of the small type badge drawn on a node of the given kind. */
 	public Color badge(NodeStyle.Kind kind) {
 		switch (kind) {
