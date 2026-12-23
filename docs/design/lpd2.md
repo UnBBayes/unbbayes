@@ -1,6 +1,6 @@
 # LPD 2: one language for MEBN distributions, model files and numeric nodes
 
-**Status:** In review (the Research lead approved Part A on #2869 with five edits, applied; Part B is open) · **Issue:** #2597 — **Updated:** 2026-12-23
+**Status:** In review (the Research lead approved Part A and Part B on #2869; the Uber TL's engineering ruling is open) · **Issue:** #2597 — **Updated:** 2026-12-23
 
 An **LPD** (local probability distribution) is the script that says how a MEBN node depends on its parents. This
 note defines its next version, **LPD 2**. The same language covers the text format for whole models (#1213) and the
@@ -414,6 +414,11 @@ is empty, so `any` is false. No golden table of a shipped model depends on this.
 4. **Compare.** Both scripts must give the same table, within 1e-6, for the model's own queries. (Tables are `float`, so
    a stricter limit would only measure rounding.)
 
+**The translator also warns when a script *can* change,** even if step 4 finds no difference, because the user's next
+network may be the one with a missing parent. The test needs only the script: a condition can change only if it has a
+`~`, or an `|` between different parents (or different inputs of one parent). In the comparison below, every script that
+differed is flagged by this test. It flags 15 of the repository's 245 valid scripts.
+
 **Nothing is translated behind the user's back.** A script without the `lpd2` marker keeps its current meaning. The old
 front end stays until the comparison has held for a full release. If a script fails step 4, it stays as it is and the
 report names it.
@@ -494,6 +499,9 @@ This is the noisy-MAX example `or.ubf`: 30 parents give 2^31 cells, which today'
 - **No silent fallback.** A node that misses a better route says why, in `reason`.
 - **Vacuous `all`.** After grounding, `warnings` lists each node instance where an `all` was true because there was
   nothing to check.
+- **Instances left out.** `warnings` also lists each instance that a set left out because a parent it names isn't in the
+  network, with that parent's name. For example, in `all { st : A(st) and B(st) }` a ship without `B` is left out, and
+  the `all` can be true without it.
 - **Diagnostics** share the format: line, column, a stable code, a message and, where there is one, a fix. A check
   reports every error it finds, not just the first. The MCP server can return the same report, so an assistant can
   repair its own script. Two mistakes need especially clear messages, because they kept coming back in the authoring
@@ -539,7 +547,8 @@ Three points matter most to #2602:
   visible.
 - **D7. A closed list of aggregates.** Each one can be compiled through a small running value.
 - **D8. A set covers only instances whose named parents exist.** Today a missing parent is sometimes ignored and
-  sometimes excludes the instance. The translator reports a script that this affects, and the script stays as it is.
+  sometimes excludes the instance. The translator warns about every script that this can affect, and leaves
+  a script as it is if its tables differ.
 
 | Option for D5 | For | Against |
 |---|---|---|
@@ -563,7 +572,6 @@ Three points matter most to #2602:
 - **Risk: a translated table differs in a case no test covers.** Old scripts stay on the old front end unless their user
   converts them, and conversion compares the tables first.
 - **Question (Uber TL and Core, #2803):** the default number of bins, and the Core class names.
-- **Question (Research lead, Part B):** is D8 right, or should LPD 2 copy today's rule for missing parents?
 - **Question (Uber TL):** should an approximate route need an `approx` keyword in the script? This note proposes the
   label and the report instead, because every link would need the keyword in the first release.
 
