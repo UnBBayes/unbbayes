@@ -189,6 +189,7 @@ nav:
           - O editor web: pt/editor-web.md
           - Hospedar a versão web: pt/web-hosting.md
           - O Assistente UnBBayes: pt/assistente.md
+          - Usar um modelo hospedado com o assistente: pt/assistente-modelo-hospedado.md
           - Usar o UnBBayes a partir de um chat com IA: pt/servidor-mcp.md
           - O servidor MCP do UnBBayes: pt/guia-mcp.md
           - Demonstração: pt/demo-medico.md
@@ -265,6 +266,7 @@ nav:
       - The Bayesian network editor: user-guide/editor.md
       - The web editor: user-guide/web-editor.md
       - The UnBBayes Assistant: user-guide/assistant.md
+      - Use a hosted model with the assistant: user-guide/assistant-hosted.md
       - The MCP server (UnBBayes from an AI chat): user-guide/mcp.md
       - Open a model from the gallery: user-guide/open-from-gallery.md
       - Evaluating a network: user-guide/evaluation.md
