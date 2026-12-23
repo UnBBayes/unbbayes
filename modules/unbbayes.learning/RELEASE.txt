@@ -10,6 +10,7 @@ Number	Request ID	Summary
 
 BUG LIST
 Number	Request ID	Summary
+1	2545	The README.txt in the plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page (https://unbbayes.org/unbbayes/get-started/install/).
 
 UNBBAYES PLUGIN - LEARNING VERSION 1.16.0
 ----------------------------
