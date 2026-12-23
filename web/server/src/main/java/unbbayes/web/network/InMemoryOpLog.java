@@ -249,20 +249,26 @@ public class InMemoryOpLog implements OpLog {
 
 	@Override
 	public List<Entry> list(int limit) {
-		return list(limit, null);
+		return list(limit, owner -> true);
+	}
+
+	@Override
+	public List<Entry> listLegacy(int limit) {
+		return list(limit, owner -> owner.state() == Ownership.State.LEGACY);
 	}
 
 	@Override
 	public List<Entry> listOwned(java.util.UUID user, int limit) {
-		return list(limit, java.util.Objects.requireNonNull(user, "user"));
+		java.util.Objects.requireNonNull(user, "user");
+		return list(limit, owner -> user.equals(owner.ownerUser()));
 	}
 
-	/** @param owner only this account's networks; null for every network */
-	private List<Entry> list(int limit, java.util.UUID owner) {
+	/** @param listed which networks to list, by who they belong to */
+	private List<Entry> list(int limit, java.util.function.Predicate<Ownership> listed) {
 		List<Entry> entries = new ArrayList<>();
 		networks.forEach((id, log) -> {
-			if (log.deletedAt != null || owner != null && !owner.equals(log.ownership.ownerUser())) {
-				return; // soft-deleted (#1283), or not this owner's: not listed
+			if (log.deletedAt != null || !listed.test(log.ownership)) {
+				return; // soft-deleted (#1283), or not asked for: not listed
 			}
 			synchronized (log) {
 				OpRecord latest = log.ops.isEmpty() ? null : log.ops.get(log.ops.size() - 1);

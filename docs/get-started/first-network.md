@@ -46,6 +46,15 @@ An arc (arrow) goes from each parent to its child: `A → T`, `S → L`, `S → 
 
 ## 1. Open the example
 
+If your version has **File > Open Example...**, choose it, pick *Chest clinic* and press **Open**. While no network is
+open, one click on *Chest clinic* in the middle of the window does the same. The example opens as a copy: **Save** asks
+where to keep it.
+
+![The main window with no network open: start a new network, open one, or try Chest clinic, Oil wildcatter or Car buyer](../assets/open-example/1-start-en-light.png#only-light)
+![The main window with no network open: start a new network, open one, or try Chest clinic, Oil wildcatter or Car buyer](../assets/open-example/1-start-en-dark.png#only-dark)
+
+In an older version, open the file:
+
 1. Choose **File > Open...**.
 2. Go to the `examples/bn/net/` folder of your UnBBayes folder and open `asia.net`.
 

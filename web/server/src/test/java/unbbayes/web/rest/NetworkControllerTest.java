@@ -17,11 +17,13 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 import java.util.Base64;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.RejectedExecutionException;
 
 import org.json.JSONObject;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +51,12 @@ class NetworkControllerTest {
 
 	@MockitoBean
 	private NetworkService networks;
+
+	/** The network the tests use exists; the access check asks that first (#2968). */
+	@BeforeEach
+	void theNetworkExists() {
+		when(networks.ownership(ID)).thenReturn(Optional.of(Ownership.LEGACY));
+	}
 
 	private final HttpClient http = HttpClient.newHttpClient();
 
