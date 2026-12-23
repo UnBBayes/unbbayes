@@ -111,8 +111,8 @@ amostra, como variação total (TV; 0 é igual, 1 é o mais distante possível):
 | ImageTypeReport(p1) | 0,70; 0,15; 0,15 | SSBN_FAILED | - |
 
 Uma pergunta que falha é uma linha do relatório, não uma queda do programa. Aqui a rede da MTheory aprendida para
-`ImageTypeReport(p1)` precisa de uma tabela com mais de 2^31 células, mais do que a inferência exata consegue montar; o
-`report.json` tem a mensagem inteira. Os números aprendidos vêm de um mundo de 60 objetos; mais dados os aproximam.
+`ImageTypeReport(p1)` precisa de uma tabela maior do que a inferência exata consegue montar; o `report.json` traz a
+mensagem do UnBBayes, com o tamanho. Os números aprendidos vêm de um mundo de 60 objetos; mais dados os aproximam.
 
 ## 4. Faça uma pergunta sua
 

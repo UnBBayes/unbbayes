@@ -109,8 +109,8 @@ ground node of the sample, as total variation (TV, 0 is equal, 1 is as far apart
 | ImageTypeReport(p1) | 0.70, 0.15, 0.15 | SSBN_FAILED | - |
 
 A question that fails is a row of the report, not a crash. Here the learned MTheory's network for
-`ImageTypeReport(p1)` needs a table of over 2^31 cells, more than exact inference can build; `report.json` has the
-full message. The learned numbers come from one world of 60 objects; more data brings them closer.
+`ImageTypeReport(p1)` needs a table larger than exact inference can build; `report.json` has UnBBayes' message,
+with the size. The learned numbers come from one world of 60 objects; more data brings them closer.
 
 ## 4. Ask a question of your own
 
