@@ -1,0 +1,114 @@
+{
+	"examples": [
+		{
+			"file": "bn/net/asia.net",
+			"name": {
+				"en": "Chest clinic",
+				"pt": "Clínica torácica"
+			},
+			"description": {
+				"en": "Is it cancer, tuberculosis or bronchitis?",
+				"pt": "É câncer, tuberculose ou bronquite?"
+			}
+		},
+		{
+			"file": "bn/net/oil-wildcatter.net",
+			"name": {
+				"en": "Oil wildcatter",
+				"pt": "Prospecção de petróleo"
+			},
+			"description": {
+				"en": "Pay for a test before drilling?",
+				"pt": "Pagar por um teste antes de perfurar?"
+			}
+		},
+		{
+			"file": "bn/net/car_buyer.net",
+			"name": {
+				"en": "Car buyer",
+				"pt": "Compra de carro"
+			},
+			"description": {
+				"en": "Which tests are worth their price?",
+				"pt": "Quais testes valem o preço?"
+			}
+		},
+		{
+			"file": "bn/net/mildew3.net",
+			"name": {
+				"en": "Mildew",
+				"pt": "Míldio"
+			},
+			"description": {
+				"en": "Is it worth treating the crop against mildew?",
+				"pt": "Vale a pena tratar a lavoura contra o míldio?"
+			}
+		},
+		{
+			"file": "bn/xml-bif/WetGrass.xml",
+			"name": {
+				"en": "Wet grass",
+				"pt": "Grama molhada"
+			},
+			"description": {
+				"en": "Was it the rain or the sprinkler?",
+				"pt": "Foi a chuva ou o irrigador?"
+			}
+		},
+		{
+			"file": "bn/dne/Threat_Assessment.dne",
+			"name": {
+				"en": "Threat assessment",
+				"pt": "Avaliação de ameaça"
+			},
+			"description": {
+				"en": "Is the approaching aircraft a threat?",
+				"pt": "A aeronave que se aproxima é uma ameaça?"
+			}
+		},
+		{
+			"file": "bn/net/Football.net",
+			"name": {
+				"en": "Football",
+				"pt": "Futebol americano"
+			},
+			"description": {
+				"en": "How do touchdowns, field goals and safeties make the final score?",
+				"pt": "Como touchdowns, field goals e safeties formam o placar final?"
+			}
+		},
+		{
+			"file": "bn/net/alarm.net",
+			"name": {
+				"en": "Alarm",
+				"pt": "Alarm"
+			},
+			"description": {
+				"en": "What is wrong with a patient under anaesthesia? 37 nodes.",
+				"pt": "O que há de errado com um paciente anestesiado? 37 nós."
+			}
+		},
+		{
+			"file": "bn/net/Cardio7Final4.net",
+			"name": {
+				"en": "Congenital heart disease",
+				"pt": "Cardiopatia congênita"
+			},
+			"description": {
+				"en": "Which heart defect explains the findings? 40 nodes, in Portuguese.",
+				"pt": "Qual cardiopatia explica os achados? 40 nós."
+			}
+		},
+		{
+			"file": "bn/net/Pathfinder.net",
+			"name": {
+				"en": "Pathfinder",
+				"pt": "Pathfinder"
+			},
+			"description": {
+				"en": "Which lymph-node disease explains the findings? A large network.",
+				"pt": "Qual doença dos linfonodos explica os achados? Uma rede grande."
+			}
+		}
+	]
+}

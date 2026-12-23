@@ -49,6 +49,15 @@ Um arco (seta) vai de cada pai ao seu filho: `A → T`, `S → L`, `S → B`, `T
 
 ## 1. Abra o exemplo
 
+Se a sua versão tem **Arquivo > Abrir exemplo...** (*File > Open Example...*), escolha essa opção, selecione *Clínica
+torácica* e clique em **Abrir**. Enquanto nenhuma rede está aberta, um clique em *Clínica torácica* no meio da janela faz
+o mesmo. O exemplo abre como cópia: ao salvar, o UnBBayes pergunta onde guardar.
+
+![A janela principal sem nenhuma rede aberta: criar uma rede, abrir uma ou experimentar Clínica torácica, Prospecção de petróleo ou Compra de carro](../assets/open-example/1-start-pt-light.png#only-light)
+![A janela principal sem nenhuma rede aberta: criar uma rede, abrir uma ou experimentar Clínica torácica, Prospecção de petróleo ou Compra de carro](../assets/open-example/1-start-pt-dark.png#only-dark)
+
+Em uma versão mais antiga, abra o arquivo:
+
 1. Escolha **Arquivo > Abrir...** (*File > Open...*).
 2. Vá à pasta `examples/bn/net/` da pasta do UnBBayes e abra `asia.net`.
 

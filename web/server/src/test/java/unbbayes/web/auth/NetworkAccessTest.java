@@ -25,9 +25,12 @@ import java.util.stream.Collectors;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
+import unbbayes.web.WebServerApplication;
 import unbbayes.web.auth.MockProvider.Person;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
@@ -48,11 +51,13 @@ class NetworkAccessTest {
 
 	/** A browser, or with no sign-in a script: it keeps cookies and echoes the CSRF token. */
 	private final class Browser {
+		/** The server it talks to; its cookies are good on any server with the same database. */
+		String base = SERVER.base;
 		final Map<String, String> cookies = new LinkedHashMap<>();
 		final String address = "203.0.113." + NEXT.getAndIncrement();
 
 		HttpResponse<String> send(String method, String path, String type, String body, String... headers) throws Exception {
-			HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(SERVER.base + path)).method(method,
+			HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(base + path)).method(method,
 					body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body))
 					.header("X-Forwarded-For", address);
 			if (body != null) {
@@ -106,15 +111,19 @@ class NetworkAccessTest {
 		}
 
 		Socket open(String id) {
+			// with sign-in on the author is ignored, even a reserved one
+			return open(id, "admin");
+		}
+
+		Socket open(String id, String author) {
 			Socket socket = new Socket();
 			WebSocket.Builder builder = http.newWebSocketBuilder().header("Origin", "http://localhost")
 					.header("X-Forwarded-For", address);
 			if (!cookies.isEmpty()) {
 				builder.header("Cookie", cookieHeader());
 			}
-			// the author is ignored with sign-in on, even a reserved one
-			socket.ws = builder.buildAsync(URI.create(SERVER.base.replace("http", "ws") + "/ws/networks/" + id
-					+ "?author=admin"), socket).join();
+			socket.ws = builder.buildAsync(URI.create(base.replace("http", "ws") + "/ws/networks/" + id
+					+ "?author=" + author), socket).join();
 			return socket;
 		}
 	}
@@ -180,18 +189,9 @@ class NetworkAccessTest {
 		return ops.get(ops.size() - 1);
 	}
 
-	/**
-	 * Every route on one network that this server has, found from Spring's own table, so that a new one cannot forget
-	 * the check: a stranger gets 404 unknown_network, in the same words as for an id nobody has.
-	 */
-	@Test
-	void everyRouteOnANetworkHidesItFromStrangers() throws Exception {
-		Browser owner = new Browser();
-		owner.signIn();
-		String id = owner.create();
+	/** Asks every route on one network, and expects the answer for an id nobody has. */
+	private void assertHiddenOnEveryRoute(String id, List<Browser> callers) throws Exception {
 		String missing = UUID.randomUUID().toString();
-		Browser stranger = new Browser();
-		stranger.signIn();
 		int routes = 0;
 		var mappings = SERVER.context.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class)
 				.getHandlerMethods().keySet();
@@ -204,7 +204,7 @@ class NetworkAccessTest {
 					String path = pattern.replace("{action}", "describe_network") + (method == RequestMethod.GET
 							&& pattern.contains("{action}") ? "?args=%7B%7D" : "");
 					String body = method == RequestMethod.GET || method == RequestMethod.DELETE ? null : "{}";
-					for (Browser caller : List.of(stranger, new Browser())) {
+					for (Browser caller : callers) {
 						HttpResponse<String> hidden = caller.json(method.name(), path.replace("{id}", id), body);
 						HttpResponse<String> none = caller.json(method.name(), path.replace("{id}", missing), body);
 						assertEquals("404 unknown_network", code(hidden), method + " " + path);
@@ -217,6 +217,20 @@ class NetworkAccessTest {
 		}
 		// GET, PATCH, DELETE, query, export and restore under both paths, and v1's two action routes
 		assertTrue(routes >= 14, "only " + routes + " routes found");
+	}
+
+	/**
+	 * Every route on one network that this server has, found from Spring's own table, so that a new one cannot forget
+	 * the check: a stranger gets 404 unknown_network, in the same words as for an id nobody has.
+	 */
+	@Test
+	void everyRouteOnANetworkHidesItFromStrangers() throws Exception {
+		Browser owner = new Browser();
+		owner.signIn();
+		String id = owner.create();
+		Browser stranger = new Browser();
+		stranger.signIn();
+		assertHiddenOnEveryRoute(id, List.of(stranger, new Browser()));
 		assertEquals(200, owner.json("GET", "/api/v1/networks/" + id, null).statusCode(), "still there");
 	}
 
@@ -416,5 +430,86 @@ class NetworkAccessTest {
 			socket.next("accepted");
 			socket.ws.abort();
 		}
+	}
+
+	/**
+	 * An operator turns sign-in off, for example because it has a fault (#2968): a second server on the same database,
+	 * with {@code auth.mode=off} and every network listed.
+	 */
+	@Test
+	void turningSignInOffOpensNothingThatWasMadeWithItOn() throws Exception {
+		Browser owner = new Browser();
+		owner.signIn();
+		String own = owner.create();
+		String guests = networks.create(null, Ownership.ofGuest("0123456789abcdef"));
+		String agents = networks.create(null, Ownership.TOKEN_ONLY);
+		assertTrue(networks.submit(agents, new Op("admin", "first", 0, "new_network", new JSONObject().put("name", "Agent's")))
+				.get(20, TimeUnit.SECONDS).isAccepted());
+		String agentsToken = networks.issueOwnerToken(agents);
+		String old = legacy();
+		String made;
+		try (ConfigurableApplicationContext off = new SpringApplicationBuilder(WebServerApplication.class)
+				.profiles("postgres").run(SERVER.arguments("--unbbayes.web.auth.mode=off", "--unbbayes.web.list-networks=all",
+						"--unbbayes.web.mcp.token=mcp-test", "--unbbayes.web.admin-token=admin-test"))) {
+			String base = "http://localhost:" + off.getEnvironment().getRequiredProperty("local.server.port");
+			Browser anyone = new Browser();
+			anyone.base = base;
+			owner.base = base; // the session cookie means nothing here
+			for (String id : List.of(own, guests)) {
+				assertHiddenOnEveryRoute(id, List.of(anyone, owner));
+			}
+			for (String id : List.of(own, guests, agents, UUID.randomUUID().toString())) {
+				assertEquals(4404, anyone.open(id).closed.get(20, TimeUnit.SECONDS));
+			}
+
+			// the agent's: its owner token reads it and no more
+			String path = "/api/v1/networks/" + agents;
+			assertEquals("404 unknown_network", code(anyone.json("GET", path, null)));
+			assertEquals(200, anyone.json("GET", path, null, "X-Owner-Token", agentsToken).statusCode());
+			assertEquals("403 forbidden_role",
+					code(anyone.json("PATCH", path, "{\"name\":\"Taken\"}", "X-Owner-Token", agentsToken)));
+
+			// a legacy network is as before: anyone with the id renames it, by REST and over a socket
+			assertEquals(200, anyone.json("PATCH", "/api/v1/networks/" + old, "{\"name\":\"Older\"}").statusCode());
+			Socket socket = anyone.open(old, "web-1");
+			socket.next("ready");
+			socket.op("rename_network", "{\"name\":\"Oldest\"}");
+			socket.next("accepted");
+			socket.ws.abort();
+			made = new JSONObject(anyone.json("POST", "/api/v1/networks", "{\"name\":\"New\"}").body()).getString("id");
+
+			// no list shows what was made with sign-in on
+			String listed = anyone.json("GET", "/api/v1/networks?limit=200", null).body();
+			String resources = mcp(base, "resources/list", new JSONObject()).toString();
+			for (String list : List.of(listed, resources)) {
+				assertTrue(list.contains(old) && list.contains(made), list);
+				for (String id : List.of(own, guests, agents)) {
+					assertFalse(list.contains(id), list);
+				}
+			}
+
+			// the operator's token works as with sign-in on: MCP edits, REST deletes and restores
+			JSONObject edited = mcp(base, "tools/call", new JSONObject().put("name", "add_node").put("arguments",
+					new JSONObject().put("network", own).put("name", "A").put("states", new JSONArray(List.of("x", "y")))));
+			assertFalse(edited.getJSONObject("result").optBoolean("isError"), edited.toString());
+			assertEquals(204, anyone.json("DELETE", "/api/v1/networks/" + own, null, "X-Owner-Token", "admin-test").statusCode());
+			assertHiddenOnEveryRoute(own, List.of(anyone));
+			assertEquals(200, anyone.json("POST", "/api/v1/networks/" + own + "/restore", null, "X-Owner-Token", "admin-test").statusCode());
+		}
+		// sign-in is on again: nothing was converted
+		owner.base = SERVER.base;
+		assertEquals(200, owner.json("GET", "/api/v1/networks/" + own, null).statusCode());
+		assertTrue(owner.json("GET", "/api/v1/networks", null).body().contains(own));
+		assertEquals("404 unknown_network", code(new Browser().json("GET", "/api/v1/networks/" + own, null)));
+		assertEquals(Ownership.LEGACY, networks.ownership(made).orElseThrow());
+	}
+
+	private JSONObject mcp(String base, String method, JSONObject params) throws Exception {
+		JSONObject call = new JSONObject().put("jsonrpc", "2.0").put("id", 1).put("method", method).put("params", params);
+		HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create(base + "/mcp"))
+				.header("Authorization", "Bearer mcp-test").header("Content-Type", "application/json")
+				.POST(HttpRequest.BodyPublishers.ofString(call.toString())).build(), HttpResponse.BodyHandlers.ofString());
+		assertEquals(200, response.statusCode(), response.body());
+		return new JSONObject(response.body());
 	}
 }
