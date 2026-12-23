@@ -46,7 +46,7 @@ public class OnePluginProblemWindowTest {
 	private UnBBayesPluginContextHolder holder;
 	private PrintStream err;
 
-	/** Three plug-ins that cannot be used, each for another reason, and a good one, beside the core's descriptor. */
+	/** Plug-ins that cannot be used, for different reasons, and a good one, beside the core's descriptor. */
 	@Before
 	public void installPlugins() throws IOException {
 		File plugins = tmp.newFolder("plugins");
@@ -56,6 +56,7 @@ public class OnePluginProblemWindowTest {
 		module(plugins, "test.gibbs", null, "test.montecarlo"); // its prerequisite is not installed
 		module(plugins, "test.mebn.gibbs", null, "test.gibbs"); // its prerequisite cannot be used
 		module(plugins, "test.broken", "no.such.PluginClass", null); // it does not start
+		module(plugins, "test.needs.broken", null, "test.broken"); // its prerequisite does not start
 		module(plugins, "test.good", null, null);
 		holder = new UnBBayesPluginContextHolder() { }; // not the program's singleton
 		holder.setPluginsDirectoryName(plugins.getAbsolutePath());
@@ -103,17 +104,37 @@ public class OnePluginProblemWindowTest {
 		holder.activateConnectedPlugins();
 		String notice = PluginProblemsNotice.takeNotice(holder);
 		Map<String, Set<String>> old = holder.getErroneousPluginIDDependencyMap();
-		assertEquals("the old window named three", 3, old.size());
+		assertEquals("the old window named four", 4, old.size());
 		for (String id : old.keySet()) {
 			assertEquals(id + " once in " + notice, 2, notice.split("the plug-in " + java.util.regex.Pattern.quote(id)
 					+ " cannot be used and").length);
 		}
 		assertTrue(notice, notice.contains("test.broken cannot be used and will not appear in UnBBayes: it is installed but did not start"));
+		assertTrue("not its own ZIP's fault: " + notice, notice.contains(
+				"test.needs.broken cannot be used and will not appear in UnBBayes: it needs the plug-in test.broken, which cannot be used either."));
 		assertTrue(notice, !notice.contains("test.good"));
 
 		holder.publishPlugins(); // Plugins > Reload Plugins
 		holder.activateConnectedPlugins();
 		assertEquals("a reload repeats nothing", null, PluginProblemsNotice.takeNotice(holder));
+	}
+
+	/** A library plug-in with no extension of its own starts only when another needs it; if it fails, it is named too. */
+	@Test
+	public void aLibraryPluginThatDoesNotStartIsNamed() throws IOException {
+		File plugins = holder.getPluginsDirectory();
+		File library = new File(plugins, "test.library");
+		library.mkdirs();
+		Files.write(new File(library, "plugin.xml").toPath(), ("<?xml version=\"1.0\" ?>\n"
+				+ "<!DOCTYPE plugin PUBLIC \"-//JPF//Java Plug-in Manifest 1.0\" \"http://jpf.sourceforge.net/plugin_1_0.dtd\">\n"
+				+ "<plugin id=\"test.library\" version=\"1.0.0\" class=\"no.such.Library\"></plugin>\n")
+				.getBytes(StandardCharsets.UTF_8));
+		module(plugins, "test.needs.library", null, "test.library");
+		holder.publishPlugins();
+		holder.activateConnectedPlugins();
+		String notice = PluginProblemsNotice.takeNotice(holder);
+		assertTrue(notice, notice.contains("the plug-in test.library cannot be used and will not appear in UnBBayes: it is installed but did not start"));
+		assertTrue(notice, notice.contains("it needs the plug-in test.library, which cannot be used either."));
 	}
 
 	/** Loading the plug-ins opens one window, and reloading them opens no other. */
@@ -137,7 +158,7 @@ public class OnePluginProblemWindowTest {
 		List<JDialog> open = dialogs();
 		assertEquals("one window for all the problems", before + 1, open.size());
 		String text = text(open.get(open.size() - 1));
-		for (String id : Arrays.asList("test.gibbs", "test.mebn.gibbs", "test.broken")) {
+		for (String id : Arrays.asList("test.gibbs", "test.mebn.gibbs", "test.broken", "test.needs.broken")) {
 			assertTrue(id + " in " + text, text.contains("the plug-in " + id + " cannot be used"));
 		}
 		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
