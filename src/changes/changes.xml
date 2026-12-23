@@ -37,6 +37,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2384">
 				Plug-in PRM (RU) 0.3.1: asking for a blood type in the BloodType example failed with a database error when a mother was not in the table (the compiler bound the text "null" of her empty key to the INTEGER id); the compiler now stops at an empty foreign key, as it already did for children. The PRM tutorial has a PRM - RU query step in English and Portuguese (a dependency on the mother's blood type, its table, and XX's blood type), checked by a test. (2384)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3002">
+				Plug-ins UnBMiner 1.3.1 and PRM (RU) 0.3.1: their file windows started in the folder UnBBayes was started from, which is the root of the disk in the macOS desktop app. They now start in the folder that File &gt; Open uses, and File &gt; Open follows them when you pick a file in another folder.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2775">
 				PR-OWL 2 1.2.15: opening a PR-OWL 2 file, and a MEDG decision model that is read through it, no longer waits for the reasoner in whole 0.9-second steps; the reasoner's status is read every 25 ms, with the same longest wait. On a 2-core machine each load spent one to three of those steps.
 			</action>
