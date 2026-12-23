@@ -1,0 +1,13 @@
+{
+ "_comment": "Thresholds of the CI time-budget guard (time_guard.py, #2686), as the Uber TL ruled on #2686 (2026-12-23). The rule's text is PLAYBOOK section 5, 'CI wall time' (agent-org). Seconds unless named otherwise.",
+ "min_runs": 5,
+ "class": {"over_p50_ratio": 1.25, "over_p50_seconds": 5},
+ "new_class_seconds": 10,
+ "job": {"over_p50_ratio": 1.20, "over_p50_seconds": 30},
+ "job_limit_seconds": 300,
+ "known_debt_jobs": ["modules shard (rest)", "newer-java", "plugins"],
+ "run_wall_seconds": 300,
+ "run_wall_fails": false,
+ "never_fails": ["markov-sbn"],
+ "accepted_label": "ci-time:accepted"
+}
