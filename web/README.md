@@ -73,6 +73,12 @@ issue #525). Phase 1, the service, is tracked in #715.
     same number in `details.retryAfterSeconds`. The status is always `ErrorCodes.status(code)`;
     `ErrorCodesDocTest` checks the ADR's table against it, and the OpenAPI document lists every code.
     New codes are additive: a client treats a `code` it does not know as an unknown error of that status.
+    **Sign-in switch** (#1351, `docs/design/web-login.md`): `unbbayes.web.auth.mode` is `off` by default, which is how every
+    release so far behaves. `on` stores sessions in the database (postgres profile), adds CSRF protection for state changes
+    that a `__Host-ubb_*` cookie authenticates (the editor echoes the `XSRF-TOKEN` cookie in `X-XSRF-TOKEN`; a request with
+    `Authorization: Bearer` ignores cookies and needs no token) and fails to start without a provider
+    (`unbbayes.web.auth.google.client-id` or `github.client-id`), a database, or `allowed-origins` off this computer.
+
     **Actions** (#1465): `POST /api/v1/networks/{id}/actions/{action}` runs any action of the action
     layer (the MCP tools' names and arguments; `GET /api/v1/actions` lists them). Read-only actions take
     `?version=N`. Edits are logged as author `rest`, with the `Idempotency-Key` header (a UUID) as their
