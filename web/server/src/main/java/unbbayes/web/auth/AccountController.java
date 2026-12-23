@@ -100,11 +100,11 @@ class AccountController {
 		if (session.isEmpty()) {
 			return signedOut();
 		}
-		return switch (users.unlink(session.get().userId(), provider)) {
+		return switch (users.unlink(session.get().userId(), provider, providers.ids())) {
 			case DONE -> account(request);
 			case NOT_LINKED -> answer(HttpStatus.NOT_FOUND, new ApiError("not_linked", "this account has no such sign-in method", null));
 			case LAST -> answer(HttpStatus.CONFLICT, new ApiError("last_sign_in_method",
-					"this is the account's only sign-in method", "Link another one first."));
+					"this is the account's only working sign-in method", "Link another one first."));
 		};
 	}
 

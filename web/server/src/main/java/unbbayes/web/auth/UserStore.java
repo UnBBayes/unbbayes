@@ -4,6 +4,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -110,12 +111,17 @@ class UserStore {
 		DONE,
 		/** The account has no such provider. */
 		NOT_LINKED,
-		/** It is the only one: without it nobody could open the account again. */
+		/** No other one works: without it nobody could open the account again. */
 		LAST
 	}
 
-	/** Takes a provider off an account, unless it is the last one. */
-	Unlink unlink(UUID userId, String provider) {
+	/**
+	 * Takes a provider off an account, unless no other way in would be left.
+	 *
+	 * @param working the providers this server has now. One that the operator has since removed from the configuration
+	 *                may still be linked, but it opens nothing, so it does not count
+	 */
+	Unlink unlink(UUID userId, String provider, Set<String> working) {
 		return transaction.execute(status -> {
 			if (!lock(userId)) {
 				return Unlink.NOT_LINKED;
@@ -124,7 +130,7 @@ class UserStore {
 			if (linked.stream().noneMatch(i -> i.provider().equals(provider))) {
 				return Unlink.NOT_LINKED;
 			}
-			if (linked.size() == 1) {
+			if (linked.stream().noneMatch(i -> !i.provider().equals(provider) && working.contains(i.provider()))) {
 				return Unlink.LAST;
 			}
 			jdbc.update("DELETE FROM identities WHERE user_id = ? AND provider = ?", userId, provider);

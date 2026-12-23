@@ -172,6 +172,36 @@ class AccountTest {
 		assertEquals("ana-gh", signedIn(gitHub, "github").account().getString("displayName"));
 	}
 
+	/** The operator took GitHub out of the configuration: it is still linked, but opens nothing. */
+	@Test
+	void aProviderThisServerNoLongerHasDoesNotCountAsAWayIn() throws Exception {
+		Person ana = someone("Ana");
+		TestBrowser browser = signedIn(ana, "mock");
+		link(browser, someone("ana-gh"), "github");
+		var user = java.util.UUID.fromString(userOf(ana, "mock"));
+		UserStore users = SERVER.context.getBean(UserStore.class);
+		assertEquals(UserStore.Unlink.LAST, users.unlink(user, "mock", java.util.Set.of("mock")));
+		assertEquals(UserStore.Unlink.DONE, users.unlink(user, "github", java.util.Set.of("mock")));
+		assertEquals(List.of("mock"), linked(browser));
+	}
+
+	/** The database fails while the other sessions are being ended: this browser must still be able to try again. */
+	@Test
+	void signingOutEverywhereEndsThisBrowserLast() {
+		var request = new org.springframework.mock.web.MockHttpServletRequest();
+		String current = request.getSession(true).getId();
+		@SuppressWarnings("unchecked")
+		org.springframework.session.FindByIndexNameSessionRepository<org.springframework.session.MapSession> failing =
+				org.mockito.Mockito.mock(org.springframework.session.FindByIndexNameSessionRepository.class);
+		var user = java.util.UUID.randomUUID();
+		org.mockito.Mockito.when(failing.findByPrincipalName(user.toString())).thenReturn(java.util.Map.of(current,
+				new org.springframework.session.MapSession(), "other", new org.springframework.session.MapSession()));
+		org.mockito.Mockito.doThrow(new org.springframework.dao.QueryTimeoutException("down")).when(failing).deleteById("other");
+		org.junit.jupiter.api.Assertions.assertThrows(org.springframework.dao.QueryTimeoutException.class,
+				() -> new AccountSessions(failing, event -> { }).endAll(request, user));
+		assertEquals(current, request.getSession(false).getId());
+	}
+
 	@Test
 	void twoUnlinksAtOnceLeaveOne() throws Exception {
 		TestBrowser browser = signedIn(someone("Ana"), "mock");
@@ -180,9 +210,10 @@ class AccountTest {
 				"select principal_name from spring_session where session_id = ?", String.class,
 				new String(java.util.Base64.getDecoder().decode(browser.session()))));
 		UserStore users = SERVER.context.getBean(UserStore.class);
+		var both = java.util.Set.of("mock", "github");
 		try (var pool = Executors.newFixedThreadPool(2)) {
-			var results = pool.invokeAll(List.<Callable<UserStore.Unlink>>of(() -> users.unlink(user, "mock"),
-					() -> users.unlink(user, "github")));
+			var results = pool.invokeAll(List.<Callable<UserStore.Unlink>>of(() -> users.unlink(user, "mock", both),
+					() -> users.unlink(user, "github", both)));
 			assertEquals(List.of(UserStore.Unlink.DONE, UserStore.Unlink.LAST),
 					List.of(results.get(0).get(), results.get(1).get()).stream().sorted().toList());
 		}

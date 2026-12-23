@@ -141,13 +141,14 @@ providers.
     per provider;
   - linking doesn't replace the session. The outcome comes back as `signin=linked`, `link-failed`,
     `link-taken` (it opens another account) or `link-exists` (another identity of that provider is linked).
-- **Unlinking:** `DELETE /api/account/identities/{provider}`. The last one is refused (409
-  `last_sign_in_method`); the account's row is locked meanwhile, so two unlinks at once can't remove both.
+
+  This stops an attacker attaching their Google account to a victim's account.
+- **Unlinking:** `DELETE /api/account/identities/{provider}`. It is refused (409
+  `last_sign_in_method`) unless another linked provider still works on this server; the
+  account's row is locked meanwhile, so two unlinks at once can't remove both.
   Unlinking ends no session: the account page has "Sign out everywhere" for that.
 - **Display name:** `PATCH /api/account` with `{"displayName": …}`, 1 to 40 characters, without control or
   invisible formatting characters.
-
-  This stops an attacker attaching their Google account to a victim's account.
 - **Identity:**
   - **Google:** `sub`. The `name` is taken as a display name the user can edit.
   - **GitHub:** the numeric `id` (the `login` can change), plus the `name` or `login` as the display
