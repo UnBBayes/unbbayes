@@ -208,6 +208,8 @@ def classpath():
         return given
     sys.path.insert(0, EVAL)
     import run_eval
+    if not os.path.isdir(os.path.join(REPO, "mcp", "target", "lib")):
+        raise RuntimeError("no class path for EvalKit: build mcp/ or set UNBBAYES_EVAL_CLASSPATH")
     return run_eval.CLASSPATH
 
 
