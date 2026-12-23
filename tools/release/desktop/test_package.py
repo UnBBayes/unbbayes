@@ -14,6 +14,8 @@ import tempfile
 import unittest
 import zipfile
 
+import icons
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 SCRIPT = os.path.join(HERE, "package.sh")
@@ -226,6 +228,12 @@ class BuildTest(unittest.TestCase):
             os.chmod(java[0], 0o755)
             r = subprocess.run([java[0], "--list-modules"], capture_output=True, text=True)
         self.assertIn("jdk.crypto.ec", r.stdout)
+
+    def test_the_app_has_the_unbbayes_icon(self):
+        with tempfile.TemporaryDirectory() as d:
+            with zipfile.ZipFile(self.zip) as z:
+                z.extractall(d)
+            self.assertIsNone(icons.problem(os.path.join(d, "unbbayes-%s-%s" % (self.version, self.platform))))
 
     def test_no_classic_launcher_and_no_installer(self):
         names = self.names()

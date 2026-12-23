@@ -242,9 +242,15 @@ make_image() {
 	case "$platform" in
 	macos-*) opts="$opts --java-options --add-exports=java.desktop/com.apple.eawt.event=ALL-UNNAMED" ;;
 	esac
+	# UnBBayes' own icon; without --icon, jpackage gives the app the Java mascot (#2904). Made by icons.py.
+	case "$platform" in
+	macos-*) icon="$HERE/icons/UnBBayes.icns" ;;
+	windows-*) icon="$HERE/icons/UnBBayes.ico" ;;
+	*) icon="$HERE/icons/UnBBayes.png" ;;
+	esac
 	# shellcheck disable=SC2086
 	"$jpackage" --type app-image --name UnBBayes --app-version "$(app_version "$ver")" \
-		--vendor UnBBayes --description "UnBBayes: Bayesian networks" \
+		--vendor UnBBayes --description "UnBBayes: Bayesian networks" --icon "$icon" \
 		--input "$work/in" --main-jar "$jarname" --main-class unbbayes.Main \
 		--runtime-image "$work/runtime" $opts --dest "$work/image"
 
