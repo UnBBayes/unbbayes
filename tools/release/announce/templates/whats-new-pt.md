@@ -58,7 +58,7 @@ intervalos, o UnBBayes dá a menor e a maior probabilidade que eles permitem, e 
 
 - **A {{core}} ainda não está no Maven Central.** O envio espera o limite mensal do Central para versões novas de
   artefatos, até 1º de janeiro de 2027 (UTC). Até lá, use o arquivo para baixar.
-- **Três problemas com observações, também na 4.50.0.** São os três itens a seguir; as correções estão planejadas para
+- **Quatro problemas com evidências, também na 4.50.0.** São os quatro itens a seguir; as correções estão planejadas para
   a 4.51.1.
 - **Observações que não podem ser todas verdadeiras** mostram todas as probabilidades como 0, sem mensagem (#2923). Se
   depois você remover uma delas, os números parecem normais, mas estão errados. Clique em **Reiniciar as crenças** e
@@ -67,6 +67,9 @@ intervalos, o UnBBayes dá a menor e a maior probabilidade que eles permitem, e 
   com um nó de três estados, bastaram 15 observações para cada estado. Observações demais que concordam entre si podem
   mostrar NaN em vez de uma resposta; no mesmo teste, bastaram 100.
 - **A probabilidade da evidência pode sair grande demais** quando muitos nós são observados (#2916).
+- **A evidência de verossimilhança num diagrama de influência vira certeza** quando você propaga pela segunda vez, sem
+  mensagem. Antes de cada nova propagação, clique em **Reiniciar as crenças** e informe todas as evidências de novo
+  (#3049).
 - **Os limites aceitam só evidências da forma "o nó está no estado S".** Qualquer outra é recusada pelo nome.
 - **Os limites mudam assim que você dá um duplo clique num estado; as crenças esperam a propagação da evidência**
   (#2867). Propague antes de comparar.
