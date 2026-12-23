@@ -58,6 +58,8 @@ public final class Watchdog implements Runnable {
 	private String current;
 	private long since;
 	private volatile boolean failed;
+	/** Set once {@link Exit#halt} has been called; a real halt never returns, a test's does. */
+	private volatile boolean halted;
 	/** Name of the last class that timed out, for {@link #failedClass()}. */
 	private volatile String failedClass;
 
@@ -82,7 +84,7 @@ public final class Watchdog implements Runnable {
 	/** Samples until the test thread ends. Runs on the agent's daemon thread. */
 	@Override
 	public void run() {
-		while (testThread.isAlive()) {
+		while (testThread.isAlive() && !halted) {
 			try {
 				Thread.sleep(settings.periodMillis);
 				tick();
@@ -100,6 +102,9 @@ public final class Watchdog implements Runnable {
 	 * @throws InterruptedException when the watchdog thread is interrupted during the grace period
 	 */
 	void tick() throws InterruptedException {
+		if (halted) {
+			return;
+		}
 		String cls = sample();
 		long now = clock.millis();
 		if (cls == null) {
@@ -153,6 +158,7 @@ public final class Watchdog implements Runnable {
 		// Surefire forwards the fork's output asynchronously; give the lines above time to reach the
 		// build log before the halt cuts the channel.
 		Thread.sleep(HALT_FLUSH_MILLIS);
+		halted = true;
 		exit.halt(EXIT_CODE);
 	}
 
