@@ -472,7 +472,7 @@ public class MebnLearningMockups {
 	}
 
 	static void tableMap(Graphics2D g) {
-		Object[][] b = { { "Region", 40, 26 }, { "Object", 250, 26 }, { "Object_TimeStep", 460, 26 }, { "Report", 150, 122 }, { "Report_TimeStep", 330, 122 }, { "TimeStep", 520, 122 } };
+		Object[][] b = { { "Region", 40, 26 }, { "Object", 250, 26 }, { "Object_TimeStep", 460, 26 }, { "Report", 120, 122 }, { "Report_TimeStep", 300, 122 }, { "TimeStep", 480, 122 } };
 		Map<String, Rectangle2D> r = new HashMap<>();
 		for (Object[] o : b) {
 			r.put((String) o[0], new Rectangle2D.Double((Integer) o[1], (Integer) o[2], 128, 36));
