@@ -178,7 +178,7 @@ logic of its own: it is routing, validation and the contract.
 
 | Status | Codes |
 |---|---|
-| 400 | every code not listed below, among them `invalid_arguments`, `unknown_action`, `unknown_node`, `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`, `unsupported_node`, `invalid_table`, `invalid_evidence`, `unsupported_format`, `io_error`, `nothing_to_undo`, `unknown_data`, `invalid_op`, `not_allowed`, the refusals of the bounds action `bounds_refused`, `bounds_finding_not_hard`, `bounds_finding_stale` (#2589); new in v1: `batch_too_long`, `non_canonical_args` (see §5) |
+| 400 | every code not listed below, among them `invalid_arguments`, `unknown_action`, `unknown_node`, `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`, `unsupported_node`, `invalid_table`, `invalid_evidence`, `unsupported_format`, `io_error`, `nothing_to_undo`, `unknown_data`, `invalid_op`, `not_allowed`; new in v1: `batch_too_long`, `non_canonical_args` (see §5) |
 | 401 | **added by the login ADR (§7):** `unauthenticated` (with `WWW-Authenticate: Bearer`); `login_required` (a guest limit that signing in lifts; **no** `WWW-Authenticate`) |
 | 403 | `deletes_disabled`, `not_owner`, `example_copy`; added by the login ADR: `forbidden_role` |
 | 404 | `unknown_network` |
@@ -187,7 +187,7 @@ logic of its own: it is routing, validation and the contract.
 | 412 | **new in v1:** `stale_version` |
 | 413 | `too_large` |
 | 414 | **new in v1:** `uri_too_long` (§5) |
-| 422 | `impossible_evidence`, `compile_failed`; **new in v1:** `idempotency_key_reused` |
+| 422 | `impossible_evidence`, `compile_failed`; **new in v1:** `idempotency_key_reused`; the refusals of the bounds action (#2589): `bounds_refused`, `bounds_finding_not_hard`, `bounds_finding_stale` |
 | 429 | `rate_limited`, with a `Retry-After` header and `details.retryAfterSeconds` |
 | 500 | `internal`, `load_failed` |
 | 503 | `busy`, `closed`, `not_committed`, with `Retry-After` |

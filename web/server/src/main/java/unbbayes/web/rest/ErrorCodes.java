@@ -46,7 +46,7 @@ public final class ErrorCodes {
 			ActionException.IMPOSSIBLE_EVIDENCE, ActionException.COMPILE_FAILED, ActionException.TOO_LARGE,
 			ActionException.IO_ERROR, ActionException.UNSUPPORTED_FORMAT, ActionException.PATH_NOT_ALLOWED,
 			ActionException.NOTHING_TO_UNDO, ActionException.UNKNOWN_DATA, ActionException.INTERNAL,
-			// the bounds action's refusals (#2589); 400, as a question these findings or ranges cannot answer
+			// the bounds action's refusals (#2589, #2838): 422, like impossible_evidence
 			ActionException.BOUNDS_REFUSED, ActionException.BOUNDS_FINDING_NOT_HARD, ActionException.BOUNDS_FINDING_STALE,
 			NetworkService.BUSY, NetworkService.UNKNOWN_NETWORK, NetworkService.INVALID_OP, NetworkService.NOT_ALLOWED,
 			NetworkService.NOT_COMMITTED, NetworkService.LOAD_FAILED, NetworkService.CLOSED,
@@ -107,6 +107,10 @@ public final class ErrorCodes {
 		case IDEMPOTENCY_KEY_REUSED:
 		case ActionException.IMPOSSIBLE_EVIDENCE:
 		case ActionException.COMPILE_FAILED:
+		// the request is well formed, but the network's findings or ranges cannot give bounds (#2838)
+		case ActionException.BOUNDS_REFUSED:
+		case ActionException.BOUNDS_FINDING_NOT_HARD:
+		case ActionException.BOUNDS_FINDING_STALE:
 			return HttpStatus.UNPROCESSABLE_CONTENT;
 		case ActionException.INTERNAL:
 		case NetworkService.LOAD_FAILED:
