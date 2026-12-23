@@ -132,41 +132,14 @@ java -cp ".:unbbayes.jar:lib/*:$M/*:$M/lib/*" HeadlessQuery \
 ```
 
 ```text title="Saída"
-Loaded 16 entities and 36 findings.
-Situation 1, an SSBN of 41 nodes:
-  DangerToSelf__ST0_T0   Hi      13.91 %
-  DangerToSelf__ST0_T0   Low      4.37 %
-  DangerToSelf__ST0_T0   Medium   7.14 %
-  DangerToSelf__ST0_T0   Un      74.58 %
-  HarmPotential__st1_T0  absurd   0.00 %
-  HarmPotential__st1_T0  false   95.00 %
-  HarmPotential__st1_T0  true     5.00 %
-  HarmPotential__st2_T0  absurd   0.00 %
-  HarmPotential__st2_T0  false    0.00 %
-  HarmPotential__st2_T0  true   100.00 %
-  HarmPotential__st3_T0  absurd   0.00 %
-  HarmPotential__st3_T0  false   38.79 %
-  HarmPotential__st3_T0  true    61.21 %
-  HarmPotential__st4_T0  absurd   0.00 %
-  HarmPotential__st4_T0  false    9.19 %
-  HarmPotential__st4_T0  true    90.81 %
-With StarshipClass(ST3) = Freighter:
-  DangerToSelf__ST0_T0   Hi      15.10 %
-  DangerToSelf__ST0_T0   Low      5.83 %
-  DangerToSelf__ST0_T0   Medium   8.00 %
-  DangerToSelf__ST0_T0   Un      71.08 %
-  HarmPotential__st1_T0  absurd   0.00 %
-  HarmPotential__st1_T0  false   95.00 %
-  HarmPotential__st1_T0  true     5.00 %
-  HarmPotential__st2_T0  absurd   0.00 %
-  HarmPotential__st2_T0  false    0.00 %
-  HarmPotential__st2_T0  true   100.00 %
-  HarmPotential__st3_T0  absurd   0.00 %
-  HarmPotential__st3_T0  false   99.00 %
-  HarmPotential__st3_T0  true     1.00 %
-  HarmPotential__st4_T0  absurd   0.00 %
-  HarmPotential__st4_T0  false    9.19 %
-  HarmPotential__st4_T0  true    90.81 %
+The situation file alone: an SSBN of 6 nodes, float32:
+  ObjectType__Obj1     NonVehicle    3.28 %
+  ObjectType__Obj1     Tracked      94.91 %
+  ObjectType__Obj1     Wheeled       1.81 %
+With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
+  ObjectType__Obj1     NonVehicle    1.27 %
+  ObjectType__Obj1     Tracked      91.74 %
+  ObjectType__Obj1     Wheeled       6.99 %
 ```
 
 Os números são os de uma consulta no editor, em `float32` (a precisão da árvore de junção; `getPrecision()` diz).
