@@ -8,7 +8,8 @@ CI or docs are not listed.
 
 ## Unreleased
 
-- Operators: the server now has Spring Security and a sign-in switch, `unbbayes.web.auth.mode`, `off` by default, which behaves exactly as before (no cookie, no CSRF check, no new headers). `on` keeps sessions in the database tables of Flyway migration V3 and protects cookie-authenticated state changes with a CSRF token (`XSRF-TOKEN` cookie, `X-XSRF-TOKEN` header, sent by the editor); it refuses to start without a sign-in provider, the postgres profile or `allowed-origins`. Sign-in itself comes later (#1351).
+- Operators: the server now has Spring Security and a sign-in switch, `unbbayes.web.auth.mode`, `off` by default, which behaves exactly as before (no cookie, no CSRF check, no new headers). `on` keeps sessions in the database tables of Flyway migration V3 and protects cookie-authenticated state changes with a CSRF token (`__Host-XSRF-TOKEN` cookie, `X-XSRF-TOKEN` header, sent by the editor); it refuses to start without a sign-in provider, the postgres profile or `allowed-origins` (#1351).
+- Operators: with `unbbayes.web.auth.mode=on` the server signs people in with Google, GitHub or any OpenID Connect provider set in its configuration. It keeps an account id, a display name and the provider's id for the person: no password, no e-mail address and no provider token (Flyway migration V4). `on` now also needs `unbbayes.web.auth.base-url` and each provider's `client-secret`. The editor's sign-in screens and the rules for who may open which network come next, so leave it `off` on a public server (#1347).
 - A WebSocket client may no longer pick the author names the server uses itself (`admin`, `rest`, `user:...`, `guest:...`, `link:...`): the connection is closed with 4400 (#1351).
 
 ## 1.1.0 (2026-12-23)
