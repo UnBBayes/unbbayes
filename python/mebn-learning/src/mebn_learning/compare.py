@@ -18,7 +18,6 @@ import hashlib
 import json
 import math
 import re
-import resource
 import subprocess
 import sys
 import tempfile
@@ -359,7 +358,9 @@ def _in_original_order(row: np.ndarray, m: Mapping | None) -> np.ndarray:
     if not m or "states" not in m or "original_states" not in m:
         return np.asarray(row, dtype=float)
     index = {name: int(k) for k, name in m["states"].items()}
-    return np.asarray([row[index[s]] for s in m["original_states"]], dtype=float)
+    # A state the sample never drew is not a learned state (import keeps only the states that occur): the learned
+    # model gives it probability 0, so a p > 0 there counts under kl_infinite (#2580).
+    return np.asarray([row[index[s]] if s in index else 0.0 for s in m["original_states"]], dtype=float)
 
 
 # --- (c) queries -------------------------------------------------------------------------------------------------
@@ -467,8 +468,12 @@ def queries(run: Run, runner: Runner) -> dict:
         row = {"question": q["question"], "original": o, "learned": lr}
         if "error" not in o and "error" not in lr:
             attr_of = {v["resident"]: k for k, v in run.mapping.get("attributes", {}).items()}
-            names = run.mapping.get("attributes", {}).get(attr_of.get(q["question"]["node"], ""), {}).get("states", {})
+            m = run.mapping.get("attributes", {}).get(attr_of.get(q["question"]["node"], ""), {})
+            names = m.get("states", {})
             lm = {_state_name(st, names): v for st, v in zip(lr["states"], lr["marginals"])}
+            # a state of the original that the sample never drew is not a learned state: the learned model gives it 0 (#2580)
+            for s in m.get("original_states", []):
+                lm.setdefault(s, 0.0)
             diffs = [abs(om - lm.get(s, float("nan"))) for s, om in zip(o["states"], o["marginals"])]
             if any(math.isnan(d) for d in diffs):
                 row["state_mismatch"] = {"original": o["states"], "learned": lr["states"]}
@@ -477,6 +482,17 @@ def queries(run: Run, runner: Runner) -> dict:
                 row["tv"] = 0.5 * sum(diffs)
         out[q["id"]] = row
     return dict(sorted(out.items()))
+
+
+def _peak_child_mb() -> float | None:
+    """The largest of the JVMs this process waited for, in MB; ``None`` where there is no ``resource`` module (Windows),
+    which is imported here so that ``e2e``, which the command line loads, still loads there (#2580)."""
+    try:
+        import resource
+    except ImportError:
+        return None
+    peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss  # bytes on macOS, kilobytes on Linux
+    return peak / 2**20 if sys.platform == "darwin" else peak / 2**10
 
 
 def _state_name(learned_state: str, names: Mapping[str, str]) -> str:
@@ -642,12 +658,10 @@ def report(
         folder = Path(run_dir)
         (folder / "report.json").write_text(canonical_json(rep), encoding="utf-8")
         (folder / "report.md").write_text(render(rep), encoding="utf-8")
-        peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
         cost = {
             "seconds": time.perf_counter() - t0,
             "query_runs": costs,
-            # ru_maxrss is bytes on macOS, kilobytes on Linux: the largest of the JVMs this process waited for
-            "peak_child_memory_mb": peak / 2**20 if sys.platform == "darwin" else peak / 2**10,
+            "peak_child_memory_mb": _peak_child_mb(),
         }
         (folder / "cost.json").write_text(json.dumps(cost, indent=1) + "\n", encoding="utf-8")
     except OSError as e:
