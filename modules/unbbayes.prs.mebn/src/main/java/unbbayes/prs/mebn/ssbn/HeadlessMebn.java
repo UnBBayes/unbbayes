@@ -479,9 +479,17 @@ public final class HeadlessMebn {
 		/**
 		 * the findings of a question's SSBN have probability zero under the model: the model rules out the values they give,
 		 * alone or together, so no posterior exists. The message names the question and the SSBN's findings (#2731). Checked
-		 * in double precision, so a probability that is only too small for the junction tree's floats is not reported as zero.
+		 * in double precision with rescaled messages, so a probability that is only too small for floats, or for doubles, is not
+		 * reported as zero.
 		 */
-		IMPOSSIBLE_EVIDENCE
+		IMPOSSIBLE_EVIDENCE,
+		/**
+		 * the junction tree's floats gave no posterior for a question (its marginals sum to zero or are not numbers), and the
+		 * double-precision check that would answer it, or show the evidence impossible, could not run (soft evidence, a clique too
+		 * large for one array, out of memory). The evidence is too improbable for floats, or impossible: which one is not known
+		 * (#2792). When the check runs, the question is answered from it instead, or fails with {@link #IMPOSSIBLE_EVIDENCE}.
+		 */
+		EVIDENCE_UNDERFLOW
 	}
 
 	/** The call could not be answered: {@link #getCode()} says why, the message says which input or limit. */
@@ -953,26 +961,48 @@ public final class HeadlessMebn {
 	}
 
 	/**
-	 * A question whose float marginals are all zero (#2731): the junction tree propagated evidence of probability zero, and
-	 * normalising zeros gives zeros. Fails the call with {@link ErrorCode#IMPOSSIBLE_EVIDENCE}, naming the question and the
-	 * findings of its SSBN, when the double-precision pass confirms that the evidence has probability exactly zero. When that
-	 * pass finds a positive probability, the zeros come from the floats (the evidence is only very improbable, #2792); and when
-	 * the pass cannot run, nothing is known: in both cases the call goes on as before.
+	 * The double-precision pass of a question whose float marginals give no posterior; a field so that a test can make it fail.
 	 */
-	private static void refuseImpossibleEvidence(SSBN ssbn, ProbabilisticNetwork net, ProbabilisticNode node, Question q)
+	static java.util.function.BiFunction<ProbabilisticNetwork, ProbabilisticNode, double[]> exactPass = DoublePosterior::marginal;
+
+	/**
+	 * A question whose float marginals sum to zero, or are not numbers (#2731, #2792): the junction tree propagated evidence whose
+	 * probability is zero, or too small for its floats, and normalising zeros gives zeros. The double-precision pass, which rescales
+	 * its messages, tells the two apart:
+	 * <ul>
+	 * <li>it finds a posterior: the evidence is only very improbable, and the question is answered from that pass (#2792);</li>
+	 * <li>the evidence has probability exactly zero: the call fails with {@link ErrorCode#IMPOSSIBLE_EVIDENCE}, naming the question
+	 * and the findings of its SSBN;</li>
+	 * <li>the pass cannot run: the call fails with {@link ErrorCode#EVIDENCE_UNDERFLOW}. A marginal that sums to zero is never
+	 * returned.</li>
+	 * </ul>
+	 *
+	 * @return the marginals to answer with
+	 */
+	private static double[] answerOrRefuse(SSBN ssbn, ProbabilisticNetwork net, ProbabilisticNode node, Question q)
 			throws HeadlessMebnException {
+		String name = q.node + "(" + String.join(",", q.arguments) + ")";
 		double[] exact;
 		try {
-			exact = DoublePosterior.marginal(net, node);
+			exact = exactPass.apply(net, node);
 		} catch (RuntimeException e) {
-			return;
+			throw underflow(name, String.valueOf(e.getMessage()), e);
 		} catch (OutOfMemoryError e) {
-			return;
+			throw underflow(name, "out of memory", null);
 		}
-		for (double d : exact) {
-			if (d > 0 || Double.isInfinite(d)) {
-				return; // the evidence is possible: the zeros are float underflow, not this case
+		double sum = 0;
+		boolean numbers = exact != null;
+		if (numbers) {
+			for (double d : exact) {
+				numbers &= !Double.isNaN(d) && !Double.isInfinite(d) && d >= 0;
+				sum += d;
 			}
+		}
+		if (numbers && sum > 0) {
+			return exact; // the evidence is possible: the float zeros were underflow (#2792)
+		}
+		if (exact != null && !numbers && !allNaN(exact)) {
+			throw underflow(name, "the double-precision pass gave " + java.util.Arrays.toString(exact), null);
 		}
 		List<String> findings = new ArrayList<String>();
 		for (SimpleSSBNNode f : ssbn.getFindingList()) {
@@ -981,9 +1011,24 @@ public final class HeadlessMebn {
 			}
 		}
 		throw new HeadlessMebnException(ErrorCode.IMPOSSIBLE_EVIDENCE, "The findings have probability zero under the model, so "
-				+ q.node + "(" + String.join(",", q.arguments) + ") has no posterior: the model rules out "
+				+ name + " has no posterior: the model rules out "
 				+ (findings.isEmpty() ? "the evidence of its SSBN" : (findings.size() == 1 ? "the finding " : "these findings, alone or together: ")
 						+ String.join("; ", findings)));
+	}
+
+	private static boolean allNaN(double[] x) {
+		for (double d : x) {
+			if (!Double.isNaN(d)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static HeadlessMebnException underflow(String question, String why, Throwable cause) {
+		return new HeadlessMebnException(ErrorCode.EVIDENCE_UNDERFLOW, "The junction tree gave no posterior for " + question
+				+ ": the probability of the findings is too small for its floats, or zero. The double-precision check that would tell "
+				+ "which could not run: " + why, cause);
 	}
 
 	/** The early cell cap of {@link #newGenerator(boolean, long)}: thrown inside the engine, read back as {@link ErrorCode#CELL_CAP_EXCEEDED}. */
@@ -1064,7 +1109,7 @@ public final class HeadlessMebn {
 				sum += marginals[i];
 			}
 			if (!(sum > 0)) {
-				refuseImpossibleEvidence(ssbn, net, node, q);
+				marginals = answerOrRefuse(ssbn, net, node, q);
 			}
 			double[] doubleMarginals = null;
 			String doubleError = null;
