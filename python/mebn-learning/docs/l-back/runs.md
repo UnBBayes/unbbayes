@@ -15,6 +15,7 @@ python -m mebn_learning.lback_run run --model vehicle-identification --scale 10 
   --examples examples/mebn --frozen /path/to/frozen --out lback-out
 python -m mebn_learning.lback_run report lback-out          # writes lback-out/report.md
 python -m mebn_learning.lback_run evaluate lback-out        # amendment 4: the evaluation again on the stored worlds
+uv run --extra boosting python -m mebn_learning.lback_run boost lback-out   # amendment 3: the gradient-boosting baseline
 ```
 
 It needs the Java side as `export` does (`--classpath`, `$MEBN_LEARNING_CLASSPATH` or the bridge jar), with the
@@ -73,6 +74,23 @@ It differs from `e2e` in two places, both from the record:
     learns nothing. Each world's earlier `measures.json` is kept once as `measures.before-amendment-4.json`, and the new
     one records the evaluation's commit (`evaluation`).
 
+## The gradient-boosting baseline
+
+`boost` adds the baseline of [amendment 3](run-record.md) to worlds that are already measured (`lback_boost.py`). It
+needs the optional extra `boosting`.
+
+- **It runs no engine and samples and learns nothing.** The base rate, the reference's precision and the queries without
+  a lift are those of the world's `measures.json`, after checking that they are of this test world.
+- **It writes `measures.boosting.json` beside `measures.json`**, which it does not change: for each query the features,
+  the ten log-losses on the fold, the setting chosen (or why the defaults were used) and the scores; and the commit,
+  interpreter, `uv.lock` hash and library versions of the baseline's own run.
+- **It reads the same rows and candidate slots as `ONE`** (`lback_dq.OneRowWorlds`), so the two baselines differ only in
+  what they do with them.
+- `report` then shows it as one more system, with its own paired table; the learned model's stays without it. It refuses a run where only some worlds have it.
+
+The fold, the single thread, the queries with nothing to read and the paired tables are in items 10 and 11 of the
+amendment. The baseline runs after amendment 5's evaluation, whose reference its lift uses.
+
 ## Choices the record did not make, and the research lead's rulings
 
 The research lead ruled on each on 2026-12-23 (accepted, with the conditions below), and the record's amendment states
@@ -104,6 +122,8 @@ them before any counted run.
 - **G-large:** G-large's limits, searched in full; the frozen learner has no greedy search. Its result is at least as good
   by the score; nothing is claimed about accuracy. A family whose candidate set is too large to search in full stops the
   run (no fallback).
-- **Gradient boosting** is not run yet. The research lead chose scikit-learn as an optional extra, which waits for
-  Rommel's approval (#2567). It is tuned as plan 3.2 says: the library defaults plus B1's grid, chosen by log-loss on a
-  validation fold of one fifth. It is computed later on the same stored worlds, and the report says so.
+- **Gradient boosting** is not run yet. Rommel allowed scikit-learn as an optional extra only (#2567), installed with
+  `uv sync --extra boosting` and absent from the default install and the plug-in zip. Amendment 3 of the record (section
+  13) fixes it: scikit-learn 1.9.1's `HistGradientBoostingClassifier`, the library defaults plus B1's grid, chosen by
+  log-loss on a validation fold of one fifth drawn by seed. It is computed later on the same stored worlds, and the
+  report says so.

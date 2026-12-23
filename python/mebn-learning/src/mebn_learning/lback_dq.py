@@ -512,59 +512,94 @@ def check_rows(source: list[dict], column: str, imported: Mapping[str, list[str]
     return tr, te
 
 
+@dataclass
+class OneRowWorlds:
+    """The training and the test world of a run, imported together, for the baselines that read one row per instance of
+    the target (``ONE`` and gradient boosting): the same rows and the same candidate slots for both."""
+
+    schema: object  # core.Schema
+    values: Mapping  # attribute -> its state index per imported row
+    labels: Mapping[str, list[str]]  # attribute -> its states' names, in the schema's order
+    grounder: object  # core.Grounder
+    given: frozenset[str]
+    entity_types: frozenset[str]
+    sampled: Path
+    skel: object
+    _tables: dict[str, list[dict]] = field(default_factory=dict)
+
+    @classmethod
+    def read(cls, train: Path, test_data: Path, work: Path, population: Mapping) -> OneRowWorlds:
+        from .core import Grounder
+        from .dataio import read_dataset
+        from .importer import import_database
+
+        sampled = combined_data(train / "data", test_data, work / "data")
+        imported = work / "imported"
+        import_database(sampled, imported)
+        schema, _order, skel, values = read_dataset(imported)
+        labels = json.loads((imported / "labels.json").read_text(encoding="utf-8"))
+        given = frozenset(r["node"] for r in population.get("relations", []))
+        return cls(
+            schema, values, labels, Grounder(schema, skel), given, frozenset(population["entities"]), sampled, skel
+        )
+
+    def _source_rows(self, table: str) -> list[dict]:
+        if table not in self._tables:
+            with open(self.sampled / f"{table}.csv", newline="", encoding="utf-8") as fh:
+                self._tables[table] = list(csv.DictReader(fh))
+        return self._tables[table]
+
+    def _imported_columns(self, table: str) -> dict[str, list[str]]:
+        """Every column the import kept for ``table``, in the source's terms (see ``check_rows``)."""
+        cols = {}
+        for at in self.schema.attrs:
+            if at.etype == table:
+                cols[at.name.split(".", 1)[1]] = [self.labels[at.name][v] for v in self.values[at.name]]
+        for f in self.schema.fks:
+            if f.src == table:
+                ids = [r["id"] for r in self._source_rows(f.dst)]
+                cols[f.name.split(".", 1)[1]] = [ids[i] if i >= 0 else "" for i in self.skel.fk[f.name]]
+        return cols
+
+    def of(self, q: usefulness.DecisionQuery, targets: list):
+        """``(attribute, training rows, test rows, candidate slots)`` of a query's target. The rows are checked against
+        their source rows (:func:`check_rows`). Candidate slots are the paths of at most two steps to a *known*
+        attribute: every other one for a mechanical query; the listed ones, and the given ones, for a listed query."""
+        from .core import candidate_slots
+
+        resident_of = {a.name: a.name.split(".", 1)[1] for a in self.schema.attrs}
+        attr = next(n for n, r in resident_of.items() if r == q.target)
+        a = self.schema.attr(attr)
+        tr, te = check_rows(
+            self._source_rows(a.etype),
+            q.target,
+            self._imported_columns(a.etype),
+            targets,
+            a.etype in self.entity_types,
+        )
+        known = (set(q.known) | self.given) if q.known is not None else set(resident_of.values()) - {q.target}
+        allowed = {n for n, r in resident_of.items() if r in known and n != attr}
+        return a, tr, te, candidate_slots(self.schema, attr, 2, allowed=allowed)
+
+
 def one_system(train: Path, test_data: Path, work: Path, seed: int, population: Mapping):
     """``ONE`` (plan section 3.2, as H5 runs it): for each candidate slot of the target, the state of one random related
     instance; the set of at most two slots with the best BDeu score plus the uniform prior; the table fitted on the
-    training world. Candidate slots are the paths of at most two steps to a *known* attribute (every other one for a
-    mechanical query; the listed ones, and the given ones, for a listed query). Returns ``fn(query, targets) -> probs``.
+    training world. The rows and the candidate slots are :meth:`OneRowWorlds.of`'s. Returns ``fn(query, targets) -> probs``.
     """
     import math
 
     import numpy as np
 
     from .confirm import _best_one_set, _one_columns
-    from .core import Grounder, candidate_slots, config_index, fitted_table
-    from .dataio import read_dataset
-    from .importer import import_database
+    from .core import config_index, fitted_table
 
-    sampled = combined_data(train / "data", test_data, work / "data")
-    imported = work / "imported"
-    import_database(sampled, imported)
-    schema, _order, skel, values = read_dataset(imported)
-    labels = json.loads((imported / "labels.json").read_text(encoding="utf-8"))
-    g = Grounder(schema, skel)
-    given = {r["node"] for r in population.get("relations", [])}
-    resident_of = {a.name: a.name.split(".", 1)[1] for a in schema.attrs}
-
-    tables: dict[str, list[dict]] = {}
-
-    def source_rows(table: str) -> list[dict]:
-        if table not in tables:
-            with open(sampled / f"{table}.csv", newline="", encoding="utf-8") as fh:
-                tables[table] = list(csv.DictReader(fh))
-        return tables[table]
-
-    def imported_columns(table: str) -> dict[str, list[str]]:
-        """Every column the import kept for ``table``, in the source's terms (see ``check_rows``)."""
-        cols = {}
-        for at in schema.attrs:
-            if at.etype == table:
-                cols[at.name.split(".", 1)[1]] = [labels[at.name][v] for v in values[at.name]]
-        for f in schema.fks:
-            if f.src == table:
-                ids = [r["id"] for r in source_rows(f.dst)]
-                cols[f.name.split(".", 1)[1]] = [ids[i] if i >= 0 else "" for i in skel.fk[f.name]]
-        return cols
+    worlds = OneRowWorlds.read(train, test_data, work, population)
+    schema, values, labels = worlds.schema, worlds.values, worlds.labels
 
     def fn(q: usefulness.DecisionQuery, targets: list) -> list[float]:
-        attr = next(n for n, r in resident_of.items() if r == q.target)
-        a = schema.attr(attr)
-        tr, te = check_rows(
-            source_rows(a.etype), q.target, imported_columns(a.etype), targets, a.etype in population["entities"]
-        )
-        known = (set(q.known) | given) if q.known is not None else set(resident_of.values()) - {q.target}
-        allowed = {n for n, r in resident_of.items() if r in known and n != attr}
-        cand = candidate_slots(schema, attr, 2, allowed=allowed)
+        a, tr, te, cand = worlds.of(q, targets)
+        attr = a.name
         # train and test are imported together only to share states: check_rows has tied every imported row to its
         # source row, so tr are the training world's rows only; the test world's target column is never read (only ytr)
         ytr = values[attr][tr]
@@ -576,7 +611,7 @@ def one_system(train: Path, test_data: Path, work: Path, seed: int, population: 
         if not cand:
             return [float(fitted_table(ytr, a.r, [], [])[0, k])] * len(te)
         rng = np.random.default_rng([seed, schema.attrs.index(a)])
-        cols, cards = _one_columns(rng, g, a.etype, cand, values)
+        cols, cards = _one_columns(rng, worlds.grounder, a.etype, cand, values)
         best = _best_one_set(ytr, a.r, [c[tr] for c in cols], cards, math.log(1.0 / len(cand)))
         fn.slots[key]["chosen"] = [str(cand[j]) for j in best]
         table = fitted_table(ytr, a.r, [cols[j][tr] for j in best], [cards[j] for j in best])
