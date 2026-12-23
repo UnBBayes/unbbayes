@@ -4,7 +4,7 @@ Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes t
 
 FEATURE LIST
 Number	Request ID	Summary
-1	2745		Gibbs queries on an SSBN are faster (about 20% less time on the Starship query), with the same results for a given seed. Needs Gibbs Sampling 1.4.0 (its faster block moves), released with it.
+1	2745		Gibbs queries on an SSBN are faster (about 20% less time on the Starship query), with the same results for a given seed. Needs Gibbs Sampling 1.4.1 (its faster block moves), released with it.
 
 BUG LIST
 Number	Request ID	Summary
