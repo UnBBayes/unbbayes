@@ -200,7 +200,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes.learning</artifactId>
-				<version>1.16.0-SNAPSHOT</version>
+				<version>1.16.0</version>
 			</dependency>
 
 			<!-- The core's tests jar: TutorialPage, which DataMiningPageTest uses to read the tutorial pages (#443, #507) -->
