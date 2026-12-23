@@ -533,7 +533,7 @@ A partir da versão 1.22.0, o plug-in MEBN tem `HeadlessMebn`, que faz os passos
 chamada: abre a MTheory e o seu arquivo de situação uma vez, e cada `query` monta a SSBN com o Algoritmo Padrão
 (*Default Algorithm*) e devolve, para cada pergunta, os estados com as suas probabilidades. Nenhuma janela se abre,
 e as evidências que você passa valem só para aquela chamada. Na 1.22.0, uma consulta cuja SSBN não pode ser montada
-pode fazer falhar as chamadas seguintes no mesmo programa; a 1.23.0 corrige isso (#1771). Aqui ele pergunta que
+pode fazer falhar as chamadas seguintes no mesmo programa; a próxima versão do MEBN corrige isso (#1771). Aqui ele pergunta que
 tipo de objeto é `Obj1` no exemplo *VehicleIdentification*, primeiro só com o arquivo de situação, depois com um
 laudo de imagem que diz que o objeto parece ter rodas (*Wheeled*).
 
