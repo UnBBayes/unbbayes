@@ -15,9 +15,10 @@ Vem depois da 4.50.0 (23 de dezembro de 2026).
 O que há de novo:
 
 - Respostas em intervalo: quando os números de uma tabela são conhecidos só como intervalos, o UnBBayes dá a menor e
-  a maior probabilidade que eles permitem, no programa, na camada de ações e no servidor MCP.
+  a maior probabilidade que eles permitem, no programa e na camada de ações. O servidor MCP recebe isso na próxima versão
+  dele.
 - Os plug-ins também são carregados de uma pasta só sua, ~/.unbbayes/plugins.
-- Um aviso na abertura diz qual plug-in falta quando outro precisa dele.
+- Um só aviso na abertura diz quais plug-ins não podem ser usados, e por quê.
 - Redes grandes compilam e propagam mais rápido, com os mesmos resultados.
 
 Ainda não está no Maven Central: o envio espera o limite mensal do Central, até 1º de janeiro de 2027 (UTC).
@@ -42,7 +43,7 @@ Rommel Carvalho
 
 ## Post curto (cerca de 280 caracteres)
 
-Saiu o UnBBayes {{core}}: quando os números do seu modelo são conhecidos só como intervalos, ele dá a menor e a maior probabilidade que eles permitem. No editor e no servidor MCP. Baixe: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
+Saiu o UnBBayes {{core}}: quando os números do seu modelo são conhecidos só como intervalos, ele dá a menor e a maior probabilidade que eles permitem. Baixe: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 ## Post mais longo (LinkedIn e similares)
 

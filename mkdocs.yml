@@ -144,6 +144,7 @@ nav:
           - Abrir e salvar outros formatos com a API: pt/formatos-de-arquivo-api.md
           - Tomar uma decisão com um diagrama de influência: pt/diagramas-de-influencia.md
           - Tomar uma decisão com um diagrama de influência com a API: pt/diagramas-de-influencia-api.md
+          - Veja quão certa é uma resposta: pt/respostas-em-intervalo.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
           - Aprender uma rede a partir de dados com a API: pt/aprendizagem-api.md
           - Atualizar uma rede com dados novos: pt/aprendizagem-incremental.md
@@ -218,6 +219,7 @@ nav:
       - Open and save other formats with the API: tutorials/file-formats-tutorial-api.md
       - Make a decision with an influence diagram: tutorials/influence-diagrams.md
       - Make a decision with the API: tutorials/influence-diagrams-api.md
+      - See how sure an answer is: tutorials/interval-answers.md
       - Learn a network from data: tutorials/learning.md
       - Learn a network from data with the API: tutorials/learning-api.md
       - Update a network with new data: tutorials/incremental-learning.md

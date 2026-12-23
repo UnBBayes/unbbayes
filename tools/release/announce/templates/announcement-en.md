@@ -15,9 +15,9 @@ It follows 4.50.0 (23 December 2026).
 What is new:
 
 - Interval answers: when the numbers of a table are known only as ranges, UnBBayes gives the lowest and highest
-  probability they allow, in the desktop, in the action layer and in the MCP server.
+  probability they allow, in the desktop and in the action layer. The MCP server gets it in its next release.
 - Plug-ins also load from a folder of your own, ~/.unbbayes/plugins.
-- A notice at start-up names a plug-in whose prerequisite is not installed.
+- One notice at start-up names every plug-in that cannot be used, and says why.
 - Large networks compile and propagate faster, with the same results.
 
 Not on Maven Central yet: the upload waits for Central's monthly cap, until 2027-01-01 (UTC).
@@ -42,7 +42,7 @@ Rommel Carvalho
 
 ## Short post (about 280 characters)
 
-UnBBayes {{core}} is out: when the numbers in your model are only known as ranges, it gives the lowest and highest probability they allow. In the desktop editor and the MCP server. Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
+UnBBayes {{core}} is out: when the numbers in your model are only known as ranges, it gives the lowest and highest probability they allow. Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 ## Longer social post (LinkedIn and similar)
 

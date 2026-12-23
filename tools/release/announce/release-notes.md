@@ -18,9 +18,9 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 
 ## What's new
 
-- **Interval answers** (#2587, #2588, #2589): the `bounds` action, also a tool of the MCP server, and **Bounds from the tables' ranges** in the desktop. Exact up to 4096 combinations of range ends; beyond that, a wider interval that surely contains the exact one, labelled as such.
+- **Interval answers** (#2587, #2588, #2589): **Bounds from the tables' ranges** in the desktop, and the `bounds` action, which the MCP server also gets in its next release. Exact up to 4096 combinations of range ends; beyond that, a wider interval that surely contains the exact one, labelled as such.
 - **A plug-ins folder of your own**, `~/.unbbayes/plugins` (#1782), besides the installation's `plugins/`.
-- **A notice at start-up** names a plug-in whose prerequisite is not installed and says what to install (#2377).
+- **One notice at start-up** names every plug-in that cannot be used, with the reason and what to do (#2377, #2866). It replaces the older error window.
 - **`learn_network` takes `time_limit_seconds`** (#1090), with the Learning plug-in 1.17.0.
 
 ## Fixed
@@ -32,7 +32,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 ## API changes
 
 - New public `PosteriorBounds`, `RowRanges`, `BoundsResult` and `BoundsRefusedException` in `unbbayes.prs.bn` (#2587).
-- `ActionException` gains three `bounds_*` codes (#2589); `DataLearner.Request` a constructor with a search limit (#1090); `UnBBayesPluginContextHolder` the user plug-ins folder and the unshown plug-in problems (#1782, #2377). Everything is an addition.
+- `ActionException` gains three `bounds_*` codes (#2589); `DataLearner.Request` a constructor with a search limit (#1090); `UnBBayesPluginContextHolder` the user plug-ins folder and the unshown plug-in problems (#1782, #2377). `UnBBayesFrame.showPluginDependencyError()` is deprecated (#2866). Everything else is an addition.
 
 ## Plug-ins in this release
 
@@ -70,6 +70,9 @@ Each plug-in ZIP below was installed into a fresh copy of this download and chec
 ## Known limits
 
 - **Not on Maven Central yet.** `org.unbbayes:unbbayes:4.51.0` is held to **2027-01-01 (UTC)** by Central's monthly cap on new artifact versions. Until then, use the download.
+- After observations that can't all be true, every probability shows as 0 with no message. If one of them is then removed, the numbers look normal but are wrong. **Reset beliefs** and entering the evidence again gives the right ones (#2923; also in 4.50.0).
+- Many strong observations can give a wrong answer with no error when they contradict each other. In a test on one node with three states, 15 observations for each state were enough. Very many observations that agree can show NaN instead of an answer; 100 were enough in the same test (#2923; also in 4.50.0).
+- The probability of the evidence can be far too large when many nodes are observed (#2916; also in 4.50.0).
 - **Bounds** take only findings of the form "the node is in state S". They follow a double-clicked finding at once, while the beliefs wait for Propagate evidence (#2867).
 - **Open dialogs.** With the sampling plug-ins installed (Gibbs Sampling, Logic Sampling, Likelihood Weighting Sampling), opening a network asks which module should handle it. Pick **Probabilistic Network** to open it in the editor with exact inference (junction tree), as the tutorials do ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
 - **Open dialogs.** With the PR-OWL 2 RL plug-in installed, opening a `.ubf` file asks for the file format. Pick **UnBBayes File with PR-OWL 2.0** for PR-OWL 2 models ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).

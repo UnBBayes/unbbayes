@@ -18,17 +18,17 @@ intervalos, o UnBBayes dá a menor e a maior probabilidade que eles permitem, e 
 ### Novo
 
 - **Respostas em intervalo** (#2587, #2588, #2589). Um número publicado muitas vezes vem como intervalo, como
-  "sensibilidade entre 0,85 e 0,95". Registre o intervalo junto com a fonte da tabela (o `range` do `set_cpt`), e a
-  nova ação `bounds`, que também é uma ferramenta do servidor MCP, dá a menor e a maior probabilidade de cada estado
-  dadas as suas evidências. A resposta diz se o intervalo é exato ou um mais largo, que com certeza contém o exato, e
-  quais intervalos de tabelas usou. No programa, uma rede compilada e salva com intervalos mostra **Limites pelos
-  intervalos das tabelas** sob a árvore de evidências. Siga o
-  [passo 9 do tutorial do MCP](../tutorial-mcp.md#9-quão-certa-é-a-resposta-intervalos-e-limites).
+  "sensibilidade entre 0,85 e 0,95". Abra uma rede salva com intervalos e compile: sob a árvore de evidências, **Limites
+  pelos intervalos das tabelas** dá a menor e a maior probabilidade de cada estado dadas as suas evidências. O quadro
+  diz se o intervalo é exato ou um mais largo, que com certeza contém o exato. A nova ação `bounds` dá a mesma resposta
+  a programas em Java, e o servidor MCP a recebe na próxima versão dele. Siga
+  [Veja quão certa é uma resposta](../respostas-em-intervalo.md).
 - **Uma pasta de plug-ins só sua** (#1782). O UnBBayes também carrega plug-ins de `~/.unbbayes/plugins`, então eles
   continuam lá quando você troca a instalação. Veja
   [Instale o plug-in MEBN](../mebn.md#instale-o-plug-in-mebn).
-- **Um aviso para plug-in que falta** (#2377). Se um plug-in precisa de outro que não está instalado, um aviso na
-  abertura diz qual é, o que instalar e onde está a página de instalação. Ele aparece uma vez por sessão.
+- **Um aviso para plug-ins que não podem ser usados** (#2377, #2866). Um só aviso na abertura diz quais são, o motivo
+  (por exemplo, falta um plug-in de que ele precisa, ou esse plug-in é antigo demais) e o que fazer, com o endereço da
+  página de instalação. Ele aparece uma vez por sessão e substitui a janela de erro antiga.
 - **Limite de tempo no `learn_network`** (#1090). `time_limit_seconds` limita a chamada inteira; um aprendiz que
   aceita o limite guarda a melhor rede encontrada até ali. Precisa do plug-in Learning
   {{plugin:unbbayes.learning}}. Veja [Aprendizagem pela API](../aprendizagem-api.md).
@@ -38,8 +38,8 @@ intervalos, o UnBBayes dá a menor e a maior probabilidade que eles permitem, e 
 - **Redes grandes compilam e propagam mais rápido**, com os mesmos resultados (#2692, #2693).
 - **Consultas PR-OWL 2** que citam um indivíduo ficaram de 2 a 3 vezes mais rápidas com a base de conhecimento do
   Protégé (#2617).
-- **Os cartões de crença não se sobrepõem mais** nas redes criadas sem posições pelo servidor MCP ou pela camada de
-  ações (#1843).
+- **Os cartões de crença não se sobrepõem mais** nas redes criadas sem posições pela camada de ações (#1843). O
+  servidor MCP recebe isso na próxima versão dele.
 - Carregar e salvar mais de 1.000 linhas de dados termina assim que o trabalho acaba (#2694).
 - Os botões da barra de ferramentas da janela principal têm nomes para leitores de tela (#2385).
 
@@ -49,12 +49,20 @@ intervalos, o UnBBayes dá a menor e a maior probabilidade que eles permitem, e 
   `BoundsRefusedException` (#2587). A matemática e os limites estão na
   [nota de projeto](../../design/interval-answers.md) (em inglês).
 - `DataLearner.Request` ganha um construtor com limite de busca (#1090), e `UnBBayesPluginContextHolder` ganha a
-  pasta de plug-ins do usuário (#1782). Tudo são acréscimos.
+  pasta de plug-ins do usuário (#1782). `UnBBayesFrame.showPluginDependencyError()` fica
+  obsoleto, porque o novo aviso o substitui (#2866). Todo o resto são acréscimos.
 
 ## Limites conhecidos
 
 - **A {{core}} ainda não está no Maven Central.** O envio espera o limite mensal do Central para versões novas de
   artefatos, até 1º de janeiro de 2027 (UTC). Até lá, use o arquivo para baixar.
+- **Observações que não podem ser todas verdadeiras** mostram todas as probabilidades como 0, sem mensagem (#2923). Se
+  depois você remover uma delas, os números parecem normais, mas estão errados. Clique em **Reiniciar as crenças** e
+  informe as evidências de novo para obter os certos.
+- **Muitas observações fortes podem dar uma resposta errada sem nenhum erro** quando se contradizem (#2923). Num teste
+  com um nó de três estados, bastaram 15 observações para cada estado. Observações demais que concordam entre si podem
+  mostrar NaN em vez de uma resposta; no mesmo teste, bastaram 100.
+- **A probabilidade da evidência pode sair grande demais** quando muitos nós são observados (#2916).
 - **Os limites aceitam só evidências da forma "o nó está no estado S".** Qualquer outra é recusada pelo nome.
 - **Os limites mudam assim que você dá um duplo clique num estado; as crenças esperam a propagação da evidência**
   (#2867). Propague antes de comparar.
