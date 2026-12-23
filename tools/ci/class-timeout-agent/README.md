@@ -23,7 +23,7 @@ HeadlessMebnCliTest, the MCP ITs).
 On Rommel's Mac it goes after the window-placement agent:
 
 ```bash
-export JAVA_TOOL_OPTIONS="-javaagent:/Users/rommelnc/Developer/unbbayes/dev-display/window-placement.jar -Dapple.awt.UIElement=true -javaagent:$PWD/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=$PWD/tools/ci/class-timeouts.properties"
+export JAVA_TOOL_OPTIONS="-javaagent:/path/to/window-placement.jar -Dapple.awt.UIElement=true -javaagent:$PWD/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=$PWD/tools/ci/class-timeouts.properties"
 ```
 
 ## What it does
