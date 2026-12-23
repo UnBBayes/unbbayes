@@ -3,10 +3,13 @@ package unbbayes.util.extension.manager;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.Rule;
@@ -64,5 +67,74 @@ public class PluginProblemsTest {
 		plugin(plugins, "test.sampling.montecarlo");
 		plugin(plugins, "test.sampling.gibbs", "test.sampling.montecarlo");
 		assertEquals(0, holderFor(plugins).findPluginProblems().size());
+	}
+
+	/** Runs {@code publishPlugins()} on the holder and returns what it printed on the standard error. */
+	private String publishCapturingErr(UnBBayesPluginContextHolder holder) throws IOException {
+		PrintStream original = System.err;
+		ByteArrayOutputStream err = new ByteArrayOutputStream();
+		System.setErr(new PrintStream(err, true, "UTF-8"));
+		try {
+			holder.publishPlugins();
+		} finally {
+			System.setErr(original);
+		}
+		return new String(err.toByteArray(), StandardCharsets.UTF_8);
+	}
+
+	/** How many times {@code text} occurs in {@code in}. */
+	private static int count(String in, String text) {
+		int n = 0;
+		for (int i = in.indexOf(text); i >= 0; i = in.indexOf(text, i + 1)) {
+			n++;
+		}
+		return n;
+	}
+
+	/**
+	 * #2377: a plug-in reload finds the same problem again; it is printed once per session, and the GUI gets it once.
+	 */
+	@Test
+	public void aReloadReportsEachProblemOnce() throws IOException {
+		File plugins = tmp.newFolder("plugins");
+		plugin(plugins, "test.sampling.gibbs", "test.sampling.montecarlo");
+		UnBBayesPluginContextHolder holder = new UnBBayesPluginContextHolder();
+		holder.setPluginsDirectoryName(plugins.getAbsolutePath());
+
+		String first = publishCapturingErr(holder);
+		assertEquals(first, 1, count(first, "[WARNING] the plug-in test.sampling.gibbs"));
+		List<String> shown = holder.takeUnshownPluginProblems();
+		assertEquals(shown.toString(), 1, shown.size());
+		assertTrue(shown.get(0).contains("test.sampling.montecarlo"));
+
+		String reload = publishCapturingErr(holder); // what Plugins > Reload does
+		assertEquals(reload, 0, count(reload, "[WARNING] the plug-in test.sampling.gibbs"));
+		assertEquals(Collections.emptyList(), holder.takeUnshownPluginProblems());
+		assertEquals("the problem is still there", 1, holder.findPluginProblems().size());
+	}
+
+	/** #2377: a problem that appears only at a reload (a new ZIP with a missing prerequisite) is reported then, alone. */
+	@Test
+	public void aNewProblemAtAReloadIsReportedAlone() throws IOException {
+		File plugins = tmp.newFolder("plugins");
+		plugin(plugins, "test.sampling.gibbs", "test.sampling.montecarlo");
+		UnBBayesPluginContextHolder holder = new UnBBayesPluginContextHolder();
+		holder.setPluginsDirectoryName(plugins.getAbsolutePath());
+		publishCapturingErr(holder);
+		holder.takeUnshownPluginProblems();
+
+		plugin(plugins, "test.prm", "test.database"); // the user unzips another plug-in, then reloads
+		String reload = publishCapturingErr(holder);
+		assertEquals(reload, 1, count(reload, "[WARNING] the plug-in test.prm"));
+		assertEquals(reload, 0, count(reload, "[WARNING] the plug-in test.sampling.gibbs"));
+		List<String> shown = holder.takeUnshownPluginProblems();
+		assertEquals(shown.toString(), 1, shown.size());
+		assertTrue(shown.get(0).contains("test.database"));
+	}
+
+	/** A fresh holder has nothing to show. */
+	@Test
+	public void nothingToShowBeforePublishing() {
+		assertEquals(Collections.emptyList(), new UnBBayesPluginContextHolder().takeUnshownPluginProblems());
 	}
 }
