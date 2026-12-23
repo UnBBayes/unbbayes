@@ -80,6 +80,11 @@ public class CiDraftGatingTest {
 			if (name.equals("nightly-report") || name.equals("coverage-map")) {
 				continue; // only for the schedule event (#1613, #2819), so they never run for a pull request
 			}
+			if (name.equals("modules-own-core")) {
+				// only for the schedule event (#3046): the whole condition, so nothing can be added to it unseen
+				assertTrue("modules-own-core runs at night only", job[1].startsWith("\n    if: github.event_name == 'schedule'\n"));
+				continue;
+			}
 			if (name.equals("build")) {
 				String head = job[1].substring(0, job[1].indexOf("steps:"));
 				// build must run on a draft too (it compiles): its one condition is the merge-queue one (#1508: not on a push to

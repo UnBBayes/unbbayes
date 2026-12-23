@@ -1188,10 +1188,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # a cache scope of its own: this job's smaller repository must not take the shards' key
       - uses: ./.github/actions/maven-setup
         with:
           java-version: '21'
-          scope: modules
+          scope: modules-own-core
           central-mirror: 'true'
 
       - name: Install the core
@@ -1207,6 +1208,7 @@ jobs:
 
       # built on main's core too, so a change that breaks a module's source shows as well as one that breaks its tests
       - name: Install the pinned modules and what they need
+        id: install
         run: mvn -B -DskipTests -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' -am '${{ steps.pick.outputs.args }}' install
 
       # as in the shard `rest` (see modules-shard for why this image); in the foreground, as a night run has time
@@ -1252,6 +1254,14 @@ jobs:
           path: modules/**/target/surefire-reports
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: modules-own-core
+          # a failed test does not matter here: what matters is that the downloads (install) finished
+          complete: ${{ steps.install.outcome == 'success' }}
 
   # The nightly run's failure notice (#1613). One issue, "compat: nightly failed": opened on the first red
   # night, commented on every later red night, so it is not missed and not duplicated. Only for the schedule
