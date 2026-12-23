@@ -132,6 +132,95 @@ public class PluginProblemsTest {
 		assertTrue(shown.get(0).contains("test.database"));
 	}
 
+	/** #2866: a plug-in that needs an unusable plug-in is named too, at any depth; one with no such need is not. */
+	@Test
+	public void thePluginsThatNeedAnUnusableOneAreNamed() throws IOException {
+		File plugins = tmp.newFolder("plugins");
+		plugin(plugins, "test.sampling.gibbs", "test.sampling.montecarlo"); // Monte Carlo is not installed
+		plugin(plugins, "test.mebn.gibbs", "test.sampling.gibbs");
+		plugin(plugins, "test.report", "test.mebn.gibbs");
+		plugin(plugins, "test.other");
+		List<String> problems = holderFor(plugins).findPluginProblems();
+		assertEquals(problems.toString(), 3, problems.size());
+		assertTrue(problems.toString(), problems.stream().anyMatch(p -> p.startsWith("the plug-in test.mebn.gibbs ")
+				&& p.contains("it needs the plug-in test.sampling.gibbs, which cannot be used either")));
+		assertTrue(problems.toString(), problems.stream().anyMatch(p -> p.startsWith("the plug-in test.report ")
+				&& p.contains("it needs the plug-in test.mebn.gibbs, which cannot be used either")));
+	}
+
+	/** The only problem found in a folder with a plug-in {@code test.old} 1.0.0 and one that needs it as given. */
+	private String problemWithVersion(String version) throws IOException {
+		File plugins = tmp.newFolder("plugins");
+		plugin(plugins, "test.old"); // version 1.0.0
+		plugin(plugins, "test.user", "test.old\" plugin-version=\"" + version);
+		List<String> problems = holderFor(plugins).findPluginProblems();
+		assertEquals(problems.toString(), 1, problems.size());
+		return problems.get(0);
+	}
+
+	/** #2866: the plug-in it needs is installed, but too old: both versions are named, and what to replace. */
+	@Test
+	public void anOlderInstalledPrerequisiteIsNamedWithBothVersions() throws IOException {
+		assertEquals("the plug-in test.user cannot be used and will not appear in UnBBayes: it needs version 2.0.0 or newer "
+				+ "of the plug-in test.old, and version 1.0.0 is installed. Install the newer ZIP of test.old in its place.",
+				problemWithVersion("2.0.0\" match=\"greater-or-equal"));
+	}
+
+	/** #2866: with an exact match, "or newer" would be wrong. */
+	@Test
+	public void anExactVersionIsNotCalledOrNewer() throws IOException {
+		String problem = problemWithVersion("2.0.0\" match=\"equal");
+		assertTrue(problem, problem.contains("it needs version 2.0.0 of the plug-in test.old, and version 1.0.0 is installed"));
+	}
+
+	/** #2866: without a match rule, a newer major version does not fit either; it is the other plug-in that must change. */
+	@Test
+	public void aNewerInstalledPrerequisiteIsNotCalledTooOld() throws IOException {
+		String problem = problemWithVersion("0.9.0");
+		assertTrue(problem, problem.endsWith("it was made for version 0.9.0 of the plug-in test.old, and version 1.0.0 is "
+				+ "installed. Install a version of this plug-in made for it."));
+	}
+
+	/** The only problem of a plug-in that needs the core as given, beside this core's own descriptor. */
+	private String problemWithCore(String version) throws IOException {
+		File plugins = tmp.newFolder("plugins");
+		File core = new File(plugins, "unbbayes.core");
+		core.mkdirs();
+		Files.copy(new File("plugins/unbbayes.core/plugin.xml").toPath(), new File(core, "plugin.xml").toPath());
+		plugin(plugins, "test.user", "unbbayes.util.extension.core\" plugin-version=\"" + version);
+		List<String> problems = holderFor(plugins).findPluginProblems();
+		assertEquals(problems.toString(), 1, problems.size());
+		return problems.get(0);
+	}
+
+	/** #2866: a plug-in for a newer UnBBayes: there is no ZIP to add, the user updates UnBBayes. */
+	@Test
+	public void aPluginForANewerCoreSaysToUpdateUnBBayes() throws IOException {
+		String problem = problemWithCore("99.0.0\" match=\"greater-or-equal");
+		assertTrue(problem, problem.matches(".*: it needs UnBBayes 99\\.0\\.0 or newer, and this is UnBBayes "
+				+ "\\d+\\.\\d+\\.\\d+\\. Update UnBBayes\\."));
+		assertTrue(problem, !problem.contains("ZIP") && !problem.contains("extension.core"));
+	}
+
+	/** #2866: a plug-in for an older major version of UnBBayes: updating UnBBayes would not help. */
+	@Test
+	public void aPluginForAnOlderCoreSaysToChangeThePlugin() throws IOException {
+		String problem = problemWithCore("3.0.0");
+		assertTrue(problem, problem.contains("it was made for UnBBayes 3.0.0, and this is UnBBayes "));
+		assertTrue(problem, problem.endsWith("Install a version of the plug-in made for this UnBBayes."));
+	}
+
+	/** #2866: a plug-in that can do without the missing one (an optional prerequisite) is not named. */
+	@Test
+	public void anOptionalPrerequisiteIsNoProblem() throws IOException {
+		File plugins = tmp.newFolder("plugins");
+		plugin(plugins, "test.sampling.gibbs", "test.sampling.montecarlo");
+		plugin(plugins, "test.mebn", "test.sampling.gibbs\" optional=\"true");
+		List<String> problems = holderFor(plugins).findPluginProblems();
+		assertEquals(problems.toString(), 1, problems.size());
+		assertTrue(problems.get(0).startsWith("the plug-in test.sampling.gibbs "));
+	}
+
 	/** A fresh holder has nothing to show. */
 	@Test
 	public void nothingToShowBeforePublishing() {

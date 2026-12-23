@@ -4,11 +4,10 @@
 # restoring the section as the tag has it (git show <tag>:<path>) and moving the new entries
 # under the next version's section, then delete the line: the check fails on a line that no
 # longer matches a change, so the file only shrinks. Found against v4.49.0 on 2026-12-15.
+# Both checks read it: --check-frozen (#1556) skips a listed case, and --check-frozen-pr (#2444)
+# lets through a pull request's change to a section only for an exact listed path and version, at
+# this tag (#2321). A listed pair stays open to pull-request edits until its line is deleted.
 tag v4.49.0
 modules/unbbayes.gui.mebn.ontology.protege/RELEASE.txt 1.2.13 renumbered per release (versioning.md section 4): entry 13 became 1
-modules/unbbayes.prs.bn.incrementalJT/RELEASE.txt 1.0.4 header relabelled 1.0.5, the number 4.49.0 shipped, with a Central line (#2060)
-modules/unbbayes.prs.mln/RELEASE.txt 1.0.6 header relabelled 1.0.7, which 4.49.0 shipped, and bug 7 (#512, after the tag) added under it (#2099)
 modules/unbbayes.prs.prm.ru/RELEASE.txt 0.2.4 entries 5-7 (#321, #322) moved out of 0.2.4 to the next section by #1553
 modules/unbbayes.prs.sbn/RELEASE.txt 0.2.0 feature 2 (#1810, after the tag) added under 0.2.0, which 4.49.0 shipped (#2099)
-modules/unbbayes.simulation.montecarlo.sampling/RELEASE.txt 1.1.2 header relabelled 1.2.0 with new entries (#2064); 4.49.0 shipped 1.1.3
-modules/unbbayes.simulation.sampling.GibbsSampling/RELEASE.txt 1.3.3 header relabelled 1.4.0 with entries rewritten (#2064); 4.49.0 shipped 1.3.4
