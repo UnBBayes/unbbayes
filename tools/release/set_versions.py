@@ -418,10 +418,21 @@ def shipped_from_assets(names):
 
 def release_assets(root, tag, repo="UnBBayes/unbbayes"):
     """The asset names of ``tag``'s GitHub release in ``repo`` (``gh release view``), or None if they
-    can't be read. ``repo`` is explicit: a checkout need not have a GitHub remote."""
+    can't be read. ``repo`` is explicit: a checkout need not have a GitHub remote.
+
+    A tag whose release GitHub does not show ("release not found") has published nothing yet: the release is a
+    draft, which a pull request's read-only token can't see, or it was never made. That is an empty list, with one
+    line saying so, and not an error: nothing is frozen at a release nobody can download. Any other failure (no
+    ``gh``, bad credentials, a rate limit) is still None, so a check can't pass because GitHub was out of reach."""
     done = subprocess.run(["gh", "release", "view", tag, "-R", repo, "--json", "assets", "--jq", ".assets[].name"],
                           cwd=str(root), capture_output=True, text=True)
-    return done.stdout.split() if done.returncode == 0 else None
+    if done.returncode == 0:
+        return done.stdout.split()
+    if "release not found" in (done.stderr or "").lower():
+        print(f"{tag}: no published GitHub release (a draft, or none yet); it counts as not published, "
+              f"so nothing is frozen at it")
+        return []
+    return None
 
 
 # ---------------------------------------------------------------- every shipped version has a section (#2319)

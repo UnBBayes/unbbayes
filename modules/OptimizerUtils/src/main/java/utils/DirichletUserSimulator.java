@@ -2,6 +2,7 @@ package utils;
 import io.ICliqueStructureLoader;
 import io.JSONCliqueStructureLoader;
 
+import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -143,7 +144,7 @@ public class DirichletUserSimulator extends ExpectationPrinter {
 		}
 		
 		// prepare the stream to print results to
-		PrintStream printer = new PrintStream(new FileOutputStream(output, true));	// append if file exists
+		PrintStream printer = new PrintStream(new BufferedOutputStream(new FileOutputStream(output, true)));	// append if file exists	// buffered (#2617): unbuffered, each print() was one write to the disk
 		
 		if (output.length() <= 0) {
 			// this is a new file, so start with the header
@@ -304,7 +305,7 @@ public class DirichletUserSimulator extends ExpectationPrinter {
 		}
 		
 		// prepare the stream to print results to
-		PrintStream printer = new PrintStream(new FileOutputStream(output, true));	// append if file exists
+		PrintStream printer = new PrintStream(new BufferedOutputStream(new FileOutputStream(output, true)));	// append if file exists
 		
 		List<Integer> sample = new ArrayList<Integer>(variableNames.size());
 		if (output.length() <= 0) {

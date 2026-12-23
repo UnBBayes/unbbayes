@@ -281,8 +281,14 @@ public final class RoundTrip {
 		MEBNQueryService service = new MEBNQueryService();
 		Query query = service.createQuery(mebn, resident, arguments);
 		SSBN ssbn;
+		PowerLoomKB kb = PowerLoomKB.getNewInstanceKB();
 		try {
-			ssbn = service.executeQuery(mebn, PowerLoomKB.getNewInstanceKB(), generator, Collections.singletonList(query));
+			try {
+				ssbn = service.executeQuery(mebn, kb, generator, Collections.singletonList(query));
+			} finally {
+				// one knowledge base per query: take its modules out of the PowerLoom engine, or they pile up and slow every later query (#2617)
+				destroyQuietly(kb);
+			}
 		} catch (RuntimeException e) {
 			// a relation finding that is missing is an unknown context for UnBBayes' evaluator (open world, #2118); for the key of a hub count
 			// the evaluator stops with an UnknownContextNodeException (MEBN 1.23.0, #2480; a NullPointerException before, #2273): say which
@@ -478,5 +484,40 @@ public final class RoundTrip {
 			warnings.add("... and " + (missing - MAX_RELATION_WARNINGS) + " more relations with no finding (only the first " + MAX_RELATION_WARNINGS + " are listed)");
 		}
 		return warnings;
+	}
+
+	/**
+	 * Takes a knowledge base that is done out of the PowerLoom engine: {@code PowerLoomKB.destroy()} where the MEBN plug-in has it
+	 * (1.23.0 on), and {@code clearKnowledgeBase()} otherwise. PowerLoom is one engine for the whole program and each knowledge base adds
+	 * two modules to it; one knowledge base per query, never removed, slowed every later query of a long run (#2617).
+	 *
+	 * <p>The method is found by name: the Python bridge compiles this module against the released MEBN plug-in, which may not have it.
+	 * A failure here is not the query's failure, so it is swallowed.</p>
+	 *
+	 * @param kb the knowledge base, or null
+	 */
+	public static void destroyQuietly(unbbayes.prs.mebn.kb.KnowledgeBase kb) {
+		if (kb == null) {
+			return;
+		}
+		try {
+			java.lang.reflect.Method destroy;
+			try {
+				destroy = kb.getClass().getMethod("destroy");
+			} catch (NoSuchMethodException e) {
+				kb.clearKnowledgeBase();
+				return;
+			}
+			destroy.invoke(kb);
+		} catch (Exception e) {
+			// said in the debug log so a slow run can be traced to it; the modules stay, so empty them at least: what a query
+			// left in the one PowerLoom engine can break a later query (UnBBayes#1771)
+			unbbayes.util.Debug.println(RoundTrip.class, "Could not remove a knowledge base's PowerLoom modules", e);
+			try {
+				kb.clearKnowledgeBase();
+			} catch (RuntimeException e2) {
+				unbbayes.util.Debug.println(RoundTrip.class, "Could not empty a knowledge base's PowerLoom modules either", e2);
+			}
+		}
 	}
 }
