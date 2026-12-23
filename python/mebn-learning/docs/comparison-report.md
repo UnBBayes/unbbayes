@@ -1,0 +1,246 @@
+# The comparison report: a learned MTheory against the original (design)
+
+Design note for [#2581](https://github.com/UnBBayes/unbbayes/issues/2581) (E2 of
+[#2578](https://github.com/UnBBayes/unbbayes/issues/2578)). It fixes the report's inputs, outputs and schema before any
+code is written. The schema was agreed with the headless pipeline, E1
+([#2580](https://github.com/UnBBayes/unbbayes/issues/2580)), which writes the run folder and calls the report.
+
+The report compares a learned MTheory with the MTheory its data were sampled from, the *original*:
+
+- **(a) Structure:** MFrags, nodes and arcs added, missing or reversed, and the repair effort of
+  [#1912](https://github.com/UnBBayes/unbbayes/issues/1912).
+- **(b) Parameters:** a per-node distance between the original's distributions and the learned ones.
+- **(c) Queries:** the same questions asked of both models through `HeadlessMebn`, with the differences between the
+  posteriors.
+
+It writes JSON and a page a person reads. It is a development tool: no registered hypothesis is tested with it, and a run
+on a confirmation seed is not its business.
+
+## The command
+
+```bash
+mebn-learning report RUN_DIR [--classpath CP] [--java JAVA] [--max-cells N] [--timeout-ms N]
+```
+
+The command calls the Python function `mebn_learning.compare.report(run_dir, ...)`. It writes `report.json`,
+`report.md` and `cost.json` into `RUN_DIR`.
+
+**Exit codes:**
+
+| code | when |
+|---|---|
+| 0 | the report was written, whatever it found |
+| 2 | an input is missing or unreadable (the message names the file) |
+| 3 | the report could not be written |
+
+A query that fails, on either model, is data: its row records the error, and the exit code stays 0.
+
+## What goes in: the run folder
+
+E1 writes the run folder; the report only reads it.
+
+| file | what | written by |
+|---|---|---|
+| `run.json` | the run's seed-determined record: seed, population file and its sha256, sizes, the commits of the sampler, learner and engine, the learner's options. **No time or memory** | E1 |
+| `cost.json` | E1's times and peak memory per step ([#1841](https://github.com/UnBBayes/unbbayes/issues/1841)) | E1 |
+| `original.ubf` (+ `.owl`, `.repository`, optional `original.plm`) | the MTheory the data were sampled from | E1 (a copy) |
+| `data/` | the sampled tables in the loader's format ([#1715](https://github.com/UnBBayes/unbbayes/issues/1715)) | E1, from the sampler ([#1911](https://github.com/UnBBayes/unbbayes/issues/1911)) |
+| `data/conditionals.jsonl` | per ground node of the sample: the original's conditional distribution that the sampler drew its value from | the sampler |
+| `learned/theory.json`, `learned/learned.ubf`, `learned/export-report.json` | the learner's theory, its export, and the export's fidelity per family | E1 (`learn`, `export`) |
+| `mapping.json` | how the learned names map to the original's (below) | E1, from the sampler |
+| `queries.json` | the questions of part (c) (below) | E1 |
+
+### `mapping.json`
+
+The learner names templates after table columns, so the report needs a dictionary to the original's names. The sampler
+knows both sides, so it writes the dictionary.
+
+```json
+{
+  "entity_types": {"T_Vehicle": "Vehicle"},
+  "attributes": {"Vehicle.ObjectType": {"resident": "ObjectType", "states": {"0": "NonVehicle", "1": "Tracked", "2": "Wheeled"}}},
+  "relations": {"f0": {"resident": "Location", "from": "Vehicle", "to": "Region"}}
+}
+```
+
+- **Relations:** a learned path step (`f0>` forwards, `<f0` backwards) maps to a relation of the original through
+  `relations`.
+- **What has no counterpart:** a resident with no counterpart is listed in `report.json` under `unmapped`, never
+  dropped. This covers the exporter's helper nodes, such as `A11_v1`, `A5_any0` and the hub counts, which its report
+  marks "added by the exporter, deterministic, not learned".
+
+### `data/conditionals.jsonl`
+
+One line per ground node of the sample:
+
+```json
+{"resident": "ObjectType", "arguments": ["Obj1"], "p": [0.1, 0.6, 0.3]}
+```
+
+The fields are the resident, its arguments and the original's distribution given the sampled values of the parents.
+This is what makes part (b) possible without reading the original's local distribution scripts: the sampler evaluated
+them already.
+
+### `queries.json`
+
+```json
+{"queries": [
+  {"id": "q001", "entities": {"Vehicle": ["Obj1"]},
+   "findings": [{"node": "ImageTypeReport", "arguments": ["Rpt1"], "state": "Wheeled"}],
+   "question": {"node": "ObjectType", "arguments": ["Obj1"]}}
+]}
+```
+
+The questions are in the original's names, in a fixed order. The report translates each one through `mapping.json`
+for the learned model. The input is `HeadlessMebnCli`'s, with one question per entry.
+
+## What comes out
+
+### `report.json`
+
+Canonical JSON:
+- keys are sorted, and arrays keep the order given here;
+- floats are written with `repr` after rounding to 12 significant digits;
+- UTF-8, with `\n` line ends.
+
+A seeded run gives the **same bytes**: no time, date, host, path or memory goes into it.
+
+```json
+{
+  "schema": "mebn-learning/comparison-report/1",
+  "run": {"run_json_sha256": "…", "seed": 7342103},
+  "inputs_sha256": {"original.ubf": "…", "learned/learned.ubf": "…", "data/": "…", "mapping.json": "…", "queries.json": "…"},
+  "unmapped": {"original": [], "learned": ["A5_any0"]},
+  "structure": {…},
+  "parameters": {…},
+  "queries": {…}
+}
+```
+
+- **`data/`:** its sha256 is that of the sorted list of `name sha256` lines of its files.
+- **Engine:** the record is in `run.json`; the report names the jar it ran under `cost.json` only, because a path is
+  not seed-determined.
+
+### (a) `structure`
+
+```json
+{
+  "mfrags":  {"original": 6, "learned": 9, "only_in_original": ["…"], "only_in_learned": ["…"]},
+  "nodes":   {"in_both": ["ObjectType", "…"], "only_in_original": ["…"], "only_in_learned": ["…"]},
+  "arcs": [
+    {"child": "ObjectType", "parent": "Location", "path": "f0>", "status": "in_both"},
+    {"child": "…", "parent": "…", "path": "…", "status": "missing"},
+    {"child": "…", "parent": "…", "path": "…", "status": "added"},
+    {"child": "…", "parent": "…", "path": "…", "status": "reversed"},
+    {"child": "…", "parent": "…", "path": "…", "status": "other_path"}
+  ],
+  "repair_effort": {"distance": 3, "slot_distance": 3, "gate_distance": 0, "reference_size": 8, "effort_saved": 0.625,
+                    "unstated_arcs": 2},
+  "coverage": {"stated_arcs": 6, "not_stated": 2, "reasons": {"…": 1}}
+}
+```
+
+- **Arcs are compared as slots:** a slot is a child, a parent attribute and a path, in the original's names. It is
+  `usefulness.Slot`, read through `mapping.json`.
+- **The original's side:**
+  - It is its *reference inside the language*. `coverage.py` reads it from `original.owl` (plan 2.6), and the report
+    turns each stated arc into a slot.
+  - The arcs the language cannot state are counted under `unstated_arcs` and listed with their reason, never compared
+    as missing.
+- **The learned side:** `usefulness.theory_from_families` of `learned/theory.json`.
+- **Statuses:**
+  - `in_both` and `missing` are exact.
+  - `added` is a learned slot with no counterpart.
+  - `reversed` is a missing slot whose reverse (the child and the parent swapped, the path reversed) was learned.
+    Both of the pair are listed once, as one `reversed` row.
+  - `other_path` is the same child and parent through another path, which is one correction in the repair effort.
+- **Repair effort:** `usefulness.repair_effort(learned, reference, unstated_arcs)`, unchanged.
+- **Gates:** compared as `usefulness.Gate`.
+
+### (b) `parameters`
+
+For each attribute in both models, over the ground nodes of the sample:
+
+```json
+{"ObjectType": {"ground_nodes": 60, "tv_mean": 0.042, "tv_max": 0.19, "kl_mean": 0.011, "kl_infinite": 0,
+                "learned_rows_thin": 3}}
+```
+
+- **The original's distribution** is `p` in `data/conditionals.jsonl`.
+- **The learned distribution** is the learned table's row for the node's learned parents, as `learn` computes the
+  columns (`core.Grounder.column`), on the sampled values.
+- **Total variation:** `tv_mean` is its mean over the ground nodes and `tv_max` the largest.
+- **KL:** `kl_mean` is the mean KL(original ‖ learned). A learned probability of 0 where the original's is above 0
+  is counted in `kl_infinite` and left out of the mean, so the mean stays finite and the count says so.
+- **Thin rows:** `learned_rows_thin` counts the ground nodes whose learned row had fewer cases than `--min-support`
+  (the learner marks them).
+
+The distance is on the sample's own parent values, so the same table seen through different parents still compares.
+A learned node with no counterpart has no row. A family the export did not write exactly (export report fidelity other
+than `exact`) is flagged `export_fidelity` in its row.
+
+### (c) `queries`
+
+```json
+{"q001": {"states": ["NonVehicle", "Tracked", "Wheeled"],
+          "original": {"marginals": [0.0127, 0.9174, 0.0699], "largest_clique_cells": 225},
+          "learned":  {"marginals": [0.02, 0.9, 0.08], "largest_clique_cells": 96},
+          "max_abs_difference": 0.0174, "tv": 0.0174}}
+```
+
+- **Each model:** each question is run on each model through `HeadlessMebnCli` in **its own JVM**: one process per
+  question and per model, with the call's entities and findings.
+  - In MEBN 1.22.0 a failed SSBN can break later calls in the same process
+    ([#1771](https://github.com/UnBBayes/unbbayes/issues/1771)).
+  - One process per call also keeps one model's memory from counting against the other's.
+- **Settings:** `--max-cells` and `--timeout-ms` pass through to the CLI. The marginals are the CLI's `float32`.
+- **A failure:** `{"error": {"code": "SSBN_NOT_BUILT", "message": "…"}}` in that model's place, and no difference
+  in that row. The error code is `HeadlessMebn.ErrorCode`.
+- **States:** the learned model's states are put in the original's order through `mapping.json` before the
+  difference.
+
+### `report.md`
+
+`report.md` is the same content for a person. It has:
+
+- a header with the seed and `run.json`'s sha256;
+- part (a) as tables, with the arcs grouped by status and the repair effort;
+- part (b), one row per attribute, sorted by `tv_mean` from the largest;
+- part (c), one row per question, sorted by id;
+- the unmapped names;
+- a line saying the report is development data.
+
+It is written from `report.json` alone, so it is as deterministic. The pictures of the GUI path are E3's
+([#2582](https://github.com/UnBBayes/unbbayes/issues/2582)). E3 may link them from a page of its own.
+
+### `cost.json`
+
+`cost.json` holds the report's own wall time per part and the peak memory of each JVM. It is not deterministic, and it
+is never read back into `report.json`.
+
+## The known-answer pairs the tests use
+
+1. **A theory against itself.** The original is a generated planted theory written as an MTheory (as
+   `tools/planted_theory.py` in the preview does). The learned side is the same theory, with `mapping.json` the
+   identity. Then:
+   - every arc is `in_both`, and the distance is 0;
+   - every `tv_mean` is 0 (to 1e-12);
+   - every query difference is 0 to the engine's float32 (1e-6).
+2. **One arc removed and one added.** The same pair, with one slot of the learned side deleted and one added, and its
+   table refitted on the sample. The test checks:
+   - exactly one `missing` and one `added`, and distance 2;
+   - effort saved = 1 − 2 / size;
+   - a non-zero `tv_mean` on the two children only;
+   - query differences only for questions whose answer depends on them.
+3. **A reversed arc:** one `reversed` row, counted as in the repair effort.
+4. **A query that fails on one model** (a `--max-cells` of 1): an error row, exit code 0, the other rows unchanged.
+5. **Determinism:** two runs on the same folder give byte-identical `report.json` and `report.md`.
+
+The test data are generated on development seeds only.
+
+## Not in this report
+
+- **Decision quality** (precision at the budget, lift recovered) needs a held-out world and the baselines. It belongs
+  to the L-back demonstration's harness ([#1913](https://github.com/UnBBayes/unbbayes/issues/1913),
+  [#2567](https://github.com/UnBBayes/unbbayes/issues/2567)), which can read this report's parts (a) and (c).
+- **PR-OWL 2 originals:** `coverage.py` reads PR-OWL 1.
