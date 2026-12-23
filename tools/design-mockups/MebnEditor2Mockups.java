@@ -53,6 +53,8 @@ public class MebnEditor2Mockups extends JComponent {
 			s.put("09-map", MebnEditor2Mockups::map);
 			s.put("10-options", MebnEditor2Mockups::options);
 			s.put("11-new", MebnEditor2Mockups::fresh);
+			s.put("15-states", () -> editor(star(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), statesInspector(), kbLoaded()));
+			s.put("16-condition", () -> editor(star(), 0, modelTab("not"), canvas(dangerToSelf("not")), conditionInspector(), kbLoaded()));
 			s.put("12-prowl2", MebnEditor2Mockups::prowl2);
 			s.put("13-medg", MebnEditor2Mockups::medg);
 			s.forEach((k, v) -> {
@@ -60,6 +62,9 @@ public class MebnEditor2Mockups extends JComponent {
 					DesignKit.paint(v.get(), W, H, new File(a[0], k + ".png"));
 				}
 			});
+			if (only == null || "17-in-the-app".contains(only)) {
+				DesignKit.paint(inTheApp(), W, H + 68, new File(a[0], "17-in-the-app.png"));
+			}
 		});
 		System.exit(0);
 	}
@@ -181,11 +186,15 @@ public class MebnEditor2Mockups extends JComponent {
 	}
 
 	static JComponent modelTab() {
+		return modelTab("DangerToSelf");
+	}
+
+	static JComponent modelTab(String sel) {
 		return side(0, DesignKit.column(DesignKit.search(t("Filter nodes and MFrags", "Filtrar nós e MFrags")), DesignKit.gap(8),
 				DesignKit.item(0, null, "Starship_MTheory", "8 MFrags", false), fold("DangerToOthers_MFrag", false, false), fold("DangerToSelf_MFrag", true, false),
-				DesignKit.item(24, DesignKit.glyph(R), "DangerToSelf(s, t)", null, true), DesignKit.item(24, DesignKit.glyph(I), "HarmPotential(st, t)", null, false),
+				DesignKit.item(24, DesignKit.glyph(R), "DangerToSelf(s, t)", null, sel.equals("DangerToSelf")), DesignKit.item(24, DesignKit.glyph(I), "HarmPotential(st, t)", null, false),
 				DesignKit.item(24, DesignKit.glyph(I), "OperatorSpecies(st)", null, false), DesignKit.item(24, DesignKit.glyph(C), "IsOwnStarship(s)", null, false),
-				DesignKit.item(24, DesignKit.glyph(C), "¬ (s = st)", null, false), fold("StarshipExistence_MFrag", false, false), fold("SRData_MFrag", false, false),
+				DesignKit.item(24, DesignKit.glyph(C), "¬ (s = st)", null, sel.equals("not")), fold("StarshipExistence_MFrag", false, false), fold("SRData_MFrag", false, false),
 				fold("StarshipData_MFrag", false, false), fold("Zone_MFrag", false, false), fold("Starship_MFrag", false, false), fold("SensorReport_MFrag", false, false)));
 	}
 
@@ -241,6 +250,67 @@ public class MebnEditor2Mockups extends JComponent {
 				DesignKit.item(-8, DesignKit.glyph(I), "OperatorSpecies(st)", null, false), DesignKit.gap(12), head(t("Probability table", "Tabela de probabilidades"), null), DesignKit.gap(4),
 				DesignKit.text(t("A script with 8 cases", "Um script com 8 casos"), Font.PLAIN, DesignKit.BODY, DesignKit.p.mutedText()), DesignKit.gap(8), DesignKit.row(8, DesignKit.button(t("Edit table", "Editar tabela")), DesignKit.push()), DesignKit.gap(16),
 				head(t("Description", "Descrição"), null), DesignKit.gap(6), DesignKit.field("", t("What does this node mean?", "O que este nó significa?")));
+	}
+
+	/** The states of a resident node: what kind of values it takes, and each state's options. */
+	static JComponent statesInspector() {
+		List<JComponent> c = new ArrayList<>(List.of(DesignKit.row(6, DesignKit.link("‹ DangerToSelf(s, t)"), DesignKit.push()), DesignKit.gap(12), DesignKit.strong(t("Values", "Valores")), DesignKit.gap(6)));
+		String[][] kind = { { t("A list of states", "Uma lista de estados"), "x" }, { t("True or false", "Verdadeiro ou falso"), "" }, { t("Entities of a type", "Entidades de um tipo"), "" } };
+		for (String[] x : kind) {
+			JRadioButton b = new JRadioButton(x[0], !x[1].isEmpty());
+			b.setFont(DesignKit.font(Font.PLAIN, DesignKit.BODY));
+			c.add(b);
+		}
+		c.add(DesignKit.gap(14));
+		c.add(head(t("States", "Estados"), t("Choose existing…", "Escolher existentes…")));
+		c.add(DesignKit.gap(6));
+		for (String s : new String[] { "Hi", "Low", "Medium", "Un" }) {
+			boolean open = s.equals("Un");
+			DesignKit.Rounded x = new DesignKit.Rounded(open ? DesignKit.p.canvas() : null, DesignKit.p.nodeBorder(), 8);
+			x.setLayout(new BorderLayout());
+			JComponent line = DesignKit.row(8, DesignKit.strong(s), DesignKit.push(), DesignKit.link(t("Remove", "Remover")));
+			JCheckBox only = new JCheckBox(t("Globally exclusive", "Globalmente exclusivo"));
+			only.setFont(DesignKit.font(Font.PLAIN, 12.5f));
+			x.add(open ? DesignKit.column(line, DesignKit.gap(4), only, DesignKit.wrapped(t("Only one combination of entities can have this state.", "Só uma combinação de entidades pode ter este estado."), 175, DesignKit.CAPTION, DesignKit.p.mutedText())) : line);
+			c.add(DesignKit.wide(DesignKit.pad(x, 6, 10, 6, 10)));
+			c.add(DesignKit.gap(4));
+		}
+		c.add(DesignKit.gap(8));
+		c.add(DesignKit.row(8, DesignKit.field("", t("New state", "Novo estado")), DesignKit.button(t("Add", "Adicionar"))));
+		return inspector(R, t("States", "Estados"), c.toArray(new JComponent[0]));
+	}
+
+	static JComponent conditionInspector() {
+		DesignKit.Rounded f = new DesignKit.Rounded(DesignKit.p.canvas(), DesignKit.outline(), 6);
+		f.setLayout(new BorderLayout());
+		f.add(DesignKit.text("¬ (s = st)", Font.PLAIN, 15f, DesignKit.p.text()));
+		DesignKit.wide(DesignKit.pad(f, 9, 11, 9, 11));
+		JComponent ops = DesignKit.row(4, DesignKit.chip("="), DesignKit.chip("¬"), DesignKit.chip("∧"), DesignKit.chip("∨"), DesignKit.chip("→"), DesignKit.chip("↔"), DesignKit.chip("∀"), DesignKit.chip("∃"));
+		return inspector(C, t("Context node", "Nó de contexto"), DesignKit.strong(t("Condition", "Condição")), DesignKit.gap(6), f, DesignKit.gap(6),
+				DesignKit.text(t("✓ No problems", "✓ Sem problemas"), Font.PLAIN, 12.5f, DesignKit.Kind.CONTEXT.line()), DesignKit.gap(14), DesignKit.caption(t("Insert an operator", "Inserir um operador")), DesignKit.gap(4), ops,
+				DesignKit.gap(14), DesignKit.caption(t("Insert a variable", "Inserir uma variável")), DesignKit.gap(4), DesignKit.row(4, DesignKit.chip("s"), DesignKit.chip("st"), DesignKit.chip("t"), DesignKit.push()), DesignKit.gap(14),
+				DesignKit.caption(t("Insert a node or an entity", "Inserir um nó ou uma entidade")), DesignKit.gap(4), DesignKit.search(t("Filter", "Filtrar")), DesignKit.gap(4), DesignKit.item(-8, DesignKit.glyph(R), "CloakMode(st)", null, false),
+				DesignKit.item(-8, DesignKit.glyph(R), "DangerToOthers(s, t)", null, false), DesignKit.item(-8, DesignKit.glyph(R), "DangerToSelf(s, t)", null, false), DesignKit.item(-8, DesignKit.glyph(E), "ST0", null, false));
+	}
+
+	/** The editor inside UnBBayes, whose menu bar and tool bar this design leaves as they are. */
+	static JComponent inTheApp() {
+		JMenuBar bar = new JMenuBar();
+		for (String s : new String[] { t("File", "Arquivo"), t("Edit", "Editar"), t("View", "Exibir"), t("Window", "Janela"), "Plugins", t("Help", "Ajuda") }) {
+			bar.add(new JMenu(s));
+		}
+		List<JComponent> c = new ArrayList<>();
+		for (String s : "file-plus folder-open save | sun moon monitor | layers-2 rows-2 columns-2 | circle-question-mark".split(" ")) {
+			c.add(s.equals("|") ? DesignKit.bar() : new JLabel(unbbayes.gui.SvgIcons.lucide(s)));
+		}
+		c.add(DesignKit.push());
+		JPanel top = DesignKit.panel(new BorderLayout());
+		top.add(bar, BorderLayout.NORTH);
+		top.add(DesignKit.pad(DesignKit.row(14, c.toArray(new JComponent[0])), 10, 14, 10, 14));
+		JPanel x = new JPanel(new BorderLayout());
+		x.add(DesignKit.pref(top, 10, 68), BorderLayout.NORTH);
+		x.add(editor(star(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), residentInspector(), kbLoaded()));
+		return x;
 	}
 
 	static JComponent entityInspector() {
@@ -435,7 +505,7 @@ public class MebnEditor2Mockups extends JComponent {
 		d.add(DesignKit.pad(DesignKit.row(8, DesignKit.section(t("Table of DangerToSelf(s, t)", "Tabela de DangerToSelf(s, t)")), DesignKit.gap(1), ok, DesignKit.push(), DesignKit.button(t("Cancel", "Cancelar")),
 				DesignKit.primary(t("Apply", "Aplicar"))), 8, 14, 8, 14), BorderLayout.NORTH);
 		d.add(new Script());
-		JComponent insert = DesignKit.column(DesignKit.strong(t("Insert", "Inserir")), DesignKit.gap(6), DesignKit.caption(t("Parents", "Pais")), DesignKit.item(-6, DesignKit.glyph(I), "HarmPotential", null, false),
+		JComponent insert = DesignKit.column(DesignKit.tabs(0, t("Insert", "Inserir"), t("Check", "Verificação")), DesignKit.gap(8), DesignKit.caption(t("Parents", "Pais")), DesignKit.item(-6, DesignKit.glyph(I), "HarmPotential", null, false),
 				DesignKit.item(-6, DesignKit.glyph(I), "OperatorSpecies", null, false), DesignKit.gap(6), DesignKit.caption(t("States of this node", "Estados deste nó")), DesignKit.gap(4),
 				DesignKit.row(4, DesignKit.chip("Hi"), DesignKit.chip("Low"), DesignKit.chip("Medium"), DesignKit.chip("Un"), DesignKit.push()), DesignKit.gap(10), DesignKit.caption(t("Conditions", "Condições")), DesignKit.gap(4),
 				DesignKit.row(4, DesignKit.chip("if any"), DesignKit.chip("if all"), DesignKit.chip("else"), DesignKit.push()), DesignKit.gap(10), DesignKit.caption(t("Functions", "Funções")), DesignKit.gap(4),
@@ -498,7 +568,7 @@ public class MebnEditor2Mockups extends JComponent {
 					g.drawString(n, getWidth() - g.getFontMetrics().stringWidth(n), 14 + i * 36);
 					g.setColor(DesignKit.p.divider());
 					g.fill(new RoundRectangle2D.Double(0, 20 + i * 36, getWidth(), 7, 7, 7));
-					g.setColor(DesignKit.p.barColor(v));
+					g.setColor(DesignKit.bar(top));
 					g.fill(new RoundRectangle2D.Double(0, 20 + i * 36, getWidth() * v, 7, 7, 7));
 				}
 				g.dispose();
@@ -517,10 +587,10 @@ public class MebnEditor2Mockups extends JComponent {
 		}
 		JPanel left = DesignKit.panel(new BorderLayout());
 		left.add(DesignKit.pad(DesignKit.all(c), 14, 14, 10, 14));
-		Object[][][] species = { { { "Cardassian", .2357 }, { "Friend", .2031 }, { "Klingon", .1583 }, { "Romulan", .1487 }, { "Unknown", .2541 }, { "Absurd", 0.0 } },
-				{ { "Cardassian", 0.0 }, { "Friend", 0.0 }, { "Klingon", .1583 }, { "Romulan", .8409 }, { "Unknown", .0008 }, { "Absurd", 0.0 } },
-				{ { "Cardassian", .1768 }, { "Friend", .1980 }, { "Klingon", .2338 }, { "Romulan", .3218 }, { "Unknown", .0696 }, { "Absurd", .0001 } },
-				{ { "Cardassian", 0.0 }, { "Friend", 0.0 }, { "Klingon", .2894 }, { "Romulan", .7082 }, { "Unknown", .0024 }, { "Absurd", 0.0 } } };
+		Object[][][] species = { { { "Cardassian", .2357 }, { "Friend", .2031 }, { "Klingon", .1583 }, { "Romulan", .1487 }, { "Unknown", .2541 } },
+				{ { "Cardassian", 0.0 }, { "Friend", 0.0 }, { "Klingon", .1583 }, { "Romulan", .8409 }, { "Unknown", .0008 } },
+				{ { "Cardassian", .1768 }, { "Friend", .1980 }, { "Klingon", .2338 }, { "Romulan", .3218 }, { "Unknown", .0696 } },
+				{ { "Cardassian", 0.0 }, { "Friend", 0.0 }, { "Klingon", .2894 }, { "Romulan", .7082 }, { "Unknown", .0024 } } };
 		double[][] harm = { { .05, .95 }, { 1, 0 }, { .6121, .3879 }, { .9081, .0919 } };
 		JComponent net = new JComponent() {
 			@Override
@@ -535,8 +605,8 @@ public class MebnEditor2Mockups extends JComponent {
 					Path2D c = new Path2D.Double();
 					// the species card's arc passes beside the harm card below it
 					double side = x + (i < 2 ? w + gap / 2.0 : -gap / 2.0);
-					c.moveTo(x + (i < 2 ? w - 24 : 24), 238);
-					c.curveTo(side, 262, side, 290, side, 330);
+					c.moveTo(x + (i < 2 ? w - 24 : 24), 219);
+					c.curveTo(side, 245, side, 280, side, 330);
 					c.curveTo(side, 440, to - (i < 2 ? 14 : -14), 440, to - (i < 2 ? 14 : -14), qy - 8);
 					g.setColor(DesignKit.p.arc());
 					g.setStroke(new BasicStroke(1.5f));
@@ -561,7 +631,7 @@ public class MebnEditor2Mockups extends JComponent {
 		net.setLayout(null);
 		JPanel tools = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 		tools.add(DesignKit.row(8, DesignKit.body(t("Show", "Mostrar")), DesignKit.fixed(DesignKit.combo(t("The answer and its parents", "A resposta e seus pais")), 230),
-				DesignKit.caption(t("9 of 41 nodes", "9 de 41 nós")), DesignKit.push(), DesignKit.button(t("Save network…", "Salvar rede…")), DesignKit.button(t("Export image…", "Exportar imagem…"))));
+				DesignKit.caption(t("9 of 41 nodes · absurd states at 0.0% hidden", "9 de 41 nós · estados absurd com 0,0% ocultos")), DesignKit.push(), DesignKit.button(t("Save network…", "Salvar rede…")), DesignKit.button(t("Export image…", "Exportar imagem…"))));
 		DesignKit.pad(DesignKit.edge(tools, 0, 0, 1, 0), 7, 14, 7, 14);
 		JPanel centre = DesignKit.panel(new BorderLayout());
 		centre.add(tools, BorderLayout.NORTH);

@@ -51,19 +51,12 @@ main window around the editor (Core 5.0).
 | **Inspector**, right | Everything about the selected element, with its **name at the top** | 284 px, resizable, closed with ✕, back on the next selection or with *View › Inspector*. |
 | **Status line** | The result of the last action | Success never opens a dialog. |
 
-**Where today's controls go**
+**Inside UnBBayes.** The main menu and UnBBayes' own tool bar stay above this window. This page changes neither. *File ›
+Save*, *Edit › Undo* and the *View* and *Window* menus act on the editor as they do today. What the main window looks like in Core
+5.0 is a separate page; nothing here needs it to change.
 
-| Today | 2.0 |
-|---|---|
-| Edit MTheory (rename) | Rename on the root of the Model tree: double-click, F2, or its context menu |
-| See MTheory | The **Map** view |
-| Entity instances tab | The **Entities** tab, under each type |
-| Turn to SSBN mode | The **Results** view |
-| Save graph as an image | **More › Export image…**; a button in Map and Results |
-| Name field above the canvas | Top of the inspector |
-| Description | Bottom of the inspector |
-| *Globally exclusive* | In **States › Edit…**, next to the state it applies to |
-| Icon-only argument, state and parent buttons | **Edit…** beside each section of the inspector |
+![After: the editor inside UnBBayes, under its menu and tool bar](../assets/design/mebn-editor-2/light/17-in-the-app.png#only-light)
+![After: the editor inside UnBBayes, under its menu and tool bar](../assets/design/mebn-editor-2/dark/17-in-the-app.png#only-dark)
 
 **Narrow windows.** When the tools no longer fit, their words go first and the shapes stay, with the word as tooltip and
 accessible name. This is measured, not a fixed width, because Portuguese words are longer. Below 1000 px the inspector
@@ -107,6 +100,12 @@ new roles in Core's `CanvasPalette`, so no shape class holds a colour of its own
 - **Insert** lists the parents, this node's states, the conditions and the functions. A click inserts at the cursor.
 - The text is checked while typing pauses: *No problems*, or the first problem in words with its line number.
 - **Apply** is disabled while there is a problem. Leaving with unapplied changes asks *Apply, Discard, Cancel*.
+
+**Room for the new table language** (LPD 2, #2597, PR #2869). The column beside the script has two tabs. **Insert** follows the language of the
+script, so LPD 2's `count`, `any`, `case` and `noisy_or` replace today's list for an LPD 2 script. **Check** lists every problem with
+its line and its fix, not only the first, and later the compile report: how the table will be built (*table, chain, noisy, bins*) and
+how big it gets, or why it is refused. The header says which language the script uses, and offers *Translate to LPD 2…* on an
+old one. A numeric node uses the same place for its distribution; its table is computed and never edited by hand.
 
 This part is the shell only. The editor inside it, `gui/mebn/cpt/**`, belongs to the Table scale work, and its new table
 views go in the same place.
@@ -172,6 +171,25 @@ finishing.* The query uses the model and findings as they were when it started.
 | The build fails | The reason in words and the MFrag's name; **Show details** has the log. The panel and its choices stay. |
 | No answer within 60 s | The time keeps counting, and a line suggests *More › Options* for another algorithm |
 
+## Conditions and states
+
+![After: the condition of a context node being edited](../assets/design/mebn-editor-2/light/16-condition.png#only-light)
+![After: the condition of a context node being edited](../assets/design/mebn-editor-2/dark/16-condition.png#only-dark)
+
+**A context node** shows its condition in the inspector, with the operators, variables, nodes and entities that can be inserted. It
+is checked like the table script. Skolem terms, which today's editor also offers, are the last operator.
+
+![After: the states of a resident node being edited](../assets/design/mebn-editor-2/light/15-states.png#only-light)
+![After: the states of a resident node being edited](../assets/design/mebn-editor-2/dark/15-states.png#only-dark)
+
+**States › Edit…** opens the states in the same column. *Values* says what kind of node it is: a list of states, true or false, or the
+entities of a type. Each state opens to show **Globally exclusive**, with a line that says what it means. **Choose existing…**
+picks states that other nodes already use. Removing a state that a table uses asks first and names the table.
+
+*Room for numeric nodes* ([#2597](https://github.com/UnBBayes/unbbayes/issues/2597), PR #2869): a fourth kind, **A number**, shows its
+type, range and unit, and its bin edges with where each came from (*threshold*, *yours*, *automatic*) instead of states. On the
+canvas the states line then reads, for example, *0 to 200 km*.
+
 ## Results
 
 ![After: the answer and its parents](../assets/design/mebn-editor-2/light/08-results.png#only-light)
@@ -183,6 +201,11 @@ finishing.* The query uses the model and findings as they were when it started.
   *Everything the answer depends on* and *All nodes*. The choice is remembered.
 - **Nodes** lists all of them; ✓ marks a finding. Choosing one centres it, and brings it in if it was hidden.
 - Names read `HarmPotential(ST3, T0)`, with each entity spelled as the user entered it. Files, the API and the MCP server keep `HarmPotential__ST3_T0`.
+- **Bars show size, not good or bad.** Every bar is the neutral `outline()` colour, and only the most likely state has the accent. Today's
+  green for a high probability made *Un*, unacceptable danger, look like good news. This changes Core's card, so it
+  belongs to Core 5.0's design too.
+- **The `absurd` state** is hidden while it rounds to 0.0%, in every card, and the line above the network says so. If it is higher
+  anywhere, it shows in that card in the warning colour, because it means the model contradicts its findings. No other state is ever hidden.
 - The cards are Core's belief cards. Findings can be entered here and the network recompiled, as today.
 - Going back to *Model* keeps the result. When the model or the findings change, the status line says *The model has changed
   since this answer.*, with **Run again**.
@@ -228,6 +251,32 @@ appear only when a plug-in adds one. Its extra side bar tabs join the four text 
 
 **MEDG** adds *Decision, Utility* and *Identity* to **More nodes**. The menu shows each type's shape and the plug-in's own
 name for it, and follows a *reload plug-ins* while the window is open.
+
+## Where every function of today's editor goes
+
+| Today | 2.0 |
+|---|---|
+| **Top row:** execute query | **Query…** |
+| Turn to SSBN mode · See MTheory · Edit | The **Results**, **Map** and **Model** views |
+| Save graph as an image · Options | **More** menu; also a button in Map and Results |
+| **Knowledge base:** load, save, clear; a plug-in's own controls | **Knowledge base** menu |
+| **Side tabs:** MTheory tree, variables, entities, entity instances, findings | **Model, Variables, Entities** (types and instances), **Findings** |
+| Tree menu: open, delete, add MFrag, resident, input, context | Same menu, on the Model tree |
+| **Tool strip:** select, MTheory, MFrag, resident, input, context, variable, edge, delete, plug-in types | Tool bar. *MTheory* becomes *Rename* on the tree's root (double-click, F2 or its menu) |
+| **Name bar** above the canvas | Top of the inspector |
+| **Resident node:** arguments, states, table, aliases for other types (polymorphism) | Inspector: *Arguments*, *States*, *Probability table*; aliases in **Arguments › Edit…** |
+| States: list, Boolean, entity type, existing states, *Globally exclusive* | **States › Edit…** |
+| **Input node:** which node it copies, its arguments | Inspector: *Copies* (a searchable list) and *Arguments* |
+| **Context node:** formula, operators, variables, nodes, entities, Skolem terms | Inspector: *Condition* |
+| **Variables tab:** name, type, add, remove | **Variables** tab and inspector |
+| **Entity type:** name, ordered, add, remove | **Entities** tab and inspector |
+| **Findings:** add, remove, reset the form | **Findings** tab and inspector |
+| Description | Bottom of the inspector |
+| **SSBN view:** expand and collapse the list | Not needed: *Nodes* is a flat list, and the cards show the states |
+| Enter a finding, propagate, reset | On a card, as in the Bayesian network editor. **Update** and **Reset findings** appear in the row above the network once a finding is entered |
+| Save the network · save it as an image | **Save network…** · **Export image…** |
+| Preview · print · log · warnings | **More › Print…**, **More › Show log**; warnings show as a count in the status line that opens the list |
+| **MTheory view:** show or hide each MFrag's title, body and round border | Removed. The Map has one card style, and the tree hides or shows an MFrag |
 
 ## How it is built
 
@@ -356,7 +405,7 @@ Counts use plural forms (*1 finding, 2 findings*; *1 evidência, 2 evidências*)
 
 | # | Decision | Instead of |
 |---|---|---|
-| D1 | Keep the literature's shapes; variables become pills | One card style for every kind, which loses what MEBN readers know |
+| D1 | Keep the literature's shapes; variables become pills *(proposed: Rommel chooses between pills and today's houses)* | One card style for every kind, which loses what MEBN readers know |
 | D2 | The query is a panel beside the canvas | A dialog, which hides the MFrag you are asking about |
 | D3 | Results open on the answer and its parents | The whole network, which hides the answer |
 | D4 | Names that aren't in the knowledge base stay allowed, with a note | A closed list, which would remove something users can do today |

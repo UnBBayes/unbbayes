@@ -652,7 +652,20 @@ final class DesignKit {
 		return new double[] { cx + dx * k, cy + dy * k };
 	}
 
-	/** A compiled node: today's Core belief card. */
+	/** A probability bar: neutral, with the accent only for the most likely state. Never a good/bad colour. */
+	static Color bar(boolean mostLikely) {
+		return mostLikely ? p.accent() : outline();
+	}
+
+	static double largest(Object[][] rows) {
+		double m = 0;
+		for (Object[] r : rows) {
+			m = Math.max(m, (Double) r[1]);
+		}
+		return m;
+	}
+
+	/** A compiled node: Core's belief card, with the new bar colours. */
 	static void beliefCard(Graphics2D g, double x, double y, double w, String name, Object[][] rows, boolean query) {
 		double h = 32 + rows.length * 19 + 6;
 		g.setColor(p.shadow());
@@ -671,7 +684,7 @@ final class DesignKit {
 		g.setColor(p.divider());
 		g.fill(new Rectangle2D.Double(x + 1, y + 30, w - 2, 1));
 		g.setFont(font(Font.PLAIN, 12f));
-		double bw = w * .34;
+		double bw = w * .34, top = largest(rows);
 		for (int i = 0; i < rows.length; i++) {
 			double by = y + 34 + i * 19, v = (Double) rows[i][1];
 			g.setColor(p.text());
@@ -680,7 +693,7 @@ final class DesignKit {
 			g.drawString(n, (float) (x + w - bw - 20 - g.getFontMetrics().stringWidth(n)), (float) by + 13);
 			g.setColor(p.divider());
 			g.fill(new RoundRectangle2D.Double(x + w - bw - 11, by + 6, bw, 6, 6, 6));
-			g.setColor(p.barColor(v));
+			g.setColor(bar(v == top));
 			if (v > 0.0005) {
 				g.fill(new RoundRectangle2D.Double(x + w - bw - 11, by + 6, Math.max(3, bw * v), 6, 6, 6));
 			}
