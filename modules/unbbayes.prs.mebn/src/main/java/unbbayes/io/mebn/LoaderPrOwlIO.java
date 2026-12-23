@@ -139,7 +139,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 	}
 
 	/**
-	 * Make the load from file to MEBN structure.
+	 * Make the load from file to MEBN structure. The same loader can load several files, one after the other.
 	 * 
 	 * @param file
 	 *            The pr-owl file.
@@ -153,6 +153,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 		List<String> listWarnings = new ArrayList<String>();
 
 		updateProgress(0, "");
+		resetLoadedElements();
 		owlModel = ProtegeOWL.createJenaOWLModel();
 
 		Debug.println("[DEBUG]" + this.getClass() + " -> Load begin");
@@ -242,6 +243,33 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 		}
 
 		return mebn;
+	}
+
+	/**
+	 * Forgets the elements of the file loaded before, so that one loader can open several files (#2997). Without this, the
+	 * nodes of the previous file stayed in the maps and {@link #ajustArgumentOfNodes()} went through them again.
+	 * {@link #loadMebn(File)} calls it at the start of each load. The maps are replaced and not cleared, because a caller may
+	 * still hold those of the previous load.
+	 */
+	private void resetLoadedElements() {
+		mapDomainMFrag = new HashMap<String, MFrag>();
+		mapOVariable = new HashMap<String, OrdinaryVariable>();
+		mapContextNode = new HashMap<String, ContextNode>();
+		mapContextNodeInner = new HashMap<String, ContextNode>();
+		listContextNode = new ArrayList<ContextNode>();
+		mapIsContextInstanceOf = new HashMap<ContextNode, Object>();
+		mapDomainResidentNode = new HashMap<String, ResidentNode>();
+		mapGenerativeInputNode = new HashMap<String, InputNode>();
+		mapArgument = new HashMap<String, Argument>();
+		mapMultiEntityNode = new HashMap<String, MultiEntityNode>();
+		mapBuiltInRV = new HashMap<String, BuiltInRV>();
+		mapObjectEntity = new HashMap<String, ObjectEntity>();
+		mapCategoricalStates = new HashMap<String, CategoricalStateEntity>();
+		mapBooleanStates = new HashMap<String, BooleanStateEntity>();
+		mapObjectEntityGloballyObjects = new HashMap<String, List<String>>();
+		mapCategoricalStateGloballyObjects = new HashMap<String, List<String>>();
+		mapBooleanStateGloballyObjects = new HashMap<String, List<String>>();
+		mapTypes = new HashMap<String, ObjectEntity>();
 	}
 
 	/**
