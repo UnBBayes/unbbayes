@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -2271,6 +2272,34 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			clique.getAssociatedUtilityNodesList().clear();
 		}
 
+		// #2693: this method runs after every change of a dynamically compiled net, and it used to scan every clique's
+		// list of nodes for every node: most of the time of a large net's compilation. Each node now looks only at the
+		// cliques (and separators) that hold it, from an index built once, in the same order as before, with the same
+		// tests. A clique that does not hold a probabilistic node, or a utility node's first parent, could never be
+		// chosen for it, so the choices are exactly the old ones.
+		List<Clique> cliqueList = junctionTree.getCliques();
+		int numCliques = cliqueList.size();
+		List<Integer> allCliques = new ArrayList<Integer>(numCliques);
+		for (int c = 0; c < numCliques; c++) {
+			allCliques.add(c);
+		}
+		// by identity, as SetToolkit.containsAllExact and containsExact compare (==)
+		List<Set<Node>> cliqueNodesByIdentity = new ArrayList<Set<Node>>(numCliques);
+		Map<Node, List<Integer>> cliquesByIdentity = new IdentityHashMap<Node, List<Integer>>();
+		for (int c = 0; c < numCliques; c++) {
+			Set<Node> nodes = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+			nodes.addAll(cliqueList.get(c).getNodesList());
+			cliqueNodesByIdentity.add(nodes);
+			for (Node node : nodes) {
+				List<Integer> holders = cliquesByIdentity.get(node);
+				if (holders == null) {
+					holders = new ArrayList<Integer>();
+					cliquesByIdentity.put(node, holders);
+				}
+				holders.add(c);
+			}
+		}
+
 		int numNodes = net.getNodeCount();
 		for (int n = 0; n < numNodes; n++) {
 			if (net.getNodes().get(n).getType() == Node.DECISION_NODE_TYPE) {
@@ -2280,16 +2309,24 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			min = Integer.MAX_VALUE;
 			auxNode = net.getNodes().get(n);
 
-			int numCliques = junctionTree.getCliques().size();
-			for (int c = 0; c < numCliques; c++) {
-				auxClique = (Clique) junctionTree.getCliques().get(c);
+			List<Integer> candidates;
+			if (auxNode.getType() == Node.PROBABILISTIC_NODE_TYPE) {
+				candidates = cliquesByIdentity.get(auxNode);
+			} else if (!auxNode.getParents().isEmpty()) {
+				candidates = cliquesByIdentity.get(auxNode.getParents().get(0));
+			} else {
+				candidates = allCliques;
+			}
+			if (candidates == null) {
+				candidates = Collections.emptyList();
+			}
+			for (int c : candidates) {
+				auxClique = (Clique) cliqueList.get(c);
 
 				if (auxClique.getProbabilityFunction().tableSize() < min
-						&& SetToolkit.containsAllExact(auxClique.getNodesList(),
-								auxNode.getParents())) {
+						&& cliqueNodesByIdentity.get(c).containsAll(auxNode.getParents())) {
 					if (auxNode.getType() == Node.PROBABILISTIC_NODE_TYPE
-							&& !SetToolkit.containsExact(
-									auxClique.getNodesList(), auxNode)) {
+							&& !cliqueNodesByIdentity.get(c).contains(auxNode)) {
 						continue;
 					}
 					smallestClique = auxClique;
@@ -2305,6 +2342,27 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			}
 		}
 
+		// The inverse link tests membership with List.contains, that is, Node.equals. Node.equals requires equal name
+		// hashes (Node.hashCode), so a hash index gives the same answers, but only while every node uses Node's own
+		// equals: a subclass may override it (ProbabilisticNodeWrapper does), and then the old scans run unchanged.
+		List<Separator> separatorList = new ArrayList<Separator>(junctionTree.getSeparators());
+		List<Integer> allSeparators = new ArrayList<Integer>(separatorList.size());
+		for (int s = 0; s < separatorList.size(); s++) {
+			allSeparators.add(s);
+		}
+		Map<Node, List<Integer>> separatorsByEquality = null;
+		Map<Node, List<Integer>> cliquesByEquality = null;
+		if (usesNodeEquality(net.getNodes(), cliqueList, separatorList)) {
+			separatorsByEquality = new HashMap<Node, List<Integer>>();
+			for (int s = 0; s < separatorList.size(); s++) {
+				index(separatorsByEquality, separatorList.get(s).getNodesList(), s);
+			}
+			cliquesByEquality = new HashMap<Node, List<Integer>>();
+			for (int c = 0; c < numCliques; c++) {
+				index(cliquesByEquality, cliqueList.get(c).getNodesList(), c);
+			}
+		}
+
 		// also build the inverse link (from node to cliques)
 		for (Node node : net.getNodesCopy()) {
 			// this code will associate nodes with clique/separator with
@@ -2314,8 +2372,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			// find smallest separator containing the node (because separators
 			// are likely to have smaller table size than cliques)
 			if (node instanceof ProbabilisticNode) {
-				for (Separator separator : junctionTree.getSeparators()) {
-					if (separator.getNodesList().contains(node)
+				for (int s : holders(separatorsByEquality, node, allSeparators)) {
+					Separator separator = separatorList.get(s);
+					if ((separatorsByEquality != null || separator.getNodesList().contains(node))
 							&& (separator.getProbabilityFunction()
 									.tableSize() < smallestTableSize)) {
 						if (!separator.getClique1().getNodesList()
@@ -2340,8 +2399,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			// if node was not present in any separator, then associate it with
 			// smallest clique.
 			if (smallestTableSize == Integer.MAX_VALUE) {
-				for (Clique clique : junctionTree.getCliques()) {
-					if (clique.getNodesList().contains(node)
+				for (int c : holders(cliquesByEquality, node, allCliques)) {
+					Clique clique = cliqueList.get(c);
+					if ((cliquesByEquality != null || clique.getNodesList().contains(node))
 							&& (clique.getProbabilityFunction()
 									.tableSize() < smallestTableSize)) {
 						if (node instanceof ProbabilisticNode) {
@@ -2361,6 +2421,69 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 		} // end of for each node
 
+	}
+
+	/** Adds {@code position} to the positions of each of {@code nodes} in {@code index}, once (#2693). */
+	private static void index(Map<Node, List<Integer>> index, List<Node> nodes, int position) {
+		for (Node node : nodes) {
+			List<Integer> positions = index.get(node);
+			if (positions == null) {
+				positions = new ArrayList<Integer>();
+				index.put(node, positions);
+			}
+			if (positions.isEmpty() || positions.get(positions.size() - 1) != position) {
+				positions.add(position);
+			}
+		}
+	}
+
+	/**
+	 * The positions, in ascending order, of the cliques or separators that may hold {@code node}: from {@code index},
+	 * or all of them when there is no index (#2693).
+	 */
+	private static List<Integer> holders(Map<Node, List<Integer>> index, Node node, List<Integer> all) {
+		if (index == null) {
+			return all;
+		}
+		List<Integer> positions = index.get(node);
+		return positions == null ? Collections.<Integer>emptyList() : positions;
+	}
+
+	/**
+	 * True if every node of the net, the cliques and the separators uses {@link Node#equals(Object)} itself, so that
+	 * {@link Node#hashCode()} agrees with it and a hash index answers as {@link List#contains(Object)} does (#2693).
+	 */
+	private static boolean usesNodeEquality(List<Node> netNodes, List<Clique> cliques, List<Separator> separators) {
+		Map<Class<?>, Boolean> checked = new HashMap<Class<?>, Boolean>();
+		List<List<Node>> lists = new ArrayList<List<Node>>();
+		lists.add(netNodes);
+		for (Clique clique : cliques) {
+			lists.add(clique.getNodesList());
+		}
+		for (Separator separator : separators) {
+			lists.add(separator.getNodesList());
+		}
+		for (List<Node> nodes : lists) {
+			for (Node node : nodes) {
+				if (node == null) {
+					return false;
+				}
+				Boolean plain = checked.get(node.getClass());
+				if (plain == null) {
+					try {
+						plain = node.getClass().getMethod("equals", Object.class).getDeclaringClass() == Node.class
+								&& node.getClass().getMethod("hashCode").getDeclaringClass() == Node.class;
+					} catch (NoSuchMethodException e) {
+						plain = false;
+					}
+					checked.put(node.getClass(), plain);
+				}
+				if (!plain) {
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -2663,9 +2786,26 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// only consider cliques that are not entirely contained in another
 		// clique (e.g. if there are clique {A,B} and {A,B,C}, consider only
 		// {A,B,C} and discard {A,B})
+		// #2693: a later clique can contain clique1 only if it holds clique1's first node, so with Node's own equality
+		// (see usesNodeEquality) only those cliques are tested, in the same order, with the same containsAll; this
+		// pairwise test was most of the time of a large net's compilation once associateCliques was fast.
+		Map<Node, List<Integer>> cliquesByEquality = null;
+		if (usesNodeEquality(net.getNodes(), generatedCliques, Collections.<Separator>emptyList())) {
+			cliquesByEquality = new HashMap<Node, List<Integer>>();
+			for (int j = 0; j < numCliques; j++) {
+				index(cliquesByEquality, generatedCliques.get(j).getNodesList(), j);
+			}
+		}
+		List<Integer> allCliques = new ArrayList<Integer>(numCliques);
+		for (int j = 0; j < numCliques; j++) {
+			allCliques.add(j);
+		}
 		for1: for (int i = 0; i < numCliques; i++) {
 			Clique clique1 = generatedCliques.get(i);
-			for (int j = i + 1; j < numCliques; j++) {
+			List<Integer> candidates = holders(cliquesByEquality, clique1.getNodesList().get(0), allCliques);
+			int from = Collections.binarySearch(candidates, i + 1);
+			for (int k = (from >= 0) ? from : -from - 1; k < candidates.size(); k++) {
+				int j = candidates.get(k);
 				Clique clique2 = generatedCliques.get(j);
 
 				if (clique2.getNodesList()
