@@ -331,7 +331,9 @@ nav:
       - Web editor look and gaps: design/web-editor-ux.md
       - Learning dialog flow: design/learning-dialog.md
       - Influence-diagram nodes: design/influence-diagram-nodes.md
+      - Core 5.0 windows: design/core-5.md
       - MEBN editor 2.0: design/mebn-editor-2.md
+      - MEBN Learning 0.3.0: design/mebn-learning-0.3.md
       - MEBN on Java 21 and 25: design/mebn-java-21-25.md
       - Interval answers: design/interval-answers.md
       - LPD 2 and numeric nodes: design/lpd2.md

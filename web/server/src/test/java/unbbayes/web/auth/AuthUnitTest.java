@@ -268,7 +268,8 @@ class AuthUnitTest {
 
 	@Test
 	void reservedAuthorsAreRecognised() {
-		for (String reserved : new String[] { "admin", " Admin ", "rest", "rest:x", "user:1", "GUEST:ab", "link:3" }) {
+		for (String reserved : new String[] { "admin", " Admin ", "rest", "rest:x", "user:1", "GUEST:ab", "link:3", "mcp-agent",
+				"Anonymous" }) {
 			assertTrue(ReservedAuthors.isReserved(reserved), reserved);
 		}
 		for (String free : new String[] { null, "", "ana", "restaurant", "administrator", "users", "userx:1" }) {

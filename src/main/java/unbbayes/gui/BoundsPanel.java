@@ -1,8 +1,11 @@
 package unbbayes.gui;
 
 import java.awt.BorderLayout;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.io.File;
 import java.text.MessageFormat;
 import java.text.NumberFormat;
@@ -21,6 +24,7 @@ import javax.swing.JTextArea;
 import javax.swing.UIManager;
 import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.text.DefaultCaret;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -72,6 +76,8 @@ public class BoundsPanel extends JPanel {
 	private final JTable table = new JTable(model);
 	/** The method or the refusal; a text area so a long reason wraps in the narrow left pane instead of being cut. */
 	private final JTextArea message = new JTextArea(" ");
+	/** The message always gets room for about two lines. */
+	private static final int MIN_MESSAGE_HEIGHT = 40;
 	/** Counts refreshes, so a slow answer for old findings does not overwrite a newer one. */
 	private int generation;
 	/** True while the node box is filled in code, so its listener does not refresh for each item. */
@@ -106,9 +112,45 @@ public class BoundsPanel extends JPanel {
 		message.setLineWrap(true);
 		message.setWrapStyleWord(true);
 		message.setOpaque(false);
+		// a message that scrolls shows its beginning: by default setText() scrolls to the end
+		((DefaultCaret) message.getCaret()).setUpdatePolicy(DefaultCaret.NEVER_UPDATE);
 		message.setFont(UIManager.getFont("Label.font"));
 		message.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
-		add(message, BorderLayout.SOUTH);
+		// scrolls only when getPreferredSize() had to hold the panel back (a long refusal in a small window)
+		JScrollPane messageScroll = new JScrollPane(message, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+				JScrollPane.HORIZONTAL_SCROLLBAR_NEVER) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public Dimension getPreferredSize() {
+				Dimension size = super.getPreferredSize();
+				// at most a fifth of the column, so that the table keeps its rows
+				Container column = BoundsPanel.this.getParent();
+				if (column != null && column.getHeight() > 0) {
+					size.height = Math.min(size.height, Math.max(MIN_MESSAGE_HEIGHT, column.getHeight() / 5));
+				}
+				return size;
+			}
+		};
+		messageScroll.setBorder(null);
+		messageScroll.setOpaque(false);
+		messageScroll.getViewport().setOpaque(false);
+		add(messageScroll, BorderLayout.SOUTH);
+		// The message wraps, so this panel's height depends on its width. The first layout after setVisible(true) asks
+		// for the height while the message is still 0 wide: one letter per line, taller than the window, which pushed
+		// the evidence tree out of sight (#2937). Lay out again when the width is known or changes; never on a change
+		// of height, which would loop.
+		addComponentListener(new ComponentAdapter() {
+			private int laidOutWidth;
+
+			@Override
+			public void componentResized(ComponentEvent e) {
+				if (getWidth() != laidOutWidth) {
+					laidOutWidth = getWidth();
+					revalidate();
+				}
+			}
+		});
 		setVisible(false);
 		nodeBox.addActionListener(e -> {
 			if (!filling) {
@@ -185,7 +227,7 @@ public class BoundsPanel extends JPanel {
 		model.setRowCount(0);
 		if (result == null) {
 			setVisible(false);
-			revalidateParent();
+			revalidateColumn();
 			return;
 		}
 		if (result.isOk()) {
@@ -204,12 +246,26 @@ public class BoundsPanel extends JPanel {
 		}
 		message.setToolTipText(result.isOk() ? result.getSummary() : result.getError().getMessage());
 		setVisible(true);
-		revalidateParent();
+		revalidateColumn();
 	}
 
-	private void revalidateParent() {
+	/**
+	 * At most half of the column it shares with the evidence tree, so that the tree, where findings are entered, always
+	 * keeps rows in sight (#2937). The table and the message scroll when that is too little for them.
+	 */
+	@Override
+	public Dimension getPreferredSize() {
+		Dimension size = super.getPreferredSize();
+		if (getParent() != null && getParent().getHeight() > 0) {
+			size.height = Math.min(size.height, getParent().getHeight() / 2);
+		}
+		return size;
+	}
+
+	/** Lays the column out again: this panel's height changes with the message and when it is shown or hidden. */
+	private void revalidateColumn() {
+		revalidate();
 		if (getParent() != null) {
-			getParent().revalidate();
 			getParent().repaint();
 		}
 	}
