@@ -246,8 +246,29 @@ jobs:
         run: npm ci
         working-directory: web/client
 
+      # The merge queue waits for this job (image-gate reads it, #2839), so a hang here must not hold the queue: on 2026-12-23
+      # the apt download of --with-deps crawled for 15 minutes on a slow Ubuntu mirror, with eight pull requests waiting behind
+      # it (#2901). A short limit, then one more try.
       - name: Install the browsers for Playwright (Chromium, Firefox and WebKit, for the paint check of #1880)
+        id: browsers
+        continue-on-error: true
+        timeout-minutes: 4
         run: npx playwright install --with-deps chromium firefox webkit
+        working-directory: web/client
+
+      # A step that reaches its limit leaves `sudo apt-get install` running, and that holds the dpkg lock: stop what is left
+      # first. Then use Ubuntu's own mirror instead of Azure's, which was the slow one. Packages already fetched are kept.
+      - name: Install the browsers, second try
+        if: steps.browsers.outcome != 'success'
+        timeout-minutes: 6
+        run: |
+          pkill -KILL -f 'playwright install' || true
+          sudo pkill -KILL -x apt-get || true
+          sudo pkill -KILL -x dpkg || true
+          sleep 1
+          sudo dpkg --configure -a
+          sudo sed -i 's#azure\.archive\.ubuntu\.com#archive.ubuntu.com#g' $(ls /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null)
+          npx playwright install --with-deps chromium firefox webkit
         working-directory: web/client
 
       - name: Browser tests
@@ -337,7 +358,25 @@ jobs:
           cp -a tools/ci/repo-filters web/m2-seed/.ci/repo-filters
           echo "seed: $(find web/m2-seed -type f | wc -l) files, $(du -sh web/m2-seed | cut -f1)"
 
+      # `docker build` asks one registry for the Dockerfile's two base images, with no fallback, and ECR Public's 429 failed
+      # this required check three times on 2026-12-23 (#2376). So they are pulled first, as PostgreSQL is above, and the build
+      # gets the names that worked. The pins stay in web/Dockerfile. Both at once, as the build itself would.
+      - name: Pull the base images
+        id: bases
+        run: |
+          pull() { tools/ci/pull-image.sh "$(sed -n "s/^ARG $1=//p" web/Dockerfile)" > "$RUNNER_TEMP/$1"; }
+          pull BUILD_BASE & build=$!
+          pull RUNTIME_BASE & runtime=$!
+          wait $build
+          wait $runtime
+          echo "build=$(cat "$RUNNER_TEMP/BUILD_BASE")" >> "$GITHUB_OUTPUT"
+          echo "runtime=$(cat "$RUNNER_TEMP/RUNTIME_BASE")" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/BUILD_BASE" "$RUNNER_TEMP/RUNTIME_BASE"
+
       - name: Build the image
+        env:
+          BUILD_BASE: ${{ steps.bases.outputs.build }}
+          RUNTIME_BASE: ${{ steps.bases.outputs.runtime }}
         run: |
           set -o pipefail
           # MAVEN_ARGS: whatever the cache lacks (a new plug-in version after a pom change) comes from Google's mirror of
@@ -345,6 +384,7 @@ jobs:
           # The seed is copied to /m2 in the image, so the settings are at /m2/.ci. This image is never published.
           docker build --progress=plain --build-arg COMMIT="$(git rev-parse --short HEAD)" \
             --build-arg MAVEN_ARGS="-s /m2/.ci/settings.xml -Daether.remoteRepositoryFilter.groupId=true -Daether.remoteRepositoryFilter.groupId.basedir=/m2/.ci/repo-filters" \
+            --build-arg BUILD_BASE="$BUILD_BASE" --build-arg RUNTIME_BASE="$RUNTIME_BASE" \
             -f web/Dockerfile -t unbbayes-web:ci . 2>&1 | tee image-build.log
 
       # The build runs Maven with -q, which hides download lines, so the proof is a file count: the seeded

@@ -660,7 +660,7 @@ public class GuiResources extends ListResourceBundle {
 		{"pluginDependencyLogPleaseCheck", "Please, add these dependencies into your plugins folder."},
 		// #2377: one-time notice for plug-ins whose prerequisite is missing
 		{"pluginProblemsTitle", "Some plug-ins could not be loaded"},
-		{"pluginProblemsHeader", "These plug-ins are in the plugins folder but cannot be used, because a plug-in they need is not installed:"},
+		{"pluginProblemsHeader", "These plug-ins are in the plugins folder but cannot be used:"},
 		{"pluginProblemsAdvice", "Download the ZIP of each missing plug-in from the same release page and unzip it into the plugins folder, then restart UnBBayes. This notice is shown once per session."},
 		{"pluginProblemsDocs", "How to install a plug-in: "},
 		

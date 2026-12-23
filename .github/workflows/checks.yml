@@ -118,13 +118,14 @@ jobs:
 
       # versions.txt against the last releases (#2073): each next version is the released one or one versioning.md
       # §4 step from it, where "released" is versions.txt at the last core tag v<x.y.z> and any final pom version at
-      # a final tag since (Learning released on its own, the plug-ins team's tags). The tags come at depth 1: the
-      # check reads their files and dates, never their history.
+      # a final tag since (Learning released on its own, the plug-ins team's tags) or on a cut release/* branch, tagged
+      # or not (#2849). Tags and branches come at depth 1: the check reads their files and dates, never their history.
       - name: version-steps
         id: version-steps
         if: ${{ !cancelled() }}
         run: |
-          git fetch --quiet --no-tags --depth=1 origin '+refs/tags/*:refs/tags/*'
+          git fetch --quiet --no-tags --depth=1 origin '+refs/tags/*:refs/tags/*' \
+            '+refs/heads/release/*:refs/remotes/origin/release/*'
           python3 tools/release/check_version_steps.py
           # every workflow publish says --latest=false, so only a desktop release can be GitHub's latest (#2439)
           python3 tools/release/check_latest.py --flags

@@ -112,7 +112,23 @@ Number	Request ID	Summary
 
 UNBBAYES PLUGIN - LEARNING VERSION 1.4.10
 ----------------------------
-Released with UnBBayes 4.38.64 (its dist ZIP is an asset of the GitHub release v4.38.64). Its notes and changes.xml record no bug fixes or features for this version. This section was missing when it shipped (#2321).
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 1.3.2, the version in the pom at the SVN import; its changes since 1.2.2 are not itemized.
+
+FEATURE LIST
+Number	Request ID	Summary
+4	377		BDeu metric and a hill-climbing structure search.
+
+BUG LIST
+Number	Request ID	Summary
+3	360		TAN searched every spanning tree; it now builds the maximum spanning tree.
+4	362		Rows with missing data were not weighted by their repetition count.
+5	363		EM for missing data did not converge on every state.
+6	364		Parameter learning mixed counts of different parent sets.
+7	365		The learning window did not report data-loading errors and went on.
+8	366		TAN ran a structure search whose result it discarded.
+9	369		Saved model files are read with a class allow-list.
+10	374		Virtual-evidence learning skipped cells that are not likelihoods without saying so; it now lists them.
 
 
 UNBBAYES PLUGIN - LEARNING VERSION 1.2.2

@@ -107,6 +107,9 @@ parallel; Ollama runs one model at a time.
   anonymized twins, and the scores of two references that need no model (uniform tables, the recalled original), of
   Asia, Child, Insurance and Alarm. `r1/t3-manifest.json` is the record: the eight queries of each version and UnBBayes's
   answers. Child and Insurance are downloaded from bnlearn by `generate`, checked against a pinned SHA-256.
+  `r1/never_seen.py` and `r1/never-seen/` are the two never-seen networks of T3 and T4 (#2854), written by Gemma 4 (`gemma4:12b`,
+  Google, Apache License 2.0) from `prompt.txt`: every reply with its verdict, and the tables as written and as used. `verify`
+  judges the kept replies again without a model.
   `r1/sandbox.py` runs the code arms' programs (#2633): no network, writes only in the working folder, no reads of the user's
   files (macOS `sandbox-exec`); `R1_SANDBOX=off` is for the offline tests only. The interpreter given to the code arms (`R1_PGMPY_PYTHON`) must be a real
   executable, not a shim named `python3`: the profile allows starting only that file, so a shim fails closed.
