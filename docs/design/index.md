@@ -18,7 +18,7 @@ any large piece of work, so contributors can challenge the design before code ex
 | [Influence-diagram nodes](influence-diagram-nodes.md) | UX spec: expected utilities on compiled decision and utility nodes, full node names, light and dark, desktop and web | In review | #1039 |
 | [MEBN editor 2.0](mebn-editor-2.md) | UX spec: the MEBN editor revamp, with tool bars with words, a query side panel, MFrag shapes on the canvas palette, light and dark, EN and PT | In review | #2206 |
 | [MEBN on Java 21 and 25](mebn-java-21-25.md) | Spike: the MEBN and PR-OWL modules on Java 21 and 25, latent risks in the old OWL stack, and why #344 goes before #1436 | Decided | #1772 |
-| [Interval answers](interval-answers.md) | Lower and upper posteriors from table ranges (strong extension): exact by vertex enumeration, labelled outer bound beyond a size limit | Draft | #2586, #1335 |
+| [Interval answers](interval-answers.md) | Lower and upper posteriors from table ranges (strong extension): exact by vertex enumeration, labelled outer bound beyond a size limit | In review | #2586, #1335 |
 | [Template](template.md) | The skeleton for a new design doc | — | — |
 
 ## How it works
