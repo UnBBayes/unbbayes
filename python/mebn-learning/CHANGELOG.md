@@ -29,7 +29,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
   - **(a) structure:** each arc in both, missing, added, reversed or on another path, with the repair effort of #1912;
   - **(b) parameters:** per attribute, the total variation and KL between the original's distribution of each sampled
     ground node and the learned row;
-  - **(c) queries:** the same questions asked of both models through `HeadlessMebnCli`, one JVM per question and model
+  - **(c) queries:** the same questions asked of both models through `QueryWorld` (#2886), one JVM per question and model
     (#1771). A failed query is a row, not a crash.
 
   The schema is a design note agreed with the pipeline: [docs/comparison-report.md](docs/comparison-report.md). The
@@ -37,7 +37,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
   fails a query); the engine tests run in the bridge-jar job. The isolation test of #1912 now lets `compare.py` import
   `mebn_learning.usefulness`, and a new test checks that loading the command line loads neither module.
 - **The bridge jar is built from the core release v4.50.0, with the MEBN plug-in 1.22.0** (#2581; it was v4.49.0 and
-  1.20.20; #2712 above then moved it to 1.23.0). MEBN 1.22.0 is the first release with `HeadlessMebnCli`, which `compare` runs for its queries; with the old
+  1.20.20; #2712 above then moved it to 1.23.0). MEBN 1.22.0 is the first release with the `HeadlessMebn` engine that `compare` needs for its queries; with the old
   jar the queries part could not run from a release. The module's sources and the plug-ins' own core pin are unchanged.
   Clique sizes, and so H9's numbers (sizes, memory, the cap's redraws), can differ from runs on the 4.49.0 bridge: the
   newer core triangulates differently (on h9-02, 15 of 50 queries change size; the largest drops from 1,024 to 512 cells).
