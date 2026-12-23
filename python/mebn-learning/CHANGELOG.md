@@ -5,6 +5,19 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 ## 0.2.0 (unreleased)
 
+- **`mebn-learning compare RUN_DIR`: a learned theory against the original MTheory** (#2581, E2 of #2578). It reads the
+  run folder of the headless pipeline (#2580) and writes `report.json` (canonical JSON, the same bytes for a seeded run;
+  carries `run.json`'s sha256), `report.md` and `cost.json` (times and memory, kept apart). Three parts:
+  - **(a) structure:** each arc in both, missing, added, reversed or on another path, with the repair effort of #1912;
+  - **(b) parameters:** per attribute, the total variation and KL between the original's distribution of each sampled
+    ground node and the learned row;
+  - **(c) queries:** the same questions asked of both models through `HeadlessMebnCli`, one JVM per question and model
+    (#1771). A failed query is a row, not a crash.
+
+  The schema is a design note agreed with the pipeline: [docs/comparison-report.md](docs/comparison-report.md). The
+  tests run on known-answer pairs (a theory against itself, one arc removed and one added, a reversed arc, a cap that
+  fails a query); the engine tests run in the bridge-jar job. The isolation test of #1912 now lets `compare.py` import
+  `mebn_learning.usefulness`, and a new test checks that loading the command line loads neither module.
 - **`h5 --run-freeze` refuses every result-changing option that differs from the freeze** (#2519): the databases
   (exactly rel-f1, rel-stack and rel-salt), `--db`, `--generated`, `--root-entities`, each declaration's sha256, root and
   time column, `--seed`, `--folds`, `--resamples` and `--no-second-rule-set`, all before any data is read. **Seeds come
@@ -76,6 +89,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 | Related instances that compile, `ANY` as a chain, decision on `MODE` (#1759) | [docs/scaling-related-instances.md](docs/scaling-related-instances.md) |
 | `python -m mebn_learning.coverage` (#1910) | [docs/coverage.md](docs/coverage.md) |
 | `mebn_learning.usefulness`, the measures of usefulness (#1912) | [docs/usefulness.md](docs/usefulness.md) |
+| `mebn-learning compare`, the comparison report (#2581) | [docs/comparison-report.md](docs/comparison-report.md) |
 | Scope of a 0.1.0 verdict (#1980) | [docs/release-0.1.0.md](docs/release-0.1.0.md) |
 | Known issue: an unobserved subclass gets the default distribution (#2078) | [docs/export-mtheory.md](docs/export-mtheory.md) (Limits) |
 

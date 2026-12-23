@@ -1,0 +1,647 @@
+"""The comparison report: a learned MTheory against the original its data were sampled from (#2581).
+
+``mebn-learning compare RUN_DIR`` (or :func:`report`) reads the run folder that the headless pipeline writes (#2580) and
+writes ``report.json`` (canonical, deterministic for a seed), ``report.md`` (the same for a person) and ``cost.json``
+(times and memory, not deterministic) into it. The schema and the inputs are fixed in ``docs/comparison-report.md``.
+
+Three parts: (a) structure, the learned slots against the original's reference inside the language, with the repair
+effort of #1912; (b) parameters, per attribute the distance between the original's conditional distribution of each
+sampled ground node (``data/conditionals.jsonl``) and the learned table's row for it; (c) queries, the same questions
+asked of both models through ``HeadlessMebnCli``, one JVM per question and model (#1771).
+
+A development tool: no registered hypothesis is tested with it. New code that no frozen command imports.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+import resource
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from . import usefulness as u
+
+SCHEMA = "mebn-learning/comparison-report/1"
+HEADLESS_CLI = "unbbayes.prs.mebn.ssbn.HeadlessMebnCli"
+P_TOLERANCE = 1e-6  # the sampler writes the engine's float32 tables (docs/comparison-report.md)
+DIGITS = 12
+
+EXIT_OK, EXIT_INPUT, EXIT_WRITE = 0, 2, 3
+
+
+class InputError(Exception):
+    """An input of the run folder is missing or unreadable; the message names the file."""
+
+
+# --- canonical JSON ----------------------------------------------------------------------------------------------
+
+
+def _canon(x):
+    if isinstance(x, float):
+        if math.isnan(x) or math.isinf(x):
+            return None if math.isnan(x) else ("inf" if x > 0 else "-inf")
+        return float(f"{x:.{DIGITS}g}")
+    if isinstance(x, dict):
+        return {str(k): _canon(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_canon(v) for v in x]
+    if isinstance(x, np.generic):
+        return _canon(x.item())
+    return x
+
+
+def canonical_json(obj) -> str:
+    """Sorted keys, floats rounded to 12 significant digits, UTF-8, newline at the end: the same bytes for the same
+    content."""
+    return json.dumps(_canon(obj), sort_keys=True, indent=1, ensure_ascii=False) + "\n"
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def sha256_dir(path: Path) -> str:
+    """The sha256 of the sorted ``name sha256`` lines of every file under ``path``."""
+    lines = sorted(f"{p.relative_to(path).as_posix()} {sha256_file(p)}" for p in path.rglob("*") if p.is_file())
+    return hashlib.sha256(("\n".join(lines) + "\n").encode()).hexdigest()
+
+
+# --- the run folder ----------------------------------------------------------------------------------------------
+
+
+def _read_json(path: Path):
+    if not path.is_file():
+        raise InputError(f"{path}: missing")
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise InputError(f"{path}: unreadable ({e})") from None
+
+
+@dataclass
+class Run:
+    folder: Path
+    run: dict
+    mapping: dict
+    learned: dict
+    queries: list
+    original_theory: dict | None
+    conditionals: list[dict]
+
+    def attr_to_original(self, learned_attr: str) -> str:
+        m = self.mapping.get("attributes", {}).get(learned_attr)
+        return m["resident"] if m else learned_attr
+
+    def relation_to_original(self, fk: str) -> str:
+        m = self.mapping.get("relations", {}).get(fk)
+        return m["resident"] if m else fk
+
+
+def read_run(folder: Path) -> Run:
+    folder = Path(folder)
+    run = _read_json(folder / "run.json")
+    mapping = _read_json(folder / "mapping.json")
+    learned = _read_json(folder / "learned" / "theory.json")
+    queries = _read_json(folder / "queries.json").get("queries", [])
+    ot = folder / "original" / "theory.json"
+    original_theory = _read_json(ot) if ot.exists() else None
+    cpath = folder / "data" / "conditionals.jsonl"
+    if not cpath.is_file():
+        raise InputError(f"{cpath}: missing")
+    conditionals = []
+    for n, line in enumerate(cpath.read_text(encoding="utf-8").splitlines(), 1):
+        if line.strip():
+            try:
+                conditionals.append(json.loads(line))
+            except ValueError as e:
+                raise InputError(f"{cpath}:{n}: unreadable ({e})") from None
+    if original_theory is None and not (folder / "original.owl").is_file():
+        raise InputError(f"{folder / 'original.owl'}: missing (and no original/theory.json)")
+    return Run(folder, run, mapping, learned, queries, original_theory, conditionals)
+
+
+# --- (a) structure -----------------------------------------------------------------------------------------------
+
+_STEP = re.compile(r"([^<>.]+)>|<([^<>.]+)")
+
+
+def _steps(path: str) -> list[tuple[str, bool]]:
+    return [(m.group(1), True) if m.group(1) else (m.group(2), False) for m in _STEP.finditer(path)]
+
+
+def _path_text(steps: Sequence[tuple[str, bool]]) -> str:
+    return "".join(f"{fk}>" if fwd else f"<{fk}" for fk, fwd in steps)
+
+
+def reverse_path(path: str) -> str:
+    """The path walked back: ``f0><f2`` (forwards f0, then backwards f2) reversed is ``f2><f0``."""
+    if path.startswith("steps:"):
+        return path
+    return _path_text([(fk, not fwd) for fk, fwd in reversed(_steps(path))])
+
+
+def _families(theory: dict) -> dict:
+    from .dataio import feature_from_dict, gate_from_dict
+
+    out = {}
+    for n, f in theory["families"].items():
+        m = f.get("map", f)  # a learned theory keeps them under "map", a planted one (truth.json) flat
+        out[n] = ([feature_from_dict(x) for x in m["features"]], gate_from_dict(m["gate"]))
+    return out
+
+
+def learned_theory(run: Run, steps_only: bool) -> u.Theory:
+    """The learned slots and gates in the original's names."""
+    t = u.theory_from_families(_families(run.learned))
+    slots = []
+    for s in t.slots:
+        steps = _steps(s.path)
+        path = (
+            f"steps:{len(steps)}"
+            if steps_only
+            else _path_text([(run.relation_to_original(fk), fwd) for fk, fwd in steps])
+        )
+        slots.append(u.Slot(run.attr_to_original(s.child), path, run.attr_to_original(s.attr)))
+    gates = [
+        u.Gate(run.attr_to_original(g.child), "?" if steps_only else g.sub, True if steps_only else g.positive)
+        for g in t.gates
+    ]
+    return u.Theory(slots, gates)
+
+
+_ARC = re.compile(r"^\s*(\w+)\([^)]*\)\s*<-\s*(\w+)\(")
+
+
+def coverage_reference(owl: Path) -> tuple[u.Theory, int, dict]:
+    """The original's reference inside the language from coverage (plan 2.6): each stated arc a slot whose path is its
+    number of steps, each gate a gate on its child; and the arcs the language cannot state, with their reasons."""
+    from . import coverage
+
+    c = coverage.analyse_file(owl)
+    slots = []
+    for a in c.stated_arcs:
+        m = _ARC.match(a.label)
+        if not m:
+            raise InputError(f"{owl}: an arc coverage cannot name: {a.label}")
+        slots.append(u.Slot(m.group(1), f"steps:{a.steps}", m.group(2)))
+    gates = [u.Gate(child.split("(")[0], "?", True) for child, _cond, kind in c.gates if kind == "gate"]
+    return u.Theory(slots, gates), c.not_stated, c.not_stated_reasons()
+
+
+def structure(run: Run) -> dict:
+    if run.original_theory is not None:
+        route = "theory"
+        ref = u.theory_from_families(_families(run.original_theory))
+        unstated, reasons = 0, {}
+        learned = learned_theory(run, steps_only=False)
+    else:
+        route = "coverage"
+        ref, unstated, reasons = coverage_reference(run.folder / "original.owl")
+        learned = learned_theory(run, steps_only=True)
+
+    both = ref.slots & learned.slots
+    ref_left, learned_left = set(ref.slots - learned.slots), set(learned.slots - ref.slots)
+    rows = [{"child": s.child, "parent": s.attr, "path": s.path, "status": "in_both"} for s in both]
+    for r in sorted(ref_left, key=_slot_order):  # reversed: the child and the parent swapped, the path walked back
+        rev = u.Slot(r.attr, reverse_path(r.path), r.child)
+        if rev in learned_left:
+            ref_left.discard(r)
+            learned_left.discard(rev)
+            rows.append({"child": r.child, "parent": r.attr, "path": r.path, "status": "reversed"})
+    for r in sorted(ref_left, key=_slot_order):  # another path: same child and parent
+        other = sorted((s for s in learned_left if (s.child, s.attr) == (r.child, r.attr)), key=_slot_order)
+        if other:
+            ref_left.discard(r)
+            learned_left.discard(other[0])
+            rows.append(
+                {
+                    "child": r.child,
+                    "parent": r.attr,
+                    "path": r.path,
+                    "learned_path": other[0].path,
+                    "status": "other_path",
+                }
+            )
+    rows += [{"child": s.child, "parent": s.attr, "path": s.path, "status": "missing"} for s in ref_left]
+    rows += [{"child": s.child, "parent": s.attr, "path": s.path, "status": "added"} for s in learned_left]
+    rows.sort(key=lambda r: (r["child"], r["parent"], r["path"], r["status"]))
+
+    effort = u.repair_effort(learned, ref, unstated)
+    ref_nodes = {s.child for s in ref.slots} | {s.attr for s in ref.slots} | _resident_names(run, original=True)
+    learned_nodes = {run.attr_to_original(a) for a in run.learned["families"]}
+    return {
+        "reference": route,
+        "nodes": {
+            "in_both": sorted(ref_nodes & learned_nodes),
+            "only_in_original": sorted(ref_nodes - learned_nodes),
+            "only_in_learned": sorted(learned_nodes - ref_nodes),
+        },
+        "arcs": rows,
+        "counts": {
+            k: sum(1 for r in rows if r["status"] == k)
+            for k in ("in_both", "missing", "added", "reversed", "other_path")
+        },
+        "gates": {
+            "in_both": sorted(g.child for g in ref.gates & learned.gates),
+            "missing": sorted(g.child for g in ref.gates - learned.gates),
+            "added": sorted(g.child for g in learned.gates - ref.gates),
+        },
+        "repair_effort": {
+            "distance": effort.distance,
+            "slot_distance": effort.slot_distance,
+            "gate_distance": effort.gate_distance,
+            "reference_size": effort.reference_size,
+            "effort_saved": effort.effort_saved,
+            "unstated_arcs": effort.unstated_arcs,
+        },
+        "unstated_reasons": reasons,
+    }
+
+
+def _slot_order(s: u.Slot):
+    return (s.child, s.attr, s.path)
+
+
+def _resident_names(run: Run, original: bool) -> set[str]:
+    if original and run.original_theory is not None:
+        return set(run.original_theory["families"])
+    return set()
+
+
+# --- (b) parameters ----------------------------------------------------------------------------------------------
+
+
+def learned_rows(run: Run) -> dict[str, np.ndarray]:
+    """Per learned attribute, the learned table's row of every entity, on the data ``learn`` read (``learned/data``),
+    as the round trip computes them (``roundtrip.expected_rows``)."""
+    from .dataio import read_dataset
+    from .roundtrip import expected_rows
+
+    folder = run.folder / "learned" / "data"
+    if not (folder / "schema.json").is_file():
+        raise InputError(f"{folder / 'schema.json'}: missing")
+    try:
+        schema, _order, skel, values = read_dataset(folder)
+    except ValueError as e:
+        raise InputError(str(e)) from None
+    return {attr: expected_rows(schema, skel, values, run.learned, attr) for attr in run.learned["families"]}
+
+
+def parameters(run: Run, export_report: Mapping | None = None) -> dict:
+    rows = learned_rows(run)
+    inverse = {m["resident"]: (k, m) for k, m in run.mapping.get("attributes", {}).items()}
+    entities = run.mapping.get("entities", {})
+    fidelity = (export_report or {}).get("families", {})
+    acc: dict[str, dict] = {}
+    for c in run.conditionals:
+        resident = c["resident"]
+        learned_attr, m = inverse.get(resident, (resident, None))
+        if learned_attr not in rows:
+            acc.setdefault(resident, {"no_learned_node": True})
+            continue
+        if len(c["arguments"]) != 1:
+            acc.setdefault(resident, {}).setdefault("skipped_multi_argument", 0)
+            acc[resident]["skipped_multi_argument"] += 1
+            continue
+        ent = entities.get(c["arguments"][0])
+        if ent is None:
+            raise InputError(f"mapping.json: no entity {c['arguments'][0]!r} (needed by data/conditionals.jsonl)")
+        row = rows[learned_attr][int(ent[1])]
+        p = np.asarray(c["p"], dtype=float)
+        if abs(p.sum() - 1.0) > P_TOLERANCE * len(p):
+            raise InputError(f"data/conditionals.jsonl: p of {resident}{c['arguments']} sums to {p.sum()}")
+        q = _in_original_order(row, m)
+        tv = 0.5 * float(np.abs(p - q).sum())
+        with np.errstate(divide="ignore", invalid="ignore"):
+            terms = np.where(p > 0, p * (np.log(p) - np.log(q)), 0.0)
+        kl = float(terms.sum())
+        a = acc.setdefault(resident, {"tv": [], "kl": [], "kl_infinite": 0})
+        a.setdefault("tv", []).append(tv if tv > P_TOLERANCE else 0.0)
+        if math.isinf(kl):
+            a["kl_infinite"] = a.get("kl_infinite", 0) + 1
+        else:
+            a.setdefault("kl", []).append(max(kl, 0.0))
+    out = {}
+    for resident in sorted(acc):
+        a = acc[resident]
+        if a.get("no_learned_node"):
+            out[resident] = {"ground_nodes": 0, "no_learned_node": True}
+            continue
+        tv, kl = a.get("tv", []), a.get("kl", [])
+        learned_attr = inverse.get(resident, (resident, None))[0]
+        row = {
+            "ground_nodes": len(tv),
+            "tv_mean": float(np.mean(tv)) if tv else None,
+            "tv_max": float(np.max(tv)) if tv else None,
+            "kl_mean": float(np.mean(kl)) if kl else None,
+            "kl_infinite": a.get("kl_infinite", 0),
+        }
+        if a.get("skipped_multi_argument"):
+            row["skipped_multi_argument"] = a["skipped_multi_argument"]
+        f = fidelity.get(learned_attr, {}).get("fidelity")
+        if f is not None and f != "exact":
+            row["export_fidelity"] = f
+        out[resident] = row
+    return out
+
+
+def _in_original_order(row: np.ndarray, m: Mapping | None) -> np.ndarray:
+    if not m or "states" not in m or "original_states" not in m:
+        return np.asarray(row, dtype=float)
+    index = {name: int(k) for k, name in m["states"].items()}
+    return np.asarray([row[index[s]] for s in m["original_states"]], dtype=float)
+
+
+# --- (c) queries -------------------------------------------------------------------------------------------------
+
+Runner = Callable[[Path, dict], dict]
+
+
+def headless_runner(
+    classpath: str | None = None,
+    java: str | None = None,
+    max_cells: int | None = None,
+    timeout_ms: int | None = None,
+    costs: list | None = None,
+) -> Runner:
+    """One ``HeadlessMebnCli`` call in its own JVM: the call's JSON in, the result's JSON out (#1771).
+
+    The class path is found as ``export`` finds it (``--classpath``, ``$MEBN_LEARNING_CLASSPATH``, the bridge jar); a
+    missing Java side raises ``mtheory.JavaSideError`` before any call."""
+    from . import mtheory
+
+    mtheory.java_command([], classpath, java, main_class=HEADLESS_CLI)  # fail now, not once per question
+
+    def run(model: Path, call: dict) -> dict:
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "call.json"
+            f.write_text(json.dumps(call), encoding="utf-8")
+            args = ["--model", str(model), "--input", str(f)]
+            plm = model.with_suffix(".plm")
+            if plm.exists():
+                args += ["--kb", str(plm)]
+            if max_cells is not None:
+                args += ["--max-cells", str(max_cells)]
+            if timeout_ms is not None:
+                args += ["--timeout-ms", str(timeout_ms)]
+            cmd = mtheory.java_command(args, classpath, java, main_class=HEADLESS_CLI)
+            t0 = time.perf_counter()
+            p = subprocess.run(cmd, capture_output=True, text=True, check=False)  # a failed call is a row, not a crash
+            if costs is not None:
+                costs.append({"model": model.name, "seconds": time.perf_counter() - t0, "exit": p.returncode})
+        out = p.stdout.strip()
+        if not out:
+            tail = (p.stderr.strip().splitlines() or [f"exit {p.returncode}"])[-1]
+            return {"error": {"code": "NO_OUTPUT", "message": tail}}
+        try:
+            return json.loads(out.splitlines()[-1])
+        except ValueError:
+            return {"error": {"code": "BAD_OUTPUT", "message": out[-200:]}}
+
+    return run
+
+
+def _learned_call(run: Run, q: dict) -> dict:
+    """The question in the learned model's names (entity types, residents, states)."""
+    attr_of = {m["resident"]: k for k, m in run.mapping.get("attributes", {}).items()}
+    type_of = {v: k for k, v in run.mapping.get("entity_types", {}).items()}
+
+    def node(n):
+        return attr_of.get(n, n)
+
+    def state(n, s):
+        m = run.mapping.get("attributes", {}).get(node(n))
+        if not m or "states" not in m:
+            return s
+        back = {name: k for k, name in m["states"].items()}
+        return back.get(s, s)
+
+    return {
+        "entities": {type_of.get(t, t): v for t, v in q.get("entities", {}).items()},
+        "findings": [
+            {"node": node(f["node"]), "arguments": f["arguments"], "state": state(f["node"], f["state"])}
+            for f in q.get("findings", [])
+        ],
+        "queries": [{"node": node(q["question"]["node"]), "arguments": q["question"]["arguments"]}],
+    }
+
+
+def _answer(result: dict) -> dict:
+    if "error" in result:
+        return {"error": result["error"]}
+    a = result["answers"][0]
+    return {
+        "states": a["states"],
+        "marginals": a["marginals"],
+        "largest_clique_cells": result.get("ssbn", {}).get("largestCliqueCells"),
+    }
+
+
+def queries(run: Run, runner: Runner) -> dict:
+    out = {}
+    learned_model = run.folder / "learned" / "learned.ubf"
+    original_model = run.folder / "original.ubf"
+    for q in run.queries:
+        call = {"entities": q.get("entities", {}), "findings": q.get("findings", []), "queries": [q["question"]]}
+        o = _answer(runner(original_model, call))
+        lr = _answer(runner(learned_model, _learned_call(run, q)))
+        row = {"question": q["question"], "original": o, "learned": lr}
+        if "error" not in o and "error" not in lr:
+            attr_of = {v["resident"]: k for k, v in run.mapping.get("attributes", {}).items()}
+            names = run.mapping.get("attributes", {}).get(attr_of.get(q["question"]["node"], ""), {}).get("states", {})
+            lm = {_state_name(st, names): v for st, v in zip(lr["states"], lr["marginals"])}
+            diffs = [abs(om - lm.get(s, float("nan"))) for s, om in zip(o["states"], o["marginals"])]
+            if any(math.isnan(d) for d in diffs):
+                row["state_mismatch"] = {"original": o["states"], "learned": lr["states"]}
+            else:
+                row["max_abs_difference"] = max(diffs)
+                row["tv"] = 0.5 * sum(diffs)
+        out[q["id"]] = row
+    return dict(sorted(out.items()))
+
+
+def _state_name(learned_state: str, names: Mapping[str, str]) -> str:
+    """A learned state as the exporter names it (``A1_s2``) in the original's name, through ``mapping.json``."""
+    if learned_state in names.values():
+        return learned_state
+    idx = learned_state.rsplit("_s", 1)[-1]
+    return names.get(idx, learned_state)
+
+
+# --- the report --------------------------------------------------------------------------------------------------
+
+
+def build(run: Run, runner: Runner | None, not_run: str | None = None) -> dict:
+    folder = run.folder
+    export_report_path = folder / "learned" / "export-report.json"
+    export_report = json.loads(export_report_path.read_text()) if export_report_path.exists() else None
+    inputs = {
+        "run.json": sha256_file(folder / "run.json"),
+        "mapping.json": sha256_file(folder / "mapping.json"),
+        "queries.json": sha256_file(folder / "queries.json"),
+        "learned/theory.json": sha256_file(folder / "learned" / "theory.json"),
+        "data/": sha256_dir(folder / "data"),
+    }
+    for name in ("original.ubf", "learned/learned.ubf", "original/theory.json"):
+        if (folder / name).exists():
+            inputs[name] = sha256_file(folder / name)
+    original_names = set(run.original_theory["families"]) if run.original_theory else set()
+    mapped = {m["resident"] for m in run.mapping.get("attributes", {}).values()}
+    learned_names = {run.attr_to_original(a) for a in run.learned["families"]}
+    rep = {
+        "schema": SCHEMA,
+        "label": "development data",
+        "run": {"run_json_sha256": inputs["run.json"], "seed": run.run.get("seed")},
+        "inputs_sha256": inputs,
+        "unmapped": {
+            "learned": sorted(
+                a
+                for a in run.learned["families"]
+                if run.mapping.get("attributes") and a not in run.mapping["attributes"]
+            ),
+            "original": sorted(original_names - learned_names) if original_names and mapped else [],
+        },
+        "structure": structure(run),
+        "parameters": parameters(run, export_report),
+        "queries": queries(run, runner) if runner is not None else {},
+    }
+    if runner is None:
+        rep["queries_not_run"] = not_run or "no runner"
+    return rep
+
+
+def render(rep: dict) -> str:
+    s = rep["structure"]
+    e = s["repair_effort"]
+    lines = [
+        "# Comparison report: learned against original",
+        "",
+        (
+            f"Development data. Seed {rep['run']['seed']}; run.json sha256 `{rep['run']['run_json_sha256']}`. "
+            f"Structure read through the {'original theory' if s['reference'] == 'theory' else 'coverage of original.owl (paths by their number of steps)'}."
+        ),
+        "",
+        "## (a) Structure",
+        "",
+        "| arcs | in both | missing | added | reversed | other path |",
+        "|---|---|---|---|---|---|",
+        "| | "
+        + " | ".join(str(s["counts"][k]) for k in ("in_both", "missing", "added", "reversed", "other_path"))
+        + " |",
+        "",
+        f"Repair effort: distance {e['distance']} ({e['slot_distance']} slots, {e['gate_distance']} gates) against a reference of "
+        f"{e['reference_size']}; effort saved {_fmt(e['effort_saved'])}"
+        + (f"; arcs the language cannot state: {e['unstated_arcs']}" if e["unstated_arcs"] else "")
+        + ".",
+        "",
+        "| child | parent | path | status |",
+        "|---|---|---|---|",
+    ]
+    order = {"missing": 0, "added": 1, "reversed": 2, "other_path": 3, "in_both": 4}
+    for r in sorted(s["arcs"], key=lambda r: (order[r["status"]], r["child"], r["parent"], r["path"])):
+        path = r["path"] + (f" (learned {r['learned_path']})" if "learned_path" in r else "")
+        lines.append(f"| {r['child']} | {r['parent']} | {path or '(own entity)'} | {r['status']} |")
+    lines += [
+        "",
+        "## (b) Parameters",
+        "",
+        "| attribute | ground nodes | mean TV | max TV | mean KL | KL infinite | note |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    params = rep["parameters"]
+    for name in sorted(params, key=lambda n: (-(params[n].get("tv_mean") or -1), n)):
+        p = params[name]
+        note = "no learned node" if p.get("no_learned_node") else p.get("export_fidelity", "")
+        lines.append(
+            f"| {name} | {p.get('ground_nodes', 0)} | {_fmt(p.get('tv_mean'))} | {_fmt(p.get('tv_max'))} | {_fmt(p.get('kl_mean'))} | {p.get('kl_infinite', 0)} | {note} |"
+        )
+    lines += ["", "## (c) Queries", ""]
+    if rep.get("queries_not_run"):
+        lines.append(f"Not run: {rep['queries_not_run']}.")
+    else:
+        lines += ["| id | question | max difference | TV | note |", "|---|---|---|---|---|"]
+        for qid, r in rep["queries"].items():
+            q = r["question"]
+            note = "; ".join(
+                f"{side}: {r[side]['error']['code']}" for side in ("original", "learned") if "error" in r[side]
+            )
+            if "state_mismatch" in r:
+                note = "states do not match"
+            lines.append(
+                f"| {qid} | {q['node']}({', '.join(q['arguments'])}) | {_fmt(r.get('max_abs_difference'))} | {_fmt(r.get('tv'))} | {note} |"
+            )
+    un = rep["unmapped"]
+    if un["learned"] or un["original"]:
+        lines += [
+            "",
+            "## Unmapped",
+            "",
+            f"- learned: {', '.join(un['learned']) or '-'}",
+            f"- original: {', '.join(un['original']) or '-'}",
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def _fmt(x) -> str:
+    if x is None:
+        return "-"
+    if isinstance(x, str):
+        return x
+    return f"{x:.4f}"
+
+
+def report(
+    run_dir: Path,
+    classpath: str | None = None,
+    java: str | None = None,
+    max_cells: int | None = None,
+    timeout_ms: int | None = None,
+    runner: Runner | None = None,
+    queries_off: bool = False,
+) -> int:
+    """Write report.json, report.md and cost.json into ``run_dir``; the exit code of the command.
+
+    Part (c) runs when a Java side is found (``classpath``, ``$MEBN_LEARNING_CLASSPATH`` or the bridge jar) or a
+    ``runner`` is given; otherwise the report says why it was not run."""
+    from . import mtheory
+
+    t0 = time.perf_counter()
+    costs: list = []
+    not_run = "switched off (--no-queries)" if queries_off else None
+    try:
+        run = read_run(Path(run_dir))
+        if runner is None and not queries_off:
+            try:
+                runner = headless_runner(classpath, java, max_cells, timeout_ms, costs)
+            except mtheory.JavaSideError as e:
+                not_run = f"no Java side ({e})"
+        rep = build(run, None if queries_off else runner, not_run)
+    except InputError as e:
+        print(f"mebn-learning: error: {e}", file=sys.stderr)
+        return EXIT_INPUT
+    try:
+        folder = Path(run_dir)
+        (folder / "report.json").write_text(canonical_json(rep), encoding="utf-8")
+        (folder / "report.md").write_text(render(rep), encoding="utf-8")
+        peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+        cost = {
+            "seconds": time.perf_counter() - t0,
+            "query_runs": costs,
+            # ru_maxrss is bytes on macOS, kilobytes on Linux: the largest of the JVMs this process waited for
+            "peak_child_memory_mb": peak / 2**20 if sys.platform == "darwin" else peak / 2**10,
+        }
+        (folder / "cost.json").write_text(json.dumps(cost, indent=1) + "\n", encoding="utf-8")
+    except OSError as e:
+        print(f"mebn-learning: error: cannot write the report: {e}", file=sys.stderr)
+        return EXIT_WRITE
+    return EXIT_OK

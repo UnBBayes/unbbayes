@@ -19,11 +19,16 @@ on a confirmation seed is not its business.
 ## The command
 
 ```bash
-mebn-learning report RUN_DIR [--classpath CP] [--java JAVA] [--max-cells N] [--timeout-ms N]
+mebn-learning compare RUN_DIR [--classpath CP] [--java JAVA] [--max-cells N] [--timeout-ms N] [--no-queries]
 ```
 
 The command calls the Python function `mebn_learning.compare.report(run_dir, ...)`. It writes `report.json`,
-`report.md` and `cost.json` into `RUN_DIR`.
+`report.md` and `cost.json` into `RUN_DIR`. (`report` was already taken: it renders `report.md` from a theory.json.)
+
+- **The Java side** is found as `export` finds it: `--classpath`, else `$MEBN_LEARNING_CLASSPATH`, else the bridge jar
+  of `mebn-learning setup-java`.
+- **Without a Java side,** or with `--no-queries`, part (c) is left out, and `report.json` says why under
+  `queries_not_run`.
 
 **Exit codes:**
 
@@ -243,28 +248,46 @@ It is written from `report.json` alone, so it is as deterministic. The pictures 
 
 ### `cost.json`
 
-`cost.json` holds the report's own wall time per part and the peak memory of each JVM. It is not deterministic, and it
-is never read back into `report.json`.
+`cost.json` holds the report's own wall time, the wall time and exit code of each JVM, and the peak memory of the
+largest JVM. It is not deterministic, and it is never read back into `report.json`.
 
 ## The known-answer pairs the tests use
 
-1. **A theory against itself.** The original is a generated planted theory written as an MTheory (as
-   `tools/planted_theory.py` in the preview does). The learned side is the same theory, with `mapping.json` the
-   identity. Then:
-   - every arc is `in_both`, and the distance is 0;
-   - every `tv_mean` is 0 (to 1e-12);
-   - every query difference is 0 to the engine's float32 (1e-6).
-2. **One arc removed and one added.** The same pair, with one slot of the learned side deleted and one added, and its
-   table refitted on the sample. The test checks:
-   - exactly one `missing` and one `added`, and distance 2;
-   - effort saved = 1 − 2 / size;
-   - a non-zero `tv_mean` on the two children only;
-   - query differences only for questions whose answer depends on them.
-3. **A reversed arc:** one `reversed` row, counted as in the repair effort.
-4. **A query that fails on one model** (a `--max-cells` of 1): an error row, exit code 0, the other rows unchanged.
-5. **Determinism:** two runs on the same folder give byte-identical `report.json` and `report.md`.
+`tests/test_compare.py` builds the run folder as the pipeline does:
+- a generated data set on development seed 9200000;
+- the theory learned from it with `--aggregators VALUE,ANY` as the *original*, since the exporter writes those
+  exactly and does not export `MODE` yet, while a planted theory may use `MODE`;
+- the original's rows of every ground node, as float32, in `data/conditionals.jsonl`;
+- an identity `mapping.json`.
 
-The test data are generated on development seeds only.
+The learned side is the original or a copy with known edits:
+
+1. **A theory against itself:**
+   - every arc is `in_both`, the distance is 0 and effort saved is 1;
+   - every total variation and KL is below 1e-6, the float32 tolerance.
+2. **One arc removed and one added.** The removed parent is averaged out of its child's table. The added one has its
+   rows repeated, so it changes no distribution. The test checks:
+   - exactly one `missing` and one `added`, on the right children;
+   - distance 2, and effort saved = 1 − 2 / size;
+   - a non-zero total variation on the child that lost its parent, and on no other.
+3. **A reversed arc:** the parent made a child of its former child, through the path walked back. The test checks one
+   `reversed` row, no `missing` or `added`, and the distance `usefulness.repair_effort` gives.
+4. **States in another order:** the learned columns permuted and `mapping.json` saying so give a total variation of 0.
+5. **Queries, with a stand-in runner:**
+   - differences are taken state by state;
+   - a query that fails on one model is an error row, the exit code stays 0, and `report.md` names the error code.
+6. **Determinism:** two runs on the same folder give byte-identical `report.json` and `report.md`, and no time goes
+   into them.
+7. **Inputs:** a missing `mapping.json` is exit code 2, naming the file, and no report is written.
+8. **On the engine,** when `$MEBN_LEARNING_CLASSPATH` is set (the bridge-jar CI job sets it):
+   - the same exported model on both sides gives a difference below 1e-6, in two JVMs;
+   - a `--max-cells` of 1 makes `CELL_CAP_EXCEEDED` rows on both sides;
+   - a child with its parents dropped has, as its learned answer, its averaged table row (to 1e-6), and a non-zero
+     difference.
+
+   Each engine question holds the question's entity, entity 0 of every type and the entities their relations lead
+   to, every relation of those entities given as a finding. A whole world with every relation builds a clique of
+   about 3e9 cells, and with no entity of a type the engine fails the SSBN.
 
 ## Not in this report
 
