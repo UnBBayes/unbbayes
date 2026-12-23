@@ -30,6 +30,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2592">
 				Plug-in MEBN 1.23.0: an SSBN whose tables would not fit is refused before any table is built, with an error (SSBNTableTooLargeException; CELL_CAP_EXCEEDED in HeadlessMebn) that names the node, its ground parents, the budget and the heap. Before, 30 two-state ground parents overflowed a Java array (2^31 cells) and much smaller tables ran out of memory after minutes: in or.ubf with a 2 GB heap, 2,097,152 cells answer in 6.7 s and 4,194,304 run out of memory after 12 s. A node's table may have at most the heap over 2,048 bytes a cell (Runtime.maxMemory() / 2048, and at least 1,048,576 cells) and the estimated junction tree (the core's CompileCost, before the compile, for the plain junction tree only) at most 100,000,000; the system properties unbbayes.mebn.maxTableCells and unbbayes.mebn.maxJunctionTreeCells, or LaskeySSBNGenerator's setters, change them, 0 for none. UnBBayes Learning MEBN's query command lists such a query as built=false, as it does a query that runs out of memory. Its H9 queries and sizes pass turn the budgets off, so they measure every query as before, whatever the heap. The MEBN tutorial (EN and PT) and the library guide say so. (2592)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2705">
+				Plug-in MEBN 1.23.0: the SSBN table budget (2592) counts a node's context parents: an undecided context gives the nodes under it a multiplexor parent with one state per possible entity, which the check used to leave out, so it under-counted those tables. (2705)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="1843">
 				MCP server and action layer: nodes placed by default (add_node without x and y, create_network, bayes_update) are a belief card's width apart (300 px across, 200 px down) instead of 160, so their cards do not overlap once the network is compiled.
 			</action>

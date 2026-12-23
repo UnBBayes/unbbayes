@@ -1,5 +1,6 @@
 package unbbayes.prs.mebn.ssbn;
 
+import java.util.List;
 import java.util.ResourceBundle;
 
 import unbbayes.actions.CompileCost;
@@ -99,7 +100,9 @@ public final class SSBNTableBudget {
 
 	/**
 	 * Refuses the SSBN if a node's table, its states times the states of each of its ground parents, has more cells than
-	 * the budget. Runs on the simple nodes, after the structure (and pruning) step and before any table is allocated.
+	 * the budget. The ground parents include the node's context parents (#2705): an undecided context that names an entity
+	 * of a type ({@link SimpleSSBNNode#getContextParents()}) becomes a multiplexor parent with one state per possible
+	 * entity. Runs on the simple nodes, after the structure (and pruning) step and before any table is allocated.
 	 *
 	 * @param ssbn   the SSBN after the structure step
 	 * @param budget the budget; 0 or less for none
@@ -114,8 +117,14 @@ public final class SSBNTableBudget {
 			for (SimpleSSBNNode parent : node.getParents()) {
 				cells = saturatedProduct(cells, states(parent));
 			}
+			List<SimpleContextNodeFatherSSBNNode> contextParents = node.getContextParents();
+			if (contextParents != null) {
+				for (SimpleContextNodeFatherSSBNNode context : contextParents) {
+					cells = saturatedProduct(cells, states(context));
+				}
+			}
 			if (cells > budget) {
-				int parents = node.getParents().size();
+				int parents = node.getParents().size() + (contextParents == null ? 0 : contextParents.size());
 				String message = java.text.MessageFormat.format(RESOURCE.getString("TableOverBudget"), name(node),
 						String.valueOf(parents), cells == Long.MAX_VALUE ? "> " + Long.MAX_VALUE : String.valueOf(cells),
 						String.valueOf(budget), MAX_TABLE_CELLS_PROPERTY, heapMegabytes());
@@ -168,6 +177,12 @@ public final class SSBNTableBudget {
 	/** @return the number of states the node's table gives it: its resident node's states, entity states included */
 	private static long states(SimpleSSBNNode node) {
 		return Math.max(1, node.getResidentNode().getPossibleValueListIncludingEntityInstances().size());
+	}
+
+	/** A context parent's states: its possible entities, each once, as the multiplexor node gets them (#2705). */
+	private static long states(SimpleContextNodeFatherSSBNNode context) {
+		java.util.Collection<String> values = context.getPossibleValues();
+		return values == null ? 1 : Math.max(1, new java.util.HashSet<String>(values).size());
 	}
 
 	/** @return a times b, or {@link Long#MAX_VALUE} when that does not fit in a long (a and b are at least 1) */
