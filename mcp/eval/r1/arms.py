@@ -27,6 +27,7 @@ EVAL = os.path.dirname(HERE)
 sys.path.insert(0, EVAL)
 sys.path.insert(0, HERE)
 import run_eval  # noqa: E402  (the pilot's helpers: net_text, last_json, answer_vector, extract_code)
+import sandbox  # noqa: E402
 import t1_generate  # noqa: E402
 
 ANSWER_FORMAT = run_eval.ANSWER_FORMAT
@@ -174,8 +175,8 @@ class NoTools(Arm):
 
 
 class CodeArm(Arm):
-    """The model writes a program, the harness runs it in a scratch folder with a minimal
-    environment and a time limit (not a security sandbox: run the harness on a machine where that is acceptable); after an execution error or an unreadable
+    """The model writes a program, the harness runs it in a sandbox (sandbox.py: no network,
+    writes only in the working folder, no reads of the user's files) with a time limit; after an execution error or an unreadable
     output the model gets `repair_rounds` more tries with the error (the preregistration: one)."""
     needs_files = ()
     libraries = ""
@@ -187,12 +188,12 @@ class CodeArm(Arm):
     def prompt(self, item):
         raise NotImplementedError
 
-    def sandbox(self, item, workdir):
+    def prepare(self, item, workdir):
         """Writes the files the program may read; returns the python to run it with."""
         return sys.executable
 
     def execute(self, item, model, workdir, result):
-        python = self.sandbox(item, workdir)
+        python = self.prepare(item, workdir)
         prompt = self.prompt(item)
         messages = [{"role": "user", "content": prompt}]
         result.transcript.append({"role": "user", "text": prompt})
@@ -219,26 +220,21 @@ class CodeArm(Arm):
 
 
 def run_code(code, python, workdir, timeout=CODE_TIMEOUT):
-    """Runs a program in workdir with a minimal environment; returns (stdout, stderr, returncode)."""
+    """Runs a program in workdir inside the sandbox (sandbox.py); returns (stdout, stderr, returncode)."""
     path = os.path.join(workdir, "answer.py")
     with open(path, "w") as f:
         f.write(code)
-    env = {"PATH": "/usr/bin:/bin", "HOME": workdir}
-    try:
-        out = subprocess.run([python, "-I", path], capture_output=True, text=True, timeout=timeout, cwd=workdir, env=env)
-        return out.stdout, out.stderr, out.returncode
-    except subprocess.TimeoutExpired:
-        return "", "timed out after %d s" % timeout, -1
+    return sandbox.run([python, "-I", path], workdir, python, timeout)
 
 
 class PgmpyCode(CodeArm):
-    """The network and a Python with pgmpy, run in a scratch folder; pgmpy exact inference, driven by the model's code."""
+    """The network and a Python with pgmpy, run in the sandbox; pgmpy exact inference, driven by the model's code."""
     name = "pgmpy-code"
 
     def __init__(self, repair_rounds=1, python=None):
         super().__init__(repair_rounds, python or os.environ.get("R1_PGMPY_PYTHON") or sys.executable)
 
-    def sandbox(self, item, workdir):
+    def prepare(self, item, workdir):
         shutil.copy(item.bif, os.path.join(workdir, "network.bif"))
         return self.python
 
@@ -269,8 +265,8 @@ class StdlibCode(CodeArm):
 
 
 class ProbLog(Arm):
-    """The model writes a ProbLog program; the harness runs it, with a time limit and a minimal environment (one repair
-    round after an error)."""
+    """The model writes a ProbLog program; the harness runs it in the same sandbox, with a time limit (one repair round
+    after an error)."""
     name = "problog"
 
     def __init__(self, repair_rounds=1, python=None):
@@ -322,13 +318,8 @@ def run_problog(program, python, workdir, timeout=CODE_TIMEOUT):
     path = os.path.join(workdir, "model.pl")
     with open(path, "w") as f:
         f.write(program)
-    env = {"PATH": "/usr/bin:/bin", "HOME": workdir}
-    try:
-        out = subprocess.run([python, "-W", "ignore", "-m", "problog", path], capture_output=True, text=True,
-                             timeout=timeout, cwd=workdir, env=env)
-        return out.stdout, out.stderr if out.returncode else ""
-    except subprocess.TimeoutExpired:
-        return "", "timed out after %d s" % timeout
+    stdout, stderr, rc = sandbox.run([python, "-W", "ignore", "-m", "problog", path], workdir, python, timeout)
+    return stdout, stderr if rc else ""
 
 
 def parse_problog(output, item):

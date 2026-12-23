@@ -47,6 +47,20 @@ query(disease(no)).
 ```"""
 
 
+def setUpModule():
+    """The offline tests run harmless stub programs without the sandbox (test_sandbox.py tests the sandbox)."""
+    global _saved
+    _saved = os.environ.get("R1_SANDBOX")
+    os.environ["R1_SANDBOX"] = "off"
+
+
+def tearDownModule():
+    if _saved is None:
+        os.environ.pop("R1_SANDBOX", None)
+    else:
+        os.environ["R1_SANDBOX"] = _saved
+
+
 def python_with(module):
     """The python that has `module` (R1_PGMPY_PYTHON, else this one), or None."""
     import subprocess
@@ -166,6 +180,12 @@ class CodeArms(ArmTest):
         self.assertEqual(result.failure, "exec")
         self.assertEqual(len(model.requests), 2)
         self.assertFalse(arms.score(result, self.item)["correct"])
+
+    def test_the_no_repair_arm_asks_the_same_question_as_pgmpy_code(self):
+        """Research lead's ruling on #2624: the only difference is that the error is not sent back."""
+        self.assertEqual(arms.PgmpyCodeNoRepair().prompt(self.item), arms.PgmpyCode().prompt(self.item))
+        self.assertNotIn("repair", arms.PgmpyCode().prompt(self.item).lower())
+        self.assertEqual((arms.PgmpyCode().repair_rounds, arms.PgmpyCodeNoRepair().repair_rounds), (1, 0))
 
     def test_no_repair_arm_asks_once(self):
         model = arms.StubModel(["```python\nprint(1/0)\n```", STDLIB_PROGRAM])

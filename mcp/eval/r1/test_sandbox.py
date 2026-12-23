@@ -1,0 +1,146 @@
+"""Tests for the code sandbox (#2633). They run real programs through sandbox-exec, so they need macOS; they skip
+elsewhere. Run: (cd mcp/eval/r1 && python3 -m unittest -v test_sandbox)"""
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from unittest import mock
+
+import arms
+import sandbox
+
+HOME = os.path.realpath(os.path.expanduser("~"))
+
+
+def python_with(module):
+    python = os.environ.get("R1_PGMPY_PYTHON") or sys.executable
+    return python if subprocess.run([python, "-c", "import %s" % module], capture_output=True).returncode == 0 else None
+
+
+@unittest.skipUnless(sandbox.available(), "needs sandbox-exec (macOS)")
+class Sandbox(unittest.TestCase):
+
+    def setUp(self):
+        self.work = tempfile.mkdtemp(prefix="sbx-")
+        self.addCleanup(shutil.rmtree, self.work, True)
+        patcher = mock.patch.dict(os.environ, {"R1_SANDBOX": "required"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def run_py(self, code, sandboxed=True):
+        """Runs code with this python, inside the sandbox or (the control) outside it."""
+        if sandboxed:
+            return arms.run_code(code, sys.executable, self.work, timeout=60)
+        with mock.patch.dict(os.environ, {"R1_SANDBOX": "off"}):
+            return arms.run_code(code, sys.executable, self.work, timeout=60)
+
+    def test_a_normal_program_works(self):
+        out, err, rc = self.run_py("import json, math\nprint(json.dumps({'p': {'a': math.sqrt(0.25)}}))")
+        self.assertEqual(rc, 0, err)
+        self.assertIn('"a": 0.5', out)
+
+    def test_it_can_write_in_the_working_folder_and_read_it_back(self):
+        out, err, rc = self.run_py("open('note.txt', 'w').write('hi')\nprint(open('note.txt').read())")
+        self.assertEqual((rc, out.strip()), (0, "hi"), err)
+
+    def test_writing_to_the_home_folder_fails(self):
+        target = os.path.join(HOME, "r1-sandbox-write-test.txt")
+        code = "open(%r, 'w').write('x')\nprint('wrote')" % target
+        try:
+            out, err, rc = self.run_py(code)
+            self.assertNotEqual(rc, 0)
+            self.assertIn("PermissionError", err)
+            self.assertFalse(os.path.exists(target))
+            self.assertNotIn("wrote", out)
+        finally:
+            if os.path.exists(target):
+                os.remove(target)
+
+    def test_writing_outside_the_working_folder_fails_even_in_tmp(self):
+        target = os.path.join(tempfile.gettempdir(), "r1-sandbox-%d.txt" % os.getpid())
+        out, err, rc = self.run_py("open(%r, 'w').write('x')" % target)
+        self.assertNotEqual(rc, 0)
+        self.assertFalse(os.path.exists(target))
+
+    def test_reading_the_home_folder_and_ssh_fails_but_not_without_the_sandbox(self):
+        listing = "import os\nprint(len(os.listdir(%r)))" % HOME
+        _, _, control = self.run_py(listing, sandboxed=False)
+        self.assertEqual(control, 0)                           # the control: the same code works outside
+        out, err, rc = self.run_py(listing)
+        self.assertNotEqual(rc, 0)
+        self.assertIn("PermissionError", err)
+        out, err, rc = self.run_py("import os\nprint(os.listdir(%r))" % os.path.join(HOME, ".ssh"))
+        self.assertNotEqual(rc, 0)
+        self.assertIn("PermissionError", err)
+
+    def test_opening_a_socket_fails_but_not_without_the_sandbox(self):
+        server = socket.socket()
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+        port = server.getsockname()[1]
+        threading.Thread(target=lambda: server.accept(), daemon=True).start()
+        code = "import socket\ns = socket.create_connection(('127.0.0.1', %d), timeout=5)\nprint('connected')" % port
+        try:
+            out, err, rc = self.run_py(code, sandboxed=False)
+            self.assertEqual((rc, out.strip()), (0, "connected"), err)      # the control
+            out, err, rc = self.run_py(code)
+            self.assertNotEqual(rc, 0)
+            self.assertNotIn("connected", out)
+            self.assertRegex(err, "PermissionError|Operation not permitted")
+            out, err, rc = self.run_py("import socket\nsocket.socket().bind(('127.0.0.1', 0))")
+            self.assertNotEqual(rc, 0)
+        finally:
+            server.close()
+
+    def test_a_program_that_never_ends_is_stopped(self):
+        out, err, rc = arms.run_code("while True: pass", sys.executable, self.work, timeout=1)
+        self.assertEqual(rc, -1)
+        self.assertIn("timed out", err)
+
+    @unittest.skipUnless(python_with("pgmpy"), "needs pgmpy (R1_PGMPY_PYTHON)")
+    def test_a_normal_pgmpy_program_works_inside(self):
+        from test_arms import PGMPY_PROGRAM, SPEC
+        import t1_generate
+        python = python_with("pgmpy")
+        with open(os.path.join(self.work, "network.bif"), "w") as f:
+            f.write(t1_generate.bif_text(SPEC))
+        code = PGMPY_PROGRAM.split("```python\n")[1].split("```")[0]
+        out, err, rc = arms.run_code(code, python, self.work, timeout=120)
+        self.assertEqual(rc, 0, err)
+        self.assertIn('"yes": 0.102', out)
+
+    @unittest.skipUnless(python_with("problog"), "needs problog (R1_PGMPY_PYTHON)")
+    def test_a_problog_program_works_inside(self):
+        python = python_with("problog")
+        out, err = arms.run_problog("0.3::d.\n0.9::t :- d.\n0.1::t :- \\+d.\nevidence(t,true).\nquery(d).\n",
+                                    python, self.work)
+        self.assertIn("0.794", out)
+
+    def test_the_profile_names_the_working_folder_and_the_interpreter(self):
+        text = sandbox.profile(self.work, sys.executable)
+        self.assertIn(os.path.realpath(self.work), text)
+        self.assertIn("(deny network*)", text)
+        self.assertIn(os.path.realpath(sys.prefix), text)
+
+
+class Policy(unittest.TestCase):
+
+    def test_without_a_sandbox_the_harness_refuses_model_written_code(self):
+        with mock.patch.dict(os.environ, {"R1_SANDBOX": "required"}), mock.patch.object(sandbox, "available", lambda: False):
+            with self.assertRaises(sandbox.SandboxUnavailable):
+                sandbox.command(["python"], tempfile.gettempdir(), sys.executable)
+
+    def test_off_is_only_an_explicit_choice(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("R1_SANDBOX", None)
+            self.assertTrue(sandbox.enabled())
+        with mock.patch.dict(os.environ, {"R1_SANDBOX": "off"}):
+            self.assertFalse(sandbox.enabled())
+
+
+if __name__ == "__main__":
+    unittest.main()
