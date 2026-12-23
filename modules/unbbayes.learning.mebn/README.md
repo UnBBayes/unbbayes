@@ -4,6 +4,9 @@ Turns a `theory.json` learned by `python/mebn-learning` into an MTheory through 
 before the 0.2.0 line of `mebn-learning`; it is a reactor module with `maven.deploy.skip`.
 
 
+The package `unbbayes.learning.mebn.gui` is a JPF plug-in, a **preview** (#2582; the Uber TL's ruling A on #2582): see
+[The GUI path](#the-gui-path-tools--learn-mtheory-from-data) below.
+
 The package `unbbayes.learning.mebn.sample` goes the other way: it samples relational tables from a hand-built MTheory and a population (#1911). See [python/mebn-learning/docs/sampling.md](../../python/mebn-learning/docs/sampling.md).
 
 ## What is written
@@ -81,3 +84,43 @@ MFrag afterwards (in the editor, or by code) stays at (0, 0) until it is moved, 
 world's largest MFrag. They are painted with `printAll` by that test when it runs with `-DargLine=-Dmebn.screenshots=<dir>`, never a screen
 capture. The editor draws every node as a card of fixed width, so a long name or formula is cut off with "..." (for example `( oT1 = f...`
 for a context node, `A11(o...` for a resident node); the MTheory tree beside the graph gives the full names.
+
+## The GUI path: Tools > Learn MTheory from data...
+
+A **preview** plug-in (#2582): `plugins/unbbayes.learning.mebn/plugin.xml` adds Tools > "Learn MTheory from data... (preview)"
+(PT: "Aprender MTheory a partir de dados... (prévia)"). Its zip ships only as an asset of the mebn-learning GitHub release,
+never on Maven Central. It needs core 4.50.0 or later and the MEBN plug-in 1.22.0 or later.
+
+- The dialog (`LearnMTheoryDialog`) asks for the original MTheory (the active MEBN window's `.ubf` by default), the
+  population file (`<name>.population.json` next to the MTheory by default; see
+  [sampling.md](../../python/mebn-learning/docs/sampling.md)), the seed, the run folder and the `mebn-learning` program. The
+  run folder must not exist or must be empty, since a run never overwrites another. The default is
+  `<name>-learned-seed<seed>` next to the MTheory, with `-2`, `-3` and so on added when that folder already holds a run.
+- `ProgramLocator` finds the program: the dialog's setting (Java preferences) first, then `PATH`. If neither has it, a dialog
+  says how to install it (`uv tool install` or `pipx install` from `python/mebn-learning`) and links the tutorial.
+- `PipelineRun` and `PipelineProcess` run `mebn-learning e2e --mtheory M.ubf --population P.json --seed S --out DIR` (E1, #2580) as a
+  child process. The command is an argument list, never a shell string. Its output streams into the dialog, and Cancel ends
+  the program and every process it started (ProcessHandle on Java 9 or later).
+- When the run ends with exit 0, `ResultsView` opens `DIR/original.ubf` and `DIR/learned/learned.ubf` side by side in the MEBN
+  editor, where they can be queried as usual, and `DIR/report.md` (E2, #2581) below them. `MarkdownHtml` turns the report into
+  HTML. A run that ends without one of those files says which file is missing. E1's exit codes 2 (bad input or no Java side),
+  3 (the run folder can't be written) and 4 (a step failed) each get their own message, and the streamed output names the step
+  and its log.
+
+Build the zip:
+
+```sh
+mvn -f modules/pom.xml -pl unbbayes.learning.mebn -am -DskipTests install
+mvn -f modules/unbbayes.learning.mebn/pom.xml org.apache.maven.plugins:maven-assembly-plugin:single
+```
+
+Install it by unzipping `target/unbbayes.learning.mebn-<version>-dist.zip` into UnBBayes' `plugins` folder, then
+Plugins > Reload Plugins.
+
+`LearnMTheoryTest` tests the logic headless, with a fake `mebn-learning` (`FakeMebnLearning`, started in a child JVM): the form,
+the program lookup, the report's HTML, a run that is done, failed or missing a file, a program that can't start, and Cancel
+ending the process tree. No window is opened. The pictures of each step come from
+`tools/docs-screenshots/LearnMTheoryTutorial.java` (in-process, printAll), with the plug-ins in `UNBBAYES_HOME`:
+`docs/assets/tutorials/mebn-learning-gui/{light,dark}/` (EN) and `mebn-learning-gui-pt/` (PT), made on a released UnBBayes
+4.50.0 with the MEBN plug-in 1.22.0 and a real `mebn-learning e2e` run on Vehicle Identification, seed 1.
+

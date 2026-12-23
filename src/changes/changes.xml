@@ -12,6 +12,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2694">
 				The progress dialog of loading and saving data (more than 1,000 rows) closed only at the next tick of its half-second timer, so every such load or save took at least half a second; it now closes as soon as the work ends. Plug-ins Learning 1.17.0, Monte Carlo Simulation 1.2.1 and PRM (RU) 0.3.1 are faster too: structure learning counts rows with plain arithmetic, empirical-distribution sampling computes its bin bounds once and buffers its files, and PRM (RU) reads the database schema once per connection.
 			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2693">
+				Core: compiling a large network into a junction tree is faster, with the same junction tree. Matching each node to its smallest clique and separator (associateCliques), and dropping the cliques contained in another (cliques), compared every node or clique with every other; they now look only at the cliques and separators that hold the node, from an index, in the same order and with the same tests. The dynamic compilation of a network of 2,000 nodes in the MarkovEngine tests takes under a quarter of the time it did (86 s to 19 s on a Mac), and the whole MarkovEngineTest class 58 s instead of 152 s. A test runs the old and the new code on the bundled networks, influence diagrams and random networks and finds the same cliques, associations and links.
+			</action>
 			<action dev="Rommel Carvalho" type="update" issue="2670">
 				Plug-in MEBN 1.23.0: building the tables of an SSBN is faster, with the same numbers. The compiler checked, for every combination of states of the parents in an if-clause, whether the same ordinary variable took the same entity everywhere (TempTableHeaderCell.isSameOVsameEntity), rebuilding the set of the clause's variable names and comparing every argument again each time. It now reads the verdict on a state, or on a pair of states, from a memo kept for the one table column being evaluated and dropped after it (nothing is cached across queries or findings; no memo for a pair of leaves with more than 4 Mi pairs of states), and builds the set of names once per clause. The 56 golden examples give the same posteriors and the CPU time of that test class falls by about 17%. (2670)
 			</action>
@@ -20,6 +23,12 @@
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2587">
 				Core API, unbbayes.prs.bn: PosteriorBounds.compute gives a lower and an upper posterior for every state of a node from ranges on rows of the tables (RowRanges), instead of one number. The result (BoundsResult) is exact up to 4096 combinations of row vertices and otherwise a labelled outer bound; a request that cannot be answered (an empty range set, decision or utility nodes, evidence of probability zero, a table too large) is refused with a BoundsRefusedException naming the cause. The network is not changed and findings already on its nodes are ignored. Design: docs/design/interval-answers.md. (2587)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2692">
+				Core, unbbayes.prs.bn: SingleEntityNetwork.isConnected(), which the junction tree algorithm calls after every propagation, keeps the visited nodes in a set instead of a list, so the check is linear instead of quadratic in the number of nodes. An EM fit of the 729 tables of a network from 300 rows with missing values (60,000 propagations) takes 77 s instead of 103 s; the results are the same. (2692)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2719">
+				Plug-in Learning 1.17.0: learning with missing values (Tools &gt; Learning, and parameter learning from text mode and the sbn command line) learned wrong tables when the network has a node that is not in the data and has two or more parents, such as a deterministic OR. EM's copy of the network lists the parents in another order than the node's table, and then started that node from a uniform table: it was a fair coin during EM, its children were learned against it, and EM never converged. LearningToolkit now matches the tables by variable name. Results learned this way since Learning 1.14.10 change: the children of such a node get the counts its known parents imply, and EM stops when it converges. The actions layer (learn_network, fit_cpts) was not affected. (2719)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2545">
 				Plug-ins Learning 1.17.0 and Incremental Learning 1.3.1: the README.txt in each zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page.
@@ -38,6 +47,9 @@
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2705">
 				Plug-in MEBN 1.23.0: the SSBN table budget (2592) counts a node's context parents: an undecided context gives the nodes under it a multiplexor parent with one state per possible entity, which the check used to leave out, so it under-counted those tables. (2705)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2517">
+				Plug-in MEBN 1.23.0: a situation file that gives a categorical node a value no longer makes PowerLoom fail with a NullPointerException (Proposition.eradicateHoldsProposition) on the first query. PowerLoomKB defines a node's states as a concept with one assertion per state instead of (member-of ?z (setof ...)), which PowerLoom could not apply to such a value. A value that is not one of the node's states is skipped with a line that names the node and the value. StarTrek_Laxmi with KB_Laxmi.plm answers; its golden file is regenerated and no other golden file changes. (2517)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="1843">
 				MCP server and action layer: nodes placed by default (add_node without x and y, create_network, bayes_update) are a belief card's width apart (300 px across, 200 px down) instead of 160, so their cards do not overlap once the network is compiled.

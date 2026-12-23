@@ -638,22 +638,63 @@ public abstract class LearningToolkit{
 	}
 
 	/**
-	 * Sets the table EM starts from: the node's current table when it is for the same parents in
-	 * the same order, else uniform.
+	 * Sets the table EM starts from: the node's current table when it is over the same variables
+	 * (by name and number of states), in whatever order, else uniform.
+	 * <p>
+	 * The copy lists a node's parents in {@link Node#getParents()} order, which is often not the
+	 * order of the node's own table (a network read from a .net file holds them reversed). The
+	 * cells are therefore matched by variable name. Before #2719 a different order gave a uniform
+	 * table, so a node without data (a hidden or deterministic node) was a fair coin during EM: its
+	 * children were learned against it, EM never converged, and their tables came out wrong.
 	 */
-	private static void startTable(Node node, ProbabilisticNode copy) {
+	static void startTable(Node node, ProbabilisticNode copy) {
 		PotentialTable table = copy.getProbabilityFunction();
 		PotentialTable current = node instanceof ProbabilisticNode
 				? ((ProbabilisticNode) node).getProbabilityFunction()
 				: null;
-		boolean same = current != null && current.getVariablesSize() == table.getVariablesSize()
-				&& current.tableSize() == table.tableSize();
-		for (int v = 0; same && v < table.getVariablesSize(); v++) {
-			same = current.getVariableAt(v).getName().equals(table.getVariableAt(v).getName());
+		int[] where = current == null ? null : positionsByName(current, table);
+		if (where == null) {
+			for (int cell = 0; cell < table.tableSize(); cell++) {
+				table.setValue(cell, 1f / copy.getStatesSize());
+			}
+			return;
 		}
+		int[] coord = new int[where.length];
 		for (int cell = 0; cell < table.tableSize(); cell++) {
-			table.setValue(cell, same ? current.getValue(cell) : 1f / copy.getStatesSize());
+			int[] copyCoord = table.getMultidimensionalCoord(cell);
+			for (int v = 0; v < where.length; v++) {
+				coord[where[v]] = copyCoord[v];
+			}
+			table.setValue(cell, current.getValue(current.getLinearCoord(coord)));
 		}
+	}
+
+	/**
+	 * For each variable of {@code table}, the index of the variable of {@code current} with the same
+	 * name and number of states; null if the two tables are not over the same variables.
+	 */
+	private static int[] positionsByName(PotentialTable current, PotentialTable table) {
+		int size = table.getVariablesSize();
+		if (current.getVariablesSize() != size || current.tableSize() != table.tableSize()) {
+			return null;
+		}
+		int[] where = new int[size];
+		boolean[] taken = new boolean[size];
+		for (int v = 0; v < size; v++) {
+			where[v] = -1;
+			for (int w = 0; w < size; w++) {
+				if (!taken[w] && current.getVariableAt(w).getName().equals(table.getVariableAt(v).getName())
+						&& current.getVariableAt(w).getStatesSize() == table.getVariableAt(v).getStatesSize()) {
+					where[v] = w;
+					taken[w] = true;
+					break;
+				}
+			}
+			if (where[v] < 0) {
+				return null;
+			}
+		}
+		return where;
 	}
 
 	/**
