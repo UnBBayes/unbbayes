@@ -18,7 +18,6 @@ import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
-import unbbayes.prs.mebn.ssbn.exception.UnknownContextNodeException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 
@@ -287,7 +286,8 @@ public final class RoundTrip {
 		} catch (RuntimeException e) {
 			// a relation finding that is missing is an unknown context for UnBBayes' evaluator (open world, #2118); for the key of a hub count
 			// the evaluator stops with an UnknownContextNodeException (MEBN 1.23.0, #2480; a NullPointerException before, #2273): say which
-			// relation finding is missing instead
+			// relation finding is missing instead. The class is matched by name: the Python bridge compiles this module against the released
+			// MEBN plug-in (build_bridge.py's MEBN_PLUGIN_VERSION), which has no UnknownContextNodeException and still throws the NullPointerException
 			List<String> missing = new ArrayList<String>();
 			for (String w : warnings) {
 				if (w.startsWith("the relation ")) {
@@ -296,7 +296,7 @@ public final class RoundTrip {
 			}
 			boolean unknown = false;
 			for (Throwable t = e; t != null && !unknown; t = t.getCause()) {
-				unknown = t instanceof UnknownContextNodeException;
+				unknown = t instanceof NullPointerException || "unbbayes.prs.mebn.ssbn.exception.UnknownContextNodeException".equals(t.getClass().getName());
 			}
 			if (unknown && !missing.isEmpty()) {
 				throw new IllegalStateException("The query " + resident + java.util.Arrays.toString(arguments) + " cannot be answered: the relation finding"
