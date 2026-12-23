@@ -15,7 +15,7 @@ import unbbayes.gui.Theme;
  * Pictures of Core 5.0's windows for docs/design/core-5.md (#1768). Never shipped. Real Swing components on
  * {@link DesignKit}, painted off screen. The networks are the ones in examples/bn; the probabilities are what UnBBayes
  * 4.50.0 gives for asia.net, with no evidence and with X, D and A observed as yes, and for oil-wildcatter.net with no
- * evidence. The 80% and 20% of the uncertain evidence are made up.
+ * evidence; {@link CoreLargeMockups} computes its own. The 80% and 20% of the uncertain evidence are made up.
  * Arguments: output folder, folder of the example networks, optional filter.
  */
 public final class CoreMockups {
@@ -41,6 +41,13 @@ public final class CoreMockups {
 			s.put("06-states", () -> app(1, document(0, null, nodesSide("X"), modelCanvas("X", null), statesInspector()), t("8 nodes · 8 arcs", "8 nós · 8 arcos"), "100%"));
 			s.put("07-uncertain", () -> app(1, document(1, null, beliefSide("L"), new Beliefs("L"), uncertainInspector()), t("Junction tree · updated in 0.02 s", "Árvore de junção · atualizado em 0,02 s"), "100%"));
 			s.put("08-options", CoreMockups::options);
+			s.put("09-large-model", CoreLargeMockups::model);
+			s.put("10-large-beliefs", CoreLargeMockups::farBeliefs);
+			s.put("11-many-states", CoreLargeMockups::nearBeliefs);
+			s.put("12-wide-table", CoreLargeMockups::docked);
+			s.put("13-large-table", CoreLargeMockups::large);
+			s.put("14-beliefs-menus", CoreLargeMockups::menus);
+			s.put("15-model-menus", CoreLargeMockups::fileMenu);
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
 					DesignKit.paint(v.get(), W, H, new File(a[0], k + ".png"));
@@ -80,6 +87,10 @@ public final class CoreMockups {
 
 	/** Menu bar, one tool bar with words, the open documents as tabs, the document and the status line. */
 	static JComponent app(int tab, JComponent content, String status, String zoom) {
+		return app(tab, content, status, zoom, t("Start", "Início"), "asia.net", "oil-wildcatter.net");
+	}
+
+	static JComponent app(int tab, JComponent content, String status, String zoom, String... open) {
 		JMenuBar bar = new JMenuBar();
 		for (String s : new String[] { t("File", "Arquivo"), t("Edit", "Editar"), t("View", "Exibir"), t("Window", "Janela"), "Plugins", t("Help", "Ajuda") }) {
 			bar.add(new JMenu(s));
@@ -89,7 +100,7 @@ public final class CoreMockups {
 		JPanel head = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 		head.add(DesignKit.edge(bar, 0, 0, 1, 0), BorderLayout.NORTH);
 		head.add(DesignKit.pad(tools, 4, 6, 4, 6));
-		head.add(docTabs(tab, t("Start", "Início"), "asia.net", "oil-wildcatter.net"), BorderLayout.SOUTH);
+		head.add(docTabs(tab, open), BorderLayout.SOUTH);
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
 		x.add(head, BorderLayout.NORTH);
 		x.add(content);
