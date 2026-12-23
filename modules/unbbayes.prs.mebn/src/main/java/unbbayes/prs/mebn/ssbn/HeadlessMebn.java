@@ -499,10 +499,10 @@ public final class HeadlessMebn {
 		 */
 		IMPOSSIBLE_EVIDENCE,
 		/**
-		 * the junction tree's floats gave no posterior for a question (its marginals sum to zero or are not numbers), and the
-		 * double-precision check that would answer it, or show the evidence impossible, could not run (soft evidence, a clique too
-		 * large for one array, out of memory). The evidence is too improbable for floats, or impossible: which one is not known
-		 * (#2792). When the check runs, the question is answered from it instead, or fails with {@link #IMPOSSIBLE_EVIDENCE}.
+		 * the findings are too improbable for the junction tree's floats to answer a question safely (their probability is below
+		 * 1e-30, even if the marginals look normal, or the marginals sum to zero or are not numbers), and the double-precision check
+		 * that would answer it, or show the evidence impossible, could not run (soft evidence, a clique too large for one array, out
+		 * of memory). The evidence is too improbable, or impossible: which one is not known (#2792, #2926). When the check runs, the question is answered from it instead, or fails with {@link #IMPOSSIBLE_EVIDENCE}.
 		 */
 		EVIDENCE_UNDERFLOW
 	}
@@ -982,15 +982,31 @@ public final class HeadlessMebn {
 	static java.util.function.BiFunction<ProbabilisticNetwork, ProbabilisticNode, double[]> exactPass = DoublePosterior::marginal;
 
 	/**
-	 * A question whose float marginals sum to zero, or are not numbers (#2731, #2792): the junction tree propagated evidence whose
-	 * probability is zero, or too small for its floats, and normalising zeros gives zeros. The double-precision pass, which rescales
-	 * its messages, tells the two apart:
+	 * The smallest probability of the findings at which the junction tree's floats are trusted (#2926). A state's share of any clique, at
+	 * any step of the propagation, is at least its posterior times this probability: with 1e-30, a state with a posterior of 1e-7 or more
+	 * stays above 1e-37, inside the range of floats (1.2e-38). Below it a state can drop to zero on the way and never come back, and
+	 * the others still add up to 1, so the marginals themselves cannot show it.
+	 */
+	static final double SAFE_EVIDENCE_WEIGHT = 1e-30;
+
+	/**
+	 * @return the probability of the findings as the junction tree's propagation measured it: 1 with no findings, 0 when it is below
+	 *         the range of floats
+	 */
+	private static double evidenceWeight(ProbabilisticNetwork net) {
+		return net.getJunctionTree() == null ? 1 : net.getJunctionTree().getN();
+	}
+
+	/**
+	 * A question that the junction tree's floats cannot be trusted with: its marginals sum to zero or are not numbers (#2731, #2792), or
+	 * they look normal but the findings are less probable than {@link #SAFE_EVIDENCE_WEIGHT} (#2926). The double-precision pass
+	 * decides:
 	 * <ul>
 	 * <li>it finds a posterior: the evidence is only very improbable, and the question is answered from that pass (#2792);</li>
 	 * <li>the evidence has probability exactly zero: the call fails with {@link ErrorCode#IMPOSSIBLE_EVIDENCE}, naming the question
 	 * and the findings of its SSBN;</li>
-	 * <li>the pass cannot run: the call fails with {@link ErrorCode#EVIDENCE_UNDERFLOW}. A marginal that sums to zero is never
-	 * returned.</li>
+	 * <li>the pass cannot run: the call fails with {@link ErrorCode#EVIDENCE_UNDERFLOW}. The floats' marginals are never returned
+	 * then, even if they add up to 1.</li>
 	 * </ul>
 	 *
 	 * @return the marginals to answer with
@@ -1042,9 +1058,9 @@ public final class HeadlessMebn {
 	}
 
 	private static HeadlessMebnException underflow(String question, String why, Throwable cause) {
-		return new HeadlessMebnException(ErrorCode.EVIDENCE_UNDERFLOW, "The junction tree gave no posterior for " + question
-				+ ": the probability of the findings is too small for its floats, or zero. The double-precision check that would tell "
-				+ "which could not run: " + why, cause);
+		return new HeadlessMebnException(ErrorCode.EVIDENCE_UNDERFLOW, "The findings are too improbable to compute " + question
+				+ " safely: their probability is too small for the junction tree's floats, or zero. The double-precision check that would "
+				+ "tell which could not run: " + why, cause);
 	}
 
 	/** The early cell cap of {@link #newGenerator(boolean, long)}: thrown inside the engine, read back as {@link ErrorCode#CELL_CAP_EXCEEDED}. */
@@ -1125,7 +1141,7 @@ public final class HeadlessMebn {
 				sum += marginals[i];
 			}
 			String precision = PRECISION;
-			if (!(sum > 0)) {
+			if (!(sum > 0) || !(evidenceWeight(net) >= SAFE_EVIDENCE_WEIGHT)) {
 				marginals = answerOrRefuse(ssbn, net, node, q);
 				precision = PRECISION_DOUBLE;
 			}
