@@ -149,6 +149,9 @@ class MainPushTest(unittest.TestCase):
         self.assertIn("MERGE_QUEUE: ${{ vars.MERGE_QUEUE }}", build)
         self.assertIn("build: ${{ steps.queue.outputs.build }}", build)
         compat = build[build.index("\n  compat:\n"):build.index("\n  headless:\n")]
-        self.assertIn("if: github.event_name == 'push' && github.ref == 'refs/heads/main'", compat)   # never on `schedule`
+        # never on `schedule`: compat runs only on a push (main; release branches and tags since #2612)
+        self.assertIn("if: >-\n      github.event_name == 'push' &&\n", compat)
         step = compat[compat.index("- name: Does this push to main need a Build at all"):]
+        # and the merge-queue skip only on main: a release push never takes `build: skip`
+        self.assertIn("if: github.ref == 'refs/heads/main'", step[:step.index("run: |")])
         self.assertIn("continue-on-error: true", step)                       # a failing step leaves the output empty: run
