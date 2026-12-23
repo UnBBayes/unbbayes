@@ -100,6 +100,8 @@ check_bundle() {
 
 # 3. and 4. Each plug-in, in the list's order.
 skipped=0
+core_ok=
+core_missing=
 for m in "${modules[@]}"; do
   pom="$m/pom.xml"
   artifact=$(artifact_id "$pom")
@@ -112,7 +114,18 @@ for m in "${modules[@]}"; do
   # skipped with a ::warning::, as dry-run-learning.sh does for Learning (#2647); on a plugins-v* tag, the only
   # run that publishes plug-ins, it is a hard error. The check is the download, not a version list, so the skip
   # ends by itself once the core is on Central.
-  if ! mvn -B -q -ntp dependency:copy -Dartifact="org.unbbayes:unbbayes:$core" -DoutputDirectory="$work/core-$core" >"$work/core.log" 2>&1; then
+  # Each core version is looked up once (most plug-ins share one core): a Maven start per plug-in cost the job
+  # about 30 s (#2062). The answer is kept in core_ok / core_missing, space-separated versions.
+  if [[ " $core_missing " == *" $core "* ]]; then
+    resolved=no
+  elif [[ " $core_ok " == *" $core "* ]]; then
+    resolved=yes
+  elif mvn -B -q -ntp dependency:copy -Dartifact="org.unbbayes:unbbayes:$core" -DoutputDirectory="$work/core-$core" >"$work/core.log" 2>&1; then
+    resolved=yes; core_ok="$core_ok $core"
+  else
+    resolved=no; core_missing="$core_missing $core"
+  fi
+  if [ "$resolved" = no ]; then
     if "$here/plugins-tag.sh"; then
       echo "::error::$artifact pins core org.unbbayes:unbbayes:$core, which cannot be resolved: a plug-ins release must fail hard"
       cat "$work/core.log"; exit 1
