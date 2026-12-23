@@ -72,6 +72,7 @@ def test_every_question_is_answered_by_both_models(run_dir):
     for qid, row in rows.items():
         assert "error" not in row["original"], (qid, row["original"])
         assert "error" not in row["learned"], (qid, row["learned"])
+        assert "tv" in row and "state_mismatch" not in row, (qid, row)  # every question is compared, state by state
 
 
 def test_the_learned_model_answers_a_root_question_with_its_learned_table(run_dir):
