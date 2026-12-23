@@ -94,7 +94,7 @@ issue #525). Phase 1, the service, is tracked in #715.
     | | made before accounts (`legacy`) | made by a signed-in person (`private`) |
     |---|---|---|
     | open, query, export, edit | anyone with its id | its owner |
-    | rename, delete, restore | whoever sends its `X-Owner-Token` | its owner, with no token |
+    | rename, replace the whole network, delete, restore | whoever sends its `X-Owner-Token` | its owner, with no token |
 
     Anyone else gets `404 unknown_network`, exactly as for an id that does not exist; a WebSocket is closed with 4401
     (not signed in) or 4403 (signed in). Creating and importing answer `401 login_required` to a caller who is not signed

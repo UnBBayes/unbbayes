@@ -1,6 +1,7 @@
 package unbbayes.web.access;
 
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.json.JSONArray;
@@ -182,9 +183,15 @@ public class Authorizer {
 		};
 	}
 
-	/** What an action needs: {@link Need#MANAGE} to rename, alone or inside a batch, else {@link Need#EDIT}. */
+	/** The actions that name the network. The last two also replace all of it, so they are a rename and a delete in one. */
+	private static final Set<String> MANAGING = Set.of(OpLog.RENAME, "new_network", "create_network");
+
+	/**
+	 * What an action needs: {@link Need#MANAGE} to rename or replace the network, alone or inside a batch, else
+	 * {@link Need#EDIT}.
+	 */
 	public static Need needOf(String action, JSONObject args) {
-		if (OpLog.RENAME.equals(action)) {
+		if (action != null && MANAGING.contains(action)) {
 			return Need.MANAGE;
 		}
 		JSONArray calls = "batch".equals(action) && args != null ? args.optJSONArray("actions") : null;

@@ -4,9 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -176,10 +178,14 @@ class AuthorizerTest {
 	}
 
 	@Test
-	void aRenameIsManagingEvenInsideABatch() {
+	void renamingOrReplacingIsManagingEvenInsideABatch() {
 		assertEquals(Need.EDIT, Authorizer.needOf("add_node", new JSONObject()));
 		assertEquals(Need.EDIT, Authorizer.needOf(null, null));
-		assertEquals(Need.MANAGE, Authorizer.needOf("rename_network", null));
+		for (String action : List.of("rename_network", "new_network", "create_network")) {
+			assertEquals(Need.MANAGE, Authorizer.needOf(action, null), action);
+			JSONObject batch = new JSONObject().put("actions", new JSONArray().put(new JSONObject().put("action", action)));
+			assertEquals(Need.MANAGE, Authorizer.needOf("batch", batch), action + " in a batch");
+		}
 		assertEquals(Need.EDIT, Authorizer.needOf("batch", new JSONObject("{'actions':[{'action':'add_node'}, 7]}")));
 		assertEquals(Need.MANAGE,
 				Authorizer.needOf("batch", new JSONObject("{'actions':[{'action':'add_node'},{'action':'rename_network'}]}")));

@@ -343,12 +343,18 @@ class NetworkAccessTest {
 	}
 
 	@Test
-	void renamingALegacyNetworkOverASocketIsRefusedAndTheSocketStaysOpen() throws Exception {
+	void renamingOrReplacingALegacyNetworkOverASocketIsRefusedAndTheSocketStaysOpen() throws Exception {
 		String id = legacy();
 		Socket socket = new Browser().open(id);
 		socket.next("ready");
-		socket.op("rename_network", "{\"name\":\"Taken\"}");
-		assertEquals("not_owner", socket.next("rejected").getJSONObject("error").getString("code"));
+		// new_network and create_network name the network too, and empty it first
+		String created = "{\"name\":\"Taken\",\"nodes\":[{\"name\":\"A\",\"states\":[\"x\",\"y\"],\"probabilities\":[0.5,0.5]}]}";
+		for (String[] op : new String[][] { { "rename_network", "{\"name\":\"Taken\"}" },
+				{ "new_network", "{\"name\":\"Taken\"}" }, { "create_network", created },
+				{ "batch", "{\"actions\":[{\"action\":\"new_network\",\"args\":{\"name\":\"Taken\"}}]}" } }) {
+			socket.op(op[0], op[1]);
+			assertEquals("not_owner", socket.next("rejected").getJSONObject("error").getString("code"), op[0]);
+		}
 		socket.op("add_node", "{\"name\":\"A\",\"states\":[\"x\",\"y\"]}");
 		socket.next("accepted");
 		assertEquals("anonymous", last(id).author());
