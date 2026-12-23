@@ -34,6 +34,10 @@
 # core feature (influence diagrams, #413) says plugin=core: the program then runs on the plain download,
 # without any ZIP.
 # Prints OK, FAIL (with a diff) or SKIP per program; exits 1 if any program fails.
+# The programs are compiled in one JVM (CompileAll.java) and those that need no Java options, display or exit are run
+# in one JVM too (RunAll.java, #2688): both start in source-file mode, so they need a JDK 11+. On an older Java, or to
+# run every program in its own JVM as before, set API_TUTORIAL_ONE_BY_ONE=1; API_TUTORIAL_SHARED_JVM=0 only turns the
+# shared run off.
 set -eo pipefail
 # The core jar of an UnBBayes folder: unbbayes.jar in a release download (unbbayes-<version>.zip),
 # unbbayes-<version>.jar in a build (#2332). With neither, it says so and fails (#2339); callers write
@@ -119,7 +123,16 @@ run_program() {
 			done; fi
 	done; done | awk '!seen[$0]++' | tr '\n' ':')"
 	fi
-	if [ "$mode" = prepare ]; then printf '%s\n' "$cp" > "$dir/cp.txt"; return; fi
+	if [ "$mode" = prepare ]; then
+		printf '%s\n' "$cp" > "$dir/cp.txt"
+		# runs in the shared JVM (RunAll.java) unless it needs Java options, a display, the download's folder, is
+		# skipped, calls System.exit (which would end the shared JVM) or writes to FileDescriptor.out (which
+		# is not the System.out the harness captures)
+		if [ -z "$jvm$display$rundir$skip" ] && ! grep -qE 'System\.exit|FileDescriptor' "$dir/src/$main.java"; then
+			printf '%s\t%s\t%s\n' "$dir" "$main" "$args" >> "$WORK/shared.txt"
+		fi
+		return
+	fi
 	tc0="${EPOCHREALTIME:-$SECONDS}"
 	if [ "$mode" = finish ]; then
 		if [ ! -f "$dir/classes/$main.class" ]; then
@@ -154,8 +167,14 @@ run_program() {
 	else
 		rundir="$ROOT"
 	fi
+	if [ -f "$dir/shared.rc" ]; then
+		# it ran in the shared JVM: its output is in actual.txt, its errors in java.err
+		if [ "$(cat "$dir/shared.rc")" != 0 ]; then
+			echo "FAIL $page ($main): the program failed"; tail -20 "$dir/java.err" | sed 's/^/   /'
+			failed=$((failed + 1)); return
+		fi
 	# shellcheck disable=SC2086 # args, jvm and wrap are space-separated words without spaces
-	if ! (cd "$rundir" && $wrap java $jvm -Djava.awt.headless=$headless -Dlog4j.configuration=file:/dev/null \
+	elif ! (cd "$rundir" && $wrap java $jvm -Djava.awt.headless=$headless -Dlog4j.configuration=file:/dev/null \
 		-cp "$dir/classes:$cp" "$main" $args > "$dir/actual.txt" 2> "$dir/java.err"); then
 		echo "FAIL $page ($main): the program failed"; tail -20 "$dir/java.err" | sed 's/^/   /'
 		failed=$((failed + 1)); return
@@ -199,7 +218,7 @@ FILTER="${1:-}"
 if [ -n "${API_TUTORIAL_ONE_BY_ONE:-}" ]; then
 	pass both
 else
-	: > "$WORK/manifest.txt"
+	: > "$WORK/manifest.txt"; : > "$WORK/shared.txt"
 	pass prepare
 	# only the programs that were prepared
 	: > "$WORK/prepared.txt"
@@ -207,6 +226,14 @@ else
 	tj0="${EPOCHREALTIME:-$SECONDS}"
 	if [ -s "$WORK/prepared.txt" ]; then java "$ROOT/tools/plugin-check/CompileAll.java" "$WORK/prepared.txt"; fi
 	echo "== Compiled $(wc -l < "$WORK/prepared.txt" | tr -d ' ') programs in one JVM, $(awk -v a="$tj0" -v b="${EPOCHREALTIME:-$SECONDS}" 'BEGIN { printf "%.0f", b - a }') s"
+	if [ "${API_TUTORIAL_SHARED_JVM:-1}" != 0 ] && [ -s "$WORK/shared.txt" ]; then
+		# only the programs that compiled
+		: > "$WORK/shared-ok.txt"
+		while IFS=$'\t' read -r d m a; do [ -f "$d/classes/$m.class" ] && printf '%s\t%s\t%s\n' "$d" "$m" "$a" >> "$WORK/shared-ok.txt"; done < "$WORK/shared.txt" || true
+		ts0="${EPOCHREALTIME:-$SECONDS}"
+		(cd "$ROOT" && java -Djava.awt.headless=true -Dlog4j.configuration=file:/dev/null "$ROOT/tools/plugin-check/RunAll.java" "$WORK/shared-ok.txt") || true
+		echo "== Ran $(wc -l < "$WORK/shared-ok.txt" | tr -d ' ') programs in one JVM, $(awk -v a="$ts0" -v b="${EPOCHREALTIME:-$SECONDS}" 'BEGIN { printf "%.0f", b - a }') s"
+	fi
 	pass finish
 fi
 # where the time went (#2688): the slowest programs, seconds each (compile and run), and the total
