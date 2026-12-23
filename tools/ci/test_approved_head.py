@@ -7,11 +7,18 @@ H1, H2 = "a1b2c3d" + "0" * 33, "f" * 40
 
 
 def c(body, when="2026-12-23T10:00:00Z", who="MEMBER"):
-    return {"body": body, "created_at": when, "author_association": who}
+    return {"body": body, "created_at": when, "login": who}
 
 
 def rv(state, commit, when="2026-12-23T10:00:00Z", who="COLLABORATOR", body=""):
-    return {"body": body, "submitted_at": when, "author_association": who, "state": state, "commit_id": commit}
+    return {"body": body, "submitted_at": when, "login": who, "state": state, "commit_id": commit}
+
+
+T = {"OWNER", "MEMBER", "COLLABORATOR"}          # the logins with write access in these tests
+
+
+def decide(head, labels, comments, reviews):
+    return ah.decide(head, labels, comments, reviews, T)
 
 
 OK_REVIEWER = c(f"Agent-Role: reviewer | Verdict: APPROVE (at {H1[:9]})")
@@ -31,17 +38,17 @@ class Ref(unittest.TestCase):
 
 class Decide(unittest.TestCase):
     def ok(self, *a, **k):
-        return ah.decide(*a, **k)[0]
+        return decide(*a, **k)[0]
 
     def test_an_approval_that_names_the_head_passes(self):
-        ok, why = ah.decide(H1, ["gate:auto"], [OK_REVIEWER], [])
+        ok, why = decide(H1, ["gate:auto"], [OK_REVIEWER], [])
         self.assertTrue(ok)
         self.assertIn("approved by reviewer", why)
         self.assertTrue(self.ok(H1, [], [c(f"Agent-Role: reviewer | Verdict: APPROVE\n\nHead: `{H1}`")], []))
         self.assertTrue(self.ok(H1, [], [OK_TL], []))                       # a former gate:tl, relabelled after the TL's approval
 
     def test_a_push_after_the_approval_fails_and_says_so(self):
-        ok, why = ah.decide(H2, ["gate:auto"], [OK_REVIEWER], [])
+        ok, why = decide(H2, ["gate:auto"], [OK_REVIEWER], [])
         self.assertFalse(ok)
         self.assertIn("names another commit", why)
 
@@ -62,7 +69,7 @@ class Decide(unittest.TestCase):
 
     def test_the_newest_verdict_of_a_role_counts(self):
         later_no = c(f"Agent-Role: reviewer | Verdict: REQUEST_CHANGES (at {H1[:9]})", "2026-12-23T12:00:00Z")
-        ok, why = ah.decide(H1, [], [OK_REVIEWER, later_no], [])
+        ok, why = decide(H1, [], [OK_REVIEWER, later_no], [])
         self.assertFalse(ok)
         self.assertIn("REQUEST_CHANGES", why)
         earlier_no = c("Agent-Role: reviewer | Verdict: REQUEST_CHANGES", "2026-12-23T09:00:00Z")
@@ -72,6 +79,16 @@ class Decide(unittest.TestCase):
     def test_one_roles_request_for_changes_blocks_the_others_approval(self):
         tl_no = c("Agent-Role: uber-tl | Verdict: REQUEST_CHANGES", "2026-12-23T12:00:00Z")
         self.assertFalse(self.ok(H1, [], [OK_REVIEWER, tl_no], []))
+
+    def test_once_the_tl_has_ruled_its_approval_of_the_head_is_needed_whatever_the_label(self):
+        old_tl = c(f"Agent-Role: uber-tl | Verdict: APPROVE at {H2[:7]}", "2026-12-23T09:00:00Z")      # approved an earlier head, relabelled gate:auto
+        ok, why = decide(H1, ["gate:auto"], [old_tl, OK_REVIEWER], [])
+        self.assertFalse(ok)
+        self.assertIn("uber-tl", why)
+        self.assertTrue(self.ok(H1, ["gate:auto"], [old_tl, OK_REVIEWER, OK_TL], []))
+
+    def test_a_role_with_a_note_in_brackets_is_read(self):
+        self.assertTrue(self.ok(H1, [], [c(f"Agent-Role: reviewer (Core team) | Verdict: APPROVE (at {H1[:9]})")], []))
 
     def test_gate_tl_needs_the_uber_tl(self):
         self.assertFalse(self.ok(H1, ["gate:tl"], [OK_REVIEWER], []))
@@ -87,7 +104,7 @@ class Decide(unittest.TestCase):
         self.assertFalse(self.ok(H1, L, [OK_REVIEWER, old_tl], []))
 
     def test_gate_rommel_never_passes(self):
-        ok, why = ah.decide(H1, ["gate:rommel"], [OK_REVIEWER, OK_TL], [])
+        ok, why = decide(H1, ["gate:rommel"], [OK_REVIEWER, OK_TL], [])
         self.assertFalse(ok)
         self.assertIn("gate:rommel", why)
 
@@ -120,11 +137,44 @@ class Main(unittest.TestCase):
                 raise RuntimeError("HTTP 502")
             ah.gh_lines = boom
             self.assertEqual(1, ah.main(["--repo", "o/n", "--ref", f"refs/heads/gh-readonly-queue/main/pr-5-{H2}"]))
-            ah.gh_lines = lambda path, jq, tries=3: [{"head": H1, "labels": []}] if "/pulls/5" in path and "reviews" not in path else \
-                ([OK_REVIEWER] if "comments" in path else [])
-            self.assertEqual(0, ah.main(["--repo", "o/n", "--ref", f"refs/heads/gh-readonly-queue/main/pr-5-{H2}"]))
+            def fake(perm):
+                def lines(path, jq, tries=3):
+                    if "/collaborators/" in path:
+                        self.assertTrue(path.endswith("/collaborators/MEMBER/permission"), path)
+                        return [{"permission": perm}]
+                    if "comments" in path:
+                        return [OK_REVIEWER]
+                    return [] if "reviews" in path else [{"head": H1, "labels": []}]
+                return lines
+            ref = f"refs/heads/gh-readonly-queue/main/pr-5-{H2}"
+            ah.gh_lines = fake("write")
+            self.assertEqual(0, ah.main(["--repo", "o/n", "--ref", ref]))
+            ah.gh_lines = fake("read")                     # the author of the verdict has no write access: not approved
+            self.assertEqual(1, ah.main(["--repo", "o/n", "--ref", ref]))
         finally:
             ah.gh_lines = real
+
+
+class Access(unittest.TestCase):
+    def test_only_authors_of_verdicts_and_deciding_reviews_are_looked_up(self):
+        chat = {"body": "looks good", "created_at": "x", "login": "passerby"}
+        self.assertEqual({"MEMBER", "COLLABORATOR"}, ah.authors([OK_REVIEWER, chat], [rv("APPROVED", H1), rv("COMMENTED", H1, who="other")]))
+
+    def test_write_access_is_admin_maintain_or_write_and_an_error_is_no_access(self):
+        answers = {"a": "admin", "m": "maintain", "w": "write", "t": "triage", "r": "read", "n": "none"}
+
+        def lines(path, jq, tries=3):
+            login = path.split("/collaborators/")[1].split("/")[0]
+            if login == "gone":
+                raise RuntimeError("HTTP 404")
+            return [{"permission": answers[login]}]
+        self.assertEqual({"a", "m", "w"}, ah.with_write_access("o/n", set(answers) | {"gone"}, lines))
+
+    def test_the_association_github_shows_is_not_used(self):
+        # A member with private membership reads as CONTRIBUTOR to the workflow's token: the first real queue entries failed on that.
+        as_seen = {"body": OK_REVIEWER["body"], "created_at": OK_REVIEWER["created_at"], "login": "org-account", "author_association": "CONTRIBUTOR"}
+        self.assertTrue(ah.decide(H1, [], [as_seen], [], {"org-account"})[0])
+        self.assertFalse(ah.decide(H1, [], [as_seen], [], set())[0])
 
 
 if __name__ == "__main__":

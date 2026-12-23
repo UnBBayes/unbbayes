@@ -15,11 +15,17 @@
 			<action dev="Rommel Carvalho" type="add" issue="1782">
 				Plug-ins also load from ~/.unbbayes/plugins, a folder of your own that UnBBayes creates on first start, besides the plugins folder of the installation. A plug-in there with the same id as an installed one is refused. The system property unbbayes.user.plugins moves the folder.
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="520">
+				Plug-in Japanese OOBN resources 1.1.2: four texts of the OOBN module were in English in Japanese, the module's name, a new network's name, and the node's right-click items "Resize to fit text" and "Change color". They now have Japanese texts, and a test checks that every key of each English OOBN bundle has a Japanese and a Portuguese text.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2543">
 				Plug-ins UnBMiner 1.3.1, Medical Metaphor 1.3.1, AFIN Metaphor 1.3.1, PRM 0.2.1, PRM (RU) 0.3.1, MSBN 1.2.1, OOBN 1.4.1, Japanese OOBN resources 1.1.2, NoisyMax 0.2.1, SBN 0.2.1, Likelihood Weighting 1.3.1, Monte Carlo 1.2.1 and Gibbs 1.4.1: the README.txt in each plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page. (2543)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2620">
 				Plug-ins Gibbs Sampling 1.4.1, Logic Sampling (Monte Carlo) 1.2.1 and Likelihood Weighting 1.3.1: File > Open and Open from Gallery of a .net or XMLBIF network no longer ask which module to use, with Gibbs Sampling preselected. The three sampling tools ask for their network themselves from their menu items, so they no longer claim network files, and the network opens straight in the editor (as #565 and #1943 for the learning wizards). (2620)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2330">
+				Plug-in Junction Tree LPE 2.0.5: in Portuguese, Global Options listed two of its algorithms in English, "Junction tree with absortion" and "Markov Net (alpha)". They now read "&#193;rvore de Jun&#231;&#227;o com absor&#231;&#227;o" and "Rede de Markov (alfa)"; the English names are unchanged. (2330)
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2589">
 				Interval answers, step 4: a new bounds action, also a tool of the MCP server, gives the lowest and highest probability of each state when the tables' numbers have ranges, says whether the interval is exact, and refuses a finding it cannot use. The desktop shows the same answer under the evidence tree for a network saved with ranges, and the MCP tutorial has a new step 9 in English and Portuguese with the known-answer example, checked by a test.
