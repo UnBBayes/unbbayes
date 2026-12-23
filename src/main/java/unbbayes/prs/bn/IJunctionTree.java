@@ -14,9 +14,33 @@ import unbbayes.prs.INode;
 public interface IJunctionTree {
 
 	/**
+	 * The probability of the evidence of the last propagation, as a float. With many findings it can be too small for one:
+	 * below about 1e-38 it loses digits, and below about 1e-45 it is 0. {@link #getLogN()} has no such limit (#2916).
 	 * @return estimated total probability
 	 */
 	public abstract float getN();
+
+	/**
+	 * The natural logarithm of the probability of the evidence of the last propagation, the same total as
+	 * {@link #getN()}. It stays right when the probability is too small for a float, or even for a double (#2916).
+	 * <ul>
+	 * <li><b>Impossible evidence</b> (its probability is 0): {@link Double#NEGATIVE_INFINITY}.</li>
+	 * <li><b>Cannot tell:</b> {@link Double#NaN}. All cells of a clique became 0 after some of them had come close to
+	 * the end of a float's range, so the evidence may be impossible or only too improbable to compute with floats. This
+	 * takes many strong findings that contradict each other. The marginals are not usable then.</li>
+	 * <li><b>No evidence:</b> 0, up to rounding.</li>
+	 * </ul>
+	 * A finite value does not promise that the marginals are right: with such contradicting findings, a table can lose
+	 * one state and keep the others (#2923).
+	 * <p>
+	 * For the base-10 logarithm, divide by {@code Math.log(10)}. This default, for trees that only have
+	 * {@link #getN()}, is the logarithm of that float.
+	 * @return natural logarithm of the estimated total probability
+	 * @since 4.51.1
+	 */
+	public default double getLogN() {
+		return Math.log(getN());
+	}
 
 	/**
 	 * Stores the separator in junction three
