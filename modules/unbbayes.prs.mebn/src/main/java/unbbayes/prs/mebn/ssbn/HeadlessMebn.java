@@ -10,6 +10,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -22,6 +24,7 @@ import java.util.concurrent.TimeoutException;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -233,6 +236,49 @@ public final class HeadlessMebn {
 	}
 
 	/** The answers to the questions of one call, how they were computed, the size of the SSBN and where they came from. */
+	/**
+	 * The table of one SSBN node, as the LPD compiler filled it (#2012): the golden-table test stores these and compares them
+	 * after every change to the compiler.
+	 */
+	public static final class NodeTable {
+		private final String node;
+		private final List<String> variables;
+		private final float[] cells;
+
+		NodeTable(String node, List<String> variables, float[] cells) {
+			this.node = node;
+			this.variables = Collections.unmodifiableList(variables);
+			this.cells = cells;
+		}
+
+		/** @return the SSBN node's name, such as {@code DangerToSelf__ST0_T0} */
+		public String getNode() {
+			return node;
+		}
+
+		/**
+		 * @return the table's variables in the table's own order: the node first, then its parents; the first variable
+		 *         varies fastest in {@link #getValues()}
+		 */
+		public List<String> getVariables() {
+			return variables;
+		}
+
+		/** @return the table's cells (float32 values written in their shortest decimal form, as the answers are) */
+		public double[] getValues() {
+			double[] values = new double[cells.length];
+			for (int i = 0; i < values.length; i++) {
+				values[i] = Double.parseDouble(Float.toString(cells[i]));
+			}
+			return values;
+		}
+
+		/** @return the table's cells as the network keeps them, in float32, without the decimal round trip of {@link #getValues()} */
+		public float[] getCells() {
+			return cells.clone();
+		}
+	}
+
 	public static final class Result {
 		private final List<Answer> answers;
 		private final boolean pruningRan;
@@ -245,6 +291,7 @@ public final class HeadlessMebn {
 		private final String modelSha256;
 		private final String knowledgeBaseSha256;
 		private final String findingsSha256;
+		private SortedMap<String, NodeTable> nodeTables = Collections.unmodifiableSortedMap(new TreeMap<String, NodeTable>());
 
 		Result(List<Answer> answers, boolean pruningRan, boolean doublePosterior, int ssbnNodes, int largestClique, long largestCliqueCells,
 				long totalCells, Model model, String findingsSha256) {
@@ -264,6 +311,14 @@ public final class HeadlessMebn {
 		/** @return one answer per question, in the order the questions were given */
 		public List<Answer> getAnswers() {
 			return answers;
+		}
+
+		/**
+		 * @return the table of every node of the SSBN, by node name, when {@link Options#nodeTables(boolean)} asked for them;
+		 *         otherwise empty
+		 */
+		public SortedMap<String, NodeTable> getNodeTables() {
+			return nodeTables;
 		}
 
 		/** @return the precision the posteriors were computed in: the junction tree propagates in 32-bit floats */
@@ -450,6 +505,16 @@ public final class HeadlessMebn {
 		private long maxCells = 0;
 		private long timeoutMillis = 0;
 		private boolean doublePosterior = false;
+		private boolean nodeTables = false;
+
+		/**
+		 * @param nodeTables also return the table of every SSBN node ({@link Result#getNodeTables()}); default false. The
+		 *                   golden-table test of the LPD compiler uses it (#2012).
+		 */
+		public Options nodeTables(boolean nodeTables) {
+			this.nodeTables = nodeTables;
+			return this;
+		}
 
 		/**
 		 * @param doublePosterior also sum each answer out in double precision on the SSBN's own junction tree (the method of
@@ -968,7 +1033,35 @@ public final class HeadlessMebn {
 			}
 			answers.add(new Answer(q.node, q.arguments, node.getName(), states, marginals, doubleMarginals, doubleError));
 		}
-		return new Result(answers, opt.prune, opt.doublePosterior, net.getNodeCount(), largest, largestCells, totalCells, model, findingsHash);
+		Result result = new Result(answers, opt.prune, opt.doublePosterior, net.getNodeCount(), largest, largestCells, totalCells, model,
+				findingsHash);
+		if (opt.nodeTables) {
+			result.nodeTables = Collections.unmodifiableSortedMap(nodeTables(net));
+		}
+		return result;
+	}
+
+	/** The table of every probabilistic node of the network, by node name (#2012). */
+	private static SortedMap<String, NodeTable> nodeTables(ProbabilisticNetwork net) {
+		SortedMap<String, NodeTable> tables = new TreeMap<String, NodeTable>();
+		for (Node n : net.getNodes()) {
+			if (!(n instanceof ProbabilisticNode)) {
+				continue;	// decision and utility nodes have no table the LPD compiler fills
+			}
+			PotentialTable cpt = ((ProbabilisticNode) n).getProbabilityFunction();
+			List<String> variables = new ArrayList<String>();
+			for (int i = 0; i < cpt.getVariablesSize(); i++) {
+				variables.add(cpt.getVariableAt(i).getName());
+			}
+			// the float cells as they are: the decimal form is made only when asked (getValues), since a table can have 400,000
+			// cells and the golden run reads every table of every SSBN (#2012)
+			float[] cells = new float[cpt.tableSize()];
+			for (int i = 0; i < cells.length; i++) {
+				cells[i] = cpt.getValue(i);
+			}
+			tables.put(n.getName(), new NodeTable(n.getName(), variables, cells));
+		}
+		return tables;
 	}
 
 	/** The SSBN node with this name: the exact name first, else the one that differs only in case. */
