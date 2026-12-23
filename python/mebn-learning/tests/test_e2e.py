@@ -204,6 +204,29 @@ def test_the_report_compares_the_parameters_of_the_one_argument_residents(run_di
 # --- refusals ------------------------------------------------------------------------------------------------------
 
 
+def test_a_finished_run_prints_one_line_naming_the_report(tmp_path, capsys):
+    out = tmp_path / "run"
+    assert _run(out) == e2e.EXIT_OK
+    printed = capsys.readouterr().out.strip().splitlines()
+    assert len(printed) == 1 and printed[0].startswith(f"wrote {out / 'report.md'}: ")
+    assert " arcs compared (" in printed[0] and "questions" not in printed[0]  # no questions were asked
+
+
+def test_the_summary_counts_the_arcs_and_the_failed_questions(tmp_path):
+    report = {
+        "structure": {"counts": {"in_both": 3, "other_path": 1, "reversed": 0, "missing": 2, "added": 2}},
+        "queries": {
+            "q001": {"original": {"marginals": [1.0]}, "learned": {"marginals": [1.0]}},
+            "q002": {"original": {"marginals": [1.0]}, "learned": {"error": {"code": "SSBN_FAILED"}}},
+        },
+    }
+    (tmp_path / "report.json").write_text(json.dumps(report))
+    assert e2e.summary(tmp_path) == (
+        f"wrote {tmp_path / 'report.md'}: 6 arcs compared (3 in both, 1 by another path, 2 missing, 2 added), "
+        "2 questions (1 failed)"
+    )
+
+
 def test_a_missing_mtheory_or_population_is_refused_before_anything_is_written(tmp_path, capsys):
     java = FakeJava()
     assert e2e.run(tmp_path / "no.ubf", POPULATION, SEED, tmp_path / "a", runner=java) == e2e.EXIT_INPUT

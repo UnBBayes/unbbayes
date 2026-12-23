@@ -427,7 +427,28 @@ def run(
     except OSError as e:
         print(f"mebn-learning: error: cannot write cost.json: {e}", file=sys.stderr)
         return EXIT_WRITE
+    if code == EXIT_OK:
+        print(summary(out))
     return code
+
+
+def summary(out: Path) -> str:
+    """The one line a finished run prints, so that a reader sees it worked and where the report is; read from
+    ``report.json``. For example: ``wrote run/report.md: 6 arcs compared (2 in both, 1 by another path, 3 missing,
+    1 added), 5 questions (1 failed)``. A question failed when either model gave an error for it."""
+    report = json.loads((out / "report.json").read_text(encoding="utf-8"))
+    c = report.get("structure", {}).get("counts", {})
+    arcs = sum(c.get(k, 0) for k in ("in_both", "other_path", "reversed", "missing"))
+    parts = [f"{c.get('in_both', 0)} in both", f"{c.get('other_path', 0)} by another path"]
+    if c.get("reversed"):
+        parts.append(f"{c['reversed']} reversed")
+    parts += [f"{c.get('missing', 0)} missing", f"{c.get('added', 0)} added"]
+    line = f"wrote {out / 'report.md'}: {arcs} arcs compared ({', '.join(parts)})"
+    queries = report.get("queries") or {}
+    if queries:
+        failed = sum(1 for q in queries.values() if "error" in q.get("original", {}) or "error" in q.get("learned", {}))
+        line += f", {len(queries)} questions ({failed} failed)"
+    return line
 
 
 def classpath_label(classpath: str | None) -> str:

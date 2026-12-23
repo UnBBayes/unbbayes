@@ -85,6 +85,12 @@ own record of time and heap moves there from `data/`, because `data/` is hashed 
 | 3 | the run folder could not be written |
 | 4 | a step failed: the message names the step and its log, with the log's last lines |
 
+On success it prints one line to standard output, and errors go to standard error. The arcs counted are the original's; a question failed when either model answered with an error:
+
+```text
+wrote vi-run/report.md: 6 arcs compared (0 in both, 0 by another path, 6 missing, 0 added), 5 questions (0 failed)
+```
+
 ## Limits
 
 - **One world per run.** `mapping.json` keys entities by name, and a name is unique only within one world.
