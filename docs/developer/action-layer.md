@@ -245,8 +245,8 @@ path, so without the Learning jar they are simply absent. A program with its own
 | Action | Arguments | Does | Undo |
 |---|---|---|---|
 | `load_data` | `columns` and `rows`, or `path`; `missing`, `name` | Keeps a data set in the session: column names and one row of values per case (text; numbers are read as text), inline or from a file in the allowed folders (#1089): a `.csv` file with a header row, or the learning text format (a line of names, then one case per line, separated by tabs or spaces, `%` starts a comment). `null`, `""`, `"?"` and every value in `missing` are missing values. Returns each column's states and missing count. A data set of the same name is replaced; the network is not touched. | read-only |
-| `learn_network` | `data`, `algorithm`, `required_arcs`, `forbidden_arcs`, `order`, `name` | Learns a structure and every table from a data set and opens it in place of the network, as `open_network` does. `required_arcs` and `forbidden_arcs` are `[from, to]` pairs; `order` lists variables causes first. Tables are recorded as `source: data`. | — |
-| `fit_cpts` | `data`, `prior_weight`, `reference` | Learns the tables of the network open now, keeping its structure: every chance node with a column of its name, with EM for missing values. `prior_weight` keeps the current tables as a prior worth that many cases per row. Records `source: data`. | one step |
+| `learn_network` | `data`, `algorithm`, `required_arcs`, `forbidden_arcs`, `order`, `name`, `time_limit_seconds` | Learns a structure and every table from a data set and opens it in place of the network, as `open_network` does. `required_arcs` and `forbidden_arcs` are `[from, to]` pairs; `order` lists variables causes first. Tables are recorded as `source: data`. | — |
+| `fit_cpts` | `data`, `prior_weight`, `pseudocount`, `reference` | Learns the tables of the network open now, keeping its structure: every chance node with a column of its name, with EM for missing values. `prior_weight` keeps the current tables as a prior worth that many cases per row. With no prior, `pseudocount` is the cases added to every cell (1, add-one smoothing, by default; a tiny value such as `1e-6` is near maximum likelihood; #2451), and the result names it. Records `source: data`. | one step |
 
 `data` names a data set; without it the last one loaded is used (`unknown_data` when there is
 none). Data sets belong to the session, not to the network: opening another network keeps them,
@@ -262,6 +262,12 @@ learner is asked to stop (a flag and an interrupt), and the session is as it was
 Until the stopped learner has ended, the next learning call fails with `busy`; every other action
 keeps working. The learner works on a copy of the network, so an abandoned one never changes the
 session.
+`learn_network` takes its own `time_limit_seconds` (#1090), at most the session's limit and that limit
+by default; past it the call fails with `timeout`. It gives the search a deadline at 80% of it. A learner that supports it (the Learning plug-in's
+does) stops there and keeps the best structure it has, so the call still returns a network, and
+its result says `stopped_early`. `DataLearner.Request.getSearchSeconds()` carries the deadline; it is
+new in core 4.51.0, and Learning 1.17.0 on an older core catches the `NoSuchMethodError` and searches with
+no deadline.
 
 With the Learning plug-in, the searches are GES (the default, run as GES_DAG so every edge is
 oriented), `HillClimbing`, `Tabu`, `MMHC` and `K2`, all scored with BIC on the rows without

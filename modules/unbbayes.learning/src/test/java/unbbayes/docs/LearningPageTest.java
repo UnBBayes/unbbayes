@@ -59,20 +59,24 @@ public class LearningPageTest {
 	/**
 	 * @return each page with the headers of its two tables: the edges (from, to, how it was learned, and the
 	 *         words for an arc and for an undirected edge in that column) and the probabilities (node, state,
-	 *         before, after the evidence)
+	 *         before, after the evidence), and the sentence under "Install the Learning plug-in" that says the
+	 *         Learning windows follow the UnBBayes language and are owned by and centred on the UnBBayes
+	 *         window (#492, #2227)
 	 */
 	@Parameters(name = "{0}")
 	public static Collection<Object[]> pages() {
 		return Arrays.asList(new Object[][] {
 			{ "docs/tutorials/learning.md", "From", "To", "Learned as", "arc", "dashed arc", "Node", "State",
-				"Before", "Given XRay = Abnormal" },
+				"Before", "Given XRay = Abnormal",
+				"The Learning windows follow the language of UnBBayes, English or Portuguese, and open centred on the UnBBayes window, which owns them" },
 			{ "docs/pt/aprendizagem.md", "De", "Para", "Aprendida como", "arco", "arco tracejado", "Nó",
-				"Estado", "Antes", "Dado XRay = Abnormal" },
+				"Estado", "Antes", "Dado XRay = Abnormal",
+				"As janelas da aprendizagem seguem o idioma do UnBBayes, português ou inglês, e abrem centradas na janela do UnBBayes, que é a dona delas" },
 		});
 	}
 
 	private final String pagePath;
-	private final String from, to, learnedAs, arc, undirected, node, state, before, after;
+	private final String from, to, learnedAs, arc, undirected, node, state, before, after, windowsSentence;
 	private TutorialPage page;
 	private TextModeConstructionController reader;
 	private TextModeLearningToolkit learner;
@@ -90,9 +94,11 @@ public class LearningPageTest {
 	 * @param state header of its state column
 	 * @param before header of the column before evidence
 	 * @param after header of the column given XRay = Abnormal
+	 * @param windowsSentence the #492 sentence, in this page's language, saying the Learning windows follow
+	 *        the UnBBayes language and are owned by and centred on the UnBBayes window
 	 */
 	public LearningPageTest(String pagePath, String from, String to, String learnedAs, String arc, String undirected,
-			String node, String state, String before, String after) {
+			String node, String state, String before, String after, String windowsSentence) {
 		this.pagePath = pagePath;
 		this.from = from;
 		this.to = to;
@@ -103,6 +109,7 @@ public class LearningPageTest {
 		this.state = state;
 		this.before = before;
 		this.after = after;
+		this.windowsSentence = windowsSentence;
 	}
 
 	/**
@@ -139,6 +146,21 @@ public class LearningPageTest {
 				reader.getCaseNumber());
 		algorithm = new JunctionTreeAlgorithm(net);
 		algorithm.run();
+	}
+
+	/**
+	 * Install: the page says the Learning windows follow the language of UnBBayes (English or Portuguese) and
+	 * open centred on the UnBBayes window, which owns them (#492), with a link to the issue. The sentence is
+	 * checked in the page's own language, so dropping or anglicising the Portuguese version fails the build;
+	 * the audit of #2227 found both versions missing from the released docs.
+	 */
+	@Test
+	public void learningWindowsAreOwnedByAndCentredOnTheUnbbayesWindow() {
+		String text = String.join(" ", page.lines()).replaceAll("\\s+", " ");
+		assertTrue(pagePath + ": the #492 sentence must be present, in this page's language: \"" + windowsSentence
+				+ "\"", text.contains(windowsSentence));
+		assertTrue(pagePath + ": the #492 sentence must link the issue",
+				text.contains("https://github.com/UnBBayes/unbbayes/issues/492"));
 	}
 
 	/** The page names this class in its {@code tutorial-test} marker, so the docs check can find it. */

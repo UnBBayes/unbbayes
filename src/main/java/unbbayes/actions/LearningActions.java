@@ -43,7 +43,9 @@ import unbbayes.prs.id.DecisionNode;
  * <b>Time limit (D3).</b> learn_network and fit_cpts run the learner on a worker thread for at
  * most {@link NetworkSession#getLearnTimeoutSeconds()}. Past it the call fails with
  * {@link ActionException#TIMEOUT}, the learner is asked to stop, and the session is left as it
- * was. Until that worker has ended, every other learning call of the same {@link #all} set fails
+ * was. learn_network also gives the search a deadline inside that limit ({@code time_limit_seconds},
+ * issue #1090): a learner that supports it stops there and keeps the best structure so far, so the
+ * call returns a network ({@code stopped_early}) instead of a timeout. Until that worker has ended, every other learning call of the same {@link #all} set fails
  * with {@link ActionException#BUSY}; the other actions keep working.
  */
 public final class LearningActions {
@@ -106,6 +108,17 @@ public final class LearningActions {
 		 */
 		<T> T run(NetworkSession session, String what, final AtomicBoolean cancel, final Callable<T> work)
 				throws ActionException {
+			return run(session.getLearnTimeoutSeconds(), what, cancel, work);
+		}
+
+		/**
+		 * Runs {@code work} and waits for it at most {@code seconds}.
+		 *
+		 * @param seconds the time limit, above 0; learn_network's {@code time_limit_seconds} (#1090)
+		 * @see #run(NetworkSession, String, AtomicBoolean, Callable)
+		 */
+		<T> T run(double seconds, String what, final AtomicBoolean cancel, final Callable<T> work)
+				throws ActionException {
 			final Object[] result = new Object[1];
 			final Throwable[] failure = new Throwable[1];
 			Thread thread;
@@ -128,9 +141,8 @@ public final class LearningActions {
 				running = thread;
 			}
 			thread.start();
-			int seconds = session.getLearnTimeoutSeconds();
 			try {
-				thread.join(seconds * 1000L);
+				thread.join(Math.max(1L, Math.round(seconds * 1000)));
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 			}
@@ -138,7 +150,7 @@ public final class LearningActions {
 				cancel.set(true);
 				thread.interrupt();
 				throw new ActionException(ActionException.TIMEOUT,
-						what + " did not finish within " + seconds + " s and was stopped; nothing was changed",
+						what + " did not finish within " + exact(seconds) + " s and was stopped; nothing was changed",
 						"Use fewer variables or rows, give an order or required arcs, or try another algorithm.");
 			}
 			Throwable e = failure[0];
@@ -163,6 +175,14 @@ public final class LearningActions {
 		double rounded = NetworkSession.round(value);
 		return rounded == Math.rint(rounded) && Math.abs(rounded) < 1e15 ? String.valueOf((long) rounded)
 				: String.valueOf(rounded);
+	}
+
+	/**
+	 * A number for a sentence without rounding or exponent: "0.000001", "1", "2.5". For values
+	 * such as a pseudocount, which {@link #plain(double)} would round to 0 or print as "1.0E-6".
+	 */
+	static String exact(double value) {
+		return java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
 	}
 
 	/** A {@link BooleanSupplier} over a flag. */
@@ -386,7 +406,10 @@ public final class LearningActions {
 							+ "open_network does (undo history included). Background knowledge narrows the search: "
 							+ "arcs that must or must not be there, and an order of variables (causes first). Use "
 							+ "fit_cpts instead to keep a structure you or the user built and learn only its numbers. "
-							+ "Stops with 'timeout' past the session's learning time limit.",
+							+ "The search has a time limit (time_limit_seconds, the session's learning limit if "
+							+ "omitted): when it runs out, the best network found so far is kept and the result says "
+							+ "stopped_early. Stops with 'timeout' only if the whole call (the search, then the "
+							+ "tables) does not finish within time_limit_seconds.",
 					Schema.object().optional("data", dataArgument())
 							.optional("algorithm", Schema.choice("The search; " + learner.getAlgorithms().get(0)
 									+ " if omitted", learner.getAlgorithms().toArray(new String[0])))
@@ -394,11 +417,18 @@ public final class LearningActions {
 							.optional("forbidden_arcs", arcs("Arcs the network must not have"))
 							.optional("order", Schema.strings("Variables in causal order: no arc goes from a later one "
 									+ "to an earlier one"))
-							.optional("name", Schema.string("The network's name; the data set's if omitted")),
+							.optional("name", Schema.string("The network's name; the data set's if omitted"))
+							.optional("time_limit_seconds", Schema.number("Seconds for the whole call, above 0 and "
+									+ "at most the session's learning time limit (its default). The search gets "
+									+ (int) Math.round(SEARCH_SHARE * 100) + "% of it and then keeps the best "
+									+ "network so far; the rest is for the tables")),
 					false);
 			this.learner = learner;
 			this.worker = worker;
 		}
+
+		/** The share of the time limit the structure search gets; the rest fits the tables (#1090). */
+		static final double SEARCH_SHARE = 0.8;
 
 		private static JSONObject arcs(String description) {
 			return Schema.list(description + ", each [from, to]", new JSONObject().put("type", "array")
@@ -453,8 +483,15 @@ public final class LearningActions {
 					checkColumn(data, name, "order");
 				}
 			}
+			int sessionLimit = session.getLearnTimeoutSeconds();
+			final double limit = args.optNumber("time_limit_seconds", sessionLimit);
+			if (!(limit > 0) || limit > sessionLimit) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS,
+						"time_limit_seconds must be above 0 and at most " + sessionLimit + ", not " + exact(limit),
+						"The session's learning time limit is " + sessionLimit + " s.");
+			}
 			final DataLearner.Request request = new DataLearner.Request(algorithm, arcs(args, "required_arcs", data),
-					arcs(args, "forbidden_arcs", data), order);
+					arcs(args, "forbidden_arcs", data), order, limit * SEARCH_SHARE);
 			String name = args.optString("name");
 			name = NetworkActions.checkNetworkName(name == null ? data.getName() : name);
 			if (data.getColumns().size() > session.getMaxNodes()) {
@@ -475,7 +512,7 @@ public final class LearningActions {
 			}
 			final AtomicBoolean cancel = new AtomicBoolean();
 			long start = System.nanoTime();
-			DataLearner.Learned learned = worker.run(session, "learn_network", cancel,
+			DataLearner.Learned learned = worker.run(limit, "learn_network", cancel,
 					new Callable<DataLearner.Learned>() {
 						public DataLearner.Learned call() throws Exception {
 							return learner.learn(data, request, reader(cancel));
@@ -503,10 +540,14 @@ public final class LearningActions {
 			for (Edge edge : net.getEdges()) {
 				arcs.put(new JSONArray().put(edge.getOriginNode().getName()).put(edge.getDestinationNode().getName()));
 			}
+			boolean stoppedEarly = learned.getReport().optBoolean("stoppedEarly", false);
 			described.put("arcs", arcs).put("data", data.getName()).put("seconds", NetworkSession.round(seconds))
-					.put("report", learned.getReport());
+					.put("stopped_early", stoppedEarly).put("report", learned.getReport());
 			return ok("Learned " + name + " from " + data.getName() + ": " + net.getNodeCount() + " nodes and "
-					+ net.getEdges().size() + " arcs. Check the arcs with the user: data shows association, and an "
+					+ net.getEdges().size() + " arcs."
+					+ (stoppedEarly ? " The search ran out of time and kept the best network it had found; a longer "
+							+ "time_limit_seconds, an order or required arcs may find a better one." : "")
+					+ " Check the arcs with the user: data shows association, and an "
 					+ "arc's direction may not be the causal one.", described, false);
 		}
 	}
@@ -525,13 +566,18 @@ public final class LearningActions {
 							+ "structure: every chance node with a column of the same name, by counting (with EM "
 							+ "when values are missing). The data's values must be the nodes' states. "
 							+ "'prior_weight' keeps the current tables as a prior worth that many cases per row, so "
-							+ "a model you or the user built moves only as far as the data says. Records source "
+							+ "a model you or the user built moves only as far as the data says. With no prior, "
+							+ "'pseudocount' sets the smoothing: cases added to every cell (1, add-one, by default). "
+							+ "Records source "
 							+ "data; one undo takes every table back. Stops with 'timeout' past the session's "
 							+ "learning time limit.",
 					Schema.object().optional("data", dataArgument())
 							.optional("prior_weight", Schema.number(
 									"Pseudo-cases per row from the current table; 0 (the default) uses the data, with one "
 											+ "case per cell of smoothing so no probability is 0 for want of a case"))
+							.optional("pseudocount", Schema.number(
+									"With prior_weight 0 only: cases added to every cell, above 0; 1 (the default) is "
+											+ "add-one smoothing, a tiny value such as 1e-6 is near maximum likelihood"))
 							.optional("reference", Schema.string("Where the data came from, recorded with the tables")),
 					false);
 			this.learner = learner;
@@ -547,6 +593,7 @@ public final class LearningActions {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS,
 						"'prior_weight' must be a number of at least 0, not " + weight);
 			}
+			final double pseudocount = pseudocount(args, weight);
 			for (Node node : net.getNodes()) {
 				if (!(node instanceof ProbabilisticNode) || node instanceof DecisionNode) {
 					throw new ActionException(ActionException.UNSUPPORTED_NODE, "fit_cpts takes a Bayesian network "
@@ -570,7 +617,7 @@ public final class LearningActions {
 			final AtomicBoolean cancel = new AtomicBoolean();
 			JSONObject report = worker.run(session, "fit_cpts", cancel, new Callable<JSONObject>() {
 				public JSONObject call() throws Exception {
-					return learner.fit(copy, data, weight, reader(cancel));
+					return learner.fit(copy, data, weight, pseudocount, reader(cancel));
 				}
 			});
 			JSONArray fittedNames = report.optJSONArray("fitted");
@@ -581,7 +628,9 @@ public final class LearningActions {
 			JSONObject entry = new JSONObject().put("source", Provenance.DATA).put("reference",
 					reference != null ? reference
 							: "fit_cpts from " + data.getName() + " (" + data.size() + " rows"
-									+ (weight > 0 ? ", prior weight " + plain(weight) : "") + ")");
+									+ (weight > 0 ? ", prior weight " + plain(weight)
+											: pseudocount != 1 ? ", pseudocount " + exact(pseudocount) : "")
+									+ ")");
 			boolean ownGroup = !session.isGroupOpen();
 			if (ownGroup) {
 				session.beginGroup(StructureActions.RESOURCES.getString("setTableEdit"));
@@ -622,12 +671,42 @@ public final class LearningActions {
 			List<String> ignored = new ArrayList<String>(data.getColumns());
 			ignored.removeAll(matched);
 			report.put("ignoredColumns", new JSONArray(ignored));
+			if (weight == 0) {
+				// the value used, named in the result whether the caller gave it or not (#2451)
+				report.put("pseudocount", pseudocount);
+			}
 			return ok("Fitted " + fittedNames.length() + " table" + (fittedNames.length() == 1 ? "" : "s") + " from "
 					+ data.getName() + " (" + data.size() + " rows"
-					+ (weight > 0 ? ", the current tables worth " + plain(weight) + " cases per row" : "")
+					+ (weight > 0 ? ", the current tables worth " + plain(weight) + " cases per row"
+							: ", " + exact(pseudocount) + (pseudocount == 1 ? " case" : " cases") + " per cell of smoothing")
 					+ ")" + (ignored.isEmpty() ? "." : "; columns that name no node were ignored: " + ignored + "."),
 					report, changed);
 		}
+	}
+
+	/**
+	 * fit_cpts' {@code pseudocount} (#2451): cases per cell when there is no prior, 1 when the
+	 * caller gives none. It must be a finite number above 0 (0 would leave a parent configuration
+	 * the data never shows with no numbers), and is refused alongside a prior, which it would not
+	 * change.
+	 */
+	static double pseudocount(Args args, double priorWeight) throws ActionException {
+		if (!args.has("pseudocount")) {
+			return 1;
+		}
+		double value = args.optNumber("pseudocount", 1);
+		if (!(value > 0) || Double.isInfinite(value)) {
+			throw new ActionException(ActionException.INVALID_ARGUMENTS,
+					"'pseudocount' must be a number above 0, not " + value,
+					"0 would leave the rows the data never shows undefined; use a tiny value such as 1e-6 "
+							+ "for a fit near maximum likelihood.");
+		}
+		if (priorWeight > 0) {
+			throw new ActionException(ActionException.INVALID_ARGUMENTS,
+					"'pseudocount' applies only with prior_weight 0",
+					"With a prior, the current tables keep every row defined; leave pseudocount out.");
+		}
+		return value;
 	}
 
 	/**

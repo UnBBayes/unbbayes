@@ -13,6 +13,7 @@ import org.json.JSONObject;
 
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Edge;
+import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.ResidentNodePointer;
@@ -280,7 +281,43 @@ public class TheoryExporter {
 		} catch (JSONException e) {
 			throw new IllegalArgumentException("Malformed schema in the theory: " + e.getMessage(), e);
 		}
+		for (MFrag mfrag : mebn.getMFragList()) {
+			layOut(mfrag);
+		}
 		return mebn;
+	}
+
+	/** Left and top margin of an MFrag's layout, in the editor's units (#2485). */
+	static final double LAYOUT_MARGIN = 60;
+	/** Distance between two columns of an MFrag's layout: wide enough for a node's name in the editor. */
+	static final double LAYOUT_COLUMN = 200;
+	/** Distance between two rows of an MFrag's layout. */
+	static final double LAYOUT_ROW = 110;
+
+	/**
+	 * Gives every node of {@code mfrag} its own position (#2485), so that the MEBN editor does not draw them in one pile at
+	 * (0, 0): one row per kind of node, from the top, context nodes, ordinary variables, input nodes and resident nodes, in the
+	 * order the exporter added them, one column apart. A position is only drawing: no answer of the engine depends on it.
+	 * <p>
+	 * It runs once, at the end of {@link #export}: a node added to the MFrag afterwards (in the editor, or by code) keeps (0, 0), and
+	 * {@link #save} does not lay the MFrag out again (#2503).
+	 */
+	static void layOut(MFrag mfrag) {
+		java.util.List<java.util.List<? extends Node>> rows = new ArrayList<java.util.List<? extends Node>>();
+		rows.add(mfrag.getContextNodeList());
+		rows.add(mfrag.getOrdinaryVariableList());
+		rows.add(mfrag.getInputNodeList());
+		rows.add(mfrag.getResidentNodeList());
+		int row = 0;
+		for (java.util.List<? extends Node> nodes : rows) {
+			if (nodes.isEmpty()) {
+				continue;
+			}
+			for (int col = 0; col < nodes.size(); col++) {
+				nodes.get(col).setPosition(LAYOUT_MARGIN + col * LAYOUT_COLUMN, LAYOUT_MARGIN + row * LAYOUT_ROW);
+			}
+			row++;
+		}
 	}
 
 	private void addEntityType(MultiEntityBayesianNetwork mebn, String type) {

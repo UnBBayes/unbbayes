@@ -85,7 +85,7 @@ public class OrdinaryVariableEditPanel extends IUMPSTPanel{
 		
 		mainPropertiesEditionPane =  new ImplementationMainPropertiesEditionPane(
 				janelaPai, umpstProject, rule);		
-		titlePanel = mainPropertiesEditionPane.createTitleLabel("Ordinary Variables");
+		titlePanel = mainPropertiesEditionPane.createTitleLabel(unbbayes.gui.umpst.resources.UmpstTexts.get("ttOrdinaryVariables"));
 		variablePane = createOrdinaryVariableTableAndEdit(rule.getOrdinaryVariableList());
 		
 		panelSet = new JSplitPane(JSplitPane.VERTICAL_SPLIT); // panel to edit ov
@@ -233,7 +233,7 @@ public class OrdinaryVariableEditPanel extends IUMPSTPanel{
 	
 	// Set data object of ordinary variable	
 	public JScrollPane createOrdinaryVariableTableAndEdit(List<OrdinaryVariableModel> ordinaryVariableList) {
-		Object[] columnNames = {"ID", "Ordinary Variable", "", ""};		
+		Object[] columnNames = {"ID", unbbayes.gui.umpst.resources.UmpstTexts.get("ttOrdinaryVariable"), "", ""};		
 		
 		Object[][] data = new Object[ordinaryVariableList.size()][NUM_COLUMNS_ICON];		
 		for (int i = 0; i < ordinaryVariableList.size(); i++) {

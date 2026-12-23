@@ -10,7 +10,7 @@ net
 node BirthAsphyxia
 {
      label = "";
-     position = (0 0);
+     position = (910 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("yes" "no");
 }
@@ -18,7 +18,7 @@ node BirthAsphyxia
 node HypDistrib
 {
      label = "";
-     position = (0 0);
+     position = (40 622);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Equal" "Unequal");
 }
@@ -26,7 +26,7 @@ node HypDistrib
 node HypoxiaInO2
 {
      label = "";
-     position = (0 0);
+     position = (330 622);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Mild" "Moderate" "Severe");
 }
@@ -34,7 +34,7 @@ node HypoxiaInO2
 node CO2
 {
      label = "";
-     position = (0 0);
+     position = (1490 622);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Normal" "Low" "High");
 }
@@ -42,7 +42,7 @@ node CO2
 node ChestXray
 {
      label = "";
-     position = (0 0);
+     position = (910 622);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Normal" "Oligaemic" "Plethoric" "Grd_Glass" "Asy/Patch");
 }
@@ -50,7 +50,7 @@ node ChestXray
 node Grunting
 {
      label = "";
-     position = (0 0);
+     position = (1780 622);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("yes" "no");
 }
@@ -58,7 +58,7 @@ node Grunting
 node LVHreport
 {
      label = "";
-     position = (0 0);
+     position = (620 622);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("yes" "no");
 }
@@ -66,7 +66,7 @@ node LVHreport
 node LowerBodyO2
 {
      label = "";
-     position = (0 0);
+     position = (330 836);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("<5" "5-12" "12+");
 }
@@ -74,7 +74,7 @@ node LowerBodyO2
 node RUQO2
 {
      label = "";
-     position = (0 0);
+     position = (620 836);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("<5" "5-12" "12+");
 }
@@ -82,7 +82,7 @@ node RUQO2
 node CO2Report
 {
      label = "";
-     position = (0 0);
+     position = (1200 836);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("<7.5" ">=7.5");
 }
@@ -90,7 +90,7 @@ node CO2Report
 node XrayReport
 {
      label = "";
-     position = (0 0);
+     position = (910 836);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Normal" "Oligaemic" "Plethoric" "Grd_Glass" "Asy/Patchy");
 }
@@ -98,7 +98,7 @@ node XrayReport
 node Disease
 {
      label = "";
-     position = (0 0);
+     position = (910 194);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("PFC" "TGA" "Fallot" "PAIVS" "TAPVD" "Lung");
 }
@@ -106,7 +106,7 @@ node Disease
 node GruntingReport
 {
      label = "";
-     position = (0 0);
+     position = (1490 836);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("yes" "no");
 }
@@ -114,7 +114,7 @@ node GruntingReport
 node Age
 {
      label = "";
-     position = (0 0);
+     position = (1200 622);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("0-3_days" "4-10_days" "11-30_days");
 }
@@ -122,7 +122,7 @@ node Age
 node LVH
 {
      label = "";
-     position = (0 0);
+     position = (765 428);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("yes" "no");
 }
@@ -130,7 +130,7 @@ node LVH
 node DuctFlow
 {
      label = "";
-     position = (0 0);
+     position = (185 428);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Lt_to_Rt" "None" "Rt_to_Lt");
 }
@@ -138,7 +138,7 @@ node DuctFlow
 node CardiacMixing
 {
      label = "";
-     position = (0 0);
+     position = (475 428);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("None" "Mild" "Complete" "Transp.");
 }
@@ -146,7 +146,7 @@ node CardiacMixing
 node LungParench
 {
      label = "";
-     position = (0 0);
+     position = (1345 428);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Normal" "Congested" "Abnormal");
 }
@@ -154,7 +154,7 @@ node LungParench
 node LungFlow
 {
      label = "";
-     position = (0 0);
+     position = (1055 428);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("Normal" "Low" "High");
 }
@@ -162,7 +162,7 @@ node LungFlow
 node Sick
 {
      label = "";
-     position = (0 0);
+     position = (1635 428);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("yes" "no");
 }

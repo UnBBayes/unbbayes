@@ -62,6 +62,14 @@ formato XMLBIF em `examples/bn/xml-bif/asia.xml`.
 ![A janela Abrir da galeria com Asia selecionado: crédito, fonte e licença à direita](../assets/gallery-desktop/open-from-gallery-pt.png#only-light)
 ![A janela Abrir da galeria com Asia selecionado: crédito, fonte e licença à direita](../assets/gallery-desktop/open-from-gallery-pt-dark.png#only-dark)
 
+**Ou baixe pela galeria.** Em [Baixar um modelo da galeria](galeria-baixar.md), clique em **Baixar .net** no item *Asia (chest clinic)*. Depois escolha **Arquivo > Abrir...** (*File > Open...*), vá à sua pasta de downloads e abra `asia.net`. Abre também em versões antigas: conferido até o UnBBayes 4.22. É a mesma rede; o arquivo também traz o crédito dos autores e a fonte nas propriedades da rede.
+
+![O item Asia na página de download da galeria: tamanho, os botões Baixar .net e Fonte, e o crédito](../assets/tutorials/first-network-gallery-pt/light/gallery-download.png#only-light)
+![O item Asia na página de download da galeria: tamanho, os botões Baixar .net e Fonte, e o crédito](../assets/tutorials/first-network-gallery-pt/dark/gallery-download.png#only-dark)
+
+![Arquivo > Abrir... com asia.net selecionado na pasta de downloads](../assets/tutorials/first-network-gallery-pt/light/gallery-download-open.png#only-light)
+![Arquivo > Abrir... com asia.net selecionado na pasta de downloads](../assets/tutorials/first-network-gallery-pt/dark/gallery-download-open.png#only-dark)
+
 ![A rede Asia aberta no modo de edição: oito nós, A, S, T, L, B, E, X e D, ligados por setas](../assets/tutorials/first-network-pt/light/01-open.png#only-light)
 ![A rede Asia aberta no modo de edição: oito nós, A, S, T, L, B, E, X e D, ligados por setas](../assets/tutorials/first-network-pt/dark/01-open.png#only-dark)
 
@@ -205,6 +213,36 @@ Para criar a rede do zero:
    O formato `.net` (Hugin) guarda nós, estados, tabelas e posições; o XMLBIF (`.xml`) e o `.net.gz` também
    estão disponíveis. O que cada formato guarda está em [File formats](../reference/file-formats.md) (em
    inglês).
+
+## 6. Experimente um modelo maior
+
+A Asia tem oito nós. O UnBBayes também traz cinco modelos maiores da [galeria](galeria.md), em
+`examples/gallery/bnlearn/`. O *Insurance* tem 27 nós e 52 arcos. Ele estima os custos de um sinistro de
+seguro de carro a partir do motorista, do carro e de onde ele fica guardado (modelo de J. Binder,
+D. Koller, S. Russell e K. Kanazawa, 1997).
+
+1. Escolha **Arquivo > Abrir...** (*File > Open...*), vá a `examples/gallery/bnlearn/` e abra `insurance.net`.
+2. Compile.
+3. Na árvore de evidências, abra **Age** e dê um duplo clique em **Adolescent**; depois clique em
+   **Propagar as evidências**.
+4. Abra **Accident** e compare seus estados com os de antes do achado:
+
+| Accident | Antes | Age = Adolescent |
+|---|---:|---:|
+| None | 71,59 % | 58,09 % |
+| Mild | 8,85 % | 12,59 % |
+| Moderate | 8,03 % | 11,80 % |
+| Severe | 11,53 % | 17,52 % |
+
+Nada foi informado sobre como o adolescente dirige, mas a chance de nenhum acidente cai mais de 13
+pontos. Neste modelo, a idade define a aversão a risco e a habilidade do motorista, estas definem a
+qualidade da direção, e a qualidade da direção é uma das causas de Accident.
+
+![Insurance compilado, com Age = Adolescent: a árvore de evidências à esquerda mostra as crenças de Accident](../assets/tutorials/first-network-bigger-pt/light/06-insurance.png#only-light)
+![Insurance compilado, com Age = Adolescent: a árvore de evidências à esquerda mostra as crenças de Accident](../assets/tutorials/first-network-bigger-pt/dark/06-insurance.png#only-dark)
+
+Os outros quatro são Sachs, CHILD, Hailfinder e Win95pts. A [lista da galeria](galeria.md) traz as
+fontes e os créditos de cada um.
 
 ## Confira pela linha de comando
 

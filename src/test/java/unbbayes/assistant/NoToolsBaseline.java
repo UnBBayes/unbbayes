@@ -1,7 +1,6 @@
 package unbbayes.assistant;
 
 import java.io.File;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -152,21 +151,31 @@ final class NoToolsBaseline {
 	 * @param noTools   this arm's results
 	 */
 	static String comparison(String model, List<EvalRunner.Result> withTools, List<EvalRunner.Result> noTools) {
+		// #1057: a task counts only when both arms graded it, so a provider error in either arm (a 503, the
+		// daily limit) leaves the task out of both columns instead of scoring against one of them
+		Map<String, EvalRunner.Result> tools = new LinkedHashMap<String, EvalRunner.Result>();
+		for (EvalRunner.Result r : withTools) {
+			tools.put(r.id, r);
+		}
 		Map<String, int[]> perKind = new LinkedHashMap<String, int[]>(); // kind -> with, without, tasks
-		Set<String> ids = new LinkedHashSet<String>();
+		int notGraded = 0, missing = 0;
 		for (EvalRunner.Result r : noTools) {
-			ids.add(r.id);
+			EvalRunner.Result t = tools.get(r.id);
+			if (t == null) {
+				missing++; // e.g. the tools arm ran a narrower task prefix
+				continue;
+			}
+			if (EvalRunner.notGraded(r) || EvalRunner.notGraded(t)) {
+				notGraded++;
+				continue;
+			}
 			int[] c = perKind.get(r.kind);
 			if (c == null) {
 				perKind.put(r.kind, c = new int[3]);
 			}
+			c[0] += t.passed() ? 1 : 0;
 			c[1] += r.passed() ? 1 : 0;
 			c[2]++;
-		}
-		for (EvalRunner.Result r : withTools) {
-			if (ids.contains(r.id)) {
-				perKind.get(r.kind)[0] += r.passed() ? 1 : 0;
-			}
 		}
 		StringBuilder out = new StringBuilder();
 		out.append("### ").append(model).append(": with UnBBayes tools vs no tools (#1060)\n\n");
@@ -184,6 +193,14 @@ final class NoToolsBaseline {
 				.append(" / ").append(tasks).append("** | **").append(signed(with - without)).append("** |\n\n");
 		out.append("The no-tools arm gets the network as text and is graded on its answer only; the tools arm must also "
 				+ "call the right tool and state no unsupported number. Other kinds need tools and are left out.\n");
+		if (notGraded > 0) {
+			out.append("\nLeft out of both columns: ").append(notGraded)
+					.append(notGraded == 1 ? " task that was" : " tasks that were").append(" not graded in one arm or both (a provider error, see each arm's table).\n");
+		}
+		if (missing > 0) {
+			out.append("\nLeft out of both columns: ").append(missing)
+					.append(missing == 1 ? " task" : " tasks").append(" the no-tools arm ran and the tools arm did not.\n");
+		}
 		return out.toString();
 	}
 
@@ -191,26 +208,12 @@ final class NoToolsBaseline {
 		return n > 0 ? "+" + n : String.valueOf(n);
 	}
 
-	/** Runs this arm on every task whose id starts with {@code prefix}, skipping the kinds it does not grade. */
-	List<EvalRunner.Result> runAll(Iterable<JSONObject> tasks, String prefix) throws IOException, InterruptedException {
-		List<EvalRunner.Result> results = new ArrayList<EvalRunner.Result>();
-		for (JSONObject task : tasks) {
-			if (!task.getString("id").startsWith(prefix)) {
-				continue;
-			}
-			EvalRunner.Result r = run(task);
-			// as in the tools arm: a free tier's 429 is waited out, not counted as a failure
-			for (int attempt = 0; r != null && EvalRunner.rateLimited(r)
-					&& attempt < EvalRunner.RATE_LIMIT_WAITS_SECONDS.length; attempt++) {
-				Thread.sleep(EvalRunner.RATE_LIMIT_WAITS_SECONDS[attempt] * 1000L);
-				r = run(task);
-			}
-			if (r != null) {
-				results.add(r);
-				System.out.println(r.id + " (no tools): " + (r.passed() ? "pass" : "FAIL " + r.failure) + " ("
-						+ r.millis / 1000 + " s)");
-			}
-		}
-		return results;
+	/**
+	 * Runs this arm on every task whose id starts with {@code prefix}, skipping the kinds it does not grade;
+	 * waits, retries and the daily limit work as in the tools arm ({@link EvalRunner#runEach}).
+	 */
+	List<EvalRunner.Result> runAll(Iterable<JSONObject> tasks, String prefix) throws InterruptedException {
+		return EvalRunner.runEach(tasks, prefix, this::run, task -> grades(task.getString("kind")),
+				EvalRunner.PAUSE_SECONDS, Thread::sleep, " (no tools)", EvalRunner.DAILY_LIMIT_REACHED);
 	}
 }

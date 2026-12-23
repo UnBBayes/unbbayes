@@ -1,0 +1,109 @@
+{
+  "name": "rel-arxiv",
+  "about": "Column kinds for the H5 loader (issue #2425), written from the documentation cited in 'doc' and the manifest, never from data values. Keys and time columns come from manifest.yaml. Columns not listed are classified by the plan's rules (section 2.3).",
+  "source": {
+    "repository": "stanford-star/relbench-v2-extra",
+    "revision": "6b02dae348f68ecf5b08d8587ccdc839c2c33e3e",
+    "licence": "CC BY 4.0 (plan 2.3)",
+    "files": {
+      "db/authors.parquet": "3b987ccbf6474e15555ba01b134301ad0a3eda5d466b5eb71446987a1c744c44",
+      "db/categories.parquet": "5ba65a4e34e2cf45f5eaa278b6808f01b98c42824e0dd6c4c91e1509e89da40d",
+      "db/citations.parquet": "22cbb1cc68b1bfa55ed023fdfb687173d8bef24e6b2d4fe67ce0a6f64c9ff0ed",
+      "db/paperAuthors.parquet": "0b769e2faee764a353ff084de73d996503c8b8ec0ec86dea1fd255e03ed765eb",
+      "db/paperCategories.parquet": "d740a664b002b0b862c60ac78759bcf34019e0fb8e619f5311b5d15a64462f91",
+      "db/papers.parquet": "6cf8ab7ba167468b0800e4315f7ca5a7d974364e3f858ec4bd969b9a4f0f0d27",
+      "manifest.yaml": "788ca6037dc4b553a1e0c6f018050736637edb0f2da98e91b0aaf3f7a63f637e"
+    }
+  },
+  "tables": {
+    "authors": {
+      "columns": {
+        "Name": "id",
+        "ORCID": "id"
+      }
+    },
+    "categories": {
+      "columns": {
+        "Category": "id"
+      }
+    },
+    "citations": {
+      "columns": {
+        "Submission_Date": "date"
+      }
+    },
+    "paperAuthors": {
+      "columns": {
+        "Submission_Date": "date"
+      }
+    },
+    "paperCategories": {
+      "columns": {
+        "Submission_Date": "date"
+      }
+    },
+    "papers": {
+      "columns": {
+        "arXiv_Code": "id",
+        "Title": "text",
+        "Abstract": "text",
+        "Submission_Date": "date",
+        "DOI": "id"
+      }
+    }
+  },
+  "doc": {
+    "authors.Name": {
+      "source": "https://github.com/PKUTHM/arxiv-physics/blob/main/README.md",
+      "line": "researchers identified by ORCID",
+      "note": "Name itself is not described; a person's name"
+    },
+    "authors.ORCID": {
+      "source": "https://github.com/PKUTHM/arxiv-physics/blob/main/README.md",
+      "line": "mapped via unique ORCID identifiers"
+    },
+    "categories.Category": {
+      "source": "https://github.com/snap-stanford/relbench/blob/main/provenance/arxiv.py",
+      "line": "categories Category = LabelEncoder fit_transform of the category name",
+      "note": "an integer code, one per row of the categories table"
+    },
+    "citations.Submission_Date": {
+      "source": "https://github.com/snap-stanford/relbench/blob/main/provenance/arxiv.py",
+      "line": "Submission_Date parsed with format %Y%m%d",
+      "note": "the manifest's time column"
+    },
+    "paperAuthors.Submission_Date": {
+      "source": "https://github.com/snap-stanford/relbench/blob/main/provenance/arxiv.py",
+      "line": "Submission_Date parsed with format %Y%m%d",
+      "note": "the manifest's time column"
+    },
+    "paperCategories.Submission_Date": {
+      "source": "https://github.com/snap-stanford/relbench/blob/main/provenance/arxiv.py",
+      "line": "Submission_Date merged from papers",
+      "note": "the manifest's time column"
+    },
+    "papers.Abstract": {
+      "source": "https://github.com/PKUTHM/arxiv-physics/blob/main/README.md",
+      "line": "Core metadata (Title, Abstract, Date, DOI)"
+    },
+    "papers.DOI": {
+      "source": "https://github.com/PKUTHM/arxiv-physics/blob/main/README.md",
+      "line": "Core metadata (Title, Abstract, Date, DOI)",
+      "note": "a DOI names one paper"
+    },
+    "papers.Submission_Date": {
+      "source": "https://github.com/snap-stanford/relbench/blob/main/provenance/arxiv.py",
+      "line": "Submission_Date parsed with format %Y%m%d",
+      "note": "the manifest's time column"
+    },
+    "papers.Title": {
+      "source": "https://github.com/PKUTHM/arxiv-physics/blob/main/README.md",
+      "line": "Core metadata (Title, Abstract, Date, DOI)"
+    },
+    "papers.arXiv_Code": {
+      "source": "https://info.arxiv.org/help/arxiv_identifier.html",
+      "line": "arXiv:YYMM.NNNNN",
+      "note": "the column is not described; it holds a paper's arXiv identifier"
+    }
+  }
+}

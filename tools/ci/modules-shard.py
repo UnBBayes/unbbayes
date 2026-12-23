@@ -3,10 +3,12 @@
 
     tools/ci/modules-shard.py <shard>          prints the shard's modules, comma separated, for `mvn -pl`
     tools/ci/modules-shard.py --test <shard>   prints the shard's surefire `-Dtest` value, or nothing
+    tools/ci/modules-shard.py --args <shard>   prints the shard's extra Maven arguments (-D settings the tests read), or nothing
     tools/ci/modules-shard.py --check          fails unless the shards together hold every module, once
     tools/ci/modules-shard.py --shards         prints the shard names, one per line
     tools/ci/modules-shard.py --shards-json    the shard names as a JSON array, for a workflow matrix
     tools/ci/modules-shard.py --needed LIST    the shards that have an affected module, as a JSON array (#1562)
+    tools/ci/modules-shard.py --route SHARDS MAC_ON MAC_SHARDS [hosted|mac]   the hosted or the Mac shards as a JSON array (#1533, see route())
     tools/ci/modules-shard.py <shard> --only LIST   the shard's affected modules only
 
 LIST is the `module_list` output of select_jobs.py: a JSON array of folders such as
@@ -36,12 +38,20 @@ from pathlib import Path
 # the modules that take most of the time (measured on main, 2026-12-12: 9.0, 7.4, 4.5 and 4.2 of 29 min).
 # markov-sbn and sbn-cli used to be one shard of two modules run one after the other, about 3.5 to 4.5 min each
 # (MarkovEngineTest 220 s; unbbayes.prs.sbn.MainTest about the same); each now has its own (#1575).
+H9_BAR = 'H9Test#twentyTheoriesTenCasesFiveQueriesAgreeWithTheLearnerTo1e6'   # the 20-theory bar: 40 of learning-mebn's 50 minutes
+
 SLOW = {
     'protege': ['unbbayes.gui.mebn.ontology.protege'],
     'protege-query': ['unbbayes.gui.mebn.ontology.protege'],
     'optimizer': ['OptimizerUtils'],
     'markov-sbn': ['MarkovEngine'],
     'sbn-cli': ['unbbayes.prs.sbn/cli'],
+    # the MEBN-learning export took 47 of the 56.7 minutes `rest` needed on #2482 (#2508); it needs no MySQL or R.
+    # 40 of its 50 minutes are one test, the H9 bar, so it runs in two parts of the theories (-Dh9.slice, ARGS) and
+    # every other class runs in `learning-mebn` (SPLIT below; #2533)
+    'learning-mebn': ['unbbayes.learning.mebn'],
+    'learning-mebn-h9-1': ['unbbayes.learning.mebn'],
+    'learning-mebn-h9-2': ['unbbayes.learning.mebn'],
 }
 SHARDS = list(SLOW) + ['rest']
 
@@ -52,6 +62,19 @@ SPLIT = {
         'protege-query': ['ProtegeGuiQueryPathTest'],
         'protege': None,
     },
+    # a `Class#method` entry names one test method; the catch-all runs the rest of the class and every other class,
+    # so a class added later runs in `learning-mebn`, exactly once
+    'unbbayes.learning.mebn': {
+        'learning-mebn-h9-1': [H9_BAR],
+        'learning-mebn-h9-2': [H9_BAR],
+        'learning-mebn': None,
+    },
+}
+
+# extra Maven arguments of a shard (a `-D` the tests read): H9's theories in two disjoint parts that together are every theory
+ARGS = {
+    'learning-mebn-h9-1': ['-Dh9.slice=1/2'],
+    'learning-mebn-h9-2': ['-Dh9.slice=2/2'],
 }
 
 
@@ -61,7 +84,7 @@ def test_filter(shard):
         if shard in parts:
             if parts[shard] is not None:
                 return ','.join(parts[shard])
-            return ','.join('!' + c for other, classes in parts.items() if classes for c in classes)
+            return ','.join(dict.fromkeys('!' + c for other, classes in parts.items() if classes for c in classes))
     return ''
 
 
@@ -77,7 +100,7 @@ def check_split(modules, root=None):
             if module not in SLOW.get(shard, []):
                 raise SystemExit('shard %s does not hold split module %s' % (shard, module))
             for c in classes or []:
-                if not list((root / module / 'src' / 'test' / 'java').rglob(c + '.java')):
+                if not list((root / module / 'src' / 'test' / 'java').rglob(c.split('#')[0] + '.java')):
                     raise SystemExit('test class %s of shard %s is not in %s' % (c, shard, module))
 
 
@@ -107,6 +130,26 @@ def needed_shards(modules, module_list):
     """The shards that hold at least one affected module, in SHARDS order."""
     affected = set(affected_modules(modules, module_list))
     return [name for name in SHARDS if affected.intersection(shard_modules(name, modules))]
+
+
+DEFAULT_MAC_SHARDS = ['markov-sbn', 'sbn-cli']
+
+
+def route(shards, mac_on, mac_shards=None):
+    """Which of `shards` (a JSON array text, or empty for every shard) run on the maintainer's Mac and which on GitHub's runners (#1533).
+    The Mac takes only `mac_shards` (comma separated; default markov-sbn,sbn-cli: shards that need no service, no R and no display) and only when
+    `mac_on` is true: the repository variable MAC_RUNNER is `on` and the run is allowed on a self-hosted runner (a push here, or a pull request from this
+    repository, never a fork). Anything else, an unreadable list included, keeps every shard hosted: MAC_RUNNER=off is the way back."""
+    try:
+        wanted = json.loads(shards) if str(shards or '').strip() else list(SHARDS)
+        if not isinstance(wanted, list):
+            raise ValueError
+    except ValueError:
+        wanted = list(SHARDS)
+    names = [m.strip() for m in (mac_shards or ','.join(DEFAULT_MAC_SHARDS)).split(',') if m.strip()]
+    movable = [n for n in names if n in SHARDS and n != 'rest']
+    mac = [n for n in wanted if mac_on and n in movable]
+    return {'hosted': [n for n in wanted if n not in mac], 'mac': mac}
 
 
 def all_modules(pom=None):
@@ -147,8 +190,17 @@ def main(argv):
             raise SystemExit('unknown shard %r; one of: %s' % (argv[2], ', '.join(SHARDS)))
         print(test_filter(argv[2]))
         return
+    if len(argv) == 3 and argv[1] == '--args':
+        if argv[2] not in SHARDS:
+            raise SystemExit('unknown shard %r; one of: %s' % (argv[2], ', '.join(SHARDS)))
+        print(' '.join(ARGS.get(argv[2], [])))
+        return 0
     if len(argv) == 3 and argv[1] == '--needed':
         print(json.dumps(needed_shards(all_modules(), argv[2])))
+        return
+    if len(argv) >= 4 and argv[1] == '--route':
+        routed = route(argv[2], argv[3].strip().lower() in ('1', 'true', 'on', 'yes'), argv[4] if len(argv) > 4 else None)
+        print(json.dumps(routed[argv[5]] if len(argv) > 5 and argv[5] in routed else routed))
         return
     if len(argv) == 4 and argv[2] == '--only':
         modules = all_modules()

@@ -1,0 +1,127 @@
+{
+ "entities": {},
+ "kb": null,
+ "answers": [
+  {
+   "args": ["Empresa1"],
+   "node": "Socio",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Empresa2"],
+   "node": "Socio",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Empresa1"],
+   "node": "Tamanho",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Empresa2"],
+   "node": "Tamanho",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao1"],
+   "node": "VencedorLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao2"],
+   "node": "VencedorLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao1"],
+   "node": "DonoLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao2"],
+   "node": "DonoLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao1"],
+   "node": "ProjetoBasicoLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao2"],
+   "node": "ProjetoBasicoLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao1"],
+   "node": "ObjetoLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao2"],
+   "node": "ObjetoLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Orgao1",
+    "Objeto1"
+   ],
+   "node": "ConhecimentoDoObjeto",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Orgao1",
+    "Objeto2"
+   ],
+   "node": "ConhecimentoDoObjeto",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Empresa1",
+    "Empresa1"
+   ],
+   "node": "RelacaoPessoal",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "Empresa1",
+    "Empresa2"
+   ],
+   "node": "RelacaoPessoal",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ProjetoBasico1",
+    "Objeto1"
+   ],
+   "node": "ProjetoBasicoDerivadoObjeto",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "ProjetoBasico1",
+    "Objeto2"
+   ],
+   "node": "ProjetoBasicoDerivadoObjeto",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao1"],
+   "node": "IrregularidadeLicitacao",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["Licitacao2"],
+   "node": "IrregularidadeLicitacao",
+   "error": "SSBN_FAILED"
+  }
+ ],
+ "model": "examples/mebn/CGU/versao 2/Licitacao05.ubf",
+ "id": "CGU-Licitacao05",
+ "issues": []
+}

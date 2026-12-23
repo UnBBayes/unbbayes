@@ -4,30 +4,27 @@
 
 ## Mailing list / long form
 
-**Subject:** UnBBayes {{core}} released: a security fix (XMLBIF files), atomic saving and inference fixes
+**Subject:** UnBBayes {{core}} released: robust files, a gallery of networks and learning from data in the action layer
 
 Hello,
 
 UnBBayes {{core}} is out. UnBBayes is a free, open-source editor and framework for probabilistic networks
 (Bayesian networks, influence diagrams, and MEBN/PR-OWL through plug-ins), started at the University of Brasília.
-It follows {{published}} (6 December 2026), the first release from GitHub since 4.22.18 in 2020.
+It follows 4.49.0 (13 December 2026).
 
-**Please upgrade: this release fixes a security problem.** XMLBIF (.xml) files could make older versions read a
-local file or contact a URL (external XML entities, XXE, #752). {{published}} and every earlier version are
-affected, in the desktop application, the MCP server and the web import. Until you upgrade, open XMLBIF files
-only from people you trust. Details: https://unbbayes.org/unbbayes/project/security-xmlbif-xxe/
+What is new:
 
-What else is new since {{published}}:
+- File > Open from Gallery... lists five bnlearn networks (Sachs, CHILD, Insurance, Hailfinder, Win95pts) with
+  their credit, source and licence, checks each download against a pinned SHA-256 and opens it.
+- `load_data`, `learn_network` and `fit_cpts` bring learning from data to the action layer (the Learning
+  plug-in 1.16.0 follows this release).
+- Large MEBN ground networks compile: the largest clique of one study falls from 143 million to 8 million cells.
+- log4j 1.2 is removed. Posteriors are normalised to 1e-6. Empty or garbage .dne files are refused with an error.
+  The network window's toolbar has names for screen readers.
+- The early Spring Boot REST server module is removed; its replacement, the web server's REST API v1, comes with Web 1.1.0, the next release.
 
-- Saving a .net, .dne or .xml file is atomic: a failed save no longer leaves a half-written file.
-- Files that did not survive a save and open again are fixed (names with a space, comma, quote or backslash),
-  and a truncated .net file gives a clear message.
-- Junction tree and evidence fixes: wrong message absorption, shared temporary tables, a slowdown after huge
-  tables, soft evidence applied twice, and wrong probabilities of evidence in influence diagrams.
-- The new UnBBayes brand mark in the window, Dock and About dialog; new structure-learning algorithms in the
-  Learning plug-in; translated names and texts in the LPE and Noisy-MAX plug-ins.
+Not on Maven Central yet: the upload waits for Central's monthly cap, until 2027-01-01 (UTC).
 
-Announcement: https://unbbayes.org/news/2026-12-core-stable/
 Download (needs Java 21): https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 Known limits, and what to do about each: https://unbbayes.org/unbbayes/user-guide/#known-limits
@@ -38,7 +35,7 @@ Where to go next:
   https://unbbayes.org/unbbayes/tutorials/
 - User guide: every menu, panel and setting, and where to look when something surprises you.
   https://unbbayes.org/unbbayes/user-guide/
-- What's new: every change since {{published}}; each release has its own page.
+- What's new: what is new in this release; each release has its own page.
   https://unbbayes.org/unbbayes/project/whats-new/{{core}}/
 - Release page: the download, its SHA-256 checksums, and the full release notes.
   https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
@@ -48,18 +45,15 @@ Rommel Carvalho
 
 ## Short post (about 280 characters)
 
-UnBBayes {{core}} is out, with a security fix: XMLBIF files could make older versions read local files (XXE).
-Please upgrade. Also atomic saving, inference fixes and a new brand mark. Details: https://unbbayes.org/news/2026-12-core-stable/
+UnBBayes {{core}} is out: a gallery of bnlearn networks (File > Open from Gallery...), learning from data in the action layer, faster MEBN compiling, log4j 1.2 removed. Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 ## Longer social post (LinkedIn and similar)
 
 UnBBayes, the open-source Bayesian network editor started at the University of Brasília, has a new release:
-{{core}}, shortly after {{published}}.
+{{core}}.
 
-[Optional personal line from Rommel.] It fixes a security problem in the XMLBIF readers (external XML
-entities: a crafted file could read a local file), so please upgrade. It also saves files atomically, so a
-failed save never leaves a half-written network, and fixes junction tree, soft evidence and influence diagram
-errors found by new tests.
+[Optional personal line from Rommel.] It adds a gallery of five bnlearn networks with credit, source and licence,
+learning from data in the action layer, and faster compiling of large MEBN ground networks. It removes log4j 1.2,
+tightens the numbers and gives the network window's toolbar names for screen readers.
 
-Details: https://unbbayes.org/news/2026-12-core-stable/
 Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}

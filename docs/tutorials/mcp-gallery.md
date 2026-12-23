@@ -59,6 +59,14 @@ The 92.9% adds up TenThou, HundredThou and Million, which are the states at $10,
 
 UnBBayes tools called: yes (open_network, query). The engine's number is 92.90%; the answer quotes it: yes.
 
+## In Claude Desktop
+
+The same question in Claude Desktop, with the UnBBayes extension of 1.2.2 installed from a fresh download and no copy of `insurance.net` in the networks folder: the extension bundles the gallery networks, so Claude opens the network by name and answers about 92.9%, with the same four numbers.
+
+![Claude Desktop answers the Insurance question with UnBBayes: about 92.9%, and the four ThisCarCost probabilities](../assets/mcp-gallery/claude-desktop-insurance.png)
+
+(Version 1.2.1 needed the file copied into the networks folder first.)
+
 ## Is the number right?
 
 Two checks, both reproducible:

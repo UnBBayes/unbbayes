@@ -40,6 +40,12 @@ public final class RoundTrip {
 		/** The cells of the largest clique of the junction tree and of all cliques (-1 when the network has none): what a query costs in memory. */
 		public final long largestCliqueCells;
 		public final long totalCliqueCells;
+		/**
+		 * The same posterior in double precision on the engine's own junction tree (R43, {@link DoublePass}), a record beside {@link #marginals}, never
+		 * a replacement; {@code null} when it could not be computed, and then {@link #doubleError} says why.
+		 */
+		public double[] doubleMarginals;
+		public String doubleError;
 
 		Result(double[] marginals, List<String> warnings, List<String> contextFailures, long largestCliqueCells, long totalCliqueCells) {
 			this.marginals = marginals;
@@ -279,18 +285,20 @@ public final class RoundTrip {
 			ssbn = service.executeQuery(mebn, PowerLoomKB.getNewInstanceKB(), generator, Collections.singletonList(query));
 		} catch (RuntimeException e) {
 			// a relation finding that is missing is an unknown context for UnBBayes' evaluator (open world, #2118); for the key of a hub count
-			// the evaluator unboxes the null and throws a NullPointerException (#2273): say what is missing instead
+			// the evaluator stops with an UnknownContextNodeException (MEBN 1.23.0, #2480; a NullPointerException before, #2273): say which
+			// relation finding is missing instead. The class is matched by name: the Python bridge compiles this module against the released
+			// MEBN plug-in (build_bridge.py's MEBN_PLUGIN_VERSION), which has no UnknownContextNodeException and still throws the NullPointerException
 			List<String> missing = new ArrayList<String>();
 			for (String w : warnings) {
 				if (w.startsWith("the relation ")) {
 					missing.add(w.substring(0, w.indexOf(" has no finding")).substring("the relation ".length()));
 				}
 			}
-			boolean npe = false;
-			for (Throwable t = e; t != null && !npe; t = t.getCause()) {
-				npe = t instanceof NullPointerException;
+			boolean unknown = false;
+			for (Throwable t = e; t != null && !unknown; t = t.getCause()) {
+				unknown = t instanceof NullPointerException || "unbbayes.prs.mebn.ssbn.exception.UnknownContextNodeException".equals(t.getClass().getName());
 			}
-			if (npe && !missing.isEmpty()) {
+			if (unknown && !missing.isEmpty()) {
 				throw new IllegalStateException("The query " + resident + java.util.Arrays.toString(arguments) + " cannot be answered: the relation finding"
 						+ (missing.size() > 1 ? "s" : "") + " of " + missing + " " + (missing.size() > 1 ? "are" : "is") + " missing, which UnBBayes reads as unknown, "
 						+ "and its context evaluation fails on an unknown context (#2273, #2118); add the missing relation findings", e);
@@ -344,7 +352,15 @@ public final class RoundTrip {
 				total += cells;
 			}
 		}
-		return new Result(marginals, warnings, failures, largest, total);
+		Result result = new Result(marginals, warnings, failures, largest, total);
+		try {
+			result.doubleMarginals = inLearnerOrder(resident, node, DoublePass.marginal((ProbabilisticNetwork) net, node));
+		} catch (OutOfMemoryError e) {
+			result.doubleError = "out_of_memory";
+		} catch (Exception | StackOverflowError e) {
+			result.doubleError = e.getClass().getSimpleName() + ": " + e.getMessage();
+		}
+		return result;
 	}
 
 	/**

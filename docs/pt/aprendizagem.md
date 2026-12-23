@@ -37,6 +37,12 @@ Abra o UnBBayes de novo: o menu **Ferramentas** (*Tools*) passa a ter **Aprendiz
 - As janelas da aprendizagem seguem o idioma do UnBBayes, português ou inglês, e abrem centradas na janela do
   UnBBayes, que é a dona delas ([#492](https://github.com/UnBBayes/unbbayes/issues/492)). As figuras desta página
   estão em português; o [tutorial em inglês](../tutorials/learning.md) mostra as mesmas janelas em inglês.
+- Desde a versão 1.16.0 os quatro itens do menu têm ícones desenhados em SVG
+  ([#1806](https://github.com/UnBBayes/unbbayes/issues/1806)): ficam nítidos em qualquer escala da tela e seguem
+  o tema claro ou escuro, como os ícones do próprio UnBBayes.
+
+![O menu Ferramentas com os quatro itens da aprendizagem, Virtual Evidence Learning, BAN, TAN e Aprendizagem, cada um com o seu ícone](../assets/tutorials/learning-menu-pt/light/tools-menu.png#only-light)
+![O menu Ferramentas com os quatro itens da aprendizagem, Virtual Evidence Learning, BAN, TAN e Aprendizagem, cada um com o seu ícone](../assets/tutorials/learning-menu-pt/dark/tools-menu.png#only-dark)
 
 ## Os dados
 
@@ -133,14 +139,23 @@ A janela seguinte define como a estrutura é aprendida.
 O GES não precisa da ordem, então você pode deixar a lista como está. Mantenha o padrão, **Scoring**, **GES**
 e **BIC**, e clique em **Continuar** (Continue).
 
+Desde a versão 1.16.0 ([#883](https://github.com/UnBBayes/unbbayes/issues/883)), o *HillClimbing*, o *Tabu* e o
+*GES* escolhem numa ordem fixa entre dois movimentos cujas pontuações diferem por menos de 1e-9; assim o ruído de
+arredondamento nunca decide entre redes que se ajustam igualmente bem aos dados, e os mesmos dados dão a mesma rede
+em qualquer computador. Em dados com esses quase-empates a rede pode ser diferente da que a versão 1.15.0
+aprendia.
+
 ## 3. Confira a estrutura aprendida
 
 O UnBBayes aprende a estrutura e a mostra na janela **Edição da Rede de Aprendizagem** (*Edit the Learned
-Network*). Ainda dá para acrescentar arcos aqui com o primeiro botão da barra. Alguns nós ficam fora de vista
-à direita: role a janela ou aumente-a ([#491](https://github.com/UnBBayes/unbbayes/issues/491)).
+Network*). Ainda dá para acrescentar arcos aqui com o primeiro botão da barra. Desde o UnBBayes 4.50.0 a janela
+abre larga o bastante para a rede inteira ([#491](https://github.com/UnBBayes/unbbayes/issues/491)).
 
 ![A janela Edição da Rede de Aprendizagem: os nós aprendidos, todos os arcos com seta, dois deles tracejados, e dois botões na barra](../assets/tutorials/learning-pt/light/04-structure.png#only-light)
 ![A janela Edição da Rede de Aprendizagem: os nós aprendidos, todos os arcos com seta, dois deles tracejados, e dois botões na barra](../assets/tutorials/learning-pt/dark/04-structure.png#only-dark)
+
+O arco Cance → Dispneia passa por trás de XRay: o único arco que chega a XRay ou sai dela é TbOrca → XRay. Arraste
+XRay para baixo para ver o arco sozinho ([#2484](https://github.com/UnBBayes/unbbayes/issues/2484)).
 
 As arestas aprendidas:
 
@@ -245,7 +260,11 @@ neste exemplo da Ásia ele só acha a estrutura verdadeira a partir de cerca de 
 grau de liberdade antes de poder manter um arco; assim, em dados largos e com poucas linhas, o PC-stable
 descarta os arcos para os quais tem dados de menos, e termina em segundos onde poderia levar mais de meia hora.
 A janela mostra esse limite abaixo da lista de algoritmos; marque **Sem limite (pode ser lento)** para testar
-todos os pares mesmo assim, ou digite `0.01, rows=10` na caixa **Parâmetro** para outro limite.
+todos os pares mesmo assim, ou digite `0.01, rows=10` na caixa **Parâmetro** para outro limite (`rows=0` é o
+mesmo que sem limite).
+
+![A janela do algoritmo com o paradigma IC e o PC-stable escolhidos: abaixo da lista de algoritmos, o limite do PC-stable, 5 linhas por grau de liberdade, e a opção "Sem limite (pode ser lento)" estão habilitados](../assets/tutorials/learning-pt/light/07-pcstable.png#only-light)
+![A janela do algoritmo com o paradigma IC e o PC-stable escolhidos: abaixo da lista de algoritmos, o limite do PC-stable, 5 linhas por grau de liberdade, e a opção "Sem limite (pode ser lento)" estão habilitados](../assets/tutorials/learning-pt/dark/07-pcstable.png#only-dark)
 
 ## GES
 
@@ -259,7 +278,12 @@ invertê-lo. O *GES_DAG* também escolhe uma rede da classe, e desenha todos os 
 padrão da janela desde a versão 1.15.0 do plug-in ([#1083](https://github.com/UnBBayes/unbbayes/issues/1083));
 a [seção 3](#3-confira-a-estrutura-aprendida) mostra os seus arcos tracejados nos dados deste tutorial. Use uma pontuação que dê a mesma
 pontuação a redes equivalentes: *BIC*, *MDL*, *AIC* ou *BDEU* (não *GH* nem *K2*). A caixa **Parâmetro** (Parameter)
-pode ter `maxMoves=N` para parar depois de N passos; senão, deixe-a vazia. A ordem das variáveis não importa,
+pode ter `maxMoves=N` para parar depois de N passos, e `turning=0` para deixar de fora a fase de inversão;
+senão, deixe-a vazia. Desde a versão 1.16.0 do plug-in ([#1091](https://github.com/UnBBayes/unbbayes/issues/1091)),
+depois de acrescentar e remover arestas o GES também tenta inverter cada arco que a classe obriga, e repete as
+três fases enquanto alguma melhora a pontuação; assim ele sai de classes em que só acrescentar e remover arestas
+ficaria preso. Ele também só pontua de novo os movimentos perto da última mudança, o que o torna várias vezes
+mais rápido em redes do tamanho da Alarm. A ordem das variáveis não importa,
 e os arcos obrigatórios e proibidos do botão **Relações** são mantidos. Em dados amostrados da rede Ásia, o
 GES com BIC acha a classe verdadeira a partir de cerca de 50.000 linhas; na rede Alarm, de 37 variáveis, ele
 acha 44 dos 46 arcos com 10.000 linhas, em uma fração de segundo.
@@ -341,10 +365,17 @@ reamostras (limiar 0,5, os padrões daqui) aprendeu a rede mais próxima da verd
 27 variáveis, entre os algoritmos que não recebem a ordem verdadeira das variáveis: a 22,7 mudanças de arco, com 10.000 casos, contra 28,7 da busca tabu rodada uma vez e 27,3 do GES
 com BIC (cada um, média de 3 sementes). Levou 23 segundos em vez de meio segundo.
 
-## Problemas conhecidos
+## Aprender a partir de um programa ou de um assistente
 
-- [#491](https://github.com/UnBBayes/unbbayes/issues/491): a janela **Edição da Rede de Aprendizagem** é
-  pequena demais para a rede; role ou aumente a janela.
+Desde a versão 1.16.0 ([#1088](https://github.com/UnBBayes/unbbayes/issues/1088)) a mesma aprendizagem também
+são três ações da camada de ações do UnBBayes, as chamadas que o servidor MCP, o Assistente e os programas Java
+compartilham: `load_data` lê o arquivo deste tutorial (ou um arquivo CSV), `learn_network` aprende a estrutura e
+as tabelas, como esta janela, e `fit_cpts` aprende só as tabelas de uma rede que você já tem, como uma que você
+desenhou. Sem *a priori*, o `fit_cpts` soma um caso a cada célula da tabela, como esta janela; o parâmetro
+`pseudocount` define outro número, como `1e-6`, para ter quase as frequências simples dos dados
+([#2451](https://github.com/UnBBayes/unbbayes/issues/2451)). O
+[tutorial da API](../tutorials/learning-api.md#learn-through-the-action-layer) (em inglês) roda as três ações
+no `Chest_Clinic.txt`.
 
 ## Próximos passos
 

@@ -10,6 +10,7 @@ from pathlib import Path
 from . import __version__, confirm, mtheory
 from . import bootstrap as bs
 from .configs import MECHANISMS, PRESET_NAMES, preset
+from .core import PRIOR_BDEU1, PRIORS
 from .dataio import read_dataset
 from .datasets import describe
 from .generate import generate_to_folder
@@ -18,7 +19,7 @@ from .learn import learn_theory
 from .measure import Settings, run_h6c
 from .measure import render as render_h6c
 from .noisy_or import REGISTERED_MARGIN
-from .relational import RULE_SETS
+from .relational import RULE_SETS, dry_load_report, load_relbench, preprocess, read_declaration, render_dry_load
 from .report import render_report
 from .seeds import SeedPlan, checked_out_commit
 
@@ -67,6 +68,75 @@ def _confirmatory(args: argparse.Namespace) -> int:
         print(f"wrote {args.out / 'report.md'} and {', '.join(p.name for p in written)}")
     else:
         print(text)
+    return 0
+
+
+def _h5(args: argparse.Namespace) -> int:
+    """The H5 harness on the databases named by ``--relbench``, ``--db`` and ``--generated``.
+
+    With ``--run-freeze`` (#2514, #2519) every result-changing option is checked against the freeze before any data is
+    read: only ``--relbench`` with exactly the frozen databases, declarations, roots and time columns, the frozen folds
+    and resamples, the second rule set, and no ``--seed`` (the seeds come from the run-freeze merge commit, --freeze-commit). Without it, an H5
+    database is refused, before its data is read.
+    """
+    from . import h5
+    from .relational import load_database, load_relbench, read_declaration, sha256_file
+
+    for item in args.relbench:
+        if len(item) not in (3, 4):
+            raise ValueError(f"--relbench takes FOLDER DECLARATION ROOT [TIME_COLUMN], got {' '.join(item)}")
+    for item in args.db:
+        if len(item) not in (2, 3):
+            raise ValueError(f"--db takes SOURCE ROOT [TIME_COLUMN], got {' '.join(item)}")
+    frozen = args.run_freeze is not None
+    if args.freeze_commit is not None and not frozen:
+        raise ValueError("--freeze-commit goes with --run-freeze")
+    if frozen:  # every check before any data is read
+        fr = h5.load_frozen_run(args.run_freeze, args.freeze_commit)
+        h5.check_frozen_options(
+            fr,
+            [
+                (read_declaration(it[1])["name"], it[2], it[3] if len(it) == 4 else None, sha256_file(it[1]))
+                for it in args.relbench
+            ],
+            db=bool(args.db),
+            generated=bool(args.generated),
+            root_entities=args.root_entities is not None,
+            seed=args.seed is not None,
+            folds=args.folds,
+            resamples=args.resamples,
+            second_rule_set=not args.no_second_rule_set,
+        )
+    else:
+        for item in args.relbench:
+            name = read_declaration(item[1])["name"]
+            h5.check_run_freeze(name, None)  # an H5 database is refused here, before its data is read
+    dbs = []
+    for item in args.relbench:
+        dbs.append((load_relbench(item[0], item[1]), item[2], item[3] if len(item) == 4 else None))
+    for item in args.db:
+        raw = load_database(item[0])
+        h5.check_run_freeze(raw.name, None)
+        dbs.append((raw, item[1], item[2] if len(item) == 3 else None))
+    for seed in args.generated:
+        n = args.root_entities if args.root_entities is not None else 60
+        dbs.append((h5.generated_database(seed, n, f"generated-{seed}"), "T0", None))
+    if not dbs:
+        raise ValueError("name at least one database (--relbench, --db or --generated)")
+    summary = h5.run(
+        dbs,
+        args.out,
+        seed=None if frozen else (args.seed if args.seed is not None else 0),
+        folds=args.folds,
+        second_rule_set=not args.no_second_rule_set,
+        resamples=args.resamples,
+        run_freeze=args.run_freeze,
+        freeze_commit=args.freeze_commit,
+    )
+    if args.out:
+        print(f"wrote {args.out / 'h5.md'} and h5.json; verdict {summary['primary']['verdict']}")
+    else:
+        print(h5.render(summary))
     return 0
 
 
@@ -128,6 +198,71 @@ def _build_parser() -> argparse.ArgumentParser:
     i.add_argument("out", type=Path)
     i.add_argument("--rules", choices=sorted(RULE_SETS), default="main", help="preprocessing rule set (default main)")
 
+    y = sub.add_parser(
+        "dry-load",
+        help="load a RelBench database (parquet) against its declaration and report tables, kinds and order; no learning",
+    )
+    y.add_argument("source", type=Path, help="the database folder (manifest.yaml and db/*.parquet); never copied")
+    y.add_argument("declaration", type=Path, help="its declaration.json (data/h5/<db>/declaration.json)")
+    y.add_argument("--rules", choices=sorted(RULE_SETS), default="main", help="preprocessing rule set (default main)")
+    y.add_argument("--out", type=Path, default=None, help="folder for dry-load.md and dry-load.json (default: print)")
+
+    h = sub.add_parser(
+        "h5",
+        help="H5 harness: held-out log-loss of A0 against ONE (and FLAT) on relational databases (plan section 5, H5)",
+    )
+    h.add_argument(
+        "--relbench",
+        nargs="+",
+        action="append",
+        default=[],
+        metavar="ITEM",
+        help="a RelBench database: FOLDER DECLARATION ROOT [TIME_COLUMN] (read by load_relbench, every file checked "
+        "against the declaration; needs the extra 'parquet'); repeatable",
+    )
+    h.add_argument(
+        "--db",
+        nargs="+",
+        action="append",
+        default=[],
+        metavar="ITEM",
+        help="a database: SOURCE ROOT [TIME_COLUMN] (CSV folder with database.json, or SQLite; ROOT is the root table; "
+        "TIME_COLUMN, a declared date column of ROOT, gives a split by time); repeatable",
+    )
+    h.add_argument(
+        "--generated",
+        type=int,
+        action="append",
+        default=[],
+        metavar="SEED",
+        help="a generated G-main database from this seed (root T0); repeatable",
+    )
+    h.add_argument("--root-entities", type=int, help="--generated only: root entities (default 60)")
+    h.add_argument(
+        "--seed",
+        type=int,
+        help="seed of the split, of ONE's random instances and of the bootstrap (default 0); refused with --run-freeze, "
+        "where each database's seed comes from the run-freeze merge commit (--freeze-commit)",
+    )
+    h.add_argument("--folds", type=int, default=5, help="folds of a random split (plan: 5)")
+    h.add_argument("--resamples", type=int, default=10_000, help="bootstrap resamples (plan: 10000)")
+    h.add_argument("--no-second-rule-set", action="store_true", help="skip the sensitivity rule set")
+    h.add_argument(
+        "--run-freeze",
+        type=Path,
+        help="the run freeze file (format mebn-learning-h5-freeze/2), committed by the run-freeze pull request; "
+        "required for an H5 database, with --freeze-commit. A frozen run takes exactly rel-f1, rel-stack and rel-salt through --relbench, with the frozen "
+        "declarations, roots, time columns, folds and resamples; --db, --generated, --root-entities, --seed and "
+        "--no-second-rule-set are refused",
+    )
+    h.add_argument(
+        "--freeze-commit",
+        help="with --run-freeze: <c>, the merge commit of the run-freeze pull request on main (40 hex digits). The seeds "
+        "are base_seed(<c>, S); the run must be checked out at <c>^2, <c> on origin/main's first-parent line, and "
+        "<c>^1..<c> must change only the freeze file",
+    )
+    h.add_argument("--out", type=Path, help="folder for h5.md and h5.json (default: print the report)")
+
     d = sub.add_parser(
         "datasets", help="list the real data sets of the evaluation plan: source and licence status (no download)"
     )
@@ -144,6 +279,13 @@ def _build_parser() -> argparse.ArgumentParser:
         help="limit the aggregator search to a comma-separated subset of VALUE,ANY,MODE (off by default: all three). "
         "VALUE,ANY gives a theory whose every table family exports to UnBBayes as an exact table; MODE has no exact form there. "
         "With --noisy-or a chosen noisy-or is not an exact table (see docs/aggregators.md)",
+    )
+    l.add_argument(
+        "--prior",
+        choices=list(PRIORS),
+        default=PRIOR_BDEU1,
+        help="the prior over table cells, in every family's score and fitted table: BDeu1 (default; BDeu with "
+        "equivalent sample size 1) or CELL1 (one imaginary case per cell; evaluation plan 1.7, section 3.1)",
     )
     l.add_argument("--min-support", type=int, default=20, help="mark table rows fitted on fewer cases (default 20)")
     l.add_argument("--noisy-or", action="store_true", help="also fit a noisy-or candidate per family (off by default)")
@@ -228,6 +370,33 @@ def _overrides(args: argparse.Namespace) -> dict:
     return out
 
 
+def _dry_load(args: argparse.Namespace) -> int:
+    """Load a RelBench database and report it, with the wall time and the process's peak memory (issue #2425).
+
+    Nothing is learned or scored, and nothing derived from the data is written except the report itself.
+    """
+    import resource
+    import time
+
+    t0 = time.perf_counter()
+    db = load_relbench(args.source, args.declaration)
+    loaded = preprocess(db, RULE_SETS[args.rules])
+    report = dry_load_report(db, loaded, read_declaration(args.declaration))
+    report["seconds"] = round(time.perf_counter() - t0, 1)
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    # ru_maxrss is in bytes on macOS and in kilobytes on Linux
+    report["peak_rss_mb"] = round(peak / (1 << 20) if sys.platform == "darwin" else peak / 1024, 1)
+    text = render_dry_load(report) + f"\nLoaded in {report['seconds']} s; peak memory {report['peak_rss_mb']} MB.\n"
+    if args.out:
+        args.out.mkdir(parents=True, exist_ok=True)
+        (args.out / "dry-load.md").write_text(text)
+        (args.out / "dry-load.json").write_text(json.dumps(report, indent=2) + "\n")
+        print(f"wrote {args.out / 'dry-load.md'} and dry-load.json")
+    else:
+        print(text, end="")
+    return 0
+
+
 def import_warnings(folder: Path) -> list[dict]:
     """What `import` recorded in the data folder about relations it dropped (empty for a folder that was not imported)."""
     marker = folder / WARNINGS_FILE
@@ -267,6 +436,10 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"wrote {args.out} ({len(ld.schema.types)} types, {len(ld.schema.attrs)} templates, {sum(ld.row_counts.values())} rows)"
             )
+        elif args.command == "dry-load":
+            return _dry_load(args)
+        elif args.command == "h5":
+            return _h5(args)
         elif args.command == "datasets":
             print(describe(args.name))
         elif args.command == "learn":
@@ -282,6 +455,7 @@ def main(argv: list[str] | None = None) -> int:
                 noisy_or_margin=args.noisy_or_margin,
                 min_support=args.min_support,
                 aggregators=None if args.aggregators is None else [x.strip() for x in args.aggregators.split(",")],
+                prior=args.prior,
             )
             out = args.out or args.folder / "learned"
             out.mkdir(parents=True, exist_ok=True)
@@ -323,7 +497,13 @@ def main(argv: list[str] | None = None) -> int:
             out = args.out or args.theory.with_name("report.md")
             out.write_text(render_report(theory))
             print(f"wrote {out}")
-    except (OSError, ValueError, KeyError, RuntimeError) as e:  # BridgeError and JavaSideError are RuntimeErrors
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        RuntimeError,
+        ImportError,
+    ) as e:  # BridgeError and JavaSideError are RuntimeErrors
         print(f"mebn-learning: error: {e}", file=sys.stderr)
         return 1
     return 0

@@ -319,9 +319,11 @@ public class EntityTree{
 				EntityNode parentNode = lastNodeOfAPath; 
 				
 				for(int i = 0; i < ovArray.length; i++){
-					// avoid duplicates
-					if (!ovArray[i].equals(parentNode.getOv())
-							&& !arrayEntity[i].equalsIgnoreCase(parentNode.getEntityName())) {
+					// avoid duplicates: a level for this ordinary variable is added once per path. The test is on the
+					// variable, never on the entity name: two variables of one type (o1 and o2 in
+					// "o1 = TendererOf(k1)", "o2 = TendererOf(k2)") may take the same entity on a path, and that path
+					// still needs both levels (#2192).
+					if (!pathHasOrdinaryVariable(parentNode, ovArray[i])) {
 						EntityNode node = new EntityNode(arrayEntity[i], ovArray[i], parentNode); 
 						parentNode.addChildren(node);		
 						parentNode = node; 
@@ -336,9 +338,25 @@ public class EntityTree{
 	}		
 	
 	/**
-	 * Get the list of ordinary variables of the tree. 
-	 * 
-	 * @return A list containing the ordinary variables of the tree 
+	 * Tells whether the path from the given node up to the root already has a level for an ordinary variable.
+	 *
+	 * @param node  the last node of the path (the root has no ordinary variable)
+	 * @param ov    the ordinary variable to look for
+	 * @return true if some node of the path, the given one included, belongs to <code>ov</code>
+	 */
+	private static boolean pathHasOrdinaryVariable(EntityNode node, OrdinaryVariable ov) {
+		for (EntityNode n = node; n != null; n = n.getParent()) {
+			if (ov.equals(n.getOv())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Get the list of ordinary variables of the tree.
+	 *
+	 * @return A list containing the ordinary variables of the tree
 	 */
 	public List<OrdinaryVariable> getListOfOrdinaryVariables(){
 		

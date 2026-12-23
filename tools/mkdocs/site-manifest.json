@@ -27,7 +27,7 @@
     },
     {
       "name": "plugins",
-      "tag": "plugins-v4.49.0-p1",
+      "tag": "plugins-v4.49.0-p2",
       "tag_prefix": "plugins-v",
       "pages": [
         "docs/tutorials/prm*.md",
@@ -49,7 +49,7 @@
     },
     {
       "name": "mcp",
-      "tag": "mcp-v1.2.1",
+      "tag": "mcp-v1.2.2",
       "tag_prefix": "mcp-v",
       "pages": [
         "docs/tutorials/mcp*.md",

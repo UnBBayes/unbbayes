@@ -3,8 +3,8 @@
 Esta é a segunda parte dos tutoriais do editor web. [Sua primeira rede](tutorial-web.md) monta uma rede, e
 [Pergunte mais à sua rede](tutorial-web-evidencias.md) faz mais perguntas a ela. Aqui você usa um diagrama de
 influência, organiza uma rede com pastas, cores e uma explicação, copia e cola nós, traz e leva arquivos, abre uma
-rede grande, vê uma segunda aba acompanhar suas edições e controla um servidor a partir de um assistente de IA. Leva
-cerca de vinte minutos.
+rede grande, vê uma segunda aba acompanhar suas edições, controla um servidor a partir de um assistente de IA e abre
+uma rede com nós contínuos. Leva cerca de vinte minutos.
 
 *In English: [Build, organise and share in the browser](../tutorials/web-build.md).*
 
@@ -91,7 +91,7 @@ Um servidor pode atender assistentes de IA por MCP (o Model Context Protocol), e
 você defina um token. Inicie o servidor com um e dê ao assistente o mesmo token como token de portador:
 
 ```bash
-UNBBAYES_WEB_MCP_TOKEN=escolha-uma-chave-longa-e-aleatoria java -jar unbbayes-web-1.0.0.jar
+UNBBAYES_WEB_MCP_TOKEN=escolha-uma-chave-longa-e-aleatoria java -jar unbbayes-web-1.1.0.jar
 ```
 
 O servidor web oferece 31 ferramentas (as mesmas ações do editor: montar uma rede, evidências, `query`,
@@ -116,7 +116,7 @@ criar ou apagar dez por minuto, limita o tamanho de um arquivo e se recusa a com
 seria grande demais. Você muda qualquer limite ao iniciar o servidor. Para testar, inicie-o com espaço para uma rede só:
 
 ```bash
-java -jar unbbayes-web-1.0.0.jar --unbbayes.web.limits.networks=1
+java -jar unbbayes-web-1.1.0.jar --unbbayes.web.limits.networks=1
 ```
 
 Crie duas redes (**Nova rede** duas vezes). A segunda é recusada, e a página inicial mostra a mensagem do servidor sob os botões (*O serviço recusou: this server already
@@ -127,7 +127,24 @@ menos que você diga `--unbbayes.web.allow-remote=true`. ![A página inicial dep
 A tabela do operador com todos os limites e seus padrões está em
 [Safety limits of the web server](../developer/web-limits.md) (em inglês).
 
+## 9. Uma rede com nós contínuos
+
+Redes com nós contínuos (uma média e uma variância em vez de estados) abrem no editor web, só para leitura.
+
+1. Baixe o [CN.xml](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/examples/bn/xml-bif/CN.xml), uma rede com
+   três nós contínuos (C0, C1, C2) e um com estados (C3), e abra-o com **Abrir um arquivo…** na página inicial.
+2. Os nós contínuos aparecem como cartões arredondados, sem barras de crença. Uma nota embaixo diz que as crenças de
+   uma rede com nós contínuos precisam do aplicativo UnBBayes para computador. Clique no título de **C2**: o inspetor
+   diz *Nó contínuo* e, em **Distribuição**, mostra C2 como *k1 \* C0 + k2 \* C1 + N(média, variância)*, com a média, a
+   variância e os multiplicadores para cada estado de C3. Uma nota diz que o nó é contínuo e que o editor web o
+   mostra, mas ainda não consegue alterá-lo.
+
+![C2 no inspetor: um nó contínuo, sua distribuição e a nota de só leitura](../assets/tutorials/web-build-pt/9-continuous.png)
+
+Para alterar um nó contínuo, ou calcular crenças para uma rede assim, abra o arquivo no programa de desktop.
+
 ## O que vem depois
 
+- [Automatize sua rede com a API REST](tutorial-web-api-rest.md) faz por um script o que estes tutoriais fazem à mão.
 - O [guia do usuário](editor-web.md) descreve cada parte do editor.
 - [Tomar uma decisão com um diagrama de influência](diagramas-de-influencia.md) explica, no desktop, os diagramas do passo 1.

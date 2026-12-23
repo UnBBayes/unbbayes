@@ -59,6 +59,14 @@ source code, and in XMLBIF format in `examples/bn/xml-bif/asia.xml`.
 ![The Open from Gallery window with Asia selected: its credit, source and licence on the right](../assets/gallery-desktop/open-from-gallery-en.png#only-light)
 ![The Open from Gallery window with Asia selected: its credit, source and licence on the right](../assets/gallery-desktop/open-from-gallery-en-dark.png#only-dark)
 
+**Or download it from the gallery.** On [Download a model from the gallery](../gallery/index.md), press **Download .net** in the *Asia (chest clinic)* entry. Then choose **File > Open...**, go to your downloads folder and open `asia.net`. It opens in older versions too: checked back to UnBBayes 4.22. It is the same network; the file also credits its authors and its source in the network's properties.
+
+![The Asia entry on the gallery's download page: its size, the Download .net and Source buttons, and its credit](../assets/tutorials/first-network-gallery/light/gallery-download.png#only-light)
+![The Asia entry on the gallery's download page: its size, the Download .net and Source buttons, and its credit](../assets/tutorials/first-network-gallery/dark/gallery-download.png#only-dark)
+
+![File > Open... with asia.net selected in the downloads folder](../assets/tutorials/first-network-gallery/light/gallery-download-open.png#only-light)
+![File > Open... with asia.net selected in the downloads folder](../assets/tutorials/first-network-gallery/dark/gallery-download-open.png#only-dark)
+
 A window titled **Chest-clinic [asia.net]** opens in *edit mode*: each node is a rounded box with its name,
 and the arcs are arrows.
 
@@ -200,6 +208,35 @@ To create the network from scratch:
 7. Save with **File > Save as...** and type a file name ending in `.net`. The `.net` format (Hugin) keeps
    nodes, states, tables and positions; XMLBIF (`.xml`) and `.net.gz` are also available. See
    [File formats](../reference/file-formats.md) for what each format keeps.
+
+## 6. Try a bigger model
+
+Asia has eight nodes. UnBBayes also comes with five larger models from the
+[gallery](../gallery/list.md), in `examples/gallery/bnlearn/`. *Insurance* has 27 nodes and 52 arcs. It
+estimates the costs of a car-insurance claim from the driver, the car and where it is kept (model by
+J. Binder, D. Koller, S. Russell and K. Kanazawa, 1997).
+
+1. Choose **File > Open...**, go to `examples/gallery/bnlearn/` and open `insurance.net`.
+2. Compile.
+3. In the evidence tree, open **Age** and double-click **Adolescent**, then click **Propagate evidence**.
+4. Open **Accident** and compare its states with the ones before the finding:
+
+| Accident | Before | Age = Adolescent |
+|---|---:|---:|
+| None | 71.59 % | 58.09 % |
+| Mild | 8.85 % | 12.59 % |
+| Moderate | 8.03 % | 11.80 % |
+| Severe | 11.53 % | 17.52 % |
+
+Nothing was entered about how the teenager drives, yet the chance of no accident drops by more than 13
+points. In this model, age sets the driver's risk aversion and skill, these set the driving quality, and
+driving quality is one of the causes of Accident.
+
+![Insurance compiled, with Age = Adolescent: the evidence tree on the left shows the beliefs of Accident](../assets/tutorials/first-network-bigger/light/06-insurance.png#only-light)
+![Insurance compiled, with Age = Adolescent: the evidence tree on the left shows the beliefs of Accident](../assets/tutorials/first-network-bigger/dark/06-insurance.png#only-dark)
+
+The other four are Sachs, CHILD, Hailfinder and Win95pts. [Gallery models](../gallery/list.md) lists
+their sources and credits.
 
 ## Check it from the command line
 

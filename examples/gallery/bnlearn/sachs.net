@@ -10,7 +10,7 @@ net
 node Akt
 {
      label = "";
-     position = (0 0);
+     position = (475 910);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LOW" "AVG" "HIGH");
 }
@@ -18,7 +18,7 @@ node Akt
 node Erk
 {
      label = "";
-     position = (0 0);
+     position = (475 736);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LOW" "AVG" "HIGH");
 }
@@ -26,7 +26,7 @@ node Erk
 node Jnk
 {
      label = "";
-     position = (0 0);
+     position = (40 388);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LOW" "AVG" "HIGH");
 }
@@ -34,7 +34,7 @@ node Jnk
 node Mek
 {
      label = "";
-     position = (0 0);
+     position = (475 562);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LOW" "AVG" "HIGH");
 }
@@ -42,7 +42,7 @@ node Mek
 node P38
 {
      label = "";
-     position = (0 0);
+     position = (330 388);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LOW" "AVG" "HIGH");
 }
@@ -50,7 +50,7 @@ node P38
 node PIP2
 {
      label = "";
-     position = (0 0);
+     position = (910 388);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LOW" "AVG" "HIGH");
 }
@@ -58,7 +58,7 @@ node PIP2
 node PIP3
 {
      label = "";
-     position = (0 0);
+     position = (620 214);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LOW" "AVG" "HIGH");
 }
@@ -66,7 +66,7 @@ node PIP3
 node PKA
 {
      label = "";
-     position = (0 0);
+     position = (330 214);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LOW" "AVG" "HIGH");
 }
@@ -74,7 +74,7 @@ node PKA
 node PKC
 {
      label = "";
-     position = (0 0);
+     position = (330 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LOW" "AVG" "HIGH");
 }
@@ -82,7 +82,7 @@ node PKC
 node Plcg
 {
      label = "";
-     position = (0 0);
+     position = (620 40);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LOW" "AVG" "HIGH");
 }
@@ -90,7 +90,7 @@ node Plcg
 node Raf
 {
      label = "";
-     position = (0 0);
+     position = (620 388);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("LOW" "AVG" "HIGH");
 }

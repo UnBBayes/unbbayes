@@ -11,6 +11,10 @@ Issues: #1719 (the confirmation run) and #1721 (the release).
 | 1.2 | written 14 December 2026 (15 December UTC); in force since its merge | `c4d113f117bc714c4354cf6957ba05e5d05ff140b10f250bf13da4886efbb547` | `7ea3f64ac4eeb82ea55c8e2d408223cf2b3771bb` (#1920) | amendment 2, after Rommel's remark that the theories being built are small and simplified and his decision of 14 December 2026 (#1761): the learn-back set (section 2.6), three measures of usefulness (section 4), the rules of a second brief (C-rich, section 2.2), threats T16 and T17. It adds no hypothesis and no bar and changes nothing that H1 to H10 use. Merged only with Rommel's agreement to its text (#1909) |
 | 1.3 | written 15 December 2026 (UTC); in force since its merge | `4dce8eb782d98923311adc39cd61decc31fc1eab669f4113717600d0b8c8853c` | `8f29d3945155903a76e8dc36d7edb34274a7fdf0` (#2013) | amendment 3, after Rommel's approval of benchmark B1 on 15 December 2026 (#1982), its pilot on OWL2Bench and a development study of the contexts named where none was planted: the set B1 (section 2.7), its arms (section 3.4), four measures (section 4), hypothesis H11 with three primary tests and their bars (section 5), threats T18 to T21. It changes nothing that H1 to H10 use. Rommel agreed to its text on 15 December 2026, with the development numbers in H11's "Pilot" field (#1982) |
 | 1.4 | written 16 December 2026 (UTC); in force since its merge | `0e5c641f34653b3d72036bfcaeb33e2ddbf572d04af567e55bbee2d41baed421` | `763ddcb18da9a90c23792fcb0f43f989ea0c022c` (#2136) | amendment 4, the size cap of H9 that reading R27 (entry 34) asked for: each drawn query is sized before any query runs, by build and triangulation only, with no table, no inference and no posterior seen; the size is the largest clique of the triangulated network, in cells; a query above L is redrawn, and the redraws are counted and reported; H9's claim narrows to queries whose largest clique is at most L cells; L is fixed in the run freeze from the frozen harness's measurement (#2127). No bar changes. Rommel's decision, verbatim, recorded by the Chief of Staff on issue #2076 (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7759636881): "B", on 16 December 2026 at 04:50 UTC, answering the Uber TL's question of 03:51 UTC (https://github.com/UnBBayes/unbbayes/issues/2076#issuecomment-7758547533), whose option (b) is this cap |
+| 1.5 | written 22 December 2026 (UTC); in force since its merge | `c0cff724abdb3093e2c3e4dc8dd24987af36b7a20e7cd9f1b88cf81d3eb4926a` | `2bc6ead26401dac1d6e6263e21bba90e6f026036` (#2411) | amendment 5, the authors of C-indep after Rommel's decision of 21 December 2026 (#2409), verbatim: "gemini and local". Block G is Gemini (Google) through Google's API, block O `gpt-oss:20b` (OpenAI), block M `muse-glimmer-1.5:30b` (Meta) in place of block X, N and Q unchanged; nobody writes a block by hand; `llama3.2` and `muse-glimmer-1.5:30b` are not scored on block M; tier M is three models of three makers and the rule for a model of 70 billion parameters or more is dropped; no second-lab frontier elicitor (sections 2.2, 2.4, 3.3, 6, 8). No bar and no hypothesis changes. Merged only with Rommel's agreement to its text (#2409) |
+| 1.6 | written 22 December 2026 (UTC); in force since its merge | `ce865ca1cc3ce07d930ae2600760be8171738e0d4614cf29e34678228c29b29b` | `d529cfba4f350e84f49b2ea0bcc924a721221837` (#2417) | amendment 6, H5's real databases fixed by the licence rule of section 2.3 after Rommel's decision of 21 December 2026 (#1984), verbatim: "apply the licence rule". No licence was found for the classic four, so rel-f1, rel-arxiv and rel-stack enter, with the duties on derived files (rel-stack's share-alike). H5's bar is spelled out for three databases and is unchanged. No real database had been downloaded or loaded |
+| 1.7 | written 22 December 2026 (UTC); in force since its merge | `141e046b9c15ed753faa97821bba40b289c5226f6ab7050fdfd2cb86c4e1e36a` | `d58ba540637ce0255052d7ce84ef31d427a5eb57` (#2462) | amendment 7, the cell prior `CELL1` as a secondary form for H3, H4, H5, H10 and H11, after Rommel's decision of 22 December 2026 (#2002), verbatim: "go with your recommendations on all three". No primary test or bar changes; baselines keep their settings; H1, H2, H6, H7, H8 and H9 keep A0, and B1's learner is set to A0. `CELL1` is the learner's default from release 0.5.0, stated as resting on development data |
+| 1.8 | written 22 December 2026 (UTC); in force since its merge | `4f434952dcba34fd5259beaf8eaaf1f3fee58e4de1586cf87c5557a7192b3451` | to be added by the first pull request after its merge (step 5 of "Changing the plan") | amendment 8, H5's databases need at least one attribute template after the registered preprocessing, after Rommel's decision of 22 December 2026 (#1984), verbatim: "A". rel-arxiv keeps none and leaves the list; rel-salt takes its place, with rel-trial next by the same rule. H5 stays at three databases and its bar is unchanged |
 
 The text of a version is the file at its commit. For version 1.0, this prints the hash of the table,
 from anywhere in a clone that has the history:
@@ -36,6 +40,21 @@ entry 48]. These are development figures, not
 L: L is the largest number of cells such that every development query at or under it stayed under 20.00 GB of peak
 physical footprint (reading R27) in the frozen harness's measurement, rounded down to two significant figures, and
 it is written in the run freeze.
+
+When version 1.5 was written, no C-indep domain had been written and no elicitor or learner had seen one; the
+brief had not been rehearsed. The amendment changes who writes the domains and which elicitor is scored on which
+block, and nothing that the other sets or hypotheses use.
+
+When version 1.6 was written, no real database had been downloaded or loaded, and no H5 data existed. The
+amendment fixes the list of section 2.3 by its licence rule and changes no bar.
+
+When version 1.7 was written, H1, H2, H6 and H9 had been run under A0, and no confirmatory data of H3, H4,
+H5, H10 or H11 existed. The amendment adds a secondary form of the arms and changes no primary test or bar.
+
+When version 1.8 was written, the three databases of version 1.6 had been downloaded and dry-loaded (#2425),
+with no learning and no score, and rel-salt had not been downloaded. The amendment adds an eligibility check: a
+dry load that reads the tables through a declaration file fixed before it, applies §2.3's value rules (columns with
+one value, numeric columns with at most six values) and splits, learns and scores nothing. It changes no bar.
 
 ## Check it
 
@@ -102,6 +121,18 @@ chosen by an amendment before its data are seen (section 2.7).
 
 Since version 1.4 one more is open: L, the size cap of H9's queries, fixed in the run freeze from the frozen
 harness's measurement on development data (section 5, H9).
+
+Since version 1.5 one is closed: the larger open-weight model of section 3.3 is `muse-glimmer-1.5:30b`, named by
+amendment 5 in place of a rule. The Gemini model of block G is fixed by a rule and recorded in the run freeze of
+C-indep (section 2.2, rule 1).
+
+Since version 1.6 another is closed: which real databases enter (section 2.3), fixed by amendment 6.
+
+Since version 1.7 another is closed: the learner's prior over table cells. The registered arms keep A0's prior,
+and `CELL1` is reported beside them as a secondary (section 3.1), fixed by amendment 7.
+
+Since version 1.8 another is closed: a database enters H5 only if it keeps at least one attribute template
+(section 2.3), fixed by amendment 8.
 
 ## Seeds that do not exist before the run freeze
 
@@ -1170,3 +1201,119 @@ and R15 and R16 in
       4. seeds from that merge alone, with *S* = `H9/theories` and entry 50's rule.
       Run freezes `a801469b5` (superseded unused) and `9f8e15b6e` (this draw, not used) are reported with the
       final one.
+52. **R46 (reading): H5 has three places, not four.** Ruled by the Org research lead on 22 December 2026, before any
+    real database was downloaded or loaded; no H5 data exist. Posted on
+    [#1984](https://github.com/UnBBayes/unbbayes/issues/1984#issuecomment-7941177391).
+    - **The two meanings.** Plan §2.3: "If fewer than three enter, RelBench databases take the free places." The free
+      places can be the places below three, the number of the rule's own condition, or the four places of the classic
+      four.
+    - **Ruling: three.** The condition fixes three as the number below which the list is completed, and the free places
+      are the ones it leaves empty. Reading four would leave the condition's "three" with no work to do: three classics
+      entering would also need a fourth database, which the rule does not say. H5's bar is written in fractions and
+      holds for any number of databases; amendment 6 spells it out for three, and Rommel approved that text
+      ("approve amendment 6", #1984).
+    - **What four would have added:** rel-salt, the next smallest by rows (CC BY-NC-SA 4.0; 4,257,145 rows in the
+      RelBench paper). It does not enter.
+    - **The row counts.** The licence record lists all eleven RelBench databases of v1 and v2, each with its licence and
+      two counts: the paper's (Table 1, rows up to the test cutoff) and the Hugging Face cards' (whole tables). In §2.3,
+      rel-f1's 97,606 in the older table is the card's count and 74,063 in amendment 6 is the paper's. "Next smallest by
+      rows" uses the paper's counts; the order is the same under both.
+    - **One gap, checked before any download.** The record does not say whether RelBench's `contrib` collection holds more
+      databases. If it holds one with fewer rows than rel-arxiv whose licence allows research use, that is reported as a
+      deviation before anything is loaded.
+
+53. **H9 run freeze, part 5: the run commit and the frozen settings after R40 to R44.** Recorded by the Org research lead on 22 December 2026. No confirmatory H9 data exist. No confirmation seed has been derived from any commit except `a801469b5` (none drawn) and `9f8e15b6e` (drawn, not used; entry 51).
+    - **Run commit.** the head of this pull request: `7f3fba424` (#2418, the R45 harness of #2410, after #2391's merge `fbc59bb18` and its double pass of R43) plus one line in `h9.py`, `SIZE_CAP_CELLS: int | None = None` becoming `SIZE_CAP_CELLS: int | None = 530000`. In the package's code the diff between the two is that line alone. The tests change only to fit the frozen value: `test_the_cap_constant_fails_while_it_is_unset` now sets the constant to `None` itself, and `test_the_cap_constant_is_the_frozen_l` checks 530,000. The rest of this pull request is this entry and the evidence.
+    - **The form under test (Rommel, 21 December 2026, verbatim: "B for H9"; R45).** H9's primary comparison is the **direct form** (`h9.hubcounts=false`) against the Python reference, within 1e-6. The hub (count) form runs for every query and is reported beside it as secondary. A hub difference above 1e-6, or a hub form that doesn't fit, is a secondary finding, and R33 becomes a secondary report. The reason is development precision data only, decided before any confirmatory data existed. On the 1000 development queries at `7996f19cc`, float32 rounding reached 7.68e-07 in the hub form and 2.65e-07 in the direct form. Extending the tails to 1e-6 gave a 30–80% chance (hub) against about 1% (direct) that a 1000-query draw has a query above 1e-6 from float32 alone (#2076, comments 7940487144 and 7940563181). The plan's text names no form, so the plan's text and hash don't change. The report lists this as a change made before any confirmatory data.
+    - **Worlds (R24, R41).** Training: `preset("G-main", root_entities=200)`, at G-main's fan-in of 3 (`TRAIN_ROOTS = 200`, `training_config()`). Query worlds: 2 root entities at fan-in 2 (`QUERY_ROOTS = 2`, `QUERY_FAN_IN = 2`), subclass probability from G-main (`P_SUBCLASS`), at most 8 related instances (`MAX_RELATED = 8`). They are drawn by rejection with attempts seeded `[seed, case, attempt]`, up to `WORLD_ATTEMPTS = 1000`; beyond that the case is not drawn, with reason `max_world_attempts`. Evidence is drawn per query `EVIDENCE_DRAWS = 2` times. The test that reads the root entities and fan-in back from a drawn world is `test_h9_builds_the_registered_worlds`.
+    - **Size cap (amendment 4, R39).** L = **530,000** cells. Each query is sized in **both** forms and is redrawn if **either** form's largest clique exceeds L (R45). L comes from R44's memory run at the R45 merge, which measures both forms, each in its own JVM. All 1000 development queries stayed under the 20.00 GB budget in both forms (largest footprint 1.11 GB, `h9-20:case-02:3`, direct form, with the double pass in the same JVM). So by R39 L is the largest clique measured over both forms, 531,441 cells (`h9-12:case-04:2`, direct form; its hub form is 768 cells), rounded down to two significant figures as the plan says: 530,000. (#2076's rerun post quotes 531,441, the figure before rounding; the cap is 530,000.) At this L one development query, `h9-12:case-04:2`, is above the cap; in the floor sizing (h9-22 to h9-41) five are, all in the direct form and two also in the hub form. A query above L is redrawn up to `MAX_ATTEMPTS = 20` times per kind, then reported as not drawn. The exporter's guard stays `MAX_CELLS = 2^20`.
+    - **R44: what was rerun at the R45 merge, and what carries over from `7996f19cc`.** Implementer 1 ran sizes and memory in both forms, R28's compare and the floor sizing (seeds h9-22 to h9-41) from a clean checkout with `--require-citable`, on the development set regenerated in #2393 (#2076, comment 7948741132; evidence `python/mebn-learning/docs/evidence/l-run-7f3fba424/`, with its SHA256SUMS).
+      - Equality: the set regenerated at `7f3fba424` (263 files) hash-equals the committed `resources/h9` and the `7996f19cc` set, and the 1000 query keys are the same at both commits. For every one of them the largest clique, the total cliques and the float32 posterior difference of each form, and every comparison figure and status, are identical to `l-run-7996f19cc` (`diff-vs-7996f19cc.txt`).
+      - Outcome: R31's pruner identity check and R43's isolation carry over from `7996f19cc` as recorded there; they were not redone.
+      - R28: 1000 compared; worst hub vs direct 8.94e-07, hub vs learner 7.68e-07, direct vs learner 2.65e-07, all within 1e-6; no query unchecked, mismatched, direct-only or not built.
+      - Floor sizing (h9-22 to h9-41): 1000 sized in both forms; largest clique 8,388,608 (direct) and 4,194,304 (hub), none above 10,000,000; 5 above L.
+      - Memory: 1000/1000 ok in each form; peak 1.11 GB, with the double pass in the measures. Double precision: 1000 of 1000 with a double posterior in each form, worst double vs learner 3.48e-08; no query with a float32 difference above 1e-6 in either form.
+    - **The engine since `08f75d254` (R31, R42).** Core and MEBN main code changed only in: the Javadoc note in `JunctionTreeAlgorithm` and the `PotentialTable` `checkedTableSize` guard (#2244), both before `7996f19cc`. Between `7996f19cc` and `7f3fba424` the changed core classes are GUI, assistant and I/O classes only (`ChatClient`, `AboutPane`, `NetworkWindow`, `PNEditionPane`, `GuiResources` and `_pt`, `AccessibleNames`, `PluginAwareFileExtensionIODelegator`, `UnBBayesPluginContextHolder`), more than R42 named because main moved on, none on the inference path. In the MEBN plug-in: `DoublePosterior` (R43), `HeadlessMebn` and `HeadlessMebnCli` (#358, unused by H9), and `EntityTree` (#2192, on the SSBN path; the identical cliques and posteriors show it changes no H9 network); in the learning module `DoublePass`, `H9Query` and `RoundTrip`. The triangulation code and its constants are unchanged, which is R42's reading of R31's condition. Class digests at the run commit: core `3da446e6…5b87`, plug-in `6be0104f…0bb9`, learning `d78c54f0…650e` (full values in `memory/h9-memory.md`). The probe `d937efc8f` is on main, which replaces entry 49's sentence that the probe "is in no build".
+    - **Precision (R43).** The junction tree propagates in float32. For each query the run records a double-precision posterior on the engine's own junction tree (`DoublePass`). A confirmatory query whose float32 direct-form posterior is more than 1e-6 from the reference counts as the documented limit only if its double posterior is within 1e-6. H9 is then "not supported" for that query, not refuted. Any other difference above 1e-6, a null double included, is a refutation.
+    - **Data set and seeds.** *S* = `H9/theories` (entry 50), with entry 50's rule from base + *i* to 20 theories. This pull request is the run-freeze pull request of plan §1, rule 1. It is merged by the Uber TL, who is not the author of the frozen code, with a merge commit (`--match-head-commit`). That merge commit's SHA is `<c>` in `seed_base(<c>, "H9/theories")`, and nobody derives seeds from any other SHA.
+    - **Part 6, before any posterior** (the TL's list and entry 49's):
+      - the draw from a clean checkout of the run commit;
+      - every candidate skipped, with its reason;
+      - every rerun folder;
+      - a read-back of root entities and fan-in;
+      - redraws and not-drawn counts by kind (R25);
+      - R24's floor on the queries drawn (a shortfall needs an amendment Rommel agrees to);
+      - the #2192 scan (R34);
+      - the sha256 of the case files.
+    - **Freezes reported.** `a801469b5` (superseded, unused), `9f8e15b6e` (drawn, not used, entry 51) and this one.
+
+54. **H9 results: supported.** Read by the Org research lead on 22 December 2026 on #2076
+    (https://github.com/UnBBayes/unbbayes/issues/2076), from the confirmatory draw and run made by MEBN Learning
+    implementer 1. Evidence: `python/mebn-learning/docs/evidence/h9-confirmatory-40a0d5052/`, with its `SHA256SUMS`.
+    - **Seeds.** From the run freeze `40a0d5052bab574aafeb13f11079879c1d589a66` (#2456's merge) alone, with *S* =
+      `H9/theories`: `seed_base` = 3851096056 (entry 50). The candidates were base + 0 to base + 19. None was skipped
+      (no learned theory without a parent), and none falls in 1 to 1000. So the 20 theories are `h9-3851096056` to
+      `h9-3851096075`.
+    - **Code.** Every step ran from a clean detached checkout of the run commit `1fcf1f5ee` (entry 53), with
+      `git status` empty before and after. The core, plug-in and learning classes were built from it. Every engine
+      block reads `1fcf1f5ee` for all three commits, `citable` true, `allow_old_core` false, pruner `bayes-ball`,
+      and entry 53's class digests. `git diff --stat 1fcf1f5ee 40a0d5052` lists 27 files (workflows, docs,
+      `mcp/eval`, the `unbbayes.learning` module, the core's `actions` classes and assistant evaluation), none on
+      the MEBN or H9 path.
+    - **Part 6, the draw, recorded before any posterior** (#2076, comment 7949933362, accepted by the research lead
+      and checked by the Uber TL):
+      - **One draw folder.** The first call, `python -m mebn_learning.h9 OUT1 --cap --seeds ...`, exited at
+        argument parsing and wrote nothing: zsh's `seq` had printed the seeds as `3.8511e+09`. Its command and
+        output are kept. The same command was then run once with the seeds written out. It is the draw; there
+        were no rerun folders.
+      - **Worlds (R24, R25, R41).** 200 cases were drawn and 0 not drawn. 16.47% of 1214 query worlds were
+        accepted, with a mean of 6.07 attempts per case and a maximum of 186. Every theory had 0 references left
+        out. The read-back gave 200 root entities and 600 at the next level (fan-in 3) in all 20 training worlds,
+        and 2 root entities and 4 at the next level (fan-in 2) in all 200 query worlds. The largest related count
+        of any query was 8.
+      - **Size cap (amendment 4, R39, R45).** L = 530,000 cells, in both forms: 1003 queries sized, 1000 kept,
+        **3 redrawn**, **0 not drawn**. All 3 were over L in the direct form only: one descendant query and two
+        evidence draws of one hidden-cause query, all in `h9-3851096065`.
+      - **R24's floor**, counted on the 600 hidden-cause queries drawn, in distinct families checked:
+        - two parents: **55**;
+        - a gate: **42**;
+        - `ANY` over a to-many slot with c ≥ 2 and an instance hidden: **107**;
+        - a hidden ancestor two steps above the queried node: **79**.
+
+        Each is at least 5, so the floor is met. The counter rebuilds each case's ground network from the case file
+        with the harness's `ve.ground`, and it reproduces the recorded hidden count of all 600 queries. The
+        research lead accepted its four definitions as R24's reading.
+      - **#2192's pattern (R34).** The run commit's exporter writes 6 MFrags of the drawn theories with two
+        ordinary variables of one type, each bound by its own context node, the same in both forms. 18 drawn
+        queries are on those families.
+      - **The sha256 of the files the draw wrote** (265 files, 200 of them case files) is in
+        `draw/files-sha256.txt`. The list hashes to `63739b78eeb031f2f4e6b2bd17d4b82a072d5b251669533bbd2acc9ee0228311`.
+    - **The run** (#2076, comment 7951163811) was made on exactly that draw, after both GOs. It ran `h9_run --sizes`
+      and the R27 memory run: each of the 1000 queries in the direct form and then the hub form, each in its own
+      JVM under heavyrun (`--max-gb 20`, `-Xmx19g`), with the double pass (R43) in the same JVM. Both exited 0.
+      - **Direct form (primary, entry 53):** 1000 of 1000 ok. **0 posteriors are more than 1e-6 from the Python
+        reference**; the worst is 2.99e-07 (`h9-3851096059:case-03:4`). A double posterior exists for all 1000,
+        the worst 3.02e-08 from the reference. By kind, the worst float32 differences are:
+        - all causes: 8.48e-08 (200 queries);
+        - hidden cause with other evidence: 2.68e-07 (381);
+        - hidden cause with no other evidence: 1.62e-07 (219);
+        - descendant: 2.99e-07 (200).
+      - **Hub form (secondary):** 1000 of 1000 ok, 0 above 1e-6, worst 7.62e-07.
+      - **Not built (R34, R23):** none in either form. The 18 queries on #2192's pattern all built and agree, with
+        the worst direct-form difference 6.22e-08.
+      - **Sizes:** the largest clique built is 524,288 cells (direct form) and 262,144 (hub form), under L. The
+        sizes pass predicted each form's clique for 1000 of 1000 queries. The peak footprint was 1.15 GB.
+    - **Reading: H9 is supported**, for the registered worlds and query kinds and for queries whose largest clique
+      is at most L = 530,000 cells. The claim is no wider. Every one of the 1000 registered queries ran in UnBBayes
+      in the direct form, and each posterior is within 1e-6 of the Python reference.
+    - **R43 was never needed.** Both of R43's lists are empty in both forms, so no float32 difference had to be
+      attributed to the documented limit. The precision of float32 propagation was not tested by this run.
+    - **R45 was a change made before any confirmatory data.** Rommel's "B for H9" (21 December 2026) made the
+      direct form primary and the hub form secondary. It was decided on development precision data alone, before
+      any confirmation seed existed (entry 53). The plan's text names no form, so its text and hash don't change.
+    - **R34's development-set note.** R34 said that no development MFrag has #2192's pattern. That described the
+      development set before #2393. The current set (`resources/h9`, regenerated at G-main/200) has 9 such MFrags,
+      and all 2000 of its (query, form) rows built at `7f3fba424`, which has #2192's fix (d57444b41). R34's rule
+      doesn't change.
+    - **Freezes reported.** `a801469b5` (superseded, unused), `9f8e15b6e` (drawn, not used; entry 51) and
+      `40a0d5052` (this draw and run).

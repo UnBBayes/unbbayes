@@ -87,6 +87,43 @@ public class BootstrapArcStrengthTest {
 	 * Known answer: four scripted networks, counted as returned. A-B is in all four (A->B three times,
 	 * B->A once), B-C in two (once undirected), A-C in one.
 	 */
+	/** A budget that has run out stops after the first resample, which always runs (#1090). */
+	@Test
+	public void anExpiredBudgetCountsOnlyTheFirstResample() {
+		Scripted learner = new Scripted(new String[] { "A>B" }, new String[] { "B>C" });
+		ArcStrengths s = new BootstrapArcStrength(learner, binary(3, 20)).setReplicates(4).setCpdag(false)
+				.setBudget(unbbayes.learning.LearningBudget.ofMillis(0)).run();
+		assertTrue(s.isStoppedEarly());
+		assertEquals(1, s.getReplicates());
+		assertEquals(1, learner.tasks.size());
+		assertEquals(1.0, s.getStrength("A", "B"), EPS);
+		assertEquals(0.0, s.getStrength("B", "C"), EPS);
+	}
+
+	/** A generous budget runs every resample, as no budget does (#1090). */
+	@Test
+	public void aGenerousBudgetRunsEveryResample() {
+		Scripted learner = new Scripted(new String[] { "A>B" }, new String[] { "B>C" });
+		ArcStrengths s = new BootstrapArcStrength(learner, binary(3, 20)).setReplicates(4).setCpdag(false)
+				.setBudget(unbbayes.learning.LearningBudget.ofSeconds(600)).run();
+		assertFalse(s.isStoppedEarly());
+		assertEquals(4, s.getReplicates());
+	}
+
+	/** The budget's cancel flag cancels the run (#1090). */
+	@Test
+	public void theBudgetsFlagCancels() {
+		unbbayes.learning.CancelFlag flag = new unbbayes.learning.CancelFlag();
+		flag.cancel();
+		try {
+			new BootstrapArcStrength(new Scripted(new String[] { "A>B" }), binary(3, 20)).setReplicates(2)
+					.setBudget(unbbayes.learning.LearningBudget.ofSeconds(600).withCancelFlag(flag)).run();
+			fail("a cancelled bootstrap returned");
+		} catch (unbbayes.learning.LearningCancelledException expected) {
+			// cancelled
+		}
+	}
+
 	@Test
 	public void countsArcsAndDirectionsAsReturned() {
 		Scripted learner = new Scripted(new String[] { "A>B", "B>C" }, new String[] { "A>B", "B-C" },

@@ -65,8 +65,12 @@ plugins:
 # build like any other broken link.
 hooks:
   - tools/mkdocs/repo_links.py
+  # The gallery's downloads and entries, built from tools/gallery/catalogue.py (#1799).
+  - tools/mkdocs/gallery_downloads.py
   # Repeated headings get GitHub's anchors (#name-1, not #name_1).
   - tools/mkdocs/github_anchors.py
+  # The roadmap tables come from docs/roadmap/roadmap.json, not from hand-written pages.
+  - tools/mkdocs/roadmap.py
 
 validation:
   nav:
@@ -111,6 +115,9 @@ markdown_extensions:
   - pymdownx.arithmatex:
       generic: true
 
+extra_css:
+  - assets/stylesheets/gallery.css
+
 extra_javascript:
   - assets/javascripts/mathjax.js
   - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
@@ -126,10 +133,12 @@ nav:
       - Install and run: get-started/install.md
       - Downloads: get-started/downloads.md
       - Your first Bayesian network: get-started/first-network.md
+      - MEBN quick start: get-started/mebn-quick-start.md
       - Português:
           - pt/index.md
           - Instalar e executar: pt/instalar.md
           - Sua primeira rede bayesiana: pt/primeira-rede.md
+          - Início rápido do MEBN: pt/mebn-inicio-rapido.md
           - Abrir e salvar outros formatos: pt/formatos-de-arquivo.md
           - Tomar uma decisão com um diagrama de influência: pt/diagramas-de-influencia.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
@@ -146,6 +155,7 @@ nav:
           - Sua primeira rede no navegador: pt/tutorial-web.md
           - Pergunte mais à sua rede no navegador: pt/tutorial-web-evidencias.md
           - Monte, organize e compartilhe no navegador: pt/tutorial-web-construir.md
+          - Automatize sua rede com a API REST: pt/tutorial-web-api-rest.md
           - Peça ao Claude probabilidades exatas com o UnBBayes: pt/tutorial-mcp.md
           - Faça uma pergunta a uma rede da galeria pelo Claude: pt/tutorial-mcp-galeria.md
           - Use o UnBBayes a partir do Python: pt/tutorial-python.md
@@ -172,12 +182,14 @@ nav:
           - História: pt/historia.md
           - Novidades:
               - pt/novidades/index.md
+              - pt/novidades/4.50.0.md
               - pt/novidades/4.48.85.md
               - pt/novidades/4.38.64.md
           - Aviso de segurança: pt/seguranca-xmlbif.md
           - Aviso de segurança da lista de redes do servidor web: pt/seguranca-lista-redes-web.md
           - De onde vêm os números: pt/procedencia-das-tabelas.md
           - Modelos da galeria: pt/galeria.md
+          - Baixar um modelo da galeria: pt/galeria-baixar.md
           - Abrir um modelo da galeria: pt/abrir-da-galeria.md
   - Tutorials:
       - tutorials/index.md
@@ -209,6 +221,7 @@ nav:
       - Your first network in the browser: tutorials/web.md
       - Ask more of your network in the browser: tutorials/web-evidence.md
       - Build, organise and share in the browser: tutorials/web-build.md
+      - Script your network with the REST API: tutorials/web-rest.md
       - Ask Claude for exact probabilities with UnBBayes: tutorials/mcp.md
       - Ask a gallery network a question through Claude: tutorials/mcp-gallery.md
       - Use UnBBayes from Python: tutorials/python.md
@@ -261,6 +274,7 @@ nav:
       - Hosting the public web copy (Cloud Run + Neon): developer/web-hosting.md
       - Assistant evaluation: developer/assistant-evaluation.md
       - Assistant lessons: developer/assistant-lessons.md
+      - MEBN golden tests: developer/mebn-golden-tests.md
       - Learning benchmark: developer/learning-benchmark.md
       - Learning benchmark results: developer/learning-benchmark-results.md
       - The agent team: developer/agent-team.md
@@ -275,6 +289,7 @@ nav:
       - reference/index.md
       - File formats: reference/file-formats.md
       - Inference and learning algorithms: reference/algorithms.md
+      - Download a model from the gallery: gallery/index.md
       - Gallery models: gallery/list.md
   - Design:
       - Overview: design/index.md
@@ -293,6 +308,7 @@ nav:
       - Learning dialog flow: design/learning-dialog.md
       - Influence-diagram nodes: design/influence-diagram-nodes.md
       - MEBN editor 2.0: design/mebn-editor-2.md
+      - MEBN on Java 21 and 25: design/mebn-java-21-25.md
   - Research Corner:
       - research/index.md
       - Design deep dives:
@@ -316,6 +332,7 @@ nav:
       - History: project/history.md
       - What's new:
           - project/whats-new/index.md
+          - project/whats-new/4.50.0.md
           - project/whats-new/4.48.85.md
           - project/whats-new/4.38.64.md
       - "Why your numbers changed": project/why-your-numbers-changed.md
@@ -329,6 +346,7 @@ nav:
       - "Plan: LLMs and UnBBayes": project/llm-plan.md
       - "Building the assistant, one measured failure at a time": project/assistant-writeup.md
       - Contributing to the docs: project/contributing-docs.md
+      - Roadmap: project/roadmap/index.md
       - Mentored projects: project/mentored-projects.md
       - SourceForge archive:
           - project/sourceforge/index.md
