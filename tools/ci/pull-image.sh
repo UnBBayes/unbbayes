@@ -9,15 +9,17 @@ case "$pin" in
   public.ecr.aws/docker/library/*) rest="${pin#public.ecr.aws/docker/library/}" ;;
   *) echo "not an ECR Public library pin: $pin" >&2; exit 2 ;;
 esac
-for prefix in public.ecr.aws/docker/library mirror.gcr.io/library docker.io/library; do
-  for attempt in 1 2 3; do
-    if docker pull --quiet "$prefix/$rest" >/dev/null 2>&1; then
+# Every registry once, then a pause, then again: a registry that refuses this runner's address goes on refusing for a while,
+# so waiting for it before asking the next one only costs time (30 s per image on 2026-12-23).
+for round in 1 2 3; do
+  for prefix in public.ecr.aws/docker/library mirror.gcr.io/library docker.io/library; do
+    if error=$(docker pull --quiet "$prefix/$rest" 2>&1 >/dev/null); then
       echo "$prefix/$rest"
       exit 0
     fi
-    echo "pull of $prefix/$rest failed (attempt $attempt)" >&2
-    sleep $((attempt * 5))
+    echo "pull of $prefix/$rest failed (round $round): $(printf '%s' "$error" | tail -n 1)" >&2
   done
+  [ "$round" = 3 ] || sleep $((round * 10))
 done
 echo "no registry served $rest" >&2
 exit 1

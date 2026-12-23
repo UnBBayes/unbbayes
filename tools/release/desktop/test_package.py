@@ -26,23 +26,30 @@ def run(*args, env=None):
 
 
 class CheckJdkTest(unittest.TestCase):
-    """package.sh check-jdk reads Java's version, not the notice Java prints first when JAVA_TOOL_OPTIONS is set."""
+    """package.sh check-jdk reads Java's version, not the notices Java prints first when JAVA_TOOL_OPTIONS or JDK_JAVA_OPTIONS is set."""
 
-    def check(self, version):
+    def check(self, version, **options):
         with tempfile.TemporaryDirectory() as jdk:
             os.makedirs(os.path.join(jdk, "bin"))
-            java = '#!/bin/sh\n[ -z "$JAVA_TOOL_OPTIONS" ] || echo "Picked up JAVA_TOOL_OPTIONS: $JAVA_TOOL_OPTIONS" >&2\necho \'openjdk version "%s"\' >&2\n' % version
+            java = '#!/bin/sh\n[ -z "$JDK_JAVA_OPTIONS" ] || echo "NOTE: Picked up JDK_JAVA_OPTIONS: $JDK_JAVA_OPTIONS" >&2\n[ -z "$JAVA_TOOL_OPTIONS" ] || echo "Picked up JAVA_TOOL_OPTIONS: $JAVA_TOOL_OPTIONS" >&2\necho \'openjdk version "%s"\' >&2\n' % version
             for name, text in (("java", java), ("jlink", "#!/bin/sh\n")):
                 path = os.path.join(jdk, "bin", name)
                 with open(path, "w") as f:
                     f.write(text)
                 os.chmod(path, 0o755)
-            return run("check-jdk", env={"JAVA_HOME": jdk, "JAVA_TOOL_OPTIONS": "-Dapple.awt.UIElement=true"})
+            return run("check-jdk", env={"JAVA_HOME": jdk, **(options or {"JAVA_TOOL_OPTIONS": "-Dapple.awt.UIElement=true"})})
 
     def test_java_21_passes_with_java_tool_options_set(self):
         r = self.check("21.0.9")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('openjdk version "21.0.9"', r.stdout)
+
+    def test_java_21_passes_with_jdk_java_options_set(self):
+        """The java launcher words this notice differently: it starts with "NOTE: "."""
+        for options in ({"JDK_JAVA_OPTIONS": "-Dx=1"}, {"JDK_JAVA_OPTIONS": "-Dx=1", "JAVA_TOOL_OPTIONS": "-Dy=1"}):
+            r = self.check("21.0.9", **options)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('openjdk version "21.0.9"', r.stdout)
 
     def test_another_java_is_refused(self):
         r = self.check("17.0.1")

@@ -23,7 +23,9 @@ It prints `OK`, `FAIL` with the reasons, or `SKIP` (a ZIP without `plugin.xml`, 
 and lists modules that produce no ZIP. It exits 1 if a plug-in fails. On a laptop it takes under 20 seconds
 after Maven has its dependencies. CI runs it in the `plugins` job of `.github/workflows/build.yml`.
 
-Everything goes into `target/plugin-check/` (one folder per checked ZIP, with the JVM's `check.err`).
+Everything goes into `target/plugin-check/` (one folder per checked ZIP, with the JVM's `check.err`). The load checks
+run one per processor, at most 4 at a time, each on its own copy of the download (#2753); `PLUGIN_CHECK_JOBS=1` runs
+them in turn.
 
 Before loading a ZIP, the check looks for two versions of the same jar in one folder, such as
 `…GibbsSampling-1.2.1-SNAPSHOT.jar` next to `…GibbsSampling-1.3.3-SNAPSHOT.jar`. Then which class runs
@@ -64,7 +66,9 @@ The script takes the program from the page's ```` ```java title="LearnFromData.j
 against that plug-in's installed download (`unbbayes.jar` in a release download or `unbbayes-<version>.jar` in a build, `lib/*` and every jar in `plugins/`), runs it
 from the repository root, and compares what it prints with the page's ```` ```text title="Output" ```` block.
 It prints `OK` or `FAIL` with a diff per page and exits 1 if any page fails. Its files go into
-`target/api-tutorials/<page>/`. CI runs it in the `plugins` job, after the module tests that check the GUI
+`target/api-tutorials/<page>/`. Most programs share one JVM, a class loader each; those that need Java options, a
+display or `System.exit` have a JVM of their own and run beside it (#2753; `API_TUTORIAL_OWN_LANE=0` runs them after
+it, `API_TUTORIAL_ONE_BY_ONE=1` gives every program its own JVM). CI runs it in the `plugins` job, after the module tests that check the GUI
 tutorial pages (`*PageTest`).
 
 ## Descriptor check (source files)

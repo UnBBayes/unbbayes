@@ -64,6 +64,9 @@
 			<action dev="Rommel Carvalho" type="update" issue="2693">
 				Core: compiling a large network into a junction tree is faster, with the same junction tree. Matching each node to its smallest clique and separator (associateCliques), and dropping the cliques contained in another (cliques), compared every node or clique with every other; they now look only at the cliques and separators that hold the node, from an index, in the same order and with the same tests. The dynamic compilation of a network of 2,000 nodes in the MarkovEngine tests takes under a quarter of the time it did (86 s to 19 s on a Mac), and the whole MarkovEngineTest class 58 s instead of 152 s. A test runs the old and the new code on the bundled networks, influence diagrams and random networks and finds the same cliques, associations and links.
 			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2684">
+				Plug-in MEBN 1.23.1: the terms of an LPD's expressions (sums, products, MIN, MAX, the rest of the probability) give their number directly (IExpressionValue.getNumber()) instead of writing it as text and reading it back for every cell of a table, and a term that cannot be computed yet no longer costs an exception. The numbers are the same bit for bit. The 56 golden examples take 25.4 s instead of 27.2 s (median of three runs each). (2684)
+			</action>
 			<action dev="Rommel Carvalho" type="update" issue="2770">
 				Plug-in MEBN 1.23.0: building the tables of an SSBN is faster again, with the same numbers. The memo of 2670 was made anew for every row of a table, because each row got new copies of the parents' argument lists and of the ordinary variables' possible values, although they are the same for every row. The compiler now builds them once per table and every row shares them, so an if-clause keeps one memo for the whole table; at each row the memo checks, by identity, that each leaf still carries the same argument lists and forgets the verdicts of a leaf whose lists changed. Nothing is kept across nodes, queries or findings. The 56 golden examples give byte-identical expected and table files, and the test class takes 25.6 s instead of 30.0 s on the same machine (three runs each). (2770)
 			</action>
@@ -73,8 +76,14 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2012">
 				Plug-in MEBN 1.23.0: LPD scripts accept a chain of arithmetic (0.1 + 0.2 + 0.3, and the same for -, * and /, with the usual precedence and left associativity), and MIN and MAX of two or more arguments. A parse error names the token and its line and column instead of a misleading message, and an operand that is not a number is an error instead of being dropped. The MEBN golden tests now also store the LPD table of every SSBN node they build, with its SHA-256, and the change leaves them all unchanged. (2012)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2866">
+				A missing prerequisite plug-in opens one window at start-up, the notice of 2377, instead of two: the older "Plugin dependency error" log no longer opens. The notice now also names a plug-in that needs an unusable one, and one that is installed but does not start; before, only the older window named those. When a plug-in needs another version of a plug-in or of UnBBayes, the notice gives both versions and says which one to change.
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2587">
 				Core API, unbbayes.prs.bn: PosteriorBounds.compute gives a lower and an upper posterior for every state of a node from ranges on rows of the tables (RowRanges), instead of one number. The result (BoundsResult) is exact up to 4096 combinations of row vertices and otherwise a labelled outer bound; a request that cannot be answered (an empty range set, decision or utility nodes, evidence of probability zero, a table too large) is refused with a BoundsRefusedException naming the cause. The network is not changed and findings already on its nodes are ignored. Design: docs/design/interval-answers.md. (2587)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2684">
+				Core, unbbayes.prs.bn: PotentialTable sums a variable out of a table, and multiplies two tables, with plain loops instead of a recursive call per cell. The order of the additions is the same, so the results are the same bit for bit; a marginalisation operation other than the addition (the maximum of the LPE plug-in, for example) still takes the general code. The 56 golden MEBN examples run on this core in 28 s instead of 33 s (median of three runs each). (2684)
 			</action>
 			<action dev="Rommel Carvalho" type="update" issue="2692">
 				Core, unbbayes.prs.bn: SingleEntityNetwork.isConnected(), which the junction tree algorithm calls after every propagation, keeps the visited nodes in a set instead of a list, so the check is linear instead of quadratic in the number of nodes. An EM fit of the 729 tables of a network from 300 rows with missing values (60,000 propagations) takes 77 s instead of 103 s; the results are the same. (2692)
@@ -147,6 +156,9 @@
 			</action>
 			<action dev="Rommel Carvalho" type="update" issue="1771">
 				Plug-in MEBN 1.23.0: golden tests for the shipped MEBN examples. Each PR-OWL 1 example the MEBN plug-in loads (52 cases over examples/mebn and the plug-in's own examples, with their PowerLoom situation files) is queried through the headless API, and every posterior is compared with a committed expected file within 1e-6, so an engine change that moves a shipped example's numbers fails the build. The test list is the example list: an example with no case fails the build unless it is excluded with the issue that will test it (PR-OWL 2 and other plug-ins' examples, #2476). How to add a case and regenerate an expected file: docs/developer/mebn-golden-tests.md. (1771)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2236">
+				Plug-ins PR-OWL 2 1.2.15 and PR-OWL 2 RL 1.0.11: every PR-OWL 2, PR-OWL 2 RL or MEDG file opened through Protege added its definitions mappers once more to the list that every later Protege editor kit gets, so the list grew by one or two entries per file for the whole session. A mapper that resolves the same ontology to the same file now takes the place of the earlier one; what a file opens to is unchanged. (2236)
 			</action>
 		</release>
 

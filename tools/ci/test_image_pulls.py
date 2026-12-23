@@ -1,10 +1,60 @@
 """Every image a required check pulls goes through pull-image.sh, which falls back to other registries (UnBBayes#1508)."""
+import os
 import pathlib
 import re
+import subprocess
+import tempfile
 import unittest
 
 WORKFLOWS = pathlib.Path(__file__).resolve().parents[2] / ".github" / "workflows"
 PIN = re.compile(r"public\.ecr\.aws/docker/library/[a-z0-9._-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}")
+
+
+class PullImageScriptTest(unittest.TestCase):
+    """pull-image.sh with a stand-in `docker` that refuses the registries it is told to, and a `sleep` that only takes notes."""
+    REST = "postgres:17-alpine@sha256:" + "a" * 64
+    ECR, GOOGLE, HUB = "public.ecr.aws/docker/library/", "mirror.gcr.io/library/", "docker.io/library/"
+
+    def pull(self, refused, refusals=99):
+        """Runs the script; each prefix in `refused` refuses its first `refusals` pulls. Returns (result, pulls, sleeps)."""
+        with tempfile.TemporaryDirectory() as d:
+            log = os.path.join(d, "log")
+            for name, text in (("docker", """#!/bin/bash
+image="${@: -1}"; echo "docker $image" >> "$LOG"
+for r in $REFUSED; do
+  case "$image" in "$r"*) if [ "$(grep -c "docker $r" "$LOG")" -le "$REFUSALS" ]; then echo "toomanyrequests: Data limit exceeded" >&2; exit 1; fi ;; esac
+done
+echo pulled
+"""), ("sleep", '#!/bin/bash\necho "sleep $1" >> "$LOG"\n')):
+                path = os.path.join(d, name)
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+                os.chmod(path, 0o755)
+            env = {**os.environ, "PATH": d + os.pathsep + os.environ["PATH"], "LOG": log, "REFUSED": " ".join(refused), "REFUSALS": str(refusals)}
+            r = subprocess.run(["bash", str(WORKFLOWS.parents[1] / "tools" / "ci" / "pull-image.sh"), self.ECR + self.REST],
+                               env=env, capture_output=True, text=True)
+            lines = pathlib.Path(log).read_text(encoding="utf-8").splitlines()
+        return r, [ln[7:] for ln in lines if ln.startswith("docker ")], [ln for ln in lines if ln.startswith("sleep ")]
+
+    def test_ecr_public_is_asked_first(self):
+        r, pulls, sleeps = self.pull([])
+        self.assertEqual((r.returncode, r.stdout.strip(), len(pulls), sleeps), (0, self.ECR + self.REST, 1, []))
+
+    def test_a_refusal_moves_on_to_the_next_registry_without_waiting(self):
+        r, pulls, sleeps = self.pull([self.ECR])
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, self.GOOGLE + self.REST))
+        self.assertEqual((len(pulls), sleeps), (2, []))
+        self.assertIn("Data limit exceeded", r.stderr)              # the log says why
+
+    def test_when_all_refuse_it_pauses_and_asks_again(self):
+        r, pulls, sleeps = self.pull([self.ECR, self.GOOGLE, self.HUB], refusals=1)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, self.ECR + self.REST))
+        self.assertEqual((len(pulls), sleeps), (4, ["sleep 10"]))
+
+    def test_it_gives_up_after_three_rounds(self):
+        r, pulls, sleeps = self.pull([self.ECR, self.GOOGLE, self.HUB])
+        self.assertEqual((r.returncode, r.stdout, len(pulls), len(sleeps)), (1, "", 9, 2))
+        self.assertIn("no registry served", r.stderr)
 
 
 class ImagePullsTest(unittest.TestCase):
@@ -24,6 +74,18 @@ class ImagePullsTest(unittest.TestCase):
         self.assertIn("image=$(tools/ci/pull-image.sh public.ecr.aws/docker/library/postgres:", job)
         self.assertIn('docker run -d --name postgres -p 5432:5432', job)
         self.assertIn("pg_isready -U unbbayes -d unbbayes", job)
+
+    def test_the_web_image_build_gets_its_base_images_from_pull_image(self):
+        """`docker build` has no fallback for a FROM: every FROM is an argument that the image job pulled first (#2376)."""
+        root = WORKFLOWS.parents[1]
+        dockerfile = (root / "web" / "Dockerfile").read_text(encoding="utf-8")
+        web = (WORKFLOWS / "web.yml").read_text(encoding="utf-8")
+        froms = re.findall(r"^FROM (?:--\S+ )?(\S+)", dockerfile, re.M)
+        self.assertEqual(["$BUILD_BASE", "$RUNTIME_BASE"], froms)
+        for name in (f[1:] for f in froms):
+            self.assertRegex(dockerfile, r"(?m)^ARG %s=%s$" % (name, PIN.pattern))
+            self.assertIn("pull %s &" % name, web)
+            self.assertIn('--build-arg %s="$%s"' % (name, name), web)
 
 
 if __name__ == "__main__":
