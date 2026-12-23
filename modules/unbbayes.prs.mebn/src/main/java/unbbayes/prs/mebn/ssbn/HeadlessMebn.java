@@ -899,7 +899,8 @@ public final class HeadlessMebn {
 			generator.setMaxTableCells(maxCells);
 		}
 		// No step-by-step log: nothing here reads it, and with a log the generator also saves every SSBN as an XMLBIF file under
-		// examples/MEBN/SSBN of the working folder (SSBNDebugInformationUtil), which was 28% of the time of a query (#2617).
+		// examples/MEBN/SSBN of the working folder (SSBNDebugInformationUtil), which was 28% of the time of a query (#2617); that save
+		// is off by default since #2778, and the log is still not needed here.
 		generator.setLogEnabled(false);
 		return generator;
 	}
