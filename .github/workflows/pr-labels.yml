@@ -16,10 +16,8 @@ name: PR labels
 on:
   pull_request_target:
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, labeled, unlabeled]
-  # The merge queue (#1508): `labels` is a required check, so it must report on a queue entry too. An entry has no
-  # labels of its own, and every pull request in it passed this check to get into the queue, so the job passes
-  # without running the script.
-  merge_group:
+  # No `merge_group` here: GitHub refuses to start this workflow on a merge queue run ("Event 'merge_group' is not
+  # allowed to trigger Actions workflows", 2026-12-23). The queue's `labels` check is queue-labels.yml (#1508).
 
 permissions:
   contents: read
@@ -39,16 +37,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-        if: github.event_name != 'merge_group'
         with:
           persist-credentials: false
           sparse-checkout: tools/ci/pr_labels.py
           sparse-checkout-cone-mode: false
       - name: Require a gate:* and a project:* label
-        if: github.event_name != 'merge_group'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/ci/pr_labels.py
-      - name: Merge queue entry (its pull requests were checked)
-        if: github.event_name == 'merge_group'
-        run: echo "labels are checked on each pull request before it can join the queue"

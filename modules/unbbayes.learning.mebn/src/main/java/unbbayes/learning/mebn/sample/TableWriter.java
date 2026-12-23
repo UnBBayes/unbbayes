@@ -92,9 +92,31 @@ public final class TableWriter {
 	 */
 	public static void write(GroundWorld ground, Population population, List<Map<String, String>> worlds, Map<String, String> given, File out)
 			throws IOException {
+		write(java.util.Collections.nCopies(worlds.size(), ground), population, worlds, java.util.Collections.nCopies(worlds.size(), given), out);
+	}
+
+	/**
+	 * Like {@link #write(GroundWorld, Population, List, Map, File)}, with a grounded world of its own for each world: the two-pass sampler grounds
+	 * each world's second pass anew, since its network depends on the first pass's draws (#2741).
+	 *
+	 * @param grounds    world {@code k}'s grounded world at index {@code k}
+	 * @param population the population they were grounded for
+	 * @param worlds     the sampled worlds
+	 * @param givens     world {@code k}'s given relations by its ground node names, at index {@code k}
+	 * @param out        the folder to write; created if needed
+	 * @throws IllegalArgumentException as the other form says, or when the lists' sizes differ
+	 * @throws IOException              when a file cannot be written
+	 */
+	public static void write(List<GroundWorld> grounds, Population population, List<Map<String, String>> worlds, List<Map<String, String>> givens,
+			File out) throws IOException {
+		if (grounds.size() != worlds.size() || givens.size() != worlds.size()) {
+			throw new IllegalArgumentException(worlds.size() + " worlds, " + grounds.size() + " grounded worlds and " + givens.size() + " given maps");
+		}
 		Names names = new Names(population);
-		ProbabilisticNetwork net = ground.getNetwork();
-		List<ProbabilisticNode> sampled = sampledNodes(net, given);
+		List<List<ProbabilisticNode>> sampled = new ArrayList<List<ProbabilisticNode>>();
+		for (int k = 0; k < worlds.size(); k++) {
+			sampled.add(sampledNodes(grounds.get(k).getNetwork(), givens.get(k)));
+		}
 		Map<String, Table> tables = new TreeMap<String, Table>();
 		for (String type : population.getEntities().keySet()) {
 			Table t = new Table(false);
@@ -106,14 +128,16 @@ public final class TableWriter {
 			tables.put(type, t);
 		}
 		addGivenRelations(tables, population, names, worlds.size());
-		addSampledVariables(tables, ground, sampled, names, worlds);
+		for (int k = 0; k < worlds.size(); k++) {
+			addSampledVariables(tables, grounds.get(k), sampled.get(k), names, k, worlds.get(k));
+		}
 		Files.createDirectories(out.toPath());
 		for (Map.Entry<String, Table> e : tables.entrySet()) {
 			writeCsv(new File(out, e.getKey() + ".csv"), e.getValue());
 		}
 		writeText(new File(out, "database.json"), databaseJson(tables));
-		writeConditionals(new File(out, "conditionals.jsonl"), ground, sampled, names, worlds);
-		writeText(new File(out, "states.json"), statesJson(ground, sampled));
+		writeConditionals(new File(out, "conditionals.jsonl"), grounds, sampled, names, worlds);
+		writeText(new File(out, "states.json"), statesJson(grounds, sampled));
 	}
 
 	/** The nodes that are drawn, not kept, in sampling order. */
@@ -168,8 +192,8 @@ public final class TableWriter {
 	}
 
 	/** A sampled variable of one entity is a column of its table; of several, a column of the table of their tuples. */
-	private static void addSampledVariables(Map<String, Table> tables, GroundWorld ground, List<ProbabilisticNode> sampled, Names names,
-			List<Map<String, String>> worlds) {
+	private static void addSampledVariables(Map<String, Table> tables, GroundWorld ground, List<ProbabilisticNode> sampled, Names names, int k,
+			Map<String, String> world) {
 		for (ProbabilisticNode node : sampled) {
 			GroundWorld.Variable v = variable(ground, node);
 			List<String> args = names.canonical(v.getArgs());
@@ -184,10 +208,8 @@ public final class TableWriter {
 				t = tupleTable(tables, String.join("_", types), types);
 			}
 			t.attribute(v.getResident());
-			for (int k = 0; k < worlds.size(); k++) {
-				Map<String, String> row = args.size() == 1 ? t.row(rowKey(k, args.get(0))) : tupleRow(t, k, args);
-				row.put(v.getResident(), worlds.get(k).get(node.getName()));
-			}
+			Map<String, String> row = args.size() == 1 ? t.row(rowKey(k, args.get(0))) : tupleRow(t, k, args);
+			row.put(v.getResident(), world.get(node.getName()));
 		}
 	}
 
@@ -351,12 +373,12 @@ public final class TableWriter {
 		return b.toString();
 	}
 
-	private static void writeConditionals(File file, GroundWorld ground, List<ProbabilisticNode> sampled, Names names, List<Map<String, String>> worlds)
-			throws IOException {
+	private static void writeConditionals(File file, List<GroundWorld> grounds, List<List<ProbabilisticNode>> sampled, Names names,
+			List<Map<String, String>> worlds) throws IOException {
 		try (Writer w = new OutputStreamWriter(Files.newOutputStream(file.toPath()), StandardCharsets.UTF_8)) {
 			for (int k = 0; k < worlds.size(); k++) {
-				for (ProbabilisticNode node : sampled) {
-					GroundWorld.Variable v = variable(ground, node);
+				for (ProbabilisticNode node : sampled.get(k)) {
+					GroundWorld.Variable v = variable(grounds.get(k), node);
 					StringBuilder b = new StringBuilder("{\"world\": ").append(k).append(", \"resident\": ").append(json(v.getResident()))
 							.append(", \"arguments\": [");
 					List<String> args = names.canonical(v.getArgs());
@@ -376,16 +398,24 @@ public final class TableWriter {
 
 	/** Each sampled resident's states, in table order; every ground node of a resident must have the same states. */
 	static String statesJson(GroundWorld ground, List<ProbabilisticNode> sampled) {
+		return statesJson(java.util.Collections.singletonList(ground), java.util.Collections.singletonList(sampled));
+	}
+
+	/** {@link #statesJson(GroundWorld, List)} over every world's grounded world: a resident must have the same states in all of them. */
+	static String statesJson(List<GroundWorld> grounds, List<List<ProbabilisticNode>> sampledByWorld) {
 		Map<String, List<String>> states = new TreeMap<String, List<String>>();
-		for (ProbabilisticNode node : sampled) {
-			List<String> mine = new ArrayList<String>();
-			for (int s = 0; s < node.getStatesSize(); s++) {
-				mine.add(node.getStateAt(s));
-			}
-			String resident = variable(ground, node).getResident();
-			List<String> previous = states.put(resident, mine);
-			if (previous != null && !previous.equals(mine)) {
-				throw new IllegalStateException(resident + " has states " + previous + " in one ground node and " + mine + " in " + node.getName());
+		for (int k = 0; k < grounds.size(); k++) {
+			GroundWorld ground = grounds.get(k);
+			for (ProbabilisticNode node : sampledByWorld.get(k)) {
+				List<String> mine = new ArrayList<String>();
+				for (int s = 0; s < node.getStatesSize(); s++) {
+					mine.add(node.getStateAt(s));
+				}
+				String resident = variable(ground, node).getResident();
+				List<String> previous = states.put(resident, mine);
+				if (previous != null && !previous.equals(mine)) {
+					throw new IllegalStateException(resident + " has states " + previous + " in one ground node and " + mine + " in " + node.getName());
+				}
 			}
 		}
 		StringBuilder b = new StringBuilder("{");

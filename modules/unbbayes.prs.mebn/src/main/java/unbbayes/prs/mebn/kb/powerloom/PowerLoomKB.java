@@ -220,9 +220,17 @@ public class PowerLoomKB implements KnowledgeBase {
 		requireAlive();
 		Debug.println("Loading module " + file);
 		
+		// a temporary file of its own (#2689): the rewritten copy used to be "Temp.plm" in the working directory, which two
+		// knowledge bases loading at once (two JVMs in one folder, or two threads) overwrote and deleted under each other, so
+		// one loaded the other's modules (NoSuchContextException) or the other's findings (a wrong answer)
 		File tempFile = preLoad(file, findingModule);
-		PLI.load(tempFile.getAbsolutePath(), environment);
-		tempFile.delete(); 
+		try {
+			PLI.load(tempFile.getAbsolutePath(), environment);
+		} finally {
+			if (!tempFile.delete()) {
+				tempFile.deleteOnExit();
+			}
+		}
 		
 		
 		Debug.println("File load sucefull");
@@ -369,7 +377,8 @@ public class PowerLoomKB implements KnowledgeBase {
 	/**
 	 * This method should be called before the load of a powerloom file. It is
 	 * necessary to correct the names of the modules loaded.
-	 * A temporary module called "Temp.plm" will be created.
+	 * The rewritten copy goes to a new temporary file of its own (in {@code java.io.tmpdir}), which the caller deletes: a
+	 * fixed name in the working directory ("Temp.plm", before #2689) was shared by every knowledge base loading at once.
 	 * 
 	 * @param file : the file to load.
 	 * 
@@ -383,12 +392,18 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	private File preLoad(File file, boolean findingModule) throws UBIOException {
 
-		File newFile = new File("Temp.plm");
+		File newFile;
+		try {
+			newFile = File.createTempFile("unbbayes-powerloom-", "." + FILE_SUFIX);
+		} catch (IOException e) {
+			throw new UBIOException(UBIOException.ED_CREATE_FILE, e);
+		}
 		try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
 
 			this.preLoadAndWrite(reader, newFile, findingModule);
 
 		} catch (IOException e) {
+			newFile.delete();
 			throw new UBIOException(UBIOException.ED_CREATE_FILE, e);
 		}
 

@@ -1,0 +1,27 @@
+# The `labels` check of a merge queue entry (#1508).
+#
+# `labels` is a required check of main, so in a merge queue it must report on every entry (a `merge_group` run), or
+# the entry waits until the queue's timeout and is dropped. The real check is pr-labels.yml, which runs on
+# `pull_request_target`. That workflow cannot also carry `merge_group`: on the first try of the queue (2026-12-23)
+# GitHub refused to start it on a queue run with "Event 'merge_group' is not allowed to trigger Actions workflows.
+# Workflow file: '.github/workflows/pr-labels.yml'", while build.yml, checks.yml and web.yml, which carry `merge_group`
+# beside `pull_request` and `push`, started and passed. So the queue's `labels` lives here, in a workflow with that
+# one trigger.
+#
+# It passes without checking anything, and that is sound: an entry has no labels of its own, and every pull request
+# in it passed the real `labels` check to be allowed into the queue. The job must be called `labels`, the name the
+# ruleset requires. This workflow never runs on a pull request, so it cannot stand in for the real check there.
+name: Queue labels
+
+on:
+  merge_group:
+
+permissions: {}
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Merge queue entry (its pull requests were checked)
+        run: echo "labels are checked on each pull request before it can join the queue"

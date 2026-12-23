@@ -51,6 +51,24 @@ out.mkdir(parents=True, exist_ok=True)
 """
 
 
+def environment(python: str = sys.executable) -> dict:
+    """What the frozen learner ran on, recorded beside its commit (the Uber TL's note on #2747): the interpreter that
+    ran it (its version and platform) and the sha256 of this package's ``uv.lock`` (``None`` outside a checkout)."""
+    import hashlib
+
+    version = subprocess.run(
+        [python, "-I", "-c", "import platform, sys; print(sys.version.split()[0], platform.platform())"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip()
+    lock = Path(__file__).resolve().parents[2] / "uv.lock"
+    return {
+        "interpreter": version or None,
+        "uv_lock_sha256": hashlib.sha256(lock.read_bytes()).hexdigest() if lock.is_file() else None,
+    }
+
+
 class FrozenCheckoutError(ValueError):
     """The ``--frozen`` folder is not a checkout of the frozen learner's commit."""
 
@@ -199,6 +217,7 @@ def run_world(
         "aggregators": ["VALUE", "ANY", "MODE"],
         "template_order": order,
         "templates_outside_the_order": unnamed,
+        **environment(python),
     }
     record["lback"] = {
         "model": world.model.id,
@@ -408,6 +427,14 @@ def render_report(out: Path) -> str:
         ),
         "",
     ]
+    envs = sorted(
+        {
+            (w["learner"].get("commit"), w["learner"].get("interpreter"), w["learner"].get("uv_lock_sha256"))
+            for w in worlds
+        }
+    )
+    for commit, interpreter, lock in envs:
+        lines += [f"Learner `{commit}`; interpreter {interpreter}; `uv.lock` sha256 `{lock}`.", ""]
     groups: dict[tuple, list] = {}
     for w in worlds:
         key = (w["world"]["model"], w["learner"]["setting"], w["world"]["counted"], w["world"]["scale"])
