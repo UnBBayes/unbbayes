@@ -30,6 +30,13 @@ The candidate is **off by default** (`learn --noisy-or` turns it on, `--noisy-or
 the candidate and part C is compared against it. `measure h6c` calls the candidate directly, so it does not depend on
 that default; it registers margin 5 and reports 0, 2 and 10 beside it.
 
+**Repeated fits are cached** (#2651, a speed-up that changes no number). The learner and the measures refit the same family
+many times. `noisy_or.fit` keeps each result by its exact input: the number of states, the on-state, and the dtype, shape and
+SHA-256 of the bytes of the child values and the counts. A repeat gets a deep copy of the first result. The cache is per process
+(each worker of a parallel run has its own), keeps at most 4,096 fits, and depends on nothing else. The margin is applied after
+the fit, so it is not part of the key. The golden records stay byte-identical, and the Python suite runs about a third faster
+(111 s to 73-80 s on 4 workers on a Mac).
+
 ## Measuring it
 
 ```bash
