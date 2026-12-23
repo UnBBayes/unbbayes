@@ -947,7 +947,10 @@ public class UnBBayesFrame extends JFrame {
 	protected File chooseFile(String filterMessage, String[] nets) {
 		File file;
 
-		chooser = new JFileChooser(fileHistoryController.getCurrentDirectory());
+		JInternalFrame selected = desktop.getSelectedFrame();
+		UnBBayesModule window = selected instanceof UnBBayesModule ? (UnBBayesModule) selected : null;
+		chooser = new SaveFileChooser(fileHistoryController.getCurrentDirectory(), resource,
+				window == null ? null : window.getFile(), chosen -> writtenFile(window, chosen));
 		chooser.setMultiSelectionEnabled(false);
 		chooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
 		// chooser.setDialogTitle(dialogueTitle);
@@ -969,11 +972,22 @@ public class UnBBayesFrame extends JFrame {
 		return null;
 	}
 
+	/** @return the file that saving to the chosen one writes: a format that takes a name without extension adds its own */
+	static File writtenFile(UnBBayesModule window, File chosen) {
+		if (window == null || chosen.getName().indexOf('.') >= 0 || window.getIO() == null
+				|| !window.getIO().supports(chosen, false)) {
+			return chosen;
+		}
+		String[] extensions = window.getSupportedFileExtensions(false);
+		return extensions == null || extensions.length == 0 ? chosen
+				: new File(chosen.getParentFile(), chosen.getName() + "." + extensions[0]);
+	}
+
 	/**
 	 * @param window the window to save
 	 * @return for an example that was not saved yet, the place Save offers: its file name in the folder of the last file, or
-	 *         in the user's Documents when that folder is part of UnBBayes itself (#2905). The name is a free one, because
-	 *         Save replaces a file without asking (#2908) and an earlier copy of the example may be there. An example in a
+	 *         in the user's Documents when that folder is part of UnBBayes itself (#2905). The name is a free one, so
+	 *         that an earlier copy of the example is not in the way. An example in a
 	 *         format that UnBBayes only reads, such as {@code .dne}, gets the first format its window can save. Null for
 	 *         any other window
 	 */

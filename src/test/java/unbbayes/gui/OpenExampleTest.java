@@ -151,7 +151,7 @@ public class OpenExampleTest {
 		});
 	}
 
-	/** Save replaces a file without asking (#2908), so it never offers the name of an earlier copy. */
+	/** Save never offers the name of an earlier copy. */
 	@Test
 	public void saveOffersAFreeName() throws Exception {
 		openFrame();
