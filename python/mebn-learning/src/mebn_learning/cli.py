@@ -12,6 +12,8 @@ from . import bootstrap as bs
 from .configs import MECHANISMS, PRESET_NAMES, preset
 from .core import PRIOR_BDEU1, PRIORS
 from .dataio import read_dataset
+from .e2e import DEFAULT_AGGREGATORS
+from .e2e import MAX_QUERIES as E2E_MAX_QUERIES
 from .datasets import describe
 from .generate import generate_to_folder
 from .importer import WARNINGS_FILE, import_database, skipped_relations, warning_text
@@ -347,6 +349,30 @@ def _build_parser() -> argparse.ArgumentParser:
     c.add_argument("--no-queries", action="store_true", help="leave out part (c), the queries (no Java needed)")
     _java_options(c)
 
+    x = sub.add_parser(
+        "e2e",
+        help="the headless cycle: sample tables from an MTheory, learn, export a UBF and compare it with the original "
+        "(docs/e2e.md; needs Java)",
+    )
+    x.add_argument("--mtheory", type=Path, required=True, help="the original MTheory, a .ubf file (its .owl beside it)")
+    x.add_argument("--population", type=Path, required=True, help="the population file (docs/sampling.md)")
+    x.add_argument("--seed", type=int, required=True, help="the sampler's seed; the run is determined by it")
+    x.add_argument("--out", type=Path, required=True, help="the run folder to write (must not exist or be empty)")
+    x.add_argument("--max-parents", type=int, default=2)
+    x.add_argument("--no-gates", action="store_true", help="do not search gating contexts")
+    x.add_argument(
+        "--aggregators",
+        default=",".join(DEFAULT_AGGREGATORS),
+        help="the aggregators the learner may use (default VALUE,ANY: every family exports as an exact table)",
+    )
+    x.add_argument("--prior", choices=list(PRIORS), default=PRIOR_BDEU1, help="the prior over table cells")
+    x.add_argument("--min-support", type=int, default=20, help="mark table rows fitted on fewer cases (default 20)")
+    x.add_argument("--no-queries", action="store_true", help="leave out part (c) of the report, the queries")
+    x.add_argument("--max-queries", type=int, default=E2E_MAX_QUERIES, help="at most this many questions (default 10)")
+    x.add_argument("--max-cells", type=int, default=None, help="cap on the largest clique of each query")
+    x.add_argument("--timeout-ms", type=int, default=None, help="time limit of each query")
+    _java_options(x)
+
     r = sub.add_parser("report", help="render report.md from a theory.json")
     r.add_argument("theory", type=Path)
     r.add_argument("--out", type=Path, default=None, help="Markdown file (default: next to the theory)")
@@ -510,6 +536,28 @@ def main(argv: list[str] | None = None) -> int:
 
             return compare.report(
                 args.run_dir, args.classpath, args.java, args.max_cells, args.timeout_ms, queries_off=args.no_queries
+            )
+        elif args.command == "e2e":
+            from mebn_learning import e2e
+
+            return e2e.run(
+                args.mtheory,
+                args.population,
+                args.seed,
+                args.out,
+                args.classpath,
+                args.java,
+                e2e.LearnOptions(
+                    max_parents=args.max_parents,
+                    aggregators=tuple(x.strip() for x in args.aggregators.split(",") if x.strip()),
+                    prior=args.prior,
+                    search_gates=not args.no_gates,
+                    min_support=args.min_support,
+                ),
+                queries_off=args.no_queries,
+                max_queries=args.max_queries,
+                max_cells=args.max_cells,
+                timeout_ms=args.timeout_ms,
             )
         elif args.command == "report":
             theory = json.loads(args.theory.read_text())
