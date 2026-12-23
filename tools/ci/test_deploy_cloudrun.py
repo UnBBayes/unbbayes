@@ -82,6 +82,14 @@ class DeployScriptTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('env: ["DOCKER_BUILDKIT=1"]', (self.tmp / "build-config.yaml").read_text())
 
+    def test_the_build_passes_the_commit_so_api_info_names_it(self):
+        # The Cloud Build upload has no .git; without --build-arg COMMIT the image's /api/info says "unknown" (#1392).
+        result, _ = self.run_script(PREVIEW="v110")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        sha = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "--short", "HEAD"], capture_output=True,
+                             text=True, check=True).stdout.strip()
+        self.assertIn('--build-arg, "COMMIT=%s"' % sha, (self.tmp / "build-config.yaml").read_text())
+
     def test_preview_deploys_with_no_traffic_and_never_replaces_or_moves_traffic(self):
         result, calls = self.run_script(PREVIEW="v110")
         self.assertEqual(result.returncode, 0, result.stderr)

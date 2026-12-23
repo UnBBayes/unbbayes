@@ -101,8 +101,10 @@ IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPO/unbbayes-web:$TAG"
 build_config="$(mktemp)"
 rendered="$(mktemp)"
 trap 'rm -f "$build_config" "$rendered"' EXIT
-printf 'steps:\n- name: gcr.io/cloud-builders/docker\n  env: ["DOCKER_BUILDKIT=1"]\n  args: [build, -f, web/Dockerfile, -t, "%s", .]\nimages: ["%s"]\n' \
-  "$IMAGE" "$IMAGE" > "$build_config"
+# COMMIT: the upload has no .git, so the commit /api/info shows (#1392) comes in as a build argument, as in
+# web-release.yml; without it the image says "unknown".
+printf 'steps:\n- name: gcr.io/cloud-builders/docker\n  env: ["DOCKER_BUILDKIT=1"]\n  args: [build, -f, web/Dockerfile, --build-arg, "COMMIT=%s", -t, "%s", .]\nimages: ["%s"]\n' \
+  "$(git rev-parse --short HEAD)" "$IMAGE" "$IMAGE" > "$build_config"
 gcloud builds submit --project "$PROJECT" --region "$REGION" --config "$build_config" .
 
 if [ -n "$PREVIEW" ]; then
