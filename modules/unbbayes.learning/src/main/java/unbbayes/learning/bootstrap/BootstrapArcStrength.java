@@ -3,6 +3,7 @@ package unbbayes.learning.bootstrap;
 import java.util.Random;
 
 import unbbayes.learning.CancelFlag;
+import unbbayes.learning.LearningBudget;
 import unbbayes.learning.LearningCancelledException;
 import unbbayes.learning.bench.Dag;
 import unbbayes.learning.bench.Dataset;
@@ -65,6 +66,7 @@ public class BootstrapArcStrength {
 	private boolean cpdag = true;
 	private int[] order;
 	private CancelFlag cancelFlag;
+	private LearningBudget budget = LearningBudget.unlimited();
 	private Progress progress;
 
 	/**
@@ -163,6 +165,21 @@ public class BootstrapArcStrength {
 		return this;
 	}
 
+	/**
+	 * Sets a time budget (issue #1090), checked before every resample after the first: when its
+	 * deadline has passed, the run stops and the strengths are over the resamples finished by then
+	 * ({@link ArcStrengths#isStoppedEarly()}). The first resample always runs, so there is something to
+	 * count; a learner given the same budget ends it early. The budget's {@link CancelFlag} cancels the
+	 * run as {@link #setCancelFlag} does.
+	 *
+	 * @param budget the budget; null for unlimited.
+	 * @return this
+	 */
+	public BootstrapArcStrength setBudget(LearningBudget budget) {
+		this.budget = budget == null ? LearningBudget.unlimited() : budget;
+		return this;
+	}
+
 	/** Sets who is told after each resample (issue #1863); null for nobody. */
 	public BootstrapArcStrength setProgress(Progress progress) {
 		this.progress = progress;
@@ -190,8 +207,13 @@ public class BootstrapArcStrength {
 			states[i] = data.getStates(i);
 		}
 		int[][] rows = data.getRows();
+		boolean stoppedEarly = false;
 		for (int r = 0; r < replicates; r++) {
 			checkCancelled();
+			if (r > 0 && budget.shouldStop()) {
+				stoppedEarly = true;
+				break;
+			}
 			int[][] resample = new int[sampleSize][];
 			for (int k = 0; k < sampleSize; k++) {
 				resample[k] = rows[random.nextInt(rows.length)];
@@ -221,10 +243,10 @@ public class BootstrapArcStrength {
 		// a cancel during the last resample's progress report still returns nothing
 		checkCancelled();
 		if (counted == 0) {
-			throw new IllegalStateException(learner.getName() + " failed on all " + replicates + " resamples; "
+			throw new IllegalStateException(learner.getName() + " failed on all " + (counted + failed) + " resamples; "
 					+ firstFailure);
 		}
-		return new ArcStrengths(data.getNames(), weight, counted, failed, firstFailure);
+		return new ArcStrengths(data.getNames(), weight, counted, failed, firstFailure, stoppedEarly);
 	}
 
 	/**
@@ -235,6 +257,7 @@ public class BootstrapArcStrength {
 		if ((cancelFlag != null && cancelFlag.isCancelled()) || Thread.currentThread().isInterrupted()) {
 			throw new LearningCancelledException();
 		}
+		budget.checkCancelled(); // the budget's own flag (#1090)
 	}
 
 	/**

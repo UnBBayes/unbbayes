@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import unbbayes.learning.constraint.BudgetedIndependenceTest;
 import unbbayes.learning.constraint.ContingencyTest;
 import unbbayes.learning.constraint.MaxMinParentsChildren;
 import unbbayes.learning.constraint.PCStable;
@@ -61,7 +62,21 @@ public class LocalSearchToolkit {
 	 */
 	public LocalSearchToolkit(boolean tabu, List<Node> variables, int[][] dataBase, int[] vector, long caseNumber,
 			String metric, String param, boolean compacted, StructureConstraints constraints) {
-		this(tabu, variables, dataBase, vector, caseNumber, metric, parseOptions(param), compacted, constraints, null);
+		this(tabu, variables, dataBase, vector, caseNumber, metric, param, compacted, constraints, null);
+	}
+
+	/**
+	 * Runs a search with a time budget (issue #1090): when its deadline passes, the search stops and
+	 * the parent lists get the best structure so far ({@link SearchResult#isStoppedEarly()}).
+	 *
+	 * @param budget the time budget and cancel switch; null for unlimited.
+	 * @throws LearningCancelledException if the run was cancelled; the parent lists are unchanged.
+	 * @see #LocalSearchToolkit(boolean, List, int[][], int[], long, String, String, boolean, StructureConstraints)
+	 */
+	public LocalSearchToolkit(boolean tabu, List<Node> variables, int[][] dataBase, int[] vector, long caseNumber,
+			String metric, String param, boolean compacted, StructureConstraints constraints, LearningBudget budget) {
+		this(tabu, variables, dataBase, vector, caseNumber, metric, parseOptions(param), compacted, constraints, null,
+				budget);
 	}
 
 	/**
@@ -72,7 +87,7 @@ public class LocalSearchToolkit {
 	 */
 	private LocalSearchToolkit(boolean tabu, List<Node> variables, int[][] dataBase, int[] vector, long caseNumber,
 			String metric, Map<String, Long> options, boolean compacted, StructureConstraints constraints,
-			boolean[][] candidates) {
+			boolean[][] candidates, LearningBudget budget) {
 		ToolkitScore score = new ToolkitScore(variables, dataBase, vector, caseNumber, metric, compacted);
 		LocalSearch<?> search;
 		if (tabu) {
@@ -115,7 +130,7 @@ public class LocalSearchToolkit {
 				start[i][p] = index;
 			}
 		}
-		search.setStart(start).setConstraints(constraints).setCandidateParents(candidates);
+		search.setStart(start).setConstraints(constraints).setCandidateParents(candidates).setBudget(budget);
 		result = search.search();
 		int[][] learned = result.getParents();
 		// plain hill climbing gives the parents in the order the old HillClimbing class did, the order they
@@ -153,6 +168,20 @@ public class LocalSearchToolkit {
 	 */
 	public static LocalSearchToolkit mmhc(List<Node> variables, int[][] dataBase, int[] vector, long caseNumber,
 			String metric, String param, boolean compacted, StructureConstraints constraints) {
+		return mmhc(variables, dataBase, vector, caseNumber, metric, param, compacted, constraints, null);
+	}
+
+	/**
+	 * Runs MMHC with a time budget (issue #1090), checked before every skeleton test and every move
+	 * of the search. If it runs out in the skeleton, no arc may be added and the variables keep their
+	 * start; either way {@code getResult().isStoppedEarly()} is true.
+	 *
+	 * @param budget the time budget and cancel switch; null for unlimited.
+	 * @return the toolkit, for its result.
+	 * @see #mmhc(List, int[][], int[], long, String, String, boolean, StructureConstraints)
+	 */
+	public static LocalSearchToolkit mmhc(List<Node> variables, int[][] dataBase, int[] vector, long caseNumber,
+			String metric, String param, boolean compacted, StructureConstraints constraints, LearningBudget budget) {
 		double alpha = MaxMinParentsChildren.DEFAULT_ALPHA;
 		int maxConditioningSize = -1;
 		List<String> rest = new ArrayList<String>();
@@ -182,11 +211,17 @@ public class LocalSearchToolkit {
 		for (Node variable : variables) {
 			names.add(variable.getName());
 		}
-		boolean[][] skeleton = new MaxMinParentsChildren(test, names).setAlpha(alpha)
-				.setMaxConditioningSize(maxConditioningSize).skeleton();
+		boolean[][] skeleton;
+		try {
+			skeleton = new MaxMinParentsChildren(new BudgetedIndependenceTest(test, budget), names).setAlpha(alpha)
+					.setMaxConditioningSize(maxConditioningSize).skeleton();
+		} catch (BudgetedIndependenceTest.OutOfTime expired) {
+			// no finished skeleton: allow no arc; the search's budget has run out too, so it keeps the start
+			skeleton = new boolean[names.size()][names.size()];
+		}
 		boolean tabu = options.containsKey("tabu") || options.containsKey("maxnoimprovement");
 		return new LocalSearchToolkit(tabu, variables, dataBase, vector, caseNumber, metric, options, compacted,
-				constraints, skeleton);
+				constraints, skeleton, budget);
 	}
 
 	/** @return what the search found, with its score trace. */
