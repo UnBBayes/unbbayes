@@ -5,6 +5,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 ## 0.2.0 (unreleased)
 
+- **`read_manifest` drops an inline `# comment` after a value** (#2498, review of #2488): `pkey: id  # key` reads `id`, as YAML reads it; a `#` inside quotes or inside a word (`c#sharp`) stays text, and `key:  # comment` opens a mapping. A quoted value followed by anything but a comment is refused. Before, the comment became part of the value; the committed manifests have none (their digests pin them), so no H5 database changes.
 - **`mebn-learning compare RUN_DIR`: a learned theory against the original MTheory** (#2581, E2 of #2578). It reads the
   run folder of the headless pipeline (#2580) and writes `report.json` (canonical JSON, the same bytes for a seeded run;
   carries `run.json`'s sha256), `report.md` and `cost.json` (times and memory, kept apart). Three parts:
