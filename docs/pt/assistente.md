@@ -100,12 +100,12 @@ Na primeira vez, escolha o serviço:
 - outro serviço, com uma chave paga.
 
 O UnBBayes seleciona o Ollama quando ele está rodando com um modelo. Sem ele, nenhum serviço vem selecionado: o UnBBayes
-nunca escolhe um serviço hospedado por você.
+nunca escolhe por você um serviço na nuvem.
 
 A chave fica só no seu computador, em `~/.unbbayes/assistant.properties`. A página
 [Usar um modelo hospedado](assistente-modelo-hospedado.md) mostra como obter uma chave do Gemini, o que é enviado e os
 limites. No nível gratuito, o Google pode usar o que você envia, e as respostas, para melhorar os
-produtos dele, e pessoas podem ler esse conteúdo; então não o use com uma rede privada.
+produtos dele, e pessoas podem ler esse conteúdo; então não o use com uma rede que tenha dados confidenciais.
 
 ![Conversa com o assistente](../assets/user-guide/assistant-chat-pt-light.png)
 

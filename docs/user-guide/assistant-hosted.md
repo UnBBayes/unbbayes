@@ -7,14 +7,14 @@ The assistant needs a language model. If this computer can't run one, a hosted s
 Google Gemini, OpenAI, Anthropic or another compatible one, each with your own key. This page shows how to set up Gemini, what leaves your
 computer, and which limits you may meet.
 
-UnBBayes never chooses a hosted service for you. If Ollama isn't running on this computer, no service is selected
+UnBBayes never chooses a cloud service for you. If Ollama isn't running on this computer, no service is selected
 until you pick one.
 
 !!! danger "Two things to know before you use Gemini"
     **In the European Economic Area, Switzerland or the United Kingdom, you need a paid key.** Google's
     [terms](https://aistudio.google.com/docs/terms) allow only the paid service in apps offered to people there.
 
-    **On the free tier, don't use a private network.** Google uses what you send, and the answers, to improve its products, and
+    **On the free tier, don't use a network with private data.** Google uses what you send, and the answers, to improve its products, and
     human reviewers may read them. Google's terms say not to submit "sensitive, confidential, or personal
     information" to it. With [Ollama](assistant.md#set-it-up), everything stays on your computer.
 

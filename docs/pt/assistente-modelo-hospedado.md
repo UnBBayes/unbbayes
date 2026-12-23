@@ -10,7 +10,7 @@ O assistente precisa de um modelo de linguagem. Se este computador não consegue
 consegue: o Google Gemini, a OpenAI, a Anthropic ou outro compatível, cada um com a sua própria chave. Esta página mostra
 como configurar o Gemini, o que sai do seu computador e quais limites você pode encontrar.
 
-O UnBBayes nunca escolhe um serviço hospedado por você. Se o Ollama não está rodando neste computador, nenhum serviço
+O UnBBayes nunca escolhe por você um serviço na nuvem. Se o Ollama não está rodando neste computador, nenhum serviço
 vem selecionado até você escolher um.
 
 !!! danger "Duas coisas que você precisa saber antes de usar o Gemini"
@@ -18,7 +18,7 @@ vem selecionado até você escolher um.
     [termos do Google](https://aistudio.google.com/docs/terms) só permitem o serviço pago em aplicativos oferecidos a
     pessoas de lá.
 
-    **No nível gratuito, não use uma rede privada.** O Google usa o que você envia, e as respostas, para melhorar os produtos dele, e
+    **No nível gratuito, não use uma rede com dados confidenciais.** O Google usa o que você envia, e as respostas, para melhorar os produtos dele, e
     revisores humanos podem ler esse conteúdo. Os termos do Google pedem para não enviar informações sensíveis,
     confidenciais ou pessoais. Com o [Ollama](assistente.md), tudo fica no seu computador.
 
