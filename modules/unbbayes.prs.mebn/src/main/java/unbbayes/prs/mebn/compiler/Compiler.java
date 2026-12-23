@@ -12,6 +12,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Optional;
@@ -3715,9 +3716,11 @@ public class Compiler implements ICompiler {
 			boolean hasMoreCombination = true;
 			// expressionWasEvaluated checks if boolean header was once evaluated. If not, all condicionants were invalid (in that case, return false)
 			boolean expressionWasEvaluated = false;
+			// verdicts of isSameOVsameEntity on single states and pairs of states, valid until this evaluation ends (issue 2670)
+			SameOVMemo sameOVMemo = newSameOVMemo();
 			while (hasMoreCombination) {
 				// TODO the test below might be dangerous in multithread application...?
-				if (isSameOVsameEntity()) { // only evaluates same entities for same OVs
+				if (isSameOVsameEntity(sameOVMemo)) { // only evaluates same entities for same OVs
 					if (this.isAny()) {	// if ANY, then OR 
 						boolean evaluation = this.getBooleanExpressionTree().evaluate();
 						ret = ret || evaluation;
@@ -3779,12 +3782,231 @@ public class Compiler implements ICompiler {
 		}
 		
 		/**
+		 * The OV names declared in this if-clause's varsetname, as a set. Splitting the varsetname (a regular
+		 * expression) and building the list were done on every call of {@link #isSameOVsameEntity()}, which the
+		 * compiler calls once per combination of parent states (issue 2670); the set depends only on the varsetname and
+		 * the separator, so it is built once and rebuilt only if either of them changes.
+		 */
+		private Set<String> varSetNamesCache = null;
+		private String varSetNamesCacheKey = null;
+		private Set<String> getVarSetNamesInCurrentIfClause() {
+			String separator = getSSBNNode().getStrongOVSeparator();
+			String key = separator + getVarsetname();
+			if (varSetNamesCache == null || !key.equals(varSetNamesCacheKey)) {
+				Set<String> names = new HashSet<String>();
+				for (String ovName : getVarsetname().split("\\" + separator)) {
+					names.add(ovName);
+				}
+				varSetNamesCache = names;
+				varSetNamesCacheKey = key;
+			}
+			return varSetNamesCache;
+		}
+
+		/**
+		 * tests if when an argument of a leaf is the same OV, then it should have
+		 * the same value at a given moment.
+		 * Tests also between this ssbnnode and the leaves.
+		 * It returns exactly what {@link #isSameOVsameEntityReference()} returns, without repeating work (issue 2670):
+		 * the set of OV names of the if-clause is not rebuilt on every call, and with a {@link SameOVMemo} the verdict on
+		 * one state of a leaf, and on one pair of states of two leaves, is computed once and read afterwards.
+		 * @param memo the verdicts already computed for the current column of the table (see {@link #newSameOVMemo()}),
+		 * or null to compute everything.
+		 * @return
+		 */
+		public boolean isSameOVsameEntity(SameOVMemo memo) {
+			List<TempTableHeader> leaves = this.getParents(); // leaves of boolean expression evaluation tree
+			Set<String> varSetNamesInCurrentIfClause = (memo != null)?memo.varSetNames:getVarSetNamesInCurrentIfClause();
+			Collection<OVInstance> childArgs = (memo != null)?memo.childArgs:this.currentSSBNNode.getArguments();
+			
+			for (int pos = 0; pos < leaves.size(); pos++) {
+				TempTableHeader leaf = leaves.get(pos);
+				if (leaf.isKnownValue()) {
+					continue;
+				}
+				List<OVInstance> args = leaf.getCurrentEntityAndArguments().arguments;
+				if (args.isEmpty()) {
+					// ignore nodes with no arguments
+					continue;
+				}
+				
+				// the verdict on this state of this leaf alone
+				if (memo == null) {
+					if (!isLeafStateAccepted(args, varSetNamesInCurrentIfClause, childArgs)) {
+						return false;
+					}
+				} else {
+					byte[] verdicts = memo.leafVerdicts(pos, leaf);
+					byte verdict = verdicts[leaf.currentEvaluationIndex];
+					if (verdict == SameOVMemo.UNKNOWN) {
+						verdict = isLeafStateAccepted(args, varSetNamesInCurrentIfClause, childArgs)?SameOVMemo.ACCEPTED:SameOVMemo.REJECTED;
+						verdicts[leaf.currentEvaluationIndex] = verdict;
+					}
+					if (verdict == SameOVMemo.REJECTED) {
+						return false;
+					}
+				}
+				
+				// the verdict on this state of this leaf and the current state of each of the leaves after it
+				int firstPos = (memo != null)?memo.firstPosition[pos]:leaves.indexOf(leaf);
+				for (int i = firstPos + 1; i < leaves.size(); i++) {
+					// try all other leaves
+					TempTableHeader other = leaves.get(i);
+					if (other.isKnownValue()) {
+						// a leaf with a known value is always evaluating false, so its OVInstances are not compared
+						continue;
+					}
+					List<OVInstance> otherArgs = other.getCurrentEntityAndArguments().arguments;
+					if (memo == null) {
+						if (!areStatesConsistent(args, otherArgs)) {
+							return false;
+						}
+					} else {
+						byte[] verdicts = memo.pairVerdicts(pos, leaf, i, other);
+						if (verdicts == null) {
+							// too many pairs of states to keep a verdict for each: compute it, as without a memo
+							if (!areStatesConsistent(args, otherArgs)) {
+								return false;
+							}
+							continue;
+						}
+						int index = leaf.currentEvaluationIndex * other.evaluationList.size() + other.currentEvaluationIndex;
+						byte verdict = verdicts[index];
+						if (verdict == SameOVMemo.UNKNOWN) {
+							verdict = areStatesConsistent(args, otherArgs)?SameOVMemo.ACCEPTED:SameOVMemo.REJECTED;
+							verdicts[index] = verdict;
+						}
+						if (verdict == SameOVMemo.REJECTED) {
+							return false;
+						}
+					}
+				}
+			}
+			return true;
+		}
+		
+		/** Same as <code>isSameOVsameEntity(null)</code>: everything is computed on the call. */
+		public boolean isSameOVsameEntity() {
+			return isSameOVsameEntity(null);
+		}
+		
+		/**
+		 * @return a memo for {@link #isSameOVsameEntity(SameOVMemo)} to be used while the states of the leaves are
+		 * walked in one evaluation of this if-clause ({@link #evaluateBooleanExpressionTree(Map)}); it must not outlive that
+		 * evaluation, because it assumes that the leaves' lists of states, the varsetname and the SSBN node's
+		 * arguments do not change.
+		 */
+		SameOVMemo newSameOVMemo() {
+			return new SameOVMemo(this.getParents(), getVarSetNamesInCurrentIfClause(), this.currentSSBNNode.getArguments());
+		}
+		
+		/**
+		 * The part of {@link #isSameOVsameEntity()} that depends only on one state of one leaf.
+		 * @param args the arguments of the leaf's current state (not empty)
+		 * @return false if that state alone rules the combination out
+		 */
+		private boolean isLeafStateAccepted(List<OVInstance> args, Set<String> varSetNamesInCurrentIfClause, Collection<OVInstance> childArgs) {
+			// at least 1 OV in arguments shall be declared in the varset field of this if-clause, or else current combination of values of parents must be ignored
+			boolean isAtLeast1OVDeclaredInVarsetname = false;
+			
+			// first, test if leaf has same arguments as its ssbnnode (if ssbnnode has same arguments as parents)
+			for (OVInstance argParent : args) {
+				String parentOVName = argParent.getOv().getName();
+				if (varSetNamesInCurrentIfClause.contains(parentOVName)) {
+					isAtLeast1OVDeclaredInVarsetname = true;	// we found at least 1 OV, so turn the flag on
+				} else if (!argParent.getOv().getValueType().hasOrder() // we don't need to consider weak ovs
+							&& isExactMatchStrongOV()) {
+					// we can immediately return if compiler requires exact match of strong ovs
+					return false;
+				}
+				
+				// if it has same OV as ssbnnode, then should be the same entity
+				for (OVInstance argChild : childArgs) {
+					if (argChild.getOv().getName().equalsIgnoreCase(parentOVName)) {
+						if (!argChild.getEntity().getInstanceName().equalsIgnoreCase(argParent.getEntity().getInstanceName())) {
+							return false;
+						}
+					}
+				}
+			}
+			
+			// current value of parents not declared in the varsetname field of current if-clause should not be considered.
+			return isAtLeast1OVDeclaredInVarsetname;
+		}
+		
+		/**
+		 * The part of {@link #isSameOVsameEntity()} that depends only on the states of two leaves.
+		 * @return false if the same OV has different entities in the two states
+		 */
+		private boolean areStatesConsistent(List<OVInstance> args, List<OVInstance> otherArgs) {
+			for (OVInstance argleaf : args) {
+				String leafOVName = argleaf.getOv().getName();
+				for (OVInstance argothers : otherArgs) {
+					if (leafOVName.equalsIgnoreCase(argothers.getOv().getName())) {
+						if (!argleaf.getEntity().getInstanceName().equalsIgnoreCase(argothers.getEntity().getInstanceName()) ) {
+							// if they are the same OV but different instances of Entities... then false
+							return false;
+						}
+					}
+				}
+			}
+			return true;
+		}
+		
+		/**
+		 * The verdicts of {@link TempTableHeaderCell#isSameOVsameEntity(SameOVMemo)} already computed while the leaves of one
+		 * if-clause walk their states: one per state of a leaf, and one per pair of states of two leaves. A verdict
+		 * depends only on those states, the varsetname and the SSBN node's arguments, so it is the same every time the walk
+		 * comes back to them (it did so once per combination of the other leaves' states). Nothing is kept
+		 * after the evaluation that created it, so there is no cache across queries or findings.
+		 */
+		final class SameOVMemo {
+			static final byte UNKNOWN = 0, ACCEPTED = 1, REJECTED = 2;
+			/** Most verdicts kept for one pair of leaves (4 MiB): above it the memo would cost more memory than the old code needed. */
+			static final long MAX_PAIRS_PER_TABLE = 1L << 22;
+			final Set<String> varSetNames;
+			final Collection<OVInstance> childArgs;
+			/** For each position, the position of the first leaf equal to it (what <code>indexOf</code> returned). */
+			final int[] firstPosition;
+			private final byte[][] leafVerdicts;
+			private final byte[][][] pairVerdicts;
+			
+			SameOVMemo(List<TempTableHeader> leaves, Set<String> varSetNames, Collection<OVInstance> childArgs) {
+				this.varSetNames = varSetNames;
+				this.childArgs = childArgs;
+				int n = leaves.size();
+				this.firstPosition = new int[n];
+				for (int i = 0; i < n; i++) {
+					this.firstPosition[i] = leaves.indexOf(leaves.get(i));
+				}
+				this.leafVerdicts = new byte[n][];
+				this.pairVerdicts = new byte[n][n][];
+			}
+			byte[] leafVerdicts(int pos, TempTableHeader leaf) {
+				if (this.leafVerdicts[pos] == null) {
+					this.leafVerdicts[pos] = new byte[leaf.evaluationList.size()];
+				}
+				return this.leafVerdicts[pos];
+			}
+			byte[] pairVerdicts(int pos, TempTableHeader leaf, int otherPos, TempTableHeader other) {
+				if (this.pairVerdicts[pos][otherPos] == null) {
+					long pairs = (long)leaf.evaluationList.size() * (long)other.evaluationList.size();
+					if (pairs > MAX_PAIRS_PER_TABLE) {
+						return null; // the caller computes this pair's verdict on every call, as without a memo
+					}
+					this.pairVerdicts[pos][otherPos] = new byte[(int)pairs];
+				}
+				return this.pairVerdicts[pos][otherPos];
+			}
+		}
+		
+		/**
 		 * tests if when an argument of a leaf is the same OV, then it should have
 		 * the same value at a given moment.
 		 * Tests also between this ssbnnode and the leaves
 		 * @return
 		 */
-		public boolean isSameOVsameEntity() {
+		boolean isSameOVsameEntityReference() {
 			List<TempTableHeader> leaves = this.getParents(); // leaves of boolean expression evaluation tree
 			
 			// prepare a set with names of OVs declared in current if-clause, 
