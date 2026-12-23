@@ -16,7 +16,7 @@
   --badge-chance: #D97706; --badge-decision: #7C3AED; --badge-utility: #DB2777;
   --table-header: #F3F4F7; --warning: #C2410C; --warning-fill: #FFF1E6;
   --chrome: #FBFBFC; --track: #E9ECF1; --hover: #EEF1F5;
-  --bar-most: var(--accent); --bar-other: var(--arc);
+  --bar-most: var(--accent); --bar-other: var(--arc); --decision-fill: #F3EEFF;
 }
 [data-theme=dark] {
   --canvas: #121418; --grid: #2A2F38; --surface: #1E2129; --node-border: #343A46;
@@ -25,7 +25,7 @@
   --divider: #2C313B; --evidence: #4ADE80; --evidence-soft: rgba(74,222,128,.10);
   --badge-chance: #FBBF24; --badge-decision: #A78BFA; --badge-utility: #F472B6;
   --table-header: #262A33; --warning: #FB923C; --warning-fill: #3A2A20;
-  --chrome: #181B21; --track: #2C313B; --hover: #262A33;
+  --chrome: #181B21; --track: #2C313B; --hover: #262A33; --decision-fill: #272238;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -99,6 +99,7 @@ kbd { font: 11px Inter, sans-serif; padding: 1px 5px; border-radius: 4px; border
 .soft-chip { margin-left: auto; padding: 0 6px; border-radius: 999px; background: var(--evidence-soft); color: var(--text); font-size: 11px; font-weight: 500; }
 .card.stale .fill { background: var(--node-border) !important; }
 .card.stale .v { color: var(--muted); }
+.card.decision { border-radius: 3px; background: var(--decision-fill); }
 /* ?view=bars: the states of the belief bars */
 .bars { display: none; }
 body[data-view=bars] > :not(.bars) { display: none; }
@@ -405,9 +406,10 @@ document.getElementById('bars').innerHTML = [
   ['Observed: yes', 'X', [1, 0], 'obs'],
   ['Uncertain evidence, 4 to 1 for yes', 'X', [.33148, .66852], 'obs soft'],
   ['Updating', 'L', [.055, .945], 'stale'],
-].map(([caption, name, p, c]) => `<figure><figcaption>${caption}</figcaption><div class="card ${c}">
-  <div class="head"><span class="badge"></span>${name}${c === 'obs' ? `<span class="check">${svg('check')}</span>` : c === 'obs soft' ? '<span class="soft-chip">≈ soft evidence</span>' : ''}</div>
-  <div class="rows">${['yes', 'no'].map((s, i) => `<div class="crow${c === 'obs' && i === 0 ? ' obs' : ''}"><span>${s}</span><span class="v">${pct(p[i])}</span><div class="track"><div class="fill" style="width:${p[i] * 100}%;background:${c === 'obs' && i === 0 ? 'var(--evidence)' : bar(p, i)}"></div></div></div>`).join('')}</div></div></figure>`).join('');
+  ['A decision, nothing decided yet', 'Test', [1, 0], 'decision', ['22.5', '20']],
+].map(([caption, name, p, c, values]) => `<figure><figcaption>${caption}</figcaption><div class="card ${c}">
+  <div class="head"><span class="badge"${values ? ' style="background:var(--badge-decision)"' : ''}></span>${name}${c === 'obs' ? `<span class="check">${svg('check')}</span>` : c === 'obs soft' ? '<span class="soft-chip">≈ soft evidence</span>' : ''}</div>
+  <div class="rows">${['yes', 'no'].map((s, i) => `<div class="crow${c === 'obs' && i === 0 ? ' obs' : ''}"><span>${s}</span><span class="v"${values && i === 0 ? ' style="font-weight:700;color:var(--text)"' : ''}>${values ? values[i] : pct(p[i])}</span><div class="track"><div class="fill" style="width:${p[i] * 100}%;background:${c === 'obs' && i === 0 ? 'var(--evidence)' : bar(p, i)}"></div></div></div>`).join('')}</div></div></figure>`).join('');
 // home: example thumbnails
 const ex = [['Chest clinic (Asia)', '8 nodes · diagnosis'], ['Sprinkler', '4 nodes · first steps'], ['Oil wildcatter', 'influence diagram'], ['Alarm', '37 nodes · monitoring']];
 document.getElementById('examples').innerHTML = ex.map(([t, s], k) => {

@@ -76,11 +76,11 @@ Until now a bar went from blue to green as its probability grew. But green also 
 belief of 95% looked like evidence. The new Core design ([Core 5.0](core-5.md)) keeps green for what
 the user observed. The web editor does the same, so that a network says the same thing in both programs.
 
-![Five cards in the light theme: no evidence, two states equally likely, observed, uncertain evidence, updating](../assets/design/web-editor/bars-light.png)
+![Six cards in the light theme: no evidence, two states equally likely, observed, uncertain evidence, updating, a decision](../assets/design/web-editor/bars-light.png)
 
-![The same five cards in the dark theme](../assets/design/web-editor/bars-dark.png)
+![The same six cards in the dark theme](../assets/design/web-editor/bars-dark.png)
 
-The numbers are those of *asia.net*, from the UnBBayes engine.
+The numbers are those of *asia.net* and, for the decision, *oil-wildcatter.net*, from the UnBBayes engine.
 
 | The node | Bars | The card and its row |
 |---|---|---|
@@ -90,19 +90,26 @@ The numbers are those of *asia.net*, from the UnBBayes engine.
 | **Uncertain evidence** (the page calls it *soft evidence*) | Neutral and blue, never green | **Dashed** green outline, and *≈ soft evidence* (PT *≈ evidência suave*) in place of the check mark |
 | A state ruled out | Neutral and blue for the others | Solid green outline, the state struck through, as today |
 | Updating | All in the colour of the card's outline | The old numbers in the muted text colour, so that they can still be read |
-| Decision or utility | No bars, as today | The best option in bold, as today |
+| A decision, nothing decided yet | As today, from the worst option (empty) to the best (full). The best option in blue, the others neutral. Options with the same highest value are all blue | As today, with the best number in bold |
+| A decision that the user has set | The chosen option in green, like an observed state | Like an observed node |
+| Utility | None, as today | As today |
 
-**Where:** on the cards, in the *Evidence* panel, and in the exported picture. In the window for soft evidence,
+**Where:** on the cards, in the *Evidence* panel, and in the exported picture. *Compact* has no bars, but its small nodes get the same outlines, check mark and *≈ soft evidence*. In the window for soft evidence,
 the bars show the weights that the user typed, not beliefs. They are all neutral.
 
-**Green only for what was observed.** Four other things are green today, and change:
+**Green only for what was observed,** or decided by the user. Five other things are green today, and change:
 
 | Today | New |
 |---|---|
 | The node's name in the *Evidence* panel, when it has evidence | The normal text colour, in bold, with a green check mark, or *≈* for uncertain evidence |
+| The check mark in the *Nodes* tab, for any evidence | A green check mark when observed, *≈* for uncertain evidence |
 | The words *soft evidence* on a card | The normal text colour, on light green |
 | *Evidence impact*: green for a rise, orange for a fall | Both in the normal text colour. The sign says which it is: *+12.3 pp*, *−12.3 pp* |
 | The dot beside *Connected* | The muted text colour. When the connection is lost, the words say so, as today |
+
+**One exception: the light green card** of explanation nodes and continuous nodes stays. It shows the kind of node, like the violet of
+decisions, and it comes from the desktop's palette. It can't be read as *observed*, which always has a green outline and a check mark
+as well. If that colour changes, it changes in `CanvasPalette`, for both programs at once.
 
 The mockups above also have the *Saved* dot and a right column sum in the muted colour. The small map keeps
 its green nodes, because they have evidence.
@@ -125,7 +132,8 @@ The words for screen readers don't change.
 **In the code**
 
 - `--ub-bar-low` and `--ub-bar-high` go away. `--ub-bar-most` is `var(--ub-accent)` and `--ub-bar-other` is `var(--ub-arc)`, so both themes follow the palette by themselves.
-- `tokens.test.ts` stops asking for `bars`. The desktop keeps those two colours in `CanvasPalette` for as long as its old look can be chosen.
+- In `tokens.test.ts`, `bars` goes on a list of palette colours that the web leaves out on purpose, so the test stays strict for the others. The desktop keeps those two colours in `CanvasPalette` for as long as its old look can be chosen.
+- `.ub-exporting` in `canvas.css` draws a solid green outline on a selected observed card. For uncertain evidence it has to be dashed there too.
 - The highest probability is found on the exact numbers, with a tolerance of 0.000001, not on the rounded text. asia.net's *Smoker?* has 0.50000006 twice, and both are blue.
 - This doesn't wait for Core 5.0.
 
@@ -134,7 +142,8 @@ The words for screen readers don't change.
 - With no evidence, *asia.net* has one blue bar in each node and two in *Smoker?*, and nothing green, on the canvas and in the *Evidence* panel.
 - After *Positive X-ray?* = *yes*, green is only on that node: outline, check mark, row, bar, and its place on the small map.
 - With soft evidence on *Positive X-ray?*, 0.8 for *yes* and 0.2 for *no*, the card has a dashed outline and no green bar, and the numbers are 33.1% and 66.9%.
-- Browser pictures of the three cases, in light and dark, one of them in Portuguese, are in the pull request.
+- *oil-wildcatter.net* with nothing decided has nothing green. In *Seismic test?* the bar of *yes* (22.5) is blue and full, and the one of *no* (20) is empty. After choosing *yes*, only that node is green.
+- Browser pictures of these cases, in light and dark, one of them in Portuguese, are in the pull request.
 - Tutorials that show the web editor's old bars get new pictures.
 
 ### The layout
