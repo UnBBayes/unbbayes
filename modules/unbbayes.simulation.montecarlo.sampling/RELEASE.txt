@@ -8,6 +8,7 @@ Number	Request ID	Summary
 1	2694		Empirical-distribution sampling rebuilt its 3,000 bin bounds for every value drawn, and the sample files were written one system call per number; the bounds are now computed once per column and the files are buffered, with the same samples and bytes. Sampling a 3,245-row file of 37 columns takes less than half the time.
 2	2620		File > Open (and Open from Gallery) of a .net or XMLBIF network no longer asks which module to use with Logic Sampling preselected: the Logic Sampling module claims no file type, since its menu item asks for the network itself, so the network opens straight in the editor (as #565 and #1943 for the learning wizards).
 3	2543		The README.txt in the plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page (https://unbbayes.org/unbbayes/get-started/install/).
+4	2958		The file window of Logic Sampling, Gibbs Sampling and Likelihood Weighting started in the folder UnBBayes was started from, which is the root of the disk in the macOS desktop app. It now starts in the folder that File > Open uses, and File > Open follows it when you open a network from another folder.
 
 
 UNBBAYES PLUGIN - MONTE CARLO SIMULATION VERSION 1.2.0
