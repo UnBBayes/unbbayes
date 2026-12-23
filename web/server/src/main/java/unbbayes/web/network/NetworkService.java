@@ -1202,7 +1202,7 @@ public class NetworkService {
 		Optional<Snapshot> snapshot = Optional.empty();
 		try {
 			snapshot = snapshots.latestAtOrBefore(networkId, version)
-					.filter(s -> NetworkSnapshots.FORMAT.equals(s.format()));
+					.filter(s -> NetworkSnapshots.reads(s.format()));
 		} catch (RuntimeException e) {
 			log.warn("network {}: cannot read its snapshots, replaying its whole log: {}", networkId, e.getMessage());
 		}

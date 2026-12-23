@@ -13,7 +13,7 @@ import jakarta.servlet.http.HttpSession;
  * What a signed-in browser's session holds: four plain values and nothing from the provider (no token, no profile).
  *
  * @param userId          the account
- * @param displayName     its name when it signed in
+ * @param displayName     its name; {@link AccountSessions#rename} keeps it current
  * @param provider        the id of the provider it signed in with
  * @param authenticatedAt when the provider last checked who this is; the gallery's step-up reads it (ADR §5a)
  */
@@ -23,7 +23,7 @@ record SignedInSession(UUID userId, String displayName, String provider, Instant
 	static final Duration ABSOLUTE_LIFETIME = Duration.ofDays(90);
 
 	private static final String USER = "ubb.user";
-	private static final String NAME = "ubb.name";
+	static final String NAME = "ubb.name";
 	private static final String PROVIDER = "ubb.provider";
 	private static final String AUTHENTICATED_AT = "ubb.authenticatedAt";
 	private static final String CREATED_AT = "ubb.createdAt";

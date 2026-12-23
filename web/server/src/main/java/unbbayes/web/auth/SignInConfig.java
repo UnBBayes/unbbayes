@@ -1,7 +1,10 @@
 package unbbayes.web.auth;
 
+import java.time.Instant;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,6 +20,7 @@ import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequest
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
+import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,6 +34,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * <li>{@code POST /auth/login/<provider>} sends the browser to the provider, with {@code state}, PKCE and, for
  *     OpenID Connect, a {@code nonce};</li>
  * <li>{@code GET /auth/callback/<provider>} is the fixed address it comes back to;</li>
+ * <li>{@code POST /account/link/<provider>} is the same trip, to add the provider to the signed-in account;</li>
  * <li>{@code POST /auth/logout} ends the session and answers 204.</li>
  * </ul>
  *
@@ -51,26 +56,34 @@ class SignInConfig {
 		return new UserStore(jdbc, transactions);
 	}
 
+	@Bean
+	AccountSessions accountSessions(FindByIndexNameSessionRepository<?> sessions, ApplicationEventPublisher events) {
+		return new AccountSessions(sessions, events);
+	}
+
 	/** Adds sign-in and sign-out to the filter chain of {@link SecurityConfig}. */
 	@Bean
-	Customizer<HttpSecurity> signIn(AuthProperties auth, SignInProviders providers, UserStore users,
+	Customizer<HttpSecurity> signIn(AuthProperties auth, SignInProviders providers, UserStore users, AccountSessions sessions,
 			@Value("${unbbayes.web.trust-proxy:false}") boolean trustProxy) {
 		var registrations = new InMemoryClientRegistrationRepository(providers.registrations());
-		SignInOutcome outcome = new SignInOutcome(users, providers, auth.baseUrl());
+		SignInOutcome outcome = new SignInOutcome(users, sessions, providers, auth.baseUrl());
 		return http -> http.securityContext(s -> s.securityContextRepository(new RequestAttributeSecurityContextRepository()))
 				// SignInOutcome alone replaces the session. Spring Security's own step, before it, only renames the
 				// session in memory: invalidating it would then delete the new, unsaved id, and the next getSession
 				// would find the old one through the browser's cookie and sign the person in under the planted id
 				.sessionManagement(s -> s.sessionFixation(f -> f.none()))
-				.addFilterBefore(new SignInStartFilter(providers, trustProxy), OAuth2AuthorizationRequestRedirectFilter.class)
+				.addFilterBefore(new SignInStartFilter(providers, trustProxy, auth.baseUrl()), OAuth2AuthorizationRequestRedirectFilter.class)
 				.oauth2Login(o -> o.clientRegistrationRepository(registrations)
 						.authorizedClientRepository(new NoTokens())
 						// this server's own page has the sign-in dialog: no generated login page
 						.loginPage("/")
-						.authorizationEndpoint(a -> a.authorizationRequestResolver(new PostOnly(registrations)))
+						.authorizationEndpoint(a -> a.authorizationRequestResolver(new PostOnly(registrations))
+								.authorizationRequestRepository(new SignInRequests()))
 						.redirectionEndpoint(r -> r.baseUri(SignInProviders.CALLBACK + "*"))
 						.successHandler(outcome).failureHandler(outcome))
 				.logout(l -> l.logoutUrl("/auth/logout")
+						// before Spring Security's own handler, which would end the session without a SignedOut
+						.addLogoutHandler((request, response, a) -> sessions.end(request))
 						.logoutSuccessHandler((request, response, a) -> response.setStatus(HttpServletResponse.SC_NO_CONTENT)));
 	}
 
@@ -87,12 +100,18 @@ class SignInConfig {
 
 		@Override
 		public OAuth2AuthorizationRequest resolve(HttpServletRequest request) {
-			return SignInStartFilter.isStart(request) ? resolver.resolve(request) : null;
+			return resolve(request, SignInStartFilter.provider(request));
 		}
 
 		@Override
 		public OAuth2AuthorizationRequest resolve(HttpServletRequest request, String registrationId) {
-			return SignInStartFilter.isStart(request) ? resolver.resolve(request, registrationId) : null;
+			if (!SignInStartFilter.isStart(request)) {
+				return null;
+			}
+			OAuth2AuthorizationRequest resolved = resolver.resolve(request, registrationId);
+			// SignInStartFilter has checked that a link starts from a signed-in session
+			return resolved == null || !SignInStartFilter.isLink(request) ? resolved
+					: SignInRequests.linking(resolved, SignedInSession.of(request, Instant.now()).userId());
 		}
 	}
 

@@ -269,6 +269,17 @@ class CommittedManifest(unittest.TestCase):
                 for q in version["queries"]:
                     self.assertLessEqual(max(q["truth"]), t3.NEAR_CERTAIN)
 
+    def test_the_never_seen_baselines(self):
+        entries = manifest()["baselines"]
+        self.assertEqual(sorted(entries), ["ads", "incident", "new_a", "new_b"])
+        for name, entry in entries.items():
+            self.assertEqual((entry["id"], len(entry["queries"])), ("t3_" + name, t3.QUERIES))
+            for q in entry["queries"]:
+                self.assertAlmostEqual(sum(q["truth"]), 1.0, places=4)
+                self.assertLessEqual(max(q["truth"]), t3.NEAR_CERTAIN)
+            truths = [q["truth"] for q in entry["queries"]]
+            self.assertEqual(entry["references"], {"uniform": t3.references(entry["queries"], truths)["uniform"]})
+
     def test_every_version_is_asked_the_same_queries(self):
         for entry in manifest()["networks"].values():
             shapes = {v: [(len(q["evidence"]), q["states"]) for q in version["queries"]]
@@ -314,6 +325,12 @@ class RealNetworks(unittest.TestCase):
                     for a, b in zip(kept["queries"], mine["queries"]):
                         for x, y in zip(a["truth"], b["truth"]):
                             self.assertAlmostEqual(x, y, places=5)
+            for name, entry in t3.baselines(out, log=lambda *_: None).items():
+                kept = manifest()["baselines"][name]
+                self.assertEqual([q["evidence"] for q in kept["queries"]], [q["evidence"] for q in entry["queries"]])
+                for a, b in zip(kept["queries"], entry["queries"]):
+                    for x, y in zip(a["truth"], b["truth"]):
+                        self.assertAlmostEqual(x, y, places=5)
         finally:
             shutil.rmtree(out, ignore_errors=True)
 

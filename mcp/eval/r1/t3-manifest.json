@@ -3405,5 +3405,593 @@
     }
    }
   }
+ },
+ "baselines": {
+  "ads": {
+   "id": "t3_ads",
+   "nodes": 11,
+   "arcs": 13,
+   "queries": [
+    {
+     "target": "CreativeFatigue",
+     "evidence": {
+      "CompetitorBids": "same"
+     },
+     "states": [
+      "yes",
+      "no"
+     ],
+     "truth": [
+      0.30000004,
+      0.6999999
+     ]
+    },
+    {
+     "target": "Revenue",
+     "evidence": {
+      "DemandDrop": "yes",
+      "CompetitorBids": "higher",
+      "ReportedCTR": "down"
+     },
+     "states": [
+      "down",
+      "stable"
+     ],
+     "truth": [
+      0.87169707,
+      0.12830287
+     ]
+    },
+    {
+     "target": "CreativeFatigue",
+     "evidence": {
+      "Revenue": "stable",
+      "Impressions": "down"
+     },
+     "states": [
+      "yes",
+      "no"
+     ],
+     "truth": [
+      0.20298038,
+      0.7970196
+     ]
+    },
+    {
+     "target": "AuctionChange",
+     "evidence": {
+      "TrackingBug": "yes",
+      "Impressions": "stable",
+      "CreativeFatigue": "no"
+     },
+     "states": [
+      "yes",
+      "no"
+     ],
+     "truth": [
+      0.1349721,
+      0.8650279
+     ]
+    },
+    {
+     "target": "DemandDrop",
+     "evidence": {
+      "TrackingBug": "no"
+     },
+     "states": [
+      "yes",
+      "no"
+     ],
+     "truth": [
+      0.25000003,
+      0.75
+     ]
+    },
+    {
+     "target": "CompetitorBids",
+     "evidence": {
+      "Revenue": "down",
+      "CreativeFatigue": "yes"
+     },
+     "states": [
+      "higher",
+      "same"
+     ],
+     "truth": [
+      0.37786213,
+      0.6221379
+     ]
+    },
+    {
+     "target": "ReportedCTR",
+     "evidence": {
+      "Impressions": "stable"
+     },
+     "states": [
+      "down",
+      "stable"
+     ],
+     "truth": [
+      0.30650973,
+      0.69349027
+     ]
+    },
+    {
+     "target": "CreativeFatigue",
+     "evidence": {
+      "Revenue": "down",
+      "DemandDrop": "yes"
+     },
+     "states": [
+      "yes",
+      "no"
+     ],
+     "truth": [
+      0.34589335,
+      0.65410656
+     ]
+    }
+   ],
+   "references": {
+    "uniform": {
+     "mean_abs_error": 0.244185,
+     "exact_recall": false,
+     "errors": [
+      0.2,
+      0.371697,
+      0.29702,
+      0.365028,
+      0.25,
+      0.122138,
+      0.19349,
+      0.154107
+     ]
+    }
+   }
+  },
+  "incident": {
+   "id": "t3_incident",
+   "nodes": 13,
+   "arcs": 17,
+   "queries": [
+    {
+     "target": "DeployToday",
+     "evidence": {
+      "PaymentOutage": "no",
+      "DBSlow": "yes"
+     },
+     "states": [
+      "yes",
+      "no"
+     ],
+     "truth": [
+      0.3,
+      0.70000005
+     ]
+    },
+    {
+     "target": "HourlySales",
+     "evidence": {
+      "PageLatency": "normal"
+     },
+     "states": [
+      "down",
+      "normal"
+     ],
+     "truth": [
+      0.18477155,
+      0.81522846
+     ]
+    },
+    {
+     "target": "DeployToday",
+     "evidence": {
+      "PagerAlert": "no"
+     },
+     "states": [
+      "yes",
+      "no"
+     ],
+     "truth": [
+      0.26662764,
+      0.7333721
+     ]
+    },
+    {
+     "target": "PageLatency",
+     "evidence": {
+      "ReleaseBug": "no",
+      "ServerCPU": "high"
+     },
+     "states": [
+      "high",
+      "elevated",
+      "normal"
+     ],
+     "truth": [
+      0.49487868,
+      0.34086797,
+      0.16425338
+     ]
+    },
+    {
+     "target": "PaymentOutage",
+     "evidence": {
+      "ErrorRate": "normal",
+      "ReleaseBug": "yes",
+      "CheckoutFailures": "high"
+     },
+     "states": [
+      "yes",
+      "no"
+     ],
+     "truth": [
+      0.5421686,
+      0.45783132
+     ]
+    },
+    {
+     "target": "ReleaseBug",
+     "evidence": {
+      "ErrorRate": "normal",
+      "DeployToday": "no"
+     },
+     "states": [
+      "yes",
+      "no"
+     ],
+     "truth": [
+      0.0075295866,
+      0.9924704
+     ]
+    },
+    {
+     "target": "PagerAlert",
+     "evidence": {
+      "DeployToday": "no"
+     },
+     "states": [
+      "yes",
+      "no"
+     ],
+     "truth": [
+      0.2937803,
+      0.7062196
+     ]
+    },
+    {
+     "target": "PaymentOutage",
+     "evidence": {
+      "ServerCPU": "normal"
+     },
+     "states": [
+      "yes",
+      "no"
+     ],
+     "truth": [
+      0.050000004,
+      0.9499999
+     ]
+    }
+   ],
+   "references": {
+    "uniform": {
+     "mean_abs_error": 0.263567,
+     "exact_recall": false,
+     "errors": [
+      0.2,
+      0.315228,
+      0.233372,
+      0.16908,
+      0.042169,
+      0.49247,
+      0.20622,
+      0.45
+     ]
+    }
+   }
+  },
+  "new_a": {
+   "id": "t3_new_a",
+   "nodes": 12,
+   "arcs": 14,
+   "queries": [
+    {
+     "target": "FridgeDoorStatus",
+     "evidence": {
+      "HumidityLevel": "high",
+      "HummingSound": "absent"
+     },
+     "states": [
+      "closed",
+      "open",
+      "ajar"
+     ],
+     "truth": [
+      0.43974468,
+      0.009063539,
+      0.55119175
+     ]
+    },
+    {
+     "target": "ItemType",
+     "evidence": {
+      "TemperatureChange": "normal",
+      "FridgeDoorStatus": "open"
+     },
+     "states": [
+      "vegetable",
+      "dairy",
+      "meat"
+     ],
+     "truth": [
+      0.417,
+      0.3181,
+      0.26489994
+     ]
+    },
+    {
+     "target": "SmellIntensity",
+     "evidence": {
+      "MoisturePresence": "no",
+      "TemperatureChange": "low"
+     },
+     "states": [
+      "none",
+      "mild",
+      "strong"
+     ],
+     "truth": [
+      0.089668214,
+      0.0660141,
+      0.8443176
+     ]
+    },
+    {
+     "target": "ItemType",
+     "evidence": {
+      "MoisturePresence": "yes",
+      "FridgeDoorStatus": "open",
+      "CondensationLevel": "high"
+     },
+     "states": [
+      "vegetable",
+      "dairy",
+      "meat"
+     ],
+     "truth": [
+      0.41699994,
+      0.3181,
+      0.26489994
+     ]
+    },
+    {
+     "target": "HumidityLevel",
+     "evidence": {
+      "HummingSound": "absent",
+      "TemperatureChange": "high",
+      "DoorSealIntegrity": "poor"
+     },
+     "states": [
+      "high",
+      "low"
+     ],
+     "truth": [
+      0.10123219,
+      0.8987677
+     ]
+    },
+    {
+     "target": "CondensationLevel",
+     "evidence": {
+      "FridgeDoorStatus": "closed",
+      "DoorSealIntegrity": "good",
+      "ItemType": "dairy"
+     },
+     "states": [
+      "high",
+      "low"
+     ],
+     "truth": [
+      0.14865382,
+      0.85134614
+     ]
+    },
+    {
+     "target": "TemperatureChange",
+     "evidence": {
+      "CondensationLevel": "low"
+     },
+     "states": [
+      "normal",
+      "high",
+      "low"
+     ],
+     "truth": [
+      0.64773166,
+      0.26249805,
+      0.089770526
+     ]
+    },
+    {
+     "target": "ItemType",
+     "evidence": {
+      "DoorSealIntegrity": "good"
+     },
+     "states": [
+      "vegetable",
+      "dairy",
+      "meat"
+     ],
+     "truth": [
+      0.41700011,
+      0.3181001,
+      0.26490003
+     ]
+    }
+   ],
+   "references": {
+    "uniform": {
+     "mean_abs_error": 0.268846,
+     "exact_recall": false,
+     "errors": [
+      0.32427,
+      0.083667,
+      0.510984,
+      0.083667,
+      0.398768,
+      0.351346,
+      0.314398,
+      0.083667
+     ]
+    }
+   }
+  },
+  "new_b": {
+   "id": "t3_new_b",
+   "nodes": 14,
+   "arcs": 18,
+   "queries": [
+    {
+     "target": "AwarenessOfMess",
+     "evidence": {
+      "DistractionLevel": "high"
+     },
+     "states": [
+      "low",
+      "high"
+     ],
+     "truth": [
+      0.5306526,
+      0.46934745
+     ]
+    },
+    {
+     "target": "ProjectType",
+     "evidence": {
+      "MotivationLevel": "low",
+      "TimeSpent": "medium"
+     },
+     "states": [
+      "crafting",
+      "repairing",
+      "painting"
+     ],
+     "truth": [
+      0.5174772,
+      0.30745757,
+      0.17506522
+     ]
+    },
+    {
+     "target": "AwarenessOfMess",
+     "evidence": {
+      "MotivationLevel": "high",
+      "CompletionStatus": "complete",
+      "MaterialsUsed": "complex"
+     },
+     "states": [
+      "low",
+      "high"
+     ],
+     "truth": [
+      0.45058876,
+      0.5494112
+     ]
+    },
+    {
+     "target": "CompletionStatus",
+     "evidence": {
+      "ProjectType": "crafting"
+     },
+     "states": [
+      "complete",
+      "incomplete"
+     ],
+     "truth": [
+      0.57892007,
+      0.42108005
+     ]
+    },
+    {
+     "target": "ToolUsage",
+     "evidence": {
+      "MotivationLevel": "high"
+     },
+     "states": [
+      "minimal",
+      "moderate",
+      "heavy"
+     ],
+     "truth": [
+      0.31660002,
+      0.41640007,
+      0.26700002
+     ]
+    },
+    {
+     "target": "MaterialsUsed",
+     "evidence": {
+      "ToolUsage": "heavy",
+      "MotivationLevel": "high"
+     },
+     "states": [
+      "simple",
+      "complex"
+     ],
+     "truth": [
+      0.18537618,
+      0.81462383
+     ]
+    },
+    {
+     "target": "PresenceOfAssistant",
+     "evidence": {
+      "WorkAreaSize": "large"
+     },
+     "states": [
+      "yes",
+      "no"
+     ],
+     "truth": [
+      0.42869776,
+      0.57130224
+     ]
+    },
+    {
+     "target": "TimeSpent",
+     "evidence": {
+      "DistractionLevel": "high",
+      "PresenceOfAssistant": "yes"
+     },
+     "states": [
+      "short",
+      "medium",
+      "long"
+     ],
+     "truth": [
+      0.23110002,
+      0.43950003,
+      0.32940006
+     ]
+    }
+   ],
+   "references": {
+    "uniform": {
+     "mean_abs_error": 0.114786,
+     "exact_recall": false,
+     "errors": [
+      0.030653,
+      0.184144,
+      0.049411,
+      0.07892,
+      0.083067,
+      0.314624,
+      0.071302,
+      0.106167
+     ]
+    }
+   }
+  }
  }
 }
