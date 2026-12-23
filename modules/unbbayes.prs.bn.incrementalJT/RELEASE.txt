@@ -19,3 +19,8 @@ Number	Request ID	Summary
 
 BUG LIST		
 Number	Request ID	Summary
+
+
+UNBBAYES PLUGIN - INCREMENTAL JUNCTION TREE VERSION 1.0.4
+----------------------------
+Released with UnBBayes 4.38.64 and 4.48.85 (its dist ZIP is an asset of the GitHub releases v4.38.64 and v4.48.85). Its notes and changes.xml record no bug fixes or features for this version. This section was missing when it shipped (#2321). It comes after the old empty template above, which has no version number.

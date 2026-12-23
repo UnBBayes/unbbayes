@@ -34,6 +34,11 @@ Number	Request ID	Summary
 2	477		Cancelling the network file chooser threw an exception (also for likelihood weighting and Gibbs sampling, which start through this plug-in).
 
 
+UNBBAYES PLUGIN - MONTE CARLO SIMULATION VERSION 1.1.2
+----------------------------
+Released with UnBBayes 4.38.64 and 4.48.85 (its dist ZIP is an asset of the GitHub releases v4.38.64 and v4.48.85). Its notes and changes.xml record no bug fixes or features for this version. This section was missing when it shipped (#2321).
+
+
 UNBBAYES PLUGIN - MONTE CARLO SIMULATION VERSION 1.1.0
 ----------------------------
 FEATURE LIST		
