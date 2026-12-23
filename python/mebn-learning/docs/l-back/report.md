@@ -4,7 +4,7 @@
 >
 > - **Why:** with many findings, the engine can give a wrong answer that looks normal and still adds up to 1 ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). The checks used here catch only answers that vanish or don't add up to 1. Answers in double precision (#2792) don't remove the problem.
 > - **What it covers:** every decision-quality table, paired table and log-loss below, for small queries as well as large ones.
-> - **What still stands:** repair effort, the 40 worlds and both archives. None of them asks the engine a question.
+> - **What still stands:** repair effort and the 40 worlds as sampled and learned. The archives stay as the record of these runs, but the decision-quality numbers in their `measures.json` files are the same ones, so don't cite those either.
 
 Made at commit `086aff1b5601d480e4f0ec678e7f39fe1f041e24` (#2757), as amendment 2 of the [run record](run-record.md) fixes, on 2026-12-23: 40 worlds (Vehicle Identification at scales 10 and 20, Fraud in Public Procurement v04 at scales 3 and 5, five worlds each, settings A0 and G-large), each through `heavyrun`, one at a time. The frozen learner ran from a clean checkout; each world's `run.json` records its commit, interpreter and `uv.lock` hash, and all 40 agree with the line below. How the runs work: [runs.md](runs.md).
 
