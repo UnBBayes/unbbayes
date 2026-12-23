@@ -10,6 +10,7 @@ on the "Unreleased" heading.
 ### Evaluation (not in the release files)
 
 - 2561: R1 harness part 1 of 6, `mcp/eval/r1/`: the generator of task T1, the treewidth sweep (42 networks, 210 stratified queries, deterministic from one seed), with a cross-check of every answer against pgmpy. No model runs.
+- 2562: R1 harness part 2 of 6: the arms (`mcp/eval/r1/arms.py`): no-tools, pgmpy-code, problog, mcp and engine, and the secondary arms, behind one interface on the same items, tested offline against a stub model. No model runs.
 
 ## Unreleased (1.2.3)
 
