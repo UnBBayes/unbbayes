@@ -1,0 +1,252 @@
+"""The harness of the learn-back runs (#2567): lback_run and lback_dq, without Java or the frozen learner."""
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from mebn_learning import lback, lback_dq, lback_run, usefulness
+
+STATES = {"ObjectType": ["Tracked", "Wheeled"], "Weather": ["Clear", "Cloudy"], "Speed": ["Fast", "Slow"]}
+POP = {
+    "entities": {"Object": ["o1", "o2"], "Region": ["r1"], "TimeStep": ["T0"]},
+    "relations": [
+        {"args": ["o1"], "node": "Location", "value": "r1"},
+        {"args": ["o2"], "node": "Location", "value": "r1"},
+    ],
+}
+
+
+def sampled(folder: Path, world: int = 0, speeds=("Fast", "Slow"), object_columns=("Location", "ObjectType")) -> Path:
+    """A sampled world in the sampler's tables (docs/sampling.md): two objects, one region, one time step."""
+    folder.mkdir(parents=True)
+    (folder / "states.json").write_text(json.dumps(STATES))
+    (folder / "database.json").write_text("{}")
+    w = f"{world}:"
+    values = {"Location": f"{w}r1", "ObjectType": None}
+    rows = [f"id,{','.join(object_columns)}"]
+    for o, t in (("o1", "Tracked"), ("o2", "Wheeled")):
+        values["ObjectType"] = t
+        rows.append(f"{w}{o}," + ",".join(values[c] for c in object_columns))
+    (folder / "Object.csv").write_text("\n".join(rows) + "\n")
+    (folder / "Region.csv").write_text(f"id,Weather\n{w}r1,Cloudy\n")
+    (folder / "TimeStep.csv").write_text(f"id\n{w}T0\n")
+    (folder / "Object_TimeStep.csv").write_text(
+        f"id,Object,TimeStep,Speed\n{w}o1|{w}T0,{w}o1,{w}T0,{speeds[0]}\n{w}o2|{w}T0,{w}o2,{w}T0,{speeds[1]}\n"
+    )
+    return folder
+
+
+def train_run(folder: Path) -> Path:
+    """The parts of a training run folder that lback_dq reads: the learned schema, the mapping and the theory."""
+    data = folder / "learned" / "data"
+    data.mkdir(parents=True)
+    schema = {
+        "types": ["Object", "Region", "TimeStep", "Object_TimeStep"],
+        "fks": [
+            {"name": "Object.Location", "src": "Object", "dst": "Region"},
+            {"name": "Object_TimeStep.Object", "src": "Object_TimeStep", "dst": "Object"},
+            {"name": "Object_TimeStep.TimeStep", "src": "Object_TimeStep", "dst": "TimeStep"},
+        ],
+        "attrs": [],
+        "order": ["Object.ObjectType", "Region.Weather", "Object_TimeStep.Speed"],
+    }
+    (data / "schema.json").write_text(json.dumps(schema))
+    attrs = {
+        "Object.ObjectType": {"resident": "ObjectType", "states": {"0": "Tracked", "1": "Wheeled"}},
+        "Region.Weather": {"resident": "Weather", "states": {"0": "Cloudy"}},  # Clear was never drawn in training
+        "Object_TimeStep.Speed": {"resident": "Speed", "states": {"0": "Fast", "1": "Slow"}},
+    }
+    (folder / "mapping.json").write_text(json.dumps({"attributes": attrs}))
+    theory = {
+        "families": {
+            "Object_TimeStep.Speed": {"map": {"features": [{"attr": "Object.ObjectType", "agg": ["MODE"]}]}},
+            "Object.ObjectType": {"map": {"features": []}},
+        }
+    }
+    (folder / "learned" / "theory.json").write_text(json.dumps(theory))
+    return folder
+
+
+# --- lback_run -------------------------------------------------------------------------------------------------------
+
+
+def test_the_template_order_puts_templates_it_does_not_name_first_by_name(tmp_path):
+    (tmp_path / "schema.json").write_text(json.dumps({"order": ["P.b", "P.zeta", "Q.a", "P.alpha"]}))
+    order, unnamed = lback_run.set_template_order(tmp_path, ["a", "b", "missing"])
+    assert unnamed == ["P.alpha", "P.zeta"]
+    assert order == ["P.alpha", "P.zeta", "Q.a", "P.b"]
+    assert json.loads((tmp_path / "schema.json").read_text())["order"] == order
+
+
+def test_two_templates_of_one_resident_are_refused(tmp_path):
+    (tmp_path / "schema.json").write_text(json.dumps({"order": ["P.a", "Q.a"]}))
+    with pytest.raises(ValueError, match="two templates"):
+        lback_run.set_template_order(tmp_path, ["a"])
+
+
+def test_the_frozen_checkout_must_be_the_frozen_commit(tmp_path):
+    with pytest.raises(lback_run.FrozenCheckoutError, match="not a git checkout"):
+        lback_run.frozen_source(tmp_path)
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "f").write_text("x")
+    env = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    subprocess.run(["git", "-C", str(tmp_path), "add", "f"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), *env, "commit", "-qm", "x"], check=True)
+    with pytest.raises(lback_run.FrozenCheckoutError, match="not the frozen learner"):
+        lback_run.frozen_source(tmp_path)
+
+
+def test_a_world_names_its_seeds_and_tag_from_the_record():
+    w = lback_run.World(lback.MODELS[1], 3, 2, setting="G-large")
+    assert w.tag == "fraud-v04-x3-2-G-large"
+    assert w.seed("test") == lback.seed("fraud-v04", 3, "test", 2)
+    smoke = lback_run.World(lback.MODELS[0], 1, 0, smoke=True)
+    assert smoke.tag == "vehicle-identification-x1-smoke-0-A0"
+    assert smoke.seed("train") == lback.seed("vehicle-identification", 1, "train", 0, smoke=True)
+    assert lback_run.SETTINGS == {"A0": {"max_len": 2, "max_parents": 2}, "G-large": {"max_len": 3, "max_parents": 3}}
+
+
+# --- lback_dq ----------------------------------------------------------------------------------------------------------
+
+
+def test_a_sampled_world_is_read_with_entity_names_and_link_arguments(tmp_path):
+    w = lback_dq.read_world(sampled(tmp_path / "d"), POP)
+    assert w.values["ObjectType"] == {("o1",): "Tracked", ("o2",): "Wheeled"}
+    assert w.values["Speed"] == {("o1", "T0"): "Fast", ("o2", "T0"): "Slow"}
+    assert "Location" not in w.values  # given, not drawn
+    assert w.rows["Object_TimeStep"][0] == {"id": "o1|T0", "Object": "o1", "TimeStep": "T0", "Speed": "Fast"}
+
+
+def test_the_reference_call_gives_relations_and_known_values_and_asks_every_instance(tmp_path):
+    w = lback_dq.read_world(sampled(tmp_path / "d"), POP)
+    call = lback_dq.original_call(w, "Speed", {"Weather"})
+    assert call["entities"] == POP["entities"]
+    assert {"node": "Location", "arguments": ["o1"], "state": "r1"} in call["findings"]
+    assert {"node": "Weather", "arguments": ["r1"], "state": "Cloudy"} in call["findings"]
+    assert not any(f["node"] in ("Speed", "ObjectType") for f in call["findings"])
+    assert call["queries"] == [
+        {"node": "Speed", "arguments": ["o1", "T0"]},
+        {"node": "Speed", "arguments": ["o2", "T0"]},
+    ]
+
+
+def test_the_learned_call_makes_every_row_an_entity_and_names_states_as_the_export_does(tmp_path):
+    w = lback_dq.read_world(sampled(tmp_path / "d"), POP)
+    names = lback_dq.LearnedNames.read(train_run(tmp_path / "train"), POP)
+    call, targets, dropped = lback_dq.learned_call(w, names, "Speed", {"ObjectType", "Weather"})
+    assert targets == [("o1", "T0"), ("o2", "T0")]
+    assert call["entities"]["Object_TimeStep"] == ["Object_TimeStep_o1_T0", "Object_TimeStep_o2_T0"]
+    f = call["findings"]
+    assert {"node": "Object__Location", "arguments": ["o1"], "state": "r1"} in f
+    assert {"node": "Object_TimeStep__Object", "arguments": ["Object_TimeStep_o2_T0"], "state": "o2"} in f
+    assert {"node": "Object__ObjectType", "arguments": ["o2"], "state": "Object__ObjectType_s1"} in f
+    assert {"node": "Region__Weather", "arguments": ["r1"], "state": "Region__Weather_s0"} in f
+    assert dropped == 0
+    assert call["queries"][1] == {"node": "Object_TimeStep__Speed", "arguments": ["Object_TimeStep_o2_T0"]}
+
+
+def test_a_known_value_in_a_state_training_never_drew_is_counted_not_given(tmp_path):
+    folder = sampled(tmp_path / "d")
+    (folder / "Region.csv").write_text("id,Weather\n0:r1,Clear\n")
+    w = lback_dq.read_world(folder, POP)
+    names = lback_dq.LearnedNames.read(train_run(tmp_path / "train"), POP)
+    call, _, dropped = lback_dq.learned_call(w, names, "Speed", {"Weather"})
+    assert dropped == 1
+    assert not any(x["node"] == "Region__Weather" for x in call["findings"])
+
+
+def test_probabilities_give_zero_to_a_state_the_model_lacks_and_none_on_error():
+    answer = {"answers": [{"states": ["a", "b"], "marginals": [0.25, 0.75]}]}
+    assert lback_dq.probabilities(answer, "b") == [0.75]
+    assert lback_dq.probabilities(answer, "c") == [0.0]
+    assert lback_dq.probabilities({"error": {"code": "X"}}, "a") is None
+
+
+def test_a_budget_of_half_the_instances_or_more_gives_no_lift():
+    assert lback_dq.no_lift_by_budget(10)  # budget 5 of 10
+    assert lback_dq.no_lift_by_budget(9)
+    assert not lback_dq.no_lift_by_budget(11)
+    assert "5" in lback_dq.no_lift_by_budget(10) and "10" in lback_dq.no_lift_by_budget(10)
+
+
+def test_the_two_worlds_combine_by_column_name_and_the_test_world_moves_to_world_1(tmp_path):
+    train = sampled(tmp_path / "train")
+    test = sampled(tmp_path / "test", object_columns=("ObjectType", "Location"))
+    out = lback_dq.combined_data(train, test, tmp_path / "both")
+    lines = (out / "Object.csv").read_text().splitlines()
+    assert lines[0] == "id,Location,ObjectType"
+    assert lines[3:] == ["1:o1,1:r1,Tracked", "1:o2,1:r1,Wheeled"]
+    assert (out / "Object_TimeStep.csv").read_text().splitlines()[-1] == "1:o2|1:T0,1:o2,1:T0,Slow"
+
+
+def test_a_given_value_written_as_a_column_is_no_id_and_stays(tmp_path):
+    train, test = sampled(tmp_path / "train"), sampled(tmp_path / "test")
+    for f in (train, test):
+        (f / "Region.csv").write_text("id,Weather,isFinished\n0:r1,Cloudy,true\n")
+    out = lback_dq.combined_data(train, test, tmp_path / "both")
+    assert (out / "Region.csv").read_text().splitlines()[-1] == "1:r1,Cloudy,true"
+
+
+def test_evaluate_scores_the_reference_the_learned_model_and_extra_systems(tmp_path):
+    folder = tmp_path / "w"
+    train = train_run(folder / "train")
+    sampled(folder / "test" / "data")
+    calls = []
+
+    def engine(model, call):
+        calls.append((model.name, call))
+        n = len(call["queries"])
+        learned = model.name == "learned.ubf"
+        states = ["Object_TimeStep__Speed_s0", "Object_TimeStep__Speed_s1"] if learned else ["Fast", "Slow"]
+        return {"answers": [{"states": states, "marginals": [0.9 - 0.8 * i, 0.1 + 0.8 * i]} for i in range(n)]}
+
+    q = usefulness.DecisionQuery("Speed", "Fast")
+    rows = lback_dq.evaluate(train, folder / "test" / "data", POP, [q], engine, 7, {"ONE": lambda q, t: [0.5] * len(t)})
+    assert [c[0] for c in calls] == ["original.ubf", "learned.ubf"]
+    (row,) = rows
+    assert row.n_instances == 2 and row.mode_family
+    assert set(row.result.systems) == {"learned", "ONE", "reference"}
+    assert row.result.no_lift  # budget 2 of 2 instances
+    assert all(s.lift_recovered is None for s in row.result.systems.values())
+
+
+def test_the_listed_queries_are_the_records():
+    record = (Path(__file__).parents[1] / "docs" / "l-back" / "run-record.md").read_text()
+    for queries in lback_dq.LISTED.values():
+        for target, state, known in queries:
+            assert f"`{target}" in record and state in record
+            for k in known:
+                assert f"`{k}`" in record, k
+    (vi,) = lback_dq.LISTED["vehicle-identification"]
+    assert "Speed" not in vi[2] and {"ImageTypeReport", "MTI"} <= set(vi[2])  # the research lead's corrected rule
+
+
+def test_the_report_labels_every_number_and_keeps_smoke_and_mode_apart(tmp_path):
+    def world(item, counted, mode):
+        r = {"no_lift": "", "systems": {"learned": {"precision": 0.5, "lift_recovered": 0.4, "log_loss": 0.3}}}
+        return {
+            "world": {"model": "fraud-v04", "scale": 3 if counted else 1, "item": item, "counted": counted},
+            "learner": {"setting": "A0"},
+            "repair_effort": {"distance": 4, "reference_size": 11, "effort_saved": 0.636},
+            "decision_quality": [
+                {
+                    "query": {"target": "t", "state": "s", "origin": "mechanical"},
+                    "n_instances": 30,
+                    "mode_family": mode,
+                    "notes": [],
+                    "result": r,
+                }
+            ],
+        }
+
+    for i, w in enumerate([world(0, True, False), world(1, True, True), world(0, False, False)]):
+        d = tmp_path / "worlds" / f"w{i}"
+        d.mkdir(parents=True)
+        (d / "measures.json").write_text(json.dumps(w))
+    text = lback_run.render_report(tmp_path)
+    assert "**Learn-back (demonstration).**" in text
+    assert "## fraud-v04, x3, A0\n" in text and "## fraud-v04, x1, A0 (smoke, not counted)" in text
+    assert "| t = s | mechanical | MODE in 1 of 2 | 30 | 0 of 2 | 0.500 / 0.400 / 0.300 |" in text
+    assert text.index("x3, A0\n") < text.index("smoke, not counted")
