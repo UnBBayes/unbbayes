@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.Component;
+import java.awt.Container;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -13,13 +15,18 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Predicate;
 
+import javax.swing.JComboBox;
+import javax.swing.JPasswordField;
 import javax.swing.SwingUtilities;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import unbbayes.actions.ActionRegistry;
 import unbbayes.assistant.Assistant;
@@ -38,6 +45,9 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * needs the same change as the code.
  */
 public class HostedProviderRequestTest {
+
+	@Rule
+	public TemporaryFolder folder = new TemporaryFolder();
 
 	/** Not a real key: only to see where it goes. */
 	private static final String KEY = "test-key-not-real";
@@ -92,9 +102,60 @@ public class HostedProviderRequestTest {
 		return ret;
 	}
 
+	/**
+	 * Opening the panel, choosing Gemini and saving a key send nothing to the service. The setup
+	 * screen only asks Ollama, on this computer, which models it has.
+	 */
 	@Test
-	public void nothingIsSentBeforeTheFirstMessage() {
-		assertTrue(sent.isEmpty());
+	public void nothingIsSentBeforeTheFirstMessage() throws Exception {
+		model.ollamaModels = null; // Ollama isn't running
+		File settings = folder.newFolder();
+		AssistantPanel[] panel = new AssistantPanel[1];
+		SwingUtilities.invokeAndWait(() -> {
+			panel[0] = new AssistantPanel(() -> null, settings, model, Locale.ENGLISH);
+			providers(panel[0]).setSelectedItem(Provider.GEMINI);
+		});
+		assertOnlyOllamaWasAsked();
+
+		SwingUtilities.invokeAndWait(() -> {
+			find(panel[0], JPasswordField.class, field -> true).setText(KEY);
+			panel[0].saveSetupForTest();
+		});
+		SwingUtilities.invokeAndWait(() -> {
+			// what the save queued on the Swing thread has run
+		});
+		assertEquals("the key is saved", KEY, AssistantSettings.load(settings).getApiKey());
+		assertFalse("the chat is open", panel[0].getConversationHtml().isEmpty());
+		assertOnlyOllamaWasAsked();
+	}
+
+	private void assertOnlyOllamaWasAsked() {
+		assertFalse("the panel uses this transport", sent.isEmpty());
+		for (Sent request : sent) {
+			assertTrue(request.url, request.url.startsWith("http://localhost:11434/"));
+			assertEquals("GET", request.method);
+			assertNull(request.body);
+			assertFalse("no key", String.valueOf(request.headers).contains(KEY));
+		}
+	}
+
+	/** The setup screen's service box. */
+	private static JComboBox<?> providers(Container panel) {
+		return find(panel, JComboBox.class, box -> box.getItemCount() > 0 && box.getItemAt(0) instanceof Provider);
+	}
+
+	/** The first component of a type inside {@code root} that passes the test. */
+	private static <T extends Component> T find(Container root, Class<T> type, Predicate<T> test) {
+		for (Component c : root.getComponents()) {
+			if (type.isInstance(c) && test.test(type.cast(c))) {
+				return type.cast(c);
+			}
+			T inside = c instanceof Container ? find((Container) c, type, test) : null;
+			if (inside != null) {
+				return inside;
+			}
+		}
+		return null;
 	}
 
 	@Test
