@@ -40,7 +40,7 @@ easier once the text format (#1213) exists.
       [What the first build taught us](#what-the-first-build-taught-us-procurementredflags-1983).
     - **Headless queries and tests:** a headless MEBN query API, `HeadlessMebn`, for UBF and PR-OWL 1
       models is released in MEBN 1.22.0 (2026-12-23; #358, step 1, PR #2406; PR-OWL 2 is a later
-      step). Golden tests pin the PR-OWL 1 examples' posteriors (#1771, merged for MEBN 1.23.0;
+      step). Golden tests pin the PR-OWL 1 examples' posteriors (#1771, merged for the next MEBN release;
       PR-OWL 2 examples in #2476).
 
 !!! warning "Illustrative, not learned from data"
@@ -427,7 +427,7 @@ live in `Shows`'s script. The MEBN way is to make the band a random variable, `B
 {obligate, very frequent, frequent, occasional, very rare, excluded}, with findings read from
 `phenotype.hpoa`, as a parent of `Shows(x, f)`; the script then tests `Has = true & Band = …`. One
 limit: `Shows(x, f)` with k disease parents grows as 3^k cells (each Boolean parent also has the
-`absurd` state). A headless query with a cell cap refuses such a node (#2477, merged for MEBN 1.23.0,
+`absurd` state). A headless query with a cell cap refuses such a node (#2477, merged for the next MEBN release,
 not in a plug-in release), and without one a phenotype annotated to dozens of diseases cannot be grounded in one
 node in practice.
 

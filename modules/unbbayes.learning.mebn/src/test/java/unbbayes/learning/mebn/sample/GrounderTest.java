@@ -76,6 +76,30 @@ public class GrounderTest {
 		return names;
 	}
 
+	/**
+	 * #2592: the MEBN plug-in's cell budgets are off for grounding, so a world is grounded and sampled whatever the heap. Both budgets are set
+	 * to 1 cell here, which refuses every SSBN where they apply.
+	 */
+	@Test
+	public void aWorldOverTheMebnCellBudgetsIsStillGrounded() throws Exception {
+		String[] keys = { "unbbayes.mebn.maxTableCells", "unbbayes.mebn.maxJunctionTreeCells" };
+		String[] old = { System.getProperty(keys[0]), System.getProperty(keys[1]) };
+		try {
+			System.setProperty(keys[0], "1");
+			System.setProperty(keys[1], "1");
+			ProbabilisticNetwork net = Grounder.ground(vehicles(), tiny());
+			assertEquals(Arrays.asList("TERRAINTYPE__R1"), parents(net, "ObjectType__o1"));
+		} finally {
+			for (int i = 0; i < keys.length; i++) {
+				if (old[i] == null) {
+					System.clearProperty(keys[i]);
+				} else {
+					System.setProperty(keys[i], old[i]);
+				}
+			}
+		}
+	}
+
 	/** Each context is decided by the population: a node's parents are its own object's and region's, with no reference uncertainty. */
 	@Test
 	public void contextsAreDecidedByTheGivenRelations() throws Exception {
@@ -149,6 +173,113 @@ public class GrounderTest {
 			fail("an unknown entity was accepted");
 		} catch (IllegalArgumentException e) {
 			assertTrue(e.getMessage(), e.getMessage().contains("o9"));
+		}
+	}
+
+	/** Fraud in Public Procurement version 04, from the CGU examples. */
+	static final File FRAUD = new File("../../examples/mebn/CGU/FraudInPublicProcurement-v04.ubf");
+
+	/** The committed sample populations (#1911). */
+	static final File SAMPLES = new File("samples");
+
+	static Population population(String name) throws Exception {
+		return Population.fromJson(new JSONObject(new String(java.nio.file.Files.readAllBytes(new File(SAMPLES, name + ".population.json").toPath()),
+				java.nio.charset.StandardCharsets.UTF_8)));
+	}
+
+	static MultiEntityBayesianNetwork fraud() throws Exception {
+		return UbfIO.getInstance().loadMebn(FRAUD.getCanonicalFile());
+	}
+
+	/** Arguments come in argument-number order, not in the order the resident node happens to list them. */
+	@Test
+	public void argumentsFollowTheirNumbers() throws Exception {
+		List<String> names = new ArrayList<String>();
+		for (unbbayes.prs.mebn.Argument a : Grounder.orderedArguments(fraud().getDomainResidentNode("isMemberOfCommittee"))) {
+			names.add(a.getOVariable().getName());
+		}
+		assertEquals(Arrays.asList("person", "procurement"), names);
+	}
+
+	/**
+	 * A given relation with its arguments in the wrong order is refused while building the world. UnBBayes itself would accept it, type the
+	 * entities by the finding, and fail later in a context with no hint of the cause.
+	 */
+	@Test
+	public void aWronglyTypedGivenArgumentIsRefused() throws Exception {
+		Map<String, List<String>> entities = new LinkedHashMap<String, List<String>>();
+		entities.put("Person", Arrays.asList("p1"));
+		entities.put("Procurement", Arrays.asList("c1"));
+		Population swapped = new Population(entities,
+				Arrays.asList(new Population.Relation("isMemberOfCommittee", Arrays.asList("c1", "p1"), "true")));
+		try {
+			Grounder.groundWorld(fraud(), swapped);
+			fail("the procurement was given as the person");
+		} catch (IllegalArgumentException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("argument 1 of isMemberOfCommittee is Person_label, not Procurement_label"));
+		}
+	}
+
+	/**
+	 * Every ground node's variable comes from the SSBN and spells the node's own name, also for a node reached through an input node with other
+	 * ordinary variables ({@code Speed(obj, tPrev)}).
+	 */
+	@Test
+	public void everyNodeKnowsItsVariable() throws Exception {
+		GroundWorld world = Grounder.groundWorld(vehicles(), tiny());
+		for (Node n : world.getNetwork().getNodes()) {
+			GroundWorld.Variable v = world.variable(n.getName());
+			assertNotNull(n.getName(), v);
+			assertTrue(n.getName() + " vs " + v, n.getName().equalsIgnoreCase(v.getResident() + "__" + String.join("_", v.getArgs())));
+		}
+		boolean speed = false;
+		for (Node n : world.getNetwork().getNodes()) {
+			GroundWorld.Variable v = world.variable(n.getName());
+			speed |= v.getResident().equals("Speed") && v.getArgs().size() == 2 && v.getArgs().get(1).equalsIgnoreCase("T1");
+		}
+		assertTrue("no Speed node at T1, which is reached through Speed(obj, tPrev)", speed);
+	}
+
+	/** Every given relation of the Vehicle Identification population holds a ground node, so no value is silently ignored (reviewer finding 2). */
+	@Test
+	public void everyGivenRelationOfTheVehiclesIsGrounded() throws Exception {
+		Population p = population("vehicle-identification");
+		GroundWorld world = Grounder.groundWorld(vehicles(), p);
+		assertEquals(Arrays.asList(), Grounder.ungrounded(world, p));
+		assertEquals(p.getRelations().size(), Grounder.givenStates(world, p).size());
+	}
+
+	/**
+	 * Fraud in Public Procurement v04 is grounded whole: every resident node that the population does not give has a node for every combination
+	 * of its entities, and the only given relations without a node are the two that no context reads.
+	 */
+	@Test
+	public void theFraudMTheoryIsGroundedWhole() throws Exception {
+		Population p = population("fraud-in-public-procurement-v04");
+		MultiEntityBayesianNetwork mebn = fraud();
+		GroundWorld world = Grounder.groundWorld(mebn, p);
+		java.util.Set<String> given = new java.util.HashSet<String>();
+		for (Population.Relation r : p.getRelations()) {
+			given.add(r.getNode());
+		}
+		Map<String, Integer> nodes = new java.util.HashMap<String, Integer>();
+		for (Node n : world.getNetwork().getNodes()) {
+			nodes.merge(world.variable(n.getName()).getResident(), 1, Integer::sum);
+		}
+		for (unbbayes.prs.mebn.ResidentNode r : mebn.getDomainResidentNodes()) {
+			if (given.contains(r.getName())) {
+				continue;
+			}
+			int combinations = 1;
+			for (unbbayes.prs.mebn.Argument a : r.getArgumentList()) {
+				String type = a.getOVariable().getValueType().getName().replace("_label", "");
+				combinations *= p.getEntities().get(type).size();
+			}
+			assertEquals(r.getName(), Integer.valueOf(combinations), nodes.get(r.getName()));
+		}
+		List<String> ungrounded = Grounder.ungrounded(world, p);
+		for (String u : ungrounded) {
+			assertTrue(u, u.startsWith("worksFor(") || u.startsWith("hasProcurementOwner("));
 		}
 	}
 }

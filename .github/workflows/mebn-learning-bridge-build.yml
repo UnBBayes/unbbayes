@@ -20,8 +20,9 @@ permissions:
 env:
   UV_VERSION: '0.13.12'
   UV_LOCKED: '1'
-  # The released core the jar is built on (also the MEBN plug-in zip's release); the same pin as the plug-ins' unbbayes.core.release.
-  CORE_RELEASE: '4.49.0'
+  # The released core the jar is built on (also the MEBN plug-in zip's release). v4.50.0 ships MEBN 1.22.0, the first with
+  # HeadlessMebnCli, which `mebn-learning compare` runs for its queries (#2581); the plug-ins' unbbayes.core.release pin is still 4.49.0.
+  CORE_RELEASE: '4.50.0'
 
 jobs:
   build:
@@ -101,7 +102,7 @@ jobs:
         run: |
           export MEBN_LEARNING_CLASSPATH="$RUNNER_TEMP/release/mebn-learning-v$VERSION/mebn-learning-bridge-$VERSION.jar"
           test -f "$MEBN_LEARNING_CLASSPATH"
-          uv run pytest -q -rs tests/test_h9_forms_java.py tests/test_mtheory_cli.py
+          uv run pytest -q -rs tests/test_h9_forms_java.py tests/test_mtheory_cli.py tests/test_compare.py tests/test_imported_query_java.py tests/test_e2e_java.py
 
       - uses: actions/upload-artifact@v7
         if: inputs.upload

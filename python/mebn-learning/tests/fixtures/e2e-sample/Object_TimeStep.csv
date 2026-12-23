@@ -1,0 +1,7 @@
+id,Object,TimeStep,Speed
+0:o1|0:T0,0:o1,0:T0,Slow
+0:o1|0:T1,0:o1,0:T1,Slow
+0:o2|0:T0,0:o2,0:T0,Slow
+0:o2|0:T1,0:o2,0:T1,Slow
+0:o3|0:T0,0:o3,0:T0,Slow
+0:o3|0:T1,0:o3,0:T1,Slow

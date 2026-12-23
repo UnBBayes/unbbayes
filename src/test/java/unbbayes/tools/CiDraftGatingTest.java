@@ -74,12 +74,18 @@ public class CiDraftGatingTest {
 			if (name.equals("select")) {
 				continue; // always runs, even on a draft: it only reads the diff
 			}
+			if (name.equals("compat")) {
+				continue; // only for a push to main (#1613, #2622), so it never runs for a pull request
+			}
 			if (name.equals("nightly-report")) {
 				continue; // only for the schedule event (#1613), so it never runs for a pull request
 			}
 			if (name.equals("build")) {
 				String head = job[1].substring(0, job[1].indexOf("steps:"));
-				assertFalse("build must run on a draft too (it compiles)", head.contains("\n    if:"));
+				// build must run on a draft too (it compiles): its one condition is the merge-queue one (#1508: not on a push to
+				// main the queue already built), which says nothing about drafts
+				assertEquals("build has one condition", 1, head.split("\n    if:", -1).length - 1);
+				assertTrue("and it is the merge-queue one", head.contains("\n    if: ${{ !cancelled() && needs.compat.outputs.build != 'skip' }}\n"));
 				assertTrue("only the tests of build wait for a ready PR", job[1].contains("- name: Test\n        if: " + HEAVY_GUARD));
 			} else {
 				assertTrue(name + " must skip on a draft: " + HEAVY_GUARD, text.contains(HEAVY_GUARD));
@@ -170,8 +176,14 @@ public class CiDraftGatingTest {
 					assertTrue(step, at >= 0);
 					int end = text.indexOf("\n      - ", at + 1);
 					assertTrue(step + " is report-only", text.substring(at, end < 0 ? text.length() : end).contains("continue-on-error: true"));
+					// #1508: Java 27 never gated anything and was 200 s of every run, so it runs on the nightly only
+					assertTrue(step + " runs on the nightly only", text.substring(at, end < 0 ? text.length() : end).contains("github.event_name == 'schedule'"));
 				}
 				assertTrue(text.contains("name: newer-java (25, 27)"));
+				// a 27 failure cannot fail the job, so it must leave the job as an output that nightly-report turns into an issue
+				assertTrue("the Java 27 verdict is a job output", text.contains("java27: ${{ steps.verdict27.outputs.result }}"));
+				assertTrue("nightly-report reads it", yml.contains("needs.newer-java.outputs.java27 == 'failure'"));
+				assertTrue("and opens its own issue", yml.contains("title='compat: Java 27 nightly failed'"));
 				return;
 			}
 		}

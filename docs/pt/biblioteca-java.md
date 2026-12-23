@@ -75,7 +75,7 @@ A partir da versão 1.22.0, o plug-in MEBN tem `HeadlessMebn`: ele abre uma MTeo
 arquivo de situação PowerLoom (`.plm`) uma vez, e cada `query` monta a SSBN com o algoritmo padrão do editor e
 devolve, para cada pergunta, os estados com as suas probabilidades. Nenhuma janela se abre, e os achados que você
 passa valem só para aquela chamada. Na 1.22.0, uma consulta cuja SSBN não pode ser montada pode fazer falhar as
-chamadas seguintes no mesmo programa; a 1.23.0 corrige isso (#1771).
+chamadas seguintes no mesmo programa; a próxima versão do MEBN corrige isso (#1771).
 
 Este programa pergunta que tipo de objeto é `Obj1` no exemplo *VehicleIdentification*, primeiro só com o arquivo de
 situação, depois com um relatório de imagem que diz que o objeto parece ter rodas (`Wheeled`). Ele precisa só do
@@ -146,7 +146,9 @@ Os números são os de uma consulta no editor, em `float32` (a precisão da árv
 Um nó, entidade ou estado desconhecido, um achado que contradiz o arquivo de situação ou uma SSBN que não pode ser
 montada lança uma `HeadlessMebnException` cujo `getCode()` diz qual foi. `result.toJson()` dá a resposta inteira em
 JSON, e `new HeadlessMebn.Options()` desliga a poda, limita as células do maior clique (`maxCells`), define um tempo
-limite ou acrescenta uma posterior em precisão dupla. `unbbayes.prs.mebn.ssbn.HeadlessMebnCli` faz o mesmo a partir de
+limite ou acrescenta uma posterior em precisão dupla. Sem `maxCells`, valem os limites do próprio motor: o heap dividido por 2.048 bytes
+por célula (no mínimo 1.048.576 células) na tabela de um nó e 100.000.000 na árvore de junção estimada, verificados antes de montar as tabelas
+(`CELL_CAP_EXCEEDED` acima deles). `unbbayes.prs.mebn.ssbn.HeadlessMebnCli` faz o mesmo a partir de
 um arquivo JSON, na linha de comando. Os detalhes estão no
 [guia da biblioteca](../developer/library.md#query-a-mebn-ubf-without-a-window) (em inglês). Arquivos PR-OWL 2 ainda
 não são lidos ([#358](https://github.com/UnBBayes/unbbayes/issues/358)).
