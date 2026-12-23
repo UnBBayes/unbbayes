@@ -1,0 +1,182 @@
+[
+ {
+  "id": "r6-01",
+  "category": "ifany_ifall",
+  "context": "Child node: SepsisRisk(p), where p: Patient. States, in order: Low, Elevated, High.\nParent nodes:\n- LabAbnormal(t), where t: Test. States, in order: true, false. Instances: LabAbnormal(Test1), LabAbnormal(Test2), LabAbnormal(Test3).\nGrounding: 1 Patient (Patient1), 3 Test (Test1, Test2, Test3). The distribution is for the one child instance whose ordinary variables are bound to Patient1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "Sepsis risk for a patient is driven by the laboratory panel. If at least one of the three tests came back abnormal, the risk is High with probability 0.6, Elevated with probability 0.3 and Low with probability 0.1. If none of the tests is abnormal, the risk is Low with probability 0.9, Elevated with probability 0.08 and High with probability 0.02."
+ },
+ {
+  "id": "r6-02",
+  "category": "ifany_ifall",
+  "context": "Child node: OnTimeDelivery(o), where o: Order. States, in order: true, false.\nParent nodes:\n- CheckpointClear(c), where c: Checkpoint. States, in order: true, false. Instances: CheckpointClear(Checkpoint1), CheckpointClear(Checkpoint2), CheckpointClear(Checkpoint3), CheckpointClear(Checkpoint4).\nGrounding: 1 Order (Order1), 4 Checkpoint (Checkpoint1, Checkpoint2, Checkpoint3, Checkpoint4). The distribution is for the one child instance whose ordinary variables are bound to Order1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "An order must pass four checkpoints on its way to the customer. The state true means the order arrives on time. If every one of the four checkpoints was cleared, the order arrives on time with probability 0.95 (and late with probability 0.05). If at least one checkpoint was not cleared, the order arrives on time with probability only 0.35 (late with probability 0.65)."
+ },
+ {
+  "id": "r6-03",
+  "category": "ifany_ifall",
+  "context": "Child node: BreachAlert(h), where h: Host. States, in order: None, Suspicious, Confirmed.\nParent nodes:\n- MalwareFlag(h), where h: Host. States, in order: true, false. Instances: MalwareFlag(Host1).\n- FailedLogin(u), where u: Account. States, in order: true, false. Instances: FailedLogin(Account1), FailedLogin(Account2), FailedLogin(Account3).\nGrounding: 1 Host (Host1), 3 Account (Account1, Account2, Account3). The distribution is for the one child instance whose ordinary variables are bound to Host1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "The alert level of a host depends first on the malware scanner. If the scanner flagged the host, the alert is Confirmed with probability 0.85 and Suspicious with probability 0.15 (never None). If the scanner did not flag the host but at least one of the three accounts shows failed logins, the alert is None with probability 0.5, Suspicious with probability 0.45 and Confirmed with probability 0.05. If the host was not flagged and no account shows failed logins, the alert is None with probability 0.97 and Suspicious with probability 0.03 (never Confirmed)."
+ },
+ {
+  "id": "r6-04",
+  "category": "ifany_ifall",
+  "context": "Child node: AlgalBloom(l), where l: Lake. States, in order: true, false.\nParent nodes:\n- HighPhosphate(s), where s: Station. States, in order: true, false. Instances: HighPhosphate(Station1), HighPhosphate(Station2), HighPhosphate(Station3).\n- WarmWater(l), where l: Lake. States, in order: true, false. Instances: WarmWater(Lake1).\nGrounding: 1 Lake (Lake1), 3 Station (Station1, Station2, Station3). The distribution is for the one child instance whose ordinary variables are bound to Lake1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "Whether an algal bloom develops in a lake depends on phosphate readings at three monitoring stations and on the water temperature. The state true means a bloom occurs. If every station reports high phosphate and the water is warm, a bloom occurs with probability 0.8. If every station reports high phosphate but the water is not warm, the probability is 0.3. In every other case (at least one station without high phosphate, warm or not) the probability is 0.05."
+ },
+ {
+  "id": "r6-05",
+  "category": "ifany_ifall",
+  "context": "Child node: FraudAlert(t), where t: Transaction. States, in order: Clear, Review, Block.\nParent nodes:\n- VelocityBreach(w), where w: Window. States, in order: true, false. Instances: VelocityBreach(Window1), VelocityBreach(Window2).\n- ForeignIP(t), where t: Transaction. States, in order: true, false. Instances: ForeignIP(Transaction1).\n- NewDevice(t), where t: Transaction. States, in order: true, false. Instances: NewDevice(Transaction1).\nGrounding: 1 Transaction (Transaction1), 2 Window (Window1, Window2). The distribution is for the one child instance whose ordinary variables are bound to Transaction1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "A card transaction is checked in two velocity windows (for example, the last hour and the last day), and each window is either breached or not. The alert has three levels: Clear, Review and Block. If both windows are breached, the transaction is Clear with probability 0.05, Review with probability 0.25 and Block with probability 0.7, whatever else is known. Otherwise, if at least one window is breached and the transaction came from a foreign IP address, it is Clear with probability 0.2, Review with probability 0.5 and Block with probability 0.3. Otherwise, if at least one window is breached (and the IP address is not foreign), it is Clear with probability 0.7 and Review with probability 0.3 (never Block). If no window is breached, it is Clear with probability 0.95 and Review with probability 0.05 (never Block). Whether the transaction came from a new device has no effect on the alert."
+ },
+ {
+  "id": "r6-06",
+  "category": "ifany_ifall",
+  "context": "Child node: PumpFailure(u), where u: Unit. States, in order: true, false.\nParent nodes:\n- VibrationHigh(b), where b: Bearing. States, in order: true, false. Instances: VibrationHigh(Bearing1), VibrationHigh(Bearing2), VibrationHigh(Bearing3).\n- TempHigh(b), where b: Bearing. States, in order: true, false. Instances: TempHigh(Bearing1), TempHigh(Bearing2), TempHigh(Bearing3).\nGrounding: 1 Unit (Unit1), 3 Bearing (Bearing1, Bearing2, Bearing3). The distribution is for the one child instance whose ordinary variables are bound to Unit1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "A pump unit has three bearings, and each bearing has a vibration alarm and a temperature alarm (each either raised or not). The state true means the pump fails. If some single bearing has both its vibration alarm and its temperature alarm raised, the pump fails with probability 0.7. Otherwise, if some bearing has at least one of its two alarms raised, the failure probability is 0.2. If no alarm is raised on any bearing, the failure probability is 0.02. (An alarm on one bearing does not combine with an alarm on another bearing: both alarms must be on the same bearing for the 0.7 case.)"
+ },
+ {
+  "id": "r6-07",
+  "category": "ifany_ifall",
+  "context": "Child node: StudentStanding(s), where s: Student. States, in order: Poor, Fair, Good, Excellent.\nParent nodes:\n- ExamResult(e), where e: Exam. States, in order: Failed, Passed. Instances: ExamResult(Exam1), ExamResult(Exam2), ExamResult(Exam3).\n- Attendance(s), where s: Student. States, in order: Low, High. Instances: Attendance(Student1).\nGrounding: 1 Student (Student1), 3 Exam (Exam1, Exam2, Exam3). The distribution is for the one child instance whose ordinary variables are bound to Student1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "A student's standing (Poor, Fair, Good, Excellent, from worst to best) is judged from three exams and the attendance record. If the student passed all three exams and attendance is High, the standing is Excellent with probability 0.5, Good with probability 0.4 and Fair with probability 0.1 (never Poor). If the student passed all three exams but attendance is Low, the standing is Poor 0.1, Fair 0.4, Good 0.4 and Excellent 0.1. If the student failed all three exams (whatever the attendance), the standing is Poor 0.7, Fair 0.25 and Good 0.05 (never Excellent). In every other situation (a mix of passed and failed exams) the standing is Poor 0.2, Fair 0.4, Good 0.3 and Excellent 0.1, whatever the attendance."
+ },
+ {
+  "id": "r6-08",
+  "category": "ifany_ifall",
+  "context": "Child node: FlightDelay(f), where f: Flight. States, in order: OnTime, Minor, Major.\nParent nodes:\n- StormCell(r), where r: Region. States, in order: true, false. Instances: StormCell(Region1), StormCell(Region2), StormCell(Region3), StormCell(Region4).\nGrounding: 1 Flight (Flight1), 4 Region (Region1, Region2, Region3, Region4). The distribution is for the one child instance whose ordinary variables are bound to Flight1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "The delay of a flight (OnTime, Minor, Major) depends on whether a storm cell is present in each of the four regions along its route. If no region has a storm cell, the flight is OnTime with probability 0.9, Minor with probability 0.09 and Major with probability 0.01. If all four regions have a storm cell, it is OnTime 0.05, Minor 0.25 and Major 0.7. If some regions have a storm cell and others do not, it is OnTime 0.5, Minor 0.35 and Major 0.15."
+ },
+ {
+  "id": "r6-09",
+  "category": "counting",
+  "context": "Child node: Evacuation(f), where f: Floor. States, in order: Hold, Prepare, Evacuate.\nParent nodes:\n- SmokeDetected(d), where d: Detector. States, in order: true, false. Instances: SmokeDetected(Detector1), SmokeDetected(Detector2), SmokeDetected(Detector3), SmokeDetected(Detector4).\nGrounding: 1 Floor (Floor1), 4 Detector (Detector1, Detector2, Detector3, Detector4). The distribution is for the one child instance whose ordinary variables are bound to Floor1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "The evacuation decision for a floor (Hold, Prepare, Evacuate) depends on how many of its four smoke detectors have triggered. With no detector triggered: Hold 0.97, Prepare 0.03, Evacuate 0. With exactly one triggered: Hold 0.6, Prepare 0.35, Evacuate 0.05. With exactly two triggered: Hold 0.25, Prepare 0.45, Evacuate 0.3. With three or four triggered: Hold 0.05, Prepare 0.25, Evacuate 0.7."
+ },
+ {
+  "id": "r6-10",
+  "category": "counting",
+  "context": "Child node: PowerOutage(s), where s: Substation. States, in order: true, false.\nParent nodes:\n- LineDown(l), where l: Line. States, in order: true, false. Instances: LineDown(Line1), LineDown(Line2), LineDown(Line3).\n- Overloaded(l), where l: Line. States, in order: true, false. Instances: Overloaded(Line1), Overloaded(Line2), Overloaded(Line3).\nGrounding: 1 Substation (Substation1), 3 Line (Line1, Line2, Line3). The distribution is for the one child instance whose ordinary variables are bound to Substation1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "A substation is fed by three power lines, and each line may be down and may be overloaded (two separate indicators). The state true means the substation suffers an outage. Count the lines that are both down and overloaded at the same time (a line that is only down, or only overloaded, does not count). If no line is both down and overloaded, the outage probability is 0.02. If exactly one line is both, it is 0.3. If two or three lines are both, it is 0.8."
+ },
+ {
+  "id": "r6-11",
+  "category": "counting",
+  "context": "Child node: VoteOutcome(m), where m: Meeting. States, in order: Valid, Contested, Void.\nParent nodes:\n- Present(b), where b: Member. States, in order: true, false. Instances: Present(Member1), Present(Member2), Present(Member3), Present(Member4), Present(Member5).\nGrounding: 1 Meeting (Meeting1), 5 Member (Member1, Member2, Member3, Member4, Member5). The distribution is for the one child instance whose ordinary variables are bound to Meeting1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "A meeting of a five-member board produces a vote outcome (Valid, Contested, Void) that depends on how many members are present. With four or five members present the outcome is Valid for certain. With exactly three present it is Valid with probability 0.8 and Contested with probability 0.2. With exactly two present it is Contested with probability 0.5 and Void with probability 0.5. With one member or nobody present it is Void for certain."
+ },
+ {
+  "id": "r6-12",
+  "category": "counting",
+  "context": "Child node: Rework(j), where j: Job. States, in order: true, false.\nParent nodes:\n- DefectFound(c), where c: Check. States, in order: true, false. Instances: DefectFound(Check1), DefectFound(Check2), DefectFound(Check3), DefectFound(Check4).\nGrounding: 1 Job (Job1), 4 Check (Check1, Check2, Check3, Check4). The distribution is for the one child instance whose ordinary variables are bound to Job1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "Rework on a manufactured job is decided after four quality checks, each of which either found a defect or not. The state true means the job needs rework. With no defect found, rework has probability 0.05. Every defect found adds 0.2 to that probability, so the probability is 0.05 plus 0.2 times the number of checks that found a defect (up to 0.85 when all four found one)."
+ },
+ {
+  "id": "r6-13",
+  "category": "counting",
+  "context": "Child node: Decision(p), where p: Paper. States, in order: Accept, Revise, Reject.\nParent nodes:\n- ReviewerLikes(r), where r: Reviewer. States, in order: true, false. Instances: ReviewerLikes(Reviewer1), ReviewerLikes(Reviewer2), ReviewerLikes(Reviewer3).\nGrounding: 1 Paper (Paper1), 3 Reviewer (Reviewer1, Reviewer2, Reviewer3). The distribution is for the one child instance whose ordinary variables are bound to Paper1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "A paper is reviewed by three reviewers, each of whom either likes it or not. The editor's decision (Accept, Revise, Reject) depends on how many reviewers like the paper. If all three like it: Accept 0.8, Revise 0.2, Reject 0. If exactly two like it: Accept 0.3, Revise 0.5, Reject 0.2. If exactly one likes it: Accept 0.05, Revise 0.35, Reject 0.6. If none likes it: Accept 0, Revise 0.1, Reject 0.9."
+ },
+ {
+  "id": "r6-14",
+  "category": "counting",
+  "context": "Child node: SiteAlert(z), where z: Site. States, in order: Calm, Watch, Alarm.\nParent nodes:\n- MotionCam(c), where c: Camera. States, in order: true, false. Instances: MotionCam(Camera1), MotionCam(Camera2), MotionCam(Camera3).\n- DoorOpen(d), where d: Door. States, in order: true, false. Instances: DoorOpen(Door1), DoorOpen(Door2).\nGrounding: 1 Site (Site1), 3 Camera (Camera1, Camera2, Camera3), 2 Door (Door1, Door2). The distribution is for the one child instance whose ordinary variables are bound to Site1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "The alert state of a site (Calm, Watch, Alarm) depends on the total number of warning signs: the cameras (out of three) that currently see motion plus the doors (out of two) that are open. With no warning sign at all: Calm 0.95, Watch 0.05, Alarm 0. With one or two warning signs in total (in any mix of cameras and doors): Calm 0.3, Watch 0.5, Alarm 0.2. With three or more in total: Calm 0.05, Watch 0.35, Alarm 0.6."
+ },
+ {
+  "id": "r6-15",
+  "category": "minmax_ordered",
+  "context": "Child node: TsunamiWarning(c), where c: Coast. States, in order: None, Advisory, Watch, Warning.\nParent nodes:\n- WaveHeight(g), where g: Gauge. States, in order: Calm, Moderate, High, Extreme. Instances: WaveHeight(Gauge1), WaveHeight(Gauge2), WaveHeight(Gauge3).\nGrounding: 1 Coast (Coast1), 3 Gauge (Gauge1, Gauge2, Gauge3). The distribution is for the one child instance whose ordinary variables are bound to Coast1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "A coast issues a tsunami warning level (None, Advisory, Watch, Warning) based on the highest wave-height class reported by its three gauges. Wave-height classes, from lowest to highest, are Calm, Moderate, High, Extreme. If the highest class among the gauges is Calm, the level is None for certain. If it is Moderate: None 0.8, Advisory 0.2. If it is High: Advisory 0.5, Watch 0.4, Warning 0.1. If it is Extreme: Watch 0.3, Warning 0.7. Only the highest reading counts; the other gauges do not matter."
+ },
+ {
+  "id": "r6-16",
+  "category": "minmax_ordered",
+  "context": "Child node: ProjectHealth(p), where p: Project. States, in order: Red, Amber, Green.\nParent nodes:\n- MilestoneStatus(m), where m: Milestone. States, in order: Missed, Late, OnTrack, Early. Instances: MilestoneStatus(Milestone1), MilestoneStatus(Milestone2), MilestoneStatus(Milestone3).\nGrounding: 1 Project (Project1), 3 Milestone (Milestone1, Milestone2, Milestone3). The distribution is for the one child instance whose ordinary variables are bound to Project1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "The health of a project (Red, Amber, Green) is set by its weakest milestone. A milestone's status, from worst to best, is Missed, Late, OnTrack, Early. The project has three milestones. If the worst status among them is Missed: Red 0.9, Amber 0.1. If the worst is Late: Red 0.3, Amber 0.6, Green 0.1. If the worst is OnTrack: Amber 0.1, Green 0.9. If every milestone is Early: Green for certain."
+ },
+ {
+  "id": "r6-17",
+  "category": "minmax_ordered",
+  "context": "Child node: MarginCall(a), where a: Account. States, in order: true, false.\nParent nodes:\n- Collateral(a), where a: Account. States, in order: Low, Medium, High. Instances: Collateral(Account1).\n- Exposure(a), where a: Account. States, in order: Low, Medium, High. Instances: Exposure(Account1).\nGrounding: 1 Account (Account1). The distribution is for the one child instance whose ordinary variables are bound to Account1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "A margin call on a brokerage account (true means a margin call is issued) depends on how the account's exposure compares with its collateral. Both are rated on the same scale: Low, Medium, High (from lowest to highest). If the exposure rating is higher than the collateral rating, the margin call probability is 0.8. If the two ratings are equal, it is 0.25. If the exposure rating is lower than the collateral rating, it is 0.02."
+ },
+ {
+  "id": "r6-18",
+  "category": "minmax_ordered",
+  "context": "Child node: ReviewConflict(p), where p: Paper. States, in order: Low, High.\nParent nodes:\n- Rating(r), where r: Rater. States, in order: One, Two, Three, Four, Five. Instances: Rating(Rater1), Rating(Rater2), Rating(Rater3).\nGrounding: 1 Paper (Paper1), 3 Rater (Rater1, Rater2, Rater3). The distribution is for the one child instance whose ordinary variables are bound to Paper1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "Three raters score a paper on a five-point scale, One (worst) to Five (best). Whether the paper triggers a review conflict (Low or High) depends on how far apart the raters are. If the lowest score is at most Two and the highest score is at least Four, the conflict is High with probability 0.85 (Low 0.15). Otherwise, if the raters are consistently low (the highest score is at most Two) or consistently high (the lowest score is at least Four), the conflict is High with probability 0.05 (Low 0.95). In every remaining case the conflict is High with probability 0.3 (Low 0.7)."
+ },
+ {
+  "id": "r6-19",
+  "category": "nested",
+  "context": "Child node: LoanDefault(a), where a: Applicant. States, in order: true, false.\nParent nodes:\n- Employed(a), where a: Applicant. States, in order: true, false. Instances: Employed(Applicant1).\n- LatePayment(m), where m: Month. States, in order: true, false. Instances: LatePayment(Month1), LatePayment(Month2), LatePayment(Month3).\n- Collateral(a), where a: Applicant. States, in order: None, Partial, Full. Instances: Collateral(Applicant1).\nGrounding: 1 Applicant (Applicant1), 3 Month (Month1, Month2, Month3). The distribution is for the one child instance whose ordinary variables are bound to Applicant1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "A loan default (true means the applicant defaults) depends on employment, payment history over the last three months, and collateral (None, Partial, Full). If the applicant is not employed, the default probability is 0.6 if at least one of the three months had a late payment, and 0.25 if there was no late payment (collateral is ignored for unemployed applicants). If the applicant is employed and at least one month had a late payment, the default probability is 0.35 with no collateral, 0.2 with partial collateral and 0.1 with full collateral. If the applicant is employed and no month had a late payment, it is 0.06 with no collateral, 0.03 with partial collateral and 0.01 with full collateral."
+ },
+ {
+  "id": "r6-20",
+  "category": "nested",
+  "context": "Child node: TreatmentPlan(p), where p: Patient. States, in order: Observe, Medicate, Operate.\nParent nodes:\n- Severity(p), where p: Patient. States, in order: Mild, Moderate, Severe. Instances: Severity(Patient1).\n- AgeGroup(p), where p: Patient. States, in order: Child, Adult, Senior. Instances: AgeGroup(Patient1).\n- Comorbidity(c), where c: Condition. States, in order: true, false. Instances: Comorbidity(Condition1), Comorbidity(Condition2), Comorbidity(Condition3).\nGrounding: 1 Patient (Patient1), 3 Condition (Condition1, Condition2, Condition3). The distribution is for the one child instance whose ordinary variables are bound to Patient1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "A treatment plan (Observe, Medicate, Operate) depends on the severity of the illness (Mild, Moderate, Severe), the age group (Child, Adult, Senior) and whether the patient has any of three listed comorbid conditions. SEVERE illness: if the patient is a Senior or has at least one comorbidity, Observe 0.1, Medicate 0.6, Operate 0.3; otherwise Observe 0.05, Medicate 0.25, Operate 0.7. MODERATE illness: if the patient has at least one comorbidity, Observe 0.1, Medicate 0.8, Operate 0.1 (whatever the age); otherwise, for a Child, Observe 0.6 and Medicate 0.4 (never Operate); otherwise (Adult or Senior), Observe 0.35, Medicate 0.6, Operate 0.05. MILD illness: if the patient is a Senior with at least one comorbidity, Observe 0.6 and Medicate 0.4; in every other mild case, Observe 0.95 and Medicate 0.05. Operate has probability 0 for every mild case."
+ },
+ {
+  "id": "r6-21",
+  "category": "nested",
+  "context": "Child node: ShipmentRisk(s), where s: Shipment. States, in order: Low, Medium, High.\nParent nodes:\n- RouteZone(s), where s: Shipment. States, in order: Safe, Contested, Hostile. Instances: RouteZone(Shipment1).\n- CheckpointPassed(c), where c: Checkpoint. States, in order: true, false. Instances: CheckpointPassed(Checkpoint1), CheckpointPassed(Checkpoint2), CheckpointPassed(Checkpoint3).\n- Escorted(s), where s: Shipment. States, in order: true, false. Instances: Escorted(Shipment1).\nGrounding: 1 Shipment (Shipment1), 3 Checkpoint (Checkpoint1, Checkpoint2, Checkpoint3). The distribution is for the one child instance whose ordinary variables are bound to Shipment1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "The risk of a shipment (Low, Medium, High) depends on the zone of its route (Safe, Contested, Hostile), on whether it passed each of its three checkpoints, and on whether it travels with an escort. HOSTILE zone: with an escort, Medium 0.5 and High 0.5; without an escort, Medium 0.1 and High 0.9 (never Low, in either case; checkpoints are ignored). CONTESTED zone: if it passed all three checkpoints, Low 0.4, Medium 0.5, High 0.1 (the escort makes no difference); if it failed at least one checkpoint, with an escort Medium 0.5 and High 0.5, without an escort Medium 0.2 and High 0.8 (never Low). SAFE zone: if it passed all three checkpoints, Low 0.9 and Medium 0.1; otherwise Low 0.6, Medium 0.35, High 0.05 (the escort makes no difference in the safe zone)."
+ },
+ {
+  "id": "r6-22",
+  "category": "nested",
+  "context": "Child node: SiteSecure(b), where b: Building. States, in order: true, false.\nParent nodes:\n- GuardCheck(r, g), where r: Room, g: Guard. States, in order: true, false. Instances: GuardCheck(Room1, Guard1), GuardCheck(Room1, Guard2), GuardCheck(Room2, Guard1), GuardCheck(Room2, Guard2), GuardCheck(Room3, Guard1), GuardCheck(Room3, Guard2).\nGrounding: 1 Building (Building1), 3 Room (Room1, Room2, Room3), 2 Guard (Guard1, Guard2). The distribution is for the one child instance whose ordinary variables are bound to Building1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "A building has three rooms, and two guards patrol it. For every room and every guard, a check records whether that guard checked that room (true) or not (false). The state true of the building means it is secure. The building is secure with probability 0.95 if every room was checked by at least one of the guards (different rooms may have been checked by different guards). Otherwise, if no guard checked any room at all, it is secure with probability 0.01. In the remaining cases (some check was made, but at least one room was checked by nobody), it is secure with probability 0.2."
+ },
+ {
+  "id": "r6-23",
+  "category": "nested",
+  "context": "Child node: ControlMode(r), where r: Reactor. States, in order: Normal, Throttle, Scram.\nParent nodes:\n- CoreTemp(r), where r: Reactor. States, in order: Nominal, Warm, Hot, Critical. Instances: CoreTemp(Reactor1).\n- CoolantPump(p), where p: Pump. States, in order: Running, Failed. Instances: CoolantPump(Pump1), CoolantPump(Pump2), CoolantPump(Pump3).\n- Override(r), where r: Reactor. States, in order: true, false. Instances: Override(Reactor1).\nGrounding: 1 Reactor (Reactor1), 3 Pump (Pump1, Pump2, Pump3). The distribution is for the one child instance whose ordinary variables are bound to Reactor1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "A reactor's control mode (Normal, Throttle, Scram) depends on the core temperature class (Nominal, Warm, Hot, Critical), on the status of three coolant pumps (each Running or Failed) and on whether the operators have engaged the manual override. Rules in order of priority: (1) if the override is engaged, the mode is Normal for certain, whatever else is known; (2) otherwise, if the core is Critical, the mode is Scram for certain; (3) otherwise, if the core is Hot: with two or three pumps failed, Throttle 0.2 and Scram 0.8; with exactly one pump failed, Normal 0.1, Throttle 0.7, Scram 0.2; with no pump failed, Normal 0.6 and Throttle 0.4; (4) in every other case (core Nominal or Warm): if at least one pump has failed, Normal 0.9 and Throttle 0.1, and if no pump has failed, Normal for certain."
+ },
+ {
+  "id": "r6-24",
+  "category": "nested",
+  "context": "Child node: AuditPriority(f), where f: Firm. States, in order: Routine, Elevated, Urgent, Immediate.\nParent nodes:\n- PriorFinding(f), where f: Firm. States, in order: None, Minor, Major. Instances: PriorFinding(Firm1).\n- Size(f), where f: Firm. States, in order: Small, Large. Instances: Size(Firm1).\n- RedFlag(k), where k: Indicator. States, in order: true, false. Instances: RedFlag(Indicator1), RedFlag(Indicator2), RedFlag(Indicator3).\nGrounding: 1 Firm (Firm1), 3 Indicator (Indicator1, Indicator2, Indicator3). The distribution is for the one child instance whose ordinary variables are bound to Firm1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "The priority of auditing a firm (Routine, Elevated, Urgent, Immediate) depends on the firm's prior finding (None, Minor, Major), its size (Small, Large) and on three red-flag indicators (each raised or not). MAJOR prior finding: if at least one red flag is raised, Elevated 0.1, Urgent 0.4, Immediate 0.5; if none is raised, Routine 0.2, Elevated 0.5, Urgent 0.3 (size is ignored). MINOR prior finding, LARGE firm: with at least one red flag, Routine 0.2, Elevated 0.4, Urgent 0.4; with none, Routine 0.7, Elevated 0.3. MINOR prior finding, SMALL firm: with at least one red flag, Routine 0.6, Elevated 0.4; with none, Routine for certain. NO prior finding: if all three red flags are raised, Routine 0.5 and Elevated 0.5; otherwise Routine for certain (size is ignored). Any priority not mentioned in a case has probability 0 there."
+ },
+ {
+  "id": "r6-25",
+  "category": "noisyor",
+  "context": "Child node: ServerOutage(c), where c: Cluster. States, in order: true, false.\nParent nodes:\n- PowerSag(c), where c: Cluster. States, in order: true, false. Instances: PowerSag(Cluster1).\n- NetworkLoss(c), where c: Cluster. States, in order: true, false. Instances: NetworkLoss(Cluster1).\n- DiskFault(c), where c: Cluster. States, in order: true, false. Instances: DiskFault(Cluster1).\nGrounding: 1 Cluster (Cluster1). The distribution is for the one child instance whose ordinary variables are bound to Cluster1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "A server cluster may suffer an outage (the state true). Three possible causes act independently of each other: a power sag (which, when present, brings the outage with probability 0.35), loss of the network (0.25) and a disk fault (0.15). Each cause that is present can bring the outage on its own, and an outage can also happen with no cause present, through a background chance of 0.03. The outage occurs if at least one of the present causes, or the background chance, brings it about."
+ },
+ {
+  "id": "r6-26",
+  "category": "noisyor",
+  "context": "Child node: Wildfire(f), where f: Forest. States, in order: true, false.\nParent nodes:\n- LightningStrike(s), where s: Storm. States, in order: true, false. Instances: LightningStrike(Storm1), LightningStrike(Storm2), LightningStrike(Storm3).\n- CampfireLeft(f), where f: Forest. States, in order: true, false. Instances: CampfireLeft(Forest1).\nGrounding: 1 Forest (Forest1), 3 Storm (Storm1, Storm2, Storm3). The distribution is for the one child instance whose ordinary variables are bound to Forest1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "A forest may catch fire (the state true). Each of three storm cells may have produced a lightning strike, and an abandoned campfire may or may not be present. Every lightning strike that occurred independently starts a fire with probability 0.2; a campfire left burning independently starts a fire with probability 0.15; and independently of those, there is a background chance of 0.01 that a fire starts anyway. The forest catches fire if at least one of these sources starts a fire."
+ },
+ {
+  "id": "r6-27",
+  "category": "noisyor",
+  "context": "Child node: Infection(p), where p: Patient. States, in order: true, false.\nParent nodes:\n- WoundExposed(w), where w: Wound. States, in order: true, false. Instances: WoundExposed(Wound1), WoundExposed(Wound2).\n- LineInserted(k), where k: Catheter. States, in order: true, false. Instances: LineInserted(Catheter1), LineInserted(Catheter2).\nGrounding: 1 Patient (Patient1), 2 Wound (Wound1, Wound2), 2 Catheter (Catheter1, Catheter2). The distribution is for the one child instance whose ordinary variables are bound to Patient1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "A patient may develop an infection (the state true). Two surgical wounds may be exposed, and two catheter lines may have been inserted. Each exposed wound independently causes an infection with probability 0.3; each inserted line independently causes an infection with probability 0.2; and there is a background chance of 0.02, independent of both, that an infection develops anyway. The patient is infected if at least one of these sources causes an infection."
+ },
+ {
+  "id": "r6-28",
+  "category": "control",
+  "context": "Child node: DailyDemand(s), where s: Store. States, in order: Low, Normal, High, Peak.\nParent nodes: none.\nGrounding: 1 Store (Store1). The distribution is for the one child instance whose ordinary variables are bound to Store1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "The daily demand at a store (Low, Normal, High, Peak) has no known influences. It is Low with probability 0.2, Normal with probability 0.5, High with probability 0.25 and Peak with probability 0.05."
+ },
+ {
+  "id": "r6-29",
+  "category": "control",
+  "context": "Child node: Germination(p), where p: Plot. States, in order: Fail, Partial, Full.\nParent nodes:\n- SoilMoisture(p), where p: Plot. States, in order: Dry, Moist, Wet. Instances: SoilMoisture(Plot1).\nGrounding: 1 Plot (Plot1). The distribution is for the one child instance whose ordinary variables are bound to Plot1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "Germination of seeds in a plot (Fail, Partial, Full) depends only on the soil moisture (Dry, Moist, Wet). In Dry soil: Fail 0.7, Partial 0.25, Full 0.05. In Moist soil: Fail 0.1, Partial 0.3, Full 0.6. In Wet soil: Fail 0.35, Partial 0.4, Full 0.25."
+ },
+ {
+  "id": "r6-30",
+  "category": "control",
+  "context": "Child node: Escalate(t), where t: Ticket. States, in order: true, false.\nParent nodes:\n- Priority(t), where t: Ticket. States, in order: Low, Medium, High, Urgent. Instances: Priority(Ticket1).\nGrounding: 1 Ticket (Ticket1). The distribution is for the one child instance whose ordinary variables are bound to Ticket1; the table must cover every combination of states of all parent instances listed above.",
+  "description": "A support ticket is escalated (the state true) with a probability that depends only on the ticket's priority (Low, Medium, High, Urgent, from lowest to highest): 0.02 for Low, 0.1 for Medium, 0.45 for High and 0.9 for Urgent."
+ }
+]
