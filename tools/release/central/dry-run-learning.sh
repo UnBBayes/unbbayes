@@ -53,7 +53,17 @@ echo "Maven local repository for this dry run: $repo${1:+ (reads $1, writes noth
 # which no core before 4.50.0 has. On a push or PR with such a pin the dry run is skipped with a ::warning::
 # (the release block is recorded in learning-1.16.0), so main is not red; on a tag it fails. The check reads
 # the jar, not the version number, so the skip ends by itself when unbbayes.core.release moves.
-mvn -B -q -ntp dependency:copy -Dartifact="org.unbbayes:unbbayes:$CORE_VERSION" -DoutputDirectory="$work/core"
+# The pinned core is on Central, or in lib/repository, only after its release is uploaded: Core 4.50.0 is held to
+# 2027-01-01 (UTC) (#1038, Maven Central's monthly cap). Until then main and pull requests cannot resolve it, so a
+# push or PR skips this dry run with a ::warning:: (as for a core without DataLearner, below); on a tag run a core
+# that cannot be resolved is a hard error.
+if ! mvn -B -q -ntp dependency:copy -Dartifact="org.unbbayes:unbbayes:$CORE_VERSION" -DoutputDirectory="$work/core"; then
+  if [ "${GITHUB_REF_TYPE:-}" = tag ] || [[ "${GITHUB_REF:-}" == refs/tags/* ]]; then
+    echo "::error::the pinned core org.unbbayes:unbbayes:$CORE_VERSION cannot be resolved: a release must fail hard"; exit 1
+  fi
+  echo "::warning::Learning dry run skipped: the pinned core $CORE_VERSION is not on Central yet (the upload is held to 2027-01-01 UTC)"
+  exit 0
+fi
 gate=0
 "$here/learning-core-gate.sh" "$work/core/unbbayes-$CORE_VERSION.jar" || gate=$?
 case $gate in
