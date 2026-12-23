@@ -65,15 +65,12 @@ Mantenha os três arquivos juntos.
 
 ## 1. Abra a ontologia
 
-Escolha **Arquivo > Abrir...** (*File > Open...*) e abra `VehicleIdentification.ubf`. Agora dois leitores
-abrem arquivos `.ubf`, então o UnBBayes pergunta qual usar. Escolha
+Escolha **Arquivo > Abrir...** (*File > Open...*) e abra `VehicleIdentification.ubf`. O arquivo diz na primeira
+linha que é um arquivo PR-OWL 2 (`Version=2.0`), então o UnBBayes o abre com o leitor do plug-in,
+**UnBBayes File with PR-OWL 2 and structural reasoner**, sem perguntar. O leitor do próprio plug-in MEBN,
+*UnBBayes File*, é o do PR-OWL 1 de [Um primeiro modelo MEBN e uma consulta](mebn.md); ele só abre arquivos PR-OWL 1.
+Com um plug-in MEBN anterior ao 1.23.1, o UnBBayes pergunta qual leitor usar: escolha
 **UnBBayes File with PR-OWL 2 and structural reasoner** e clique em **OK**.
-
-![A pergunta "Conflito de extensão de E/S": "Mais de um componente de E/S é compatível esta extensão de arquivo. Favor, selecionar o desejado.", com UnBBayes File with PR-OWL 2 and structural reasoner escolhido](../assets/tutorials/prowl2-pt/light/01-reader.png#only-light)
-![A pergunta "Conflito de extensão de E/S": "Mais de um componente de E/S é compatível esta extensão de arquivo. Favor, selecionar o desejado.", com UnBBayes File with PR-OWL 2 and structural reasoner escolhido](../assets/tutorials/prowl2-pt/dark/01-reader.png#only-dark)
-
-O outro leitor, *UnBBayes File*, é o do PR-OWL 1 de [Um primeiro modelo MEBN e uma consulta](mebn.md); ele não
-lê PR-OWL 2.
 
 ## 2. Veja a MTheory
 
@@ -143,7 +140,8 @@ MTheory. Ele traz o próprio leitor e a própria base de conhecimento, com uma e
 Descompacte-o em `plugins/`, ao lado do plug-in MEBN, e abra o UnBBayes de novo. A pasta dele,
 `plugins/unbbayes.gui.mebn.ontology.protege-<versão>/`, tem o mesmo exemplo em `examples/VehicleIdentification/`.
 
-Abra `VehicleIdentification.ubf` dessa pasta e escolha **Arquivo UnBBayes com PR-OWL 2.0**.
+Abra `VehicleIdentification.ubf` dessa pasta. Com este plug-in e o do passo 1 instalados, dois leitores abrem
+arquivos PR-OWL 2, então o UnBBayes pergunta qual usar: escolha **Arquivo UnBBayes com PR-OWL 2.0** e clique em **OK**.
 
 ![A pergunta "Conflito de extensão de E/S", com Arquivo UnBBayes com PR-OWL 2.0 escolhido](../assets/tutorials/prowl2-protege-pt/light/01-reader.png#only-light)
 ![A pergunta "Conflito de extensão de E/S", com Arquivo UnBBayes com PR-OWL 2.0 escolhido](../assets/tutorials/prowl2-protege-pt/dark/01-reader.png#only-dark)
@@ -219,11 +217,10 @@ inferências do conjunto de regras.
 
 ### Abra o modelo
 
-Abra `plugins/unbbayes.gui.mebn.prowl2rl-<versão>/examples/FraudInPublicProcurement.ubf` e escolha
-**UnBBayes File with PR-OWL 2 RL**.
-
-![A pergunta "Conflito de extensão de E/S", com UnBBayes File with PR-OWL 2 RL escolhido](../assets/tutorials/prowl2-rl-pt/light/01-reader.png#only-light)
-![A pergunta "Conflito de extensão de E/S", com UnBBayes File with PR-OWL 2 RL escolhido](../assets/tutorials/prowl2-rl-pt/dark/01-reader.png#only-dark)
+Abra `plugins/unbbayes.gui.mebn.prowl2rl-<versão>/examples/FraudInPublicProcurement.ubf`. O arquivo diz que é um
+arquivo PR-OWL 2 RL (`Version=2.5`), então o UnBBayes o abre com **UnBBayes File with PR-OWL 2 RL** sem perguntar.
+Com um plug-in MEBN anterior ao 1.23.1 ou um plug-in PR-OWL 2 anterior ao 1.2.15, o UnBBayes pergunta qual leitor
+usar: escolha **UnBBayes File with PR-OWL 2 RL** e clique em **OK**.
 
 A MTheory *FraudPreventionAndDetectionInPublicProcurements_MTheory* abre. Em **SuspiciousProcurement_MFrag**,
 se uma licitação é suspeita, **isSuspiciousProcurement(procurement)**, depende de a concorrência ter sido
@@ -286,8 +283,9 @@ de cobertura) como uma MTheory de 20 MFrags, com variáveis ocultas e tabelas no
 ZIP do plug-in. **Toda probabilidade nele é ilustrativa: não é um modelo de nenhuma organização real.** Copie a
 pasta (`ProcurementRedFlags.ubf` e `ProcurementRedFlags.owl`, juntos) para o seu computador.
 
-Abra-o como no [passo 1](#1-abra-a-ontologia): **Arquivo > Abrir...**, escolha `ProcurementRedFlags.ubf` e, quando o
-UnBBayes perguntar qual leitor usar, escolha **UnBBayes File with PR-OWL 2 and structural reasoner**.
+Abra-o como no [passo 1](#1-abra-a-ontologia): **Arquivo > Abrir...** e escolha `ProcurementRedFlags.ubf`. Se o
+UnBBayes perguntar qual leitor usar (ele pergunta quando o plug-in do Protégé também está instalado), escolha
+**UnBBayes File with PR-OWL 2 and structural reasoner**.
 
 ![A pergunta "I/O extension conflict" com UnBBayes File with PR-OWL 2 and structural reasoner escolhido, para ProcurementRedFlags.ubf](../assets/tutorials/prowl2-procurement/light/01-reader.png#only-light)
 ![A pergunta "I/O extension conflict" com UnBBayes File with PR-OWL 2 and structural reasoner escolhido, para ProcurementRedFlags.ubf](../assets/tutorials/prowl2-procurement/dark/01-reader.png#only-dark)
