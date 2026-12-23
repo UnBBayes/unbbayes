@@ -93,6 +93,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2731">
 				Plug-in MEBN 1.23.0: a headless query whose findings have probability zero under the model fails with the new error code IMPOSSIBLE_EVIDENCE, naming the question and the findings, instead of answering with all zeros (checked in double precision, so very improbable evidence is not reported). A state or finding PowerLoom refuses (Unknown, a name it reserves) is reported with its node and value. (2731)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2792">
+				Plug-in MEBN 1.23.0: a headless query whose findings are possible but too improbable for float32 is answered from the double-precision pass (which now rescales its messages and cliques), marked with precision float64, instead of giving zeros or NaN; when that pass cannot run, the call fails with the new error code EVIDENCE_UNDERFLOW. (2792)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2544">
 				Plug-ins PR-OWL 2 1.2.15, PR-OWL 2 Textmode 1.1.1, MEBN Gibbs Sampling 0.1.6, MEBN Noisy MAX 0.0.6, MEDG 0.1.1 and UMP-ST 1.2.2: the README.txt in each zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page. The READMEs of the SSMSBN, question generator and HMLP plug-ins, which no release ships, say the same. (2544)
 			</action>
