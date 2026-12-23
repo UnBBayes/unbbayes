@@ -101,6 +101,8 @@ parallel; Ollama runs one model at a time.
   `generate` writes the 42 networks (`.net` and BIF) and the 210 queries with UnBBayes's answers, `crosscheck`
   compares every answer with pgmpy (`r1/requirements-r1.txt`). `r1/t1-manifest.json` is the sweep's record:
   achieved treewidth per network, and each query with its answer. Generated networks go to `work/`.
+  `r1/arms.py` is the arms (#2562): one `run(item, model, workdir)` interface for each arm of the
+  preregistration, a `ChatModel` interface (`StubModel` for the tests) and the scoring of one answer.
 - `run_eval.py`: the harness (tasks, prompts, model back ends, a small MCP client, scoring).
 - `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning
   (the Learning plug-in), CPT fitting with a Dirichlet prior, SHD.

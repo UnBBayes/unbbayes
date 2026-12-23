@@ -83,6 +83,23 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           ls target/desktop-plugins
 
+      # for the smoke test (#1784): PluginLoadCheck and the first tutorial's page test, and JUnit to run it
+      - name: Smoke-test classes
+        run: |
+          mvn -B -q dependency:copy-dependencies -DincludeArtifactIds=junit,hamcrest-core -DoutputDirectory=target/smoke-junit
+          test -f target/test-classes/unbbayes/tools/PluginLoadCheck.class
+          test -f target/test-classes/unbbayes/docs/FirstNetworkPageTest.class
+          ls target/smoke-junit
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-smoke
+          path: |
+            target/test-classes/
+            target/smoke-junit/
+          if-no-files-found: error
+          retention-days: 1
+
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-inputs
@@ -128,6 +145,11 @@ jobs:
             tools/ci
             pom.xml
             LICENSE.txt
+            mkdocs.yml
+            docs/get-started/first-network.md
+            docs/pt/primeira-rede.md
+            examples/bn/net/asia.net
+            examples/gallery/bnlearn/insurance.net
           sparse-checkout-cone-mode: false
 
       - uses: actions/download-artifact@v8
@@ -143,6 +165,22 @@ jobs:
           tools/release/desktop/package.sh app-image ${{ matrix.platform }}
           ls -l target/desktop-release/
           tools/release/desktop/check-size.sh target/desktop-release/unbbayes-$UNBBAYES_VERSION-${{ matrix.platform }}.zip
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: desktop-smoke
+          path: smoke
+
+      # #1784: the unzipped app, with no system Java, loads every bundled plug-in and gives the first tutorial's numbers
+      - name: Smoke test without a system Java
+        env:
+          UNBBAYES_VERSION: ${{ needs.inputs.outputs.version }}
+        run: |
+          set -euo pipefail
+          # relative folders: Git Bash on Windows can't glob in RUNNER_TEMP (see mcp-packages.yml)
+          tools/ci/unzip-any.sh "target/desktop-release/unbbayes-$UNBBAYES_VERSION-${{ matrix.platform }}.zip" unzipped
+          tools/release/desktop/smoke-test.sh "unzipped/unbbayes-$UNBBAYES_VERSION-${{ matrix.platform }}" \
+            smoke/test-classes smoke/smoke-junit .
 
       - uses: actions/upload-artifact@v7
         with:

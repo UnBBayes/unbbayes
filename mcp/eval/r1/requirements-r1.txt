@@ -1,3 +1,5 @@
-# The independent engine for the R1 cross-checks (t1_generate.py crosscheck, test_t1_generate.py).
+# The engines the R1 harness runs outside UnBBayes: pgmpy (the T1 cross-check, test_t1_generate.py, and the pgmpy-code
+# arm) and ProbLog (the problog arm). Install them in one environment and name its python in R1_PGMPY_PYTHON.
 # Pinned to the version the cross-check was run with. Not needed to generate the networks.
 pgmpy==1.1.2
+problog==2.3.0

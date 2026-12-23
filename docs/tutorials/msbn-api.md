@@ -4,6 +4,8 @@ This is [Multiply-sectioned networks](msbn.md) without the editor: a Java progra
 sections, finds the nodes they share, compiles them, enters the same two pieces of evidence in two sections and
 reads a third one after each. Use it to query MSBNs in your own programs.
 
+*Em português: [Redes multisseccionadas com a API](../pt/redes-multisseccionadas-api.md).*
+
 <!-- api-tutorial: plugin=unbbayes.prs.msbn main=StarTrekMSBN args=modules/unbbayes.prs.msbn/examples/msbn/starTrek -->
 <!-- tools/plugin-check/run-api-tutorials.sh compiles the program below against the installed MSBN ZIP, runs it
      and compares its output with the Output block, on every build (#418, #443). -->

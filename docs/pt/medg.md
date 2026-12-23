@@ -9,7 +9,7 @@ Neste tutorial você abre um pequeno modelo de pesca, carrega quatro anos de obs
 permitir pescar no Mar do Norte em 2015. Leva uns cinco minutos.
 
 *In English: [Try multi-entity decision graphs](../tutorials/medg.md).
-Sem o editor, em código Java (em inglês): [Try multi-entity decision graphs with the API](../tutorials/medg-api.md).*
+Sem o editor, em código Java: [Experimentar os grafos de decisão multi-entidade com a API](medg-api.md).*
 
 !!! warning "Experimental"
     O plug-in MEDG é **experimental**: funciona nos passos abaixo, mas tem arestas (veja
@@ -157,8 +157,7 @@ observações passam a importar: é para esse tipo de compromisso que serve o ME
 
 ## Próximos passos
 
-- [Try multi-entity decision graphs with the API](../tutorials/medg-api.md) (em inglês): os mesmos passos em
-  código Java.
+- [Experimentar os grafos de decisão multi-entidade com a API](medg-api.md): os mesmos passos em código Java.
 - [Tomar uma decisão com um diagrama de influência](diagramas-de-influencia.md): decisões e utilidades numa única
   rede, sem MEBN.
 - [Uma ontologia PR-OWL 2 no editor MEBN](prowl2.md): a linguagem de ontologias em que os modelos MEDG são
