@@ -56,7 +56,7 @@ Choose **Tools > Learn MTheory from data... (preview)**.
 ![The Tools menu open, with the item Learn MTheory from data... (preview)](../assets/tutorials/mebn-learning-gui/light/01-tools-menu.png#only-light)
 ![The Tools menu open, with the item Learn MTheory from data... (preview)](../assets/tutorials/mebn-learning-gui/dark/01-tools-menu.png#only-dark)
 
-If a MEBN window is open, its MTheory is filled in. Otherwise click **Browse...** next to **Original MTheory (.ubf)**
+If a MEBN window is selected, its MTheory is filled in. Otherwise click **Browse...** next to **Original MTheory (.ubf)**
 and choose `VehicleIdentification.ubf`. The population next to it is filled in too.
 
 ## 2. Fill in the run
