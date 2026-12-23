@@ -244,7 +244,13 @@ def test_the_report_labels_every_number_and_keeps_smoke_and_mode_apart(tmp_path)
         r = {"no_lift": "", "systems": {"learned": {"precision": 0.5, "lift_recovered": 0.4, "log_loss": 0.3}}}
         return {
             "world": {"model": "fraud-v04", "scale": 3 if counted else 1, "item": item, "counted": counted},
-            "learner": {"setting": "A0", "templates_outside_the_order": ["Procurement.isProcurementFinished"]},
+            "learner": {
+                "setting": "A0",
+                "templates_outside_the_order": ["Procurement.isProcurementFinished"],
+                "commit": "c34e",
+                "interpreter": "3.11.9 macOS",
+                "uv_lock_sha256": "ab12",
+            },
             "repair_effort": {"distance": 4, "reference_size": 11, "effort_saved": 0.636},
             "arcs_from_outside_the_order": ["Procurement.hasValue <- Procurement.isProcurementFinished"]
             if item
@@ -275,6 +281,7 @@ def test_the_report_labels_every_number_and_keeps_smoke_and_mode_apart(tmp_path)
     assert "- item 1: arcs drawn from them (extra arcs in the repair distance): Procurement.hasValue <-" in text
     assert "- item 0: arcs drawn from them (extra arcs in the repair distance): none" in text
     assert "| t = s | mechanical | 4 | 2 / 0.250 (finite) |" in text
+    assert "Learner `c34e`; interpreter 3.11.9 macOS; `uv.lock` sha256 `ab12`." in text
     assert "computed later on the same stored worlds" in text and "at least as good by the score" in text
 
 
@@ -385,3 +392,15 @@ def test_a_failed_reference_call_is_noted_on_its_row(tmp_path):
     (row,) = lback_dq.evaluate(train, data, POP, [usefulness.DecisionQuery("Speed", "Fast")], engine, 7)
     assert any("reference's call failed" in n and "SSBN_FAILED" in n for n in row.notes)
     assert row.result.no_lift == "the engine cannot compute the reference"
+
+
+def test_the_environment_records_the_interpreter_and_the_lock_hash():
+    import sys
+
+    env = lback_run.environment(sys.executable)
+    assert env["interpreter"].split()[0] == sys.version.split()[0]
+    lock = Path(__file__).parents[1] / "uv.lock"
+    if lock.is_file():
+        import hashlib
+
+        assert env["uv_lock_sha256"] == hashlib.sha256(lock.read_bytes()).hexdigest()
