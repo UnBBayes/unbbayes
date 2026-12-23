@@ -189,7 +189,9 @@ class SignInTest {
 		Browser browser = new Browser();
 		String cookie = browser.start("mock", "/").headers().allValues("set-cookie").stream()
 				.filter(c -> c.startsWith(SessionConfig.COOKIE_NAME)).findFirst().orElseThrow();
-		for (String attribute : new String[] { "Secure", "HttpOnly", "SameSite=Lax", "Path=/" }) {
+		for (String attribute : new String[] { "Secure", "HttpOnly", "SameSite=Lax", "Path=/",
+				// it outlives the browser's window, for the session's 90 days at most
+				"Max-Age=" + 90 * 24 * 60 * 60 }) {
 			assertTrue(cookie.contains(attribute), cookie);
 		}
 		assertFalse(cookie.contains("Domain"), cookie);

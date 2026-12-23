@@ -175,6 +175,9 @@ record Caller(Kind kind, String principalId, String displayName, String clientKe
     sends one, else the moment of the callback.
   - Idle timeout is 14 days. The **absolute lifetime of 90 days** is checked by our filter against a
     `createdAt` session attribute, since Spring Session has no absolute limit.
+  - The cookie's `Max-Age` is the 90 days, so closing the browser doesn't sign anyone out. It is written
+    only when a session is made, so 14 days there would end a session in daily use; the server ends idle
+    sessions itself.
   - Last-access writes happen at most once a minute. Ended sessions are cleaned up once an hour, not
     Spring Session's once a minute, so that a database that sleeps when idle can sleep.
 - **The guest cookie** (login on only): `__Host-ubb_guest`, **set by the server** on the first

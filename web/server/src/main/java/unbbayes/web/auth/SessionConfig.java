@@ -48,6 +48,10 @@ public class SessionConfig {
 		serializer.setSameSite("Lax");
 		serializer.setCookiePath("/");
 		serializer.setDomainName(null);
+		// without an age the browser drops the cookie when it closes. The age is the absolute limit, not the 14 idle
+		// days: the cookie is written only when the session is new, so a shorter one would end a session in daily use.
+		// The server still ends an idle session after 14 days
+		serializer.setCookieMaxAge((int) SignedInSession.ABSOLUTE_LIFETIME.toSeconds());
 		return serializer;
 	}
 }
