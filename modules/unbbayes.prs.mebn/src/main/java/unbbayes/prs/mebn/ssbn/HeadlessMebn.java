@@ -43,6 +43,7 @@ import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.util.ApplicationPropertyHolder;
 import unbbayes.util.Debug;
+import unbbayes.util.ResourceController;
 
 /**
  * Headless query API for MEBN models in UBF files (PR-OWL 1) with the PowerLoom knowledge base (issue #358, step 1).
@@ -62,14 +63,15 @@ import unbbayes.util.Debug;
  * the same Laskey algorithm and parameters the GUI uses, so the marginals are the GUI's. The model is not
  * changed, so one {@link Model} answers any number of calls, one after the other, with identical numbers.
  * Entity names are used as given in the file. PowerLoom keeps its modules in one process-wide engine, so calls
- * are serialised on a lock: safe to repeat in one JVM, not to run in parallel.</p>
+ * wait for {@link EngineLock}: safe to repeat in one JVM, not to run in parallel.</p>
  *
  * <p>Only the MEBN module is needed: this class does not use Swing or AWT. PR-OWL 2 files are step 2 of #358.</p>
  */
 public final class HeadlessMebn {
 
-	/** PowerLoom is one engine per JVM, so two calls must not interleave. */
-	private static final Object LOCK = new Object();
+	/** Who has the engine during a call: PowerLoom is one engine per JVM, shared with the editors' windows (#2959). */
+	private static final String HOLDER = ResourceController.newInstance()
+			.getBundle(unbbayes.controller.mebn.resources.Resources.class.getName()).getString("engineHolderHeadless");
 
 	/** The junction tree propagates in 32-bit floats; the marginals are those floats. */
 	static final String PRECISION = "float32";
@@ -612,7 +614,7 @@ public final class HeadlessMebn {
 		try {
 			String modelHash = sha256(Files.readAllBytes(ubfFile.toPath()));
 			String kbHash = knowledgeBaseFile == null ? "none" : sha256(Files.readAllBytes(knowledgeBaseFile.toPath()));
-			synchronized (LOCK) {
+			try (EngineLock.Hold hold = EngineLock.getInstance().acquire(HOLDER)) {
 				return new Model((MultiEntityBayesianNetwork) UbfIO.getInstance().load(ubfFile), knowledgeBaseFile, modelHash, kbHash);
 			}
 		} catch (Exception e) {
@@ -781,7 +783,7 @@ public final class HeadlessMebn {
 			}
 			queries.add(service.createQuery(mebn, q.node, q.arguments));
 		}
-		synchronized (LOCK) {
+		try (EngineLock.Hold hold = EngineLock.getInstance().acquire(HOLDER)) {
 			// The call's entities and findings are put on the model for this call and taken off in the end (finally): the
 			// generator reads evidence from the findings kept on the model's resident nodes (as the GUI's findings are), and
 			// fillKnowledgeBase copies the model's instances to PowerLoom. The extra findings go into PowerLoom after the file's

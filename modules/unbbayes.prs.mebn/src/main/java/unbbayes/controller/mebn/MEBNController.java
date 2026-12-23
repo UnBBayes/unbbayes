@@ -88,8 +88,8 @@ import unbbayes.prs.mebn.exception.ReservedWordException;
 import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.EngineLock;
 import unbbayes.prs.mebn.ssbn.IBuilderStructure;
-import unbbayes.prs.mebn.ssbn.IMediatorAwareSSBNGenerator;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.Query;
@@ -98,8 +98,6 @@ import unbbayes.prs.mebn.ssbn.SSBNWarning;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
-import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
-import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.prs.mebn.ssbn.polymorphism.AliasNodeBuilderStructure;
 import unbbayes.util.ApplicationPropertyHolder;
 import unbbayes.util.Debug;
@@ -141,7 +139,8 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	/*                                                      */
 	/*-------------------------------------------------------------------------*/
 
-	private KnowledgeBase knowledgeBase;
+	/** The model's findings, knowledge base and algorithm: what this controller does without its window. */
+	private final ModelController modelController;
 	private MEBNFactory mebnFactory;
 
 	/*-------------------------------------------------------------------------*/
@@ -199,13 +198,6 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	/* Constants */
 	/*-------------------------------------------------------------------------*/
 
-	// Save or not files of powerloom
-	// TODO remove these hard coded debug files, because knowledge base may not be
-	// power loom!!!!
-	private boolean saveDebugFiles = false;
-	private static final String NAME_GENERATIVE_FILE = "generative.plm";
-	private static final String NAME_FINDING_FILE = "findings.plm";
-
 	/**
 	 * This is the default instance to be returned by {@link #getLPDFrameFactory()}
 	 */
@@ -242,8 +234,6 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	private String mebnIOExtensionPointID = "MEBNIO";
 	private String mebnModulePluginID = "unbbayes.prs.mebn";
 
-	private ISSBNGenerator ssbnGenerator;
-
 	/*-------------------------------------------------------------------------*/
 	/* Data transfer objects */
 	/*-------------------------------------------------------------------------*/
@@ -258,8 +248,6 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	private MEBNPluginNodeManager pluginNodeManager = MEBNPluginNodeManager.newInstance();
 
 	private boolean isToTurnToSSBNMode = true;
-
-	private boolean isToUseSimpleSoftEvidenceInKB = false;
 
 	private boolean isToIncludeSoftEvidences = false;
 
@@ -276,6 +264,12 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	public MEBNController(MultiEntityBayesianNetwork multiEntityBayesianNetwork, MEBNNetworkWindow screen) {
 
 		this.multiEntityBayesianNetwork = multiEntityBayesianNetwork;
+		this.modelController = new ModelController(multiEntityBayesianNetwork) {
+			@Override
+			protected MEBNQueryService newQueryService() {
+				return MEBNController.this.newQueryService(); // which a subclass may change
+			}
+		};
 
 		// initialize plugin-aware IO with some attribute customization
 		this.setBaseIO(this.setUpPluginIO());
@@ -2153,22 +2147,20 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	/* Knowledge Base */
 	/*-------------------------------------------------------------------------*/
 
+	/**
+	 * @return the part of this controller that needs no window: the model's findings, knowledge base and algorithm
+	 */
+	public ModelController getModelController() {
+		return modelController;
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
 	 * @see unbbayes.controller.mebn.IMEBNMediator#getKnowledgeBase()
 	 */
 	public KnowledgeBase getKnowledgeBase() {
-
-		if (knowledgeBase == null) {
-			// if no kb is set, use default.
-			// avoid using GUI specific methods at controller
-//	    	mebnEditionPane.getGraphPanel().setCursor(new Cursor(Cursor.WAIT_CURSOR)); 
-			knowledgeBase = PowerLoomKB.getNewInstanceKB();
-//	    	mebnEditionPane.getGraphPanel().setCursor(new Cursor(Cursor.DEFAULT_CURSOR)); 
-		}
-		return knowledgeBase;
-
+		return modelController.getKnowledgeBase();
 	}
 
 	/*
@@ -2177,27 +2169,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * @see unbbayes.controller.mebn.IMEBNMediator#clearFindingsIntoGUI()
 	 */
 	public void clearFindingsIntoGUI() {
-
-		MultiEntityBayesianNetwork multiEntityBayesianNetwork = getMultiEntityBayesianNetwork();
-
-		for (MFrag mfrag : multiEntityBayesianNetwork.getDomainMFragList()) {
-			for (IResidentNode residentNode : mfrag.getResidentNodeList()) {
-				residentNode.cleanRandomVariableFindingList();
-			}
-		}
-
-		// clear instances of all known entities
-		// we need to iterate on all instances, because mebn keeps track of names (so we
-		// also need to remove the name from mebn)
-		for (ObjectEntityInstance instance : new ArrayList<ObjectEntityInstance>(
-				multiEntityBayesianNetwork.getObjectEntityContainer().getListEntityInstances())) {
-			multiEntityBayesianNetwork.getObjectEntityContainer().removeEntityInstance(instance);
-			multiEntityBayesianNetwork.getNamesUsed().remove(instance.getName());
-			Debug.println(getClass(), "Removed entity instance: " + instance);
-		}
-
-		clearKnowledgeBase();
-
+		modelController.clearFindings();
 	}
 
 	/*
@@ -2206,7 +2178,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * @see unbbayes.controller.mebn.IMEBNMediator#clearKnowledgeBase()
 	 */
 	public void clearKnowledgeBase() {
-		getKnowledgeBase().clearKnowledgeBase();
+		modelController.clearKnowledgeBase();
 	}
 
 	/*
@@ -2216,7 +2188,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * unbbayes.controller.mebn.IMEBNMediator#saveGenerativeMTheory(java.io.File)
 	 */
 	public void saveGenerativeMTheory(File file) {
-		getKnowledgeBase().saveGenerativeMTheory(getMultiEntityBayesianNetwork(), file);
+		modelController.saveGenerativeMTheory(file);
 	}
 
 	/*
@@ -2225,18 +2197,16 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * @see unbbayes.controller.mebn.IMEBNMediator#saveFindingsFile(java.io.File)
 	 */
 	public void saveFindingsFile(File file) {
-		mebnEditionPane.setStatus(resource.getString("statusSavingKB"));
-		this.getScreen().setCursor(new Cursor(Cursor.WAIT_CURSOR));
+		// the engine first: when it is busy, the status and the cursor stay as they are
+		try (EngineLock.Hold hold = modelController.holdForKnowledgeBase()) {
+			mebnEditionPane.setStatus(resource.getString("statusSavingKB"));
+			this.getScreen().setCursor(new Cursor(Cursor.WAIT_CURSOR));
 
-		createKnowledgeBase();
-		getKnowledgeBase().saveFindings(getMultiEntityBayesianNetwork(), file);
+			modelController.saveFindings(file);
 
-		mebnEditionPane.setStatus(resource.getString("statusReady"));
-		this.getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
-	}
-
-	private void saveDefaultTemporaryFindingsFile() {
-		getKnowledgeBase().saveFindings(getMultiEntityBayesianNetwork(), new File(MEBNController.NAME_FINDING_FILE));
+			mebnEditionPane.setStatus(resource.getString("statusReady"));
+			this.getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+		}
 	}
 
 	/*
@@ -2245,60 +2215,16 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * @see unbbayes.controller.mebn.IMEBNMediator#loadFindingsFile(java.io.File)
 	 */
 	public void loadFindingsFile(File file) throws UBIOException, MEBNException {
-
-		// avoid GUI specific routines
-//		mebnEditionPane.setCursor(new Cursor(Cursor.WAIT_CURSOR));
-
-		mebnEditionPane.setStatus(resource.getString("statusLoadingKB"));
-
-		Exception lastException = null;
-
-		// init the powerloom knowledge base
-		createKnowledgeBase();
-
-		long initialTime = System.currentTimeMillis();
-
-		getKnowledgeBase().loadModule(file, true);
-
-		long finalTime = System.currentTimeMillis();
-
-		System.out.println("Load time = " + (finalTime - initialTime) + "ms (without time to load on GUI)");
-
-		// init gui
-		for (ResidentNode resident : this.multiEntityBayesianNetwork.getDomainResidentNodes()) {
-			try {
-				this.knowledgeBase.fillFindings(resident);
-			} catch (Exception e) {
-				e.printStackTrace();
-				lastException = e;
-				continue;
-			}
+		boolean allRead;
+		// the engine first: when it is busy, the status stays as it is
+		try (EngineLock.Hold hold = modelController.holdForKnowledgeBase()) {
+			mebnEditionPane.setStatus(resource.getString("statusLoadingKB"));
+			allRead = modelController.loadFindings(file);
+			mebnEditionPane.setStatus(resource.getString("statusReady"));
 		}
-
-		finalTime = System.currentTimeMillis();
-
-		System.out.println("Load time = " + (finalTime - initialTime) + "ms (with time to load on GUI)");
-
-		mebnEditionPane.setStatus(resource.getString("statusReady"));
-
-		// avoid GUI specific routines
-//		mebnEditionPane.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
-
-		if (lastException != null) {
-			// commenting below... PowerLoom was throwing stack trace as message...
-			// throw new MEBNException(lastException);
+		if (!allRead) {
+			// PowerLoom gives a stack trace as its message, so the user gets a plain one
 			throw new MEBNException(resourcePN.getString("loadHasError"));
-		}
-	}
-
-	private void createKnowledgeBase() {
-		// clears the KB (removing findings entered previously), then loads the generative MTheory
-		// and the findings (#346: the GUI-free part is in MEBNQueryService)
-		newQueryService().fillKnowledgeBase(multiEntityBayesianNetwork, getKnowledgeBase());
-
-		if (saveDebugFiles) {
-			this.saveGenerativeMTheory(new File(MEBNController.NAME_GENERATIVE_FILE));
-			this.saveDefaultTemporaryFindingsFile();
 		}
 	}
 
@@ -2438,19 +2364,13 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 		this.getScreen().setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		try {
 
-			// use the public method instead
-			this.resetKnowledgeBase();
+			// the lock is released when the engine ends, before the answer is shown
+			try (EngineLock.Hold hold = modelController.holdForQuery()) {
+				// use the public method instead
+				this.resetKnowledgeBase();
 
-			if (this.getSSBNGenerator() instanceof IMediatorAwareSSBNGenerator) {
-				((IMediatorAwareSSBNGenerator) this.getSSBNGenerator()).setMediator(this);
-			}
-
-			logUsedMemory();
-			try {
-				// GUI-free part (#346): polymorphism switch and SSBN generation
-				ssbn = newQueryService().generateSSBN(listQueries, getKnowledgeBase(), this.getSSBNGenerator());
-			} catch (Exception e) {
-				throw new MEBNException(e);
+				logUsedMemory();
+				ssbn = modelController.generateSSBN(listQueries, this);
 			}
 			logUsedMemory();
 
@@ -2548,12 +2468,19 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 
 		ProbabilisticNetwork probabilisticNetwork = null;
 
-		mebnEditionPane.setStatus(resource.getString("statusGeneratingSSBN"));
-		this.getScreen().setCursor(new Cursor(Cursor.WAIT_CURSOR));
-
-		createKnowledgeBase();
-
+		// the engine first: when it is busy, the status and the cursor stay as they are
+		EngineLock.Hold hold = modelController.holdForQuery();
 		try {
+			mebnEditionPane.setStatus(resource.getString("statusGeneratingSSBN"));
+			this.getScreen().setCursor(new Cursor(Cursor.WAIT_CURSOR));
+			modelController.resetKnowledgeBase();
+		} catch (RuntimeException | Error e) {
+			hold.close();
+			throw e;
+		}
+
+		// closed before a catch below runs, so no dialog keeps the engine
+		try (EngineLock.Hold closing = hold) {
 			ssbn = this.getSSBNGenerator().generateSSBN(listQueries, getKnowledgeBase());
 		} catch (ImplementationRestrictionException e) {
 			throw e;
@@ -2619,16 +2546,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * @see unbbayes.controller.mebn.IMEBNMediator#getSSBNGenerator()
 	 */
 	public ISSBNGenerator getSSBNGenerator() {
-		if (ssbnGenerator == null) {
-			// return a non-null default generator using default settings
-			LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
-			parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
-			parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
-			parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true");
-			parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
-			ssbnGenerator = new LaskeySSBNGenerator(parameters);
-		}
-		return ssbnGenerator;
+		return modelController.getSSBNGenerator();
 	}
 
 	/*
@@ -2639,7 +2557,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * ssbn.ISSBNGenerator)
 	 */
 	public void setSSBNGenerator(ISSBNGenerator ssbnGenerator) {
-		this.ssbnGenerator = ssbnGenerator;
+		modelController.setSSBNGenerator(ssbnGenerator);
 	}
 
 // TODO - SHOU and ROMMEL - Find a better way to show MSBN instead of BN - plugin of plugin?
@@ -2756,8 +2674,6 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 			.getBundle(unbbayes.controller.mebn.resources.Resources.class.getName());
 
 	private ICPTFrameFactory lpdFrameFactory = DEFAULT_CPT_FRAME_FACTORY;
-
-	private boolean isPolymorphismEnabled = false;
 
 	/*
 	 * (non-Javadoc)
@@ -2952,6 +2868,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 */
 	public void setMultiEntityBayesianNetwork(MultiEntityBayesianNetwork multiEntityBayesianNetwork) {
 		this.multiEntityBayesianNetwork = multiEntityBayesianNetwork;
+		modelController.setModel(multiEntityBayesianNetwork);
 	}
 
 	/*
@@ -3211,8 +3128,11 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * KnowledgeBase)
 	 */
 	public void setKnowledgeBase(KnowledgeBase kb) {
-		this.knowledgeBase = kb;
-		this.resetKnowledgeBase();
+		// the engine first: when it is busy, the knowledge base stays the one it was
+		try (EngineLock.Hold hold = modelController.holdForKnowledgeBase()) {
+			modelController.setKnowledgeBase(kb);
+			this.resetKnowledgeBase();
+		}
 	}
 
 	public void setKnowledgeBaseTypeName(String type) {
@@ -3225,7 +3145,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * @see unbbayes.controller.mebn.IMEBNMediator#resetKnowledgeBase()
 	 */
 	public void resetKnowledgeBase() {
-		this.createKnowledgeBase();
+		modelController.resetKnowledgeBase();
 	}
 
 	/**
@@ -3320,14 +3240,14 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * @return the isToUseSimpleSoftEvidenceInKB
 	 */
 	public boolean isToUseSimpleSoftEvidenceInKB() {
-		return isToUseSimpleSoftEvidenceInKB;
+		return modelController.isUseSimpleSoftEvidenceInKB();
 	}
 
 	/**
 	 * @param isToUseSimpleSoftEvidenceInKB the isToUseSimpleSoftEvidenceInKB to set
 	 */
 	public void setToUseSimpleSoftEvidenceInKB(boolean isToUseSimpleSoftEvidenceInKB) {
-		this.isToUseSimpleSoftEvidenceInKB = isToUseSimpleSoftEvidenceInKB;
+		modelController.setUseSimpleSoftEvidenceInKB(isToUseSimpleSoftEvidenceInKB);
 	}
 
 	/**
@@ -3413,14 +3333,14 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 * @return the isPolymorphismEnabled
 	 */
 	public boolean isPolymorphismEnabled() {
-		return isPolymorphismEnabled;
+		return modelController.isPolymorphismEnabled();
 	}
 
 	/**
 	 * @param isPolymorphismEnabled the isPolymorphismEnabled to set
 	 */
 	public void setPolymorphismEnabled(boolean isPolymorphismEnabled) {
-		this.isPolymorphismEnabled = isPolymorphismEnabled;
+		modelController.setPolymorphismEnabled(isPolymorphismEnabled);
 		
 		// if polymorphism was activated, 
 		// auto populate aliases of nodes with same labels

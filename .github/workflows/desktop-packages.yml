@@ -4,6 +4,10 @@
 # Linux x64. What goes inside (the core's dist zip and the supported plug-ins) does not depend on the platform, so it
 # is built once, on Linux, and handed to the four runners.
 #
+# The plug-ins (#2964): a tag takes the published ZIPs of tools/release/announce/published.tsv, never ones built here.
+# A pull request that changes that list takes them too, and a run by hand does unless told otherwise: a tag cannot be
+# moved, so try them on the release branch first. Every other run builds the plug-ins from the checkout, to test today's code.
+#
 # Output: the artifact `desktop-packages`, with unbbayes-<version>-<platform>.zip for the four platforms and
 # SHA256SUMS.txt. On a v4.* tag the desktop release workflow (#1118) attaches those files to the release: it calls
 # this workflow (workflow_call) and downloads the artifact `desktop-packages` from the same run; #1118 then drops
@@ -24,6 +28,7 @@ on:
       - 'tools/release/mcp/fetch-jdk.sh'
       - 'tools/release/mcp/jdks.txt'
       - 'tools/release/announce/plugins.tsv'
+      - 'tools/release/announce/published.tsv'
       - 'tools/ci/unzip-any.sh'
       - '.github/workflows/desktop-packages.yml'
   pull_request:
@@ -33,9 +38,15 @@ on:
       - 'tools/release/mcp/fetch-jdk.sh'
       - 'tools/release/mcp/jdks.txt'
       - 'tools/release/announce/plugins.tsv'
+      - 'tools/release/announce/published.tsv'
       - 'tools/ci/unzip-any.sh'
       - '.github/workflows/desktop-packages.yml'
   workflow_dispatch:
+    inputs:
+      published_plugins:
+        description: Take the published plug-ins, as a release does (off, build them from this branch)
+        type: boolean
+        default: true
   # the desktop release workflow (#1118) runs this on a v4.* tag and takes the artifact desktop-packages
   workflow_call:
 
@@ -50,7 +61,7 @@ concurrency:
 
 jobs:
   # The content of every app: the core's dist zip (the classic download, so the two never differ in files) and
-  # the supported plug-ins of tools/release/announce/plugins.tsv, built by build-plugins.sh.
+  # the supported plug-ins of tools/release/announce/plugins.tsv, built or downloaded by build-plugins.sh.
   inputs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -60,6 +71,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # the merge commit and main under it: which files a pull request changes
+          fetch-depth: 2
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -70,11 +83,25 @@ jobs:
       - name: Build the core and its dist zip
         run: mvn -B -q -DskipTests install assembly:single
 
+      - name: Published plug-ins, or built from this checkout
+        id: plugins
+        env:
+          BY_HAND: ${{ github.event_name == 'workflow_dispatch' && inputs.published_plugins }}
+        run: |
+          set -euo pipefail
+          from=
+          case "$GITHUB_REF" in refs/tags/*) from=--published ;; esac
+          if [ "$BY_HAND" = true ]; then from=--published; fi
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] &&
+              ! git diff --quiet HEAD^1 HEAD -- tools/release/announce/published.tsv; then from=--published; fi
+          echo "from=$from" >> "$GITHUB_OUTPUT"
+          echo "build-plugins.sh ${from:-(from this checkout)}"
+
       # MVN: plain mvn (the script adds -B); the Mac build lock of its note (core/mvnlock.sh) is not needed on a runner
-      - name: Build the supported plug-ins
+      - name: The supported plug-ins
         env:
           MVN: mvn
-        run: tools/release/desktop/build-plugins.sh
+        run: tools/release/desktop/build-plugins.sh ${{ steps.plugins.outputs.from }}
 
       - name: Version
         id: version
@@ -84,6 +111,9 @@ jobs:
           test -f "target/unbbayes-$version-dist.zip" || { echo "no target/unbbayes-$version-dist.zip" >&2; ls target >&2; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
           ls target/desktop-plugins
+
+      - name: Tests of the plug-ins script
+        run: python3 tools/release/desktop/test_plugins.py
 
       - name: Tests of the packaging script
         run: python3 tools/release/desktop/test_package.py
@@ -99,6 +129,7 @@ jobs:
         run: |
           mvn -B -q dependency:copy-dependencies -DincludeArtifactIds=junit,hamcrest-core -DoutputDirectory=target/smoke-junit
           test -f target/test-classes/unbbayes/tools/PluginLoadCheck.class
+          test -f target/test-classes/unbbayes/tools/UbfRoundTripCheck.class
           test -f target/test-classes/unbbayes/docs/FirstNetworkPageTest.class
           ls target/smoke-junit
 
@@ -199,6 +230,14 @@ jobs:
         env:
           UNBBAYES_VERSION: ${{ needs.inputs.outputs.version }}
         run: python3 tools/release/desktop/icons.py check "unzipped/unbbayes-$UNBBAYES_VERSION-${{ matrix.platform }}"
+
+      # #2974: a ZIP can hold several plug-ins, and the app needs all of them
+      - name: The app has every plug-in, and no other
+        env:
+          UNBBAYES_VERSION: ${{ needs.inputs.outputs.version }}
+        run: |
+          python3 tools/release/desktop/plugins.py check "unzipped/unbbayes-$UNBBAYES_VERSION-${{ matrix.platform }}" \
+            "target/unbbayes-$UNBBAYES_VERSION-dist.zip" target/desktop-plugins
 
       # #2546: a broken launcher .cfg, here a wrong main class in a copy of the real app, must fail the launcher check
       - name: A broken launcher .cfg fails the check
