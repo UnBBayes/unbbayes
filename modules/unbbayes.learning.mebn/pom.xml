@@ -46,7 +46,7 @@
 		<!-- The core the module is built and tested on (#2130, Uber TL: tests on the reactor core, the bridge on the release): the 4.49.0-SNAPSHOT
 		     that "mvn install" of the repository root puts in the local repository, so a core fix (#2124, the normalisation tolerance for
 		     #2091) is under test as soon as it is on main. Install the root core from main first, never from a branch (a branch's core in the local repository changes every run on this machine), and read the "engine:" line H9Test prints. Move it with the core's version. The "release" profile below sets it to the release. -->
-		<unbbayes.core.version>4.51.0-SNAPSHOT</unbbayes.core.version>
+		<unbbayes.core.version>4.52.0-SNAPSHOT</unbbayes.core.version>
 		<!-- The released core the bridge jar of a release is built on (#2100; the same property and rule as the MEBN plug-in's, versioning.md section 8):
 		     python/mebn-learning/bridge/build_bridge.py takes it as its core-release option (the workflows pass it explicitly) and Maven is not involved. -->
 		<unbbayes.core.release>4.49.0</unbbayes.core.release>

@@ -8,6 +8,8 @@
 	</properties>
 	<body>
 	
+		<release version="4.52.0" date="unreleased" description="Changes after 4.51.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+		</release>
 		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="2906">
 				UnBBayes Assistant: the setup screen shows two of Google's rules when Google Gemini is chosen, before a key is saved: people in the European Economic Area, Switzerland or the United Kingdom need a paid key, and on the free tier Google may use what is sent, and people may read it. Gemini is no longer selected by itself when Ollama isn't running, and its name no longer says "free key". (2906)

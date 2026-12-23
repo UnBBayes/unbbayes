@@ -1,3 +1,17 @@
+UNBBAYES VERSION 4.52.0
+-----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
+
+FEATURE LIST
+Number	Request ID	Summary
+
+BUG LIST
+Number	Request ID	Summary
+
+API CHANGES (source and binary)
+Number	Request ID	Summary
+
+
 UNBBAYES VERSION 4.51.0
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
