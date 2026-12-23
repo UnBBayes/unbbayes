@@ -192,6 +192,9 @@ class NetworkServiceReplayPropertyTest {
 				String live = state(writer, id);
 				assertEquals(ops, writer.version(id), label);
 				writer.shutdown();
+				// without its snapshot, the restart below would quietly be a second full replay (#2953)
+				long due = ops / every * every;
+				assertEquals(due, snapshots.latest(id).map(Snapshot::version).orElse(0L), label + ": latest snapshot");
 
 				NetworkService fromSnapshot = service(log, snapshots, every);
 				NetworkService fullReplay = service(log, new InMemorySnapshotStore(), 0);
