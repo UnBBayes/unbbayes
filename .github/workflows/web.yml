@@ -282,24 +282,30 @@ jobs:
     if: needs.changes.outputs.web == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    services:
-      postgres:
-        # The official image from its mirror on Amazon ECR Public, not Docker Hub, pinned by digest (#2257):
-        # a Docker Hub outage must not turn required checks red. Update the digest in the PR that bumps the tag.
-        image: public.ecr.aws/docker/library/postgres:17-alpine@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
-        env:
-          POSTGRES_DB: unbbayes
-          POSTGRES_USER: unbbayes
-          POSTGRES_PASSWORD: ci-only-password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U unbbayes -d unbbayes" --health-interval 2s
-          --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      # PostgreSQL as a step, not a `services:` container (#1508): a service is pulled from its one registry before
+      # any step runs, with no fallback, and ECR Public's anonymous limit ("Data limit exceeded") failed this required
+      # check on 4 of the last 8 failed runs (2026-12-22 and 23). pull-image.sh tries ECR Public, then Google's mirror,
+      # then Docker Hub, which all serve the same digest (as the Build does for MySQL, #2501). The official image,
+      # pinned by digest (#2257). Update the digest in the PR that bumps the tag.
+      - name: Start PostgreSQL
+        run: |
+          image=$(tools/ci/pull-image.sh public.ecr.aws/docker/library/postgres:17-alpine@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428)
+          docker run -d --name postgres -p 5432:5432 \
+            -e POSTGRES_DB=unbbayes -e POSTGRES_USER=unbbayes -e POSTGRES_PASSWORD=ci-only-password \
+            --health-cmd "pg_isready -U unbbayes -d unbbayes" --health-interval 2s --health-timeout 5s --health-retries 30 \
+            "$image"
+          for i in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' postgres)" = healthy ] && exit 0
+            sleep 1
+          done
+          docker logs postgres | tail -20
+          echo "PostgreSQL did not become healthy" >&2
+          exit 1
 
       # Seed the image build with the Maven repository that the e2e job saves on main (the same core, MCP
       # module and web/server dependencies), so the build does not download them from Central again (#1606).
@@ -325,12 +331,21 @@ jobs:
         run: |
           mkdir -p web/m2-seed
           if [ -d "$HOME/.m2/repository" ]; then cp -a "$HOME/.m2/repository/." web/m2-seed/; fi
+          # the mirror settings the other CI jobs use (maven-setup, central-mirror), for the Maven inside the image build
+          mkdir -p web/m2-seed/.ci
+          cp tools/ci/settings.xml web/m2-seed/.ci/settings.xml
+          cp -a tools/ci/repo-filters web/m2-seed/.ci/repo-filters
           echo "seed: $(find web/m2-seed -type f | wc -l) files, $(du -sh web/m2-seed | cut -f1)"
 
       - name: Build the image
         run: |
           set -o pipefail
-          docker build --progress=plain --build-arg COMMIT="$(git rev-parse --short HEAD)" -f web/Dockerfile -t unbbayes-web:ci . 2>&1 | tee image-build.log
+          # MAVEN_ARGS: whatever the cache lacks (a new plug-in version after a pom change) comes from Google's mirror of
+          # Central, not from Central itself, which answered 429 and failed this check on 2 of 8 recent failed runs (#1508).
+          # The seed is copied to /m2 in the image, so the settings are at /m2/.ci. This image is never published.
+          docker build --progress=plain --build-arg COMMIT="$(git rev-parse --short HEAD)" \
+            --build-arg MAVEN_ARGS="-s /m2/.ci/settings.xml -Daether.remoteRepositoryFilter.groupId=true -Daether.remoteRepositoryFilter.groupId.basedir=/m2/.ci/repo-filters" \
+            -f web/Dockerfile -t unbbayes-web:ci . 2>&1 | tee image-build.log
 
       # The build runs Maven with -q, which hides download lines, so the proof is a file count: the seeded
       # repository, and how many files the build added to it (about 40 are the installed core and MCP module).
