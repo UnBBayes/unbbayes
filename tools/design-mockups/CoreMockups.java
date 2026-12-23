@@ -14,7 +14,8 @@ import unbbayes.gui.Theme;
 /**
  * Pictures of Core 5.0's windows for docs/design/core-5.md (#1768). Never shipped. Real Swing components on
  * {@link DesignKit}, painted off screen. The networks are the ones in examples/bn; the probabilities are what UnBBayes
- * 4.50.0 gives for asia.net, with no evidence and with X, D and A observed as yes.
+ * 4.50.0 gives for asia.net, with no evidence and with X, D and A observed as yes, and for oil-wildcatter.net with no
+ * evidence. The 80% and 20% of the uncertain evidence are made up.
  * Arguments: output folder, folder of the example networks, optional filter.
  */
 public final class CoreMockups {
@@ -36,6 +37,10 @@ public final class CoreMockups {
 			s.put("02-model", () -> app(1, document(0, null, nodesSide("D"), modelCanvas("D", null), nodeInspector()), t("8 nodes · 8 arcs", "8 nós · 8 arcos"), "100%"));
 			s.put("03-table", () -> app(1, document(0, null, nodesSide("D"), modelCanvas("D", tablePanel()), nodeInspector()), t("8 nodes · 8 arcs", "8 nós · 8 arcos"), "100%"));
 			s.put("04-beliefs", () -> app(1, document(1, null, beliefSide("L"), new Beliefs("L"), evidenceInspector()), t("Junction tree · updated in 0.02 s", "Árvore de junção · atualizado em 0,02 s"), "100%"));
+			s.put("05-decisions", () -> app(2, document(1, null, oilSide(), new Oil(), decisionInspector()), t("Junction tree · updated in 0.01 s", "Árvore de junção · atualizado em 0,01 s"), "100%"));
+			s.put("06-states", () -> app(1, document(0, null, nodesSide("X"), modelCanvas("X", null), statesInspector()), t("8 nodes · 8 arcs", "8 nós · 8 arcos"), "100%"));
+			s.put("07-uncertain", () -> app(1, document(1, null, beliefSide("L"), new Beliefs("L"), uncertainInspector()), t("Junction tree · updated in 0.02 s", "Árvore de junção · atualizado em 0,02 s"), "100%"));
+			s.put("08-options", CoreMockups::options);
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
 					DesignKit.paint(v.get(), W, H, new File(a[0], k + ".png"));
@@ -440,13 +445,13 @@ public final class CoreMockups {
 	}
 
 	static JComponent inspector(String title, JComponent... parts) {
-		List<JComponent> c = new ArrayList<>(List.of(DesignKit.row(8, glyphLabel(), DesignKit.section(title), DesignKit.push(), DesignKit.text("×", Font.PLAIN, 18f, DesignKit.p.mutedText())), DesignKit.gap(14)));
-		c.addAll(List.of(parts));
-		return DesignKit.pad(top(DesignKit.column(c.toArray(new JComponent[0]))), 12, 14, 12, 14);
+		return inspector(CH, title, parts);
 	}
 
-	static JLabel glyphLabel() {
-		return new JLabel(DesignKit.glyph(CH));
+	static JComponent inspector(DesignKit.Kind kind, String title, JComponent... parts) {
+		List<JComponent> c = new ArrayList<>(List.of(DesignKit.row(8, new JLabel(DesignKit.glyph(kind)), DesignKit.section(title), DesignKit.push(), DesignKit.text("×", Font.PLAIN, 18f, DesignKit.p.mutedText())), DesignKit.gap(14)));
+		c.addAll(List.of(parts));
+		return DesignKit.pad(top(DesignKit.column(c.toArray(new JComponent[0]))), 12, 14, 12, 14);
 	}
 
 	static JComponent head(String title, String link) {
@@ -648,5 +653,269 @@ public final class CoreMockups {
 			g.setColor(DesignKit.p.mutedText());
 			g.drawString(t("before any evidence", "antes das evidências"), 9f, 81f);
 		}
+	}
+
+	// ---- decisions ----
+
+	static final DesignKit.Kind DE = DesignKit.Kind.DECISION, UT = DesignKit.Kind.UTILITY;
+
+	/** oil-wildcatter.net compiled with no evidence: probabilities, and expected values for the decisions. */
+	record O(String id, String en, String pt, DesignKit.Kind kind, double x, double y, Object[][] rows) {
+		String label() {
+			return t(en, pt);
+		}
+	}
+
+	static List<O> oil() {
+		return List.of(new O("Oil", "Amount of oil", "Quantidade de petróleo", CH, .17, 0, new Object[][] { { t("dry", "seco"), .5 }, { t("wet", "molhado"), .3 }, { t("soaking", "encharcado"), .2 } }),
+				new O("Test", "Seismic test?", "Teste sísmico?", DE, .52, 0, new Object[][] { { yes(), 22.5 }, { no(), 20. } }), new O("Cost", "Cost of the test", "Custo do teste", UT, .855, 0, null),
+				new O("Seismic", "Seismic structure", "Estrutura sísmica", CH, .36, 1, new Object[][] { { t("closed", "fechada"), .2867 }, { t("open", "aberta"), .3417 }, { t("diffuse", "difusa"), .3717 } }),
+				new O("Drill", "Drill?", "Perfurar?", DE, .78, 1, new Object[][] { { yes(), 20. }, { no(), 0. } }), new O("Payoff", "Payoff of drilling", "Ganho com a perfuração", UT, .36, 2, null));
+	}
+
+	static final String[][] OIL_ARCS = { { "Oil", "Seismic" }, { "Oil", "Payoff" }, { "Test", "Seismic" }, { "Test", "Cost" }, { "Test", "Drill" }, { "Seismic", "Drill" }, { "Drill", "Payoff" } };
+
+	static String value(double v) {
+		return String.format(DesignKit.pt ? new Locale("pt", "BR") : Locale.US, "%.1f", v);
+	}
+
+	static class Oil extends Net {
+		@Override
+		Rectangle2D box(N n) {
+			throw new UnsupportedOperationException();
+		}
+
+		Rectangle2D at(O o) {
+			double w = o.kind == UT ? 176 : DesignKit.pt ? 212 : 196, h = o.kind == UT ? 74 : 38 + o.rows.length * 20, step = (getHeight() - 250) / 2d;
+			return new Rectangle2D.Double(getWidth() * o.x - w / 2, 50 + o.y * step + (o.kind == UT ? 4 : 0), w, h);
+		}
+
+		@Override
+		protected void paintComponent(Graphics g0) {
+			Graphics2D g = DesignKit.aa(g0);
+			DesignKit.grid(g, getWidth(), getHeight());
+			Map<String, Rectangle2D> z = new HashMap<>();
+			for (O o : oil()) {
+				z.put(o.id, at(o));
+			}
+			for (String[] a : OIL_ARCS) {
+				Rectangle2D f = z.get(a[0]), h = z.get(a[1]);
+				double[] p = DesignKit.leave(f, h.getCenterX(), h.getCenterY()), e = DesignKit.leave(h, f.getCenterX(), f.getCenterY());
+				if (a[1].equals("Payoff")) { // meet the diamond, not its box
+					double dx = f.getCenterX() - h.getCenterX(), dy = f.getCenterY() - h.getCenterY(), k = 1 / (Math.abs(dx) / (h.getWidth() / 2) + Math.abs(dy) / (h.getHeight() / 2));
+					e = new double[] { h.getCenterX() + dx * k, h.getCenterY() + dy * k };
+				}
+				DesignKit.arrow(g, p[0], p[1], e[0], e[1], DesignKit.p.arc(), new BasicStroke(1.4f));
+			}
+			for (O o : oil()) {
+				Rectangle2D r = z.get(o.id);
+				if (o.kind == UT) {
+					Shape s = DesignKit.shape(UT, r.getX(), r.getY(), r.getWidth(), r.getHeight());
+					g.setColor(UT.fill());
+					g.fill(s);
+					g.setColor(UT.line());
+					g.setStroke(new BasicStroke(1.4f));
+					g.draw(s);
+					centre(g, o.label(), DesignKit.font(Font.BOLD, 12f), DesignKit.p.text(), r.getCenterX(), r.getCenterY() + 4);
+				} else {
+					card(g, o, r, o.id.equals("Test"));
+				}
+			}
+		}
+
+		static void card(Graphics2D g, O o, Rectangle2D r, boolean on) {
+			boolean de = o.kind == DE;
+			double x = r.getX(), y = r.getY(), w = r.getWidth(), arc = de ? 4 : 16;
+			RoundRectangle2D s = new RoundRectangle2D.Double(x, y, w, r.getHeight(), arc, arc);
+			if (on) {
+				g.setColor(DesignKit.alpha(DesignKit.p.accent(), 60));
+				g.setStroke(new BasicStroke(7f));
+				g.draw(s);
+			}
+			g.setColor(DesignKit.panel());
+			g.fill(s);
+			g.setColor(on ? DesignKit.p.accent() : de ? DE.line() : DesignKit.outline());
+			g.setStroke(new BasicStroke(on ? 2.2f : de ? 1.4f : 1.2f));
+			g.draw(s);
+			g.setColor(DesignKit.p.text());
+			g.setFont(DesignKit.font(Font.BOLD, 12.5f));
+			g.drawString(o.label(), (float) x + 12, (float) y + 20);
+			if (de) {
+				g.setFont(DesignKit.font(Font.PLAIN, 11f));
+				g.setColor(DesignKit.p.mutedText());
+				String q = t("expected value", "valor esperado");
+				g.drawString(q, (float) (x + w - 12 - g.getFontMetrics().getStringBounds(q, g).getWidth()), (float) y + 20);
+			}
+			g.setColor(DesignKit.p.divider());
+			g.fill(new Rectangle2D.Double(x + 1, y + 31, w - 2, 1));
+			double top = -1e9, bw = 66;
+			for (Object[] q : o.rows) {
+				top = Math.max(top, (Double) q[1]);
+			}
+			for (int i = 0; i < o.rows.length; i++) {
+				double by = y + 33 + i * 20, v = (Double) o.rows[i][1];
+				boolean most = v == top;
+				g.setFont(DesignKit.font(de && most ? Font.BOLD : Font.PLAIN, 12f));
+				g.setColor(DesignKit.p.text());
+				g.drawString((String) o.rows[i][0], (float) x + 12, (float) by + 14);
+				String q = de ? value(v) : DesignKit.percent(v);
+				double right = de ? x + w - 12 : x + w - bw - 22;
+				g.drawString(q, (float) (right - g.getFontMetrics().getStringBounds(q, g).getWidth()), (float) by + 14);
+				if (de) {
+					if (most) {
+						g.setFont(DesignKit.font(Font.BOLD, 11f));
+						g.setColor(DesignKit.p.accent());
+						g.drawString(t("best choice", "melhor escolha"), (float) x + 48, (float) by + 14);
+					}
+					continue;
+				}
+				g.setColor(DesignKit.p.divider());
+				g.fill(new RoundRectangle2D.Double(x + w - bw - 12, by + 7, bw, 6, 6, 6));
+				g.setColor(DesignKit.bar(most));
+				g.fill(new RoundRectangle2D.Double(x + w - bw - 12, by + 7, bw * v, 6, 6, 6));
+			}
+		}
+	}
+
+	static JComponent oilSide() {
+		List<JComponent> c = new ArrayList<>(List.of(DesignKit.row(0, DesignKit.section(t("Evidence", "Evidências")), DesignKit.push(), DesignKit.caption("0")), DesignKit.gap(6),
+				DesignKit.wrapped(t("Click a state on the canvas to say what you observed or decided.", "Clique em um estado na rede para dizer o que observou ou decidiu."), 165, 12f, DesignKit.p.mutedText()), DesignKit.gap(18), DesignKit.section(t("Decisions", "Decisões")), DesignKit.gap(6)));
+		for (O o : oil()) {
+			if (o.kind == DE) {
+				c.add(DesignKit.item(0, DesignKit.glyph(DE), o.label(), yes() + "  " + value((Double) o.rows[0][1]), o.id.equals("Test")));
+			}
+		}
+		c.addAll(List.of(DesignKit.gap(18), DesignKit.section(t("Nodes", "Nós")), DesignKit.gap(8), DesignKit.search(t("Filter nodes", "Filtrar nós")), DesignKit.gap(8), DesignKit.item(0, DesignKit.glyph(CH), t("Amount of oil", "Quant. de petróleo"), t("dry", "seco") + "  " + DesignKit.percent(.5), false),
+				DesignKit.item(0, DesignKit.glyph(CH), t("Seismic struct…", "Estrut. sísm…"), t("diffuse", "difusa") + "  " + DesignKit.percent(.3717), false), DesignKit.item(0, DesignKit.glyph(UT), t("Cost of the test", "Custo do teste"), null, false),
+				DesignKit.item(0, DesignKit.glyph(UT), t("Payoff of drilling", "Ganho com a perfuração"), null, false)));
+		return top(DesignKit.column(c.toArray(new JComponent[0])));
+	}
+
+	static JComponent decisionInspector() {
+		return inspector(DE, t("Seismic test?", "Teste sísmico?"), DesignKit.strong(t("Best choice: yes", "Melhor escolha: sim")), DesignKit.gap(4),
+				DesignKit.wrapped(t("Expected value <b>22.5</b> with the test and <b>20.0</b> without it. Testing first is worth 2.5 more.", "Valor esperado de <b>22,5</b> com o teste e <b>20,0</b> sem ele. Testar antes vale 2,5 a mais."), 186, 12.5f, DesignKit.p.text()), DesignKit.gap(22),
+				DesignKit.strong(t("What did you decide?", "O que você decidiu?")), DesignKit.gap(6), radio(t("Nothing yet", "Nada ainda"), true), radio(yes(), false), radio(no(), false), DesignKit.gap(18), head(t("Known when deciding", "Conhecido ao decidir"), t("Edit in Model", "Editar no Modelo")), DesignKit.gap(6),
+				DesignKit.caption(t("Nothing: this decision comes first.", "Nada: esta decisão vem primeiro.")), DesignKit.gap(18), DesignKit.strong(t("Leads to", "Leva a")), DesignKit.gap(4), DesignKit.item(-8, DesignKit.glyph(CH), t("Seismic structure", "Estrutura sísmica"), null, false),
+				DesignKit.item(-8, DesignKit.glyph(DE), t("Drill?", "Perfurar?"), null, false), DesignKit.item(-8, DesignKit.glyph(UT), t("Cost of the test", "Custo do teste"), null, false));
+	}
+
+	// ---- states and appearance ----
+
+	static Icon grip() {
+		return DesignKit.icon(8, 14, g -> {
+			g.setColor(DesignKit.p.mutedText());
+			for (int i = 0; i < 6; i++) {
+				g.fill(new Ellipse2D.Double(1 + (i % 2) * 4, 2 + (i / 2) * 4, 2, 2));
+			}
+		});
+	}
+
+	static JComponent stateRow(String s) {
+		JPanel x = DesignKit.panel(new BorderLayout(8, 0));
+		x.add(new JLabel(grip()), BorderLayout.WEST);
+		x.add(DesignKit.field(s, ""));
+		x.add(DesignKit.text("×", Font.PLAIN, 16f, DesignKit.p.mutedText()), BorderLayout.EAST);
+		return DesignKit.wide(x);
+	}
+
+	static JComponent swatches() {
+		Color[] c = { CH.fill(), new Color(0xDCEBFF), new Color(0xDDF5E3), new Color(0xFDE2E1), new Color(0xEDE4FF), new Color(0xE5E9EF) };
+		return new JLabel(DesignKit.icon(200, 30, g -> {
+			for (int i = 0; i < c.length; i++) {
+				Shape s = new RoundRectangle2D.Double(3 + i * 33, 3, 24, 24, 8, 8);
+				g.setColor(c[i]);
+				g.fill(s);
+				g.setColor(i == 0 ? DesignKit.p.accent() : DesignKit.outline());
+				g.setStroke(new BasicStroke(i == 0 ? 2.4f : 1f));
+				g.draw(s);
+			}
+		}));
+	}
+
+	static JComponent statesInspector() {
+		JCheckBox fit = new JCheckBox(t("Size follows the name", "Tamanho segue o nome"), true);
+		fit.setOpaque(false);
+		fit.setFont(DesignKit.font(Font.PLAIN, 13f));
+		return inspector(t("Chance node", "Nó de probabilidade"), DesignKit.caption(t("Name", "Nome")), DesignKit.gap(3), DesignKit.field(node("X").label(), ""), DesignKit.gap(18), head(t("States", "Estados"), t("Done", "Pronto")), DesignKit.gap(8), stateRow(yes()), DesignKit.gap(6), stateRow(no()), DesignKit.gap(10),
+				DesignKit.row(0, DesignKit.button(t("Add a state", "Adicionar estado")), DesignKit.push()), DesignKit.gap(8), DesignKit.wrapped(t("Drag to change the order. The table follows.", "Arraste para mudar a ordem. A tabela acompanha."), 186, 11.5f, DesignKit.p.mutedText()), DesignKit.gap(20),
+				head(t("Appearance", "Aparência"), t("Done", "Pronto")), DesignKit.gap(8), DesignKit.row(0, swatches(), DesignKit.push()), DesignKit.gap(4), DesignKit.row(0, DesignKit.link(t("Another colour…", "Outra cor…")), DesignKit.push()), DesignKit.gap(8), DesignKit.row(0, fit, DesignKit.push()), DesignKit.gap(18),
+				head(t("Notes", "Notas"), t("Edit…", "Editar…")), DesignKit.gap(4), DesignKit.caption(t("What this node means, for other people", "O que este nó significa, para outras pessoas")));
+	}
+
+	// ---- uncertain evidence ----
+
+	static JComponent likelihood(String s, int v) {
+		JSlider x = new JSlider(0, 100, v);
+		x.setOpaque(false);
+		return DesignKit.column(DesignKit.row(0, DesignKit.body(t("If it is ", "Se for ") + s), DesignKit.push(), DesignKit.fixed(DesignKit.field(v + "%", ""), 58)), x);
+	}
+
+	static JComponent uncertainInspector() {
+		return inspector(node("L").label(), DesignKit.strong(t("Uncertain evidence", "Evidência incerta")), DesignKit.gap(6), DesignKit.wrapped(t("You saw a sign that isn't conclusive. How often would you see it?", "Você viu um sinal que não é conclusivo. Com que frequência o veria?"), 186, 12.5f, DesignKit.p.text()), DesignKit.gap(14),
+				likelihood(yes(), 80), DesignKit.gap(12), likelihood(no(), 20), DesignKit.gap(12), DesignKit.wrapped(t("This sign is <b>4 times</b> as likely if it is yes. Only this ratio matters, so the two needn't add up to 100%.", "Este sinal é <b>4 vezes</b> mais provável se for sim. Só essa razão importa, então os dois não precisam somar 100%."), 186, 11.5f, DesignKit.p.mutedText()),
+				DesignKit.gap(16), DesignKit.row(8, DesignKit.primary(t("Apply", "Aplicar")), DesignKit.button(t("Cancel", "Cancelar")), DesignKit.push()));
+	}
+
+	// ---- options ----
+
+	static JComponent algorithm(String name, String line, boolean on) {
+		JRadioButton b = new JRadioButton("", on);
+		b.setOpaque(false);
+		JPanel x = new DesignKit.Rounded(on ? DesignKit.p.selectionFill() : null, null, 8);
+		x.setLayout(new BorderLayout(4, 0));
+		x.add(b, BorderLayout.WEST);
+		x.add(DesignKit.column(DesignKit.strong(name), DesignKit.gap(1), DesignKit.caption(line)));
+		return DesignKit.wide(DesignKit.pad(x, 7, 8, 7, 8));
+	}
+
+	static JComponent box(String s, boolean on) {
+		JCheckBox b = new JCheckBox(s, on);
+		b.setOpaque(false);
+		b.setFont(DesignKit.font(Font.PLAIN, 13f));
+		return DesignKit.row(0, b, DesignKit.push());
+	}
+
+	static JComponent options() {
+		JComponent back = app(1, document(0, null, nodesSide("D"), modelCanvas("D", null), nodeInspector()), t("8 nodes · 8 arcs", "8 nós · 8 arcos"), "100%");
+		JComponent list = DesignKit.column(DesignKit.item(0, null, t("Calculation", "Cálculo"), null, true), DesignKit.item(0, null, t("Tables", "Tabelas"), null, false), DesignKit.item(0, null, t("Nodes and names", "Nós e nomes"), null, false), DesignKit.item(0, null, t("Log", "Registro"), null, false));
+		JComponent page = DesignKit.column(DesignKit.section(t("How should beliefs be calculated?", "Como calcular as crenças?")), DesignKit.gap(10), algorithm(t("Junction tree", "Árvore de junção"), t("Exact. The right choice for most networks.", "Exato. A escolha certa para a maioria das redes."), true), DesignKit.gap(4),
+				algorithm(t("Likelihood weighting", "Ponderação por verossimilhança"), t("Approximate, for networks too large for exact answers. From a plug-in.", "Aproximado, para redes grandes demais para respostas exatas. De um plug-in."), false), DesignKit.gap(4),
+				algorithm("Gibbs", t("Approximate, by sampling. From a plug-in.", "Aproximado, por amostragem. De um plug-in."), false), DesignKit.gap(20), DesignKit.section(t("Junction tree settings", "Opções da árvore de junção")), DesignKit.gap(6),
+				box(t("Allow target probabilities as evidence (soft evidence)", "Permitir probabilidades-alvo como evidência (soft evidence)"), false), DesignKit.gap(4), box(t("Show the junction tree after compiling", "Mostrar a árvore de junção ao compilar"), false));
+		JPanel d = new DesignKit.Rounded(DesignKit.panel(), DesignKit.outline(), 11);
+		d.setLayout(new BorderLayout());
+		d.add(DesignKit.pad(DesignKit.row(0, DesignKit.text(t("Options", "Opções"), Font.BOLD, 16f, DesignKit.p.text()), DesignKit.push(), DesignKit.text("×", Font.PLAIN, 18f, DesignKit.p.mutedText())), 14, 20, 12, 18), BorderLayout.NORTH);
+		JPanel l = DesignKit.panel(new BorderLayout());
+		l.add(list, BorderLayout.NORTH);
+		d.add(DesignKit.fixed(DesignKit.pad(l, 4, 12, 4, 8), 170), BorderLayout.WEST);
+		JPanel q = DesignKit.panel(new BorderLayout());
+		q.add(page, BorderLayout.NORTH);
+		d.add(DesignKit.pad(q, 4, 14, 4, 20));
+		d.add(DesignKit.pad(DesignKit.row(8, DesignKit.link(t("Restore defaults", "Restaurar padrões")), DesignKit.push(), DesignKit.button(t("Cancel", "Cancelar")), DesignKit.primary("OK")), 12, 22, 16, 20), BorderLayout.SOUTH);
+		JPanel shade = new JPanel(new GridBagLayout()) {
+			@Override
+			protected void paintComponent(Graphics g) {
+				g.setColor(new Color(0, 0, 0, 90));
+				g.fillRect(0, 0, getWidth(), getHeight());
+			}
+		};
+		shade.setOpaque(false);
+		shade.add(DesignKit.pref(d, 700, 470));
+		JPanel x = new JPanel(null) {
+			@Override
+			public boolean isOptimizedDrawingEnabled() {
+				return false;
+			}
+
+			@Override
+			public void doLayout() {
+				for (Component c : getComponents()) {
+					c.setBounds(0, 0, getWidth(), getHeight());
+				}
+			}
+		};
+		x.add(shade);
+		x.add(back);
+		return x;
 	}
 }
