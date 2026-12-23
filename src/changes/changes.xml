@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2694">
+				The progress dialog of loading and saving data (more than 1,000 rows) closed only at the next tick of its half-second timer, so every such load or save took at least half a second; it now closes as soon as the work ends. Plug-ins Learning 1.17.0, Monte Carlo Simulation 1.2.1 and PRM (RU) 0.3.1 are faster too: structure learning counts rows with plain arithmetic, empirical-distribution sampling computes its bin bounds once and buffers its files, and PRM (RU) reads the database schema once per connection.
+			</action>
 			<action dev="Rommel Carvalho" type="update" issue="2745">
 				Plug-in Gibbs Sampling 1.4.1: a block-Gibbs move (the default four chains, and MEBN Gibbs queries) is faster, with the same results for a given seed. A move multiplied every table of the block for each joint state of the block; it now orders the tables so the ones that hold the fastest-changing block member come last, keeps the product of the ones that did not change, and moves the table indexes only for the members that changed. When a product is zero in a table the faster members do not touch, every state left with the same slower members is zero too and is skipped. The tables are multiplied in another order, so a probability could in principle differ in its last bit; on the OR and Starship queries of the tests (nine seeded runs, every node) every marginal is the same to the last digit. On the MEBN Starship query the Gibbs examples test class takes 6.8 s instead of 8.3 s on a Mac. (2745)
 			</action>
