@@ -1,16 +1,3 @@
-MAVEN CENTRAL
--------------
-The Monte Carlo (logic sampling) plug-in goes to Maven Central from 1.2.1, once core 4.50.0 is there (#2062):
-
-    <dependency>
-        <groupId>org.unbbayes</groupId>
-        <artifactId>unbbayes.simulation.montecarlo.sampling</artifactId>
-        <version>1.2.1</version>
-    </dependency>
-
-It depends on the core (org.unbbayes:unbbayes) it was released on, 4.50.0 or later, also from Maven Central.
-The desktop application still loads it from the plug-in zip in its plugins folder.
-
 CONFIGURING MAVEN
 ------------------
 
