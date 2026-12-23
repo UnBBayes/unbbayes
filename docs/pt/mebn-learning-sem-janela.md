@@ -150,8 +150,8 @@ Os nomes dos estados no arquivo são os aprendidos (`Region__TerrainType_s0` e a
 ## 5. A sua própria MTheory
 
 Passe ao `e2e` outra MTheory e uma população para ela. A população nomeia as instâncias de cada tipo de entidade e dá
-as relações que os contextos leem; o [sampling.md](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/sampling.md)
-tem as regras, e o [e2e.md](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/e2e.md), cada
+as relações que os contextos leem; o [sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.2.0/python/mebn-learning/docs/sampling.md)
+tem as regras, e o [e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.2.0/python/mebn-learning/docs/e2e.md), cada
 opção e código de saída (em inglês). Comece com uma população pequena: as perguntas instanciam a MTheory inteira
 sobre ela.
 

@@ -147,8 +147,8 @@ gives their original names in the same order.
 ## 5. Your own MTheory
 
 Give `e2e` another MTheory and a population for it. The population names each entity type's instances and gives
-the relations the contexts read; [sampling.md](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/sampling.md)
-has the rules, and [e2e.md](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/e2e.md) every
+the relations the contexts read; [sampling.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.2.0/python/mebn-learning/docs/sampling.md)
+has the rules, and [e2e.md](https://github.com/UnBBayes/unbbayes/blob/mebn-learning-v0.2.0/python/mebn-learning/docs/e2e.md) every
 option and exit code. Keep the population small at first: the questions ground the whole MTheory on it.
 
 ## Next steps
