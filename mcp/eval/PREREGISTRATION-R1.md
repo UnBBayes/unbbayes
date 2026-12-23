@@ -268,10 +268,13 @@ Each entry: date, what changed, why, and whether any run had happened.
 | Date | Change | Reason | Runs before it? |
 |---|---|---|---|
 | 2026-12-12 | Review of #1550, before the merge: H2 gets an equivalence margin of 5 points and a TOST; H6 gets a residual bound of 0.01; H7's 10% is the point estimate; the T3 bound is explained | Reviewer's request | No |
+| 2026-12-22 | **Order of runs (§4), and the two §11 answers.** The open-weight models run first: `qwen3:8b` and `gpt-oss:20b`, locally through Ollama, with every task and arm as planned. Before any closed-model run, a dry run of 5 questions per closed model measures the tokens, and a priced budget goes to Rommel for approval. Closed-model results are reported only when that run is complete. Nothing else changes: the hypotheses, arms, tasks, measures and analysis stay as registered, and results are reported per model, never pooled across models. **Author list:** Rommel N. Carvalho only, for now. The models of 30B and more are in the next row | Rommel, verbatim, on #744 (relayed by the Chief of Staff): "local first for R1, authors later (for now just me)". Spend is kept near zero | No |
+| 2026-12-22 | **Open-weight models (§4).** Two more open-weight models join `qwen3:8b` and `gpt-oss:20b`, each run through Ollama like them: **`muse-glimmer-1.5:30b`** (Meta Muse Glimmer 1.5, 32.5B parameters, NVFP4, Apache 2.0 with Meta's Muse Glimmer Usage Policy, as installed on the run machine), a 30B model that §4 didn't list; and **`llama3.3:70b`** (Meta Llama 3.3 70B Instruct, 43 GB download, Llama 3.3 Community License of 6 December 2024 with its Acceptable Use Policy). That is §4's "model of 70B or more", and it fits in the run machine's 128 GB. Each model's Ollama digest is pinned in the run log. Glimmer 1.5 runs at its Ollama default thinking level, recorded on every result line. Each model is reported on its own, never pooled. No hypothesis, arm or measure changes | Rommel, verbatim, on #744 (relayed by the Chief of Staff): "C do both" (Glimmer 1.5 30B and one model of 70B or more). The research lead chose Llama 3.3 70B: a dense model with tool support on Ollama and a licence that allows the evaluation. The licence text was read on 2026-12-22 | No |
 
 ## 11. Open for Rommel
 
 These don't change the design. Each answer goes in the deviations log before the first run.
 
-- The API budget per full run. (The second vendor is decided: OpenAI, §4.)
-- The author list.
+- The API budget per full run. (The second vendor is decided: OpenAI, §4.) Deferred on 2026-12-22:
+  it is priced after the dry run (deviations log).
+- The author list. Answered on 2026-12-22: Rommel only, for now (deviations log).

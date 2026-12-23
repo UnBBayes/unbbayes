@@ -70,5 +70,5 @@
  ],
  "model": "examples/mebn/WineAndPizza/ModeloArtigo_plusWineExtra_plusWineSubstitute.ubf",
  "id": "WineAndPizza-ModeloArtigo_plusWineExtra_plusWineSubstitute",
- "issues": ["#2480"]
+ "issues": []
 }
