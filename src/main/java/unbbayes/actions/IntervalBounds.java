@@ -33,8 +33,9 @@ final class IntervalBounds {
 	 *
 	 * @param session the session whose network, findings and provenance to use
 	 * @param queryName the chance node whose states are bounded
-	 * @return {@code {"node", "states", "lower", "upper", "method", "evidence", "tablesUsed", "tablesNotNeeded",
-	 *         "tablesAsPoints"}}
+	 * @return {@code {"node", "states", "lower", "upper", "method", "vertexCombinations", "rowsDropped", "evidence",
+	 *         "tablesUsed", "tablesNotNeeded", "tablesAsPoints"}}; {@code method} is {@code "exact"} or
+	 *         {@code "outer"}, the words of the design note's output section
 	 * @throws ActionException if the node is not a chance node, a finding is not a hard one, or the bounds are refused
 	 */
 	static JSONObject answer(NetworkSession session, String queryName) throws ActionException {
@@ -45,7 +46,7 @@ final class IntervalBounds {
 		try {
 			bounds = PosteriorBounds.compute(session.requireNetwork(), query, evidence, provenance.getRanges());
 		} catch (BoundsRefusedException refused) {
-			throw new ActionException("bounds_refused", refused.getMessage(), null, refused);
+			throw new ActionException(ActionException.BOUNDS_REFUSED, refused.getMessage(), null, refused);
 		}
 		JSONArray lower = new JSONArray();
 		JSONArray upper = new JSONArray();
@@ -58,7 +59,10 @@ final class IntervalBounds {
 		ret.put("states", new JSONArray(NetworkSession.states(query)));
 		ret.put("lower", lower);
 		ret.put("upper", upper);
-		ret.put("method", bounds.getMethod().toString());
+		// lower case, as the design note writes it and as the summaries and the desktop display quote it (C4, #2589)
+		ret.put("method", bounds.getMethod().name().toLowerCase(java.util.Locale.ROOT));
+		ret.put("vertexCombinations", bounds.getVertexCombinations());
+		ret.put("rowsDropped", bounds.getDroppedRows().size());
 		ret.put("evidence", InferenceActions.evidenceJSON(session.getEvidence()));
 		return ret;
 	}
@@ -73,7 +77,7 @@ final class IntervalBounds {
 		for (Map.Entry<String, Finding> entry : session.getEvidence().entrySet()) {
 			Finding finding = entry.getValue();
 			if (finding.getKind() != Finding.Kind.STATE) {
-				throw new ActionException("bounds_finding_not_hard", "Bounds take only findings of the form \""
+				throw new ActionException(ActionException.BOUNDS_FINDING_NOT_HARD, "Bounds take only findings of the form \""
 						+ entry.getKey() + " is in state S\", but " + entry.getKey() + " has: " + finding.describe()
 						+ ". Leaving it out would answer a different question.",
 						"Remove that finding, or set it as a state, then ask again.");
@@ -82,7 +86,7 @@ final class IntervalBounds {
 			List<String> states = NetworkSession.states(node);
 			int index = states.indexOf(finding.getState());
 			if (index < 0) {
-				throw new ActionException("bounds_finding_stale", "The finding on " + entry.getKey() + " names state \""
+				throw new ActionException(ActionException.BOUNDS_FINDING_STALE, "The finding on " + entry.getKey() + " names state \""
 						+ finding.getState() + "\", which the node no longer has.", "Set the finding again.");
 			}
 			ret.put(node, index);
