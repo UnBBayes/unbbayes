@@ -262,6 +262,127 @@ public class IsSameOVsameEntityTest extends TestCase {
 		assertTrue("every column accepted something, the comparison is vacuous", rejected > 1000);
 	}
 
+	/**
+	 * Sets the states of one row on a leaf, as getCPT does: one state per entity, each carrying the given argument
+	 * lists (the same objects from row to row, #2770).
+	 */
+	private void setRow(TempTableHeader leaf, List<List<OVInstance>> arguments) {
+		List<EntityAndArguments> states = new ArrayList<EntityAndArguments>();
+		for (List<OVInstance> args : arguments) {
+			states.add(compiler.new EntityAndArguments(null, args));
+		}
+		leaf.setEvaluationList(states);
+	}
+
+	/** Walks every combination of the leaves' states with the memo the cell gives for this row, against the reference. */
+	private void walkRow(TempTableHeaderCell cell, TempTableHeader a, TempTableHeader b, TempTableHeaderCell.SameOVMemo memo) {
+		a.resetEvaluationList();
+		while (true) {
+			b.resetEvaluationList();
+			while (true) {
+				assertEquals(cell.isSameOVsameEntityReference(), cell.isSameOVsameEntity(memo));
+				if (!b.hasNextEvaluation()) {
+					break;
+				}
+				b.getNextEvaluation();
+			}
+			if (!a.hasNextEvaluation()) {
+				return;
+			}
+			a.getNextEvaluation();
+		}
+	}
+
+	/** A list of a few random argument lists, each its own object. */
+	private List<List<OVInstance>> randomArgumentLists(Random random) {
+		List<List<OVInstance>> out = new ArrayList<List<OVInstance>>();
+		int n = 1 + random.nextInt(4);
+		for (int i = 0; i < n; i++) {
+			List<OVInstance> args = new ArrayList<OVInstance>();
+			int m = random.nextInt(3);
+			for (int k = 0; k < m; k++) {
+				args.add(randomArg(random));
+			}
+			out.add(args);
+		}
+		return out;
+	}
+
+	/**
+	 * The rows of one table give the leaves new states that carry the same argument lists: the cell keeps one memo for
+	 * all of them (#2770), and its answers stay the reference's.
+	 */
+	public void testOneMemoServesRowsWithTheSameArgumentLists() {
+		TempTableHeader a = leafWithStates(Arrays.asList(new OVInstance[] { arg("st", false, "ST0") },
+				new OVInstance[] { arg("st", false, "ST1") }));
+		TempTableHeader b = leafWithStates(Arrays.asList(new OVInstance[] { arg("st", false, "ST1"), arg("t", false, "T0") },
+				new OVInstance[] { arg("st", false, "ST0"), arg("t", false, "T1") }));
+		TempTableHeaderCell cell = cell("st.t", a, b);
+		List<List<OVInstance>> argsOfA = new ArrayList<List<OVInstance>>();
+		for (EntityAndArguments e : a.getEvaluationList()) {
+			argsOfA.add(e.arguments);
+		}
+		List<List<OVInstance>> argsOfB = new ArrayList<List<OVInstance>>();
+		for (EntityAndArguments e : b.getEvaluationList()) {
+			argsOfB.add(e.arguments);
+		}
+		TempTableHeaderCell.SameOVMemo first = cell.obtainSameOVMemo();
+		walkRow(cell, a, b, first);
+		for (int row = 0; row < 3; row++) {
+			setRow(a, argsOfA);
+			setRow(b, argsOfB);
+			TempTableHeaderCell.SameOVMemo memo = cell.obtainSameOVMemo();
+			assertSame("row " + row + " got a new memo", first, memo);
+			walkRow(cell, a, b, memo);
+		}
+	}
+
+	/**
+	 * Rows whose leaves carry other argument lists (other objects, often other OVs and entities) must not reuse a verdict
+	 * computed for the old lists: a seeded random walk over rows that keep or replace each leaf's lists, compared with the
+	 * reference at every combination of every row.
+	 */
+	public void testAMemoForgetsTheVerdictsOfALeafWhoseArgumentListsChange() {
+		Random random = new Random(2770);
+		TempTableHeader a = leafWithStates(Arrays.<OVInstance[]>asList(new OVInstance[] { arg("st", false, "ST0") }));
+		TempTableHeader b = leafWithStates(Arrays.<OVInstance[]>asList(new OVInstance[] { arg("st", false, "ST0") }));
+		TempTableHeaderCell cell = cell("st.t.z", a, b);
+		List<List<OVInstance>> argsOfA = randomArgumentLists(random);
+		List<List<OVInstance>> argsOfB = randomArgumentLists(random);
+		int kept = 0;
+		int replaced = 0;
+		for (int row = 0; row < 3000; row++) {
+			int change = random.nextInt(4);
+			if (change == 1 || change == 3) {
+				argsOfA = randomArgumentLists(random);
+				replaced++;
+			} else {
+				kept++;
+			}
+			if (change == 2 || change == 3) {
+				argsOfB = randomArgumentLists(random);
+			}
+			setRow(a, argsOfA);
+			setRow(b, argsOfB);
+			walkRow(cell, a, b, cell.obtainSameOVMemo());
+		}
+		assertTrue(kept > 0 && replaced > 0);
+	}
+
+	/** A memo made for other leaves, another varsetname or another SSBN node is not reused. */
+	public void testAMemoIsNotReusedForAnotherVarsetname() {
+		TempTableHeader a = leafWithStates(Arrays.asList(new OVInstance[] { arg("st", false, "ST0") },
+				new OVInstance[] { arg("t", false, "T0") }));
+		TempTableHeaderCell cell = cell("st", a);
+		TempTableHeaderCell.SameOVMemo first = cell.obtainSameOVMemo();
+		assertSame(first, cell.obtainSameOVMemo());
+		cell.setVarsetname("t");
+		TempTableHeaderCell.SameOVMemo second = cell.obtainSameOVMemo();
+		assertNotSame(first, second);
+		a.resetEvaluationList();
+		assertEquals(cell.isSameOVsameEntityReference(), cell.isSameOVsameEntity(second));
+	}
+
 	private OVInstance randomArg(Random random) {
 		return arg(OV_NAMES[random.nextInt(OV_NAMES.length)], random.nextInt(4) == 0, ENTITIES[random.nextInt(ENTITIES.length)]);
 	}
