@@ -28,7 +28,7 @@ import unbbayes.web.rest.ApiError;
  * <ul>
  * <li>{@code GET /api/account}: who is signed in, how, and which providers there are;</li>
  * <li>{@code PATCH /api/account}: a new display name;</li>
- * <li>{@code DELETE /api/account/identities/<provider>}: unlink a provider, except the last one;</li>
+ * <li>{@code DELETE /api/account/identities/<provider>}: unlink a provider, except the last one, after a recent sign-in;</li>
  * <li>{@code POST /api/account/sign-out-everywhere}.</li>
  * </ul>
  *
@@ -99,6 +99,10 @@ class AccountController {
 		Optional<SignedInSession> session = signedIn(request);
 		if (session.isEmpty()) {
 			return signedOut();
+		}
+		if (!SignedInSession.isRecent(request, Instant.now())) {
+			return answer(HttpStatus.FORBIDDEN, new ApiError("recent_sign_in_required",
+					"this needs a sign-in from the last " + SignedInSession.RECENT.toMinutes() + " minutes", "Sign in again first."));
 		}
 		return switch (users.unlink(session.get().userId(), provider, providers.ids())) {
 			case DONE -> account(request);

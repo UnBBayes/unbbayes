@@ -143,6 +143,11 @@ providers.
     `link-taken` (it opens another account) or `link-exists` (another identity of that provider is linked).
 
   This stops an attacker attaching their Google account to a victim's account.
+- **Linking and unlinking need a recent sign-in:** at most 10 minutes ago in this session (the Uber TL's
+  ruling on #2954). Otherwise a stolen session could add a provider of its own, which outlives "Sign out
+  everywhere". It counts from when the session was made, not from `authenticated_at`, which can be old right
+  after a sign-in. A link then comes back with `signin=sign-in-again`; an unlink answers 403
+  `recent_sign_in_required`.
 - **Unlinking:** `DELETE /api/account/identities/{provider}`. It is refused (409
   `last_sign_in_method`) unless another linked provider still works on this server; the
   account's row is locked meanwhile, so two unlinks at once can't remove both.

@@ -110,6 +110,11 @@ class SignInStartFilter extends OncePerRequestFilter {
 			response.sendRedirect(back.url(baseUrl, SignInOutcome.LINK_FAILED, provider(request)));
 			return;
 		}
+		if (isLink(request) && !SignedInSession.isRecent(request, Instant.now())) {
+			// a stolen session must not be able to add a way in of its own, which would outlive every sign-out
+			response.sendRedirect(back.url(baseUrl, SignInOutcome.SIGN_IN_AGAIN, provider(request)));
+			return;
+		}
 		HttpSession session = request.getSession(true);
 		if (signedIn == null) {
 			session.setMaxInactiveInterval((int) SIGN_IN_TIME.toSeconds());

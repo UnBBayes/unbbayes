@@ -172,6 +172,37 @@ class AccountTest {
 		assertEquals("ana-gh", signedIn(gitHub, "github").account().getString("displayName"));
 	}
 
+	/** Moves this browser's sign-in into the past. */
+	private static <S extends org.springframework.session.Session> void age(
+			org.springframework.session.SessionRepository<S> sessions, TestBrowser browser, java.time.Duration by) {
+		S session = sessions.findById(new String(java.util.Base64.getDecoder().decode(browser.session())));
+		session.setAttribute(SignedInSession.CREATED_AT, java.time.Instant.now().minus(by).toEpochMilli());
+		sessions.save(session);
+	}
+
+	/** A stolen session must not be able to add, or remove, a way into the account. */
+	@Test
+	void linkingAndUnlinkingNeedARecentSignIn() throws Exception {
+		// the provider had checked her hours ago: what counts is when she signed in here
+		Person ana = someone("Ana");
+		ana = new Person(ana.subject(), "Ana", null, java.time.Instant.now().minus(java.time.Duration.ofHours(5)));
+		TestBrowser browser = signedIn(ana, "mock");
+		assertEquals(BACK + "linked&provider=github", link(browser, someone("ana-gh"), "github"));
+
+		var sessions = SERVER.context.getBean(org.springframework.session.jdbc.JdbcIndexedSessionRepository.class);
+		age(sessions, browser, java.time.Duration.ofMinutes(11));
+		HttpResponse<String> start = browser.startLink("github");
+		assertEquals(BACK + "sign-in-again&provider=github", start.headers().firstValue("location").orElseThrow());
+		assertEquals("recent_sign_in_required", code(browser.script("DELETE", "/api/account/identities/github", null), 403));
+		assertEquals(List.of("github", "mock"), linked(browser));
+		// the rest of the account needs none
+		assertEquals(200, browser.script("PATCH", "/api/account", "{\"displayName\":\"Ana L\"}").statusCode());
+
+		PROVIDER.person = ana;
+		browser.signIn("mock", "/account");
+		assertEquals(200, browser.script("DELETE", "/api/account/identities/github", null).statusCode());
+	}
+
 	/** The operator took GitHub out of the configuration: it is still linked, but opens nothing. */
 	@Test
 	void aProviderThisServerNoLongerHasDoesNotCountAsAWayIn() throws Exception {
