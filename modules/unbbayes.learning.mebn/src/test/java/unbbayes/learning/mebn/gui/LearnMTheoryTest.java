@@ -205,6 +205,16 @@ public class LearnMTheoryTest {
 				"C:\\tools\\mebn-learning.exe\\", "1:\\mebn-learning.exe", "\\\\?\\C:\\tools\\mebn-learning.exe" }) {
 			assertFalse(String.valueOf(bad), ProgramLocator.isWindowsExe(bad));
 		}
+		// a device path is refused as a fail-safe, and the dialog then asks for the normal path (problemDevicePath)
+		for (String device : new String[] { "\\\\?\\C:\\tools\\mebn-learning.exe", " \\\\.\\C:\\tools\\mebn-learning.exe",
+				"//?/C:/tools/mebn-learning.exe" }) {
+			assertFalse(device, ProgramLocator.isWindowsExe(device));
+			assertTrue(device, ProgramLocator.isDevicePath(device));
+		}
+		assertFalse(ProgramLocator.isDevicePath("C:\\tools\\mebn-learning.exe"));
+		assertFalse(ProgramLocator.isDevicePath("\\\\server\\share\\mebn-learning.exe"));
+		assertFalse(ProgramLocator.isDevicePath(null));
+
 		ProgramLocator unix = new ProgramLocator(prefs, null, false);
 		File cmd = new File(scripts, "mebn-learning.cmd");
 		assertFalse("elsewhere a .cmd is a plain executable", unix.refuses(cmd.getPath()));

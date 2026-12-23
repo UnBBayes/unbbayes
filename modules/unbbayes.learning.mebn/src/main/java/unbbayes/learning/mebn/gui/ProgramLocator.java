@@ -87,6 +87,16 @@ public class ProgramLocator {
 		return name.length() > ".exe".length() && name.endsWith(".exe");
 	}
 
+	/**
+	 * @return whether the path is written with a Windows device prefix ({@code \\?\} or {@code \\.\}), which
+	 *         {@link #isWindowsExe} refuses as a fail-safe: the dialog asks for the normal path instead (#2735, the
+	 *         Uber TL's ruling)
+	 */
+	public static boolean isDevicePath(String program) {
+		String path = program == null ? "" : program.trim().replace('/', '\\');
+		return path.startsWith("\\\\?\\") || path.startsWith("\\\\.\\");
+	}
+
 	/** @return whether this locator refuses the program: on Windows, anything but an .exe ({@link #isWindowsExe}) */
 	public boolean refuses(String program) {
 		return windows && !isWindowsExe(program);
