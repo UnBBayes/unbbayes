@@ -3931,7 +3931,7 @@ public class Compiler implements ICompiler {
 		/**
 		 * The memo for one evaluation of this if-clause ({@link #evaluateBooleanExpressionTree(Map)}): the previous
 		 * evaluation's memo when the leaves, the set of varsetname OV names and the SSBN node's arguments are the same
-		 * objects as then, else a new one. Before it is returned, {@link SameOVMemo#keepOnlyVerdictsOf(List)} drops every
+		 * objects as then and the compiler's {@link Compiler#isExactMatchStrongOV()} is the same, else a new one. Before it is returned, {@link SameOVMemo#keepOnlyVerdictsOf(List)} drops every
 		 * verdict on a leaf whose states now carry other argument lists. The compiler fills each row of a table with
 		 * the same argument lists (see getCPT), so the verdicts of the first row serve the whole table; before #2770 a
 		 * new memo was made for every row and every verdict was computed again.
@@ -3942,7 +3942,8 @@ public class Compiler implements ICompiler {
 			Collection<OVInstance> childArgs = this.currentSSBNNode.getArguments();
 			SameOVMemo memo = lastSameOVMemo;
 			if (memo == null || memo.leaves != leaves || memo.firstPosition.length != leaves.size()
-					|| memo.varSetNames != varSetNames || memo.childArgs != childArgs) {
+					|| memo.varSetNames != varSetNames || memo.childArgs != childArgs
+					|| memo.exactMatchStrongOV != isExactMatchStrongOV()) {
 				memo = newSameOVMemo();
 				lastSameOVMemo = memo;
 			}
@@ -4020,6 +4021,8 @@ public class Compiler implements ICompiler {
 			/** Most verdicts kept for one pair of leaves (4 MiB): above it the memo would cost more memory than the old code needed. */
 			static final long MAX_PAIRS_PER_TABLE = 1L << 22;
 			final List<TempTableHeader> leaves;
+			/** {@link Compiler#isExactMatchStrongOV()} when the memo was made: a leaf's verdict depends on it. */
+			final boolean exactMatchStrongOV = isExactMatchStrongOV();
 			final Set<String> varSetNames;
 			final Collection<OVInstance> childArgs;
 			/** For each leaf, the argument lists of its states when its verdicts were computed, position by position. */

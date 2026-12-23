@@ -383,6 +383,29 @@ public class IsSameOVsameEntityTest extends TestCase {
 		assertEquals(cell.isSameOVsameEntityReference(), cell.isSameOVsameEntity(second));
 	}
 
+	/** The compiler's exact-match flag changes a leaf's verdict, so a memo made under the other value is not reused. */
+	public void testAMemoIsNotReusedWhenTheExactMatchFlagChanges() {
+		TempTableHeader a = leafWithStates(Arrays.asList(new OVInstance[] { arg("st", false, "ST0"), arg("z", false, "T0") },
+				new OVInstance[] { arg("st", false, "ST1") }));
+		TempTableHeaderCell cell = cell("st", a);
+		boolean flag = compiler.isExactMatchStrongOV();
+		try {
+			TempTableHeaderCell.SameOVMemo first = cell.obtainSameOVMemo();
+			a.resetEvaluationList();
+			boolean before = cell.isSameOVsameEntity(first);
+			assertEquals(cell.isSameOVsameEntityReference(), before);
+			compiler.setExactMatchStrongOV(!flag);
+			TempTableHeaderCell.SameOVMemo second = cell.obtainSameOVMemo();
+			assertNotSame(first, second);
+			a.resetEvaluationList();
+			assertEquals(cell.isSameOVsameEntityReference(), cell.isSameOVsameEntity(second));
+			// the state z = T0 is outside the varsetname "st": accepted or not depending on the flag
+			assertTrue(before != cell.isSameOVsameEntity(second));
+		} finally {
+			compiler.setExactMatchStrongOV(flag);
+		}
+	}
+
 	private OVInstance randomArg(Random random) {
 		return arg(OV_NAMES[random.nextInt(OV_NAMES.length)], random.nextInt(4) == 0, ENTITIES[random.nextInt(ENTITIES.length)]);
 	}
