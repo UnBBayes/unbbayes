@@ -104,7 +104,8 @@ parallel; Ollama runs one model at a time.
   `r1/arms.py` is the arms (#2562): one `run(item, model, workdir)` interface for each arm of the
   preregistration, a `ChatModel` interface (`StubModel` for the tests) and the scoring of one answer.
   `r1/sandbox.py` runs the code arms' programs (#2633): no network, writes only in the working folder, no reads of the user's
-  files (macOS `sandbox-exec`); `R1_SANDBOX=off` is for the offline tests only.
+  files (macOS `sandbox-exec`); `R1_SANDBOX=off` is for the offline tests only. The interpreter given to the code arms (`R1_PGMPY_PYTHON`) must be a real
+  executable, not a shim named `python3`: the profile allows starting only that file, so a shim fails closed.
 - `run_eval.py`: the harness (tasks, prompts, model back ends, a small MCP client, scoring).
 - `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning
   (the Learning plug-in), CPT fitting with a Dirichlet prior, SHD.

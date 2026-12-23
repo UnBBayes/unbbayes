@@ -11,14 +11,22 @@ On macOS the program runs under `sandbox-exec` with a profile that
   needs (its prefix, its base prefix, its site-packages): so the contents of ~/.ssh, ~/.aws, the home folder and other
   projects are unreadable. (File names and sizes can still be stat'ed: the profile denies reading data, not metadata,
   because the interpreter has to walk the path to its own files.)
+- denies looking up the Launch Services daemons (com.apple.coreservices.launchservicesd, com.apple.lsd.*), so a
+  program cannot write a .command file and ask Launch Services to open it in Terminal.
+This is not a full jail: the profile starts from allow-default and denies what is listed here, so anything not listed
+is still allowed. Treat it as a guard against a model's honest mistakes and obvious misbehaviour, not as protection
+from a determined attacker. Use a real interpreter path (not a pyenv/uv shim named python3): the profile allows
+executing only that file, so a shim fails closed.
 HOME and TMPDIR point into the working folder. The process still runs as the user, so this limits what the code
 can reach on this machine; it is not a defence against a kernel exploit. sandbox-exec is deprecated by Apple but
 is what the run machine has. Without it (other systems) `SandboxUnavailable` is raised: the harness refuses to
 run model-written code unsandboxed unless R1_SANDBOX=off is set, which only tests do.
 """
+import hashlib
 import os
 import signal
 import subprocess
+import sys
 
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 
@@ -67,6 +75,7 @@ def profile(workdir, python, exec_subpaths=()):
 (allow default)
 (deny network*)
 (deny appleevent-send)
+(deny mach-lookup (global-name "com.apple.coreservices.launchservicesd") (global-name-regex #"^com\\.apple\\.lsd\\."))
 (deny process-exec*)
 %s
 (deny file-write*)
@@ -87,9 +96,14 @@ def command(argv, workdir, python, exec_subpaths=()):
     return [SANDBOX_EXEC, "-f", path] + list(argv)
 
 
-def state():
-    """What a result line records for a code arm: "sandbox-exec" when programs run sandboxed, "off" when not."""
-    return "sandbox-exec" if enabled() else "off"
+def state(python=None, exec_subpaths=()):
+    """What a result line records for a code arm: "sandbox-exec/<sha256 of the profile>" when programs run
+    sandboxed (the profile with a fixed placeholder for the working folder, so the hash changes only when the
+    rules, the interpreter or the allowed folders change), "off" when not (validate_line refuses that)."""
+    if not enabled():
+        return "off"
+    text = profile("/WORKDIR", python or sys.executable, exec_subpaths)
+    return "sandbox-exec/" + hashlib.sha256(text.encode()).hexdigest()
 
 
 def run(argv, workdir, python, timeout, exec_subpaths=()):

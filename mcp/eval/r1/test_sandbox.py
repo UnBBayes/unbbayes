@@ -160,10 +160,39 @@ class Sandbox(unittest.TestCase):
         with self.assertRaises(ProcessLookupError):
             os.kill(pid, 0)
 
-    def test_the_sandbox_state_is_recorded(self):
-        self.assertEqual(sandbox.state(), "sandbox-exec")
+    def test_the_sandbox_state_is_recorded_with_the_profile_hash(self):
+        import re
+        self.assertRegex(sandbox.state(sys.executable), r"^sandbox-exec/[0-9a-f]{64}$")
+        self.assertEqual(sandbox.state(sys.executable), sandbox.state(sys.executable))   # stable
         with mock.patch.dict(os.environ, {"R1_SANDBOX": "off"}):
             self.assertEqual(sandbox.state(), "off")
+
+    def test_the_hash_changes_when_the_profile_changes(self):
+        base = sandbox.state(sys.executable)
+        self.assertNotEqual(base, sandbox.state(sys.executable, ["/opt/extra"]))     # another allowed program folder
+        original = sandbox.profile
+        with mock.patch.object(sandbox, "profile", lambda *a, **k: original(*a, **k) + "(deny sysctl*)\n"):
+            self.assertNotEqual(base, sandbox.state(sys.executable))
+
+    def test_launch_services_cannot_be_reached(self):
+        """A program must not open a file through Launch Services (a .command file would run in Terminal)."""
+        self.assertIn("com.apple.coreservices.launchservicesd", sandbox.profile(self.work, sys.executable))
+        # LSOpenCFURLRef itself cannot be tested harmlessly (opening a handled file would launch an app on the
+        # user's screen, and an unhandled one answers "no application" without the daemon), so the test asks the
+        # same question Launch Services asks first: can this process look up the daemons' Mach services?
+        code = ("import ctypes, ctypes.util, sys\n"
+                "libc = ctypes.CDLL(ctypes.util.find_library('System'))\n"
+                "bp = ctypes.c_uint.in_dll(libc, 'bootstrap_port')\n"
+                "port = ctypes.c_uint(0)\n"
+                "libc.bootstrap_look_up.argtypes = [ctypes.c_uint, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint)]\n"
+                "for name in (b'com.apple.coreservices.launchservicesd', b'com.apple.lsd.open', b'com.apple.lsd.mapdb'):\n"
+                "    print(name.decode(), libc.bootstrap_look_up(bp.value, name, ctypes.byref(port)))\n")
+        out, err, rc = self.run_py(code, sandboxed=False)
+        self.assertIn("com.apple.coreservices.launchservicesd 0", out, err)      # control: reachable outside
+        out, err, rc = self.run_py(code)
+        self.assertEqual(rc, 0, err)
+        for line in out.strip().splitlines():
+            self.assertNotEqual(line.split()[-1], "0", line)                       # inside: none of them resolves
 
     def test_a_program_that_never_ends_is_stopped(self):
         out, err, rc = arms.run_code("while True: pass", sys.executable, self.work, timeout=1)

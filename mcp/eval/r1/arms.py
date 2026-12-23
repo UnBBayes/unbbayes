@@ -194,8 +194,8 @@ class CodeArm(Arm):
         return sys.executable
 
     def execute(self, item, model, workdir, result):
-        result.sandbox = sandbox.state()
         python = self.prepare(item, workdir)
+        result.sandbox = sandbox.state(python)
         prompt = self.prompt(item)
         messages = [{"role": "user", "content": prompt}]
         result.transcript.append({"role": "user", "text": prompt})
@@ -285,7 +285,7 @@ class ProbLog(Arm):
                 % (run_eval.net_text(item.spec), item.question(), names))
 
     def execute(self, item, model, workdir, result):
-        result.sandbox = sandbox.state()
+        result.sandbox = sandbox.state(self.python, sandbox.problog_bin(self.python))
         prompt = self.prompt(item)
         messages = [{"role": "user", "content": prompt}]
         result.transcript.append({"role": "user", "text": prompt})
