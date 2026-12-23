@@ -183,13 +183,15 @@ jobs:
       # and leaves a thread dump, instead of holding the job until the job's own timeout (as #2600's hang did). The agent
       # does nothing outside a Surefire fork. Budgets: tools/ci/class-timeouts.properties.
       # Built with javac and jar, not Maven: a second or two instead of 6 to 9 s in every test job (#2687).
+      # Not on a release push that reuses a green Build (compat, #2612): the tests ran there; the guards and the
+      # package above still run here.
       - name: Build the class-timeout agent
-        if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.compat.outputs.release_reuse == ''
         run: tools/ci/class-timeout-agent/build.sh
 
       # Some tests touch Swing/AWT, so run them under a virtual display. Not on a draft PR (see the header).
       - name: Test
-        if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.compat.outputs.release_reuse == ''
         env:
           JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties
         run: xvfb-run -a mvn -B test
@@ -216,18 +218,28 @@ jobs:
   # Skipped on every other event, so the outputs are empty: the jobs read `select`'s answer first, then this one,
   # with `!= 'false'`, so an empty value runs the job.
   compat:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # main: the compatibility jobs and the merge-queue skip; release branches and release tags: the release fast path
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/') ||
+      startsWith(github.ref, 'refs/heads/ci-probe/'))
+    # ci-probe/ (#2612): a probe branch exercises the release fast path without a release/ ref, which would also fire the
+    # release jobs of other workflows. Build has no push trigger for it (a push trigger outside main and release/ would
+    # also fire on pull-request branches, #1589): a probe adds `- 'ci-probe/**'` under push.branches in a commit of its own
+    # on the probe branch. A probe run reuses only an earlier probe run, and a release push never reuses a probe run.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read  # `gh run list`, to find the last main Build that ran (#1613)
+      actions: read  # `gh run list`: the last main Build that ran (#1613), the green release Build to reuse (#2612)
     outputs:
       newer_java: ${{ steps.compat.outputs.newer_java }}
       launchers: ${{ steps.compat.outputs.launchers }}
       learning_macos: ${{ steps.compat.outputs.learning_macos }}
       # 'skip' or empty; see the step "Does this push to main need a Build at all"
       build: ${{ steps.queue.outputs.build }}
+      # a run id or empty; see the step "Can this release push reuse a green Build" (#2612)
+      release_reuse: ${{ steps.release.outputs.release_reuse }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -242,6 +254,7 @@ jobs:
       # the diff of two trees needs no history.
       - name: Pick the compatibility jobs the pushed range needs
         id: compat
+        if: github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -274,6 +287,7 @@ jobs:
       # Rollback: set MERGE_QUEUE to anything but 'on' (or delete it); this step then always answers `run`.
       - name: Does this push to main need a Build at all
         id: queue
+        if: github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -291,6 +305,36 @@ jobs:
           printf '%s\n' "$changed" | python3 tools/ci/main_push.py --queue "$MERGE_QUEUE" --base "$base" \
             --github-output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # The release fast path (#2612, #1508). A release branch gets commits that change only version numbers (the
+      # release commit of tools/release/set_versions.py and its reverts), and a release tag is pushed on a commit its
+      # release branch already built; each such push ran the whole Build again, 12 to 115 minutes, testing code a green
+      # run had tested. tools/ci/release_reuse.py looks back 30 first-parent commits (HEAD itself first) for one that
+      # had a successful Build on a push to a release branch or a release tag and whose tree differs from HEAD's only
+      # in the version lines set_versions writes (pom.xml <version>, a plugin.xml's version and library path, the core's
+      # application.properties version=). Then the test jobs are skipped and the summary names the reused run; the
+      # tag guards and the packaging (`build` without its tests, `plugins`) run as before, so what ships is still built
+      # from this commit. Fail safe: no such run, `gh` failing, history that cannot be fetched or this step failing
+      # leaves the output empty, and everything runs. Rollback: set the repository variable RELEASE_FAST_PATH to 'off'.
+      - name: Can this release push reuse a green Build
+        id: release
+        if: github.ref != 'refs/heads/main' && vars.RELEASE_FAST_PATH != 'off'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          git fetch --no-tags --deepen=30 origin "$GITHUB_SHA" || true
+          probe=()
+          case "$GITHUB_REF" in refs/heads/ci-probe/*) probe=(--ref-pattern '^ci-probe/') ;; esac
+          gh run list --workflow Build --event push --status success --limit 200 \
+            --json headSha,headBranch,databaseId,url > runs.json || echo '[]' > runs.json
+          {
+            echo '### Release fast path'
+            echo '```'
+            python3 tools/ci/release_reuse.py --head HEAD --self "$GITHUB_RUN_ID" --github-output "$GITHUB_OUTPUT" "${probe[@]}" < runs.json
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
   # The same tests without any display (issue #424): GUI tests must skip themselves when
   # headless, as they do for users who run UnBBayes from the command line (#403).
   headless:
@@ -300,7 +344,8 @@ jobs:
       !cancelled() &&
       (github.event_name != 'pull_request' ||
       github.event.pull_request.draft == false) &&
-      needs.compat.outputs.build != 'skip'
+      needs.compat.outputs.build != 'skip' &&
+      needs.compat.outputs.release_reuse == ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -368,7 +413,8 @@ jobs:
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       (needs.select.outputs.newer_java || needs.compat.outputs.newer_java) != 'false' &&
-      needs.compat.outputs.build != 'skip'
+      needs.compat.outputs.build != 'skip' &&
+      needs.compat.outputs.release_reuse == ''
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -473,7 +519,8 @@ jobs:
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      needs.select.outputs.modules != 'false'
+      needs.select.outputs.modules != 'false' &&
+      needs.compat.outputs.release_reuse == ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -516,6 +563,7 @@ jobs:
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       needs.select.outputs.modules != 'false' &&
       needs.compat.outputs.build != 'skip' &&
+      needs.compat.outputs.release_reuse == '' &&
       needs.route.outputs.hosted != '[]'
     strategy:
       fail-fast: false
@@ -681,6 +729,7 @@ jobs:
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       needs.select.outputs.modules != 'false' &&
+      needs.compat.outputs.release_reuse == '' &&
       needs.route.outputs.mac != '' && needs.route.outputs.mac != '[]'
     strategy:
       fail-fast: false
@@ -786,7 +835,8 @@ jobs:
       always() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       needs.select.outputs.modules != 'false' &&
-      needs.compat.outputs.build != 'skip'
+      needs.compat.outputs.build != 'skip' &&
+      needs.compat.outputs.release_reuse == ''
     continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -853,7 +903,8 @@ jobs:
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      (needs.select.outputs.launchers || needs.compat.outputs.launchers) != 'false'
+      (needs.select.outputs.launchers || needs.compat.outputs.launchers) != 'false' &&
+      needs.compat.outputs.release_reuse == ''
     strategy:
       fail-fast: false
       matrix:
@@ -929,7 +980,8 @@ jobs:
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       github.event_name != 'pull_request' && github.event_name != 'merge_group' &&
-      (needs.select.outputs.learning_macos || needs.compat.outputs.learning_macos) != 'false'
+      (needs.select.outputs.learning_macos || needs.compat.outputs.learning_macos) != 'false' &&
+      needs.compat.outputs.release_reuse == ''
     # macos-15-intel, not macos-latest (#2070): on 2026-12-15 the macOS arm64 pool (macos-latest = macOS 26 arm64) cancelled
     # this job with 0 steps on every main build ("not acquired by Runner of type hosted even after multiple attempts"),
     # while macos-15-intel got a runner in all 5 of the day's mcp-packages runs.

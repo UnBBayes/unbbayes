@@ -111,6 +111,24 @@ public class LearnMTheoryTest {
 		assertTrue(pt.getString("menuItem").contains("prévia"));
 	}
 
+	/** The install command the plug-in shows names this plug-in's own release tag, not main (release prep of 0.2.0, #1761). */
+	@Test
+	public void installCommandNamesThePluginsReleaseTag() throws IOException {
+		String xml = new String(Files.readAllBytes(new File("plugins/unbbayes.learning.mebn/plugin.xml").toPath()), "UTF-8");
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("<plugin id=\"unbbayes.learning.mebn\" version=\"([^\"]+)\"")
+				.matcher(xml);
+		assertTrue("plugin.xml has a version", m.find());
+		String ref = "unbbayes@mebn-learning-v" + m.group(1) + "#subdirectory=python/mebn-learning";
+		String readme = new String(Files.readAllBytes(new File("plugins/unbbayes.learning.mebn/README.txt").toPath()), "UTF-8");
+		for (String text : new String[] {
+				ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH).getString("notFoundText"),
+				ResourceBundle.getBundle(Resources.class.getName(), new Locale("pt")).getString("notFoundText"), readme }) {
+			assertTrue(text, text.contains("uv tool install \"git+https://github.com/UnBBayes/" + ref));
+			assertTrue(text, text.contains("pipx install \"git+https://github.com/UnBBayes/" + ref));
+			assertFalse(text, text.contains("unbbayes#subdirectory"));
+		}
+	}
+
 	@Test
 	public void defaultRunFolderSitsNextToTheMTheoryAndSkipsUsedOnes() throws IOException {
 		File ubf = new File(tmp.getRoot(), "Vehicle.UBF");

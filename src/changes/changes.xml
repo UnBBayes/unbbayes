@@ -12,6 +12,9 @@
 			<action dev="Rommel Carvalho" type="add" issue="2589">
 				Interval answers, step 4: a new bounds action, also a tool of the MCP server, gives the lowest and highest probability of each state when the tables' numbers have ranges, says whether the interval is exact, and refuses a finding it cannot use. The desktop shows the same answer under the evidence tree for a network saved with ranges, and the MCP tutorial has a new step 9 in English and Portuguese with the known-answer example, checked by a test.
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2775">
+				PR-OWL 2 1.2.15: opening a PR-OWL 2 file, and a MEDG decision model that is read through it, no longer waits for the reasoner in whole 0.9-second steps; the reasoner's status is read every 25 ms, with the same longest wait. On a 2-core machine each load spent one to three of those steps.
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2588">
 				Interval answers, step 3b: the bounds of a node are computed for the findings the user has set now, so setting a finding changes them. A finding that is not "the node is in state S" is refused with its name instead of being left out.
 			</action>
