@@ -3,6 +3,7 @@ package unbbayes.web.auth;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,7 +20,6 @@ import org.springframework.transaction.TransactionException;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 
 /**
  * What happens when the browser comes back from a provider: a new session for the account, or none, and then a
@@ -32,15 +32,25 @@ class SignInOutcome implements AuthenticationSuccessHandler, AuthenticationFailu
 	static final String DONE = "done";
 	static final String FAILED = "failed";
 	static final String ERROR = "error";
+	/** The provider now signs in to this account too. */
+	static final String LINKED = "linked";
+	/** Linking was cancelled, did not check out, or its account is no longer signed in here. */
+	static final String LINK_FAILED = "link-failed";
+	/** That identity already opens another account; nothing changed. */
+	static final String LINK_TAKEN = "link-taken";
+	/** The account already has another identity of that provider; nothing changed. */
+	static final String LINK_EXISTS = "link-exists";
 
 	private static final Logger log = LoggerFactory.getLogger(SignInOutcome.class);
 
 	private final UserStore users;
+	private final AccountSessions sessions;
 	private final SignInProviders providers;
 	private final String baseUrl;
 
-	SignInOutcome(UserStore users, SignInProviders providers, String baseUrl) {
+	SignInOutcome(UserStore users, AccountSessions sessions, SignInProviders providers, String baseUrl) {
 		this.users = users;
+		this.sessions = sessions;
 		this.providers = providers;
 		this.baseUrl = baseUrl;
 	}
@@ -53,6 +63,11 @@ class SignInOutcome implements AuthenticationSuccessHandler, AuthenticationFailu
 		OAuth2User person = token.getPrincipal();
 		Instant now = Instant.now();
 		ReturnPath back = SignInStartFilter.takeReturnPath(request);
+		UUID linkTo = SignInRequests.linkTo(request);
+		if (linkTo != null) {
+			redirect(response, back, link(request, linkTo, provider, person.getName(), now), provider);
+			return;
+		}
 		Optional<UserStore.User> user;
 		try {
 			user = users.signIn(provider, person.getName(), name(person), now);
@@ -67,13 +82,29 @@ class SignInOutcome implements AuthenticationSuccessHandler, AuthenticationFailu
 		}
 		// a session made after the sign-in: whoever planted or saw the old id has nothing, and nothing of a
 		// previous account stays
-		HttpSession old = request.getSession(false);
-		if (old != null) {
-			old.invalidate();
-		}
+		sessions.end(request);
 		new SignedInSession(user.get().id(), user.get().displayName(), provider, authenticatedAt(person, now))
 				.store(request.getSession(true), now);
 		redirect(response, back, DONE, provider);
+	}
+
+	/** Adds the identity to the account that asked for it, if this session is still that account's. */
+	private String link(HttpServletRequest request, UUID linkTo, String provider, String subject, Instant now) {
+		SignedInSession signedIn = SignedInSession.of(request, now);
+		if (signedIn == null || !signedIn.userId().equals(linkTo)) {
+			return LINK_FAILED;
+		}
+		try {
+			return switch (users.link(linkTo, provider, subject, now)) {
+				case LINKED -> LINKED;
+				case TAKEN -> LINK_TAKEN;
+				case PROVIDER_IN_USE -> LINK_EXISTS;
+				case NO_ACCOUNT -> LINK_FAILED;
+			};
+		} catch (DataAccessException | TransactionException e) {
+			log.error("Linking {} could not be stored", provider, e);
+			return ERROR;
+		}
 	}
 
 	@Override
@@ -86,7 +117,8 @@ class SignInOutcome implements AuthenticationSuccessHandler, AuthenticationFailu
 		String code = exception instanceof OAuth2AuthenticationException e ? e.getError().getErrorCode() : "";
 		log.info("Sign-in with {} did not finish: {}", known ? provider : "an unknown provider",
 				code.matches("[a-z_]{1,60}") ? code : "error");
-		redirect(response, SignInStartFilter.takeReturnPath(request), FAILED, known ? provider : null);
+		redirect(response, SignInStartFilter.takeReturnPath(request),
+				SignInRequests.linkTo(request) == null ? FAILED : LINK_FAILED, known ? provider : null);
 	}
 
 	private void redirect(HttpServletResponse response, ReturnPath back, String outcome, String provider)
