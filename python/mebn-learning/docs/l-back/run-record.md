@@ -300,3 +300,34 @@ That PR adds the every-column train/test check of `ONE`'s rows (each imported ro
 column the import kept, so two rows with the same target cannot swap across the split unseen) and its swap test, and
 records the interpreter and the sha256 of `uv.lock` beside the frozen commit in each world's `run.json` and in the
 report. Nothing else changes.
+
+## 13. Amendment 3 (2026-12-23): the gradient-boosting baseline's library
+
+This fixes what amendment 1, item 7, left to a later amendment. It is written before the baseline runs, and comes
+after amendment 4 in this file because it was merged later. Rommel allowed scikit-learn as an **optional extra only**,
+"for now", worried about its size (#2567, issuecomment-7997988273).
+
+1. **Library and version:** scikit-learn **1.9.1**, `sklearn.ensemble.HistGradientBoostingClassifier`.
+   - It is installed only by the extra `boosting` (`uv sync --extra boosting`). It pulls in joblib 1.6.0,
+     threadpoolctl 3.8.0, narwhals 2.31.0 and cloudpickle 3.1.3; numpy and scipy are already core.
+   - Installed size of the extra: about 35 MB (scikit-learn 31 MB), on macOS arm64 with Python 3.11.
+   - Neither the default install nor the preview plug-in zip contains any of them, and every module imports without
+     them. `tests/test_boosting_extra.py` checks all three.
+2. **Lock:** the baseline runs with the `uv.lock` of this amendment's merge commit, sha256
+   `db4335e3e642a68d37ebf41ddc78537ed1affd49740b24300861bb067d15c0b3` as committed here. The boosting run records the
+   hash it used, in each world's measures and in the report; a different hash is reported, not hidden.
+3. **Tuning, as plan 3.2 and amendment 1 item 7 say:**
+   - the library defaults, plus B1's grid: learning rate 0.03, 0.1 or 0.3 × at most 2, 4 or 8 leaves
+     (`max_leaf_nodes`), with at most 200 trees (`max_iter=200`). That is 9 settings, within plan 3.2's ten.
+   - The setting is chosen by log-loss on a validation fold of one fifth of the training world's rows of the target,
+     drawn with numpy's `default_rng([test seed, target index])`. Then it is refitted on all the training rows. The
+     test seed is the world's (section 5); the target index is the target's place in the fixed queries.
+   - `random_state` is the same test seed. Every other parameter is the library default.
+4. **Features:** the one-row table of section 6, with count and mode features, built from the same stored worlds as
+   the other systems. The training world's rows fit; the test world's target column is never read. The boosting
+   column is computed later on the 40 stored worlds of the counted runs. Nothing is sampled or learned again.
+5. **The fallback, designed and not built:** if the extra has to go, for its size or by Rommel's word, the package
+   writes "a booster we wrote".
+   - It would be numpy only: gradient boosting on log-loss with leaf-limited trees over histogram bins (255, as the
+     library uses), with the same grid, validation fold and seed.
+   - It would be reported under that name, never as scikit-learn's, and fixed by its own amendment before it runs.

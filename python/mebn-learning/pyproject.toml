@@ -20,6 +20,9 @@ mebn-learning = "mebn_learning.cli:main"
 parquet = [
     "pyarrow>=17",
 ]
+boosting = [
+    "scikit-learn==1.9.1",  # pinned by amendment 3 of the L-back run record (#2567); Rommel: optional only
+]
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-timeout>=2.3", "pytest-xdist>=3.6", "ruff>=0.8"]
