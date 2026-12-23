@@ -65,7 +65,7 @@ o caminho por onde age, X <- E <- L, que ele seleciona na sua janela.
    assistente começa uma. Se já houver uma rede aberta e você pedir uma nova, o assistente a
    abre em outra janela e deixa a aberta como estava.
 2. Para começar rápido, peça: *Monte uma rede para o porquê de a grama estar molhada:
-   chuva ou o regador.*
+   chuva ou o irrigador.*
 
 O assistente acrescenta os nós e as setas, põe as causas acima dos efeitos, preenche cada tabela
 com as próprias estimativas e compila, e você vê as barras. A resposta lista cada número que ele
