@@ -259,8 +259,9 @@ noisy_or {
 - **Sets, then aggregates.** A group of parents reaches the child only through an aggregate. The list is closed:
   `any`, `all`, `count`, `sum`, `mean`, `min`, `max`, `mode`.
 - **`{ variables where D : C }`.** `where` says which instances are considered, and `:` says what is asked of them.
-  `all` needs the difference: `all { st where IsClose(st) : Friendly(st) }`. Without `where`, every instance that
-  satisfies the MFrag's context is considered.
+  `all` needs the difference: `all { st where IsClose(st) : Friendly(st) }`. A set ranges over
+  the instances for which **every parent it names is in the network**. A set that names no parent, as in `any { st }`,
+  ranges over the instances that have some parent.
 - **`all` over nothing is true, and `any` over nothing is false,** as in logic. So `all { x : C }` always equals
   `not any { x : not C }`, and rewriting one as the other never changes a script. Today's `if all` is false over nothing,
   so the translator adds a test.
@@ -378,9 +379,11 @@ Read in `Compiler.java` on main (`8b1e2d88d`). The translator has to reproduce e
 
 | Behaviour today | In LPD 2 |
 |---|---|
-| `if all` over no instance is **false** | `any { x } and all { x : C }` |
+| `if all` over no instance is **false** | `any { x : C or not C } and all { x : C }`, shortened to `any { x } and …` when `C` names one parent |
 | A parent counts for a clause if **any one** of its variables is in the clause's list | One alternative per matching parent, joined by `or` |
-| If a condition names a parent with variables, but none in the clause's list, the clause is false, even when its other parts are true | `false`, with a warning |
+| A name matches no parent through the clause's variables | Only that comparison is `false`, with a warning. So `~` makes it true |
+| A name does match, but it is written with arguments that have none of the clause's variables | The whole clause is `false`, with a warning |
+| A named parent has **no instance in this network** | Only that comparison is false, and the rest still decides. LPD 2 differs on purpose: see below |
 | `CARDINALITY(x)` counts the matches of the nearest enclosing clause over `x`, and is **0** if there is none | `let n = count { … }` on that clause's condition, or 0 |
 | `CARDINALITY()` is the number of parents | `parent_count` |
 | Undeclared states share what is left, equally | `rest` |
@@ -398,12 +401,18 @@ Both parents, `AgentAt(agt, loc1)` and `AgentAt(agt, loc2)`, contain `agt`, so e
 checked by running it with each place at probability 0.5. The engine gives P(impossible) = 0.75 ("either place"), while
 "both places" would give 0.25. The translator keeps 0.75 and warns. Correcting the example is a separate decision.
 
+**The last row is where LPD 2 breaks with today.** Take `if any st have ( ~ CloakMode = true )` in a zone with no ship. The
+engine drops `CloakMode`, and its negation is true, so the clause **holds although there is no ship**. If one ship had
+the parent and another didn't, the second would be left out instead: the meaning changes with the data. In LPD 2 the set
+is empty, so `any` is false. No golden table of a shipped model depends on this.
+
 ### Translating old scripts
 
 1. **Parse** the old script into the syntax tree (#2602).
 2. **Resolve** each parent written without arguments, using the MFrag's inputs, and bind each `CARDINALITY`.
 3. **Rewrite** with the table above and print it as LPD 2.
-4. **Compare.** Both scripts must give the same table, within 1e-12, for the model's own queries.
+4. **Compare.** Both scripts must give the same table, within 1e-6, for the model's own queries. (Tables are `float`, so
+   a stricter limit would only measure rounding.)
 
 **Nothing is translated behind the user's back.** A script without the `lpd2` marker keeps its current meaning. The old
 front end stays until the comparison has held for a full release. If a script fails step 4, it stays as it is and the
@@ -419,13 +428,27 @@ report names it.
 So the set needs additions. #2602 has started them, with script-level tables (#2865):
 
 - [ ] The learner's exported scripts, including #2174's count nodes. They must translate without a warning.
-- [ ] One small case per row of the table above.
+- [ ] One small case per row of the table above, including a named parent with no instance.
 - [ ] Rare shapes: `Parent(x,y) = Parent(v,w)`, a condition on a variable (`x = a`), `CARDINALITY` after `if all`.
 
-**A first check of the grammar.** We wrote a throw-away parser and translator for this note. It translated 245 of the
-249 scripts, and every result parses as LPD 2. The other four aren't valid today either: one is empty, and three have no
-final `else`. This shows that the grammar has a place for every shape in use. It doesn't show equal tables, which is
-step 4's job.
+**A first check.** We wrote a throw-away translator and an evaluator that reads only the translated text. A patched copy
+of today's compiler recorded each ground node and its table, and we compared the two. Tables with more than 3,000
+columns were compared on 3,000 random ones.
+
+| Set | Tables | Equal |
+|---|---|---|
+| The golden cases (179 scripts) | 2,423 | all |
+| #2865's script cases and 21 more like them | 39 | all |
+| 17 probe scripts on StarTrek's `ZoneMD`, for names without a matching parent | 1,326 | 918; all 1,326 with today's rule for missing parents |
+
+- **The worst difference among equal tables is 6e-8,** which is `float` rounding.
+- **All 408 differences** are in networks where a named parent has no instance.
+- **The golden cases alone aren't enough.** We broke the translator's rules one at a time. The golden tables missed the
+  rules for `all` over nothing, `CARDINALITY()`, `rest`, and names that don't match; the other two sets caught them.
+- **The grammar** has a place for 245 of the repository's 249 scripts. The other four aren't valid today either: one is
+  empty, and three have no final `else`.
+- **Not covered:** scripts of models that no golden case loads were translated and parsed, but their tables weren't
+  compared. The evaluator is a prototype, so #2602's own comparison is still needed.
 
 ### Counting, and #2174's count nodes
 
@@ -442,7 +465,9 @@ The learner's exporter already writes a small count by hand. A **hub count** nod
   counts those.
 
 An exported model keeps its hub count nodes. They are ordinary nodes and translate unchanged. Whether the compiler
-builds chains is #2593's decision, and it rests on measurements that aren't finished. The language doesn't depend on it:
+builds chains is #2593's decision. Hand-written chains gave the same answers and removed the exponential table on three
+models ([#1218](https://github.com/UnBBayes/unbbayes/issues/1218#issuecomment-8007444067)); deriving a chain from a script is
+still to be shown. The language doesn't depend on it:
 without chains, the same script fills a table.
 
 ### The compile report
@@ -513,6 +538,8 @@ Three points matter most to #2602:
 - **D6. The author's numbers are never changed silently.** `rest`, `normalize` and `truncate` make each adjustment
   visible.
 - **D7. A closed list of aggregates.** Each one can be compiled through a small running value.
+- **D8. A set covers only instances whose named parents exist.** Today a missing parent is sometimes ignored and
+  sometimes excludes the instance. The translator reports a script that this affects, and the script stays as it is.
 
 | Option for D5 | For | Against |
 |---|---|---|
@@ -536,6 +563,7 @@ Three points matter most to #2602:
 - **Risk: a translated table differs in a case no test covers.** Old scripts stay on the old front end unless their user
   converts them, and conversion compares the tables first.
 - **Question (Uber TL and Core, #2803):** the default number of bins, and the Core class names.
+- **Question (Research lead, Part B):** is D8 right, or should LPD 2 copy today's rule for missing parents?
 - **Question (Uber TL):** should an approximate route need an `approx` keyword in the script? This note proposes the
   label and the report instead, because every link would need the keyword in the first release.
 
