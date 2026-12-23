@@ -70,5 +70,5 @@
  ],
  "model": "examples/mebn/Names/HubOnto.ubf",
  "id": "Names-HubOnto",
- "issues": ["#2480"]
+ "issues": []
 }

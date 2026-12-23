@@ -142,5 +142,5 @@
  ],
  "model": "examples/mebn/LahoreBombing/LahoreBombing30.ubf",
  "id": "LahoreBombing30",
- "issues": ["#2480"]
+ "issues": []
 }

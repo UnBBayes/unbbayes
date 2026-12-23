@@ -184,6 +184,11 @@
 				<artifactId>maven-surefire-plugin</artifactId>
 				<version>3.5.4</version>
 				<configuration>
+					<!-- A fixed heap, the same on every machine (#2555). StarTrek_Laxmi's ItExists questions build a table too
+						large for any heap and end in an OutOfMemoryError (SSBN_FAILED, in the golden files): with a 2 GB heap
+						that takes under a second; with the runner's default heap (a quarter of its memory) it took full
+						garbage collections and, on loaded hosted runners, more than the golden tests' 120 s query limit. -->
+					<argLine>-Xmx2g</argLine>
 					<systemPropertyVariables>
 						<!-- Protege writes logs/protege_0.log under protege.dir (default: the working directory);
 							keep it in target/ so that tests leave the source tree clean (#160) -->
