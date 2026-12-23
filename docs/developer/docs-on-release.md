@@ -63,6 +63,12 @@ Every component's release checklist gets one more check after publishing:
       product shipped last (#1107).
 - [ ] **Only then** merge any news post that links those pages. On 2026-12-14 the gallery post went live while
       docs-v4.49.0 had silently not deployed, and its links answered 404 for about 18.5 hours (#1929).
+- [ ] Run the site's **Draft posts after release** workflow by hand, right after publishing
+      (`gh workflow run draft-after-release.yml --repo UnBBayes/unbbayes.github.io`, then
+      `gh run list --repo UnBBayes/unbbayes.github.io --workflow draft-after-release.yml --limit 1`). It fails when a news
+      post about the release you just published is still `draft: true`, so the post does not wait for the next
+      scheduled run (daily, 13:17 UTC), as the Core 4.50.0 post did (#2665). Set `release: <tag>` in the post's front
+      matter when its title does not name the version.
 
 Why "not cancelled" matters: publishing a release also pushes its tag, which starts a second Docs run (event "push") on the
 same ref. Until #1929 both runs shared one concurrency group, and the push run, which never deploys, cancelled the

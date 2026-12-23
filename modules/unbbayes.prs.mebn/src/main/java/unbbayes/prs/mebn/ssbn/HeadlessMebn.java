@@ -823,6 +823,14 @@ public final class HeadlessMebn {
 					} catch (RuntimeException e) {
 						Debug.println(HeadlessMebn.class, "Could not empty the call's PowerLoom modules", e);
 					}
+					// and take them out of the engine: emptied modules that stay pile up call after call and slow every later one (#2617)
+					try {
+						if (kb instanceof PowerLoomKB) {
+							((PowerLoomKB) kb).destroy();
+						}
+					} catch (RuntimeException e) {
+						Debug.println(HeadlessMebn.class, "Could not remove the call's PowerLoom modules", e);
+					}
 				}
 				for (RandomVariableFinding f : added) {
 					f.getNode().removeRandomVariableFinding(f);

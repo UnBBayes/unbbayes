@@ -38,6 +38,11 @@ on:
     # `ready_for_review` is not a default type: without it, marking a draft ready would not start the
     # full run. `converted_to_draft` cancels the stale full run through the concurrency group.
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
+  # The merge queue (#1508): GitHub builds main + the queued pull requests and runs the required checks on that
+  # tree before it merges. A required workflow must start on this event, or its check never reports in the queue.
+  # An entry is selected like a pull request (job `select`), from its diff with the tip of main, and runs no macOS
+  # job, as on a pull request.
+  merge_group:
 
 # Read-only token: this workflow never writes to the repository.
 permissions:
@@ -64,7 +69,10 @@ jobs:
     # Only for a pull request. A push (main, release/*, tags) always runs everything, so the shards and the
     # heavy jobs must not wait, queue and all, for a job whose answer is fixed (#1610). The jobs below read
     # its outputs with `!= 'false'` and `||` fallbacks, so a skipped `select` means "run everything".
-    if: github.event_name == 'pull_request'
+    # Also for a merge-queue entry (#1508), selected like a pull request from the entry's diff with the tip of its
+    # base branch: that diff holds every pull request ahead of it in the queue as well as its own, so what two
+    # pull requests break together is in the selection.
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -93,9 +101,17 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
+          QUEUE_BASE_REF: ${{ github.event.merge_group.base_ref }}
         run: |
           base=()
           if [ "$EVENT" = pull_request ]; then base=(--base HEAD^1 --head HEAD); fi
+          if [ "$EVENT" = merge_group ]; then
+            # the entry against the tip of the branch it merges into (refs/heads/main), not against the entry ahead
+            # of it. If the fetch fails the step fails, the outputs stay empty and everything runs.
+            git fetch --no-tags --depth=1 origin "+$QUEUE_BASE_REF:refs/remotes/origin/queue-base"
+            base=(--base refs/remotes/origin/queue-base --head HEAD)
+            EVENT=pull_request
+          fi
           {
             echo '### Jobs this change needs'
             echo '```'
@@ -723,7 +739,7 @@ jobs:
       fail-fast: false
       matrix:
         # No macOS on a pull request (#2070, see learning-macos); it runs on main, release/*, tags and the nightly.
-        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest","windows-latest"]') || fromJSON('["ubuntu-latest","macos-15-intel","windows-latest"]') }}
+        os: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && fromJSON('["ubuntu-latest","windows-latest"]') || fromJSON('["ubuntu-latest","macos-15-intel","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     # Hosted macOS runners were often not available in Dec 2026 ("not acquired ... capacity
     # constraints"), which fails the job without running it. Linux runs the same unbbayes.sh.
@@ -790,7 +806,7 @@ jobs:
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      github.event_name != 'pull_request' &&
+      github.event_name != 'pull_request' && github.event_name != 'merge_group' &&
       (needs.select.outputs.learning_macos || needs.compat.outputs.learning_macos) != 'false'
     # macos-15-intel, not macos-latest (#2070): on 2026-12-15 the macOS arm64 pool (macos-latest = macOS 26 arm64) cancelled
     # this job with 0 steps on every main build ("not acquired by Runner of type hosted even after multiple attempts"),

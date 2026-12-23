@@ -57,6 +57,11 @@ uv run pytest
 
 `export` and `query` (0.2.0) run a learned theory in UnBBayes through Java (`mebn-learning setup-java` fetches the Java side once, no Maven): see [docs/export-mtheory.md](docs/export-mtheory.md) (and read its limits first).
 
+`mebn-learning compare RUN_DIR` (0.2.0) compares a learned theory with the MTheory its data were sampled from:
+structure (arcs in both, missing, added, reversed, and the repair effort), parameters (total variation and KL per
+attribute) and queries asked of both models through UnBBayes' `HeadlessMebnCli`. It writes `report.json` and
+`report.md` into the run folder; see [docs/comparison-report.md](docs/comparison-report.md).
+
 ## What `learn` writes
 
 - `theory.json` (format `mebn-learning-theory/1`): per template, every candidate arc with its posterior
