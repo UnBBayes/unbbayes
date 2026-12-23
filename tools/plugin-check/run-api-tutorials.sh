@@ -58,10 +58,14 @@ rm -rf "$WORK"; mkdir -p "$WORK"
 FENCE='```'
 ok=0; failed=0; skipped=0
 
-# Runs one program of a page. $1 page, $2 its marker, $3 the folder for the program's files.
+# Runs one program of a page. $1 page, $2 its marker, $3 the folder for the program's files, $4 the part:
+# "prepare" (the source, the class path; a failure is reported here), "finish" (run it and compare, after the
+# programs of every page were compiled in one JVM, CompileAll.java), or "both" (compile it too: the one-by-one way).
 run_program() {
-	local page="$1" marker="$2" dir="$3" plugin main args jvm display rundir skip home homes p h cp start
+	local page="$1" marker="$2" dir="$3" mode="${4:-both}" plugin main args jvm display rundir skip home homes p h cp start
 	local headless=true wrap=""
+	# prepare failed and said so: nothing to run
+	if [ "$mode" = finish ] && [ ! -f "$dir/cp.txt" ]; then return; fi
 	plugin="$(echo "$marker" | sed -nE 's/.*plugin=([^[:space:]]+).*/\1/p')"
 	main="$(echo "$marker" | sed -nE 's/.*main=([A-Za-z0-9_]+).*/\1/p')"
 	args="$(echo "$marker" | sed -nE 's/.*args=(.*[^[:space:]])[[:space:]]*-->.*/\1/p')"
@@ -99,6 +103,7 @@ run_program() {
 		echo "FAIL $page: needs a ${FENCE}java title=\"$main.java\" block and a ${FENCE}text title=\"Output\" block after it"
 		failed=$((failed + 1)); return
 	fi
+	if [ "$mode" = finish ]; then cp="$(cat "$dir/cp.txt")"; else
 	core="$(core_jar "$home")" || exit 1
 	# each plug-in's own jar before its lib/ (a plug-in jar may replace classes of its libraries: the Protégé
 	# plug-in's does, #691), then its other jars and its resource folders
@@ -113,8 +118,15 @@ run_program() {
 				rp="${rp%/}"; rp="${rp#./}"; rp="${rp#.}"; if [ -d "$pd/$rp" ]; then echo "$pd${rp:+/$rp}"; fi
 			done; fi
 	done; done | awk '!seen[$0]++' | tr '\n' ':')"
+	fi
+	if [ "$mode" = prepare ]; then printf '%s\n' "$cp" > "$dir/cp.txt"; return; fi
 	tc0="${EPOCHREALTIME:-$SECONDS}"
-	if ! javac -nowarn -encoding UTF-8 -d "$dir/classes" -cp "$cp" "$dir/src/$main.java" 2> "$dir/javac.err"; then
+	if [ "$mode" = finish ]; then
+		if [ ! -f "$dir/classes/$main.class" ]; then
+			echo "FAIL $page ($main): does not compile"; sed 's/^/   /' "$dir/javac.err" | head -20
+			failed=$((failed + 1)); return
+		fi
+	elif ! javac -nowarn -encoding UTF-8 -d "$dir/classes" -cp "$cp" "$dir/src/$main.java" 2> "$dir/javac.err"; then
 		echo "FAIL $page ($main): does not compile"; sed 's/^/   /' "$dir/javac.err" | head -20
 		failed=$((failed + 1)); return
 	fi
@@ -158,22 +170,45 @@ run_program() {
 	fi
 }
 
-for page in docs/tutorials/*-api.md; do
-	[ -f "$page" ] || continue
-	case "$page" in *"${1:-}"*) ;; *) continue ;; esac
-	name="$(basename "$page" .md)"
-	markers="$(grep -oE '<!--[[:space:]]*api-tutorial:[^>]*-->' "$page" || true)"
-	if [ -z "$markers" ]; then
-		echo "FAIL $page: no <!-- api-tutorial: plugin=... main=... --> marker"; failed=$((failed + 1)); continue
-	fi
-	# a page may show several programs, one marker each (#691); each runs in its own folder
-	while IFS= read -r marker; do
-		main="$(echo "$marker" | sed -nE 's/.*main=([A-Za-z0-9_]+).*/\1/p')"
-		t0=$SECONDS
-		run_program "$page" "$marker" "$WORK/$name/${main:-unnamed}" < /dev/null
-		echo "$((SECONDS - t0)) $name/${main:-unnamed}" >> "$WORK/timings.txt"
-	done <<< "$markers"
-done
+# Two passes (#2688): prepare every program (its source and class path), compile all of them in one JVM, then run
+# each one. API_TUTORIAL_ONE_BY_ONE=1 compiles with a javac per program, as before.
+pass() {
+	local mode="$1" page name markers marker main t0
+	for page in docs/tutorials/*-api.md; do
+		[ -f "$page" ] || continue
+		case "$page" in *"${FILTER:-}"*) ;; *) continue ;; esac
+		name="$(basename "$page" .md)"
+		markers="$(grep -oE '<!--[[:space:]]*api-tutorial:[^>]*-->' "$page" || true)"
+		if [ -z "$markers" ]; then
+			if [ "$mode" != finish ]; then
+				echo "FAIL $page: no <!-- api-tutorial: plugin=... main=... --> marker"; failed=$((failed + 1))
+			fi
+			continue
+		fi
+		# a page may show several programs, one marker each (#691); each runs in its own folder
+		while IFS= read -r marker; do
+			main="$(echo "$marker" | sed -nE 's/.*main=([A-Za-z0-9_]+).*/\1/p')"
+			t0=$SECONDS
+			run_program "$page" "$marker" "$WORK/$name/${main:-unnamed}" "$mode" < /dev/null
+			if [ "$mode" != prepare ]; then echo "$((SECONDS - t0)) $name/${main:-unnamed}" >> "$WORK/timings.txt"; fi
+			if [ "$mode" = prepare ]; then echo "$WORK/$name/${main:-unnamed}" >> "$WORK/manifest.txt"; fi
+		done <<< "$markers"
+	done
+}
+FILTER="${1:-}"
+if [ -n "${API_TUTORIAL_ONE_BY_ONE:-}" ]; then
+	pass both
+else
+	: > "$WORK/manifest.txt"
+	pass prepare
+	# only the programs that were prepared
+	: > "$WORK/prepared.txt"
+	while IFS= read -r d; do [ -f "$d/cp.txt" ] && echo "$d" >> "$WORK/prepared.txt"; done < "$WORK/manifest.txt" || true
+	tj0="${EPOCHREALTIME:-$SECONDS}"
+	if [ -s "$WORK/prepared.txt" ]; then java "$ROOT/tools/plugin-check/CompileAll.java" "$WORK/prepared.txt"; fi
+	echo "== Compiled $(wc -l < "$WORK/prepared.txt" | tr -d ' ') programs in one JVM, $(awk -v a="$tj0" -v b="${EPOCHREALTIME:-$SECONDS}" 'BEGIN { printf "%.0f", b - a }') s"
+	pass finish
+fi
 # where the time went (#2688): the slowest programs, seconds each (compile and run), and the total
 if [ -s "$WORK/timings.txt" ]; then
 	echo "== Slowest programs (s)"
