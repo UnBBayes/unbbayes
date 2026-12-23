@@ -101,7 +101,7 @@ The editor shows bounds, but it can't record ranges yet. Two ways to record them
 - **From an AI chat**, with the [UnBBayes MCP server](../user-guide/mcp.md). Ask the assistant to build the network,
   to give each table its range, and to save it. For example: "Use UnBBayes. The test finds between 85% and 95% of
   cases. Record that range with the table, and save the network." Then open the saved `.net` file in UnBBayes 4.51.0
-  or later and follow this page. The server itself will answer with bounds from its next release.
+  or later and follow this page. The server itself answers with bounds from its version 1.3.0, the next one.
 - **From Java**, with the [action layer](../developer/action-layer.md): give `set_cpt` a `range`, and save with
   `save_network`. The `bounds` action gives the same answer as the editor.
 

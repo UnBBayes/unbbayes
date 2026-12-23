@@ -17,7 +17,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 
 ## What's new
 
-- **Interval answers** (#2587, #2588, #2589): **Bounds from the tables' ranges** in the desktop, and the `bounds` action, which the MCP server also gets in its next release. Exact up to 4096 combinations of range ends; beyond that, a wider interval that surely contains the exact one, labelled as such.
+- **Interval answers** (#2587, #2588, #2589): **Bounds from the tables' ranges** in the desktop, and the `bounds` action, which the MCP server also gets in 1.3.0, its next release. Exact up to 4096 combinations of range ends; beyond that, a wider interval that surely contains the exact one, labelled as such.
 - **A plug-ins folder of your own**, `~/.unbbayes/plugins` (#1782), besides the installation's `plugins/`.
 - **One notice at start-up** names every plug-in that cannot be used, with the reason and what to do (#2377, #2866). It replaces the older error window.
 - **`learn_network` takes `time_limit_seconds`** (#1090), with the Learning plug-in {{plugin:unbbayes.learning}}.

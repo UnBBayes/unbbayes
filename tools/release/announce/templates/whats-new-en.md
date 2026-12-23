@@ -21,7 +21,7 @@ UnBBayes gives the lowest and the highest probability they allow, not one number
   0.85 and 0.95". Open a network saved with ranges and compile it: under the evidence tree, **Bounds from the tables'
   ranges** gives the lowest and highest probability of each state given your findings. It says whether the interval is
   exact or a wider one that surely contains the exact one. The new `bounds` action gives the same answer to Java
-  programs, and the MCP server gets it in its next release. Follow
+  programs, and AI assistants get it with version 1.3.0 of the MCP server, the next one. Follow
   [See how sure an answer is](../../tutorials/interval-answers.md).
 - **A plug-ins folder of your own** (#1782). UnBBayes also loads plug-ins from `~/.unbbayes/plugins`, so they stay
   when you replace the installation. See

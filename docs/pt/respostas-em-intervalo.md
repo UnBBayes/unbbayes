@@ -104,7 +104,7 @@ O editor mostra os limites, mas ainda não registra intervalos. Há dois jeitos 
 - **Num chat com IA**, com o [servidor MCP do UnBBayes](guia-mcp.md). Peça ao assistente que monte a rede, registre o
   intervalo de cada tabela e salve. Por exemplo: "Use o UnBBayes. O exame encontra entre 85% e 95% dos casos. Registre
   esse intervalo na tabela e salve a rede." Depois abra o arquivo `.net` salvo no UnBBayes 4.51.0 ou mais novo e siga
-  esta página. O próprio servidor passa a responder com limites na próxima versão dele.
+  esta página. O próprio servidor responde com limites a partir da versão 1.3.0, a próxima.
 - **Em Java**, com a [camada de ações](../developer/action-layer.md) (em inglês): passe um `range` ao `set_cpt` e salve
   com `save_network`. A ação `bounds` dá a mesma resposta que o editor.
 
