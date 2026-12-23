@@ -74,6 +74,9 @@ public class QueryWorldTest {
 		JSONObject result = new JSONObject(run(call, 0));
 		JSONObject answer = result.getJSONArray("answers").getJSONObject(0);
 		assertEquals("doFurtherInvestigation", answer.getString("node"));
+		// each answer says where its marginals come from (#2792): the junction tree's float32 here; float64 when the findings are
+		// too improbable for floats, a case HeadlessMebnTest covers (QueryWorld prints HeadlessMebn's JSON as it is)
+		assertEquals("float32", answer.getString("precision"));
 		double sum = 0;
 		for (int i = 0; i < answer.getJSONArray("marginals").length(); i++) {
 			sum += answer.getJSONArray("marginals").getDouble(i);

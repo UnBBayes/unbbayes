@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Web workflow's path decision and its always-reporting image gate (#1733).
+"""The Web workflow's path decision and its always-reporting gate (#1733, #2839).
 
 Run in web.yml:
 
@@ -11,6 +11,12 @@ path, so on a PR that cannot affect the web server (docs, python/, modules/...) 
 started and its ``image`` check never reported; a required check that never reports blocks the merge.
 Now the workflow always starts, the ``changes`` job decides with ``affected``, the heavy jobs run only
 when it says ``web=true``, and the ``image-gate`` job always reports through ``gate``.
+
+**The gate reads every web job, not only the image (#2839).** ``image-gate`` is the one required check of
+this workflow, and GitHub merges on required checks only. While it read just ``changes`` and ``image``, the
+``server`` job could fail in the merge queue and the pull request still merged: #2821 did, and the server's
+tests were red on main. So the gate also takes the results of ``server``, ``client``, ``e2e`` and ``openapi``
+and fails when one of them failed or was cancelled.
 
 **One path list.** ``affected`` reads the patterns from web.yml's ``push`` trigger, the same list the
 PR trigger used to carry (tools/ci/test_workflow_paths.py pins its decisions), with GitHub's matching:
@@ -101,8 +107,17 @@ def affected(files: list[str], patterns: list[str]) -> bool:
     return any(matches(patterns, f) for f in files)
 
 
-def gate(changes: str, web: str, image: str, draft: bool) -> tuple[bool, str]:
-    """The image gate's verdict and why, from the ``changes`` and ``image`` jobs' results.
+#: The web jobs the gate reads besides ``image``, in the order a failure is reported.
+OTHER_JOBS = ("server", "client", "e2e", "openapi")
+
+
+def gate(changes: str, web: str, image: str, draft: bool, others: dict[str, str] | None = None) -> tuple[bool, str]:
+    """The gate's verdict and why, from the results of the ``changes`` job and of the web jobs.
+
+    The other jobs are judged before the image, so that a failed test is named even when the image also
+    failed. For them ``success`` and ``skipped`` pass: each has its own ``if`` (``openapi`` runs on pull
+    requests only, ``server`` and ``e2e`` wait on a draft), and a job that did not apply is not a failure.
+    Anything else fails, an empty result included: a job the workflow forgot to pass in must not pass.
 
     Args:
         changes: the ``changes`` job's result (``success``, ``failure``, ``cancelled``, ``skipped``).
@@ -110,13 +125,17 @@ def gate(changes: str, web: str, image: str, draft: bool) -> tuple[bool, str]:
         image: the ``image`` job's result.
         draft: whether the run is for a draft PR (``image`` waits for ready for review; a draft cannot
             merge, and marking it ready runs the workflow again, so this run's gate is not the last).
+        others: job name to result for the other web jobs (``OTHER_JOBS``); ``None`` reads none of them.
     """
     if changes != "success":
         return False, f"the changes job did not succeed ({changes}), so nobody knows whether the image was needed"
     if web == "false":
         return True, "nothing in this PR can affect the web server: no image to build"
+    bad = [f"{job} ({result or 'no result'})" for job, result in (others or {}).items() if result not in ("success", "skipped")]
+    if bad:
+        return False, "a web job did not succeed: " + ", ".join(bad)
     if image == "success":
-        return True, "the image built and passed its smoke test"
+        return True, "the image built and passed its smoke test" + (", and no web job failed" if others else "")
     if image == "skipped" and draft:
         return True, "a draft PR: the image builds when the PR is marked ready for review"
     return False, f"the image job did not succeed ({image})"
@@ -137,8 +156,9 @@ def main(argv: list[str]) -> int:
         print("web=" + ("true" if affected(files, web_patterns()) else "false"))
         return 0
     if argv[1:2] == ["gate"]:
+        others = {job: os.environ.get(job.upper(), "") for job in OTHER_JOBS}
         ok, why = gate(os.environ.get("CHANGES", ""), os.environ.get("WEB", ""), os.environ.get("IMAGE", ""),
-                       _draft_from_event())
+                       _draft_from_event(), others)
         print(("pass: " if ok else "fail: ") + why)
         return 0 if ok else 1
     print(__doc__.split("\n\n")[1], file=sys.stderr)

@@ -116,7 +116,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes.prs.bn.inference.extension.NoisyMax</artifactId>
-				<version>0.2.0-SNAPSHOT</version>
+				<version>0.2.1-SNAPSHOT</version>
 			</dependency>
 			
 			<!-- Libraries for reading csv files -->

@@ -13,7 +13,7 @@ values pinned in `expected.txt`, with a stated tolerance, the same way for every
 | learning | `LearningTutorial` on Chest_Clinic | the 7 learned arcs; every node's probabilities before and after XRay = Abnormal |
 | prowl2-protege | `Prowl2ProtegeTutorial` on VehicleIdentification | the SSBN's probabilities, e.g. P(ObjectType__Obj1 = Tracked) = 96.84 % |
 | prm | `PrmTutorial` on BloodType_AUX.sql (the classic PRM plug-in) | George Washington's blood type, A 60.94 % and O 39.06 %, and given Mary is O (37.50 / 62.50) |
-| prm-ru | `PrmRuTutorial` | nothing: its tutorial shows the schema, not a query; a query step is its own issue (ruling on #1850) |
+| prm-ru | `PrmRuTutorial` | XX's blood type (BloodType.db, one dependency on the mother's, the page's table): A, AB, O 10 %, B 70 % (#2384). Fails against PRM - RU 0.3.0, which still has the compiler bug #2384 fixes: check it with 0.3.1 or later |
 
 Every pinned value is what the tutorial page prints, and the page's own test checks it against the API
 (`LearningPageTest`, `Prowl2ProtegePageTest`). Change a value only when the page changes with it.

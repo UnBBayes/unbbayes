@@ -42,6 +42,7 @@ The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issue
 | Note | Status | Issue |
 |---|---|---|
 | [Language models recall Asia: memorization in LLM tests on classic BNs](evaluation/llm-memorization.md) | Reviewed | [#1318](https://github.com/UnBBayes/unbbayes/issues/1318) |
+| [Bounded discretization: are interval rows sound, and narrow enough?](evaluation/bounded-discretization.md) | Draft | [#2603](https://github.com/UnBBayes/unbbayes/issues/2603) |
 
 ## Strategy notes
 

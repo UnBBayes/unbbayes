@@ -65,6 +65,10 @@ It differs from `e2e` in two places, both from the record:
     family today) are left out of the learned model's call and counted apart, and a query on such a target is "not
     answered (family not exported)". The report gives the worlds each system answered and, per query, the reasons, the
     flags, and the infinite rows the earlier reading gave beside those left.
+    Where the learned model answered only some worlds of a query (it answers only families the exporter wrote,
+    and MODE is not exported yet), a paired table gives every system's means over the worlds they all answered,
+    labelled a descriptive presentation added after amendment 4: the learned model's worlds are chosen by its own
+    output, so only the paired means compare the systems.
   - **`evaluate`** runs the measures again on every stored world, with the queries fixed before the run. It samples and
     learns nothing. Each world's earlier `measures.json` is kept once as `measures.before-amendment-4.json`, and the new
     one records the evaluation's commit (`evaluation`).

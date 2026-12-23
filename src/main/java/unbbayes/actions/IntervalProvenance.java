@@ -132,6 +132,14 @@ final class IntervalProvenance {
 	}
 
 	/**
+	 * True if some table has ranges, usable or dropped because they no longer fit the table (#2589): the desktop
+	 * shows its bounds display only for such a network.
+	 */
+	boolean hasRanges() {
+		return !rangedRows.isEmpty() || points.containsValue(STALE);
+	}
+
+	/**
 	 * The part of a bounds answer that C3 adds to {@link BoundsResult}'s numbers: which tables' ranges
 	 * the bounds used (with each ranged row's source, reference and range), and which tables were treated as
 	 * points and why.

@@ -5154,14 +5154,10 @@ public class Compiler implements ICompiler {
 
 		/**
 		 * This is a syntax sugar for 
-		 * {@link #getProbability()} and {@link IExpressionValue#getValue()}
-		 * converted to float.
+		 * {@link #getProbability()} and {@link IExpressionValue#getNumber()}.
 		 * */
 		public float getProbabilityValue() throws InvalidProbabilityRangeException {
-			try {
-				return Float.parseFloat(probability.getValue());
-			} catch (NumberFormatException e) {}
-			return Float.NaN;
+			return probability.getNumber();
 		}
 		public IExpressionValue getProbability() {
 			return probability;
@@ -5181,6 +5177,25 @@ public class Compiler implements ICompiler {
 		 * It's a string so that non-numeric values can also be used.
 		 */
 		public abstract String getValue() throws InvalidProbabilityRangeException;
+		
+		/**
+		 * The number {@link #getValue()} stands for, or NaN if it is not a number. Terms that compute a number override this
+		 * to give it without going through a string: a table asks for each of its cells, and writing and reading strings took
+		 * a tenth of the time of a query (#2684). An override must give exactly the float that reading the string gives.
+		 * @return the value as a float; NaN if it isn't a number
+		 * @throws InvalidProbabilityRangeException as {@link #getValue()}
+		 */
+		public float getNumber() throws InvalidProbabilityRangeException {
+			String text = getValue();
+			if (text.isEmpty()) {
+				return Float.NaN;	// "cannot be calculated now": common, and an exception for each is slow
+			}
+			try {
+				return Float.parseFloat(text);
+			} catch (NumberFormatException e) {
+				return Float.NaN;
+			}
+		}
 		
 		/**
 		 * true if the value is fixed. False if value is
@@ -5270,6 +5285,11 @@ public class Compiler implements ICompiler {
 			return ""+this.value;
 		}
 		
+		@Override
+		public float getNumber() {
+			return this.value;
+		}
+		
 		/*
 		 * (non-Javadoc)
 		 * @see unbbayes.prs.mebn.compiler.Compiler.IExpressionValue#isNumeric()
@@ -5288,8 +5308,13 @@ public class Compiler implements ICompiler {
 		}
 
 		public String getValue() throws InvalidProbabilityRangeException {
+			return "" + getNumber();
+		}
+		
+		@Override
+		public float getNumber() throws InvalidProbabilityRangeException {
 			if (currentHeader == null || getSSBNNode() == null || getSSBNNode().getProbNode() == null) {
-				return ".0";
+				return 0;
 			}
 			float sumOtherStates = 0;
 			int declaredStates = 0;
@@ -5301,9 +5326,9 @@ public class Compiler implements ICompiler {
 				sumOtherStates += cell.getProbabilityValue();
 			}
 			if (Float.isNaN(sumOtherStates) || declaredStates <= 0 || sumOtherStates >= 1) {
-				return "0";
+				return 0;
 			}
-			return ""+((1-sumOtherStates)/(getSSBNNode().getProbNode().getStatesSize() - declaredStates));
+			return ((1-sumOtherStates)/(getSSBNNode().getProbNode().getStatesSize() - declaredStates));
 		}
 		
 
@@ -5353,6 +5378,11 @@ public class Compiler implements ICompiler {
 			} catch (NumberFormatException e) {}
 			return "";
 		}		
+		@Override
+		public float getNumber() throws InvalidProbabilityRangeException {
+			float number1 = this.op1.getNumber();
+			return Float.isNaN(number1) ? Float.NaN : number1 + this.op2.getNumber();
+		}
 	}
 	
 	/**
@@ -5373,6 +5403,11 @@ public class Compiler implements ICompiler {
 			} catch (NumberFormatException e) {}
 			return "";
 		}		
+		@Override
+		public float getNumber() throws InvalidProbabilityRangeException {
+			float number1 = this.op1.getNumber();
+			return Float.isNaN(number1) ? Float.NaN : number1 - this.op2.getNumber();
+		}
 	}
 	
 	/**
@@ -5392,6 +5427,11 @@ public class Compiler implements ICompiler {
 			} catch (NumberFormatException e) {}
 			return "";
 		}		
+		@Override
+		public float getNumber() throws InvalidProbabilityRangeException {
+			float number1 = this.op1.getNumber();
+			return Float.isNaN(number1) ? Float.NaN : number1 * this.op2.getNumber();
+		}
 	}
 	
 	/**
@@ -5411,6 +5451,11 @@ public class Compiler implements ICompiler {
 			} catch (NumberFormatException e) {}
 			return "";
 		}		
+		@Override
+		public float getNumber() throws InvalidProbabilityRangeException {
+			float number1 = this.op1.getNumber();
+			return Float.isNaN(number1) ? Float.NaN : number1 / this.op2.getNumber();
+		}
 	}
 	
 	/**
@@ -5430,6 +5475,10 @@ public class Compiler implements ICompiler {
 			} catch (NumberFormatException e) {}
 			return "";
 		}		
+		@Override
+		public float getNumber() throws InvalidProbabilityRangeException {
+			return -this.op1.getNumber();
+		}
 	}
 	
 	/**
@@ -5591,6 +5640,19 @@ public class Compiler implements ICompiler {
 			} else {
 				return ""+prob1;
 			}
+		}
+		
+		@Override
+		public float getNumber() throws InvalidProbabilityRangeException {
+			float number0 = this.arg0.getNumber();
+			if (Float.isNaN(number0)) {
+				return Float.NaN;
+			}
+			float number1 = this.arg1.getNumber();
+			if (Float.isNaN(number1)) {
+				return Float.NaN;
+			}
+			return this.isMax == (number0 > number1) ? number0 : number1;
 		}
 		
 		/*

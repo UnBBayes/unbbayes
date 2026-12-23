@@ -266,8 +266,10 @@ archive) shift; [ $# -eq 1 ] || die "usage: package.sh archive <folder>"; archiv
 check-jdk)
 	jlink=$(tool jlink)
 	echo "$(dirname "$(dirname "$jlink")")"
-	"$(tool java)" -version 2>&1 | head -n 1
-	"$(tool java)" -version 2>&1 | head -n 1 | grep -q '"21' || die "Java 21 needed"
+	# Java prints "Picked up JAVA_TOOL_OPTIONS: ..." or "NOTE: Picked up JDK_JAVA_OPTIONS: ..." before its version when that variable is set
+	java_version=$("$(tool java)" -version 2>&1 | grep -vE '^(NOTE: )?Picked up ' | head -n 1)
+	echo "$java_version"
+	echo "$java_version" | grep -q '"21' || die "Java 21 needed"
 	;;
 *) die "usage: package.sh app-image <platform> [<target JDK>] | archive <folder> | check-jdk" ;;
 esac

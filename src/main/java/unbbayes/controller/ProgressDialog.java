@@ -7,6 +7,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.lang.reflect.InvocationTargetException;
 import java.util.ResourceBundle;
 
 import javax.swing.JButton;
@@ -137,16 +138,18 @@ public class ProgressDialog extends JDialog
 			});
 	}
 	
-	/** start the loading 
-	 * @return boolean value indication if activity was terminated successfully or not
-	 * */
+	/**
+	 * Starts the loading and waits for it to end. Any thread may call it.
+	 * @return whether the activity ran to its end: false if the user cancelled it, or if the calling thread was
+	 *         interrupted while it waited (the activity is then cancelled, and the thread's interrupt flag stays set)
+	 */
 	public boolean load()
 	{
 		if(max>NEED_DIALOG_VALUE)
 		{
 			activity.start();
 			activityMonitor.start();
-			show();
+			showOnEventThread();
 			return !activity.wasActivityCancelled();
 		}
 		else
@@ -156,6 +159,35 @@ public class ProgressDialog extends JDialog
 		}
 	}
 	
+	/**
+	 * Shows this modal dialog on the event thread and returns once it is hidden. {@code Dialog.show()} makes the dialog
+	 * visible first and starts its modal loop a moment later; a {@code hide()} between the two finds no loop to end, and
+	 * {@code show()} then waits forever (#2899). Every {@code hide()} here runs on the event thread, so with
+	 * {@code show()} there too, none can run before the loop does.
+	 */
+	private void showOnEventThread() {
+		if (SwingUtilities.isEventDispatchThread()) {
+			show();
+			return;
+		}
+		try {
+			SwingUtilities.invokeAndWait(new Runnable() {
+				public void run() {
+					show();
+				}
+			});
+		} catch (InterruptedException e) {
+			// nobody waits for the result any more: stop the activity, whose end closes the dialog
+			activity.requestCancel();
+			Thread.currentThread().interrupt();
+		} catch (InvocationTargetException e) {
+			// show() throws only unchecked exceptions: hand on what it threw
+			activity.requestCancel();
+			activityMonitor.stop();
+			throw new IllegalStateException(e.getCause());
+		}
+	}
+
 	//--------------------------------------------------------------------//
 	
 	public final int NEED_DIALOG_VALUE = 1000;

@@ -70,6 +70,26 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
+		<!-- Spring Security and JDBC sessions (login ADR, docs/design/web-login.md, rollout item 1, #1351). With the
+		     default unbbayes.web.auth.mode=off the filter chain lets everything through, as before login existed. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-session-jdbc</artifactId>
+		</dependency>
+		<!-- sign-in with OAuth 2.0 and OpenID Connect providers (#1347). The libraries, not Boot's starter: SignInConfig
+		     builds the providers from unbbayes.web.auth.*, so no auto-configuration (which would keep provider tokens) -->
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-oauth2-client</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-oauth2-jose</artifactId>
+		</dependency>
 		<!-- the PostgreSQL op log and snapshots (design D7, issue #746), used with the postgres profile -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -97,6 +117,11 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-test</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<!-- PostgreSQL tests run a real database in Docker -->

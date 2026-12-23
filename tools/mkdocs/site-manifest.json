@@ -16,8 +16,7 @@
   "products": [
     {
       "name": "learning",
-      "_comment": "Learning 1.16.0 and the Learning API tutorial fix (#2591, after learning-v1.16.0 was cut) go live with docs-v4.50.0.1, which carries both (Rommel's go on #1038, 2026-12-22).",
-      "tag": "docs-v4.50.0.1",
+      "tag": "learning-v1.17.0",
       "tag_prefix": "learning-v",
       "pages": [
         "docs/tutorials/learning*.md",

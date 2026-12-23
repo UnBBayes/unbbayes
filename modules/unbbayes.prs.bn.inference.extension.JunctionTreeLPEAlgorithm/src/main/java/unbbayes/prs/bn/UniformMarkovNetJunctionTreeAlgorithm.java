@@ -14,6 +14,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.inference.extension.LPEText;
 import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
@@ -76,7 +77,8 @@ public class UniformMarkovNetJunctionTreeAlgorithm extends JunctionTreeAlgorithm
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#getName()
 	 */
 	public String getName() {
-		return "Markov Net (alpha)";
+		// the plug-in's own EN and PT bundles (#2330)
+		return LPEText.get("markovNetAlgorithmName");
 	}
 	
 	/**

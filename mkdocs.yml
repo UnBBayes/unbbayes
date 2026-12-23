@@ -18,6 +18,7 @@ exclude_docs: |
   requirements.txt
 # One page per SourceForge ticket (issue #188): reached from the tracker tables, not the nav.
 not_in_nav: |
+  /research/evaluation/bounded-discretization/tables.md
   /project/sourceforge/bugs/[0-9]*.md
   /project/sourceforge/feature-requests/[0-9]*.md
   /project/sourceforge/support-requests/[0-9]*.md
@@ -290,6 +291,7 @@ nav:
       - When the docs go live: developer/docs-on-release.md
       - Releasing the web editor: developer/web-release.md
       - Safety limits of the web server: developer/web-limits.md
+      - How the web server stores networks (op log and snapshots): developer/web-storage.md
       - Hosting the public web copy (Cloud Run + Neon): developer/web-hosting.md
       - Assistant evaluation: developer/assistant-evaluation.md
       - Assistant lessons: developer/assistant-lessons.md
@@ -323,12 +325,14 @@ nav:
       - Maven Central: design/maven-central.md
       - REST API v1: design/rest-v1.md
       - Web login: design/web-login.md
+      - Web sign-in screens: design/web-sign-in-ux.md
       - Web editor look and gaps: design/web-editor-ux.md
       - Learning dialog flow: design/learning-dialog.md
       - Influence-diagram nodes: design/influence-diagram-nodes.md
       - MEBN editor 2.0: design/mebn-editor-2.md
       - MEBN on Java 21 and 25: design/mebn-java-21-25.md
       - Interval answers: design/interval-answers.md
+      - LPD 2 and numeric nodes: design/lpd2.md
   - Research Corner:
       - research/index.md
       - Design deep dives:
@@ -343,6 +347,7 @@ nav:
           - "Where inference spends its time": research/performance/inference-performance.md
       - Evaluation notes:
           - "Language models recall Asia": research/evaluation/llm-memorization.md
+          - "Bounded discretization": research/evaluation/bounded-discretization.md
       - Strategy notes:
           - "What would make MEBN and PR-OWL 2 widely used": research/strategy/mebn-adoption.md
           - "MEBN structure learning: a go or no-go for 2027": research/strategy/mebn-structure-learning.md

@@ -1,8 +1,12 @@
 package unbbayes.learning.mebn;
 
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import org.json.JSONArray;
@@ -102,8 +106,8 @@ public final class Identifiers {
 
 	/**
 	 * A copy of {@code json} in which every object key and every string value equal to a key of {@code names} is replaced by
-	 * its value; other strings, numbers and booleans are kept. Used both ways: original names to identifiers on the theory,
-	 * identifiers back to original names on the export report.
+	 * its value; other strings, numbers and booleans are kept, wherever they are. The exporter uses {@link #renameTheory} and
+	 * {@link #renameReport}, which replace names in their positions only, so a data value spelled like a name is kept (#2711).
 	 *
 	 * @param json a JSONObject, JSONArray or a leaf value
 	 * @param names the replacements (exact matches only)
@@ -129,6 +133,86 @@ public final class Identifiers {
 		}
 		if (json instanceof String) {
 			return renamed((String) json, names);
+		}
+		return json;
+	}
+
+	/** The keys of a theory whose string value is a name of the schema: a type, relation or template. */
+	private static final Set<String> THEORY_NAME_KEYS = new HashSet<String>(
+			Arrays.asList("name", "src", "dst", "etype", "entity_type", "attr", "fk"));
+	/** The keys of a theory whose array holds names of the schema. */
+	private static final Set<String> THEORY_NAME_LISTS = new HashSet<String>(Arrays.asList("types", "order"));
+	/** The keys of a theory whose object is keyed by names of the schema (templates, and types for the subclasses). */
+	private static final Set<String> THEORY_NAME_MAPS = new HashSet<String>(Arrays.asList("families", "subs"));
+
+	/**
+	 * A copy of a theory ({@code mebn-learning-theory/1}) with the schema's names replaced in the schema's positions only (#2711):
+	 * the keys of {@code families} and {@code schema.subs}, the arrays {@code schema.types} and {@code schema.order}, and the
+	 * string values under {@code name}, {@code src}, {@code dst}, {@code etype}, {@code entity_type}, {@code attr} and {@code fk},
+	 * wherever they are (an arc's path, a feature, a related slot). Every other string is kept as it is, even one spelled like a
+	 * name: a description or a row label, a source, an aggregator, the format, a subclass name (in {@code schema.subs},
+	 * {@code subclass_shares} and a gate's {@code sub}). {@link #rename} replaces any string equal to a name, wherever it is.
+	 * <p>
+	 * A theory holds no data values: no entity instance names and no state names (a state is a number of states), so an instance
+	 * spelled like a name ({@code Region.TerrainType}) can only be in a findings file, whose values {@link Findings#written} never
+	 * renames (it changes the keys of its sections only).
+	 *
+	 * @param theory the learner's theory (not changed)
+	 * @param names the replacements (exact matches only), from {@link #plan}
+	 * @return the renamed copy
+	 */
+	public static JSONObject renameTheory(JSONObject theory, Map<String, String> names) throws JSONException {
+		return (JSONObject) renameAt(theory, names, THEORY_NAME_KEYS, THEORY_NAME_LISTS, THEORY_NAME_MAPS, null);
+	}
+
+	/**
+	 * A copy of an export report with the names replaced in their positions only (#2711): the keys of {@code families} and the
+	 * {@code family} of each {@code hub_counts} entry. The report's own words are kept, even when a name's identifier is spelled
+	 * the same: a template named {@code not exported} is written {@code not_exported}, which is also a {@code fidelity}.
+	 *
+	 * @param report the export report (not changed)
+	 * @param names the replacements, here identifier -> the learner's name ({@link #inverse} of the plan)
+	 * @return the renamed copy
+	 */
+	public static JSONObject renameReport(JSONObject report, Map<String, String> names) throws JSONException {
+		return (JSONObject) renameAt(report, names, Collections.singleton("family"), Collections.<String> emptySet(),
+				Collections.singleton("families"), null);
+	}
+
+	private static Object renameAt(Object json, Map<String, String> names, Set<String> nameKeys, Set<String> nameLists,
+			Set<String> nameMaps, String key) throws JSONException {
+		if (json instanceof JSONObject) {
+			JSONObject in = (JSONObject) json;
+			JSONObject out = new JSONObject();
+			boolean keyedByName = key != null && nameMaps.contains(key);
+			for (Iterator<String> it = in.keys(); it.hasNext();) {
+				String k = it.next();
+				Object v = in.get(k);
+				Object renamedValue;
+				if (v instanceof String && nameKeys.contains(k)) {
+					renamedValue = renamed((String) v, names);
+				} else if (v instanceof JSONArray && nameLists.contains(k)) {
+					JSONArray a = (JSONArray) v;
+					JSONArray b = new JSONArray();
+					for (int i = 0; i < a.length(); i++) {
+						Object e = a.get(i);
+						b.put(e instanceof String ? renamed((String) e, names) : e);
+					}
+					renamedValue = b;
+				} else {
+					renamedValue = renameAt(v, names, nameKeys, nameLists, nameMaps, k);
+				}
+				out.put(keyedByName ? renamed(k, names) : k, renamedValue);
+			}
+			return out;
+		}
+		if (json instanceof JSONArray) {
+			JSONArray in = (JSONArray) json;
+			JSONArray out = new JSONArray();
+			for (int i = 0; i < in.length(); i++) {
+				out.put(renameAt(in.get(i), names, nameKeys, nameLists, nameMaps, key));
+			}
+			return out;
 		}
 		return json;
 	}

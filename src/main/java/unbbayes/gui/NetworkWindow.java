@@ -89,6 +89,8 @@ public class NetworkWindow extends UnBBayesModule {
 	private  Network net = null; 
 	
 	private String fileName = null; 
+	/** The file the network was opened from or last saved to, or null (#2589: the bounds display reads its side file). */
+	private java.io.File file = null;
 
 	/** Non-fatal problems found while loading the file of this window (issue #116). */
 	private List<LoadWarning> loadWarnings = new ArrayList<LoadWarning>();
@@ -737,6 +739,23 @@ public class NetworkWindow extends UnBBayesModule {
 		return fileName;
 	}
 
+	/**
+	 * @return the file the network was opened from or last saved to, or null for a network never saved; the
+	 *         bounds display reads the ranges saved next to it ({@code <file>.provenance.json}, #2589)
+	 */
+	public java.io.File getFile() {
+		return file;
+	}
+
+	/**
+	 * @param file the file the network was opened from or saved to; also sets the {@linkplain #setFileName file
+	 *             name} shown in the title
+	 */
+	public void setFile(java.io.File file) {
+		this.file = file;
+		setFileName(file == null ? null : file.getName()); // as on disk, not lower-cased (#622)
+	}
+
 	public void setFileName(String fileName) {
 		this.fileName = fileName;
 		this.updateTitle(); 
@@ -880,7 +899,7 @@ public class NetworkWindow extends UnBBayesModule {
 		try {
 			ConfigurationsController.getInstance().addFileToListRecentFiles(file); 
 			window = new NetworkWindow((Network)g);	
-			((NetworkWindow)window).setFileName(file.getName()); // as on disk, not lower-cased (#622)
+			((NetworkWindow)window).setFile(file); // the name as on disk, not lower-cased (#622)
 		} catch (Exception e) {
 			throw new RuntimeException(this.resource.getString("unsupportedGraphFormat"),e);
 		}

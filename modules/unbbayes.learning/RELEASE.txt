@@ -1,7 +1,7 @@
 UNBBAYES PLUGIN - LEARNING VERSION 1.17.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
-Needs core 4.50.0 or later.
+Needs core 4.50.0 or later. Known limit: a search time limit (learn_network's time_limit_seconds, feature 2) needs core 4.51.0 or later; on core 4.50.0 the core's learn_network does not take it, and searches run with no deadline (#2650).
 
 FEATURE LIST
 Number	Request ID	Summary
@@ -97,6 +97,27 @@ Number	Request ID	Summary
 12	832		MMHC (max-min hill climbing): a max-min parents-and-children skeleton from G-squared tests, then hill climbing or tabu search limited to it.
 13	833		Bootstrap arc strength and model averaging (unbbayes.learning.bootstrap): how often each arc and direction is learned on resamples of the data, and the averaged network at a threshold.
 14	803		Tools > Learning fills in missing values with ParameterFitter's EM over the whole network instead of a per-family EM; a row with a missing parent now counts by what its known values say.
+
+BUG LIST
+Number	Request ID	Summary
+3	360		TAN searched every spanning tree; it now builds the maximum spanning tree.
+4	362		Rows with missing data were not weighted by their repetition count.
+5	363		EM for missing data did not converge on every state.
+6	364		Parameter learning mixed counts of different parent sets.
+7	365		The learning window did not report data-loading errors and went on.
+8	366		TAN ran a structure search whose result it discarded.
+9	369		Saved model files are read with a class allow-list.
+10	374		Virtual-evidence learning skipped cells that are not likelihoods without saying so; it now lists them.
+
+
+UNBBAYES PLUGIN - LEARNING VERSION 1.4.10
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 1.3.2, the version in the pom at the SVN import; its changes since 1.2.2 are not itemized.
+
+FEATURE LIST
+Number	Request ID	Summary
+4	377		BDeu metric and a hill-climbing structure search.
 
 BUG LIST
 Number	Request ID	Summary

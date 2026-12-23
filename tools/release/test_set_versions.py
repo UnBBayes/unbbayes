@@ -298,6 +298,63 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertEqual([], sv.release_notes_mismatches(root, sv.read_versions(root / "tools/release/versions.txt")))
 
 
+class PomVersionsTest(unittest.TestCase):
+    """``pom_version_mismatches`` and ``--check-poms`` (#2874): a pom's own version is its versions.txt number."""
+
+    ARTIFACT = "unbbayes.gui.mebn.prowl2rl"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+
+    def pom(self, version, artifact=ARTIFACT, folder="modules/rl"):
+        """Write a pom that also has a dependency with another version, which must not be read as its own."""
+        path = self.root / folder / "pom.xml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"<project><artifactId>{artifact}</artifactId><version>{version}</version><dependencies>"
+                        "<dependency><artifactId>junit</artifactId><version>4.13.2</version></dependency>"
+                        "</dependencies></project>\n")
+
+    def test_a_qualifier_is_ignored(self):
+        for version in ("1.0.10", "1.0.10-SNAPSHOT", "1.0.10-rc1"):
+            with self.subTest(version):
+                self.pom(version)
+                self.assertEqual([], sv.pom_version_mismatches(self.root, {self.ARTIFACT: "1.0.10"}))
+
+    def test_the_v4_50_0_case_is_reported(self):
+        self.pom("1.0.9-SNAPSHOT")
+        self.assertEqual([("modules/rl/pom.xml", self.ARTIFACT, "1.0.10", "1.0.9-SNAPSHOT")],
+                         sv.pom_version_mismatches(self.root, {self.ARTIFACT: "1.0.10"}))
+
+    def test_a_longer_number_is_not_the_same_version(self):
+        # 1.0.1 is a prefix of 1.0.10: the whole number counts
+        self.pom("1.0.10-SNAPSHOT")
+        self.assertEqual(1, len(sv.pom_version_mismatches(self.root, {self.ARTIFACT: "1.0.1"})))
+
+    def test_at_core_is_the_cores_version(self):
+        self.pom("4.51.0-SNAPSHOT", "unbbayes.modules", "modules")
+        versions = {"unbbayes": "4.51.0", "unbbayes.modules": "@core"}
+        self.assertEqual([], sv.pom_version_mismatches(self.root, versions))
+        self.pom("4.50.0-SNAPSHOT", "unbbayes.modules", "modules")
+        self.assertEqual(1, len(sv.pom_version_mismatches(self.root, versions)))
+
+    def test_a_pom_without_a_line_is_skipped(self):
+        self.pom("9.9.9", "vendored.jars")
+        self.assertEqual([], sv.pom_version_mismatches(self.root, {self.ARTIFACT: "1.0.10"}))
+
+    def test_main_fails_and_names_both_versions(self):
+        self.pom("1.0.9-SNAPSHOT")
+        file = self.root / "versions.txt"
+        file.write_text(f"{self.ARTIFACT} 1.0.10\n")
+        with unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(1, sv.main([str(file), "--root", str(self.root), "--check-poms"]))
+        self.assertIn("1.0.9-SNAPSHOT", err.getvalue())
+        self.assertIn("names 1.0.10", err.getvalue())
+        self.pom("1.0.10-SNAPSHOT")
+        self.assertEqual(0, sv.main([str(file), "--root", str(self.root), "--check-poms"]))
+
+
 class FrozenNotesTest(unittest.TestCase):
     """``--check-frozen`` (#1556): RELEASE.txt sections a ``v*`` tag released stay as the tag has them."""
 
@@ -670,6 +727,43 @@ class FrozenPullRequestTest(unittest.TestCase):
                                       assets=lambda root, tag, repo: self.assets.get(tag))
         self.assertEqual([], errors)
         return sv.frozen_pr_problems(self.root, self.base, refs)
+
+    def listed(self, *pairs):
+        """An exceptions value as ``read_frozen_exceptions`` returns it: cases found against v4.49.0."""
+        return ("v4.49.0", {(path, version): "relabelled after the tag" for path, version in pairs})
+
+    PATH = "modules/unbbayes.prs.sbn/RELEASE.txt"
+
+    def problems_with(self, notes, exceptions, skipped=None):
+        self.notes.write_text(notes)
+        refs, errors = sv.frozen_refs(self.root, "v4.49.0", assets=lambda root, tag, repo: self.assets.get(tag))
+        self.assertEqual([], errors)
+        return sv.frozen_pr_problems(self.root, self.base, refs, exceptions, skipped)
+
+    def test_a_listed_pair_passes_and_is_reported(self):
+        # #2321: the 0.1.4 section differs from v4.49.0, and exactly that path and version are listed
+        skipped = []
+        edited = self.RELEASED.replace("A fix.", "A fix.\n2\t11\t\tLate.")
+        self.assertEqual([], self.problems_with(edited, self.listed((self.PATH, "0.1.4")), skipped))
+        self.assertEqual(1, len(skipped))
+        self.assertIn("0.1.4 section differs from v4.49.0", skipped[0])
+
+    def test_an_unlisted_version_of_a_listed_file_still_fails(self):
+        edited = self.RELEASED.replace("An older fix.", "An older fix, reworded.")
+        found = self.problems_with(edited, self.listed((self.PATH, "0.1.4")))
+        self.assertEqual(1, len(found))
+        self.assertIn("0.1.3 section, released in v4.49.0", found[0])
+
+    def test_a_listed_path_with_another_version_does_not_cover_this_one(self):
+        edited = self.RELEASED.replace("A fix.", "A fix, reworded.")
+        found = self.problems_with(edited, self.listed((self.PATH, "0.1.2")))
+        self.assertEqual(1, len(found))
+        self.assertIn("0.1.4 section, released in v4.49.0", found[0])
+
+    def test_a_pair_listed_against_another_tag_does_not_cover_this_one(self):
+        edited = self.RELEASED.replace("A fix.", "A fix, reworded.")
+        found = self.problems_with(edited, ("v4.48.85", {(self.PATH, "0.1.4"): "found against another tag"}))
+        self.assertEqual(1, len(found))
 
     def test_editing_a_frozen_section_fails_and_names_the_tag(self):
         found = self.problems(self.RELEASED.replace("A fix.", "A fix.\n2\t11\t\tLate."))
