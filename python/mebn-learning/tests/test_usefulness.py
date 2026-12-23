@@ -237,11 +237,13 @@ def test_cost_adds_the_times_and_keeps_the_largest_peak():
 # --- isolation ----------------------------------------------------------------------------------------------------
 
 
-# The comparison report (#2581) is the one module that uses the measures: a new command, loaded only when it runs.
-USES_USEFULNESS = {"usefulness.py", "compare.py"}
+# The comparison report (#2581) uses the measures: a new command, loaded only when it runs. So do the learn-back runs
+# (#2567): lback_run and lback_dq are run as their own module (python -m mebn_learning.lback_run), and neither the
+# command line nor any frozen command imports them (test_loading_the_command_line_... below checks it at run time).
+USES_USEFULNESS = {"usefulness.py", "compare.py", "lback_run.py", "lback_dq.py"}
 
 
-COMPARE_CALLERS = ("cli.py", "e2e.py")
+COMPARE_CALLERS = ("cli.py", "e2e.py", "lback_run.py")
 
 
 def test_no_module_of_the_package_imports_usefulness():

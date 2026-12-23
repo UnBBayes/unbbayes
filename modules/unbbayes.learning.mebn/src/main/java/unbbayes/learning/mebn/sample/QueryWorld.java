@@ -1,0 +1,133 @@
+package unbbayes.learning.mebn.sample;
+
+import java.io.File;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import unbbayes.prs.mebn.ssbn.HeadlessMebn;
+import unbbayes.prs.mebn.ssbn.HeadlessMebn.Finding;
+import unbbayes.prs.mebn.ssbn.HeadlessMebn.Model;
+import unbbayes.prs.mebn.ssbn.HeadlessMebn.Question;
+
+/**
+ * Queries an MTheory on one sampled world only, headless (#2567, the learn-back demonstration):
+ *
+ * <pre>
+ * java -cp ... unbbayes.learning.mebn.sample.QueryWorld MTHEORY.ubf CALL.json
+ * </pre>
+ *
+ * <p>{@code CALL.json} is the input of {@link unbbayes.prs.mebn.ssbn.HeadlessMebnCli}: {@code entities}, {@code findings} and
+ * {@code queries}. The output is {@link HeadlessMebn.Result#toJson()} on standard output, or
+ * {@code {"error":{"code":..,"message":..}}} with exit code 2 (a bad command line: exit code 1).</p>
+ *
+ * <p>The one difference from {@code HeadlessMebnCli}: before the query, the MTheory's own entity instances and findings are removed,
+ * as {@link Grounder} removes them before it grounds a population ({@code Grounder.emptyWorld}). A model file may carry instances of
+ * its own (FraudInPublicProcurement-v04 stores a {@code procurement1}); the sampler never sees them, so a query that answers for a
+ * sampled world must not see them either. Without this, that stray procurement leaves a context node unknown and the SSBN fails.</p>
+ */
+public final class QueryWorld {
+
+	private QueryWorld() {
+	}
+
+	/** Runs the command line and exits with its code. */
+	public static void main(String[] args) {
+		System.exit(run(args, System.out, System.err));
+	}
+
+	/**
+	 * Runs the command line without exiting (for tests).
+	 *
+	 * @return 0 on success, 1 on a bad command line, 2 when the call fails (the error is written as JSON to {@code out})
+	 */
+	static int run(String[] args, PrintStream out, PrintStream err) {
+		if (args.length != 2) {
+			err.println("usage: QueryWorld MTHEORY.ubf CALL.json");
+			return 1;
+		}
+		try {
+			JSONObject call;
+			try {
+				call = new JSONObject(new String(Files.readAllBytes(new File(args[1]).toPath()), StandardCharsets.UTF_8));
+			} catch (Exception e) {
+				throw new IllegalArgumentException("Cannot read " + args[1] + " as JSON: " + e.getMessage(), e);
+			}
+			Model model = load(new File(args[0]));
+			out.println(HeadlessMebn.query(model, entities(call), findings(call), questions(call), new HeadlessMebn.Options()).toJson());
+			return 0;
+		} catch (HeadlessMebn.HeadlessMebnException e) {
+			out.println(error(e.getCode().name(), e.getMessage()));
+			return 2;
+		} catch (RuntimeException e) { // a call that is not of the documented shape
+			out.println(error("BAD_INPUT", String.valueOf(e.getMessage())));
+			return 2;
+		}
+	}
+
+	/** Loads an MTheory and removes the entity instances and findings its file carries, as the sampler does. */
+	static Model load(File ubf) throws HeadlessMebn.HeadlessMebnException {
+		Model model = HeadlessMebn.load(ubf);
+		Grounder.emptyWorld(model.getMebn());
+		return model;
+	}
+
+	private static JSONObject error(String code, String message) {
+		return new JSONObject().put("error", new JSONObject().put("code", code).put("message", message));
+	}
+
+	/** {@code entities}: type name to entity names; types sorted, as {@code HeadlessMebnCli} sorts them. */
+	static Map<String, List<String>> entities(JSONObject call) {
+		Map<String, List<String>> map = new LinkedHashMap<String, List<String>>();
+		JSONObject e = call.optJSONObject("entities");
+		if (e != null) {
+			List<String> types = new ArrayList<String>(e.keySet());
+			Collections.sort(types);
+			for (String type : types) {
+				map.put(type, strings(e.getJSONArray(type)));
+			}
+		}
+		return map;
+	}
+
+	static List<Finding> findings(JSONObject call) {
+		List<Finding> list = new ArrayList<Finding>();
+		JSONArray a = call.optJSONArray("findings");
+		for (int i = 0; a != null && i < a.length(); i++) {
+			JSONObject f = a.getJSONObject(i);
+			List<String> args = strings(f.optJSONArray("arguments"));
+			list.add(new Finding(f.getString("node"), args.toArray(new String[args.size()]), f.getString("state")));
+		}
+		return list;
+	}
+
+	static List<Question> questions(JSONObject call) {
+		JSONArray a = call.optJSONArray("queries");
+		if (a == null) {
+			throw new IllegalArgumentException("The input has no \"queries\"");
+		}
+		List<Question> list = new ArrayList<Question>();
+		for (int i = 0; i < a.length(); i++) {
+			JSONObject q = a.getJSONObject(i);
+			List<String> args = strings(q.optJSONArray("arguments"));
+			list.add(new Question(q.getString("node"), args.toArray(new String[args.size()])));
+		}
+		return list;
+	}
+
+	private static List<String> strings(JSONArray a) {
+		List<String> list = new ArrayList<String>();
+		for (int i = 0; a != null && i < a.length(); i++) {
+			list.add(a.getString(i));
+		}
+		return list;
+	}
+}

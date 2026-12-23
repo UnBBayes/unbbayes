@@ -50,10 +50,11 @@ def data_set_name(model: str, scale: int, role: str, smoke: bool = False) -> str
     return f"L-back/{model}/x{scale}{'-smoke' if smoke else ''}/{role}"
 
 
-def seed(model: str, scale: int, role: str, item: int) -> int:
+def seed(model: str, scale: int, role: str, item: int, smoke: bool = False) -> int:
     """The seed of one world: its data set's base seed plus the item's index. The same integer seeds the population
-    rule (Python's ``random.Random``) and the sampler (the Java side), which are separate generators."""
-    return seed_base(data_set_name(model, scale, role)) + item
+    rule (Python's ``random.Random``) and the sampler (the Java side), which are separate generators. ``smoke`` names
+    the smoke run's data set (``x1-smoke``); ``worlds`` computes every seed through this function."""
+    return seed_base(data_set_name(model, scale, role, smoke)) + item
 
 
 def _names(prefix: str, n: int) -> list[str]:
@@ -328,7 +329,7 @@ def worlds() -> list[dict]:
                             "role": role,
                             "item": item,
                             "data_set": s,
-                            "seed": seed_base(s) + item,
+                            "seed": seed(m.id, scale, role, item, smoke),
                             "file": f"{m.id}-{tag}-{role}-{item}.population.json",
                         }
                     )
