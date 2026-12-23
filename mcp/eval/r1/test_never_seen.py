@@ -191,6 +191,38 @@ class Conversation(unittest.TestCase):
         self.assertFalse(ns.good_answers(q[:6] + [0.37] + q[7:]))
 
 
+class CommittedRecord(unittest.TestCase):
+    """The record of the real run, checked without Java."""
+
+    def replies(self):
+        for a in ns.record()["attempts"]:
+            with open(ns.reply_path(a["seed"]), encoding="utf-8") as f:
+                yield a, json.load(f)
+
+    def test_every_reply_is_kept_from_seed_1_on_with_what_pins_it(self):
+        rec = ns.record()
+        self.assertEqual([a["seed"] for a in rec["attempts"]], list(range(1, len(rec["attempts"]) + 1)))
+        self.assertEqual(len(os.listdir(ns.REPLIES)), len(rec["attempts"]))
+        self.assertEqual([a["seed"] for a in rec["attempts"] if a["verdict"] == "accepted"],
+                         [n["seed"] for n in rec["networks"]])
+        self.assertEqual(tuple(n["name"] for n in rec["networks"]), ns.NAMES)
+        for a, r in self.replies():
+            self.assertEqual((r["seed"], r["model"], r["digest"], r["options"], r["prompt_sha256"]),
+                             (a["seed"], ns.MODEL, ns.MODEL_DIGEST, ns.OPTIONS, ns.PROMPT_SHA256))
+            self.assertTrue(r["ollama_version"] and r["date"])
+
+    def test_the_used_networks_come_from_the_replies(self):
+        rec = ns.record()
+        for i, n in enumerate(rec["networks"]):
+            with open(ns.reply_path(n["seed"]), encoding="utf-8") as f:
+                obj = ns.parse_reply(json.load(f)["reply"])[0]
+            self.assertEqual(ns.requirements(obj), [])
+            written = ns.as_written(n["name"], obj)
+            self.assertEqual(json.loads(json.dumps(ns.unround(written, ns.SEED + 10 * i)["nodes"])), n["nodes"])
+            self.assertEqual(n["situation"]["story"], obj["story"].strip())
+            self.assertEqual(n["situation"]["e0"], {obj["noticed"]["variable"]: obj["noticed"]["state"]})
+
+
 @unittest.skipUnless(java_ready(), "needs Java and UNBBAYES_EVAL_CLASSPATH")
 class WithUnBBayes(unittest.TestCase):
 
@@ -221,7 +253,11 @@ class WithUnBBayes(unittest.TestCase):
             self.assertEqual(asked, [1, 2, 3, 4])
             self.assertEqual([a["verdict"] for a in made["attempts"]], ["rejected", "accepted", "rejected", "accepted"])
             self.assertEqual([(n["name"], n["seed"]) for n in made["networks"]], [("new_a", 2), ("new_b", 4)])
-            self.assertEqual(made, ns.judge_all(d, replies))           # verify reads the same verdicts back
+            self.assertEqual(made, ns.judge_all(d, replies))  # verify reads the same verdicts back
+
+    def test_judging_the_kept_replies_again_gives_the_record(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(json.loads(json.dumps(ns.judge_all(d))), ns.record())
 
 
 if __name__ == "__main__":

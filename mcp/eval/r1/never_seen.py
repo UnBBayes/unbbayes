@@ -261,7 +261,7 @@ def as_written(name, obj):
         rows = {tuple(r["given"][p] for p in n["parents"]): r["p"] for r in n["cpt"]}
         nodes.append({"name": n["name"], "description": n["description"].strip(), "states": list(n["states"]),
                       "parents": list(n["parents"]),
-                      "cpt": [{"given": dict(zip(n["parents"], c)), "p": [x / sum(rows[c]) for x in rows[c]]}
+                      "cpt": [{"given": dict(zip(n["parents"], c)), "p": [x / math.fsum(rows[c]) for x in rows[c]]}
                               for c in itertools.product(*[by[p]["states"] for p in n["parents"]])]})
     return {"name": name, "nodes": nodes}
 

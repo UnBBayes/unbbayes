@@ -382,6 +382,8 @@ def generate(out, networks=NETWORKS, work=None, log=print):
                                     "references": references(queries, original_truths)}
         manifest["networks"][name] = entry
         log("%s: %d nodes, signs %s" % (name, entry["nodes"], entry["signs"]))
+    if tuple(networks) == NETWORKS:
+        manifest["baselines"] = baselines(out, log)
     with open(os.path.join(out, "t3-manifest.json"), "w") as f:
         json.dump(manifest, f, indent=1)
     return manifest
@@ -394,6 +396,31 @@ def baseline_queries(spec, net, out):
     got = answers(out, net, candidates)
     return [{**candidates[i], "states": got[i]["states"], "truth": got[i]["p"]}
             for i in select_queries({"original": got}, QUERIES)]
+
+
+def baselines(out, log=print):
+    """The never-seen baselines: `incident` and `ads` (t4_conversations.py) and the two of never_seen.py. No published
+    original exists, so there are no twins, and the only model-free reference is the uniform one."""
+    import never_seen
+    import t4_conversations
+    specs = [t4_conversations.spec_from_tuples(n, rows) for n, rows in t4_conversations.NETWORKS.items()]
+    specs += [spec for spec, _ in never_seen.networks()]
+    entries = {}
+    for spec in specs:
+        name = spec["name"]
+        sp, net = (os.path.join(out, "t3_%s%s" % (name, x)) for x in (".spec.json", ".net"))
+        with open(sp, "w") as f:
+            json.dump(spec, f)
+        t1.kit("build", sp, net)
+        queries = baseline_queries(spec, net, out)
+        if len(queries) < QUERIES:
+            raise RuntimeError("only %d usable queries for %s" % (len(queries), name))
+        uniform = references(queries, [q["truth"] for q in queries])["uniform"]
+        entries[name] = {"id": "t3_" + name, "nodes": len(spec["nodes"]),
+                         "arcs": sum(len(x["parents"]) for x in spec["nodes"]), "queries": queries,
+                         "references": {"uniform": uniform}}
+        log("%s: %d nodes" % (name, len(spec["nodes"])))
+    return entries
 
 
 def rename_query(query, rename=None):
