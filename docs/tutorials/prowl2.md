@@ -319,8 +319,8 @@ tenders in market M1 in the third period, Q3; its two tenderers, O1 and O2; and 
 Is there collusion for the lot? Click **Execute Query**, the first button of the tool bar, select **Collusion(l)**,
 click the green arrow, choose **L1**, and click the last button, **Execute Query**.
 
-![The Query dialog: "Select argument values:", with L1 (Lot) chosen for Lot_label, over the MEBN editor](../assets/tutorials/prowl2-procurement/light/03-query.png#only-light)
-![The Query dialog: "Select argument values:", with L1 (Lot) chosen for Lot_label, over the MEBN editor](../assets/tutorials/prowl2-procurement/dark/03-query.png#only-dark)
+![The Query dialog: "Select the arguments' values:", with L1 (Lot) chosen for Lot_label, over the MEBN editor](../assets/tutorials/prowl2-procurement/light/03-query.png#only-light)
+![The Query dialog: "Select the arguments' values:", with L1 (Lot) chosen for Lot_label, over the MEBN editor](../assets/tutorials/prowl2-procurement/dark/03-query.png#only-dark)
 
 UnBBayes builds a network from the scene: the cartel through the three periods, the buyer, and who controls the two
 firms. Its last node, **Collusion__L1**, is the answer.
@@ -330,7 +330,7 @@ firms. Its last node, **Collusion__L1**, is the answer.
 
 | Node | P(true) |
 |---|---|
-| CartelActive__M1_Q3 | 15.92% |
+| CartelActive__m1_q3 | 15.92% |
 | Collusion__L1 | 17.02% |
 
 Nothing suspicious has been observed yet, so 17% is what the model expects before any red flag: the noisy-or of the

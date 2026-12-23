@@ -320,7 +320,7 @@ empresas. O último nó, **Collusion__L1**, é a resposta.
 
 | Nó | P(true) |
 |---|---|
-| CartelActive__M1_Q3 | 15,92 % |
+| CartelActive__m1_q3 | 15,92 % |
 | Collusion__L1 | 17,02 % |
 
 Nada suspeito foi observado ainda, então 17 % é o que o modelo espera antes de qualquer sinal de alerta: o noisy-or
