@@ -226,7 +226,7 @@ than `exact`) is flagged `export_fidelity` in its row.
   - `QueryWorld` first removes the entities and findings that the model's file carries, as the sampler does, and a `.plm`
     beside the model is not read. The data were not sampled from those facts, and the learned model doesn't have them
     ([#2886](https://github.com/UnBBayes/unbbayes/issues/2886)).
-  - In MEBN 1.22.0 a failed SSBN can break later calls in the same process
+  - In MEBN 1.22.0 a failed SSBN could break later calls in the same process. MEBN 1.23.0, which the bridge jar holds, fixed that
     ([#1771](https://github.com/UnBBayes/unbbayes/issues/1771)).
   - One process per call also keeps one model's memory from counting against the other's.
 - **Settings:** `--max-cells` and `--timeout-ms` pass through to `QueryWorld`. The marginals are the engine's `float32`.

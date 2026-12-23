@@ -12,10 +12,10 @@ queries and compares with the original. The whole cycle runs headless in one com
   - `compare`: the learned theory against the original (structure, parameters, queries);
   - `setup-java`: downloads the bridge jar once.
 - **The Java bridge jar** `mebn-learning-bridge-0.2.0.jar`, a release asset with its `.sha256`. It holds the module's classes,
-  the released core 4.50.0 and the released MEBN plug-in 1.22.0, so `export`, `query` and `compare` run without Maven.
+  the released core 4.50.0 and the released MEBN plug-in 1.23.0, so `export`, `query` and `compare` run without Maven.
   `setup-java` fetches it.
 - **A preview UnBBayes plug-in** `unbbayes.learning.mebn-0.2.0-dist.zip`, a release asset with its `.sha256`, for UnBBayes
-  4.50.0 or later with the MEBN plug-in 1.22.0 or later. It adds Tools > "Learn MTheory from data... (preview)", in EN and PT.
+  4.50.0 or later with the MEBN plug-in 1.22.0 or later (1.23.0 recommended). It adds Tools > "Learn MTheory from data... (preview)", in EN and PT.
   It is a preview: it runs the `mebn-learning` program, which you install separately, and its dialog may change.
 - **Learn-back tooling** (#2567): the run record (`docs/l-back/run-record.md`), `python -m mebn_learning.lback_run` and its
   amendments 1, 2 and 4. It is research tooling for the learn-back (demonstration), on development data, not confirmation. This
@@ -33,7 +33,9 @@ mebn-learning --version
 mebn-learning setup-java
 ```
 
-For the menu item inside UnBBayes, install UnBBayes 4.50.0 and the MEBN plug-in 1.22.0. Then unzip
+For the menu item inside UnBBayes, install UnBBayes 4.50.0 and the MEBN plug-in
+[1.23.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.23.0). The menu item also works with MEBN 1.22.0, but there your own
+queries in the MEBN window can show zeros instead of an error when the findings are impossible (#2731). Then unzip
 `unbbayes.learning.mebn-0.2.0-dist.zip` from this release into the `plugins` folder of your UnBBayes folder, and start
 UnBBayes.
 

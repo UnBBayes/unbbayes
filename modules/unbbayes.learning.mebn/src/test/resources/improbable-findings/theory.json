@@ -1,0 +1,142 @@
+{
+ "format": "mebn-learning-theory/1",
+ "min_support": 20,
+ "schema": {
+  "types": [
+   "Site",
+   "Sensor"
+  ],
+  "fks": [
+   {
+    "name": "at",
+    "src": "Sensor",
+    "dst": "Site"
+   }
+  ],
+  "attrs": [
+   {
+    "name": "Wet",
+    "etype": "Site",
+    "r": 2
+   },
+   {
+    "name": "Reading",
+    "etype": "Sensor",
+    "r": 4
+   }
+  ],
+  "subs": {
+   "Site": [],
+   "Sensor": []
+  },
+  "order": [
+   "Wet",
+   "Reading"
+  ]
+ },
+ "subclass_shares": {},
+ "families": {
+  "Wet": {
+   "entity_type": "Site",
+   "states": 2,
+   "arcs": [],
+   "map": {
+    "features": [],
+    "gate": null,
+    "gate_probability": 0.0,
+    "posterior_weight": 1.0,
+    "table": [
+     [
+      0.75,
+      0.25
+     ]
+    ],
+    "source": "data",
+    "rows": [
+     {
+      "label": "all groundings",
+      "cases": 100,
+      "probabilities": [
+       0.75,
+       0.25
+      ],
+      "low": false
+     }
+    ],
+    "related": []
+   },
+   "log_evidence": 0.0,
+   "local_distribution": "table"
+  },
+  "Reading": {
+   "entity_type": "Sensor",
+   "states": 4,
+   "arcs": [],
+   "map": {
+    "features": [
+     {
+      "path": [
+       {
+        "fk": "at",
+        "fwd": true
+       }
+      ],
+      "attr": "Wet",
+      "agg": [
+       "VALUE"
+      ]
+     }
+    ],
+    "gate": null,
+    "gate_probability": 0.0,
+    "posterior_weight": 1.0,
+    "table": [
+     [
+      0.01,
+      0.89,
+      0.1,
+      0.0
+     ],
+     [
+      0.89,
+      0.01,
+      0.1,
+      0.0
+     ]
+    ],
+    "source": "data",
+    "rows": [
+     {
+      "label": "Wet via at = 0",
+      "cases": 100,
+      "probabilities": [
+       0.01,
+       0.89,
+       0.1,
+       0.0
+      ],
+      "low": false
+     },
+     {
+      "label": "Wet via at = 1",
+      "cases": 100,
+      "probabilities": [
+       0.89,
+       0.01,
+       0.1,
+       0.0
+      ],
+      "low": false
+     }
+    ],
+    "related": []
+   },
+   "log_evidence": 0.0,
+   "local_distribution": "table"
+  }
+ },
+ "aggregators": [
+  "ANY",
+  "VALUE"
+ ]
+}

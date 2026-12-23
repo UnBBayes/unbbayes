@@ -255,4 +255,68 @@ public class MainTest {
 				"T0x0", "--out", out), "no node NoSuchNode");
 		assertTrue(!new File(out).exists());
 	}
+
+	/** Findings of a Site with one Sensor per number in {@code readings}, the state each one read. */
+	private File sensors(int... readings) throws Exception {
+		org.json.JSONArray sensors = new org.json.JSONArray(), at = new org.json.JSONArray(), values = new org.json.JSONArray();
+		for (int i = 0; i < readings.length; i++) {
+			sensors.put("n" + i);
+			at.put(new org.json.JSONArray().put("n" + i).put("site"));
+			values.put(readings[i]);
+		}
+		JSONObject findings = new JSONObject().put("entities", new JSONObject().put("Site", new org.json.JSONArray().put("site")).put("Sensor", sensors))
+				.put("relations", new JSONObject().put("at", at)).put("subclasses", new JSONObject())
+				.put("states", new JSONObject().put("order", new org.json.JSONArray().put("Reading")).put("values", new JSONObject().put("Reading", values)));
+		File f = tmp.newFile();
+		Files.write(f.toPath(), findings.toString().getBytes(StandardCharsets.UTF_8));
+		return f;
+	}
+
+	private Run wet(File findings, File out) throws Exception {
+		return run("query", new File("src/test/resources/improbable-findings/theory.json").getAbsolutePath(), findings.getPath(), "--node", "Wet",
+				"--entity", "site", "--observe", "Reading", "--out", out.getPath());
+	}
+
+	/**
+	 * #2712: 60 sensors that read 0 and 61 that read 1 pull the site's state opposite ways with ordinary probabilities (0.01 and 0.89), and the
+	 * engine's floats underflow to zeros, which the command gave as the answer. The pairs cancel, so one reading of 1 is left to compute by hand.
+	 */
+	@Test
+	public void findingsTooImprobableForFloatsAreStillAnsweredExactly() throws Exception {
+		int[] readings = new int[121];
+		java.util.Arrays.fill(readings, 60, 121, 1);
+		File out = new File(tmp.getRoot(), "improbable.json");
+		Run q = wet(sensors(readings), out);
+		assertEquals(q.err, 0, q.code);
+		JSONObject got = new JSONObject(new String(Files.readAllBytes(out.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries").getJSONObject(0);
+		double dry = 0.75 * 0.89, wet = 0.25 * 0.01;
+		assertEquals(dry / (dry + wet), got.getJSONArray("probabilities").getDouble(0), 1e-5);
+		assertEquals(wet / (dry + wet), got.getJSONArray("probabilities").getDouble(1), 1e-5);
+	}
+
+	/** #2712: a reading that the model gives probability zero has no posterior: an error that names it, and no file with zeros. */
+	@Test
+	public void impossibleFindingsAreAnErrorNotZeros() throws Exception {
+		File out = new File(tmp.getRoot(), "impossible.json");
+		Run q = wet(sensors(1, 3), out);
+		assertEquals(q.out, 1, q.code);
+		assertTrue(q.err, q.err.contains("probability zero") && q.err.contains("Wet(site)") && q.err.contains("Reading__n1"));
+		assertTrue("no answer is written", !out.exists());
+	}
+
+	/** #2712: Protege's .repository file beside the .owl holds the absolute path of the PR-OWL file on this computer; the export opens without it. */
+	@Test
+	public void anExportLeavesNoFileWithAPathOfThisComputer() throws Exception {
+		File ubf = new File(tmp.newFolder("exported"), "sites.ubf");
+		Run e = run("export", new File("src/test/resources/improbable-findings/theory.json").getAbsolutePath(), ubf.getPath());
+		assertEquals(e.err, 0, e.code);
+		String[] files = ubf.getParentFile().list();
+		java.util.Arrays.sort(files);
+		assertEquals("[sites.owl, sites.ubf]", java.util.Arrays.toString(files));
+		for (File f : ubf.getParentFile().listFiles()) {
+			String text = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+			assertTrue(f.getName(), !text.contains(System.getProperty("user.home")) && !text.contains(tmp.getRoot().getCanonicalPath()));
+		}
+		assertTrue(unbbayes.io.mebn.UbfIO.getInstance().loadMebn(ubf.getCanonicalFile()).getDomainResidentNode("Reading") != null);
+	}
 }

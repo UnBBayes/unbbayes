@@ -2,6 +2,7 @@
 
 import argparse
 import importlib.util
+import re
 import zipfile
 from pathlib import Path
 
@@ -132,3 +133,13 @@ def test_a_version_other_than_plugin_xml_s_stops_the_build_before_anything_is_fe
     with pytest.raises(SystemExit, match="not 9.9.9"):
         build_plugin_zip.build(args)
     assert not any(tmp_path.iterdir())
+
+
+def test_the_plugin_is_compiled_against_the_oldest_mebn_it_accepts():
+    """#2712: the bridge jar bundles a newer MEBN, so the two versions are apart, and plugin.xml's minimum is the one compiled against."""
+    minimum = re.search(
+        r'plugin-id="unbbayes.prs.mebn" plugin-version="([^"]+)" match="greater-or-equal"',
+        PLUGIN_XML.read_text(encoding="utf-8"),
+    )
+    assert minimum is not None and minimum.group(1) == build_plugin_zip.MEBN_MINIMUM_VERSION
+    assert build_plugin_zip.build_bridge.MEBN_PLUGIN_VERSION == "1.23.0"

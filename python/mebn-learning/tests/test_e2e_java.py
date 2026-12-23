@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mebn_learning import compare, e2e
+from mebn_learning import bridge, compare, e2e
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("MEBN_LEARNING_CLASSPATH"), reason="needs the Java side ($MEBN_LEARNING_CLASSPATH)"
@@ -147,3 +147,16 @@ def test_a_second_run_with_the_same_seed_writes_the_same_files(run_dir, tmp_path
     first, second = _report(run_dir), _report(again)
     for part in ("run", "inputs_sha256", "unmapped", "structure", "parameters"):
         assert first[part] == second[part], part
+
+
+def test_no_file_of_a_run_names_a_folder_of_this_computer(run_dir):
+    """#2712: a run folder is made to be shared. The MTheory's .repository file and the export's log named the user's folders."""
+    folders = {
+        str(p)
+        for f in (Path.home(), bridge.cache_dir(), run_dir, Path(os.environ["MEBN_LEARNING_CLASSPATH"]).parent)
+        for p in (f.absolute(), f.resolve())
+    }
+    files = [p for p in run_dir.rglob("*") if p.is_file()]
+    assert {"report.json", "export.log", "learned.owl", "cost.json"} <= {p.name for p in files}
+    found = [(p.name, f) for p in files for f in folders if f.encode() in p.read_bytes()]
+    assert found == []
