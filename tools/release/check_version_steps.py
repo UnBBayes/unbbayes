@@ -28,12 +28,17 @@ checked. Lines whose version is not ``x.y.z`` (``@core``) are not checked.
 
     python3 tools/release/check_version_steps.py              # from anywhere in a checkout with the tags fetched
 
+**On a core release branch** (``--target release/4.51.0``), a plug-in may also be at an older released number: the
+branch carries the plug-ins published when it was cut, and one may be released again before the core is (#2856). The
+number must be one that was really released, the core's own line gets no exception, and each case is printed.
+
 Needs the release tags and ``release/*`` branches locally; CI fetches them at depth 1 (``checks.yml``, step ``version-steps``). Exits 1 with
 one line per wrong component, 0 otherwise. Only the standard library.
 """
 
 from __future__ import annotations
 
+import argparse
 import functools
 import re
 import subprocess
@@ -102,6 +107,19 @@ def merge_released(*sources: dict[str, str]) -> dict[str, tuple[int, int, int]]:
     return best
 
 
+def carried_versions(current: dict[str, str], released: dict[str, tuple[int, int, int]],
+                     sources: list[dict[str, str]]) -> dict[str, str]:
+    """The plug-ins of ``current`` at an older version than ``released`` that one of ``sources`` did release: what a
+    core release branch may carry (#2856). Never the core itself."""
+    out = {}
+    for name, version in current.items():
+        nxt = parse(version)
+        if (name != set_versions.CORE and nxt is not None and name in released and nxt < released[name]
+                and any(source.get(name) == version for source in sources)):
+            out[name] = version
+    return out
+
+
 # ---- git ---------------------------------------------------------------------------------------------------------
 
 def git(*args: str) -> str:
@@ -151,8 +169,8 @@ def final_pom_versions(ref: str) -> dict[str, str]:
     return out
 
 
-def released_versions() -> tuple[str, dict[str, tuple[int, int, int]]]:
-    """The last core tag and every component's released number (see the module docstring)."""
+def released_sources() -> tuple[str, list[dict[str, str]]]:
+    """The last core tag, and the versions each tag and cut branch released (see the module docstring)."""
     base = last_core_tag()
     if base is None:
         raise SystemExit("check_version_steps: no final core tag v<x.y.z> here; fetch the tags first")
@@ -160,13 +178,27 @@ def released_versions() -> tuple[str, dict[str, tuple[int, int, int]]]:
     sources += [final_pom_versions(t) for t in tags_since(base)]
     # a cut branch owns its version from the cut on, before its tag (#2849)
     sources += [final_pom_versions(ref) for ref, _ in set_versions.cut_branches(ROOT)]
+    return base, sources
+
+
+def released_versions() -> tuple[str, dict[str, tuple[int, int, int]]]:
+    """The last core tag and every component's released number: the highest among ``released_sources``."""
+    base, sources = released_sources()
     return base, merge_released(*sources)
 
 
-def main() -> int:
-    base, released = released_versions()
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--target", default=None, help="the branch a pull request targets; on a core release branch "
+                                                       "(release/x.y.z) a plug-in may be at an older released version (#2856)")
+    args = parser.parse_args(argv or [])
+    base, sources = released_sources()
+    released = merge_released(*sources)
     current = read_versions((ROOT / VERSIONS).read_text(encoding="utf-8"))
-    bad = wrong_steps(current, released)
+    carried = carried_versions(current, released, sources) if set_versions.is_core_release(args.target) else {}
+    for name, version in carried.items():
+        print(f"note: {name}: this core release carries {version}; {'.'.join(map(str, released[name]))} is newer (#2856)")
+    bad = wrong_steps({n: v for n, v in current.items() if n not in carried}, released)
     for line in bad:
         print(f"::error file={VERSIONS}::{line}")
     print(f"version-steps: {len(current)} components against {base}, the final tags since and the cut release branches; "
@@ -175,4 +207,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
