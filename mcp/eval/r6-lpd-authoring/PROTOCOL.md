@@ -31,7 +31,7 @@ a commit cited in the results:
    item is reported and excluded, never edited.
 3. **The prompts** (commit C).
 4. **The harnesses, validated:** every reference script, in both languages, must reproduce its reference
-   table to 1e-12 before any model runs (commit D). An item whose reference script fails is excluded
+   table to 1e-6 (§10, deviation 1) before any model runs (commit D). An item whose reference script fails is excluded
    and reported.
 5. **The runs** (§6).
 
@@ -104,7 +104,7 @@ For each model and language, over the items each language's reference script can
 
 - **M1, first-try compile rate:** scripts that compile with no error, out of the items.
 - **M2, compile rate after one repair.**
-- **M3, equal-table rate:** compiled scripts whose table equals the reference to 1e-9 in every cell, out
+- **M3, equal-table rate:** compiled scripts whose table equals the reference to 1e-6 in every cell (§10, deviation 1), out
   of the items. Reported at first try and after repair.
 
 **Exploratory** (labelled as such):
@@ -138,3 +138,16 @@ The pilot reports; the #2597 design note decides. These readings are fixed in ad
   The descriptions are Claude-written English.
 - Today's compiler is the real one. LPD 2's is a pilot interpreter, validated only on the reference
   scripts.
+
+## 10. Deviations (recorded before any model run)
+
+| # | Date | Change | Why |
+|---|---|---|---|
+| 1 | 2026-12-23 | **The tolerance for the harness gate (§2) and for M3 is 1e-6 per cell in both languages,** in place of 1e-12 and 1e-9 | Commit D found that today's compiler stores tables as 32-bit floats (`PotentialTable`), so a correct script such as `Quiet = 1 - Busy` lands up to 5e-8 from the stated number. 9 of the 29 today reference scripts, and worked example 2, matched only to that precision; none failed to compile. Every number in the items has at most four decimals, so a wrong table differs by 1e-4 or more, and 1e-6 separates the two cases. One tolerance for both languages keeps M3 comparable. The harness records the worst difference per item, in value and in float steps. Ruled by the Research lead after reading only the harness builder's report; no table values were seen |
+
+## 11. Known asymmetry found in commit D
+
+Today's compiler takes a name that isn't a state of the node as a temporary variable, and spreads the leftover
+probability over the undeclared states, so a misspelt state can compile and give a wrong table. Draft 0 rejects
+it. This favours today's script on M1 and M2 and costs it on M3. It is reported with the results, and the
+failure taxonomy counts it as its own category ("unknown state accepted").

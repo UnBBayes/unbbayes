@@ -1,13 +1,13 @@
 {
- "tolerance_per_cell": 1e-12,
- "base_commit": "636614de1c7281afd906e9befff2f7d90194e207",
+ "tolerance_per_cell": 1e-06,
+ "base_commit": "17bdf01eb57127736255d4f9eb2d50bb0945454f",
  "tree_dirty_at_run": false,
  "source_sha256": {
   "lpd2/lpd2.py": "a5f503ed2447790400bb04a5a88ec7205ce351973d0246faa40dd9b93c1d4289",
   "today/src/R6Today.java": "fa4108eadeb63957d8565e1bb7e8eb0babea0faa76d64a83a306045ddf787111",
   "today/run.sh": "ac26c10cfcfa484da0a679a9dbda4871431579566b9858c72a91c6c6758211ce",
   "today/build.sh": "9c8e59c641c8d76252ffc75571e88a20d6cbaeea871c7aa8dd98d65b6b2a38b6",
-  "validate.py": "753e0c633a0cac96f53df5bdb7dfbfa21f2e9e954049ba4fa6748574a3c027c0",
+  "validate.py": "767c9a77778892b8afd2ef590c6a50856bccfee898abd036f3d5bdf7ea9c1d69",
   "make_items_structured.py": "eec2bba4edf48fd325d50f1ff01c25bbf8e9b04eb12841f6e36553a33b14c3c6",
   "make_input.py": "622515ee91584a7d56dc2e7e5cf381fd5370cb27c40b777d359bce5daf03dd49",
   "items_structured.json": "8479e3e3806b96353fa72e6bf4c3c11534125c388cfb3e7a9ea61f2c9dcf9cc3"
@@ -15,22 +15,22 @@
  "counts": {
   "today": {
    "reference_scripts": 29,
-   "match_1e-12": 20,
-   "mismatch": 9,
+   "match_tol": 29,
+   "mismatch": 0,
    "match_float32_exact": 21,
    "mismatch_all_within_1e-7": true,
    "max_abs_diff_over_items": 5.000000002919336e-08,
    "max_float32_ulps_over_items": 13,
    "compiler_error": 0,
    "skipped": 1,
-   "examples_pass": 1,
+   "examples_pass": 2,
    "examples": 2,
    "broken_rejected": 5,
    "broken": 5
   },
   "lpd2": {
    "reference_scripts": 30,
-   "match_1e-12": 30,
+   "match_tol": 30,
    "mismatch": 0,
    "match_float32_exact": 30,
    "mismatch_all_within_1e-7": true,
@@ -99,18 +99,16 @@
     "max_float32_ulps": 0
    },
    "r6-09": {
-    "status": "mismatch",
+    "status": "match",
     "max_abs_diff": 4.8000000002490495e-08,
     "rows": 16,
-    "max_float32_ulps": 13,
-    "detail": "row 7 state Evacuate differs by 4.8e-08"
+    "max_float32_ulps": 13
    },
    "r6-10": {
-    "status": "mismatch",
+    "status": "match",
     "max_abs_diff": 1.0000000022492017e-08,
     "rows": 64,
-    "max_float32_ulps": 1,
-    "detail": "row 0 state false differs by 1e-08"
+    "max_float32_ulps": 1
    },
    "r6-11": {
     "status": "match",
@@ -119,25 +117,22 @@
     "max_float32_ulps": 0
    },
    "r6-12": {
-    "status": "mismatch",
+    "status": "match",
     "max_abs_diff": 5.000000002919336e-08,
     "rows": 16,
-    "max_float32_ulps": 2,
-    "detail": "row 3 state false differs by 5e-08"
+    "max_float32_ulps": 2
    },
    "r6-13": {
-    "status": "mismatch",
+    "status": "match",
     "max_abs_diff": 1.0000000022492017e-08,
     "rows": 8,
-    "max_float32_ulps": 1,
-    "detail": "row 1 state Reject differs by 1e-08"
+    "max_float32_ulps": 1
    },
    "r6-14": {
-    "status": "mismatch",
+    "status": "match",
     "max_abs_diff": 1.0000000022492017e-08,
     "rows": 32,
-    "max_float32_ulps": 1,
-    "detail": "row 7 state Alarm differs by 1e-08"
+    "max_float32_ulps": 1
    },
    "r6-15": {
     "status": "match",
@@ -182,11 +177,10 @@
     "max_float32_ulps": 0
    },
    "r6-23": {
-    "status": "mismatch",
+    "status": "match",
     "max_abs_diff": 1.0000000022492017e-08,
     "rows": 64,
-    "max_float32_ulps": 1,
-    "detail": "row 35 state Scram differs by 1e-08"
+    "max_float32_ulps": 1
    },
    "r6-24": {
     "status": "match",
@@ -195,25 +189,22 @@
     "max_float32_ulps": 0
    },
    "r6-25": {
-    "status": "mismatch",
+    "status": "match",
     "max_abs_diff": 1.0000000050247593e-08,
     "rows": 8,
-    "max_float32_ulps": 0,
-    "detail": "row 0 state true differs by 1e-08"
+    "max_float32_ulps": 0
    },
    "r6-26": {
-    "status": "mismatch",
+    "status": "match",
     "max_abs_diff": 2.9999999984209325e-08,
     "rows": 16,
-    "max_float32_ulps": 1,
-    "detail": "row 2 state true differs by 3e-08"
+    "max_float32_ulps": 1
    },
    "r6-27": {
-    "status": "mismatch",
+    "status": "match",
     "max_abs_diff": 5.000000002919336e-08,
     "rows": 16,
-    "max_float32_ulps": 3,
-    "detail": "row 3 state true differs by 5e-08"
+    "max_float32_ulps": 3
    },
    "r6-28": {
     "status": "match",
@@ -426,9 +417,8 @@
    },
    {
     "example": 2,
-    "status": "mismatch",
-    "max_abs_diff": 9.999999966980866e-09,
-    "detail": "row 0 state Quiet differs by 1e-08"
+    "status": "match",
+    "max_abs_diff": 9.999999966980866e-09
    }
   ],
   "lpd2": [

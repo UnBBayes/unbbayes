@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The gate before any run (commit D). Run with:  python3 -I harness/validate.py
 
-1. every item's reference script, through the matching harness, against references/tables.json (1e-12 per cell);
+1. every item's reference script, through the matching harness, against references/tables.json (1e-6 per cell, PROTOCOL §10);
 2. the two worked examples of prompts/examples.md, through both harnesses, against tables computed here by
    hand from the numbers in their descriptions;
 3. broken scripts through both harnesses: each must give ok=false with a diagnostic;
@@ -23,7 +23,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(HERE)
-TOL = 1e-12
+TOL = 1e-6  # PROTOCOL §10, deviation 1: today's compiler stores 32-bit floats
 sys.dont_write_bytecode = True
 
 
@@ -290,7 +290,7 @@ def main():
         r = refs[lang]
         counts[lang] = {
             "reference_scripts": sum(1 for v in r.values() if v["status"] != "skipped"),
-            "match_1e-12": sum(1 for v in r.values() if v["status"] == "match"),
+            "match_tol": sum(1 for v in r.values() if v["status"] == "match"),
             "mismatch": sum(1 for v in r.values() if v["status"] == "mismatch"),
             "match_float32_exact": sum(1 for v in r.values() if v.get("max_float32_ulps") == 0),
             "mismatch_all_within_1e-7": all(v["max_abs_diff"] <= 1e-7 for v in r.values() if v["status"] == "mismatch"),
@@ -319,9 +319,9 @@ def main():
     all_pass = True
     for lang, c in counts.items():
         print("%-6s references %d/%d match at %.0e (mismatch %d, error %d, skipped %d); examples %d/%d; broken rejected %d/%d" % (
-            lang, c["match_1e-12"], c["reference_scripts"], TOL, c["mismatch"], c["compiler_error"], c["skipped"],
+            lang, c["match_tol"], c["reference_scripts"], TOL, c["mismatch"], c["compiler_error"], c["skipped"],
             c["examples_pass"], c["examples"], c["broken_rejected"], c["broken"]))
-        all_pass &= (c["match_1e-12"] == c["reference_scripts"] and c["examples_pass"] == c["examples"]
+        all_pass &= (c["match_tol"] == c["reference_scripts"] and c["examples_pass"] == c["examples"]
                      and c["broken_rejected"] == c["broken"])
     print("ALL CHECKS PASS" if all_pass else "SOME CHECKS FAILED (see validation.json)")
     return 0 if all_pass else 1
