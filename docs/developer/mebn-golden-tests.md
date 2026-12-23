@@ -92,6 +92,11 @@ queries, and `golden.json` with the answers. The committed answers are UnBBayes'
 agreed with the learner's own probability within 1e-4 (the round-trip test's tolerance), so they are checked from outside
 UnBBayes as well as being regression values.
 
+The same run compares the LPD tables of those SSBNs with `tables.json` beside each theory, exactly (by SHA-256; tables of up to 64
+cells also keep their values, to read a difference). They hold the scripts the exporter writes, which no shipped example has
+([#2602](https://github.com/UnBBayes/unbbayes/issues/2602)). `HubCountTest` does the same for the shared count nodes of
+[#2174](https://github.com/UnBBayes/unbbayes/issues/2174), in `src/test/resources/golden/hub-count-tables.json`.
+
 They run whenever the MEBN golden tests do: the learning module needs the MEBN plug-in, so CI tests it whenever the
 plug-in or its golden cases change (`tools/ci/test_select_jobs.py` pins that). To record them again on purpose, in
 `modules/unbbayes.learning.mebn`:
