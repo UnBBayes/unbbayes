@@ -4,6 +4,9 @@
 # restoring the section as the tag has it (git show <tag>:<path>) and moving the new entries
 # under the next version's section, then delete the line: the check fails on a line that no
 # longer matches a change, so the file only shrinks. Found against v4.49.0 on 2026-12-15.
+# Both checks read it: --check-frozen (#1556) skips a listed case, and --check-frozen-pr (#2444)
+# lets through a pull request's change to a section only for an exact listed path and version, at
+# this tag (#2321).
 tag v4.49.0
 modules/unbbayes.gui.mebn.ontology.protege/RELEASE.txt 1.2.13 renumbered per release (versioning.md section 4): entry 13 became 1
 modules/unbbayes.prs.bn.incrementalJT/RELEASE.txt 1.0.4 header relabelled 1.0.5, the number 4.49.0 shipped, with a Central line (#2060); the section now under this number is the one that shipped in v4.38.64/v4.48.85 (#2321), let through by --check-frozen-pr for this exact pair
