@@ -412,11 +412,15 @@ public final class CoreMockups {
 
 		abstract Rectangle2D box(N n);
 
-		void arcs(Graphics2D g) {
-			for (String a : ARCS) {
+		/** The arcs of the selected node are blue and drawn last, so they stay on top where arcs cross. */
+		void arcs(Graphics2D g, String sel) {
+			List<String> order = new ArrayList<>(List.of(ARCS));
+			order.sort(Comparator.comparing(a -> sel != null && !sel.isEmpty() && a.contains(sel)));
+			for (String a : order) {
+				boolean on = sel != null && !sel.isEmpty() && a.contains(sel);
 				Rectangle2D f = box(node(a.substring(0, 1))), h = box(node(a.substring(1)));
 				double[] s = DesignKit.leave(f, h.getCenterX(), h.getCenterY()), e = DesignKit.leave(h, f.getCenterX(), f.getCenterY());
-				DesignKit.arrow(g, s[0], s[1], e[0], e[1], DesignKit.p.arc(), new BasicStroke(1.4f));
+				DesignKit.arrow(g, s[0], s[1], e[0], e[1], on ? DesignKit.p.accent() : DesignKit.p.arc(), new BasicStroke(on ? 1.8f : 1.4f));
 			}
 		}
 	}
@@ -433,7 +437,7 @@ public final class CoreMockups {
 			protected void paintComponent(Graphics g0) {
 				Graphics2D g = DesignKit.aa(g0);
 				DesignKit.grid(g, getWidth(), getHeight());
-				arcs(g);
+				arcs(g, sel);
 				for (N n : ASIA) {
 					Rectangle2D r = box(n);
 					Shape s = DesignKit.shape(CH, r.getX(), r.getY(), r.getWidth(), r.getHeight());
@@ -594,7 +598,7 @@ public final class CoreMockups {
 		protected void paintComponent(Graphics g0) {
 			Graphics2D g = DesignKit.aa(g0);
 			DesignKit.grid(g, getWidth(), getHeight());
-			arcs(g);
+			arcs(g, sel);
 			for (N n : ASIA) {
 				Rectangle2D r = box(n);
 				card(g, n, r, n.id.equals(sel));
@@ -755,7 +759,8 @@ public final class CoreMockups {
 					double dx = f.getCenterX() - h.getCenterX(), dy = f.getCenterY() - h.getCenterY(), k = 1 / (Math.abs(dx) / (h.getWidth() / 2) + Math.abs(dy) / (h.getHeight() / 2));
 					e = new double[] { h.getCenterX() + dx * k, h.getCenterY() + dy * k };
 				}
-				DesignKit.arrow(g, p[0], p[1], e[0], e[1], DesignKit.p.arc(), new BasicStroke(1.4f));
+				boolean on = a[0].equals("Test") || a[1].equals("Test");
+				DesignKit.arrow(g, p[0], p[1], e[0], e[1], on ? DesignKit.p.accent() : DesignKit.p.arc(), new BasicStroke(on ? 1.8f : 1.4f));
 			}
 			for (O o : oil()) {
 				Rectangle2D r = z.get(o.id);

@@ -76,7 +76,7 @@ public class CoreStatesMockups {
 			Graphics2D g = DesignKit.aa(g0);
 			DesignKit.grid(g, getWidth(), getHeight());
 			g.setComposite(AlphaComposite.SrcOver.derive(strength));
-			arcs(g);
+			arcs(g, sel);
 			for (CoreMockups.N n : nodes) {
 				Rectangle2D r = box(n);
 				card(g, n, r, n.id().equals(sel));
@@ -179,7 +179,7 @@ public class CoreStatesMockups {
 				CoreMockups.radio(t("It is ", "É ") + CoreMockups.no(), false), CoreMockups.radio(t("Uncertain evidence…", "Evidência incerta…"), false), DesignKit.gap(16),
 				DesignKit.note(t("<b>“no” wasn't added.</b> With your 4 observations, its probability is exactly zero. Take one of them back, or check this node's table.", "<b>“não” não foi adicionado.</b> Com suas 4 observações, a probabilidade dele é exatamente zero. Desfaça uma delas ou confira a tabela deste nó."), 178, true), DesignKit.gap(18),
 				CoreMockups.head(t("Depends on", "Depende de"), t("See its table", "Ver a tabela")), DesignKit.gap(4), DesignKit.item(-8, DesignKit.glyph(CoreMockups.CH), n.get(2).label(), null, false), DesignKit.item(-8, CoreMockups.seenIcon(), n.get(3).label(), CoreMockups.yes(), false));
-		JComponent centre = banner(t("Tuberculosis or cancer = no can't be true together with what you observed. It wasn't added.", "Tuberculose ou câncer = não é impossível com o que você observou. Não foi adicionado."), c, DesignKit.text("×", Font.PLAIN, 18f, DesignKit.p.mutedText()));
+		JComponent centre = banner(t("Tuberculosis or cancer = “no” can't be true together with what you observed. It wasn't added.", "Tuberculose ou câncer = “não” contradiz o que você observou. Não foi adicionado."), c, DesignKit.text("×", Font.PLAIN, 18f, DesignKit.p.mutedText()));
 		return CoreMockups.app(1, CoreMockups.document(1, null, side(n, "E"), centre, right), t("Not added: Tuberculosis or cancer = no", "Não adicionado: Tuberculose ou câncer = não"), "100%");
 	}
 

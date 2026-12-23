@@ -434,7 +434,7 @@ final class CoreLargeMockups {
 					if (at.containsKey(a) && at.containsKey(b)) {
 						Rectangle2D f = at(a), h = at(b);
 						double[] s = DesignKit.leave(f, h.getCenterX(), h.getCenterY()), z = DesignKit.leave(h, f.getCenterX(), f.getCenterY());
-						DesignKit.arrow(g, s[0], s[1], z[0], z[1], DesignKit.p.arc(), new BasicStroke(1.4f));
+						DesignKit.arrow(g, s[0], s[1], z[0], z[1], a.equals(FAULT) || b.equals(FAULT) ? DesignKit.p.accent() : DesignKit.p.arc(), new BasicStroke(1.4f));
 					}
 				}
 				for (String id : at.keySet()) {
@@ -558,7 +558,8 @@ final class CoreLargeMockups {
 				for (Edge e : alarm().net.getEdges()) {
 					Rectangle2D f = at(e.getOriginNode()), h = at(e.getDestinationNode());
 					double[] s = DesignKit.leave(f, h.getCenterX(), h.getCenterY()), z = DesignKit.leave(h, f.getCenterX(), f.getCenterY());
-					DesignKit.arrow(g, s[0], s[1], z[0], z[1], DesignKit.p.arc(), new BasicStroke(1.3f));
+					boolean on = e.getOriginNode().getName().equals(WIDE) || e.getDestinationNode().getName().equals(WIDE);
+					DesignKit.arrow(g, s[0], s[1], z[0], z[1], on ? DesignKit.p.accent() : DesignKit.p.arc(), new BasicStroke(on ? 1.8f : 1.3f));
 				}
 				for (Node n : alarm().net.getNodes()) {
 					Rectangle2D r = at(n);
@@ -745,7 +746,7 @@ final class CoreLargeMockups {
 		}
 		JComponent back = CoreMockups.app(1, CoreMockups.document(1, null, CoreMockups.top(DesignKit.column(c.toArray(new JComponent[0]))), new CoreMockups.Beliefs(""), CoreMockups.evidenceInspector()), t("Junction tree · updated in 0.02 s", "Árvore de junção · atualizado em 0,02 s"), "100%");
 		JComponent list = popup(236, t("#Order", "#Ordem"), "", t("✓As on the canvas", "✓Como na rede"), "", t("Alphabetical", "Alfabética"), "", t("As in the file", "Como no arquivo"), "", "-", "", t("✓Observed nodes on top", "✓Observados no topo"), "", "-", "", t("Open all", "Abrir todos"), "", t("Close all", "Fechar todos"), "");
-		JComponent more = popup(270, t("✓Update while I work", "✓Atualizar enquanto trabalho"), "", t("Update now", "Atualizar agora"), "⌘↩", "-", "", t("Show only some nodes…", "Mostrar só alguns nós…"), "⌘L", t("How it was calculated…", "Como foi calculado…"), "", "-", "", t("Print…", "Imprimir…"), "⌘P", t("Save as picture…", "Salvar como imagem…"), "", "-", "", t("Options…", "Opções…"), "");
+		JComponent more = popup(270, t("✓Update while I work", "✓Atualizar enquanto trabalho"), "", t("Update now", "Atualizar agora"), "⌘↩", "-", "", t("Show only some nodes…", "Mostrar só alguns nós…"), "⌘L", t("How it was calculated…", "Como foi calculado…"), "", t("Open a copy", "Abrir uma cópia"), "", "-", "", t("Print…", "Imprimir…"), "⌘P", t("Save as picture…", "Salvar como imagem…"), "", "-", "", t("Options…", "Opções…"), "");
 		return over(back, list, 172, 270, more, W - 384, 132);
 	}
 
@@ -753,9 +754,9 @@ final class CoreLargeMockups {
 
 	static JComponent fileMenu() {
 		JComponent back = CoreMockups.app(1, CoreMockups.document(0, null, CoreMockups.nodesSide("D"), CoreMockups.modelCanvas("D", null), CoreMockups.nodeInspector()), t("8 nodes · 8 arcs", "8 nós · 8 arcos"), "100%");
-		JComponent file = popup(250, t("New network", "Nova rede"), "⌘N", t("New from a plug-in", "Nova de um plug-in"), "›", t("Open…", "Abrir…"), "⌘O", t("Open example…", "Abrir exemplo…"), "", t("Open from gallery…", "Abrir da galeria…"), "", t("Open recent", "Abrir recente"), "›", "-", "", t("Save", "Salvar"), "⌘S", t("Save as…", "Salvar como…"), "",
+		JComponent file = popup(250, t("New network", "Nova rede"), "⌘N", t("New from a plug-in", "Nova de um plug-in"), "›", t("Open…", "Abrir…"), "⌘O", t("Open example…", "Abrir exemplo…"), "", t("Open from gallery…", "Abrir da galeria…"), "", t("Get all gallery models…", "Baixar todos da galeria…"), "", t("Open recent", "Abrir recente"), "›", "-", "", t("Save", "Salvar"), "⌘S", t("Save as…", "Salvar como…"), "",
 				"-", "", t("Print…", "Imprimir…"), "⌘P", t("Save as picture…", "Salvar como imagem…"), "", "-", "", t("Exit", "Sair"), "");
-		JComponent more = popup(270, t("Test its accuracy…", "Testar a acurácia…"), "", t("Groups of nodes…", "Grupos de nós…"), "", t("Show only some nodes…", "Mostrar só alguns nós…"), "⌘L", t("Canvas size…", "Tamanho da área…"), "", "-", "", t("Print…", "Imprimir…"), "⌘P", t("Save as picture…", "Salvar como imagem…"), "", "-", "", t("Options…", "Opções…"), "");
+		JComponent more = popup(270, t("Test its accuracy…", "Testar a acurácia…"), "", t("Groups of nodes…", "Grupos de nós…"), "", t("Show only some nodes…", "Mostrar só alguns nós…"), "⌘L", t("Canvas size…", "Tamanho da área…"), "", t("Open a copy", "Abrir uma cópia"), "", "-", "", t("Print…", "Imprimir…"), "⌘P", t("Save as picture…", "Salvar como imagem…"), "", "-", "", t("Options…", "Opções…"), "");
 		return over(back, file, 4, 24, more, W - 372, 132);
 	}
 
