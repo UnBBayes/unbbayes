@@ -300,3 +300,55 @@ That PR adds the every-column train/test check of `ONE`'s rows (each imported ro
 column the import kept, so two rows with the same target cannot swap across the split unseen) and its swap test, and
 records the interpreter and the sha256 of `uv.lock` beside the frozen commit in each world's `run.json` and in the
 report. Nothing else changes.
+
+## 12. Amendment 4 (2026-12-23): two defects of the evaluation, found after the counted results were seen
+
+The counted runs were made at amendment 2's commit (`086aff1b5`). **Both defects below were found after their results
+had been seen**, in the research lead's read of the report (UnBBayes PR #2791). They are in the evaluation path
+(`lback_dq`), not in the sampler or the learner. **The 40 stored worlds and the learner's outputs are unchanged:
+nothing is sampled or learned again. Only the evaluation runs again** on the stored worlds, at the merge commit of this
+amendment (`python -m mebn_learning.lback_run evaluate`). Each world keeps its earlier measures as
+`measures.before-amendment-4.json`, and its new `measures.json` records the evaluation's commit. Sections 1 to 11 are
+unchanged, except as below.
+
+1. **The engine's vanished answers were read as probabilities.**
+   - When the findings' joint probability falls below float32's range, the engine returns every marginal as 0 and
+     reports no error (UnBBayes #2792).
+   - Example: a mechanical query on a Fraud test world at scale 3 gives 408 given and 372 drawn findings. Random subsets
+     of the 372: 93 always answer; 334 or more never.
+   - The evaluation read the 0 as the state's probability: log-loss infinite where the state happened, 0 where it did
+     not. So the hand-built reference, which generated the data and gets the true findings, showed infinite rows.
+   - **From this amendment, an answer the engine could not give is "not answered"**, the same way for the reference and
+     for the learned model. A call any of whose answers' marginals sum below 0.5 gives that system no probabilities, no
+     precision and no log-loss on that world. All answers of a call share one junction tree and one set of findings,
+     so they vanish together.
+   - **Where the reference did not answer, no system gets a lift on that world** (section 6: a query the engine can't
+     compute gives no lift).
+   - Answers whose marginals sum to anything else outside 1 ± 1e-6 are kept and flagged.
+   - The report shows, per query and system: the number of worlds not answered and why; the answers flagged; and the
+     infinite rows the earlier reading gave beside those left after this amendment. This shows how much of the learned
+     model's infinite log-loss came from this mechanism.
+   - Answering from the engine's float64 re-summation instead is a separate change (UnBBayes #2792), outside this
+     record.
+2. **A family the exporter did not write was still given to the learned model.**
+   - The exporter does not write a family whose aggregator is `MODE` yet. In Vehicle Identification, `Speed` is one:
+     `export-report.json` marks it `not_exported`.
+   - The evaluation still sent `Speed`'s findings, and queries on `Speed`, to the learned model, which has no such node.
+     Every call that carried them failed (`UNKNOWN_NODE`): under G-large, 6 of the 7 Vehicle Identification queries at
+     both scales. The seventh, the listed query, carries no `Speed` finding.
+   - **From this amendment, findings whose family was not exported are left out of the learned model's call**, and
+     counted apart from those left out for a state the training world never drew. The reference still gets every
+     finding.
+   - **A query whose target was not exported is "not answered (family not exported)"** for the learned model.
+   - The report says that `MODE` is not exported yet.
+3. **The report** also gives, from the same read:
+   - the number of worlds each system answered, beside its means, since means over fewer worlds are not comparable as
+     they stand;
+   - the definition of lift recovered, and that it is unstable when the reference's own lift is small (it can exceed 1);
+   - which settings give identical decision-quality tables;
+   - that the learned model's infinite log-loss comes from states its training world never drew, to which it gives
+     probability 0; it says nothing about the structure it learned;
+   - that a call the engine refuses for its cell budget (`CELL_CAP_EXCEEDED`) is "not answered (the call failed)", counted
+     in the same table for both systems: the reference on Fraud ×5's `doFurtherInvestigation`, the learned model on
+     Vehicle Identification's `any0` nodes. It is a limit of the engine, which this amendment does not change.
+4. **CI cost:** `tests/test_lback_run.py` gains 6 tests, under a second together, with no Java.

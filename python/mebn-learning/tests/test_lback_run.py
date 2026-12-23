@@ -159,7 +159,7 @@ def test_the_learned_call_makes_every_row_an_entity_and_names_states_as_the_expo
     assert {"node": "Object_TimeStep__Object", "arguments": ["Object_TimeStep_o2_T0"], "state": "o2"} in f
     assert {"node": "Object__ObjectType", "arguments": ["o2"], "state": "Object__ObjectType_s1"} in f
     assert {"node": "Region__Weather", "arguments": ["r1"], "state": "Region__Weather_s0"} in f
-    assert dropped == 0
+    assert dropped == lback_dq.LeftOut(0, 0)
     assert call["queries"][1] == {"node": "Object_TimeStep__Speed", "arguments": ["Object_TimeStep_o2_T0"]}
 
 
@@ -169,7 +169,7 @@ def test_a_known_value_in_a_state_training_never_drew_is_counted_not_given(tmp_p
     w = lback_dq.read_world(folder, POP)
     names = lback_dq.LearnedNames.read(train_run(tmp_path / "train"), POP)
     call, _, dropped = lback_dq.learned_call(w, names, "Speed", {"Weather"})
-    assert dropped == 1
+    assert dropped == lback_dq.LeftOut(never_drawn=1, not_exported=0)
     assert not any(x["node"] == "Region__Weather" for x in call["findings"])
 
 
@@ -275,14 +275,91 @@ def test_the_report_labels_every_number_and_keeps_smoke_and_mode_apart(tmp_path)
     text = lback_run.render_report(tmp_path)
     assert "**Learn-back (demonstration).**" in text
     assert "## fraud-v04, x3, A0\n" in text and "## fraud-v04, x1, A0 (smoke, not counted)" in text
-    assert "| t = s | mechanical | MODE in 1 of 2 | 30 | 0 of 2 | 0.500 / 0.400 / 0.300 |" in text
+    assert "| t = s | mechanical | MODE in 1 of 2 | 30 | 0 of 2 | 2 of 2: 0.500 / 0.400 / 0.300 |" in text
     assert text.index("x3, A0\n") < text.index("smoke, not counted")
     assert "placed first, no parents): Procurement.isProcurementFinished." in text
     assert "- item 1: arcs drawn from them (extra arcs in the repair distance): Procurement.hasValue <-" in text
     assert "- item 0: arcs drawn from them (extra arcs in the repair distance): none" in text
-    assert "| t = s | mechanical | 4 | 2 / 0.250 (finite) |" in text
+    assert "| t = s | mechanical | 4 / 0 | 2 / 0.250 (finite) |" in text
     assert "Learner `c34e`; interpreter 3.11.9 macOS; `uv.lock` sha256 `ab12`." in text
     assert "computed later on the same stored worlds" in text and "at least as good by the score" in text
+
+
+def test_the_report_shows_worlds_answered_not_answered_and_the_infinite_rows_before_and_after(tmp_path):
+    """Amendment 4 in the report: answered worlds per system, "not answered", the not-exported findings apart, the
+    infinite rows the earlier reading gave, the evaluation's commit, settings with identical tables, and the legends."""
+
+    def world(item, setting, answered):
+        systems = {"ONE": {"precision": 0.2, "lift_recovered": None, "log_loss": 0.5}}
+        if answered:
+            systems["reference"] = {"precision": 1.0, "lift_recovered": 1.0, "log_loss": 0.1}
+        dq = {
+            "query": {"target": "t", "state": "s", "origin": "mechanical"},
+            "n_instances": 6,
+            "mode_family": False,
+            "findings_left_out": 1,
+            "findings_not_exported": 3,
+            "not_answered": {"learned": "not answered (family not exported)"}
+            | ({} if answered else {"reference": "not answered (evidence of probability 0 in float32)"}),
+            "off_sum": {"reference": 1} if answered else {},
+            "infinite_before_amendment_4": {} if answered else {"reference": 5},
+            "log_loss_detail": {"ONE": {"infinite_rows": 0, "finite_mean": 0.5}}
+            | ({"reference": {"infinite_rows": 0, "finite_mean": 0.1}} if answered else {}),
+            "notes": [],
+            "result": {"no_lift": "" if answered else "the engine cannot compute the reference", "systems": systems},
+        }
+        return {
+            "world": {"model": "fraud-v04", "scale": 3, "item": item, "counted": True},
+            "learner": {"setting": setting, "commit": "c34e", "interpreter": "3.11", "uv_lock_sha256": "ab"},
+            "evaluation": {"commit": "e4e4", "dirty": False, "amendment": 4},
+            "repair_effort": {},
+            "decision_quality": [dq],
+        }
+
+    for setting in ("A0", "G-large"):
+        for item, answered in ((0, True), (1, False)):
+            d = tmp_path / "worlds" / f"{setting}-{item}"
+            d.mkdir(parents=True)
+            (d / "measures.json").write_text(json.dumps(world(item, setting, answered)))
+    text = lback_run.render_report(tmp_path)
+    assert "| 2 of 2: 0.200 / - / 0.500 | 0 of 2: not answered | 1 of 2: 1.000 / 1.000 / 0.100 |" in text
+    assert "| t = s | mechanical | 2 / 6 | 0 / 0.500 (finite) | not answered | 0 / 0.100 (finite) |" in text
+    assert (
+        "| t = s | mechanical | reference | not answered (evidence of probability 0 in float32): 1 of 2 | 1 | 5 / 0 |"
+        in text
+    )
+    assert "| t = s | mechanical | learned | not answered (family not exported): 2 of 2 | 0 | 0 / 0 |" in text
+    assert "Evaluated at `e4e4`, under amendment 4 of the record." in text
+    assert "- fraud-v04, x3: the decision-quality tables of A0 and G-large are identical, world by world." in text
+    assert "**Lift** (lift recovered) =" in text and "unstable" in text
+    assert (
+        "MODE is not exported yet" in text
+        and "it says nothing about the structure it learned" in text
+        and "CELL_CAP_EXCEEDED" in text
+    )
+
+
+def test_reevaluate_keeps_the_counted_measures_and_measures_every_stored_world_again(tmp_path, monkeypatch):
+    for tag in ("fraud-v04-x3-0-A0", "fraud-v04-x3-1-A0"):
+        train = tmp_path / "worlds" / tag / "train"
+        train.mkdir(parents=True)
+        (train / "run.json").write_text(json.dumps({"lback": {"model": "fraud-v04"}}))
+        (train.parent / "measures.json").write_text('{"counted": true}')
+    (tmp_path / "queries").mkdir()
+    (tmp_path / "queries" / "fraud-v04.json").write_text(json.dumps({"queries": []}))
+    seen = []
+
+    def measure(folder, fixed, classpath, java, extra):
+        seen.append(folder.name)
+        (folder / "measures.json").write_text('{"amendment": 4}')
+
+    monkeypatch.setattr(lback_run, "measure_world", measure)
+    lback_run.reevaluate(tmp_path)
+    lback_run.reevaluate(tmp_path)  # a second run keeps the first copy of the counted measures
+    assert seen == ["fraud-v04-x3-0-A0", "fraud-v04-x3-1-A0"] * 2
+    for tag in ("fraud-v04-x3-0-A0", "fraud-v04-x3-1-A0"):
+        kept = tmp_path / "worlds" / tag / "measures.before-amendment-4.json"
+        assert json.loads(kept.read_text()) == {"counted": True}
 
 
 def test_the_log_loss_detail_counts_infinite_rows_and_means_the_finite_ones():
@@ -392,6 +469,84 @@ def test_a_failed_reference_call_is_noted_on_its_row(tmp_path):
     (row,) = lback_dq.evaluate(train, data, POP, [usefulness.DecisionQuery("Speed", "Fast")], engine, 7)
     assert any("reference's call failed" in n and "SSBN_FAILED" in n for n in row.notes)
     assert row.result.no_lift == "the engine cannot compute the reference"
+
+
+# --- amendment 4 (found after the counted results were seen) ----------------------------------------------------------
+
+
+def _not_exported(train: Path, attr: str = "Object_TimeStep.Speed") -> Path:
+    """The export report of a run whose exporter did not write ``attr``'s family (as Vehicle Identification's Speed)."""
+    report = {"families": {attr: {"reason": "aggregator MODE (not exported yet)", "fidelity": "not_exported"}}}
+    (train / "learned" / "export-report.json").write_text(json.dumps(report))
+    return train
+
+
+def test_vanished_marginals_are_not_answered_and_other_sums_are_flagged():
+    zero = {
+        "answers": [{"states": ["a", "b"], "marginals": [0.0, 0.0]}, {"states": ["a", "b"], "marginals": [0.4, 0.6]}]
+    }
+    got = lback_dq.read_answers(zero, "a")
+    assert got.probabilities is None and got.not_answered == lback_dq.NOT_ANSWERED_ZERO  # one vanished: the whole call
+    off = {
+        "answers": [
+            {"states": ["a", "b"], "marginals": [0.3, 0.7 + 1e-5]},
+            {"states": ["a", "b"], "marginals": [0.5, 0.5]},
+        ]
+    }
+    got = lback_dq.read_answers(off, "a")
+    assert got.probabilities == [0.3, 0.5] and got.off_sum == 1 and not got.not_answered  # flagged, kept
+    assert lback_dq.read_answers({"error": {"code": "X"}}, "a") == lback_dq.Answers(None)
+
+
+def test_the_not_answered_rule_is_the_same_for_the_reference_and_the_learned_model(tmp_path):
+    """Before amendment 4 the zeros were read as probabilities: infinite log-loss where the state happened (o1 is Fast),
+    0 elsewhere. Now neither model gets a score on that world, the rows that reading made infinite are kept, and with
+    no reference answer no system gets a lift."""
+    folder = tmp_path / "w"
+    train = train_run(folder / "train")
+    data = sampled(folder / "test" / "data")
+
+    def engine(model, call):
+        learned = model.name == "learned.ubf"
+        states = ["Object_TimeStep__Speed_s0", "Object_TimeStep__Speed_s1"] if learned else ["Fast", "Slow"]
+        return {"answers": [{"states": states, "marginals": [0.0, 0.0]} for _ in call["queries"]]}
+
+    one = {"ONE": lambda q, t: [0.5] * len(t)}
+    (row,) = lback_dq.evaluate(train, data, POP, [usefulness.DecisionQuery("Speed", "Fast")], engine, 7, one)
+    assert row.not_answered == {"reference": lback_dq.NOT_ANSWERED_ZERO, "learned": lback_dq.NOT_ANSWERED_ZERO}
+    assert set(row.result.systems) == {"ONE"} and set(row.log_loss_detail) == {"ONE"}
+    assert row.infinite_before_amendment_4 == {"reference": 1, "learned": 1}
+    assert row.result.no_lift == "the engine cannot compute the reference"
+
+
+def test_findings_of_a_family_not_exported_are_left_out_and_counted_apart(tmp_path):
+    folder = sampled(tmp_path / "d")
+    (folder / "Region.csv").write_text("id,Weather\n0:r1,Clear\n")  # never drawn in training
+    w = lback_dq.read_world(folder, POP)
+    names = lback_dq.LearnedNames.read(_not_exported(train_run(tmp_path / "train"), "Object.ObjectType"), POP)
+    assert names.not_exported == {"Object.ObjectType": "aggregator MODE (not exported yet)"}
+    call, _, dropped = lback_dq.learned_call(w, names, "Speed", {"ObjectType", "Weather"})
+    assert dropped == lback_dq.LeftOut(never_drawn=1, not_exported=2)  # two objects' ObjectType
+    assert not any(x["node"] == "Object__ObjectType" for x in call["findings"])
+    with pytest.raises(ValueError, match="did not write"):
+        lback_dq.learned_call(w, names, "ObjectType", {"Speed"})
+
+
+def test_a_target_whose_family_was_not_exported_is_not_answered_for_the_learned_model(tmp_path):
+    folder = tmp_path / "w"
+    train = _not_exported(train_run(folder / "train"))
+    data = sampled(folder / "test" / "data")
+    models = []
+
+    def engine(model, call):
+        models.append(model.name)
+        return {"answers": [{"states": ["Fast", "Slow"], "marginals": [0.9, 0.1]} for _ in call["queries"]]}
+
+    (row,) = lback_dq.evaluate(train, data, POP, [usefulness.DecisionQuery("Speed", "Fast")], engine, 7)
+    assert models == ["original.ubf"]  # the learned model is not asked
+    assert row.not_answered == {"learned": lback_dq.NOT_ANSWERED_NOT_EXPORTED}
+    assert set(row.result.systems) == {"reference"}
+    assert any("aggregator MODE (not exported yet)" in n for n in row.notes)
 
 
 def test_the_environment_records_the_interpreter_and_the_lock_hash():
