@@ -23,8 +23,8 @@ public enum Provider {
 	/** A local model through Ollama: nothing leaves the machine, no key. */
 	OLLAMA("Ollama (on this computer)", "http://localhost:11434/v1", "qwen3:8b", false, true,
 			"https://ollama.com/download"),
-	/** Google Gemini through its OpenAI-compatible endpoint; a free key from AI Studio. */
-	GEMINI("Google Gemini (free key)", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.5-flash-lite",
+	/** Google Gemini through its OpenAI-compatible endpoint, with the user's own key. */
+	GEMINI("Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.5-flash-lite",
 			true, false, "https://aistudio.google.com/apikey"),
 	/** OpenAI, with the user's paid key. */
 	OPENAI("OpenAI (paid key)", "https://api.openai.com/v1", "gpt-6-luna", true, false,
