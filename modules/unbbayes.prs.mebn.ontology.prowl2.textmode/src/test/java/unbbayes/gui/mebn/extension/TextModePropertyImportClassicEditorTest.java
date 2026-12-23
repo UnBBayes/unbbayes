@@ -40,7 +40,7 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
  * No window is shown: the editor's internal frame has no desktop, and the panels are only built. The builder's
  * property list turns dragging on, which Java allows only with a display (CI runs the module under xvfb-run).
  */
-public class OWLPropertyImportClassicEditorTest {
+public class TextModePropertyImportClassicEditorTest {
 
 	/** The PR-OWL 2 vehicle example, read without opening Protégé. */
 	private MultiEntityBayesianNetwork load() throws Exception {
