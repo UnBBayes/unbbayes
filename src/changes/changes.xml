@@ -72,6 +72,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2778">
 				Plug-ins MEBN 1.23.0 and MEDG 0.1.1: a query no longer saves its SSBN (XMLBIF) and its log under examples/MEBN/SSBN of the working folder unless asked; the save was about half the time of a small query and left files in the working folder of API and headless users. The SSBN log is unchanged. To save again: unbbayes.prs.mebn.ssbn.util.SSBNDebugInformationUtil.save=true in application.properties or as a system property. (2778)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2731">
+				Plug-in MEBN 1.23.0: a headless query whose findings have probability zero under the model fails with the new error code IMPOSSIBLE_EVIDENCE, naming the question and the findings, instead of answering with all zeros (checked in double precision, so very improbable evidence is not reported). A state or finding PowerLoom refuses (Unknown, a name it reserves) is reported with its node and value. (2731)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2544">
 				Plug-ins PR-OWL 2 1.2.15, PR-OWL 2 Textmode 1.1.1, MEBN Gibbs Sampling 0.1.6, MEBN Noisy MAX 0.0.6, MEDG 0.1.1 and UMP-ST 1.2.2: the README.txt in each zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page. The READMEs of the SSMSBN, question generator and HMLP plug-ins, which no release ships, say the same. (2544)
 			</action>

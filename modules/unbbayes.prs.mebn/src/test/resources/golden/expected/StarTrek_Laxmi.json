@@ -8,23 +8,7 @@
     "T0"
    ],
    "node": "SRDistance",
-   "marginals": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Nothing",
-    "OutOfRange",
-    "Phaser1Range",
-    "Phaser2Range",
-    "PulseCanonRange",
-    "TorpedoRange"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -32,23 +16,7 @@
     "T1"
    ],
    "node": "SRDistance",
-   "marginals": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Nothing",
-    "OutOfRange",
-    "Phaser1Range",
-    "Phaser2Range",
-    "PulseCanonRange",
-    "TorpedoRange"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -56,23 +24,7 @@
     "T0"
    ],
    "node": "SRClass",
-   "marginals": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Cruiser",
-    "Explorer",
-    "Freighter",
-    "Frigate",
-    "Nothing",
-    "WarBird"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -80,65 +32,17 @@
     "T1"
    ],
    "node": "SRClass",
-   "marginals": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Cruiser",
-    "Explorer",
-    "Freighter",
-    "Frigate",
-    "Nothing",
-    "WarBird"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["ST0"],
    "node": "OperatorSpecies",
-   "marginals": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Absurd",
-    "Cardassian",
-    "Friend",
-    "Klingon",
-    "Romulan",
-    "Unknown"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["ST1"],
    "node": "OperatorSpecies",
-   "marginals": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Absurd",
-    "Cardassian",
-    "Friend",
-    "Klingon",
-    "Romulan",
-    "Unknown"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -179,17 +83,7 @@
   {
    "args": ["ST0"],
    "node": "CloakMode",
-   "marginals": [
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 6,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["ST1"],
@@ -209,44 +103,12 @@
   {
    "args": ["ST0"],
    "node": "StarshipClass",
-   "marginals": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Absurd",
-    "Cruiser",
-    "Explorer",
-    "Freighter",
-    "Frigate",
-    "WarBird"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["ST1"],
    "node": "StarshipClass",
-   "marginals": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "Absurd",
-    "Cruiser",
-    "Explorer",
-    "Freighter",
-    "Frigate",
-    "WarBird"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -340,17 +202,7 @@
     "T0"
    ],
    "node": "ZoneMD",
-   "marginals": [
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "High",
-    "Low",
-    "Medium"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -547,32 +399,12 @@
   {
    "args": ["ST0"],
    "node": "ItExists",
-   "marginals": [
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["ST1"],
    "node": "ItExists",
-   "marginals": [
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -580,19 +412,7 @@
     "T0"
    ],
    "node": "DangerToSelf",
-   "marginals": [
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 9,
-   "states": [
-    "Hi",
-    "Low",
-    "Medium",
-    "Un"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -600,19 +420,7 @@
     "T1"
    ],
    "node": "DangerToSelf",
-   "marginals": [
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 9,
-   "states": [
-    "Hi",
-    "Low",
-    "Medium",
-    "Un"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -653,5 +461,5 @@
  ],
  "model": "examples/mebn/StarTrek/StarTrek_Laxmi.ubf",
  "id": "StarTrek_Laxmi",
- "issues": ["#2731"]
+ "issues": []
 }

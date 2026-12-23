@@ -349,6 +349,33 @@ public class HeadlessMebnTest {
 	}
 
 	/**
+	 * Evidence of probability zero is an error, not a posterior of zeros (#2731). StarTrek_Laxmi's situation file says
+	 * OperatorSpecies(ST0) = Romulan, a value its model rules out (with no situation the node is Absurd with probability 1),
+	 * so the one-node SSBN has no posterior: the call names the question and the finding. The next call still answers.
+	 */
+	@Test
+	public void evidenceOfProbabilityZeroIsAnError() throws Exception {
+		Model laxmi = HeadlessMebn.load(new File(STAR_TREK, "StarTrek_Laxmi.ubf"), new File(STAR_TREK, "KB_Laxmi.plm"));
+		expect(ErrorCode.IMPOSSIBLE_EVIDENCE, "OperatorSpecies(ST0) has no posterior: the model rules out the finding OperatorSpecies(ST0) = Romulan",
+				laxmi, none(), new Question("OperatorSpecies", "ST0"));
+		// two findings that the model rules out together: ZoneMD(Z0,T0) = High and ZoneNature(Z0) = DeepSpace, among others
+		expect(ErrorCode.IMPOSSIBLE_EVIDENCE, "ZoneMD(Z0,T0) = High", laxmi, none(), new Question("CloakMode", "ST0"));
+		Answer harm = ask(laxmi, none(), new Question("HarmPotential", "ST0", "T0")).getAnswers().get(0);
+		assertEquals(1.0, harm.getMarginals()[0], 0);
+	}
+
+	/**
+	 * A finding of the call that PowerLoom refuses is named (#2731): UNKNOWN is a STELLA class, so PowerLoom cannot assert
+	 * OperatorSpecies(ST2) = Unknown, a state the model declares.
+	 */
+	@Test
+	public void aFindingPowerLoomRefusesIsNamed() throws Exception {
+		Model laxmi = HeadlessMebn.load(new File(STAR_TREK, "StarTrek_Laxmi.ubf"));
+		expect(ErrorCode.SSBN_FAILED, "PowerLoom refused the finding OperatorSpecies(ST2) = Unknown", laxmi,
+				Arrays.asList(finding("OperatorSpecies", "Unknown", "ST2")), new Question("OperatorSpecies", "ST2"));
+	}
+
+	/**
 	 * A call whose SSBN fails on another model leaves nothing behind (#1771): LahoreBombing30, given one entity of each type,
 	 * fails on a resident node with no states; before the fix, PowerLoom kept that call's definitions and every later call
 	 * in the JVM failed on any model ("Can't evaluate the term null"), so the VehicleIdentification golden below failed too.

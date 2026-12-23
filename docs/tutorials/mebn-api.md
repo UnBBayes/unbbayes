@@ -605,7 +605,9 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
   query in the editor gives on the same core. They are `float32`, the junction tree's precision; the result says
   so (`getPrecision()`).
 - **Errors have codes.** An unknown node, entity or state, a finding that contradicts the situation file, or an
-  SSBN that cannot be built throws a `HeadlessMebnException` whose `getCode()` says which.
+  SSBN that cannot be built throws a `HeadlessMebnException` whose `getCode()` says which. Findings that the model
+  rules out (their probability is zero, so the question has no posterior) are `IMPOSSIBLE_EVIDENCE`, with the
+  question and the findings in the message; before MEBN 1.23.0 such a question was answered with all zeros.
 - **More in the result.** `result.toJson()` gives the whole answer as JSON, with the SSBN's size and SHA-256
   hashes of the model, the situation and the findings. `new HeadlessMebn.Options()` switches pruning off, caps
   the cells of the largest clique (`maxCells`, the guard to set on large models), sets a time limit or adds a
