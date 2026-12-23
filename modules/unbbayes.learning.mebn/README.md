@@ -59,6 +59,12 @@ are in `python/mebn-learning/docs/export-mtheory.md`. The module stays on the pu
 with `--aggregators VALUE,ANY` so every family is exact), loads the data as findings and queries a sample of entities through a real SSBN
 against the learner's own row (tolerance 1e-4; measured worst difference below 1e-7). `GatedFamilyPosteriorTest` does the same for the two gate routes. `MainTest` runs the command line (exit codes, streams, posteriors through the files).
 
+**Time limits (#2600).** `RoundTripTest` and `H9Test` run each test under a time limit (`TimeoutBudget`, a JUnit 4 rule), so a hang fails in
+minutes and names the test and the case (world, theory, query) instead of using up the CI job. The limits are `method.<class>` keys in
+`src/test/resources/test-timeouts.properties`, set to 3 times the measured time on a hosted runner; the header of that file says which runs.
+`-DargLine=-Dunbbayes.test.timeout.scale=2` doubles them on a slow machine. On a timeout, the stuck thread's stack and a dump of every thread go to
+standard error and to `target/test-timeouts/<class>.txt`. The convention is shared with the build-wide class limits of #2611.
+
 ## The editor opens the exported theories
 
 `RoundTripTest.theFiveWorldsOpenInTheMebnEditor` exports each of the five round-trip worlds (above), saves it as UBF, loads it back and opens it in the

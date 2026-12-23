@@ -14,6 +14,7 @@ import java.util.List;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.junit.Rule;
 import org.junit.Test;
 
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -29,6 +30,10 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
  * is the expected answer; the tolerance is 1e-4.
  */
 public class RoundTripTest {
+
+	/** Each test's time limit, from test-timeouts.properties (#2600): a hang fails fast and names the world and query it was on. */
+	@Rule
+	public final TimeoutBudget budget = TimeoutBudget.of(RoundTripTest.class);
 
 	static final double TOLERANCE = 1e-4;
 	/**
@@ -104,6 +109,7 @@ public class RoundTripTest {
 				for (int k = 0; k < order.length() && !order.getString(k).equals(attr); k++) {
 					before.add(order.getString(k));
 				}
+				TimeoutBudget.at(world + " " + attr + "(" + query.getString("entity") + "), query " + q);
 				TheoryExporter exporter = new TheoryExporter();
 				MultiEntityBayesianNetwork mebn = exporter.export(theory, world);
 				Findings.load(mebn, fx, before);

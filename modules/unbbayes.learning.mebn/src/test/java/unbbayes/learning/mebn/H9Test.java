@@ -11,6 +11,7 @@ import java.util.List;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.junit.Rule;
 import org.junit.Test;
 
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -27,6 +28,10 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
  * a refutation, and does not fail the test; the summary says so and counts each. Each form is set on its own exporter, so <code>-Dh9.hubcounts</code> does not change which form is judged.
  */
 public class H9Test {
+
+	/** Each test's time limit, from test-timeouts.properties (#2600): a hang fails fast and names the theory, case and query it was on. */
+	@Rule
+	public final TimeoutBudget budget = TimeoutBudget.of(H9Test.class);
 
 	private static final double TOLERANCE = 1e-6;
 
@@ -222,6 +227,7 @@ public class H9Test {
 						skipped++;
 						continue;
 					}
+					TimeoutBudget.at(t.getName() + " " + cf.getName() + " query " + q + " (" + query.getString("attr") + ")");
 					String attr = query.getString("attr");
 					JSONArray expected = query.getJSONArray("expected");
 					double[] direct = answer(theory, t.getName(), fx, query, false);
