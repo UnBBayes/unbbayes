@@ -1,6 +1,6 @@
 # LPD 2: one language for MEBN distributions, model files and numeric nodes
 
-**Status:** In review (the Research lead approved Part A and Part B on #2869; the Uber TL's engineering ruling is open) · **Issue:** #2597 — **Updated:** 2026-12-23
+**Status:** In review (the design is approved by the Research lead and the Uber TL on #2869; the Uber TL is checking their last edits) · **Issue:** #2597 — **Updated:** 2026-12-23
 
 An **LPD** (local probability distribution) is the script that says how a MEBN node depends on its parents. This
 note defines its next version, **LPD 2**. The same language covers the text format for whole models (#1213) and the
@@ -55,6 +55,10 @@ its table is computed from the distribution. The junction tree, d-separation and
 working without a new node kind. The table is a cached result: it is rebuilt when the distribution, the parents or any
 edge involved changes, and it is never edited by hand.
 
+**A child may still have an ordinary, hand-written table on a numeric parent,** with one column per bin. Such a child
+**fixes the parent's edges**. A new threshold, a new bin count or any other change that would move an edge is refused, and
+the message names the child whose table would no longer fit.
+
 Conventions, fixed here because every layer depends on them:
 
 - **Bins are closed on the left:** `[e, next)`. The last bin includes its upper end when that is finite.
@@ -69,7 +73,7 @@ Conventions, fixed here because every layer depends on them:
 ### Named distributions
 
 Every family gives Core five functions: cumulative probability, density (or mass, for `Int`), quantile, mean and
-support.
+support. `bins { … }` is the exception: it knows only its edges and their probabilities.
 
 | Stage | Families |
 |---|---|
@@ -152,14 +156,15 @@ experiment 2B, with 8 equal-width bins and two tails
 ### Point evidence
 
 Evidence `X = x0` enters as a **density**: the engine weighs each parent configuration by `f(x0 | parents)` and evaluates
-the children at `x0`. This is Bayes' rule. Replacing `x0` by "somewhere in its bin" was off by up to 0.135 with 4 bins
-in experiment 2B, and by 0.0005 to 0.005 with 64 to 128.
+the children at `x0`. This is Bayes' rule. Replacing `x0` by "somewhere in its bin" was clearly worse in experiment
+2B: off by up to 0.135 with 4 equal-width bins and by 0.0005 to 0.005 with 64 to 128. With the equal-probability bins this
+note chooses, it was off by up to 0.042 with 64 bins and 0.021 with 128, for evidence in the tail.
 
 | Case | What happens |
 |---|---|
 | `Real` with a density | As above. `P(e)` is a density, so it is not shown as a probability |
 | `Int` | Uses the probability of the value, so `P(e)` stays a probability |
-| A value fixed by the parents (`X = 2 * W`) | Refused, with the reason: there is no density. Families also require a standard deviation above 0 |
+| A value fixed by the parents (`X = 2 * W`) | Doesn't arise in #2803, which refuses such a node. Later: refused, because there is no density. Families also require a standard deviation above 0 |
 | `bins { … }` | Refused in the first release: nothing is known about the density inside a bin |
 | Outside the range, or density 0 for every parent configuration | An error for impossible evidence, never a row of zeros |
 
@@ -167,13 +172,16 @@ in experiment 2B, and by 0.0005 to 0.005 with 64 to 128.
 `float`. Unscaled, it could vanish and return [0, 0] with no error, as in #2792. So the row of densities is divided by
 its largest value, computed in logarithms, and the factor is kept. The posterior doesn't change.
 
+**The stored tables are never touched.** The scaled densities, and the children's rows at `x0`, belong to the query.
+Clearing the evidence gives the original tables back, and a file saved while evidence is set holds the original tables.
+
 **Means, standard deviations and percentiles** carry their own label. It is **approximate** in the first release.
 
 ### Choosing the bins
 
 1. Every constant that a child compares the node with becomes an edge.
 2. The user's edges are added. They are never moved.
-3. Automatic edges fill up to the requested number of bins, at equal probability under the node's own distribution
+3. Automatic edges fill up to the requested number of bins (**32** by default), at equal probability under the node's own distribution
    before evidence. In experiment 2B, equal-probability bins gave narrower intervals than equal-width ones for few
    bins and for steep links.
 
@@ -181,8 +189,17 @@ For a numeric parent, a child's row uses the parent's mean within the bin (the m
 measured that estimate at about 1e-4 from the truth, at worst, for `P(Y = 1)` with 64 bins. That is a measurement on
 its test networks, not a guarantee.
 
-Tables grow with the product of the bin counts, so the existing table budget applies. A table over budget is refused
-with its size. The bin count is never reduced silently.
+**Why 32.** In 2B's data, 32 equal-probability bins kept `P(Y)` and the worst bin within 0.0003, and 64 within 0.0001. But a
+numeric child with three numeric parents has about 1 million cells with 32 bins and 17 million with 64. It is a starting
+value: 2B hardly covers chains of numeric nodes, so #2803 measures one and may change it.
+
+**`bins { … }` has only the edges its author wrote.** Nothing is known inside such a bin, so it can't be split and gets no
+automatic edges. A child that compares the node with a constant that isn't one of those edges is **refused**, and the
+message lists the edges. For the same reason, the first release also refuses a child that uses the node's value in a
+formula or a link, because that needs a mean inside each bin.
+
+Tables grow with the product of the bin counts, so #2803 needs a table budget in Core. (The existing one,
+`SSBNTableBudget`, belongs to MEBN.) A table over budget is refused with its size. The bin count is never reduced silently.
 
 ### The answer
 
@@ -204,13 +221,18 @@ approximate point would look like a guarantee it isn't.
 
 ### What Core must provide
 
-This is the contract for #2803. Class names are Core's choice.
+This is the contract for #2803. Class names are Core's choice, but no new class starts with `Continuous`, so that nobody
+confuses it with the old one.
 
 - [ ] A numeric type (real or integer, range, unit) and edges with their origin, on a node that every discrete engine
       still accepts.
 - [ ] The five functions of a family, for the first families in the table.
 - [ ] Parameters as expression trees over parents. Core owns the small numeric expression evaluator, and MEBN reuses it.
 - [ ] Point, range and bin evidence. Point evidence is a scaled density, and the refusals above name their reason.
+- [ ] Point evidence never changes a stored table. Test: the tables are identical after setting and clearing it, and in a
+      file saved while it is set.
+- [ ] A change that would move the edges under a child's hand-written table is refused, naming the child.
+- [ ] A size check of its own, before a table is built. Today's budget (`SSBNTableBudget`) is MEBN's, not Core's.
 - [ ] The exact-or-approximate rule above, as one function that every surface calls.
 - [ ] Files: the bins are saved as ordinary states and the numeric part as extra attributes, so an older UnBBayes
       opens the network as a discrete one.
@@ -275,8 +297,10 @@ noisy_or {
   to the states left out, in equal shares. `normalize { … }` rescales a row. Nothing else changes a number the author
   wrote.
 - **Parents are always written with their arguments,** so a reader can see which instance is meant.
-- **`~` or `=`.** `X ~ …` gives a distribution. `X = …` says that the value is determined, and the checker verifies that
-  every branch is a single state.
+- **`~` or `=`.** `X ~ …` gives a distribution. `X = …` says that the value is determined. The checker verifies that every
+  branch is a single state, or a number or formula for a numeric node: `X = 2 * W`.
+- **`X = 2 * W` is in the language, but #2803 refuses it,** with the reason: a value fixed by its parents has no density. The
+  message suggests writing the formula in the child that uses it, or giving `X` a small standard deviation.
 - **Types.** Boolean, a list of states, an entity type, `Real`, `Int`. The checker rejects unknown states, comparisons
   between different types, and branches that aren't distributions. A Boolean node keeps the states its model declares,
   so `absurd` is there when the model has it.
@@ -290,6 +314,7 @@ script    = "lpd2" body
 body      = { let } dist
 let       = "let" name "=" expr ";"
 dist      = case | row | "normalize" row | noisy | bins | family | state
+          | expr                                              (only after "=" on a numeric node)
 case      = "case" "{" arm { ";" arm } [ ";" ] "}"          (the last arm is "else")
 arm       = ( cond | "else" ) "->" body
 row       = "{" entry { "," entry } "}"
@@ -326,6 +351,10 @@ name      = letter { letter | digit | "_" } | "`" any text "`"
 - **Names.** Keywords are lower case. Back-quotes allow any name, so a state called `rest` or `1.5 L` still works.
 - **Aggregate names aren't reserved.** `count`, `sum`, `mean`, `min`, `max` and `mode` are special only before `{`. So
   `normal(mean: 85, …)`, `min(a, b)` and a node called `count` all work.
+- **Two notes for the parser.** After `(`, the text may be a condition or an expression, as in `(a or b)` and
+  `(n + 1) * 2 > 4`, so the parser must look past the closing parenthesis to decide. And `0..200` is a range: the lexer must
+  not read `0.` as a number there.
+- **A lone name after `=`** can be a state or a formula. The node's declared type decides.
 - **Which name is which.** `parent`, `call` and `family` look alike. The checker resolves them by name: first the
   model's nodes, then the built-in list. A model node that shares a built-in's name wins, with a warning.
 
@@ -419,8 +448,9 @@ network may be the one with a missing parent. The test needs only the script: a 
 `~`, or an `|` between different parents (or different inputs of one parent). In the comparison below, every script that
 differed is flagged by this test. It flags 15 of the repository's 245 valid scripts.
 
-**Nothing is translated behind the user's back.** A script without the `lpd2` marker keeps its current meaning. The old
-front end stays until the comparison has held for a full release. If a script fails step 4, it stays as it is and the
+**Nothing is translated behind the user's back.** A script without the `lpd2` marker keeps its current meaning. **The old
+front end stays through every minor release,** because scripts are a file format. It can go only in a major release, after
+the notice period in [versioning](versioning.md). If a script fails step 4, it stays as it is and the
 report names it.
 
 **The test set** must be wider than today's golden tables. We matched tables to nodes by name:
@@ -552,7 +582,7 @@ Three points matter most to #2602:
 
 | Option for D5 | For | Against |
 |---|---|---|
-| **New syntax, marked (chosen)** | Clean meaning; old files are untouched | Two front ends for at least one release |
+| **New syntax, marked (chosen)** | Clean meaning; old files are untouched | Two front ends until a major release |
 | Extend today's grammar | No translator | Keeps every behaviour in the table above |
 | Adopt an existing language (BLOG, ProbLog) | Known to some users | None covers MFrags, contexts and PR-OWL |
 
@@ -571,9 +601,8 @@ Three points matter most to #2602:
   measured errors belong in the documentation.
 - **Risk: a translated table differs in a case no test covers.** Old scripts stay on the old front end unless their user
   converts them, and conversion compares the tables first.
-- **Question (Uber TL and Core, #2803):** the default number of bins, and the Core class names.
-- **Question (Uber TL):** should an approximate route need an `approx` keyword in the script? This note proposes the
-  label and the report instead, because every link would need the keyword in the first release.
+- **Settled by the Uber TL on #2869:** an approximate answer carries a label and needs no `approx` keyword, because a keyword
+  that nearly every script needs tells the reader nothing. The default is 32 bins.
 
 ## Plan
 
