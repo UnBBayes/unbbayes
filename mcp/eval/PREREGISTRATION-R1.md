@@ -268,10 +268,12 @@ Each entry: date, what changed, why, and whether any run had happened.
 | Date | Change | Reason | Runs before it? |
 |---|---|---|---|
 | 2026-12-12 | Review of #1550, before the merge: H2 gets an equivalence margin of 5 points and a TOST; H6 gets a residual bound of 0.01; H7's 10% is the point estimate; the T3 bound is explained | Reviewer's request | No |
+| 2026-12-22 | **Order of runs (§4), and the two §11 answers.** The open-weight models run first: `qwen3:8b` and `gpt-oss:20b`, locally through Ollama, with every task and arm as planned. Before any closed-model run, a dry run of 5 questions per closed model measures the tokens, and a priced budget goes to Rommel for approval. Closed-model results are reported only when that run is complete. Nothing else changes: the hypotheses, arms, tasks, measures and analysis stay as registered, and results are reported per model, never pooled across models. **Author list:** Rommel N. Carvalho only, for now. The 70B-or-larger model of §4 is decided and logged here before the first open-weight run | Rommel, verbatim, on #744 (relayed by the Chief of Staff): "local first for R1, authors later (for now just me)". Spend is kept near zero | No |
 
 ## 11. Open for Rommel
 
 These don't change the design. Each answer goes in the deviations log before the first run.
 
-- The API budget per full run. (The second vendor is decided: OpenAI, §4.)
-- The author list.
+- The API budget per full run. (The second vendor is decided: OpenAI, §4.) Deferred on 2026-12-22:
+  it is priced after the dry run (deviations log).
+- The author list. Answered on 2026-12-22: Rommel only, for now (deviations log).
