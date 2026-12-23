@@ -5,6 +5,12 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
+## Unreleased (1.3.0)
+
+### Evaluation (not in the release files)
+
+- 2561: R1 harness part 1 of 6, `mcp/eval/r1/`: the generator of task T1, the treewidth sweep (42 networks, 210 stratified queries, deterministic from one seed), with a cross-check of every answer against pgmpy. No model runs.
+
 ## Unreleased (1.2.3)
 
 A patch for the default layout of the networks the server builds.

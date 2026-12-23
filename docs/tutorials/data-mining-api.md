@@ -4,6 +4,8 @@ This is [Learn a decision tree with UnBMiner](data-mining.md) without the editor
 same 14 days of weather, learns the same ID3 decision tree, measures how many days it classifies right and
 decides for a new day. Use it to learn trees in your own programs, or from many data files at once.
 
+*Em português: [Aprender uma árvore de decisão com a API](../pt/mineracao-de-dados-api.md).*
+
 !!! warning "Experimental"
     The data-mining plug-in is **experimental**: this program works and is tested, but the plug-in's API is
     old and some of it is broken (see [Known issues](data-mining.md#known-issues)).

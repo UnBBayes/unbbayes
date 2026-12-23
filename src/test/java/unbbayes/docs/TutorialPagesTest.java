@@ -161,6 +161,97 @@ public class TutorialPagesTest {
 		}
 	}
 
+	/**
+	 * Every API tutorial has a Portuguese page (#2552, Rommel: "write tutorials in English and Portuguese"). The
+	 * index row links it right after the English page, {@code [with the API](x-api.md) ([português](../pt/y-api.md))};
+	 * the Portuguese page runs the same programs, so its code blocks and {@code api-tutorial} markers are the English
+	 * page's, unchanged and in order (code stays in English, prose is in Portuguese), and the known-answer run of
+	 * {@code run-api-tutorials.sh} on the English page covers both. The two pages link each other.
+	 */
+	@Test
+	public void everyApiTutorialHasAPortuguesePageWithTheSamePrograms() throws IOException {
+		String index = String.join("\n", TutorialPage.read(INDEX).lines());
+		for (String path : docsPages()) {
+			if (!path.startsWith("docs/tutorials/") || !path.endsWith("-api.md")) {
+				continue;
+			}
+			String name = path.substring("docs/tutorials/".length());
+			Matcher row = Pattern.compile("\\]\\(" + Pattern.quote(name) + "\\)\\s*\\(\\[português\\]\\(\\.\\./pt/([\\w-]+\\.md)\\)\\)")
+					.matcher(index);
+			assertTrue(INDEX + ": the row of " + name + " must link its Portuguese page right after it: [...](" + name
+					+ ") ([português](../pt/<page>.md))", row.find());
+			String ptPath = "docs/pt/" + row.group(1);
+			assertTrue(ptPath + " (the Portuguese page of " + path + ") must exist", TutorialPage.projectFile(ptPath).isFile());
+			TutorialPage english = TutorialPage.read(path);
+			TutorialPage portuguese = TutorialPage.read(ptPath);
+			assertEquals(ptPath + ": the code blocks must be those of " + path + ", unchanged and in order",
+					fencedBlocks(english), fencedBlocks(portuguese));
+			assertEquals(ptPath + ": the api-tutorial markers must be those of " + path,
+					apiMarkers(english), apiMarkers(portuguese));
+			assertTrue(ptPath + " must link back to ../tutorials/" + name,
+					String.join("\n", portuguese.lines()).contains("](../tutorials/" + name));
+			assertTrue(path + " must link its Portuguese page ../pt/" + row.group(1),
+					String.join("\n", english.lines()).contains("](../pt/" + row.group(1)));
+		}
+	}
+
+	/** The fenced blocks of a page (``` or ~~~, the opening line included), in order. */
+	static List<String> fencedBlocks(TutorialPage page) {
+		List<String> blocks = new ArrayList<String>();
+		StringBuilder block = null;
+		String fence = null;
+		for (String line : page.lines()) {
+			String trimmed = line.trim();
+			if (block == null) {
+				Matcher open = FENCE.matcher(trimmed);
+				if (open.lookingAt()) {
+					fence = open.group(1);
+					block = new StringBuilder(line);
+				}
+			} else {
+				block.append('\n').append(line);
+				if (trimmed.equals(fence)) {
+					blocks.add(block.toString());
+					block = null;
+				}
+			}
+		}
+		return blocks;
+	}
+
+	/** The opening of a fenced block: three or more backticks or tildes. */
+	private static final Pattern FENCE = Pattern.compile("(`{3,}|~{3,})");
+
+	/** The {@code api-tutorial} marker lines of a page, trimmed, in order. */
+	static List<String> apiMarkers(TutorialPage page) {
+		List<String> markers = new ArrayList<String>();
+		for (String line : page.lines()) {
+			if (API_MARKER.matcher(line).find()) {
+				markers.add(line.trim());
+			}
+		}
+		return markers;
+	}
+
+	/** The block reader keeps a block's opening line and stops at its own fence, not at a shorter one inside. */
+	@Test
+	public void fencedBlocksKeepTheOpeningLine() throws IOException {
+		// TutorialPage reads paths from the repository folder, so the sample page goes under target/
+		String relative = "target/fenced-blocks-" + System.nanoTime() + ".md";
+		Path file = TutorialPage.projectFile(relative).toPath();
+		Files.createDirectories(file.getParent());
+		try {
+			Files.write(file, java.util.Arrays.asList("text", "````md title=\"A\"", "```", "inner", "```", "````", "after",
+					"```text title=\"Output\"", "1", "```"), StandardCharsets.UTF_8);
+			List<String> blocks = fencedBlocks(TutorialPage.read(relative));
+			assertEquals(2, blocks.size());
+			assertEquals("````md title=\"A\"\n```\ninner\n```\n````", blocks.get(0));
+			assertEquals("```text title=\"Output\"\n1\n```", blocks.get(1));
+		} finally {
+			Files.delete(file);
+		}
+	}
+
 	/** The marker of an API tutorial: {@code <!-- api-tutorial: plugin=unbbayes.learning main=LearnFromData -->}. */
 	static final Pattern API_MARKER = Pattern.compile("<!--\\s*api-tutorial:\\s*plugin=\\S+\\s+main=\\w+.*-->");
 
@@ -257,7 +348,8 @@ public class TutorialPagesTest {
 	/**
 	 * Every title in the tutorial sections of the left pane is its page's short title: the page's heading up
 	 * to a colon or a parenthesis, as in "Approximate inference" for "Approximate inference: logic sampling,
-	 * ...". An API tutorial's title ends with "with the API", so the pane pairs it with its editor tutorial.
+	 * ...". An API tutorial's title ends with "with the API" ("com a API" in Portuguese), so the pane pairs it with its
+	 * editor tutorial.
 	 */
 	@Test
 	public void theLeftPaneShowsEachTutorialUnderItsOwnTitle() throws IOException {
@@ -271,8 +363,10 @@ public class TutorialPagesTest {
 			assertEquals(MKDOCS + ": the title of " + entry[2] + " must be its page's short title",
 					shortTitle(TutorialPage.read(path)), entry[1]);
 			if (entry[2].endsWith("-api.md")) {
-				assertTrue(path + ": an API tutorial's title ends with 'with the API': " + entry[1],
-						entry[1].endsWith("with the API"));
+				// the Portuguese API tutorials (#2552) end with "com a API", next to their editor tutorial
+				String suffix = entry[2].startsWith("pt/") ? "com a API" : "with the API";
+				assertTrue(path + ": an API tutorial's title ends with '" + suffix + "': " + entry[1],
+						entry[1].endsWith(suffix));
 			}
 		}
 	}

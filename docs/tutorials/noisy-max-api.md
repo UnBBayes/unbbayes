@@ -4,6 +4,8 @@ This is [Fill a table with Noisy-MAX](noisy-max.md) without the editor: a Java p
 network, gives one number per cause, lets the *NoisyMax* plug-in fill the whole table of Fever, and asks which
 cause best explains a fever. Use it to build tables for nodes with many parents in your own programs.
 
+*Em português: [Preencher uma tabela com Noisy-MAX com a API](../pt/tabela-noisy-max-api.md).*
+
 <!-- api-tutorial: plugin=unbbayes.prs.bn.inference.extension.NoisyMax main=NoisyMaxFever args=modules/unbbayes.prs.bn.inference.extension.NoisyMax/examples/Fever.net -->
 <!-- tools/plugin-check/run-api-tutorials.sh compiles the program below against the installed plug-in ZIP,
      runs it and compares its output with the Output block, on every build (#419, #443). -->

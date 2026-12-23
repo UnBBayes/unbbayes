@@ -9,8 +9,8 @@ no editor MEBN, escolhe a base de conhecimento PR-OWL 2 e pergunta que tipo de o
 quinze minutos.
 
 *In English: [A PR-OWL 2 ontology in the MEBN editor](../tutorials/prowl2.md).
-Sem o editor, em código Java ou com um comando (em inglês):
-[A PR-OWL 2 ontology with the API](../tutorials/prowl2-api.md).*
+Sem o editor, em código Java ou com um comando:
+[Uma ontologia PR-OWL 2 com a API](prowl2-api.md).*
 
 Antes de começar, faça [Um primeiro modelo MEBN e uma consulta](mebn.md): esta página usa o mesmo editor, o
 mesmo diálogo Query e o mesmo tipo de SSBN. Os nomes de menus e botões abaixo são os da interface em
@@ -132,7 +132,7 @@ Obj1 é um veículo de esteiras, com 96,84 %:
 
 Os três nós a 100 % são as evidências, lidas da ontologia. O relatório de uma imagem de veículo de esteiras,
 de um objeto que se move devagar num terreno muito acidentado, é o que torna *Tracked* provável. São os
-números da [página do modo texto](../tutorials/prowl2-api.md): o editor e a API usam a mesma base de
+números da [página do modo texto](prowl2-api.md): o editor e a API usam a mesma base de
 conhecimento.
 
 ## O editor Protégé
@@ -323,7 +323,7 @@ posições gravadas dos nós, ficam para uma versão futura.
 
 ## Próximos passos
 
-- [A PR-OWL 2 ontology with the API](../tutorials/prowl2-api.md) (em inglês): a mesma consulta em código Java
+- [Uma ontologia PR-OWL 2 com a API](prowl2-api.md): a mesma consulta em código Java
   ou com um comando.
 - [Um primeiro modelo MEBN e uma consulta](mebn.md): MEBN com uma MTheory PR-OWL 1 e uma situação do
   PowerLoom.
