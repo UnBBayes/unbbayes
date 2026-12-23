@@ -15,6 +15,7 @@ on the "Unreleased" heading.
 - 2633: R1 harness: the arms that run model-written code (pgmpy-code, stdlib-code, problog, pgmpy-code-no-repair) now run in a real sandbox (`mcp/eval/r1/sandbox.py`, macOS `sandbox-exec`: no network, writes only in the working folder, no reads of the user's files), with tests. No model runs.
 - 2566: R1 harness part 6 of 6: the frozen LLM-judge prompt for the error taxonomy (`mcp/eval/r1/judge-prompt.md`, SHA-256 recorded in `results.py`), result lines that pin model id, provider, access date, client and server version, task, arm, seed and model tier (a test rejects a line missing any), and per-tier reporting that never pools tiers. No model runs.
 - 2563: R1 harness part 3 of 6: task T2 (`mcp/eval/r1/t2_generate.py`): 100 natural-language questions on renamed T1 networks, each with a gold mapping to variables and states, and a checker that scores a model's mapping against gold. No model runs.
+- 2565: R1 harness part 5 of 6: task T4 (`mcp/eval/r1/t4_conversations.py`): the 12-turn what-if conversations on `ads` and `incident` for the `no-tools` and `mcp` arms, with the five identities scored per turn. No model runs.
 
 ## Unreleased (1.2.3)
 
