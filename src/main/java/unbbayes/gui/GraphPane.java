@@ -3157,6 +3157,9 @@ public class GraphPane extends UCanvas {
 	 * This methods sets filter node button off when any other edit functionality is called
 	 */
 	private void setFilterNodeButtonOff() {
+		if (getController().getScreen() == null) {
+			return; // a canvas in a window of another kind, which has no such button (#2959)
+		}
 		if (getController().getScreen().getNetWindowEdition() != null &&
 				getController().getScreen().getNetWindowEdition().getBtnFilterNodes() != null)
 			getController().getScreen().getNetWindowEdition().getBtnFilterNodes().setSelected(false);
@@ -3171,6 +3174,9 @@ public class GraphPane extends UCanvas {
 	 * This method sets filter node button on when filter node functionality is accessed using keyboard
 	 */
 	private void setFilterNodeButtonOn() {
+		if (getController().getScreen() == null) {
+			return; // a canvas in a window of another kind, which has no such button (#2959)
+		}
 		if (getController().getScreen().getNetWindowEdition() != null &&
 				getController().getScreen().getNetWindowEdition().getBtnFilterNodes() != null)
 			getController().getScreen().getNetWindowEdition().getBtnFilterNodes().setSelected(true);
