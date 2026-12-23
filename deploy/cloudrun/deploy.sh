@@ -2,16 +2,47 @@
 # Deploys the web version to Google Cloud Run (#1266). Run it from the repository root after the
 # one-time setup in docs/developer/web-hosting.md. Nothing secret is read or printed here: the
 # database password is in Secret Manager as "unbbayes-db-password".
-#   PROJECT=my-project DATABASE_URL='jdbc:postgresql://HOST/neondb?sslmode=require' \
-#   DATABASE_USER=neondb_owner deploy/cloudrun/deploy.sh
-# HEAD must be a published release's web-v* tag (see the check below); needs the gh CLI, signed in.
+#
+# Three modes (#1874). HEAD must be a published release's web-v* tag in all three; needs gcloud and the gh CLI, signed in.
+#
+#   Preview, no traffic: builds the tag's image and deploys it as a new revision with 0% traffic under a
+#   Cloud Run tag, so the web release gate runs on the deployed candidate before anyone sees it. The new
+#   revision copies the live service's settings (database included), so no database values are needed:
+#     PROJECT=unbbayes PREVIEW=v110 deploy/cloudrun/deploy.sh
+#
+#   Promote: sends 100% of traffic to that tag once the gate has passed and the go is given (at least an
+#   hour after the preview, PLAYBOOK §5). Prints the rollback line:
+#     PROJECT=unbbayes PROMOTE=v110 deploy/cloudrun/deploy.sh
+#
+#   Direct (the first deploy, or a change to service.yaml): builds the image and replaces the whole service
+#   from service.yaml, which moves 100% of traffic at once:
+#     PROJECT=my-project DATABASE_URL='jdbc:postgresql://HOST/neondb?sslmode=require' \
+#     DATABASE_USER=neondb_owner deploy/cloudrun/deploy.sh
 set -euo pipefail
 : "${PROJECT:?Google Cloud project id}"
-: "${DATABASE_URL:?JDBC URL of the Neon database (with ?sslmode=require)}"
-: "${DATABASE_USER:?database user}"
+PREVIEW="${PREVIEW:-}"
+PROMOTE="${PROMOTE:-}"
+if [ -n "$PREVIEW" ] && [ -n "$PROMOTE" ]; then
+  echo "refusing: set PREVIEW or PROMOTE, not both." >&2
+  exit 1
+fi
+for name in "$PREVIEW" "$PROMOTE"; do
+  # A Cloud Run tag becomes part of a host name: lower-case letters, digits and dashes, starting with a letter.
+  if [ -n "$name" ] && ! [[ "$name" =~ ^[a-z][a-z0-9-]{0,45}$ ]]; then
+    echo "refusing: \"$name\" is not a valid Cloud Run tag (lower-case letters, digits, dashes; starts with a letter)." >&2
+    exit 1
+  fi
+done
+if [ -z "$PREVIEW" ] && [ -z "$PROMOTE" ]; then
+  : "${DATABASE_URL:?JDBC URL of the Neon database (with ?sslmode=require)}"
+  : "${DATABASE_USER:?database user}"
+fi
 # us-east4 (Virginia) sits next to Neon's AWS us-east-1, so each query stays in the region
 REGION="${REGION:-us-east4}"
 REPO="${REPO:-unbbayes}"
+SERVICE=unbbayes-web
+# The public origin; a preview adds its own tag URL to the WebSocket's allowed origins (#1866, #1874).
+HOSTED_ORIGIN="${HOSTED_ORIGIN:-https://web.unbbayes.org}"
 
 # Only releases are deployed (Rommel's rule): HEAD must be exactly a web-v* tag whose GitHub release is
 # published (not a draft). There is no override.
@@ -27,6 +58,30 @@ if [ "$draft" != "false" ]; then
   echo "refusing: $RELEASE_TAG has no published GitHub release (state: $draft). Publish it first." >&2
   exit 1
 fi
+
+# The URL of a Cloud Run tag on this service, empty when the tag does not exist.
+tag_url() {
+  gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" \
+    --format "value(status.traffic.filter(tag=$1).url)" 2>/dev/null | head -1
+}
+
+if [ -n "$PROMOTE" ]; then
+  url="$(tag_url "$PROMOTE")"
+  if [ -z "$url" ]; then
+    echo "refusing: the service has no tag \"$PROMOTE\". Deploy it first with PREVIEW=$PROMOTE." >&2
+    exit 1
+  fi
+  previous="$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" \
+    --format 'value(status.traffic.filter(percent=100).revisionName)' | head -1)"
+  echo "promoting tag $PROMOTE ($url) to 100% of traffic; previous revision: ${previous:-unknown}"
+  gcloud run services update-traffic "$SERVICE" --project "$PROJECT" --region "$REGION" --to-tags "$PROMOTE=100"
+  echo "promoted. Check: SMOKE_ALLOW_REMOTE=1 tools/release/web/smoke-test.sh $HOSTED_ORIGIN"
+  echo "rollback: gcloud run services update-traffic $SERVICE --project $PROJECT --region $REGION --to-revisions ${previous:-<previous-revision>}=100"
+  # The promoted revision still lists the preview's tag URL among its allowed WebSocket origins. That URL
+  # serves this same revision, so allowing it opens nothing new; the next preview replaces the list.
+  exit 0
+fi
+
 # gcloud builds submit uploads the working tree, so a modified or untracked file would be built into an
 # image labelled as the release: the checkout must be clean.
 if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
@@ -34,24 +89,44 @@ if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
   git status --short >&2
   exit 1
 fi
-echo "deploying release $RELEASE_TAG ($(git rev-parse --short HEAD)) to project $PROJECT"
+echo "deploying release $RELEASE_TAG ($(git rev-parse --short HEAD)) to project $PROJECT${PREVIEW:+ as a no-traffic preview, tag $PREVIEW}"
 TAG="${TAG:-$(git rev-parse --short HEAD)}"
 IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPO/unbbayes-web:$TAG"
 
 # The build config goes in a real file: gcloud refuses --tag together with --config, and a
 # process-substitution path (<(...)) isn't reliably uploaded with the source.
+# DOCKER_BUILDKIT=1: web/Dockerfile's build stage is `FROM --platform=$BUILDPLATFORM` (the multi-arch image,
+# #2180). Only BuildKit sets $BUILDPLATFORM; the classic builder that gcr.io/cloud-builders/docker runs by
+# default leaves it empty and fails at step 1 ("failed to parse platform"), as the web-v1.1.0 deploy did.
 build_config="$(mktemp)"
 rendered="$(mktemp)"
 trap 'rm -f "$build_config" "$rendered"' EXIT
-printf 'steps:\n- name: gcr.io/cloud-builders/docker\n  args: [build, -f, web/Dockerfile, -t, "%s", .]\nimages: ["%s"]\n' \
+printf 'steps:\n- name: gcr.io/cloud-builders/docker\n  env: ["DOCKER_BUILDKIT=1"]\n  args: [build, -f, web/Dockerfile, -t, "%s", .]\nimages: ["%s"]\n' \
   "$IMAGE" "$IMAGE" > "$build_config"
 gcloud builds submit --project "$PROJECT" --region "$REGION" --config "$build_config" .
+
+if [ -n "$PREVIEW" ]; then
+  # The tag URL is https://<tag>---<service host>; the service host comes from the live service's URL.
+  service_url="$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')"
+  preview_url="https://$PREVIEW---${service_url#https://}"
+  # The WebSocket accepts only the listed origins, so the preview needs its own URL there or every editor
+  # session on it gets 403 (#1866). "^@^" makes @ the list separator, because the value holds a comma.
+  gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
+    --no-traffic --tag "$PREVIEW" \
+    --update-env-vars "^@^UNBBAYES_WEB_ALLOWED_ORIGINS=$HOSTED_ORIGIN,$preview_url"
+  url="$(tag_url "$PREVIEW")"
+  echo "preview deployed with 0% traffic: ${url:-$preview_url}"
+  echo "deployed at: $(date -u +%Y-%m-%dT%H:%M:%SZ) (the go comes at least 60 minutes later, PLAYBOOK §5)"
+  echo "check:       SMOKE_ALLOW_REMOTE=1 tools/release/web/smoke-test.sh ${url:-$preview_url}"
+  echo "then:        PROJECT=$PROJECT PROMOTE=$PREVIEW deploy/cloudrun/deploy.sh"
+  exit 0
+fi
 
 IMAGE="$IMAGE" DATABASE_URL="$DATABASE_URL" DATABASE_USER="$DATABASE_USER" \
   envsubst '${IMAGE} ${DATABASE_URL} ${DATABASE_USER}' < deploy/cloudrun/service.yaml > "$rendered"
 gcloud run services replace "$rendered" --project "$PROJECT" --region "$REGION"
-gcloud run services add-iam-policy-binding unbbayes-web --project "$PROJECT" --region "$REGION" \
+gcloud run services add-iam-policy-binding "$SERVICE" --project "$PROJECT" --region "$REGION" \
   --member=allUsers --role=roles/run.invoker >/dev/null
-url="$(gcloud run services describe unbbayes-web --project "$PROJECT" --region "$REGION" --format 'value(status.url)')"
+url="$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')"
 echo "deployed: $url"
 echo "check:    SMOKE_ALLOW_REMOTE=1 tools/release/web/smoke-test.sh $url"
