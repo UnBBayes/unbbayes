@@ -1,6 +1,6 @@
 # Core 5.0 windows: UX spec
 
-**Status:** Draft, waiting for Rommel's answers. The Uber TL's two reviews and the independent design review of 2026-12-23 are in — **Issue:** #1768 — **Updated:** 2026-12-23 — **Owner:** Org · Product designer
+**Status:** In review. Rommel approved the direction and the closed list on 2026-12-23; the Uber TL's final check is left — **Issue:** #1768 — **Updated:** 2026-12-23 — **Owner:** Org · Product designer
 
 **Context.** Core is the main window of UnBBayes and its editor for *Bayesian networks*: nodes, the arcs between them,
 and a probability table for each node (*conditional probability table*, CPT). Compiling a network calculates what to
@@ -17,22 +17,22 @@ network; the selected node's details on the right; full names on the nodes; one 
 **Scope.** Core's own windows only, as the [closed list](#the-closed-list) below. Plug-in windows keep working unchanged
 and get their own pages. File formats, algorithms and results don't change.
 
-## Waiting for Rommel
+## What Rommel decided
 
-All five are open. The parts of this page that depend on one say **Open** and its number, and are written for the
-recommended answer.
+Rommel answered all five questions with *Yes to all* on 2026-12-23
+([#1768](https://github.com/UnBBayes/unbbayes/issues/1768#issuecomment-8010746238)).
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 |---|---|---|
-| 1 | Is this the direction for Core 5.0? | Yes. It is the same layout as the MEBN editor 2.0 |
-| 2 | Open files as tabs, instead of windows inside the window? | Yes. Tile and Cascade stay in the *Window* menu |
+| 1 | Is this the direction for Core 5.0? | Yes, with the independent review's fixes. It is the same layout as the MEBN editor 2.0 |
+| 2 | Open files as tabs, instead of windows inside the window? | Yes. *Tile* puts them side by side, and it stays in the *Window* menu with *Cascade* |
 | 3 | One colour for the belief bars, with the most likely state in blue? | Yes. Green then means only *you observed this* |
-| 4 | Until a decision is made, what do the nodes after it show (#627)? | What follows from the best choice, and say so. In 5.0 if its calculation is ready and tested in time, otherwise in 5.1. Until then: no numbers, and *Decide Seismic test? first* |
-| 5 | Is the closed list right? | Yes. The Uber TL checked that it fits in 5.0 |
+| 4 | Until a decision is made, what do the nodes after it show ([#627](https://github.com/UnBBayes/unbbayes/issues/627))? | What follows from the best choice, and they say so. In 5.0 if its calculation is ready and tested in time, otherwise in 5.1. Until then: no numbers, only *Decide Seismic test? first* |
+| 5 | Is the closed list right? | Yes, these nine parts. A new idea goes to 5.1 |
 
 ## The closed list
 
-**Open (5).** Core 5.0 has these nine parts and no others. A new idea goes to 5.1. The second table still opens from the
+**The list is closed.** Core 5.0 has these nine parts and no others. A new idea goes to 5.1. The second table still opens from the
 new menus in 5.0, as today's windows in the new colours. The last column is what the Uber TL found can be built in time.
 
 | | In Core 5.0 | What ships in 5.0 |
@@ -42,7 +42,7 @@ new menus in 5.0, as today's windows in the new colours. The last column is what
 | 3 | **Network, Model:** node list, tools with words, canvas, the node's panel | Arcs stay straight, and every node keeps its words at any zoom |
 | 4 | **Probability table** under the network, also for decisions and utilities | All of it, without *Open large* |
 | 5 | **Network, Beliefs:** evidence, node list, cards, what the evidence changed | All of it. This is the reason for the release |
-| 6 | **Decisions:** expected values on the network | A node after an open decision shows no numbers, only *Decide Seismic test? first*. The best plan joins if it is ready (**Open, 4**) |
+| 6 | **Decisions:** expected values on the network | A node after an open decision shows no numbers, only *Decide Seismic test? first*. The best plan joins if its calculation is ready and tested in time |
 | 7 | **Uncertain evidence** in the node's panel | Today's dialog, opened from the panel |
 | 8 | **Options** | Today's options, regrouped, with one line that explains each method |
 | 9 | **The menus** *File*, *More* and *List* | All of it: this is where the old buttons went |
@@ -128,7 +128,7 @@ is one step, so one undo brings all of it back.
 
 | Part | Rules |
 |---|---|
-| **Tabs** (**Open, 2**) | One for each open file. A dot before the name means unsaved changes. ⌘W closes, ⌃Tab goes to the next. When they no longer fit, a menu at the end lists the rest |
+| **Tabs** | One for each open file. A dot before the name means unsaved changes. ⌘W closes, ⌃Tab goes to the next. When they no longer fit, a menu at the end lists the rest |
 | **Model · Beliefs** | *Beliefs*, or **See beliefs**, compiles first when it has to. The button's tooltip says *Compile the network and show its beliefs*. If the network can't be compiled, the view stays on *Model* and says why above the canvas |
 | **Node list**, left | 252 px, can be resized or hidden. ⌘F puts the cursor in the filter. Choosing a node brings it into view |
 | **Tools** | *Select* is active again after one node is drawn; a double-click on a tool keeps it on. A plug-in's nodes come after *Utility* |
@@ -208,7 +208,7 @@ paged tables.
 - **Update:** beliefs change at once. *More › Update while I work* turns that off. It starts off when compiling took more than 2 seconds, and with any algorithm but Core's junction tree, and the status line says so.
 - While an update runs, the window takes no input. The wait state shows only after 0.2 seconds.
 - **Not this state:** ⌘ and a double-click, as today, or a right-click on the state. The *Evidence* list shows *not no*.
-- **Bars (Open, 3):** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed. Uncertain evidence has a dashed outline and ≈, and its bars stay blue and neutral.
+- **Bars:** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed. Uncertain evidence has a dashed outline and ≈, and its bars stay blue and neutral.
 - **What the evidence changed:** each state's bar, with a line where it was before any evidence.
 - **Edit in Model** goes to the same node in *Model*. The evidence is kept by the names of the node and the state. If an edit removes one, the status line says which observation was dropped.
 
@@ -252,10 +252,11 @@ taken back.
 **Decisions** show the expected value of each option, and *best choice* in words. These numbers already count the cost of
 the test and the best choices that follow.
 
-**After a decision that isn't made yet (Open, 4).** Today *Drill?* shows 20 for *yes* and 0 for *no* right after
+**After a decision that isn't made yet.** Today *Drill?* shows 20 for *yes* and 0 for *no* right after
 compiling. Those are the numbers *without* the test, although the test is the better choice. *Seismic structure* shows an
-average over testing and not testing. The user guide warns about both. In 5.0, a node after an open decision shows what
-follows from that decision's best choice, and says so in its title line:
+average over testing and not testing. The user guide warns about both. In the new design, a node after an open decision shows what
+follows from that decision's best choice, and says so in its title line. If this calculation isn't ready and tested in time for
+5.0, it comes in 5.1, and 5.0 shows no numbers there, only *Decide Seismic test? first*:
 
 | Node | Title line | What it shows | How UnBBayes gets it |
 |---|---|---|---|
@@ -410,7 +411,7 @@ off while a setting is not valid, and the field says why.
 
 ## How it is built
 
-The Uber TL reviewed these on [the pull request](https://github.com/UnBBayes/unbbayes/pull/2920), and they include the answers.
+The Uber TL reviewed these on [the pull request](https://github.com/UnBBayes/unbbayes/pull/2920), and the points below include its answers.
 
 - **D1. Tabs without breaking plug-ins.** Keep the desktop and its frames, maximised and without a title bar, and draw the tabs from the desktop's frames.
     - A tab is a frame, not an `UnBBayesModule`: MEBN Learning's report and the junction-tree view are plain `JInternalFrame`s.
@@ -547,12 +548,12 @@ keyboard. *View › Keys* hides it.
 - **Two fixes come first:** contradictory evidence (#2923), without which 5.0 can't ship, and closing with unsaved changes (#2908).
 - **People who know the icons** lose them. The table above goes in the release notes and the user guide, and each new menu item keeps its old shortcut.
 - **Too much for one release.** The nine parts ship in the order below, and the last ones can move to 5.1 without breaking the first.
-- **The web editor** has the green-to-blue bars approved earlier. If Rommel accepts question 3, it needs the same change, or the two will disagree.
+- **The web editor** has the green-to-blue bars approved earlier. They need the same change as here, in an issue of their own, or the two will disagree.
 
 ## Plan
 
 Each phase leaves Core working and can be released. Phase 1 comes first because the MEBN editor 2.0 waits for it. If time
-runs out, decisions keep today's look in the new colours.
+runs out, the cards of decisions keep today's look in the new colours, still without numbers after an open decision.
 
 | Phase | Builds | Done when |
 |---|---|---|
