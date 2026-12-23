@@ -16,7 +16,7 @@ import unbbayes.gui.Theme;
  * shipped. They use the palette UnBBayes 4.x has today, not the colours proposed for 5.0.
  *
  * <p>The numbers are from real runs of {@code mebn-learning} on tables sampled from the repository's
- * {@code examples/mebn/VehicleIdentification} (seed 7; 60 regions, 400 objects, 400 reports, 2 time steps; the weak screens: 10 regions, 60 objects, 60 reports; the dated screen: the first 60 reports, with an added month; the screen with no gain: the first 120 reports, every column shuffled). The own-data
+ * {@code examples/mebn/VehicleIdentification} (seed 7; 60 regions, 400 objects, 400 reports, 2 time steps; the weak screens: 10 regions, 60 objects, 60 reports; the dated screen: the first 60 reports, with an added date; the screen with no gain: the first 120 reports, every column shuffled). The own-data
  * screens treat those tables as if a user had brought them. The problem screen uses a copy with 15 keys and 25 values
  * spoiled by hand. Illustrative: the running and failed screens' state, and the dates in the runs list.</p>
  *
@@ -699,7 +699,7 @@ public class MebnLearningMockups {
 	}
 
 	/**
-	 * Tables with a month: learned on January to March, tuned on April, tested once on May and June (60 reports, 10 a
+	 * Tables with a date, one report a day: learned on January to March, tuned on April, tested once on May and June (60 reports, 10 a
 	 * month). Model and base-rate loss, then model - base with its 95% range, then the gain on random rows.
 	 */
 	static final Object[][] LATER = { { "GISReport", .231, .949, -.717, -.945, -.485, .528 }, { "Speed", .698, 1.153, -.455, -.776, -.105, .507 }, { "ObjectType", .671, 1.037, -.365, -.544, -.122, .273 },
@@ -711,7 +711,7 @@ public class MebnLearningMockups {
 	static JComponent datesPage(boolean tune) {
 		JComponent strip = draw(956, 64, g -> {
 			double[] w = tune ? new double[] { 3, 1, 2 } : new double[] { 4, 2 };
-			String[] test = { "Test, once", "Testar, uma vez" }, may = { "May and June · 20 reports", "maio e junho · 20 relatórios" };
+			String[] test = { "Test, once", "Testar, uma vez" }, may = { "May and June · 20 reports on 20 days", "maio e junho · 20 relatórios em 20 dias" };
 			String[][] what = tune ? new String[][] { { "Learn", "Aprender" }, { "Tune", "Ajustar" }, test } : new String[][] { { "Learn", "Aprender" }, test };
 			String[][] when = tune ? new String[][] { { "January to March · 30 reports", "janeiro a março · 30 relatórios" }, { "April · 10", "abril · 10" }, may } : new String[][] { { "January to April · 40 reports", "janeiro a abril · 40 relatórios" }, may };
 			int last = w.length - 1;
@@ -752,7 +752,8 @@ public class MebnLearningMockups {
 		JComponent not = card(DesignKit.section(t("Not tested on later months", "Sem teste nos meses seguintes")), g(6),
 				wrap(t("<b>TerrainType and Weather.</b> Regions have no date, and the learner found no parents for them.", "<b>TerrainType e Weather.</b> As regiões não têm data, e o aprendiz não achou pais para elas."), 200));
 		JPanel x = DesignKit.panel(new BorderLayout());
-		x.add(DesignKit.column(DesignKit.wide(strip), g(10), tbl, g(10), say, g(12), DesignKit.wide((JComponent) grid(3, 12, random, tune ? tuned : unclear, not))), BorderLayout.NORTH);
+		x.add(DesignKit.column(DesignKit.wide(strip), g(10), tbl, g(10), say, g(12), DesignKit.wide((JComponent) grid(3, 12, random, tune ? tuned : unclear, not)), g(12),
+				small(t("The model you save is learned again on all your months, with the same choices. The scores above come from before that.", "O modelo que você salva é aprendido de novo com todos os meses, com as mesmas escolhas. As notas acima são de antes disso."), 700)), BorderLayout.NORTH);
 		return page(t("On later months, it predicts 3 of 5 columns better than their overall frequencies", "Nos meses seguintes, prevê 3 de 5 colunas melhor que as frequências gerais"),
 				tune ? t("Learned on earlier months, tuned on the next one, and tested once on the last two.", "Aprendeu nos primeiros meses, foi ajustado no seguinte e testado uma vez nos dois últimos.")
 						: t("Learned on the first four months and tested once on the last two.", "Aprendeu nos quatro primeiros meses e foi testado uma vez nos dois últimos."), x);
