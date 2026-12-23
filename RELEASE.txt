@@ -17,6 +17,7 @@ Number	Request ID	Summary
 4	1843		MCP server and action layer: nodes placed by default are a belief card's width apart (300 px across, 254 px down) instead of 160 px, so their cards do not overlap once the network is compiled.
 5	2693		Compiling a large network into a junction tree is faster, with the same junction tree: matching nodes to cliques and dropping contained cliques look only at the cliques that hold the node.
 6	2694		The progress dialog of loading and saving data (more than 1,000 rows) closes as soon as the work ends, not at the next tick of its half-second timer.
+7	2684		Inference with the junction tree is faster: the two operations it repeats, summing a variable out of a table and multiplying two tables, use plain loops instead of a recursive call per cell. A test class of 56 MEBN examples takes 28 s instead of 33 s (median of three runs each). The results are the same, bit for bit.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
