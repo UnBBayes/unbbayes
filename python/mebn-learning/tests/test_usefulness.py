@@ -241,6 +241,9 @@ def test_cost_adds_the_times_and_keeps_the_largest_peak():
 USES_USEFULNESS = {"usefulness.py", "compare.py"}
 
 
+COMPARE_CALLERS = ("cli.py", "e2e.py")
+
+
 def test_no_module_of_the_package_imports_usefulness():
     """Isolation (#1912): the frozen commands of 0.1.0 do not import the new module; nothing in the package does,
     except the comparison report (#2581), which no frozen command imports (the test below checks it at run time)."""
@@ -254,7 +257,9 @@ def test_no_module_of_the_package_imports_usefulness():
             elif isinstance(node, ast.ImportFrom):
                 names = [node.module or ""] + [a.name for a in node.names]
             assert not any("usefulness" in n for n in names), path.name
-            assert not any(n.endswith("compare") or n == "compare" for n in names) or path.name == "cli.py", path.name
+            # cli.py dispatches `compare`; e2e.py (#2580) is the headless cycle, whose last step is the comparison. Both import
+            # it inside the function that needs it, so no frozen command loads it (the run-time test below checks that).
+            assert not any(n.endswith("compare") or n == "compare" for n in names) or path.name in COMPARE_CALLERS, path.name
 
 
 def test_loading_the_command_line_loads_neither_usefulness_nor_the_comparison_report():

@@ -93,7 +93,15 @@ def test_the_learned_model_answers_a_root_question_with_its_learned_table(run_di
         assert all(abs(by_name[s] - p) < 1e-6 for s, p in want.items()), (resident, by_name, want)
 
 
-def test_a_second_run_with_the_same_seed_writes_the_same_report(run_dir, tmp_path):
-    assert e2e.run(VI, POPULATION, SEED, tmp_path / "again") == e2e.EXIT_OK
-    for f in ("report.json", "run.json", "mapping.json", "queries.json", "learned/theory.json"):
-        assert (tmp_path / "again" / f).read_bytes() == (run_dir / f).read_bytes(), f
+def test_a_second_run_with_the_same_seed_writes_the_same_files(run_dir, tmp_path):
+    """The Java steps (sampler, export) give the same bytes again. The second run leaves out the questions (part c), which
+    are a pure function of the two UBFs compared here; that keeps the bridge job's added time down (#1508)."""
+    again = tmp_path / "again"
+    assert e2e.run(VI, POPULATION, SEED, again, queries_off=True) == e2e.EXIT_OK
+    for f in ("run.json", "mapping.json", "queries.json", "learned/theory.json", "learned/learned.ubf", "original.ubf"):
+        assert (again / f).read_bytes() == (run_dir / f).read_bytes(), f
+    for f in sorted(p.name for p in (run_dir / "data").iterdir()):
+        assert (again / "data" / f).read_bytes() == (run_dir / "data" / f).read_bytes(), f
+    first, second = _report(run_dir), _report(again)
+    for part in ("run", "inputs_sha256", "unmapped", "structure", "parameters"):
+        assert first[part] == second[part], part
