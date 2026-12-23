@@ -1,6 +1,5 @@
 package unbbayes.learning.score;
 
-import unbbayes.learning.PublicApi;
 import java.util.Arrays;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -13,10 +12,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * (the scores here do not depend on the parents' order) and is safe to use from several threads.
  * <p>
  * Subclasses implement {@link #computeFamilyScore(int, int[])}.
- * <p>
- * Public API of the Learning module (issue #1720, {@link unbbayes.learning.PublicApi}).
  */
-@PublicApi
 public abstract class CachedDecomposableScore implements DecomposableScore {
 
 	private final ConcurrentMap<Family, Double> cache = new ConcurrentHashMap<Family, Double>();

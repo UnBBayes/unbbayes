@@ -62,9 +62,8 @@ final class CreateNetwork extends AbstractAction {
 			Arrays.asList("name", "states", "description", "parents", "cpt"));
 	/** At most this many configurations are listed per node in {@code defaultRows}. */
 	static final int MAX_LISTED_ROWS = 10;
-	/** Distance between placed nodes, in canvas pixels: add_node's grid (a card's width, #1843). */
-	private static final int GRID_X = StructureActions.GRID_X;
-	private static final int GRID_Y = StructureActions.GRID_Y;
+	/** Distance between placed nodes, in canvas pixels (as add_node's grid). */
+	private static final int GRID = 160;
 
 	CreateNetwork() {
 		super("create_network",
@@ -253,7 +252,7 @@ final class CreateNetwork extends AbstractAction {
 			int column = perLevel.containsKey(level) ? perLevel.get(level) : 0;
 			perLevel.put(level, column + 1);
 			JSONObject args = new JSONObject().put("name", spec.name).put("states", spec.json.opt("states"))
-					.put("x", 100 + GRID_X * column).put("y", 80 + GRID_Y * level);
+					.put("x", 100 + GRID * column).put("y", 80 + GRID * level);
 			if (spec.json.has("description")) {
 				args.put("description", spec.json.get("description"));
 			}

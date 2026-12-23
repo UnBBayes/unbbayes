@@ -72,13 +72,6 @@ class ShardTest(unittest.TestCase):
         finally:
             shard.SPLIT = saved
 
-    def test_the_mebn_learning_export_has_its_own_shard(self):
-        """The module took 47 of the 56.7 minutes `rest` needed on #2482: it has a shard and `rest` does not run it."""
-        modules = shard.all_modules()
-        self.assertEqual(['unbbayes.learning.mebn'], shard.shard_modules('learning-mebn', modules))
-        self.assertNotIn('unbbayes.learning.mebn', shard.shard_modules('rest', modules))
-        self.assertIn('learning-mebn', shard.SHARDS)
-
     def test_the_two_sbn_modules_have_their_own_shards(self):
         """#1575: MarkovEngine and unbbayes.prs.sbn/cli ran one after the other in one shard (the critical path)."""
         modules = shard.all_modules()
@@ -112,7 +105,7 @@ class ShardTest(unittest.TestCase):
 
 class AffectedShardsTest(unittest.TestCase):
     """#1562: a shard runs only the modules the change affects, and fails safe to all of them."""
-    MODULES = ['unbbayes.gui.mebn.ontology.protege', 'OptimizerUtils', 'MarkovEngine', 'unbbayes.prs.sbn/cli', 'unbbayes.learning.mebn', 'a', 'b']
+    MODULES = ['unbbayes.gui.mebn.ontology.protege', 'OptimizerUtils', 'MarkovEngine', 'unbbayes.prs.sbn/cli', 'a', 'b']
 
     def needed(self, listed):
         return shard.needed_shards(self.MODULES, listed)

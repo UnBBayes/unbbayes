@@ -1,7 +1,6 @@
 """Tests for issue_labels.py. Run: python3 -m unittest tools/ci/test_issue_labels.py"""
 import pathlib
 import sys
-import json
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -33,60 +32,10 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(il.plan("pull_request_target", {"action": "ready_for_review", "pull_request": dict(draft, draft=False)}, "UnBBayes/unbbayes"),
                          [("add", 10, ["status:in-review"])])
 
-    def test_a_pr_back_to_draft_or_closed_unmerged_restores_claimed(self):
-        pr = {"number": 7, "draft": True, "merged": False, "head": {"repo": {"full_name": "UnBBayes/unbbayes"}}, "title": "x", "body": "Fixes #10"}
-        for action in ("converted_to_draft", "closed"):
-            self.assertEqual(il.plan("pull_request_target", {"action": action, "pull_request": pr}, "UnBBayes/unbbayes"), [("restore", 10, [7])])
-        for action in ("synchronize", "edited"):
+    def test_converting_to_draft_or_closing_a_pr_changes_nothing(self):
+        pr = {"draft": True, "head": {"repo": {"full_name": "UnBBayes/unbbayes"}}, "title": "x", "body": "Fixes #10"}
+        for action in ("converted_to_draft", "closed", "synchronize", "edited"):
             self.assertEqual(il.plan("pull_request_target", {"action": action, "pull_request": pr}, "UnBBayes/unbbayes"), [])
-
-    def test_a_merged_pr_or_a_fork_restores_nothing(self):
-        merged = {"number": 7, "merged": True, "head": {"repo": {"full_name": "UnBBayes/unbbayes"}}, "title": "x", "body": "Fixes #10"}
-        self.assertEqual(il.plan("pull_request_target", {"action": "closed", "pull_request": merged}, "UnBBayes/unbbayes"), [])
-        fork = dict(merged, merged=False, head={"repo": {"full_name": "someone/unbbayes"}})
-        self.assertEqual(il.plan("pull_request_target", {"action": "closed", "pull_request": fork}, "UnBBayes/unbbayes"), [])
-
-    def _run_restore(self, labels, others):
-        calls = []
-        real = il.subprocess.run
-
-        class R:
-            def __init__(self, out): self.stdout = out
-
-        def fake(cmd, **k):
-            calls.append(cmd)
-            if cmd[:3] == ["gh", "issue", "view"]:
-                return R(json.dumps({"state": "OPEN", "labels": [{"name": l} for l in labels]}))
-            if cmd[:3] == ["gh", "pr", "list"]:
-                return R(json.dumps(others))
-            return R("")
-        il.subprocess.run = fake
-        try:
-            il.run([("restore", 10, [7])], "UnBBayes/unbbayes")
-        finally:
-            il.subprocess.run = real
-        return next((c for c in calls if c[:3] == ["gh", "issue", "edit"]), None)
-
-    def test_restore_swaps_in_review_for_claimed_only_when_no_other_ready_pr_closes_it(self):
-        edit = self._run_restore(["status:in-review"], [])
-        self.assertEqual(("status:in-review", "status:claimed"), (edit[edit.index("--remove-label") + 1], edit[edit.index("--add-label") + 1]))
-        self.assertIsNone(self._run_restore(["status:in-review"], [{"number": 9, "isDraft": False, "title": "y", "body": "Fixes #10"}]))     # another ready PR
-        self.assertIsNone(self._run_restore(["status:claimed"], []))                                                                           # not in review: nothing to restore
-        self.assertEqual("status:claimed", self._run_restore(["status:in-review"], [{"number": 9, "isDraft": True, "title": "y", "body": "Fixes #10"}])[-1])
-
-    def test_marking_in_review_also_takes_the_claimed_label_off(self):
-        calls = []
-        real = il.subprocess.run
-        class R:                                   # `gh issue view` answers: open, no labels
-            stdout = '{"state": "OPEN", "labels": []}'
-        il.subprocess.run = lambda cmd, **k: (calls.append(cmd), R())[1]
-        try:
-            il.run([("add", 10, ["status:in-review"])], "UnBBayes/unbbayes")
-        finally:
-            il.subprocess.run = real
-        edit = next(c for c in calls if c[:3] == ["gh", "issue", "edit"])
-        self.assertIn("--add-label", edit)
-        self.assertEqual("status:claimed", edit[edit.index("--remove-label") + 1])
 
     REPO = "UnBBayes/unbbayes"
 

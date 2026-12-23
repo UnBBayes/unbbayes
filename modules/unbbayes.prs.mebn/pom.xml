@@ -6,7 +6,7 @@
 	<name>Multi-Entity Bayesian Network</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.20.20</version>
+	<version>1.22.0</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
@@ -188,7 +188,6 @@
 						<!-- Protege writes logs/protege_0.log under protege.dir (default: the working directory);
 							keep it in target/ so that tests leave the source tree clean (#160) -->
 						<protege.dir>${project.build.directory}</protege.dir>
-						<unbbayes.user.plugins>${project.build.directory}/test-user-plugins</unbbayes.user.plugins>
 					</systemPropertyVariables>
 				</configuration>
 			</plugin>
@@ -317,7 +316,7 @@
 			<artifactId>unbbayes</artifactId>
 			<!-- test scope only, from the reactor's core: the 4.49.0 tests jar is not on Maven Central
 			     (it ships from 4.50.0, #1642). The release profile excludes exactly this artifact. -->
-			<version>4.49.0-SNAPSHOT</version>
+			<version>4.50.0</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>

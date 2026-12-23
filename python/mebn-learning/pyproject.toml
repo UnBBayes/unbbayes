@@ -13,11 +13,6 @@ dependencies = ["numpy>=2.0", "scipy>=1.13"]
 [project.scripts]
 mebn-learning = "mebn_learning.cli:main"
 
-[project.optional-dependencies]
-parquet = [
-    "pyarrow>=17",
-]
-
 [dependency-groups]
 dev = ["pytest>=8", "pytest-timeout>=2.3", "pytest-xdist>=3.6", "ruff>=0.8"]
 

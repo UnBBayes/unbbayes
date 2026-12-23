@@ -420,12 +420,6 @@ PRIOR_CELL1 = "CELL1"
 PRIORS = (PRIOR_BDEU1, PRIOR_CELL1)
 
 
-def prior_kwargs(prior: str) -> dict:
-    """The keyword arguments that pass ``prior`` on to a learner call: none for the default, so that a default call is
-    the call made before the option existed (#2479)."""
-    return {} if check_prior(prior) == PRIOR_BDEU1 else {"prior": prior}
-
-
 def check_prior(prior: str) -> str:
     """The name of a prior over table cells, checked: one of :data:`PRIORS`."""
     if prior not in PRIORS:

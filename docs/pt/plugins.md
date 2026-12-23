@@ -59,12 +59,6 @@ encontrar ali (`UnBBayesPluginContextHolder`). Por isso:
 - para instalar um plug-in, **descompacte** o zip de distribuição dentro de `plugins/`, de modo que exista
   `plugins/<plug-in>/plugin.xml`. Copiar o próprio zip para `plugins/` não basta: num teste com o exemplo
   hello-world, o zip foi ignorado e a pasta descompactada funcionou;
-- o UnBBayes lê também uma segunda pasta, a do usuário, **`~/.unbbayes/plugins`** (na sua pasta pessoal; criada na
-  primeira vez que o UnBBayes inicia). Coloque ali seus próprios plug-ins, descompactados do mesmo modo. É a pasta a
-  usar com o aplicativo de desktop sem instalação, cuja pasta `plugins` é somente leitura. Para usar outra pasta,
-  inicie o UnBBayes com `-Dunbbayes.user.plugins=<pasta>`;
-- um plug-in da sua pasta com o **mesmo id** de um já instalado não é carregado: o UnBBayes avisa na saída de erro e
-  mantém o instalado. Remova um dos dois;
 - **Plugins > Recarregar Plugins** carrega plug-ins acrescentados com o UnBBayes aberto.
 
 Quando um plug-in é carregado, seus itens de menu e botões aparecem: com o exemplo hello-world descompactado em
