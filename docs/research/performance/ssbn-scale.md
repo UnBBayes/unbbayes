@@ -19,7 +19,8 @@ on a small synthetic one.
    base didn't show up as a hot spot at these sizes.
 3. **A chain removes the growth and keeps the exact answer.** We wrote chains by hand for all three models. 24 parents then
    take under 0.1 s, and 24 ships about 0.4 s. UnBBayes can't build such chains from a script yet.
-4. **Lifted inference isn't the next step.** With chains, only about a fifth of the time at 24 ships comes after grounding.
+4. **Lifted inference isn't the next step.** With chains, a query with 24 ships takes less than half a
+   second in all.
 
 **Recommendation:** try building chains from the script, before any full table exists
 ([#2593](https://github.com/UnBBayes/unbbayes/issues/2593)). See [Candidates, ranked](#candidates-ranked).
@@ -142,8 +143,10 @@ for this study, so this is a judgement from our measurements:
 
 - **The growth we measured comes from one table, and a chain is enough to remove it.** A chain needs only an ordinary junction
   tree, so every engine and display keeps working.
-- **There is little left to save at these sizes.** At 24 ships, everything after grounding takes about 80 ms.
-- **Findings make entities different.** Once each ship has its own sensor report, the ships are no longer interchangeable. A
+- **There is little to save at these sizes.** With chains, a query with 24 ships takes 0.44 s in all, loading included. So
+  there is little to save, whichever part a new engine would speed up.
+- **Findings make entities different.** As far as we know, once each ship has its own sensor report, the ships are no longer
+  interchangeable. A
   chain doesn't need them to be.
 - **It could matter for hundreds or thousands of entities,** where grounding itself becomes the cost. We didn't measure that.
 
@@ -155,7 +158,7 @@ one has a check that would prove it.
 | # | Change | What it would buy | Risk | Check that would prove it |
 |---|---|---|---|---|
 | 1 | **Build chains from the script,** before any full table exists ([#2593](https://github.com/UnBBayes/unbbayes/issues/2593)) | Removes the exponential growth for `any`, `all` and capped counts | Deriving a chain automatically hasn't been shown. It must choose by size, since a chain is larger for few entities | Same answers as the full table within 1e-6 on every example, and a smaller largest clique |
-| 2 | **Fill and compile the same table faster** ([#2684](https://github.com/UnBBayes/unbbayes/issues/2684), partly merged after this code) | Even if both steps took no time: at most 11× on StarTrek and 4 to 6× on the ORs. One more ship costs 14 to 21× | Low: the same table | Bit-identical tables, and the time before and after |
+| 2 | **Fill and compile the same table faster** ([#2684](https://github.com/UnBBayes/unbbayes/issues/2684), partly merged after this code) | Even if both steps took no time: at the sizes we profiled, at most 11× on StarTrek (5 ships) and 4 to 6× on the ORs (20 parents). The limit rises with N, but the growth stays: one more ship costs 14 to 21× | Low: the same table | Bit-identical tables, and the time before and after |
 | 3 | **Lifted inference** | Little at the sizes measured | High: a new engine | First, a profile with hundreds of entities in which grounding dominates and the entities are interchangeable |
 
 Recognising an OR *after* building its table, as noisy-MAX does, isn't on the list, because the cost has already been paid by
