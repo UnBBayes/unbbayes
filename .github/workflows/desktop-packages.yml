@@ -92,6 +92,10 @@ jobs:
       - name: Tests of the app icons
         run: python3 tools/release/desktop/test_icons.py
 
+      # #2911; only this class: test_package.py's build test would package an app here too
+      - name: Test of the README in the zips
+        run: python3 tools/release/desktop/test_package.py ReadmeTest
+
       - name: Smoke-test classes
         run: |
           mvn -B -q dependency:copy-dependencies -DincludeArtifactIds=junit,hamcrest-core -DoutputDirectory=target/smoke-junit

@@ -168,6 +168,21 @@ class UsageTest(unittest.TestCase):
         self.assertNotIn("--type dmg", text)
 
 
+class ReadmeTest(unittest.TestCase):
+    """README.txt, which every zip carries: macOS 15 dropped right-click, Open for unsigned apps (#2911)."""
+
+    def test_the_first_open_steps_are_there_for_each_macos(self):
+        with open(os.path.join(HERE, "README.txt")) as f:
+            text = f.read()
+        self.assertIn('see "First open" below', text)
+        self.assertIn("\nFirst open\n----------\n", text)
+        new, old = text.index("macOS 15 and later:"), text.index("macOS 14 and earlier:")
+        self.assertLess(new, old)
+        self.assertIn("Privacy & Security", text[new:old])
+        self.assertIn("Open Anyway", text[new:old])
+        self.assertNotIn("right-click", text[:old])
+
+
 class BuildTest(unittest.TestCase):
     """Builds the app image of this machine from the dist zip, when there is one."""
 
