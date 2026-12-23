@@ -46,7 +46,7 @@ main window around the editor (Core 5.0).
 |---|---|---|
 | **Header** | The view switch **Model · Map · Results**; on the right, **Knowledge base**, **More** (Export image…, Options…) and **Query…** | *Results* is enabled once a query has run. The knowledge base button always says what is loaded. |
 | **Side bar**, left | Four text tabs: **Model, Variables, Entities, Findings**, each with a filter and a list | 252 px, resizable; it grows to fit its tab names. Counts are plain muted text. |
-| **Tool bar**, above the canvas | **Select**, then **MFrag, Resident, Input, Context, Variable, Edge**, then **More nodes** when a plug-in adds types, then **Delete** | Each tool shows the shape it draws, and a word. The active tool has the accent outline and bold text. |
+| **Tool bar**, above the canvas | **Select**, then **MFrag, Resident, Input, Context, Variable, Edge**, then **More nodes** with the plug-ins' types (MEBN itself brings one, *Identity*), then **Delete** | Each tool shows the shape it draws, and a word. The active tool has the accent outline and bold text. |
 | **Canvas** | One MFrag: its path, name and a one-line summary; the nodes; a legend; zoom and **Fit** | The legend hides when the canvas is less than 400 px high. |
 | **Inspector**, right | Everything about the selected element, with its **name at the top** | 284 px, resizable, closed with ✕, back on the next selection or with *View › Inspector*. |
 | **Status line** | The result of the last action | Success never opens a dialog. |
@@ -59,7 +59,7 @@ Save*, *Edit › Undo* and the *View* and *Window* menus act on the editor as th
 ![After: the editor inside UnBBayes, under its menu and tool bar](../assets/design/mebn-editor-2/dark/17-in-the-app.png#only-dark)
 
 **Narrow windows.** When the tools no longer fit, their words go first and the shapes stay, with the word as tooltip and
-accessible name. This is measured, not a fixed width, because Portuguese words are longer. Below 1000 px the inspector
+accessible name. *Delete* is the first to lose its word, as in the Portuguese window below, then the others together. This is measured, not a fixed width, because Portuguese words are longer. Below 1000 px the inspector
 opens over the canvas instead of beside it.
 
 ![The same window in Portuguese](../assets/design/mebn-editor-2/light-pt/01-model.png#only-light)
@@ -116,7 +116,9 @@ views go in the same place.
 ![After: entity types and their entities in one list](../assets/design/mebn-editor-2/dark/03-entities.png#only-dark)
 
 - **Entities** lists each type with its entities underneath. The inspector renames the type, marks it as ordered, adds
-  entities, and lists the nodes that use it.
+  entities, and lists the nodes that use it. **Add a type under this one** makes a subtype, shown indented under its parent.
+- **The order of an ordered type** is the order of its entities, such as time steps. The inspector's list has **Move up** and **Move down**, also as
+  Alt+↑ and Alt+↓.
 
 ![After: the findings of StarshipClass and the form that adds one](../assets/design/mebn-editor-2/light/04-findings.png#only-light)
 ![After: the findings of StarshipClass and the form that adds one](../assets/design/mebn-editor-2/dark/04-findings.png#only-dark)
@@ -132,7 +134,9 @@ views go in the same place.
 - *Clear findings…* asks first. There is no undo for it today, so the question says so.
 - **A plug-in with its own knowledge base controls** (`IKBToolBarBuilder`) gets a section at the top of this menu, and the
   button's text comes from it. For the triplestore that is *Triplestore: connected* or *not connected*, with the repository
-  address and its on/off switch in the section.
+  address. Both are shown only, as today; connecting is done in Options. *Load*, *Save* and *Clear findings…* are hidden there, because a
+  triplestore doesn't support them.
+- **A knowledge base without files** loads and saves without a file dialog, as today, so those two items lose their *…*.
 
 ## Asking a question
 
@@ -157,10 +161,15 @@ live model and knowledge base. The panel shows the elapsed time; the engine repo
 
 | During a run | |
 |---|---|
-| **Stays available** | Looking around: selecting, zooming, the side tabs, *Map*, the last *Results*. **Saving**, so a long query can't cost anyone their work |
-| **Disabled** | The drawing tools, *Delete*, every field in the inspector, *Undo*, *Query…*, *Load findings…* and *Clear findings…* |
+| **Stays available** | Looking around: selecting, zooming, the side tabs, *Map*, the last *Results*. **Saving a `.ubf` model**, so a long query can't cost anyone their work |
+| **Waits** | Saving a model that is stored in an ontology (PR-OWL 2). It would write into the ontology that the query is reading, so *Save* is disabled until the engine ends |
+| **Disabled** | The drawing tools, moving nodes, *Delete*, *Undo*, *Redo*, *Cut*, *Paste*, every field in the inspector, *Query…*, *Options…*, and everything in the knowledge base menu: *Load*, *Save* and *Clear findings…*, *Choose another knowledge base…* |
 
-- **Cancel** stops an algorithm that can be cancelled; the default one can (piece 6b). Editing resumes at once.
+- **Every disabled item says why** in its tooltip: *Available when the query ends*. For an ontology, the panel's last line is *You can look around. Saving
+  and editing resume when the query ends.*
+- **Plug-ins pause too.** `EditorContext` has an *editing paused* state that a plug-in's tab listens to.
+- **Cancel** is shown only for an algorithm that says it can be cancelled; the default one will (piece 6b). After a click the panel says *Stopping…*,
+  because the engine stops at its next check. Editing resumes when it has stopped.
 - **Stop waiting** replaces *Cancel* for an algorithm that can't. It drops the result, but the engine is still reading the model, so **editing
   resumes when the engine ends**. Until then the panel says *The last query is still finishing. Editing resumes when it ends.*
 - **One query at a time in the whole program,** not per window, because the knowledge base engine is shared. When another window holds it, *Run query*
@@ -254,9 +263,16 @@ appear only when a plug-in adds one. They stay above the editor, because each on
 ![After: the editor with the MEDG plug-in](../assets/design/mebn-editor-2/light/13-medg.png#only-light)
 ![After: the editor with the MEDG plug-in](../assets/design/mebn-editor-2/dark/13-medg.png#only-dark)
 
-**MEDG** adds *Decision, Utility* and *Identity* to **More nodes**. The menu shows each type's shape and the plug-in's own
+**MEDG** adds *Decision* and *Utility* to **More nodes**, next to MEBN's own *Identity*. The menu shows each type's shape and the plug-in's own
 name for it, and follows a *reload plug-ins* while the window is open. In the MFrag, the utility node is a **diamond**, as in the Bayesian network
 editor ([influence-diagram nodes](influence-diagram-nodes.md)).
+
+In 2.0, the influence diagram that MEDG's algorithm builds opens in a **Bayesian network window**, and *Results* says *The answer is in the window "…"*, with
+**Show it**. After *Stop waiting*, that window doesn't open. Drawing decisions and utilities in *Results* can come later.
+
+**OWL properties.** With PR-OWL 2, a property dragged from the *OWL properties* tab to the MFrag's canvas becomes a resident node, selected. There is one canvas, the main one.
+
+**The SciCast question generator and HMLP** work only in the classic editor.
 
 **A plug-in that hasn't moved to the new editor** still works in the classic one. The new editor doesn't load its tab, and says so once per
 plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.* **Open in the classic editor** · **Dismiss**.
@@ -271,6 +287,7 @@ plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.
 | **Knowledge base:** load, save, clear; a plug-in's own controls | **Knowledge base** menu |
 | **Side tabs:** MTheory tree, variables, entities, entity instances, findings | **Model, Variables, Entities** (types and instances), **Findings** |
 | Tree menu: open, delete, add MFrag, resident, input, context | Same menu, on the Model tree |
+| **Canvas:** copy, cut and paste nodes; move them | The same, with the *Edit* menu and its shortcuts |
 | **Tool strip:** select, MTheory, MFrag, resident, input, context, variable, edge, delete, plug-in types | Tool bar. *MTheory* becomes *Rename* on the tree's root (double-click, F2 or its menu) |
 | **Name bar** above the canvas | Top of the inspector |
 | **Resident node:** arguments, states, table, aliases for other types (polymorphism) | Inspector: *Arguments*, *States*, *Probability table*; aliases in **Arguments › Edit…** |
@@ -278,7 +295,9 @@ plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.
 | **Input node:** which node it copies, its arguments | Inspector: *Copies* (a searchable list) and *Arguments* |
 | **Context node:** formula, operators, variables, nodes, entities | Inspector: *Condition*. The Skolem button, always disabled today, is dropped |
 | **Variables tab:** name, type, add, remove | **Variables** tab and inspector |
-| **Entity type:** name, ordered, add, remove | **Entities** tab and inspector |
+| **Resident node's arguments:** add, remove, reorder | **Arguments › Edit…**, with *Move up* and *Move down* |
+| **Entity type:** name, ordered, add, remove, add a type under another | **Entities** tab and inspector |
+| **Entities:** add, remove, reorder those of an ordered type | Inspector of the type |
 | **Findings:** add, remove, reset the form | **Findings** tab and inspector |
 | Description | Bottom of the inspector |
 | **SSBN view:** expand and collapse the list | Not needed: *Nodes* is a flat list, and the cards show the states |
@@ -361,14 +380,24 @@ classDiagram
 **Rules from the code** (read by MEBN implementer 3; decided by the technical lead in [#2868](https://github.com/UnBBayes/unbbayes/pull/2868)):
 
 - **Plug-ins get new, small extension points:** an editor tab, a side bar tab, a tool, an inspector panel for a node type, and a knowledge
-  base section. Each receives an `EditorContext`, never the window. PR-OWL 2 and MEDG move to them in piece 11. An adapter for the old
+  base section. Each receives an `EditorContext`, never the window. They are **added** to the ones that stay as they are: file formats, knowledge bases, algorithms, their
+  option panels, and user-defined table functions. PR-OWL 2 and MEDG move to them in piece 11. An adapter for the old
   way can't work: those builders create today's panes and cast to today's window and controller.
+- **`EditorContext`** gives the model, the selection, the commands and the *editing paused* state. A plug-in also registers a **drop handler** for the main canvas through
+  it, and *add this node and select it* is one command.
+- **Plug-in nodes:** `IMEBNPluginNode.setMediator` stays for the classic editor. A new, optional interface receives the `EditorContext` instead. A node type
+  without it is offered only in the classic editor.
+- **Algorithms that open their own window** (MEDG's, `DelegationSSIDGenerator`, `StandaloneSSIDGenerator`) get no mediator from the new editor, so they only return the
+  network. The editor opens it, on the interface thread, unless the user stopped waiting.
 - **`MEBNController` is split first,** without changing behaviour: `ModelController` holds the model, the knowledge base and the commands, and the rest
-  belongs to today's window. Generating the network and showing it are one method today; the same split separates them.
+  belongs to today's window. Generating the network and showing it are one method today; the same split separates them. It is two pull
+  requests: findings, knowledge base and query first, then the editing commands with `MEBNGraphPane`. Both classes keep their names, constructors and
+  public methods, because plug-ins call them.
 - `MEBNGraphPane` draws both the MFrag and the results. Its ties to the controller and the window are cut in the same split. Model and
   Results each get their own instance, so each keeps its zoom and position.
-- **One lock for the engine.** `QueryRun`, *Load findings…*, *Clear findings…* and `HeadlessMebn` share it. The lock is released when the engine
-  ends, not when the user stops waiting.
+- **One lock for the engine,** a new class in the MEBN module that knows who holds it and can be tried without waiting. `HeadlessMebn`'s private lock can do neither. It is
+  released when the engine ends, not when the user stops waiting. These share it: `QueryRun`; loading, saving and clearing findings; changing or creating a knowledge base; the classic
+  editor's query, load, save and clear; `HeadlessMebn`; and MEBN Learning's `RoundTrip` and `Grounder` when they run inside the program.
 - Plug-in tool listeners are weak, so a closed window can be freed.
 - Every control has a stable `setName(…)`, and the screenshot scenarios find it by that name.
 
@@ -379,14 +408,14 @@ page has merged.** Merging to main isn't shipping: MEBN 2.0 is released on Core 
 
 | # | Piece | Needs | Gate |
 |---|---|---|---|
-| 1 | Tests for what the plug-ins do in the classic editor (#2875) | — | TL |
-| 1b | Split `MEBNController` and cut `MEBNGraphPane`'s ties; no behaviour change, so it can merge in 1.x | 1 | TL |
-| 2 | Core: the palette roles, `outline()` and the name-fitting helper (#2876), and the [new controls](#core-controls) | — | TL |
+| 1 | Tests for what the plug-ins do in the classic editor, with MEDG's algorithm opening its window (#2875) | — | TL |
+| 1b | Split `MEBNController` and cut `MEBNGraphPane`'s ties; and add the engine lock with all its callers. Two pull requests; no other behaviour change, so they can merge in 1.x | 1 | TL |
+| 2 | Core: the palette roles, `outline()` and the name-fitting helper (#2876), then the [new controls](#core-controls) as a second pull request | — | TL |
 | 3 | The module, with the window and the extension points: header, side bar, status line, inspector. The classic MTheory view, table window and options dialog open from it (#2877) | 1b, 2 | TL |
 | 4 | Tool bar and *More nodes*; the MFrag canvas and its shapes; the inspector for resident, input, context and variable nodes, with *States › Edit…* and the condition editor, as a second pull request (#2878) | 2, 3 | TL |
 | 5 | Entities, findings and the knowledge base menu, with the plug-in section (#2879) | 3 | auto |
-| 6 | Query panel, `QueryRun` and the engine lock (#2880) | 3 | TL |
-| 6b | Cancel in the default algorithm | — | TL |
+| 6 | Query panel and `QueryRun`, with a test that saving a `.ubf` makes no knowledge base call (#2880) | 3 | TL |
+| 6b | Cancel in the default algorithm, which then says it can be cancelled. Algorithms that extend it don't inherit that claim | Agreed with Table scale | TL |
 | 7 | Results view and display names (#2881) | 6 | auto |
 | 8 | Map (#2882) | 4 | auto |
 | 9 | The docked table shell (#2883) | 3, agreed with Table scale | TL |
@@ -394,7 +423,7 @@ page has merged.** Merging to main isn't shipping: MEBN 2.0 is released on Core 
 | 11 | PR-OWL 2 and MEDG on the new extension points (#2217, #2218) | 4, 5 | TL |
 | 12 | Tutorials and pictures, in English and Portuguese (#2885) | what ships | auto |
 
-**When this page merges,** 1, 1b, 2 and 6b can start side by side; 1b merges after 1, whose tests guard it.
+**When this page merges,** 1, 1b and 2 can start side by side; 1b merges after 1, whose tests guard it. 6b starts once Table scale agrees.
 
 **Smallest version to release:** 1 to 7 with 1b and 6b, then 11 and 12. If 8, 9 or 10 is late, the window opens today's MTheory view, table window or
 options dialog instead. Piece 3 tests all three.
@@ -431,7 +460,11 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | Open models in the classic editor | Abrir modelos no editor clássico |
 | What do you want to know? · For which entities? | O que você quer saber? · Para quais entidades? |
 | ST9 is not in the knowledge base. The answer uses only the general model. | ST9 não está na base de conhecimento. A resposta usa só o modelo geral. |
-| Building the network… 3 s | Construindo a rede… 3 s |
+| Building the network… 3 s · Stopping… | Construindo a rede… 3 s · Parando… |
+| Available when the query ends | Disponível quando a consulta terminar |
+| You can look around. Saving and editing resume when the query ends. | Você pode navegar. Salvar e editar voltam quando a consulta terminar. |
+| Add a type under this one · Move up · Move down | Adicionar um tipo sob este · Mover para cima · Mover para baixo |
+| The answer is in the window "…" · Show it | A resposta está na janela "…" · Mostrar |
 | Knowledge base loaded: 16 entities, 36 findings. | Base de conhecimento carregada: 16 entidades, 36 evidências. |
 | The answer and its parents · Everything the answer depends on · All nodes | A resposta e seus pais · Tudo de que a resposta depende · Todos os nós |
 

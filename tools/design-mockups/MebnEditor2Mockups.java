@@ -147,17 +147,16 @@ public class MebnEditor2Mockups extends JComponent {
 				DesignKit.tool(DesignKit.glyph(DesignKit.Kind.CONTEXT), t("Context", "Contexto"), false),
 				DesignKit.tool(DesignKit.glyph(DesignKit.Kind.VARIABLE), t("Variable", "Variável"), false),
 				DesignKit.tool(DesignKit.edgeIcon(), t("Edge", "Arco"), false)));
-		if (d.pluginTools != null) {
-			c.add(DesignKit.bar());
-			JLabel more = DesignKit.body(t("More nodes", "Mais nós"));
-			more.setIcon(DesignKit.chevron());
-			more.setHorizontalTextPosition(SwingConstants.LEADING);
-			c.add(DesignKit.pad(DesignKit.row(0, more), 5, 6, 5, 6));
-		}
+		// Always there: MEBN itself brings one plug-in node type, Identity.
+		c.add(DesignKit.bar());
+		JLabel more = DesignKit.body(t("More nodes", "Mais nós"));
+		more.setIcon(DesignKit.chevron());
+		more.setHorizontalTextPosition(SwingConstants.LEADING);
+		c.add(DesignKit.pad(DesignKit.row(0, more), 5, 6, 5, 6));
 		c.add(DesignKit.push());
-		c.add(DesignKit.tool(DesignKit.trashIcon(), t("Delete", "Excluir"), false));
+		c.add(DesignKit.tool(DesignKit.trashIcon(), t("Delete", ""), false)); // the bar is full in Portuguese, so this word goes first
 		if (running) {
-			for (int i : new int[] { 2, 3, 4, 5, 6, 7, c.size() - 1 }) {
+			for (int i : new int[] { 2, 3, 4, 5, 6, 7, 9, c.size() - 1 }) {
 				c.set(i, disabled(c.get(i)));
 			}
 		}
