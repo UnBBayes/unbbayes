@@ -1,0 +1,3 @@
+# The independent engine for the R1 cross-checks (t1_generate.py crosscheck, test_t1_generate.py).
+# Pinned to the version the cross-check was run with. Not needed to generate the networks.
+pgmpy==1.1.2
