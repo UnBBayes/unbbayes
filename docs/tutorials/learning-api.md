@@ -148,7 +148,15 @@ Dispneia     Present     41.67 %    58.36 %
 Dispneia     Absent      58.33 %    41.64 %
 ```
 
-These are the arcs of step 3 and the probabilities of step 4 of [the GUI tutorial](learning.md).
+This program learns with **K2** and MDL; the [GUI tutorial](learning.md) learns with **GES** and BIC, the default
+of **Tools > Learning** since Learning 1.15.0. So the two give different results, and each is right for its own
+algorithm: GES leaves Cance — Fumante and Fumante — Bronquite undirected (dashed arcs in
+[step 3](learning.md#3-check-the-learned-structure)), and after XRay = Abnormal it gives Cance = Present 46.17 %
+([step 4](learning.md#4-learn-the-probabilities-and-use-the-network)) where this program gives 46.56 %. Compare a
+run of this program with the Output above, and the editor with its own steps. Choosing *Scoring*, *K2* and *MDL* in
+the GUI's algorithm dialog runs the same learner as this program (it passes the same four strings, see step 2 of
+*How it works* below). To learn with GES from code, see
+[GES: search over equivalence classes](#ges-search-over-equivalence-classes) below ([#2572](https://github.com/UnBBayes/unbbayes/issues/2572)).
 
 ## How it works
 
