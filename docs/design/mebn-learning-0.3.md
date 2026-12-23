@@ -20,7 +20,7 @@ editor. Checking the learner against a known MTheory stays, as a second way to s
   better than each column's own frequencies. The page says so just as plainly when it doesn't.
 - **An arc's support is never shown alone.** Next to it is whether the arc held up on hidden rows.
 - **It ships on Core 4.x** with today's colours and node cards. It waits for neither MEBN 2.0 nor Core 5.0.
-- **The pipeline needs work first:** [eight changes](#what-the-pipeline-must-do), three of them found while making these
+- **The pipeline needs work first:** [nine changes](#what-the-pipeline-must-do), three of them found while making these
   pictures.
 
 ## Two layouts, and the one Rommel chose
@@ -137,12 +137,26 @@ all rows apart, and how many rows each link matches. A link to a table with a ke
 - **Most parents** is a choice of 2 or 3 and starts at 2. The text beside it says *3 can predict better, but makes bigger tables.* The line
   *At most two parents for each column* in the picture follows this setting.
 
+**How long it will take** is said before it starts ([#3030](https://github.com/UnBBayes/unbbayes/issues/3030)). With 3 parents, learning took about 20 times as long as with 2 on small generated data, and many columns make the difference larger:
+
+![Learning settings, with the time beside each choice, and the question before a long run](../assets/design/mebn-learning-0.3/light/21-time.png#only-light)
+![Learning settings, with the time beside each choice, and the question before a long run](../assets/design/mebn-learning-0.3/dark/21-time.png#only-dark)
+
+- **Beside each choice of *Most parents*,** its own time. The status line of Columns has the time of the current choice: *7 columns to learn, from 5 tables. Takes at least 4 minutes.*
+- **The time is for everything:** learning, the test on hidden rows, the 20 random halves and the final model. It says *at least*, because the test of each arc is added only when the arcs are known.
+- **Rounded,** never exact: *less than a minute*, *at least 4 minutes*, *at least 1 hour 20 minutes*. While it is being worked out, *Working out the time…*; when it can't be, *Time not known*. Neither blocks **Learn**.
+- **The question** comes after **Learn** and before anything runs, when the whole run would take over 10 minutes or need over half of the computer's memory. Both limits are the Research lead's choice, not measured.
+    - **Learn with 3** goes on. **Use 2 parents** changes the setting and starts, and isn't there when the setting is already 2: then the button is **Learn anyway**, and the text says *Learning fewer columns takes less time.* If 2 parents are over a limit too, **Use 2 parents** asks again with the new numbers.
+    - **Back to Columns,** or Esc, starts nothing.
+    - For memory, the title is *This needs about 12 GB of memory*, and the text says *This computer has 16 GB. Other programs may become slow, or learning may stop.* When both limits are passed, the title gives the time and the text adds the memory.
+- UnBBayes never changes 3 to 2 by itself.
+
 ### 3. Learn
 
 ![Learn: four named steps](../assets/design/mebn-learning-0.3/light/06-learn.png#only-light)
 ![Learn: four named steps](../assets/design/mebn-learning-0.3/dark/06-learn.png#only-dark)
 
-Four steps, each with its result and time. **Details** has the program's own output, and starts closed. When the last step
+Four steps, each with its result and time. The step that runs shows what is left, *About 6 minutes left*, and the number is corrected as columns finish. **Details** has the program's own output, and starts closed. When the last step
 ends, Quality opens. **Cancel** stops the program and keeps what is finished.
 
 ![Learn, when a step fails](../assets/design/mebn-learning-0.3/light/07-learn-failed.png#only-light)
@@ -242,10 +256,10 @@ months, and say so when it isn't better.
 ![Quality, when no column is predicted better](../assets/design/mebn-learning-0.3/light/19-quality-none.png#only-light)
 ![Quality, when no column is predicted better](../assets/design/mebn-learning-0.3/dark/19-quality-none.png#only-dark)
 
-The page is the same when the learner kept an arc by chance: that column is *Not clear* instead of *No better*, and the card says *The arcs it found didn't help on hidden rows.* It says that it *found no column that
-helps predict another* only when there are no arcs.
+The page is the same when the learner kept an arc by chance, with two differences. That column is *Not clear* instead of *No better*, or *Worse* when its range is wholly below zero. And the card says
+*The arcs it found didn't help on hidden rows.* It says that it *found no column that helps predict another* only when there are no arcs.
 
-This is a normal result, so nothing on the page is in the warning colours. It says what to check next, and the main button goes back to
+This is a normal result, so the headline and the cards are never in the warning colours. Only a *Worse* column has them, on its word, line and dot, as on every Quality page. It says what to check next, and the main button goes back to
 Columns. The model can still be reviewed, saved and queried.
 
 **Never shown here:** a "structure accuracy", missing or reversed arcs, repair effort, the fit on the rows it learned
@@ -288,7 +302,8 @@ On the small tables, *ObjectType → MTI* has support 0.97, and only 8 of 20 ran
   through other rows. No other row can change the answer. Without this rule, the question can't be answered at all on tables of this
   size (see [the pipeline](#what-the-pipeline-must-do), change 6).
 - **If a limit cuts that set further,** the status line says *Approximate: leaves out 12 linked rows, because the question got too large.* It takes the place of *Calculated exactly…*,
-  and an approximate answer is never used for a quality number. A cut takes a whole link with all its rows, never some of them: without one late flight, *some flight is late* could turn into *none is*.
+  and an approximate answer is never used for a quality number. Only rows that no remaining row depends on can be left out: that loses information, but says nothing false. Leaving out a flight
+  that another row reads could turn *some flight is late* into *none is*. If the question is still too large, there is no answer, and the page gives the reason.
 - When the tables already hold the value being asked for, the page says so and leaves it out.
 - **Before any of them** shows what the evidence changed.
 - **How far to trust it** stays beside every answer: the column's label and gain from Quality, whether the row was used for learning (then the answer *isn't a
@@ -371,9 +386,10 @@ leaves `h5.py` and its published results alone. It takes `--max-parents` (2 or 3
 | 3 | **Real state names** in the exported MTheory and in answers. The exporter writes a legal, unique name for one that a table script can't hold (spaces, accents, a leading digit, a reserved word, two values that become the same name, a value already called *other* or *missing* beside the learner's own state). The original value stays in `mapping.json`, and the window shows that one. No value reaches a script unescaped | Today *Tracked* is written `Object__ObjectType_s1`, so the user can't recognise their own data in the editor |
 | 4 | **Held-out report:** per column, given all other known values, against the frequencies; the same from its parents alone, under another name, compared with the frequencies and with the one-row method; each arc's own gain, with the column learned again from its other arcs only; all with ranges adjusted for the number of columns, their level, rows and days or groups; later rows when there is a date; hits in the top 10%; how many of 20 random halves found each arc; the reversed order. No *Better* or *Worse* below 30 days or groups. With a date in any table: learning and test periods, and how often the test rows were used, by the data's fingerprint and the test period. Ranges resample days or groups, and are left out below 10. A test: a second parent that is a copy of the first gets no ✓. Learned, scored and exported with `VALUE` and `ANY` only | The Quality page. The window computes no measure itself |
 | 5 | **A missing Java is reported as such, however it is missing:** the reason `java-not-found` and exit code 2 | Without Java on the `PATH`, the message is right today, with exit code 2. When `--java` names a file that isn't there, it is *cannot write the run folder*, with exit code 3, a disk problem's. The window will pass `--java`, so its users would get the wrong one |
-| 6 | **A question carries the row's links and only the rows near it,** on both paths. Near means connected to it by the learned arcs, directly or through other rows. If a limit cuts that set, it cuts whole links, and the answer is marked *approximate* with the number of rows left out. **Every answer comes from a calculation that is checked in logarithms:** the one `query` gets in #2915, or MEBN's own once #2926 is fixed. If the check can't run, there is an error and no answer | With 400 objects, 3 of the 5 questions of the check failed: a table of 2.7 billion cells. With the links and the near rows, the same questions took about 1.6 s. With many findings that contradict each other, MEBN 1.23.0 can answer 0 and 1 where 0.004 and 0.996 is right, with no error (#2926), and the check's questions go through `compare`, which doesn't notice |
+| 6 | **A question carries the row's links and only the rows near it,** on both paths. Near means connected to it by the learned arcs, directly or through other rows. If a limit cuts that set, it leaves out only rows that no remaining row reads as a parent, and the answer is marked *approximate* with the number of rows left out. If that isn't enough, there is an error and no answer. **Every answer comes from a calculation that is checked in logarithms:** the one `query` gets in #2915, or MEBN's own once #2926 is fixed. If the check can't run, there is an error and no answer | With 400 objects, 3 of the 5 questions of the check failed: a table of 2.7 billion cells. With the links and the near rows, the same questions took about 1.6 s. With many findings that contradict each other, MEBN 1.23.0 can answer 0 and 1 where 0.004 and 0.996 is right, with no error (#2926), and the check's questions go through `compare`, which doesn't notice |
 | 7 | **`report.json` gains** `summary` (the two averages) and the names of the arcs that can't be learned. Existing fields don't change | Compare and Review |
 | 8 | **Exclude an arc, and choose between equal paths,** as options that learn one column again | Review |
+| 9 | **The time and memory for 2 and for 3 parents, before learning,** for the whole command, as an event and in `report.json`, corrected as columns finish. Past a limit, the command stops before it learns, with a reason that says what is needed; an option gives the answer in advance (#3030) | With 3 parents and many columns, a run can take over an hour, and nothing says so today |
 
 ```json
 {"v": 1, "event": "step", "step": "learn", "state": "done", "seconds": 0.01, "detail": {"arcs": 6}}
@@ -465,6 +481,9 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | Helps, beyond the column's other arcs · Not clear that it adds anything | Ajuda, além dos outros arcos da coluna · Não está claro se acrescenta algo | Significant, redundant |
 | Another column could sometimes take this arc's place | Às vezes, outra coluna poderia ocupar o lugar deste arco | Redundant, replaceable |
 | Most parents: 3 can predict better, but makes bigger tables | Máximo de pais: 3 pode prever melhor, mas cria tabelas maiores | Max fan-in, complexity |
+| Takes at least 4 minutes · less than a minute · Working out the time… · Time not known · About 6 minutes left | Leva pelo menos 4 minutos · menos de um minuto · Calculando o tempo… · Tempo desconhecido · Faltam cerca de 6 minutos | ETA, estimated |
+| This will take at least 1 hour 20 minutes · Learn with 3 · Use 2 parents · Learn anyway · Learning fewer columns takes less time. | Isto vai levar pelo menos 1 hora e 20 minutos · Aprender com 3 · Usar 2 pais · Aprender mesmo assim · Aprender menos colunas leva menos tempo. | Limit exceeded, budget |
+| This needs about 12 GB of memory. This computer has 16 GB. Other programs may become slow, or learning may stop. | Isto precisa de cerca de 12 GB de memória. Este computador tem 16 GB. Outros programas podem ficar lentos, ou o aprendizado pode parar. | Out of memory, heap |
 | Found in 14 of 20 random halves of your regions | Achado em 14 de 20 metades sorteadas das regiões | Stable, 5 of 5 rounds, bootstrap |
 | Calculated exactly from the learned model | Calculada exatamente a partir do modelo aprendido | Exact answer |
 | Approximate: leaves out 12 linked rows, because the question got too large | Aproximada: deixa de fora 12 linhas ligadas, porque a pergunta ficou grande demais | Pruned, truncated |
@@ -484,6 +503,7 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | Recovered · Missed · Added · Other path | Recuperado · Perdido · Adicionado · Outro caminho | In both, false negative |
 
 Portuguese pictures: [Start](../assets/design/mebn-learning-0.3/light-pt/01-start.png),
+[the time before a run](../assets/design/mebn-learning-0.3/light-pt/21-time.png),
 [Quality](../assets/design/mebn-learning-0.3/light-pt/08-quality.png) and
 [Quality with dates](../assets/design/mebn-learning-0.3/light-pt/18-quality-dates.png), and the same in `dark-pt/`.
 
@@ -534,9 +554,9 @@ The PM splits these rows into issues when this page merges; the [draft split](ht
 |---|---|---|
 | 1 | Pipeline changes 1, 5 and 7 | A test reads the events of a good, a failed and a cancelled run; without Java on the `PATH`, and with a `--java` that names no file, the reason is `java-not-found` and the exit code 2 |
 | 2 | Pipeline changes 2 and 3 | A copy of the example with 12 empty and 3 unmatched keys gives the counts in `04`; the exported MTheory has a state called *Tracked*; a test has one of each name a script can't hold. That copy is `Report-problems.csv` in [the example's folder](#the-pictures) |
-| 3 | Pipeline changes 4, 6 and 8, as the own-data command | On the tables and splits in `python/mebn-learning/docs/evidence/design-0.3.0-pictures`, the command gives the numbers in its `results`, which are those in `08` to `12`, `18` and `19`; five questions at 400 objects all answer; on a small table, the answer with the near rows equals the answer with all rows; on both paths, with 400 findings for each of two states, in blocks and alternating, the answer equals the closed form, for a node of two states and one of three. Three issues, in this order: 6, then 4, then 8 |
+| 3 | Pipeline changes 4, 6, 8 and 9, as the own-data command | On the tables and splits in `python/mebn-learning/docs/evidence/design-0.3.0-pictures`, the command gives the numbers in its `results`, which are those in `08` to `12`, `18` and `19`; five questions at 400 objects all answer; on a small table, the answer with the near rows equals the answer with all rows; on both paths, with 400 findings for each of two states, in blocks and alternating, the answer equals the closed form, for a node of two states and one of three. In this order: 6, then 4, then 8. Change 9 (#3030) can come at any time after change 1 |
 | 4 | The window: start page, both step rails, Recent, program missing | `01`, `02`; a unit test for each state of a step |
-| 5 | Data, Edit keys, and Columns | `03`, `04`, `05`, `17`; order changed by keyboard alone; a column with 9 different values names the 5 it keeps and counts the rows in *other* |
+| 5 | Data, Edit keys, and Columns | `03`, `04`, `05`, `17`, `21`; order changed by keyboard alone; a column with 9 different values names the 5 it keeps and counts the rows in *other* |
 | 6 | Learn, for both paths | A fake program drives done, running, failed and cancelled; `06`, `07` |
 | 7 | Quality, with its export | `08`, `09`, `18`, `19` |
 | 8 | Review and Ask | `10`, `11`, `12`; a test fails if an arc crosses a group's title; a merged value shows as *learned as “other”*, and the answer names the values in *other* |
@@ -569,7 +589,7 @@ Core 4.50.0's theme and today's palette.
 - **The gains** in `08` and `09` hide whole regions with their objects and reports, in five rounds. In `18`, the random days are also in five rounds.
 - **The tables where nothing can be predicted** (`19`) are the first 120 objects and reports, with every column shuffled.
 - **Problems on purpose:** the tables in `04` are a copy with 15 keys and 25 values spoiled by hand.
-- **Illustrative:** the failed run, the moment shown in Learn, the text in Details, and the times in Recent.
+- **Illustrative:** the times in `21`, the failed run, the moment shown in Learn, the text in Details, and the times in Recent.
 
 To repaint them, from the repository root, with UnBBayes 4.50.0 or later unpacked in `$U`:
 
