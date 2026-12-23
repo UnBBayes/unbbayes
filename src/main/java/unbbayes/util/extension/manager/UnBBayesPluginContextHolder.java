@@ -210,10 +210,7 @@ public class UnBBayesPluginContextHolder {
 				// #2367: a plug-in whose prerequisite is not installed is refused without any message; say so.
 				// #2377: once per session, so a reload does not repeat it; the GUI shows the new ones once too.
 				for (String problem : findPluginProblems()) {
-					if (reportedPluginProblems.add(problem)) {
-						System.err.println("[WARNING] " + problem);
-						unshownPluginProblems.add(problem);
-					}
+					reportPluginProblem(problem);
 				}
 			} catch (Throwable e) {
 				throw new UBIOException(e);
@@ -233,6 +230,34 @@ public class UnBBayesPluginContextHolder {
 	/** Problems printed but not yet taken by {@link #takeUnshownPluginProblems()}, in the order they were found. */
 	private final List<String> unshownPluginProblems = new ArrayList<String>();
 
+	/** Prints a problem on the console and keeps it for the GUI's notice, unless this session already reported it. */
+	private void reportPluginProblem(String problem) {
+		if (reportedPluginProblems.add(problem)) {
+			System.err.println("[WARNING] " + problem);
+			unshownPluginProblems.add(problem);
+		}
+	}
+
+	/**
+	 * Starts every plug-in that is connected to an extension point, and reports each one that fails to start for a
+	 * reason {@link #findPluginProblems()} cannot see, such as a class missing from its ZIP (#2866). Like the other
+	 * problems, it is printed once per session and handed to the GUI by {@link #takeUnshownPluginProblems()}.
+	 * <p>
+	 * The desktop calls this after it publishes the plug-ins. Until 4.50.0 its own dependency error window did the
+	 * same check, and started the plug-ins as a side effect; that start is kept here.
+	 *
+	 * @throws IOException when the plug-ins cannot be published
+	 * @see #getErroneousPluginIDDependencyMap()
+	 */
+	public synchronized void activateConnectedPlugins() throws IOException {
+		Set<String> failed = new java.util.TreeSet<String>(getErroneousPluginIDDependencyMap().keySet());
+		failed.removeAll(findUnsatisfiedPlugins().keySet()); // already named, with the plug-in that is missing
+		for (String id : failed) {
+			reportPluginProblem("the plug-in " + id + " cannot be used and will not appear in UnBBayes: it is installed"
+					+ " but did not start. Check that its ZIP was unzipped completely and is for this version of UnBBayes.");
+		}
+	}
+
 	/**
 	 * The plug-in problems found since the last call, for a one-time notice in the GUI (#2377). Users who start
 	 * UnBBayes from the launcher never see the console, so the GUI shows these once: a problem taken here is not
@@ -251,7 +276,8 @@ public class UnBBayesPluginContextHolder {
 	 * The plug-in framework registers such a plug-in and then never activates it, with no message (its own log
 	 * is off), so the plug-in just does not show up. The cause reported is a prerequisite plug-in that is not
 	 * installed (for example MEBN Gibbs needs the Gibbs sampling plug-in, which needs the Monte Carlo sampling
-	 * plug-in): install the ZIP of the missing plug-in too.
+	 * plug-in): install the ZIP of the missing plug-in too. The plug-ins that need such a plug-in are named as well,
+	 * since they do not show up either (#2866).
 	 * Other integrity errors (folders a descriptor declares but the ZIP does not ship, a plug-in registered
 	 * twice when the plug-ins are reloaded) are left out: they appear in working installs too.
 	 *
@@ -260,6 +286,20 @@ public class UnBBayesPluginContextHolder {
 	 */
 	public synchronized List<String> findPluginProblems() {
 		List<String> problems = new ArrayList<String>();
+		for (List<String> ofOnePlugin : findUnsatisfiedPlugins().values()) {
+			problems.addAll(ofOnePlugin);
+		}
+		return problems;
+	}
+
+	/**
+	 * The plug-ins with a prerequisite that is missing, directly or through another plug-in, in the order found.
+	 * It reads the registry only: no plug-in is started.
+	 *
+	 * @return plug-in id to its problems, as {@link #findPluginProblems()} words them; never <code>null</code>
+	 */
+	private Map<String, List<String>> findUnsatisfiedPlugins() {
+		Map<String, List<String>> problems = new java.util.LinkedHashMap<String, List<String>>();
 		try {
 			org.java.plugin.registry.IntegrityCheckReport report =
 				getPluginManager().getRegistry().checkIntegrity(getPluginManager().getPathResolver(), true);
@@ -268,15 +308,49 @@ public class UnBBayesPluginContextHolder {
 				if (item.getSeverity() == org.java.plugin.registry.IntegrityCheckReport.Severity.ERROR
 						&& code == org.java.plugin.registry.IntegrityCheckReport.Error.UNSATISFIED_PREREQUISITE) {
 					String where = (item.getSource() == null) ? "" : item.getSource().getId();
-					problems.add("the plug-in " + where + " cannot be used and will not appear in UnBBayes: "
+					List<String> ofThis = problems.get(where);
+					if (ofThis == null) {
+						ofThis = new ArrayList<String>();
+						problems.put(where, ofThis);
+					}
+					ofThis.add("the plug-in " + where + " cannot be used and will not appear in UnBBayes: "
 							+ item.getMessage() + ". Install the ZIP of any plug-in it needs into the plugins folder.");
 				}
 			}
+			addDependents(problems);
 		} catch (RuntimeException e) {
 			// the check is only a help for the user: never let it stop UnBBayes from starting
 			Debug.println(getClass(), "Plug-in integrity check failed", e);
 		}
 		return problems;
+	}
+
+	/**
+	 * Adds the plug-ins that need one of the given plug-ins, then the ones that need those, until none is left. The
+	 * integrity check does not report them: the plug-in they name is installed, it just cannot be used itself.
+	 *
+	 * @param problems plug-in id to its problems; the dependents are added to it
+	 */
+	private void addDependents(Map<String, List<String>> problems) {
+		boolean added = !problems.isEmpty();
+		while (added) {
+			added = false;
+			for (PluginDescriptor descriptor : getPluginManager().getRegistry().getPluginDescriptors()) {
+				if (problems.containsKey(descriptor.getId())) {
+					continue;
+				}
+				for (PluginPrerequisite needed : descriptor.getPrerequisites()) {
+					if (!needed.isOptional() && problems.containsKey(needed.getPluginId())) {
+						List<String> ofThis = new ArrayList<String>();
+						ofThis.add("the plug-in " + descriptor.getId() + " cannot be used and will not appear in UnBBayes: "
+								+ "it needs the plug-in " + needed.getPluginId() + ", which cannot be used either.");
+						problems.put(descriptor.getId(), ofThis);
+						added = true;
+						break;
+					}
+				}
+			}
+		}
 	}
 
 //	/**

@@ -132,6 +132,33 @@ public class PluginProblemsTest {
 		assertTrue(shown.get(0).contains("test.database"));
 	}
 
+	/** #2866: a plug-in that needs an unusable plug-in is named too, at any depth; one with no such need is not. */
+	@Test
+	public void thePluginsThatNeedAnUnusableOneAreNamed() throws IOException {
+		File plugins = tmp.newFolder("plugins");
+		plugin(plugins, "test.sampling.gibbs", "test.sampling.montecarlo"); // Monte Carlo is not installed
+		plugin(plugins, "test.mebn.gibbs", "test.sampling.gibbs");
+		plugin(plugins, "test.report", "test.mebn.gibbs");
+		plugin(plugins, "test.other");
+		List<String> problems = holderFor(plugins).findPluginProblems();
+		assertEquals(problems.toString(), 3, problems.size());
+		assertTrue(problems.toString(), problems.stream().anyMatch(p -> p.startsWith("the plug-in test.mebn.gibbs ")
+				&& p.contains("it needs the plug-in test.sampling.gibbs, which cannot be used either")));
+		assertTrue(problems.toString(), problems.stream().anyMatch(p -> p.startsWith("the plug-in test.report ")
+				&& p.contains("it needs the plug-in test.mebn.gibbs, which cannot be used either")));
+	}
+
+	/** #2866: a plug-in that can do without the missing one (an optional prerequisite) is not named. */
+	@Test
+	public void anOptionalPrerequisiteIsNoProblem() throws IOException {
+		File plugins = tmp.newFolder("plugins");
+		plugin(plugins, "test.sampling.gibbs", "test.sampling.montecarlo");
+		plugin(plugins, "test.mebn", "test.sampling.gibbs\" optional=\"true");
+		List<String> problems = holderFor(plugins).findPluginProblems();
+		assertEquals(problems.toString(), 1, problems.size());
+		assertTrue(problems.get(0).startsWith("the plug-in test.sampling.gibbs "));
+	}
+
 	/** A fresh holder has nothing to show. */
 	@Test
 	public void nothingToShowBeforePublishing() {

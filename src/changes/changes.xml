@@ -64,6 +64,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2012">
 				Plug-in MEBN 1.23.0: LPD scripts accept a chain of arithmetic (0.1 + 0.2 + 0.3, and the same for -, * and /, with the usual precedence and left associativity), and MIN and MAX of two or more arguments. A parse error names the token and its line and column instead of a misleading message, and an operand that is not a number is an error instead of being dropped. The MEBN golden tests now also store the LPD table of every SSBN node they build, with its SHA-256, and the change leaves them all unchanged. (2012)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2866">
+				A missing prerequisite plug-in opens one window at start-up, the notice of 2377, instead of two: the older "Plugin dependency error" log no longer opens. The notice now also names a plug-in that needs an unusable one, and one that is installed but does not start; before, only the older window named those.
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2587">
 				Core API, unbbayes.prs.bn: PosteriorBounds.compute gives a lower and an upper posterior for every state of a node from ranges on rows of the tables (RowRanges), instead of one number. The result (BoundsResult) is exact up to 4096 combinations of row vertices and otherwise a labelled outer bound; a request that cannot be answered (an empty range set, decision or utility nodes, evidence of probability zero, a table too large) is refused with a BoundsRefusedException naming the cause. The network is not changed and findings already on its nodes are ignored. Design: docs/design/interval-answers.md. (2587)
 			</action>
