@@ -333,5 +333,5 @@
  ],
  "model": "examples/mebn/MSO/MSO.ubf",
  "id": "MSO",
- "issues": ["#2480"]
+ "issues": []
 }

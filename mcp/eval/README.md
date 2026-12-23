@@ -97,6 +97,15 @@ parallel; Ollama runs one model at a time.
 
 - `PREREGISTRATION-R1.md`: the R1 pre-registration (#1319): hypotheses, arms, tasks and
   metrics, fixed before the new runs. The runs above are the exploratory pilot.
+- `r1/`: the R1 harness, built in parts (#2561 to #2566). `r1/t1_generate.py` is task T1, the treewidth sweep:
+  `generate` writes the 42 networks (`.net` and BIF) and the 210 queries with UnBBayes's answers, `crosscheck`
+  compares every answer with pgmpy (`r1/requirements-r1.txt`). `r1/t1-manifest.json` is the sweep's record:
+  achieved treewidth per network, and each query with its answer. Generated networks go to `work/`.
+  `r1/arms.py` is the arms (#2562): one `run(item, model, workdir)` interface for each arm of the
+  preregistration, a `ChatModel` interface (`StubModel` for the tests) and the scoring of one answer.
+  `r1/t3_generate.py` is the T3 twins (#2564): random, plausible (same signs of qualitative influence) and renamed
+  twins of Asia, Child, Insurance and Alarm. `r1/t3-manifest.json` is the record: the eight queries of each version and
+  UnBBayes's answers. Child and Insurance are downloaded from bnlearn by `generate`, checked against a pinned SHA-256.
 - `run_eval.py`: the harness (tasks, prompts, model back ends, a small MCP client, scoring).
 - `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning
   (the Learning plug-in), CPT fitting with a Dirichlet prior, SHD.

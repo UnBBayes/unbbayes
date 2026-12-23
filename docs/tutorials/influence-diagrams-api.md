@@ -5,6 +5,8 @@ that opens the *oil wildcatter* influence diagram, compiles it, reads the expect
 first decision, enters it, and then finds the best second decision for each result of the seismic test. Use it
 to solve influence diagrams in your own programs, or to try many costs and probabilities at once.
 
+*Em português: [Tomar uma decisão com um diagrama de influência com a API](../pt/diagramas-de-influencia-api.md).*
+
 <!-- api-tutorial: plugin=core main=MakeADecision args=examples/bn/net/oil-wildcatter.net -->
 <!-- tools/plugin-check/run-api-tutorials.sh compiles the program below against the UnBBayes download (no
      plug-in), runs it and compares its output with the Output block, on every build (#413, #443). -->

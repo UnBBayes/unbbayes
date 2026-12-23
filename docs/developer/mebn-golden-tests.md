@@ -99,9 +99,13 @@ each one a test:
   the question generator, POMC) need their own plug-in. Their tests go in those modules:
   [#2476](https://github.com/UnBBayes/unbbayes/issues/2476).
 - `Asia/asia3.ubf` does not load ([#2413](https://github.com/UnBBayes/unbbayes/issues/2413)).
-- Some cases pin an error on every question: entity-valued nodes with "no possible states", and situation files the
-  engine cannot evaluate ([#2480](https://github.com/UnBBayes/unbbayes/issues/2480)). They are tested, so a fix shows up
-  as a changed expected file; regenerate it in the fix's pull request.
+- Some cases pin an error on every question: unfinished models (resident nodes that declare no states), a table that
+  does not sum to 1, a situation file PowerLoom cannot read
+  ([#2517](https://github.com/UnBBayes/unbbayes/issues/2517)), and a situation that leaves a context node unknown
+  ([#2549](https://github.com/UnBBayes/unbbayes/issues/2549)). The examples' own
+  [README](../../examples/mebn/README.md) lists them and why
+  ([#2480](https://github.com/UnBBayes/unbbayes/issues/2480)). They are tested, so a fix shows up as a changed expected
+  file; regenerate it in the fix's pull request.
 - LahoreBombing 33 and 34 are too large for exact inference with their situation files
   ([#2477](https://github.com/UnBBayes/unbbayes/issues/2477)). `IsAgentOf` reads "any" victim expected at "any" venue, so
   its SSBN node gets every agent and venue pair as a parent: 17 parents and 387,420,489 cells in LahoreBombing33, 14 parents

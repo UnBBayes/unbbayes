@@ -1,0 +1,431 @@
+{
+ "entities": {
+  "Enterprise": [
+   "e1",
+   "e2",
+   "e3"
+  ],
+  "Person": [
+   "p1",
+   "p2",
+   "p3",
+   "p4"
+  ],
+  "Procurement": [
+   "c1",
+   "c2"
+  ],
+  "PublicAgency": [
+   "a1",
+   "a2"
+  ]
+ },
+ "relations": [
+  {
+   "node": "worksFor",
+   "args": [
+    "p1"
+   ],
+   "value": "a1"
+  },
+  {
+   "node": "worksFor",
+   "args": [
+    "p2"
+   ],
+   "value": "a1"
+  },
+  {
+   "node": "worksFor",
+   "args": [
+    "p3"
+   ],
+   "value": "a2"
+  },
+  {
+   "node": "worksFor",
+   "args": [
+    "p4"
+   ],
+   "value": "a2"
+  },
+  {
+   "node": "hasProcurementOwner",
+   "args": [
+    "c1"
+   ],
+   "value": "a1"
+  },
+  {
+   "node": "hasProcurementOwner",
+   "args": [
+    "c2"
+   ],
+   "value": "a2"
+  },
+  {
+   "node": "hasWinnerOfProcurement",
+   "args": [
+    "c1"
+   ],
+   "value": "e1"
+  },
+  {
+   "node": "hasWinnerOfProcurement",
+   "args": [
+    "c2"
+   ],
+   "value": "e2"
+  },
+  {
+   "node": "isParticipantIn",
+   "args": [
+    "e1",
+    "c1"
+   ],
+   "value": "true"
+  },
+  {
+   "node": "isParticipantIn",
+   "args": [
+    "e2",
+    "c1"
+   ],
+   "value": "true"
+  },
+  {
+   "node": "isParticipantIn",
+   "args": [
+    "e3",
+    "c1"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "isParticipantIn",
+   "args": [
+    "e1",
+    "c2"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "isParticipantIn",
+   "args": [
+    "e2",
+    "c2"
+   ],
+   "value": "true"
+  },
+  {
+   "node": "isParticipantIn",
+   "args": [
+    "e3",
+    "c2"
+   ],
+   "value": "true"
+  },
+  {
+   "node": "isMemberOfCommittee",
+   "args": [
+    "p1",
+    "c1"
+   ],
+   "value": "true"
+  },
+  {
+   "node": "isMemberOfCommittee",
+   "args": [
+    "p2",
+    "c1"
+   ],
+   "value": "true"
+  },
+  {
+   "node": "isMemberOfCommittee",
+   "args": [
+    "p3",
+    "c1"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "isMemberOfCommittee",
+   "args": [
+    "p4",
+    "c1"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "isMemberOfCommittee",
+   "args": [
+    "p1",
+    "c2"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "isMemberOfCommittee",
+   "args": [
+    "p2",
+    "c2"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "isMemberOfCommittee",
+   "args": [
+    "p3",
+    "c2"
+   ],
+   "value": "true"
+  },
+  {
+   "node": "isMemberOfCommittee",
+   "args": [
+    "p4",
+    "c2"
+   ],
+   "value": "true"
+  },
+  {
+   "node": "isResponsibleFor",
+   "args": [
+    "p1",
+    "e1"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "isResponsibleFor",
+   "args": [
+    "p1",
+    "e2"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "isResponsibleFor",
+   "args": [
+    "p1",
+    "e3"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "isResponsibleFor",
+   "args": [
+    "p2",
+    "e1"
+   ],
+   "value": "true"
+  },
+  {
+   "node": "isResponsibleFor",
+   "args": [
+    "p2",
+    "e2"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "isResponsibleFor",
+   "args": [
+    "p2",
+    "e3"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "isResponsibleFor",
+   "args": [
+    "p3",
+    "e1"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "isResponsibleFor",
+   "args": [
+    "p3",
+    "e2"
+   ],
+   "value": "true"
+  },
+  {
+   "node": "isResponsibleFor",
+   "args": [
+    "p3",
+    "e3"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "isResponsibleFor",
+   "args": [
+    "p4",
+    "e1"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "isResponsibleFor",
+   "args": [
+    "p4",
+    "e2"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "isResponsibleFor",
+   "args": [
+    "p4",
+    "e3"
+   ],
+   "value": "true"
+  },
+  {
+   "node": "livesAtSameAddress",
+   "args": [
+    "p1",
+    "p1"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "livesAtSameAddress",
+   "args": [
+    "p1",
+    "p2"
+   ],
+   "value": "true"
+  },
+  {
+   "node": "livesAtSameAddress",
+   "args": [
+    "p1",
+    "p3"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "livesAtSameAddress",
+   "args": [
+    "p1",
+    "p4"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "livesAtSameAddress",
+   "args": [
+    "p2",
+    "p1"
+   ],
+   "value": "true"
+  },
+  {
+   "node": "livesAtSameAddress",
+   "args": [
+    "p2",
+    "p2"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "livesAtSameAddress",
+   "args": [
+    "p2",
+    "p3"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "livesAtSameAddress",
+   "args": [
+    "p2",
+    "p4"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "livesAtSameAddress",
+   "args": [
+    "p3",
+    "p1"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "livesAtSameAddress",
+   "args": [
+    "p3",
+    "p2"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "livesAtSameAddress",
+   "args": [
+    "p3",
+    "p3"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "livesAtSameAddress",
+   "args": [
+    "p3",
+    "p4"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "livesAtSameAddress",
+   "args": [
+    "p4",
+    "p1"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "livesAtSameAddress",
+   "args": [
+    "p4",
+    "p2"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "livesAtSameAddress",
+   "args": [
+    "p4",
+    "p3"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "livesAtSameAddress",
+   "args": [
+    "p4",
+    "p4"
+   ],
+   "value": "false"
+  },
+  {
+   "node": "isProcurementFinished",
+   "args": [
+    "c1"
+   ],
+   "value": "true"
+  },
+  {
+   "node": "isProcurementFinished",
+   "args": [
+    "c2"
+   ],
+   "value": "false"
+  }
+ ]
+}
