@@ -26,6 +26,9 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
 //    private boolean hasLikelihood = false;
 
 	private float[] likelihood = null;
+
+	/** See {@link #getVectorFinding()}. */
+	private float[] vectorFinding = null;
 	
 	private List<INode> likelihoodParents = new ArrayList<INode>();
 
@@ -164,7 +167,28 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
      */
     public void resetEvidence() {
         evidence = -1;
+        vectorFinding = null;
         this.resetLikelihood();
+    }
+
+    /**
+     * Enters a likelihood directly into the tables of the junction tree, for a network that cannot have virtual nodes
+     * (an influence diagram). The node then has evidence, at index 0, like a node with a finding on one state; only
+     * {@link #getVectorFinding()} tells them apart, because the propagation replaces the marginals.
+     * @param vector the likelihood of each state
+     */
+    void addVectorFinding(float[] vector) {
+    	addFinding(0);
+    	setMarginalProbabilities(vector);
+    	vectorFinding = vector.clone();
+    }
+
+    /**
+     * @return the likelihood of each state if this node's evidence is a likelihood that was propagated without a virtual
+     *         node, as in an influence diagram; null for any other evidence, and without evidence (#627)
+     */
+    public float[] getVectorFinding() {
+    	return vectorFinding == null ? null : vectorFinding.clone();
     }
 
 
@@ -231,6 +255,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
 //        likelihood[stateIndex] = 1;
 //        setMarginalProbabilities(likelihood);
         evidence = stateIndex;
+        vectorFinding = null;
         for (int i = 0; i < getStatesSize(); i++) {
         	// if not isNegative, set marginal to 1 if stateindex == i; 0 otherwise.
         	// if isNegative, set marginal to 0 if stateindex == i; 1 otherwise.
@@ -265,6 +290,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
      */
     public void addLikeliHood(float likelihood[], final List<INode> dependencies) {
     	this.likelihood = likelihood;
+    	this.vectorFinding = null;
     	if (dependencies != null) {
     		this.setLikelihoodParents(new ArrayList<INode>(dependencies));
     	} else {

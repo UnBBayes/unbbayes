@@ -138,6 +138,64 @@ public class BestPlanTest {
 		assertEquals(0, last.getValues().length);
 	}
 
+	/** A likelihood on the hidden node, or on what is seen after a decision that was made, is not a certain finding. */
+	@Test
+	public void likelihoodEvidenceGivesTheDirectSum() throws Exception {
+		for (int seed = 0; seed < 100; seed++) {
+			Random random = new Random(seed);
+			ProbabilisticNetwork net = randomNetwork(random, 1 + seed % 3);
+			JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+			algorithm.run();
+			addLikelihood(net.getNode("H"), random);
+			boolean seen = net.getNode("O1") != null && seed % 2 == 0;
+			if (seen) {
+				((TreeVariable) net.getNode("D0")).addFinding(0);
+				addLikelihood(net.getNode("O1"), random);
+			}
+			algorithm.propagate();
+			BestPlan plan = checkAgainstDirectSum("seed " + seed, net);
+			assertTrue("seed " + seed, plan.getEntry(net.getNode(seen ? "D1" : "D0")).getStatus() != Status.DECIDE_FIRST);
+		}
+	}
+
+	/** The first state can have likelihood 0: this is not a finding "not this state". */
+	private static void addLikelihood(Node node, Random random) {
+		float[] likelihood = new float[node.getStatesSize()];
+		for (int i = 0; i < likelihood.length; i++) {
+			likelihood[i] = i == 0 && random.nextInt(3) == 0 ? 0 : 0.05f + 0.9f * random.nextFloat();
+		}
+		((TreeVariable) node).addLikeliHood(likelihood);
+	}
+
+	/** The numbers of the review of #3044: 77.5, as if Seismic were closed for certain, was wrong. */
+	@Test
+	public void anUncertainResultIsNotObserved() throws Exception {
+		ProbabilisticNetwork net = oilWildcatter();
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		((TreeVariable) net.getNode("Test")).addFinding(0);
+		((TreeVariable) net.getNode("Seismic")).addLikeliHood(new float[] { 0.8f, 0.5f, 0.2f });
+		algorithm.propagate();
+		Entry drill = BestPlan.of(net).getEntry(net.getNode("Drill"));
+		assertEquals(Status.BEST_FOR_EACH_RESULT, drill.getStatus());
+		assertEquals(3, drill.getResults().size());
+		assertEquals(0.192 / 0.449, drill.getResults().get(0).getProbability(), 1e-5);
+		assertEquals(77.5, drill.getResults().get(0).getExpectedUtilities()[0], 1e-3);
+		assertEquals(Arrays.asList("no"), drill.getResults().get(2).getBest());
+	}
+
+	@Test
+	public void likelihoodThatWasNotPropagatedIsRefused() throws Exception {
+		ProbabilisticNetwork net = oilWildcatter();
+		((TreeVariable) net.getNode("Oil")).addLikeliHood(new float[] { 0.8f, 0.5f, 0.2f });
+		try {
+			BestPlan.of(net);
+			fail("likelihood evidence that was not propagated");
+		} catch (IllegalStateException expected) {
+			assertTrue(expected.getMessage(), expected.getMessage().contains("Propagate"));
+		}
+	}
+
 	// ---- ties, limits and what is not supported ----
 
 	@Test
@@ -419,6 +477,8 @@ public class BestPlanTest {
 		for (Node node : net.getNodes()) {
 			if (node instanceof ProbabilisticNode) {
 				ret *= cell(((ProbabilisticNode) node).getProbabilityFunction(), states);
+				float[] likelihood = ((TreeVariable) node).getVectorFinding();
+				ret *= likelihood == null ? 1 : likelihood[states.get(node)];
 			}
 		}
 		return ret;
@@ -427,7 +487,7 @@ public class BestPlanTest {
 	/** False if the user's finding excludes this state. */
 	private static boolean isAllowed(Node node, int state) {
 		TreeVariable variable = (TreeVariable) node;
-		if (!variable.hasEvidence()) {
+		if (!variable.hasEvidence() || variable.getVectorFinding() != null) {
 			return true;
 		}
 		boolean not = node instanceof ProbabilisticNode && variable.getMarginalAt(variable.getEvidence()) == 0;

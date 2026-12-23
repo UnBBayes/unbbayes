@@ -111,6 +111,35 @@ public class InfluenceDiagramActionsTest extends ActionTestSupport {
 		assertTrue("no decision is open", data.isNull("bestPlan"));
 	}
 
+	/** The plan starts from the evidence that the other numbers use (review of #3044). */
+	@Test
+	public void bestPlanWithUncertainEvidence() {
+		buildOilWildcatter();
+		ok("compile", null);
+		String[] evidence = { "{'Oil': {'likelihood': [0.8, 0.5, 0.2]}}", "{'Oil': {'soft': [0.2, 0.3, 0.5]}}" };
+		double[][] test = { { -4.152542, 0 }, { 91, 101 } };
+		for (int i = 0; i < evidence.length; i++) {
+			JSONObject data = ok("expected_utilities", "{'evidence': " + evidence[i] + "}");
+			JSONArray usual = data.getJSONArray("decisions").getJSONObject(0).getJSONArray("expectedUtilities");
+			JSONObject first = data.getJSONObject("bestPlan").getJSONArray("nodes").getJSONObject(0);
+			assertEquals("Test", first.getString("node"));
+			for (int option = 0; option < 2; option++) {
+				assertEquals(evidence[i], test[i][option], usual.getDouble(option), 1e-2);
+				assertEquals(evidence[i], test[i][option],
+						first.getJSONArray("expectedUtilities").getDouble(option), 1e-2);
+			}
+		}
+	}
+
+	/** Conditional likelihood needs virtual nodes, which influence diagrams don't have: refused, with no numbers (the message is #3049's). */
+	@Test
+	public void conditionalEvidenceIsRefused() {
+		buildOilWildcatter();
+		fails(ActionException.IMPOSSIBLE_EVIDENCE, "expected_utilities", "{'evidence': {'Test': 'yes', 'Seismic': {'conditional': ["
+				+ "{'given': {'Oil': 'dry'}, 'weights': [0.8, 0.5, 0.2]}, {'given': {'Oil': 'wet'}, 'weights': [0.1, 0.9, 0.3]},"
+				+ "{'given': {'Oil': 'soaking'}, 'weights': [0.4, 0.4, 0.7]}]}}}");
+	}
+
 	@Test
 	public void addsDecisionAndUtilityNodes() {
 		ok("new_network", "{'name': 'N'}");

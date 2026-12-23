@@ -38,6 +38,8 @@ import unbbayes.prs.exception.InvalidParentException;
  * <li>A result with probability 0 is left out. If every result gives the same expected utilities, the decision does not
  * depend on them and has one answer ({@link Status#EXPECTED_UTILITIES}): <i>Drill</i> has 20 and 0 after <i>Test</i> =
  * no.</li>
+ * <li>A node with likelihood or soft evidence is not observed: its evidence counts, and each of its states is still a
+ * possible result.</li>
  * <li>Findings on a node after an open decision leave no plan to follow, so every node is
  * {@link Status#DECIDE_FIRST}. The same goes for a network with a node that is not a chance, decision or utility node
  * with states.</li>
@@ -412,17 +414,19 @@ public final class BestPlan {
 			return ret;
 		}
 
-		/** True for a decision that was made and a chance node with a state; false for "not this state". */
+		/** True for a decision that was made and a chance node with a state; false for "not this state" and a likelihood. */
 		private static boolean isObserved(Node node) {
-			return node instanceof TreeVariable && ((TreeVariable) node).hasEvidence() && !isNegative((TreeVariable) node);
+			return node instanceof TreeVariable && ((TreeVariable) node).hasEvidence() && !isNegative((TreeVariable) node)
+					&& ((TreeVariable) node).getVectorFinding() == null;
 		}
 
 		/** A finding "not this state" is stored as a probability of 0 for the state (a decision's 0 is a utility). */
 		private static boolean isNegative(TreeVariable node) {
-			return node instanceof ProbabilisticNode && node.hasEvidence() && node.getMarginalAt(node.getEvidence()) == 0;
+			return node instanceof ProbabilisticNode && node.hasEvidence() && node.getVectorFinding() == null
+					&& node.getMarginalAt(node.getEvidence()) == 0;
 		}
 
-		/** Virtual nodes of likelihood evidence count too: they are children of the node with that evidence. */
+		/** True if a chance node has any evidence, certain or not. */
 		private static boolean hasFinding(Set<Node> nodes) {
 			for (Node node : nodes) {
 				if (node instanceof ProbabilisticNode && ((ProbabilisticNode) node).hasEvidence()) {
@@ -509,7 +513,11 @@ public final class BestPlan {
 			for (Node node : net.getNodes()) {
 				if (node instanceof TreeVariable && ((TreeVariable) node).hasEvidence() && !findings.containsKey(node)) {
 					TreeVariable variable = (TreeVariable) node;
-					((TreeVariable) copies.get(node)).addFinding(variable.getEvidence(), isNegative(variable));
+					if (variable.getVectorFinding() != null) {
+						((TreeVariable) copies.get(node)).addLikeliHood(variable.getVectorFinding());
+					} else {
+						((TreeVariable) copies.get(node)).addFinding(variable.getEvidence(), isNegative(variable));
+					}
 				}
 			}
 			for (Map.Entry<Node, Integer> finding : findings.entrySet()) {
