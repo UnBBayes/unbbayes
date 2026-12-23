@@ -34,10 +34,12 @@ The pilot can't say the same, or the opposite, about the other networks:
 **Recommendation.** Don't use Asia as LLM test material for numbers, and treat the other classic
 networks as suspect. Recall tests need controls that change what the model sees: renamed and anonymized
 twins, plausible twins read with stated predictions, story-blind references, and never-seen networks
-whose tables were written by a person or another vendor's model. These are in the R1
-pre-registration ([#1319](https://github.com/UnBBayes/unbbayes/issues/1319),
-[`PREREGISTRATION-R1.md`](https://github.com/UnBBayes/unbbayes/blob/main/mcp/eval/PREREGISTRATION-R1.md)
-§T3).
+whose tables were written by a person or another vendor's model. The R1 pre-registration
+([`PREREGISTRATION-R1.md`](https://github.com/UnBBayes/unbbayes/blob/main/mcp/eval/PREREGISTRATION-R1.md)
+§T3) already has the random, plausible and renamed twins and the never-seen baselines. It does not
+have the anonymized twins, the uniform and recalled-original references, or one query set per graph
+across versions. Those are proposed as an R1 deviation on
+[#1319](https://github.com/UnBBayes/unbbayes/issues/1319), for the maintainer's decision.
 
 !!! info "Facts and sources"
     The model results come from `mcp/eval/results/build.jsonl` on `main`, last changed in `dda34219c`
@@ -75,7 +77,7 @@ Memorized test data is a known problem for LLM evaluation:
   (arithmetic in base 9), and models drop sharply. GSM-Symbolic
   ([Mirzadeh et al., ICLR 2025](https://arxiv.org/abs/2410.05229)) changes only the numbers in maths
   problems, and accuracy falls.
-- **LLMs and causal graphs:** Kıcıman et al. ([arXiv 2305.00050](https://arxiv.org/abs/2305.00050))
+- **LLMs and causal graphs:** Kıcıman et al. ([arXiv 2305.00050](https://arxiv.org/abs/2305.00050), to be published in TMLR)
   report strong results on cause-effect pairs and argue that memorization alone does not explain them.
   "Causal parrots" ([Zečević et al., TMLR 2023](https://arxiv.org/abs/2308.13067)) argues that models
   recite causal facts from their training text. CLadder
@@ -248,7 +250,8 @@ a best case for plausibility, not a neutral never-seen baseline.
 ## Limits
 
 - **Pilot size:** eight queries per network, three Claude samples and one Ollama run per cell. The
-  Asia result (48 of 48 answers within 0.0005) is robust. No other difference is tested for
+  Asia result (48 of 48 answers within 0.0005, in both arms and both Claude models) is clear, but it
+  rests on one network, two models of one vendor and unrecorded model versions. No other difference is tested for
   significance, and none should be until the references above are used.
 - **One draw per twin:** one seed per perturbed twin, and different query sets for an original and its
   twin.
@@ -262,8 +265,9 @@ a best case for plausibility, not a neutral never-seen baseline.
 
 ## Next steps
 
-- **Code:** renamed, anonymized and plausible twins, and fixed query sets per graph, are
-  pre-registered in R1 ([#1319](https://github.com/UnBBayes/unbbayes/issues/1319), §T3). Adding them to
+- **Code:** R1 §T3 pre-registers renamed and plausible twins and never-seen baselines; anonymized
+  twins, the two references and fixed query sets per graph are proposed as an R1 deviation on
+  [#1319](https://github.com/UnBBayes/unbbayes/issues/1319). Adding the twins to
   `mcp/eval/run_eval.py` is still open, and so is logging the model versions
   ([#2598](https://github.com/UnBBayes/unbbayes/issues/2598)).
 - **More vendors:** repeat with a second hosted frontier vendor.
@@ -275,7 +279,7 @@ a best case for plausibility, not a neutral never-seen baseline.
 - Jin, Z., et al. (2023). CLadder: assessing causal reasoning in language models. NeurIPS 2023.
   <https://arxiv.org/abs/2312.04350>
 - Kıcıman, E., Ness, R., Sharma, A., Tan, C. (2023). Causal reasoning and large language models:
-  opening a new frontier for causality. arXiv 2305.00050. <https://arxiv.org/abs/2305.00050>
+  opening a new frontier for causality. arXiv 2305.00050 (to be published in TMLR). <https://arxiv.org/abs/2305.00050>
 - Lauritzen, S. L., Spiegelhalter, D. J. (1988). Local computations with probabilities on graphical
   structures and their application to expert systems. *JRSS B* 50(2), 157–224 (the Asia network).
 - Mirzadeh, I., et al. (2025). GSM-Symbolic: understanding the limitations of mathematical reasoning in
