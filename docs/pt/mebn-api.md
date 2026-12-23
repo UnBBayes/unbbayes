@@ -4,8 +4,9 @@ Esta é a página [Um primeiro modelo MEBN e uma consulta](mebn.md) sem o editor
 MTheory *Starship*, carrega a mesma situação, pergunta quanto perigo a nossa nave ST0 corre no instante T0,
 acrescenta a evidência de que ST3 é um cargueiro (*Freighter*) e pergunta de novo. Use-o para consultar
 MTheories a partir dos seus próprios programas, por exemplo para muitas situações de uma vez. Mais dois
-programas, no fim, usam os algoritmos de SSBN dos plug-ins [Noisy-MAX](#outro-algoritmo-de-ssbn-noisy-max) e
-de [amostragem de Gibbs](#outro-algoritmo-de-ssbn-amostragem-de-gibbs).
+programas usam os algoritmos de SSBN dos plug-ins [Noisy-MAX](#outro-algoritmo-de-ssbn-noisy-max) e
+de [amostragem de Gibbs](#outro-algoritmo-de-ssbn-amostragem-de-gibbs), e o último faz o mesmo tipo de pergunta
+em poucas linhas com [`HeadlessMebn`](#consultas-sem-janela-em-poucas-linhas) (plug-in MEBN 1.22.0 e posterior).
 
 *In English: [A first MEBN query with the API](../tutorials/mebn-api.md).*
 
@@ -525,6 +526,98 @@ São os números da tabela da [seção 6](mebn.md#6-outro-algoritmo-de-ssbn-amos
   mesmos números em qualquer máquina. As imagens do tutorial com o editor usam esta semente.
 - Quando as cadeias não concordam a tempo, a `getWarningList()` da SSBN tem um `GibbsSamplingWarning`, o
   alerta que o editor mostra; as probabilidades podem então errar por mais de 2 pontos.
+
+## Consultas sem janela em poucas linhas
+
+A partir da versão 1.22.0, o plug-in MEBN tem `HeadlessMebn`, que faz os passos do primeiro programa numa só
+chamada: abre a MTheory e o seu arquivo de situação uma vez, e cada `query` monta a SSBN com o Algoritmo Padrão
+(*Default Algorithm*) e devolve, para cada pergunta, os estados com as suas probabilidades. Nenhuma janela se abre,
+e as evidências que você passa valem só para aquela chamada. Na 1.22.0, uma consulta cuja SSBN não pode ser montada
+pode fazer falhar as chamadas seguintes no mesmo programa; a 1.23.0 corrige isso (#1771). Aqui ele pergunta que
+tipo de objeto é `Obj1` no exemplo *VehicleIdentification*, primeiro só com o arquivo de situação, depois com um
+laudo de imagem que diz que o objeto parece ter rodas (*Wheeled*).
+
+<!-- api-tutorial: plugin=unbbayes.prs.mebn main=HeadlessQuery args=modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification.ubf modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification.plm -->
+<!-- run-api-tutorials.sh runs this program on the installed MEBN ZIP (#358). -->
+
+Você precisa só do plug-in MEBN, versão 1.22.0 ou posterior; o exemplo está na pasta dele,
+`examples/mebn/VehicleIdentification/`. Salve o programa como `HeadlessQuery.java`.
+
+```java title="HeadlessQuery.java"
+import java.io.File;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+import unbbayes.prs.mebn.ssbn.HeadlessMebn;
+
+/** Asks ObjectType(Obj1) of VehicleIdentification without a window, before and after a finding. */
+public class HeadlessQuery {
+
+    public static void main(String[] args) throws Exception {
+        HeadlessMebn.Model model = HeadlessMebn.load(new File(args[0]), new File(args[1]));
+        List<HeadlessMebn.Question> questions =
+                Collections.singletonList(new HeadlessMebn.Question("ObjectType", "Obj1"));
+
+        print("The situation file alone:", HeadlessMebn.query(model,
+                Collections.<HeadlessMebn.Finding>emptyList(), questions));
+
+        HeadlessMebn.Finding wheeled =
+                new HeadlessMebn.Finding("ImageTypeReport", new String[] {"Rpt1"}, "Wheeled");
+        print("With ImageTypeReport(Rpt1) = Wheeled:",
+                HeadlessMebn.query(model, Arrays.asList(wheeled), questions));
+    }
+
+    private static void print(String title, HeadlessMebn.Result result) {
+        System.out.println(title + " an SSBN of " + result.getSsbnNodes() + " nodes, "
+                + result.getPrecision() + ":");
+        for (HeadlessMebn.Answer answer : result.getAnswers()) {
+            for (int i = 0; i < answer.getStates().size(); i++) {
+                System.out.println(String.format(Locale.ROOT, "  %-20s %-11s %6.2f %%", answer.getSsbnNode(),
+                        answer.getStates().get(i), 100 * answer.getMarginals()[i]));
+            }
+        }
+    }
+}
+```
+
+Compile e execute como [o primeiro programa](#compile-e-execute), com o nome e os arquivos dele:
+
+```sh
+M=plugins/unbbayes.prs.mebn-<version>
+javac -cp "unbbayes.jar:lib/*:$M/*:$M/lib/*" HeadlessQuery.java
+java -cp ".:unbbayes.jar:lib/*:$M/*:$M/lib/*" HeadlessQuery \
+    $M/examples/mebn/VehicleIdentification/VehicleIdentification.ubf \
+    $M/examples/mebn/VehicleIdentification/VehicleIdentification.plm
+```
+
+```text title="Output"
+The situation file alone: an SSBN of 6 nodes, float32:
+  ObjectType__Obj1     NonVehicle    3.28 %
+  ObjectType__Obj1     Tracked      94.91 %
+  ObjectType__Obj1     Wheeled       1.81 %
+With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
+  ObjectType__Obj1     NonVehicle    1.27 %
+  ObjectType__Obj1     Tracked      91.74 %
+  ObjectType__Obj1     Wheeled       6.99 %
+```
+
+- **Os mesmos números do editor.** `HeadlessMebn` usa o Algoritmo Padrão, então as respostas são as que uma
+  consulta no editor dá sobre o mesmo núcleo. Elas são `float32`, a precisão da árvore de junção; o resultado diz
+  isso (`getPrecision()`).
+- **Erros têm códigos.** Um nó, entidade ou estado desconhecido, uma evidência que contradiz o arquivo de situação
+  ou uma SSBN que não pode ser montada lança uma `HeadlessMebnException` cujo `getCode()` diz qual foi.
+- **Mais no resultado.** `result.toJson()` dá a resposta inteira em JSON, com o tamanho da SSBN e hashes SHA-256
+  do modelo, da situação e das evidências. `new HeadlessMebn.Options()` desliga a poda, limita as células do maior
+  clique (`maxCells`, a proteção a definir em modelos grandes), define um limite de tempo ou acrescenta uma
+  posterior em precisão dupla; passe-o como último argumento de `query`.
+- **A partir de um shell.** `unbbayes.prs.mebn.ssbn.HeadlessMebnCli` lê as entidades, as evidências e as
+  perguntas de um arquivo JSON e imprime o resultado em JSON. A página
+  [Usar o UnBBayes como biblioteca Java](biblioteca-java.md) descreve a ferramenta e as opções.
+- **O que ainda não lê.** Arquivos PR-OWL 2 (passo 2 da
+  [#358](https://github.com/UnBBayes/unbbayes/issues/358)). Alguns exemplos distribuídos ainda não respondem a
+  nenhuma consulta sem janela ([#2480](https://github.com/UnBBayes/unbbayes/issues/2480)).
 
 ## Próximos passos
 
