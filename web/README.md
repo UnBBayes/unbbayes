@@ -87,7 +87,9 @@ issue #525). Phase 1, the service, is tracked in #715.
       `UNBBAYES_WEB_AUTH_OIDC_<ID>_CLIENTSECRET` (no hyphen, no underscore) for the others;
     - a database, and `allowed-origins` unless it listens on this computer only.
     `POST /auth/login/<provider>` starts a sign-in, `POST /auth/logout` ends it, and `GET /api/account` says who is signed
-    in. Behind a proxy that ends TLS, set `unbbayes.web.trust-proxy=true`; do not set `server.forward-headers-strategy`.
+    in. `POST /account/link/<provider>` adds a provider to the account; `PATCH /api/account`,
+    `DELETE /api/account/identities/<provider>` and `POST /api/account/sign-out-everywhere` change it. These are the
+    editor's own calls, not part of the public API. Behind a proxy that ends TLS, set `unbbayes.web.trust-proxy=true`; do not set `server.forward-headers-strategy`.
 
     **Who may open a network** (#1349, `unbbayes.web.access.Authorizer`), with sign-in `on`:
 

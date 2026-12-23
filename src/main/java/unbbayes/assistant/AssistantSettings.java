@@ -36,6 +36,8 @@ public class AssistantSettings {
 	private String reasoningEffort;
 	/** Propose edits for the user to apply, instead of running them at once (issue #702). */
 	private boolean askFirst;
+	/** Whether the user has seen Google's rules for Gemini (#2906); see {@link #isGeminiNotesSeen()}. */
+	private boolean geminiNotesSeen;
 
 	/** Settings with no provider chosen. */
 	public AssistantSettings() {
@@ -107,6 +109,19 @@ public class AssistantSettings {
 		this.askFirst = askFirst;
 	}
 
+	/**
+	 * True once the user has seen the two notes on Google's rules for Gemini (#2906): on the setup
+	 * screen when saving, or in the conversation for a key saved before the notes existed.
+	 */
+	public boolean isGeminiNotesSeen() {
+		return geminiNotesSeen;
+	}
+
+	/** See {@link #isGeminiNotesSeen()}. */
+	public void setGeminiNotesSeen(boolean geminiNotesSeen) {
+		this.geminiNotesSeen = geminiNotesSeen;
+	}
+
 	public String getReasoningEffort() {
 		return reasoningEffort;
 	}
@@ -153,6 +168,7 @@ public class AssistantSettings {
 		ret.apiKey = properties.getProperty("apiKey");
 		ret.setReasoningEffort(properties.getProperty("reasoningEffort"));
 		ret.askFirst = Boolean.parseBoolean(properties.getProperty("askFirst"));
+		ret.geminiNotesSeen = Boolean.parseBoolean(properties.getProperty("geminiNotesSeen"));
 		return ret;
 	}
 
@@ -177,6 +193,7 @@ public class AssistantSettings {
 		put(properties, "apiKey", apiKey);
 		put(properties, "reasoningEffort", reasoningEffort);
 		put(properties, "askFirst", askFirst ? "true" : null);
+		put(properties, "geminiNotesSeen", geminiNotesSeen ? "true" : null);
 		OutputStream out = new FileOutputStream(file);
 		try {
 			properties.store(out, "UnBBayes Assistant settings. Holds your API key: do not share or commit this file.");

@@ -12,7 +12,8 @@ The tests are in `modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/gold
   case names one, a PowerLoom knowledge base (`.plm`) with the situation's facts. It asks a fixed set of questions through
   the headless API (`HeadlessMebn`), one SSBN per question, with the example's own findings. For each question it
   compares the answer with the committed expected file: the same SSBN size, the same states, the same posteriors within
-  1e-6. A question the engine cannot answer today must fail with the same error code.
+  1e-6 (see [How answers are compared](#how-answers-are-compared)). A question the engine cannot answer today must fail
+  with the same error code.
 - `MebnExampleListTest` makes the test list the example list. It scans the example folders for `.ubf` and `.plm` files.
   Each one must be the model or knowledge base of a case, or be excluded with a reason and the issue that will give it a
   test. A new example with neither fails the build. It also checks that every case has its expected file.
@@ -40,6 +41,24 @@ caught.
   and `all` over no matching instance, and others. Each case puts one short script on a node of a small test model and
   compares that node's table with a stored one, with the same rules as the tables above. Its `pins` text says which
   behaviour it holds. A case with an `error` must be refused with that code.
+
+## How answers are compared
+
+Each answer, stored and computed, is divided by its own sum, and then every probability must agree within 1e-6. A separate
+check requires each sum to be 1 within 5e-5, so the division cannot hide a wrong sum. `GoldenCompareTest` tests both rules.
+
+The reason is a difference between core versions, not between answers
+([#2851](https://github.com/UnBBayes/unbbayes/issues/2851)). Core 4.49.0 rescales a table when its sum is more than 5e-5
+from 1; core 4.50.0 does so from 1e-6 ([#2091](https://github.com/UnBBayes/unbbayes/issues/2091)). So an answer whose sum
+is 1.0000015 on 4.49.0 sums to 1 on 4.50.0, with the same proportions.
+
+The files were generated on core 4.49.0, the released core the plug-in is built on (`unbbayes.core.release` in its
+`pom.xml`). To run the tests on another core that is in your Maven repository, from the root of the repository:
+
+```sh
+mvn test -f modules/pom.xml -pl unbbayes.prs.mebn -am -Dtest='*Golden*' -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dunbbayes.core.release=4.50.0
+```
 
 ## The files
 

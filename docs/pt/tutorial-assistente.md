@@ -32,8 +32,9 @@ esse tutorial.
     ```
 
     São uns 7 GB, e ele roda num Mac de 16 GB. O UnBBayes escolhe o Ollama sozinho quando ele
-    está rodando com um modelo. Sem ele, escolha o **Google Gemini** e clique em **Obter uma
-    chave** para ter uma gratuita, ou use uma chave paga da OpenAI ou da Anthropic.
+    está rodando com um modelo. Sem ele, escolha um serviço hospedado e use a sua própria chave:
+    [Usar um modelo hospedado](assistente-modelo-hospedado.md) mostra como, e o que é enviado. Com o **Google Gemini**,
+    leia antes os dois avisos na tela.
 3. Clique em **Salvar e começar**. A chave, se houver, fica em `~/.unbbayes/assistant.properties`.
 
 ## 2. Veja as evidências mudarem as probabilidades
