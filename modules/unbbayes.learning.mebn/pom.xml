@@ -135,11 +135,15 @@
 		python/mebn-learning/bridge/build_bridge.py.
 	-->
 	<profiles>
-		<!-- A display is set (DISPLAY, as under the CI shards' xvfb-run): the tests get it, so RoundTripTest's editor case runs instead of
-		     skipping itself (#2738). macOS sets no DISPLAY, so a Mac and the macOS job stay headless. -->
+		<!-- A display is set (DISPLAY, as under the CI shards' xvfb-run) and the OS is not macOS: the tests get it, so RoundTripTest's
+		     editor case runs instead of skipping itself (#2738). Never on a Mac, even with XQuartz's DISPLAY: no window on a developer's
+		     screen during mvn test, and the macOS job stays headless. Maven ANDs the two conditions. -->
 		<profile>
 			<id>display</id>
 			<activation>
+				<os>
+					<family>!mac</family>
+				</os>
 				<property>
 					<name>env.DISPLAY</name>
 				</property>
