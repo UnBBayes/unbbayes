@@ -98,7 +98,9 @@ def build(args: argparse.Namespace) -> Path:
         sums = release_sums(tag, args.sums, work / "core-SHA256SUMS.txt")
         mebn_sums = release_sums(mebn_tag, args.mebn_sums, work / "mebn-SHA256SUMS.txt")
         core_zip = checked_asset(f"unbbayes-{args.core_release}.zip", args.core_zip, sums, work, tag)
-        mebn_zip = checked_asset(f"unbbayes.prs.mebn-{MEBN_PLUGIN_VERSION}-dist.zip", args.mebn_zip, mebn_sums, work, mebn_tag)
+        mebn_zip = checked_asset(
+            f"unbbayes.prs.mebn-{MEBN_PLUGIN_VERSION}-dist.zip", args.mebn_zip, mebn_sums, work, mebn_tag
+        )
         core_dir, mebn_dir = work / "core", work / "mebn"
         for z, d in ((core_zip, core_dir), (mebn_zip, mebn_dir)):
             with zipfile.ZipFile(z) as zf:
@@ -236,9 +238,7 @@ def main() -> int:
         required=True,
         help="the mebn-learning version the jar is for (file name, and what setup-java looks for)",
     )
-    ap.add_argument(
-        "--core-release", default="4.50.0", help="the released core that provides the core jar"
-    )
+    ap.add_argument("--core-release", default="4.50.0", help="the released core that provides the core jar")
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent / "out"))
     ap.add_argument(
         "--core-zip", help="a local copy of the core release asset (still checked against --sums or the release)"
