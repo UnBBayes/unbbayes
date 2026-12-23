@@ -13,7 +13,7 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes-mcp</artifactId>
-	<version>1.1.0-SNAPSHOT</version>
+	<version>1.3.0</version>
 	<name>UnBBayes MCP server</name>
 	<description>Model Context Protocol (MCP) server for UnBBayes: build, edit and query Bayesian networks with exact inference, over stdio or Streamable HTTP.</description>
 
@@ -28,7 +28,7 @@
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- the core stays at 1.8; only this module needs 17 (records). See open question 6 in #138. -->
 		<maven.compiler.release>17</maven.compiler.release>
-		<unbbayes.version>4.51.0-SNAPSHOT</unbbayes.version>
+		<unbbayes.version>4.51.0</unbbayes.version>
 	</properties>
 
 	<repositories>
