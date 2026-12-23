@@ -70,7 +70,7 @@ ARGS = {
     # of three main runs, 2026-12-23) on a runner with four cores, three of them idle. `-T 3` lets Maven test three
     # modules at a time. Each module keeps its own JVM and its own folder, so nothing is shared that was not shared
     # before, every module is still tested once, and no job is added (#2617).
-    'rest': ['-T', '3'],
+    'rest': ['-T', '2'],
 }
 
 
