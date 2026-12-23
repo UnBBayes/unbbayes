@@ -153,14 +153,107 @@ public class AssistantPanelTest {
 		assertTrue(panel.getConversationHtml().contains("Every number comes from UnBBayes"));
 	}
 
+	/** Without Ollama no service is chosen for the user, and nothing can be saved or sent (#2906). */
 	@Test
-	public void withoutOllamaGeminiIsTheDefaultAndNeedsAKey() throws Exception {
+	public void withoutOllamaNothingIsSelectedUntilTheUserChooses() throws Exception {
 		File settings = folder.newFolder();
-		model.ollamaModels = null;
+		for (java.util.List<String> models : Arrays.asList(null, java.util.Collections.<String>emptyList())) {
+			model.ollamaModels = models;
+			AssistantPanel panel = panel(settings);
+			assertNull(panel.selectedProviderForTest());
+			assertFalse(panel.geminiNotesForTest().isVisible());
+			assertFalse(panel.keyFieldForTest().isEnabled());
+			String texts = panel.setupTextsForTest();
+			assertTrue(texts, texts.contains(models == null ? "Ollama is not running on this computer."
+					: "Ollama is running but has no model yet."));
+			assertTrue(texts, texts.contains("With Ollama, everything stays on this computer."));
+
+			SwingUtilities.invokeAndWait(() -> panel.saveSetupForTest());
+			assertFalse("nothing chosen: not saved", new File(settings, AssistantSettings.FILE_NAME).exists());
+			assertTrue("still the setup screen", panel.getConversationHtml().isEmpty());
+			assertTrue(panel.setupTextsForTest().startsWith("Choose a service"));
+		}
+	}
+
+	/** Both of Google's rules show whenever Gemini is selected, before a key can be saved (#2906). */
+	@Test
+	public void geminiShowsGooglesRulesBeforeAKeyIsSaved() throws Exception {
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			boolean pt = "pt".equals(locale.getLanguage());
+			File settings = folder.newFolder();
+			model.ollamaModels = null;
+			final AssistantPanel[] made = new AssistantPanel[1];
+			SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), settings, model, locale));
+			AssistantPanel panel = made[0];
+			final java.util.List<String> opened = new java.util.ArrayList<String>();
+			panel.setOpenerForTest(new AssistantPanel.Opener() {
+				public void open(File folder) {
+				}
+
+				public void browse(java.net.URI uri) {
+					opened.add(uri.toString());
+				}
+			}, file -> {
+			});
+			StringBuilder notes = new StringBuilder();
+			SwingUtilities.invokeAndWait(() -> {
+				panel.selectProviderForTest(Provider.GEMINI);
+				for (java.awt.Component c : panel.geminiNotesForTest().getComponents()) {
+					if (c instanceof javax.swing.JLabel) {
+						notes.append(((javax.swing.JLabel) c).getText().replace("&#39;", "'"));
+					} else if (c instanceof javax.swing.JButton) {
+						((javax.swing.JButton) c).doClick();
+					}
+				}
+			});
+			assertTrue(panel.geminiNotesForTest().isVisible());
+			assertTrue(notes.toString(), notes.toString().contains(pt ? "você precisa de uma chave paga" : "you need a paid key"));
+			assertTrue(notes.toString(), notes.toString().contains(pt ? "não use uma rede privada" : "don't use a private network"));
+			assertEquals(Arrays.asList(AssistantPanel.GEMINI_TERMS, unbbayes.util.DocsLinks.hostedModel(locale).toString()),
+					opened);
+
+			SwingUtilities.invokeAndWait(() -> panel.saveSetupForTest());
+			assertFalse("no key: not saved", new File(settings, AssistantSettings.FILE_NAME).exists());
+			SwingUtilities.invokeAndWait(() -> {
+				panel.selectProviderForTest(Provider.OPENAI);
+				assertFalse("only for Gemini", panel.geminiNotesForTest().isVisible());
+				panel.selectProviderForTest(Provider.GEMINI);
+				panel.keyFieldForTest().setText("made-up");
+				panel.saveSetupForTest();
+			});
+			assertTrue("seen on the setup screen", AssistantSettings.load(settings).isGeminiNotesSeen());
+			assertFalse(panel.getConversationHtml(), panel.getConversationHtml().contains(AssistantPanel.GEMINI_TERMS));
+		}
+	}
+
+	/** A Gemini key saved before the notes existed is kept; the notes show until a message is sent (#2906). */
+	@Test
+	public void aSavedGeminiKeyKeepsWorkingAndShowsTheRulesOnce() throws Exception {
+		File settings = folder.newFolder();
+		AssistantSettings.of(Provider.GEMINI, "made-up").save(settings);
+		assertTrue(panel(settings).getConversationHtml().contains(AssistantPanel.GEMINI_TERMS));
 		AssistantPanel panel = panel(settings);
-		SwingUtilities.invokeAndWait(() -> panel.saveSetupForTest());
-		assertFalse("no key: not saved", new File(settings, AssistantSettings.FILE_NAME).exists());
-		assertEquals(Provider.GEMINI, panel.selectedProviderForTest());
+		assertTrue("nothing sent yet: still there", panel.getConversationHtml().contains(AssistantPanel.GEMINI_TERMS));
+
+		run("new_network", "{'name': 'Flu'}");
+		model.text("Hello.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Hi"));
+		settle(panel);
+		AssistantSettings after = AssistantSettings.load(settings);
+		assertEquals(Provider.GEMINI, after.getProvider());
+		assertEquals("made-up", after.getApiKey());
+		assertTrue(after.isGeminiNotesSeen());
+		assertFalse("once", panel(settings).getConversationHtml().contains(AssistantPanel.GEMINI_TERMS));
+	}
+
+	/** "Free key" is out of Gemini's name, in both languages (#2906). */
+	@Test
+	public void geminisNameDoesNotPromiseAFreeKey() {
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt") }) {
+			assertEquals("Google Gemini", ResourceBundle.getBundle("unbbayes.gui.assistant.resources.AssistantResources", locale)
+					.getString("provider.GEMINI"));
+		}
+		assertEquals("Google Gemini", Provider.GEMINI.getLabel());
 	}
 
 	/** A network with one node, Flu, and a panel set up for Ollama; {@code askFirst} as given. */
