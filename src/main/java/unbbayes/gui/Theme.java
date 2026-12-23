@@ -5,6 +5,8 @@ import java.io.InputStreamReader;
 import java.util.concurrent.TimeUnit;
 import java.util.prefs.Preferences;
 
+import unbbayes.draw.CanvasPalette;
+
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.FlatLightLaf;
@@ -114,11 +116,11 @@ public enum Theme {
 
 	/**
 	 * Installs FlatLaf in the light or dark variant for this platform, with
-	 * {@link #uiOverrides(boolean)} applied. Package-private for tests.
+	 * {@link #uiOverrides(boolean, WindowStyle)} applied. Package-private for tests.
 	 */
 	static void setup(boolean dark) {
 		// global extra defaults survive later FlatLaf.updateUI() calls and theme switches
-		FlatLaf.setGlobalExtraDefaults(uiOverrides(dark));
+		FlatLaf.setGlobalExtraDefaults(uiOverrides(dark, WindowStyle.current()));
 		if (isMac()) {
 			if (dark) {
 				FlatMacDarkLaf.setup();
@@ -139,17 +141,64 @@ public enum Theme {
 	 * which on the macOS dark theme is almost pure black and stood out more than anything
 	 * else on screen (visual review). UnBBayes's network windows are internal frames, so
 	 * their title bars are drawn slightly <em>lighter</em> than the background instead.
+	 * <p>
+	 * With the {@link WindowStyle#NEW new window}, see {@link #newWindowColors(CanvasPalette)}.
 	 *
-	 * @param dark whether the dark variant is being installed
-	 * @return key → FlatLaf property value; empty for light
+	 * @param dark  whether the dark variant is being installed
+	 * @param style the window that the program shows
+	 * @return key → FlatLaf property value; empty for light with the classic window
 	 */
-	static java.util.Map<String, String> uiOverrides(boolean dark) {
+	static java.util.Map<String, String> uiOverrides(boolean dark, WindowStyle style) {
 		java.util.Map<String, String> overrides = new java.util.HashMap<String, String>();
 		if (dark) {
 			overrides.put("InternalFrame.activeTitleBackground", "lighten(@background,6%)");
 			overrides.put("InternalFrame.inactiveTitleBackground", "lighten(@background,3%)");
 		}
+		if (style == WindowStyle.NEW) {
+			overrides.putAll(newWindowColors(dark ? CanvasPalette.DARK : CanvasPalette.LIGHT));
+		}
 		return overrides;
+	}
+
+	/**
+	 * The theme colours of Core 5.0's window (#2980; docs/design/core-5.md, D4). FlatLaf's own differ between
+	 * macOS and the other systems, and its outlines and some of its links are too faint. So every system gets
+	 * the palette's backgrounds, outlines of at least 3:1 and links and placeholders of at least 4.5:1.
+	 *
+	 * @param p the palette of the variant being installed
+	 * @return key → FlatLaf property value
+	 */
+	private static java.util.Map<String, String> newWindowColors(CanvasPalette p) {
+		java.util.Map<String, String> colors = new java.util.HashMap<String, String>();
+		colors.put("@background", hex(p.nodeFill()));
+		// fields, lists, tables, trees and check boxes
+		String field = hex(p.isDarkPalette() ? p.canvas() : p.nodeFill());
+		for (String key : new String[] {"@componentBackground", "CheckBox.icon.background",
+				"CheckBox.icon[filled].background"}) {
+			colors.put(key, field);
+		}
+		for (String key : new String[] {"Component.borderColor", "CheckBox.icon.borderColor",
+				"CheckBox.icon[filled].borderColor"}) { // radio buttons use the check box's
+			colors.put(key, hex(p.controlOutline()));
+		}
+		colors.put("CheckBox.icon[filled].borderWidth", "1"); // macOS's dark theme draws no outline
+		for (String key : new String[] {"Component.focusedBorderColor", "CheckBox.icon.focusedBorderColor",
+				"CheckBox.icon.hoverBorderColor", "Component.linkColor",
+				// a ticked box: a blue mark, or a blue box where the theme fills it ("filled": macOS)
+				"CheckBox.icon.selectedBorderColor", "CheckBox.icon.checkmarkColor",
+				"CheckBox.icon[filled].selectedBorderColor", "CheckBox.icon[filled].selectedBackground"}) {
+			colors.put(key, hex(p.accent()));
+		}
+		colors.put("CheckBox.icon[filled].checkmarkColor", field);
+		for (String key : new String[] {"TextField", "FormattedTextField", "PasswordField", "ComboBox"}) {
+			colors.put(key + ".placeholderForeground", hex(p.mutedText()));
+		}
+		return colors;
+	}
+
+	/** An opaque colour as a FlatLaf property value, e.g. {@code #1e2129}. */
+	private static String hex(java.awt.Color c) {
+		return String.format("#%06x", c.getRGB() & 0xFFFFFF);
 	}
 
 	private static Preferences prefs() {
