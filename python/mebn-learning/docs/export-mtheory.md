@@ -77,7 +77,7 @@ templates and relations after their table and column, `Table.Column`, so the exp
 identifier (#2700):
 - each dot becomes two underscores (`Object.ObjectType` is written `Object__ObjectType`, and its states
   `Object__ObjectType_s0`, ...);
-- any other character that is not a letter, digit or underscore becomes one underscore;
+- any other character that is not an ASCII letter, digit or underscore becomes one underscore. A character is a Unicode code point, so an emoji gives one underscore and a combining accent gives its own (#2709);
 - a name that doesn't start with a letter gets the prefix `x`.
 
 A name that is already valid, such as a generated data set's `A0`, `T0` or `f0`, is kept unchanged.

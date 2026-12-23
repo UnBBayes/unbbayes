@@ -4,43 +4,33 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-import java.io.File;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameters;
 
-import unbbayes.io.mebn.UbfIO2;
-import unbbayes.prs.bn.ProbabilisticNetwork;
-import unbbayes.prs.bn.ProbabilisticNode;
-import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
-import unbbayes.prs.mebn.kb.KnowledgeBase;
-import unbbayes.prs.mebn.kb.extension.ontology.protege.PROWL2KnowledgeBaseBuilder;
-import unbbayes.prs.mebn.ssbn.MEBNQueryService;
-import unbbayes.prs.mebn.ssbn.SSBN;
-import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
-import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
-import unbbayes.util.Debug;
-
 /**
  * Tutorial test for the Protégé section of "A PR-OWL 2 ontology in the MEBN editor"
  * ({@code docs/tutorials/prowl2.md}, in Portuguese {@code docs/pt/prowl2.md}), issues #421 and #443.
  * <p>
- * It follows the section's GUI path: it opens the {@code VehicleIdentification.ubf} that the Protégé plug-in's zip
- * ships with "UnBBayes File with PR-OWL 2.0" ({@link UbfIO2}), uses the "Protégé reasoners (for PR-OWL 2)"
- * knowledge base ({@link PROWL2KnowledgeBaseBuilder}) and runs ObjectType(Obj1) as Execute Query does, through
- * {@link MEBNQueryService} with every step of Laskey's algorithm on. Then it checks the section's table: the
- * number of nodes of the SSBN and P(ObjectType__Obj1 = Tracked), two decimals of a percentage.
+ * The section's table gives, for the "Protégé reasoners (for PR-OWL 2)" knowledge base, the number of nodes of the
+ * SSBN of ObjectType(Obj1) and P(ObjectType__Obj1 = Tracked), two decimals of a percentage. The query itself,
+ * which loads the ontology and starts HermiT, is run once, by the API tutorial {@code docs/tutorials/prowl2-api.md}:
+ * {@code tools/plugin-check/run-api-tutorials.sh} compiles its {@code ProtegeQuery} program, runs it on the
+ * installed Protégé ZIP and fails unless it prints exactly the output block of that page (#443). This test checks
+ * that the section's row says what that output block says, so the number is computed once and never
+ * written by hand in two places (#2688: running the query here too took 80 s of the plug-ins job).
  * <p>
  * The main table of the pages, with the text-mode plug-in's knowledge base, is checked by {@code Prowl2PageTest}
- * in the text-mode module. <b>If this test fails, the page and UnBBayes disagree.</b> Fix the code, or update the
- * page if the new result is right.
+ * in the text-mode module. <b>If this test fails, the page and the API tutorial's output disagree.</b> Fix the
+ * page, or update both if the new result is right (run the API tutorial first).
  */
 @RunWith(Parameterized.class)
 public class Prowl2ProtegePageTest {
@@ -62,8 +52,8 @@ public class Prowl2ProtegePageTest {
 	/** The header of the probability column, the same in both languages. */
 	static final String PROBABILITY = "P(ObjectType__Obj1 = Tracked)";
 
-	/** The SSBN of ObjectType(Obj1), the same for every page. */
-	private static ProbabilisticNetwork ssbn;
+	/** The API tutorial whose output block holds the query's result, for both languages. */
+	static final String API_PAGE = "docs/tutorials/prowl2-api.md";
 
 	private final String pagePath;
 	private final TutorialPage page;
@@ -81,33 +71,33 @@ public class Prowl2ProtegePageTest {
 		this.nodesHeader = nodesHeader;
 	}
 
-	/** Runs the query once for all pages: loading the ontology and HermiT takes a few seconds. */
-	@BeforeClass
-	public static void query() throws Exception {
-		// HermiT throws AssertionErrors under -ea; ProtegeGuiQueryPathTest turns them off the same way
-		org.semanticweb.HermiT.hierarchy.InstanceManager.class.getClassLoader().setClassAssertionStatus(
-				org.semanticweb.HermiT.hierarchy.InstanceManager.class.getName(), false);
-		Debug.setDebug(false);
-		File ubf = TutorialPage.projectFile(UBF);
-		assertTrue("Missing " + ubf.getAbsolutePath(), ubf.isFile());
-		MultiEntityBayesianNetwork mtheory = (MultiEntityBayesianNetwork) UbfIO2.getInstance().load(ubf);
-		KnowledgeBase kb = new PROWL2KnowledgeBaseBuilder().buildKB(mtheory, null);
-		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
-		for (int step : new int[] { LaskeyAlgorithmParameters.DO_INITIALIZATION, LaskeyAlgorithmParameters.DO_BUILDER,
-				LaskeyAlgorithmParameters.DO_PRUNE, LaskeyAlgorithmParameters.DO_CPT_GENERATION }) {
-			parameters.setParameterValue(step, "true");
+	/** The lines of the output block that follows the {@code ProtegeQuery.java} program on the API page. */
+	static List<String> protegeQueryOutput() throws Exception {
+		List<String> lines = TutorialPage.read(API_PAGE).lines();
+		int program = -1;
+		for (int i = 0; i < lines.size() && program < 0; i++) {
+			if (lines.get(i).startsWith("```java title=\"ProtegeQuery.java\"")) {
+				program = i;
+			}
 		}
-		MEBNQueryService service = new MEBNQueryService();
-		service.setPolymorphismEnabled(true);
-		SSBN result = service.executeQuery(mtheory, kb, new LaskeySSBNGenerator(parameters),
-				Collections.singletonList(service.createQuery(mtheory, "ObjectType", "Obj1")));
-		assertNotNull("SSBN of ObjectType(Obj1)", result);
-		ssbn = result.getProbabilisticNetwork();
+		assertTrue(API_PAGE + ": the program ProtegeQuery.java", program >= 0);
+		int start = -1;
+		for (int i = program; i < lines.size() && start < 0; i++) {
+			if (lines.get(i).startsWith("```text title=\"Output\"")) {
+				start = i + 1;
+			}
+		}
+		assertTrue(API_PAGE + ": the output block after ProtegeQuery.java", start >= 0);
+		List<String> output = new ArrayList<String>();
+		for (int i = start; i < lines.size() && !lines.get(i).startsWith("```"); i++) {
+			output.add(lines.get(i));
+		}
+		return output;
 	}
 
 	/** The row of the Protégé knowledge base: the SSBN's size and P(Tracked). */
 	@Test
-	public void protegeRow() {
+	public void protegeRow() throws Exception {
 		TutorialPage.Table table = page.tableWithColumn(nodesHeader);
 		int knowledgeBaseColumn = table.column(knowledgeBaseHeader), nodesColumn = table.column(nodesHeader),
 				probabilityColumn = table.column(PROBABILITY);
@@ -118,19 +108,22 @@ public class Prowl2ProtegePageTest {
 			}
 		}
 		assertNotNull(table.where() + ": a row for " + KNOWLEDGE_BASE, row);
-		assertEquals(table.where() + ": nodes of the SSBN", Math.round(table.number(row, nodesColumn)),
-				ssbn.getNodeCount());
-		ProbabilisticNode query = (ProbabilisticNode) ssbn.getNode("ObjectType__Obj1");
-		assertNotNull(pagePath + ": ObjectType__Obj1 in the SSBN", query);
-		int tracked = -1;
-		for (int s = 0; s < query.getStatesSize(); s++) {
-			if ("Tracked".equals(query.getStateAt(s))) {
-				tracked = s;
+		// what the program prints: "An SSBN of 7 nodes:" and "  ObjectType__Obj1  Tracked  96.84 %"
+		long nodes = -1, tracked = -1;
+		for (String line : protegeQueryOutput()) {
+			Matcher size = Pattern.compile("^An SSBN of (\\d+) nodes:").matcher(line);
+			if (size.find()) {
+				nodes = Long.parseLong(size.group(1));
+			}
+			Matcher query = Pattern.compile("^\\s*ObjectType__Obj1\\s+Tracked\\s+(\\d+)\\.(\\d\\d) %").matcher(line);
+			if (query.find()) {
+				tracked = Long.parseLong(query.group(1) + query.group(2));
 			}
 		}
-		assertTrue("ObjectType__Obj1 has a state Tracked", tracked >= 0);
-		double computed = query.getMarginalAt(tracked);
-		assertEquals(table.where() + ": P(Tracked) (computed: " + computed + ")",
-				Math.round(table.number(row, probabilityColumn) * 100), Math.round(computed * 10000));
+		assertTrue(API_PAGE + ": the output says how many nodes the SSBN has", nodes >= 0);
+		assertTrue(API_PAGE + ": the output says ObjectType__Obj1 is Tracked, as a percentage", tracked >= 0);
+		assertEquals(table.where() + ": nodes of the SSBN", Math.round(table.number(row, nodesColumn)), nodes);
+		assertEquals(table.where() + ": P(Tracked) (the API page says " + tracked / 100.0 + " %)",
+				Math.round(table.number(row, probabilityColumn) * 100), tracked);
 	}
 }

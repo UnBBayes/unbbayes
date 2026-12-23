@@ -1,0 +1,294 @@
+# Run record: the learn-back demonstration (L-back), first run
+
+**DRAFT, revised after the research lead's review on #2737 (issuecomment-7992975633). No learner has run on any L-back
+data, and none runs before this record merges.** Issue
+[#2567](https://github.com/UnBBayes/unbbayes/issues/2567) (S3), which supersedes #1913. Evaluation plan,
+[section 2.6](../evaluation-plan.md#26-hand-built-mtheories-learned-back-a-demonstration-since-version-12).
+
+Plan 2.6 asks that the populations, at least two sizes and the seeds be fixed in a *run record*, a commit made before any
+learner runs on the data. This page is that record. The part that code computes (populations, seeds, template orders) is
+`mebn_learning.lback` ([source](../../src/mebn_learning/lback.py), tests in `tests/test_lback.py`).
+
+**Label.** Every number obtained from these data is **learn-back (demonstration)**: development data, not confirmation.
+It enters no confirmatory test and is never pooled with a generated set, C-indep, C-rich, C-pub or a real database (plan
+2.6, rule 1).
+
+## 1. The models
+
+| model | MTheory (`examples/mebn/`) | in this run |
+|---|---|---|
+| Vehicle Identification | `VehicleIdentification/VehicleIdentification.owl` (`.ubf`) | yes |
+| Fraud in Public Procurement v04 | `CGU/FraudInPublicProcurement-v04.owl` (`.ubf`) | yes |
+| StarTrek | `StarTrek/StarTrek.owl` (`.ubf`) | named; **data pending the exact sampler, issue [#2741](https://github.com/UnBBayes/unbbayes/issues/2741)** (section 8) |
+
+Lahore Bombing and PROGNOS are not in this run (the research lead's ruling of 2026-12-23). Vehicle Identification and
+Fraud run first. StarTrek runs only once an exact sampler exists: #1911's sampler can't sample it (section 8). Its
+population rule, sizes and seeds are fixed by an amendment to this record, committed before any learner runs on
+StarTrek data.
+
+## 2. Code
+
+- **Learner:** A0 of the first run freeze of the generated-data part (H1, H2, H6), commit
+  `c34e46425635ed5321d8b09e946bdc58cc632d2a` (freeze record, entry 28, R21), unchanged. Plan 2.6 requires that commit
+  for the first two models only. This record uses it for every model of the run: a choice, so that one learner runs on
+  all three, not a rule of the plan.
+  - The frozen learner always considers the aggregators `VALUE`, `ANY` and `MODE`, as the primary runs did. `MODE` is
+    not exported exactly (#1756), so a learned family that uses it is answered approximately in the comparison
+    report's part (c). Nothing in the frozen settings is changed for this. **The decision quality of targets whose
+    learned family uses `MODE` is reported apart from the exact ones, and the two are never averaged together.**
+- **Everything else** (the sampler of #1911, `import`, `export`, `compare`, `e2e` and this module) runs at the merge
+  commit of this record, unchanged. The sampler grounds the MTheory with UnBBayes and samples the ground network forward;
+  its posteriors agree with the engine's within 1e-6 on small cases ([sampling.md](../sampling.md)), as plan 2.6 asks.
+
+## 3. Learner settings
+
+- **Primary:** A0 with the settings of the primary runs: paths of at most two steps, at most two parents.
+- **Secondary:** the settings of G-large.
+- **Template order** (plan 2.6): an order of the reference inside the language in which every stated arc goes from an
+  earlier variable to a later one, taking at each step the first variable by name among those whose parents are placed.
+  `lback.template_order` computes it. Names are the MTheory's; the run maps them to the learner's `Table.Column`
+  names through `mapping.json`.
+
+| model | template order |
+|---|---|
+| Vehicle Identification | MTI, TerrainType, GISReport, ObjectType, Speed, Weather, ImageTypeReport |
+| Fraud v04 | hasAdministrativeHistory, hasAnnualIncome, hasCriminalHistory, hasCleanHistory, hasEducationLevel, hasMemberRelatedToParticipant, hasRelatedParticipants, hasToChangeCommittee, hasValue, isFrontFor, existsFrontInEnterprise, isCompetitionCompromised, doFurtherInvestigation, isSuspendedForBiddingInPublicProcurements, isOwnEnterpriseSuspendedForBiddingInPublicProcurements |
+
+## 4. Populations and sizes
+
+A population gives the number of entities of each type and how each relation given as data is drawn. A scale is a
+multiple of the entity counts of the committed sample population of #1911 (`modules/unbbayes.learning.mebn/samples/`).
+Every rule below, the sizes and the number of worlds are **a choice of this record**: plan 2.6 asks for a population
+rule, at least two sizes and seeds, and leaves their values to the record.
+
+**Vehicle Identification**, at scales **10 and 20** (a choice of this record): per scale 2 regions, 3 objects, 3
+reports; 2 time steps at every scale (a choice of this record).
+- `Location(object)` (V2): a region drawn uniformly (a choice of this record).
+- `ReportedObject(report)` (V2): an object drawn uniformly, with replacement (a choice of this record).
+- `ReportedRegion(report)` (V2): the region of the reported object (a choice of this record). The model reads both relations in one MFrag, and a
+  report about an object in another region describes no situation the model was built for.
+
+**Fraud v04**, at scales **3 and 5** (a choice of this record): per scale 2 agencies, 3 enterprises, 4 people, 2
+procurements. Each relation's rule below is a choice of this record.
+- `worksFor(person)`, `hasProcurementOwner(procurement)` (V2): an agency drawn uniformly. No context reads them, so the
+  sampler grounds neither.
+- `isParticipantIn(enterprise, procurement)` (V3): 3 enterprises per procurement, drawn without replacement.
+- `hasWinnerOfProcurement(procurement)` (V2): one of its participants, drawn uniformly.
+- `isMemberOfCommittee(person, procurement)` (V3): 2 people per procurement, drawn without replacement.
+- `isResponsibleFor(person, enterprise)` (V3): one person per enterprise, drawn uniformly.
+- `livesAtSameAddress(person, person)` (V3, symmetric): the people are shuffled into consecutive pairs, and each pair
+  shares an address with probability 0.5; every other pair, and a person with themself, false.
+- `isProcurementFinished(procurement)`, a gate that two contexts read: true with probability 0.5.
+- Every pair of a V3 relation is given, false pairs included (a pair not given is unknown, not false).
+
+The fixed numbers of participants and committee members keep every table of the ground network the same size at every
+scale.
+
+**Why Fraud stops at 5.** Its ground network grows with the square of the scale, through the pairs of people. Measured
+on one world, with a seed that is not one of this record's:
+
+| Fraud v04 scale | ground nodes | drawn | sampling time | peak memory |
+|---|---|---|---|---|
+| 1 | 116 | 70 | 1.6 s | 0.4 GB |
+| 2 | 372 | 196 | 1.8 s | 0.4 GB |
+| 3 | 768 | 378 | 2.0 s | 0.6 GB |
+| 5 | 1,980 | 910 | 3.3 s | 1.0 GB |
+| 7 | 3,752 | 1,666 | 44 s | 1.3 GB |
+| 10 | — | — | out of a 3 GB heap after 10 min | — |
+
+Vehicle Identification, measured the same way:
+
+| Vehicle Identification scale | ground nodes | drawn | sampling time | peak memory |
+|---|---|---|---|---|
+| 1 | 34 | 25 | 1.6 s | 0.4 GB |
+| 10 | 340 | 250 | 2.2 s | 0.8 GB |
+| 20 | 680 | 500 | 3.4 s | 1.0 GB |
+
+**Worlds.** Each model and scale has **5 training worlds** (a choice of this record), and each training world a test
+world, drawn by the same rule with a seed of its own. The population of a world is drawn by its rule with the world's
+seed, so populations differ between worlds.
+
+**Smoke run, not counted.** Each model also runs once at scale 1 (one training world and its test world), to check the
+pipeline end to end before the counted runs. Its numbers are reported as "smoke, not counted" and enter no table of
+results: at scale 1, Vehicle Identification has 3 objects and Fraud 2 procurements, fewer than the budget's minimum of 5
+entities.
+
+## 5. Seeds
+
+- **Base:** the development string `L-back development 2026-12-23`. It is not a commit (not 40 hexadecimal digits), and
+  no data set of the freeze record is named `L-back/...`; `tests/test_lback.py` checks both against the committed freeze
+  record.
+- **Derivation:** plan section 1, rule 2, with the base in place of a run-freeze commit. The base seed of a data set *S*
+  is the first eight hexadecimal digits, read as an integer, of the SHA-256 of `<base>:<S>` (UTF-8). *S* is
+  `L-back/<model>/x<scale>/<train|test>`. World *i*, counted from 0, uses base + *i*. The same integer seeds the
+  population rule (Python's `random.Random`) and the sampler (Java), which are separate generators. The base string and
+  the naming of *S* are a choice of this record.
+
+| *S* | base seed | |
+|---|---|---|
+| `L-back/vehicle-identification/x1-smoke/train` | 1874607265 | smoke, not counted |
+| `L-back/vehicle-identification/x1-smoke/test` | 2334997747 | smoke, not counted |
+| `L-back/vehicle-identification/x10/train` | 656986289 | |
+| `L-back/vehicle-identification/x10/test` | 3860632897 | |
+| `L-back/vehicle-identification/x20/train` | 3361811607 | |
+| `L-back/vehicle-identification/x20/test` | 1448898410 | |
+| `L-back/fraud-v04/x1-smoke/train` | 2050075168 | smoke, not counted |
+| `L-back/fraud-v04/x1-smoke/test` | 1032806324 | smoke, not counted |
+| `L-back/fraud-v04/x3/train` | 442905937 | |
+| `L-back/fraud-v04/x3/test` | 3871391249 | |
+| `L-back/fraud-v04/x5/train` | 3512229265 | |
+| `L-back/fraud-v04/x5/test` | 1331724849 | |
+
+44 worlds in all: per model, 2 smoke worlds and 2 scales × 5 items × 2 roles.
+
+`python -m mebn_learning.lback populations --out DIR` writes every population with its SHA-256 in `populations.json`.
+
+## 6. Measures
+
+- **Coverage** (plan 2.6), counted on each MTheory before any learning, in both readings, direct and with link tables:
+  [coverage.md](../coverage.md), committed output in `docs/coverage/`. For the two models of this run:
+
+  | MTheory | variables stated, direct / with link tables | arcs counted | arcs stated, direct / with link tables | gates | stated arcs beyond two parents |
+  |---|---|---|---|---|---|
+  | Vehicle Identification | 8 / 10 of 10 | 8 | 4 / 6 | 0 | 0 |
+  | Fraud v04 | 18 / 23 of 24 | 17, and 1 left out | 5 / 11 | 0 | 2 |
+
+- **Repair effort** (plan section 4): the template-level structural Hamming distance between the learned theory and the
+  reference inside the language, and *effort saved*. The arcs of the model that are not stated are counted beside it.
+- **Decision quality** (plan section 4): precision at the budget, lift recovered and log-loss, for the learned theory,
+  the reference (the hand-built MTheory, with probabilities from the UnBBayes engine), `ONE`, and gradient boosting on
+  the one-row table with count and mode features. The budget is 10% of the target's entities in the test world, rounded
+  up, and at least 5. A query whose reference difference is below 0.05, or that the engine can't compute, is listed and
+  gives no lift.
+  - **The number of target entities is printed next to every decision-quality number.** When the budget is half the
+    target's entities or more, the query gives no lift and is listed: picking half or more of the entities says little
+    about the ranking (the research lead's rule for this record).
+  - **Mechanical queries:** every attribute of the reference inside the language that has a parent or a child there.
+    Its state is the rarest that occurs in the largest training world of the model (that of the first seed listed
+    among several of that size; ties between states: the first in the schema), the same for every size and seed. It is
+    computed after sampling and before learning. The target's column is hidden in the test world and every other column
+    is known.
+    - Vehicle Identification: TerrainType, GISReport, ObjectType, Speed, Weather, ImageTypeReport (MTI has no stated
+      arc).
+    - Fraud v04: the 15 variables of the template order above except hasToChangeCommittee, whose only arc names a
+      parent the local distribution never uses, so coverage leaves it out (14 targets).
+
+    `lback.mechanical_targets` computes both lists.
+  - **Listed queries:** see section 7.
+
+## 7. Listed decision queries
+
+Each one cites a source that was opened and read, with the section read. The research lead approved them on #2737:
+the three Fraud queries with these citations and the note on the paper's earlier model, the Vehicle Identification one
+as "ours", kept apart, and the two StarTrek ones for the amendment that fixes StarTrek's data.
+
+**What is known when deciding** (the research lead's rule for this record, #2737 issuecomment-7993236172): the report
+and sensor variables that the model is built to observe are known, even where they descend from the target. No other
+descendant of the target (a hidden state, an outcome or a decision) is known. Descendants are those of the whole
+MTheory, arcs stated or not (`lback.context_check`). This applies to the listed queries; the mechanical queries keep the
+plan's rule (section 6): every other column known. The models ship without documentation in the repository (no README, and the `.owl`
+comments are PR-OWL's own boilerplate), so the sources are papers. Page numbers were not checked; sections were.
+
+| model | target and state | known when deciding | source (opened) |
+|---|---|---|---|
+| Fraud v04 | `doFurtherInvestigation(procurement) = true` | the procurement's `hasValue` and `isProcurementFinished`; the people's `hasCriminalHistory`, `hasAdministrativeHistory`, `hasAnnualIncome`, `hasEducationLevel`; the enterprises' `isSuspendedForBiddingInPublicProcurements` | Carvalho, Laskey, Costa, Ladeira, Santos, Matsumoto, "Probabilistic Ontology and Knowledge Fusion for Procurement Fraud Detection in Brazil", URSW 2009, CEUR-WS Vol-527, paper 1 ([pdf](https://ceur-ws.org/Vol-527/paper1.pdf)). Section 1: the auditors decide whether further action, such as an investigation, is required. Section 3: procurements whose probability of fraud is above a threshold go to the responsible department |
+| Fraud v04 | `isCompetitionCompromised(procurement) = true` | as above | the same paper, Section 3: a fake competition, when different bidders are in fact owned by the same person |
+| Fraud v04 | `existsFrontInEnterprise(enterprise) = true` | as above | the same paper, Section 3 and its Fig. 8 (OwnerFront MFrag): detecting owners who act as a front for the real owner from their socio-economic attributes (education, income) |
+| StarTrek (data pending) | `HarmPotential(starship, t) = true`; `OperatorSpecies(starship) = Klingon` | for `HarmPotential`: the sensor reports `SRClass`, `SRDistance` and the zones' `ZoneMD` (its only descendant is `DangerToSelf`). For `OperatorSpecies`: the sensor reports `SRClass` and `SRDistance` (sensors, known though they descend from it), and the zones' `ZoneNature`, `ZoneEShips` and `ZoneFShips`. Its other descendants (`CloakMode`, `StarshipClass`, `HarmPotential`, `DangerToSelf`, `ZoneMD`) are not known | Laskey and Costa, "Of Starships and Klingons: Bayesian Logic for the 23rd Century", UAI 2005 ([arXiv 1207.1354](https://arxiv.org/abs/1207.1354)). Section 2, "On Planets and Starships": the task is to detect Klingon starships and assess the level of danger they pose to one's own starship |
+| Vehicle Identification | `ObjectType(object) = Tracked` | the reports about the object (`GISReport`, `ImageTypeReport`, `MTI`: reports, known though `ImageTypeReport` and `MTI` descend from `ObjectType`), and its region's `TerrainType` and `Weather`. `Speed`, a hidden state that descends from `ObjectType`, is not known | **ours, not from the documentation**, kept apart: no source describing this model was found. A different "Vehicle Identification" MTheory, in the MEBN-RM paper ([arXiv 1806.02455](https://arxiv.org/abs/1806.02455)), has other variables (VehicleClass, Follow) and is not this one |
+
+The 2009 paper describes an earlier version of the procurement model, with other MFrags and variable names. The
+queries take what the paper says the model is for and name v04's variables for it.
+
+## 8. StarTrek and the sampler
+
+**The blocker.** `ItExists(Starship)` is read by contexts, so a population must give it (an unknown context fails the
+grounding), but it has parents, and #1911's sampler refuses a given node with drawn parents: sampling it given would
+sample do(ItExists), not the world. Found on a two-starship test population; no learner ran.
+
+**The ruling** (research lead, 2026-12-23): option (c) with (a) filed. StarTrek is named in this record, and its data
+wait for an exact sampler: (a), a two-pass sampler that grounds and draws ItExists's ancestors and ItExists, then grounds
+the rest with them as findings. Its issue is filed by the PM and placed by the Uber TL's split test: issue [#2741](https://github.com/UnBBayes/unbbayes/issues/2741).
+Giving ItExists as true for every starship (option (b)) is out, since the plan asks for data with the meaning the engine
+gives the theory.
+
+**The exactness check for (a).** The two-pass sampler samples the joint exactly when (1) no context node reads a
+descendant of ItExists, and (2) the MFrags of ItExists and of its ancestors read only relations given as data in their
+contexts. `lback.context_check` computes both from `StarTrek.owl`, over every arc whether the language states it or
+not; `tests/test_lback.py` pins the result.
+
+- Descendants of ItExists: SRClass, SRDistance. Ancestors: ZoneEShips, ZoneFShips, ZoneNature.
+- The 12 top-level context nodes, and the resident nodes each reads:
+
+  | context | MFrag | variable | reads |
+  |---|---|---|---|
+  | CX1 | DangerToOthers_MFrag | IsOwnStarship | IsOwnStarship |
+  | CX4 | DangerToOthers_MFrag | not | none (st ≠ s, ordinary variables) |
+  | CX7 | DangerToSelf_MFrag | IsOwnStarship | IsOwnStarship |
+  | CX8 | DangerToSelf_MFrag | not | none (st ≠ s, ordinary variables) |
+  | CX13 | SensorReport_MFrag | not | IsOwnStarship |
+  | CX14 | SensorReport_MFrag | equalto | Subject |
+  | CX9 | Starship_MFrag | ItExists | ItExists |
+  | CX10 | Starship_MFrag | not | IsOwnStarship |
+  | CX11 | Starship_MFrag | equalto | StarshipZone |
+  | CX3 | StarshipData_MFrag | ItExists | ItExists |
+  | CX2 | StarshipExistence_MFrag | equalto | StarshipZone |
+  | CX6 | Zone_MFrag | equalto | StarshipZone |
+
+- (1) holds: no context reads SRClass or SRDistance.
+- (2) holds: ItExists lives in StarshipExistence_MFrag (context CX2) and its ancestors in Zone_MFrag (CX6), and both
+  read only `StarshipZone`, a relation given as data.
+
+So (a) is exact for StarTrek. Its issue still needs the 1e-6 agreement test against the engine on a small StarTrek case
+(plan 2.6) before StarTrek's data are drawn.
+
+## 9. CI cost
+
+`tests/test_lback.py`: 16 tests, 0.16 s on a laptop, no Java, in the mebn-learning job's Python suite; the slowest is
+0.05 s (coverage of Fraud v04). Nothing else in CI changes: no new job, and the record's data are not sampled in CI.
+
+## 10. Amendment 1 (2026-12-23): how the run is made
+
+Committed before any counted run, with the code that runs it (#2747). The research lead's rulings of 2026-12-23 on
+#2567; sections 1 to 9 are unchanged. How the harness works: [runs.md](runs.md).
+
+1. **Code.** The run is made at the merge commit of this amendment: the sampler, `import`, `export` and `compare`
+   unchanged from section 2, and new code only. `lback_run` runs the worlds, `lback_dq` the decision queries, and
+   `QueryWorld` (module `unbbayes.learning.mebn`) the engine's queries. The learner is the frozen commit of section 2,
+   run from a checkout whose HEAD and cleanliness are checked, in a child process.
+2. **G-large** (the secondary setting, section 3): the frozen `learn_theory`, unchanged, with paths of at most three
+   steps and at most three parents: *G-large's limits, searched in full; the frozen learner has no greedy search.* Its
+   result is at least as good by the score; nothing is claimed about accuracy. If a family's candidate set is too large
+   to search in full, the run stops and the research lead is told; there is no fallback.
+3. **Templates outside the order** (section 3). `import` also makes templates of variables outside the reference inside
+   the language (in Fraud v04: `isProcurementFinished`, a given relation imported as an attribute column, and
+   `Person_Person.isRelated`, none of whose arcs the language states). They go first in the order, by name, so none can
+   have a parent. They are listed in each world's `run.json` and in the report. An arc the learner draws from one of
+   them counts as an extra arc in the repair distance, and the report also lists those arcs on a line of their own.
+4. **The engine answers on the sampled world only** (section 6). The entity instances and findings that a model file
+   carries are removed before each query, as the sampler removes them before it grounds a population (FraudInPublic-
+   Procurement-v04 stores a `procurement1`, a leftover that is not part of the model). The model's knowledge base file is
+   not read. The reference and the learned model go through the same path, `QueryWorld`; a test checks that
+   `procurement1` is gone and that every finding of the call reaches the engine.
+5. **`ONE` for decision queries** (section 6), a choice of this record: as in H5, one random related instance per slot
+   and the best set of at most two slots, scored by BDeu plus the uniform prior. Its candidate slots are the paths of at
+   most two steps to the *known* attributes: every other attribute for a mechanical query; the listed attributes and the
+   given ones for a listed query. The training and the test world are imported together only so that they share their
+   states. Tables are fitted on training rows only (an assert checks that no test row enters a fit), and the target
+   column of the test world is hidden for every instance, the same way for every model. Each world records each query's
+   candidate slots and the set chosen.
+6. **States the training world never drew** (section 6). The learned model has no such state and gives the query's state
+   probability 0 when it is one of them. The log-loss is not clipped, so it is infinite where it is infinite. Beside each
+   log-loss the report gives the number of infinite rows, the mean over the finite rows (labelled finite), and per
+   model and query the number of known values the learned model could not be given (a state its training world never
+   drew). The reference gets every finding, and the report says that the learned model got fewer. Precision at the
+   budget is unaffected.
+7. **Gradient boosting** (section 6). Scikit-learn as an optional extra, **library and version: to be fixed by a later
+   amendment**, before the baseline runs; the research lead's choice, waiting for Rommel's approval (#2567,
+   issuecomment-7993955554). Tuned as plan 3.2 says: the library defaults plus B1's grid (learning rate 0.03, 0.1 or 0.3;
+   at most 2, 4 or 8 leaves; at most 200 trees), chosen by log-loss on a validation fold of one fifth of the training
+   rows, drawn by seed. If Rommel declines, a booster written in this package with the same grid, labelled "a booster we
+   wrote". The counted runs do not wait for it: the worlds are stored, the boosting column is computed later on the same
+   stored worlds, and the report says so.
+8. **CI cost** of the code of this amendment: `tests/test_lback_run.py`, 19 tests, under a second, no Java;
+   `QueryWorldTest`, 3 tests, about 2 s, in the module's Java tests. No new job; no record data are sampled in CI.

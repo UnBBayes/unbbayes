@@ -3,6 +3,7 @@
 Run: python3 tools/ci/test_ci_baseline.py
 """
 import contextlib
+import csv
 import importlib.util
 import io
 import json
@@ -132,6 +133,19 @@ class SummaryTest(unittest.TestCase):
                 lines = f.read().splitlines()
         self.assertEqual("class,module,shard,runs,p50,p90,max", lines[0])
         self.assertEqual("unbbayes.prm.PrmCompilerTest,unbbayes.prs.prm.ru,rest,3,200.000,280.000,300.000", lines[1])
+
+    def test_csv_quotes_a_shard_name_that_holds_a_comma(self):
+        """"newer-java (25, 27)" unquoted made 8 fields under a 7-column header."""
+        agg = {"classes": {("newer-java (25, 27)", "unbbayes", "a.BTest"): [1.0, 2.0, 3.0]}}
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "c.csv")
+            cb.write_csv(agg, p)
+            with open(p, encoding="utf-8", newline="") as f:
+                rows = list(csv.reader(f))
+            with open(p, encoding="utf-8") as f:
+                self.assertIn('a.BTest,unbbayes,"newer-java (25, 27)",3,2.000,', f.read())
+        self.assertEqual([7, 7], [len(r) for r in rows])
+        self.assertEqual("newer-java (25, 27)", rows[1][2])
 
 
 def api_run(id_, event="push", branch="main", conclusion="success"):

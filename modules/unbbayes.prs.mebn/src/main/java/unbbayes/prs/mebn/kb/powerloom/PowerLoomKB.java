@@ -521,8 +521,9 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * <p>
 	 * States definition 
 	 * <p>
-	 * (DEFCONCEPT SRDISTANCE_STATE (?Z) :<=>
-	 * (MEMBER-OF ?Z (SETOF PHASER1RANGE PULSECANONRANGE))) 
+	 * (DEFCONCEPT SRDISTANCE_STATE)
+	 * (ASSERT (SRDISTANCE_STATE PHASER1RANGE))
+	 * (ASSERT (SRDISTANCE_STATE PULSECANONRANGE))
 	 * 
 	 * ;;Arguments definition 
 	 * 
@@ -557,21 +558,28 @@ public class PowerLoomKB implements KnowledgeBase {
 
 		case IResidentNode.CATEGORY_RV_STATES:
 
-			String setofList = "";
-			for (StateLink state : links) {
-				setofList += PowerLoomNames.symbol(state.getState().getName()) + " ";
-			}
-
-			// definition of the function image
+			// definition of the function image: a concept, then one assertion per state (#2517). The former
+			// (?z) :<=> (member-of ?z (setof ...)) definition made PowerLoom fail with a NullPointerException in
+			// Proposition.eradicateHoldsProposition while it applied that rule to a value read from a situation
+			// file (StarTrek_Laxmi with KB_Laxmi.plm), so no query answered.
 			String residentStateListName = PowerLoomNames.symbol(resident.getName()
 					+ POSSIBLE_STATE_SUFIX);
 			Stella_Object result = null;
 			try {
-				final String command = "(defconcept " + residentStateListName
-						+ "(?z) :<=> (member-of ?z ( setof " + setofList + ")))";
+				final String command = "(defconcept " + residentStateListName + ")";
 				result = query(command, () -> PLI.sEvaluate(command, moduleGenerativeName, environment));
 			} catch (KnowledgeBaseQueryException e) {
 				result = null; // logged below, as before
+			}
+			for (StateLink state : links) {
+				// one state PowerLoom refuses (UNKNOWN names a STELLA class) must not drop the others
+				final String member = "(assert (" + residentStateListName + " "
+						+ PowerLoomNames.symbol(state.getState().getName()) + "))";
+				try {
+					query(member, () -> PLI.sEvaluate(member, moduleGenerativeName, environment));
+				} catch (KnowledgeBaseQueryException e) {
+					Debug.println(this.getClass(), "PowerLoom refused the state " + member, e);
+				}
 			}
 
 			if(result == null){
@@ -1693,6 +1701,10 @@ public class PowerLoomKB implements KnowledgeBase {
 					Entity possibleValueEntity = null;
 					if (possibleValueStateLink != null) {
 						possibleValueEntity = possibleValueStateLink.getState();
+					} else if (resident.getTypeOfStates() != IResidentNode.OBJECT_ENTITY) {
+						// the state concept is open (#2517): the situation may give a value that is not a state
+						System.err.println(skippedFindingMessage(resident, argumentInstances, possibleValue));
+						continue;
 					} else {
 						// KB contains a possible value which is not present in memory yet. Create in-memory representation
 						possibleValueEntity = createPossibleValueEntityInstanceOfNode(resident, possibleValue);
@@ -1713,6 +1725,22 @@ public class PowerLoomKB implements KnowledgeBase {
 			resident.addRandomVariableFinding(finding);
 		}
 		return resident.getRandomVariableFindingList();
+	}
+
+	/**
+	 * The line reported when a situation file gives a categorical node a value that is not one of its states (#2517);
+	 * the finding is skipped.
+	 */
+	static String skippedFindingMessage(ResidentNode resident, List<ObjectEntityInstance> arguments, String value) {
+		StringBuilder names = new StringBuilder();
+		for (ObjectEntityInstance argument : arguments) {
+			if (names.length() > 0) {
+				names.append(", ");
+			}
+			names.append(argument == null ? "?" : argument.getInstanceName());
+		}
+		return "Finding skipped: " + resident.getName() + "(" + names + ") = " + value
+				+ " is not one of the node's states " + resident.getPossibleValueList();
 	}
 
 	/**

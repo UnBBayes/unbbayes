@@ -59,14 +59,18 @@ Limits:
 
 `tools/ci/class-timeouts.properties` holds `class.<FQCN>=<seconds>`, generated from Org · tools'
 baseline of the last main runs by `tools/ci/class_timeouts.py`
-(`seconds = max(floor, ceil(k * p90))`). A class missing from it gets the floor and a one-time
+(`seconds = max(floor, ceil(k * p90))`, with k = 3 and a 300 s floor in the file). A class missing
+from it (a new class, or one with fewer than 3 runs) gets the agent's own, more generous floor
+(900 s) and a one-time
 `[class-timeout] warning: no budget for ...` line. A module may also ship
 `src/test/resources/test-timeouts.properties` with the same keys; its entries win.
 
 To refresh the budgets after a new baseline:
 
 ```bash
-python3 tools/ci/class_timeouts.py ci10x-class-times.csv --source "last 20 main runs, <date>"
+python3 tools/ci/ci_baseline.py collect --runs 20 --cache /tmp/bl
+python3 tools/ci/ci_baseline.py report --runs 20 --cache /tmp/bl --csv /tmp/class-times.csv
+python3 tools/ci/class_timeouts.py /tmp/class-times.csv --floor 300 --source "last 20 main runs, <date>"
 ```
 
 ## Settings
