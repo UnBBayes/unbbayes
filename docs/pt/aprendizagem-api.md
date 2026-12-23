@@ -900,6 +900,33 @@ P(Cance = Present | Fumante = Smoker) = 0.099
 A ordem mantém todo arco apontando da causa para o efeito. O K2 não acha nenhum arco saindo de `Asia`: nesta
 amostra, uma visita à Ásia muda pouco demais a chance de tuberculose para pagar pela tabela extra.
 
+## Em quais classes você pode se apoiar: a API pública
+
+Desde o Learning 1.17.0 ([#1720](https://github.com/UnBBayes/unbbayes/issues/1720)), as classes em que outros módulos
+se apoiam levam a marca `@PublicApi` (`unbbayes.learning.PublicApi`). Dentro de uma versão maior do Learning, seus
+membros públicos e protegidos ficam como estão, e o código escrito sobre elas continua compilando. Um membro novo pode
+aparecer, mas nenhum é removido ou mudado antes do Learning 2.0.0. As classes marcadas são:
+
+- os escores de `unbbayes.learning.score`: `DecomposableScore`, `LocalScore`, `BDeuScore`, `BayesianDirichletScore`,
+  `CachedDecomposableScore` e `DiscreteData`;
+- `unbbayes.learning.StructureConstraints`, os arcos obrigatórios e proibidos e a ordem;
+- `unbbayes.learning.io.LearningDataSetIO`, que lê os arquivos de dados.
+
+O resto do módulo é interno e pode mudar em qualquer versão. A marca fica disponível em tempo de execução, então um
+programa ou uma verificação do build pode consultá-la:
+
+```java
+import unbbayes.learning.PublicApi;
+import unbbayes.learning.score.BDeuScore;
+import unbbayes.learning.search.HillClimbingSearch;
+
+System.out.println(BDeuScore.class.isAnnotationPresent(PublicApi.class));          // true: safe to build on
+System.out.println(HillClimbingSearch.class.isAnnotationPresent(PublicApi.class)); // false: internal, may change
+```
+
+Os testes do próprio módulo mantêm a promessa: o `PublicApiTest` compara as assinaturas de cada classe marcada com
+`src/test/resources/unbbayes/learning/public-api.txt` e falha em qualquer diferença.
+
 ## Próximos passos
 
 - [Using UnBBayes as API](../wiki/using-unbbayes-as-api.md) (em inglês): abrir, editar e salvar redes a partir de Java.
