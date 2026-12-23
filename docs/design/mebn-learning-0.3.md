@@ -14,7 +14,7 @@ editor. Checking the learner against a known MTheory stays, as a second way to s
 **In short**
 
 - **One window, two ways to start:** *Learn from your own data* (the main one) and *Check the learner*.
-- **Own data has six steps:** Data, Columns, Learn, Quality, Review, Query. There is no original on this path, so nothing is
+- **Own data has six steps:** Data, Columns, Learn, Quality, Review, Ask. There is no original on this path, so nothing is
   compared with one.
 - **Quality comes before the model.** The first result a user sees is whether the model predicts rows it has not seen
   better than each column's own frequencies. The page says so just as plainly when it doesn't.
@@ -27,7 +27,7 @@ editor. Checking the learner against a known MTheory stays, as a second way to s
 
 | | A. Steps (0.3.0) | B. One window (later, perhaps) |
 |---|---|---|
-| **What it is** | A start page with two choices, then one job per page, with the steps on the left | Tables on the left, the model in the middle, and quality, arc and query as tabs on the right |
+| **What it is** | A start page with two choices, then one job per page, with the steps on the left | Tables on the left, the model in the middle, and quality, arc and questions as tabs on the right |
 | **For** | A first-time user always knows what comes next. The questions about keys and order can't be missed. Each page has room to explain its numbers | Everything is in view. Fast for someone who learns the same tables again and again |
 | **Against** | More clicks to go back and change a column | Problems with keys, the column order and the quality result are easy to miss, and those decide whether the model means anything |
 | **Fits** | 0.3.0, on Core 4.x | Later, on the MEBN 2.0 canvas, once people use this often |
@@ -53,11 +53,17 @@ Everything below describes layout A.
 - **Recent** lists the run folders, newest first, for both ways. **Open** goes to Quality or Compare; for a run that failed
   or was cancelled, it goes to Learn. With no runs yet, the table is not shown.
 
-When `mebn-learning` isn't installed, the page says so and gives the one command. Both cards stay visible, with their
-buttons disabled:
+When `mebn-learning` isn't installed, the page says so, and **Install** does it without a terminal. Both cards stay visible, with their
+buttons disabled and the words *After you install it* beside them:
 
 ![Start, when the learning program is not installed](../assets/design/mebn-learning-0.3/light/02-start-missing.png#only-light)
 ![Start, when the learning program is not installed](../assets/design/mebn-learning-0.3/dark/02-start-missing.png#only-dark)
+
+- **Install** runs the same command as the line below it, `uv tool install mebn-learning==0.3.0`, and shows its progress in the card. It
+  installs only that version, from PyPI (the public Python package index), and only after the click. Then the card goes away and the buttons work.
+- **Without `uv`** (the installer for Python programs), UnBBayes doesn't install that too: the button is disabled, and the card says *Installing needs uv, a free
+  installer for Python programs.* with **Get uv…**, which opens its page in the browser.
+- **If it fails,** the card shows the last line of the output, **Try again** and **Copy the details**.
 
 ## Learn from your own data
 
@@ -135,28 +141,47 @@ again** starts from the step that failed.
 ![Quality: does it predict rows it has not seen?](../assets/design/mebn-learning-0.3/light/08-quality.png#only-light)
 ![Quality: does it predict rows it has not seen?](../assets/design/mebn-learning-0.3/dark/08-quality.png#only-dark)
 
-**The headline is a count, in words:** *It predicts 5 of your 7 columns better than their overall frequencies.*
+**The headline is a count, in words:** *It predicts 6 of your 7 columns better than their overall frequencies.*
+
+**Two questions, two scores** (the Research lead's
+[ruling](https://github.com/UnBBayes/unbbayes/pull/2850), after an independent design review):
+
+| Question | Score | Where |
+|---|---|---|
+| Can it predict this column in **Ask**, given what is known? | The column given **all the other known values** in the linked rows: its parents, and the columns that depend on it | The headline, table and warnings of Quality; the warning in Ask |
+| Does this **arc** help? | The column with the arc, against the column learned again with only its other arcs | The ✓ and ? in Review |
+
+The first one isn't a forecast from nothing, and the line under the title says so: *Each column given everything else that is known about the row.*
+In this example nothing points at *TerrainType*, so its parents say nothing about it. But a report of the terrain does, and with it the gain is 1.11.
 
 | Label | When | Drawn |
 |---|---|---|
-| **Better** | The whole range is above zero | Accent line and dot |
-| **Not clear** | The range includes zero, or there are too few separate days or groups to give one | Grey line and dot; without a range, only the dot |
-| **Worse** | The whole range is below zero | Warning line and dot |
-| **No better** | The learner found no parents, so the two are equal | An empty ring |
+| **Better** | At least 30 separate days or groups, and the whole range is above zero | Accent line and dot |
+| **Worse** | At least 30, and the whole range is below zero | Warning line and dot |
+| **Not clear** | The range includes zero, or there are fewer than 30 | Grey line and dot; below 10, only the dot |
+| **No better** | The learner found no arc to or from the column, so the two are equal | An empty ring |
 
-- **Gain** is the drop in log-loss against each column's own frequencies, with its 95% range. Log-loss is explained in one
-  line under the title.
-- **What the range is over.** It resamples whole days, or whole groups of linked rows, never single rows. With **fewer than 10** of them in the
-  test, the page shows the gain without a range, uses *Not clear*, and says *Too few separate days to give a range* (or *groups*).
-- **How rows are hidden.** With no date, whole groups of linked rows are hidden at random, in five rounds, and the status line says so. With a
-  date, see [below](#when-the-data-has-dates).
+- **Gain** is the drop in log-loss against each column's own frequencies. Log-loss is explained in one line under the title.
+- **The range** resamples whole days, or whole groups of linked rows, never single rows. It is 95% for one column. With several, each uses
+  100% − 5% ÷ (number of columns), so that seven columns don't bring seven chances of a false alarm: 99.3% for seven, 99% for five. The table's
+  title gives the level, and **Tested on** gives the rows and the groups.
+- **Between 10 and 29** days or groups, the page shows the range, and the label stays *Not clear*: *Too few separate days for a firm answer* (or
+  *regions*, by name). **Below 10,** there is no range.
+- **How rows are hidden.** With no date, whole groups of linked rows are hidden at random, in five rounds, and the status line says so. Here a group is
+  a region with its objects and reports. With a date, see [below](#when-the-data-has-dates).
 - **Would it help you pick?** The user names a column and a value. The answer is a count among the top 10% of rows, next to
   what picking at random would find.
 - **Is it better than a simple rule?** The second comparison, against a method that looks at one linked row at a time.
-- **Would it learn this again?** How many rounds found each arc, and what stays when the column order is reversed.
+- **Would it learn this again?** The learner runs again on **20 random halves** of the days, or of the groups: *Found in 14 of 20 random halves of
+  your regions.* Rounds would overstate it, because any two of them share 75% of their rows. When an arc goes through a table with many
+  rows for each parent, halves of those parents are taken too, and the lower count is shown. The card also says what stays when the column order is reversed.
 - The warning card names every column the user should not rely on. It is absent when there are none.
 
-The same page on tables one seventh the size. This is a result users will often get, so it has to read as an answer
+**If the first score isn't ready for 0.3.0,** the page uses the score from the parents alone, says *from its parents* wherever it appears, and
+never says *Don't rely on this model to predict…*. It says instead: *Its parents don't predict it better than its overall frequencies. Evidence about other columns may
+still help.*
+
+The same page on tables one seventh the size, with 10 regions. This is a result users will often get, so it has to read as an answer
 and not as an error:
 
 ![Quality, when the model is weak](../assets/design/mebn-learning-0.3/light/09-quality-weak.png#only-light)
@@ -182,16 +207,15 @@ about the **later months**.
   brings an arc that the tested model didn't have, Review marks it **?** with *Not tested*.
 - **Which date:** a date column in any table. A row without a date takes the date of the row it belongs to. With several date columns,
   the user picks one in Columns. The periods are proposed as whole months, weeks or days, and can be changed in **Learning settings…**.
-- **Random rows** come second, in muted text and with no chart. *Similar days already seen* is why they can look better.
+- **Random days** come second, in muted text and with no chart. *Similar days already seen* is why they can look better.
 - **Not tested on later months** names the columns whose table has no date.
 - In Review, ✓ and ? come from the later months.
+- **Worse says what happened, not what the model is:** *On these months, ImageTypeReport did worse than its overall frequencies.* The card *What can make this happen?*
+  gives the user something to check.
 
-In this example, *ImageTypeReport* looks useful on random rows (gain 0.25) and is clearly worse on later months (−0.53).
+In this made-up example, two codes of the image report were swapped in May. *ImageTypeReport* looks useful on random days (gain 0.15) and is worse on the later months (−0.59).
 
-**Later, with tuning.** A third period sits between the two, as Rommel [asked](https://github.com/UnBBayes/unbbayes/issues/2852#issuecomment-8007290192):
-
-![Later: Quality with learning, tuning and test months](../assets/design/mebn-learning-0.3/light/21-quality-dates-tuned.png#only-light)
-![Later: Quality with learning, tuning and test months](../assets/design/mebn-learning-0.3/dark/21-quality-dates-tuned.png#only-dark)
+**Later, with tuning.** A third period, *Tune*, sits between the two in the strip, as Rommel [asked](https://github.com/UnBBayes/unbbayes/issues/2852#issuecomment-8007290192).
 
 **What tuning changed** names each change and compares it with the usual settings on the same test months. Tuning doesn't always win, so the
 card has three endings:
@@ -224,24 +248,27 @@ from, or the word *verdict*. Without an original, none of them can be known.
 
 - **The picture** groups the columns by table and draws an arc from each parent to its child. It is read-only, and is drawn
   with Core's node cards and `CanvasPalette`. No arc may cross a group's title; the mockup program checks that.
-- **Each arc carries two facts:** its support in the data, and a ✓ or a ? for whether its column was predicted better on
-  hidden rows. An arc with ? is also dashed.
-- **Selecting an arc** shows both facts in words, the table behind it with its number of cases, and any equal paths.
+- **Each arc carries two facts:** its support in the data, and a mark for whether **this arc** helps on hidden rows. **✓** means *Helps, beyond the
+  column's other arcs*; **?** means *Not clear that it adds anything*, and the arc is also dashed. The ✓ needs the arc's own range to be wholly above
+  zero, and at least 30 days or groups. A useless second parent of a well-predicted column gets a **?**.
+- **When two arcs carry the same information,** each can look useless alone. If the column is *Better* and none of its arcs gets a ✓, the panel says *These arcs say the
+  same thing: together they help, and either one may be enough.*
+- **Selecting an arc** shows both facts in words, how many of the 20 random halves found it, the table behind it with its number of cases, and any equal paths.
 - **Two paths that fit equally well.** When two paths give the same value in every row, the learner splits the support
   between them (0.50 each). The page adds them up, says that the data can't choose, and lets the user pick.
 - **Remove this arc** learns that column again without it, tests again, and adds a line to *Changes* in the run. To add an
   arc, or edit a table by hand, the user opens the model in the MEBN editor.
 - **Save as…** writes a `.ubf`. **Open in the MEBN editor** opens it in the editor of the installed MEBN version.
 
-On the small tables, *ObjectType → MTI* has support 0.97 and still doesn't clearly help on hidden rows:
+On the small tables, *ObjectType → MTI* has support 0.97, and only 8 of 20 random halves found it. With 10 regions, no arc can get a ✓:
 
 ![Review, when support is high but the arc did not hold up](../assets/design/mebn-learning-0.3/light/11-review-weak.png#only-light)
 ![Review, when support is high but the arc did not hold up](../assets/design/mebn-learning-0.3/dark/11-review-weak.png#only-dark)
 
-### 6. Query
+### 6. Ask
 
-![Query: one row, one column, and what is known about it](../assets/design/mebn-learning-0.3/light/12-query.png#only-light)
-![Query: one row, one column, and what is known about it](../assets/design/mebn-learning-0.3/dark/12-query.png#only-dark)
+![Ask: one row, one column, and what is known about it](../assets/design/mebn-learning-0.3/light/12-query.png#only-light)
+![Ask: one row, one column, and what is known about it](../assets/design/mebn-learning-0.3/dark/12-query.png#only-dark)
 
 - The user picks a column and a row. **What is known** fills in from the tables: the row itself and the rows linked to it.
   A value can be left out, or changed to try a *what if*.
@@ -250,9 +277,11 @@ On the small tables, *ObjectType → MTI* has support 0.97 and still doesn't cle
   size (see [the pipeline](#what-the-pipeline-must-do), change 6).
 - **If a limit cuts that set further,** the answer says so: *This answer leaves out 12 linked rows, because the question got too large.*
 - When the tables already hold the value being asked for, the page says so and leaves it out.
-- **Before any of them** shows what the evidence changed. **How much data is behind it** counts the cases, and marks
-  a line under 20.
-- If the asked column is *Not clear*, *Worse* or *No better* in Quality, a warning line above the answer says so.
+- **Before any of them** shows what the evidence changed.
+- **How far to trust it** stays beside every answer: the column's label and gain from Quality, whether the row was used for learning (then the answer *isn't a
+  test*), and the cases behind it. A line under 20 cases is marked.
+- **Calculated exactly from the learned model** is the status line. It doesn't say *exact answer*: the calculation is exact, and the model may still be wrong.
+- If the asked column is *Not clear*, *Worse* or *No better* in Quality, that card is in the warning colour and moves above the answer.
 
 ## Check the learner
 
@@ -282,21 +311,23 @@ have after a poor result.
 ![Check the learner: how close it got](../assets/design/mebn-learning-0.3/light/16-check-compare.png#only-light)
 ![Check the learner: how close it got](../assets/design/mebn-learning-0.3/dark/16-check-compare.png#only-dark)
 
-**Away** and **apart** are the total variation distance, as a percentage. The report explains the term; the page doesn't
-need it. The separate report window of the earlier design is gone: Compare has its tables, and **Export report…** writes
+The title counts every difference: *4 of 6 arcs recovered, 3 differences*, and the line below names them (another path, missed, added).
+
+**Away** and **apart** are the total variation distance, as a percentage: half the sum of the differences between the two sets of probabilities, so 0% is the same and 100% is
+nothing in common. A tooltip on both words says *How much probability would have to move to make the two equal*, and the report names the measure. The separate report window of the earlier design is gone: Compare has its tables, and **Export report…** writes
 HTML or Markdown.
 
 ## States
 
 | Page | Empty | Working | Problem | Buttons off |
 |---|---|---|---|---|
-| Start | No runs: the table is hidden | Reading a folder: a line in the status bar | Program missing: `02`. A run folder that can't be read is listed with the reason | Both cards' buttons, while the program is missing |
+| Start | No runs: the table is hidden | Reading a folder: a line in the status bar | Program missing: `02`. No `uv`, or a failed install: the same card with the reason. A run folder that can't be read is listed with the reason | Both cards' buttons, while the program is missing |
 | Data | A folder with no tables: *There are no CSV files in this folder.* and **Choose another…** | *Reading Report, 3 of 6…* | `04`. A file that can't be read: a card with its name, the line and the reason | **Continue** while a key is only proposed or a table has none |
 | Columns | No column left: *Tick at least two columns.* | – | A column with one value: unticked, *Only one value* | **Learn** with fewer than two columns |
 | Learn | – | `06` | `07`. Cancelled: *You stopped this run.* and **Run again** | – |
-| Quality | Fewer than 20 rows in the main table: *Too few rows to test. The model below is untested.* Fewer than 10 days or groups in the test: the gain without a range | Changing the picked column: the card keeps its last answer | No column better is a result: `19` | – |
+| Quality | Fewer than 20 rows in the main table: *Too few rows to test. The model below is untested.* Fewer than 30 days or groups in the test: every label is *Not clear* (`09`). Fewer than 10: also no range | Changing the picked column: the card keeps its last answer | No column better is a result: `19` | – |
 | Review | No arcs: *It found no arcs. Every column stands alone.* | Learning one column again: its node pulses once and the status bar says so | – | **Remove this arc** while it works |
-| Query | No row chosen: the answer side says *Choose a row to see an answer* | *Working it out… 2 s* and **Cancel** | Too large to answer exactly: *This row is linked to too many others for an exact answer*, naming the link | **Ask** without a row |
+| Ask | No row chosen: the answer side says *Choose a row to see an answer* | *Working it out… 2 s* and **Cancel** | Too large to answer exactly: *This row is linked to too many others for an exact answer*, naming the link | **Ask** without a row |
 
 ## What ships when
 
@@ -307,7 +338,7 @@ HTML or Markdown.
 | **Data with dates** | Learn on earlier rows, test on later ones | Tuning on a period in between |
 | **Order** | The user sets it; the effect of reversing it is shown | Suggesting an order |
 | **Review** | Read-only picture; remove an arc; choose between equal paths | Editing on the MEBN 2.0 canvas |
-| **Query** | Its own small form, one row at a time | The MEBN 2.0 query panel; many rows at once |
+| **Ask** | Its own small form, one row at a time | The MEBN 2.0 panel *Ask a question*; many rows at once |
 | **Learner** | Two parents, paths of two steps, three groups for a number | More parents; previous time step (#2584, #2585) |
 | **Layout** | A, steps | B, one window, if people ask for it |
 
@@ -321,7 +352,7 @@ leaves `h5.py` and its published results alone. Changes 3, 5 and 6 come from run
 | 1 | **Progress events,** one JSON object a line on standard error, each with `"v": 1`. The last one is `done`, `failed` (with the step and exit code) or `cancelled`. They are also saved as `events.jsonl` in the run folder | The Learn page, and reopening a run that failed. Any other line goes to Details. A run with no last event is shown as failed |
 | 2 | **Keys:** list every empty or unmatched key instead of dropping the relation or stopping at the first; accept the user's choice; accept keys of several columns | Today 3 empty keys in 400 rows drop the whole relation |
 | 3 | **Real state names** in the exported MTheory and in answers. The exporter writes a legal, unique name for one that a table script can't hold (spaces, accents, a leading digit, a reserved word, two values that become the same name). The original value stays in `mapping.json`, and the window shows that one. No value reaches a script unescaped | Today *Tracked* is written `Object__ObjectType_s1`, so the user can't recognise their own data in the editor |
-| 4 | **Held-out report:** per column against the frequencies and against the one-row method, with ranges; later rows when there is a date; hits in the top 10%; rounds that found each arc; the reversed order. With a date in any table: learning and test periods, and how often the test rows were used, by the data's fingerprint and the test period. Ranges resample days or groups, and are left out below 10. Learned, scored and exported with `VALUE` and `ANY` only | The Quality page. The window computes no measure itself |
+| 4 | **Held-out report:** per column, given all other known values, against the frequencies; the same from its parents alone, under another name, and against the one-row method; each arc's own gain, with the column learned again from its other arcs only; all with ranges adjusted for the number of columns, their level, rows and days or groups; later rows when there is a date; hits in the top 10%; how many of 20 random halves found each arc; the reversed order. No *Better* or *Worse* below 30 days or groups. With a date in any table: learning and test periods, and how often the test rows were used, by the data's fingerprint and the test period. Ranges resample days or groups, and are left out below 10. A test: a second parent that is a copy of the first gets no ✓. Learned, scored and exported with `VALUE` and `ANY` only | The Quality page. The window computes no measure itself |
 | 5 | **A missing Java is reported as such** | Today the message is *cannot write the run folder*, with the exit code of a disk problem |
 | 6 | **A question carries the row's links and only the rows near it,** on both paths. Near means connected to it by the learned arcs, directly or through other rows. If a limit cuts that set, the answer reports it | With 400 objects, 3 of the 5 questions of the check failed: a table of 2.7 billion cells. With the links and the near rows, the same questions took about 1.6 s |
 | 7 | **`report.json` gains** `summary` (the two averages) and the names of the arcs that can't be learned. Existing fields don't change | Compare and Review |
@@ -405,7 +436,7 @@ classDiagram
 
 The interface follows UnBBayes' language. Column, table and state names stay as they are in the data. Every string in
 the pictures is in `tools/design-mockups/MebnLearningMockups.java` as `t("English", "Português")`, ready for the resource
-bundles. The terms to keep the same everywhere:
+bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs are the same words as in the other new designs, [#1768](https://github.com/UnBBayes/unbbayes/issues/1768)):
 
 | English | Português | Not |
 |---|---|---|
@@ -414,12 +445,16 @@ bundles. The terms to keep the same everywhere:
 | Support in your data | Apoio nos seus dados | Probability that the arc is true, confidence, cause |
 | Overall frequencies | Frequências gerais | Base rate, prior, marginal |
 | Hidden rows, rows it has not seen | Linhas escondidas, linhas que ele não viu | Held-out set, test fold |
+| Helps, beyond the column's other arcs · Not clear that it adds anything | Ajuda, além dos outros arcos da coluna · Não está claro se acrescenta algo | Significant, redundant |
+| Found in 14 of 20 random halves of your regions | Achado em 14 de 20 metades sorteadas das regiões | Stable, 5 of 5 rounds, bootstrap |
+| Calculated exactly from the learned model | Calculada exatamente a partir do modelo aprendido | Exact answer |
 | Learn · Tune · Test, once | Aprender · Ajustar · Testar, uma vez | Train, validation, test set |
-| Later months · Random rows | Meses seguintes · Linhas sorteadas | Out-of-time, cross-validation |
+| Later months · Random days | Meses seguintes · Dias sorteados | Out-of-time, cross-validation |
 | Test, used 2 times on this computer | Teste, usado 2 vezes neste computador | Leakage, contaminated |
-| Too few separate days to give a range | Poucos dias diferentes para dar uma faixa | Insufficient sample |
+| Too few separate days for a firm answer | Poucos dias diferentes para uma resposta firme | Insufficient sample |
 | Better · Not clear · Worse · No better | Melhor · Incerto · Pior · Não é melhor | Supported, significant |
 | Don't rely on this model to predict … | Não confie neste modelo para prever … | Low quality |
+| Ask, question | Perguntar, pergunta | Query, run |
 | Cases | Casos | Support, n |
 | Recovered · Missed · Added · Other path | Recuperado · Perdido · Adicionado · Outro caminho | In both, false negative |
 
@@ -431,12 +466,13 @@ Portuguese pictures: [Start](../assets/design/mebn-learning-0.3/light-pt/01-star
 
 - **Ctrl/⌘+1 to 6** opens a step that is available. **Ctrl/⌘+Enter** presses the main button. **Esc** never cancels a run.
 - **Focus order:** header, steps, page, buttons at the bottom.
-- **The picture has a list form** for screen readers and the keyboard: *TerrainType to GISReport, support 1.00, better on
+- **The picture has a list form** for screen readers and the keyboard: *TerrainType to GISReport, support 1.00, helps on
   hidden rows*. Arrow keys move between arcs; Enter selects.
-- **Steps** read *Step 4, Quality, done*. A row in Quality reads *GISReport, better, gain 0.60, from 0.52 to 0.69*.
+- **Steps** read *Step 4, Quality, done*. A row in Quality reads *GISReport, better, gain 0.62, from 0.49 to 0.75*.
 - **Nothing depends on colour alone:** arcs have a mark and a line style, results have a word, and warnings have an icon.
 - **Contrast:** text uses `text()` and `mutedText()`. Lines, rings and bars use `arc()`, `mutedText()` or `accent()`, which
-  pass 3:1. `nodeBorder()` doesn't (1.4:1 in light, 1.6:1 in dark), so it only outlines cards that are recognisable without it.
+  pass 3:1. **What a user must find to use a control** has an outline of at least 3:1 too: fields, lists, check boxes and radio buttons (3.6:1 in light, 3.5:1 in dark; the theme gives
+  1.4:1 and less today). `nodeBorder()` doesn't pass (1.4:1 in light, 1.6:1 in dark), so it only outlines cards that are recognisable without it.
   The new design fixes the role itself (#1768).
 
 ## Key decisions
@@ -452,8 +488,10 @@ Portuguese pictures: [Start](../assets/design/mebn-learning-0.3/light-pt/01-star
 
 ## Risks and open questions
 
-- **First values, agreed with the Research lead and not measured limits:** 20 rows and 10 days or groups for a test, and 20 percentage points on any
+- **First values, agreed with the Research lead and not measured limits:** 20 rows for a test, and 20 percentage points on any
   state as a large difference in *Who is left out*. The shares are always shown, so the user can judge.
+- **30 days or groups for a firm label** comes from the Research lead's check on the 2013 flights: with no real gain, a 95% range over 10 days was wrongly called *Worse* 10.6% of
+  the time, and 6.0% over 30. It is one dataset, so read it as a guide.
 - **Large models crowd the picture.** Above 30 columns, Review opens on a list of arcs, weakest first, and the picture
   is one click away.
 - **Removing arcs until the score improves** fits the model to the test. From the first removal on,
@@ -469,13 +507,13 @@ The PM splits these rows into issues when this page merges; the [draft split](ht
 |---|---|---|
 | 1 | Pipeline changes 1, 5 and 7 | A test reads the events of a good, a failed and a cancelled run; without Java, the reason is `java-not-found` |
 | 2 | Pipeline changes 2 and 3 | A copy of the example with 12 empty and 3 unmatched keys gives the counts in `04`; the exported MTheory has a state called *Tracked*; a test has one of each name a script can't hold |
-| 3 | Pipeline changes 4, 6 and 8, as the own-data command | The example gives the numbers in `08`, `09`, `10`, `12`, `18` and `19`; five questions at 400 objects all answer; on a small table, the answer with the near rows equals the answer with all rows. Three issues, in this order: 6, then 4, then 8 |
+| 3 | Pipeline changes 4, 6 and 8, as the own-data command | The example gives the numbers in `08`, `09`, `10`, `12`, `18` and `19` with the same splits; five questions at 400 objects all answer; on a small table, the answer with the near rows equals the answer with all rows. Three issues, in this order: 6, then 4, then 8 |
 | 4 | The window: start page, both step rails, Recent, program missing | `01`, `02`; a unit test for each state of a step |
 | 5 | Data, Edit keys, and Columns | `03`, `04`, `05`, `17`; order changed by keyboard alone |
 | 6 | Learn, for both paths | A fake program drives done, running, failed and cancelled; `06`, `07` |
 | 7 | Quality, with its export | `08`, `09`, `18`, `19` |
-| 8 | Review and Query | `10`, `11`, `12`; a test fails if an arc crosses a group's title |
-| 9 | Check the learner: set up, review, query, compare | `13` to `16`; nothing 0.2.0 checks is lost (Windows paths, a folder that isn't empty, exit codes) |
+| 8 | Review and Ask | `10`, `11`, `12`; a test fails if an arc crosses a group's title |
+| 9 | Check the learner: set up, learn, review, ask, compare | `13` to `16`; nothing 0.2.0 checks is lost (Windows paths, a folder that isn't empty, exit codes) |
 | 10 | Tutorial and pictures, EN and PT | Follows the six steps on one real dataset, with its true result |
 
 **The smallest 0.3.0** is rows 1 to 8 and 10. If row 9 is late, *Check the learner* opens 0.2.0's dialog for one release.
@@ -496,10 +534,9 @@ Core 4.50.0's theme and today's palette.
   own-data pages treat those tables as if a user had brought them.
 - **The results are real,** from `mebn-learning` on main at that date. The held-out comparison with the overall frequencies, the
   top-10% counts and the near-rows questions came from small scripts on top of it, because no command gives them yet.
-- **The tables with dates** (`18`, `21`) are the first 60 objects and reports of that set, with a date I added: one report a day, on 10 days a month. The ranges
-  resample days. I tried
-  60, 120 and 180 reports and show 60, because it has a column that gets worse. With 120 and 180, no column was clearly worse. The random-rows gains use
-  the usual settings, in five rounds.
+- **The tables with dates** (`18`) are the first 360 objects and reports of that set, with a date I added: two reports a day, on 30 days a month. **The change in
+  May is made up:** the image report's codes *Tracked* and *Wheeled* are swapped from then on. The data, the change and the split were written down before the run, and it was run once.
+- **The gains** in `08` and `09` hide whole regions with their objects and reports, in five rounds. In `18`, the random days are also in five rounds.
 - **The tables where nothing can be predicted** (`19`) are the first 120 objects and reports, with every column shuffled.
 - **Problems on purpose:** the tables in `04` are a copy with 15 keys and 25 values spoiled by hand.
 - **Illustrative:** the failed run, the moment shown in Learn, the text in Details, and the times in Recent.
