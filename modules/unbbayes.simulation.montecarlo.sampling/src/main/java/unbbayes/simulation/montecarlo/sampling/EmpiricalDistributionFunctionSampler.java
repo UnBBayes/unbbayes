@@ -281,7 +281,7 @@ public class EmpiricalDistributionFunctionSampler implements IMonteCarloSampling
 			}
 			
 			// populate empirical distribution functions
-			EmpiricalDistribution dist = new EmpiricalDistribution(defaultBinCount);
+			EmpiricalDistribution dist = new CachedBoundsEmpiricalDistribution(defaultBinCount);
 			dist.load(data);
 			empiricalDistList.add(dist);
 			
@@ -470,4 +470,48 @@ public class EmpiricalDistributionFunctionSampler implements IMonteCarloSampling
 	}
 
 
+
+	/**
+	 * An {@link EmpiricalDistribution} that computes its bin upper bounds once per load (#2694). The library recomputes them,
+	 * into a new array of one entry per bin (3,000 by default), on every {@link EmpiricalDistribution#getNextValue()}, which
+	 * made sampling a 3,245-row file of 37 columns take 10 seconds. The bounds depend only on the loaded data, and the
+	 * library only reads the array, so the samples are the same.
+	 *
+	 * <p>{@link #getUpperBounds()} returns the cached array itself: callers must not change it. This class is used only
+	 * inside this sampler.</p>
+	 */
+	static final class CachedBoundsEmpiricalDistribution extends EmpiricalDistribution {
+		private static final long serialVersionUID = 1L;
+		private transient double[] upperBounds;
+
+		CachedBoundsEmpiricalDistribution(int binCount) {
+			super(binCount);
+		}
+
+		@Override
+		public void load(double[] in) {
+			upperBounds = null;	// new data, new bounds
+			super.load(in);
+		}
+
+		@Override
+		public void load(java.net.URL url) throws java.io.IOException {
+			upperBounds = null;
+			super.load(url);
+		}
+
+		@Override
+		public void load(java.io.File file) throws java.io.IOException {
+			upperBounds = null;
+			super.load(file);
+		}
+
+		@Override
+		public double[] getUpperBounds() {
+			if (upperBounds == null) {
+				upperBounds = super.getUpperBounds();
+			}
+			return upperBounds;
+		}
+	}
 }

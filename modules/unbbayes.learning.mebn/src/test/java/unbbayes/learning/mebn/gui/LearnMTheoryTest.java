@@ -169,25 +169,55 @@ public class LearnMTheoryTest {
 	}
 
 	/**
-	 * Java starts a batch file through cmd.exe, which reads & | ^ % in the chosen file paths as commands (BatBadBut): on
-	 * Windows the locator neither finds one on PATH nor runs one saved as the setting.
+	 * Java starts a batch file through cmd.exe, which reads & | ^ % in the chosen file paths as commands (BatBadBut). On
+	 * Windows only an .exe runs, after Windows' own name normalization, so the other spellings of a batch file and an
+	 * alternate data stream are refused too, as the setting and on PATH (#2735, the Uber TL's ruling).
 	 */
 	@Test
-	public void windowsRefusesBatchFiles() throws IOException {
+	public void windowsRunsNothingButAnExe() throws IOException {
 		File scripts = tmp.newFolder("scripts");
-		File cmd = executable(scripts, "mebn-learning.cmd");
-		File bat = executable(scripts, "mebn-learning.BAT");
-		ProgramLocator windows = new ProgramLocator(prefs, scripts.getPath(), true);
-		assertNull("not found on PATH", windows.locate());
-		for (File batch : new File[] { cmd, bat }) {
-			windows.setSetting(batch.getPath());
-			assertTrue(windows.refuses(batch.getPath()));
-			assertNull("not run as the setting: " + batch, windows.locate());
+		String[] refused = { "mebn-learning.cmd", "mebn-learning.BAT", "mebn-learning.cmd.", "mebn-learning.bat ",
+				"mebn-learning.cmd::$DATA", "mebn-learning.com", "mebn-learning.exe.cmd", "mebn-learning" };
+		for (String name : refused) {
+			File f = executable(scripts, name);
+			ProgramLocator windows = new ProgramLocator(prefs, scripts.getPath(), true);
+			assertTrue(name, windows.refuses(f.getPath()));
+			windows.setSetting(f.getPath());
+			assertNull("not run as the setting: " + name, windows.locate());
 		}
-		assertTrue(ProgramLocator.isBatch(" C:\\tools\\mebn-learning.Cmd "));
-		assertFalse(ProgramLocator.isBatch("C:\\tools\\mebn-learning.exe"));
-		assertFalse(ProgramLocator.isBatch(null));
+		ProgramLocator windows = new ProgramLocator(prefs, scripts.getPath(), true);
+		windows.setSetting(null);
+		assertNull("none of them is found on PATH", windows.locate());
+		File exe = executable(scripts, "mebn-learning.exe");
+		assertEquals(exe, windows.locate());
+		File upper = executable(tmp.newFolder("upper"), "MEBN-LEARNING.EXE");
+		windows.setSetting(upper.getPath());
+		assertEquals(upper, windows.locate());
+		windows.setSetting(null);
+
+		// the string rule, the same on every platform
+		for (String ok : new String[] { "mebn-learning.exe", "MEBN-LEARNING.EXE", "C:\\tools\\mebn-learning.exe",
+				" C:/tools/mebn-learning.Exe ", "\\\\server\\share\\mebn-learning.exe", "C:\\a.cmd\\mebn-learning.exe" }) {
+			assertTrue(ok, ProgramLocator.isWindowsExe(ok));
+		}
+		for (String bad : new String[] { null, "", ".exe", "C:\\tools\\mebn-learning.cmd.", "C:\\tools\\mebn-learning.bat . ",
+				"C:\\tools\\mebn-learning.cmd::$DATA", "C:\\tools\\mebn-learning.exe:x.cmd", "C:\\tools\\mebn-learning.com",
+				"C:\\tools\\mebn-learning.exe\\", "1:\\mebn-learning.exe", "\\\\?\\C:\\tools\\mebn-learning.exe" }) {
+			assertFalse(String.valueOf(bad), ProgramLocator.isWindowsExe(bad));
+		}
+		// a device path is refused as a fail-safe, and the dialog then asks for the normal path (problemDevicePath)
+		for (String device : new String[] { "\\\\?\\C:\\tools\\mebn-learning.exe", " \\\\.\\C:\\tools\\mebn-learning.exe",
+				"//?/C:/tools/mebn-learning.exe", "\\\\?\\UNC\\server\\share\\mebn-learning.exe", "\\\\.\\pipe\\x.exe",
+				"\\\\?\\GLOBALROOT\\Device\\HarddiskVolume1\\tools\\mebn-learning.exe", "\\\\?\\C:\\tools\\mebn-learning.exe." }) {
+			assertFalse(device, ProgramLocator.isWindowsExe(device));
+			assertTrue(device, ProgramLocator.isDevicePath(device));
+		}
+		assertFalse(ProgramLocator.isDevicePath("C:\\tools\\mebn-learning.exe"));
+		assertFalse(ProgramLocator.isDevicePath("\\\\server\\share\\mebn-learning.exe"));
+		assertFalse(ProgramLocator.isDevicePath(null));
+
 		ProgramLocator unix = new ProgramLocator(prefs, null, false);
+		File cmd = new File(scripts, "mebn-learning.cmd");
 		assertFalse("elsewhere a .cmd is a plain executable", unix.refuses(cmd.getPath()));
 		unix.setSetting(cmd.getPath());
 		assertEquals(cmd, unix.locate());

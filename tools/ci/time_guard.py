@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""CI time-budget guard: this run's job and test-class times against main's baseline (#2686, part of #1508).
+
+    tools/ci/time_guard.py --baseline baseline.json --run DIR [--labels a,b] [--summary FILE] [--enforce]
+
+Rommel's budget (2026-12-23, #1508): a Build stays under 5 minutes of wall time, then 2; a test or build step that adds
+wall time is made fast first or ships optional. This is the check that keeps it so. It reads
+
+- the baseline: one JSON written nightly by `ci_baseline.py report --json` (p50 and p90 per job and per test class over
+  the last 20 green main Builds that ran the tests), and
+- this run: DIR/jobs.json (the run's jobs from the API, {"jobs": [...]}) and DIR/<job id>.log (a test job's log), the
+  layout of ci_baseline's cache, so the same parser reads both;
+
+and writes a Markdown table of what got slower. The thresholds are in time-guard.json beside this file (the Uber TL's
+ruling on #2686) and nowhere else:
+
+- a test class that main has: above main's p90 AND more than 25% AND more than 5 s above main's p50;
+- a new test class: over 10 s;
+- a job: above main's p90 AND more than 20% AND more than 30 s above main's p50;
+- any job over 300 s: reported; the jobs listed as known debt never fail on this flag;
+- the run's wall time over 300 s: reported only, until main is under it.
+
+Report-only by default: the exit code is 0 whatever it finds. With --enforce it is 1 when a flag that may fail fired,
+unless the PR carries the label ci-time:accepted (set only by the Uber TL, with the reason on the PR). Flags of the
+shards in "never_fails" (markov-sbn until #2693) and the run's wall time never fail. A missing or thin baseline (a job
+or class seen in fewer than "min_runs" runs) flags nothing and says so: the guard must not fail a PR on its own gap.
+"""
+import argparse
+import importlib.util
+import json
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+_spec = importlib.util.spec_from_file_location("ci_baseline", HERE / "ci_baseline.py")
+cb = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(cb)
+
+
+def current(run):
+    """This run's figures from ci_baseline's summary of the one run: {"wall", "jobs": {name: s}, "classes": {key: s}}."""
+    agg = cb.summarize([run])
+    return {
+        "wall": agg["runs"][0][0] if agg["runs"] else None,
+        "jobs": {name: v["wall"][0] for name, v in agg["jobs"].items() if v["wall"]},
+        "classes": {"|".join(k): v[0] for k, v in agg["classes"].items() if v},
+    }
+
+
+def _base_job(name, names):
+    """The baseline's name for a job: itself, or the one entry it starts with ("newer-java" for "newer-java (25)"),
+    so a job whose matrix label changed is still compared and a known-debt entry needs no version in it."""
+    if name in names:
+        return name
+    stems = [n for n in names if name.split(" (")[0] == n.split(" (")[0]]
+    return stems[0] if len(stems) == 1 else None
+
+
+def _is(name, entries):
+    return any(name == e or name.startswith(e + " (") for e in entries)
+
+
+def compare(baseline, cur, t):
+    """The flags, slowest excess first: [{"kind", "name", "now", "p50", "p90", "why", "fails"}].
+
+    kind: class | new-class | job | job-limit | run. "fails" says whether the flag may fail the check when it enforces.
+    Pure: no clock, no network."""
+    flags = []
+    base_classes = (baseline or {}).get("classes") or {}
+    base_jobs = (baseline or {}).get("jobs") or {}
+    quiet = t.get("never_fails", [])
+    thin = t.get("min_runs", 5)
+
+    for key, now in cur["classes"].items():
+        shard = key.split("|", 1)[0]
+        may_fail = shard not in quiet
+        b = base_classes.get(key)
+        if b is None:
+            # a class main does not have in this shard; with no baseline at all nothing is "new"
+            if base_classes and now > t["new_class_seconds"]:
+                flags.append({"kind": "new-class", "name": key, "now": now, "p50": None, "p90": None, "fails": may_fail,
+                              "why": f"a new test class over {t['new_class_seconds']} s"})
+            continue
+        if b["n"] < thin:
+            continue
+        c = t["class"]
+        if now > b["p90"] and now > b["p50"] * c["over_p50_ratio"] and now > b["p50"] + c["over_p50_seconds"]:
+            flags.append({"kind": "class", "name": key, "now": now, "p50": b["p50"], "p90": b["p90"], "fails": may_fail,
+                          "why": f"above main's p90, and more than {round((c['over_p50_ratio'] - 1) * 100)}% and "
+                                 f"{c['over_p50_seconds']} s above its p50"})
+
+    for name, now in cur["jobs"].items():
+        shard = cb.shard_of(name)
+        may_fail = shard not in quiet
+        b = base_jobs.get(_base_job(name, base_jobs))
+        if b is not None and b["n"] >= thin:
+            j = t["job"]
+            if now > b["p90"] and now > b["p50"] * j["over_p50_ratio"] and now > b["p50"] + j["over_p50_seconds"]:
+                flags.append({"kind": "job", "name": name, "now": now, "p50": b["p50"], "p90": b["p90"], "fails": may_fail,
+                              "why": f"above main's p90, and more than {round((j['over_p50_ratio'] - 1) * 100)}% and "
+                                     f"{j['over_p50_seconds']} s above its p50"})
+        if now > t["job_limit_seconds"]:
+            debt = _is(name, t.get("known_debt_jobs", []))
+            flags.append({"kind": "job-limit", "name": name, "now": now, "p50": b["p50"] if b else None,
+                          "p90": b["p90"] if b else None, "fails": may_fail and not debt,
+                          "why": f"over {t['job_limit_seconds']} s" + (" (known debt: reported, never fails here)" if debt else "")})
+
+    if cur.get("wall") is not None and cur["wall"] > t["run_wall_seconds"]:
+        w = (baseline or {}).get("wall") or {}
+        flags.append({"kind": "run", "name": "wall time of the run", "now": cur["wall"], "p50": w.get("p50"),
+                      "p90": w.get("p90"), "fails": bool(t.get("run_wall_fails")),
+                      "why": f"over the {t['run_wall_seconds']} s budget"
+                             + ("" if t.get("run_wall_fails") else " (reported only until main is under it)")})
+    flags.sort(key=lambda f: -(f["now"] - (f["p50"] or 0)))
+    return flags
+
+
+def verdict(flags, labels, t, enforce):
+    """(exit code, one line). Report-only passes always; enforcing fails on a flag that may fail, unless accepted."""
+    failing = [f for f in flags if f["fails"]]
+    if not failing:
+        return 0, "no flag that may fail the check"
+    if t["accepted_label"] in labels:
+        return 0, f"{len(failing)} flag(s) accepted by the label {t['accepted_label']}"
+    if not enforce:
+        return 0, f"{len(failing)} flag(s) would fail once the guard enforces (report-only now)"
+    return 1, f"{len(failing)} flag(s) fail the check; fix the time, make it optional, or ask the Uber TL for {t['accepted_label']}"
+
+
+def _s(x):
+    return "-" if x is None else (f"{x:.0f} s" if x >= 10 else f"{x:.1f} s")
+
+
+def markdown(baseline, cur, flags, line):
+    out = ["## CI time budget", ""]
+    if not baseline or not baseline.get("runs"):
+        out += ["No baseline to compare with (the nightly baseline file is missing or empty): nothing flagged.", ""]
+    else:
+        out += [f"Compared with main's last {baseline['runs']} green Builds that ran the tests.", ""]
+    w = (baseline or {}).get("wall") or {}
+    out += [f"- This run: wall time **{_s(cur.get('wall'))}** (main p50 {_s(w.get('p50'))}, p90 {_s(w.get('p90'))}); "
+            f"longest job {_s(max(cur['jobs'].values()) if cur['jobs'] else None)}.",
+            f"- Verdict: {line}.", ""]
+    if flags:
+        out += ["| What | Name | Now | Main p50 | Main p90 | Why | May fail |", "|---|---|---|---|---|---|---|"]
+        for f in flags:
+            out.append(f"| {f['kind']} | `{f['name']}` | {_s(f['now'])} | {_s(f['p50'])} | {_s(f['p90'])} | {f['why']} | "
+                       f"{'yes' if f['fails'] else 'no'} |")
+        out.append("")
+    else:
+        out += ["Nothing got slower than the margins allow.", ""]
+    return "\n".join(out)
+
+
+def load_run(folder):
+    """A run folder in ci_baseline's cache layout: jobs.json ({"jobs": [...]}) and <job id>.log files."""
+    with open(os.path.join(folder, "jobs.json"), encoding="utf-8") as f:
+        jobs = json.load(f)["jobs"]
+    logs = {}
+    for job in jobs:
+        p = os.path.join(folder, f"{job['id']}.log")
+        if os.path.exists(p):
+            with open(p, encoding="utf-8", errors="replace") as f:
+                logs[str(job["id"])] = f.read()
+    return {"id": 0, "jobs": jobs, "logs": logs}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--baseline", required=True)
+    ap.add_argument("--run", required=True, help="folder with this run's jobs.json and job logs")
+    ap.add_argument("--thresholds", default=str(HERE / "time-guard.json"))
+    ap.add_argument("--labels", default="", help="the PR's labels, comma-separated")
+    ap.add_argument("--summary", help="append the Markdown here too (the job summary file)")
+    ap.add_argument("--enforce", action="store_true")
+    a = ap.parse_args(argv)
+    with open(a.thresholds, encoding="utf-8") as f:
+        t = json.load(f)
+    baseline = None
+    try:
+        with open(a.baseline, encoding="utf-8") as f:
+            baseline = json.load(f)
+    except (OSError, ValueError) as e:
+        print(f"time_guard: no usable baseline at {a.baseline} ({e}); nothing is compared", file=sys.stderr)
+    cur = current(load_run(a.run))
+    flags = compare(baseline, cur, t)
+    code, line = verdict(flags, [x.strip() for x in a.labels.split(",") if x.strip()], t, a.enforce)
+    text = markdown(baseline, cur, flags, line)
+    sys.stdout.write(text)
+    if a.summary:
+        with open(a.summary, "a", encoding="utf-8") as f:
+            f.write(text)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -84,6 +84,8 @@ MFrag afterwards (in the editor, or by code) stays at (0, 0) until it is moved, 
 world's largest MFrag. They are painted with `printAll` by that test when it runs with `-DargLine=-Dmebn.screenshots=<dir>`, never a screen
 capture. The editor draws every node as a card of fixed width, so a long name or formula is cut off with "..." (for example `( oT1 = f...`
 for a context node, `A11(o...` for a resident node); the MTheory tree beside the graph gives the full names.
+The editor case (`theFiveWorldsOpenInTheMebnEditor`) needs a display: it runs on Linux when `DISPLAY` is set, as under the CI shards' `xvfb-run`
+(the pom's `display` profile turns `java.awt.headless` off), and skips itself on any Mac, the macOS job included, even with XQuartz's `DISPLAY` (#2738).
 
 ## The GUI path: Tools > Learn MTheory from data...
 

@@ -5,6 +5,8 @@ import java.awt.Dimension;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.ResourceBundle;
 
 import javax.swing.JButton;
@@ -12,6 +14,7 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 /** This class shows a screen that initializes a loading and shows
@@ -90,8 +93,30 @@ public class ProgressDialog extends JDialog
 				}
 			});
 		
-		//startActivity
-		activity = new LoadingActivity(progress,max);
+		//startActivity: when it ends, the dialog closes at once instead of at the next tick of the 500 ms monitor,
+		// which held every save open for at least half a second (#2694)
+		activity = new LoadingActivity(progress,max) {
+			@Override
+			public void run() {
+				try {
+					super.run();
+				} finally {
+					finished = true;
+					SwingUtilities.invokeLater(new Runnable() {
+						public void run() {
+							closeIfFinished();
+						}
+					});
+				}
+			}
+		};
+		// the activity may end before the dialog is on screen: then it closes as soon as it opens
+		addWindowListener(new WindowAdapter() {
+			@Override
+			public void windowOpened(WindowEvent e) {
+				closeIfFinished();
+			}
+		});
 					
 		//activityMonitor
 		activityMonitor = new Timer(500,
@@ -136,6 +161,20 @@ public class ProgressDialog extends JDialog
 	public final int NEED_DIALOG_VALUE = 1000;
 	private IProgress progress;	
 	private Timer activityMonitor;
+	/** Set by the activity's thread when it ends, normally or not (#2694). */
+	private volatile boolean finished = false;
+
+	/**
+	 * Closes the dialog if the activity has ended and the dialog is showing, on the event thread. A modal
+	 * {@code show()} returns once the dialog is hidden; the window-opened check covers an activity that ended
+	 * before the dialog appeared, so {@code show()} can never wait for a monitor tick that will not close it.
+	 */
+	private void closeIfFinished() {
+		if (finished && isVisible()) {
+			activityMonitor.stop();
+			hide();
+		}
+	}
 	private LoadingActivity activity;
 	private JProgressBar progressBar;
 	private int min;
