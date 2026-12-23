@@ -1,0 +1,153 @@
+package unbbayes.prs.mebn.kb.extension.ontology.protege;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.semanticweb.owlapi.model.ClassExpressionType;
+import org.semanticweb.owlapi.model.OWLClassExpression;
+import org.semanticweb.owlapi.model.OWLDataHasValue;
+import org.semanticweb.owlapi.model.OWLDataFactory;
+import org.semanticweb.owlapi.model.OWLDataProperty;
+import org.semanticweb.owlapi.model.OWLIndividual;
+import org.semanticweb.owlapi.model.OWLNamedIndividual;
+import org.semanticweb.owlapi.model.OWLObjectHasValue;
+import org.semanticweb.owlapi.model.OWLObjectIntersectionOf;
+import org.semanticweb.owlapi.model.OWLObjectOneOf;
+import org.semanticweb.owlapi.reasoner.OWLReasoner;
+
+/**
+ * Answers the class-expression queries of {@link OWL2KnowledgeBase#getOWLIndividuals(String, OWLReasoner, org.semanticweb.owlapi.model.OWLOntology)}
+ * that name an individual (<code>inverse P value i</code>, <code>P value i</code>, <code>{i}</code> and conjunctions of those)
+ * from the reasoner's cheap lookups, instead of {@link OWLReasoner#getInstances(OWLClassExpression, boolean)} (#2617).
+ * <p>
+ * Why: for an anonymous class expression HermiT runs one satisfiability test per candidate individual, about 4 ms each on
+ * the 255 individuals of the VehicleIdentification example, so every such query took 1.1 s, and a PR-OWL 2 query asks
+ * for hundreds. A named individual's property values ({@link OWLReasoner#getObjectPropertyValues}) and a named class's
+ * instances are answered by HermiT in under a millisecond, and for these expression shapes they are exactly the same
+ * answer: a named individual <code>x</code> is an instance of <code>P value i</code> if and only if the ontology entails
+ * <code>P(x, i)</code>, which is what the reasoner's property values list.
+ * <p>
+ * Every other shape (<code>some</code>, <code>only</code>, negation, a class conjoined with one of those, ...)
+ * is not handled: {@link #instances(OWLClassExpression, OWLReasoner)} returns <code>null</code> and the caller asks the
+ * reasoner as before. A conjunction is handled when at least one operand is cheap to list; each remaining operand is
+ * then checked for those candidates only, by the reasoner's entailment test, so the answer stays exact.
+ */
+public final class CheapInstanceRetrieval {
+
+	private CheapInstanceRetrieval() {
+		// static helpers only
+	}
+
+	/**
+	 * @param expression the class expression to query
+	 * @param reasoner the reasoner holding the ontology
+	 * @return the named instances of the expression (the same set as
+	 *         <code>reasoner.getInstances(expression, false).getFlattened()</code>), or <code>null</code> if the
+	 *         expression has a shape this class does not answer, in which case the reasoner must be asked.
+	 */
+	public static Set<OWLNamedIndividual> instances(OWLClassExpression expression, OWLReasoner reasoner) {
+		if (expression == null || reasoner == null) {
+			return null;
+		}
+		try {
+			return cheapInstances(expression, reasoner);
+		} catch (RuntimeException e) {
+			// e.g. an unsupported entailment type: let the reasoner answer the whole query
+			return null;
+		}
+	}
+
+	/** The instances of an expression of a cheap shape; <code>null</code> if the shape is not cheap. */
+	private static Set<OWLNamedIndividual> cheapInstances(OWLClassExpression expression, OWLReasoner reasoner) {
+		ClassExpressionType type = expression.getClassExpressionType();
+		if (type == ClassExpressionType.OBJECT_HAS_VALUE) {
+			OWLObjectHasValue hasValue = (OWLObjectHasValue) expression;
+			if (hasValue.getValue().isAnonymous()) {
+				return null;
+			}
+			// x is an instance of "P value i" iff P(x, i), that is, iff x is a value of i for the inverse of P
+			return flatten(reasoner.getObjectPropertyValues(hasValue.getValue().asOWLNamedIndividual(),
+					hasValue.getProperty().getInverseProperty().getSimplified()).getFlattened());
+		}
+		if (type == ClassExpressionType.OBJECT_ONE_OF) {
+			Set<OWLNamedIndividual> ret = new LinkedHashSet<OWLNamedIndividual>();
+			for (OWLIndividual individual : ((OWLObjectOneOf) expression).getIndividuals()) {
+				if (individual.isAnonymous()) {
+					return null;
+				}
+				ret.add(individual.asOWLNamedIndividual());
+			}
+			return ret;
+		}
+		if (type == ClassExpressionType.OWL_CLASS && !expression.isAnonymous()) {
+			return flatten(reasoner.getInstances(expression, false).getFlattened());
+		}
+		if (type == ClassExpressionType.OBJECT_INTERSECTION_OF) {
+			Set<OWLNamedIndividual> candidates = null;
+			List<OWLClassExpression> others = new ArrayList<OWLClassExpression>();
+			for (OWLClassExpression operand : ((OWLObjectIntersectionOf) expression).getOperands()) {
+				Set<OWLNamedIndividual> operandInstances = isCheap(operand) ? cheapInstances(operand, reasoner) : null;
+				if (operandInstances == null) {
+					others.add(operand);
+				} else if (candidates == null) {
+					candidates = new LinkedHashSet<OWLNamedIndividual>(operandInstances);
+				} else {
+					candidates.retainAll(operandInstances);
+				}
+			}
+			if (candidates == null) {
+				return null; // nothing cheap to start from
+			}
+			for (OWLClassExpression other : others) {
+				for (java.util.Iterator<OWLNamedIndividual> it = candidates.iterator(); it.hasNext();) {
+					if (!isInstance(other, it.next(), reasoner)) {
+						it.remove();
+					}
+				}
+			}
+			return candidates;
+		}
+		return null;
+	}
+
+	/** True for the shapes {@link #cheapInstances} answers without a reasoning task per individual. */
+	private static boolean isCheap(OWLClassExpression operand) {
+		ClassExpressionType type = operand.getClassExpressionType();
+		return type == ClassExpressionType.OBJECT_HAS_VALUE
+				|| type == ClassExpressionType.OBJECT_ONE_OF
+				|| (type == ClassExpressionType.OWL_CLASS && !operand.isAnonymous());
+	}
+
+	/** Whether the named individual is an instance of the expression, by the cheapest exact test. */
+	private static boolean isInstance(OWLClassExpression expression, OWLNamedIndividual individual, OWLReasoner reasoner) {
+		ClassExpressionType type = expression.getClassExpressionType();
+		if (type == ClassExpressionType.OBJECT_HAS_VALUE) {
+			OWLObjectHasValue hasValue = (OWLObjectHasValue) expression;
+			if (!hasValue.getValue().isAnonymous()
+					&& reasoner.getObjectPropertyValues(individual, hasValue.getProperty()).containsEntity(
+							hasValue.getValue().asOWLNamedIndividual())) {
+				return true;
+			}
+		} else if (type == ClassExpressionType.DATA_HAS_VALUE) {
+			OWLDataHasValue hasValue = (OWLDataHasValue) expression;
+			if (!hasValue.getProperty().isAnonymous()) {
+				OWLDataProperty property = hasValue.getProperty().asOWLDataProperty();
+				if (reasoner.getDataPropertyValues(individual, property).contains(hasValue.getValue())) {
+					return true;
+				}
+			}
+		}
+		// not found by the lookups (or another shape): the entailment test decides, so a literal written
+		// another way ("false" and "false"^^xsd:boolean) is not missed
+		OWLDataFactory factory = reasoner.getRootOntology().getOWLOntologyManager().getOWLDataFactory();
+		return reasoner.isEntailed(factory.getOWLClassAssertionAxiom(expression, individual));
+	}
+
+	private static Set<OWLNamedIndividual> flatten(Collection<? extends OWLNamedIndividual> individuals) {
+		return new LinkedHashSet<OWLNamedIndividual>(new HashSet<OWLNamedIndividual>(individuals));
+	}
+}
