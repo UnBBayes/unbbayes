@@ -8,6 +8,8 @@ CI or docs are not listed.
 
 ## Unreleased
 
+- Saved networks (#1338): the op log and snapshots on PostgreSQL already shipped in 1.0; this adds seeded property tests for replay (a restart from a snapshot equals a full replay, for 25 random histories and four snapshot intervals) and documents the storage format (`docs/developer/web-storage.md`).
+
 ## 1.1.0 (2026-12-23)
 
 Web 1.1.0 adds the public REST API v1 (`/api/v1`), the contract the Python client builds on, and
