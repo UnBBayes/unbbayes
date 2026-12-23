@@ -127,6 +127,33 @@ public class EvidenceLogTotalTest extends TestCase {
 		}
 	}
 
+	/** A message can multiply a rare state by 1 / its probability: a few agreeing findings overflowed the table. */
+	public void testAgreeingFindingsOnARareState() throws Exception {
+		double[][] cases = { { 1e-4, 0.9999, 0.0001 }, { 1e-6, 0.999999, 0.000001 }, { 1e-6, 1, 0 }, { 1e-20, 1, 0 },
+				{ 1e-36, 1, 0 } };
+		for (double[] c : cases) {
+			for (int n : new int[] { 1, 3, 12, 16, 40, 200 }) {
+				ProbabilisticNetwork net = new ProbabilisticNetwork("rare");
+				ProbabilisticNode root = add(net, "T", null, 2, c[0], 1 - c[0]);
+				ProbabilisticNode[] children = new ProbabilisticNode[n];
+				for (int i = 0; i < n; i++) {
+					children[i] = add(net, "R" + i, root, 2, c[1], 1 - c[1], c[2], 1 - c[2]);
+				}
+				JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+				algorithm.run();
+				for (ProbabilisticNode child : children) {
+					child.addFinding(0);
+				}
+				algorithm.propagate();
+				double state = c[0] * Math.pow(c[1], n);
+				double right = state + (1 - c[0]) * Math.pow(c[2], n);
+				String name = "P(state) = " + c[0] + ", " + c[1] + " / " + c[2] + ", " + n + " findings";
+				assertEquals(name, Math.log(right), net.getJunctionTree().getLogN(), 1e-3);
+				assertEquals(name, state / right, root.getMarginalAt(0), 1e-4);
+			}
+		}
+	}
+
 	/** Findings so contradicting that every cell of a table becomes 0: not reported as impossible. */
 	public void testTooImprobableForAFloatIsNotImpossible() throws Exception {
 		int[] blocks = new int[180];

@@ -27,7 +27,8 @@ public interface IJunctionTree {
 	 * <li><b>Impossible evidence</b> (its probability is 0): {@link Double#NEGATIVE_INFINITY}.</li>
 	 * <li><b>Cannot tell:</b> {@link Double#NaN}. All cells of a clique became 0 after some of them had come close to
 	 * the end of a float's range, so the evidence may be impossible or only too improbable to compute with floats. This
-	 * takes many strong findings that contradict each other. The marginals are not usable then.</li>
+	 * takes many strong findings that contradict each other. It is NaN too if a table overflowed. The marginals are not
+	 * usable then. The result is never positive infinity.</li>
 	 * <li><b>No evidence:</b> 0, up to rounding.</li>
 	 * </ul>
 	 * A finite value does not promise that the marginals are right: with such contradicting findings, a table can lose
