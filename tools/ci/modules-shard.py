@@ -52,6 +52,11 @@ SLOW = {
     'learning-mebn': ['unbbayes.learning.mebn'],
     'learning-mebn-h9-1': ['unbbayes.learning.mebn'],
     'learning-mebn-h9-2': ['unbbayes.learning.mebn'],
+    # the MEBN plug-in took 3:06 to 3:57 of rest's 7.2 to 9.0 minutes of tests on main (2026-12-23, #2610), 171 s of it
+    # MebnExampleGoldenTest: that class gets `mebn-golden`, the rest of the module goes with the Gibbs-sampling MEBN
+    # reasoner (about 1 min, built on MEBN anyway) into `mebn`
+    'mebn': ['unbbayes.prs.mebn', 'unbbayes.prs.mebn.simulation.sampling.GibbsSampling'],
+    'mebn-golden': ['unbbayes.prs.mebn'],
 }
 SHARDS = list(SLOW) + ['rest']
 
@@ -68,6 +73,10 @@ SPLIT = {
         'learning-mebn-h9-1': [H9_BAR],
         'learning-mebn-h9-2': [H9_BAR],
         'learning-mebn': None,
+    },
+    'unbbayes.prs.mebn': {
+        'mebn-golden': ['MebnExampleGoldenTest'],
+        'mebn': None,
     },
 }
 

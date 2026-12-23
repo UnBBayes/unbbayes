@@ -435,7 +435,7 @@ jobs:
       matrix:
         # the shards that hold an affected module (select) and stay on GitHub's runners (route); every shard when select narrowed nothing or did
         # not run (a push), or when route did not answer. The list after || is every shard of tools/ci/modules-shard.py; a test keeps them equal.
-        shard: ${{ fromJSON(needs.route.outputs.hosted || needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "learning-mebn", "learning-mebn-h9-1", "learning-mebn-h9-2", "rest"]') }}
+        shard: ${{ fromJSON(needs.route.outputs.hosted || needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "learning-mebn", "learning-mebn-h9-1", "learning-mebn-h9-2", "mebn", "mebn-golden", "rest"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:

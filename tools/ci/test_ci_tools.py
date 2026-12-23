@@ -138,6 +138,20 @@ class ShardTest(unittest.TestCase):
 class RouteTest(unittest.TestCase):
     """The Mac takes markov-sbn and sbn-cli only while MAC_RUNNER is on; everything else, and any doubt, stays hosted (#1533)."""
 
+    def test_mebn_golden_runs_alone_and_every_other_mebn_class_once(self):
+        """#2610: MebnExampleGoldenTest (171 s) has its own shard; the rest of MEBN and the Gibbs-sampling reasoner run in `mebn`."""
+        modules = shard.all_modules()
+        self.assertEqual(['unbbayes.prs.mebn'], shard.shard_modules('mebn-golden', modules))
+        self.assertEqual(['unbbayes.prs.mebn', 'unbbayes.prs.mebn.simulation.sampling.GibbsSampling'],
+                         shard.shard_modules('mebn', modules))
+        rest = shard.shard_modules('rest', modules)
+        self.assertNotIn('unbbayes.prs.mebn', rest)
+        self.assertNotIn('unbbayes.prs.mebn.simulation.sampling.GibbsSampling', rest)
+        self.assertEqual('MebnExampleGoldenTest', shard.test_filter('mebn-golden'))
+        self.assertEqual('!MebnExampleGoldenTest', shard.test_filter('mebn'))
+        self.assertEqual('', shard.test_filter('rest'))
+        self.assertEqual(len(modules), len(shard.check(modules)))
+
     def test_off_keeps_everything_hosted(self):
         r = shard.route('', False)
         self.assertEqual(shard.SHARDS, r['hosted'])
@@ -146,7 +160,7 @@ class RouteTest(unittest.TestCase):
     def test_on_moves_the_two_shards_that_need_nothing(self):
         r = shard.route('', True)
         self.assertEqual(['markov-sbn', 'sbn-cli'], r['mac'])
-        self.assertEqual(['protege', 'protege-query', 'optimizer', 'learning-mebn', 'learning-mebn-h9-1', 'learning-mebn-h9-2', 'rest'], r['hosted'])
+        self.assertEqual(['protege', 'protege-query', 'optimizer', 'learning-mebn', 'learning-mebn-h9-1', 'learning-mebn-h9-2', 'mebn', 'mebn-golden', 'rest'], r['hosted'])
 
     def test_only_the_selected_shards_and_every_shard_once(self):
         r = shard.route('["rest", "sbn-cli"]', True)
@@ -169,7 +183,8 @@ class RouteTest(unittest.TestCase):
 
 class AffectedShardsTest(unittest.TestCase):
     """#1562: a shard runs only the modules the change affects, and fails safe to all of them."""
-    MODULES = ['unbbayes.gui.mebn.ontology.protege', 'OptimizerUtils', 'MarkovEngine', 'unbbayes.prs.sbn/cli', 'unbbayes.learning.mebn', 'a', 'b']
+    MODULES = ['unbbayes.gui.mebn.ontology.protege', 'OptimizerUtils', 'MarkovEngine', 'unbbayes.prs.sbn/cli', 'unbbayes.learning.mebn',
+               'unbbayes.prs.mebn', 'unbbayes.prs.mebn.simulation.sampling.GibbsSampling', 'a', 'b']
 
     def needed(self, listed):
         return shard.needed_shards(self.MODULES, listed)
@@ -186,6 +201,10 @@ class AffectedShardsTest(unittest.TestCase):
 
     def test_a_change_in_rest_only_needs_rest(self):
         self.assertEqual(['rest'], self.needed('["modules/a"]'))
+
+    def test_a_mebn_only_change_needs_the_two_mebn_shards(self):
+        self.assertEqual(['mebn', 'mebn-golden'], self.needed('["modules/unbbayes.prs.mebn"]'))
+        self.assertEqual(['mebn'], self.needed('["modules/unbbayes.prs.mebn.simulation.sampling.GibbsSampling"]'))
 
     def test_every_shard_that_holds_an_affected_module_runs(self):
         self.assertEqual(['optimizer', 'rest'], self.needed('["modules/OptimizerUtils","modules/b"]'))
