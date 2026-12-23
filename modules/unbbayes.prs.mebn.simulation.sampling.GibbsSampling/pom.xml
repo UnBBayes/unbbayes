@@ -117,7 +117,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes.prs.mebn</artifactId>
-				<version>1.23.1-SNAPSHOT</version>
+				<version>1.23.1</version>
 			</dependency>
 			<!-- This is a plugin for Gibbs sampler -->
 			<dependency>
