@@ -14,6 +14,29 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
     recent networks and which ones you own in this browser's local storage.
     Copies you run yourself send nothing.
 
+## What's new in 1.1.0
+
+- **A REST API for scripts** (#1315, #1463 to #1467). `/api/v1` is the public, versioned contract that scripts and the
+  Python client build on: the network calls, plus `POST /api/v1/networks/{id}/actions/{action}` for every action of
+  the editor and the MCP tools. Errors say what to do next (`code`, `message`, `hint`), reads send an `ETag`, and edits
+  accept `If-Match` and an `Idempotency-Key`, so a retry never applies an edit twice. The tutorial
+  [Script your network with the REST API](../tutorials/web-rest.md) walks through it. v1 is on for a server you
+  run yourself and off on the public copy until sign-in exists.
+- **Networks with continuous nodes open** (#1206 to #1208), read-only: the editor draws them and the inspector shows
+  each continuous node's distribution. Edit them in the desktop program
+  ([Build, organise and share](../tutorials/web-build.md#9-a-network-with-continuous-nodes), step 9).
+- **Undo brings the network back as it was** (#1209, #1210, #1395), for a batch of edits too: deleting an arc, setting
+  a table, changing states or deleting a node.
+- **Apple-silicon Macs and Arm servers** run the container image natively (#2180): it is published for linux/amd64
+  and linux/arm64.
+- **Fixes:** Back from the editor no longer leaves the start page stuck on "Working…" (#2162); a snapshot remembers
+  which tables are defaults (#1225); `create_network` and `new_network` take the same names as `rename_network`
+  (#1296); the jar and the container start without warnings you did not cause (#2103, #2181).
+- **For operators:** `GET /api/info` shows the commit the server was built from (#1392) and how many networks it
+  stores against its limit (#2154); learning actions are offered only when `UNBBAYES_WEB_LEARNING=on` (#2188); the
+  public copy's start page links the Privacy section below (#2137).
+- **Released versions only.** Web 1.1.0 is built on core 4.50.0 and the MCP module 1.2.2.
+
 ## What's new in 1.0.0
 
 1.0.0 is the first final release of the web editor. It has everything the release candidates had, which
@@ -219,9 +242,10 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
 
 ## Known limits
 
-- **Back button (known issue, #2162):** in a browser that keeps pages for its Back button (most do), pressing Back from the
-  editor to the start page can leave the start page on "Working…" with every button disabled. Go back through the
-  UnBBayes link in the page header instead, or reload the page. Fixed in Web 1.1.
+- **Continuous nodes are read-only:** a network with continuous nodes opens and shows each node's distribution, but
+  the web editor cannot change those nodes or compute beliefs for such a network yet; use the desktop program.
+- **REST API v1 on the public copy:** off until sign-in exists (Web 1.2.0). Run your own server to use it; until then
+  every REST caller is the same anonymous author, `rest`.
 - **Not in the web editor yet:** learning from data and the plug-ins (MEBN, OOBN, MSBN, PRM and others)
   are only in the desktop program. The plan for the first release, and what is still missing compared
   with the desktop, is in [issue #974](https://github.com/UnBBayes/unbbayes/issues/974).

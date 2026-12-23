@@ -1,85 +1,86 @@
 # What's new in {{core}}
 
-UnBBayes {{core}} (December 2026) follows [{{published}}](https://github.com/UnBBayes/unbbayes/releases/tag/v{{published}}),
-published on 6 December 2026 as the first release from GitHub since 4.22.18 (March 2020). Download {{core}} from the
-[{{core}} release page](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}})
-and follow [Install and run](../../get-started/install.md). The announcement is on the home site:
-[UnBBayes {{core}}: security and reliability fixes](https://unbbayes.org/news/2026-12-core-stable/); the one for {{published}}, with before and after pictures, is
-[UnBBayes {{published}}: a new editor](https://unbbayes.org/news/2026-12-new-editor/). This page lists what is new since {{published}}; earlier releases have their own pages, listed in
-[What's new](index.md), and {{published}}'s is [here]({{published}}.md).
+UnBBayes {{core}} (December 2026) follows 4.49.0 (13 December 2026). Download it from the
+[{{core}} release page](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}) and follow
+[Install and run](../../get-started/install.md). Earlier releases have their own pages, listed in
+[What's new](index.md).
 
-![asia.net in the {{core}} editor](../../assets/whats-new/{{core}}/after/light/02-edit.png#only-light)
-![asia.net in the {{core}} editor](../../assets/whats-new/{{core}}/after/dark/02-edit.png#only-dark)
+![File > Open from Gallery... in the {{core}} desktop application: the gallery's models with their credit, source and licence](../../assets/whats-new/{{core}}/after/light/open-from-gallery.png#only-light)
+![File > Open from Gallery... in the {{core}} desktop application: the gallery's models with their credit, source and licence](../../assets/whats-new/{{core}}/after/dark/open-from-gallery.png#only-dark)
 
 *Em português: [Novidades da versão {{core}}](../../pt/novidades/{{core}}.md).*
 
 ## What changed
 
-{{published}} was published on 6 December 2026. {{core}} adds {{since_bugs}} bug fixes (numbers {{since_bug_first}} to {{since_bug_last}} in
-[`RELEASE.txt`](../../../RELEASE.txt)), two small user-visible features and a new version of three plug-ins.
+{{core}} is about robust files and honest numbers: bad files fail with a clear message, the numbers are tighter,
+and the desktop is easier to use with a screen reader. It adds learning from data to the action layer, a gallery
+of networks, and faster compiling of large MEBN ground networks.
 
-### Security
+### New
 
-- **XMLBIF files can no longer read your files.** The XMLBIF (`.xml`) readers resolved *external XML entities*
-  (XXE): a crafted file could make UnBBayes read a local file or contact a URL (#752). They now refuse any
-  `DOCTYPE` declaration. UnBBayes {{published}} and older are affected, in the desktop application, the MCP server
-  and the web import. The [security note](../security-xmlbif-xxe.md) says what to do; until you upgrade, open
-  XMLBIF files only from people you trust.
+- **A gallery of networks** (#1894, #1801). Five bnlearn networks (Sachs, CHILD, Insurance, Hailfinder and
+  Win95pts) are in the repository's `examples/gallery/bnlearn/`, with per-table provenance, and their beliefs
+  match pgmpy within 1e-5. **File > Open from Gallery...** lists each model with its credit, source and licence,
+  downloads it from its source, checks it against a pinned SHA-256 and opens it. The networks are in the
+  repository, not in the desktop ZIP.
+- **Learning from data in the action layer** (#1088, #1089). `load_data` keeps a data set in the session (a CSV
+  file with a header row, or the learning text format), `learn_network` learns a network from it, and `fit_cpts`
+  learns the tables of the open network. They appear when a learner is installed: the Learning plug-in 1.16.0,
+  which follows this release.
+- **Larger MEBN ground networks compile** (#2109, #2069). The junction tree is triangulated with the min-fill
+  rule and seeded restarts; on one MEBN study's ground network the largest clique falls from 143,327,232 to
+  8,388,608 cells. Posteriors do not change.
+- **A demonstration MEBN**, `examples/mebn/ProcurementRedFlags` (#1983): public-procurement red flags with hidden
+  variables and noisy-or tables. It is in the repository; every probability is illustrative. See
+  [A PR-OWL 2 ontology in the MEBN editor](../../tutorials/prowl2.md#a-second-example-public-procurement-red-flags).
+- **Plug-ins can translate their menus** (#552): a resource bundle `<plugin id>.PluginResources` names the menu
+  entries and tool tips in each language.
+- **Documentation** (#151): five new pages, in English and Portuguese: Evaluating a network, Using UnBBayes as a
+  library, Architecture, Plug-ins: overview, and History.
 
-### Files
+### Fixed
 
-- **Saving is atomic** (#1035): a `.net`, `.dne` or `.xml` file is written to a temporary file next to the
-  target and then renamed over it, so a failure in the middle leaves the old file intact instead of a
-  half-written one.
-- Round trips that lost data are fixed: a `.net` node name with a space, comma, quote, backslash or open
-  parenthesis (#775, #879) and a `#` in an explanation text; a tab or line feed in an XMLBIF node or state name
-  (#777). A truncated `.net` file now reports that it does not conform instead of throwing a
-  `NullPointerException` (#776), and networks whose stored tables carry tiny float noise, such as
-  `Pathfinder.net`, compile instead of being refused as "not a distribution" (#714).
-
-### Inference
-
-- Junction tree: absorbing a message was wrong when the tables listed their variables in different orders
-  (#815); propagations in one session shared temporary tables and could corrupt each other (#816); after one
-  huge table every later propagation was up to 228 times slower (#838); marginals lost precision on very large
-  cliques (#847); inference no longer depends on object identity hash codes (#760).
-- Evidence: the joint probability of "not state" on a node with three or more states was wrong (#920);
-  entering a new soft-evidence likelihood without a reset applied the old and the new one (#921); conditional
-  soft evidence on nodes with no common clique gives a clear error instead of a `NullPointerException` (#922).
-  Influence diagrams: the probability of evidence was 0 after any finding and chance marginals were not
-  normalised (#193). `getAllDSeparatedNodes` missed nodes when given every node of the network (#192).
-
-### The editor
-
-- The window, Dock, About dialog and launcher icons show the **new UnBBayes brand mark**, the same as the
-  website's (#1271).
-- Resizing or moving a node while its arcs were being added or removed could throw a
-  `ConcurrentModificationException` (#1289).
-- The learning dialog's English title is "Edit the Learned Network" (#245), and menus that plug-ins add never
-  come after **Help**, which is always the last menu (#242).
-
-### Plug-ins
-
-- **Learning** ({{plugin:unbbayes.learning}}): new structure-learning algorithms (BDeu, BIC, AIC and K2 scores; tabu search and hill
-  climbing with restarts; PC-stable; greedy equivalence search; max-min hill climbing; bootstrap arc strength),
-  required and forbidden arcs, and a parameter fitter with priors and EM. Tools > Learning fills in missing
-  values with one EM over the whole network.
-- **LPE junction tree** ({{plugin:unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm}}) and **Noisy-MAX** ({{plugin:unbbayes.prs.bn.inference.extension.NoisyMax}}): algorithm names, option panels, tab names and
-  status texts follow the interface language (#534, #554).
+- **log4j 1.2 is removed** (#1735): it reached end of life in 2015 and has open CVEs. Logging goes through SLF4J
+  with Log4j 2, and `log4j2.xml` next to the launchers sets the levels. A `log4j.properties` file is no longer
+  read.
+- **Normalisation is tighter** (#2091): a posterior could sum to 0.9999646; the tolerance is now 1e-6.
+- **Corrupted files**: an empty or garbage `.dne` file is refused with an error, not loaded as an empty network
+  (#1200); a clique of more than 2^31 cells gives a clear error, not `NegativeArraySizeException` (#2194).
+- **Decisions and influence diagrams**: Evaluate on an influence diagram says it works on Bayesian networks only
+  (#306), and right-clicking a decision node's state in the evidence tree no longer shows an error (#291).
+- **Text-mode evidence files** (`-i FILE`) accept state names with spaces, and an unknown node or state is
+  reported with its line number (#292).
+- **MEBN queries finish** when a hub's children are all parents of one node (#2069).
+- **Accessibility and themes**: the network window's toolbar buttons have names (#1853); Help > About is readable
+  in the dark theme, with contrast of at least 4.5:1 (#1854).
+- A plug-in whose prerequisite plug-in is missing now gets a console warning instead of vanishing (#2367); the
+  Portuguese I/O conflict dialog reads correctly (#2368); the bundled bnlearn networks open laid out, not piled
+  at one point (#2467); the Edit the Learned Network dialog opens sized to the network (#491); the compile log no
+  longer races with the build (#998); the ALARM example has no overlapping nodes (#1777).
+- **UnBBayes Assistant (alpha)** fixes: see the Assistant's own release notes.
 
 ### For developers
 
-- A plug-in can name a **resource bundle** for the names and descriptions of the probability-function panels it
-  adds (the optional parameter `resourceBundle` of the `ProbabilityFunctionPanel` extension point), so their tab
-  names follow the user's language (#554).
-- In the [action layer](../../developer/action-layer.md), `remove_node` no longer fails after `set_states` on a
-  compiled network (#789).
+- **The early Spring Boot REST server is removed in 4.50.0** (#1564): the module `modules/unbbayes.server.springframework.boot`
+  and its `/api/networks` endpoints, deprecated in 4.49.0 (#1329). Use the web server's REST API v1.
+- `GlobalOptionsDialog`'s algorithm map now has `JRadioButton` keys (#552): a plug-in that overrides it must
+  change the key type and be rebuilt. New public types `DataLearner`, `DataTable` and `LearningActions`; the rest
+  are additions. The core compiles with one Java level, `--release 8` (#1440).
+
+## Known limits
+
+- **{{core}} is not on Maven Central yet.** The upload waits for Central's monthly cap on new artifact versions,
+  until 2027-01-01 (UTC). Until then, use the download.
+- **Learning from data needs the Learning plug-in 1.16.0**, which needs core {{core}} and follows this release.
+- Compiling a network with a clique above 2^20 cells can take seconds longer (up to 150 extra triangulations).
+  Shipped networks are unaffected.
+- A URL typed into **File > Open from Gallery...** opens without the SHA-256 check, and the dialog says so.
+- The Assistant is alpha.
 
 ## Version numbers
 
 Every component of UnBBayes is numbered `major.features.bugs`, counting features and bug fixes since its first
-release. From 4.22.18 to {{core}} the core gained **{{features}} features** (numbers {{feature_first}} to {{feature_last}}) and **{{bugs}} bug fixes**
-({{bug_first}} to {{bug_last}}). The full list, with the GitHub issue of each item, is in [`RELEASE.txt`](../../../RELEASE.txt). Each
+release. From 4.22.18 to {{core}} the core gained **{{features}} features** (numbers {{feature_first}} to {{feature_last}}) (the patch number restarts at each new feature, so bug fixes are not counted here). The full list, with the GitHub issue of each item, is in [`RELEASE.txt`](../../../RELEASE.txt). Each
 plug-in has its own number and `RELEASE.txt` in its module. "Names and versions" in
 [CONTRIBUTING.md](../../../CONTRIBUTING.md) explains the scheme.
 
