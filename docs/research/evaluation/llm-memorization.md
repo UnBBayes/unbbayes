@@ -37,13 +37,14 @@ twins, plausible twins read with stated predictions, story-blind references, and
 whose tables were written by a person or another vendor's model. The R1 pre-registration
 ([`PREREGISTRATION-R1.md`](https://github.com/UnBBayes/unbbayes/blob/main/mcp/eval/PREREGISTRATION-R1.md)
 §T3) already has the random, plausible and renamed twins and the never-seen baselines. It does not
-have the anonymized twins, the uniform and recalled-original references, or one query set per graph
-across versions. Those are proposed as an R1 deviation on
+have the anonymized twins, the uniform and recalled-original references, one query set per graph
+across versions, or a rule on who writes a never-seen network's tables (by a person or another
+vendor's model, with `incident` reported apart for Claude). Those four are proposed as an R1 deviation on
 [#1319](https://github.com/UnBBayes/unbbayes/issues/1319), for the maintainer's decision.
 
 !!! info "Facts and sources"
-    The model results come from `mcp/eval/results/build.jsonl` on `main`, last changed in `dda34219c`
-    (2026-12-07). `python3 mcp/eval/report.py` summarises them into
+    The model results come from `mcp/eval/results/build.jsonl`: the content of `dda34219c`
+    (2026-12-07, the run), on `main` since `2049ff6f0`. `python3 mcp/eval/report.py` summarises them into
     [`results/summary.md`](https://github.com/UnBBayes/unbbayes/blob/main/mcp/eval/results/summary.md),
     in the sections *Overview* and *Memorization*. No model was run again for this note.
 
@@ -266,7 +267,9 @@ a best case for plausibility, not a neutral never-seen baseline.
 ## Next steps
 
 - **Code:** R1 §T3 pre-registers renamed and plausible twins and never-seen baselines; anonymized
-  twins, the two references and fixed query sets per graph are proposed as an R1 deviation on
+  twins, the two references, fixed query sets per graph and the rule that never-seen networks get
+  tables written by a person or another vendor's model (`incident` reported apart for Claude) are
+  proposed as an R1 deviation on
   [#1319](https://github.com/UnBBayes/unbbayes/issues/1319). Adding the twins to
   `mcp/eval/run_eval.py` is still open, and so is logging the model versions
   ([#2598](https://github.com/UnBBayes/unbbayes/issues/2598)).
