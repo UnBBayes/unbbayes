@@ -36,6 +36,16 @@ class ClassTimeoutsTest(unittest.TestCase):
         self.assertEqual(b["a.Split"], (250.0, 20))
         self.assertNotIn("a.Bad", b)
 
+    def test_a_shard_name_with_an_unquoted_comma_is_mended(self):
+        # ci_baseline.py's --csv writes "newer-java (25, 27)" without quotes.
+        path = pathlib.Path(self.dir.name) / "commas.csv"
+        path.write_text("class,module,shard,runs,p50,p90,max\n"
+                        "a.Gui,unbbayes,newer-java (25, 27),4,7.2,7.5,8.0\n"
+                        "a.Plain,unbbayes,core,4,1,2,3\n")
+        b = ct.read_baseline(path)
+        self.assertEqual(b["a.Gui"], (7.5, 4))
+        self.assertEqual(b["a.Plain"], (2.0, 4))
+
     def test_budget_is_the_floor_or_k_times_p90_and_rare_classes_are_left_out(self):
         t = ct.budgets(ct.read_baseline(self.csv), k=3, floor=900, min_runs=3)
         self.assertEqual(t["a.Fast"], 900)

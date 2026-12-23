@@ -35,6 +35,25 @@ def _field(row, *names):
     raise KeyError(names[0])
 
 
+def _rows(f):
+    """Yield the CSV's rows as dicts, mending rows whose job or shard name held an unquoted comma.
+
+    ci_baseline.py writes names such as ``newer-java (25, 27)`` without quotes, so such a row has
+    more fields than the header. The extra fields belong to that name column: every column to its
+    right is read from the end of the row instead.
+    """
+    reader = csv.reader(f)
+    header = next(reader, None)
+    if header is None:
+        return
+    text = next((i for i, h in enumerate(header) if h in ("shard", "job")), None)
+    for fields in reader:
+        extra = len(fields) - len(header)
+        if extra > 0 and text is not None:
+            fields = fields[:text] + [",".join(fields[text:text + extra + 1])] + fields[text + extra + 1:]
+        yield dict(zip(header, fields))
+
+
 def read_baseline(path):
     """Return {class: (p90, runs)} from the baseline CSV, keeping each class's largest p90.
 
@@ -42,7 +61,7 @@ def read_baseline(path):
     """
     out = {}
     with open(path, newline="") as f:
-        for row in csv.DictReader(f):
+        for row in _rows(f):
             name = (row.get("class") or "").strip()
             try:
                 p90 = float(_field(row, "p90", "p90_s"))
