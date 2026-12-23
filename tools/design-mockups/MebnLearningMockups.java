@@ -466,8 +466,8 @@ public class MebnLearningMockups {
 				small(t("One report for each object.", "Um relatório para cada objeto."), 192), g(9), DesignKit.strong("ReportedRegion → Region"), g(2),
 				small(t("6.7 reports for each region on average, 13 at most.", "6,7 relatórios por região em média, 13 no máximo."), 192), g(14), DesignKit.strong(t("First rows", "Primeiras linhas")), g(5),
 				table(new int[] { 40, 80 }, 24, -1, new String[] { "id", "GISReport", "ImageType…" }, new Object[] { "p1", "Road", "Wheeled" }, new Object[] { "p2", "Road", "Wheeled" }), g(14),
-				DesignKit.note(t("<b>TimeStep links 400 rows each.</b> Above about 12, UnBBayes can't build the table for an arc across that link, so the learner won't use it that way.",
-						"<b>TimeStep liga 400 linhas cada.</b> Acima de umas 12, o UnBBayes não monta a tabela de um arco por essa ligação, então o aprendiz não a usa assim."), 178, false));
+				DesignKit.note(t("<b>TimeStep links 400 rows each.</b> The learner may still find an arc across that link. Above about 12 rows, Ask may not be able to answer questions that use it.",
+						"<b>TimeStep liga 400 linhas cada.</b> O aprendiz ainda pode achar um arco por essa ligação. Acima de umas 12 linhas, Perguntar talvez não consiga responder perguntas que o usem."), 178, false));
 		return page(t("Your tables", "Suas tabelas"), t("Check that every table is here and that the links between them are right.", "Confira se todas as tabelas estão aqui e se as ligações estão certas."), stack(source(), beside(stack(tbl, map), insp, 292)));
 	}
 
