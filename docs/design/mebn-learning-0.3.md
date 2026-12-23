@@ -86,8 +86,8 @@ shows its links and first rows.
   and marks each as *proposed*, and **Edit keys…** opens before the user can continue. UnBBayes writes the answers to the run
   folder, never into the user's.
 - **A key can have several columns.** **Edit keys…** opens the page below.
-- **A relation with more than about 18 rows for one parent** gets a note, because UnBBayes can't build the table for some
-  arcs that cross it.
+- **A relation with too many rows for one parent** gets a note, because UnBBayes can't build the table for some arcs that cross it. The limit depends
+  on the states of the column at the far end: about 18 rows with two states, and about 12 with three. The note gives the limit for the tables at hand.
 
 **Edit keys…** answers two questions for one table: what names a row, and where its links go. It says at once whether the ticked columns tell
 all rows apart, and how many rows each link matches. A link to a table with a key of several columns needs one column for each part.
@@ -122,6 +122,10 @@ all rows apart, and how many rows each link matches. A link to a table with a ke
   point at them, then the order in the file. Drag, or Alt+Up and Alt+Down, moves a row.
 - **Treat as** offers Category, Number, Date and Leave out. A **number** shows its three groups and their cut points (*up to
   12, 12 to 40, over 40*), which can't be changed in 0.3.0. A **date** isn't learned, but it is used to test on later rows.
+- **A category with more than 6 different values is merged:** the 5 most frequent stay, and the rest become one state, *other*. The row says so before the user
+  continues: *Keeps ATL, BOS, LAX, MCO and ORD. The 4 other values, in 31 rows, become “other”.* A tooltip lists the merged values. This can't be changed in 0.3.0.
+- **A column of whole numbers with at most 6 different values is a category,** with one state for each number, and the row says *Few different numbers, so each is a state.*
+  An empty value learned as *missing* is a state of its own, on top of these limits.
 - Columns that look like identifiers or free text start unticked, with the reason.
 - **Columns that give the answer away** can be left out here, and the panel on the right says when to. The user often notices only later, so
   Review offers it too: *TerrainType gives the answer away…* asks *Leave TerrainType out and learn again?*
@@ -281,7 +285,11 @@ On the small tables, *ObjectType → MTI* has support 0.97, and only 8 of 20 ran
 - **Before any of them** shows what the evidence changed.
 - **How far to trust it** stays beside every answer: the column's label and gain from Quality, whether the row was used for learning (then the answer *isn't a
   test*), and the cases behind it. A line under 20 cases is marked.
+- **A merged value says so.** In **What is known**, *SFO* shows as *SFO, learned as “other”*. For a *what if*, the list offers the states the model has. When the
+  asked column has merged values, the answer has one line, *other (4 values)*, with the values in its tooltip, and never a line for *SFO* alone. If the asked row's own value
+  is merged, the page says *The model doesn't tell SFO apart from the other 3 values in “other”.*
 - **Calculated exactly from the learned model** is the status line. It doesn't say *exact answer*: the calculation is exact, and the model may still be wrong.
+  It shows only for an answer that passed the check in logarithms (change 6). When that check can't run, there is no answer, and the page gives the reason.
 - If the asked column is *Not clear*, *Worse* or *No better* in Quality, that card is in the warning colour and moves above the answer.
 
 ## Check the learner
@@ -328,7 +336,7 @@ HTML or Markdown.
 | Learn | – | `06` | `07`. Cancelled: *You stopped this run.* and **Run again** | – |
 | Quality | Fewer than 20 rows in the main table: *Too few rows to test. The model below is untested.* Fewer than 30 days or groups in the test: every label is *Not clear* (`09`). Fewer than 10: also no range | Changing the picked column: the card keeps its last answer | No column better is a result: `19` | – |
 | Review | No arcs: *It found no arcs. Every column stands alone.* | Learning one column again: its node pulses once and the status bar says so | – | **Remove this arc** while it works |
-| Ask | No row chosen: the answer side says *Choose a row to see an answer* | *Working it out… 2 s* and **Cancel** | Too large to answer exactly: *This row is linked to too many others for an exact answer*, naming the link | **Ask** without a row |
+| Ask | No row chosen: the answer side says *Choose a row to see an answer* | *Working it out… 2 s* and **Cancel** | Too large to answer exactly: *This row is linked to too many others for an exact answer*, naming the link. Not checked: *This answer couldn't be checked, so it isn't shown*, with the reason | **Ask** without a row |
 
 ## What ships when
 
@@ -352,17 +360,17 @@ leaves `h5.py` and its published results alone. It takes `--max-parents` (2 or 3
 |---|---|---|
 | 1 | **Progress events,** one JSON object a line on standard error, each with `"v": 1`. The last one is `done`, `failed` (with the step and exit code) or `cancelled`. They are also saved as `events.jsonl` in the run folder | The Learn page, and reopening a run that failed. Any other line goes to Details. A run with no last event is shown as failed |
 | 2 | **Keys:** list every empty or unmatched key instead of dropping the relation or stopping at the first; accept the user's choice; accept keys of several columns | Today 3 empty keys in 400 rows drop the whole relation |
-| 3 | **Real state names** in the exported MTheory and in answers. The exporter writes a legal, unique name for one that a table script can't hold (spaces, accents, a leading digit, a reserved word, two values that become the same name). The original value stays in `mapping.json`, and the window shows that one. No value reaches a script unescaped | Today *Tracked* is written `Object__ObjectType_s1`, so the user can't recognise their own data in the editor |
+| 3 | **Real state names** in the exported MTheory and in answers. The exporter writes a legal, unique name for one that a table script can't hold (spaces, accents, a leading digit, a reserved word, two values that become the same name, a value already called *other* or *missing* beside the learner's own state). The original value stays in `mapping.json`, and the window shows that one. No value reaches a script unescaped | Today *Tracked* is written `Object__ObjectType_s1`, so the user can't recognise their own data in the editor |
 | 4 | **Held-out report:** per column, given all other known values, against the frequencies; the same from its parents alone, under another name, and against the one-row method; each arc's own gain, with the column learned again from its other arcs only; all with ranges adjusted for the number of columns, their level, rows and days or groups; later rows when there is a date; hits in the top 10%; how many of 20 random halves found each arc; the reversed order. No *Better* or *Worse* below 30 days or groups. With a date in any table: learning and test periods, and how often the test rows were used, by the data's fingerprint and the test period. Ranges resample days or groups, and are left out below 10. A test: a second parent that is a copy of the first gets no ✓. Learned, scored and exported with `VALUE` and `ANY` only | The Quality page. The window computes no measure itself |
-| 5 | **A missing Java is reported as such** | Today the message is *cannot write the run folder*, with the exit code of a disk problem |
-| 6 | **A question carries the row's links and only the rows near it,** on both paths. Near means connected to it by the learned arcs, directly or through other rows. If a limit cuts that set, the answer reports it | With 400 objects, 3 of the 5 questions of the check failed: a table of 2.7 billion cells. With the links and the near rows, the same questions took about 1.6 s |
+| 5 | **A missing Java is reported as such, however it is missing:** the reason `java-not-found` and exit code 2 | Without Java on the `PATH`, the message is right today, with exit code 2. When `--java` names a file that isn't there, it is *cannot write the run folder*, with exit code 3, a disk problem's. The window passes `--java`, so its users would get the wrong one |
+| 6 | **A question carries the row's links and only the rows near it,** on both paths. Near means connected to it by the learned arcs, directly or through other rows. If a limit cuts that set, the answer reports it. **Every answer comes from a calculation that is checked in logarithms:** the one `query` gets in #2915, or MEBN's own once #2926 is fixed. If the check can't run, there is an error and no answer | With 400 objects, 3 of the 5 questions of the check failed: a table of 2.7 billion cells. With the links and the near rows, the same questions took about 1.6 s. With many findings that contradict each other, MEBN 1.23.0 can answer 0 and 1 where 0.004 and 0.996 is right, with no error (#2926), and the check's questions go through `compare`, which doesn't notice |
 | 7 | **`report.json` gains** `summary` (the two averages) and the names of the arcs that can't be learned. Existing fields don't change | Compare and Review |
 | 8 | **Exclude an arc, and choose between equal paths,** as options that learn one column again | Review |
 
 ```json
 {"v": 1, "event": "step", "step": "learn", "state": "done", "seconds": 0.01, "detail": {"arcs": 6}}
 {"v": 1, "event": "step", "step": "test", "state": "running", "detail": {"round": 3, "of": 5}}
-{"v": 1, "event": "run", "state": "failed", "step": "export", "exit": 3, "reason": "java-not-found"}
+{"v": 1, "event": "run", "state": "failed", "step": "export", "exit": 2, "reason": "java-not-found"}
 ```
 
 ## The parts, and the patterns they use
@@ -459,6 +467,8 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | Don't rely on this model to predict … | Não confie neste modelo para prever … | Low quality |
 | Ask, question | Perguntar, pergunta | Query, run |
 | Cases | Casos | Support, n |
+| SFO, learned as “other” · other (4 values) | SFO, aprendido como “outros” · outros (4 valores) | Rare, unknown, misc |
+| This answer couldn't be checked, so it isn't shown | Não foi possível conferir esta resposta, por isso ela não aparece | Numerical underflow |
 | Recovered · Missed · Added · Other path | Recuperado · Perdido · Adicionado · Outro caminho | In both, false negative |
 
 Portuguese pictures: [Start](../assets/design/mebn-learning-0.3/light-pt/01-start.png),
@@ -510,14 +520,14 @@ The PM splits these rows into issues when this page merges; the [draft split](ht
 
 | # | Builds | Done when |
 |---|---|---|
-| 1 | Pipeline changes 1, 5 and 7 | A test reads the events of a good, a failed and a cancelled run; without Java, the reason is `java-not-found` |
-| 2 | Pipeline changes 2 and 3 | A copy of the example with 12 empty and 3 unmatched keys gives the counts in `04`; the exported MTheory has a state called *Tracked*; a test has one of each name a script can't hold |
-| 3 | Pipeline changes 4, 6 and 8, as the own-data command | The example gives the numbers in `08`, `09`, `10`, `12`, `18` and `19` with the same splits; five questions at 400 objects all answer; on a small table, the answer with the near rows equals the answer with all rows. Three issues, in this order: 6, then 4, then 8 |
+| 1 | Pipeline changes 1, 5 and 7 | A test reads the events of a good, a failed and a cancelled run; without Java on the `PATH`, and with a `--java` that names no file, the reason is `java-not-found` and the exit code 2 |
+| 2 | Pipeline changes 2 and 3 | A copy of the example with 12 empty and 3 unmatched keys gives the counts in `04`; the exported MTheory has a state called *Tracked*; a test has one of each name a script can't hold. That copy is `Report-problems.csv` in [the example's folder](#the-pictures) |
+| 3 | Pipeline changes 4, 6 and 8, as the own-data command | On the tables and splits in [the example's folder](#the-pictures), the command gives the numbers in its `results`, which are those in `08` to `12`, `18` and `19`; five questions at 400 objects all answer; on a small table, the answer with the near rows equals the answer with all rows; on both paths, with 400 findings for each of two states, in blocks and alternating, the answer equals the closed form, for a node of two states and one of three. Three issues, in this order: 6, then 4, then 8 |
 | 4 | The window: start page, both step rails, Recent, program missing | `01`, `02`; a unit test for each state of a step |
-| 5 | Data, Edit keys, and Columns | `03`, `04`, `05`, `17`; order changed by keyboard alone |
+| 5 | Data, Edit keys, and Columns | `03`, `04`, `05`, `17`; order changed by keyboard alone; a column with 9 different values names the 5 it keeps and counts the rows in *other* |
 | 6 | Learn, for both paths | A fake program drives done, running, failed and cancelled; `06`, `07` |
 | 7 | Quality, with its export | `08`, `09`, `18`, `19` |
-| 8 | Review and Ask | `10`, `11`, `12`; a test fails if an arc crosses a group's title |
+| 8 | Review and Ask | `10`, `11`, `12`; a test fails if an arc crosses a group's title; a merged value shows as *learned as “other”* |
 | 9 | Check the learner: set up, learn, review, ask, compare | `13` to `16`; nothing 0.2.0 checks is lost (Windows paths, a folder that isn't empty, exit codes) |
 | 10 | Tutorial and pictures, EN and PT | Follows the six steps on one real dataset, with its true result |
 
@@ -539,6 +549,8 @@ Core 4.50.0's theme and today's palette.
   own-data pages treat those tables as if a user had brought them.
 - **The results are real,** from `mebn-learning` on main at that date. The held-out comparison with the overall frequencies, the
   top-10% counts and the near-rows questions came from small scripts on top of it, because no command gives them yet.
+- **The tables, the splits, the scripts and their output are in the repository,** in [`tools/design-mockups/mebn-learning-data`](https://github.com/UnBBayes/unbbayes/tree/main/tools/design-mockups/mebn-learning-data).
+  Its README has each file's SHA-256 and the commands that give the numbers again.
 - **The tables with dates** (`18`) are the first 360 objects and reports of that set, with a date I added: two reports a day, on 30 days a month. **The change in
   May is made up:** the image report's codes *Tracked* and *Wheeled* are swapped from then on. The data, the change and the split were written down before the run, and it was run once.
 - **The gains** in `08` and `09` hide whole regions with their objects and reports, in five rounds. In `18`, the random days are also in five rounds.

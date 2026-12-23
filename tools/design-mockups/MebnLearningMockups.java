@@ -466,8 +466,8 @@ public class MebnLearningMockups {
 				small(t("One report for each object.", "Um relatório para cada objeto."), 192), g(9), DesignKit.strong("ReportedRegion → Region"), g(2),
 				small(t("6.7 reports for each region on average, 13 at most.", "6,7 relatórios por região em média, 13 no máximo."), 192), g(14), DesignKit.strong(t("First rows", "Primeiras linhas")), g(5),
 				table(new int[] { 40, 80 }, 24, -1, new String[] { "id", "GISReport", "ImageType…" }, new Object[] { "p1", "Road", "Wheeled" }, new Object[] { "p2", "Road", "Wheeled" }), g(14),
-				DesignKit.note(t("<b>TimeStep links 400 rows each.</b> Above about 18, UnBBayes can't build the table for an arc across that link, so the learner won't use it that way.",
-						"<b>TimeStep liga 400 linhas cada.</b> Acima de umas 18, o UnBBayes não monta a tabela de um arco por essa ligação, então o aprendiz não a usa assim."), 178, false));
+				DesignKit.note(t("<b>TimeStep links 400 rows each.</b> Above about 12, UnBBayes can't build the table for an arc across that link, so the learner won't use it that way.",
+						"<b>TimeStep liga 400 linhas cada.</b> Acima de umas 12, o UnBBayes não monta a tabela de um arco por essa ligação, então o aprendiz não a usa assim."), 178, false));
 		return page(t("Your tables", "Suas tabelas"), t("Check that every table is here and that the links between them are right.", "Confira se todas as tabelas estão aqui e se as ligações estão certas."), stack(source(), beside(stack(tbl, map), insp, 292)));
 	}
 
@@ -612,7 +612,7 @@ public class MebnLearningMockups {
 					wrap(t("The learner hides a fifth of the objects, learns from the rest, and predicts the hidden ones. It does this five times, so every value is tested once. Quality shows the result.",
 							"O aprendiz esconde um quinto dos objetos, aprende com o resto e prevê os escondidos. Faz isso cinco vezes, então cada valor é testado uma vez. Qualidade mostra o resultado."), 700)));
 		}
-		String log = failed ? "$ mebn-learning learn-data vehicle-tables --out run-3 --progress json\nread    6 types, 7 templates, 2462 rows\nlearn   6 arcs; theory.json, report.md\nexport  [Errno 2] No such file or directory: '/bin/java'\nfailed  step=export exit=3"
+		String log = failed ? "$ mebn-learning learn-data vehicle-tables --out run-3 --progress json\nread    6 types, 7 templates, 2462 rows\nlearn   6 arcs; theory.json, report.md\nexport  there is no 'java' at /bin/java\nfailed  step=export exit=2 reason=java-not-found"
 				: "$ mebn-learning learn-data vehicle-tables --out run-2 --progress json\nread    6 types, 7 templates, 2462 rows\nlearn   6 arcs; theory.json, report.md\nexport  learned.ubf, learned.owl\ntest    split 1 of 5 done\ntest    split 2 of 5 done\ntest    split 3 of 5";
 		JTextArea out = new JTextArea(log);
 		out.setFont(DesignKit.mono(12f));
