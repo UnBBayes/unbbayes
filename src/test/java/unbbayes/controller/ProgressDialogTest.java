@@ -36,32 +36,33 @@ public class ProgressDialogTest {
 		}
 	}
 
-	@Test
-	public void aShortJobClosesTheDialogAtOnce() {
-		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
-		Steps steps = new Steps(2000);	// over NEED_DIALOG_VALUE (1,000), so the dialog is shown
-		ProgressDialog dialog = new ProgressDialog("test", steps);
-		long start = System.nanoTime();
-		boolean completed = dialog.load();
-		long millis = (System.nanoTime() - start) / 1000000L;
-		dialog.dispose();
-		assertTrue("the job completes", completed);
-		assertEquals("every step ran", 2000, steps.done);
-		// the old floor was one 500 ms monitor tick; a slow machine still opens and closes a dialog well under it
-		assertTrue("load() took " + millis + " ms", millis < 400);
-	}
-
-	/** Several in a row: the window-opened check also closes a dialog whose job ended before it appeared. */
-	@Test
-	public void manyShortJobsInARow() {
-		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
-		long start = System.nanoTime();
-		for (int i = 0; i < 5; i++) {
-			ProgressDialog dialog = new ProgressDialog("test " + i, new Steps(1001));
-			assertTrue(dialog.load());
+	/** One load: the dialog is shown, since the job is over {@code NEED_DIALOG_VALUE} (1,000) steps. */
+	private static void load(int steps) {
+		Steps job = new Steps(steps);
+		ProgressDialog dialog = new ProgressDialog("test", job);
+		try {
+			assertTrue("the job completes", dialog.load());
+			assertEquals("every step ran", steps, job.done);
+		} finally {
 			dialog.dispose();
 		}
+	}
+
+	/**
+	 * Ten loads in a row take well under ten monitor ticks. Before the fix each load waited for at least one 500 ms tick,
+	 * so ten took 5 s or more; 4 s leaves 400 ms a dialog for a slow runner. The first dialog of a JVM also pays for the
+	 * toolkit's start-up (almost 0.9 s under xvfb on Java 25), so one untimed load comes first. Alternating job sizes
+	 * cover a job that ends before its dialog appears (the window-opened check) and one that ends after.
+	 */
+	@Test
+	public void shortJobsCloseTheirDialogsAtOnce() {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		load(1001);	// warm-up, not timed
+		long start = System.nanoTime();
+		for (int i = 0; i < 10; i++) {
+			load(i % 2 == 0 ? 1001 : 200000);
+		}
 		long millis = (System.nanoTime() - start) / 1000000L;
-		assertTrue("5 loads took " + millis + " ms", millis < 2000);	// at least 2,500 ms before the fix
+		assertTrue("10 loads took " + millis + " ms", millis < 4000);
 	}
 }
