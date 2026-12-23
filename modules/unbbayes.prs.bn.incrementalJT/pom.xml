@@ -6,7 +6,7 @@
 	<name>Incrementally/dynamically compile junction tree structures</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.0.5-SNAPSHOT</version>
+	<version>1.0.5</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>

@@ -6,7 +6,7 @@
 	<name>Uncertainty Modeling Process for Semantic Technologies</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.2.2-SNAPSHOT</version>
+	<version>1.2.2</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
@@ -16,6 +16,13 @@
 			<distribution>manual</distribution>
 		</license>
 	</licenses>
+	<properties>
+		<!-- The core this plug-in is built and tested on, as in Monte Carlo (#2062): the reactor's SNAPSHOT by default,
+		     because core 4.50.0 is not on Maven Central before 2027-01-01 (#1038). The "release" profile sets it to the
+		     released core below. -->
+		<unbbayes.core.release>4.50.0</unbbayes.core.release>
+		<unbbayes.core.version>4.51.0-SNAPSHOT</unbbayes.core.version>
+	</properties>
 	<issueManagement>
 		<system>SourceForge Tracker</system>
 		<url>http://sourceforge.net/tracker/?group_id=47519
@@ -165,7 +172,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.51.0-SNAPSHOT</version>
+				<version>${unbbayes.core.version}</version>
 			</dependency>
 			
 				<!-- JavaHelp for the UMP-ST help window. The core dropped JavaHelp in #449,
@@ -255,4 +262,53 @@
   		</site>
 	</distributionManagement>
 	<description>Uncertainty Modeling Process for Semantic Technologies, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
+	<!--
+		Release build (plugins-p3, #2755; versioning.md section 8, as plugins-p2 in #2370): a final UMP-ST release has no
+		SNAPSHOT in its own version or in any dependency, so it is built on the released core. Run:
+		mvn -Prelease verify. One exception (#1642, #2050): the core's tests jar is not on Maven Central, so the tests take
+		it from the reactor's core, at test scope only.
+	-->
+	<profiles>
+		<profile>
+			<id>release</id>
+			<properties>
+				<release.allowSnapshots>false</release.allowSnapshots>
+				<unbbayes.core.version>${unbbayes.core.release}</unbbayes.core.version>
+			</properties>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-enforcer-plugin</artifactId>
+						<version>3.7.0</version>
+						<executions>
+							<execution>
+								<id>released-dependencies-only</id>
+								<phase>validate</phase>
+								<goals>
+									<goal>enforce</goal>
+								</goals>
+								<configuration>
+									<skip>${release.allowSnapshots}</skip>
+									<rules>
+										<requireReleaseVersion>
+											<message>A final release cannot have a SNAPSHOT version (versioning.md section 8).</message>
+										</requireReleaseVersion>
+										<requireReleaseDeps>
+											<message>A final UMP-ST release cannot depend on a SNAPSHOT, the core included (versioning.md section 8).</message>
+											<onlyWhenRelease>false</onlyWhenRelease>
+											<excludes>
+												<exclude>org.unbbayes:unbbayes:*:test-jar:test</exclude>
+											</excludes>
+										</requireReleaseDeps>
+									</rules>
+									<fail>true</fail>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 </project>

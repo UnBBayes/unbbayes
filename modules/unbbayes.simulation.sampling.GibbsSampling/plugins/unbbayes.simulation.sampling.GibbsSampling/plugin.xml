@@ -13,7 +13,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.simulation.sampling.GibbsSampling" path="unbbayes.simulation.sampling.GibbsSampling-1.4.1-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.simulation.sampling.GibbsSampling" path="unbbayes.simulation.sampling.GibbsSampling-1.4.1.jar" type="code" >
         	<export prefix="*"/>
         </library>
     </runtime>
