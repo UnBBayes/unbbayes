@@ -38,6 +38,7 @@ import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
+import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.util.ApplicationPropertyHolder;
@@ -537,7 +538,10 @@ public final class HeadlessMebn {
 		 *                 and size (#2477): that step cannot be stopped and is where a model with many parents spends its
 		 *                 time. After the build, once the junction tree exists, the largest clique is checked. The cap does
 		 *                 not bound the time or the memory of the junction tree step itself: use {@link #timeoutMillis(long)}
-		 *                 and the JVM's heap size for those. 0 (default) for no cap.
+		 *                 and the JVM's heap size for those. A cap replaces the engine's own table budget, and 0 (default)
+		 *                 leaves that budget in place: {@link SSBNTableBudget}, the heap over 2048 bytes a cell (at least 1,048,576) a table and an estimated
+		 *                 100,000,000 for the junction tree, checked before any table is built and also reported as
+		 *                 {@link ErrorCode#CELL_CAP_EXCEEDED} (#2592).
 		 */
 		public Options maxCells(long maxCells) {
 			this.maxCells = maxCells;
@@ -816,7 +820,7 @@ public final class HeadlessMebn {
 			} catch (Exception e) {
 				// the engine may wrap the early cell cap of newGenerator: give it its own code, not SSBN_FAILED
 				for (Throwable t = e; t != null; t = t.getCause()) {
-					if (t instanceof FamilyTooLarge) {
+					if (t instanceof FamilyTooLarge || t instanceof SSBNTableTooLargeException) {
 						throw new HeadlessMebnException(ErrorCode.CELL_CAP_EXCEEDED, t.getMessage(), t);
 					}
 				}
@@ -890,6 +894,10 @@ public final class HeadlessMebn {
 			}
 		};
 		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
+		if (maxCells > 0) {
+			// the call's cap replaces the engine's default table budget (#2592), so a cap above it is honoured
+			generator.setMaxTableCells(maxCells);
+		}
 		// No step-by-step log: nothing here reads it, and with a log the generator also saves every SSBN as an XMLBIF file under
 		// examples/MEBN/SSBN of the working folder (SSBNDebugInformationUtil), which was 28% of the time of a query (#2617).
 		generator.setLogEnabled(false);

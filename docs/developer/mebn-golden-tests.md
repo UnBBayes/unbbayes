@@ -123,6 +123,11 @@ each one a test:
   and 14,348,907 cells in LahoreBombing34. Their cases set `maxCells` to 10,000,000, so the questions that need that table
   are recorded as `CELL_CAP_EXCEEDED`; the others are answered. LahoreBombing35 and the plug-in's own LahoreBombing answer
   every question.
+- Without a case cap, the engine's own table budget applies (1,048,576 cells,
+  [#2592](https://github.com/UnBBayes/unbbayes/issues/2592)). `StarTrek_Laxmi` without its situation file asks
+  `ItExists(ST0)` and `ItExists(ST1)` for a table of 29,296,875 cells (10 ground parents), so both are recorded as
+  `CELL_CAP_EXCEEDED` in about half a second. Before the budget they ran out of memory, after 1 to 10 seconds depending on
+  the heap, and were recorded as `SSBN_FAILED` ([#2555](https://github.com/UnBBayes/unbbayes/issues/2555)).
 
 A model with no entities and no situation file gets its own in the case (`"entities": {"Pizza": ["pizza1"]}`), added for
 each query only, so its MFrags are still built and compiled.

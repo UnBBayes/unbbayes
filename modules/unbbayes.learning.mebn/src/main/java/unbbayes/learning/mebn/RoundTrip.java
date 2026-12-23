@@ -76,7 +76,36 @@ public final class RoundTrip {
 	 */
 	public static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, String resident,
 			String... arguments) throws Exception {
-		return query(mebn, gates, false, resident, arguments);
+		return query(mebn, gates, false, false, resident, arguments);
+	}
+
+	/**
+	 * Same, with the MEBN plug-in's default cell budgets in force (#2592): an SSBN with a node table or an estimated junction tree over
+	 * them is refused, before any table is built, with its {@code SSBNTableTooLargeException}. For {@code Main query}, which lists such a
+	 * query as not built. Every other query of this class, H9's and the sizes pass included, runs without the budgets (see
+	 * {@link #noEngineBudgets(LaskeySSBNGenerator)}).
+	 */
+	public static Result queryWithEngineBudgets(MultiEntityBayesianNetwork mebn, Map<String, String> gates, String resident,
+			String... arguments) throws Exception {
+		return query(mebn, gates, false, true, resident, arguments);
+	}
+
+	/**
+	 * Turns the MEBN plug-in's cell budgets off on this generator (#2592): its table budget (heap / 2048 bytes a cell, at least 2^20) and its
+	 * junction tree budget (100,000,000 cells). H9's queries, the sizes pass and the sample Grounder measure every query whatever its size, as they did before the
+	 * budgets existed, so their results do not depend on the heap. By reflection, and a no-op on a plug-in without the setters, because the
+	 * Python bridge compiles this module against the released plug-in (build_bridge.py's MEBN_PLUGIN_VERSION).
+	 */
+	public static void noEngineBudgets(LaskeySSBNGenerator generator) {
+		for (String setter : new String[] { "setMaxTableCells", "setMaxJunctionTreeCells" }) {
+			try {
+				generator.getClass().getMethod(setter, long.class).invoke(generator, 0L);
+			} catch (NoSuchMethodException e) {
+				// a plug-in before MEBN 1.23.0: no budgets to turn off
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException("could not turn off the MEBN plug-in's cell budget (" + setter + ")", e);
+			}
+		}
 	}
 
 	/** Set by the pruner identity check (R31): called with the SSBN just before the d-separation pruner would run; the build then stops with {@link ProbeDone}. */
@@ -119,7 +148,7 @@ public final class RoundTrip {
 			throws Exception {
 		currentHubReport = exporter.getHubReport();
 		try {
-			query(mebn, nativeGates(exporter), true, resident, arguments);
+			query(mebn, nativeGates(exporter), true, false, resident, arguments);
 		} catch (Exception e) {
 			for (Throwable t = e; t != null; t = t.getCause()) {
 				if (t instanceof SizesReached) {
@@ -255,8 +284,8 @@ public final class RoundTrip {
 		return ordered;
 	}
 
-	static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, boolean sizesOnly, String resident,
-			String... arguments) throws Exception {
+	static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, boolean sizesOnly, boolean engineBudgets,
+			String resident, String... arguments) throws Exception {
 		List<String> warnings = unobservedGates(mebn, gates);
 		warnings.addAll(missingRelations(mebn));
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
@@ -277,6 +306,9 @@ public final class RoundTrip {
 				throw new SizesReached(largestClique((ProbabilisticNetwork) ssbn.getNetwork()), (ProbabilisticNetwork) ssbn.getNetwork());
 			}
 		} : new LaskeySSBNGenerator(parameters);
+		if (!engineBudgets) {
+			noEngineBudgets(generator);
+		}
 		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
 		MEBNQueryService service = new MEBNQueryService();
 		Query query = service.createQuery(mebn, resident, arguments);
