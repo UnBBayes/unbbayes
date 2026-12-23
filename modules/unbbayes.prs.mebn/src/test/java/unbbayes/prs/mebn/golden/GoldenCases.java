@@ -359,8 +359,11 @@ final class GoldenCases {
 	}
 
 	/**
-	 * @return SHA-256 (hex) of a table: each variable name followed by a newline, in UTF-8, then each cell's 4 bytes of IEEE
-	 *         754 float bits, big-endian. Hashing the bits keeps the per-PR build fast and is exact.
+	 * @return SHA-256 (hex) of a table: each variable name followed by a newline, in UTF-8, then each cell widened to double
+	 *         and written as the 8 bytes of {@link Double#doubleToLongBits}, big-endian. Hashing the bits keeps the per-PR
+	 *         build fast and is exact. {@code doubleToLongBits} folds every NaN to one value, so a NaN cell hashes the same
+	 *         whatever its payload; {@code -0.0} and {@code 0.0} keep different bits, so a zero that changes sign changes the
+	 *         hash (the decimal-text hash of the first version did the same: "-0.0" against "0.0").
 	 */
 	static String sha256(List<String> variables, float[] cells) {
 		try {
@@ -368,9 +371,9 @@ final class GoldenCases {
 			for (String v : variables) {
 				md.update((v + "\n").getBytes(StandardCharsets.UTF_8));
 			}
-			ByteBuffer bits = ByteBuffer.allocate(4 * cells.length);	// big-endian by default
+			ByteBuffer bits = ByteBuffer.allocate(8 * cells.length);	// big-endian by default
 			for (float c : cells) {
-				bits.putFloat(c);
+				bits.putLong(Double.doubleToLongBits(c));
 			}
 			byte[] digest = md.digest(bits.array());
 			StringBuilder hex = new StringBuilder();
