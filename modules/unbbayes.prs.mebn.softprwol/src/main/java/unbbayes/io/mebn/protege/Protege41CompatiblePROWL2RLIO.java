@@ -364,10 +364,13 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 			if (condition.getAsBoolean()) {
 				return true;
 			}
-			long leftMillis = (deadline - System.nanoTime()) / 1000000L;
-			if (leftMillis <= 0) {
+			// compare in nanoseconds and round the sleep up: rounding the time left down to whole milliseconds
+			// returned up to 1 ms before the longest wait
+			long leftNanos = deadline - System.nanoTime();
+			if (leftNanos <= 0) {
 				return false;
 			}
+			long leftMillis = (leftNanos + 999999L) / 1000000L;
 			try {
 				Thread.sleep(Math.min(step, leftMillis));
 			} catch (InterruptedException e) {
