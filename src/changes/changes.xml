@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="add" issue="2588">
+				Interval answers, step 3: a new IntervalProvenance turns the table ranges the user gave into the ranges the interval computation uses, and the answer names which tables it used as ranges and which it treated as single numbers.
+			</action>
 			<action dev="Rommel Carvalho" type="update" issue="2670">
 				Plug-in MEBN 1.23.0: building the tables of an SSBN is faster, with the same numbers. The compiler checked, for every combination of states of the parents in an if-clause, whether the same ordinary variable took the same entity everywhere (TempTableHeaderCell.isSameOVsameEntity), rebuilding the set of the clause's variable names and comparing every argument again each time. It now reads the verdict on a state, or on a pair of states, from a memo kept for the one table column being evaluated and dropped after it (nothing is cached across queries or findings; no memo for a pair of leaves with more than 4 Mi pairs of states), and builds the set of names once per clause. The 56 golden examples give the same posteriors and the CPU time of that test class falls by about 17%. (2670)
 			</action>
