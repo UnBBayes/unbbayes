@@ -681,20 +681,20 @@ def test_the_class_path_hash_tells_two_builds_apart(tmp_path):
     assert a == b != c
 
 
-def _evaluated(root, monkeypatch, commit, reference, published=None):
+def _evaluated(root, monkeypatch, commit, reference, published=None, learned=0.6, setting="A0"):
     """One stored world of ``root`` evaluated through :func:`lback_run.reevaluate` with an engine that answers ``reference``
-    for the original; with ``published``, the scores that world had before."""
-    folder = root / "worlds" / "vi-0-A0"
+    for the original and ``learned`` for the learned model; with ``published``, the scores that world had before."""
+    folder = root / "worlds" / f"vi-0-{setting}"
     train_run(folder / "train")
     record = {"lback": {"model": "vi", "scale": 10, "item": 0, "counted": True, "seeds": {"test": 7}}}
-    record["learner"] = {"setting": "A0", "commit": "c34e", "interpreter": "3.11", "uv_lock_sha256": "ab"}
+    record["learner"] = {"setting": setting, "commit": "c34e", "interpreter": "3.11", "uv_lock_sha256": "ab"}
     (folder / "train" / "run.json").write_text(json.dumps(record))
     (folder / "train" / "report.json").write_text(json.dumps({"structure": {}}))
     sampled(folder / "test" / "data")
     (folder / "test.population.json").write_text(json.dumps(POP))
     if published is not None:
         (folder / "measures.json").write_text(json.dumps(published))
-    (root / "queries").mkdir()
+    (root / "queries").mkdir(exist_ok=True)
     q = {"target": "Speed", "state": "Fast", "known": None, "origin": "mechanical"}
     (root / "queries" / "vi.json").write_text(json.dumps({"queries": [q]}))
     (root / "engine.class").write_text(commit)
@@ -704,7 +704,7 @@ def _evaluated(root, monkeypatch, commit, reference, published=None):
             if model.name == "original.ubf":
                 return reference
             states = ["Object_TimeStep__Speed_s0", "Object_TimeStep__Speed_s1"]
-            return {"answers": [{"states": states, "marginals": [0.6, 0.4]} for _ in call["queries"]]}
+            return {"answers": [{"states": states, "marginals": [learned, 1 - learned]} for _ in call["queries"]]}
 
         return engine
 
@@ -726,11 +726,68 @@ def test_the_comparison_shows_both_engines_and_refuses_an_old_one_that_does_not_
     _evaluated(tmp_path / "new", monkeypatch, "new", _reference(0.4, 0.2), published)
     assert json.loads((tmp_path / "new" / "worlds" / "vi-0-A0" / lback_run.BEFORE).read_text()) == published
     text = lback_run.render_comparison(tmp_path / "old", tmp_path / "new")
-    assert "| reference | vi, x10 | A0 | 2 | 1 | 5.0e-01 | 0 | 0 | 0 |" in text
+    assert "| reference | vi, x10 | all | 2 | 1 | 5.0e-01 | 0 | 0 | 0 |" in text
     assert "| learned | vi, x10 | A0 | 2 | 0 | 0.0e+00 | 0 | 0 | 0 |" in text
     rows = [x for x in text.splitlines() if x.startswith("| Speed = Fast | mechanical |")]
-    assert [r.split(" | ")[2] for r in rows if r.endswith("| **no** |")] == ["reference"]
+    assert [r.split(" | ")[2] for r in rows if "| **no** |" in r] == ["reference"]
+    assert "STOP" not in text and "Over the worlds both engines answered" not in text
     assert "- old: `old`; class path sha256 `" in text and "- new: `new`; class path sha256 `" in text
     assert "Engine at `new`; class path sha256 `" in lback_run.render_report(tmp_path / "new")
     with pytest.raises(ValueError, match="does not reproduce the published scores: vi-0-A0: Speed = Fast"):
         lback_run.render_comparison(tmp_path / "new", tmp_path / "old")
+
+
+def test_a_learned_answer_that_moved_says_stop_and_one_not_checked_does_not(tmp_path, monkeypatch):
+    published = _evaluated(tmp_path / "published", monkeypatch, "old", _reference(0.9, 0.2))
+    _evaluated(tmp_path / "old", monkeypatch, "old", _reference(0.9, 0.2), published)
+    _evaluated(tmp_path / "moved", monkeypatch, "new", _reference(0.9, 0.2), published, learned=0.7)
+    text = lback_run.render_comparison(tmp_path / "old", tmp_path / "moved")
+    assert "STOP (amendment 5, item 7): 2 of the learned model's answers moved." in text.splitlines()[2]
+    # the reference refused: a call only the old engine answered, no move, and no stop
+    refused = {"error": {"code": "EVIDENCE_UNDERFLOW", "message": "x"}}
+    _evaluated(tmp_path / "refused", monkeypatch, "new", refused, published)
+    text = lback_run.render_comparison(tmp_path / "old", tmp_path / "refused")
+    assert "| reference | vi, x10 | all | 0 | 0 | 0.0e+00 | 0 | 1 | 0 |" in text and "STOP" not in text
+    assert "| Speed = Fast | mechanical | reference | 0 / 0 | - / - / - | - / - / - |" in text
+
+
+def test_the_references_answers_are_counted_once_over_the_settings(tmp_path, monkeypatch):
+    for root, p in (("old", 0.9), ("new", 0.4)):
+        for setting in ("A0", "G-large"):
+            _evaluated(
+                tmp_path / "published" / root / setting, monkeypatch, root, _reference(0.9, 0.2), setting=setting
+            )
+            world = tmp_path / "published" / root / setting / "worlds" / f"vi-0-{setting}"
+            before = json.loads((world / "measures.json").read_text())
+            one = _evaluated(tmp_path / root / setting, monkeypatch, root, _reference(p, 0.2), before, setting=setting)
+            assert one["learner"]["setting"] == setting
+            both = tmp_path / f"{root}-both"
+            (both / "worlds").mkdir(parents=True, exist_ok=True)
+            (tmp_path / root / setting / "worlds" / f"vi-0-{setting}").rename(both / "worlds" / f"vi-0-{setting}")
+            (both / "engine.json").write_text((tmp_path / root / setting / "engine.json").read_text())
+    text = lback_run.render_comparison(tmp_path / "old-both", tmp_path / "new-both")
+    counted = [x for x in text.splitlines() if x.startswith("| reference | vi")]
+    assert counted == ["| reference | vi, x10 | all | 2 | 1 | 5.0e-01 | 0 | 0 | 0 |"]
+    # test worlds that are not the same are refused, not counted once
+    f = tmp_path / "new-both" / "worlds" / "vi-0-G-large" / "answers.json"
+    rows = json.loads(f.read_text())
+    rows[0]["reference"]["answers"][0]["marginals"] = [0.3, 0.7]
+    f.write_text(json.dumps(rows))
+    with pytest.raises(ValueError, match="differ between the settings"):
+        lback_run.render_comparison(tmp_path / "old-both", tmp_path / "new-both")
+
+
+def test_the_means_over_the_worlds_both_engines_answered():
+    def d(precision=None, lift=None):
+        one = {} if precision is None else {"r": {"precision": precision, "lift_recovered": lift, "log_loss": 0.5}}
+        return {"result": {"systems": one}}
+
+    old, new = [d(0.9, 1.0), d(0.5, 0.2), d()], [d(0.7, 0.6), d(), d(0.1, 0.1)]
+    assert lback_run._common_cells(old, new, "r") == ("1 / 1", "0.900 / 1.000 / 0.500", "0.700 / 0.600 / 0.500")
+    assert lback_run._common_cells(old, old, "r") is None
+    # the same worlds answered, but a lift on different ones (the reference answered one more)
+    assert lback_run._common_cells([d(0.9, 1.0), d(0.5)], [d(0.9, 1.0), d(0.5, 0.2)], "r") == (
+        "2 / 1",
+        "0.700 / 1.000 / 0.500",
+        "0.700 / 1.000 / 0.500",
+    )

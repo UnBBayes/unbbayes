@@ -815,6 +815,34 @@ def _reproduces(folder: Path) -> list[str]:
     ]
 
 
+def _infinite_rows(ds: list[dict], system: str) -> int:
+    return sum((d["log_loss_detail"].get(system) or {}).get("infinite_rows", 0) for d in ds)
+
+
+def _common_cells(old: list[dict], new: list[dict], system: str) -> tuple[str, str, str] | None:
+    """One system on one query where the two engines' means are over different worlds: the number of worlds in common and
+    each engine's means over them. ``None`` when the worlds are the same. A system the engine does not answer for
+    (``ONE``) can differ too: its lift needs the reference's answer."""
+
+    def score(d: dict) -> dict | None:
+        return d["result"]["systems"].get(system) if d["result"] else None
+
+    pairs = [(score(a), score(b)) for a, b in zip(old, new, strict=True)]
+    lifts = [tuple(x is not None and x["lift_recovered"] is not None for x in p) for p in pairs]
+    if all((a is None) == (b is None) for a, b in pairs) and all(a == b for a, b in lifts):
+        return None
+    both = [p for p in pairs if None not in p]
+    lifted = [p for p, has in zip(pairs, lifts) if all(has)]
+    cells = [
+        " / ".join(
+            _f(_mean([p[side][k] for p in (lifted if k == "lift_recovered" else both)]))
+            for k in ("precision", "lift_recovered", "log_loss")
+        )
+        for side in (0, 1)
+    ]
+    return f"{len(both)} / {len(lifted)}", cells[0], cells[1]
+
+
 def render_comparison(old: Path, new: Path) -> str:
     """Amendment 5's comparison: the worlds of ``old`` and ``new`` are the same, evaluated by the same code, each with its
     engine. Refuses when the old engine does not reproduce the scores published before, since a difference would then
@@ -835,21 +863,37 @@ def render_comparison(old: Path, new: Path) -> str:
     engines = [json.loads((r / "engine.json").read_text(encoding="utf-8")) for r in (old, new)]
     counts: dict[tuple, dict] = {}
     groups: dict[tuple, tuple[list, list]] = {}
+    seen: dict[tuple, list] = {}  # the reference's answers on each test world, which the two settings share
     for n in names:
         a, b = read(old, n, "measures.json"), read(new, n, "measures.json")
         key = (b["world"]["model"], b["world"]["scale"], b["learner"]["setting"])
         pair = groups.setdefault(key, ([], []))
         pair[0].append(a)
         pair[1].append(b)
-        for x, y in zip(read(old, n, "answers.json"), read(new, n, "answers.json"), strict=True):
+        rows = list(zip(read(old, n, "answers.json"), read(new, n, "answers.json"), strict=True))
+        world = (key[0], key[1], b["world"]["item"])
+        reference = [(x.get("reference"), y.get("reference")) for x, y in rows]
+        repeated = world in seen
+        if seen.setdefault(world, reference) != reference:
+            raise ValueError(f"the reference's answers on the test world {world} differ between the settings")
+        for x, y in rows:
             for system in sorted(x.keys() | y.keys()):
+                if system == "reference" and repeated:
+                    continue
                 got = compare_answers(x[system], y[system])
-                total = counts.setdefault((system, *key), dict.fromkeys(got, 0))
+                setting = "all" if system == "reference" else key[2]
+                total = counts.setdefault((system, *key[:2], setting), dict.fromkeys(got, 0))
                 for k, v in got.items():
                     total[k] = max(total[k], v) if k == "largest" else total[k] + v
+    moved = sum(c["moved"] for k, c in counts.items() if k[0] == "learned")
+    stop = (
+        f"> **STOP (amendment 5, item 7): {moved} of the learned model's answers moved.** Tell the research lead before anything"
+        " is published. Once the difference is explained, everything here is published, whatever it shows."
+    )
     lines = [
         "# Learn-back (demonstration): the same worlds with two engines",
         "",
+        *([stop, ""] if moved else []),
         (
             "Amendment 5 of the run record. The same code evaluated the same stored worlds twice; only the engine differs."
             " The old engine reproduced every score published before."
@@ -862,8 +906,8 @@ def render_comparison(old: Path, new: Path) -> str:
         "",
         (
             f"**Answers.** One answer is one instance of a query's target. It moved when the probability of any state changed"
-            f" by more than {MOVED:g}. A call is one query on one world. Worlds of the two settings share their test data,"
-            " so the reference's rows repeat across settings."
+            f" by more than {MOVED:g}. A call is one query on one world. The two settings share their test worlds,"
+            " so the reference's answers are counted once, over the distinct worlds (setting: all)."
         ),
         "",
         (
@@ -886,15 +930,36 @@ def render_comparison(old: Path, new: Path) -> str:
             "",
             f"## {model}, x{scale}, {setting}",
             "",
-            "Worlds answered: precision / lift / log-loss, as in the report.",
+            (
+                "Worlds answered: precision / lift / log-loss, as in the report. Infinite rows: the instances where what"
+                f" happened got probability 0, or below {MOVED:g} (the new engine keeps its first answer when it is that close)."
+            ),
             "",
-            "| query | origin | system | old engine | new engine | same |",
-            "|---|---|---|---|---|---|",
+            "| query | origin | system | old engine | new engine | same to three decimals | infinite rows, old / new |",
+            "|---|---|---|---|---|---|---|",
         ]
+        common = []
         for q in sorted(qa):
             for s in systems:
                 x, y = _quality_cell(qa[q], s), _quality_cell(qb[q], s)
-                lines.append(f"| {q[1]} = {q[2]} | {q[0]} | {s} | {x} | {y} | {'yes' if x == y else '**no**'} |")
+                rows_old, rows_new = _infinite_rows(qa[q], s), _infinite_rows(qb[q], s)
+                name = f"| {q[1]} = {q[2]} | {q[0]} | {s} |"
+                lines.append(f"{name} {x} | {y} | {'yes' if x == y else '**no**'} | {rows_old} / {rows_new} |")
+                cells = _common_cells(qa[q], qb[q], s)
+                if cells:
+                    common.append(f"{name} {cells[0]} | {cells[1]} | {cells[2]} |")
+        if common:
+            lines += [
+                "",
+                (
+                    "**Over the worlds both engines answered**, for each query and system whose worlds above differ between"
+                    " the engines, so that those means can't be compared. The lift is over the worlds where both gave one."
+                ),
+                "",
+                "| query | origin | system | worlds: answered by both / with a lift from both | old engine | new engine |",
+                "|---|---|---|---|---|---|",
+                *common,
+            ]
     return "\n".join(lines) + "\n"
 
 

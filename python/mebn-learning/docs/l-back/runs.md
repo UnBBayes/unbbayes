@@ -80,7 +80,8 @@ It differs from `e2e` in two places, both from the record:
     came. `--engine-commit` names the commit the class path was built from; with the class path's hash it goes to
     `engine.json`, which the report prints.
   - **`compare OLD NEW`** (amendment 5) takes two copies of the same worlds, each evaluated with its own engine, and
-    writes `NEW/comparison.md`: how many answers moved by more than 1e-5, and both engines' tables side by side. It
+    writes `NEW/comparison.md`: how many answers moved by more than 1e-5, and both engines' tables side by side, with
+    the means over the worlds both answered where those differ. It says STOP at the top when a learned answer moved. It
     refuses when the old engine does not reproduce the scores its worlds had before, or when the code differs.
 
 ## Choices the record did not make, and the research lead's rulings
