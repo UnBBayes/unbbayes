@@ -98,7 +98,9 @@ Na primeira vez, escolha o serviço:
 - o **Google Gemini**, com uma chave gratuita;
 - uma chave paga.
 
-A chave fica só no seu computador, em `~/.unbbayes/assistant.properties`.
+A chave fica só no seu computador, em `~/.unbbayes/assistant.properties`. A página
+[Usar um modelo hospedado](assistente-modelo-hospedado.md) mostra como obter uma chave do Gemini, o que é enviado e os
+limites. No nível gratuito, o Google pode usar o que você envia para melhorar os produtos dele.
 
 ![Conversa com o assistente](../assets/user-guide/assistant-chat-pt-light.png)
 

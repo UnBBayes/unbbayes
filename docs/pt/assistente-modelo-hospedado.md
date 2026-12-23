@@ -1,0 +1,122 @@
+# Usar um modelo hospedado com o assistente
+
+*In English: [Use a hosted model with the assistant](../user-guide/assistant-hosted.md).*
+
+!!! warning "Prévia"
+    Por enquanto, o [Assistente UnBBayes](assistente.md) aparece nas versões de desenvolvimento e nas versões alfa e
+    beta.
+
+O assistente precisa de um modelo de linguagem. Se este computador não consegue rodar um, um serviço hospedado
+consegue: o Google Gemini tem um nível gratuito, e a OpenAI e a Anthropic usam uma chave paga. Esta página mostra
+como configurar o Gemini, o que sai do seu computador e quais limites você pode encontrar.
+
+!!! danger "Antes de usar o nível gratuito com a sua rede"
+    No nível gratuito do Gemini, o Google usa o que você envia, e as respostas, para melhorar os produtos dele, e
+    revisores humanos podem ler esse conteúdo. Os termos do Google pedem para não enviar informações sensíveis,
+    confidenciais ou pessoais. Para uma rede privada, use o [Ollama](assistente.md): tudo fica no seu computador.
+
+O que esta página diz sobre o Google vem das páginas do próprio Google, lidas em 23/12/2026. Os serviços mudam os
+termos, os preços e os limites, então confira as páginas dos links.
+
+## Antes de começar
+
+Os [termos do Google](https://aistudio.google.com/docs/terms) para a API do Gemini, em resumo:
+
+- Você precisa ter 18 anos ou mais.
+- A API é para uso profissional ou comercial, não para uso como consumidor.
+- Ela é só para quem está numa [região disponível](https://aistudio.google.com/docs/available-regions).
+- O Espaço Econômico Europeu, a Suíça e o Reino Unido têm regras próprias. Um aplicativo oferecido a usuários de lá
+  só pode usar o serviço pago. Lá, as regras de dados do serviço pago do Google valem até para o uso gratuito. Se você
+  mora num desses lugares, leia os termos antes de usar uma chave gratuita.
+
+## Configure o Gemini
+
+1. Na tela de configuração do assistente, escolha o **Google Gemini** com chave gratuita como serviço. Se você já usa
+   outro serviço, clique antes em **Configurar**.
+2. Clique em **Obter uma chave**. O Google AI Studio abre no navegador. Entre e aceite os termos; um usuário novo
+   recebe um projeto e uma chave automaticamente. Se não for o seu caso, crie uma chave na página **API Keys**.
+3. Copie a chave para **Chave de API** e deixe o modelo como está: `gemini-3.5-flash-lite`.
+4. Clique em **Salvar e começar**.
+
+Se a primeira mensagem disser que a chave foi recusada, espere um minuto e envie de novo: o Google diz que uma chave
+nova pode levar até um minuto para funcionar.
+
+Para a **OpenAI** ou a **Anthropic**, os passos são os mesmos, com uma chave paga. Outro serviço compatível com a
+OpenAI também pede o endereço.
+
+## Proteja a sua chave
+
+- O UnBBayes salva a chave só neste computador, em `~/.unbbayes/assistant.properties`, como texto simples. No macOS e
+  no Linux, só a sua conta de usuário lê o arquivo. No Windows, ele fica na sua pasta de usuário.
+- A chave só é enviada ao endereço do serviço que aparece na tela de configuração.
+- Não compartilhe esse arquivo nem o coloque num repositório. As conversas que você salva não têm a chave.
+- Se a chave vazar, crie outra, salve em **Configurar** e depois apague a antiga.
+
+## O que é enviado
+
+O UnBBayes não envia nada antes de você mandar uma mensagem. Depois, o serviço recebe um ou mais pedidos, cada um com:
+
+| O quê | Quando |
+|---|---|
+| As suas mensagens nesta conversa e as respostas do assistente | em todo pedido |
+| As instruções do assistente, o idioma da sua interface e a lista de ferramentas dele | em todo pedido |
+| A lição e o passo em que você está | durante uma lição |
+| O nome da rede, os nós, estados, arcos, descrições, posições, notas sobre a origem dos números e as evidências | quando o modelo lê a sua rede, o que acontece na maioria das perguntas sobre ela |
+| Tabelas e probabilidades calculadas | quando o modelo pede |
+| As mudanças que o assistente fez, e se você as desfez | depois de feitas |
+| Trechos das páginas de ajuda deste site | quando combinam com a sua pergunta, ou quando o modelo pesquisa a ajuda |
+| O nome do modelo e a sua escolha em **Raciocínio do modelo** | em todo pedido (o raciocínio, só se você escolheu um) |
+
+- **Vai acumulando.** O que entra na conversa é enviado de novo em cada pedido seguinte. **Nova conversa** começa uma
+  conversa vazia, e mandar uma mensagem na janela de outra rede também.
+- **Não é enviado:** o nome e a pasta do arquivo da rede, outras redes abertas ou outros arquivos. O texto que você
+  escreveu na rede, como uma descrição, faz parte dela e é enviado.
+- **O seu endereço na internet:** como em qualquer site, o serviço vê o endereço de onde você se conecta.
+- **A pesquisa na ajuda roda no seu computador.** O UnBBayes baixa o índice de pesquisa deste site, em `unbbayes.org`;
+  a sua pergunta e a chave não vão para lá.
+
+O teste `HostedProviderRequestTest` confere no código os pontos principais: nada sai antes da primeira mensagem, a
+chave só vai para o serviço, a rede vai quando o modelo a lê, e caminhos de arquivos nunca vão.
+
+## O que o Google faz com isso
+
+| | Nível gratuito | Pago (um projeto com faturamento) |
+|---|---|---|
+| Usado para melhorar os produtos do Google | sim | não |
+| Revisores humanos podem ler | sim; antes, o Google separa o conteúdo da sua conta, chave e projeto | não para melhorar produtos |
+| Guardado para detectar abusos | 55 dias | por tempo limitado |
+
+Fontes: os [termos](https://aistudio.google.com/docs/terms), os
+[preços](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) e as
+[políticas de uso](https://aistudio.google.com/docs/usage-policies) do Google. As políticas de uso dão os 55 dias sem dizer se o
+nível pago é diferente. Nos dois casos, funcionários autorizados do Google podem examinar um projeto sinalizado por abuso. Para outro serviço, leia os termos dele.
+
+## Limites
+
+O Google limita os pedidos por minuto, os tokens de entrada (pedaços de texto) por minuto e os pedidos por dia.
+
+- **Os seus números estão no AI Studio.** A [página de limites](https://aistudio.google.com/docs/rate-limits) do Google
+  não traz números do nível gratuito para o `gemini-3.5-flash-lite`; veja
+  [os seus limites](https://aistudio.google.com/rate-limit).
+- **Eles valem por projeto**, não por chave: uma segunda chave no mesmo projeto não aumenta nada.
+- **A contagem diária recomeça à meia-noite no horário do Pacífico** (Califórnia).
+- **Uma mensagem pode usar vários pedidos:** um a cada vez que o modelo usa as ferramentas, até cerca de 40. Montar
+  uma rede usa mais do que uma pergunta simples.
+
+Quando algo dá errado, o assistente diz que o modelo não conseguiu responder e dá o motivo, em inglês:
+
+| A mensagem diz | O que fazer |
+|---|---|
+| "too many requests (a rate or free-tier limit)" | Pedidos demais. Espere um minuto e envie de novo. |
+| "the daily request limit is used up" | O limite do dia acabou. Espere passar a meia-noite no horário do Pacífico, ou use o Ollama. |
+| "the service is busy" | O Google está sobrecarregado. Tente de novo em um minuto. |
+| "the key was refused" | A chave foi recusada. Confira em **Configurar**. Uma chave nova pode levar um minuto para funcionar. |
+| "the model or address was not found" | Modelo ou endereço não encontrado. Confira o nome do modelo em **Configurar**. |
+
+## Como ele se sai
+
+Na nossa primeira avaliação (22/12/2026), o `gemini-3.5-flash-lite` no nível gratuito passou em 72 das 78 tarefas que
+puderam ser avaliadas. Outras 20 se perderam por respostas de serviço ocupado e pelo limite diário. A maioria das
+falhas foi em redes que ele preencheu antes de perguntar os números. Nas 24 perguntas avaliadas dos dois jeitos, ele
+acertou 24 com as ferramentas do UnBBayes e 17 sem elas. Foi uma única rodada, então outras podem dar resultados
+diferentes. Os detalhes estão em [Assistant evaluation](../developer/assistant-evaluation.md) (em inglês).
