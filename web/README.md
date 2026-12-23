@@ -77,8 +77,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     release so far behaves. `on` signs people in with Google, GitHub or any OpenID Connect provider, keeps accounts and
     sessions in the database (postgres profile), and adds CSRF protection for signing in and for state changes that a
     `__Host-ubb_*` cookie authenticates (the editor echoes the `__Host-XSRF-TOKEN` cookie in `X-XSRF-TOKEN`; a request with
-    `Authorization: Bearer` ignores cookies and needs no token). Leave it off on a public server for now: who may open which
-    network comes with #1349. It fails to start unless it has:
+    `Authorization: Bearer` ignores cookies and needs no token). Leave it off on a public server for now: claiming
+    older networks, and closing open connections on sign-out, are still to come (#1349). It fails to start unless it has:
     - `unbbayes.web.auth.base-url`, the server's public address, for example `https://web.example.org`;
     - a provider: `unbbayes.web.auth.google.client-id` and `client-secret`, the same under `github`, or
       `unbbayes.web.auth.oidc.<id>.issuer-uri`, `client-id`, `client-secret` and optionally `name`. Register
@@ -88,6 +88,18 @@ issue #525). Phase 1, the service, is tracked in #715.
     - a database, and `allowed-origins` unless it listens on this computer only.
     `POST /auth/login/<provider>` starts a sign-in, `POST /auth/logout` ends it, and `GET /api/account` says who is signed
     in. Behind a proxy that ends TLS, set `unbbayes.web.trust-proxy=true`; do not set `server.forward-headers-strategy`.
+
+    **Who may open a network** (#1349, `unbbayes.web.access.Authorizer`), with sign-in `on`:
+
+    | | made before accounts (`legacy`) | made by a signed-in person (`private`) |
+    |---|---|---|
+    | open, query, export, edit | anyone with its id | its owner |
+    | rename, delete, restore | whoever sends its `X-Owner-Token` | its owner, with no token |
+
+    Anyone else gets `404 unknown_network`, exactly as for an id that does not exist; a WebSocket is closed with 4401
+    (not signed in) or 4403 (signed in). Creating and importing answer `401 login_required` to a caller who is not signed
+    in, and `GET /api/networks` lists the caller's own networks only. A network made over MCP belongs to nobody: only
+    the operator's token edits it, and its `ownerToken` lets its holder read it.
 
     **Actions** (#1465): `POST /api/v1/networks/{id}/actions/{action}` runs any action of the action
     layer (the MCP tools' names and arguments; `GET /api/v1/actions` lists them). Read-only actions take
@@ -130,7 +142,7 @@ issue #525). Phase 1, the service, is tracked in #715.
     | `GET /api/networks/{id}/export?format=net\|net.gz\|xml\|dne` | download it; `X-Network-Version` says which version |
     | `DELETE /api/networks/{id}` (header `X-Owner-Token`) | delete it: `204`; `403 not_owner` without the token that creating or importing it returned (`ownerToken`, shown once), `403 example_copy` for an example's unedited copy, `410` if deleted already, `404` if unknown. Open editors are closed with code 4410. The delete is soft: see restore (#1261, #1283). `unbbayes.web.allow-delete=false` turns deleting off (`403 deletes_disabled`); deletes are rate-limited per client like creations (`429`) |
     | `POST /api/networks/{id}/restore` (header `X-Owner-Token`) | bring a deleted network back as it was, within `unbbayes.web.delete.retention` (default 7 days; then the purge removes it for good): `200`, `403 not_owner`, `409 not_deleted`, `404` once purged. A deleted network's other URLs answer `410 deleted_network` (#1283) |
-  - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol
+  - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol (with sign-in `on` the server sets the author and ignores `author`)
     (`unbbayes.web.editing.EditingHandler`): send `{type: "op", clientOpId, baseVersion, action,
     args}`, get `accepted` / `rejected` / `busy`. A client joining with `since` 0 first gets the network's
     whole `state`; other clients' accepted ops arrive as `op`, and

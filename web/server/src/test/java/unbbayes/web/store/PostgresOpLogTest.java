@@ -19,6 +19,13 @@ class PostgresOpLogTest extends OpLogContract {
 	private final PostgresOpLog log = new PostgresOpLog(db.jdbc, db.transactions);
 
 	@Override
+	protected java.util.UUID newUser() {
+		java.util.UUID id = java.util.UUID.randomUUID();
+		db.jdbc.update("INSERT INTO users (id, display_name, created_at, last_seen_at) VALUES (?, 'Test', now(), now())", id);
+		return id;
+	}
+
+	@Override
 	protected OpLog log() {
 		return log;
 	}

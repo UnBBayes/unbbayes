@@ -1,0 +1,357 @@
+package unbbayes.web.auth;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.WebSocket;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.jupiter.api.Test;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+import unbbayes.web.auth.MockProvider.Person;
+import unbbayes.web.network.NetworkService;
+import unbbayes.web.network.Op;
+import unbbayes.web.network.OpRecord;
+import unbbayes.web.network.Ownership;
+
+/**
+ * Networks owned by accounts (#1349, login ADR docs/design/web-login.md §5) over real HTTP and WebSockets, with people
+ * signed in through the mock provider. Needs Docker, for PostgreSQL.
+ */
+class NetworkAccessTest {
+
+	private static final SignInServer SERVER = SignInServer.get();
+	private static final AtomicInteger NEXT = new AtomicInteger(1);
+
+	private final HttpClient http = HttpClient.newHttpClient();
+	private final NetworkService networks = SERVER.context.getBean(NetworkService.class);
+
+	/** A browser, or with no sign-in a script: it keeps cookies and echoes the CSRF token. */
+	private final class Browser {
+		final Map<String, String> cookies = new LinkedHashMap<>();
+		final String address = "203.0.113." + NEXT.getAndIncrement();
+
+		HttpResponse<String> send(String method, String path, String type, String body, String... headers) throws Exception {
+			HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(SERVER.base + path)).method(method,
+					body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body))
+					.header("X-Forwarded-For", address);
+			if (body != null) {
+				request.header("Content-Type", type);
+			}
+			if (!cookies.isEmpty()) {
+				request.header("Cookie", cookieHeader());
+				request.header("X-XSRF-TOKEN", cookies.getOrDefault(SecurityConfig.CSRF_COOKIE, ""));
+			}
+			if (headers.length > 0) {
+				request.headers(headers);
+			}
+			HttpResponse<String> response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+			for (String cookie : response.headers().allValues("set-cookie")) {
+				String value = cookie.substring(cookie.indexOf('=') + 1).split(";", 2)[0];
+				cookies.put(cookie.substring(0, cookie.indexOf('=')), value);
+			}
+			return response;
+		}
+
+		HttpResponse<String> json(String method, String path, String body, String... headers) throws Exception {
+			return send(method, path, "application/json", body, headers);
+		}
+
+		String cookieHeader() {
+			return cookies.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).collect(Collectors.joining("; "));
+		}
+
+		/** Signs a new person in; returns their account's id. */
+		String signIn() throws Exception {
+			String subject = "access-" + UUID.randomUUID();
+			SERVER.provider.deny = false;
+			SERVER.provider.person = new Person(subject, "Ana", null, null);
+			json("GET", "/api/account", null);
+			HttpResponse<String> start = send("POST", "/auth/login/mock", "application/x-www-form-urlencoded",
+					"_csrf=" + URLEncoder.encode(cookies.get(SecurityConfig.CSRF_COOKIE), StandardCharsets.UTF_8) + "&returnTo=%2F");
+			String back = http.send(HttpRequest.newBuilder(URI.create(start.headers().firstValue("location").orElseThrow()))
+					.build(), HttpResponse.BodyHandlers.ofString()).headers().firstValue("location").orElseThrow();
+			assertEquals(302, json("GET", back.substring(SignInServer.BASE_URL.length()), null).statusCode());
+			assertTrue(new JSONObject(json("GET", "/api/account", null).body()).getBoolean("signedIn"));
+			return SERVER.context.getBean(org.springframework.jdbc.core.JdbcTemplate.class)
+					.queryForObject("select user_id::text from identities where subject = ?", String.class, subject);
+		}
+
+		String create() throws Exception {
+			HttpResponse<String> made = json("POST", "/api/v1/networks", "{\"name\":\"Mine\"}");
+			assertEquals(201, made.statusCode(), made.body());
+			JSONObject body = new JSONObject(made.body());
+			assertTrue(body.isNull("ownerToken"), "an account needs no owner token: " + body);
+			return body.getString("id");
+		}
+
+		Socket open(String id) {
+			Socket socket = new Socket();
+			WebSocket.Builder builder = http.newWebSocketBuilder().header("Origin", "http://localhost")
+					.header("X-Forwarded-For", address);
+			if (!cookies.isEmpty()) {
+				builder.header("Cookie", cookieHeader());
+			}
+			// the author is ignored with sign-in on, even a reserved one
+			socket.ws = builder.buildAsync(URI.create(SERVER.base.replace("http", "ws") + "/ws/networks/" + id
+					+ "?author=admin"), socket).join();
+			return socket;
+		}
+	}
+
+	private static final class Socket implements WebSocket.Listener {
+		final LinkedBlockingQueue<JSONObject> messages = new LinkedBlockingQueue<>();
+		final CompletableFuture<Integer> closed = new CompletableFuture<>();
+		private final StringBuilder text = new StringBuilder();
+		WebSocket ws;
+
+		@Override
+		public CompletionStage<?> onText(WebSocket socket, CharSequence data, boolean last) {
+			text.append(data);
+			if (last) {
+				messages.add(new JSONObject(text.toString()));
+				text.setLength(0);
+			}
+			socket.request(1);
+			return null;
+		}
+
+		@Override
+		public CompletionStage<?> onClose(WebSocket socket, int code, String reason) {
+			closed.complete(code);
+			return null;
+		}
+
+		JSONObject next(String type) throws Exception {
+			for (;;) {
+				JSONObject message = messages.poll(20, TimeUnit.SECONDS);
+				assertTrue(message != null, "no " + type + " message");
+				if (type.equals(message.getString("type"))) {
+					return message;
+				}
+			}
+		}
+
+		void op(String action, String args) {
+			ws.sendText(new JSONObject().put("type", "op").put("clientOpId", UUID.randomUUID().toString())
+					.put("baseVersion", 0).put("action", action).put("args", new JSONObject(args)).toString(), true).join();
+		}
+	}
+
+	private static String code(HttpResponse<String> response) {
+		return response.statusCode() + " " + new JSONObject(response.body()).optString("code");
+	}
+
+	/** A network from before accounts, with a network in it. */
+	private String legacy() throws Exception {
+		String id = networks.create();
+		assertTrue(networks.submit(id, new Op("web-1", "first", 0, "new_network", new JSONObject().put("name", "Old")))
+				.get(20, TimeUnit.SECONDS).isAccepted());
+		return id;
+	}
+
+	private OpRecord last(String id) {
+		List<OpRecord> ops = networks.opsAfter(id, 0);
+		return ops.get(ops.size() - 1);
+	}
+
+	/**
+	 * Every route on one network that this server has, found from Spring's own table, so that a new one cannot forget
+	 * the check: a stranger gets 404 unknown_network, in the same words as for an id nobody has.
+	 */
+	@Test
+	void everyRouteOnANetworkHidesItFromStrangers() throws Exception {
+		Browser owner = new Browser();
+		owner.signIn();
+		String id = owner.create();
+		String missing = UUID.randomUUID().toString();
+		Browser stranger = new Browser();
+		stranger.signIn();
+		int routes = 0;
+		var mappings = SERVER.context.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class)
+				.getHandlerMethods().keySet();
+		for (var mapping : mappings) {
+			for (String pattern : mapping.getPatternValues()) {
+				if (!pattern.contains("/networks/{id}")) {
+					continue;
+				}
+				for (RequestMethod method : mapping.getMethodsCondition().getMethods()) {
+					String path = pattern.replace("{action}", "describe_network") + (method == RequestMethod.GET
+							&& pattern.contains("{action}") ? "?args=%7B%7D" : "");
+					String body = method == RequestMethod.GET || method == RequestMethod.DELETE ? null : "{}";
+					for (Browser caller : List.of(stranger, new Browser())) {
+						HttpResponse<String> hidden = caller.json(method.name(), path.replace("{id}", id), body);
+						HttpResponse<String> none = caller.json(method.name(), path.replace("{id}", missing), body);
+						assertEquals("404 unknown_network", code(hidden), method + " " + path);
+						assertEquals(none.statusCode(), hidden.statusCode(), method + " " + path);
+						assertEquals(none.body().replace(missing, "X"), hidden.body().replace(id, "X"), method + " " + path);
+					}
+					routes++;
+				}
+			}
+		}
+		// GET, PATCH, DELETE, query, export and restore under both paths, and v1's two action routes
+		assertTrue(routes >= 14, "only " + routes + " routes found");
+		assertEquals(200, owner.json("GET", "/api/v1/networks/" + id, null).statusCode(), "still there");
+	}
+
+	@Test
+	void anOwnerEditsRenamesDeletesAndRestoresWithNoToken() throws Exception {
+		Browser owner = new Browser();
+		String user = owner.signIn();
+		String id = owner.create();
+		assertEquals(Ownership.ofUser(UUID.fromString(user)), networks.ownership(id).orElseThrow());
+		String at = "/api/v1/networks/" + id;
+		assertEquals(200, owner.json("POST", at + "/actions/add_node", "{\"name\":\"A\",\"states\":[\"x\",\"y\"]}").statusCode());
+		assertEquals("user:" + user, last(id).author());
+		assertEquals(200, owner.json("PATCH", at, "{\"name\":\"New name\"}").statusCode());
+		assertEquals("user:" + user, last(id).author());
+		assertEquals(204, owner.json("DELETE", at, null).statusCode());
+		assertEquals("410 deleted_network", code(owner.json("GET", at, null)));
+		// a stranger does not learn that it was ever there
+		assertEquals("404 unknown_network", code(new Browser().json("GET", at, null)));
+		assertEquals(200, owner.json("POST", at + "/restore", "{}").statusCode());
+		assertEquals(200, owner.json("GET", at, null).statusCode());
+	}
+
+	/** A conditional read must not answer 304 to a stranger who guesses the ETag. */
+	@Test
+	void aStrangerCannotProbeWithAnETag() throws Exception {
+		Browser owner = new Browser();
+		owner.signIn();
+		String at = "/api/v1/networks/" + owner.create();
+		String tag = owner.json("GET", at, null).headers().firstValue("etag").orElseThrow();
+		assertEquals(304, owner.json("GET", at, null, "If-None-Match", tag).statusCode());
+		assertEquals(404, new Browser().json("GET", at, null, "If-None-Match", tag).statusCode());
+	}
+
+	@Test
+	void theListHasTheCallersOwnNetworksAndNobodyElses() throws Exception {
+		Browser ana = new Browser();
+		ana.signIn();
+		String mine = ana.create();
+		Browser bia = new Browser();
+		bia.signIn();
+		String hers = bia.create();
+		networks.create(); // a legacy one, which is not for listing either
+		for (String path : new String[] { "/api/networks", "/api/v1/networks" }) {
+			HttpResponse<String> list = ana.json("GET", path, null);
+			JSONArray entries = new JSONArray(list.body());
+			assertEquals(1, entries.length(), list.body());
+			assertEquals(mine, entries.getJSONObject(0).getString("id"));
+			assertFalse(list.body().contains(hers));
+			assertTrue(list.headers().firstValue("cache-control").orElse("").contains("private"));
+			assertTrue(list.headers().allValues("vary").toString().contains("Cookie"));
+			assertEquals("[]", new Browser().json("GET", path, null).body());
+		}
+	}
+
+	@Test
+	void creatingAndImportingNeedAnAccount() throws Exception {
+		long before = networks.networkCount();
+		HttpResponse<String> refused = new Browser().json("POST", "/api/v1/networks", "{\"name\":\"N\"}");
+		assertEquals("401 login_required", code(refused));
+		assertTrue(refused.headers().firstValue("www-authenticate").isEmpty(), "a limit, not a challenge");
+		String file = "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.net\"\r\n"
+				+ "Content-Type: text/plain\r\n\r\nnet {}\nnode A { states = (\"x\" \"y\"); }\npotential (A) { data = (0.5 0.5); }\r\n--b--\r\n";
+		assertEquals("401 login_required",
+				code(new Browser().send("POST", "/api/networks/import", "multipart/form-data; boundary=b", file)));
+		assertEquals(before, networks.networkCount());
+
+		Browser owner = new Browser();
+		String user = owner.signIn();
+		HttpResponse<String> made = owner.send("POST", "/api/networks/import", "multipart/form-data; boundary=b", file);
+		assertEquals(201, made.statusCode(), made.body());
+		String id = new JSONObject(made.body()).getString("id");
+		assertEquals(Ownership.ofUser(UUID.fromString(user)), networks.ownership(id).orElseThrow());
+		assertEquals("user:" + user, last(id).author());
+	}
+
+	/** Networks from before sign-in was turned on keep working by their link; only their maker renames or deletes them. */
+	@Test
+	void aLegacyNetworkStillOpensByItsLink() throws Exception {
+		String id = legacy();
+		String token = networks.issueOwnerToken(id);
+		String at = "/api/v1/networks/" + id;
+		Browser anyone = new Browser();
+		assertEquals(200, anyone.json("POST", at + "/actions/add_node", "{\"name\":\"A\",\"states\":[\"x\",\"y\"]}").statusCode());
+		assertEquals("rest", last(id).author());
+		assertEquals(200, anyone.json("GET", at, null).statusCode());
+		assertEquals("403 not_owner", code(anyone.json("PATCH", at, "{\"name\":\"Taken\"}")));
+		assertEquals("403 not_owner", code(anyone.json("POST", at + "/actions/batch",
+				"{\"actions\":[{\"action\":\"rename_network\",\"args\":{\"name\":\"Taken\"}}]}")));
+		assertEquals("403 not_owner", code(anyone.json("DELETE", at, null)));
+		assertEquals(200, anyone.json("PATCH", at, "{\"name\":\"Ours\"}", "X-Owner-Token", token).statusCode());
+		assertEquals(204, anyone.json("DELETE", at, null, "X-Owner-Token", token).statusCode());
+	}
+
+	@Test
+	void aSocketOpensOnlyForSomeoneWithAccess() throws Exception {
+		Browser owner = new Browser();
+		String user = owner.signIn();
+		String id = owner.create();
+		String missing = UUID.randomUUID().toString();
+		Browser stranger = new Browser();
+		stranger.signIn();
+		for (String hidden : new String[] { id, missing }) {
+			assertEquals(4403, stranger.open(hidden).closed.get(20, TimeUnit.SECONDS));
+			assertEquals(4401, new Browser().open(hidden).closed.get(20, TimeUnit.SECONDS));
+		}
+		Socket socket = owner.open(id);
+		socket.next("ready");
+		socket.op("add_node", "{\"name\":\"A\",\"states\":[\"x\",\"y\"]}");
+		socket.next("accepted");
+		assertEquals("user:" + user, last(id).author(), "the server names the author, not the client");
+		socket.ws.abort();
+	}
+
+	/** What a caller may do is asked again for every op, not only on connecting. */
+	@Test
+	void aSocketWhoseCallerLosesAccessIsClosedAtTheNextOp() throws Exception {
+		Browser owner = new Browser();
+		owner.signIn();
+		String id = owner.create();
+		String other = new Browser().signIn();
+		Socket socket = owner.open(id);
+		socket.next("ready");
+		SERVER.context.getBean(org.springframework.jdbc.core.JdbcTemplate.class)
+				.update("update network set owner_user_id = ?::uuid where id = ?", other, id);
+		long version = networks.version(id);
+		socket.op("add_node", "{\"name\":\"A\",\"states\":[\"x\",\"y\"]}");
+		assertEquals(4403, socket.closed.get(20, TimeUnit.SECONDS));
+		assertEquals(version, networks.version(id));
+	}
+
+	@Test
+	void renamingALegacyNetworkOverASocketIsRefusedAndTheSocketStaysOpen() throws Exception {
+		String id = legacy();
+		Socket socket = new Browser().open(id);
+		socket.next("ready");
+		socket.op("rename_network", "{\"name\":\"Taken\"}");
+		assertEquals("not_owner", socket.next("rejected").getJSONObject("error").getString("code"));
+		socket.op("add_node", "{\"name\":\"A\",\"states\":[\"x\",\"y\"]}");
+		socket.next("accepted");
+		assertEquals("anonymous", last(id).author());
+		socket.ws.abort();
+	}
+}
