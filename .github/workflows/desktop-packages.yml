@@ -1,0 +1,193 @@
+# Builds the zero-install desktop app (issue #1783, release desktop-zero-install): UnBBayes with its own Java,
+# one zip per platform, as mcp-packages.yml does for the MCP server. jpackage builds only for the platform it runs
+# on, so tools/release/desktop/package.sh app-image runs on four runners: macOS arm64, macOS x64, Windows x64 and
+# Linux x64. What goes inside (the core's dist zip and the supported plug-ins) does not depend on the platform, so it
+# is built once, on Linux, and handed to the four runners.
+#
+# Output: the artifact `desktop-packages`, with unbbayes-<version>-<platform>.zip for the four platforms and
+# SHA256SUMS.txt. On a v4.* tag the desktop release workflow (#1118) attaches those files to the release: it calls
+# this workflow (workflow_call) and downloads the artifact `desktop-packages` from the same run; #1118 then drops
+# this workflow's own v4.* tag trigger. This workflow never writes to a release itself, so its token is read-only.
+name: Desktop packages
+
+on:
+  # v4.* tags build the release's archives; main keeps the build working. Pushes to main run only when the
+  # packaging changes, because the four runners (two of them macOS) are the scarce ones (see mcp-packages.yml).
+  push:
+    branches: [main]
+    # Until the desktop release workflow (#1118) exists, a v4.* tag builds the archives here. #1118 calls this
+    # workflow (workflow_call) on the tag, and then removes this tag trigger, so a tag is not built twice.
+    tags: ['v4.*']
+    paths:
+      - 'tools/release/desktop/**'
+      - 'tools/release/mcp/fetch-jdk.sh'
+      - 'tools/release/mcp/jdks.txt'
+      - 'tools/release/announce/plugins.tsv'
+      - 'tools/ci/unzip-any.sh'
+      - '.github/workflows/desktop-packages.yml'
+  pull_request:
+    paths:
+      - 'tools/release/desktop/**'
+      - 'tools/release/mcp/fetch-jdk.sh'
+      - 'tools/release/mcp/jdks.txt'
+      - 'tools/release/announce/plugins.tsv'
+      - 'tools/ci/unzip-any.sh'
+      - '.github/workflows/desktop-packages.yml'
+  workflow_dispatch:
+  # the desktop release workflow (#1118) runs this on a v4.* tag and takes the artifact desktop-packages
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  # a literal name, not github.workflow: under workflow_call that is the caller's name, and the caller's own group
+  # would then match this one and wait on itself (#1118)
+  group: desktop-packages-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  # The content of every app: the core's dist zip (the classic download, so the two never differ in files) and
+  # the supported plug-ins of tools/release/announce/plugins.tsv, built by build-plugins.sh.
+  inputs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: '21'
+          scope: desktop
+
+      # install, not only package: the plug-ins compile against the core of main (a -SNAPSHOT) from the local repository
+      - name: Build the core and its dist zip
+        run: mvn -B -q -DskipTests install assembly:single
+
+      # MVN: plain mvn (the script adds -B); the Mac build lock of its note (core/mvnlock.sh) is not needed on a runner
+      - name: Build the supported plug-ins
+        env:
+          MVN: mvn
+        run: tools/release/desktop/build-plugins.sh
+
+      - name: Version
+        id: version
+        run: |
+          set -euo pipefail
+          version=$(tools/release/central/pom-version.sh pom.xml)
+          test -f "target/unbbayes-$version-dist.zip" || { echo "no target/unbbayes-$version-dist.zip" >&2; ls target >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          ls target/desktop-plugins
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-inputs
+          path: |
+            target/unbbayes-${{ steps.version.outputs.version }}-dist.zip
+            target/desktop-plugins/
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: desktop
+          complete: ${{ job.status == 'success' }}
+
+  # One app per platform, each on its own platform: jlink and jpackage from the Temurin pinned in
+  # tools/release/mcp/jdks.txt (package.sh fetches it and checks its SHA-256; no JDK of the runner is used).
+  package:
+    needs: inputs
+    strategy:
+      fail-fast: false
+      matrix:
+        # Apple silicon only from macos-latest, a pool that cancelled jobs with 0 steps on 2026-12-15 (#2070), so it runs
+        # on main, tags and dispatch, not on a pull request (as in mcp-packages.yml)
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","platform":"linux-x64"},{"os":"windows-latest","platform":"windows-x64"},{"os":"macos-15-intel","platform":"macos-x64"}]' || '[{"os":"ubuntu-latest","platform":"linux-x64"},{"os":"windows-latest","platform":"windows-x64"},{"os":"macos-15-intel","platform":"macos-x64"},{"os":"macos-latest","platform":"macos-aarch64"}]') }}
+    runs-on: ${{ matrix.os }}
+    # Hosted macOS runners were often unavailable in Dec 2026; a macOS miss does not turn main red. A tag needs
+    # all four archives, so there every platform must pass.
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') && !startsWith(github.ref, 'refs/tags/') }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/release/desktop
+            tools/release/mcp
+            tools/release/announce/plugins.tsv
+            tools/ci
+            pom.xml
+            LICENSE.txt
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: desktop-inputs
+          path: target
+
+      - name: Build the ${{ matrix.platform }} app
+        env:
+          UNBBAYES_VERSION: ${{ needs.inputs.outputs.version }}
+        run: |
+          set -euo pipefail
+          tools/release/desktop/package.sh app-image ${{ matrix.platform }}
+          ls -l target/desktop-release/
+          tools/release/desktop/check-size.sh target/desktop-release/unbbayes-$UNBBAYES_VERSION-${{ matrix.platform }}.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: target/desktop-release/unbbayes-${{ needs.inputs.outputs.version }}-${{ matrix.platform }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  # The four archives (or those that were built, off a tag) and their checksums, as one artifact.
+  sums:
+    needs: [inputs, package]
+    if: ${{ !cancelled() && needs.inputs.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*-*
+          path: packages
+          merge-multiple: true
+
+      - name: SHA256SUMS.txt
+        env:
+          VERSION: ${{ needs.inputs.outputs.version }}
+          IS_TAG: ${{ startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          set -euo pipefail
+          cd packages
+          ls -l
+          # a tag must have every platform; elsewhere a missing macOS archive is a runner shortage, reported
+          for p in macos-aarch64 macos-x64 windows-x64 linux-x64; do
+            if [ ! -f "unbbayes-$VERSION-$p.zip" ]; then
+              if [ "$IS_TAG" = true ]; then echo "missing unbbayes-$VERSION-$p.zip" >&2; exit 1; fi
+              echo "::warning::no $p archive in this run"
+            fi
+          done
+          sha256sum *.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-packages
+          path: |
+            packages/*.zip
+            packages/SHA256SUMS.txt
+          if-no-files-found: error
+          # the archives are about 150 MB each (#1785): two weeks on main, tags and dispatch; a day elsewhere
+          retention-days: ${{ (github.event_name == 'pull_request') && 1 || 14 }}

@@ -9,8 +9,8 @@ nome a ela, exporta, exclui e restaura. Leva cerca de quinze minutos. O
 *In English: [Your first network in the browser](../tutorials/web.md).*
 
 Antes de começar, rode o editor web no seu computador: descompacte o arquivo compose da versão e rode
-`docker compose up`, ou rode `java -jar unbbayes-web-1.0.0.jar` com Java 21 (veja
-[Iniciar](editor-web.md#iniciar)). Depois abra <http://localhost:8080/>. Em um Mac com Apple silicon e a Web 1.0.0, veja o problema conhecido ([#2180](https://github.com/UnBBayes/unbbayes/issues/2180), em [Iniciar](editor-web.md#iniciar)): acrescente `platform: linux/amd64`.
+`docker compose up`, ou rode `java -jar unbbayes-web-1.1.0.jar` com Java 21 (veja
+[Iniciar](editor-web.md#iniciar)). Depois abra <http://localhost:8080/>.
 
 **Ou experimente online** em <https://web.unbbayes.org>: nada para instalar. Lá, qualquer pessoa com o link de uma rede
 pode abri-la e editá-la, então não coloque modelos privados, e excluir está desligado, então pule o
@@ -20,7 +20,8 @@ passo 10.
 
 A página inicial tem **Nova rede**, **Abrir um arquivo…** (ou solte um arquivo na página), quatro
 exemplos e as suas redes recentes (em um servidor público, só as que este navegador abriu). Abaixo da linha de conexão estão as versões do editor web e do
-núcleo.
+núcleo. Na cópia pública, uma nota abaixo delas diz o que aquele site conta e guarda, com um link, **O que ele conta e
+guarda**, para a seção Privacidade do guia; um servidor que você mesmo roda não envia nada e não mostra essa nota.
 
 ![A página inicial: nova rede, abrir um arquivo, exemplos e as redes deste servidor](../assets/tutorials/web-pt/1-start.png)
 

@@ -13,6 +13,29 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
     rede. A hospedagem define um cookie técnico, `GAESA` (afinidade de sessão), por 30 dias, e o editor guarda
     as suas redes recentes e quais são suas no armazenamento local deste navegador. As cópias que você roda por conta própria não enviam nada.
 
+## Novidades da 1.1.0
+
+- **Uma API REST para scripts** (#1315, #1463 a #1467). `/api/v1` é o contrato público e versionado sobre o qual
+  scripts e o cliente Python são construídos: as chamadas de redes e mais `POST /api/v1/networks/{id}/actions/{action}`
+  para cada ação do editor e das ferramentas MCP. Os erros dizem o que fazer (`code`, `message`, `hint`), as leituras
+  mandam um `ETag` e as edições aceitam `If-Match` e uma `Idempotency-Key`, então repetir uma chamada nunca aplica a
+  edição duas vezes. O tutorial [Automatize sua rede com a API REST](tutorial-web-api-rest.md) mostra o caminho. A v1
+  vem ligada num servidor que você mesmo roda e desligada na cópia pública até existir login.
+- **Redes com nós contínuos abrem** (#1206 a #1208), só para leitura: o editor as desenha e o inspetor mostra a
+  distribuição de cada nó contínuo. Para editá-las, use o programa de desktop
+  ([Monte, organize e compartilhe](tutorial-web-construir.md#9-uma-rede-com-nós-contínuos), passo 9).
+- **Desfazer devolve a rede como estava** (#1209, #1210, #1395), também para um lote de edições: apagar um arco,
+  definir uma tabela, mudar estados ou apagar um nó.
+- **Macs com Apple silicon e servidores Arm** rodam a imagem do contêiner nativamente (#2180): ela é publicada para
+  linux/amd64 e linux/arm64.
+- **Correções:** voltar do editor não deixa mais a página inicial presa em "Working…" (#2162); um instantâneo lembra
+  quais tabelas são padrão (#1225); `create_network` e `new_network` aceitam os mesmos nomes que `rename_network`
+  (#1296); o jar e o contêiner iniciam sem avisos que você não causou (#2103, #2181).
+- **Para quem opera servidores:** `GET /api/info` mostra o commit de onde o servidor foi construído (#1392) e quantas
+  redes ele guarda em relação ao limite (#2154); as ações de aprendizagem só aparecem com `UNBBAYES_WEB_LEARNING=on`
+  (#2188); a página inicial da cópia pública aponta para a seção Privacidade abaixo (#2137).
+- **Só versões publicadas.** A Web 1.1.0 usa o núcleo 4.50.0 e o módulo MCP 1.2.2.
+
 ## Novidades da 1.0.0
 
 A 1.0.0 é a primeira versão final do editor web. Ela traz tudo o que os candidatos a versão já tinham, descrito
@@ -222,9 +245,10 @@ O que a cópia pública em <https://web.unbbayes.org> conta e guarda (a página 
 
 ## Limitações conhecidas
 
-- **Botão Voltar (problema conhecido, #2162):** em um navegador que guarda as páginas para o botão Voltar (a maioria),
-  voltar do editor para a página inicial pode deixá-la em "Working…" com todos os botões desativados. Volte pelo
-  link UnBBayes no cabeçalho da página, ou recarregue a página. Corrigido na Web 1.1.
+- **Nós contínuos são só para leitura:** uma rede com nós contínuos abre e mostra a distribuição de cada nó, mas o
+  editor web ainda não altera esses nós nem calcula crenças para essa rede; use o programa de desktop.
+- **API REST v1 na cópia pública:** desligada até existir login (Web 1.2.0). Rode o seu próprio servidor para usá-la;
+  até lá, todo chamador REST é o mesmo autor anônimo, `rest`.
 - **Ainda não está no editor web:** aprendizagem a partir de dados e os plug-ins (MEBN, OOBN, MSBN, PRM e
   outros) só existem no programa de desktop. O plano da primeira versão, e o que ainda falta em relação ao
   desktop, está na [issue #974](https://github.com/UnBBayes/unbbayes/issues/974).

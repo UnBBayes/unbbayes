@@ -140,6 +140,23 @@
    "kb": null
   },
   {
+   "id": "LahoreBombing33",
+   "model": "examples/mebn/LahoreBombing/LahoreBombing33.ubf",
+   "kb": "examples/mebn/LahoreBombing/LahoreBombing33.plm",
+   "maxCells": 10000000
+  },
+  {
+   "id": "LahoreBombing34",
+   "model": "examples/mebn/LahoreBombing/LahoreBombing34.ubf",
+   "kb": "examples/mebn/LahoreBombing/LahoreBombing34.plm",
+   "maxCells": 10000000
+  },
+  {
+   "id": "LahoreBombing35",
+   "model": "examples/mebn/LahoreBombing/LahoreBombing35.ubf",
+   "kb": "examples/mebn/LahoreBombing/LahoreBombing35.plm"
+  },
+  {
    "id": "LahoreBombing36",
    "model": "examples/mebn/LahoreBombing/LahoreBombing36.ubf",
    "kb": null
@@ -497,6 +514,11 @@
    "kb": null
   },
   {
+   "id": "module-LahoreBombing",
+   "model": "modules/unbbayes.prs.mebn/examples/mebn/LahoreBombing/LahoreBombing.ubf",
+   "kb": "modules/unbbayes.prs.mebn/examples/mebn/LahoreBombing/LahoreBombing.plm"
+  },
+  {
    "id": "module-StarTrek-Situation1",
    "model": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf",
    "kb": "modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm"
@@ -540,36 +562,6 @@
    "file": "examples/mebn/Asia/asia3.ubf",
    "reason": "does not load: the PR-OWL 1 reader fails with a NullPointerException on categoricalStateClass",
    "issue": "#2413"
-  },
-  {
-   "file": "examples/mebn/LahoreBombing/LahoreBombing33.plm",
-   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
-   "issue": "#2477"
-  },
-  {
-   "file": "examples/mebn/LahoreBombing/LahoreBombing33.ubf",
-   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
-   "issue": "#2477"
-  },
-  {
-   "file": "examples/mebn/LahoreBombing/LahoreBombing34.plm",
-   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
-   "issue": "#2477"
-  },
-  {
-   "file": "examples/mebn/LahoreBombing/LahoreBombing34.ubf",
-   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
-   "issue": "#2477"
-  },
-  {
-   "file": "examples/mebn/LahoreBombing/LahoreBombing35.plm",
-   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
-   "issue": "#2477"
-  },
-  {
-   "file": "examples/mebn/LahoreBombing/LahoreBombing35.ubf",
-   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
-   "issue": "#2477"
   },
   {
    "file": "examples/mebn/ProcurementRedFlags/ProcurementRedFlags.ubf",
@@ -635,16 +627,6 @@
    "file": "modules/unbbayes.prs.mebn.ssbn.noisymax/examples/or.ubf",
    "reason": "needs its own plug-in to load (PR-OWL 2, MEDG, soft PR-OWL, noisy-MAX, question generator or POMC): tested in that module",
    "issue": "#2476"
-  },
-  {
-   "file": "modules/unbbayes.prs.mebn/examples/mebn/LahoreBombing/LahoreBombing.plm",
-   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
-   "issue": "#2477"
-  },
-  {
-   "file": "modules/unbbayes.prs.mebn/examples/mebn/LahoreBombing/LahoreBombing.ubf",
-   "reason": "with its situation file, some queries run past 60 s and hold the engine for every later call",
-   "issue": "#2477"
   },
   {
    "file": "modules/unbbayes.prs.medg/examples/MSAW/MSAW.plm",
