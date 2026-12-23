@@ -157,21 +157,29 @@ public class CiDraftGatingTest {
 		assertEquals("newer-java, route, modules-shard, modules-shard-mac, modules, launchers, learning-macos", 7, dependents);
 	}
 
-	/** #1610: Java 25 gates and 27 is report-only, in one job: 27's steps cannot fail the job. */
+	/**
+	 * #2610: Java 25 and 27 run side by side as a matrix (one serial job was the last job of a main run). 25 gates; on 27 every
+	 * step that can fail is report-only, so a 27 failure cannot fail the job or show a red check.
+	 */
 	@Test
-	public void newerJavaIsOneJobAndJava27CannotFailIt() throws Exception {
+	public void newerJavaRunsTwoJobsAndJava27CannotFailIts() throws Exception {
 		String yml = build();
-		assertFalse("no matrix of Java versions any more", yml.contains("java: ['25', '27']"));
 		for (String[] job : jobs(yml)) {
 			if (job[0].equals("newer-java")) {
 				String text = job[1];
-				for (String step : new String[] { "Test on Java 27 (report-only)", "Check that each plug-in loads from its ZIP on Java 27 (report-only)", "Set up Java 27" }) {
-					int at = text.indexOf("- name: " + step);
+				assertTrue("a matrix of Java versions", text.contains("java: ['25', '27']"));
+				assertTrue(text.contains("fail-fast: false"));
+				assertTrue(text.contains("name: newer-java (${{ matrix.java }})"));
+				for (String step : new String[] { "- uses: ./.github/actions/maven-setup", "- name: Test on Java ${{ matrix.java }}",
+						"- name: Check that each plug-in loads from its ZIP on Java ${{ matrix.java }}" }) {
+					int at = text.indexOf(step);
 					assertTrue(step, at >= 0);
 					int end = text.indexOf("\n      - ", at + 1);
-					assertTrue(step + " is report-only", text.substring(at, end < 0 ? text.length() : end).contains("continue-on-error: true"));
+					assertTrue(step + " is report-only on 27 only",
+							text.substring(at, end < 0 ? text.length() : end).contains("continue-on-error: ${{ matrix.java == '27' }}"));
 				}
-				assertTrue(text.contains("name: newer-java (25, 27)"));
+				assertFalse("no step is report-only on 25", text.contains("continue-on-error: true"));
+				assertTrue("one writer for the cache", text.contains("if: ${{ always() && matrix.java == '25' }}"));
 				return;
 			}
 		}

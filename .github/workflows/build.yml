@@ -260,12 +260,12 @@ jobs:
   # the newest LTS and gates; the latest release (27) is report-only. A local run on 25 (Dec 2026) passed
   # like 21 but warned about APIs marked for removal; see #705.
   #
-  # One job, 25 then 27 (#1610). They were two matrix jobs of about 4 minutes each, and every job costs a
-  # wait for a free runner (about 4 to 15 minutes on main when many builds queue). The checks are not
-  # required by the main ruleset (only `build` and `headless` are). 27's steps are report-only
-  # (continue-on-error) and run even when 25 failed, so a 25 failure fails the job and a 27 failure does not.
+  # Two jobs, 25 and 27, side by side (#2610; they were one job, 25 then 27, since #1610, when every job cost a 4 to 15 minute
+  # wait for a runner. With 60 concurrent jobs the wait is seconds, and the serial job, 9.3 minutes after `headless`, was the last
+  # job of a main run at +11.8 minutes). The checks are not required by the main ruleset (only `build` and `headless` are).
+  # 27's steps are report-only (continue-on-error), so a 25 failure fails its job and a 27 failure does not fail anything.
   newer-java:
-    name: newer-java (25, 27)
+    name: newer-java (${{ matrix.java }})
     # not on a draft pull request (see the header), and not when the change does not need it (select)
     needs: [select, headless]
     if: >-
@@ -273,72 +273,52 @@ jobs:
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       (needs.select.outputs.newer_java || needs.headless.outputs.newer_java) != 'false'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['25', '27']
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
+      # Report-only on 27: when its JDK cannot be installed, the test steps below are skipped and the job stays green.
       - uses: ./.github/actions/maven-setup
+        id: setup
+        continue-on-error: ${{ matrix.java == '27' }}
         with:
-          java-version: '25'
+          java-version: ${{ matrix.java }}
           scope: newer-java
           central-mirror: 'true'
 
       # Some tests touch Swing/AWT, so run them under a virtual display, as the build job does.
-      - name: Test on Java 25
+      - name: Test on Java ${{ matrix.java }}
+        id: test
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        continue-on-error: ${{ matrix.java == '27' }}
         run: xvfb-run -a mvn -B test
 
-      - name: Check that each plug-in loads from its ZIP on Java 25
+      - name: Check that each plug-in loads from its ZIP on Java ${{ matrix.java }}
+        id: check
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && (matrix.java == '27' || steps.test.outcome == 'success') }}
+        continue-on-error: ${{ matrix.java == '27' }}
         run: tools/plugin-check/check-plugins.sh
 
-      - name: Upload test reports (Java 25)
-        if: failure()
+      - name: Upload test reports (Java ${{ matrix.java }})
+        if: ${{ !cancelled() && (failure() || steps.test.outcome == 'failure' || steps.check.outcome == 'failure') }}
         uses: actions/upload-artifact@v7
         with:
-          name: surefire-reports-java-25
+          name: surefire-reports-java-${{ matrix.java }}
           path: |
             target/surefire-reports
             target/plugin-check/check/*/check.err
           if-no-files-found: ignore
           retention-days: 14
 
-      # Report-only: each step may fail without failing the job, and runs even if a Java 25 step failed.
-      - name: Set up Java 27
-        id: java27
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '27'
-          cache: ''
-
-      - name: Test on Java 27 (report-only)
-        id: test27
-        if: ${{ !cancelled() && steps.java27.outcome == 'success' }}
-        continue-on-error: true
-        run: xvfb-run -a mvn -B clean test
-
-      - name: Check that each plug-in loads from its ZIP on Java 27 (report-only)
-        id: check27
-        if: ${{ !cancelled() && steps.java27.outcome == 'success' }}
-        continue-on-error: true
-        run: tools/plugin-check/check-plugins.sh
-
-      - name: Upload test reports (Java 27)
-        if: ${{ !cancelled() && (steps.test27.outcome == 'failure' || steps.check27.outcome == 'failure') }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: surefire-reports-java-27
-          path: |
-            target/surefire-reports
-            target/plugin-check/check/*/check.err
-          if-no-files-found: ignore
-          retention-days: 14
-
+      # One writer for the `newer-java` cache: the gating job.
       - name: Save the Maven cache (main only)
-        if: always()
+        if: ${{ always() && matrix.java == '25' }}
         uses: ./.github/actions/maven-cache-save
         with:
           scope: newer-java
