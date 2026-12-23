@@ -529,6 +529,48 @@ def _not_answered_lines(by_q: dict[tuple, list], sysnames: list[str]) -> list[st
     ]
 
 
+#: The paired view's label (the research lead's read of the re-evaluated report, #2791): a presentation added after
+#: amendment 4, descriptive only.
+PAIRED_LABEL = "paired, on the learned model's worlds (a presentation added after amendment 4; descriptive)"
+
+
+def _paired_lines(by_q: dict[tuple, list], sysnames: list[str], subject: str = "learned") -> list[str]:
+    """Per query that ``subject`` answered on some worlds but not all: every system's means over the same worlds, the
+    worlds where ``subject`` and every other system answered. ``subject`` answers only where its own learned structure
+    allowed it (an exported family), so its worlds are chosen by its own output and the main table's means are not
+    comparable across systems; this table is. Nothing when ``subject`` answered every world or none."""
+    rows = []
+    for (origin, target, state), ds in sorted(by_q.items()):
+        answered = [d for d in ds if d["result"] and subject in d["result"]["systems"]]
+        if not answered or len(answered) == len(ds):
+            continue
+        both = [d for d in answered if all(s in d["result"]["systems"] for s in sysnames)]
+        cells = []
+        for s in sysnames:
+            sc = [d["result"]["systems"][s] for d in both]
+            cells.append(
+                " / ".join(_f(_mean([x[k] for x in sc])) for k in ("precision", "lift_recovered", "log_loss"))
+                if sc
+                else "-"
+            )
+        rows.append(f"| {target} = {state} | {origin} | {len(both)} of {len(ds)} | " + " | ".join(cells) + " |")
+    if not rows:
+        return []
+    return [
+        "",
+        (
+            f"Decision quality, {PAIRED_LABEL}: per query that the {subject} model answered on some worlds only, every"
+            f" system's means over the worlds where the {subject} model and every other system answered. The {subject}"
+            " model answers only where it did not choose MODE (a family MODE touches is not exported yet), so its worlds"
+            " are chosen by its own output; compare the systems here, not in the table above."
+        ),
+        "",
+        "| query | origin | worlds | " + " | ".join(f"{s}: precision / lift / log-loss" for s in sysnames) + " |",
+        "|" + "---|" * (3 + len(sysnames)),
+        *rows,
+    ]
+
+
 def _identical_settings(groups: dict[tuple, list]) -> list[str]:
     """The model and scale whose decision quality is the same under every setting (as Fraud x3's A0 and G-large)."""
     lines = []
@@ -648,6 +690,7 @@ def render_report(out: Path) -> str:
                 + " | ".join(cells)
                 + " |"
             )
+        lines += _paired_lines(by_q, sysnames)
         lines += [
             "",
             *LOG_LOSS_LEGEND,

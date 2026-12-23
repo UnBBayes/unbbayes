@@ -10,7 +10,12 @@ The stored worlds (every world folder, its `run.json` and `measures.json`, and t
 - the engine it called is the counted runs' build, at `086aff1b`. Section 12 runs only the evaluation again: main's engine has since changed its answers themselves (#2731 refuses evidence of probability zero; #2792 answers underflowing evidence in double precision), which would change what the systems answer, not only how the answers are read;
 - the re-evaluated worlds are one archive, 4.2 MB, sha256 `feff158543d0ce5a7c9f30bf064732a086510ea15d0ef8fe81f6291e302c6979`, with the run's log.
 
-The tables below are written by `python -m mebn_learning.lback_run report` after `evaluate`, unedited.
+**Reading the Vehicle Identification tables** (the research lead's read of the re-evaluation):
+
+- the learned model's decision-quality column depends on the learner not choosing MODE. A family whose aggregator is MODE, or that has such a family among its parents, is not exported yet: the exporter does not write it at all (the learned `.ubf` has no such node), so the learned model answers no query on it. The worlds the learned model answers are therefore chosen by its own output; the "paired" table under each decision-quality table gives every system's means over the same worlds, and is the one to compare systems by;
+- repair effort reads the learned theory, MODE families included, while decision quality reads the export, which lacks them. The two columns of one world can rest on different parts of the learned structure.
+
+The tables below are written by `python -m mebn_learning.lback_run report`, unedited: from the measures `evaluate` wrote at `66025447`, by the report code of this change, which adds the paired tables (no measure is computed again).
 
 **Learn-back (demonstration).** Development data, not confirmation; never pooled with other sets.  Run record: `docs/l-back/run-record.md`.
 
@@ -362,6 +367,17 @@ Decision quality, mean over the worlds each system answered. **answered** is tha
 | Speed = Stationary | mechanical | MODE in 2 of 5 | 60 | 2 of 5 | 5 of 5: 0.000 / -0.111 / 0.145 | 1 of 5: 0.000 / -0.111 / 0.199 | 5 of 5: 0.267 / 1.000 / 0.029 |
 | TerrainType = VeryRough | mechanical | MODE in 2 of 5 | 20 | 0 of 5 | 5 of 5: 0.320 / 0.163 / 0.614 | 2 of 5: 0.600 / 0.667 / 0.218 | 5 of 5: 0.760 / 1.000 / 0.202 |
 
+Decision quality, paired, on the learned model's worlds (a presentation added after amendment 4; descriptive): per query that the learned model answered on some worlds only, every system's means over the worlds where the learned model and every other system answered. The learned model answers only where it did not choose MODE (a family MODE touches is not exported yet), so its worlds are chosen by its own output; compare the systems here, not in the table above.
+
+| query | origin | worlds | ONE: precision / lift / log-loss | learned: precision / lift / log-loss | reference: precision / lift / log-loss |
+|---|---|---|---|---|---|
+| ObjectType = Tracked | listed | 2 of 5 | 0.700 / 0.524 / 0.875 | 1.000 / 1.000 / 0.246 | 1.000 / 1.000 / 0.163 |
+| GISReport = VeryRough | mechanical | 3 of 5 | 0.733 / 1.000 / 0.472 | 0.667 / 0.833 / 0.454 | 0.733 / 1.000 / 0.349 |
+| ImageTypeReport = NonVehicle | mechanical | 3 of 5 | 0.600 / 0.833 / 0.560 | 0.600 / 0.833 / 0.546 | 0.667 / 1.000 / 0.392 |
+| ObjectType = NonVehicle | mechanical | 2 of 5 | 0.500 / 1.000 / 0.175 | 0.400 / 0.700 / 0.245 | 0.500 / 1.000 / 0.180 |
+| Speed = Stationary | mechanical | 1 of 5 | 0.000 / -0.111 / 0.199 | 0.000 / -0.111 / 0.199 | 0.500 / 1.000 / 0.022 |
+| TerrainType = VeryRough | mechanical | 2 of 5 | 0.500 / 0.524 / 0.604 | 0.600 / 0.667 / 0.218 | 0.700 / 1.000 / 0.209 |
+
 Log-loss is not clipped. Per query and system, over the worlds it answered: the instances whose log-loss is infinite, and the mean over the finite ones (labelled finite); **not answered** when the system answered no world. Findings left out of the learned model's call: known values in a state the training world never drew (the learned model has no such state), and, apart, known values whose family the exporter did not write (today a family whose aggregator is MODE: MODE is not exported yet). The reference got every finding.
 
 The learned model's infinite log-loss comes from states its training world never drew, to which it gives probability 0; it says nothing about the structure it learned. A call the engine refuses for its cell budget (CELL_CAP_EXCEEDED) is not answered (the call failed), for either system: a limit of the engine, which amendment 4 does not change.
@@ -426,6 +442,13 @@ Decision quality, mean over the worlds each system answered. **answered** is tha
 | Weather = Cloudy | mechanical | exact | 40 | 1 of 5 | 5 of 5: 0.200 / -0.160 / 0.510 | 5 of 5: 0.200 / -0.160 / 0.510 | 5 of 5: 0.440 / 1.000 / 0.465 |
 | Speed = Stationary | mechanical | MODE in 4 of 5 | 120 | 0 of 5 | 5 of 5: 0.250 / 0.496 / 0.195 | 1 of 5: 0.083 / 0.111 / 0.123 | 5 of 5: 0.517 / 1.000 / inf |
 
+Decision quality, paired, on the learned model's worlds (a presentation added after amendment 4; descriptive): per query that the learned model answered on some worlds only, every system's means over the worlds where the learned model and every other system answered. The learned model answers only where it did not choose MODE (a family MODE touches is not exported yet), so its worlds are chosen by its own output; compare the systems here, not in the table above.
+
+| query | origin | worlds | ONE: precision / lift / log-loss | learned: precision / lift / log-loss | reference: precision / lift / log-loss |
+|---|---|---|---|---|---|
+| Speed = Stationary | mechanical | 1 of 5 | 0.333 / 0.778 / 0.106 | 0.083 / 0.111 / 0.123 | 0.417 / 1.000 / 0.024 |
+| TerrainType = VeryRough | mechanical | 3 of 5 | 0.267 / -0.056 / 0.631 | 0.600 / 0.917 / 0.381 | 0.667 / 1.000 / 0.344 |
+
 Log-loss is not clipped. Per query and system, over the worlds it answered: the instances whose log-loss is infinite, and the mean over the finite ones (labelled finite); **not answered** when the system answered no world. Findings left out of the learned model's call: known values in a state the training world never drew (the learned model has no such state), and, apart, known values whose family the exporter did not write (today a family whose aggregator is MODE: MODE is not exported yet). The reference got every finding.
 
 The learned model's infinite log-loss comes from states its training world never drew, to which it gives probability 0; it says nothing about the structure it learned. A call the engine refuses for its cell budget (CELL_CAP_EXCEEDED) is not answered (the call failed), for either system: a limit of the engine, which amendment 4 does not change.
@@ -478,6 +501,16 @@ Decision quality, mean over the worlds each system answered. **answered** is tha
 | ObjectType = NonVehicle | mechanical | MODE in 1 of 5 | 30 | 1 of 5 | 5 of 5: 0.200 / 0.250 / 0.328 | 2 of 5: 0.300 / 1.000 / 0.340 | 5 of 5: 0.320 / 1.000 / 0.179 |
 | Speed = Stationary | mechanical | MODE in 4 of 5 | 60 | 2 of 5 | 5 of 5: 0.000 / -0.111 / 0.145 | 0 of 5: not answered | 5 of 5: 0.267 / 1.000 / 0.029 |
 | TerrainType = VeryRough | mechanical | MODE in 1 of 5 | 20 | 0 of 5 | 5 of 5: 0.320 / 0.163 / 0.614 | 3 of 5: 0.600 / 0.667 / 0.251 | 5 of 5: 0.760 / 1.000 / 0.202 |
+
+Decision quality, paired, on the learned model's worlds (a presentation added after amendment 4; descriptive): per query that the learned model answered on some worlds only, every system's means over the worlds where the learned model and every other system answered. The learned model answers only where it did not choose MODE (a family MODE touches is not exported yet), so its worlds are chosen by its own output; compare the systems here, not in the table above.
+
+| query | origin | worlds | ONE: precision / lift / log-loss | learned: precision / lift / log-loss | reference: precision / lift / log-loss |
+|---|---|---|---|---|---|
+| ObjectType = Tracked | listed | 2 of 5 | 0.700 / 0.449 / 0.680 | 1.000 / 1.000 / 0.273 | 1.000 / 1.000 / 0.161 |
+| GISReport = VeryRough | mechanical | 4 of 5 | 0.750 / 1.000 / 0.417 | 0.700 / 0.875 / 0.404 | 0.750 / 1.000 / 0.320 |
+| ImageTypeReport = NonVehicle | mechanical | 4 of 5 | 0.550 / 1.625 / 0.508 | 0.550 / 1.625 / 0.497 | 0.550 / 1.000 / 0.384 |
+| ObjectType = NonVehicle | mechanical | 2 of 5 | 0.300 / 1.000 / 0.320 | 0.300 / 1.000 / 0.340 | 0.300 / 1.000 / 0.114 |
+| TerrainType = VeryRough | mechanical | 3 of 5 | 0.467 / 0.460 / 0.545 | 0.600 / 0.667 / 0.251 | 0.733 / 1.000 / 0.210 |
 
 Log-loss is not clipped. Per query and system, over the worlds it answered: the instances whose log-loss is infinite, and the mean over the finite ones (labelled finite); **not answered** when the system answered no world. Findings left out of the learned model's call: known values in a state the training world never drew (the learned model has no such state), and, apart, known values whose family the exporter did not write (today a family whose aggregator is MODE: MODE is not exported yet). The reference got every finding.
 
@@ -541,6 +574,12 @@ Decision quality, mean over the worlds each system answered. **answered** is tha
 | TerrainType = VeryRough | mechanical | exact | 40 | 1 of 5 | 5 of 5: 0.440 / 0.079 / 0.549 | 4 of 5: 0.600 / 0.324 / 0.366 | 4 of 5: 0.750 / 1.000 / 0.318 |
 | Weather = Cloudy | mechanical | exact | 40 | 1 of 5 | 5 of 5: 0.200 / -0.160 / 0.510 | 5 of 5: 0.200 / -0.160 / 0.510 | 5 of 5: 0.440 / 1.000 / 0.465 |
 | Speed = Stationary | mechanical | MODE | 120 | 0 of 5 | 5 of 5: 0.250 / 0.496 / 0.195 | 0 of 5: not answered | 5 of 5: 0.517 / 1.000 / inf |
+
+Decision quality, paired, on the learned model's worlds (a presentation added after amendment 4; descriptive): per query that the learned model answered on some worlds only, every system's means over the worlds where the learned model and every other system answered. The learned model answers only where it did not choose MODE (a family MODE touches is not exported yet), so its worlds are chosen by its own output; compare the systems here, not in the table above.
+
+| query | origin | worlds | ONE: precision / lift / log-loss | learned: precision / lift / log-loss | reference: precision / lift / log-loss |
+|---|---|---|---|---|---|
+| TerrainType = VeryRough | mechanical | 3 of 5 | 0.267 / -0.056 / 0.631 | 0.467 / 0.324 / 0.413 | 0.667 / 1.000 / 0.344 |
 
 Log-loss is not clipped. Per query and system, over the worlds it answered: the instances whose log-loss is infinite, and the mean over the finite ones (labelled finite); **not answered** when the system answered no world. Findings left out of the learned model's call: known values in a state the training world never drew (the learned model has no such state), and, apart, known values whose family the exporter did not write (today a family whose aggregator is MODE: MODE is not exported yet). The reference got every finding.
 
