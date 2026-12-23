@@ -18,11 +18,27 @@ POP = {
 }
 
 
+DATABASE = {
+    "name": "sampled",
+    "tables": {
+        "Object": {"primary_key": ["id"], "columns": {"ObjectType": "categorical"}},
+        "Object_TimeStep": {"primary_key": ["id"], "columns": {"Speed": "categorical"}},
+        "Region": {"primary_key": ["id"], "columns": {"Weather": "categorical"}},
+        "TimeStep": {"primary_key": ["id"], "columns": {}},
+    },
+    "foreign_keys": [
+        {"table": "Object", "columns": ["Location"], "references": "Region"},
+        {"table": "Object_TimeStep", "columns": ["Object"], "references": "Object"},
+        {"table": "Object_TimeStep", "columns": ["TimeStep"], "references": "TimeStep"},
+    ],
+}
+
+
 def sampled(folder: Path, world: int = 0, speeds=("Fast", "Slow"), object_columns=("Location", "ObjectType")) -> Path:
     """A sampled world in the sampler's tables (docs/sampling.md): two objects, one region, one time step."""
     folder.mkdir(parents=True)
     (folder / "states.json").write_text(json.dumps(STATES))
-    (folder / "database.json").write_text("{}")
+    (folder / "database.json").write_text(json.dumps(DATABASE))
     w = f"{world}:"
     values = {"Location": f"{w}r1", "ObjectType": None}
     rows = [f"id,{','.join(object_columns)}"]
@@ -228,13 +244,18 @@ def test_the_report_labels_every_number_and_keeps_smoke_and_mode_apart(tmp_path)
         r = {"no_lift": "", "systems": {"learned": {"precision": 0.5, "lift_recovered": 0.4, "log_loss": 0.3}}}
         return {
             "world": {"model": "fraud-v04", "scale": 3 if counted else 1, "item": item, "counted": counted},
-            "learner": {"setting": "A0"},
+            "learner": {"setting": "A0", "templates_outside_the_order": ["Procurement.isProcurementFinished"]},
             "repair_effort": {"distance": 4, "reference_size": 11, "effort_saved": 0.636},
+            "arcs_from_outside_the_order": ["Procurement.hasValue <- Procurement.isProcurementFinished"]
+            if item
+            else [],
             "decision_quality": [
                 {
                     "query": {"target": "t", "state": "s", "origin": "mechanical"},
                     "n_instances": 30,
                     "mode_family": mode,
+                    "findings_left_out": 2,
+                    "log_loss_detail": {"learned": {"infinite_rows": 1, "finite_mean": 0.25}},
                     "notes": [],
                     "result": r,
                 }
@@ -250,3 +271,56 @@ def test_the_report_labels_every_number_and_keeps_smoke_and_mode_apart(tmp_path)
     assert "## fraud-v04, x3, A0\n" in text and "## fraud-v04, x1, A0 (smoke, not counted)" in text
     assert "| t = s | mechanical | MODE in 1 of 2 | 30 | 0 of 2 | 0.500 / 0.400 / 0.300 |" in text
     assert text.index("x3, A0\n") < text.index("smoke, not counted")
+    assert "placed first, no parents): Procurement.isProcurementFinished." in text
+    assert "- item 1: arcs drawn from them (extra arcs in the repair distance): Procurement.hasValue <-" in text
+    assert "- item 0: arcs drawn from them (extra arcs in the repair distance): none" in text
+    assert "| t = s | mechanical | 4 | 2 / 0.250 (finite) |" in text
+    assert "computed later on the same stored worlds" in text and "at least as good by the score" in text
+
+
+def test_the_log_loss_detail_counts_infinite_rows_and_means_the_finite_ones():
+    d = lback_dq.log_loss_detail([0.0, 0.5, 1.0], [True, True, True])
+    assert d["infinite_rows"] == 1
+    assert d["finite_mean"] == pytest.approx((0.6931471805599453 + 0.0) / 2)
+    assert lback_dq.log_loss_detail([1.0], [False]) == {"infinite_rows": 1, "finite_mean": None}
+
+
+def test_evaluate_records_findings_left_out_and_the_log_loss_detail_per_system(tmp_path):
+    folder = tmp_path / "w"
+    train = train_run(folder / "train")
+    data = sampled(folder / "test" / "data")
+    (data / "Region.csv").write_text("id,Weather\n0:r1,Clear\n")  # a state training never drew
+
+    def engine(model, call):
+        learned = model.name == "learned.ubf"
+        states = ["Object_TimeStep__Speed_s0", "Object_TimeStep__Speed_s1"] if learned else ["Fast", "Slow"]
+        return {"answers": [{"states": states, "marginals": [0.0, 1.0]} for _ in call["queries"]]}
+
+    (row,) = lback_dq.evaluate(train, data, POP, [usefulness.DecisionQuery("Speed", "Fast")], engine, 7)
+    assert row.findings_left_out == 1
+    assert row.log_loss_detail["learned"] == {"infinite_rows": 1, "finite_mean": 0.0}  # o1 is Fast, given 0
+    assert row.log_loss_detail["reference"]["infinite_rows"] == 1
+
+
+def test_arcs_from_templates_outside_the_order_are_listed(tmp_path):
+    train = train_run(tmp_path / "train")
+    assert lback_run.arcs_from_outside(train, ["Object.ObjectType"]) == ["Object_TimeStep.Speed <- Object.ObjectType"]
+    assert lback_run.arcs_from_outside(train, []) == []
+
+
+def test_one_fits_on_training_rows_only_and_records_its_slots(tmp_path):
+    folder = tmp_path / "w"
+    sampled(folder / "train" / "data")
+    sampled(folder / "test" / "data", speeds=("Slow", "Fast"))
+    one = lback_dq.one_system(folder / "train", folder / "test" / "data", folder / "one", 3, POP)
+    q = usefulness.DecisionQuery("Speed", "Fast")
+    p = one(q, [("o1", "T0"), ("o2", "T0")])
+    assert len(p) == 2 and all(0.0 < x < 1.0 for x in p)
+    slots = one.slots["mechanical:Speed=Fast"]
+    assert slots["candidates"] and set(slots["chosen"]) <= set(slots["candidates"])
+    assert not any("Speed" in c for c in slots["candidates"])  # the target is no candidate
+    # the test world's own target values never enter the fit: flipping them leaves ONE's answer unchanged
+    sampled(tmp_path / "w2" / "train" / "data")
+    sampled(tmp_path / "w2" / "test" / "data", speeds=("Fast", "Slow"))
+    other = lback_dq.one_system(tmp_path / "w2" / "train", tmp_path / "w2" / "test" / "data", tmp_path / "o2", 3, POP)
+    assert other(q, [("o1", "T0"), ("o2", "T0")]) == p

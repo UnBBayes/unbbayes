@@ -256,6 +256,24 @@ class QueryRow:
     n_instances: int
     mode_family: bool
     notes: list[str] = field(default_factory=list)
+    #: known values the learned model could not be given (a state its training world never drew); the reference got all
+    findings_left_out: int = 0
+    #: per system: how many instances have an infinite log-loss (probability 0 for what happened), and the mean over the
+    #: finite ones (the research lead's ruling: the log-loss is not clipped, and these are reported beside it)
+    log_loss_detail: dict[str, dict] = field(default_factory=dict)
+
+
+def log_loss_detail(probabilities: Sequence[float], in_state: Sequence[bool]) -> dict:
+    """``{"infinite_rows": n, "finite_mean": m}``: the rows whose probability of what happened is 0, and the mean
+    log-loss over the other rows (``None`` when every row is infinite)."""
+    import math
+
+    losses = [
+        -math.log(p if t else 1.0 - p) if (p if t else 1.0 - p) > 0 else math.inf
+        for p, t in zip(probabilities, in_state)
+    ]
+    finite = [x for x in losses if x != math.inf]
+    return {"infinite_rows": len(losses) - len(finite), "finite_mean": sum(finite) / len(finite) if finite else None}
 
 
 def evaluate(
@@ -301,11 +319,12 @@ def evaluate(
                 row.notes.append(f"the learned model's call failed: {res.get('error')}")
             else:
                 systems["learned"] = p
-            if dropped:
-                row.notes.append(f"{dropped} known values in a state the training world never drew: not given")
+            row.findings_left_out = dropped
         for name, fn in (extra or {}).items():
             systems[name] = fn(q, targets)
         result = usefulness.decision_quality(q, truth, systems, ref, seed)
+        for name, probs in [*systems.items(), *([("reference", ref)] if ref is not None else [])]:
+            row.log_loss_detail[name] = log_loss_detail(probs, truth)
         why = no_lift_by_budget(n)
         if why and not result.no_lift:
             result.no_lift = why
@@ -396,8 +415,13 @@ def one_system(train: Path, test_data: Path, work: Path, seed: int, population: 
         known = (set(q.known) | given) if q.known is not None else set(resident_of.values()) - {q.target}
         allowed = {n for n, r in resident_of.items() if r in known and n != attr}
         cand = candidate_slots(schema, attr, 2, allowed=allowed)
+        # train and test are imported together only to share states: no test row may enter a fit, and the target column
+        # of the test world is never read (only ytr, the training rows of the target, is)
+        assert not test[tr].any() and test[te].all() and len(tr) + len(te) == len(test)
         ytr = values[attr][tr]
         k = labels[attr].index(q.state) if q.state in labels[attr] else None
+        key = f"{q.origin}:{q.target}={q.state}"
+        fn.slots[key] = {"candidates": [str(c) for c in cand], "chosen": []}
         if k is None:
             return [0.0] * len(te)
         if not cand:
@@ -405,8 +429,10 @@ def one_system(train: Path, test_data: Path, work: Path, seed: int, population: 
         rng = np.random.default_rng([seed, schema.attrs.index(a)])
         cols, cards = _one_columns(rng, g, a.etype, cand, values)
         best = _best_one_set(ytr, a.r, [c[tr] for c in cols], cards, math.log(1.0 / len(cand)))
+        fn.slots[key]["chosen"] = [str(cand[j]) for j in best]
         table = fitted_table(ytr, a.r, [cols[j][tr] for j in best], [cards[j] for j in best])
         cfg, _ = config_index([cols[j][te] for j in best], [cards[j] for j in best], len(te))
         return [float(x) for x in table[cfg, k]]
 
+    fn.slots = {}  # each query's candidate slots and the set chosen: recorded with the run (the research lead's ruling)
     return fn

@@ -58,26 +58,37 @@ It differs from `e2e` in two places, both from the record:
   half the instances or more gives no lift (the record, section 6). Rows whose learned family uses `MODE` are reported
   apart from the exact ones. The listed Vehicle Identification query is marked "ours, kept apart".
 
-## Choices the record does not make
+## Choices the record did not make, and the research lead's rulings
 
-Each is stated with the results and was sent to the research lead before the counted runs.
+The research lead ruled on each on 2026-12-23 (accepted, with the conditions below), and the record's amendment states
+them before any counted run.
 
 - **Templates outside the order.** `import` also makes templates of variables outside the reference inside the language:
   a given relation imported as an attribute column (Fraud's `isProcurementFinished`), or a variable whose arcs the
   language never states (Fraud's `Person_Person.isRelated`). The learner needs every template in its order: they go first,
-  by name, so none of them can have a parent. `run.json` lists them.
+  by name, so none of them can have a parent. `run.json` and the report list them. An arc the learner draws from one of
+  them counts as an extra arc in the repair distance, and the report also lists those arcs on a line of their own.
 - **The engine sees the sampled world only.** A model file may store entities of its own: Fraud v04 stores a
   `procurement1`. The sampler removes them before it grounds a population. `HeadlessMebnCli` keeps them, and with that
   stray procurement every Fraud query failed on an unknown context node. `QueryWorld` (module `unbbayes.learning.mebn`)
   takes the same call and removes them first, with the sampler's own code. The original's knowledge base (`original.plm`,
-  the facts of the model's own sample) is not read.
+  the facts of the model's own sample) is not read. The learned model goes through the same path. `QueryWorldTest` checks
+  that `procurement1` is gone and that every finding of the call reaches the engine.
 - **`ONE`'s candidate slots.** As in H5, `ONE` takes one random related instance per slot and the best set of at most two
   slots. Its candidates are paths of at most two steps to the *known* attributes: every other attribute for a mechanical
   query; the listed and the given ones for a listed query. The training and the test world are imported together, so
-  they share their states.
+  they share their states. Tables are fitted on training rows only (an assert checks that no test row enters a fit), and
+  the target column of the test world is never read. Each world's `measures.json` records each query's candidate slots
+  and the set chosen.
 - **States the training world never drew.** The learned model has no such state. It gives the query's state 0 when that
   state is missing, so the log-loss is infinite where the state occurs (the plan does not clip it). A known value in such
-  a state cannot be a finding on the learned model; each row notes how many were left out.
+  a state cannot be a finding on the learned model. Beside each log-loss the report gives the number of infinite rows,
+  the mean over the finite rows (labelled finite) and the findings left out per query; the reference got every finding.
+  Precision at the budget is unaffected.
 
-Open before the counted runs: the gradient-boosting baseline (scikit-learn is not installed; adding it needs Rommel's
-approval) and whether G-large's full search stands for its greedy one.
+- **G-large:** G-large's limits, searched in full; the frozen learner has no greedy search. Its result is at least as good
+  by the score; nothing is claimed about accuracy. A family whose candidate set is too large to search in full stops the
+  run (no fallback).
+- **Gradient boosting** is not run yet. The research lead chose scikit-learn as an optional extra, which waits for
+  Rommel's approval (#2567). It is tuned as plan 3.2 says: the library defaults plus B1's grid, chosen by log-loss on a
+  validation fold of one fifth. It is computed later on the same stored worlds, and the report says so.

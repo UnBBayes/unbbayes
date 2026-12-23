@@ -61,8 +61,7 @@ public final class QueryWorld {
 			} catch (Exception e) {
 				throw new IllegalArgumentException("Cannot read " + args[1] + " as JSON: " + e.getMessage(), e);
 			}
-			Model model = HeadlessMebn.load(new File(args[0]));
-			Grounder.emptyWorld(model.getMebn());
+			Model model = load(new File(args[0]));
 			out.println(HeadlessMebn.query(model, entities(call), findings(call), questions(call), new HeadlessMebn.Options()).toJson());
 			return 0;
 		} catch (HeadlessMebn.HeadlessMebnException e) {
@@ -72,6 +71,13 @@ public final class QueryWorld {
 			out.println(error("BAD_INPUT", String.valueOf(e.getMessage())));
 			return 2;
 		}
+	}
+
+	/** Loads an MTheory and removes the entity instances and findings its file carries, as the sampler does. */
+	static Model load(File ubf) throws HeadlessMebn.HeadlessMebnException {
+		Model model = HeadlessMebn.load(ubf);
+		Grounder.emptyWorld(model.getMebn());
+		return model;
 	}
 
 	private static JSONObject error(String code, String message) {

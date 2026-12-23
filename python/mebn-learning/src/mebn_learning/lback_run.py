@@ -284,6 +284,18 @@ def queries_of(fixed: dict):
 # --- the measures of one world ----------------------------------------------------------------------------------------
 
 
+def arcs_from_outside(train: Path, outside: list[str]) -> list[str]:
+    """The learned arcs whose parent is a template outside the record's order (the research lead's ruling: they count
+    as extra arcs in repair effort, and are also reported on their own line), as ``child <- parent``."""
+    theory = json.loads((train / "learned" / "theory.json").read_text(encoding="utf-8"))
+    out = []
+    for child, fam in sorted(theory.get("families", {}).items()):
+        for f in fam.get("map", {}).get("features", []):
+            if f.get("attr") in outside:
+                out.append(f"{child} <- {f['attr']}")
+    return out
+
+
 def measure_world(out: Path, fixed: dict, classpath: str | None = None, java: str | None = None, extra=None) -> dict:
     """Repair effort (from the comparison report) and decision quality on the test world; writes ``out/measures.json``.
 
@@ -308,11 +320,17 @@ def measure_world(out: Path, fixed: dict, classpath: str | None = None, java: st
         "world": record["lback"],
         "learner": record["learner"],
         "repair_effort": rep["structure"].get("repair_effort"),
+        "arcs_from_outside_the_order": arcs_from_outside(
+            train, record["learner"].get("templates_outside_the_order", [])
+        ),
+        "one_slots": getattr(systems["ONE"], "slots", {}),
         "decision_quality": [
             {
                 "query": asdict(r.query),
                 "n_instances": r.n_instances,
                 "mode_family": r.mode_family,
+                "findings_left_out": r.findings_left_out,
+                "log_loss_detail": r.log_loss_detail,
                 "notes": r.notes,
                 "result": None if r.result is None else asdict(r.result),
             }
@@ -383,6 +401,12 @@ def render_report(out: Path) -> str:
         "",
         "**Learn-back (demonstration).** Development data, not confirmation; never pooled with other sets.  Run record: `docs/l-back/run-record.md`.",
         "",
+        (
+            "The gradient-boosting baseline is not in these tables: it is computed later on the same stored worlds (the"
+            " research lead's ruling of 2026-12-23). G-large is G-large's limits, searched in full; the frozen learner has no"
+            " greedy search, so its result is at least as good by the score, and nothing is claimed about accuracy."
+        ),
+        "",
     ]
     groups: dict[tuple, list] = {}
     for w in worlds:
@@ -399,6 +423,15 @@ def render_report(out: Path) -> str:
             lines.append(
                 f"| {w['world']['item']} | {e.get('distance')} | {e.get('reference_size')} | {_f(e.get('effort_saved'))} |"
             )
+        outside = sorted({t for w in ws for t in w["learner"].get("templates_outside_the_order", [])})
+        if outside:
+            lines += ["", f"Templates outside the record's order (placed first, no parents): {', '.join(outside)}."]
+            for w in sorted(ws, key=lambda w: w["world"]["item"]):
+                arcs = w.get("arcs_from_outside_the_order", [])
+                lines.append(
+                    f"- item {w['world']['item']}: arcs drawn from them (extra arcs in the repair distance): "
+                    + (", ".join(arcs) if arcs else "none")
+                )
         lines += ["", "Decision quality, mean over the worlds (lift over the worlds where the query gives one):", ""]
         sysnames = sorted({s for w in ws for d in w["decision_quality"] if d["result"] for s in d["result"]["systems"]})
         head = (
@@ -433,6 +466,28 @@ def render_report(out: Path) -> str:
                 + " | ".join(cells)
                 + " |"
             )
+        lines += [
+            "",
+            (
+                "Log-loss is not clipped. Per query and system, over the worlds: the instances whose log-loss is infinite,"
+                " and the mean over the finite ones (labelled finite). Findings left out: known values in a state the"
+                " training world never drew, which the learned model could not be given; the reference got every finding."
+            ),
+            "",
+            "| query | origin | findings left out (learned) | "
+            + " | ".join(f"{s}: infinite rows / finite mean" for s in sysnames)
+            + " |",
+            "|" + "---|" * (3 + len(sysnames)),
+        ]
+        for (origin, target, state), ds in sorted(by_q.items()):
+            cells = []
+            for s in sysnames:
+                det = [d.get("log_loss_detail", {}).get(s) for d in ds]
+                det = [x for x in det if x]
+                inf_rows = sum(x["infinite_rows"] for x in det)
+                cells.append(f"{inf_rows} / {_f(_mean([x['finite_mean'] for x in det]))} (finite)")
+            left = sum(d.get("findings_left_out", 0) for d in ds)
+            lines.append(f"| {target} = {state} | {origin} | {left} | " + " | ".join(cells) + " |")
         notes = sorted({f"{d['query']['target']}: {x}" for w in ws for d in w["decision_quality"] for x in d["notes"]})
         if notes:
             lines += ["", "Notes:", ""] + [f"- {x}" for x in notes[:20]]

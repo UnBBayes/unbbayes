@@ -1,6 +1,7 @@
 package unbbayes.learning.mebn.sample;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -78,6 +79,38 @@ public class QueryWorldTest {
 			sum += answer.getJSONArray("marginals").getDouble(i);
 		}
 		assertEquals(1.0, sum, 1e-5);
+	}
+
+	/**
+	 * After loading, the model's own procurement1 is gone; and every finding of the call reaches the engine: the given relations and a
+	 * drawn attribute, each asked back, come with probability 1 on the state the call gave.
+	 */
+	@Test
+	public void theStrayEntityIsGoneAndEveryFindingOfTheWorldIsPresent() throws Exception {
+		assertNull(QueryWorld.load(GrounderTest.FRAUD).getMebn().getObjectEntityContainer().getEntityInstanceByName("procurement1"));
+		JSONObject call = fraudCall();
+		JSONArray findings = call.getJSONArray("findings");
+		findings.put(new JSONObject().put("node", "hasCriminalHistory").put("arguments", new JSONArray().put("p1"))
+				.put("state", "NeverInvestigated"));
+		JSONArray queries = new JSONArray();
+		JSONArray expected = new JSONArray();
+		for (int i = 0; i < findings.length(); i++) {
+			JSONObject f = findings.getJSONObject(i);
+			String node = f.getString("node");
+			if (node.equals("isProcurementFinished") || node.equals("hasCriminalHistory")) {
+				queries.put(new JSONObject().put("node", node).put("arguments", f.getJSONArray("arguments")));
+				expected.put(f.getString("state"));
+			}
+		}
+		assertEquals(3, queries.length());
+		call.put("queries", queries);
+		JSONArray answers = new JSONObject(run(call, 0)).getJSONArray("answers");
+		for (int i = 0; i < answers.length(); i++) {
+			JSONObject a = answers.getJSONObject(i);
+			int k = a.getJSONArray("states").toList().indexOf(expected.getString(i));
+			assertTrue(a.toString(), k >= 0);
+			assertEquals(a.toString(), 1.0, a.getJSONArray("marginals").getDouble(k), 1e-5);
+		}
 	}
 
 	/** A call without questions is an error in JSON with exit code 2; a wrong command line is exit code 1. */
