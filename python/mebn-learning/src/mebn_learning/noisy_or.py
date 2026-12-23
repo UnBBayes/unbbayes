@@ -80,6 +80,8 @@ class _TooManyCalls(Exception):
     pass
 
 
+# Adapted from SciPy's `scipy.optimize._optimize._minimize_neldermead` (SciPy 1.17), Copyright (c) 2001-2002 Enthought,
+# Inc. 2003, SciPy Developers. BSD-3-Clause; see THIRD_PARTY_NOTICES.
 def _nelder_mead2(func, x0) -> tuple[list[float], float]:
     """``scipy.optimize.minimize(func, x0, method="Nelder-Mead")`` for two parameters, step for step, in Python floats (#2680).
 
@@ -90,6 +92,9 @@ def _nelder_mead2(func, x0) -> tuple[list[float], float]:
     ``np.argsort`` keeps them, at most 400 calls and 400 iterations, and stopping when both the simplex and its values are
     within 1e-4. So it returns the same bits as SciPy: ``tests/test_noisy_or.py`` compares the two on random and real
     likelihoods, and the golden records stay byte for byte. Returns the best point and its value.
+
+    The same bits hold for functions that return no NaN (``nll`` cannot): Python's ``min`` and ``max`` with a NaN depend
+    on the order of their arguments, where NumPy's propagate it, so with a NaN value the stopping test could differ.
     """
     n = 2
     rho, chi, psi, sigma = 1, 2, 0.5, 0.5
