@@ -129,6 +129,46 @@ public class LearnMTheoryTest {
 		}
 	}
 
+	/**
+	 * The tutorial link of the "not found" dialog, in each language, names a page of the docs and one of its headings
+	 * (#2583). The PT link once named a page that had been renamed, so the dialog would have linked a 404. The site
+	 * path after {@code /unbbayes/} is {@code docs/<path>.md}, and the anchor is the slug MkDocs gives a {@code ## }
+	 * heading (mkdocs.yml: pymdownx slugify, lower case).
+	 */
+	@Test
+	public void tutorialLinkNamesAnExistingPageAndHeading() throws Exception {
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt") }) {
+			String url = ResourceBundle.getBundle(Resources.class.getName(), locale).getString("tutorialUrl");
+			java.net.URI uri = new java.net.URI(url);	// the dialog opens it as a URI: it must parse as written
+			String prefix = "/unbbayes/";
+			assertTrue(url, uri.getPath().startsWith(prefix) && uri.getPath().endsWith("/"));
+			String page = uri.getPath().substring(prefix.length(), uri.getPath().length() - 1);
+			File md = new File("../../docs/" + page + ".md");
+			assertTrue(url + ": no page " + md, md.isFile());
+			assertNotNull(url + ": the link names a heading", uri.getFragment());
+			List<String> slugs = new ArrayList<String>();
+			for (String line : Files.readAllLines(md.toPath(), java.nio.charset.StandardCharsets.UTF_8)) {
+				if (line.startsWith("## ")) {
+					slugs.add(slug(line.substring(3)));
+				}
+			}
+			assertTrue(url + ": no heading of " + md + " has the slug " + uri.getFragment() + " " + slugs,
+					slugs.contains(uri.getFragment()));
+		}
+	}
+
+	/** The slug pymdownx gives a heading with {@code case: lower}: lower case, word characters, hyphens and spaces kept, spaces as hyphens. */
+	static String slug(String heading) {
+		return heading.trim().toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}_\\- ]", "").replace(' ', '-');
+	}
+
+	@Test
+	public void slugMatchesTheSitesAnchors() {
+		assertEquals("what-you-need", slug("What you need"));
+		assertEquals("o-que-você-precisa", slug("O que você precisa"));
+		assertEquals("3-read-the-report", slug("3. Read the report"));
+	}
+
 	@Test
 	public void defaultRunFolderSitsNextToTheMTheoryAndSkipsUsedOnes() throws IOException {
 		File ubf = new File(tmp.getRoot(), "Vehicle.UBF");

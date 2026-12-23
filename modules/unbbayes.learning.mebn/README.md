@@ -91,7 +91,7 @@ The editor case (`theFiveWorldsOpenInTheMebnEditor`) needs a display: it runs on
 
 A **preview** plug-in (#2582): `plugins/unbbayes.learning.mebn/plugin.xml` adds Tools > "Learn MTheory from data... (preview)"
 (PT: "Aprender MTheory a partir de dados... (prévia)"). Its zip ships only as an asset of the mebn-learning GitHub release,
-never on Maven Central. It needs core 4.50.0 or later and the MEBN plug-in 1.22.0 or later.
+never on Maven Central. It needs core 4.50.0 or later and the MEBN plug-in 1.22.0 or later (1.23.0 recommended).
 
 - The dialog (`LearnMTheoryDialog`) asks for the original MTheory (the active MEBN window's `.ubf` by default), the
   population file (`<name>.population.json` next to the MTheory by default; see

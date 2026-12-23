@@ -48,7 +48,7 @@ E1 writes the run folder; the report only reads it.
 |---|---|---|
 | `run.json` | the run's seed-determined record: seed, population file and its sha256, sizes, the commits of the sampler, learner and engine, the learner's options. **No time or memory** | E1 |
 | `cost.json` | E1's times and peak memory per step ([#1841](https://github.com/UnBBayes/unbbayes/issues/1841)) | E1 |
-| `original.ubf` (+ `.owl`, `.repository`, optional `original.plm`) | the MTheory the data were sampled from | E1 (a copy) |
+| `original.ubf` (+ `.owl`, `.repository`, optional `original.plm`) | the MTheory the data were sampled from. The `.plm` is not read ([#2886](https://github.com/UnBBayes/unbbayes/issues/2886)) | E1 (a copy) |
 | `data/` | the sampled tables in the loader's format ([#1715](https://github.com/UnBBayes/unbbayes/issues/1715)) | E1, from the sampler ([#1911](https://github.com/UnBBayes/unbbayes/issues/1911)) |
 | `data/conditionals.jsonl` | per sampled ground node and world: the original's conditional distribution that the sampler drew its value from | the sampler |
 | `learned/theory.json`, `learned/learned.ubf`, `learned/export-report.json` | the learner's theory, its export, and the export's fidelity per family | E1 (`learn`, `export`) |
@@ -221,12 +221,18 @@ than `exact`) is flagged `export_fidelity` in its row.
           "max_abs_difference": 0.0174, "tv": 0.0174}}
 ```
 
-- **Each model:** each question is run on each model through `HeadlessMebnCli` in **its own JVM**: one process per
-  question and per model, with the call's entities and findings.
-  - In MEBN 1.22.0 a failed SSBN can break later calls in the same process
+- **Each model:** each question is run on each model through the module's `QueryWorld` in **its own JVM**: one process per
+  question and per model, on the call's entities and findings only.
+  - `QueryWorld` first removes the entities and findings that the model's file carries, as the sampler does, and a `.plm`
+    beside the model is not read. The data were not sampled from those facts, and the learned model doesn't have them
+    ([#2886](https://github.com/UnBBayes/unbbayes/issues/2886)).
+  - In MEBN 1.22.0 a failed SSBN could break later calls in the same process. MEBN 1.23.0, which the bridge jar holds, fixed that
     ([#1771](https://github.com/UnBBayes/unbbayes/issues/1771)).
   - One process per call also keeps one model's memory from counting against the other's.
-- **Settings:** `--max-cells` and `--timeout-ms` pass through to the CLI. The marginals are the CLI's `float32`.
+- **Settings:** `--max-cells` and `--timeout-ms` pass through to `QueryWorld`. The marginals are the engine's `float32`.
+- **Known limit: your own questions with many findings.** Many strong findings that contradict each other can give a wrong answer
+  with no error, since MEBN 1.23.0 computes it ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). `mebn-learning query` is not
+  affected. The questions that `e2e` writes have no findings.
 - **A failure:** `{"error": {"code": "SSBN_NOT_BUILT", "message": "…"}}` in that model's place, and no difference
   in that row. The error code is `HeadlessMebn.ErrorCode`.
 - **States:** the learned model's states are put in the original's order through `mapping.json` before the

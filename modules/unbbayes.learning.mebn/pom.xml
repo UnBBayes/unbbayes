@@ -16,7 +16,7 @@
 	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes.learning.mebn</artifactId>
 	<name>MEBN learning: export of a learned theory as an MTheory (internal)</name>
-	<version>0.2.0-SNAPSHOT</version>
+	<version>0.2.0</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
@@ -130,7 +130,7 @@
 	</build>
 
 	<!--
-		Released dependencies only (#2100): no SNAPSHOT in a dependency, the core included. The module's own version (0.2.0-SNAPSHOT) is not a
+		Released dependencies only (#2100): no SNAPSHOT in a dependency, the core included. The module's own version is not a
 		dependency; it is set by the release process. Run: mvn -Prelease validate. The bridge jar is not built by Maven at all; see
 		python/mebn-learning/bridge/build_bridge.py.
 	-->

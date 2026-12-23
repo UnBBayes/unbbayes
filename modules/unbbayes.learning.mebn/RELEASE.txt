@@ -1,4 +1,4 @@
-UNBBAYES PLUGIN - MEBN LEARNING VERSION 0.2.0 (PREVIEW)
+UNBBAYES PLUGIN - MEBN LEARNING VERSION 0.2.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 Needs core 4.50.0 or later and the MEBN plug-in 1.22.0 or later. A preview asset of the mebn-learning 0.2.0 GitHub release; not on Maven Central.
@@ -6,6 +6,9 @@ Needs core 4.50.0 or later and the MEBN plug-in 1.22.0 or later. A preview asset
 BUG LIST
 Number	Request ID	Summary
 1	2711	The exporter (mebn-learning export, the Learn MTheory dialog) writes a theory's names as identifiers in their places only: the names of entity types, relations and templates, where the schema, a family, an arc, a feature or a related slot gives them. It used to change every string of the theory spelled exactly like a name, so a description, a row label or a subclass spelled like a renamed Table.Column name changed too; the export report gets the learner's names back on its families only. Entity instance names were never changed: they are in the findings file, whose values are kept.
+2	2886	The comparison report of "mebn-learning e2e" (which the Learn MTheory dialog runs) and "mebn-learning compare" used the facts of a .plm file beside the original MTheory when the original answered the report's questions, though the data were not sampled from them. The comparison no longer reads a .plm: both models answer through QueryWorld, on the sampled population and the question's own findings only. QueryWorld takes --max-cells and --timeout-ms.
+3	2712	"mebn-learning query" gave zeros as the posterior when the findings were impossible, or too improbable for single-precision tables. Improbable findings are now answered from the double-precision pass (the output's warnings say so), and impossible ones are an error that names them. This is the module's own query command; queries in the MEBN window are the MEBN plug-in's (use 1.23.0 there).
+4	2712	The exporter left a .repository file beside the exported MTheory, with the absolute path of this computer's PR-OWL file. It is now removed; the MTheory opens without it.
 
 FEATURE LIST
 Number	Request ID	Summary
