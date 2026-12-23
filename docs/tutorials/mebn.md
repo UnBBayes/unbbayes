@@ -39,7 +39,12 @@ MEBN. The last two sections also use the **MEBN Noisy-MAX** plug-in
 MEBN Gibbs needs two more plug-ins, which you install the same way: the Gibbs sampling plug-in
 (`unbbayes.simulation.sampling.GibbsSampling-<version>-dist.zip`) and the one it needs, Monte Carlo sampling
 (`unbbayes.simulation.montecarlo.sampling-<version>-dist.zip`). If one of them is missing, **Grounded Gibbs Sampling**
-is not in the **SSBN Algorithm** list, and UnBBayes prints a warning on the console that names the missing plug-in.
+is not in the **SSBN Algorithm** list, and UnBBayes shows a notice at start-up that names the missing plug-in:
+unzip its ZIP too and start UnBBayes again.
+
+You can also unzip plug-ins into **`~/.unbbayes/plugins`**, a folder of your own in your home folder, which UnBBayes
+creates the first time it starts. Plug-ins there stay when you replace the installation. Put each plug-in in only one
+of the two folders: a second copy is refused.
 
 ### Find the plug-in
 

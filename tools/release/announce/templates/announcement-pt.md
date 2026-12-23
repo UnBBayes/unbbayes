@@ -4,24 +4,21 @@
 
 ## Lista de e-mails / versão longa
 
-**Assunto:** Saiu o UnBBayes {{core}}: arquivos mais robustos, uma galeria de redes e aprendizado a partir de dados na camada de ações
+**Assunto:** Saiu o UnBBayes {{core}}: probabilidades como intervalos, não só como um número
 
 Olá,
 
 Saiu o UnBBayes {{core}}. O UnBBayes é um editor e framework livre, de código aberto, para redes probabilísticas
 (redes bayesianas, diagramas de influência e, com plug-ins, MEBN/PR-OWL), criado na Universidade de Brasília.
-Vem depois da 4.49.0 (13 de dezembro de 2026).
+Vem depois da 4.50.0 (23 de dezembro de 2026).
 
 O que há de novo:
 
-- Arquivo > Abrir da galeria... lista cinco redes do bnlearn (Sachs, CHILD, Insurance, Hailfinder, Win95pts) com
-  crédito, fonte e licença, confere cada download com um SHA-256 fixo e o abre.
-- `load_data`, `learn_network` e `fit_cpts` trazem o aprendizado a partir de dados para a camada de ações (o
-  plug-in Learning 1.16.0 vem depois desta versão).
-- Redes MEBN grandes compilam: a maior clique de um estudo cai de 143 milhões para 8 milhões de células.
-- O log4j 1.2 foi removido. As probabilidades são normalizadas até 1e-6. Arquivos .dne vazios ou com lixo são
-  recusados com um erro. A barra de ferramentas da janela da rede tem nomes para leitores de tela.
-- O módulo do servidor REST inicial em Spring Boot foi removido; a substituta, a API REST v1 do servidor web, vem com o Web 1.1.0, a próxima versão.
+- Respostas em intervalo: quando os números de uma tabela são conhecidos só como intervalos, o UnBBayes dá a menor e
+  a maior probabilidade que eles permitem, no programa, na camada de ações e no servidor MCP.
+- Os plug-ins também são carregados de uma pasta só sua, ~/.unbbayes/plugins.
+- Um aviso na abertura diz qual plug-in falta quando outro precisa dele.
+- Redes grandes compilam e propagam mais rápido, com os mesmos resultados.
 
 Ainda não está no Maven Central: o envio espera o limite mensal do Central, até 1º de janeiro de 2027 (UTC).
 
@@ -45,15 +42,15 @@ Rommel Carvalho
 
 ## Post curto (cerca de 280 caracteres)
 
-Saiu o UnBBayes {{core}}: galeria de redes do bnlearn (Arquivo > Abrir da galeria...), aprendizado a partir de dados na camada de ações, compilação MEBN mais rápida, log4j 1.2 removido. Baixe: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
+Saiu o UnBBayes {{core}}: quando os números do seu modelo são conhecidos só como intervalos, ele dá a menor e a maior probabilidade que eles permitem. No editor e no servidor MCP. Baixe: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 ## Post mais longo (LinkedIn e similares)
 
 O UnBBayes, o editor de redes bayesianas de código aberto criado na Universidade de Brasília, tem versão nova:
 {{core}}.
 
-[Linha pessoal opcional do Rommel.] Traz uma galeria de cinco redes do bnlearn com crédito, fonte e licença,
-aprendizado a partir de dados na camada de ações e compilação mais rápida de redes MEBN grandes. Remove o log4j 1.2,
-deixa os números mais precisos e dá nomes à barra de ferramentas da janela da rede, para leitores de tela.
+[Linha pessoal opcional do Rommel.] Números publicados muitas vezes vêm como intervalos: "sensibilidade entre 0,85 e
+0,95". A {{core}} guarda o intervalo com a fonte da tabela, responde com a menor e a maior probabilidade que ele
+permite e diz se esse intervalo é exato.
 
 Baixe: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}

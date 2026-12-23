@@ -4,24 +4,21 @@
 
 ## Mailing list / long form
 
-**Subject:** UnBBayes {{core}} released: robust files, a gallery of networks and learning from data in the action layer
+**Subject:** UnBBayes {{core}} released: probabilities as ranges, not only as single numbers
 
 Hello,
 
 UnBBayes {{core}} is out. UnBBayes is a free, open-source editor and framework for probabilistic networks
 (Bayesian networks, influence diagrams, and MEBN/PR-OWL through plug-ins), started at the University of Brasília.
-It follows 4.49.0 (13 December 2026).
+It follows 4.50.0 (23 December 2026).
 
 What is new:
 
-- File > Open from Gallery... lists five bnlearn networks (Sachs, CHILD, Insurance, Hailfinder, Win95pts) with
-  their credit, source and licence, checks each download against a pinned SHA-256 and opens it.
-- `load_data`, `learn_network` and `fit_cpts` bring learning from data to the action layer (the Learning
-  plug-in 1.16.0 follows this release).
-- Large MEBN ground networks compile: the largest clique of one study falls from 143 million to 8 million cells.
-- log4j 1.2 is removed. Posteriors are normalised to 1e-6. Empty or garbage .dne files are refused with an error.
-  The network window's toolbar has names for screen readers.
-- The early Spring Boot REST server module is removed; its replacement, the web server's REST API v1, comes with Web 1.1.0, the next release.
+- Interval answers: when the numbers of a table are known only as ranges, UnBBayes gives the lowest and highest
+  probability they allow, in the desktop, in the action layer and in the MCP server.
+- Plug-ins also load from a folder of your own, ~/.unbbayes/plugins.
+- A notice at start-up names a plug-in whose prerequisite is not installed.
+- Large networks compile and propagate faster, with the same results.
 
 Not on Maven Central yet: the upload waits for Central's monthly cap, until 2027-01-01 (UTC).
 
@@ -45,15 +42,15 @@ Rommel Carvalho
 
 ## Short post (about 280 characters)
 
-UnBBayes {{core}} is out: a gallery of bnlearn networks (File > Open from Gallery...), learning from data in the action layer, faster MEBN compiling, log4j 1.2 removed. Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
+UnBBayes {{core}} is out: when the numbers in your model are only known as ranges, it gives the lowest and highest probability they allow. In the desktop editor and the MCP server. Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 ## Longer social post (LinkedIn and similar)
 
 UnBBayes, the open-source Bayesian network editor started at the University of Brasília, has a new release:
 {{core}}.
 
-[Optional personal line from Rommel.] It adds a gallery of five bnlearn networks with credit, source and licence,
-learning from data in the action layer, and faster compiling of large MEBN ground networks. It removes log4j 1.2,
-tightens the numbers and gives the network window's toolbar names for screen readers.
+[Optional personal line from Rommel.] Published numbers often come as ranges: "sensitivity between 0.85 and 0.95".
+{{core}} keeps the range with the table's source and answers with the lowest and highest probability it allows, and
+says whether that interval is exact.
 
 Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
