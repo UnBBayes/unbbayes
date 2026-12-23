@@ -180,3 +180,95 @@ def test_log_probabilities_agree_with_the_probabilities_where_those_are_exact():
         lp = noisy_or.log_probabilities(count, leak, q, [0.4, 0.6], 3, 2)
         keep = p > 1e-9
         assert np.allclose(lp[keep], np.log(p[keep]), rtol=1e-9, atol=1e-12)
+
+
+# --- the fit cache (#2651): a speed-up that changes no number -------------------------------------------------------------
+
+
+def _fit_inputs(seed: int = 3):
+    rng = np.random.default_rng(seed)
+    count = rng.integers(0, 6, size=400)
+    p_on = 1.0 - (1.0 - 0.1) * (1.0 - 0.4) ** count
+    y = np.where(rng.random(400) < p_on, 1, 0)  # on = 1, off = 0; with r = 3, state 2 is never seen
+    return y, count
+
+
+def test_a_cached_fit_equals_the_uncached_one_exactly():
+    noisy_or._FIT_CACHE.clear()
+    y, count = _fit_inputs()
+    fresh = noisy_or._fit(y, 3, count, 1)
+    first = noisy_or.fit(y, 3, count, 1)
+    again = noisy_or.fit(y, 3, count, 1)
+    assert first == fresh and again == fresh  # floats compared with ==: bit for bit
+    assert len(noisy_or._FIT_CACHE) == 1
+
+
+def test_changing_a_returned_fit_does_not_change_the_next_one():
+    noisy_or._FIT_CACHE.clear()
+    y, count = _fit_inputs()
+    first = noisy_or.fit(y, 3, count, 1)
+    expected = noisy_or._fit(y, 3, count, 1)
+    first["leak"] = -1.0
+    first["weights"].append(99.0)  # a nested list: the copy must be deep
+    first["weights"][0] = -5.0
+    assert noisy_or.fit(y, 3, count, 1) == expected
+
+
+def test_the_cache_key_is_the_exact_input():
+    noisy_or._FIT_CACHE.clear()
+    y, count = _fit_inputs()
+    base = noisy_or.fit(y, 3, count, 1)
+    # every part of the input makes its own entry: the on-state, the number of states, a single changed value,
+    # the order of the rows, and the dtype of the same values
+    other_on = noisy_or.fit(y, 3, count, 0)
+    other_r = noisy_or.fit(y, 2, count, 1)
+    changed = count.copy()
+    changed[0] = changed[0] + 1
+    noisy_or.fit(y, 3, changed, 1)
+    order = np.arange(len(y))[::-1]
+    noisy_or.fit(y[order], 3, count[order], 1)
+    noisy_or.fit(y.astype(np.int32), 3, count, 1)
+    assert len(noisy_or._FIT_CACHE) == 6
+    assert other_on == noisy_or._fit(y, 3, count, 0)
+    assert other_r == noisy_or._fit(y, 2, count, 1)
+    assert noisy_or.fit(y, 3, count, 1) == base
+
+
+def test_the_cache_is_bounded(monkeypatch):
+    noisy_or._FIT_CACHE.clear()
+    monkeypatch.setattr(noisy_or, "_FIT_CACHE_SIZE", 2)
+    y, count = _fit_inputs()
+    for on in (0, 1, 2):
+        noisy_or.fit(y, 3, count, on)
+    assert len(noisy_or._FIT_CACHE) == 2
+
+
+@pytest.mark.parametrize(
+    "t", [0.0, 7.999999999, 8.0, 8.000000001, 9.5, 1e300, -8.0, -8.5, -1e300, math.inf, -math.inf, 3.25, -0.0]
+)
+def test_the_scalar_clip_is_numpys_clip(t):
+    assert noisy_or._clip8(t) == float(np.clip(np.float64(t), -8.0, 8.0))
+    assert noisy_or._clip8(np.float64(t)) == float(np.clip(np.float64(t), -8.0, 8.0))
+    assert math.copysign(1.0, noisy_or._clip8(t)) == math.copysign(1.0, float(np.clip(np.float64(t), -8.0, 8.0)))
+
+
+def test_the_scalar_clip_passes_nan_through_as_numpy_does():
+    assert math.isnan(noisy_or._clip8(math.nan)) and math.isnan(float(np.clip(math.nan, -8.0, 8.0)))
+
+
+def test_the_clip_binds_when_q_goes_to_its_bound(monkeypatch):
+    """Why the clip stays (research lead's condition 2): at q near 1 (ruling R21's case, 0.999 with 6 or more instances) the
+    optimiser's parameter passes 8, so dropping the clip would change the fitted q."""
+    count = np.repeat(np.arange(0, 9), 50)
+    y = (count > 0).astype(int)  # every row with an instance is on: the maximum-likelihood q is 1
+    seen: list[float] = []
+    real = noisy_or._clip8
+
+    def spy(t):
+        seen.append(float(t))
+        return real(t)
+
+    monkeypatch.setattr(noisy_or, "_clip8", spy)
+    f = noisy_or._fit(y, 2, count, 1)
+    assert max(seen) > 8.0  # the clip binds
+    assert f["q"] == pytest.approx(0.999, abs=1e-3)

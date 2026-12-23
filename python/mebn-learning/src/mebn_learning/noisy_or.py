@@ -17,7 +17,10 @@ slot, and the learner's own most probable table. It is chosen only if its BIC is
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import math
+from collections import OrderedDict
 
 import numpy as np
 from scipy.optimize import minimize
@@ -57,14 +60,57 @@ def log_probabilities(count: np.ndarray, leak: float, q: float, weights: list[fl
     return out
 
 
+def _clip8(t) -> float:
+    """``t`` clipped to [-8, 8], as ``float(np.clip(t, -8.0, 8.0))`` gives it, without NumPy's per-call overhead on a scalar.
+
+    The clip binds (Nelder-Mead walks past 8 when q goes to its upper bound), so it is kept; only its form changes. ``min`` and
+    ``max`` on floats are exact, and a NaN passes through as with ``np.clip`` (``tests/test_noisy_or.py`` checks both on the edges).
+    """
+    t = float(t)
+    if math.isnan(t):  # np.clip returns a NaN unchanged
+        return t
+    return min(max(t, -8.0), 8.0)
+
+
 def _unpack(theta) -> tuple[float, float]:
     lo, hi = LEAK_Q_BOUNDS
-    leak, q = (lo + (hi - lo) * float(expit(np.clip(t, -8.0, 8.0))) for t in theta)
+    leak, q = (lo + (hi - lo) * float(expit(_clip8(t))) for t in theta)
     return leak, q
+
+
+#: Results of :func:`fit` by the exact input (#2651, a CI speed-up): the learner refits the same family many times (53% of the
+#: calls in the golden-record and confirmation tests repeat an earlier input). ``fit`` is a pure function, so a repeat gets a deep
+#: copy of the first result, the same numbers. The cache lives in one process (workers of a parallel run each have their own) and
+#: keeps at most :data:`_FIT_CACHE_SIZE` entries, oldest out first; neither changes a result.
+_FIT_CACHE: OrderedDict[tuple, dict] = OrderedDict()
+_FIT_CACHE_SIZE = 4096
+
+
+def _array_key(a: np.ndarray) -> tuple:
+    """An array's dtype, shape and the SHA-256 of its bytes (in C order): equal keys mean equal arrays, bit for bit."""
+    a = np.ascontiguousarray(a)
+    return (a.dtype.str, a.shape, hashlib.sha256(a.tobytes()).digest())
 
 
 def fit(y: np.ndarray, r: int, count: np.ndarray, on: int) -> dict:
     """Maximum-likelihood noisy-or for child values ``y`` given related-instance counts ``count``.
+
+    Results are cached by the exact input (see :data:`_FIT_CACHE`); every call returns its own copy.
+    """
+    key = (int(r), int(on), _array_key(np.asarray(y)), _array_key(np.asarray(count)))
+    hit = _FIT_CACHE.get(key)
+    if hit is None:
+        hit = _fit(y, r, count, on)
+        _FIT_CACHE[key] = hit
+        if len(_FIT_CACHE) > _FIT_CACHE_SIZE:
+            _FIT_CACHE.popitem(last=False)
+    else:
+        _FIT_CACHE.move_to_end(key)
+    return copy.deepcopy(hit)
+
+
+def _fit(y: np.ndarray, r: int, count: np.ndarray, on: int) -> dict:
+    """The fit itself, uncached.
 
     The likelihood separates: (leak, q) from whether the child is on, the weights from the rows where it is not.
     Rows with the same count are pooled, so the fit costs the same on 100 rows or 100 thousand.
