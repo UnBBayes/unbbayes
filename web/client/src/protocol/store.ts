@@ -107,10 +107,16 @@ interface Waiter {
   resolve: (answer: OpAnswer) => void;
 }
 
-let counter = 0;
-
-function defaultId(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `op-${Date.now()}-${++counter}`;
+/**
+ * A new edit's id, 128 random bits: an edit is known by it alone, also among other people's (#2973). Browsers have
+ * randomUUID only on https and localhost, and getRandomValues everywhere.
+ */
+export function defaultId(): string {
+  if ('randomUUID' in crypto) {
+    return crypto.randomUUID();
+  }
+  const bytes = (crypto as Crypto).getRandomValues(new Uint8Array(16));
+  return `op-${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
 }
 
 export class NetworkStore {
@@ -486,7 +492,7 @@ export class NetworkStore {
   }
 
   /**
-   * An op of this client's that comes back is not pending any more. It is known by its id alone, a random UUID: with
+   * An op of this client's that comes back is not pending any more. It is known by its id alone, which is random: with
    * sign-in on the server logs it under an author of its own choosing (#2973).
    */
   private dropPending(op: OpMessage): void {

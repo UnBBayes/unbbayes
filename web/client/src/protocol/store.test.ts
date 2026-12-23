@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NETWORK_DELETED, NetworkStore, type SocketLike } from './store';
+import { NETWORK_DELETED, NetworkStore, defaultId, type SocketLike } from './store';
 import type { NetworkDoc } from './types';
 
 class FakeSocket implements SocketLike {
@@ -45,6 +45,20 @@ const garden: NetworkDoc = {
   evidence: {},
   defaultTables: [],
 };
+
+describe('defaultId', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('is random also where there is no randomUUID, as on plain http', () => {
+    const { getRandomValues } = crypto;
+    vi.stubGlobal('crypto', { getRandomValues: getRandomValues.bind(crypto) });
+    const ids = new Set(Array.from({ length: 100 }, defaultId));
+    expect(ids.size).toBe(100);
+    ids.forEach((id) => expect(id).toMatch(/^op-[0-9a-f]{32}$/));
+  });
+});
 
 describe('NetworkStore', () => {
   let sockets: FakeSocket[];
