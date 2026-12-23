@@ -148,6 +148,64 @@ public class SSBNTableBudgetTest {
 		return mtheory;
 	}
 
+	/**
+	 * #2705: a context parent counts. In duplicateMultiplexor2.ubf, Main(E1)'s SSBN has an undecided context
+	 * ({@code MyEntity = Reference(E1)}), so the residents under it get a multiplexor parent with one state per possible entity. The
+	 * largest table, measured in the SSBN built without a budget, is refused at one cell less and built at its own size: the
+	 * check now counts the multiplexor's states, as the table has them.
+	 */
+	@Test
+	public void aContextParentCountsInTheTable() throws Exception {
+		LaskeySSBNGenerator open = generator();
+		open.setMaxTableCells(0);
+		SSBN ssbn = queryMain(open);
+		unbbayes.prs.Node largest = null;
+		int cells = 0;
+		for (unbbayes.prs.Node n : ssbn.getNetwork().getNodes()) {
+			if (n instanceof unbbayes.prs.bn.ProbabilisticNode) {
+				int size = ((unbbayes.prs.bn.ProbabilisticNode) n).getProbabilityFunction().tableSize();
+				if (size > cells) {
+					cells = size;
+					largest = n;
+				}
+			}
+		}
+		assertNotNull(largest);
+		boolean multiplexed = false;
+		for (unbbayes.prs.INode parent : largest.getParentNodes()) {
+			multiplexed |= parent.getName().contains("_equals_");
+		}
+		assertTrue("the largest table has the multiplexor as a parent: " + largest + " " + largest.getParentNodes(), multiplexed);
+
+		LaskeySSBNGenerator tight = generator();
+		tight.setMaxTableCells(cells - 1);
+		try {
+			queryMain(tight);
+			fail(largest + " has " + cells + " cells, over a budget of " + (cells - 1));
+		} catch (SSBNTableTooLargeException e) {
+			assertEquals(e.getMessage(), cells, e.getCells());
+			assertTrue(e.getMessage(), largest.getName().equalsIgnoreCase(e.getWhat()));
+		}
+
+		LaskeySSBNGenerator exact = generator();
+		exact.setMaxTableCells(cells);
+		assertNotNull(queryMain(exact).getNetwork().getNode(largest.getName()));
+	}
+
+	/** Queries Main(E1) in duplicateMultiplexor2.ubf, keeping the engine's trace off the build log. */
+	private static SSBN queryMain(LaskeySSBNGenerator generator) throws Exception {
+		MultiEntityBayesianNetwork mtheory = UbfIO.getInstance().loadMebn(new File("src/test/resources/duplicateMultiplexor2.ubf"));
+		MEBNQueryService service = new MEBNQueryService();
+		PrintStream out = System.out;
+		System.setOut(new PrintStream(new ByteArrayOutputStream()));
+		try {
+			return service.executeQuery(mtheory, PowerLoomKB.getNewInstanceKB(), generator,
+					Collections.singletonList(service.createQuery(mtheory, "Main", "E1")));
+		} finally {
+			System.setOut(out);
+		}
+	}
+
 	/** @return Laskey's algorithm, as MEBN Options' "Default Algorithm" sets it up */
 	private static LaskeySSBNGenerator generator() {
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
