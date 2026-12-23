@@ -13,11 +13,34 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
-	<groupId>org.unbbayes.ci</groupId>
-	<artifactId>class-timeout-agent</artifactId>
+	<!-- PomCoordinatesTest: every pom uses the org.unbbayes groupId and the metadata Central requires;
+	     this one is never published -->
+	<groupId>org.unbbayes</groupId>
+	<artifactId>unbbayes-ci-class-timeout-agent</artifactId>
 	<version>1.0.0</version>
 	<packaging>jar</packaging>
 	<name>UnBBayes CI class-timeout agent</name>
+	<description>Java agent for the CI test forks: a time budget per test class, a thread dump and a failed build when a class hangs (UnBBayes#2611). Build tooling only; not published.</description>
+	<url>https://unbbayes.org/unbbayes/</url>
+	<licenses>
+		<license>
+			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
+			<url>https://www.gnu.org/licenses/lgpl-3.0.html</url>
+		</license>
+	</licenses>
+	<developers>
+		<developer>
+			<name>The UnBBayes contributors</name>
+			<organization>UnBBayes</organization>
+			<organizationUrl>https://unbbayes.org/unbbayes/</organizationUrl>
+		</developer>
+	</developers>
+	<scm>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes</url>
+		<tag>HEAD</tag>
+	</scm>
 
 	<properties>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
