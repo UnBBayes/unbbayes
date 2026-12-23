@@ -11,6 +11,7 @@ Number	Request ID	Summary
 BUG LIST
 Number	Request ID	Summary
 1	2034		With PRM (RU) installed, File > Open showed its "New data source" dialog before the file chooser, whatever file was opened; the window now asks for its database only when it is opened (File > New > PRM - RU).
+2	2694		Every database query read the whole schema again from the database's metadata (about half a second on MySQL 8); the schema is now read once per connection, so compiling a PRM query is about three times faster. A schema changed while connected is seen after reconnecting.
 
 
 UNBBAYES PLUGIN - PRM (RU) VERSION 0.2.5

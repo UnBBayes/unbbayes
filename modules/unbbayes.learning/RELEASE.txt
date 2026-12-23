@@ -11,6 +11,7 @@ Number	Request ID	Summary
 BUG LIST
 Number	Request ID	Summary
 1	2545	The README.txt in the plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page (https://unbbayes.org/unbbayes/get-started/install/).
+2	2694	Structure learning counted each row through a boxed list and a map lookup; when every parent is a column of the data, the counts are now plain integer arithmetic, with the same results. Hill climbing on Alarm at 1,000 rows, every score, runs about four times faster.
 
 UNBBAYES PLUGIN - LEARNING VERSION 1.16.0
 ----------------------------
