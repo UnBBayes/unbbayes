@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { ownerToken } from './api';
 import { Canvas } from './canvas/Canvas';
 import type { Messages } from './i18n';
 import { NetworkStore, type StoreOptions } from './protocol/store';
@@ -15,7 +16,7 @@ export interface EditorProps {
 }
 
 export function Editor({ networkId, author, messages, storeOptions }: EditorProps) {
-  const [store] = useState(() => new NetworkStore({ networkId, author, ...storeOptions }));
+  const [store] = useState(() => new NetworkStore({ networkId, author, ownerToken: () => ownerToken(networkId), ...storeOptions }));
 
   useEffect(() => {
     store.connect();

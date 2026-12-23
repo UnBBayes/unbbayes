@@ -16,6 +16,7 @@ CI or docs are not listed.
 - Operators: turning sign-in off again keeps those networks closed. They answer `404 unknown_network`, no list shows them, and their owners have them back when sign-in is on again. Networks made without accounts work as before (#2968).
 - With sign-in on, the server lets a person link a second provider to their account, unlink one (never the last), change their display name and sign out everywhere (#1347). The account page itself comes with the editor's sign-in screens.
 - Fewer networks are rebuilt from their whole edit history when they are loaded. A network with two or more parents on a node, with several findings, or with a node at the very edge of the canvas was hardly ever stored as a snapshot. Such networks now get their snapshots as they are edited; nothing was lost (#2953).
+- With sign-in on, the browser that made a network before accounts can still rename it in the editor, and undo that. Other people with the link can edit it, and are not offered a rename the server would refuse (#2972).
 - With sign-in on, the editor recognises its own edit when it comes back after a lost connection; it could show that edit twice for a moment (#2973).
 
 ## 1.1.0 (2026-12-23)

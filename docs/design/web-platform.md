@@ -94,6 +94,8 @@ sequenceDiagram
 - **Durability.** An op is acknowledged only after it is committed.
 - **Idempotency.** The server keeps recent `clientOpId`s per author and network. A resent
   op returns its original result instead of being applied twice.
+- **Renaming with sign-in on.** `ready` may say `renameNeedsToken: true`: the network was made before accounts, and a
+  rename op must then carry `ownerToken` (#2972).
 - **Conflicts** are ordinary validation failures. For example, an edit to a node someone
   else just deleted fails with a hint.
 - **Kept out of the log.** Dragging is sent as presence, and a single `move_node` op is
