@@ -16,7 +16,7 @@ como configurar o Gemini, o que sai do seu computador e quais limites você pode
     confidenciais ou pessoais. Para uma rede privada, use o [Ollama](assistente.md): tudo fica no seu computador.
 
     Os termos do Google são diferentes para o Espaço Econômico Europeu, a Suíça e o Reino Unido: veja
-    [Antes de começar](#antes-de-comecar).
+    [Antes de começar](#antes-de-começar).
 
 O que esta página diz sobre o Google vem das páginas do próprio Google, lidas em 23/12/2026. Os serviços mudam os
 termos, os preços e os limites, então confira as páginas dos links.
@@ -92,7 +92,7 @@ chave só vai para o serviço, a rede vai quando o modelo a lê, e caminhos de a
 | Guardado para detectar abusos | 55 dias | por tempo limitado |
 
 \* No Espaço Econômico Europeu, na Suíça e no Reino Unido, os termos do Google aplicam as regras de dados do nível pago
-também ao uso gratuito: veja [Antes de começar](#antes-de-comecar).
+também ao uso gratuito: veja [Antes de começar](#antes-de-começar).
 
 Fontes: os [termos](https://aistudio.google.com/docs/terms), os
 [preços](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) e as
