@@ -45,6 +45,26 @@ public class CiSelectWiringTest {
 		assertTrue("a failed select must not skip the job silently", yml.contains("!cancelled() &&"));
 	}
 
+	/**
+	 * The merge queue (#1508): Build starts on a queue entry ({@code merge_group}), or its required checks would never
+	 * report there. An entry tests the merged result, so nothing is skipped by path: neither select nor compat runs on it,
+	 * which leaves their outputs empty, and every job that reads them with {@code != 'false'} runs. No macOS job, as on a
+	 * pull request.
+	 */
+	@Test
+	public void aMergeQueueEntryRunsEveryJobAndNoMacOs() throws Exception {
+		String yml = build();
+		String on = yml.substring(yml.indexOf("\non:\n"), yml.indexOf("\npermissions:"));
+		assertTrue(on, on.contains("\n  merge_group:\n"));
+		String sel = yml.substring(yml.indexOf("\n  select:\n"), yml.indexOf("\n  build:\n"));
+		String compat = yml.substring(yml.indexOf("\n  compat:\n"), yml.indexOf("\n  headless:\n"));
+		assertFalse("select must not narrow a queue entry", sel.contains("merge_group"));
+		assertFalse("compat must not narrow a queue entry", compat.contains("merge_group"));
+		assertTrue("launchers: the pull-request OS list on an entry", yml.contains(
+				"(github.event_name == 'pull_request' || github.event_name == 'merge_group') && fromJSON('[\"ubuntu-latest\",\"windows-latest\"]')"));
+		assertTrue("learning-macos: not on an entry", yml.contains("github.event_name != 'pull_request' && github.event_name != 'merge_group' &&"));
+	}
+
 	/** The select job exists, runs for every pull request (not for a push, #1610), and passes the event and ref so main, release/* and tags run everything. */
 	@Test
 	public void selectJobPassesEventAndRef() throws Exception {

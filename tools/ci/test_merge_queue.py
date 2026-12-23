@@ -37,10 +37,15 @@ class MergeQueueTest(unittest.TestCase):
             group = re.search(r"(?m)^  group: (.*)$", text(name)).group(1)
             self.assertRegex(group, r"\|\| github\.ref \}\}$", name)
 
-    def test_a_queue_entry_is_selected_like_a_pull_request(self):
+    def test_a_queue_entry_runs_every_job_and_no_macos(self):
         build = text("build.yml")
-        self.assertIn("if: github.event_name == 'pull_request' || github.event_name == 'merge_group'", build)
-        self.assertIn('base=(--base "$QUEUE_BASE" --head HEAD)', build)
+        # the queue tests the merged result: `select` (a pull request) and `compat` (a push to main) do not run on
+        # an entry, so their outputs are empty and the jobs that read them with != 'false' all run
+        select = build[build.index("\n  select:\n"):build.index("\n  build:\n")]
+        self.assertIn("\n    if: github.event_name == 'pull_request'\n", select)
+        compat = build[build.index("\n  compat:\n"):build.index("\n  headless:\n")]
+        self.assertIn("if: github.event_name == 'push' && github.ref == 'refs/heads/main'", compat)
+        self.assertNotIn("merge_group", select + compat)
         # no macOS in the queue: the Mac jobs stay on pushes to main and the nightly run
         self.assertIn("(github.event_name == 'pull_request' || github.event_name == 'merge_group') && "
                       "fromJSON('[\"ubuntu-latest\",\"windows-latest\"]')", build)

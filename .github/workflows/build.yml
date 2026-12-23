@@ -40,6 +40,8 @@ on:
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
   # The merge queue (#1508): GitHub builds main + the queued pull requests and runs the required checks on that
   # tree before it merges. A required workflow must start on this event, or its check never reports in the queue.
+  # An entry runs every job a pull request can run, none skipped by path (`select` and `compat` do not run, so
+  # their outputs are empty and every job runs), and no macOS job, as on a pull request.
   merge_group:
 
 # Read-only token: this workflow never writes to the repository.
@@ -67,8 +69,8 @@ jobs:
     # Only for a pull request. A push (main, release/*, tags) always runs everything, so the shards and the
     # heavy jobs must not wait, queue and all, for a job whose answer is fixed (#1610). The jobs below read
     # its outputs with `!= 'false'` and `||` fallbacks, so a skipped `select` means "run everything".
-    # A merge-queue run is selected like a pull request, from the queue entry's diff with its base (#1508).
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    # Not for a merge-queue entry either (#1508): the queue tests the merged result, so nothing is skipped by path.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -97,17 +99,9 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
-          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
         run: |
           base=()
           if [ "$EVENT" = pull_request ]; then base=(--base HEAD^1 --head HEAD); fi
-          if [ "$EVENT" = merge_group ]; then
-            # the queue entry against the commit it is built on (main, or the entry ahead of it, which has its own
-            # run). Selected as a pull request; if the base can't be fetched the step fails and everything runs.
-            git fetch --no-tags --depth=1 origin "$QUEUE_BASE"
-            base=(--base "$QUEUE_BASE" --head HEAD)
-            EVENT=pull_request
-          fi
           {
             echo '### Jobs this change needs'
             echo '```'
