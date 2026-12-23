@@ -34,9 +34,9 @@ public class CiSelectWiringTest {
 	public void selectableJobsFailSafe() throws Exception {
 		String yml = build().replaceAll("\\s+", " ");
 		for (String out : new String[] { "newer_java", "launchers", "learning_macos" }) {
-			// select's answer (a pull request), else the headless job's (a push to main, #1613), else empty = run
-			assertTrue(out, yml.contains("(needs.select.outputs." + out + " || needs.headless.outputs." + out + ") != 'false'"));
-			assertFalse("never == 'true': a failed select would skip the job", yml.contains("needs.headless.outputs." + out + " == 'true'"));
+			// select's answer (a pull request), else the compat job's (a push to main, #1613, #2622), else empty = run
+			assertTrue(out, yml.contains("(needs.select.outputs." + out + " || needs.compat.outputs." + out + ") != 'false'"));
+			assertFalse("never == 'true': a failed select would skip the job", yml.contains("needs.compat.outputs." + out + " == 'true'"));
 		}
 		assertTrue("modules", yml.contains("needs.select.outputs.modules != 'false'"));
 		for (String out : new String[] { "newer_java", "launchers", "learning_macos", "modules" }) {
@@ -59,15 +59,20 @@ public class CiSelectWiringTest {
 	}
 
 	/**
-	 * #1613: a push to main picks the compatibility jobs from the pushed range in the headless job (select does not
-	 * run there), a failure of that step leaves the outputs empty so the jobs run, and a nightly schedule runs all.
+	 * #1613: a push to main picks the compatibility jobs from the pushed range in the compat job (select does not
+	 * run there; its own job since #2622, so the jobs it gates do not wait for headless's tests), a failure of that step leaves the outputs empty so the jobs run, and a nightly schedule runs all.
 	 */
 	@Test
 	public void pushToMainPicksCompatJobsFromTheRangeAndNightlyRunsAll() throws Exception {
 		String yml = build();
 		assertTrue(yml.contains("\n  schedule:\n    - cron:"));
-		String head = yml.substring(yml.indexOf("\n  headless:\n"), yml.indexOf("\n  newer-java:\n"));
+		String head = yml.substring(yml.indexOf("\n  compat:\n"), yml.indexOf("\n  headless:\n"));
 		assertTrue(head.contains("if: github.event_name == 'push' && github.ref == 'refs/heads/main'"));
+		for (String job : new String[] { "newer-java", "launchers", "learning-macos" }) {
+			String text = yml.substring(yml.indexOf("\n  " + job + ":\n"));
+			text = text.substring(0, text.indexOf("\n    steps:") > 0 ? text.indexOf("\n    steps:") : text.length());
+			assertTrue(job + " waits for compat, not for headless's tests (#2622)", text.contains("needs: [select, compat]"));
+		}
 		assertTrue("fail safe: a failing pick leaves the outputs empty", head.contains("continue-on-error: true"));
 		assertTrue(head.contains("select_jobs.py --event push --ref \"$GITHUB_REF\" --before \"$base\""));
 		// the base is the head of the newest main push Build that ran, not event.before (#1614 replaces pending runs)
