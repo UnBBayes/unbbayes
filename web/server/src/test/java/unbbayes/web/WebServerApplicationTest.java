@@ -80,6 +80,7 @@ class WebServerApplicationTest {
 			properties.setProperty("commit", odd);
 			StaticListableBeanFactory beans = new StaticListableBeanFactory(Map.of("build", new BuildProperties(properties)));
 			InfoController controller = new InfoController(beans.getBeanProvider(BuildProperties.class),
+					new StaticListableBeanFactory().getBeanProvider(unbbayes.web.auth.AuthProperties.class),
 					new StaticListableBeanFactory().getBeanProvider(NetworkService.class), "", true);
 			assertEquals("unknown", controller.info().get("commit"), odd);
 		}
@@ -87,6 +88,7 @@ class WebServerApplicationTest {
 		good.setProperty("commit", "dffde0edc");
 		StaticListableBeanFactory beans = new StaticListableBeanFactory(Map.of("build", new BuildProperties(good)));
 		assertEquals("dffde0edc", new InfoController(beans.getBeanProvider(BuildProperties.class),
+					new StaticListableBeanFactory().getBeanProvider(unbbayes.web.auth.AuthProperties.class),
 				new StaticListableBeanFactory().getBeanProvider(NetworkService.class), "", true).info().get("commit"));
 	}
 }
