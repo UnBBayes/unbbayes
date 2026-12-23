@@ -10,7 +10,7 @@ Through `JAVA_TOOL_OPTIONS`, so it reaches the Surefire fork of every module wit
 
 ```bash
 tools/ci/class-timeout-agent/build.sh   # javac and jar alone, about a second; CI uses this (the pom.xml is for the agent's own tests)
-export JAVA_TOOL_OPTIONS="-javaagent:$PWD/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=$PWD/tools/ci/class-timeouts.properties"
+export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-javaagent:$PWD/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=$PWD/tools/ci/class-timeouts.properties"
 ```
 
 `JAVA_TOOL_OPTIONS` also reaches Maven itself, the web and end-to-end JVMs and any `java` a test

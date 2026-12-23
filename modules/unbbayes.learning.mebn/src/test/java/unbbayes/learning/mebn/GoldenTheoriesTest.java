@@ -12,6 +12,7 @@ import java.util.List;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.junit.After;
 import org.junit.Test;
 
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -69,6 +70,12 @@ public class GoldenTheoriesTest {
 		assertEquals(20, theories().size());
 	}
 
+	@After
+	public void dropTheProbe() {
+		RoundTrip.networkProbe = null;
+	}
+
+	/** The posteriors, and the LPD tables behind them (#2602): the scripts the exporter writes must keep compiling to the same tables. */
 	@Test
 	public void everyPosteriorOfTheTwentyTheoriesIsTheGoldenOne() throws Exception {
 		boolean regenerate = Boolean.getBoolean("golden.regenerate");
@@ -80,6 +87,8 @@ public class GoldenTheoriesTest {
 			JSONObject fx = read(new File(dir, "findings.json"));
 			File goldenFile = new File(dir, "golden.json");
 			JSONObject golden = regenerate ? new JSONObject() : read(goldenFile);
+			LpdTables tables = new LpdTables(name);
+			RoundTrip.networkProbe = tables;
 			JSONArray order = fx.getJSONObject("states").getJSONArray("order");
 			JSONArray queries = fx.getJSONArray("queries");
 			TheoryExporter probe = new TheoryExporter();
@@ -121,6 +130,7 @@ public class GoldenTheoriesTest {
 			if (regenerate) {
 				Files.write(goldenFile.toPath(), (golden.toString(1) + "\n").getBytes(StandardCharsets.UTF_8));
 			}
+			tables.check(new File(dir, "tables.json"), regenerate);
 		}
 		System.out.println("GOLDEN>> " + compared + " posteriors compared with the golden ones, worst difference " + worst + ", " + skipped
 				+ " beyond the table limit " + (regenerate ? "(REGENERATED)" : "") + " <<GOLDEN");
