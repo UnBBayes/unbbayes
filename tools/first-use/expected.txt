@@ -58,7 +58,7 @@ prowl2-protege value ssbn|Speed__Obj1_T0|Slow 49.62 0.01
 prowl2-protege value ssbn|Weather__Rgn1|Clear 79.25 0.01
 
 # Classic PRM plug-in, BloodType_AUX.sql (docs/tutorials/prm.md): George Washington's blood type, then given Mary is O.
-# The Uber TL's ruling on #1850: the PRM row is this plug-in's answer; PRM - RU has none pinned.
+# The Uber TL's ruling on #1850: the PRM row is this plug-in's answer. PRM - RU has its own since #2384, below.
 prm value compiled|Person_George_Washington_BloodType|A 60.94 0.01
 prm value compiled|Person_George_Washington_BloodType|B 0.00 0.01
 prm value compiled|Person_George_Washington_BloodType|AB 0.00 0.01
@@ -67,3 +67,10 @@ prm value given_Mary_O|Person_George_Washington_BloodType|A 37.50 0.01
 prm value given_Mary_O|Person_George_Washington_BloodType|B 0.00 0.01
 prm value given_Mary_O|Person_George_Washington_BloodType|AB 0.00 0.01
 prm value given_Mary_O|Person_George_Washington_BloodType|O 62.50 0.01
+# PRM - RU, BloodType.db (docs/tutorials/prm.md, "Ask for XX's blood type", #2384): XX (id 34) depends on her mother's
+# blood type with the page's table (0.7 on the diagonal); the mother, baraja (id 12), is B in the database.
+prm-ru value XX|PERSON_34_BLOODTYPE|A 10.00 0.01
+prm-ru value XX|PERSON_34_BLOODTYPE|AB 10.00 0.01
+prm-ru value XX|PERSON_34_BLOODTYPE|B 70.00 0.01
+prm-ru value XX|PERSON_34_BLOODTYPE|O 10.00 0.01
+prm-ru value XX|PERSON_12_BLOODTYPE|B 100.00 0.01
