@@ -1618,6 +1618,9 @@ public class UnBBayesFrame extends JFrame {
 
 		// show dependency error if detected:
 		this.showPluginDependencyError();
+
+		// #2377: plug-ins whose prerequisite is missing, once per session (also after a reload)
+		PluginProblemsNotice.showIfNew(this, this.getUnbbayesPluginContextHolder());
 	}
 
 	/**

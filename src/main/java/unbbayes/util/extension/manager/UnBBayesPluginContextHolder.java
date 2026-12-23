@@ -13,6 +13,7 @@ import java.util.EventObject;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -206,9 +207,13 @@ public class UnBBayesPluginContextHolder {
 				
 				// enable plugin
 				getPluginManager().publishPlugins(locations.toArray(new PluginLocation[locations.size()]));
-				// #2367: a plug-in whose prerequisite is not installed is refused without any message; say so
+				// #2367: a plug-in whose prerequisite is not installed is refused without any message; say so.
+				// #2377: once per session, so a reload does not repeat it; the GUI shows the new ones once too.
 				for (String problem : findPluginProblems()) {
-					System.err.println("[WARNING] " + problem);
+					if (reportedPluginProblems.add(problem)) {
+						System.err.println("[WARNING] " + problem);
+						unshownPluginProblems.add(problem);
+					}
 				}
 			} catch (Throwable e) {
 				throw new UBIOException(e);
@@ -219,6 +224,28 @@ public class UnBBayesPluginContextHolder {
 	    initialized = true;
 	}
 	
+	/**
+	 * Every problem {@link #publishPlugins()} has printed in this session (#2377). A reload finds the same problems
+	 * again; only the ones not in this set are printed, so each warning appears once per session.
+	 */
+	private final Set<String> reportedPluginProblems = new LinkedHashSet<String>();
+
+	/** Problems printed but not yet taken by {@link #takeUnshownPluginProblems()}, in the order they were found. */
+	private final List<String> unshownPluginProblems = new ArrayList<String>();
+
+	/**
+	 * The plug-in problems found since the last call, for a one-time notice in the GUI (#2377). Users who start
+	 * UnBBayes from the launcher never see the console, so the GUI shows these once: a problem taken here is not
+	 * returned again in this session, even if a reload finds it again.
+	 *
+	 * @return the new problems (sentences from {@link #findPluginProblems()}), empty if none; never <code>null</code>
+	 */
+	public synchronized List<String> takeUnshownPluginProblems() {
+		List<String> ret = new ArrayList<String>(unshownPluginProblems);
+		unshownPluginProblems.clear();
+		return ret;
+	}
+
 	/**
 	 * The plug-ins that are in the plug-ins folder but cannot work, in words a user can act on (#2367).
 	 * The plug-in framework registers such a plug-in and then never activates it, with no message (its own log
