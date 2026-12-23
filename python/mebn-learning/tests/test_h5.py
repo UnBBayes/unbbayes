@@ -48,6 +48,28 @@ def test_folds_are_balanced_and_dependants_follow_their_root_by_the_first_relati
     assert any("reach no root entity" in n for n in sp.notes)
 
 
+def test_a_dependant_follows_the_first_relation_by_name_that_reaches_a_root_entity():
+    """rel-salt's shape (#2427): an item's customer relations come first by name but reach no root entity.
+
+    ``salesdocumentitem.BILLTOPARTY`` (and the other customer relations) sort before
+    ``salesdocumentitem.SALESDOCUMENT``, but ``customer`` has no relation to the root type, so the item must follow its
+    sales document; the customers are split on their own.
+    """
+    item, doc, cust = "salesdocumentitem", "salesdocument", "customer"
+    names = ["BILLTOPARTY", "PAYERPARTY", "SALESDOCUMENT", "SHIPTOPARTY", "SOLDTOPARTY"]
+    fks = [FK(f"{item}.{c}", item, doc if c == "SALESDOCUMENT" else cust) for c in reversed(names)]
+    schema = Schema([cust, item, doc], fks, [], {})
+    n_item = 40
+    arrays = {f.name: (np.arange(n_item) * 3) % (10 if f.dst == doc else 6) for f in fks}
+    skel = Skeleton({doc: 10, item: n_item, cust: 6}, arrays, {})
+    for dates in (None, [f"2020-01-{d:02d}" for d in range(1, 11)]):  # random folds and the split by time
+        sp = h5.make_split(schema, skel, doc, seed=3, dates=dates)
+        assert sp.dependant_via == {item: f"{item}.SALESDOCUMENT"}
+        assert (sp.fold[item] == sp.fold[doc][arrays[f"{item}.SALESDOCUMENT"]]).all()
+        assert (sp.cluster[item] == arrays[f"{item}.SALESDOCUMENT"]).all()
+        assert sp.independent == [cust]
+
+
 def test_the_split_is_fixed_by_the_seed():
     schema, skel = _schema3()
     a, b, c = (h5.make_split(schema, skel, "R", seed=s) for s in (4, 4, 5))
