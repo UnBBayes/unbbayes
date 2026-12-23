@@ -19,7 +19,8 @@ import org.apache.logging.log4j.core.config.xml.XmlConfigurationFactory;
  * <p>
  * Log4j creates it by name (see {@link #install()}), so the class and its constructor are public; nothing else
  * should use it. It covers XML configurations, which is what the launchers and the desktop app pass. Started without
- * any configuration file, or with one in another format, Log4j still looks the name up.
+ * any configuration file, or with one in another format, Log4j still looks the name up. So does a reload while
+ * UnBBayes runs, which happens only if the file sets {@code monitorInterval}; the one in the download does not.
  */
 public class LocalHostNameConfigurationFactory extends XmlConfigurationFactory {
 
@@ -41,6 +42,15 @@ public class LocalHostNameConfigurationFactory extends XmlConfigurationFactory {
 		if (System.getProperty(FACTORY_PROPERTY) == null) {
 			System.setProperty(FACTORY_PROPERTY, LocalHostNameConfigurationFactory.class.getName());
 		}
+	}
+
+	/**
+	 * XML files only. The parent also takes {@code *}, and as Log4j asks this factory first, it would read a
+	 * {@code .properties} file as XML.
+	 */
+	@Override
+	public String[] getSupportedTypes() {
+		return new String[] { ".xml" };
 	}
 
 	@Override
