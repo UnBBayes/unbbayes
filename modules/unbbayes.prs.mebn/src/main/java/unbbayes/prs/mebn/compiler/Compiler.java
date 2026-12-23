@@ -3810,6 +3810,13 @@ public class Compiler implements ICompiler {
 						}
 					} else {
 						byte[] verdicts = memo.pairVerdicts(pos, leaf, i, other);
+						if (verdicts == null) {
+							// too many pairs of states to keep a verdict for each: compute it, as without a memo
+							if (!areStatesConsistent(args, otherArgs)) {
+								return false;
+							}
+							continue;
+						}
 						int index = leaf.currentEvaluationIndex * other.evaluationList.size() + other.currentEvaluationIndex;
 						byte verdict = verdicts[index];
 						if (verdict == SameOVMemo.UNKNOWN) {
@@ -3902,6 +3909,8 @@ public class Compiler implements ICompiler {
 		 */
 		final class SameOVMemo {
 			static final byte UNKNOWN = 0, ACCEPTED = 1, REJECTED = 2;
+			/** Most verdicts kept for one pair of leaves (4 MiB): above it the memo would cost more memory than the old code needed. */
+			static final long MAX_PAIRS_PER_TABLE = 1L << 22;
 			final Set<String> varSetNames;
 			final Collection<OVInstance> childArgs;
 			/** For each position, the position of the first leaf equal to it (what <code>indexOf</code> returned). */
@@ -3928,7 +3937,11 @@ public class Compiler implements ICompiler {
 			}
 			byte[] pairVerdicts(int pos, TempTableHeader leaf, int otherPos, TempTableHeader other) {
 				if (this.pairVerdicts[pos][otherPos] == null) {
-					this.pairVerdicts[pos][otherPos] = new byte[leaf.evaluationList.size() * other.evaluationList.size()];
+					long pairs = (long)leaf.evaluationList.size() * (long)other.evaluationList.size();
+					if (pairs > MAX_PAIRS_PER_TABLE) {
+						return null; // the caller computes this pair's verdict on every call, as without a memo
+					}
+					this.pairVerdicts[pos][otherPos] = new byte[(int)pairs];
 				}
 				return this.pairVerdicts[pos][otherPos];
 			}

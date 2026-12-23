@@ -192,6 +192,33 @@ public class IsSameOVsameEntityTest extends TestCase {
 		assertTrue(same(cell));
 	}
 
+	/** Two leaves with so many states that their pairs are not memoized must still agree with the reference. */
+	public void testLeavesWithTooManyStatesForAPairMemoAgreeWithTheReference() {
+		Random random = new Random(26700);
+		List<OVInstance[]> statesA = new ArrayList<OVInstance[]>();
+		List<OVInstance[]> statesB = new ArrayList<OVInstance[]>();
+		for (int i = 0; i < 3000; i++) { // 3000 x 3000 pairs is above the memo's limit
+			statesA.add(new OVInstance[] { arg("st", false, ENTITIES[random.nextInt(ENTITIES.length)]), arg("t", false, ENTITIES[random.nextInt(ENTITIES.length)]) });
+			statesB.add(new OVInstance[] { arg("ST", false, ENTITIES[random.nextInt(ENTITIES.length)]) });
+		}
+		TempTableHeader a = leafWithStates(statesA);
+		TempTableHeader b = leafWithStates(statesB);
+		TempTableHeaderCell cell = cell("st.ST.t", a, b);
+		TempTableHeaderCell.SameOVMemo memo = cell.newSameOVMemo();
+		int accepted = 0, rejected = 0;
+		for (int i = 0; i < 3000; i++) {
+			for (int j = 0; j < 40; j++) {
+				boolean expected = cell.isSameOVsameEntityReference();
+				assertEquals(expected, cell.isSameOVsameEntity(memo));
+				assertEquals(expected, cell.isSameOVsameEntity(memo)); // a second time, as the walk does
+				if (expected) accepted++; else rejected++;
+				if (b.hasNextEvaluation()) b.getNextEvaluation(); else b.resetEvaluationList();
+			}
+			if (a.hasNextEvaluation()) a.getNextEvaluation(); else a.resetEvaluationList();
+		}
+		assertTrue(accepted > 100 && rejected > 100);
+	}
+
 	public void testRandomStatesAgreeWithTheReference() throws Exception {
 		Random random = new Random(2670);
 		int accepted = 0, rejected = 0;
