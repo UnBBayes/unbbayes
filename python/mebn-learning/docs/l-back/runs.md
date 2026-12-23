@@ -14,6 +14,7 @@ python -m mebn_learning.lback_run run --model vehicle-identification --smoke \
 python -m mebn_learning.lback_run run --model vehicle-identification --scale 10 --setting A0 \
   --examples examples/mebn --frozen /path/to/frozen --out lback-out
 python -m mebn_learning.lback_run report lback-out          # writes lback-out/report.md
+python -m mebn_learning.lback_run evaluate lback-out        # amendment 4: the evaluation again on the stored worlds
 ```
 
 It needs the Java side as `export` does (`--classpath`, `$MEBN_LEARNING_CLASSPATH` or the bridge jar), with the
@@ -57,6 +58,16 @@ It differs from `e2e` in two places, both from the record:
   `usefulness.decision_quality` scores them. Every row prints the number of target instances, and a query whose budget is
   half the instances or more gives no lift (the record, section 6). Rows whose learned family uses `MODE` are reported
   apart from the exact ones. The listed Vehicle Identification query is marked "ours, kept apart".
+  - **Not answered** (the record's amendment 4, section 12). An engine call any of whose answers' marginals sum below 0.5
+    (every marginal 0: the findings' joint probability below float32's range, #2792) gives that system no number on
+    that world, for the reference and the learned model alike. With no reference answer no system gets a lift. Other
+    sums outside 1 ± 1e-6 are flagged. Findings whose family the exporter did not write (`export-report.json`: a `MODE`
+    family today) are left out of the learned model's call and counted apart, and a query on such a target is "not
+    answered (family not exported)". The report gives the worlds each system answered and, per query, the reasons, the
+    flags, and the infinite rows the earlier reading gave beside those left.
+  - **`evaluate`** runs the measures again on every stored world, with the queries fixed before the run. It samples and
+    learns nothing. Each world's earlier `measures.json` is kept once as `measures.before-amendment-4.json`, and the new
+    one records the evaluation's commit (`evaluation`).
 
 ## Choices the record did not make, and the research lead's rulings
 

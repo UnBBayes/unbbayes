@@ -73,6 +73,41 @@ class FrozenCheckoutError(ValueError):
     """The ``--frozen`` folder is not a checkout of the frozen learner's commit."""
 
 
+def evaluation_source() -> dict:
+    """The commit of the code that evaluated a world (``lback_dq``, this module), with the amendment whose rules it
+    applies. The learner is the frozen commit (``run.json``); after amendment 4 the evaluation runs again at its merge
+    commit on the stored worlds, so the two commits differ."""
+    here = Path(__file__).resolve().parent
+    try:
+        commit = subprocess.run(
+            ["git", "-C", str(here), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+        ).stdout.strip()
+        dirty = bool(
+            subprocess.run(
+                ["git", "-C", str(here), "status", "--porcelain", "--", "."], capture_output=True, text=True, check=True
+            ).stdout.strip()
+        )
+    except (OSError, subprocess.CalledProcessError):
+        commit, dirty = None, None
+    return {"commit": commit, "dirty": dirty, "amendment": 4}
+
+
+def reevaluate(out: Path, classpath: str | None = None, java: str | None = None, extra=None) -> list[Path]:
+    """Amendment 4: the evaluation again, on every stored world of ``out`` (``out/worlds/*`` with a ``train/`` and a test
+    world), with the queries fixed before the run (``out/queries``). Nothing is learned or sampled again. The first
+    time, each world's ``measures.json`` is kept as ``measures.before-amendment-4.json``."""
+    done = []
+    for folder in sorted(p.parent.parent for p in (out / "worlds").glob("*/train/run.json")):
+        model = json.loads((folder / "train" / "run.json").read_text(encoding="utf-8"))["lback"]["model"]
+        fixed = json.loads((out / "queries" / f"{model}.json").read_text(encoding="utf-8"))
+        before = folder / "measures.before-amendment-4.json"
+        if (folder / "measures.json").is_file() and not before.is_file():
+            (folder / "measures.json").rename(before)
+        measure_world(folder, fixed, classpath, java, extra)
+        done.append(folder)
+    return done
+
+
 def frozen_source(checkout: Path) -> Path:
     """The frozen learner's package source in ``checkout``, after checking that its HEAD is :data:`FROZEN_COMMIT` and
     that the package's files are unchanged there (``git status`` on that folder is clean)."""
@@ -338,6 +373,7 @@ def measure_world(out: Path, fixed: dict, classpath: str | None = None, java: st
     result = {
         "world": record["lback"],
         "learner": record["learner"],
+        "evaluation": evaluation_source(),
         "repair_effort": rep["structure"].get("repair_effort"),
         "arcs_from_outside_the_order": arcs_from_outside(
             train, record["learner"].get("templates_outside_the_order", [])
@@ -349,6 +385,10 @@ def measure_world(out: Path, fixed: dict, classpath: str | None = None, java: st
                 "n_instances": r.n_instances,
                 "mode_family": r.mode_family,
                 "findings_left_out": r.findings_left_out,
+                "findings_not_exported": r.findings_not_exported,
+                "not_answered": r.not_answered,
+                "off_sum": r.off_sum,
+                "infinite_before_amendment_4": r.infinite_before_amendment_4,
                 "log_loss_detail": r.log_loss_detail,
                 "notes": r.notes,
                 "result": None if r.result is None else asdict(r.result),
@@ -410,6 +450,105 @@ def _f(x, nd=3):
     return "-" if x is None else ("inf" if x == float("inf") else f"{x:.{nd}f}")
 
 
+#: The decision-quality table's legend (amendment 4 and the research lead's read of the counted report).
+DQ_LEGEND = [
+    (
+        "Decision quality, mean over the worlds each system answered. **answered** is that number of worlds, of the"
+        " worlds run; a system gets no number on a world it did not answer (amendment 4), so its means may cover fewer worlds"
+        " than another system's."
+    ),
+    "",
+    (
+        "**Lift** (lift recovered) = (the system's precision at the budget - the base rate) / (the reference's precision -"
+        " the base rate): 1 is the reference's own, 0 is no better than the base rate. It is computed only on worlds where the"
+        " reference answered and lifts the precision by at least 0.05 and the budget is under half the instances (**no lift**"
+        " counts the other worlds). When the reference's own lift is small the ratio is unstable: a small change in a"
+        " system's precision moves it a lot, and it can exceed 1."
+    ),
+]
+LOG_LOSS_LEGEND = [
+    (
+        "Log-loss is not clipped. Per query and system, over the worlds it answered: the instances whose log-loss is"
+        " infinite, and the mean over the finite ones (labelled finite); **not answered** when the system answered no world."
+        " Findings left out of the learned model's call: known values in a state the training world never drew (the"
+        " learned model has no such state), and, apart, known values whose family the exporter did not write (today a"
+        " family whose aggregator is MODE: MODE is not exported yet). The reference got every finding."
+    ),
+    "",
+    (
+        "The learned model gives probability 0 to a state its training world never drew, because it has no such state; its"
+        " infinite rows come from that mechanism of the code, not from what it learned."
+    ),
+]
+
+
+def _by_query(ws: list[dict]) -> dict[tuple, list]:
+    by_q: dict[tuple, list] = {}
+    for w in ws:
+        for d in w["decision_quality"]:
+            q = d["query"]
+            by_q.setdefault((q["origin"], q["target"], q["state"]), []).append(d)
+    return by_q
+
+
+def _not_answered_lines(by_q: dict[tuple, list], sysnames: list[str]) -> list[str]:
+    """Amendment 4's table: per query and system, the worlds not answered and why, the answers flagged for a sum of
+    marginals outside 1 +- 1e-6, and the infinite rows the reading before amendment 4 gave (vanished marginals read as
+    probabilities) beside those left after it."""
+    rows = []
+    for (origin, target, state), ds in sorted(by_q.items()):
+        for s in sysnames:
+            why: dict[str, int] = {}
+            for d in ds:
+                r = d.get("not_answered", {}).get(s)
+                if r:
+                    why[r] = why.get(r, 0) + 1
+            flagged = sum(d.get("off_sum", {}).get(s, 0) for d in ds)
+            before = sum(d.get("infinite_before_amendment_4", {}).get(s, 0) for d in ds)
+            after = sum((d.get("log_loss_detail", {}).get(s) or {}).get("infinite_rows", 0) for d in ds)
+            if why or flagged or before:
+                reasons = "; ".join(f"{k}: {v} of {len(ds)}" for k, v in sorted(why.items())) or "-"
+                rows.append(
+                    f"| {target} = {state} | {origin} | {s} | {reasons} | {flagged} | {before + after} / {after} |"
+                )
+    if not rows:
+        return []
+    return [
+        "",
+        (
+            "Not answered (amendment 4). Infinite rows before / after: the reading before amendment 4 took vanished"
+            " marginals (every marginal 0, float32 underflow of the evidence, #2792) as probabilities, which made the"
+            " rows where the state happened infinite; after it, those worlds are not answered."
+        ),
+        "",
+        "| query | origin | system | worlds not answered | answers flagged (sum not 1 +- 1e-6) | infinite rows before / after |",
+        "|---|---|---|---|---|---|",
+        *rows,
+    ]
+
+
+def _identical_settings(groups: dict[tuple, list]) -> list[str]:
+    """The model and scale whose decision quality is the same under every setting (as Fraud x3's A0 and G-large)."""
+    lines = []
+    for model, scale in sorted({(k[0], k[3]) for k in groups if k[2]}):
+        per = {k[1]: v for k, v in groups.items() if k[0] == model and k[3] == scale and k[2]}
+        if len(per) < 2:
+            continue
+        keys = [
+            sorted(
+                (w["world"]["item"], json.dumps([d["result"] for d in w["decision_quality"]], sort_keys=True))
+                for w in ws
+            )
+            for ws in per.values()
+        ]
+        if all(k == keys[0] for k in keys):
+            lines.append(
+                f"- {model}, x{scale}: the decision-quality tables of {' and '.join(sorted(per))} are identical, world"
+                " by world."
+            )
+    return lines
+
+
 def render_report(out: Path) -> str:
     """The run's report: every number labelled *learn-back (demonstration)*; smoke worlds apart and not counted; the
     number of target instances beside every decision-quality number; MODE families apart from exact ones; the listed
@@ -435,10 +574,21 @@ def render_report(out: Path) -> str:
     )
     for commit, interpreter, lock in envs:
         lines += [f"Learner `{commit}`; interpreter {interpreter}; `uv.lock` sha256 `{lock}`.", ""]
+    evals = sorted({json.dumps(w.get("evaluation"), sort_keys=True) for w in worlds})
+    for e in map(json.loads, evals):
+        if e:
+            dirty = " (with uncommitted changes)" if e.get("dirty") else ""
+            lines += [
+                f"Evaluated at `{e.get('commit')}`{dirty}, under amendment {e.get('amendment')} of the record.",
+                "",
+            ]
     groups: dict[tuple, list] = {}
     for w in worlds:
         key = (w["world"]["model"], w["learner"]["setting"], w["world"]["counted"], w["world"]["scale"])
         groups.setdefault(key, []).append(w)
+    same = _identical_settings(groups)
+    if same:
+        lines += ["Settings that give the same decision quality:", "", *same, ""]
     for (model, setting, counted, scale), ws in sorted(
         groups.items(), key=lambda kv: (kv[0][0], kv[0][1], not kv[0][2], kv[0][3])
     ):
@@ -459,19 +609,18 @@ def render_report(out: Path) -> str:
                     f"- item {w['world']['item']}: arcs drawn from them (extra arcs in the repair distance): "
                     + (", ".join(arcs) if arcs else "none")
                 )
-        lines += ["", "Decision quality, mean over the worlds (lift over the worlds where the query gives one):", ""]
-        sysnames = sorted({s for w in ws for d in w["decision_quality"] if d["result"] for s in d["result"]["systems"]})
+        lines += ["", *DQ_LEGEND, ""]
+        sysnames = sorted(
+            {s for w in ws for d in w["decision_quality"] if d["result"] for s in d["result"]["systems"]}
+            | {s for w in ws for d in w["decision_quality"] for s in d.get("not_answered", {})}
+        )
         head = (
             "| query | origin | family | instances | no lift | "
-            + " | ".join(f"{s}: precision / lift / log-loss" for s in sysnames)
+            + " | ".join(f"{s}: answered / precision / lift / log-loss" for s in sysnames)
             + " |"
         )
         lines += [head, "|" + "---|" * (5 + len(sysnames))]
-        by_q: dict[tuple, list] = {}
-        for w in ws:
-            for d in w["decision_quality"]:
-                q = d["query"]
-                by_q.setdefault((q["origin"], q["target"], q["state"]), []).append(d)
+        by_q = _by_query(ws)
 
         def fam(ds):
             m = sum(1 for d in ds if d["mode_family"])
@@ -484,8 +633,12 @@ def render_report(out: Path) -> str:
             cells = []
             for s in sysnames:
                 sc = [r["systems"][s] for r in res if s in r["systems"]]
+                if not sc:
+                    cells.append(f"0 of {len(ds)}: not answered")
+                    continue
                 cells.append(
-                    " / ".join(_f(_mean([x[k] for x in sc])) for k in ("precision", "lift_recovered", "log_loss"))
+                    f"{len(sc)} of {len(ds)}: "
+                    + " / ".join(_f(_mean([x[k] for x in sc])) for k in ("precision", "lift_recovered", "log_loss"))
                 )
             label = origin + (" (ours, kept apart)" if origin == "listed" and model == "vehicle-identification" else "")
             lines.append(
@@ -495,13 +648,9 @@ def render_report(out: Path) -> str:
             )
         lines += [
             "",
-            (
-                "Log-loss is not clipped. Per query and system, over the worlds: the instances whose log-loss is infinite,"
-                " and the mean over the finite ones (labelled finite). Findings left out: known values in a state the"
-                " training world never drew, which the learned model could not be given; the reference got every finding."
-            ),
+            *LOG_LOSS_LEGEND,
             "",
-            "| query | origin | findings left out (learned) | "
+            "| query | origin | findings left out (learned): never drawn / not exported | "
             + " | ".join(f"{s}: infinite rows / finite mean" for s in sysnames)
             + " |",
             "|" + "---|" * (3 + len(sysnames)),
@@ -509,12 +658,16 @@ def render_report(out: Path) -> str:
         for (origin, target, state), ds in sorted(by_q.items()):
             cells = []
             for s in sysnames:
-                det = [d.get("log_loss_detail", {}).get(s) for d in ds]
-                det = [x for x in det if x]
+                det = [x for x in (d.get("log_loss_detail", {}).get(s) for d in ds) if x]
+                if not det:
+                    cells.append("not answered")
+                    continue
                 inf_rows = sum(x["infinite_rows"] for x in det)
                 cells.append(f"{inf_rows} / {_f(_mean([x['finite_mean'] for x in det]))} (finite)")
             left = sum(d.get("findings_left_out", 0) for d in ds)
-            lines.append(f"| {target} = {state} | {origin} | {left} | " + " | ".join(cells) + " |")
+            nexp = sum(d.get("findings_not_exported", 0) for d in ds)
+            lines.append(f"| {target} = {state} | {origin} | {left} / {nexp} | " + " | ".join(cells) + " |")
+        lines += _not_answered_lines(by_q, sysnames)
         notes = sorted({f"{d['query']['target']}: {x}" for w in ws for d in w["decision_quality"] for x in d["notes"]})
         if notes:
             lines += ["", "Notes:", ""] + [f"- {x}" for x in notes[:20]]
@@ -540,6 +693,10 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--java")
     rep = sub.add_parser("report", help="write report.md from the worlds' measures")
     rep.add_argument("out", type=Path)
+    ev = sub.add_parser("evaluate", help="amendment 4: evaluate every stored world again (nothing is learned again)")
+    ev.add_argument("out", type=Path)
+    ev.add_argument("--classpath")
+    ev.add_argument("--java")
     a = p.parse_args(argv)
     if a.command == "run":
         model = next(m for m in lback.MODELS if m.id == a.model)
@@ -548,6 +705,9 @@ def main(argv: list[str] | None = None) -> int:
             p.error(f"{model.id} runs at scales {model.scales} (the record), not {scale}")
         done = run_model(model, scale, a.smoke, a.setting, a.examples, a.frozen, a.out, a.classpath, a.java)
         print(f"{len(done)} world(s) of {model.id} x{scale} {a.setting} in {a.out / 'worlds'}")
+    elif a.command == "evaluate":
+        done = reevaluate(a.out, a.classpath, a.java)
+        print(f"evaluated {len(done)} world(s) of {a.out / 'worlds'} again")
     else:
         (a.out / "report.md").write_text(render_report(a.out), encoding="utf-8")
         print(f"wrote {a.out / 'report.md'}")
