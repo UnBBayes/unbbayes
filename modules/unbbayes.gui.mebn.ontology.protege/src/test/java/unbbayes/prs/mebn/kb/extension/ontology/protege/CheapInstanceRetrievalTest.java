@@ -97,4 +97,37 @@ public class CheapInstanceRetrievalTest {
 		assertFalse(viaKb.isEmpty());
 		assertTrue(viaKb.equals(new HashSet<Object>(byReasoner(kb.parseExpression(expression)))));
 	}
+
+	/**
+	 * No unique name assumption: a functional property with two values makes them the same individual, and then
+	 * {i} and {@code P value i} hold for both names, as HermiT's own {@code getInstances} says (review of #2661).
+	 */
+	@Test
+	public void entailedSameIndividualsAreInstancesToo() throws Exception {
+		org.semanticweb.owlapi.model.OWLOntologyManager manager = org.semanticweb.owlapi.apibinding.OWLManager.createOWLOntologyManager();
+		org.semanticweb.owlapi.model.OWLDataFactory f = manager.getOWLDataFactory();
+		String ns = "http://example.org/same#";
+		org.semanticweb.owlapi.model.OWLOntology ontology = manager.createOntology(org.semanticweb.owlapi.model.IRI.create("http://example.org/same"));
+		org.semanticweb.owlapi.model.OWLNamedIndividual a = f.getOWLNamedIndividual(org.semanticweb.owlapi.model.IRI.create(ns + "a"));
+		org.semanticweb.owlapi.model.OWLNamedIndividual b = f.getOWLNamedIndividual(org.semanticweb.owlapi.model.IRI.create(ns + "b"));
+		org.semanticweb.owlapi.model.OWLNamedIndividual c = f.getOWLNamedIndividual(org.semanticweb.owlapi.model.IRI.create(ns + "c"));
+		org.semanticweb.owlapi.model.OWLNamedIndividual x = f.getOWLNamedIndividual(org.semanticweb.owlapi.model.IRI.create(ns + "x"));
+		org.semanticweb.owlapi.model.OWLObjectProperty p = f.getOWLObjectProperty(org.semanticweb.owlapi.model.IRI.create(ns + "p"));
+		org.semanticweb.owlapi.model.OWLObjectProperty q = f.getOWLObjectProperty(org.semanticweb.owlapi.model.IRI.create(ns + "q"));
+		manager.addAxiom(ontology, f.getOWLFunctionalObjectPropertyAxiom(p));
+		manager.addAxiom(ontology, f.getOWLObjectPropertyAssertionAxiom(p, a, b)); // p is functional, so b = c
+		manager.addAxiom(ontology, f.getOWLObjectPropertyAssertionAxiom(p, a, c));
+		manager.addAxiom(ontology, f.getOWLObjectPropertyAssertionAxiom(q, x, b)); // x q b, hence x q c
+		OWLReasoner same = new org.semanticweb.HermiT.Reasoner(ontology);
+		for (OWLClassExpression e : new OWLClassExpression[] { f.getOWLObjectOneOf(b), f.getOWLObjectOneOf(c),
+				f.getOWLObjectHasValue(q, b), f.getOWLObjectHasValue(q, c), f.getOWLObjectHasValue(p.getInverseProperty(), a),
+				f.getOWLObjectIntersectionOf(f.getOWLObjectOneOf(b), f.getOWLObjectHasValue(p.getInverseProperty(), a)) }) {
+			Set<OWLNamedIndividual> cheap = CheapInstanceRetrieval.instances(e, same);
+			assertNotNull(e.toString(), cheap);
+			assertEquals(e.toString(), new HashSet<OWLNamedIndividual>(same.getInstances(e, false).getFlattened()), new HashSet<OWLNamedIndividual>(cheap));
+		}
+		// the two names really are one individual here, so the test would fail without getSameIndividuals
+		assertTrue(CheapInstanceRetrieval.instances(f.getOWLObjectOneOf(b), same).contains(c));
+		assertTrue(CheapInstanceRetrieval.instances(f.getOWLObjectHasValue(q, c), same).contains(x));
+	}
 }
