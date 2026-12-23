@@ -662,13 +662,27 @@ def branch_release(branch):
     return (match.group(1), match.group(2)) if match else None
 
 
+def cut_branches(root, skip_branch=None):
+    """``[(ref, (product, version))]``: every cut ``release/*`` branch, on origin or local, tagged or not, whose name
+    says what it ships (``branch_release``), except ``skip_branch``. ``--check-frozen-pr`` (#2444) and
+    ``check_version_steps.py`` (#2849) both read this list, so they agree on what is cut."""
+    lines = (_git(root, "for-each-ref", "--format=%(refname)", "refs/remotes/origin/release", "refs/heads/release") or "").splitlines()
+    branches = {re.sub(r"^refs/(?:remotes/origin|heads)/", "", line) for line in lines}
+    out = []
+    for branch in sorted(branches - {skip_branch}):
+        release = branch_release(branch)
+        if release:  # a branch whose name doesn't say what it ships, such as release/4.50.0-commit, doesn't count
+            out.append((next(r for r in (f"refs/remotes/origin/{branch}", f"refs/heads/{branch}") if r in lines), release))
+    return out
+
+
 def frozen_refs(root, since, repo="UnBBayes/unbbayes", skip_branch=None, assets=None):
     """``([(ref, kind, shipped)], [error])``: what a section can be frozen at (#2444). ``kind`` is ``"tag"`` or
     ``"branch"``. Tags: every final tag of any product (``_FINAL_TAG``) made at or after the ``since`` tag; a core ``v*``
     tag ships every plug-in (``shipped`` None), a product tag only the modules whose ``-dist.zip`` its release
     published (``assets``, default ``release_assets``; a tag with none, such as ``web-v*``, freezes nothing). Branches:
-    every ``release/*`` branch that is cut, tagged or not, whose name says what it ships (``branch_release``), except ``skip_branch`` (the branch the PR targets: its own
-    pull requests write that release's notes)."""
+    ``cut_branches``, except ``skip_branch`` (the branch the PR targets: its own pull requests write that release's
+    notes)."""
     assets = assets or release_assets
     refs, errors = [], []
     dates = {}
@@ -689,13 +703,7 @@ def frozen_refs(root, since, repo="UnBBayes/unbbayes", skip_branch=None, assets=
         shipped = shipped_from_assets(names)
         if shipped:
             refs.append((tag, "tag", shipped))
-    branches = set()
-    for line in (_git(root, "for-each-ref", "--format=%(refname)", "refs/remotes/origin/release", "refs/heads/release") or "").splitlines():
-        branches.add(re.sub(r"^refs/(?:remotes/origin|heads)/", "", line))
-    for branch in sorted(branches - {skip_branch}):
-        ref = next((r for r in (f"refs/remotes/origin/{branch}", f"refs/heads/{branch}") if _git(root, "rev-parse", "--verify", "-q", r)), None)
-        if ref and branch_release(branch):  # a branch whose name doesn't say what it ships freezes nothing
-            refs.append((ref, "branch", branch_release(branch)))
+    refs += [(ref, "branch", release) for ref, release in cut_branches(root, skip_branch)]
     return refs, errors
 
 
