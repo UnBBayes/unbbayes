@@ -48,12 +48,14 @@ if [ "$1" != "--no-build" ]; then
 	# assembly:single (called by its full name, so Maven does not look the 'assembly' prefix up in
 	# Maven Central's metadata, which failed under load, #1245) is not bound to a phase, and the aggregator has no descriptor of its own
 	for m in $MODULES; do rm -f "modules/$m"/target/*.zip; done
-	# a parent project (packaging pom) has nothing to package; any other module without a ZIP is reported
-	printf '%s\n' $MODULES | xargs -P 8 -n 1 sh -c '
-		grep -q "<packaging>pom</packaging>" "modules/$1/pom.xml" && exit 0
-		mkdir -p "modules/$1/target"
-		mvn -B -q -f "modules/$1/pom.xml" org.apache.maven.plugins:maven-assembly-plugin:single >"modules/$1/target/assembly.log" 2>&1 \
-			|| echo "  no ZIP for $1: $(grep -m1 "ERROR" "modules/$1/target/assembly.log" | sed -E "s/^\[ERROR\] //; s/.*(Error reading assemblies|Could not resolve dependencies|No assembly descriptors found)/\1/" | cut -c1-160)"' _
+	# One Maven run for all modules (-T 1C, -fae) instead of a Maven JVM per module: 36 JVM starts took 55 s of
+	# the 99 s this step takes on a hosted runner (#2688). A parent project (packaging pom) and a module with no
+	# assembly descriptor fail their goal and are reported here; the others still get their ZIP. A module without
+	# a ZIP is not checked (the loop below goes by ZIPs), as before.
+	for m in $MODULES; do mkdir -p "modules/$m/target"; done
+	mvn -B -q -T 1C -fae -f modules/pom.xml org.apache.maven.plugins:maven-assembly-plugin:single >"$ROOT/target/modules-assembly.log" 2>&1 \
+		|| { echo "  no ZIP for:"; grep -E 'Failed to execute goal' "$ROOT/target/modules-assembly.log" \
+			| sed -E 's/.*on project ([^:]+):.*/    \1/' | sort -u; }
 fi
 
 phase "ZIPs packaged"
