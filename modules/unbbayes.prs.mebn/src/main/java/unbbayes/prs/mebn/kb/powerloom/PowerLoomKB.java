@@ -1701,6 +1701,10 @@ public class PowerLoomKB implements KnowledgeBase {
 					Entity possibleValueEntity = null;
 					if (possibleValueStateLink != null) {
 						possibleValueEntity = possibleValueStateLink.getState();
+					} else if (resident.getTypeOfStates() != IResidentNode.OBJECT_ENTITY) {
+						// the state concept is open (#2517): the situation may give a value that is not a state
+						System.err.println(skippedFindingMessage(resident, argumentInstances, possibleValue));
+						continue;
 					} else {
 						// KB contains a possible value which is not present in memory yet. Create in-memory representation
 						possibleValueEntity = createPossibleValueEntityInstanceOfNode(resident, possibleValue);
@@ -1721,6 +1725,22 @@ public class PowerLoomKB implements KnowledgeBase {
 			resident.addRandomVariableFinding(finding);
 		}
 		return resident.getRandomVariableFindingList();
+	}
+
+	/**
+	 * The line reported when a situation file gives a categorical node a value that is not one of its states (#2517);
+	 * the finding is skipped.
+	 */
+	static String skippedFindingMessage(ResidentNode resident, List<ObjectEntityInstance> arguments, String value) {
+		StringBuilder names = new StringBuilder();
+		for (ObjectEntityInstance argument : arguments) {
+			if (names.length() > 0) {
+				names.append(", ");
+			}
+			names.append(argument == null ? "?" : argument.getInstanceName());
+		}
+		return "Finding skipped: " + resident.getName() + "(" + names + ") = " + value
+				+ " is not one of the node's states " + resident.getPossibleValueList();
 	}
 
 	/**

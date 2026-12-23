@@ -25,7 +25,7 @@ public class PowerLoomKBStateConceptTest extends TestCase {
 	/**
 	 * Asserting the states one by one leaves the state concept open: PowerLoom accepts a situation value that is not one
 	 * of the node's states. fillFindings must skip that finding, with no exception and no state put in its place, and
-	 * still fill the others.
+	 * still fill the others, and report the skipped one with its node, arguments and value.
 	 */
 	public void testAValueThatIsNotAStateIsSkipped() throws Exception {
 		String situation = new String(Files.readAllBytes(new File(EXAMPLES, "KB_Laxmi.plm").toPath()), StandardCharsets.UTF_8);
@@ -35,7 +35,19 @@ public class PowerLoomKBStateConceptTest extends TestCase {
 		plm.deleteOnExit();
 		Files.write(plm.toPath(), situation.replace(cardassian, "(ASSERT (= (OPERATORSPECIES ST2) VULCAN))")
 				.getBytes(StandardCharsets.UTF_8));
-		assertEquals("[ST0=Romulan, ST1=Friend, ST3=Friend, ST4=Romulan]", operatorSpecies(plm));
+		java.io.PrintStream err = System.err;
+		java.io.ByteArrayOutputStream captured = new java.io.ByteArrayOutputStream();
+		System.setErr(new java.io.PrintStream(captured, true, "UTF-8"));
+		String findings;
+		try {
+			findings = operatorSpecies(plm);
+		} finally {
+			System.setErr(err);
+		}
+		assertEquals("[ST0=Romulan, ST1=Friend, ST3=Friend, ST4=Romulan]", findings);
+		String report = captured.toString("UTF-8");
+		assertTrue(report, report.contains("Finding skipped: OperatorSpecies(ST2) = VULCAN is not one of the node's states"));
+		assertTrue(report, report.contains("Cardassian"));
 	}
 
 	public void testTheLaxmiSituationFillsEveryOperatorSpecies() throws Exception {
