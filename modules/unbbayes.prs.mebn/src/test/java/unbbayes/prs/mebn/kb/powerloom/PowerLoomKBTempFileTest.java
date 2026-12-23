@@ -41,6 +41,26 @@ public class PowerLoomKBTempFileTest {
 	}
 
 	/**
+	 * The copies in the temporary folder that were not there before this test's load, looked at again for up to about a
+	 * second while any are left. Another JVM running this module's tests (forkCount 2) may be in the middle of a load of
+	 * its own, and its copy, gone when that load ends, is not one this load left behind.
+	 *
+	 * @param before the copies seen before this test's load
+	 * @return the new copies still there after about a second, or none
+	 */
+	private static Set<String> newCopies(Set<String> before) throws InterruptedException {
+		Set<String> left = copiesInTmp();
+		left.removeAll(before);
+		for (int i = 0; i < 20 && !left.isEmpty(); i++) {
+			Thread.sleep(50);
+			Set<String> now = copiesInTmp();
+			// only a copy that stays the whole time counts: a new one appearing now is another load's
+			left.retainAll(now);
+		}
+		return left;
+	}
+
+	/**
 	 * A file called Temp.plm in the working directory is someone else's: a load must neither overwrite nor delete it, and
 	 * must leave no copy of its own behind.
 	 */
@@ -68,8 +88,7 @@ public class PowerLoomKBTempFileTest {
 			assertTrue("the load deleted Temp.plm", other.exists());
 			assertEquals("the load overwrote Temp.plm", mine,
 					new String(Files.readAllBytes(other.toPath()), StandardCharsets.UTF_8));
-			Set<String> left = copiesInTmp();
-			left.removeAll(copiesBefore);
+			Set<String> left = newCopies(copiesBefore);
 			assertTrue("temporary copies left behind: " + left, left.isEmpty());
 		} finally {
 			if (kb instanceof PowerLoomKB) {
