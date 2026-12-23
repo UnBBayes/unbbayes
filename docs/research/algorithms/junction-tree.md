@@ -1,7 +1,7 @@
 # The junction tree, from theory to code
 
 **Status:** Draft — **Issue:** [#805](https://github.com/UnBBayes/unbbayes/issues/805) (part of
-[#804](https://github.com/UnBBayes/unbbayes/issues/804)) — **Updated:** 2026-12-07 —
+[#804](https://github.com/UnBBayes/unbbayes/issues/804)) — **Updated:** 2026-12-22 —
 **Code:** [`JunctionTreeAlgorithm`](../../../src/main/java/unbbayes/prs/bn/JunctionTreeAlgorithm.java),
 [`JunctionTree`](../../../src/main/java/unbbayes/prs/bn/JunctionTree.java),
 [`Clique`](../../../src/main/java/unbbayes/prs/bn/Clique.java),
@@ -39,6 +39,79 @@ query. [From theory to code](#from-theory-to-code) is the map of the classes, an
     the full joint of Asia in Python as an independent check. Hand calculations agree with the runs to 6
     or 7 digits. The commands are in [Appendix A](#a-run-it-yourself). Code excerpts are copied from the
     source; `// …` marks lines left out.
+
+## Origin
+
+**Lauritzen and Spiegelhalter (1988)** showed how to compute exact marginals in a Bayesian network by
+*local computation*. The network is turned into a tree of cliques of its triangulated moral graph, and
+tables are combined only within a clique and along the tree's edges. Pearl's message passing (1988) was
+exact only on polytrees; this method made exact inference practical on any network whose cliques stay
+small. The variant that UnBBayes follows came two years later. **Jensen, Lauritzen and Olesen (1990)**
+and **Jensen, Olesen and Andersen (1990)** gave each separator a table of its own and divided each
+message by the old separator table. That variant became the *Hugin architecture*, after the Hugin
+shell built on it. **Shafer and Shenoy (1990)** gave the other main variant, which divides nothing
+and keeps two messages per edge. Lepar and Shenoy (1998) compare the three.
+
+## What UnBBayes implements
+
+The Hugin architecture, in the core library:
+- **Compilation:**
+  - [`JunctionTreeAlgorithm`](../../../src/main/java/unbbayes/prs/bn/JunctionTreeAlgorithm.java) moralises and triangulates with a minimum-weight elimination heuristic, then builds the tree along the elimination order (`strongTreeMethod`);
+  - [`JunctionTree`](../../../src/main/java/unbbayes/prs/bn/JunctionTree.java) holds the cliques, the separators and the propagation.
+- **Propagation:** collect and distribute, with normalisation during collect, so that P(e) is the product of the constants.
+- **Likelihood evidence:** virtual nodes (Pearl, 1988), and Jeffrey's rule for soft evidence (Chan and Darwiche, 2005).
+- **Influence diagrams:** strong junction trees, through [`JunctionTreeID`](../../../src/main/java/unbbayes/prs/id/JunctionTreeID.java) (Jensen, Jensen and Dittmer, 1994).
+
+It is the default algorithm everywhere: the editor's **Compile** and **Propagate**, text mode, the
+action layer, and the MCP server's `compile` and `query` tools.
+
+## How it differs from the paper
+
+| Step | Jensen, Lauritzen and Olesen (1990), and the textbooks | UnBBayes | Found by |
+|---|---|---|---|
+| Triangulation | any good elimination order; the papers leave the heuristic open | simplicial nodes first, then minimum weight, with ties broken from the end of the node list (step 2 of [The theory](#the-theory)) | reading and run |
+| Division by zero | $0/0 = 0$ | $x/0 = 0$ for any $x$, which is broader (step 7) | reading and run |
+| Numbers | real arithmetic | single-precision `float` tables, with a same-size backup per table ([Appendix E](#e-memory-per-cell)) | reading |
+| Retracting evidence | Hugin retracts incrementally | every propagation starts again from the calibrated prior and enters all findings ([below](#every-propagation-starts-from-the-prior)) | reading |
+| Utility tables | none in a Bayesian network | each clique and separator also allocates a utility table ([Known issues](#known-issues-in-the-code)) | run |
+| Likelihood evidence | multiply λ into a clique | a virtual node hung below the smallest clique that holds the parents, with no recompilation; a fallback path that multiplies into a separator is wrong ([#814](https://github.com/UnBBayes/unbbayes/issues/814)) | run |
+
+## State of the art
+
+The junction tree is still the exact method in the main commercial shells, and in many open-source
+libraries. Since 1990 the field has moved in four directions. Each source below is listed in
+[References](#references) with the date it was checked.
+
+- **Lazy propagation** keeps each clique's potentials as a factorised list and combines them only when a
+  message needs them. It saves space and time on large networks (Madsen and Jensen, 1999).
+- **Compiling to arithmetic circuits** (Darwiche, 2003) and **weighted model counting** (Chavira and
+  Darwiche, 2008) exploit local structure: determinism, and context-specific independence. Their cost
+  can be far below the treewidth bound when tables have many zeros or repeated values.
+- **Better triangulations.** Exact treewidth solvers improved a lot through the PACE challenges
+  (Dell et al., 2017; Dell et al., 2018). A network's best clique size can now often be computed rather
+  than guessed.
+- **Parallel hardware.** Message passing within a junction tree has been run on GPUs (Zheng, Mengshoel
+  and Chong, 2011). The performance study [#807](https://github.com/UnBBayes/unbbayes/issues/807)
+  measured where UnBBayes spends its time, and what a GPU would buy.
+
+**Where UnBBayes stands:** level with the 1990 method, which is still the reference for exact
+inference. It is behind on local structure (no lazy propagation and no circuit compilation) and on
+numerics (single precision). Our evidence is this note's runs and #807. We haven't measured
+UnBBayes against other tools in this note.
+
+## Open questions
+
+- **Does single precision cost accuracy that users would see?** Compare `float` posteriors with an
+  exact or double-precision run on networks of growing size. H9's confirmatory run compared
+  them on large situation-specific networks ([#2457](https://github.com/UnBBayes/unbbayes/pull/2457)).
+  A test across the standard repository networks would settle it for ordinary use.
+- **Would lazy propagation or a better triangulation pay off on the networks users load?** Measure
+  the largest clique under the current heuristic against an exact treewidth solver on the
+  repository's networks. If the gap is small, the heuristic is good enough.
+- **Shafer–Shenoy as an option.** It avoids division, and the [`absorb`](#from-theory-to-code) issues
+  of #814 and #815 with it. Exercise 5 sketches it. Is it slower in practice here?
+- **Incremental retraction.** Starting from the prior on every propagation is simple. How much time
+  does it cost in interactive use, measured on the networks in the gallery?
 
 ## The problem
 
@@ -1146,8 +1219,19 @@ No answers here: try them, then compare with a colleague or open a discussion.
   k-tree. *SIAM Journal on Algebraic and Discrete Methods*, 8(2), 277–284.
 - Chan, H. and Darwiche, A. (2005). On the revision of probabilistic beliefs using uncertain evidence.
   *Artificial Intelligence*, 163(1), 67–90.
+- Chavira, M. and Darwiche, A. (2008). On probabilistic inference by weighted model counting.
+  *Artificial Intelligence*, 172(6–7), 772–799. doi:10.1016/j.artint.2007.11.002 (checked 2026-12-22,
+  Crossref).
 - Cooper, G. F. (1990). The computational complexity of probabilistic inference using Bayesian belief
   networks. *Artificial Intelligence*, 42(2–3), 393–405.
+- Darwiche, A. (2003). A differential approach to inference in Bayesian networks. *Journal of the
+  ACM*, 50(3), 280–305. doi:10.1145/765568.765570 (checked 2026-12-22, Crossref).
+- Dell, H., Husfeldt, T., Jansen, B. M. P., Kaski, P., Komusiewicz, C. and Rosamond, F. A. (2017). The
+  first Parameterized Algorithms and Computational Experiments Challenge. In *IPEC 2016*, LIPIcs 63,
+  30:1–30:9. doi:10.4230/LIPIcs.IPEC.2016.30 (checked 2026-12-22).
+- Dell, H., Komusiewicz, C., Talmon, N. and Weller, M. (2018). The PACE 2017 Parameterized Algorithms
+  and Computational Experiments Challenge: the second iteration. In *IPEC 2017*, LIPIcs 89,
+  30:1–30:12. doi:10.4230/LIPIcs.IPEC.2017.30 (checked 2026-12-22).
 - Fulkerson, D. R. and Gross, O. A. (1965). Incidence matrices and interval graphs. *Pacific Journal of
   Mathematics*, 15(3), 835–855.
 - Jensen, F., Jensen, F. V. and Dittmer, S. L. (1994). From influence diagrams to junction trees. In
@@ -1170,6 +1254,9 @@ No answers here: try them, then compare with a colleague or open a discussion.
 - Lepar, V. and Shenoy, P. P. (1998). A comparison of Lauritzen–Spiegelhalter, Hugin, and Shenoy–Shafer
   architectures for computing marginals of probability distributions. In *Proceedings of the 14th
   Conference on Uncertainty in Artificial Intelligence (UAI)*, 328–337.
+- Madsen, A. L. and Jensen, F. V. (1999). Lazy propagation: a junction tree inference algorithm
+  based on lazy evaluation. *Artificial Intelligence*, 113(1–2), 203–245.
+  doi:10.1016/S0004-3702(99)00062-4 (checked 2026-12-22, Crossref).
 - Pearl, J. (1988). *Probabilistic Reasoning in Intelligent Systems: Networks of Plausible Inference*.
   Morgan Kaufmann.
 - Rose, D. J. (1970). Triangulated graphs and the elimination process. *Journal of Mathematical
@@ -1183,6 +1270,10 @@ No answers here: try them, then compare with a colleague or open a discussion.
   Computing*, 13(3), 566–579.
 - Yannakakis, M. (1981). Computing the minimum fill-in is NP-complete. *SIAM Journal on Algebraic and
   Discrete Methods*, 2(1), 77–79.
+- Zheng, L., Mengshoel, O. J. and Chong, J. (2011). Belief propagation by message passing in junction
+  trees: computing each message faster using GPU parallelization. In *Proceedings of the 27th
+  Conference on Uncertainty in Artificial Intelligence (UAI)*, 822–830 (checked 2026-12-22 in the
+  UAI 2011 accepted-papers list; pages from the proceedings file name, not from the PDF).
 
 ## Appendix
 
@@ -1279,3 +1370,9 @@ From reading the code, not measured: each `PotentialTable` holds a `float` array
 (`dataCopy`, for reset), and each clique and separator has a probability table and a utility table. So a
 cell costs about 4 × 4 = 16 bytes, half of it for utilities a Bayesian network never uses. For Pathfinder,
 (178,741 + 28,960) × 16 ≈ 3.3 MB; for a clique of 30 binary variables, 16 GB.
+
+## Change log
+
+- 2026-12-22 ([#2558](https://github.com/UnBBayes/unbbayes/issues/2558)): added *Origin*, *What UnBBayes implements*,
+  *How it differs from the paper*, *State of the art* and *Open questions*, from the extended
+  template. The six new references were checked that day; the older ones were not rechecked.
