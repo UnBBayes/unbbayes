@@ -172,11 +172,13 @@ public abstract class LearningToolkit{
 				countTable.setValue(coord, count);
 				learnedNet.addProperty(tablePropName, countTable);
 			}
-
-			// ajusting probabilities above or below 100% 
-			// caused by floating point's precision
-			this.fixTotalProbability(variable);
 		}
+
+		// ajusting probabilities above or below 100% caused by floating point's precision. Once, after every column is
+		// set: it scans the whole table, and inside the loop over the parents' states it ran once per column, so a node
+		// with many parent states took time quadratic in its table (#2617). The tables are the same: a fix to a column
+		// not yet set was overwritten when it was set, and fixing a column again changes nothing.
+		this.fixTotalProbability(variable);
 	}
 
 	/**
