@@ -19,8 +19,9 @@ Install: unzip this file into the "plugins" folder of UnBBayes, then choose
 Plugins > Reload Plugins (or restart UnBBayes).
 
 Known limit: in the MEBN window, and in "mebn-learning compare" with questions
-of your own, many findings that strongly contradict each other can give a
-wrong answer with no error (issue 2926). "mebn-learning query" is not affected.
+of your own, many strong findings that contradict each other can give a wrong
+answer with no error (issue 2926). In the window, very many findings that
+agree can also show NaN or zeros instead of an answer. "mebn-learning query" is not affected.
 
 Tutorial: https://unbbayes.org/unbbayes/tutorials/mebn-learning-headless/
 Releases: https://github.com/UnBBayes/unbbayes/releases

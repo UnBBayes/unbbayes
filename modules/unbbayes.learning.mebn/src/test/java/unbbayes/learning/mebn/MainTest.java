@@ -336,26 +336,30 @@ public class MainTest {
 		assertTrue("no answer is written", !out.exists());
 	}
 
-	/**
-	 * #2712: when the pass in logarithms can't run, the floats count only if the findings are probable enough. That they sum to one proves nothing,
-	 * so the refused ones here do.
-	 */
+	/** #2712: 100 findings that agree aren't improbable, yet the engine's floats can give NaN for them (Uber TL, #2926). */
 	@Test
-	public void withoutTheSecondPassExtremeFindingsAreAnError() {
+	public void manyFindingsThatAgreeAreAnswered() throws Exception {
+		for (int n : new int[] { 100, 200 }) {
+			assertAnswer("Soil", "Probe", new int[n], 1, 0, 0);
+			int[] ones = new int[n];
+			java.util.Arrays.fill(ones, 1);
+			assertAnswer("Wet", "Reading", ones, 1, 0);
+		}
+	}
+
+	/** #2712: when the pass in logarithms can't run, nothing vouches for the floats, so there is no answer, even if they look like one. */
+	@Test
+	public void withoutTheSecondPassThereIsNoAnswer() {
 		java.util.List<String> warnings = new java.util.ArrayList<String>();
-		for (double weight : new double[] { 0, 1e-31, Double.NaN }) {
+		for (double[] floats : new double[][] { { 0, 0 }, { 0, 1 }, { 0.25, 0.75 } }) {
 			try {
-				RoundTrip.choose("Wet(site)", new double[] { 0, 1 }, weight, null, "out of memory", warnings);
-				org.junit.Assert.fail("answered at weight " + weight);
+				RoundTrip.choose("Wet(site)", floats, null, "out of memory", warnings);
+				org.junit.Assert.fail("answered " + java.util.Arrays.toString(floats));
 			} catch (IllegalStateException e) {
-				assertTrue(e.getMessage(), e.getMessage().contains("too extreme to compute Wet(site)") && e.getMessage().contains("out of memory"));
+				assertTrue(e.getMessage(), e.getMessage().contains("can't answer Wet(site) safely") && e.getMessage().contains("out of memory"));
 				assertEquals("not listed as a query that was not built, so the command exits 1", null, Main.notBuiltReason(e));
 			}
 		}
-		assertTrue(warnings.isEmpty());
-		double[] floats = { 0.25, 0.75 };
-		org.junit.Assert.assertSame(floats, RoundTrip.choose("Wet(site)", floats, 1e-29, null, "out of memory", warnings));
-		assertTrue(warnings.toString(), warnings.size() == 1 && warnings.get(0).contains("not checked in double precision"));
 	}
 
 	/** #2712: Protege's .repository file beside the .owl holds the absolute path of the PR-OWL file on this computer; the export opens without it. */

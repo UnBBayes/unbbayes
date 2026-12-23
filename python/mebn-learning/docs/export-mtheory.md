@@ -105,7 +105,7 @@ theory infers.
 `warnings`. A query whose network UnBBayes cannot build has `built: false` and the reason; it is not an error.
 Findings that have probability zero under the model are an error: there is no posterior, so `query` names the findings, writes no file and
 exits 1. Findings that are only very improbable, even too improbable for UnBBayes' single-precision tables, are answered in double
-precision, and `warnings` says so (#2712). If that pass can't run either, the query fails with exit 1.
+precision, and `warnings` says so (#2712). If that pass can't run, the query fails with exit 1.
 `states` and `probabilities` are in the learner's order, state k first: UnBBayes lists a node's states sorted by name (`A_s10` before `A_s2`), and the exporter and `query` read a state by its name `<node>_s<k>`, never by its position in that list (#2182).
 
 ## Limits (read these first)

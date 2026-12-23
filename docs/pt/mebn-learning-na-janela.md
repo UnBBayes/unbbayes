@@ -114,8 +114,8 @@ A MTheory aprendida é um modelo como qualquer outro: selecione a janela dela e 
 [Um primeiro modelo MEBN e uma consulta](mebn.md). Todos os arquivos da execução estão na pasta da execução: os dados
 sorteados, a teoria aprendida, o relatório em Markdown (`report.md`) e como dados (`report.json`).
 
-**Limite conhecido.** Na janela MEBN, muitas evidências que se contradizem fortemente podem dar uma resposta errada, sem
-erro ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). As perguntas do relatório não têm evidências.
+**Limite conhecido.** Na janela MEBN, muitas evidências fortes que se contradizem podem dar uma resposta errada, sem
+erro, e evidências demais que concordam entre si podem mostrar NaN ou zeros em vez de uma resposta ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). As perguntas do relatório não têm evidências.
 
 ## Próximos passos
 

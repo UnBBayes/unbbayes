@@ -410,8 +410,6 @@ public final class RoundTrip {
 
 	/** How far the engine's float marginals may be from the pass in logarithms before the pass answers. */
 	static final double FLOAT_TOLERANCE = 1e-5;
-	/** The least probability of the findings, as the engine computes it, at which its floats count unchecked (Uber TL's ruling on #2915). */
-	static final double FLOAT_WEIGHT = 1e-30;
 
 	/**
 	 * The posterior that {@code Main query} answers with (#2712). The junction tree keeps floats. Findings that are too improbable for them, or
@@ -448,24 +446,21 @@ public final class RoundTrip {
 		} catch (RuntimeException e) {
 			why = e.getClass().getSimpleName() + ": " + e.getMessage();
 		}
-		return choose(question, floats, net.getJunctionTree().getN(), exact, why, warnings);
+		return choose(question, floats, exact, why, warnings);
 	}
 
 	/**
-	 * The engine's floats, or the exact posterior when they differ from it; a warning says when the floats didn't answer or weren't checked.
+	 * The engine's floats, or the exact posterior when they differ from it, with a warning that says so. Floats that nothing could check are
+	 * refused: they may sum to one and be wrong, and the engine's own probability of the findings can't vouch for them, since in core 4.50.0 it can
+	 * come out far too large (#2916).
 	 *
-	 * @param weight the probability of the findings as the engine computed it
 	 * @param exact the posterior of {@link LogPosterior}; null when the pass could not run, and {@code why} says why
-	 * @throws IllegalStateException when the pass could not run and the weight is too small to trust the floats
+	 * @throws IllegalStateException when the pass could not run
 	 */
-	static double[] choose(String question, double[] floats, double weight, double[] exact, String why, List<String> warnings) {
+	static double[] choose(String question, double[] floats, double[] exact, String why, List<String> warnings) {
 		if (exact == null) {
-			if (!(weight >= FLOAT_WEIGHT)) {
-				throw new IllegalStateException("the findings are too extreme to compute " + question + ": their probability is below what UnBBayes' "
-						+ "single-precision tables can be trusted with (" + FLOAT_WEIGHT + "), and the pass in double precision could not run: " + why);
-			}
-			warnings.add("answered from UnBBayes' single-precision tables, not checked in double precision: " + why);
-			return floats;
+			throw new IllegalStateException("can't answer " + question + " safely: with findings, UnBBayes' single-precision tables can give a wrong answer, "
+					+ "and the check in double precision could not run: " + why);
 		}
 		for (int i = 0; i < floats.length; i++) {
 			if (!(Math.abs(floats[i] - exact[i]) <= FLOAT_TOLERANCE)) { // true for a NaN too

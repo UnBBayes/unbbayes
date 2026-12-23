@@ -113,8 +113,8 @@ The learned MTheory is a model like any other: select its window and ask it a qu
 [A first MEBN model and query](mebn.md). Every file of the run is in the run folder: the drawn data, the learned
 theory, the report as Markdown (`report.md`) and as data (`report.json`).
 
-**Known limit.** In the MEBN window, many findings that strongly contradict each other can give a wrong answer with no
-error ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). The report's questions have no findings.
+**Known limit.** In the MEBN window, many strong findings that contradict each other can give a wrong answer with no
+error, and very many findings that agree can show NaN or zeros instead of an answer ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). The report's questions have no findings.
 
 ## Next steps
 

@@ -113,7 +113,7 @@ A question that fails is a row of the report, not a crash. Here the learned MThe
 `ImageTypeReport(p1)` needs a table larger than exact inference can build; `report.json` has UnBBayes' message,
 with the size. The learned numbers come from one world of 60 objects; more data brings them closer.
 
-**Known limit.** If you give `compare` questions of your own, many findings that strongly contradict each other can give a
+**Known limit.** If you give `compare` questions of your own, many strong findings that contradict each other can give a
 wrong answer with no error ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). The questions of this report have no
 findings, and `mebn-learning query` (step 4) is not affected.
 
