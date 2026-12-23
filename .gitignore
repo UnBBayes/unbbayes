@@ -38,3 +38,5 @@ felix-cache/
 # - tempSSID.net: the SSID the MEDG generator saves in debug mode (#681)
 tempSSID.net
 .pinned/
+# - .ci-baseline/: the cache of tools/ci/ci_baseline.py (job lists and trimmed logs of Build runs, #2609)
+.ci-baseline/

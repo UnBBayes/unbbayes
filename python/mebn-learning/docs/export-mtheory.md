@@ -56,7 +56,7 @@ mvn -q -f modules/pom.xml -pl unbbayes.learning.mebn dependency:build-classpath 
 export MEBN_LEARNING_CLASSPATH="$PWD/modules/unbbayes.learning.mebn/target/classes:$(cat modules/unbbayes.learning.mebn/mebn-cp.txt)"
 ```
 
-Or build the bridge jar the release ships, from the same released assets (the core release v4.49.0: its zip and the MEBN plug-in's zip, checked against
+Or build the bridge jar the release ships, from the same released assets (the core release v4.50.0: its zip and the MEBN plug-in 1.22.0's zip, checked against
 that release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
 
 ```bash

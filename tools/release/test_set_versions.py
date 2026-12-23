@@ -2,6 +2,7 @@
 
 import io
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -469,6 +470,41 @@ class FrozenNotesTest(unittest.TestCase):
                 unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err:
             self.assertEqual(1, sv.main(args))
         self.assertIn("--shipped", err.getvalue())
+
+    def test_a_draft_release_counts_as_not_published(self):
+        # web-v1.1.0 was a draft whose tag existed: a pull request's token can't see a draft, gh says "release not
+        # found", and frozen-notes failed on every PR. Not published means nothing is frozen, said in one line.
+        gone = subprocess.CompletedProcess([], 1, stdout="", stderr="release not found\n")
+        with unittest.mock.patch.object(sv.subprocess, "run", return_value=gone), \
+                unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertEqual([], sv.release_assets(self.root, "web-v1.1.0"))
+        self.assertIn("web-v1.1.0", out.getvalue())
+        self.assertIn("not published", out.getvalue())
+        # any other failure still can't be read: the check must not pass because GitHub was out of reach
+        for stderr in ("HTTP 403: API rate limit exceeded", "non-200 OK status code: 401 Unauthorized", ""):
+            failed = subprocess.CompletedProcess([], 1, stdout="", stderr=stderr)
+            with unittest.mock.patch.object(sv.subprocess, "run", return_value=failed):
+                self.assertIsNone(sv.release_assets(self.root, "web-v1.1.0"))
+        listed = subprocess.CompletedProcess([], 0, stdout="a-1.0.0-dist.zip\nSHA256SUMS\n", stderr="")
+        with unittest.mock.patch.object(sv.subprocess, "run", return_value=listed):
+            self.assertEqual(["a-1.0.0-dist.zip", "SHA256SUMS"], sv.release_assets(self.root, "x-v1.0.0"))
+
+    def test_main_passes_at_a_product_tag_whose_release_is_a_draft(self):
+        self.git("tag", "web-v1.1.0")
+        versions = self.root / "versions.txt"
+        versions.write_text("")
+        real = subprocess.run
+
+        def run(cmd, *a, **k):
+            if cmd[:3] == ["gh", "release", "view"]:
+                return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="release not found\n")
+            return real(cmd, *a, **k)
+
+        with unittest.mock.patch.object(sv.subprocess, "run", side_effect=run), \
+                unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(0, sv.main([str(versions), "--root", str(self.root), "--check-frozen", "--tag",
+                                         "web-v1.1.0", "--exceptions", str(self.root / "none.txt")]))
+        self.assertIn("counts as not published", out.getvalue())
 
     def test_a_tag_with_no_module_zips_says_nothing_is_frozen(self):
         # #2356: an mcp-v* or web-v* tag publishes no -dist.zip; the check says so instead of passing silently

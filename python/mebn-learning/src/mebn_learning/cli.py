@@ -334,6 +334,19 @@ def _build_parser() -> argparse.ArgumentParser:
         "--url-base", default=None, help="where releases are downloaded from (default: the GitHub releases of UnBBayes)"
     )
 
+    c = sub.add_parser(
+        "compare",
+        help="compare a learned theory with the original MTheory of a run folder: report.json, report.md, cost.json "
+        "(docs/comparison-report.md)",
+    )
+    c.add_argument("run_dir", type=Path, help="the run folder of the headless pipeline")
+    c.add_argument(
+        "--max-cells", type=int, default=None, help="cap on the largest clique of each query (HeadlessMebnCli)"
+    )
+    c.add_argument("--timeout-ms", type=int, default=None, help="time limit of each query (HeadlessMebnCli)")
+    c.add_argument("--no-queries", action="store_true", help="leave out part (c), the queries (no Java needed)")
+    _java_options(c)
+
     r = sub.add_parser("report", help="render report.md from a theory.json")
     r.add_argument("theory", type=Path)
     r.add_argument("--out", type=Path, default=None, help="Markdown file (default: next to the theory)")
@@ -492,6 +505,12 @@ def main(argv: list[str] | None = None) -> int:
             jar = bridge.setup_java(args.version, args.url_base, args.force)
             print(f"bridge jar ready: {jar}")
             print("export and query use it when --classpath and $MEBN_LEARNING_CLASSPATH are not set")
+        elif args.command == "compare":
+            from mebn_learning import compare
+
+            return compare.report(
+                args.run_dir, args.classpath, args.java, args.max_cells, args.timeout_ms, queries_off=args.no_queries
+            )
         elif args.command == "report":
             theory = json.loads(args.theory.read_text())
             out = args.out or args.theory.with_name("report.md")

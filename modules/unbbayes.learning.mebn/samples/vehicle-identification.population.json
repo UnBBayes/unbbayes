@@ -1,0 +1,4 @@
+{"entities": {"Region": ["r1","r2"], "Object": ["o1","o2","o3"], "Report": ["p1","p2","p3"], "TimeStep": ["T0","T1"]},
+ "relations": [{"node":"Location","args":["o1"],"value":"r1"},{"node":"Location","args":["o2"],"value":"r1"},{"node":"Location","args":["o3"],"value":"r2"},
+ {"node":"ReportedObject","args":["p1"],"value":"o1"},{"node":"ReportedObject","args":["p2"],"value":"o2"},{"node":"ReportedObject","args":["p3"],"value":"o3"},
+ {"node":"ReportedRegion","args":["p1"],"value":"r1"},{"node":"ReportedRegion","args":["p2"],"value":"r1"},{"node":"ReportedRegion","args":["p3"],"value":"r2"}]}

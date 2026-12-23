@@ -767,6 +767,14 @@ public final class HeadlessMebn {
 					} catch (RuntimeException e) {
 						Debug.println(HeadlessMebn.class, "Could not empty the call's PowerLoom modules", e);
 					}
+					// and take them out of the engine: emptied modules that stay pile up call after call and slow every later one (#2617)
+					try {
+						if (kb instanceof PowerLoomKB) {
+							((PowerLoomKB) kb).destroy();
+						}
+					} catch (RuntimeException e) {
+						Debug.println(HeadlessMebn.class, "Could not remove the call's PowerLoom modules", e);
+					}
 				}
 				for (RandomVariableFinding f : added) {
 					f.getNode().removeRandomVariableFinding(f);
@@ -812,6 +820,9 @@ public final class HeadlessMebn {
 			}
 		};
 		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
+		// No step-by-step log: nothing here reads it, and with a log the generator also saves every SSBN as an XMLBIF file under
+		// examples/MEBN/SSBN of the working folder (SSBNDebugInformationUtil), which was 28% of the time of a query (#2617).
+		generator.setLogEnabled(false);
 		return generator;
 	}
 

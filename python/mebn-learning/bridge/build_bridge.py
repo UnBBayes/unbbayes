@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the Java bridge jar of mebn-learning: one shaded jar with the export and query entry points (#2100).
 
-    python3 bridge/build_bridge.py --version 0.2.0 [--core-release 4.49.0] [--out DIR] [--core-zip F --mebn-zip F]
+    python3 bridge/build_bridge.py --version 0.2.0 [--core-release 4.50.0] [--out DIR] [--core-zip F --mebn-zip F]
 
 What goes in, and why nothing unreleased does (Uber TL ruling on #2100):
   * the module's own classes (modules/unbbayes.learning.mebn/src/main/java, compiled here with javac --release 8);
@@ -25,7 +25,7 @@ import zipfile
 from pathlib import Path
 
 REPO = "UnBBayes/unbbayes"
-MEBN_PLUGIN_VERSION = "1.20.20"  # the unbbayes.prs.mebn release the module is written against (its pom.xml)
+MEBN_PLUGIN_VERSION = "1.22.0"  # the unbbayes.prs.mebn release in the core release below; 1.22.0 is the first with HeadlessMebnCli, which `compare` runs (#2581)
 MAIN_CLASS = "unbbayes.learning.mebn.Main"
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)  # reproducible jar
 SIGNATURES = (".SF", ".DSA", ".RSA", ".EC")
@@ -228,7 +228,7 @@ def main() -> int:
         help="the mebn-learning version the jar is for (file name, and what setup-java looks for)",
     )
     ap.add_argument(
-        "--core-release", default="4.49.0", help="the released core that provides the core jar and the MEBN plug-in zip"
+        "--core-release", default="4.50.0", help="the released core that provides the core jar and the MEBN plug-in zip"
     )
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent / "out"))
     ap.add_argument(
