@@ -174,7 +174,8 @@ class NoTools(Arm):
 
 
 class CodeArm(Arm):
-    """The model writes a program, the harness runs it in a sandbox; after an execution error or an unreadable
+    """The model writes a program, the harness runs it in a scratch folder with a minimal
+    environment and a time limit (not a security sandbox: run the harness on a machine where that is acceptable); after an execution error or an unreadable
     output the model gets `repair_rounds` more tries with the error (the preregistration: one)."""
     needs_files = ()
     libraries = ""
@@ -231,7 +232,7 @@ def run_code(code, python, workdir, timeout=CODE_TIMEOUT):
 
 
 class PgmpyCode(CodeArm):
-    """The network and a Python sandbox with pgmpy; pgmpy exact inference, driven by the model's code."""
+    """The network and a Python with pgmpy, run in a scratch folder; pgmpy exact inference, driven by the model's code."""
     name = "pgmpy-code"
 
     def __init__(self, repair_rounds=1, python=None):
@@ -268,7 +269,8 @@ class StdlibCode(CodeArm):
 
 
 class ProbLog(Arm):
-    """The model writes a ProbLog program; the harness runs it (one repair round after an error)."""
+    """The model writes a ProbLog program; the harness runs it, with a time limit and a minimal environment (one repair
+    round after an error)."""
     name = "problog"
 
     def __init__(self, repair_rounds=1, python=None):
@@ -300,6 +302,7 @@ class ProbLog(Arm):
             result.text = out or err
             if answer is not None:
                 result.answer = answer
+                result.failure = None        # a repair that worked leaves no failure
                 return
             result.failure = "exec"
             if attempt < self.repair_rounds:
@@ -330,7 +333,8 @@ def run_problog(program, python, workdir, timeout=CODE_TIMEOUT):
 
 def parse_problog(output, item):
     """ProbLog prints `atom:<tab>probability` per query. The answer is the probability of target(state) for each
-    state, normalised over the states; None unless every state has a line."""
+    state, as ProbLog printed it (not renormalised: a program whose numbers do not add up is scored as it is);
+    None unless every state has a line."""
     target = item.query["target"].lower()
     found = {}
     for line in output.splitlines():
@@ -339,9 +343,7 @@ def parse_problog(output, item):
             found[m.group(2).lower()] = float(m.group(3))
     if not all(s.lower() in found for s in item.states):
         return None
-    values = [found[s.lower()] for s in item.states]
-    total = sum(values)
-    return [v / total for v in values] if total > 0 else None
+    return [found[s.lower()] for s in item.states]
 
 
 class McpClient:
