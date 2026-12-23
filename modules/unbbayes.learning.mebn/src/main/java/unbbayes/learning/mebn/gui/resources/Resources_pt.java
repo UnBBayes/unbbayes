@@ -48,9 +48,9 @@ public class Resources_pt extends ListResourceBundle {
 			{ "notFoundTitle", "mebn-learning não encontrado" },
 			{ "notFoundText", "<html>O UnBBayes executa o programa <code>mebn-learning</code>, e ele não está configurado aqui nem no PATH.<br><br>"
 					+ "Instale-o com o <a href=\"https://docs.astral.sh/uv/\">uv</a>:<br>"
-					+ "<code>uv tool install \"git+https://github.com/UnBBayes/unbbayes#subdirectory=python/mebn-learning\"</code><br>"
+					+ "<code>uv tool install \"git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.2.0#subdirectory=python/mebn-learning\"</code><br>"
 					+ "ou com o pipx:<br>"
-					+ "<code>pipx install \"git+https://github.com/UnBBayes/unbbayes#subdirectory=python/mebn-learning\"</code><br><br>"
+					+ "<code>pipx install \"git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.2.0#subdirectory=python/mebn-learning\"</code><br><br>"
 					+ "Depois reinicie o UnBBayes, ou escolha o programa com Procurar neste diálogo.<br>"
 					+ "O primeiro passo do tutorial explica: {0}</html>" },
 			{ "tutorialUrl", "https://unbbayes.org/unbbayes/pt/aprendizagem-mebn-sem-janela/" },
