@@ -154,6 +154,9 @@
 			<action dev="Rommel Carvalho" type="update" issue="1771">
 				Plug-in MEBN 1.23.0: golden tests for the shipped MEBN examples. Each PR-OWL 1 example the MEBN plug-in loads (52 cases over examples/mebn and the plug-in's own examples, with their PowerLoom situation files) is queried through the headless API, and every posterior is compared with a committed expected file within 1e-6, so an engine change that moves a shipped example's numbers fails the build. The test list is the example list: an example with no case fails the build unless it is excluded with the issue that will test it (PR-OWL 2 and other plug-ins' examples, #2476). How to add a case and regenerate an expected file: docs/developer/mebn-golden-tests.md. (1771)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2236">
+				Plug-ins PR-OWL 2 1.2.15 and PR-OWL 2 RL 1.0.11: every PR-OWL 2, PR-OWL 2 RL or MEDG file opened through Protege added its definitions mappers once more to the list that every later Protege editor kit gets, so the list grew by one or two entries per file for the whole session. A mapper that resolves the same ontology to the same file now takes the place of the earlier one; what a file opens to is unchanged. (2236)
+			</action>
 		</release>
 
 		<release version="4.50.0" date="2026-12-23" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">

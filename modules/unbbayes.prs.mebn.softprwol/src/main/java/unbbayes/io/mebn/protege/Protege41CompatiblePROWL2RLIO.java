@@ -11,10 +11,12 @@ import org.protege.editor.owl.OWLEditorKit;
 import org.protege.editor.owl.model.OWLModelManager;
 import org.protege.editor.owl.model.inference.ProtegeOWLReasonerInfo;
 import org.protege.editor.owl.model.inference.ReasonerStatus;
+import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.exceptions.IOMebnException;
+import unbbayes.io.mebn.prowl2rl.IPROWL2RLModelUser;
 import unbbayes.io.mebn.prowl2rl.OWLAPICompatiblePROWL2RLIO;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ontology.protege.IBundleLauncher;
@@ -140,6 +142,21 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 	}
 
 	/**
+	 * Hands the PR-OWL 2 RL definitions mapper to {@link ProtegeManager} for the editor kits it creates, keyed by
+	 * the PR-OWL 2 RL IRI, so that the mapper of the next file opened, a new object with the same mapping, takes
+	 * the place of this one instead of piling up (#2236). A Protégé plug-in older than that method gets the
+	 * mapper as before.
+	 */
+	void registerProwl2RLIRIMapper() {
+		try {
+			ProtegeManager.addIRIMapperForNewEditorKits(this.getProwl2DefinitionIRIMapper(),
+					IRI.create(IPROWL2RLModelUser.PROWL2RL_NAMESPACEURI));
+		} catch (NoSuchMethodError olderProtegePlugin) {
+			ProtegeManager.addIRIMapperForNewEditorKits(this.getProwl2DefinitionIRIMapper());
+		}
+	}
+
+	/**
 	 * It starts protege and obtains the editor kit (a link to protege GUI and ontology)
 	 * @param uri : the default ontology to be opened by protege. If set to null, it will load nothing
 	 * @return
@@ -154,7 +171,7 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 		
 		// resolve the PR-OWL 2 RL definitions to the plug-in's copy, not to pr-owl.org, which does not serve
 		// them: Protégé would otherwise ask the user for the missing import (#601)
-		ProtegeManager.addIRIMapperForNewEditorKits(this.getProwl2DefinitionIRIMapper());
+		this.registerProwl2RLIRIMapper();
 
 		// specify the bundle laucher that the desired URI is from file (this will set up the system properties and force protege to load this file)
 		this.getProtegeBundleLauncher().setDefaultOntolgyURI(uri);
