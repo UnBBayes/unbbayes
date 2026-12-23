@@ -45,15 +45,16 @@ E1 writes the run folder; the report only reads it.
 | `cost.json` | E1's times and peak memory per step ([#1841](https://github.com/UnBBayes/unbbayes/issues/1841)) | E1 |
 | `original.ubf` (+ `.owl`, `.repository`, optional `original.plm`) | the MTheory the data were sampled from | E1 (a copy) |
 | `data/` | the sampled tables in the loader's format ([#1715](https://github.com/UnBBayes/unbbayes/issues/1715)) | E1, from the sampler ([#1911](https://github.com/UnBBayes/unbbayes/issues/1911)) |
-| `data/conditionals.jsonl` | per ground node of the sample: the original's conditional distribution that the sampler drew its value from | the sampler |
+| `data/conditionals.jsonl` | per sampled ground node and world: the original's conditional distribution that the sampler drew its value from | the sampler |
 | `learned/theory.json`, `learned/learned.ubf`, `learned/export-report.json` | the learner's theory, its export, and the export's fidelity per family | E1 (`learn`, `export`) |
-| `mapping.json` | how the learned names map to the original's (below) | E1, from the sampler |
+| `mapping.json` | how the learned names map to the original's (below) | E1 |
 | `queries.json` | the questions of part (c) (below) | E1 |
 
 ### `mapping.json`
 
 The learner names templates after table columns, so the report needs a dictionary to the original's names. The sampler
-knows both sides, so it writes the dictionary.
+writes its tables and columns in the original's names. The learned names (types, templates, relation ids `f0`, ...)
+come from the learner's loading of those tables, so E1, which holds both sides, writes the dictionary.
 
 ```json
 {
@@ -71,15 +72,25 @@ knows both sides, so it writes the dictionary.
 
 ### `data/conditionals.jsonl`
 
-One line per ground node of the sample:
+One line per sampled ground node per world:
 
 ```json
-{"resident": "ObjectType", "arguments": ["Obj1"], "p": [0.1, 0.6, 0.3]}
+{"world": 0, "resident": "ObjectType", "arguments": ["Obj1"], "state": "Tracked", "p": [0.1, 0.6, 0.3]}
 ```
 
-The fields are the resident, its arguments and the original's distribution given the sampled values of the parents.
-This is what makes part (b) possible without reading the original's local distribution scripts: the sampler evaluated
-them already.
+- **The fields:**
+  - `world` counts from 0; with one world per run it is always 0.
+  - `state` is the drawn state.
+  - `p` is the original's distribution given the drawn states of the parents.
+
+  This is what makes part (b) possible without reading the original's local distribution scripts: the sampler
+  evaluated them already.
+- **Given relations are data, not draws:** they get no line, and part (b) skips them.
+- **Where the values come from:**
+  - `p` comes from the engine's float32 table, written as the decimal of each float, so the report compares it
+    within 1e-6, never exactly.
+  - `resident` and `arguments` come from the SSBN's nodes, not from parsing node names.
+  - The arguments are in the population's spelling (PowerLoom upper-cases some instance names).
 
 ### `queries.json`
 
@@ -91,7 +102,7 @@ them already.
 ]}
 ```
 
-The questions are in the original's names, in a fixed order. The report translates each one through `mapping.json`
+E1 writes this file; the sampler chooses no query. The questions are in the original's names, in a fixed order. The report translates each one through `mapping.json`
 for the learned model. The input is `HeadlessMebnCli`'s, with one question per entry.
 
 ## What comes out
