@@ -91,6 +91,7 @@ public class EditingHandler extends TextWebSocketHandler {
 
 	private final NetworkService service;
 	private final Authorizer authorizer;
+	private final SignedInSockets signedIn;
 	private final long debounceMillis;
 	private final int sendTimeLimitMillis;
 	private final int bufferSizeLimit;
@@ -110,12 +111,13 @@ public class EditingHandler extends TextWebSocketHandler {
 	/**
 	 * @param service             where ops run
 	 * @param authorizer          who may open and edit a network, asked on connecting and again for every op
+	 * @param signedIn            closes the sockets of whoever signs out
 	 * @param debounceMillis      how long after an edit the beliefs are recomputed; edits in
 	 *                            that window share one computation
 	 * @param sendTimeLimitMillis how long a send to one client may take before it is disconnected
 	 * @param bufferSizeLimit     how many bytes may wait for one client before it is disconnected
 	 */
-	public EditingHandler(NetworkService service, Authorizer authorizer,
+	public EditingHandler(NetworkService service, Authorizer authorizer, SignedInSockets signedIn,
 			@Value("${unbbayes.web.beliefs-debounce-ms:100}") long debounceMillis,
 			@Value("${unbbayes.web.ws-send-time-limit-ms:10000}") int sendTimeLimitMillis,
 			@Value("${unbbayes.web.ws-buffer-size-limit:524288}") int bufferSizeLimit, Limits limits) {
@@ -123,6 +125,7 @@ public class EditingHandler extends TextWebSocketHandler {
 		this.edits = new RateLimiter(limits.editsPerSecond(), limits.editBurst());
 		this.service = service;
 		this.authorizer = authorizer;
+		this.signedIn = signedIn;
 		this.debounceMillis = debounceMillis;
 		this.sendTimeLimitMillis = sendTimeLimitMillis;
 		this.bufferSizeLimit = bufferSizeLimit;
@@ -206,6 +209,17 @@ public class EditingHandler extends TextWebSocketHandler {
 			session.close(new CloseStatus(BAD_REQUEST, "since must be between 0 and " + current));
 			return;
 		}
+		boolean stillSignedIn;
+		try {
+			stillSignedIn = signedIn.add(session);
+		} catch (RuntimeException e) {
+			session.close(new CloseStatus(TRY_AGAIN_LATER, "cannot check the sign-in"));
+			return;
+		}
+		if (!stillSignedIn) {
+			session.close(new CloseStatus(SIGN_IN, "signed out"));
+			return;
+		}
 		// replay and join on the network's executor, between two ops: no op is missed or sent twice
 		long from = since;
 		OpResult joined = service.atCurrentVersion(networkId, (version, state) -> {
@@ -247,6 +261,7 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		Outbox out = (Outbox) session.getAttributes().get(OUT);
 		Object networkId = session.getAttributes().get(NETWORK);
+		signedIn.remove(session);
 		if (out != null) {
 			out.dispose();
 		}
@@ -261,7 +276,7 @@ public class EditingHandler extends TextWebSocketHandler {
 	@Override
 	protected void handleTextMessage(WebSocketSession session, TextMessage message) {
 		Outbox out = (Outbox) session.getAttributes().get(OUT);
-		if (out == null) {
+		if (out == null || SignedInSockets.ended(session)) {
 			return;
 		}
 		JSONObject json;
@@ -380,7 +395,7 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		JSONObject message = opMessage(record);
 		for (Outbox out : room) {
-			if (!isSender(out, record)) {
+			if (!isSender(out, record) && !SignedInSockets.ended(out.session())) {
 				send(out, message);
 			}
 		}
