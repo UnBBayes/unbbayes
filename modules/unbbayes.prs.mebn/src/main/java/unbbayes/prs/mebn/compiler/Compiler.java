@@ -1,6 +1,8 @@
 package unbbayes.prs.mebn.compiler;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -90,8 +92,8 @@ TODO assignment ::= ident "=" expression [ "," assignment_or_func ]*
  factor ::= number | string | function | "(" expression ")"
  function ::= possibleVal 
  	| "CARDINALITY" "(" [varsetname] ")"
- 	| "MIN" "(" expression ";"|"," expression ")"
-  	| "MAX" "(" expression ";"|"," expression ")"
+ 	| "MIN" "(" expression ( ";"|"," expression )+ ")"
+  	| "MAX" "(" expression ( ";"|"," expression )+ ")"
   	| "UNIFORM" "(" ")"
  	| external_function([expression [";"|"," expression]])
  possibleVal ::= ident
@@ -343,6 +345,10 @@ public class Compiler implements ICompiler {
 	private int index = 0;
 
 	private char[] text = null;
+	/** The script as written, before each whitespace run became one space: error messages give positions in it (#2012). */
+	private String scriptAsWritten = null;
+	/** For each character of {@link #text}, its offset in {@link #scriptAsWritten} (#2012). */
+	private int[] offsetInScript = null;
 
 	/* keywords. */
 	private String[] kwlist = { "IF", "ELSE", "ALL", "ANY", "HAVE" };
@@ -485,13 +491,14 @@ public class Compiler implements ICompiler {
 		if (text == null || text.length() == 0) {
 			this.originalTextLength = 0;
 			this.text = null;
+			this.scriptAsWritten = null;
+			this.offsetInScript = null;
 			return;
 		}
 		index = 0;
 		originalTextLength = text.length();
-		text = text.replaceAll("\\s+", " ");
-
-		this.text = text.toCharArray();
+		this.scriptAsWritten = text;
+		this.text = collapseWhitespace(text);
 		nextChar();
 			
 		getUserFunctionPluginManager().initialize();
@@ -2121,6 +2128,7 @@ public class Compiler implements ICompiler {
 
 	/**
 	 * expression ::= term [ addop term ]*
+	 * Any number of + and - (#2012), left to right: {@code a - b - c} is {@code (a - b) - c}.
 	 * returns the probability declared with this grammar category.
 	 * 	NAN if undefined or unknown.
 	 */
@@ -2128,112 +2136,98 @@ public class Compiler implements ICompiler {
 			throws TableFunctionMalformedException, InvalidProbabilityRangeException, SomeStateUndeclaredException {
 
 		// temp table already created by upper caller
-
-		IExpressionValue temp1 = term();
-		IExpressionValue temp2 = null;
-
-		Float temp1Value = null;
-		Float temp2Value = null;
-
-		// LOOK FOR +/- (OPTIONAL)
-		if (look == '+') {
-			match('+');
-			temp2 = term();
-			try {
-				temp1Value = Float.parseFloat(temp1.getValue());
-			} catch (NumberFormatException e) {
-				temp1Value = Float.NaN;
-			}
-			try {
-				temp2Value = Float.parseFloat(temp2.getValue());
-			} catch (NumberFormatException e) {
-				temp2Value = Float.NaN;
-			}
-			if (!Float.isNaN(temp1Value) && !Float.isNaN(temp2Value)) {
-				// TODO cut the subtree if it is a known value...
-				temp1 = new AddOperationProbabilityValue(
-						temp1.isFixedValue() ? (new SimpleProbabilityValue(temp1Value)) : temp1,
-						temp2.isFixedValue() ? (new SimpleProbabilityValue(temp2Value)) : temp2);
-			}
-		} else if (look == '-') {
-			match('-');
-			temp2 = term();
-			try {
-				temp1Value = Float.parseFloat(temp1.getValue());
-			} catch (NumberFormatException e) {
-				temp1Value = Float.NaN;
-			}
-			try {
-				temp2Value = Float.parseFloat(temp2.getValue());
-			} catch (NumberFormatException e) {
-				temp2Value = Float.NaN;
-			}
-			if (!Float.isNaN(temp1Value) && !Float.isNaN(temp2Value)) {
-				// TODO cut the subtree if it is known value...
-				temp1 = new SubtractOperationProbabilityValue(
-						temp1.isFixedValue() ? (new SimpleProbabilityValue(temp1Value)) : temp1,
-						temp2.isFixedValue() ? (new SimpleProbabilityValue(temp2Value)) : temp2);
-			}
+		int leftAt = mark();
+		IExpressionValue left = term();
+		// LOOK FOR +/- (OPTIONAL, ANY NUMBER OF THEM)
+		while (look == '+' || look == '-') {
+			char operator = look;
+			match(operator);
+			int rightAt = mark();
+			left = operation(operator, left, leftAt, term(), rightAt);
 		}
-
-		return temp1;
+		return left;
 	}
 
 	/**
-	 * term ::= signed_factor [ mulop signed_factor ]* returns the probability
-	 * declared with this grammar category. NAN if undefined or unknown.
+	 * term ::= signed_factor [ mulop signed_factor ]*
+	 * Any number of * and / (#2012), left to right: {@code a / b / c} is {@code (a / b) / c}, and they bind tighter than +
+	 * and - because {@link #expression()} reads its operands with this method.
+	 * returns the probability declared with this grammar category. NAN if undefined or unknown.
 	 */
 	protected IExpressionValue term()
 			throws TableFunctionMalformedException, InvalidProbabilityRangeException, SomeStateUndeclaredException {
 
-		IExpressionValue temp1 = signedFactor();
-		IExpressionValue temp2 = null;
-
-		Float temp1Value = null;
-		Float temp2Value = null;
-
-		// LOOK FOR *// (OPTIONAL)
-		if (look == '*') {
-			match('*');
-			temp2 = this.signedFactor();
-			try {
-				temp1Value = Float.parseFloat(temp1.getValue());
-			} catch (NumberFormatException e) {
-				temp1Value = Float.NaN;
-			}
-			try {
-				temp2Value = Float.parseFloat(temp2.getValue());
-			} catch (NumberFormatException e) {
-				temp2Value = Float.NaN;
-			}
-			if (!Float.isNaN(temp1Value) && !Float.isNaN(temp2Value)) {
-				// TODO cut the subtree if it is known value
-				return new MultiplyOperationProbabilityValue(
-						temp1.isFixedValue() ? (new SimpleProbabilityValue(temp1Value)) : temp1,
-						temp2.isFixedValue() ? (new SimpleProbabilityValue(temp2Value)) : temp2);
-			}
-		} else if (look == '/') {
-			match('/');
-			temp2 = this.signedFactor();
-			try {
-				temp1Value = Float.parseFloat(temp1.getValue());
-			} catch (NumberFormatException e) {
-				temp1Value = Float.NaN;
-			}
-			try {
-				temp2Value = Float.parseFloat(temp2.getValue());
-			} catch (NumberFormatException e) {
-				temp2Value = Float.NaN;
-			}
-			if (!Float.isNaN(temp1Value) && !Float.isNaN(temp2Value)) {
-				// TODO cut the subtree if it is known value
-				return new DivideOperationProbabilityValue(
-						temp1.isFixedValue() ? (new SimpleProbabilityValue(temp1Value)) : temp1,
-						temp2.isFixedValue() ? (new SimpleProbabilityValue(temp2Value)) : temp2);
-			}
+		int leftAt = mark();
+		IExpressionValue left = signedFactor();
+		// LOOK FOR * OR / (OPTIONAL, ANY NUMBER OF THEM)
+		while (look == '*' || look == '/') {
+			char operator = look;
+			match(operator);
+			int rightAt = mark();
+			left = operation(operator, left, leftAt, signedFactor(), rightAt);
 		}
+		return left;
+	}
 
-		return temp1;
+	/**
+	 * Builds one binary operation of an expression (#2012).
+	 *
+	 * <p>An operand that is a fixed number is folded to that number, as before. Before #2012 an operation whose operand had no
+	 * numeric value yet was dropped without a word (the left operand was returned alone); now the operation is always kept, and
+	 * is evaluated when the table is filled. An operand that can never be a number (a quoted string, or a name that is neither
+	 * a state nor a user-defined variable declared before) is an error that gives its line and column.</p>
+	 *
+	 * @param operator one of + - * /
+	 * @param left     the left operand
+	 * @param leftAt   where the left operand starts ({@link #mark()}), for the error message
+	 * @param right    the right operand
+	 * @param rightAt  where the right operand starts ({@link #mark()}), for the error message
+	 * @return the operation
+	 * @throws TableFunctionMalformedException if an operand can never be a number
+	 */
+	protected IExpressionValue operation(char operator, IExpressionValue left, int leftAt, IExpressionValue right, int rightAt)
+			throws TableFunctionMalformedException, InvalidProbabilityRangeException {
+		requireNumber(operator, left, leftAt);
+		requireNumber(operator, right, rightAt);
+		left = folded(left);
+		right = folded(right);
+		switch (operator) {
+		case '+':
+			return new AddOperationProbabilityValue(left, right);
+		case '-':
+			return new SubtractOperationProbabilityValue(left, right);
+		case '*':
+			return new MultiplyOperationProbabilityValue(left, right);
+		default:
+			return new DivideOperationProbabilityValue(left, right);
+		}
+	}
+
+	/** @return a fixed operand as its number (the old "cut the subtree if it is a known value"), else the operand itself */
+	private IExpressionValue folded(IExpressionValue operand) throws InvalidProbabilityRangeException {
+		if (!operand.isFixedValue()) {
+			return operand;
+		}
+		try {
+			return new SimpleProbabilityValue(Float.parseFloat(operand.getValue()));
+		} catch (NumberFormatException e) {
+			return operand;
+		}
+	}
+
+	/**
+	 * Fails when an operand of an arithmetic operator can never be a number (#2012): a name that is not declared before (the
+	 * parser gives null for it) or a quoted string.
+	 *
+	 * @param operator the operator, for the message
+	 * @param operand  the operand
+	 * @param at       where the operand starts ({@link #mark()}), for the message
+	 */
+	private void requireNumber(char operator, IExpressionValue operand, int at) throws TableFunctionMalformedException {
+		if (operand == null || operand instanceof SimpleStringValue) {
+			throw new TableFunctionMalformedException(getNode() + " : " + MessageFormat.format(getResource().getString("NonNumericOperand"),
+					"'" + operator + "'", positionOf(at)));
+		}
 	}
 
 	/**
@@ -2246,6 +2240,7 @@ public class Compiler implements ICompiler {
 													SomeStateUndeclaredException{
 
 		boolean isMinus = false;
+		int at = -1;
 		
 		// CHECK TO SEE IF THERE IS A -/+ UNARY SIGN
 		if (isAddOp(look)) {
@@ -2256,9 +2251,12 @@ public class Compiler implements ICompiler {
 			
 			nextChar();
 			skipWhite();
+			at = mark();
 		}
 		if (isMinus) {
-			return new NegativeOperationProbabilityValue(factor());
+			IExpressionValue operand = factor();
+			requireNumber('-', operand, at);	// -"x" or -undeclaredName: an error, not a null inside the operation (#2012)
+			return new NegativeOperationProbabilityValue(operand);
 		} else {
 			return factor();
 		}
@@ -2506,10 +2504,92 @@ public class Compiler implements ICompiler {
 			nextChar();
 	}
 
-	/* Sends an alert telling that we expected some particular input */
+	/**
+	 * Turns each run of whitespace into one space, as {@code script.replaceAll("\\s+", " ")} does, and records where each
+	 * character of the result was in the script as written ({@link #offsetInScript}), so that an error can name its line and
+	 * column (#2012).
+	 *
+	 * @param script the script as written
+	 * @return the script with each whitespace run turned into one space
+	 */
+	private char[] collapseWhitespace(String script) {
+		StringBuilder out = new StringBuilder(script.length());
+		int[] offsets = new int[script.length()];
+		boolean inRun = false;
+		for (int i = 0; i < script.length(); i++) {
+			char c = script.charAt(i);
+			// the characters of the regular expression \s
+			boolean white = c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\f' || c == '\r';
+			if (white && inRun) {
+				continue;
+			}
+			offsets[out.length()] = i;
+			out.append(white ? ' ' : c);
+			inRun = white;
+		}
+		this.offsetInScript = Arrays.copyOf(offsets, out.length());
+		char[] collapsed = new char[out.length()];
+		out.getChars(0, out.length(), collapsed, 0);
+		return collapsed;
+	}
+
+	/** @return whether the whole script has been read: the lookahead is past its last character */
+	private boolean atEndOfScript() {
+		return text == null || text.length == 0 || (index >= text.length && look != text[text.length - 1]);
+	}
+
+	/**
+	 * @return where the parser is, for an error message (#2012): "line L, column C" (both from 1) of the lookahead
+	 *         character in the script as written, or "the end of the script"
+	 */
+	protected String currentPosition() {
+		return positionOf(mark());
+	}
+
+	/**
+	 * @return a cheap mark of where the parser is (the lookahead's index, or -1 at the end of the script), turned into a line
+	 *         and column by {@link #positionOf(int)} only if an error needs it: counting lines on every operand would make
+	 *         parsing quadratic in the script's length, and the SSBN parses each script once per node (#2012)
+	 */
+	private int mark() {
+		return atEndOfScript() ? -1 : index;
+	}
+
+	/**
+	 * @param mark a mark from {@link #mark()}
+	 * @return "line L, column C" (both from 1) of the marked character in the script as written, or "the end of the script"
+	 */
+	private String positionOf(int mark) {
+		if (mark < 0 || offsetInScript == null || scriptAsWritten == null || offsetInScript.length == 0) {
+			return getResource().getString("EndOfScript");
+		}
+		int offset = offsetInScript[Math.max(0, Math.min(mark - 1, offsetInScript.length - 1))];
+		int line = 1;
+		int lineStart = 0;
+		for (int i = 0; i < offset; i++) {
+			if (scriptAsWritten.charAt(i) == '\n') {
+				line++;
+				lineStart = i + 1;
+			}
+		}
+		return MessageFormat.format(getResource().getString("LineAndColumn"), String.valueOf(line),
+				String.valueOf(offset - lineStart + 1));
+	}
+
+	/** @return the lookahead character in quotes, or "the end of the script", for an error message (#2012) */
+	private String describeLookahead() {
+		return atEndOfScript() ? getResource().getString("EndOfScript") : "'" + look + "'";
+	}
+
+	/**
+	 * Fails because the script does not have the input the grammar needs here. The message names what was expected, the token
+	 * found instead and its line and column (#2012), such as {@code ']' expected, but found '+' at line 1, column 22}.
+	 *
+	 * @param error the input that was expected
+	 */
 	protected void expected(String error) throws TableFunctionMalformedException {
-		System.err.println("Error: " + error + " expected!");
-		throw new TableFunctionMalformedException(getNode().toString() + " : " + error);
+		throw new TableFunctionMalformedException(getNode() + " : " + MessageFormat.format(getResource().getString("ExpectedButFound"),
+				"'" + error + "'", describeLookahead(), currentPosition()));
 	}
 
 	/* Verifies if an input is an expected one */
@@ -2699,8 +2779,8 @@ public class Compiler implements ICompiler {
 	 *  function ::= ident 
 	 *   	| "CARDINALITY" "(" ident ")"
 	 *   	| "CARDINALITY" "(" ")"
-	 *    	| "MIN" "(" expression ";" expression ")"
-	 *     	| "MAX" "(" expression ";" expression ")"
+	 *    	| "MIN" "(" expression ( ";"|"," expression )+ ")"
+	 *     	| "MAX" "(" expression ( ";"|"," expression )+ ")"
 	 *     	| "UNIFORM" "(" ")"
 	 *     	| external_function([expression [";"|"," expression]])
 	 * @return numeric value expected for the function
@@ -2805,32 +2885,7 @@ public class Compiler implements ICompiler {
 	protected IExpressionValue min()throws TableFunctionMalformedException,
 										  InvalidProbabilityRangeException,
 										  SomeStateUndeclaredException{
-		// Debug.println("ANALISING MIN FUNCTION");
-		
-		IExpressionValue ret1 = null;
-		IExpressionValue ret2 = null;
-		match('(');
-		ret1 = this.expression();
-//		match(';');
-		if (look != ';' && look != ',') {
-			expected(";");
-		}
-		nextChar();
-		skipWhite();
-		ret2 = this.expression();
-		match(')');
-		/*
-		// old code: tests which ret1/ret2 to return and test consistency. ComparisionProbabilityValue replaces it.
-		if (!Float.isNaN(ret1)) {
-			if (!Float.isNaN(ret2)) {
-				ret1 = ((ret2<ret1)?ret2:ret1);
-			}
-		} else if (!Float.isNaN(ret2)) {
-			return ret2;
-		}
-		*/
-		return new ComparisionProbabilityValue(ret1,ret2,false);
-		
+		return comparison(false);
 	}
 	
 	/**
@@ -2841,34 +2896,32 @@ public class Compiler implements ICompiler {
 	protected IExpressionValue max()throws TableFunctionMalformedException,
 										  InvalidProbabilityRangeException,
 										  SomeStateUndeclaredException{
-		// Debug.println("ANALISING MAX FUNCTION");
-		
-		IExpressionValue ret1 = null;
-		IExpressionValue ret2 = null;
+		return comparison(true);
+	}
+	
+	/**
+	 * MIN or MAX of two or more arguments separated by ";" or "," (#2012; before, exactly two): the arguments are compared
+	 * left to right, so {@code MIN(a; b; c)} is {@code MIN(MIN(a; b); c)}.
+	 *
+	 * @param isMax true for MAX, false for MIN
+	 * @return the comparison
+	 */
+	private IExpressionValue comparison(boolean isMax) throws TableFunctionMalformedException, InvalidProbabilityRangeException,
+			SomeStateUndeclaredException {
 		match('(');
-		ret1 = this.expression();
-//		match(';');
+		IExpressionValue ret = this.expression();
 		if (look != ';' && look != ',') {
 			expected(";");
 		}
-		nextChar();
-		skipWhite();
-		ret2 = this.expression();
-		match(')');
-		/*
-		// old code: tests which ret1/ret2 to return and test consistency. ComparisionProbabilityValue replaces it.
-		if (!Float.isNaN(ret1)) {
-			if (!Float.isNaN(ret2)) {
-				ret1 = ((ret2>ret1)?ret2:ret1);
-			}
-		} else if (!Float.isNaN(ret2)) {
-			return ret2;
+		while (look == ';' || look == ',') {
+			nextChar();
+			skipWhite();
+			ret = new ComparisionProbabilityValue(ret, this.expression(), isMax);
 		}
-		*/
-		return new ComparisionProbabilityValue(ret1,ret2,true);
-		
+		match(')');
+		return ret;
 	}
-	
+
 	/**
 	 * Computes UNIFORM function
 	 * @return
