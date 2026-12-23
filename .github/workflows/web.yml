@@ -246,8 +246,9 @@ jobs:
         run: npm ci
         working-directory: web/client
 
-      # The merge queue waits for this job (image-gate reads it, #2839), so a download that hangs must not hold the queue: on
-      # 2026-12-23 it hung for 15 minutes with eight pull requests waiting behind it. A short limit, then one more try.
+      # The merge queue waits for this job (image-gate reads it, #2839), so a hang here must not hold the queue: on 2026-12-23
+      # the apt download of --with-deps crawled for 15 minutes on a slow Ubuntu mirror, with eight pull requests waiting behind
+      # it (#2901). A short limit, then one more try.
       - name: Install the browsers for Playwright (Chromium, Firefox and WebKit, for the paint check of #1880)
         id: browsers
         continue-on-error: true
@@ -255,10 +256,19 @@ jobs:
         run: npx playwright install --with-deps chromium firefox webkit
         working-directory: web/client
 
+      # A step that reaches its limit leaves `sudo apt-get install` running, and that holds the dpkg lock: stop what is left
+      # first. Then use Ubuntu's own mirror instead of Azure's, which was the slow one. Packages already fetched are kept.
       - name: Install the browsers, second try
         if: steps.browsers.outcome != 'success'
         timeout-minutes: 6
-        run: npx playwright install --with-deps chromium firefox webkit
+        run: |
+          pkill -KILL -f 'playwright install' || true
+          sudo pkill -KILL -x apt-get || true
+          sudo pkill -KILL -x dpkg || true
+          sleep 1
+          sudo dpkg --configure -a
+          sudo sed -i 's#azure\.archive\.ubuntu\.com#archive.ubuntu.com#g' $(ls /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null)
+          npx playwright install --with-deps chromium firefox webkit
         working-directory: web/client
 
       - name: Browser tests
