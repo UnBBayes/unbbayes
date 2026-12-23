@@ -176,6 +176,27 @@ describe('NetworkStore', () => {
     expect(socket().ops()).toEqual([]);
   });
 
+  // with sign-in on, the server names the author and ignores the name this client sent (#2973)
+  it.each(['user:0b8f3c1e-8a3e-4a55-9d0e-3f6f0c1a2b3c', 'anonymous'])('knows its own replayed op when the server logged it under %s', (author) => {
+    join();
+    store.edit('add_node', { name: 'Wet', states: ['y', 'n'], x: 1, y: 2 });
+    socket().drop();
+    vi.advanceTimersByTime(100);
+    socket().push({ type: 'op', networkId: 'n1', version: 3, author, clientOpId: 'id1', action: 'add_node', args: { name: 'Wet', states: ['y', 'n'], x: 1, y: 2 } });
+    expect(store.pending).toEqual([]);
+    expect(store.view()?.nodes.map((n) => n.name)).toEqual(['Rain', 'Wet']);
+    socket().push({ type: 'ready', networkId: 'n1', version: 3 });
+    expect(socket().ops()).toEqual([]);
+  });
+
+  it("keeps a pending op when someone else's op arrives", () => {
+    join();
+    store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    socket().push({ type: 'op', networkId: 'n1', version: 3, author: 'anonymous', clientOpId: 'other', action: 'move_node', args: { name: 'Rain', x: 9, y: 9 } });
+    expect(store.pending.map((p) => p.clientOpId)).toEqual(['id1']);
+    expect(store.view()?.nodes[0]).toMatchObject({ x: 1, y: 2 });
+  });
+
   it('a resend answered as a duplicate does not apply the op twice', () => {
     join();
     store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
