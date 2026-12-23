@@ -76,6 +76,8 @@ public class BoundsPanel extends JPanel {
 	private int generation;
 	/** True while the node box is filled in code, so its listener does not refresh for each item. */
 	private boolean filling;
+	/** How many copies of the network {@link #refresh} made; for tests (none for a window without a side file). */
+	private int copies;
 	/** The last answer shown, for tests and for screen readers' text; null before the first. */
 	private ActionResult shown;
 
@@ -133,10 +135,16 @@ public class BoundsPanel extends JPanel {
 			setVisible(false);
 			return;
 		}
+		final File file = window.getFile();
+		if (!WindowBounds.hasSideFile(file)) {
+			// no ranges can be saved for this network: hide without copying it, so a large network without ranges
+			// pays nothing per finding (review of #2821)
+			show(null);
+			return;
+		}
 		final ProbabilisticNetwork net = (ProbabilisticNetwork) window.getNet();
 		fillNodes(net);
 		final String node = (String) nodeBox.getSelectedItem();
-		final File file = window.getFile();
 		final JSONObject findings = findingsShown(net);
 		final ProbabilisticNetwork copy;
 		try {
@@ -294,7 +302,8 @@ public class BoundsPanel extends JPanel {
 	}
 
 	/** A copy without findings, through the .net format, as the assistant's reads make one. */
-	private static ProbabilisticNetwork copy(ProbabilisticNetwork network) throws Exception {
+	private ProbabilisticNetwork copy(ProbabilisticNetwork network) throws Exception {
+		copies++;
 		File temp = File.createTempFile("unbbayes-bounds-", ".net");
 		try {
 			NetIO io = new NetIO();
@@ -310,6 +319,11 @@ public class BoundsPanel extends JPanel {
 	/** @return the last answer shown (null before the first, or when there are no ranges); for tests */
 	ActionResult getShown() {
 		return shown;
+	}
+
+	/** @return how many copies of the network were made; for tests */
+	int getCopies() {
+		return copies;
 	}
 
 	/** @return the table of states and bounds; for tests */

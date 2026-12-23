@@ -205,6 +205,7 @@ public class BoundsPanelTest {
 		assertEquals(percent.format(0.3925619834711), call(() -> panel().getTable().getValueAt(0, 2)));
 		assertEquals(BoundsPanel.methodText(after.getData()), call(() -> panel().getMessage().getText()));
 		assertTrue(call(() -> panel().getMessage().getText()), call(() -> panel().getMessage().getText()).contains("8"));
+		assertTrue("a window with a side file copies to compute", call(() -> panel().getCopies()) > 0);
 		paint(new File("target/bounds-panel.png"));
 	}
 
@@ -220,7 +221,10 @@ public class BoundsPanelTest {
 		assertEquals("no numbers for a refused question", 0, (int) call(() -> panel().getTable().getRowCount()));
 	}
 
-	/** A network saved without ranges never shows the display. */
+	/**
+	 * A network saved without ranges (so with no side file) never shows the display, and never copies the network
+	 * to look: a finding click costs nothing on a large network without ranges (review of #2821).
+	 */
 	@Test
 	public void aNetworkWithoutRangesHidesTheDisplay() throws Exception {
 		openAndCompile(saveNetwork(false));
@@ -229,6 +233,7 @@ public class BoundsPanelTest {
 		EdtTestSupport.settle();
 		assertFalse("hidden without ranges", call(() -> panel().isVisible()));
 		assertNull(call(() -> panel().getShown()));
+		assertEquals("no copy of a network without a side file", 0, (int) call(() -> panel().getCopies()));
 	}
 
 	/** Paints the evidence side of the compiled pane (tree and bounds) with printAll, never a screen capture. */

@@ -45,6 +45,16 @@ public final class WindowBounds {
 	}
 
 	/**
+	 * True if a provenance side file ({@code <file>.provenance.json}) is next to {@code networkFile}: a cheap check
+	 * on the Swing thread, so a window without one never copies its network to look for ranges (review of #2821).
+	 *
+	 * @param networkFile the window's file, or null for a network never saved
+	 */
+	public static boolean hasSideFile(File networkFile) {
+		return networkFile != null && Provenance.hasSideFile(networkFile);
+	}
+
+	/**
 	 * True if some table of the network has a range in the side file (whether or not it still fits the table).
 	 * The display stays out of the way of every network that has none.
 	 *
