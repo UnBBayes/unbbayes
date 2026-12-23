@@ -179,7 +179,7 @@ is recursion on one random variable over `Person`. What the SSBN builder does wi
 - **An ordered argument (a time step):** it goes through `createRecursiveParents`, which follows the
   order.
 
-So a chain of advisors is not refused. Whether it builds and terminates on a tree-shaped slice is
+So a chain of advisors is not refused (read from the code, not run). Whether it builds and terminates on a tree-shaped slice is
 **untested**, and a cycle in the data has nothing to stop it (#1521). Until a test shows the chain
 builds, this example gives the advisor's field its own random variable. That costs two things: only
 one generation is modelled, and a person who is both a student and an advisor has **two unlinked
@@ -468,12 +468,10 @@ kept, what it dropped, and why:
   (two same-type variables bound by separate context nodes; fixed for MEBN 1.22.0, not in a plug-in
   release) and #2086 (two inputs reading the same node; fixed in MEBN 1.21.0).
 
-**Binding to the public vocabulary** *(recommendation, for the research lead and the maintainer to
-decide)*: keep it as a requirement for the four remaining builds. Each one's "Done when" should say
-that its bound random variables carry `definesUncertaintyOf` to the public property (for example P101
-for `FieldOf`) and that its individuals follow the public vocabulary's shape. If names alone are
-judged enough, the example should say so, and the note's claim narrows to "uses the vocabulary's
-names".
+**Binding to the public vocabulary** *(decided by the research lead, 2026-12-23, on #2557)*: the four
+remaining builds bind every random variable that has a public property (for example P101 for
+`FieldOf`) with `definesUncertaintyOf`. Where a binding cannot be made, the build lists the variable
+and the reason. Restoring `ProcurementRedFlags`' ePO binding is a follow-up under the same rule.
 
 ## How the examples are used
 
@@ -585,7 +583,8 @@ live-SPARQL variant with #1215.
 
 - 2026-12-12: first draft (#1517).
 - 2026-12-23: first research-scientist review (#2557), findings addressed; still open: a test that
-  an advisor chain builds (H1, #1521) and an author-level check of the related-work citations (M7). Recursion over non-ordered
+  an advisor chain builds (H1, now in #1521's "Done when"; the examples keep to recursion over ordered
+  types until it has run) and an author-level check of the related-work citations (M7). Recursion over non-ordered
   types described from the code (ordinary parent path, no bound; #1521); the first build, the approved
   order and the demonstrations ruling; the n-ary binding from the code; the Scholars LPD's "Other"
   row; deterministic OR vs noisy-OR and `Band(d, f)`; every number each query needs, with expected
