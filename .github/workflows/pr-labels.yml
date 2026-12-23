@@ -24,10 +24,11 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  # a queue entry has no pull request number: its ref keeps two entries from cancelling each other
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+# No `concurrency:` here, on purpose (#1508). `labels` is a required check, and GitHub counts a cancelled run of a required
+# check as a failed one: a relabel (gate:tl to gate:auto is two events) started several runs, the group cancelled all but the
+# last, and the pull request showed BLOCKED although the newest run had passed (#2697), until someone re-ran the cancelled
+# ones. `cancel-in-progress: false` would not help either: a group keeps one run waiting and cancels the older waiting ones.
+# Each run is about 5 s and reads only its own event, so every run is left to finish.
 
 jobs:
   labels:

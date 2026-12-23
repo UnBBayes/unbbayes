@@ -34,8 +34,11 @@ class MergeQueueTest(unittest.TestCase):
         # an entry has no pull request number: a group that ends in the number alone would be one group for the whole
         # queue, and with cancel-in-progress one entry would cancel the required check of another
         for name in REQUIRED:
-            group = re.search(r"(?m)^  group: (.*)$", text(name)).group(1)
-            self.assertRegex(group, r"\|\| github\.ref \}\}$", name)
+            found = re.search(r"(?m)^  group: (.*)$", text(name))
+            if name == "pr-labels.yml":                      # it has no group at all: see the test on its cancelled runs
+                self.assertIsNone(found)
+                continue
+            self.assertRegex(found.group(1), r"\|\| github\.ref \}\}$", name)
 
     def test_a_queue_entry_is_selected_from_its_diff_with_the_tip_of_main(self):
         build = text("build.yml")
@@ -54,6 +57,13 @@ class MergeQueueTest(unittest.TestCase):
         labels = text("pr-labels.yml")
         self.assertEqual(2, labels.count("if: github.event_name != 'merge_group'"))
         self.assertIn("if: github.event_name == 'merge_group'", labels)
+
+    def test_no_run_of_the_required_labels_check_is_ever_cancelled(self):
+        """A cancelled run of a required check counts as failed: a relabel blocked #2697 until the runs were re-run."""
+        labels = text("pr-labels.yml")
+        settings = "\n".join(line for line in labels.splitlines() if not line.lstrip().startswith("#"))
+        self.assertNotIn("concurrency", settings)            # a group cancels waiting runs even with cancel-in-progress: false
+        self.assertNotIn("cancel-in-progress", settings)
 
     def test_the_web_gate_reads_the_queue_entrys_files(self):
         web = text("web.yml")
