@@ -80,8 +80,8 @@
       "tag": "mebn-learning-v0.2.0",
       "tag_prefix": "mebn-learning-v",
       "pages": [
-        "docs/tutorials/mebn-learning*.md",
-        "docs/pt/mebn-learning*.md",
+        "docs/tutorials/mebn-learning-*.md",
+        "docs/pt/mebn-learning-*.md",
         "docs/assets/tutorials/mebn-learning-gui/*",
         "docs/assets/tutorials/mebn-learning-gui-pt/*"
       ]
