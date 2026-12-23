@@ -48,7 +48,7 @@ The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issue
 |---|---|---|
 | [What would make MEBN and PR-OWL 2 widely used](strategy/mebn-adoption.md) | Draft | [#1184](https://github.com/UnBBayes/unbbayes/issues/1184) |
 | [MEBN structure learning: a go or no-go for 2027](strategy/mebn-structure-learning.md) | Decided | [#1217](https://github.com/UnBBayes/unbbayes/issues/1217) |
-| [Public ontologies for example MEBN and PR-OWL 2 models](strategy/mebn-example-ontologies.md) | Draft | [#1517](https://github.com/UnBBayes/unbbayes/issues/1517) |
+| [Public ontologies for example MEBN and PR-OWL 2 models](strategy/mebn-example-ontologies.md) | Reviewed | [#1517](https://github.com/UnBBayes/unbbayes/issues/1517) |
 
 ## How a note is written
 
