@@ -332,7 +332,8 @@ def _rows():
         {"id": "1:o1|1:T0", "Object": "1:o1", "TimeStep": "1:T0", "Speed": "Slow"},
         {"id": "1:o2|1:T0", "Object": "1:o2", "TimeStep": "1:T0", "Speed": "Fast"},
     ]
-    return src, [r["Speed"] for r in src], [("o1", "T0"), ("o2", "T0")]
+    cols = {c: [r[c] for r in src] for c in ("Object", "TimeStep", "Speed")}
+    return src, cols, [("o1", "T0"), ("o2", "T0")]
 
 
 def test_check_rows_ties_each_imported_row_to_its_source_row():
@@ -340,24 +341,35 @@ def test_check_rows_ties_each_imported_row_to_its_source_row():
     tr, te = lback_dq.check_rows(src, "Speed", imported, targets, entity_table=False)
     assert tr.tolist() == [0] and te.tolist() == [1, 2]
     ents = [{"id": "0:o1", "ObjectType": "a"}, {"id": "1:o9", "ObjectType": "b"}]
-    assert lback_dq.check_rows(ents, "ObjectType", ["a", "b"], [("o9",)], entity_table=True)[1].tolist() == [1]
+    cols = {"ObjectType": ["a", "b"]}
+    assert lback_dq.check_rows(ents, "ObjectType", cols, [("o9",)], entity_table=True)[1].tolist() == [1]
 
 
 def test_check_rows_fails_on_a_reordered_import():
     src, imported, targets = _rows()
     with pytest.raises(ValueError, match="imported row 0"):
-        lback_dq.check_rows(src, "Speed", imported[1:] + imported[:1], targets, entity_table=False)
+        lback_dq.check_rows(src, "Speed", {**imported, "Speed": ["Slow", "Fast", "Fast"]}, targets, entity_table=False)
 
 
 def test_check_rows_fails_on_a_row_count_other_targets_or_a_third_world():
     src, imported, targets = _rows()
     with pytest.raises(ValueError, match="2 imported rows for 3"):
-        lback_dq.check_rows(src, "Speed", imported[:2], targets, entity_table=False)
+        lback_dq.check_rows(src, "Speed", {k: v[:2] for k, v in imported.items()}, targets, entity_table=False)
     with pytest.raises(ValueError, match="not the target's instances"):
         lback_dq.check_rows(src, "Speed", imported, targets[::-1], entity_table=False)
     src[0]["id"] = "2:o1|2:T0"
     with pytest.raises(ValueError, match="worlds other than"):
         lback_dq.check_rows(src, "Speed", imported, targets, entity_table=False)
+
+
+def test_check_rows_catches_two_rows_with_the_same_target_swapped_across_the_split():
+    """Rows 0 (training) and 2 (test) both have Speed = Fast: a check of the target alone passes the swap; the other
+    columns (the foreign keys to the object and the time step) catch it."""
+    src, imported, targets = _rows()
+    swapped = {c: [v[2], v[1], v[0]] for c, v in imported.items()}
+    assert swapped["Speed"] == imported["Speed"]  # the target alone cannot see it
+    with pytest.raises(ValueError, match="imported row 0"):
+        lback_dq.check_rows(src, "Speed", swapped, targets, entity_table=False)
 
 
 def test_a_failed_reference_call_is_noted_on_its_row(tmp_path):
