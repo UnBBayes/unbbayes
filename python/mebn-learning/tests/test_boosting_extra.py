@@ -13,13 +13,9 @@ The extra's installed size is on #2567; the version is fixed by amendment 3 of t
 """
 
 import ast
-import importlib
-import pkgutil
 import sys
 import tomllib
 from pathlib import Path
-
-import pytest
 
 HERE = Path(__file__).resolve().parents[1]
 #: scikit-learn and what only it pulls in (uv.lock, 2026-12-23)
@@ -53,20 +49,26 @@ def test_the_default_install_resolves_to_none_of_the_extras_packages():
     assert [d["name"] for d in lock["mebn-learning"]["optional-dependencies"]["boosting"]] == ["scikit-learn"]
 
 
-def test_every_module_imports_without_scikit_learn(monkeypatch):
-    """A module that needs scikit-learn must import it where the baseline runs, not at the top."""
-    import mebn_learning
+#: imports every module of the package with the extra's packages blocked; run in its own interpreter (-I), so the test
+#: process keeps its own modules (re-importing them in place left duplicates for later tests, the reviewer of #2795)
+_IMPORT_ALL = """
+import importlib, pkgutil, sys
+for name in ("sklearn", "joblib", "threadpoolctl", "narwhals", "cloudpickle"):
+    sys.modules[name] = None  # an import of it now raises ImportError
+import mebn_learning
+for mod in pkgutil.walk_packages(mebn_learning.__path__, "mebn_learning."):
+    importlib.import_module(mod.name)
+print("imported", len(list(pkgutil.walk_packages(mebn_learning.__path__))))
+"""
 
-    for name in ("sklearn", "joblib", "threadpoolctl", "narwhals", "cloudpickle"):
-        monkeypatch.setitem(sys.modules, name, None)  # an import of it now raises ImportError
-    for mod in pkgutil.walk_packages(mebn_learning.__path__, "mebn_learning."):
-        monkeypatch.delitem(sys.modules, mod.name, raising=False)
-        try:
-            importlib.import_module(mod.name)
-        except ImportError as e:
-            if any(x in str(e) for x in ("sklearn", "joblib", "threadpoolctl", "narwhals", "cloudpickle")):
-                pytest.fail(f"{mod.name} needs an optional package at import: {e}")
-            raise
+
+def test_every_module_imports_without_scikit_learn():
+    """A module that needs scikit-learn must import it where the baseline runs, not at the top."""
+    import subprocess
+
+    p = subprocess.run([sys.executable, "-I", "-c", _IMPORT_ALL], capture_output=True, text=True, check=False)
+    assert p.returncode == 0, p.stderr[-2000:]
+    assert p.stdout.startswith("imported ")
 
 
 def test_the_plugin_zip_carries_the_plugins_java_files_only():
