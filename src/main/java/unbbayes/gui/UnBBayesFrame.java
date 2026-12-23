@@ -972,7 +972,10 @@ public class UnBBayesFrame extends JFrame {
 	/**
 	 * @param window the window to save
 	 * @return for an example that was not saved yet, the place Save offers: its file name in the folder of the last file, or
-	 *         in the user's Documents when that folder is part of UnBBayes itself (#2905); null for any other window
+	 *         in the user's Documents when that folder is part of UnBBayes itself (#2905). The name is a free one, because
+	 *         Save replaces a file without asking (#2908) and an earlier copy of the example may be there. An example in a
+	 *         format that UnBBayes only reads, such as {@code .dne}, gets the first format its window can save. Null for
+	 *         any other window
 	 */
 	File suggestedFileForExample(JInternalFrame window) {
 		if (!(window instanceof UnBBayesModule) || ((UnBBayesModule) window).getFile() != null
@@ -984,7 +987,26 @@ public class UnBBayesFrame extends JFrame {
 		if (folder.getAbsoluteFile().toPath().startsWith(app.toPath())) {
 			folder = FileHistoryController.getDocumentsDirectory();
 		}
-		return new File(folder, (String) window.getClientProperty(EXAMPLE_FILE_NAME));
+		String name = (String) window.getClientProperty(EXAMPLE_FILE_NAME);
+		String[] extensions = ((UnBBayesModule) window).getSupportedFileExtensions(false);
+		int dot = name.lastIndexOf('.');
+		if (extensions != null && extensions.length > 0
+				&& Arrays.stream(extensions).noneMatch(name.substring(dot + 1)::equalsIgnoreCase)) {
+			name = (dot > 0 ? name.substring(0, dot) : name) + "." + extensions[0];
+		}
+		return freeFile(folder, name);
+	}
+
+	/** @return the file with this name in the folder or, if there is one already, with the first free number: asia-2.net */
+	private static File freeFile(File folder, String name) {
+		int dot = name.lastIndexOf('.');
+		String base = dot > 0 ? name.substring(0, dot) : name;
+		String extension = dot > 0 ? name.substring(dot) : "";
+		File file = new File(folder, name);
+		for (int i = 2; file.exists(); i++) {
+			file = new File(folder, base + "-" + i + extension);
+		}
+		return file;
 	}
 
 	/**
@@ -1145,6 +1167,8 @@ public class UnBBayesFrame extends JFrame {
 	protected void showSavedFileName(UnBBayesModule savedWindow, File file) {
 		if (savedWindow instanceof NetworkWindow && file != null) {
 			((NetworkWindow) savedWindow).setFile(file); // the name as on disk (#622)
+		} else if (savedWindow != null && file != null && savedWindow.getClientProperty(EXAMPLE_TITLE) != null) {
+			savedWindow.setTitle(file.getName()); // a plug-in's window: no longer "(example)" (#2905)
 		}
 	}
 

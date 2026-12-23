@@ -13,6 +13,7 @@ import java.awt.GraphicsEnvironment;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -29,12 +30,18 @@ import javax.swing.SwingUtilities;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import unbbayes.controller.ConfigurationsController;
+import unbbayes.controller.FileHistoryController;
 import unbbayes.controller.MainController;
 import unbbayes.gui.ExampleLibrary.Example;
 import unbbayes.gui.ExampleLibrary.Group;
+import unbbayes.io.BaseIO;
+import unbbayes.prs.Graph;
+import unbbayes.util.extension.UnBBayesModule;
 
 /**
  * File &gt; Open Example and the start area (#2905), driven in-process. Needs a display. Run it with the window-placement
@@ -44,6 +51,9 @@ import unbbayes.gui.ExampleLibrary.Group;
 public class OpenExampleTest {
 
 	private static final List<String> OPENABLE = Arrays.asList("net", "dne", "xml");
+
+	@Rule
+	public TemporaryFolder folder = new TemporaryFolder();
 
 	private UnBBayesFrame frame;
 	private OpenExampleDialog dialog;
@@ -138,6 +148,90 @@ public class OpenExampleTest {
 
 			window.dispose();
 			assertTrue("the start area is back", startArea().isVisible());
+		});
+	}
+
+	/** Save replaces a file without asking (#2908), so it never offers the name of an earlier copy. */
+	@Test
+	public void saveOffersAFreeName() throws Exception {
+		openFrame();
+		FileHistoryController history = FileHistoryController.getInstance();
+		File before = history.getCurrentDirectory();
+		try {
+			history.setCurrentDirectory(folder.getRoot());
+			SwingUtilities.invokeAndWait(() -> {
+				frame.openExample(core().get(0));
+				JInternalFrame window = frame.getDesktop().getAllFrames()[0];
+				try {
+					assertEquals(new File(folder.getRoot(), "asia.net"), frame.suggestedFileForExample(window));
+					folder.newFile("asia.net");
+					assertEquals(new File(folder.getRoot(), "asia-2.net"), frame.suggestedFileForExample(window));
+					folder.newFile("asia-2.net");
+					assertEquals(new File(folder.getRoot(), "asia-3.net"), frame.suggestedFileForExample(window));
+				} catch (IOException e) {
+					throw new AssertionError(e);
+				}
+			});
+		} finally {
+			history.setCurrentDirectory(before);
+		}
+	}
+
+	/** Threat assessment is a .dne file, which UnBBayes reads but cannot write, so Save offers a .net file. */
+	@Test
+	public void saveOffersAFormatItCanWrite() throws Exception {
+		openFrame();
+		SwingUtilities.invokeAndWait(() -> {
+			for (Example example : core()) {
+				frame.openExample(example);
+				JInternalFrame window = frame.getDesktop().getAllFrames()[0];
+				String offered = frame.suggestedFileForExample(window).getName();
+				String extension = offered.substring(offered.lastIndexOf('.') + 1);
+				assertTrue(example.getName() + ": " + offered,
+						Arrays.asList(((UnBBayesModule) window).getSupportedFileExtensions(false)).contains(extension));
+				if (example.getFile().getName().equals("Threat_Assessment.dne")) {
+					assertTrue(offered, offered.endsWith(".net"));
+				}
+				window.dispose();
+			}
+		});
+	}
+
+	/** A plug-in's window for an example shows the file's name once it is saved; other plug-in windows keep their title. */
+	@Test
+	public void aSavedPluginExampleIsNoLongerAnExample() throws Exception {
+		openFrame();
+		SwingUtilities.invokeAndWait(() -> {
+			UnBBayesModule window = new UnBBayesModule() {
+				@Override
+				public String getModuleName() {
+					return "test";
+				}
+
+				@Override
+				public UnBBayesModule openFile(File file) {
+					return this;
+				}
+
+				@Override
+				public Graph getPersistingGraph() {
+					return null;
+				}
+
+				@Override
+				public BaseIO getIO() {
+					return null;
+				}
+			};
+			window.setTitle("My plug-in");
+			frame.showSavedFileName(window, new File("mine.oobn"));
+			assertEquals("My plug-in", window.getTitle());
+
+			window.putClientProperty(UnBBayesFrame.EXAMPLE_TITLE, "Zone (example)");
+			window.setTitle("Zone (example)");
+			frame.showSavedFileName(window, new File("mine.oobn"));
+			assertEquals("mine.oobn", window.getTitle());
+			window.dispose();
 		});
 	}
 
