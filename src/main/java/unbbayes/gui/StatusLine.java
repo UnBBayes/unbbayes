@@ -30,6 +30,7 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.JToolTip;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.util.UIScale;
@@ -56,6 +57,12 @@ public class StatusLine extends JPanel {
 	private static final int LIST_WIDTH = 420;
 	private static final int LIST_HEIGHT = 240;
 
+	/**
+	 * Swing's property that shows a text as it is, even if it starts with {@code <html>}. The texts can hold names from
+	 * a file someone else made, and Swing would load an image such a name points to.
+	 */
+	private static final String HTML_DISABLE = "html.disable";
+
 	private final ResourceBundle resource;
 	private final JLabel text = new CutLabel();
 	private final JButton warningCount = new JButton() {
@@ -70,6 +77,8 @@ public class StatusLine extends JPanel {
 	private final JLabel value = new JLabel();
 	private List<String> warnings = Collections.emptyList();
 	private boolean warningCountFocused;
+	/** The list of warnings opened last, or null; it may be closed by now. */
+	private JPopupMenu openList;
 
 	/** An empty status line, in the program's language. */
 	public StatusLine() {
@@ -82,7 +91,9 @@ public class StatusLine extends JPanel {
 		this.resource = resource;
 		setLayout(new BoxLayout(this, BoxLayout.X_AXIS));
 		warningCount.putClientProperty(FlatClientProperties.BUTTON_TYPE,
-				FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON); // flat, with FlatLaf's hover and focus outline
+				FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON); // flat, with FlatLaf's hover
+		warningCount.setFocusPainted(false); // the focus outline is the new design's only: see paintChildren
+		warningCount.putClientProperty(HTML_DISABLE, true);
 		warningCount.setIcon(SvgIcons.load(SvgIcons.LUCIDE_DIR + "triangle-alert.svg", 12));
 		warningCount.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		warningCount.addActionListener(e -> showWarnings());
@@ -138,11 +149,16 @@ public class StatusLine extends JPanel {
 	}
 
 	/**
-	 * Shows how many warnings there are, in a button that opens their list.
+	 * Shows how many warnings there are, in a button that opens their list. A list that is open closes, because its
+	 * warnings are the old ones.
 	 *
 	 * @param messages the warnings; null or empty takes the button away
 	 */
 	public void setWarnings(List<String> messages) {
+		if (openList != null) {
+			openList.setVisible(false);
+			openList = null;
+		}
 		warnings = messages == null ? Collections.<String>emptyList()
 				: Collections.unmodifiableList(new ArrayList<String>(messages));
 		warningCount.setText(MessageFormat.format(resource.getString("statusLineWarnings"), warnings.size()));
@@ -168,6 +184,7 @@ public class StatusLine extends JPanel {
 		// against the line's right end when the list is wider than the room to the right of the button
 		int x = Math.min(0, getWidth() - warningCount.getX() - size.width);
 		popup.show(warningCount, x, -warningCount.getY() - size.height); // its bottom on the line's top
+		openList = popup;
 		list.getViewport().getView().requestFocusInWindow(); // so the arrow keys scroll it
 	}
 
@@ -185,7 +202,7 @@ public class StatusLine extends JPanel {
 		area.setFont(font());
 		area.setForeground(palette.text());
 		area.setBackground(palette.nodeFill());
-		area.setMargin(UIScale.scale(new java.awt.Insets(8, 12, 8, 12)));
+		area.setMargin(new java.awt.Insets(8, 12, 8, 12)); // FlatLaf scales it
 		area.setCaretPosition(0);
 		area.getAccessibleContext().setAccessibleName(warningCount.getText());
 		int width = UIScale.scale(LIST_WIDTH);
@@ -270,6 +287,11 @@ public class StatusLine extends JPanel {
 		return warningCount;
 	}
 
+	/** @return the list of warnings opened last, or null once the warnings changed, for tests */
+	JPopupMenu getOpenList() {
+		return openList;
+	}
+
 	/** @return the label with the text, for tests */
 	JLabel getTextLabel() {
 		return text;
@@ -282,12 +304,21 @@ public class StatusLine extends JPanel {
 
 		CutLabel() {
 			super(" ");
+			putClientProperty(HTML_DISABLE, true);
 			setToolTipText(""); // registers it for tooltips; the text is decided when one is asked for
 		}
 
 		@Override
 		public Dimension getMinimumSize() {
 			return new Dimension(0, super.getMinimumSize().height);
+		}
+
+		/** A tooltip that shows the text as it is, like the label. */
+		@Override
+		public JToolTip createToolTip() {
+			JToolTip tip = super.createToolTip();
+			tip.putClientProperty(HTML_DISABLE, true);
+			return tip;
 		}
 
 		@Override

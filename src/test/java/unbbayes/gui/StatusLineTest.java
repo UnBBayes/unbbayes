@@ -1,5 +1,6 @@
 package unbbayes.gui;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -9,6 +10,8 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Graphics2D;
+import java.awt.GraphicsEnvironment;
+import java.awt.Insets;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.awt.event.MouseEvent;
@@ -20,26 +23,34 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.function.Predicate;
 
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
 import javax.imageio.ImageIO;
 import javax.swing.JComponent;
+import javax.swing.JFrame;
 import javax.swing.JInternalFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.JToolTip;
 import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.plaf.basic.BasicHTML;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
+import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
 
@@ -51,6 +62,9 @@ public class StatusLineTest {
 			"HarmPotential(ST1, T0): its table has no row for OperatorSpecies = Absurd, so it uses the default distribution.",
 			"DangerToSelf(ST0, T0): a context node could not be evaluated.",
 			"SRDistance(ST4_SR, T0): the state Phaser1Range has probability zero.");
+
+	/** Makes FlatLaf paint a component as one that has the keyboard focus. */
+	private static final Predicate<JComponent> FOCUSED = component -> true;
 
 	private LookAndFeel before;
 
@@ -184,6 +198,88 @@ public class StatusLineTest {
 		assertEquals(LOADED, line.getTextLabel().getAccessibleContext().getAccessibleName());
 	}
 
+	/** The only focus outline is the line's own: FlatLaf's blue one could be mistaken for a selection. */
+	@Test
+	public void flatLafPaintsNoFocusOutlineOfItsOwn() {
+		StatusLine line = line(Locale.ENGLISH);
+		line.setWarnings(WARNINGS);
+		layOut(line, 300, line.getPreferredSize().height);
+		int[] without = pixels(line);
+		line.getWarningCount().putClientProperty(FlatClientProperties.COMPONENT_FOCUS_OWNER, FOCUSED);
+		assertArrayEquals(without, pixels(line));
+	}
+
+	private static int[] pixels(JComponent component) {
+		int width = component.getWidth();
+		int height = component.getHeight();
+		BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		component.printAll(g);
+		g.dispose();
+		return image.getRGB(0, 0, width, height, null, 0, width);
+	}
+
+	/** A name from someone else's file isn't read as HTML, which could load an image. */
+	@Test
+	public void aTextThatLooksLikeHtmlIsShownAsItIs() {
+		String html = "<html><b>Bold</b><br>two";
+		StatusLine line = line(Locale.ENGLISH);
+		int height = line.getPreferredSize().height;
+		line.setText(html);
+		assertEquals(height, line.getPreferredSize().height);
+		assertNull(line.getTextLabel().getClientProperty(BasicHTML.propertyKey));
+		JToolTip tip = line.getTextLabel().createToolTip();
+		tip.setTipText(html);
+		assertNull(tip.getClientProperty(BasicHTML.propertyKey));
+	}
+
+	/** FlatLaf scales the margin of a text component, so the line must not do it too. */
+	@Test
+	public void theListsMarginIsScaledOnlyOnce() throws Exception {
+		String key = "flatlaf.uiScale";
+		String old = System.getProperty(key);
+		System.setProperty(key, "2");
+		try {
+			UIManager.setLookAndFeel(new FlatLightLaf());
+			Assume.assumeTrue("FlatLaf scales here", UIScale.getUserScaleFactor() == 2f);
+			StatusLine line = line(Locale.ENGLISH);
+			line.setWarnings(WARNINGS);
+			assertEquals(new Insets(16, 24, 16, 24),
+					((JTextArea) line.warningList().getViewport().getView()).getInsets());
+		} finally {
+			if (old == null) {
+				System.clearProperty(key);
+			} else {
+				System.setProperty(key, old);
+			}
+			UIManager.setLookAndFeel(new FlatLightLaf()); // back to the scale the other tests expect
+		}
+	}
+
+	@Test
+	public void anOpenListClosesWhenTheWarningsChange() throws Exception {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		SwingUtilities.invokeAndWait(() -> {
+			JFrame window = new JFrame();
+			window.setFocusableWindowState(false);
+			try {
+				StatusLine line = line(Locale.ENGLISH);
+				line.setWarnings(WARNINGS);
+				window.add(line);
+				window.setSize(600, 400);
+				window.setVisible(true);
+				line.showWarnings();
+				JPopupMenu list = line.getOpenList();
+				assertTrue(list.isVisible());
+				line.setWarnings(WARNINGS.subList(0, 1));
+				assertFalse(list.isVisible());
+				assertNull(line.getOpenList());
+			} finally {
+				window.dispose();
+			}
+		});
+	}
+
 	/** An internal frame, as the MEBN editor is, and a theme that changes while the line is open. */
 	@Test
 	public void itFollowsTheThemeInsideAWindowOfItsOwn() throws Exception {
@@ -220,6 +316,7 @@ public class StatusLineTest {
 					line.setValue(state == 0 ? null : "100%");
 					line.setWarnings(state < 2 ? null : state == 2 ? WARNINGS.subList(0, 1) : WARNINGS);
 					if (state == 4) { // as with Tab: a component that isn't shown can't have the real focus
+						line.getWarningCount().putClientProperty(FlatClientProperties.COMPONENT_FOCUS_OWNER, FOCUSED);
 						for (FocusListener listener : line.getWarningCount().getFocusListeners()) {
 							listener.focusGained(new FocusEvent(line.getWarningCount(), FocusEvent.FOCUS_GAINED));
 						}
