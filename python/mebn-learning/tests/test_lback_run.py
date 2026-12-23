@@ -332,7 +332,11 @@ def test_the_report_shows_worlds_answered_not_answered_and_the_infinite_rows_bef
     assert "Evaluated at `e4e4`, under amendment 4 of the record." in text
     assert "- fraud-v04, x3: the decision-quality tables of A0 and G-large are identical, world by world." in text
     assert "**Lift** (lift recovered) =" in text and "unstable" in text
-    assert "MODE is not exported yet" in text and "mechanism of the code, not from what it learned" in text
+    assert (
+        "MODE is not exported yet" in text
+        and "it says nothing about the structure it learned" in text
+        and "CELL_CAP_EXCEEDED" in text
+    )
 
 
 def test_reevaluate_keeps_the_counted_measures_and_measures_every_stored_world_again(tmp_path, monkeypatch):

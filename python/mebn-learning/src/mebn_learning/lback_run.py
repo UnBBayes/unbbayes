@@ -476,8 +476,10 @@ LOG_LOSS_LEGEND = [
     ),
     "",
     (
-        "The learned model gives probability 0 to a state its training world never drew, because it has no such state; its"
-        " infinite rows come from that mechanism of the code, not from what it learned."
+        "The learned model's infinite log-loss comes from states its training world never drew, to which it gives"
+        " probability 0; it says nothing about the structure it learned. A call the engine refuses for its cell budget"
+        " (CELL_CAP_EXCEEDED) is not answered (the call failed), for either system: a limit of the engine, which"
+        " amendment 4 does not change."
     ),
 ]
 

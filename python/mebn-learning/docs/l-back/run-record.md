@@ -346,6 +346,9 @@ unchanged, except as below.
      they stand;
    - the definition of lift recovered, and that it is unstable when the reference's own lift is small (it can exceed 1);
    - which settings give identical decision-quality tables;
-   - that the learned model's infinite log-loss comes from a mechanism of the code (a state its training world never
-     drew has probability 0), not from what it learned.
+   - that the learned model's infinite log-loss comes from states its training world never drew, to which it gives
+     probability 0; it says nothing about the structure it learned;
+   - that a call the engine refuses for its cell budget (`CELL_CAP_EXCEEDED`) is "not answered (the call failed)", counted
+     in the same table for both systems: the reference on Fraud ×5's `doFurtherInvestigation`, the learned model on
+     Vehicle Identification's `any0` nodes. It is a limit of the engine, which this amendment does not change.
 4. **CI cost:** `tests/test_lback_run.py` gains 6 tests, under a second together, with no Java.
