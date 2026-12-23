@@ -14,6 +14,8 @@ import tempfile
 import unittest
 import zipfile
 
+import icons
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 SCRIPT = os.path.join(HERE, "package.sh")
@@ -173,6 +175,21 @@ class UsageTest(unittest.TestCase):
         self.assertNotIn("--type dmg", text)
 
 
+class ReadmeTest(unittest.TestCase):
+    """README.txt, which every zip carries: macOS 15 dropped right-click, Open for unsigned apps (#2911)."""
+
+    def test_the_first_open_steps_are_there_for_each_macos(self):
+        with open(os.path.join(HERE, "README.txt")) as f:
+            text = f.read()
+        self.assertIn('see "First open" below', text)
+        self.assertIn("\nFirst open\n----------\n", text)
+        new, old = text.index("macOS 15 and later:"), text.index("macOS 14 and earlier:")
+        self.assertLess(new, old)
+        self.assertIn("Privacy & Security", text[new:old])
+        self.assertIn("Open Anyway", text[new:old])
+        self.assertNotIn("right-click", text[:old])
+
+
 class BuildTest(unittest.TestCase):
     """Builds the app image of this machine from the dist zip, when there is one."""
 
@@ -233,6 +250,12 @@ class BuildTest(unittest.TestCase):
             os.chmod(java[0], 0o755)
             r = subprocess.run([java[0], "--list-modules"], capture_output=True, text=True)
         self.assertIn("jdk.crypto.ec", r.stdout)
+
+    def test_the_app_has_the_unbbayes_icon(self):
+        with tempfile.TemporaryDirectory() as d:
+            with zipfile.ZipFile(self.zip) as z:
+                z.extractall(d)
+            self.assertIsNone(icons.problem(os.path.join(d, "unbbayes-%s-%s" % (self.version, self.platform))))
 
     def test_no_classic_launcher_and_no_installer(self):
         names = self.names()
