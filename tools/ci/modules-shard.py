@@ -209,12 +209,15 @@ def main(argv):
         return
     if len(argv) != 2:
         raise SystemExit(__doc__)
-    modules = all_modules()
+    # the shard names need no modules/pom.xml: the verdict job checks out only tools/ci (#2690)
     if argv[1] == '--shards-json':
         print(json.dumps(SHARDS))
-    elif argv[1] == '--shards':
+        return
+    if argv[1] == '--shards':
         print('\n'.join(SHARDS))
-    elif argv[1] == '--check':
+        return
+    modules = all_modules()
+    if argv[1] == '--check':
         print('%d modules in %d shards, each once' % (len(check(modules)), len(SHARDS)))
     else:
         print(','.join(shard_modules(argv[1], modules)))

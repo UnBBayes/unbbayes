@@ -134,6 +134,19 @@ class ShardTest(unittest.TestCase):
         out = subprocess.check_output([sys.executable, str(HERE / 'modules-shard.py'), '--shards-json'], text=True)
         self.assertEqual(shard.SHARDS, json.loads(out))
 
+    def test_the_shard_names_need_no_modules_folder(self):
+        # the verdict job checks out only tools/ci (#2690): `verify` asks for the names there, without modules/pom.xml
+        import json, shutil, subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'tools' / 'ci').mkdir(parents=True)
+            copy = Path(d) / 'tools' / 'ci' / 'modules-shard.py'
+            shutil.copy(HERE / 'modules-shard.py', copy)
+            self.assertFalse((Path(d) / 'modules').exists())
+            lines = subprocess.check_output([sys.executable, str(copy), '--shards'], text=True).split()
+            self.assertEqual(shard.SHARDS, lines)
+            as_json = subprocess.check_output([sys.executable, str(copy), '--shards-json'], text=True)
+            self.assertEqual(shard.SHARDS, json.loads(as_json))
+
 
 class RouteTest(unittest.TestCase):
     """The Mac takes markov-sbn and sbn-cli only while MAC_RUNNER is on; everything else, and any doubt, stays hosted (#1533)."""
