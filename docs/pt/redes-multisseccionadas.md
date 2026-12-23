@@ -7,7 +7,7 @@ Neste tutorial você abre um modelo de Star Trek cortado em cinco seções, inse
 essas evidências chegarem a uma terceira. Leva uns quinze minutos.
 
 *In English: [Multiply-sectioned networks](../tutorials/msbn.md).
-Sem o editor, em código Java (em inglês): [Multiply-sectioned networks with the API](../tutorials/msbn-api.md).*
+Sem o editor, em código Java: [Redes multisseccionadas com a API](redes-multisseccionadas-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md): aqui você insere evidências e lê probabilidades do mesmo jeito.
@@ -163,5 +163,5 @@ os mesmos números que uma rede grande com todos os nós daria.
 
 ## Próximos passos
 
-- [Multiply-sectioned networks with the API](../tutorials/msbn-api.md) (em inglês): os mesmos passos em código
+- [Redes multisseccionadas com a API](redes-multisseccionadas-api.md): os mesmos passos em código
   Java.

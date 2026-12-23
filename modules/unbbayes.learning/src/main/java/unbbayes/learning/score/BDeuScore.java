@@ -1,11 +1,16 @@
 package unbbayes.learning.score;
 
+import unbbayes.learning.PublicApi;
+
 /**
  * Bayesian Dirichlet equivalent uniform (Heckerman, Geiger and Chickering 1995): a uniform prior
  * whose total weight, the equivalent sample size, is spread evenly over the {@code q * r} cells of
  * a family's table (issue #829). Score-equivalent: Markov-equivalent networks score the same. It
  * equals the BDEU metric of {@link unbbayes.learning.ScoringToolkit} (#377) times {@code ln 10}.
+ * <p>
+ * Public API of the Learning module (issue #1720, {@link unbbayes.learning.PublicApi}).
  */
+@PublicApi
 public class BDeuScore extends BayesianDirichletScore {
 
 	/** The name {@link Scores#parse(String)} reads; {@code "BDEU:10"} sets the equivalent sample size. */

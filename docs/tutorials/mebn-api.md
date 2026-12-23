@@ -3,9 +3,12 @@
 This is [A first MEBN model and query](mebn.md) without the editor: a Java program that opens the *Starship*
 MTheory, loads the same situation, asks how much danger our starship ST0 is in at time T0, adds the finding
 that ST3 is a freighter and asks again. Use it to query MTheories from your own programs, for example for many
-situations at once. Two more programs at the end use the SSBN algorithms of the
+situations at once. Two more programs use the SSBN algorithms of the
 [Noisy-MAX](#another-ssbn-algorithm-noisy-max) and [Gibbs sampling](#another-ssbn-algorithm-gibbs-sampling)
-plug-ins.
+plug-ins, and the last one asks the same kind of question in a few lines with
+[`HeadlessMebn`](#headless-queries-in-a-few-lines) (MEBN plug-in 1.22.0 and later).
+
+*Em português: [Um primeiro modelo MEBN e uma consulta com a API](../pt/mebn-api.md).*
 
 <!-- api-tutorial: plugin=unbbayes.prs.mebn main=MebnQuery args=modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm -->
 <!-- tools/plugin-check/run-api-tutorials.sh compiles the program below against the installed MEBN ZIP,
@@ -521,6 +524,98 @@ These are the numbers of the table in [section 6](mebn.md#6-another-ssbn-algorit
   The GUI tutorial's screenshots use this seed.
 - When the chains do not agree in time, the SSBN's `getWarningList()` has a `GibbsSamplingWarning`, the
   warning the editor shows; its probabilities may then be off by more than 2 points.
+
+## Headless queries in a few lines
+
+From version 1.22.0 the MEBN plug-in has `HeadlessMebn`, which does the steps of the first program in one call:
+it opens the MTheory and its situation file once, and each `query` builds the SSBN with the Default Algorithm and
+returns, for each question, the states with their probabilities. No window opens, and the findings you pass count for
+that call only. In 1.22.0, a query whose SSBN cannot be built can make later calls in the same program fail;
+1.23.0 fixes this (#1771). Here it asks which kind of object `Obj1` is in the
+*VehicleIdentification* example, first with the situation file alone, then with an image report that says the
+object looks wheeled.
+
+<!-- api-tutorial: plugin=unbbayes.prs.mebn main=HeadlessQuery args=modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification.ubf modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification.plm -->
+<!-- run-api-tutorials.sh runs this program on the installed MEBN ZIP (#358). -->
+
+You need only the MEBN plug-in, version 1.22.0 or later; the example is in its folder,
+`examples/mebn/VehicleIdentification/`. Save the program as `HeadlessQuery.java`.
+
+```java title="HeadlessQuery.java"
+import java.io.File;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+import unbbayes.prs.mebn.ssbn.HeadlessMebn;
+
+/** Asks ObjectType(Obj1) of VehicleIdentification without a window, before and after a finding. */
+public class HeadlessQuery {
+
+    public static void main(String[] args) throws Exception {
+        HeadlessMebn.Model model = HeadlessMebn.load(new File(args[0]), new File(args[1]));
+        List<HeadlessMebn.Question> questions =
+                Collections.singletonList(new HeadlessMebn.Question("ObjectType", "Obj1"));
+
+        print("The situation file alone:", HeadlessMebn.query(model,
+                Collections.<HeadlessMebn.Finding>emptyList(), questions));
+
+        HeadlessMebn.Finding wheeled =
+                new HeadlessMebn.Finding("ImageTypeReport", new String[] {"Rpt1"}, "Wheeled");
+        print("With ImageTypeReport(Rpt1) = Wheeled:",
+                HeadlessMebn.query(model, Arrays.asList(wheeled), questions));
+    }
+
+    private static void print(String title, HeadlessMebn.Result result) {
+        System.out.println(title + " an SSBN of " + result.getSsbnNodes() + " nodes, "
+                + result.getPrecision() + ":");
+        for (HeadlessMebn.Answer answer : result.getAnswers()) {
+            for (int i = 0; i < answer.getStates().size(); i++) {
+                System.out.println(String.format(Locale.ROOT, "  %-20s %-11s %6.2f %%", answer.getSsbnNode(),
+                        answer.getStates().get(i), 100 * answer.getMarginals()[i]));
+            }
+        }
+    }
+}
+```
+
+Compile and run it as [the first program](#compile-and-run-it), with its own name and files:
+
+```sh
+M=plugins/unbbayes.prs.mebn-<version>
+javac -cp "unbbayes.jar:lib/*:$M/*:$M/lib/*" HeadlessQuery.java
+java -cp ".:unbbayes.jar:lib/*:$M/*:$M/lib/*" HeadlessQuery \
+    $M/examples/mebn/VehicleIdentification/VehicleIdentification.ubf \
+    $M/examples/mebn/VehicleIdentification/VehicleIdentification.plm
+```
+
+```text title="Output"
+The situation file alone: an SSBN of 6 nodes, float32:
+  ObjectType__Obj1     NonVehicle    3.28 %
+  ObjectType__Obj1     Tracked      94.91 %
+  ObjectType__Obj1     Wheeled       1.81 %
+With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
+  ObjectType__Obj1     NonVehicle    1.27 %
+  ObjectType__Obj1     Tracked      91.74 %
+  ObjectType__Obj1     Wheeled       6.99 %
+```
+
+- **The same numbers as the editor.** `HeadlessMebn` uses the Default Algorithm, so the answers are the ones a
+  query in the editor gives on the same core. They are `float32`, the junction tree's precision; the result says
+  so (`getPrecision()`).
+- **Errors have codes.** An unknown node, entity or state, a finding that contradicts the situation file, or an
+  SSBN that cannot be built throws a `HeadlessMebnException` whose `getCode()` says which.
+- **More in the result.** `result.toJson()` gives the whole answer as JSON, with the SSBN's size and SHA-256
+  hashes of the model, the situation and the findings. `new HeadlessMebn.Options()` switches pruning off, caps
+  the cells of the largest clique (`maxCells`, the guard to set on large models), sets a time limit or adds a
+  double-precision posterior; pass it as the last argument of `query`.
+- **From a shell.** `unbbayes.prs.mebn.ssbn.HeadlessMebnCli` reads the entities, findings and questions from a
+  JSON file and prints the JSON result. The [library guide](../developer/library.md) describes it and the
+  options.
+- **What it does not read yet.** PR-OWL 2 files (step 2 of
+  [#358](https://github.com/UnBBayes/unbbayes/issues/358)). A few shipped examples answer no headless query
+  yet ([#2480](https://github.com/UnBBayes/unbbayes/issues/2480)).
 
 ## Next steps
 

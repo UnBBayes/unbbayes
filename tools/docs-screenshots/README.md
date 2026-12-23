@@ -32,6 +32,16 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
 - `HelpMenuShots.java`: the Help menu (#449).
 - `ToolsMenuShots.java`: the Tools menu with the icons of the plug-ins in `UNBBAYES_HOME` (#1806), for before and after shots of plug-in icons. `-Dshots.menu=samplingMenu` (through `JAVA_TOOL_OPTIONS`) shoots the Sampling menu instead (#1807). A submenu works too: `-Dshots.menu=newMenu` shoots File > New (#1808).
 - `FileOpenCheck.java`: File > Open with the plug-ins in `UNBBAYES_HOME`; paints the file chooser, and exits with status 1 if another dialog comes first or the PRM (RU) plug-in is missing (#2034).
+- `MebnQuickStart.java` and `time-mebn-quick-start.sh`: not pictures but timings, for the MEBN quick start
+  (`docs/get-started/mebn-quick-start.md`, #1212). The script unzips a core release ZIP and the MEBN plug-in's
+  ZIP, runs the scenario (start, open `StarTrek.ubf`, load the situation, the first query, through the same
+  buttons as `MebnTutorial.java`) in a new JVM each time, checks the answer, and prints the median of each step
+  as a Markdown table:
+
+  ```sh
+  tools/docs-screenshots/time-mebn-quick-start.sh unbbayes-4.49.0.zip unbbayes.prs.mebn-1.21.0-dist.zip 5
+  ```
+
 - `NewsPostShots.java`: the before/after pictures of the release announcement (#406) and the What's new pages. It only uses API the
   SVN import already had, so it runs on old builds too.
 - `capture-before.sh`: the same as `capture.sh`, but builds and runs an old commit (default `eeaad58b0`,

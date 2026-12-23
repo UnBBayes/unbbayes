@@ -1,0 +1,141 @@
+{
+ "entities": {},
+ "kb": "modules/unbbayes.prs.mebn/examples/mebn/UAVCriticalMaterialTransportation/UAVCriticalMaterialTransportation.plm",
+ "answers": [
+  {
+   "args": ["hosp1"],
+   "node": "GoalAchievement",
+   "marginals": [
+    0.004115227,
+    0.12757204,
+    0.86831295
+   ],
+   "ssbnNodes": 6,
+   "states": [
+    "A_None",
+    "B_Medium",
+    "C_High"
+   ]
+  },
+  {
+   "args": ["hosp2"],
+   "node": "GoalAchievement",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 2,
+   "states": [
+    "A_None",
+    "B_Medium",
+    "C_High"
+   ]
+  },
+  {
+   "args": ["uav1"],
+   "node": "UAVStatus",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "A_Inoperative",
+    "B_Acceptable",
+    "C_Operational"
+   ]
+  },
+  {
+   "args": ["uav2"],
+   "node": "UAVStatus",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "A_Inoperative",
+    "B_Acceptable",
+    "C_Operational"
+   ]
+  },
+  {
+   "args": [
+    "hosp1",
+    "r1"
+   ],
+   "node": "isHospitalInRegion",
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "hosp1",
+    "r2"
+   ],
+   "node": "isHospitalInRegion",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "uav1",
+    "r1"
+   ],
+   "node": "isUAVServesRegion",
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "uav1",
+    "r2"
+   ],
+   "node": "isUAVServesRegion",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  }
+ ],
+ "model": "modules/unbbayes.prs.mebn/examples/mebn/UAVCriticalMaterialTransportation/UAVCriticalMaterialTransportation.ubf",
+ "id": "module-UAVCriticalMaterialTransportation",
+ "issues": []
+}

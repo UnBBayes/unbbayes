@@ -318,6 +318,27 @@ public class HeadlessMebnTest {
 		check(ask(starTrek, none(), q).getAnswers().get(0), "OperatorSpecies__ST1", SPECIES, SPECIES_ST1);
 	}
 
+	/**
+	 * A call whose SSBN fails on another model leaves nothing behind (#1771): LahoreBombing30, given one entity of each type,
+	 * fails on a resident node with no states; before the fix, PowerLoom kept that call's definitions and every later call
+	 * in the JVM failed on any model ("Can't evaluate the term null"), so the VehicleIdentification golden below failed too.
+	 */
+	@Test
+	public void aFailedCallOnAnotherModelLeavesTheNextCallAlone() throws Exception {
+		Model lahore = HeadlessMebn.load(new File("../../examples/mebn/LahoreBombing/LahoreBombing30.ubf"));
+		java.util.Map<String, List<String>> entities = new java.util.LinkedHashMap<String, List<String>>();
+		for (String type : new String[] { "AttackPlan", "CellPhone", "PrsnOfIntrst", "Venue" }) {
+			entities.put(type, Arrays.asList(type.toLowerCase() + "1"));
+		}
+		try {
+			HeadlessMebn.query(lahore, entities, none(), Arrays.asList(new Question("IsActivePlan", "attackplan1")), null);
+			fail("LahoreBombing30 has a node with no states: its SSBN cannot be built");
+		} catch (HeadlessMebnException e) {
+			assertEquals(e.getMessage(), ErrorCode.SSBN_FAILED, e.getCode());
+		}
+		check(ask(vehicles, none(), new Question("ObjectType", "Obj1")).getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1);
+	}
+
 	/** The labelled double-precision posterior: off by default; on, it is within float steps of the float32 one and of the hand calculation. */
 	@Test
 	public void doublePosterior() throws Exception {
@@ -381,6 +402,46 @@ public class HeadlessMebnTest {
 		} catch (HeadlessMebnException e) {
 			assertEquals(e.getMessage(), code, e.getCode());
 			assertTrue(e.getMessage(), e.getMessage().contains(messagePart));
+		}
+	}
+
+	/**
+	 * #2480: a context node that PowerLoom can only answer UNKNOWN (no fact says it is true or false) while the generator
+	 * searches for an ordinary variable's entities. The evaluator unboxed the null answer, so every query on CGU/Licitacao
+	 * with its situation file failed with a NullPointerException. Reading UNKNOWN as false would invent an answer, so the query
+	 * fails with an error that names the context node, its MFrag and the entities (Uber TL ruling on #2536; #2549).
+	 */
+	@Test
+	public void unknownContextNodeFailsWithAClearError() throws Exception {
+		Model m = HeadlessMebn.load(new File("../../examples/mebn/CGU/Licitacao.ubf"), new File("../../examples/mebn/CGU/kb.plm"));
+		try {
+			HeadlessMebn.query(m, null, Collections.singletonList(new Question("SocioLaranja", "Empresa1", "Socio1")),
+					new Options().timeoutMillis(120000));
+			fail("an UNKNOWN context node must not be read as false (Uber TL ruling on #2536)");
+		} catch (HeadlessMebnException e) {
+			assertEquals(ErrorCode.SSBN_FAILED, e.getCode());
+			assertTrue(e.getMessage(), e.getMessage().contains("is unknown for") && e.getMessage().contains("of MFrag")
+					&& e.getMessage().contains("#2480"));
+			assertTrue(e.getMessage(), !e.getMessage().contains("NullPointerException"));
+		}
+	}
+
+	/**
+	 * #2480: a model with resident nodes that declare no states is unfinished, and the generator refuses it as a whole. With a
+	 * situation file the error came from PowerLoom ("Can't evaluate the term null", from the node's empty state concept); it
+	 * now names the nodes before PowerLoom is reached.
+	 */
+	@Test
+	public void unfinishedModelNamesTheNodesWithNoStates() throws Exception {
+		Model m = HeadlessMebn.load(new File("examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf"),
+				new File("examples/mebn/StarTrek/KnowledgeBase_Simple_HP_ST1_T1.plm"));
+		try {
+			HeadlessMebn.query(m, null, Collections.singletonList(new Question("Subject", "R0")), new Options());
+			fail("a model with nodes that declare no states must not answer");
+		} catch (HeadlessMebnException e) {
+			assertEquals(ErrorCode.SSBN_FAILED, e.getCode());
+			assertTrue(e.getMessage(), e.getMessage().contains("declare no states") && e.getMessage().contains("SRDistance_1"));
+			assertTrue(e.getMessage(), !e.getMessage().contains("Can't evaluate"));
 		}
 	}
 }

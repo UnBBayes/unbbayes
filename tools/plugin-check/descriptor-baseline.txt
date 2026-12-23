@@ -58,4 +58,3 @@ stale modules/unbbayes.simulation.sampling.GibbsSampling/plugins/unbbayes.io.Net
 stale modules/unbbayes.simulation.sampling.GibbsSampling/plugins/unbbayes.simulation.montecarlo.sampling/plugin.xml
 stale modules/unbbayesplugin.hmlp/plugins/unbbayes.prs.mebn/plugin.xml
 version modules/unbbayes.io.xmlbif.version7/plugins/unbbayes.io.XMLBIFIO/plugin.xml
-version plugins/unbbayes.core/plugin.xml

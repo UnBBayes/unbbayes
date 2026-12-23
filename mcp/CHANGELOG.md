@@ -5,6 +5,14 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
+## Unreleased (1.3.0)
+
+### Evaluation (not in the release files)
+
+- 2561: R1 harness part 1 of 6, `mcp/eval/r1/`: the generator of task T1, the treewidth sweep (42 networks, 210 stratified queries, deterministic from one seed), with a cross-check of every answer against pgmpy. No model runs.
+- 2562: R1 harness part 2 of 6: the arms (`mcp/eval/r1/arms.py`): no-tools, pgmpy-code, problog, mcp and engine, and the secondary arms, behind one interface on the same items, tested offline against a stub model. No model runs.
+- 2564: R1 harness part 4 of 6: task T3's twins (`mcp/eval/r1/t3_generate.py`): random, plausible and renamed twins of Asia, Child, Insurance and Alarm, deterministic from the seed, with the 8 fixed queries of each version and UnBBayes's answers. No model runs.
+
 ## Unreleased (1.2.3)
 
 A patch for the default layout of the networks the server builds.
@@ -13,7 +21,7 @@ A patch for the default layout of the networks the server builds.
 
 | Issue | Summary |
 |---|---|
-| 1843 | Nodes that `add_node`, `create_network` and `bayes_update` place by default no longer overlap once the network is compiled: they are 300 px apart across (a belief card is 250 px wide, they were 160 apart, so a second test's card was drawn over the first's) and 200 px down. Positions given with `x` and `y` are unchanged. |
+| 1843 | Nodes that `add_node`, `create_network` and `bayes_update` place by default no longer overlap once the network is compiled: they are 300 px apart across (a belief card is 250 px wide, they were 160 apart, so a second test's card was drawn over the first's) and 254 px down (a card of eight states and a gap). The server places them itself, so the fix does not wait for a new core release. Positions given with `x` and `y` are unchanged. |
 
 ## Unreleased (1.2.2)
 

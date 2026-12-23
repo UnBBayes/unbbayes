@@ -31,8 +31,11 @@ uv run mebn-learning report examples/example/learned/theory.json
 
 The measures of the evaluation plan (H1, H2, H6 A and B; seeds from the checked-out commit, clean tree required) are
 described in [docs/measures.md](docs/measures.md).
+The H5 harness (held-out prediction on relational databases, A0 against `ONE`) is `mebn-learning h5`, described in
+[docs/h5-harness.md](docs/h5-harness.md).
 What part of a hand-built MTheory the learner's language can state is counted by `python -m mebn_learning.coverage`, described in
-[docs/coverage.md](docs/coverage.md).
+[docs/coverage.md](docs/coverage.md). The measures of usefulness (decision quality, repair effort, cost) are in
+`mebn_learning.usefulness`, described in [docs/usefulness.md](docs/usefulness.md).
 
 Read a relational database (a folder of CSV tables with a `database.json`, or a SQLite file) with the plan's
 preprocessing; see [docs/loaders.md](docs/loaders.md). Nothing is downloaded:

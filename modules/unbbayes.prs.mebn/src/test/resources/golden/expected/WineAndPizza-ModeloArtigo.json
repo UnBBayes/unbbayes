@@ -1,0 +1,153 @@
+{
+ "entities": {
+  "Pizza": ["pizza1"],
+  "Wine": ["wine1"],
+  "Topping": ["topping1"]
+ },
+ "kb": null,
+ "answers": [
+  {
+   "args": ["pizza1"],
+   "node": "PizzaBase",
+   "marginals": [
+    0.5,
+    0.5
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "DeepPanBase",
+    "ThinAndCrispyBase"
+   ]
+  },
+  {
+   "args": ["wine1"],
+   "node": "WineType",
+   "marginals": [
+    0.14285715,
+    0.14285715,
+    0.14285715,
+    0.14285715,
+    0.14285715,
+    0.14285715,
+    0.14285715
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Anjou",
+    "Beaujolais",
+    "Bordeaux",
+    "CabernetFranc",
+    "CabernetSauvignon",
+    "Chardonnay",
+    "CheninBlanc"
+   ]
+  },
+  {
+   "args": ["wine1"],
+   "node": "WineColour",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 2,
+   "states": [
+    "Red",
+    "Rose",
+    "White"
+   ]
+  },
+  {
+   "args": ["wine1"],
+   "node": "WineFlavour",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 2,
+   "states": [
+    "Delicate",
+    "Moderate",
+    "Strong"
+   ]
+  },
+  {
+   "args": ["wine1"],
+   "node": "WineBody",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 2,
+   "states": [
+    "Full",
+    "Light",
+    "Medium"
+   ]
+  },
+  {
+   "args": ["topping1"],
+   "node": "PizzaTopping",
+   "marginals": [
+    0.14285715,
+    0.14285715,
+    0.14285715,
+    0.14285715,
+    0.14285715,
+    0.14285715,
+    0.14285715
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "CheeseTopping",
+    "FishTopping",
+    "FruitTopping",
+    "HerbSpiceTopping",
+    "MeatTopping",
+    "SauceTopping",
+    "VegetableTopping"
+   ]
+  },
+  {
+   "args": [
+    "pizza1",
+    "wine1"
+   ],
+   "node": "ServedTogether",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "pizza1",
+    "topping1"
+   ],
+   "node": "ToppedBy",
+   "marginals": [
+    0.33333334,
+    0.33333334,
+    0.33333334
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  }
+ ],
+ "model": "examples/mebn/WineAndPizza/ModeloArtigo.ubf",
+ "id": "WineAndPizza-ModeloArtigo",
+ "issues": []
+}

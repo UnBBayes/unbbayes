@@ -8,7 +8,7 @@ construída a partir de dez noites de observação, lê as suas opiniões e vê 
 que um alarme significa um intruso. Leva uns cinco minutos.
 
 *In English: [Try subjective Bayesian networks](../tutorials/sbn.md).
-Sem o editor, em código Java (em inglês): [Try subjective Bayesian networks with the API](../tutorials/sbn-api.md).*
+Sem o editor, em código Java: [Experimentar as redes bayesianas subjetivas com a API](sbn-api.md).*
 
 !!! warning "Experimental"
     O plug-in SBN é **experimental**: funciona nos passos abaixo, mas tem arestas (veja
@@ -121,7 +121,7 @@ Na árvore de evidências, em **Alarm**, dê um duplo clique em **on** e clique 
 O algoritmo sorteia ao acaso, e a janela ainda não tem onde escolher a semente
 ([#296](https://github.com/UnBBayes/unbbayes/issues/296)), então a cada propagação os números mudam alguns
 pontos; a sua tela não vai bater exatamente com a figura. Por código dá para fixar a semente e ter sempre os
-mesmos números ([página da API, em inglês](../tutorials/sbn-api.md#repeatable-results)). A
+mesmos números ([página da API](sbn-api.md#resultados-repetíveis)). A
 última coluna é a média de muitas execuções:
 
 | Nó | Estado | Após compilar | Dado Alarm = on (média) |
@@ -158,6 +158,6 @@ Para voltar e mudar a rede, clique em **Retornar ao modo de edição** (*Return 
 
 ## Próximos passos
 
-- [Try subjective Bayesian networks with the API](../tutorials/sbn-api.md) (em inglês): os mesmos passos em
+- [Experimentar as redes bayesianas subjetivas com a API](sbn-api.md): os mesmos passos em
   código Java.
 - [Aprender uma rede a partir de dados](aprendizagem.md): de onde contagens como essas podem vir.

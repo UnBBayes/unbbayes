@@ -45,6 +45,9 @@ public class MainTest {
 		assertTrue(r.out.contains("usage: Main export"));
 		assertEquals("", r.err);
 		assertEquals(0, run("export", "--help").code);
+		// #2496: the usage's built=false sentence names the real limit, not the exporter's 2^20 guard
+		String query = r.out.substring(r.out.indexOf("query   loads"), r.out.indexOf("exit codes"));
+		assertTrue(query, query.contains("built=false") && query.contains("2^31") && !query.contains("2^20"));
 	}
 
 	@Test
@@ -115,8 +118,16 @@ public class MainTest {
 		Throwable t = (Throwable) tooLarge.getConstructor(long.class).newInstance(3221225472L);
 		String reason = Main.notBuiltReason(t);
 		assertTrue(reason, reason != null && reason.contains("TableTooLargeException") && reason.contains("3221225472"));
-		for (Throwable other : new Throwable[] { new OutOfMemoryError(), new NegativeArraySizeException(), new ArrayIndexOutOfBoundsException() }) {
-			assertTrue(other.toString(), Main.notBuiltReason(other).contains(other.getClass().getSimpleName()));
+		assertTrue(reason, reason.contains("too large to build") && reason.contains("2^31"));
+		String oom = Main.notBuiltReason(new OutOfMemoryError());
+		assertTrue(oom, oom.contains("ran out of memory") && oom.contains("OutOfMemoryError"));
+		for (Throwable other : new Throwable[] { new NegativeArraySizeException(), new ArrayIndexOutOfBoundsException() }) {
+			String r = Main.notBuiltReason(other);
+			assertTrue(r, r.contains("too large to index") && r.contains(other.getClass().getSimpleName()));
+		}
+		// #2496: 2^20 is the exporter's guard, not a limit of the engine, so no reason names it
+		for (Throwable any : new Throwable[] { t, new OutOfMemoryError(), new NegativeArraySizeException(), new ArrayIndexOutOfBoundsException() }) {
+			assertTrue(Main.notBuiltReason(any), !Main.notBuiltReason(any).contains("2^20"));
 		}
 		// any other IllegalStateException is still an error of the command
 		assertEquals(null, Main.notBuiltReason(new IllegalStateException("not a size")));
@@ -176,7 +187,8 @@ public class MainTest {
 		JSONObject got = new JSONObject(new String(Files.readAllBytes(posteriors.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries")
 				.getJSONObject(0);
 		assertEquals(false, got.getBoolean("built"));
-		assertTrue(got.getString("error"), got.getString("error").contains("2^20"));
+		String error = got.getString("error"); // #2496: names the real cause (heap or 2^31), never the exporter's 2^20 guard
+		assertTrue(error, error.contains("too large") && error.contains("UnBBayes") && !error.contains("2^20"));
 	}
 
 	@Test
