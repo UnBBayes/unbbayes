@@ -69,6 +69,11 @@ public class OOBNGuiResource_ja extends ListResourceBundle {
 		
 		{"unsupportedGraphFormat" , "このモジュール、およびプラグインは、この形式には対応していません"},
 		
+		{"resizeToFitText" , "テキストに合わせてサイズを変更"},
+		{"changeColor" , "色を変更"},
+		{"NewOOBNName" , "新規OOBN"},
+		{"OOBNModuleName" , "オブジェクト指向ベイジアンネットワーク"},
+		
 	};
 
 }
