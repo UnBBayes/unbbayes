@@ -1,6 +1,6 @@
 # Core 5.0 windows: UX spec
 
-**Status:** Draft, waiting for Rommel's answers and the Uber TL's review — **Issue:** #1768 — **Updated:** 2026-12-23 — **Owner:** Org · Product designer
+**Status:** Draft, waiting for Rommel's answers. The Uber TL's review and the independent design review of 2026-12-23 are in — **Issue:** #1768 — **Updated:** 2026-12-23 — **Owner:** Org · Product designer
 
 **Context.** Core is the main window of UnBBayes and its editor for *Bayesian networks*: nodes, the arcs between them,
 and a probability table for each node (*conditional probability table*, CPT). Compiling a network calculates what to
@@ -27,22 +27,22 @@ recommended answer.
 | 1 | Is this the direction for Core 5.0? | Yes. It is the same layout as the MEBN editor 2.0 |
 | 2 | Open files as tabs, instead of windows inside the window? | Yes. Tile and Cascade stay in the *Window* menu |
 | 3 | One colour for the belief bars, with the most likely state in blue? | Yes. Green then means only *you observed this* |
-| 4 | Until a decision is made, what do the nodes after it show (#627)? | What follows from the best choice, and say so |
-| 5 | Is the closed list right? | Asked after the Uber TL's review of what fits |
+| 4 | Until a decision is made, what do the nodes after it show (#627)? | What follows from the best choice, and say so. In 5.0 if its calculation is ready and tested in time, otherwise in 5.1. Until then: no numbers, and *Decide Seismic test? first* |
+| 5 | Is the closed list right? | Yes. The Uber TL checked that it fits in 5.0 |
 
 ## The closed list
 
-**Open (5).** Core 5.0 has these nine parts and no others. A new idea goes to 5.1. The second table still opens from the new menus in
-5.0, as today's windows in the new colours.
+**Open (5).** Core 5.0 has these nine parts and no others. A new idea goes to 5.1. The second table still opens from the
+new menus in 5.0, as today's windows in the new colours. The last column is what the Uber TL found can be built in time.
 
-| | In Core 5.0 | Smallest version that can ship |
+| | In Core 5.0 | What ships in 5.0 |
 |---|---|---|
-| 1 | **Main window:** menus, one tool bar, tabs, status line | Tool bar without *Search commands…* |
-| 2 | **Start page:** new, open, recent files, examples | Without the small pictures of the examples |
-| 3 | **Network, Model:** node list, tools with words, canvas, the node's panel | Arcs stay straight |
+| 1 | **Main window:** menus, one tool bar, tabs, status line | All of it, without *Search commands…* |
+| 2 | **Start page:** new, open, recent files, examples | Without the small pictures of the networks |
+| 3 | **Network, Model:** node list, tools with words, canvas, the node's panel | Arcs stay straight, and every node keeps its words at any zoom |
 | 4 | **Probability table** under the network, also for decisions and utilities | All of it, without *Open large* |
 | 5 | **Network, Beliefs:** evidence, node list, cards, what the evidence changed | All of it. This is the reason for the release |
-| 6 | **Decisions:** expected values on the network | A later node shows no numbers, only *Decide Seismic test? first* |
+| 6 | **Decisions:** expected values on the network | A node after an open decision shows no numbers, only *Decide Seismic test? first*. The best plan joins if it is ready (**Open, 4**) |
 | 7 | **Uncertain evidence** in the node's panel | Today's dialog, opened from the panel |
 | 8 | **Options** | Today's options, regrouped, with one line that explains each method |
 | 9 | **The menus** *File*, *More* and *List* | All of it: this is where the old buttons went |
@@ -52,7 +52,11 @@ recommended answer.
 | *Open large*: a wide table in the whole window, one case on each line | The table scrolls; *Use paged CPTs* stays in Options |
 | *Show only its neighbours* | *Show only some nodes…* opens today's filter |
 | *Print…* and *Save as picture…* as one window each, with a preview | The choice of network or table comes first, then today's windows |
-| *Search commands…* | |
+| *Search commands…* | Not there |
+| Arcs that curve around nodes | Straight arcs, and the selected node's arcs in blue |
+| Marks and chosen names below 40% zoom | The whole network at a size that fits. The filter brings a node into view |
+| Uncertain evidence as a grid, with its effect before you apply it | Today's dialog, opened from the panel, and the ≈ mark |
+| *Compare*: the differences between two tabs | *Open a copy*, then *Tile* |
 | *Groups of nodes…*, *Test its accuracy…*, *Canvas size…* | Today's windows |
 | *How it was calculated…* | Today's log window |
 | Gallery, about, warnings on opening, plug-in problems | Today's windows |
@@ -75,6 +79,21 @@ earlier, on 4.x.
 | Read a result | A high probability is green even when it is bad news. Nothing shows what the evidence changed |
 | Open a large network | *Pathfinder*, with 135 nodes, opens on an almost empty corner |
 
+## Rules for the whole window
+
+**Numbers.** One decimal. *0.0%* and *100.0%* are only for exactly 0 and 1. What would round to them shows as *<0.1%* and
+*>99.9%*. Within 0.000001 counts as exact, because the engine's own rounding is of that size. A percentage always has its
+state beside it: *no 55.6%*. *Options › Nodes and names* sets the decimals, from 0 to 4.
+
+**When a change counts.** One rule for Core and the MEBN editor:
+
+- One value counts at once, and **Undo** takes it back: a table cell, a name, a state, an observation.
+- What needs several values before it makes sense has **Apply**: uncertain evidence and scripts.
+- A dialog has **OK** and **Cancel**.
+
+**Undo** covers *Model* and *Beliefs*, and its tooltip names the step: *Undo: observe Dyspnoea? = yes*. **Clear evidence**
+is one step, so one undo brings all of it back.
+
 ## Start page
 
 ![After: the start page with recent files and examples](../assets/design/core-5/light/01-start.png#only-light)
@@ -84,13 +103,22 @@ earlier, on 4.x.
 - *Other kinds of model…* lists what the plug-ins can create, and hides when there are none.
 - Recent files show their folder as a tooltip. A file that no longer exists stays in grey, with *Remove from the list*.
 - A file dropped anywhere on the window opens in a new tab.
-- Examples open as copies, by the rules of [#2905](https://github.com/UnBBayes/unbbayes/issues/2905#issuecomment-8008073232).
+- Examples open in *Beliefs*, so the first thing a new user sees is an answer. They are copies, by the rules of [#2905](https://github.com/UnBBayes/unbbayes/issues/2905#issuecomment-8008073232).
 
 | State | What it shows |
 |---|---|
 | First use | No *Recent* part |
 | No examples installed | The right side shows *No examples are installed* and *Open from gallery…* |
-| The small picture can't be drawn | The card without it |
+| The small picture can't be drawn (and always in 5.0) | The card without it |
+
+## A new network
+
+![After: a new network, with one card that says how to start](../assets/design/core-5/light/18-empty.png#only-light)
+![After: a new network, with one card that says how to start](../assets/design/core-5/dark/18-empty.png#only-dark)
+
+- The card goes away with the first node. Until then, **See beliefs** is off.
+- *Chance* is ready after **Add a node**: a click on the canvas places *Node 1* with the states *yes* and *no*, half and half, and its name is selected, ready to type.
+- With no arcs, the last line of the node's panel says *Draw an arc from what influences it.*
 
 ## Editing: Model
 
@@ -100,7 +128,7 @@ earlier, on 4.x.
 | Part | Rules |
 |---|---|
 | **Tabs** (**Open, 2**) | One for each open file. A dot before the name means unsaved changes. ⌘W closes, ⌃Tab goes to the next. When they no longer fit, a menu at the end lists the rest |
-| **Model · Beliefs** | *Beliefs* compiles first when it has to. If the network can't be compiled, the view stays on *Model* and says why above the canvas |
+| **Model · Beliefs** | *Beliefs*, or **See beliefs**, compiles first when it has to. The button's tooltip says *Compile the network and show its beliefs*. If the network can't be compiled, the view stays on *Model* and says why above the canvas |
 | **Node list**, left | 252 px, can be resized or hidden. ⌘F puts the cursor in the filter. Choosing a node brings it into view |
 | **Tools** | *Select* is active again after one node is drawn; a double-click on a tool keeps it on. A plug-in's nodes come after *Utility* |
 | **Canvas** | The full name, with the states below it. A file opens at a size that fits the window, never above 100% |
@@ -108,9 +136,10 @@ earlier, on 4.x.
 
 **Names.** A node shows its label from the file, or its short name when it has none. A long name goes to a second line,
 then ends in "…", with the whole name as tooltip. **Opening a file never moves or saves a node's size:** a node whose
-larger box would touch another keeps its old size. *View › Names on nodes* goes back to short names.
+larger box would touch another keeps its old size. *View › Names on nodes* has *Full names* and *Short names*. They replace
+*View Description* and *View Name* of the canvas menu.
 
-**Arcs avoid nodes.** An arc that passes behind a node looks as if it started there. The positions in the files make this
+**Arcs avoid nodes (5.1).** In 5.0 arcs stay straight, and the selected node's arcs are blue. An arc that passes behind a node looks as if it started there. The positions in the files make this
 common, and more so in *Beliefs*, where the cards are larger:
 
 | Network | Arcs | Behind a node in Model | Behind a card in Beliefs |
@@ -123,7 +152,7 @@ common, and more so in *Beliefs*, where the cards are larger:
 (Counted with straight arcs, the positions in the files, nodes of 80 × 44 and cards 190 wide.)
 
 - An arc is straight, unless it would pass behind a node that isn't one of its ends. Then it is one gentle curve around that node, on the shorter side, at least 12 px away.
-- If neither side is free, it stays straight. Selecting a node colours its own arcs, so they can still be followed.
+- If neither side is free, it stays straight.
 - Arcs are straight while a node is being moved, and below 40% zoom.
 - The curve is only drawn. No position changes and nothing is saved.
 
@@ -140,10 +169,18 @@ used only while its text stays readable; if not, the text turns black or white.
 ![After: the table of a node under the network](../assets/design/core-5/dark/03-table.png#only-dark)
 
 - *Edit table*, or a double-click on a node, opens it under the network. It stays open for the next node, and the line above it can be dragged.
-- Typing a number in a node with two states fills in the other one. With more states, the title line says *Column 3 adds up to 0.9*, and **Fill** offers *Make each column add up to 1*.
+- Typing a number in a node with two states fills in the other one. With more states, or after a paste, a column may be left that doesn't add up. See below.
 - **Fill** has today's three functions: make each column add up to 1, the same probability for every state, and share what is left of a column among its zeros.
 - A plug-in's tabs stand on the title line, before **Fill**.
-- An error stays in the table: the cell gets a red outline and the title line says what is wrong. No message box.
+- What is wrong stays marked in the table, and the title line says it. No message box.
+
+![After: a table whose third column adds up to 0.9](../assets/design/core-5/light/19-table-error.png#only-light)
+![After: a table whose third column adds up to 0.9](../assets/design/core-5/dark/19-table-error.png#only-dark)
+
+**A column that doesn't add up to 1** keeps its numbers, with an outline, its total in the warning colour, and *! Column 3
+adds up to 0.9* on the title line and in the node's panel. **Make it add up to 1** divides the column by its total. The
+network can be saved like this. **See beliefs** then stays on *Model*, opens this table and shows the column. Text that
+isn't a number isn't accepted: the cell goes back to what it was, and the title line says why.
 
 ![After: a table with 54 columns, scrolling under the network](../assets/design/core-5/light/12-wide-table.png#only-light)
 ![After: a table with 54 columns, scrolling under the network](../assets/design/core-5/dark/12-wide-table.png#only-dark)
@@ -164,17 +201,32 @@ paged tables.
 ![After: the compiled network with three observations](../assets/design/core-5/dark/04-beliefs.png#only-dark)
 
 - **Observe:** a click on a state, on a card or in the list. Another click takes it back. The panel offers the same as a choice, for the keyboard.
-- **Update:** beliefs change at once. *More › Update while I work* turns that off, and **Update** then appears next to *Clear evidence*. It turns itself off, and says so, when an update takes more than 2 seconds.
-- **Bars (Open, 3):** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed.
+- **Update:** beliefs change at once. *More › Update while I work* turns that off. It starts off when compiling took more than 2 seconds, and with any algorithm but Core's junction tree, and the status line says so.
+- While an update runs, the window takes no input. The wait state shows only after 0.2 seconds.
+- **Not this state:** ⌘ and a double-click, as today, or a right-click on the state. The *Evidence* list shows *not no*.
+- **Bars (Open, 3):** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed. Uncertain evidence has a dashed outline and ≈, and its bars stay blue and neutral.
 - **What the evidence changed:** each state's bar, with a line where it was before any evidence.
-- **Edit in Model** goes to the same node in *Model*. The evidence is kept, unless the edit changes that node's states.
+- **Edit in Model** goes to the same node in *Model*. The evidence is kept by the names of the node and the state. If an edit removes one, the status line says which observation was dropped.
 
 | State | What it shows |
 |---|---|
 | No evidence | *Click a state on the canvas to say what you observed.* |
-| Compiling | *Compiling…* and a bar in the status line. After 1 second, also in the middle of the canvas |
-| The evidence contradicts itself | A line above the canvas: *These observations can't all be true together.* with **Undo the last one**. The beliefs before it stay |
-| The table no longer matches (edited since) | Compiles again on the way back to *Beliefs* |
+| Compiling, or an update that takes more than 0.2 s | *Compiling…* and a bar in the status line. After 1 second, also in the middle of the canvas |
+| An observation is impossible with the others | It isn't added, and a line above the canvas says so. The beliefs stay as they were |
+| The beliefs are out of date | They fade, with **Update** above them. The observation that isn't counted yet says so in the list |
+| The network was edited since | Compiles again on the way back to *Beliefs* |
+
+![After: an observation that contradicts the others isn't added](../assets/design/core-5/light/20-contradiction.png#only-light)
+![After: an observation that contradicts the others isn't added](../assets/design/core-5/dark/20-contradiction.png#only-dark)
+
+**Impossible evidence.** A state whose probability is exactly 0 can't be observed, so UnBBayes refuses it before anything
+is calculated. Someone who thinks it is possible has two ways on: take another observation back, or correct the table.
+Several observations that arrive together, such as from a file or a plug-in, are all taken back, and the line reads *These
+observations can't all be true together.* This needs [#2923](https://github.com/UnBBayes/unbbayes/issues/2923) first:
+today every probability becomes 0, and the numbers stay wrong after one observation is taken back.
+
+![After: beliefs from before the last change, with Update above them](../assets/design/core-5/light/21-out-of-date.png#only-light)
+![After: beliefs from before the last change, with Update above them](../assets/design/core-5/dark/21-out-of-date.png#only-dark)
 
 ![After: the Oil Wildcatter network, with expected values on its decisions](../assets/design/core-5/light/05-decisions.png#only-light)
 ![After: the Oil Wildcatter network, with expected values on its decisions](../assets/design/core-5/dark/05-decisions.png#only-dark)
@@ -193,6 +245,8 @@ follows from that decision's best choice, and says so in its title line:
 | *Drill?* | *best choice for each result* | closed: yes, 77.5. open: yes, 22.9. diffuse: no, −10.0 | The same, with each result observed in turn |
 
 - The numbers are what UnBBayes 4.50.0 gives in those situations. They include the 10 the test costs.
+- When two choices are equally good, the card says so, and the nodes after it show no numbers. A result with probability 0 is left out.
+- Only the next decision is filled in. Decisions after it say *Decide … first*.
 - As soon as the user decides or observes something, the cards show the numbers for that. After *Seismic test?* = no, *Drill?* shows 20 and 0, and its title line says *expected value*.
 - A decision with more than five possible results shows the five most likely and *12 more*. With more than 100, the card says only *Depends on what you know by then*.
 - If the best plan can't be calculated, the card shows no numbers and says *Decide Seismic test? first*. **A number that ignores an open decision is never shown.**
@@ -202,20 +256,28 @@ follows from that decision's best choice, and says so in its title line:
 
 **Uncertain evidence** asks how often the sign would be seen in each state. The numbers go to the same likelihood
 calculation as today. With soft evidence on in Options, the panel offers a second choice: *I know the probability itself*.
+Sliders are for up to five states. 5.0 opens today's dialog from the panel instead.
+
+![After: uncertain evidence about a node with 77 states, as a grid (Core 5.1)](../assets/design/core-5/light/22-uncertain-many.png#only-light)
+![After: uncertain evidence about a node with 77 states, as a grid (Core 5.1)](../assets/design/core-5/dark/22-uncertain-many.png#only-dark)
+
+**More than five states** use a grid in the place of the probability table. A column can be pasted from a spreadsheet.
+*After* shows what the node's own beliefs become, before anything is applied. The other nodes change with **Apply**. A
+state that is 0 in the column becomes impossible, and a column of zeros can't be applied.
 
 ## Large networks
 
-![After: Pathfinder in Model, with a node and its neighbours named](../assets/design/core-5/light/09-large-model.png#only-light)
-![After: Pathfinder in Model, with a node and its neighbours named](../assets/design/core-5/dark/09-large-model.png#only-dark)
+![After: Pathfinder in Model, with a node and its neighbours named (Core 5.1)](../assets/design/core-5/light/09-large-model.png#only-light)
+![After: Pathfinder in Model, with a node and its neighbours named (Core 5.1)](../assets/design/core-5/dark/09-large-model.png#only-dark)
 
-Below 40% zoom, the words on the nodes would be too small to read, so nodes become marks and only the important ones have a
+**In 5.1.** 5.0 fits the whole network in the window, with every node as it is. Below 40% zoom, the words on the nodes would be too small to read, so nodes become marks and only the important ones have a
 name: the selected node and its neighbours in *Model*; the observed nodes in *Beliefs*. Other names appear under the
 mouse. A name that would cover another is left out, and the panel lists it.
 
-![After: Pathfinder in Beliefs, with two observations](../assets/design/core-5/light/10-large-beliefs.png#only-light)
-![After: Pathfinder in Beliefs, with two observations](../assets/design/core-5/dark/10-large-beliefs.png#only-dark)
+![After: Pathfinder in Beliefs, with two observations (Core 5.1)](../assets/design/core-5/light/10-large-beliefs.png#only-light)
+![After: Pathfinder in Beliefs, with two observations (Core 5.1)](../assets/design/core-5/dark/10-large-beliefs.png#only-dark)
 
-In *Beliefs*, the selected node shows its card at a readable size.
+In *Beliefs*, the selected node shows its card at a readable size (5.1).
 
 ![After: a node with 77 states, and only the nodes around SINUSES](../assets/design/core-5/light/11-many-states.png#only-light)
 ![After: a node with 77 states, and only the nodes around SINUSES](../assets/design/core-5/dark/11-many-states.png#only-dark)
@@ -223,12 +285,45 @@ In *Beliefs*, the selected node shows its card at a readable size.
 **Many states.** A card shows at most five states, the most likely first, and one line with the number and the total of
 the others. Five or fewer keep the order of the file. The panel has all of them, with a filter from 10 states on.
 
+## Two networks side by side
+
+![After: two copies of a network side by side, one with uncertain evidence](../assets/design/core-5/light/23-side-by-side.png#only-light)
+![After: two copies of a network side by side, one with uncertain evidence](../assets/design/core-5/dark/23-side-by-side.png#only-dark)
+
+- *Window › Tile* puts the open tabs next to each other, each with its title and ×. *Window › Tabs*, or a double-click on a title, goes back.
+- To compare two sets of evidence, *More › Open a copy* opens the same network with the same evidence in a new tab. The copy isn't linked to the file, so *Save* asks for a name.
+- A tile narrower than 1000 px has its list and its panel behind the buttons **List** and **Details**.
+- Tiles don't scroll or zoom together. *Compare*, with the differences marked, is for 5.1.
+
+## Closing and quitting
+
+![After: quitting with unsaved changes, a running question and a learning run](../assets/design/core-5/light/24-quit.png#only-light)
+![After: quitting with unsaved changes, a running question and a learning run](../assets/design/core-5/dark/24-quit.png#only-dark)
+
+- One question for everything that is open, never one dialog after another. Only what would be lost is listed. A network with changes has *Save it*, already checked.
+- **Closing one tab** asks the same about that tab: **Save**, **Don't save**, **Cancel** ([#2908](https://github.com/UnBBayes/unbbayes/issues/2908)).
+- The button says what it does: **Save and quit**, or **Quit without saving** when nothing is checked. Esc means *Keep working*.
+- While a network compiles, its tab can't close, as today. A plug-in's work that UnBBayes doesn't know about isn't listed.
+
+## MEBN and Learning in this window
+
+![After: the MEBN editor's Beliefs as a tab of the Core window](../assets/design/core-5/light/16-mebn.png#only-light)
+![After: the MEBN editor's Beliefs as a tab of the Core window](../assets/design/core-5/dark/16-mebn.png#only-dark)
+
+![After: MEBN Learning as a tab of the Core window](../assets/design/core-5/light/17-learning.png#only-light)
+![After: MEBN Learning as a tab of the Core window](../assets/design/core-5/dark/17-learning.png#only-dark)
+
+The plug-ins ship on their own, and each has its own page: [MEBN editor 2.0](https://github.com/UnBBayes/unbbayes/pull/2868) and
+[MEBN Learning](https://github.com/UnBBayes/unbbayes/pull/2850). They are here to show one product: the same tabs, view
+switch, evidence list, belief cards and panel on the right. MEBN has a third view, *Map*, and its main button is **Ask…**,
+because a MEBN model has no beliefs until someone asks a question.
+
 ## Options
 
 ![After: the options of a network](../assets/design/core-5/light/08-options.png#only-light)
 ![After: the options of a network](../assets/design/core-5/dark/08-options.png#only-dark)
 
-Four pages: *Calculation*, *Tables*, *Nodes and names*, *Log*. Each algorithm says in one line what it is good for; a
+Four pages: *Calculation*, *Tables*, *Nodes and names* (with the decimals), *Log*. Each algorithm says in one line what it is good for; a
 plug-in's gets *From a plug-in* and its own settings below. An algorithm without that line shows only its name. *OK* is
 off while a setting is not valid, and the field says why.
 
@@ -246,7 +341,7 @@ off while a setting is not valid, and the field says why.
 |---|---|
 | New, Open, Save | The tool bar, with words, and the File menu |
 | Light, dark and system theme (3 buttons) | One button at the top right, and *View › Look and Feel* |
-| Cascade, tile (3 buttons) | The *Window* menu |
+| Cascade, tile (3 buttons) | The *Window* menu, with *Tabs* to go back. See [side by side](#two-networks-side-by-side) |
 | User guide, Assistant, plug-in buttons | The right end of the tool bar, and the *Help* and *Plugins* menus |
 | *View › Toolbars*: show or hide each bar | Goes away: there is only one bar |
 | *View › Evidence Tree Order* | **List**, next to *Nodes* in Beliefs, and the *View* menu |
@@ -256,10 +351,11 @@ off while a setting is not valid, and the field says why.
 
 | Today | Core 5.0 |
 |---|---|
-| Print graph, print table, and their previews (4 buttons) | ***File › Print…***, also in **More**. One window: choose the network or a table, see the preview, print |
+| Print graph, print table, and their previews (4 buttons) | ***File › Print…*** (⌘P), also in **More**. One window: choose the network or a table, see the preview, print |
 | Save graph or table as an image (2 buttons) | ***File › Save as picture…***, also in **More**, with the same choice |
 | Select, the node tools, arc, delete | The row above the network, with words. A plug-in's nodes come after *Utility* |
-| Compile | **Compile**, or a click on **Beliefs** |
+| Compile | **See beliefs**, or a click on **Beliefs** |
+| Right-click on the canvas: *View Name*, *View Description* | *View › Names on nodes*: *Short names*, *Full names*, for every network |
 | Evaluate | **More › Test its accuracy…** |
 | Global Option | **More › Options…** |
 | Hierarchy | **More › Groups of nodes…** |
@@ -281,26 +377,38 @@ off while a setting is not valid, and the field says why.
 | Expand all, collapse all | **List › Open all** and **Close all** |
 | Order: *Graph Position*, *Alphabetical*, *File Order* | **List › As on the canvas**, **Alphabetical**, **As in the file** |
 | Order: *Evidence First* | **List › Observed nodes on top**. It works together with the other three |
-| Propagate evidence (⌘P) | Beliefs update by themselves. **More › Update now** (⌘P) when that is off |
+| Propagate evidence (⌘P) | Beliefs update by themselves. **More › Update now** (⌘↩) when that is off. ⌘P now prints, as in other programs |
 | Log | **More › How it was calculated…** |
+| Junction-tree view (when its option is on) | A tab of its own after compiling, by *Options › Calculation › Show the junction tree after compiling* |
 | Reset beliefs (⌘R) | **Clear evidence** |
 | Remove the selected node's evidence (⇧⌘R) | The × in the *Evidence* list, or another click on the state |
-| *Not this state* (⌘ and double-click) | The same, and a right-click on the state |
+| *Not this state* (⌘ and double-click) | The same, and a right-click on the state. The *Evidence* list shows it as *not yes* |
 | Likelihood, soft evidence | *Uncertain evidence…*, in the panel on the right |
 | *Bounds from the tables' ranges* | A part of the panel on the right, for the networks that have ranges |
 | Return to edit mode | **Model** |
 
+**Nothing is dropped** except *View › Toolbars*, which has no bars left to show or hide.
+
 ## How it is built
 
-These are proposals for the Uber TL, who decides.
+The Uber TL reviewed these on [the pull request](https://github.com/UnBBayes/unbbayes/pull/2920), and they include the answers.
 
-- **D1. Tabs without breaking plug-ins.** Every plug-in window is an `UnBBayesModule`, which is a `JInternalFrame`. Keep the desktop and its frames, always maximised and without a title bar, and draw the tabs from the list of frames. *Tile* and *Cascade* give the frames their title bars back. No plug-in changes.
-- **D2. The start page is not a frame.** It shows when its tab is chosen or no frame is open, so code that asks for the selected frame gets what it gets today.
+- **D1. Tabs without breaking plug-ins.** Keep the desktop and its frames, maximised and without a title bar, and draw the tabs from the desktop's frames.
+    - A tab is a frame, not an `UnBBayesModule`: MEBN Learning's report and the junction-tree view are plain `JInternalFrame`s.
+    - Tabs keep their own order, because `getAllFrames()` changes its order with every selection.
+    - A frame gets a tab only if it is still there and visible when the event ends. Some plug-ins add and remove themselves at once, or leave without a close event.
+    - Core puts the layout back after a plug-in's `setBounds` and after a change of theme.
+    - *Tile* and *Cascade* leave the maximised state first.
+    - × and ⌘W use the frame's own close action, so what can refuse a close still does.
+- **D2. The start page is not a frame.** It stands beside the desktop. Choosing its tab also deselects the frame, so *Save* or a plug-in never acts on a network that the user can't see. A frame that opens brings its own tab forward.
 - **D3. One set of parts.** The side list, the panel on the right, the tool with a word, the view switch and the title line become shared components in Core. MEBN editor 2.0 needs the same ones.
-- **D4. Colours only from `CanvasPalette`.** New roles: control outline, observed, most likely, other states.
-- **D5. Curved arcs** need a new shape in `UShapeLine`, which draws a straight `Line2D` today. Clicks, the arrow head and the picture export must follow the curve.
-- **D6. The best plan (#627)** takes one update for the best choice, and one more for each result of the next decision, on a copy of the network, so the user's own evidence is never touched.
-- **D7. Beliefs before evidence** are kept when the network compiles. *What the evidence changed* reads them.
+- **D4. Colours only from `CanvasPalette`.** New roles: control outline, observed, most likely, other states. The theme's outlines (`Component.borderColor` and the check boxes') go to at least 3:1, and its link colour (`Component.linkColor`), 3.7:1 in light and 4.2:1 in dark today, to at least 4.5:1.
+- **D5. Curved arcs, 5.1.** They need a new shape in `UShapeLine`, which draws a straight `Line2D` today. Clicks, the arrow head, the picture export and the plug-ins that draw arcs must follow the curve.
+- **D6. The best plan (#627)** takes one update for the best choice, and one more for each result of the next decision, on a copy of the network, so the user's own evidence is never touched. It belongs in Core, not in the window, so that the web version and the Assistant's tools give the same answer. Tests: *oil-wildcatter*, a network with three decisions, and one with a tie.
+- **D7. Beliefs before evidence** are copied when the network compiles, and the engine never writes to the copy. *What the evidence changed* reads them.
+- **D8. Updates run in the background,** with the window closed to input, as compiling does today. Measured on 4.50.0 with up to three observations, the median update takes under 0.1 ms for *asia* and *alarm*, and 7 ms for *Pathfinder*. An update can't be stopped halfway, so the time that compiling took decides whether they start at once.
+- **D9. Evidence kept from *Beliefs* to *Model* and back** is new: compiling clears it today. It is kept by the names of the node and the state.
+- **D10. Small pull requests on main,** behind a start-up setting that is off until 5.0. The releases before it show today's window.
 
 | Plug-ins add | Where it shows in 5.0 | Must keep working |
 |---|---|---|
@@ -309,7 +417,11 @@ These are proposals for the Uber TL, who decides.
 | `PluginNode` | A tool after *Utility* | Its icon, shape, and its panel instead of the table |
 | `ProbabilityFunctionPanel` | A tab on the table's title line | The panel as it is |
 | `PNIO`, `ResourceBundle` | File types and texts | The same |
-| `ICompilationPanelBuilder` (used by LPE) | *Beliefs* shows the plug-in's panel instead | Has no declared extension point, so it needs its own check |
+| A panel of its own for *Beliefs* (LPE puts Core's inside one of its tabs) | *Beliefs* shows the plug-in's panel | *Model* and *Beliefs* stay two cards of the window's `CardLayout`, with today's names. `getNetWindowCompilation()` returns a `PNCompilationPane` with live parts |
+| Work on the return to *Model* (NoisyMax) | *Model* | *Model* is really hidden while *Beliefs* shows |
+
+No new extension point in 5.0. Checked with the published ZIP files, unchanged: LPE compiles, shows its tabs and returns to
+*Model*; NoisyMax returns to *Model* with the original network.
 
 ```mermaid
 flowchart LR
@@ -326,12 +438,17 @@ flowchart LR
 
 ## Words
 
+One list for Core, the MEBN editor and MEBN Learning. *Evidence* is the heading, an *observation* is one item of it, and
+*observe* is the verb. The screen never says *finding*, *edge*, *results* or *export image*.
+
 | English | Português |
 |---|---|
 | New · Open… · Save · Undo · Redo | Novo · Abrir… · Salvar · Desfazer · Refazer |
 | Start · Recent · Try an example · Learn | Começar · Recentes · Experimente um exemplo · Aprender |
 | Model · Beliefs | Modelo · Crenças |
-| Compile · Clear evidence · Update | Compilar · Limpar evidências · Atualizar |
+| See beliefs (tooltip: Compile…) · Clear evidence · Update | Ver crenças (dica: Compilar…) · Limpar evidências · Atualizar |
+| Evidence · 3 observations · observe | Evidências · 3 observações · observar |
+| Ask… · question (MEBN and Learning) | Perguntar… · pergunta |
 | Select · Chance · Decision · Utility · Arc · Delete | Seleção · Probabilidade · Decisão · Utilidade · Arco · Excluir |
 | Edit table · Fill · Open large | Editar tabela · Preencher · Abrir grande |
 | Every column adds up to 1 | Todas as colunas somam 1 |
@@ -346,38 +463,78 @@ flowchart LR
 | Observed nodes on top · Open all · Close all | Observados no topo · Abrir todos · Fechar todos |
 | How it was calculated… · Test its accuracy… | Como foi calculado… · Testar a acurácia… |
 | Print… · Save as picture… · Options… | Imprimir… · Salvar como imagem… · Opções… |
+| Column 3 adds up to 0.9 · Make it add up to 1 | A coluna 3 soma 0,9 · Fazer somar 1 |
+| Tuberculosis or cancer = no can't be true together with what you observed. It wasn't added. | Tuberculose ou câncer = não é impossível com o que você observou. Não foi adicionado. |
 | These observations can't all be true together. | Estas observações não podem ser todas verdadeiras ao mesmo tempo. |
+| These beliefs are from before your last change. | Estas crenças são de antes da sua última mudança. |
+| Open a copy · Tile · Tabs · List · Details | Abrir uma cópia · Lado a lado · Abas · Lista · Detalhes |
+| Quit UnBBayes? · Save and quit · Quit without saving · Keep working | Sair do UnBBayes? · Salvar e sair · Sair sem salvar · Continuar trabalhando |
 
 ![The Beliefs view in Portuguese](../assets/design/core-5/light-pt/04-beliefs.png)
 
+![A new network in Portuguese](../assets/design/core-5/light-pt/18-empty.png)
+
+![Quitting, in Portuguese](../assets/design/core-5/light-pt/24-quit.png)
+
 ## Accessibility
 
-- **Keyboard:** F6 goes from part to part: tool bar, tabs, list, canvas, panel. On the canvas, the arrow keys move between nodes, Enter opens the table in *Model*, and Space observes the state in *Beliefs*.
+![After: a belief card with the keyboard's focus, and the keys below the canvas](../assets/design/core-5/light/26-keyboard.png#only-light)
+![After: a belief card with the keyboard's focus, and the keys below the canvas](../assets/design/core-5/dark/26-keyboard.png#only-dark)
+
+**Keyboard.** Everything works without a mouse. The line with the keys shows while the canvas has the focus from the
+keyboard. *View › Keys* hides it.
+
+| Key | What it does |
+|---|---|
+| F6, ⇧F6 | Next part, previous part: tool bar, tabs, list, canvas, table, panel |
+| Tab | Next control inside a part. On the canvas and in the lists, Tab leaves them |
+| ↑ ↓ on a card | Next state |
+| ⌥ and an arrow on a card, an arrow alone in *Model* | The nearest node in that direction |
+| Space | Observes the state, or takes it back |
+| Enter | Opens the table in *Model* |
+| Esc | Closes what opened last: a menu, the table, the panel. The focus returns to where it was |
+
+**Focus** is an outline 2 px wide in the text colour, 3 px outside the part, so it is never mistaken for the blue of
+*selected* or the green of *observed*. After an observation, the focus stays on the state.
+
+![After: the window at 640 × 400, which is what text at 200% leaves of 1280 × 800](../assets/design/core-5/light/25-small.png#only-light)
+![After: the window at 640 × 400, which is what text at 200% leaves of 1280 × 800](../assets/design/core-5/dark/25-small.png#only-dark)
+
+**Small windows and large text.** The picture is 640 × 400, which is what text at 200% leaves of a 1280 × 800 screen.
+
+| Width | What changes |
+|---|---|
+| Below 1000 px | **Details** opens the panel over the canvas |
+| Below 800 px | **List** does the same for the list. The tool bar shows its pictures without words, on one line with the view switch. The words stay as tooltips and for screen readers |
+| Below 640 px | Not supported. The window doesn't get smaller |
+
 - **Contrast:** text has at least 4.5:1 in both themes, and outlines and bars at least 3:1. Measured on the mockups' colours: the lowest text is blue on the canvas, 4.8:1, and the lowest mark is the observed green, 3.3:1, both in light.
 - **Two colours of today are too weak** and aren't used for controls: the node border (1.5:1 in light, 1.4:1 in dark) and the dot of a chance node in light (2.97:1). The border stays only for lines inside tables.
 - **Never colour alone:** observed has a check mark, *best choice* is written, and the most likely state comes first or has the highest number.
 - **Screen readers:** a card reads *Has lung cancer: yes 44.4%, no 55.6%*, and *observed* when it is.
-- **Narrow windows:** the words in the tool bar go before the pictures do. Below 1000 px, the panel on the right opens over the canvas.
 
 ## Risks
 
 - **Plug-ins that depend on a frame's title bar or size** may look wrong with D1. The plug-in checks of the release cover each one.
-- **Updating at once** can be slow in a large network, so it turns itself off (see *Beliefs*).
+- **MEBN Learning puts the original model, the learned one and its report side by side.** In 5.0 they are three tabs, and *Tile* brings them together. Its new design has one window.
+- **Updating at once** can be slow in a large network, so it starts off when compiling was slow (see *Beliefs*).
+- **Two fixes come first:** contradictory evidence (#2923), without which 5.0 can't ship, and closing with unsaved changes (#2908).
 - **People who know the icons** lose them. The table above goes in the release notes and the user guide, and each new menu item keeps its old shortcut.
 - **Too much for one release.** The nine parts ship in the order below, and the last ones can move to 5.1 without breaking the first.
 - **The web editor** has the green-to-blue bars approved earlier. If Rommel accepts question 3, it needs the same change, or the two will disagree.
 
 ## Plan
 
-Each phase leaves Core working and can be released.
+Each phase leaves Core working and can be released. Phase 1 comes first because the MEBN editor 2.0 waits for it. If time
+runs out, decisions keep today's look in the new colours.
 
 | Phase | Builds | Done when |
 |---|---|---|
-| 1 | Palette roles and shared parts (D3, D4) | A test checks every contrast on this page, in both themes |
-| 2 | Main window, tabs, menus (parts 1, 9) | Every plug-in's window opens, saves and closes in a tab |
+| 1 | Palette roles, theme colours and shared parts (D3, D4) | A test checks every contrast on this page, in both themes |
+| 2 | Main window, tabs, menus, quitting (parts 1, 9) | Every plug-in's window opens, saves and closes in a tab. LPE and NoisyMax pass with their published ZIP files |
 | 3 | Model and the table (3, 4) | The first-network tutorial works from start to end with the new tools |
-| 4 | Beliefs, uncertain evidence, options (5, 7, 8) | *asia.net* with three observations shows the numbers of 4.50.0 |
-| 5 | Start page and decisions (2, 6) | A new user opens an example with one click. *oil-wildcatter* shows the numbers of this page |
+| 4 | Beliefs, uncertain evidence, options (5, 7, 8) | #2923 is fixed. *asia.net* with three observations shows the numbers of 4.50.0, and an impossible one changes nothing |
+| 5 | Start page and decisions (2, 6) | A new user opens an example with one click. *oil-wildcatter* shows no number that ignores an open decision |
 
 **Done when, for the release:** every row of the tables in [Where every function goes](#where-every-function-goes) works
 in the program; each picture on this page has its real counterpart in light, dark and Portuguese; and no plug-in needed a
@@ -388,5 +545,6 @@ change.
 They are Swing components painted off screen, not a working program. UnBBayes 4.50.0 calculated the numbers for the
 networks that come with it: *asia*, *oil-wildcatter*, *Pathfinder* (with *SINUSES* and *FCB* observed) and *alarm*. The
 decisions screen has the numbers of *oil-wildcatter* with *Seismic test?* = yes, as its section explains. The
-recent files and their dates are illustrative, and the 80% and 20% of the uncertain evidence are made up. The *before*
+recent files and their dates are illustrative, and the numbers typed as uncertain evidence are made up. In the grid,
+*After* is *Now* times the typed column, scaled to add up to 1. The MEBN and Learning pictures come from their own pages. The *before*
 picture is UnBBayes 4.50.0. Source: `tools/design-mockups/`.

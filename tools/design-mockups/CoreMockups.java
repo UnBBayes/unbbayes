@@ -36,10 +36,10 @@ public final class CoreMockups {
 			s.put("01-start", () -> app(0, start(), t("Ready.", "Pronto."), null));
 			s.put("02-model", () -> app(1, document(0, null, nodesSide("D"), modelCanvas("D", null), nodeInspector()), t("8 nodes · 8 arcs", "8 nós · 8 arcos"), "100%"));
 			s.put("03-table", () -> app(1, document(0, null, nodesSide("D"), modelCanvas("D", tablePanel()), nodeInspector()), t("8 nodes · 8 arcs", "8 nós · 8 arcos"), "100%"));
-			s.put("04-beliefs", () -> app(1, document(1, null, beliefSide("L"), new Beliefs("L"), evidenceInspector()), t("Junction tree · updated in 0.02 s", "Árvore de junção · atualizado em 0,02 s"), "100%"));
-			s.put("05-decisions", () -> app(2, document(1, null, oilSide(), new Oil(), decisionInspector()), t("Junction tree · updated in 0.01 s", "Árvore de junção · atualizado em 0,01 s"), "100%"));
+			s.put("04-beliefs", () -> app(1, document(1, null, beliefSide("L"), new Beliefs("L"), evidenceInspector()), t("Dyspnoea? observed as yes · junction tree, 0.02 s", "Dispneia? observada como sim · árvore de junção, 0,02 s"), "100%"));
+			s.put("05-decisions", () -> app(2, noEvidence(document(1, null, oilSide(), new Oil(), decisionInspector())), t("Junction tree · updated in 0.01 s", "Árvore de junção · atualizado em 0,01 s"), "100%"));
 			s.put("06-states", () -> app(1, document(0, null, nodesSide("X"), modelCanvas("X", null), statesInspector()), t("8 nodes · 8 arcs", "8 nós · 8 arcos"), "100%"));
-			s.put("07-uncertain", () -> app(1, document(1, null, beliefSide("L"), new Beliefs("L"), uncertainInspector()), t("Junction tree · updated in 0.02 s", "Árvore de junção · atualizado em 0,02 s"), "100%"));
+			s.put("07-uncertain", () -> app(1, document(1, null, beliefSide("L"), new Beliefs("L"), uncertainInspector()), t("Dyspnoea? observed as yes · junction tree, 0.02 s", "Dispneia? observada como sim · árvore de junção, 0,02 s"), "100%"));
 			s.put("08-options", CoreMockups::options);
 			s.put("09-large-model", CoreLargeMockups::model);
 			s.put("10-large-beliefs", CoreLargeMockups::farBeliefs);
@@ -48,9 +48,10 @@ public final class CoreMockups {
 			s.put("13-large-table", CoreLargeMockups::large);
 			s.put("14-beliefs-menus", CoreLargeMockups::menus);
 			s.put("15-model-menus", CoreLargeMockups::fileMenu);
+			CoreStatesMockups.add(s);
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
-					DesignKit.paint(v.get(), W, H, new File(a[0], k + ".png"));
+					DesignKit.paint(v.get(), k.contains("small") ? W / 2 : W, k.contains("small") ? H / 2 : H, new File(a[0], k + ".png"));
 				}
 			});
 		});
@@ -96,7 +97,7 @@ public final class CoreMockups {
 			bar.add(new JMenu(s));
 		}
 		JComponent tools = DesignKit.row(2, act("file-plus", t("New", "Novo"), true), act("folder-open", t("Open…", "Abrir…"), true), act("save", t("Save", "Salvar"), tab > 0), DesignKit.bar(),
-				act("undo-2", t("Undo", "Desfazer"), false), redo(), DesignKit.push(), act("search", t("Search commands…", "Buscar comandos…"), true), DesignKit.bar(), act("sun", "", true), act("circle-question-mark", "", true));
+				act("undo-2", t("Undo", "Desfazer"), undo), redo(), DesignKit.push(), act("search", t("Search commands…", "Buscar comandos…"), true), DesignKit.bar(), act("sun", "", true), act("circle-question-mark", "", true));
 		JPanel head = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 		head.add(DesignKit.edge(bar, 0, 0, 1, 0), BorderLayout.NORTH);
 		head.add(DesignKit.pad(tools, 4, 6, 4, 6));
@@ -104,7 +105,9 @@ public final class CoreMockups {
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
 		x.add(head, BorderLayout.NORTH);
 		x.add(content);
-		x.add(DesignKit.status(status, zoom), BorderLayout.SOUTH);
+		if (status != null) { // a module brings its own status line
+			x.add(DesignKit.status(status, zoom), BorderLayout.SOUTH);
+		}
 		return x;
 	}
 
@@ -298,9 +301,19 @@ public final class CoreMockups {
 
 	// ---- a network window ----
 
+	/** Observing is undoable: the last document asked for shows evidence. */
+	static boolean undo;
+
+	/** Nothing observed yet, so there is nothing to undo. */
+	static JComponent noEvidence(JComponent c) {
+		undo = false;
+		return c;
+	}
+
 	static JComponent document(int mode, String note, JComponent side, JComponent centre, JComponent right) {
+		undo = mode == 1;
 		JComponent r = DesignKit.row(8, DesignKit.segments(mode, t("Model", "Modelo"), t("Beliefs", "Crenças")), DesignKit.push(), DesignKit.menu(t("More", "Mais")),
-				mode == 0 ? DesignKit.primary(t("Compile", "Compilar")) : DesignKit.button(t("Clear evidence", "Limpar evidências")));
+				note != null ? disabled(DesignKit.primary(t("See beliefs", "Ver crenças"))) : mode == 0 ? DesignKit.primary(t("See beliefs", "Ver crenças")) : DesignKit.button(t("Clear evidence", "Limpar evidências")));
 		JPanel head = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 		head.add(DesignKit.pad(r, 8, 12, 8, 12));
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.p.canvas());
@@ -470,21 +483,31 @@ public final class CoreMockups {
 	}
 
 	static JComponent nodeInspector() {
+		return nodeInspector(-1);
+	}
+
+	static JComponent nodeInspector(int bad) {
 		return inspector(t("Chance node", "Nó de probabilidade"), DesignKit.caption(t("Name", "Nome")), DesignKit.gap(3), DesignKit.field(node("D").label(), ""), DesignKit.gap(10), DesignKit.caption(t("Short name, for formulas and files", "Nome curto, para fórmulas e arquivos")), DesignKit.gap(3),
 				DesignKit.field("D", ""), DesignKit.gap(18), head(t("States", "Estados"), t("Edit…", "Editar…")), DesignKit.gap(6), DesignKit.row(6, DesignKit.chip(yes()), DesignKit.chip(no()), DesignKit.push()), DesignKit.gap(18),
 				head(t("Depends on", "Depende de"), null), DesignKit.gap(4), DesignKit.item(-8, DesignKit.glyph(CH), node("B").label(), null, false), DesignKit.item(-8, DesignKit.glyph(CH), node("E").label(), null, false), DesignKit.gap(16),
-				head(t("Probability table", "Tabela de probabilidades"), null), DesignKit.gap(4), DesignKit.caption(t("2 states × 4 cases, all add up to 1", "2 estados × 4 casos, todos somam 1")), DesignKit.gap(8), DesignKit.row(0, DesignKit.button(t("Edit table", "Editar tabela")), DesignKit.push()), DesignKit.gap(18),
+				head(t("Probability table", "Tabela de probabilidades"), null), DesignKit.gap(4), bad < 0 ? DesignKit.caption(t("2 states × 4 cases, all add up to 1", "2 estados × 4 casos, todos somam 1")) : DesignKit.text(t("! Column 3 adds up to 0.9", "! A coluna 3 soma 0,9") + "  ", Font.PLAIN, 11.5f, DesignKit.p.warning()), DesignKit.gap(8), DesignKit.row(0, DesignKit.button(t("Edit table", "Editar tabela")), DesignKit.push()), DesignKit.gap(18),
 				head(t("Appearance", "Aparência"), t("Colour and size…", "Cor e tamanho…")));
 	}
 
 	// ---- the table ----
 
 	static JComponent tablePanel() {
+		return tablePanel(-1);
+	}
+
+	/** @param bad a column that doesn't add up to 1, or -1 */
+	static JComponent tablePanel(int bad) {
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.panel());
-		JLabel ok = DesignKit.text(t("✓ Every column adds up to 1", "✓ Todas as colunas somam 1"), Font.PLAIN, 12.5f, DesignKit.p.mutedText());
-		JComponent head = DesignKit.row(12, DesignKit.section(t("Table of ", "Tabela de ") + node("D").label()), ok, DesignKit.push(), DesignKit.menu(t("Fill", "Preencher")), DesignKit.text("×", Font.PLAIN, 18f, DesignKit.p.mutedText()));
+		JLabel ok = bad < 0 ? DesignKit.text(t("✓ Every column adds up to 1", "✓ Todas as colunas somam 1"), Font.PLAIN, 12.5f, DesignKit.p.mutedText())
+				: DesignKit.text(t("! Column " + (bad + 1) + " adds up to 0.9  ", "! A coluna " + (bad + 1) + " soma 0,9  "), Font.BOLD, 12.5f, DesignKit.p.warning());
+		JComponent head = DesignKit.row(12, DesignKit.section(t("Table of ", "Tabela de ") + node("D").label()), ok, bad < 0 ? DesignKit.push() : DesignKit.link(t("Make it add up to 1", "Fazer somar 1")), DesignKit.push(), DesignKit.menu(t("Fill", "Preencher")), DesignKit.text("×", Font.PLAIN, 18f, DesignKit.p.mutedText()));
 		x.add(DesignKit.pad(head, 9, 14, 9, 14), BorderLayout.NORTH);
-		x.add(DesignKit.pref(new Cpt(), 100, 158));
+		x.add(DesignKit.pref(new Cpt().bad(bad), 100, 158));
 		x.add(DesignKit.pad(DesignKit.row(0, DesignKit.caption(t("Type a number to fill in the rest of the column. Paste works from a spreadsheet.", "Digite um número para completar o resto da coluna. Você pode colar de uma planilha."))), 6, 14, 10, 14), BorderLayout.SOUTH);
 		return DesignKit.edge(x, 1, 0, 0, 0);
 	}
@@ -492,6 +515,13 @@ public final class CoreMockups {
 	/** The table: parents as header rows, this node's states as rows, one column for each case. */
 	static class Cpt extends JComponent {
 		final double[] v = { .9, .8, .7, .1 };
+		/** The column whose second number is wrong, or -1. */
+		int bad = -1;
+
+		Cpt bad(int column) {
+			bad = column;
+			return this;
+		}
 
 		@Override
 		protected void paintComponent(Graphics g0) {
@@ -503,13 +533,13 @@ public final class CoreMockups {
 			g.fill(new Rectangle2D.Double(x0, 0, nw, 4 * rh));
 			for (int r = 0; r < 5; r++) {
 				for (int c = 0; c < 5; c++) {
-					String s = r == 2 && c > 0 ? num(v[c - 1]) : r == 3 && c > 0 ? num(1 - v[c - 1]) : cells[r][c];
+					String s = r == 2 && c > 0 ? num(v[c - 1]) : r == 3 && c > 0 ? num(1 - v[c - 1] - (c - 1 == bad ? .1 : 0)) : r == 4 && c - 1 == bad && c > 0 ? num(.9) : cells[r][c];
 					if (s == null) {
 						continue;
 					}
 					boolean value = c > 0 && (r == 2 || r == 3);
 					Font f = DesignKit.font(c == 0 && r < 4 ? Font.BOLD : Font.PLAIN, r == 4 ? 12f : 13f);
-					Color k = r == 4 ? DesignKit.p.mutedText() : DesignKit.p.text();
+					Color k = r == 4 && c > 0 && c - 1 == bad ? DesignKit.p.warning() : r == 4 ? DesignKit.p.mutedText() : DesignKit.p.text();
 					if (c == 0) {
 						g.setFont(f);
 						g.setColor(k);
@@ -530,7 +560,12 @@ public final class CoreMockups {
 			g.draw(new Line2D.Double(x0, 0, x0, 4 * rh));
 			g.setColor(DesignKit.p.accent());
 			g.setStroke(new BasicStroke(2f));
-			g.draw(new Rectangle2D.Double(x0 + nw + cw, 2 * rh, cw, rh));
+			if (bad < 0) {
+				g.draw(new Rectangle2D.Double(x0 + nw + cw, 2 * rh, cw, rh));
+			} else {
+				g.setColor(DesignKit.p.warning());
+				g.draw(new Rectangle2D.Double(x0 + nw + bad * cw, 2 * rh, cw, 2 * rh));
+			}
 		}
 
 		static String num(double d) {

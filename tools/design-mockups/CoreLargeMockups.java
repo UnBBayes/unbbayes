@@ -336,7 +336,8 @@ final class CoreLargeMockups {
 
 	static String best(Model m, String id) {
 		int k = m.order(id).get(0);
-		return DesignKit.percent(m.now.get(id)[k]);
+		String s = m.states(id).get(k);
+		return "  " + (s.length() > 11 ? s.substring(0, 10) + "…" : s) + "  " + DesignKit.percent(m.now.get(id)[k]);
 	}
 
 	static JComponent beliefList(Model m, String sel, int rows, List<String> only) {
@@ -744,7 +745,7 @@ final class CoreLargeMockups {
 		}
 		JComponent back = CoreMockups.app(1, CoreMockups.document(1, null, CoreMockups.top(DesignKit.column(c.toArray(new JComponent[0]))), new CoreMockups.Beliefs(""), CoreMockups.evidenceInspector()), t("Junction tree · updated in 0.02 s", "Árvore de junção · atualizado em 0,02 s"), "100%");
 		JComponent list = popup(236, t("#Order", "#Ordem"), "", t("✓As on the canvas", "✓Como na rede"), "", t("Alphabetical", "Alfabética"), "", t("As in the file", "Como no arquivo"), "", "-", "", t("✓Observed nodes on top", "✓Observados no topo"), "", "-", "", t("Open all", "Abrir todos"), "", t("Close all", "Fechar todos"), "");
-		JComponent more = popup(270, t("✓Update while I work", "✓Atualizar enquanto trabalho"), "", t("Update now", "Atualizar agora"), "⌘P", "-", "", t("Show only some nodes…", "Mostrar só alguns nós…"), "⌘L", t("How it was calculated…", "Como foi calculado…"), "", "-", "", t("Print…", "Imprimir…"), "", t("Save as picture…", "Salvar como imagem…"), "", "-", "", t("Options…", "Opções…"), "");
+		JComponent more = popup(270, t("✓Update while I work", "✓Atualizar enquanto trabalho"), "", t("Update now", "Atualizar agora"), "⌘↩", "-", "", t("Show only some nodes…", "Mostrar só alguns nós…"), "⌘L", t("How it was calculated…", "Como foi calculado…"), "", "-", "", t("Print…", "Imprimir…"), "⌘P", t("Save as picture…", "Salvar como imagem…"), "", "-", "", t("Options…", "Opções…"), "");
 		return over(back, list, 172, 270, more, W - 384, 132);
 	}
 
@@ -753,8 +754,8 @@ final class CoreLargeMockups {
 	static JComponent fileMenu() {
 		JComponent back = CoreMockups.app(1, CoreMockups.document(0, null, CoreMockups.nodesSide("D"), CoreMockups.modelCanvas("D", null), CoreMockups.nodeInspector()), t("8 nodes · 8 arcs", "8 nós · 8 arcos"), "100%");
 		JComponent file = popup(250, t("New network", "Nova rede"), "⌘N", t("New from a plug-in", "Nova de um plug-in"), "›", t("Open…", "Abrir…"), "⌘O", t("Open example…", "Abrir exemplo…"), "", t("Open from gallery…", "Abrir da galeria…"), "", t("Open recent", "Abrir recente"), "›", "-", "", t("Save", "Salvar"), "⌘S", t("Save as…", "Salvar como…"), "",
-				"-", "", t("Print…", "Imprimir…"), "", t("Save as picture…", "Salvar como imagem…"), "", "-", "", t("Exit", "Sair"), "");
-		JComponent more = popup(270, t("Test its accuracy…", "Testar a acurácia…"), "", t("Groups of nodes…", "Grupos de nós…"), "", t("Show only some nodes…", "Mostrar só alguns nós…"), "⌘L", t("Canvas size…", "Tamanho da área…"), "", "-", "", t("Print…", "Imprimir…"), "", t("Save as picture…", "Salvar como imagem…"), "", "-", "", t("Options…", "Opções…"), "");
+				"-", "", t("Print…", "Imprimir…"), "⌘P", t("Save as picture…", "Salvar como imagem…"), "", "-", "", t("Exit", "Sair"), "");
+		JComponent more = popup(270, t("Test its accuracy…", "Testar a acurácia…"), "", t("Groups of nodes…", "Grupos de nós…"), "", t("Show only some nodes…", "Mostrar só alguns nós…"), "⌘L", t("Canvas size…", "Tamanho da área…"), "", "-", "", t("Print…", "Imprimir…"), "⌘P", t("Save as picture…", "Salvar como imagem…"), "", "-", "", t("Options…", "Opções…"), "");
 		return over(back, file, 4, 24, more, W - 372, 132);
 	}
 

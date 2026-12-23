@@ -43,7 +43,16 @@ final class DesignKit {
 				UIManager.put(s, new Color(0x2F3643));
 			}
 			UIManager.put("TextField.background", p.canvas());
+			UIManager.put("CheckBox.icon[filled].background", p.canvas());
+			UIManager.put("CheckBox.icon[filled].borderWidth", 1f); // the dark theme draws none
 			UIManager.put("Button.borderColor", new Color(0x4A5364));
+		}
+		// what a user must find to use a control: 3:1 against what is around it (WCAG 1.4.11); placeholders 4.5:1
+		for (String k : new String[] { "Component.borderColor", "TextField.borderColor", "ComboBox.borderColor", "Spinner.borderColor", "CheckBox.icon.borderColor", "CheckBox.icon[filled].borderColor", "RadioButton.icon.borderColor", "RadioButton.icon[filled].borderColor" }) {
+			UIManager.put(k, outline());
+		}
+		for (String k : new String[] { "TextField.placeholderForeground", "PasswordField.placeholderForeground", "ComboBox.placeholderForeground", "InternalFrame.inactiveTitleForeground" }) {
+			UIManager.put(k, p.mutedText());
 		}
 	}
 
@@ -684,10 +693,11 @@ final class DesignKit {
 		g.setColor(p.divider());
 		g.fill(new Rectangle2D.Double(x + 1, y + 30, w - 2, 1));
 		g.setFont(font(Font.PLAIN, 12f));
-		double bw = w * .34, top = largest(rows);
+		double bw = Math.min(w * .34, w - 136), top = largest(rows);
 		for (int i = 0; i < rows.length; i++) {
 			double by = y + 34 + i * 19, v = (Double) rows[i][1];
-			g.setColor(p.text());
+			// a possible "absurd" means that the model contradicts its evidence
+			g.setColor(v > 0 && "absurd".equalsIgnoreCase((String) rows[i][0]) ? p.warning() : p.text());
 			g.drawString((String) rows[i][0], (float) x + 11, (float) by + 13);
 			String n = percent(v);
 			g.drawString(n, (float) (x + w - bw - 20 - g.getFontMetrics().stringWidth(n)), (float) by + 13);
@@ -700,7 +710,15 @@ final class DesignKit {
 		}
 	}
 
+	/** One decimal; never "0.0%" for something possible, nor "100.0%" for something uncertain. */
 	static String percent(double v) {
+		// the engine counts in floats, so 0.9999999 is still exactly 1
+		if (v > 1e-6 && v < .0005) {
+			return t("<0.1%", "<0,1%");
+		}
+		if (v >= .9995 && v < 1 - 1e-6) {
+			return t(">99.9%", ">99,9%");
+		}
 		return String.format(pt ? new Locale("pt", "BR") : Locale.US, "%.1f%%", v * 100);
 	}
 
