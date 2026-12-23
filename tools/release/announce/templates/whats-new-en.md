@@ -27,7 +27,7 @@ UnBBayes gives the lowest and the highest probability they allow, not one number
   when you replace the installation. See
   [Install the MEBN plug-in](../../tutorials/mebn.md#install-the-mebn-plug-in).
 - **A notice for a missing plug-in** (#2377). If a plug-in needs another one that is not installed, a notice at
-  start-up names it, says what to install, and links the install page. It appears once per session.
+  start-up names it, says what to install, and gives the install page's address. It appears once per session.
 - **A time limit for `learn_network`** (#1090). `time_limit_seconds` limits the whole call; a learner that supports it
   keeps the best network found so far. It needs the Learning plug-in {{plugin:unbbayes.learning}}. See
   [Learning from the API](../../tutorials/learning-api.md).
