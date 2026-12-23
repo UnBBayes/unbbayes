@@ -27,6 +27,7 @@ Class times are surefire's "Time elapsed" per class, read from the job logs, as 
 class run in two jobs (the core's tests run in build, headless and newer-java) is kept per job.
 """
 import argparse
+import csv
 import json
 import math
 import os
@@ -218,10 +219,13 @@ def report(agg, top=30, focus=("optimizer", "rest", "markov-sbn", "sbn-cli")):
 
 def write_csv(agg, path):
     """class,module,shard,runs,p50,p90,max for every class, slowest first."""
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("class,module,shard,runs,p50,p90,max\n")
+    # csv.writer, not an f-string: a shard name can hold a comma ("newer-java (25, 27)"), and unquoted it gave those rows
+    # 8 fields under a 7-column header, which misaligned every reader (302 rows of a 4-run report)
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        out = csv.writer(f, lineterminator="\n")
+        out.writerow(["class", "module", "shard", "runs", "p50", "p90", "max"])
         for (shard, module, cls), v in sorted(agg["classes"].items(), key=lambda kv: -(percentile(kv[1], 50) or 0)):
-            f.write(f"{cls},{module},{shard},{len(v)},{percentile(v, 50):.3f},{percentile(v, 90):.3f},{max(v):.3f}\n")
+            out.writerow([cls, module, shard, len(v), f"{percentile(v, 50):.3f}", f"{percentile(v, 90):.3f}", f"{max(v):.3f}"])
 
 
 # --- GitHub (collect) ---

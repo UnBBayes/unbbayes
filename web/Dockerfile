@@ -12,6 +12,12 @@ WORKDIR /src
 # A local Maven repository inside the image, so the core installed here is still there in the
 # next layer, and the core's layer is reused when only web/ changes.
 ENV MAVEN_OPTS="-Dmaven.repo.local=/m2"
+# Extra Maven arguments, empty unless the build passes some. Only the CI check of this image does (web.yml, job
+# `image`): it points Maven at Google's mirror of Maven Central with checksums enforced (tools/ci/settings.xml, put in
+# the seed below), because Central answers 429 to the shared CI runners and that failed the check (#1508). Your own
+# builds and the release (web-release.yml) pass nothing and download from Central itself, as before.
+ARG MAVEN_ARGS=""
+ENV MAVEN_ARGS="$MAVEN_ARGS"
 
 # The core and the MCP module come from tools/release/web/install-pinned.sh, the one place that decides
 # whether each is built from this checkout (main: -SNAPSHOTs) or from its release tag (a release branch

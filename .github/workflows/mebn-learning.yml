@@ -65,7 +65,9 @@ jobs:
         python: ['3.11', '3.13']
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
-    timeout-minutes: 15
+    # 25 for now (#2617): on macos-15-intel the suite needs about 17 minutes, so at 15 both Mac jobs were cancelled on
+    # every push with no result. Back to 15 once the suite is faster.
+    timeout-minutes: 25
     steps:
       # The whole commit graph, with file contents fetched only when something reads them (a few megabytes more
       # than a checkout at depth 1). tests/test_evaluation_plan_freeze.py needs it: it reads the evaluation plan at

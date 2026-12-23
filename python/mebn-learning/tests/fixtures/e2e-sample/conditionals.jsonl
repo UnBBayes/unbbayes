@@ -1,0 +1,25 @@
+{"world": 0, "resident": "TerrainType", "arguments": ["r1"], "state": "VeryRough", "p": [0.3, 0.5, 0.2]}
+{"world": 0, "resident": "GISReport", "arguments": ["p1"], "state": "VeryRough", "p": [0.1, 0.05, 0.85]}
+{"world": 0, "resident": "GISReport", "arguments": ["p2"], "state": "VeryRough", "p": [0.1, 0.05, 0.85]}
+{"world": 0, "resident": "ObjectType", "arguments": ["o1"], "state": "Tracked", "p": [0.1, 0.8, 0.1]}
+{"world": 0, "resident": "ObjectType", "arguments": ["o2"], "state": "Tracked", "p": [0.1, 0.8, 0.1]}
+{"world": 0, "resident": "Speed", "arguments": ["o1", "T0"], "state": "Slow", "p": [0.0, 0.05, 0.85, 0.1, 0.0]}
+{"world": 0, "resident": "MTI", "arguments": ["p1", "T0"], "state": "NoReport", "p": [0.01, 0.19, 0.1, 0.7]}
+{"world": 0, "resident": "Speed", "arguments": ["o1", "T1"], "state": "Slow", "p": [0.0, 0.05, 0.85, 0.1, 0.0]}
+{"world": 0, "resident": "MTI", "arguments": ["p1", "T1"], "state": "Slow", "p": [0.01, 0.19, 0.1, 0.7]}
+{"world": 0, "resident": "Speed", "arguments": ["o2", "T0"], "state": "Slow", "p": [0.0, 0.05, 0.85, 0.1, 0.0]}
+{"world": 0, "resident": "MTI", "arguments": ["p2", "T0"], "state": "Slow", "p": [0.01, 0.19, 0.1, 0.7]}
+{"world": 0, "resident": "Speed", "arguments": ["o2", "T1"], "state": "Slow", "p": [0.0, 0.05, 0.85, 0.1, 0.0]}
+{"world": 0, "resident": "MTI", "arguments": ["p2", "T1"], "state": "Slow", "p": [0.01, 0.19, 0.1, 0.7]}
+{"world": 0, "resident": "TerrainType", "arguments": ["r2"], "state": "Road", "p": [0.3, 0.5, 0.2]}
+{"world": 0, "resident": "GISReport", "arguments": ["p3"], "state": "Road", "p": [0.1, 0.85, 0.05]}
+{"world": 0, "resident": "ObjectType", "arguments": ["o3"], "state": "Tracked", "p": [0.1, 0.1, 0.8]}
+{"world": 0, "resident": "Speed", "arguments": ["o3", "T0"], "state": "Slow", "p": [0.0, 0.1, 0.8, 0.1, 0.0]}
+{"world": 0, "resident": "MTI", "arguments": ["p3", "T0"], "state": "Slow", "p": [0.01, 0.19, 0.1, 0.7]}
+{"world": 0, "resident": "Speed", "arguments": ["o3", "T1"], "state": "Slow", "p": [0.0, 0.1, 0.85, 0.05, 0.0]}
+{"world": 0, "resident": "MTI", "arguments": ["p3", "T1"], "state": "Medium", "p": [0.01, 0.19, 0.1, 0.7]}
+{"world": 0, "resident": "Weather", "arguments": ["r1"], "state": "Cloudy", "p": [0.75, 0.25]}
+{"world": 0, "resident": "ImageTypeReport", "arguments": ["p1"], "state": "NonVehicle", "p": [0.1, 0.6, 0.3]}
+{"world": 0, "resident": "ImageTypeReport", "arguments": ["p2"], "state": "Wheeled", "p": [0.1, 0.6, 0.3]}
+{"world": 0, "resident": "Weather", "arguments": ["r2"], "state": "Cloudy", "p": [0.75, 0.25]}
+{"world": 0, "resident": "ImageTypeReport", "arguments": ["p3"], "state": "Wheeled", "p": [0.1, 0.6, 0.3]}

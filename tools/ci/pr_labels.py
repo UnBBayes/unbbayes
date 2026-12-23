@@ -12,11 +12,21 @@ reviewer. The author adds both labels when opening the PR; this check says which
 
 Exempt: PRs opened by a bot (Dependabot), which carry their own labels.
 
+The labels are read live from GitHub, not from the event (#2699). A relabel is two events (`unlabeled` gate:tl, `labeled`
+gate:auto), each with its own run, and the first event's payload has no gate label: judged from the payload that run fails, and a
+failed run of a required check blocks the pull request although the labels are right. So each run asks GitHub what the labels are
+now; when a kind is still missing it waits RETRY_SECONDS and asks once more (the second half of a relabel is then in). When GitHub
+cannot be asked (no token, an error), the event's labels are used, as before.
+
     python3 tools/ci/pr_labels.py            # reads GITHUB_EVENT_PATH (the pull_request event); exit 1 and a message when a label is missing
 """
 import json
 import os
 import sys
+import time
+import urllib.request
+
+RETRY_SECONDS = 10
 
 GATES = ("gate:auto", "gate:tl", "gate:rommel")
 MESSAGE = {
@@ -40,13 +50,39 @@ def problems(labels, author="", author_type=""):
     return out
 
 
-def main(argv=None):
+def live_labels(number, env=os.environ, opener=urllib.request.urlopen):
+    """The pull request's labels as GitHub has them now, or None when they cannot be read (no token or repository, any error)."""
+    token, repo = env.get("GH_TOKEN") or env.get("GITHUB_TOKEN"), env.get("GITHUB_REPOSITORY")
+    if not token or not repo:
+        return None
+    api = env.get("GITHUB_API_URL") or "https://api.github.com"
+    request = urllib.request.Request(f"{api}/repos/{repo}/issues/{int(number)}/labels?per_page=100", headers={
+        "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
+    try:
+        with opener(request, timeout=20) as response:
+            return [label["name"] for label in json.load(response)]
+    except Exception as e:  # noqa: BLE001 - whatever went wrong, the event's labels are the fallback
+        print(f"could not read the live labels ({type(e).__name__}: {e}); using the event's")
+        return None
+
+
+def main(argv=None, read=live_labels, sleep=time.sleep):
     with open(os.environ["GITHUB_EVENT_PATH"]) as f:
         ev = json.load(f)
     pr = ev["pull_request"]
-    labels = [l["name"] for l in pr.get("labels", [])]
     user = pr.get("user") or {}
-    missing = problems(labels, user.get("login", ""), user.get("type", ""))
+    login, kind = user.get("login", ""), user.get("type", "")
+    live = read(pr["number"])
+    labels = live if live is not None else [l["name"] for l in pr.get("labels", [])]
+    missing = problems(labels, login, kind)
+    if missing and live is not None:
+        # perhaps the first half of a relabel: give the second half time to arrive, then judge what is there
+        print(f"missing {missing} in {sorted(labels) or 'none'}; reading the labels again in {RETRY_SECONDS} s")
+        sleep(RETRY_SECONDS)
+        again = read(pr["number"])
+        if again is not None:
+            labels = again
+            missing = problems(labels, login, kind)
     for m in missing:
         print(f"::error title=PR labels::{MESSAGE[m]}")
     if missing:

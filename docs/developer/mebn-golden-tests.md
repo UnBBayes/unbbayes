@@ -26,6 +26,15 @@ is answered with the error code `CELL_CAP_EXCEEDED`, within milliseconds, instea
 cover a situation that is too large for exact inference: the expected file records which questions it refuses
 ([#2477](https://github.com/UnBBayes/unbbayes/issues/2477)).
 
+The same run checks the **LPD tables** ([#2012](https://github.com/UnBBayes/unbbayes/issues/2012)). Every SSBN a
+question builds gives the table the LPD compiler filled for each of its nodes. A case keeps each distinct table once, keyed
+by its variables (the node, then its parents), with the table's SHA-256 (over the variable names and each cell's `Double.doubleToLongBits`, which folds every NaN to one value and keeps `-0.0` apart from `0.0`). The test requires the same tables, each within
+1e-12 (the compiler's own float32 cells, so in practice equal), and fails when a table appears or disappears. These tables
+are the compatibility contract of the LPD compiler: a change to the script language must leave them as they are. A table
+of more than 1,024 cells is stored by its cell count and SHA-256 only, which is an exact comparison and keeps the files at
+about 1 MB (all the values would be 150 MB). A stored SHA-256 is computed again from the stored values, so a hand edit is
+caught.
+
 ## The files
 
 `modules/unbbayes.prs.mebn/src/test/resources/golden/`:
@@ -33,6 +42,8 @@ cover a situation that is too large for exact inference: the expected file recor
 - `cases.json`: the folders scanned for examples (`roots`), the `cases`, and the `excluded` files. Paths are relative to
   the repository root.
 - `expected/<id>.json`: one file per case, with the questions and the answers.
+- `tables/<id>.json`: one file per case, with the LPD tables of its SSBNs, one table per line: `key`, `variables`,
+  `cells`, `sha256` and, up to 1,024 cells, `values` (the first variable varies fastest).
 
 A case looks like this:
 
@@ -65,10 +76,10 @@ Only when a change is meant to move posteriors (a bug fix, an engine change), or
 
 ```sh
 mvn test -Dtest=MebnExampleGoldenTest -Dgolden.regenerate=true
-git diff src/test/resources/golden/expected
+git diff src/test/resources/golden/expected src/test/resources/golden/tables
 ```
 
-The run rewrites every expected file. Read the diff, and say in the pull request which numbers moved and why.
+The run rewrites every expected file and every tables file. Read the diff, and say in the pull request which numbers moved and why.
 
 ## Learned models
 
@@ -100,8 +111,7 @@ each one a test:
   [#2476](https://github.com/UnBBayes/unbbayes/issues/2476).
 - `Asia/asia3.ubf` does not load ([#2413](https://github.com/UnBBayes/unbbayes/issues/2413)).
 - Some cases pin an error on every question: unfinished models (resident nodes that declare no states), a table that
-  does not sum to 1, a situation file PowerLoom cannot read
-  ([#2517](https://github.com/UnBBayes/unbbayes/issues/2517)), and a situation that leaves a context node unknown
+  does not sum to 1, and a situation that leaves a context node unknown
   ([#2549](https://github.com/UnBBayes/unbbayes/issues/2549)). The examples' own
   [README](../../examples/mebn/README.md) lists them and why
   ([#2480](https://github.com/UnBBayes/unbbayes/issues/2480)). They are tested, so a fix shows up as a changed expected

@@ -42,9 +42,6 @@ PowerLoom is reached (#2480).
 
 ### Situation files the engine cannot answer yet
 
-- `StarTrek/StarTrek_Laxmi.ubf` with `KB_Laxmi.plm`: PowerLoom fails while reading the file's facts when a starship's
-  `OperatorSpecies` is `Cardassian` or `Klingon`
-  ([#2517](https://github.com/UnBBayes/unbbayes/issues/2517)). The model answers without the situation file.
 - `CGU/Licitacao.ubf` with `kb.plm`: the situation leaves a context node unknown (no finding says it is true or false)
   while the engine looks for an ordinary variable's entities. Every query stops with an error that names the context
   node, its MFrag and the entities; before, it was a NullPointerException (#2480). An unknown context is not read as
