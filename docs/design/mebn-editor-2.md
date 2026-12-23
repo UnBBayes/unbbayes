@@ -414,6 +414,9 @@ classDiagram
 - **One lock for the engine,** a new class in the MEBN module that knows who holds it and can be tried without waiting. `HeadlessMebn`'s private lock can do neither. It is
   released when the engine ends, not when the user stops waiting. These share it: `QueryRun`; loading, saving and clearing findings; changing or creating a knowledge base; the classic
   editor's query, load, save and clear; `HeadlessMebn`; and MEBN Learning's `RoundTrip` and `Grounder` when they run inside the program.
+  **Open:** two uses of the engine don't take the lock yet, so the new editor can't count on it against them: the text mode (`TextModeRunner`), and
+  reloading plug-ins while the options dialog exists. Code that waits for the lock on the interface thread freezes every window; the program then
+  prints a warning that names it.
 - Plug-in tool listeners are weak, so a closed window can be freed.
 - Every control has a stable `setName(…)`, and the screenshot scenarios find it by that name.
 
