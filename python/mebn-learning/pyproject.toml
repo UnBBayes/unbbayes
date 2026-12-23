@@ -1,5 +1,5 @@
 # mebn-learning: reference learner and generator for MEBN / PR-OWL learning (UnBBayes project
-# mebn-learning, release 0.1.0). Its own uv project, released apart from the client package in ../.
+# mebn-learning, release 0.2.0). Its own uv project, released apart from the client package in ../.
 [project]
 name = "mebn-learning"
 version = "0.2.0"

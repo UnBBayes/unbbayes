@@ -1,7 +1,7 @@
 # mebn-learning
 
 Reference learner and generator for MEBN / PR-OWL learning: the Python package of the UnBBayes project
-`mebn-learning` (release mebn-learning-0.1.0, issue #1721). Research code with unit tests; it is not
+`mebn-learning` (release mebn-learning-0.2.0, issue #1761; releases are tagged `mebn-learning-v<version>`). Research code with unit tests; it is not
 published to PyPI. Licence: LGPL-3.0-or-later.
 
 It is its own [uv](https://docs.astral.sh/uv/) project, apart from the client package in `../`.
