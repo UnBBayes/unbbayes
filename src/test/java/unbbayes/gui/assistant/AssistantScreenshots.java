@@ -61,6 +61,18 @@ public class AssistantScreenshots {
 			build(Theme.LIGHT, new Locale("pt", "BR"), new File(out, "assistant-build-pt-light.png"));
 			System.exit(0);
 		}
+		if (args.length > 1 && "setup".equals(args[1])) {
+			// only the setup screen (#2906): Gemini with its notes, and nothing chosen yet
+			for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+				String suffix = theme == Theme.DARK ? "dark" : "light";
+				for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+					String name = ("pt".equals(locale.getLanguage()) ? "pt-" : "") + suffix + ".png";
+					shoot(theme, locale, false, new File(out, "assistant-setup-" + name));
+					shoot(theme, locale, false, null, new File(out, "assistant-setup-none-" + name));
+				}
+			}
+			System.exit(0);
+		}
 		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
 			String suffix = theme == Theme.DARK ? "dark" : "light";
 			shoot(theme, Locale.ENGLISH, false, new File(out, "assistant-setup-" + suffix + ".png"));
@@ -170,6 +182,11 @@ public class AssistantScreenshots {
 	}
 
 	private static void shoot(Theme theme, Locale locale, boolean chat, File file) throws Exception {
+		shoot(theme, locale, chat, Provider.GEMINI, file);
+	}
+
+	/** @param chosen the service picked on the setup screen, or null for none (#2906); unused for the chat */
+	private static void shoot(Theme theme, Locale locale, boolean chat, Provider chosen, File file) throws Exception {
 		final ActionRegistry registry = ActionRegistry.standard();
 		final NetworkSession session = new NetworkSession();
 		ActionResult opened = registry.run(session, "open_network",
@@ -234,6 +251,9 @@ public class AssistantScreenshots {
 
 			}, settings, model, locale);
 			frame[0] = new JFrame();
+			if (!chat && chosen != null) {
+				panel[0].selectProviderForTest(chosen);
+			}
 			frame[0].setContentPane(panel[0]);
 			frame[0].pack(); // displayable, not shown
 			frame[0].setSize(460, 720);
