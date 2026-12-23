@@ -91,7 +91,7 @@ The numbers are those of *asia.net* and, for the decision, *oil-wildcatter.net*,
 | A state ruled out | Neutral and blue for the others | Solid green outline, the state struck through, as today |
 | Updating | All in the colour of the card's outline | The old numbers in the muted text colour, so that they can still be read |
 | A decision, nothing decided yet | As today, from the worst option (empty) to the best (full). The best option in blue, the others neutral. Options with the same highest value are all blue | As today, with the best number in bold |
-| A decision that the user has set | The chosen option in green, like an observed state | Like an observed node |
+| A decision that the user has set | The chosen option full and green, the others empty, whatever the numbers are | Like an observed node. The chosen option shows its expected value, the others *–* |
 | Utility | None, as today | As today |
 
 **Where:** on the cards, in the *Evidence* panel, and in the exported picture. *Compact* has no bars, but its small nodes get the same outlines, check mark and *≈ soft evidence*. In the window for soft evidence,
@@ -124,7 +124,8 @@ its green nodes, because they have evidence.
 | Numbers on the light green row | 6.3:1 | 5.7:1 | 4.5:1 |
 
 For this, the light green row gets lighter in the light theme: 4% of the evidence colour, not 10%, where the bar has
-only 2.9:1. Dark keeps 10%. The bars of a node that is updating are meant to be weak, and the numbers beside them stay readable.
+only 2.9:1. Dark keeps 10%. The row is also mixed with the white (in dark, the dark grey) of a normal card, not with the card's own
+colour. On the violet of a decision the bar would have only 2.8:1. The bars of a node that is updating are meant to be weak, and the numbers beside them stay readable.
 
 **Never colour alone:** the numbers say which state is the most likely, and observed has the check mark, the outline and the bold text.
 The words for screen readers don't change.
@@ -134,7 +135,9 @@ The words for screen readers don't change.
 - `--ub-bar-low` and `--ub-bar-high` go away. `--ub-bar-most` is `var(--ub-accent)` and `--ub-bar-other` is `var(--ub-arc)`, so both themes follow the palette by themselves.
 - In `tokens.test.ts`, `bars` goes on a list of palette colours that the web leaves out on purpose, so the test stays strict for the others. The desktop keeps those two colours in `CanvasPalette` for as long as its old look can be chosen.
 - `.ub-exporting` in `canvas.css` draws a solid green outline on a selected observed card. For uncertain evidence it has to be dashed there too.
-- The highest probability is found on the exact numbers, with a tolerance of 0.000001, not on the rounded text. asia.net's *Smoker?* has 0.50000006 twice, and both are blue.
+- `--ub-evidence-tint` becomes a mix with `var(--ub-surface)` instead of `transparent`.
+- Once a decision is set, the engine gives 0 for its other options. That isn't their value, so it isn't shown, and `decisionBars` doesn't scale by it.
+- The longest bar is found on the exact bar lengths, from 0 to 1, with a tolerance of 0.000001, not on the rounded text. For a decision that is the length of the bar, not the expected value. asia.net's *Smoker?* has 0.50000006 twice, and both are blue.
 - This doesn't wait for Core 5.0.
 
 **Done when**
@@ -142,7 +145,8 @@ The words for screen readers don't change.
 - With no evidence, *asia.net* has one blue bar in each node and two in *Smoker?*, and nothing green, on the canvas and in the *Evidence* panel.
 - After *Positive X-ray?* = *yes*, green is only on that node: outline, check mark, row, bar, and its place on the small map.
 - With soft evidence on *Positive X-ray?*, 0.8 for *yes* and 0.2 for *no*, the card has a dashed outline and no green bar, and the numbers are 33.1% and 66.9%.
-- *oil-wildcatter.net* with nothing decided has nothing green. In *Seismic test?* the bar of *yes* (22.5) is blue and full, and the one of *no* (20) is empty. After choosing *yes*, only that node is green.
+- *oil-wildcatter.net* with nothing decided has nothing green. In *Seismic test?* the bar of *yes* (22.5) is blue and full, and the one of *no* (20) is empty. After choosing *yes*, only that node is green, and its *no* shows *–*.
+- With *Seismic test?* = *yes*, *Seismic structure* = *closed* and *Drill?* = *no*, the chosen *yes* of *Seismic test?* is worth −10. Its bar is full and green, and the one of *no* is empty.
 - Browser pictures of these cases, in light and dark, one of them in Portuguese, are in the pull request.
 - Tutorials that show the web editor's old bars get new pictures.
 
