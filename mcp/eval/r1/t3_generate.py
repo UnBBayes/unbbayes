@@ -389,7 +389,6 @@ def generate(out, networks=NETWORKS, work=None, log=print):
     return manifest
 
 
-<<<<<<< HEAD
 def baseline_queries(spec, net, out):
     """The eight queries of a never-seen baseline, under the same rule as the four networks', with only one version
     (so fewer than QUERIES when the network has too few usable candidates)."""
@@ -424,8 +423,6 @@ def baselines(out, log=print):
     return entries
 
 
-=======
->>>>>>> origin/main
 def rename_query(query, rename=None):
     """The query as asked of a version: its names are mapped when the version has other names."""
     if not rename:
