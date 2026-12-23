@@ -12,6 +12,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2236">
 				Plug-ins PR-OWL 2 1.2.15 and PR-OWL 2 RL 1.0.10: every PR-OWL 2, PR-OWL 2 RL or MEDG file opened through Protege added its definitions mappers once more to the list that every later Protege editor kit gets, so the list grew by one or two entries per file for the whole session. A mapper that resolves the same ontology to the same file now takes the place of the earlier one; what a file opens to is unchanged. (2236)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2620">
+				Plug-ins Gibbs Sampling 1.4.1, Logic Sampling (Monte Carlo) 1.2.1 and Likelihood Weighting 1.3.1: File > Open and Open from Gallery of a .net or XMLBIF network no longer ask which module to use, with Gibbs Sampling preselected. The three sampling tools ask for their network themselves from their menu items, so they no longer claim network files, and the network opens straight in the editor (as #565 and #1943 for the learning wizards). (2620)
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2589">
 				Interval answers, step 4: a new bounds action, also a tool of the MCP server, gives the lowest and highest probability of each state when the tables' numbers have ranges, says whether the interval is exact, and refuses a finding it cannot use. The desktop shows the same answer under the evidence tree for a network saved with ranges, and the MCP tutorial has a new step 9 in English and Portuguese with the known-answer example, checked by a test.
 			</action>
@@ -63,8 +66,14 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2719">
 				Plug-in Learning 1.17.0: learning with missing values (Tools &gt; Learning, and parameter learning from text mode and the sbn command line) learned wrong tables when the network has a node that is not in the data and has two or more parents, such as a deterministic OR. EM's copy of the network lists the parents in another order than the node's table, and then started that node from a uniform table: it was a fair coin during EM, its children were learned against it, and EM never converged. LearningToolkit now matches the tables by variable name. Results learned this way since Learning 1.14.10 change: the children of such a node get the counts its known parents imply, and EM stops when it converges. The actions layer (learn_network, fit_cpts) was not affected. (2719)
 			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1720">
+				Plug-in Learning 1.17.0: the classes other modules build on are marked public API (@PublicApi): the scores (DecomposableScore, LocalScore, BDeuScore, BayesianDirichletScore, CachedDecomposableScore, DiscreteData), StructureConstraints and LearningDataSetIO. Their public and protected members stay as they are within a major version of Learning; the rest of the module is internal.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2545">
 				Plug-ins Learning 1.17.0 and Incremental Learning 1.3.1: the README.txt in each zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page.
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2650">
+				Plug-in Learning 1.17.0 runs on core 4.50.0, but its search time limit (learn_network's time_limit_seconds, #1090) needs core 4.51.0 or later: on core 4.50.0 the core's learn_network does not take the option, and Learning runs the search with no deadline and says so once in the log.
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2617">
 				Plug-in MEBN 1.23.0 and UnBBayes Learning MEBN: queries no longer get slower the longer a program runs. PowerLoom is one engine for the whole program and every knowledge base (PowerLoomKB.getNewInstanceKB) adds two modules to it, which were emptied at best and never removed; a program that makes a knowledge base per query (HeadlessMebn, the mebn command line, the learner's round trip and grounder) piled them up, and each query was slower than the one before (a test class that takes 20 seconds alone took 54 to 143 in a long run). New PowerLoomKB.destroy() takes a knowledge base's modules out of the engine, and those callers use it when a query is done. After destroy(), clearKnowledgeBase() and clearFindings() do nothing and every other call that needs the engine throws an IllegalStateException; isDestroyed() tells. The answers do not change. (2617)
@@ -95,6 +104,9 @@
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2731">
 				Plug-in MEBN 1.23.0: a headless query whose findings have probability zero under the model fails with the new error code IMPOSSIBLE_EVIDENCE, naming the question and the findings, instead of answering with all zeros (checked in double precision, so very improbable evidence is not reported). A state or finding PowerLoom refuses (Unknown, a name it reserves) is reported with its node and value. (2731)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2792">
+				Plug-in MEBN 1.23.0: a headless query whose findings are possible but too improbable for float32 is answered from the double-precision pass (which now rescales its messages and cliques), marked with precision float64, instead of giving zeros or NaN; when that pass cannot run, the call fails with the new error code EVIDENCE_UNDERFLOW. (2792)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2544">
 				Plug-ins PR-OWL 2 1.2.15, PR-OWL 2 Textmode 1.1.1, MEBN Gibbs Sampling 0.1.6, MEBN Noisy MAX 0.0.6, MEDG 0.1.1 and UMP-ST 1.2.2: the README.txt in each zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page. The READMEs of the SSMSBN, question generator and HMLP plug-ins, which no release ships, say the same. (2544)

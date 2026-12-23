@@ -609,7 +609,11 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
 - **Erros têm códigos.** Um nó, entidade ou estado desconhecido, uma evidência que contradiz o arquivo de situação
   ou uma SSBN que não pode ser montada lança uma `HeadlessMebnException` cujo `getCode()` diz qual foi. Evidências
   que o modelo exclui (com probabilidade zero, a pergunta não tem posterior) dão `IMPOSSIBLE_EVIDENCE`, com a pergunta
-  e as evidências na mensagem; antes do MEBN 1.23.0 essa pergunta era respondida com tudo zero.
+  e as evidências na mensagem; antes do MEBN 1.23.0 essa pergunta era respondida com tudo zero. Evidências
+  possíveis, mas improváveis demais para `float32` (muitos relatos seguidos), são respondidas em precisão dupla, e
+  o `getPrecision()` dessa resposta diz `float64` (numa resposta `float32` um estado ainda pode ler 0 quando está só
+  abaixo de cerca de 1e-45; `doublePosterior(true)` o dá em precisão dupla); se
+  essa conta não puder rodar, o código é `EVIDENCE_UNDERFLOW`.
 - **Mais no resultado.** `result.toJson()` dá a resposta inteira em JSON, com o tamanho da SSBN e hashes SHA-256
   do modelo, da situação e das evidências. `new HeadlessMebn.Options()` desliga a poda, limita as células do maior
   clique (`maxCells`, a proteção a definir em modelos grandes), define um limite de tempo ou acrescenta uma
