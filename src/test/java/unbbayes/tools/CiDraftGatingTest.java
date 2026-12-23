@@ -82,7 +82,10 @@ public class CiDraftGatingTest {
 			}
 			if (name.equals("build")) {
 				String head = job[1].substring(0, job[1].indexOf("steps:"));
-				assertFalse("build must run on a draft too (it compiles)", head.contains("\n    if:"));
+				// build must run on a draft too (it compiles): its one condition is the merge-queue one (#1508: not on a push to
+				// main the queue already built), which says nothing about drafts
+				assertEquals("build has one condition", 1, head.split("\n    if:", -1).length - 1);
+				assertTrue("and it is the merge-queue one", head.contains("\n    if: ${{ !cancelled() && needs.compat.outputs.build != 'skip' }}\n"));
 				assertTrue("only the tests of build wait for a ready PR", job[1].contains("- name: Test\n        if: " + HEAVY_GUARD));
 			} else {
 				assertTrue(name + " must skip on a draft: " + HEAVY_GUARD, text.contains(HEAVY_GUARD));

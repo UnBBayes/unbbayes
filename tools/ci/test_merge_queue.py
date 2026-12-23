@@ -63,3 +63,60 @@ class MergeQueueTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MainPushTest(unittest.TestCase):
+    """Step 3 (#1508): with the queue on, a push to main skips Build unless a pom.xml changed (new Maven caches to save)."""
+
+    def test_skip_needs_the_switch_a_known_base_and_no_pom_change(self):
+        import main_push
+        self.assertEqual("skip", main_push.decide("on", "abc123def", ["core/src/A.java", "docs/x.md"])[0])
+        self.assertEqual("skip", main_push.decide("on", "abc123def", [])[0])
+        for queue in ("", "off", "ON", "true", None):                     # only the exact word switches it on
+            self.assertEqual("run", main_push.decide(queue, "abc123def", ["docs/x.md"])[0], queue)
+        self.assertEqual("run", main_push.decide("on", "", ["docs/x.md"])[0])   # no base: what changed is unknown
+        for pom in ("pom.xml", "modules/pom.xml", "modules/unbbayes.prs.mebn/pom.xml"):
+            verdict, why = main_push.decide("on", "abc123def", ["docs/x.md", pom])
+            self.assertEqual("run", verdict, pom)
+            self.assertIn(pom, why)
+        self.assertEqual("skip", main_push.decide("on", "abc123def", ["docs/pom.xml.md", "x/notpom.xml"])[0])
+
+    def test_only_a_skip_is_written_to_the_output_file(self):
+        import io, main_push, os, sys, tempfile
+        from contextlib import redirect_stdout
+        for queue, expected in (("on", "build=skip\n"), ("", "")):
+            with tempfile.TemporaryDirectory() as d:
+                out = os.path.join(d, "out")
+                open(out, "w").close()
+                stdin, sys.stdin = sys.stdin, io.StringIO("docs/x.md\n")
+                try:
+                    with redirect_stdout(io.StringIO()):
+                        self.assertEqual(0, main_push.main(["--queue", queue, "--base", "abc", "--github-output", out]))
+                finally:
+                    sys.stdin = stdin
+                self.assertEqual(expected, open(out).read(), queue)
+
+    def test_every_job_but_the_deciders_and_the_nightly_notice_waits_for_the_answer(self):
+        """A job that does not read compat's `build` output would still run on a push the queue already built."""
+        build = text("build.yml")
+        jobs = re.split(r"\n  (?=[a-z][a-z0-9-]*:\n)", build[build.index("\njobs:"):])[1:]
+        seen = []
+        for job in jobs:
+            name = job.split(":", 1)[0]
+            if name in ("select", "compat", "nightly-report"):
+                continue
+            seen.append(name)
+            head = job.split("\n    steps:", 1)[0]
+            self.assertIn("needs.compat.outputs.build != 'skip'", head, name)
+            self.assertRegex(head, r"needs: (compat|\[[^\]]*\bcompat\b[^\]]*\])", name)
+            self.assertRegex(head, r"!cancelled\(\)|always\(\)", name)      # compat is skipped on every other event
+        self.assertEqual(10, len(seen), seen)
+
+    def test_the_switch_is_the_repository_variable_and_the_nightly_is_untouched(self):
+        build = text("build.yml")
+        self.assertIn("MERGE_QUEUE: ${{ vars.MERGE_QUEUE }}", build)
+        self.assertIn("build: ${{ steps.queue.outputs.build }}", build)
+        compat = build[build.index("\n  compat:\n"):build.index("\n  headless:\n")]
+        self.assertIn("if: github.event_name == 'push' && github.ref == 'refs/heads/main'", compat)   # never on `schedule`
+        step = compat[compat.index("- name: Does this push to main need a Build at all"):]
+        self.assertIn("continue-on-error: true", step)                       # a failing step leaves the output empty: run
