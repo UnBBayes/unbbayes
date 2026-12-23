@@ -20,7 +20,9 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -58,6 +60,7 @@ import org.java.plugin.registry.PluginDescriptor;
 
 import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.FileHistoryController;
+import unbbayes.util.ApplicationDirectory;
 import unbbayes.controller.IconController;
 import unbbayes.controller.MainController;
 import unbbayes.gui.util.SplitToggleButton;
@@ -138,6 +141,12 @@ public class UnBBayesFrame extends JFrame {
 //	private HelpSet set;
 //
 //	private JHelp jHelp;
+
+	/** Client property of a module's window: the title of an example that has not been saved yet (#2905). */
+	static final String EXAMPLE_TITLE = "unbbayes.exampleTitle";
+
+	/** Client property of a module's window: the file name Save offers for an example (#2905). */
+	private static final String EXAMPLE_FILE_NAME = "unbbayes.exampleFileName";
 
 	private ActionListener alNewBN;
 
@@ -331,6 +340,10 @@ public class UnBBayesFrame extends JFrame {
 		contentPane.add(bottomPanel, BorderLayout.SOUTH);
 
 		applyBrandIcon(this, iconController);
+		desktop.setStartArea(new StartArea(coreExamples(),
+				() -> alNewBN.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "start")),
+				() -> alOpen.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "start")),
+				this::openExample, this::showExamples));
 
 		setLocationByPlatform(true);
 		setExtendedState(JFrame.MAXIMIZED_BOTH);
@@ -600,7 +613,9 @@ public class UnBBayesFrame extends JFrame {
 
 						if (file == null || !supports) {
 							file = chooseFile(filterMessage, nets);
-							currentWindow.setFile(file);
+							if (file != null) { // cancelled: the window keeps what it had (#2905)
+								currentWindow.setFile(file);
+							}
 						}
 						dialogueTitle = currentWindow.getSavingMessage();
 					} else {
@@ -663,7 +678,9 @@ public class UnBBayesFrame extends JFrame {
 
 				// Choose a file
 				File file = chooseFile(filterMessage, nets);
-				currentWindow.setFile(file);
+				if (file != null) { // cancelled: the window keeps its file (#2905)
+					currentWindow.setFile(file);
+				}
 				
 				// Save the network in file
 				if (file != null) {
@@ -930,7 +947,10 @@ public class UnBBayesFrame extends JFrame {
 	protected File chooseFile(String filterMessage, String[] nets) {
 		File file;
 
-		chooser = new JFileChooser(fileHistoryController.getCurrentDirectory());
+		JInternalFrame selected = desktop.getSelectedFrame();
+		UnBBayesModule window = selected instanceof UnBBayesModule ? (UnBBayesModule) selected : null;
+		chooser = new SaveFileChooser(fileHistoryController.getCurrentDirectory(), resource,
+				window == null ? null : window.getFile(), chosen -> writtenFile(window, chosen));
 		chooser.setMultiSelectionEnabled(false);
 		chooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
 		// chooser.setDialogTitle(dialogueTitle);
@@ -939,12 +959,145 @@ public class UnBBayesFrame extends JFrame {
 		SimpleFileFilter fileFilter = new SimpleFileFilter(nets, filterMessage);
 		chooser.addChoosableFileFilter(fileFilter);
 		chooser.setFileFilter(fileFilter);	// make sure chooser selected the default file filter
+		File suggested = suggestedFileForExample(desktop.getSelectedFrame());
+		if (suggested != null) {
+			chooser.setCurrentDirectory(suggested.getParentFile());
+			chooser.setSelectedFile(suggested);
+		}
 		int option = chooser.showSaveDialog(null);
 		if (option == JFileChooser.APPROVE_OPTION) {
 			file = chooser.getSelectedFile();
 			return file;
 		}
 		return null;
+	}
+
+	/** @return the file that saving to the chosen one writes: a format that takes a name without extension adds its own */
+	static File writtenFile(UnBBayesModule window, File chosen) {
+		if (window == null || chosen.getName().indexOf('.') >= 0 || window.getIO() == null
+				|| !window.getIO().supports(chosen, false)) {
+			return chosen;
+		}
+		String[] extensions = window.getSupportedFileExtensions(false);
+		return extensions == null || extensions.length == 0 ? chosen
+				: new File(chosen.getParentFile(), chosen.getName() + "." + extensions[0]);
+	}
+
+	/**
+	 * @param window the window to save
+	 * @return for an example that was not saved yet, the place Save offers: its file name in the folder of the last file, or
+	 *         in the user's Documents when that folder is part of UnBBayes itself (#2905). The name is a free one, so
+	 *         that an earlier copy of the example is not in the way. An example in a
+	 *         format that UnBBayes only reads, such as {@code .dne}, gets the first format its window can save. Null for
+	 *         any other window
+	 */
+	File suggestedFileForExample(JInternalFrame window) {
+		if (!(window instanceof UnBBayesModule) || ((UnBBayesModule) window).getFile() != null
+				|| window.getClientProperty(EXAMPLE_FILE_NAME) == null) {
+			return null;
+		}
+		File folder = fileHistoryController.getCurrentDirectory();
+		File app = ApplicationDirectory.resolve("examples").getAbsoluteFile().getParentFile();
+		if (folder.getAbsoluteFile().toPath().startsWith(app.toPath())) {
+			folder = FileHistoryController.getDocumentsDirectory();
+		}
+		String name = (String) window.getClientProperty(EXAMPLE_FILE_NAME);
+		String[] extensions = ((UnBBayesModule) window).getSupportedFileExtensions(false);
+		int dot = name.lastIndexOf('.');
+		if (extensions != null && extensions.length > 0
+				&& Arrays.stream(extensions).noneMatch(name.substring(dot + 1)::equalsIgnoreCase)) {
+			name = (dot > 0 ? name.substring(0, dot) : name) + "." + extensions[0];
+		}
+		return freeFile(folder, name);
+	}
+
+	/** @return the file with this name in the folder or, if there is one already, with the first free number: asia-2.net */
+	private static File freeFile(File folder, String name) {
+		int dot = name.lastIndexOf('.');
+		String base = dot > 0 ? name.substring(0, dot) : name;
+		String extension = dot > 0 ? name.substring(dot) : "";
+		File file = new File(folder, name);
+		for (int i = 2; file.exists(); i++) {
+			file = new File(folder, base + "-" + i + extension);
+		}
+		return file;
+	}
+
+	/**
+	 * Opens an example as a copy (#2905): the window has no file, so Save asks for a place, and the example's own path, which
+	 * can be inside the app and stop working later, does not enter the recent files.
+	 * @param example the example to open
+	 */
+	void openExample(ExampleLibrary.Example example) {
+		new OpenFileUsingModulesActionListener(example.getFile(), example)
+				.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "example"));
+	}
+
+	/** Shows File &gt; Open Example. The lists are read now, not at start-up. */
+	void showExamples() {
+		new OpenExampleDialog(this, exampleGroups(), this::openExample, this::showGallery).setVisible(true);
+	}
+
+	private void showGallery() {
+		// the checked download is opened the way a chosen file is (module choice, load warnings)
+		GalleryOpenDialog.show(this, file -> new OpenFileUsingModulesActionListener(file)
+				.actionPerformed(new ActionEvent(UnBBayesFrame.this, ActionEvent.ACTION_PERFORMED, "gallery")));
+	}
+
+	/** @return the app's own examples, in the order of their list */
+	private List<ExampleLibrary.Example> coreExamples() {
+		return ExampleLibrary.read(ApplicationDirectory.resolve("examples"), Arrays.asList("net", "dne", "xml"),
+				Locale.getDefault());
+	}
+
+	/** @return the app's own examples first, then those of each installed plug-in that has an examples folder */
+	List<ExampleLibrary.Group> exampleGroups() {
+		List<ExampleLibrary.Group> groups = new ArrayList<ExampleLibrary.Group>();
+		groups.add(new ExampleLibrary.Group(resource.getString("exampleCoreGroup"), coreExamples()));
+		List<ExampleLibrary.Group> plugins = new ArrayList<ExampleLibrary.Group>();
+		List<String> extensions = null;
+		for (PluginDescriptor plugin : getUnbbayesPluginContextHolder().getPluginManager().getRegistry().getPluginDescriptors()) {
+			try {
+				// plugin.xml is at the top of the plug-in's folder, whether that is the app's or the user's
+				File folder = new File(new File(plugin.getLocation().toURI()).getParentFile(), "examples");
+				if (folder.isDirectory()) {
+					if (extensions == null) { // asks every module, so only when a plug-in has examples
+						extensions = new ArrayList<String>(Arrays.asList(getAllSupportedFileExtensions(getPluginMap().values())));
+						extensions.remove("txt"); // data sets are not models
+					}
+					String name = displayName(plugin);
+					for (PluginDescriptor other : getUnbbayesPluginContextHolder().getPluginManager().getRegistry().getPluginDescriptors()) {
+						if (other != plugin && displayName(other).equalsIgnoreCase(name)) {
+							name = plugin.getId(); // "NoisyMax" is the end of two ids: say which one
+							break;
+						}
+					}
+					plugins.add(new ExampleLibrary.Group(name, ExampleLibrary.read(folder, extensions, Locale.getDefault())));
+				}
+			} catch (Exception e) { // one plug-in never hides the others
+				Debug.println(getClass(), "Could not list the examples of " + plugin.getId(), e);
+			}
+		}
+		Collections.sort(plugins, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+		groups.addAll(plugins);
+		return groups;
+	}
+
+	/** @return the name of the plug-in's module, as the menus show it, if it has just one; else the end of the plug-in's id */
+	private static String displayName(PluginDescriptor plugin) {
+		String name = null;
+		int modules = 0;
+		for (Extension extension : plugin.getExtensions()) {
+			if ("Module".equals(extension.getExtendedPointId()) && extension.getParameter("name") != null) {
+				name = extension.getParameter("name").valueAsString();
+				modules++;
+			}
+		}
+		if (modules == 1) {
+			return name;
+		}
+		String end = plugin.getId().substring(plugin.getId().lastIndexOf('.') + 1);
+		return Character.toUpperCase(end.charAt(0)) + end.substring(1);
 	}
 
 	/*
@@ -1028,6 +1181,8 @@ public class UnBBayesFrame extends JFrame {
 	protected void showSavedFileName(UnBBayesModule savedWindow, File file) {
 		if (savedWindow instanceof NetworkWindow && file != null) {
 			((NetworkWindow) savedWindow).setFile(file); // the name as on disk (#622)
+		} else if (savedWindow != null && file != null && savedWindow.getClientProperty(EXAMPLE_TITLE) != null) {
+			savedWindow.setTitle(file.getName()); // a plug-in's window: no longer "(example)" (#2905)
 		}
 	}
 
@@ -1086,9 +1241,10 @@ public class UnBBayesFrame extends JFrame {
 				iconController.getOpenIcon());
 		JMenuItem galleryItem = new JMenuItem(resource.getString("galleryOpenItem"));
 		galleryItem.setMnemonic(resource.getString("galleryOpenItemMn").charAt(0));
-		// the checked download is opened the way a chosen file is (module choice, load warnings)
-		galleryItem.addActionListener(ev -> GalleryOpenDialog.show(UnBBayesFrame.this, file -> new OpenFileUsingModulesActionListener(file)
-				.actionPerformed(new ActionEvent(UnBBayesFrame.this, ActionEvent.ACTION_PERFORMED, "gallery"))));
+		galleryItem.addActionListener(ev -> showGallery());
+		JMenuItem exampleItem = new JMenuItem(resource.getString("exampleOpenItem"));
+		exampleItem.setMnemonic(resource.getString("exampleOpenItemMn").charAt(0));
+		exampleItem.addActionListener(ev -> showExamples());
 		JMenuItem galleryAllItem = new JMenuItem(resource.getString("galleryAllItem"));
 		galleryAllItem.setMnemonic(resource.getString("galleryAllItemMn").charAt(0));
 		galleryAllItem.addActionListener(ev -> GalleryGetAllDialog.show(UnBBayesFrame.this));
@@ -1260,6 +1416,7 @@ public class UnBBayesFrame extends JFrame {
 		// newMenu.add(newOOBN);
 		fileMenu.add(newMenu);
 		fileMenu.add(openItem);
+		fileMenu.add(exampleItem);
 		fileMenu.add(galleryItem);
 		fileMenu.add(galleryAllItem);
 		fileMenu.add(saveItem);
@@ -2448,6 +2605,14 @@ public class UnBBayesFrame extends JFrame {
 	 */
 	public class OpenFileUsingModulesActionListener implements ActionListener {
 		private File file = null;
+		/** What {@link #file} is an example of; null for the user's own files. */
+		private ExampleLibrary.Example example = null;
+
+		/** Creates a listener that opens an example as a copy (#2905). */
+		OpenFileUsingModulesActionListener(File file, ExampleLibrary.Example example) {
+			this.file = file;
+			this.example = example;
+		}
 
 		/**
 		 * Create a listener in order to open a file treating modules'
@@ -2579,6 +2744,9 @@ public class UnBBayesFrame extends JFrame {
 					return;
 				}
 
+				// loading adds the file to the recent ones; an example's own path must not stay there
+				unbbayes.gui.Configurations configurations = ConfigurationsController.getInstance().getConfigurations();
+				List<String> recentFiles = new ArrayList<String>(configurations.getPreviewOpenFiles());
 				try {
 					// loading network
 					UnBBayesModule mod = controller.loadNet(currentFile,
@@ -2586,7 +2754,15 @@ public class UnBBayesFrame extends JFrame {
 					// Set current file
 
 					if (mod != null) {
-						mod.setFile(currentFile);
+						if (example == null) {
+							mod.setFile(currentFile);
+						} else {
+							String title = java.text.MessageFormat.format(resource.getString("exampleWindowTitle"), example.getName());
+							mod.putClientProperty(EXAMPLE_TITLE, title);
+							mod.putClientProperty(EXAMPLE_FILE_NAME, currentFile.getName());
+							mod.setFile(null);
+							mod.setTitle(title);
+						}
 						addWindow(mod);
 						showLoadWarnings(mod, currentFile);
 					}
@@ -2598,6 +2774,10 @@ public class UnBBayesFrame extends JFrame {
 							e.getMessage(),
 							resource.getString("loadNetException"),
 							JOptionPane.ERROR_MESSAGE);
+				} finally {
+					if (example != null) {
+						configurations.setPreviewOpenFiles(recentFiles);
+					}
 				}
 
 			}
