@@ -83,7 +83,7 @@ For a Boolean relation of **three or more arguments**, or a functional node of t
 `MTI(rpt, t)` in the shipped Vehicle Identification model), the text-mode knowledge base reifies the
 tuple as an individual with one property per argument (the W3C n-ary relation pattern;
 `OWL2KnowledgeBase`). The catch: every argument must be mapped. If one is not, asserting a finding
-for that node drops it **without an error** (a debug line only).
+for that node drops it **without an error**: no exception, only a debug line or, when some arguments are mapped, a message on standard error.
 
 ## Survey
 
