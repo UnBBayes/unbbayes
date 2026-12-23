@@ -52,5 +52,15 @@ public class Resources extends ListResourceBundle {
 		{"BlockOrIf","'[' or 'if'"},
 		{"CommaOrBracket","',' or ']'"},
 		{"NameWithoutSpace","a name right after the separator, without a space,"},
+		{"UnknownParent","Line {0}, column {1}: ''{2}'' is not a parent of ''{3}'' or a variable of its MFrag.{4}"},
+		{"UnknownState","Line {0}, column {1}: ''{2}'' is not a value of ''{3}'', a parent or a variable.{4}"},
+		{"WrongArguments","Line {0}, column {1}: ''{2}'' does not have the arguments of a parent. The MFrag has: {3}."},
+		{"NoArguments","Line {0}, column {1}: ''{2}'' takes no arguments."},
+		{"UndeclaredValue","Line {0}, column {1}: ''{2}'' has no value yet. It must be a state or a variable given a value before this place.{3}"},
+		{"NotANumber","Line {0}, column {1}: a number is needed here, but {2} is text."},
+		{"StateBeforeIf","Line {0}, column {1}: ''{2}'' is a state. Before a nested \"if\", only variables can get a value."},
+		{"UnknownFunction","Line {0}, column {1}: there is no function ''{2}''."},
+		{"DidYouMean"," Did you mean ''{0}''?"},
+		{"ValuesAre"," Its values are: {0}."},
 	};
 }

@@ -52,5 +52,15 @@ public class Resources_pt extends ListResourceBundle {
 		{"BlockOrIf","'[' ou 'if'"},
 		{"CommaOrBracket","',' ou ']'"},
 		{"NameWithoutSpace","um nome logo após o separador, sem espaço,"},
+		{"UnknownParent","Linha {0}, coluna {1}: ''{2}'' não é pai de ''{3}'' nem uma variável da sua MFrag.{4}"},
+		{"UnknownState","Linha {0}, coluna {1}: ''{2}'' não é um valor de ''{3}'', nem um pai, nem uma variável.{4}"},
+		{"WrongArguments","Linha {0}, coluna {1}: ''{2}'' não tem os argumentos de um pai. A MFrag tem: {3}."},
+		{"NoArguments","Linha {0}, coluna {1}: ''{2}'' não recebe argumentos."},
+		{"UndeclaredValue","Linha {0}, coluna {1}: ''{2}'' ainda não tem valor. Deve ser um estado ou uma variável que recebeu um valor antes deste ponto.{3}"},
+		{"NotANumber","Linha {0}, coluna {1}: é preciso um número aqui, mas {2} é um texto."},
+		{"StateBeforeIf","Linha {0}, coluna {1}: ''{2}'' é um estado. Antes de um \"if\" interno, só variáveis podem receber um valor."},
+		{"UnknownFunction","Linha {0}, coluna {1}: não existe a função ''{2}''."},
+		{"DidYouMean"," Você quis dizer ''{0}''?"},
+		{"ValuesAre"," Os valores são: {0}."},
 	};
 }
