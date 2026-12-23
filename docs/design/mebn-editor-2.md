@@ -3,7 +3,7 @@
 **Status:** In review — **Issue:** #2206 — **Updated:** 2026-12-23 — **Owner:** Org · Product designer
 
 > **This page replaces the first spec (#2230).** Rommel asked for a new design as part of the product-wide revamp
-> (#1768) and sees the mockups before any code is written (#2206).
+> (#1768). He approved the direction and the teal pills on 2026-12-23, after seeing the mockups (#2206).
 
 **Context.** The MEBN editor builds *multi-entity Bayesian network* (MEBN) models. A model is an **MTheory**: a set of
 **MFrags**, each describing one piece of knowledge about kinds of things, such as how a sensor report depends on the ship
@@ -248,14 +248,15 @@ The empty canvas says what an MFrag is and offers **Add an MFrag** and **Open an
 ![After: the editor with the PR-OWL 2 plug-in](../assets/design/mebn-editor-2/dark/12-prowl2.png#only-dark)
 
 **PR-OWL 2** keeps its tabs above the editor, as text: *MTheory, OWL 2 entities, Imports, Properties to nodes*. They
-appear only when a plug-in adds one. Its extra side bar tabs join the four text tabs; tabs that no longer fit move into a
+appear only when a plug-in adds one. They stay above the editor, because each one replaces the whole window below it, as today. Its extra side bar tabs join the four text tabs; tabs that no longer fit move into a
 **⋯** menu at the end of the row.
 
 ![After: the editor with the MEDG plug-in](../assets/design/mebn-editor-2/light/13-medg.png#only-light)
 ![After: the editor with the MEDG plug-in](../assets/design/mebn-editor-2/dark/13-medg.png#only-dark)
 
 **MEDG** adds *Decision, Utility* and *Identity* to **More nodes**. The menu shows each type's shape and the plug-in's own
-name for it, and follows a *reload plug-ins* while the window is open.
+name for it, and follows a *reload plug-ins* while the window is open. In the MFrag, the utility node is a **diamond**, as in the Bayesian network
+editor ([influence-diagram nodes](influence-diagram-nodes.md)).
 
 **A plug-in that hasn't moved to the new editor** still works in the classic one. The new editor doesn't load its tab, and says so once per
 plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.* **Open in the classic editor** · **Dismiss**.
@@ -373,7 +374,7 @@ classDiagram
 
 ## Delivery
 
-Small pull requests, in this order. Each one that changes a screen gets a design review. **No piece starts until Rommel has said yes and this
+Small pull requests, in this order. Each one that changes a screen gets a design review. **No piece starts until this
 page has merged.** Merging to main isn't shipping: MEBN 2.0 is released on Core 5.0.
 
 | # | Piece | Needs | Gate |
@@ -382,7 +383,7 @@ page has merged.** Merging to main isn't shipping: MEBN 2.0 is released on Core 
 | 1b | Split `MEBNController` and cut `MEBNGraphPane`'s ties; no behaviour change, so it can merge in 1.x | 1 | TL |
 | 2 | Core: the palette roles, `outline()` and the name-fitting helper (#2876), and the [new controls](#core-controls) | — | TL |
 | 3 | The module, with the window and the extension points: header, side bar, status line, inspector. The classic MTheory view, table window and options dialog open from it (#2877) | 1b, 2 | TL |
-| 4 | Tool bar and *More nodes*; the MFrag canvas, its shapes and the node inspectors (#2878) | 2, 3 | TL |
+| 4 | Tool bar and *More nodes*; the MFrag canvas and its shapes; the inspector for resident, input, context and variable nodes, with *States › Edit…* and the condition editor, as a second pull request (#2878) | 2, 3 | TL |
 | 5 | Entities, findings and the knowledge base menu, with the plug-in section (#2879) | 3 | auto |
 | 6 | Query panel, `QueryRun` and the engine lock (#2880) | 3 | TL |
 | 6b | Cancel in the default algorithm | — | TL |
@@ -462,7 +463,7 @@ Counts use plural forms (*1 finding, 2 findings*; *1 evidência, 2 evidências*)
 
 | # | Decision | Instead of |
 |---|---|---|
-| D1 | Keep the literature's shapes; variables become pills *(proposed: Rommel chooses between pills and today's houses)* | One card style for every kind, which loses what MEBN readers know |
+| D1 | Keep the literature's shapes; variables become teal pills, and conditions keep the green house (Rommel, 2026-12-23) | One card style for every kind, which loses what MEBN readers know |
 | D2 | The query is a panel beside the canvas | A dialog, which hides the MFrag you are asking about |
 | D3 | Results open on the answer and its parents | The whole network, which hides the answer |
 | D4 | Names that aren't in the knowledge base stay allowed, with a note | A closed list, which would remove something users can do today |
