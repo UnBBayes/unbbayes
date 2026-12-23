@@ -11,7 +11,7 @@ redes bayesianas, redes neurais e ferramentas para preparar e avaliar dados. Nes
 Depois você percorre a árvore para decidir sobre um dia novo. Leva uns cinco minutos.
 
 *In English: [Learn a decision tree with UnBMiner](../tutorials/data-mining.md).
-Sem o editor, em código Java (em inglês): [Learn a decision tree with the API](../tutorials/data-mining-api.md).*
+Sem o editor, em código Java: [Aprender uma árvore de decisão com a API](mineracao-de-dados-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md). Os nomes de menus e botões abaixo são os da
 interface em português; entre parênteses, os da interface em inglês. Parte do UnBMiner aparece em inglês em
@@ -204,6 +204,6 @@ este site. Em resumo:
 
 ## Próximos passos
 
-- [Learn a decision tree with the API](../tutorials/data-mining-api.md) (em inglês): os mesmos passos em
-  código Java, mais uma avaliação.
+- [Aprender uma árvore de decisão com a API](mineracao-de-dados-api.md): os mesmos passos em código Java, mais
+  uma avaliação.
 - [Aprender uma rede a partir de dados](aprendizagem.md): aprendizagem de redes bayesianas.

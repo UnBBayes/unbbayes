@@ -154,4 +154,33 @@ public class GesTurningAndCachingTest {
 		GreedyEquivalenceSearch.Result limited = new GreedyEquivalenceSearch(score).setMaxSteps(all - 1).search();
 		assertEquals(all - 1, limited.getInserts() + limited.getDeletes() + limited.getTurns());
 	}
+	/**
+	 * #2449's Alarm result, pinned (learning-1.16.0's ship condition): Alarm, 200 rows, seed 3, BIC.
+	 * The two phases stop at 39 edges and BIC -2510.8605; GES with its turning phase takes one Turn in two
+	 * rounds, to BIC -2508.6171 with 39 edges, scoring 14,953 operators with the cache. At 1,000 rows no
+	 * Turn helps: both end at BIC -10383.7624 with 45 edges. Measured on the v4.50.0 tree.
+	 */
+	@Test
+	public void alarmResultIsPinned() {
+		DecomposableScore score = bic(alarm, 200, 3);
+		GreedyEquivalenceSearch.Result classic = new GreedyEquivalenceSearch(score).setTurning(false).search();
+		GreedyEquivalenceSearch.Result turned = new GreedyEquivalenceSearch(score).search();
+		assertEquals(-2510.8605, classic.getScore(), 1e-4);
+		assertEquals(39, classic.getInserts());
+		assertEquals(0, classic.getDeletes());
+		assertEquals(39, classic.getCpdag().getEdges().size());
+		assertEquals(-2508.6171, turned.getScore(), 1e-4);
+		assertEquals(1, turned.getTurns());
+		assertEquals(2, turned.getRounds());
+		assertEquals(39, turned.getInserts());
+		assertEquals(39, turned.getCpdag().getEdges().size());
+		assertEquals(14953, turned.getOperatorsScored());
+
+		DecomposableScore large = bic(alarm, 1000, 3);
+		GreedyEquivalenceSearch.Result atThousand = new GreedyEquivalenceSearch(large).search();
+		assertEquals(-10383.7624, atThousand.getScore(), 1e-4);
+		assertEquals(0, atThousand.getTurns());
+		assertEquals(45, atThousand.getCpdag().getEdges().size());
+		assertEquals(-10383.7624, new GreedyEquivalenceSearch(large).setTurning(false).search().getScore(), 1e-4);
+	}
 }

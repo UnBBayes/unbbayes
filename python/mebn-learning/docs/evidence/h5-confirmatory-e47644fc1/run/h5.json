@@ -1,0 +1,2043 @@
+{
+  "bar": 0.01,
+  "resamples": 10000,
+  "primary": {
+    "test": "A0 minus ONE, held-out log-loss per attribute value (nats)",
+    "databases": [
+      {
+        "database": "rel-f1",
+        "rules": "main",
+        "values": 65820,
+        "clusters": 221,
+        "point": 0.01872267203027037,
+        "lo": 0.015812529604194242,
+        "hi": 0.02163937394932168,
+        "call": "above",
+        "wrong_side": 1.0
+      },
+      {
+        "database": "rel-stack",
+        "rules": "main",
+        "values": 136962,
+        "clusters": 27279,
+        "point": -0.00028904737261022204,
+        "lo": -0.0013408435837907538,
+        "hi": 0.0007672349026977365,
+        "call": "below",
+        "wrong_side": 0.0
+      },
+      {
+        "database": "rel-salt",
+        "rules": "main",
+        "values": 3345762,
+        "clusters": 100182,
+        "point": -4.114189639178844e-05,
+        "lo": -5.9338389924485644e-05,
+        "hi": -2.705573495445104e-05,
+        "call": "below",
+        "wrong_side": 0.0
+      }
+    ],
+    "verdict": "inconclusive",
+    "pooled": {
+      "point": 0.006130827587089423,
+      "lo": -0.0002890473726102998,
+      "hi": 0.01872267203027036,
+      "databases": 3
+    }
+  },
+  "secondary": {
+    "flat": [
+      {
+        "database": "rel-f1",
+        "rules": "main",
+        "values": 65820,
+        "clusters": 221,
+        "point": -0.651521068993828,
+        "lo": -0.9262660167768367,
+        "hi": -0.4315482272619397,
+        "call": "below",
+        "wrong_side": 0.0
+      },
+      {
+        "database": "rel-stack",
+        "rules": "main",
+        "values": 136962,
+        "clusters": 27279,
+        "point": -0.26732322077184856,
+        "lo": -0.27074652273268324,
+        "hi": -0.2638401331301041,
+        "call": "below",
+        "wrong_side": 0.0
+      },
+      {
+        "database": "rel-salt",
+        "rules": "main",
+        "values": 3345762,
+        "clusters": 100182,
+        "point": -1.3078287566883333,
+        "lo": -1.3297460871788176,
+        "hi": -1.2861184238016743,
+        "call": "below",
+        "wrong_side": 0.0
+      }
+    ],
+    "cell1": [
+      {
+        "database": "rel-f1",
+        "rules": "main",
+        "values": 65820,
+        "clusters": 221,
+        "point": 0.023215125231855784,
+        "lo": 0.01878158300870228,
+        "hi": 0.027066962442393677,
+        "call": "above",
+        "wrong_side": 1.0
+      },
+      {
+        "database": "rel-stack",
+        "rules": "main",
+        "values": 136962,
+        "clusters": 27279,
+        "point": -0.00025513859328921433,
+        "lo": -0.001307587877234323,
+        "hi": 0.0008009723685802426,
+        "call": "below",
+        "wrong_side": 0.0
+      },
+      {
+        "database": "rel-salt",
+        "rules": "main",
+        "values": 3345762,
+        "clusters": 100182,
+        "point": -0.00045306703566164977,
+        "lo": -0.0007326656906411347,
+        "hi": -0.0002625600458843546,
+        "call": "below",
+        "wrong_side": 0.0
+      }
+    ],
+    "to_many_parents": {
+      "to_many": 16,
+      "parents": 68
+    },
+    "second_rule_set": {
+      "databases": [
+        {
+          "database": "rel-f1",
+          "rules": "sensitivity",
+          "values": 65820,
+          "clusters": 221,
+          "point": -0.01313690211116144,
+          "lo": -0.01629930035475658,
+          "hi": -0.009912531863994586,
+          "call": "below",
+          "wrong_side": 0.0
+        },
+        {
+          "database": "rel-stack",
+          "rules": "sensitivity",
+          "values": 136962,
+          "clusters": 27279,
+          "point": 0.00805992094193378,
+          "lo": 0.007152184048556065,
+          "hi": 0.00897003326177852,
+          "call": "below",
+          "wrong_side": 0.0001
+        },
+        {
+          "database": "rel-salt",
+          "rules": "sensitivity",
+          "values": 3345762,
+          "clusters": 100182,
+          "point": -1.155021929484895e-05,
+          "lo": -1.4828973581747562e-05,
+          "hi": -8.603167962232116e-06,
+          "call": "below",
+          "wrong_side": 0.0
+        }
+      ],
+      "pooled": {
+        "point": -0.0016961771295077154,
+        "lo": -0.013136902111161442,
+        "hi": 0.008059920941933146,
+        "databases": 3
+      }
+    }
+  },
+  "losses": [
+    {
+      "name": "rel-f1",
+      "rules": "main",
+      "split": {
+        "kind": "time",
+        "folds": 1,
+        "root": "races",
+        "time_column": "date",
+        "seed": 578342483,
+        "dependant_via": {
+          "constructor_results": "constructor_results.raceId",
+          "constructor_standings": "constructor_standings.raceId",
+          "qualifying": "qualifying.raceId",
+          "results": "results.raceId",
+          "standings": "standings.raceId"
+        },
+        "independent": [
+          "circuits",
+          "constructors",
+          "drivers"
+        ],
+        "test_entities": {
+          "circuits": 0,
+          "constructors": 0,
+          "drivers": 0,
+          "races": 221,
+          "constructor_results": 2165,
+          "constructor_standings": 2166,
+          "qualifying": 4305,
+          "results": 4321,
+          "standings": 4507
+        },
+        "entities": {
+          "circuits": 77,
+          "constructors": 211,
+          "drivers": 857,
+          "races": 1101,
+          "constructor_results": 12290,
+          "constructor_standings": 13051,
+          "qualifying": 9815,
+          "results": 26080,
+          "standings": 34124
+        }
+      },
+      "templates": [
+        "races.year",
+        "races.round",
+        "constructor_results.points",
+        "constructor_standings.points",
+        "constructor_standings.position",
+        "constructor_standings.wins",
+        "qualifying.position",
+        "results.grid",
+        "results.position",
+        "results.positionOrder",
+        "results.points",
+        "results.laps",
+        "results.milliseconds",
+        "results.fastestLap",
+        "results.rank",
+        "results.statusId",
+        "standings.points",
+        "standings.position",
+        "standings.wins"
+      ],
+      "held_out_values": 65820,
+      "loss": {
+        "A0": 0.7846809137548238,
+        "ONE": 0.7659582417245533,
+        "FLAT": 1.4362019827486514,
+        "A0-CELL1": 0.7891733669564092
+      },
+      "loss_per_template": {
+        "races.year": {
+          "A0": 1.319426992026003,
+          "ONE": 0.7243608184862558,
+          "FLAT": 0.4935658563060643,
+          "A0-CELL1": 0.8788371862905835
+        },
+        "races.round": {
+          "A0": 0.9627102596595039,
+          "ONE": 0.8639901493839783,
+          "FLAT": 1.2959356042052739,
+          "A0-CELL1": 1.0717562792102977
+        },
+        "constructor_results.points": {
+          "A0": 0.968045446563776,
+          "ONE": 0.96804029990818,
+          "FLAT": 0.968045446563776,
+          "A0-CELL1": 0.9687989514839372
+        },
+        "constructor_standings.points": {
+          "A0": 0.7709831124379489,
+          "ONE": 0.8956434537430266,
+          "FLAT": 0.7155102769100428,
+          "A0-CELL1": 0.7709062617692056
+        },
+        "constructor_standings.position": {
+          "A0": 0.7402114313531132,
+          "ONE": 0.7402276216755914,
+          "FLAT": 0.9259698147133543,
+          "A0-CELL1": 0.7392977776458521
+        },
+        "constructor_standings.wins": {
+          "A0": 0.4289148815097131,
+          "ONE": 0.42890301276223913,
+          "FLAT": 0.5786633856765249,
+          "A0-CELL1": 0.4293749809758694
+        },
+        "qualifying.position": {
+          "A0": 1.008007121629419,
+          "ONE": 0.9822495656751864,
+          "FLAT": 1.605419671519514,
+          "A0-CELL1": 1.0068593501132639
+        },
+        "results.grid": {
+          "A0": 0.9453761387310047,
+          "ONE": 0.9633986543037355,
+          "FLAT": 1.9242853777956759,
+          "A0-CELL1": 0.9447117119572729
+        },
+        "results.position": {
+          "A0": 1.1689441737795803,
+          "ONE": 1.1689444878954671,
+          "FLAT": 1.5830444170900924,
+          "A0-CELL1": 1.2732206132853132
+        },
+        "results.positionOrder": {
+          "A0": 0.23047687653420026,
+          "ONE": 0.2341835087540725,
+          "FLAT": 0.24688767796062236,
+          "A0-CELL1": 0.23080963321168038
+        },
+        "results.points": {
+          "A0": 0.30470766133294935,
+          "ONE": 0.24854399992638945,
+          "FLAT": 0.339437366936687,
+          "A0-CELL1": 0.30122713413278956
+        },
+        "results.laps": {
+          "A0": 0.7861473025169028,
+          "ONE": 0.786147239576506,
+          "FLAT": 1.8160876252392713,
+          "A0-CELL1": 0.7861749537788528
+        },
+        "results.milliseconds": {
+          "A0": 0.9493922336330339,
+          "ONE": 0.9495137847419727,
+          "FLAT": 2.116928615344556,
+          "A0-CELL1": 0.9481328219029311
+        },
+        "results.fastestLap": {
+          "A0": 1.531413709977032,
+          "ONE": 1.3804157059658118,
+          "FLAT": 4.250579057523131,
+          "A0-CELL1": 1.5312021307079806
+        },
+        "results.rank": {
+          "A0": 1.0369900394781566,
+          "ONE": 1.0391534091650998,
+          "FLAT": 2.155372950753222,
+          "A0-CELL1": 1.018172816665089
+        },
+        "results.statusId": {
+          "A0": 0.4516310286456511,
+          "ONE": 0.4517028709066355,
+          "FLAT": 0.6533836036090005,
+          "A0-CELL1": 0.4584066928805683
+        },
+        "standings.points": {
+          "A0": 0.9190019364762297,
+          "ONE": 0.7881219659882414,
+          "FLAT": 1.164966172360097,
+          "A0-CELL1": 0.918949660217646
+        },
+        "standings.position": {
+          "A0": 0.6545650064160212,
+          "ONE": 0.6545823068866403,
+          "FLAT": 0.7655630877169532,
+          "A0-CELL1": 0.6536365807399545
+        },
+        "standings.wins": {
+          "A0": 0.31425916643402013,
+          "ONE": 0.34593024713371384,
+          "FLAT": 1.427074226718494,
+          "A0-CELL1": 0.31470411881662974
+        }
+      },
+      "fragments": [
+        {
+          "fold": 0,
+          "template": "races.year",
+          "parents": [
+            [
+              "~constructor_standings.raceId/constructor_standings.constructorId:constructors.nationality:MODE",
+              true
+            ],
+            [
+              "~standings.raceId/standings.driverId:drivers.nationality:ANY/0",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "races.round",
+          "parents": [
+            [
+              "races.circuitId:circuits.lat:VALUE",
+              false
+            ],
+            [
+              "~results.raceId/results.driverId:drivers.nationality:ANY/3",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "constructor_results.points",
+          "parents": [
+            [
+              "constructor_results.constructorId:constructors.nationality:VALUE",
+              false
+            ],
+            [
+              "constructor_results.raceId:races.year:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "constructor_standings.points",
+          "parents": [
+            [
+              "constructor_standings.constructorId/~constructor_results.constructorId:constructor_results.points:MODE",
+              true
+            ],
+            [
+              "constructor_standings.raceId:races.round:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "constructor_standings.position",
+          "parents": [
+            [
+              ".:constructor_standings.points:VALUE",
+              false
+            ],
+            [
+              "constructor_standings.raceId:races.round:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "constructor_standings.wins",
+          "parents": [
+            [
+              ".:constructor_standings.points:VALUE",
+              false
+            ],
+            [
+              ".:constructor_standings.position:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "qualifying.position",
+          "parents": [
+            [
+              "qualifying.constructorId/~constructor_standings.constructorId:constructor_standings.position:MODE",
+              true
+            ],
+            [
+              "qualifying.constructorId:constructors.nationality:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.grid",
+          "parents": [
+            [
+              "results.constructorId/~qualifying.constructorId:qualifying.position:MODE",
+              true
+            ],
+            [
+              "results.driverId/~qualifying.driverId:qualifying.position:MODE",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.position",
+          "parents": [
+            [
+              ".:results.grid:VALUE",
+              false
+            ],
+            [
+              "results.raceId:races.year:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.positionOrder",
+          "parents": [
+            [
+              ".:results.position:VALUE",
+              false
+            ],
+            [
+              "results.raceId/~results.raceId:results.position:ANY/2",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.points",
+          "parents": [
+            [
+              ".:results.position:VALUE",
+              false
+            ],
+            [
+              "results.raceId/~qualifying.raceId:qualifying.position:MODE",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.laps",
+          "parents": [
+            [
+              ".:results.position:VALUE",
+              false
+            ],
+            [
+              ".:results.positionOrder:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.milliseconds",
+          "parents": [
+            [
+              ".:results.position:VALUE",
+              false
+            ],
+            [
+              "results.raceId:races.year:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.fastestLap",
+          "parents": [
+            [
+              "results.raceId/~qualifying.raceId:qualifying.position:MODE",
+              true
+            ],
+            [
+              "results.raceId:races.year:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.rank",
+          "parents": [
+            [
+              ".:results.fastestLap:VALUE",
+              false
+            ],
+            [
+              ".:results.position:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.statusId",
+          "parents": [
+            [
+              ".:results.milliseconds:VALUE",
+              false
+            ],
+            [
+              ".:results.position:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "standings.points",
+          "parents": [
+            [
+              "standings.driverId/~results.driverId:results.points:ANY/1",
+              true
+            ],
+            [
+              "standings.driverId/~results.driverId:results.positionOrder:MODE",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "standings.position",
+          "parents": [
+            [
+              ".:standings.points:VALUE",
+              false
+            ],
+            [
+              "standings.raceId:races.round:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "standings.wins",
+          "parents": [
+            [
+              ".:standings.points:VALUE",
+              false
+            ],
+            [
+              "standings.driverId/~results.driverId:results.position:MODE",
+              true
+            ]
+          ],
+          "gate": null
+        }
+      ],
+      "notes": [
+        "split by time: 221 of 1101 root entities dated on or after 2013-04-14 07:00:00.000000000 are the test set",
+        "types that reach no root entity: circuits, constructors, drivers (kept in training, not scored)"
+      ]
+    },
+    {
+      "name": "rel-stack",
+      "rules": "main",
+      "split": {
+        "kind": "time",
+        "folds": 1,
+        "root": "users",
+        "time_column": "CreationDate",
+        "seed": 3058378098,
+        "dependant_via": {
+          "badges": "badges.UserId"
+        },
+        "independent": [
+          "posts",
+          "comments",
+          "postHistory",
+          "postLinks",
+          "votes"
+        ],
+        "test_entities": {
+          "users": 66757,
+          "badges": 45654,
+          "posts": 0,
+          "comments": 0,
+          "postHistory": 0,
+          "postLinks": 0,
+          "votes": 0
+        },
+        "entities": {
+          "users": 333784,
+          "badges": 590833,
+          "posts": 415913,
+          "comments": 794597,
+          "postHistory": 1486886,
+          "postLinks": 103969,
+          "votes": 1673836
+        }
+      },
+      "templates": [
+        "badges.Class",
+        "badges.Name",
+        "badges.TagBased"
+      ],
+      "held_out_values": 136962,
+      "loss": {
+        "A0": 0.6183674484010908,
+        "ONE": 0.6186564957737012,
+        "FLAT": 0.8856906691729827,
+        "A0-CELL1": 0.6184013571804122
+      },
+      "loss_per_template": {
+        "badges.Class": {
+          "A0": 0.2074161655270799,
+          "ONE": 0.2074161655270799,
+          "FLAT": 0.2074161655270799,
+          "A0-CELL1": 0.20741823157216524
+        },
+        "badges.Name": {
+          "A0": 1.6470890608056246,
+          "ONE": 1.647395948547227,
+          "FLAT": 2.425263313413266,
+          "A0-CELL1": 1.6470931369412554
+        },
+        "badges.TagBased": {
+          "A0": 0.0005971188705681173,
+          "ONE": 0.001157373246797106,
+          "FLAT": 0.024392528578602312,
+          "A0-CELL1": 0.000692703027816242
+        }
+      },
+      "fragments": [
+        {
+          "fold": 0,
+          "template": "badges.Class",
+          "parents": [],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "badges.Name",
+          "parents": [
+            [
+              ".:badges.Class:VALUE",
+              false
+            ],
+            [
+              "badges.UserId/~badges.UserId:badges.Class:ANY/1",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "badges.TagBased",
+          "parents": [
+            [
+              ".:badges.Name:VALUE",
+              false
+            ],
+            [
+              "badges.UserId/~badges.UserId:badges.Class:ANY/0",
+              true
+            ]
+          ],
+          "gate": null
+        }
+      ],
+      "notes": [
+        "split by time: 66757 of 333784 root entities dated on or after 2021-04-27 19:44:55.877000000 are the test set",
+        "types that reach no root entity: posts, comments, postHistory, postLinks, votes (kept in training, not scored)"
+      ]
+    },
+    {
+      "name": "rel-salt",
+      "rules": "main",
+      "split": {
+        "kind": "time",
+        "folds": 1,
+        "root": "salesdocument",
+        "time_column": "CREATIONTIMESTAMP",
+        "seed": 1263024291,
+        "dependant_via": {
+          "salesdocumentitem": "salesdocumentitem.SALESDOCUMENT"
+        },
+        "independent": [
+          "address",
+          "customer"
+        ],
+        "test_entities": {
+          "address": 0,
+          "customer": 0,
+          "salesdocument": 100182,
+          "salesdocumentitem": 448752
+        },
+        "entities": {
+          "address": 1788887,
+          "customer": 139607,
+          "salesdocument": 500908,
+          "salesdocumentitem": 2319540
+        }
+      },
+      "templates": [
+        "salesdocument.SALESOFFICE",
+        "salesdocument.SALESGROUP",
+        "salesdocument.CUSTOMERPAYMENTTERMS",
+        "salesdocument.SHIPPINGCONDITION",
+        "salesdocument.SALESDOCUMENTTYPE",
+        "salesdocument.SALESORGANIZATION",
+        "salesdocument.DISTRIBUTIONCHANNEL",
+        "salesdocument.ORGANIZATIONDIVISION",
+        "salesdocument.BILLINGCOMPANYCODE",
+        "salesdocument.TRANSACTIONCURRENCY",
+        "salesdocument.HEADERINCOTERMSCLASSIFICATION",
+        "salesdocumentitem.PLANT",
+        "salesdocumentitem.SHIPPINGPOINT",
+        "salesdocumentitem.SALESDOCUMENTITEMCATEGORY",
+        "salesdocumentitem.PRODUCT",
+        "salesdocumentitem.ITEMINCOTERMSCLASSIFICATION"
+      ],
+      "held_out_values": 3345762,
+      "loss": {
+        "A0": 0.3511603273854573,
+        "ONE": 0.35120146928184914,
+        "FLAT": 1.65898908407371,
+        "A0-CELL1": 0.3507484022461875
+      },
+      "loss_per_template": {
+        "salesdocument.SALESOFFICE": {
+          "A0": 0.011594458161096135,
+          "ONE": 0.011594458161096135,
+          "FLAT": 0.011594458161096135,
+          "A0-CELL1": 0.01160045756481595
+        },
+        "salesdocument.SALESGROUP": {
+          "A0": 0.47743933750002326,
+          "ONE": 0.47743922290631136,
+          "FLAT": 0.47743933750002326,
+          "A0-CELL1": 0.47746694974298176
+        },
+        "salesdocument.CUSTOMERPAYMENTTERMS": {
+          "A0": 1.503406724026822,
+          "ONE": 1.5034066931871781,
+          "FLAT": 1.503406724026822,
+          "A0-CELL1": 1.5034348365195753
+        },
+        "salesdocument.SHIPPINGCONDITION": {
+          "A0": 1.5698943400611487,
+          "ONE": 1.5699158741831145,
+          "FLAT": 1.5698943400611487,
+          "A0-CELL1": 1.569524363421843
+        },
+        "salesdocument.SALESDOCUMENTTYPE": {
+          "A0": 0.29776665101581706,
+          "ONE": 0.29784401594532295,
+          "FLAT": 0.29776665101581706,
+          "A0-CELL1": 0.2962412233747734
+        },
+        "salesdocument.SALESORGANIZATION": {
+          "A0": 1.2828334706299933,
+          "ONE": 1.2828581517251612,
+          "FLAT": 1.2828334706299933,
+          "A0-CELL1": 1.2823672967747841
+        },
+        "salesdocument.DISTRIBUTIONCHANNEL": {
+          "A0": 0.055445116229095336,
+          "ONE": 0.05544784232274081,
+          "FLAT": 0.055445116229095336,
+          "A0-CELL1": 0.05554095476894187
+        },
+        "salesdocument.ORGANIZATIONDIVISION": {
+          "A0": -0.0,
+          "ONE": -0.0,
+          "FLAT": -0.0,
+          "A0-CELL1": -0.0
+        },
+        "salesdocument.BILLINGCOMPANYCODE": {
+          "A0": 0.00047442830438274594,
+          "ONE": 0.0004986253555135577,
+          "FLAT": 0.00047442830438274594,
+          "A0-CELL1": 0.0004391234504242207
+        },
+        "salesdocument.TRANSACTIONCURRENCY": {
+          "A0": 0.6486673821447586,
+          "ONE": 0.6488248129114691,
+          "FLAT": 0.6486673821447586,
+          "A0-CELL1": 0.6456937786033916
+        },
+        "salesdocument.HEADERINCOTERMSCLASSIFICATION": {
+          "A0": 0.8965325649374333,
+          "ONE": 0.8965719575852065,
+          "FLAT": 0.8965325649374333,
+          "A0-CELL1": 0.8951252682625523
+        },
+        "salesdocumentitem.PLANT": {
+          "A0": 0.038485243388589566,
+          "ONE": 0.038686994193664725,
+          "FLAT": 0.038485243388589566,
+          "A0-CELL1": 0.03672929093159765
+        },
+        "salesdocumentitem.SHIPPINGPOINT": {
+          "A0": 0.008885723833374444,
+          "ONE": 0.008888319660737016,
+          "FLAT": 0.5144466406725057,
+          "A0-CELL1": 0.008951008406904997
+        },
+        "salesdocumentitem.SALESDOCUMENTITEMCATEGORY": {
+          "A0": 0.5680237604785917,
+          "ONE": 0.5680411350774685,
+          "FLAT": 9.351954734649784,
+          "A0-CELL1": 0.5679897849380996
+        },
+        "salesdocumentitem.PRODUCT": {
+          "A0": 0.49153206685989714,
+          "ONE": 0.4915326369577718,
+          "FLAT": 0.8510156370128941,
+          "A0-CELL1": 0.49159152292309305
+        },
+        "salesdocumentitem.ITEMINCOTERMSCLASSIFICATION": {
+          "A0": 0.005638751796282266,
+          "ONE": 0.0056456954996047274,
+          "FLAT": 0.10744714593566831,
+          "A0-CELL1": 0.005710683762012366
+        }
+      },
+      "fragments": [
+        {
+          "fold": 0,
+          "template": "salesdocument.SALESOFFICE",
+          "parents": [],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.SALESGROUP",
+          "parents": [
+            [
+              ".:salesdocument.SALESOFFICE:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.CUSTOMERPAYMENTTERMS",
+          "parents": [
+            [
+              ".:salesdocument.SALESGROUP:VALUE",
+              false
+            ],
+            [
+              ".:salesdocument.SALESOFFICE:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.SHIPPINGCONDITION",
+          "parents": [
+            [
+              ".:salesdocument.CUSTOMERPAYMENTTERMS:VALUE",
+              false
+            ],
+            [
+              ".:salesdocument.SALESGROUP:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.SALESDOCUMENTTYPE",
+          "parents": [
+            [
+              ".:salesdocument.CUSTOMERPAYMENTTERMS:VALUE",
+              false
+            ],
+            [
+              ".:salesdocument.SHIPPINGCONDITION:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.SALESORGANIZATION",
+          "parents": [
+            [
+              ".:salesdocument.SALESGROUP:VALUE",
+              false
+            ],
+            [
+              ".:salesdocument.SHIPPINGCONDITION:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.DISTRIBUTIONCHANNEL",
+          "parents": [
+            [
+              ".:salesdocument.SALESORGANIZATION:VALUE",
+              false
+            ],
+            [
+              ".:salesdocument.SHIPPINGCONDITION:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.ORGANIZATIONDIVISION",
+          "parents": [],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.BILLINGCOMPANYCODE",
+          "parents": [
+            [
+              ".:salesdocument.SALESORGANIZATION:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.TRANSACTIONCURRENCY",
+          "parents": [
+            [
+              ".:salesdocument.CUSTOMERPAYMENTTERMS:VALUE",
+              false
+            ],
+            [
+              ".:salesdocument.SALESORGANIZATION:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.HEADERINCOTERMSCLASSIFICATION",
+          "parents": [
+            [
+              ".:salesdocument.SALESORGANIZATION:VALUE",
+              false
+            ],
+            [
+              ".:salesdocument.SHIPPINGCONDITION:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocumentitem.PLANT",
+          "parents": [
+            [
+              "salesdocumentitem.SALESDOCUMENT:salesdocument.SALESORGANIZATION:VALUE",
+              false
+            ],
+            [
+              "salesdocumentitem.SALESDOCUMENT:salesdocument.TRANSACTIONCURRENCY:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocumentitem.SHIPPINGPOINT",
+          "parents": [
+            [
+              ".:salesdocumentitem.PLANT:VALUE",
+              false
+            ],
+            [
+              "salesdocumentitem.SALESDOCUMENT:salesdocument.SALESDOCUMENTTYPE:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocumentitem.SALESDOCUMENTITEMCATEGORY",
+          "parents": [
+            [
+              "salesdocumentitem.SALESDOCUMENT/~salesdocumentitem.SALESDOCUMENT:salesdocumentitem.PLANT:MODE",
+              true
+            ],
+            [
+              "salesdocumentitem.SALESDOCUMENT:salesdocument.SALESDOCUMENTTYPE:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocumentitem.PRODUCT",
+          "parents": [
+            [
+              ".:salesdocumentitem.PLANT:VALUE",
+              false
+            ],
+            [
+              ".:salesdocumentitem.SALESDOCUMENTITEMCATEGORY:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocumentitem.ITEMINCOTERMSCLASSIFICATION",
+          "parents": [
+            [
+              ".:salesdocumentitem.SALESDOCUMENTITEMCATEGORY:VALUE",
+              false
+            ],
+            [
+              "salesdocumentitem.SALESDOCUMENT:salesdocument.HEADERINCOTERMSCLASSIFICATION:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        }
+      ],
+      "notes": [
+        "split by time: 100182 of 500908 root entities dated on or after 2020-06-09 09:30:47.000000000 are the test set",
+        "types that reach no root entity: address, customer (kept in training, not scored)"
+      ]
+    }
+  ],
+  "losses_second_rule_set": [
+    {
+      "name": "rel-f1",
+      "rules": "sensitivity",
+      "split": {
+        "kind": "time",
+        "folds": 1,
+        "root": "races",
+        "time_column": "date",
+        "seed": 578342483,
+        "dependant_via": {
+          "constructor_results": "constructor_results.raceId",
+          "constructor_standings": "constructor_standings.raceId",
+          "qualifying": "qualifying.raceId",
+          "results": "results.raceId",
+          "standings": "standings.raceId"
+        },
+        "independent": [
+          "circuits",
+          "constructors",
+          "drivers"
+        ],
+        "test_entities": {
+          "circuits": 0,
+          "constructors": 0,
+          "drivers": 0,
+          "races": 221,
+          "constructor_results": 2165,
+          "constructor_standings": 2166,
+          "qualifying": 4305,
+          "results": 4321,
+          "standings": 4507
+        },
+        "entities": {
+          "circuits": 77,
+          "constructors": 211,
+          "drivers": 857,
+          "races": 1101,
+          "constructor_results": 12290,
+          "constructor_standings": 13051,
+          "qualifying": 9815,
+          "results": 26080,
+          "standings": 34124
+        }
+      },
+      "templates": [
+        "races.year",
+        "races.round",
+        "constructor_results.points",
+        "constructor_standings.points",
+        "constructor_standings.position",
+        "constructor_standings.wins",
+        "qualifying.position",
+        "results.grid",
+        "results.position",
+        "results.positionOrder",
+        "results.points",
+        "results.laps",
+        "results.milliseconds",
+        "results.fastestLap",
+        "results.rank",
+        "results.statusId",
+        "standings.points",
+        "standings.position",
+        "standings.wins"
+      ],
+      "held_out_values": 65820,
+      "loss": {
+        "A0": 0.5497278831149954,
+        "ONE": 0.5628647852261568
+      },
+      "loss_per_template": {
+        "races.year": {
+          "A0": 0.25571939165169133,
+          "ONE": 0.4026430453361983
+        },
+        "races.round": {
+          "A0": 0.6466130178800105,
+          "ONE": 0.6466290238598504
+        },
+        "constructor_results.points": {
+          "A0": 0.7672899499288219,
+          "ONE": 0.7672929712318294
+        },
+        "constructor_standings.points": {
+          "A0": 0.47284283543134864,
+          "ONE": 0.5864833670279
+        },
+        "constructor_standings.position": {
+          "A0": 0.4173848152375562,
+          "ONE": 0.41740885489933705
+        },
+        "constructor_standings.wins": {
+          "A0": 0.5366341797098635,
+          "ONE": 0.47264177147741837
+        },
+        "qualifying.position": {
+          "A0": 0.6506296747978454,
+          "ONE": 0.6212253566916079
+        },
+        "results.grid": {
+          "A0": 0.5537261881545675,
+          "ONE": 0.6207283387067419
+        },
+        "results.position": {
+          "A0": 1.0887960715693223,
+          "ONE": 1.021507813031395
+        },
+        "results.positionOrder": {
+          "A0": 0.34008340478070986,
+          "ONE": 0.3709668808598847
+        },
+        "results.points": {
+          "A0": 0.34361648279004453,
+          "ONE": 0.35138325363334283
+        },
+        "results.laps": {
+          "A0": 0.38251959907718475,
+          "ONE": 0.3825171118948437
+        },
+        "results.milliseconds": {
+          "A0": 0.7952511268070468,
+          "ONE": 0.8022723166139267
+        },
+        "results.fastestLap": {
+          "A0": 0.9285557648803475,
+          "ONE": 0.9723513349715689
+        },
+        "results.rank": {
+          "A0": 0.7323097803943283,
+          "ONE": 0.735097328889537
+        },
+        "results.statusId": {
+          "A0": 0.35828884849684856,
+          "ONE": 0.35838981736246295
+        },
+        "standings.points": {
+          "A0": 0.3956703384322345,
+          "ONE": 0.4618730735608598
+        },
+        "standings.position": {
+          "A0": 0.2627283234156998,
+          "ONE": 0.2627282163188236
+        },
+        "standings.wins": {
+          "A0": 0.3545652270867841,
+          "ONE": 0.38895394032785763
+        }
+      },
+      "fragments": [
+        {
+          "fold": 0,
+          "template": "races.year",
+          "parents": [
+            [
+              "~constructor_standings.raceId/constructor_standings.constructorId:constructors.nationality:MODE",
+              true
+            ],
+            [
+              "~standings.raceId/standings.driverId:drivers.nationality:ANY/0",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "races.round",
+          "parents": [
+            [
+              "races.circuitId:circuits.alt:VALUE",
+              false
+            ],
+            [
+              "races.circuitId:circuits.lat:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "constructor_results.points",
+          "parents": [
+            [
+              "constructor_results.constructorId:constructors.nationality:VALUE",
+              false
+            ],
+            [
+              "constructor_results.raceId:races.year:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "constructor_standings.points",
+          "parents": [
+            [
+              "constructor_standings.constructorId/~constructor_results.constructorId:constructor_results.points:MODE",
+              true
+            ],
+            [
+              "constructor_standings.raceId:races.round:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "constructor_standings.position",
+          "parents": [
+            [
+              ".:constructor_standings.points:VALUE",
+              false
+            ],
+            [
+              "constructor_standings.raceId:races.round:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "constructor_standings.wins",
+          "parents": [
+            [
+              ".:constructor_standings.points:VALUE",
+              false
+            ],
+            [
+              "constructor_standings.constructorId/~constructor_results.constructorId:constructor_results.points:MODE",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "qualifying.position",
+          "parents": [
+            [
+              "qualifying.constructorId/~constructor_results.constructorId:constructor_results.points:MODE",
+              true
+            ],
+            [
+              "qualifying.constructorId/~constructor_standings.constructorId:constructor_standings.position:MODE",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.grid",
+          "parents": [
+            [
+              "results.constructorId/~qualifying.constructorId:qualifying.position:MODE",
+              true
+            ],
+            [
+              "results.driverId/~qualifying.driverId:qualifying.position:MODE",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.position",
+          "parents": [
+            [
+              ".:results.grid:VALUE",
+              false
+            ],
+            [
+              "results.constructorId/~constructor_standings.constructorId:constructor_standings.position:MODE",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.positionOrder",
+          "parents": [
+            [
+              ".:results.position:VALUE",
+              false
+            ],
+            [
+              "results.raceId/~results.raceId:results.position:MODE",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.points",
+          "parents": [
+            [
+              ".:results.position:VALUE",
+              false
+            ],
+            [
+              "results.raceId/~qualifying.raceId:qualifying.position:MODE",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.laps",
+          "parents": [
+            [
+              ".:results.position:VALUE",
+              false
+            ],
+            [
+              "results.raceId/races.circuitId:circuits.lng:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.milliseconds",
+          "parents": [
+            [
+              ".:results.position:VALUE",
+              false
+            ],
+            [
+              "results.driverId/~qualifying.driverId:qualifying.position:MODE",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.fastestLap",
+          "parents": [
+            [
+              "results.raceId/~qualifying.raceId:qualifying.position:MODE",
+              true
+            ],
+            [
+              "results.raceId/~results.raceId:results.position:MODE",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.rank",
+          "parents": [
+            [
+              ".:results.fastestLap:VALUE",
+              false
+            ],
+            [
+              ".:results.position:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "results.statusId",
+          "parents": [
+            [
+              ".:results.milliseconds:VALUE",
+              false
+            ],
+            [
+              ".:results.position:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "standings.points",
+          "parents": [
+            [
+              "standings.driverId/~qualifying.driverId:qualifying.position:MODE",
+              true
+            ],
+            [
+              "standings.driverId/~results.driverId:results.points:ANY/1",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "standings.position",
+          "parents": [
+            [
+              ".:standings.points:VALUE",
+              false
+            ],
+            [
+              "standings.raceId:races.round:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "standings.wins",
+          "parents": [
+            [
+              ".:standings.points:VALUE",
+              false
+            ],
+            [
+              "standings.driverId/~results.driverId:results.grid:MODE",
+              true
+            ]
+          ],
+          "gate": null
+        }
+      ],
+      "notes": [
+        "split by time: 221 of 1101 root entities dated on or after 2013-04-14 07:00:00.000000000 are the test set",
+        "types that reach no root entity: circuits, constructors, drivers (kept in training, not scored)"
+      ]
+    },
+    {
+      "name": "rel-stack",
+      "rules": "sensitivity",
+      "split": {
+        "kind": "time",
+        "folds": 1,
+        "root": "users",
+        "time_column": "CreationDate",
+        "seed": 3058378098,
+        "dependant_via": {
+          "badges": "badges.UserId"
+        },
+        "independent": [
+          "posts",
+          "comments",
+          "postHistory",
+          "postLinks",
+          "votes"
+        ],
+        "test_entities": {
+          "users": 66757,
+          "badges": 45654,
+          "posts": 0,
+          "comments": 0,
+          "postHistory": 0,
+          "postLinks": 0,
+          "votes": 0
+        },
+        "entities": {
+          "users": 333784,
+          "badges": 590833,
+          "posts": 415913,
+          "comments": 794597,
+          "postHistory": 1486886,
+          "postLinks": 103969,
+          "votes": 1673836
+        }
+      },
+      "templates": [
+        "badges.Class",
+        "badges.Name",
+        "badges.TagBased"
+      ],
+      "held_out_values": 136962,
+      "loss": {
+        "A0": 0.4231260732567022,
+        "ONE": 0.41506615231476907
+      },
+      "loss_per_template": {
+        "badges.Class": {
+          "A0": 0.2074161655270799,
+          "ONE": 0.2074161655270799
+        },
+        "badges.Name": {
+          "A0": 1.0612727935779935,
+          "ONE": 1.0354180862179627
+        },
+        "badges.TagBased": {
+          "A0": 0.0006892606650332258,
+          "ONE": 0.002364205199264972
+        }
+      },
+      "fragments": [
+        {
+          "fold": 0,
+          "template": "badges.Class",
+          "parents": [],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "badges.Name",
+          "parents": [
+            [
+              ".:badges.Class:VALUE",
+              false
+            ],
+            [
+              "badges.UserId/~badges.UserId:badges.Class:ANY/1",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "badges.TagBased",
+          "parents": [
+            [
+              "badges.UserId/~badges.UserId:badges.Class:ANY/0",
+              true
+            ],
+            [
+              "badges.UserId/~badges.UserId:badges.Name:ANY/0",
+              true
+            ]
+          ],
+          "gate": null
+        }
+      ],
+      "notes": [
+        "split by time: 66757 of 333784 root entities dated on or after 2021-04-27 19:44:55.877000000 are the test set",
+        "types that reach no root entity: posts, comments, postHistory, postLinks, votes (kept in training, not scored)"
+      ]
+    },
+    {
+      "name": "rel-salt",
+      "rules": "sensitivity",
+      "split": {
+        "kind": "time",
+        "folds": 1,
+        "root": "salesdocument",
+        "time_column": "CREATIONTIMESTAMP",
+        "seed": 1263024291,
+        "dependant_via": {
+          "salesdocumentitem": "salesdocumentitem.SALESDOCUMENT"
+        },
+        "independent": [
+          "address",
+          "customer"
+        ],
+        "test_entities": {
+          "address": 0,
+          "customer": 0,
+          "salesdocument": 100182,
+          "salesdocumentitem": 448752
+        },
+        "entities": {
+          "address": 1788887,
+          "customer": 139607,
+          "salesdocument": 500908,
+          "salesdocumentitem": 2319540
+        }
+      },
+      "templates": [
+        "salesdocument.SALESOFFICE",
+        "salesdocument.SALESGROUP",
+        "salesdocument.CUSTOMERPAYMENTTERMS",
+        "salesdocument.SHIPPINGCONDITION",
+        "salesdocument.SALESDOCUMENTTYPE",
+        "salesdocument.SALESORGANIZATION",
+        "salesdocument.DISTRIBUTIONCHANNEL",
+        "salesdocument.ORGANIZATIONDIVISION",
+        "salesdocument.BILLINGCOMPANYCODE",
+        "salesdocument.TRANSACTIONCURRENCY",
+        "salesdocument.HEADERINCOTERMSCLASSIFICATION",
+        "salesdocumentitem.PLANT",
+        "salesdocumentitem.SHIPPINGPOINT",
+        "salesdocumentitem.SALESDOCUMENTITEMCATEGORY",
+        "salesdocumentitem.PRODUCT",
+        "salesdocumentitem.ITEMINCOTERMSCLASSIFICATION"
+      ],
+      "held_out_values": 3345762,
+      "loss": {
+        "A0": 0.3425143717730536,
+        "ONE": 0.3425259219923485
+      },
+      "loss_per_template": {
+        "salesdocument.SALESOFFICE": {
+          "A0": 0.010997504293879284,
+          "ONE": 0.010997504293879284
+        },
+        "salesdocument.SALESGROUP": {
+          "A0": 0.33198629817132486,
+          "ONE": 0.33198614437796764
+        },
+        "salesdocument.CUSTOMERPAYMENTTERMS": {
+          "A0": 1.2330097366755415,
+          "ONE": 1.2330096825934949
+        },
+        "salesdocument.SHIPPINGCONDITION": {
+          "A0": 1.2316878936528557,
+          "ONE": 1.231692282389877
+        },
+        "salesdocument.SALESDOCUMENTTYPE": {
+          "A0": 0.4489118306339861,
+          "ONE": 0.4490631345507688
+        },
+        "salesdocument.SALESORGANIZATION": {
+          "A0": 1.0623548269094074,
+          "ONE": 1.0623585466472083
+        },
+        "salesdocument.DISTRIBUTIONCHANNEL": {
+          "A0": 0.05845120166949806,
+          "ONE": 0.05845253330554622
+        },
+        "salesdocument.ORGANIZATIONDIVISION": {
+          "A0": -0.0,
+          "ONE": -0.0
+        },
+        "salesdocument.BILLINGCOMPANYCODE": {
+          "A0": 0.00044993803848340205,
+          "ONE": 0.0004762662636444842
+        },
+        "salesdocument.TRANSACTIONCURRENCY": {
+          "A0": 0.6444808138010472,
+          "ONE": 0.644481380704997
+        },
+        "salesdocument.HEADERINCOTERMSCLASSIFICATION": {
+          "A0": 0.9910698556700049,
+          "ONE": 0.9911147678482065
+        },
+        "salesdocumentitem.PLANT": {
+          "A0": 0.10413684368239194,
+          "ONE": 0.10416216373833394
+        },
+        "salesdocumentitem.SHIPPINGPOINT": {
+          "A0": 0.10343185210642807,
+          "ONE": 0.10343173250422967
+        },
+        "salesdocumentitem.SALESDOCUMENTITEMCATEGORY": {
+          "A0": 0.5750061155406225,
+          "ONE": 0.575013738116402
+        },
+        "salesdocumentitem.PRODUCT": {
+          "A0": 0.3677032944250152,
+          "ONE": 0.36770514534005466
+        },
+        "salesdocumentitem.ITEMINCOTERMSCLASSIFICATION": {
+          "A0": 0.06094132234578598,
+          "ONE": 0.0609408937134283
+        }
+      },
+      "fragments": [
+        {
+          "fold": 0,
+          "template": "salesdocument.SALESOFFICE",
+          "parents": [],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.SALESGROUP",
+          "parents": [
+            [
+              ".:salesdocument.SALESOFFICE:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.CUSTOMERPAYMENTTERMS",
+          "parents": [
+            [
+              ".:salesdocument.SALESGROUP:VALUE",
+              false
+            ],
+            [
+              ".:salesdocument.SALESOFFICE:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.SHIPPINGCONDITION",
+          "parents": [
+            [
+              ".:salesdocument.CUSTOMERPAYMENTTERMS:VALUE",
+              false
+            ],
+            [
+              ".:salesdocument.SALESGROUP:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.SALESDOCUMENTTYPE",
+          "parents": [
+            [
+              ".:salesdocument.SALESGROUP:VALUE",
+              false
+            ],
+            [
+              ".:salesdocument.SHIPPINGCONDITION:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.SALESORGANIZATION",
+          "parents": [
+            [
+              ".:salesdocument.SALESDOCUMENTTYPE:VALUE",
+              false
+            ],
+            [
+              ".:salesdocument.SHIPPINGCONDITION:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.DISTRIBUTIONCHANNEL",
+          "parents": [
+            [
+              ".:salesdocument.SALESDOCUMENTTYPE:VALUE",
+              false
+            ],
+            [
+              ".:salesdocument.SALESORGANIZATION:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.ORGANIZATIONDIVISION",
+          "parents": [],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.BILLINGCOMPANYCODE",
+          "parents": [
+            [
+              ".:salesdocument.SALESORGANIZATION:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.TRANSACTIONCURRENCY",
+          "parents": [
+            [
+              ".:salesdocument.BILLINGCOMPANYCODE:VALUE",
+              false
+            ],
+            [
+              ".:salesdocument.CUSTOMERPAYMENTTERMS:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocument.HEADERINCOTERMSCLASSIFICATION",
+          "parents": [
+            [
+              ".:salesdocument.SALESORGANIZATION:VALUE",
+              false
+            ],
+            [
+              ".:salesdocument.SHIPPINGCONDITION:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocumentitem.PLANT",
+          "parents": [
+            [
+              "salesdocumentitem.SALESDOCUMENT:salesdocument.SALESORGANIZATION:VALUE",
+              false
+            ],
+            [
+              "salesdocumentitem.SALESDOCUMENT:salesdocument.TRANSACTIONCURRENCY:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocumentitem.SHIPPINGPOINT",
+          "parents": [
+            [
+              ".:salesdocumentitem.PLANT:VALUE",
+              false
+            ],
+            [
+              "salesdocumentitem.SALESDOCUMENT:salesdocument.SALESDOCUMENTTYPE:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocumentitem.SALESDOCUMENTITEMCATEGORY",
+          "parents": [
+            [
+              "salesdocumentitem.SALESDOCUMENT/~salesdocumentitem.SALESDOCUMENT:salesdocumentitem.SHIPPINGPOINT:MODE",
+              true
+            ],
+            [
+              "salesdocumentitem.SALESDOCUMENT:salesdocument.SALESDOCUMENTTYPE:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocumentitem.PRODUCT",
+          "parents": [
+            [
+              ".:salesdocumentitem.SALESDOCUMENTITEMCATEGORY:VALUE",
+              false
+            ],
+            [
+              "salesdocumentitem.SALESDOCUMENT/~salesdocumentitem.SALESDOCUMENT:salesdocumentitem.PLANT:MODE",
+              true
+            ]
+          ],
+          "gate": null
+        },
+        {
+          "fold": 0,
+          "template": "salesdocumentitem.ITEMINCOTERMSCLASSIFICATION",
+          "parents": [
+            [
+              "salesdocumentitem.SALESDOCUMENT:salesdocument.HEADERINCOTERMSCLASSIFICATION:VALUE",
+              false
+            ],
+            [
+              "salesdocumentitem.SALESDOCUMENT:salesdocument.SHIPPINGCONDITION:VALUE",
+              false
+            ]
+          ],
+          "gate": null
+        }
+      ],
+      "notes": [
+        "split by time: 100182 of 500908 root entities dated on or after 2020-06-09 09:30:47.000000000 are the test set",
+        "types that reach no root entity: address, customer (kept in training, not scored)"
+      ]
+    }
+  ],
+  "run_freeze": {
+    "file": "data/h5/run-freeze.json",
+    "file_sha256": "8faa9a94802fdfbd527071ac4352335c8d46c34e8d0b5ad4711da1a7ee3d690f",
+    "freeze_commit": "e47644fc191c6a7597f763b908e53e4c7cdcb47b",
+    "run_commit": "832241c79cd082764ff7e14edcd2ebd53622b1a6",
+    "harness_commit": "847c9e67e85870951d9c7dac0071a47fe0be2c27",
+    "folds": 5,
+    "resamples": 10000,
+    "seed_names": {
+      "rel-f1": "H5/rel-f1",
+      "rel-stack": "H5/rel-stack",
+      "rel-salt": "H5/rel-salt",
+      "bootstrap": "H5/bootstrap"
+    },
+    "seeds": {
+      "rel-f1": 578342483,
+      "rel-stack": 3058378098,
+      "rel-salt": 1263024291,
+      "bootstrap": 1189796096
+    }
+  }
+}

@@ -7,8 +7,8 @@ quando *só* aquela causa está presente. O plug-in *NoisyMax* acrescenta isso, 
 Noisy-XOR e Noisy-ADD, ao editor de tabelas. Leva uns dez minutos.
 
 *In English: [Fill a table with Noisy-MAX](../tutorials/noisy-max.md).
-Sem o editor, em código Java (em inglês):
-[Fill a table with Noisy-MAX with the API](../tutorials/noisy-max-api.md).*
+Sem o editor, em código Java:
+[Preencher uma tabela com Noisy-MAX com a API](tabela-noisy-max-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md), que mostra como abrir uma rede, compilá-la e inserir evidências.
@@ -126,5 +126,4 @@ de edição, e os quatro nós da rede ficam com as mesmas probabilidades de ante
 
 ## Próximos passos
 
-- [Fill a table with Noisy-MAX with the API](../tutorials/noisy-max-api.md) (em inglês): a mesma tabela em
-  código Java.
+- [Preencher uma tabela com Noisy-MAX com a API](tabela-noisy-max-api.md): a mesma tabela em código Java.
