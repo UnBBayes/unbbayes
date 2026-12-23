@@ -740,7 +740,7 @@ K2 finished with 7 arcs
 
 ### Give a search a time budget
 
-Since 1.16.0 ([#1090](https://github.com/UnBBayes/unbbayes/issues/1090)) hill climbing, tabu search, GES, MMHC and K2
+Since 1.16.0 ([#1090](https://github.com/UnBBayes/unbbayes/issues/1090)) hill climbing, tabu search, GES and MMHC
 take a `LearningBudget`: a deadline, plus an optional `CancelFlag`. A cancel and a deadline end a run differently:
 
 - **The deadline passes:** the search stops at its next check and **returns the best network it has so far**.
@@ -754,7 +754,7 @@ goes past its deadline by about one such unit. Some work between the checks is n
 enumerating its operators and applies the constraints' orientations at the end. A budget that has already run out
 (`ofMillis(0)`) gives the start network, with the required arcs.
 
-Since 1.16.0, interrupting the thread also stops hill climbing, tabu search, GES and MMHC with
+Since 1.17.0, interrupting the thread also stops hill climbing, tabu search, GES and MMHC with
 `LearningCancelledException`, even with no budget set. Before, only K2 and the old `HillClimbing` class saw an
 interrupt.
 
@@ -771,7 +771,7 @@ SearchResult mmhc = new MaxMinHillClimbing(names, arities, rows, null)
         .setBudget(LearningBudget.ofSeconds(30)).learn();     // one budget for the skeleton and the search
 ```
 
-K2 takes it through `K2.withBudget(...)`, which returns the run, so `isStoppedEarly()` can be read. When the deadline
+Since 1.17.0, K2 takes it through `K2.withBudget(...)`, which returns the run, so `isStoppedEarly()` can be read. When the deadline
 passes, the variables K2 finished keep the parents it chose, and the ones it had not reached keep their start. The
 toolkits and `AlgorithmController` have the same overloads: a constructor that ends with a `LearningBudget`, and
 `AlgorithmController.isStoppedEarly()`. The other algorithms (`AlgorithmController.supportsBudget` says which) run
@@ -795,11 +795,11 @@ JSON, and errors come back as a `code` and a hint, never as an exception:
   mean missing, such as `-99`. A session reads files only in the folders it allows (`session.setFileAccess`).
 - `learn_network` learns a structure and its tables from it. It accepts `algorithm` (GES by default, `K2`,
   `HillClimbing`, `Tabu` or `MMHC`), `order`, `required_arcs` and `forbidden_arcs`, and opens the result in the session.
-  Since 1.16.0 ([#1090](https://github.com/UnBBayes/unbbayes/issues/1090)) it also accepts `time_limit_seconds`: the
+  Since 1.17.0 ([#1090](https://github.com/UnBBayes/unbbayes/issues/1090)) it also accepts `time_limit_seconds`: the
   whole call's time, the session's learning limit by default. The search gets 80% of it, and when that runs out it
   keeps the best network it has found (see [Give a search a time budget](#give-a-search-a-time-budget)). The result
   then says `"stopped_early": true`, and the network is still a whole one, with every table. The option needs core
-  4.51.0 or later: on core 4.50.0, Learning 1.16.0 runs the search with no deadline.
+  4.51.0 or later: on core 4.50.0, Learning 1.17.0 runs the search with no deadline.
 - `fit_cpts` learns the tables of the network open now and keeps its structure. Use it for a structure you or a
   language model drew; `prior_weight` keeps the current tables as a prior worth that many cases per row. Without a
   prior, every cell gets one case of smoothing, so no probability is 0 for want of a case; `pseudocount` sets

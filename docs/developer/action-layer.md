@@ -266,7 +266,7 @@ session.
 by default; past it the call fails with `timeout`. It gives the search a deadline at 80% of it. A learner that supports it (the Learning plug-in's
 does) stops there and keeps the best structure it has, so the call still returns a network, and
 its result says `stopped_early`. `DataLearner.Request.getSearchSeconds()` carries the deadline; it is
-new in core 4.51.0, and Learning 1.16.0 on an older core catches the `NoSuchMethodError` and searches with
+new in core 4.51.0, and Learning 1.17.0 on an older core catches the `NoSuchMethodError` and searches with
 no deadline.
 
 With the Learning plug-in, the searches are GES (the default, run as GES_DAG so every edge is

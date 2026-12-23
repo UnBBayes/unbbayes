@@ -198,7 +198,7 @@ public class EngineDataLearner implements DataLearner {
 
 	/**
 	 * The search's time limit from the request, or 0 (no limit) on a core older than 4.51.0, whose
-	 * {@code DataLearner.Request} has no {@code getSearchSeconds} (#1090): Learning 1.16.0 also runs on
+	 * {@code DataLearner.Request} has no {@code getSearchSeconds} (#1090): Learning 1.17.0 also runs on
 	 * core 4.50.0, where the call would throw {@link NoSuchMethodError}. That core's
 	 * {@code learn_network} takes no time limit, so no limit is lost.
 	 *
