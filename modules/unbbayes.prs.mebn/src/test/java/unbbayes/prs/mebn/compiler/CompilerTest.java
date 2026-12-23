@@ -118,6 +118,22 @@ public class CompilerTest extends TestCase {
 	/*
 	 * Test method for 'unbbayes.prs.mebn.compiler.MEBNTableParser.parse()'
 	 */
+	/**
+	 * The MFrag prefix of a name is dropped, and a name without one comes back as it is (trimmed): the fast path that skips
+	 * the split when there is no separator (#2617) gives the answers the split gave.
+	 */
+	public void testRemoveMFragScopePrefix() {
+		Compiler compiler = (Compiler) tableParser;
+		assertEquals("", compiler.removeMFragScopePrefix(null));
+		assertEquals("", compiler.removeMFragScopePrefix("  "));
+		assertEquals("DangerToSelf", compiler.removeMFragScopePrefix(" DangerToSelf "));
+		assertEquals("DangerToSelf", compiler.removeMFragScopePrefix("Starship_MFrag.DangerToSelf"));
+		assertEquals("c", compiler.removeMFragScopePrefix("a.b. c "));
+		assertEquals("a", compiler.removeMFragScopePrefix("a."));
+		assertEquals("a", compiler.removeMFragScopePrefix("a. ."));
+		assertEquals(".", compiler.removeMFragScopePrefix("."));
+	}
+
 	public void testNormalConsistencyCheck() {
 		
 		//		 should go all right
