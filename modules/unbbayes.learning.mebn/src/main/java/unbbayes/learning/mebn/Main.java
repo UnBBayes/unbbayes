@@ -26,8 +26,9 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
  * {@code MODEL} is a {@code .ubf} file or a {@code theory.json}. Exit codes: 0 done, 1 the command failed (message on stderr), 2 usage
  * error (message and usage on stderr). {@code --help} prints the usage on stdout and exits 0.
  * <p>
- * A query whose network cannot be built is caught as {@code built=false} (an {@link OutOfMemoryError}, or the core's error for a table
- * above 2^31 cells, whichever comes first for the heap: {@link #notBuiltReason(Throwable)}); after one the JVM may be in
+ * A query whose network cannot be built is caught as {@code built=false} (the MEBN plug-in's cell budget, refused before any table is
+ * built; an {@link OutOfMemoryError}, or the core's error for a table above 2^31 cells, whichever comes first for the heap:
+ * {@link #notBuiltReason(Throwable)}); after one the JVM may be in
  * a poor state, so treat the rest of a multi-query run as suspect.
  */
 public final class Main {
@@ -38,6 +39,12 @@ public final class Main {
 	static final String TABLE_TOO_LARGE = "unbbayes.prs.bn.TableTooLargeException";
 
 	/**
+	 * The MEBN plug-in's error for an SSBN over its cell budget, raised before any table is built (#2592). Named, as the core's is, because
+	 * the bridge compiles against a MEBN plug-in released before it.
+	 */
+	static final String SSBN_TABLE_TOO_LARGE = "unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException";
+
+	/**
 	 * Why UnBBayes could not build a query's network, or null when {@code t} is not one of the ways a network is too large (#2471). Which of
 	 * them a too-large network gives depends on the heap: with a small one an earlier table runs out of memory ({@link OutOfMemoryError});
 	 * with a large one it fits and a later table passes 2^31 cells, which the core refuses with its own {@code TableTooLargeException}
@@ -46,11 +53,15 @@ public final class Main {
 	 */
 	static String notBuiltReason(Throwable t) {
 		boolean tooLarge = t instanceof OutOfMemoryError || t instanceof NegativeArraySizeException
-				|| t instanceof ArrayIndexOutOfBoundsException || t.getClass().getName().equals(TABLE_TOO_LARGE);
+				|| t instanceof ArrayIndexOutOfBoundsException || t.getClass().getName().equals(TABLE_TOO_LARGE)
+				|| t.getClass().getName().equals(SSBN_TABLE_TOO_LARGE);
 		if (!tooLarge) {
 			return null;
 		}
 		String name = t.getClass().getSimpleName();
+		if (t.getClass().getName().equals(SSBN_TABLE_TOO_LARGE)) {
+			return "UnBBayes refused a table too large for its cell budget, before building it: " + name + ": " + t.getMessage();
+		}
 		if (t.getClass().getName().equals(TABLE_TOO_LARGE)) {
 			return "UnBBayes refused a table too large to build (over 2^31 cells): " + name + ": " + t.getMessage();
 		}
@@ -294,6 +305,12 @@ public final class Main {
 					throw e;
 				}
 				r.put("built", false).put("error", reason).put("warnings", new JSONArray());
+			} catch (Exception e) {
+				// the MEBN plug-in's cell budget (#2592) is a checked exception: a query not built, like the errors above
+				if (!e.getClass().getName().equals(SSBN_TABLE_TOO_LARGE)) {
+					throw e;
+				}
+				r.put("built", false).put("error", notBuiltReason(e)).put("warnings", new JSONArray());
 			}
 			results.put(r);
 		}
