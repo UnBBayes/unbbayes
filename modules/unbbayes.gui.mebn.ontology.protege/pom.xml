@@ -128,7 +128,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes.prs.mebn</artifactId>
-				<version>1.23.0-SNAPSHOT</version>
+				<version>1.23.1-SNAPSHOT</version>
 			</dependency>
 			
 			<dependency>

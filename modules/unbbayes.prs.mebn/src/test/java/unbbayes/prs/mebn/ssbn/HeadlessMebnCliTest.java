@@ -11,6 +11,10 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.Test;
@@ -107,13 +111,30 @@ public class HeadlessMebnCliTest {
 		String[][] calls = {
 				{ "--model", VEHICLES + "VehicleIdentification.ubf", "--kb", VEHICLES + "VehicleIdentification.plm", "--input", vehicles, "--double" },
 				{ "--model", STAR_TREK + "StarTrek.ubf", "--kb", STAR_TREK + "KnowledgeBase_Situation1.plm", "--input", starTrek, "--double" } };
-		for (String[] call : calls) {
-			String[] here = inProcess(call);
-			String[] first = freshJvm(call);
-			String[] second = freshJvm(call);
-			assertEquals(first[1], "0", first[0]);
-			assertEquals("two fresh JVMs", first[1], second[1]);
-			assertEquals("fresh JVM and this one", first[1], here[1]);
+		// the four fresh JVMs do not depend on each other: start them together, and run this JVM's own pass
+		// while they start up (#2684: JVM start-up was most of this test's 6.6 s)
+		ExecutorService pool = Executors.newFixedThreadPool(calls.length * 2);
+		try {
+			List<Future<String[]>> fresh = new ArrayList<Future<String[]>>();
+			for (final String[] call : calls) {
+				for (int i = 0; i < 2; i++) {
+					fresh.add(pool.submit(new Callable<String[]>() {
+						public String[] call() throws Exception {
+							return freshJvm(call);
+						}
+					}));
+				}
+			}
+			for (int c = 0; c < calls.length; c++) {
+				String[] here = inProcess(calls[c]);
+				String[] first = fresh.get(2 * c).get();
+				String[] second = fresh.get(2 * c + 1).get();
+				assertEquals(first[1], "0", first[0]);
+				assertEquals("two fresh JVMs", first[1], second[1]);
+				assertEquals("fresh JVM and this one", first[1], here[1]);
+			}
+		} finally {
+			pool.shutdownNow();
 		}
 	}
 }
