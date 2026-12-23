@@ -1,15 +1,15 @@
 # Build and learn with the assistant
 
 The UnBBayes Assistant is a helper beside the editor that works in your window: it shows how
-evidence moves the probabilities, explains why, builds or fixes a network with you, and runs
-lessons. This tutorial takes you through each of those on the chest-clinic example and a small
+evidence moves the probabilities, explains why, builds or fixes a network with you, runs
+lessons, and saves the conversation. This tutorial takes you through each of those on the chest-clinic example and a small
 network of your own. It takes about twenty minutes. The [user guide](../user-guide/assistant.md)
 describes every part of the panel.
 
 *Em português: [Construir e aprender com o assistente](../pt/tutorial-assistente.md).*
 
 !!! warning "Preview"
-    The assistant is new: it is in development builds and the first alpha. It needs a language
+    The assistant is new: it is in development, alpha and beta builds. It needs a language
     model, and the model's words can be wrong. Every number comes from UnBBayes, and the panel
     flags in red any number in a reply that no UnBBayes tool produced. The screenshots use
     scripted model replies; their numbers come from real UnBBayes queries. The lessons in
@@ -22,7 +22,8 @@ in step 6 is that tutorial.
 ## 1. Set up a model
 
 1. Click the sparkle button next to Help in the toolbar (or **Help > UnBBayes Assistant...**).
-   The panel opens on the right.
+   The panel opens on the right. Development, alpha and beta builds always show the button. In a
+   final release, [turn the assistant on](../user-guide/assistant.md#open-it) first.
 2. Pick a service. The free, private choice is **Ollama** on your computer: install it from
    [ollama.com](https://ollama.com), then run, in a terminal:
 
@@ -68,10 +69,21 @@ the X-ray, and the path it acts along, X <- E <- L, which it selects in your win
 1. Start an empty network with the first toolbar button, or close the others: with no
    network open, the assistant starts one. If a network is already open and you ask for a new
    one, the assistant opens it in a new window and leaves the open one as it was.
-2. Ask: *Build a network about rain, a sprinkler and wet grass, and teach me as you go.*
+2. For a quick start, ask: *Build me a network for why the grass is wet: rain or the sprinkler.*
 
-The assistant adds the nodes, then the arrows, explaining each step and how you would do it by
-hand. Each change has its own card with **Undo**. For the tables it doesn't make up numbers: it
+The assistant adds the nodes and the arrows, puts causes above their effects, fills in every
+table with its own estimates, and compiles, so you see the bars. Its answer lists every number it
+filled in. They are estimates, not data: change any of them by asking, for example *Rain is more
+like 30%*.
+
+![The assistant built the wet-grass network, filled in its estimates and compiled it](../assets/user-guide/assistant-build-light.png#only-light)
+![The assistant built the wet-grass network, filled in its estimates and compiled it](../assets/user-guide/assistant-build-dark.png#only-dark)
+
+To learn how it's done, start another empty network and ask instead: *Build a network about rain, a
+sprinkler and wet grass, and teach me as you go.*
+
+This time the assistant adds the nodes, then the arrows, explaining each step and how you would do it by
+hand. Each change has its own card with **Undo**. It asks before it writes any table: it
 shows **suggested numbers, not set yet**, says where they come from, and asks you. Answer
 *Yes, use those*, or give your own, for example *Rain is more like 30%*. Only then does it write
 them and show the result in your window.
@@ -114,6 +126,21 @@ row per combination.
 
 ![A lesson: step 2 asks to compile; Check says the network isn't compiled yet](../assets/user-guide/assistant-lesson-light.png#only-light)
 ![A lesson: step 2 asks to compile; Check says the network isn't compiled yet](../assets/user-guide/assistant-lesson-dark.png#only-dark)
+
+## 7. Save and share a conversation
+
+1. Click the save icon at the top of the panel.
+2. Keep the ticked boxes: the network before and after, and the help pages each answer used. Click
+   **Save**.
+3. Click **Open folder**. The conversation is there as a Markdown file to read and a JSON file for
+   tools, with the network before and after as two `.net` files.
+
+![The Save conversation dialog: what it saves, a box for each optional part, and the folder](../assets/user-guide/assistant-save-dialog-light.png#only-light)
+![The Save conversation dialog: what it saves, a box for each optional part, and the folder](../assets/user-guide/assistant-save-dialog-dark.png#only-dark)
+
+Nothing is sent. To tell the team about a problem, click **Report to the team...**: a new GitHub
+issue opens in your browser, and you attach the files yourself. Your API key and your home
+folder's path aren't in them, but your network and questions are, so read them first.
 
 ## What next
 
