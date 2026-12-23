@@ -98,3 +98,4 @@ without the agent; it never breaks the build by itself.
 check, budget lookup, class detection on real JUnit stacks, and the watchdog on a test that stops on
 the interrupt, one that ignores it (halted with 86), and a quick one (left alone).
 `python3 -m unittest tools/ci/test_class_timeouts.py` tests the generator.
+
