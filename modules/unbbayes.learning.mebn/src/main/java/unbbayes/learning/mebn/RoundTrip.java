@@ -92,11 +92,11 @@ public final class RoundTrip {
 
 	/**
 	 * Turns the MEBN plug-in's cell budgets off on this generator (#2592): its table budget (heap / 2048 bytes a cell, at least 2^20) and its
-	 * junction tree budget (100,000,000 cells). H9's queries and the sizes pass measure every query whatever its size, as they did before the
+	 * junction tree budget (100,000,000 cells). H9's queries, the sizes pass and the sample Grounder measure every query whatever its size, as they did before the
 	 * budgets existed, so their results do not depend on the heap. By reflection, and a no-op on a plug-in without the setters, because the
 	 * Python bridge compiles this module against the released plug-in (build_bridge.py's MEBN_PLUGIN_VERSION).
 	 */
-	static void noEngineBudgets(LaskeySSBNGenerator generator) {
+	public static void noEngineBudgets(LaskeySSBNGenerator generator) {
 		for (String setter : new String[] { "setMaxTableCells", "setMaxJunctionTreeCells" }) {
 			try {
 				generator.getClass().getMethod(setter, long.class).invoke(generator, 0L);

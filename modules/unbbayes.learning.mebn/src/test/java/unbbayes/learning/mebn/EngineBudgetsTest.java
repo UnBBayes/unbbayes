@@ -19,7 +19,7 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 
 /**
  * #2592: the MEBN plug-in refuses an SSBN over its cell budgets before any table is built. H9's queries and the sizes pass turn the budgets
- * off, so they measure every query as before and do not depend on the heap; only {@code Main query} keeps them. The budgets are set here to
+ * off (and so does the sample Grounder: GrounderTest.aWorldOverTheMebnCellBudgetsIsStillGrounded), so they measure every query as before and do not depend on the heap; only {@code Main query} keeps them. The budgets are set here to
  * 1 cell through their system properties, so every SSBN is over them.
  */
 public class EngineBudgetsTest {
