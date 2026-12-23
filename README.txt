@@ -51,6 +51,9 @@ release issue. 4.48.85 shipped with 12 fixes missing from its notes (#1000) for 
 2c. A released section never changes: a fix merged after a release goes under the next version's section,
 not under the header of a version already tagged. CI checks it against the newest v* tag (#1556):
 python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen
+That check reads each plug-in's released number from its pom at the tag, so the poms must say what versions.txt
+says, -SNAPSHOT or -rc1 aside. CI checks this on every change (#2874):
+python3 tools/release/set_versions.py tools/release/versions.txt --check-poms
 2d. Every module version this release ships, and every version an earlier release shipped, has a RELEASE.txt
 section, even one that only says it was released with this core version (#2319, docs/design/versioning.md
 section 4). The Build workflow checks it on release/** branches and tags; to run it by hand:

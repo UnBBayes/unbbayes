@@ -56,6 +56,12 @@ runs:
           echo "Removed $n Maven failure marker file(s) from the restored cache"
         fi
 
+    # Our own jars, as main built them, must not stand in for this checkout's code (#2743). Here as well as
+    # before a save, because an entry saved earlier stays an exact hit until a pom changes.
+    - name: Drop our own jars from the restored cache
+      shell: bash
+      run: '"$GITHUB_WORKSPACE/tools/ci/drop-own-jars.sh"'
+
     # Tells maven-cache-save whether the exact key was found (nothing new to save then).
     - name: Remember whether the cache was an exact hit
       shell: bash

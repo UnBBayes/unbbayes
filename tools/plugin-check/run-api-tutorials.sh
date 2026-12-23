@@ -37,7 +37,8 @@
 # The programs are compiled in one JVM (CompileAll.java) and those that need no Java options, display or exit are run
 # in one JVM too (RunAll.java, #2688): both start in source-file mode, so they need a JDK 11+. On an older Java, or to
 # run every program in its own JVM as before, set API_TUTORIAL_ONE_BY_ONE=1; API_TUTORIAL_SHARED_JVM=0 only turns the
-# shared run off.
+# shared run off. The programs that keep their own JVM run beside the shared one (#2753); API_TUTORIAL_OWN_LANE=0 runs them
+# after it.
 set -eo pipefail
 # The core jar of an UnBBayes folder: unbbayes.jar in a release download (unbbayes-<version>.zip),
 # unbbayes-<version>.jar in a build (#2332). With neither, it says so and fails (#2339); callers write
@@ -62,14 +63,46 @@ rm -rf "$WORK"; mkdir -p "$WORK"
 FENCE='```'
 ok=0; failed=0; skipped=0
 
+# The class path entries of the plug-ins installed in a download ($1), one per line, plug-in folder by plug-in folder:
+# its own jars before its lib/ (a plug-in jar may replace classes of its libraries: the Protégé plug-in's does, #691),
+# then its other jars and its resource folders. The last are the folders plugin.xml declares as resource libraries
+# (resources/, or the plug-in folder itself for PR-OWL 2 RL, whose pr-owl/pr-owl2rl.owl is then found locally instead
+# of on the web, #695). One find and one grep for the whole download: a few commands per plug-in folder, for every
+# program, took about 10 s of the job (#2753).
+plugin_entries() {
+	local h="$1" pd line rp n=0
+	{
+		# the order of the folders, then "<folder> TAB <rank> TAB <path>"
+		for pd in "$h"/plugins/*/; do printf 'dir\t%s\n' "${pd%/}"; done
+		find "$h/plugins" -mindepth 2 -name '*.jar' | awk -v root="$h/plugins/" '{
+			rest = substr($0, length(root) + 1); slash = index(rest, "/")
+			folder = root substr(rest, 1, slash - 1); inside = substr(rest, slash + 1)
+			print folder "\t" (index(inside, "/") == 0 ? 0 : index(inside, "lib/") == 1 ? 1 : 2) "\t" $0
+		}'
+		{ grep -Ho '<library[^>]*type="resources"[^>]*>' "$h"/plugins/*/plugin.xml || true; } | while IFS= read -r line; do
+			case "$line" in *' path="'*) ;; *) continue ;; esac
+			pd="${line%%/plugin.xml:*}"
+			rp="${line##* path=\"}"; rp="${rp%%\"*}"; rp="${rp%/}"; rp="${rp#./}"; rp="${rp#.}"
+			# rank 3 and up: in the order plugin.xml declares them
+			if [ -d "$pd/$rp" ]; then printf '%s\t%d\t%s\n' "$pd" $((3 + n)) "$pd${rp:+/$rp}"; n=$((n + 1)); fi
+		done
+	} | awk -F'\t' '$1 == "dir" { order[$2] = ++folders; next } { print order[$1] "\t" $2 "\t" $3 }' \
+		| sort -t "$(printf '\t')" -k1,1n -k2,2n -k3 | cut -f3
+}
+
 # Runs one program of a page. $1 page, $2 its marker, $3 the folder for the program's files, $4 the part:
-# "prepare" (the source, the class path; a failure is reported here), "finish" (run it and compare, after the
+# "prepare" (the source, the class path; a failure is reported here), "own" (run it in its own JVM, silently, unless it is
+# one of the shared JVM's; "finish" reports it), "finish" (run it if nothing did, and compare, after the
 # programs of every page were compiled in one JVM, CompileAll.java), or "both" (compile it too: the one-by-one way).
 run_program() {
 	local page="$1" marker="$2" dir="$3" mode="${4:-both}" plugin main args jvm display rundir skip home homes p h cp start
 	local headless=true wrap=""
 	# prepare failed and said so: nothing to run
-	if [ "$mode" = finish ] && [ ! -f "$dir/cp.txt" ]; then return; fi
+	case "$mode" in finish|own) if [ ! -f "$dir/cp.txt" ]; then return; fi ;; esac
+	# the shared JVM runs it, or it does not compile: "finish" deals with both
+	if [ "$mode" = own ]; then
+		if [ -f "$dir/shared" ] || ! ls "$dir"/classes/*.class > /dev/null 2>&1; then return; fi
+	fi
 	plugin="$(echo "$marker" | sed -nE 's/.*plugin=([^[:space:]]+).*/\1/p')"
 	main="$(echo "$marker" | sed -nE 's/.*main=([A-Za-z0-9_]+).*/\1/p')"
 	args="$(echo "$marker" | sed -nE 's/.*args=(.*[^[:space:]])[[:space:]]*-->.*/\1/p')"
@@ -107,21 +140,10 @@ run_program() {
 		echo "FAIL $page: needs a ${FENCE}java title=\"$main.java\" block and a ${FENCE}text title=\"Output\" block after it"
 		failed=$((failed + 1)); return
 	fi
-	if [ "$mode" = finish ]; then cp="$(cat "$dir/cp.txt")"; else
+	if [ "$mode" = finish ] || [ "$mode" = own ]; then cp="$(cat "$dir/cp.txt")"; else
 	core="$(core_jar "$home")" || exit 1
-	# each plug-in's own jar before its lib/ (a plug-in jar may replace classes of its libraries: the Protégé
-	# plug-in's does, #691), then its other jars and its resource folders
 	# shellcheck disable=SC2086 # homes are paths without spaces
-	cp="$core:$home/lib/*:$(for h in $homes; do for pd in "$h"/plugins/*/; do
-		pd="${pd%/}"; find "$pd" -maxdepth 1 -name '*.jar' | sort; find "$pd/lib" -name '*.jar' 2>/dev/null | sort
-		find "$pd" -mindepth 2 -name '*.jar' -not -path "$pd/lib/*" | sort
-		# the folders plugin.xml declares as resource libraries (resources/, or the plug-in folder itself for
-		# PR-OWL 2 RL, whose pr-owl/pr-owl2rl.owl is then found locally instead of on the web, #695)
-		if [ -f "$pd/plugin.xml" ]; then { grep -o '<library[^>]*type="resources"[^>]*>' "$pd/plugin.xml" || true; } \
-			| sed -n 's/.* path="\([^"]*\)".*/\1/p' | while IFS= read -r rp; do
-				rp="${rp%/}"; rp="${rp#./}"; rp="${rp#.}"; if [ -d "$pd/$rp" ]; then echo "$pd${rp:+/$rp}"; fi
-			done; fi
-	done; done | awk '!seen[$0]++' | tr '\n' ':')"
+	cp="$core:$home/lib/*:$(for h in $homes; do plugin_entries "$h"; done | awk '!seen[$0]++' | tr '\n' ':')"
 	fi
 	if [ "$mode" = prepare ]; then
 		printf '%s\n' "$cp" > "$dir/cp.txt"
@@ -130,11 +152,14 @@ run_program() {
 		# is not the System.out the harness captures)
 		if [ -z "$jvm$display$rundir$skip" ] && ! grep -qE 'System\.exit|FileDescriptor' "$dir/src/$main.java"; then
 			printf '%s\t%s\t%s\n' "$dir" "$main" "$args" >> "$WORK/shared.txt"
+			: > "$dir/shared"
 		fi
 		return
 	fi
 	tc0="${EPOCHREALTIME:-$SECONDS}"
-	if [ "$mode" = finish ]; then
+	if [ "$mode" = own ]; then
+		if [ -n "$skip" ]; then return; fi
+	elif [ "$mode" = finish ]; then
 		if [ ! -f "$dir/classes/$main.class" ]; then
 			echo "FAIL $page ($main): does not compile"; sed 's/^/   /' "$dir/javac.err" | head -20
 			failed=$((failed + 1)); return
@@ -152,7 +177,7 @@ run_program() {
 		headless=false
 		# no display (a CI machine): a virtual one; apple.awt.UIElement keeps a Mac's Dock and focus untouched
 		if [ "$(uname)" != Darwin ] && [ -z "${DISPLAY:-}" ]; then
-			if command -v xvfb-run > /dev/null; then wrap="xvfb-run -a"; else
+			if command -v xvfb-run > /dev/null; then wrap="xvfb-run -a"; elif [ "$mode" = own ]; then return; else
 				echo "SKIP $page ($main): needs a display, and there is no xvfb-run"; skipped=$((skipped + 1)); return
 			fi
 		fi
@@ -167,9 +192,19 @@ run_program() {
 	else
 		rundir="$ROOT"
 	fi
-	if [ -f "$dir/shared.rc" ]; then
-		# it ran in the shared JVM: its output is in actual.txt, its errors in java.err
-		if [ "$(cat "$dir/shared.rc")" != 0 ]; then
+	if [ "$mode" = own ]; then
+		# beside the shared JVM (#2753): only the exit code and the seconds are kept here, "finish" reports them
+		local rc=0
+		# shellcheck disable=SC2086 # args, jvm and wrap are space-separated words without spaces
+		(cd "$rundir" && $wrap java $jvm -Djava.awt.headless=$headless -Dlog4j.configuration=file:/dev/null \
+			-cp "$dir/classes:$cp" "$main" $args > "$dir/actual.txt" 2> "$dir/java.err") || rc=$?
+		echo "$tc0 $tc1 ${EPOCHREALTIME:-$SECONDS} $(basename "$dir")" > "$dir/own.phases"
+		echo "$rc" > "$dir/own.rc"
+		return
+	fi
+	if [ -f "$dir/shared.rc" ] || [ -f "$dir/own.rc" ]; then
+		# it already ran, in the shared JVM or beside it: its output is in actual.txt, its errors in java.err
+		if [ "$(cat "$dir/shared.rc" "$dir/own.rc" 2>/dev/null)" != 0 ]; then
 			echo "FAIL $page ($main): the program failed"; tail -20 "$dir/java.err" | sed 's/^/   /'
 			failed=$((failed + 1)); return
 		fi
@@ -180,7 +215,9 @@ run_program() {
 		failed=$((failed + 1)); return
 	fi
 	# seconds of javac and of java, for the profile at the end (#2688)
-	echo "$tc0 $tc1 ${EPOCHREALTIME:-$SECONDS} $(basename "$dir")" >> "$WORK/phases.txt"
+	if [ -f "$dir/own.phases" ]; then cat "$dir/own.phases"; else
+		echo "$tc0 $tc1 ${EPOCHREALTIME:-$SECONDS} $(basename "$dir")"
+	fi >> "$WORK/phases.txt"
 	if diff -u "$dir/expected.txt" "$dir/actual.txt" > "$dir/diff.txt"; then
 		echo "OK   $page ($main, $plugin)"; ok=$((ok + 1))
 	else
@@ -192,14 +229,14 @@ run_program() {
 # Two passes (#2688): prepare every program (its source and class path), compile all of them in one JVM, then run
 # each one. API_TUTORIAL_ONE_BY_ONE=1 compiles with a javac per program, as before.
 pass() {
-	local mode="$1" page name markers marker main t0
+	local mode="$1" page name markers marker main t0 secs own
 	for page in docs/tutorials/*-api.md; do
 		[ -f "$page" ] || continue
 		case "$page" in *"${FILTER:-}"*) ;; *) continue ;; esac
 		name="$(basename "$page" .md)"
 		markers="$(grep -oE '<!--[[:space:]]*api-tutorial:[^>]*-->' "$page" || true)"
 		if [ -z "$markers" ]; then
-			if [ "$mode" != finish ]; then
+			if [ "$mode" != finish ] && [ "$mode" != own ]; then
 				echo "FAIL $page: no <!-- api-tutorial: plugin=... main=... --> marker"; failed=$((failed + 1))
 			fi
 			continue
@@ -209,7 +246,12 @@ pass() {
 			main="$(echo "$marker" | sed -nE 's/.*main=([A-Za-z0-9_]+).*/\1/p')"
 			t0=$SECONDS
 			run_program "$page" "$marker" "$WORK/$name/${main:-unnamed}" "$mode" < /dev/null
-			if [ "$mode" != prepare ]; then echo "$((SECONDS - t0)) $name/${main:-unnamed}" >> "$WORK/timings.txt"; fi
+			case "$mode" in finish|both)
+				secs=$((SECONDS - t0)); own="$WORK/$name/${main:-unnamed}/own.phases"
+				# a program that ran beside the shared JVM: add the seconds it took there
+				if [ -f "$own" ]; then secs="$(awk -v t="$secs" '{ t += $3 - $1 } END { printf "%.0f", t }' "$own")"; fi
+				echo "$secs $name/${main:-unnamed}" >> "$WORK/timings.txt" ;;
+			esac
 			if [ "$mode" = prepare ]; then echo "$WORK/$name/${main:-unnamed}" >> "$WORK/manifest.txt"; fi
 		done <<< "$markers"
 	done
@@ -226,6 +268,14 @@ else
 	tj0="${EPOCHREALTIME:-$SECONDS}"
 	if [ -s "$WORK/prepared.txt" ]; then java "$ROOT/tools/plugin-check/CompileAll.java" "$WORK/prepared.txt"; fi
 	echo "== Compiled $(wc -l < "$WORK/prepared.txt" | tr -d ' ') programs in one JVM, $(awk -v a="$tj0" -v b="${EPOCHREALTIME:-$SECONDS}" 'BEGIN { printf "%.0f", b - a }') s"
+	# The programs with a JVM of their own start now, one after the other, beside the shared JVM (#2753): one of them,
+	# the Protégé query, is a third of this half's time on one processor, and ran alone at the end while the others
+	# were idle. Not when the shared run is off: then every program has its own JVM and they take turns, as before.
+	own_pid=""
+	if [ "${API_TUTORIAL_SHARED_JVM:-1}" != 0 ] && [ "${API_TUTORIAL_OWN_LANE:-1}" != 0 ]; then
+		pass own > "$WORK/own.log" 2>&1 &
+		own_pid=$!
+	fi
 	if [ "${API_TUTORIAL_SHARED_JVM:-1}" != 0 ] && [ -s "$WORK/shared.txt" ]; then
 		# only the programs that compiled
 		: > "$WORK/shared-ok.txt"
@@ -234,6 +284,8 @@ else
 		(cd "$ROOT" && java -Djava.awt.headless=true -Dlog4j.configuration=file:/dev/null "$ROOT/tools/plugin-check/RunAll.java" "$WORK/shared-ok.txt") || true
 		echo "== Ran $(wc -l < "$WORK/shared-ok.txt" | tr -d ' ') programs in one JVM, $(awk -v a="$ts0" -v b="${EPOCHREALTIME:-$SECONDS}" 'BEGIN { printf "%.0f", b - a }') s"
 	fi
+	# a program of this lane that left no own.rc is run by "finish", so a lane that dies loses no check
+	if [ -n "$own_pid" ]; then wait "$own_pid" || { echo "== The own-JVM lane stopped early:"; cat "$WORK/own.log"; }; fi
 	pass finish
 fi
 # where the time went (#2688): the slowest programs, seconds each (compile and run), and the total

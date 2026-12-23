@@ -112,7 +112,7 @@
   },
   {
    "id": "parent-without-arguments",
-   "pins": "a parent written without its arguments, when two inputs have that name",
+   "pins": "a parent written without its arguments, when two inputs have that name: only the varset's parents count, so Parent(a,b) is ignored",
    "model": "nodeArgumentInLPD.ubf",
    "node": "Child",
    "args": [
@@ -221,6 +221,54 @@
    ],
    "script": "if any v.w have ( Parent(v,w) = A ) [ C = 1 ]",
    "error": "SSBN_FAILED"
+  },
+  {
+   "id": "or-with-a-leaf-outside-the-varset",
+   "pins": "a leaf with arguments, none of them in the varset, ignores the combination under | too, even when the other leaf is true",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if any v.w have ( Parent(v,w) = A | Parent(x,y) = B ) [ C = 1 ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "name-with-no-parent-for-the-varset",
+   "pins": "a name that matches no parent through the varset makes only its own comparison false: the other side of | still counts",
+   "model": "examples/mebn/StarTrek/StarTrek.ubf",
+   "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation1.plm",
+   "node": "ZoneMD",
+   "args": [
+    "Z1",
+    "T2"
+   ],
+   "script": "if any st have ( ZoneMD = Low | CloakMode = true ) [ Low = 1 ] else [ Low = .5, Medium = .3, High = .2 ]"
+  },
+  {
+   "id": "not-a-name-with-no-parent-for-the-varset",
+   "pins": "the same, negated: ~ makes that comparison true and the other side of & decides",
+   "model": "examples/mebn/StarTrek/StarTrek.ubf",
+   "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation1.plm",
+   "node": "ZoneMD",
+   "args": [
+    "Z1",
+    "T2"
+   ],
+   "script": "if any st have ( ~ ZoneMD = Low & CloakMode = true ) [ Low = 1 ] else [ Low = .5, Medium = .3, High = .2 ]"
+  },
+  {
+   "id": "not-a-parent-without-instance",
+   "pins": "an input of the MFrag with no instance in this network (asked for Z1 at T2, the ancestor Z1 at T3 has no starship) makes its comparison false, so ~ makes it true",
+   "model": "examples/mebn/StarTrek/StarTrek.ubf",
+   "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation1.plm",
+   "node": "ZoneMD",
+   "args": [
+    "Z1",
+    "T2"
+   ],
+   "table": "ZoneMD__Z1_T3",
+   "script": "if any st have ( ~ CloakMode = true ) [ Low = 1 ] else [ Low = .5, Medium = .3, High = .2 ]"
   }
  ]
 }

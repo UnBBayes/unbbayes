@@ -157,9 +157,11 @@ jobs:
       # included (#1101; it needs GitHub, so it runs at release time, not here). Plain Python, a second.
       # Sections a release tag shipped stay as the tag has them (#1556): only the newest final v*
       # tag is fetched, at depth 1, and known cases are listed in tools/release/frozen-notes-exceptions.txt.
+      # Each pom has its versions.txt number too (#2874): the frozen check reads what a tag released from its poms.
       - name: Release notes agree with versions.txt
         run: |
           python3 tools/release/set_versions.py tools/release/versions.txt --check-notes
+          python3 tools/release/set_versions.py tools/release/versions.txt --check-poms
           tag=$(git ls-remote --tags --refs origin 'refs/tags/v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+(\.[0-9]+)*$' | sort -V | tail -1)
           git fetch --no-tags --depth=1 origin "+refs/tags/$tag:refs/tags/$tag"
           python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen --tag "$tag"
