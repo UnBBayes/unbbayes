@@ -1,6 +1,7 @@
 package unbbayes.web.mcp;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -12,6 +13,8 @@ import org.json.JSONObject;
 import unbbayes.actions.Action;
 import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
+import unbbayes.web.access.Authorizer;
+import unbbayes.web.auth.Caller;
 import unbbayes.web.WebActions;
 import unbbayes.actions.ActionResult;
 import unbbayes.mcp.McpHints;
@@ -39,6 +42,9 @@ public class McpBackend implements ToolBackend {
 	/** Who the op log names as the author of an agent's edits. */
 	public static final String AUTHOR = "mcp-agent";
 
+	/** The holder of the MCP token: the server's operator, not a user (login ADR §2). */
+	private static final Caller OPERATOR = new Caller(Caller.Kind.ADMIN, "", "", "", Set.of());
+
 	/** The argument that names the network a tool runs on. */
 	public static final String NETWORK_ARG = "network";
 
@@ -54,6 +60,7 @@ public class McpBackend implements ToolBackend {
 	private static final int LIST_LIMIT = 200;
 
 	private final NetworkService networks;
+	private final Authorizer authorizer;
 	private final ActionRegistry registry = WebActions.registry();
 	private final long timeoutSeconds;
 
@@ -82,10 +89,13 @@ public class McpBackend implements ToolBackend {
 
 	/**
 	 * @param networks       the service every call goes through
+	 * @param authorizer     says who the operator's networks belong to and what its edits are logged as; the
+	 *                       token that opens this endpoint is the operator's, so nothing here is refused to it
 	 * @param timeoutSeconds the longest a call waits for its network's executor
 	 */
-	public McpBackend(NetworkService networks, long timeoutSeconds) {
+	public McpBackend(NetworkService networks, Authorizer authorizer, long timeoutSeconds) {
 		this.networks = networks;
+		this.authorizer = authorizer;
 		this.timeoutSeconds = timeoutSeconds;
 	}
 
@@ -163,7 +173,7 @@ public class McpBackend implements ToolBackend {
 				// action fails (bad arguments) the empty network stays, as with the REST API's create.
 				// Like REST, creating counts towards the caller's creation rate (#1263), and the caller
 				// gets the network's owner token, which REST's delete and restore ask for (#1283)
-				String id = networks.create(client.get());
+				String id = networks.create(client.get(), authorizer.ownershipFor(OPERATOR));
 				String ownerToken = networks.issueOwnerToken(id);
 				return run(id, name, args, false).put(OWNER_TOKEN, ownerToken);
 			}
@@ -191,7 +201,7 @@ public class McpBackend implements ToolBackend {
 	/** Submits the action as an op on the network and waits for its result. */
 	private JSONObject run(String id, String name, JSONObject args, boolean readOnly) {
 		// an edit needs its own client op id and the version this agent can see; a read needs neither
-		Op op = new Op(AUTHOR, readOnly ? null : UUID.randomUUID().toString(), readOnly ? 0 : networks.version(id),
+		Op op = new Op(authorizer.author(OPERATOR, AUTHOR), readOnly ? null : UUID.randomUUID().toString(), readOnly ? 0 : networks.version(id),
 				name, args);
 		OpResult result;
 		try {

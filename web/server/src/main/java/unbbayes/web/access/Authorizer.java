@@ -1,0 +1,209 @@
+package unbbayes.web.access;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.springframework.stereotype.Component;
+
+import unbbayes.web.auth.AuthProperties;
+import unbbayes.web.auth.Caller;
+import unbbayes.web.network.LimitExceededException;
+import unbbayes.web.network.NetworkService;
+import unbbayes.web.network.OpLog;
+import unbbayes.web.network.Ownership;
+
+/**
+ * Who may do what with a network: the one place that decides it, for REST, the WebSocket and MCP (login ADR
+ * docs/design/web-login.md §5, #1349).
+ *
+ * <table>
+ * <caption>With {@code auth.mode=on}</caption>
+ * <tr><th></th><th>legacy</th><th>guest</th><th>private</th></tr>
+ * <tr><td>read</td><td>anyone with the id</td><td>its guest; with no guest, its owner-token holder</td><td>its account</td></tr>
+ * <tr><td>edit</td><td>anyone with the id</td><td>its guest</td><td>its account</td></tr>
+ * <tr><td>rename, delete, restore</td><td>its owner-token holder</td><td>its guest</td><td>its account</td></tr>
+ * </table>
+ *
+ * <p>A caller who may not read a network gets the very answer an id that does not exist gets, so nobody can find out
+ * which ids are in use. With {@code auth.mode=off} nothing is asked and nothing refused here: every network is legacy
+ * and the service's own checks (the owner token on delete and restore, #1283) are what they were.
+ *
+ * <p>Members and share links (ADR §5) will add rows to {@link #allowed}; no caller of this class changes then.
+ */
+@Component
+public class Authorizer {
+
+	/** What a caller wants to do with a network. */
+	public enum Need {
+		/** Open, query or export it. */
+		READ,
+		/** Change it. */
+		EDIT,
+		/** Rename, delete or restore it. */
+		MANAGE
+	}
+
+	/** How a caller who may {@link Need#MANAGE manage} a network proved it. */
+	public enum Proof {
+		/** By who they are: nothing more to check. */
+		PRINCIPAL,
+		/** Only by an owner token, which the network service checks. */
+		TOKEN
+	}
+
+	private final boolean enabled;
+	private final NetworkService networks;
+
+	public Authorizer(AuthProperties auth, NetworkService networks) {
+		this.enabled = auth.enabled();
+		this.networks = networks;
+	}
+
+	/** True with {@code auth.mode=on}. */
+	public boolean enabled() {
+		return enabled;
+	}
+
+	/**
+	 * Refuses a caller who may not do this.
+	 *
+	 * @param token the owner token the caller sent, or null
+	 * @throws LimitExceededException with {@link NetworkService#UNKNOWN_NETWORK} if the caller may not read the network
+	 *                                or there is none; else {@link NetworkService#NOT_OWNER},
+	 *                                {@link NetworkService#LOGIN_REQUIRED} or {@link NetworkService#FORBIDDEN_ROLE}
+	 */
+	public void require(Caller caller, String networkId, Need need, String token) {
+		if (!enabled) {
+			return;
+		}
+		Ownership ownership = networks.ownership(networkId).orElseThrow(() -> unknown(networkId));
+		if (allowed(caller, networkId, ownership, need, token)) {
+			return;
+		}
+		if (!allowed(caller, networkId, ownership, Need.READ, token)) {
+			throw unknown(networkId);
+		}
+		if (ownership.state() == Ownership.State.LEGACY) {
+			throw new LimitExceededException(NetworkService.NOT_OWNER, "only whoever made this network may do that",
+					"Do it from the browser that made it.");
+		}
+		if (caller.kind() != Caller.Kind.USER) {
+			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "sign in to do that with this network", null);
+		}
+		throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE, "you can read this network but not do that with it", null);
+	}
+
+	/** Whether the caller may do this; false too for a network that does not exist. */
+	public boolean may(Caller caller, String networkId, Need need, String token) {
+		return !enabled || networks.ownership(networkId)
+				.map(ownership -> allowed(caller, networkId, ownership, need, token)).orElse(false);
+	}
+
+	/**
+	 * For delete and restore, which the network service checks tokens for itself, after its rate limit.
+	 *
+	 * @throws LimitExceededException as {@link #require}, if no token could help this caller
+	 */
+	public Proof requireManager(Caller caller, String networkId, String token) {
+		if (!enabled) {
+			return Proof.TOKEN;
+		}
+		Ownership ownership = networks.ownership(networkId).orElseThrow(() -> unknown(networkId));
+		if (owns(caller, ownership)) {
+			return Proof.PRINCIPAL;
+		}
+		if (ownership.state() != Ownership.State.LEGACY) {
+			require(caller, networkId, Need.MANAGE, token);
+		}
+		return Proof.TOKEN;
+	}
+
+	private boolean allowed(Caller caller, String networkId, Ownership ownership, Need need, String token) {
+		if (owns(caller, ownership)) {
+			return true;
+		}
+		return switch (need) {
+			case READ -> ownership.state() == Ownership.State.LEGACY
+					|| ownership.equals(Ownership.TOKEN_ONLY) && networks.holdsOwnerToken(networkId, token);
+			case EDIT -> ownership.state() == Ownership.State.LEGACY;
+			case MANAGE -> networks.isOperatorToken(token)
+					|| ownership.state() == Ownership.State.LEGACY && networks.holdsOwnerToken(networkId, token);
+		};
+	}
+
+	/** Whether the network is this account's or this guest's; the operator's token may do anything. */
+	private static boolean owns(Caller caller, Ownership ownership) {
+		return switch (caller.kind()) {
+			case ADMIN -> true;
+			case USER -> ownership.ownerUser() != null && ownership.ownerUser().toString().equals(caller.principalId());
+			case GUEST -> ownership.ownerGuest() != null && ownership.ownerGuest().equals(caller.principalId());
+			case ANONYMOUS, LINK -> false;
+		};
+	}
+
+	/**
+	 * Who a network this caller makes belongs to.
+	 *
+	 * @throws LimitExceededException with {@link NetworkService#LOGIN_REQUIRED} for a caller who may not make one
+	 */
+	public Ownership ownershipFor(Caller caller) {
+		if (!enabled) {
+			return Ownership.LEGACY;
+		}
+		return switch (caller.kind()) {
+			case USER -> Ownership.ofUser(UUID.fromString(caller.principalId()));
+			case GUEST -> Ownership.ofGuest(caller.principalId());
+			// the operator is not a user and owns nothing; whoever gets the owner token can read and later claim it
+			case ADMIN -> Ownership.TOKEN_ONLY;
+			case ANONYMOUS, LINK -> throw new LimitExceededException(NetworkService.LOGIN_REQUIRED,
+					"creating or importing a network needs an account", "Sign in first.");
+		};
+	}
+
+	/**
+	 * The author this caller's edits are logged under. With sign-in on it is always the server's to say (ADR §2), so
+	 * nobody can write, or replay an edit, in someone else's name.
+	 *
+	 * @param anonymous the author for a caller nobody has identified, and for everyone with {@code auth.mode=off}
+	 */
+	public String author(Caller caller, String anonymous) {
+		if (!enabled) {
+			return anonymous;
+		}
+		String id = caller.principalId();
+		return switch (caller.kind()) {
+			case USER -> "user:" + id;
+			case GUEST -> "guest:" + id.substring(0, Math.min(16, id.length()));
+			case LINK -> "link:" + id;
+			case ADMIN -> "admin";
+			case ANONYMOUS -> anonymous;
+		};
+	}
+
+	/** What an action needs: {@link Need#MANAGE} to rename, alone or inside a batch, else {@link Need#EDIT}. */
+	public static Need needOf(String action, JSONObject args) {
+		if (OpLog.RENAME.equals(action)) {
+			return Need.MANAGE;
+		}
+		JSONArray calls = "batch".equals(action) && args != null ? args.optJSONArray("actions") : null;
+		for (int i = 0; calls != null && i < calls.length(); i++) {
+			JSONObject call = calls.optJSONObject(i);
+			if (call != null && needOf(call.optString("action", null), call.optJSONObject("args")) == Need.MANAGE) {
+				return Need.MANAGE;
+			}
+		}
+		return Need.EDIT;
+	}
+
+	/** The caller a request or a WebSocket was resolved to, from its {@code CallerFilter.ATTRIBUTE}; anonymous if none. */
+	public static Caller callerOf(Object attribute) {
+		return Optional.ofNullable(attribute).filter(Caller.class::isInstance).map(Caller.class::cast)
+				.orElseGet(() -> Caller.anonymous(""));
+	}
+
+	private static LimitExceededException unknown(String networkId) {
+		return new LimitExceededException(NetworkService.UNKNOWN_NETWORK, "no network " + networkId, "Check the id.");
+	}
+}

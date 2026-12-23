@@ -48,6 +48,47 @@ public abstract class OpLogContract {
 		assertEquals(List.of(), log().read(id, 0));
 	}
 
+	/** An account a network can belong to; a database needs its row. */
+	protected UUID newUser() {
+		return UUID.randomUUID();
+	}
+
+	@Test
+	void anOwnerIsKeptFromTheStartAndWhileDeleted() {
+		UUID ana = newUser();
+		for (Ownership ownership : List.of(Ownership.LEGACY, Ownership.TOKEN_ONLY, Ownership.ofUser(ana),
+				Ownership.ofGuest("ab12"))) {
+			String id = newId();
+			assertTrue(log().ownership(id).isEmpty());
+			log().create(id, ownership);
+			assertEquals(ownership, log().ownership(id).orElseThrow());
+			log().markDeleted(id, Instant.now());
+			assertEquals(ownership, log().ownership(id).orElseThrow());
+		}
+		String plain = newId();
+		log().create(plain);
+		assertEquals(Ownership.LEGACY, log().ownership(plain).orElseThrow());
+	}
+
+	@Test
+	void listOwnedHasOnlyThatAccountsLiveNetworksLatestChangeFirst() {
+		UUID ana = newUser();
+		UUID bia = newUser();
+		String first = newId();
+		String second = newId();
+		String deleted = newId();
+		for (String id : List.of(first, second, deleted)) {
+			log().create(id, Ownership.ofUser(ana));
+		}
+		log().create(newId(), Ownership.ofUser(bia));
+		log().create(newId());
+		log().markDeleted(deleted, Instant.now());
+		log().append(op(first, 1, "a", "c1"));
+		assertEquals(List.of(first, second), log().listOwned(ana, 10).stream().map(OpLog.Entry::networkId).toList());
+		assertEquals(1, log().listOwned(ana, 1).size());
+		assertEquals(List.of(), log().listOwned(newUser(), 10));
+	}
+
 	@Test
 	void creatingANetworkTwiceFails() {
 		String id = newId();

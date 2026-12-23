@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import io.swagger.v3.oas.annotations.Hidden;
 import unbbayes.mcp.McpServer;
 import unbbayes.mcp.ServerConfig;
+import unbbayes.web.access.Authorizer;
 import unbbayes.web.network.NetworkService;
 
 /**
@@ -43,14 +44,14 @@ public class McpController {
 	private final McpBackend backend;
 	private final NetworkService networks;
 
-	public McpController(NetworkService networks, @Value("${unbbayes.web.mcp.token:}") String token,
+	public McpController(NetworkService networks, Authorizer authorizer, @Value("${unbbayes.web.mcp.token:}") String token,
 			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds) {
 		this.token = token == null ? new byte[0] : token.getBytes(StandardCharsets.UTF_8);
 		// ServerConfig insists on a folder, but nothing here reads it: the backend offers no file tool and
 		// the service has its own limits (max nodes, queue); only the protocol layer of McpServer is used
 		Path unused = Path.of(System.getProperty("java.io.tmpdir"));
 		this.networks = networks;
-		this.backend = new McpBackend(networks, timeoutSeconds);
+		this.backend = new McpBackend(networks, authorizer, timeoutSeconds);
 		this.server = new McpServer(backend, ServerConfig.of(unused));
 	}
 

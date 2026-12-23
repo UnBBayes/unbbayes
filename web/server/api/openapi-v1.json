@@ -27,6 +27,7 @@
               "deletes_disabled",
               "duplicate_name",
               "example_copy",
+              "forbidden_role",
               "idempotency_key_reused",
               "impossible_evidence",
               "internal",
@@ -36,6 +37,7 @@
               "invalid_table",
               "io_error",
               "load_failed",
+              "login_required",
               "network_limit",
               "no_network",
               "non_canonical_args",
@@ -235,7 +237,7 @@
     },
     "/api/v1/networks": {
       "get": {
-        "description": "The networks on this server, the most recently changed first: id, name, version (how many edits), when each was created and last changed. Lists every network while there is no login.",
+        "description": "The networks on this server, the most recently changed first: id, name, version (how many edits), when each was created and last changed. With sign-in on, the signed-in caller's own networks and nobody else's; without sign-in, what unbbayes.web.list-networks says.",
         "operationId": "list",
         "parameters": [
           {
@@ -311,7 +313,7 @@
                 }
               }
             },
-            "description": "Created; Location is the network's URL"
+            "description": "Created; Location is the network's URL. It has an ownerToken unless the network belongs to the signed-in caller, who needs none"
           },
           "400": {
             "content": {
@@ -322,6 +324,16 @@
               }
             },
             "description": "Bad arguments: unknown node or state, bad evidence, unsupported format"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "With sign-in on, creating a network needs an account (code login_required)"
           },
           "503": {
             "content": {
@@ -397,6 +409,16 @@
               }
             },
             "description": "Bad arguments: unknown node or state, bad evidence, unsupported format"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "With sign-in on, importing a network needs an account (code login_required)"
           },
           "413": {
             "content": {
