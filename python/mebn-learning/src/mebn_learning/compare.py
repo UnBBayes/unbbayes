@@ -414,22 +414,31 @@ def headless_runner(
 
 
 def _learned_call(run: Run, q: dict) -> dict:
-    """The question in the learned model's names (entity types, residents, states)."""
+    """The question in the learned model's names (entity types, residents, states), as the exported MTheory writes them.
+
+    The learner's names (``Table.Column``) are written as identifiers in the UBF (``mtheory.identifier``, #2700); HeadlessMebnCli
+    reads the UBF, so the names it gets are the identifiers.
+    """
+    from . import mtheory
+
     attr_of = {m["resident"]: k for k, m in run.mapping.get("attributes", {}).items()}
     type_of = {v: k for k, v in run.mapping.get("entity_types", {}).items()}
 
-    def node(n):
+    def learned(n):
         return attr_of.get(n, n)
 
+    def node(n):
+        return mtheory.identifier(learned(n))
+
     def state(n, s):
-        m = run.mapping.get("attributes", {}).get(node(n))
+        m = run.mapping.get("attributes", {}).get(learned(n))
         if not m or "states" not in m:
             return s
         back = {name: k for k, name in m["states"].items()}
         return back.get(s, s)
 
     return {
-        "entities": {type_of.get(t, t): v for t, v in q.get("entities", {}).items()},
+        "entities": {mtheory.identifier(type_of.get(t, t)): v for t, v in q.get("entities", {}).items()},
         "findings": [
             {"node": node(f["node"]), "arguments": f["arguments"], "state": state(f["node"], f["state"])}
             for f in q.get("findings", [])
