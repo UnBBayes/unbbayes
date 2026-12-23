@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.File;
+import java.util.Random;
 
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -183,5 +184,43 @@ public class CompilerExpressionTest {
 			}
 		}
 		fail("no cell for Un");
+	}
+
+	/**
+	 * A cell's number comes straight from the terms, not through strings (#2684), and is bit for bit the float that writing
+	 * each term as a string and reading it back gives.
+	 */
+	@Test
+	public void theNumberOfATermIsTheOneItsStringGives() throws Exception {
+		String[] operators = { " + ", " - ", " * ", " / " };
+		Random random = new Random(2684);
+		for (int round = 0; round < 300; round++) {
+			String expression = "" + random.nextInt(1000) / 1000f;
+			for (int i = random.nextInt(4); i >= 0; i--) {
+				String operand = "0." + (1 + random.nextInt(99999));
+				switch (random.nextInt(4)) {
+				case 0: operand = "MIN(" + operand + "; 0." + random.nextInt(9999) + ")"; break;
+				case 1: operand = "MAX(" + operand + "; 0." + random.nextInt(9999) + ")"; break;
+				default: break;
+				}
+				expression = "(" + expression + operators[random.nextInt(operators.length)] + operand + ")";
+			}
+			// kept in 0..1, so that every script compiles
+			sameNumber("[ Un = MAX(0; MIN(1; " + expression + ")) ]");
+		}
+		sameNumber("[ Un = 0 / 0.0 ]");	// not a number
+		sameNumber("[ Un = MAX(0 / 0.0; 0.5) ]");
+		sameNumber("[ Un = CARDINALITY() / 10 ]");
+	}
+
+	private static void sameNumber(String script) throws Exception {
+		Compiler c = compiler();
+		c.parse(script);
+		for (TempTableProbabilityCell cell : c.getTempTable().getDefaultClause().getCellList()) {
+			String text = cell.getProbability().getValue();
+			float expected = text.isEmpty() ? Float.NaN : Float.parseFloat(text);
+			assertEquals(script + ": " + cell.getPossibleValue().getName() + " is " + text, Float.floatToIntBits(expected),
+					Float.floatToIntBits(cell.getProbabilityValue()));
+		}
 	}
 }

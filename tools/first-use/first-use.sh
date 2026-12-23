@@ -22,7 +22,7 @@ AGENT="${WINDOW_PLACEMENT_JAR:?set WINDOW_PLACEMENT_JAR to the window-placement 
 GUI="-javaagent:$AGENT -Dapple.awt.UIElement=true"
 CORE="$(ls "$TRY"/unbbayes-*-dist.zip | head -1)"
 FAILED=0
-echo "== $(date -u +%FT%TZ) first use, $(java -version 2>&1 | grep -v '^Picked up ' | head -1)"
+echo "== $(date -u +%FT%TZ) first use, $(java -version 2>&1 | grep -vE '^(NOTE: )?Picked up ' | head -1)"
 echo "== checksums"; (cd "$TRY" && shasum -a 256 -c SHA256SUMS.txt) || FAILED=1
 run() { # name, scenario, example (relative to the install), has-known-answers (yes|no), plug-in ZIP patterns...
 	name="$1"; scenario="$2"; example="$3"; known="$4"; shift 4
