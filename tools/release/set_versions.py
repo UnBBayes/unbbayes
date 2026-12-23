@@ -24,6 +24,7 @@ Usage::
     tools/release/set_versions.py tools/release/versions.txt --suffix -SNAPSHOT
     tools/release/set_versions.py tools/release/versions.txt --check    # list only
     tools/release/set_versions.py tools/release/versions.txt --check-notes  # RELEASE.txt agrees (#1403)
+    tools/release/set_versions.py tools/release/versions.txt --check-poms   # each pom has its versions.txt number (#2874)
     tools/release/set_versions.py tools/release/versions.txt --check-frozen [--tag v4.49.0]  # (#1556)
     tools/release/set_versions.py tools/release/versions.txt --check-frozen --tag plugins-v4.49.0-p1 [--shipped FILE]
         # a product tag: only the modules whose -dist.zip its GitHub release published are frozen
@@ -319,6 +320,30 @@ def release_notes_mismatches(root, versions):
         newest, wanted = header.group(1), versions[artifact]
         if wanted not in (newest, _next_patch(newest)):
             found.append((artifact, wanted, newest, pom.parent.relative_to(root).as_posix()))
+    return found
+
+
+#: what a pom may add to its versions.txt number: ``-SNAPSHOT`` on main, ``-rc1`` on a release branch
+_QUALIFIER = re.compile(r"-[A-Za-z][A-Za-z0-9.]*$")
+
+
+def pom_version_mismatches(root, versions):
+    """Return ``(pom, artifactId, versions.txt version, pom version)`` for every pom whose own
+    version is not the one the versions file names, qualifiers such as ``-SNAPSHOT`` aside (#2874).
+
+    ``--check-frozen`` and ``check_version_steps.py`` read released numbers from the poms at a tag. At
+    v4.50.0 the PR-OWL 2 RL pom still said 1.0.9-SNAPSHOT while versions.txt said 1.0.10, which is
+    what shipped; so the 1.0.10 notes were not frozen and a later fix was added to them.
+
+    A pom with no line in the versions file (a pinned or vendored module) is skipped. ``versions``
+    is the map of ``read_versions``; ``@core`` stands for the core's version, as in ``resolve``.
+    """
+    wanted = resolve(versions)
+    found = []
+    for pom in _files(root, "pom.xml"):
+        artifact, version = _project(_read(pom))
+        if artifact in wanted and version and _QUALIFIER.sub("", version) != wanted[artifact]:
+            found.append((pom.relative_to(root).as_posix(), artifact, wanted[artifact], version))
     return found
 
 
@@ -813,6 +838,9 @@ def main(argv=None):
     parser.add_argument("--check", action="store_true", help="list the files, change nothing")
     parser.add_argument("--check-notes", action="store_true",
                         help="only check that each plug-in's RELEASE.txt agrees with the versions file (#1403)")
+    parser.add_argument("--check-poms", action="store_true",
+                        help="only check that each pom's own version is its versions-file number, "
+                             "-SNAPSHOT or -rc<n> aside (#2874)")
     parser.add_argument("--check-frozen", action="store_true",
                         help="only check that RELEASE.txt sections released at --tag are unchanged (#1556)")
     parser.add_argument("--tag", default=None,
@@ -891,6 +919,14 @@ def main(argv=None):
             # the file's cases belong to a core tag, which a product tag doesn't make stale: skip them quietly
             exceptions, exceptions_tag = {}, tag
         return check_frozen(root, tag, exceptions, exceptions_tag=exceptions_tag, shipped=shipped)
+    if args.check_poms:
+        drifted = pom_version_mismatches(root, read_versions(args.versions))
+        for pom, artifact, wanted, declared in drifted:
+            print(f"error: {pom}: {artifact} is {declared}, but {args.versions} names {wanted}; "
+                  f"correct the wrong one (on main, write the poms from {args.versions} with "
+                  f"'python3 tools/release/set_versions.py {args.versions} --suffix=-SNAPSHOT') (#2874)",
+                  file=sys.stderr)
+        return 1 if drifted else 0
     if args.check_notes:
         # report every disagreement, then fail if there was any
         mismatches_found = release_notes_mismatches(root, read_versions(args.versions))

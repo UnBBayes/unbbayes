@@ -127,7 +127,25 @@ OWN_JARS="$( { echo unbbayes; for m in $MODULES; do
 	sed -n '/<parent>/,/<\/parent>/d; s:.*<artifactId>\(.*\)</artifactId>.*:\1:p' "modules/$m/pom.xml" | head -1
 done; } | sort -u | sed 's/\./\\./g' | paste -sd '|' -)"
 
+# Starts the load check of one installed download ($1) in its own JVM: the verdict goes to check.out, its errors to
+# check.err and its exit code to check.rc. Run in the background below; the folders to check are in check.args.
+load_check() {
+	local home="$1" jar="$2" folders=() folder rc=0
+	while IFS= read -r folder; do folders+=("$folder"); done < "$home/check.args"
+	java -Djava.awt.headless=true -Dunbbayes.home="$home" -Dlog4j.configuration=file:/dev/null \
+		-cp "$jar:$home/lib/*:$ROOT/target/test-classes" unbbayes.tools.PluginLoadCheck "${folders[@]}" \
+		> "$home/check.out" 2> "$home/check.err" || rc=$?
+	echo "$rc" > "$home/check.rc"
+}
+# How many load checks run at a time (#2753): one per processor, at most 4 (each JVM checks its own download folder, so
+# they share nothing). PLUGIN_CHECK_JOBS=1 runs them one after the other.
+JOBS="${PLUGIN_CHECK_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
+if [ "$JOBS" -gt 4 ]; then JOBS=4; fi
+
 ok=0; failed=0; skipped=0; known=0; summary=()
+# First pass: the ZIPs that need no load check (skipped, or with a packaging fault), and an installed download per other ZIP
+# with its load check started. Second pass (below): the verdicts of those checks, in the order of the ZIPs.
+started=()
 for zipdir in "$ZIPS"/*/; do
 	name="$(basename "$zipdir")"
 	if ! find "$zipdir" -name plugin.xml | grep -q .; then
@@ -155,10 +173,11 @@ for zipdir in "$ZIPS"/*/; do
 	fi
 	home="$WORK/check/$name"; mkdir -p "$WORK/check"
 	cp -R "$BASE" "$home"
-	folders=()
+	# the output files exist from the start, so a check that dies at once is still reported below by its plug-in's name
+	: > "$home/check.args"; : > "$home/check.out"; : > "$home/check.err"
 	for entry in "$zipdir"*; do
 		cp -R "$entry" "$home/plugins/"
-		folders+=("$home/plugins/$(basename "$entry")")
+		echo "$home/plugins/$(basename "$entry")" >> "$home/check.args"
 	done
 	# prerequisites: installed too, but only this ZIP's own plug-ins are checked
 	extra=""
@@ -168,12 +187,20 @@ for zipdir in "$ZIPS"/*/; do
 		extra="$extra $dependency"
 	done
 	jar="$(core_jar "$home")" || exit 1
-	set +e
-	out="$(java -Djava.awt.headless=true -Dunbbayes.home="$home" -Dlog4j.configuration=file:/dev/null \
-		-cp "$jar:$home/lib/*:$ROOT/target/test-classes" unbbayes.tools.PluginLoadCheck "${folders[@]}" 2>"$home/check.err")"
-	rc=$?
-	set -e
-	with="${extra:+ (with$extra)}"
+	echo "${extra:+ (with$extra)}" > "$home/check.with"
+	started+=("$name")
+	# a free slot: poll, because `wait -n` needs bash 4.3 and a Mac has 3.2
+	while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 0.05; done
+	load_check "$home" "$jar" &
+done
+wait
+
+for name in ${started[@]+"${started[@]}"}; do
+	home="$WORK/check/$name"
+	out="$(cat "$home/check.out")"
+	# no check.rc: the check never got to its end, which is a failure
+	rc="$(cat "$home/check.rc" 2>/dev/null || echo 1)"
+	with="$(cat "$home/check.with")"
 	issue="$(known_issue "$(artifact_of "$name")")"
 	if [ $rc -eq 0 ] && [ -n "$issue" ]; then
 		failed=$((failed + 1)); summary+=("FIXED $name$with: loads now; remove it from known-failures.txt ($issue)")
@@ -192,7 +219,7 @@ for zipdir in "$ZIPS"/*/; do
 	fi
 done
 
-phase "every ZIP checked ($((ok + failed + known)) JVM starts, one per plug-in ZIP)"
+phase "every ZIP checked ($((ok + failed + known)) JVM starts, one per plug-in ZIP, $JOBS at a time)"
 echo "== Summary"
 printf '%s\n' "${summary[@]}"
 echo "ok=$ok failed=$failed known=$known skipped=$skipped"
