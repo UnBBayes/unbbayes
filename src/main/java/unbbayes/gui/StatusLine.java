@@ -1,0 +1,299 @@
+package unbbayes.gui;
+
+import java.awt.BasicStroke;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
+import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
+import java.text.MessageFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.ResourceBundle;
+
+import javax.accessibility.AccessibleContext;
+import javax.accessibility.AccessibleRole;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+
+import com.formdev.flatlaf.FlatClientProperties;
+import com.formdev.flatlaf.util.UIScale;
+
+import unbbayes.draw.CanvasPalette;
+
+/**
+ * The line at the bottom of a window that says what the last action did (MEBN editor 2.0, #2876): a text on the left,
+ * the number of warnings if there are any, and a value such as the zoom on the right. The number opens the list of
+ * warnings.
+ * <p>
+ * It needs nothing from the main window, so it works in any window, and it follows a change of theme while it is open.
+ * Use it on the interface thread, like every Swing component.
+ * <p>
+ * <b>Not yet public API:</b> nothing in Core 4.x uses it, and it may change until MEBN 2.0 ships.
+ */
+public class StatusLine extends JPanel {
+
+	private static final long serialVersionUID = 1L;
+
+	/** The text's size, in pixels at 100%. */
+	private static final float FONT_SIZE = 12f;
+	/** The widest and the tallest the list of warnings gets, in pixels at 100%. */
+	private static final int LIST_WIDTH = 420;
+	private static final int LIST_HEIGHT = 240;
+
+	private final ResourceBundle resource;
+	private final JLabel text = new CutLabel();
+	private final JButton warningCount = new JButton() {
+		private static final long serialVersionUID = 1L;
+
+		/** No taller than the text, so the line doesn't jump when the first warning arrives. */
+		@Override
+		public Dimension getPreferredSize() {
+			return new Dimension(super.getPreferredSize().width, text.getPreferredSize().height);
+		}
+	};
+	private final JLabel value = new JLabel();
+	private List<String> warnings = Collections.emptyList();
+	private boolean warningCountFocused;
+
+	/** An empty status line, in the program's language. */
+	public StatusLine() {
+		this(unbbayes.util.ResourceController.newInstance()
+				.getBundle(unbbayes.gui.resources.GuiResources.class.getName()));
+	}
+
+	/** @param resource the words, from {@code unbbayes.gui.resources.GuiResources} */
+	StatusLine(ResourceBundle resource) {
+		this.resource = resource;
+		setLayout(new BoxLayout(this, BoxLayout.X_AXIS));
+		warningCount.putClientProperty(FlatClientProperties.BUTTON_TYPE,
+				FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON); // flat, with FlatLaf's hover and focus outline
+		warningCount.setIcon(SvgIcons.load(SvgIcons.LUCIDE_DIR + "triangle-alert.svg", 12));
+		warningCount.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		warningCount.addActionListener(e -> showWarnings());
+		warningCount.addFocusListener(new FocusListener() {
+			@Override
+			public void focusGained(FocusEvent e) {
+				warningCountFocused = true;
+				repaint();
+			}
+
+			@Override
+			public void focusLost(FocusEvent e) {
+				warningCountFocused = false;
+				repaint();
+			}
+		});
+		add(text);
+		add(Box.createHorizontalGlue());
+		add(warningCount);
+		add(value);
+		setValue("");
+		setWarnings(null);
+		applyTheme();
+	}
+
+	/**
+	 * Says what the last action did.
+	 *
+	 * @param message the text, or null for none; it is cut with an ellipsis when there is no room, and then its tooltip
+	 *                gives it whole
+	 */
+	public void setText(String message) {
+		// a blank keeps the line's height
+		text.setText(message == null || message.isEmpty() ? " " : message);
+		// fires a change of the accessible name, which is how a screen reader learns of it
+		text.getAccessibleContext().setAccessibleName(getText());
+	}
+
+	/** @return the text, or an empty one */
+	public String getText() {
+		return text.getText().trim();
+	}
+
+	/** @param shown the value on the right, such as "100%"; null or empty for none */
+	public void setValue(String shown) {
+		value.setText(shown);
+		value.setVisible(shown != null && !shown.isEmpty());
+	}
+
+	/** @return the value on the right; null or empty if there is none */
+	public String getValue() {
+		return value.getText();
+	}
+
+	/**
+	 * Shows how many warnings there are, in a button that opens their list.
+	 *
+	 * @param messages the warnings; null or empty takes the button away
+	 */
+	public void setWarnings(List<String> messages) {
+		warnings = messages == null ? Collections.<String>emptyList()
+				: Collections.unmodifiableList(new ArrayList<String>(messages));
+		warningCount.setText(MessageFormat.format(resource.getString("statusLineWarnings"), warnings.size()));
+		warningCount.setToolTipText(resource.getString("statusLineWarningsToolTip"));
+		warningCount.setVisible(!warnings.isEmpty());
+	}
+
+	/** @return the warnings, not null */
+	public List<String> getWarnings() {
+		return warnings;
+	}
+
+	/** Opens the list of warnings above their number, if there are any. Esc or a click elsewhere closes it. */
+	public void showWarnings() {
+		if (warnings.isEmpty() || !warningCount.isShowing()) {
+			return;
+		}
+		JPopupMenu popup = new JPopupMenu();
+		popup.setBorder(BorderFactory.createLineBorder(CanvasPalette.current().nodeBorder()));
+		JScrollPane list = warningList();
+		popup.add(list);
+		Dimension size = popup.getPreferredSize();
+		// against the line's right end when the list is wider than the room to the right of the button
+		int x = Math.min(0, getWidth() - warningCount.getX() - size.width);
+		popup.show(warningCount, x, -warningCount.getY() - size.height); // its bottom on the line's top
+		list.getViewport().getView().requestFocusInWindow(); // so the arrow keys scroll it
+	}
+
+	/** The list that {@link #showWarnings()} opens, as tall as its warnings need up to a limit. */
+	JScrollPane warningList() {
+		CanvasPalette palette = CanvasPalette.current();
+		StringBuilder lines = new StringBuilder();
+		for (String warning : warnings) {
+			lines.append(lines.length() == 0 ? "\u2022 " : "\n\u2022 ").append(warning);
+		}
+		JTextArea area = new JTextArea(lines.toString());
+		area.setEditable(false);
+		area.setLineWrap(true);
+		area.setWrapStyleWord(true);
+		area.setFont(font());
+		area.setForeground(palette.text());
+		area.setBackground(palette.nodeFill());
+		area.setMargin(UIScale.scale(new java.awt.Insets(8, 12, 8, 12)));
+		area.setCaretPosition(0);
+		area.getAccessibleContext().setAccessibleName(warningCount.getText());
+		int width = UIScale.scale(LIST_WIDTH);
+		area.setSize(width, Short.MAX_VALUE); // wraps the text, so that its height is known
+		int height = Math.min(area.getPreferredSize().height, UIScale.scale(LIST_HEIGHT));
+		JScrollPane list = new JScrollPane(area, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+				JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+		list.setBorder(BorderFactory.createEmptyBorder());
+		list.setPreferredSize(new Dimension(width, height));
+		return list;
+	}
+
+	/** Adds the focus outline of the new design: 2 px in the text colour, 3 px outside the button. */
+	@Override
+	protected void paintChildren(Graphics g) {
+		super.paintChildren(g);
+		if (!warningCountFocused || !warningCount.isVisible()) {
+			return;
+		}
+		Graphics2D g2 = (Graphics2D) g.create();
+		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g2.setColor(CanvasPalette.current().text());
+		float width = UIScale.scale(2f);
+		g2.setStroke(new BasicStroke(width));
+		float out = UIScale.scale(3f) + width / 2; // the middle of the stroke
+		Rectangle b = warningCount.getBounds();
+		float arc = UIScale.scale(8f);
+		g2.draw(new RoundRectangle2D.Float(b.x - out, b.y - out, b.width + 2 * out, b.height + 2 * out, arc, arc));
+		g2.dispose();
+	}
+
+	@Override
+	public void updateUI() {
+		super.updateUI();
+		if (text != null) { // null while JPanel's constructor calls this
+			applyTheme();
+		}
+	}
+
+	/** Colours, font and margins, which the theme and its scale decide. */
+	private void applyTheme() {
+		CanvasPalette palette = CanvasPalette.current();
+		setBackground(palette.nodeFill());
+		setBorder(BorderFactory.createEmptyBorder(UIScale.scale(5), UIScale.scale(12), UIScale.scale(6),
+				UIScale.scale(12)));
+		Font font = font();
+		text.setFont(font);
+		text.setForeground(palette.mutedText());
+		// room for the button's focus outline when the text is cut
+		text.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, UIScale.scale(12)));
+		value.setFont(font);
+		value.setForeground(palette.mutedText());
+		value.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(12), 0, 0));
+		warningCount.setFont(font);
+		warningCount.setForeground(palette.warning());
+		warningCount.setIconTextGap(UIScale.scale(5));
+		warningCount.setMargin(new java.awt.Insets(0, 4, 0, 4));
+	}
+
+	private static Font font() {
+		Font base = javax.swing.UIManager.getFont("Label.font");
+		return (base == null ? new JLabel().getFont() : base).deriveFont(Font.PLAIN, UIScale.scale(FONT_SIZE));
+	}
+
+	@Override
+	public AccessibleContext getAccessibleContext() {
+		if (accessibleContext == null) {
+			accessibleContext = new AccessibleJPanel() {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public AccessibleRole getAccessibleRole() {
+					return AccessibleRole.STATUS_BAR;
+				}
+			};
+		}
+		return accessibleContext;
+	}
+
+	/** @return the button with the number of warnings, for tests */
+	JButton getWarningCount() {
+		return warningCount;
+	}
+
+	/** @return the label with the text, for tests */
+	JLabel getTextLabel() {
+		return text;
+	}
+
+	/** A label that gives way to what is on its right, and whose tooltip is its text when that is cut. */
+	private static class CutLabel extends JLabel {
+
+		private static final long serialVersionUID = 1L;
+
+		CutLabel() {
+			super(" ");
+			setToolTipText(""); // registers it for tooltips; the text is decided when one is asked for
+		}
+
+		@Override
+		public Dimension getMinimumSize() {
+			return new Dimension(0, super.getMinimumSize().height);
+		}
+
+		@Override
+		public String getToolTipText(MouseEvent event) {
+			FontMetrics metrics = getFontMetrics(getFont());
+			return metrics.stringWidth(getText()) > getWidth() - getInsets().right ? getText() : null;
+		}
+	}
+}

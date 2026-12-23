@@ -1,0 +1,274 @@
+package unbbayes.gui;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Graphics2D;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
+
+import javax.accessibility.AccessibleContext;
+import javax.accessibility.AccessibleRole;
+import javax.imageio.ImageIO;
+import javax.swing.JComponent;
+import javax.swing.JInternalFrame;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.LookAndFeel;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import com.formdev.flatlaf.FlatDarkLaf;
+import com.formdev.flatlaf.FlatLightLaf;
+
+import unbbayes.draw.CanvasPalette;
+
+/** The status line of the new editors (#2876). Nothing here needs a display. */
+public class StatusLineTest {
+
+	private static final String LOADED = "Knowledge base loaded: 16 entities, 36 observations.";
+	private static final List<String> WARNINGS = Arrays.asList(
+			"HarmPotential(ST1, T0): its table has no row for OperatorSpecies = Absurd, so it uses the default distribution.",
+			"DangerToSelf(ST0, T0): a context node could not be evaluated.",
+			"SRDistance(ST4_SR, T0): the state Phaser1Range has probability zero.");
+
+	private LookAndFeel before;
+
+	@Before
+	public void useTheLightTheme() throws Exception {
+		before = UIManager.getLookAndFeel();
+		UIManager.setLookAndFeel(new FlatLightLaf());
+	}
+
+	@After
+	public void restoreTheTheme() throws Exception {
+		UIManager.setLookAndFeel(before);
+	}
+
+	private static StatusLine line(Locale locale) {
+		return new StatusLine(ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName(), locale));
+	}
+
+	/** Gives a component a size and lays its whole tree out, which Swing does only for one that is shown. */
+	private static void layOut(Component component, int width, int height) {
+		component.setSize(width, height);
+		layOutChildren(component);
+	}
+
+	private static void layOutChildren(Component component) {
+		component.doLayout();
+		if (component instanceof Container) {
+			for (Component child : ((Container) component).getComponents()) {
+				layOutChildren(child);
+			}
+		}
+	}
+
+	@Test
+	public void theTextIsOnTheLeftAndTheValueOnTheRight() {
+		StatusLine line = line(Locale.ENGLISH);
+		line.setText(LOADED);
+		line.setValue("100%");
+		layOut(line, 900, line.getPreferredSize().height);
+
+		assertEquals(LOADED, line.getText());
+		assertEquals("12 px at the side", 12, line.getTextLabel().getX());
+		assertEquals("5 px above", 5, line.getTextLabel().getY());
+		Component value = line.getComponent(line.getComponentCount() - 1);
+		assertEquals("100%", ((JLabel) value).getText());
+		assertEquals("12 px at the other side", 900 - 12, value.getX() + value.getWidth());
+		assertEquals("12 px text", 12, line.getTextLabel().getFont().getSize());
+		assertEquals("5 px above and 6 below the text",
+				line.getTextLabel().getPreferredSize().height + 11, line.getPreferredSize().height);
+	}
+
+	@Test
+	public void theLineKeepsItsHeightWhateverItSays() {
+		StatusLine line = line(Locale.ENGLISH);
+		int empty = line.getPreferredSize().height;
+		line.setText(LOADED);
+		line.setValue("100%");
+		assertEquals(empty, line.getPreferredSize().height);
+		line.setWarnings(WARNINGS);
+		assertEquals(empty, line.getPreferredSize().height);
+		line.setText(null);
+		assertEquals("", line.getText());
+		assertEquals(empty, line.getPreferredSize().height);
+	}
+
+	@Test
+	public void theWarningCountComesAndGoes() {
+		StatusLine line = line(Locale.ENGLISH);
+		assertFalse(line.getWarningCount().isVisible());
+		line.setWarnings(Collections.singletonList("one"));
+		assertTrue(line.getWarningCount().isVisible());
+		assertEquals("1 warning", line.getWarningCount().getText());
+		assertTrue("it is reached with Tab", line.getWarningCount().isFocusable());
+		line.setWarnings(WARNINGS);
+		assertEquals("3 warnings", line.getWarningCount().getText());
+		line.setWarnings(null);
+		assertFalse(line.getWarningCount().isVisible());
+		assertTrue(line.getWarnings().isEmpty());
+
+		StatusLine portuguese = line(new Locale("pt", "BR"));
+		portuguese.setWarnings(WARNINGS);
+		assertEquals("3 avisos", portuguese.getWarningCount().getText());
+	}
+
+	@Test
+	public void theListHasEveryWarningAndStopsGrowing() {
+		StatusLine line = line(Locale.ENGLISH);
+		line.setWarnings(WARNINGS);
+		JScrollPane list = line.warningList();
+		String shown = ((JTextArea) list.getViewport().getView()).getText();
+		for (String warning : WARNINGS) {
+			assertTrue(shown, shown.contains(warning));
+		}
+		int three = list.getPreferredSize().height;
+		line.setWarnings(Collections.nCopies(200, WARNINGS.get(0)));
+		int many = line.warningList().getPreferredSize().height;
+		assertTrue(three + " < " + many, three < many);
+		assertEquals(240, many);
+	}
+
+	@Test
+	public void aTextWithoutRoomIsCutAndItsTooltipGivesItWhole() {
+		StatusLine line = line(Locale.ENGLISH);
+		line.setText(LOADED);
+		line.setValue("100%");
+		line.setWarnings(WARNINGS);
+		MouseEvent over = new MouseEvent(line, MouseEvent.MOUSE_MOVED, 0, 0, 1, 1, 0, false);
+
+		layOut(line, 900, line.getPreferredSize().height);
+		assertNull(line.getTextLabel().getToolTipText(over));
+		layOut(line, 260, line.getPreferredSize().height);
+		assertEquals(LOADED, line.getTextLabel().getToolTipText(over));
+		// the count and the value keep their room
+		assertEquals(line.getWarningCount().getPreferredSize().width, line.getWarningCount().getWidth());
+		Component value = line.getComponent(line.getComponentCount() - 1);
+		assertEquals(260 - 12, value.getX() + value.getWidth());
+	}
+
+	@Test
+	public void screenReadersLearnOfANewText() {
+		StatusLine line = line(Locale.ENGLISH);
+		assertEquals(AccessibleRole.STATUS_BAR, line.getAccessibleContext().getAccessibleRole());
+		List<Object> heard = new ArrayList<Object>();
+		line.getTextLabel().getAccessibleContext().addPropertyChangeListener(e -> {
+			if (AccessibleContext.ACCESSIBLE_NAME_PROPERTY.equals(e.getPropertyName())) {
+				heard.add(e.getNewValue());
+			}
+		});
+		line.setText(LOADED);
+		assertEquals(Collections.<Object>singletonList(LOADED), heard);
+		assertEquals(LOADED, line.getTextLabel().getAccessibleContext().getAccessibleName());
+	}
+
+	/** An internal frame, as the MEBN editor is, and a theme that changes while the line is open. */
+	@Test
+	public void itFollowsTheThemeInsideAWindowOfItsOwn() throws Exception {
+		JInternalFrame window = new JInternalFrame("StarTrek.ubf");
+		StatusLine line = line(Locale.ENGLISH);
+		window.add(line);
+		assertColours(line, CanvasPalette.LIGHT);
+		UIManager.setLookAndFeel(new FlatDarkLaf());
+		SwingUtilities.updateComponentTreeUI(window);
+		assertColours(line, CanvasPalette.DARK);
+		assertEquals(12, line.getTextLabel().getFont().getSize());
+	}
+
+	private static void assertColours(StatusLine line, CanvasPalette palette) {
+		assertEquals(palette.nodeFill(), line.getBackground());
+		assertEquals(palette.mutedText(), line.getTextLabel().getForeground());
+		assertEquals(palette.warning(), line.getWarningCount().getForeground());
+		assertTrue(CanvasPalette.contrast(line.getTextLabel().getForeground(), line.getBackground()) >= 4.5);
+		assertTrue(CanvasPalette.contrast(line.getWarningCount().getForeground(), line.getBackground()) >= 4.5);
+	}
+
+	/** Paints every state for the pull request, in {@code target/screenshots/}, and checks that text was painted. */
+	@Test
+	public void everyStatePaintsInBothThemesAndLanguages() throws Exception {
+		for (boolean dark : new boolean[] { false, true }) {
+			UIManager.setLookAndFeel(dark ? new FlatDarkLaf() : new FlatLightLaf());
+			for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+				boolean english = locale == Locale.ENGLISH;
+				String loaded = english ? LOADED : "Base de conhecimento carregada: 16 entidades, 36 observa\u00e7\u00f5es.";
+				List<StatusLine> states = new ArrayList<StatusLine>();
+				for (int state = 0; state < 5; state++) {
+					StatusLine line = line(locale);
+					line.setText(loaded);
+					line.setValue(state == 0 ? null : "100%");
+					line.setWarnings(state < 2 ? null : state == 2 ? WARNINGS.subList(0, 1) : WARNINGS);
+					if (state == 4) { // as with Tab: a component that isn't shown can't have the real focus
+						for (FocusListener listener : line.getWarningCount().getFocusListeners()) {
+							listener.focusGained(new FocusEvent(line.getWarningCount(), FocusEvent.FOCUS_GAINED));
+						}
+					}
+					states.add(line);
+				}
+				BufferedImage image = paint(states, states.get(3).warningList());
+				Color text = CanvasPalette.current().mutedText();
+				int painted = 0;
+				for (int y = 0; y < image.getHeight(); y++) {
+					for (int x = 0; x < image.getWidth(); x++) {
+						painted += image.getRGB(x, y) == text.getRGB() ? 1 : 0;
+					}
+				}
+				assertTrue("text in its colour: " + painted, painted > 100);
+				File out = new File("target/screenshots/status-line" + (dark ? "-dark" : "-light") + (english ? "" : "-pt") + ".png");
+				out.getParentFile().mkdirs();
+				ImageIO.write(image, "png", out);
+			}
+		}
+	}
+
+	/** The lines at 900 px, the last one again at 300 px, and the list, one under the other, at twice their size. */
+	private static BufferedImage paint(List<StatusLine> lines, JScrollPane list) {
+		int gap = 14;
+		int height = lines.get(0).getPreferredSize().height;
+		int listHeight = list.getPreferredSize().height;
+		BufferedImage image = new BufferedImage(2 * 928, 2 * ((lines.size() + 1) * (height + gap) + listHeight + 2 * gap),
+				BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		g.scale(2, 2);
+		g.setColor(CanvasPalette.current().canvas());
+		g.fillRect(0, 0, image.getWidth(), image.getHeight());
+		g.translate(gap, gap);
+		for (StatusLine line : lines) {
+			paint(g, line, 900, height);
+			g.translate(0, height + gap);
+		}
+		paint(g, lines.get(lines.size() - 1), 300, height);
+		g.translate(0, height + gap);
+		paint(g, list, list.getPreferredSize().width, listHeight);
+		g.dispose();
+		return image;
+	}
+
+	private static void paint(Graphics2D g, JComponent component, int width, int height) {
+		JPanel parent = new JPanel(null); // printing needs a parent's font and colours
+		parent.add(component);
+		layOut(component, width, height);
+		component.printAll(g);
+	}
+}

@@ -716,6 +716,10 @@ public class GuiResources extends ListResourceBundle {
 		{"loadWarningsCopy", "Copy"},
 		{"loadWarningsCopyToolTip", "Copy the warnings to the clipboard"},
 
+		// the status line of the new editors (#2876)
+		{"statusLineWarnings", "{0,choice,1#1 warning|1<{0} warnings}"},
+		{"statusLineWarningsToolTip", "Show the warnings"},
+
 		// the bounds display under the evidence tree (#2589): interval answers from the tables' ranges
 		{"boundsTitle", "Bounds from the tables' ranges"},
 		{"boundsToolTip", "The lowest and highest probability of each state over every choice of numbers inside the ranges saved with this network"},
