@@ -510,7 +510,8 @@ public final class RoundTrip {
 			}
 			destroy.invoke(kb);
 		} catch (Exception e) {
-			// nothing to do: the modules stay, as they did before
+			// the modules stay, as they did before destroy() existed; said in the debug log so a slow run can be traced to it
+			unbbayes.util.Debug.println(RoundTrip.class, "Could not remove a knowledge base's PowerLoom modules", e);
 		}
 	}
 }

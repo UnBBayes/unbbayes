@@ -757,20 +757,18 @@ public final class HeadlessMebn {
 				}
 				throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN could not be built: " + e, e);
 			} finally {
-				// Empty the call's PowerLoom modules, whether the call worked or not. PowerLoom is one engine per JVM and finalises
-				// the definitions it still holds on every later call: a definition left over from a call whose SSBN failed (a
-				// context node that cannot be evaluated, a node with no states) made every later call fail too, on any model
-				// ("Can't evaluate the term null"), or hang (#1771, found by the golden tests). Emptying them keeps calls apart.
+				// Take the call's PowerLoom modules out of the engine, whether the call worked or not. PowerLoom is one engine per JVM
+				// and finalises the definitions it still holds on every later call: a definition left over from a call whose SSBN
+				// failed (a context node that cannot be evaluated, a node with no states) made every later call fail too, on any
+				// model ("Can't evaluate the term null"), or hang (#1771, found by the golden tests). Modules that stay, even
+				// emptied, pile up call after call and slow every later one (#2617). Destroying a module removes what it holds, so
+				// it is not emptied first: that was a fifth of a query. Another kind of knowledge base is emptied, as before.
 				if (kb != null) {
-					try {
-						kb.clearKnowledgeBase();
-					} catch (RuntimeException e) {
-						Debug.println(HeadlessMebn.class, "Could not empty the call's PowerLoom modules", e);
-					}
-					// and take them out of the engine: emptied modules that stay pile up call after call and slow every later one (#2617)
 					try {
 						if (kb instanceof PowerLoomKB) {
 							((PowerLoomKB) kb).destroy();
+						} else {
+							kb.clearKnowledgeBase();
 						}
 					} catch (RuntimeException e) {
 						Debug.println(HeadlessMebn.class, "Could not remove the call's PowerLoom modules", e);

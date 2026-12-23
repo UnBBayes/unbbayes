@@ -91,20 +91,18 @@ public final class Grounder {
 		if (queries.isEmpty()) {
 			throw new IllegalArgumentException("The population grounds no variable: every variable is given or has an argument type with no entity");
 		}
-		SSBN ssbn;
 		try {
-			ssbn = service.generateSSBN(queries, kb, newGenerator());
+			SSBN ssbn = service.generateSSBN(queries, kb, newGenerator());
+			ProbabilisticNetwork net = (ProbabilisticNetwork) ssbn.getNetwork();
+			return new GroundWorld(net, variables(ssbn));
 		} catch (NullPointerException e) {
-			unbbayes.learning.mebn.RoundTrip.destroyQuietly(kb);
 			// MFragContextNodeAvaliator2 dereferences an undecided context's result: a variable that a context reads is not given
 			throw new IllegalArgumentException("UnBBayes could not decide a context node: give every variable that a context reads in the "
 					+ "population's relations (" + e.getMessage() + ")", e);
+		} finally {
+			// this world's knowledge base is done, however the call ended: out of the PowerLoom engine with its modules (#2617)
+			unbbayes.learning.mebn.RoundTrip.destroyQuietly(kb);
 		}
-		ProbabilisticNetwork net = (ProbabilisticNetwork) ssbn.getNetwork();
-		GroundWorld world = new GroundWorld(net, variables(ssbn));
-		// this world's knowledge base is done: out of the PowerLoom engine with its modules (#2617)
-		unbbayes.learning.mebn.RoundTrip.destroyQuietly(kb);
-		return world;
 	}
 
 	/**

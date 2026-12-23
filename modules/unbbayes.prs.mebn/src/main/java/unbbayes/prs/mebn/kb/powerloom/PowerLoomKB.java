@@ -272,11 +272,12 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see #createGenerativeKnowledgeBase(MultiEntityBayesianNetwork)
 	 */
 	public void clearKnowledgeBase() {
-		if (destroyed) {
-			return;	// nothing left to empty
+		if (destroyed || !used) {
+			return;	// nothing left to empty, or nothing put in yet
 		}
 		this.clearFindings();
 		PLI.clearModule(moduleGenerative);
+		used = false;
 		
 		
 	}
@@ -324,14 +325,23 @@ public class PowerLoomKB implements KnowledgeBase {
 		if (destroyed) {
 			throw new IllegalStateException("This PowerLoom knowledge base (" + moduleFindingName + ") was destroyed: get a new one with PowerLoomKB.getNewInstanceKB()");
 		}
+		used = true;
 	}
+
+	/**
+	 * False until the first call that can put something into this knowledge base's modules or read from them, and again after
+	 * {@link #clearKnowledgeBase()}. While it is false the two modules are as PowerLoom made them, so emptying them is skipped:
+	 * emptying a module makes PowerLoom walk every object of the whole engine, 9% of a headless query for a knowledge base that
+	 * was just made (#2617).
+	 */
+	private volatile boolean used = false;
 
 	/**
 	 * @see KnowledgeBase
 	 */
 	public void clearFindings() {
-		if (destroyed) {
-			return;	// nothing left to empty
+		if (destroyed || !used) {
+			return;	// nothing left to empty, or nothing put in yet
 		}
 		PLI.clearModule(moduleFinding);
 		
