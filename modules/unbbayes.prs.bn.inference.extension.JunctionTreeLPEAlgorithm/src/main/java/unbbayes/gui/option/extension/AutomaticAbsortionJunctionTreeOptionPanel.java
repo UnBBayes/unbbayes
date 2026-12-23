@@ -16,6 +16,7 @@ import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.inference.extension.AssetAwareInferenceAlgorithm;
 import unbbayes.prs.bn.inference.extension.IAssetNetAlgorithm;
+import unbbayes.prs.bn.inference.extension.LPEText;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
 
@@ -98,7 +99,8 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 		alg.setToCalculateMarginalsOfAssetNodes(false);	
 		alg.setToLogAssets(true);
 		this.setInferenceAlgorithm(alg);
-		this.setName("Junction tree with absortion");
+		// the plug-in's own EN and PT bundles (#2330); the algorithm takes the panel's name, which Global Options shows
+		this.setName(LPEText.get("absorptionJunctionTreeName"));
 		alg.setName(this.getName());
 		
 		this.removeAll();
