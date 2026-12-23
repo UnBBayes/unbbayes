@@ -147,6 +147,19 @@ class SummaryTest(unittest.TestCase):
         self.assertEqual([7, 7], [len(r) for r in rows])
         self.assertEqual("newer-java (25, 27)", rows[1][2])
 
+    def test_baseline_has_p50_p90_and_run_counts_per_job_and_class(self):
+        b = cb.baseline(self.agg)
+        self.assertEqual(3, b["runs"])
+        self.assertEqual({"n": 3, "p50": 200.0, "p90": 280.0}, b["classes"]["rest|unbbayes.prs.prm.ru|unbbayes.prm.PrmCompilerTest"])
+        self.assertEqual({"n": 3, "p50": 120.0, "p90": 120.0}, b["jobs"]["headless"])
+        self.assertNotIn("learning-macos", b["jobs"])        # skipped in every run
+        self.assertEqual(["p50", "p90"], sorted(b["wall"]))
+        json.dumps(b)                                        # plain data only
+
+    def test_baseline_of_no_runs_is_empty_not_an_error(self):
+        b = cb.baseline(cb.summarize([]))
+        self.assertEqual((0, None, {}, {}), (b["runs"], b["wall"], b["jobs"], b["classes"]))
+
 
 def api_run(id_, event="push", branch="main", conclusion="success"):
     return {"id": id_, "event": event, "head_branch": branch, "conclusion": conclusion, "head_sha": "abc",

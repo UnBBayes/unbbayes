@@ -11,6 +11,10 @@ on:
       - 'examples/mebn/**'  # the coverage tests read the published MTheories
       - '.github/workflows/mebn-learning.yml'
   pull_request:
+    # opened/synchronize as by default, plus the draft switches: a draft runs only lint, and marking it ready
+    # runs the tests (#1625). Without `ready_for_review` here, a PR opened as a draft and then marked ready
+    # never ran the suite until its next push.
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
     paths:
       - 'python/mebn-learning/**'
       - 'examples/mebn/**'  # the coverage tests read the published MTheories
