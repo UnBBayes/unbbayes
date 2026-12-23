@@ -84,6 +84,8 @@ jobs:
       # empty: without a selection it is every shard, read from tools/ci/modules-shard.py
       module_list: ${{ steps.pick.outputs.module_list }}
       shards: ${{ steps.shards.outputs.shards || steps.every.outputs.shards }}
+      # the core the module shards test on (#2684): `own` or `pinned`; empty, as when this job does not run, is pinned
+      core: ${{ steps.core.outputs.core }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -131,6 +133,20 @@ jobs:
           shards=$(python3 tools/ci/modules-shard.py --needed "$MODULE_LIST") || shards=
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
           echo "Module shards to run: ${shards:-all (fail safe)}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Most modules are pinned to a released core. Their tests run on it when a pull request changes modules/, and on
+      # the branch's own core for other pull requests and in the merge queue (#2684; the rules are in shard_core.py).
+      # Fail safe: if this fails, `core` stays empty and the shards test on the pinned core.
+      - name: Choose the core the module shards test on
+        id: core
+        if: always()
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BASE_REF: ${{ github.event.merge_group.base_ref || github.base_ref }}
+        run: |
+          python3 tools/ci/shard_core.py choose --event "$EVENT" --ref "$REF" --base-ref "$BASE_REF" \
+            --base HEAD^1 --head HEAD --github-output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY" || true
 
   build:
     # Always runs: on a draft PR it only compiles and packages (the steps below that need a ready PR are
@@ -630,11 +646,13 @@ jobs:
         id: pick
         env:
           MODULE_LIST: ${{ needs.select.outputs.module_list }}
+          CORE: ${{ needs.select.outputs.core }}
         run: |
           # only the shard's affected modules (select's module_list); all of them when the list is empty
           echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --only "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
           echo "tests=$(python3 tools/ci/modules-shard.py --test '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
           echo "args=$(python3 tools/ci/modules-shard.py --args '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
+          echo "core=$(python3 tools/ci/shard_core.py args "$CORE")" >> "$GITHUB_OUTPUT"
 
       # the modules the shard's own modules need, built without their tests (they are tested in their shard)
       - name: Install what the shard's modules need
@@ -672,11 +690,19 @@ jobs:
         env:
           SHARD_TESTS: ${{ steps.pick.outputs.tests }}
           SHARD_ARGS: ${{ steps.pick.outputs.args }}
+          CORE_ARGS: ${{ steps.pick.outputs.core }}
           # the nightly slow profile: tests behind -Dunbbayes.test.full=true run only at night (#2786: TwoPassSamplerTest's
           # draw-by-draw comparison; pinned by tools/ci/test_nightly_full_tests.py)
           NIGHTLY_ARGS: ${{ github.event_name == 'schedule' && '-Dunbbayes.test.full=true' || '' }}
           JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties
-        run: xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test
+        run: xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $CORE_ARGS $SHARD_ARGS $NIGHTLY_ARGS test
+
+      - name: Check which core the tests ran on
+        if: ${{ !cancelled() && steps.pick.outcome == 'success' }}
+        env:
+          CORE: ${{ needs.select.outputs.core }}
+        shell: bash  # with pipefail, or tee would hide a failed check
+        run: python3 tools/ci/shard_core.py check "$CORE" '${{ steps.pick.outputs.modules }}' | tee -a "$GITHUB_STEP_SUMMARY"
 
       # continue-on-error hides a failed shard from `needs.<job>.result`, so the shard writes its own
       # status (job.status is `failure` once any step failed) next to its counts for the aggregator
@@ -773,10 +799,12 @@ jobs:
         id: pick
         env:
           MODULE_LIST: ${{ needs.select.outputs.module_list }}
+          CORE: ${{ needs.select.outputs.core }}
         run: |
           echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --only "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
           echo "tests=$(python3 tools/ci/modules-shard.py --test '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
           echo "args=$(python3 tools/ci/modules-shard.py --args '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
+          echo "core=$(python3 tools/ci/shard_core.py args "$CORE")" >> "$GITHUB_OUTPUT"
 
       - name: Install what the shard's modules need
         run: mvn -B -DskipTests -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' -am install
@@ -785,10 +813,18 @@ jobs:
         env:
           SHARD_TESTS: ${{ steps.pick.outputs.tests }}
           SHARD_ARGS: ${{ steps.pick.outputs.args }}
+          CORE_ARGS: ${{ steps.pick.outputs.core }}
           # the nightly slow profile: tests behind -Dunbbayes.test.full=true run only at night (#2786: TwoPassSamplerTest's
           # draw-by-draw comparison; pinned by tools/ci/test_nightly_full_tests.py)
           NIGHTLY_ARGS: ${{ github.event_name == 'schedule' && '-Dunbbayes.test.full=true' || '' }}
-        run: mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test
+        run: mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $CORE_ARGS $SHARD_ARGS $NIGHTLY_ARGS test
+
+      - name: Check which core the tests ran on
+        if: ${{ !cancelled() && steps.pick.outcome == 'success' }}
+        env:
+          CORE: ${{ needs.select.outputs.core }}
+        shell: bash  # with pipefail, or tee would hide a failed check
+        run: python3 tools/ci/shard_core.py check "$CORE" '${{ steps.pick.outputs.modules }}' | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Count the tests this shard ran
         if: always()
