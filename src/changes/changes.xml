@@ -12,8 +12,14 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2620">
 				Plug-ins Gibbs Sampling 1.4.1, Logic Sampling (Monte Carlo) 1.2.1 and Likelihood Weighting 1.3.0: File > Open and Open from Gallery of a .net or XMLBIF network no longer ask which module to use, with Gibbs Sampling preselected. The three sampling tools ask for their network themselves from their menu items, so they no longer claim network files, and the network opens straight in the editor (as #565 and #1943 for the learning wizards). (2620)
 			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2589">
+				Interval answers, step 4: a new bounds action, also a tool of the MCP server, gives the lowest and highest probability of each state when the tables' numbers have ranges, says whether the interval is exact, and refuses a finding it cannot use. The desktop shows the same answer under the evidence tree for a network saved with ranges, and the MCP tutorial has a new step 9 in English and Portuguese with the known-answer example, checked by a test.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2775">
 				PR-OWL 2 1.2.15: opening a PR-OWL 2 file, and a MEDG decision model that is read through it, no longer waits for the reasoner in whole 0.9-second steps; the reasoner's status is read every 25 ms, with the same longest wait. On a 2-core machine each load spent one to three of those steps.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2377">
+				A plug-in whose prerequisite plug-in is not installed is now named in a notice in the main window, not only on the console, which users who start UnBBayes from the launcher never see. The notice says which plug-in is missing, to unzip its ZIP into the plugins folder, and links the install page. It appears once per session: reloading the plug-ins shows it again only for a new problem, and the console warning is printed once too. (2377)
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2588">
 				Interval answers, step 3b: the bounds of a node are computed for the findings the user has set now, so setting a finding changes them. A finding that is not "the node is in state S" is refused with its name instead of being left out.

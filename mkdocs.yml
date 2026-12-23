@@ -323,6 +323,7 @@ nav:
       - Maven Central: design/maven-central.md
       - REST API v1: design/rest-v1.md
       - Web login: design/web-login.md
+      - Web sign-in screens: design/web-sign-in-ux.md
       - Web editor look and gaps: design/web-editor-ux.md
       - Learning dialog flow: design/learning-dialog.md
       - Influence-diagram nodes: design/influence-diagram-nodes.md
