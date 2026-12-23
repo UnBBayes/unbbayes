@@ -97,6 +97,7 @@ final class GoldenCases {
 	 * expected file holds.
 	 */
 	static JSONObject run(JSONObject c) throws Exception {
+		long start = System.nanoTime();
 		File model = new File(REPO, c.getString("model"));
 		File kb = c.isNull("kb") || !c.has("kb") ? null : new File(REPO, c.getString("kb"));
 		HeadlessMebn.Model m = HeadlessMebn.load(model, kb);
@@ -110,9 +111,12 @@ final class GoldenCases {
 		JSONArray answers = new JSONArray();
 		for (String[] q : questions(m.getMebn(), kb, entities, c.optInt("perNode", DEFAULT_PER_NODE),
 				c.optInt("maxQueries", DEFAULT_MAX_QUERIES))) {
-			answers.put(answer(m, entities, q, c.optLong("maxCells", 0L)));
+			answers.put(answer(c.getString("id"), m, entities, q, c.optLong("maxCells", 0L)));
 		}
 		out.put("answers", answers);
+		// one line per case in the build log, so the hosted runners' times can be read without the test reports (#2555)
+		System.out.println("golden case " + c.getString("id") + ": " + answers.length() + " questions in "
+				+ (System.nanoTime() - start) / 1000000L + " ms");
 		return out;
 	}
 
@@ -232,11 +236,13 @@ final class GoldenCases {
 	}
 
 	/**
+	 * @param id the case id, for the timeout message
 	 * @param maxCells the case's cell cap, 0 for none
 	 * @return one question's answer: the states and marginals and the SSBN's size, or the error code
 	 */
-	private static JSONObject answer(HeadlessMebn.Model m, Map<String, List<String>> entities, String[] q, long maxCells)
-			throws HeadlessMebnException {
+	private static JSONObject answer(String id, HeadlessMebn.Model m, Map<String, List<String>> entities, String[] q,
+			long maxCells) throws HeadlessMebnException {
+		long start = System.nanoTime();
 		JSONObject a = new JSONObject();
 		a.put("node", q[0]);
 		String[] args = new String[q.length - 1];
@@ -256,7 +262,11 @@ final class GoldenCases {
 			a.put("marginals", p);
 		} catch (HeadlessMebnException e) {
 			if (e.getCode() == HeadlessMebn.ErrorCode.TIMEOUT) {
-				throw e; // a timing is not a golden: cut the case with perNode or maxQueries, or exclude it
+				// a timing is not a golden: cut the case with perNode or maxQueries, or exclude it. Name the case, the question
+				// and the time, so a slow runner can be told from a hang (#2555)
+				throw new AssertionError("golden case " + id + ": the question " + q[0] + java.util.Arrays.toString(args)
+						+ " had no answer after " + (System.nanoTime() - start) / 1000000L + " ms (limit " + QUERY_TIMEOUT_MS
+						+ " ms, -Dgolden.timeoutMs)", e);
 			}
 			a.put("error", e.getCode().name());
 		}
