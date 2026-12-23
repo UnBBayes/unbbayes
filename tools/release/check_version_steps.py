@@ -12,7 +12,14 @@ count (Monte Carlo 1.1.3 -> 1.2.3), two steps from what core v4.49.0 shipped. ``
 - its line in ``versions.txt`` at the last final core tag ``v<x.y.z>``: the numbers that release shipped;
 - its version in a ``pom.xml`` that is final (not a SNAPSHOT) at that tag or at a final tag made after it, such as
   ``learning-v1.15.0`` or ``plugins-v4.49.0-p1``: a release commit gives each module it releases a final version
-  (a release on its own, as Learning 1.15.0 after core 4.49.0).
+  (a release on its own, as Learning 1.15.0 after core 4.49.0);
+- its version in a ``pom.xml`` that is final on a cut release branch, ``release/<x.y.z>`` or
+  ``release/<component>-<x.y.z>``, tagged or not (#2849). From the cut on, the branch owns that version, so main can
+  take the next one before the tag. The list of branches is ``set_versions.cut_branches``, the one
+  ``--check-frozen-pr`` freezes notes with. A ``-SNAPSHOT`` pom there doesn't count.
+
+**A release abandoned after its cut needs its branch deleted**: until then its version counts as released here, and
+main can't take that number back or go on from the one before.
 
 **The rule.** A next version equal to the released one is fine (nothing new yet, or a release pending such as
 incrementalJT 1.0.5 on Maven Central, #2060). Otherwise it must be exactly one step up: ``x.y.(z+1)``, ``x.(y+1).0``
@@ -21,17 +28,21 @@ checked. Lines whose version is not ``x.y.z`` (``@core``) are not checked.
 
     python3 tools/release/check_version_steps.py              # from anywhere in a checkout with the tags fetched
 
-Needs the release tags locally; CI fetches them at depth 1 (``checks.yml``, step ``version-steps``). Exits 1 with
+Needs the release tags and ``release/*`` branches locally; CI fetches them at depth 1 (``checks.yml``, step ``version-steps``). Exits 1 with
 one line per wrong component, 0 otherwise. Only the standard library.
 """
 
 from __future__ import annotations
 
+import functools
 import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import set_versions  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSIONS = "tools/release/versions.txt"
@@ -114,21 +125,29 @@ def tags_since(base: str) -> list[str]:
     return out
 
 
-def final_pom_versions(tag: str) -> dict[str, str]:
-    """artifactId -> version of every pom.xml at ``tag`` whose own version is final (no SNAPSHOT, no property)."""
-    paths = [p for p in git("ls-tree", "-r", "--name-only", tag).splitlines()
-             if p.endswith("pom.xml") and "/src/" not in p and "mvn_lib" not in p and "/target/" not in p]
+@functools.lru_cache(maxsize=None)
+def _final_pom(root: Path, blob: str) -> tuple[str, str] | None:
+    """``(artifactId, version)`` of the pom.xml in ``blob`` if its own version is final (no SNAPSHOT, no property), else
+    None. Cached by blob: most poms are the same file on many tags and branches, so each is read once."""
+    try:
+        pom = ET.fromstring(git("cat-file", "blob", blob))
+    except (ET.ParseError, subprocess.CalledProcessError):
+        return None
+    ns = pom.tag[: pom.tag.index("}") + 1] if pom.tag.startswith("{") else ""
+    art = (pom.findtext(ns + "artifactId") or "").strip()
+    ver = (pom.findtext(ns + "version") or "").strip()
+    return (art, ver) if art and parse(ver) else None
+
+
+def final_pom_versions(ref: str) -> dict[str, str]:
+    """artifactId -> version of every pom.xml at ``ref`` (a tag or a branch) whose own version is final."""
     out = {}
-    for p in paths:
-        try:
-            root = ET.fromstring(git("show", f"{tag}:{p}"))
-        except (ET.ParseError, subprocess.CalledProcessError):
-            continue
-        ns = root.tag[: root.tag.index("}") + 1] if root.tag.startswith("{") else ""
-        art = (root.findtext(ns + "artifactId") or "").strip()
-        ver = (root.findtext(ns + "version") or "").strip()
-        if art and parse(ver):
-            out[art] = ver
+    for line in git("ls-tree", "-r", ref).splitlines():
+        meta, path = line.split("\t", 1)
+        if path.endswith("pom.xml") and "/src/" not in path and "mvn_lib" not in path and "/target/" not in path:
+            found = _final_pom(ROOT, meta.split()[2])
+            if found:
+                out[found[0]] = found[1]
     return out
 
 
@@ -139,6 +158,8 @@ def released_versions() -> tuple[str, dict[str, tuple[int, int, int]]]:
         raise SystemExit("check_version_steps: no final core tag v<x.y.z> here; fetch the tags first")
     sources = [read_versions(git("show", f"{base}:{VERSIONS}"))]
     sources += [final_pom_versions(t) for t in tags_since(base)]
+    # a cut branch owns its version from the cut on, before its tag (#2849)
+    sources += [final_pom_versions(ref) for ref, _ in set_versions.cut_branches(ROOT)]
     return base, merge_released(*sources)
 
 
@@ -148,7 +169,7 @@ def main() -> int:
     bad = wrong_steps(current, released)
     for line in bad:
         print(f"::error file={VERSIONS}::{line}")
-    print(f"version-steps: {len(current)} components against {base} and the final tags since; "
+    print(f"version-steps: {len(current)} components against {base}, the final tags since and the cut release branches; "
           f"{'all one step or unchanged' if not bad else f'{len(bad)} wrong'}")
     return 1 if bad else 0
 
