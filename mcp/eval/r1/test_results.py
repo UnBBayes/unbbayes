@@ -80,6 +80,26 @@ class Lines(unittest.TestCase):
                 results.read_lines(path)
             self.assertIn("line 2", str(ctx.exception))
 
+    def test_a_code_arm_line_records_the_sandbox_state(self):
+        for arm in results.CODE_ARMS:
+            self.assertRaises(results.ResultError, results.validate_line, good(arm=arm))
+            self.assertRaises(results.ResultError, results.validate_line, good(arm=arm, sandbox=""))
+            self.assertRaises(results.ResultError, results.validate_line, good(arm=arm, sandbox="yes"))
+            for state in results.SANDBOX_STATES:
+                results.validate_line(good(arm=arm, sandbox=state))
+        with self.assertRaises(results.ResultError) as ctx:
+            results.validate_line(good(arm="problog"))
+        self.assertIn("sandbox", str(ctx.exception))
+
+    def test_other_arms_need_no_sandbox_field(self):
+        for arm in ("no-tools", "mcp", "mcp-min", "mcp-no-describe"):
+            results.validate_line(good(arm=arm))
+        results.validate_line(good(arm="engine", model_id="none", provider="unbbayes", tier="reference"))
+
+    def test_the_code_arms_are_the_ones_arms_py_sandboxes(self):
+        self.assertEqual(set(results.CODE_ARMS), {"pgmpy-code", "stdlib-code", "problog", "pgmpy-code-no-repair"})
+        self.assertTrue(set(results.CODE_ARMS) <= set(results.ARMS))
+
     def test_a_judged_line_carries_the_frozen_hash(self):
         results.validate_line(good(judge_class="mapping", judge_prompt_sha256=results.JUDGE_PROMPT_SHA256))
         self.assertRaises(results.ResultError, results.validate_line, good(judge_class="mapping"))

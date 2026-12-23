@@ -3,7 +3,7 @@
 
 - Result lines: one JSON line per run. `validate_line` rejects a line that does not pin the model id, the provider,
   the access date and the client (section 4), and the server version, task, arm and seed (section 8), or that has
-  no model tier. `append_line` validates before it writes, so a bad line never reaches a results file.
+  no model tier, or that is a code arm's line without the sandbox state (#2633). `append_line` validates before it writes, so a bad line never reaches a results file.
 - Tiers: every model belongs to one tier (small local, mid-size open or frontier) and is reported inside it, never
   pooled with another (Uber TL, agent-org#583). `accuracy_table` groups by tier and model and has no overall row;
   `pool` refuses a mix of tiers.
@@ -33,6 +33,8 @@ TASKS = ("T1", "T2", "T3", "T4", "T5")
 ARMS = ("no-tools", "pgmpy-code", "problog", "mcp", "engine", "stdlib-code", "mcp-min", "mcp-no-describe",
         "pgmpy-code-no-repair")
 HUMAN_SHARE = 0.2
+CODE_ARMS = ("pgmpy-code", "stdlib-code", "problog", "pgmpy-code-no-repair")   # arms that run model-written code
+SANDBOX_STATES = ("sandbox-exec", "off")      # what sandbox.state() says; code-arm lines must record it (#2633)
 
 # field -> what it must be; every field is required on every line
 REQUIRED = ("model_id", "provider", "access_date", "client", "client_version", "server_version", "task", "arm",
@@ -73,6 +75,10 @@ def validate_line(line):
         problems.append("arm %r is not an arm of the preregistration" % (line["arm"],))
     if isinstance(line["seed"], bool) or not isinstance(line["seed"], int):
         problems.append("seed must be an integer")
+    if line["arm"] in CODE_ARMS:
+        if line.get("sandbox") not in SANDBOX_STATES:
+            problems.append("a %s line records the sandbox state (sandbox: one of %s)"
+                            % (line["arm"], ", ".join(SANDBOX_STATES)))
     if line["arm"] == "engine":
         if line["tier"] != REFERENCE_TIER:
             problems.append("the engine arm has no model: its tier is %r" % REFERENCE_TIER)
