@@ -979,7 +979,7 @@ public final class HeadlessMebn {
 	 * The double-precision pass of a question whose float marginals give no posterior; a field so that a test can make it fail.
 	 * For tests only: production code never assigns it (the module runs no tests in parallel in one JVM).
 	 */
-	static java.util.function.BiFunction<ProbabilisticNetwork, ProbabilisticNode, double[]> exactPass = DoublePosterior::marginal;
+	static java.util.function.BiFunction<ProbabilisticNetwork, ProbabilisticNode, double[]> exactPass = (net, node) -> LogPosterior.of(net, node).posterior;
 
 	/**
 	 * The smallest probability of the findings at which the junction tree's floats are trusted (#2926). A state's share of any clique, at
@@ -989,12 +989,10 @@ public final class HeadlessMebn {
 	 */
 	static final double SAFE_EVIDENCE_WEIGHT = 1e-30;
 
-	/**
-	 * @return the probability of the findings as the junction tree's propagation measured it: 1 with no findings, 0 when it is below
-	 *         the range of floats
-	 */
-	private static double evidenceWeight(ProbabilisticNetwork net) {
-		return net.getJunctionTree() == null ? 1 : net.getJunctionTree().getN();
+	/** @return whether the findings are probable enough ({@link #SAFE_EVIDENCE_WEIGHT}) for the floats of this propagated network */
+	static boolean floatsAreSafe(ProbabilisticNetwork net) {
+		// TODO #2916: read the logarithm of the total that Core will keep; getN() is a float product that can come out far too large
+		return net.getJunctionTree() == null || net.getJunctionTree().getN() >= SAFE_EVIDENCE_WEIGHT;
 	}
 
 	/**
@@ -1141,7 +1139,7 @@ public final class HeadlessMebn {
 				sum += marginals[i];
 			}
 			String precision = PRECISION;
-			if (!(sum > 0) || !(evidenceWeight(net) >= SAFE_EVIDENCE_WEIGHT)) {
+			if (!(sum > 0) || !floatsAreSafe(net)) {
 				marginals = answerOrRefuse(ssbn, net, node, q);
 				precision = PRECISION_DOUBLE;
 			}
@@ -1149,7 +1147,7 @@ public final class HeadlessMebn {
 			String doubleError = null;
 			if (opt.doublePosterior) {
 				try {
-					doubleMarginals = DoublePosterior.marginal(net, node);
+					doubleMarginals = LogPosterior.of(net, node).posterior;
 				} catch (RuntimeException e) {
 					doubleError = e.getMessage();
 				} catch (OutOfMemoryError e) {

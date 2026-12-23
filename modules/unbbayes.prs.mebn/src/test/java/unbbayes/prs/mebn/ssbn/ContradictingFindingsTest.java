@@ -8,11 +8,19 @@ import static org.junit.Assert.fail;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
+import java.util.function.BiFunction;
 
 import org.junit.Test;
 
+import unbbayes.prs.Edge;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Answer;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.ErrorCode;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Finding;
@@ -136,19 +144,74 @@ public class ContradictingFindingsTest {
 		}
 	}
 
-	/** Past about 155 of each kind the ratio between two states leaves the range of doubles too. */
+	/** Past about 155 of each kind the ratio between two states leaves the range of doubles too. {@link LogPosteriorTest} goes to 400. */
 	@Test
 	public void aStateRescaledDoublesWouldLoseIsNotLost() throws Exception {
-		for (Order order : Order.values()) {
-			checkBoth(170, order, "float64");
+		checkBoth(170, Order.BLOCKS, "float64");
+		checkBoth(170, Order.REVERSED, "float64");
+	}
+
+	/** Findings that all agree are not improbable, but the other states leave the range of floats: 100 give NaN there (#2926). */
+	@Test
+	public void manyFindingsThatAgreeAreAnswered() throws Exception {
+		double[] third = { 1 / 3.0, 1 / 3.0, 1 / 3.0 };
+		for (int n : new int[] { 100, 200 }) {
+			for (int[] counts : new int[][] { { n, 0, 0 }, { 0, 0, n } }) {
+				double[] p = ask(third, counts, Order.BLOCKS).getMarginals();
+				assertArrayEquals(Arrays.toString(counts) + ": " + Arrays.toString(p), closedForm(third, counts), p, 1e-6);
+			}
 		}
-		check(new double[] { 0.75, 0.25, 0 }, new int[] { 400, 401, 0 }, Order.BLOCKS, "float64");
+	}
+
+	/**
+	 * The rule itself on a chain of two-state nodes with one reading each (#2916). At 400 readings the findings' probability is
+	 * 1e-62 or so, far below the limit, although no single step is improbable.
+	 */
+	@Test
+	public void aLongChainOfReadingsIsBelowTheSafeWeight() throws Exception {
+		for (int steps : new int[] { 5, 120, 240, 300, 400 }) {
+			ProbabilisticNetwork net = new ProbabilisticNetwork("chain");
+			List<ProbabilisticNode> readings = new ArrayList<ProbabilisticNode>();
+			ProbabilisticNode before = null;
+			for (int i = 0; i < steps; i++) {
+				ProbabilisticNode x = node(net, "X" + i, before, 0.8f, 0.3f);
+				readings.add(node(net, "R" + i, x, 0.9f, 0.2f));
+				before = x;
+			}
+			JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+			algorithm.run();
+			for (int i = 0; i < steps; i++) {
+				readings.get(i).addFinding(i % 3 == 0 ? 1 : 0);
+			}
+			algorithm.propagate();
+			double log10 = LogPosterior.of(net, before).logWeight / Math.log(10);
+			assertEquals(steps + " readings, log10 of their probability " + log10, log10 >= -30, HeadlessMebn.floatsAreSafe(net));
+		}
+	}
+
+	/** A two-state node: P(state 0) is p0 when the parent is in state 0 and p1 when it is in state 1; with no parent, 0.5. */
+	private static ProbabilisticNode node(ProbabilisticNetwork net, String name, ProbabilisticNode parent, float p0, float p1) throws Exception {
+		ProbabilisticNode n = new ProbabilisticNode();
+		n.setName(name);
+		n.appendState("a");
+		n.appendState("b");
+		PotentialTable t = n.getProbabilityFunction();
+		t.addVariable(n);
+		net.addNode(n);
+		if (parent != null) {
+			net.addEdge(new Edge(parent, n));
+		}
+		float[] cells = parent == null ? new float[] { 0.5f, 0.5f } : new float[] { p0, 1 - p0, p1, 1 - p1 };
+		for (int i = 0; i < cells.length; i++) {
+			t.setValue(i, cells[i]);
+		}
+		return n;
 	}
 
 	/** When the second pass cannot run, floats that look normal are not returned: 0.5, 0.5 and 0 add up to 1 and are wrong. */
 	@Test
 	public void normalLookingFloatsAreNotReturnedWhenTheSecondPassCannotRun() throws Exception {
-		java.util.function.BiFunction<unbbayes.prs.bn.ProbabilisticNetwork, unbbayes.prs.bn.ProbabilisticNode, double[]> pass = HeadlessMebn.exactPass;
+		BiFunction<ProbabilisticNetwork, ProbabilisticNode, double[]> pass = HeadlessMebn.exactPass;
 		HeadlessMebn.exactPass = (net, node) -> {
 			double sum = 0;
 			for (int i = 0; i < node.getStatesSize(); i++) {

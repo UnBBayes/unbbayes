@@ -424,6 +424,7 @@ public class HeadlessMebnTest {
 	@Test
 	public void aFailedDoubleCheckIsEvidenceUnderflow() throws Exception {
 		Model sixty = manyReports(60, false);
+		java.util.function.BiFunction<unbbayes.prs.bn.ProbabilisticNetwork, unbbayes.prs.bn.ProbabilisticNode, double[]> pass = HeadlessMebn.exactPass;
 		try {
 			HeadlessMebn.exactPass = (net, node) -> {
 				throw new IllegalStateException("stubbed failure");
@@ -433,7 +434,7 @@ public class HeadlessMebnTest {
 			check(ask(vehicles, none(), new Question("ObjectType", "Obj1")).getAnswers().get(0), "ObjectType__Obj1", TYPES,
 					ask(vehicles, none(), new Question("ObjectType", "Obj1")).getAnswers().get(0).getMarginals());
 		} finally {
-			HeadlessMebn.exactPass = DoublePosterior::marginal;
+			HeadlessMebn.exactPass = pass;
 		}
 	}
 
