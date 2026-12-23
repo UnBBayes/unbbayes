@@ -333,7 +333,7 @@ the others. Five or fewer keep the order of the file. The panel has all of them,
 ![After: MEBN Learning as a tab of the Core window](../assets/design/core-5/light/17-learning.png#only-light)
 ![After: MEBN Learning as a tab of the Core window](../assets/design/core-5/dark/17-learning.png#only-dark)
 
-The plug-ins ship on their own, and each has its own page: [MEBN editor 2.0](https://github.com/UnBBayes/unbbayes/pull/2868) and
+The plug-ins ship on their own, and each has its own page: [MEBN editor 2.0](mebn-editor-2.md) and
 [MEBN Learning](https://github.com/UnBBayes/unbbayes/pull/2850). They are here to show one product: the same tabs, view
 switch, evidence list, belief cards and panel on the right. MEBN has a third view, *Map*, and its main button is **Ask…**,
 because a MEBN model has no beliefs until someone asks a question.
