@@ -771,9 +771,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Only tools/ci/surefire-counts.py is needed: a sparse checkout fetches no other file, so the verdict
+      # does not wait for the whole tree (the full checkout took 9 s of the job's 18 s run, #2690).
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          sparse-checkout: tools/ci
 
       - uses: actions/download-artifact@v8
         with:
