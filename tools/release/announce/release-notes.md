@@ -26,7 +26,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 ## Fixed
 
 - Large networks compile and propagate faster, with the same results (#2692, #2693).
-- PR-OWL 2 queries that name an individual run 2 to 3 times faster with the Protégé knowledge base (#2617).
+- Open and Save no longer start at the root of the disk: the desktop app starts them in the Documents folder (#2905).
 - Nodes placed by default no longer overlap once compiled (#1843). Loading and saving more than 1,000 rows of data ends as soon as the work does (#2694). The main window's toolbar buttons have accessible names (#2385).
 
 ## API changes

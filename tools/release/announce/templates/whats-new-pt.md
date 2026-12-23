@@ -36,8 +36,8 @@ intervalos, o UnBBayes dá a menor e a maior probabilidade que eles permitem, e 
 ### Corrigido
 
 - **Redes grandes compilam e propagam mais rápido**, com os mesmos resultados (#2692, #2693).
-- **Consultas PR-OWL 2** que citam um indivíduo ficaram de 2 a 3 vezes mais rápidas com a base de conhecimento do
-  Protégé (#2617).
+- **Abrir e Salvar não começam mais na raiz do disco** (#2905). O aplicativo para desktop começa na sua pasta
+  Documentos; o ZIP continua na pasta em que foi aberto.
 - **Os cartões de crença não se sobrepõem mais** nas redes criadas sem posições pela camada de ações (#1843). O
   servidor MCP tem isso desde a versão 1.2.3.
 - Carregar e salvar mais de 1.000 linhas de dados termina assim que o trabalho acaba (#2694).
