@@ -228,6 +228,9 @@ public class LearnMTheoryTest {
 			assertTrue(text, text.contains("pipx install \"git+https://github.com/UnBBayes/" + ref));
 			assertFalse(text, text.contains("unbbayes#subdirectory"));
 		}
+		for (Locale l : new Locale[] { Locale.ENGLISH, new Locale("pt") }) { // the line to copy on the window's start page
+			assertEquals("uv tool install \"git+https://github.com/UnBBayes/" + ref + "\"", ResourceBundle.getBundle(Resources.class.getName(), l).getString("installLine"));
+		}
 	}
 
 	/**

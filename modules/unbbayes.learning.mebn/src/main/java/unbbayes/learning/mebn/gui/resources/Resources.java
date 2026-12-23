@@ -13,7 +13,7 @@ public class Resources extends ListResourceBundle {
 	static final Object[][] CONTENTS = {
 			{ "menuItem", "Learn MTheory from data... (preview)" },
 			{ "dialogTitle", "Learn MTheory from data (preview)" },
-			{ "previewNote", "<html><b>Preview.</b> MEBN Learning 0.2.0: it samples data from an MTheory, learns an MTheory back and compares the two.</html>" },
+			{ "previewNote", "<html><b>Preview.</b> MEBN Learning 0.3.0: it samples data from an MTheory, learns an MTheory back and compares the two.</html>" },
 			{ "mtheoryLabel", "Original MTheory (.ubf):" },
 			{ "populationLabel", "Population file (.json):" },
 			{ "seedLabel", "Seed:" },
@@ -49,9 +49,9 @@ public class Resources extends ListResourceBundle {
 			// a text with a {0} goes through MessageFormat, where an apostrophe is written twice (#2712)
 			{ "notFoundText", "<html>UnBBayes runs the <code>mebn-learning</code> program, and it is not set here or on the PATH.<br><br>"
 					+ "Install it with <a href=\"https://docs.astral.sh/uv/\">uv</a>:<br>"
-					+ "<code>uv tool install \"git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.2.0#subdirectory=python/mebn-learning\"</code><br>"
+					+ "<code>uv tool install \"git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.3.0#subdirectory=python/mebn-learning\"</code><br>"
 					+ "or with pipx:<br>"
-					+ "<code>pipx install \"git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.2.0#subdirectory=python/mebn-learning\"</code><br><br>"
+					+ "<code>pipx install \"git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.3.0#subdirectory=python/mebn-learning\"</code><br><br>"
 					+ "Then restart UnBBayes, or choose the program with Browse in this dialog.<br>"
 					+ "The tutorial''s first step explains it: {0}</html>" },
 			{ "tutorialUrl", "https://unbbayes.org/unbbayes/tutorials/mebn-learning-gui/#what-you-need" },
@@ -116,7 +116,7 @@ public class Resources extends ListResourceBundle {
 			{ "haveProgram", "I have it: choose the program…" },
 			{ "howToInstall", "How to install" },
 			{ "inTerminal", "Or in a terminal:" },
-			{ "installLine", "uv tool install \"git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.2.0#subdirectory=python/mebn-learning\"" },
+			{ "installLine", "uv tool install \"git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.3.0#subdirectory=python/mebn-learning\"" },
 			{ "copy", "Copy" },
 			{ "copied", "Copied." },
 			{ "checkAgain", "Check again" },
