@@ -87,7 +87,13 @@ public class LoopyJunctionTreeTest extends TestCase {
 	public final void testTripleLoopyCase() throws Exception {
 		LoopyJunctionTree jt = new LoopyJunctionTree();
 		jt.setLoopy(true);
-		jt.setMaxLoopyBPIteration(Integer.MAX_VALUE);
+		// At most 1000 loops (#2617). Every propagation here that converges does so in 5 loops or fewer, but with two
+		// findings (2 = No, then 3 = No) loopy BP oscillates: the clique potentials alternate by about 2e-4 every other
+		// loop and never settle. With no loop limit those two propagations ran about 4 million loops each, until the 3 s
+		// time limit, and stopped at whichever of the two states the clock happened to end on. The assertions below pass
+		// at either state (checked with 1000 and 1001 loops); the loop limit makes the stop deterministic and the test
+		// take 0.1 s instead of 6 s. The time limit stays as a backstop.
+		jt.setMaxLoopyBPIteration(1000);
 		jt.setMaxLoopyBPTimeMillis(3000);	// 3 sec max
 		
 		int indicatorNumbers[] = {2,3,4};

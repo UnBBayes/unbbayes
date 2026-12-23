@@ -78,6 +78,22 @@ public final class Grounder {
 	 * @throws Exception                when UnBBayes cannot build the network
 	 */
 	public static GroundWorld groundWorld(MultiEntityBayesianNetwork mebn, Population population) throws Exception {
+		return groundWorld(mebn, population, null);
+	}
+
+	/**
+	 * Like {@link #groundWorld(MultiEntityBayesianNetwork, Population)}, but queries only the resident nodes named in {@code only}; the network
+	 * then holds them and their ancestors. The first pass of {@link TwoPassSampler} grounds a variable that contexts read, and its ancestors, this
+	 * way (#2741).
+	 *
+	 * @param mebn       the MTheory; its instances and findings are replaced by the population's
+	 * @param population the entities and the relations given as data
+	 * @param only       the resident nodes to query (those the population gives are still left out); {@code null} for every one
+	 * @return the ground network and, per node, its resident node and argument instances
+	 * @throws IllegalArgumentException when the population names an unknown type, node or entity
+	 * @throws Exception                when UnBBayes cannot build the network
+	 */
+	public static GroundWorld groundWorld(MultiEntityBayesianNetwork mebn, Population population, Set<String> only) throws Exception {
 		emptyWorld(mebn);
 		addEntities(mebn, population);
 		addRelations(mebn, population);
@@ -90,6 +106,13 @@ public final class Grounder {
 			Set<String> given = new java.util.HashSet<String>();
 			for (Population.Relation r : population.getRelations()) {
 				given.add(r.getNode());
+			}
+			if (only != null) {
+				for (ResidentNode r : mebn.getDomainResidentNodes()) {
+					if (!only.contains(r.getName())) {
+						given.add(r.getName()); // not queried in this pass
+					}
+				}
 			}
 			List<Query> queries = worldQueries(mebn, kb, given);
 			if (queries.isEmpty()) {
@@ -353,6 +376,10 @@ public final class Grounder {
 				value = mebn.getBooleanStatesEntityContainer().getTrueStateEntity();
 			} else if ("false".equals(r.getValue())) {
 				value = mebn.getBooleanStatesEntityContainer().getFalseStateEntity();
+			} else if (mebn.getObjectEntityContainer().getEntityInstanceByName(r.getValue()) == null
+					&& node.getPossibleValueByName(r.getValue()) != null) {
+				// a categorical state, such as a value drawn in the first pass of the two-pass sampler (#2741)
+				value = node.getPossibleValueByName(r.getValue()).getState();
 			} else {
 				value = instance(mebn, r.getValue());
 			}

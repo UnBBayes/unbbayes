@@ -3,6 +3,7 @@
 Run: python3 tools/ci/test_ci_baseline.py
 """
 import contextlib
+import csv
 import importlib.util
 import io
 import json
@@ -51,6 +52,43 @@ class ParseTest(unittest.TestCase):
             ("unbbayes.learning", "unbbayes.learning.bench.DefaultLearnerShdTest", 2.182, 3),
             ("unbbayes.prs.prm.ru", "unbbayes.prm.PrmCompilerTest", 1234.5, 2),
         ], got)
+
+    def test_a_parallel_build_takes_the_module_from_the_index_not_from_the_line_before(self):
+        # `mvn -T 3` (the rest shard, #2617): two modules' lines interleave, so position says nothing
+        log = ("[INFO] --- surefire:3.2.5:test (default-test) @ core ---\n"
+               "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1 s -- in a.BeforeTest\n"
+               "[INFO] Using the MultiThreadedBuilder implementation with a thread count of 3\n"
+               "[INFO] --- surefire:3.2.5:test (default-test) @ one ---\n"
+               "[INFO] --- surefire:3.2.5:test (default-test) @ two ---\n"
+               "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2 s -- in a.OneTest\n"
+               "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3 s -- in a.TwoTest\n"
+               "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4 s -- in a.UnknownTest\n")
+        got = cb.parse_surefire(log, index={"a.OneTest": "one", "a.TwoTest": "two"})
+        self.assertEqual([("core", "a.BeforeTest", 1.0, 1), ("one", "a.OneTest", 2.0, 1), ("two", "a.TwoTest", 3.0, 1),
+                          ("?", "a.UnknownTest", 4.0, 1)], got)
+
+    def test_the_module_index_reads_artifact_ids_and_test_classes_from_the_tree(self):
+        with tempfile.TemporaryDirectory() as d:
+            for folder, artifact, cls in (("m1", "art.one", "a/OneTest.java"), ("m2/cli", "art.cli", "b/c/CliTest.java"),
+                                          ("m3", "art.three", "a/OneTest.java")):
+                tests = Path(d, folder, "src", "test", "java")
+                (tests / cls).parent.mkdir(parents=True)
+                (tests / cls).write_text("class X {}", encoding="utf-8")
+                Path(d, folder, "pom.xml").write_text(
+                    f"<project><parent><artifactId>parent</artifactId></parent><artifactId>{artifact}</artifactId></project>",
+                    encoding="utf-8")
+            Path(d, "m4").mkdir()
+            Path(d, "m4", "pom.xml").write_text("<project><artifactId>no.tests</artifactId></project>", encoding="utf-8")
+            index = cb.module_index(d)
+        # the parent's artifactId is not the module's; a class name two modules share is not guessed
+        self.assertEqual({"b.c.CliTest": "art.cli", "a.OneTest": "?"}, index)
+
+    def test_every_test_class_of_the_rest_shard_has_one_module_in_the_real_tree(self):
+        index = cb.module_index()
+        self.assertGreater(len(index), 300)
+        self.assertEqual("unbbayes.prs.mebn", index["unbbayes.prs.mebn.golden.MebnExampleGoldenTest"])
+        # helper classes that two modules both carry may be ambiguous; a class surefire would run must not be
+        self.assertEqual([], sorted(c for c, m in index.items() if m == "?" and c.endswith(("Test", "Tests", "TestCase"))))
 
     def test_module_totals_and_skipped_lines_are_not_classes(self):
         # "Tests run: 4 ..." without "-- in" is a module total, and "Tests are skipped." names no class
@@ -132,6 +170,32 @@ class SummaryTest(unittest.TestCase):
                 lines = f.read().splitlines()
         self.assertEqual("class,module,shard,runs,p50,p90,max", lines[0])
         self.assertEqual("unbbayes.prm.PrmCompilerTest,unbbayes.prs.prm.ru,rest,3,200.000,280.000,300.000", lines[1])
+
+    def test_csv_quotes_a_shard_name_that_holds_a_comma(self):
+        """"newer-java (25, 27)" unquoted made 8 fields under a 7-column header."""
+        agg = {"classes": {("newer-java (25, 27)", "unbbayes", "a.BTest"): [1.0, 2.0, 3.0]}}
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "c.csv")
+            cb.write_csv(agg, p)
+            with open(p, encoding="utf-8", newline="") as f:
+                rows = list(csv.reader(f))
+            with open(p, encoding="utf-8") as f:
+                self.assertIn('a.BTest,unbbayes,"newer-java (25, 27)",3,2.000,', f.read())
+        self.assertEqual([7, 7], [len(r) for r in rows])
+        self.assertEqual("newer-java (25, 27)", rows[1][2])
+
+    def test_baseline_has_p50_p90_and_run_counts_per_job_and_class(self):
+        b = cb.baseline(self.agg)
+        self.assertEqual(3, b["runs"])
+        self.assertEqual({"n": 3, "p50": 200.0, "p90": 280.0}, b["classes"]["rest|unbbayes.prs.prm.ru|unbbayes.prm.PrmCompilerTest"])
+        self.assertEqual({"n": 3, "p50": 120.0, "p90": 120.0}, b["jobs"]["headless"])
+        self.assertNotIn("learning-macos", b["jobs"])        # skipped in every run
+        self.assertEqual(["p50", "p90"], sorted(b["wall"]))
+        json.dumps(b)                                        # plain data only
+
+    def test_baseline_of_no_runs_is_empty_not_an_error(self):
+        b = cb.baseline(cb.summarize([]))
+        self.assertEqual((0, None, {}, {}), (b["runs"], b["wall"], b["jobs"], b["classes"]))
 
 
 def api_run(id_, event="push", branch="main", conclusion="success"):

@@ -65,7 +65,16 @@ SPLIT = {
 
 # extra Maven arguments of a shard (a `-D` the tests read), by shard name; none at present (the H9 halves used
 # -Dh9.slice=K/2 until #2679)
-ARGS = {}
+ARGS = {
+    # `rest` holds about 30 small modules whose tests ran one module after the other on a runner with four cores.
+    # `-T 2` lets Maven test two modules at a time. Each module keeps its own JVM and its own folder, so nothing is
+    # shared that was not shared before, every module is still tested once, and no job is added (#2617).
+    # Why 2 and not 3 (PR #2779, 2026-12-23): with 3 the test step took 164, 281 and 281 s, and in the two slow runs
+    # every class ran about 1.7 times slower (the tests compete for the cores); with 2 it took 242 and 248 s with
+    # class times as on main, against 305 to 419 s one module at a time. More threads cannot help much anyway:
+    # most of the shard's modules depend on unbbayes.prs.mebn, so they wait for its tests (about 110 s) to finish.
+    'rest': ['-T', '2'],
+}
 
 
 def test_filter(shard):
@@ -199,12 +208,15 @@ def main(argv):
         return
     if len(argv) != 2:
         raise SystemExit(__doc__)
-    modules = all_modules()
+    # the shard names need no modules/pom.xml: the verdict job checks out only tools/ci (#2690)
     if argv[1] == '--shards-json':
         print(json.dumps(SHARDS))
-    elif argv[1] == '--shards':
+        return
+    if argv[1] == '--shards':
         print('\n'.join(SHARDS))
-    elif argv[1] == '--check':
+        return
+    modules = all_modules()
+    if argv[1] == '--check':
         print('%d modules in %d shards, each once' % (len(check(modules)), len(SHARDS)))
     else:
         print(','.join(shard_modules(argv[1], modules)))

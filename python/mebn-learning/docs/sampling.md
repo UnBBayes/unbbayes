@@ -25,9 +25,11 @@ any Java run. Exit status: 0 written, 2 bad arguments or input (the message name
   steps.
 - `relations`: the variables given as data. These are never sampled. There are three shapes: a relation to one entity (rule V2, an entity as
   value), a true-or-false relation of two entities (rule V3), and a gate, a true-or-false variable of one entity that contexts read.
-- **Every variable that a context node reads must be given.** UnBBayes leaves an unknown context undecided and then fails while grounding
-  (a `NullPointerException` in its context evaluator, which the grounding reports as a missing given variable). In Fraud in Public Procurement v04, `isProcurementFinished` is read by two contexts,
-  so the population gives it.
+- **A variable that a context node reads is given, or drawn first.** UnBBayes leaves an unknown context undecided and then fails while
+  grounding (a `NullPointerException` in its context evaluator, which the grounding reports as a missing given variable). In Fraud in Public
+  Procurement v04, `isProcurementFinished` is read by two contexts and has no parents, so the population gives it. A context-read variable
+  that has parents, such as StarTrek's `ItExists`, is left out of the population instead: the sampler then draws it in a first pass
+  ([Two passes](#two-passes-a-context-read-variable-with-parents), #2741).
 - **Arguments go in the resident node's argument order, by argument number.** UnBBayes does not check this. It types the entities by
   the finding, and the contexts then fail with no hint of the cause. The grounding checks each argument's type and refuses a wrong one,
   naming the expected type. The resident node's argument list is not always in that order: Fraud v04 lists `isMemberOfCommittee`'s
@@ -48,6 +50,50 @@ any Java run. Exit status: 0 written, 2 bad arguments or input (the message name
 4. **A kept node, given or with evidence, must have only kept parents.** Otherwise the world would follow do() semantics instead of
    P(world | given), and that node's table would generate no data. Such a node is refused by name (reviewer and TL on #2608). Neither data
    set below has one: their given relations have no parents.
+
+## Two passes: a context-read variable with parents
+
+StarTrek's `ItExists(Starship)` is read by contexts (`StarshipData_MFrag`, `Starship_MFrag`), so it must be decided before those MFrags can
+be grounded. It also has drawn parents (`ZoneEShips` and `ZoneFShips`, with `ZoneNature` above them), so giving it would be refused by
+step 4: it would sample do(ItExists). When a context reads a variable that the population does not give, `SampleTables` draws each world in
+two passes (`TwoPassSampler`, #2741):
+
+1. **First pass:** ground only the context-read variables that are not given, and their ancestors. For StarTrek: `ItExists`, `ZoneEShips`,
+   `ZoneFShips`, `ZoneNature`. Sample that network forward.
+2. **Second pass:** add the first pass's draws of the context-read variables to the population's relations, so that every context is decided,
+   and ground the whole MTheory. Sample it forward, keeping every first-pass draw. Each world grounds its own second pass, since the network's
+   shape depends on the draws.
+
+Both passes draw from world `k`'s random generator, first pass first, so a seed still fixes every file. The first-pass variables are written as
+sampled variables, with their conditionals from the second pass's nodes, which keep their parents.
+
+**When it is exact.** The two passes sample the joint distribution, not a conditional one, when:
+
+1. no context reads a descendant of a variable drawn first; and
+2. every context of an MFrag that holds a first-pass variable reads only relations the population gives.
+
+Then the first pass grounds exactly the ancestral part of the world's network and draws its marginal, and the second draws the rest given
+it. `TwoPassSampler.plan` checks both before any grounding and refuses a model that breaks either, naming the context, its MFrag and the
+variable it reads. For StarTrek both hold; the run record checks the same from the OWL file ([run record](l-back/run-record.md), section 8).
+
+**Agreement with the engine** (plan 2.6: a sampler's posteriors agree with the engine's within 1e-6 on small cases).
+`TwoPassSamplerTest` enumerates the sampler's distribution exactly on a small StarTrek world: our starship and one other in one zone, one
+sensor report, one time step. It compares it with UnBBayes' double-precision posteriors by the chain rule over the passes:
+
+- the first pass's marginals, with only the population as findings;
+- then the second pass, in one of two forms:
+  - **on every pull request** (`theSamplersDistributionAgreesWithTheEngineWithin1e6`, #2786): for each of the 4 assignments of the
+    `ItExists` nodes, the marginal of every other variable, ancestors included, with that assignment added to the findings. The sampler's
+    side averages the second pass over the first-pass draws that agree with the assignment. 379 probabilities agree, the largest difference
+    is 1.1e-8, and the class takes about 2 s;
+  - **at night, or with `-Dunbbayes.test.full=true`** (`...DrawByDraw`): for each of the 291 first-pass draws of positive probability, the
+    second pass's marginals with that whole draw added to the findings. All 22,426 probabilities agree; the largest difference is 1.2e-8.
+    This form also checks the second pass given each ancestor value separately, not only averaged over them, and takes about 13 s (53 s
+    on the CI runner). The engine cannot be asked for the joint with `ItExists` unknown:
+PowerLoom decides a context by the closed world, so a context reading an unknown `ItExists(st1)` counts as false, while the network gives
+`ItExists(st1)` its own probability. `CloakMode(st1)` came out 0.9 there, its default distribution, against 0.891 mixed over `ItExists`.
+
+`sample.json` gets `two_pass`: `drawn_first`, `first_pass` and `ground_nodes_by_world`. Its `ground_nodes` and `sampled_nodes` are world 0's.
 
 The variable and the entities of every ground node are read from the SSBN, not parsed from the node's name. Each is checked against the
 name UnBBayes gave the node. A node reached through an input node carries that input node's ordinary variables (`Speed(obj, tPrev)`).
@@ -117,3 +163,10 @@ Bigger populations, the sizes and the seeds of a learn-back run are fixed in tha
 - both MTheories grounded whole;
 - the link-table rule;
 - the conditionals, and byte-for-byte reproducibility from a seed.
+
+`TwoPassSamplerTest` covers the two passes (#2741):
+
+- StarTrek's plan;
+- a world sampled without `ItExists` given, and the command's tables;
+- the 1e-6 agreement with the engine, per `ItExists` assignment on every pull request and draw by draw at night;
+- the refusal of a context that reads a descendant, and of a first-pass MFrag whose context reads a drawn variable.

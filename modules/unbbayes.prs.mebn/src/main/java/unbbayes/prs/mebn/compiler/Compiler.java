@@ -9,9 +9,11 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Optional;
@@ -702,6 +704,83 @@ public class Compiler implements ICompiler {
 			// Keeping track of how many cells we still need to handle will help in deciding whether to stop swiping the table or not.
 			int numUnhandledCellsBeforeIteration = numUnhandledCells;	
 			
+			// What a row puts in the map besides the parents' current states does not depend on the row: for each parent, the
+			// key it is filed under and its arguments (and its other namings, #2086); for each ordinary variable of the MFrag,
+			// the list of its possible values. They are built once here and the same objects go into every row's map
+			// (#2770). The values are those the row loop built before, in the same order; the lists are unmodifiable, and
+			// nothing changes them. Because the objects stay the same, the if-clauses' memo of OV/entity verdicts
+			// (SameOVMemo, #2670) holds across the rows of the table instead of being rebuilt for each row.
+			String[] keyOfParent = new String[parents.size()];
+			List<List<OVInstance>> argumentsOfParent = new ArrayList<>(parents.size());
+			List<List<List<OVInstance>>> otherNamingsOfParent = new ArrayList<>(parents.size());
+			for (int j = 0; j < parents.size(); j++) {
+				SSBNNode parentSSBNNode = parents.get(j);
+				String key = parentSSBNNode.getResident().getName();
+				SSBNNode argumentsFrom = parentSSBNNode;
+				if (isChainNode(parentSSBNNode)) {
+					// nodes in the chain which limits the max quantity of parents has special meaning:
+					// such parents must be considered as instances of another parent, although it points to another resident node
+					// in order to simulate such behavior, we adjust the content of map
+					if (j != 0) {
+						// if this is not the first parent, use the first parent as the "another" parent
+						key = parents.get(0).getResident().getName();
+						argumentsFrom = parents.get(0);
+					} else if ( (parents.size() - 1) != j ) {
+						// use the last element instead, because the special parent is the first parent
+						key = parents.get((parents.size() - 1)).getResident().getName();
+						argumentsFrom = parents.get((parents.size() - 1));
+					} else {
+						// there is only 1 parent, and the parent is a node in the chain which limits the max quantity of parents.
+						// this is an error, because such chain must contain at least 2 nodes: the dynamically generated node, and one of the original parent.
+						throw new IllegalStateException("Node " + getSSBNNode() + " has only 1 parent (" + parents.get(j) + "), but the parent has isToLimitQuantityOfParentsInstances() == true.");
+					}
+				}
+				keyOfParent[j] = removeMFragScopePrefix(key);
+				// a node of the chain is an instance of the other parent, so it takes that parent's arguments: its own are those of the child,
+				// and "any o have (...)" would filter it out as an instance of another ordinary variable (#1759)
+				List<OVInstance> arguments = Collections.unmodifiableList(new ArrayList<>(argumentsFrom.getArguments()));
+				argumentsOfParent.add(arguments);
+				List<List<OVInstance>> otherNamings = new ArrayList<>();
+				List<List<OVInstance>> namings = parentSSBNNode.getAllArgumentsForMFrag(this.getSSBNNode().getResident().getMFrag());
+				if (argumentsFrom == parentSSBNNode && namings.size() > 1) {
+					// One SSBN parent can stand for several input nodes of this MFrag, e.g. Z(oP) and
+					// Z(oP2) when oP and oP2 are bound to the same entity (issue #2086). Its arguments
+					// name only one of those OVs, so "if any oP2 have (Z = ...)" would not find it and
+					// the compiler took a row that mixes two values of one node. Offer the same value
+					// under each other naming too; each "any" clause keeps the naming of its own OVs.
+					for (List<OVInstance> alternative : namings) {
+						if (!alternative.equals(arguments)) {
+							otherNamings.add(Collections.unmodifiableList(new ArrayList<>(alternative)));
+						}
+					}
+				}
+				otherNamingsOfParent.add(otherNamings);
+			}
+			// ordinary variables in this mfrag (these are like identity nodes -- function that returns the value of its argument)
+			Map<String, List<EntityAndArguments>> valuesOfOV = new LinkedHashMap<>();
+			for (OrdinaryVariable ov : this.getNode().getMFrag().getOrdinaryVariableList()) {
+				if (ov == null || ov.getValueType() == null || ov.getName() == null) {
+					Debug.println(getClass(), ov + " is a null ordinary variable, or it is an ordinary variable with no type. It will be ignored.");
+					continue;	// ignore this ov
+				}
+				if (valuesOfOV.containsKey(ov.getName())) {
+					continue;	// the first OV of a name gives its values, as when the map was filled row by row
+				}
+				// extract the object entity associated with this ov
+				ObjectEntity objectEntity = getMEBN().getObjectEntityContainer().getObjectEntityByType(ov.getValueType());
+				if (objectEntity == null) {
+					Debug.println(getClass(), ov.getValueType().getName() + " is not a known object entity. " + ov + " will be ignored.");
+					continue;	// ignore this ov, because it is not associated with an object entity
+				}
+				// fill map with possible values of this ov (i.e. possible instances of this object entity)
+				ArrayList<EntityAndArguments> valueToAssign = new ArrayList<>();
+				for (ObjectEntityInstance objectEntityInstance : objectEntity.getInstanceList()) {
+					// again, OVs in LPDs are like identity nodes (i.e. something like Id(OV1) = OV1)
+					valueToAssign.add(new EntityAndArguments(objectEntityInstance, Collections.singletonList(OVInstance.getInstance(ov, objectEntityInstance))));
+				}
+				valuesOfOV.put(ov.getName(), Collections.unmodifiableList(valueToAssign));
+			}
+			
 			for( int i = 0; i < this.cpt.tableSize(); i += this.ssbnnode.getProbNode().getStatesSize()) {
 				//	clears and initializes map
 				residentNameToCurrentValueMap = new HashMap<>();
@@ -721,70 +800,17 @@ public class Compiler implements ICompiler {
 				// fill map at this loop. Note that parents.size, currentIteratorValue.size, and
 				// valueCombinationiterators are the same
 				for (int j = 0; j < parents.size(); j++) {
-					SSBNNode parentSSBNNode = parents.get(j);
-					// val will be added to map using following key
-					String key = parentSSBNNode.getResident().getName();
-					SSBNNode argumentsFrom = parentSSBNNode;
-					if (isChainNode(parentSSBNNode)) {
-						// nodes in the chain which limits the max quantity of parents has special meaning:
-						// such parents must be considered as instances of another parent, although it points to another resident node
-						// in order to simulate such behavior, we adjust the content of map
-						if (j != 0) {
-							// if this is not the first parent, use the first parent as the "another" parent
-							key = parents.get(0).getResident().getName();
-							argumentsFrom = parents.get(0);
-						} else if ( (parents.size() - 1) != j ) {
-							// use the last element instead, because the special parent is the first parent
-							key = parents.get((parents.size() - 1)).getResident().getName();
-							argumentsFrom = parents.get((parents.size() - 1));
-						} else {
-							// there is only 1 parent, and the parent is a node in the chain which limits the max quantity of parents.
-							// this is an error, because such chain must contain at least 2 nodes: the dynamically generated node, and one of the original parent.
-							throw new IllegalStateException("Node " + getSSBNNode() + " has only 1 parent (" + parents.get(j) + "), but the parent has isToLimitQuantityOfParentsInstances() == true.");
-						}
-					}
-					// a node of the chain is an instance of the other parent, so it takes that parent's arguments: its own are those of the child,
-					// and "any o have (...)" would filter it out as an instance of another ordinary variable (#1759)
-					EntityAndArguments val = new EntityAndArguments(currentIteratorValue.get(j),new ArrayList<>(argumentsFrom.getArguments()));
-					residentNameToCurrentValueMap.get(removeMFragScopePrefix(key)).add(val);
-					List<List<OVInstance>> namings = parentSSBNNode.getAllArgumentsForMFrag(this.getSSBNNode().getResident().getMFrag());
-					if (argumentsFrom == parentSSBNNode && namings.size() > 1) {
-						// One SSBN parent can stand for several input nodes of this MFrag, e.g. Z(oP) and
-						// Z(oP2) when oP and oP2 are bound to the same entity (issue #2086). Its arguments
-						// name only one of those OVs, so "if any oP2 have (Z = ...)" would not find it and
-						// the compiler took a row that mixes two values of one node. Offer the same value
-						// under each other naming too; each "any" clause keeps the naming of its own OVs.
-						for (List<OVInstance> alternative : namings) {
-							if (!alternative.equals(val.arguments)) {
-								residentNameToCurrentValueMap.get(removeMFragScopePrefix(key))
-										.add(new EntityAndArguments(currentIteratorValue.get(j), new ArrayList<>(alternative)));
-							}
-						}
+					List<EntityAndArguments> values = residentNameToCurrentValueMap.get(keyOfParent[j]);
+					values.add(new EntityAndArguments(currentIteratorValue.get(j), argumentsOfParent.get(j)));
+					for (List<OVInstance> alternative : otherNamingsOfParent.get(j)) {
+						values.add(new EntityAndArguments(currentIteratorValue.get(j), alternative));
 					}
 				}
 				
-				MultiEntityBayesianNetwork mebn = getMEBN();
-				
-				// fill map with ordinary variables in this mfrag (these are like identity nodes -- function that returns the value of its argument)
-				for (OrdinaryVariable ov : this.getNode().getMFrag().getOrdinaryVariableList()) {
-					if (ov == null || ov.getValueType() == null || ov.getName() == null) {
-						Debug.println(getClass(), ov + " is a null ordinary variable, or it is an ordinary variable with no type. It will be ignored.");
-						continue;	// ignore this ov
-					}
-					if (!residentNameToCurrentValueMap.containsKey(ov.getName())) {
-						// extract the object entity associated with this ov
-						ObjectEntity objectEntity = mebn.getObjectEntityContainer().getObjectEntityByType(ov.getValueType());
-						if (objectEntity == null) {
-							Debug.println(getClass(), ov.getValueType().getName() + " is not a known object entity. " + ov + " will be ignored.");
-							continue;	// ignore this ov, because it is not associated with an object entity
-						}
-						// fill map with possible values of this ov (i.e. possible instances of this object entity)
-						ArrayList<EntityAndArguments> valueToAssign = new ArrayList<>();
-						for (ObjectEntityInstance objectEntityInstance : objectEntity.getInstanceList()) {
-							// again, OVs in LPDs are like identity nodes (i.e. something like Id(OV1) = OV1)
-							valueToAssign.add(new EntityAndArguments(objectEntityInstance, Collections.singletonList(OVInstance.getInstance(ov, objectEntityInstance))));
-						}
-						residentNameToCurrentValueMap.put(ov.getName(), valueToAssign);
+				// fill map with ordinary variables in this mfrag, unless a parent is filed under the same name
+				for (Map.Entry<String, List<EntityAndArguments>> ovValues : valuesOfOV.entrySet()) {
+					if (!residentNameToCurrentValueMap.containsKey(ovValues.getKey())) {
+						residentNameToCurrentValueMap.put(ovValues.getKey(), ovValues.getValue());
 					}
 				}
 				
@@ -3715,9 +3741,11 @@ public class Compiler implements ICompiler {
 			boolean hasMoreCombination = true;
 			// expressionWasEvaluated checks if boolean header was once evaluated. If not, all condicionants were invalid (in that case, return false)
 			boolean expressionWasEvaluated = false;
+			// verdicts of isSameOVsameEntity on single states and pairs of states, valid until this evaluation ends (issue 2670)
+			SameOVMemo sameOVMemo = obtainSameOVMemo();
 			while (hasMoreCombination) {
 				// TODO the test below might be dangerous in multithread application...?
-				if (isSameOVsameEntity()) { // only evaluates same entities for same OVs
+				if (isSameOVsameEntity(sameOVMemo)) { // only evaluates same entities for same OVs
 					if (this.isAny()) {	// if ANY, then OR 
 						boolean evaluation = this.getBooleanExpressionTree().evaluate();
 						ret = ret || evaluation;
@@ -3779,12 +3807,303 @@ public class Compiler implements ICompiler {
 		}
 		
 		/**
+		 * The OV names declared in this if-clause's varsetname, as a set. Splitting the varsetname (a regular
+		 * expression) and building the list were done on every call of {@link #isSameOVsameEntity()}, which the
+		 * compiler calls once per combination of parent states (issue 2670); the set depends only on the varsetname and
+		 * the separator, so it is built once and rebuilt only if either of them changes.
+		 */
+		private Set<String> varSetNamesCache = null;
+		private String varSetNamesCacheKey = null;
+		private Set<String> getVarSetNamesInCurrentIfClause() {
+			String separator = getSSBNNode().getStrongOVSeparator();
+			String key = separator + getVarsetname();
+			if (varSetNamesCache == null || !key.equals(varSetNamesCacheKey)) {
+				Set<String> names = new HashSet<String>();
+				for (String ovName : getVarsetname().split("\\" + separator)) {
+					names.add(ovName);
+				}
+				varSetNamesCache = names;
+				varSetNamesCacheKey = key;
+			}
+			return varSetNamesCache;
+		}
+
+		/**
+		 * tests if when an argument of a leaf is the same OV, then it should have
+		 * the same value at a given moment.
+		 * Tests also between this ssbnnode and the leaves.
+		 * It returns exactly what {@link #isSameOVsameEntityReference()} returns, without repeating work (issue 2670):
+		 * the set of OV names of the if-clause is not rebuilt on every call, and with a {@link SameOVMemo} the verdict on
+		 * one state of a leaf, and on one pair of states of two leaves, is computed once and read afterwards.
+		 * @param memo the verdicts already computed for the current column of the table (see {@link #newSameOVMemo()}),
+		 * or null to compute everything.
+		 * @return
+		 */
+		public boolean isSameOVsameEntity(SameOVMemo memo) {
+			List<TempTableHeader> leaves = this.getParents(); // leaves of boolean expression evaluation tree
+			Set<String> varSetNamesInCurrentIfClause = (memo != null)?memo.varSetNames:getVarSetNamesInCurrentIfClause();
+			Collection<OVInstance> childArgs = (memo != null)?memo.childArgs:this.currentSSBNNode.getArguments();
+			
+			for (int pos = 0; pos < leaves.size(); pos++) {
+				TempTableHeader leaf = leaves.get(pos);
+				if (leaf.isKnownValue()) {
+					continue;
+				}
+				List<OVInstance> args = leaf.getCurrentEntityAndArguments().arguments;
+				if (args.isEmpty()) {
+					// ignore nodes with no arguments
+					continue;
+				}
+				
+				// the verdict on this state of this leaf alone
+				if (memo == null) {
+					if (!isLeafStateAccepted(args, varSetNamesInCurrentIfClause, childArgs)) {
+						return false;
+					}
+				} else {
+					byte[] verdicts = memo.leafVerdicts(pos, leaf);
+					byte verdict = verdicts[leaf.currentEvaluationIndex];
+					if (verdict == SameOVMemo.UNKNOWN) {
+						verdict = isLeafStateAccepted(args, varSetNamesInCurrentIfClause, childArgs)?SameOVMemo.ACCEPTED:SameOVMemo.REJECTED;
+						verdicts[leaf.currentEvaluationIndex] = verdict;
+					}
+					if (verdict == SameOVMemo.REJECTED) {
+						return false;
+					}
+				}
+				
+				// the verdict on this state of this leaf and the current state of each of the leaves after it
+				int firstPos = (memo != null)?memo.firstPosition[pos]:leaves.indexOf(leaf);
+				for (int i = firstPos + 1; i < leaves.size(); i++) {
+					// try all other leaves
+					TempTableHeader other = leaves.get(i);
+					if (other.isKnownValue()) {
+						// a leaf with a known value is always evaluating false, so its OVInstances are not compared
+						continue;
+					}
+					List<OVInstance> otherArgs = other.getCurrentEntityAndArguments().arguments;
+					if (memo == null) {
+						if (!areStatesConsistent(args, otherArgs)) {
+							return false;
+						}
+					} else {
+						byte[] verdicts = memo.pairVerdicts(pos, leaf, i, other);
+						if (verdicts == null) {
+							// too many pairs of states to keep a verdict for each: compute it, as without a memo
+							if (!areStatesConsistent(args, otherArgs)) {
+								return false;
+							}
+							continue;
+						}
+						int index = leaf.currentEvaluationIndex * other.evaluationList.size() + other.currentEvaluationIndex;
+						byte verdict = verdicts[index];
+						if (verdict == SameOVMemo.UNKNOWN) {
+							verdict = areStatesConsistent(args, otherArgs)?SameOVMemo.ACCEPTED:SameOVMemo.REJECTED;
+							verdicts[index] = verdict;
+						}
+						if (verdict == SameOVMemo.REJECTED) {
+							return false;
+						}
+					}
+				}
+			}
+			return true;
+		}
+		
+		/** Same as <code>isSameOVsameEntity(null)</code>: everything is computed on the call. */
+		public boolean isSameOVsameEntity() {
+			return isSameOVsameEntity(null);
+		}
+		
+		/**
+		 * @return a memo for {@link #isSameOVsameEntity(SameOVMemo)} to be used while the states of the leaves are
+		 * walked in one evaluation of this if-clause ({@link #evaluateBooleanExpressionTree(Map)}); it must not outlive that
+		 * evaluation, because it assumes that the leaves' lists of states, the varsetname and the SSBN node's
+		 * arguments do not change.
+		 */
+		SameOVMemo newSameOVMemo() {
+			return new SameOVMemo(this.getParents(), getVarSetNamesInCurrentIfClause(), this.currentSSBNNode.getArguments());
+		}
+		
+		/** The memo of the previous evaluation of this if-clause, reused while it is still valid (#2770). */
+		private SameOVMemo lastSameOVMemo = null;
+		
+		/**
+		 * The memo for one evaluation of this if-clause ({@link #evaluateBooleanExpressionTree(Map)}): the previous
+		 * evaluation's memo when the leaves, the set of varsetname OV names and the SSBN node's arguments are the same
+		 * objects as then and the compiler's {@link Compiler#isExactMatchStrongOV()} is the same, else a new one. Before it is returned, {@link SameOVMemo#keepOnlyVerdictsOf(List)} drops every
+		 * verdict on a leaf whose states now carry other argument lists. The compiler fills each row of a table with
+		 * the same argument lists (see getCPT), so the verdicts of the first row serve the whole table; before #2770 a
+		 * new memo was made for every row and every verdict was computed again.
+		 */
+		SameOVMemo obtainSameOVMemo() {
+			List<TempTableHeader> leaves = this.getParents();
+			Set<String> varSetNames = getVarSetNamesInCurrentIfClause();
+			Collection<OVInstance> childArgs = this.currentSSBNNode.getArguments();
+			SameOVMemo memo = lastSameOVMemo;
+			if (memo == null || memo.leaves != leaves || memo.firstPosition.length != leaves.size()
+					|| memo.varSetNames != varSetNames || memo.childArgs != childArgs
+					|| memo.exactMatchStrongOV != isExactMatchStrongOV()) {
+				memo = newSameOVMemo();
+				lastSameOVMemo = memo;
+			}
+			memo.keepOnlyVerdictsOf(leaves);
+			return memo;
+		}
+		
+		/**
+		 * The part of {@link #isSameOVsameEntity()} that depends only on one state of one leaf.
+		 * @param args the arguments of the leaf's current state (not empty)
+		 * @return false if that state alone rules the combination out
+		 */
+		private boolean isLeafStateAccepted(List<OVInstance> args, Set<String> varSetNamesInCurrentIfClause, Collection<OVInstance> childArgs) {
+			// at least 1 OV in arguments shall be declared in the varset field of this if-clause, or else current combination of values of parents must be ignored
+			boolean isAtLeast1OVDeclaredInVarsetname = false;
+			
+			// first, test if leaf has same arguments as its ssbnnode (if ssbnnode has same arguments as parents)
+			for (OVInstance argParent : args) {
+				String parentOVName = argParent.getOv().getName();
+				if (varSetNamesInCurrentIfClause.contains(parentOVName)) {
+					isAtLeast1OVDeclaredInVarsetname = true;	// we found at least 1 OV, so turn the flag on
+				} else if (!argParent.getOv().getValueType().hasOrder() // we don't need to consider weak ovs
+							&& isExactMatchStrongOV()) {
+					// we can immediately return if compiler requires exact match of strong ovs
+					return false;
+				}
+				
+				// if it has same OV as ssbnnode, then should be the same entity
+				for (OVInstance argChild : childArgs) {
+					if (argChild.getOv().getName().equalsIgnoreCase(parentOVName)) {
+						if (!argChild.getEntity().getInstanceName().equalsIgnoreCase(argParent.getEntity().getInstanceName())) {
+							return false;
+						}
+					}
+				}
+			}
+			
+			// current value of parents not declared in the varsetname field of current if-clause should not be considered.
+			return isAtLeast1OVDeclaredInVarsetname;
+		}
+		
+		/**
+		 * The part of {@link #isSameOVsameEntity()} that depends only on the states of two leaves.
+		 * @return false if the same OV has different entities in the two states
+		 */
+		private boolean areStatesConsistent(List<OVInstance> args, List<OVInstance> otherArgs) {
+			for (OVInstance argleaf : args) {
+				String leafOVName = argleaf.getOv().getName();
+				for (OVInstance argothers : otherArgs) {
+					if (leafOVName.equalsIgnoreCase(argothers.getOv().getName())) {
+						if (!argleaf.getEntity().getInstanceName().equalsIgnoreCase(argothers.getEntity().getInstanceName()) ) {
+							// if they are the same OV but different instances of Entities... then false
+							return false;
+						}
+					}
+				}
+			}
+			return true;
+		}
+		
+		/**
+		 * The verdicts of {@link TempTableHeaderCell#isSameOVsameEntity(SameOVMemo)} already computed while the leaves of one
+		 * if-clause walk their states: one per state of a leaf, and one per pair of states of two leaves. A verdict
+		 * depends only on those states, the varsetname and the SSBN node's arguments, so it is the same every time the walk
+		 * comes back to them (it did so once per combination of the other leaves' states).
+		 * 
+		 * <p>Since #2770 one memo serves the following evaluations of the same if-clause too (the rows of one table), as long as
+		 * the leaves' states carry the very same argument lists: {@link #keepOnlyVerdictsOf(List)} checks that at the start of
+		 * each evaluation, by identity, and forgets the verdicts of a leaf whose lists changed. The memo is kept by the
+		 * if-clause, which belongs to one parse of one node's LPD, so there is still no cache across nodes, queries or
+		 * findings.</p>
+		 */
+		final class SameOVMemo {
+			static final byte UNKNOWN = 0, ACCEPTED = 1, REJECTED = 2;
+			/** Most verdicts kept for one pair of leaves (4 MiB): above it the memo would cost more memory than the old code needed. */
+			static final long MAX_PAIRS_PER_TABLE = 1L << 22;
+			final List<TempTableHeader> leaves;
+			/** {@link Compiler#isExactMatchStrongOV()} when the memo was made: a leaf's verdict depends on it. */
+			final boolean exactMatchStrongOV = isExactMatchStrongOV();
+			final Set<String> varSetNames;
+			final Collection<OVInstance> childArgs;
+			/** For each leaf, the argument lists of its states when its verdicts were computed, position by position. */
+			private final Object[][] argumentsSeen;
+			/** For each position, the position of the first leaf equal to it (what <code>indexOf</code> returned). */
+			final int[] firstPosition;
+			private final byte[][] leafVerdicts;
+			private final byte[][][] pairVerdicts;
+			
+			SameOVMemo(List<TempTableHeader> leaves, Set<String> varSetNames, Collection<OVInstance> childArgs) {
+				this.leaves = leaves;
+				this.varSetNames = varSetNames;
+				this.childArgs = childArgs;
+				int n = leaves.size();
+				this.argumentsSeen = new Object[n][];
+				this.firstPosition = new int[n];
+				for (int i = 0; i < n; i++) {
+					this.firstPosition[i] = leaves.indexOf(leaves.get(i));
+				}
+				this.leafVerdicts = new byte[n][];
+				this.pairVerdicts = new byte[n][n][];
+			}
+			/**
+			 * Drops the verdicts on every leaf whose states do not carry the same argument lists (the same objects, in the
+			 * same positions) as when its verdicts were computed, and the verdicts on its pairs. A verdict depends on
+			 * nothing else of a state (see {@link TempTableHeaderCell#isLeafStateAccepted} and
+			 * {@link TempTableHeaderCell#areStatesConsistent}), so the ones kept are those a new memo would compute.
+			 * @param leaves the leaves of the if-clause, with the states of the coming evaluation set
+			 */
+			void keepOnlyVerdictsOf(List<TempTableHeader> leaves) {
+				for (int pos = 0; pos < leaves.size(); pos++) {
+					List<EntityAndArguments> states = leaves.get(pos).evaluationList;
+					Object[] seen = this.argumentsSeen[pos];
+					boolean same = (states == null) ? (seen == null) : (seen != null && seen.length == states.size());
+					for (int k = 0; same && states != null && k < seen.length; k++) {
+						same = (seen[k] == states.get(k).arguments);
+					}
+					if (same) {
+						continue;
+					}
+					this.leafVerdicts[pos] = null;
+					for (int other = 0; other < leaves.size(); other++) {
+						this.pairVerdicts[pos][other] = null;
+						this.pairVerdicts[other][pos] = null;
+					}
+					if (states == null) {
+						this.argumentsSeen[pos] = null;
+					} else {
+						seen = new Object[states.size()];
+						for (int k = 0; k < seen.length; k++) {
+							seen[k] = states.get(k).arguments;
+						}
+						this.argumentsSeen[pos] = seen;
+					}
+				}
+			}
+			byte[] leafVerdicts(int pos, TempTableHeader leaf) {
+				if (this.leafVerdicts[pos] == null) {
+					this.leafVerdicts[pos] = new byte[leaf.evaluationList.size()];
+				}
+				return this.leafVerdicts[pos];
+			}
+			byte[] pairVerdicts(int pos, TempTableHeader leaf, int otherPos, TempTableHeader other) {
+				if (this.pairVerdicts[pos][otherPos] == null) {
+					long pairs = (long)leaf.evaluationList.size() * (long)other.evaluationList.size();
+					if (pairs > MAX_PAIRS_PER_TABLE) {
+						return null; // the caller computes this pair's verdict on every call, as without a memo
+					}
+					this.pairVerdicts[pos][otherPos] = new byte[(int)pairs];
+				}
+				return this.pairVerdicts[pos][otherPos];
+			}
+		}
+		
+		/**
 		 * tests if when an argument of a leaf is the same OV, then it should have
 		 * the same value at a given moment.
 		 * Tests also between this ssbnnode and the leaves
 		 * @return
 		 */
-		public boolean isSameOVsameEntity() {
+		boolean isSameOVsameEntityReference() {
 			List<TempTableHeader> leaves = this.getParents(); // leaves of boolean expression evaluation tree
 			
 			// prepare a set with names of OVs declared in current if-clause, 

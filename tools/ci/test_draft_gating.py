@@ -26,6 +26,7 @@ WEB_GATE = ("if: needs.changes.outputs.web == 'true' && "
 GATED = {
     "web.yml": ({"server", "e2e", "image"}, {"client", "openapi", "changes", "image-gate"}),
     "python.yml": ({"test", "sdist", "live"}, {"lint"}),
+    "mebn-learning.yml": ({"test"}, {"lint"}),
 }
 GATE_OF = {"web.yml": WEB_GATE}
 # one light job each, the same on a draft
@@ -70,6 +71,18 @@ class DraftGatingTest(unittest.TestCase):
         for name in list(GATED) + ["checks.yml"]:
             with self.subTest(name):
                 self.assertIn(TYPES, pull_request_block(name))
+
+    def test_every_workflow_with_a_draft_condition_hears_ready_for_review(self):
+        """Whatever a later workflow is called: a job that skips a draft is only useful if marking the PR ready
+        starts a run. mebn-learning.yml had the condition without the activity type, so the suite never ran on
+        a PR opened as a draft until its next push."""
+        seen = []
+        for path in sorted(WORKFLOWS.glob("*.yml")):
+            if "github.event.pull_request.draft" in path.read_text(encoding="utf-8"):
+                seen.append(path.name)
+                with self.subTest(path.name):
+                    self.assertIn(TYPES, pull_request_block(path.name))
+        self.assertIn("mebn-learning.yml", seen)
 
     def test_one_job_workflows_run_the_same_on_a_draft(self):
         for name in UNGATED:

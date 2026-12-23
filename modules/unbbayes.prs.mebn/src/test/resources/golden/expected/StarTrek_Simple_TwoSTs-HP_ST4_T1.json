@@ -44,19 +44,7 @@
     "T0"
    ],
    "node": "DangerToSelf",
-   "marginals": [
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 16,
-   "states": [
-    "Hi",
-    "Low",
-    "Medium",
-    "Un"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -64,49 +52,17 @@
     "T1"
    ],
    "node": "DangerToSelf",
-   "marginals": [
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 15,
-   "states": [
-    "Hi",
-    "Low",
-    "Medium",
-    "Un"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["ST0"],
    "node": "ItExists",
-   "marginals": [
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["ST1"],
    "node": "ItExists",
-   "marginals": [
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 8,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["R0"],
@@ -209,21 +165,7 @@
   {
    "args": ["Z0"],
    "node": "ZoneEShips",
-   "marginals": [
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "C0",
-    "C1",
-    "C2",
-    "C3",
-    "MoreThan3"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["Z1"],
@@ -313,21 +255,7 @@
   {
    "args": ["Z0"],
    "node": "ZoneFShips",
-   "marginals": [
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "C0",
-    "C1",
-    "C2",
-    "C3",
-    "MoreThan3"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["Z1"],

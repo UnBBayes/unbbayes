@@ -170,6 +170,9 @@ public class MebnPageTest {
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
 		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters);
 		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
+		// the step-by-step log is not read here, and with a log the generator saves every SSBN as an XMLBIF file under
+		// examples/MEBN/SSBN, half of this test's time (#2773); HeadlessMebn does the same (#2617)
+		generator.setLogEnabled(false);
 		Query query = service.createQuery(mtheory, "DangerToSelf", "ST0", "T0");
 		// the SSBN algorithm prints a long trace on standard output; keep the build log readable
 		PrintStream out = System.out;

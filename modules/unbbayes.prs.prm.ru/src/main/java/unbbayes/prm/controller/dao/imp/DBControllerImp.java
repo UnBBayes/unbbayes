@@ -46,17 +46,30 @@ public class DBControllerImp implements IDBController {
 	Platform platform;
 
 	/**
+	 * The schema read from the database, kept until {@link #init(String)} or {@link #end()} (#2694). Every query
+	 * passes the schema to DdlUtils, and reading it again from the database's metadata was most of a PRM
+	 * compilation's time (about 0.5 s a query on MySQL 8).
+	 */
+	private Database relSchema;
+
+	/**
+	 * The relational schema, read from the database the first time and then kept: a schema changed while connected
+	 * is seen after the next {@link #init(String)}.
+	 *
 	 * @see unbbayes.prm.controller.dao.IDBController
 	 */
 	public Database getRelSchema() {
-
-		return platform.readModelFromDatabase("model");
+		if (relSchema == null) {
+			relSchema = platform.readModelFromDatabase("model");
+		}
+		return relSchema;
 	}
 
 	/**
 	 * @see unbbayes.prm.controller.dao.IDBController
 	 */
 	public void init(String URL) throws Exception {
+		relSchema = null;	// a new connection reads its own schema
 		// FIXME it must be a general DataSource for any type of DB.
 		if (URL.contains("derby")) {
 			EmbeddedDataSource ds;
@@ -261,6 +274,7 @@ public class DBControllerImp implements IDBController {
 	}
 
 	public void end() {
+		relSchema = null;
 		// Close the connection.
 		platform.shutdownDatabase();
 	}

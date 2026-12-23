@@ -1,8 +1,11 @@
 """Pins what the merge queue needs from the workflows (#1508).
 
 The ruleset of main requires five checks: build, headless (build.yml), checks (checks.yml), image-gate (web.yml) and
-labels (pr-labels.yml). In a merge queue GitHub runs them on a `merge_group` event; a workflow that does not start on
-it never reports, and the queue waits until it times out.
+labels (pr-labels.yml on a pull request, queue-labels.yml on a queue entry). In a merge queue GitHub runs them on a
+`merge_group` event; a workflow that does not start on it never reports, and the queue waits until it times out.
+
+What these tests cannot show is that GitHub starts a workflow on a queue run: pr-labels.yml had the trigger, passed
+them, and was refused on the first real queue run (2026-12-23). Only a queue run shows that.
 """
 import re
 import unittest
@@ -10,7 +13,7 @@ from pathlib import Path
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 REQUIRED = {"build.yml": ("build", "headless"), "checks.yml": ("checks",), "web.yml": ("image-gate",),
-            "pr-labels.yml": ("labels",)}
+            "queue-labels.yml": ("labels",)}
 
 
 def text(name):
@@ -34,8 +37,11 @@ class MergeQueueTest(unittest.TestCase):
         # an entry has no pull request number: a group that ends in the number alone would be one group for the whole
         # queue, and with cancel-in-progress one entry would cancel the required check of another
         for name in REQUIRED:
-            group = re.search(r"(?m)^  group: (.*)$", text(name)).group(1)
-            self.assertRegex(group, r"\|\| github\.ref \}\}$", name)
+            found = re.search(r"(?m)^  group: (.*)$", text(name))
+            if name == "queue-labels.yml":                   # no group at all: nothing may cancel a required check
+                self.assertIsNone(found)
+                continue
+            self.assertRegex(found.group(1), r"\|\| github\.ref \}\}$", name)
 
     def test_a_queue_entry_is_selected_from_its_diff_with_the_tip_of_main(self):
         build = text("build.yml")
@@ -50,10 +56,25 @@ class MergeQueueTest(unittest.TestCase):
                       "fromJSON('[\"ubuntu-latest\",\"windows-latest\"]')", build)
         self.assertIn("github.event_name != 'pull_request' && github.event_name != 'merge_group' &&", build)
 
-    def test_labels_passes_on_a_queue_entry_without_running_the_script(self):
+    def test_the_queues_labels_check_is_its_own_workflow_with_that_one_trigger(self):
+        # pr-labels.yml (pull_request_target) is refused on a queue run, so it must not carry the trigger again,
+        # and the queue's workflow must never run on a pull request, where it would pass in place of the real check
+        self.assertEqual({"pull_request_target"}, triggers("pr-labels.yml"))
+        self.assertEqual({"merge_group"}, triggers("queue-labels.yml"))
+        queue = text("queue-labels.yml")
+        self.assertIn("\npermissions: {}\n", queue)
+        self.assertNotIn("checkout", "\n".join(l for l in queue.splitlines() if not l.lstrip().startswith("#")))
+        self.assertNotIn("merge_group", "\n".join(l for l in text("pr-labels.yml").splitlines() if not l.lstrip().startswith("#")))
+
+    def test_no_run_of_the_required_labels_check_is_ever_cancelled(self):
+        """A cancelled run of a required check counts as failed: a relabel blocked #2697 until the runs were re-run."""
         labels = text("pr-labels.yml")
-        self.assertEqual(2, labels.count("if: github.event_name != 'merge_group'"))
-        self.assertIn("if: github.event_name == 'merge_group'", labels)
+        settings = "\n".join(line for line in labels.splitlines() if not line.lstrip().startswith("#"))
+        self.assertNotIn("concurrency", settings)            # a group cancels waiting runs even with cancel-in-progress: false
+        self.assertNotIn("cancel-in-progress", settings)
+        # and no run judges a stale payload: the script gets a token to read the labels as they are now
+        self.assertIn("  pull-requests: read\n", labels)
+        self.assertIn("          GH_TOKEN: ${{ github.token }}\n        run: python3 tools/ci/pr_labels.py\n", labels)
 
     def test_the_web_gate_reads_the_queue_entrys_files(self):
         web = text("web.yml")
@@ -136,6 +157,9 @@ class MainPushTest(unittest.TestCase):
         self.assertIn("MERGE_QUEUE: ${{ vars.MERGE_QUEUE }}", build)
         self.assertIn("build: ${{ steps.queue.outputs.build }}", build)
         compat = build[build.index("\n  compat:\n"):build.index("\n  headless:\n")]
-        self.assertIn("if: github.event_name == 'push' && github.ref == 'refs/heads/main'", compat)   # never on `schedule`
+        # never on `schedule`: compat runs only on a push (main; release branches and tags since #2612)
+        self.assertIn("if: >-\n      github.event_name == 'push' &&\n", compat)
         step = compat[compat.index("- name: Does this push to main need a Build at all"):]
+        # and the merge-queue skip only on main: a release push never takes `build: skip`
+        self.assertIn("if: github.ref == 'refs/heads/main'", step[:step.index("run: |")])
         self.assertIn("continue-on-error: true", step)                       # a failing step leaves the output empty: run
