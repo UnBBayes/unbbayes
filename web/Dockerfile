@@ -7,11 +7,21 @@
 # is for (#2180): no emulation of the Maven build. Only the runtime stage below is made per platform.
 # Base images come from the official images' mirror on Amazon ECR Public, not Docker Hub, pinned by digest (#2257),
 # so a Docker Hub outage does not break the build. Update a digest in the PR that bumps its tag.
-FROM --platform=$BUILDPLATFORM public.ecr.aws/docker/library/maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS build
+# They are build arguments so that the CI check of this image (web.yml, job `image`) can name the registry that served
+# them, when ECR Public refuses with "Too Many Requests" (#2376). Every other build uses these defaults.
+ARG BUILD_BASE=public.ecr.aws/docker/library/maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320
+ARG RUNTIME_BASE=public.ecr.aws/docker/library/eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b
+FROM --platform=$BUILDPLATFORM $BUILD_BASE AS build
 WORKDIR /src
 # A local Maven repository inside the image, so the core installed here is still there in the
 # next layer, and the core's layer is reused when only web/ changes.
 ENV MAVEN_OPTS="-Dmaven.repo.local=/m2"
+# Extra Maven arguments, empty unless the build passes some. Only the CI check of this image does (web.yml, job
+# `image`): it points Maven at Google's mirror of Maven Central with checksums enforced (tools/ci/settings.xml, put in
+# the seed below), because Central answers 429 to the shared CI runners and that failed the check (#1508). Your own
+# builds and the release (web-release.yml) pass nothing and download from Central itself, as before.
+ARG MAVEN_ARGS=""
+ENV MAVEN_ARGS="$MAVEN_ARGS"
 
 # The core and the MCP module come from tools/release/web/install-pinned.sh, the one place that decides
 # whether each is built from this checkout (main: -SNAPSHOTs) or from its release tag (a release branch
@@ -50,7 +60,7 @@ RUN cd web/server \
 # how many files the build added to the seeded repository (the installed core and MCP module are about 40)
 RUN echo "Maven files added by this build: $(( $(find /m2 -type f | wc -l) - $(cat /seed.count) ))"
 
-FROM public.ecr.aws/docker/library/eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b
+FROM $RUNTIME_BASE
 RUN useradd --system --create-home unbbayes
 USER unbbayes
 COPY --from=build /unbbayes-web.jar /opt/unbbayes/unbbayes-web.jar

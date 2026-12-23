@@ -1,3 +1,37 @@
+UNBBAYES VERSION 4.51.0
+-----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
+
+FEATURE LIST
+Number	Request ID	Summary
+1	2587, 2588, 2589		Interval answers: when the numbers of a table have ranges (set_cpt's range, kept with the table's source), the new bounds action, which the MCP server also gets in its next release, gives the lowest and highest probability of each state given the findings set now. It says whether the interval is exact (up to 4096 combinations of range ends) or a wider one that surely contains the exact interval, which tables' ranges it used and which tables it read as single numbers. A finding that is not "the node is in state S" is refused by name. In the desktop, a compiled network saved with ranges shows Bounds from the tables' ranges under the evidence tree.
+2	1782		Plug-ins also load from a folder of your own, ~/.unbbayes/plugins (created on first start; the system property unbbayes.user.plugins moves it), besides the plugins folder of the installation. A plug-in there with the same id as an installed one is refused.
+3	2377, 2866		Plug-ins that cannot be used are named in one notice in the main window, once per session, each with its reason and what to do: a plug-in it needs is missing, too old or cannot be used either, it was made for another version of UnBBayes, or it did not start. The notice gives the address of the install page. It replaces the older dependency error window.
+4	1090		learn_network takes time_limit_seconds, the time for the whole call. The search gets 80% of it; a learner that supports it keeps the best network found so far and says stopped_early. Past the limit the call fails with timeout.
+
+BUG LIST
+Number	Request ID	Summary
+1	2385		Main window toolbars: every button has an accessible name (its tooltip, in English or Portuguese), so VoiceOver and UI automation no longer read blank buttons: the plug-in and tools split buttons (and the two halves of each) and the icon buttons (new, open, save, view, window, help and plug-in buttons)
+2	2617		PR-OWL 2 queries with the Protégé knowledge base run 2 to 3 times faster: a query that names an individual (inverse P value i, P value i, {i}) is answered from the reasoner's property values instead of one HermiT satisfiability test per individual of the ontology (about 1 s per question on the VehicleIdentification example); the answers are the same.
+3	2692		Inference on large networks is faster: the check that the network is connected, which runs after every propagation, took time quadratic in the number of nodes (it kept the visited nodes in a list); it now keeps them in a set. Fitting the 729 tables of a network with EM from 300 rows with missing values (200 iterations, 60,000 propagations) takes 77 s instead of 103 s. The results are the same.
+4	1843		MCP server and action layer: nodes placed by default are a belief card's width apart (300 px across, 254 px down) instead of 160 px, so their cards do not overlap once the network is compiled.
+5	2693		Compiling a large network into a junction tree is faster, with the same junction tree: matching nodes to cliques and dropping contained cliques look only at the cliques that hold the node.
+6	2694		The progress dialog of loading and saving data (more than 1,000 rows) closes as soon as the work ends, not at the next tick of its half-second timer.
+7	2684		Inference with the junction tree is faster: the two operations it repeats, summing a variable out of a table and multiplying two tables, use plain loops instead of a recursive call per cell. A test class of 56 MEBN examples takes 28 s instead of 33 s (median of three runs each). The results are the same, bit for bit.
+
+KNOWN LIMITS (also in 4.50.0; fixes are planned for a later release)
+- 2923: after observations that can't all be true, every probability shows as 0 with no message. If one of them is then removed, the numbers look normal but are wrong. Reset beliefs and entering the evidence again gives the right ones.
+- 2923: many strong observations can give a wrong answer with no error when they contradict each other. In a test on one node with three states, 15 observations for each state were enough. Very many observations that agree can show NaN instead of an answer; 100 were enough in the same test.
+- 2916: the probability of the evidence can be far too large when many nodes are observed.
+
+API CHANGES (source and binary)
+Number	Request ID	Summary
+1	2587		New public types in unbbayes.prs.bn: PosteriorBounds, RowRanges, BoundsResult and BoundsRefusedException.
+2	2589		ActionException gains the codes bounds_refused, bounds_finding_not_hard and bounds_finding_stale. New public classes unbbayes.actions.WindowBounds (bounds for a network open in a window) and unbbayes.gui.BoundsPanel. EvidenceTree gains addUpdateListener(Runnable) and removeUpdateListener(Runnable), NetworkWindow gains getFile() and setFile(File), and PNCompilationPane gains getBoundsPanel().
+3	1090		DataLearner.Request gains a five-argument constructor and getSearchSeconds(). The four-argument constructor stays and sets no search limit.
+4	1782, 2377		UnBBayesPluginContextHolder gains USER_PLUGINS_PROPERTY, getUserPluginsDirectory(), setUserPluginsDirectory(File) and takeUnshownPluginProblems(). New public class unbbayes.gui.PluginProblemsNotice; DocsLinks gains installPlugins(Locale).
+5	2866		UnBBayesPluginContextHolder gains activateConnectedPlugins(), which starts the plug-ins and keeps the ones that did not start for the notice. UnBBayesFrame.showPluginDependencyError() is deprecated and no longer called when plug-ins load. All API changes of this release are additions or deprecations: no existing signature changes.
+
 UNBBAYES VERSION 4.50.0
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
@@ -25,7 +59,13 @@ Number	Request ID	Summary
 9	2367		A plug-in whose prerequisite plug-in is not installed (for example MEBN Gibbs without the Monte Carlo sampling plug-in) is no longer dropped silently: UnBBayes prints a warning on the console that names the plug-in and the missing prerequisite. The MEBN tutorial lists the three plug-ins MEBN Gibbs needs.
 10	1854		Help > About: the Collaborators list and the licence text use the theme's text colour and font, so they are readable in the dark theme (contrast at least 4.5:1, WCAG AA); before, the list was dark blue on dark grey
 11	2368		Portuguese I/O conflict dialog: the message reads "compatível com esta extensão de arquivo. Selecione o desejado." (a word was missing), and the file formats it lists have Portuguese names ("Arquivo UnBBayes com PR-OWL 2.0"): the core reads a name from the plug-in's PluginResources bundle (key <extension id>.name) for I/O extensions as it does for menu names (#552)
-12	2385		Main window toolbars: every button has an accessible name (its tooltip, in English or Portuguese), so VoiceOver and UI automation no longer read blank buttons: the plug-in and tools split buttons (and the two halves of each) and the icon buttons (new, open, save, view, window, help and plug-in buttons)
+12	491	Learning: the Edit the Learned Network dialog opens sized to the learned network and no longer truncates node names.
+13	1200	DneIO refuses a file without a bnet declaration (an empty or garbage file) with a clear error, instead of loading it as an empty network.
+14	998	The compile log no longer races with the junction tree build: the junction tree builders pass their tree to the log thread, with a deterministic test for the Markov-net and LPE builders.
+15	1777	The ALARM example (examples/bn/net/alarm.net) stores a layout with no overlapping nodes.
+16	1853	The network window's toolbar buttons have accessible names (screen readers and test tools no longer see blank buttons).
+17	1457, 1570, 1726, 1727, 1728, 1855, 1872, 2046	UnBBayes Assistant (alpha) fixes: suggest_cpt names its own arguments; cards for the edit tools show plain words; explanation numbers are checked against a query; doc sources are relevant; answers act instead of naming tools; starter suggestions are accessible; a question about the MCP tools is answered once; layout_network leaves room for compiled cards. Details: the Assistant's own release notes.
+18	2467	The five bundled bnlearn networks (Sachs, CHILD, Insurance, Hailfinder, Win95pts) open with their nodes laid out (causes above effects), not all piled at (0, 0): bnlearn's .net files have no positions, so the importer now lays them out before saving.
 
 
 API CHANGES (source and binary)
@@ -33,6 +73,7 @@ Number	Request ID	Summary
 1	552		GlobalOptionsDialog.getAlgorithmToOptionMap() and the protected loadAlgorithmsAsPlugins() and getDefaultAlgorithms() now use Map<JRadioButton, InferenceAlgorithmOptionPanel> instead of Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>. Nothing in this repository calls or overrides them elsewhere. A third-party plug-in that calls or overrides them must change the key type and be rebuilt.
 2	1088		New public types unbbayes.actions.DataLearner, DataTable and LearningActions; ActionException gains the codes timeout, busy and unknown_data; NetworkSession gains getDatasets() and the limits setMaxDataRows, setMaxDataVariables and setLearnTimeoutSeconds. Additions only: no existing signature changes.
 3	1089		load_data's columns argument is optional (required with rows; a file names its own columns), and it gains path and missing. NetworkSession gains getMaxDataFileBytes/setMaxDataFileBytes and DEFAULT_MAX_DATA_FILE_BYTES.
+4	1564		The module unbbayes.server.springframework.boot (the early Spring Boot REST server, deprecated in 4.49.0) is removed. Use the web server's REST API v1. The code stays in the git history.
 
 UNBBAYES VERSION 4.49.0
 -----------------------------

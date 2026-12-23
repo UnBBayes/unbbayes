@@ -5,6 +5,26 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
+## Unreleased (1.3.0)
+
+### New features
+
+| Issue | Summary |
+|---|---|
+| 2589 | A new tool, `bounds`: when the tables' numbers were entered with ranges (`set_cpt`'s `range`), it gives the lowest and highest probability of each state of a node, given the findings, with `method` `exact` (every corner of the ranges tried) or `outer` (a sound interval that may be wider), and which tables it used. It refuses a soft or likelihood finding by name. Needs core 4.51.0. The MCP tutorial has a new step 9 with the example. |
+
+### Evaluation (not in the release files)
+
+- 2561: R1 harness part 1 of 6, `mcp/eval/r1/`: the generator of task T1, the treewidth sweep (42 networks, 210 stratified queries, deterministic from one seed), with a cross-check of every answer against pgmpy. No model runs.
+- 2562: R1 harness part 2 of 6: the arms (`mcp/eval/r1/arms.py`): no-tools, pgmpy-code, problog, mcp and engine, and the secondary arms, behind one interface on the same items, tested offline against a stub model. No model runs.
+- 2564: R1 harness part 4 of 6: task T3's twins (`mcp/eval/r1/t3_generate.py`): random, plausible and renamed twins of Asia, Child, Insurance and Alarm, deterministic from the seed, with the 8 fixed queries of each version and UnBBayes's answers. No model runs.
+- 2632: R1 harness, task T3: a fifth version of each network, the anonymized twin (variables V1 to Vn, no descriptions), and two model-free references beside every score (uniform tables, and the true original scored on the twin). Two of the 32 queries had impossible evidence and were replaced. No model runs.
+- 2854: R1 harness, tasks T3 and T4: the two never-seen networks, written by `gemma4:12b`, run locally, from a fixed prompt and accepted by coded checks, and the T3 queries of the four never-seen baselines. No measured model runs.
+- 2633: R1 harness: the arms that run model-written code (pgmpy-code, stdlib-code, problog, pgmpy-code-no-repair) now run in a real sandbox (`mcp/eval/r1/sandbox.py`, macOS `sandbox-exec`: no network, writes only in the working folder, no reads of the user's files), with tests. No model runs.
+- 2566: R1 harness part 6 of 6: the frozen LLM-judge prompt for the error taxonomy (`mcp/eval/r1/judge-prompt.md`, SHA-256 recorded in `results.py`), result lines that pin model id, provider, access date, client and server version, task, arm, seed and model tier (a test rejects a line missing any), and per-tier reporting that never pools tiers. No model runs.
+- 2563: R1 harness part 3 of 6: task T2 (`mcp/eval/r1/t2_generate.py`): 100 natural-language questions on renamed T1 networks, each with a gold mapping to variables and states, and a checker that scores a model's mapping against gold. No model runs.
+- 2565: R1 harness part 5 of 6: task T4 (`mcp/eval/r1/t4_conversations.py`): the 12-turn what-if conversations on `ads` and `incident` for the `no-tools` and `mcp` arms, with the five identities scored per turn. No model runs.
+
 ## Unreleased (1.2.3)
 
 A patch for the default layout of the networks the server builds.
@@ -13,7 +33,7 @@ A patch for the default layout of the networks the server builds.
 
 | Issue | Summary |
 |---|---|
-| 1843 | Nodes that `add_node`, `create_network` and `bayes_update` place by default no longer overlap once the network is compiled: they are 300 px apart across (a belief card is 250 px wide, they were 160 apart, so a second test's card was drawn over the first's) and 200 px down. Positions given with `x` and `y` are unchanged. |
+| 1843 | Nodes that `add_node`, `create_network` and `bayes_update` place by default no longer overlap once the network is compiled: they are 300 px apart across (a belief card is 250 px wide, they were 160 apart, so a second test's card was drawn over the first's) and 254 px down (a card of eight states and a gap). The server places them itself, so the fix does not wait for a new core release. Positions given with `x` and `y` are unchanged. |
 
 ## Unreleased (1.2.2)
 

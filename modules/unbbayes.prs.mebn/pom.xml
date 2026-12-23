@@ -6,7 +6,7 @@
 	<name>Multi-Entity Bayesian Network</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.20.20</version>
+	<version>1.23.1-SNAPSHOT</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
@@ -15,9 +15,8 @@
 		</license>
 	</licenses>
 	<issueManagement>
-		<system>SourceForge Tracker</system>
-		<url>http://sourceforge.net/tracker/?group_id=47519
-		</url>
+		<system>GitHub Issues</system>
+		<url>https://github.com/UnBBayes/unbbayes/issues</url>
 	</issueManagement>
 	<inceptionYear>2010</inceptionYear>
 	<mailingLists>
@@ -184,6 +183,11 @@
 				<artifactId>maven-surefire-plugin</artifactId>
 				<version>3.5.4</version>
 				<configuration>
+					<!-- A fixed heap, the same on every machine (#2555). StarTrek_Laxmi's ItExists questions build a table too
+						large for any heap and end in an OutOfMemoryError (SSBN_FAILED, in the golden files): with a 2 GB heap
+						that takes under a second; with the runner's default heap (a quarter of its memory) it took full
+						garbage collections and, on loaded hosted runners, more than the golden tests' 120 s query limit. -->
+					<argLine>-Xmx2g</argLine>
 					<systemPropertyVariables>
 						<!-- Protege writes logs/protege_0.log under protege.dir (default: the working directory);
 							keep it in target/ so that tests leave the source tree clean (#160) -->
@@ -317,7 +321,7 @@
 			<artifactId>unbbayes</artifactId>
 			<!-- test scope only, from the reactor's core: the 4.49.0 tests jar is not on Maven Central
 			     (it ships from 4.50.0, #1642). The release profile excludes exactly this artifact. -->
-			<version>4.49.0-SNAPSHOT</version>
+			<version>4.51.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
@@ -365,7 +369,7 @@
 					</reportSet>
 				</reportSets>
 				<configuration>
-					<issueLinkTemplate>http://sourceforge.net/support/tracker.php?aid=%ISSUE%</issueLinkTemplate>
+					<issueLinkTemplate>https://github.com/UnBBayes/unbbayes/issues/%ISSUE%</issueLinkTemplate>
   				</configuration>
 			</plugin>
 
@@ -392,12 +396,6 @@
 			</plugin>
 		</plugins>
 	</reporting>
-	<distributionManagement>
-		<site>
-  		 	<id>sourceforge.net</id>
-   			<url>scp://shell.sourceforge.net/home/groups/u/un/unbbayes/htdocs</url>
-  		</site>
-	</distributionManagement>
 	<description>Multi-Entity Bayesian Network, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
 	<!--
 		Release build (#1504, versioning.md section 8): the same rule as the core's release profile. A final

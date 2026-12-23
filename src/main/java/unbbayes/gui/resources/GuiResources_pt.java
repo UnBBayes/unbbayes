@@ -659,6 +659,11 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"pluginDependencyLogID", "ID do plugin: "},
 		{"pluginDependencyLogDependencies", "Dependências não resolvidas:"},
 		{"pluginDependencyLogPleaseCheck", "Por favor, verifique a existência das dependências na sua pasta de plugins."},
+		// #2377: one-time notice for plug-ins whose prerequisite is missing
+		{"pluginProblemsTitle", "Alguns plug-ins não puderam ser carregados"},
+		{"pluginProblemsHeader", "Estes plug-ins estão na pasta plugins, mas não podem ser usados:"},
+		{"pluginProblemsAdvice", "Baixe o ZIP de cada plug-in que falta na mesma página da versão e descompacte-o dentro da pasta plugins; depois reinicie o UnBBayes. Este aviso aparece uma vez por sessão."},
+		{"pluginProblemsDocs", "Como instalar um plug-in: "},
 		
 
 		{"addNodeInConditionalEvidence","Adiciona nós do mesmo clique como novas condições de uma evidência condicional"},
@@ -712,5 +717,21 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"loadWarningsClose", "Fechar"},
 		{"loadWarningsCopy", "Copiar"},
 		{"loadWarningsCopyToolTip", "Copiar os avisos para a área de transferência"},
+
+		// o painel de limites sob a árvore de evidências (#2589): respostas em intervalo a partir dos intervalos das tabelas
+		{"boundsTitle", "Limites pelos intervalos das tabelas"},
+		{"boundsToolTip", "A menor e a maior probabilidade de cada estado, sobre todas as escolhas de números dentro dos intervalos salvos com esta rede"},
+		{"boundsNode", "Nó:"},
+		{"boundsState", "Estado"},
+		{"boundsLowest", "Menor"},
+		{"boundsHighest", "Maior"},
+		{"boundsWorking", "Calculando..."},
+		{"boundsExact", "Exato: todos os cantos dos intervalos foram testados ({0})."},
+		{"boundsOuter", "Externo: cantos demais ({0}); o intervalo verdadeiro está dentro deste e pode ser mais estreito."},
+		{"boundsNoRangeUsed", "Nenhum intervalo muda esta probabilidade: é a probabilidade comum."},
+		{"boundsRefused", "Sem limites: {0}"},
+		{"boundsRefused.bounds_finding_not_hard", "eles aceitam só achados do tipo \"o nó está no estado S\". Remova o achado suave, de verossimilhança ou de \"não\", ou informe um estado."},
+		{"boundsRefused.bounds_finding_stale", "um achado cita um estado que o nó não tem mais. Informe-o de novo."},
+		{"boundsRefused.impossible_evidence", "os achados são impossíveis nesta rede."},
 	};
 }

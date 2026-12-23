@@ -11,6 +11,10 @@
 #       macOS JDK with Contents/Home/jmods); it defaults to the JDK that runs this script. jpackage
 #       builds only for the platform it runs on, so each platform is built on its own runner (#1783).
 #
+#   tools/release/desktop/package.sh archive <folder>
+#       zips <folder> into <folder>.zip (zip, or 7z where zip is missing, as on the Windows runners); app-image
+#       uses it for its output, and test_package.py checks both ways.
+#
 #   tools/release/desktop/package.sh check-jdk
 #       prints the JDK this script would use and its version, and fails if it is not Java 21.
 #
@@ -115,11 +119,21 @@ jmods() {
 
 # Prints the modules for jlink: what jdeps finds the jar and lib/ need, plus EXTRA_MODULES.
 modules() {
+	err="$OUT/jdeps-errors.txt"
+	# the jars of lib/ one by one: jdeps on Windows does not expand a "lib/*" class path (InvalidPathException:
+	# Illegal char <*>, #1783). There the list takes Windows paths and ";" (Git Bash's cygpath), elsewhere ":".
+	cp="" sep=":" main=$2
+	command -v cygpath >/dev/null 2>&1 && { sep=";"; main=$(cygpath -w "$2"); }
+	for j in "$1"/lib/*.jar; do
+		[ -f "$j" ] || continue
+		command -v cygpath >/dev/null 2>&1 && j=$(cygpath -w "$j")
+		cp="$cp${cp:+$sep}$j"
+	done
 	found=$("$(tool jdeps)" --multi-release 21 --ignore-missing-deps --print-module-deps \
-		--class-path "$1/lib/*" "$2" 2>/dev/null | tail -n 1)
+		--class-path "$cp" "$main" 2>"$err" | tail -n 1 | tr -d '\r')
 	case "$found" in
-	java.base*) ;;
-	*) die "jdeps did not print a module list (got: $found)" ;;
+	java.base*) rm -f "$err" ;;
+	*) die "jdeps did not print a module list (got: $found); jdeps said: $(head -n 20 "$err")" ;;
 	esac
 	echo "$found,$EXTRA_MODULES" | tr , "\n" | awk '!seen[$0]++' | paste -sd, -
 }
@@ -136,6 +150,22 @@ check_pin() {
 	[ -n "$rel" ] || die "no release file in $1: cannot check it against the pin $pinned"
 	have=$(sed -n 's/^JAVA_VERSION="\(.*\)"/\1/p' "$rel")
 	[ "$have" = "$pinned" ] || die "JDK $1 is $have, jdks.txt pins $pinned (ALLOW_UNPINNED_JDK=1 for a local try)"
+}
+
+# Zips the folder $1 into $1.zip, with the folder as the zip's top entry. zip keeps the macOS app's symbolic links
+# (-y); the Windows runners have 7z but no zip (#1279), so 7z is used when zip is missing (#1783).
+archive() {
+	[ -d "$1" ] || die "archive: no folder $1"
+	parent=$(dirname "$1")
+	base=$(basename "$1")
+	rm -f "$1.zip"
+	if command -v zip >/dev/null 2>&1; then
+		(cd "$parent" && zip -q -r -y "$base.zip" "$base")
+	elif command -v 7z >/dev/null 2>&1; then
+		(cd "$parent" && 7z a -tzip -bd "$base.zip" "$base" >/dev/null)
+	else
+		die "neither zip nor 7z found"
+	fi
 }
 
 make_image() {
@@ -173,8 +203,9 @@ make_image() {
 	command -v zip >/dev/null 2>&1 || command -v 7z >/dev/null 2>&1 || die "zip not found"
 
 	mkdir -p "$work/in" "$work/image"
-	# the dist zip has one top folder: its content is what the app carries
-	unzip -q "$zip_in" -d "$work/unzipped"
+	# the dist zip has one top folder: its content is what the app carries. unzip-any.sh, because the Windows
+	# runners have 7z but no unzip (#1279, #1783)
+	"$ROOT/tools/ci/unzip-any.sh" "$zip_in" "$work/unzipped"
 	top=$(find "$work/unzipped" -mindepth 1 -maxdepth 1 -type d | head -n 1)
 	[ -n "$top" ] || die "$zip_in has no top folder"
 	cp -R "$top"/. "$work/in/"
@@ -223,19 +254,22 @@ make_image() {
 	cp -R "$work/image"/. "$OUT/$name/"
 	cp "$ROOT/LICENSE.txt" "$OUT/$name/LICENSE.txt"
 	cp "$HERE/README.txt" "$OUT/$name/README.txt"
-	rm -f "$OUT/$name.zip"
-	(cd "$OUT" && zip -q -r -y "$name.zip" "$name")
+	archive "$OUT/$name"
 	rm -rf "$work"
-	echo "package.sh: wrote $OUT/$name.zip ($(du -h "$OUT/$name.zip" | cut -f 1))"
+	# the file's size in MiB (wc -c), not du's disk usage, which rounds up to blocks
+	echo "package.sh: wrote $OUT/$name.zip ($(wc -c < "$OUT/$name.zip" | awk '{ printf "%.1f MiB", $1 / 1048576 }'))"
 }
 
 case "${1:-}" in
 app-image) shift; mkdir -p "$OUT"; make_image "$@" ;;
+archive) shift; [ $# -eq 1 ] || die "usage: package.sh archive <folder>"; archive "$1" ;;
 check-jdk)
 	jlink=$(tool jlink)
 	echo "$(dirname "$(dirname "$jlink")")"
-	"$(tool java)" -version 2>&1 | head -n 1
-	"$(tool java)" -version 2>&1 | head -n 1 | grep -q '"21' || die "Java 21 needed"
+	# Java prints "Picked up JAVA_TOOL_OPTIONS: ..." or "NOTE: Picked up JDK_JAVA_OPTIONS: ..." before its version when that variable is set
+	java_version=$("$(tool java)" -version 2>&1 | grep -vE '^(NOTE: )?Picked up ' | head -n 1)
+	echo "$java_version"
+	echo "$java_version" | grep -q '"21' || die "Java 21 needed"
 	;;
-*) die "usage: package.sh app-image <platform> [<target JDK>] | check-jdk" ;;
+*) die "usage: package.sh app-image <platform> [<target JDK>] | archive <folder> | check-jdk" ;;
 esac

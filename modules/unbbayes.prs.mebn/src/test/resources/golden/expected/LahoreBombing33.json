@@ -1,0 +1,364 @@
+{
+ "entities": {},
+ "kb": "examples/mebn/LahoreBombing/LahoreBombing33.plm",
+ "answers": [
+  {
+   "args": ["AD"],
+   "node": "ExplosiveResidueReport",
+   "marginals": [
+    0.9995,
+    5.0E-4,
+    0
+   ],
+   "ssbnNodes": 3,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["C"],
+   "node": "ExplosiveResidueReport",
+   "marginals": [
+    0.9995,
+    5.0E-4,
+    0
+   ],
+   "ssbnNodes": 3,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "AD"
+   ],
+   "node": "SNRival",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "AD",
+    "C"
+   ],
+   "node": "SNRival",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "AD",
+    "AD"
+   ],
+   "node": "SNRelated",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "AD",
+    "C"
+   ],
+   "node": "SNRelated",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": ["AD"],
+   "node": "IsWeaponSupplier",
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["C"],
+   "node": "IsWeaponSupplier",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "AD",
+    "ConfAtk"
+   ],
+   "node": "SuppliesWpnMtrl",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "C",
+    "ConfAtk"
+   ],
+   "node": "SuppliesWpnMtrl",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": ["Conf"],
+   "node": "PoliticalImportance",
+   "marginals": [
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "High",
+    "Low"
+   ]
+  },
+  {
+   "args": ["ResC"],
+   "node": "PoliticalImportance",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "AD",
+    "ConfAtk"
+   ],
+   "node": "IsAgentOf",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "C",
+    "ConfAtk"
+   ],
+   "node": "IsAgentOf",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": ["ConfAtk"],
+   "node": "IsActivePlan",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "Conf",
+    "ConfAtk"
+   ],
+   "node": "IsTarget",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "ResC",
+    "ConfAtk"
+   ],
+   "node": "IsTarget",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "Conf",
+    "ConfAtk"
+   ],
+   "node": "IsMeetingVenue",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "ResC",
+    "ConfAtk"
+   ],
+   "node": "IsMeetingVenue",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "AD",
+    "Conf"
+   ],
+   "node": "MissingCarReport",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "AD",
+    "ResC"
+   ],
+   "node": "MissingCarReport",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "AD",
+    "Conf"
+   ],
+   "node": "HUMINTLocationReport",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "AD",
+    "ResC"
+   ],
+   "node": "HUMINTLocationReport",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "AD",
+    "Conf"
+   ],
+   "node": "ResidesAt",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "AD",
+    "ResC"
+   ],
+   "node": "ResidesAt",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "AD",
+    "Conf"
+   ],
+   "node": "AgentAt",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "AD",
+    "ResC"
+   ],
+   "node": "AgentAt",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "AD",
+    "Conf"
+   ],
+   "node": "IsExpectedAt",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "AD",
+    "ResC"
+   ],
+   "node": "IsExpectedAt",
+   "error": "CELL_CAP_EXCEEDED"
+  },
+  {
+   "args": [
+    "AD",
+    "ConfAtk"
+   ],
+   "node": "Executes",
+   "marginals": [
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "C",
+    "ConfAtk"
+   ],
+   "node": "Executes",
+   "marginals": [
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "Conf"
+   ],
+   "node": "PlantsExplosives",
+   "marginals": [
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "AD",
+    "ResC"
+   ],
+   "node": "PlantsExplosives",
+   "marginals": [
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": [
+    "Conf",
+    "Conf",
+    "AD"
+   ],
+   "node": "LocationConstraint",
+   "marginals": [
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "impossible",
+    "possible"
+   ]
+  },
+  {
+   "args": [
+    "Conf",
+    "Conf",
+    "C"
+   ],
+   "node": "LocationConstraint",
+   "marginals": [
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "impossible",
+    "possible"
+   ]
+  }
+ ],
+ "model": "examples/mebn/LahoreBombing/LahoreBombing33.ubf",
+ "id": "LahoreBombing33",
+ "issues": []
+}

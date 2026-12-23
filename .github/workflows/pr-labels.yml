@@ -9,20 +9,27 @@
 # Why pull_request_target, and why that is safe here: the job must run the BASE branch's tools/ci/pr_labels.py, not the PR's copy, or a PR
 # could edit the script to exit 0 and pass a required check. pull_request_target runs this workflow file from the base branch and gives a
 # token, so the usual danger is checking out and running the PR's code. This job never does: `actions/checkout` has no `ref`, so it checks
-# out the base branch (sparse: that single script); the PR's code is never fetched or run; the token is `contents: read` only; and the
+# out the base branch (sparse: that single script); the PR's code is never fetched or run; the token is read-only (`contents`, `pull-requests`); and the
 # script reads the event's JSON (labels, author) as data and prints. Nothing from the PR is interpolated into a shell command.
 name: PR labels
 
 on:
   pull_request_target:
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, labeled, unlabeled]
+  # No `merge_group` here: GitHub refuses to start this workflow on a merge queue run ("Event 'merge_group' is not
+  # allowed to trigger Actions workflows", 2026-12-23). The queue's `labels` check is queue-labels.yml (#1508).
 
 permissions:
   contents: read
+  # the script reads the pull request's labels as they are now, not as the event saw them (#2699)
+  pull-requests: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+# No `concurrency:` here, on purpose (#1508). `labels` is a required check, and GitHub counts a cancelled run of a required
+# check as a failed one: a relabel (gate:tl to gate:auto is two events) started several runs, the group cancelled all but the
+# last, and the pull request showed BLOCKED although the newest run had passed (#2697), until someone re-ran the cancelled
+# ones. `cancel-in-progress: false` would not help either: a group keeps one run waiting and cancels the older waiting ones.
+# Each run is about 5 s, so every run is left to finish; and each reads the labels as they are now (pr_labels.py), so the
+# run for the `unlabeled` half of a relabel does not fail on a payload that has no gate label.
 
 jobs:
   labels:
@@ -35,4 +42,6 @@ jobs:
           sparse-checkout: tools/ci/pr_labels.py
           sparse-checkout-cone-mode: false
       - name: Require a gate:* and a project:* label
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 tools/ci/pr_labels.py

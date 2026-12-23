@@ -1,8 +1,9 @@
 INSTALLING A UNBBAYES' PLUGIN
 ------------------------------
 
-This application is a plugin for UnBBayes 
-(http://sourceforge.net/projects/unbbayes/). 
+This application is a plugin for UnBBayes. Download UnBBayes from
+https://github.com/UnBBayes/unbbayes/releases ; the install steps are at
+https://unbbayes.org/unbbayes/get-started/install/
 By extracting the distributed ZIP file, a folder with
 the following name-pattern will be created:
 
@@ -34,7 +35,7 @@ This plugin particularly does not have dependencies to other plugins.
 
 THIS PLUGIN IS IN ALPHA STAGE. IT USES SQL SCRIPTS INSTEAD OF DATABASE, IT PERFORMS NON-LIFTED INFERENCE, AND INFERENCE RESULTS IN A BAYESIAN NETWORK CONTAINING ALL NODES CONNECTED TO THE QUERY NODE, INCLUDING D-SEPARATED AND BARREN NODES.
 	
-AVALILABILITY
+AVAILABILITY
 ------------------------------
-Check the project page (http://sourceforge.net/projects/unbbayes/)
+Check the releases page (https://github.com/UnBBayes/unbbayes/releases)
 for updates or other plugins.

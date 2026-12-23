@@ -6,41 +6,120 @@ adds its row under "Unreleased". A release puts its version and date on that hea
 [docs/developer/web-release.md](../docs/developer/web-release.md)). Changes that only touch tests,
 CI or docs are not listed.
 
-## Unreleased (Web 1.1.0)
+## Unreleased
 
-- Opening a network with continuous nodes no longer raises an alert that tells you to go to the desktop's Global Options. The editor cannot compute beliefs for such a network, so it shows a note saying they need the desktop app; the network and its continuous nodes still show read-only (#2423).
-- `GET /api/info` reports `networkCount` (networks stored, deleted ones awaiting the purge included) and `networkLimit`, so a test run can see whether it left networks behind. The "server is full" answer says deleting is off, instead of "Delete some networks.", when it is (#2154).
-- A first start from the Docker image or `compose.yaml` no longer logs a "no sign-in" warning that you cannot act on: both set `UNBBAYES_WEB_EXPOSURE_ACK=container`, which turns the warning into an info line. Without that setting the warning stays (#2181).
-- Going Back from the editor to the start page no longer leaves it on "Working…" with every button disabled in browsers that keep pages for their Back button. A page restored that way is ready to use again (#2162).
-- The container image runs natively on Apple-silicon Macs and Arm servers: it is published for linux/amd64 and linux/arm64 (#2180). The `platform: linux/amd64` workaround of 1.0.0 is not needed.
-- Starting the jar on its own no longer logs warnings you did not cause: a missing plug-in folder is an information line for the web server, and the API documentation settings are explicit (#2103).
-- The server offers the learning actions (`load_data`, `learn_network`, `fit_cpts`) only when the hosting sets `UNBBAYES_WEB_LEARNING=on`; off by default, so a build that bundles the Learning plug-in does not expose them by accident (#2188).
-- The public copy's start page says what it counts and stores, with a link to the new Privacy section of the user guide (EN and PT); copies you run yourself show no such line (#2137).
-- `docs/privacy-inventory-web.yaml` lists every cookie, browser-storage key, file and outside host of the web editor (#2141); the org's docs-versus-live privacy check reads it. No change for users.
+- Saved networks (#1338): the op log and snapshots on PostgreSQL already shipped in 1.0; this adds seeded property tests for replay (a restart from a snapshot equals a full replay, for 25 random histories and four snapshot intervals) and documents the storage format (`docs/developer/web-storage.md`).
+- Operators: the server now has Spring Security and a sign-in switch, `unbbayes.web.auth.mode`, `off` by default, which behaves exactly as before (no cookie, no CSRF check, no new headers). `on` keeps sessions in the database tables of Flyway migration V3 and protects cookie-authenticated state changes with a CSRF token (`__Host-XSRF-TOKEN` cookie, `X-XSRF-TOKEN` header, sent by the editor); it refuses to start without a sign-in provider, the postgres profile or `allowed-origins` (#1351).
+- Operators: with `unbbayes.web.auth.mode=on` the server signs people in with Google, GitHub or any OpenID Connect provider set in its configuration. It keeps an account id, a display name and the provider's id for the person: no password, no e-mail address and no provider token (Flyway migration V4). `on` now also needs `unbbayes.web.auth.base-url` and each provider's `client-secret`. The editor's sign-in screens and the rules for who may open which network come next, so leave it `off` on a public server (#1347).
+- A WebSocket client may no longer pick the author names the server uses itself (`admin`, `rest`, `user:...`, `guest:...`, `link:...`): the connection is closed with 4400 (#1351).
 
-## Unreleased (Web 1.0)
+## 1.1.0 (2026-12-23)
 
-- A new, empty network no longer opens with the alert "Beliefs could not be computed: the network has no nodes". A network with no nodes has no beliefs yet, which is how every network starts, so the editor says nothing until the first node exists (#1881).
-- The start page's list is named for what it holds: on a public server, where the list is only the networks this browser opened, it reads "Your recent networks (this browser)", with a note and an empty state that say another browser or device will not show them; a server that lists its networks keeps "Networks on this server". The Delete message for an unedited example copy no longer says other people may be using it (#1918).
-- Every visitor now gets a private copy of a start-page example. Before, opening Chest clinic (or another example) gave everyone the same network until someone edited it, so strangers saw each other's evidence and edits live. The service no longer reuses a copy across visitors (`POST /api/networks/import` with `example` always answers `201`, never `200`); this browser reopens its own unedited copy of an example. Storage is bounded by the creation limit (`create-per-minute`, 10 per client per minute) and the network cap (#1879).
-- The start page no longer lists other visitors' networks: `UNBBAYES_WEB_LIST_NETWORKS=gallery` listed every visitor's unedited example copy, so anyone could open and edit a stranger's network from the list. `gallery` now lists curated gallery models, and there are none yet; your own networks still show from your browser (#1882).
-- The editor opens networks again on the hosted copy: behind a proxy that ends TLS (Cloud Run) the live channel was refused (403) and the page stayed on "Connecting…". The hosted copy now lists its own origin in `unbbayes.web.allowed-origins` (`UNBBAYES_WEB_ALLOWED_ORIGINS`); another site's page is still refused. The release smoke test now opens the live channel too (#1866).
-- Undo of deleting an arc, setting a table, changing states or deleting a node now uses the exact inverse the server returns, so the network comes back as it was (#1395).
+Web 1.1.0 adds the public REST API v1 (`/api/v1`), the contract the Python client builds on, and
+quiets and hardens the server. Built on released core 4.50.0 and MCP module 1.2.2, pinned to their release
+commits (`web/pins.env`). Operators: the hosted copy keeps v1 off until sign-in exists (ADR #1315, #1468);
+a server you run yourself has it on.
 
-## 1.0.0-rc2 (unreleased until it is published)
+**REST API v1 (#1315, #1463 to #1467).** The same calls as before under `/api/v1/networks`, plus
+`POST /api/v1/networks/{id}/actions/{action}` for every action of the action layer and `GET /api/v1/actions`
+for the list. The checked-in document `web/server/api/openapi-v1.json` is the contract; CI fails on a breaking
+change. Errors carry `code`, `message`, `hint` and, in v1, `action` and `details`. Reads send `ETag` and answer
+`304`; edits accept `If-Match` and `Idempotency-Key`. `unbbayes.web.api.v1.enabled=false` turns v1 off.
+
+### Features
+
+| Issue | Summary |
+|---|---|
+| 1315, 1463, 1464, 1465, 1466, 1467 | The versioned REST API v1 described above, with its error model, ETags and conditional requests, and a parity corpus that runs the ALARM and Cardio cases through it. |
+| 1206, 1207, 1208 | Networks with continuous nodes open read-only: the editor draws them and shows their distribution, and edits or evidence on them are refused with a clear message. |
+| 1209, 1210, 1395 | Undo uses the exact inverse the server returns, for a whole batch too, so undoing deleting an arc, setting a table, changing states or deleting a node brings the network back as it was. |
+| 1225 | A snapshot remembers which tables are defaults, so restoring it does not turn them into entered tables. |
+| 1296 | `create_network` and `new_network` take the same names as `rename_network`. |
+| 1392 | `GET /api/info` shows the commit the server was built from; the dashboard no longer shows "unknown". |
+| 2180 | The container image runs natively on Apple-silicon Macs and Arm servers (`linux/amd64` and `linux/arm64`). The `platform: linux/amd64` workaround of 1.0.0 is not needed. |
+| 2137 | The public copy's start page says what it counts and stores, with a link to the Privacy section of the user guide (EN and PT); copies you run yourself show no such line. |
+
+### Bugs
+
+| Issue | Summary |
+|---|---|
+| 2423 | Opening a network with continuous nodes no longer raises an alert that sends you to the desktop's Global Options; the editor shows a note that its beliefs need the desktop app, and the network still shows read-only. |
+| 2162 | Going Back from the editor to the start page no longer leaves it on "Working..." with every button disabled. |
+| 1343 | The gallery list reads each network's log once, not on every request. |
+| 2103, 2181 | Starting the jar or the container logs no warnings you did not cause: a missing plug-in folder is an information line, the API documentation settings are explicit, and the container's "no sign-in" warning is an information line (`UNBBAYES_WEB_EXPOSURE_ACK=container`, set by the image and `compose.yaml`). |
+| 2188 | The server offers the learning actions (`load_data`, `learn_network`, `fit_cpts`) only when `UNBBAYES_WEB_LEARNING=on`; off by default. |
+| 2154 | `GET /api/info` reports `networkCount` and `networkLimit`, and the "server is full" answer says when deleting is off. |
+
+Other changes in this release do not change what you see: the privacy inventory (`docs/privacy-inventory-web.yaml`, #2141), the
+first-five-minutes check that records browser storage (#2142), and CI and test fixes.
+
+## 1.0.0 (2026-12-16)
+
+1.0.0 is 1.0.0-rc7 with no code change: the same server and editor, with the version number without "-rc7". Core 4.48.85 and MCP module 1.0.0, as in rc7.
+
+### Features
+
+| Issue | Summary |
+|---|---|
+| 967 | Soft evidence by Jeffrey's rule: give each state the probability it should end up with, instead of a weight. (This replaces the earlier row for this issue, "Inference options", which did not say what the feature is.) |
+
+## 1.0.0-rc7 (unreleased until it is published)
+
+rc6 plus one fix. Core 4.48.85 and MCP module 1.0.0, as in rc6.
+
+### Bugs
+
+| Issue | Summary |
+|---|---|
+| 1881 | A new, empty network no longer opens with the alert "Beliefs could not be computed: the network has no nodes". A network with no nodes has no beliefs yet, which is how every network starts, so the editor says nothing until the first node exists. |
+
+## 1.0.0-rc6 (unreleased until it is published)
+
+rc5 plus two fixes about who sees whose work on the hosted copy. Core 4.48.85 and MCP module 1.0.0, as in rc5. The server no longer shares an example's copy between visitors (#1879); the start page's list says what it holds (#1918).
+
+### Bugs
+
+| Issue | Summary |
+|---|---|
+| 1879 | Every visitor gets a private copy of a start-page example. Before, opening Chest clinic (or another example) gave everyone the same network until someone edited it, so strangers saw each other's evidence and edits live. `POST /api/networks/import` with `example` now always makes a new network and answers `201`, never `200`; this browser reopens its own unedited copy. Storage is bounded by the creation limit (`create-per-minute`, 10 per client per minute) and the network cap. |
+| 1918 | The start page's list is named for what it holds: on a public server, where the list is only the networks this browser opened, it reads "Your recent networks (this browser)", with a note and an empty state that say another browser or device will not show them; a server that lists its networks keeps "Networks on this server". The Delete message for an unedited example copy no longer says other people may be using it. |
+
+## 1.0.0-rc5 (unreleased until it is published)
+
+rc4 plus the fix below. The hosted copy of rc3 and rc4 listed every visitor's unedited example copy on the start page; operators who set `UNBBAYES_WEB_LIST_NETWORKS=gallery` should upgrade. Core 4.48.85 and MCP module 1.0.0 are unchanged.
+
+### Bugs
+
+| Issue | Summary |
+|---|---|
+| 1882 | The start page no longer lists other visitors' networks: `UNBBAYES_WEB_LIST_NETWORKS=gallery` listed every visitor's unedited example copy, so anyone could open and edit a stranger's network from the list. `gallery` now lists curated gallery models, and there are none yet; your own networks still show from your browser |
+
+## 1.0.0-rc4 (2026-12-14)
+
+Fixes the hosted copy of rc3, where the editor could not open any network. Nothing else changes: rc4's
+code is rc3's, with the same core 4.48.85 and MCP module 1.0.0.
+
+### Bugs
+
+| Issue | Summary |
+|---|---|
+| 1866 | The editor opens networks again on the hosted copy: behind a proxy that ends TLS (Cloud Run) the live channel was refused (403) and the page stayed on "Connecting…". The hosted copy now lists its own origin in `unbbayes.web.allowed-origins` (`UNBBAYES_WEB_ALLOWED_ORIGINS`); another site's page is still refused. The release smoke test now opens the live channel too. |
+
+## 1.0.0-rc3 (2026-12-14)
+
+Same code as the rc2 that was tagged but never built (its release build stopped at a tag guard that only
+accepted commits of main, #1389), so the tag `web-v1.0.0-rc2` has no release; rc3 is the first published
+candidate. The release workflow now also accepts commits of a `release/web-*` branch.
 
 A security release candidate. The public server listed every network (#1332); a server now lists only
 its gallery on request. Operators of public servers: read the
 [security note](https://unbbayes.org/unbbayes/project/security-web-network-list/).
 
-**Core.** The jar and the image build the UnBBayes core from this repository's `main` at the tagged
-commit, not from a released core. `GET /api/info` shows it as `coreVersion` (a `-SNAPSHOT` number). Web 1.0.0
-final decides whether to pin a released core and a released MCP module (#1452).
-The MCP module is a `0.2.0-SNAPSHOT` build from the same tree.
+**Released core and MCP module.** This release is built on released versions only: core **4.48.85** and the MCP module **1.0.0**, each built from its release tag (pinned to its commit in `web/pins.env`), not from this repository's `main`. `GET /api/info` shows `coreVersion` 4.48.85. One swap: core 4.48.85's pom names a JPF snapshot (`net.sf.jpf:jpf:1.5-SNAPSHOT`), so this branch excludes it and uses the identical released copy (`org.unbbayes.thirdparty:jpf:1.5.0-unbbayes.1`, the same file, see #1485). The build fails on any SNAPSHOT (versioning.md section 8).
 
-**Visit counting.** The hosted copy, web.unbbayes.org, counts page loads with GoatCounter, which uses no cookies of its own: only a
+**Visit counting.** The hosted copy, web.unbbayes.org, counts page loads with GoatCounter: no cookies, only a
 fixed page name, never a network's id, name or content. It is off unless a server sets
-`unbbayes.web.analytics.goatcounter`; your own computer sends nothing. The hosting itself sets one technical cookie, `GAESA` (Cloud Run session affinity), for 30 days, and the editor keeps recent networks and ownership in the browser's local storage. To turn counting off on a deployment, clear
+`unbbayes.web.analytics.goatcounter`; your own computer sends nothing. To turn it off on a deployment, clear
 the variable (`UNBBAYES_WEB_ANALYTICS_GOATCOUNTER`) and redeploy (#1398).
 
 ### Features
@@ -48,7 +127,7 @@ the variable (`UNBBAYES_WEB_ANALYTICS_GOATCOUNTER`) and redeploy (#1398).
 | Issue | Summary |
 |---|---|
 | 851 | AI assistants (ChatGPT, Claude) can use a server over MCP at `/mcp`, with a bearer token; the server limits how fast they create networks. |
-| 1398 | The hosted public copy counts visits with GoatCounter (no cookies of its own, aggregate): one count per page load, with a fixed path, and never a network's id, name or content. Off everywhere else unless a server sets `unbbayes.web.analytics.goatcounter`. |
+| 1398 | The hosted public copy counts visits with GoatCounter (cookie-free, aggregate): one count per page load, with a fixed path, and never a network's id, name or content. Off everywhere else unless a server sets `unbbayes.web.analytics.goatcounter`. |
 
 ### Bugs
 
@@ -85,7 +164,7 @@ the variable (`UNBBAYES_WEB_ANALYTICS_GOATCOUNTER`) and redeploy (#1398).
 | 964 | Align and distribute selected nodes, give nodes colours, and set node width. |
 | 965 | The compilation log and the junction tree view. |
 | 966 | Conditional likelihood evidence (a finding that depends on another node's state). |
-| 967 | Soft evidence by Jeffrey's rule: give each state the probability it should end up with, instead of a weight. |
+| 967 | Inference options. |
 | 968 | Evaluation of a network against data: PCC, mutual information and cost. |
 | 969 | Node folders (the desktop's hierarchy) to group nodes. |
 | 970 | Explanation nodes and explanation phrases. |

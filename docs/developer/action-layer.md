@@ -145,6 +145,7 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `query` | `targets`, `evidence` | Posteriors of chance nodes and the probability of the evidence (for an influence diagram, decisions with a finding are fixed and the others weighted uniformly, as in the marginals; #936); `evidence` here is a what-if for this query only. | read-only |
 | `evidence_impact` | `target`, `state`, `evidence` | Why a probability changed (#722): for each finding, the target's probability with all the evidence, without that finding and the difference, biggest first, and the active paths from the finding to the target given the other findings. | read-only |
 | `query_scenarios` | `scenarios`, `targets` | One query per scenario (#962), each with only its own findings, like the desktop's CSV evidence scenarios (`CSVMultiEvidenceIO`): posteriors and P(evidence) per scenario, or an `error` for a scenario whose evidence is impossible. In an influence diagram with an undecided decision, `set_evidence`, `query` and `query_scenarios` add a note (in `notes` and the summary) that P(evidence) assumes those decisions are chosen uniformly at random; none when every decision has a finding (#936). The session's evidence is left out and not changed. At most 1000 scenarios. | read-only |
+| `bounds` | `node` | The lower and upper probability of each state of a chance node (#2589, design [interval-answers.md](../design/interval-answers.md)), given the session's hard findings, over every choice of the rows inside the ranges of their provenance (`set_cpt`'s `range`). `method` is `exact` (every corner tried; at most 4096) or `outer` (a sound interval that may be wider), with `vertexCombinations`, `rowsDropped` and which tables were used, not needed or read as points. Refuses soft, likelihood and stale findings (`bounds_finding_not_hard`, `bounds_finding_stale`) and evidence that may have probability 0 (`bounds_refused`). | read-only |
 | `d_separated` | `x`, `y`, `z` | Whether `x` and `y` are d-separated given `z`, from the graph alone, and every node d-separated from `x`. | read-only |
 | `expected_utilities` | `evidence` | For an influence diagram: the expected utility of each option of each decision, and the best one. | read-only |
 | `evaluate` | `target`, `evidence`, `method`, `sampleSize`, `seed`, `conditions`, `costs` | The desktop's network evaluation (#968): confusion matrix, PCC, and each evidence node's individual and marginal PCC, marginal improvement and cost rate, best first. Approximate (likelihood weighting; same numbers as the desktop for a seed) or exact (no `conditions`, at most 10,000 configurations). Conditions with probability 0 are refused (`impossible_evidence`). Runs on a copy; stopped after 60 s. | read-only |
@@ -230,7 +231,8 @@ node's parents); weights above 1 are divided by their sum.
 `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`,
 `unsupported_node`, `invalid_table`, `invalid_evidence`, `impossible_evidence`,
 `compile_failed`, `too_large`, `io_error`, `unsupported_format`, `path_not_allowed`,
-`nothing_to_undo`, `timeout`, `busy`, `unknown_data`, `internal`. Clients branch on the code,
+`nothing_to_undo`, `timeout`, `busy`, `unknown_data`, `internal`, and the `bounds` refusals
+`bounds_refused`, `bounds_finding_not_hard`, `bounds_finding_stale` (#2589). Clients branch on the code,
 never on the message.
 
 ## Learning from data
@@ -245,7 +247,7 @@ path, so without the Learning jar they are simply absent. A program with its own
 | Action | Arguments | Does | Undo |
 |---|---|---|---|
 | `load_data` | `columns` and `rows`, or `path`; `missing`, `name` | Keeps a data set in the session: column names and one row of values per case (text; numbers are read as text), inline or from a file in the allowed folders (#1089): a `.csv` file with a header row, or the learning text format (a line of names, then one case per line, separated by tabs or spaces, `%` starts a comment). `null`, `""`, `"?"` and every value in `missing` are missing values. Returns each column's states and missing count. A data set of the same name is replaced; the network is not touched. | read-only |
-| `learn_network` | `data`, `algorithm`, `required_arcs`, `forbidden_arcs`, `order`, `name` | Learns a structure and every table from a data set and opens it in place of the network, as `open_network` does. `required_arcs` and `forbidden_arcs` are `[from, to]` pairs; `order` lists variables causes first. Tables are recorded as `source: data`. | — |
+| `learn_network` | `data`, `algorithm`, `required_arcs`, `forbidden_arcs`, `order`, `name`, `time_limit_seconds` | Learns a structure and every table from a data set and opens it in place of the network, as `open_network` does. `required_arcs` and `forbidden_arcs` are `[from, to]` pairs; `order` lists variables causes first. Tables are recorded as `source: data`. | — |
 | `fit_cpts` | `data`, `prior_weight`, `pseudocount`, `reference` | Learns the tables of the network open now, keeping its structure: every chance node with a column of its name, with EM for missing values. `prior_weight` keeps the current tables as a prior worth that many cases per row. With no prior, `pseudocount` is the cases added to every cell (1, add-one smoothing, by default; a tiny value such as `1e-6` is near maximum likelihood; #2451), and the result names it. Records `source: data`. | one step |
 
 `data` names a data set; without it the last one loaded is used (`unknown_data` when there is
@@ -262,6 +264,12 @@ learner is asked to stop (a flag and an interrupt), and the session is as it was
 Until the stopped learner has ended, the next learning call fails with `busy`; every other action
 keeps working. The learner works on a copy of the network, so an abandoned one never changes the
 session.
+`learn_network` takes its own `time_limit_seconds` (#1090), at most the session's limit and that limit
+by default; past it the call fails with `timeout`. It gives the search a deadline at 80% of it. A learner that supports it (the Learning plug-in's
+does) stops there and keeps the best structure it has, so the call still returns a network, and
+its result says `stopped_early`. `DataLearner.Request.getSearchSeconds()` carries the deadline; it is
+new in core 4.51.0, and Learning 1.17.0 on an older core catches the `NoSuchMethodError` and searches with
+no deadline.
 
 With the Learning plug-in, the searches are GES (the default, run as GES_DAG so every edge is
 oriented), `HillClimbing`, `Tabu`, `MMHC` and `K2`, all scored with BIC on the rows without

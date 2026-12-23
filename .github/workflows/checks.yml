@@ -28,6 +28,9 @@ on:
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
   push:
     branches: [main]
+  # The merge queue (#1508): GitHub builds main + the queued pull requests and runs the required checks on that
+  # tree before it merges. A required workflow must start on this event, or its check never reports in the queue.
+  merge_group:
   workflow_dispatch:
 
 # Read-only token: this workflow never writes to the repository.
@@ -40,6 +43,10 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
+  # The uv release python.yml uses, for the python-lint step; bump them together (tools/ci/test_checks_workflow.py compares).
+  UV_VERSION: '0.13.12'
+  # Fail instead of silently re-resolving when pyproject.toml and uv.lock disagree (as in python.yml).
+  UV_LOCKED: '1'
   # --base HEAD^1 on a pull request, --all otherwise.
   CHECK_MODE: ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '--all' }}
 
@@ -111,13 +118,14 @@ jobs:
 
       # versions.txt against the last releases (#2073): each next version is the released one or one versioning.md
       # §4 step from it, where "released" is versions.txt at the last core tag v<x.y.z> and any final pom version at
-      # a final tag since (Learning released on its own, the plug-ins team's tags). The tags come at depth 1: the
-      # check reads their files and dates, never their history.
+      # a final tag since (Learning released on its own, the plug-ins team's tags) or on a cut release/* branch, tagged
+      # or not (#2849). Tags and branches come at depth 1: the check reads their files and dates, never their history.
       - name: version-steps
         id: version-steps
         if: ${{ !cancelled() }}
         run: |
-          git fetch --quiet --no-tags --depth=1 origin '+refs/tags/*:refs/tags/*'
+          git fetch --quiet --no-tags --depth=1 origin '+refs/tags/*:refs/tags/*' \
+            '+refs/heads/release/*:refs/remotes/origin/release/*'
           python3 tools/release/check_version_steps.py
           # every workflow publish says --latest=false, so only a desktop release can be GitHub's latest (#2439)
           python3 tools/release/check_latest.py --flags
@@ -138,6 +146,26 @@ jobs:
           python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen-pr --base HEAD^1 \
             --target "$TARGET" --repo "$GITHUB_REPOSITORY"
 
+      # The Python package's lint, inside this required check (#2839). python.yml does not start in the merge queue and
+      # none of its jobs is required, so a pull request with a failed `lint` merged (#2821) and main's Python run was
+      # red. Same two commands as python.yml's `lint` job. It runs on a pull request and in the merge queue, and only
+      # when the change touches python/ (HEAD^1 is the base in both; if the diff cannot be read, it lints). A push to
+      # main is left to python.yml, which runs there.
+      - name: python-lint
+        id: python-lint
+        if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch') }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && git diff --quiet HEAD^1 HEAD -- python/; then
+            echo "python/ is not touched: nothing to lint"
+            exit 0
+          fi
+          python3 -m pip install --quiet "uv==$UV_VERSION"
+          cd python
+          status=0
+          uv run ruff check --output-format=github . || status=1
+          uv run ruff format --check . || status=1
+          exit "$status"
+
       # The three results in one table on the run's page (a skipped mkdocs step is "skipped": nothing to build).
       - name: Summary of the three checks
         if: ${{ !cancelled() }}
@@ -147,6 +175,7 @@ jobs:
           MKDOCS: ${{ steps.mkdocs.outcome }}
           RELEASE_KIT: ${{ steps.release-kit.outcome }}
           VERSION_STEPS: ${{ steps.version-steps.outcome }}
+          PYTHON_LINT: ${{ steps.python-lint.outcome }}
         run: |
           {
             echo '### Checks'
@@ -156,4 +185,5 @@ jobs:
             echo "| doc-links | $DOC_LINKS (docs site build: $MKDOCS) |"
             echo "| release-kit | $RELEASE_KIT |"
             echo "| version-steps | $VERSION_STEPS |"
+            echo "| python-lint | $PYTHON_LINT |"
           } >> "$GITHUB_STEP_SUMMARY"

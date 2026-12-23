@@ -18,6 +18,7 @@ exclude_docs: |
   requirements.txt
 # One page per SourceForge ticket (issue #188): reached from the tracker tables, not the nav.
 not_in_nav: |
+  /research/evaluation/bounded-discretization/tables.md
   /project/sourceforge/bugs/[0-9]*.md
   /project/sourceforge/feature-requests/[0-9]*.md
   /project/sourceforge/support-requests/[0-9]*.md
@@ -140,31 +141,51 @@ nav:
           - Sua primeira rede bayesiana: pt/primeira-rede.md
           - Início rápido do MEBN: pt/mebn-inicio-rapido.md
           - Abrir e salvar outros formatos: pt/formatos-de-arquivo.md
+          - Abrir e salvar outros formatos com a API: pt/formatos-de-arquivo-api.md
           - Tomar uma decisão com um diagrama de influência: pt/diagramas-de-influencia.md
+          - Tomar uma decisão com um diagrama de influência com a API: pt/diagramas-de-influencia-api.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
+          - Aprender uma rede a partir de dados com a API: pt/aprendizagem-api.md
           - Atualizar uma rede com dados novos: pt/aprendizagem-incremental.md
+          - Atualizar uma rede com dados novos com a API: pt/aprendizagem-incremental-api.md
           - Inferência aproximada: pt/inferencia-aproximada.md
+          - Inferência aproximada com a API: pt/inferencia-aproximada-api.md
           - Redes orientadas a objetos: pt/redes-orientadas-a-objetos.md
+          - Redes orientadas a objetos com a API: pt/redes-orientadas-a-objetos-api.md
           - Redes multisseccionadas: pt/redes-multisseccionadas.md
+          - Redes multisseccionadas com a API: pt/redes-multisseccionadas-api.md
           - Encontrar a explicação mais provável: pt/explicacao-mais-provavel.md
+          - Encontrar a explicação mais provável com a API: pt/explicacao-mais-provavel-api.md
           - Preencher uma tabela com Noisy-MAX: pt/tabela-noisy-max.md
+          - Preencher uma tabela com Noisy-MAX com a API: pt/tabela-noisy-max-api.md
           - Escolher a árvore de junção incremental: pt/arvore-de-juncao-incremental.md
+          - Escolher a árvore de junção incremental com a API: pt/arvore-de-juncao-incremental-api.md
           - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
+          - Um primeiro modelo MEBN e uma consulta com a API: pt/mebn-api.md
           - Uma ontologia PR-OWL 2 no editor MEBN: pt/prowl2.md
+          - Uma ontologia PR-OWL 2 com a API: pt/prowl2-api.md
           - Construir e aprender com o assistente: pt/tutorial-assistente.md
           - Sua primeira rede no navegador: pt/tutorial-web.md
           - Pergunte mais à sua rede no navegador: pt/tutorial-web-evidencias.md
           - Monte, organize e compartilhe no navegador: pt/tutorial-web-construir.md
+          - Automatize sua rede com a API REST: pt/tutorial-web-api-rest.md
           - Peça ao Claude probabilidades exatas com o UnBBayes: pt/tutorial-mcp.md
           - Faça uma pergunta a uma rede da galeria pelo Claude: pt/tutorial-mcp-galeria.md
           - Use o UnBBayes a partir do Python: pt/tutorial-python.md
           - Experimentar os modelos relacionais probabilísticos: pt/prm.md
+          - Experimentar os modelos relacionais probabilísticos com a API: pt/prm-api.md
           - Experimentar redes lógicas de Markov: pt/mln.md
+          - Ler uma rede lógica de Markov com a API: pt/mln-api.md
           - Experimentar as redes bayesianas subjetivas: pt/sbn.md
+          - Experimentar as redes bayesianas subjetivas com a API: pt/sbn-api.md
           - Experimentar os plug-ins de metáfora: pt/metafora.md
+          - Os plug-ins de metáfora com a API: pt/metafora-api.md
           - Escrever os requisitos de um modelo com o UMP-ST: pt/umpst.md
+          - Escrever os requisitos de um modelo com a API: pt/umpst-api.md
           - Aprender uma árvore de decisão com o UnBMiner: pt/mineracao-de-dados.md
+          - Aprender uma árvore de decisão com a API: pt/mineracao-de-dados-api.md
           - Experimentar os grafos de decisão multi-entidade: pt/medg.md
+          - Experimentar os grafos de decisão multi-entidade com a API: pt/medg-api.md
           - O editor web: pt/editor-web.md
           - Hospedar a versão web: pt/web-hosting.md
           - O Assistente UnBBayes: pt/assistente.md
@@ -181,6 +202,7 @@ nav:
           - História: pt/historia.md
           - Novidades:
               - pt/novidades/index.md
+              - pt/novidades/4.50.0.md
               - pt/novidades/4.48.85.md
               - pt/novidades/4.38.64.md
           - Aviso de segurança: pt/seguranca-xmlbif.md
@@ -219,6 +241,7 @@ nav:
       - Your first network in the browser: tutorials/web.md
       - Ask more of your network in the browser: tutorials/web-evidence.md
       - Build, organise and share in the browser: tutorials/web-build.md
+      - Script your network with the REST API: tutorials/web-rest.md
       - Ask Claude for exact probabilities with UnBBayes: tutorials/mcp.md
       - Ask a gallery network a question through Claude: tutorials/mcp-gallery.md
       - Use UnBBayes from Python: tutorials/python.md
@@ -268,6 +291,7 @@ nav:
       - When the docs go live: developer/docs-on-release.md
       - Releasing the web editor: developer/web-release.md
       - Safety limits of the web server: developer/web-limits.md
+      - How the web server stores networks (op log and snapshots): developer/web-storage.md
       - Hosting the public web copy (Cloud Run + Neon): developer/web-hosting.md
       - Assistant evaluation: developer/assistant-evaluation.md
       - Assistant lessons: developer/assistant-lessons.md
@@ -301,11 +325,14 @@ nav:
       - Maven Central: design/maven-central.md
       - REST API v1: design/rest-v1.md
       - Web login: design/web-login.md
+      - Web sign-in screens: design/web-sign-in-ux.md
       - Web editor look and gaps: design/web-editor-ux.md
       - Learning dialog flow: design/learning-dialog.md
       - Influence-diagram nodes: design/influence-diagram-nodes.md
       - MEBN editor 2.0: design/mebn-editor-2.md
       - MEBN on Java 21 and 25: design/mebn-java-21-25.md
+      - Interval answers: design/interval-answers.md
+      - LPD 2 and numeric nodes: design/lpd2.md
   - Research Corner:
       - research/index.md
       - Design deep dives:
@@ -314,11 +341,13 @@ nav:
       - "Template: algorithm note": research/template-algorithm.md
       - Algorithm notes:
           - "The junction tree, from theory to code": research/algorithms/junction-tree.md
+          - "Building the situation-specific Bayesian network (SSBN)": research/algorithms/ssbn-construction.md
           - "Dynamic Bayesian networks": research/algorithms/dynamic-bayesian-networks.md
       - Performance studies:
           - "Where inference spends its time": research/performance/inference-performance.md
       - Evaluation notes:
           - "Language models recall Asia": research/evaluation/llm-memorization.md
+          - "Bounded discretization": research/evaluation/bounded-discretization.md
       - Strategy notes:
           - "What would make MEBN and PR-OWL 2 widely used": research/strategy/mebn-adoption.md
           - "MEBN structure learning: a go or no-go for 2027": research/strategy/mebn-structure-learning.md
@@ -329,6 +358,7 @@ nav:
       - History: project/history.md
       - What's new:
           - project/whats-new/index.md
+          - project/whats-new/4.50.0.md
           - project/whats-new/4.48.85.md
           - project/whats-new/4.38.64.md
       - "Why your numbers changed": project/why-your-numbers-changed.md

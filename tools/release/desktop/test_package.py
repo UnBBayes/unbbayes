@@ -9,6 +9,7 @@ import os
 import platform
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -22,6 +23,89 @@ def run(*args, env=None):
     e = dict(os.environ)
     e.update(env or {})
     return subprocess.run(["sh", SCRIPT, *args], capture_output=True, text=True, env=e)
+
+
+class CheckJdkTest(unittest.TestCase):
+    """package.sh check-jdk reads Java's version, not the notices Java prints first when JAVA_TOOL_OPTIONS or JDK_JAVA_OPTIONS is set."""
+
+    def check(self, version, **options):
+        with tempfile.TemporaryDirectory() as jdk:
+            os.makedirs(os.path.join(jdk, "bin"))
+            java = '#!/bin/sh\n[ -z "$JDK_JAVA_OPTIONS" ] || echo "NOTE: Picked up JDK_JAVA_OPTIONS: $JDK_JAVA_OPTIONS" >&2\n[ -z "$JAVA_TOOL_OPTIONS" ] || echo "Picked up JAVA_TOOL_OPTIONS: $JAVA_TOOL_OPTIONS" >&2\necho \'openjdk version "%s"\' >&2\n' % version
+            for name, text in (("java", java), ("jlink", "#!/bin/sh\n")):
+                path = os.path.join(jdk, "bin", name)
+                with open(path, "w") as f:
+                    f.write(text)
+                os.chmod(path, 0o755)
+            return run("check-jdk", env={"JAVA_HOME": jdk, **(options or {"JAVA_TOOL_OPTIONS": "-Dapple.awt.UIElement=true"})})
+
+    def test_java_21_passes_with_java_tool_options_set(self):
+        r = self.check("21.0.9")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('openjdk version "21.0.9"', r.stdout)
+
+    def test_java_21_passes_with_jdk_java_options_set(self):
+        """The java launcher words this notice differently: it starts with "NOTE: "."""
+        for options in ({"JDK_JAVA_OPTIONS": "-Dx=1"}, {"JDK_JAVA_OPTIONS": "-Dx=1", "JAVA_TOOL_OPTIONS": "-Dy=1"}):
+            r = self.check("21.0.9", **options)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('openjdk version "21.0.9"', r.stdout)
+
+    def test_another_java_is_refused(self):
+        r = self.check("17.0.1")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Java 21 needed", r.stderr)
+
+
+class ArchiveTest(unittest.TestCase):
+    """package.sh archive: zip where it exists, 7z where it does not, as on the Windows runners (#1783)."""
+
+    def make_folder(self, d):
+        folder = os.path.join(d, "unbbayes-9.9.9-windows-x64")
+        os.makedirs(os.path.join(folder, "UnBBayes"))
+        with open(os.path.join(folder, "UnBBayes", "README.txt"), "w") as f:
+            f.write("hello\n")
+        return folder
+
+    def test_archive_with_zip(self):
+        if not shutil.which("zip"):
+            self.skipTest("no zip on the PATH")
+        with tempfile.TemporaryDirectory() as d:
+            folder = self.make_folder(d)
+            r = run("archive", folder)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with zipfile.ZipFile(folder + ".zip") as z:
+                self.assertIn("unbbayes-9.9.9-windows-x64/UnBBayes/README.txt", z.namelist())
+
+    def test_archive_falls_back_to_7z_without_zip(self):
+        """With no zip on the PATH, package.sh calls 7z a -tzip -bd <name>.zip <name> from the folder's parent."""
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as bin_dir:
+            folder = self.make_folder(d)
+            # a PATH with only what the archive step needs, and a 7z stub that zips with Python
+            for tool in ("dirname", "basename", "rm"):
+                os.symlink(shutil.which(tool), os.path.join(bin_dir, tool))
+            stub = os.path.join(bin_dir, "7z")
+            with open(stub, "w") as f:
+                f.write("#!" + sys.executable + "\n"
+                        "import os, sys, zipfile\n"
+                        "assert sys.argv[1:4] == ['a', '-tzip', '-bd'], sys.argv\n"
+                        "out, top = sys.argv[4], sys.argv[5]\n"
+                        "with zipfile.ZipFile(out, 'w') as z:\n"
+                        "    for root, _, files in os.walk(top):\n"
+                        "        for name in files:\n"
+                        "            z.write(os.path.join(root, name))\n")
+            os.chmod(stub, 0o755)
+            r = subprocess.run([shutil.which("sh"), SCRIPT, "archive", folder], capture_output=True, text=True,
+                               env={"PATH": bin_dir})
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with zipfile.ZipFile(folder + ".zip") as z:
+                self.assertIn("unbbayes-9.9.9-windows-x64/UnBBayes/README.txt", z.namelist())
+
+    def test_archive_needs_a_folder(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = run("archive", os.path.join(d, "none"))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("archive: no folder", r.stderr)
 
 
 class UsageTest(unittest.TestCase):

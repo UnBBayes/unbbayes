@@ -1,7 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
 <!-- This adds support for PR-OWL 2.  -->
-<plugin id="unbbayes.prs.mebn.ontology.prowl2.textmode" version="1.0.4">
+<plugin id="unbbayes.prs.mebn.ontology.prowl2.textmode" version="1.1.1">
     <requires>
         <!-- 4.37.52: the first core with SvgIcons.fromUrl, which Prowl2Icons uses (#1805) -->
         <import plugin-id="unbbayes.util.extension.core" plugin-version="4.37.52" match="greater-or-equal" />
@@ -16,7 +16,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.prs.mebn.ontology.prowl2.textmode" path="unbbayes.prs.mebn.ontology.prowl2.textmode-1.0.4-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.prs.mebn.ontology.prowl2.textmode" path="unbbayes.prs.mebn.ontology.prowl2.textmode-1.1.1-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
         <library id="animal-sniffer-annotations-1.14.jar" path="lib/animal-sniffer-annotations-1.14.jar" type="code">

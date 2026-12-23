@@ -8,7 +8,7 @@ cinco naves, pergunta quanto perigo a nossa nave corre, depois acrescenta uma ev
 Leva uns quinze minutos.
 
 *In English: [A first MEBN model and query](../tutorials/mebn.md).
-Sem o editor, em código Java (em inglês): [A first MEBN query with the API](../tutorials/mebn-api.md).*
+Sem o editor, em código Java: [Um primeiro modelo MEBN e uma consulta com a API](mebn-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md): uma SSBN é uma rede bayesiana comum e se lê do mesmo jeito.
@@ -260,6 +260,16 @@ rápido em SSBNs deste tamanho; a amostragem de Gibbs compensa quando a SSBN é 
 exata. Se o Gibbs avisar (por exemplo, quando chega ao limite de 10 segundos antes de as cadeias concordarem),
 o alerta mostra o maior R-hat e o maior erro padrão, e as probabilidades podem errar por mais de 2 pontos.
 
+**Quando a SSBN é grande demais.** A tabela de um nó tem uma célula para cada combinação dos seus estados e dos
+estados dos seus pais, então ela dobra a cada pai de dois estados: com 30 entidades, `OR__a` leria 30 nós `Parent`
+e precisaria de 2^31 células. Antes de montar qualquer tabela, a consulta compara a tabela de cada nó com um limite
+que acompanha o heap (seu tamanho dividido por 2.048 bytes por célula, e no mínimo 1.048.576 células: 4.194.304 num heap
+de 8 GB), e a árvore de junção estimada com 100.000.000 de células. Acima de um deles, a consulta para
+na hora com um erro que diz o nó (ou o maior clique), o seu tamanho, o limite e o heap, em vez de esgotar a memória minutos
+depois. Consulte com menos entidades, acrescente evidências que reduzam os pais, ou aumente um limite iniciando o
+UnBBayes com `-Dunbbayes.mebn.maxTableCells=<células>` ou `-Dunbbayes.mebn.maxJunctionTreeCells=<células>` (0
+desliga a verificação).
+
 ## Problemas conhecidos
 
 - [#666](https://github.com/UnBBayes/unbbayes/issues/666): Opções para MEBN lista os algoritmos de SSBN numa
@@ -288,6 +298,6 @@ o alerta mostra o maior R-hat e o maior erro padrão, e as probabilidades podem 
 
 ## Próximos passos
 
-- [A first MEBN query with the API](../tutorials/mebn-api.md) (em inglês): a mesma pergunta em código Java.
+- [Um primeiro modelo MEBN e uma consulta com a API](mebn-api.md): a mesma pergunta em código Java.
 - [Installing the MEBN plug-in](../wiki/installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md)
   (em inglês): links para os tutoriais antigos, sobre como construir uma MTheory.

@@ -136,6 +136,22 @@ public class HubCountTest {
 		check(world(2, new int[] { 0, 0, 1, 1 }, new int[] { 0, 0, 1, 1 }, new int[] { 0, 2, 2, 0 }), "none");
 	}
 
+	/**
+	 * The LPD tables of the shared count nodes, their indicators and the families that read them (#2174, #2602), for hubs with 0, 1, 2 and
+	 * 3 children and for two keys that agree for some entities and differ for others.
+	 */
+	@Test
+	public void theCountNodesScriptsCompileToTheStoredTables() throws Exception {
+		LpdTables tables = new LpdTables("hub counts");
+		RoundTrip.networkProbe = tables;
+		try {
+			check(world(4, new int[] { 1, 2, 2, 3, 3, 3 }, new int[] { 1, 2, 2, 3, 3, 0 }, new int[] { 1, 0, 1, 2, 1, 1 }), "tables");
+		} finally {
+			RoundTrip.networkProbe = null;
+		}
+		tables.check(new java.io.File("src/test/resources/golden/hub-count-tables.json"), Boolean.getBoolean("golden.regenerate"));
+	}
+
 	@Test
 	public void theTwoKeysAgreeForSomeEntitiesAndDifferForOthers() throws Exception {
 		// c0: fa = fb = p0 (in its own group by fb); c1: fa = p0, fb = p1 (not in the fb group of p0); c2: fa = p1, fb = p0; c3: fa = fb = p1

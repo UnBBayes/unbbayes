@@ -20,6 +20,28 @@ MAIN_CLASS = "unbbayes.learning.mebn.Main"
 CLASSPATH_ENV = "MEBN_LEARNING_CLASSPATH"
 
 
+def identifier(name: str) -> str:
+    """The name as the exported MTheory writes it (#2700): the rule of the Java side's ``Identifiers.of``.
+
+    UnBBayes' table compiler reads a node name as ASCII letters, digits and underscores, so each dot becomes two underscores
+    (``Object.ObjectType`` -> ``Object__ObjectType``), each other character that is not one of those becomes one underscore, and a name
+    that does not start with a letter gets the prefix ``x``. A valid name is kept, and the rule is idempotent, so a name given either way
+    gives the same identifier. The export report's ``names`` lists the names it changed.
+    """
+    out = []
+    for c in name:
+        if c == ".":
+            out.append("__")
+        elif c.isascii() and (c.isalnum() or c == "_"):
+            out.append(c)
+        else:
+            out.append("_")
+    s = "".join(out)
+    if not s or not (s[0].isascii() and s[0].isalpha()):
+        s = "x" + s
+    return s
+
+
 class JavaSideError(RuntimeError):
     """Java or the class path is missing, or the Java command failed; the message says what to do."""
 

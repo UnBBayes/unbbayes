@@ -1,8 +1,9 @@
 """Tests of tools/release/check_version_steps.py (#2073): versions.txt against the last releases.
 
 The cases the Uber TL asked for: #2064 itself (a wrong base, no "(released)" marker), a correct bump, a skip, and a
-module released on its own after the core tag (Learning 1.15.0 after core 4.49.0). The last two use a throwaway git
-repository with real tags, as CI's depth-1 fetch has them. Only the standard library and git.
+module released on its own after the core tag (Learning 1.15.0 after core 4.49.0), and a cut release branch that has no
+tag yet (#2849). The last ones use a throwaway git repository with real tags and branches, as CI's depth-1 fetch has
+them. Only the standard library and git.
 """
 
 from __future__ import annotations
@@ -147,6 +148,45 @@ class TagsTest(unittest.TestCase):
         self.build_history()
         self.commit({cvs.VERSIONS: "unbbayes 4.50.0\n"}, "v4.50.0-rc1", "2026-12-13T12:00:00Z")
         self.assertEqual(cvs.last_core_tag(), "v4.49.0")
+
+    def cut(self, branch: str, version: str):
+        """A release branch from main whose MEBN pom has ``version``; main is checked out again afterwards."""
+        self.run_git("checkout", "-q", "-b", branch)
+        self.commit({"modules/mebn/pom.xml": _pom("unbbayes.prs.mebn", version), "cut.txt": branch}, None, "2026-12-15T12:00:00Z")
+        self.run_git("checkout", "-q", "main")
+
+    def mebn_steps(self) -> dict[str, bool]:
+        """Next MEBN version on main -> whether the check accepts it."""
+        _, released = cvs.released_versions()
+        return {v: not cvs.wrong_steps({"unbbayes.prs.mebn": v}, released) for v in ("1.23.0", "1.23.1", "1.24.0", "1.25.0")}
+
+    def build_mebn(self):
+        """The #2849 case: the last core tag shipped MEBN 1.22.0."""
+        self.commit({cvs.VERSIONS: "unbbayes 4.50.0\nunbbayes.prs.mebn 1.22.0\n",
+                     "modules/mebn/pom.xml": _pom("unbbayes.prs.mebn", "1.23.0-SNAPSHOT")}, "v4.50.0", "2026-12-14T12:00:00Z")
+
+    def test_a_cut_release_branch_counts_before_its_tag(self):
+        self.build_mebn()
+        self.assertEqual(self.mebn_steps(), {"1.23.0": True, "1.23.1": False, "1.24.0": False, "1.25.0": False})
+        self.cut("release/mebn-1.23.0", "1.23.0")
+        self.assertEqual(self.mebn_steps(), {"1.23.0": True, "1.23.1": True, "1.24.0": True, "1.25.0": False})
+        # an abandoned release: its branch goes, and its number is free again
+        self.run_git("branch", "-D", "release/mebn-1.23.0")
+        self.assertFalse(self.mebn_steps()["1.23.1"])
+
+    def test_a_branch_known_only_from_origin_counts(self):
+        # as in CI, where the branches are fetched to refs/remotes/origin/release/*
+        self.build_mebn()
+        self.cut("release/mebn-1.23.0", "1.23.0")
+        self.run_git("update-ref", "refs/remotes/origin/release/mebn-1.23.0", "release/mebn-1.23.0")
+        self.run_git("branch", "-D", "release/mebn-1.23.0")
+        self.assertTrue(self.mebn_steps()["1.23.1"])
+
+    def test_a_snapshot_or_a_helper_branch_does_not_count(self):
+        self.build_mebn()
+        self.cut("release/mebn-1.23.0", "1.23.0-SNAPSHOT")      # cut, but its release commit isn't there yet
+        self.cut("release/mebn-1.23.0-commit", "1.23.0")        # a PR's branch: its name isn't a release's
+        self.assertFalse(self.mebn_steps()["1.23.1"])
 
     def test_main_runs_on_the_repository(self):
         self.build_history()

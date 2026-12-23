@@ -12,6 +12,7 @@ import java.util.List;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.junit.After;
 import org.junit.Test;
 
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -46,11 +47,35 @@ public class GoldenTheoriesTest {
 		return names;
 	}
 
+	/** Where the MEBN golden tests (#1771) keep their tolerance: test code of another module, so it is read from the source. */
+	static final String MEBN_GOLDEN_SOURCE = "../unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/golden/GoldenCases.java";
+
+	/**
+	 * #1760: the learned models are held to the tolerance of the MEBN golden tests ({@code GoldenCases.TOL}). Both run in the same CI
+	 * run whenever the MEBN plug-in changes (tools/ci/test_select_jobs.py pins that); if the MEBN suite changes its tolerance, this fails
+	 * until {@link #GOLDEN_TOLERANCE} follows.
+	 */
+	@Test
+	public void theToleranceIsTheMebnGoldenTestsOne() throws Exception {
+		File source = new File(MEBN_GOLDEN_SOURCE);
+		org.junit.Assume.assumeTrue("the MEBN module's sources are not beside this one", source.isFile());
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("static final double TOL = ([0-9.eE+-]+);")
+				.matcher(new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8));
+		assertTrue("no TOL in " + source, m.find());
+		assertEquals(Double.parseDouble(m.group(1)), GOLDEN_TOLERANCE, 0.0);
+	}
+
 	@Test
 	public void theTwentyTheoriesAreThere() {
 		assertEquals(20, theories().size());
 	}
 
+	@After
+	public void dropTheProbe() {
+		RoundTrip.networkProbe = null;
+	}
+
+	/** The posteriors, and the LPD tables behind them (#2602): the scripts the exporter writes must keep compiling to the same tables. */
 	@Test
 	public void everyPosteriorOfTheTwentyTheoriesIsTheGoldenOne() throws Exception {
 		boolean regenerate = Boolean.getBoolean("golden.regenerate");
@@ -62,6 +87,8 @@ public class GoldenTheoriesTest {
 			JSONObject fx = read(new File(dir, "findings.json"));
 			File goldenFile = new File(dir, "golden.json");
 			JSONObject golden = regenerate ? new JSONObject() : read(goldenFile);
+			LpdTables tables = new LpdTables(name);
+			RoundTrip.networkProbe = tables;
 			JSONArray order = fx.getJSONObject("states").getJSONArray("order");
 			JSONArray queries = fx.getJSONArray("queries");
 			TheoryExporter probe = new TheoryExporter();
@@ -103,6 +130,7 @@ public class GoldenTheoriesTest {
 			if (regenerate) {
 				Files.write(goldenFile.toPath(), (golden.toString(1) + "\n").getBytes(StandardCharsets.UTF_8));
 			}
+			tables.check(new File(dir, "tables.json"), regenerate);
 		}
 		System.out.println("GOLDEN>> " + compared + " posteriors compared with the golden ones, worst difference " + worst + ", " + skipped
 				+ " beyond the table limit " + (regenerate ? "(REGENERATED)" : "") + " <<GOLDEN");

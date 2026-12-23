@@ -11,7 +11,9 @@ import org.semanticweb.owlapi.model.OWLOntologyIRIMapper;
 
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -47,21 +49,84 @@ public class ProtegeManager {
 	 * IRI mappers added to every editor kit before it loads its ontology (#601). PR-OWL 2 RL registers
 	 * one that maps http://www.pr-owl.org/pr-owl2rl.owl to the copy its plug-in ships: pr-owl.org does
 	 * not serve that file, so without it Protégé asks the user for the missing import.
+	 * <p>
+	 * Keyed by what a mapper resolves (#2236): every file opened makes a new reader with new mapper objects,
+	 * so a list of the objects grew by one or two entries per file, for the whole session. A mapper that
+	 * resolves the same ontology IRIs to the same documents now takes the place of the earlier one, which
+	 * keeps its position (insertion order is the order the editor kits get them in).
 	 */
-	private static final List<OWLOntologyIRIMapper> iriMappersForNewEditorKits = new ArrayList<OWLOntologyIRIMapper>();
+	private static final Map<Object, OWLOntologyIRIMapper> iriMappersForNewEditorKits = new LinkedHashMap<Object, OWLOntologyIRIMapper>();
 
 	/**
 	 * Adds an IRI mapper that {@link #loadAndSetupEditorKitFromURI(EditorKitFactoryPlugin, URI)} gives to
 	 * every editor kit it creates from now on, after the http-to-https mapper so that it is asked first.
-	 * Adding the same mapper twice has no effect.
+	 * Adding the same mapper object twice has no effect. A reader that makes a new mapper for every file
+	 * should use {@link #addIRIMapperForNewEditorKits(OWLOntologyIRIMapper, IRI...)}, which also recognises
+	 * a new object that does the same mapping.
 	 *
 	 * @param mapper the mapper; {@code null} is ignored
 	 */
 	public static void addIRIMapperForNewEditorKits(OWLOntologyIRIMapper mapper) {
-		synchronized (iriMappersForNewEditorKits) {
-			if (mapper != null && !iriMappersForNewEditorKits.contains(mapper)) {
-				iriMappersForNewEditorKits.add(mapper);
+		if (mapper != null) {
+			register(new IdentityKey(mapper), mapper);
+		}
+	}
+
+	/**
+	 * Adds an IRI mapper as {@link #addIRIMapperForNewEditorKits(OWLOntologyIRIMapper)} does, unless one of the
+	 * same class that resolves each of the given ontology IRIs to the same document is there already: that
+	 * one is replaced, so opening many files with the same reader keeps one entry (#2236).
+	 *
+	 * @param mapper the mapper; {@code null} is ignored
+	 * @param ontologyIRIs the ontology IRIs the mapper is registered for (the imports it resolves); with none,
+	 *            this is {@link #addIRIMapperForNewEditorKits(OWLOntologyIRIMapper)}
+	 */
+	public static void addIRIMapperForNewEditorKits(OWLOntologyIRIMapper mapper, IRI... ontologyIRIs) {
+		if (mapper == null) {
+			return;
+		}
+		if (ontologyIRIs == null || ontologyIRIs.length == 0) {
+			addIRIMapperForNewEditorKits(mapper);
+			return;
+		}
+		Map<IRI, IRI> resolves = new LinkedHashMap<IRI, IRI>();
+		for (IRI ontologyIRI : ontologyIRIs) {
+			if (ontologyIRI != null) {
+				resolves.put(ontologyIRI, mapper.getDocumentIRI(ontologyIRI));
 			}
+		}
+		register(Arrays.asList(mapper.getClass().getName(), resolves), mapper);
+	}
+
+	/** @return how many IRI mappers new editor kits get (#2236: one per mapping, not one per file opened) */
+	public static int countIRIMappersForNewEditorKits() {
+		synchronized (iriMappersForNewEditorKits) {
+			return iriMappersForNewEditorKits.size();
+		}
+	}
+
+	private static void register(Object key, OWLOntologyIRIMapper mapper) {
+		synchronized (iriMappersForNewEditorKits) {
+			iriMappersForNewEditorKits.put(key, mapper);
+		}
+	}
+
+	/** The key of a mapper registered without IRIs: the object itself, compared by identity as before #2236. */
+	private static final class IdentityKey {
+		private final OWLOntologyIRIMapper mapper;
+
+		IdentityKey(OWLOntologyIRIMapper mapper) {
+			this.mapper = mapper;
+		}
+
+		@Override
+		public boolean equals(Object o) {
+			return o instanceof IdentityKey && ((IdentityKey) o).mapper == mapper;
+		}
+
+		@Override
+		public int hashCode() {
+			return System.identityHashCode(mapper);
 		}
 	}
 
@@ -232,7 +297,7 @@ public class ProtegeManager {
             // local copies first: the OWL API asks the mapper added last first (#601)
             if (editorKit.getModelManager() instanceof OWLModelManager) {
                 synchronized (iriMappersForNewEditorKits) {
-                    for (OWLOntologyIRIMapper mapper : iriMappersForNewEditorKits) {
+                    for (OWLOntologyIRIMapper mapper : iriMappersForNewEditorKits.values()) {
                         ((OWLModelManager) editorKit.getModelManager()).getOWLOntologyManager().addIRIMapper(mapper);
                     }
                 }

@@ -1027,7 +1027,7 @@ public class UnBBayesFrame extends JFrame {
 	 */
 	protected void showSavedFileName(UnBBayesModule savedWindow, File file) {
 		if (savedWindow instanceof NetworkWindow && file != null) {
-			((NetworkWindow) savedWindow).setFileName(file.getName()); // as on disk (#622)
+			((NetworkWindow) savedWindow).setFile(file); // the name as on disk (#622)
 		}
 	}
 
@@ -1513,7 +1513,11 @@ public class UnBBayesFrame extends JFrame {
 	/**
 	 * This method displays a dialog if a plugin with dependency error is
 	 * detected.
+	 * 
+	 * @deprecated UnBBayes no longer calls it: {@link PluginProblemsNotice} names the same plug-ins, once per
+	 *             session, and says what to install (#2866).
 	 */
+	@Deprecated
 	public void showPluginDependencyError() {
 		try {
 
@@ -1616,8 +1620,15 @@ public class UnBBayesFrame extends JFrame {
 						.getUnbbayesPluginContextHolder().getPluginManager(),
 						point));
 
-		// show dependency error if detected:
-		this.showPluginDependencyError();
+		// start the plug-ins, so that the notice below also names one that is installed but does not start (#2866)
+		try {
+			this.getUnbbayesPluginContextHolder().activateConnectedPlugins();
+		} catch (IOException e) {
+			Debug.println(getClass(), "Could not check the plugins", e);
+		}
+
+		// #2377: plug-ins that cannot be used, in one window, once per session (also after a reload)
+		PluginProblemsNotice.showIfNew(this, this.getUnbbayesPluginContextHolder());
 	}
 
 	/**

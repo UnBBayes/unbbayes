@@ -2,6 +2,7 @@
 
 import io
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -297,6 +298,63 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertEqual([], sv.release_notes_mismatches(root, sv.read_versions(root / "tools/release/versions.txt")))
 
 
+class PomVersionsTest(unittest.TestCase):
+    """``pom_version_mismatches`` and ``--check-poms`` (#2874): a pom's own version is its versions.txt number."""
+
+    ARTIFACT = "unbbayes.gui.mebn.prowl2rl"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+
+    def pom(self, version, artifact=ARTIFACT, folder="modules/rl"):
+        """Write a pom that also has a dependency with another version, which must not be read as its own."""
+        path = self.root / folder / "pom.xml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"<project><artifactId>{artifact}</artifactId><version>{version}</version><dependencies>"
+                        "<dependency><artifactId>junit</artifactId><version>4.13.2</version></dependency>"
+                        "</dependencies></project>\n")
+
+    def test_a_qualifier_is_ignored(self):
+        for version in ("1.0.10", "1.0.10-SNAPSHOT", "1.0.10-rc1"):
+            with self.subTest(version):
+                self.pom(version)
+                self.assertEqual([], sv.pom_version_mismatches(self.root, {self.ARTIFACT: "1.0.10"}))
+
+    def test_the_v4_50_0_case_is_reported(self):
+        self.pom("1.0.9-SNAPSHOT")
+        self.assertEqual([("modules/rl/pom.xml", self.ARTIFACT, "1.0.10", "1.0.9-SNAPSHOT")],
+                         sv.pom_version_mismatches(self.root, {self.ARTIFACT: "1.0.10"}))
+
+    def test_a_longer_number_is_not_the_same_version(self):
+        # 1.0.1 is a prefix of 1.0.10: the whole number counts
+        self.pom("1.0.10-SNAPSHOT")
+        self.assertEqual(1, len(sv.pom_version_mismatches(self.root, {self.ARTIFACT: "1.0.1"})))
+
+    def test_at_core_is_the_cores_version(self):
+        self.pom("4.51.0-SNAPSHOT", "unbbayes.modules", "modules")
+        versions = {"unbbayes": "4.51.0", "unbbayes.modules": "@core"}
+        self.assertEqual([], sv.pom_version_mismatches(self.root, versions))
+        self.pom("4.50.0-SNAPSHOT", "unbbayes.modules", "modules")
+        self.assertEqual(1, len(sv.pom_version_mismatches(self.root, versions)))
+
+    def test_a_pom_without_a_line_is_skipped(self):
+        self.pom("9.9.9", "vendored.jars")
+        self.assertEqual([], sv.pom_version_mismatches(self.root, {self.ARTIFACT: "1.0.10"}))
+
+    def test_main_fails_and_names_both_versions(self):
+        self.pom("1.0.9-SNAPSHOT")
+        file = self.root / "versions.txt"
+        file.write_text(f"{self.ARTIFACT} 1.0.10\n")
+        with unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(1, sv.main([str(file), "--root", str(self.root), "--check-poms"]))
+        self.assertIn("1.0.9-SNAPSHOT", err.getvalue())
+        self.assertIn("names 1.0.10", err.getvalue())
+        self.pom("1.0.10-SNAPSHOT")
+        self.assertEqual(0, sv.main([str(file), "--root", str(self.root), "--check-poms"]))
+
+
 class FrozenNotesTest(unittest.TestCase):
     """``--check-frozen`` (#1556): RELEASE.txt sections a ``v*`` tag released stay as the tag has them."""
 
@@ -470,6 +528,41 @@ class FrozenNotesTest(unittest.TestCase):
             self.assertEqual(1, sv.main(args))
         self.assertIn("--shipped", err.getvalue())
 
+    def test_a_draft_release_counts_as_not_published(self):
+        # web-v1.1.0 was a draft whose tag existed: a pull request's token can't see a draft, gh says "release not
+        # found", and frozen-notes failed on every PR. Not published means nothing is frozen, said in one line.
+        gone = subprocess.CompletedProcess([], 1, stdout="", stderr="release not found\n")
+        with unittest.mock.patch.object(sv.subprocess, "run", return_value=gone), \
+                unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertEqual([], sv.release_assets(self.root, "web-v1.1.0"))
+        self.assertIn("web-v1.1.0", out.getvalue())
+        self.assertIn("not published", out.getvalue())
+        # any other failure still can't be read: the check must not pass because GitHub was out of reach
+        for stderr in ("HTTP 403: API rate limit exceeded", "non-200 OK status code: 401 Unauthorized", ""):
+            failed = subprocess.CompletedProcess([], 1, stdout="", stderr=stderr)
+            with unittest.mock.patch.object(sv.subprocess, "run", return_value=failed):
+                self.assertIsNone(sv.release_assets(self.root, "web-v1.1.0"))
+        listed = subprocess.CompletedProcess([], 0, stdout="a-1.0.0-dist.zip\nSHA256SUMS\n", stderr="")
+        with unittest.mock.patch.object(sv.subprocess, "run", return_value=listed):
+            self.assertEqual(["a-1.0.0-dist.zip", "SHA256SUMS"], sv.release_assets(self.root, "x-v1.0.0"))
+
+    def test_main_passes_at_a_product_tag_whose_release_is_a_draft(self):
+        self.git("tag", "web-v1.1.0")
+        versions = self.root / "versions.txt"
+        versions.write_text("")
+        real = subprocess.run
+
+        def run(cmd, *a, **k):
+            if cmd[:3] == ["gh", "release", "view"]:
+                return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="release not found\n")
+            return real(cmd, *a, **k)
+
+        with unittest.mock.patch.object(sv.subprocess, "run", side_effect=run), \
+                unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(0, sv.main([str(versions), "--root", str(self.root), "--check-frozen", "--tag",
+                                         "web-v1.1.0", "--exceptions", str(self.root / "none.txt")]))
+        self.assertIn("counts as not published", out.getvalue())
+
     def test_a_tag_with_no_module_zips_says_nothing_is_frozen(self):
         # #2356: an mcp-v* or web-v* tag publishes no -dist.zip; the check says so instead of passing silently
         self.git("tag", "mcp-v1.2.1")
@@ -635,6 +728,43 @@ class FrozenPullRequestTest(unittest.TestCase):
         self.assertEqual([], errors)
         return sv.frozen_pr_problems(self.root, self.base, refs)
 
+    def listed(self, *pairs):
+        """An exceptions value as ``read_frozen_exceptions`` returns it: cases found against v4.49.0."""
+        return ("v4.49.0", {(path, version): "relabelled after the tag" for path, version in pairs})
+
+    PATH = "modules/unbbayes.prs.sbn/RELEASE.txt"
+
+    def problems_with(self, notes, exceptions, skipped=None):
+        self.notes.write_text(notes)
+        refs, errors = sv.frozen_refs(self.root, "v4.49.0", assets=lambda root, tag, repo: self.assets.get(tag))
+        self.assertEqual([], errors)
+        return sv.frozen_pr_problems(self.root, self.base, refs, exceptions, skipped)
+
+    def test_a_listed_pair_passes_and_is_reported(self):
+        # #2321: the 0.1.4 section differs from v4.49.0, and exactly that path and version are listed
+        skipped = []
+        edited = self.RELEASED.replace("A fix.", "A fix.\n2\t11\t\tLate.")
+        self.assertEqual([], self.problems_with(edited, self.listed((self.PATH, "0.1.4")), skipped))
+        self.assertEqual(1, len(skipped))
+        self.assertIn("0.1.4 section differs from v4.49.0", skipped[0])
+
+    def test_an_unlisted_version_of_a_listed_file_still_fails(self):
+        edited = self.RELEASED.replace("An older fix.", "An older fix, reworded.")
+        found = self.problems_with(edited, self.listed((self.PATH, "0.1.4")))
+        self.assertEqual(1, len(found))
+        self.assertIn("0.1.3 section, released in v4.49.0", found[0])
+
+    def test_a_listed_path_with_another_version_does_not_cover_this_one(self):
+        edited = self.RELEASED.replace("A fix.", "A fix, reworded.")
+        found = self.problems_with(edited, self.listed((self.PATH, "0.1.2")))
+        self.assertEqual(1, len(found))
+        self.assertIn("0.1.4 section, released in v4.49.0", found[0])
+
+    def test_a_pair_listed_against_another_tag_does_not_cover_this_one(self):
+        edited = self.RELEASED.replace("A fix.", "A fix, reworded.")
+        found = self.problems_with(edited, ("v4.48.85", {(self.PATH, "0.1.4"): "found against another tag"}))
+        self.assertEqual(1, len(found))
+
     def test_editing_a_frozen_section_fails_and_names_the_tag(self):
         found = self.problems(self.RELEASED.replace("A fix.", "A fix.\n2\t11\t\tLate."))
         self.assertEqual(1, len(found))
@@ -713,17 +843,17 @@ if __name__ == "__main__":
 
 
 class SbnLearningPinTest(unittest.TestCase):
-    """SBN 0.2.0 builds on the released Learning 1.15.0 after the release commit too (#2329).
+    """After the release commit SBN builds on a released Learning, the one versions.txt names (#2719).
 
-    The release commit runs set_versions.py with versions.txt, which names the Learning team's next release (1.16.0,
-    for core 4.50.0). A literal ``<version>`` on SBN's Learning dependency would become 1.16.0 there; SBN ships with
-    plugins-p2 on the released core 4.49.0, so it reads the version from ``unbbayes.learning.release`` instead, which
-    set_versions leaves alone.
+    Until #2719 SBN read the version from the property ``unbbayes.learning.release``, pinned to the released 1.15.0
+    so SBN 0.2.0 could ship on core 4.49.0 (#2329); set_versions leaves properties alone. SBN now needs Learning 1.17.0
+    (the EM fix), so its dependency is a literal ``-SNAPSHOT`` on main, and the release commit must make it the
+    released version: a property left at ``-SNAPSHOT`` would ship SBN on a snapshot.
     """
 
     ROOT = Path(__file__).resolve().parents[2]
 
-    def test_release_commit_keeps_sbn_on_learning_1_15_0(self):
+    def test_release_commit_puts_sbn_on_the_released_learning(self):
         pom = (self.ROOT / "modules/unbbayes.prs.sbn/pom.xml").read_text(encoding="utf-8")
         versions = sv.read_versions(self.ROOT / "tools/release/versions.txt")
         released, _ = sv.update_pom(pom, versions)
@@ -735,4 +865,8 @@ class SbnLearningPinTest(unittest.TestCase):
             m = re.search(r"<%s>\s*([^<\s]+)\s*</%s>" % (re.escape(name), re.escape(name)), released)
             self.assertIsNotNone(m, "property %s in SBN's pom" % name)
             version = m.group(1)
-        self.assertEqual("1.15.0", version, "SBN's Learning dependency after set_versions with versions.txt")
+        self.assertEqual(versions["unbbayes.learning"], version,
+                         "SBN's Learning dependency after set_versions with versions.txt")
+        self.assertFalse(version.endswith("-SNAPSHOT"), version)
+        major_minor = tuple(int(x) for x in version.split(".")[:2])
+        self.assertGreaterEqual(major_minor, (1, 17), "SBN needs Learning 1.17.0 or later, with the EM fix (#2719)")

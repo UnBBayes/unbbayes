@@ -1,0 +1,274 @@
+{
+ "cases": [
+  {
+   "id": "parents-equal-any",
+   "pins": "Parent(x,y) = Parent(v,w), any: two inputs of the same resident, compared with each other",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if any x.y.v.w have ( Parent(x,y) = Parent(v,w) ) [ C = 1 ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "parents-equal-all",
+   "pins": "Parent(x,y) = Parent(v,w), all",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if all x.y.v.w have ( Parent(x,y) = Parent(v,w) ) [ C = 1 ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "two-inputs-by-arguments",
+   "pins": "two inputs of the same resident told apart by their arguments",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if any x.y.v.w have ( Parent(x,y) = A & Parent(v,w) = B ) [ A = .8, B = .2 ] else if any x.y.v.w have ( Parent(x,y) = B & Parent(v,w) = A ) [ A = .3, B = .7 ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "cardinality-any",
+   "pins": "CARDINALITY(varset) after any counts the matching combinations",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if any v.w have ( Parent(v,w) = A ) [ A = CARDINALITY(v.w) / 10, B = 1 - CARDINALITY(v.w) / 10 ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "cardinality-all",
+   "pins": "CARDINALITY(varset) after all",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if all v.w have ( Parent(v,w) = A ) [ A = CARDINALITY(v.w) / 10, B = 1 - CARDINALITY(v.w) / 10 ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "cardinality-of-the-upper-clause",
+   "pins": "CARDINALITY(varset) in a nested clause finds the nearest enclosing clause with that varset",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if any v.w have ( Parent(v,w) = A ) [ if any x.y have ( Parent(x,y) = B ) [ A = CARDINALITY(v.w) / 10, B = 1 - CARDINALITY(v.w) / 10 ] else [ C = 1 ] ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "cardinality-of-an-unused-varset",
+   "pins": "CARDINALITY of a varset no enclosing clause has is 0",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if any v.w have ( Parent(v,w) = A ) [ A = CARDINALITY(x.y) / 10, B = 1 - CARDINALITY(x.y) / 10 ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "cardinality-without-varset",
+   "pins": "CARDINALITY() is the number of parents",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "[ A = CARDINALITY() / 10, B = 1 - CARDINALITY() / 10 ]"
+  },
+  {
+   "id": "all",
+   "pins": "all over the four other parents",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if all v.w have ( Parent(v,w) = A ) [ C = 1 ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "one-variable-of-two-in-the-varset",
+   "pins": "a leaf with one of its two variables in the varset",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if any v have ( Parent(v,w) = A ) [ C = 1 ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "parent-without-arguments",
+   "pins": "a parent written without its arguments, when two inputs have that name: only the varset's parents count, so Parent(a,b) is ignored",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if any v.w have ( Parent = A ) [ C = 1 ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "and-or-not",
+   "pins": "precedence of ~, & and |, and parentheses",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if any x.y.v.w have ( Parent(v,w) = A | Parent(v,w) = B & ~ Parent(x,y) = B ) [ C = 1 ] else if any x.y.v.w have ( ~ ( Parent(v,w) = B | Parent(x,y) = A ) ) [ B = 1 ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "undeclared-states",
+   "pins": "states a row leaves out share the rest equally",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if any v.w have ( Parent(v,w) = A ) [ A = .4 ] else [ B = .1, C = .3 ]"
+  },
+  {
+   "id": "any-over-nothing",
+   "pins": "any over no matching instance is false: the leaf has none of its variables in the varset, so every combination is ignored",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if any x have ( Parent(v,w) = A ) [ C = 1 ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "all-over-nothing",
+   "pins": "all over no matching instance is false too, not vacuously true",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if all x have ( Parent(v,w) = A ) [ C = 1 ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "one-leaf-outside-the-varset",
+   "pins": "one leaf with none of its variables in the varset makes the whole combination ignored, whatever the other leaves say",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if any v.w have ( Parent(v,w) = A & ~ Parent(x,y) = B ) [ C = 1 ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "variable-equals-entity",
+   "pins": "an ordinary variable compared with an entity instance",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if any v.w have ( v = B & Parent(v,w) = A ) [ C = 1 ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "variable-equals-variable",
+   "pins": "an ordinary variable compared with another one",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if any v.w have ( v = w & Parent(v,w) = A ) [ C = 1 ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "entity-names-are-case-sensitive",
+   "pins": "an entity instance in a condition is spelled as the model spells it: B, not b",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if any v.w have ( v = b & Parent(v,w) = A ) [ C = 1 ] else [ A = .5, B = .5 ]",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "id": "else-is-required",
+   "pins": "a script without a default distribution is refused",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if any v.w have ( Parent(v,w) = A ) [ C = 1 ]",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "id": "or-with-a-leaf-outside-the-varset",
+   "pins": "a leaf with arguments, none of them in the varset, ignores the combination under | too, even when the other leaf is true",
+   "model": "nodeArgumentInLPD.ubf",
+   "node": "Child",
+   "args": [
+    "a",
+    "b"
+   ],
+   "script": "if any v.w have ( Parent(v,w) = A | Parent(x,y) = B ) [ C = 1 ] else [ A = .5, B = .5 ]"
+  },
+  {
+   "id": "name-with-no-parent-for-the-varset",
+   "pins": "a name that matches no parent through the varset makes only its own comparison false: the other side of | still counts",
+   "model": "examples/mebn/StarTrek/StarTrek.ubf",
+   "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation1.plm",
+   "node": "ZoneMD",
+   "args": [
+    "Z1",
+    "T2"
+   ],
+   "script": "if any st have ( ZoneMD = Low | CloakMode = true ) [ Low = 1 ] else [ Low = .5, Medium = .3, High = .2 ]"
+  },
+  {
+   "id": "not-a-name-with-no-parent-for-the-varset",
+   "pins": "the same, negated: ~ makes that comparison true and the other side of & decides",
+   "model": "examples/mebn/StarTrek/StarTrek.ubf",
+   "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation1.plm",
+   "node": "ZoneMD",
+   "args": [
+    "Z1",
+    "T2"
+   ],
+   "script": "if any st have ( ~ ZoneMD = Low & CloakMode = true ) [ Low = 1 ] else [ Low = .5, Medium = .3, High = .2 ]"
+  },
+  {
+   "id": "not-a-parent-without-instance",
+   "pins": "an input of the MFrag with no instance in this network (asked for Z1 at T2, the ancestor Z1 at T3 has no starship) makes its comparison false, so ~ makes it true",
+   "model": "examples/mebn/StarTrek/StarTrek.ubf",
+   "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation1.plm",
+   "node": "ZoneMD",
+   "args": [
+    "Z1",
+    "T2"
+   ],
+   "table": "ZoneMD__Z1_T3",
+   "script": "if any st have ( ~ CloakMode = true ) [ Low = 1 ] else [ Low = .5, Medium = .3, High = .2 ]"
+  }
+ ]
+}

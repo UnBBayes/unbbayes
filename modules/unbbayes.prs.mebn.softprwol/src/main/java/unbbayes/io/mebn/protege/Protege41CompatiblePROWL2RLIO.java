@@ -3,6 +3,7 @@ package unbbayes.io.mebn.protege;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
+import java.util.function.BooleanSupplier;
 
 import org.osgi.framework.BundleException;
 import org.protege.editor.core.ProtegeManager;
@@ -10,10 +11,12 @@ import org.protege.editor.owl.OWLEditorKit;
 import org.protege.editor.owl.model.OWLModelManager;
 import org.protege.editor.owl.model.inference.ProtegeOWLReasonerInfo;
 import org.protege.editor.owl.model.inference.ReasonerStatus;
+import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.exceptions.IOMebnException;
+import unbbayes.io.mebn.prowl2rl.IPROWL2RLModelUser;
 import unbbayes.io.mebn.prowl2rl.OWLAPICompatiblePROWL2RLIO;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ontology.protege.IBundleLauncher;
@@ -32,6 +35,9 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 	private long sleepTimeWaitingReasonerInitialization = 8000;
 	
 	private IBundleLauncher protegeBundleLauncher;
+
+	/** How often, in milliseconds, the reasoner's status is read while waiting for it (#2694). */
+	static final long REASONER_POLL_MILLIS = 25;
 	
 	/**
 	 * This is public just to enable plug-in compatibility
@@ -136,6 +142,21 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 	}
 
 	/**
+	 * Hands the PR-OWL 2 RL definitions mapper to {@link ProtegeManager} for the editor kits it creates, keyed by
+	 * the PR-OWL 2 RL IRI, so that the mapper of the next file opened, a new object with the same mapping, takes
+	 * the place of this one instead of piling up (#2236). A Protégé plug-in older than that method gets the
+	 * mapper as before.
+	 */
+	void registerProwl2RLIRIMapper() {
+		try {
+			ProtegeManager.addIRIMapperForNewEditorKits(this.getProwl2DefinitionIRIMapper(),
+					IRI.create(IPROWL2RLModelUser.PROWL2RL_NAMESPACEURI));
+		} catch (NoSuchMethodError olderProtegePlugin) {
+			ProtegeManager.addIRIMapperForNewEditorKits(this.getProwl2DefinitionIRIMapper());
+		}
+	}
+
+	/**
 	 * It starts protege and obtains the editor kit (a link to protege GUI and ontology)
 	 * @param uri : the default ontology to be opened by protege. If set to null, it will load nothing
 	 * @return
@@ -150,7 +171,7 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 		
 		// resolve the PR-OWL 2 RL definitions to the plug-in's copy, not to pr-owl.org, which does not serve
 		// them: Protégé would otherwise ask the user for the missing import (#601)
-		ProtegeManager.addIRIMapperForNewEditorKits(this.getProwl2DefinitionIRIMapper());
+		this.registerProwl2RLIRIMapper();
 
 		// specify the bundle laucher that the desired URI is from file (this will set up the system properties and force protege to load this file)
 		this.getProtegeBundleLauncher().setDefaultOntolgyURI(uri);
@@ -250,13 +271,16 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 								break;
 							}
 							Debug.println(this.getClass(), "Waiting for reasoner initialization...");
-							try {
-								// sleep and try reasoner status after
-								Thread.sleep(this.getSleepTimeWaitingReasonerInitialization());
-							} catch (Throwable t) {
-								// a thread sleep should not break normal program flow...
-								t.printStackTrace();
-							}
+							// wait up to the same time as before, but stop as soon as the reasoner reaches a status this
+							// loop acts on: a whole 8 s step was spent even when HermiT finished in 0.1 s (#2694)
+							final OWLModelManager modelManager = protegeModelManager;
+							waitUntil(new BooleanSupplier() {
+								public boolean getAsBoolean() {
+									ReasonerStatus status = modelManager.getOWLReasonerManager().getReasonerStatus();
+									return ReasonerStatus.INITIALIZED.equals(status)
+											|| ReasonerStatus.NO_REASONER_FACTORY_CHOSEN.equals(status);
+								}
+							}, this.getSleepTimeWaitingReasonerInitialization(), REASONER_POLL_MILLIS);
 						}
 						
 						// if the reasoner tells the ontology is consistent, use it to load MEBN.
@@ -338,6 +362,40 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 	public void setSleepTimeWaitingReasonerInitialization(
 			long sleepTimeWaitingReasonerInitialization) {
 		this.sleepTimeWaitingReasonerInitialization = sleepTimeWaitingReasonerInitialization;
+	}
+
+	/**
+	 * Waits until a condition holds or a time has passed, reading the condition every {@code pollMillis}.
+	 * It replaces a plain {@link Thread#sleep(long)} of {@code maxMillis}: the longest wait is the same, but it ends as
+	 * soon as there is something to act on (#2694). An interrupt ends this wait only, as the plain sleep's catch did:
+	 * the flag stays cleared, so the caller's polling loop goes on waiting instead of running through every step at once.
+	 * @param condition what to wait for; read at once, then after each poll.
+	 * @param maxMillis the longest wait, in milliseconds.
+	 * @param pollMillis the time between two reads of the condition, in milliseconds (at least 1).
+	 * @return whether the condition held when the wait ended.
+	 */
+	static boolean waitUntil(BooleanSupplier condition, long maxMillis, long pollMillis) {
+		long deadline = System.nanoTime() + maxMillis * 1000000L;
+		long step = Math.max(1, pollMillis);
+		while (true) {
+			if (condition.getAsBoolean()) {
+				return true;
+			}
+			// compare in nanoseconds and round the sleep up: rounding the time left down to whole milliseconds
+			// returned up to 1 ms before the longest wait
+			long leftNanos = deadline - System.nanoTime();
+			if (leftNanos <= 0) {
+				return false;
+			}
+			long leftMillis = (leftNanos + 999999L) / 1000000L;
+			try {
+				Thread.sleep(Math.min(step, leftMillis));
+			} catch (InterruptedException e) {
+				// a waiting time that was interrupted should not interrupt the loading
+				e.printStackTrace();
+				return condition.getAsBoolean();
+			}
+		}
 	}
 
 }

@@ -13,6 +13,8 @@ from .configs import MECHANISMS, PRESET_NAMES, preset
 from .core import PRIOR_BDEU1, PRIORS
 from .dataio import read_dataset
 from .datasets import describe
+from .e2e import DEFAULT_AGGREGATORS
+from .e2e import MAX_QUERIES as E2E_MAX_QUERIES
 from .generate import generate_to_folder
 from .importer import WARNINGS_FILE, import_database, skipped_relations, warning_text
 from .learn import learn_theory
@@ -74,40 +76,64 @@ def _confirmatory(args: argparse.Namespace) -> int:
 def _h5(args: argparse.Namespace) -> int:
     """The H5 harness on the databases named by ``--relbench``, ``--db`` and ``--generated``.
 
-    A RelBench database's name is read from its declaration and checked against the run freeze before any of its data
-    is read, so an H5 database is not even loaded before the freeze.
+    With ``--run-freeze`` (#2514, #2519) every result-changing option is checked against the freeze before any data is
+    read: only ``--relbench`` with exactly the frozen databases, declarations, roots and time columns, the frozen folds
+    and resamples, the second rule set, and no ``--seed`` (the seeds come from the run-freeze merge commit, --freeze-commit). Without it, an H5
+    database is refused, before its data is read.
     """
     from . import h5
-    from .relational import load_database, load_relbench, read_declaration
+    from .relational import load_database, load_relbench, read_declaration, sha256_file
 
-    dbs = []
     for item in args.relbench:
         if len(item) not in (3, 4):
             raise ValueError(f"--relbench takes FOLDER DECLARATION ROOT [TIME_COLUMN], got {' '.join(item)}")
-        tc = item[3] if len(item) == 4 else None
-        h5.check_run_freeze(
-            read_declaration(item[1])["name"], args.run_freeze, item[2], tc, args.seed
-        )  # before any read
-        dbs.append((load_relbench(item[0], item[1]), item[2], tc))
     for item in args.db:
         if len(item) not in (2, 3):
             raise ValueError(f"--db takes SOURCE ROOT [TIME_COLUMN], got {' '.join(item)}")
+    frozen = args.run_freeze is not None
+    if args.freeze_commit is not None and not frozen:
+        raise ValueError("--freeze-commit goes with --run-freeze")
+    if frozen:  # every check before any data is read
+        fr = h5.load_frozen_run(args.run_freeze, args.freeze_commit)
+        h5.check_frozen_options(
+            fr,
+            [
+                (read_declaration(it[1])["name"], it[2], it[3] if len(it) == 4 else None, sha256_file(it[1]))
+                for it in args.relbench
+            ],
+            db=bool(args.db),
+            generated=bool(args.generated),
+            root_entities=args.root_entities is not None,
+            seed=args.seed is not None,
+            folds=args.folds,
+            resamples=args.resamples,
+            second_rule_set=not args.no_second_rule_set,
+        )
+    else:
+        for item in args.relbench:
+            name = read_declaration(item[1])["name"]
+            h5.check_run_freeze(name, None)  # an H5 database is refused here, before its data is read
+    dbs = []
+    for item in args.relbench:
+        dbs.append((load_relbench(item[0], item[1]), item[2], item[3] if len(item) == 4 else None))
+    for item in args.db:
         raw = load_database(item[0])
-        tc = item[2] if len(item) == 3 else None
-        h5.check_run_freeze(raw.name, args.run_freeze, item[1], tc, args.seed)
-        dbs.append((raw, item[1], tc))
+        h5.check_run_freeze(raw.name, None)
+        dbs.append((raw, item[1], item[2] if len(item) == 3 else None))
     for seed in args.generated:
-        dbs.append((h5.generated_database(seed, args.root_entities, f"generated-{seed}"), "T0", None))
+        n = args.root_entities if args.root_entities is not None else 60
+        dbs.append((h5.generated_database(seed, n, f"generated-{seed}"), "T0", None))
     if not dbs:
         raise ValueError("name at least one database (--relbench, --db or --generated)")
     summary = h5.run(
         dbs,
         args.out,
-        seed=args.seed,
+        seed=None if frozen else (args.seed if args.seed is not None else 0),
         folds=args.folds,
         second_rule_set=not args.no_second_rule_set,
         resamples=args.resamples,
         run_freeze=args.run_freeze,
+        freeze_commit=args.freeze_commit,
     )
     if args.out:
         print(f"wrote {args.out / 'h5.md'} and h5.json; verdict {summary['primary']['verdict']}")
@@ -213,16 +239,29 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar="SEED",
         help="a generated G-main database from this seed (root T0); repeatable",
     )
-    h.add_argument("--root-entities", type=int, default=60, help="--generated only: root entities (default 60)")
-    h.add_argument("--seed", type=int, default=0, help="seed of the split and of ONE's random instances (default 0)")
+    h.add_argument("--root-entities", type=int, help="--generated only: root entities (default 60)")
+    h.add_argument(
+        "--seed",
+        type=int,
+        help="seed of the split, of ONE's random instances and of the bootstrap (default 0); refused with --run-freeze, "
+        "where each database's seed comes from the run-freeze merge commit (--freeze-commit)",
+    )
     h.add_argument("--folds", type=int, default=5, help="folds of a random split (plan: 5)")
     h.add_argument("--resamples", type=int, default=10_000, help="bootstrap resamples (plan: 10000)")
     h.add_argument("--no-second-rule-set", action="store_true", help="skip the sensitivity rule set")
     h.add_argument(
         "--run-freeze",
         type=Path,
-        help="the run freeze file (format mebn-learning-h5-freeze/1); required for an H5 database (rel-f1, rel-stack, "
-        "rel-salt, rel-arxiv), which must be named in it with this root, time column and --seed, at its harness commit",
+        help="the run freeze file (format mebn-learning-h5-freeze/2), committed by the run-freeze pull request; "
+        "required for an H5 database, with --freeze-commit. A frozen run takes exactly rel-f1, rel-stack and rel-salt through --relbench, with the frozen "
+        "declarations, roots, time columns, folds and resamples; --db, --generated, --root-entities, --seed and "
+        "--no-second-rule-set are refused",
+    )
+    h.add_argument(
+        "--freeze-commit",
+        help="with --run-freeze: <c>, the merge commit of the run-freeze pull request on main (40 hex digits). The seeds "
+        "are base_seed(<c>, S); the run must be checked out at <c>^2, <c> on origin/main's first-parent line, and "
+        "<c>^1..<c> must change only the freeze file",
     )
     h.add_argument("--out", type=Path, help="folder for h5.md and h5.json (default: print the report)")
 
@@ -296,6 +335,43 @@ def _build_parser() -> argparse.ArgumentParser:
     j.add_argument(
         "--url-base", default=None, help="where releases are downloaded from (default: the GitHub releases of UnBBayes)"
     )
+
+    c = sub.add_parser(
+        "compare",
+        help="compare a learned theory with the original MTheory of a run folder: report.json, report.md, cost.json "
+        "(docs/comparison-report.md)",
+    )
+    c.add_argument("run_dir", type=Path, help="the run folder of the headless pipeline")
+    c.add_argument(
+        "--max-cells", type=int, default=None, help="cap on the largest clique of each query (HeadlessMebnCli)"
+    )
+    c.add_argument("--timeout-ms", type=int, default=None, help="time limit of each query (HeadlessMebnCli)")
+    c.add_argument("--no-queries", action="store_true", help="leave out part (c), the queries (no Java needed)")
+    _java_options(c)
+
+    x = sub.add_parser(
+        "e2e",
+        help="the headless cycle: sample tables from an MTheory, learn, export a UBF and compare it with the original "
+        "(docs/e2e.md; needs Java)",
+    )
+    x.add_argument("--mtheory", type=Path, required=True, help="the original MTheory, a .ubf file (its .owl beside it)")
+    x.add_argument("--population", type=Path, required=True, help="the population file (docs/sampling.md)")
+    x.add_argument("--seed", type=int, required=True, help="the sampler's seed; the run is determined by it")
+    x.add_argument("--out", type=Path, required=True, help="the run folder to write (must not exist or be empty)")
+    x.add_argument("--max-parents", type=int, default=2)
+    x.add_argument("--no-gates", action="store_true", help="do not search gating contexts")
+    x.add_argument(
+        "--aggregators",
+        default=",".join(DEFAULT_AGGREGATORS),
+        help="the aggregators the learner may use (default VALUE,ANY: every family exports as an exact table)",
+    )
+    x.add_argument("--prior", choices=list(PRIORS), default=PRIOR_BDEU1, help="the prior over table cells")
+    x.add_argument("--min-support", type=int, default=20, help="mark table rows fitted on fewer cases (default 20)")
+    x.add_argument("--no-queries", action="store_true", help="leave out part (c) of the report, the queries")
+    x.add_argument("--max-queries", type=int, default=E2E_MAX_QUERIES, help="at most this many questions (default 10)")
+    x.add_argument("--max-cells", type=int, default=None, help="cap on the largest clique of each query")
+    x.add_argument("--timeout-ms", type=int, default=None, help="time limit of each query")
+    _java_options(x)
 
     r = sub.add_parser("report", help="render report.md from a theory.json")
     r.add_argument("theory", type=Path)
@@ -455,6 +531,34 @@ def main(argv: list[str] | None = None) -> int:
             jar = bridge.setup_java(args.version, args.url_base, args.force)
             print(f"bridge jar ready: {jar}")
             print("export and query use it when --classpath and $MEBN_LEARNING_CLASSPATH are not set")
+        elif args.command == "compare":
+            from mebn_learning import compare
+
+            return compare.report(
+                args.run_dir, args.classpath, args.java, args.max_cells, args.timeout_ms, queries_off=args.no_queries
+            )
+        elif args.command == "e2e":
+            from mebn_learning import e2e
+
+            return e2e.run(
+                args.mtheory,
+                args.population,
+                args.seed,
+                args.out,
+                args.classpath,
+                args.java,
+                e2e.LearnOptions(
+                    max_parents=args.max_parents,
+                    aggregators=tuple(x.strip() for x in args.aggregators.split(",") if x.strip()),
+                    prior=args.prior,
+                    search_gates=not args.no_gates,
+                    min_support=args.min_support,
+                ),
+                queries_off=args.no_queries,
+                max_queries=args.max_queries,
+                max_cells=args.max_cells,
+                timeout_ms=args.timeout_ms,
+            )
         elif args.command == "report":
             theory = json.loads(args.theory.read_text())
             out = args.out or args.theory.with_name("report.md")

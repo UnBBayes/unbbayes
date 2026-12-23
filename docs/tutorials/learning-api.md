@@ -4,6 +4,8 @@ This is [Learn a network from data](learning.md) without the editor: a Java prog
 patients, learns the structure and the probability tables with the same settings, and asks the learned network
 the same question. Use it to learn networks in your own programs, or from many data files at once.
 
+*Em português: [Aprender uma rede a partir de dados com a API](../pt/aprendizagem-api.md).*
+
 <!-- api-tutorial: plugin=unbbayes.learning main=LearnFromData args=modules/unbbayes.learning/examples/Chest_Clinic.txt -->
 <!-- tools/plugin-check/run-api-tutorials.sh compiles the program below against the installed Learning ZIP,
      runs it and compares its output with the Output block, on every build (#414, #443). -->
@@ -148,7 +150,15 @@ Dispneia     Present     41.67 %    58.36 %
 Dispneia     Absent      58.33 %    41.64 %
 ```
 
-These are the arcs of step 3 and the probabilities of step 4 of [the GUI tutorial](learning.md).
+This program learns with **K2** and MDL; the [GUI tutorial](learning.md) learns with **GES** and BIC, the default
+of **Tools > Learning** since Learning 1.15.0. So the two give different results, and each is right for its own
+algorithm: GES leaves Cance — Fumante and Fumante — Bronquite undirected (dashed arcs in
+[step 3](learning.md#3-check-the-learned-structure)), and after XRay = Abnormal it gives Cance = Present 46.17 %
+([step 4](learning.md#4-learn-the-probabilities-and-use-the-network)) where this program gives 46.56 %. Compare a
+run of this program with the Output above, and the editor with its own steps. Choosing *Scoring*, *K2* and *MDL* in
+the GUI's algorithm dialog runs the same learner as this program (it passes the same four strings, see step 2 of
+*How it works* below). To learn with GES from code, see
+[GES: search over equivalence classes](#ges-search-over-equivalence-classes) below ([#2572](https://github.com/UnBBayes/unbbayes/issues/2572)).
 
 ## How it works
 
@@ -749,9 +759,14 @@ take a `LearningBudget`: a deadline, plus an optional `CancelFlag`. A cancel and
 - **The flag is cancelled, or the thread is interrupted:** the search throws `LearningCancelledException`, as
   above.
 
-The searches check the budget before every candidate move, operator or independence test. A run therefore goes
-past its deadline by at most one such unit. A budget that has already run out (`ofMillis(0)`) gives the start
-network, with the required arcs.
+The searches check the budget before every candidate move, scored operator or independence test, so a run usually
+goes past its deadline by about one such unit. Some work between the checks is not bounded: GES still finishes
+enumerating its operators and applies the constraints' orientations at the end. A budget that has already run out
+(`ofMillis(0)`) gives the start network, with the required arcs.
+
+Since 1.17.0, interrupting the thread also stops hill climbing, tabu search, GES and MMHC with
+`LearningCancelledException`, even with no budget set. Before, only K2 and the old `HillClimbing` class saw an
+interrupt.
 
 ```java
 CancelFlag flag = new CancelFlag();                  // optional: cancel() still throws
@@ -765,6 +780,14 @@ GreedyEquivalenceSearch.Result ges = new GreedyEquivalenceSearch(bic)
 SearchResult mmhc = new MaxMinHillClimbing(names, arities, rows, null)
         .setBudget(LearningBudget.ofSeconds(30)).learn();     // one budget for the skeleton and the search
 ```
+
+Since 1.17.0, K2 takes it through `K2.withBudget(...)`, which returns the run, so `isStoppedEarly()` can be read. When the deadline
+passes, the variables K2 finished keep the parents it chose, and the ones it had not reached keep their start. The
+toolkits and `AlgorithmController` have the same overloads: a constructor that ends with a `LearningBudget`, and
+`AlgorithmController.isStoppedEarly()`. The other algorithms (`AlgorithmController.supportsBudget` says which) run
+without a deadline. The bootstrap (`BootstrapArcStrength.setBudget`) checks the budget between resamples. The first
+resample always runs, and then the strengths are over the resamples it finished (`ArcStrengths.isStoppedEarly()`,
+`getReplicates()`).
 
 The deadline starts when the budget is made, so make a new budget for each run. One budget that several steps
 share bounds their time together. MMHC stops in its skeleton phase if the deadline passes there: no arc may be
@@ -782,14 +805,21 @@ JSON, and errors come back as a `code` and a hint, never as an exception:
   mean missing, such as `-99`. A session reads files only in the folders it allows (`session.setFileAccess`).
 - `learn_network` learns a structure and its tables from it. It accepts `algorithm` (GES by default, `K2`,
   `HillClimbing`, `Tabu` or `MMHC`), `order`, `required_arcs` and `forbidden_arcs`, and opens the result in the session.
+  Since 1.17.0 ([#1090](https://github.com/UnBBayes/unbbayes/issues/1090)) it also accepts `time_limit_seconds`: the
+  whole call's time, the session's learning limit by default. The search gets 80% of it, and when that runs out it
+  keeps the best network it has found (see [Give a search a time budget](#give-a-search-a-time-budget)). The result
+  then says `"stopped_early": true`, and the network is still a whole one, with every table. The option needs core
+  4.51.0 or later: core 4.50.0's `learn_network` refuses it with the code `invalid_arguments`, and the search runs with
+  no deadline of its own.
 - `fit_cpts` learns the tables of the network open now and keeps its structure. Use it for a structure you or a
   language model drew; `prior_weight` keeps the current tables as a prior worth that many cases per row. Without a
   prior, every cell gets one case of smoothing, so no probability is 0 for want of a case; `pseudocount` sets
   another number (`1e-6` is close to the plain frequencies, for comparing with another tool's maximum-likelihood fit).
 
 You don't register anything: with the Learning jar on the class path, `ActionRegistry.standard()` finds the
-learner and adds the three actions. A search that runs past the session's learning limit (120 s by default,
-`session.setLearnTimeoutSeconds`) stops with the code `timeout`, and the session is left as it was.
+learner and adds the three actions. The search stops at its deadline with what it has, so `learn_network` fails with
+the code `timeout` only if the whole call still runs past `time_limit_seconds` (the session's learning limit, 120 s
+by default, `session.setLearnTimeoutSeconds`). The session is then left as it was.
 
 <!-- api-tutorial: plugin=unbbayes.learning main=LearnWithActions args=modules/unbbayes.learning/examples/Chest_Clinic.txt -->
 
@@ -868,6 +898,33 @@ P(Cance = Present | Fumante = Smoker) = 0.099
 
 The order keeps every arc pointing from cause to effect. K2 finds no arc out of `Asia`: in this sample, a visit to
 Asia changes the chance of tuberculosis too little to pay for the extra table.
+
+## Which classes you can build on: the public API
+
+Since Learning 1.17.0 ([#1720](https://github.com/UnBBayes/unbbayes/issues/1720)), the classes that other modules
+build on carry the `@PublicApi` mark (`unbbayes.learning.PublicApi`). Within a major version of Learning their public
+and protected members stay as they are, so code written against them keeps compiling. A new member may appear, but
+none is removed or changed before Learning 2.0.0. The marked classes are:
+
+- the scores in `unbbayes.learning.score`: `DecomposableScore`, `LocalScore`, `BDeuScore`, `BayesianDirichletScore`,
+  `CachedDecomposableScore` and `DiscreteData`;
+- `unbbayes.learning.StructureConstraints`, the required and forbidden arcs and the order;
+- `unbbayes.learning.io.LearningDataSetIO`, which reads data files.
+
+Everything else in the module is internal and may change in any release. The mark is kept at run time, so a
+program or a build check can ask for it:
+
+```java
+import unbbayes.learning.PublicApi;
+import unbbayes.learning.score.BDeuScore;
+import unbbayes.learning.search.HillClimbingSearch;
+
+System.out.println(BDeuScore.class.isAnnotationPresent(PublicApi.class));          // true: safe to build on
+System.out.println(HillClimbingSearch.class.isAnnotationPresent(PublicApi.class)); // false: internal, may change
+```
+
+The module's own tests keep the promise: `PublicApiTest` compares each marked class's signatures with
+`src/test/resources/unbbayes/learning/public-api.txt` and fails on any difference.
 
 ## Next steps
 

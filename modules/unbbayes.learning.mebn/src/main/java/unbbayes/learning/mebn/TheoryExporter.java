@@ -166,7 +166,9 @@ public class TheoryExporter {
 	 * with the reason, which is the research lead's {@code substituted} class: it is never counted), how its gate was
 	 * written, the largest number of related instances it has in the training data and the log2 of the size of its table
 	 * there, and whether UnBBayes can build that table; and the notes. {@code approximated} is true when some family is not
-	 * exported. {@code counts} is true when every family is exact and can be built on the training data.
+	 * exported. {@code counts} is true when every family is exact and can be built on the training data. Names are the
+	 * learner's; when some of them are not identifiers UnBBayes accepts, {@code names} maps each to the identifier the MTheory
+	 * uses ({@link Identifiers}, #2700).
 	 */
 	public JSONObject getReport() {
 		return report;
@@ -229,6 +231,17 @@ public class TheoryExporter {
 		sharedNodes.clear();
 		hubReport = new JSONArray();
 		MultiEntityBayesianNetwork mebn = new MultiEntityBayesianNetwork(name);
+		// #2700: UnBBayes' table compiler reads a node name as letters, digits and underscores; import's names have dots
+		// (Table.Column). Every name is written as its identifier, and the report maps them back.
+		Map<String, String> names;
+		try {
+			names = Identifiers.plan(theory.getJSONObject("schema"));
+			if (!names.isEmpty()) {
+				theory = Identifiers.renameTheory(theory, names); // schema positions only (#2711)
+			}
+		} catch (JSONException e) {
+			throw new IllegalArgumentException("Malformed schema in the theory: " + e.getMessage(), e);
+		}
 		try {
 			JSONObject schema = theory.getJSONObject("schema");
 			JSONArray types = schema.getJSONArray("types");
@@ -278,6 +291,14 @@ public class TheoryExporter {
 				residents.put(attr, addFamilyWithParents(mebn, schema, residents, subs, theory.optJSONObject("subclass_shares"), attr, fam, features));
 			}
 			report = buildReport(schema, order, families, residents);
+			if (!names.isEmpty()) {
+				// the report speaks the learner's names; "names" says how each one is written in the MTheory
+				report = Identifiers.renameReport(report, Identifiers.inverse(names)); // names in their positions only (#2711)
+				report.put("names", new JSONObject(names));
+				for (int i = 0; i < notExported.size(); i++) { // its messages begin with the family's name
+					notExported.set(i, learnersNames(notExported.get(i), names));
+				}
+			}
 		} catch (JSONException e) {
 			throw new IllegalArgumentException("Malformed schema in the theory: " + e.getMessage(), e);
 		}
@@ -285,6 +306,15 @@ public class TheoryExporter {
 			layOut(mfrag);
 		}
 		return mebn;
+	}
+
+	/** {@code text} with each identifier of {@code names} that stands as a whole word put back as the learner's name. */
+	static String learnersNames(String text, Map<String, String> names) {
+		for (Map.Entry<String, String> e : names.entrySet()) {
+			text = text.replaceAll("\\b" + java.util.regex.Pattern.quote(e.getValue()) + "\\b",
+					java.util.regex.Matcher.quoteReplacement(e.getKey()));
+		}
+		return text;
 	}
 
 	/** Left and top margin of an MFrag's layout, in the editor's units (#2485). */

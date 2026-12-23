@@ -5,6 +5,8 @@ same family tree, asks for George Washington's blood type, then gives Mary's blo
 again. Use it to query PRMs from your own programs. A second program, at the end, opens the database of the
 other PRM plug-in, [PRM - RU](#the-other-prm-plug-in-prm---ru).
 
+*Em português: [Experimentar os modelos relacionais probabilísticos com a API](../pt/prm-api.md).*
+
 !!! warning "Experimental"
     The PRM plug-in is experimental: its classes and file format may change. See the
     [known issues](prm.md#known-issues) of the GUI page.

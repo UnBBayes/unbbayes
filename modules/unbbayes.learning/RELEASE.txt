@@ -1,3 +1,21 @@
+UNBBAYES PLUGIN - LEARNING VERSION 1.17.0
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Needs core 4.50.0 or later. Known limit: a search time limit (learn_network's time_limit_seconds, feature 2) needs core 4.51.0 or later; on core 4.50.0 the core's learn_network does not take it, and searches run with no deadline (#2650).
+
+FEATURE LIST
+Number	Request ID	Summary
+1	1720	The classes other modules build on are marked public API (@PublicApi): the scores (DecomposableScore, LocalScore, BDeuScore, BayesianDirichletScore, CachedDecomposableScore, DiscreteData), StructureConstraints and LearningDataSetIO. Their public and protected signatures stay as they are within a major version; PublicApiTest compares them with public-api.txt and fails when one changes.
+2	1090	Part 2 of the time budget. Interrupting the thread stops HillClimbingSearch, TabuSearch, GreedyEquivalenceSearch and MaxMinHillClimbing with LearningCancelledException, even with no budget set (before, they ran to their end). K2 takes the time budget too (K2.withBudget), and so do the toolkits and AlgorithmController (a constructor ending with a LearningBudget, AlgorithmController.isStoppedEarly). learn_network's time_limit_seconds (the whole call's time; core 4.51.0) gives every search 80% of it through EngineDataLearner: when the search runs out of time, the network learned so far is kept and its tables are fitted in the remaining time, and the report says stoppedEarly. The bootstrap takes one too (BootstrapArcStrength.setBudget): it stops between resamples and averages the ones it finished (ArcStrengths.isStoppedEarly). The deadline from learn_network needs core 4.51.0 or later (DataLearner.Request.getSearchSeconds); on core 4.50.0 the search has no deadline (that core's learn_network takes no time limit), and the first learn_network logs once that the limit needs core 4.51.0 or later (#2650).
+
+BUG LIST
+Number	Request ID	Summary
+1	2545	The README.txt in the plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page (https://unbbayes.org/unbbayes/get-started/install/).
+2	2719	Learning with missing values (Tools > Learning, and parameter learning from text mode and the sbn command line) learned wrong tables when the network has a node that is not in the data and has two or more parents, such as a deterministic OR. EM's copy of the network lists a node's parents in another order than its table (reversed for a network read from a .net file), and the copy then started that node from a uniform table instead of its own: during EM it was a fair coin, its children's tables were learned against it, and EM ran to its 200-iteration limit without converging. The tables are now matched by variable name. Results learned this way since Learning 1.14.10 (#803) change: the children of such a node get the counts its known parents imply (on the SBN test network, 24 and 15 where 19.5 and 19.5 were learned), and EM stops when it converges (2 iterations there instead of 200). A node learned with missing values and two or more parents also starts EM from its current table again, instead of a uniform one. Learning from the actions layer (learn_network, fit_cpts) was not affected.
+3	2694	Structure learning counted each row through a boxed list and a map lookup; when every parent is a column of the data, the counts are now plain integer arithmetic, with the same results. Hill climbing on Alarm at 1,000 rows, every score, runs about four times faster.
+4	2774	Parameter learning checked that every column of a table sums to 1 once for each column, a pass over the whole table each time, so a node with many parent states took time that grew with the square of its table. The check now runs once per table, with the same tables and counts. Learning a network from a 48-variable data set whose largest table has 224,640 cells took 2.3 s and now takes 1.4 s.
+5	2694	PC-stable, MMHC and the other constraint-based searches run their independence tests faster: the counts go into an array read column by column instead of a map with one boxed key per row. The statistics, p-values and learned structures are the same, bit for bit.
+
 UNBBAYES PLUGIN - LEARNING VERSION 1.16.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
@@ -14,7 +32,6 @@ Number	Request ID	Summary
 7	1091		GES has a turning phase: after adding and removing edges it reverses compelled arcs while that raises the score, and repeats the three phases until none improves it (on Alarm, 200 rows, seed 3: one Turn, BIC from -2510.86 to -2508.62). The parameter turning=0 (GreedyEquivalenceSearch.setTurning(false)) gives the two phases of 1.15.0. GES also caches its Insert and Delete operators and re-scores only those near the last change, with the same result: on Alarm with 1,000 rows, about 14,000 operators scored instead of 90,000.
 8	2451		fit_cpts takes a pseudocount: with no prior, the cases added to every cell (EngineDataLearner.fit with five arguments; ParameterFitter.setUniformPrior underneath). The default stays 1, add-one, as Tools > Learning; it must be above 0. The MCP evaluation passes 1e-6, EvalKit's constant, so its arms without a prior are fitted near maximum likelihood again. Needs core 4.50.0.
 9	1090		Hill climbing, Tabu, GES and MMHC take a time budget (LearningBudget: a deadline plus an optional CancelFlag; setBudget on HillClimbingSearch, TabuSearch, GreedyEquivalenceSearch and MaxMinHillClimbing). When the deadline passes, the search returns the best network it has so far, valid and with the required arcs kept, and the result's isStoppedEarly() says so. A cancel still throws LearningCancelledException.
-10	1720		The classes other modules build on are marked public API (@PublicApi): the scores (DecomposableScore, LocalScore, BDeuScore, BayesianDirichletScore, CachedDecomposableScore, DiscreteData), StructureConstraints and LearningDataSetIO. Their public and protected signatures stay as they are within a major version; PublicApiTest compares them with public-api.txt and fails when one changes.
 
 
 UNBBAYES PLUGIN - LEARNING VERSION 1.15.0
@@ -80,6 +97,27 @@ Number	Request ID	Summary
 12	832		MMHC (max-min hill climbing): a max-min parents-and-children skeleton from G-squared tests, then hill climbing or tabu search limited to it.
 13	833		Bootstrap arc strength and model averaging (unbbayes.learning.bootstrap): how often each arc and direction is learned on resamples of the data, and the averaged network at a threshold.
 14	803		Tools > Learning fills in missing values with ParameterFitter's EM over the whole network instead of a per-family EM; a row with a missing parent now counts by what its known values say.
+
+BUG LIST
+Number	Request ID	Summary
+3	360		TAN searched every spanning tree; it now builds the maximum spanning tree.
+4	362		Rows with missing data were not weighted by their repetition count.
+5	363		EM for missing data did not converge on every state.
+6	364		Parameter learning mixed counts of different parent sets.
+7	365		The learning window did not report data-loading errors and went on.
+8	366		TAN ran a structure search whose result it discarded.
+9	369		Saved model files are read with a class allow-list.
+10	374		Virtual-evidence learning skipped cells that are not likelihoods without saying so; it now lists them.
+
+
+UNBBAYES PLUGIN - LEARNING VERSION 1.4.10
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 1.3.2, the version in the pom at the SVN import; its changes since 1.2.2 are not itemized.
+
+FEATURE LIST
+Number	Request ID	Summary
+4	377		BDeu metric and a hill-climbing structure search.
 
 BUG LIST
 Number	Request ID	Summary

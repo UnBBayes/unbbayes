@@ -3,7 +3,7 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes.prs.prm2</artifactId>
-	<version>0.2.5</version>
+	<version>0.3.1-SNAPSHOT</version>
 	<name>Probabilistic Relational Model with Reference Uncertainty</name>
 	<description>des</description>
 	<url>https://unbbayes.org/unbbayes/</url>

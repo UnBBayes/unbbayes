@@ -589,5 +589,5 @@
  ],
  "model": "examples/mebn/CGU/FraudInPublicProcurement-v04.ubf",
  "id": "CGU-FraudInPublicProcurement-v04",
- "issues": []
+ "issues": ["#2549"]
 }

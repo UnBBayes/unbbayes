@@ -5,6 +5,8 @@ that opens the *Asia* network, enters a positive X-ray and asks the *JunctionTre
 most probable and the least probable explanation, with their probabilities. Use it to explain cases in your own
 programs, or many cases at once.
 
+*Em português: [Encontrar a explicação mais provável com a API](../pt/explicacao-mais-provavel-api.md).*
+
 <!-- api-tutorial: plugin=unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm main=MostProbableExplanation args=examples/bn/net/asia.net -->
 <!-- tools/plugin-check/run-api-tutorials.sh compiles the program below against the installed plug-in ZIP,
      runs it and compares its output with the Output block, on every build (#419, #443). -->

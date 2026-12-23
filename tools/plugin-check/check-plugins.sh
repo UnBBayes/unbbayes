@@ -28,6 +28,8 @@ core_jar() {
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK="$ROOT/target/plugin-check"
 cd "$ROOT"
+T0=$SECONDS
+phase() { echo "   [$((SECONDS - T0)) s since the start] $1"; }
 
 # Only the modules the aggregator builds (#148); the others are listed in modules/README.md
 MODULES="$(sed -n 's:.*<module>\(.*\)</module>.*:\1:p' modules/pom.xml)"
@@ -37,21 +39,33 @@ if [ "$1" != "--no-build" ]; then
 	# install compiles the test classes too (-DskipTests skips only running them): the check lives there
 	mvn -B -q -DskipTests install org.apache.maven.plugins:maven-assembly-plugin:single
 	# -fae: a module that does not build is reported below (its ZIP is missing), the others still get checked
+	phase "core built"
 	mvn -B -q -T 1C -fae -DskipTests -f modules/pom.xml install > "$ROOT/target/modules-build.log" 2>&1 \
 		|| { echo "  some modules do not build:"; grep -E 'Failed to execute goal' "$ROOT/target/modules-build.log" \
 			| sed -E 's/.*on project ([^:]+):.*/    \1/' | sort -u; }
+	phase "modules built"
 	echo "== Packaging each module's ZIP"
 	# assembly:single (called by its full name, so Maven does not look the 'assembly' prefix up in
 	# Maven Central's metadata, which failed under load, #1245) is not bound to a phase, and the aggregator has no descriptor of its own
 	for m in $MODULES; do rm -f "modules/$m"/target/*.zip; done
-	# a parent project (packaging pom) has nothing to package; any other module without a ZIP is reported
-	printf '%s\n' $MODULES | xargs -P 8 -n 1 sh -c '
-		grep -q "<packaging>pom</packaging>" "modules/$1/pom.xml" && exit 0
-		mkdir -p "modules/$1/target"
-		mvn -B -q -f "modules/$1/pom.xml" org.apache.maven.plugins:maven-assembly-plugin:single >"modules/$1/target/assembly.log" 2>&1 \
-			|| echo "  no ZIP for $1: $(grep -m1 "ERROR" "modules/$1/target/assembly.log" | sed -E "s/^\[ERROR\] //; s/.*(Error reading assemblies|Could not resolve dependencies|No assembly descriptors found)/\1/" | cut -c1-160)"' _
+	# One Maven run for all modules (-T 1C, -fn: with -fae Maven skips the modules that depend on a failed one, and
+	# 4 ZIPs were lost) instead of a Maven JVM per module: 36 JVM starts took 55 s of the 99 s this step takes on a
+	# hosted runner (#2688). -fn makes Maven exit 0 whatever failed, so the modules without a ZIP are found by
+	# looking for the ZIP (a parent project, packaging pom, has none and is not listed); the reason is the module's
+	# own error line in the log.
+	for m in $MODULES; do mkdir -p "modules/$m/target"; done
+	mvn -B -q -T 1C -fn -f modules/pom.xml org.apache.maven.plugins:maven-assembly-plugin:single >"$ROOT/target/modules-assembly.log" 2>&1 || true
+	for m in $MODULES; do
+		grep -q "<packaging>pom</packaging>" "modules/$m/pom.xml" && continue
+		ls "modules/$m"/target/*.zip > /dev/null 2>&1 && continue
+		id="$(sed -n '/<parent>/,/<\/parent>/d; s:.*<artifactId>\(.*\)</artifactId>.*:\1:p' "modules/$m/pom.xml" | head -1)"
+		# a module whose goal did not fail (a library with no assembly) is not listed, as in the loop this replaced
+		why="$(grep -m1 "on project $id:" "$ROOT/target/modules-assembly.log" | sed -E "s/.*on project [^:]+: //" | cut -c1-160)" || why=""
+		if [ -n "$why" ]; then echo "  no ZIP for $m: $why"; fi
+	done
 fi
 
+phase "ZIPs packaged"
 # the newest version: target/ may still hold downloads of earlier versions, and checking against one
 # of those hides fixes in the core (#601)
 CORE_ZIP="$(ls target/unbbayes-*-dist.zip | sort -V | tail -1)"
@@ -75,6 +89,7 @@ for zip in $(for m in $MODULES; do ls "modules/$m"/target/*.zip 2>/dev/null; don
 	done
 done
 
+phase "ZIPs unpacked"
 # The ZIPs a ZIP needs: those providing its imports, transitively (the core's own plug-ins are already there)
 requires() {
 	local name="$1" seen="$2"
@@ -112,7 +127,25 @@ OWN_JARS="$( { echo unbbayes; for m in $MODULES; do
 	sed -n '/<parent>/,/<\/parent>/d; s:.*<artifactId>\(.*\)</artifactId>.*:\1:p' "modules/$m/pom.xml" | head -1
 done; } | sort -u | sed 's/\./\\./g' | paste -sd '|' -)"
 
+# Starts the load check of one installed download ($1) in its own JVM: the verdict goes to check.out, its errors to
+# check.err and its exit code to check.rc. Run in the background below; the folders to check are in check.args.
+load_check() {
+	local home="$1" jar="$2" folders=() folder rc=0
+	while IFS= read -r folder; do folders+=("$folder"); done < "$home/check.args"
+	java -Djava.awt.headless=true -Dunbbayes.home="$home" -Dlog4j.configuration=file:/dev/null \
+		-cp "$jar:$home/lib/*:$ROOT/target/test-classes" unbbayes.tools.PluginLoadCheck "${folders[@]}" \
+		> "$home/check.out" 2> "$home/check.err" || rc=$?
+	echo "$rc" > "$home/check.rc"
+}
+# How many load checks run at a time (#2753): one per processor, at most 4 (each JVM checks its own download folder, so
+# they share nothing). PLUGIN_CHECK_JOBS=1 runs them one after the other.
+JOBS="${PLUGIN_CHECK_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
+if [ "$JOBS" -gt 4 ]; then JOBS=4; fi
+
 ok=0; failed=0; skipped=0; known=0; summary=()
+# First pass: the ZIPs that need no load check (skipped, or with a packaging fault), and an installed download per other ZIP
+# with its load check started. Second pass (below): the verdicts of those checks, in the order of the ZIPs.
+started=()
 for zipdir in "$ZIPS"/*/; do
 	name="$(basename "$zipdir")"
 	if ! find "$zipdir" -name plugin.xml | grep -q .; then
@@ -140,10 +173,11 @@ for zipdir in "$ZIPS"/*/; do
 	fi
 	home="$WORK/check/$name"; mkdir -p "$WORK/check"
 	cp -R "$BASE" "$home"
-	folders=()
+	# the output files exist from the start, so a check that dies at once is still reported below by its plug-in's name
+	: > "$home/check.args"; : > "$home/check.out"; : > "$home/check.err"
 	for entry in "$zipdir"*; do
 		cp -R "$entry" "$home/plugins/"
-		folders+=("$home/plugins/$(basename "$entry")")
+		echo "$home/plugins/$(basename "$entry")" >> "$home/check.args"
 	done
 	# prerequisites: installed too, but only this ZIP's own plug-ins are checked
 	extra=""
@@ -153,12 +187,20 @@ for zipdir in "$ZIPS"/*/; do
 		extra="$extra $dependency"
 	done
 	jar="$(core_jar "$home")" || exit 1
-	set +e
-	out="$(java -Djava.awt.headless=true -Dunbbayes.home="$home" -Dlog4j.configuration=file:/dev/null \
-		-cp "$jar:$home/lib/*:$ROOT/target/test-classes" unbbayes.tools.PluginLoadCheck "${folders[@]}" 2>"$home/check.err")"
-	rc=$?
-	set -e
-	with="${extra:+ (with$extra)}"
+	echo "${extra:+ (with$extra)}" > "$home/check.with"
+	started+=("$name")
+	# a free slot: poll, because `wait -n` needs bash 4.3 and a Mac has 3.2
+	while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 0.05; done
+	load_check "$home" "$jar" &
+done
+wait
+
+for name in ${started[@]+"${started[@]}"}; do
+	home="$WORK/check/$name"
+	out="$(cat "$home/check.out")"
+	# no check.rc: the check never got to its end, which is a failure
+	rc="$(cat "$home/check.rc" 2>/dev/null || echo 1)"
+	with="$(cat "$home/check.with")"
 	issue="$(known_issue "$(artifact_of "$name")")"
 	if [ $rc -eq 0 ] && [ -n "$issue" ]; then
 		failed=$((failed + 1)); summary+=("FIXED $name$with: loads now; remove it from known-failures.txt ($issue)")
@@ -177,6 +219,7 @@ for zipdir in "$ZIPS"/*/; do
 	fi
 done
 
+phase "every ZIP checked ($((ok + failed + known)) JVM starts, one per plug-in ZIP, $JOBS at a time)"
 echo "== Summary"
 printf '%s\n' "${summary[@]}"
 echo "ok=$ok failed=$failed known=$known skipped=$skipped"

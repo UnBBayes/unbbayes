@@ -26,6 +26,8 @@ public class LPEResources_pt extends ListResourceBundle {
 		{"bayesFactorArcExplanationName", "Explicação de arco por fator de Bayes ({0})"},
 		{"mapSelectNodes", "Selecione os nós a considerar:"},
 		{"mapIgnoreEvidence", "Ignorar a evidência nos nós não selecionados."},
-		{"lpeLabel", "LPE"}
+		{"lpeLabel", "LPE"},
+		{"absorptionJunctionTreeName", "Árvore de Junção com absorção"},
+		{"markovNetAlgorithmName", "Rede de Markov (alfa)"}
 	};
 }

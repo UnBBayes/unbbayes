@@ -4,6 +4,8 @@ This is the part of [Try Markov logic networks](mln.md) that works without a dat
 program that reads the same *smokers* program with Tuffy, the engine of the MLN plug-in, and lists its
 predicates and weighted formulas.
 
+*Em português: [Ler uma rede lógica de Markov com a API](../pt/mln-api.md).*
+
 !!! warning "Experimental"
     The MLN plug-in is experimental. Loading evidence and running inference with Tuffy need a PostgreSQL
     database server ([set it up](mln.md#3-set-up-postgresql-once)). This page only parses the program, which

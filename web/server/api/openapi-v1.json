@@ -17,6 +17,9 @@
             "enum": [
               "arc_exists",
               "batch_too_long",
+              "bounds_finding_not_hard",
+              "bounds_finding_stale",
+              "bounds_refused",
               "busy",
               "closed",
               "compile_failed",

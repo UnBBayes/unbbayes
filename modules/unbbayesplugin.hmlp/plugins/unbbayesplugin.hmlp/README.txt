@@ -1,8 +1,9 @@
 INSTALLING A UNBBAYES' PLUGIN
 ------------------------------
 
-This application is a plugin for UnBBayes 
-(http://sourceforge.net/projects/unbbayes/). 
+This application is a plugin for UnBBayes. Download UnBBayes from
+https://github.com/UnBBayes/unbbayes/releases ; the install steps are at
+https://unbbayes.org/unbbayes/get-started/install/
 By extracting the distributed ZIP file, a folder with
 the following name-pattern will be created:
 
@@ -35,8 +36,8 @@ unbbayes.prs.mebn
 edu.gmu.seor.prognos.unbbayesplugin.cps
 edu.gmu.seor.prognos.unbbayesplugin.continuous
 	
-AVALILABILITY
+AVAILABILITY
 ------------------------------
-Check the UnBBayes project page (http://sourceforge.net/projects/unbbayes/)
+Check the UnBBayes releases page (https://github.com/UnBBayes/unbbayes/releases)
 or Prognos project page (http://sourceforge.net/projects/prognos/)
 for updates or other plugins.

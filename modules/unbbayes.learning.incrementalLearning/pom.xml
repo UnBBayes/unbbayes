@@ -6,7 +6,7 @@
 	<name>UnBBayes Incremental Learning</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.2.6-SNAPSHOT</version>
+	<version>1.3.1-SNAPSHOT</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
@@ -150,7 +150,11 @@
 	<properties>
 		<!-- The released core the plug-in compiles and runs on (#1482); the test-jar below stays the reactor's
 		     SNAPSHOT, at test scope, as in unbbayes.learning (#1642). -->
-		<unbbayes.core.release>4.49.0</unbbayes.core.release>
+		<unbbayes.core.release>4.50.0</unbbayes.core.release>
+		<!-- The core the module is built and tested on, as in unbbayes.learning: the reactor's SNAPSHOT, so main builds
+		     before the released core is on Central (4.50.0's upload is held to 2027-01-01 UTC, #1038). The "release"
+		     profile sets it to unbbayes.core.release, so a release is built on the released core only. -->
+		<unbbayes.core.version>4.51.0-SNAPSHOT</unbbayes.core.version>
 	</properties>
 
 	<build>
@@ -195,16 +199,16 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes</artifactId>
-				<!-- the released core, as unbbayes.learning (#1503, #1482): a release on Central cannot depend on a
+				<!-- the core of the build (unbbayes.core.version); a release uses the released core (#1503, #1482): Central cannot depend on a
 				     SNAPSHOT -->
-				<version>${unbbayes.core.release}</version>
+				<version>${unbbayes.core.version}</version>
 			</dependency>
 			
 			<!-- TutorialPage, to check the numbers of docs/tutorials/incremental-learning.md (#415, #443) -->
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.49.0-SNAPSHOT</version>
+				<version>4.51.0-SNAPSHOT</version>
 				<type>test-jar</type>
 				<scope>test</scope>
 			</dependency>
@@ -213,7 +217,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes.learning</artifactId>
-				<version>1.15.0-SNAPSHOT</version>
+				<version>1.17.0-SNAPSHOT</version>
 			</dependency>
 			
 		<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->
@@ -295,6 +299,8 @@
 			<id>release</id>
 			<properties>
 				<release.allowSnapshots>false</release.allowSnapshots>
+				<!-- a release builds on the released core only (see unbbayes.core.version above) -->
+				<unbbayes.core.version>${unbbayes.core.release}</unbbayes.core.version>
 			</properties>
 			<build>
 				<plugins>

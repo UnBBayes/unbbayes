@@ -4,10 +4,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
@@ -17,6 +20,8 @@ import org.junit.Test;
 
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
+import unbbayes.actions.DataLearner;
+import unbbayes.actions.DataTable;
 import unbbayes.actions.LearningActions;
 import unbbayes.actions.NetworkSession;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -93,6 +98,51 @@ public class EngineDataLearnerTest {
 		assertEquals(3, net.getNodeCount());
 		// every table is filled in and sums to 1, so the network compiles and answers queries
 		ok("query", null);
+	}
+
+	/**
+	 * Every search, out of time at once, keeps the start: the required arc, with tables (#1090). Called on
+	 * the learner itself, since the action's time_limit_seconds also bounds the whole call.
+	 */
+	@Test
+	public void aSearchOutOfTimeStillGivesANetwork() throws Exception {
+		assumeSearchLimit();
+		JSONObject weather = weather(2000, false);
+		List<String> columns = new ArrayList<String>();
+		for (int c = 0; c < weather.getJSONArray("columns").length(); c++) {
+			columns.add(weather.getJSONArray("columns").getString(c));
+		}
+		List<String[]> rows = new ArrayList<String[]>();
+		for (int r = 0; r < weather.getJSONArray("rows").length(); r++) {
+			JSONArray row = weather.getJSONArray("rows").getJSONArray(r);
+			rows.add(new String[] { row.getString(0), row.getString(1), row.getString(2) });
+		}
+		DataTable data = new DataTable("weather", columns, rows);
+		List<String[]> required = new ArrayList<String[]>();
+		required.add(new String[] { "Rain", "Wet" });
+		for (String algorithm : EngineDataLearner.ALGORITHMS) {
+			DataLearner.Learned learned = new EngineDataLearner().learn(data,
+					timedRequest(algorithm, required, 1e-9), () -> false);
+			assertTrue(algorithm + ": " + learned.getReport(), learned.getReport().getBoolean("stoppedEarly"));
+			ProbabilisticNetwork net = learned.getNetwork();
+			assertEquals(algorithm + ": " + learned.getReport(), 1, net.getEdges().size());
+			assertEquals("Rain", net.getEdges().get(0).getOriginNode().getName());
+			assertEquals("Wet", net.getEdges().get(0).getDestinationNode().getName());
+		}
+	}
+
+	/** With time to spare, a time limit changes nothing (#1090). */
+	@Test
+	public void aSearchWithTimeToSpareGivesTheSameNetwork() {
+		assumeSearchLimit();
+		for (String algorithm : EngineDataLearner.ALGORITHMS) {
+			ok("load_data", weather(2000, false));
+			JSONObject free = ok("learn_network", json("{'algorithm': '" + algorithm + "'}"));
+			JSONObject timed = ok("learn_network", json("{'algorithm': '" + algorithm + "', 'time_limit_seconds': 20}"));
+			assertFalse(timed.getBoolean("stopped_early"));
+			assertEquals(algorithm, free.getJSONArray("arcs").toString(), timed.getJSONArray("arcs").toString());
+			assertEquals(16, timed.getJSONObject("report").getDouble("searchTimeLimitSeconds"), 1e-9);
+		}
 	}
 
 	@Test
@@ -198,6 +248,126 @@ public class EngineDataLearnerTest {
 			} catch (IllegalArgumentException e) {
 				assertTrue(e.getMessage(), e.getMessage().contains("above 0"));
 			}
+		}
+	}
+
+	/**
+	 * A Request with a search time limit. Its five-argument constructor is new in core 4.51.0, and these tests are
+	 * also compiled against core 4.50.0, the core Learning 1.17.0's release build pins (#2650), so it is called
+	 * through reflection here. The tests run on main's core, which has it. Remove with #2656.
+	 */
+	static DataLearner.Request timedRequest(String algorithm, List<String[]> required, double seconds) throws Exception {
+		return DataLearner.Request.class.getConstructor(String.class, List.class, List.class, List.class, double.class)
+				.newInstance(algorithm, required, null, null, seconds);
+	}
+
+	/** On a core with {@code Request.getSearchSeconds} (main's core), the limit is read as given (#2650). */
+	@Test
+	public void theSearchLimitIsReadOnACoreThatHasIt() throws Exception {
+		assumeSearchLimit();
+		assertTrue(EngineDataLearner.SEARCH_SECONDS.present());
+		assertEquals(4, EngineDataLearner.SEARCH_SECONDS.read(timedRequest("GES", null, 4)), 0);
+		assertEquals(0, EngineDataLearner.SEARCH_SECONDS.read(new DataLearner.Request("GES", null, null, null)), 0);
+	}
+
+	/**
+	 * The property the build sets (#2811): true on main, false only in the release profile, which builds on core
+	 * 4.50.0. Run outside Maven, it is true.
+	 */
+	static final boolean EXPECT_SEARCH_SECONDS = !"false".equals(System.getProperty("unbbayes.core.expectSearchSeconds"));
+
+	/** Skips a test of #2481's time limit when the build says the core has none (core 4.50.0, #2811). */
+	static void assumeSearchLimit() {
+		assumeTrue("the search time limit needs core 4.51.0 or later (#2481); this build is on a core without it (#2811)",
+				EngineDataLearner.SEARCH_SECONDS.present());
+	}
+
+	/**
+	 * The time-limit tests above skip only where the build expects a core without the limit (#2811, Uber TL): on
+	 * main's core a missing getSearchSeconds fails here instead of skipping three tests quietly, and in the release
+	 * build the core really is one without it.
+	 */
+	@Test
+	public void theCoreHasTheSearchLimitWhenTheBuildExpectsIt() {
+		assertEquals("DataLearner.Request.getSearchSeconds present (unbbayes.core.expectSearchSeconds="
+				+ EXPECT_SEARCH_SECONDS + ")", EXPECT_SEARCH_SECONDS, EngineDataLearner.SEARCH_SECONDS.present());
+	}
+
+	/** Core 4.50.0's Request, which has no getSearchSeconds. */
+	public static final class RequestOfCore450 {
+	}
+
+	/** A Request whose getter fails. */
+	public static final class FailingRequest {
+		public double getSearchSeconds() {
+			throw new IllegalStateException("broken getter");
+		}
+	}
+
+	/** A Request whose getter has the wrong type. */
+	public static final class LongRequest {
+		public long getSearchSeconds() {
+			return 4;
+		}
+	}
+
+	/** A getter that does not return double is an error naming the type, never a quiet "no limit" (#2650). */
+	@Test
+	public void aGetterOfTheWrongTypeIsAnError() {
+		EngineDataLearner.SearchSecondsBridge bridge = new EngineDataLearner.SearchSecondsBridge(LongRequest.class);
+		try {
+			bridge.read(new LongRequest());
+			fail("a getter returning long must not read as no limit");
+		} catch (IllegalStateException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("returns long, not double"));
+		}
+	}
+
+	/**
+	 * On core 4.50.0 (no getSearchSeconds) the search has no deadline, and the first read says once that the
+	 * limit needs core 4.51.0 or later (#2650): never silent.
+	 */
+	@Test
+	public void aCoreWithoutTheSearchLimitGivesNoDeadlineAndSaysSo() {
+		java.util.logging.Logger logger = java.util.logging.Logger.getLogger(EngineDataLearner.class.getName());
+		final List<String> messages = new ArrayList<String>();
+		java.util.logging.Handler handler = new java.util.logging.Handler() {
+			@Override
+			public void publish(java.util.logging.LogRecord record) {
+				messages.add(record.getMessage());
+			}
+
+			@Override
+			public void flush() {
+			}
+
+			@Override
+			public void close() {
+			}
+		};
+		logger.addHandler(handler);
+		try {
+			EngineDataLearner.SearchSecondsBridge bridge = new EngineDataLearner.SearchSecondsBridge(RequestOfCore450.class);
+			assertFalse(bridge.present());
+			assertEquals(0, bridge.read(new RequestOfCore450()), 0);
+			assertEquals(0, bridge.read(new RequestOfCore450()), 0);
+			assertEquals("logged once", 1, messages.size());
+			assertTrue(messages.get(0), messages.get(0).contains("needs UnBBayes core 4.51.0 or later"));
+		} finally {
+			logger.removeHandler(handler);
+		}
+	}
+
+	/** A getter that throws is an error, never a quiet "no limit" (#2650). */
+	@Test
+	public void aFailingGetterIsAnError() {
+		EngineDataLearner.SearchSecondsBridge bridge = new EngineDataLearner.SearchSecondsBridge(FailingRequest.class);
+		assertTrue(bridge.present());
+		try {
+			bridge.read(new FailingRequest());
+			fail("a broken getter must not read as no limit");
+		} catch (IllegalStateException e) {
+			assertEquals("broken getter", e.getMessage());
 		}
 	}
 

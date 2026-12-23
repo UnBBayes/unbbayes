@@ -73,6 +73,22 @@ issue #525). Phase 1, the service, is tracked in #715.
     same number in `details.retryAfterSeconds`. The status is always `ErrorCodes.status(code)`;
     `ErrorCodesDocTest` checks the ADR's table against it, and the OpenAPI document lists every code.
     New codes are additive: a client treats a `code` it does not know as an unknown error of that status.
+    **Sign-in** (#1351, #1347, `docs/design/web-login.md`): `unbbayes.web.auth.mode` is `off` by default, which is how every
+    release so far behaves. `on` signs people in with Google, GitHub or any OpenID Connect provider, keeps accounts and
+    sessions in the database (postgres profile), and adds CSRF protection for signing in and for state changes that a
+    `__Host-ubb_*` cookie authenticates (the editor echoes the `__Host-XSRF-TOKEN` cookie in `X-XSRF-TOKEN`; a request with
+    `Authorization: Bearer` ignores cookies and needs no token). Leave it off on a public server for now: who may open which
+    network comes with #1349. It fails to start unless it has:
+    - `unbbayes.web.auth.base-url`, the server's public address, for example `https://web.example.org`;
+    - a provider: `unbbayes.web.auth.google.client-id` and `client-secret`, the same under `github`, or
+      `unbbayes.web.auth.oidc.<id>.issuer-uri`, `client-id`, `client-secret` and optionally `name`. Register
+      `<base-url>/auth/callback/<google, github or id>` as the redirect address there. Pass secrets as environment
+      variables from a secret store, never in a file of the repository: `UNBBAYES_WEB_AUTH_GOOGLE_CLIENT_SECRET`, or
+      `UNBBAYES_WEB_AUTH_OIDC_<ID>_CLIENTSECRET` (no hyphen, no underscore) for the others;
+    - a database, and `allowed-origins` unless it listens on this computer only.
+    `POST /auth/login/<provider>` starts a sign-in, `POST /auth/logout` ends it, and `GET /api/account` says who is signed
+    in. Behind a proxy that ends TLS, set `unbbayes.web.trust-proxy=true`; do not set `server.forward-headers-strategy`.
+
     **Actions** (#1465): `POST /api/v1/networks/{id}/actions/{action}` runs any action of the action
     layer (the MCP tools' names and arguments; `GET /api/v1/actions` lists them). Read-only actions take
     `?version=N`. Edits are logged as author `rest`, with the `Idempotency-Key` header (a UUID) as their
@@ -139,7 +155,7 @@ npm ci && npm test                  # Node 20.19 or later
 npm run dev                         # http://localhost:5173, proxies /api and /ws to localhost:8080
 cd ../server
 mvn -B -Pclient package             # builds the editor into the jar; downloads its own Node
-java -jar target/unbbayes-web-server-1.0.0-rc2.jar   # http://localhost:8080/
+java -jar target/unbbayes-web-server-1.2.0-SNAPSHOT.jar   # http://localhost:8080/
 ```
 
 Browser tests (#959) drive the editor in Chromium against that jar, which they start themselves

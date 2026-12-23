@@ -69,6 +69,92 @@ A evidência fica na rede até você chamar `reset()`: para fazer várias pergun
 elas. Não rode duas inferências ao mesmo tempo, nem em redes diferentes: o núcleo guarda parte do estado em campos
 estáticos.
 
+### Consultar uma MEBN (UBF) sem janela
+
+A partir da versão 1.22.0, o plug-in MEBN tem `HeadlessMebn`: ele abre uma MTeoria (arquivo UBF, PR-OWL 1) e o seu
+arquivo de situação PowerLoom (`.plm`) uma vez, e cada `query` monta a SSBN com o algoritmo padrão do editor e
+devolve, para cada pergunta, os estados com as suas probabilidades. Nenhuma janela se abre, e os achados que você
+passa valem só para aquela chamada. Na 1.22.0, uma consulta cuja SSBN não pode ser montada pode fazer falhar as
+chamadas seguintes no mesmo programa; a próxima versão do MEBN corrige isso (#1771).
+
+Este programa pergunta que tipo de objeto é `Obj1` no exemplo *VehicleIdentification*, primeiro só com o arquivo de
+situação, depois com um relatório de imagem que diz que o objeto parece ter rodas (`Wheeled`). Ele precisa só do
+plug-in MEBN 1.22.0 ou posterior; o exemplo está na pasta dele, `examples/mebn/VehicleIdentification/`. Salve-o como
+`HeadlessQuery.java`:
+
+```java title="HeadlessQuery.java"
+import java.io.File;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+import unbbayes.prs.mebn.ssbn.HeadlessMebn;
+
+/** Asks ObjectType(Obj1) of VehicleIdentification without a window, before and after a finding. */
+public class HeadlessQuery {
+
+    public static void main(String[] args) throws Exception {
+        HeadlessMebn.Model model = HeadlessMebn.load(new File(args[0]), new File(args[1]));
+        List<HeadlessMebn.Question> questions =
+                Collections.singletonList(new HeadlessMebn.Question("ObjectType", "Obj1"));
+
+        print("The situation file alone:", HeadlessMebn.query(model,
+                Collections.<HeadlessMebn.Finding>emptyList(), questions));
+
+        HeadlessMebn.Finding wheeled =
+                new HeadlessMebn.Finding("ImageTypeReport", new String[] {"Rpt1"}, "Wheeled");
+        print("With ImageTypeReport(Rpt1) = Wheeled:",
+                HeadlessMebn.query(model, Arrays.asList(wheeled), questions));
+    }
+
+    private static void print(String title, HeadlessMebn.Result result) {
+        System.out.println(title + " an SSBN of " + result.getSsbnNodes() + " nodes, "
+                + result.getPrecision() + ":");
+        for (HeadlessMebn.Answer answer : result.getAnswers()) {
+            for (int i = 0; i < answer.getStates().size(); i++) {
+                System.out.println(String.format(Locale.ROOT, "  %-20s %-11s %6.2f %%", answer.getSsbnNode(),
+                        answer.getStates().get(i), 100 * answer.getMarginals()[i]));
+            }
+        }
+    }
+}
+```
+
+Compile e rode na pasta do UnBBayes, com o plug-in em `plugins/`:
+
+```sh
+M=plugins/unbbayes.prs.mebn-<versão>
+javac -cp "unbbayes.jar:lib/*:$M/*:$M/lib/*" HeadlessQuery.java
+java -cp ".:unbbayes.jar:lib/*:$M/*:$M/lib/*" HeadlessQuery \
+    $M/examples/mebn/VehicleIdentification/VehicleIdentification.ubf \
+    $M/examples/mebn/VehicleIdentification/VehicleIdentification.plm
+```
+
+```text title="Saída"
+The situation file alone: an SSBN of 6 nodes, float32:
+  ObjectType__Obj1     NonVehicle    3.28 %
+  ObjectType__Obj1     Tracked      94.91 %
+  ObjectType__Obj1     Wheeled       1.81 %
+With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
+  ObjectType__Obj1     NonVehicle    1.27 %
+  ObjectType__Obj1     Tracked      91.74 %
+  ObjectType__Obj1     Wheeled       6.99 %
+```
+
+Os números são os de uma consulta no editor, em `float32` (a precisão da árvore de junção; `getPrecision()` diz).
+Um nó, entidade ou estado desconhecido, um achado que contradiz o arquivo de situação ou uma SSBN que não pode ser
+montada lança uma `HeadlessMebnException` cujo `getCode()` diz qual foi; evidências de probabilidade zero no
+modelo dão `IMPOSSIBLE_EVIDENCE`, e evidências improváveis demais para `float32` são respondidas em precisão
+dupla, com `getPrecision()` igual a `float64` (ou dão `EVIDENCE_UNDERFLOW`, se essa conta não puder rodar). `result.toJson()` dá a resposta inteira em
+JSON, e `new HeadlessMebn.Options()` desliga a poda, limita as células do maior clique (`maxCells`), define um tempo
+limite ou acrescenta uma posterior em precisão dupla. Sem `maxCells`, valem os limites do próprio motor: o heap dividido por 2.048 bytes
+por célula (no mínimo 1.048.576 células) na tabela de um nó e 100.000.000 na árvore de junção estimada, verificados antes de montar as tabelas
+(`CELL_CAP_EXCEEDED` acima deles). `unbbayes.prs.mebn.ssbn.HeadlessMebnCli` faz o mesmo a partir de
+um arquivo JSON, na linha de comando. Os detalhes estão no
+[guia da biblioteca](../developer/library.md#query-a-mebn-ubf-without-a-window) (em inglês). Arquivos PR-OWL 2 ainda
+não são lidos ([#358](https://github.com/UnBBayes/unbbayes/issues/358)).
+
 ## A partir do Python e de chats com IA
 
 - **Python:** o pacote `unbbayes` é um cliente leve do servidor web do UnBBayes no seu computador; todo número vem do

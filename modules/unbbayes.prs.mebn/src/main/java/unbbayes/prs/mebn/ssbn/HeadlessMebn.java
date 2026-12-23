@@ -10,6 +10,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -22,17 +24,21 @@ import java.util.concurrent.TimeoutException;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
+import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.util.ApplicationPropertyHolder;
@@ -69,7 +75,10 @@ public final class HeadlessMebn {
 	static final String PRECISION = "float32";
 	/** What builds the SSBN: the same pieces {@link unbbayes.TextModeRunner} uses by default. */
 	/** The label of the optional double-precision posterior, written in the JSON when it was asked for. */
-	static final String DOUBLE_LABEL = "float64 re-summation on the SSBN's junction tree (record only; the answer is the float32 marginals)";
+	static final String DOUBLE_LABEL = "float64 re-summation on the SSBN's junction tree (record only; the answer is each answer's marginals)";
+
+	/** The precision of an answer that the junction tree's floats could not give, answered from the double-precision pass (#2792). */
+	static final String PRECISION_DOUBLE = "float64";
 	static final String ALGORITHM = "Laskey SSBN generator (BuilderStructureImpl), exact junction-tree inference";
 
 	private HeadlessMebn() {
@@ -168,9 +177,10 @@ public final class HeadlessMebn {
 		private final double[] marginals;
 		private final double[] doubleMarginals;
 		private final String doubleError;
+		private final String precision;
 
 		Answer(String node, String[] arguments, String ssbnNode, List<String> states, double[] marginals, double[] doubleMarginals,
-				String doubleError) {
+				String doubleError, String precision) {
 			this.node = node;
 			this.arguments = arguments;
 			this.ssbnNode = ssbnNode;
@@ -178,6 +188,16 @@ public final class HeadlessMebn {
 			this.marginals = marginals;
 			this.doubleMarginals = doubleMarginals;
 			this.doubleError = doubleError;
+			this.precision = precision;
+		}
+
+		/**
+		 * @return the precision of {@link #getMarginals()}: {@code float32}, the junction tree's, for nearly every answer, or
+		 *         {@code float64} when the findings were too improbable for floats and the answer comes from the double-precision
+		 *         pass (#2792)
+		 */
+		public String getPrecision() {
+			return precision;
 		}
 
 		/**
@@ -230,6 +250,49 @@ public final class HeadlessMebn {
 	}
 
 	/** The answers to the questions of one call, how they were computed, the size of the SSBN and where they came from. */
+	/**
+	 * The table of one SSBN node, as the LPD compiler filled it (#2012): the golden-table test stores these and compares them
+	 * after every change to the compiler.
+	 */
+	public static final class NodeTable {
+		private final String node;
+		private final List<String> variables;
+		private final float[] cells;
+
+		NodeTable(String node, List<String> variables, float[] cells) {
+			this.node = node;
+			this.variables = Collections.unmodifiableList(variables);
+			this.cells = cells;
+		}
+
+		/** @return the SSBN node's name, such as {@code DangerToSelf__ST0_T0} */
+		public String getNode() {
+			return node;
+		}
+
+		/**
+		 * @return the table's variables in the table's own order: the node first, then its parents; the first variable
+		 *         varies fastest in {@link #getValues()}
+		 */
+		public List<String> getVariables() {
+			return variables;
+		}
+
+		/** @return the table's cells (float32 values written in their shortest decimal form, as the answers are) */
+		public double[] getValues() {
+			double[] values = new double[cells.length];
+			for (int i = 0; i < values.length; i++) {
+				values[i] = Double.parseDouble(Float.toString(cells[i]));
+			}
+			return values;
+		}
+
+		/** @return the table's cells as the network keeps them, in float32, without the decimal round trip of {@link #getValues()} */
+		public float[] getCells() {
+			return cells.clone();
+		}
+	}
+
 	public static final class Result {
 		private final List<Answer> answers;
 		private final boolean pruningRan;
@@ -242,6 +305,7 @@ public final class HeadlessMebn {
 		private final String modelSha256;
 		private final String knowledgeBaseSha256;
 		private final String findingsSha256;
+		private SortedMap<String, NodeTable> nodeTables = Collections.unmodifiableSortedMap(new TreeMap<String, NodeTable>());
 
 		Result(List<Answer> answers, boolean pruningRan, boolean doublePosterior, int ssbnNodes, int largestClique, long largestCliqueCells,
 				long totalCells, Model model, String findingsSha256) {
@@ -261,6 +325,14 @@ public final class HeadlessMebn {
 		/** @return one answer per question, in the order the questions were given */
 		public List<Answer> getAnswers() {
 			return answers;
+		}
+
+		/**
+		 * @return the table of every node of the SSBN, by node name, when {@link Options#nodeTables(boolean)} asked for them;
+		 *         otherwise empty
+		 */
+		public SortedMap<String, NodeTable> getNodeTables() {
+			return nodeTables;
 		}
 
 		/** @return the precision the posteriors were computed in: the junction tree propagates in 32-bit floats */
@@ -327,7 +399,8 @@ public final class HeadlessMebn {
 		 * @return the result as JSON: {@code {"precision":..,"algorithm":..,"pruningRan":..,"ssbn":{"nodes":n,"largestClique":c,
 		 *         "largestCliqueCells":..,"totalCells":..},"provenance":{"engineVersion":..,"buildId":..,"modelSha256":..,
 		 *         "knowledgeBaseSha256":..,"findingsSha256":..},"answers":[{"node":..,"arguments":[..],"ssbnNode":..,
-		 *         "states":[..],"marginals":[..]}]}}; marginals are the float32 values written in their shortest decimal form
+		 *         "states":[..],"marginals":[..],"precision":..}]}}; marginals are the float32 values written in their shortest
+		 *         decimal form, unless the answer's own precision is float64 (#2792)
 		 */
 		public String toJson() {
 			StringBuilder sb = new StringBuilder();
@@ -357,7 +430,7 @@ public final class HeadlessMebn {
 				for (int j = 0; j < a.marginals.length; j++) {
 					sb.append(j > 0 ? "," : "").append(a.marginals[j]);
 				}
-				sb.append(']');
+				sb.append("],\"precision\":").append(quote(a.precision));
 				if (doublePosterior) {
 					sb.append(",\"doubleMarginals\":");
 					if (a.doubleMarginals == null) {
@@ -412,12 +485,26 @@ public final class HeadlessMebn {
 		UNKNOWN_TYPE,
 		/** a finding names a state the node does not have */
 		UNKNOWN_STATE,
-		/** the largest clique has more cells than {@link Options#maxCells(long)} allows */
+		/** a node's table, or the largest clique, has more cells than {@link Options#maxCells(long)} allows */
 		CELL_CAP_EXCEEDED,
 		/** the call took longer than {@link Options#timeoutMillis(long)} */
 		TIMEOUT,
 		/** the SSBN could not be built or has no node for a question (context nodes failed, contradicting finding, engine error) */
-		SSBN_FAILED
+		SSBN_FAILED,
+		/**
+		 * the findings of a question's SSBN have probability zero under the model: the model rules out the values they give,
+		 * alone or together, so no posterior exists. The message names the question and the SSBN's findings (#2731). Checked
+		 * in double precision with rescaled messages, so a probability that is only too small for floats, or for doubles, is not
+		 * reported as zero.
+		 */
+		IMPOSSIBLE_EVIDENCE,
+		/**
+		 * the junction tree's floats gave no posterior for a question (its marginals sum to zero or are not numbers), and the
+		 * double-precision check that would answer it, or show the evidence impossible, could not run (soft evidence, a clique too
+		 * large for one array, out of memory). The evidence is too improbable for floats, or impossible: which one is not known
+		 * (#2792). When the check runs, the question is answered from it instead, or fails with {@link #IMPOSSIBLE_EVIDENCE}.
+		 */
+		EVIDENCE_UNDERFLOW
 	}
 
 	/** The call could not be answered: {@link #getCode()} says why, the message says which input or limit. */
@@ -447,6 +534,16 @@ public final class HeadlessMebn {
 		private long maxCells = 0;
 		private long timeoutMillis = 0;
 		private boolean doublePosterior = false;
+		private boolean nodeTables = false;
+
+		/**
+		 * @param nodeTables also return the table of every SSBN node ({@link Result#getNodeTables()}); default false. The
+		 *                   golden-table test of the LPD compiler uses it (#2012).
+		 */
+		public Options nodeTables(boolean nodeTables) {
+			this.nodeTables = nodeTables;
+			return this;
+		}
 
 		/**
 		 * @param doublePosterior also sum each answer out in double precision on the SSBN's own junction tree (the method of
@@ -465,10 +562,15 @@ public final class HeadlessMebn {
 
 		/**
 		 * @param maxCells largest number of cells a clique table may have; more is a {@link ErrorCode#CELL_CAP_EXCEEDED} error
-		 *                 that gives the clique's size. It is checked after the build, once the junction tree exists: it
-		 *                 refuses the answer, but it does not bound the memory or the time the build itself takes, and it
-		 *                 cannot stop the engine from allocating a table too big for the memory. Use
-		 *                 {@link #timeoutMillis(long)} and the JVM's heap size for those. 0 (default) for no cap.
+		 *                 that gives the clique's size. It is checked twice. Before the node tables are filled, a node whose
+		 *                 own table (its states times its parents' states) passes the cap is refused at once, with its name
+		 *                 and size (#2477): that step cannot be stopped and is where a model with many parents spends its
+		 *                 time. After the build, once the junction tree exists, the largest clique is checked. The cap does
+		 *                 not bound the time or the memory of the junction tree step itself: use {@link #timeoutMillis(long)}
+		 *                 and the JVM's heap size for those. A cap replaces the engine's own table budget, and 0 (default)
+		 *                 leaves that budget in place: {@link SSBNTableBudget}, the heap over 2048 bytes a cell (at least 1,048,576) a table and an estimated
+		 *                 100,000,000 for the junction tree, checked before any table is built and also reported as
+		 *                 {@link ErrorCode#CELL_CAP_EXCEEDED} (#2592).
 		 */
 		public Options maxCells(long maxCells) {
 			this.maxCells = maxCells;
@@ -622,6 +724,31 @@ public final class HeadlessMebn {
 		}
 	}
 
+	/**
+	 * Fails the call, naming the nodes, when a resident node of the MTheory declares no states: an unfinished model. The
+	 * generator refuses such a model as a whole ({@code LaskeySSBNGenerator.sanityCheck}: one node with no states stops every
+	 * query, whatever it asks), and with a knowledge base the failure came first from PowerLoom as "Can't evaluate the term
+	 * null", because the node's state concept is an empty {@code (SETOF)} (#2480). A node whose states are the entities of a
+	 * type declares that type, so it passes here: its instances may still come from the knowledge base, and the generator
+	 * checks it once they are loaded.
+	 *
+	 * @param mebn the MTheory
+	 * @throws HeadlessMebnException {@link ErrorCode#SSBN_FAILED} naming each node that declares no states
+	 */
+	static void checkEveryNodeHasStates(MultiEntityBayesianNetwork mebn) throws HeadlessMebnException {
+		List<String> names = new ArrayList<String>();
+		for (ResidentNode node : mebn.getDomainResidentNodes()) {
+			if (node.getPossibleValueLinkList() == null || node.getPossibleValueLinkList().isEmpty()) {
+				names.add(node.getName());
+			}
+		}
+		if (!names.isEmpty()) {
+			throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN could not be built: the model is unfinished, "
+					+ names.size() + " resident node(s) declare no states, and the generator refuses a model with any: "
+					+ String.join(", ", names));
+		}
+	}
+
 	/** The call itself, without a time limit. */
 	private static Result run(Model model, Map<String, List<String>> entities, List<Finding> findings, List<Question> questions,
 			Options opt) throws HeadlessMebnException {
@@ -690,6 +817,7 @@ public final class HeadlessMebn {
 						extra.add(toFinding(mebn, f));
 					}
 				}
+				checkEveryNodeHasStates(mebn);
 				kb = service.fillKnowledgeBase(mebn, PowerLoomKB.getNewInstanceKB());
 				if (model.knowledgeBaseFile != null) {
 					kb.loadModule(model.knowledgeBaseFile, true);
@@ -714,22 +842,41 @@ public final class HeadlessMebn {
 					added.add(f);
 					kb.insertRandomVariableFinding(f);
 				}
-				SSBN ssbn = service.generateSSBN(queries, kb, newGenerator(opt.prune));
+				SSBN ssbn = service.generateSSBN(queries, kb, newGenerator(opt.prune, opt.maxCells));
 				return answers(ssbn, questions, opt, model, findingsHash);
 			} catch (HeadlessMebnException e) {
 				throw e;
 			} catch (Exception e) {
+				// the engine may wrap the early cell cap of newGenerator: give it its own code, not SSBN_FAILED
+				for (Throwable t = e; t != null; t = t.getCause()) {
+					if (t instanceof FamilyTooLarge || t instanceof SSBNTableTooLargeException) {
+						throw new HeadlessMebnException(ErrorCode.CELL_CAP_EXCEEDED, t.getMessage(), t);
+					}
+				}
 				throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN could not be built: " + e, e);
 			} finally {
-				// Empty the call's PowerLoom modules, whether the call worked or not. PowerLoom is one engine per JVM and finalises
-				// the definitions it still holds on every later call: a definition left over from a call whose SSBN failed (a
-				// context node that cannot be evaluated, a node with no states) made every later call fail too, on any model
-				// ("Can't evaluate the term null"), or hang (#1771, found by the golden tests). Emptying them keeps calls apart.
+				// Take the call's PowerLoom modules out of the engine, whether the call worked or not. PowerLoom is one engine per JVM
+				// and finalises the definitions it still holds on every later call: a definition left over from a call whose SSBN
+				// failed (a context node that cannot be evaluated, a node with no states) made every later call fail too, on any
+				// model ("Can't evaluate the term null"), or hang (#1771, found by the golden tests). Modules that stay, even
+				// emptied, pile up call after call and slow every later one (#2617). Destroying a module removes what it holds, so
+				// it is not emptied first: that was a fifth of a query. Another kind of knowledge base is emptied, as before.
 				if (kb != null) {
 					try {
-						kb.clearKnowledgeBase();
+						if (kb instanceof PowerLoomKB) {
+							((PowerLoomKB) kb).destroy();
+						} else {
+							kb.clearKnowledgeBase();
+						}
 					} catch (RuntimeException e) {
-						Debug.println(HeadlessMebn.class, "Could not empty the call's PowerLoom modules", e);
+						Debug.println(HeadlessMebn.class, "Could not remove the call's PowerLoom modules", e);
+						// the modules are still in the engine with what the call put in them: empty them at least, which is what
+						// kept calls apart before destroy() existed (#1771). A knowledge base whose destroy() failed still allows it.
+						try {
+							kb.clearKnowledgeBase();
+						} catch (RuntimeException e2) {
+							Debug.println(HeadlessMebn.class, "Could not empty the call's PowerLoom modules either", e2);
+						}
 					}
 				}
 				for (RandomVariableFinding f : added) {
@@ -747,16 +894,166 @@ public final class HeadlessMebn {
 		}
 	}
 
-	/** The Laskey generator with the parameters of the GUI's query: initialise, build, prune (unless switched off), generate the tables. */
-	private static LaskeySSBNGenerator newGenerator(boolean prune) {
+	/**
+	 * The Laskey generator with the parameters of the GUI's query: initialise, build, prune (unless switched off), generate the
+	 * tables. With a cell cap, the tables are not generated when one of them alone would pass the cap (#2477): see
+	 * {@link #largestFamily(SSBN, long)}.
+	 *
+	 * @param prune    whether the SSBN step prunes
+	 * @param maxCells the call's {@link Options#maxCells(long)}; 0 for no cap
+	 */
+	private static LaskeySSBNGenerator newGenerator(boolean prune, final long maxCells) {
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, prune ? "true" : "false");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
-		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters);
+		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters) {
+			@Override
+			protected void buildLocalDistribution(SSBN ssbn) throws MEBNException, SSBNNodeGeneralException {
+				// Filling the tables is the step that cannot be stopped and may run for hours: a node whose own table would
+				// pass the cap is refused before it starts, since the clique that holds that table would pass it anyway.
+				if (maxCells > 0) {
+					String refused = largestFamily(ssbn, maxCells);
+					if (refused != null) {
+						throw new FamilyTooLarge(refused);
+					}
+				}
+				super.buildLocalDistribution(ssbn);
+			}
+		};
 		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
+		if (maxCells > 0) {
+			// the call's cap replaces the engine's default table budget (#2592), so a cap above it is honoured
+			generator.setMaxTableCells(maxCells);
+		}
+		// No step-by-step log: nothing here reads it, and with a log the generator also saves every SSBN as an XMLBIF file under
+		// examples/MEBN/SSBN of the working folder (SSBNDebugInformationUtil), which was 28% of the time of a query (#2617); that save
+		// is off by default since #2778, and the log is still not needed here.
+		generator.setLogEnabled(false);
 		return generator;
+	}
+
+	/**
+	 * Looks for a node of the built (and pruned) SSBN whose table, the node's states times the states of each of its parents,
+	 * has more cells than {@code maxCells}, before the tables are generated (#2477).
+	 *
+	 * <p>A node's table is part of a clique of the junction tree (moralisation joins a node and its parents), so a node over
+	 * the cap means a clique over the cap: the call would be refused by {@link Options#maxCells(long)} anyway, after the
+	 * engine spent minutes or hours filling the table (LahoreBombing33 to 35: an "any" over every agent and venue gives
+	 * {@code IsAgentOf} 17 parents, about 3.9e8 cells). Parents the table step adds later (context fathers) only make tables
+	 * larger, so the count here never refuses a call the cap would let through.</p>
+	 *
+	 * @param ssbn     the SSBN after the structure step, with its simple nodes
+	 * @param maxCells the cap, more than 0
+	 * @return a message that names the first node over the cap and its size, or null when every table fits
+	 */
+	static String largestFamily(SSBN ssbn, long maxCells) {
+		for (SimpleSSBNNode node : ssbn.getSimpleSsbnNodeList()) {
+			long cells = states(node);
+			for (SimpleSSBNNode parent : node.getParents()) {
+				cells = saturatedProduct(cells, states(parent));
+			}
+			if (cells > maxCells) {
+				// the same words as the clique check of answers(), "N cells (V variables)": the node and its parents
+				return "The table of SSBN node " + node + " has "
+						+ (cells == Long.MAX_VALUE ? "more than " + Long.MAX_VALUE : String.valueOf(cells))
+						+ " cells (" + (node.getParents().size() + 1) + " variables), more than the cap of " + maxCells
+						+ "; it was refused before it was built";
+			}
+		}
+		return null;
+	}
+
+	/** @return the number of states the node's table gives it: its resident node's states, entity states included */
+	private static long states(SimpleSSBNNode node) {
+		return Math.max(1, node.getResidentNode().getPossibleValueListIncludingEntityInstances().size());
+	}
+
+	/** @return a times b, or {@link Long#MAX_VALUE} when that does not fit in a long (a and b are at least 1) */
+	private static long saturatedProduct(long a, long b) {
+		return a > Long.MAX_VALUE / b ? Long.MAX_VALUE : a * b;
+	}
+
+	/**
+	 * The double-precision pass of a question whose float marginals give no posterior; a field so that a test can make it fail.
+	 * For tests only: production code never assigns it (the module runs no tests in parallel in one JVM).
+	 */
+	static java.util.function.BiFunction<ProbabilisticNetwork, ProbabilisticNode, double[]> exactPass = DoublePosterior::marginal;
+
+	/**
+	 * A question whose float marginals sum to zero, or are not numbers (#2731, #2792): the junction tree propagated evidence whose
+	 * probability is zero, or too small for its floats, and normalising zeros gives zeros. The double-precision pass, which rescales
+	 * its messages, tells the two apart:
+	 * <ul>
+	 * <li>it finds a posterior: the evidence is only very improbable, and the question is answered from that pass (#2792);</li>
+	 * <li>the evidence has probability exactly zero: the call fails with {@link ErrorCode#IMPOSSIBLE_EVIDENCE}, naming the question
+	 * and the findings of its SSBN;</li>
+	 * <li>the pass cannot run: the call fails with {@link ErrorCode#EVIDENCE_UNDERFLOW}. A marginal that sums to zero is never
+	 * returned.</li>
+	 * </ul>
+	 *
+	 * @return the marginals to answer with
+	 */
+	private static double[] answerOrRefuse(SSBN ssbn, ProbabilisticNetwork net, ProbabilisticNode node, Question q)
+			throws HeadlessMebnException {
+		String name = q.node + "(" + String.join(",", q.arguments) + ")";
+		double[] exact;
+		try {
+			exact = exactPass.apply(net, node);
+		} catch (RuntimeException e) {
+			throw underflow(name, String.valueOf(e.getMessage()), e);
+		} catch (OutOfMemoryError e) {
+			throw underflow(name, "out of memory", null);
+		}
+		double sum = 0;
+		boolean numbers = exact != null;
+		if (numbers) {
+			for (double d : exact) {
+				numbers &= !Double.isNaN(d) && !Double.isInfinite(d) && d >= 0;
+				sum += d;
+			}
+		}
+		if (numbers && sum > 0) {
+			return exact; // the evidence is possible: the float zeros were underflow (#2792)
+		}
+		if (exact != null && !numbers && !allNaN(exact)) {
+			throw underflow(name, "the double-precision pass gave " + java.util.Arrays.toString(exact), null);
+		}
+		List<String> findings = new ArrayList<String>();
+		for (SimpleSSBNNode f : ssbn.getFindingList()) {
+			if (f.getProbNode() != null && f.getState() != null) {
+				findings.add(f.getShortName() + " = " + f.getState().getName());
+			}
+		}
+		throw new HeadlessMebnException(ErrorCode.IMPOSSIBLE_EVIDENCE, "The findings have probability zero under the model, so "
+				+ name + " has no posterior: the model rules out "
+				+ (findings.isEmpty() ? "the evidence of its SSBN" : (findings.size() == 1 ? "the finding " : "these findings, alone or together: ")
+						+ String.join("; ", findings)));
+	}
+
+	private static boolean allNaN(double[] x) {
+		for (double d : x) {
+			if (!Double.isNaN(d)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static HeadlessMebnException underflow(String question, String why, Throwable cause) {
+		return new HeadlessMebnException(ErrorCode.EVIDENCE_UNDERFLOW, "The junction tree gave no posterior for " + question
+				+ ": the probability of the findings is too small for its floats, or zero. The double-precision check that would tell "
+				+ "which could not run: " + why, cause);
+	}
+
+	/** The early cell cap of {@link #newGenerator(boolean, long)}: thrown inside the engine, read back as {@link ErrorCode#CELL_CAP_EXCEEDED}. */
+	private static final class FamilyTooLarge extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+
+		FamilyTooLarge(String message) {
+			super(message);
+		}
 	}
 
 	/** Resolves the names of a finding against the MTheory, without changing it. */
@@ -820,10 +1117,17 @@ public final class HeadlessMebn {
 			}
 			List<String> states = new ArrayList<String>();
 			double[] marginals = new double[node.getStatesSize()];
+			double sum = 0;
 			for (int i = 0; i < marginals.length; i++) {
 				states.add(node.getStateAt(i));
 				// the network keeps floats: go through the float's own decimal form, so 0.1f is written 0.1
 				marginals[i] = Double.parseDouble(Float.toString(node.getMarginalAt(i)));
+				sum += marginals[i];
+			}
+			String precision = PRECISION;
+			if (!(sum > 0)) {
+				marginals = answerOrRefuse(ssbn, net, node, q);
+				precision = PRECISION_DOUBLE;
 			}
 			double[] doubleMarginals = null;
 			String doubleError = null;
@@ -836,9 +1140,37 @@ public final class HeadlessMebn {
 					doubleError = "out of memory in the double-precision pass";
 				}
 			}
-			answers.add(new Answer(q.node, q.arguments, node.getName(), states, marginals, doubleMarginals, doubleError));
+			answers.add(new Answer(q.node, q.arguments, node.getName(), states, marginals, doubleMarginals, doubleError, precision));
 		}
-		return new Result(answers, opt.prune, opt.doublePosterior, net.getNodeCount(), largest, largestCells, totalCells, model, findingsHash);
+		Result result = new Result(answers, opt.prune, opt.doublePosterior, net.getNodeCount(), largest, largestCells, totalCells, model,
+				findingsHash);
+		if (opt.nodeTables) {
+			result.nodeTables = Collections.unmodifiableSortedMap(nodeTables(net));
+		}
+		return result;
+	}
+
+	/** The table of every probabilistic node of the network, by node name (#2012). */
+	private static SortedMap<String, NodeTable> nodeTables(ProbabilisticNetwork net) {
+		SortedMap<String, NodeTable> tables = new TreeMap<String, NodeTable>();
+		for (Node n : net.getNodes()) {
+			if (!(n instanceof ProbabilisticNode)) {
+				continue;	// decision and utility nodes have no table the LPD compiler fills
+			}
+			PotentialTable cpt = ((ProbabilisticNode) n).getProbabilityFunction();
+			List<String> variables = new ArrayList<String>();
+			for (int i = 0; i < cpt.getVariablesSize(); i++) {
+				variables.add(cpt.getVariableAt(i).getName());
+			}
+			// the float cells as they are: the decimal form is made only when asked (getValues), since a table can have 400,000
+			// cells and the golden run reads every table of every SSBN (#2012)
+			float[] cells = new float[cpt.tableSize()];
+			for (int i = 0; i < cells.length; i++) {
+				cells[i] = cpt.getValue(i);
+			}
+			tables.put(n.getName(), new NodeTable(n.getName(), variables, cells));
+		}
+		return tables;
 	}
 
 	/** The SSBN node with this name: the exact name first, else the one that differs only in case. */

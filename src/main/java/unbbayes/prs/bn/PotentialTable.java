@@ -508,6 +508,13 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	 * @see #dataPT
 	 */
 	protected void sum(int index) {
+		if ( sumOperation == null) {
+			// ensure the operation exists
+			sumOperation = DEFAULT_MARGINALIZATION_OP;
+		}
+		if (sumInPlace(index)) {
+			return;
+		}
 		if (isToUseSingletonArrayOfRemovedCellInDataPT) {
 			// reuse the current thread's array to avoid garbage; no other thread touches it (#816)
 			boolean[] buffer = removedCellBuffers.get();
@@ -531,10 +538,6 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 				Arrays.fill(isRemovedCellInDataPT, 0, dataPT.size, false);
 			}
 		}
-		if ( sumOperation == null) {
-			// ensure the operation exists
-			sumOperation = DEFAULT_MARGINALIZATION_OP;
-		}
 		sumAux(variableList.size() - 1, index, 0, 0, isRemovedCellInDataPT);
 		
 		int j = 0;
@@ -546,6 +549,47 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 		}
 		
 		dataPT.size = j;
+	}
+
+	/**
+	 * Sums out a variable with plain loops, for the default operation (the addition) only. The result is bit for bit the one
+	 * of {@link #sumAux(int, int, int, int, boolean[])}: each cell that stays starts from the variable's state 0 and adds
+	 * the last state first, down to state 1. The order matters because the cells are floats. (#2684)
+	 * @param index : index of the variable to sum out
+	 * @return false, with nothing changed, if the table needs the general code: another {@link ISumOperation}, or factors
+	 * or a size that do not match the variables
+	 */
+	private boolean sumInPlace(int index) {
+		if (sumOperation.getClass() != SumOperation.class) {
+			return false;
+		}
+		int cells = 1;
+		for (int c = 0; c < variableList.size(); c++) {
+			if (factorsPT[c] != cells) {
+				return false;
+			}
+			cells *= variableList.get(c).getStatesSize();
+		}
+		if (cells != dataPT.size || cells == 0) {
+			return false;
+		}
+		final float[] data = dataPT.data;
+		final int stride = factorsPT[index];	// cells between two states of the variable
+		final int block = stride * variableList.get(index).getStatesSize();
+		int to = 0;
+		for (int from = 0; from < cells; from += block, to += stride) {
+			// the sums go straight to their final place, which is never after the cells still to read
+			if (to != from) {
+				System.arraycopy(data, from, data, to, stride);
+			}
+			for (int state = from + block - stride; state > from; state -= stride) {
+				for (int k = 0; k < stride; k++) {
+					data[to + k] += data[state + k];
+				}
+			}
+		}
+		dataPT.size = to;
+		return true;
 	}
 	
 	
@@ -935,7 +979,7 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 		
 		switch (operator) {
 			case PRODUCT_OPERATOR:
-				fastOpTabProd(0, 0, 0, index, tab);
+				fastOpTabProd(index, tab);
 				break;
 				
 			case PLUS_OPERATOR:
@@ -970,23 +1014,54 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 		}
 	}
 
-	private void fastOpTabProd(int c, int linearA, int linearB, int index[], PotentialTable tab) {
-		
-		if (c >= variableList.size()) {
-//			dataPT.data[linearA] *= tab.dataPT.data[linearB];
-			dataPT.data[linearA] *= tab.getValue(linearB);
-			return;						
+	/**
+	 * Multiplies each cell of this table by the matching cell of another one. It walks this table in memory order; each cell
+	 * is one product, so the order does not change the result. (#2684)
+	 * @param index for each variable of this table, its position in the other table, or -1 if it is not there
+	 * @param tab the other table
+	 */
+	private void fastOpTabProd(int index[], PotentialTable tab) {
+		final int variables = variableList.size();
+		if (variables == 0) {
+			dataPT.data[0] *= tab.getValue(0);
+			return;
 		}
-		if (index[c] == -1) {
-			for (int i = variableList.get(c).getStatesSize() - 1; i >= 0; i--) {						
-				fastOpTabProd(c+1, linearA + i*factorsPT[c] , linearB, index, tab);
+		final int[] states = new int[variables];
+		final int[] steps = new int[variables];	// how far one state of each variable moves in the other table
+		int cells = 1;
+		for (int c = 0; c < variables; c++) {
+			states[c] = variableList.get(c).getStatesSize();
+			steps[c] = index[c] == -1 ? 0 : tab.factorsPT[index[c]];
+			cells *= states[c];
+		}
+		final float[] data = dataPT.data;
+		final int[] state = new int[variables];
+		final int firstStates = states[0];
+		final int firstStep = steps[0];
+		int linearB = 0;
+		for (int linearA = 0; linearA < cells; linearA += firstStates) {
+			if (firstStep == 0) {
+				final float factor = tab.getValue(linearB);
+				for (int i = 0; i < firstStates; i++) {
+					data[linearA + i] *= factor;
+				}
+			} else {
+				for (int i = 0; i < firstStates; i++) {
+					data[linearA + i] *= tab.getValue(linearB + i * firstStep);
+				}
 			}
-		} else {
-			for (int i = variableList.get(c).getStatesSize() - 1; i >= 0; i--) {						
-				fastOpTabProd(c+1, linearA + i*factorsPT[c] , linearB + i*tab.factorsPT[index[c]], index, tab);
+			// next combination of the other variables' states
+			for (int c = 1; c < variables; c++) {
+				linearB += steps[c];
+				if (++state[c] < states[c]) {
+					break;
+				}
+				linearB -= steps[c] * states[c];
+				state[c] = 0;
 			}
 		}
 	}
+
 	
 	private void fastOpTabDiv(int c, int linearA, int linearB, int index[], PotentialTable tab) {
 		if (c >= variableList.size()) {

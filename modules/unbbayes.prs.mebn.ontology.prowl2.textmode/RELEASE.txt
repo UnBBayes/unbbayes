@@ -1,3 +1,15 @@
+UNBBAYES PLUGIN - PR-OWL 2 TEXTMODE VERSION 1.1.1
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Needs core 4.37.52 or later (the first with SVG icon support).
+Its editor tab icons need MEBN 1.21.0 or later (#1805); with an older MEBN the two tabs show no icon. The release that ships it raises its MEBN import to 1.21.0.
+
+BUG LIST
+Number	Request ID	Summary
+1	2544		The README.txt in the plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page (https://unbbayes.org/unbbayes/get-started/install/).
+2	2620		File > Open of a .ubf: UnBBayes File with PR-OWL 2 and structural reasoner claims only the files that declare Version=2.0, so it is no longer offered for PR-OWL 1 or PR-OWL 2 RL files, and with only this plug-in installed a PR-OWL 2 file such as VehicleIdentification.ubf opens with no question.
+
+
 UNBBAYES PLUGIN - PR-OWL 2 TEXTMODE VERSION 1.1.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.

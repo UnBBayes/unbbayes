@@ -6,7 +6,7 @@
 	<name>UnBBayes Learning</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.15.0-SNAPSHOT</version>
+	<version>1.17.0-SNAPSHOT</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	
 	<licenses>
@@ -158,14 +158,19 @@
 		<!-- The released core this Learning release is pinned to (versioning.md section 8, #1503), from Maven
 		     Central. A property, so set_versions.py, which moves every literal core version to the core's own
 		     SNAPSHOT, leaves the pin alone, and its sibling check does not read it as a stale version. -->
-		<unbbayes.core.release>4.49.0</unbbayes.core.release>
+		<unbbayes.core.release>4.50.0</unbbayes.core.release>
 		<!-- The core the module is built and tested on (#1088, as #2130/#2133 for MEBN learning): the reactor's
 		     4.49.0-SNAPSHOT, which "mvn install" of the repository root puts in the local repository, so the plug-in
 		     can use core API that is on main but not yet released (DataLearner, #2152). Install the root core from
 		     main, never from a branch. The "release" profile sets it to unbbayes.core.release, so a release is built
 		     only on a released core: Learning 1.16.0 needs a core release with DataLearner (4.50.0) and the pin
 		     raised to it, and until then its release build fails on the missing class. Move it with the core's version. -->
-		<unbbayes.core.version>4.49.0-SNAPSHOT</unbbayes.core.version>
+		<unbbayes.core.version>4.51.0-SNAPSHOT</unbbayes.core.version>
+		<!-- Whether the core under test has DataLearner.Request.getSearchSeconds (#2481, core 4.51.0). True on main, so
+		     EngineDataLearnerTest fails if the core lacks it; the release profile, built on core 4.50.0, sets it false and
+		     the three time-limit tests are skipped there (#2811, Uber TL ruling). Remove with #2650's bridge when
+		     unbbayes.core.release reaches 4.51.0. -->
+		<unbbayes.core.expectSearchSeconds>true</unbbayes.core.expectSearchSeconds>
    		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
  	</properties>
 	
@@ -176,6 +181,11 @@
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
 				<version>3.5.4</version>
+				<configuration>
+					<systemPropertyVariables>
+						<unbbayes.core.expectSearchSeconds>${unbbayes.core.expectSearchSeconds}</unbbayes.core.expectSearchSeconds>
+					</systemPropertyVariables>
+				</configuration>
 			</plugin>
 			<plugin>
 				<artifactId>maven-compiler-plugin</artifactId>
@@ -216,7 +226,7 @@
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
 			<!-- the reactor's core, not Central: the core's tests jar is not published (#1642). Test scope only. -->
-			<version>4.49.0-SNAPSHOT</version>
+			<version>4.51.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
@@ -305,6 +315,8 @@
 				<release.allowSnapshots>false</release.allowSnapshots>
 				<!-- a release builds on the released core only (see unbbayes.core.version above) -->
 				<unbbayes.core.version>${unbbayes.core.release}</unbbayes.core.version>
+				<!-- core 4.50.0 has no search time limit (#2811) -->
+				<unbbayes.core.expectSearchSeconds>false</unbbayes.core.expectSearchSeconds>
 			</properties>
 			<build>
 				<plugins>

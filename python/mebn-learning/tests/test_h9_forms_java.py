@@ -25,7 +25,7 @@ pytestmark = pytest.mark.skipif(
 H9DIR = Path(__file__).resolve().parents[3] / "modules/unbbayes.learning.mebn/src/test/resources/h9"
 NO_CAP = 10**15
 # Where to look for a query whose direct form has the larger clique: h9-02 case-03 query 0 is one on the development runs at 7996f19cc (32 cells against
-# 12), but the sizes depend on the core's triangulation (the released 4.49.0 core of the bridge jar has no min-fill, #2109), so the test finds one with
+# 12), but the sizes depend on the core's triangulation (a released core without min-fill, #2109, such as the 4.49.0 the bridge jar was first built on, gives other sizes), so the test finds one with
 # the engine on the class path instead of assuming it.
 SEARCH = [(2, c) for c in (3, 0, 1, 2, 4, 5, 6, 7, 8, 9)] + [(s, c) for s in (4, 12, 18) for c in range(10)]
 

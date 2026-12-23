@@ -115,6 +115,21 @@ public class GibbsSamplingSSBNExamplesTest {
 		return n.getMarginalAt(n.getStateIndex(state));
 	}
 
+	/**
+	 * The seeded chain itself, not only its accuracy (#2745): with this seed and no time limit the marginals are these
+	 * numbers to the last bit, as before the block move was factorised. A change to the sampler that changes the chain
+	 * (another draw order, another rounding of the block's joint distribution) fails here, even if the answer stays
+	 * within {@link #TOLERANCE}; if the new chain is right, put its numbers here and say why in the pull request.
+	 */
+	static void assertSameBits(SSBN ssbn, String node, double... expected) {
+		ProbabilisticNode n = (ProbabilisticNode) ssbn.getNetwork().getNode(node);
+		assertNotNull(node + " in " + ssbn.getNetwork().getNodes(), n);
+		assertEquals(node + " states", expected.length, n.getStatesSize());
+		for (int i = 0; i < expected.length; i++) {
+			assertEquals(node + " state " + i, expected[i], (double) n.getMarginalAt(i), 0.0);
+		}
+	}
+
 	static int gibbsWarnings(SSBN ssbn) {
 		int count = 0;
 		if (ssbn.getWarningList() != null) {
@@ -139,6 +154,11 @@ public class GibbsSamplingSSBNExamplesTest {
 				assertEquals(parent + ", seed " + seed, 0.5, probability(ssbn, parent, "Yes"), TOLERANCE);
 			}
 			assertEquals("warnings, seed " + seed, 0, gibbsWarnings(ssbn));
+			if (seed == 1) {
+				assertSameBits(ssbn, "OR__a", 0.12808388471603394, 0.8719161152839661);
+			} else if (seed == 2) {
+				assertSameBits(ssbn, "OR__a", 0.12031249701976776, 0.879687488079071);
+			}
 		}
 	}
 
@@ -165,6 +185,15 @@ public class GibbsSamplingSSBNExamplesTest {
 			assertEquals("P(Un), seed " + seed, STARSHIP_EXACT, probability(ssbn, "DangerToSelf__ST0_T0", "Un"),
 					TOLERANCE);
 			assertEquals("warnings, seed " + seed, 0, gibbsWarnings(ssbn));
+			if (seed == 1) {
+				assertSameBits(ssbn, "DangerToSelf__ST0_T0", 0.139357790350914, 0.045344095677137375, 0.07172335684299469,
+						0.7435747385025024);
+				assertSameBits(ssbn, "HarmPotential__st3_T0", 0.39038947224617004, 0.6096104979515076, 0.0);
+				assertSameBits(ssbn, "OperatorSpecies__st3", 3.726756040123291E-5, 0.1759575754404068, 0.19997963309288025,
+						0.23363277316093445, 0.32099053263664246, 0.06940222531557083);
+				assertSameBits(ssbn, "ZoneEShips__z2", 0.32364189624786377, 0.22950167953968048, 0.2127084881067276,
+						0.14459535479545593, 0.08955256640911102);
+			}
 		}
 	}
 

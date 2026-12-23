@@ -163,6 +163,8 @@ public class AssistantPanel extends JPanel {
 
 	private static final String SETUP = "setup";
 	private static final String CHAT = "chat";
+	/** Google's terms for the Gemini API, linked from the notes on its rules (#2906). */
+	static final String GEMINI_TERMS = "https://ai.google.dev/gemini-api/terms";
 	/** Links the conversation handles itself: {@code undo/ID}, {@code redo/ID}, {@code lesson/ID}, {@code new}, {@code open}. */
 	static final String LINK = "unbbayes-assistant:";
 	/** How many example questions the welcome offers as buttons ({@code example1} ...). */
@@ -234,8 +236,11 @@ public class AssistantPanel extends JPanel {
 	private final JTextField urlField = new JTextField(12);
 	private final JPasswordField keyField = new JPasswordField(12);
 	private final JLabel keyLabel = new JLabel();
+	private final JLabel modelRowLabel = new JLabel(), urlLabel = new JLabel();
 	private final JButton keyLink = new JButton();
 	private final JLabel privacyNote = new JLabel();
+	/** Google's two rules for Gemini, shown whenever it is selected, above the key (#2906). */
+	private final JPanel geminiNotes = new JPanel();
 	private final JLabel ollamaNote = new JLabel();
 	private final JLabel setupMessage = new JLabel(" ");
 	private List<String> ollamaModels;
@@ -344,25 +349,34 @@ public class AssistantPanel extends JPanel {
 			@Override
 			public java.awt.Component getListCellRendererComponent(JList<?> list, Object value, int index,
 					boolean selected, boolean focus) {
-				Object label = value instanceof Provider ? text("provider." + ((Provider) value).name()) : value;
+				Object label = value instanceof Provider ? text("provider." + ((Provider) value).name())
+						: text("chooseService"); // nothing is selected yet (#2906)
 				return super.getListCellRendererComponent(list, label, index, selected, focus);
 			}
 		});
 		providerBox.addActionListener(e -> providerChanged());
 		c.gridwidth = 1;
 		row(form, c, text("provider"), providerBox);
-		row(form, c, text("model"), modelField);
-		row(form, c, text("baseUrl"), urlField);
+		c.gridx = 0;
+		c.gridy++;
+		c.gridwidth = 2;
+		form.add(buildGeminiNotes(), c);
+		c.gridwidth = 1;
+		row(form, c, modelRowLabel, modelField);
+		row(form, c, urlLabel, urlField);
 		row(form, c, keyLabel, keyField);
 		keyLabel.setText(text("apiKey"));
+		modelRowLabel.setText(text("model"));
+		urlLabel.setText(text("baseUrl"));
 
 		c.gridx = 1;
 		c.gridy++;
-		keyLink.setBorderPainted(false);
-		keyLink.setContentAreaFilled(false);
-		keyLink.setForeground(linkColor());
-		keyLink.setHorizontalAlignment(JButton.LEFT);
-		keyLink.addActionListener(e -> browse(((Provider) providerBox.getSelectedItem()).getKeyPage()));
+		styleAsLink(keyLink);
+		keyLink.addActionListener(e -> {
+			Provider provider = (Provider) providerBox.getSelectedItem();
+			// with nothing selected, the link offers Ollama (#2906)
+			browse((provider == null ? Provider.OLLAMA : provider).getKeyPage());
+		});
 		form.add(keyLink, c);
 
 		thinkingBox.setRenderer(new DefaultListCellRenderer() {
@@ -413,6 +427,44 @@ public class AssistantPanel extends JPanel {
 		return scroll;
 	}
 
+	/** Makes a button look like a link; it stays a button for the keyboard and screen readers. */
+	private static void styleAsLink(JButton button) {
+		button.setBorderPainted(false);
+		button.setContentAreaFilled(false);
+		button.setForeground(linkColor());
+		button.setHorizontalAlignment(JButton.LEFT);
+	}
+
+	/**
+	 * Google's rule for some regions and what it may do with free-tier data, each with its link
+	 * (#2906). They sit under the service, so they are read before a key is pasted or saved.
+	 * The links are buttons, because links inside a text have no role for screen readers (#1855).
+	 */
+	private JComponent buildGeminiNotes() {
+		geminiNotes.setLayout(new BoxLayout(geminiNotes, BoxLayout.Y_AXIS));
+		geminiNotes.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createMatteBorder(0, 3, 0, 0, accentColor()),
+				BorderFactory.createEmptyBorder(2, 10, 2, 0)));
+		addGeminiNote("geminiRegion", "geminiTerms", GEMINI_TERMS);
+		geminiNotes.add(Box.createVerticalStrut(6));
+		addGeminiNote("geminiFree", "geminiGuide", DocsLinks.hostedModel(locale).toString());
+		return geminiNotes;
+	}
+
+	private void addGeminiNote(String key, String linkKey, String url) {
+		JLabel note = new JLabel("<html><body style='width: 255px'><b>" + escape(text(key + "Title")) + "</b> "
+				+ escape(text(key)) + "</body></html>");
+		note.setAlignmentX(LEFT_ALIGNMENT);
+		geminiNotes.add(note);
+		JButton link = new JButton("<html><u>" + escape(text(linkKey)) + "</u></html>");
+		styleAsLink(link);
+		link.setMargin(new Insets(2, 0, 2, 0));
+		link.getAccessibleContext().setAccessibleName(text(linkKey));
+		link.setAlignmentX(LEFT_ALIGNMENT);
+		link.addActionListener(e -> browse(url));
+		geminiNotes.add(link);
+	}
+
 	private static void row(JPanel form, GridBagConstraints c, Object label, JComponent field) {
 		c.gridy++;
 		c.gridx = 0;
@@ -432,15 +484,16 @@ public class AssistantPanel extends JPanel {
 	public void showSetup() {
 		ollamaModels = ChatClient.detectOllamaModels(transport, Provider.OLLAMA.getBaseUrl());
 		Provider provider = settings.getProvider();
-		if (provider == null) {
-			// the plan's order: Ollama if it runs with a model, else a free Gemini key
-			provider = ollamaModels != null && !ollamaModels.isEmpty() ? Provider.OLLAMA : Provider.GEMINI;
+		if (provider == null && ollamaModels != null && !ollamaModels.isEmpty()) {
+			// Ollama if it runs with a model; else nothing: a hosted service is the user's choice (#2906)
+			provider = Provider.OLLAMA;
 		}
 		providerBox.setSelectedItem(provider);
 		providerChanged();
-		if (provider == settings.getProvider()) {
+		if (provider != null && provider == settings.getProvider()) {
 			modelField.setText(settings.getModel());
 			urlField.setText(settings.getBaseUrl());
+			urlField.setCaretPosition(0);
 			keyField.setText(settings.getApiKey() == null ? "" : settings.getApiKey());
 		}
 		askFirstBox.setSelected(settings.isAskFirst());
@@ -477,12 +530,27 @@ public class AssistantPanel extends JPanel {
 
 	private void providerChanged() {
 		Provider provider = (Provider) providerBox.getSelectedItem();
+		setupMessage.setText(" ");
+		geminiNotes.setVisible(provider == Provider.GEMINI);
+		modelField.setEnabled(provider != null);
+		urlField.setEnabled(provider != null);
+		modelRowLabel.setEnabled(provider != null);
+		urlLabel.setEnabled(provider != null);
+		ollamaNote.setVisible(provider == null || provider == Provider.OLLAMA);
+		ollamaNote.setText("<html><body style='width: 270px'>" + escape(ollamaModels == null ? text("ollamaMissing")
+				: ollamaModels.isEmpty() ? text("ollamaNoModel") : text("ollamaRunning", String.join(", ", ollamaModels)))
+				+ "</body></html>");
+		if (provider == null) {
+			nothingChosen();
+			return;
+		}
 		String model = provider.getDefaultModel();
 		if (provider == Provider.OLLAMA && ollamaModels != null && !ollamaModels.isEmpty()) {
 			model = unbbayes.assistant.LocalModels.pick(ollamaModels); // the best installed one (#711)
 		}
 		modelField.setText(model);
 		urlField.setText(provider.getBaseUrl());
+		urlField.setCaretPosition(0); // a long address shows its start, https://...
 		keyField.setText("");
 		keyField.setEnabled(provider.needsKey() || provider == Provider.CUSTOM);
 		keyLabel.setEnabled(keyField.isEnabled());
@@ -495,15 +563,29 @@ public class AssistantPanel extends JPanel {
 						displayPath(new File(settingsFolder, AssistantSettings.FILE_NAME))))
 						: "")
 				+ "</body></html>");
-		ollamaNote.setVisible(provider == Provider.OLLAMA);
-		ollamaNote.setText("<html><body style='width: 270px'>" + escape(ollamaModels == null ? text("ollamaMissing")
-				: ollamaModels.isEmpty() ? text("ollamaNoModel") : text("ollamaRunning", String.join(", ", ollamaModels)))
-				+ "</body></html>");
+	}
+
+	/** The setup screen before the user picks a service: empty fields, and what Ollama gives (#2906). */
+	private void nothingChosen() {
+		modelField.setText("");
+		urlField.setText("");
+		keyField.setText("");
+		keyField.setEnabled(false);
+		keyLabel.setEnabled(false);
+		keyLink.setVisible(ollamaModels == null); // running without a model, it needs no install
+		keyLink.setText("<html><u>" + escape(text("installOllama")) + "</u></html>");
+		privacyNote.setText("<html><body style='width: 270px'>" + escape(text("nothingChosen")) + "</body></html>");
 	}
 
 	private void saveSetup() {
+		if (providerBox.getSelectedItem() == null) {
+			setupMessage.setText(text("chooseService"));
+			return;
+		}
 		AssistantSettings next = new AssistantSettings();
 		next.setProvider((Provider) providerBox.getSelectedItem());
+		// with Gemini selected, its notes are on this screen
+		next.setGeminiNotesSeen(settings.isGeminiNotesSeen() || next.getProvider() == Provider.GEMINI);
 		next.setModel(modelField.getText().trim());
 		next.setBaseUrl(urlField.getText().trim());
 		String key = new String(keyField.getPassword()).trim();
@@ -826,6 +908,12 @@ public class AssistantPanel extends JPanel {
 	 * Tab order, so Shift-Tab reaches them (#2164).
 	 */
 	private void welcome() {
+		if (geminiNotesDue()) {
+			append("<div class='msg'><p><b>" + escape(text("geminiRegionTitle")) + "</b> " + escape(text("geminiRegion"))
+					+ " <a href='" + GEMINI_TERMS + "'>" + escape(text("geminiTerms")) + "</a></p><p><b>"
+					+ escape(text("geminiFreeTitle")) + "</b> " + escape(text("geminiFree")) + " <a href='"
+					+ DocsLinks.hostedModel(locale) + "'>" + escape(text("geminiGuide")) + "</a></p></div>");
+		}
 		note(text(settings.isAskFirst() ? "welcomeAskFirst" : "welcome"));
 		startersPanel.setVisible(true);
 		startersPanel.revalidate();
@@ -1161,6 +1249,27 @@ public class AssistantPanel extends JPanel {
 		});
 	}
 
+	/** True for a Gemini key saved before the setup screen had Google's rules (#2906). */
+	private boolean geminiNotesDue() {
+		return settings.getProvider() == Provider.GEMINI && !settings.isGeminiNotesSeen();
+	}
+
+	/**
+	 * Remembers that the notes were shown, once a message is sent below them. Until then they
+	 * come back, so opening the panel by accident does not use up their one showing.
+	 */
+	private void geminiNotesSeen() {
+		if (!geminiNotesDue()) {
+			return;
+		}
+		settings.setGeminiNotesSeen(true);
+		try {
+			settings.save(settingsFolder);
+		} catch (IOException e) {
+			LOG.log(java.util.logging.Level.FINE, "the notes on Gemini will be shown again", e);
+		}
+	}
+
 	/** Follows a link in the conversation: undo, redo, an example question, or a web page. */
 	private void link(String href) {
 		if (href == null) {
@@ -1238,6 +1347,7 @@ public class AssistantPanel extends JPanel {
 	}
 
 	private void run(final Work work) {
+		geminiNotesSeen();
 		setBusy(true);
 		if (assistant != null) {
 			assistant.setListener(live());
@@ -2428,6 +2538,26 @@ public class AssistantPanel extends JPanel {
 	/** For tests: the provider chosen on the setup screen. */
 	Provider selectedProviderForTest() {
 		return (Provider) providerBox.getSelectedItem();
+	}
+
+	/** For tests: picks a service on the setup screen, as the user would. */
+	void selectProviderForTest(Provider provider) {
+		providerBox.setSelectedItem(provider);
+	}
+
+	/** For tests: the box with Google's rules for Gemini (#2906). */
+	JPanel geminiNotesForTest() {
+		return geminiNotes;
+	}
+
+	/** For tests: the key field of the setup screen. */
+	JPasswordField keyFieldForTest() {
+		return keyField;
+	}
+
+	/** For tests: the setup screen's message, note and Ollama status, one per line. */
+	String setupTextsForTest() {
+		return setupMessage.getText() + "\n" + privacyNote.getText() + "\n" + (ollamaNote.isVisible() ? ollamaNote.getText() : "");
 	}
 
 	/** For tests: whether the Next button is shown, after a step-by-step pause. */
