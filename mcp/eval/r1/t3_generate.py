@@ -1,0 +1,367 @@
+#!/usr/bin/env python3
+"""R1 task T3: the recall twins (#2564, PREREGISTRATION-R1.md section 5).
+
+Asia, Child, Insurance and Alarm, each in four versions:
+- original: the published network;
+- random twin: every CPT row redrawn at random, as in the pilot (same graph, states and descriptions);
+- plausible twin: every table redrawn under the original signs of qualitative influence: wherever a parent has a
+  positive or negative influence on its child in the original, the twin's tables have the same sign;
+- renamed twin: the original graph and tables, with the variables and descriptions moved to another domain.
+
+    python3 mcp/eval/r1/t3_generate.py generate --out DIR     # needs Java; Child and Insurance are downloaded
+    (the committed t3-manifest.json is its record: the versions, their queries and UnBBayes's answers)
+
+Everything is deterministic from SEED. Nothing here calls a language model.
+
+Qualitative influence, as used here. States are ordered as the network lists them. A parent X has a positive
+influence on its child Y when, for every setting of Y's other parents, a higher state of X never moves Y's
+distribution to lower states (first-order stochastic dominance: P(Y <= y | x) is non-increasing in x for every y)
+and does so strictly somewhere; negative is the reverse; `0` means no influence at all, and `?` means neither
+(the influence is not monotone). The plausible twin keeps every `+` and `-`. A `?` or `0` edge is left free (its
+table is redrawn with an unconstrained effect), because the preregistration speaks of "the original signs", and
+a non-monotone one has no sign to keep.
+
+Choices the preregistration leaves open (deviation-log row): renamed twins keep the original states (the
+preregistration moves "the variables and descriptions"); the random twin's rows use the pilot's draw
+(weights u^2 + 0.02, normalised) at 4 decimals instead of 3; the 8 queries of a network are chosen on the
+original and carried to every twin by name, so the four versions are asked the same questions.
+"""
+import argparse
+import hashlib
+import itertools
+import json
+import math
+import os
+import random
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+EVAL = os.path.dirname(HERE)
+REPO = os.path.dirname(os.path.dirname(EVAL))
+sys.path.insert(0, HERE)
+sys.path.insert(0, EVAL)
+import t1_generate as t1  # noqa: E402
+
+SEED = t1.SEED + 3
+NETWORKS = ("asia", "child", "insurance", "alarm")
+VERSIONS = ("original", "random", "plausible", "renamed")
+QUERIES = 8
+DECIMALS = 4
+MANIFEST = os.path.join(HERE, "t3-manifest.json")
+EPS = 1e-9
+MAX_TRIES = 200
+
+BNLEARN_URL = "https://www.bnlearn.com/bnrepository/%s/%s.net.gz"
+# SHA-256 of the decompressed files, the same ones the pilot used (run_eval.BNLEARN_SHA256)
+BNLEARN_SHA256 = {"child": "7baa8ffe6a52154ce4a3e5dbdbdc1202daba1079f2117d2fb536381d3c5e8fa3",
+                  "insurance": "c9e3bb9b0a144e784cf6f35b56e2703361b2beedac2b260ec86840c8ded0e651"}
+
+# the domain each network's names move to in its renamed twin: none is the original's field
+RENAMED_DOMAIN = {"asia": "a bottling plant", "child": "an online shop", "insurance": "a vineyard", "alarm": "a harbour"}
+DOMAIN_WORDS = {
+    "a bottling plant": (["cooling pump", "filling valve", "conveyor belt", "capping machine", "label printer",
+                          "boiler", "storage tank", "packing robot", "water filter", "air compressor",
+                          "quality scanner", "mixing vat"],
+                         ["pressure", "temperature", "vibration", "throughput", "power draw", "noise", "wear", "humidity"]),
+    "an online shop": (["checkout page", "search service", "payment gateway", "image cache", "recommendation engine",
+                        "order database", "mobile app", "email queue", "login service", "warehouse feed",
+                        "ad campaign", "support chat"],
+                       ["latency", "traffic", "error rate", "load", "conversion", "queue length", "memory use", "uptime"]),
+    "a vineyard": (["north slope", "irrigation line", "soil sensor", "grape press", "cold store", "harvest crew",
+                    "weather station", "sprayer", "trellis", "cellar barrel", "fermentation tank", "tractor"],
+                   ["moisture", "temperature", "yield", "sugar content", "acidity", "pest pressure", "growth", "cost"]),
+    "a harbour": (["crane", "tug boat", "customs desk", "fuel quay", "container yard", "pilot station",
+                   "ferry berth", "cargo scanner", "tide gauge", "warehouse", "rail siding", "dredger"],
+                  ["queue", "wait time", "load", "draft", "fuel stock", "tide", "traffic", "delay", "wind speed",
+                   "noise"]),
+}
+
+
+# ---------------------------------------------------------------- qualitative influence
+
+def row_cdf(p):
+    out, total = [], 0.0
+    for x in p[:-1]:
+        total += x
+        out.append(total)
+    return out
+
+
+def influences(spec):
+    """The sign of every arc: {(parent, child): "+", "-", "0" or "?"}, from the network's own tables."""
+    by_name = {x["name"]: x for x in spec["nodes"]}
+    signs = {}
+    for child in spec["nodes"]:
+        parents = child["parents"]
+        rows = {tuple(r["given"][p] for p in parents): r["p"] for r in child["cpt"]}
+        for i, parent in enumerate(parents):
+            others = [by_name[p]["states"] for j, p in enumerate(parents) if j != i]
+            pstates = by_name[parent]["states"]
+            up = down = strict_up = strict_down = False
+            ok_up = ok_down = True
+            for rest in itertools.product(*others):
+                for a, b in zip(pstates, pstates[1:]):
+                    ca = row_cdf(rows[config(parents, i, a, rest)])
+                    cb = row_cdf(rows[config(parents, i, b, rest)])
+                    for u, v in zip(ca, cb):
+                        if v > u + EPS:
+                            ok_up = False                    # a higher parent state lowered the child
+                        if v < u - EPS:
+                            ok_down = False
+                        strict_up |= v < u - EPS             # cdf fell: mass moved to higher states
+                        strict_down |= v > u + EPS
+            if ok_up and ok_down:
+                signs[(parent, child["name"])] = "0"
+            elif ok_up:
+                signs[(parent, child["name"])] = "+"
+            elif ok_down:
+                signs[(parent, child["name"])] = "-"
+            else:
+                signs[(parent, child["name"])] = "?"
+    return signs
+
+
+def config(parents, i, state, rest):
+    full = list(rest)
+    full.insert(i, state)
+    return tuple(full)
+
+
+# ---------------------------------------------------------------- twins
+
+def round_row(weights):
+    """Normalises and rounds to DECIMALS decimals that sum to exactly 1, with no zero entry."""
+    unit = 10 ** DECIMALS
+    total = sum(weights)
+    cells = [max(1, int(round(w / total * unit))) for w in weights]
+    cells[cells.index(max(cells))] += unit - sum(cells)
+    return [c / unit for c in cells]
+
+
+def random_twin(spec, seed):
+    """Every CPT row redrawn as in the pilot (weights u^2 + 0.02); graph, states and descriptions are the original's."""
+    rng = random.Random(seed)
+    nodes = []
+    for x in spec["nodes"]:
+        rows = [{"given": dict(r["given"]), "p": round_row([rng.random() ** 2 + 0.02 for _ in x["states"]])}
+                for r in x["cpt"]]
+        nodes.append({**x, "cpt": rows})
+    return {"name": spec["name"] + "_random", "nodes": nodes}
+
+
+def sigmoid(z):
+    return 1.0 / (1.0 + math.exp(-z))
+
+
+def plausible_node(rng, x, by_name, signs):
+    """One node's rows from an ordered-logit model: P(Y <= y | config) = sigmoid(theta_y - score(config)), where each
+    parent adds a contribution that rises with its state (a `+` edge), falls (a `-` edge) or is free (`?` or `0`)."""
+    k = len(x["states"])
+    parents = x["parents"]
+    if not parents:
+        return [{"given": {}, "p": round_row([rng.random() ** 2 + 0.02 for _ in range(k)])}]
+    contrib = []
+    for p in parents:
+        n = len(by_name[p]["states"])
+        sign = signs[(p, x["name"])]
+        if sign in ("+", "-"):
+            steps = [rng.uniform(0.4, 1.2) for _ in range(n - 1)]
+            levels = [0.0]
+            for s in steps:
+                levels.append(levels[-1] + s)
+            contrib.append([(-1 if sign == "-" else 1) * v for v in levels])
+        else:
+            contrib.append([rng.uniform(-1.0, 1.0) for _ in range(n)])
+    span = sum(max(c) - min(c) for c in contrib)
+    scale = 1.0 if span <= 5.0 else 5.0 / span                  # keep the cdf away from 0 and 1
+    theta = [rng.uniform(-1.0, 0.0)]
+    for _ in range(k - 2):
+        theta.append(theta[-1] + rng.uniform(0.5, 1.5))
+    rows = []
+    for combo in itertools.product(*[range(len(by_name[p]["states"])) for p in parents]):
+        score = scale * sum(contrib[i][s] for i, s in enumerate(combo))
+        cdf = [sigmoid(t - score) for t in theta] + [1.0]
+        p = [cdf[0]] + [cdf[j] - cdf[j - 1] for j in range(1, k)]
+        rows.append({"given": {parents[i]: by_name[parents[i]]["states"][s] for i, s in enumerate(combo)},
+                     "p": round_row(p)})
+    return rows
+
+
+def plausible_twin(spec, seed):
+    """Tables redrawn under the original signs of qualitative influence (see the module docstring)."""
+    signs = influences(spec)
+    by_name = {x["name"]: x for x in spec["nodes"]}
+    rng = random.Random(seed)
+    nodes = []
+    for x in spec["nodes"]:
+        wanted = {p: signs[(p, x["name"])] for p in x["parents"] if signs[(p, x["name"])] in ("+", "-")}
+        for _ in range(MAX_TRIES):
+            rows = plausible_node(rng, x, by_name, signs)
+            candidate = {**x, "cpt": rows}
+            got = node_signs(candidate, by_name)
+            if all(got[p] == s for p, s in wanted.items()):
+                break
+        else:
+            raise RuntimeError("no plausible table for %s after %d tries" % (x["name"], MAX_TRIES))
+        nodes.append(candidate)
+    return {"name": spec["name"] + "_plausible", "nodes": nodes}
+
+
+def node_signs(node, by_name):
+    """The signs of the arcs into one node (influences() for a single child)."""
+    full = influences({"nodes": [{**by_name[p], "parents": [], "cpt": []} for p in node["parents"]] + [node]})
+    return {p: full[(p, node["name"])] for p in node["parents"]}
+
+
+def renamed_twin(spec, domain, seed):
+    """The original graph, states and tables with every variable and description moved to `domain`."""
+    rng = random.Random(seed)
+    entities, attributes = DOMAIN_WORDS[domain]
+    combos = [(e, a) for e in entities for a in attributes]
+    rng.shuffle(combos)
+    if len(combos) < len(spec["nodes"]):
+        raise RuntimeError("the %s lexicon has too few names for %d nodes" % (domain, len(spec["nodes"])))
+    rename, description = {}, {}
+    for x, (entity, attribute) in zip(spec["nodes"], combos):
+        rename[x["name"]] = re.sub(r"[^A-Za-z0-9]+", "_", "%s %s" % (entity, attribute)).strip("_")
+        description[x["name"]] = "The %s of the %s in %s." % (attribute, entity, domain)
+    nodes = []
+    for x in spec["nodes"]:
+        nodes.append({"name": rename[x["name"]], "description": description[x["name"]], "states": list(x["states"]),
+                      "parents": [rename[p] for p in x["parents"]],
+                      "cpt": [{"given": {rename[p]: s for p, s in r["given"].items()}, "p": list(r["p"])}
+                              for r in x["cpt"]]})
+    return {"name": spec["name"] + "_renamed", "nodes": nodes}, rename
+
+
+# ---------------------------------------------------------------- queries
+
+def query_candidates(spec, seed, count=60):
+    """Random P(target | 1-3 findings) shapes; the first QUERIES that are not near-certain on the original are kept."""
+    rng = random.Random(seed)
+    names = [x["name"] for x in spec["nodes"]]
+    states = {x["name"]: x["states"] for x in spec["nodes"]}
+    out = []
+    for _ in range(count):
+        target = rng.choice(names)
+        found = rng.sample([n for n in names if n != target], min(len(names) - 1, rng.randint(1, 3)))
+        out.append({"target": target, "evidence": {n: rng.choice(states[n]) for n in found}})
+    return out
+
+
+# ---------------------------------------------------------------- sources and files
+
+def source_net(name, work):
+    """The published network's .net file: Asia and Alarm from examples/bn/net, Child and Insurance from bnlearn
+    (downloaded once into `work`, byte for byte, and checked against the pinned SHA-256)."""
+    if name in ("asia", "alarm"):
+        return os.path.join(REPO, "examples", "bn", "net", name + ".net")
+    path = os.path.join(work, "source-%s.net" % name)
+    if not os.path.exists(path):
+        import gzip
+        import urllib.request
+        with urllib.request.urlopen(BNLEARN_URL % (name, name), timeout=60) as resp:
+            raw = gzip.decompress(resp.read())
+        os.makedirs(work, exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(raw)
+    with open(path, "rb") as f:
+        digest = hashlib.sha256(f.read()).hexdigest()
+    if digest != BNLEARN_SHA256[name]:
+        raise RuntimeError("%s is not bnlearn's published file (SHA-256 %s)" % (path, digest))
+    return path
+
+
+def descriptions(name):
+    import run_eval
+    return {"alarm": run_eval.ALARM_DESCRIPTIONS, "child": run_eval.CHILD_DESCRIPTIONS,
+            "insurance": run_eval.INSURANCE_DESCRIPTIONS}.get(name, {})
+
+
+def load_original(name, work):
+    spec = t1.kit("describe", source_net(name, work), "exact")
+    spec["name"] = name
+    given = descriptions(name)
+    for x in spec["nodes"]:
+        x["description"] = given.get(x["name"]) or x.get("description") or x["name"]
+    return spec
+
+
+def make_versions(original, seed=SEED):
+    """The four versions of one network and the renaming of the renamed twin."""
+    base = seed + sum(map(ord, original["name"]))
+    renamed, rename = renamed_twin(original, RENAMED_DOMAIN[original["name"]], base + 3)
+    return {"original": original, "random": random_twin(original, base + 1), "plausible": plausible_twin(original, base + 2),
+            "renamed": renamed}, rename
+
+
+def structure(spec):
+    return [(x["name"], tuple(x["states"]), tuple(x["parents"])) for x in spec["nodes"]]
+
+
+def generate(out, networks=NETWORKS, work=None, log=print):
+    """Writes every version as .net and spec, and returns the manifest (versions, queries, UnBBayes's answers)."""
+    work = work or os.path.join(out, "source")
+    os.makedirs(out, exist_ok=True)
+    manifest = {"task": "T3", "seed": SEED, "networks": {}}
+    for name in networks:
+        original = load_original(name, work)
+        versions, rename = make_versions(original)
+        paths = {}
+        for v, spec in versions.items():
+            sp = os.path.join(out, "t3_%s_%s.spec.json" % (name, v))
+            with open(sp, "w") as f:
+                json.dump(spec, f)
+            paths[v] = os.path.join(out, "t3_%s_%s.net" % (name, v))
+            t1.kit("build", sp, paths[v])
+        candidates = query_candidates(original, SEED + sum(map(ord, name)) + 4)
+        truth = answers(out, paths["original"], candidates)
+        keep = [(q, a) for q, a in zip(candidates, truth) if a is not None and max(a["p"]) <= 0.995][:QUERIES]
+        if len(keep) < QUERIES:
+            raise RuntimeError("only %d usable queries for %s" % (len(keep), name))
+        entry = {"nodes": len(original["nodes"]), "arcs": sum(len(x["parents"]) for x in original["nodes"]),
+                 "signs": dict(sorted(count_signs(influences(original)).items())), "versions": {}}
+        for v, spec in versions.items():
+            mapped = [{"target": rename[q["target"]] if v == "renamed" else q["target"],
+                       "evidence": {(rename[n] if v == "renamed" else n): s for n, s in q["evidence"].items()}}
+                      for q, _ in keep]
+            res = answers(out, paths[v], mapped)
+            entry["versions"][v] = {"id": "t3_%s_%s" % (name, v), "queries": [
+                {"target": m["target"], "evidence": m["evidence"], "states": r["states"], "truth": r["p"]}
+                for m, r in zip(mapped, res)]}
+        manifest["networks"][name] = entry
+        log("%s: %d nodes, signs %s" % (name, entry["nodes"], entry["signs"]))
+    with open(os.path.join(out, "t3-manifest.json"), "w") as f:
+        json.dump(manifest, f, indent=1)
+    return manifest
+
+
+def count_signs(signs):
+    counts = {}
+    for s in signs.values():
+        counts[s] = counts.get(s, 0) + 1
+    return counts
+
+
+def answers(out, net, queries):
+    request = net + ".queries.json"
+    with open(request, "w") as f:
+        json.dump(queries, f)
+    try:
+        return t1.kit("query", net, request)
+    finally:
+        os.remove(request)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("command", choices=["generate"])
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--networks", default=",".join(NETWORKS))
+    args = ap.parse_args()
+    generate(args.out, args.networks.split(","))
+
+
+if __name__ == "__main__":
+    main()
