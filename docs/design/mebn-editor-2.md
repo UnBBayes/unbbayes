@@ -423,6 +423,7 @@ classDiagram
 
 Small pull requests, in this order. Each one that changes a screen gets a design review. **No piece starts until this
 page has merged.** Merging to main isn't shipping: MEBN 2.0 is released on Core 5.0.
+It needs Core 4.52.0 or later: the canvas works without the classic window only with that version's fix to `GraphPane` (#2959).
 
 | # | Piece | Needs | Gate |
 |---|---|---|---|
