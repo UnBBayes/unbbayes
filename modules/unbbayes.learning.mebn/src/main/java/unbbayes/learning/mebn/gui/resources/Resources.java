@@ -53,7 +53,7 @@ public class Resources extends ListResourceBundle {
 					+ "<code>pipx install \"git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.2.0#subdirectory=python/mebn-learning\"</code><br><br>"
 					+ "Then restart UnBBayes, or choose the program with Browse in this dialog.<br>"
 					+ "The tutorial's first step explains it: {0}</html>" },
-			{ "tutorialUrl", "https://unbbayes.org/unbbayes/tutorials/mebn-learning-headless/#what-you-need" },
+			{ "tutorialUrl", "https://unbbayes.org/unbbayes/tutorials/mebn-learning-gui/#what-you-need" },
 			{ "originalTitle", "Original: {0}" },
 			{ "learnedTitle", "Learned: {0}" },
 			{ "reportTitle", "Comparison report: {0}" },
