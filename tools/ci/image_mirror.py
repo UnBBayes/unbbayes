@@ -37,8 +37,12 @@ def find_pins(texts):
 
 
 def runtime_bases(dockerfile):
-    """(image, tag) pairs of the mirror pins in the last ``FROM`` of a Dockerfile: the base the published image ships."""
-    froms = [line for line in dockerfile.splitlines() if line.strip().upper().startswith("FROM ")]
+    """(image, tag) pairs of the mirror pins in the last ``FROM`` of a Dockerfile: the base the published image ships.
+    A ``FROM $NAME`` counts as the default of ``ARG NAME=`` (#2376)."""
+    lines = dockerfile.splitlines()
+    froms = [line for line in lines if line.strip().upper().startswith("FROM ")]
+    args = dict(re.match(r"ARG (\w+)=(.*)", line).groups() for line in lines if re.match(r"ARG \w+=", line))
+    froms = [re.sub(r"\$\{?(\w+)\}?", lambda m: args.get(m.group(1), m.group(0)), line) for line in froms]
     return {(i, t) for i, t, _ in find_pins(froms[-1:])}
 
 
