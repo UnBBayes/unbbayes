@@ -8,6 +8,7 @@ import unbbayes.controller.MainController;
 import unbbayes.example.TextModeRunner;
 import unbbayes.gui.Theme;
 import unbbayes.util.Debug;
+import unbbayes.util.LocalHostNameConfigurationFactory;
 
 /**
  *  This class starts UnBBayes
@@ -32,6 +33,8 @@ public class Main {
      * @throws IOException 
      */
     public static void main(String[] args) {
+    	// before anything logs: keeps Log4j from looking up this computer's name on the network (#2903)
+    	LocalHostNameConfigurationFactory.install();
     	// TextModeRunner was moved to MEBN plugin
 //    	// extract -t param, expecting at first place
 //    	if (args.length > 0 && args[0].equalsIgnoreCase("-t")) {
