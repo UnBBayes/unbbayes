@@ -51,6 +51,12 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2517">
 				Plug-in MEBN 1.23.0: a situation file that gives a categorical node a value no longer makes PowerLoom fail with a NullPointerException (Proposition.eradicateHoldsProposition) on the first query. PowerLoomKB defines a node's states as a concept with one assertion per state instead of (member-of ?z (setof ...)), which PowerLoom could not apply to such a value. A value that is not one of the node's states is skipped with a line that names the node and the value. StarTrek_Laxmi with KB_Laxmi.plm answers; its golden file is regenerated and no other golden file changes. (2517)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2541">
+				Plug-in MEBN 1.23.0: the README.txt in the zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page. (2541)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2544">
+				Plug-ins PR-OWL 2 1.2.15, PR-OWL 2 Textmode 1.1.1, MEBN Gibbs Sampling 0.1.6, MEBN Noisy MAX 0.0.6, MEDG 0.1.1 and UMP-ST 1.2.2: the README.txt in each zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page. The READMEs of the SSMSBN, question generator and HMLP plug-ins, which no release ships, say the same. (2544)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="1843">
 				MCP server and action layer: nodes placed by default (add_node without x and y, create_network, bayes_update) are a belief card's width apart (300 px across, 200 px down) instead of 160, so their cards do not overlap once the network is compiled.
 			</action>

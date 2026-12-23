@@ -246,3 +246,49 @@ So (a) is exact for StarTrek. Its issue still needs the 1e-6 agreement test agai
 
 `tests/test_lback.py`: 16 tests, 0.16 s on a laptop, no Java, in the mebn-learning job's Python suite; the slowest is
 0.05 s (coverage of Fraud v04). Nothing else in CI changes: no new job, and the record's data are not sampled in CI.
+
+## 10. Amendment 1 (2026-12-23): how the run is made
+
+Committed before any counted run, with the code that runs it (#2747). The research lead's rulings of 2026-12-23 on
+#2567; sections 1 to 9 are unchanged. How the harness works: [runs.md](runs.md).
+
+1. **Code.** The run is made at the merge commit of this amendment: the sampler, `import`, `export` and `compare`
+   unchanged from section 2, and new code only. `lback_run` runs the worlds, `lback_dq` the decision queries, and
+   `QueryWorld` (module `unbbayes.learning.mebn`) the engine's queries. The learner is the frozen commit of section 2,
+   run from a checkout whose HEAD and cleanliness are checked, in a child process.
+2. **G-large** (the secondary setting, section 3): the frozen `learn_theory`, unchanged, with paths of at most three
+   steps and at most three parents: *G-large's limits, searched in full; the frozen learner has no greedy search.* Its
+   result is at least as good by the score; nothing is claimed about accuracy. If a family's candidate set is too large
+   to search in full, the run stops and the research lead is told; there is no fallback.
+3. **Templates outside the order** (section 3). `import` also makes templates of variables outside the reference inside
+   the language (in Fraud v04: `isProcurementFinished`, a given relation imported as an attribute column, and
+   `Person_Person.isRelated`, none of whose arcs the language states). They go first in the order, by name, so none can
+   have a parent. They are listed in each world's `run.json` and in the report. An arc the learner draws from one of
+   them counts as an extra arc in the repair distance, and the report also lists those arcs on a line of their own.
+4. **The engine answers on the sampled world only** (section 6). The entity instances and findings that a model file
+   carries are removed before each query, as the sampler removes them before it grounds a population (FraudInPublic-
+   Procurement-v04 stores a `procurement1`, a leftover that is not part of the model). The model's knowledge base file is
+   not read. The reference and the learned model go through the same path, `QueryWorld`; a test checks that
+   `procurement1` is gone and that every finding of the call reaches the engine.
+5. **`ONE` for decision queries** (section 6), a choice of this record: as in H5, one random related instance per slot
+   and the best set of at most two slots, scored by BDeu plus the uniform prior. Its candidate slots are the paths of at
+   most two steps to the *known* attributes: every other attribute for a mechanical query; the listed attributes and the
+   given ones for a listed query. The training and the test world are imported together only so that they share their
+   states. Tables are fitted on training rows only (an assert checks that no test row enters a fit), and the target
+   column of the test world is hidden for every instance, the same way for every model. Each world records each query's
+   candidate slots and the set chosen.
+6. **States the training world never drew** (section 6). The learned model has no such state and gives the query's state
+   probability 0 when it is one of them. The log-loss is not clipped, so it is infinite where it is infinite. Beside each
+   log-loss the report gives the number of infinite rows, the mean over the finite rows (labelled finite), and per
+   model and query the number of known values the learned model could not be given (a state its training world never
+   drew). The reference gets every finding, and the report says that the learned model got fewer. Precision at the
+   budget is unaffected.
+7. **Gradient boosting** (section 6). Scikit-learn as an optional extra, **library and version: to be fixed by a later
+   amendment**, before the baseline runs; the research lead's choice, waiting for Rommel's approval (#2567,
+   issuecomment-7993955554). Tuned as plan 3.2 says: the library defaults plus B1's grid (learning rate 0.03, 0.1 or 0.3;
+   at most 2, 4 or 8 leaves; at most 200 trees), chosen by log-loss on a validation fold of one fifth of the training
+   rows, drawn by seed. If Rommel declines, a booster written in this package with the same grid, labelled "a booster we
+   wrote". The counted runs do not wait for it: the worlds are stored, the boosting column is computed later on the same
+   stored worlds, and the report says so.
+8. **CI cost** of the code of this amendment: `tests/test_lback_run.py`, 19 tests, under a second, no Java;
+   `QueryWorldTest`, 3 tests, about 2 s, in the module's Java tests. No new job; no record data are sampled in CI.
