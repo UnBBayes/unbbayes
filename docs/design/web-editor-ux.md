@@ -1,6 +1,6 @@
 # Web editor: a modern look in the UnBBayes palette, and the gap with desktop
 
-**Status:** Approved (2026-12-08, Rommel: look first, then P0). [The belief bars](#the-belief-bars-one-colour) (#3034) wait for Rommel's yes for the web editor — **Issues:** #895, #3034 — **Updated:** 2026-12-23
+**Status:** Approved (2026-12-08, Rommel: look first, then P0). [The belief bars](#the-belief-bars-one-colour) (#3034): approved (2026-12-23, Rommel) — **Issues:** #895, #3034 — **Updated:** 2026-12-23
 
 ## Problem
 
@@ -70,7 +70,7 @@ with `?theme=dark` or `?view=home` / `?view=palette`). They use the desktop's ow
 
 ### The belief bars: one colour
 
-*#3034. Waits for Rommel's yes for the web editor. For Core they said yes on #1768.*
+*#3034. Rommel said yes for the web editor on 2026-12-23. For Core they said yes on #1768.*
 
 Until now a bar went from blue to green as its probability grew. But green also means *observed*, so a
 belief of 95% looked like evidence. The new Core design ([Core 5.0](core-5.md)) keeps green for what
@@ -270,7 +270,7 @@ modelling. **P2**: advanced. **P3**: leave on desktop for now.
 - **D6. The tokens follow `CanvasPalette`, checked by a test.** One place decides the colours.
 
 - **D7. One colour for the belief bars** (#3034, 2026-12-23), as in the new Core design: blue for the most likely
-  state, neutral for the others, green only for *observed*. It replaces the ramp of D1. Waits for Rommel's yes for the web editor.
+  state, neutral for the others, green only for *observed*. It replaces the ramp of D1. Rommel said yes on 2026-12-23 (#3034).
 
 ## Risks and open questions
 
