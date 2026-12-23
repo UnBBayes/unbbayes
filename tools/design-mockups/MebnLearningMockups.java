@@ -16,7 +16,7 @@ import unbbayes.gui.Theme;
  * shipped. They use the palette UnBBayes 4.x has today, not the colours proposed for 5.0.
  *
  * <p>The numbers are from real runs of {@code mebn-learning} on tables sampled from the repository's
- * {@code examples/mebn/VehicleIdentification} (seed 7; 60 regions, 400 objects, 400 reports, 2 time steps; the weak screens: 10 regions, 60 objects, 60 reports). The own-data
+ * {@code examples/mebn/VehicleIdentification} (seed 7; 60 regions, 400 objects, 400 reports, 2 time steps; the weak screens: 10 regions, 60 objects, 60 reports; the dated screen: the first 60 reports, with an added month; the screen with no gain: the first 120 reports, every column shuffled). The own-data
  * screens treat those tables as if a user had brought them. The problem screen uses a copy with 15 keys and 25 values
  * spoiled by hand. Illustrative: the running and failed screens' state, and the dates in the runs list.</p>
  *
@@ -53,6 +53,9 @@ public class MebnLearningMockups {
 			s.put("09-quality-weak", () -> quality(true));
 			s.put("10-review", () -> review(false));
 			s.put("11-review-weak", () -> review(true));
+			s.put("17-keys", () -> own(0, keysPage(), t("Object_TimeStep: 800 rows, 800 different keys.", "Object_TimeStep: 800 linhas, 800 chaves diferentes."), DesignKit.button(t("Cancel", "Cancelar")), DesignKit.primary(t("Use this key", "Usar esta chave"))));
+			s.put("18-quality-dates", () -> named("vehicle-tables-by-month", 422, 3, datesPage(), t("The test months were used once.", "Os meses de teste foram usados uma vez."), DesignKit.button(t("Export report…", "Exportar relatório…")), DesignKit.primary(t("Review the model", "Revisar o modelo"))));
+			s.put("19-quality-none", () -> named("vehicle-tables-shuffled", 782, 3, nonePage(), t("0 arcs learned.", "0 arcos aprendidos."), DesignKit.button(t("Export report…", "Exportar relatório…")), DesignKit.button(t("Review the model", "Revisar o modelo")), DesignKit.primary(t("Back to Columns", "Voltar para Colunas"))));
 			s.put("12-query", () -> own(5, queryPage(), t("Exact answer.", "Resposta exata."), DesignKit.button(t("Copy answer", "Copiar resposta")), DesignKit.primary(t("Ask", "Perguntar"))));
 			s.put("13-check-setup", () -> check(0, checkSetup(), t("Ready.", "Pronto."), DesignKit.button(t("Back", "Voltar")), DesignKit.primary(t("Draw data and learn", "Gerar dados e aprender"))));
 			s.put("14-check-review", () -> check(2, reviewPage(false), t("Compared with VehicleIdentification.ubf.", "Comparado com VehicleIdentification.ubf."), DesignKit.button(t("Open in the MEBN editor", "Abrir no editor MEBN")), DesignKit.primary(t("Ask both models", "Perguntar aos dois modelos"))));
@@ -220,6 +223,13 @@ public class MebnLearningMockups {
 	static final String[][] CHECK = { { "Set up", "Preparar" }, { "Learn", "Aprender" }, { "Review", "Revisar" }, { "Query", "Consultar" }, { "Compare", "Comparar" } };
 	static final String[][] CHECK_LINE = { { "Model, population, seed", "Modelo, dados, semente" }, { "Draw data, then learn", "Gerar dados e aprender" },
 			{ "What came back", "O que foi recuperado" }, { "Same question to both", "Mesma pergunta aos dois" }, { "How close it got", "Quão perto chegou" } };
+
+	/** A page of the own-data path on another set of tables. */
+	static JComponent named(String src, int rows, int step, JComponent page, String status, JComponent... buttons) {
+		String[][] lines = OWN_LINE.clone();
+		lines[0] = new String[] { "6 tables, " + rows + " rows", "6 tabelas, " + rows + " linhas" };
+		return workspace(t("MEBN Learning: ", "Aprendizado MEBN: ") + src, t("Learn from your data", "Aprender dos seus dados"), src, OWN, lines, step, page, status, buttons);
+	}
 
 	static JComponent own(int step, JComponent page, String status, JComponent... buttons) {
 		String[][] lines = OWN_LINE.clone();
@@ -662,8 +672,12 @@ public class MebnLearningMockups {
 	}
 
 	static JComponent gain(Object[] r, boolean header) {
-		return draw(300, 30, g -> {
-			double x0 = 100, sc = 300, y = 17;
+		return gain(r, header, 100, 300);
+	}
+
+	static JComponent gain(Object[] r, boolean header, double x0, double sc) {
+		return draw(280, 30, g -> {
+			double y = 17;
 			if (header) {
 				return;
 			}
@@ -676,11 +690,97 @@ public class MebnLearningMockups {
 				g.draw(new Ellipse2D.Double(x0 - 5, y - 5, 10, 10));
 				return;
 			}
-			g.setColor(a > 0 ? p.accent() : p.mutedText());
+			g.setColor(a > 0 ? p.accent() : b < 0 ? p.warning() : p.mutedText());
 			g.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 			g.draw(new Line2D.Double(x0 + a * sc, y, x0 + b * sc, y));
 			g.fill(new Ellipse2D.Double(x0 + m * sc - 5, y - 5, 10, 10));
 		});
+	}
+
+	/**
+	 * Tables with a month: learned on January to March, tuned on April, tested once on May and June (60 reports, 10 a
+	 * month). Model and base-rate loss, then model - base with its 95% range, then the gain on random rows.
+	 */
+	static final Object[][] LATER = { { "GISReport", .231, .949, -.717, -.945, -.485, .528 }, { "Speed", .698, 1.153, -.455, -.776, -.105, .507 }, { "ObjectType", .671, 1.037, -.365, -.544, -.122, .273 },
+			{ "MTI", null, null, 0d, 0d, 0d, .146 }, { "ImageTypeReport", 1.542, 1.014, .528, .092, 1.051, .250 } };
+
+	static JComponent datesPage() {
+		JComponent strip = draw(956, 64, g -> {
+			double[] w = { 3, 1, 2 };
+			String[][] what = { { "Learn", "Aprender" }, { "Tune", "Ajustar" }, { "Test, once", "Testar, uma vez" } };
+			String[][] when = { { "January to March · 30 reports", "janeiro a março · 30 relatórios" }, { "April · 10", "abril · 10" }, { "May and June · 20 reports", "maio e junho · 20 relatórios" } };
+			double x = 1, unit = (954 - 12) / 6d;
+			for (int i = 0; i < 3; i++) {
+				Shape b = new RoundRectangle2D.Double(x, 1, w[i] * unit, 60, 10, 10);
+				g.setColor(i == 2 ? p.selectionFill() : p.nodeFill());
+				g.fill(b);
+				g.setColor(i == 2 ? p.accent() : p.arc());
+				g.setStroke(new BasicStroke(i == 2 ? 1.8f : 1f));
+				g.draw(b);
+				g.setColor(p.text());
+				g.setFont(DesignKit.font(Font.BOLD, 13f));
+				g.drawString(t(what[i][0], what[i][1]), (float) x + 12, 26);
+				g.setColor(p.mutedText());
+				g.setFont(DesignKit.font(Font.PLAIN, 12f));
+				g.drawString(t(when[i][0], when[i][1]), (float) x + 12, 46);
+				x += w[i] * unit + 6;
+			}
+		});
+		Object[][] rows = new Object[LATER.length][];
+		for (int i = 0; i < rows.length; i++) {
+			Object[] r = LATER[i];
+			double m = (Double) r[3];
+			String word = m == 0 ? t("No better", "Não é melhor") : (Double) r[5] < 0 ? t("Better", "Melhor") : t("Worse", "Pior");
+			String diff = m == 0 ? t("none", "nenhum") : signed(-m) + "  (" + signed(-(Double) r[5]) + t(" to ", " a ") + signed(-(Double) r[4]) + ")";
+			rows[i] = new Object[] { DesignKit.strong((String) r[0]), m > 0 ? DesignKit.text(word, Font.BOLD, DesignKit.BODY, p.warning()) : word, diff, gain(r, false, 170, 150), DesignKit.text(num((Double) r[6], 2), Font.PLAIN, DesignKit.BODY, p.mutedText()) };
+		}
+		JComponent tbl = table(new int[] { 146, 132, 176, 330 }, 34, -1, new String[] { t("Column", "Coluna"), t("Later months", "Meses seguintes"), t("Gain (range)", "Ganho (faixa)"), t("Further right is better", "Mais à direita é melhor"), t("Random rows", "Sorteadas") }, rows);
+		JComponent say = DesignKit.note(t("<b>Don't rely on this model for ImageTypeReport.</b> On random rows it looked useful (0.25). On later months it did worse than the overall frequencies.",
+				"<b>Não confie neste modelo para ImageTypeReport.</b> Nas linhas sorteadas ele parecia útil (0,25). Nos meses seguintes, foi pior que as frequências gerais."), 620, true);
+		JComponent random = card(DesignKit.section(t("Why two tests?", "Por que dois testes?")), g(6),
+				wrap(t("<b>Trust the later months.</b> Random rows come from similar days the model has already seen, so they can look better than real use.", "<b>Confie nos meses seguintes.</b> As linhas sorteadas são de dias parecidos com os que o modelo já viu, então podem parecer melhores que o uso real."), 200));
+		JComponent tuned = card(DesignKit.section(t("What tuning changed", "O que o ajuste mudou")), g(6),
+				wrap(t("<b>MTI now has no parent.</b> Its link didn't help in April. With the usual settings, its gain on the test months is 0.15, which isn't clear either (−0.08 to 0.39).", "<b>MTI ficou sem pai.</b> A ligação dele não ajudou em abril. Com as configurações usuais, o ganho nos meses de teste é 0,15, também incerto (−0,08 a 0,39)."), 200));
+		JComponent not = card(DesignKit.section(t("Not tested on later months", "Sem teste nos meses seguintes")), g(6),
+				wrap(t("<b>TerrainType and Weather.</b> Regions have no date, and the learner found no parents for them.", "<b>TerrainType e Weather.</b> As regiões não têm data, e o aprendiz não achou pais para elas."), 200));
+		JPanel x = DesignKit.panel(new BorderLayout());
+		x.add(DesignKit.column(DesignKit.wide(strip), g(10), tbl, g(10), say, g(12), DesignKit.wide((JComponent) grid(3, 12, random, tuned, not))), BorderLayout.NORTH);
+		return page(t("On later months, it predicts 3 of 5 columns better than their overall frequencies", "Nos meses seguintes, prevê 3 de 5 colunas melhor que as frequências gerais"),
+				t("Learned on earlier months, tuned on the next one, and tested once on the last two.", "Aprendeu nos primeiros meses, foi ajustado no seguinte e testado uma vez nos dois últimos."), x);
+	}
+
+	/** The same tables with every column shuffled: there is nothing to find, and the learner finds nothing. */
+	static JComponent nonePage() {
+		String[] names = { "TerrainType", "Weather", "ObjectType", "GISReport", "ImageTypeReport", "Speed", "MTI" };
+		Object[][] rows = new Object[7][];
+		for (int i = 0; i < 7; i++) {
+			rows[i] = new Object[] { DesignKit.strong(names[i]), t("No better", "Não é melhor"), t("none", "nenhum"), gain(new Object[] { null, null, null, 0d, 0d, 0d }, false) };
+		}
+		JComponent tbl = table(new int[] { 146, 96, 166 }, 32, -1, new String[] { t("Column", "Coluna"), t("Prediction", "Previsão"), t("Gain (range)", "Ganho (faixa)"), t("Gain over the overall frequencies: further right is better", "Ganho sobre as frequências gerais: mais à direita é melhor") }, rows);
+		JComponent say = DesignKit.note(t("<b>This is a result, not an error.</b> In these tables, the learner found no column that helps predict another. The model can only repeat how often each value occurs.",
+				"<b>Isto é um resultado, não um erro.</b> Nestas tabelas, o aprendiz não achou nenhuma coluna que ajude a prever outra. O modelo só repete a frequência de cada valor."), 640, false);
+		JComponent a = card(DesignKit.section(t("Check the order", "Confira a ordem")), g(6), wrap(t("A column can only depend on the ones above it. If an outcome is above its cause, move it down.", "Uma coluna só pode depender das que estão acima. Se um resultado está acima da causa, mova-o para baixo."), 200));
+		JComponent b = card(DesignKit.section(t("Check the links", "Confira as ligações")), g(6), wrap(t("Rows in the wrong place look like chance. Look at a few linked rows in Data.", "Linhas ligadas errado parecem acaso. Veja algumas linhas ligadas em Dados."), 200));
+		JComponent c = card(DesignKit.section(t("Add rows or columns", "Inclua linhas ou colunas")), g(6), wrap(t("With few rows, only strong patterns show. What drives the outcome may also not be in these tables.", "Com poucas linhas, só padrões fortes aparecem. A causa também pode não estar nestas tabelas."), 200));
+		JPanel x = DesignKit.panel(new BorderLayout());
+		x.add(DesignKit.column(tbl, g(10), say, g(12), DesignKit.wide((JComponent) grid(3, 12, a, b, c))), BorderLayout.NORTH);
+		return page(t("It doesn't predict any column better than its overall frequencies", "Não prevê nenhuma coluna melhor que as frequências gerais"),
+				t("Measured on rows it had not seen, in five rounds.", "Medido em linhas que ele não viu, em cinco rodadas."), x);
+	}
+
+	/** Edit keys…: which columns name a row, and which columns point at another table. */
+	static JComponent keysPage() {
+		JComponent key = table(new int[] { 170, 130, 150 }, 34, -1, new String[] { t("Part of the key", "Faz parte da chave"), t("Values", "Valores"), t("Example", "Exemplo") },
+				new Object[] { tick("Object", true), t("400 different", "400 diferentes"), "o1" }, new Object[] { tick("TimeStep", true), t("2 different", "2 diferentes"), "T0" }, new Object[] { tick("Speed", false), t("5 different", "5 diferentes"), "Slow" });
+		JComponent links = table(new int[] { 170, 200 }, 34, -1, new String[] { t("Column", "Coluna"), t("Points at", "Aponta para"), t("Rows that match", "Linhas que batem") },
+				new Object[] { "Object", DesignKit.fixed(DesignKit.combo("Object · id"), 180), t("800 of 800", "800 de 800") }, new Object[] { "TimeStep", DesignKit.fixed(DesignKit.combo("TimeStep · id"), 180), t("800 of 800", "800 de 800") });
+		JComponent main = DesignKit.column(card(DesignKit.section(t("What names one row?", "O que identifica uma linha?")), g(3), small(t("Tick every column that is needed to tell two rows apart.", "Marque todas as colunas necessárias para distinguir duas linhas."), 440), g(8), key, g(10),
+				DesignKit.body(t("✓  Object and TimeStep together name all 800 rows.", "✓  Object e TimeStep juntos identificam as 800 linhas."))), g(12),
+				card(DesignKit.section(t("Where do its links go?", "Para onde vão as ligações?")), g(8), links, g(10), DesignKit.row(8, DesignKit.button(t("Add a link…", "Incluir ligação…")))));
+		JComponent side = card(DesignKit.section(t("Why two columns?", "Por que duas colunas?")), g(6), wrap(t("Each object appears once for each time step. <b>Object alone names only 400 of the 800 rows.</b>", "Cada objeto aparece uma vez em cada passo. <b>Object sozinho identifica só 400 das 800 linhas.</b>"), 166), g(14),
+				DesignKit.section(t("Links to such a table", "Ligações para tabelas assim")), g(6), wrap(t("A link needs one column for each part of the key. For example, a flight finds its weather by airport, day and hour.", "Uma ligação precisa de uma coluna para cada parte da chave. Por exemplo, um voo acha o clima por aeroporto, dia e hora."), 166), g(14),
+				small(t("Saved with this run. Your files are never changed.", "Salvo nesta execução. Seus arquivos nunca são alterados."), 150));
+		return page(t("Keys of Object_TimeStep", "Chaves de Object_TimeStep"), t("Keys tell the learner which rows belong together.", "As chaves dizem ao aprendiz quais linhas pertencem juntas."), beside(main, side, 240));
 	}
 
 	static JComponent qualityPage() {
@@ -844,7 +944,7 @@ public class MebnLearningMockups {
 				small(t("They agree in every row, so the data can't choose. Pick the one that makes sense.", "Coincidem em todas as linhas, então os dados não decidem. Escolha o que faz sentido."), 192), g(12),
 				DesignKit.strong(t("GISReport for each terrain", "GISReport para cada terreno")), g(5),
 				table(new int[] { 74, 36, 40, 44 }, 26, -1, new String[] { "", "Off", "Road", "Rough", t("Cases", "Casos") }, new Object[] { "OffRoad", pc(87), pc(4), pc(9), "138" }, new Object[] { "Road", pc(8), pc(90), pc(2), "174" }, new Object[] { "VeryRough", pc(11), pc(6), pc(83), "88" }), g(12),
-				DesignKit.row(8, DesignKit.button(t("Remove this arc", "Remover este arco"))), g(4), small(t("GISReport is learned again without it.", "GISReport é aprendido de novo sem ele."), 192))
+				DesignKit.row(8, DesignKit.button(t("Remove this arc", "Remover este arco"))), g(6), DesignKit.link(t("TerrainType gives the answer away…", "TerrainType entrega a resposta…")))
 				: card(DesignKit.section("ImageTypeReport"), g(10), DesignKit.strong(t("Recovered", "Recuperado")), g(2), DesignKit.body("ObjectType"), g(10), DesignKit.strong(t("Missed", "Perdido")), g(2), DesignKit.body("Weather"), g(2),
 						small(t("In the original, cloudy weather makes the image report less reliable. The learner did not find it in 400 reports.", "Na original, o tempo nublado torna o relatório de imagem menos confiável. O aprendiz não achou isso em 400 relatórios."), 192), g(12),
 						DesignKit.strong(t("Probabilities", "Probabilidades")), g(2), small(t("7% away from the original on average, over 400 reports; 16% at worst.", "A 7% da original em média, em 400 relatórios; 16% no pior caso."), 192), g(14), DesignKit.button(t("Ask about it", "Perguntar sobre ele")), g(18),
