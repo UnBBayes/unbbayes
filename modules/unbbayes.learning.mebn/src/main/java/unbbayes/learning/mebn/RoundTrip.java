@@ -111,6 +111,9 @@ public final class RoundTrip {
 	/** Set by the pruner identity check (R31): called with the SSBN just before the d-separation pruner would run; the build then stops with {@link ProbeDone}. */
 	static java.util.function.Consumer<SSBN> pruneProbe;
 
+	/** For tests only: called with every query's finished SSBN network, whose nodes hold the tables the LPD compiler filled (#2602). */
+	static java.util.function.Consumer<ProbabilisticNetwork> networkProbe;
+
 	/** Thrown after {@link #pruneProbe} ran. */
 	static final class ProbeDone extends RuntimeException {
 		private static final long serialVersionUID = 1L;
@@ -345,6 +348,9 @@ public final class RoundTrip {
 			throw e;
 		}
 		Network net = ssbn.getNetwork();
+		if (networkProbe != null) {
+			networkProbe.accept((ProbabilisticNetwork) net);
+		}
 		StringBuilder name = new StringBuilder(resident).append("_");
 		for (int i = 0; i < arguments.length; i++) {
 			name.append(i == 0 ? "_" : "_").append(arguments[i]);

@@ -7,7 +7,11 @@
 # is for (#2180): no emulation of the Maven build. Only the runtime stage below is made per platform.
 # Base images come from the official images' mirror on Amazon ECR Public, not Docker Hub, pinned by digest (#2257),
 # so a Docker Hub outage does not break the build. Update a digest in the PR that bumps its tag.
-FROM --platform=$BUILDPLATFORM public.ecr.aws/docker/library/maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS build
+# They are build arguments so that the CI check of this image (web.yml, job `image`) can name the registry that served
+# them, when ECR Public refuses with "Too Many Requests" (#2376). Every other build uses these defaults.
+ARG BUILD_BASE=public.ecr.aws/docker/library/maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320
+ARG RUNTIME_BASE=public.ecr.aws/docker/library/eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b
+FROM --platform=$BUILDPLATFORM $BUILD_BASE AS build
 WORKDIR /src
 # A local Maven repository inside the image, so the core installed here is still there in the
 # next layer, and the core's layer is reused when only web/ changes.
@@ -56,7 +60,7 @@ RUN cd web/server \
 # how many files the build added to the seeded repository (the installed core and MCP module are about 40)
 RUN echo "Maven files added by this build: $(( $(find /m2 -type f | wc -l) - $(cat /seed.count) ))"
 
-FROM public.ecr.aws/docker/library/eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b
+FROM $RUNTIME_BASE
 RUN useradd --system --create-home unbbayes
 USER unbbayes
 COPY --from=build /unbbayes-web.jar /opt/unbbayes/unbbayes-web.jar

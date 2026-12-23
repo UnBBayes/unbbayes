@@ -1,8 +1,9 @@
 package unbbayes.web.auth;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
+import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.session.jdbc.config.annotation.web.http.EnableJdbcHttpSession;
 import org.springframework.session.web.http.CookieSerializer;
 import org.springframework.session.web.http.DefaultCookieSerializer;
@@ -12,14 +13,16 @@ import org.springframework.session.web.http.DefaultCookieSerializer;
  * Session over JDBC, so a session survives a restart and works with several instances. The cookie is
  * {@code __Host-ubb_session}: {@code Secure}, {@code HttpOnly}, {@code SameSite=Lax}, {@code Path=/}, and with no
  * {@code Domain}, which is what the {@code __Host-} prefix requires. A session ends after 14 idle days; the
- * 90-day absolute limit is a filter of the sign-in item (#1347), since Spring Session has none. Last-access
- * writes are batched to once a minute. The tables are created by Flyway (V3), not by Spring Session, so the schema
- * has one owner; Boot's own session auto-configuration is excluded in {@code application.properties} so that with
- * {@code auth.mode=off} no session store exists at all.
+ * 90-day absolute limit is {@link SignedInSession}'s, since Spring Session has none. Last-access times are written
+ * at most once a minute ({@link ThrottledSessions}), and ended sessions are cleaned up once an hour, not Spring
+ * Session's once a minute, which would keep a database that sleeps when idle awake all day. The tables are created
+ * by Flyway (V3), not by Spring Session, so the schema has one owner; Boot's own session auto-configuration is
+ * excluded in {@code application.properties} so that with {@code auth.mode=off} no session store exists at all.
  */
 @Configuration
-@ConditionalOnProperty(name = "unbbayes.web.auth.mode", havingValue = "on")
+@ConditionalOnSignIn
 @EnableJdbcHttpSession(maxInactiveIntervalInSeconds = SessionConfig.IDLE_SECONDS, tableName = "SPRING_SESSION",
+		cleanupCron = "0 17 * * * *",
 		flushMode = org.springframework.session.FlushMode.ON_SAVE,
 		saveMode = org.springframework.session.SaveMode.ON_SET_ATTRIBUTE)
 public class SessionConfig {
@@ -31,6 +34,12 @@ public class SessionConfig {
 	static final String COOKIE_NAME = SecurityConfig.COOKIE_PREFIX + "session";
 
 	@Bean
+	@Primary
+	ThrottledSessions<?> throttledSessions(JdbcIndexedSessionRepository sessions) {
+		return new ThrottledSessions<>(sessions);
+	}
+
+	@Bean
 	CookieSerializer cookieSerializer() {
 		DefaultCookieSerializer serializer = new DefaultCookieSerializer();
 		serializer.setCookieName(COOKIE_NAME);
@@ -39,6 +48,10 @@ public class SessionConfig {
 		serializer.setSameSite("Lax");
 		serializer.setCookiePath("/");
 		serializer.setDomainName(null);
+		// without an age the browser drops the cookie when it closes. The age is the absolute limit, not the 14 idle
+		// days: the cookie is written only when the session is new, so a shorter one would end a session in daily use.
+		// The server still ends an idle session after 14 days
+		serializer.setCookieMaxAge((int) SignedInSession.ABSOLUTE_LIFETIME.toSeconds());
 		return serializer;
 	}
 }

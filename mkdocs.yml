@@ -291,6 +291,7 @@ nav:
       - When the docs go live: developer/docs-on-release.md
       - Releasing the web editor: developer/web-release.md
       - Safety limits of the web server: developer/web-limits.md
+      - How the web server stores networks (op log and snapshots): developer/web-storage.md
       - Hosting the public web copy (Cloud Run + Neon): developer/web-hosting.md
       - Assistant evaluation: developer/assistant-evaluation.md
       - Assistant lessons: developer/assistant-lessons.md
@@ -332,6 +333,7 @@ nav:
       - MEBN Learning 0.3.0: design/mebn-learning-0.3.md
       - MEBN on Java 21 and 25: design/mebn-java-21-25.md
       - Interval answers: design/interval-answers.md
+      - LPD 2 and numeric nodes: design/lpd2.md
   - Research Corner:
       - research/index.md
       - Design deep dives:

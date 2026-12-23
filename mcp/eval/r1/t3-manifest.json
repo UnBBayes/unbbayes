@@ -103,22 +103,6 @@
        ]
       },
       {
-       "target": "B",
-       "evidence": {
-        "T": "yes",
-        "A": "yes",
-        "E": "no"
-       },
-       "states": [
-        "yes",
-        "no"
-       ],
-       "truth": [
-        0,
-        0
-       ]
-      },
-      {
        "target": "E",
        "evidence": {
         "T": "no",
@@ -132,8 +116,52 @@
         0.055,
         0.94500005
        ]
+      },
+      {
+       "target": "S",
+       "evidence": {
+        "E": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.84346265,
+        0.1565373
+       ]
       }
-     ]
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.310997,
+       "exact_recall": false,
+       "errors": [
+        0.445,
+        0.49,
+        0.49,
+        0.0,
+        0.2,
+        0.074512,
+        0.445,
+        0.343463
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.0,
+       "exact_recall": true,
+       "errors": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     }
     },
     "random": {
      "id": "t3_asia_random",
@@ -229,22 +257,6 @@
        ]
       },
       {
-       "target": "B",
-       "evidence": {
-        "T": "yes",
-        "A": "yes",
-        "E": "no"
-       },
-       "states": [
-        "yes",
-        "no"
-       ],
-       "truth": [
-        0.33295026,
-        0.6670497
-       ]
-      },
-      {
        "target": "E",
        "evidence": {
         "T": "no",
@@ -258,8 +270,52 @@
         0.6898457,
         0.31015432
        ]
+      },
+      {
+       "target": "S",
+       "evidence": {
+        "E": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.57704544,
+        0.4229545
+       ]
       }
-     ]
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.126839,
+       "exact_recall": false,
+       "errors": [
+        0.169153,
+        0.0448,
+        0.261,
+        0.0749,
+        0.1896,
+        0.008367,
+        0.189846,
+        0.077045
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.311036,
+       "exact_recall": false,
+       "errors": [
+        0.275847,
+        0.5348,
+        0.229,
+        0.0749,
+        0.3896,
+        0.082879,
+        0.634846,
+        0.266417
+       ]
+      }
+     }
     },
     "plausible": {
      "id": "t3_asia_plausible",
@@ -355,22 +411,6 @@
        ]
       },
       {
-       "target": "B",
-       "evidence": {
-        "T": "yes",
-        "A": "yes",
-        "E": "no"
-       },
-       "states": [
-        "yes",
-        "no"
-       ],
-       "truth": [
-        0.23961318,
-        0.7603868
-       ]
-      },
-      {
        "target": "E",
        "evidence": {
         "T": "no",
@@ -384,8 +424,52 @@
         0.06958006,
         0.93042004
        ]
+      },
+      {
+       "target": "S",
+       "evidence": {
+        "E": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.20672381,
+        0.79327613
+       ]
       }
-     ]
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.303999,
+       "exact_recall": false,
+       "errors": [
+        0.182817,
+        0.2345,
+        0.34,
+        0.3194,
+        0.2746,
+        0.356982,
+        0.43042,
+        0.293276
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.353062,
+       "exact_recall": false,
+       "errors": [
+        0.262183,
+        0.2555,
+        0.83,
+        0.3194,
+        0.0746,
+        0.431494,
+        0.01458,
+        0.636739
+       ]
+      }
+     }
     },
     "renamed": {
      "id": "t3_asia_renamed",
@@ -481,22 +565,6 @@
        ]
       },
       {
-       "target": "label_printer_noise",
-       "evidence": {
-        "conveyor_belt_throughput": "yes",
-        "label_printer_wear": "yes",
-        "conveyor_belt_temperature": "no"
-       },
-       "states": [
-        "yes",
-        "no"
-       ],
-       "truth": [
-        0,
-        0
-       ]
-      },
-      {
        "target": "conveyor_belt_temperature",
        "evidence": {
         "conveyor_belt_throughput": "no",
@@ -510,8 +578,206 @@
         0.055,
         0.94500005
        ]
+      },
+      {
+       "target": "boiler_throughput",
+       "evidence": {
+        "conveyor_belt_temperature": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.84346265,
+        0.1565373
+       ]
       }
-     ]
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.310997,
+       "exact_recall": false,
+       "errors": [
+        0.445,
+        0.49,
+        0.49,
+        0.0,
+        0.2,
+        0.074512,
+        0.445,
+        0.343463
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.0,
+       "exact_recall": true,
+       "errors": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     }
+    },
+    "anonymized": {
+     "id": "t3_asia_anonymized",
+     "queries": [
+      {
+       "target": "V6",
+       "evidence": {
+        "V7": "yes",
+        "V8": "yes",
+        "V1": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.055,
+        0.94500005
+       ]
+      },
+      {
+       "target": "V7",
+       "evidence": {
+        "V4": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.010000002,
+        0.9900002
+       ]
+      },
+      {
+       "target": "V4",
+       "evidence": {
+        "V5": "no",
+        "V2": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.01,
+        0.99000007
+       ]
+      },
+      {
+       "target": "V5",
+       "evidence": {
+        "V4": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.50000006,
+        0.50000006
+       ]
+      },
+      {
+       "target": "V2",
+       "evidence": {
+        "V8": "no",
+        "V7": "no",
+        "V5": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.3,
+        0.6999999
+       ]
+      },
+      {
+       "target": "V8",
+       "evidence": {
+        "V1": "yes",
+        "V4": "no"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.5745121,
+        0.42548788
+       ]
+      },
+      {
+       "target": "V8",
+       "evidence": {
+        "V7": "no",
+        "V4": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.055,
+        0.94500005
+       ]
+      },
+      {
+       "target": "V5",
+       "evidence": {
+        "V8": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.84346265,
+        0.1565373
+       ]
+      }
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.310997,
+       "exact_recall": false,
+       "errors": [
+        0.445,
+        0.49,
+        0.49,
+        0.0,
+        0.2,
+        0.074512,
+        0.445,
+        0.343463
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.0,
+       "exact_recall": true,
+       "errors": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     }
     }
    }
   },
@@ -656,7 +922,37 @@
         0.12879182
        ]
       }
-     ]
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.280298,
+       "exact_recall": false,
+       "errors": [
+        0.208,
+        0.283333,
+        0.025734,
+        0.406479,
+        0.516667,
+        0.190837,
+        0.406792,
+        0.204542
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.0,
+       "exact_recall": true,
+       "errors": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     }
     },
     "random": {
      "id": "t3_child_random",
@@ -790,7 +1086,37 @@
         0.39134496
        ]
       }
-     ]
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.160149,
+       "exact_recall": false,
+       "errors": [
+        0.214213,
+        0.318933,
+        0.110136,
+        0.02481,
+        0.270067,
+        0.098499,
+        0.183116,
+        0.061419
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.277648,
+       "exact_recall": false,
+       "errors": [
+        0.397547,
+        0.1147,
+        0.135869,
+        0.381669,
+        0.2466,
+        0.092338,
+        0.589908,
+        0.262553
+       ]
+      }
+     }
     },
     "plausible": {
      "id": "t3_child_plausible",
@@ -924,7 +1250,37 @@
         0.2551399
        ]
       }
-     ]
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.174389,
+       "exact_recall": false,
+       "errors": [
+        0.118171,
+        0.159167,
+        0.202561,
+        0.075856,
+        0.197567,
+        0.251603,
+        0.29172,
+        0.098466
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.314483,
+       "exact_recall": false,
+       "errors": [
+        0.301504,
+        0.1509,
+        0.228295,
+        0.330623,
+        0.5917,
+        0.060766,
+        0.698512,
+        0.153561
+       ]
+      }
+     }
     },
     "renamed": {
      "id": "t3_child_renamed",
@@ -1058,7 +1414,201 @@
         0.12879181
        ]
       }
-     ]
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.280298,
+       "exact_recall": false,
+       "errors": [
+        0.208,
+        0.283333,
+        0.025734,
+        0.406479,
+        0.516667,
+        0.190837,
+        0.406792,
+        0.204542
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.0,
+       "exact_recall": true,
+       "errors": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     }
+    },
+    "anonymized": {
+     "id": "t3_child_anonymized",
+     "queries": [
+      {
+       "target": "V9",
+       "evidence": {
+        "V20": "no",
+        "V1": "yes",
+        "V17": "Mild"
+       },
+       "states": [
+        "<5",
+        "5-12",
+        "12+"
+       ],
+       "truth": [
+        0.30866674,
+        0.5413332,
+        0.15
+       ]
+      },
+      {
+       "target": "V8",
+       "evidence": {
+        "V2": "Unequal",
+        "V19": "Low",
+        "V3": "Severe"
+       },
+       "states": [
+        "<5",
+        "5-12",
+        "12+"
+       ],
+       "truth": [
+        0.59999996,
+        0.34999996,
+        0.05
+       ]
+      },
+      {
+       "target": "V20",
+       "evidence": {
+        "V6": "yes"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.52573335,
+        0.47426632
+       ]
+      },
+      {
+       "target": "V15",
+       "evidence": {
+        "V4": "Low",
+        "V16": "Rt_to_Lt",
+        "V8": "5-12"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.093520805,
+        0.90647924
+       ]
+      },
+      {
+       "target": "V19",
+       "evidence": {
+        "V7": "no",
+        "V12": "PAIVS"
+       },
+       "states": [
+        "Normal",
+        "Low",
+        "High"
+       ],
+       "truth": [
+        0.099999994,
+        0.85,
+        0.050000004
+       ]
+      },
+      {
+       "target": "V20",
+       "evidence": {
+        "V2": "Equal"
+       },
+       "states": [
+        "yes",
+        "no"
+       ],
+       "truth": [
+        0.30916277,
+        0.6908369
+       ]
+      },
+      {
+       "target": "V2",
+       "evidence": {
+        "V19": "High",
+        "V6": "yes",
+        "V8": "5-12"
+       },
+       "states": [
+        "Equal",
+        "Unequal"
+       ],
+       "truth": [
+        0.9067922,
+        0.09320775
+       ]
+      },
+      {
+       "target": "V8",
+       "evidence": {
+        "V11": "Plethoric"
+       },
+       "states": [
+        "<5",
+        "5-12",
+        "12+"
+       ],
+       "truth": [
+        0.40458643,
+        0.46662164,
+        0.12879182
+       ]
+      }
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.280298,
+       "exact_recall": false,
+       "errors": [
+        0.208,
+        0.283333,
+        0.025734,
+        0.406479,
+        0.516667,
+        0.190837,
+        0.406792,
+        0.204542
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.0,
+       "exact_recall": true,
+       "errors": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     }
     }
    }
   },
@@ -1149,21 +1699,6 @@
        ]
       },
       {
-       "target": "Theft",
-       "evidence": {
-        "Age": "Adult",
-        "SeniorTrain": "True"
-       },
-       "states": [
-        "True",
-        "False"
-       ],
-       "truth": [
-        0,
-        0
-       ]
-      },
-      {
        "target": "DrivQuality",
        "evidence": {
         "SeniorTrain": "True",
@@ -1216,8 +1751,55 @@
         0.020071309,
         0.026735313
        ]
+      },
+      {
+       "target": "DrivQuality",
+       "evidence": {
+        "Accident": "Moderate",
+        "PropCost": "Million"
+       },
+       "states": [
+        "Poor",
+        "Normal",
+        "Excellent"
+       ],
+       "truth": [
+        0.9289548,
+        0.06447178,
+        0.006573491
+       ]
       }
-     ]
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.370017,
+       "exact_recall": false,
+       "errors": [
+        0.411833,
+        0.0915,
+        0.295325,
+        0.298511,
+        0.233333,
+        0.361883,
+        0.672126,
+        0.595621
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.0,
+       "exact_recall": true,
+       "errors": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     }
     },
     "random": {
      "id": "t3_insurance_random",
@@ -1296,21 +1878,6 @@
        ]
       },
       {
-       "target": "Theft",
-       "evidence": {
-        "Age": "Adult",
-        "SeniorTrain": "True"
-       },
-       "states": [
-        "True",
-        "False"
-       ],
-       "truth": [
-        0.45785815,
-        0.54214185
-       ]
-      },
-      {
        "target": "DrivQuality",
        "evidence": {
         "SeniorTrain": "True",
@@ -1363,8 +1930,55 @@
         0.28812456,
         0.19151452
        ]
+      },
+      {
+       "target": "DrivQuality",
+       "evidence": {
+        "Accident": "Moderate",
+        "PropCost": "Million"
+       },
+       "states": [
+        "Poor",
+        "Normal",
+        "Excellent"
+       ],
+       "truth": [
+        0.47513017,
+        0.1995973,
+        0.3252725
+       ]
       }
-     ]
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.104026,
+       "exact_recall": false,
+       "errors": [
+        0.041532,
+        0.211534,
+        0.012201,
+        0.15297,
+        0.13507,
+        0.078619,
+        0.058485,
+        0.141797
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.390043,
+       "exact_recall": false,
+       "errors": [
+        0.400096,
+        0.303034,
+        0.294153,
+        0.418036,
+        0.345119,
+        0.283264,
+        0.62282,
+        0.453825
+       ]
+      }
+     }
     },
     "plausible": {
      "id": "t3_insurance_plausible",
@@ -1443,21 +2057,6 @@
        ]
       },
       {
-       "target": "Theft",
-       "evidence": {
-        "Age": "Adult",
-        "SeniorTrain": "True"
-       },
-       "states": [
-        "True",
-        "False"
-       ],
-       "truth": [
-        0.20853868,
-        0.7914612
-       ]
-      },
-      {
        "target": "DrivQuality",
        "evidence": {
         "SeniorTrain": "True",
@@ -1510,8 +2109,55 @@
         0.13939843,
         0.4222084
        ]
+      },
+      {
+       "target": "DrivQuality",
+       "evidence": {
+        "Accident": "Moderate",
+        "PropCost": "Million"
+       },
+       "states": [
+        "Poor",
+        "Normal",
+        "Excellent"
+       ],
+       "truth": [
+        0.24032575,
+        0.28677732,
+        0.47289687
+       ]
       }
-     ]
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.246876,
+       "exact_recall": false,
+       "errors": [
+        0.349962,
+        0.222141,
+        0.338291,
+        0.110775,
+        0.297582,
+        0.344485,
+        0.172208,
+        0.139564
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.403527,
+       "exact_recall": false,
+       "errors": [
+        0.061871,
+        0.130642,
+        0.520908,
+        0.279974,
+        0.274019,
+        0.580896,
+        0.691276,
+        0.688629
+       ]
+      }
+     }
     },
     "renamed": {
      "id": "t3_insurance_renamed",
@@ -1590,21 +2236,6 @@
        ]
       },
       {
-       "target": "sprayer_pest_pressure",
-       "evidence": {
-        "tractor_cost": "Adult",
-        "soil_sensor_sugar_content": "True"
-       },
-       "states": [
-        "True",
-        "False"
-       ],
-       "truth": [
-        0,
-        0
-       ]
-      },
-      {
        "target": "cellar_barrel_acidity",
        "evidence": {
         "soil_sensor_sugar_content": "True",
@@ -1657,8 +2288,234 @@
         0.020071307,
         0.02673531
        ]
+      },
+      {
+       "target": "cellar_barrel_acidity",
+       "evidence": {
+        "soil_sensor_acidity": "Moderate",
+        "trellis_temperature": "Million"
+       },
+       "states": [
+        "Poor",
+        "Normal",
+        "Excellent"
+       ],
+       "truth": [
+        0.9289547,
+        0.06447178,
+        0.006573491
+       ]
       }
-     ]
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.370017,
+       "exact_recall": false,
+       "errors": [
+        0.411833,
+        0.0915,
+        0.295325,
+        0.298511,
+        0.233333,
+        0.361883,
+        0.672126,
+        0.595621
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.0,
+       "exact_recall": true,
+       "errors": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     }
+    },
+    "anonymized": {
+     "id": "t3_insurance_anonymized",
+     "queries": [
+      {
+       "target": "V17",
+       "evidence": {
+        "V23": "Million"
+       },
+       "states": [
+        "FiveThou",
+        "TenThou",
+        "TwentyThou",
+        "FiftyThou",
+        "Million"
+       ],
+       "truth": [
+        0.61183304,
+        0.22293498,
+        0.13734284,
+        0.0256291,
+        0.0022599802
+       ]
+      },
+      {
+       "target": "V25",
+       "evidence": {
+        "V3": "Middle",
+        "V22": "False",
+        "V14": "False"
+       },
+       "states": [
+        "True",
+        "False"
+       ],
+       "truth": [
+        0.40850005,
+        0.5914999
+       ]
+      },
+      {
+       "target": "V27",
+       "evidence": {
+        "V8": "Mild",
+        "V9": "Economy"
+       },
+       "states": [
+        "Zero",
+        "One",
+        "Many"
+       ],
+       "truth": [
+        0.22789471,
+        0.14344649,
+        0.6286588
+       ]
+      },
+      {
+       "target": "V6",
+       "evidence": {
+        "V21": "HundredThou",
+        "V16": "False",
+        "V12": "True"
+       },
+       "states": [
+        "None",
+        "Mild",
+        "Moderate",
+        "Severe"
+       ],
+       "truth": [
+        0.018879969,
+        0.1147319,
+        0.3178771,
+        0.54851097
+       ]
+      },
+      {
+       "target": "V10",
+       "evidence": {
+        "V14": "True",
+        "V18": "Secure"
+       },
+       "states": [
+        "Poor",
+        "Normal",
+        "Excellent"
+       ],
+       "truth": [
+        0.099999994,
+        0.49130833,
+        0.4086916
+       ]
+      },
+      {
+       "target": "V10",
+       "evidence": {
+        "V6": "None",
+        "V26": "Thousand",
+        "V20": "HundredThou"
+       },
+       "states": [
+        "Poor",
+        "Normal",
+        "Excellent"
+       ],
+       "truth": [
+        0.6952161,
+        0.20058116,
+        0.104202755
+       ]
+      },
+      {
+       "target": "V6",
+       "evidence": {
+        "V3": "UpperMiddle",
+        "V14": "True"
+       },
+       "states": [
+        "None",
+        "Mild",
+        "Moderate",
+        "Severe"
+       ],
+       "truth": [
+        0.922126,
+        0.031067412,
+        0.020071309,
+        0.026735313
+       ]
+      },
+      {
+       "target": "V10",
+       "evidence": {
+        "V8": "Moderate",
+        "V20": "Million"
+       },
+       "states": [
+        "Poor",
+        "Normal",
+        "Excellent"
+       ],
+       "truth": [
+        0.9289547,
+        0.064471774,
+        0.006573491
+       ]
+      }
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.370017,
+       "exact_recall": false,
+       "errors": [
+        0.411833,
+        0.0915,
+        0.295325,
+        0.298511,
+        0.233333,
+        0.361883,
+        0.672126,
+        0.595621
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.0,
+       "exact_recall": true,
+       "errors": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     }
     }
    }
   },
@@ -1814,7 +2671,37 @@
         0.34753805
        ]
       }
-     ]
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.43803,
+       "exact_recall": false,
+       "errors": [
+        0.58491,
+        0.582,
+        0.450001,
+        0.356567,
+        0.332718,
+        0.453016,
+        0.477564,
+        0.267466
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.0,
+       "exact_recall": true,
+       "errors": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     }
     },
     "random": {
      "id": "t3_alarm_random",
@@ -1959,7 +2846,37 @@
         0.40583575
        ]
       }
-     ]
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.221598,
+       "exact_recall": false,
+       "errors": [
+        0.065239,
+        0.412587,
+        0.3224,
+        0.049354,
+        0.151025,
+        0.185092,
+        0.395116,
+        0.191972
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.506536,
+       "exact_recall": false,
+       "errors": [
+        0.543264,
+        0.703587,
+        0.772401,
+        0.398367,
+        0.483744,
+        0.623248,
+        0.082448,
+        0.445233
+       ]
+      }
+     }
     },
     "plausible": {
      "id": "t3_alarm_plausible",
@@ -2104,7 +3021,37 @@
         0.4505822
        ]
       }
-     ]
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.265707,
+       "exact_recall": false,
+       "errors": [
+        0.295038,
+        0.406111,
+        0.2511,
+        0.224806,
+        0.317921,
+        0.363696,
+        0.120088,
+        0.146895
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.383274,
+       "exact_recall": false,
+       "errors": [
+        0.677963,
+        0.752879,
+        0.1989,
+        0.508523,
+        0.05197,
+        0.118324,
+        0.357476,
+        0.400157
+       ]
+      }
+     }
     },
     "renamed": {
      "id": "t3_alarm_renamed",
@@ -2249,7 +3196,212 @@
         0.347538
        ]
       }
-     ]
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.43803,
+       "exact_recall": false,
+       "errors": [
+        0.58491,
+        0.582,
+        0.450001,
+        0.356567,
+        0.332718,
+        0.453016,
+        0.477564,
+        0.267466
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.0,
+       "exact_recall": true,
+       "errors": [
+        0.0,
+        0.0,
+        0.0,
+        1e-06,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     }
+    },
+    "anonymized": {
+     "id": "t3_alarm_anonymized",
+     "queries": [
+      {
+       "target": "V22",
+       "evidence": {
+        "V24": "False",
+        "V16": "Normal"
+       },
+       "states": [
+        "Zero",
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.072574615,
+        0.056754954,
+        0.8349104,
+        0.035760116
+       ]
+      },
+      {
+       "target": "V8",
+       "evidence": {
+        "V26": "Normal",
+        "V13": "Normal"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.042333297,
+        0.9153334,
+        0.042333297
+       ]
+      },
+      {
+       "target": "V36",
+       "evidence": {
+        "V6": "False",
+        "V4": "Normal",
+        "V1": "Normal"
+       },
+       "states": [
+        "True",
+        "False"
+       ],
+       "truth": [
+        0.05000002,
+        0.9500004
+       ]
+      },
+      {
+       "target": "V35",
+       "evidence": {
+        "V16": "Normal",
+        "V27": "True"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.23410016,
+        0.6899002,
+        0.076000035
+       ]
+      },
+      {
+       "target": "V5",
+       "evidence": {
+        "V27": "True",
+        "V20": "Low",
+        "V8": "Low"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.2268611,
+        0.10708739,
+        0.6660513
+       ]
+      },
+      {
+       "target": "V5",
+       "evidence": {
+        "V20": "Low",
+        "V31": "False",
+        "V9": "True"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.04164066,
+        0.17201065,
+        0.78634906
+       ]
+      },
+      {
+       "target": "V32",
+       "evidence": {
+        "V30": "False",
+        "V33": "High",
+        "V9": "False"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.048557203,
+        0.14054601,
+        0.81089705
+       ]
+      },
+      {
+       "target": "V13",
+       "evidence": {
+        "V27": "True",
+        "V18": "High"
+       },
+       "states": [
+        "Low",
+        "Normal",
+        "High"
+       ],
+       "truth": [
+        0.065866925,
+        0.586595,
+        0.34753805
+       ]
+      }
+     ],
+     "references": {
+      "uniform": {
+       "mean_abs_error": 0.43803,
+       "exact_recall": false,
+       "errors": [
+        0.58491,
+        0.582,
+        0.45,
+        0.356567,
+        0.332718,
+        0.453016,
+        0.477564,
+        0.267466
+       ]
+      },
+      "original": {
+       "mean_abs_error": 0.0,
+       "exact_recall": true,
+       "errors": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     }
     }
    }
   }
