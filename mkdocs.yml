@@ -345,6 +345,7 @@ nav:
           - "Dynamic Bayesian networks": research/algorithms/dynamic-bayesian-networks.md
       - Performance studies:
           - "Where inference spends its time": research/performance/inference-performance.md
+          - "How large SSBNs get": research/performance/ssbn-scale.md
       - Evaluation notes:
           - "Language models recall Asia": research/evaluation/llm-memorization.md
           - "Bounded discretization": research/evaluation/bounded-discretization.md
