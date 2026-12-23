@@ -83,7 +83,7 @@ entities; a question's entities may also come from the PowerLoom file (`.plm`). 
 `UNKNOWN_ENTITY` error in a finding.
 Entity names stay as in the file. Calls are safe to repeat in one JVM (hundreds of queries give identical
 numbers) but run one at a time: PowerLoom is one engine per process. In 1.22.0, a query whose SSBN cannot be built can make later
-calls in the same program fail; 1.23.0 fixes this (#1771). The tests
+calls in the same program fail; the next MEBN release fixes this (#1771). The tests
 ([`HeadlessMebnTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/HeadlessMebnTest.java))
 check the posteriors of the shipped VehicleIdentification and StarTrek examples to 1e-6; the VehicleIdentification
 values are derived without UnBBayes, by an enumeration that
