@@ -253,8 +253,12 @@ jobs:
       # runner-minutes per merge. One thing only a run on main can do is save the Maven caches, which are keyed by
       # the hash of every pom.xml and readable by pull requests and queue entries only when saved from main. So:
       # when the repository variable MERGE_QUEUE is 'on' and no pom.xml changed since the newest main push Build
-      # that ran, every other job of this run is skipped (`build: skip`); when a pom.xml changed, the whole run
-      # goes ahead as before and saves the new caches. The nightly run (`schedule`) never comes through here and
+      # that passed, the jobs the queue already ran are skipped (`build: skip`); when a pom.xml changed, the whole run
+      # goes ahead as before and saves the new caches. The macOS jobs are not skipped (learning-macos, the Mac leg of
+      # launchers, the Mac shards with `route`): they run neither in the queue nor on pull requests, so the push to main
+      # is the only place a merge is checked on macOS (Uber TL, #2678). The base is the newest run that passed, not the
+      # newest that ran as in the step above: a pom.xml push whose Build failed saved at best a partial cache, and
+      # taking it as the base would skip every later push and leave the complete cache unsaved until the nightly. The nightly run (`schedule`) never comes through here and
       # stays a full run every night. Fail safe, like the step above: the variable not 'on', no base found, a diff
       # that cannot be read or this step failing leaves the output empty, and everything runs.
       # Rollback: set MERGE_QUEUE to anything but 'on' (or delete it); this step then always answers `run`.
@@ -267,7 +271,7 @@ jobs:
           MERGE_QUEUE: ${{ vars.MERGE_QUEUE }}
         run: |
           base=$(gh run list --workflow Build --branch main --event push --status completed --limit 30 \
-            --json headSha,conclusion --jq '[.[] | select(.conclusion == "success" or .conclusion == "failure")][0].headSha // empty') || base=
+            --json headSha,conclusion --jq '[.[] | select(.conclusion == "success")][0].headSha // empty') || base=
           changed=
           if [ -n "$base" ] && git fetch --no-tags --depth=1 origin "$base"; then
             changed=$(git diff --name-only "$base" HEAD) || base=
@@ -426,8 +430,7 @@ jobs:
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      needs.select.outputs.modules != 'false' &&
-      needs.compat.outputs.build != 'skip'
+      needs.select.outputs.modules != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -610,7 +613,6 @@ jobs:
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       needs.select.outputs.modules != 'false' &&
-      needs.compat.outputs.build != 'skip' &&
       needs.route.outputs.mac != '' && needs.route.outputs.mac != '[]'
     strategy:
       fail-fast: false
@@ -777,13 +779,15 @@ jobs:
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      (needs.select.outputs.launchers || needs.compat.outputs.launchers) != 'false' &&
-      needs.compat.outputs.build != 'skip'
+      (needs.select.outputs.launchers || needs.compat.outputs.launchers) != 'false'
     strategy:
       fail-fast: false
       matrix:
         # No macOS on a pull request (#2070, see learning-macos); it runs on main, release/*, tags and the nightly.
-        os: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && fromJSON('["ubuntu-latest","windows-latest"]') || fromJSON('["ubuntu-latest","macos-15-intel","windows-latest"]') }}
+        # On a push to main the merge queue already built (compat: `build: skip`), macOS alone: the queue ran the other two.
+        # (The spaces inside that one-entry list are deliberate: tools/ci/test_ci_tools.py allows the workflow one compact
+        # JSON list, the shard fallback.)
+        os: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && fromJSON('["ubuntu-latest","windows-latest"]') || needs.compat.outputs.build == 'skip' && fromJSON('[ "macos-15-intel" ]') || fromJSON('["ubuntu-latest","macos-15-intel","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     # Hosted macOS runners were often not available in Dec 2026 ("not acquired ... capacity
     # constraints"), which fails the job without running it. Linux runs the same unbbayes.sh.
@@ -851,8 +855,7 @@ jobs:
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       github.event_name != 'pull_request' && github.event_name != 'merge_group' &&
-      (needs.select.outputs.learning_macos || needs.compat.outputs.learning_macos) != 'false' &&
-      needs.compat.outputs.build != 'skip'
+      (needs.select.outputs.learning_macos || needs.compat.outputs.learning_macos) != 'false'
     # macos-15-intel, not macos-latest (#2070): on 2026-12-15 the macOS arm64 pool (macos-latest = macOS 26 arm64) cancelled
     # this job with 0 steps on every main build ("not acquired by Runner of type hosted even after multiple attempts"),
     # while macos-15-intel got a runner in all 5 of the day's mcp-packages runs.
