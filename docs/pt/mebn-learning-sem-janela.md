@@ -47,7 +47,7 @@ uv run mebn-learning e2e --mtheory ../../examples/mebn/VehicleIdentification/Veh
 wrote vi-run/report.md: 6 arcs compared (3 in both, 1 by another path, 2 missing, 2 added), 5 questions (1 failed)
 ```
 
-Leva cerca de 40 segundos. A maior parte são as perguntas do relatório, cada uma feita às duas MTheories por um
+Leva cerca de 20 segundos. A maior parte são as perguntas do relatório, cada uma feita às duas MTheories por um
 processo Java próprio. Execute de novo com a mesma semente noutra pasta e todos os arquivos, menos o `cost.json` e a
 `logs/`, saem iguais, byte a byte.
 

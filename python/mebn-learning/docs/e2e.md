@@ -100,4 +100,4 @@ wrote vi-run/report.md: 6 arcs compared (0 in both, 0 by another path, 6 missing
   relations to be translated to the learned model as well.
 - **The size of the population.** The sampler grounds the whole MTheory on it, and the questions build an SSBN with all
   of its entities. On Vehicle Identification, a population of 10 regions, 60 objects and 2 time steps samples in about
-  4 s, but each question on the original takes up to 20 s.
+  2 s, and each question takes about 2 s on each model.

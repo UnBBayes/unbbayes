@@ -53,7 +53,7 @@ $ mebn-learning e2e --mtheory VehicleIdentification.ubf --population VehicleIden
 wrote vi-run/report.md: 6 arcs compared (3 in both, 1 by another path, 2 missing, 2 added), 5 questions (1 failed)
 ```
 
-The run takes about 35 seconds on a laptop. The
+The run takes about 20 seconds on a laptop. The
 [headless tutorial](../../../docs/tutorials/mebn-learning-headless.md) explains the report, the failed question included. Inside UnBBayes, the
 menu item runs the same command and opens the original MTheory, the learned one and the report.
 
