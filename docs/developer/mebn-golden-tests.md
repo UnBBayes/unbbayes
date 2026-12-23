@@ -35,6 +35,12 @@ of more than 1,024 cells is stored by its cell count and SHA-256 only, which is 
 about 1 MB (all the values would be 150 MB). A stored SHA-256 is computed again from the stored values, so a hand edit is
 caught.
 
+- `LpdScriptGoldenTest` covers forms of the LPD language that no shipped example's SSBN uses
+  ([#2602](https://github.com/UnBBayes/unbbayes/issues/2602)): `Parent(x,y) = Parent(v,w)`, `CARDINALITY` after `all`, `any`
+  and `all` over no matching instance, and others. Each case puts one short script on a node of a small test model and
+  compares that node's table with a stored one, with the same rules as the tables above. Its `pins` text says which
+  behaviour it holds. A case with an `error` must be refused with that code.
+
 ## The files
 
 `modules/unbbayes.prs.mebn/src/test/resources/golden/`:
@@ -44,6 +50,9 @@ caught.
 - `expected/<id>.json`: one file per case, with the questions and the answers.
 - `tables/<id>.json`: one file per case, with the LPD tables of its SSBNs, one table per line: `key`, `variables`,
   `cells`, `sha256` and, up to 1,024 cells, `values` (the first variable varies fastest).
+- `scripts.json` and `script-tables.json`: the cases of `LpdScriptGoldenTest` and their tables, one per line. To rewrite the
+  tables on purpose, run it with `-Dtest=LpdScriptGoldenTest -Dgolden.regenerate=true`, and derive a new case's table by
+  hand before you commit it.
 
 A case looks like this:
 
