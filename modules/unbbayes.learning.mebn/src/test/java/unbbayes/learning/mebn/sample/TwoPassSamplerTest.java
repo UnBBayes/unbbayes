@@ -192,8 +192,9 @@ public class TwoPassSamplerTest {
 			}
 			compared += compare(model, pop, findings, mine, largest);
 		}
-		assertTrue("both passes compared over " + groups.size() + " ItExists assignments (" + compared + " probabilities, largest difference "
-				+ largest[0] + ")", groups.size() > 1 && compared > 100);
+		// two ItExists nodes, both values of each drawn at least once: every assignment is compared (the reviewer of #2790)
+		assertEquals("ItExists assignments compared, " + groups.keySet(), 4, groups.size());
+		assertTrue("both passes compared (" + compared + " probabilities, largest difference " + largest[0] + ")", compared > 100);
 	}
 
 	/**
