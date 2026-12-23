@@ -548,6 +548,18 @@ def not_carried(root, versions, path, version):
     return bool(carried) and all(_version_key(v) < _version_key(version) for v in carried)
 
 
+def lines_left_of(root, ref, path, version):
+    """The lines of the ``version`` section of ``path`` at ``ref`` that are still in the file now, though its other
+    sections at ``ref`` don't have them (#2856). Any such line means that the section was not removed as a whole: only
+    its header was deleted or renamed, or part of it stays. Rulers and list headings, which every section has, and
+    blank lines are not counted."""
+    sections = notes_sections(_git(root, "show", f"{ref}:{path}") or "")
+    others = {line for v, text in sections if v != version for line in text.split("\n")}
+    now = set(_normalized(_read(root / path)).split("\n"))
+    return [line for v, text in sections if v == version for line in text.split("\n")[1:]
+            if line in now and line not in others and not re.fullmatch(r"\s*|-+|[A-Z][A-Z ()/]*|Number\tRequest.*", line)]
+
+
 def _notes_for(root, folder):
     """The RELEASE.txt of the module in ``folder``: its own, or the nearest one above it inside the module
     (``modules/unbbayes.prs.sbn/RELEASE.txt`` for ``modules/unbbayes.prs.sbn/plugin``), never the core's; or None."""
@@ -784,7 +796,8 @@ def frozen_pr_problems(root, base, refs, exceptions=None, skipped=None, carried=
 
     ``carried`` is versions.txt (``read_versions``) when the pull request targets a core release branch, else None
     (#2856): there a frozen section may be missing as a whole when that file names an older version of the module
-    (``not_carried``). An edit inside a frozen section still fails. These are reported in ``skipped`` too."""
+    (``not_carried``) and nothing of the section is left in it (``lines_left_of``). An edit inside a frozen section
+    still fails. These are reported in ``skipped`` too."""
     touched = sections_touched(root, base)
     exceptions_tag, listed = exceptions or (None, {})
     problems = []
@@ -796,7 +809,8 @@ def frozen_pr_problems(root, base, refs, exceptions=None, skipped=None, carried=
                                    f"{FROZEN_EXCEPTIONS.name}: {listed[(path, version)]}")
                 continue
             if (path, version) in touched:
-                if carried is not None and problem == "removed" and not_carried(root, carried, path, version):
+                if carried is not None and problem == "removed" and not_carried(root, carried, path, version) \
+                        and not lines_left_of(root, ref, path, version):
                     if skipped is not None:
                         skipped.append(f"note: {path}: no {version} section (frozen at {ref}): this core release carries "
                                        f"an older version of the module (#2856)")

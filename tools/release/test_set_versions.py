@@ -916,6 +916,27 @@ class FrozenPullRequestTest(unittest.TestCase):
         self.freeze_newer("branch")
         self.assertEqual(1, len(self.carried_problems(self.NEW.replace("0.2.0", "0.1.4") + self.RELEASED)[0]))
 
+    def test_a_newer_section_with_only_its_header_changed_is_not_a_removal(self):
+        header, body = self.NEW.split("\n", 1)
+        cases = {"relabelled to a version the file doesn't have": self.NEW.replace("0.2.0", "0.3.0"),
+                 "only the header deleted": body,
+                 "the header and one line deleted": body.replace("FEATURE LIST\n", ""),
+                 "the entries moved into the carried section": self.RELEASED.replace("BUG LIST\n", "BUG LIST\n1\t12\t\tNew.\n", 1)}
+        for kind in ("branch", "tag"):
+            for name, notes in cases.items():
+                with self.subTest(f"{kind}: {name}"):
+                    self.tearDown()
+                    self.setUp()
+                    self.freeze_newer(kind)
+                    found, skipped = self.carried_problems(notes if "moved" in name else notes + self.RELEASED)
+                    self.assertIn("0.2.0 section", "".join(found))
+                    self.assertEqual([], skipped)
+
+    def test_a_removal_together_with_a_new_section_of_the_same_shape_passes(self):
+        self.freeze_newer("branch")
+        new = self.NEW.replace("0.2.0", "0.1.5").replace("12", "13").replace("New.", "Another.")
+        self.assertEqual([], self.carried_problems(new + self.RELEASED)[0])
+
     def test_deleting_the_file_is_not_a_removal_of_one_section(self):
         self.freeze_newer("branch")
         self.notes.unlink()
