@@ -1,3 +1,17 @@
+UNBBAYES VERSION 4.51.0
+-----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
+
+FEATURE LIST
+Number	Request ID	Summary
+
+BUG LIST
+Number	Request ID	Summary
+1	2385		Main window toolbars: every button has an accessible name (its tooltip, in English or Portuguese), so VoiceOver and UI automation no longer read blank buttons: the plug-in and tools split buttons (and the two halves of each) and the icon buttons (new, open, save, view, window, help and plug-in buttons)
+
+API CHANGES (source and binary)
+Number	Request ID	Summary
+
 UNBBAYES VERSION 4.50.0
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
@@ -25,7 +39,13 @@ Number	Request ID	Summary
 9	2367		A plug-in whose prerequisite plug-in is not installed (for example MEBN Gibbs without the Monte Carlo sampling plug-in) is no longer dropped silently: UnBBayes prints a warning on the console that names the plug-in and the missing prerequisite. The MEBN tutorial lists the three plug-ins MEBN Gibbs needs.
 10	1854		Help > About: the Collaborators list and the licence text use the theme's text colour and font, so they are readable in the dark theme (contrast at least 4.5:1, WCAG AA); before, the list was dark blue on dark grey
 11	2368		Portuguese I/O conflict dialog: the message reads "compatível com esta extensão de arquivo. Selecione o desejado." (a word was missing), and the file formats it lists have Portuguese names ("Arquivo UnBBayes com PR-OWL 2.0"): the core reads a name from the plug-in's PluginResources bundle (key <extension id>.name) for I/O extensions as it does for menu names (#552)
-12	2385		Main window toolbars: every button has an accessible name (its tooltip, in English or Portuguese), so VoiceOver and UI automation no longer read blank buttons: the plug-in and tools split buttons (and the two halves of each) and the icon buttons (new, open, save, view, window, help and plug-in buttons)
+12	491	Learning: the Edit the Learned Network dialog opens sized to the learned network and no longer truncates node names.
+13	1200	DneIO refuses a file without a bnet declaration (an empty or garbage file) with a clear error, instead of loading it as an empty network.
+14	998	The compile log no longer races with the junction tree build: the junction tree builders pass their tree to the log thread, with a deterministic test for the Markov-net and LPE builders.
+15	1777	The ALARM example (examples/bn/net/alarm.net) stores a layout with no overlapping nodes.
+16	1853	The network window's toolbar buttons have accessible names (screen readers and test tools no longer see blank buttons).
+17	1457, 1570, 1726, 1727, 1728, 1855, 1872, 2046	UnBBayes Assistant (alpha) fixes: suggest_cpt names its own arguments; cards for the edit tools show plain words; explanation numbers are checked against a query; doc sources are relevant; answers act instead of naming tools; starter suggestions are accessible; a question about the MCP tools is answered once; layout_network leaves room for compiled cards. Details: the Assistant's own release notes.
+18	2467	The five bundled bnlearn networks (Sachs, CHILD, Insurance, Hailfinder, Win95pts) open with their nodes laid out (causes above effects), not all piled at (0, 0): bnlearn's .net files have no positions, so the importer now lays them out before saving.
 
 
 API CHANGES (source and binary)
@@ -33,6 +53,7 @@ Number	Request ID	Summary
 1	552		GlobalOptionsDialog.getAlgorithmToOptionMap() and the protected loadAlgorithmsAsPlugins() and getDefaultAlgorithms() now use Map<JRadioButton, InferenceAlgorithmOptionPanel> instead of Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>. Nothing in this repository calls or overrides them elsewhere. A third-party plug-in that calls or overrides them must change the key type and be rebuilt.
 2	1088		New public types unbbayes.actions.DataLearner, DataTable and LearningActions; ActionException gains the codes timeout, busy and unknown_data; NetworkSession gains getDatasets() and the limits setMaxDataRows, setMaxDataVariables and setLearnTimeoutSeconds. Additions only: no existing signature changes.
 3	1089		load_data's columns argument is optional (required with rows; a file names its own columns), and it gains path and missing. NetworkSession gains getMaxDataFileBytes/setMaxDataFileBytes and DEFAULT_MAX_DATA_FILE_BYTES.
+4	1564		The module unbbayes.server.springframework.boot (the early Spring Boot REST server, deprecated in 4.49.0) is removed. Use the web server's REST API v1. The code stays in the git history.
 
 UNBBAYES VERSION 4.49.0
 -----------------------------
