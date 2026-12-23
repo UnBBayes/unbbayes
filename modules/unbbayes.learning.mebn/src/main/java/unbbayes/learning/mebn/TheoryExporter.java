@@ -237,7 +237,7 @@ public class TheoryExporter {
 		try {
 			names = Identifiers.plan(theory.getJSONObject("schema"));
 			if (!names.isEmpty()) {
-				theory = (JSONObject) Identifiers.rename(theory, names);
+				theory = Identifiers.renameTheory(theory, names); // schema positions only (#2711)
 			}
 		} catch (JSONException e) {
 			throw new IllegalArgumentException("Malformed schema in the theory: " + e.getMessage(), e);
@@ -293,7 +293,7 @@ public class TheoryExporter {
 			report = buildReport(schema, order, families, residents);
 			if (!names.isEmpty()) {
 				// the report speaks the learner's names; "names" says how each one is written in the MTheory
-				report = (JSONObject) Identifiers.rename(report, Identifiers.inverse(names));
+				report = Identifiers.renameReport(report, Identifiers.inverse(names)); // names in their positions only (#2711)
 				report.put("names", new JSONObject(names));
 				for (int i = 0; i < notExported.size(); i++) { // its messages begin with the family's name
 					notExported.set(i, learnersNames(notExported.get(i), names));
