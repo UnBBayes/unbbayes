@@ -131,6 +131,57 @@ public class IdentifiersTest {
 		assertFalse(in.has("a__b")); // the input is not changed
 	}
 
+	/**
+	 * #2711: the theory's names are replaced in the schema's positions only. A string spelled exactly like a name elsewhere (a
+	 * description, a row label, a source, a subclass) is kept.
+	 */
+	@Test
+	public void renameTheoryChangesTheSchemasPositionsOnly() throws Exception {
+		JSONObject in = new JSONObject("{\"format\": \"T.a\", \"schema\": {\"types\": [\"T\"], \"order\": [\"T.a\"],"
+				+ " \"fks\": [{\"name\": \"T.f\", \"src\": \"T\", \"dst\": \"T\"}], \"attrs\": [{\"name\": \"T.a\", \"etype\": \"T\", \"r\": 2}],"
+				+ " \"subs\": {\"T\": [\"T.a\"]}}, \"subclass_shares\": {\"T.a\": 0.5},"
+				+ " \"families\": {\"T.a\": {\"entity_type\": \"T\", \"source\": \"T.a\","
+				+ " \"arcs\": [{\"attr\": \"T.a\", \"path\": [{\"fk\": \"T.f\", \"fwd\": true}], \"description\": \"T.a\"}],"
+				+ " \"map\": {\"features\": [{\"attr\": \"T.a\", \"path\": [{\"fk\": \"T.f\"}], \"agg\": [\"T.a\", 1]}],"
+				+ " \"gate\": {\"sub\": \"T.a\"}, \"rows\": [{\"label\": \"T.a\"}]}}}}");
+		Map<String, String> plan = new java.util.TreeMap<String, String>();
+		plan.put("T.a", "T__a");
+		plan.put("T.f", "T__f");
+		JSONObject out = Identifiers.renameTheory(in, plan);
+		JSONObject schema = out.getJSONObject("schema");
+		assertEquals("T__a", schema.getJSONArray("order").getString(0));
+		assertEquals("T__f", schema.getJSONArray("fks").getJSONObject(0).getString("name"));
+		assertEquals("T__a", schema.getJSONArray("attrs").getJSONObject(0).getString("name"));
+		JSONObject fam = out.getJSONObject("families").getJSONObject("T__a");
+		assertEquals("T__a", fam.getJSONArray("arcs").getJSONObject(0).getString("attr"));
+		assertEquals("T__f", fam.getJSONArray("arcs").getJSONObject(0).getJSONArray("path").getJSONObject(0).getString("fk"));
+		JSONObject feature = fam.getJSONObject("map").getJSONArray("features").getJSONObject(0);
+		assertEquals("T__a", feature.getString("attr"));
+		assertEquals("T__f", feature.getJSONArray("path").getJSONObject(0).getString("fk"));
+		// spelled like a name, not in a name's position: kept
+		assertEquals("T.a", out.getString("format"));
+		assertEquals("T.a", schema.getJSONObject("subs").getJSONArray("T").getString(0));
+		assertTrue(out.getJSONObject("subclass_shares").has("T.a"));
+		assertEquals("T.a", fam.getString("source"));
+		assertEquals("T.a", fam.getJSONArray("arcs").getJSONObject(0).getString("description"));
+		assertEquals("T.a", feature.getJSONArray("agg").getString(0));
+		assertEquals("T.a", fam.getJSONObject("map").getJSONObject("gate").getString("sub"));
+		assertEquals("T.a", fam.getJSONObject("map").getJSONArray("rows").getJSONObject(0).getString("label"));
+		assertFalse(in.getJSONObject("families").has("T__a")); // the input is not changed
+	}
+
+	/** #2711: the report gets the learner's names back on its families only; its own words are kept. */
+	@Test
+	public void renameReportChangesTheFamiliesOnly() throws Exception {
+		JSONObject in = new JSONObject("{\"families\": {\"not_exported\": {\"fidelity\": \"not_exported\"}},"
+				+ " \"hub_counts\": [{\"family\": \"not_exported\", \"node\": \"not_exported\"}], \"notes\": [\"not_exported\"]}");
+		JSONObject out = Identifiers.renameReport(in, java.util.Collections.singletonMap("not_exported", "not exported"));
+		assertEquals("not_exported", out.getJSONObject("families").getJSONObject("not exported").getString("fidelity"));
+		assertEquals("not exported", out.getJSONArray("hub_counts").getJSONObject(0).getString("family"));
+		assertEquals("not_exported", out.getJSONArray("hub_counts").getJSONObject(0).getString("node"));
+		assertEquals("not_exported", out.getJSONArray("notes").getString(0));
+	}
+
 	@Test
 	public void aMessageGetsTheLearnersNamesBackForWholeWordsOnly() {
 		Map<String, String> plan = java.util.Collections.singletonMap("T.a", "T__a");
@@ -188,5 +239,36 @@ public class IdentifiersTest {
 			}
 		}
 		System.out.println("IMPORTED " + queries.length() + " queries, worst difference " + worst);
+	}
+
+	/**
+	 * #2711: an entity instance spelled exactly like a template's name ({@code Region.TerrainType}) is a data value: the findings
+	 * file's names are written as identifiers, its values are not. The region the first query asks about is renamed so, and the
+	 * query gives the same posterior.
+	 */
+	@Test
+	public void anInstanceSpelledLikeANameIsKeptAsItIs() throws Exception {
+		JSONObject theory = read("theory.json");
+		JSONObject first = read("findings.json").getJSONArray("queries").getJSONObject(0);
+		String region = first.getString("entity");
+		String attr = first.getString("attr");
+		assertEquals("the first query asks about the first template", "Region.TerrainType", attr);
+		String text = read("findings.json").toString().replace("\"" + region + "\"", "\"" + attr + "\"");
+		JSONObject fx = new JSONObject(text);
+
+		JSONObject written = Findings.written(fx);
+		assertTrue(written.getJSONObject("relations").has("Object__Location")); // a name: written as its identifier
+		assertTrue(written.getJSONObject("entities").getJSONArray("Region").toList().contains(attr)); // a value: kept
+		assertFalse(written.getJSONObject("entities").getJSONArray("Region").toList().contains("Region__TerrainType"));
+
+		TheoryExporter exporter = new TheoryExporter();
+		MultiEntityBayesianNetwork mebn = exporter.export(theory, "Imported");
+		Findings.load(mebn, fx, new ArrayList<String>()); // nothing before the first template is observed
+		assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName(attr));
+		double[] got = RoundTrip.query(mebn, exporter, attr, attr).marginals;
+		JSONArray want = first.getJSONArray("expected");
+		for (int i = 0; i < got.length; i++) {
+			assertEquals("state " + i, want.getDouble(i), got[i], 1e-6);
+		}
 	}
 }

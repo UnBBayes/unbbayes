@@ -1,7 +1,7 @@
 UNBBAYES PLUGIN - LEARNING VERSION 1.17.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
-Needs core 4.50.0 or later.
+Needs core 4.50.0 or later. Known limit: a search time limit (learn_network's time_limit_seconds, feature 2) needs core 4.51.0 or later; on core 4.50.0 the core's learn_network does not take it, and searches run with no deadline (#2650).
 
 FEATURE LIST
 Number	Request ID	Summary
@@ -108,6 +108,11 @@ Number	Request ID	Summary
 8	366		TAN ran a structure search whose result it discarded.
 9	369		Saved model files are read with a class allow-list.
 10	374		Virtual-evidence learning skipped cells that are not likelihoods without saying so; it now lists them.
+
+
+UNBBAYES PLUGIN - LEARNING VERSION 1.4.10
+----------------------------
+Released with UnBBayes 4.38.64 (its dist ZIP is an asset of the GitHub release v4.38.64). Its notes and changes.xml record no bug fixes or features for this version. This section was missing when it shipped (#2321).
 
 
 UNBBAYES PLUGIN - LEARNING VERSION 1.2.2

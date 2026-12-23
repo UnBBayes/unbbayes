@@ -21,6 +21,9 @@ deleted while the network lives. Appends lock the network's row, so ops on one n
 at a time. Deleting a network (guarded by its owner token, [see the limits](web-limits.md)) sets
 `deleted_at`; the purge removes the rows after the retention time (7 days by default).
 
+Migration `V3` adds Spring Session's tables for sign-in (`unbbayes.web.auth.mode=on`; empty when it is
+`off`). They hold login sessions, not networks; see [the login design](../design/web-login.md).
+
 ## Snapshots
 
 Every `unbbayes.web.snapshot-every` accepted ops (a version that is a multiple of it; `0` for never)
@@ -49,7 +52,7 @@ node's children and of the edge list may differ between a live network and one l
 
 ## Changing the format
 
-Add a migration (`V3__…`), never edit an applied one. A new snapshot `format` must still load the old
+Add a migration with the next free version number, never edit an applied one. A new snapshot `format` must still load the old
 ones, or the old ones must be left to fall back to the log. The ops themselves are the source of
 truth, so an op's action name and arguments are part of the format: they follow the action layer's
 schema version.

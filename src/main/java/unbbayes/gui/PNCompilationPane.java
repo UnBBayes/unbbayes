@@ -50,6 +50,8 @@ public class PNCompilationPane extends JPanel {
     private JComboBox<EvidenceTreeOrder> evidenceTreeOrderBox;
     private final NetworkController controller;
     private final JScrollPane jspTree;
+    /** The read-only bounds display under the evidence tree (#2589). */
+    private final BoundsPanel boundsPanel;
     private final JSplitPane centerPanel;
     private final JLabel status;
     private final JPanel bottomPanel;
@@ -311,7 +313,12 @@ public class PNCompilationPane extends JPanel {
         //jspTree.setVisible(true);
 
         //adicionar tela da _rvore(JScrollPane) na esquerda do centerPanel
-        centerPanel.setLeftComponent(jspTree);
+        // under it, the bounds from the tables' ranges, shown only for a network saved with ranges (#2589)
+        boundsPanel = new BoundsPanel(netWindow, evidenceTree);
+        JPanel left = new JPanel(new BorderLayout());
+        left.add(jspTree, BorderLayout.CENTER);
+        left.add(boundsPanel, BorderLayout.SOUTH);
+        centerPanel.setLeftComponent(left);
 
         //setar o tamanho do divisor entre o jspGraph(vem do NetWindow) e jspTree
         centerPanel.setDividerSize(7);
@@ -347,6 +354,11 @@ public class PNCompilationPane extends JPanel {
      */
     public JScrollPane getJspTree() {
         return this.jspTree;
+    }
+
+    /** @return the bounds display under the evidence tree (#2589); hidden for a network without ranges */
+    public BoundsPanel getBoundsPanel() {
+        return this.boundsPanel;
     }
 
     /**

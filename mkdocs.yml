@@ -18,6 +18,7 @@ exclude_docs: |
   requirements.txt
 # One page per SourceForge ticket (issue #188): reached from the tracker tables, not the nav.
 not_in_nav: |
+  /research/evaluation/bounded-discretization/tables.md
   /project/sourceforge/bugs/[0-9]*.md
   /project/sourceforge/feature-requests/[0-9]*.md
   /project/sourceforge/support-requests/[0-9]*.md
@@ -324,6 +325,7 @@ nav:
       - Maven Central: design/maven-central.md
       - REST API v1: design/rest-v1.md
       - Web login: design/web-login.md
+      - Web sign-in screens: design/web-sign-in-ux.md
       - Web editor look and gaps: design/web-editor-ux.md
       - Learning dialog flow: design/learning-dialog.md
       - Influence-diagram nodes: design/influence-diagram-nodes.md
@@ -344,6 +346,7 @@ nav:
           - "Where inference spends its time": research/performance/inference-performance.md
       - Evaluation notes:
           - "Language models recall Asia": research/evaluation/llm-memorization.md
+          - "Bounded discretization": research/evaluation/bounded-discretization.md
       - Strategy notes:
           - "What would make MEBN and PR-OWL 2 widely used": research/strategy/mebn-adoption.md
           - "MEBN structure learning: a go or no-go for 2027": research/strategy/mebn-structure-learning.md
