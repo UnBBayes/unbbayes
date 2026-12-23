@@ -97,4 +97,52 @@ public class PowerLoomKBDestroyTest {
 		kb.clearFindings();
 		kb.clearKnowledgeBase();
 	}
+
+	/** A knowledge base whose removal of a module fails while {@link #failuresLeft} is above zero, counted from {@link #skip} calls in. */
+	private static final class Failing extends PowerLoomKB {
+		int skip;
+		int failuresLeft = 1;
+
+		Failing(int id, int skip) {
+			super(id);
+			this.skip = skip;
+		}
+
+		@Override
+		protected void removeModule(Module module) {
+			if (skip-- <= 0 && failuresLeft-- > 0) {
+				throw new IllegalStateException("PowerLoom could not remove the module (made up by the test)");
+			}
+			super.removeModule(module);
+		}
+	}
+
+	/**
+	 * #2673: a destroy() that PowerLoom fails must not leave a knowledge base that claims to be destroyed. Its modules are still
+	 * in the engine, and a definition left there breaks every later query (#1771); since nothing empties a destroyed knowledge
+	 * base, it must stay usable: emptying it works, and so does trying again.
+	 */
+	@Test
+	public void aFailedDestroyLeavesTheKnowledgeBaseUsableAndASecondTryFinishesIt() {
+		PowerLoomKB.getNewInstanceKB().destroy();  // starts the engine
+		int before = modules();
+		// skip 0: the finding module's removal fails, nothing is removed; skip 1: the generative one's fails, the finding one is gone
+		for (int skip = 0; skip <= 1; skip++) {
+			Failing kb = new Failing(900000 + skip, skip);
+			assertEquals(before + 2, modules());
+			try {
+				kb.destroy();
+				org.junit.Assert.fail("the failure must reach the caller");
+			} catch (IllegalStateException e) {
+				assertTrue(e.getMessage(), e.getMessage().contains("made up by the test"));
+			}
+			assertTrue("not destroyed: its modules, or one of them, are still in the engine", !kb.isDestroyed());
+			assertEquals(before + 2 - skip, modules());
+			kb.clearKnowledgeBase();  // still allowed, and must not touch the module that is already gone
+			kb.clearFindings();
+			kb.destroy();  // the second try finishes the job, without removing the finding module twice
+			assertTrue(kb.isDestroyed());
+			assertEquals("nothing left behind", before, modules());
+		}
+	}
 }

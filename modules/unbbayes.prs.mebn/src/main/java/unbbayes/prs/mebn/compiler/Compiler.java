@@ -1780,6 +1780,9 @@ public class Compiler implements ICompiler {
 		return this.removeMFragScopePrefix(name1).equalsIgnoreCase(this.removeMFragScopePrefix(name2));
 	}
 
+	/** {@link SaverPrOwlIO#SCOPE_SEPARATOR} as a literal pattern, compiled once. */
+	private static final Pattern SCOPE_SEPARATOR_PATTERN = Pattern.compile(Pattern.quote(SaverPrOwlIO.SCOPE_SEPARATOR));
+
 	/**
 	 * Remove MFrag name prefix from a name of a resident node.
 	 * 
@@ -1796,10 +1799,13 @@ public class Compiler implements ICompiler {
 			return "";
 		}
 		name = name.trim();
+		if (name.indexOf(SaverPrOwlIO.SCOPE_SEPARATOR) < 0) {
+			// no prefix (the usual case): the same answer as the split below, without compiling a pattern on every call.
+			// This method runs for every header cell of every table, and the split was 22% of the time of a query (#2617).
+			return name;
+		}
 		
-		String[] split = name.split(
-				// Make sure to escape special regex characters...
-				Pattern.quote(SaverPrOwlIO.SCOPE_SEPARATOR));
+		String[] split = SCOPE_SEPARATOR_PATTERN.split(name);
 
 		// get the last non-empty string after the scope separator...
 		for (int i = split.length - 1; i >= 0; i--) {
