@@ -79,13 +79,60 @@ class GateTest(unittest.TestCase):
 
             def run(draft):
                 event.write_text(json.dumps({"pull_request": {"draft": draft}}))
-                env = dict(os.environ, CHANGES="success", WEB="true", IMAGE="skipped", GITHUB_EVENT_PATH=str(event))
+                env = dict(os.environ, CHANGES="success", WEB="true", IMAGE="skipped", GITHUB_EVENT_PATH=str(event),
+                           SERVER="skipped", CLIENT="success", E2E="skipped", OPENAPI="success")
                 return subprocess.run([sys.executable, str(SCRIPT), "gate"], env=env, capture_output=True, text=True)
 
             self.assertEqual(0, run(True).returncode)
             failed = run(False)
             self.assertEqual(1, failed.returncode)
             self.assertIn("fail: the image job did not succeed (skipped)", failed.stdout)
+
+
+class OtherJobsTest(unittest.TestCase):
+    """The gate reads every web job (#2839): #2821 merged with a failed `server` job under a green gate."""
+
+    GREEN = {"server": "success", "client": "success", "e2e": "success", "openapi": "skipped"}
+
+    def test_a_failed_or_cancelled_web_job_fails_the_gate_although_the_image_passed(self):
+        for job in web_gate.OTHER_JOBS:
+            for result in ("failure", "cancelled", ""):
+                with self.subTest(job=job, result=result):
+                    ok, why = web_gate.gate("success", "true", "success", False, dict(self.GREEN, **{job: result}))
+                    self.assertFalse(ok)
+                    self.assertIn(job, why)
+
+    def test_the_case_of_2821_server_failed_in_the_queue(self):
+        ok, why = web_gate.gate("success", "true", "success", False, dict(self.GREEN, server="failure"))
+        self.assertEqual((False, "a web job did not succeed: server (failure)"), (ok, why))
+
+    def test_green_and_skipped_jobs_pass(self):
+        self.assertTrue(web_gate.gate("success", "true", "success", False, self.GREEN)[0])
+        draft = {"server": "skipped", "client": "success", "e2e": "skipped", "openapi": "success"}
+        self.assertTrue(web_gate.gate("success", "true", "skipped", True, draft)[0])
+
+    def test_a_change_that_cannot_affect_the_web_server_passes_whatever_the_skipped_jobs_say(self):
+        skipped = dict.fromkeys(web_gate.OTHER_JOBS, "skipped")
+        self.assertTrue(web_gate.gate("success", "false", "skipped", False, skipped)[0])
+
+    def test_the_image_rule_still_holds_when_the_other_jobs_are_green(self):
+        self.assertFalse(web_gate.gate("success", "true", "failure", False, self.GREEN)[0])
+        self.assertFalse(web_gate.gate("success", "true", "skipped", False, self.GREEN)[0])
+
+    def test_the_command_fails_on_a_job_the_workflow_did_not_pass_in(self):
+        env = {k: v for k, v in os.environ.items() if k not in ("SERVER", "CLIENT", "E2E", "OPENAPI", "GITHUB_EVENT_PATH")}
+        env.update(CHANGES="success", WEB="true", IMAGE="success", SERVER="failure", CLIENT="success", E2E="success")
+        out = subprocess.run([sys.executable, str(SCRIPT), "gate"], env=env, capture_output=True, text=True)
+        self.assertEqual(1, out.returncode)
+        self.assertIn("fail: a web job did not succeed: server (failure), openapi (no result)", out.stdout)
+
+    def test_web_yml_hands_every_job_to_the_gate(self):
+        text = web_gate.WEB_YML.read_text(encoding="utf-8")
+        block = text[text.index("\n  image-gate:\n"):]
+        self.assertIn("needs: [changes, server, client, e2e, openapi, image]", block)
+        for job in web_gate.OTHER_JOBS:
+            self.assertIn("%s: ${{ needs.%s.result }}" % (job.upper(), job), block)
+            self.assertRegex(text, r"(?m)^  %s:\s*$" % job)          # the job exists under that name
 
 
 if __name__ == "__main__":

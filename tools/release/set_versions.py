@@ -699,13 +699,24 @@ def frozen_refs(root, since, repo="UnBBayes/unbbayes", skip_branch=None, assets=
     return refs, errors
 
 
-def frozen_pr_problems(root, base, refs):
+def frozen_pr_problems(root, base, refs, exceptions=None, skipped=None):
     """Lines to print: each section the working tree changes against ``base`` that is frozen at one of ``refs``
-    (``frozen_refs``), by ``frozen_notes_changes``; empty when the pull request only adds sections or edits free ones."""
+    (``frozen_refs``), by ``frozen_notes_changes``; empty when the pull request only adds sections or edits free ones.
+
+    ``exceptions`` is ``(tag, {(path, version): reason})`` from ``read_frozen_exceptions`` (#2321, the Uber TL's ruling):
+    a section frozen at that tag is let through only when its exact ``path`` and ``version`` are listed; another
+    version of a listed file, or the same pair frozen at any other ref, still fails. Each case let through is
+    appended to ``skipped`` (a list), if given, as a line to print."""
     touched = sections_touched(root, base)
+    exceptions_tag, listed = exceptions or (None, {})
     problems = []
     for ref, kind, shipped in refs:
         for path, version, _ in frozen_notes_changes(root, ref, None if kind == "branch" else shipped, release_of=shipped if kind == "branch" else None):
+            if (path, version) in touched and kind == "tag" and ref == exceptions_tag and (path, version) in listed:
+                if skipped is not None:
+                    skipped.append(f"note: {path}: the {version} section differs from {ref}, a case listed in "
+                                   f"{FROZEN_EXCEPTIONS.name}: {listed[(path, version)]}")
+                continue
             if (path, version) in touched:
                 where = f"released in {ref}" if kind == "tag" else f"already on the cut release branch {re.sub(r'^refs/(?:remotes/origin|heads)/', '', ref)}"
                 problems.append(f"error: {path}: this change edits the {version} section, {where}; raise the module's "
@@ -818,7 +829,8 @@ def main(argv=None):
     parser.add_argument("--repo", default="UnBBayes/unbbayes",
                         help="with --check-frozen and a non-core tag: the GitHub repository whose release to read")
     parser.add_argument("--exceptions", default=FROZEN_EXCEPTIONS, type=Path,
-                        help="with --check-frozen: known cases, one 'path version reason' per line")
+                        help="with --check-frozen and --check-frozen-pr: known cases, one 'path version reason' per line "
+                             "(--check-frozen-pr lets through only those exact pairs, at the file's tag: #2321)")
     args = parser.parse_args(argv)
 
     root = args.root.resolve()
@@ -839,7 +851,10 @@ def main(argv=None):
         return 1 if missing else 0
     if args.check_frozen_pr:
         refs, errors = frozen_refs(root, args.since if args.since != "all" else None, args.repo, args.target)
-        problems = frozen_pr_problems(root, args.base, refs)
+        skipped = []
+        problems = frozen_pr_problems(root, args.base, refs, read_frozen_exceptions(args.exceptions), skipped)
+        for line in skipped:
+            print(line)
         for line in errors:
             print(f"error: {line}; the check can't tell what is frozen", file=sys.stderr)
         for line in problems:

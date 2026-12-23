@@ -671,6 +671,43 @@ class FrozenPullRequestTest(unittest.TestCase):
         self.assertEqual([], errors)
         return sv.frozen_pr_problems(self.root, self.base, refs)
 
+    def listed(self, *pairs):
+        """An exceptions value as ``read_frozen_exceptions`` returns it: cases found against v4.49.0."""
+        return ("v4.49.0", {(path, version): "relabelled after the tag" for path, version in pairs})
+
+    PATH = "modules/unbbayes.prs.sbn/RELEASE.txt"
+
+    def problems_with(self, notes, exceptions, skipped=None):
+        self.notes.write_text(notes)
+        refs, errors = sv.frozen_refs(self.root, "v4.49.0", assets=lambda root, tag, repo: self.assets.get(tag))
+        self.assertEqual([], errors)
+        return sv.frozen_pr_problems(self.root, self.base, refs, exceptions, skipped)
+
+    def test_a_listed_pair_passes_and_is_reported(self):
+        # #2321: the 0.1.4 section differs from v4.49.0, and exactly that path and version are listed
+        skipped = []
+        edited = self.RELEASED.replace("A fix.", "A fix.\n2\t11\t\tLate.")
+        self.assertEqual([], self.problems_with(edited, self.listed((self.PATH, "0.1.4")), skipped))
+        self.assertEqual(1, len(skipped))
+        self.assertIn("0.1.4 section differs from v4.49.0", skipped[0])
+
+    def test_an_unlisted_version_of_a_listed_file_still_fails(self):
+        edited = self.RELEASED.replace("An older fix.", "An older fix, reworded.")
+        found = self.problems_with(edited, self.listed((self.PATH, "0.1.4")))
+        self.assertEqual(1, len(found))
+        self.assertIn("0.1.3 section, released in v4.49.0", found[0])
+
+    def test_a_listed_path_with_another_version_does_not_cover_this_one(self):
+        edited = self.RELEASED.replace("A fix.", "A fix, reworded.")
+        found = self.problems_with(edited, self.listed((self.PATH, "0.1.2")))
+        self.assertEqual(1, len(found))
+        self.assertIn("0.1.4 section, released in v4.49.0", found[0])
+
+    def test_a_pair_listed_against_another_tag_does_not_cover_this_one(self):
+        edited = self.RELEASED.replace("A fix.", "A fix, reworded.")
+        found = self.problems_with(edited, ("v4.48.85", {(self.PATH, "0.1.4"): "found against another tag"}))
+        self.assertEqual(1, len(found))
+
     def test_editing_a_frozen_section_fails_and_names_the_tag(self):
         found = self.problems(self.RELEASED.replace("A fix.", "A fix.\n2\t11\t\tLate."))
         self.assertEqual(1, len(found))

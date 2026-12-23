@@ -372,8 +372,11 @@ jobs:
   # when the change cannot affect the web server (`image` skipped), or on a draft (`image` waits for ready
   # for review, which runs the workflow again); it fails otherwise, including when `changes` failed.
   # The required check's name is this job's: image-gate.
+  # It is the only required check of this workflow, and GitHub merges on required checks only, so it also reads the
+  # other web jobs (#2839): #2821 merged from the queue with `server` failed, because this gate looked at `image` alone.
+  # A failed or cancelled `server`, `client`, `e2e` or `openapi` fails it; a skipped one does not (tools/ci/web_gate.py).
   image-gate:
-    needs: [changes, image]
+    needs: [changes, server, client, e2e, openapi, image]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -386,9 +389,13 @@ jobs:
             tools/ci/web_gate.py
           sparse-checkout-cone-mode: false
 
-      - name: Did the image pass, or was it not needed?
+      - name: Did the image and the web jobs pass, or were they not needed?
         env:
           CHANGES: ${{ needs.changes.result }}
           WEB: ${{ needs.changes.outputs.web }}
           IMAGE: ${{ needs.image.result }}
+          SERVER: ${{ needs.server.result }}
+          CLIENT: ${{ needs.client.result }}
+          E2E: ${{ needs.e2e.result }}
+          OPENAPI: ${{ needs.openapi.result }}
         run: python3 tools/ci/web_gate.py gate
