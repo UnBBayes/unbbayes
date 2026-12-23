@@ -139,7 +139,7 @@ def copy_original(mtheory_file: Path, out: Path) -> Path:
     data = src.read_bytes()
     m = _PROWL.search(data)
     if not m:
-        raise InputError(f"{src}: no PrOwl=\"...\" line: not a UBF file")
+        raise InputError(f'{src}: no PrOwl="..." line: not a UBF file')
     owl = src.parent / m.group(2).decode("utf-8")
     if not owl.is_file():
         raise InputError(f"{owl}: the OWL file the UBF names is missing")

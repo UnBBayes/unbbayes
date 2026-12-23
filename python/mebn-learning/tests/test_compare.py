@@ -249,6 +249,13 @@ def test_learned_states_in_another_order_are_put_back_in_the_original_order(base
     assert rep["parameters"][attr]["tv_max"] < compare.P_TOLERANCE
 
 
+def test_an_original_state_the_sample_never_drew_gets_learned_probability_zero():
+    """import keeps only the states that occur, so the original can have a state the learned node lacks (#2580)."""
+    m = {"states": {"0": "Road", "1": "OffRoad"}, "original_states": ["OffRoad", "Road", "VeryRough"]}
+    got = compare._in_original_order(np.array([0.25, 0.75]), m)
+    assert got.tolist() == [0.75, 0.25, 0.0]
+
+
 def test_a_learned_node_with_no_counterpart_is_listed_as_unmapped(base, tmp_path):
     data, theory = base
     extra = min(theory["families"])

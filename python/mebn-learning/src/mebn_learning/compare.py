@@ -359,7 +359,9 @@ def _in_original_order(row: np.ndarray, m: Mapping | None) -> np.ndarray:
     if not m or "states" not in m or "original_states" not in m:
         return np.asarray(row, dtype=float)
     index = {name: int(k) for k, name in m["states"].items()}
-    return np.asarray([row[index[s]] for s in m["original_states"]], dtype=float)
+    # A state the sample never drew is not a learned state (import keeps only the states that occur): the learned
+    # model gives it probability 0, so a p > 0 there counts under kl_infinite (#2580).
+    return np.asarray([row[index[s]] if s in index else 0.0 for s in m["original_states"]], dtype=float)
 
 
 # --- (c) queries -------------------------------------------------------------------------------------------------
