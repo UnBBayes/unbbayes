@@ -49,7 +49,7 @@ jobs:
           name: mebn-learning-bridge-${{ needs.build.outputs.version }}
           path: assets
 
-      - name: Add the jar and its checksum to the release
+      - name: Add the jar, the preview plug-in zip and their checksums to the release
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -59,5 +59,5 @@ jobs:
             gh release upload "$TAG" assets/* --repo "$REPO" --clobber
           else
             gh release create "$TAG" assets/* --repo "$REPO" --draft --latest=false --title "mebn-learning ${TAG#mebn-learning-v}" \
-              --notes "Draft: the notes come with the release. Holds the Java bridge jar and its sha256 (#2100)."
+              --notes "Draft: the notes come with the release. Holds the Java bridge jar (#2100) and the PREVIEW plug-in zip unbbayes.learning.mebn (#2582, #2714), each with its sha256."
           fi

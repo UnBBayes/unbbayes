@@ -9,6 +9,7 @@ on:
       - 'python/mebn-learning/src/**'
       - 'python/mebn-learning/tests/test_h9_forms_java.py'
       - 'python/mebn-learning/tests/test_mtheory_cli.py'
+      - 'src/test/java/unbbayes/tools/PluginLoadCheck.java'
       - 'python/mebn-learning/pyproject.toml'
       - 'modules/unbbayes.learning.mebn/**'
       - '.github/workflows/mebn-learning-bridge.yml'

@@ -1,4 +1,4 @@
-# Builds the Java bridge jar from the RELEASED core and plug-in and runs the first-use check on it (#2100). Read-only: it is called by
+# Builds the Java bridge jar and the preview plug-in zip (#2714) from the RELEASED core and plug-in and runs the first-use check on the jar (#2100). Read-only: it is called by
 # mebn-learning-bridge.yml (tag: build, then publish) and mebn-learning-bridge-check.yml (pull request: build only, nothing uploaded).
 name: mebn-learning bridge jar build
 
@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       upload:
-        description: keep the jar and its checksum as a workflow artifact (for the publish job)
+        description: keep the jar, the plug-in zip and their checksums as a workflow artifact (for the publish job)
         type: boolean
         default: false
     outputs:
@@ -73,6 +73,18 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/release/mebn-learning-v$VERSION"
           uv run python bridge/build_bridge.py --version "$VERSION" --core-release "$CORE_RELEASE" --out "$RUNNER_TEMP/release/mebn-learning-v$VERSION"
+
+      # the preview plug-in zip of unbbayes.learning.mebn (Tools > Learn MTheory from data..., #2582) from the same released core and MEBN
+      # plug-in, without Maven, load-checked by the core's PluginLoadCheck; a release asset next to the jar, never on Maven Central (#2714).
+      # On a tag, plugin.xml must give the release's version; on a pull request it builds whatever plugin.xml says.
+      - name: Build the preview plug-in zip
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          version_arg=()
+          [ "$REF_TYPE" = tag ] && version_arg=(--version "$VERSION")
+          uv run python bridge/build_plugin_zip.py "${version_arg[@]}" --core-release "$CORE_RELEASE" --out "$RUNNER_TEMP/release/mebn-learning-v$VERSION"
 
       # the first-use flow, from the built file: no Maven, an empty cache, nothing unprompted on the screen
       - name: First use against the built jar
