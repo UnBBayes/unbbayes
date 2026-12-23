@@ -10,6 +10,8 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.gui.option.extension.AutomaticAbsortionJunctionTreeOptionPanel;
+import unbbayes.prs.bn.UniformMarkovNetJunctionTreeAlgorithm;
 import unbbayes.prs.bn.inference.extension.edge.BayesFactorEdgeStrengthAlgorithm;
 import unbbayes.prs.bn.inference.extension.edge.MutualInfoEdgeStrengthAlgorithm;
 import unbbayes.prs.bn.inference.extension.resources.LPEResources;
@@ -60,6 +62,10 @@ public class LPETranslationTest {
 		assertEquals("Selecione os n\u00f3s a considerar:", LPEText.get("mapSelectNodes"));
 		assertEquals("Ignorar a evid\u00eancia nos n\u00f3s n\u00e3o selecionados.", LPEText.get("mapIgnoreEvidence"));
 		assertEquals("LPE", LPEText.get("lpeLabel"));
+		// #2330: the two algorithm names Global Options showed in English
+		assertEquals("\u00c1rvore de Jun\u00e7\u00e3o com absor\u00e7\u00e3o",
+				new AutomaticAbsortionJunctionTreeOptionPanel().getInferenceAlgorithm().getName());
+		assertEquals("Rede de Markov (alfa)", new UniformMarkovNetJunctionTreeAlgorithm().getName());
 	}
 
 	@Test
@@ -79,5 +85,9 @@ public class LPETranslationTest {
 		assertEquals("Select the nodes to consider:", LPEText.get("mapSelectNodes"));
 		assertEquals("Ignore evidence in unselected nodes.", LPEText.get("mapIgnoreEvidence"));
 		assertEquals("LPE", LPEText.get("lpeLabel"));
+		// #2330: English unchanged, spelling included (core's GlobalOptionsDialogTest quotes it)
+		assertEquals("Junction tree with absortion",
+				new AutomaticAbsortionJunctionTreeOptionPanel().getInferenceAlgorithm().getName());
+		assertEquals("Markov Net (alpha)", new UniformMarkovNetJunctionTreeAlgorithm().getName());
 	}
 }
