@@ -97,5 +97,7 @@ jobs:
       # last 4% of the tests took 226 of 677 s); with worksteal the four workers end within seconds of each other (#2680).
       # --extra parquet: pyarrow, the optional extra of the RelBench loader (#2425). The Uber TL's ruling: the parquet
       # tests must really run here, not be skipped, so the job installs the extra.
+      # --extra boosting: scikit-learn, the optional extra of the learn-back baseline (#2567), for the same reason. The default
+      # install without it is checked by tests/test_boosting_extra.py.
       - name: Test
-        run: uv run --python "${{ matrix.python }}" --managed-python --extra parquet pytest -n auto --dist worksteal --timeout 300
+        run: uv run --python "${{ matrix.python }}" --managed-python --extra parquet --extra boosting pytest -n auto --dist worksteal --timeout 300

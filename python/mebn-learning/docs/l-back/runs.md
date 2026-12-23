@@ -15,6 +15,7 @@ python -m mebn_learning.lback_run run --model vehicle-identification --scale 10 
   --examples examples/mebn --frozen /path/to/frozen --out lback-out
 python -m mebn_learning.lback_run report lback-out          # writes lback-out/report.md
 python -m mebn_learning.lback_run evaluate lback-out        # amendment 4: the evaluation again on the stored worlds
+uv run --extra boosting python -m mebn_learning.lback_run boost lback-out   # amendment 3: the gradient-boosting baseline
 ```
 
 It needs the Java side as `export` does (`--classpath`, `$MEBN_LEARNING_CLASSPATH` or the bridge jar), with the
@@ -72,6 +73,26 @@ It differs from `e2e` in two places, both from the record:
   - **`evaluate`** runs the measures again on every stored world, with the queries fixed before the run. It samples and
     learns nothing. Each world's earlier `measures.json` is kept once as `measures.before-amendment-4.json`, and the new
     one records the evaluation's commit (`evaluation`).
+
+## The gradient-boosting baseline
+
+`boost` adds the baseline of [amendment 3](run-record.md) to worlds that are already measured (`lback_boost.py`). It
+needs the optional extra `boosting`.
+
+- **It runs no engine and samples and learns nothing.** The base rate, the reference's precision and the queries without
+  a lift are those of the world's `measures.json`, after checking that they are of this test world.
+- **It writes `measures.boosting.json` beside `measures.json`**, which it does not change: for each query the features,
+  the ten log-losses on the fold, the setting chosen (or why the defaults were used) and the scores; and the commit,
+  interpreter, `uv.lock` hash and library versions of the baseline's own run.
+- **It reads the same rows and candidate slots as `ONE`** (`lback_dq.OneRowWorlds`), so the two baselines differ only in
+  what they do with them.
+- `report` then shows it as one more system, with its own paired table. It refuses a run where only some worlds have it.
+
+What amendment 3 leaves to the code:
+
+- the fold is the first fifth of `default_rng([test seed, target index]).permutation(n)`;
+- everything runs on one thread, so that a second run gives the same bytes;
+- a query with no known attribute to read gets one constant column, so the library itself gives the training share.
 
 ## Choices the record did not make, and the research lead's rulings
 

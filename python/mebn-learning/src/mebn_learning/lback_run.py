@@ -108,6 +108,23 @@ def reevaluate(out: Path, classpath: str | None = None, java: str | None = None,
     return done
 
 
+def boost(out: Path) -> list[Path]:
+    """Amendment 3: the gradient-boosting baseline on every measured world of ``out``, with the queries fixed before the
+    run. Nothing is learned, sampled or asked of the engine; each world gets ``measures.boosting.json``."""
+    import tempfile
+
+    from . import lback_boost
+
+    done = []
+    for f in sorted((out / "worlds").glob("*/measures.json")):
+        model = json.loads(f.read_text(encoding="utf-8"))["world"]["model"]
+        fixed = json.loads((out / "queries" / f"{model}.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            lback_boost.boost_world(f.parent, fixed, Path(tmp))
+        done.append(f.parent)
+    return done
+
+
 def frozen_source(checkout: Path) -> Path:
     """The frozen learner's package source in ``checkout``, after checking that its HEAD is :data:`FROZEN_COMMIT` and
     that the package's files are unchanged there (``git status`` on that folder is clean)."""
@@ -533,12 +550,23 @@ def _not_answered_lines(by_q: dict[tuple, list], sysnames: list[str]) -> list[st
 #: amendment 4, descriptive only.
 PAIRED_LABEL = "paired, on the learned model's worlds (a presentation added after amendment 4; descriptive)"
 
+#: The same view for each system that can leave worlds out by its own doing, and why it does.
+PAIRED_LABELS = {
+    "learned": PAIRED_LABEL,
+    "boosting": PAIRED_LABEL.replace("the learned model's", "boosting's"),
+}
+PAIRED_WHY = {
+    "learned": "The learned model answers only where it did not choose MODE (a family MODE touches is not exported yet)",
+    "boosting": "Boosting fits nothing where the training world holds one class of the target only (amendment 3)",
+}
+
 
 def _paired_lines(by_q: dict[tuple, list], sysnames: list[str], subject: str = "learned") -> list[str]:
     """Per query that ``subject`` answered on some worlds but not all: every system's means over the same worlds, the
     worlds where ``subject`` and every other system answered. ``subject`` answers only where its own learned structure
     allowed it (an exported family), so its worlds are chosen by its own output and the main table's means are not
     comparable across systems; this table is. Nothing when ``subject`` answered every world or none."""
+    who = {"learned": "the learned model"}.get(subject, subject)
     rows = []
     for (origin, target, state), ds in sorted(by_q.items()):
         answered = [d for d in ds if d["result"] and subject in d["result"]["systems"]]
@@ -559,10 +587,9 @@ def _paired_lines(by_q: dict[tuple, list], sysnames: list[str], subject: str = "
     return [
         "",
         (
-            f"Decision quality, {PAIRED_LABEL}: per query that the {subject} model answered on some worlds only, every"
-            f" system's means over the worlds where the {subject} model and every other system answered. The {subject}"
-            " model answers only where it did not choose MODE (a family MODE touches is not exported yet), so its worlds"
-            " are chosen by its own output; compare the systems here, not in the table above."
+            f"Decision quality, {PAIRED_LABELS[subject]}: per query that {who} answered on some worlds only, every"
+            f" system's means over the worlds where {who} and every other system answered. {PAIRED_WHY[subject]}, so its"
+            " worlds are chosen by its own output; compare the systems here, not in the table above."
         ),
         "",
         "| query | origin | worlds | " + " | ".join(f"{s}: precision / lift / log-loss" for s in sysnames) + " |",
@@ -593,19 +620,64 @@ def _identical_settings(groups: dict[tuple, list]) -> list[str]:
     return lines
 
 
+def _boosting_line(b: dict) -> str:
+    """Where one world's baseline ran (amendment 3, items 2 and 8: its own lock hash, beside the learner's)."""
+    e, env = b["evaluation"], b["environment"]
+    versions = ", ".join(f"{k} {v}" for k, v in sorted(env["versions"].items()))
+    dirty = " (with uncommitted changes)" if e.get("dirty") else ""
+    return (
+        f"Boosting ran at `{e.get('commit')}`{dirty}, under amendment {e.get('amendment')} of the record; interpreter"
+        f" {env['interpreter']}; `uv.lock` sha256 `{env['uv_lock_sha256']}` (not the learner's); {versions};"
+        f" {env['threads']} thread."
+    )
+
+
+def _selection_line(boosting: list[dict]) -> str:
+    """How often the fold chose a setting, and why it could not when it could not (amendment 3, item 5)."""
+    fits = [q["fit"] for b in boosting for q in b["queries"] if "selection" in q.get("fit", {})]
+    why: dict[str, int] = {}
+    for f in fits:
+        r = f["selection"]["reason"]
+        if r:
+            why[r] = why.get(r, 0) + 1
+    chosen = len(fits) - sum(why.values())
+    default = sum(1 for f in fits if not f["selection"]["reason"] and f["selection"]["chosen"] == 0)
+    text = (
+        f"Boosting's settings, over {len(fits)} fits: the fold chose in {chosen} (the library's defaults in {default}"
+        " of them)"
+    )
+    return text + "".join(f"; {k}, {v}" for k, v in sorted(why.items())) + "."
+
+
 def render_report(out: Path) -> str:
     """The run's report: every number labelled *learn-back (demonstration)*; smoke worlds apart and not counted; the
     number of target instances beside every decision-quality number; MODE families apart from exact ones; the listed
     Vehicle Identification query (ours) apart."""
-    worlds = [json.loads(p.read_text(encoding="utf-8")) for p in sorted((out / "worlds").glob("*/measures.json"))]
+    from . import lback_boost
+
+    files = sorted((out / "worlds").glob("*/measures.json"))
+    worlds = [json.loads(p.read_text(encoding="utf-8")) for p in files]
+    boosted = [p.with_name(lback_boost.MEASURES) for p in files if p.with_name(lback_boost.MEASURES).is_file()]
+    if boosted and len(boosted) != len(files):
+        raise ValueError(f"the baseline is on {len(boosted)} of {len(files)} worlds: run boost on all of them first")
+    boosting = [json.loads(p.read_text(encoding="utf-8")) for p in boosted]
+    if boosting:
+        worlds = [lback_boost.merged(w, b) for w, b in zip(worlds, boosting, strict=True)]
     lines = [
         "# Learn-back (demonstration): results",
         "",
         "**Learn-back (demonstration).** Development data, not confirmation; never pooled with other sets.  Run record: `docs/l-back/run-record.md`.",
         "",
         (
-            "The gradient-boosting baseline is not in these tables: it is computed later on the same stored worlds (the"
-            " research lead's ruling of 2026-12-23). G-large is G-large's limits, searched in full; the frozen learner has no"
+            (
+                "**boosting** is the gradient-boosting baseline of amendment 3 (section 13), computed on the same stored"
+                " worlds after the other systems' results were seen. Its settings are chosen on one fold of the training"
+                " rows, which share related entities: development tuning, not an estimate of accuracy."
+                if boosting
+                else "The gradient-boosting baseline is not in these tables: it is computed later on the same stored"
+                " worlds (the research lead's ruling of 2026-12-23)."
+            )
+            + " G-large is G-large's limits, searched in full; the frozen learner has no"
             " greedy search, so its result is at least as good by the score, and nothing is claimed about accuracy."
         ),
         "",
@@ -626,6 +698,10 @@ def render_report(out: Path) -> str:
                 f"Evaluated at `{e.get('commit')}`{dirty}, under amendment {e.get('amendment')} of the record.",
                 "",
             ]
+    for text in sorted({_boosting_line(b) for b in boosting}):
+        lines += [text, ""]
+    if boosting:
+        lines += [_selection_line(boosting), ""]
     groups: dict[tuple, list] = {}
     for w in worlds:
         key = (w["world"]["model"], w["learner"]["setting"], w["world"]["counted"], w["world"]["scale"])
@@ -690,7 +766,9 @@ def render_report(out: Path) -> str:
                 + " | ".join(cells)
                 + " |"
             )
-        lines += _paired_lines(by_q, sysnames)
+        for subject in PAIRED_LABELS:
+            if subject in sysnames:
+                lines += _paired_lines(by_q, sysnames, subject)
         lines += [
             "",
             *LOG_LOSS_LEGEND,
@@ -742,6 +820,8 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("out", type=Path)
     ev.add_argument("--classpath")
     ev.add_argument("--java")
+    bo = sub.add_parser("boost", help="amendment 3: the gradient-boosting baseline on every measured world (no engine)")
+    bo.add_argument("out", type=Path)
     a = p.parse_args(argv)
     if a.command == "run":
         model = next(m for m in lback.MODELS if m.id == a.model)
@@ -753,6 +833,9 @@ def main(argv: list[str] | None = None) -> int:
     elif a.command == "evaluate":
         done = reevaluate(a.out, a.classpath, a.java)
         print(f"evaluated {len(done)} world(s) of {a.out / 'worlds'} again")
+    elif a.command == "boost":
+        done = boost(a.out)
+        print(f"boosting on {len(done)} world(s) of {a.out / 'worlds'}")
     else:
         (a.out / "report.md").write_text(render_report(a.out), encoding="utf-8")
         print(f"wrote {a.out / 'report.md'}")

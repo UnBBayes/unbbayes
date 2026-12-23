@@ -238,9 +238,9 @@ def test_cost_adds_the_times_and_keeps_the_largest_peak():
 
 
 # The comparison report (#2581) uses the measures: a new command, loaded only when it runs. So do the learn-back runs
-# (#2567): lback_run and lback_dq are run as their own module (python -m mebn_learning.lback_run), and neither the
+# (#2567): lback_run, lback_dq and lback_boost run as their own module (python -m mebn_learning.lback_run), and neither the
 # command line nor any frozen command imports them (test_loading_the_command_line_... below checks it at run time).
-USES_USEFULNESS = {"usefulness.py", "compare.py", "lback_run.py", "lback_dq.py"}
+USES_USEFULNESS = {"usefulness.py", "compare.py", "lback_run.py", "lback_dq.py", "lback_boost.py"}
 
 
 COMPARE_CALLERS = ("cli.py", "e2e.py", "lback_run.py")
@@ -267,14 +267,14 @@ def test_no_module_of_the_package_imports_usefulness():
 
 
 def test_loading_the_command_line_loads_neither_usefulness_nor_the_comparison_report():
-    """At run time: importing the command line (every frozen command) leaves both modules unloaded; ``compare`` is
-    imported inside its own branch only."""
+    """At run time: importing the command line (every frozen command) leaves both modules unloaded, and with
+    them the learn-back runs (#2567) and scikit-learn; ``compare`` is imported inside its own branch only."""
     import subprocess
     import sys
 
     code = (
         "import sys, mebn_learning.cli; "
-        "bad = [m for m in sys.modules if m.endswith(('.usefulness', '.compare'))]; "
+        "bad = [m for m in sys.modules if m.endswith(('.usefulness', '.compare')) or '.lback' in m or m == 'sklearn']; "
         "print(bad); raise SystemExit(1 if bad else 0)"
     )
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
