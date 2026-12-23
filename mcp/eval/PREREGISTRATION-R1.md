@@ -100,6 +100,16 @@ queries (T1). For T2 it is given the gold mapping, so it shows what is lost in m
 - **Server:** the latest released `mcp-v1.x` when the harness freezes, named in the deviations
   log before the first run. The server and its tool schemas don't change during the runs. T5
   compares 1.0 and 1.1 on purpose.
+- **Licences of the open-weight models 30B and up** (research lead, read on 2026-12-22 from the text Ollama installs with each model, `ollama show <model> --license`; a reading for the study's own use, not legal advice):
+  - **`llama3.3:70b`: Llama 3.3 Community License (6 December 2024), with the Llama 3.3 Acceptable Use Policy** (SHA-256 of the installed text `4524b198…1cbd`).
+    - *Research use:* allowed. §1.a grants a non-exclusive, worldwide, royalty-free licence to use the materials, subject to the Acceptable Use Policy (§1.b.iv). The 700-million-user clause (§2) doesn't apply.
+    - *"Built with Llama" and the licence copy:* §1.b.i applies when we **distribute or make available** the Llama Materials, or a product or service that contains them. A paper, a report or the reproducibility package that publishes results and model outputs distributes neither, so **neither is required for R1.** They become required if UnBBayes ever ships or hosts the model, for example in the assistant. The "Llama" name prefix applies only to a model trained on its outputs, and R1 trains none.
+    - *Naming the model in a paper:* §5.a grants no trademark licence, but allows "reasonable and customary use in describing" the materials. Writing "Llama 3.3 70B Instruct (Meta)" to say what was evaluated is that use. Use no logo, and imply no endorsement.
+  - **`muse-glimmer-1.5:30b`: Apache License 2.0, with Meta's Muse Glimmer Usage Policy** (SHA-256 `cc8da236…54ca`; Ollama's copy names the Hugging Face sources and their revisions).
+    - *Research use and publishing:* Apache 2.0 allows use without conditions. Its notice duties (§4) apply only to redistributing the work, which R1 doesn't do. §6 allows the name "as required for reasonable and customary use in describing the origin of the Work".
+    - *No attribution or "Built with" line is required for a paper.*
+    - *Usage Policy:* no prohibited use applies to evaluation. Two duties do apply: **outputs are never presented as human-written** (every transcript in the package is labelled with its model), and the medical-style T2 questions are evaluation items, not the practice of medicine.
+  - **What the paper does (both models):** it names each model with its version and Ollama digest, states its licence, and cites its model card. That's good practice, not a licence duty.
 
 ## 5. Tasks and data
 
