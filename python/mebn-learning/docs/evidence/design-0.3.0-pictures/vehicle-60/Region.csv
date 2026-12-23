@@ -1,0 +1,11 @@
+id,TerrainType,Weather
+0:r1,VeryRough,Clear
+0:r2,Road,Cloudy
+0:r3,OffRoad,Cloudy
+0:r4,OffRoad,Clear
+0:r5,Road,Clear
+0:r6,Road,Cloudy
+0:r7,Road,Clear
+0:r8,VeryRough,Cloudy
+0:r9,OffRoad,Clear
+0:r10,VeryRough,Clear

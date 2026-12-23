@@ -1,0 +1,20 @@
+== hidden regions, 5 rounds: 7 columns, level 99.3%
+Region.TerrainType rows   60 groups  60 | everything else (0.0, -0.0, 0.0) Not clear | parents only (0.0, 0.0, 0.0) Not clear
+      over the one-row method (0.0, 0.0, 0.0)
+Region.Weather   rows   60 groups  60 | everything else (-0.0, -0.0, -0.0) Not clear | parents only (0.0, 0.0, 0.0) Not clear
+      over the one-row method (0.0, 0.0, 0.0)
+Object.ObjectType rows  120 groups  49 | everything else (-0.0, -0.0, -0.0) Not clear | parents only (0.0, 0.0, 0.0) Not clear
+      over the one-row method (0.0, 0.0, 0.0)
+Report.GISReport rows  120 groups  49 | everything else (-0.0, -0.0, -0.0) Not clear | parents only (0.0, 0.0, 0.0) Not clear
+      over the one-row method (0.0, 0.0, 0.0)
+Report.ImageTypeReport rows  120 groups  49 | everything else (-0.0, -0.0, 0.0) Not clear | parents only (0.0, 0.0, 0.0) Not clear
+      over the one-row method (0.0, 0.0, 0.0)
+      top 12 for NonVehicle: 0 hits, at random 1.7
+      top 12 for Tracked: 4 hits, at random 4.7
+      top 12 for Wheeled: 4 hits, at random 5.6
+Object_TimeStep.Speed rows  240 groups  49 | everything else (0.0, 0.0, 0.0) Not clear | parents only (0.0, 0.0, 0.0) Not clear
+      over the one-row method (0.0, 0.0, 0.0)
+Report_TimeStep.MTI rows  240 groups  49 | everything else (0.0, 0.0, 0.0) Not clear | parents only (0.0, 0.0, 0.0) Not clear
+      over the one-row method (0.0, 0.0, 0.0)
+halves of regions {}
+halves of objects and their reports {}
