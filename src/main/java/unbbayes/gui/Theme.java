@@ -181,7 +181,10 @@ public enum Theme {
 				"CheckBox.icon[filled].borderColor"}) { // radio buttons use the check box's
 			colors.put(key, hex(p.controlOutline()));
 		}
-		colors.put("CheckBox.icon[filled].borderWidth", "1"); // macOS's dark theme draws no outline
+		// macOS's dark theme draws no outline; FlatLaf uses the ticked width for every disabled box, ticked or not
+		for (String width : new String[] {"borderWidth", "selectedBorderWidth", "disabledSelectedBorderWidth"}) {
+			colors.put("CheckBox.icon[filled]." + width, "1");
+		}
 		for (String key : new String[] {"Component.focusedBorderColor", "CheckBox.icon.focusedBorderColor",
 				"CheckBox.icon.hoverBorderColor", "Component.linkColor",
 				// a ticked box: a blue mark, or a blue box where the theme fills it ("filled": macOS)
@@ -190,12 +193,19 @@ public enum Theme {
 			colors.put(key, hex(p.accent()));
 		}
 		colors.put("CheckBox.icon[filled].checkmarkColor", field);
+		// FlatLaf derives the disabled mark from the mark above, which made it black on black in macOS's dark theme
+		for (String icon : new String[] {"CheckBox.icon", "CheckBox.icon[filled]"}) {
+			colors.put(icon + ".disabledBackground", hex(p.nodeFill()));
+			colors.put(icon + ".disabledBorderColor", "mix(" + hex(p.controlOutline()) + "," + hex(p.nodeFill()) + ",60%)");
+			colors.put(icon + ".disabledCheckmarkColor", hex(p.controlOutline()));
+		}
 		for (String key : new String[] {"TextField", "FormattedTextField", "PasswordField", "ComboBox"}) {
 			colors.put(key + ".placeholderForeground", hex(p.mutedText()));
 		}
 		if (p.isDarkPalette()) {
 			colors.put("Button.background", hex(p.nodeBorder()));
 			colors.put("ComboBox.background", hex(p.nodeBorder()));
+			colors.put("ToggleButton.selectedBackground", "lighten(" + hex(p.nodeBorder()) + ",10%)");
 		}
 		colors.put("ComboBox.editableBackground", field); // typed into, so it looks like a field
 		colors.putAll(whiteOnBlue());

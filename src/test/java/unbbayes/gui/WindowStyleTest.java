@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -11,6 +13,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
+import javax.swing.Icon;
+import javax.swing.JCheckBox;
+import javax.swing.JRadioButton;
+import javax.swing.JToggleButton;
 import javax.swing.LookAndFeel;
 import javax.swing.UIManager;
 
@@ -168,6 +174,7 @@ public class WindowStyleTest {
 					"Button.pressedBackground"}) {
 				assertContrast(laf, "Button.foreground", 4.5, opaque(key));
 			}
+			assertContrast(laf, "ToggleButton.foreground", 4.5, opaque("ToggleButton.selectedBackground"));
 			if (laf.isDark()) {
 				assertEquals(laf.getName(), CanvasPalette.DARK.nodeBorder(), opaque("Button.background"));
 				assertEquals(laf.getName(), CanvasPalette.DARK.nodeBorder(), opaque("ComboBox.background"));
@@ -175,6 +182,54 @@ public class WindowStyleTest {
 		}
 		install(new FlatMacDarkLaf(), WindowStyle.NEW);
 		assertEquals(blue, opaque("ComboBox.buttonBackground"));
+	}
+
+	/**
+	 * A disabled check box or radio button still shows whether it is ticked: the mark has 3:1 on its box. An empty
+	 * one is fainter than an enabled one, but can be seen.
+	 */
+	@Test
+	public void disabledBoxesShowTheirState() throws Exception {
+		for (FlatLaf laf : themes()) {
+			install(laf, WindowStyle.NEW);
+			Color panel = opaque("Panel.background");
+			for (JToggleButton box : new JToggleButton[] {new JCheckBox(), new JRadioButton()}) {
+				String name = laf.getName() + " " + box.getClass().getSimpleName();
+				box.setEnabled(false);
+				BufferedImage empty = paintIcon(box, panel);
+				box.setSelected(true);
+				BufferedImage ticked = paintIcon(box, panel);
+				assertTrue(name + ", outline " + strongest(empty, null, panel), strongest(empty, null, panel) >= 1.8);
+				assertTrue(name + ", mark " + strongest(ticked, empty, panel), strongest(ticked, empty, panel) >= 3);
+			}
+		}
+	}
+
+	private static BufferedImage paintIcon(JToggleButton box, Color background) {
+		Icon icon = UIManager.getIcon(box instanceof JRadioButton ? "RadioButton.icon" : "CheckBox.icon");
+		BufferedImage image = new BufferedImage(icon.getIconWidth() * 4, icon.getIconHeight() * 4,
+				BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		g.scale(4, 4);
+		g.setColor(background);
+		g.fillRect(0, 0, icon.getIconWidth(), icon.getIconHeight());
+		icon.paintIcon(box, g, 0, 0);
+		g.dispose();
+		return image;
+	}
+
+	/** The highest contrast with a background among the pixels that differ from {@code other}, or among all. */
+	private static double strongest(BufferedImage image, BufferedImage other, Color background) {
+		double strongest = 1;
+		for (int x = 0; x < image.getWidth(); x++) {
+			for (int y = 0; y < image.getHeight(); y++) {
+				if (other == null || image.getRGB(x, y) != other.getRGB(x, y)) {
+					strongest = Math.max(strongest,
+							CanvasPalette.contrast(new Color(image.getRGB(x, y)), background));
+				}
+			}
+		}
+		return strongest;
 	}
 
 	private static FlatLaf[] themes() {
