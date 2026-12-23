@@ -209,14 +209,15 @@ record Caller(Kind kind, String principalId, String displayName, String clientKe
   - the `Origin` must be in `unbbayes.web.allowed-origins` (already set in `EditingConfig`);
   - **no tokens in URLs.**
   - The server **accepts the upgrade, then closes** with **4401** (not signed in, or a guest without
-    access) or **4403** (signed in without the role). A failed upgrade gives the browser no status, so
+    access) or **4403** (signed in without the role). An id that doesn't exist gets the same code, so
+    ids aren't confirmed here either. A failed upgrade gives the browser no status, so
     it couldn't tell "not allowed" from "network down".
   - These closes ship with the access rules in **#1349**, which also closes a user's sockets on sign-out.
     `auth.mode` stays `off` in production until then.
 - **`author` is set by the server, never by the client:**
   - with login on, `EditingHandler` ignores the `?author=` parameter, and the author is
     `user:<uuid>`, `guest:<first 16 hex of the guest principal>`, `link:<grant id>` or `admin`;
-  - **the prefixes `user:`, `guest:`, `link:`, `rest` and the name `admin` are reserved**: with login
+  - **the prefixes `user:`, `guest:`, `link:`, `rest` and the names `admin`, `mcp-agent` and `anonymous` are reserved**: with login
     off, a client-supplied author using them is rejected (`invalid_op`);
   - the idempotent replay key `(network, author, clientOpId)` can't then be forged across principals.
 - **Every op** is authorised against the caller's current role (§5).
@@ -241,7 +242,7 @@ users        (id uuid pk, display_name text, created_at, last_seen_at, deleted_a
               gallery_maintainer bool default false)        -- granted by Rommel only (§5a)
 identities   (provider text, subject text, user_id uuid fk, created_at, primary key (provider, subject))
 guests       (id_hash bytea pk, created_at, last_seen_at)                 -- guest principals
-network      + owner_user_id uuid null, + owner_guest bytea null,
+network      + owner_user_id uuid null, + owner_guest text null,      -- V5; the hash in hex, like owner_hash (V2)
              + state text check (state in ('legacy','guest','private'))
 network_members (network_id, user_id, role check (role in ('viewer','editor')), added_by, added_at,
                  primary key (network_id, user_id))
@@ -347,6 +348,8 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 
 - A caller who can't read a network gets **`404 unknown_network`**, so ids aren't confirmed.
 - A signed-in caller without the needed role gets `403 forbidden_role`.
+- Nobody replaces a network with a new one (`new_network`, `create_network`), its owner included: REST has no such action
+  on a network, and the WebSocket answers `not_allowed`.
 - With `auth.mode=off`, everything is `legacy` forever: today's behaviour.
 
 **Share links**

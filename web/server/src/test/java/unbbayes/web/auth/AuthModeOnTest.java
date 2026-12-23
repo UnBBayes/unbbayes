@@ -68,18 +68,19 @@ class AuthModeOnTest {
 
 	@Test
 	void aStateChangeWithACookieNeedsTheCsrfToken() throws Exception {
+		// 401 below: past the CSRF check, and then refused because nobody is signed in (#1349)
 		// no cookie of ours: nothing for another site's page to ride on
-		assertEquals(201, send(post(null, null, null)).statusCode());
+		assertEquals(401, send(post(null, null, null)).statusCode());
 		// a session cookie and no token: refused
 		assertEquals(403, send(post("__Host-ubb_session=abc", null, null)).statusCode());
 		// the token in the cookie and the header agree: allowed
-		assertEquals(201, send(post("__Host-ubb_session=abc; __Host-XSRF-TOKEN=tok123", "tok123", null)).statusCode());
+		assertEquals(401, send(post("__Host-ubb_session=abc; __Host-XSRF-TOKEN=tok123", "tok123", null)).statusCode());
 		// they disagree: refused
 		assertEquals(403, send(post("__Host-ubb_session=abc; __Host-XSRF-TOKEN=tok123", "other", null)).statusCode());
 		// a token planted by a sibling site, which can only set a cookie without the __Host- prefix: refused
 		assertEquals(403, send(post("__Host-ubb_session=abc; XSRF-TOKEN=tok123", "tok123", null)).statusCode());
 		// a bearer token ignores the cookie and needs no CSRF token (what it authenticates is #1349's)
-		assertTrue(send(post("__Host-ubb_session=abc", null, "Bearer t")).statusCode() != 403);
+		assertEquals(401, send(post("__Host-ubb_session=abc", null, "Bearer t")).statusCode());
 	}
 
 	@Test
