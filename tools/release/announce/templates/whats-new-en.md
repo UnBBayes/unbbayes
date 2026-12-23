@@ -1,82 +1,64 @@
 # What's new in {{core}}
 
-UnBBayes {{core}} (December 2026) follows 4.49.0 (13 December 2026). Download it from the
+UnBBayes {{core}} (December 2026) follows 4.50.0 (23 December 2026). Download it from the
 [{{core}} release page](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}) and follow
 [Install and run](../../get-started/install.md). Earlier releases have their own pages, listed in
 [What's new](index.md).
 
-![File > Open from Gallery... in the {{core}} desktop application: the gallery's models with their credit, source and licence](../../assets/whats-new/{{core}}/after/light/open-from-gallery.png#only-light)
-![File > Open from Gallery... in the {{core}} desktop application: the gallery's models with their credit, source and licence](../../assets/whats-new/{{core}}/after/dark/open-from-gallery.png#only-dark)
+![A compiled network in the {{core}} desktop application: under the evidence tree, the bounds of Disease = yes, 5.07% to 39.26%, given Test = positive](../../assets/whats-new/{{core}}/after/light/bounds.png#only-light)
+![A compiled network in the {{core}} desktop application: under the evidence tree, the bounds of Disease = yes, 5.07% to 39.26%, given Test = positive](../../assets/whats-new/{{core}}/after/dark/bounds.png#only-dark)
 
 *Em português: [Novidades da versão {{core}}](../../pt/novidades/{{core}}.md).*
 
 ## What changed
 
-{{core}} is about robust files and honest numbers: bad files fail with a clear message, the numbers are tighter,
-and the desktop is easier to use with a screen reader. It adds learning from data to the action layer, a gallery
-of networks, and faster compiling of large MEBN ground networks.
+{{core}} answers the question "how sure is this number?". When the numbers of a table are known only as ranges,
+UnBBayes gives the lowest and the highest probability they allow, not one number that looks exact.
 
 ### New
 
-- **A gallery of networks** (#1894, #1801). Five bnlearn networks (Sachs, CHILD, Insurance, Hailfinder and
-  Win95pts) are in the repository's `examples/gallery/bnlearn/`, with per-table provenance, and their beliefs
-  match pgmpy within 1e-5. **File > Open from Gallery...** lists each model with its credit, source and licence,
-  downloads it from its source, checks it against a pinned SHA-256 and opens it. The networks are in the
-  repository, not in the desktop ZIP.
-- **Learning from data in the action layer** (#1088, #1089). `load_data` keeps a data set in the session (a CSV
-  file with a header row, or the learning text format), `learn_network` learns a network from it, and `fit_cpts`
-  learns the tables of the open network. They appear when a learner is installed: the Learning plug-in 1.16.0,
-  which follows this release.
-- **Larger MEBN ground networks compile** (#2109, #2069). The junction tree is triangulated with the min-fill
-  rule and seeded restarts; on one MEBN study's ground network the largest clique falls from 143,327,232 to
-  8,388,608 cells. Posteriors do not change.
-- **A demonstration MEBN**, `examples/mebn/ProcurementRedFlags` (#1983): public-procurement red flags with hidden
-  variables and noisy-or tables. It is in the repository; every probability is illustrative. See
-  [A PR-OWL 2 ontology in the MEBN editor](../../tutorials/prowl2.md#a-second-example-public-procurement-red-flags).
-- **Plug-ins can translate their menus** (#552): a resource bundle `<plugin id>.PluginResources` names the menu
-  entries and tool tips in each language.
-- **Documentation** (#151): five new pages, in English and Portuguese: Evaluating a network, Using UnBBayes as a
-  library, Architecture, Plug-ins: overview, and History.
+- **Interval answers** (#2587, #2588, #2589). A published number often comes as a range, such as "sensitivity between
+  0.85 and 0.95". Record the range with the table's source (`set_cpt`'s `range`), and the new `bounds` action, also a
+  tool of the MCP server, gives the lowest and highest probability of each state given your findings. The answer says
+  whether the interval is exact or a wider one that surely contains the exact one, and which tables' ranges it used.
+  In the desktop, a compiled network saved with ranges shows **Bounds from the tables' ranges** under the evidence
+  tree. Follow [step 9 of the MCP tutorial](../../tutorials/mcp.md#9-how-sure-is-the-answer-ranges-and-bounds).
+- **A plug-ins folder of your own** (#1782). UnBBayes also loads plug-ins from `~/.unbbayes/plugins`, so they stay
+  when you replace the installation. See
+  [Install the MEBN plug-in](../../tutorials/mebn.md#install-the-mebn-plug-in).
+- **A notice for a missing plug-in** (#2377). If a plug-in needs another one that is not installed, a notice at
+  start-up names it, says what to install, and gives the install page's address. It appears once per session.
+- **A time limit for `learn_network`** (#1090). `time_limit_seconds` limits the whole call; a learner that supports it
+  keeps the best network found so far. It needs the Learning plug-in {{plugin:unbbayes.learning}}. See
+  [Learning from the API](../../tutorials/learning-api.md).
 
 ### Fixed
 
-- **log4j 1.2 is removed** (#1735): it reached end of life in 2015 and has open CVEs. Logging goes through SLF4J
-  with Log4j 2, and `log4j2.xml` next to the launchers sets the levels. A `log4j.properties` file is no longer
-  read.
-- **Normalisation is tighter** (#2091): a posterior could sum to 0.9999646; the tolerance is now 1e-6.
-- **Corrupted files**: an empty or garbage `.dne` file is refused with an error, not loaded as an empty network
-  (#1200); a clique of more than 2^31 cells gives a clear error, not `NegativeArraySizeException` (#2194).
-- **Decisions and influence diagrams**: Evaluate on an influence diagram says it works on Bayesian networks only
-  (#306), and right-clicking a decision node's state in the evidence tree no longer shows an error (#291).
-- **Text-mode evidence files** (`-i FILE`) accept state names with spaces, and an unknown node or state is
-  reported with its line number (#292).
-- **MEBN queries finish** when a hub's children are all parents of one node (#2069).
-- **Accessibility and themes**: the network window's toolbar buttons have names (#1853); Help > About is readable
-  in the dark theme, with contrast of at least 4.5:1 (#1854).
-- A plug-in whose prerequisite plug-in is missing now gets a console warning instead of vanishing (#2367); the
-  Portuguese I/O conflict dialog reads correctly (#2368); the bundled bnlearn networks open laid out, not piled
-  at one point (#2467); the Edit the Learned Network dialog opens sized to the network (#491); the compile log no
-  longer races with the build (#998); the ALARM example has no overlapping nodes (#1777).
-- **UnBBayes Assistant (alpha)** fixes: see the Assistant's own release notes.
+- **Large networks compile and propagate faster**, with the same results (#2692, #2693).
+- **PR-OWL 2 queries** that name an individual run 2 to 3 times faster with the Protégé knowledge base (#2617).
+- **Belief cards no longer overlap** in networks built by the MCP server or the action layer without positions (#1843).
+- Loading and saving more than 1,000 rows of data ends as soon as the work does (#2694).
+- The main window's toolbar buttons have names for screen readers (#2385).
 
 ### For developers
 
-- **The early Spring Boot REST server is removed in 4.50.0** (#1564): the module `modules/unbbayes.server.springframework.boot`
-  and its `/api/networks` endpoints, deprecated in 4.49.0 (#1329). Use the web server's REST API v1.
-- `GlobalOptionsDialog`'s algorithm map now has `JRadioButton` keys (#552): a plug-in that overrides it must
-  change the key type and be rebuilt. New public types `DataLearner`, `DataTable` and `LearningActions`; the rest
-  are additions. The core compiles with one Java level, `--release 8` (#1440).
+- New public types in `unbbayes.prs.bn`: `PosteriorBounds`, `RowRanges`, `BoundsResult` and `BoundsRefusedException`
+  (#2587). The maths and the limits are in the [design note](../../design/interval-answers.md).
+- `DataLearner.Request` gains a constructor with a search limit (#1090), and `UnBBayesPluginContextHolder` gains the
+  user plug-ins folder (#1782). Everything is an addition.
 
 ## Known limits
 
 - **{{core}} is not on Maven Central yet.** The upload waits for Central's monthly cap on new artifact versions,
   until 2027-01-01 (UTC). Until then, use the download.
-- **Learning from data needs the Learning plug-in 1.16.0**, which needs core {{core}} and follows this release.
-- Compiling a network with a clique above 2^20 cells can take seconds longer (up to 150 extra triangulations).
-  Shipped networks are unaffected.
-- A URL typed into **File > Open from Gallery...** opens without the SHA-256 check, and the dialog says so.
-- With the sampling plug-ins installed (Gibbs Sampling, Logic Sampling, Likelihood Weighting Sampling), opening a network asks which module should handle it. Pick **Probabilistic Network** to open it in the editor with exact inference (junction tree), as the tutorials do ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
-- With the PR-OWL 2 RL plug-in installed, opening a `.ubf` file asks for the file format. Pick **UnBBayes File with PR-OWL 2.0** for PR-OWL 2 models ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
+- **Bounds take only findings of the form "the node is in state S".** Any other finding is refused by name.
+- **Bounds follow a double-clicked finding at once; the beliefs wait for Propagate evidence** (#2867). Propagate
+  before you compare them.
+- With the sampling plug-ins installed (Gibbs Sampling, Logic Sampling, Likelihood Weighting Sampling), opening a
+  network asks which module should handle it. Pick **Probabilistic Network** to open it in the editor with exact
+  inference (junction tree), as the tutorials do ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
+- With the PR-OWL 2 RL plug-in installed, opening a `.ubf` file asks for the file format. Pick **UnBBayes File with
+  PR-OWL 2.0** for PR-OWL 2 models ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
 - The Assistant is alpha.
 
 ## Version numbers
