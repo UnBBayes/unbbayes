@@ -5,6 +5,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 ## 0.2.0 (unreleased)
 
+- **`mebn-learning e2e`: the headless cycle in one command** (#2580, E1 of #2578). From an MTheory, a population and a seed, it samples one world of tables (#1911), imports them, learns with the aggregators that export exactly (`VALUE,ANY` by default), exports a UBF the GUI opens, writes `mapping.json`, `queries.json` and `run.json`, and calls `compare`. Every file but `cost.json` and `logs/` is the same for the same inputs and seed. Exit codes: 0 done, 2 bad input or no Java side, 3 cannot write, 4 a step failed (the message names the step and its log). `compare` now gives a state the sample never drew learned probability 0, where it used to fail on it. See [docs/e2e.md](docs/e2e.md).
 - **`mebn-learning compare RUN_DIR`: a learned theory against the original MTheory** (#2581, E2 of #2578). It reads the
   run folder of the headless pipeline (#2580) and writes `report.json` (canonical JSON, the same bytes for a seeded run;
   carries `run.json`'s sha256), `report.md` and `cost.json` (times and memory, kept apart). Three parts:
