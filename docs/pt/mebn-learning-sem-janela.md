@@ -1,7 +1,7 @@
 # Aprender uma MTheory a partir de dados, do começo ao fim, sem janela
 
 <!-- #2583 (E4, metade sem janela). Saídas abaixo: uma execução na main em f9f8b97f (E1 #2715 já entrou) com esta página,
-     núcleo 4.50.0 e plug-in MEBN 1.22.0 no jar da ponte, Java 21.
+     núcleo 4.50.0 e plug-in MEBN 1.23.0 no jar da ponte, Java 21.
      TODO(release): colar a saída do setup-java da instalação publicada. -->
 
 Este tutorial faz o ciclo inteiro de aprendizagem MEBN a partir de um terminal, num só comando. Ele parte de uma
@@ -69,7 +69,7 @@ memória de cada passo.
 ## 3. Leia o relatório
 
 O `vi-run/report.md` tem três partes. Os números abaixo são da execução acima; as perguntas foram respondidas pelo
-núcleo 4.50.0 do UnBBayes com o plug-in MEBN 1.22.0, por inferência exata na árvore de junção.
+núcleo 4.50.0 do UnBBayes com o plug-in MEBN 1.23.0, por inferência exata na árvore de junção.
 
 **(a) Estrutura.** Cada arco da original foi encontrado, está faltando ou é alcançado por outro caminho; os arcos que
 o aprendiz acrescentou também aparecem:
@@ -110,11 +110,15 @@ amostrados a partir deles.
 | Weather(r1): Clear, Cloudy | 0,75; 0,25 | 0,86; 0,14 | 0,1136 |
 | ObjectType(o1): NonVehicle, Tracked, Wheeled | 0,10; 0,45; 0,45 | 0,12; 0,87; 0,01 | 0,4410 |
 | GISReport(p1): OffRoad, Road, VeryRough | 0,325; 0,45; 0,225 | 0,24; 0,59; 0,17 | 0,1385 |
-| ImageTypeReport(p1) | 0,70; 0,15; 0,15 | SSBN_FAILED | - |
+| ImageTypeReport(p1) | 0,70; 0,15; 0,15 | CELL_CAP_EXCEEDED | - |
 
 Uma pergunta que falha é uma linha do relatório, não uma queda do programa. Aqui a rede da MTheory aprendida para
 `ImageTypeReport(p1)` precisa de uma tabela maior do que a inferência exata consegue montar; o `report.json` traz a
 mensagem do UnBBayes, com o tamanho. Os números aprendidos vêm de um mundo de 60 objetos; mais dados os aproximam.
+
+**Limite conhecido.** Se você der ao `compare` perguntas suas, muitas evidências fortes que se contradizem podem dar uma
+resposta errada, sem erro ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). As perguntas deste relatório não têm
+evidências, e o `mebn-learning query` (passo 4) não é afetado.
 
 ## 4. Faça uma pergunta sua
 

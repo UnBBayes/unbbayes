@@ -19,7 +19,7 @@ explica cada parte do relatório.
 
 ## O que você precisa
 
-- O UnBBayes 4.50.0 ou mais novo, com o plug-in MEBN 1.22.0 ou mais novo ([Instalar](instalar.md)).
+- O UnBBayes 4.50.0 ou mais novo, com o plug-in MEBN 1.22.0 ou mais novo; recomendamos o 1.23.0 ([Instalar](instalar.md)).
 - Java 21 no PATH, para o lado do UnBBayes: a versão com que o UnBBayes é construído e testado ([Instalar](instalar.md#1-instale-o-java)).
 - O [uv](https://docs.astral.sh/uv/) (ou o pipx), para instalar o programa `mebn-learning`, e a rede uma vez.
 
@@ -113,6 +113,9 @@ mesmos números; [Leia o relatório](mebn-learning-sem-janela.md#3-leia-o-relat�
 A MTheory aprendida é um modelo como qualquer outro: selecione a janela dela e faça uma pergunta, como em
 [Um primeiro modelo MEBN e uma consulta](mebn.md). Todos os arquivos da execução estão na pasta da execução: os dados
 sorteados, a teoria aprendida, o relatório em Markdown (`report.md`) e como dados (`report.json`).
+
+**Limite conhecido.** Na janela MEBN, muitas evidências fortes que se contradizem podem dar uma resposta errada, sem
+erro, e evidências demais que concordam entre si podem mostrar NaN ou zeros em vez de uma resposta ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). As perguntas do relatório não têm evidências.
 
 ## Próximos passos
 

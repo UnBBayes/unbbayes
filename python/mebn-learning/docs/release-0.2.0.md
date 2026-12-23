@@ -12,10 +12,10 @@ queries and compares with the original. The whole cycle runs headless in one com
   - `compare`: the learned theory against the original (structure, parameters, queries);
   - `setup-java`: downloads the bridge jar once.
 - **The Java bridge jar** `mebn-learning-bridge-0.2.0.jar`, a release asset with its `.sha256`. It holds the module's classes,
-  the released core 4.50.0 and the released MEBN plug-in 1.22.0, so `export`, `query` and `compare` run without Maven.
+  the released core 4.50.0 and the released MEBN plug-in 1.23.0, so `export`, `query` and `compare` run without Maven.
   `setup-java` fetches it.
 - **A preview UnBBayes plug-in** `unbbayes.learning.mebn-0.2.0-dist.zip`, a release asset with its `.sha256`, for UnBBayes
-  4.50.0 or later with the MEBN plug-in 1.22.0 or later. It adds Tools > "Learn MTheory from data... (preview)", in EN and PT.
+  4.50.0 or later with the MEBN plug-in 1.22.0 or later (1.23.0 recommended). It adds Tools > "Learn MTheory from data... (preview)", in EN and PT.
   It is a preview: it runs the `mebn-learning` program, which you install separately, and its dialog may change.
 - **Learn-back tooling** (#2567): the run record (`docs/l-back/run-record.md`), `python -m mebn_learning.lback_run` and its
   amendments 1, 2 and 4. It is research tooling for the learn-back (demonstration), on development data, not confirmation. This
@@ -33,7 +33,9 @@ mebn-learning --version
 mebn-learning setup-java
 ```
 
-For the menu item inside UnBBayes, install UnBBayes 4.50.0 and the MEBN plug-in 1.22.0. Then unzip
+For the menu item inside UnBBayes, install UnBBayes 4.50.0 and the MEBN plug-in
+[1.23.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.23.0). The menu item also works with MEBN 1.22.0, but there your own
+queries in the MEBN window can show zeros instead of an error when the findings are impossible (#2731). Then unzip
 `unbbayes.learning.mebn-0.2.0-dist.zip` from this release into the `plugins` folder of your UnBBayes folder, and start
 UnBBayes.
 
@@ -71,6 +73,9 @@ menu item runs the same command and opens the original MTheory, the learned one 
 
 - The export's limits are in [export-mtheory.md](export-mtheory.md#limits-read-these-first). Known issue #2078: a query on an
   entity whose subclass is unobserved gets the family's default distribution.
+- `compare` with your own questions, and queries in the MEBN window: many strong findings that contradict each other can give a
+  wrong answer with no error. In the window, very many findings that agree can also show NaN or zeros instead of an answer ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). `query` is not affected, and
+  neither is the report of `e2e`, whose questions have no findings.
 - `MODE` is learned but not exported ([scaling-related-instances.md](scaling-related-instances.md)).
 - A query too large for exact inference: use Grounded Gibbs Sampling in UnBBayes (see the CHANGELOG's "Limits").
 - The plug-in is a preview. On Windows it runs only an `.exe` given by its normal path (#2735).

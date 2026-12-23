@@ -3,8 +3,8 @@
 # `mebn-learning export` and `query` run Java. A user must not need Maven for that, so each release carries
 # `mebn-learning-bridge-<version>.jar` and its `.sha256`, and `mebn-learning setup-java` fetches them
 # (python/mebn-learning/src/mebn_learning/bridge.py). The jar is built by python/mebn-learning/bridge/build_bridge.py from
-# the module's sources, the RELEASED core and the RELEASED MEBN plug-in (assets of the core release v4.50.0, checked
-# against its SHA256SUMS.txt), so it holds no unreleased code.
+# the module's sources, the RELEASED core and the RELEASED MEBN plug-in (assets of the releases v4.50.0 and
+# mebn-v1.23.0, each checked against its SHA256SUMS.txt), so it holds no unreleased code.
 #
 # A pushed tag mebn-learning-v<version> builds the jar, runs the first-use flow against it (learn, setup-java from the
 # built file, export, query, and no WARN/ERROR line) and then adds the two files to the release of that tag (a draft is

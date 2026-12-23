@@ -19,7 +19,7 @@ part of the report.
 
 ## What you need
 
-- UnBBayes 4.50.0 or later, with the MEBN plug-in 1.22.0 or later ([Install](../get-started/install.md)).
+- UnBBayes 4.50.0 or later, with the MEBN plug-in 1.22.0 or later; 1.23.0 is recommended ([Install](../get-started/install.md)).
 - Java 21 on the PATH, for the UnBBayes side: the version UnBBayes is built and tested with ([Install](../get-started/install.md#1-install-java)).
 - [uv](https://docs.astral.sh/uv/) (or pipx), to install the `mebn-learning` program, and the network once.
 
@@ -112,6 +112,9 @@ numbers; [Read the report](mebn-learning-headless.md#3-read-the-report) explains
 The learned MTheory is a model like any other: select its window and ask it a question, as in
 [A first MEBN model and query](mebn.md). Every file of the run is in the run folder: the drawn data, the learned
 theory, the report as Markdown (`report.md`) and as data (`report.json`).
+
+**Known limit.** In the MEBN window, many strong findings that contradict each other can give a wrong answer with no
+error, and very many findings that agree can show NaN or zeros instead of an answer ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). The report's questions have no findings.
 
 ## Next steps
 

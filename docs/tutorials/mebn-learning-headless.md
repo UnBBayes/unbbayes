@@ -1,7 +1,7 @@
 # Learn an MTheory from data, end to end, without a window
 
 <!-- #2583 (E4, headless half). Outputs below: a run on main at f9f8b97f (E1 #2715 merged) with this page,
-     core 4.50.0 and MEBN plug-in 1.22.0 in the bridge jar, Java 21.
+     core 4.50.0 and MEBN plug-in 1.23.0 in the bridge jar, Java 21.
      TODO(release): paste setup-java's output from the release install. -->
 
 This tutorial runs the whole MEBN learning cycle from a terminal, in one command. It starts from an MTheory whose
@@ -67,7 +67,7 @@ and memory.
 ## 3. Read the report
 
 `vi-run/report.md` has three parts. The numbers below are from the run above; the questions were answered by UnBBayes
-core 4.50.0 with the MEBN plug-in 1.22.0, by exact inference on the junction tree.
+core 4.50.0 with the MEBN plug-in 1.23.0, by exact inference on the junction tree.
 
 **(a) Structure.** Each arc of the original is found, missing, or reached by another path; arcs the learner added
 are listed too:
@@ -107,11 +107,15 @@ ground node of the sample, as total variation (TV, 0 is equal, 1 is as far apart
 | Weather(r1): Clear, Cloudy | 0.75, 0.25 | 0.86, 0.14 | 0.1136 |
 | ObjectType(o1): NonVehicle, Tracked, Wheeled | 0.10, 0.45, 0.45 | 0.12, 0.87, 0.01 | 0.4410 |
 | GISReport(p1): OffRoad, Road, VeryRough | 0.325, 0.45, 0.225 | 0.24, 0.59, 0.17 | 0.1385 |
-| ImageTypeReport(p1) | 0.70, 0.15, 0.15 | SSBN_FAILED | - |
+| ImageTypeReport(p1) | 0.70, 0.15, 0.15 | CELL_CAP_EXCEEDED | - |
 
 A question that fails is a row of the report, not a crash. Here the learned MTheory's network for
 `ImageTypeReport(p1)` needs a table larger than exact inference can build; `report.json` has UnBBayes' message,
 with the size. The learned numbers come from one world of 60 objects; more data brings them closer.
+
+**Known limit.** If you give `compare` questions of your own, many strong findings that contradict each other can give a
+wrong answer with no error ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). The questions of this report have no
+findings, and `mebn-learning query` (step 4) is not affected.
 
 ## 4. Ask a question of your own
 

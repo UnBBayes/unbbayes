@@ -28,7 +28,7 @@ Then open `vi-run/report.md`, or open `vi-run/learned/learned.ubf` in the UnBBay
 | sample | samples one world of tables from `original.ubf` with the seed (`SampleTables`, [sampling.md](sampling.md)) | `data/` |
 | import | reads the tables into the learner's data folder (`mebn-learning import`) | `learned/data/` |
 | learn | learns a theory (`mebn-learning learn`), by default with only the `VALUE` and `ANY` aggregators, whose families export as exact tables | `learned/theory.json`, `learned/report.md` |
-| export | writes the theory as an MTheory the GUI opens (`mebn-learning export`) | `learned/learned.ubf` (+ `.owl`, `.repository`), `learned/export-report.json` |
+| export | writes the theory as an MTheory the GUI opens (`mebn-learning export`) | `learned/learned.ubf` (+ `.owl`), `learned/export-report.json` |
 | record | names the learned parts in the original's names, chooses the questions, records the run | `mapping.json`, `queries.json`, `run.json` |
 | compare | compares the learned MTheory with the original (`mebn-learning compare`, [comparison-report.md](comparison-report.md)) | `report.json`, `report.md` |
 
