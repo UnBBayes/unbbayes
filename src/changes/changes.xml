@@ -51,6 +51,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2541">
 				Plug-in MEBN 1.23.0: the README.txt in the zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page. (2541)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2750">
+				Plug-in MEBN 1.23.0: the pom named the read-only SourceForge tracker as its issue management and linked request IDs to it; it now names GitHub Issues (https://github.com/UnBBayes/unbbayes/issues) and links each ID to its issue. The SourceForge site deployment is removed: the site is not deployed from Maven. (2750)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2544">
 				Plug-ins PR-OWL 2 1.2.15, PR-OWL 2 Textmode 1.1.1, MEBN Gibbs Sampling 0.1.6, MEBN Noisy MAX 0.0.6, MEDG 0.1.1 and UMP-ST 1.2.2: the README.txt in each zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page. The READMEs of the SSMSBN, question generator and HMLP plug-ins, which no release ships, say the same. (2544)
 			</action>
