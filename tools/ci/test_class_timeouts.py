@@ -56,6 +56,16 @@ class ClassTimeoutsTest(unittest.TestCase):
         self.csv.write_text("class,job,samples,tests,p50_s,p90_s,max_s\na.B,modules shard (rest),18,1,0.4,0.6,0.7\n")
         self.assertEqual(ct.read_baseline(self.csv), {"a.B": (0.6, 18)})
 
+    def test_a_stale_row_can_be_overridden_and_is_recorded(self):
+        out = pathlib.Path(self.dir.name) / "o.properties"
+        ct.main([str(self.csv), "--floor", "60", "--p90", "a.Slow=10", "--p90", "a.New=100", "-o", str(out)])
+        text = out.read_text()
+        self.assertIn("class.a.Slow=60", text)
+        self.assertIn("class.a.New=300", text)
+        self.assertIn("# p90 override (baseline row stale): a.Slow=10", text)
+        with self.assertRaises(SystemExit):
+            ct.main([str(self.csv), "--p90", "nonsense"])
+
     def test_bad_arguments_are_refused(self):
         with self.assertRaises(SystemExit):
             ct.main([str(self.csv), "--k", "0"])
