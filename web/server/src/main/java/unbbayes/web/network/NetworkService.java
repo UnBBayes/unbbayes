@@ -136,6 +136,12 @@ public class NetworkService {
 	public static final Set<String> REFUSED = Set.of("open_network", "save_network", "undo", "redo", NetworkService.IMPORT);
 
 	/**
+	 * Actions that make a network. On one that exists they would replace all of it, its name too, which is not an edit of
+	 * it (#2957). REST never takes them as an action on a network; the WebSocket refuses them with sign-in on.
+	 */
+	public static final Set<String> NOT_ON_A_NETWORK = Set.of("new_network", "create_network");
+
+	/**
 	 * The op that {@link #importNetwork} logs as a network's first version: the file's name and its
 	 * bytes in base64, so a replay reads the same file again (#747). Clients cannot send it.
 	 */
@@ -1452,7 +1458,12 @@ public class NetworkService {
 
 	/** The refused action that {@code op} would run, at the top or inside a batch; null if none. */
 	private static String refusedAction(Op op) {
-		if (REFUSED.contains(op.action())) {
+		return actionIn(REFUSED, op);
+	}
+
+	/** The action of {@code actions} that {@code op} would run, at the top or inside a batch; null if none. */
+	public static String actionIn(Set<String> actions, Op op) {
+		if (op.action() != null && actions.contains(op.action())) {
 			return op.action();
 		}
 		if ("batch".equals(op.action()) && op.args() != null) {
@@ -1460,7 +1471,7 @@ public class NetworkService {
 			for (int i = 0; calls != null && i < calls.length(); i++) {
 				JSONObject call = calls.optJSONObject(i);
 				String name = call == null ? null : call.optString("action", null);
-				if (name != null && REFUSED.contains(name)) {
+				if (name != null && actions.contains(name)) {
 					return name;
 				}
 			}

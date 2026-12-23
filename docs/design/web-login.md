@@ -328,12 +328,14 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 |---|---|---|---|
 | read (open, query, export) | anyone with the id | the guest principal; for an orphaned former legacy network, its owner-token holder until purge | owner, member, link holder |
 | edit (ops) | anyone with the id | the guest principal | owner, editor, editor-link holder |
-| rename, replace (`new_network`, `create_network`), delete, restore | owner-token holder | the guest principal | owner |
+| rename, delete, restore | owner-token holder | the guest principal | owner |
 | share (links, members) | — (claim first) | — | owner |
 | claim | owner-token holder; the guest principal that made it | the guest principal (after sign-in); for an orphaned former legacy network, its owner-token holder until purge | — |
 
 - A caller who can't read a network gets **`404 unknown_network`**, so ids aren't confirmed.
 - A signed-in caller without the needed role gets `403 forbidden_role`.
+- Nobody replaces a network with a new one (`new_network`, `create_network`), its owner included: REST has no such action
+  on a network, and the WebSocket answers `not_allowed`.
 - With `auth.mode=off`, everything is `legacy` forever: today's behaviour.
 
 **Share links**

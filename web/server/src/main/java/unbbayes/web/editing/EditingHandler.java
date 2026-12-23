@@ -314,13 +314,19 @@ public class EditingHandler extends TextWebSocketHandler {
 
 	/**
 	 * Whether the caller may still run this op: what they may do can change while they are connected (#1349). Someone who
-	 * may no longer read the network is disconnected; someone who only may not do this gets a rejection.
+	 * may no longer read the network is disconnected; someone who only may not do this gets a rejection. With sign-in on,
+	 * nobody may replace a network with a new one, its owner included.
 	 */
 	private boolean authorized(WebSocketSession session, String networkId, Op op, Outbox out) {
 		Caller caller = callerOf(session);
 		try {
 			authorizer.require(caller, networkId,
 					service.isReadOnly(op.action()) ? Need.READ : Authorizer.needOf(op.action(), op.args()), null);
+			String making = authorizer.enabled() ? NetworkService.actionIn(NetworkService.NOT_ON_A_NETWORK, op) : null;
+			if (making != null) {
+				throw new LimitExceededException(NetworkService.NOT_ALLOWED, making + " is not an action on a network",
+						"Create a network with POST /api/v1/networks.");
+			}
 			return true;
 		} catch (LimitExceededException e) {
 			if (NetworkService.UNKNOWN_NETWORK.equals(e.getCode())) {

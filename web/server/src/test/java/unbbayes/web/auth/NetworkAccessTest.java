@@ -343,21 +343,40 @@ class NetworkAccessTest {
 	}
 
 	@Test
-	void renamingOrReplacingALegacyNetworkOverASocketIsRefusedAndTheSocketStaysOpen() throws Exception {
+	void renamingALegacyNetworkOverASocketIsRefusedAndTheSocketStaysOpen() throws Exception {
 		String id = legacy();
 		Socket socket = new Browser().open(id);
 		socket.next("ready");
-		// new_network and create_network name the network too, and empty it first
-		String created = "{\"name\":\"Taken\",\"nodes\":[{\"name\":\"A\",\"states\":[\"x\",\"y\"],\"probabilities\":[0.5,0.5]}]}";
-		for (String[] op : new String[][] { { "rename_network", "{\"name\":\"Taken\"}" },
-				{ "new_network", "{\"name\":\"Taken\"}" }, { "create_network", created },
-				{ "batch", "{\"actions\":[{\"action\":\"new_network\",\"args\":{\"name\":\"Taken\"}}]}" } }) {
-			socket.op(op[0], op[1]);
-			assertEquals("not_owner", socket.next("rejected").getJSONObject("error").getString("code"), op[0]);
-		}
+		socket.op("rename_network", "{\"name\":\"Taken\"}");
+		assertEquals("not_owner", socket.next("rejected").getJSONObject("error").getString("code"));
 		socket.op("add_node", "{\"name\":\"A\",\"states\":[\"x\",\"y\"]}");
 		socket.next("accepted");
 		assertEquals("anonymous", last(id).author());
 		socket.ws.abort();
+	}
+
+	/** Found in the review of #2957: new_network over a socket renamed and emptied a legacy network. */
+	@Test
+	void nobodyReplacesANetworkOverASocketNotEvenItsOwner() throws Exception {
+		Browser ana = new Browser();
+		ana.signIn();
+		String created = "{\"name\":\"Taken\",\"nodes\":[{\"name\":\"B\",\"states\":[\"x\",\"y\"],\"probabilities\":[0.5,0.5]}]}";
+		String[][] makers = { { "new_network", "{\"name\":\"Taken\"}" }, { "create_network", created },
+				{ "batch", "{\"actions\":[{\"action\":\"new_network\",\"args\":{\"name\":\"Taken\"}}]}" } };
+		String old = legacy();
+		String own = ana.create();
+		for (Socket socket : List.of(new Browser().open(old), ana.open(own))) {
+			socket.next("ready");
+			socket.op("add_node", "{\"name\":\"A\",\"states\":[\"x\",\"y\"]}");
+			socket.next("accepted");
+			for (String[] maker : makers) {
+				socket.op(maker[0], maker[1]);
+				assertEquals("not_allowed", socket.next("rejected").getJSONObject("error").getString("code"), maker[0]);
+			}
+			// still open, and node A is still there to edit
+			socket.op("remove_node", "{\"name\":\"A\"}");
+			socket.next("accepted");
+			socket.ws.abort();
+		}
 	}
 }

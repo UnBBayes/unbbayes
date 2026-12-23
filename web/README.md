@@ -94,12 +94,13 @@ issue #525). Phase 1, the service, is tracked in #715.
     | | made before accounts (`legacy`) | made by a signed-in person (`private`) |
     |---|---|---|
     | open, query, export, edit | anyone with its id | its owner |
-    | rename, replace the whole network, delete, restore | whoever sends its `X-Owner-Token` | its owner, with no token |
+    | rename, delete, restore | whoever sends its `X-Owner-Token` | its owner, with no token |
 
     Anyone else gets `404 unknown_network`, exactly as for an id that does not exist; a WebSocket is closed with 4401
     (not signed in) or 4403 (signed in). Creating and importing answer `401 login_required` to a caller who is not signed
     in, and `GET /api/networks` lists the caller's own networks only. A network made over MCP belongs to nobody: only
-    the operator's token edits it, and its `ownerToken` lets its holder read it.
+    the operator's token edits it, and its `ownerToken` lets its holder read it. Over the WebSocket, `new_network` and
+    `create_network` are refused (`not_allowed`): they would replace the whole network.
 
     **Actions** (#1465): `POST /api/v1/networks/{id}/actions/{action}` runs any action of the action
     layer (the MCP tools' names and arguments; `GET /api/v1/actions` lists them). Read-only actions take

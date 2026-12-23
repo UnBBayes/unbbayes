@@ -88,7 +88,7 @@ public class ActionsController {
 	static final String AUTHOR = "rest";
 
 	/** Actions that make a network rather than act on one: POST /api/v1/networks does that (ADR #1315 section 2). */
-	static final java.util.Set<String> NOT_ON_A_NETWORK = java.util.Set.of("new_network", "create_network");
+	static final java.util.Set<String> NOT_ON_A_NETWORK = NetworkService.NOT_ON_A_NETWORK;
 
 	/** The most calls one batch runs (ADR #1315 section 2). */
 	static final int BATCH_LIMIT = 200;
