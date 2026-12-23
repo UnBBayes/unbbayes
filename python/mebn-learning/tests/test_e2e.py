@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -225,6 +226,34 @@ def test_the_summary_counts_the_arcs_and_the_failed_questions(tmp_path):
         f"wrote {tmp_path / 'report.md'}: 6 arcs compared (3 in both, 1 by another path, 2 missing, 2 added), "
         "2 questions (1 failed)"
     )
+
+
+def test_the_command_line_loads_where_there_is_no_resource_module():
+    """Windows has no ``resource`` module; ``cli`` imports ``e2e``, so every command would fail if e2e imported it at
+    module level. A fresh interpreter with ``resource`` blocked runs ``--help`` and ``e2e --help``."""
+    import subprocess
+    import sys
+
+    code = (
+        "import sys; sys.modules['resource'] = None; "
+        "from mebn_learning import cli; "
+        "import contextlib, io\n"
+        "for args in (['--help'], ['e2e', '--help']):\n"
+        "    with contextlib.redirect_stdout(io.StringIO()):\n"
+        "        try: cli.main(args)\n"
+        "        except SystemExit as e: assert e.code == 0, (args, e.code)\n"
+        "print('ok')"
+    )
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
+    assert done.returncode == 0 and done.stdout.strip() == "ok", done.stdout + done.stderr
+
+
+def test_without_the_resource_module_cost_json_records_null_peaks(tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "resource", None)  # an import of it now raises ImportError, as on Windows
+    out = tmp_path / "run"
+    assert _run(out) == e2e.EXIT_OK
+    cost = json.loads((out / "cost.json").read_text())
+    assert cost["peak_memory_mb"] is None and cost["peak_child_memory_mb"] is None
 
 
 def test_a_missing_mtheory_or_population_is_refused_before_anything_is_written(tmp_path, capsys):

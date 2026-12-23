@@ -39,7 +39,7 @@ The run folder is the one [comparison-report.md](comparison-report.md) describes
 
 Every file in the run folder except `cost.json` and `logs/` is determined by the MTheory, the population, the seed and
 the options. Nothing else goes into them: no time, date, path, host or memory. A second run with the same inputs writes
-the same bytes, and `report.json` names the sha256 of each input. The times and peak memory of each step are in `cost.json`. The sampler's
+the same bytes, and `report.json` names the sha256 of each input. The times and peak memory of each step are in `cost.json` (the peaks are `null` on Windows, which has no `resource` module). The sampler's
 own record of time and heap moves there from `data/`, because `data/` is hashed into the report.
 
 ## The options

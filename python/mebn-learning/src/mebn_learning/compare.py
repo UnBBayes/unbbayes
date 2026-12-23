@@ -18,7 +18,6 @@ import hashlib
 import json
 import math
 import re
-import resource
 import subprocess
 import sys
 import tempfile
@@ -485,6 +484,17 @@ def queries(run: Run, runner: Runner) -> dict:
     return dict(sorted(out.items()))
 
 
+def _peak_child_mb() -> float | None:
+    """The largest of the JVMs this process waited for, in MB; ``None`` where there is no ``resource`` module (Windows),
+    which is imported here so that ``e2e``, which the command line loads, still loads there (#2580)."""
+    try:
+        import resource
+    except ImportError:
+        return None
+    peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss  # bytes on macOS, kilobytes on Linux
+    return peak / 2**20 if sys.platform == "darwin" else peak / 2**10
+
+
 def _state_name(learned_state: str, names: Mapping[str, str]) -> str:
     """A learned state as the exporter names it (``A1_s2``) in the original's name, through ``mapping.json``."""
     if learned_state in names.values():
@@ -648,12 +658,10 @@ def report(
         folder = Path(run_dir)
         (folder / "report.json").write_text(canonical_json(rep), encoding="utf-8")
         (folder / "report.md").write_text(render(rep), encoding="utf-8")
-        peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
         cost = {
             "seconds": time.perf_counter() - t0,
             "query_runs": costs,
-            # ru_maxrss is bytes on macOS, kilobytes on Linux: the largest of the JVMs this process waited for
-            "peak_child_memory_mb": peak / 2**20 if sys.platform == "darwin" else peak / 2**10,
+            "peak_child_memory_mb": _peak_child_mb(),
         }
         (folder / "cost.json").write_text(json.dumps(cost, indent=1) + "\n", encoding="utf-8")
     except OSError as e:

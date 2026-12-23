@@ -20,7 +20,6 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import resource
 import shutil
 import subprocess
 import sys
@@ -326,9 +325,16 @@ def _write_json(path: Path, obj) -> None:
 # --- the cycle -----------------------------------------------------------------------------------------------------
 
 
-def _peak_mb(who: int) -> float:
-    peak = resource.getrusage(who).ru_maxrss  # bytes on macOS, kilobytes on Linux
-    return round(peak / 2**20 if sys.platform == "darwin" else peak / 2**10, 1)
+def _peak_mb(children: bool) -> float | None:
+    """Peak resident memory in MB of this process (``children=False``) or of the largest child it waited for, or
+    ``None`` where the ``resource`` module does not exist (Windows). Imported here, not at module level: ``cli`` imports
+    this module, and a module-level import would break every command on Windows."""
+    try:
+        import resource
+    except ImportError:
+        return None
+    peak = resource.getrusage(resource.RUSAGE_CHILDREN if children else resource.RUSAGE_SELF).ru_maxrss
+    return round(peak / 2**20 if sys.platform == "darwin" else peak / 2**10, 1)  # bytes on macOS, KB on Linux
 
 
 def run(
@@ -418,8 +424,8 @@ def run(
     cost = {
         "seconds": round(time.perf_counter() - costs.t0, 3),
         "steps": costs.steps,
-        "peak_memory_mb": _peak_mb(resource.RUSAGE_SELF),
-        "peak_child_memory_mb": _peak_mb(resource.RUSAGE_CHILDREN),  # the largest JVM this process waited for
+        "peak_memory_mb": _peak_mb(children=False),
+        "peak_child_memory_mb": _peak_mb(children=True),  # the largest JVM this process waited for
         "java_side": classpath_label(classpath),
     }
     try:
