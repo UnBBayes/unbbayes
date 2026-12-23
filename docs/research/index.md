@@ -36,6 +36,7 @@ The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issue
 | Note | Status | Issue |
 |---|---|---|
 | [Where inference spends its time, and what a GPU would buy](performance/inference-performance.md) | Reviewed | [#807](https://github.com/UnBBayes/unbbayes/issues/807) |
+| [How large situation-specific networks get, and what makes them slow](performance/ssbn-scale.md) | Draft | [#1218](https://github.com/UnBBayes/unbbayes/issues/1218) |
 
 ## Evaluation notes
 

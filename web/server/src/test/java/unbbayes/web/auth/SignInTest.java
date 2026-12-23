@@ -6,17 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Collectors;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -38,87 +34,11 @@ class SignInTest {
 
 	private static final SignInServer SERVER = SignInServer.get();
 	private static final MockProvider PROVIDER = SERVER.provider;
-	private static final AtomicInteger NEXT = new AtomicInteger(1);
+	private static final AtomicInteger NEXT = TestBrowser.NEXT;
 	private static final String NETWORK = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
 	private final HttpClient http = HttpClient.newHttpClient();
 	private final JdbcTemplate jdbc = SERVER.context.getBean(JdbcTemplate.class);
-
-	/** A browser: it keeps cookies, comes from an address of its own, and echoes the CSRF cookie in its forms. */
-	private final class Browser {
-		final Map<String, String> cookies = new LinkedHashMap<>();
-		final Map<String, String> headers = new LinkedHashMap<>(
-				Map.of("X-Forwarded-For", "198.51.100." + NEXT.getAndIncrement()));
-
-		HttpResponse<String> send(String method, String path, String body) throws Exception {
-			HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(SERVER.base + path)).method(method,
-					body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
-			headers.forEach(request::header);
-			if (body != null) {
-				request.header("Content-Type", "application/x-www-form-urlencoded");
-			}
-			if (!cookies.isEmpty()) {
-				request.header("Cookie", cookies.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue())
-						.collect(Collectors.joining("; ")));
-			}
-			HttpResponse<String> response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
-			for (String cookie : response.headers().allValues("set-cookie")) {
-				String name = cookie.substring(0, cookie.indexOf('='));
-				String value = cookie.substring(cookie.indexOf('=') + 1).split(";", 2)[0];
-				if (value.isEmpty() || cookie.contains("Max-Age=0")) {
-					cookies.remove(name);
-				} else {
-					cookies.put(name, value);
-				}
-			}
-			return response;
-		}
-
-		JSONObject account() throws Exception {
-			HttpResponse<String> response = send("GET", "/api/account", null);
-			assertEquals(200, response.statusCode(), response.body());
-			assertEquals("no-store", response.headers().firstValue("cache-control").orElse(""));
-			return new JSONObject(response.body());
-		}
-
-		/** Opens the page, as a first visit does, and submits the sign-in form. */
-		HttpResponse<String> start(String provider, String returnTo) throws Exception {
-			account();
-			return send("POST", "/auth/login/" + provider,
-					"_csrf=" + cookies.get(SecurityConfig.CSRF_COOKIE) + "&returnTo=" + enc(returnTo));
-		}
-
-		/** The whole sign-in; returns where the browser ends up. */
-		String signIn(String provider, String returnTo) throws Exception {
-			return callback(atProvider(start(provider, returnTo)));
-		}
-
-		/** Follows the provider's redirect back here. */
-		String callback(String address) throws Exception {
-			assertTrue(address.startsWith(SignInServer.BASE_URL + "/auth/callback/"), address);
-			HttpResponse<String> back = send("GET", address.substring(SignInServer.BASE_URL.length()), null);
-			assertEquals(302, back.statusCode(), back.body());
-			return back.headers().firstValue("location").orElseThrow();
-		}
-
-		String session() {
-			return cookies.get(SessionConfig.COOKIE_NAME);
-		}
-	}
-
-	private static String enc(String s) {
-		return URLEncoder.encode(s, StandardCharsets.UTF_8);
-	}
-
-	/** What the provider does with the redirect: the address it sends the browser back to. */
-	private String atProvider(HttpResponse<String> start) throws Exception {
-		assertEquals(302, start.statusCode(), start.body());
-		HttpResponse<String> response = http.send(
-				HttpRequest.newBuilder(URI.create(start.headers().firstValue("location").orElseThrow())).build(),
-				HttpResponse.BodyHandlers.ofString());
-		assertEquals(302, response.statusCode(), response.body());
-		return response.headers().firstValue("location").orElseThrow();
-	}
 
 	private static Map<String, String> query(HttpResponse<String> redirect) {
 		return MockProvider.form(URI.create(redirect.headers().firstValue("location").orElseThrow()).getRawQuery());
@@ -136,13 +56,13 @@ class SignInTest {
 
 	@Test
 	void signingInMakesASessionAndSigningOutEndsIt(CapturedOutput output) throws Exception {
-		Browser browser = new Browser();
+		TestBrowser browser = new TestBrowser();
 		JSONObject before = browser.account();
 		assertFalse(before.getBoolean("signedIn"));
 		assertTrue(new JSONArray("[{'id':'github','name':'GitHub'},{'id':'mock','name':'Mock ID'}]")
 				.similar(before.getJSONArray("providers")), before.toString());
 
-		String callback = atProvider(browser.start("mock", "/?network=" + NETWORK));
+		String callback = TestBrowser.atProvider(browser.start("mock", "/?network=" + NETWORK));
 		String waiting = browser.session();
 		assertEquals("https://web.test/?network=" + NETWORK + "&signin=done&provider=mock", browser.callback(callback));
 		assertNotEquals(waiting, browser.session(), "a new session at sign-in");
@@ -175,9 +95,9 @@ class SignInTest {
 	/** Session fixation: an id planted in the victim's browser, or read from it, before the sign-in is worth nothing. */
 	@Test
 	void theSessionIdFromBeforeTheSignInIsNotSignedIn() throws Exception {
-		Browser victim = new Browser();
-		String callback = atProvider(victim.start("mock", "/"));
-		Browser attacker = new Browser();
+		TestBrowser victim = new TestBrowser();
+		String callback = TestBrowser.atProvider(victim.start("mock", "/"));
+		TestBrowser attacker = new TestBrowser();
 		attacker.cookies.put(SessionConfig.COOKIE_NAME, victim.session());
 		victim.callback(callback);
 		assertTrue(victim.account().getBoolean("signedIn"));
@@ -186,7 +106,7 @@ class SignInTest {
 
 	@Test
 	void theSessionCookieIsForThisHostOnly() throws Exception {
-		Browser browser = new Browser();
+		TestBrowser browser = new TestBrowser();
 		String cookie = browser.start("mock", "/").headers().allValues("set-cookie").stream()
 				.filter(c -> c.startsWith(SessionConfig.COOKIE_NAME)).findFirst().orElseThrow();
 		for (String attribute : new String[] { "Secure", "HttpOnly", "SameSite=Lax", "Path=/",
@@ -203,7 +123,7 @@ class SignInTest {
 		String subject = PROVIDER.person.subject();
 		PROVIDER.person = new Person(subject, "Ana", null, earlier);
 		int users = users();
-		Browser browser = new Browser();
+		TestBrowser browser = new TestBrowser();
 		browser.signIn("mock", "/");
 		assertEquals(users + 1, users());
 		// the provider's own time: it had checked her three hours before
@@ -221,7 +141,7 @@ class SignInTest {
 	void gitHubSignsInByItsNumericIdAndFallsBackToTheLogin() throws Exception {
 		int id = 1_000_000 + NEXT.getAndIncrement();
 		PROVIDER.person = new Person("" + id, null, "octo-ana", null);
-		Browser browser = new Browser();
+		TestBrowser browser = new TestBrowser();
 		assertEquals("https://web.test/?signin=done&provider=github", browser.signIn("github", "/"));
 		assertEquals("octo-ana", browser.account().getString("displayName"));
 		assertEquals(1, jdbc.queryForObject("select count(*) from identities where provider = 'github' and subject = ?",
@@ -232,7 +152,7 @@ class SignInTest {
 	void aDeniedSignInComesBackToThePageWithoutAnAccount() throws Exception {
 		PROVIDER.deny = true;
 		int users = users();
-		Browser browser = new Browser();
+		TestBrowser browser = new TestBrowser();
 		assertEquals("https://web.test/?network=" + NETWORK + "&signin=failed&provider=mock",
 				browser.signIn("mock", "/?network=" + NETWORK));
 		assertFalse(browser.account().getBoolean("signedIn"));
@@ -241,56 +161,56 @@ class SignInTest {
 
 	@Test
 	void aDeletedAccountIsSignedOutAndCannotSignIn() throws Exception {
-		Browser browser = new Browser();
+		TestBrowser browser = new TestBrowser();
 		browser.signIn("mock", "/");
 		jdbc.update("update users set deleted_at = now() where id = (select user_id from identities where subject = ?)",
 				PROVIDER.person.subject());
 		assertFalse(browser.account().getBoolean("signedIn"));
-		assertEquals("https://web.test/?signin=failed&provider=mock", new Browser().signIn("mock", "/"));
+		assertEquals("https://web.test/?signin=failed&provider=mock", new TestBrowser().signIn("mock", "/"));
 	}
 
 	@Test
 	void aForgedSignInIsRefusedEvenForAVisitorWithNoCookieYet() throws Exception {
-		assertEquals(403, new Browser().send("POST", "/auth/login/mock", "returnTo=/").statusCode());
+		assertEquals(403, new TestBrowser().send("POST", "/auth/login/mock", "returnTo=/").statusCode());
 		// nor however the path is spelled, nor with a bearer token, which exempts API calls only
-		assertEquals(403, new Browser().send("POST", "/%61uth/login/mock", "returnTo=/").statusCode());
-		Browser bearer = new Browser();
+		assertEquals(403, new TestBrowser().send("POST", "/%61uth/login/mock", "returnTo=/").statusCode());
+		TestBrowser bearer = new TestBrowser();
 		bearer.headers.put("Authorization", "Bearer x");
 		assertEquals(403, bearer.send("POST", "/auth/login/mock", "returnTo=/").statusCode());
 		// a link or an image cannot start one
-		HttpResponse<String> link = new Browser().send("GET", "/auth/login/mock", null);
+		HttpResponse<String> link = new TestBrowser().send("GET", "/auth/login/mock", null);
 		assertEquals(405, link.statusCode());
 		assertEquals("POST", link.headers().firstValue("allow").orElse(""));
 	}
 
 	@Test
 	void anUnknownProviderIsNotFound() throws Exception {
-		assertEquals(404, new Browser().start("nope", "/").statusCode());
+		assertEquals(404, new TestBrowser().start("nope", "/").statusCode());
 	}
 
 	/** An attacker who sends a victim the end of the attacker's own sign-in signs nobody in. */
 	@Test
 	void aCallbackFromAnotherBrowserSignsNobodyIn() throws Exception {
-		String callback = atProvider(new Browser().start("mock", "/"));
-		Browser victim = new Browser();
+		String callback = TestBrowser.atProvider(new TestBrowser().start("mock", "/"));
+		TestBrowser victim = new TestBrowser();
 		assertEquals("https://web.test/?signin=failed&provider=mock", victim.callback(callback));
 		assertFalse(victim.account().getBoolean("signedIn"));
 	}
 
 	@Test
 	void theRequestAsksForPkceANonceAndNoEmail() throws Exception {
-		Map<String, String> oidc = query(new Browser().start("mock", "/"));
+		Map<String, String> oidc = query(new TestBrowser().start("mock", "/"));
 		assertEquals("S256", oidc.get("code_challenge_method"));
 		assertTrue(oidc.containsKey("nonce") && oidc.containsKey("state"), oidc.toString());
 		assertEquals("openid profile", oidc.get("scope"));
-		Map<String, String> gitHub = query(new Browser().start("github", "/"));
+		Map<String, String> gitHub = query(new TestBrowser().start("github", "/"));
 		assertEquals("S256", gitHub.get("code_challenge_method"));
 		assertEquals("read:user", gitHub.get("scope"));
 	}
 
 	@Test
 	void forwardedHeadersDoNotSteerTheRedirect() throws Exception {
-		Browser browser = new Browser();
+		TestBrowser browser = new TestBrowser();
 		browser.headers.putAll(Map.of("X-Forwarded-Host", "evil.example", "X-Forwarded-Port", "666", "Forwarded",
 				"host=evil.example;proto=http", "X-Forwarded-Prefix", "/evil"));
 		assertEquals("https://web.test/auth/callback/mock", query(browser.start("mock", "/")).get("redirect_uri"));
@@ -299,7 +219,7 @@ class SignInTest {
 
 	@Test
 	void aBearerTokenNeverFallsBackToTheSession() throws Exception {
-		Browser browser = new Browser();
+		TestBrowser browser = new TestBrowser();
 		browser.signIn("mock", "/");
 		assertTrue(browser.account().getBoolean("signedIn"));
 		for (String wrong : new String[] { "Bearer wrong", "bearer wrong", "Bearer", "Bearer " }) {
@@ -311,7 +231,7 @@ class SignInTest {
 	/** Another site under the same domain can set a plain cookie here, but not a {@code __Host-} one. */
 	@Test
 	void aPlantedCsrfCookieIsWorthNothingWithARealSession() throws Exception {
-		Browser browser = new Browser();
+		TestBrowser browser = new TestBrowser();
 		browser.signIn("mock", "/");
 		browser.cookies.remove(SecurityConfig.CSRF_COOKIE);
 		browser.cookies.put("XSRF-TOKEN", "planted");
@@ -342,7 +262,7 @@ class SignInTest {
 
 	@Test
 	void startsAreLimitedPerClientWhateverTheClientWritesInTheHeader() throws Exception {
-		Browser browser = new Browser();
+		TestBrowser browser = new TestBrowser();
 		String address = browser.headers.get("X-Forwarded-For");
 		HttpResponse<String> last = null;
 		for (int i = 0; i < 12 && (last == null || last.statusCode() == 302); i++) {
@@ -356,7 +276,7 @@ class SignInTest {
 
 	@Test
 	void aReadDoesNotWriteTheSessionEveryTime() throws Exception {
-		Browser browser = new Browser();
+		TestBrowser browser = new TestBrowser();
 		browser.signIn("mock", "/");
 		String sql = "select max(last_access_time) from spring_session where principal_name ="
 				+ " (select user_id::text from identities where subject = ?)";
@@ -368,6 +288,6 @@ class SignInTest {
 
 	@Test
 	void theEditorLearnsThatThisServerHasSignIn() throws Exception {
-		assertTrue(new JSONObject(new Browser().send("GET", "/api/info", null).body()).getBoolean("signIn"));
+		assertTrue(new JSONObject(new TestBrowser().send("GET", "/api/info", null).body()).getBoolean("signIn"));
 	}
 }

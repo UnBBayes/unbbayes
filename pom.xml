@@ -672,12 +672,12 @@
 		</dependency>
 		<!-- log4j-core is NOT optional: the log4j-1.2-api bridge above needs it at run time (its Logger and Category call
 		     org.apache.logging.log4j.core.LogEvent), so a project that depends on the core and runs without it fails
-		     with NoClassDefFoundError (MCP server, plug-in modules: found by CI on the first push of #1735). -->
+		     with NoClassDefFoundError (MCP server, plug-in modules: found by CI on the first push of #1735).
+		     Compile scope, not runtime, because LocalHostNameConfigurationFactory extends its XML factory (#2903). -->
 		<dependency>
 		    <groupId>org.apache.logging.log4j</groupId>
 		    <artifactId>log4j-core</artifactId>
 		    <version>${log4j2.version}</version>
-		    <scope>runtime</scope>
 		</dependency>
 		<!-- The SLF4J binding for the desktop's zip and the tests: Log4j 2 behind SLF4J. Optional, so it is not passed on to a
 		     project that depends on the core (SLF4J's own choice of provider stays theirs); the zip assembly still takes it
