@@ -165,8 +165,16 @@ for page in docs/tutorials/*-api.md; do
 	# a page may show several programs, one marker each (#691); each runs in its own folder
 	while IFS= read -r marker; do
 		main="$(echo "$marker" | sed -nE 's/.*main=([A-Za-z0-9_]+).*/\1/p')"
+		t0=$SECONDS
 		run_program "$page" "$marker" "$WORK/$name/${main:-unnamed}" < /dev/null
+		echo "$((SECONDS - t0)) $name/${main:-unnamed}" >> "$WORK/timings.txt"
 	done <<< "$markers"
 done
+# where the time went (#2688): the slowest programs, seconds each (compile and run), and the total
+if [ -s "$WORK/timings.txt" ]; then
+	echo "== Slowest programs (s)"
+	sort -rn "$WORK/timings.txt" | head -8 | sed 's/^/   /'
+	echo "   total $(awk '{ t += $1 } END { print t }' "$WORK/timings.txt") s over $(wc -l < "$WORK/timings.txt" | tr -d ' ') programs"
+fi
 echo "ok=$ok failed=$failed skipped=$skipped"
 [ $failed -eq 0 ]
