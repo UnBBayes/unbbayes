@@ -18,6 +18,9 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
   tests run on known-answer pairs (a theory against itself, one arc removed and one added, a reversed arc, a cap that
   fails a query); the engine tests run in the bridge-jar job. The isolation test of #1912 now lets `compare.py` import
   `mebn_learning.usefulness`, and a new test checks that loading the command line loads neither module.
+- **The bridge jar is built from the core release v4.50.0, with the MEBN plug-in 1.22.0** (#2581; it was v4.49.0 and
+  1.20.20). MEBN 1.22.0 is the first release with `HeadlessMebnCli`, which `compare` runs for its queries; with the old
+  jar the queries part could not run from a release. The module's sources and the plug-ins' own core pin are unchanged.
 - **`h5 --run-freeze` refuses every result-changing option that differs from the freeze** (#2519): the databases
   (exactly rel-f1, rel-stack and rel-salt), `--db`, `--generated`, `--root-entities`, each declaration's sha256, root and
   time column, `--seed`, `--folds`, `--resamples` and `--no-second-rule-set`, all before any data is read. **Seeds come

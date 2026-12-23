@@ -20,8 +20,9 @@ permissions:
 env:
   UV_VERSION: '0.13.12'
   UV_LOCKED: '1'
-  # The released core the jar is built on (also the MEBN plug-in zip's release); the same pin as the plug-ins' unbbayes.core.release.
-  CORE_RELEASE: '4.49.0'
+  # The released core the jar is built on (also the MEBN plug-in zip's release). v4.50.0 ships MEBN 1.22.0, the first with
+  # HeadlessMebnCli, which `mebn-learning compare` runs for its queries (#2581); the plug-ins' unbbayes.core.release pin is still 4.49.0.
+  CORE_RELEASE: '4.50.0'
 
 jobs:
   build:
