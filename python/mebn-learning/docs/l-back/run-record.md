@@ -18,9 +18,12 @@ It enters no confirmatory test and is never pooled with a generated set, C-indep
 |---|---|---|
 | Vehicle Identification | `VehicleIdentification/VehicleIdentification.owl` (`.ubf`) | yes |
 | Fraud in Public Procurement v04 | `CGU/FraudInPublicProcurement-v04.owl` (`.ubf`) | yes |
-| StarTrek | `StarTrek/StarTrek.owl` (`.ubf`) | **open: see section 8** |
+| StarTrek | `StarTrek/StarTrek.owl` (`.ubf`) | named; **data pending the exact sampler, issue #TBD** (section 8) |
 
-Lahore Bombing and PROGNOS are not in this run (the research lead's ruling of 2026-12-23).
+Lahore Bombing and PROGNOS are not in this run (the research lead's ruling of 2026-12-23). Vehicle Identification and
+Fraud run first. StarTrek runs only once an exact sampler exists: #1911's sampler can't sample it (section 8). Its
+population rule, sizes and seeds are fixed by an amendment to this record, committed before any learner runs on
+StarTrek data.
 
 ## 2. Code
 
@@ -30,7 +33,8 @@ Lahore Bombing and PROGNOS are not in this run (the research lead's ruling of 20
   all three, not a rule of the plan.
   - The frozen learner always considers the aggregators `VALUE`, `ANY` and `MODE`, as the primary runs did. `MODE` is
     not exported exactly (#1756), so a learned family that uses it is answered approximately in the comparison
-    report's part (c). The report marks those families, and nothing in the frozen settings is changed for this.
+    report's part (c). Nothing in the frozen settings is changed for this. **The decision quality of targets whose
+    learned family uses `MODE` is reported apart from the exact ones, and the two are never averaged together.**
 - **Everything else** (the sampler of #1911, `import`, `export`, `compare`, `e2e` and this module) runs at the merge
   commit of this record, unchanged. The sampler grounds the MTheory with UnBBayes and samples the ground network forward;
   its posteriors agree with the engine's within 1e-6 on small cases ([sampling.md](../sampling.md)), as plan 2.6 asks.
@@ -149,27 +153,67 @@ between worlds.
 
 ## 7. Listed decision queries
 
-Each one cites its source. **None is final: the research lead approves them.** The models ship without documentation in
-the repository (no README, and the `.owl` comments are PR-OWL's own boilerplate), so the sources are papers. Section
-numbers marked *to confirm* are not checked yet.
+Each one cites a source that was opened and read, with the section read. **None is final: the research lead approves
+them before any learner runs.** The models ship without documentation in the repository (no README, and the `.owl`
+comments are PR-OWL's own boilerplate), so the sources are papers. Page numbers were not checked; sections were.
 
-| model | target and state | known when deciding | source |
+| model | target and state | known when deciding | source (opened) |
 |---|---|---|---|
-| Fraud v04 | `doFurtherInvestigation(procurement) = true` | the procurement's `hasValue` and `isProcurementFinished`; its committee members' and its participants' responsible people's `hasCriminalHistory`, `hasAdministrativeHistory`, `hasAnnualIncome`, `hasEducationLevel`; enterprises' `isSuspendedForBiddingInPublicProcurements` | Carvalho et al., the procurement-fraud probabilistic ontology papers (URSW 2010; LNCS 7123, 2013): the model's stated purpose is to point out procurements that need further investigation. Section *to confirm* |
-| Fraud v04 | `isCompetitionCompromised(procurement) = true` | as above | as above, *to confirm* |
-| Vehicle Identification | `ObjectType(object) = Tracked` | every report about the object (`GISReport`, `ImageTypeReport`, `MTI`), its region's `Weather` | **no source found yet**: if none, this one is *ours, not from the documentation*, and is kept apart |
+| Fraud v04 | `doFurtherInvestigation(procurement) = true` | the procurement's `hasValue` and `isProcurementFinished`; the people's `hasCriminalHistory`, `hasAdministrativeHistory`, `hasAnnualIncome`, `hasEducationLevel`; the enterprises' `isSuspendedForBiddingInPublicProcurements` | Carvalho, Laskey, Costa, Ladeira, Santos, Matsumoto, "Probabilistic Ontology and Knowledge Fusion for Procurement Fraud Detection in Brazil", URSW 2009, CEUR-WS Vol-527, paper 1 ([pdf](https://ceur-ws.org/Vol-527/paper1.pdf)). Section 1: the auditors decide whether further action, such as an investigation, is required. Section 3: procurements whose probability of fraud is above a threshold go to the responsible department |
+| Fraud v04 | `isCompetitionCompromised(procurement) = true` | as above | the same paper, Section 3: a fake competition, when different bidders are in fact owned by the same person |
+| Fraud v04 | `existsFrontInEnterprise(enterprise) = true` | as above | the same paper, Section 3 and its Fig. 8 (OwnerFront MFrag): detecting owners who act as a front for the real owner from their socio-economic attributes (education, income) |
+| StarTrek (data pending) | `HarmPotential(starship, t) = true`; `OperatorSpecies(starship) = Klingon` | the sensor reports `SRClass`, `SRDistance`; the zones' `ZoneMD` | Laskey and Costa, "Of Starships and Klingons: Bayesian Logic for the 23rd Century", UAI 2005 ([arXiv 1207.1354](https://arxiv.org/abs/1207.1354)). Section 2, "On Planets and Starships": the task is to detect Klingon starships and assess the level of danger they pose to one's own starship |
+| Vehicle Identification | `ObjectType(object) = Tracked` | every report about the object (`GISReport`, `ImageTypeReport`, `MTI`), its region's `Weather` | **ours, not from the documentation**, kept apart: no source describing this model was found. A different "Vehicle Identification" MTheory, in the MEBN-RM paper ([arXiv 1806.02455](https://arxiv.org/abs/1806.02455)), has other variables (VehicleClass, Follow) and is not this one |
 
-## 8. Open questions for the research lead
+The 2009 paper describes an earlier version of the procurement model, with other MFrags and variable names. The
+queries take what the paper says the model is for and name v04's variables for it.
 
-1. **StarTrek can't be sampled by #1911's sampler as it stands.** `ItExists(Starship)` is read by contexts, so a
-   population must give it, but it has parents (ZoneEShips, ZoneFShips), and the sampler refuses a given node with drawn
-   parents, since sampling it given would sample do(ItExists) rather than the world. Options:
-   (a) extend the sampler (its own issue and PR) to draw ItExists's ancestors, draw ItExists, then ground the rest with
-   it as a finding;
-   (b) give ItExists as a gate, true for every starship, and record that StarTrek is sampled under do(ItExists = true);
-   (c) keep StarTrek in this record but run it after (a).
-2. **Scale 1 can't give a decision-quality lift.** At scale 1, Vehicle Identification has 3 objects and Fraud 2
+## 8. StarTrek and the sampler
+
+**The blocker.** `ItExists(Starship)` is read by contexts, so a population must give it (an unknown context fails the
+grounding), but it has parents, and #1911's sampler refuses a given node with drawn parents: sampling it given would
+sample do(ItExists), not the world. Found on a two-starship test population; no learner ran.
+
+**The ruling** (research lead, 2026-12-23): option (c) with (a) filed. StarTrek is named in this record, and its data
+wait for an exact sampler: (a), a two-pass sampler that grounds and draws ItExists's ancestors and ItExists, then grounds
+the rest with them as findings. Its issue is filed by the PM and placed by the Uber TL's split test: issue #TBD.
+Giving ItExists as true for every starship (option (b)) is out, since the plan asks for data with the meaning the engine
+gives the theory.
+
+**The exactness check for (a).** The two-pass sampler samples the joint exactly when (1) no context node reads a
+descendant of ItExists, and (2) the MFrags of ItExists and of its ancestors read only relations given as data in their
+contexts. `lback.context_check` computes both from `StarTrek.owl`, over every arc whether the language states it or
+not; `tests/test_lback.py` pins the result.
+
+- Descendants of ItExists: SRClass, SRDistance. Ancestors: ZoneEShips, ZoneFShips, ZoneNature.
+- The 12 top-level context nodes, and the resident nodes each reads:
+
+  | context | MFrag | variable | reads |
+  |---|---|---|---|
+  | CX1 | DangerToOthers_MFrag | IsOwnStarship | IsOwnStarship |
+  | CX4 | DangerToOthers_MFrag | not | none (st ≠ s, ordinary variables) |
+  | CX7 | DangerToSelf_MFrag | IsOwnStarship | IsOwnStarship |
+  | CX8 | DangerToSelf_MFrag | not | none (st ≠ s, ordinary variables) |
+  | CX13 | SensorReport_MFrag | not | IsOwnStarship |
+  | CX14 | SensorReport_MFrag | equalto | Subject |
+  | CX9 | Starship_MFrag | ItExists | ItExists |
+  | CX10 | Starship_MFrag | not | IsOwnStarship |
+  | CX11 | Starship_MFrag | equalto | StarshipZone |
+  | CX3 | StarshipData_MFrag | ItExists | ItExists |
+  | CX2 | StarshipExistence_MFrag | equalto | StarshipZone |
+  | CX6 | Zone_MFrag | equalto | StarshipZone |
+
+- (1) holds: no context reads SRClass or SRDistance.
+- (2) holds: ItExists lives in StarshipExistence_MFrag (context CX2) and its ancestors in Zone_MFrag (CX6), and both
+  read only `StarshipZone`, a relation given as data.
+
+So (a) is exact for StarTrek. Its issue still needs the 1e-6 agreement test against the engine on a small StarTrek case
+(plan 2.6) before StarTrek's data are drawn.
+
+## 9. Open questions for the research lead
+
+1. **Scale 1 can't give a decision-quality lift.** At scale 1, Vehicle Identification has 3 objects and Fraud 2
    procurements, fewer than the budget's minimum of 5 entities. Keep scale 1 (it still gives repair effort and the
    comparison report), or replace it with a larger size (for example Vehicle Identification 10 and 20, Fraud 3 and 5)?
-3. **Items:** 3 training worlds per model and scale. Enough?
-4. **Listed queries:** approve, change or replace those of section 7.
+2. **Items:** 3 training worlds per model and scale. Enough?
+3. **Listed queries:** approve, change or replace those of section 7.

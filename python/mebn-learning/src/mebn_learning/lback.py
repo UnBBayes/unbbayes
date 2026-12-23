@@ -208,6 +208,92 @@ def mechanical_targets(model: Model, examples: Path) -> list[str]:
     return [v for v in order if v in touched]
 
 
+def context_check(owl: Path, node: str) -> dict:
+    """What every context node of an MTheory reads, for the exactness claim of a two-pass sampler (#2567, option (a)).
+
+    A sampler that draws ``node``'s ancestors and ``node``, then grounds the rest with ``node`` as a finding, samples the
+    joint exactly when (1) no context node reads a descendant of ``node``, and (2) the MFrags of ``node`` and of its
+    ancestors read in their contexts only relations given as data. This returns, over the whole MTheory (arcs stated
+    or not): each top-level context node with its MFrag, its built-in or random variable, and the resident nodes it
+    reads (through inner terms; an equality of ordinary variables reads none); ``node``'s descendants and ancestors; the
+    contexts of the ancestors' MFrags; and ``reads_descendant``, the context nodes that read a descendant.
+    """
+    from .coverage import Graph
+
+    g = Graph.from_path(owl)
+    short = lambda x: x.split("#")[-1].removeprefix("Domain_Res.")
+    res = set(g.of_type("Domain_Res"))
+
+    def args(n: str) -> list[str]:
+        items = []
+        for r in g.out(n, "hasArgument", "isArgumentOf"):
+            num, term = g.lit(r, "hasArgNumber"), g.out(r, "hasArgTerm", "isArgTermIn")
+            items.append((int(num[0]) if num and num[0].strip().isdigit() else 99, term[0] if term else ""))
+        return [t for _, t in sorted(items) if t]
+
+    def base(n: str) -> str:
+        if "Generative_input" in g.types[n]:
+            inst = g.out(n, "isInputInstanceOf", "hasInputInstance")
+            return inst[0] if inst else n
+        return n
+
+    parents = {r: {base(p) for p in g.out(r, "hasParent", "isParentOf")} for r in res}
+    children: dict[str, set[str]] = {r: set() for r in res}
+    for r, ps in parents.items():
+        for q in ps:
+            children.setdefault(q, set()).add(r)
+
+    def closure(start: str, step: dict[str, set[str]]) -> set[str]:
+        seen, todo = set(), [start]
+        while todo:
+            for x in step.get(todo.pop(), ()):
+                if x not in seen:
+                    seen.add(x)
+                    todo.append(x)
+        return seen
+
+    target = next(r for r in res if short(r) == node)
+    down, up = closure(target, children), closure(target, parents)
+
+    def reads(c: str) -> set[str]:
+        out = {r for r in g.out(c, "isContextInstanceOf", "hasContextInstance") if r in res}
+        for t in args(c) + g.out(c, "hasInnerTerm", "isInnerTermOf"):
+            if "Context" in g.types[t]:
+                out |= reads(t)
+            elif t in res or "Generative_input" in g.types[t]:
+                out.add(base(t))
+        return out
+
+    ctx = g.of_type("Context")
+    inner = {t for c in ctx for t in args(c) if "Context" in g.types[t]}
+    inner |= {t for c in ctx for t in g.out(c, "hasInnerTerm", "isInnerTermOf")}
+    top = sorted((c for c in ctx if c not in inner and g.out(c, "isContextNodeIn", "hasContextNode")), key=short)
+    rows = []
+    for c in top:
+        mfrag = g.out(c, "isContextNodeIn", "hasContextNode")
+        rows.append(
+            {
+                "context": short(c),
+                "mfrag": short(mfrag[0]) if mfrag else "?",
+                "variable": [short(x) for x in g.out(c, "isContextInstanceOf", "hasContextInstance")],
+                "reads": sorted(short(r) for r in reads(c)),
+            }
+        )
+    ancestor_mfrags = {}
+    for a in sorted(up | {target}, key=short):
+        mf = g.out(a, "isResidentNodeIn", "hasResidentNode")
+        ancestor_mfrags[short(a)] = sorted(r["context"] for r in rows if mf and r["mfrag"] == short(mf[0]))
+    names_down = {short(d) for d in down}
+    return {
+        "node": node,
+        "contexts": rows,
+        "descendants": sorted(names_down),
+        "ancestors": sorted(short(a) for a in up),
+        "ancestor_mfrag_contexts": ancestor_mfrags,
+        "reads_descendant": [r["context"] for r in rows if set(r["reads"]) & names_down],
+    }
+
+
 def population(model: Model, scale: int, world_seed: int) -> dict:
     """The population of one world: the model's rule at a scale, drawn with the world's seed."""
     return model.rule(scale, random.Random(world_seed))

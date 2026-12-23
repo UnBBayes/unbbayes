@@ -147,3 +147,18 @@ def test_the_mechanical_targets_are_the_variables_with_a_stated_arc():
     fraud = lback.mechanical_targets(lback.MODELS[1], EXAMPLES)
     # hasToChangeCommittee's only arc names a parent the distribution never uses, so coverage leaves it out
     assert "hasToChangeCommittee" not in fraud and len(fraud) == 14
+
+
+def test_startrek_meets_the_exactness_condition_of_the_two_pass_sampler():
+    """The research lead's condition for option (a) (#2567): no context of StarTrek reads a descendant of ItExists, and
+    the MFrags of ItExists and its ancestors read only relations given as data in their contexts."""
+    check = lback.context_check(EXAMPLES / "StarTrek" / "StarTrek.owl", "ItExists")
+    assert check["descendants"] == ["SRClass", "SRDistance"]
+    assert check["ancestors"] == ["ZoneEShips", "ZoneFShips", "ZoneNature"]
+    assert len(check["contexts"]) == 12 and check["reads_descendant"] == []
+    by_name = {r["context"]: r for r in check["contexts"]}
+    for node, contexts in check["ancestor_mfrag_contexts"].items():
+        for c in contexts:
+            assert set(by_name[c]["reads"]) <= {"StarshipZone"}, (node, c)  # a relation given as data
+    read = set().union(*(r["reads"] for r in check["contexts"]))
+    assert read == {"IsOwnStarship", "ItExists", "StarshipZone", "Subject"}
