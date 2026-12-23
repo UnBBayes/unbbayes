@@ -1,0 +1,107 @@
+"""The known-answer run of ``mebn-learning e2e`` with the real Java side (#2580).
+
+It skips without ``$MEBN_LEARNING_CLASSPATH``, so it runs in the bridge jar's job (mebn-learning-bridge-build.yml),
+on the jar just built. The run is Vehicle Identification, which ships with UnBBayes, on the small population of
+docs/sampling.md with seed 7: the run docs/e2e.md shows, and the one the end-to-end tutorial (#2583) runs.
+
+What is known in advance, whatever the learner does:
+- the ground network of that population (34 nodes, 25 of them drawn; the other 9 are given relations);
+- the original's answers to its root questions are its own tables (TerrainType and Weather of a region);
+- the learned model's answer to a root question is its own learned table, as theory.json has it;
+- a second run with the same seed writes the same report.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from mebn_learning import compare, e2e
+
+pytestmark = pytest.mark.skipif(
+    not os.environ.get("MEBN_LEARNING_CLASSPATH"), reason="needs the Java side ($MEBN_LEARNING_CLASSPATH)"
+)
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[2]
+VI = REPO / "examples" / "mebn" / "VehicleIdentification" / "VehicleIdentification.ubf"
+POPULATION = REPO / "modules" / "unbbayes.learning.mebn" / "samples" / "vehicle-identification.population.json"
+SEED = 7
+# VehicleIdentification.ubf's own tables of its two root residents of a region
+TERRAIN_TYPE = {"OffRoad": 0.3, "Road": 0.5, "VeryRough": 0.2}
+WEATHER = {"Clear": 0.75, "Cloudy": 0.25}
+
+
+@pytest.fixture(scope="module")
+def run_dir(tmp_path_factory) -> Path:
+    out = tmp_path_factory.mktemp("e2e-java") / "run"
+    assert e2e.run(VI, POPULATION, SEED, out) == e2e.EXIT_OK
+    return out
+
+
+def _report(run_dir: Path) -> dict:
+    return json.loads((run_dir / "report.json").read_text())
+
+
+def _answers(row: dict, side: str) -> dict:
+    a = row[side]
+    assert "error" not in a, a
+    return dict(zip(a["states"], a["marginals"], strict=True))
+
+
+def test_the_ground_network_is_the_populations(run_dir):
+    sample = json.loads((run_dir / "data" / "sample.json").read_text())
+    assert (sample["ground_nodes"], sample["sampled_nodes"], sample["seed"], sample["worlds"]) == (34, 25, SEED, 1)
+
+
+def test_the_original_answers_its_root_questions_with_its_own_tables(run_dir):
+    rows = {r["question"]["node"]: r for r in _report(run_dir)["queries"].values()}
+    for node, table in (("TerrainType", TERRAIN_TYPE), ("Weather", WEATHER)):
+        got = _answers(rows[node], "original")
+        assert set(got) == set(table)
+        assert all(abs(got[s] - p) < 1e-6 for s, p in table.items()), (node, got)  # the engine's float32
+
+
+def test_every_question_is_answered_by_both_models(run_dir):
+    rows = _report(run_dir)["queries"]
+    assert len(rows) == 5
+    for qid, row in rows.items():
+        assert "error" not in row["original"], (qid, row["original"])
+        assert "error" not in row["learned"], (qid, row["learned"])
+        assert "tv" in row and "state_mismatch" not in row, (qid, row)  # every question is compared, state by state
+
+
+def test_the_learned_model_answers_a_root_question_with_its_learned_table(run_dir):
+    theory = json.loads((run_dir / "learned" / "theory.json").read_text())
+    mapping = json.loads((run_dir / "mapping.json").read_text())
+    rows = {r["question"]["node"]: r for r in _report(run_dir)["queries"].values()}
+    for attr, fam in theory["families"].items():
+        resident = mapping["attributes"][attr]["resident"]
+        if fam["map"]["features"] or resident not in rows:
+            continue  # a root family has one row: its table is the marginal
+        table = np.asarray(fam["map"]["table"], dtype=float)[0]
+        names = mapping["attributes"][attr]["states"]
+        want = {names[str(k)]: float(p) for k, p in enumerate(table)}
+        got = rows[resident]["learned"]
+        assert "error" not in got, got
+        by_name = {compare._state_name(s, names): p for s, p in zip(got["states"], got["marginals"], strict=True)}
+        assert set(by_name) == set(want), (resident, by_name, want)
+        assert all(abs(by_name[s] - p) < 1e-6 for s, p in want.items()), (resident, by_name, want)
+
+
+def test_a_second_run_with_the_same_seed_writes_the_same_files(run_dir, tmp_path):
+    """The Java steps (sampler, export) give the same bytes again. The second run leaves out the questions (part c), which
+    are a pure function of the two UBFs compared here; that keeps the bridge job's added time down (#1508)."""
+    again = tmp_path / "again"
+    assert e2e.run(VI, POPULATION, SEED, again, queries_off=True) == e2e.EXIT_OK
+    for f in ("run.json", "mapping.json", "queries.json", "learned/theory.json", "learned/learned.ubf", "original.ubf"):
+        assert (again / f).read_bytes() == (run_dir / f).read_bytes(), f
+    for f in sorted(p.name for p in (run_dir / "data").iterdir()):
+        assert (again / "data" / f).read_bytes() == (run_dir / "data" / f).read_bytes(), f
+    first, second = _report(run_dir), _report(again)
+    for part in ("run", "inputs_sha256", "unmapped", "structure", "parameters"):
+        assert first[part] == second[part], part

@@ -53,14 +53,14 @@ The following is a BNF grammar of the syntax of LPD script (words are non-termin
       statement ::= "[" assignment_or_if "]"
       assignment_or_if ::= if_statement | assignment [ [ "," ] if_statement ]
       assignment ::= ident "=" expression [ "," assignment ]*
-      expression ::= term [ addop term ]
-      term ::= signed_factor [ mulop signed_factor ]
+      expression ::= term [ addop term ]*
+      term ::= signed_factor [ mulop signed_factor ]*
       signed_factor ::= [ addop ] factor
       factor ::= number | string | function | "(" expression ")"
       function ::= possibleVal
              | "CARDINALITY" "(" [ varsetname ] ")"
-             | "MIN" "(" expression (";" | ",") expression ")"
-             | "MAX" "(" expression (";" | ",") expression ")"
+             | "MIN" "(" expression ( (";" | ",") expression )+ ")"
+             | "MAX" "(" expression ( (";" | ",") expression )+ ")"
              | "UNIFORM" "(" ")"
              | user_function "(" [ expression [ (";" | ",") expression ]* ] ")"
       possibleVal ::= ident
@@ -99,7 +99,7 @@ If the *allop* non-terminal is "any", then the if-clause will be used when any s
 
 The non-terminal *assignment* represents an assignment of some probability value to a state of current node. Assignments are **separated** by commas (i.e. the last assignment should not be followed by comma). If the left *ident* is not a state of the node, the assignment declares a temporary (user-defined) variable that later expressions in the block can use. A block can also start with assignments to temporary variables followed by a nested if-clause (the comma before `if` is optional); assignments to states are not allowed before a nested if-clause.
 
-The *MIN* function returns the smaller of the two numeric expressions (separated by a **semicolon** or a comma) provided in the argument. Similarly, the *MAX* returns the larger of the two numeric expressions in the argument.
+The *MIN* function returns the smallest of two or more numeric expressions (separated by **semicolons** or commas) provided in the argument. Similarly, the *MAX* returns the largest of them. Before plug-in MEBN 1.23.0 ([#2012](https://github.com/UnBBayes/unbbayes/issues/2012)) they took exactly two.
 
 The *UNIFORM* function takes no argument and returns 1 divided by the number of states of the node.
 
@@ -108,7 +108,9 @@ A *user_function* is a function contributed by another plug-in: a class implemen
 The argument of *CARDINALITY* needs to be the *varsetname* (comma or dot-separated list of ordinary variables) used in an if-clause where the function is invoked. This function counts the **number of combinations of parents** that passed the if-clause. If the function is invoked within a nested if-clause, then *varsetname* will identify which if-clause the function refers to. If this function is invoked with no arguments, then it will simply count the number of parents (instead of the number of combination of parents) regardless of the if-clause. More details are described in [later section](#the-cardinality-function).
 
 
-It is recommended that expressions (Boolean and numeric expressions) are **fully parenthesized**. For numeric expressions it is required as soon as an operator is repeated: *expression* and *term* take **one** operator each, so `0.1 + 0.2 + 0.3` and `0.5 * 0.5 * 0.5` are rejected, while `(0.1 + 0.2) + 0.3` and `0.1 + 0.2 * 0.5` are accepted.
+It is recommended that Boolean expressions are **fully parenthesized**. Numeric expressions follow the usual rules: `*` and `/` bind tighter than `+` and `-`, and each operator is left associative, so `0.1 + 0.2 + 0.3` is 0.6, `0.9 - 0.3 - 0.1` is `(0.9 - 0.3) - 0.1` and `0.1 + 0.2 * 3` is 0.7. Before plug-in MEBN 1.23.0 ([#2012](https://github.com/UnBBayes/unbbayes/issues/2012)) *expression* and *term* took **one** operator each, so a repeated operator needed parentheses; scripts written that way still compile to the same tables.
+
+An operand of `+`, `-`, `*` or `/` must be a number: a quoted string, or a name that is not a state or a variable declared before, is an error. A syntax error names the token found and its line and column in the script, such as `']' expected, but found '0' at line 3, column 12`.
 
 If every state of the node is declared and the probabilities add up to less than 1, the script is rejected ("the sum must be 1").
 

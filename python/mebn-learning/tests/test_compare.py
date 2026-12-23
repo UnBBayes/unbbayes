@@ -249,6 +249,13 @@ def test_learned_states_in_another_order_are_put_back_in_the_original_order(base
     assert rep["parameters"][attr]["tv_max"] < compare.P_TOLERANCE
 
 
+def test_an_original_state_the_sample_never_drew_gets_learned_probability_zero():
+    """import keeps only the states that occur, so the original can have a state the learned node lacks (#2580)."""
+    m = {"states": {"0": "Road", "1": "OffRoad"}, "original_states": ["OffRoad", "Road", "VeryRough"]}
+    got = compare._in_original_order(np.array([0.25, 0.75]), m)
+    assert got.tolist() == [0.75, 0.25, 0.0]
+
+
 def test_a_learned_node_with_no_counterpart_is_listed_as_unmapped(base, tmp_path):
     data, theory = base
     extra = min(theory["families"])
@@ -311,6 +318,30 @@ def test_query_differences_are_taken_state_by_state(base, tmp_path):
     row = rep["queries"]["q001"]
     assert row["max_abs_difference"] == pytest.approx(0.1)
     assert row["tv"] == pytest.approx(0.1)
+
+
+def test_a_state_the_sample_never_drew_is_answered_zero_by_the_learned_model(base, tmp_path):
+    """import keeps only the states that occur, so the learned node can lack one of the original's states (#2580)."""
+    data, theory = base
+    n = read_dataset(data)[0].attr("A0").r
+    original = [f"colour{k}" for k in range(n)]  # the original's own names, as a hand-built MTheory has them
+    runner = _fake_runner(
+        {
+            "original.ubf": {"states": original, "marginals": [1.0 / n] * n},
+            # the learned node has n - 1 states, written by index; learned state k is the original's state k + 1
+            "learned.ubf": {"states": [f"A0_s{k}" for k in range(n - 1)], "marginals": [1.0 / (n - 1)] * (n - 1)},
+        }
+    )
+
+    def edit(m):
+        m["attributes"]["A0"]["states"] = {str(k): original[k + 1] for k in range(n - 1)}
+        m["attributes"]["A0"]["original_states"] = original
+
+    rep = _report(make_run(tmp_path / "run", data, theory, theory, mapping_edit=edit, queries=[QUESTION]), runner)
+    row = rep["queries"]["q001"]
+    assert "state_mismatch" not in row
+    assert row["tv"] == pytest.approx(1.0 / n)  # the mass 1/n of the undrawn state, moved to the others
+    assert row["max_abs_difference"] == pytest.approx(1.0 / n)
 
 
 def test_a_query_that_fails_on_one_model_is_a_row_and_the_exit_code_stays_zero(base, tmp_path):

@@ -281,16 +281,17 @@ public final class Main {
 				mebn = unbbayes.io.mebn.UbfIO.getInstance().loadMebn(ubf.getCanonicalFile());
 				gates = RoundTrip.nativeGatesOf(mebn);
 			}
-			if (mebn.getDomainResidentNode(nodes.get(i)) == null) {
+			String node = Identifiers.of(nodes.get(i)); // the learner's name or the MTheory's, alike (#2700)
+			if (mebn.getDomainResidentNode(node) == null) {
 				throw new IOException("the model has no node " + nodes.get(i));
 			}
 			Findings.load(mebn, findings, observe);
 			JSONObject r = new JSONObject();
 			r.put("node", nodes.get(i)).put("entity", entities.get(i));
 			try {
-				RoundTrip.Result result = RoundTrip.queryWithEngineBudgets(mebn, gates, nodes.get(i), entities.get(i));
+				RoundTrip.Result result = RoundTrip.queryWithEngineBudgets(mebn, gates, node, entities.get(i));
 				JSONArray states = new JSONArray(), probabilities = new JSONArray();
-				for (String s : TheoryExporter.stateNames(mebn.getDomainResidentNode(nodes.get(i)))) {
+				for (String s : TheoryExporter.stateNames(mebn.getDomainResidentNode(node))) {
 					states.put(s);
 				}
 				for (double p : result.marginals) {

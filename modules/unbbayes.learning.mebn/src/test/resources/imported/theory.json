@@ -1,0 +1,1123 @@
+{
+  "format": "mebn-learning-theory/1",
+  "min_support": 20,
+  "schema": {
+    "types": [
+      "Region",
+      "Object",
+      "Report",
+      "TimeStep",
+      "Object_TimeStep",
+      "Report_TimeStep"
+    ],
+    "fks": [
+      {
+        "name": "Object.Location",
+        "src": "Object",
+        "dst": "Region"
+      },
+      {
+        "name": "Object_TimeStep.Object",
+        "src": "Object_TimeStep",
+        "dst": "Object"
+      },
+      {
+        "name": "Object_TimeStep.TimeStep",
+        "src": "Object_TimeStep",
+        "dst": "TimeStep"
+      },
+      {
+        "name": "Report.ReportedObject",
+        "src": "Report",
+        "dst": "Object"
+      },
+      {
+        "name": "Report.ReportedRegion",
+        "src": "Report",
+        "dst": "Region"
+      },
+      {
+        "name": "Report_TimeStep.Report",
+        "src": "Report_TimeStep",
+        "dst": "Report"
+      },
+      {
+        "name": "Report_TimeStep.TimeStep",
+        "src": "Report_TimeStep",
+        "dst": "TimeStep"
+      }
+    ],
+    "attrs": [
+      {
+        "name": "Region.TerrainType",
+        "etype": "Region",
+        "r": 3
+      },
+      {
+        "name": "Region.Weather",
+        "etype": "Region",
+        "r": 2
+      },
+      {
+        "name": "Object.ObjectType",
+        "etype": "Object",
+        "r": 3
+      },
+      {
+        "name": "Report.GISReport",
+        "etype": "Report",
+        "r": 3
+      },
+      {
+        "name": "Report.ImageTypeReport",
+        "etype": "Report",
+        "r": 3
+      },
+      {
+        "name": "Object_TimeStep.Speed",
+        "etype": "Object_TimeStep",
+        "r": 5
+      },
+      {
+        "name": "Report_TimeStep.MTI",
+        "etype": "Report_TimeStep",
+        "r": 4
+      }
+    ],
+    "subs": {},
+    "order": [
+      "Region.TerrainType",
+      "Region.Weather",
+      "Object.ObjectType",
+      "Report.GISReport",
+      "Report.ImageTypeReport",
+      "Object_TimeStep.Speed",
+      "Report_TimeStep.MTI"
+    ]
+  },
+  "subclass_shares": {},
+  "families": {
+    "Region.TerrainType": {
+      "entity_type": "Region",
+      "states": 3,
+      "arcs": [],
+      "map": {
+        "features": [],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 1.0,
+        "table": [
+          [
+            0.21212121212121213,
+            0.6666666666666666,
+            0.1212121212121212
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "all groundings",
+            "cases": 10,
+            "probabilities": [
+              0.21212121212121213,
+              0.6666666666666666,
+              0.1212121212121212
+            ],
+            "low": true
+          }
+        ],
+        "related": []
+      },
+      "log_evidence": 0.0,
+      "local_distribution": "table"
+    },
+    "Region.Weather": {
+      "entity_type": "Region",
+      "states": 2,
+      "arcs": [
+        {
+          "path": [],
+          "attr": "Region.TerrainType",
+          "description": "Region.TerrainType via same entity",
+          "probability": 0.5411909030857793,
+          "source": "data"
+        }
+      ],
+      "map": {
+        "features": [
+          {
+            "path": [],
+            "attr": "Region.TerrainType",
+            "agg": [
+              "VALUE"
+            ]
+          }
+        ],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 0.5411909030857793,
+        "table": [
+          [
+            0.5,
+            0.5
+          ],
+          [
+            0.9772727272727274,
+            0.022727272727272728
+          ],
+          [
+            0.8750000000000001,
+            0.125
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "Region.TerrainType via same entity = 0",
+            "cases": 2,
+            "probabilities": [
+              0.5,
+              0.5
+            ],
+            "low": true
+          },
+          {
+            "label": "Region.TerrainType via same entity = 1",
+            "cases": 7,
+            "probabilities": [
+              0.9772727272727274,
+              0.022727272727272728
+            ],
+            "low": true
+          },
+          {
+            "label": "Region.TerrainType via same entity = 2",
+            "cases": 1,
+            "probabilities": [
+              0.8750000000000001,
+              0.125
+            ],
+            "low": true
+          }
+        ],
+        "related": [
+          {
+            "attr": "Region.TerrainType",
+            "path": [],
+            "min": 1,
+            "max": 1,
+            "mean": 1.0
+          }
+        ]
+      },
+      "log_evidence": -4.594617390024069,
+      "local_distribution": "table"
+    },
+    "Object.ObjectType": {
+      "entity_type": "Object",
+      "states": 3,
+      "arcs": [
+        {
+          "path": [
+            {
+              "fk": "Report.ReportedObject",
+              "fwd": false
+            },
+            {
+              "fk": "Report.ReportedRegion",
+              "fwd": true
+            }
+          ],
+          "attr": "Region.TerrainType",
+          "description": "Region.TerrainType via ~Report.ReportedObject . Report.ReportedRegion",
+          "probability": 0.5363796812837117,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Object.Location",
+              "fwd": true
+            }
+          ],
+          "attr": "Region.TerrainType",
+          "description": "Region.TerrainType via Object.Location",
+          "probability": 0.4877131744156971,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Object.Location",
+              "fwd": true
+            }
+          ],
+          "attr": "Region.Weather",
+          "description": "Region.Weather via Object.Location",
+          "probability": 0.05680277815014742,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report.ReportedObject",
+              "fwd": false
+            },
+            {
+              "fk": "Report.ReportedRegion",
+              "fwd": true
+            }
+          ],
+          "attr": "Region.Weather",
+          "description": "Region.Weather via ~Report.ReportedObject . Report.ReportedRegion",
+          "probability": 0.056802778150147185,
+          "source": "data"
+        }
+      ],
+      "map": {
+        "features": [
+          {
+            "path": [
+              {
+                "fk": "Report.ReportedObject",
+                "fwd": false
+              },
+              {
+                "fk": "Report.ReportedRegion",
+                "fwd": true
+              }
+            ],
+            "attr": "Region.TerrainType",
+            "agg": [
+              "ANY",
+              1
+            ]
+          }
+        ],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 0.4730764860653787,
+        "table": [
+          [
+            0.11711711711711711,
+            0.8738738738738739,
+            0.009009009009009009
+          ],
+          [
+            0.07450980392156863,
+            0.19215686274509802,
+            0.7333333333333334
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "no Region.TerrainType via ~Report.ReportedObject . Report.ReportedRegion = 1",
+            "cases": 18,
+            "probabilities": [
+              0.11711711711711711,
+              0.8738738738738739,
+              0.009009009009009009
+            ],
+            "low": true
+          },
+          {
+            "label": "some Region.TerrainType via ~Report.ReportedObject . Report.ReportedRegion = 1",
+            "cases": 42,
+            "probabilities": [
+              0.07450980392156863,
+              0.19215686274509802,
+              0.7333333333333334
+            ],
+            "low": false
+          }
+        ],
+        "related": [
+          {
+            "attr": "Region.TerrainType",
+            "path": [
+              {
+                "fk": "Report.ReportedObject",
+                "fwd": false
+              },
+              {
+                "fk": "Report.ReportedRegion",
+                "fwd": true
+              }
+            ],
+            "min": 1,
+            "max": 1,
+            "mean": 1.0
+          }
+        ]
+      },
+      "log_evidence": -47.50403409400055,
+      "local_distribution": "table"
+    },
+    "Report.GISReport": {
+      "entity_type": "Report",
+      "states": 3,
+      "arcs": [
+        {
+          "path": [
+            {
+              "fk": "Report.ReportedRegion",
+              "fwd": true
+            }
+          ],
+          "attr": "Region.TerrainType",
+          "description": "Region.TerrainType via Report.ReportedRegion",
+          "probability": 0.5034789859637601,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report.ReportedObject",
+              "fwd": true
+            },
+            {
+              "fk": "Object.Location",
+              "fwd": true
+            }
+          ],
+          "attr": "Region.TerrainType",
+          "description": "Region.TerrainType via Report.ReportedObject . Object.Location",
+          "probability": 0.5034789859637596,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report.ReportedObject",
+              "fwd": true
+            },
+            {
+              "fk": "Object.Location",
+              "fwd": true
+            }
+          ],
+          "attr": "Region.Weather",
+          "description": "Region.Weather via Report.ReportedObject . Object.Location",
+          "probability": 0.06090023135295438,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report.ReportedRegion",
+              "fwd": true
+            }
+          ],
+          "attr": "Region.Weather",
+          "description": "Region.Weather via Report.ReportedRegion",
+          "probability": 0.06090023135295395,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report.ReportedRegion",
+              "fwd": true
+            },
+            {
+              "fk": "Object.Location",
+              "fwd": false
+            }
+          ],
+          "attr": "Object.ObjectType",
+          "description": "Object.ObjectType via Report.ReportedRegion . ~Object.Location",
+          "probability": 0.01682102991905495,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report.ReportedObject",
+              "fwd": true
+            }
+          ],
+          "attr": "Object.ObjectType",
+          "description": "Object.ObjectType via Report.ReportedObject",
+          "probability": 0.0001691731624287618,
+          "source": "data"
+        }
+      ],
+      "map": {
+        "features": [
+          {
+            "path": [
+              {
+                "fk": "Report.ReportedRegion",
+                "fwd": true
+              }
+            ],
+            "attr": "Region.TerrainType",
+            "agg": [
+              "VALUE"
+            ]
+          }
+        ],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 0.4267357085411036,
+        "table": [
+          [
+            0.8198198198198198,
+            0.009009009009009009,
+            0.17117117117117117
+          ],
+          [
+            0.09711286089238844,
+            0.8766404199475066,
+            0.026246719160104987
+          ],
+          [
+            0.017543859649122806,
+            0.017543859649122806,
+            0.9649122807017544
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "Region.TerrainType via Report.ReportedRegion = 0",
+            "cases": 12,
+            "probabilities": [
+              0.8198198198198198,
+              0.009009009009009009,
+              0.17117117117117117
+            ],
+            "low": true
+          },
+          {
+            "label": "Region.TerrainType via Report.ReportedRegion = 1",
+            "cases": 42,
+            "probabilities": [
+              0.09711286089238844,
+              0.8766404199475066,
+              0.026246719160104987
+            ],
+            "low": false
+          },
+          {
+            "label": "Region.TerrainType via Report.ReportedRegion = 2",
+            "cases": 6,
+            "probabilities": [
+              0.017543859649122806,
+              0.017543859649122806,
+              0.9649122807017544
+            ],
+            "low": true
+          }
+        ],
+        "related": [
+          {
+            "attr": "Region.TerrainType",
+            "path": [
+              {
+                "fk": "Report.ReportedRegion",
+                "fwd": true
+              }
+            ],
+            "min": 1,
+            "max": 1,
+            "mean": 1.0
+          }
+        ]
+      },
+      "log_evidence": -34.60767831786733,
+      "local_distribution": "table"
+    },
+    "Report.ImageTypeReport": {
+      "entity_type": "Report",
+      "states": 3,
+      "arcs": [
+        {
+          "path": [
+            {
+              "fk": "Report.ReportedObject",
+              "fwd": true
+            }
+          ],
+          "attr": "Object.ObjectType",
+          "description": "Object.ObjectType via Report.ReportedObject",
+          "probability": 0.9965655882224455,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report.ReportedObject",
+              "fwd": true
+            },
+            {
+              "fk": "Report.ReportedObject",
+              "fwd": false
+            }
+          ],
+          "attr": "Report.GISReport",
+          "description": "Report.GISReport via Report.ReportedObject . ~Report.ReportedObject",
+          "probability": 0.003613817369244834,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report.ReportedRegion",
+              "fwd": true
+            }
+          ],
+          "attr": "Region.TerrainType",
+          "description": "Region.TerrainType via Report.ReportedRegion",
+          "probability": 0.0009707465011298985,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report.ReportedObject",
+              "fwd": true
+            },
+            {
+              "fk": "Object.Location",
+              "fwd": true
+            }
+          ],
+          "attr": "Region.TerrainType",
+          "description": "Region.TerrainType via Report.ReportedObject . Object.Location",
+          "probability": 0.0009707465011298984,
+          "source": "data"
+        },
+        {
+          "path": [],
+          "attr": "Report.GISReport",
+          "description": "Report.GISReport via same entity",
+          "probability": 0.0006821708636425133,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report.ReportedRegion",
+              "fwd": true
+            },
+            {
+              "fk": "Object.Location",
+              "fwd": false
+            }
+          ],
+          "attr": "Object.ObjectType",
+          "description": "Object.ObjectType via Report.ReportedRegion . ~Object.Location",
+          "probability": 0.0005469199764233404,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report.ReportedRegion",
+              "fwd": true
+            },
+            {
+              "fk": "Report.ReportedRegion",
+              "fwd": false
+            }
+          ],
+          "attr": "Report.GISReport",
+          "description": "Report.GISReport via Report.ReportedRegion . ~Report.ReportedRegion",
+          "probability": 0.00043543717131149125,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report.ReportedObject",
+              "fwd": true
+            },
+            {
+              "fk": "Object.Location",
+              "fwd": true
+            }
+          ],
+          "attr": "Region.Weather",
+          "description": "Region.Weather via Report.ReportedObject . Object.Location",
+          "probability": 0.0002207688567475817,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report.ReportedRegion",
+              "fwd": true
+            }
+          ],
+          "attr": "Region.Weather",
+          "description": "Region.Weather via Report.ReportedRegion",
+          "probability": 0.00022076885674758164,
+          "source": "data"
+        }
+      ],
+      "map": {
+        "features": [
+          {
+            "path": [
+              {
+                "fk": "Report.ReportedObject",
+                "fwd": true
+              }
+            ],
+            "attr": "Object.ObjectType",
+            "agg": [
+              "VALUE"
+            ]
+          }
+        ],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 0.99239768639502,
+        "table": [
+          [
+            0.39583333333333337,
+            0.39583333333333337,
+            0.20833333333333334
+          ],
+          [
+            0.12785388127853883,
+            0.7442922374429224,
+            0.12785388127853883
+          ],
+          [
+            0.13120567375886524,
+            0.03546099290780142,
+            0.8333333333333334
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "Object.ObjectType via Report.ReportedObject = 0",
+            "cases": 5,
+            "probabilities": [
+              0.39583333333333337,
+              0.39583333333333337,
+              0.20833333333333334
+            ],
+            "low": true
+          },
+          {
+            "label": "Object.ObjectType via Report.ReportedObject = 1",
+            "cases": 24,
+            "probabilities": [
+              0.12785388127853883,
+              0.7442922374429224,
+              0.12785388127853883
+            ],
+            "low": false
+          },
+          {
+            "label": "Object.ObjectType via Report.ReportedObject = 2",
+            "cases": 31,
+            "probabilities": [
+              0.13120567375886524,
+              0.03546099290780142,
+              0.8333333333333334
+            ],
+            "low": false
+          }
+        ],
+        "related": [
+          {
+            "attr": "Object.ObjectType",
+            "path": [
+              {
+                "fk": "Report.ReportedObject",
+                "fwd": true
+              }
+            ],
+            "min": 1,
+            "max": 1,
+            "mean": 1.0
+          }
+        ]
+      },
+      "log_evidence": -55.855382313752386,
+      "local_distribution": "table"
+    },
+    "Object_TimeStep.Speed": {
+      "entity_type": "Object_TimeStep",
+      "states": 5,
+      "arcs": [
+        {
+          "path": [
+            {
+              "fk": "Object_TimeStep.Object",
+              "fwd": true
+            }
+          ],
+          "attr": "Object.ObjectType",
+          "description": "Object.ObjectType via Object_TimeStep.Object",
+          "probability": 0.9999999956156144,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Object_TimeStep.Object",
+              "fwd": true
+            },
+            {
+              "fk": "Report.ReportedObject",
+              "fwd": false
+            }
+          ],
+          "attr": "Report.ImageTypeReport",
+          "description": "Report.ImageTypeReport via Object_TimeStep.Object . ~Report.ReportedObject",
+          "probability": 0.010325246514876193,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Object_TimeStep.Object",
+              "fwd": true
+            },
+            {
+              "fk": "Report.ReportedObject",
+              "fwd": false
+            }
+          ],
+          "attr": "Report.GISReport",
+          "description": "Report.GISReport via Object_TimeStep.Object . ~Report.ReportedObject",
+          "probability": 0.00044117320042765776,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Object_TimeStep.Object",
+              "fwd": true
+            },
+            {
+              "fk": "Object.Location",
+              "fwd": true
+            }
+          ],
+          "attr": "Region.Weather",
+          "description": "Region.Weather via Object_TimeStep.Object . Object.Location",
+          "probability": 0.0002820703883648158,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Object_TimeStep.Object",
+              "fwd": true
+            },
+            {
+              "fk": "Object.Location",
+              "fwd": true
+            }
+          ],
+          "attr": "Region.TerrainType",
+          "description": "Region.TerrainType via Object_TimeStep.Object . Object.Location",
+          "probability": 0.00011444530292890262,
+          "source": "data"
+        }
+      ],
+      "map": {
+        "features": [
+          {
+            "path": [
+              {
+                "fk": "Object_TimeStep.Object",
+                "fwd": true
+              }
+            ],
+            "attr": "Object.ObjectType",
+            "agg": [
+              "VALUE"
+            ]
+          }
+        ],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 0.9888370659865439,
+        "table": [
+          [
+            0.39354838709677414,
+            0.2,
+            0.39354838709677414,
+            0.006451612903225806,
+            0.006451612903225806
+          ],
+          [
+            0.001379310344827586,
+            0.06344827586206897,
+            0.8496551724137932,
+            0.08413793103448275,
+            0.001379310344827586
+          ],
+          [
+            0.033155080213903745,
+            0.8352941176470589,
+            0.09732620320855614,
+            0.0010695187165775401,
+            0.033155080213903745
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "Object.ObjectType via Object_TimeStep.Object = 0",
+            "cases": 10,
+            "probabilities": [
+              0.39354838709677414,
+              0.2,
+              0.39354838709677414,
+              0.006451612903225806,
+              0.006451612903225806
+            ],
+            "low": true
+          },
+          {
+            "label": "Object.ObjectType via Object_TimeStep.Object = 1",
+            "cases": 48,
+            "probabilities": [
+              0.001379310344827586,
+              0.06344827586206897,
+              0.8496551724137932,
+              0.08413793103448275,
+              0.001379310344827586
+            ],
+            "low": false
+          },
+          {
+            "label": "Object.ObjectType via Object_TimeStep.Object = 2",
+            "cases": 62,
+            "probabilities": [
+              0.033155080213903745,
+              0.8352941176470589,
+              0.09732620320855614,
+              0.0010695187165775401,
+              0.033155080213903745
+            ],
+            "low": false
+          }
+        ],
+        "related": [
+          {
+            "attr": "Object.ObjectType",
+            "path": [
+              {
+                "fk": "Object_TimeStep.Object",
+                "fwd": true
+              }
+            ],
+            "min": 1,
+            "max": 1,
+            "mean": 1.0
+          }
+        ]
+      },
+      "log_evidence": -97.39627688333866,
+      "local_distribution": "table"
+    },
+    "Report_TimeStep.MTI": {
+      "entity_type": "Report_TimeStep",
+      "states": 4,
+      "arcs": [
+        {
+          "path": [
+            {
+              "fk": "Report_TimeStep.Report",
+              "fwd": true
+            },
+            {
+              "fk": "Report.ReportedObject",
+              "fwd": true
+            }
+          ],
+          "attr": "Object.ObjectType",
+          "description": "Object.ObjectType via Report_TimeStep.Report . Report.ReportedObject",
+          "probability": 0.8885648283190066,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report_TimeStep.Report",
+              "fwd": true
+            },
+            {
+              "fk": "Report.ReportedRegion",
+              "fwd": true
+            }
+          ],
+          "attr": "Region.TerrainType",
+          "description": "Region.TerrainType via Report_TimeStep.Report . Report.ReportedRegion",
+          "probability": 0.10553081683675104,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report_TimeStep.TimeStep",
+              "fwd": true
+            },
+            {
+              "fk": "Object_TimeStep.TimeStep",
+              "fwd": false
+            }
+          ],
+          "attr": "Object_TimeStep.Speed",
+          "description": "Object_TimeStep.Speed via Report_TimeStep.TimeStep . ~Object_TimeStep.TimeStep",
+          "probability": 0.0014583173224089726,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report_TimeStep.Report",
+              "fwd": true
+            }
+          ],
+          "attr": "Report.ImageTypeReport",
+          "description": "Report.ImageTypeReport via Report_TimeStep.Report",
+          "probability": 0.00047482534797148887,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report_TimeStep.Report",
+              "fwd": true
+            },
+            {
+              "fk": "Report.ReportedRegion",
+              "fwd": true
+            }
+          ],
+          "attr": "Region.Weather",
+          "description": "Region.Weather via Report_TimeStep.Report . Report.ReportedRegion",
+          "probability": 0.0004423610653337413,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Report_TimeStep.Report",
+              "fwd": true
+            }
+          ],
+          "attr": "Report.GISReport",
+          "description": "Report.GISReport via Report_TimeStep.Report",
+          "probability": 1.733597837253872e-05,
+          "source": "data"
+        }
+      ],
+      "map": {
+        "features": [
+          {
+            "path": [
+              {
+                "fk": "Report_TimeStep.Report",
+                "fwd": true
+              },
+              {
+                "fk": "Report.ReportedObject",
+                "fwd": true
+              }
+            ],
+            "attr": "Object.ObjectType",
+            "agg": [
+              "VALUE"
+            ]
+          }
+        ],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 0.8875058536481126,
+        "table": [
+          [
+            0.20161290322580647,
+            0.39516129032258057,
+            0.10483870967741934,
+            0.29838709677419356
+          ],
+          [
+            0.0017241379310344825,
+            0.18793103448275864,
+            0.10517241379310344,
+            0.7051724137931035
+          ],
+          [
+            0.17780748663101603,
+            0.5788770053475936,
+            0.06550802139037433,
+            0.17780748663101603
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "Object.ObjectType via Report_TimeStep.Report . Report.ReportedObject = 0",
+            "cases": 10,
+            "probabilities": [
+              0.20161290322580647,
+              0.39516129032258057,
+              0.10483870967741934,
+              0.29838709677419356
+            ],
+            "low": true
+          },
+          {
+            "label": "Object.ObjectType via Report_TimeStep.Report . Report.ReportedObject = 1",
+            "cases": 48,
+            "probabilities": [
+              0.0017241379310344825,
+              0.18793103448275864,
+              0.10517241379310344,
+              0.7051724137931035
+            ],
+            "low": false
+          },
+          {
+            "label": "Object.ObjectType via Report_TimeStep.Report . Report.ReportedObject = 2",
+            "cases": 62,
+            "probabilities": [
+              0.17780748663101603,
+              0.5788770053475936,
+              0.06550802139037433,
+              0.17780748663101603
+            ],
+            "low": false
+          }
+        ],
+        "related": [
+          {
+            "attr": "Object.ObjectType",
+            "path": [
+              {
+                "fk": "Report_TimeStep.Report",
+                "fwd": true
+              },
+              {
+                "fk": "Report.ReportedObject",
+                "fwd": true
+              }
+            ],
+            "min": 1,
+            "max": 1,
+            "mean": 1.0
+          }
+        ]
+      },
+      "log_evidence": -145.194614059174,
+      "local_distribution": "table"
+    }
+  },
+  "aggregators": [
+    "ANY",
+    "VALUE"
+  ]
+}
