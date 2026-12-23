@@ -85,8 +85,10 @@ class Lines(unittest.TestCase):
             self.assertRaises(results.ResultError, results.validate_line, good(arm=arm))
             self.assertRaises(results.ResultError, results.validate_line, good(arm=arm, sandbox=""))
             self.assertRaises(results.ResultError, results.validate_line, good(arm=arm, sandbox="yes"))
-            for state in results.SANDBOX_STATES:
-                results.validate_line(good(arm=arm, sandbox=state))
+            self.assertRaises(results.ResultError, results.validate_line, good(arm=arm, sandbox="off"))
+            self.assertRaises(results.ResultError, results.validate_line, good(arm=arm, sandbox="sandbox-exec"))
+            self.assertRaises(results.ResultError, results.validate_line, good(arm=arm, sandbox="sandbox-exec/abc"))
+            results.validate_line(good(arm=arm, sandbox="sandbox-exec/" + "ab12" * 16))
         with self.assertRaises(results.ResultError) as ctx:
             results.validate_line(good(arm="problog"))
         self.assertIn("sandbox", str(ctx.exception))

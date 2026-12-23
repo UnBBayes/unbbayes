@@ -34,7 +34,7 @@ ARMS = ("no-tools", "pgmpy-code", "problog", "mcp", "engine", "stdlib-code", "mc
         "pgmpy-code-no-repair")
 HUMAN_SHARE = 0.2
 CODE_ARMS = ("pgmpy-code", "stdlib-code", "problog", "pgmpy-code-no-repair")   # arms that run model-written code
-SANDBOX_STATES = ("sandbox-exec", "off")      # what sandbox.state() says; code-arm lines must record it (#2633)
+SANDBOX_PATTERN = re.compile(r"^sandbox-exec/[0-9a-f]{64}$")   # sandbox.state(): "sandbox-exec/<sha256 of the profile>" (#2633)
 
 # field -> what it must be; every field is required on every line
 REQUIRED = ("model_id", "provider", "access_date", "client", "client_version", "server_version", "task", "arm",
@@ -76,9 +76,9 @@ def validate_line(line):
     if isinstance(line["seed"], bool) or not isinstance(line["seed"], int):
         problems.append("seed must be an integer")
     if line["arm"] in CODE_ARMS:
-        if line.get("sandbox") not in SANDBOX_STATES:
-            problems.append("a %s line records the sandbox state (sandbox: one of %s)"
-                            % (line["arm"], ", ".join(SANDBOX_STATES)))
+        if not isinstance(line.get("sandbox"), str) or not SANDBOX_PATTERN.match(line["sandbox"]):
+            problems.append("a %s line records the sandbox as sandbox-exec/<sha256 of the profile> (\"off\" is refused)"
+                            % line["arm"])
     if line["arm"] == "engine":
         if line["tier"] != REFERENCE_TIER:
             problems.append("the engine arm has no model: its tier is %r" % REFERENCE_TIER)
