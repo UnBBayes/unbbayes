@@ -475,7 +475,13 @@ public final class HeadlessMebn {
 		/** the call took longer than {@link Options#timeoutMillis(long)} */
 		TIMEOUT,
 		/** the SSBN could not be built or has no node for a question (context nodes failed, contradicting finding, engine error) */
-		SSBN_FAILED
+		SSBN_FAILED,
+		/**
+		 * the findings of a question's SSBN have probability zero under the model: the model rules out the values they give,
+		 * alone or together, so no posterior exists. The message names the question and the SSBN's findings (#2731). Checked
+		 * in double precision, so a probability that is only too small for the junction tree's floats is not reported as zero.
+		 */
+		IMPOSSIBLE_EVIDENCE
 	}
 
 	/** The call could not be answered: {@link #getCode()} says why, the message says which input or limit. */
@@ -946,6 +952,40 @@ public final class HeadlessMebn {
 		return a > Long.MAX_VALUE / b ? Long.MAX_VALUE : a * b;
 	}
 
+	/**
+	 * A question whose float marginals are all zero (#2731): the junction tree propagated evidence of probability zero, and
+	 * normalising zeros gives zeros. Fails the call with {@link ErrorCode#IMPOSSIBLE_EVIDENCE}, naming the question and the
+	 * findings of its SSBN, when the double-precision pass confirms that the evidence has probability exactly zero. When that
+	 * pass finds a positive probability, the zeros come from the floats (the evidence is only very improbable, #2792); and when
+	 * the pass cannot run, nothing is known: in both cases the call goes on as before.
+	 */
+	private static void refuseImpossibleEvidence(SSBN ssbn, ProbabilisticNetwork net, ProbabilisticNode node, Question q)
+			throws HeadlessMebnException {
+		double[] exact;
+		try {
+			exact = DoublePosterior.marginal(net, node);
+		} catch (RuntimeException e) {
+			return;
+		} catch (OutOfMemoryError e) {
+			return;
+		}
+		for (double d : exact) {
+			if (d > 0 || Double.isInfinite(d)) {
+				return; // the evidence is possible: the zeros are float underflow, not this case
+			}
+		}
+		List<String> findings = new ArrayList<String>();
+		for (SimpleSSBNNode f : ssbn.getFindingList()) {
+			if (f.getProbNode() != null && f.getState() != null) {
+				findings.add(f.getShortName() + " = " + f.getState().getName());
+			}
+		}
+		throw new HeadlessMebnException(ErrorCode.IMPOSSIBLE_EVIDENCE, "The findings have probability zero under the model, so "
+				+ q.node + "(" + String.join(",", q.arguments) + ") has no posterior: the model rules out "
+				+ (findings.isEmpty() ? "the evidence of its SSBN" : (findings.size() == 1 ? "the finding " : "these findings, alone or together: ")
+						+ String.join("; ", findings)));
+	}
+
 	/** The early cell cap of {@link #newGenerator(boolean, long)}: thrown inside the engine, read back as {@link ErrorCode#CELL_CAP_EXCEEDED}. */
 	private static final class FamilyTooLarge extends RuntimeException {
 		private static final long serialVersionUID = 1L;
@@ -1016,10 +1056,15 @@ public final class HeadlessMebn {
 			}
 			List<String> states = new ArrayList<String>();
 			double[] marginals = new double[node.getStatesSize()];
+			double sum = 0;
 			for (int i = 0; i < marginals.length; i++) {
 				states.add(node.getStateAt(i));
 				// the network keeps floats: go through the float's own decimal form, so 0.1f is written 0.1
 				marginals[i] = Double.parseDouble(Float.toString(node.getMarginalAt(i)));
+				sum += marginals[i];
+			}
+			if (!(sum > 0)) {
+				refuseImpossibleEvidence(ssbn, net, node, q);
 			}
 			double[] doubleMarginals = null;
 			String doubleError = null;

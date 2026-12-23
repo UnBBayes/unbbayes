@@ -590,10 +590,16 @@ public class PowerLoomKB implements KnowledgeBase {
 				// one state PowerLoom refuses (UNKNOWN names a STELLA class) must not drop the others
 				final String member = "(assert (" + residentStateListName + " "
 						+ PowerLoomNames.symbol(state.getState().getName()) + "))";
+				Stella_Object asserted;
 				try {
-					query(member, () -> PLI.sEvaluate(member, moduleGenerativeName, environment));
+					asserted = query(member, () -> PLI.sEvaluate(member, moduleGenerativeName, environment));
 				} catch (KnowledgeBaseQueryException e) {
 					Debug.println(this.getClass(), "PowerLoom refused the state " + member, e);
+					asserted = null;
+				}
+				if (asserted == null) {
+					// PowerLoom prints its own error and returns nothing: say which node and value, not only in the debug log (#2731)
+					System.err.println(refusedStateMessage(resident, state.getState().getName()));
 				}
 			}
 
@@ -772,8 +778,18 @@ public class PowerLoomKB implements KnowledgeBase {
 
 		if (wildCardArgs.isEmpty()) {
 			// there is no wildcard. This is a propositional finding
-			PlIterator iterator = PLI.sAssertProposition(finding,
-					moduleFindingName, null);
+			PlIterator iterator;
+			try {
+				iterator = PLI.sAssertProposition(finding, moduleFindingName, null);
+			} catch (RuntimeException e) {
+				// name the finding, not only PowerLoom's form of it (#2731): a value such as UNKNOWN is a STELLA class
+				StringBuilder names = new StringBuilder();
+				for (ObjectEntityInstance argument : randonVariableFinding.getArguments()) {
+					names.append(names.length() > 0 ? "," : "").append(argument.getName());
+				}
+				throw new IllegalArgumentException("PowerLoom refused the finding " + randonVariableFinding.getNode().getName()
+						+ "(" + names + ") = " + randonVariableFinding.getState().getName() + ": " + e.getMessage(), e);
+			}
 			
 			while (iterator.nextP()) {
 				Debug.println(iterator.value.toString());
@@ -1740,6 +1756,17 @@ public class PowerLoomKB implements KnowledgeBase {
 			resident.addRandomVariableFinding(finding);
 		}
 		return resident.getRandomVariableFindingList();
+	}
+
+	/**
+	 * The console line when PowerLoom refuses to declare a state of a node (#2731): a name such as UNKNOWN is a STELLA class,
+	 * which PowerLoom cannot use as a value. The node's other states are declared; a situation fact or a finding that gives
+	 * the node this value is refused by PowerLoom too.
+	 */
+	static String refusedStateMessage(ResidentNode resident, String state) {
+		return "State refused: PowerLoom cannot use " + state + " as a value of " + resident.getName()
+				+ " (" + state.toUpperCase(java.util.Locale.ROOT) + " is a name PowerLoom reserves); a situation fact or finding "
+				+ "that gives " + resident.getName() + " this value cannot be read";
 	}
 
 	/**

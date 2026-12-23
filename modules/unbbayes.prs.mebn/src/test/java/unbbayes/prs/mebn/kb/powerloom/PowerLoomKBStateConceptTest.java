@@ -50,6 +50,26 @@ public class PowerLoomKBStateConceptTest extends TestCase {
 		assertTrue(report, report.contains("Cardassian"));
 	}
 
+	/**
+	 * A state PowerLoom refuses is reported on the console with its node and value (#2731): StarTrek_Laxmi's OperatorSpecies
+	 * declares Unknown, and UNKNOWN is a STELLA class. The node's other states are still declared, so the situation fills.
+	 */
+	public void testARefusedStateIsReported() throws Exception {
+		java.io.PrintStream err = System.err;
+		java.io.ByteArrayOutputStream captured = new java.io.ByteArrayOutputStream();
+		System.setErr(new java.io.PrintStream(captured, true, "UTF-8"));
+		String findings;
+		try {
+			findings = operatorSpecies(new File(EXAMPLES, "KB_Laxmi.plm"));
+		} finally {
+			System.setErr(err);
+		}
+		assertEquals("[ST0=Romulan, ST1=Friend, ST2=Cardassian, ST3=Friend, ST4=Romulan]", findings);
+		String report = captured.toString("UTF-8");
+		assertTrue(report, report.contains("State refused: PowerLoom cannot use Unknown as a value of OperatorSpecies"));
+		assertFalse(report, report.contains("cannot use Romulan"));
+	}
+
 	public void testTheLaxmiSituationFillsEveryOperatorSpecies() throws Exception {
 		assertEquals("[ST0=Romulan, ST1=Friend, ST2=Cardassian, ST3=Friend, ST4=Romulan]",
 				operatorSpecies(new File(EXAMPLES, "KB_Laxmi.plm")));

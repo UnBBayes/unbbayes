@@ -607,7 +607,9 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
   consulta no editor dá sobre o mesmo núcleo. Elas são `float32`, a precisão da árvore de junção; o resultado diz
   isso (`getPrecision()`).
 - **Erros têm códigos.** Um nó, entidade ou estado desconhecido, uma evidência que contradiz o arquivo de situação
-  ou uma SSBN que não pode ser montada lança uma `HeadlessMebnException` cujo `getCode()` diz qual foi.
+  ou uma SSBN que não pode ser montada lança uma `HeadlessMebnException` cujo `getCode()` diz qual foi. Evidências
+  que o modelo exclui (com probabilidade zero, a pergunta não tem posterior) dão `IMPOSSIBLE_EVIDENCE`, com a pergunta
+  e as evidências na mensagem; antes do MEBN 1.23.0 essa pergunta era respondida com tudo zero.
 - **Mais no resultado.** `result.toJson()` dá a resposta inteira em JSON, com o tamanho da SSBN e hashes SHA-256
   do modelo, da situação e das evidências. `new HeadlessMebn.Options()` desliga a poda, limita as células do maior
   clique (`maxCells`, a proteção a definir em modelos grandes), define um limite de tempo ou acrescenta uma
