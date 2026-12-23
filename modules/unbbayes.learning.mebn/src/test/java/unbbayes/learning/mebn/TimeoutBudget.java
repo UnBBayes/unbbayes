@@ -32,7 +32,7 @@ import org.junit.runners.model.TestTimedOutException;
  * method of that class (this rule); {@code class.<FQCN>} is #2611's whole-class limit and is not read here.</li>
  * <li>The system property {@value #SCALE_PROPERTY} (a float, default 1.0) multiplies every budget, for slower runners.</li>
  * <li>On a timeout the test, the case, the budget, the stuck thread's stack and a dump of every thread go to standard error and to
- * {@code target/test-timeouts/<FQCN>.txt}, which the CI keeps.</li>
+ * {@code target/surefire-reports/method-timeouts/<FQCN>.txt}, inside the folder CI uploads on a failure.</li>
  * </ul>
  * A class that uses the rule without a budget in the file fails every test, so a missing budget is seen at once.
  */
@@ -40,8 +40,8 @@ public final class TimeoutBudget implements TestRule {
 
 	public static final String FILE = "test-timeouts.properties";
 	public static final String SCALE_PROPERTY = "unbbayes.test.timeout.scale";
-	/** Where the timeout reports go, relative to the module (surefire's working directory). */
-	static final File REPORT_DIR = new File("target", "test-timeouts");
+	/** Where the timeout reports go, relative to the module (surefire's working directory): inside the surefire-reports folder CI uploads on a failure, beside #2639's class-timeouts. */
+	static final File REPORT_DIR = new File("target", "surefire-reports/method-timeouts");
 
 	/** The case the running test said it is on; volatile because the timed test runs on its own thread. */
 	private static volatile String current;

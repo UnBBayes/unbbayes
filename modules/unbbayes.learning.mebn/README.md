@@ -63,7 +63,8 @@ against the learner's own row (tolerance 1e-4; measured worst difference below 1
 minutes and names the test and the case (world, theory, query) instead of using up the CI job. The limits are `method.<class>` keys in
 `src/test/resources/test-timeouts.properties`, set to 3 times the measured time on a hosted runner; the header of that file says which runs.
 `-DargLine=-Dunbbayes.test.timeout.scale=2` doubles them on a slow machine. On a timeout, the stuck thread's stack and a dump of every thread go to
-standard error and to `target/test-timeouts/<class>.txt`. The convention is shared with the build-wide class limits of #2611.
+standard error and to `target/surefire-reports/method-timeouts/<class>.txt`, which CI uploads with the surefire reports. A whole-class limit
+above it comes from the build-wide class-timeout agent (#2639, #2611); this rule only adds the name of the test and the case.
 
 ## The editor opens the exported theories
 
