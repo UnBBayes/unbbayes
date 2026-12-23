@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.50.0" date="unreleased" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2617">
+				Plug-in MEBN 1.23.0 and UnBBayes Learning MEBN: queries no longer get slower the longer a program runs. PowerLoom is one engine for the whole program and every knowledge base (PowerLoomKB.getNewInstanceKB) adds two modules to it, which were emptied at best and never removed; a program that makes a knowledge base per query (HeadlessMebn, the mebn command line, the MCP tools, the learner's round trip and grounder) piled them up, and each query was slower than the one before (a test class that takes 20 seconds alone took 54 to 143 in a long run). New PowerLoomKB.destroy() takes a knowledge base's modules out of the engine, and those callers use it when a query is done. After destroy(), clearKnowledgeBase() and clearFindings() do nothing and every other call that needs the engine throws an IllegalStateException; isDestroyed() tells. The answers do not change. (2617)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2477">
 				Plug-in MEBN 1.23.0: a query whose SSBN is too large no longer runs for hours. With a cell cap (HeadlessMebn Options.maxCells), a node whose own table would pass the cap is refused with CELL_CAP_EXCEEDED, naming the node and its size, before the tables are filled; in LahoreBombing33, IsAgentOf reads "any" agent at "any" venue and gets 17 parents, 387,420,489 cells. The MEBN d-separation pruner uses one breadth-first search instead of listing routes (the search of core #2069, for cores before 4.50.0), so LahoreBombing33 to 35 answer in about a second. The golden tests cover the three examples and the plug-in's own LahoreBombing, with a cap of 10,000,000 cells for 33 and 34. (2477)
 			</action>
