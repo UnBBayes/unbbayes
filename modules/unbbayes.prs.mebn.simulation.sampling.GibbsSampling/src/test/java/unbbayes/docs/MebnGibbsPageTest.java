@@ -73,6 +73,14 @@ public class MebnGibbsPageTest {
 		});
 	}
 
+	/**
+	 * The four answers the pages show, computed once for both pages (#2772): each page lists the same three rows
+	 * of the same seeded queries, so the English and Portuguese runs checked the same numbers but ran every query
+	 * twice. The Gibbs runs are seeded and have no time limit, so a second run gave the same SSBN. Each page still
+	 * checks every row against them.
+	 */
+	private static SSBN orGibbs, orExact, starshipGibbs, starshipExact;
+
 	private final String pagePath, query, nodeState, gibbs, exact, warns, yes, no;
 
 	/**
@@ -104,7 +112,6 @@ public class MebnGibbsPageTest {
 		TutorialPage page = TutorialPage.read(pagePath);
 		TutorialPage.Table table = page.tableWithColumn(warns);
 		assertEquals(table + ": three rows", 3, table.rows().size());
-		SSBN orGibbs = null, orExact = null, starshipGibbs = null, starshipExact = null;
 		for (List<String> row : table.rows()) {
 			String q = row.get(table.column(query));
 			SSBN sampled, computed;
