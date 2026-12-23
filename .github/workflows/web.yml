@@ -325,12 +325,21 @@ jobs:
         run: |
           mkdir -p web/m2-seed
           if [ -d "$HOME/.m2/repository" ]; then cp -a "$HOME/.m2/repository/." web/m2-seed/; fi
+          # the mirror settings the other CI jobs use (maven-setup, central-mirror), for the Maven inside the image build
+          mkdir -p web/m2-seed/.ci
+          cp tools/ci/settings.xml web/m2-seed/.ci/settings.xml
+          cp -a tools/ci/repo-filters web/m2-seed/.ci/repo-filters
           echo "seed: $(find web/m2-seed -type f | wc -l) files, $(du -sh web/m2-seed | cut -f1)"
 
       - name: Build the image
         run: |
           set -o pipefail
-          docker build --progress=plain --build-arg COMMIT="$(git rev-parse --short HEAD)" -f web/Dockerfile -t unbbayes-web:ci . 2>&1 | tee image-build.log
+          # MAVEN_ARGS: whatever the cache lacks (a new plug-in version after a pom change) comes from Google's mirror of
+          # Central, not from Central itself, which answered 429 and failed this check on 2 of 8 recent failed runs (#1508).
+          # The seed is copied to /m2 in the image, so the settings are at /m2/.ci. This image is never published.
+          docker build --progress=plain --build-arg COMMIT="$(git rev-parse --short HEAD)" \
+            --build-arg MAVEN_ARGS="-s /m2/.ci/settings.xml -Daether.remoteRepositoryFilter.groupId=true -Daether.remoteRepositoryFilter.groupId.basedir=/m2/.ci/repo-filters" \
+            -f web/Dockerfile -t unbbayes-web:ci . 2>&1 | tee image-build.log
 
       # The build runs Maven with -q, which hides download lines, so the proof is a file count: the seeded
       # repository, and how many files the build added to it (about 40 are the installed core and MCP module).
