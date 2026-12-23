@@ -64,7 +64,7 @@ Choose **File > Open...** and open `VehicleIdentification.ubf`. The file says in
 PR-OWL 2 file (`Version=2.0`), so UnBBayes opens it with the plug-in's reader, **UnBBayes File with PR-OWL 2 and
 structural reasoner**, without asking. The MEBN plug-in's own reader, *UnBBayes File*, is the PR-OWL 1 one of
 [A first MEBN model and query](mebn.md); it opens only PR-OWL 1 files.
-With a MEBN plug-in older than 1.23.0, UnBBayes asks which reader to use: choose
+With a MEBN plug-in older than 1.23.1, UnBBayes asks which reader to use: choose
 **UnBBayes File with PR-OWL 2 and structural reasoner** and click **OK**.
 
 ## 2. Look at the MTheory
@@ -210,7 +210,7 @@ rule set's inferences.
 
 Open `plugins/unbbayes.gui.mebn.prowl2rl-<version>/examples/FraudInPublicProcurement.ubf`. The file says it is a
 PR-OWL 2 RL file (`Version=2.5`), so UnBBayes opens it with **UnBBayes File with PR-OWL 2 RL** without asking.
-With a MEBN plug-in older than 1.23.0 or a PR-OWL 2 plug-in older than 1.2.15, UnBBayes asks which reader to use:
+With a MEBN plug-in older than 1.23.1 or a PR-OWL 2 plug-in older than 1.2.15, UnBBayes asks which reader to use:
 choose **UnBBayes File with PR-OWL 2 RL** and click **OK**.
 
 The MTheory, *FraudPreventionAndDetectionInPublicProcurements_MTheory*, opens. In **SuspiciousProcurement_MFrag**,
