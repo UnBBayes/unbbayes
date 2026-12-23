@@ -1,8 +1,8 @@
 # Aprender uma MTheory a partir de dados, do começo ao fim, sem janela
 
 <!-- RASCUNHO da #2583 (E4, metade sem janela). Só entra depois da E1 (#2580, PR #2715), com cada comando executado de novo na main.
-     Saídas abaixo: uma execução na PR #2715 em 5f1a77e4, núcleo 4.50.0 e plug-in MEBN 1.22.0 no jar da ponte, Java 21.
-     TODO(release): colar a saída do setup-java da instalação publicada. TODO(E1): a linha de sucesso do e2e, se a #2715 a acrescentar. -->
+     Saídas abaixo: uma execução na PR #2715 em 5ec38c0b, núcleo 4.50.0 e plug-in MEBN 1.22.0 no jar da ponte, Java 21.
+     TODO(release): colar a saída do setup-java da instalação publicada. -->
 
 Este tutorial faz o ciclo inteiro de aprendizagem MEBN a partir de um terminal, num só comando. Ele parte de uma
 MTheory cujas respostas você conhece, sorteia dados a partir dela, aprende uma nova MTheory só com os dados, salva-a
@@ -41,6 +41,10 @@ semente fixa todos os sorteios.
 
 ```sh
 uv run mebn-learning e2e --mtheory ../../examples/mebn/VehicleIdentification/VehicleIdentification.ubf --population ../../modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json --seed 7 --out vi-run
+```
+
+```text title="Output"
+wrote vi-run/report.md: 6 arcs compared (3 in both, 1 by another path, 2 missing, 2 added), 5 questions (1 failed)
 ```
 
 Leva cerca de 40 segundos. A maior parte são as perguntas do relatório, cada uma feita às duas MTheories por um
