@@ -441,10 +441,8 @@ public final class RoundTrip {
 			exact = inLearnerOrder(resident, node, pass.posterior);
 		} catch (ImpossibleFindings e) {
 			throw e;
-		} catch (OutOfMemoryError e) {
-			why = "out of memory";
-		} catch (RuntimeException e) {
-			why = e.getClass().getSimpleName() + ": " + e.getMessage();
+		} catch (OutOfMemoryError | RuntimeException e) {
+			why = whyUnchecked(net, e);
 		}
 		return choose(question, floats, exact, why, warnings);
 	}
@@ -469,6 +467,21 @@ public final class RoundTrip {
 			}
 		}
 		return floats;
+	}
+
+	/** Why {@link LogPosterior} could not run, and what the user can do about it. */
+	static String whyUnchecked(ProbabilisticNetwork net, Throwable e) {
+		String message = String.valueOf(e.getMessage());
+		if (e instanceof OutOfMemoryError || message.startsWith("a clique with at least")) {
+			return "the network is too big for it (" + (e instanceof OutOfMemoryError ? "out of memory" : message) + "). Ask with fewer entities or fewer "
+					+ "observed attributes" + (e instanceof OutOfMemoryError ? ", or give Java more memory: set JAVA_TOOL_OPTIONS=-Xmx8g, for example." : ".");
+		}
+		for (unbbayes.prs.Node n : net.getNodes()) {
+			if (n instanceof ProbabilisticNode && ((ProbabilisticNode) n).hasLikelihood()) {
+				return "it can't use soft evidence (a likelihood), which " + n.getName() + " has. Give that finding as one observed state, or leave it out.";
+			}
+		}
+		return e.getClass().getSimpleName() + ": " + message + ". This is a defect: please report it at https://github.com/UnBBayes/unbbayes/issues.";
 	}
 
 	/** Findings that the model gives probability zero. */

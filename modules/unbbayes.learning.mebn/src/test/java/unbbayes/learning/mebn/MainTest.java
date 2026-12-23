@@ -362,6 +362,35 @@ public class MainTest {
 		}
 	}
 
+	/** #2712: the error names the reason, and what the user can do about it (Uber TL's condition on #2915). */
+	@Test
+	public void theErrorSaysWhyTheCheckCouldNotRunAndWhatToDo() throws Exception {
+		unbbayes.prs.bn.ProbabilisticNetwork net = new unbbayes.prs.bn.ProbabilisticNetwork("one node");
+		unbbayes.prs.bn.ProbabilisticNode wet = new unbbayes.prs.bn.ProbabilisticNode();
+		wet.setName("Wet");
+		wet.appendState("no");
+		wet.appendState("yes");
+		wet.getProbabilityFunction().addVariable(wet);
+		wet.getProbabilityFunction().setValue(0, .5f);
+		wet.getProbabilityFunction().setValue(1, .5f);
+		net.addNode(wet);
+		net.compile();
+		String big = RoundTrip.whyUnchecked(net, new OutOfMemoryError("Java heap space"));
+		assertTrue(big, big.contains("too big") && big.contains("fewer entities") && big.contains("JAVA_TOOL_OPTIONS=-Xmx8g"));
+		String clique = RoundTrip.whyUnchecked(net, new IllegalStateException("a clique with at least 3000000000 cells does not fit in one array"));
+		assertTrue(clique, clique.contains("too big") && clique.contains("fewer entities") && !clique.contains("Xmx"));
+		String other = RoundTrip.whyUnchecked(net, new IllegalStateException("the network has no junction tree"));
+		assertTrue(other, other.contains("no junction tree") && other.contains("report it"));
+		wet.addLikeliHood(new float[] { .5f, 1f });
+		try {
+			LogPosterior.of(net, wet);
+			org.junit.Assert.fail("read a likelihood");
+		} catch (IllegalStateException e) {
+			String soft = RoundTrip.whyUnchecked(net, e);
+			assertTrue(soft, soft.contains("soft evidence") && soft.contains("Wet") && soft.contains("one observed state"));
+		}
+	}
+
 	/** #2712: Protege's .repository file beside the .owl holds the absolute path of the PR-OWL file on this computer; the export opens without it. */
 	@Test
 	public void anExportLeavesNoFileWithAPathOfThisComputer() throws Exception {
