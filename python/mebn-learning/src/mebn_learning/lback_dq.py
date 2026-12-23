@@ -380,21 +380,28 @@ def combined_data(train_data: Path, test_data: Path, out: Path) -> Path:
     return out
 
 
-def check_rows(source: list[dict], column: str, imported: list[str], targets: list, entity_table: bool):
+def check_rows(source: list[dict], column: str, imported: Mapping[str, list[str]], targets: list, entity_table: bool):
     """The rows of the target's table in the import, tied to the combined source rows: ``(tr, te)``.
 
-    ``import`` renumbers rows and keeps no id, so each imported row is checked against its source row: the same number
-    of rows, and the same value of the target column in every row (``imported``, the labels of the imported values).
-    Then ``tr`` are the rows whose source id is in world 0 (the training world) and ``te`` those in world 1, and the test
-    rows' arguments, in order, must be ``targets``. Raises ``ValueError`` on any mismatch, so that no test row can enter
-    a fit unseen (checked even when Python runs with ``-O``)."""
+    ``import`` renumbers rows and keeps no id, so each imported row is checked against its source row in **every
+    column** the import kept (``imported``: column -> value per imported row; an attribute as its state's label, a
+    foreign key as the source id of the row it points to, "" for none): the same number of rows, and the same value in
+    each column of each row. Comparing every column, not only the target, catches two rows with the same target that
+    swapped across the split. Then ``tr`` are the rows whose source id is in world 0 (the training world) and ``te``
+    those in world 1, and the test rows' arguments, in order, must be ``targets``. Raises ``ValueError`` on any
+    mismatch, so that no test row can enter a fit unseen (checked even when Python runs with ``-O``)."""
     import numpy as np
 
-    if len(source) != len(imported):
-        raise ValueError(f"{column}: {len(imported)} imported rows for {len(source)} source rows")
-    for i, (row, value) in enumerate(zip(source, imported)):
-        if row[column] != value:
-            raise ValueError(f"{column}: imported row {i} is {value!r}, its source row {row['id']} is {row[column]!r}")
+    if column not in imported:
+        raise ValueError(f"{column}: the import has no column for the target")
+    for col, values in imported.items():
+        if len(source) != len(values):
+            raise ValueError(f"{col}: {len(values)} imported rows for {len(source)} source rows")
+        for i, (row, value) in enumerate(zip(source, values)):
+            if row.get(col, "") != value:
+                raise ValueError(
+                    f"{col}: imported row {i} is {value!r}, its source row {row['id']} has {row.get(col)!r}"
+                )
     worlds = [row["id"].split(":", 1)[0] for row in source]
     if set(worlds) - {"0", "1"}:
         raise ValueError(f"{column}: rows of worlds other than 0 (training) and 1 (test): {sorted(set(worlds))}")
@@ -434,13 +441,32 @@ def one_system(train: Path, test_data: Path, work: Path, seed: int, population: 
     given = {r["node"] for r in population.get("relations", [])}
     resident_of = {a.name: a.name.split(".", 1)[1] for a in schema.attrs}
 
+    tables: dict[str, list[dict]] = {}
+
+    def source_rows(table: str) -> list[dict]:
+        if table not in tables:
+            with open(sampled / f"{table}.csv", newline="", encoding="utf-8") as fh:
+                tables[table] = list(csv.DictReader(fh))
+        return tables[table]
+
+    def imported_columns(table: str) -> dict[str, list[str]]:
+        """Every column the import kept for ``table``, in the source's terms (see ``check_rows``)."""
+        cols = {}
+        for at in schema.attrs:
+            if at.etype == table:
+                cols[at.name.split(".", 1)[1]] = [labels[at.name][v] for v in values[at.name]]
+        for f in schema.fks:
+            if f.src == table:
+                ids = [r["id"] for r in source_rows(f.dst)]
+                cols[f.name.split(".", 1)[1]] = [ids[i] if i >= 0 else "" for i in skel.fk[f.name]]
+        return cols
+
     def fn(q: usefulness.DecisionQuery, targets: list) -> list[float]:
         attr = next(n for n, r in resident_of.items() if r == q.target)
         a = schema.attr(attr)
-        with open(sampled / f"{a.etype}.csv", newline="", encoding="utf-8") as fh:
-            source = list(csv.DictReader(fh))
-        imported = [labels[attr][v] for v in values[attr]]
-        tr, te = check_rows(source, q.target, imported, targets, a.etype in population["entities"])
+        tr, te = check_rows(
+            source_rows(a.etype), q.target, imported_columns(a.etype), targets, a.etype in population["entities"]
+        )
         known = (set(q.known) | given) if q.known is not None else set(resident_of.values()) - {q.target}
         allowed = {n for n, r in resident_of.items() if r in known and n != attr}
         cand = candidate_slots(schema, attr, 2, allowed=allowed)
