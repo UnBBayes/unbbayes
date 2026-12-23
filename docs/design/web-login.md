@@ -125,13 +125,27 @@ providers.
 - **The outcome** is added to that address for the editor: `signin=done`, `failed` (cancelled, or the
   answer didn't check out) or `error` (this server couldn't store it), and `provider=<id>`.
 - **Signing out:** `POST /auth/logout` with the CSRF token ends the session and answers 204.
+  `POST /api/account/sign-out-everywhere` ends every session of the account.
+- **The `SignedOut` event** (user id, and the session id or null for all of them) is published inside the
+  server once the sessions are deleted, also when a new sign-in replaces one. #1349 closes the sockets on
+  it. A session that expires publishes nothing.
 - **Who am I:** `GET /api/account` (never cached, only with login on) tells the editor who is signed in
   and which providers there are. `/api/info` says `signIn: true` when login is on.
 - **Account linking** (adding a second provider) is a state change:
   - it starts from `POST /account/link/{provider}` with the CSRF token;
-  - the session records `(linking user id, a random nonce)`;
-  - the callback is accepted only in **that same session**, for **that user**, with that nonce;
-  - otherwise it aborts, and nothing is linked.
+  - the session records the linking user's id together with the request's random `state`, which serves as
+    the nonce: a plain sign-in under way in another tab can't turn into a link;
+  - the callback is accepted only in **that same session**, for **that user**, with that `state`;
+  - otherwise it aborts, and nothing is linked;
+  - an identity that already opens another account stays there, and an account has at most one identity
+    per provider;
+  - linking doesn't replace the session. The outcome comes back as `signin=linked`, `link-failed`,
+    `link-taken` (it opens another account) or `link-exists` (another identity of that provider is linked).
+- **Unlinking:** `DELETE /api/account/identities/{provider}`. The last one is refused (409
+  `last_sign_in_method`); the account's row is locked meanwhile, so two unlinks at once can't remove both.
+  Unlinking ends no session: the account page has "Sign out everywhere" for that.
+- **Display name:** `PATCH /api/account` with `{"displayName": …}`, 1 to 40 characters, without control or
+  invisible formatting characters.
 
   This stops an attacker attaching their Google account to a victim's account.
 - **Identity:**

@@ -116,6 +116,79 @@ class NetworkSnapshotsTest {
 		run(loaded, "add_edge", "{\"from\":\"Sprinkler\",\"to\":\"WetGrass\"}");
 	}
 
+	/** A collider with its findings entered child first, and nodes at places .net cannot hold. */
+	private NetworkSession collider() {
+		NetworkSession session = newSession();
+		run(session, "new_network", "{\"name\":\"Collider\"}");
+		for (String name : List.of("A", "B", "C", "D")) {
+			run(session, "add_node", "{\"name\":\"" + name + "\",\"states\":[\"yes\",\"no\"]}");
+		}
+		for (String parent : List.of("B", "A", "C")) {
+			run(session, "add_edge", "{\"from\":\"" + parent + "\",\"to\":\"D\"}");
+		}
+		run(session, "set_cpt", "{\"node\":\"D\",\"probabilities\":[[0.1,0.9],[0.2,0.8],[0.3,0.7],[0.4,0.6],"
+				+ "[0.5,0.5],[0.6,0.4],[0.7,0.3],[0.8,0.2]]}");
+		for (String finding : List.of("{\"D\":\"yes\"}", "{\"B\":\"no\"}", "{\"A\":{\"likelihood\":[0.7,0.3]}}")) {
+			run(session, "set_evidence", "{\"evidence\":" + finding + "}");
+		}
+		return session;
+	}
+
+	/** Networks whose nodes have several parents used to get no snapshot at all (#2953). */
+	@Test
+	void theOrderOfParentsAndFindingsSurvives() throws Exception {
+		NetworkSession session = collider();
+		NetworkSession loaded = roundTrip(session);
+		assertEquals(List.of("B", "A", "C"), NetworkSession.names(loaded.getNetwork().getNode("D").getParents()));
+		assertEquals(List.of("D", "B", "A"), List.copyOf(loaded.getEvidence().keySet()));
+		assertEquals(posteriors(session).toString(), posteriors(loaded).toString());
+		// the next edits do the same to both
+		for (NetworkSession s : List.of(session, loaded)) {
+			run(s, "remove_edge", "{\"from\":\"A\",\"to\":\"D\"}");
+			run(s, "set_cpt", "{\"node\":\"D\",\"probabilities\":[[0.1,0.9],[0.2,0.8],[0.3,0.7],[0.4,0.6]]}");
+		}
+		assertEquals(NetworkSnapshots.fingerprint(session), NetworkSnapshots.fingerprint(loaded));
+	}
+
+	/** .net moves a coordinate of 0 and cuts fractions, which cost any network with such a node its snapshots (#2953). */
+	@Test
+	void everyPositionSurvives() throws Exception {
+		NetworkSession session = collider();
+		session.getNetwork().getNode("A").setPosition(0, 0);
+		session.getNetwork().getNode("B").setPosition(-12, 340);
+		session.getNetwork().getNode("C").setPosition(10.25, 1e6 + 0.1);
+		NetworkSession loaded = roundTrip(session);
+		assertEquals(session.getNetwork().getNode("C").getPosition(), loaded.getNetwork().getNode("C").getPosition());
+	}
+
+	/** Snapshots stored before format 3 still load. */
+	@Test
+	void theFormatBeforeThisOneIsStillRead() throws Exception {
+		NetworkSession session = newSession();
+		run(session, "open_network", "{\"path\":\"asia.net\"}");
+		String node = session.getNetwork().getNodes().get(0).getName();
+		run(session, "set_evidence", new JSONObject().put("evidence",
+				new JSONObject().put(node, session.getNetwork().getNode(node).getStateAt(0))).toString());
+		JSONObject content = new JSONObject(codec.encode(session, NetworkSnapshotsTest::newSession));
+		content.remove("nodes");
+		content.put("evidence", new JSONObject().put(node, content.getJSONArray("evidence").getJSONObject(0).get("finding")));
+		NetworkSession loaded = codec.decode(content.toString(), newSession());
+		assertEquals(List.of(node), List.copyOf(loaded.getEvidence().keySet()));
+		assertEquals(posteriors(session).toString(), posteriors(loaded).toString());
+		assertTrue(NetworkSnapshots.reads("net+evidence/2"));
+		assertTrue(NetworkSnapshots.reads(NetworkSnapshots.FORMAT));
+		org.junit.jupiter.api.Assertions.assertFalse(NetworkSnapshots.reads("net+evidence/1"));
+	}
+
+	@Test
+	void nodesThatDoNotFitTheNetworkAreASnapshotException() throws Exception {
+		JSONObject content = new JSONObject(codec.encode(collider(), NetworkSnapshotsTest::newSession));
+		content.getJSONArray("nodes").getJSONObject(0).put("name", "Nobody");
+		assertThrows(NetworkSnapshots.SnapshotException.class, () -> codec.decode(content.toString(), newSession()));
+		content.put("nodes", new JSONArray().put(new JSONObject().put("name", "A")));
+		assertThrows(NetworkSnapshots.SnapshotException.class, () -> codec.decode(content.toString(), newSession()));
+	}
+
 	/** The fingerprint sees a change in one table cell, so a lossy round trip is caught. */
 	@Test
 	void theFingerprintSeesATableChange() {

@@ -1,0 +1,17 @@
+Design one small Bayesian network about a practical, everyday situation in which someone must work out what is going on from partial signs.
+
+Choose the subject yourself. Do not use any of these subjects: medicine or health, patient monitoring, insurance, cars, advertising or marketing, computer systems, online shops, factories, bottling plants, vineyards, harbours, weather forecasting, burglar alarms, lawn sprinklers, student grades. Do not copy or adapt a published network.
+
+Requirements:
+- 12 to 14 variables. Each has 2 or 3 states, and at least 3 variables have 3 states.
+- 3 to 5 variables have no parents. No variable has more than 3 parents. Every variable is connected to the rest, and there are no cycles.
+- At least 3 variables have 2 or more parents.
+- Variable names are in CamelCase, with letters only. State names are short lower-case words.
+- Each variable has a one-line description that someone new to the subject would understand.
+- The probabilities are realistic for the subject. Every probability is between 0.01 and 0.99. Each row adds up to 1.
+- Give one row for every combination of the parents' states.
+- Describe one situation: a story of one or two sentences about something that has just been noticed, without any numbers. Say which variable and state the story reports. That variable must have at least one parent.
+
+Answer with one JSON object and nothing else, in this form:
+{"subject": "...", "story": "...", "noticed": {"variable": "...", "state": "..."}, "nodes": [{"name": "...", "description": "...", "states": ["...", "..."], "parents": ["..."], "cpt": [{"given": {"ParentName": "state"}, "p": [0.0, 0.0]}]}]}
+A variable without parents has one row, with "given": {}.

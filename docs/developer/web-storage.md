@@ -27,8 +27,10 @@ Migration `V3` adds Spring Session's tables for sign-in (`unbbayes.web.auth.mode
 ## Snapshots
 
 Every `unbbayes.web.snapshot-every` accepted ops (a version that is a multiple of it; `0` for never)
-the service stores a snapshot. The current `format` is `net+evidence/2`: a JSON object holding the
-network in the desktop `.net` format plus its evidence. A snapshot is stored only if loading it back
+the service stores a snapshot. The current `format` is `net+evidence/3`: a JSON object holding the
+network in the desktop `.net` format, plus what `.net` does not keep: the order of each node's parents, its exact
+position, and the evidence in the order it was entered. Snapshots in `net+evidence/2`, which had only the network and
+its evidence, still load. A snapshot is stored only if loading it back
 gives the same network; when it does not (`does not survive a snapshot` in the log), the service skips
 it and that network loads from more of its log. Snapshots are a cache: deleting all of them loses
 nothing.
@@ -48,7 +50,8 @@ node's children and of the edge list may differ between a live network and one l
 - `OpLogContract` and `SnapshotStoreContract` run against the in-memory and PostgreSQL stores.
 - `NetworkServiceReplayPropertyTest`: for 25 seeded random edit histories and snapshot intervals
   1, 2, 3 and 7, a restart from a snapshot and a replay of the whole log both equal the live state,
-  and replaying twice gives the same state.
+  and replaying twice gives the same state. It also checks that every history has the snapshot that was due: a
+  missing one would turn the restart into a second full replay (#2953).
 
 ## Changing the format
 

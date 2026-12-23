@@ -76,19 +76,106 @@ class UserStore {
 		return found.stream().findFirst();
 	}
 
+	/** What came of {@link #link}. */
+	enum Link {
+		/** The identity opens the account, now or already. */
+		LINKED,
+		/** It opens another account. */
+		TAKEN,
+		/** The account has another identity of the same provider. */
+		PROVIDER_IN_USE,
+		/** The account is gone. */
+		NO_ACCOUNT
+	}
+
+	/** Adds an identity to an account. An identity that opens another account stays there: accounts are never joined. */
+	Link link(UUID userId, String provider, String subject, Instant now) {
+		return transaction.execute(status -> {
+			if (!lock(userId)) {
+				return Link.NO_ACCOUNT;
+			}
+			for (Identity known : identities(userId)) {
+				if (known.provider().equals(provider)) {
+					return known.subject().equals(subject) ? Link.LINKED : Link.PROVIDER_IN_USE;
+				}
+			}
+			int added = jdbc.update("INSERT INTO identities (provider, subject, user_id, created_at) VALUES (?, ?, ?, ?)"
+					+ " ON CONFLICT DO NOTHING", provider, subject, userId, Timestamp.from(now));
+			return added == 1 ? Link.LINKED : Link.TAKEN;
+		});
+	}
+
+	/** What came of {@link #unlink}. */
+	enum Unlink {
+		DONE,
+		/** The account has no such provider. */
+		NOT_LINKED,
+		/** It is the only one: without it nobody could open the account again. */
+		LAST
+	}
+
+	/** Takes a provider off an account, unless it is the last one. */
+	Unlink unlink(UUID userId, String provider) {
+		return transaction.execute(status -> {
+			if (!lock(userId)) {
+				return Unlink.NOT_LINKED;
+			}
+			List<Identity> linked = identities(userId);
+			if (linked.stream().noneMatch(i -> i.provider().equals(provider))) {
+				return Unlink.NOT_LINKED;
+			}
+			if (linked.size() == 1) {
+				return Unlink.LAST;
+			}
+			jdbc.update("DELETE FROM identities WHERE user_id = ? AND provider = ?", userId, provider);
+			return Unlink.DONE;
+		});
+	}
+
+	/** Holds the account's row until the transaction ends, so two unlinks at once cannot both spare "the other" one. */
+	private boolean lock(UUID userId) {
+		return !jdbc.queryForList("SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL FOR UPDATE", userId).isEmpty();
+	}
+
+	/** One way to open an account. */
+	record Identity(String provider, String subject, Instant linkedAt) {
+	}
+
+	/** An account's identities, the oldest first. */
+	List<Identity> identities(UUID userId) {
+		return jdbc.query("SELECT provider, subject, created_at FROM identities WHERE user_id = ? ORDER BY created_at, provider",
+				(rs, row) -> new Identity(rs.getString("provider"), rs.getString("subject"),
+						rs.getTimestamp("created_at").toInstant()), userId);
+	}
+
+	/**
+	 * Changes an account's display name.
+	 *
+	 * @return the name as stored, or empty if there is nothing to show in {@code name}, or it is over {@link #MAX_NAME}
+	 */
+	Optional<String> rename(UUID userId, String name) {
+		String clean = name == null ? "" : safe(name);
+		if (clean.isEmpty() || clean.codePointCount(0, clean.length()) > MAX_NAME) {
+			return Optional.empty();
+		}
+		jdbc.update("UPDATE users SET display_name = ? WHERE id = ? AND deleted_at IS NULL", clean, userId);
+		return Optional.of(clean);
+	}
+
 	/** An account by id; empty if there is none or it is deleted. */
 	Optional<User> byId(UUID id) {
 		return jdbc.query("SELECT id, display_name FROM users WHERE id = ? AND deleted_at IS NULL", USER, id).stream()
 				.findFirst();
 	}
 
-	/**
-	 * A provider's name made safe to show to others: no control or invisible formatting characters (which could
-	 * reorder the text around it), single spaces, at most {@link #MAX_NAME} characters, and never empty.
-	 */
+	/** A name without control or invisible formatting characters, which could reorder the text around it. */
+	private static String safe(String name) {
+		return name.replaceAll("\\s+", " ").replaceAll("[\\p{Cc}\\p{Cf}\\p{Co}\\p{Cn}\\p{Cs}\\p{Zl}\\p{Zp}]", "").strip();
+	}
+
+	/** A provider's name made safe to show to others: {@link #safe}, at most {@link #MAX_NAME} characters, never empty. */
 	static String cleanName(String name) {
-		String clean = name == null ? ""
-				: name.replaceAll("\\s+", " ").replaceAll("[\\p{Cc}\\p{Cf}\\p{Co}\\p{Cn}\\p{Cs}\\p{Zl}\\p{Zp}]", "").strip();
+		String clean = name == null ? "" : safe(name);
 		if (clean.codePointCount(0, clean.length()) > MAX_NAME) {
 			clean = clean.substring(0, clean.offsetByCodePoints(0, MAX_NAME)).strip();
 		}

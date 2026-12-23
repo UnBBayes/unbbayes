@@ -499,9 +499,10 @@ signed-in caller.** This section and the login ADR (#1350 §4) state the same po
   per costly action.
 - **Stale numbers:** prevented by putting the engine version in result ETags (§5). Only model
   documents are immutable.
-- **The unversioned list keeps showing every network** until the 1.x client moves to v1. That
-  exposure exists today on the public instance and is decision 15's to close (the data notice). It
-  isn't solved by this ADR.
+- **The unversioned list shows what `unbbayes.web.list-networks` says** (#1332), like v1's. The default, `all`,
+  lists every network, which suits a server on your own computer. A hosted server sets `gallery`, which lists
+  nothing until the curated gallery ships (#1882). With login on, it will be the caller's own and shared
+  networks (#1349).
 
 ## Rollout (issues to file after the reset; sizes as in the growth plan)
 

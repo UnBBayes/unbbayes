@@ -280,4 +280,21 @@ class AuthUnitTest {
 		assertEquals("5.6.7.8", CallerFilter.resolve("10.1.1.1", "1.2.3.4, 5.6.7.8", true).clientKey());
 		assertTrue(direct.scopes().isEmpty());
 	}
+
+	/** A sign-out must be able to find the sockets its session opened; an anonymous socket has no session to name. */
+	@Test
+	void aSignedInSocketKnowsItsSession() {
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/ws/networks/x");
+		var attributes = new java.util.HashMap<String, Object>();
+		request.setAttribute(CallerFilter.ATTRIBUTE, Caller.anonymous("a"));
+		new CallerHandshakeInterceptor().beforeHandshake(
+				new org.springframework.http.server.ServletServerHttpRequest(request), null, null, attributes);
+		assertFalse(attributes.containsKey(CallerHandshakeInterceptor.SESSION_ID));
+		String id = request.getSession(true).getId();
+		request.setAttribute(CallerFilter.ATTRIBUTE,
+				new Caller(Caller.Kind.USER, UUID.randomUUID().toString(), "Ana", "a", java.util.Set.of()));
+		new CallerHandshakeInterceptor().beforeHandshake(
+				new org.springframework.http.server.ServletServerHttpRequest(request), null, null, attributes);
+		assertEquals(id, attributes.get(CallerHandshakeInterceptor.SESSION_ID));
+	}
 }
