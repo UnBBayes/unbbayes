@@ -82,6 +82,10 @@ identifier (#2700):
 
 A name that is already valid, such as a generated data set's `A0`, `T0` or `f0`, is kept unchanged.
 
+Only the names change, in their places: the entity types, relations and templates where the theory's schema, families,
+arcs and features give them (#2711). Any other string is kept even when it is spelled like a name, and so is every data
+value: an entity instance named `Region.TerrainType` in a findings file stays `Region.TerrainType`.
+
 - **The export report keeps the learner's names.** Its `names` object maps each name the exporter changed to the
   identifier it wrote. A theory whose names are all valid has no `names`.
 - **Two names that would get the same identifier are refused**, for example `T.a` and `T__a`. The message names both.
