@@ -62,13 +62,15 @@ public class ProgramLocator {
 
 	/**
 	 * Whether Windows may run the program: after Windows' own normalization of the name (trailing dots and spaces
-	 * dropped), it has no {@code :} but the drive letter's and its file name ends in {@code .exe}, any case.
+	 * dropped), it has no {@code :} but the drive letter's and its file name ends in {@code .exe}, any case. A device
+	 * path ({@link #isDevicePath}) is refused first: Windows does not normalize it, and it may have no colon at all
+	 * ({@code \\?\UNC\server\share\x.exe}, {@code \\.\pipe\x.exe}, {@code \\?\GLOBALROOT\...}).
 	 *
 	 * @param program the path, as typed or saved (surrounding spaces are ignored, as the setting stores it trimmed)
 	 * @return whether the path names an .exe Windows will run as itself
 	 */
 	public static boolean isWindowsExe(String program) {
-		if (program == null) {
+		if (program == null || isDevicePath(program)) {
 			return false;
 		}
 		String path = program.trim();

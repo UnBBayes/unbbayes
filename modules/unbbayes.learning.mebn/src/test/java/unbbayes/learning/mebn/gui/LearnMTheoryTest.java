@@ -207,7 +207,8 @@ public class LearnMTheoryTest {
 		}
 		// a device path is refused as a fail-safe, and the dialog then asks for the normal path (problemDevicePath)
 		for (String device : new String[] { "\\\\?\\C:\\tools\\mebn-learning.exe", " \\\\.\\C:\\tools\\mebn-learning.exe",
-				"//?/C:/tools/mebn-learning.exe" }) {
+				"//?/C:/tools/mebn-learning.exe", "\\\\?\\UNC\\server\\share\\mebn-learning.exe", "\\\\.\\pipe\\x.exe",
+				"\\\\?\\GLOBALROOT\\Device\\HarddiskVolume1\\tools\\mebn-learning.exe", "\\\\?\\C:\\tools\\mebn-learning.exe." }) {
 			assertFalse(device, ProgramLocator.isWindowsExe(device));
 			assertTrue(device, ProgramLocator.isDevicePath(device));
 		}
