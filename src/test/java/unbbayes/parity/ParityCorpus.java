@@ -77,7 +77,7 @@ public final class ParityCorpus {
 	 * The registered actions known to change only the in-memory session, never a file: the ones
 	 * an {@code ops} step may use.
 	 */
-	static final Set<String> SESSION_ONLY = new HashSet<String>(Arrays.asList("add_edge", "add_node",
+	static final Set<String> SESSION_ONLY = new HashSet<String>(Arrays.asList("add_edge", "add_node", "bounds",
 			"check_network", "clear_evidence", "compile", "d_separated", "describe_network",
 			"evaluate", "evidence_impact", "expected_utilities", "get_cpt", "junction_tree", "layout_network", "move_node", "query",
 			"query_scenarios", "remove_edge", "remove_node", "rename_network", "rename_node", "set_cpt",

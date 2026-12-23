@@ -77,6 +77,7 @@ uma proposta antes.
 | `query` | probabilidades posteriores exatas dos nós perguntados, dada a evidência |
 | `query_scenarios` | uma consulta por cenário, cada um sozinho, como os cenários CSV do desktop |
 | `evidence_impact` | explica por que uma probabilidade mudou: quanto cada achado contribui |
+| `bounds` | quando as tabelas têm intervalos (o `range` do `set_cpt`), a menor e a maior probabilidade de cada estado, exata ou um intervalo externo identificado ([tutorial, passo 9](tutorial-mcp.md#9-quão-certa-é-a-resposta-intervalos-e-limites)) |
 | `bayes_update` | a pergunta inteira "taxa base, teste, resultado" numa chamada: qual é a probabilidade agora? |
 
 Exemplo: *"O que sabemos sobre tuberculose, câncer de pulmão e bronquite se o raio X for positivo?"* `query`

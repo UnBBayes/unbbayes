@@ -69,7 +69,15 @@ Each call builds its own SSBN with the Laskey algorithm the GUI uses, so the pos
 `float32` (the junction tree's precision, said in the result), not a promise of any tolerance. The facts and findings of the PowerLoom file are used as the GUI uses them, and the findings you pass
 count for that call only, and a finding that contradicts a fact of the file is an error. `Options` switches pruning off,
 caps the cells of the largest clique and sets a time limit; every failure has an
-`ErrorCode` (unknown node, entity or state, a cap or a time limit hit, an SSBN that could not be built).
+`ErrorCode` (unknown node, entity or state, a cap or a time limit hit, an SSBN that could not be built, findings of
+probability zero). Findings that the model rules out, alone or together, leave a question with no posterior: the call
+fails with `IMPOSSIBLE_EVIDENCE`, naming the question and the SSBN's findings, where MEBN 1.22.0 answered with all zeros
+(#2731). The zero is checked in double precision, so evidence that is only very improbable is not reported as impossible:
+when the junction tree's floats underflow, the question is answered from that double-precision pass instead (#2792; the
+answer's own `precision`, `getPrecision()` and in the JSON, is then `float64`, otherwise `float32`), and if
+the pass cannot run (soft evidence, a clique too large for one array) the call fails with `EVIDENCE_UNDERFLOW`. A marginal
+that sums to zero is never returned. In an answer the floats do give, a state can still read 0 when its probability is
+only below the range of floats (about 1e-45); `Options.doublePosterior(true)` gives those values in double precision.
 SSBNs grow fast: the StarTrek example's situation 1 gives 33 nodes and a largest clique of 140,625 cells for most
 questions, so on models of that size or larger set `maxCells` as the guard, since a time limit cannot stop the engine's
 thread. With the cap, a node whose own table passes it is refused before the tables are filled; the largest clique is

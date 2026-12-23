@@ -5,6 +5,7 @@ Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes t
 BUG LIST
 Number	Request ID	Summary
 1	342		An individual's name could end the IRI it was written in and change the SPARQL query (a name with >, a space or a brace); the characters SPARQL forbids in an IRI are now percent-encoded, so the name stays one IRI.
+2	2694		Opening a PR-OWL 2 RL file waited 8 seconds for the reasoner even when it was ready in a fraction of a second; it now goes on as soon as the reasoner is ready (the longest wait is unchanged).
 
 
 UNBBAYES PLUGIN - PR-OWL 2 RL VERSION 1.0.9

@@ -77,6 +77,7 @@ a proposal first.
 | `query` | exact posterior probabilities of the nodes you ask about, given the evidence |
 | `query_scenarios` | one query per scenario, each on its own, like the desktop's CSV scenarios |
 | `evidence_impact` | explains why a probability moved: how much each finding contributes |
+| `bounds` | when tables have ranges (`set_cpt`'s `range`), the lowest and highest probability of each state, exact or a labelled outer interval ([tutorial, step 9](../tutorials/mcp.md#9-how-sure-is-the-answer-ranges-and-bounds)) |
 | `bayes_update` | the whole "base rate, test, result" question in one call: how likely is it now? |
 
 Example: *"What do we know about tuberculosis, lung cancer and bronchitis if the X-ray is positive?"*

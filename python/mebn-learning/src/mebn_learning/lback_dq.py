@@ -12,6 +12,18 @@ the query's state for every instance of the target in the test world:
 ``usefulness.decision_quality`` then scores them. On top of it the record adds (section 6): the number of target
 instances is printed with every number, and a query whose budget is half the instances or more gives no lift.
 
+Amendment 4 of the record (both rules found after the counted results were seen):
+
+- **An answer the engine could not give is "not answered"**, for the reference and the learned model alike
+  (:func:`read_answers`). When the findings' joint probability falls below float32's range, the engine returns every
+  marginal as 0 and no error (#2792). An answer whose marginals sum below :data:`NOT_ANSWERED_BELOW` is that case: the
+  system gets no probabilities, no log-loss and no precision on that world. With no reference answer no system gets a
+  lift (``usefulness.decision_quality``). Answers whose marginals sum to anything else outside 1 ± :data:`SUM_TOLERANCE`
+  are kept and flagged.
+- **A family the exporter did not write is not in the learned model** (``learned/export-report.json``: today a family
+  whose aggregator is ``MODE``). Its findings are left out of the learned model's call and counted apart from the
+  never-drawn states, and a query on it is "not answered (family not exported)".
+
 The engine sees the test world only: the original's knowledge base (``original.plm``, the facts of the model's own
 sample) is not read, and the entity instances and findings that a model file carries are removed before the query
 (``QueryWorld``), as the sampler removes them before it grounds a population.
@@ -55,6 +67,14 @@ LISTED = {
 
 #: An engine call: (model file, the call's JSON) -> the result's JSON.
 Engine = Callable[[Path, dict], dict]
+
+#: Amendment 4: an answer whose marginals sum below this was not given (float32 underflow of the evidence, #2792).
+NOT_ANSWERED_BELOW = 0.5
+#: Amendment 4: an answer whose marginals sum outside 1 +- this (and not below :data:`NOT_ANSWERED_BELOW`) is flagged.
+SUM_TOLERANCE = 1e-6
+#: Why a system has no probabilities on a world (amendment 4); the report prints them as "not answered".
+NOT_ANSWERED_ZERO = "not answered (evidence of probability 0 in float32)"
+NOT_ANSWERED_NOT_EXPORTED = "not answered (family not exported)"
 
 
 def _name(sampled_id: str) -> str:
@@ -118,6 +138,8 @@ class LearnedNames:
     attrs: Mapping[str, str]  # resident -> learned template name (Table.Column)
     states: Mapping[str, Mapping[str, str]]  # learned template -> state name -> learned index
     tables: Mapping[str, str]  # learned template -> its table
+    #: learned template -> why the exporter did not write its family (amendment 4; read from ``export-report.json``)
+    not_exported: Mapping[str, str] = field(default_factory=dict)
 
     @classmethod
     def read(cls, train: Path, population: Mapping) -> LearnedNames:
@@ -131,17 +153,31 @@ class LearnedNames:
             attrs[m["resident"]] = name
             states[name] = {s: k for k, s in m["states"].items()}
             tables[name] = name.split(".", 1)[0]
-        return cls(frozenset(population["entities"]), fks, attrs, states, tables)
+        report = train / "learned" / "export-report.json"
+        families = json.loads(report.read_text(encoding="utf-8")).get("families", {}) if report.is_file() else {}
+        not_exported = {
+            name: f.get("reason", "not exported")
+            for name, f in families.items()
+            if isinstance(f, dict) and f.get("fidelity") == "not_exported"
+        }
+        return cls(frozenset(population["entities"]), fks, attrs, states, tables, not_exported)
 
 
 def _row_entity(table: str, row: Mapping[str, str], entity_types: frozenset[str]) -> str:
     return row["id"] if table in entity_types else mtheory.identifier(f"{table}_{row['id'].replace('|', '_')}")
 
 
-def learned_call(world: TestWorld, names: LearnedNames, target: str, known: set[str]) -> tuple[dict, list, int]:
-    """The call on the learned model; also the query rows' arguments in the original's terms, and the number of known
-    values that could not be given because the training world never drew their state (the learned model has no such
-    state)."""
+@dataclass
+class LeftOut:
+    """Known values the learned model's call could not carry (the reference got every finding)."""
+
+    never_drawn: int = 0  # a state the training world never drew: the learned model has no such state
+    not_exported: int = 0  # a family the exporter did not write: the learned model has no such node (amendment 4)
+
+
+def learned_call(world: TestWorld, names: LearnedNames, target: str, known: set[str]) -> tuple[dict, list, LeftOut]:
+    """The call on the learned model; also the query rows' arguments in the original's terms, and the known values
+    left out (:class:`LeftOut`). The target's family must have been exported (see :func:`evaluate`)."""
     entities: dict[str, list[str]] = {}
     findings = []
     entity_of: dict[tuple[str, tuple[str, ...]], str] = {}  # (table, original args) -> learned entity
@@ -161,7 +197,7 @@ def learned_call(world: TestWorld, names: LearnedNames, target: str, known: set[
             entity_of[(table, args)] = ent
     # given relations that import made attribute columns (isProcurementFinished) are data: always findings
     given_attrs = {r["node"] for r in world.given} & set(names.attrs)
-    dropped = 0
+    dropped = LeftOut()
     for resident in sorted(known | given_attrs):
         attr = names.attrs.get(resident)
         if attr is None:
@@ -170,10 +206,13 @@ def learned_call(world: TestWorld, names: LearnedNames, target: str, known: set[
         source = world.values.get(resident) or {
             (r["args"][0],): r["value"] for r in world.given if r["node"] == resident
         }
+        if attr in names.not_exported:
+            dropped.not_exported += len(source)
+            continue
         for args, state in source.items():
             k = names.states[attr].get(state)
             if k is None:
-                dropped += 1
+                dropped.never_drawn += 1
                 continue
             findings.append(
                 {
@@ -183,6 +222,8 @@ def learned_call(world: TestWorld, names: LearnedNames, target: str, known: set[
                 }
             )
     attr = names.attrs[target]
+    if attr in names.not_exported:
+        raise ValueError(f"{attr}: the exporter did not write its family ({names.not_exported[attr]})")
     targets = list(world.values[target])
     queries = [{"node": mtheory.identifier(attr), "arguments": [entity_of[(names.tables[attr], a)]]} for a in targets]
     return {"entities": entities, "findings": findings, "queries": queries}, targets, dropped
@@ -232,13 +273,35 @@ def engine_runner(classpath: str | None = None, java: str | None = None) -> Engi
 def probabilities(result: dict, state: str) -> list[float] | None:
     """The probability of ``state`` in each answer, in order; ``None`` when the call failed. A state the model does not
     have gets 0 (a learned model never has a state its training world never drew)."""
+    return read_answers(result, state).probabilities
+
+
+@dataclass
+class Answers:
+    """One engine call read for one state (amendment 4)."""
+
+    probabilities: list[float] | None  # None: no answer (the call failed, or :attr:`not_answered`)
+    not_answered: str = ""  # :data:`NOT_ANSWERED_ZERO` when the marginals vanished; "" otherwise
+    off_sum: int = 0  # answers kept whose marginals sum outside 1 +- SUM_TOLERANCE (flagged, not excluded)
+
+
+def read_answers(result: dict, state: str) -> Answers:
+    """The probability of ``state`` in each answer, with amendment 4's rule, the same for every model.
+
+    The engine answers every query of a call from one junction tree with the same findings, so when P(findings)
+    underflows float32 every answer's marginals are 0 (#2792). A call any of whose answers sums below
+    :data:`NOT_ANSWERED_BELOW` is therefore not answered as a whole: reading those zeros as probabilities gave log-loss
+    0 or infinity by the state alone. Other sums outside 1 +- :data:`SUM_TOLERANCE` are counted in ``off_sum``."""
     if "error" in result:
-        return None
+        return Answers(None)
+    sums = [float(sum(a["marginals"])) for a in result["answers"]]
+    if any(t < NOT_ANSWERED_BELOW for t in sums):
+        return Answers(None, NOT_ANSWERED_ZERO)
     out = []
     for a in result["answers"]:
         p = dict(zip(a["states"], a["marginals"]))
         out.append(float(p.get(state, 0.0)))
-    return out
+    return Answers(out, "", sum(1 for t in sums if abs(t - 1.0) > SUM_TOLERANCE))
 
 
 def no_lift_by_budget(n: int) -> str:
@@ -258,6 +321,15 @@ class QueryRow:
     notes: list[str] = field(default_factory=list)
     #: known values the learned model could not be given (a state its training world never drew); the reference got all
     findings_left_out: int = 0
+    #: known values left out because the exporter did not write their family (amendment 4), apart from the above
+    findings_not_exported: int = 0
+    #: per system that has no probabilities on this world: why ("not answered (...)", or the failed call's note)
+    not_answered: dict[str, str] = field(default_factory=dict)
+    #: per system: answers kept whose marginals sum outside 1 +- SUM_TOLERANCE (amendment 4: flagged, not excluded)
+    off_sum: dict[str, int] = field(default_factory=dict)
+    #: per system not answered for vanished marginals: the rows whose log-loss the reading before amendment 4 made
+    #: infinite (probability 0 for what happened), so the report shows that mechanism's share before and after
+    infinite_before_amendment_4: dict[str, int] = field(default_factory=dict)
     #: per system: how many instances have an infinite log-loss (probability 0 for what happened), and the mean over the
     #: finite ones (the research lead's ruling: the log-loss is not clipped, and these are reported beside it)
     log_loss_detail: dict[str, dict] = field(default_factory=dict)
@@ -274,6 +346,27 @@ def log_loss_detail(probabilities: Sequence[float], in_state: Sequence[bool]) ->
     ]
     finite = [x for x in losses if x != math.inf]
     return {"infinite_rows": len(losses) - len(finite), "finite_mean": sum(finite) / len(finite) if finite else None}
+
+
+def _read_system(row: QueryRow, truth: list[bool], system: str, result: dict, state: str | None) -> list[float] | None:
+    """One model's call read for ``row`` under amendment 4 (:func:`read_answers`), the same for every model; ``state``
+    ``None`` is a state the learned model does not have (probability 0, if the call was answered)."""
+    if state is None:
+        got = read_answers(result, "")
+        got.probabilities = None if got.probabilities is None else [0.0] * len(truth)
+    else:
+        got = read_answers(result, state)
+    if got.off_sum:
+        row.off_sum[system] = got.off_sum
+    if got.not_answered:
+        row.not_answered[system] = got.not_answered
+        row.infinite_before_amendment_4[system] = sum(truth)  # 0 read for the state: infinite where it happened
+    elif got.probabilities is None:
+        error = result.get("error") or {}
+        row.not_answered[system] = f"the call failed ({error.get('code', '?') if isinstance(error, dict) else error})"
+        who = "learned model" if system == "learned" else system
+        row.notes.append(f"the {who}'s call failed: {result.get('error')}")
+    return got.probabilities
 
 
 def evaluate(
@@ -304,25 +397,27 @@ def evaluate(
             rows.append(row)
             continue
         truth = [world.values[q.target][a] == q.state for a in targets]
-        ref_result = engine(train / "original.ubf", original_call(world, q.target, known))
-        ref = probabilities(ref_result, q.state)
-        if ref is None:
-            row.notes.append(f"the reference's call failed: {ref_result.get('error')}")
+
+        ref = _read_system(
+            row, truth, "reference", engine(train / "original.ubf", original_call(world, q.target, known)), q.state
+        )
         systems: dict[str, list[float]] = {}
         if attr is None:
             row.notes.append("the learned model has no template for the target")
+            row.not_answered["learned"] = "the learned model has no template for the target"
+        elif attr in names.not_exported:
+            row.not_answered["learned"] = NOT_ANSWERED_NOT_EXPORTED
+            row.notes.append(f"{NOT_ANSWERED_NOT_EXPORTED}: {names.not_exported[attr]}")
         else:
             call, order, dropped = learned_call(world, names, q.target, known)
             assert order == targets
             k = names.states[attr].get(q.state)
             state = f"{mtheory.identifier(attr)}_s{k}" if k is not None else None
-            res = engine(train / "learned" / "learned.ubf", call)
-            p = probabilities(res, state) if state else ([0.0] * n if "error" not in res else None)
-            if p is None:
-                row.notes.append(f"the learned model's call failed: {res.get('error')}")
-            else:
+            p = _read_system(row, truth, "learned", engine(train / "learned" / "learned.ubf", call), state)
+            if p is not None:
                 systems["learned"] = p
-            row.findings_left_out = dropped
+            row.findings_left_out = dropped.never_drawn
+            row.findings_not_exported = dropped.not_exported
         for name, fn in (extra or {}).items():
             systems[name] = fn(q, targets)
         result = usefulness.decision_quality(q, truth, systems, ref, seed)

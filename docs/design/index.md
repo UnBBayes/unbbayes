@@ -11,6 +11,7 @@ any large piece of work, so contributors can challenge the design before code ex
 | [Maven Central](maven-central.md) | Publishing releases to Maven Central under `org.unbbayes` (ADR) | In review | — |
 | [REST API v1](rest-v1.md) | The web server's REST API as a public, versioned contract (ADR) | In review | #1315 |
 | [Web login](web-login.md) | Google and GitHub sign-in, guests with limits, sharing and API tokens (ADR) | In review | #1346 |
+| [Web sign-in screens](web-sign-in-ux.md) | UX spec: sign-in dialog, guest banner and limits, keeping networks, account, sharing, tokens, where the privacy notice sits | In review | #1347 |
 | [Web editor look and gaps](web-editor-ux.md) | A modern web editor in the desktop's palette, and its feature gap with desktop | Approved | #895 |
 | [MCP server](mcp-server.md) | Why the MCP server is useful, when calling it beats the model computing, an evaluation, and the design ([prior work](mcp-server-prior-work.md), [scenario research](mcp-server-scenarios-research.md)) | Approved | #730 |
 | [MCP learning tools](mcp-learning.md) | How learning reaches the MCP tools: layering, packaging, time limits, data access | Approved | #1007 |
