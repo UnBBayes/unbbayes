@@ -111,4 +111,13 @@ class ErrorCodesDocTest {
 		assertEquals(400, ErrorCodes.status(ErrorCodes.BATCH_TOO_LONG).value());
 		assertEquals(400, ErrorCodes.status(ErrorCodes.NON_CANONICAL_ARGS).value());
 	}
+
+	/** The bounds action's refusals answer 422, like impossible_evidence: a valid question these findings or ranges cannot answer (#2838). */
+	@Test
+	void theBoundsRefusalsAre422() {
+		for (String code : new String[] { ActionException.BOUNDS_REFUSED, ActionException.BOUNDS_FINDING_NOT_HARD,
+				ActionException.BOUNDS_FINDING_STALE }) {
+			assertEquals(422, ErrorCodes.status(code).value(), code);
+		}
+	}
 }

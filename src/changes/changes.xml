@@ -12,6 +12,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2236">
 				Plug-ins PR-OWL 2 1.2.15 and PR-OWL 2 RL 1.0.10: every PR-OWL 2, PR-OWL 2 RL or MEDG file opened through Protege added its definitions mappers once more to the list that every later Protege editor kit gets, so the list grew by one or two entries per file for the whole session. A mapper that resolves the same ontology to the same file now takes the place of the earlier one; what a file opens to is unchanged. (2236)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2543">
+				Plug-ins UnBMiner 1.3.1, Medical Metaphor 1.3.1, AFIN Metaphor 1.3.1, PRM 0.2.1, PRM (RU) 0.3.1, MSBN 1.2.1, OOBN 1.4.1, Japanese OOBN resources 1.1.2, NoisyMax 0.2.1, SBN 0.2.1, Likelihood Weighting 1.3.1, Monte Carlo 1.2.1 and Gibbs 1.4.1: the README.txt in each plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page. (2543)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2620">
 				Plug-ins Gibbs Sampling 1.4.1, Logic Sampling (Monte Carlo) 1.2.1 and Likelihood Weighting 1.3.1: File > Open and Open from Gallery of a .net or XMLBIF network no longer ask which module to use, with Gibbs Sampling preselected. The three sampling tools ask for their network themselves from their menu items, so they no longer claim network files, and the network opens straight in the editor (as #565 and #1943 for the learning wizards). (2620)
 			</action>

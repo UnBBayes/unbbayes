@@ -187,7 +187,7 @@ logic of its own: it is routing, validation and the contract.
 | 412 | **new in v1:** `stale_version` |
 | 413 | `too_large` |
 | 414 | **new in v1:** `uri_too_long` (§5) |
-| 422 | `impossible_evidence`, `compile_failed`; **new in v1:** `idempotency_key_reused` |
+| 422 | `impossible_evidence`, `compile_failed`; **new in v1:** `idempotency_key_reused`; the refusals of the bounds action (#2589): `bounds_refused`, `bounds_finding_not_hard`, `bounds_finding_stale` |
 | 429 | `rate_limited`, with a `Retry-After` header and `details.retryAfterSeconds` |
 | 500 | `internal`, `load_failed` |
 | 503 | `busy`, `closed`, `not_committed`, with `Retry-After` |

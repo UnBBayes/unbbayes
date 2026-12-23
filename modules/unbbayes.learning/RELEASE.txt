@@ -110,6 +110,11 @@ Number	Request ID	Summary
 10	374		Virtual-evidence learning skipped cells that are not likelihoods without saying so; it now lists them.
 
 
+UNBBAYES PLUGIN - LEARNING VERSION 1.4.10
+----------------------------
+Released with UnBBayes 4.38.64 (its dist ZIP is an asset of the GitHub release v4.38.64). Its notes and changes.xml record no bug fixes or features for this version. This section was missing when it shipped (#2321).
+
+
 UNBBAYES PLUGIN - LEARNING VERSION 1.2.2
 ----------------------------
 BUG LIST		
