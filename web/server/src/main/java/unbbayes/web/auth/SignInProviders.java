@@ -1,6 +1,8 @@
 package unbbayes.web.auth;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.security.config.oauth2.client.CommonOAuth2Provider;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
@@ -32,6 +34,11 @@ record SignInProviders(List<ClientRegistration> registrations) {
 		};
 		return builder.clientName(p.name()).clientId(p.clientId()).clientSecret(p.clientSecret())
 				.redirectUri(baseUrl + CALLBACK + p.id()).build();
+	}
+
+	/** The providers' ids. */
+	Set<String> ids() {
+		return registrations.stream().map(ClientRegistration::getRegistrationId).collect(Collectors.toSet());
 	}
 
 	/** True if {@code id} is one of the providers. */

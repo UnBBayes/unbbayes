@@ -272,6 +272,29 @@ class SignInTest {
 		}
 		assertEquals(429, last.statusCode());
 		assertTrue(last.headers().firstValue("retry-after").isPresent());
+
+		// the sign-in button is a form: a browser goes back to its page, which says why
+		browser.headers.put("Accept", "text/html,application/xhtml+xml");
+		HttpResponse<String> page = browser.send("POST", "/auth/login/mock",
+				"returnTo=/account&_csrf=" + browser.cookies.get(SecurityConfig.CSRF_COOKIE));
+		assertEquals(302, page.statusCode());
+		assertEquals(SignInServer.BASE_URL + "/account?signin=busy", page.headers().firstValue("location").orElseThrow());
+	}
+
+	@Test
+	void aFormWithoutItsTokenSendsABrowserBackToItsPageAndStartsNothing() throws Exception {
+		TestBrowser browser = new TestBrowser();
+		browser.headers.put("Accept", "text/html");
+		for (String path : new String[] { "/auth/login/mock", "/account/link/mock" }) {
+			HttpResponse<String> back = browser.send("POST", path, "returnTo=/account");
+			assertEquals(302, back.statusCode());
+			assertEquals(SignInServer.BASE_URL + "/account?signin=expired", back.headers().firstValue("location").orElseThrow());
+			assertTrue(back.headers().allValues("set-cookie").stream().noneMatch(c -> c.startsWith("__Host-ubb_")));
+		}
+		assertEquals(SignInServer.BASE_URL + "/?signin=expired", browser.send("POST", "/auth/login/mock",
+				"returnTo=https://evil.test/").headers().firstValue("location").orElseThrow());
+		// only a form's own address redirects
+		assertEquals(403, browser.send("POST", "/auth/logout", "").statusCode());
 	}
 
 	@Test
