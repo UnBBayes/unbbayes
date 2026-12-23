@@ -2802,7 +2802,10 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 		for1: for (int i = 0; i < numCliques; i++) {
 			Clique clique1 = generatedCliques.get(i);
-			List<Integer> candidates = holders(cliquesByEquality, clique1.getNodesList().get(0), allCliques);
+			// every clique above starts with its own node, so the list is never empty; if it were (a subclass), the
+			// old scan of every later clique runs, as containsAll of an empty list is true
+			List<Integer> candidates = clique1.getNodesList().isEmpty() ? allCliques
+					: holders(cliquesByEquality, clique1.getNodesList().get(0), allCliques);
 			int from = Collections.binarySearch(candidates, i + 1);
 			for (int k = (from >= 0) ? from : -from - 1; k < candidates.size(); k++) {
 				int j = candidates.get(k);
