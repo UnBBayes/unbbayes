@@ -1,7 +1,7 @@
 # Aprender uma MTheory a partir de dados, do começo ao fim, sem janela
 
-<!-- RASCUNHO da #2583 (E4, metade sem janela). Só entra depois da E1 (#2580, PR #2715), com cada comando executado de novo na main.
-     Saídas abaixo: uma execução na PR #2715 em 5ec38c0b, núcleo 4.50.0 e plug-in MEBN 1.22.0 no jar da ponte, Java 21.
+<!-- #2583 (E4, metade sem janela). Saídas abaixo: uma execução na main em f9f8b97f (E1 #2715 já entrou) com esta página,
+     núcleo 4.50.0 e plug-in MEBN 1.22.0 no jar da ponte, Java 21.
      TODO(release): colar a saída do setup-java da instalação publicada. -->
 
 Este tutorial faz o ciclo inteiro de aprendizagem MEBN a partir de um terminal, num só comando. Ele parte de uma

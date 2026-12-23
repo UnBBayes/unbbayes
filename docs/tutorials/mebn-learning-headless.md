@@ -1,7 +1,7 @@
 # Learn an MTheory from data, end to end, without a window
 
-<!-- DRAFT for #2583 (E4, headless half). Merges only after E1 (#2580, PR #2715), with every command re-run on main.
-     Outputs below: a run on PR #2715 at 5ec38c0b, core 4.50.0 and MEBN plug-in 1.22.0 in the bridge jar, Java 21.
+<!-- #2583 (E4, headless half). Outputs below: a run on main at f9f8b97f (E1 #2715 merged) with this page,
+     core 4.50.0 and MEBN plug-in 1.22.0 in the bridge jar, Java 21.
      TODO(release): paste setup-java's output from the release install. -->
 
 This tutorial runs the whole MEBN learning cycle from a terminal, in one command. It starts from an MTheory whose
