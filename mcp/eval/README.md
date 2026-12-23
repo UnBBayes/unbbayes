@@ -103,6 +103,8 @@ parallel; Ollama runs one model at a time.
   achieved treewidth per network, and each query with its answer. Generated networks go to `work/`.
   `r1/arms.py` is the arms (#2562): one `run(item, model, workdir)` interface for each arm of the
   preregistration, a `ChatModel` interface (`StubModel` for the tests) and the scoring of one answer.
+  `r1/t4_conversations.py` is task T4 (#2565): the 12-turn conversations, the `no-tools` and `mcp` runners over `arms.ChatModel`,
+  and the residuals of the five identities with their turn. `r1/t4-manifest.json` has the questions and UnBBayes's answers.
 - `run_eval.py`: the harness (tasks, prompts, model back ends, a small MCP client, scoring).
 - `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning
   (the Learning plug-in), CPT fitting with a Dirichlet prior, SHD.
