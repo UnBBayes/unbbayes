@@ -4,6 +4,7 @@ import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -72,8 +73,11 @@ public class AuthProperties {
 		addBuiltIn(env, GITHUB, "GitHub");
 		Map<String, Oidc> oidc = Binder.get(env).bind(PREFIX + "oidc", Bindable.mapOf(String.class, Oidc.class))
 				.orElse(Map.of());
-		oidc.forEach((id, o) -> providers.add(new Provider(id, text(o.name()).isEmpty() ? id : text(o.name()),
-				text(o.clientId()), text(o.clientSecret()), text(o.issuerUri()))));
+		// by name: environment variables come in no order, and the dialog must not change from one start to the next
+		oidc.entrySet().stream().map(e -> new Provider(e.getKey(),
+				text(e.getValue().name()).isEmpty() ? e.getKey() : text(e.getValue().name()), text(e.getValue().clientId()),
+				text(e.getValue().clientSecret()), text(e.getValue().issuerUri())))
+				.sorted(Comparator.comparing(Provider::name).thenComparing(Provider::id)).forEach(providers::add);
 		this.baseUrl = text(env.getProperty(PREFIX + "base-url")).replaceAll("/+$", "");
 		this.allowedOrigins = env.getProperty("unbbayes.web.allowed-origins", String[].class, new String[0]);
 		this.address = env.getProperty("server.address", "");
@@ -104,7 +108,7 @@ public class AuthProperties {
 		return mode == AuthMode.ON;
 	}
 
-	/** The providers, in the order the sign-in dialog shows them: Google, GitHub, then the others. */
+	/** The providers, in the order the sign-in dialog shows them: Google, GitHub, then the others by name. */
 	public List<Provider> providers() {
 		return List.copyOf(providers);
 	}

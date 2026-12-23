@@ -64,12 +64,13 @@ menu. Today's editor exactly.
 - **A modal dialog**, 400 px wide, opened by `Sign in` or by a limit (§4). On a phone it's a full
   sheet.
 - **Provider buttons:**
-  - one per configured provider, in configuration order;
+  - one per configured provider: Google, GitHub, then the others by name (environment variables come in no
+    order);
   - each follows its provider's brand guidelines (logo, "Continue with …", neutral button);
   - each `POST`s to `/auth/login/{provider}` with CSRF (ADR §1).
   - A provider that isn't configured isn't shown.
 - **The privacy line** is always visible, never behind a link. `Privacy notice` opens `/privacy`
-  in a new tab.
+  in a new tab. Until that page exists (#1341), it opens the privacy section of the user guide.
 - **`Keep using as a guest`** closes the dialog and is a text button.
   - When a limit opened the dialog, it reads `Not now`.
 - **Return:** after the provider, the user lands back on the same page (the same-origin return

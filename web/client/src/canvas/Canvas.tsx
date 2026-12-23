@@ -138,7 +138,9 @@ function saveLeftPanel(open: boolean) {
 }
 
 function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
-  const { doc, beliefs, stale, status, deleted, rejection, history } = useNetwork(store);
+  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename } = useNetwork(store);
+  // with sign-in on, only its maker's browser may rename a network made before accounts (#2972)
+  const canRename = status !== 'closed' && mayRename;
   const expected = useExpectedUtilities(store, doc, status !== 'closed');
   const flow = useReactFlow();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
@@ -467,7 +469,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       }
       if (event.key === 'F2' && !mod && !event.shiftKey && !event.altKey) {
         event.preventDefault();
-        if (status !== 'closed') {
+        if (canRename) {
           setRenaming(true);
         }
         return;
@@ -499,7 +501,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [canPlace, undo, autoLayout, filterNodes, clearEvidence, status]);
+  }, [canPlace, undo, autoLayout, filterNodes, clearEvidence, status, canRename]);
 
   const selected = nodes.filter((n) => n.selected);
   /** Enters the findings of an evidence file (#962), as the desktop's EvidenceIO reads it. */
@@ -759,7 +761,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         list.push({ id, label, node: null, shortcut, run });
       }
     };
-    add('rename-network', messages.renameNetwork, () => setRenaming(true), 'F2', editing);
+    add('rename-network', messages.renameNetwork, () => setRenaming(true), 'F2', canRename);
     add('new-network', messages.newNetwork, newNetwork);
     add('open-file', messages.openFile, () => filePicker.current?.click());
     add('layout', messages.autoLayout, () => void autoLayout(), 'L', editing && doc.nodes.length > 0);
@@ -803,7 +805,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       node('print-table', messages.printTable, () => printTable(n.name), n.type === 'chance' && !!n.table && n.table.rows.length > 0);
     }
     return list;
-  }, [doc, status, messages, newNetwork, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable]);
+  }, [doc, status, messages, newNetwork, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename]);
 
   const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
 
@@ -853,7 +855,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         homeHref={homeUrl()}
         renaming={renaming}
         onRenaming={setRenaming}
-        onRename={doc && status !== 'closed' ? (name) => send({ action: 'rename_network', args: { name } }) : undefined}
+        onRename={doc && canRename ? (name) => send({ action: 'rename_network', args: { name } }) : undefined}
         fileItems={[
           { label: messages.newNetwork, onSelect: newNetwork },
           { label: messages.openFile, onSelect: () => filePicker.current?.click() },

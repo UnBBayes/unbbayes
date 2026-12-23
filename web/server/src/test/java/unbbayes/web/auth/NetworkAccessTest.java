@@ -162,8 +162,13 @@ class NetworkAccessTest {
 		}
 
 		void op(String action, String args) {
+			op(action, args, null);
+		}
+
+		void op(String action, String args, String ownerToken) {
 			ws.sendText(new JSONObject().put("type", "op").put("clientOpId", UUID.randomUUID().toString())
-					.put("baseVersion", 0).put("action", action).put("args", new JSONObject(args)).toString(), true).join();
+					.put("baseVersion", 0).put("action", action).put("args", new JSONObject(args))
+					.put("ownerToken", ownerToken).toString(), true).join();
 		}
 	}
 
@@ -367,6 +372,39 @@ class NetworkAccessTest {
 		socket.next("accepted");
 		assertEquals("anonymous", last(id).author());
 		socket.ws.abort();
+	}
+
+	/** The editor renames over its WebSocket, so the browser that made the network sends its owner token there (#2972). */
+	@Test
+	void theOwnerTokensHolderRenamesALegacyNetworkOverASocket() throws Exception {
+		String id = legacy();
+		String token = networks.issueOwnerToken(id);
+		Socket other = new Browser().open(id);
+		assertTrue(other.next("ready").getBoolean("renameNeedsToken"));
+		Socket maker = new Browser().open(id);
+		assertTrue(maker.next("ready").getBoolean("renameNeedsToken"), "the server cannot know yet who holds the token");
+		maker.op("rename_network", "{\"name\":\"Wrong\"}", "not-the-token");
+		assertEquals("not_owner", maker.next("rejected").getJSONObject("error").getString("code"));
+		maker.op("rename_network", "{\"name\":\"Garden\"}", token);
+		maker.next("accepted");
+		maker.op("batch", "{\"actions\":[{\"action\":\"rename_network\",\"args\":{\"name\":\"Garden 2\"}}]}", token);
+		maker.next("accepted");
+		// having sent it once gives this connection nothing
+		maker.op("rename_network", "{\"name\":\"Garden 3\"}");
+		assertEquals("not_owner", maker.next("rejected").getJSONObject("error").getString("code"));
+		// nobody else sees the token, and the log does not keep it
+		assertFalse(other.next("op").toString().contains(token));
+		assertFalse(networks.opsAfter(id, 0).toString().contains(token));
+
+		Browser ana = new Browser();
+		ana.signIn();
+		Socket own = ana.open(ana.create());
+		assertFalse(own.next("ready").has("renameNeedsToken"));
+		own.op("rename_network", "{\"name\":\"Mine too\"}");
+		own.next("accepted");
+		for (Socket socket : List.of(other, maker, own)) {
+			socket.ws.abort();
+		}
 	}
 
 	/** Found in the review of #2957: new_network over a socket renamed and emptied a legacy network. */

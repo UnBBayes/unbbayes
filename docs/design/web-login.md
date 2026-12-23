@@ -124,6 +124,9 @@ providers.
   access to it.
 - **The outcome** is added to that address for the editor: `signin=done`, `failed` (cancelled, or the
   answer didn't check out) or `error` (this server couldn't store it), and `provider=<id>`.
+  A start that is refused before it reaches the provider comes back too, because the button is a form and the
+  answer replaces the page: `signin=busy` (too many starts) or `expired` (no valid CSRF token). A client that
+  does not ask for HTML gets the plain 429 or 403.
 - **Signing out:** `POST /auth/logout` with the CSRF token ends the session and answers 204.
   `POST /api/account/sign-out-everywhere` ends every session of the account.
 - **The `SignedOut` event** (user id, and the session id or null for all of them) is published inside the
@@ -140,14 +143,21 @@ providers.
   - an identity that already opens another account stays there, and an account has at most one identity
     per provider;
   - linking doesn't replace the session. The outcome comes back as `signin=linked`, `link-failed`,
-    `link-taken` (it opens another account) or `link-exists` (another identity of that provider is linked).
-- **Unlinking:** `DELETE /api/account/identities/{provider}`. The last one is refused (409
-  `last_sign_in_method`); the account's row is locked meanwhile, so two unlinks at once can't remove both.
+    `link-error` (this server couldn't store it), `link-taken` (it opens another account) or `link-exists`
+    (another identity of that provider is linked).
+
+  This stops an attacker attaching their Google account to a victim's account.
+- **Linking and unlinking need a recent sign-in:** at most 10 minutes ago in this session (the Uber TL's
+  ruling on #2954). Otherwise a stolen session could add a provider of its own, which outlives "Sign out
+  everywhere". It counts from when the session was made, not from `authenticated_at`, which can be old right
+  after a sign-in. A link then comes back with `signin=sign-in-again`; an unlink answers 403
+  `recent_sign_in_required`.
+- **Unlinking:** `DELETE /api/account/identities/{provider}`. It is refused (409
+  `last_sign_in_method`) unless another linked provider still works on this server; the
+  account's row is locked meanwhile, so two unlinks at once can't remove both.
   Unlinking ends no session: the account page has "Sign out everywhere" for that.
 - **Display name:** `PATCH /api/account` with `{"displayName": …}`, 1 to 40 characters, without control or
   invisible formatting characters.
-
-  This stops an attacker attaching their Google account to a victim's account.
 - **Identity:**
   - **Google:** `sub`. The `name` is taken as a display name the user can edit.
   - **GitHub:** the numeric `id` (the `login` can change), plus the `name` or `login` as the display
@@ -348,6 +358,10 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 
 - A caller who can't read a network gets **`404 unknown_network`**, so ids aren't confirmed.
 - A signed-in caller without the needed role gets `403 forbidden_role`.
+- **Renaming from the editor** goes over the WebSocket, as every edit does. Where only the owner token's holder may rename,
+  the server's `ready` message says `renameNeedsToken`, and the editor sends the token its browser keeps inside the rename
+  op, never in the URL (#2972). The server checks it for each such op and keeps it neither in the log nor for the connection.
+  A browser without the token is offered no rename.
 - Nobody replaces a network with a new one (`new_network`, `create_network`), its owner included: REST has no such action
   on a network, and the WebSocket answers `not_allowed`.
 - With `auth.mode=off`, every network made is `legacy`, and `legacy` networks behave as before accounts. **A network made
