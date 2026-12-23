@@ -196,6 +196,30 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 	}
 
 	/**
+	 * Hands {@link #getLocalIRIMappers()} to {@link ProtegeManager} for the editor kits it creates. Each mapper is
+	 * registered with the ontology IRIs of {@link #getLocalOntologyIRIs()}, so that the mappers of the next file
+	 * opened, new objects with the same mapping, take the place of these instead of piling up (#2236).
+	 */
+	void registerLocalIRIMappers() {
+		IRI[] ontologyIRIs = this.getLocalOntologyIRIs().toArray(new IRI[0]);
+		for (OWLOntologyIRIMapper mapper : this.getLocalIRIMappers()) {
+			ProtegeManager.addIRIMapperForNewEditorKits(mapper, ontologyIRIs);
+		}
+	}
+
+	/**
+	 * The ontology IRIs by which {@link #registerLocalIRIMappers()} tells two mappers apart: two mappers of one
+	 * class that resolve each of these to the same document do the same thing (#2236).
+	 *
+	 * @return the PR-OWL 2 definitions IRI; subclasses that resolve more definitions may add theirs
+	 */
+	protected List<IRI> getLocalOntologyIRIs() {
+		List<IRI> iris = new ArrayList<IRI>();
+		iris.add(IRI.create(PROWL2_NAMESPACEURI));
+		return iris;
+	}
+
+	/**
 	 * Tells whether a mapper resolves an ontology IRI to a local copy, that is, to a document that is not
 	 * read over HTTP or HTTPS. When the plug-in's copy of the PR-OWL 2 definitions is not found,
 	 * {@link OWLAPICompatiblePROWL2IO} maps their IRI to itself: such a mapper reads the network and
@@ -231,9 +255,7 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 		
 		// resolve the definitions ontologies to the copies the plug-in ships, not to www.pr-owl.org: Protege
 		// loads the file with its own manager, which knows only the https redirection (#2177, as #601 did for RL)
-		for (OWLOntologyIRIMapper mapper : this.getLocalIRIMappers()) {
-			ProtegeManager.addIRIMapperForNewEditorKits(mapper);
-		}
+		this.registerLocalIRIMappers();
 		
 		// specify the bundle laucher that the desired URI is from file (this will set up the system properties and force protege to load this file)
 		this.getProtegeBundleLauncher().setDefaultOntolgyURI(uri);

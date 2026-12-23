@@ -52,6 +52,7 @@ public class PluginProblemsNoticeTest {
 		String text = PluginProblemsNotice.text(Arrays.asList(PROBLEM), bundle(Locale.ENGLISH), docs);
 		assertTrue(text, text.startsWith("These plug-ins are in the plugins folder but cannot be used"));
 		assertTrue(text, text.contains("- " + PROBLEM));
+		assertTrue("the reason is each problem's own, not the header's (#2866)", !text.contains("because a plug-in they need"));
 		assertTrue(text, text.contains("unzip it into the plugins folder, then restart UnBBayes"));
 		assertTrue(text, text.contains("shown once per session"));
 		assertTrue(text, text.endsWith("How to install a plug-in: " + DocsLinks.SITE + "get-started/install/"));
