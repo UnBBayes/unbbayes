@@ -244,6 +244,8 @@ want to share, keep `--read-only` on, and stop the tunnel when you are done.
 
 ## 9. How sure is the answer? Ranges and bounds
 
+This step needs MCP 1.3.0 or later. Its downloads already include the UnBBayes core that `bounds` needs (4.51.0).
+
 A published number often comes as a range: "the sensitivity is between 0.85 and 0.95". When Claude enters a
 table with `set_cpt`, it can record that range next to the number (`range`, with the `source` and `reference`),
 and `bounds` then answers with the lowest and the highest probability over every choice of numbers inside
@@ -290,8 +292,8 @@ The ranges are saved with the network, in `DiseaseTest.net.provenance.json` next
 `bounds` gives the same answer after `save_network` and `open_network`. The maths and the limits are in the
 [design note](../design/interval-answers.md).
 
-The desktop editor shows the same answer. Save the network (`save_network`), open the `.net` file in UnBBayes and
-compile it: under the evidence tree, **Bounds from the tables' ranges** gives the lowest and highest probability of
+The desktop editor shows the same answer, from UnBBayes 4.51.0. Save the network (`save_network`), open the `.net`
+file in UnBBayes and compile it: under the evidence tree, **Bounds from the tables' ranges** gives the lowest and highest probability of
 each state of the node you choose, with the method, and follows the findings you set by double-clicking a state.
 It reads the ranges from the side file, and it appears only for a network saved with ranges.
 
@@ -299,6 +301,39 @@ It reads the ranges from the side file, and it appears only for a network saved 
 
 !!! success "Checked by a test"
     `McpTutorialBoundsStepTest` runs the calls above and compares the result with the table, in English and in
+    Portuguese.
+
+## 10. A tidy drawing
+
+A network that Claude builds one node at a time gets its nodes in the order they were added, not in the order of
+cause and effect. `layout_network` arranges the whole drawing in one step, which matters when you open the saved file in
+UnBBayes. The question:
+
+> Use UnBBayes. Build a network for a house alarm, node by node: Mary calls, the alarm, John calls, a burglary, an
+> earthquake. A burglary or an earthquake sets off the alarm, and the alarm makes John and Mary call. Then arrange it.
+
+The calls (this step needs MCP 1.3.0 or later):
+
+```text
+[tool] new_network {"name": "House alarm"}
+[tool] add_node {"name": "MaryCalls", "states": ["yes", "no"]}
+[tool] add_node {"name": "Alarm", "states": ["on", "off"]}
+[tool] add_node {"name": "JohnCalls", "states": ["yes", "no"]}
+[tool] add_node {"name": "Burglary", "states": ["yes", "no"]}
+[tool] add_node {"name": "Earthquake", "states": ["yes", "no"]}
+[tool] add_edge {"from": "Burglary", "to": "Alarm"}
+[tool] add_edge {"from": "Earthquake", "to": "Alarm"}
+[tool] add_edge {"from": "Alarm", "to": "JohnCalls"}
+[tool] add_edge {"from": "Alarm", "to": "MaryCalls"}
+[tool] layout_network {}
+```
+
+`layout_network` answers "Arranged 5 nodes in 3 layers, causes above effects.": Burglary and Earthquake at the top, Alarm
+below them, JohnCalls and MaryCalls at the bottom. Only the positions change, and `undo` puts every node back. A network
+made in one call with `create_network` is already arranged this way.
+
+!!! success "Checked by a test"
+    `McpTutorialLayoutStepTest` runs the calls above, checks the three layers and the undo, in English and in
     Portuguese.
 
 ## Where to go next
