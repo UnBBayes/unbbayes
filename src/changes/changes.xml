@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2689">
+				Plug-in MEBN 1.23.0: loading a knowledge base file (.plm) no longer goes through a file called Temp.plm in the working directory. Two knowledge bases loading at once (two programs started in one folder, or two queries in one program) overwrote and deleted that file under each other, so one could load the other's modules (a PowerLoom NoSuchContextException) or the other's findings (a wrong SSBN). Each load now writes its own temporary file and deletes it after. Found by running the module's tests in two JVMs at once. (2689)
+			</action>
 			<action dev="Rommel Carvalho" type="update" issue="2693">
 				Core: compiling a large network into a junction tree is faster, with the same junction tree. Matching each node to its smallest clique and separator (associateCliques), and dropping the cliques contained in another (cliques), compared every node or clique with every other; they now look only at the cliques and separators that hold the node, from an index, in the same order and with the same tests. The dynamic compilation of a network of 2,000 nodes in the MarkovEngine tests takes under a quarter of the time it did (86 s to 19 s on a Mac), and the whole MarkovEngineTest class 58 s instead of 152 s. A test runs the old and the new code on the bundled networks, influence diagrams and random networks and finds the same cliques, associations and links.
 			</action>
