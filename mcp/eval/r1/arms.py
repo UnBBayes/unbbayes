@@ -116,6 +116,7 @@ class ArmResult:
     output_tokens: int = 0
     seconds: float = 0.0
     transcript: list = field(default_factory=list)
+    sandbox: str = None         # code arms: "sandbox-exec" or "off" (results.py requires it on those arms' lines)
 
 
 def score(result, item):
@@ -193,6 +194,7 @@ class CodeArm(Arm):
         return sys.executable
 
     def execute(self, item, model, workdir, result):
+        result.sandbox = sandbox.state()
         python = self.prepare(item, workdir)
         prompt = self.prompt(item)
         messages = [{"role": "user", "content": prompt}]
@@ -283,6 +285,7 @@ class ProbLog(Arm):
                 % (run_eval.net_text(item.spec), item.question(), names))
 
     def execute(self, item, model, workdir, result):
+        result.sandbox = sandbox.state()
         prompt = self.prompt(item)
         messages = [{"role": "user", "content": prompt}]
         result.transcript.append({"role": "user", "text": prompt})
@@ -318,7 +321,8 @@ def run_problog(program, python, workdir, timeout=CODE_TIMEOUT):
     path = os.path.join(workdir, "model.pl")
     with open(path, "w") as f:
         f.write(program)
-    stdout, stderr, rc = sandbox.run([python, "-W", "ignore", "-m", "problog", path], workdir, python, timeout)
+    stdout, stderr, rc = sandbox.run([python, "-W", "ignore", "-m", "problog", path], workdir, python, timeout,
+                                    exec_subpaths=sandbox.problog_bin(python))
     return stdout, stderr if rc else ""
 
 

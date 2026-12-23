@@ -96,6 +96,75 @@ class Sandbox(unittest.TestCase):
         finally:
             server.close()
 
+    def test_no_other_program_can_be_started(self):
+        for argv in (["/usr/bin/osascript", "-e", "return 1"], ["/usr/bin/open", "-a", "Calculator"], ["/bin/ls", "/"],
+                     ["/bin/sh", "-c", "echo hi"], ["/usr/bin/curl", "--version"]):
+            code = "import subprocess\nr = subprocess.run(%r, capture_output=True, text=True)\nprint('ran', r.returncode)" % argv
+            out, err, rc = self.run_py(code)
+            self.assertNotEqual(rc, 0, argv)
+            self.assertIn("PermissionError", err, argv)
+            self.assertNotIn("ran", out)
+        # the control: outside the sandbox the same call runs
+        out, err, rc = self.run_py("import subprocess\nprint(subprocess.run(['/bin/ls', '/'], capture_output=True).returncode)",
+                                   sandboxed=False)
+        self.assertEqual((rc, out.strip()), (0, "0"), err)
+
+    def test_the_interpreter_can_still_start_itself(self):
+        code = ("import subprocess, sys\n"
+                "print(subprocess.run([sys.executable, '-I', '-c', 'print(7)'], capture_output=True, text=True).stdout.strip())")
+        out, err, rc = self.run_py(code)
+        self.assertEqual((rc, out.strip()), (0, "7"), err)
+
+    def test_apple_events_are_denied(self):
+        self.assertIn("(deny appleevent-send)", sandbox.profile(self.work, sys.executable))
+        self.assertIn("(deny process-exec*)", sandbox.profile(self.work, sys.executable))
+
+    def test_a_forked_grandchild_dies_with_the_timeout(self):
+        marker = os.path.join(self.work, "grandchild.pid")
+        code = ("import os, time\n"
+                "pid = os.fork()\n"
+                "if pid == 0:\n"
+                "    open(%r, 'w').write(str(os.getpid()))\n"
+                "    time.sleep(300)\n"
+                "else:\n"
+                "    time.sleep(300)\n" % marker)
+        out, err, rc = arms.run_code(code, sys.executable, self.work, timeout=2)
+        self.assertEqual(rc, -1)
+        pid = int(open(marker).read())
+        for _ in range(50):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+            import time
+            time.sleep(0.1)
+        else:
+            os.kill(pid, 9)
+            self.fail("the grandchild %d outlived the timeout" % pid)
+
+    def test_a_grandchild_left_behind_by_a_finished_program_is_killed_too(self):
+        marker = os.path.join(self.work, "left.pid")
+        code = ("import os, time\n"
+                "pid = os.fork()\n"
+                "if pid == 0:\n"
+                "    open(%r, 'w').write(str(os.getpid()))\n"
+                "    time.sleep(300)\n"
+                "else:\n"
+                "    time.sleep(1)\n"
+                "    print('done')\n" % marker)
+        out, err, rc = arms.run_code(code, sys.executable, self.work, timeout=30)
+        self.assertEqual(rc, 0, err)
+        pid = int(open(marker).read())
+        import time
+        time.sleep(0.5)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
+
+    def test_the_sandbox_state_is_recorded(self):
+        self.assertEqual(sandbox.state(), "sandbox-exec")
+        with mock.patch.dict(os.environ, {"R1_SANDBOX": "off"}):
+            self.assertEqual(sandbox.state(), "off")
+
     def test_a_program_that_never_ends_is_stopped(self):
         out, err, rc = arms.run_code("while True: pass", sys.executable, self.work, timeout=1)
         self.assertEqual(rc, -1)

@@ -4,6 +4,9 @@ pgmpy-code-no-repair (PREREGISTRATION-R1.md section 3: "a Python sandbox").
 On macOS the program runs under `sandbox-exec` with a profile that
 - denies all network access (sockets, including to localhost);
 - denies every write except inside the working folder (and /dev/null);
+- denies sending Apple events (so `osascript` or `open` cannot make Terminal or another app run commands outside the
+  sandbox) and allows executing only the Python interpreter itself: a program cannot start `osascript`, `open`,
+  `curl`, a shell or any other binary;
 - denies reading anything under /Users except the working folder and the folders the Python interpreter itself
   needs (its prefix, its base prefix, its site-packages): so the contents of ~/.ssh, ~/.aws, the home folder and other
   projects are unreadable. (File names and sizes can still be stat'ed: the profile denies reading data, not metadata,
@@ -14,7 +17,7 @@ is what the run machine has. Without it (other systems) `SandboxUnavailable` is 
 run model-written code unsandboxed unless R1_SANDBOX=off is set, which only tests do.
 """
 import os
-import shutil
+import signal
 import subprocess
 
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
@@ -52,37 +55,80 @@ def quote(path):
     return '"%s"' % path.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def profile(workdir, python):
+def profile(workdir, python, exec_subpaths=()):
+    """The sandbox-exec profile. Executing is allowed only for the interpreter's own file (its real path and the
+    path it was started by); Apple events are denied; see the module docstring for the rest."""
     work = os.path.realpath(workdir)
+    execs = "\n".join(["(allow process-exec (literal %s))" % quote(p)
+                       for p in sorted({os.path.realpath(python), os.path.abspath(python)})]
+                      + ["(allow process-exec (subpath %s))" % quote(os.path.realpath(p)) for p in exec_subpaths])
     reads = "\n".join("(allow file-read-data (subpath %s))" % quote(p) for p in [work] + python_paths(python))
     return """(version 1)
 (allow default)
 (deny network*)
+(deny appleevent-send)
+(deny process-exec*)
+%s
 (deny file-write*)
 (allow file-write* (subpath %s) (literal "/dev/null") (literal "/dev/dtracehelper"))
 (deny file-read-data (subpath "/Users"))
 %s
-""" % (quote(work), reads)
+""" % (execs, quote(work), reads)
 
 
-def command(argv, workdir, python):
+def command(argv, workdir, python, exec_subpaths=()):
     """The command line that runs argv inside the sandbox (raises SandboxUnavailable where there is none)."""
     if not available():
         raise SandboxUnavailable("no sandbox here (sandbox-exec is macOS only); run the harness on the run machine, or "
                                  "set R1_SANDBOX=off for harmless programs only")
     path = os.path.join(workdir, ".sandbox.sb")
     with open(path, "w") as f:
-        f.write(profile(workdir, python))
+        f.write(profile(workdir, python, exec_subpaths))
     return [SANDBOX_EXEC, "-f", path] + list(argv)
 
 
-def run(argv, workdir, python, timeout):
+def state():
+    """What a result line records for a code arm: "sandbox-exec" when programs run sandboxed, "off" when not."""
+    return "sandbox-exec" if enabled() else "off"
+
+
+def run(argv, workdir, python, timeout, exec_subpaths=()):
     """Runs argv in workdir, sandboxed unless R1_SANDBOX=off; HOME and TMPDIR are the working folder.
-    Returns (stdout, stderr, returncode); a timeout is (\"\", message, -1)."""
+
+    exec_subpaths: folders whose programs may also be started (ProbLog's compiler; see problog_bin).
+    The program runs in its own process group, and the whole group is killed when it finishes or times out, so a
+    grandchild it forked cannot outlive it. Its output goes to files in the working folder, so a grandchild that
+    keeps the output open cannot hold the harness. Returns (stdout, stderr, returncode); a timeout is
+    ("", message, -1)."""
     env = {"PATH": "/usr/bin:/bin", "HOME": workdir, "TMPDIR": workdir}
-    full = command(argv, workdir, python) if enabled() else list(argv)
-    try:
-        out = subprocess.run(full, capture_output=True, text=True, timeout=timeout, cwd=workdir, env=env)
-        return out.stdout, out.stderr, out.returncode
-    except subprocess.TimeoutExpired:
+    full = command(argv, workdir, python, exec_subpaths) if enabled() else list(argv)
+    out_path, err_path = os.path.join(workdir, ".stdout"), os.path.join(workdir, ".stderr")
+    with open(out_path, "w") as out_f, open(err_path, "w") as err_f:
+        proc = subprocess.Popen(full, stdout=out_f, stderr=err_f, cwd=workdir, env=env, start_new_session=True)
+        try:
+            proc.wait(timeout=timeout)
+            timed_out = False
+        except subprocess.TimeoutExpired:
+            timed_out = True
+        finally:
+            kill_group(proc)
+            proc.wait()
+    with open(out_path, errors="replace") as f:
+        out = f.read()
+    with open(err_path, errors="replace") as f:
+        err = f.read()
+    if timed_out:
         return "", "timed out after %d s" % timeout, -1
+    return out, err, proc.returncode
+
+
+def problog_bin(python):
+    """The folder of ProbLog's bundled compiler (dsharp, ...), which the problog arm may start."""
+    return [os.path.join(p, "problog", "bin") for p in python_paths(python) if p.endswith("site-packages")]
+
+
+def kill_group(proc):
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)         # the group's id is the child's pid (start_new_session)
+    except (ProcessLookupError, PermissionError):
+        pass

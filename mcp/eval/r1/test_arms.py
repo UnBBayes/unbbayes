@@ -165,6 +165,12 @@ class CodeArms(ArmTest):
         self.assertTrue(arms.score(result, self.item)["correct"])
         self.assertEqual(result.repairs, 0)
 
+    def test_code_arms_record_the_sandbox_state(self):
+        result = arms.ARMS["stdlib-code"]().run(self.item, arms.StubModel([STDLIB_PROGRAM]), self.work())
+        self.assertEqual(result.sandbox, "off")           # these offline tests run with R1_SANDBOX=off
+        result = arms.ARMS["no-tools"]().run(self.item, arms.StubModel([ANSWER]), self.work())
+        self.assertIsNone(result.sandbox)
+
     def test_one_repair_round_after_an_error(self):
         broken = "```python\nprint(1/0)\n```"
         model = arms.StubModel([broken, STDLIB_PROGRAM])
