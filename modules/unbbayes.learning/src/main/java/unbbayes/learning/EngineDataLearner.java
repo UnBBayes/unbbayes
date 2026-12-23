@@ -213,7 +213,8 @@ public class EngineDataLearner implements DataLearner {
 	 * <li>Absent (core 4.50.0): no limit. That core cannot carry one: its {@code Request} has no time
 	 * argument, and its only maker, the core's {@code learn_network}, takes no {@code time_limit_seconds}.
 	 * The first such read logs once that the limit needs core 4.51.0 or later, so it is not silent.</li>
-	 * <li>A getter that throws, or cannot be called, is an error: never a quiet "no limit".</li>
+	 * <li>A getter that throws, cannot be called or does not return {@code double} is an error: never a quiet
+	 * "no limit".</li>
 	 * </ul>
 	 * Remove this class, and call {@code request.getSearchSeconds()} directly, when Learning's core pin
 	 * moves to a release that has it (#2656).
@@ -227,6 +228,8 @@ public class EngineDataLearner implements DataLearner {
 		private static final Logger LOGGER = Logger.getLogger(EngineDataLearner.class.getName());
 
 		private final Method getter;
+		/** Why the getter cannot be used although it exists (a wrong return type), or null. */
+		private final String unusable;
 		private final AtomicBoolean logged = new AtomicBoolean();
 
 		/** @param requestClass {@code DataLearner.Request}, or a stand-in in tests */
@@ -235,12 +238,18 @@ public class EngineDataLearner implements DataLearner {
 			try {
 				found = requestClass.getMethod("getSearchSeconds");
 			} catch (NoSuchMethodException e) {
-				found = null;
+				found = null; // core 4.50.0: absent
 			}
-			getter = found != null && found.getReturnType() == double.class ? found : null;
+			getter = found;
+			// a getter of another type is not core 4.50.0: an error when read, never "no limit" (not thrown
+			// here, where it would break the class's loading and so every learning action)
+			unusable = found != null && found.getReturnType() != double.class
+					? requestClass.getName() + ".getSearchSeconds() returns " + found.getReturnType().getName()
+							+ ", not double"
+					: null;
 		}
 
-		/** @return whether this core's request has the limit */
+		/** @return whether this core's request has the limit (a getter of the wrong type counts as present) */
 		boolean present() {
 			return getter != null;
 		}
@@ -255,6 +264,9 @@ public class EngineDataLearner implements DataLearner {
 					LOGGER.info(NO_LIMIT_ON_THIS_CORE);
 				}
 				return 0;
+			}
+			if (unusable != null) {
+				throw new IllegalStateException(unusable);
 			}
 			try {
 				return (Double) getter.invoke(request);

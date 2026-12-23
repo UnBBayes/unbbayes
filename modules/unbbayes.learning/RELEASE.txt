@@ -10,7 +10,6 @@ Number	Request ID	Summary
 
 BUG LIST
 Number	Request ID	Summary
-1	2650	Learning 1.17.0 did not compile against core 4.50.0, the released core it pins (unbbayes.core.release): EngineDataLearner called DataLearner.Request.getSearchSeconds, which is new in core 4.51.0. It now reads that method by reflection (EngineDataLearner.SearchSecondsBridge), so the release builds on core 4.50.0. The search time limit from learn_network needs core 4.51.0 or later.
 
 UNBBAYES PLUGIN - LEARNING VERSION 1.16.0
 ----------------------------

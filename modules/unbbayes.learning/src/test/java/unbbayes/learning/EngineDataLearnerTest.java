@@ -277,6 +277,25 @@ public class EngineDataLearnerTest {
 		}
 	}
 
+	/** A Request whose getter has the wrong type. */
+	public static final class LongRequest {
+		public long getSearchSeconds() {
+			return 4;
+		}
+	}
+
+	/** A getter that does not return double is an error naming the type, never a quiet "no limit" (#2650). */
+	@Test
+	public void aGetterOfTheWrongTypeIsAnError() {
+		EngineDataLearner.SearchSecondsBridge bridge = new EngineDataLearner.SearchSecondsBridge(LongRequest.class);
+		try {
+			bridge.read(new LongRequest());
+			fail("a getter returning long must not read as no limit");
+		} catch (IllegalStateException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("returns long, not double"));
+		}
+	}
+
 	/**
 	 * On core 4.50.0 (no getSearchSeconds) the search has no deadline, and the first read says once that the
 	 * limit needs core 4.51.0 or later (#2650): never silent.
