@@ -140,8 +140,11 @@ The rule looks at each table and what it reads, because that is where the error 
 
 The Research lead wrote this rule and checked it against direct integration on 400 random small networks. A numeric
 parent read by a threshold agreed within 1e-9, both with point evidence and with a threshold child. The two approximate
-cases can be far off: up to 0.28 with evidence on part of a bin, and up to 0.30 in the worst bin for an observed logistic
-child with 8 bins ([the ruling](https://github.com/UnBBayes/unbbayes/pull/2869)).
+cases can be far off: up to 0.28 with evidence on part of a bin
+([the ruling](https://github.com/UnBBayes/unbbayes/pull/2869)), and 0.30 in the worst bin for an observed probit child in
+experiment 2B, with 8 equal-width bins and two tails
+([`results.json`](https://github.com/UnBBayes/unbbayes/blob/main/docs/research/evaluation/bounded-discretization/results.json),
+`rep_estimate_worst_err`).
 
 **Comparing two numeric nodes** (`X < Y`) is not a comparison with a constant, so it is approximate. If `Y` is observed at
 `y0`, it becomes one: it is exact when `y0` is an edge of `X`'s bins, and approximate otherwise.
