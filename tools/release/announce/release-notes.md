@@ -70,9 +70,9 @@ Each plug-in ZIP below was installed into a fresh copy of this download and chec
 ## Known limits
 
 - **Not on Maven Central yet.** `org.unbbayes:unbbayes:4.51.0` is held to **2027-01-01 (UTC)** by Central's monthly cap on new artifact versions. Until then, use the download.
-- After observations that can't all be true, every probability shows as 0 with no message. If one of them is then removed, the numbers look normal but are wrong. **Reset beliefs** and entering the evidence again gives the right ones (#2923; also in 4.50.0).
-- Many strong observations can give a wrong answer with no error when they contradict each other. In a test on one node with three states, 15 observations for each state were enough. Very many observations that agree can show NaN instead of an answer; 100 were enough in the same test (#2923; also in 4.50.0).
-- The probability of the evidence can be far too large when many nodes are observed (#2916; also in 4.50.0).
+- After observations that can't all be true, every probability shows as 0 with no message. If one of them is then removed, the numbers look normal but are wrong. **Reset beliefs** and entering the evidence again gives the right ones (#2923; also in 4.50.0; a fix is planned for 4.51.1).
+- Many strong observations can give a wrong answer with no error when they contradict each other. In a test on one node with three states, 15 observations for each state were enough. Very many observations that agree can show NaN instead of an answer; 100 were enough in the same test (#2923; also in 4.50.0; a fix is planned for 4.51.1).
+- The probability of the evidence can be far too large when many nodes are observed (#2916; also in 4.50.0; a fix is planned for 4.51.1).
 - **Bounds** take only findings of the form "the node is in state S". They follow a double-clicked finding at once, while the beliefs wait for Propagate evidence (#2867).
 - **Open dialogs.** With the sampling plug-ins installed (Gibbs Sampling, Logic Sampling, Likelihood Weighting Sampling), opening a network asks which module should handle it. Pick **Probabilistic Network** to open it in the editor with exact inference (junction tree), as the tutorials do ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
 - **Open dialogs.** With the PR-OWL 2 RL plug-in installed, opening a `.ubf` file asks for the file format. Pick **UnBBayes File with PR-OWL 2.0** for PR-OWL 2 models ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
