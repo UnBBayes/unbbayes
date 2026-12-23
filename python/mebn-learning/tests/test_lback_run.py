@@ -324,3 +324,52 @@ def test_one_fits_on_training_rows_only_and_records_its_slots(tmp_path):
     sampled(tmp_path / "w2" / "test" / "data", speeds=("Fast", "Slow"))
     other = lback_dq.one_system(tmp_path / "w2" / "train", tmp_path / "w2" / "test" / "data", tmp_path / "o2", 3, POP)
     assert other(q, [("o1", "T0"), ("o2", "T0")]) == p
+
+
+def _rows():
+    src = [
+        {"id": "0:o1|0:T0", "Object": "0:o1", "TimeStep": "0:T0", "Speed": "Fast"},
+        {"id": "1:o1|1:T0", "Object": "1:o1", "TimeStep": "1:T0", "Speed": "Slow"},
+        {"id": "1:o2|1:T0", "Object": "1:o2", "TimeStep": "1:T0", "Speed": "Fast"},
+    ]
+    return src, [r["Speed"] for r in src], [("o1", "T0"), ("o2", "T0")]
+
+
+def test_check_rows_ties_each_imported_row_to_its_source_row():
+    src, imported, targets = _rows()
+    tr, te = lback_dq.check_rows(src, "Speed", imported, targets, entity_table=False)
+    assert tr.tolist() == [0] and te.tolist() == [1, 2]
+    ents = [{"id": "0:o1", "ObjectType": "a"}, {"id": "1:o9", "ObjectType": "b"}]
+    assert lback_dq.check_rows(ents, "ObjectType", ["a", "b"], [("o9",)], entity_table=True)[1].tolist() == [1]
+
+
+def test_check_rows_fails_on_a_reordered_import():
+    src, imported, targets = _rows()
+    with pytest.raises(ValueError, match="imported row 0"):
+        lback_dq.check_rows(src, "Speed", imported[1:] + imported[:1], targets, entity_table=False)
+
+
+def test_check_rows_fails_on_a_row_count_other_targets_or_a_third_world():
+    src, imported, targets = _rows()
+    with pytest.raises(ValueError, match="2 imported rows for 3"):
+        lback_dq.check_rows(src, "Speed", imported[:2], targets, entity_table=False)
+    with pytest.raises(ValueError, match="not the target's instances"):
+        lback_dq.check_rows(src, "Speed", imported, targets[::-1], entity_table=False)
+    src[0]["id"] = "2:o1|2:T0"
+    with pytest.raises(ValueError, match="worlds other than"):
+        lback_dq.check_rows(src, "Speed", imported, targets, entity_table=False)
+
+
+def test_a_failed_reference_call_is_noted_on_its_row(tmp_path):
+    folder = tmp_path / "w"
+    train = train_run(folder / "train")
+    data = sampled(folder / "test" / "data")
+
+    def engine(model, call):
+        if model.name == "original.ubf":
+            return {"error": {"code": "SSBN_FAILED", "message": "x"}}
+        return {"answers": [{"states": ["Object_TimeStep__Speed_s0"], "marginals": [1.0]} for _ in call["queries"]]}
+
+    (row,) = lback_dq.evaluate(train, data, POP, [usefulness.DecisionQuery("Speed", "Fast")], engine, 7)
+    assert any("reference's call failed" in n and "SSBN_FAILED" in n for n in row.notes)
+    assert row.result.no_lift == "the engine cannot compute the reference"

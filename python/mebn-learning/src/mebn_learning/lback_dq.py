@@ -304,7 +304,10 @@ def evaluate(
             rows.append(row)
             continue
         truth = [world.values[q.target][a] == q.state for a in targets]
-        ref = probabilities(engine(train / "original.ubf", original_call(world, q.target, known)), q.state)
+        ref_result = engine(train / "original.ubf", original_call(world, q.target, known))
+        ref = probabilities(ref_result, q.state)
+        if ref is None:
+            row.notes.append(f"the reference's call failed: {ref_result.get('error')}")
         systems: dict[str, list[float]] = {}
         if attr is None:
             row.notes.append("the learned model has no template for the target")
@@ -377,6 +380,36 @@ def combined_data(train_data: Path, test_data: Path, out: Path) -> Path:
     return out
 
 
+def check_rows(source: list[dict], column: str, imported: list[str], targets: list, entity_table: bool):
+    """The rows of the target's table in the import, tied to the combined source rows: ``(tr, te)``.
+
+    ``import`` renumbers rows and keeps no id, so each imported row is checked against its source row: the same number
+    of rows, and the same value of the target column in every row (``imported``, the labels of the imported values).
+    Then ``tr`` are the rows whose source id is in world 0 (the training world) and ``te`` those in world 1, and the test
+    rows' arguments, in order, must be ``targets``. Raises ``ValueError`` on any mismatch, so that no test row can enter
+    a fit unseen (checked even when Python runs with ``-O``)."""
+    import numpy as np
+
+    if len(source) != len(imported):
+        raise ValueError(f"{column}: {len(imported)} imported rows for {len(source)} source rows")
+    for i, (row, value) in enumerate(zip(source, imported)):
+        if row[column] != value:
+            raise ValueError(f"{column}: imported row {i} is {value!r}, its source row {row['id']} is {row[column]!r}")
+    worlds = [row["id"].split(":", 1)[0] for row in source]
+    if set(worlds) - {"0", "1"}:
+        raise ValueError(f"{column}: rows of worlds other than 0 (training) and 1 (test): {sorted(set(worlds))}")
+    tr = np.array([i for i, w in enumerate(worlds) if w == "0"], dtype=np.int64)
+    te = np.array([i for i, w in enumerate(worlds) if w == "1"], dtype=np.int64)
+    if entity_table:
+        args = [(_name(source[i]["id"]),) for i in te]
+    else:
+        keys = [c for c in source[0] if c != "id" and c != column and ":" in source[0][c]]
+        args = [tuple(_name(source[i][c]) for c in keys) for i in te]
+    if args != [tuple(t) for t in targets]:
+        raise ValueError(f"{column}: the test rows are not the target's instances in order")
+    return tr, te
+
+
 def one_system(train: Path, test_data: Path, work: Path, seed: int, population: Mapping):
     """``ONE`` (plan section 3.2, as H5 runs it): for each candidate slot of the target, the state of one random related
     instance; the set of at most two slots with the best BDeu score plus the uniform prior; the table fitted on the
@@ -401,23 +434,18 @@ def one_system(train: Path, test_data: Path, work: Path, seed: int, population: 
     given = {r["node"] for r in population.get("relations", [])}
     resident_of = {a.name: a.name.split(".", 1)[1] for a in schema.attrs}
 
-    def world_of(table: str) -> np.ndarray:
-        with open(sampled / f"{table}.csv", newline="", encoding="utf-8") as fh:
-            return np.array([row["id"].startswith("1:") for row in csv.DictReader(fh)])
-
     def fn(q: usefulness.DecisionQuery, targets: list) -> list[float]:
         attr = next(n for n, r in resident_of.items() if r == q.target)
         a = schema.attr(attr)
-        test = world_of(a.etype)
-        tr, te = np.flatnonzero(~test), np.flatnonzero(test)
-        if len(te) != len(targets):
-            raise ValueError(f"{q.target}: {len(te)} test rows for {len(targets)} instances")
+        with open(sampled / f"{a.etype}.csv", newline="", encoding="utf-8") as fh:
+            source = list(csv.DictReader(fh))
+        imported = [labels[attr][v] for v in values[attr]]
+        tr, te = check_rows(source, q.target, imported, targets, a.etype in population["entities"])
         known = (set(q.known) | given) if q.known is not None else set(resident_of.values()) - {q.target}
         allowed = {n for n, r in resident_of.items() if r in known and n != attr}
         cand = candidate_slots(schema, attr, 2, allowed=allowed)
-        # train and test are imported together only to share states: no test row may enter a fit, and the target column
-        # of the test world is never read (only ytr, the training rows of the target, is)
-        assert not test[tr].any() and test[te].all() and len(tr) + len(te) == len(test)
+        # train and test are imported together only to share states: check_rows has tied every imported row to its
+        # source row, so tr are the training world's rows only; the test world's target column is never read (only ytr)
         ytr = values[attr][tr]
         k = labels[attr].index(q.state) if q.state in labels[attr] else None
         key = f"{q.origin}:{q.target}={q.state}"
