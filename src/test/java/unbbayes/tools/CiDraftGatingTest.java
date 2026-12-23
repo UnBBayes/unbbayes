@@ -74,6 +74,9 @@ public class CiDraftGatingTest {
 			if (name.equals("select")) {
 				continue; // always runs, even on a draft: it only reads the diff
 			}
+			if (name.equals("compat")) {
+				continue; // only for a push to main (#1613, #2622), so it never runs for a pull request
+			}
 			if (name.equals("nightly-report")) {
 				continue; // only for the schedule event (#1613), so it never runs for a pull request
 			}

@@ -180,21 +180,18 @@ jobs:
           scope: core
           complete: ${{ job.status == 'success' }}
 
-  # The same tests without any display (issue #424): GUI tests must skip themselves when
-  # headless, as they do for users who run UnBBayes from the command line (#403).
-  headless:
-    # not on a draft pull request (see the header)
-    if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.draft == false
+  # On a push to main (where `select` does not run, #1610), which compatibility jobs the pushed range needs (#1613).
+  # Its own small job, not a step of `headless` (#2622): newer-java, launchers and learning-macos read only these
+  # outputs, and waiting for headless's tests held them back about 2.3 minutes on every run, pull requests included.
+  # Skipped on every other event, so the outputs are empty: the jobs read `select`'s answer first, then this one,
+  # with `!= 'false'`, so an empty value runs the job.
+  compat:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     permissions:
       contents: read
       actions: read  # `gh run list`, to find the last main Build that ran (#1613)
-    # On a push to main (where `select` does not run, #1610) this job also says which compatibility jobs the
-    # pushed range needs (#1613). Empty on every other event: the jobs read `select`'s answer first, then this
-    # one, with `!= 'false'`, so an empty value runs the job.
     outputs:
       newer_java: ${{ steps.compat.outputs.newer_java }}
       launchers: ${{ steps.compat.outputs.launchers }}
@@ -213,7 +210,6 @@ jobs:
       # the diff of two trees needs no history.
       - name: Pick the compatibility jobs the pushed range needs
         id: compat
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -229,6 +225,22 @@ jobs:
             python3 tools/ci/select_jobs.py --event push --ref "$GITHUB_REF" --before "$base" --github-output "$GITHUB_OUTPUT"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The same tests without any display (issue #424): GUI tests must skip themselves when
+  # headless, as they do for users who run UnBBayes from the command line (#403).
+  headless:
+    # not on a draft pull request (see the header)
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -267,11 +279,11 @@ jobs:
   newer-java:
     name: newer-java (25, 27)
     # not on a draft pull request (see the header), and not when the change does not need it (select)
-    needs: [select, headless]
+    needs: [select, compat]
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      (needs.select.outputs.newer_java || needs.headless.outputs.newer_java) != 'false'
+      (needs.select.outputs.newer_java || needs.compat.outputs.newer_java) != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -702,11 +714,11 @@ jobs:
   # (issue #424, launchers #80, #304).
   launchers:
     # not on a draft pull request (see the header), and not when the change does not need it (select)
-    needs: [select, headless]
+    needs: [select, compat]
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      (needs.select.outputs.launchers || needs.headless.outputs.launchers) != 'false'
+      (needs.select.outputs.launchers || needs.compat.outputs.launchers) != 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -774,12 +786,12 @@ jobs:
   learning-macos:
     # not on a draft pull request (see the header), not on any pull request (below), and not when the change does not
     # need it (select). The draft guard stays: CiDraftGatingTest requires it on every job except build.
-    needs: [select, headless]
+    needs: [select, compat]
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       github.event_name != 'pull_request' &&
-      (needs.select.outputs.learning_macos || needs.headless.outputs.learning_macos) != 'false'
+      (needs.select.outputs.learning_macos || needs.compat.outputs.learning_macos) != 'false'
     # macos-15-intel, not macos-latest (#2070): on 2026-12-15 the macOS arm64 pool (macos-latest = macOS 26 arm64) cancelled
     # this job with 0 steps on every main build ("not acquired by Runner of type hosted even after multiple attempts"),
     # while macos-15-intel got a runner in all 5 of the day's mcp-packages runs.

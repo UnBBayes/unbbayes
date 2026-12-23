@@ -15,7 +15,10 @@ import org.json.JSONObject;
  * <p>
  * A relation "given as data" is a parentless resident node whose value comes from the population, never from the MTheory (plan amendment 2,
  * section 2.6): rule V2, one argument and an entity as value (for example {@code Location(obj) = rgn}), or rule V3, two arguments and a
- * true-or-false value. Everything else is sampled by UnBBayes with these relations as findings.
+ * true-or-false value; or a gate, one argument and a true-or-false value (a subclass given as data, which a context reads, such as
+ * {@code isProcurementFinished(c1)}). Everything else is sampled by UnBBayes with these relations as findings. A context that reads a variable the
+ * population does not give is left unknown, and UnBBayes then fails while grounding, so every variable a context reads must be given.
+ * Arguments go in the resident node's argument order (its argument numbers), which the grounding checks against the types.
  * <p>
  * The JSON form is
  * <pre>
