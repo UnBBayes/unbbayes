@@ -274,7 +274,6 @@ public class RoundTripTest {
 					}
 				}
 				controller.setCurrentMFrag(largest);
-				controller.getScreen().getGraphPane().update(); // the node shapes; the window is never shown, so nothing else makes them
 				// the edition pane that holds the graph (the network window's own), not a second one from getMebnEditionPane()
 				java.awt.Component pane = javax.swing.SwingUtilities.getAncestorOfClass(unbbayes.gui.mebn.MEBNEditionPane.class,
 						controller.getScreen().getGraphPane());

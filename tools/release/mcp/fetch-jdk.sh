@@ -33,7 +33,7 @@ else
 fi
 [ "$actual" = "$sum" ] || { echo "fetch-jdk.sh: SHA-256 of $name is $actual, expected $sum" >&2; exit 1; }
 case "$name" in
-*.zip) unzip -q "$dest/$name" -d "$out" ;;
+*.zip) "$HERE/../../ci/unzip-any.sh" "$dest/$name" "$out" ;; # unzip, or 7z on the Windows runners (#1783)
 *) tar -xzf "$dest/$name" -C "$out" ;;
 esac
 rm -f "$dest/$name"

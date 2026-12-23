@@ -50,7 +50,7 @@ The code above is included in this page, when the site is built, from the test
 
 ### Query a MEBN (UBF) without a window
 
-*Coming in the MEBN plug-in 1.21.0 (it is on `main`, not yet released).* A MEBN model in a UBF file
+*From the MEBN plug-in 1.22.0.* A MEBN model in a UBF file
 (PR-OWL 1), with its PowerLoom facts, is queried in two calls from the `unbbayes.prs.mebn` module:
 
 ```java
@@ -69,11 +69,19 @@ Each call builds its own SSBN with the Laskey algorithm the GUI uses, so the pos
 `float32` (the junction tree's precision, said in the result), not a promise of any tolerance. The facts and findings of the PowerLoom file are used as the GUI uses them, and the findings you pass
 count for that call only, and a finding that contradicts a fact of the file is an error. `Options` switches pruning off,
 caps the cells of the largest clique and sets a time limit; every failure has an
-`ErrorCode` (unknown node, entity or state, a cap or a time limit hit, an SSBN that could not be built).
+`ErrorCode` (unknown node, entity or state, a cap or a time limit hit, an SSBN that could not be built, findings of
+probability zero). Findings that the model rules out, alone or together, leave a question with no posterior: the call
+fails with `IMPOSSIBLE_EVIDENCE`, naming the question and the SSBN's findings, where MEBN 1.22.0 answered with all zeros
+(#2731). The zero is checked in double precision, so evidence that is only very improbable is not reported as impossible.
 SSBNs grow fast: the StarTrek example's situation 1 gives 33 nodes and a largest clique of 140,625 cells for most
 questions, so on models of that size or larger set `maxCells` as the guard, since a time limit cannot stop the engine's
-thread. The cap is checked after the build, once the junction tree exists: it refuses the answer, but it does not bound
-the memory or the time the build itself takes. Give the JVM the heap the largest SSBN you expect needs.
+thread. With the cap, a node whose own table passes it is refused before the tables are filled; the largest clique is
+checked after the build. Without a cap the engine's own budgets still apply (#2592): a node's table may have at most
+the heap over 2,048 bytes a cell (`Runtime.maxMemory() / 2048`, and at least 1,048,576 cells) and the estimated junction tree at most 100,000,000, both checked before any table is built, and
+`maxCells` replaces the first. Over a budget the call fails with `CELL_CAP_EXCEEDED`, naming the node or clique. The
+system properties `unbbayes.mebn.maxTableCells` and `unbbayes.mebn.maxJunctionTreeCells` change them for the whole
+program (0 turns a check off); `SSBNTableBudget` gives the measurements behind the defaults. Give the JVM the heap the
+largest SSBN you expect needs.
 `new Options().doublePosterior(true)` adds, per answer, the posterior summed out again in double precision on the SSBN's
 own junction tree, labelled in the result as a record beside the float32 answer, never a replacement. A learned MTheory
 has no entities of its own: `query(model, entities, findings, questions, options)` adds them for the call. A name the
@@ -82,7 +90,8 @@ Where entities may come from: a finding's entities must be instances of the mode
 entities; a question's entities may also come from the PowerLoom file (`.plm`). An entity known only to the `.plm` is an
 `UNKNOWN_ENTITY` error in a finding.
 Entity names stay as in the file. Calls are safe to repeat in one JVM (hundreds of queries give identical
-numbers) but run one at a time: PowerLoom is one engine per process. The tests
+numbers) but run one at a time: PowerLoom is one engine per process. In 1.22.0, a query whose SSBN cannot be built can make later
+calls in the same program fail; the next MEBN release fixes this (#1771). The tests
 ([`HeadlessMebnTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/HeadlessMebnTest.java))
 check the posteriors of the shipped VehicleIdentification and StarTrek examples to 1e-6; the VehicleIdentification
 values are derived without UnBBayes, by an enumeration that

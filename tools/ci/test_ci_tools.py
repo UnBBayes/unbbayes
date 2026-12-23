@@ -104,12 +104,43 @@ class ShardTest(unittest.TestCase):
         # `select` does not run on a push (#1610), so its outputs are empty there and each use falls back to the
         # list of every shard; that literal is the only place the workflow names the shards, and equals modules-shard.py
         self.assertEqual(1, yml.count(fallback), 'the hosted matrix carries the fallback; the Mac matrix has none (route.mac is empty, not every shard)')
-        self.assertEqual(1, len(re.findall(r'\["[a-z-]+"(?:, "[a-z-]+")*\]', yml)))
+        self.assertEqual(1, len(re.findall(r'\["[a-z0-9-]+"(?:, "[a-z0-9-]+")*\]', yml)))
+
+    def test_learning_mebn_is_one_shard_with_every_test(self):
+        """#2679: the H9 bar is back in `learning-mebn` (it had two shards of half the theories, #2533): the whole
+        module, no test filter and no -Dh9.slice, in one shard and nowhere else."""
+        modules = shard.all_modules()
+        self.assertEqual(['unbbayes.learning.mebn'], shard.shard_modules('learning-mebn', modules))
+        self.assertEqual(['learning-mebn'], [n for n in shard.SHARDS if 'unbbayes.learning.mebn' in shard.shard_modules(n, modules)])
+        self.assertNotIn('unbbayes.learning.mebn', shard.SPLIT)
+        self.assertEqual('', shard.test_filter('learning-mebn'))
+        self.assertEqual([], shard.ARGS.get('learning-mebn', []))
+        self.assertEqual([], [n for n in shard.SHARDS if n.startswith('learning-mebn-h9')])
+        self.assertEqual(len(modules), len(shard.check(modules)))
+
+    def test_every_run_command_of_a_shard_passes_its_args(self):
+        yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
+        self.assertEqual(2, yml.count('modules-shard.py --args'))                 # the hosted and the Mac pick step
+        # the nightly slow profile's flag follows the shard's args (#2786; pinned in test_nightly_full_tests.py)
+        self.assertEqual(2, yml.count('$SHARD_ARGS $NIGHTLY_ARGS test'))
 
     def test_the_shard_list_as_json_is_every_shard(self):
         import json, subprocess, sys
         out = subprocess.check_output([sys.executable, str(HERE / 'modules-shard.py'), '--shards-json'], text=True)
         self.assertEqual(shard.SHARDS, json.loads(out))
+
+    def test_the_shard_names_need_no_modules_folder(self):
+        # the verdict job checks out only tools/ci (#2690): `verify` asks for the names there, without modules/pom.xml
+        import json, shutil, subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'tools' / 'ci').mkdir(parents=True)
+            copy = Path(d) / 'tools' / 'ci' / 'modules-shard.py'
+            shutil.copy(HERE / 'modules-shard.py', copy)
+            self.assertFalse((Path(d) / 'modules').exists())
+            lines = subprocess.check_output([sys.executable, str(copy), '--shards'], text=True).split()
+            self.assertEqual(shard.SHARDS, lines)
+            as_json = subprocess.check_output([sys.executable, str(copy), '--shards-json'], text=True)
+            self.assertEqual(shard.SHARDS, json.loads(as_json))
 
 
 class RouteTest(unittest.TestCase):

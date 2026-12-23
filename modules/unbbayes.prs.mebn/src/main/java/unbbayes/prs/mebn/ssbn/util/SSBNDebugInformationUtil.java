@@ -27,6 +27,34 @@ public class SSBNDebugInformationUtil {
 	
 	private static Boolean enabled = true;
 	private static boolean isToAssertPath = false;
+
+	/**
+	 * The name of the property that turns on saving each SSBN to disk (#2778): the system property, or the line of UnBBayes'
+	 * application.properties, {@code unbbayes.prs.mebn.ssbn.util.SSBNDebugInformationUtil.save=true}.
+	 */
+	public static final String SAVE_PROPERTY = SSBNDebugInformationUtil.class.getCanonicalName() + ".save";
+
+	/**
+	 * Whether {@link #printNetworkInformation(ILogManager, SSBN)} also saves the network as an XMLBIF file and the log as a .log
+	 * file under examples/MEBN/SSBN of the working folder. Off by default (#2778): the save was most of the time of a small query,
+	 * left files nobody asked for in the working folder of API and headless users, and two queries at once wrote to the same path.
+	 * The log itself (the text appended to the log manager, as shown by the GUI's SSBN log) does not depend on it.
+	 */
+	private static boolean saveToDisk = false;
+
+	static {
+		try {
+			String save = System.getProperty(SAVE_PROPERTY);
+			if (save == null) {
+				Object property = ApplicationPropertyHolder.getProperty().get(SAVE_PROPERTY);
+				save = (property == null) ? null : property.toString();
+			}
+			saveToDisk = Boolean.parseBoolean((save == null) ? null : save.trim());
+		} catch (Exception e) {
+			Debug.println(SSBNDebugInformationUtil.class, "Could not load application property " + SAVE_PROPERTY
+			+ ". The SSBN is not saved to disk -> " + e.getMessage());
+		}
+	}
 	
 	static {
 		try {
@@ -67,26 +95,6 @@ public class SSBNDebugInformationUtil {
 		String netName = "";
 		
 		
-		//The SSBN information will be save at the directory examples/MEBN/SSBN. 
-		//If this past don't exists, will be created (the examples pastes already 
-		//have to exists. 
-		String nameDirectory = "examples" + File.separator + "MEBN" + File.separator + 
-		"SSBN";
-		
-		File directory = new File(nameDirectory); 
-		if(!directory.exists()){
-			boolean isCreated = false;
-			if (isToAssertPath()) {
-				isCreated = directory.mkdirs(); 
-			} else {
-				isCreated = directory.mkdir(); 
-			}
-			if (!isCreated) {
-				Debug.println(SSBNDebugInformationUtil.class, "Failed to access or create folder to store log/debug and SSBN info: " + directory);
-				return;
-			}
-		}
-		
 		for(Query query: ssbn.getQueryList()){
 			netName+= query.getResidentNode(); 
 			for(OVInstance ov: query.getArguments()){
@@ -98,23 +106,44 @@ public class SSBNDebugInformationUtil {
 			ssbn.getProbabilisticNetwork().setName(netName);
 		}
 		
-		nameDirectory = "examples" + File.separator + "MEBN" + File.separator + 
+		//The SSBN is saved, when asked (#2778), at the directory examples/MEBN/SSBN of the working folder.
+		//If this folder doesn't exist, it is created (the examples folders already
+		//have to exist, unless isToAssertPath).
+		String nameDirectory = "examples" + File.separator + "MEBN" + File.separator + 
 		"SSBN" + File.separator + netName;
-		
-		directory = new File(nameDirectory); 
-		if(!directory.exists()){
-			directory.mkdir(); 
+		File file = null;
+		if (saveToDisk) {
+			File directory = new File("examples" + File.separator + "MEBN" + File.separator + "SSBN"); 
+			if(!directory.exists()){
+				boolean isCreated = false;
+				if (isToAssertPath()) {
+					isCreated = directory.mkdirs(); 
+				} else {
+					isCreated = directory.mkdir(); 
+				}
+				if (!isCreated) {
+					Debug.println(SSBNDebugInformationUtil.class, "Failed to access or create folder to store log/debug and SSBN info: " + directory);
+					return;
+				}
+			}
+			
+			directory = new File(nameDirectory); 
+			if(!directory.exists()){
+				directory.mkdir(); 
+			}
+			
+			file = new File(nameDirectory + File.separator +  netName  + ".xml");
+			
+			Debug.println("Saved: " + file.getAbsolutePath());
 		}
-		
-		File file = new File(nameDirectory + File.separator +  netName  + ".xml");
-		
-		Debug.println("Saved: " + file.getAbsolutePath());
 		
 		logManager.appendln("\n"); 
 		logManager.appendln("  |-------------------------------------------------------");
 		logManager.appendln("  |Network: ");
 		logManager.appendln("  |" + netName);
-		logManager.appendln("  | (" + file.getAbsolutePath() + ")");
+		if (file != null) {
+			logManager.appendln("  | (" + file.getAbsolutePath() + ")");
+		}
 		
 		logManager.appendln("  |\n  |Current node's branch: ");
 		for(Query query: ssbn.getQueryList()){
@@ -138,6 +167,10 @@ public class SSBNDebugInformationUtil {
 		}
 		logManager.appendln("  |-------------------------------------------------------");
 		logManager.appendln("\n"); 
+		
+		if (file == null) {
+			return;
+		}
 		
 	    XMLBIFIO netIO = new XMLBIFIO(); 
 		
@@ -183,20 +216,26 @@ public class SSBNDebugInformationUtil {
 		String nameDirectory = "examples" + File.separator + "MEBN" + File.separator + 
 		"SSBN" + File.separator + queryName;
 		
-		File directory = new File(nameDirectory); 
-		if(!directory.exists()){
-			directory.mkdir(); 
+		File file = null;
+		if (saveToDisk) {
+			// written only when asked (#2778)
+			File directory = new File(nameDirectory); 
+			if(!directory.exists()){
+				directory.mkdir(); 
+			}
+			
+			file = new File(nameDirectory + File.separator +  netName  + ".xml");
+			
+			Debug.println("Saved: " + file.getAbsolutePath());
 		}
-		
-		File file = new File(nameDirectory + File.separator +  netName  + ".xml");
-		
-		Debug.println("Saved: " + file.getAbsolutePath());
 		
 		logManager.appendln("\n"); 
 		logManager.appendln("  |-------------------------------------------------------");
 		logManager.appendln("  |Network: ");
 		logManager.appendln("  |" + netName);
-		logManager.appendln("  | (" + file.getAbsolutePath() + ")");
+		if (file != null) {
+			logManager.appendln("  | (" + file.getAbsolutePath() + ")");
+		}
 		
 		logManager.appendln("  |\n  |Current node's branch: ");
 		logManager.appendln("  |" + queryNode.getName());
@@ -224,6 +263,9 @@ public class SSBNDebugInformationUtil {
 //			e.printStackTrace();
 //		}
 		
+		if (file == null) {
+			return;
+		}
 		try {
 			logManager.writeToDisk("teste.txt", false);
 		} catch (IOException e) {
@@ -322,6 +364,22 @@ public class SSBNDebugInformationUtil {
 	 */
 	public static void setEnabled(boolean enabled) {
 		SSBNDebugInformationUtil.enabled = enabled;
+	}
+
+	/**
+	 * @return whether {@link #printNetworkInformation(ILogManager, SSBN)} also saves the SSBN (XMLBIF) and its log under
+	 * examples/MEBN/SSBN of the working folder; false unless {@link #SAVE_PROPERTY} or {@link #setSaveToDisk(boolean)} asks (#2778)
+	 */
+	public static boolean isSaveToDisk() {
+		return saveToDisk;
+	}
+
+	/**
+	 * @param saveToDisk true to also save each SSBN (XMLBIF) and its log under examples/MEBN/SSBN of the working folder, as
+	 * every query did before #2778; the log text does not depend on it
+	 */
+	public static void setSaveToDisk(boolean saveToDisk) {
+		SSBNDebugInformationUtil.saveToDisk = saveToDisk;
 	}
 
 	/**

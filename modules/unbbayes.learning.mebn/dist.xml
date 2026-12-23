@@ -1,0 +1,33 @@
+<!-- The preview plug-in zip of unbbayes.learning.mebn (#2582; Uber TL's ruling A): a mebn-learning release asset only,
+     never on Maven Central. Built by: mvn -f modules/unbbayes.learning.mebn/pom.xml package org.apache.maven.plugins:maven-assembly-plugin:single -->
+<assembly>
+	<id>dist</id>
+	<formats>
+		<format>zip</format>
+	</formats>
+	<includeBaseDirectory>false</includeBaseDirectory>
+	<fileSets>
+		<fileSet>
+			<directory>plugins/unbbayes.learning.mebn/</directory>
+			<outputDirectory>${artifactId}-${version}/</outputDirectory>
+			<includes>
+				<include>plugin.xml</include>
+				<include>README.txt</include>
+			</includes>
+		</fileSet>
+		<fileSet>
+			<directory>./</directory>
+			<outputDirectory>${artifactId}-${version}/</outputDirectory>
+			<includes>
+				<include>RELEASE.txt</include>
+			</includes>
+		</fileSet>
+		<fileSet>
+			<directory>target/</directory>
+			<outputDirectory>${artifactId}-${version}/</outputDirectory>
+			<includes>
+				<include>${project.build.finalName}.jar</include>
+			</includes>
+		</fileSet>
+	</fileSets>
+</assembly>

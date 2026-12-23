@@ -1,4 +1,4 @@
-# Builds the Java bridge jar from the RELEASED core and plug-in and runs the first-use check on it (#2100). Read-only: it is called by
+# Builds the Java bridge jar and the preview plug-in zip (#2714) from the RELEASED core and plug-in and runs the first-use check on the jar (#2100). Read-only: it is called by
 # mebn-learning-bridge.yml (tag: build, then publish) and mebn-learning-bridge-check.yml (pull request: build only, nothing uploaded).
 name: mebn-learning bridge jar build
 
@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       upload:
-        description: keep the jar and its checksum as a workflow artifact (for the publish job)
+        description: keep the jar, the plug-in zip and their checksums as a workflow artifact (for the publish job)
         type: boolean
         default: false
     outputs:
@@ -20,8 +20,9 @@ permissions:
 env:
   UV_VERSION: '0.13.12'
   UV_LOCKED: '1'
-  # The released core the jar is built on (also the MEBN plug-in zip's release); the same pin as the plug-ins' unbbayes.core.release.
-  CORE_RELEASE: '4.49.0'
+  # The released core the jar is built on (also the MEBN plug-in zip's release). v4.50.0 ships MEBN 1.22.0, the first with
+  # HeadlessMebnCli, which `mebn-learning compare` runs for its queries (#2581); the plug-ins' unbbayes.core.release pin is still 4.49.0.
+  CORE_RELEASE: '4.50.0'
 
 jobs:
   build:
@@ -73,6 +74,18 @@ jobs:
           mkdir -p "$RUNNER_TEMP/release/mebn-learning-v$VERSION"
           uv run python bridge/build_bridge.py --version "$VERSION" --core-release "$CORE_RELEASE" --out "$RUNNER_TEMP/release/mebn-learning-v$VERSION"
 
+      # the preview plug-in zip of unbbayes.learning.mebn (Tools > Learn MTheory from data..., #2582) from the same released core and MEBN
+      # plug-in, without Maven, load-checked by the core's PluginLoadCheck; a release asset next to the jar, never on Maven Central (#2714).
+      # On a tag, plugin.xml must give the release's version; on a pull request it builds whatever plugin.xml says.
+      - name: Build the preview plug-in zip
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          version_arg=()
+          [ "$REF_TYPE" = tag ] && version_arg=(--version "$VERSION")
+          uv run python bridge/build_plugin_zip.py "${version_arg[@]}" --core-release "$CORE_RELEASE" --out "$RUNNER_TEMP/release/mebn-learning-v$VERSION"
+
       # the first-use flow, from the built file: no Maven, an empty cache, nothing unprompted on the screen
       - name: First use against the built jar
         env:
@@ -99,9 +112,27 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          export MEBN_LEARNING_CLASSPATH="$RUNNER_TEMP/release/mebn-learning-v$VERSION/mebn-learning-bridge-$VERSION.jar"
+          # a copy outside the release folder: the bridge writes its home folder (<jar>.home) next to the jar it runs, and the
+          # release folder must hold only the assets (the publish job uploads every file in it, #1761)
+          mkdir -p "$RUNNER_TEMP/java-tests"
+          cp "$RUNNER_TEMP/release/mebn-learning-v$VERSION/mebn-learning-bridge-$VERSION.jar" "$RUNNER_TEMP/java-tests/"
+          export MEBN_LEARNING_CLASSPATH="$RUNNER_TEMP/java-tests/mebn-learning-bridge-$VERSION.jar"
           test -f "$MEBN_LEARNING_CLASSPATH"
-          uv run pytest -q -rs tests/test_h9_forms_java.py tests/test_mtheory_cli.py
+          uv run pytest -q -rs tests/test_h9_forms_java.py tests/test_mtheory_cli.py tests/test_compare.py tests/test_imported_query_java.py tests/test_e2e_java.py
+
+      # the release folder holds the assets and nothing else: a stray file or folder would be uploaded to the release
+      - name: Check the release folder holds only the assets
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cd "$RUNNER_TEMP/release/mebn-learning-v$VERSION"
+          # the zip's version is plugin.xml's (equal to $VERSION on a tag, checked by build_plugin_zip.py); on a pull request they may differ
+          zips=(unbbayes.learning.mebn-*-dist.zip)
+          [ "${#zips[@]}" -eq 1 ] && [ -f "${zips[0]}" ] || { echo "::error::expected one plug-in zip, found: ${zips[*]}"; exit 1; }
+          printf '%s\n' "mebn-learning-bridge-$VERSION.jar" "mebn-learning-bridge-$VERSION.jar.sha256" "${zips[0]}" "${zips[0]}.sha256" \
+            | sort > "$RUNNER_TEMP/want.txt"
+          ls -A | sort > "$RUNNER_TEMP/assets.txt"
+          diff "$RUNNER_TEMP/want.txt" "$RUNNER_TEMP/assets.txt" || { echo "::error::the release folder holds more or less than the four assets"; exit 1; }
 
       - uses: actions/upload-artifact@v7
         if: inputs.upload

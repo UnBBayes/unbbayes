@@ -11,6 +11,7 @@ any large piece of work, so contributors can challenge the design before code ex
 | [Maven Central](maven-central.md) | Publishing releases to Maven Central under `org.unbbayes` (ADR) | In review | — |
 | [REST API v1](rest-v1.md) | The web server's REST API as a public, versioned contract (ADR) | In review | #1315 |
 | [Web login](web-login.md) | Google and GitHub sign-in, guests with limits, sharing and API tokens (ADR) | In review | #1346 |
+| [Web sign-in screens](web-sign-in-ux.md) | UX spec: sign-in dialog, guest banner and limits, keeping networks, account, sharing, tokens, where the privacy notice sits | In review | #1347 |
 | [Web editor look and gaps](web-editor-ux.md) | A modern web editor in the desktop's palette, and its feature gap with desktop | Approved | #895 |
 | [MCP server](mcp-server.md) | Why the MCP server is useful, when calling it beats the model computing, an evaluation, and the design ([prior work](mcp-server-prior-work.md), [scenario research](mcp-server-scenarios-research.md)) | Approved | #730 |
 | [MCP learning tools](mcp-learning.md) | How learning reaches the MCP tools: layering, packaging, time limits, data access | Approved | #1007 |
@@ -18,6 +19,7 @@ any large piece of work, so contributors can challenge the design before code ex
 | [Influence-diagram nodes](influence-diagram-nodes.md) | UX spec: expected utilities on compiled decision and utility nodes, full node names, light and dark, desktop and web | In review | #1039 |
 | [MEBN editor 2.0](mebn-editor-2.md) | UX spec: the MEBN editor revamp, with tool bars with words, a query side panel, MFrag shapes on the canvas palette, light and dark, EN and PT | In review | #2206 |
 | [MEBN on Java 21 and 25](mebn-java-21-25.md) | Spike: the MEBN and PR-OWL modules on Java 21 and 25, latent risks in the old OWL stack, and why #344 goes before #1436 | Decided | #1772 |
+| [Interval answers](interval-answers.md) | Lower and upper posteriors from table ranges (strong extension): exact by vertex enumeration, labelled outer bound beyond a size limit | In review | #2586, #1335 |
 | [Template](template.md) | The skeleton for a new design doc | — | — |
 
 ## How it works

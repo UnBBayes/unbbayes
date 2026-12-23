@@ -44,19 +44,7 @@
     "T0"
    ],
    "node": "DangerToSelf",
-   "marginals": [
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 13,
-   "states": [
-    "Hi",
-    "Low",
-    "Medium",
-    "Un"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -64,49 +52,17 @@
     "T1"
    ],
    "node": "DangerToSelf",
-   "marginals": [
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 16,
-   "states": [
-    "Hi",
-    "Low",
-    "Medium",
-    "Un"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["ST0"],
    "node": "ItExists",
-   "marginals": [
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["ST1"],
    "node": "ItExists",
-   "marginals": [
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["R0"],
@@ -193,21 +149,7 @@
   {
    "args": ["Z0"],
    "node": "ZoneEShips",
-   "marginals": [
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 1,
-   "states": [
-    "C0",
-    "C1",
-    "C2",
-    "C3",
-    "MoreThan3"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -303,23 +245,7 @@
   {
    "args": ["ST1"],
    "node": "OperatorSpecies",
-   "marginals": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 3,
-   "states": [
-    "Absurd",
-    "Cardassian",
-    "Friend",
-    "Klingon",
-    "Romulan",
-    "Unknown"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -375,17 +301,7 @@
   {
    "args": ["ST1"],
    "node": "CloakMode",
-   "marginals": [
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 5,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["ST0"],
@@ -411,23 +327,7 @@
   {
    "args": ["ST1"],
    "node": "StarshipClass",
-   "marginals": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   "ssbnNodes": 4,
-   "states": [
-    "Absurd",
-    "Cruiser",
-    "Explorer",
-    "Freighter",
-    "Frigate",
-    "WarBird"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [

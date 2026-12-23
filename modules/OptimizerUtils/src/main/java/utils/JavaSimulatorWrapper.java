@@ -3,6 +3,7 @@ import io.IModelCenterWrapperIO;
 import io.ModelCenterMatrixStyleWrapperIO;
 import io.ModelCenterWrapperIO;
 
+import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -1394,7 +1395,7 @@ public class JavaSimulatorWrapper extends SimulatedUserStatisticsCalculator {
 			}
 			File tempFile = File.createTempFile(fileNamePrefix + "_" + i, ".csv", tempFolder);
 			tempFile.deleteOnExit();
-			PrintStream printer = new PrintStream(new FileOutputStream(tempFile , false));	// overwrites if file exists
+			PrintStream printer = new PrintStream(new BufferedOutputStream(new FileOutputStream(tempFile , false)));	// overwrites if file exists
 			for (Float prob : probability) {
 				printer.println(prob + ",");
 			}

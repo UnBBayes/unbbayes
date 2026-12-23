@@ -40,6 +40,8 @@ Releases are published on GitHub. Below, `<version>` stands for the number on th
 
 3. Optional: to add a plug-in (MEBN, learning, sampling and others), download its ZIP from the same release
    page and unzip it into the `plugins/` folder. The release notes list which plug-ins need another one too.
+   If a plug-in needs one you have not installed, UnBBayes shows a notice at startup (once per session) that
+   names the plug-in and the one it needs: unzip that plug-in's ZIP too and restart.
 
 Older versions, up to 4.22.18 (2020), are on [SourceForge](https://sourceforge.net/projects/unbbayes/files/).
 

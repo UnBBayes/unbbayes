@@ -195,6 +195,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	/*-------------------------------------------------------------------------*/	
 	
 	public void saveGenerativeMTheory(MultiEntityBayesianNetwork mebn, File file) {
+		requireAlive();
 		Debug.println("Saving generative module...");
 		PLI.sSaveModule(moduleGenerativeName, file.getAbsolutePath(),
 				"REPLACE", environment);
@@ -205,6 +206,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
 	public void saveFindings(MultiEntityBayesianNetwork mebn, File file) {
+		requireAlive();
 		Debug.println("Saving finding module...");
 		PLI.sSaveModule(moduleFindingName, file.getAbsolutePath(), "REPLACE",
 				environment);
@@ -215,11 +217,20 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
 	public synchronized void loadModule(File file, boolean findingModule) throws UBIOException{
+		requireAlive();
 		Debug.println("Loading module " + file);
 		
+		// a temporary file of its own (#2689): the rewritten copy used to be "Temp.plm" in the working directory, which two
+		// knowledge bases loading at once (two JVMs in one folder, or two threads) overwrote and deleted under each other, so
+		// one loaded the other's modules (NoSuchContextException) or the other's findings (a wrong answer)
 		File tempFile = preLoad(file, findingModule);
-		PLI.load(tempFile.getAbsolutePath(), environment);
-		tempFile.delete(); 
+		try {
+			PLI.load(tempFile.getAbsolutePath(), environment);
+		} finally {
+			if (!tempFile.delete()) {
+				tempFile.deleteOnExit();
+			}
+		}
 		
 		
 		Debug.println("File load sucefull");
@@ -269,16 +280,95 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see #createGenerativeKnowledgeBase(MultiEntityBayesianNetwork)
 	 */
 	public void clearKnowledgeBase() {
+		if (destroyed || !used) {
+			return;	// nothing left to empty, or nothing put in yet
+		}
 		this.clearFindings();
 		PLI.clearModule(moduleGenerative);
+		used = findingRemoved;	// after a destroy() that failed half-way, keep emptying on every call: nothing else can
 		
 		
 	}
 	
 	/**
+	 * Removes this knowledge base's two PowerLoom modules from the PowerLoom engine. After it, this object must not be used.
+	 *
+	 * <p>PowerLoom is one engine for the whole program, and every knowledge base adds two modules to it
+	 * ({@link #getNewInstanceKB()}). {@link #clearKnowledgeBase()} empties them but leaves them in the engine, with what the
+	 * engine keeps per module. A program that makes a knowledge base per query (the headless API, the learner's round
+	 * trip) so piled up modules query after query, and every later query was slower for it: in one test run the engine held
+	 * 5.5 million list cells and 1.3 million propositions, and a class that takes 20 s alone took 54 to 143 s (#2617). A
+	 * caller that is done with a knowledge base calls this.</p>
+	 *
+	 * <p>Calling it twice does nothing the second time. After it, {@link #clearKnowledgeBase()} and {@link #clearFindings()}
+	 * do nothing, and every other call that needs the engine throws an {@link IllegalStateException}.</p>
+	 */
+	public synchronized void destroy() {
+		if (destroyed) {
+			return;
+		}
+		synchronized (PowerLoomKB.class) {
+			// the finding module is a child of the generative one: the child first
+			if (!findingRemoved) {
+				removeModule(moduleFinding);
+				findingRemoved = true;
+			}
+			removeModule(moduleGenerative);
+		}
+		// only now: if PowerLoom threw above, this knowledge base is not destroyed, so a caller can still empty what is left
+		// of it (clearKnowledgeBase) or try again. Marked first, a failed removal left modules that nothing could empty any
+		// more, and a definition left in the engine breaks every later query (#1771).
+		destroyed = true;
+	}
+
+	/**
+	 * Takes one module out of the PowerLoom engine. Its own method so that a test can make it fail.
+	 *
+	 * @param module the module to remove
+	 */
+	protected void removeModule(Module module) {
+		Module.destroyModule(module);
+	}
+
+	/** True once the finding module is out of the engine, which a {@link #destroy()} that failed half-way can leave. */
+	private volatile boolean findingRemoved = false;
+
+	/** True once {@link #destroy()} has removed the modules. */
+	private volatile boolean destroyed = false;
+
+	/** True once {@link #destroy()} was called: this object can no longer be used. */
+	public boolean isDestroyed() {
+		return destroyed;
+	}
+
+	/**
+	 * Stops a call on a knowledge base whose modules {@link #destroy()} removed: without this, PowerLoom would look for a module
+	 * that is gone and fail with an error that names nothing useful, or answer from another module.
+	 *
+	 * @throws IllegalStateException if this knowledge base was destroyed
+	 */
+	private void requireAlive() {
+		if (destroyed) {
+			throw new IllegalStateException("This PowerLoom knowledge base (" + moduleFindingName + ") was destroyed: get a new one with PowerLoomKB.getNewInstanceKB()");
+		}
+		used = true;
+	}
+
+	/**
+	 * False until the first call that can put something into this knowledge base's modules or read from them, and again after
+	 * {@link #clearKnowledgeBase()}. While it is false the two modules are as PowerLoom made them, so emptying them is skipped:
+	 * emptying a module makes PowerLoom walk every object of the whole engine, 9% of a headless query for a knowledge base that
+	 * was just made (#2617).
+	 */
+	private volatile boolean used = false;
+
+	/**
 	 * @see KnowledgeBase
 	 */
 	public void clearFindings() {
+		if (destroyed || !used || findingRemoved) {
+			return;	// nothing left to empty, or nothing put in yet
+		}
 		PLI.clearModule(moduleFinding);
 		
 		
@@ -287,7 +377,8 @@ public class PowerLoomKB implements KnowledgeBase {
 	/**
 	 * This method should be called before the load of a powerloom file. It is
 	 * necessary to correct the names of the modules loaded.
-	 * A temporary module called "Temp.plm" will be created.
+	 * The rewritten copy goes to a new temporary file of its own (in {@code java.io.tmpdir}), which the caller deletes: a
+	 * fixed name in the working directory ("Temp.plm", before #2689) was shared by every knowledge base loading at once.
 	 * 
 	 * @param file : the file to load.
 	 * 
@@ -301,12 +392,18 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	private File preLoad(File file, boolean findingModule) throws UBIOException {
 
-		File newFile = new File("Temp.plm");
+		File newFile;
+		try {
+			newFile = File.createTempFile("unbbayes-powerloom-", "." + FILE_SUFIX);
+		} catch (IOException e) {
+			throw new UBIOException(UBIOException.ED_CREATE_FILE, e);
+		}
 		try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
 
 			this.preLoadAndWrite(reader, newFile, findingModule);
 
 		} catch (IOException e) {
+			newFile.delete();
 			throw new UBIOException(UBIOException.ED_CREATE_FILE, e);
 		}
 
@@ -424,6 +521,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
 	public void createEntityDefinition(ObjectEntity entity) {
+		requireAlive();
 
 		LogicObject lo = PLI.sCreateConcept(PowerLoomNames.symbol(entity.getType().getName()), null,
 				moduleGenerativeName, environment);
@@ -438,8 +536,9 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * <p>
 	 * States definition 
 	 * <p>
-	 * (DEFCONCEPT SRDISTANCE_STATE (?Z) :<=>
-	 * (MEMBER-OF ?Z (SETOF PHASER1RANGE PULSECANONRANGE))) 
+	 * (DEFCONCEPT SRDISTANCE_STATE)
+	 * (ASSERT (SRDISTANCE_STATE PHASER1RANGE))
+	 * (ASSERT (SRDISTANCE_STATE PULSECANONRANGE))
 	 * 
 	 * ;;Arguments definition 
 	 * 
@@ -449,6 +548,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
 	public void createRandomVariableDefinition(ResidentNode resident){
+		requireAlive();
 		
 		List<StateLink> links = resident.getPossibleValueLinkList(); 
 		
@@ -473,21 +573,34 @@ public class PowerLoomKB implements KnowledgeBase {
 
 		case IResidentNode.CATEGORY_RV_STATES:
 
-			String setofList = "";
-			for (StateLink state : links) {
-				setofList += PowerLoomNames.symbol(state.getState().getName()) + " ";
-			}
-
-			// definition of the function image
+			// definition of the function image: a concept, then one assertion per state (#2517). The former
+			// (?z) :<=> (member-of ?z (setof ...)) definition made PowerLoom fail with a NullPointerException in
+			// Proposition.eradicateHoldsProposition while it applied that rule to a value read from a situation
+			// file (StarTrek_Laxmi with KB_Laxmi.plm), so no query answered.
 			String residentStateListName = PowerLoomNames.symbol(resident.getName()
 					+ POSSIBLE_STATE_SUFIX);
 			Stella_Object result = null;
 			try {
-				final String command = "(defconcept " + residentStateListName
-						+ "(?z) :<=> (member-of ?z ( setof " + setofList + ")))";
+				final String command = "(defconcept " + residentStateListName + ")";
 				result = query(command, () -> PLI.sEvaluate(command, moduleGenerativeName, environment));
 			} catch (KnowledgeBaseQueryException e) {
 				result = null; // logged below, as before
+			}
+			for (StateLink state : links) {
+				// one state PowerLoom refuses (UNKNOWN names a STELLA class) must not drop the others
+				final String member = "(assert (" + residentStateListName + " "
+						+ PowerLoomNames.symbol(state.getState().getName()) + "))";
+				Stella_Object asserted;
+				try {
+					asserted = query(member, () -> PLI.sEvaluate(member, moduleGenerativeName, environment));
+				} catch (KnowledgeBaseQueryException e) {
+					Debug.println(this.getClass(), "PowerLoom refused the state " + member, e);
+					asserted = null;
+				}
+				if (asserted == null) {
+					// PowerLoom prints its own error and returns nothing: say which node and value, not only in the debug log (#2731)
+					System.err.println(refusedStateMessage(resident, state.getState().getName()));
+				}
 			}
 
 			if(result == null){
@@ -563,6 +676,7 @@ public class PowerLoomKB implements KnowledgeBase {
 
 	public void createGenerativeKnowledgeBase(
 			MultiEntityBayesianNetwork mebn) {
+		requireAlive();
 		
 		this.mebn = mebn;
 		
@@ -589,6 +703,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
 	public void insertEntityInstance(ObjectEntityInstance entityInstance) {
+		requireAlive();
 		Debug.println("Entity finding: " + entityInstance.getName());
 
 		// (STARSHIP_LABEL ST0)
@@ -615,6 +730,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public void insertRandomVariableFinding(
 	        RandomVariableFinding randonVariableFinding){
+		requireAlive();
 		
 		String finding = "";
 		
@@ -662,8 +778,18 @@ public class PowerLoomKB implements KnowledgeBase {
 
 		if (wildCardArgs.isEmpty()) {
 			// there is no wildcard. This is a propositional finding
-			PlIterator iterator = PLI.sAssertProposition(finding,
-					moduleFindingName, null);
+			PlIterator iterator;
+			try {
+				iterator = PLI.sAssertProposition(finding, moduleFindingName, null);
+			} catch (RuntimeException e) {
+				// name the finding, not only PowerLoom's form of it (#2731): a value such as UNKNOWN is a STELLA class
+				StringBuilder names = new StringBuilder();
+				for (ObjectEntityInstance argument : randonVariableFinding.getArguments()) {
+					names.append(names.length() > 0 ? "," : "").append(argument.getName());
+				}
+				throw new IllegalArgumentException("PowerLoom refused the finding " + randonVariableFinding.getNode().getName()
+						+ "(" + names + ") = " + randonVariableFinding.getState().getName() + ": " + e.getMessage(), e);
+			}
 			
 			while (iterator.nextP()) {
 				Debug.println(iterator.value.toString());
@@ -717,6 +843,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public Boolean evaluateContextNodeFormula(ContextNode context,
 			List<OVInstance> ovInstances) {
+		requireAlive();
 
 		String formula = "";
 
@@ -757,6 +884,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
     public List<String> evaluateSingleSearchContextNodeFormula(ContextNode context, List<OVInstance> ovInstances)
                                      throws OVInstanceFaultException{
+		requireAlive();
     	
     	String formula = ""; 
 		
@@ -806,6 +934,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public SearchResult evaluateSearchContextNodeFormula(
 			ContextNode context, List<OVInstance> ovInstances) {
+		requireAlive();
 		
     	String formula = ""; 
 		
@@ -889,6 +1018,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
 	public Map<OrdinaryVariable, List<String>> evaluateMultipleSearchContextNodeFormula(List<ContextNode> contextList, List<OVInstance> ovInstances){
+		requireAlive();
 	
 		
 		HashMap<OrdinaryVariable, List<String>> values = new HashMap<OrdinaryVariable, List<String>>(); 
@@ -977,6 +1107,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
 	public boolean existEntity(String name) {
+		requireAlive();
 		
 		Stella_Object so = PLI.sGetObject(PowerLoomNames.symbol(name), moduleFindingName, environment); 
 		
@@ -991,6 +1122,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
     public StateLink searchFinding(ResidentNode randomVariable, Collection<OVInstance> listArguments) {
+		requireAlive();
 		
 		String finding = "";
 		
@@ -1048,6 +1180,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
 	public List<String> getEntityByType(String type) {
+		requireAlive();
 		
 		List<String> list = new ArrayList<String>(); 
 		
@@ -1402,6 +1535,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @return the result of execution (console text of PowerLoom)
 	 */
 	public String executeCommand(String command){
+		requireAlive();
 		return query(command, () -> PLI.sEvaluate(command, moduleFindingName, null).toString());
 	}
 	
@@ -1413,6 +1547,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see unbbayes.prs.mebn.kb.KnowledgeBase#fillFindings(unbbayes.prs.mebn.ResidentNode)
 	 */
 	public void fillFindings(ResidentNode resident) {
+		requireAlive();
 		final boolean NONBOOLEAN = false;
 		final boolean ISBOOLEAN = true;
 		boolean booleanValue = false;
@@ -1597,6 +1732,10 @@ public class PowerLoomKB implements KnowledgeBase {
 					Entity possibleValueEntity = null;
 					if (possibleValueStateLink != null) {
 						possibleValueEntity = possibleValueStateLink.getState();
+					} else if (resident.getTypeOfStates() != IResidentNode.OBJECT_ENTITY) {
+						// the state concept is open (#2517): the situation may give a value that is not a state
+						System.err.println(skippedFindingMessage(resident, argumentInstances, possibleValue));
+						continue;
 					} else {
 						// KB contains a possible value which is not present in memory yet. Create in-memory representation
 						possibleValueEntity = createPossibleValueEntityInstanceOfNode(resident, possibleValue);
@@ -1617,6 +1756,33 @@ public class PowerLoomKB implements KnowledgeBase {
 			resident.addRandomVariableFinding(finding);
 		}
 		return resident.getRandomVariableFindingList();
+	}
+
+	/**
+	 * The console line when PowerLoom refuses to declare a state of a node (#2731): a name such as UNKNOWN is a STELLA class,
+	 * which PowerLoom cannot use as a value. The node's other states are declared; a situation fact or a finding that gives
+	 * the node this value is refused by PowerLoom too.
+	 */
+	static String refusedStateMessage(ResidentNode resident, String state) {
+		return "State refused: PowerLoom cannot use " + state + " as a value of " + resident.getName()
+				+ " (" + state.toUpperCase(java.util.Locale.ROOT) + " is a name PowerLoom reserves); a situation fact or finding "
+				+ "that gives " + resident.getName() + " this value cannot be read";
+	}
+
+	/**
+	 * The line reported when a situation file gives a categorical node a value that is not one of its states (#2517);
+	 * the finding is skipped.
+	 */
+	static String skippedFindingMessage(ResidentNode resident, List<ObjectEntityInstance> arguments, String value) {
+		StringBuilder names = new StringBuilder();
+		for (ObjectEntityInstance argument : arguments) {
+			if (names.length() > 0) {
+				names.append(", ");
+			}
+			names.append(argument == null ? "?" : argument.getInstanceName());
+		}
+		return "Finding skipped: " + resident.getName() + "(" + names + ") = " + value
+				+ " is not one of the node's states " + resident.getPossibleValueList();
 	}
 
 	/**

@@ -76,7 +76,36 @@ public final class RoundTrip {
 	 */
 	public static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, String resident,
 			String... arguments) throws Exception {
-		return query(mebn, gates, false, resident, arguments);
+		return query(mebn, gates, false, false, resident, arguments);
+	}
+
+	/**
+	 * Same, with the MEBN plug-in's default cell budgets in force (#2592): an SSBN with a node table or an estimated junction tree over
+	 * them is refused, before any table is built, with its {@code SSBNTableTooLargeException}. For {@code Main query}, which lists such a
+	 * query as not built. Every other query of this class, H9's and the sizes pass included, runs without the budgets (see
+	 * {@link #noEngineBudgets(LaskeySSBNGenerator)}).
+	 */
+	public static Result queryWithEngineBudgets(MultiEntityBayesianNetwork mebn, Map<String, String> gates, String resident,
+			String... arguments) throws Exception {
+		return query(mebn, gates, false, true, resident, arguments);
+	}
+
+	/**
+	 * Turns the MEBN plug-in's cell budgets off on this generator (#2592): its table budget (heap / 2048 bytes a cell, at least 2^20) and its
+	 * junction tree budget (100,000,000 cells). H9's queries, the sizes pass and the sample Grounder measure every query whatever its size, as they did before the
+	 * budgets existed, so their results do not depend on the heap. By reflection, and a no-op on a plug-in without the setters, because the
+	 * Python bridge compiles this module against the released plug-in (build_bridge.py's MEBN_PLUGIN_VERSION).
+	 */
+	public static void noEngineBudgets(LaskeySSBNGenerator generator) {
+		for (String setter : new String[] { "setMaxTableCells", "setMaxJunctionTreeCells" }) {
+			try {
+				generator.getClass().getMethod(setter, long.class).invoke(generator, 0L);
+			} catch (NoSuchMethodException e) {
+				// a plug-in before MEBN 1.23.0: no budgets to turn off
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException("could not turn off the MEBN plug-in's cell budget (" + setter + ")", e);
+			}
+		}
 	}
 
 	/** Set by the pruner identity check (R31): called with the SSBN just before the d-separation pruner would run; the build then stops with {@link ProbeDone}. */
@@ -119,7 +148,7 @@ public final class RoundTrip {
 			throws Exception {
 		currentHubReport = exporter.getHubReport();
 		try {
-			query(mebn, nativeGates(exporter), true, resident, arguments);
+			query(mebn, nativeGates(exporter), true, false, resident, arguments);
 		} catch (Exception e) {
 			for (Throwable t = e; t != null; t = t.getCause()) {
 				if (t instanceof SizesReached) {
@@ -255,8 +284,9 @@ public final class RoundTrip {
 		return ordered;
 	}
 
-	static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, boolean sizesOnly, String resident,
-			String... arguments) throws Exception {
+	static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, boolean sizesOnly, boolean engineBudgets,
+			String resident, String... arguments) throws Exception {
+		resident = Identifiers.of(resident); // the learner's name or the MTheory's (#2700)
 		List<String> warnings = unobservedGates(mebn, gates);
 		warnings.addAll(missingRelations(mebn));
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
@@ -277,26 +307,37 @@ public final class RoundTrip {
 				throw new SizesReached(largestClique((ProbabilisticNetwork) ssbn.getNetwork()), (ProbabilisticNetwork) ssbn.getNetwork());
 			}
 		} : new LaskeySSBNGenerator(parameters);
+		if (!engineBudgets) {
+			noEngineBudgets(generator);
+		}
 		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
 		MEBNQueryService service = new MEBNQueryService();
 		Query query = service.createQuery(mebn, resident, arguments);
 		SSBN ssbn;
+		PowerLoomKB kb = PowerLoomKB.getNewInstanceKB();
 		try {
-			ssbn = service.executeQuery(mebn, PowerLoomKB.getNewInstanceKB(), generator, Collections.singletonList(query));
+			try {
+				ssbn = service.executeQuery(mebn, kb, generator, Collections.singletonList(query));
+			} finally {
+				// one knowledge base per query: take its modules out of the PowerLoom engine, or they pile up and slow every later query (#2617)
+				destroyQuietly(kb);
+			}
 		} catch (RuntimeException e) {
 			// a relation finding that is missing is an unknown context for UnBBayes' evaluator (open world, #2118); for the key of a hub count
-			// the evaluator unboxes the null and throws a NullPointerException (#2273): say what is missing instead
+			// the evaluator stops with an UnknownContextNodeException (MEBN 1.23.0, #2480; a NullPointerException before, #2273): say which
+			// relation finding is missing instead. The class is matched by name: the Python bridge compiles this module against the released
+			// MEBN plug-in (build_bridge.py's MEBN_PLUGIN_VERSION), which has no UnknownContextNodeException and still throws the NullPointerException
 			List<String> missing = new ArrayList<String>();
 			for (String w : warnings) {
 				if (w.startsWith("the relation ")) {
 					missing.add(w.substring(0, w.indexOf(" has no finding")).substring("the relation ".length()));
 				}
 			}
-			boolean npe = false;
-			for (Throwable t = e; t != null && !npe; t = t.getCause()) {
-				npe = t instanceof NullPointerException;
+			boolean unknown = false;
+			for (Throwable t = e; t != null && !unknown; t = t.getCause()) {
+				unknown = t instanceof NullPointerException || "unbbayes.prs.mebn.ssbn.exception.UnknownContextNodeException".equals(t.getClass().getName());
 			}
-			if (npe && !missing.isEmpty()) {
+			if (unknown && !missing.isEmpty()) {
 				throw new IllegalStateException("The query " + resident + java.util.Arrays.toString(arguments) + " cannot be answered: the relation finding"
 						+ (missing.size() > 1 ? "s" : "") + " of " + missing + " " + (missing.size() > 1 ? "are" : "is") + " missing, which UnBBayes reads as unknown, "
 						+ "and its context evaluation fails on an unknown context (#2273, #2118); add the missing relation findings", e);
@@ -476,5 +517,40 @@ public final class RoundTrip {
 			warnings.add("... and " + (missing - MAX_RELATION_WARNINGS) + " more relations with no finding (only the first " + MAX_RELATION_WARNINGS + " are listed)");
 		}
 		return warnings;
+	}
+
+	/**
+	 * Takes a knowledge base that is done out of the PowerLoom engine: {@code PowerLoomKB.destroy()} where the MEBN plug-in has it
+	 * (1.23.0 on), and {@code clearKnowledgeBase()} otherwise. PowerLoom is one engine for the whole program and each knowledge base adds
+	 * two modules to it; one knowledge base per query, never removed, slowed every later query of a long run (#2617).
+	 *
+	 * <p>The method is found by name: the Python bridge compiles this module against the released MEBN plug-in, which may not have it.
+	 * A failure here is not the query's failure, so it is swallowed.</p>
+	 *
+	 * @param kb the knowledge base, or null
+	 */
+	public static void destroyQuietly(unbbayes.prs.mebn.kb.KnowledgeBase kb) {
+		if (kb == null) {
+			return;
+		}
+		try {
+			java.lang.reflect.Method destroy;
+			try {
+				destroy = kb.getClass().getMethod("destroy");
+			} catch (NoSuchMethodException e) {
+				kb.clearKnowledgeBase();
+				return;
+			}
+			destroy.invoke(kb);
+		} catch (Exception e) {
+			// said in the debug log so a slow run can be traced to it; the modules stay, so empty them at least: what a query
+			// left in the one PowerLoom engine can break a later query (UnBBayes#1771)
+			unbbayes.util.Debug.println(RoundTrip.class, "Could not remove a knowledge base's PowerLoom modules", e);
+			try {
+				kb.clearKnowledgeBase();
+			} catch (RuntimeException e2) {
+				unbbayes.util.Debug.println(RoundTrip.class, "Could not empty a knowledge base's PowerLoom modules either", e2);
+			}
+		}
 	}
 }

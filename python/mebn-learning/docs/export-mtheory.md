@@ -56,7 +56,7 @@ mvn -q -f modules/pom.xml -pl unbbayes.learning.mebn dependency:build-classpath 
 export MEBN_LEARNING_CLASSPATH="$PWD/modules/unbbayes.learning.mebn/target/classes:$(cat modules/unbbayes.learning.mebn/mebn-cp.txt)"
 ```
 
-Or build the bridge jar the release ships, from the same released assets (the core release v4.49.0: its zip and the MEBN plug-in's zip, checked against
+Or build the bridge jar the release ships, from the same released assets (the core release v4.50.0: its zip and the MEBN plug-in 1.22.0's zip, checked against
 that release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
 
 ```bash
@@ -69,6 +69,26 @@ The release workflow (`.github/workflows/mebn-learning-bridge.yml`) does this at
 
 The exit codes are 0 (done), 1 (failed, the message is on stderr) and 2 (a mistake in the command line). `--help` of either
 command lists its options.
+
+## How names are written
+
+UnBBayes' table compiler accepts only letters, digits and underscores in a node name. `mebn-learning import` names
+templates and relations after their table and column, `Table.Column`, so the exporter writes every name as an
+identifier (#2700):
+- each dot becomes two underscores (`Object.ObjectType` is written `Object__ObjectType`, and its states
+  `Object__ObjectType_s0`, ...);
+- any other character that is not an ASCII letter, digit or underscore becomes one underscore. A character is a Unicode code point, so an emoji gives one underscore and a combining accent gives its own (#2709);
+- a name that doesn't start with a letter gets the prefix `x`.
+
+A name that is already valid, such as a generated data set's `A0`, `T0` or `f0`, is kept unchanged.
+
+- **The export report keeps the learner's names.** Its `names` object maps each name the exporter changed to the
+  identifier it wrote. A theory whose names are all valid has no `names`.
+- **Two names that would get the same identifier are refused**, for example `T.a` and `T__a`. The message names both.
+- **`query` and the findings file take either form**: the learner's names (`--node Object.ObjectType`, `--observe`, the
+  findings file's keys) or the written ones. The rule leaves an identifier unchanged.
+- **Other UnBBayes tools read the MTheory itself**, so they see the written names. `mebn-learning compare` translates
+  its questions to them for you (`mebn_learning.mtheory.identifier` is the same rule in Python).
 
 ## The findings file
 

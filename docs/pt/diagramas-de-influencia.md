@@ -7,7 +7,7 @@ utilidade esperada. Esta página resolve um exemplo clássico, o *oil wildcatter
 uns dez minutos.
 
 *In English: [Make a decision with an influence diagram](../tutorials/influence-diagrams.md).
-Sem o editor, em código Java (em inglês): [Make a decision with the API](../tutorials/influence-diagrams-api.md).*
+Sem o editor, em código Java: [Tomar uma decisão com um diagrama de influência com a API](diagramas-de-influencia-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md): esta página usa os mesmos botões e a mesma árvore de
@@ -203,7 +203,7 @@ o UnBBayes resolveu o diagrama.
 
 ## Próximos passos
 
-- [Make a decision with the API](../tutorials/influence-diagrams-api.md) (em inglês): os mesmos passos em código
-  Java.
+- [Tomar uma decisão com um diagrama de influência com a API](diagramas-de-influencia-api.md): os mesmos passos
+  em código Java.
 - Mude o custo do teste (clique em `Cost` no modo de edição e edite a tabela) e veja quando testar deixa de
   valer a pena.

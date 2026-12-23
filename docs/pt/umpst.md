@@ -13,8 +13,8 @@ você escreve o começo de um modelo que aponta licitações públicas para audi
 uns cinco minutos.
 
 *In English: [Write the requirements of a model with UMP-ST](../tutorials/umpst.md).
-Sem a janela, em código Java (em inglês):
-[Write the requirements of a model with the API](../tutorials/umpst-api.md).*
+Sem a janela, em código Java:
+[Escrever os requisitos de um modelo com a API](umpst-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md). Os nomes dos menus do UnBBayes abaixo são os
 da interface em português; entre parênteses, os da interface em inglês. A janela do UMP-ST ainda aparece em
@@ -128,7 +128,7 @@ em controle de versão e comparar versões.
 
 ## Próximos passos
 
-- [Write the requirements of a model with the API](../tutorials/umpst-api.md) (em inglês): o mesmo projeto em
+- [Escrever os requisitos de um modelo com a API](umpst-api.md): o mesmo projeto em
   código Java.
 - As abas **Regras**, **Grupos** e **Implementação** levam os requisitos até um modelo MEBN; veja
   [MEBN](../wiki/installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md) (em inglês)

@@ -3,6 +3,7 @@
 
     tools/ci/modules-shard.py <shard>          prints the shard's modules, comma separated, for `mvn -pl`
     tools/ci/modules-shard.py --test <shard>   prints the shard's surefire `-Dtest` value, or nothing
+    tools/ci/modules-shard.py --args <shard>   prints the shard's extra Maven arguments (-D settings the tests read), or nothing
     tools/ci/modules-shard.py --check          fails unless the shards together hold every module, once
     tools/ci/modules-shard.py --shards         prints the shard names, one per line
     tools/ci/modules-shard.py --shards-json    the shard names as a JSON array, for a workflow matrix
@@ -37,13 +38,17 @@ from pathlib import Path
 # the modules that take most of the time (measured on main, 2026-12-12: 9.0, 7.4, 4.5 and 4.2 of 29 min).
 # markov-sbn and sbn-cli used to be one shard of two modules run one after the other, about 3.5 to 4.5 min each
 # (MarkovEngineTest 220 s; unbbayes.prs.sbn.MainTest about the same); each now has its own (#1575).
+
 SLOW = {
     'protege': ['unbbayes.gui.mebn.ontology.protege'],
     'protege-query': ['unbbayes.gui.mebn.ontology.protege'],
     'optimizer': ['OptimizerUtils'],
     'markov-sbn': ['MarkovEngine'],
     'sbn-cli': ['unbbayes.prs.sbn/cli'],
-    # the MEBN-learning export took 47 of the 56.7 minutes `rest` needed on #2482 (#2508); it needs no MySQL or R
+    # the MEBN-learning export took 47 of the 56.7 minutes `rest` needed on #2482 (#2508); it needs no MySQL or R.
+    # Its H9 bar ran in two more shards of half the theories each (#2533) until #2653 made it fast: on main
+    # (2026-12-23) each half took 28 to 53 s of tests beside 72 to 106 s for the rest of the module, so the whole
+    # module is one shard again and saves two jobs' set-up (#2679). H9Test still reads -Dh9.slice for a local run.
     'learning-mebn': ['unbbayes.learning.mebn'],
 }
 SHARDS = list(SLOW) + ['rest']
@@ -55,6 +60,20 @@ SPLIT = {
         'protege-query': ['ProtegeGuiQueryPathTest'],
         'protege': None,
     },
+    # a `Class#method` entry may name one test method; the catch-all then runs the rest of that class
+}
+
+# extra Maven arguments of a shard (a `-D` the tests read), by shard name; none at present (the H9 halves used
+# -Dh9.slice=K/2 until #2679)
+ARGS = {
+    # `rest` holds about 30 small modules whose tests ran one module after the other on a runner with four cores.
+    # `-T 2` lets Maven test two modules at a time. Each module keeps its own JVM and its own folder, so nothing is
+    # shared that was not shared before, every module is still tested once, and no job is added (#2617).
+    # Why 2 and not 3 (PR #2779, 2026-12-23): with 3 the test step took 164, 281 and 281 s, and in the two slow runs
+    # every class ran about 1.7 times slower (the tests compete for the cores); with 2 it took 242 and 248 s with
+    # class times as on main, against 305 to 419 s one module at a time. More threads cannot help much anyway:
+    # most of the shard's modules depend on unbbayes.prs.mebn, so they wait for its tests (about 110 s) to finish.
+    'rest': ['-T', '2'],
 }
 
 
@@ -64,7 +83,7 @@ def test_filter(shard):
         if shard in parts:
             if parts[shard] is not None:
                 return ','.join(parts[shard])
-            return ','.join('!' + c for other, classes in parts.items() if classes for c in classes)
+            return ','.join(dict.fromkeys('!' + c for other, classes in parts.items() if classes for c in classes))
     return ''
 
 
@@ -80,7 +99,7 @@ def check_split(modules, root=None):
             if module not in SLOW.get(shard, []):
                 raise SystemExit('shard %s does not hold split module %s' % (shard, module))
             for c in classes or []:
-                if not list((root / module / 'src' / 'test' / 'java').rglob(c + '.java')):
+                if not list((root / module / 'src' / 'test' / 'java').rglob(c.split('#')[0] + '.java')):
                     raise SystemExit('test class %s of shard %s is not in %s' % (c, shard, module))
 
 
@@ -170,6 +189,11 @@ def main(argv):
             raise SystemExit('unknown shard %r; one of: %s' % (argv[2], ', '.join(SHARDS)))
         print(test_filter(argv[2]))
         return
+    if len(argv) == 3 and argv[1] == '--args':
+        if argv[2] not in SHARDS:
+            raise SystemExit('unknown shard %r; one of: %s' % (argv[2], ', '.join(SHARDS)))
+        print(' '.join(ARGS.get(argv[2], [])))
+        return 0
     if len(argv) == 3 and argv[1] == '--needed':
         print(json.dumps(needed_shards(all_modules(), argv[2])))
         return
@@ -184,12 +208,15 @@ def main(argv):
         return
     if len(argv) != 2:
         raise SystemExit(__doc__)
-    modules = all_modules()
+    # the shard names need no modules/pom.xml: the verdict job checks out only tools/ci (#2690)
     if argv[1] == '--shards-json':
         print(json.dumps(SHARDS))
-    elif argv[1] == '--shards':
+        return
+    if argv[1] == '--shards':
         print('\n'.join(SHARDS))
-    elif argv[1] == '--check':
+        return
+    modules = all_modules()
+    if argv[1] == '--check':
         print('%d modules in %d shards, each once' % (len(check(modules)), len(SHARDS)))
     else:
         print(','.join(shard_modules(argv[1], modules)))

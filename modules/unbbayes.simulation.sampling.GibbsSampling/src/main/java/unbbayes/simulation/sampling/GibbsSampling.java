@@ -477,7 +477,9 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 		int nodeIndex = getIndexInQueue(node);
 		double[] pmf = new double[statesSize];
 		double[] pmfNode = new double[statesSize];
-		pmfNode = getProbabilityMassFunction(sampledStatesCopy, parentsIndexes, node);
+		// the fast, precomputed pmf of the superclass reads the same cells without name lookups or allocation (#2694);
+		// its array is a buffer, so it is copied here and read at once for the children
+		pmfNode = getProbabilityMassFunction(nodeIndex, sampledStatesCopy);
 		System.arraycopy(pmfNode, 0, pmf, 0, pmfNode.length);
 		ProbabilisticNode child;
 		double probChild;
@@ -486,7 +488,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 			child = (ProbabilisticNode)samplingNodeOrderQueue.get(childIndex);
 			for (int i = 0; i < node.getStatesSize(); i++) {
 				sampledStatesCopy[nodeIndex] = i;
-				probChild = getProbabilityMassFunction(sampledStatesCopy, getParentsIndexesInQueue(child), child)[sampledStatesCopy[childIndex]];
+				probChild = getProbabilityMassFunction(childIndex, sampledStatesCopy)[sampledStatesCopy[childIndex]];
 				pmf[i] *= probChild;
 			}
 		}

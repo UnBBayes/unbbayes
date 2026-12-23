@@ -40,6 +40,8 @@ As versões são publicadas no GitHub. Abaixo, `<versão>` é o número que apar
 
 3. Opcional: para acrescentar um plug-in (MEBN, aprendizagem, amostragem e outros), baixe o ZIP dele na mesma
    página e descompacte-o dentro da pasta `plugins/`. As notas da versão dizem quais plug-ins precisam de outro.
+   Se um plug-in precisa de outro que você não instalou, o UnBBayes mostra um aviso ao iniciar (uma vez por
+   sessão) com o nome do plug-in e do que ele precisa: descompacte o ZIP desse outro também e reinicie.
 
 Versões antigas, até a 4.22.18 (2020), estão no [SourceForge](https://sourceforge.net/projects/unbbayes/files/).
 

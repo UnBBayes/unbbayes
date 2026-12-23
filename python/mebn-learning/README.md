@@ -34,7 +34,8 @@ described in [docs/measures.md](docs/measures.md).
 The H5 harness (held-out prediction on relational databases, A0 against `ONE`) is `mebn-learning h5`, described in
 [docs/h5-harness.md](docs/h5-harness.md).
 What part of a hand-built MTheory the learner's language can state is counted by `python -m mebn_learning.coverage`, described in
-[docs/coverage.md](docs/coverage.md).
+[docs/coverage.md](docs/coverage.md). The measures of usefulness (decision quality, repair effort, cost) are in
+`mebn_learning.usefulness`, described in [docs/usefulness.md](docs/usefulness.md).
 
 Read a relational database (a folder of CSV tables with a `database.json`, or a SQLite file) with the plan's
 preprocessing; see [docs/loaders.md](docs/loaders.md). Nothing is downloaded:
@@ -55,6 +56,15 @@ uv run pytest
 ```
 
 `export` and `query` (0.2.0) run a learned theory in UnBBayes through Java (`mebn-learning setup-java` fetches the Java side once, no Maven): see [docs/export-mtheory.md](docs/export-mtheory.md) (and read its limits first).
+
+`mebn-learning compare RUN_DIR` (0.2.0) compares a learned theory with the MTheory its data were sampled from:
+structure (arcs in both, missing, added, reversed, and the repair effort), parameters (total variation and KL per
+attribute) and queries asked of both models through UnBBayes' `HeadlessMebnCli`. It writes `report.json` and
+`report.md` into the run folder; see [docs/comparison-report.md](docs/comparison-report.md).
+
+`mebn-learning e2e --mtheory X.ubf --population P.json --seed S --out DIR` (0.2.0) runs the whole cycle in one command, with no window: it
+samples tables from an MTheory, then imports, learns, exports a UBF the GUI opens, and writes the comparison report. The same seed gives the same
+files. See [docs/e2e.md](docs/e2e.md).
 
 ## What `learn` writes
 

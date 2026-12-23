@@ -2,6 +2,7 @@
 
 import io
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -470,6 +471,41 @@ class FrozenNotesTest(unittest.TestCase):
             self.assertEqual(1, sv.main(args))
         self.assertIn("--shipped", err.getvalue())
 
+    def test_a_draft_release_counts_as_not_published(self):
+        # web-v1.1.0 was a draft whose tag existed: a pull request's token can't see a draft, gh says "release not
+        # found", and frozen-notes failed on every PR. Not published means nothing is frozen, said in one line.
+        gone = subprocess.CompletedProcess([], 1, stdout="", stderr="release not found\n")
+        with unittest.mock.patch.object(sv.subprocess, "run", return_value=gone), \
+                unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertEqual([], sv.release_assets(self.root, "web-v1.1.0"))
+        self.assertIn("web-v1.1.0", out.getvalue())
+        self.assertIn("not published", out.getvalue())
+        # any other failure still can't be read: the check must not pass because GitHub was out of reach
+        for stderr in ("HTTP 403: API rate limit exceeded", "non-200 OK status code: 401 Unauthorized", ""):
+            failed = subprocess.CompletedProcess([], 1, stdout="", stderr=stderr)
+            with unittest.mock.patch.object(sv.subprocess, "run", return_value=failed):
+                self.assertIsNone(sv.release_assets(self.root, "web-v1.1.0"))
+        listed = subprocess.CompletedProcess([], 0, stdout="a-1.0.0-dist.zip\nSHA256SUMS\n", stderr="")
+        with unittest.mock.patch.object(sv.subprocess, "run", return_value=listed):
+            self.assertEqual(["a-1.0.0-dist.zip", "SHA256SUMS"], sv.release_assets(self.root, "x-v1.0.0"))
+
+    def test_main_passes_at_a_product_tag_whose_release_is_a_draft(self):
+        self.git("tag", "web-v1.1.0")
+        versions = self.root / "versions.txt"
+        versions.write_text("")
+        real = subprocess.run
+
+        def run(cmd, *a, **k):
+            if cmd[:3] == ["gh", "release", "view"]:
+                return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="release not found\n")
+            return real(cmd, *a, **k)
+
+        with unittest.mock.patch.object(sv.subprocess, "run", side_effect=run), \
+                unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(0, sv.main([str(versions), "--root", str(self.root), "--check-frozen", "--tag",
+                                         "web-v1.1.0", "--exceptions", str(self.root / "none.txt")]))
+        self.assertIn("counts as not published", out.getvalue())
+
     def test_a_tag_with_no_module_zips_says_nothing_is_frozen(self):
         # #2356: an mcp-v* or web-v* tag publishes no -dist.zip; the check says so instead of passing silently
         self.git("tag", "mcp-v1.2.1")
@@ -713,17 +749,17 @@ if __name__ == "__main__":
 
 
 class SbnLearningPinTest(unittest.TestCase):
-    """SBN 0.2.0 builds on the released Learning 1.15.0 after the release commit too (#2329).
+    """After the release commit SBN builds on a released Learning, the one versions.txt names (#2719).
 
-    The release commit runs set_versions.py with versions.txt, which names the Learning team's next release (1.16.0,
-    for core 4.50.0). A literal ``<version>`` on SBN's Learning dependency would become 1.16.0 there; SBN ships with
-    plugins-p2 on the released core 4.49.0, so it reads the version from ``unbbayes.learning.release`` instead, which
-    set_versions leaves alone.
+    Until #2719 SBN read the version from the property ``unbbayes.learning.release``, pinned to the released 1.15.0
+    so SBN 0.2.0 could ship on core 4.49.0 (#2329); set_versions leaves properties alone. SBN now needs Learning 1.17.0
+    (the EM fix), so its dependency is a literal ``-SNAPSHOT`` on main, and the release commit must make it the
+    released version: a property left at ``-SNAPSHOT`` would ship SBN on a snapshot.
     """
 
     ROOT = Path(__file__).resolve().parents[2]
 
-    def test_release_commit_keeps_sbn_on_learning_1_15_0(self):
+    def test_release_commit_puts_sbn_on_the_released_learning(self):
         pom = (self.ROOT / "modules/unbbayes.prs.sbn/pom.xml").read_text(encoding="utf-8")
         versions = sv.read_versions(self.ROOT / "tools/release/versions.txt")
         released, _ = sv.update_pom(pom, versions)
@@ -735,4 +771,8 @@ class SbnLearningPinTest(unittest.TestCase):
             m = re.search(r"<%s>\s*([^<\s]+)\s*</%s>" % (re.escape(name), re.escape(name)), released)
             self.assertIsNotNone(m, "property %s in SBN's pom" % name)
             version = m.group(1)
-        self.assertEqual("1.15.0", version, "SBN's Learning dependency after set_versions with versions.txt")
+        self.assertEqual(versions["unbbayes.learning"], version,
+                         "SBN's Learning dependency after set_versions with versions.txt")
+        self.assertFalse(version.endswith("-SNAPSHOT"), version)
+        major_minor = tuple(int(x) for x in version.split(".")[:2])
+        self.assertGreaterEqual(major_minor, (1, 17), "SBN needs Learning 1.17.0 or later, with the EM fix (#2719)")

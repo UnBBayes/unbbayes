@@ -174,6 +174,36 @@ public class HeadlessMebnTest {
 	}
 
 	/**
+	 * Each call's PowerLoom modules are taken out of the engine when it ends (#2617), and that removes nothing a later call
+	 * needs: after fifty calls, and fifty more knowledge bases made and destroyed in between, the answers are still the ones
+	 * a fresh JVM gives (the constants of this class), and the engine holds no more modules than after the first call.
+	 */
+	@Test
+	public void callsLeaveNoPowerLoomModuleBehindAndLaterAnswersAreAFreshJvms() throws Exception {
+		Question q = new Question("ObjectType", "Obj1");
+		check(ask(vehicles, none(), q).getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1);
+		int modules = powerLoomModules();
+		for (int i = 0; i < 25; i++) {
+			check(ask(vehicles, none(), q).getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1);
+			check(ask(vehicles, Arrays.asList(finding("ImageTypeReport", "Wheeled", "Rpt1")), q).getAnswers().get(0), "ObjectType__Obj1", TYPES,
+					OBJ1_WHEELED_IMAGE);
+			unbbayes.prs.mebn.kb.powerloom.PowerLoomKB.getNewInstanceKB().destroy();
+			unbbayes.prs.mebn.kb.powerloom.PowerLoomKB.getNewInstanceKB().destroy();
+		}
+		assertEquals("no module left behind by 50 calls and 50 knowledge bases", modules, powerLoomModules());
+		check(ask(vehicles, none(), q).getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1);
+	}
+
+	/** The number of modules the PowerLoom engine holds now. */
+	private static int powerLoomModules() {
+		int n = 0;
+		for (edu.isi.stella.Iterator it = edu.isi.stella.Stella.allModules(); it.nextP();) {
+			n++;
+		}
+		return n;
+	}
+
+	/**
 	 * One model, hundreds of calls in one JVM: same numbers every time, and the model is left as it was: no finding (neither the
 	 * call's nor the knowledge-base file's) and no entity instance the file added.
 	 */
@@ -319,6 +349,33 @@ public class HeadlessMebnTest {
 	}
 
 	/**
+	 * Evidence of probability zero is an error, not a posterior of zeros (#2731). StarTrek_Laxmi's situation file says
+	 * OperatorSpecies(ST0) = Romulan, a value its model rules out (with no situation the node is Absurd with probability 1),
+	 * so the one-node SSBN has no posterior: the call names the question and the finding. The next call still answers.
+	 */
+	@Test
+	public void evidenceOfProbabilityZeroIsAnError() throws Exception {
+		Model laxmi = HeadlessMebn.load(new File(STAR_TREK, "StarTrek_Laxmi.ubf"), new File(STAR_TREK, "KB_Laxmi.plm"));
+		expect(ErrorCode.IMPOSSIBLE_EVIDENCE, "OperatorSpecies(ST0) has no posterior: the model rules out the finding OperatorSpecies(ST0) = Romulan",
+				laxmi, none(), new Question("OperatorSpecies", "ST0"));
+		// two findings that the model rules out together: ZoneMD(Z0,T0) = High and ZoneNature(Z0) = DeepSpace, among others
+		expect(ErrorCode.IMPOSSIBLE_EVIDENCE, "ZoneMD(Z0,T0) = High", laxmi, none(), new Question("CloakMode", "ST0"));
+		Answer harm = ask(laxmi, none(), new Question("HarmPotential", "ST0", "T0")).getAnswers().get(0);
+		assertEquals(1.0, harm.getMarginals()[0], 0);
+	}
+
+	/**
+	 * A finding of the call that PowerLoom refuses is named (#2731): UNKNOWN is a STELLA class, so PowerLoom cannot assert
+	 * OperatorSpecies(ST2) = Unknown, a state the model declares.
+	 */
+	@Test
+	public void aFindingPowerLoomRefusesIsNamed() throws Exception {
+		Model laxmi = HeadlessMebn.load(new File(STAR_TREK, "StarTrek_Laxmi.ubf"));
+		expect(ErrorCode.SSBN_FAILED, "PowerLoom refused the finding OperatorSpecies(ST2) = Unknown", laxmi,
+				Arrays.asList(finding("OperatorSpecies", "Unknown", "ST2")), new Question("OperatorSpecies", "ST2"));
+	}
+
+	/**
 	 * A call whose SSBN fails on another model leaves nothing behind (#1771): LahoreBombing30, given one entity of each type,
 	 * fails on a resident node with no states; before the fix, PowerLoom kept that call's definitions and every later call
 	 * in the JVM failed on any model ("Can't evaluate the term null"), so the VehicleIdentification golden below failed too.
@@ -402,6 +459,46 @@ public class HeadlessMebnTest {
 		} catch (HeadlessMebnException e) {
 			assertEquals(e.getMessage(), code, e.getCode());
 			assertTrue(e.getMessage(), e.getMessage().contains(messagePart));
+		}
+	}
+
+	/**
+	 * #2480: a context node that PowerLoom can only answer UNKNOWN (no fact says it is true or false) while the generator
+	 * searches for an ordinary variable's entities. The evaluator unboxed the null answer, so every query on CGU/Licitacao
+	 * with its situation file failed with a NullPointerException. Reading UNKNOWN as false would invent an answer, so the query
+	 * fails with an error that names the context node, its MFrag and the entities (Uber TL ruling on #2536; #2549).
+	 */
+	@Test
+	public void unknownContextNodeFailsWithAClearError() throws Exception {
+		Model m = HeadlessMebn.load(new File("../../examples/mebn/CGU/Licitacao.ubf"), new File("../../examples/mebn/CGU/kb.plm"));
+		try {
+			HeadlessMebn.query(m, null, Collections.singletonList(new Question("SocioLaranja", "Empresa1", "Socio1")),
+					new Options().timeoutMillis(120000));
+			fail("an UNKNOWN context node must not be read as false (Uber TL ruling on #2536)");
+		} catch (HeadlessMebnException e) {
+			assertEquals(ErrorCode.SSBN_FAILED, e.getCode());
+			assertTrue(e.getMessage(), e.getMessage().contains("is unknown for") && e.getMessage().contains("of MFrag")
+					&& e.getMessage().contains("#2480"));
+			assertTrue(e.getMessage(), !e.getMessage().contains("NullPointerException"));
+		}
+	}
+
+	/**
+	 * #2480: a model with resident nodes that declare no states is unfinished, and the generator refuses it as a whole. With a
+	 * situation file the error came from PowerLoom ("Can't evaluate the term null", from the node's empty state concept); it
+	 * now names the nodes before PowerLoom is reached.
+	 */
+	@Test
+	public void unfinishedModelNamesTheNodesWithNoStates() throws Exception {
+		Model m = HeadlessMebn.load(new File("examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf"),
+				new File("examples/mebn/StarTrek/KnowledgeBase_Simple_HP_ST1_T1.plm"));
+		try {
+			HeadlessMebn.query(m, null, Collections.singletonList(new Question("Subject", "R0")), new Options());
+			fail("a model with nodes that declare no states must not answer");
+		} catch (HeadlessMebnException e) {
+			assertEquals(ErrorCode.SSBN_FAILED, e.getCode());
+			assertTrue(e.getMessage(), e.getMessage().contains("declare no states") && e.getMessage().contains("SRDistance_1"));
+			assertTrue(e.getMessage(), !e.getMessage().contains("Can't evaluate"));
 		}
 	}
 }

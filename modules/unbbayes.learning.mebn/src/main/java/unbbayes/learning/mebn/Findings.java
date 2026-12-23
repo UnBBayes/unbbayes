@@ -22,6 +22,7 @@ public final class Findings {
 	 * (the findings file is the one {@code mebn_learning.roundtrip} writes).
 	 */
 	public static void load(MultiEntityBayesianNetwork mebn, JSONObject fx, List<String> observed) throws Exception {
+		fx = written(fx);
 		JSONObject entities = fx.getJSONObject("entities");
 		for (String type : entities.keySet()) {
 			JSONArray names = entities.getJSONArray(type);
@@ -57,7 +58,8 @@ public final class Findings {
 			}
 		}
 		JSONObject values = fx.getJSONObject("states").getJSONObject("values");
-		for (String attr : observed) {
+		for (String learned : observed) {
+			String attr = Identifiers.of(learned);
 			ResidentNode node = mebn.getDomainResidentNode(attr);
 			if (node == null) {
 				continue; // not exported
@@ -77,8 +79,42 @@ public final class Findings {
 		}
 	}
 
-	/** Observes one node: {@code attr} of the entity named {@code entity} is in state index {@code state} (a query's own evidence, #1758). */
-	public static void observe(MultiEntityBayesianNetwork mebn, String attr, String entity, int state) {
+	/**
+	 * The findings file with its names as the MTheory writes them (#2700): the entity types, relations, subclasses and
+	 * attributes may be given in the learner's names ({@code Table.Column}) or as identifiers ({@code Table__Column}).
+	 */
+	static JSONObject written(JSONObject fx) throws org.json.JSONException {
+		JSONObject out = new JSONObject();
+		for (String section : fx.keySet()) {
+			out.put(section, fx.get(section));
+		}
+		for (String section : new String[] { "entities", "relations", "subclasses" }) {
+			if (fx.has(section)) {
+				out.put(section, keysWritten(fx.getJSONObject(section)));
+			}
+		}
+		if (fx.has("states") && fx.getJSONObject("states").has("values")) {
+			JSONObject states = new JSONObject();
+			for (String k : fx.getJSONObject("states").keySet()) {
+				states.put(k, fx.getJSONObject("states").get(k));
+			}
+			states.put("values", keysWritten(fx.getJSONObject("states").getJSONObject("values")));
+			out.put("states", states);
+		}
+		return out;
+	}
+
+	private static JSONObject keysWritten(JSONObject in) throws org.json.JSONException {
+		JSONObject out = new JSONObject();
+		for (String k : in.keySet()) {
+			out.put(Identifiers.of(k), in.get(k));
+		}
+		return out;
+	}
+
+	/** Observes one node: {@code learned} (the learner's name or its identifier) of the entity named {@code entity} is in state index {@code state} (a query's own evidence, #1758). */
+	public static void observe(MultiEntityBayesianNetwork mebn, String learned, String entity, int state) {
+		String attr = Identifiers.of(learned); // the learner's name or the MTheory's (#2700)
 		ResidentNode node = mebn.getDomainResidentNode(attr);
 		if (node == null) {
 			return; // not exported

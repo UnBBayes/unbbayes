@@ -227,5 +227,5 @@
  ],
  "model": "examples/mebn/PROGNOS/prognos.ubf",
  "id": "PROGNOS-prognos",
- "issues": ["#2480"]
+ "issues": []
 }

@@ -8,7 +8,7 @@
     "T0"
    ],
    "node": "SRDistance",
-   "error": "SSBN_FAILED"
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -16,7 +16,7 @@
     "T1"
    ],
    "node": "SRDistance",
-   "error": "SSBN_FAILED"
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -24,7 +24,7 @@
     "T0"
    ],
    "node": "SRClass",
-   "error": "SSBN_FAILED"
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -32,17 +32,17 @@
     "T1"
    ],
    "node": "SRClass",
-   "error": "SSBN_FAILED"
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["ST0"],
    "node": "OperatorSpecies",
-   "error": "SSBN_FAILED"
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["ST1"],
    "node": "OperatorSpecies",
-   "error": "SSBN_FAILED"
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -50,7 +50,17 @@
     "T0"
    ],
    "node": "HarmPotential",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": [
@@ -58,27 +68,47 @@
     "T1"
    ],
    "node": "HarmPotential",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": ["ST0"],
    "node": "CloakMode",
-   "error": "SSBN_FAILED"
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["ST1"],
    "node": "CloakMode",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0,
+    0,
+    1
+   ],
+   "ssbnNodes": 6,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": ["ST0"],
    "node": "StarshipClass",
-   "error": "SSBN_FAILED"
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["ST1"],
    "node": "StarshipClass",
-   "error": "SSBN_FAILED"
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -86,7 +116,23 @@
     "T0"
    ],
    "node": "DistFromOwn",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Absurd",
+    "OutOfRange",
+    "Phaser1Range",
+    "Phaser2Range",
+    "PulseCanonRange",
+    "TorpedoRange"
+   ]
   },
   {
    "args": [
@@ -94,17 +140,61 @@
     "T1"
    ],
    "node": "DistFromOwn",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Absurd",
+    "OutOfRange",
+    "Phaser1Range",
+    "Phaser2Range",
+    "PulseCanonRange",
+    "TorpedoRange"
+   ]
   },
   {
    "args": ["Z0"],
    "node": "ZoneEShips",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.49363762,
+    0.21189506,
+    0.19768445,
+    0.06313413,
+    0.033648707
+   ],
+   "ssbnNodes": 4,
+   "states": [
+    "C0",
+    "C1",
+    "C2",
+    "C3",
+    "MoreThan3"
+   ]
   },
   {
    "args": ["Z1"],
    "node": "ZoneEShips",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.49363762,
+    0.21189506,
+    0.19768445,
+    0.06313413,
+    0.033648707
+   ],
+   "ssbnNodes": 4,
+   "states": [
+    "C0",
+    "C1",
+    "C2",
+    "C3",
+    "MoreThan3"
+   ]
   },
   {
    "args": [
@@ -112,7 +202,7 @@
     "T0"
    ],
    "node": "ZoneMD",
-   "error": "SSBN_FAILED"
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -120,67 +210,201 @@
     "T1"
    ],
    "node": "ZoneMD",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "High",
+    "Low",
+    "Medium"
+   ]
   },
   {
    "args": ["Z0"],
    "node": "ZoneNature",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "BlackHoleBoundary",
+    "DeepSpace",
+    "PlanetarySystem"
+   ]
   },
   {
    "args": ["Z1"],
    "node": "ZoneNature",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "BlackHoleBoundary",
+    "DeepSpace",
+    "PlanetarySystem"
+   ]
   },
   {
    "args": ["Z0"],
    "node": "ZoneFShips",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.49363765,
+    0.21189506,
+    0.19768444,
+    0.06313413,
+    0.033648707
+   ],
+   "ssbnNodes": 4,
+   "states": [
+    "C0",
+    "C1",
+    "C2",
+    "C3",
+    "MoreThan3"
+   ]
   },
   {
    "args": ["Z1"],
    "node": "ZoneFShips",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.49363765,
+    0.21189506,
+    0.19768444,
+    0.06313413,
+    0.033648707
+   ],
+   "ssbnNodes": 4,
+   "states": [
+    "C0",
+    "C1",
+    "C2",
+    "C3",
+    "MoreThan3"
+   ]
   },
   {
    "args": ["ST0"],
    "node": "StarshipZone",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Z0",
+    "Z1",
+    "Z2",
+    "Z3",
+    "Z4"
+   ]
   },
   {
    "args": ["ST1"],
    "node": "StarshipZone",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0,
+    1,
+    0,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Z0",
+    "Z1",
+    "Z2",
+    "Z3",
+    "Z4"
+   ]
   },
   {
    "args": ["ST0"],
    "node": "IsOwnStarship",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": ["ST1"],
    "node": "IsOwnStarship",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.4,
+    0.1,
+    0.5
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": ["R0"],
    "node": "Subject",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "ST0",
+    "ST1",
+    "ST2",
+    "ST3",
+    "ST4"
+   ]
   },
   {
    "args": ["R1"],
    "node": "Subject",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.2
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "ST0",
+    "ST1",
+    "ST2",
+    "ST3",
+    "ST4"
+   ]
   },
   {
    "args": ["ST0"],
    "node": "ItExists",
-   "error": "SSBN_FAILED"
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["ST1"],
    "node": "ItExists",
-   "error": "SSBN_FAILED"
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -188,7 +412,7 @@
     "T0"
    ],
    "node": "DangerToSelf",
-   "error": "SSBN_FAILED"
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -196,7 +420,7 @@
     "T1"
    ],
    "node": "DangerToSelf",
-   "error": "SSBN_FAILED"
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": [
@@ -204,7 +428,17 @@
     "T0"
    ],
    "node": "DangerToOthers",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.99999994,
+    0,
+    0
+   ],
+   "ssbnNodes": 5,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": [
@@ -212,10 +446,20 @@
     "T1"
    ],
    "node": "DangerToOthers",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.99999994,
+    0,
+    0
+   ],
+   "ssbnNodes": 5,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   }
  ],
  "model": "examples/mebn/StarTrek/StarTrek_Laxmi.ubf",
  "id": "StarTrek_Laxmi",
- "issues": ["#2480"]
+ "issues": []
 }

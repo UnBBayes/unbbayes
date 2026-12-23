@@ -21,6 +21,20 @@ The questions are derived from the model, so nobody picks them by hand. For each
 the test takes the first two argument tuples over the model's entities in alphabetical order, up to 40 questions per
 case. A case can change those limits with `perNode` and `maxQueries`.
 
+A case can also set `maxCells`, a cell cap. A question whose SSBN would need a table or a clique with more cells than that
+is answered with the error code `CELL_CAP_EXCEEDED`, within milliseconds, instead of being built. That is how the tests
+cover a situation that is too large for exact inference: the expected file records which questions it refuses
+([#2477](https://github.com/UnBBayes/unbbayes/issues/2477)).
+
+The same run checks the **LPD tables** ([#2012](https://github.com/UnBBayes/unbbayes/issues/2012)). Every SSBN a
+question builds gives the table the LPD compiler filled for each of its nodes. A case keeps each distinct table once, keyed
+by its variables (the node, then its parents), with the table's SHA-256 (over the variable names and each cell's `Double.doubleToLongBits`, which folds every NaN to one value and keeps `-0.0` apart from `0.0`). The test requires the same tables, each within
+1e-12 (the compiler's own float32 cells, so in practice equal), and fails when a table appears or disappears. These tables
+are the compatibility contract of the LPD compiler: a change to the script language must leave them as they are. A table
+of more than 1,024 cells is stored by its cell count and SHA-256 only, which is an exact comparison and keeps the files at
+about 1 MB (all the values would be 150 MB). A stored SHA-256 is computed again from the stored values, so a hand edit is
+caught.
+
 ## The files
 
 `modules/unbbayes.prs.mebn/src/test/resources/golden/`:
@@ -28,6 +42,8 @@ case. A case can change those limits with `perNode` and `maxQueries`.
 - `cases.json`: the folders scanned for examples (`roots`), the `cases`, and the `excluded` files. Paths are relative to
   the repository root.
 - `expected/<id>.json`: one file per case, with the questions and the answers.
+- `tables/<id>.json`: one file per case, with the LPD tables of its SSBNs, one table per line: `key`, `variables`,
+  `cells`, `sha256` and, up to 1,024 cells, `values` (the first variable varies fastest).
 
 A case looks like this:
 
@@ -60,10 +76,10 @@ Only when a change is meant to move posteriors (a bug fix, an engine change), or
 
 ```sh
 mvn test -Dtest=MebnExampleGoldenTest -Dgolden.regenerate=true
-git diff src/test/resources/golden/expected
+git diff src/test/resources/golden/expected src/test/resources/golden/tables
 ```
 
-The run rewrites every expected file. Read the diff, and say in the pull request which numbers moved and why.
+The run rewrites every expected file and every tables file. Read the diff, and say in the pull request which numbers moved and why.
 
 ## Learned models
 
@@ -94,12 +110,23 @@ each one a test:
   the question generator, POMC) need their own plug-in. Their tests go in those modules:
   [#2476](https://github.com/UnBBayes/unbbayes/issues/2476).
 - `Asia/asia3.ubf` does not load ([#2413](https://github.com/UnBBayes/unbbayes/issues/2413)).
-- Some cases pin an error on every question: entity-valued nodes with "no possible states", and situation files the
-  engine cannot evaluate ([#2480](https://github.com/UnBBayes/unbbayes/issues/2480)). They are tested, so a fix shows up
-  as a changed expected file; regenerate it in the fix's pull request.
-- LahoreBombing 33 to 35, and the plug-in's own LahoreBombing, run too long with their situation files
-  ([#2477](https://github.com/UnBBayes/unbbayes/issues/2477)). A query that never ends holds the engine, and every later
-  case would wait for it, so such an example is excluded rather than given a time limit.
+- Some cases pin an error on every question: unfinished models (resident nodes that declare no states), a table that
+  does not sum to 1, and a situation that leaves a context node unknown
+  ([#2549](https://github.com/UnBBayes/unbbayes/issues/2549)). The examples' own
+  [README](../../examples/mebn/README.md) lists them and why
+  ([#2480](https://github.com/UnBBayes/unbbayes/issues/2480)). They are tested, so a fix shows up as a changed expected
+  file; regenerate it in the fix's pull request.
+- LahoreBombing 33 and 34 are too large for exact inference with their situation files
+  ([#2477](https://github.com/UnBBayes/unbbayes/issues/2477)). `IsAgentOf` reads "any" victim expected at "any" venue, so
+  its SSBN node gets every agent and venue pair as a parent: 17 parents and 387,420,489 cells in LahoreBombing33, 14 parents
+  and 14,348,907 cells in LahoreBombing34. Their cases set `maxCells` to 10,000,000, so the questions that need that table
+  are recorded as `CELL_CAP_EXCEEDED`; the others are answered. LahoreBombing35 and the plug-in's own LahoreBombing answer
+  every question.
+- Without a case cap, the engine's own table budget applies (1,048,576 cells,
+  [#2592](https://github.com/UnBBayes/unbbayes/issues/2592)). `StarTrek_Laxmi` without its situation file asks
+  `ItExists(ST0)` and `ItExists(ST1)` for a table of 29,296,875 cells (10 ground parents), so both are recorded as
+  `CELL_CAP_EXCEEDED` in about half a second. Before the budget they ran out of memory, after 1 to 10 seconds depending on
+  the heap, and were recorded as `SSBN_FAILED` ([#2555](https://github.com/UnBBayes/unbbayes/issues/2555)).
 
 A model with no entities and no situation file gets its own in the case (`"entities": {"Pizza": ["pizza1"]}`), added for
 each query only, so its MFrags are still built and compiled.

@@ -1,3 +1,13 @@
+UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.15
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+
+BUG LIST
+Number	Request ID	Summary
+1	2544		The README.txt in the plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page (https://unbbayes.org/unbbayes/get-started/install/).
+2	2775		Opening a PR-OWL 2 file (and a MEDG decision model) waited for the reasoner in whole 0.9-second steps even when it was ready sooner; it now goes on as soon as the reasoner is ready (the longest wait is unchanged).
+
+
 UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.14
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
