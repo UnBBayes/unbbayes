@@ -18,3 +18,9 @@ Number	Request ID	Summary
 UNBBAYES PLUGIN - PRM VERSION 0.1.2
 ----------------------------
 Released with UnBBayes 4.49.0. No bug fixes or features: its classes are those of 0.1.1 (released with 4.38.64 and 4.48.85); the version step came with the build change to the org.unbbayes Maven groupId and Central's POM metadata (#1474). This section was missing when 4.49.0 shipped (#2331).
+
+
+
+UNBBAYES PLUGIN - PRM VERSION 0.1.1
+----------------------------
+Released with UnBBayes 4.38.64 and 4.48.85 (its dist ZIP is an asset of the GitHub releases v4.38.64 and v4.48.85). Its notes and changes.xml record no bug fixes or features for this version. This section was missing when it shipped (#2321).
