@@ -73,7 +73,8 @@ caps the cells of the largest clique and sets a time limit; every failure has an
 probability zero). Findings that the model rules out, alone or together, leave a question with no posterior: the call
 fails with `IMPOSSIBLE_EVIDENCE`, naming the question and the SSBN's findings, where MEBN 1.22.0 answered with all zeros
 (#2731). The zero is checked in double precision, so evidence that is only very improbable is not reported as impossible:
-when the junction tree's floats underflow, the question is answered from that double-precision pass instead (#2792), and if
+when the junction tree's floats underflow, the question is answered from that double-precision pass instead (#2792; the
+answer's own `precision`, `getPrecision()` and in the JSON, is then `float64`, otherwise `float32`), and if
 the pass cannot run (soft evidence, a clique too large for one array) the call fails with `EVIDENCE_UNDERFLOW`. A marginal
 that sums to zero is never returned.
 SSBNs grow fast: the StarTrek example's situation 1 gives 33 nodes and a largest clique of 140,625 cells for most

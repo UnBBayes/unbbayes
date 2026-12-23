@@ -75,7 +75,10 @@ public final class HeadlessMebn {
 	static final String PRECISION = "float32";
 	/** What builds the SSBN: the same pieces {@link unbbayes.TextModeRunner} uses by default. */
 	/** The label of the optional double-precision posterior, written in the JSON when it was asked for. */
-	static final String DOUBLE_LABEL = "float64 re-summation on the SSBN's junction tree (record only; the answer is the float32 marginals)";
+	static final String DOUBLE_LABEL = "float64 re-summation on the SSBN's junction tree (record only; the answer is each answer's marginals)";
+
+	/** The precision of an answer that the junction tree's floats could not give, answered from the double-precision pass (#2792). */
+	static final String PRECISION_DOUBLE = "float64";
 	static final String ALGORITHM = "Laskey SSBN generator (BuilderStructureImpl), exact junction-tree inference";
 
 	private HeadlessMebn() {
@@ -174,9 +177,10 @@ public final class HeadlessMebn {
 		private final double[] marginals;
 		private final double[] doubleMarginals;
 		private final String doubleError;
+		private final String precision;
 
 		Answer(String node, String[] arguments, String ssbnNode, List<String> states, double[] marginals, double[] doubleMarginals,
-				String doubleError) {
+				String doubleError, String precision) {
 			this.node = node;
 			this.arguments = arguments;
 			this.ssbnNode = ssbnNode;
@@ -184,6 +188,16 @@ public final class HeadlessMebn {
 			this.marginals = marginals;
 			this.doubleMarginals = doubleMarginals;
 			this.doubleError = doubleError;
+			this.precision = precision;
+		}
+
+		/**
+		 * @return the precision of {@link #getMarginals()}: {@code float32}, the junction tree's, for nearly every answer, or
+		 *         {@code float64} when the findings were too improbable for floats and the answer comes from the double-precision
+		 *         pass (#2792)
+		 */
+		public String getPrecision() {
+			return precision;
 		}
 
 		/**
@@ -385,7 +399,8 @@ public final class HeadlessMebn {
 		 * @return the result as JSON: {@code {"precision":..,"algorithm":..,"pruningRan":..,"ssbn":{"nodes":n,"largestClique":c,
 		 *         "largestCliqueCells":..,"totalCells":..},"provenance":{"engineVersion":..,"buildId":..,"modelSha256":..,
 		 *         "knowledgeBaseSha256":..,"findingsSha256":..},"answers":[{"node":..,"arguments":[..],"ssbnNode":..,
-		 *         "states":[..],"marginals":[..]}]}}; marginals are the float32 values written in their shortest decimal form
+		 *         "states":[..],"marginals":[..],"precision":..}]}}; marginals are the float32 values written in their shortest
+		 *         decimal form, unless the answer's own precision is float64 (#2792)
 		 */
 		public String toJson() {
 			StringBuilder sb = new StringBuilder();
@@ -415,7 +430,7 @@ public final class HeadlessMebn {
 				for (int j = 0; j < a.marginals.length; j++) {
 					sb.append(j > 0 ? "," : "").append(a.marginals[j]);
 				}
-				sb.append(']');
+				sb.append("],\"precision\":").append(quote(a.precision));
 				if (doublePosterior) {
 					sb.append(",\"doubleMarginals\":");
 					if (a.doubleMarginals == null) {
@@ -962,6 +977,7 @@ public final class HeadlessMebn {
 
 	/**
 	 * The double-precision pass of a question whose float marginals give no posterior; a field so that a test can make it fail.
+	 * For tests only: production code never assigns it (the module runs no tests in parallel in one JVM).
 	 */
 	static java.util.function.BiFunction<ProbabilisticNetwork, ProbabilisticNode, double[]> exactPass = DoublePosterior::marginal;
 
@@ -1108,8 +1124,10 @@ public final class HeadlessMebn {
 				marginals[i] = Double.parseDouble(Float.toString(node.getMarginalAt(i)));
 				sum += marginals[i];
 			}
+			String precision = PRECISION;
 			if (!(sum > 0)) {
 				marginals = answerOrRefuse(ssbn, net, node, q);
+				precision = PRECISION_DOUBLE;
 			}
 			double[] doubleMarginals = null;
 			String doubleError = null;
@@ -1122,7 +1140,7 @@ public final class HeadlessMebn {
 					doubleError = "out of memory in the double-precision pass";
 				}
 			}
-			answers.add(new Answer(q.node, q.arguments, node.getName(), states, marginals, doubleMarginals, doubleError));
+			answers.add(new Answer(q.node, q.arguments, node.getName(), states, marginals, doubleMarginals, doubleError, precision));
 		}
 		Result result = new Result(answers, opt.prune, opt.doublePosterior, net.getNodeCount(), largest, largestCells, totalCells, model,
 				findingsHash);

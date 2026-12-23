@@ -297,12 +297,13 @@ final class DoublePosterior {
 			Table msg = sumTo(table.get(x), shared);
 			rescale(msg);
 			timesInto(table.get(p), msg);
+			rescale(table.get(p)); // a clique that receives many messages favouring different states would underflow too
 			table.remove(x); // its table is no longer needed
 		}
 	}
 
 	/**
-	 * Divides a message by its largest cell (#2792). The posterior does not change, since it is normalised at the end, but the
+	 * Divides a message, or a clique's table after a message is multiplied in, by its largest cell (#2792). The posterior does not change, since it is normalised at the end, but the
 	 * product of many small messages no longer underflows double: the probability of the evidence can be far below 1e-308 and
 	 * the answer is still exact. So a message that is zero everywhere is a true zero (impossible evidence), not underflow.
 	 */

@@ -250,7 +250,7 @@ public class HeadlessMebnTest {
 				+ "\"provenance\":{\"engineVersion\":\"" + HeadlessMebn.engineVersion() + "\",\"buildId\":\"" + HeadlessMebn.buildId()
 				+ "\",\"modelSha256\":\"" + modelHash + "\",\"knowledgeBaseSha256\":\"" + kbHash + "\",\"findingsSha256\":\"" + noFindings
 				+ "\"},\"answers\":[{\"node\":\"ObjectType\",\"arguments\":[\"Obj1\"],\"ssbnNode\":\"ObjectType__Obj1\","
-				+ "\"states\":[\"NonVehicle\",\"Tracked\",\"Wheeled\"],\"marginals\":[M]}]}", json); // M: the marginals, checked above against OBJ1
+				+ "\"states\":[\"NonVehicle\",\"Tracked\",\"Wheeled\"],\"marginals\":[M],\"precision\":\"float32\"}]}", json); // M: the marginals, checked above against OBJ1
 		assertEquals(64, modelHash.length());
 		assertEquals("float32", r.getPrecision());
 	}
@@ -394,8 +394,16 @@ public class HeadlessMebnTest {
 	public void evidenceTooImprobableForFloatsIsAnswered() throws Exception {
 		Question q = new Question("ObjectType", "Obj1");
 		Model sixty = manyReports(60, false);
-		Answer a = HeadlessMebn.query(sixty, none(), Arrays.asList(q), new Options().doublePosterior(true)).getAnswers().get(0);
+		Result r = HeadlessMebn.query(sixty, none(), Arrays.asList(q), new Options().doublePosterior(true));
+		Answer a = r.getAnswers().get(0);
 		assertEquals(TYPES, a.getStates());
+		// the answer says it came from the double-precision pass; a question the floats answer says float32
+		assertEquals("float64", a.getPrecision());
+		assertTrue(r.toJson(), r.toJson().contains("\"marginals\":[" + a.getMarginals()[0] + "," + a.getMarginals()[1] + ","
+				+ a.getMarginals()[2] + "],\"precision\":\"float64\""));
+		Result plain = ask(vehicles, none(), q);
+		assertEquals("float32", plain.getAnswers().get(0).getPrecision());
+		assertTrue(plain.toJson(), plain.toJson().contains("],\"precision\":\"float32\"}"));
 		assertArrayEquals(a.getDoubleMarginals(), a.getMarginals(), 0);
 		assertEquals(1.0, a.getMarginals()[0], 1e-12);
 		assertEquals(1.0, a.getMarginals()[1] / 5.36357272459146E-57, 1e-6);

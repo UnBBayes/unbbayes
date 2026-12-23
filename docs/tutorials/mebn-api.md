@@ -608,7 +608,8 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
   SSBN that cannot be built throws a `HeadlessMebnException` whose `getCode()` says which. Findings that the model
   rules out (their probability is zero, so the question has no posterior) are `IMPOSSIBLE_EVIDENCE`, with the
   question and the findings in the message; before MEBN 1.23.0 such a question was answered with all zeros. Findings
-  that are possible but too improbable for `float32` (many reports in a row) are answered in double precision; if that
+  that are possible but too improbable for `float32` (many reports in a row) are answered in double precision, and
+  that answer's `getPrecision()` says `float64`; if that
   pass cannot run, the code is `EVIDENCE_UNDERFLOW`.
 - **More in the result.** `result.toJson()` gives the whole answer as JSON, with the SSBN's size and SHA-256
   hashes of the model, the situation and the findings. `new HeadlessMebn.Options()` switches pruning off, caps
