@@ -14,6 +14,9 @@
 			</action>
 		</release>
 		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2959">
+				Plug-in MEBN 1.24.0: two things no longer use the MEBN engine at the same moment in one program. While a query runs, or a knowledge base is loaded, saved, cleared or created, the same actions in another MEBN window show a message that says what is using the engine and change nothing. Headless queries and MEBN Learning wait for their turn. (2959)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2997">
 				Plug-in MEBN 1.24.0: one reader (UbfIO or PrOwlIO) can open several different MEBN files. The PR-OWL loader kept the nodes of the file before, so the next, different file failed as "invalid pr-owl format"; each load now starts empty, also after a file that failed. The MEBN window was not affected, because it makes a new reader for each window. (2997)
 			</action>
