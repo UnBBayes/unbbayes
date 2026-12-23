@@ -46,8 +46,6 @@ public final class RoundTrip {
 		 */
 		public double[] doubleMarginals;
 		public String doubleError;
-		/** Whether {@link #marginals} come from the double-precision pass instead of the engine's floats (#2712, see {@link #posterior}). */
-		public boolean answeredInDouble;
 
 		Result(double[] marginals, List<String> warnings, List<String> contextFailures, long largestCliqueCells, long totalCliqueCells) {
 			this.marginals = marginals;
@@ -84,7 +82,8 @@ public final class RoundTrip {
 	/**
 	 * Same, with the MEBN plug-in's default cell budgets in force (#2592): an SSBN with a node table or an estimated junction tree over
 	 * them is refused, before any table is built, with its {@code SSBNTableTooLargeException}. For {@code Main query}, which lists such a
-	 * query as not built. Its marginals are never the zeros of an underflow (see {@link #posterior}). Every other query of this class, H9's and the sizes pass included, runs without the budgets (see
+	 * query as not built. With findings, its marginals are checked by {@link LogPosterior} (#2712), and {@link Result#doubleMarginals} stays null.
+	 * Every other query of this class, H9's and the sizes pass included, runs without the budgets and the check (see
 	 * {@link #noEngineBudgets(LaskeySSBNGenerator)}).
 	 */
 	public static Result queryWithEngineBudgets(MultiEntityBayesianNetwork mebn, Map<String, String> gates, String resident,
@@ -328,7 +327,8 @@ public final class RoundTrip {
 			// a relation finding that is missing is an unknown context for UnBBayes' evaluator (open world, #2118); for the key of a hub count
 			// the evaluator stops with an UnknownContextNodeException (MEBN 1.23.0, #2480; a NullPointerException before, #2273): say which
 			// relation finding is missing instead. The class is matched by name: the Python bridge compiles this module against the released
-			// MEBN plug-in (build_bridge.py's MEBN_PLUGIN_VERSION), which has no UnknownContextNodeException and still throws the NullPointerException
+			// MEBN plug-in, and the plug-in zip against the oldest one it accepts, 1.22.0, which has no UnknownContextNodeException and throws the
+			// NullPointerException
 			List<String> missing = new ArrayList<String>();
 			for (String w : warnings) {
 				if (w.startsWith("the relation ")) {
@@ -393,79 +393,96 @@ public final class RoundTrip {
 				total += cells;
 			}
 		}
-		double[] doubleMarginals = null;
-		String doubleError = null;
-		try {
-			doubleMarginals = inLearnerOrder(resident, node, DoublePass.marginal((ProbabilisticNetwork) net, node, engineBudgets));
-		} catch (OutOfMemoryError e) {
-			doubleError = "out_of_memory";
-		} catch (Exception | StackOverflowError e) {
-			doubleError = e.getClass().getSimpleName() + ": " + e.getMessage();
-		}
-		double[] floats = marginals;
 		if (engineBudgets) {
-			marginals = posterior(resident + "(" + String.join(", ", arguments) + ")", marginals, doubleMarginals, doubleError, net);
+			marginals = checked(resident + "(" + String.join(", ", arguments) + ")", resident, (ProbabilisticNetwork) net, node, marginals, warnings);
+			return new Result(marginals, warnings, failures, largest, total);
 		}
 		Result result = new Result(marginals, warnings, failures, largest, total);
-		result.answeredInDouble = marginals != floats;
-		result.doubleMarginals = doubleMarginals;
-		result.doubleError = doubleError;
+		try {
+			result.doubleMarginals = inLearnerOrder(resident, node, DoublePass.marginal((ProbabilisticNetwork) net, node));
+		} catch (OutOfMemoryError e) {
+			result.doubleError = "out_of_memory";
+		} catch (Exception | StackOverflowError e) {
+			result.doubleError = e.getClass().getSimpleName() + ": " + e.getMessage();
+		}
 		return result;
 	}
 
-	/** How far the engine's float marginals may be from the double-precision pass before {@link #posterior} answers from the pass. */
+	/** How far the engine's float marginals may be from the pass in logarithms before the pass answers. */
 	static final double FLOAT_TOLERANCE = 1e-5;
+	/** The least probability of the findings, as the engine computes it, at which its floats count unchecked (Uber TL's ruling on #2915). */
+	static final double FLOAT_WEIGHT = 1e-30;
 
 	/**
-	 * The posterior that {@code Main query} answers with (#2712). The junction tree keeps floats: findings that are too improbable for them,
-	 * or that many related instances pull opposite ways, leave marginals that are all zero, or slightly wrong just before that. The rescaled
-	 * double-precision pass has neither problem, so it answers when the two differ. Zeros are never an answer.
-	 *
-	 * @param exact the rescaled pass of {@link DoublePass}; null when it could not run, and {@code why} says why
-	 * @throws IllegalStateException when the findings have probability zero, or when the floats gave no posterior and the pass could not run
+	 * The posterior that {@code Main query} answers with (#2712). The junction tree keeps floats. Findings that are too improbable for them, or
+	 * that many related instances pull opposite ways, leave marginals that are all zero, or that lost a state and still sum to one. So the sum
+	 * proves nothing: with findings, {@link LogPosterior} always checks the floats, and answers when the two differ.
 	 */
-	static double[] posterior(String question, double[] floats, double[] exact, String why, Network net) {
-		boolean floatsAnswer = isPosterior(floats);
-		if (exact != null && isPosterior(exact)) {
-			for (int i = 0; i < floats.length; i++) {
-				if (!floatsAnswer || Math.abs(floats[i] - exact[i]) > FLOAT_TOLERANCE) {
-					return exact;
-				}
-			}
-			return floats;
-		}
-		if (floatsAnswer) {
-			return floats;
-		}
-		if (exact == null) {
-			throw new IllegalStateException("UnBBayes gave no posterior for " + question + ": the findings are too improbable for its "
-					+ "single-precision tables, or impossible, and the double-precision check that tells which could not run: " + why);
-		}
+	private static double[] checked(String question, String resident, ProbabilisticNetwork net, ProbabilisticNode node, double[] floats,
+			List<String> warnings) {
 		List<String> findings = new ArrayList<String>();
-		int more = 0;
 		for (unbbayes.prs.Node n : net.getNodes()) {
 			if (n instanceof ProbabilisticNode && ((ProbabilisticNode) n).hasEvidence()) {
-				if (findings.size() < 10) {
-					findings.add(n.getName() + " = " + n.getStateAt(((ProbabilisticNode) n).getEvidence()));
-				} else {
-					more++;
-				}
+				findings.add(n.getName() + " = " + n.getStateAt(((ProbabilisticNode) n).getEvidence()));
 			}
 		}
-		throw new IllegalStateException("the findings have probability zero under the model, so " + question + " has no posterior. The model rules out "
-				+ "these findings, alone or together: " + String.join("; ", findings) + (more > 0 ? "; and " + more + " more" : "")
-				+ ". (An exported MTheory writes " + LpdScript.DECIMALS + " decimals, so a smaller probability is zero in it.)");
+		if (findings.isEmpty()) {
+			return floats;
+		}
+		double[] exact = null;
+		String why = null;
+		try {
+			LogPosterior pass = LogPosterior.of(net, node);
+			if (pass.logWeight == Double.NEGATIVE_INFINITY) {
+				int shown = Math.min(10, findings.size());
+				throw new ImpossibleFindings("the findings have probability zero under the model, so " + question + " has no posterior. The model rules out "
+						+ "these findings, alone or together: " + String.join("; ", findings.subList(0, shown))
+						+ (findings.size() > shown ? "; and " + (findings.size() - shown) + " more" : "") + ". (An exported MTheory writes "
+						+ LpdScript.DECIMALS + " decimals, so a smaller probability is zero in it.)");
+			}
+			exact = inLearnerOrder(resident, node, pass.posterior);
+		} catch (ImpossibleFindings e) {
+			throw e;
+		} catch (OutOfMemoryError e) {
+			why = "out of memory";
+		} catch (RuntimeException e) {
+			why = e.getClass().getSimpleName() + ": " + e.getMessage();
+		}
+		return choose(question, floats, net.getJunctionTree().getN(), exact, why, warnings);
 	}
 
-	private static boolean isPosterior(double[] p) {
-		double sum = 0;
-		for (double d : p) {
-			if (Double.isNaN(d) || Double.isInfinite(d) || d < 0) {
-				return false;
+	/**
+	 * The engine's floats, or the exact posterior when they differ from it; a warning says when the floats didn't answer or weren't checked.
+	 *
+	 * @param weight the probability of the findings as the engine computed it
+	 * @param exact the posterior of {@link LogPosterior}; null when the pass could not run, and {@code why} says why
+	 * @throws IllegalStateException when the pass could not run and the weight is too small to trust the floats
+	 */
+	static double[] choose(String question, double[] floats, double weight, double[] exact, String why, List<String> warnings) {
+		if (exact == null) {
+			if (!(weight >= FLOAT_WEIGHT)) {
+				throw new IllegalStateException("the findings are too extreme to compute " + question + ": their probability is below what UnBBayes' "
+						+ "single-precision tables can be trusted with (" + FLOAT_WEIGHT + "), and the pass in double precision could not run: " + why);
 			}
-			sum += d;
+			warnings.add("answered from UnBBayes' single-precision tables, not checked in double precision: " + why);
+			return floats;
 		}
-		return sum > 0;
+		for (int i = 0; i < floats.length; i++) {
+			if (!(Math.abs(floats[i] - exact[i]) <= FLOAT_TOLERANCE)) { // true for a NaN too
+				warnings.add("answered in double precision: the findings are too improbable for UnBBayes' single-precision tables");
+				return exact;
+			}
+		}
+		return floats;
+	}
+
+	/** Findings that the model gives probability zero. */
+	static final class ImpossibleFindings extends IllegalStateException {
+		private static final long serialVersionUID = 1L;
+
+		ImpossibleFindings(String message) {
+			super(message);
+		}
 	}
 
 	/**

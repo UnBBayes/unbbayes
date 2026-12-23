@@ -90,8 +90,7 @@ public final class Main {
 			"        query run with pruning off (query does so by itself); in the UnBBayes editor switch pruning off in the algorithm options.",
 			"query   loads MODEL (a .ubf, or a theory.json that is exported in memory), puts in the entities, relations, subclass",
 			"        flags and the states of the --observe attributes from FINDINGS.json, and runs one SSBN query per --node/--entity",
-			"        pair. POSTERIORS.json has, per query: node, entity, states, probabilities, built, precision, warnings, context_failures. precision is float32",
-			"        (the engine's tables), or float64 when the findings were too improbable for them. A query whose network",
+			"        pair. POSTERIORS.json has, per query: node, entity, states, probabilities, built, warnings, context_failures. A query whose network",
 			"        UnBBayes cannot build (a table too large to build: the core refuses one over 2^31 cells, or it does not fit the heap)",
 			"        has built=false and the reason, and is not an error. Findings that have probability zero under the model are one (exit 1).",
 			"",
@@ -299,7 +298,6 @@ public final class Main {
 					probabilities.put(p);
 				}
 				r.put("states", states).put("probabilities", probabilities).put("built", true)
-						.put("precision", result.answeredInDouble ? "float64" : "float32")
 						.put("warnings", new JSONArray(result.warnings))
 						.put("context_failures", new JSONArray(result.contextFailures));
 			} catch (ArrayIndexOutOfBoundsException | OutOfMemoryError | NegativeArraySizeException | IllegalStateException e) {

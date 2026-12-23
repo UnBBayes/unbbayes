@@ -22,8 +22,8 @@ THEORY = (
 )
 
 
-def ask(tmp_path: Path, readings: list[int]) -> tuple[int, Path]:
-    """Is the site wet, given what its sensors read? One sensor per reading."""
+def ask(tmp_path: Path, readings: list[int], node: str = "Wet", observed: str = "Reading") -> tuple[int, Path]:
+    """The state of the site's ``node``, given what its sensors read. One sensor per reading."""
     sensors = [f"n{i}" for i in range(len(readings))]
     findings = tmp_path / "findings.json"
     findings.write_text(
@@ -32,23 +32,32 @@ def ask(tmp_path: Path, readings: list[int]) -> tuple[int, Path]:
                 "entities": {"Site": ["site"], "Sensor": sensors},
                 "relations": {"at": [[s, "site"] for s in sensors]},
                 "subclasses": {},
-                "states": {"order": ["Reading"], "values": {"Reading": readings}},
+                "states": {"order": [observed], "values": {observed: readings}},
             }
         )
     )
     model, out = tmp_path / "sites.ubf", tmp_path / "posteriors.json"
     assert cli.main(["export", str(THEORY), str(model)]) == 0
-    question = ["--node", "Wet", "--entity", "site", "--observe", "Reading", "--out", str(out)]
+    question = ["--node", node, "--entity", "site", "--observe", observed, "--out", str(out)]
     return cli.main(["query", str(model), str(findings), *question]), out
 
 
-def test_findings_too_improbable_for_floats_are_answered(tmp_path):
-    code, out = ask(tmp_path, [0] * 60 + [1] * 61)
+@pytest.mark.parametrize("n", [60, 400])
+def test_findings_too_improbable_for_floats_are_answered(tmp_path, n):
+    code, out = ask(tmp_path, [0] * n + [1] * (n + 1))  # from n = 165 one state leaves a double's range on the way
     assert code == 0
-    dry, wet = 0.75 * 0.89, 0.25 * 0.01  # 60 pairs cancel; one reading of 1 is left
+    dry, wet = 0.75 * 0.89, 0.25 * 0.01  # the pairs cancel; one reading of 1 is left
     answer = json.loads(out.read_text())["queries"][0]
-    assert answer["precision"] == "float64"  # the output says which pass answered
-    assert answer["probabilities"] == pytest.approx([dry / (dry + wet), wet / (dry + wet)], abs=1e-5)
+    assert any("in double precision" in w for w in answer["warnings"])  # the output says which pass answered
+    assert answer["probabilities"] == pytest.approx([dry / (dry + wet), wet / (dry + wet)], abs=1e-6)
+
+
+@pytest.mark.parametrize("n", [50, 200])  # at 50 the first candidate answered [0.667, 0, 0.333]
+def test_no_state_of_three_is_lost(tmp_path, n):
+    """A lost state is easy to miss here: the other two still sum to one. All pairs cancel, so the prior is the answer."""
+    code, out = ask(tmp_path, [0] * n + [1] * n, "Soil", "Probe")
+    assert code == 0
+    assert json.loads(out.read_text())["queries"][0]["probabilities"] == pytest.approx([0.5, 0.25, 0.25], abs=1e-4)
 
 
 def test_impossible_findings_are_an_error_not_zeros(tmp_path, capfd):

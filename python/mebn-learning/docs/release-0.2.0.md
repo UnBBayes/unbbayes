@@ -73,6 +73,9 @@ menu item runs the same command and opens the original MTheory, the learned one 
 
 - The export's limits are in [export-mtheory.md](export-mtheory.md#limits-read-these-first). Known issue #2078: a query on an
   entity whose subclass is unobserved gets the family's default distribution.
+- `compare` with your own questions, and queries in the MEBN window: many findings that strongly contradict each other can give a
+  wrong answer with no error ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). `query` is not affected, and
+  neither is the report of `e2e`, whose questions have no findings.
 - `MODE` is learned but not exported ([scaling-related-instances.md](scaling-related-instances.md)).
 - A query too large for exact inference: use Grounded Gibbs Sampling in UnBBayes (see the CHANGELOG's "Limits").
 - The plug-in is a preview. On Windows it runs only an `.exe` given by its normal path (#2735).

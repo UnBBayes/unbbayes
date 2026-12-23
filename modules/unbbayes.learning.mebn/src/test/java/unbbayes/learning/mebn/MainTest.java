@@ -95,7 +95,6 @@ public class MainTest {
 			JSONObject got = new JSONObject(new String(Files.readAllBytes(posteriors.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries")
 					.getJSONObject(0);
 			assertTrue(got.getBoolean("built"));
-			assertEquals("float32", got.getString("precision"));
 			for (int i = 0; i < got.getJSONArray("probabilities").length(); i++) {
 				assertEquals(model + " state " + i, query.getJSONArray("expected").getDouble(i), got.getJSONArray("probabilities").getDouble(i),
 						RoundTripTest.TOLERANCE);
@@ -257,8 +256,8 @@ public class MainTest {
 		assertTrue(!new File(out).exists());
 	}
 
-	/** Findings of a Site with one Sensor per number in {@code readings}, the state each one read. */
-	private File sensors(int... readings) throws Exception {
+	/** Findings of a Site with one Sensor per number in {@code readings}: the state of its {@code attribute}. */
+	private File sensors(String attribute, int... readings) throws Exception {
 		org.json.JSONArray sensors = new org.json.JSONArray(), at = new org.json.JSONArray(), values = new org.json.JSONArray();
 		for (int i = 0; i < readings.length; i++) {
 			sensors.put("n" + i);
@@ -267,57 +266,96 @@ public class MainTest {
 		}
 		JSONObject findings = new JSONObject().put("entities", new JSONObject().put("Site", new org.json.JSONArray().put("site")).put("Sensor", sensors))
 				.put("relations", new JSONObject().put("at", at)).put("subclasses", new JSONObject())
-				.put("states", new JSONObject().put("order", new org.json.JSONArray().put("Reading")).put("values", new JSONObject().put("Reading", values)));
+				.put("states", new JSONObject().put("order", new org.json.JSONArray().put(attribute)).put("values", new JSONObject().put(attribute, values)));
 		File f = tmp.newFile();
 		Files.write(f.toPath(), findings.toString().getBytes(StandardCharsets.UTF_8));
 		return f;
 	}
 
-	private Run wet(File findings, File out) throws Exception {
-		return run("query", new File("src/test/resources/improbable-findings/theory.json").getAbsolutePath(), findings.getPath(), "--node", "Wet",
-				"--entity", "site", "--observe", "Reading", "--out", out.getPath());
+	private Run ask(String node, String observed, File findings, File out) throws Exception {
+		return run("query", new File("src/test/resources/improbable-findings/theory.json").getAbsolutePath(), findings.getPath(), "--node", node,
+				"--entity", "site", "--observe", observed, "--out", out.getPath());
+	}
+
+	/** n findings of 0 and {@code ones} of 1: the zeros first, the ones first, and alternating. */
+	private static int[][] orders(int n, int ones) {
+		int[] zerosFirst = new int[n + ones], onesFirst = new int[n + ones], alternating = new int[n + ones];
+		for (int i = 0; i < n + ones; i++) {
+			zerosFirst[i] = i < n ? 0 : 1;
+			onesFirst[i] = i < ones ? 1 : 0;
+			alternating[i] = (i + 1) % 2;
+		}
+		return new int[][] { zerosFirst, onesFirst, alternating };
+	}
+
+	private void assertAnswer(String node, String observed, int[] readings, double... expected) throws Exception {
+		File out = new File(tmp.getRoot(), "answer.json");
+		Run q = ask(node, observed, sensors(observed, readings), out);
+		assertEquals(q.err, 0, q.code);
+		JSONObject got = new JSONObject(new String(Files.readAllBytes(out.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries").getJSONObject(0);
+		for (int k = 0; k < expected.length; k++) { // every state: an answer that lost one can still sum to one
+			assertEquals(readings.length + " findings, state " + k, expected[k], got.getJSONArray("probabilities").getDouble(k), 1e-4);
+		}
+		if (readings.length >= 400 && readings[0] == 0 && readings[1] == 0) { // zeros first: beyond the floats for certain
+			assertTrue("the output says that the pass in double precision answered: " + got, got.getJSONArray("warnings").toString().contains("answered in double precision"));
+		}
 	}
 
 	/**
-	 * #2712: 60 sensors that read 0 and 61 that read 1 pull the site's state opposite ways with ordinary probabilities (0.01 and 0.89), and the
+	 * #2712: n sensors that read 0 and n + 1 that read 1 pull the site's state opposite ways with ordinary probabilities (0.01 and 0.89), and the
 	 * engine's floats underflow to zeros, which the command gave as the answer. The pairs cancel, so one reading of 1 is left to compute by hand.
+	 * With all the zeros first, one state leaves the range of a double from about n = 165, before the ones bring it back (review of #2915).
 	 */
 	@Test
-	public void findingsTooImprobableForFloatsAreStillAnsweredExactly() throws Exception {
-		int[] readings = new int[121];
-		java.util.Arrays.fill(readings, 60, 121, 1);
-		File out = new File(tmp.getRoot(), "improbable.json");
-		Run q = wet(sensors(readings), out);
-		assertEquals(q.err, 0, q.code);
-		JSONObject got = new JSONObject(new String(Files.readAllBytes(out.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries").getJSONObject(0);
-		assertEquals("the output says which pass answered", "float64", got.getString("precision"));
+	public void contradictingFindingsAreAnsweredExactlyInAnyOrder() throws Exception {
 		double dry = 0.75 * 0.89, wet = 0.25 * 0.01;
-		assertEquals(dry / (dry + wet), got.getJSONArray("probabilities").getDouble(0), 1e-5);
-		assertEquals(wet / (dry + wet), got.getJSONArray("probabilities").getDouble(1), 1e-5);
+		for (int n : new int[] { 5, 60, 200, 400 }) {
+			for (int[] readings : orders(n, n + 1)) {
+				assertAnswer("Wet", "Reading", readings, dry / (dry + wet), wet / (dry + wet));
+			}
+		}
+	}
+
+	/** The same with three states, where the floats lose one state while the others still sum to one: 0.8 x 0.05 = 0.2 x 0.2, so all pairs cancel. */
+	@Test
+	public void contradictingFindingsLoseNoneOfThreeStates() throws Exception {
+		for (int n : new int[] { 5, 25, 35, 40, 60, 200 }) {
+			for (int[] readings : orders(n, n)) {
+				assertAnswer("Soil", "Probe", readings, 0.5, 0.25, 0.25);
+			}
+		}
 	}
 
 	/** #2712: a reading that the model gives probability zero has no posterior: an error that names it, and no file with zeros. */
 	@Test
 	public void impossibleFindingsAreAnErrorNotZeros() throws Exception {
 		File out = new File(tmp.getRoot(), "impossible.json");
-		Run q = wet(sensors(1, 3), out);
+		Run q = ask("Wet", "Reading", sensors("Reading", 1, 3), out);
 		assertEquals(q.out, 1, q.code);
 		assertTrue(q.err, q.err.contains("probability zero") && q.err.contains("Wet(site)") && q.err.contains("Reading__n1"));
 		assertTrue("no answer is written", !out.exists());
 	}
 
-	/** #2712: when the double-precision pass can't run either, the question fails; whatever the engine's floats hold, zeros are never returned. */
+	/**
+	 * #2712: when the pass in logarithms can't run, the floats count only if the findings are probable enough. That they sum to one proves nothing,
+	 * so the refused ones here do.
+	 */
 	@Test
-	public void noAnswerFromEitherPassIsAnError() {
-		for (double[] floats : new double[][] { { 0, 0 }, { Double.NaN, Double.NaN } }) {
+	public void withoutTheSecondPassExtremeFindingsAreAnError() {
+		java.util.List<String> warnings = new java.util.ArrayList<String>();
+		for (double weight : new double[] { 0, 1e-31, Double.NaN }) {
 			try {
-				RoundTrip.posterior("Wet(site)", floats, null, "out_of_memory", null);
-				org.junit.Assert.fail("returned a posterior for " + java.util.Arrays.toString(floats));
+				RoundTrip.choose("Wet(site)", new double[] { 0, 1 }, weight, null, "out of memory", warnings);
+				org.junit.Assert.fail("answered at weight " + weight);
 			} catch (IllegalStateException e) {
-				assertTrue(e.getMessage(), e.getMessage().contains("Wet(site)") && e.getMessage().contains("out_of_memory"));
+				assertTrue(e.getMessage(), e.getMessage().contains("too extreme to compute Wet(site)") && e.getMessage().contains("out of memory"));
 				assertEquals("not listed as a query that was not built, so the command exits 1", null, Main.notBuiltReason(e));
 			}
 		}
+		assertTrue(warnings.isEmpty());
+		double[] floats = { 0.25, 0.75 };
+		org.junit.Assert.assertSame(floats, RoundTrip.choose("Wet(site)", floats, 1e-29, null, "out of memory", warnings));
+		assertTrue(warnings.toString(), warnings.size() == 1 && warnings.get(0).contains("not checked in double precision"));
 	}
 
 	/** #2712: Protege's .repository file beside the .owl holds the absolute path of the PR-OWL file on this computer; the export opens without it. */

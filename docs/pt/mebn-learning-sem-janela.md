@@ -116,6 +116,10 @@ Uma pergunta que falha é uma linha do relatório, não uma queda do programa. A
 `ImageTypeReport(p1)` precisa de uma tabela maior do que a inferência exata consegue montar; o `report.json` traz a
 mensagem do UnBBayes, com o tamanho. Os números aprendidos vêm de um mundo de 60 objetos; mais dados os aproximam.
 
+**Limite conhecido.** Se você der ao `compare` perguntas suas, muitas evidências que se contradizem fortemente podem dar uma
+resposta errada, sem erro ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). As perguntas deste relatório não têm
+evidências, e o `mebn-learning query` (passo 4) não é afetado.
+
 ## 4. Faça uma pergunta sua
 
 Gere um arquivo de evidências a partir dos dados aprendidos e pergunte à MTheory aprendida sobre a região `r1`. O

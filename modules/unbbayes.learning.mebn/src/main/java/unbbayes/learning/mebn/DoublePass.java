@@ -167,16 +167,6 @@ final class DoublePass {
 	 * @throws IllegalStateException when the network has no junction tree, or has soft evidence (a likelihood), which this pass does not read
 	 */
 	static double[] marginal(ProbabilisticNetwork net, ProbabilisticNode query) {
-		return marginal(net, query, false);
-	}
-
-	/**
-	 * Same. With {@code rescale}, each message and each clique that receives one is divided by its largest cell (as MEBN 1.23.0's
-	 * {@code DoublePosterior} does, #2792). The posterior is normalised at the end, so it doesn't change, but findings of a probability far
-	 * below 1e-308 no longer underflow: the answer is NaN only where the findings have probability zero under the network's tables. The
-	 * record of H9 runs without it, so its last digits stay as they were (#2712).
-	 */
-	static double[] marginal(ProbabilisticNetwork net, ProbabilisticNode query, boolean rescale) {
 		if (net.getJunctionTree() == null) {
 			throw new IllegalStateException("the network has no junction tree");
 		}
@@ -255,7 +245,7 @@ final class DoublePass {
 				adj.get(c.getParent()).add(c);
 			}
 		}
-		collect(root, null, adj, table, rescale);
+		collect(root, null, adj, table);
 		Table r = table.get(root);
 		Table m = sumTo(r, java.util.Collections.singleton(id.get(query)));
 		double z = 0;
@@ -269,8 +259,7 @@ final class DoublePass {
 		return out;
 	}
 
-	private static void collect(Clique c, Clique from, Map<Clique, List<Clique>> adj, Map<Clique, Table> table,
-			boolean rescale) {
+	private static void collect(Clique c, Clique from, Map<Clique, List<Clique>> adj, Map<Clique, Table> table) {
 		// iterative post-order: the tree can be deep
 		List<Clique[]> stack = new ArrayList<Clique[]>();
 		List<Clique> order = new ArrayList<Clique>();
@@ -300,26 +289,8 @@ final class DoublePass {
 				shared.add(v);
 			}
 			Table msg = sumTo(table.get(x), shared);
-			if (rescale) {
-				rescale(msg);
-			}
 			timesInto(table.get(p), msg);
-			if (rescale) {
-				rescale(table.get(p)); // many messages that favour different states would underflow here too
-			}
 			table.remove(x); // its table is no longer needed
-		}
-	}
-
-	private static void rescale(Table t) {
-		double max = 0;
-		for (double d : t.x) {
-			max = Math.max(max, d);
-		}
-		if (max > 0 && max != 1.0) {
-			for (int i = 0; i < t.x.length; i++) {
-				t.x[i] /= max;
-			}
 		}
 	}
 }
