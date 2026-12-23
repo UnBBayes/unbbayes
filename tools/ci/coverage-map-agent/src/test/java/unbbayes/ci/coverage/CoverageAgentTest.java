@@ -98,6 +98,22 @@ public class CoverageAgentTest {
 	}
 
 	@Test
+	public void withoutTheProcessMarkTheAgentDoesNotStart() throws Exception {
+		System.clearProperty(SurefireHook.PROCESS_HOOKED);
+		SurefireHook hook = new SurefireHook();
+		assertNull("not a class file", hook.transform(null, SurefireHook.PROCESS_BUILDER, null, null, new byte[0]));
+		try {
+			CoverageAgent.requireProcessHook();
+			fail("a JVM that cannot see started programs must leave no lists");
+		} catch (IllegalStateException expected) {
+			// the agent logs it and the tests go on
+		}
+		byte[] jdk = all(ClassLoader.getSystemResourceAsStream(SurefireHook.PROCESS_BUILDER + ".class"));
+		assertTrue(hook.transform(null, SurefireHook.PROCESS_BUILDER, null, null, jdk).length > jdk.length);
+		CoverageAgent.requireProcessHook();
+	}
+
+	@Test
 	public void aListenerWithoutThatMethodIsRefused() throws Exception {
 		try {
 			SurefireHook.addCall(bytesOf(CoverageAgentTest.class));

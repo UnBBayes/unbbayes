@@ -133,7 +133,7 @@ def summary(m):
              '| Test classes | %d |' % len(m['tests']),
              '| Test classes that always run (no data, or they start another program) | %d |' % len(always),
              '| Production source files | %d |' % len(m['sources']),
-             '| Production source files no test runs | %d |' % (len(m['sources']) - len(sizes))]
+             '| Production source files with no code seen running (interfaces, or no test runs them) | %d |' % (len(m['sources']) - len(sizes))]
     if sizes:
         lines.append('| Test classes per covered file, median / largest | %d / %d |' % (sizes[len(sizes) // 2], sizes[-1]))
     known = [s for s in m['test_step_seconds'].values() if s is not None]

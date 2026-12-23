@@ -25,6 +25,8 @@ public final class SurefireHook implements ClassFileTransformer {
 	static final List<String> LISTENERS = Arrays.asList("org/apache/maven/surefire/booter/ForkingRunListener",
 			"org/apache/maven/surefire/api/booter/ForkingRunListener");
 	private static final String METHOD = "testSetCompleted";
+	/** Set once ProcessBuilder has its mark: the JVM ignores a transformer's failure, so {@link CoverageAgent} checks this. */
+	static final String PROCESS_HOOKED = "unbbayes.ci.coverage.process-hooked";
 	static final String PROCESS_BUILDER = "java/lang/ProcessBuilder";
 	/** Set when the running test class starts another program; {@link CoverageAgent} reads and clears it. A constant, so it is copied into that class. */
 	static final String PROCESS_PROPERTY = "unbbayes.ci.coverage.started-process";
@@ -37,7 +39,12 @@ public final class SurefireHook implements ClassFileTransformer {
 			return null; // unchanged
 		}
 		try {
-			return process ? markStart(bytes) : addCall(bytes);
+			if (!process) {
+				return addCall(bytes);
+			}
+			byte[] marked = markStart(bytes);
+			System.setProperty(PROCESS_HOOKED, "true");
+			return marked;
 		} catch (Throwable t) {
 			System.err.println(CoverageAgent.PREFIX + "warning: " + className + " is not as expected, the map from this JVM is incomplete: " + t);
 			return null;

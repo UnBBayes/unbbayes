@@ -29,11 +29,13 @@ The run's summary page has the main numbers and the test classes that always run
 | `test_step_seconds` | per job, the seconds of its test step with the agent on |
 | `tests` | every test class that ran: module, class, seconds. Other keys name a test class by its position here |
 | `always_run` | positions of the test classes that must always run |
-| `sources` | every production source file of the core (`.`) and of `modules/`: its module, and the positions of the test classes that ran code in it. An empty list means no test ran it |
+| `sources` | every production source file of the core (`.`) and of `modules/`: its module, and the positions of the test classes that ran code in it. An empty list means that no code of it was seen running, not that no test needs it |
 
 To find the tests for a change, join the lists of the changed files, and add `always_run` and every
-test class that is not in the map. A changed file that is not in `sources` (web, build files, data
-files, a new class) has no answer here: run what today's per-module rule runs.
+test class that is not in the map. The map has no answer for these changed files, so run what today's per-module rule runs:
+
+- a file that is not in `sources` (web, build files, data files, a new class);
+- a file whose list is empty, such as an interface.
 
 **How old it may be: 48 hours.** Older than that, or with no map at all, ignore it and use the
 per-module rule. A map with `missing_parts` can be used, because a test class it doesn't name always runs.
@@ -51,6 +53,10 @@ Stage 1 (UnBBayes#2820) only reports, and counts how often these matter before a
 
 - **Files a test reads instead of running:** networks, `plugin.xml`, or Java sources and class files an
   architecture test scans. The selection rule sends every change outside Java sources to the per-module rule.
+- **Interfaces and annotations.** They usually have no code of their own, so their list is empty although many
+  classes depend on them (`INode.java`, for example). That is why an empty list goes to the per-module rule.
+- **Code that ends in an exception thrown further down.** JaCoCo notes that code ran only when it reaches the next of its
+  marks, and an exception from a called method skips it. A test of an error path can be missing from a file's list.
 - **Constants.** The compiler copies a `static final` number or text into the classes that use it, so
   using one runs no code of the class that declares it.
 - **Code that runs once per JVM,** such as a static initialiser. It counts for the first test class that needs it, not for later ones.
@@ -62,7 +68,8 @@ Stage 1 (UnBBayes#2820) only reports, and counts how often these matter before a
 It starts JaCoCo (Java Code Coverage) there and adds a call to Surefire's own "this test class is done" method. At each
 call it writes the classes that ran since the last one to `target/coverage-map/<test class>.txt`.
 
-If anything fails, it prints a `[coverage-map]` warning and the tests run without a map. If the agent cannot
+If anything fails, it prints a `[coverage-map]` warning and the tests run without a map. That includes the mark for
+started programs: without it, the JVM writes no lists at all, so its test classes always run. If the agent cannot
 be built, the nightly's tests run as on any other day.
 
 On the core suite, without a display (a Mac, 2026-12-23), the same 2107 tests passed with and without the agent. Maven took 72 s with it and 57 s without.

@@ -92,6 +92,7 @@ public final class CoverageAgent {
 		inst.addTransformer((ClassFileTransformer) Class.forName("unbbayes.ci.coverage.SurefireHook", true, isolated)
 				.getConstructor().newInstance(), true);
 		inst.retransformClasses(ProcessBuilder.class); // a JDK class, loaded before this agent
+		requireProcessHook();
 
 		// JaCoCo's own entry point has a generated package name; its jar's manifest names it.
 		String premain;
@@ -105,6 +106,16 @@ public final class CoverageAgent {
 		getExecutionData = Class.forName("org.jacoco.agent.rt.IAgent", true, system).getMethod("getExecutionData",
 				boolean.class);
 		jacoco = agent;
+	}
+
+	/**
+	 * Stops the start when a started program would go unnoticed: a test class without its {@value #STARTED_PROCESS} line would
+	 * look safe to skip. No lists at all is the safe side, because a test class without one always runs.
+	 */
+	static void requireProcessHook() {
+		if (System.clearProperty(SurefireHook.PROCESS_HOOKED) == null) {
+			throw new IllegalStateException("ProcessBuilder could not be changed, so started programs would go unnoticed");
+		}
 	}
 
 	/**
