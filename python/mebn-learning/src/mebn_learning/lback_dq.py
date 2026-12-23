@@ -75,6 +75,15 @@ SUM_TOLERANCE = 1e-6
 #: Why a system has no probabilities on a world (amendment 4); the report prints them as "not answered".
 NOT_ANSWERED_ZERO = "not answered (evidence of probability 0 in float32)"
 NOT_ANSWERED_NOT_EXPORTED = "not answered (family not exported)"
+#: The engine's own refusals since #2731 and #2792, read as amendment 4's "not answered" (the TL's ruling on #2812).
+#: An engine of the counted runs (086aff1b) never sends them: it returned vanished marginals instead.
+NOT_ANSWERED_IMPOSSIBLE = "not answered (evidence impossible under the model)"
+ENGINE_REFUSALS = {
+    "IMPOSSIBLE_EVIDENCE": NOT_ANSWERED_IMPOSSIBLE,
+    # the double-precision check could not run: too improbable for float32, or impossible, unknown which; the same case
+    # amendment 4 reads from vanished marginals
+    "EVIDENCE_UNDERFLOW": NOT_ANSWERED_ZERO,
+}
 
 
 def _name(sampled_id: str) -> str:
@@ -283,6 +292,9 @@ class Answers:
     probabilities: list[float] | None  # None: no answer (the call failed, or :attr:`not_answered`)
     not_answered: str = ""  # :data:`NOT_ANSWERED_ZERO` when the marginals vanished; "" otherwise
     off_sum: int = 0  # answers kept whose marginals sum outside 1 +- SUM_TOLERANCE (flagged, not excluded)
+    #: answers the engine gave from its double-precision pass (``"precision": "float64"`` in the answer, #2792): the
+    #: float32 junction tree underflowed. Counted, not excluded; an engine before #2792 marks none
+    float64: int = 0
 
 
 def read_answers(result: dict, state: str) -> Answers:
@@ -293,7 +305,9 @@ def read_answers(result: dict, state: str) -> Answers:
     :data:`NOT_ANSWERED_BELOW` is therefore not answered as a whole: reading those zeros as probabilities gave log-loss
     0 or infinity by the state alone. Other sums outside 1 +- :data:`SUM_TOLERANCE` are counted in ``off_sum``."""
     if "error" in result:
-        return Answers(None)
+        error = result.get("error")
+        code = error.get("code") if isinstance(error, dict) else None
+        return Answers(None, ENGINE_REFUSALS.get(code, ""))
     sums = [float(sum(a["marginals"])) for a in result["answers"]]
     if any(t < NOT_ANSWERED_BELOW for t in sums):
         return Answers(None, NOT_ANSWERED_ZERO)
@@ -301,7 +315,12 @@ def read_answers(result: dict, state: str) -> Answers:
     for a in result["answers"]:
         p = dict(zip(a["states"], a["marginals"]))
         out.append(float(p.get(state, 0.0)))
-    return Answers(out, "", sum(1 for t in sums if abs(t - 1.0) > SUM_TOLERANCE))
+    return Answers(
+        out,
+        "",
+        sum(1 for t in sums if abs(t - 1.0) > SUM_TOLERANCE),
+        sum(1 for a in result["answers"] if a.get("precision") == "float64"),
+    )
 
 
 def no_lift_by_budget(n: int) -> str:
@@ -330,6 +349,8 @@ class QueryRow:
     #: per system not answered for vanished marginals: the rows whose log-loss the reading before amendment 4 made
     #: infinite (probability 0 for what happened), so the report shows that mechanism's share before and after
     infinite_before_amendment_4: dict[str, int] = field(default_factory=dict)
+    #: per system: answers the engine gave from its double-precision pass (#2792), counted, not excluded
+    float64: dict[str, int] = field(default_factory=dict)
     #: per system: how many instances have an infinite log-loss (probability 0 for what happened), and the mean over the
     #: finite ones (the research lead's ruling: the log-loss is not clipped, and these are reported beside it)
     log_loss_detail: dict[str, dict] = field(default_factory=dict)
@@ -358,9 +379,12 @@ def _read_system(row: QueryRow, truth: list[bool], system: str, result: dict, st
         got = read_answers(result, state)
     if got.off_sum:
         row.off_sum[system] = got.off_sum
+    if got.float64:
+        row.float64[system] = got.float64
     if got.not_answered:
         row.not_answered[system] = got.not_answered
-        row.infinite_before_amendment_4[system] = sum(truth)  # 0 read for the state: infinite where it happened
+        if "error" not in result:  # only vanished marginals were read as probabilities before amendment 4
+            row.infinite_before_amendment_4[system] = sum(truth)  # 0 read for the state: infinite where it happened
     elif got.probabilities is None:
         error = result.get("error") or {}
         row.not_answered[system] = f"the call failed ({error.get('code', '?') if isinstance(error, dict) else error})"

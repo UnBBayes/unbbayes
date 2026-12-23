@@ -65,6 +65,10 @@ It differs from `e2e` in two places, both from the record:
     family today) are left out of the learned model's call and counted apart, and a query on such a target is "not
     answered (family not exported)". The report gives the worlds each system answered and, per query, the reasons, the
     flags, and the infinite rows the earlier reading gave beside those left.
+    An engine with #2731 and #2792 refuses those calls itself: `IMPOSSIBLE_EVIDENCE` is "not answered (evidence
+    impossible under the model)", and `EVIDENCE_UNDERFLOW` is amendment 4's "evidence of probability 0 in float32". It
+    may also answer from its double-precision pass and mark the answer `"precision": "float64"`; such answers count as
+    answered, and the report gives their number. The counted runs' engine (`086aff1b`) does neither.
   - **`evaluate`** runs the measures again on every stored world, with the queries fixed before the run. It samples and
     learns nothing. Each world's earlier `measures.json` is kept once as `measures.before-amendment-4.json`, and the new
     one records the evaluation's commit (`evaluation`).

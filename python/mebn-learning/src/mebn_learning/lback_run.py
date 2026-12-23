@@ -389,6 +389,7 @@ def measure_world(out: Path, fixed: dict, classpath: str | None = None, java: st
                 "not_answered": r.not_answered,
                 "off_sum": r.off_sum,
                 "infinite_before_amendment_4": r.infinite_before_amendment_4,
+                "float64_answers": r.float64,
                 "log_loss_detail": r.log_loss_detail,
                 "notes": r.notes,
                 "result": None if r.result is None else asdict(r.result),
@@ -506,12 +507,13 @@ def _not_answered_lines(by_q: dict[tuple, list], sysnames: list[str]) -> list[st
                 if r:
                     why[r] = why.get(r, 0) + 1
             flagged = sum(d.get("off_sum", {}).get(s, 0) for d in ds)
+            f64 = sum(d.get("float64_answers", {}).get(s, 0) for d in ds)
             before = sum(d.get("infinite_before_amendment_4", {}).get(s, 0) for d in ds)
             after = sum((d.get("log_loss_detail", {}).get(s) or {}).get("infinite_rows", 0) for d in ds)
-            if why or flagged or before:
+            if why or flagged or before or f64:
                 reasons = "; ".join(f"{k}: {v} of {len(ds)}" for k, v in sorted(why.items())) or "-"
                 rows.append(
-                    f"| {target} = {state} | {origin} | {s} | {reasons} | {flagged} | {before + after} / {after} |"
+                    f"| {target} = {state} | {origin} | {s} | {reasons} | {flagged} | {f64} | {before + after} / {after} |"
                 )
     if not rows:
         return []
@@ -520,11 +522,16 @@ def _not_answered_lines(by_q: dict[tuple, list], sysnames: list[str]) -> list[st
         (
             "Not answered (amendment 4). Infinite rows before / after: the reading before amendment 4 took vanished"
             " marginals (every marginal 0, float32 underflow of the evidence, #2792) as probabilities, which made the"
-            " rows where the state happened infinite; after it, those worlds are not answered."
+            " rows where the state happened infinite; after it, those worlds are not answered. An engine with #2731 and"
+            " #2792 refuses such calls itself (IMPOSSIBLE_EVIDENCE, EVIDENCE_UNDERFLOW: not answered, under the reasons"
+            " above), or answers them from its double-precision pass, counted as answers in float64."
         ),
         "",
-        "| query | origin | system | worlds not answered | answers flagged (sum not 1 +- 1e-6) | infinite rows before / after |",
-        "|---|---|---|---|---|---|",
+        (
+            "| query | origin | system | worlds not answered | answers flagged (sum not 1 +- 1e-6) | answers in float64"
+            " | infinite rows before / after |"
+        ),
+        "|---|---|---|---|---|---|---|",
         *rows,
     ]
 
