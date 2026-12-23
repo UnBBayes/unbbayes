@@ -70,6 +70,16 @@ public final class DocsLinks {
 		return userGuide(locale);
 	}
 
+	/**
+	 * The install page, whose step 3 says how to add a plug-in ZIP to the plug-ins folder (#2377).
+	 *
+	 * @param locale the UI's locale; {@code null} means English
+	 * @return the Portuguese install page for Portuguese, the English one otherwise
+	 */
+	public static URI installPlugins(Locale locale) {
+		return URI.create(base() + (isPortuguese(locale) ? "pt/instalar/" : "get-started/install/"));
+	}
+
 	/** @return whether the locale's language is Portuguese (any country) */
 	private static boolean isPortuguese(Locale locale) {
 		return locale != null && "pt".equals(locale.getLanguage());
