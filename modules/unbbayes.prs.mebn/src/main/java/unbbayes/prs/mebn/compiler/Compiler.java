@@ -1,6 +1,8 @@
 package unbbayes.prs.mebn.compiler;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -10,6 +12,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Optional;
@@ -90,8 +93,8 @@ TODO assignment ::= ident "=" expression [ "," assignment_or_func ]*
  factor ::= number | string | function | "(" expression ")"
  function ::= possibleVal 
  	| "CARDINALITY" "(" [varsetname] ")"
- 	| "MIN" "(" expression ";"|"," expression ")"
-  	| "MAX" "(" expression ";"|"," expression ")"
+ 	| "MIN" "(" expression ( ";"|"," expression )+ ")"
+  	| "MAX" "(" expression ( ";"|"," expression )+ ")"
   	| "UNIFORM" "(" ")"
  	| external_function([expression [";"|"," expression]])
  possibleVal ::= ident
@@ -343,6 +346,10 @@ public class Compiler implements ICompiler {
 	private int index = 0;
 
 	private char[] text = null;
+	/** The script as written, before each whitespace run became one space: error messages give positions in it (#2012). */
+	private String scriptAsWritten = null;
+	/** For each character of {@link #text}, its offset in {@link #scriptAsWritten} (#2012). */
+	private int[] offsetInScript = null;
 
 	/* keywords. */
 	private String[] kwlist = { "IF", "ELSE", "ALL", "ANY", "HAVE" };
@@ -485,13 +492,14 @@ public class Compiler implements ICompiler {
 		if (text == null || text.length() == 0) {
 			this.originalTextLength = 0;
 			this.text = null;
+			this.scriptAsWritten = null;
+			this.offsetInScript = null;
 			return;
 		}
 		index = 0;
 		originalTextLength = text.length();
-		text = text.replaceAll("\\s+", " ");
-
-		this.text = text.toCharArray();
+		this.scriptAsWritten = text;
+		this.text = collapseWhitespace(text);
 		nextChar();
 			
 		getUserFunctionPluginManager().initialize();
@@ -1773,6 +1781,9 @@ public class Compiler implements ICompiler {
 		return this.removeMFragScopePrefix(name1).equalsIgnoreCase(this.removeMFragScopePrefix(name2));
 	}
 
+	/** {@link SaverPrOwlIO#SCOPE_SEPARATOR} as a literal pattern, compiled once. */
+	private static final Pattern SCOPE_SEPARATOR_PATTERN = Pattern.compile(Pattern.quote(SaverPrOwlIO.SCOPE_SEPARATOR));
+
 	/**
 	 * Remove MFrag name prefix from a name of a resident node.
 	 * 
@@ -1789,10 +1800,13 @@ public class Compiler implements ICompiler {
 			return "";
 		}
 		name = name.trim();
+		if (name.indexOf(SaverPrOwlIO.SCOPE_SEPARATOR) < 0) {
+			// no prefix (the usual case): the same answer as the split below, without compiling a pattern on every call.
+			// This method runs for every header cell of every table, and the split was 22% of the time of a query (#2617).
+			return name;
+		}
 		
-		String[] split = name.split(
-				// Make sure to escape special regex characters...
-				Pattern.quote(SaverPrOwlIO.SCOPE_SEPARATOR));
+		String[] split = SCOPE_SEPARATOR_PATTERN.split(name);
 
 		// get the last non-empty string after the scope separator...
 		for (int i = split.length - 1; i >= 0; i--) {
@@ -2115,6 +2129,7 @@ public class Compiler implements ICompiler {
 
 	/**
 	 * expression ::= term [ addop term ]*
+	 * Any number of + and - (#2012), left to right: {@code a - b - c} is {@code (a - b) - c}.
 	 * returns the probability declared with this grammar category.
 	 * 	NAN if undefined or unknown.
 	 */
@@ -2122,112 +2137,98 @@ public class Compiler implements ICompiler {
 			throws TableFunctionMalformedException, InvalidProbabilityRangeException, SomeStateUndeclaredException {
 
 		// temp table already created by upper caller
-
-		IExpressionValue temp1 = term();
-		IExpressionValue temp2 = null;
-
-		Float temp1Value = null;
-		Float temp2Value = null;
-
-		// LOOK FOR +/- (OPTIONAL)
-		if (look == '+') {
-			match('+');
-			temp2 = term();
-			try {
-				temp1Value = Float.parseFloat(temp1.getValue());
-			} catch (NumberFormatException e) {
-				temp1Value = Float.NaN;
-			}
-			try {
-				temp2Value = Float.parseFloat(temp2.getValue());
-			} catch (NumberFormatException e) {
-				temp2Value = Float.NaN;
-			}
-			if (!Float.isNaN(temp1Value) && !Float.isNaN(temp2Value)) {
-				// TODO cut the subtree if it is a known value...
-				temp1 = new AddOperationProbabilityValue(
-						temp1.isFixedValue() ? (new SimpleProbabilityValue(temp1Value)) : temp1,
-						temp2.isFixedValue() ? (new SimpleProbabilityValue(temp2Value)) : temp2);
-			}
-		} else if (look == '-') {
-			match('-');
-			temp2 = term();
-			try {
-				temp1Value = Float.parseFloat(temp1.getValue());
-			} catch (NumberFormatException e) {
-				temp1Value = Float.NaN;
-			}
-			try {
-				temp2Value = Float.parseFloat(temp2.getValue());
-			} catch (NumberFormatException e) {
-				temp2Value = Float.NaN;
-			}
-			if (!Float.isNaN(temp1Value) && !Float.isNaN(temp2Value)) {
-				// TODO cut the subtree if it is known value...
-				temp1 = new SubtractOperationProbabilityValue(
-						temp1.isFixedValue() ? (new SimpleProbabilityValue(temp1Value)) : temp1,
-						temp2.isFixedValue() ? (new SimpleProbabilityValue(temp2Value)) : temp2);
-			}
+		int leftAt = mark();
+		IExpressionValue left = term();
+		// LOOK FOR +/- (OPTIONAL, ANY NUMBER OF THEM)
+		while (look == '+' || look == '-') {
+			char operator = look;
+			match(operator);
+			int rightAt = mark();
+			left = operation(operator, left, leftAt, term(), rightAt);
 		}
-
-		return temp1;
+		return left;
 	}
 
 	/**
-	 * term ::= signed_factor [ mulop signed_factor ]* returns the probability
-	 * declared with this grammar category. NAN if undefined or unknown.
+	 * term ::= signed_factor [ mulop signed_factor ]*
+	 * Any number of * and / (#2012), left to right: {@code a / b / c} is {@code (a / b) / c}, and they bind tighter than +
+	 * and - because {@link #expression()} reads its operands with this method.
+	 * returns the probability declared with this grammar category. NAN if undefined or unknown.
 	 */
 	protected IExpressionValue term()
 			throws TableFunctionMalformedException, InvalidProbabilityRangeException, SomeStateUndeclaredException {
 
-		IExpressionValue temp1 = signedFactor();
-		IExpressionValue temp2 = null;
-
-		Float temp1Value = null;
-		Float temp2Value = null;
-
-		// LOOK FOR *// (OPTIONAL)
-		if (look == '*') {
-			match('*');
-			temp2 = this.signedFactor();
-			try {
-				temp1Value = Float.parseFloat(temp1.getValue());
-			} catch (NumberFormatException e) {
-				temp1Value = Float.NaN;
-			}
-			try {
-				temp2Value = Float.parseFloat(temp2.getValue());
-			} catch (NumberFormatException e) {
-				temp2Value = Float.NaN;
-			}
-			if (!Float.isNaN(temp1Value) && !Float.isNaN(temp2Value)) {
-				// TODO cut the subtree if it is known value
-				return new MultiplyOperationProbabilityValue(
-						temp1.isFixedValue() ? (new SimpleProbabilityValue(temp1Value)) : temp1,
-						temp2.isFixedValue() ? (new SimpleProbabilityValue(temp2Value)) : temp2);
-			}
-		} else if (look == '/') {
-			match('/');
-			temp2 = this.signedFactor();
-			try {
-				temp1Value = Float.parseFloat(temp1.getValue());
-			} catch (NumberFormatException e) {
-				temp1Value = Float.NaN;
-			}
-			try {
-				temp2Value = Float.parseFloat(temp2.getValue());
-			} catch (NumberFormatException e) {
-				temp2Value = Float.NaN;
-			}
-			if (!Float.isNaN(temp1Value) && !Float.isNaN(temp2Value)) {
-				// TODO cut the subtree if it is known value
-				return new DivideOperationProbabilityValue(
-						temp1.isFixedValue() ? (new SimpleProbabilityValue(temp1Value)) : temp1,
-						temp2.isFixedValue() ? (new SimpleProbabilityValue(temp2Value)) : temp2);
-			}
+		int leftAt = mark();
+		IExpressionValue left = signedFactor();
+		// LOOK FOR * OR / (OPTIONAL, ANY NUMBER OF THEM)
+		while (look == '*' || look == '/') {
+			char operator = look;
+			match(operator);
+			int rightAt = mark();
+			left = operation(operator, left, leftAt, signedFactor(), rightAt);
 		}
+		return left;
+	}
 
-		return temp1;
+	/**
+	 * Builds one binary operation of an expression (#2012).
+	 *
+	 * <p>An operand that is a fixed number is folded to that number, as before. Before #2012 an operation whose operand had no
+	 * numeric value yet was dropped without a word (the left operand was returned alone); now the operation is always kept, and
+	 * is evaluated when the table is filled. An operand that can never be a number (a quoted string, or a name that is neither
+	 * a state nor a user-defined variable declared before) is an error that gives its line and column.</p>
+	 *
+	 * @param operator one of + - * /
+	 * @param left     the left operand
+	 * @param leftAt   where the left operand starts ({@link #mark()}), for the error message
+	 * @param right    the right operand
+	 * @param rightAt  where the right operand starts ({@link #mark()}), for the error message
+	 * @return the operation
+	 * @throws TableFunctionMalformedException if an operand can never be a number
+	 */
+	protected IExpressionValue operation(char operator, IExpressionValue left, int leftAt, IExpressionValue right, int rightAt)
+			throws TableFunctionMalformedException, InvalidProbabilityRangeException {
+		requireNumber(operator, left, leftAt);
+		requireNumber(operator, right, rightAt);
+		left = folded(left);
+		right = folded(right);
+		switch (operator) {
+		case '+':
+			return new AddOperationProbabilityValue(left, right);
+		case '-':
+			return new SubtractOperationProbabilityValue(left, right);
+		case '*':
+			return new MultiplyOperationProbabilityValue(left, right);
+		default:
+			return new DivideOperationProbabilityValue(left, right);
+		}
+	}
+
+	/** @return a fixed operand as its number (the old "cut the subtree if it is a known value"), else the operand itself */
+	private IExpressionValue folded(IExpressionValue operand) throws InvalidProbabilityRangeException {
+		if (!operand.isFixedValue()) {
+			return operand;
+		}
+		try {
+			return new SimpleProbabilityValue(Float.parseFloat(operand.getValue()));
+		} catch (NumberFormatException e) {
+			return operand;
+		}
+	}
+
+	/**
+	 * Fails when an operand of an arithmetic operator can never be a number (#2012): a name that is not declared before (the
+	 * parser gives null for it) or a quoted string.
+	 *
+	 * @param operator the operator, for the message
+	 * @param operand  the operand
+	 * @param at       where the operand starts ({@link #mark()}), for the message
+	 */
+	private void requireNumber(char operator, IExpressionValue operand, int at) throws TableFunctionMalformedException {
+		if (operand == null || operand instanceof SimpleStringValue) {
+			throw new TableFunctionMalformedException(getNode() + " : " + MessageFormat.format(getResource().getString("NonNumericOperand"),
+					"'" + operator + "'", positionOf(at)));
+		}
 	}
 
 	/**
@@ -2240,6 +2241,7 @@ public class Compiler implements ICompiler {
 													SomeStateUndeclaredException{
 
 		boolean isMinus = false;
+		int at = -1;
 		
 		// CHECK TO SEE IF THERE IS A -/+ UNARY SIGN
 		if (isAddOp(look)) {
@@ -2250,9 +2252,12 @@ public class Compiler implements ICompiler {
 			
 			nextChar();
 			skipWhite();
+			at = mark();
 		}
 		if (isMinus) {
-			return new NegativeOperationProbabilityValue(factor());
+			IExpressionValue operand = factor();
+			requireNumber('-', operand, at);	// -"x" or -undeclaredName: an error, not a null inside the operation (#2012)
+			return new NegativeOperationProbabilityValue(operand);
 		} else {
 			return factor();
 		}
@@ -2500,10 +2505,92 @@ public class Compiler implements ICompiler {
 			nextChar();
 	}
 
-	/* Sends an alert telling that we expected some particular input */
+	/**
+	 * Turns each run of whitespace into one space, as {@code script.replaceAll("\\s+", " ")} does, and records where each
+	 * character of the result was in the script as written ({@link #offsetInScript}), so that an error can name its line and
+	 * column (#2012).
+	 *
+	 * @param script the script as written
+	 * @return the script with each whitespace run turned into one space
+	 */
+	private char[] collapseWhitespace(String script) {
+		StringBuilder out = new StringBuilder(script.length());
+		int[] offsets = new int[script.length()];
+		boolean inRun = false;
+		for (int i = 0; i < script.length(); i++) {
+			char c = script.charAt(i);
+			// the characters of the regular expression \s
+			boolean white = c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\f' || c == '\r';
+			if (white && inRun) {
+				continue;
+			}
+			offsets[out.length()] = i;
+			out.append(white ? ' ' : c);
+			inRun = white;
+		}
+		this.offsetInScript = Arrays.copyOf(offsets, out.length());
+		char[] collapsed = new char[out.length()];
+		out.getChars(0, out.length(), collapsed, 0);
+		return collapsed;
+	}
+
+	/** @return whether the whole script has been read: the lookahead is past its last character */
+	private boolean atEndOfScript() {
+		return text == null || text.length == 0 || (index >= text.length && look != text[text.length - 1]);
+	}
+
+	/**
+	 * @return where the parser is, for an error message (#2012): "line L, column C" (both from 1) of the lookahead
+	 *         character in the script as written, or "the end of the script"
+	 */
+	protected String currentPosition() {
+		return positionOf(mark());
+	}
+
+	/**
+	 * @return a cheap mark of where the parser is (the lookahead's index, or -1 at the end of the script), turned into a line
+	 *         and column by {@link #positionOf(int)} only if an error needs it: counting lines on every operand would make
+	 *         parsing quadratic in the script's length, and the SSBN parses each script once per node (#2012)
+	 */
+	private int mark() {
+		return atEndOfScript() ? -1 : index;
+	}
+
+	/**
+	 * @param mark a mark from {@link #mark()}
+	 * @return "line L, column C" (both from 1) of the marked character in the script as written, or "the end of the script"
+	 */
+	private String positionOf(int mark) {
+		if (mark < 0 || offsetInScript == null || scriptAsWritten == null || offsetInScript.length == 0) {
+			return getResource().getString("EndOfScript");
+		}
+		int offset = offsetInScript[Math.max(0, Math.min(mark - 1, offsetInScript.length - 1))];
+		int line = 1;
+		int lineStart = 0;
+		for (int i = 0; i < offset; i++) {
+			if (scriptAsWritten.charAt(i) == '\n') {
+				line++;
+				lineStart = i + 1;
+			}
+		}
+		return MessageFormat.format(getResource().getString("LineAndColumn"), String.valueOf(line),
+				String.valueOf(offset - lineStart + 1));
+	}
+
+	/** @return the lookahead character in quotes, or "the end of the script", for an error message (#2012) */
+	private String describeLookahead() {
+		return atEndOfScript() ? getResource().getString("EndOfScript") : "'" + look + "'";
+	}
+
+	/**
+	 * Fails because the script does not have the input the grammar needs here. The message names what was expected, the token
+	 * found instead and its line and column (#2012), such as {@code ']' expected, but found '+' at line 1, column 22}.
+	 *
+	 * @param error the input that was expected
+	 */
 	protected void expected(String error) throws TableFunctionMalformedException {
-		System.err.println("Error: " + error + " expected!");
-		throw new TableFunctionMalformedException(getNode().toString() + " : " + error);
+		throw new TableFunctionMalformedException(getNode() + " : " + MessageFormat.format(getResource().getString("ExpectedButFound"),
+				"'" + error + "'", describeLookahead(), currentPosition()));
 	}
 
 	/* Verifies if an input is an expected one */
@@ -2693,8 +2780,8 @@ public class Compiler implements ICompiler {
 	 *  function ::= ident 
 	 *   	| "CARDINALITY" "(" ident ")"
 	 *   	| "CARDINALITY" "(" ")"
-	 *    	| "MIN" "(" expression ";" expression ")"
-	 *     	| "MAX" "(" expression ";" expression ")"
+	 *    	| "MIN" "(" expression ( ";"|"," expression )+ ")"
+	 *     	| "MAX" "(" expression ( ";"|"," expression )+ ")"
 	 *     	| "UNIFORM" "(" ")"
 	 *     	| external_function([expression [";"|"," expression]])
 	 * @return numeric value expected for the function
@@ -2799,32 +2886,7 @@ public class Compiler implements ICompiler {
 	protected IExpressionValue min()throws TableFunctionMalformedException,
 										  InvalidProbabilityRangeException,
 										  SomeStateUndeclaredException{
-		// Debug.println("ANALISING MIN FUNCTION");
-		
-		IExpressionValue ret1 = null;
-		IExpressionValue ret2 = null;
-		match('(');
-		ret1 = this.expression();
-//		match(';');
-		if (look != ';' && look != ',') {
-			expected(";");
-		}
-		nextChar();
-		skipWhite();
-		ret2 = this.expression();
-		match(')');
-		/*
-		// old code: tests which ret1/ret2 to return and test consistency. ComparisionProbabilityValue replaces it.
-		if (!Float.isNaN(ret1)) {
-			if (!Float.isNaN(ret2)) {
-				ret1 = ((ret2<ret1)?ret2:ret1);
-			}
-		} else if (!Float.isNaN(ret2)) {
-			return ret2;
-		}
-		*/
-		return new ComparisionProbabilityValue(ret1,ret2,false);
-		
+		return comparison(false);
 	}
 	
 	/**
@@ -2835,34 +2897,32 @@ public class Compiler implements ICompiler {
 	protected IExpressionValue max()throws TableFunctionMalformedException,
 										  InvalidProbabilityRangeException,
 										  SomeStateUndeclaredException{
-		// Debug.println("ANALISING MAX FUNCTION");
-		
-		IExpressionValue ret1 = null;
-		IExpressionValue ret2 = null;
+		return comparison(true);
+	}
+	
+	/**
+	 * MIN or MAX of two or more arguments separated by ";" or "," (#2012; before, exactly two): the arguments are compared
+	 * left to right, so {@code MIN(a; b; c)} is {@code MIN(MIN(a; b); c)}.
+	 *
+	 * @param isMax true for MAX, false for MIN
+	 * @return the comparison
+	 */
+	private IExpressionValue comparison(boolean isMax) throws TableFunctionMalformedException, InvalidProbabilityRangeException,
+			SomeStateUndeclaredException {
 		match('(');
-		ret1 = this.expression();
-//		match(';');
+		IExpressionValue ret = this.expression();
 		if (look != ';' && look != ',') {
 			expected(";");
 		}
-		nextChar();
-		skipWhite();
-		ret2 = this.expression();
-		match(')');
-		/*
-		// old code: tests which ret1/ret2 to return and test consistency. ComparisionProbabilityValue replaces it.
-		if (!Float.isNaN(ret1)) {
-			if (!Float.isNaN(ret2)) {
-				ret1 = ((ret2>ret1)?ret2:ret1);
-			}
-		} else if (!Float.isNaN(ret2)) {
-			return ret2;
+		while (look == ';' || look == ',') {
+			nextChar();
+			skipWhite();
+			ret = new ComparisionProbabilityValue(ret, this.expression(), isMax);
 		}
-		*/
-		return new ComparisionProbabilityValue(ret1,ret2,true);
-		
+		match(')');
+		return ret;
 	}
-	
+
 	/**
 	 * Computes UNIFORM function
 	 * @return
@@ -3656,9 +3716,11 @@ public class Compiler implements ICompiler {
 			boolean hasMoreCombination = true;
 			// expressionWasEvaluated checks if boolean header was once evaluated. If not, all condicionants were invalid (in that case, return false)
 			boolean expressionWasEvaluated = false;
+			// verdicts of isSameOVsameEntity on single states and pairs of states, valid until this evaluation ends (issue 2670)
+			SameOVMemo sameOVMemo = newSameOVMemo();
 			while (hasMoreCombination) {
 				// TODO the test below might be dangerous in multithread application...?
-				if (isSameOVsameEntity()) { // only evaluates same entities for same OVs
+				if (isSameOVsameEntity(sameOVMemo)) { // only evaluates same entities for same OVs
 					if (this.isAny()) {	// if ANY, then OR 
 						boolean evaluation = this.getBooleanExpressionTree().evaluate();
 						ret = ret || evaluation;
@@ -3720,12 +3782,231 @@ public class Compiler implements ICompiler {
 		}
 		
 		/**
+		 * The OV names declared in this if-clause's varsetname, as a set. Splitting the varsetname (a regular
+		 * expression) and building the list were done on every call of {@link #isSameOVsameEntity()}, which the
+		 * compiler calls once per combination of parent states (issue 2670); the set depends only on the varsetname and
+		 * the separator, so it is built once and rebuilt only if either of them changes.
+		 */
+		private Set<String> varSetNamesCache = null;
+		private String varSetNamesCacheKey = null;
+		private Set<String> getVarSetNamesInCurrentIfClause() {
+			String separator = getSSBNNode().getStrongOVSeparator();
+			String key = separator + getVarsetname();
+			if (varSetNamesCache == null || !key.equals(varSetNamesCacheKey)) {
+				Set<String> names = new HashSet<String>();
+				for (String ovName : getVarsetname().split("\\" + separator)) {
+					names.add(ovName);
+				}
+				varSetNamesCache = names;
+				varSetNamesCacheKey = key;
+			}
+			return varSetNamesCache;
+		}
+
+		/**
+		 * tests if when an argument of a leaf is the same OV, then it should have
+		 * the same value at a given moment.
+		 * Tests also between this ssbnnode and the leaves.
+		 * It returns exactly what {@link #isSameOVsameEntityReference()} returns, without repeating work (issue 2670):
+		 * the set of OV names of the if-clause is not rebuilt on every call, and with a {@link SameOVMemo} the verdict on
+		 * one state of a leaf, and on one pair of states of two leaves, is computed once and read afterwards.
+		 * @param memo the verdicts already computed for the current column of the table (see {@link #newSameOVMemo()}),
+		 * or null to compute everything.
+		 * @return
+		 */
+		public boolean isSameOVsameEntity(SameOVMemo memo) {
+			List<TempTableHeader> leaves = this.getParents(); // leaves of boolean expression evaluation tree
+			Set<String> varSetNamesInCurrentIfClause = (memo != null)?memo.varSetNames:getVarSetNamesInCurrentIfClause();
+			Collection<OVInstance> childArgs = (memo != null)?memo.childArgs:this.currentSSBNNode.getArguments();
+			
+			for (int pos = 0; pos < leaves.size(); pos++) {
+				TempTableHeader leaf = leaves.get(pos);
+				if (leaf.isKnownValue()) {
+					continue;
+				}
+				List<OVInstance> args = leaf.getCurrentEntityAndArguments().arguments;
+				if (args.isEmpty()) {
+					// ignore nodes with no arguments
+					continue;
+				}
+				
+				// the verdict on this state of this leaf alone
+				if (memo == null) {
+					if (!isLeafStateAccepted(args, varSetNamesInCurrentIfClause, childArgs)) {
+						return false;
+					}
+				} else {
+					byte[] verdicts = memo.leafVerdicts(pos, leaf);
+					byte verdict = verdicts[leaf.currentEvaluationIndex];
+					if (verdict == SameOVMemo.UNKNOWN) {
+						verdict = isLeafStateAccepted(args, varSetNamesInCurrentIfClause, childArgs)?SameOVMemo.ACCEPTED:SameOVMemo.REJECTED;
+						verdicts[leaf.currentEvaluationIndex] = verdict;
+					}
+					if (verdict == SameOVMemo.REJECTED) {
+						return false;
+					}
+				}
+				
+				// the verdict on this state of this leaf and the current state of each of the leaves after it
+				int firstPos = (memo != null)?memo.firstPosition[pos]:leaves.indexOf(leaf);
+				for (int i = firstPos + 1; i < leaves.size(); i++) {
+					// try all other leaves
+					TempTableHeader other = leaves.get(i);
+					if (other.isKnownValue()) {
+						// a leaf with a known value is always evaluating false, so its OVInstances are not compared
+						continue;
+					}
+					List<OVInstance> otherArgs = other.getCurrentEntityAndArguments().arguments;
+					if (memo == null) {
+						if (!areStatesConsistent(args, otherArgs)) {
+							return false;
+						}
+					} else {
+						byte[] verdicts = memo.pairVerdicts(pos, leaf, i, other);
+						if (verdicts == null) {
+							// too many pairs of states to keep a verdict for each: compute it, as without a memo
+							if (!areStatesConsistent(args, otherArgs)) {
+								return false;
+							}
+							continue;
+						}
+						int index = leaf.currentEvaluationIndex * other.evaluationList.size() + other.currentEvaluationIndex;
+						byte verdict = verdicts[index];
+						if (verdict == SameOVMemo.UNKNOWN) {
+							verdict = areStatesConsistent(args, otherArgs)?SameOVMemo.ACCEPTED:SameOVMemo.REJECTED;
+							verdicts[index] = verdict;
+						}
+						if (verdict == SameOVMemo.REJECTED) {
+							return false;
+						}
+					}
+				}
+			}
+			return true;
+		}
+		
+		/** Same as <code>isSameOVsameEntity(null)</code>: everything is computed on the call. */
+		public boolean isSameOVsameEntity() {
+			return isSameOVsameEntity(null);
+		}
+		
+		/**
+		 * @return a memo for {@link #isSameOVsameEntity(SameOVMemo)} to be used while the states of the leaves are
+		 * walked in one evaluation of this if-clause ({@link #evaluateBooleanExpressionTree(Map)}); it must not outlive that
+		 * evaluation, because it assumes that the leaves' lists of states, the varsetname and the SSBN node's
+		 * arguments do not change.
+		 */
+		SameOVMemo newSameOVMemo() {
+			return new SameOVMemo(this.getParents(), getVarSetNamesInCurrentIfClause(), this.currentSSBNNode.getArguments());
+		}
+		
+		/**
+		 * The part of {@link #isSameOVsameEntity()} that depends only on one state of one leaf.
+		 * @param args the arguments of the leaf's current state (not empty)
+		 * @return false if that state alone rules the combination out
+		 */
+		private boolean isLeafStateAccepted(List<OVInstance> args, Set<String> varSetNamesInCurrentIfClause, Collection<OVInstance> childArgs) {
+			// at least 1 OV in arguments shall be declared in the varset field of this if-clause, or else current combination of values of parents must be ignored
+			boolean isAtLeast1OVDeclaredInVarsetname = false;
+			
+			// first, test if leaf has same arguments as its ssbnnode (if ssbnnode has same arguments as parents)
+			for (OVInstance argParent : args) {
+				String parentOVName = argParent.getOv().getName();
+				if (varSetNamesInCurrentIfClause.contains(parentOVName)) {
+					isAtLeast1OVDeclaredInVarsetname = true;	// we found at least 1 OV, so turn the flag on
+				} else if (!argParent.getOv().getValueType().hasOrder() // we don't need to consider weak ovs
+							&& isExactMatchStrongOV()) {
+					// we can immediately return if compiler requires exact match of strong ovs
+					return false;
+				}
+				
+				// if it has same OV as ssbnnode, then should be the same entity
+				for (OVInstance argChild : childArgs) {
+					if (argChild.getOv().getName().equalsIgnoreCase(parentOVName)) {
+						if (!argChild.getEntity().getInstanceName().equalsIgnoreCase(argParent.getEntity().getInstanceName())) {
+							return false;
+						}
+					}
+				}
+			}
+			
+			// current value of parents not declared in the varsetname field of current if-clause should not be considered.
+			return isAtLeast1OVDeclaredInVarsetname;
+		}
+		
+		/**
+		 * The part of {@link #isSameOVsameEntity()} that depends only on the states of two leaves.
+		 * @return false if the same OV has different entities in the two states
+		 */
+		private boolean areStatesConsistent(List<OVInstance> args, List<OVInstance> otherArgs) {
+			for (OVInstance argleaf : args) {
+				String leafOVName = argleaf.getOv().getName();
+				for (OVInstance argothers : otherArgs) {
+					if (leafOVName.equalsIgnoreCase(argothers.getOv().getName())) {
+						if (!argleaf.getEntity().getInstanceName().equalsIgnoreCase(argothers.getEntity().getInstanceName()) ) {
+							// if they are the same OV but different instances of Entities... then false
+							return false;
+						}
+					}
+				}
+			}
+			return true;
+		}
+		
+		/**
+		 * The verdicts of {@link TempTableHeaderCell#isSameOVsameEntity(SameOVMemo)} already computed while the leaves of one
+		 * if-clause walk their states: one per state of a leaf, and one per pair of states of two leaves. A verdict
+		 * depends only on those states, the varsetname and the SSBN node's arguments, so it is the same every time the walk
+		 * comes back to them (it did so once per combination of the other leaves' states). Nothing is kept
+		 * after the evaluation that created it, so there is no cache across queries or findings.
+		 */
+		final class SameOVMemo {
+			static final byte UNKNOWN = 0, ACCEPTED = 1, REJECTED = 2;
+			/** Most verdicts kept for one pair of leaves (4 MiB): above it the memo would cost more memory than the old code needed. */
+			static final long MAX_PAIRS_PER_TABLE = 1L << 22;
+			final Set<String> varSetNames;
+			final Collection<OVInstance> childArgs;
+			/** For each position, the position of the first leaf equal to it (what <code>indexOf</code> returned). */
+			final int[] firstPosition;
+			private final byte[][] leafVerdicts;
+			private final byte[][][] pairVerdicts;
+			
+			SameOVMemo(List<TempTableHeader> leaves, Set<String> varSetNames, Collection<OVInstance> childArgs) {
+				this.varSetNames = varSetNames;
+				this.childArgs = childArgs;
+				int n = leaves.size();
+				this.firstPosition = new int[n];
+				for (int i = 0; i < n; i++) {
+					this.firstPosition[i] = leaves.indexOf(leaves.get(i));
+				}
+				this.leafVerdicts = new byte[n][];
+				this.pairVerdicts = new byte[n][n][];
+			}
+			byte[] leafVerdicts(int pos, TempTableHeader leaf) {
+				if (this.leafVerdicts[pos] == null) {
+					this.leafVerdicts[pos] = new byte[leaf.evaluationList.size()];
+				}
+				return this.leafVerdicts[pos];
+			}
+			byte[] pairVerdicts(int pos, TempTableHeader leaf, int otherPos, TempTableHeader other) {
+				if (this.pairVerdicts[pos][otherPos] == null) {
+					long pairs = (long)leaf.evaluationList.size() * (long)other.evaluationList.size();
+					if (pairs > MAX_PAIRS_PER_TABLE) {
+						return null; // the caller computes this pair's verdict on every call, as without a memo
+					}
+					this.pairVerdicts[pos][otherPos] = new byte[(int)pairs];
+				}
+				return this.pairVerdicts[pos][otherPos];
+			}
+		}
+		
+		/**
 		 * tests if when an argument of a leaf is the same OV, then it should have
 		 * the same value at a given moment.
 		 * Tests also between this ssbnnode and the leaves
 		 * @return
 		 */
-		public boolean isSameOVsameEntity() {
+		boolean isSameOVsameEntityReference() {
 			List<TempTableHeader> leaves = this.getParents(); // leaves of boolean expression evaluation tree
 			
 			// prepare a set with names of OVs declared in current if-clause, 

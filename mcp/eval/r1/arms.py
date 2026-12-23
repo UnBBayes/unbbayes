@@ -27,6 +27,7 @@ EVAL = os.path.dirname(HERE)
 sys.path.insert(0, EVAL)
 sys.path.insert(0, HERE)
 import run_eval  # noqa: E402  (the pilot's helpers: net_text, last_json, answer_vector, extract_code)
+import sandbox  # noqa: E402
 import t1_generate  # noqa: E402
 
 ANSWER_FORMAT = run_eval.ANSWER_FORMAT
@@ -78,6 +79,17 @@ def item_from_manifest(out, query):
                 truth=query["truth"])
 
 
+def item_from_t2(out, question):
+    """The T2 item for a question of t2-questions.json (t2_generate.py writes the files into `out`): the model
+    is given the natural-language text; the engine arm is given the gold mapping."""
+    name = question["network"]
+    with open(os.path.join(out, name + ".spec.json")) as f:
+        spec = json.load(f)
+    return Item(id=question["id"], spec=spec, net=os.path.join(out, name + ".net"), bif=os.path.join(out, name + ".bif"),
+                query=question["gold"], states=question["states"], truth=question["truth"], gold=question["gold"],
+                text=question["text"])
+
+
 @dataclass
 class Reply:
     """What a ChatModel returns: text, tool calls [{id, name, arguments}], and the tokens it used."""
@@ -115,6 +127,7 @@ class ArmResult:
     output_tokens: int = 0
     seconds: float = 0.0
     transcript: list = field(default_factory=list)
+    sandbox: str = None         # code arms: "sandbox-exec" or "off" (results.py requires it on those arms' lines)
 
 
 def score(result, item):
@@ -174,8 +187,8 @@ class NoTools(Arm):
 
 
 class CodeArm(Arm):
-    """The model writes a program, the harness runs it in a scratch folder with a minimal
-    environment and a time limit (not a security sandbox: run the harness on a machine where that is acceptable); after an execution error or an unreadable
+    """The model writes a program, the harness runs it in a sandbox (sandbox.py: no network,
+    writes only in the working folder, no reads of the user's files) with a time limit; after an execution error or an unreadable
     output the model gets `repair_rounds` more tries with the error (the preregistration: one)."""
     needs_files = ()
     libraries = ""
@@ -187,12 +200,13 @@ class CodeArm(Arm):
     def prompt(self, item):
         raise NotImplementedError
 
-    def sandbox(self, item, workdir):
+    def prepare(self, item, workdir):
         """Writes the files the program may read; returns the python to run it with."""
         return sys.executable
 
     def execute(self, item, model, workdir, result):
-        python = self.sandbox(item, workdir)
+        python = self.prepare(item, workdir)
+        result.sandbox = sandbox.state(python)
         prompt = self.prompt(item)
         messages = [{"role": "user", "content": prompt}]
         result.transcript.append({"role": "user", "text": prompt})
@@ -219,26 +233,21 @@ class CodeArm(Arm):
 
 
 def run_code(code, python, workdir, timeout=CODE_TIMEOUT):
-    """Runs a program in workdir with a minimal environment; returns (stdout, stderr, returncode)."""
+    """Runs a program in workdir inside the sandbox (sandbox.py); returns (stdout, stderr, returncode)."""
     path = os.path.join(workdir, "answer.py")
     with open(path, "w") as f:
         f.write(code)
-    env = {"PATH": "/usr/bin:/bin", "HOME": workdir}
-    try:
-        out = subprocess.run([python, "-I", path], capture_output=True, text=True, timeout=timeout, cwd=workdir, env=env)
-        return out.stdout, out.stderr, out.returncode
-    except subprocess.TimeoutExpired:
-        return "", "timed out after %d s" % timeout, -1
+    return sandbox.run([python, "-I", path], workdir, python, timeout)
 
 
 class PgmpyCode(CodeArm):
-    """The network and a Python with pgmpy, run in a scratch folder; pgmpy exact inference, driven by the model's code."""
+    """The network and a Python with pgmpy, run in the sandbox; pgmpy exact inference, driven by the model's code."""
     name = "pgmpy-code"
 
     def __init__(self, repair_rounds=1, python=None):
         super().__init__(repair_rounds, python or os.environ.get("R1_PGMPY_PYTHON") or sys.executable)
 
-    def sandbox(self, item, workdir):
+    def prepare(self, item, workdir):
         shutil.copy(item.bif, os.path.join(workdir, "network.bif"))
         return self.python
 
@@ -269,8 +278,8 @@ class StdlibCode(CodeArm):
 
 
 class ProbLog(Arm):
-    """The model writes a ProbLog program; the harness runs it, with a time limit and a minimal environment (one repair
-    round after an error)."""
+    """The model writes a ProbLog program; the harness runs it in the same sandbox, with a time limit (one repair round
+    after an error)."""
     name = "problog"
 
     def __init__(self, repair_rounds=1, python=None):
@@ -287,6 +296,7 @@ class ProbLog(Arm):
                 % (run_eval.net_text(item.spec), item.question(), names))
 
     def execute(self, item, model, workdir, result):
+        result.sandbox = sandbox.state(self.python, sandbox.problog_bin(self.python))
         prompt = self.prompt(item)
         messages = [{"role": "user", "content": prompt}]
         result.transcript.append({"role": "user", "text": prompt})
@@ -322,13 +332,9 @@ def run_problog(program, python, workdir, timeout=CODE_TIMEOUT):
     path = os.path.join(workdir, "model.pl")
     with open(path, "w") as f:
         f.write(program)
-    env = {"PATH": "/usr/bin:/bin", "HOME": workdir}
-    try:
-        out = subprocess.run([python, "-W", "ignore", "-m", "problog", path], capture_output=True, text=True,
-                             timeout=timeout, cwd=workdir, env=env)
-        return out.stdout, out.stderr if out.returncode else ""
-    except subprocess.TimeoutExpired:
-        return "", "timed out after %d s" % timeout
+    stdout, stderr, rc = sandbox.run([python, "-W", "ignore", "-m", "problog", path], workdir, python, timeout,
+                                    exec_subpaths=sandbox.problog_bin(python))
+    return stdout, stderr if rc else ""
 
 
 def parse_problog(output, item):

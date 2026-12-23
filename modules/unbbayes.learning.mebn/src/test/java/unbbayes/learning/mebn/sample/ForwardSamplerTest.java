@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.util.HashMap;
 import java.util.List;
@@ -13,6 +14,7 @@ import java.util.Random;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -132,10 +134,20 @@ public class ForwardSamplerTest {
 	@Test
 	public void givenRelationsKeepTheirValues() {
 		for (Map<String, String> w : ForwardSampler.sample(net, GIVEN, 3, 50)) {
-			assertEquals("r1", w.get("Location__O1"));
-			assertEquals("r2", w.get("Location__O3"));
-			assertEquals("o2", w.get("ReportedObject__P2"));
+			assertEquals("r1", state(w, "Location__O1"));
+			assertEquals("r2", state(w, "Location__O3"));
+			assertEquals("o2", state(w, "ReportedObject__P2"));
 		}
+	}
+
+	/** A node's state in a world, its name compared without case (a node made from a finding keeps the population's spelling). */
+	private static String state(Map<String, String> world, String node) {
+		for (Map.Entry<String, String> e : world.entrySet()) {
+			if (e.getKey().equalsIgnoreCase(node)) {
+				return e.getValue();
+			}
+		}
+		return null;
 	}
 
 	/** A given value that is not a state of its node is refused with both names. */
@@ -161,5 +173,75 @@ public class ForwardSamplerTest {
 			heads += new Random(ForwardSampler.worldSeed(42, k)).nextDouble() < 0.5 ? 1 : 0;
 		}
 		assertEquals(0.5, heads / 4000.0, 4.5 * Math.sqrt(0.25 / 4000));
+	}
+
+	/** A two-state node with a uniform table over itself and its parents (added later by edges). */
+	private static ProbabilisticNode twoStates(ProbabilisticNetwork n, String name) {
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName(name);
+		node.appendState("x");
+		node.appendState("y");
+		node.getProbabilityFunction().addVariable(node);
+		n.addNode(node);
+		return node;
+	}
+
+	/** A -> B, every cell 0.5. */
+	private static ProbabilisticNetwork chain() throws Exception {
+		ProbabilisticNetwork n = new ProbabilisticNetwork("chain");
+		ProbabilisticNode a = twoStates(n, "A");
+		ProbabilisticNode b = twoStates(n, "B");
+		n.addEdge(new Edge(a, b));
+		for (ProbabilisticNode node : new ProbabilisticNode[] { a, b }) {
+			PotentialTable t = node.getProbabilityFunction();
+			for (int i = 0; i < t.tableSize(); i++) {
+				t.setValue(i, 0.5f);
+			}
+		}
+		return n;
+	}
+
+	/**
+	 * A given node whose parent is drawn is refused, by name: keeping it would sample do(B), not the world given B, and B's table would generate
+	 * no data (reviewer finding 1 and the TL on #2608). When its parent is given too, the world is the condition, and sampling goes on.
+	 */
+	@Test
+	public void aKeptNodeWithADrawnParentIsRefused() throws Exception {
+		ProbabilisticNetwork n = chain();
+		Map<String, String> onlyB = new HashMap<String, String>();
+		onlyB.put("B", "y");
+		try {
+			ForwardSampler.sample(n, onlyB, new Random(1));
+			fail("B is kept while its parent A is drawn");
+		} catch (IllegalArgumentException e) {
+			assertTrue(e.getMessage(), e.getMessage().startsWith("B is given or has evidence, but its parent A is drawn"));
+		}
+		Map<String, String> both = new HashMap<String, String>(onlyB);
+		both.put("a", "x"); // names are compared without case
+		Map<String, String> world = ForwardSampler.sample(n, both, new Random(1));
+		assertEquals("x", world.get("A"));
+		assertEquals("y", world.get("B"));
+	}
+
+	/** The row of a node is its table's row for the states its parents have in the world, in state order. */
+	@Test
+	public void aRowIsReadForTheParentsStates() throws Exception {
+		ProbabilisticNetwork n = chain();
+		ProbabilisticNode b = (ProbabilisticNode) n.getNode("B");
+		PotentialTable t = b.getProbabilityFunction();
+		int[] coord = new int[2];
+		int self = t.getVariableAt(0) == b ? 0 : 1;
+		coord[1 - self] = 1; // A = y
+		coord[self] = 0;
+		t.setValue(t.getLinearCoord(coord), 0.2f);
+		coord[self] = 1;
+		t.setValue(t.getLinearCoord(coord), 0.8f);
+		Map<String, String> world = new HashMap<String, String>();
+		world.put("A", "y");
+		world.put("B", "x");
+		double[] row = ForwardSampler.row(b, world);
+		assertEquals(2, row.length);
+		assertEquals(0.2, row[0], 1e-6);
+		assertEquals(0.8, row[1], 1e-6);
 	}
 }

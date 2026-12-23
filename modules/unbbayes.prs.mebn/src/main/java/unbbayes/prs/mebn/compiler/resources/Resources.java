@@ -39,5 +39,9 @@ public class Resources extends ListResourceBundle {
 		{"NonNumericProbAssignment","Number (probability) expected in assignments to states of nodes."},
 		{"CyclicCellDependency","Failed to handle CPT's cross cell reference. This might be caused by cyclic dependence between cells in table."},
 		{"InvalidArgument","Invalid argument or invalid number of arguments found."},
+		{"ExpectedButFound","{0} expected, but found {1} at {2}."},
+		{"LineAndColumn","line {0}, column {1}"},
+		{"EndOfScript","the end of the script"},
+		{"NonNumericOperand","The operand of {0} at {1} is not a number: a quoted string, or a name that is not a state or a variable declared before."},
 	};
 }
