@@ -74,6 +74,22 @@ public final class Grounder {
 		return (ProbabilisticNetwork) ssbn.getNetwork();
 	}
 
+	/**
+	 * The given relations by ground node name, for {@link ForwardSampler}: {@code Location(o1) = r1} gives {@code Location__o1 -> r1}. The
+	 * grounding adds a node for each given relation that a context reads, but does not enter its value as evidence (no junction tree is compiled),
+	 * so the sampler keeps these values itself. UnBBayes names a ground node {@code <node>__<arg1>_<arg2>...}; names are compared without case.
+	 *
+	 * @param population the population whose relations are given
+	 * @return ground node name to the given state's name
+	 */
+	public static Map<String, String> givenStates(Population population) {
+		Map<String, String> given = new HashMap<String, String>();
+		for (Population.Relation r : population.getRelations()) {
+			given.put(r.getNode() + "__" + String.join("_", r.getArgs()), r.getValue());
+		}
+		return given;
+	}
+
 	/** Removes every finding and every entity instance the MTheory carries. */
 	static void emptyWorld(MultiEntityBayesianNetwork mebn) {
 		for (ResidentNode r : mebn.getDomainResidentNodes()) {
