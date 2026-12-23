@@ -48,14 +48,19 @@ if [ "$1" != "--no-build" ]; then
 	# assembly:single (called by its full name, so Maven does not look the 'assembly' prefix up in
 	# Maven Central's metadata, which failed under load, #1245) is not bound to a phase, and the aggregator has no descriptor of its own
 	for m in $MODULES; do rm -f "modules/$m"/target/*.zip; done
-	# One Maven run for all modules (-T 1C, -fn: with -fae Maven skips the modules that depend on a failed one, and 4 ZIPs were lost) instead of a Maven JVM per module: 36 JVM starts took 55 s of
-	# the 99 s this step takes on a hosted runner (#2688). A parent project (packaging pom) and a module with no
-	# assembly descriptor fail their goal and are reported here; the others still get their ZIP. A module without
-	# a ZIP is not checked (the loop below goes by ZIPs), as before.
+	# One Maven run for all modules (-T 1C, -fn: with -fae Maven skips the modules that depend on a failed one, and
+	# 4 ZIPs were lost) instead of a Maven JVM per module: 36 JVM starts took 55 s of the 99 s this step takes on a
+	# hosted runner (#2688). -fn makes Maven exit 0 whatever failed, so the modules without a ZIP are found by
+	# looking for the ZIP (a parent project, packaging pom, has none and is not listed); the reason is the module's
+	# own error line in the log.
 	for m in $MODULES; do mkdir -p "modules/$m/target"; done
-	mvn -B -q -T 1C -fn -f modules/pom.xml org.apache.maven.plugins:maven-assembly-plugin:single >"$ROOT/target/modules-assembly.log" 2>&1 \
-		|| { echo "  no ZIP for:"; grep -E 'Failed to execute goal' "$ROOT/target/modules-assembly.log" \
-			| sed -E 's/.*on project ([^:]+):.*/    \1/' | sort -u; }
+	mvn -B -q -T 1C -fn -f modules/pom.xml org.apache.maven.plugins:maven-assembly-plugin:single >"$ROOT/target/modules-assembly.log" 2>&1 || true
+	for m in $MODULES; do
+		grep -q "<packaging>pom</packaging>" "modules/$m/pom.xml" && continue
+		ls "modules/$m"/target/*.zip > /dev/null 2>&1 && continue
+		id="$(sed -n '/<parent>/,/<\/parent>/d; s:.*<artifactId>\(.*\)</artifactId>.*:\1:p' "modules/$m/pom.xml" | head -1)"
+		echo "  no ZIP for $m: $(grep -m1 "on project $id:" "$ROOT/target/modules-assembly.log" | sed -E "s/.*on project [^:]+: //" | cut -c1-160)"
+	done
 fi
 
 phase "ZIPs packaged"
