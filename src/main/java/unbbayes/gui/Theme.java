@@ -193,6 +193,39 @@ public enum Theme {
 		for (String key : new String[] {"TextField", "FormattedTextField", "PasswordField", "ComboBox"}) {
 			colors.put(key + ".placeholderForeground", hex(p.mutedText()));
 		}
+		if (p.isDarkPalette()) {
+			colors.put("Button.background", hex(p.nodeBorder()));
+			colors.put("ComboBox.background", hex(p.nodeBorder()));
+		}
+		colors.put("ComboBox.editableBackground", field); // typed into, so it looks like a field
+		colors.putAll(whiteOnBlue());
+		return colors;
+	}
+
+	/**
+	 * What is selected, and a window's default button: white on the light palette's blue (5.2:1), in both
+	 * variants. FlatLaf's own pairs go down to 2.9:1. The accent colour alone doesn't change them all.
+	 */
+	private static java.util.Map<String, String> whiteOnBlue() {
+		java.util.Map<String, String> colors = new java.util.HashMap<String, String>();
+		String blue = hex(CanvasPalette.LIGHT.accent());
+		String white = hex(java.awt.Color.WHITE);
+		colors.put("@accentColor", blue); // e.g. behind the arrows of macOS's combo boxes
+		for (String key : new String[] {"List", "Table", "Tree", "ComboBox", "Menu", "MenuItem", "CheckBoxMenuItem",
+				"RadioButtonMenuItem", "TextField", "FormattedTextField", "PasswordField", "TextArea", "TextPane",
+				"EditorPane"}) {
+			colors.put(key + ".selectionBackground", blue);
+			colors.put(key + ".selectionForeground", white);
+		}
+		for (String key : new String[] {"Menu", "MenuItem", "CheckBoxMenuItem", "RadioButtonMenuItem"}) {
+			colors.put(key + ".acceleratorSelectionForeground", white);
+		}
+		for (String key : new String[] {"background", "focusedBackground", "borderColor"}) {
+			colors.put("Button.default." + key, blue);
+		}
+		colors.put("Button.default.foreground", white);
+		colors.put("Button.default.hoverBackground", "darken(" + blue + ",4%)");
+		colors.put("Button.default.pressedBackground", "darken(" + blue + ",8%)");
 		return colors;
 	}
 

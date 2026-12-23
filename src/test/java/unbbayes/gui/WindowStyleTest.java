@@ -144,6 +144,39 @@ public class WindowStyleTest {
 		}
 	}
 
+	/** What is selected, and the default button, in every state: at least 4.5:1, and the same blue everywhere. */
+	@Test
+	public void newWindowHasReadableTextOnBlue() throws Exception {
+		Color blue = CanvasPalette.LIGHT.accent();
+		for (FlatLaf laf : themes()) {
+			install(laf, WindowStyle.NEW);
+			for (String key : new String[] {"List", "Table", "Tree", "ComboBox", "Menu", "MenuItem",
+					"CheckBoxMenuItem", "RadioButtonMenuItem", "TextField", "FormattedTextField", "PasswordField",
+					"TextArea", "TextPane", "EditorPane"}) {
+				assertEquals(laf.getName() + " " + key, blue, opaque(key + ".selectionBackground"));
+				assertContrast(laf, key + ".selectionForeground", 4.5, blue);
+			}
+			for (String key : new String[] {"Menu", "MenuItem", "CheckBoxMenuItem", "RadioButtonMenuItem"}) {
+				assertContrast(laf, key + ".acceleratorSelectionForeground", 4.5, blue);
+			}
+			for (String state : new String[] {"background", "focusedBackground", "hoverBackground",
+					"pressedBackground"}) {
+				assertContrast(laf, "Button.default.foreground", 4.5, opaque("Button.default." + state));
+			}
+			assertContrast(laf, "ComboBox.buttonArrowColor", 3, opaque("ComboBox.buttonBackground"));
+			for (String key : new String[] {"Button.background", "Button.hoverBackground",
+					"Button.pressedBackground"}) {
+				assertContrast(laf, "Button.foreground", 4.5, opaque(key));
+			}
+			if (laf.isDark()) {
+				assertEquals(laf.getName(), CanvasPalette.DARK.nodeBorder(), opaque("Button.background"));
+				assertEquals(laf.getName(), CanvasPalette.DARK.nodeBorder(), opaque("ComboBox.background"));
+			}
+		}
+		install(new FlatMacDarkLaf(), WindowStyle.NEW);
+		assertEquals(blue, opaque("ComboBox.buttonBackground"));
+	}
+
 	private static FlatLaf[] themes() {
 		return new FlatLaf[] {new FlatLightLaf(), new FlatDarkLaf(), new FlatMacLightLaf(), new FlatMacDarkLaf()};
 	}
