@@ -316,18 +316,44 @@ after amendment 4 in this file because it was merged later. Rommel allowed sciki
 2. **Lock:** the baseline runs with the `uv.lock` of this amendment's merge commit, sha256
    `db4335e3e642a68d37ebf41ddc78537ed1affd49740b24300861bb067d15c0b3` as committed here. The boosting run records the
    hash it used, in each world's measures and in the report; a different hash is reported, not hidden.
-3. **Tuning, as plan 3.2 and amendment 1 item 7 say:**
-   - the library defaults, plus B1's grid: learning rate 0.03, 0.1 or 0.3 × at most 2, 4 or 8 leaves
-     (`max_leaf_nodes`), with at most 200 trees (`max_iter=200`). That is 9 settings, within plan 3.2's ten.
-   - The setting is chosen by log-loss on a validation fold of one fifth of the training world's rows of the target,
-     drawn with numpy's `default_rng([test seed, target index])`. Then it is refitted on all the training rows. The
-     test seed is the world's (section 5); the target index is the target's place in the fixed queries.
-   - `random_state` is the same test seed. Every other parameter is the library default.
-4. **Features:** the one-row table of section 6, with count and mode features, built from the same stored worlds as
-   the other systems. The training world's rows fit; the test world's target column is never read. The boosting
-   column is computed later on the 40 stored worlds of the counted runs. Nothing is sampled or learned again.
-5. **The fallback, designed and not built:** if the extra has to go, for its size or by Rommel's word, the package
+3. **The target:** binary. The class is "the target is in the query's state", and the baseline gives the probability of
+   that class, which is what decision quality ranks and scores. A multiclass fit is not used.
+4. **Features: the one-row table**, as B1's baseline (plan, section 2.7) builds it. There is one row per instance of the
+   target, and it reads only the attributes the query treats as known: every other column for a mechanical query; the
+   listed ones and the given relations for a listed query.
+   - The slots are `ONE`'s candidate slots: paths of at most two steps to a known attribute (`core.candidate_slots`).
+   - A slot that reaches one instance (to-one) gives that instance's value, missing when there is none.
+   - A slot that reaches many (to-many) gives the count of related instances, the share of each state among them, and
+     the most frequent state. Ties go to the first state in the schema; with no related instance the share and the
+     mode are missing.
+   - **Encoding:** states, to-one values and modes are integer codes in the schema's state order, passed as categorical
+     features (`categorical_features`; every attribute has far fewer than 255 states). Counts and shares are numbers.
+     A missing value is NaN, which the library handles natively.
+   - Training rows come from the training world and test rows from the test world. The test world's target column is
+     never read.
+5. **Tuning: 10 candidates**, B1's rule (plan, section 2.7): the library defaults, plus 9 settings.
+   - The 9 settings are learning rate 0.03, 0.1 or 0.3 × at most 2, 4 or 8 leaves (`max_leaf_nodes`), each with at most
+     200 trees (`max_iter=200`).
+   - **`early_stopping=False` in all 10**, so no candidate draws a split of its own. The library's `'auto'` turns
+     early stopping on above 10,000 rows, with its own validation split.
+   - `random_state` is the world's test seed (section 5). Every other parameter is the library default.
+   - **Validation:** one fifth of the training rows of the target, rounded down, drawn with numpy's
+     `default_rng([test seed, target index])`. The target index is the query's place in the fixed queries. Each
+     candidate fits on the other four fifths and is scored by log-loss on the fold.
+   - **The lowest log-loss wins. Ties** (within 1e-12) go to the earlier candidate in this order: the defaults first,
+     then learning rate ascending, then leaves ascending. The winner is then fitted on all the training rows.
+   - **When the fold cannot choose**, the defaults are used without selection, and the report names the reason. That
+     is when the fold has fewer than 10 rows, or either part lacks one of the two classes.
+6. **When the baseline gives no answer:** if the training rows hold only one class (the state never drawn, or drawn
+   for every row), nothing is fitted. The baseline is "not answered (one class in training)" on that world, counted
+   in amendment 4's table of reasons like the engine's, and it gets no precision, log-loss or lift there.
+7. **The fold's limit:** training rows share related entities (two procurements with the same participant, two
+   reports of one object), so the fold is not independent of the rows that fit. It can favour a setting that
+   memorises shared neighbours. The choice is development tuning, not an estimate of accuracy.
+8. **Two lock hashes:** the learner ran with the counted runs' `uv.lock` (amendment 2), and the baseline runs with
+   this amendment's. The report states both.
+9. **The fallback, designed and not built:** if the extra has to go, for its size or by Rommel's word, the package
    writes "a booster we wrote".
    - It would be numpy only: gradient boosting on log-loss with leaf-limited trees over histogram bins (255, as the
-     library uses), with the same grid, validation fold and seed.
+     library uses), with the same target, features, candidates, validation fold, tie rule and seed.
    - It would be reported under that name, never as scikit-learn's, and fixed by its own amendment before it runs.
