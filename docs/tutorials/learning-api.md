@@ -4,6 +4,8 @@ This is [Learn a network from data](learning.md) without the editor: a Java prog
 patients, learns the structure and the probability tables with the same settings, and asks the learned network
 the same question. Use it to learn networks in your own programs, or from many data files at once.
 
+*Em português: [Aprender uma rede a partir de dados com a API](../pt/aprendizagem-api.md).*
+
 <!-- api-tutorial: plugin=unbbayes.learning main=LearnFromData args=modules/unbbayes.learning/examples/Chest_Clinic.txt -->
 <!-- tools/plugin-check/run-api-tutorials.sh compiles the program below against the installed Learning ZIP,
      runs it and compares its output with the Output block, on every build (#414, #443). -->

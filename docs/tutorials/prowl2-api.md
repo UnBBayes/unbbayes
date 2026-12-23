@@ -9,6 +9,8 @@ plug-in reads such an ontology and runs MEBN queries on it without the editor. I
 about fifteen minutes. Two more programs, at the end, do the same with the other PR-OWL 2 plug-ins:
 [Protégé](#with-the-protégé-plug-in) and [PR-OWL 2 RL](#with-the-pr-owl-2-rl-plug-in).
 
+*Em português: [Uma ontologia PR-OWL 2 com a API](../pt/prowl2-api.md).*
+
 *The same query in the MEBN editor: [A PR-OWL 2 ontology in the MEBN editor](prowl2.md)
 (em português: [Uma ontologia PR-OWL 2 no editor MEBN](../pt/prowl2.md)).*
 

@@ -6,7 +6,7 @@ de probabilidade. Em seguida você usa a rede aprendida como qualquer outra: ins
 probabilidades atualizadas. Leva uns dez minutos.
 
 *In English: [Learn a network from data](../tutorials/learning.md).
-Sem o editor, em código Java (em inglês): [Learn a network from data with the API](../tutorials/learning-api.md).*
+Sem o editor, em código Java: [Aprender uma rede a partir de dados com a API](aprendizagem-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md): os dados vêm da mesma rede *Asia*. Os nomes de menus e
@@ -110,7 +110,7 @@ A janela seguinte define como a estrutura é aprendida.
 
 - **Paradigma** (Paradigm): *Scoring* procura a estrutura com a melhor pontuação; *IC* usa testes de
   independência condicional (algoritmos PC-stable e PC-stable-DAG; veja [PC-stable](#pc-stable) abaixo). Os
-  antigos CBL-A e CBL-B não estão mais nesta lista; continuam na [API](../tutorials/learning-api.md).
+  antigos CBL-A e CBL-B não estão mais nesta lista; continuam na [API](aprendizagem-api.md).
 - **Algoritmo** (Algorithm): o *GES*, o padrão, procura entre classes de equivalência em vez de redes e não
   precisa de ordem das variáveis; o *GES_DAG* faz a mesma busca e escolhe uma rede da classe (veja
   [GES](#ges) abaixo). O *K2* acrescenta pais a cada variável, uma de cada vez, enquanto a pontuação
@@ -241,7 +241,7 @@ Para guardar a rede, escolha **Arquivo > Salvar como...** (*File > Save as...*) 
 cada rodada propaga cada linha incompleta pela rede e conta o que os seus valores conhecidos tornam provável,
 até que as tabelas parem de mudar. Assim uma linha com um pai desconhecido ainda conta, pelo que os outros
 valores dizem sobre esse pai. É o EM do `ParameterFitter` (veja a API em
-[Learn a network from data with the API](../tutorials/learning-api.md), em inglês); Ferramentas > Aprendizagem o usa desde a
+[Aprender uma rede a partir de dados com a API](aprendizagem-api.md)); Ferramentas > Aprendizagem o usa desde a
 versão 1.14.10 do plug-in (issue [#803](https://github.com/UnBBayes/unbbayes/issues/803)). A busca da
 estrutura ainda preenche os valores faltantes uma família de cada vez. O `Chest_Clinic.txt` não tem valores
 faltantes, então os números acima não mudam.
@@ -313,7 +313,7 @@ que frequência cada par de variáveis fica ligado (a *força*) e, quando fica, 
 *direção*). A *rede média* guarda as ligações que aparecem em mais da metade das redes. A janela do algoritmo
 aprende a rede média ([Bootstrap na janela do algoritmo](#bootstrap-na-janela-do-algoritmo), abaixo); a força e a direção de
 cada arco, por enquanto, só pela API, em Java: veja
-[How sure is each arc?](../tutorials/learning-api.md#how-sure-is-each-arc-bootstrap-arc-strength) (em inglês).
+[Quão certos estão os dados sobre cada arco?](aprendizagem-api.md#quão-certos-estão-os-dados-sobre-cada-arco-força-dos-arcos-por-bootstrap).
 
 Com os 1.000 pacientes deste exemplo, o K2 e o MDL em 200 reamostras:
 
@@ -374,12 +374,12 @@ as tabelas, como esta janela, e `fit_cpts` aprende só as tabelas de uma rede qu
 desenhou. Sem *a priori*, o `fit_cpts` soma um caso a cada célula da tabela, como esta janela; o parâmetro
 `pseudocount` define outro número, como `1e-6`, para ter quase as frequências simples dos dados
 ([#2451](https://github.com/UnBBayes/unbbayes/issues/2451)). O
-[tutorial da API](../tutorials/learning-api.md#learn-through-the-action-layer) (em inglês) roda as três ações
+[tutorial da API](aprendizagem-api.md#aprenda-pela-camada-de-ações) roda as três ações
 no `Chest_Clinic.txt`.
 
 ## Próximos passos
 
-- [Learn a network from data with the API](../tutorials/learning-api.md) (em inglês): os mesmos passos em
+- [Aprender uma rede a partir de dados com a API](aprendizagem-api.md): os mesmos passos em
   código Java, e como acrescentar o que você sabe: arcos obrigatórios e proibidos, uma ordem das variáveis,
   probabilidades *a priori* tiradas de uma rede, tabelas a partir de contagens e valores ausentes (EM).
 - [Learning](../wiki/unbbayes-learning.md) (em inglês): os outros algoritmos, TAN e BAN, valores ausentes e
