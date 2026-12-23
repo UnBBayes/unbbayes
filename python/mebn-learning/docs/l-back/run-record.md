@@ -295,7 +295,7 @@ Committed before any counted run, with the code that runs it (#2747). The resear
 
 ## 11. Amendment 2 (2026-12-23): the commit that runs
 
-The run is made at the merge commit of the follow-up PR to #2747 (refs #2567), not at #2747's merge commit (653a3abe).
+The run is made at the merge commit of #2757, the follow-up to #2747 (refs #2567), not at #2747's merge commit (653a3abe).
 That PR adds the every-column train/test check of `ONE`'s rows (each imported row compared with its source row in every
 column the import kept, so two rows with the same target cannot swap across the split unseen) and its swap test, and
 records the interpreter and the sha256 of `uv.lock` beside the frozen commit in each world's `run.json` and in the
