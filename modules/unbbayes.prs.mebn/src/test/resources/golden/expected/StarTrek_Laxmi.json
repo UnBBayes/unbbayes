@@ -653,5 +653,5 @@
  ],
  "model": "examples/mebn/StarTrek/StarTrek_Laxmi.ubf",
  "id": "StarTrek_Laxmi",
- "issues": []
+ "issues": ["#2731"]
 }

@@ -392,7 +392,10 @@
   {
    "id": "StarTrek_Laxmi",
    "model": "examples/mebn/StarTrek/StarTrek_Laxmi.ubf",
-   "kb": "examples/mebn/StarTrek/KB_Laxmi.plm"
+   "kb": "examples/mebn/StarTrek/KB_Laxmi.plm",
+   "issues": [
+    "#2731"
+   ]
   },
   {
    "id": "StarTrek_Laxmi-no-kb",
