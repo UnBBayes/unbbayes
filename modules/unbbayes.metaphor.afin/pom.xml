@@ -6,7 +6,7 @@
 	<name>Afin Metaphor</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.3.1-SNAPSHOT</version>
+	<version>1.3.0-SNAPSHOT</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
@@ -194,7 +194,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes.metaphor</artifactId>
-				<version>1.3.1-SNAPSHOT</version>
+				<version>1.3.0-SNAPSHOT</version>
 			</dependency>
 			
 		<!-- TutorialPage, to check the AFIN metaphor's numbers in docs/tutorials/metaphor.md (#505, #443) -->

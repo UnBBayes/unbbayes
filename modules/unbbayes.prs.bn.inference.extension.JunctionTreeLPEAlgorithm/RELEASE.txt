@@ -1,12 +1,3 @@
-UNBBAYES PLUGIN - JUNCTION TREE LPE VERSION 2.0.5
-----------------------------
-Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
-
-BUG LIST
-Number	Request ID	Summary
-1	2330	In Portuguese, Global Options listed two of this plug-in's algorithms in English: "Junction tree with absortion" and "Markov Net (alpha)". They now read "Árvore de Junção com absorção" and "Rede de Markov (alfa)". The English names are unchanged.
-
-
 UNBBAYES PLUGIN - JUNCTION TREE LPE VERSION 2.0.4
 ----------------------------
 Released with UnBBayes 4.49.0. No bug fixes or features: the version step came with the build change to the org.unbbayes Maven groupId and Central's POM metadata (#1474). This section was missing when 4.49.0 shipped (#2318).
@@ -33,8 +24,3 @@ Number	Request ID	Summary
 
 BUG LIST		
 Number	Request ID	Summary
-
-
-UNBBAYES PLUGIN - JUNCTION TREE LPE VERSION 2.0.2
-----------------------------
-Released with UnBBayes 4.38.64 (its dist ZIP is an asset of the GitHub release v4.38.64). Its notes and changes.xml record no bug fixes or features for this version. This section was missing when it shipped (#2321). It comes after the old empty template above, which has no version number.
