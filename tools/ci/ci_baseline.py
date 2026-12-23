@@ -21,7 +21,8 @@ may test only the shards its change touches, so the "runs" column of a shard or 
 - per shard and per module: the time of their test classes (p50, p90);
 - the slowest test classes (p50, p90, max, and the spread p90 - p50, which says how much of a class's time is variance);
 - for each of the biggest shards, the classes that make it up;
-- with --csv: class,module,shard,runs,p50,p90,max for every class, for step 4's per-class timeouts (#2611).
+- with --csv: class,module,shard,runs,p50,p90,max for every class, for step 4's per-class timeouts (#2611);
+- with --json: the baseline of the time-budget guard (#2686): p50 and p90 per job and per test class, and of the run.
 
 Class times are surefire's "Time elapsed" per class, read from the job logs, as tests on GitHub's runners report it. A
 class run in two jobs (the core's tests run in build, headless and newer-java) is kept per job.
@@ -267,6 +268,25 @@ def write_csv(agg, path):
             out.writerow([cls, module, shard, len(v), f"{percentile(v, 50):.3f}", f"{percentile(v, 90):.3f}", f"{max(v):.3f}"])
 
 
+def baseline(agg):
+    """The timing baseline as one JSON-ready dict, for the time-budget guard (#2686, time_guard.py).
+
+    {"runs": N, "wall": {"p50", "p90"}, "runner_minutes": {"p50"},
+     "jobs": {job name: {"n", "p50", "p90"}}, "classes": {"shard|module|class": {"n", "p50", "p90"}}}; seconds, rounded
+    to the millisecond. "n" is the number of runs the job or class was seen in, which the guard needs: a p90 over two
+    runs is not a p90."""
+    def stats(v):
+        return {"n": len(v), "p50": round(percentile(v, 50), 3), "p90": round(percentile(v, 90), 3)}
+    walls = [r[0] for r in agg["runs"]]
+    return {
+        "runs": agg["n"],
+        "wall": {"p50": round(percentile(walls, 50), 3), "p90": round(percentile(walls, 90), 3)} if walls else None,
+        "runner_minutes": {"p50": round(percentile([r[1] for r in agg["runs"]], 50) / 60, 1)} if walls else None,
+        "jobs": {name: stats(v["wall"]) for name, v in sorted(agg["jobs"].items()) if v["wall"]},
+        "classes": {"|".join(k): stats(v) for k, v in sorted(agg["classes"].items()) if v},
+    }
+
+
 # --- GitHub (collect) ---
 
 def gh_json(path):
@@ -382,6 +402,7 @@ def main(argv=None):
     r.add_argument("--runs", type=int, default=20, help="report on the N newest runs in the cache")
     r.add_argument("--top", type=int, default=30)
     r.add_argument("--csv")
+    r.add_argument("--json", help="also write the baseline the time-budget guard reads (time_guard.py, #2686)")
     a = ap.parse_args(argv)
     if a.cmd == "collect":
         collect(a.cache, a.runs)
@@ -394,6 +415,10 @@ def main(argv=None):
     sys.stdout.write(report(agg, a.top))
     if a.csv:
         write_csv(agg, a.csv)
+    if a.json:
+        with open(a.json, "w", encoding="utf-8") as f:
+            json.dump(baseline(agg), f, indent=1, sort_keys=True)
+            f.write("\n")
     return 0
 
 

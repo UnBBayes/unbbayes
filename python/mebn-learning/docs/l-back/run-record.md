@@ -292,3 +292,11 @@ Committed before any counted run, with the code that runs it (#2747). The resear
    stored worlds, and the report says so.
 8. **CI cost** of the code of this amendment: `tests/test_lback_run.py`, 19 tests, under a second, no Java;
    `QueryWorldTest`, 3 tests, about 2 s, in the module's Java tests. No new job; no record data are sampled in CI.
+
+## 11. Amendment 2 (2026-12-23): the commit that runs
+
+The run is made at the merge commit of #2757, the follow-up to #2747 (refs #2567), not at #2747's merge commit (653a3abe).
+That PR adds the every-column train/test check of `ONE`'s rows (each imported row compared with its source row in every
+column the import kept, so two rows with the same target cannot swap across the split unseen) and its swap test, and
+records the interpreter and the sha256 of `uv.lock` beside the frozen commit in each world's `run.json` and in the
+report. Nothing else changes.

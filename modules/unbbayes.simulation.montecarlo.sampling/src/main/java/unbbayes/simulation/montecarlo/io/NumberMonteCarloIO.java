@@ -50,7 +50,7 @@ public class NumberMonteCarloIO {
 		// prepare print stream
 		PrintStream ps;
 		try {
-			ps = new PrintStream(new FileOutputStream(getFile()));
+			ps = new PrintStream(new java.io.BufferedOutputStream(new FileOutputStream(getFile())));	// buffered: one write per row was most of a sampling test's time (#2694)
 		} catch (FileNotFoundException e) {
 			throw new RuntimeException(e);
 		}

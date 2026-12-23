@@ -24,7 +24,9 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
  * </pre>
  *
  * UnBBayes grounds the whole MTheory for the population ({@link Grounder}), {@link ForwardSampler} draws {@code WORLDS} worlds from the seed,
- * and {@link TableWriter} writes them into {@code OUT}. Two more files go there:
+ * and {@link TableWriter} writes them into {@code OUT}. When a context reads a variable that the population does not give (StarTrek's
+ * {@code ItExists}), each world is drawn in two passes instead ({@link TwoPassSampler}, #2741), and the run record says so. Two more files go
+ * there:
  * <ul>
  * <li>{@code sample.json}, the run record: the inputs' SHA-256, the seed, the number of worlds, the ground network's size and the given
  * relations that no ground node holds (harmless when no context reads them, and reported so that any other miss is seen). It depends only on
@@ -66,8 +68,9 @@ public final class SampleTables {
 		int worlds;
 		Population population;
 		MultiEntityBayesianNetwork mebn;
-		GroundWorld ground;
-		Map<String, String> given;
+		TwoPassSampler.Plan plan;
+		List<GroundWorld> grounds = new java.util.ArrayList<GroundWorld>();
+		List<Map<String, String>> givens = new java.util.ArrayList<Map<String, String>>();
 		List<Map<String, String>> sampled;
 		try {
 			seed = Long.parseLong(args[2]);
@@ -76,16 +79,34 @@ public final class SampleTables {
 				throw new IllegalArgumentException("WORLDS must be at least 1");
 			}
 			population = Population.fromJson(new JSONObject(new String(Files.readAllBytes(populationFile.toPath()), StandardCharsets.UTF_8)));
-			mebn = UbfIO.getInstance().loadMebn(mtheory.getCanonicalFile());
-			ground = Grounder.groundWorld(mebn, population);
-			given = Grounder.givenStates(ground, population);
-			sampled = ForwardSampler.sample(ground.getNetwork(), given, seed, worlds);
+			final File canonical = mtheory.getCanonicalFile();
+			mebn = UbfIO.getInstance().loadMebn(canonical);
+			plan = TwoPassSampler.plan(mebn, population);
+			if (plan == null) {
+				GroundWorld ground = Grounder.groundWorld(mebn, population);
+				Map<String, String> given = Grounder.givenStates(ground, population);
+				sampled = ForwardSampler.sample(ground.getNetwork(), given, seed, worlds);
+				grounds.addAll(java.util.Collections.nCopies(worlds, ground));
+				givens.addAll(java.util.Collections.nCopies(worlds, given));
+			} else {
+				sampled = new java.util.ArrayList<Map<String, String>>();
+				for (int k = 0; k < worlds; k++) {
+					// one Random per world, first pass then second, from the same scrambled world seed as one pass uses
+					TwoPassSampler.Result r = TwoPassSampler.sample(() -> UbfIO.getInstance().loadMebn(canonical), population, plan,
+							new java.util.Random(ForwardSampler.worldSeed(seed, k)));
+					grounds.add(r.getSecond());
+					givens.add(r.getGiven());
+					sampled.add(r.getWorld());
+				}
+			}
 		} catch (Exception e) {
 			System.err.println("SampleTables: " + e.getMessage());
 			return 2;
 		}
 		try {
-			TableWriter.write(ground, population, sampled, given, out);
+			TableWriter.write(grounds, population, sampled, givens, out);
+			GroundWorld ground = grounds.get(0);
+			Map<String, String> given = givens.get(0);
 			JSONObject record = new JSONObject();
 			record.put("mtheory", mtheory.getName());
 			record.put("mtheory_sha256", sha256(mtheory));
@@ -95,6 +116,18 @@ public final class SampleTables {
 			record.put("ground_nodes", ground.getNetwork().getNodes().size());
 			record.put("sampled_nodes", TableWriter.sampledNodes(ground.getNetwork(), given).size());
 			record.put("ungrounded_given", Grounder.ungrounded(ground, population));
+			if (plan != null) {
+				// two passes (#2741): the sizes above are world 0's, since each world grounds its own second pass
+				JSONObject passes = new JSONObject();
+				passes.put("drawn_first", new org.json.JSONArray(plan.getDrawnFirst()));
+				passes.put("first_pass", new org.json.JSONArray(plan.getFirstPass()));
+				org.json.JSONArray nodes = new org.json.JSONArray();
+				for (GroundWorld g : grounds) {
+					nodes.put(g.getNetwork().getNodes().size());
+				}
+				passes.put("ground_nodes_by_world", nodes);
+				record.put("two_pass", passes);
+			}
 			Files.write(new File(out, "sample.json").toPath(), (record.toString(2) + "\n").getBytes(StandardCharsets.UTF_8));
 			JSONObject cost = new JSONObject();
 			cost.put("seconds", Double.parseDouble(String.format(Locale.ROOT, "%.3f", (System.nanoTime() - start) / 1e9)));
