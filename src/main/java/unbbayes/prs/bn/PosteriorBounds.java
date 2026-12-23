@@ -88,12 +88,141 @@ public final class PosteriorBounds {
 	static BoundsResult compute(ProbabilisticNetwork net, ProbabilisticNode query,
 			Map<ProbabilisticNode, Integer> evidence, RowRanges ranges, int maxVertexCombinations,
 			boolean dropIrrelevant) {
+		Plan plan = plan(net, query, evidence, ranges, dropIrrelevant);
+		MassEngine engine = plan.engine;
+		int states = query.getStatesSize();
+		// P(e) must be positive wherever the rows may go: test it at the low ends (a lower bound)
+		double[][] lowTables = endTables(engine, plan.rowAt, plan.credal, false);
+		double[] massLow = engine.masses(lowTables);
+		if (!(sum(massLow) > 0)) {
+			throw new BoundsRefusedException(BoundsRefusedException.Reason.EVIDENCE_PROBABILITY_ZERO,
+					"the evidence has probability zero under some tables in the ranges: narrow the ranges, "
+							+ "or use point tables for the rows the evidence depends on");
+		}
+		if (plan.combinations == 1) {
+			if (singleVerticesAreTheTablesOwn(engine, plan.rowAt, plan.credal)) {
+				// no ranged row that matters has room to move and each is the table's own row: this is
+				// ordinary inference, and it is answered by the ordinary junction tree
+				double[] post = ordinaryPosterior(net, query, evidence);
+				return new BoundsResult(query, post, post, BoundsResult.Method.EXACT, 1, plan.used, plan.dropped);
+			}
+			// a point range that differs from the table's row: the row is the range's value
+			double[] m = engine.masses(lowTables);
+			double[] post = new double[states];
+			for (int x = 0; x < states; x++) {
+				post[x] = m[x] / sum(m);
+			}
+			return new BoundsResult(query, post, post, BoundsResult.Method.EXACT, 1, plan.used, plan.dropped);
+		}
+
+		double[] lower = new double[states];
+		double[] upper = new double[states];
+		BoundsResult.Method method;
+		if (plan.combinations <= maxVertexCombinations) {
+			method = BoundsResult.Method.EXACT;
+			java.util.Arrays.fill(lower, 1.0);
+			java.util.Arrays.fill(upper, 0.0);
+			int[] pick = new int[plan.credal.size()];
+			double[][] tables = new double[plan.nodes.size()][];
+			boolean more = true;
+			while (more) {
+				// set every ranged row to its chosen vertex
+				for (int i = 0; i < plan.credal.size(); i++) {
+					int ni = plan.rowAt.get(i)[0];
+					if (tables[ni] == null) {
+						tables[ni] = engine.table(ni).clone();
+					}
+					writeRow(tables[ni], plan.nodes.get(ni).getStatesSize(), plan.rowAt.get(i)[1],
+							plan.credal.get(i).vertex(pick[i]));
+				}
+				double[] m = engine.masses(tables);
+				double total = sum(m);
+				for (int x = 0; x < states; x++) {
+					double p = m[x] / total;
+					lower[x] = Math.min(lower[x], p);
+					upper[x] = Math.max(upper[x], p);
+				}
+				// next combination (an odometer over the vertex choices)
+				more = false;
+				for (int i = 0; i < pick.length; i++) {
+					if (++pick[i] < plan.credal.get(i).vertexCount()) {
+						more = true;
+						break;
+					}
+					pick[i] = 0;
+				}
+			}
+		} else {
+			method = BoundsResult.Method.OUTER;
+			double[][] bounds = outerBounds(massLow, engine.masses(endTables(engine, plan.rowAt, plan.credal, true)));
+			lower = bounds[0];
+			upper = bounds[1];
+		}
+		return new BoundsResult(query, lower, upper, method, plan.combinations, plan.used, plan.dropped);
+	}
+
+	/**
+	 * The outer bound from the unnormalised masses at the low-end and the high-end tables:
+	 * {@code lower(x) = L(x) / (L(x) + U(not x))} and {@code upper(x) = U(x) / (U(x) + L(not x))}, each
+	 * widened by {@link #OUTER_WIDENING} and clipped to [0, 1]. The ratio a / (a + b) rises with a and
+	 * falls with b, so the smallest a is paired with the largest b, and the other way round.
+	 *
+	 * @param massLow  P(x, e) for every state x at the low-end tables
+	 * @param massHigh P(x, e) for every state x at the high-end tables
+	 * @return {lower per state, upper per state}
+	 */
+	static double[][] outerBounds(double[] massLow, double[] massHigh) {
+		int states = massLow.length;
+		double totalLow = sum(massLow);
+		double totalHigh = sum(massHigh);
+		double[] lower = new double[states];
+		double[] upper = new double[states];
+		for (int x = 0; x < states; x++) {
+			double lowNotX = totalLow - massLow[x];
+			double highNotX = totalHigh - massHigh[x];
+			double denLow = massLow[x] + highNotX;
+			double denHigh = massHigh[x] + lowNotX;
+			lower[x] = Math.max(0.0, (denLow > 0 ? massLow[x] / denLow : 0.0) - OUTER_WIDENING);
+			upper[x] = Math.min(1.0, (denHigh > 0 ? massHigh[x] / denHigh : 1.0) + OUTER_WIDENING);
+		}
+		return new double[][] { lower, upper };
+	}
+
+	/**
+	 * The unnormalised masses P(x, e) at the low-end and at the high-end tables, for the test suite:
+	 * the two inputs of {@link #outerBounds}.
+	 *
+	 * @return {massLow, massHigh}
+	 */
+	static double[][] endMasses(ProbabilisticNetwork net, ProbabilisticNode query,
+			Map<ProbabilisticNode, Integer> evidence, RowRanges ranges) {
+		Plan plan = plan(net, query, evidence, ranges, true);
+		return new double[][] { plan.engine.masses(endTables(plan.engine, plan.rowAt, plan.credal, false)),
+				plan.engine.masses(endTables(plan.engine, plan.rowAt, plan.credal, true)) };
+	}
+
+	/** What a request needs before any number is computed: the engine and the ranged rows that matter. */
+	private static final class Plan {
+		List<ProbabilisticNode> nodes;
+		MassEngine engine;
+		List<RowRanges.RangedRow> used = new ArrayList<RowRanges.RangedRow>();
+		List<RowRanges.RangedRow> dropped = new ArrayList<RowRanges.RangedRow>();
+		/** {node index, row} of every used ranged row. */
+		List<int[]> rowAt = new ArrayList<int[]>();
+		List<CredalRow> credal = new ArrayList<CredalRow>();
+		long combinations = 1;
+	}
+
+	/** Validates the request, finds the tables that matter and builds the engine and the credal rows. */
+	private static Plan plan(ProbabilisticNetwork net, ProbabilisticNode query,
+			Map<ProbabilisticNode, Integer> evidence, RowRanges ranges, boolean dropIrrelevant) {
 		if (ranges == null) {
 			ranges = RowRanges.none();
 		}
 		if (evidence == null) {
 			evidence = new LinkedHashMap<ProbabilisticNode, Integer>();
 		}
+		Plan plan = new Plan();
 		// the nodes, all of them chance nodes
 		List<ProbabilisticNode> nodes = new ArrayList<ProbabilisticNode>();
 		Map<ProbabilisticNode, Integer> index = new IdentityHashMap<ProbabilisticNode, Integer>();
@@ -105,6 +234,7 @@ public final class PosteriorBounds {
 			index.put((ProbabilisticNode) n, nodes.size());
 			nodes.add((ProbabilisticNode) n);
 		}
+		plan.nodes = nodes;
 		Integer q = index.get(query);
 		if (q == null) {
 			throw new BoundsRefusedException(BoundsRefusedException.Reason.BAD_ARGUMENT,
@@ -145,112 +275,24 @@ public final class PosteriorBounds {
 		} else {
 			java.util.Arrays.fill(kept, true);
 		}
-		MassEngine engine = new MassEngine(nodes, q, observed, kept);
+		plan.engine = new MassEngine(nodes, q, observed, kept);
 
-		List<RowRanges.RangedRow> used = new ArrayList<RowRanges.RangedRow>();
-		List<RowRanges.RangedRow> dropped = new ArrayList<RowRanges.RangedRow>();
-		List<int[]> rowAt = new ArrayList<int[]>(); // {node index, row}
-		List<CredalRow> credal = new ArrayList<CredalRow>();
-		long combinations = 1;
 		for (RowRanges.RangedRow r : allRows) {
 			int ni = index.get(r.getNode());
 			// build the set first: an empty one is refused even if the table would be left out
-			CredalRow c = new CredalRow(pointRow(engine, r.getNode(), ni, r.getRow()),
+			CredalRow c = new CredalRow(pointRow(plan.engine, r.getNode(), ni, r.getRow()),
 					ranges.get(r.getNode(), r.getRow()), r.toString());
 			if (!kept[ni]) {
-				dropped.add(r);
+				plan.dropped.add(r);
 				continue;
 			}
-			if (c.vertexCount() < 2) {
-				// a one-vertex set is a point: it changes nothing but the number in the row
-				used.add(r);
-				rowAt.add(new int[] { ni, r.getRow() });
-				credal.add(c);
-				continue;
-			}
-			used.add(r);
-			rowAt.add(new int[] { ni, r.getRow() });
-			credal.add(c);
-			combinations = saturatingMultiply(combinations, c.vertexCount());
+			plan.used.add(r);
+			plan.rowAt.add(new int[] { ni, r.getRow() });
+			plan.credal.add(c);
+			// a one-vertex set is a point and multiplies the combinations by 1
+			plan.combinations = saturatingMultiply(plan.combinations, c.vertexCount());
 		}
-
-		int states = query.getStatesSize();
-		// P(e) must be positive wherever the rows may go: test it at the low ends (a lower bound)
-		double[][] lowTables = endTables(engine, rowAt, credal, false);
-		double[] massLow = engine.masses(lowTables);
-		if (!(sum(massLow) > 0)) {
-			throw new BoundsRefusedException(BoundsRefusedException.Reason.EVIDENCE_PROBABILITY_ZERO,
-					"the evidence has probability zero under some tables in the ranges: narrow the ranges, "
-							+ "or use point tables for the rows the evidence depends on");
-		}
-		if (combinations == 1) {
-			if (singleVerticesAreTheTablesOwn(engine, rowAt, credal)) {
-				// no ranged row that matters has room to move and each is the table's own row: this is
-				// ordinary inference, and it is answered by the ordinary junction tree
-				double[] post = ordinaryPosterior(net, query, evidence);
-				return new BoundsResult(query, post, post, BoundsResult.Method.EXACT, 1, used, dropped);
-			}
-			// a point range that differs from the table's row: the row is the range's value
-			double[] m = engine.masses(lowTables);
-			double[] post = new double[states];
-			for (int x = 0; x < states; x++) {
-				post[x] = m[x] / sum(m);
-			}
-			return new BoundsResult(query, post, post, BoundsResult.Method.EXACT, 1, used, dropped);
-		}
-
-		double[] lower = new double[states];
-		double[] upper = new double[states];
-		BoundsResult.Method method;
-		if (combinations <= maxVertexCombinations) {
-			method = BoundsResult.Method.EXACT;
-			java.util.Arrays.fill(lower, 1.0);
-			java.util.Arrays.fill(upper, 0.0);
-			int[] pick = new int[credal.size()];
-			double[][] tables = new double[nodes.size()][];
-			boolean more = true;
-			while (more) {
-				// set every ranged row to its chosen vertex
-				for (int i = 0; i < credal.size(); i++) {
-					int ni = rowAt.get(i)[0];
-					if (tables[ni] == null) {
-						tables[ni] = engine.table(ni).clone();
-					}
-					writeRow(tables[ni], nodes.get(ni).getStatesSize(), rowAt.get(i)[1], credal.get(i).vertex(pick[i]));
-				}
-				double[] m = engine.masses(tables);
-				double total = sum(m);
-				for (int x = 0; x < states; x++) {
-					double p = m[x] / total;
-					lower[x] = Math.min(lower[x], p);
-					upper[x] = Math.max(upper[x], p);
-				}
-				// next combination (an odometer over the vertex choices)
-				more = false;
-				for (int i = 0; i < pick.length; i++) {
-					if (++pick[i] < credal.get(i).vertexCount()) {
-						more = true;
-						break;
-					}
-					pick[i] = 0;
-				}
-			}
-		} else {
-			method = BoundsResult.Method.OUTER;
-			double[] massHigh = engine.masses(endTables(engine, rowAt, credal, true));
-			double totalLow = sum(massLow);
-			double totalHigh = sum(massHigh);
-			for (int x = 0; x < states; x++) {
-				double lowNotX = totalLow - massLow[x];
-				double highNotX = totalHigh - massHigh[x];
-				// the ratio a / (a + b) rises with a and falls with b: pair the least a with the largest b
-				double denLow = massLow[x] + highNotX;
-				double denHigh = massHigh[x] + lowNotX;
-				lower[x] = Math.max(0.0, (denLow > 0 ? massLow[x] / denLow : 0.0) - OUTER_WIDENING);
-				upper[x] = Math.min(1.0, (denHigh > 0 ? massHigh[x] / denHigh : 1.0) + OUTER_WIDENING);
-			}
-		}
-		return new BoundsResult(query, lower, upper, method, combinations, used, dropped);
+		return plan;
 	}
 
 	/** The ordinary posterior of every state of the query node, from the junction tree on a copy. */

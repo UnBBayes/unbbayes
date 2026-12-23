@@ -20,6 +20,12 @@ import java.util.Set;
  * The structure (which nodes matter, the elimination order) is fixed when the engine is built; only
  * the table values change between calls, through {@code overrides}, which is what makes trying
  * thousands of vertex combinations cheap.
+ * <p>
+ * <b>Method:</b> variable elimination (sum-product) with a greedy min-fill order (ties broken by the
+ * smaller product), never an enumeration of the joint. The largest product factor is bounded by a
+ * cell budget ({@link #DEFAULT_MAX_CELLS}, 2^25 cells = 256 MiB of doubles); a larger one is refused
+ * with {@link BoundsRefusedException.Reason#TOO_LARGE} before it is allocated. {@link #lastWidth()}
+ * and {@link #lastLargestFactor()} report what the last call needed.
  */
 final class MassEngine {
 
@@ -50,6 +56,10 @@ final class MassEngine {
 	/** The order the unobserved variables other than the query are summed out. */
 	private final int[] order;
 	private final long maxCells;
+	/** Elimination width of the last {@link #masses} call: the most variables in a product, minus the one summed out. */
+	private int width;
+	/** Cells of the largest product the last {@link #masses} call built. */
+	private int largestFactor;
 
 	/**
 	 * @param nodes     the network's nodes, in a fixed order; every node must be a chance node
@@ -97,6 +107,16 @@ final class MassEngine {
 	}
 
 	/** @return the number of nodes */
+	/** @return the elimination width seen by the last {@link #masses} call (0 before any call) */
+	int lastWidth() {
+		return width;
+	}
+
+	/** @return the cells of the largest product factor of the last {@link #masses} call */
+	int lastLargestFactor() {
+		return largestFactor;
+	}
+
 	int nodeCount() {
 		return card.length;
 	}
@@ -124,6 +144,8 @@ final class MassEngine {
 	 * @return one unnormalised mass per state of the query node
 	 */
 	double[] masses(double[][] overrides) {
+		width = 0;
+		largestFactor = 0;
 		List<Factor> factors = new ArrayList<Factor>();
 		for (int v = 0; v < kept.length; v++) {
 			if (kept[v]) {
@@ -140,7 +162,10 @@ final class MassEngine {
 			if (with.isEmpty()) {
 				continue;
 			}
-			without.add(sumOut(product(with), v));
+			Factor prod = product(with);
+			width = Math.max(width, prod.vars.length - 1);
+			largestFactor = Math.max(largestFactor, prod.vals.length);
+			without.add(sumOut(prod, v));
 			factors = without;
 		}
 		// what is left depends on the query variable only (or on nothing): multiply it out

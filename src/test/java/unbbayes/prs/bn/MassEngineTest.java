@@ -139,4 +139,91 @@ public class MassEngineTest {
 			assertEquals(BoundsRefusedException.Reason.TOO_LARGE, e.getReason());
 		}
 	}
+
+	/** Normalised masses on the network's own point tables equal the junction tree's posteriors to 1e-6. */
+	private static void assertMatchesJunctionTree(String label, ProbabilisticNetwork net, int queryIdx, int[] observedIdx) {
+		List<ProbabilisticNode> nodes = nodes(net);
+		int[] observed = new int[nodes.size()];
+		java.util.Arrays.fill(observed, -1);
+		for (int i = 0; i < nodes.size(); i++) {
+			observed[i] = observedIdx[i];
+		}
+		boolean[] kept = new boolean[nodes.size()];
+		java.util.Arrays.fill(kept, true);
+		MassEngine engine = new MassEngine(nodes, queryIdx, observed, kept);
+		double[] m = engine.masses(null);
+		double total = 0;
+		for (double v : m) {
+			total += v;
+		}
+		JunctionTreeAlgorithm jt = new JunctionTreeAlgorithm(net);
+		jt.run();
+		for (int i = 0; i < observed.length; i++) {
+			if (observed[i] >= 0) {
+				nodes.get(i).addFinding(observed[i]);
+			}
+		}
+		jt.propagate();
+		for (int x = 0; x < m.length; x++) {
+			assertEquals(label + " state " + x, nodes.get(queryIdx).getMarginalAt(x), m[x] / total, 1e-6);
+		}
+	}
+
+	/** Asia, a shipped 37-node network (alarm), and random 25-node networks agree with the junction tree. */
+	@Test
+	public void normalisedPosteriorsOnPointTablesEqualTheJunctionTree() throws Exception {
+		for (String file : new String[] { "examples/bn/net/asia.net", "examples/bn/net/alarm.net" }) {
+			for (int seed = 0; seed < 4; seed++) {
+				ProbabilisticNetwork net = (ProbabilisticNetwork) new unbbayes.io.NetIO().load(new java.io.File(file));
+				List<ProbabilisticNode> nodes = nodes(net);
+				Random rnd = new Random(seed);
+				int q = rnd.nextInt(nodes.size());
+				int[] obs = new int[nodes.size()];
+				java.util.Arrays.fill(obs, -1);
+				for (int i = 0; i < obs.length; i++) {
+					if (i != q && rnd.nextInt(5) == 0) {
+						obs[i] = rnd.nextInt(nodes.get(i).getStatesSize());
+					}
+				}
+				try {
+					assertMatchesJunctionTree(file + " seed " + seed, net, q, obs);
+				} catch (RuntimeException e) {
+					// evidence of probability 0 in the shipped file is not what this test is about
+					if (!String.valueOf(e.getMessage()).toLowerCase().contains("zero")) {
+						throw e;
+					}
+				}
+			}
+		}
+		for (long seed = 1; seed <= 6; seed++) {
+			ProbabilisticNetwork net = InferenceHuntSupport.randomNet(seed, 25, 3, 2, 3);
+			List<ProbabilisticNode> nodes = nodes(net);
+			int[] obs = new int[nodes.size()];
+			java.util.Arrays.fill(obs, -1);
+			obs[nodes.size() - 2] = 0;
+			assertMatchesJunctionTree("random25 seed " + seed, net, nodes.size() - 1, obs);
+		}
+	}
+
+	/** The width and largest factor of a call are reported, and a smaller cap than the largest factor refuses. */
+	@Test
+	public void widthAndLargestFactorAreReported() {
+		ProbabilisticNetwork net = InferenceHuntSupport.randomNet(7, 25, 3, 2, 3);
+		List<ProbabilisticNode> nodes = nodes(net);
+		boolean[] kept = new boolean[nodes.size()];
+		java.util.Arrays.fill(kept, true);
+		int[] observed = new int[nodes.size()];
+		java.util.Arrays.fill(observed, -1);
+		observed[nodes.size() - 2] = 0;
+		MassEngine engine = new MassEngine(nodes, nodes.size() - 1, observed, kept);
+		engine.masses(null);
+		assertTrue(engine.lastWidth() >= 1);
+		assertTrue(engine.lastLargestFactor() >= 2);
+		try {
+			new MassEngine(nodes, nodes.size() - 1, observed, kept, engine.lastLargestFactor() - 1).masses(null);
+			fail("a cap just under the largest factor must refuse");
+		} catch (BoundsRefusedException e) {
+			assertEquals(BoundsRefusedException.Reason.TOO_LARGE, e.getReason());
+		}
+	}
 }

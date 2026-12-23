@@ -382,4 +382,29 @@ public class PosteriorBoundsTest {
 		}
 		assertEquals(0, RowRanges.none().size());
 	}
+
+	/**
+	 * The mutation test, kept: pair the masses the wrong way (low-end with low-end in the denominator) and
+	 * the "outer bound" no longer contains the exact interval on some case, so the pairing in
+	 * {@link PosteriorBounds#outerBounds} is what these tests guard.
+	 */
+	@Test
+	public void aWronglyPairedOuterBoundIsCaught() throws Exception {
+		boolean caught = false;
+		for (String name : IntervalCases.names()) {
+			IntervalCases.Case c = IntervalCases.load(name);
+			double[][] m = PosteriorBounds.endMasses(c.net, c.query, c.evidence, c.ranges);
+			double totalLow = 0;
+			for (double v : m[0]) {
+				totalLow += v;
+			}
+			double wrongLower = m[0][c.queryState] / (m[0][c.queryState] + (totalLow - m[0][c.queryState]));
+			double[][] right = PosteriorBounds.outerBounds(m[0], m[1]);
+			assertTrue(name, right[0][c.queryState] <= c.exact[0] + 1e-9);
+			if (wrongLower > c.exact[0] + 1e-6) {
+				caught = true;
+			}
+		}
+		assertTrue("the wrong pairing should break the bound on some case", caught);
+	}
 }
