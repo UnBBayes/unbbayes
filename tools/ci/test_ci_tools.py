@@ -121,7 +121,8 @@ class ShardTest(unittest.TestCase):
     def test_every_run_command_of_a_shard_passes_its_args(self):
         yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
         self.assertEqual(2, yml.count('modules-shard.py --args'))                 # the hosted and the Mac pick step
-        self.assertEqual(2, yml.count('$SHARD_ARGS test'))
+        # the nightly slow profile's flag follows the shard's args (#2786; pinned in test_nightly_full_tests.py)
+        self.assertEqual(2, yml.count('$SHARD_ARGS $NIGHTLY_ARGS test'))
 
     def test_the_shard_list_as_json_is_every_shard(self):
         import json, subprocess, sys

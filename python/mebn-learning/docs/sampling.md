@@ -81,9 +81,15 @@ variable it reads. For StarTrek both hold; the run record checks the same from t
 sensor report, one time step. It compares it with UnBBayes' double-precision posteriors by the chain rule over the passes:
 
 - the first pass's marginals, with only the population as findings;
-- for each of the 291 first-pass draws of positive probability, the second pass's marginals with that draw added to the findings.
-
-All 22,426 probabilities agree; the largest difference is 1.2e-8. The engine cannot be asked for the joint with `ItExists` unknown:
+- then the second pass, in one of two forms:
+  - **on every pull request** (`theSamplersDistributionAgreesWithTheEngineWithin1e6`, #2786): for each of the 4 assignments of the
+    `ItExists` nodes, the marginal of every other variable, ancestors included, with that assignment added to the findings. The sampler's
+    side averages the second pass over the first-pass draws that agree with the assignment. 379 probabilities agree, the largest difference
+    is 1.1e-8, and the class takes about 2 s;
+  - **at night, or with `-Dunbbayes.test.full=true`** (`...DrawByDraw`): for each of the 291 first-pass draws of positive probability, the
+    second pass's marginals with that whole draw added to the findings. All 22,426 probabilities agree; the largest difference is 1.2e-8.
+    This form also checks the second pass given each ancestor value separately, not only averaged over them, and takes about 13 s (53 s
+    on the CI runner). The engine cannot be asked for the joint with `ItExists` unknown:
 PowerLoom decides a context by the closed world, so a context reading an unknown `ItExists(st1)` counts as false, while the network gives
 `ItExists(st1)` its own probability. `CloakMode(st1)` came out 0.9 there, its default distribution, against 0.891 mixed over `ItExists`.
 
@@ -162,5 +168,5 @@ Bigger populations, the sizes and the seeds of a learn-back run are fixed in tha
 
 - StarTrek's plan;
 - a world sampled without `ItExists` given, and the command's tables;
-- the 1e-6 agreement with the engine;
+- the 1e-6 agreement with the engine, per `ItExists` assignment on every pull request and draw by draw at night;
 - the refusal of a context that reads a descendant, and of a first-pass MFrag whose context reads a drawn variable.

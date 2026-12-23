@@ -22,6 +22,7 @@ import java.util.concurrent.Callable;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -102,6 +103,101 @@ public class TwoPassSamplerTest {
 	}
 
 	/**
+	 * The sampler's distribution against the engine's within 1e-6, by the chain rule over the two passes, grouped by the draws of the
+	 * context-read variables (the per-PR form, #2786):
+	 * <ol>
+	 * <li>the first pass's marginals, with only the population as findings;</li>
+	 * <li>for each assignment of the {@code ItExists} nodes of positive probability, the marginal of every other variable of the world,
+	 * ancestors included, with that assignment added to the findings. The sampler's side is the first-pass draws that agree with the assignment,
+	 * weighted by their probability, each with the second pass's marginals given it.</li>
+	 * </ol>
+	 * The second pass's network depends on the {@code ItExists} draws only, so it is grounded once per assignment (4) and the engine is asked
+	 * 5 times, where {@link #theSamplersDistributionAgreesWithTheEngineDrawByDraw} grounds and asks once per first-pass draw (291). This form
+	 * does not check the second pass given each ancestor value separately, only averaged over them given {@code ItExists}; the draw-by-draw form
+	 * does, at night.
+	 */
+	@Test
+	public void theSamplersDistributionAgreesWithTheEngineWithin1e6() throws Exception {
+		Population pop = small();
+		TwoPassSampler.Plan plan = TwoPassSampler.plan(LOAD.call(), pop);
+		GroundWorld first = TwoPassSampler.firstPass(LOAD, pop, plan);
+		Map<String, String> firstGiven = Grounder.givenStates(first, pop);
+		HeadlessMebn.Model model = QueryWorld.load(STARTREK);
+		double[] largest = { 0 };
+		int compared = 0;
+
+		Map<String, Map<String, Double>> firstMarginals = new TreeMap<String, Map<String, Double>>();
+		for (Node n : first.getNetwork().getNodes()) {
+			if (!firstGiven.containsKey(n.getName())) {
+				firstMarginals.put(label(first.variable(n.getName()), pop), marginal((ProbabilisticNode) n, firstGiven));
+			}
+		}
+		compared += compare(model, pop, new ArrayList<HeadlessMebn.Finding>(), firstMarginals, largest);
+
+		// first-pass draws grouped by their ItExists nodes
+		List<String> drawnFirstNodes = new ArrayList<String>();
+		for (Node n : first.getNetwork().getNodes()) {
+			GroundWorld.Variable v = first.variable(n.getName());
+			if (v != null && plan.getDrawnFirst().contains(v.getResident())) {
+				drawnFirstNodes.add(n.getName());
+			}
+		}
+		java.util.Collections.sort(drawnFirstNodes);
+		Map<String, Map<String, Double>> groups = new TreeMap<String, Map<String, Double>>(); // assignment -> draw -> probability
+		for (Map.Entry<String, Double> fw : enumerate(first.getNetwork().getNodes(), firstGiven).entrySet()) {
+			if (fw.getValue() == 0) {
+				continue;
+			}
+			Map<String, String> drawn = decode(fw.getKey());
+			StringBuilder assignment = new StringBuilder();
+			for (String n : drawnFirstNodes) {
+				assignment.append(n).append('=').append(drawn.get(n)).append('\n');
+			}
+			if (!groups.containsKey(assignment.toString())) {
+				groups.put(assignment.toString(), new LinkedHashMap<String, Double>());
+			}
+			groups.get(assignment.toString()).put(fw.getKey(), fw.getValue());
+		}
+		for (Map<String, Double> group : groups.values()) {
+			double total = sum(group.values());
+			Map<String, String> representative = decode(group.keySet().iterator().next());
+			TwoPassSampler.Second second = TwoPassSampler.secondPass(LOAD, pop, plan, first, representative);
+			Map<String, String> populationGiven = Grounder.givenStates(second.world, pop);
+			List<HeadlessMebn.Finding> findings = new ArrayList<HeadlessMebn.Finding>();
+			List<Node> asked = new ArrayList<Node>();
+			for (Node n : second.world.getNetwork().getNodes()) {
+				if (populationGiven.containsKey(n.getName())) {
+					continue;
+				}
+				GroundWorld.Variable v = second.world.variable(n.getName());
+				if (plan.getDrawnFirst().contains(v.getResident())) {
+					findings.add(new HeadlessMebn.Finding(v.getResident(), args(v, pop), second.kept.get(n.getName())));
+				} else {
+					asked.add(n);
+				}
+			}
+			Map<String, Map<String, Double>> mine = new TreeMap<String, Map<String, Double>>();
+			for (Map.Entry<String, Double> draw : group.entrySet()) {
+				Map<String, String> kept = TwoPassSampler.kept(second.world, pop, plan, first, decode(draw.getKey()));
+				for (Node n : asked) {
+					String name = label(second.world.variable(n.getName()), pop);
+					if (!mine.containsKey(name)) {
+						mine.put(name, new TreeMap<String, Double>());
+					}
+					for (Map.Entry<String, Double> m : marginal((ProbabilisticNode) n, kept).entrySet()) {
+						Double before = mine.get(name).get(m.getKey());
+						mine.get(name).put(m.getKey(), (before == null ? 0 : before) + draw.getValue() / total * m.getValue());
+					}
+				}
+			}
+			compared += compare(model, pop, findings, mine, largest);
+		}
+		// two ItExists nodes, both values of each drawn at least once: every assignment is compared (the reviewer of #2790)
+		assertEquals("ItExists assignments compared, " + groups.keySet(), 4, groups.size());
+		assertTrue("both passes compared (" + compared + " probabilities, largest difference " + largest[0] + ")", compared > 100);
+	}
+
+	/**
 	 * The sampler's distribution against the engine's, by the chain rule over the two passes: the first pass's marginals with only the population
 	 * as findings (their contexts read only given relations, so the engine decides them as the sampler does), then, for every first-pass draw of
 	 * positive probability, the second pass's marginals with that draw added to the findings. Together they are the whole joint.
@@ -140,8 +236,12 @@ public class TwoPassSamplerTest {
 		assertTrue("ItExists has conditionals, from its second-pass node with its parents", conditional);
 	}
 
+	/** System property that turns on {@link #theSamplersDistributionAgreesWithTheEngineDrawByDraw} (the nightly slow profile, #2786). */
+	static final String FULL = "unbbayes.test.full";
+
 	@Test
-	public void theSamplersDistributionAgreesWithTheEngineWithin1e6() throws Exception {
+	public void theSamplersDistributionAgreesWithTheEngineDrawByDraw() throws Exception {
+		Assume.assumeTrue("the draw-by-draw comparison runs with -D" + FULL + "=true (nightly, #2786)", Boolean.getBoolean(FULL));
 		Population pop = small();
 		TwoPassSampler.Plan plan = TwoPassSampler.plan(LOAD.call(), pop);
 		GroundWorld first = TwoPassSampler.firstPass(LOAD, pop, plan);
