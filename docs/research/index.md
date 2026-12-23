@@ -28,7 +28,7 @@ The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issue
 | Note | Status | Issue |
 |---|---|---|
 | [The junction tree, from theory to code](algorithms/junction-tree.md) | Reviewed | [#805](https://github.com/UnBBayes/unbbayes/issues/805) |
-| [Dynamic Bayesian networks: the theory, other tools, and what UnBBayes should build](algorithms/dynamic-bayesian-networks.md) | Draft | [#289](https://github.com/UnBBayes/unbbayes/issues/289) |
+| [Dynamic Bayesian networks: the theory, other tools, and what UnBBayes should build](algorithms/dynamic-bayesian-networks.md) | Reviewed | [#289](https://github.com/UnBBayes/unbbayes/issues/289) |
 
 ## Performance studies
 
@@ -40,15 +40,15 @@ The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issue
 
 | Note | Status | Issue |
 |---|---|---|
-| [Language models recall Asia: memorization in LLM tests on classic BNs](evaluation/llm-memorization.md) | Draft | [#1318](https://github.com/UnBBayes/unbbayes/issues/1318) |
+| [Language models recall Asia: memorization in LLM tests on classic BNs](evaluation/llm-memorization.md) | Reviewed | [#1318](https://github.com/UnBBayes/unbbayes/issues/1318) |
 
 ## Strategy notes
 
 | Note | Status | Issue |
 |---|---|---|
-| [What would make MEBN and PR-OWL 2 widely used](strategy/mebn-adoption.md) | Draft | [#1184](https://github.com/UnBBayes/unbbayes/issues/1184) |
+| [What would make MEBN and PR-OWL 2 widely used](strategy/mebn-adoption.md) | Reviewed | [#1184](https://github.com/UnBBayes/unbbayes/issues/1184) |
 | [MEBN structure learning: a go or no-go for 2027](strategy/mebn-structure-learning.md) | Decided | [#1217](https://github.com/UnBBayes/unbbayes/issues/1217) |
-| [Public ontologies for example MEBN and PR-OWL 2 models](strategy/mebn-example-ontologies.md) | Draft | [#1517](https://github.com/UnBBayes/unbbayes/issues/1517) |
+| [Public ontologies for example MEBN and PR-OWL 2 models](strategy/mebn-example-ontologies.md) | Reviewed | [#1517](https://github.com/UnBBayes/unbbayes/issues/1517) |
 
 ## How a note is written
 

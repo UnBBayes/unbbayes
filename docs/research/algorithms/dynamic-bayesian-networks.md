@@ -1,7 +1,7 @@
 # Dynamic Bayesian networks: the theory, other tools, and what UnBBayes should build
 
-**Status:** Draft — **Issue:** [#289](https://github.com/UnBBayes/unbbayes/issues/289) (part of
-[#804](https://github.com/UnBBayes/unbbayes/issues/804)) — **Updated:** 2026-12-09 —
+**Status:** Reviewed — **Issue:** [#289](https://github.com/UnBBayes/unbbayes/issues/289) (part of
+[#804](https://github.com/UnBBayes/unbbayes/issues/804)) — **Updated:** 2026-12-22 —
 **Code:** [`JunctionTreeAlgorithm`](../../../src/main/java/unbbayes/prs/bn/JunctionTreeAlgorithm.java),
 [`JunctionTree`](../../../src/main/java/unbbayes/prs/bn/JunctionTree.java),
 [`LikelihoodWeightingSampling`](../../../src/main/java/unbbayes/simulation/likelihoodweighting/sampling/LikelihoodWeightingSampling.java),
@@ -40,12 +40,20 @@ models whose interface is too big for (b). Treat **(d) MEBN-to-DBN bridging** as
 export an MEBN recursive model as a 2TBN once (a) exists. Store the template in Hugin's NET syntax for DBNs (`temporal`
 clones), the closest format UnBBayes already speaks; import pyAgrum/pgmpy naming conventions later.
 
+!!! success "Decided (2026-12-09)"
+    The maintainer accepted this recommendation on #289. The work is filed as #1177 (2TBN model and
+    unroll), #1178 (file formats), #1179 (editor), #1180 (exact online inference), #1181 (Boyen–Koller
+    and particle filter, on demand), #1182 (learning) and #1183 (MEBN bridge). The release
+    `core-dbn-1` (a 5.x minor after `core-5.0`, see [versioning](../../design/versioning.md)) holds
+    #1177 → #1180 → #1179, with the sensor-forecasting example #1305 as its acceptance case.
+
 !!! info "Facts, sources and recommendations"
     Numbers in this note come from runs named in [Appendix A](#a-run-it-yourself): UnBBayes's junction
     tree on the unrolled example network (through the MCP server), and
     [`dbn_speed.py`](dynamic-bayesian-networks/dbn_speed.py), a standard-library Python script written for
-    this note. Statements about UnBBayes code come from reading `main` at `8f9b2c12d`; claims about
-    other tools come from their documentation, read on 2026-12-09 and cited. **Recommendations** are
+    this note. Statements about UnBBayes code come from reading `main` at `8f9b2c12d`, re-checked at
+    `bf1ed50dc` (2026-12-22); claims about other tools come from their documentation, read on
+    2026-12-09 (pyAgrum, pgmpy, bnlearn and dbnR re-checked on 2026-12-22) and cited. **Recommendations** are
     marked as such. Anything not checked is marked *(unverified)*.
 
 ## The problem
@@ -282,9 +290,12 @@ public void initBeliefs() throws Exception {
 
 So a roll-up step can (1) write $\alpha_{t-1}$ into the slice-$(t-1)$ interface nodes as a new prior,
 (2) mark the tree uninitialised and call `initBeliefs` (not possible from outside today:
-`JunctionTree.setInitialized` is `protected`, and only the incremental junction tree plug-in, which
-sits in the same package, calls it; option (b) needs a public `invalidateBeliefs()` or a roll-up class
-in `unbbayes.prs.bn`), (3) enter $\mathbf{y}_t$ and propagate, (4)
+`JunctionTree.setInitialized` is `protected`. Core's `IterativeSecondOrderJunctionTreeAlgorithm`
+calls it from the same package, and the incremental junction tree plug-in tries to, but package
+access does not cross the plug-in class loader (#582). A subclass can widen it to `public`, as
+`MinProductJunctionTreeComplement` does. Option (b) therefore needs either a public
+`invalidateBeliefs()` on `JunctionTree`, a roll-up class inside the core jar, or a `JunctionTree`
+subclass that exposes the flag), (3) enter $\mathbf{y}_t$ and propagate, (4)
 read the out-clique with
 [`JunctionTree.getCliquesContainingAllNodes`](../../../src/main/java/unbbayes/prs/bn/JunctionTree.java).
 Step (1) is simple when the interface is one node (set its CPT). For a multi-node interface, the joint
@@ -376,18 +387,19 @@ multiplies $P(e \mid \mathrm{pa}(e))$ into a per-trial weight
 
 ```java
 protected void simulate(int nTrial) {
-    // …
-    for (int i = 0 ; i < samplingNodeOrderQueue.size(); i++) {
-        ProbabilisticNode node = (ProbabilisticNode) samplingNodeOrderQueue.get(i);
-        parentsIndexes = getParentsIndexesInQueue(node);
-        pmf = getProbabilityMassFunction(sampledStates, parentsIndexes, node);
-        if (((TreeVariable) node).hasEvidence()) {
-            sampledStates[i] = ((TreeVariable) node).getEvidence();
-            probabilityEvidenceGivenParentList[nTrial] *= pmf[sampledStates[i]];
+    // parents and strides computed once per run (#839)
+    int size = samplingNodeOrderQueue.size();
+    int[] sampledStates = getSampledStatesBuffer(size);
+    byte[] row = sampledStatesMatrix[nTrial];
+    for (int i = 0; i < size; i++) {
+        TreeVariable node = (TreeVariable) samplingNodeOrderQueue.get(i);
+        if (node.hasEvidence()) {
+            sampledStates[i] = node.getEvidence();
+            probabilityEvidenceGivenParentList[nTrial] *= getProbabilityOfState(i, sampledStates, sampledStates[i]);
         } else {
-            sampledStates[i] = getState(pmf);
+            sampledStates[i] = getState(getProbabilityMassFunction(i, sampledStates));
         }
-        sampledStatesMatrix[nTrial][i] = (byte) sampledStates[i];
+        row[i] = (byte) sampledStates[i];
     }
 }
 ```
@@ -426,6 +438,11 @@ structural EM (Friedman, 1997), which Friedman, Murphy and Russell (1998) alread
 **In UnBBayes** *(recommendation)*: the learning module's K2 already takes a node order; ordering all
 slice-$(t-1)$ columns before all slice-$t$ columns and forbidding parents for the former would learn
 $B_\to$ from a pairs table without new search code. Not tried.
+
+**Recent tools and work** *(added 2026-12-22)*: pyAgrum's KTBN learner (MIIC, PC or score-based
+search, and choice of the order $k$; pyAgrum 3.2.0, 2026) and TS-BOSS, temporal structure learning
+at PGM 2026 ([PMLR v343](https://proceedings.mlr.press/v343/castillo-mansilla26a.html), *abstract
+read only*), show that DBN structure learning is active work, not only the 1998 results.
 
 ## A worked example
 
@@ -507,7 +524,7 @@ underflow to zero near $T = 100$.
 
 ## What other tools offer
 
-Read on 2026-12-09 from each tool's current documentation (links inline). "Online" means the tool
+Read on 2026-12-09 (pyAgrum, pgmpy, bnlearn and dbnR re-checked 2026-12-22) from each tool's current documentation (links inline). "Online" means the tool
 carries a belief forward in time without re-solving the whole history.
 
 | Tool (version read) | Representation | Inference | Learning | File format |
@@ -517,24 +534,27 @@ carries a belief forward in time without re-solving the whole history.
 | **Hugin** API 9.8 | First-order OOBN class with *temporal clones* ("X at the previous time instant"); clones' tables are the slice-0 prior ([API manual](https://download.hugin.com/webdocs/manuals/api-manual.pdf), ch. 4) | A sliding **time window** of $n$ slices; `h_domain_triangulate_dbn` makes the interface complete so moving the window (filtering with roll-up) and prediction are exact; otherwise **Boyen–Koller** (`h_domain_triangulate_dbn_for_bk`); `h_domain_compute_dbn_predictions`; conditional-Gaussian models give a Kalman filter. Since API 8.0 | EM and adaptation work on DBN domains; DBN structure learning not found *(unverified)* | NET language with `temporal <clone> : <master> { … }` inside classes (manual §13.4) |
 | **Netica** (API page 5.04) | Time-delay links on an ordinary net; delay a number, a node or an equation ([docs](https://www.norsys.com/WebHelp/NETICA/X_DBN_Create.htm)) | *Expand time* builds a regular net, then compile as usual ([docs](https://www.norsys.com/WebHelp/NETICA/X_DBN_Compile.htm), [`ExpandNet_bn`](https://www.norsys.com/onLineAPIManual/functions/ExpandNet_bn.html)); no filtering found | Netica's ordinary learning on the expanded net *(unverified)* | `.dne` with `delays = (…)` per node; UnBBayes's own [`DneIO`](../../../src/main/java/unbbayes/io/DneIO.java) parses it and refuses non-zero delays ([#113](https://github.com/UnBBayes/unbbayes/issues/113)) |
 | **dbnR** 0.8.0 (R, on bnlearn) | Gaussian DBNs of any Markov order ([CRAN](https://cran.r-project.org/package=dbnR)) | Exact via the equivalent multivariate Gaussian, or particle filtering via bnlearn; forecasting ([GitHub](https://github.com/dkesada/dbnR)) | **Structure learning**: DMMHC and two particle-swarm methods; `fold_dt` builds the lagged data set | R objects; no file format documented |
-| **bnlearn** 5.2.1 | No native DBN on the front page ([site](https://www.bnlearn.com/)); used through lagged variables *(unverified)* | — | — | — |
-| **pyAgrum** 3.5.0 (docs 3.0.0) | A 2TBN is a plain `BayesNet` with naming conventions (`A0` for slice 0, `At` for slice t) ([docs](https://pyagrum.readthedocs.io/en/3.0.0/lib.dBN.html)) | `unroll2TBN(dbn, n)`, then any BN engine; `plotFollow` plots marginals over time. No filtering | Nothing DBN-specific | Any BN format; the names carry the time *(unverified)* |
+| **bnlearn** 5.3 | No native DBN on the front page ([site](https://www.bnlearn.com/)); used through lagged variables *(unverified)* | — | — | — |
+| **pyAgrum** 3.5.1 (KTBN since 3.2.0) | k-order DBN (KTBN) with initial, transition and atemporal parts; the older `lib.dynamicBN` (`A0`/`At` names, `unroll2TBN`) is deprecated ([3.2.0 news](https://pyagrum.gitlab.io/news/3.2.0/), [KTBN model](https://pyagrum.readthedocs.io/en/latest/KTBNModel.html)) | `KTBNInference`: exact forward interface algorithm generalised to order k, one window junction tree reused from slice k, backward pass for smoothing, soft evidence, interventions, log-likelihood ([docs](https://pyagrum.readthedocs.io/en/latest/KTBNInference.html)); no approximate DBN inference documented | `KTBNLearner`: structure (MIIC, PC, FCI, hill climbing, tabu; BIC/AIC/BDeu/fNML) and parameters; `KTBNAdaptiveLearner` also picks k ([docs](https://pyagrum.readthedocs.io/en/latest/KTBNLearner.html)) | No DBN-specific format found *(unverified)* |
 | **BayesiaLab** (the 2012 request's example) | Two slices with temporal arcs; a *Time* variable for time-varying tables ([guide](https://www.bayesia.com/bayesialab/user-guide/menus/tools/dynamic-bayesian-networks)) | Junction tree is exact for static nets but "returns approximate results for dynamic networks"; particle filtering; temporal simulation | Temporal indices constrain structure learning ([guide](https://www.bayesia.com/bayesialab/user-guide/menus/edit/edit-temporal-indices)) | `.xbl` *(unverified)* |
 | **BNT** (Matlab, reference implementation, docs 2001) | 2TBN (`mk_dbn`) | Engines for the unrolled junction tree, slice pairs (interface), frontier, HMM, Boyen–Koller, Kalman ([usage](https://www.cs.ubc.ca/~murphyk/Bayes/usage_dbn.html), [engines](https://github.com/bayesnet/bnt/tree/master/BNT/inference/dynamic)); "only offline smoothing" | `learn_params_dbn_em`, `learn_struct_dbn_reveal` | Matlab objects |
 
 **What the table says.** Three families:
 
-1. **Template + unroll** (GeNIe, Netica, pyAgrum, BayesiaLab's editing model). The common floor; the
+1. **Template + unroll** (GeNIe, Netica, BayesiaLab's editing model, and pyAgrum's deprecated `lib.dynamicBN`). The common floor; the
    user gets per-slice evidence and a "beliefs over time" view. GeNIe is the most complete editor
    (any order, init and terminal areas, EM learning).
-2. **Template + exact interface algorithm** (pgmpy, BNT, Hugin). Only **Hugin** offers a true *online*
-   sliding window with exact roll-up, plus Boyen–Koller as the fallback, the design option (b) follows.
-3. **Learning from time series** is thin everywhere: parameter learning (EM or MLE) in GeNIe, Hugin and
-   pgmpy; structure learning only in dbnR (Gaussian) and BNT, and constrained learning in BayesiaLab.
+2. **Template + exact interface algorithm** (pgmpy, BNT, pyAgrum's KTBN since 3.2.0, Hugin). pyAgrum
+   generalises it to order k and adds smoothing, soft evidence and interventions. Hugin is the only
+   one documented with a user-facing sliding window plus Boyen–Koller as the fallback; that is the
+   design option (b) follows.
+3. **Learning from time series**: parameter learning in GeNIe (EM), Hugin (EM), pgmpy (MLE) and
+   pyAgrum; **structure** learning in pyAgrum (KTBN, including choosing the order), dbnR (Gaussian)
+   and BNT; constrained learning in BayesiaLab.
 
 **Formats.** Every tool that saves a DBN uses its own extension: GeNIe's `<dynamic>` block in `.xdsl`,
-Hugin's `temporal` declarations in NET classes, Netica's `delays` in `.dne`. pyAgrum uses only
-names. There is no shared standard, so interchange is per tool (see [Formats](#formats) for UnBBayes).
+Hugin's `temporal` declarations in NET classes, Netica's `delays` in `.dne`. pyAgrum's deprecated
+`lib.dynamicBN` used only names. There is no shared standard, so interchange is per tool (see [Formats](#formats) for UnBBayes).
 
 ## What UnBBayes has today
 
@@ -595,10 +615,10 @@ UnBBayes the user wires every instance by hand, and there is no "repeat k times"
 | Part | What it gives a DBN feature | What is missing |
 |---|---|---|
 | [`JunctionTreeAlgorithm`](../../../src/main/java/unbbayes/prs/bn/JunctionTreeAlgorithm.java) | Exact inference on any unrolled network; likelihood evidence (virtual nodes); P(e) | An interface-aware elimination order; a roll-up step |
-| [`JunctionTree.initBeliefs`](../../../src/main/java/unbbayes/prs/bn/JunctionTree.java), `getCliquesContainingAllNodes` | Re-initialise from changed CPTs without recompiling; find the clique holding the interface | A public way to mark the tree uninitialised (`setInitialized` is `protected`) |
+| [`JunctionTree.initBeliefs`](../../../src/main/java/unbbayes/prs/bn/JunctionTree.java), `getCliquesContainingAllNodes` | Re-initialise from changed CPTs without recompiling; find the clique holding the interface | A public way to mark the tree uninitialised (`setInitialized` is `protected`; package access fails across the plug-in class loader, #582) |
 | `triangulate` with decision nodes last | A working precedent for constrained elimination | A constraint for "interface nodes together" |
 | [`LikelihoodWeightingSampling`](../../../src/main/java/unbbayes/simulation/likelihoodweighting/sampling/LikelihoodWeightingSampling.java) | Forward sampling and evidence weights over a whole network (could be run on one slice) | Particle state, resampling, log weights, likelihood findings |
-| [`unbbayes.prs.hybridbn`](../../../src/main/java/unbbayes/prs/hybridbn/) (`ContinuousNode`, `GaussianMixture`) | Continuous nodes exist | Whether a linear-Gaussian chain runs exactly (a Kalman filter) is *unverified*; not examined for this note |
+| [`unbbayes.prs.hybridbn`](../../../src/main/java/unbbayes/prs/hybridbn/) (`ContinuousNode`, `GaussianMixture`) | Continuous node types exist | No continuous inference: `GaussianMixture` is deprecated and never implemented propagation ([algorithms reference](../../reference/algorithms.md#continuous-nodes), #159). A Kalman filter or switching model needs new inference code |
 | [Action layer](../design/action-layer.md) (`unbbayes.actions`) | One place to add `unroll`, `filter_step`, `smooth` so the editor, MCP server and assistant all get them | The actions |
 | `.net` (Hugin NET), XMLBIF and `.dne` readers/writers | Save the unrolled network today; `DneIO` already parses Netica's `delays` (and refuses non-zero ones, #113) | No temporal information written in any format; `NetIO` has no `temporal` clones |
 
@@ -619,7 +639,7 @@ All sizes are rough: **S** ≈ under a week of agent work plus review, **M** ≈
 in the normal BN editor; give a horizon $k$; get an ordinary network with $k$ slices, named
 `X_0 … X_{k-1}`, that every existing feature (junction tree, sampling, evaluation, MCP, assistant)
 handles. Evidence per slice, with a per-slice table view. Optional $B_0$ tables for slice 0. This is
-what GeNIe's temporal plates and pyAgrum's `unroll2TBN` give (see [Other tools](#what-other-tools-offer)).
+what GeNIe's temporal plates and pyAgrum's (now deprecated) `unroll2TBN` give (see [Other tools](#what-other-tools-offer)).
 
 - **Size:** M. Model (temporal flag and lag on arcs, slice-0 tables), unroll function, editor affordances,
   file round trip, actions (`unroll`), tests. A good first slice: read Netica `.dne` files with
@@ -639,9 +659,9 @@ scripts and the assistant ("track this sensor stream").
 - **Size:** M, given (a)'s template. The 1.5-slice network, interface completion, a public way to
   re-initialise the junction tree (today `JunctionTree.setInitialized` is `protected`), the roll-up
   through `initBeliefs`, tests against unrolled-JT answers (the worked example is the first test case).
-- **Dependencies:** (a) for the model; the junction tree; ideally the likelihood-evidence fix
-  ([#814](https://github.com/UnBBayes/unbbayes/issues/814), PR #860) since sensor data often comes as
-  likelihoods.
+- **Dependencies:** (a) for the model; the junction tree; likelihood evidence on the junction tree,
+  fixed in [#814](https://github.com/UnBBayes/unbbayes/issues/814) (PR #860), since sensor data often
+  comes as likelihoods.
 - **Risks:** interface size (entanglement) makes some models infeasible; float tables accumulate
   rounding over long runs (normalise every step, consider double cells, cf. #847); smoothing needs a
   backward pass and stored beliefs, which is more work than filtering.
@@ -655,7 +675,7 @@ template.
   (multinomial or systematic, ESS-triggered), likelihood findings.
 - **Dependencies:** (a); the core sampling classes (`unbbayes.simulation.likelihoodweighting`) and the
   `unbbayes.simulation.likelihoodweighting.inference` module
-  ([#839](https://github.com/UnBBayes/unbbayes/issues/839) speeds up their parent look-ups).
+  ([#839](https://github.com/UnBBayes/unbbayes/issues/839), merged, sped up their parent look-ups).
 - **Risks:** the simulation above shows that **reusing likelihood weighting unchanged on an unrolled
   network fails** (ESS 2 of 1000 at $T = 100$); without resampling, this option is worse than nothing
   because it looks like it works on short tests. Monte Carlo error needs to be shown to users.
@@ -665,7 +685,7 @@ template.
 
 **What users get.** Two directions. *MEBN → DBN:* recognise a recursive MFrag over an ordered entity
 and export it as a 2TBN, so a MEBN model gets online filtering from (b). *SSMSBN:* key sections by MFrag
-instance so a recursive SSBN becomes one section per time step (the FIXME above).
+instance so a recursive SSBN becomes one section per time step (the FIXME above; filed as #352).
 
 - **Size:** S for the SSMSBN key fix (but it needs tests the plug-in lacks); M for MEBN → 2TBN export.
 - **Dependencies:** (a) and (b) for export to be useful; the MEBN plug-in, which is large and has open
@@ -692,8 +712,8 @@ not support dynamic networks". Reading those files as 2TBNs is a small, testable
 
 ## Recommendation
 
-*Recommendation, not fact.* **Keep #289 open and turn it into a plan of three issues: (a), then (b),
-then (c) only on demand.** Close the SourceForge request's literal ask ("evaluate DBNs like
+*Recommendation, accepted 2026-12-09 (see the box under the Summary).* **Keep #289 open as the
+umbrella; (a), then (b), then (c) only on demand.** Close the SourceForge request's literal ask ("evaluate DBNs like
 BayesiaLab") when (a) ships.
 
 Why this order:
@@ -709,10 +729,10 @@ Why this order:
    interface; until then (b) is exact and fast enough.
 4. **(d) second:** MEBN already gives its users unrolling; bridging helps a smaller group.
 
-**Where it fits the plan.** The current core plan defers dynamic BNs (#289) to a later horizon. If
-the maintainers accept this recommendation, (a) fits a core feature release after the current stabilisation,
-(b) the release after, and (c) a plug-in release. Learning a 2TBN from data (the pairs data set)
-belongs with the learning strategy's phase 5, which already defers dynamic-BN learning.
+**Where it fits the plan.** Decided: `core-dbn-1` builds (a)'s model and unroll (#1177), then (b)
+(#1180), then (a)'s editor (#1179), with #1305 as the acceptance case. Formats (#1178), approximate
+filtering (#1181) and the MEBN bridge (#1183) are not yet in a release. Learning a 2TBN (#1182) waits
+for the learning strategy's phase 5, which defers dynamic-BN learning.
 
 **Evidence that would change it.**
 
@@ -726,7 +746,8 @@ belongs with the learning strategy's phase 5, which already defers dynamic-BN le
   $T = 1000$ for a 20-node slice) → (b) moves ahead of (a)'s editor work. This is cheap to measure once
   (a)'s unroll function exists.
 - **pgmpy or pyAgrum interop becoming a goal** (the web platform, Python users) → pick their naming and
-  format conventions for (a) from the start.
+  format conventions for (a) from the start. pyAgrum's KTBN (initial, transition and atemporal parts,
+  order k) is the closest open-source model to copy for (a) and #1182.
 
 ## Exercises
 
@@ -825,3 +846,4 @@ or open the file in the editor, enter the findings and propagate. The run used f
 ## Change log
 
 - 2026-12-09: first draft, for the decision on #289.
+- 2026-12-22: freshness pass (#1233): pyAgrum KTBN (exact interface algorithm and learning since 3.2.0); decision and `core-dbn-1` plan; `setInitialized` callers and #582; likelihood-weighting excerpt after #839; continuous-node status; versions.

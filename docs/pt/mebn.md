@@ -8,7 +8,7 @@ cinco naves, pergunta quanto perigo a nossa nave corre, depois acrescenta uma ev
 Leva uns quinze minutos.
 
 *In English: [A first MEBN model and query](../tutorials/mebn.md).
-Sem o editor, em código Java (em inglês): [A first MEBN query with the API](../tutorials/mebn-api.md).*
+Sem o editor, em código Java: [Um primeiro modelo MEBN e uma consulta com a API](mebn-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md): uma SSBN é uma rede bayesiana comum e se lê do mesmo jeito.
@@ -288,6 +288,6 @@ o alerta mostra o maior R-hat e o maior erro padrão, e as probabilidades podem 
 
 ## Próximos passos
 
-- [A first MEBN query with the API](../tutorials/mebn-api.md) (em inglês): a mesma pergunta em código Java.
+- [Um primeiro modelo MEBN e uma consulta com a API](mebn-api.md): a mesma pergunta em código Java.
 - [Installing the MEBN plug-in](../wiki/installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md)
   (em inglês): links para os tutoriais antigos, sobre como construir uma MTheory.

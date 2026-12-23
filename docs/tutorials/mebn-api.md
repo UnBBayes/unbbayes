@@ -7,6 +7,8 @@ situations at once. Two more programs at the end use the SSBN algorithms of the
 [Noisy-MAX](#another-ssbn-algorithm-noisy-max) and [Gibbs sampling](#another-ssbn-algorithm-gibbs-sampling)
 plug-ins.
 
+*Em português: [Um primeiro modelo MEBN e uma consulta com a API](../pt/mebn-api.md).*
+
 <!-- api-tutorial: plugin=unbbayes.prs.mebn main=MebnQuery args=modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm -->
 <!-- tools/plugin-check/run-api-tutorials.sh compiles the program below against the installed MEBN ZIP,
      runs it and compares its output with the Output block, on every build (#420, #443). -->
