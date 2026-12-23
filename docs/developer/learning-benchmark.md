@@ -260,3 +260,56 @@ Reproduce the calibration (after `run.sh` has downloaded the networks):
 java -cp "modules/unbbayes.learning/target/classes:$(cat modules/unbbayes.learning/bench/work/classpath.txt)" \
     unbbayes.learning.bench.BootstrapCalibration --cache modules/unbbayes.learning/bench/work/networks
 ```
+
+## PC-stable's cost bound (#884, 2026-12-16)
+
+PC-stable counts a conditional test with too sparse strata as a dependence, so on wide data
+edges survive to high levels and the number of tests grows combinatorially. Two bounds were
+measured on the gallery networks (`examples/gallery/bnlearn`), G² at alpha 0.01, the first
+100, 1,000 or 10,000 rows of a 10,000-row sample: no bound, a conditioning-set limit of 3
+(`setMaxConditioningSize(3)`), and pcalg's rule that a test with fewer than 5 or 10 rows per
+degree of freedom shows no dependence (`setMinRowsPerDegreeOfFreedom`). Seeds 1–3, except
+hailfinder at 10,000 rows (seed 1 only). Precision and recall are of the skeleton.
+
+| network | rows | variant | seconds | tests | precision | recall |
+|---|---:|---|---:|---:|---:|---:|
+| child | 100 | none | 0.001 | 416 | 1.00 | 0.41 |
+| child | 100 | rows 5 | 0.000 | 338 | 1.00 | 0.21 |
+| child | 1,000 | none | 0.015 | 1,575 | 1.00 | 0.83 |
+| child | 1,000 | rows 5 | 0.014 | 1,557 | 1.00 | 0.80 |
+| insurance | 100 | none | 0.001 | 757 | 0.92 | 0.22 |
+| insurance | 100 | max 3 | 0.001 | 757 | 0.92 | 0.22 |
+| insurance | 100 | rows 5 | 0.001 | 687 | 0.80 | 0.12 |
+| insurance | 1,000 | none | 0.025 | 2,733 | 0.99 | 0.56 |
+| insurance | 1,000 | max 3 | 0.025 | 2,699 | 0.99 | 0.57 |
+| insurance | 1,000 | rows 5 | 0.027 | 2,733 | 0.99 | 0.56 |
+| insurance | 10,000 | none | 1.9 | 7,993 | 0.98 | 0.76 |
+| insurance | 10,000 | max 3 | 0.9 | 7,414 | 0.98 | 0.78 |
+| insurance | 10,000 | rows 5 | 1.1 | 7,993 | 0.98 | 0.76 |
+| hailfinder | 100 | none | 0.004 | 2,677 | 0.72 | 0.37 |
+| hailfinder | 100 | rows 5 | 0.002 | 1,980 | 0.81 | 0.21 |
+| hailfinder | 1,000 | none | 3.3 | 98,579 | 0.64 | 0.63 |
+| hailfinder | 1,000 | max 3 | 0.5 | 32,755 | 0.52 | 0.70 |
+| hailfinder | 1,000 | rows 5 | 0.05 | 7,104 | 0.79 | 0.47 |
+| hailfinder | 1,000 | rows 10 | 0.03 | 4,978 | 0.78 | 0.45 |
+| hailfinder | 10,000 | none | > 2,300 (stopped) | | | |
+| hailfinder | 10,000 | max 3 | 7.8 | 83,691 | 0.48 | 0.92 |
+| hailfinder | 10,000 | rows 5 | 5.0 | 52,867 | 0.61 | 0.65 |
+| hailfinder | 10,000 | rows 10 | 2.7 | 32,728 | 0.68 | 0.64 |
+
+On sachs, child and insurance at 1,000 rows or more every variant gives nearly the same
+skeleton. Without a bound, hailfinder (56 variables) at 10,000 rows ran for more than 38
+minutes; either bound finishes in seconds. The limit of 3 keeps recall but learns twice the
+true number of edges (126 against 66); the rule of 5 keeps precision and costs recall at 100
+rows, where no PC variant does well. So the toolkit path (`PCStable.learnInto`, the learning
+dialog's PC-stable entries) uses the rule of 5; `PCStable` itself keeps no bound by default.
+win95pts was not measured.
+
+Reproduce it with `PCStableBound` (from the repository root, after building the plug-in; run each
+large configuration under `timeout`, since an unbounded run on hailfinder at 10,000 rows does not
+finish in half an hour):
+
+```sh
+java -cp "modules/unbbayes.learning/target/classes:$(cat modules/unbbayes.learning/bench/work/classpath.txt)" \
+    unbbayes.learning.bench.PCStableBound --networks sachs,child,insurance --sizes 100,1000,10000
+```

@@ -565,15 +565,17 @@ def render_index(data, issues, copied):
              "user name. Attachments are linked on SourceForge, not copied.", "",
              f"Open tickets continue as GitHub issues labelled "
              f"[`from-sourceforge`](https://github.com/{REPO}/issues?q=label%3Afrom-sourceforge). "
-             f"Report bugs and ask questions on [GitHub](https://github.com/{REPO}/issues).", "",
+             f"Report bugs in the [GitHub issues](https://github.com/{REPO}/issues), and ask questions in "
+             f"[GitHub Discussions](https://github.com/{REPO}/discussions).", "",
              f"Copied on {copied} by `tools/sourceforge-import/import_sf.py`.", "",
              "## Trackers", "", "| Tracker | Tickets | Open | Moved to GitHub |", "|---|---:|---:|---:|"]
     for mount, title, _ in TRACKERS:
         ts = data["trackers"][mount]["tickets"]
         moved = sum(1 for t in ts if f"{mount}/{t['ticket_num']}" in issues)
         lines.append(f"| [{title}]({mount}/index.md) | {len(ts)} | {sum(map(is_open, ts))} | {moved} |")
-    lines += ["", f"The forums and news stay on SourceForge: see the [forums]({SF}/p/{PROJECT}/discussion/) "
-              f"and [news]({SF}/p/{PROJECT}/news/) there."]
+    lines += ["", f"The old forums and news stay on SourceForge as a read-only archive: see the "
+              f"[forums]({SF}/p/{PROJECT}/discussion/) and [news]({SF}/p/{PROJECT}/news/) there. New questions "
+              f"go to [GitHub Discussions](https://github.com/{REPO}/discussions); the mailing lists are retired (#1954)."]
     return "\n".join(lines) + "\n"
 
 

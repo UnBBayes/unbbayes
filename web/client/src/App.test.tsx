@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { App } from './App';
 import { messagesFor } from './i18n';
@@ -57,6 +57,93 @@ describe('Home', () => {
   function choose(file: File, label = 'Open a file…') {
     fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
   }
+
+  it('the hosted copy, and only it, says what it counts and stores (#2137)', async () => {
+    // a copy that counts visits (the server gives an analytics endpoint) shows the line, linked to the docs
+    const hosted = service(() => Response.json({}), () => Response.json([]), { ...info, analytics: 'https://unbbayes-web.goatcounter.com/count' });
+    const view = render(<App messages={messagesFor('en')} fetcher={hosted.fetcher} />);
+    const link = await screen.findByRole('link', { name: 'What it counts and stores' });
+    expect(link.getAttribute('href')).toBe('https://unbbayes.org/unbbayes/user-guide/web-editor/#privacy');
+    expect(screen.getByText(/GoatCounter, which uses no cookies/)).toBeTruthy();
+    expect(screen.getByText(/one technical cookie/)).toBeTruthy();
+    expect(screen.getByText(/keys to edit the ones you created/)).toBeTruthy();
+    view.unmount();
+
+    // the same line in Portuguese
+    const pt = service(() => Response.json({}), () => Response.json([]), { ...info, analytics: 'https://unbbayes-web.goatcounter.com/count' });
+    const ptView = render(<App messages={messagesFor('pt')} fetcher={pt.fetcher} />);
+    expect((await screen.findByRole('link', { name: 'O que ele conta e guarda' })).getAttribute('href')).toBe(
+      'https://unbbayes.org/unbbayes/pt/editor-web/#privacidade',
+    );
+    ptView.unmount();
+
+    // a local or self-hosted copy counts nothing, so it says nothing
+    let infoCalls = 0;
+    const plain = service(() => Response.json({})).fetcher;
+    const local = ((url: string, init?: RequestInit) => {
+      if (url === '/api/info') {
+        infoCalls += 1;
+      }
+      return plain(url, init);
+    }) as typeof fetch;
+    render(<App messages={messagesFor('en')} fetcher={local} />);
+    await screen.findByRole('button', { name: /New network/ });
+    // the page has asked the server (so the line was decided on its answer) before the absence is asserted
+    await waitFor(() => expect(infoCalls).toBeGreaterThanOrEqual(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('link', { name: 'What it counts and stores' })).toBeNull();
+    expect(screen.queryByText(/GoatCounter/)).toBeNull();
+  });
+
+  it('a page restored from the back/forward cache is not stuck on "Working…" (#2162)', async () => {
+    // Opening a network navigates away; Back then restores this page as it was left, without a reload
+    const assign = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...original, assign } });
+    try {
+      const { fetcher } = service(() => Response.json({ id: 'n1', version: 1 }));
+      render(<App messages={messagesFor('en')} fetcher={fetcher} />);
+      fireEvent.click(await screen.findByRole('button', { name: /New network/ }));
+      await waitFor(() => expect(assign).toHaveBeenCalled());
+      // the page left for the editor in its busy state
+      expect(screen.getByText('Working…')).toBeTruthy();
+      expect((screen.getByRole('button', { name: /New network/ }) as HTMLButtonElement).disabled).toBe(true);
+
+      // a normal pageshow (first load) leaves it alone; one with persisted=true is a bfcache restore
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }));
+      expect(screen.queryByText('Working…')).not.toBeNull();
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      await waitFor(() => expect(screen.queryByText('Working…')).toBeNull());
+      expect((screen.getByRole('button', { name: /New network/ }) as HTMLButtonElement).disabled).toBe(false);
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: original });
+    }
+  });
+
+  it("says the list is this browser's own when the server lists nothing, and is empty (#1918)", async () => {
+    const { fetcher } = service(() => Response.json({}), () => Response.json([]));
+    render(<App messages={messagesFor('en')} fetcher={fetcher} />);
+    expect(await screen.findByRole('heading', { name: 'Your recent networks (this browser)' })).toBeTruthy();
+    expect(screen.getByText(/This list is kept in this browser only/)).toBeTruthy();
+    expect(screen.queryByText('Networks on this server')).toBeNull();
+  });
+
+  it('with networks this browser opened, the heading and a note say they are kept here only (#1918)', async () => {
+    localStorage.setItem('unbbayes.recent', JSON.stringify([{ id: 'mine', name: 'My model', openedAt: '2026-12-11T10:00:00.000Z' }]));
+    const { fetcher } = service(() => Response.json({}), () => Response.json([]));
+    render(<App messages={messagesFor('pt')} fetcher={fetcher} />);
+    expect(await screen.findByRole('heading', { name: 'Suas redes recentes (neste navegador)' })).toBeTruthy();
+    expect(screen.getByText(/Guardadas só neste navegador/)).toBeTruthy();
+    localStorage.clear();
+  });
+
+  it('a server that lists its networks keeps the heading "Networks on this server" (#1918)', async () => {
+    const listed = [{ id: 'x', name: 'Listed', version: 2, created: '2026-12-11T08:00:00Z', lastChange: '2026-12-11T08:00:00Z' }];
+    const { fetcher } = service(() => Response.json({}), () => Response.json(listed));
+    render(<App messages={messagesFor('en')} fetcher={fetcher} />);
+    expect(await screen.findByRole('heading', { name: 'Networks on this server' })).toBeTruthy();
+    expect(screen.queryByText(/kept in this browser only/i)).toBeNull();
+  });
 
   it("lists this browser's own networks when the server lists none, and shows each once (#1332)", async () => {
     // a public server lists only its gallery; what this browser opened comes from local storage
@@ -201,7 +288,7 @@ describe('Home', () => {
     answer = () => Response.json({ code: 'example_copy', message: 'unedited', hint: null }, { status: 403 });
     fireEvent.click(screen.getByRole('button', { name: 'Delete: Doomed' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(await screen.findByText(/an example's copy that nobody has edited/)).toBeTruthy();
+    expect(await screen.findByText(/an example's copy that you have not edited/)).toBeTruthy();
 
     answer = () => new Response(null, { status: 204 });
     fireEvent.click(screen.getByRole('button', { name: 'Delete: Doomed' }));
@@ -234,7 +321,7 @@ describe('Home', () => {
   it('says when there are no networks yet, or the list cannot be read', async () => {
     const empty = service(() => Response.json({}));
     const { unmount } = render(<App messages={messagesFor('en')} fetcher={empty.fetcher} open={vi.fn()} />);
-    expect(await screen.findByText(/No networks yet/)).toBeTruthy();
+    expect(await screen.findByText(/Nothing here yet.*kept in this browser only/)).toBeTruthy();
     unmount();
 
     const down = service(() => Response.json({}), () => new Response('', { status: 500 }));
@@ -254,8 +341,41 @@ describe('Home', () => {
     const file = (calls[0].init!.body as FormData).get('file') as File;
     expect(file.name).toBe('asia.net');
     expect(await file.text()).toContain('Dyspnoea');
-    // marked as the example, so opening it again reuses an unedited copy (#1260)
+    // marked as the example's copy, so this browser can reopen it (#1260, #1879)
     expect((calls[0].init!.body as FormData).get('example')).toBe('asia');
+  });
+
+  it('opening an example again reopens this browser\'s own unedited copy, not another import (#1879)', async () => {
+    const { calls, fetcher } = service(() => Response.json({ id: 'asia-1', version: 1, ownerToken: 'tok', data: { warnings: [] } }, { status: 201 }));
+    const open = vi.fn();
+    render(<App messages={messagesFor('en')} fetcher={fetcher} open={open} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Chest clinic (Asia)' }));
+    await waitFor(() => expect(open).toHaveBeenCalledWith('asia-1'));
+    expect(calls.filter((c) => c.url === '/api/networks/import')).toHaveLength(1);
+
+    // the same browser comes back to the start page: the copy is asked for (version 1) and reopened; nothing is imported
+    cleanup();
+    render(<App messages={messagesFor('en')} fetcher={fetcher} open={open} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Chest clinic (Asia)' }));
+    await waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+    expect(open).toHaveBeenLastCalledWith('asia-1');
+    expect(calls.filter((c) => c.url === '/api/networks/import')).toHaveLength(1);
+    expect(calls.some((c) => c.url === '/api/networks/asia-1')).toBe(true);
+  });
+
+  it('opens a new copy when this browser\'s copy has been edited, or this browser has none (#1879)', async () => {
+    localStorage.setItem('unbbayes.recent', JSON.stringify([{ id: 'old', name: null, openedAt: '2026-12-15T10:00:00.000Z' }]));
+    localStorage.setItem('unbbayes.example.old', 'asia');
+    const { calls, fetcher } = service((): Response => Response.json({ id: 'fresh', version: 1, data: { warnings: [] } }, { status: 201 }));
+    // GET /api/networks/old answers version 5: edited
+    const edited = ((url: string, init?: RequestInit) =>
+      url === '/api/networks/old' ? Promise.resolve(Response.json({ id: 'old', version: 5 })) : fetcher(url, init)) as unknown as typeof fetch;
+    const open = vi.fn();
+    render(<App messages={messagesFor('en')} fetcher={edited} open={open} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Chest clinic (Asia)' }));
+    await waitFor(() => expect(open).toHaveBeenCalledWith('fresh'));
+    expect(calls.filter((c) => c.url === '/api/networks/import')).toHaveLength(1);
+    localStorage.clear();
   });
 
   it('a file dropped or picked is not marked as an example', async () => {

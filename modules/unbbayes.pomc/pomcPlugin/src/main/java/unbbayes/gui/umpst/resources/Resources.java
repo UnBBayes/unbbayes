@@ -121,7 +121,7 @@ public class Resources extends GuiResources {
 		{"hpEffectTab" , "Edit Effects"},
 		
 		{"hpSearchGoal" , "Search for a goal"},
-		{"hpSearchEntity" , "Search for a entity"},
+		{"hpSearchEntity" , "Search for an entity"},
 		{"hpSearchRule" , "Search for a rule"},
 		{"hpSearchGroup" , "Search for a group"},
 		
@@ -190,7 +190,7 @@ public class Resources extends GuiResources {
 		{"ttEntity" , "Entity"},
 		{"ttGoal" , "Goal"},
 		{"ttSubGoal" , "Subgoal"},
-		{"ttAtribute" , "Atribute"},
+		{"ttAtribute" , "Attribute"},
 		{"ttRelationship" , "Relationship"},
 		{"ttRule" , "Rule"},
 		{"ttGroup" , "Group"},
@@ -198,10 +198,24 @@ public class Resources extends GuiResources {
 		
 		{"ttType" , "Type: "},
 		{"ttDescription" , "Description: "},
+		{"ttAuthorName" , "Author Name: "},
+		{"ttDate" , "Date: "},
+		{"ttComments" , "Comments: "},
 		
 		{"ttColType" , "Type"},
 		{"ttColDescription" , "Description"},
+		// column titles and form titles that were hard-coded in English (#2327)
+		{"ttColName" , "Name"},
+		{"ttCauseVariable" , "Cause Variable"},
+		{"ttNecessaryCondition" , "Necessary Condition"},
+		{"ttNecessaryConditions" , "Necessary Conditions"},
+		{"ttOrdinaryVariables" , "Ordinary Variables"},
+		{"ttCauses" , "Causes"},
+		{"ttEffects" , "Effects"},
 		
+		{"ttGoalDetails" , "Goal Details"},
+		{"ttHypothesisDetails" , "Hypothesis Details"},
+		{"ttEntityDetails" , "Entity Details"},
 		{"ttRuleDetails" , "Rule Details"},
 		{"ttGroupDetails" , "Group Details"},
 		

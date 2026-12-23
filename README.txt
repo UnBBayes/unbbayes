@@ -43,6 +43,18 @@ CREATING A RELEASE
    release candidate) to write them everywhere. See "Names and versions" in CONTRIBUTING.md.
 2. Define the features implemented and bugs fixed in the RELEASE.txt file and in src/changes/changes.xml 
 and the candidates features and bugs for the next version in README.txt. 
+2b. Check that no fix is missing (#1101): python3 tools/release/notes_check.py --since <last tag> --to <release commit>
+(for a plug-in, add --notes <module>/RELEASE.txt). It lists the closed "bug" issues that the commits since the
+last tag name and that have no line in the RELEASE.txt. Add a BUG LIST line for each, or re-run with
+--ignore N:reason for a fix that only touched tests, the build or the docs, and paste the output on the
+release issue. 4.48.85 shipped with 12 fixes missing from its notes (#1000) for want of this step.
+2c. A released section never changes: a fix merged after a release goes under the next version's section,
+not under the header of a version already tagged. CI checks it against the newest v* tag (#1556):
+python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen
+2d. Every module version this release ships, and every version an earlier release shipped, has a RELEASE.txt
+section, even one that only says it was released with this core version (#2319, docs/design/versioning.md
+section 4). The Build workflow checks it on release/** branches and tags; to run it by hand:
+python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes
 3. Change the unbbayes.properties file to the correct version
 3b. A final release depends only on released versions: no -SNAPSHOT in the poms, the plug-in versions or
 the jars it bundles (docs/design/versioning.md section 8). Build it with the release profile, which runs
@@ -83,9 +95,16 @@ raised by one (1.14.10 becomes 1.14.11; Maven sorts 1.14.10-SNAPSHOT below the r
 python3 tools/release/set_versions.py tools/release/versions.txt --suffix=-SNAPSHOT (it exits 1 if a plug-in's own
 descriptor still names an older jar of its module). The first feature of a plug-in
 raises its minor instead. Keep the core descriptor (plugins/unbbayes.core/plugin.xml) and the pinned copies of other
-plug-ins' descriptors as they are: revert what the tool changes there. Regenerate tools/plugin-check/descriptor-baseline.txt
+plug-ins' descriptors as they are: revert what the tool changes there. The copies of the core descriptor in
+modules/*/plugins/unbbayes.core are for the IDE launchers (UnBBayesMainDelegator); CoreDescriptorCopiesTest keeps
+them equal to the core's descriptor apart from their pinned version (#2310). Regenerate tools/plugin-check/descriptor-baseline.txt
 with "java -cp target/test-classes:target/classes unbbayes.tools.PluginDescriptorCheck . --all" and run
 PluginDescriptorCheckTest. See docs/design/versioning.md section 4 and issue #1448.
+12b. In the same PR, open the next version's section: add a <release version="<next>" date="unreleased"> at the top of
+src/changes/changes.xml (and a section at the top of RELEASE.txt), and set the date of the release you just cut (the day
+its GitHub release was published). Otherwise every PR merged after the tag adds its entry to the released section
+(#2666, #2658). The released section stays as it is in the tag; check with
+"git diff v<released> main -- src/changes/changes.xml" that only the new section gained lines.
 
 -> MAVEN CENTRAL (issue #1476; design in docs/design/maven-central.md)
 13. Before tagging a FINAL release, on the release branch run "mvn -B -P release -DskipTests validate". The release
@@ -122,16 +141,15 @@ or by invoking unbbayes.utl.Debug#setDebug(true).
 You can disable it by not using the command line argument "-d"
 or by invoking unbbayes.utl.Debug#setDebug(false).
 
-2. Log4j:
-You can enable it by adding a log4j configuration file 
-(log4j.properties or log4j.xml) in the classpath
-or by specifying such configuration file in the command line
-argument "-Dlog4j.configuration=file:/<PATH TO log4j.properties>"
-See <https://logging.apache.org/log4j> for more details.
-For instance, you can completely disable log4j by 
-using a log4j.properties file containing the following configuration:
-
-	log4j.rootLogger = OFF
+2. Logging through SLF4J, with Log4j 2 behind it (log4j 1.2 was removed, GitHub issue #1735):
+UnBBayes and its plug-ins log through the SLF4J API. The zip carries Log4j 2 as the backend, and
+log4j2.xml next to the launcher (unbbayes.sh, unbbayes.bat) sets what is logged: by default,
+warnings and errors on the console. Edit its <Root level="warn"> to trace, debug, info or off,
+or give another file with JAVA_OPTS="-Dlog4j2.configurationFile=/path/to/log4j2.xml".
+See <https://logging.apache.org/log4j/2.x/manual/configuration.html> for the format.
+Plug-ins that still call org.apache.log4j directly keep working: log4j-1.2-api sends their
+messages to the same configuration. (A log4j.properties or log4j.xml file is no longer read.)
+If you embed the core jar, it needs only slf4j-api; add the backend you prefer.
 
 SWING-FREE CORE GUARD RAILS
 ---------------------------

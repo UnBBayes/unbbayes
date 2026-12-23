@@ -1,7 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
 <!-- This is a plugin for decision/utility nodes in MEBN.  -->
-<plugin id="unbbayes.prs.medg" version="0.0.6">
+<plugin id="unbbayes.prs.medg" version="0.1.1">
     <requires>
     	<import plugin-id="unbbayes.prs.mebn" plugin-version="1.18.14"/>
 		<import plugin-id="unbbayes.io.mebn.UbfIO2"/>
@@ -17,7 +17,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.prs.medg" path="unbbayes.prs.medg-0.0.6-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.prs.medg" path="unbbayes.prs.medg-0.1.1-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
     </runtime>
@@ -27,7 +27,7 @@
         <parameter id="shapeClass" value="unbbayes.draw.medg.UShapeMultiEntityDecisionNode"/>
 		<parameter id="panelBuilder" value="unbbayes.gui.medg.MultiEntityDecisionNodePanelBuilder"/>
 		<parameter id="description" value="Decision node for MEDG" />
-		<parameter id="icon" value="decision-node.gif" />
+		<parameter id="icon" value="decision-node.svg" />
 		<parameter id="cursor" value="cursor-decision.gif" />
     </extension>
     <extension plugin-id="unbbayes.prs.mebn" point-id="MEBNPluginNode" id="MultiEntityUtilityNode">
@@ -36,7 +36,7 @@
         <parameter id="shapeClass" value="unbbayes.draw.medg.UShapeMultiEntityUtilityNode"/>
 		<parameter id="panelBuilder" value="unbbayes.gui.medg.MultiEntityUtilityNodePanelBuilder"/>
 		<parameter id="description" value="Utility node for MEDG" />
-		<parameter id="icon" value="utility-node.gif" />
+		<parameter id="icon" value="utility-node.svg" />
 		<parameter id="cursor" value="cursor-utility.gif" />
     </extension>
     

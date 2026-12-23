@@ -1,0 +1,258 @@
+package unbbayes.learning.mebn;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+
+import org.json.JSONObject;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+/** The command line: exit codes, streams, and the posteriors of the round-trip worlds through the files. */
+public class MainTest {
+
+	@Rule
+	public TemporaryFolder tmp = new TemporaryFolder();
+
+	private static final class Run {
+		int code;
+		String out, err;
+	}
+
+	private static Run run(String... args) throws Exception {
+		ByteArrayOutputStream o = new ByteArrayOutputStream(), e = new ByteArrayOutputStream();
+		Run r = new Run();
+		r.code = Main.run(args, new PrintStream(o, true, "UTF-8"), new PrintStream(e, true, "UTF-8"));
+		r.out = o.toString("UTF-8");
+		r.err = e.toString("UTF-8");
+		return r;
+	}
+
+	private static String res(String world, String file) {
+		return new File("src/test/resources/roundtrip/" + world + "/" + file).getAbsolutePath();
+	}
+
+	@Test
+	public void helpGoesToStdoutWithExitZero() throws Exception {
+		Run r = run("--help");
+		assertEquals(0, r.code);
+		assertTrue(r.out.contains("usage: Main export"));
+		assertEquals("", r.err);
+		assertEquals(0, run("export", "--help").code);
+		// #2496: the usage's built=false sentence names the real limit, not the exporter's 2^20 guard
+		String query = r.out.substring(r.out.indexOf("query   loads"), r.out.indexOf("exit codes"));
+		assertTrue(query, query.contains("built=false") && query.contains("2^31") && !query.contains("2^20"));
+	}
+
+	@Test
+	public void aMistakeIsAUsageErrorOnStderrWithExitTwo() throws Exception {
+		for (String[] args : new String[][] { {}, { "frobnicate" }, { "export" }, { "export", "a.json", "b.ubf", "--nope", "x" },
+				{ "export", "a.json", "b.ubf", "--gate-as", "sideways" }, { "query", "m.ubf", "f.json", "--node", "A0", "--out", "o.json" } }) {
+			Run r = run(args);
+			assertEquals(String.join(" ", args), 2, r.code);
+			assertTrue(r.err.startsWith("error: "));
+			assertEquals("", r.out);
+		}
+	}
+
+	@Test
+	public void aMissingFileFailsWithExitOneAndAMessage() throws Exception {
+		Run r = run("export", new File(tmp.getRoot(), "nope.json").getPath(), new File(tmp.getRoot(), "o.ubf").getPath());
+		assertEquals(1, r.code);
+		assertTrue(r.err, r.err.contains("no such file"));
+	}
+
+	@Test
+	public void exportThenQueryGivesTheLearnersPosteriorsAndTheReport() throws Exception {
+		File ubf = new File(tmp.getRoot(), "world-e.ubf");
+		File report = new File(tmp.getRoot(), "report.json");
+		Run e = run("export", res("world-e", "theory.json"), ubf.getPath(), "--report", report.getPath());
+		assertEquals(e.err, 0, e.code);
+		assertTrue(ubf.length() > 0);
+		JSONObject rep = new JSONObject(new String(Files.readAllBytes(report.toPath()), StandardCharsets.UTF_8));
+		assertEquals(false, rep.getBoolean("approximated"));
+		assertTrue(rep.getJSONObject("families").has("A0"));
+
+		JSONObject fx = new JSONObject(new String(Files.readAllBytes(new File(res("world-e", "roundtrip.json")).toPath()), StandardCharsets.UTF_8));
+		JSONObject query = fx.getJSONArray("queries").getJSONObject(0);
+		String attr = query.getString("attr");
+		java.util.List<String> before = new java.util.ArrayList<String>();
+		org.json.JSONArray order = fx.getJSONObject("states").getJSONArray("order");
+		for (int k = 0; k < order.length() && !order.getString(k).equals(attr); k++) {
+			before.add(order.getString(k));
+		}
+		for (String model : new String[] { ubf.getPath(), res("world-e", "theory.json") }) { // from the UBF and from the theory
+			File posteriors = new File(tmp.getRoot(), "p-" + new File(model).getName() + ".json");
+			Run q = run("query", model, res("world-e", "roundtrip.json"), "--node", attr, "--entity", query.getString("entity"),
+					"--observe", String.join(",", before), "--out", posteriors.getPath());
+			assertEquals(q.err, 0, q.code);
+			JSONObject got = new JSONObject(new String(Files.readAllBytes(posteriors.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries")
+					.getJSONObject(0);
+			assertTrue(got.getBoolean("built"));
+			for (int i = 0; i < got.getJSONArray("probabilities").length(); i++) {
+				assertEquals(model + " state " + i, query.getJSONArray("expected").getDouble(i), got.getJSONArray("probabilities").getDouble(i),
+						RoundTripTest.TOLERANCE);
+			}
+		}
+	}
+
+	/**
+	 * #2471: which error a network too large to build gives depends on the heap (an OutOfMemoryError with a small one, as on CI's runners;
+	 * the core's TableTooLargeException above 2^31 cells with a large one, as on a 32 GB default heap). Each is a query not built.
+	 */
+	@Test
+	public void everyWayANetworkIsTooLargeIsAQueryNotBuilt() throws Exception {
+		Class<?> tooLarge;
+		try {
+			tooLarge = Class.forName(Main.TABLE_TOO_LARGE);
+		} catch (ClassNotFoundException e) {
+			org.junit.Assume.assumeNoException("a core released before #2244 has no TableTooLargeException", e);
+			return;
+		}
+		Throwable t = (Throwable) tooLarge.getConstructor(long.class).newInstance(3221225472L);
+		String reason = Main.notBuiltReason(t);
+		assertTrue(reason, reason != null && reason.contains("TableTooLargeException") && reason.contains("3221225472"));
+		assertTrue(reason, reason.contains("too large to build") && reason.contains("2^31"));
+		String oom = Main.notBuiltReason(new OutOfMemoryError());
+		assertTrue(oom, oom.contains("ran out of memory") && oom.contains("OutOfMemoryError"));
+		for (Throwable other : new Throwable[] { new NegativeArraySizeException(), new ArrayIndexOutOfBoundsException() }) {
+			String r = Main.notBuiltReason(other);
+			assertTrue(r, r.contains("too large to index") && r.contains(other.getClass().getSimpleName()));
+		}
+		// #2496: 2^20 is the exporter's guard, not a limit of the engine, so no reason names it
+		for (Throwable any : new Throwable[] { t, new OutOfMemoryError(), new NegativeArraySizeException(), new ArrayIndexOutOfBoundsException() }) {
+			assertTrue(Main.notBuiltReason(any), !Main.notBuiltReason(any).contains("2^20"));
+		}
+		// any other IllegalStateException is still an error of the command
+		assertEquals(null, Main.notBuiltReason(new IllegalStateException("not a size")));
+	}
+
+	/**
+	 * #2471, through the command itself and on any heap: the core's TableTooLargeException is raised inside the SSBN build of a small query
+	 * (from the generator, through {@link RoundTrip#pruneProbe}, where the real one comes from a table being added) and the query is listed
+	 * as not built, with exit 0. On a large heap the world-big query of the next test reaches the real exception; on a small one (CI) it runs
+	 * out of memory first, so without this test CI would never take this branch.
+	 */
+	@Test
+	public void theCoresTableTooLargeErrorInTheBuildIsAQueryNotBuilt() throws Exception {
+		Class<?> tooLarge;
+		try {
+			tooLarge = Class.forName(Main.TABLE_TOO_LARGE);
+		} catch (ClassNotFoundException e) {
+			org.junit.Assume.assumeNoException("a core released before #2244 has no TableTooLargeException", e);
+			return;
+		}
+		final RuntimeException thrown = (RuntimeException) tooLarge.getConstructor(long.class).newInstance(3221225472L);
+		JSONObject fx = new JSONObject(new String(Files.readAllBytes(new File(res("world-e", "roundtrip.json")).toPath()), StandardCharsets.UTF_8));
+		JSONObject query = fx.getJSONArray("queries").getJSONObject(0);
+		File posteriors = new File(tmp.getRoot(), "too-large.json");
+		RoundTrip.pruneProbe = ssbn -> {
+			throw thrown;
+		};
+		Run q;
+		try {
+			q = run("query", res("world-e", "theory.json"), res("world-e", "roundtrip.json"), "--node", query.getString("attr"), "--entity",
+					query.getString("entity"), "--out", posteriors.getPath());
+		} finally {
+			RoundTrip.pruneProbe = null;
+		}
+		assertEquals(q.err, 0, q.code);
+		JSONObject got = new JSONObject(new String(Files.readAllBytes(posteriors.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries")
+				.getJSONObject(0);
+		assertEquals(false, got.getBoolean("built"));
+		assertTrue(got.getString("error"), got.getString("error").contains("TableTooLargeException") && got.getString("error").contains("3221225472"));
+	}
+
+	@Test
+	public void aQueryTheEngineCannotBuildIsListedNotAnError() throws Exception {
+		JSONObject fx = new JSONObject(new String(Files.readAllBytes(new File(res("world-big", "roundtrip.json")).toPath()), StandardCharsets.UTF_8));
+		org.json.JSONArray queries = fx.getJSONArray("queries");
+		JSONObject big = null;
+		for (int i = 0; i < queries.length() && big == null; i++) {
+			if (queries.getJSONObject(i).getString("attr").equals("A2") && queries.getJSONObject(i).getString("entity").equals("T0x1")) {
+				big = queries.getJSONObject(i);
+			}
+		}
+		assertTrue(big != null);
+		File posteriors = new File(tmp.getRoot(), "big.json");
+		Run q = run("query", res("world-big", "theory.json"), res("world-big", "roundtrip.json"), "--node", "A2", "--entity", "T0x1",
+				"--observe", "A0,A1", "--out", posteriors.getPath());
+		assertEquals(q.err, 0, q.code);
+		JSONObject got = new JSONObject(new String(Files.readAllBytes(posteriors.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries")
+				.getJSONObject(0);
+		assertEquals(false, got.getBoolean("built"));
+		String error = got.getString("error"); // #2496: names the real cause (heap or 2^31), never the exporter's 2^20 guard
+		assertTrue(error, error.contains("too large") && error.contains("UnBBayes") && !error.contains("2^20"));
+	}
+
+	@Test
+	public void theSameQueryBuildsWithTheChain() throws Exception {
+		File posteriors = new File(tmp.getRoot(), "chain.json");
+		Run q = run("query", res("world-big", "theory.json"), res("world-big", "roundtrip.json"), "--node", "A2", "--entity", "T0x1",
+				"--observe", "A0,A1", "--any-as", "chain", "--out", posteriors.getPath());
+		assertEquals(q.err, 0, q.code);
+		JSONObject got = new JSONObject(new String(Files.readAllBytes(posteriors.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries")
+				.getJSONObject(0);
+		assertTrue(got.toString(), got.getBoolean("built"));
+	}
+
+	@Test
+	public void anyAsIsRefusedForAUbf() throws Exception {
+		File ubf = new File(tmp.getRoot(), "m.ubf");
+		Run e = run("export", res("world-a", "theory.json"), ubf.getPath());
+		assertEquals(e.err, 0, e.code);
+		Run q = run("query", ubf.getPath(), res("world-a", "roundtrip.json"), "--node", "A0", "--entity", "T0x0", "--any-as", "chain", "--out",
+				new File(tmp.getRoot(), "x.json").getPath());
+		assertEquals(2, q.code);
+		assertTrue(q.err, q.err.contains("--any-as"));
+	}
+
+	private File write(String name, String text) throws Exception {
+		File f = new File(tmp.getRoot(), name);
+		Files.write(f.toPath(), text.getBytes(StandardCharsets.UTF_8));
+		return f;
+	}
+
+	private static void assertFailsOnStderr(Run r, String cause) {
+		assertEquals(r.err, 1, r.code);
+		assertTrue(r.err, r.err.startsWith("error: ") && r.err.contains(cause));
+		assertEquals("", r.out);
+	}
+
+	@Test
+	public void aTheoryThatIsNotJsonFailsWithExitOneAndNamesIt() throws Exception {
+		File bad = write("bad.json", "{ not json");
+		assertFailsOnStderr(run("export", bad.getPath(), new File(tmp.getRoot(), "o.ubf").getPath()), "is not valid JSON");
+		assertFailsOnStderr(run("query", bad.getPath(), res("world-e", "roundtrip.json"), "--node", "A1", "--entity", "T0x0", "--out",
+				new File(tmp.getRoot(), "p.json").getPath()), "is not valid JSON");
+	}
+
+	@Test
+	public void aSubclassShareOutsideZeroAndOneIsRefusedWithExitOne() throws Exception {
+		JSONObject theory = new JSONObject(new String(Files.readAllBytes(new File(res("world-e", "theory.json")).toPath()), StandardCharsets.UTF_8));
+		String sub = "T0_s"; // the subclass that gates A0 in world-e (a share is only written for a gate subclass)
+		theory.getJSONObject("subclass_shares").put(sub, 1.5);
+		File bad = write("share.json", theory.toString());
+		File ubf = new File(tmp.getRoot(), "o.ubf");
+		assertFailsOnStderr(run("export", bad.getPath(), ubf.getPath()), "share");
+		assertTrue(!ubf.exists());
+	}
+
+	@Test
+	public void queryWithAMissingModelOrFindingsFileFailsWithExitOneAndNamesIt() throws Exception {
+		String out = new File(tmp.getRoot(), "p.json").getPath();
+		assertFailsOnStderr(run("query", new File(tmp.getRoot(), "gone.ubf").getPath(), res("world-e", "roundtrip.json"), "--node", "A1",
+				"--entity", "T0x0", "--out", out), "no such file");
+		assertFailsOnStderr(run("query", res("world-e", "theory.json"), new File(tmp.getRoot(), "gone.json").getPath(), "--node", "A1",
+				"--entity", "T0x0", "--out", out), "gone.json");
+		assertFailsOnStderr(run("query", res("world-e", "theory.json"), res("world-e", "roundtrip.json"), "--node", "NoSuchNode", "--entity",
+				"T0x0", "--out", out), "no node NoSuchNode");
+		assertTrue(!new File(out).exists());
+	}
+}

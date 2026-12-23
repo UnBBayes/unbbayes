@@ -45,6 +45,7 @@ import jakarta.annotation.PreDestroy;
 import unbbayes.actions.Action;
 import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
+import unbbayes.web.WebActions;
 import unbbayes.actions.ActionResult;
 import unbbayes.actions.FileAccess;
 import unbbayes.actions.NetworkSession;
@@ -152,7 +153,7 @@ public class NetworkService {
 	private final NetworkSnapshots codec;
 	private final int snapshotEvery;
 	/** The core's actions without the refused ones, so not even a batch can reach those (#749). */
-	private final ActionRegistry actions = ActionRegistry.standardWithout(REFUSED);
+	private final ActionRegistry actions = WebActions.registry();
 	private final int queueCapacity;
 	private final int maxNodes;
 	private final FileAccess noFiles;
@@ -386,7 +387,9 @@ public class NetworkService {
 		long count = oplog.count();
 		if (count >= limits.networks()) {
 			throw new LimitExceededException(NETWORK_LIMIT,
-					"this server already has " + count + " networks, the most it keeps", "Delete some networks.");
+					"this server already has " + count + " networks, the most it keeps",
+					allowDelete ? "Delete some networks."
+							: "Deleting is turned off here, so ask whoever runs this server to raise unbbayes.web.limits.networks.");
 		}
 		checkStorage();
 	}
@@ -502,15 +505,13 @@ public class NetworkService {
 
 	/**
 	 * As {@link #importNetwork(String, String, byte[], String)}, for one of the start page's
-	 * examples (#1260): opening an example again reopens the newest copy of it that nobody has
-	 * edited, instead of filling the list with duplicates. The copy is recorded with the
-	 * example's id in its import op ({@code args.example}).
+	 * examples (#1260): the copy is recorded with the example's id in its import op
+	 * ({@code args.example}), which marks it as an example's copy (an unedited one cannot be deleted, #1283).
 	 *
-	 * <p>A copy is reused only when it is still at version 1, was imported as this example, and
-	 * holds byte for byte the file sent now. The last condition is what makes the marker safe:
-	 * the client names the example, so without it anyone could import a doctored file as
-	 * "asia" and hand it to everyone who opens Asia. A reused copy answers with
-	 * {@link OpResult#logged()} false, uses up no creation allowance and creates nothing.
+	 * <p>Every import makes a network of its own. Until #1879 an import naming an example reused
+	 * the newest unedited copy of it for everyone, so strangers opening Chest clinic shared one network:
+	 * their evidence and edits showed in each other's editors. The start page now reopens the
+	 * visitor's own copy, which only that browser knows.
 	 *
 	 * @param example the example's id, matching {@link #EXAMPLE_ID} (a malformed one is rejected
 	 *                with invalid_arguments); null for an ordinary import
@@ -521,10 +522,6 @@ public class NetworkService {
 			if (!EXAMPLE_ID.matcher(example).matches()) {
 				return CompletableFuture.completedFuture(OpResult.rejected(null, -1, null,
 						ActionException.INVALID_ARGUMENTS, "example must be a short id such as asia", null));
-			}
-			Optional<OpResult> reused = uneditedCopy(example, content);
-			if (reused.isPresent()) {
-				return CompletableFuture.completedFuture(reused.get());
 			}
 		}
 		checkCreationRate(client);
@@ -573,32 +570,6 @@ public class NetworkService {
 	}
 
 	/**
-	 * The newest copy of {@code example} still at version 1 whose imported file is {@code content}
-	 * (#1260), answered as its import was; empty when there is none. Reads the log's list, which
-	 * the network cap (#1263) keeps bounded.
-	 */
-	private Optional<OpResult> uneditedCopy(String example, byte[] content) {
-		String encoded = Base64.getEncoder().encodeToString(content);
-		for (OpLog.Entry e : oplog.list(Integer.MAX_VALUE)) { // newest change first
-			OpRecord first = e.named();
-			if (e.version() != 1 || first == null || !IMPORT.equals(first.action()) || first.args() == null
-					|| first.result() == null) {
-				continue;
-			}
-			try {
-				JSONObject args = new JSONObject(first.args());
-				if (example.equals(args.optString("example", null)) && encoded.equals(args.optString("content", null))) {
-					return Optional.of(OpResult.accepted(e.networkId(), 1, first.clientOpId(), false,
-							new JSONObject(first.result())));
-				}
-			} catch (RuntimeException ex) {
-				log.debug("network {}: its import op does not parse", e.networkId(), ex);
-			}
-		}
-		return Optional.empty();
-	}
-
-	/**
 	 * Exports a network's current version as a file (#747). The accepted result's data has the
 	 * file's {@code fileName}, its {@code format} and its bytes in base64 under {@code content};
 	 * the result's version is the version exported. Evidence is not exported.
@@ -644,13 +615,14 @@ public class NetworkService {
 		if (listMode == ListMode.NONE) {
 			return listed;
 		}
-		// gallery: only the example copies nobody has edited. Scan more than the limit, since most
-		// networks are filtered out; an edited network is unlisted from its first edit on
-		int scan = listMode == ListMode.GALLERY ? Math.max(limit, 1) * 20 : limit;
-		for (OpLog.Entry e : oplog.list(scan)) {
-			if (listMode == ListMode.GALLERY && !(e.version() == 1 && startedAsExampleCopy(e.networkId()))) {
-				continue;
-			}
+		// gallery (#1882): there is no curated gallery yet (web-1.3.0), and a visitor's own unedited
+		// example copy is not a gallery model: listing it handed every visitor's network id to every
+		// other visitor, who could then edit it under its owner. Until curated models exist, gallery
+		// lists nothing; a browser's own networks come from its local storage
+		if (listMode == ListMode.GALLERY) {
+			return listed;
+		}
+		for (OpLog.Entry e : oplog.list(limit)) {
 			listed.add(new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange()));
 			if (listed.size() >= limit) {
 				break;
@@ -666,7 +638,7 @@ public class NetworkService {
 	public enum ListMode {
 		/** Every network: for your own computer or a private network (the default). */
 		ALL,
-		/** Only the example copies nobody has edited yet; any other network is reachable by its id only. */
+		/** Curated gallery models only; none exist before web-1.3.0 (#1882), so it lists nothing. Every network is reachable by its id. */
 		GALLERY,
 		/** No network: all are reachable by id only. */
 		NONE
@@ -907,32 +879,11 @@ public class NetworkService {
 		return oplog.latestVersion(networkId) == 1 && startedAsExampleCopy(networkId);
 	}
 
-	/** Most network ids whose "started as an example copy" answer is remembered; the map is cleared past it. */
-	private static final int EXAMPLE_FLAG_CACHE_MAX = 20_000;
-
-	/** Network id to whether its first op imported an example (#1343). That op never changes, so the answer never does. */
-	private final ConcurrentHashMap<String, Boolean> exampleFlags = new ConcurrentHashMap<>();
-
-	/**
-	 * True if the network's first op is an import of an example. Read from the log once per network
-	 * and remembered, so the gallery list costs no query for a network it has seen (#1343); the
-	 * caller checks the version, which does change.
-	 */
+	/** True if the network's first op is an import of an example. The delete guard is the only caller (#1882). */
 	private boolean startedAsExampleCopy(String networkId) {
-		Boolean known = exampleFlags.get(networkId);
-		if (known != null) {
-			return known;
-		}
 		List<OpRecord> first = oplog.read(networkId, 0);
-		boolean example = !first.isEmpty() && IMPORT.equals(first.get(0).action()) && first.get(0).args() != null
+		return !first.isEmpty() && IMPORT.equals(first.get(0).action()) && first.get(0).args() != null
 				&& !new JSONObject(first.get(0).args()).optString("example", "").isEmpty();
-		if (!first.isEmpty()) {
-			if (exampleFlags.size() >= EXAMPLE_FLAG_CACHE_MAX) {
-				exampleFlags.clear();
-			}
-			exampleFlags.put(networkId, example);
-		}
-		return example;
 	}
 
 	private static String sha256(String text) {
@@ -1064,6 +1015,20 @@ public class NetworkService {
 	/** Whether networks may be deleted here (#1261); the start page hides Delete when not. */
 	public boolean isDeleteAllowed() {
 		return allowDelete;
+	}
+
+	/**
+	 * How many networks the server holds, deleted ones awaiting the purge included: the number the
+	 * network limit is checked against (#2154). /api/info shows it so a test run can see whether it
+	 * left networks behind.
+	 */
+	public long networkCount() {
+		return oplog.count();
+	}
+
+	/** The most networks this server keeps ({@code unbbayes.web.limits.networks}). */
+	public long networkLimit() {
+		return limits.networks();
 	}
 
 	/** For tests: replaces the clock that times idle networks. */

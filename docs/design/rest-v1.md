@@ -79,7 +79,7 @@ logic of its own: it is routing, validation and the contract.
 | `GET /api/v1/networks` | **lists the gallery's models only. Every other network is unlisted: anyone with its link (its id) can open it.** **(Rommel to confirm; ties to decision 15, the data notice)** | paged: `?limit`, `?cursor`. Each entry links to `/gallery/{id}@{version}`. Web 2.0 (logins) may add the caller's own networks: an additive change |
 | `GET /api/v1/gallery/{id}@{version}` | one immutable gallery model (the model document) | the only way to fetch a gallery model; no `?gallery=` flag |
 | `POST /api/v1/networks` | create; body `{"name"?, "from"?: "<gallery id>@<version>"}` | `201`, `Location`, `ownerToken` (#1283); counts towards `create-per-minute` (#1263) |
-| `POST /api/v1/networks/import` | upload `.net`, `.dne`, XMLBIF; optional `example` part | as shipped in 1.0 (#1260/#1284): **`201`** for a new network; **`200`** when `example` names an example whose unedited copy exists (that copy is reopened); size caps from #1263 |
+| `POST /api/v1/networks/import` | upload `.net`, `.dne`, XMLBIF; optional `example` part | as shipped in 1.0 (#1260/#1284): **`201`**, always a new network of its own: since #1879 an import never reuses another visitor's copy (the **`200`** "reopened" answer of #1260 is gone; the start page reopens the visitor's own copy from the browser); size caps from #1263 |
 | `GET /api/v1/networks/{id}` | the network: nodes, states, arcs, tables, version | `ETag` (§5) |
 | `PATCH /api/v1/networks/{id}` | rename | same as `rename_network` |
 | `DELETE /api/v1/networks/{id}` | soft delete | `X-Owner-Token` (#1283) |
@@ -178,7 +178,7 @@ logic of its own: it is routing, validation and the contract.
 
 | Status | Codes |
 |---|---|
-| 400 | every code not listed below, among them `invalid_arguments`, `unknown_action`, `unknown_node`, `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`, `unsupported_node`, `invalid_table`, `invalid_evidence`, `unsupported_format`, `io_error`, `nothing_to_undo`, `invalid_op`, `not_allowed`; new in v1: `batch_too_long`, `non_canonical_args` (see §5) |
+| 400 | every code not listed below, among them `invalid_arguments`, `unknown_action`, `unknown_node`, `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`, `unsupported_node`, `invalid_table`, `invalid_evidence`, `unsupported_format`, `io_error`, `nothing_to_undo`, `unknown_data`, `invalid_op`, `not_allowed`; new in v1: `batch_too_long`, `non_canonical_args` (see §5) |
 | 401 | **added by the login ADR (§7):** `unauthenticated` (with `WWW-Authenticate: Bearer`); `login_required` (a guest limit that signing in lifts; **no** `WWW-Authenticate`) |
 | 403 | `deletes_disabled`, `not_owner`, `example_copy`; added by the login ADR: `forbidden_role` |
 | 404 | `unknown_network` |
@@ -397,7 +397,7 @@ them.
   shared with the public list.
 
 **Gallery: one meaning.** A gallery model is the immutable, versioned document of §2. Until those ship
-(web-1.3.0), `list-networks=gallery` (#1342) lists unedited example copies as the stand-in. Login
+(web-1.3.0), `list-networks=gallery` lists nothing (#1882 withdrew #1342's stand-in of unedited example copies). Login
 doesn't add a third meaning.
 
 **Errors and access**
@@ -422,7 +422,7 @@ signed-in caller.** This section and the login ADR (#1350 §4) state the same po
 | Caller | May do | Limits |
 |---|---|---|
 | **`auth.mode=off`** (self-hosted, jar, Docker) | **everything in v1, with no credentials, as today.** `Bearer` headers are ignored | #1263's limits only |
-| **Anonymous, `auth.mode=on`** (no cookie, no token: scripts, curl, notebooks) | `GET /networks` (the gallery list), `GET /gallery/{id}@{v}`, the read-only gallery actions (`GET /gallery/{id}@{v}/actions/{action}?args=…` and its `POST` form, `query` included, with evidence in the request and nothing saved), `/api/v1/actions` (`/api/info` is exempt from every limit, §1) | §5's **`reads-per-second` / `read-burst` bucket per client address**. A 304 or a memo hit is free, and varying `args` spends only the caller's own bucket. `429 rate_limited` with `Retry-After` |
+| **Anonymous, `auth.mode=on`** (requests that send neither a cookie nor a token: scripts, curl, notebooks) | `GET /networks` (the gallery list), `GET /gallery/{id}@{v}`, the read-only gallery actions (`GET /gallery/{id}@{v}/actions/{action}?args=…` and its `POST` form, `query` included, with the evidence carried in the request; design: these routes must store neither the evidence nor any result and must not create or change a network. They are not built yet, and the shipped `/api/v1/networks/{id}/actions/{action}` routes are not this), `/api/v1/actions` (`/api/info` is exempt from every limit, §1) | §5's **`reads-per-second` / `read-burst` bucket per client address**. A 304 or a memo hit is free, and varying `args` spends only the caller's own bucket. `429 rate_limited` with `Retry-After` |
 | **Anonymous, `auth.mode=on`: not allowed** | creating or importing a network, MCP, and editing or deleting a guest or private network | **`401 login_required`** (no `WWW-Authenticate`), naming what a token unlocks. A guest or private network the caller can't read answers **`404 unknown_network`** instead, so ids aren't confirmed. **Legacy networks** follow the login ADR's `Authorizer` during the grace period: readable and editable by id, as today, until §4's announced end date |
 | **Guest** (the web studio's server-set cookie; browser only) | what the studio needs for the guest's own networks | the login ADR's guest limits (#1350 §4) |
 | **Token `read`**, or a signed-in session | the anonymous calls, plus the caller's own and shared networks, and `?scope=mine|shared` | a per-user read bucket |

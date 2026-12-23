@@ -1,0 +1,170 @@
+{
+  "name": "rel-salt",
+  "about": "Column kinds for the H5 loader (issue #2425), written from the documentation cited in 'doc' and the manifest, never from data values. Keys and time columns come from manifest.yaml. Columns not listed are classified by the plan's rules (section 2.3). Committed before its dry load (plan 1.8).",
+  "source": {
+    "repository": "stanford-star/relbench-v2-extra",
+    "revision": "6b02dae348f68ecf5b08d8587ccdc839c2c33e3e",
+    "licence": "CC BY-NC-SA 4.0 (SAP SALT)",
+    "files": {
+      "db/address.parquet": "7d572fd14842d32eeae7d7b952066c89190aa73da37d9dc6e243e35df6ecf6dc",
+      "db/customer.parquet": "ed995f6c6ea5ce4ca50dacad79d01add300eb1d313e0c2875e375483fd2394e1",
+      "db/salesdocument.parquet": "9e6beeb819c84347c72b4042892915f273295ceaf55978f100d2b78fefc58af7",
+      "db/salesdocumentitem.parquet": "691f1ace40cfebf71c5534f70f4f20d3b206ad7961db1cd49f5bf11275a73087",
+      "manifest.yaml": "e0dd3eba72cd75856d6abd4b0a38fbdb2e209246991239af1f8254891e9c2609"
+    }
+  },
+  "tables": {
+    "address": {
+      "columns": {
+        "COUNTRY": "categorical",
+        "REGION": "categorical"
+      }
+    },
+    "salesdocument": {
+      "columns": {
+        "SALESOFFICE": "categorical",
+        "SALESGROUP": "categorical",
+        "CUSTOMERPAYMENTTERMS": "categorical",
+        "SHIPPINGCONDITION": "categorical",
+        "SALESDOCUMENTTYPE": "categorical",
+        "SALESORGANIZATION": "categorical",
+        "DISTRIBUTIONCHANNEL": "categorical",
+        "ORGANIZATIONDIVISION": "categorical",
+        "BILLINGCOMPANYCODE": "categorical",
+        "TRANSACTIONCURRENCY": "categorical",
+        "HEADERINCOTERMSCLASSIFICATION": "categorical",
+        "CREATIONTIMESTAMP": "date"
+      }
+    },
+    "salesdocumentitem": {
+      "columns": {
+        "SALESDOCUMENTITEM": "id",
+        "PLANT": "categorical",
+        "SHIPPINGPOINT": "categorical",
+        "SALESDOCUMENTITEMCATEGORY": "categorical",
+        "PRODUCT": "categorical",
+        "ITEMINCOTERMSCLASSIFICATION": "categorical",
+        "CREATIONTIMESTAMP": "date"
+      }
+    }
+  },
+  "doc": {
+    "address.COUNTRY": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 4 (AddrOrgNamePostalAddress)",
+      "line": "Country Categorical (string) Country name"
+    },
+    "address.REGION": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 4 (AddrOrgNamePostalAddress)",
+      "line": "Region Categorical (string) Region name"
+    },
+    "salesdocument.BILLINGCOMPANYCODE": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 3 (SalesDocument)",
+      "line": "BillingCompanyCode Categorical (string) Company code to be billed"
+    },
+    "salesdocument.CREATIONTIMESTAMP": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 3 (SalesDocument)",
+      "line": "CreationDate Date (string) Date of sales document creation; CreationTime Time of day",
+      "note": "RelBench's single timestamp of the two; the manifest's time column"
+    },
+    "salesdocument.CUSTOMERPAYMENTTERMS": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 3 (SalesDocument)",
+      "line": "CustomerPaymentTerms Categorical (string) ID of the payment terms",
+      "note": "a RelBench target"
+    },
+    "salesdocument.DISTRIBUTIONCHANNEL": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 3 (SalesDocument)",
+      "line": "DistributionChannel Categorical (string) ID of the distribution channel"
+    },
+    "salesdocument.HEADERINCOTERMSCLASSIFICATION": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 3 (SalesDocument)",
+      "line": "IncotermsClassification Categorical (string) ID of the incoterms",
+      "note": "a RelBench target"
+    },
+    "salesdocument.ORGANIZATIONDIVISION": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 3 (SalesDocument)",
+      "line": "OrganizationDivision Categorical (string) ID of the organization division"
+    },
+    "salesdocument.SALESDOCUMENTTYPE": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 3 (SalesDocument)",
+      "line": "SalesDocumentType Categorical (string) Type of sales document"
+    },
+    "salesdocument.SALESGROUP": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 3 (SalesDocument)",
+      "line": "SalesGroup Categorical (string) ID of the sales group",
+      "note": "a RelBench target"
+    },
+    "salesdocument.SALESOFFICE": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 3 (SalesDocument)",
+      "line": "SalesOffice Categorical (string) ID of the sales office",
+      "note": "a coded unit, typed categorical by the paper; a RelBench target"
+    },
+    "salesdocument.SALESORGANIZATION": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 3 (SalesDocument)",
+      "line": "SalesOrganization Categorical (string) ID of the sales organization"
+    },
+    "salesdocument.SHIPPINGCONDITION": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 3 (SalesDocument)",
+      "line": "ShippingCondition Categorical (string) ID of the shipping condition",
+      "note": "a RelBench target"
+    },
+    "salesdocument.TRANSACTIONCURRENCY": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 3 (SalesDocument)",
+      "line": "TransactionCurrency Categorical (string) Currency code (EUR, USD, ...)"
+    },
+    "salesdocumentitem.CREATIONTIMESTAMP": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 3 (SalesDocument)",
+      "line": "CreationDate Date (string) Date of sales document creation; CreationTime Time of day",
+      "note": "RelBench's single timestamp; the manifest's time column"
+    },
+    "salesdocumentitem.ITEMINCOTERMSCLASSIFICATION": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 5 (SalesDocumentItem)",
+      "line": "IncotermsClassification Categorical (string) ID of the incoterms",
+      "note": "item level; a RelBench target"
+    },
+    "salesdocumentitem.PLANT": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 5 (SalesDocumentItem)",
+      "line": "Plant Categorical (string) ID of the plant",
+      "note": "a RelBench target"
+    },
+    "salesdocumentitem.PRODUCT": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 5 (SalesDocumentItem)",
+      "line": "Product Categorical (integer) ID of the product sold",
+      "note": "typed categorical by the paper; many items share a product and there is no product table"
+    },
+    "salesdocumentitem.SALESDOCUMENTITEM": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 5 (SalesDocumentItem)",
+      "line": "SalesDocumentItem Categorical (integer) ID of the sales document item",
+      "note": "the item's number within its document; with SALESDOCUMENT it names the row"
+    },
+    "salesdocumentitem.SALESDOCUMENTITEMCATEGORY": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 5 (SalesDocumentItem)",
+      "line": "SalesDocumentItemCategory Categorical (string) ID of the item category"
+    },
+    "salesdocumentitem.SHIPPINGPOINT": {
+      "source": "https://arxiv.org/html/2501.03413",
+      "where": "SALT paper, appendix Table 5 (SalesDocumentItem)",
+      "line": "ShippingPoint Categorical (string) ID of the shipping point",
+      "note": "a RelBench target"
+    }
+  }
+}

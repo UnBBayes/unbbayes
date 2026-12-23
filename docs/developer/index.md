@@ -10,7 +10,11 @@ Using UnBBayes from your own code, writing plug-ins, building and contributing.
 
 ## Using UnBBayes as a library
 
-- [Using UnBBayes as API](../wiki/using-unbbayes-as-api.md): load a network, compile it, enter evidence.
+- [Using UnBBayes as a library](library.md): a tested Java example (load, compile, evidence, query,
+  save) ([em português](../pt/biblioteca-java.md)).
+- [Using UnBBayes as API](../wiki/using-unbbayes-as-api.md) (wiki): more examples, including MEBN.
+- [Architecture](architecture.md): the core's packages and how they fit together
+  ([em português](../pt/arquitetura.md)).
 - [Action layer](action-layer.md): build, edit and query networks through named, validated, undoable
   actions with JSON in and out; the API behind the UnBBayes Assistant and the MCP server.
 - [MCP server](mcp-server.md): use UnBBayes from Claude Code, Claude Desktop, ChatGPT, claude.ai and
@@ -28,6 +32,8 @@ Using UnBBayes from your own code, writing plug-ins, building and contributing.
 
 ## Plug-ins
 
+- [Plug-ins: overview](plugins.md): JPF, `plugin.xml`, the extension points, the modules and how to
+  build them ([em português](../pt/plugins.md)).
 - [My first plug-in](../wiki/my-first-plug-in.md)
 - [Building a plug-in with Maven](../wiki/building-a-plug-in-with-eclipse.md)
 

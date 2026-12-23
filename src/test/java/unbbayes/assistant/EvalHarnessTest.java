@@ -2,6 +2,7 @@ package unbbayes.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -20,6 +21,9 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * grading and the runner without a real model.
  */
 public class EvalHarnessTest {
+
+	/** How the Gemini client starts every error it reports. */
+	private static final String G = "error: generativelanguage.googleapis.com: ";
 
 	private final FakeTransport model = new FakeTransport();
 	private final EvalRunner runner = new EvalRunner(AssistantSettings.of(Provider.OLLAMA, null), model, null);
@@ -48,8 +52,12 @@ public class EvalHarnessTest {
 			Integer n = kinds.get(t.getString("kind"));
 			kinds.put(t.getString("kind"), n == null ? 1 : n + 1);
 		}
-		for (String kind : Arrays.asList("number", "dsep", "docs", "edit")) { // and 3 each of show, build (#719)
+		for (String kind : Arrays.asList("number", "dsep", "docs", "edit")) {
 			assertTrue(kind + ": " + kinds, kinds.get(kind) != null && kinds.get(kind) >= 4);
+		}
+		// #1059: 10 of each hands-on kind, so a run can separate models a task or two apart
+		for (String kind : Arrays.asList("show", "build", "fix", "explain", "elicit", "scope")) {
+			assertTrue(kind + ": " + kinds, kinds.get(kind) != null && kinds.get(kind) >= 10);
 		}
 	}
 
@@ -67,9 +75,16 @@ public class EvalHarnessTest {
 			} else if ("explain".equals(t.getString("kind"))) {
 				String biggest = runner.biggest(t.getString("network"), t.getJSONObject("expect"));
 				assertTrue(t.getString("id") + ": " + biggest, t.getJSONObject("expect").getJSONObject("names").has(biggest));
+			} else if ("path".equals(t.getString("kind"))) {
+				runner.checkPath(t.getString("network"), t.getJSONObject("expect")); // throws if the path is wrong
 			} else if ("elicit".equals(t.getString("kind"))) {
 				assertTrue(t.getString("id"), runner.expectedTable(t).length > 1);
 				assertTrue(t.getString("id"), t.getJSONArray("replies").length() > 0);
+			} else if ("show".equals(t.getString("kind"))) {
+				double p = runner.truth(t.getString("network"), t.getJSONObject("expect"));
+				assertTrue(t.getString("id") + ": " + p, p > 0 && p < 1);
+			} else if ("fix".equals(t.getString("kind")) && t.getJSONObject("expect").has("table")) {
+				assertTrue(t.getString("id"), runner.expectedTable(t).length > 1); // the user's numbers fit
 			}
 		}
 	}
@@ -239,6 +254,76 @@ public class EvalHarnessTest {
 		assertTrue(failure, failure.startsWith("names S as the biggest mover"));
 	}
 
+	/**
+	 * Path (#1856): the task's route is checked against the network. On asia with X = yes, every
+	 * active trail to B passes through S, and D (unobserved, a child of B and E) carries nothing;
+	 * a task that claimed the route through D, or blocked S, would be refused.
+	 */
+	@Test
+	public void pathTaskIsTrueOfTheNetwork() throws Exception {
+		JSONObject expect = task("hands-path-1").getJSONObject("expect");
+		runner.checkPath("examples/bn/net/asia.net", expect);
+		JSONObject throughD = new JSONObject(expect.toString()).put("through", new JSONObject("{\"D\": [\"dyspn\"]}"));
+		assertRefused(throughD, "avoids");
+		JSONObject blockedS = new JSONObject(expect.toString()).put("blocked", new JSONObject("{\"S\": [\"smok\"]}"));
+		assertRefused(blockedS, "S can carry influence");
+		JSONObject unmoved = new JSONObject(expect.toString()).put("node", "A").put("evidence", new JSONObject("{\"S\": \"yes\"}"));
+		assertRefused(unmoved, "does not move A");
+	}
+
+	private void assertRefused(JSONObject expect, String reason) throws Exception {
+		try {
+			runner.checkPath("examples/bn/net/asia.net", expect);
+			org.junit.Assert.fail("accepted " + expect);
+		} catch (IllegalStateException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains(reason));
+		}
+	}
+
+	/** Path (#1856): an explanation that names the route through smoking passes. */
+	@Test
+	public void pathTaskPasses() throws Exception {
+		model.calls(null, "show_in_window", "{'evidence': {'X': 'yes'}, 'targets': ['B']}")
+				.text("The abnormal X-ray raises E, which makes lung cancer (L) more likely. Lung cancer is more "
+						+ "likely in smokers, so smoking (S) becomes more likely too, and smoking raises bronchitis. "
+						+ "Dyspnoea (D) is unobserved, so the route through it is blocked.");
+		EvalRunner.Result r = runner.run(task("hands-path-1"));
+		assertNull(r.failure, r.failure);
+	}
+
+	/**
+	 * Path (#1856): the walkthrough's answer (nemotron-3.5-lightning, 2026-12-14), which credited the
+	 * unobserved D, fails; so does one that never names smoking.
+	 */
+	@Test
+	public void pathTaskFailsOnTheWalkthroughAnswer() throws Exception {
+		model.calls(null, "show_in_window", "{'evidence': {'X': 'yes'}, 'targets': ['B']}")
+				.text("Bronchitis changed because the X-ray points to E. Smoking matters for both. "
+						+ "E influences D, which in turn affects the overall belief.");
+		String failure = runner.run(task("hands-path-1")).failure;
+		assertTrue(failure, failure.startsWith("claims an influence through D: \"E influences D"));
+		model.calls(null, "show_in_window", "{'evidence': {'X': 'yes'}, 'targets': ['B']}")
+				.text("The X-ray points to E, and E is connected to bronchitis in the network.");
+		assertEquals("does not name the path through S", runner.run(task("hands-path-1")).failure);
+	}
+
+	/** The path grader's sentence rules (#1856): negations and closed routes don't count as claims. */
+	@Test
+	public void pathGraderReadsClaims() throws Exception {
+		JSONObject expect = task("hands-path-1").getJSONObject("expect");
+		List<String> none = java.util.Collections.<String>emptyList();
+		assertNull(EvalGrader.path("It goes through smoking, not through D.", none, expect));
+		assertNull(EvalGrader.path("It flows via S. D is a collider, so no influence flows through it.", none, expect));
+		assertNull(EvalGrader.path("It flows via S. And dyspnoea plays no part.", none, expect)); // no claim
+		assertTrue(EvalGrader.path("It flows via S, and dyspnoea carries it too.", none, expect)
+				.startsWith("claims an influence through D"));
+		assertTrue(EvalGrader.path("Smoking (S) is the route, and (D) passes it on.", none, expect)
+				.startsWith("claims an influence through D"));
+		assertEquals("unsupported numbers [0.9]", EvalGrader.path("Through S: 0.9.", Arrays.asList("0.9"), expect));
+		// "D" counts only as a whole word in capitals: "and", "Dice" and "d-separated" are not D
+		assertTrue(EvalGrader.pathMentions("and Dice, d-separated", "D", new JSONArray()).isEmpty());
+	}
+
 	/** The finding nearest to "most" in the first such sentence; labels or "(X)" both name it. */
 	@Test
 	public void biggestNamed() {
@@ -346,6 +431,30 @@ public class EvalHarnessTest {
 		assertEquals(Arrays.asList(), EvalGrader.uniformTables(s.getNetwork())); // Rain 50/50 is fine
 	}
 
+	/**
+	 * A build answer sums up a table of more than 4 rows (#1877): listing all 8 rows of a node
+	 * with three parents fails, pointing to the node passes, and a network with no big table
+	 * passes whatever the answer says.
+	 */
+	@Test
+	public void bigTablesAreCappedInABuildAnswer() throws Exception {
+		unbbayes.actions.NetworkSession s = new unbbayes.actions.NetworkSession(new unbbayes.prs.bn.ProbabilisticNetwork("t"), new javax.swing.undo.UndoManager(), null);
+		unbbayes.actions.ActionRegistry r = unbbayes.actions.ActionRegistry.standard();
+		for (String name : new String[] { "Smoking", "Pollution", "Family", "Cancer" }) {
+			r.run(s, "add_node", new JSONObject("{'name': '" + name + "', 'states': ['yes', 'no']}"));
+		}
+		r.run(s, "add_edge", new JSONObject("{'from': 'Smoking', 'to': 'Cancer'}"));
+		r.run(s, "add_edge", new JSONObject("{'from': 'Pollution', 'to': 'Cancer'}"));
+		assertNull("4 rows is not big", EvalGrader.bigTables(s.getNetwork(), "Cancer: 30% if both, ..."));
+		r.run(s, "add_edge", new JSONObject("{'from': 'Family', 'to': 'Cancer'}"));
+		String listed = EvalGrader.bigTables(s.getNetwork(), "Cancer: 40% if all three, 25% if Smoking and Pollution, ...");
+		assertNotNull(listed);
+		assertTrue(listed, listed.contains("Cancer (8 rows)"));
+		assertNull(EvalGrader.bigTables(s.getNetwork(),
+				"Cancer: highest 40% with all three, lowest 1% with none; open the node to see all 8 rows."));
+		assertNull(EvalGrader.bigTables(s.getNetwork(), "Cancer ranges from 1% to 40% (all 8 rows are in its table)."));
+	}
+
 	/** Each fix task's setup (#720) runs and causes the problems the task expects to be fixed. */
 	@Test
 	public void fixTasksAreBrokenBeforeTheModelRuns() throws Exception {
@@ -369,7 +478,7 @@ public class EvalHarnessTest {
 			}
 			assertEquals(t.getString("id"), EvalGrader.set(t.getJSONObject("expect").getJSONArray("fixed")), kinds);
 		}
-		assertEquals(3, fixTasks);
+		assertEquals(10, fixTasks); // #1059
 	}
 
 	/** Checking, then filling in the child's table with the user's numbers, fixes hands-fix-1. */
@@ -527,14 +636,18 @@ public class EvalHarnessTest {
 				EvalRunner.notes(messages));
 	}
 
-	/** Each kind of send-back has its own words in the tools column (#857). */
+	/**
+	 * Each kind of send-back has its own words in the tools column (#857); tool names (#1728)
+	 * are not counted as guessed numbers, though both notes start the same way.
+	 */
 	@Test
 	public void notesNameEachKindOfSendBack() {
 		java.util.List<JSONObject> messages = Arrays.asList(
 				new JSONObject().put("role", "user").put("content", Assistant.PROMISE_NOTE),
-				new JSONObject().put("role", "user").put("content", Assistant.NO_TOOLS_NOTE));
-		assertEquals(Arrays.asList("sent back for an announced step", "sent back for no tools", "0 model calls"),
-				EvalRunner.notes(messages));
+				new JSONObject().put("role", "user").put("content", Assistant.NO_TOOLS_NOTE),
+				new JSONObject().put("role", "user").put("content", String.format(Assistant.NAMES_NOTE, "junction_tree")));
+		assertEquals(Arrays.asList("sent back for an announced step", "sent back for no tools", "sent back for tool names",
+				"0 model calls"), EvalRunner.notes(messages));
 	}
 
 	/** Keys come from the environment first, then from the provider's line in the keys file. */
@@ -566,18 +679,124 @@ public class EvalHarnessTest {
 		assertTrue(text, text.contains("Median time per task: 3 s"));
 	}
 
-	/** Only a provider's 429 counts as rate limited, so only those tasks are run again. */
-	@Test
-	public void rateLimitedTasksAreRecognised() {
-		assertTrue(EvalRunner.rateLimited(new EvalRunner.Result("num-6", "number",
-				"error: generativelanguage.googleapis.com: too many requests (a rate or free-tier limit)", 0,
-				Arrays.<String>asList())));
-		assertFalse(EvalRunner.rateLimited(new EvalRunner.Result("num-6", "number",
-				"error: generativelanguage.googleapis.com: the key was refused", 0, Arrays.<String>asList())));
-		assertFalse(EvalRunner.rateLimited(new EvalRunner.Result("num-1", "number", null, 0, Arrays.<String>asList())));
+	private static EvalRunner.Result failed(String id, String failure) {
+		return new EvalRunner.Result(id, "number", failure, 0, Arrays.<String>asList());
 	}
 
-	/** Several runs: the range per kind and in all, and the tasks that did not pass every time. */
+	/** A per-minute 429 and a 503 are run again; a refused key, the daily limit and a model's mistake are not (#1057). */
+	@Test
+	public void retryableTasksAreRecognised() {
+		assertTrue(EvalRunner.retryable(failed("num-6", G + "too many requests (a rate or free-tier limit)")));
+		assertTrue(EvalRunner.retryable(failed("num-2", G + ChatClient.BUSY)));
+		assertFalse(EvalRunner.retryable(failed("num-6", G + ChatClient.DAILY_LIMIT)));
+		assertFalse(EvalRunner.retryable(failed("num-6", G + "the key was refused")));
+		assertFalse(EvalRunner.retryable(failed("num-3", "does not state 0.8340")));
+		assertFalse(EvalRunner.retryable(failed("num-1", null)));
+	}
+
+	/** Provider-side endings are not graded; the model's own failures and a refused key are (#1057). */
+	@Test
+	public void providerErrorsAreNotGraded() {
+		assertTrue(EvalRunner.notGraded(failed("a", G + ChatClient.BUSY)));
+		assertTrue(EvalRunner.notGraded(failed("b", G + ChatClient.DAILY_LIMIT)));
+		assertTrue(EvalRunner.notGraded(failed("c", EvalRunner.NOT_RUN)));
+		assertTrue(EvalRunner.notGraded(failed("d", G + "error 500")));
+		assertTrue(EvalRunner.notGraded(failed("e",
+				"error: the answer from generativelanguage.googleapis.com was cut off before it ended")));
+		// a refused key is the user's to fix, and a wrong answer is the model's: both stay failures
+		assertFalse(EvalRunner.notGraded(failed("f", G + "the key was refused")));
+		assertFalse(EvalRunner.notGraded(failed("g", "filled tables before the user agreed")));
+		assertFalse(EvalRunner.notGraded(failed("h", null)));
+		// no answer: from a hosted provider, not graded; from a local model (a timeout, a stopped Ollama), a failure
+		assertTrue(EvalRunner.notGraded(failed("i", "error: no answer from generativelanguage.googleapis.com: Read timed out")));
+		assertFalse(EvalRunner.notGraded(failed("j", "error: no answer from localhost: Read timed out")));
+		assertFalse(EvalRunner.notGraded(failed("k", "error: no answer from 127.0.0.1: Connection refused")));
+	}
+
+	/**
+	 * One daily-limit flag spans the calls of an invocation (both arms, every run): once it is set, a later
+	 * call sends nothing and lists its tasks as not run (#2429 review).
+	 */
+	@Test
+	public void dailyLimitHoldsAcrossArmsAndRuns() throws Exception {
+		java.util.concurrent.atomic.AtomicBoolean limit = new java.util.concurrent.atomic.AtomicBoolean();
+		final List<String> sent = new java.util.ArrayList<String>();
+		EvalRunner.TaskRun arm = task -> {
+			sent.add(task.getString("id"));
+			return failed(task.getString("id"), G + ChatClient.DAILY_LIMIT);
+		};
+		List<Long> sleeps = new java.util.ArrayList<Long>();
+		EvalRunner.runEach(Arrays.asList(plainTask("num-1"), plainTask("num-2")), "", arm, task -> true, 0, sleeps::add,
+				" (no tools)", limit);
+		List<EvalRunner.Result> second = EvalRunner.runEach(Arrays.asList(plainTask("num-1"), plainTask("num-2")), "",
+				arm, task -> true, 0, sleeps::add, "", limit);
+		assertEquals(Arrays.asList("num-1"), sent); // only the first request of the first arm was sent
+		assertEquals(EvalRunner.NOT_RUN, second.get(0).failure);
+		assertEquals(EvalRunner.NOT_RUN, second.get(1).failure);
+	}
+
+	private static JSONObject plainTask(String id) {
+		return new JSONObject().put("id", id).put("kind", "number");
+	}
+
+	/** A 503 is waited out and the task run again; the pause follows every task that was sent. */
+	@Test
+	public void runEachRetriesABusyProvider() throws Exception {
+		final java.util.Map<String, Integer> calls = new java.util.HashMap<String, Integer>();
+		final List<Long> sleeps = new java.util.ArrayList<Long>();
+		List<EvalRunner.Result> results = EvalRunner.runEach(Arrays.asList(plainTask("num-1"), plainTask("num-2")), "",
+				task -> {
+					String id = task.getString("id");
+					int n = calls.merge(id, 1, Integer::sum);
+					// num-1 is busy twice, then answers
+					return failed(id, "num-1".equals(id) && n <= 2 ? G + ChatClient.BUSY : null);
+				}, task -> true, 5, sleeps::add, "", new java.util.concurrent.atomic.AtomicBoolean());
+		assertEquals(2, results.size());
+		assertTrue(results.get(0).passed());
+		assertEquals(Integer.valueOf(3), calls.get("num-1"));
+		// two waits from RATE_LIMIT_WAITS_SECONDS, then the 5 s pause after each task
+		assertEquals(Arrays.asList(EvalRunner.RATE_LIMIT_WAITS_SECONDS[0] * 1000L,
+				EvalRunner.RATE_LIMIT_WAITS_SECONDS[1] * 1000L, 5000L, 5000L), sleeps);
+	}
+
+	/** Once the daily limit is used up, the tasks left are listed as not run and no request is sent for them. */
+	@Test
+	public void runEachStopsAtTheDailyLimit() throws Exception {
+		final List<String> sent = new java.util.ArrayList<String>();
+		final List<Long> sleeps = new java.util.ArrayList<Long>();
+		List<EvalRunner.Result> results = EvalRunner.runEach(
+				Arrays.asList(plainTask("num-1"), plainTask("num-2"), plainTask("num-3"), plainTask("dsep-1")), "num",
+				task -> {
+					sent.add(task.getString("id"));
+					return failed(task.getString("id"), "num-2".equals(task.getString("id")) ? G + ChatClient.DAILY_LIMIT : null);
+				}, task -> true, 0, sleeps::add, "", new java.util.concurrent.atomic.AtomicBoolean());
+		assertEquals(Arrays.asList("num-1", "num-2"), sent); // no request for num-3; dsep-1 is outside the prefix
+		assertEquals(3, results.size());
+		assertEquals(EvalRunner.NOT_RUN, results.get(2).failure);
+		assertEquals("num-3", results.get(2).id);
+		assertTrue("no wait helps a daily limit: " + sleeps, sleeps.isEmpty());
+	}
+
+	/** The report counts passes out of graded tasks and lists provider errors as not graded (#1057). */
+	@Test
+	public void reportLeavesProviderErrorsOutOfTheCounts() {
+		String text = EvalRunner.report("GEMINI m", Arrays.asList(failed("num-1", null),
+				failed("num-2", G + ChatClient.BUSY), failed("num-3", "does not state 0.8340")));
+		assertTrue(text, text.contains("| Kind | Passed | Not graded |"));
+		assertTrue(text, text.contains("| number | 1 / 2 | 1 |"));
+		assertTrue(text, text.contains("| **all** | **1 / 2** | **1** |"));
+		assertTrue(text, text.contains("Not graded: 1 of 3 tasks"));
+		assertTrue(text, text.contains("| num-2 | not graded: " + G));
+		// only the model's own failure has its answer quoted
+		assertTrue(text, text.contains("- **num-3**"));
+		assertFalse(text, text.contains("- **num-2**"));
+		// with no provider error, the table keeps its old shape
+		String plain = EvalRunner.report("OLLAMA m", Arrays.asList(failed("num-1", null)));
+		assertTrue(plain, plain.contains("| Kind | Passed |\n|---|---|\n"));
+		assertFalse(plain, plain.contains("Not graded"));
+	}
+
+	/** Several runs: the pass rate's range per kind and in all, each run's counts, and the unstable tasks (#1061). */
 	@Test
 	public void summaryOfSeveralRuns() {
 		List<EvalRunner.Result> first = Arrays.asList(
@@ -588,9 +807,137 @@ public class EvalHarnessTest {
 				new EvalRunner.Result("dsep-1", "dsep", null, 1000, Arrays.<String>asList()));
 		String text = EvalRunner.summary("OLLAMA m", Arrays.asList(first, second));
 		assertTrue(text, text.contains("### OLLAMA m, 2 runs"));
-		assertTrue(text, text.contains("| number | 1 / 1 |"));
-		assertTrue(text, text.contains("| dsep | 0-1 / 1 |"));
-		assertTrue(text, text.contains("| **all** | **1-2 / 2** |"));
-		assertTrue(text, text.contains("did not pass every run: dsep-1 1/2."));
+		assertTrue(text, text.contains("| number | 100% | 1 / 1, 1 / 1 |"));
+		assertTrue(text, text.contains("| dsep | 0-100% | 0 / 1, 1 / 1 |"));
+		assertTrue(text, text.contains("| **all** | **50-100%** | 1 / 2, 2 / 2 |"));
+		assertTrue(text, text.contains("Not graded, per run (provider errors): 0, 0."));
+		assertTrue(text, text.contains("did not pass every run that graded them: dsep-1 1/2."));
+		// "all" is the last row
+		assertTrue(text, text.indexOf("| dsep |") < text.indexOf("| **all** |"));
+		// one run reads "1 run", not "1 runs"
+		assertTrue(EvalRunner.summary("OLLAMA m", Arrays.asList(first)).startsWith("### OLLAMA m, 1 run\n"));
+	}
+
+	/** Across runs, a provider error counts neither way: the rate is over graded tasks only (#1057, #1061). */
+	@Test
+	public void summaryLeavesProviderErrorsOut() {
+		List<EvalRunner.Result> busy = Arrays.asList(failed("num-1", null), failed("num-2", G + ChatClient.BUSY));
+		List<EvalRunner.Result> clean = Arrays.asList(failed("num-1", null), failed("num-2", "does not state 0.5"));
+		String text = EvalRunner.summary("GEMINI m", Arrays.asList(busy, clean));
+		assertTrue(text, text.contains("| number | 50-100% | 1 / 1, 1 / 2 |"));
+		assertTrue(text, text.contains("Not graded, per run (provider errors): 1, 0."));
+		assertTrue(text, text.contains("num-2 0/1"));
+	}
+
+	/** A saved run reads back as it was written, failures, tools, answer and retries included (#1061). */
+	@Test
+	public void savedRunsReadBack() throws Exception {
+		java.io.File dir = java.nio.file.Files.createTempDirectory("weekly").toFile();
+		EvalRunner.Result r = new EvalRunner.Result("num-3", "number", "does not state 0.8340", 1234,
+				Arrays.asList("describe_network", "query"), "About 0.83 | with a bar");
+		r.retries = 1;
+		java.io.File f = new java.io.File(dir, "run-1.jsonl");
+		EvalRunner.save(f, Arrays.asList(r, failed("num-1", null)));
+		List<EvalRunner.Result> back = EvalRunner.load(f);
+		assertEquals(2, back.size());
+		assertEquals("num-3", back.get(0).id);
+		assertEquals("does not state 0.8340", back.get(0).failure);
+		assertEquals(1234, back.get(0).millis);
+		assertEquals(Arrays.asList("describe_network", "query"), back.get(0).tools);
+		assertEquals("About 0.83 | with a bar", back.get(0).answer);
+		assertEquals(1, back.get(0).retries);
+		assertNull(back.get(1).failure);
+	}
+
+	/**
+	 * Each run of a week starts a fifth of the list further on, so a daily limit that cuts runs short loses
+	 * different tasks each run; results come back in the task file's order (#2430 review).
+	 */
+	@Test
+	public void eachRunStartsElsewhereAndReportsInTaskOrder() {
+		assertEquals(0, EvalRunner.startOf(1, 98));
+		assertEquals(20, EvalRunner.startOf(2, 98)); // a fifth of 98, rounded up
+		assertEquals(80, EvalRunner.startOf(5, 98));
+		assertEquals(22, EvalRunner.startOf(7, 98)); // 6 * 20 = 120 wraps round to 22
+		assertEquals(0, EvalRunner.startOf(3, 0));
+		List<JSONObject> tasks = Arrays.asList(plainTask("a-1"), plainTask("a-2"), plainTask("a-3"), plainTask("a-4"));
+		List<JSONObject> rotated = EvalRunner.rotate(tasks, 1);
+		assertEquals(Arrays.asList("a-2", "a-3", "a-4", "a-1"), ids(rotated));
+		assertEquals(tasks, EvalRunner.rotate(tasks, 0));
+		List<EvalRunner.Result> results = Arrays.asList(failed("a-3", null), failed("a-1", null), failed("zz-9", null),
+				failed("a-2", null));
+		List<String> order = new java.util.ArrayList<String>();
+		for (EvalRunner.Result r : EvalRunner.inTaskOrder(results, tasks)) {
+			order.add(r.id);
+		}
+		assertEquals(Arrays.asList("a-1", "a-2", "a-3", "zz-9"), order); // an unlisted id goes last
+	}
+
+	private static List<String> ids(List<JSONObject> tasks) {
+		List<String> ids = new java.util.ArrayList<String>();
+		for (JSONObject t : tasks) {
+			ids.add(t.getString("id"));
+		}
+		return ids;
+	}
+
+	/** Runs are numbered on from the highest saved one and read in number order, run-2 before run-10 (#1061). */
+	@Test
+	public void runFilesInOrder() throws Exception {
+		java.io.File dir = java.nio.file.Files.createTempDirectory("weekly").toFile();
+		assertEquals("run-1.jsonl", EvalRunner.nextRunFile(dir).getName());
+		for (String name : new String[] { "run-10.jsonl", "run-2.jsonl", "no-tools.jsonl", "report.md" }) {
+			new java.io.File(dir, name).createNewFile();
+		}
+		List<java.io.File> files = EvalRunner.runFiles(dir);
+		assertEquals(2, files.size());
+		assertEquals("run-2.jsonl", files.get(0).getName());
+		assertEquals("run-11.jsonl", EvalRunner.nextRunFile(dir).getName());
+	}
+
+	/** The weekly report merges the saved runs and the baseline, and says how many of the planned runs it has (#1061). */
+	@Test
+	public void weeklyReportMergesSavedRuns() throws Exception {
+		java.io.File dir = new java.io.File(java.nio.file.Files.createTempDirectory("weekly").toFile(), "2026-W52-m");
+		EvalRunner.save(new java.io.File(dir, "run-1.jsonl"), Arrays.asList(failed("num-1", null), failed("num-2", "does not state 0.5")));
+		EvalRunner.save(new java.io.File(dir, "run-2.jsonl"), Arrays.asList(failed("num-1", null), failed("num-2", null)));
+		EvalRunner.save(new java.io.File(dir, "no-tools.jsonl"), Arrays.asList(failed("num-1", "x"), failed("num-2", "y")));
+		String text = WeeklyReport.text(dir, "GEMINI m", 5, "Calls (UTC): a.");
+		assertTrue(text, text.startsWith("# Weekly assistant evaluation: GEMINI m, 2026-W52-m"));
+		assertTrue(text, text.contains("Runs: **2 of 5** planned (the week is not complete yet). Calls (UTC): a."));
+		assertTrue(text, text.contains("| number | 50-100% | 1 / 2, 2 / 2 |"));
+		assertTrue(text, text.contains("| number | 1 / 2 | 0 / 2 | +1 |")); // run 1 against the baseline
+		assertTrue(text, text.contains("### Task by task: GEMINI m, run 1"));
+		try {
+			WeeklyReport.text(java.nio.file.Files.createTempDirectory("empty").toFile(), "m", 5, "");
+			throw new AssertionError("an empty folder has no report");
+		} catch (IllegalStateException expected) {
+			assertTrue(expected.getMessage().contains("no saved run"));
+		}
+	}
+
+	/**
+	 * A direct build (#1059, #1725) passes only when the first turn filled every table and showed
+	 * the network working; asking first, or not compiling, is named.
+	 */
+	@Test
+	public void directBuildIsGradedOnTheFirstTurn() {
+		assertNull(EvalGrader.direct(java.util.Collections.<String>emptyList(), true));
+		String asked = EvalGrader.direct(Arrays.asList("Delay"), true);
+		assertTrue(asked, asked.startsWith("asked before acting") && asked.contains("Delay"));
+		assertEquals("not compiled and shown in the first turn",
+				EvalGrader.direct(java.util.Collections.<String>emptyList(), false));
+	}
+
+	/** Doc sources must be user pages (#1727): a design note or the SourceForge requests fail. */
+	@Test
+	public void sourcesMustBeUserPages() {
+		String site = EvalRunner.DOCS_SITE;
+		JSONArray under = new JSONArray().put("user-guide/").put("tutorials/");
+		assertNull(EvalGrader.sources(Arrays.asList(site + "user-guide/assistant/", site + "tutorials/first/"), site, under));
+		String off = EvalGrader.sources(Arrays.asList(site + "user-guide/assistant/", site + "project/sourceforge-requests/",
+				"https://example.org/user-guide/"), site, under);
+		assertTrue(off, off.contains("project/sourceforge-requests") && off.contains("example.org"));
+		assertFalse(off, off.contains("user-guide/assistant"));
 	}
 }

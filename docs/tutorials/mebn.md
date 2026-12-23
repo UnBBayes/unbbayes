@@ -36,6 +36,17 @@ UnBBayes again: **File > Open** now opens `.ubf` files (MTheories), and the tool
 MEBN. The last two sections also use the **MEBN Noisy-MAX** plug-in
 (`unbbayes.prs.mebn.ssbn.noisymax-<version>-dist.zip`) and the **MEBN Gibbs** plug-in
 (`unbbayes.prs.mebn.simulation.sampling.GibbsSampling-<version>-dist.zip`), installed the same way.
+MEBN Gibbs needs two more plug-ins, which you install the same way: the Gibbs sampling plug-in
+(`unbbayes.simulation.sampling.GibbsSampling-<version>-dist.zip`) and the one it needs, Monte Carlo sampling
+(`unbbayes.simulation.montecarlo.sampling-<version>-dist.zip`). If one of them is missing, **Grounded Gibbs Sampling**
+is not in the **SSBN Algorithm** list, and UnBBayes prints a warning on the console that names the missing plug-in.
+
+### Find the plug-in
+
+Open **File > New...**: **MEBN** has its own icon, an MFrag; the same icon is on its tool-bar button. Since MEBN 1.21.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
+
+![File > New... with BN and MEBN and their icons](../assets/tutorials/mebn/light/00-menu.png#only-light)
+![File > New... with BN and MEBN and their icons](../assets/tutorials/mebn/dark/00-menu.png#only-dark)
 
 ## The model
 
@@ -237,6 +248,14 @@ points on `or.ubf` and 0.3 points on the Starship query, which took 2 to 8 secon
 exact and fast on SSBNs of this size; Gibbs sampling pays off when the SSBN is too large for exact inference.
 If Gibbs does warn (for example, when it hits the 10-second limit before the chains agree), the warning gives
 the largest R-hat and standard error, and the probabilities may be off by more than 2 points.
+
+**When an SSBN is too large.** A node's table has a cell for each combination of its states and its parents'
+states, so it doubles with each two-state parent: with 30 entities, `OR__a` would read 30 `Parent` nodes and need
+2^31 cells. Before it builds any table, a query checks every node's table against a budget that follows the heap (its size
+over 2,048 bytes a cell, and at least 1,048,576 cells: 4,194,304 on an 8 GB heap), and the estimated junction tree against 100,000,000 cells. Over either one, the query stops at once with an error that
+names the node (or the largest clique), its size, the budget and the heap, instead of running out of memory minutes later.
+Query with fewer entities, add findings that narrow the parents, or raise a budget by starting UnBBayes with
+`-Dunbbayes.mebn.maxTableCells=<cells>` or `-Dunbbayes.mebn.maxJunctionTreeCells=<cells>` (0 turns the check off).
 
 !!! quote "Cite the MEBN and PR-OWL work"
     For work that uses MEBN or PR-OWL in UnBBayes, cite the 2010 chapter:

@@ -14,7 +14,8 @@ import org.json.JSONObject;
 /**
  * The actions a client can call, by name, and the one way to run them (issue #486).
  * <p>
- * {@link #standard()} has every core action. Plug-ins and clients can {@link #register} more
+ * {@link #standard()} has every core action, and the learning actions when the Learning
+ * plug-in is on the class path ({@link LearningActions}, #1088). Plug-ins and clients can {@link #register} more
  * (the plan's section 3: plug-ins bring their own actions). {@link #run} never throws: it
  * returns a failed {@link ActionResult} instead, so a client (the MCP server, the assistant)
  * can hand any outcome straight back to a model.
@@ -60,6 +61,13 @@ public class ActionRegistry {
 		for (Action action : HistoryActions.all()) {
 			ret.register(action);
 		}
+		// load_data, learn_network and fit_cpts, only when a learner is on the class path (#1088, D2)
+		DataLearner learner = LearningActions.findLearner();
+		if (learner != null) {
+			for (Action action : LearningActions.all(learner)) {
+				ret.register(action);
+			}
+		}
 		ret.register(new Batch(ret));
 		return ret;
 	}
@@ -73,8 +81,21 @@ public class ActionRegistry {
 	 * @param removed the names of the actions to leave out
 	 */
 	public static ActionRegistry standardWithout(Set<String> removed) {
+		return without(standard(), removed);
+	}
+
+	/**
+	 * A registry with every action of {@code full} except {@code removed}, and a {@code batch} bound to it, so no
+	 * call, not even one inside a batch, can reach a removed action (#749). {@link #standardWithout(Set)} is this
+	 * applied to {@link #standard()}; a program that adds actions of its own (a learner, #2188) filters its own
+	 * registry the same way. {@code full} is not changed.
+	 *
+	 * @param full    the registry to start from
+	 * @param removed the names of the actions to leave out; {@code batch} itself cannot be removed
+	 */
+	public static ActionRegistry without(ActionRegistry full, Set<String> removed) {
 		ActionRegistry ret = new ActionRegistry();
-		for (Action action : standard().getActions()) {
+		for (Action action : full.getActions()) {
 			if (!"batch".equals(action.getName()) && !removed.contains(action.getName())) {
 				ret.register(action);
 			}

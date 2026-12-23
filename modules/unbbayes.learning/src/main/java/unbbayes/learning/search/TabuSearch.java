@@ -91,7 +91,7 @@ public class TabuSearch extends LocalSearch<TabuSearch> {
 			for (Candidate candidate : legalMoves(dag, familyScores)) {
 				boolean aspires = current + candidate.getGain() > bestScore + MIN_GAIN;
 				if ((aspires || !tabu.contains(candidate.getMove()))
-						&& (chosen == null || candidate.getGain() > chosen.getGain())) {
+						&& (chosen == null || clearlyBetter(candidate.getGain(), chosen.getGain()))) {
 					chosen = candidate;
 				}
 			}
@@ -116,6 +116,6 @@ public class TabuSearch extends LocalSearch<TabuSearch> {
 				sinceBest++;
 			}
 		}
-		return new SearchResult("tabu", score, best, bestScore, trace, moves, 0);
+		return new SearchResult("tabu", score, best, bestScore, trace, moves, 0, stoppedEarly());
 	}
 }

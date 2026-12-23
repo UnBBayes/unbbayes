@@ -1,0 +1,9 @@
+{
+  "GISReport": ["OffRoad", "Road", "VeryRough"],
+  "ImageTypeReport": ["NonVehicle", "Tracked", "Wheeled"],
+  "MTI": ["Fast", "Medium", "NoReport", "Slow"],
+  "ObjectType": ["NonVehicle", "Tracked", "Wheeled"],
+  "Speed": ["Fast", "Medium", "Slow", "Stationary", "VeryFast"],
+  "TerrainType": ["OffRoad", "Road", "VeryRough"],
+  "Weather": ["Clear", "Cloudy"]
+}

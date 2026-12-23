@@ -1,10 +1,22 @@
-UNBBAYES PLUGIN - UNBMINER VERSION 1.2.9
+UNBBAYES PLUGIN - UNBMINER VERSION 1.3.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Needs core 4.38.64 or later (the first that draws SVG icons of plug-in menu items).
+
+FEATURE LIST
+Number	Request ID	Summary
+1	1810		The UnBMiner item of the Tools menu and tool bar has an SVG icon (a data set and a magnifier) that follows the light and dark themes.
+2	1478		The neural network's training chart follows the light and dark themes and marks its axes at round values. It is drawn by UnBMiner itself instead of Ptolemy's PtPlot, and MiGLayout 5.3 comes from Maven Central, so the plug-in no longer carries jars of its own (it can be published to Maven Central).
 
 BUG LIST
 Number	Request ID	Summary
 9	517		UnBMiner window titles, status texts, the tree's top node and the discretize window ignored the interface language.
+10	2097		The neural network's chart tab was spelled "Trainning Chart" in English; it is now "Training Chart".
+
+
+UNBBAYES PLUGIN - UNBMINER VERSION 1.2.9
+----------------------------
+Released with UnBBayes 4.49.0. No bug fixes or features: the version step came with the build change to the org.unbbayes Maven groupId and Central's POM metadata (#1474). This section was missing when 4.49.0 shipped (#2318).
 
 
 UNBBAYES PLUGIN - UNBMINER VERSION 1.2.8

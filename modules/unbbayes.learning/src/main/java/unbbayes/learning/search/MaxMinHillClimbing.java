@@ -2,7 +2,10 @@ package unbbayes.learning.search;
 
 import java.util.Arrays;
 
+import unbbayes.learning.LearningBudget;
+import unbbayes.learning.LearningCancelledException;
 import unbbayes.learning.StructureConstraints;
+import unbbayes.learning.constraint.BudgetedIndependenceTest;
 import unbbayes.learning.constraint.ContingencyTest;
 import unbbayes.learning.constraint.MaxMinParentsChildren;
 import unbbayes.learning.score.BicScore;
@@ -28,8 +31,9 @@ import unbbayes.learning.score.LocalScore;
  * score that gives equivalent networks the same score, the column order can change which arcs it
  * orients first and the local optimum it reaches.
  * <p>
- * Rows with a missing value ({@code -1}) are left out once, before both phases, so the tests and
- * the score use the same rows (as {@link DiscreteData} does).
+ * Rows with a missing value ({@code -1}) are left out once, before both phases: both are built
+ * from one {@link DiscreteData} ({@link ContingencyTest#fromData}, #888), so the tests and the
+ * score use the same rows.
  * <pre>
  * SearchResult result = new MaxMinHillClimbing(names, arities, rows, null)
  *         .setAlpha(0.05).setScore(Scores.parse("BDEU:10")).setTabu(true).learn();
@@ -39,14 +43,13 @@ import unbbayes.learning.score.LocalScore;
 public class MaxMinHillClimbing {
 
 	private final String[] names;
-	private final int[] arities;
-	private final int[][] rows;
-	private final int[] counts;
-	private final int dropped;
+	/** The one data table of both phases (#888): the tests and the score count the same rows. */
+	private final DiscreteData data;
 
 	private double alpha = MaxMinParentsChildren.DEFAULT_ALPHA;
 	private int maxConditioningSize = -1;
 	private LocalScore score = new BicScore();
+	private LearningBudget budget = LearningBudget.unlimited();
 	private boolean tabu;
 	private int tabuSize = TabuSearch.DEFAULT_TABU_SIZE;
 	private int maxNoImprovement = TabuSearch.DEFAULT_MAX_NO_IMPROVEMENT;
@@ -70,36 +73,8 @@ public class MaxMinHillClimbing {
 		if (counts != null && counts.length != rows.length) {
 			throw new IllegalArgumentException(rows.length + " rows but " + counts.length + " counts");
 		}
-		int kept = 0;
-		boolean[] complete = new boolean[rows.length];
-		for (int r = 0; r < rows.length; r++) {
-			complete[r] = true;
-			for (int c = 0; c < names.length && c < rows[r].length; c++) {
-				if (rows[r][c] == DiscreteData.MISSING) {
-					complete[r] = false;
-				}
-			}
-			if (complete[r]) {
-				kept++;
-			}
-		}
-		int[][] keptRows = new int[kept][];
-		int[] keptCounts = counts == null ? null : new int[kept];
-		int k = 0;
-		for (int r = 0; r < rows.length; r++) {
-			if (complete[r]) {
-				if (keptCounts != null) {
-					keptCounts[k] = counts[r];
-				}
-				keptRows[k++] = rows[r];
-			}
-		}
 		this.names = names.clone();
-		this.arities = arities.clone();
-		this.rows = keptRows;
-		this.counts = keptCounts;
-		this.dropped = rows.length - kept;
-		DiscreteData.withCounts(this.names, this.arities, this.rows, this.counts); // checks the values
+		this.data = DiscreteData.withCounts(this.names, arities.clone(), rows, counts);
 	}
 
 	/**
@@ -189,18 +164,39 @@ public class MaxMinHillClimbing {
 	}
 
 	/**
+	 * Sets one time limit and cancel switch for both phases (#1090). The skeleton checks it before
+	 * every test and the search before every candidate move. If the time runs out during the
+	 * skeleton, no arc may be added and the result is the start (the required arcs); during the
+	 * search, the best structure so far. Either way {@link SearchResult#isStoppedEarly()} is true. A
+	 * cancel throws {@link LearningCancelledException}.
+	 *
+	 * @param budget the budget; null for unlimited. Make a fresh one per run.
+	 * @return this
+	 */
+	public MaxMinHillClimbing setBudget(LearningBudget budget) {
+		this.budget = budget == null ? LearningBudget.unlimited() : budget;
+		return this;
+	}
+
+	/**
 	 * Runs both phases.
 	 *
 	 * @return the search's result; {@link #getSkeleton()} holds the skeleton it was limited to.
 	 * @throws IllegalArgumentException if the constraints are invalid.
 	 */
 	public SearchResult learn() {
-		ContingencyTest test = new ContingencyTest(rows, arities, counts, ContingencyTest.Statistic.G_SQUARED);
+		ContingencyTest contingency = ContingencyTest.fromData(data, ContingencyTest.Statistic.G_SQUARED);
+		BudgetedIndependenceTest test = new BudgetedIndependenceTest(contingency, budget);
 		MaxMinParentsChildren mmpc = new MaxMinParentsChildren(test, Arrays.asList(names)).setAlpha(alpha)
 				.setMaxConditioningSize(maxConditioningSize);
-		skeleton = mmpc.skeleton();
-		testCount = mmpc.getTestCount();
-		DataScore dataScore = new DataScore(DiscreteData.withCounts(names, arities, rows, counts), score);
+		try {
+			skeleton = mmpc.skeleton();
+		} catch (BudgetedIndependenceTest.OutOfTime expired) {
+			// no finished skeleton: allow no arc, so the search (whose budget has run out too) keeps the start
+			skeleton = new boolean[names.length][names.length];
+		}
+		testCount = test.getTestCount();
+		DataScore dataScore = new DataScore(data, score);
 		LocalSearch<?> search;
 		if (tabu) {
 			search = new TabuSearch(dataScore).setTabuSize(tabuSize).setMaxNoImprovement(maxNoImprovement);
@@ -211,7 +207,7 @@ public class MaxMinHillClimbing {
 		if (maxParents >= 0) {
 			search.setMaxParents(maxParents);
 		}
-		return search.setCandidateParents(skeleton).setConstraints(constraints).search();
+		return search.setCandidateParents(skeleton).setConstraints(constraints).setBudget(budget).search();
 	}
 
 	/** @return the skeleton of the last {@link #learn()}: {@code [x][y]} whether x - y; null before. */
@@ -239,6 +235,6 @@ public class MaxMinHillClimbing {
 
 	/** @return how many rows were left out because they had a missing value. */
 	public int getDroppedRowCount() {
-		return dropped;
+		return data.getDroppedRowCount();
 	}
 }

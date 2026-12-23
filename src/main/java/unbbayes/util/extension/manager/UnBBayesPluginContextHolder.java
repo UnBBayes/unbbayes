@@ -41,6 +41,14 @@ import unbbayes.util.Debug;
  *
  */
 public class UnBBayesPluginContextHolder {
+
+	/**
+	 * System property that says this program runs without a plug-in folder on purpose, such as the web server, which has
+	 * no desktop plug-ins (#2103). When it is {@code true}, a missing plug-in folder is reported as an information line
+	 * instead of a warning. Unset (the desktop program), the warning stays: without plug-ins UnBBayes has no file formats.
+	 */
+	public static final String PLUGINS_OPTIONAL_PROPERTY = "unbbayes.plugins.optional";
+
 	
 	private String pluginsDirectoryName = null;
 	private String pluginCoreID = null;
@@ -118,8 +126,11 @@ public class UnBBayesPluginContextHolder {
 	/**
 	 * Loads plugins situated at {@link #getPluginsDirectory()} folder
 	 * and publish them (make them usable).
-	 * If that folder does not exist, a warning is printed to the standard error
-	 * and no plugin is published.
+	 * Plug-ins of the per-user folder ({@link #getUserPluginsDirectory()}, created if missing) are loaded too, also
+	 * when the folder above does not exist (#1782). A user plug-in whose id is already installed is refused with a
+	 * warning; one whose id cannot be read (a broken manifest) skips that check and is passed on as before.
+	 * If the folder above does not exist, a warning is printed to the standard error
+	 * and only the user plug-ins are published.
 	 * @throws IOException
 	 */
 	public synchronized void publishPlugins() throws IOException {
@@ -133,23 +144,60 @@ public class UnBBayesPluginContextHolder {
 			plugins = new File[1];
 			plugins[0] = pluginsDir;
 		} else {
-			// without plug-ins UnBBayes has no file formats (NET, XMLBIF, DNE...), so tell the user even when not debugging
-			System.err.println("[WARNING] " + getClass().getName() + ": plug-in folder not found at " 
-					+ pluginsDir.getAbsolutePath() 
-					+ ". No plug-in will be loaded. Start UnBBayes from its installation folder or set -D" 
-					+ ApplicationDirectory.HOME_PROPERTY + "=<installation folder>.");
+			if (Boolean.getBoolean(PLUGINS_OPTIONAL_PROPERTY)) {
+				// a program that runs without plug-ins on purpose (the web server, #2103) says so as information, not as a warning
+				System.out.println("[INFO] " + getClass().getName() + ": no plug-in folder at " + pluginsDir.getAbsolutePath()
+						+ "; running without plug-ins, as this program is meant to.");
+			} else {
+				// without plug-ins UnBBayes has no file formats (NET, XMLBIF, DNE...), so tell the user even when not debugging
+				System.err.println("[WARNING] " + getClass().getName() + ": plug-in folder not found at " 
+						+ pluginsDir.getAbsolutePath() 
+						+ ". No plug-in will be loaded. Start UnBBayes from its installation folder or set -D" 
+						+ ApplicationDirectory.HOME_PROPERTY + "=<installation folder>.");
+			}
 		}
 
+		// plug-ins the user added to the per-user folder (the app folder may be read-only, #1782)
+		File[] userPlugins = listUserPlugins();
+
 		// publish (load) plugins
-		if (plugins != null) {
+		if (plugins != null || userPlugins.length > 0) {
 			try {
-				Set<PluginLocation> locations = new HashSet<PluginLocation>(plugins.length);
-				for (File file : plugins) {
+				Set<PluginLocation> locations = new HashSet<PluginLocation>(
+						(plugins == null ? 0 : plugins.length) + userPlugins.length);
+				Set<String> bundledIds = new HashSet<String>();
+				if (plugins != null) {
+					for (File file : plugins) {
+						try {
+							PluginLocation location = StandardPluginLocation.create(file);
+							if (location != null) {
+								locations.add(location);
+								String id = readPluginId(location);
+								if (id != null) {
+									bundledIds.add(id);
+								}
+							}
+						} catch (Throwable e) {
+							Debug.println(getClass(), "Error loading plugin for file " + file, e);
+							continue;
+						}
+					}
+				}
+				// a user plug-in with the id of a bundled (or earlier user) one is refused, never loaded twice
+				for (File file : userPlugins) {
 					try {
 						PluginLocation location = StandardPluginLocation.create(file);
-						if (location != null) {
-							locations.add(location);
+						if (location == null) {
+							continue;
 						}
+						String id = readPluginId(location);
+						if (id != null && !bundledIds.add(id)) {
+							System.err.println("[WARNING] The plug-in " + file.getAbsolutePath() + " was not loaded: a plug-in with the id "
+									+ id + " is already installed. Remove one of the two (user plug-ins live in "
+									+ getUserPluginsDirectory().getAbsolutePath() + ").");
+							continue;
+						}
+						locations.add(location);
 					} catch (Throwable e) {
 						Debug.println(getClass(), "Error loading plugin for file " + file, e);
 						continue;
@@ -158,6 +206,10 @@ public class UnBBayesPluginContextHolder {
 				
 				// enable plugin
 				getPluginManager().publishPlugins(locations.toArray(new PluginLocation[locations.size()]));
+				// #2367: a plug-in whose prerequisite is not installed is refused without any message; say so
+				for (String problem : findPluginProblems()) {
+					System.err.println("[WARNING] " + problem);
+				}
 			} catch (Throwable e) {
 				throw new UBIOException(e);
 			}
@@ -167,6 +219,39 @@ public class UnBBayesPluginContextHolder {
 	    initialized = true;
 	}
 	
+	/**
+	 * The plug-ins that are in the plug-ins folder but cannot work, in words a user can act on (#2367).
+	 * The plug-in framework registers such a plug-in and then never activates it, with no message (its own log
+	 * is off), so the plug-in just does not show up. The cause reported is a prerequisite plug-in that is not
+	 * installed (for example MEBN Gibbs needs the Gibbs sampling plug-in, which needs the Monte Carlo sampling
+	 * plug-in): install the ZIP of the missing plug-in too.
+	 * Other integrity errors (folders a descriptor declares but the ZIP does not ship, a plug-in registered
+	 * twice when the plug-ins are reloaded) are left out: they appear in working installs too.
+	 *
+	 * @return one sentence per problem, empty if every plug-in is fine; never <code>null</code>
+	 * @see #publishPlugins()
+	 */
+	public synchronized List<String> findPluginProblems() {
+		List<String> problems = new ArrayList<String>();
+		try {
+			org.java.plugin.registry.IntegrityCheckReport report =
+				getPluginManager().getRegistry().checkIntegrity(getPluginManager().getPathResolver(), true);
+			for (org.java.plugin.registry.IntegrityCheckReport.ReportItem item : report.getItems()) {
+				org.java.plugin.registry.IntegrityCheckReport.Error code = item.getCode();
+				if (item.getSeverity() == org.java.plugin.registry.IntegrityCheckReport.Severity.ERROR
+						&& code == org.java.plugin.registry.IntegrityCheckReport.Error.UNSATISFIED_PREREQUISITE) {
+					String where = (item.getSource() == null) ? "" : item.getSource().getId();
+					problems.add("the plug-in " + where + " cannot be used and will not appear in UnBBayes: "
+							+ item.getMessage() + ". Install the ZIP of any plug-in it needs into the plugins folder.");
+				}
+			}
+		} catch (RuntimeException e) {
+			// the check is only a help for the user: never let it stop UnBBayes from starting
+			Debug.println(getClass(), "Plug-in integrity check failed", e);
+		}
+		return problems;
+	}
+
 //	/**
 //	 * Activates all plugins connected to a given extension point.
 //	 * Basically, it does {@link #getPluginManager()}.activatePlugin() for
@@ -200,6 +285,61 @@ public class UnBBayesPluginContextHolder {
 		this.pluginsDirectoryName = pluginsDirectoryName;
 	}
 	
+	/** System property that moves the per-user plug-in folder (default: <code>~/.unbbayes/plugins</code>). */
+	public static final String USER_PLUGINS_PROPERTY = "unbbayes.user.plugins";
+
+	private File userPluginsDirectory = null;
+
+	/**
+	 * The per-user plug-in folder, next to the read-only app folder (#1782): the value set with
+	 * {@link #setUserPluginsDirectory(File)}, else the system property {@value #USER_PLUGINS_PROPERTY},
+	 * else <code>.unbbayes/plugins</code> in the user's home. {@link #publishPlugins()} creates it on first start.
+	 * @return the folder; it may not exist yet. Null only if the home folder is unknown.
+	 */
+	public File getUserPluginsDirectory() {
+		if (userPluginsDirectory != null) {
+			return userPluginsDirectory;
+		}
+		String configured = System.getProperty(USER_PLUGINS_PROPERTY);
+		if (configured != null && configured.trim().length() > 0) {
+			return new File(configured.trim());
+		}
+		String home = System.getProperty("user.home");
+		return (home == null) ? null : new File(new File(home, ".unbbayes"), "plugins");
+	}
+
+	/** @param dir the per-user plug-in folder to use instead of the default; null restores the default. */
+	public void setUserPluginsDirectory(File dir) {
+		this.userPluginsDirectory = dir;
+	}
+
+	/** Creates the per-user folder if needed and lists what it holds; empty (never null) if there is none or it cannot be made. */
+	private File[] listUserPlugins() {
+		File dir = getUserPluginsDirectory();
+		if (dir == null || Boolean.getBoolean(PLUGINS_OPTIONAL_PROPERTY)) {
+			return new File[0];
+		}
+		if (!dir.exists() && !dir.mkdirs()) {
+			Debug.println(getClass(), "Could not create the user plug-in folder " + dir);
+		}
+		File[] found = dir.isDirectory() ? dir.listFiles() : null;
+		if (found == null) {
+			return new File[0];
+		}
+		java.util.Arrays.sort(found); // same order on every machine, so which of two same-id plug-ins loads is stable
+		return found;
+	}
+
+	/** The plug-in id a location declares, or null if it cannot be read. */
+	private String readPluginId(PluginLocation location) {
+		try {
+			return getPluginManager().getRegistry().readManifestInfo(location.getManifestLocation()).getId();
+		} catch (Throwable e) {
+			Debug.println(getClass(), "Could not read the plug-in id of " + location, e);
+			return null;
+		}
+	}
+
 	/**
 	 * Obtains the folder (or file) from where {@link #publishPlugins()} loads plugins.
 	 * {@link #getPluginsDirectoryName()} is resolved with {@link ApplicationDirectory#resolve(String)},

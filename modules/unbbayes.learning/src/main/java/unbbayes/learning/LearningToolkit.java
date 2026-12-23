@@ -172,11 +172,13 @@ public abstract class LearningToolkit{
 				countTable.setValue(coord, count);
 				learnedNet.addProperty(tablePropName, countTable);
 			}
-
-			// ajusting probabilities above or below 100% 
-			// caused by floating point's precision
-			this.fixTotalProbability(variable);
 		}
+
+		// ajusting probabilities above or below 100% caused by floating point's precision. Once, after every column is
+		// set: it scans the whole table, and inside the loop over the parents' states it ran once per column, so a node
+		// with many parent states took time quadratic in its table (#2617). The tables are the same: a fix to a column
+		// not yet set was overwritten when it was set, and fixing a column again changes nothing.
+		this.fixTotalProbability(variable);
 	}
 
 	/**
@@ -322,8 +324,42 @@ public abstract class LearningToolkit{
 		// rows in the data with any missing data in the variable itself or in its parents
 		List<Integer> missingRows = new ArrayList<>();
 		
+		// Fast path (#2694): when every parent is a column of the data, the joint parent state of a row is plain integer
+		// arithmetic, so no list is built per row. It counts exactly as the general loop below does (that loop's list
+		// has one entry here, so it adds 1f, or vector[row] / 1f), and leaves maxVector as that loop leaves it.
+		boolean allParentsInData = true;
+		for (int position : positionVector) {
+			allParentsInData &= position >= 0;
+		}
+		if (allParentsInData && caseNumber > 0) {
+			// stride[p]: the product of the state counts of the parents after p (the general loop's cumulative maxVector)
+			int[] stride = new int[parentsLength];
+			for (int p = parentsLength - 1; p >= 0; p--) {
+				stride[p] = (p == parentsLength - 1) ? 1 : stride[p + 1] * maxVector[p + 1];
+			}
+			for (int p = parentsLength - 2; p >= 0; p--) {
+				maxVector[p] *= maxVector[p + 1];
+			}
+			for (int dataRow = 0; dataRow < caseNumber; dataRow++) {
+				int[] row = dataBase[dataRow];
+				boolean missing = row[pos] == -1;
+				int index = 0;
+				for (int p = 0; p < parentsLength && !missing; p++) {
+					int state = row[positionVector[p]];
+					missing = state == -1;
+					index += state * stride[p];
+				}
+				if (missing) {
+					missingRows.add(dataRow);
+				} else if (!compacted) {
+					arrayNijk[row[pos]][index] += 1f / 1f;
+				} else {
+					arrayNijk[row[pos]][index] += vector[dataRow] / 1f;
+				}
+			}
+		}
 		
-		for (int dataRow = 0; dataRow < caseNumber; dataRow++) {
+		for (int dataRow = 0; dataRow < (allParentsInData ? 0 : caseNumber); dataRow++) {
 //			int index = 0;
 			// use a list to support parents not declared in data
 			// (parents declared in data will have only 1 entry, while the number of entries
@@ -604,22 +640,63 @@ public abstract class LearningToolkit{
 	}
 
 	/**
-	 * Sets the table EM starts from: the node's current table when it is for the same parents in
-	 * the same order, else uniform.
+	 * Sets the table EM starts from: the node's current table when it is over the same variables
+	 * (by name and number of states), in whatever order, else uniform.
+	 * <p>
+	 * The copy lists a node's parents in {@link Node#getParents()} order, which is often not the
+	 * order of the node's own table (a network read from a .net file holds them reversed). The
+	 * cells are therefore matched by variable name. Before #2719 a different order gave a uniform
+	 * table, so a node without data (a hidden or deterministic node) was a fair coin during EM: its
+	 * children were learned against it, EM never converged, and their tables came out wrong.
 	 */
-	private static void startTable(Node node, ProbabilisticNode copy) {
+	static void startTable(Node node, ProbabilisticNode copy) {
 		PotentialTable table = copy.getProbabilityFunction();
 		PotentialTable current = node instanceof ProbabilisticNode
 				? ((ProbabilisticNode) node).getProbabilityFunction()
 				: null;
-		boolean same = current != null && current.getVariablesSize() == table.getVariablesSize()
-				&& current.tableSize() == table.tableSize();
-		for (int v = 0; same && v < table.getVariablesSize(); v++) {
-			same = current.getVariableAt(v).getName().equals(table.getVariableAt(v).getName());
+		int[] where = current == null ? null : positionsByName(current, table);
+		if (where == null) {
+			for (int cell = 0; cell < table.tableSize(); cell++) {
+				table.setValue(cell, 1f / copy.getStatesSize());
+			}
+			return;
 		}
+		int[] coord = new int[where.length];
 		for (int cell = 0; cell < table.tableSize(); cell++) {
-			table.setValue(cell, same ? current.getValue(cell) : 1f / copy.getStatesSize());
+			int[] copyCoord = table.getMultidimensionalCoord(cell);
+			for (int v = 0; v < where.length; v++) {
+				coord[where[v]] = copyCoord[v];
+			}
+			table.setValue(cell, current.getValue(current.getLinearCoord(coord)));
 		}
+	}
+
+	/**
+	 * For each variable of {@code table}, the index of the variable of {@code current} with the same
+	 * name and number of states; null if the two tables are not over the same variables.
+	 */
+	private static int[] positionsByName(PotentialTable current, PotentialTable table) {
+		int size = table.getVariablesSize();
+		if (current.getVariablesSize() != size || current.tableSize() != table.tableSize()) {
+			return null;
+		}
+		int[] where = new int[size];
+		boolean[] taken = new boolean[size];
+		for (int v = 0; v < size; v++) {
+			where[v] = -1;
+			for (int w = 0; w < size; w++) {
+				if (!taken[w] && current.getVariableAt(w).getName().equals(table.getVariableAt(v).getName())
+						&& current.getVariableAt(w).getStatesSize() == table.getVariableAt(v).getStatesSize()) {
+					where[v] = w;
+					taken[w] = true;
+					break;
+				}
+			}
+			if (where[v] < 0) {
+				return null;
+			}
+		}
+		return where;
 	}
 
 	/**

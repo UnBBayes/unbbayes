@@ -35,7 +35,7 @@ class ChecksWorkflowTest(unittest.TestCase):
 
     def test_the_three_checks_are_named_steps(self):
         names = [name for name, _ in self.steps]
-        for check in ("private-paths", "doc-links", "release-kit"):
+        for check in ("private-paths", "doc-links", "release-kit", "version-steps"):
             self.assertIn(check, names)
 
     def test_every_step_after_the_checkout_runs_even_if_an_earlier_one_failed(self):
@@ -46,12 +46,17 @@ class ChecksWorkflowTest(unittest.TestCase):
 
     def test_the_checks_still_run_the_same_scripts(self):
         for script in ("tools/checks/private_paths.py", "tools/checks/doc_links.py", "tools/checks/release_kit.py",
+                       "tools/release/check_version_steps.py",
                        "unittest discover tools/checks", "unittest discover -s tools/ci -p 'test_*.py'", "mkdocs build --strict"):
             self.assertIn(script, self.text)
 
-    def test_the_private_paths_step_runs_all_three_commands_and_fails_if_any_does(self):
+    def test_the_private_paths_step_runs_all_five_commands_and_fails_if_any_does(self):
         block = dict(self.steps)["private-paths"]
-        self.assertEqual(3, block.count("|| status=1"))
+        self.assertEqual(5, block.count("|| status=1"))
+        # changes.xml must parse (#2351)
+        self.assertIn("python3 tools/checks/xml_wellformed.py || status=1", block)
+        # the gallery's unit tests (download records, #1798) run here too
+        self.assertIn("python3 -I -m unittest discover -s tools/gallery/tests || status=1", block)
         # every tools/ci test runs by discovery, so a new one is never forgotten (#1704)
         self.assertIn("python3 -m unittest discover -s tools/ci -p 'test_*.py' || status=1", block)
         self.assertIn('exit "$status"', block)

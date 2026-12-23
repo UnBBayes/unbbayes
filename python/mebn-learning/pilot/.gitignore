@@ -1,0 +1,6 @@
+# research code: the environment is rebuilt by uv from pyproject.toml and uv.lock
+.venv/
+__pycache__/
+*.pyc
+# raw result files: rewritten by each run.py, left out of the repository (46 MB)
+raw*.json

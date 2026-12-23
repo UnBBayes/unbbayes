@@ -16,7 +16,9 @@ import unbbayes.learning.score.DecomposableScore;
  *         .setRestarts(10).setPerturbation(3).setSeed(1)
  *         .setConstraints(constraints).search();
  * </pre>
- * Restarts are reproducible: the same seed gives the same result.
+ * Restarts are reproducible: the same seed gives the same result. With a time budget
+ * ({@link #setBudget}) the search keeps the best structure of the climbs and restarts it finished, plus
+ * the climb it was in when the time ran out.
  */
 public class HillClimbingSearch extends LocalSearch<HillClimbingSearch> {
 
@@ -88,7 +90,7 @@ public class HillClimbingSearch extends LocalSearch<HillClimbingSearch> {
 		Dag best = dag.copy();
 		double bestScore = total(familyScores);
 		int ran = 0;
-		for (; ran < restarts && moves < getMaxMoves(); ran++) {
+		for (; ran < restarts && moves < getMaxMoves() && !outOfTime(); ran++) {
 			Dag current = best.copy();
 			double[] currentScores = familyScores(current);
 			for (int p = 0; p < perturbation && moves < getMaxMoves(); p++) {
@@ -108,6 +110,6 @@ public class HillClimbingSearch extends LocalSearch<HillClimbingSearch> {
 			}
 		}
 		return new SearchResult(restarts > 0 ? "hill climbing with restarts" : "hill climbing", score, best,
-				bestScore, trace, moves, ran);
+				bestScore, trace, moves, ran, stoppedEarly());
 	}
 }

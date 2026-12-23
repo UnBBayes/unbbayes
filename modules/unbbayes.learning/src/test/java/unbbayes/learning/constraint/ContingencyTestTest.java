@@ -11,6 +11,7 @@ import java.util.Random;
 import org.junit.Test;
 
 import unbbayes.learning.constraint.ContingencyTest.Statistic;
+import unbbayes.learning.score.DiscreteData;
 
 /** The chi-squared p-values and the G-squared and chi-squared tests (#378). */
 public class ContingencyTestTest {
@@ -158,5 +159,62 @@ public class ContingencyTestTest {
 	public void conditioningOnXIsRejected() {
 		new ContingencyTest(table(1, 1, 1, 1), BINARY, null, Statistic.G_SQUARED).test(0, 1,
 				new int[] { 0 });
+	}
+
+	/** #888: a test built from DiscreteData counts the same weighted rows as the int[] form. */
+	@Test
+	public void fromDataMatchesTheRowsAndWeights() {
+		// the compacted table of statisticsMatchTheirFormulas: one row per cell, weighted by its count
+		int[][] rows = { { 0, 0, 0 }, { 0, 1, 0 }, { 1, 0, 0 }, { 1, 1, 0 } };
+		int[] counts = { 10, 20, 30, 40 };
+		DiscreteData data = DiscreteData.withCounts(new String[] { "X", "Y", "Z" }, BINARY, rows, counts);
+		for (Statistic statistic : Statistic.values()) {
+			IndependenceTestResult want = new ContingencyTest(table(10, 20, 30, 40), BINARY, null, statistic)
+					.test(0, 1, new int[0]);
+			IndependenceTestResult got = ContingencyTest.fromData(data, statistic).test(0, 1, new int[0]);
+			assertEquals(want.getStatistic(), got.getStatistic(), 1e-12);
+			assertEquals(want.getPValue(), got.getPValue(), 1e-15);
+			assertEquals(100, got.getSampleSize(), 0);
+		}
+		// fractional weights, which only DiscreteData can carry, count as they are
+		DiscreteData half = new DiscreteData(new String[] { "X", "Y", "Z" }, BINARY, rows,
+				new double[] { 5, 10, 15, 20 });
+		assertEquals(50, ContingencyTest.fromData(half, Statistic.G_SQUARED).test(0, 1, new int[0])
+				.getSampleSize(), 0);
+	}
+
+	/**
+	 * #888: DiscreteData's missing-value policy (complete cases) holds for the test too. A row
+	 * whose untested column is missing counts in the int[] form (test-wise deletion) but not in a
+	 * test built from DiscreteData, so the tests and the scores of one learner use the same rows.
+	 */
+	@Test
+	public void fromDataUsesTheCompleteCases() {
+		int[][] complete = table(10, 20, 30, 40);
+		List<int[]> rows = new ArrayList<int[]>();
+		for (int[] row : complete) {
+			rows.add(row);
+		}
+		for (int k = 0; k < 25; k++) {
+			rows.add(new int[] { 1, 1, DiscreteData.MISSING }); // Z missing: dropped once
+		}
+		rows.add(new int[] { DiscreteData.MISSING, 0, 0 });
+		int[][] all = rows.toArray(new int[0][]);
+		DiscreteData data = new DiscreteData(new String[] { "X", "Y", "Z" }, BINARY, all, null);
+		assertEquals(26, data.getDroppedRowCount());
+
+		IndependenceTestResult got = ContingencyTest.fromData(data, Statistic.G_SQUARED).test(0, 1, new int[0]);
+		IndependenceTestResult want = new ContingencyTest(complete, BINARY, null, Statistic.G_SQUARED)
+				.test(0, 1, new int[0]);
+		assertEquals(100, got.getSampleSize(), 0);
+		assertEquals(want.getStatistic(), got.getStatistic(), 1e-12);
+		// the int[] form keeps the 25 rows for a test of X and Y alone
+		assertEquals(125, new ContingencyTest(all, BINARY, null, Statistic.G_SQUARED).test(0, 1, new int[0])
+				.getSampleSize(), 0);
+	}
+
+	@Test(expected = IllegalArgumentException.class)
+	public void fromDataNeedsData() {
+		ContingencyTest.fromData(null, Statistic.G_SQUARED);
 	}
 }

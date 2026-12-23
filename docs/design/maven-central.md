@@ -52,7 +52,7 @@ implementation issue re-checks them before the first upload. *(Uncertain points 
    updated in the same change.
 6. **How:** a `release` Maven profile with `maven-source-plugin`, `maven-javadoc-plugin`,
    `maven-gpg-plugin` and Sonatype's `central-publishing-maven-plugin`, plus the §8 enforcer check.
-   A GitHub workflow runs it **by hand on a final tag** (`v*` for core, `mcp-v*` for MCP), in a
+   A GitHub workflow runs it **by hand on a final tag** (`v*` for core, `mcp-v*` for MCP, `learning-v*` for Learning), in a
    GitHub **environment `maven-central` with Rommel as required reviewer**, limited to those tags.
    For core it runs at **step 1 of the three-step cut** (`versioning.md` §8), because the carried
    modules pin that core in step 2: push the tag, then `gh workflow run maven-central.yml --ref
@@ -85,7 +85,8 @@ implementation issue re-checks them before the first upload. *(Uncertain points 
 
 **Status (2026-12-12): steps 1–5 are done.** The namespace `org.unbbayes` is Verified. The
 `maven-central` environment has Rommel as required reviewer and allows deployments only from tags
-`v*` and `mcp-v*`. The four secrets are present.
+`v*` and `mcp-v*`. The four secrets are present. On 2026-12-14 Rommel added `learning-v*` (Learning
+on Central, #1482) and `thirdparty-jpf-v*` (the JPF jar, #1657).
 
 Under the three-step cut (versioning.md §8), core goes to Central at **step 1**. The run is
 dispatched on the tag itself: `gh workflow run maven-central.yml --ref v<version>` (#1510).
@@ -139,6 +140,28 @@ Nothing was ever signed with them, so a signature by either one isn't from UnBBa
    Central), in the same environment (#1673). Its real run waits for the JPF jar (#1657) and the release go.
 5. **One issue per plug-in** in its team's release; for those with `lib/repository` jars, first
    the third-party jars (licences checked) or a replacement. Sizes vary.
+   - **Learning** [learning-1.15.0] (#1482): `unbbayes.learning` and `unbbayes.learning.incrementalLearning`.
+     Their `release` profiles build the bundles; flatten writes the published POMs without test-scope
+     dependencies, and `check-published-pom.sh` refuses a POM with a SNAPSHOT or a test-scope dependency
+     (#1686). The dry run is `dry-run-learning.sh`. The publish is `maven-central-learning.yml`, run by hand
+     on `learning-v<version>`, which must be the tip of `release/learning-<version>` with Learning's POM
+     final and equal to the tag; incrementalLearning's version must be final too and its Learning
+     dependency must be that version. One run uploads both bundles, Learning first. In the Portal, publish
+     Learning's deployment before incrementalLearning's, or both together, never incrementalLearning alone:
+     it depends on that Learning version, which must be on Central for it to resolve. Until #1642 puts the
+     core's tests jar on Central, the run builds the core from the tagged commit so that the test-scope
+     dependency resolves; nothing built against it is published. Learning 1.14.11's tag predates all
+     this, so 1.15.0 is the first Learning version on Central.
+   - **The Plug-ins team's plug-ins** [plugins-p2] (#2040, the template for the splits of #1481): one list,
+     `tools/release/central/plugins.txt`, names the plug-ins to publish, in order. Each listed plug-in pins a
+     released core with the `unbbayes.core.release` property and has Learning's `release` profile (enforcer,
+     sources, javadoc, signing, flatten, Central publishing with autoPublish off); metaphor is the first. The dry
+     run is `dry-run-plugins.sh`, in `maven-central-dry-run.yml`. The publish is `maven-central-plugins.yml`, run by
+     hand on the team's tag `plugins-v<core>-p<n>` (as `plugins-v4.49.0-p1`), which must be the tip of
+     `release/plugins-<core>-p<n>`; `check-tag.sh plugins` also checks that every listed plug-in has a final
+     version and pins the tag's core. One run uploads every listed bundle, in order, one attempt each. **Rommel adds
+     `plugins-v*` to the `maven-central` environment's tags once.** Adding a plug-in: give it the profile, add it to
+     `plugins.txt` and its `pom.xml` to the dry run's paths, in one PR (the note on #1481 has the steps).
 
 ## Alternatives considered
 

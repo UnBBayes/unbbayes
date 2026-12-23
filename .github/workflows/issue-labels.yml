@@ -1,0 +1,37 @@
+# Keeps issue labels honest (agent-org consistency check, 2026-12-14): a closed issue loses status:*, agent-ready and
+# gate:*; an open issue gets status:in-review only when a PR that closes it is out of draft (opened ready, reopened or
+# marked ready for review) and goes back to status:claimed when that PR returns to draft or closes unmerged. The rules and their tests are in tools/ci/issue_labels.py.
+#
+# This workflow WRITES labels (issues: write) and nothing else. It runs the script from the default branch only:
+# pull_request_target does not check the PR out, and PR text is read as data (a regular expression for "Fixes #n").
+name: Issue labels
+
+on:
+  issues:
+    types: [closed]
+  pull_request_target:
+    types: [opened, reopened, ready_for_review, converted_to_draft, closed]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read      # the script lists open PRs to see whether another ready PR still closes the issue
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci/issue_labels.py
+          sparse-checkout-cone-mode: false      # cone mode takes directories: a single-file path would not be checked out
+      - name: Apply the label rules
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci/issue_labels.py

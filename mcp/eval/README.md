@@ -26,10 +26,24 @@ Only the variable names, states and a short description of each are given. No ne
 |---|---|---|
 | `direct` | none | the model estimates the 8 query answers in one reply |
 | `knowledge` | the model's | the model's (it writes a JSON spec; UnBBayes builds it through the MCP tools, as a `create_network` tool would, and queries it) |
-| `data-k2-random-order` | UnBBayes K2 (MDL), columns in a random order | parameter learning; 100, 1,000 and 10,000 samples from the true network; 3 orders |
+| `data-k2-random-order` | UnBBayes K2 (BIC), a random variable order | parameter learning; 100, 1,000 and 10,000 samples from the true network; 3 orders |
+| `data-hill-climbing-bic` | hill climbing (BIC), no order | parameter learning |
 | `hybrid-fit` | the model's | the model's numbers as a prior of 10 pseudo-cases, refitted to the data |
 | `hybrid-k2-order` | K2 in the model's causal order | parameter learning |
-| `true-structure-fit` | the true graph (an oracle, for reference) | fitted to the data |
+| `true-structure-fit` | the true graph (the ceiling, for reference) | fitted to the data |
+
+Every arm that uses data runs through the MCP server's learning tools (#1092): `learn_network`
+finds the arcs (with `order` for K2), and `fit_cpts` fits the tables (prior weight 10 for
+`hybrid-fit`; 0 elsewhere, with `pseudocount` 1e-6, EvalKit's constant, #2451), so all arms and the ceiling share one
+parameter estimator. The 1e-6 keeps the weight-0 arms near maximum likelihood, as they were fitted before
+#1092: fit_cpts' default of one case per cell dominates large tables at 1,000 rows, and made the
+true-structure "ceiling" worse than `hybrid-fit` on Insurance. The tables are fitted on the true network's states, so a state that a small
+sample never shows still has a row. The server needs the Learning plug-in's jar (1.15.0 or later,
+which provides the learning tools): the script takes `modules/unbbayes.learning/target`'s jar when
+there is one, or `UNBBAYES_LEARNING_JAR`. The bnlearn networks keep their published state names
+(`<5`, `5-12`, `Asy/Patch`); a `work/` folder from before #1092 has renamed copies, and the run
+stops on them: delete `work/` once. Results before #1092 used EvalKit's own K2 (MDL), hill climbing (BDeu) and
+fitting, so compare them with care.
 
 Two more arms: `messy-data` (the model explores three untidy SQL tables made from 10,000 cases
 through a read-only `sql` tool and writes the network) and `coherence-direct` (four answers that
@@ -83,6 +97,26 @@ parallel; Ollama runs one model at a time.
 
 - `PREREGISTRATION-R1.md`: the R1 pre-registration (#1319): hypotheses, arms, tasks and
   metrics, fixed before the new runs. The runs above are the exploratory pilot.
+- `r1/`: the R1 harness, built in parts (#2561 to #2566). `r1/t1_generate.py` is task T1, the treewidth sweep:
+  `generate` writes the 42 networks (`.net` and BIF) and the 210 queries with UnBBayes's answers, `crosscheck`
+  compares every answer with pgmpy (`r1/requirements-r1.txt`). `r1/t1-manifest.json` is the sweep's record:
+  achieved treewidth per network, and each query with its answer. Generated networks go to `work/`.
+  `r1/arms.py` is the arms (#2562): one `run(item, model, workdir)` interface for each arm of the
+  preregistration, a `ChatModel` interface (`StubModel` for the tests) and the scoring of one answer.
+  `r1/t3_generate.py` is the T3 twins (#2564): random, plausible (same signs of qualitative influence) and renamed
+  twins of Asia, Child, Insurance and Alarm. `r1/t3-manifest.json` is the record: the eight queries of each version and
+  UnBBayes's answers. Child and Insurance are downloaded from bnlearn by `generate`, checked against a pinned SHA-256.
+  `r1/sandbox.py` runs the code arms' programs (#2633): no network, writes only in the working folder, no reads of the user's
+  files (macOS `sandbox-exec`); `R1_SANDBOX=off` is for the offline tests only. The interpreter given to the code arms (`R1_PGMPY_PYTHON`) must be a real
+  executable, not a shim named `python3`: the profile allows starting only that file, so a shim fails closed.
+  `r1/results.py` and `r1/judge-prompt.md` are the result lines and the judge (#2566): `validate_line` rejects a line that does not
+  pin model id, provider, access date, client, server version, task, arm, seed and tier; `accuracy_table` is per tier and
+  model, and `pool` refuses to mix tiers; the judge prompt is frozen by the SHA-256 recorded in `results.py`.
+  `r1/t2_generate.py` is task T2 (#2563): 100 natural-language questions on the n = 20 and 50 networks renamed into a
+  domain, each with a gold mapping, and `check_mapping`, which scores a mapping against it. `r1/t2-manifest.json`
+  is the question set.
+  `r1/t4_conversations.py` is task T4 (#2565): the 12-turn conversations, the `no-tools` and `mcp` runners over `arms.ChatModel`,
+  and the residuals of the five identities with their turn. `r1/t4-manifest.json` has the questions and UnBBayes's answers.
 - `run_eval.py`: the harness (tasks, prompts, model back ends, a small MCP client, scoring).
 - `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning
   (the Learning plug-in), CPT fitting with a Dirichlet prior, SHD.

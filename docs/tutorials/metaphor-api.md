@@ -5,6 +5,8 @@ opens the same heart-disease network, checks the same findings in the metaphor's
 diagnoses and the report's findings. Use it to put a metaphor's questions and answers in your own program. A
 second program, at the end, does the same with [the AFIN metaphor](#the-afin-metaphor).
 
+*Em português: [Os plug-ins de metáfora com a API](../pt/metafora-api.md).*
+
 <!-- api-tutorial: plugin=unbbayes.metaphor main=MetaphorDiagnosis args=examples/bn/net/Cardio7Final4.net -->
 <!-- tools/plugin-check/run-api-tutorials.sh compiles the program below against the installed Medical Metaphor
      ZIP, runs it and compares its output with the Output block, on every build (#505, #443). -->

@@ -6,6 +6,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
+import unbbayes.learning.LearningBudget;
+import unbbayes.learning.LearningCancelledException;
 import unbbayes.learning.StructureConstraints;
 import unbbayes.learning.constraint.PCStable;
 import unbbayes.learning.constraint.Pdag;
@@ -21,10 +23,24 @@ import unbbayes.learning.score.DecomposableScore;
  * raises the score: add the arc X -&gt; Y and orient the undirected edges T - Y as T -&gt; Y.</li>
  * <li><b>Backward phase.</b> Then apply the best Delete(X, Y, H) while it raises the score: remove
  * the edge between X and Y and orient Y - H as Y -&gt; H (and X - H as X -&gt; H).</li>
+ * <li><b>Turning phase</b> (#1091, after Hauser and B&uuml;hlmann 2012, "Characterization and
+ * greedy learning of interventional Markov equivalence classes", JMLR 13): then apply the best Turn
+ * while it raises the score: reverse an arc that the class compels (X -&gt; Y becomes Y -&gt; X).
+ * When any phase made a step, the three phases run again, until a whole round makes none. Hauser
+ * and B&uuml;hlmann's Turn also orients undirected edges; turning only compelled arcs is the part
+ * that reaches classes Insert and Delete miss (a compelled arc with the wrong direction).
+ * {@link #setTurning(boolean) setTurning(false)} gives Chickering's two phases, once each.</li>
  * </ol>
  * After every step the graph is turned back into a CPDAG ({@link Pdag#toCpdag()}). The validity
- * conditions and score changes of the operators are those of Chickering's Theorems 15 and 17, so
- * each step needs only one or two family scores; {@link CachedDecomposableScore} keeps them.
+ * conditions and score changes of Insert and Delete are those of Chickering's Theorems 15 and 17, so
+ * each needs only one or two family scores; {@link CachedDecomposableScore} keeps them. A Turn's
+ * gain is the difference of the two classes' scores.
+ * <p>
+ * <b>Operator caching</b> (#1091). An Insert or Delete with target Y depends only on Y's own edges
+ * and on the edges of Y's undirected neighbours, so after a step only the targets whose
+ * neighbourhood changed have their operators enumerated and scored again; the others are reused
+ * ({@link Result#getOperatorsReused()}). The result is the same as without the cache
+ * ({@link #setOperatorCaching(boolean)}), operator for operator.
  * <p>
  * With a score-equivalent score (BIC, AIC, BDeu; MDL in the learning window) and enough data, GES
  * finds the true equivalence class. K2 (and GH) are not score equivalent: GES still runs, but the
@@ -60,11 +76,19 @@ public class GreedyEquivalenceSearch {
 	private StructureConstraints constraints;
 	private final int[] maxParents;
 	private int maxSteps = LocalSearch.DEFAULT_MAX_MOVES;
+	private boolean turning = true;
+	private boolean operatorCaching = true;
+	private LearningBudget budget = LearningBudget.unlimited();
 
 	// per search
 	private boolean[][] allowed;
 	private boolean[][] required;
 	private long operatorsScored;
+	private long operatorsReused;
+	private OperatorCache insertCache;
+	private OperatorCache deleteCache;
+	/** Whether this run's time budget ran out (#1090). */
+	private boolean stoppedEarly;
 
 	/**
 	 * @param score the score to maximize; its variables are the graph's.
@@ -123,7 +147,7 @@ public class GreedyEquivalenceSearch {
 	}
 
 	/**
-	 * @param limit the most Insert and Delete steps, together (default
+	 * @param limit the most Insert, Delete and Turn steps, together (default
 	 *        {@value LocalSearch#DEFAULT_MAX_MOVES}).
 	 * @return this
 	 */
@@ -133,6 +157,46 @@ public class GreedyEquivalenceSearch {
 		}
 		this.maxSteps = limit;
 		return this;
+	}
+
+	/**
+	 * @param turning true (the default) for the turning phase and repeated rounds; false for
+	 *        Chickering's GES, one forward and one backward phase.
+	 * @return this
+	 */
+	public GreedyEquivalenceSearch setTurning(boolean turning) {
+		this.turning = turning;
+		return this;
+	}
+
+	/**
+	 * @param caching true (the default) to reuse the Insert and Delete operators of targets whose
+	 *        neighbourhood a step did not change; false to enumerate and score them all at every
+	 *        step. The result is the same either way; only the work differs.
+	 * @return this
+	 */
+	public GreedyEquivalenceSearch setOperatorCaching(boolean caching) {
+		this.operatorCaching = caching;
+		return this;
+	}
+
+	/**
+	 * Sets a time limit and cancel switch (#1090). When the time runs out, GES drops the step it is
+	 * scoring and returns the class it has so far ({@link Result#isStoppedEarly()}); the constraints'
+	 * orientations are still applied. A cancel throws {@link LearningCancelledException}.
+	 *
+	 * @param budget the budget of each run; null for unlimited. Make a fresh one per run: its deadline
+	 *        is fixed when it is made.
+	 * @return this
+	 */
+	public GreedyEquivalenceSearch setBudget(LearningBudget budget) {
+		this.budget = budget == null ? LearningBudget.unlimited() : budget;
+		return this;
+	}
+
+	/** @return the time limit and cancel switch; never null. */
+	public LearningBudget getBudget() {
+		return budget;
 	}
 
 	/** @return the score being maximized. */
@@ -150,35 +214,69 @@ public class GreedyEquivalenceSearch {
 	public Result search() {
 		prepareConstraints();
 		operatorsScored = 0;
+		operatorsReused = 0;
+		insertCache = new OperatorCache(true);
+		deleteCache = new OperatorCache(false);
+		stoppedEarly = false;
 		Pdag graph = startGraph();
 		List<Double> trace = new ArrayList<Double>();
 		trace.add(scoreOf(graph));
 		int inserts = 0;
 		int deletes = 0;
-		while (inserts + deletes < maxSteps) {
-			Pdag next = bestStep(graph, inserts(graph));
-			if (next == null) {
-				break;
+		int turns = 0;
+		int rounds = 0;
+		boolean changed = true;
+		// one round: the three phases, each one loop of best steps; without turning, a single round
+		// of two phases. The time budget is checked per operator scored (#1090): when it runs out,
+		// the step being scored throws OutOfTime and the graph stays as the last finished step left it.
+		try {
+			while (changed && inserts + deletes + turns < maxSteps) {
+				changed = false;
+				rounds++;
+				while (inserts + deletes + turns < maxSteps) {
+					Pdag next = bestStep(graph, inserts(graph));
+					if (next == null) {
+						break;
+					}
+					graph = next;
+					trace.add(scoreOf(graph));
+					inserts++;
+					changed = true;
+				}
+				while (inserts + deletes + turns < maxSteps) {
+					Pdag next = bestStep(graph, deletes(graph));
+					if (next == null) {
+						break;
+					}
+					graph = next;
+					trace.add(scoreOf(graph));
+					deletes++;
+					changed = true;
+				}
+				if (!turning) {
+					break;
+				}
+				while (inserts + deletes + turns < maxSteps) {
+					Pdag next = bestStep(graph, turns(graph));
+					if (next == null) {
+						break;
+					}
+					graph = next;
+					trace.add(scoreOf(graph));
+					turns++;
+					changed = true;
+				}
 			}
-			graph = next;
-			trace.add(scoreOf(graph));
-			inserts++;
-		}
-		while (inserts + deletes < maxSteps) {
-			Pdag next = bestStep(graph, deletes(graph));
-			if (next == null) {
-				break;
-			}
-			graph = next;
-			trace.add(scoreOf(graph));
-			deletes++;
+		} catch (OutOfTime expired) {
+			stoppedEarly = true; // the operator caches may be half updated; they are not used again
 		}
 		List<String> oriented = applyKnowledge(graph);
 		double[] scores = new double[trace.size()];
 		for (int i = 0; i < scores.length; i++) {
 			scores[i] = trace.get(i);
 		}
-		return new Result(graph, scoreOf(graph), scores, inserts, deletes, operatorsScored, oriented, score);
+		return new Result(graph, scoreOf(graph), scores, inserts, deletes, turns, rounds, operatorsScored,
+				operatorsReused, oriented, score, stoppedEarly);
 	}
 
 	// ------------------------------------------------------------------ constraints
@@ -250,9 +348,17 @@ public class GreedyEquivalenceSearch {
 	 * @return the CPDAG after the chosen operator, or null if there is none
 	 */
 	private Pdag bestStep(Pdag g, List<Operator> candidates) {
-		// stable: equal gains keep the name order
-		Collections.sort(candidates, (a, b) -> Double.compare(b.gain, a.gain));
-		for (Operator candidate : candidates) {
+		// the largest gain first; gains within MIN_GAIN of each other keep the name order, so noise in
+		// the score cannot choose between them (#883; a sort cannot use a tolerance, it is not transitive)
+		List<Operator> left = new ArrayList<Operator>(candidates);
+		while (!left.isEmpty()) {
+			int best = 0;
+			for (int i = 1; i < left.size(); i++) {
+				if (LocalSearch.clearlyBetter(left.get(i).gain, left.get(best).gain)) {
+					best = i;
+				}
+			}
+			Operator candidate = left.remove(best);
 			if (candidate.insert && !noSemiDirectedPath(g, candidate.y, candidate.x, candidate.blocking)) {
 				continue;
 			}
@@ -287,8 +393,13 @@ public class GreedyEquivalenceSearch {
 	 * operators it tries.
 	 */
 	private List<Operator> inserts(Pdag g) {
+		return insertCache.operators(g);
+	}
+
+	/** The Insert operators with target y that raise the score, in name order of x. */
+	private List<Operator> insertsInto(Pdag g, int y) {
 		List<Operator> found = new ArrayList<Operator>();
-		for (int y : byName) {
+		{
 			int[] parents = directedParents(g, y, -1);
 			for (int x : byName) {
 				if (x == y || g.isAdjacent(x, y) || !allowed[x][y]) {
@@ -315,7 +426,7 @@ public class GreedyEquivalenceSearch {
 			return; // supersets of T are larger still
 		}
 		double gain = score.familyScore(y, append(withoutX, x)) - score.familyScore(y, withoutX);
-		operatorsScored++;
+		scored();
 		if (gain > MIN_GAIN) {
 			found.add(new Operator(true, x, y, t, union(na, t), gain));
 		}
@@ -336,8 +447,13 @@ public class GreedyEquivalenceSearch {
 	 * cliques C = NA \ H.
 	 */
 	private List<Operator> deletes(Pdag g) {
+		return deleteCache.operators(g);
+	}
+
+	/** The valid Delete operators with target y that raise the score, in name order of x. */
+	private List<Operator> deletesOf(Pdag g, int y) {
 		List<Operator> found = new ArrayList<Operator>();
-		for (int y : byName) {
+		{
 			for (int x : byName) {
 				if (x == y || !g.isAdjacent(x, y) || g.isDirected(y, x) || required[x][y] || required[y][x]) {
 					continue;
@@ -357,7 +473,7 @@ public class GreedyEquivalenceSearch {
 		if (orientationsAllowed(g, x, y, h)) {
 			int[] withoutX = union(parents, c);
 			double gain = score.familyScore(y, withoutX) - score.familyScore(y, append(withoutX, x));
-			operatorsScored++;
+			scored();
 			if (gain > MIN_GAIN) {
 				found.add(new Operator(false, x, y, h, null, gain));
 			}
@@ -384,9 +500,118 @@ public class GreedyEquivalenceSearch {
 		return true;
 	}
 
+	// ------------------------------------------------------------------ turning phase
+
+	/**
+	 * The Turn operators that raise the score: reverse a compelled arc X -&gt; Y of the class, when
+	 * the constraints let it point Y -&gt; X and the result is a class (the changed PDAG has a
+	 * consistent DAG extension). Its gain is the score of the new class minus the current one.
+	 * Arcs are taken in name order of Y, then X; the parent limit of X is kept.
+	 */
+	private List<Operator> turns(Pdag g) {
+		List<Operator> found = new ArrayList<Operator>();
+		double current = scoreOf(g);
+		for (int y : byName) {
+			for (int x : byName) {
+				if (x == y || !g.isDirected(x, y) || required[x][y] || !mayOrient(y, x)) {
+					continue;
+				}
+				Pdag turned = new Pdag(g);
+				turned.removeEdge(x, y);
+				turned.addDirected(y, x);
+				Pdag.DagExtension extension = turned.toDag();
+				if (!extension.isConsistent()) {
+					continue; // a cycle, or a pattern no DAG has
+				}
+				Pdag next = extension.getDag().toCpdag();
+				if (maxParents[x] >= 0 && directedParents(extension.getDag(), x, -1).length > maxParents[x]) {
+					continue;
+				}
+				double gain = scoreOf(next) - current;
+				scored();
+				if (gain > MIN_GAIN) {
+					found.add(Operator.turn(x, y, next, gain));
+				}
+			}
+		}
+		return found;
+	}
+
+	// ------------------------------------------------------------------ operator cache
+
+	/**
+	 * The Insert or Delete operators of the last graph, by target. An operator with target Y reads Y's
+	 * parents and undirected neighbours, the adjacencies among those neighbours and between them and
+	 * X, and whether X and Y are adjacent: each of these can change only if Y or one of its undirected
+	 * neighbours (before or after the step) gains, loses or turns an edge. Those targets are
+	 * enumerated again; the others keep their operators, whose gains depend only on the score.
+	 */
+	private final class OperatorCache {
+		private final boolean insert;
+		/** The graph the operators were found on; null before the first call. */
+		private Pdag graph;
+		private final List<List<Operator>> byTarget = new ArrayList<List<Operator>>(n);
+
+		OperatorCache(boolean insert) {
+			this.insert = insert;
+			for (int i = 0; i < n; i++) {
+				byTarget.add(null);
+			}
+		}
+
+		/** @return every operator on g, target by target in name order */
+		List<Operator> operators(Pdag g) {
+			boolean[] stale = staleTargets(g);
+			List<Operator> all = new ArrayList<Operator>();
+			for (int y : byName) {
+				if (stale[y]) {
+					byTarget.set(y, insert ? insertsInto(g, y) : deletesOf(g, y));
+				} else {
+					operatorsReused += byTarget.get(y).size();
+				}
+				all.addAll(byTarget.get(y));
+			}
+			graph = operatorCaching ? new Pdag(g) : null;
+			return all;
+		}
+
+		/** @return the targets whose operators may differ between the cached graph and g */
+		private boolean[] staleTargets(Pdag g) {
+			boolean[] stale = new boolean[n];
+			if (graph == null) {
+				Arrays.fill(stale, true);
+				return stale;
+			}
+			boolean[] touched = new boolean[n];
+			for (int v = 0; v < n; v++) {
+				for (int w = v + 1; w < n; w++) {
+					if (edgeKind(graph, v, w) != edgeKind(g, v, w)) {
+						touched[v] = true;
+						touched[w] = true;
+					}
+				}
+			}
+			for (int y = 0; y < n; y++) {
+				stale[y] = touched[y];
+				for (int v = 0; v < n && !stale[y]; v++) {
+					stale[y] = touched[v] && (graph.isUndirected(v, y) || g.isUndirected(v, y));
+				}
+			}
+			return stale;
+		}
+	}
+
+	/** 0: no edge, 1: v -&gt; w, 2: w -&gt; v, 3: v - w. */
+	private static int edgeKind(Pdag g, int v, int w) {
+		if (g.isUndirected(v, w)) {
+			return 3;
+		}
+		return g.isDirected(v, w) ? 1 : g.isDirected(w, v) ? 2 : 0;
+	}
+
 	// ------------------------------------------------------------------ operators
 
-	/** An Insert or Delete with its score gain. */
+	/** An Insert, Delete or Turn with its score gain. */
 	private static final class Operator {
 		final boolean insert;
 		final int x;
@@ -396,18 +621,33 @@ public class GreedyEquivalenceSearch {
 		/** For Insert, NA and T: every semi-directed path from Y to X must pass through them. */
 		final int[] blocking;
 		final double gain;
+		/** For Turn, the CPDAG after it; null for Insert and Delete. */
+		final Pdag turned;
 
 		Operator(boolean insert, int x, int y, int[] set, int[] blocking, double gain) {
+			this(insert, x, y, set, blocking, gain, null);
+		}
+
+		private Operator(boolean insert, int x, int y, int[] set, int[] blocking, double gain, Pdag turned) {
 			this.insert = insert;
 			this.x = x;
 			this.y = y;
 			this.set = set;
 			this.blocking = blocking;
 			this.gain = gain;
+			this.turned = turned;
+		}
+
+		/** A Turn of X -&gt; Y, whose result was computed to score it. */
+		static Operator turn(int x, int y, Pdag turned, double gain) {
+			return new Operator(false, x, y, new int[0], null, gain, turned);
 		}
 
 		/** @return the CPDAG after the operator */
 		Pdag apply(Pdag graph) {
+			if (turned != null) {
+				return new Pdag(turned);
+			}
 			Pdag g = new Pdag(graph);
 			if (insert) {
 				g.addDirected(x, y);
@@ -583,6 +823,30 @@ public class GreedyEquivalenceSearch {
 		return Arrays.copyOf(result, k);
 	}
 
+	// ------------------------------------------------------------------ time budget
+
+	/**
+	 * Counts one scored operator and checks the budget (#1090).
+	 *
+	 * @throws OutOfTime if the time has run out.
+	 * @throws LearningCancelledException if the run was cancelled.
+	 */
+	private void scored() {
+		operatorsScored++;
+		if (budget.shouldStop()) {
+			throw new OutOfTime();
+		}
+	}
+
+	/** Unwinds the step being scored when the time budget runs out; caught in {@link #search()}. */
+	private static final class OutOfTime extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+
+		OutOfTime() {
+			super(null, null, false, false); // control flow only: no stack trace
+		}
+	}
+
 	// ------------------------------------------------------------------ result
 
 	/** What a run of GES found. */
@@ -592,20 +856,29 @@ public class GreedyEquivalenceSearch {
 		private final double[] trace;
 		private final int inserts;
 		private final int deletes;
+		private final int turns;
+		private final int rounds;
 		private final long operatorsScored;
+		private final long operatorsReused;
 		private final List<String> orientedByConstraints;
 		private final String scoreName;
 		private final long cacheHits;
 		private final long cacheMisses;
+		private final boolean stoppedEarly;
 
-		Result(Pdag cpdag, double score, double[] trace, int inserts, int deletes, long operatorsScored,
-				List<String> orientedByConstraints, DecomposableScore scorer) {
+		Result(Pdag cpdag, double score, double[] trace, int inserts, int deletes, int turns, int rounds,
+				long operatorsScored, long operatorsReused, List<String> orientedByConstraints,
+				DecomposableScore scorer, boolean stoppedEarly) {
+			this.stoppedEarly = stoppedEarly;
 			this.cpdag = cpdag;
 			this.score = score;
 			this.trace = trace;
 			this.inserts = inserts;
 			this.deletes = deletes;
+			this.turns = turns;
+			this.rounds = rounds;
 			this.operatorsScored = operatorsScored;
+			this.operatorsReused = operatorsReused;
 			this.orientedByConstraints = Collections.unmodifiableList(orientedByConstraints);
 			this.scoreName = scorer.getName();
 			if (scorer instanceof CachedDecomposableScore) {
@@ -635,9 +908,20 @@ public class GreedyEquivalenceSearch {
 			return score;
 		}
 
-		/** @return the score after the start and after every step; it rises at every step. */
+		/**
+		 * @return the score after the start and after every step (Inserts, Deletes and Turns, in the
+		 *         order they ran); it rises at every step.
+		 */
 		public double[] getTrace() {
 			return trace.clone();
+		}
+
+		/**
+		 * @return whether the time budget ran out (#1090): the class is the one the last finished step
+		 *         left, valid but perhaps not GES's optimum.
+		 */
+		public boolean isStoppedEarly() {
+			return stoppedEarly;
 		}
 
 		/** @return the Insert steps of the forward phase. */
@@ -650,9 +934,24 @@ public class GreedyEquivalenceSearch {
 			return deletes;
 		}
 
+		/** @return the Turn steps of the turning phases (0 with {@code setTurning(false)}). */
+		public int getTurns() {
+			return turns;
+		}
+
+		/** @return how many rounds of the phases ran; the last made no step unless the step limit ended it. */
+		public int getRounds() {
+			return rounds;
+		}
+
 		/** @return how many operators were scored, a measure of the work done. */
 		public long getOperatorsScored() {
 			return operatorsScored;
+		}
+
+		/** @return Insert and Delete operators taken from the operator cache instead of being scored again. */
+		public long getOperatorsReused() {
+			return operatorsReused;
 		}
 
 		/** @return the edges the constraints oriented at the end, as "A -&gt; B". */
@@ -677,8 +976,9 @@ public class GreedyEquivalenceSearch {
 
 		@Override
 		public String toString() {
-			return String.format(Locale.ROOT, "GES (%s): score %.4f, %d inserts, %d deletes, %d edges %s",
-					scoreName, score, inserts, deletes, cpdag.getEdgeCount(), cpdag.getEdges());
+			return String.format(Locale.ROOT, "GES (%s): score %.4f, %d inserts, %d deletes, %d turns, %d edges%s %s",
+					scoreName, score, inserts, deletes, turns, cpdag.getEdgeCount(), stoppedEarly ? ", stopped early" : "",
+					cpdag.getEdges());
 		}
 	}
 }

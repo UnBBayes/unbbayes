@@ -10,6 +10,7 @@ import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.json.JSONTokener;
 
 /**
  * A small client for OpenAI-compatible chat-completions APIs with tool calls (issue #488).
@@ -184,6 +185,58 @@ public class ChatClient {
 	 * @throws ChatException      if the request fails or the reply cannot be read
 	 */
 	public Reply complete(List<JSONObject> messages, JSONArray tools, Progress progress) throws ChatException {
+		try {
+			return completeOnce(messages, tools, progress);
+		} catch (CancelledException e) {
+			throw e;
+		} catch (ChatException e) {
+			if (!isMalformedToolCall(e)) {
+				throw e;
+			}
+			// #1458: Ollama couldn't parse the model's tool call. The conversation is fine, and the
+			// same request is sampled again, so it usually comes back well-formed. Once only: if it
+			// fails again, the turn ends with that error, as before.
+			malformedRetries++;
+			return completeOnce(messages, tools, progress);
+		}
+	}
+
+	/**
+	 * The texts Ollama puts in its error when its parser can't read a model's tool call (#1458):
+	 * {@code XML syntax error on line 12: element <function> closed by </parameter>} for models
+	 * that write XML-style calls (qwen3.5), {@code error parsing tool call} for JSON-style ones.
+	 */
+	static final java.util.regex.Pattern MALFORMED_TOOL_CALL = java.util.regex.Pattern
+			.compile("XML syntax error|closed by </parameter>|error parsing tool call");
+
+	/** How many requests were sent again after a malformed tool call (#1458), for the evaluation report. */
+	private int malformedRetries;
+
+	/**
+	 * The number of times {@link #complete} sent a request again because Ollama refused the
+	 * model's malformed tool call (#1458). The evaluation report shows it, so later runs tell how
+	 * often it happens.
+	 */
+	public int getMalformedRetries() {
+		return malformedRetries;
+	}
+
+	/**
+	 * True for Ollama's refusal of a tool call it couldn't parse, which one retry usually fixes
+	 * (#1458): an error 500, or an error inside a streamed answer, whose text matches
+	 * {@link #MALFORMED_TOOL_CALL}. Every other failure (another 500, 4xx, a timeout, another
+	 * provider) is not retried: a retry would only double the wait.
+	 */
+	boolean isMalformedToolCall(ChatException e) {
+		if (settings.getProvider() != Provider.OLLAMA || e.getMessage() == null) {
+			return false;
+		}
+		boolean refused = e.getStatus() == 500 || (e.getStatus() >= 200 && e.getStatus() < 300);
+		return refused && MALFORMED_TOOL_CALL.matcher(e.getMessage()).find();
+	}
+
+	/** One attempt: streamed if streaming is on, falling back to a plain request once (#767). */
+	private Reply completeOnce(List<JSONObject> messages, JSONArray tools, Progress progress) throws ChatException {
 		if (streaming) {
 			try {
 				return send(messages, tools, progress, true);
@@ -596,12 +649,31 @@ public class ChatClient {
 		}
 	}
 
-	/** A sentence for the user; never includes the key. */
-	private String describeError(Transport.Response response) {
+	/**
+	 * Words in a 429's body that mean a quota per day, not per minute, is used up (#1057). Gemini's
+	 * free tier allows 500 requests a day per model and names the quota
+	 * {@code GenerateRequestsPerDayPerProjectPerModel-FreeTier}; waiting a minute does not help then.
+	 */
+	private static final String[] PER_DAY = {"PerDay", "per day"};
+
+	/**
+	 * A sentence for the user; never includes the key. The provider's own message, when its body has
+	 * one, follows in brackets: only its first line, because Gemini's runs on with links and quota
+	 * names.
+	 *
+	 * <p>The body is read in both shapes seen so far: {@code {"error": ...}} (OpenAI, Ollama) and
+	 * {@code [{"error": ...}]}, the array Gemini's OpenAI-compatible route answers with (#1057).
+	 * Before that, every Gemini error lost its message.
+	 */
+	String describeError(Transport.Response response) {
+		String body = response.getBody() == null ? "" : response.getBody();
 		String detail = "";
 		try {
-			JSONObject body = new JSONObject(response.getBody());
-			Object error = body.opt("error");
+			Object parsed = new JSONTokener(body).nextValue();
+			if (parsed instanceof JSONArray && ((JSONArray) parsed).length() > 0) {
+				parsed = ((JSONArray) parsed).opt(0); // Gemini: [{"error": {...}}]
+			}
+			Object error = parsed instanceof JSONObject ? ((JSONObject) parsed).opt("error") : null;
 			if (error instanceof JSONObject) {
 				detail = ((JSONObject) error).optString("message", "");
 			} else if (error instanceof String) {
@@ -610,6 +682,8 @@ public class ChatClient {
 		} catch (JSONException e) {
 			// not JSON: no detail
 		}
+		int newline = detail.indexOf('\n');
+		detail = (newline >= 0 ? detail.substring(0, newline) : detail).trim();
 		String what;
 		switch (response.getStatus()) {
 		case 401:
@@ -620,11 +694,30 @@ public class ChatClient {
 			what = "the model or address was not found";
 			break;
 		case 429:
-			what = "too many requests (a rate or free-tier limit)";
+			what = mentionsAny(body, PER_DAY) ? DAILY_LIMIT : "too many requests (a rate or free-tier limit)";
+			break;
+		case 503:
+			// Gemini answers 503 when the model is overloaded; it passes within seconds or minutes
+			what = BUSY;
 			break;
 		default:
 			what = "error " + response.getStatus();
 		}
 		return host() + ": " + what + (detail.isEmpty() ? "" : " (" + detail + ")");
+	}
+
+	/** The words of {@link #describeError} for a 429 on a daily quota: try again tomorrow, not in a minute. */
+	static final String DAILY_LIMIT = "the daily request limit is used up (it resets the next day)";
+
+	/** The words of {@link #describeError} for a 503: the provider is overloaded for now. */
+	static final String BUSY = "the service is busy (try again in a minute)";
+
+	private static boolean mentionsAny(String text, String[] words) {
+		for (String w : words) {
+			if (text.contains(w)) {
+				return true;
+			}
+		}
+		return false;
 	}
 }

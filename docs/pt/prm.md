@@ -7,7 +7,7 @@ e da mãe. Você abre uma pequena árvore genealógica, pergunta o tipo sanguín
 informa ao UnBBayes o da mãe dele e pergunta de novo. Leva uns cinco minutos.
 
 *In English: [Try probabilistic relational models (PRM)](../tutorials/prm.md).
-Sem o editor, em código Java (em inglês): [Try PRM with the API](../tutorials/prm-api.md).*
+Sem o editor, em código Java: [Experimentar os modelos relacionais probabilísticos com a API](prm-api.md).*
 
 !!! warning "Experimental"
     Os plug-ins de PRM são experimentais (*ALPHA*, nas palavras deles): funcionam para exemplos pequenos como
@@ -31,7 +31,14 @@ Sem o editor, em código Java (em inglês): [Try PRM with the API](../tutorials/
 Na [página de releases do GitHub](https://github.com/UnBBayes/unbbayes/releases), baixe
 `unbbayes.prs.prm-<versão>-dist.zip` e descompacte-o na pasta `plugins/` da sua pasta do UnBBayes. Abra o
 UnBBayes de novo: **Arquivo > Abrir...** (*File > Open...*) passa a abrir também arquivos de PRM (`.sql`), e o
-menu **Plugins** ganha **PRM**, que cria um PRM vazio.
+**Arquivo > Novo...** (*File > New...*) ganha **PRM**, que cria um PRM vazio (também um botão na barra de ferramentas).
+
+### Encontre o plug-in
+
+Abra **Arquivo > Novo...** (*File > New...*): **PRM** tem seu próprio ícone, duas tabelas ligadas por uma relação; o mesmo ícone está no seu botão da barra de ferramentas. Desde o PRM 0.2.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
+![Arquivo > Novo... com BN e PRM e seus ícones](../assets/tutorials/prm-pt/light/00-menu.png#only-light)
+![Arquivo > Novo... com BN e PRM e seus ícones](../assets/tutorials/prm-pt/dark/00-menu.png#only-dark)
 
 ## O modelo
 
@@ -124,10 +131,16 @@ referência*. Ele lê as tabelas de um banco de dados de verdade, por JDBC, e vo
 colunas num diagrama. Os exemplos dele são bancos [Derby](https://db.apache.org/derby/), que não precisam de
 servidor. Para ver um:
 
-1. Escolha **Arquivo > Novo... > PRM - RU** (*File > New... > PRM - RU*).
-2. Em **Nova fonte de dados** (*New data source*), troque a URL por
+1. Escolha **Arquivo > Novo... > PRM - RU** (*File > New... > PRM - RU*). O ícone mostra as mesmas duas tabelas do PRM, com uma relação tracejada, incerta. Desde o PRM - RU 0.3.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
+   ![Arquivo > Novo... com BN e PRM - RU e seus ícones](../assets/tutorials/prm-ru-pt/light/00-menu.png#only-light)
+   ![Arquivo > Novo... com BN e PRM - RU e seus ícones](../assets/tutorials/prm-ru-pt/dark/00-menu.png#only-dark)
+
+2. Em **Nova fonte de dados** (*New data source*), troque a URL inteira por
    `jdbc:derby:plugins/unbbayes.prs.prm2-<versão>/examples/bloodType/BloodType.db` (se você abriu o UnBBayes
-   a partir de outra pasta, escreva o caminho completo depois de `jdbc:derby:`) e clique em **OK**.
+   a partir de outra pasta, escreva o caminho completo depois de `jdbc:derby:`) e clique em **OK**. O campo começa
+   com o formato de uma URL MySQL com `user=` e `password=` vazios: preencha-os só para um servidor de banco de
+   dados seu. O BloodType é um banco Derby embutido e não precisa de nenhum dos dois.
 
 ![A caixa Nova fonte de dados com a URL JDBC do exemplo BloodType](../assets/tutorials/prm-ru-pt/light/06-ru-source.png#only-light)
 ![A caixa Nova fonte de dados com a URL JDBC do exemplo BloodType](../assets/tutorials/prm-ru-pt/dark/06-ru-source.png#only-dark)
@@ -142,6 +155,10 @@ está.
 Definir ali as dependências e suas probabilidades leva mais passos do que cabe numa página de "experimente";
 esta página para no esquema.
 
+Com o PRM - RU instalado, **Arquivo > Abrir...** (*File > Open...*) vai direto para a escolha do arquivo, seja
+qual for o arquivo. Antes do PRM - RU 0.3.0, ele mostrava primeiro o diálogo **New data source**
+([#2034](https://github.com/UnBBayes/unbbayes/issues/2034)).
+
 ## Problemas conhecidos
 
 - [#533](https://github.com/UnBBayes/unbbayes/issues/533): o outro exemplo, `BloodType.sql`, abre, mas não
@@ -152,6 +169,7 @@ esta página para no esquema.
 
 ## Próximos passos
 
-- [Try PRM with the API](../tutorials/prm-api.md) (em inglês): as mesmas duas perguntas em código Java.
+- [Experimentar os modelos relacionais probabilísticos com a API](prm-api.md): as mesmas duas perguntas em
+  código Java.
 - [Sua primeira rede bayesiana](primeira-rede.md): o que fazer com a rede compilada.
 - [Tutoriais](../tutorials/index.md) (em inglês): os outros plug-ins.

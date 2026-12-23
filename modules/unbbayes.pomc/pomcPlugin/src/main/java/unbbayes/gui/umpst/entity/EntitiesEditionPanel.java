@@ -1,6 +1,5 @@
 package unbbayes.gui.umpst.entity;
 
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -129,7 +128,9 @@ public class EntitiesEditionPanel extends IUMPSTPanel
 
 		this.add(mainPane);
 
-		leftPane.setDividerLocation(280); 
+		// at least the form's own height, so its title and its Return and Save buttons both show (#2364); the
+		// form scrolls if the window is still too short
+		leftPane.setDividerLocation(Math.max(280, leftPane.getTopComponent().getPreferredSize().height)); 
 		rightPane.setDividerLocation(280); 
 		mainPane.setDividerLocation(500); 
 
@@ -163,7 +164,7 @@ public class EntitiesEditionPanel extends IUMPSTPanel
 						buttonCancel, 
 						buttonSave, 
 						title, 
-						"Goals Details",
+						resource.getString("ttEntityDetails"),	// was "Goals Details" (#570)
 						null,
 						null, true); 
 
@@ -336,7 +337,7 @@ public class EntitiesEditionPanel extends IUMPSTPanel
 	}
 
 	public void updateTableEntities(){
-		String[] columnNames = {"ID","Entity","",""};	    
+		String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttEntity"),"",""};	    
 
 		Object[][] data = new Object[getUmpstProject().getMapEntity().size()][4];
 		Integer i=0;
@@ -386,7 +387,7 @@ public class EntitiesEditionPanel extends IUMPSTPanel
 				}
 			}
 
-			String[] columns = {"","ID","Name"};
+			String[] columns = {"","ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttColName")};
 
 			DefaultTableModel model = new DefaultTableModel(dataBacktracking, 
 					columns);
@@ -465,7 +466,7 @@ public class EntitiesEditionPanel extends IUMPSTPanel
 				}
 			}
 
-			String[] columns = {" ","ID","Name"};
+			String[] columns = {" ","ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttColName")};
 
 			DefaultTableModel model = new DefaultTableModel(dataBacktracking, 
 					columns);
@@ -609,7 +610,7 @@ public class EntitiesEditionPanel extends IUMPSTPanel
 		if(listObjectModel.size() > 0){
 			data = new String[listObjectModel.size()][2]; 
 			for(ObjectModel objectModel: listObjectModel){
-				data[i][0] = objectModel.getType(); 
+				data[i][0] = unbbayes.gui.umpst.TraceType.displayNameOfModelType(objectModel.getType()); // in the interface's language (#2327) 
 				data[i][1] = objectModel.getName(); 
 				i++; 
 			}
@@ -620,8 +621,8 @@ public class EntitiesEditionPanel extends IUMPSTPanel
 		DefaultTableModel model = new DefaultTableModel(data, columns);
 		
 		JTable table = new JTable(model);
-		table.setGridColor(Color.WHITE); 
-		table.setEnabled(false); 
+		// read-only, in the theme's colours (#570)
+		unbbayes.gui.umpst.TraceabilityTables.readOnly(table);
 		
 		table.getColumnModel().getColumn(0).setMaxWidth(100); 
 
@@ -751,7 +752,7 @@ public class EntitiesEditionPanel extends IUMPSTPanel
 		GridBagConstraints c = new GridBagConstraints();
 
 
-		String[] columnNames = {"ID","Goal",""};
+		String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttGoal"),""};
 
 		dataFrame = new Object[getUmpstProject().getMapGoal().size()][3];
 
@@ -816,7 +817,7 @@ public class EntitiesEditionPanel extends IUMPSTPanel
 		panel.setLayout(new GridBagLayout());
 		GridBagConstraints c = new GridBagConstraints();
 
-		String[] columnNames = {"Hypothesis",""};
+		String[] columnNames = {unbbayes.gui.umpst.resources.UmpstTexts.get("TtHypothesis"),""};
 
 		dataFrameHypo = new Object[getUmpstProject().getMapHypothesis().size()][2];
 

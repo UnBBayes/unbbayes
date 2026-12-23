@@ -1,7 +1,6 @@
 package unbbayes.gui.umpst.goal;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -130,7 +129,9 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 
 		this.add(mainPane);
 
-		leftPane.setDividerLocation(280); 
+		// at least the form's own height, so its title and its Return and Save buttons both show (#2364); the
+		// form scrolls if the window is still too short
+		leftPane.setDividerLocation(Math.max(280, leftPane.getTopComponent().getPreferredSize().height)); 
 		rightPane.setDividerLocation(280); 
 
 		createListeners();
@@ -153,7 +154,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 				new MainPropertiesEditionPane(buttonCancel, 
 						buttonSave, 
 						title, 
-						"Goals Details",
+						resource.getString("ttGoalDetails"),
 						null,
 						null, false); 
 
@@ -631,7 +632,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 			for (Iterator<EntityModel> it = aux.iterator(); it.hasNext(); ) {
 				entity = it.next();
 
-				data[i][0] = "Entity";
+				data[i][0] = unbbayes.gui.umpst.TraceType.ENTITY;
 				data[i][1] = entity;
 
 				i++;
@@ -641,7 +642,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 					for (Iterator<RuleModel> itRules = auxRules.iterator(); itRules.hasNext(); ) {
 						rule = itRules.next();
 
-						data[i][0] = "Rule";
+						data[i][0] = unbbayes.gui.umpst.TraceType.RULE;
 						data[i][1] = rule;
 						i++;
 					}
@@ -653,7 +654,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 					AttributeModel atribute;
 					for(String keyAtribute : sortedKeysAtribute){
 
-						data[i][0] = "Atribute";
+						data[i][0] = unbbayes.gui.umpst.TraceType.ATTRIBUTE;
 						data[i][1] = entity.getMapAtributes().get(keyAtribute);
 						i++;
 					}
@@ -665,7 +666,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 					for (Iterator<RelationshipModel> itRelationship = auxRelationship.iterator(); itRelationship.hasNext(); ) {
 						relationship = itRelationship.next();
 
-						data[i][0] = "Relationship";
+						data[i][0] = unbbayes.gui.umpst.TraceType.RELATIONSHIP;
 						data[i][1] = relationship;
 						i++;
 					}
@@ -676,7 +677,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 					for (Iterator<GroupModel> itGroups = auxGroups.iterator(); itGroups.hasNext(); ) {
 						group = itGroups.next();
 
-						data[i][0] = "Group";
+						data[i][0] = unbbayes.gui.umpst.TraceType.GROUP;
 						data[i][1] = group;
 						i++;
 					}
@@ -691,7 +692,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 
 			for (String key: sortedKeys){
 
-				data[i][0] = "Goals";
+				data[i][0] = unbbayes.gui.umpst.TraceType.SUBGOAL;
 				data[i][1] = goal.getSubgoals().get(key);
 				i++;
 			}
@@ -702,7 +703,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 
 			for (String key: sortedKeys){
 
-				data[i][0] = "Hypothesis";
+				data[i][0] = unbbayes.gui.umpst.TraceType.HYPOTHESIS;
 				data[i][1] = goal.getMapHypothesis().get(key);
 				i++;
 			}    	
@@ -715,7 +716,7 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 			for (Iterator<GroupModel> it = aux.iterator(); it.hasNext(); ) {
 				group = it.next();
 
-				data[i][0] = "Group";
+				data[i][0] = unbbayes.gui.umpst.TraceType.GROUP;
 				data[i][1] = group;
 
 				i++;
@@ -724,13 +725,12 @@ public class GoalsEditionPanel extends IUMPSTPanel implements HypothesisAddition
 
 		DefaultTableModel tableModel = new DefaultTableModel(data, columnNames);
 		JTable table = new JTable(tableModel);
-		table.setGridColor(Color.WHITE); 
-		table.setEnabled(false); 
+		// read-only, in the theme's colours (#570)
+		unbbayes.gui.umpst.TraceabilityTables.readOnly(table);
 
 		table.getColumnModel().getColumn(0).setMaxWidth(100); 
 		table.getColumnModel().getColumn(1).setMinWidth(1000); 
 
-		table.setBackground(Color.WHITE); 
 		JScrollPane scrollPane = new JScrollPane(table);
 		table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF); 
 		scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_ALWAYS);

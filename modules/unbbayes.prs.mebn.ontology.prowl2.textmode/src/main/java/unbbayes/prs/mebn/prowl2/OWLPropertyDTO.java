@@ -18,6 +18,11 @@ import edu.stanford.smi.protegex.owl.model.RDFProperty;
  */
 public class OWLPropertyDTO implements Transferable {
 
+	// before any Protege 3 class runs SystemUtilities' initializer: no warning for its Plastic look and feel (#2179)
+	static {
+		unbbayes.prs.mebn.prowl2.Protege3Logging.install();
+	}
+
 	private Collection<?> rdfProperties;
 	public static final DataFlavor[] DEFAULT_DATA_FLAVORS = {
 			new DataFlavor(DataFlavor.javaJVMLocalObjectMimeType, "OWLPropertyDTO") };

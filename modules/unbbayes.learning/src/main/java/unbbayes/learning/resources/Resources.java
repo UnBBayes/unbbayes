@@ -68,6 +68,33 @@ public class Resources extends ListResourceBundle {
 		{"metricLabel","Metric:"},
 		{"parameterLabel","Parameter:"},
 		{"progressVariableLabel","Variable: "},
+		// bootstrap averaging in the algorithm window (#1863)
+		{"bootstrapCheck","Average over bootstrap resamples"},
+		{"bootstrapTooltip","<html>Tabu and HillClimbing only: learn the structure on each resample of the data and keep<br>the arcs found in more than the threshold's share of them. Takes about resamples \u00d7 one run.</html>"},
+		{"pcBoundLabel","PC-stable: {0} rows per degree of freedom"},
+		{"pcNoBoundLabel","PC-stable: no limit on sparse tests"},
+		{"pcNoLimitCheck","No limit (may be slow)"},
+		{"pcNoLimitTooltip","<html>PC-stable and PC-stable-DAG only: test every pair however few rows the test has.<br>On wide or sparse data this can take hours; with the limit it takes seconds but may miss arcs on small data.</html>"},
+		{"bootstrapResamplesLabel","Resamples:"},
+		{"bootstrapThresholdLabel","Arc-strength threshold:"},
+		{"bootstrapSeedLabel","Seed:"},
+		{"bootstrapProgress","Resample {0} of {1}"},
+		{"bootstrapCancel","Cancel run"},
+		{"bootstrapResamplesError","Resamples must be a whole number of at least 1, such as 50."},
+		{"bootstrapThresholdError","The arc-strength threshold must be a number from 0 up to (but not including) 1, such as 0.5."},
+		{"bootstrapSeedError","The seed must be a whole number, such as 1."},
+		{"bootstrapCompleteDataError","Bootstrap averaging needs complete data:\n{0}\nTurn it off to learn from data with missing values."},
+		{"bootstrapFailed","Bootstrap averaging failed:\n{0}"},
+		// the structure step: arcs a DAG of the learned class may point either way (#1906)
+		{"reversibleArcTooltip","<html>The data cannot tell which way this arc points: the learned class leaves it undirected.<br>Click it to reverse it. Do not point two such arcs at one node from two unlinked nodes.</html>"},
+		{"classLeftWarning","The arcs you reversed give a network outside the learned equivalence class:\nit has a v-structure (two arcs into one node from two unlinked nodes) the class does not have, or lacks one it has.\nThe probabilities are learned anyway, but the data fit this network less well.\nDashed arcs can be reversed without leaving the class as long as no two of them point at one node from two unlinked nodes."},
+		// the likelihood parameter learning wizard (#1668)
+		{"likelihoodParameterLearningName","Likelihood parameter learning"},
+		{"openNetworkToTrain","Open network to train"},
+		{"openTrainingData","Open training data"},
+		{"skippedCellsMessage","{0} cell(s) of the training data were skipped:\n"},
+		{"skippedCellsAndMore","... and {0} more."},
+		{"skippedCellsTitle","Training data"},
 	};
 
 }

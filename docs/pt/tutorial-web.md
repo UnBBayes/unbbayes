@@ -9,7 +9,7 @@ nome a ela, exporta, exclui e restaura. Leva cerca de quinze minutos. O
 *In English: [Your first network in the browser](../tutorials/web.md).*
 
 Antes de começar, rode o editor web no seu computador: descompacte o arquivo compose da versão e rode
-`docker compose up`, ou rode `java -jar unbbayes-web-1.0.0.jar` com Java 21 (veja
+`docker compose up`, ou rode `java -jar unbbayes-web-1.1.0.jar` com Java 21 (veja
 [Iniciar](editor-web.md#iniciar)). Depois abra <http://localhost:8080/>.
 
 **Ou experimente online** em <https://web.unbbayes.org>: nada para instalar. Lá, qualquer pessoa com o link de uma rede
@@ -19,8 +19,9 @@ passo 10.
 ## 1. A página inicial
 
 A página inicial tem **Nova rede**, **Abrir um arquivo…** (ou solte um arquivo na página), quatro
-exemplos e as redes deste servidor. Abaixo da linha de conexão estão as versões do editor web e do
-núcleo.
+exemplos e as suas redes recentes (em um servidor público, só as que este navegador abriu). Abaixo da linha de conexão estão as versões do editor web e do
+núcleo. Na cópia pública, uma nota abaixo delas diz o que aquele site conta e guarda, com um link, **O que ele conta e
+guarda**, para a seção Privacidade do guia; um servidor que você mesmo roda não envia nada e não mostra essa nota.
 
 ![A página inicial: nova rede, abrir um arquivo, exemplos e as redes deste servidor](../assets/tutorials/web-pt/1-start.png)
 
@@ -32,7 +33,7 @@ núcleo.
 
 ![A clínica de tórax no editor, sem evidências](../assets/tutorials/web-pt/2-asia.png)
 
-Abrir o mesmo exemplo de novo mais tarde reabre esta cópia, enquanto ninguém a editar.
+Abrir o mesmo exemplo de novo mais tarde, neste navegador, reabre esta cópia, enquanto você não a editar. A cópia é só sua: outros visitantes que abrem o mesmo exemplo recebem cópias próprias e nunca veem suas evidências nem suas edições.
 
 ## 3. Entre uma evidência e veja as crenças
 

@@ -6,8 +6,8 @@
 	<name>Protégé Based Ontology Editor</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.2.13</version>
-	<url>https://unbbayes.github.io/unbbayes/</url>
+	<version>1.2.15-SNAPSHOT</version>
+	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
 			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
@@ -22,64 +22,9 @@
 	<inceptionYear>2010</inceptionYear>
 	<mailingLists>
 		<mailingList>
-			<name> Announcements. All messages on this list are also sent to the
-				users list.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-announce
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-announce
-			</unsubscribe>
-			<post>unbbayes-announce@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-announce
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in developing
-				UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-developers
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-developers
-			</unsubscribe>
-			<post>unbbayes-developers@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-developers
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in translating
-				UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-translators
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-translators
-			</unsubscribe>
-			<post>unbbayes-translators@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-translators
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in discussing
-				about UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-users
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-users
-			</unsubscribe>
-			<post>unbbayes-users@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-users
-			</archive>
+			<name>GitHub Discussions (questions, ideas and announcements; replaces the SourceForge mailing lists)</name>
+			<post>https://github.com/UnBBayes/unbbayes/discussions</post>
+			<archive>https://github.com/UnBBayes/unbbayes/discussions</archive>
 		</mailingList>
 	</mailingLists>
 	<developers>
@@ -183,7 +128,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes.prs.mebn</artifactId>
-				<version>1.20.20</version>
+				<version>1.23.0-SNAPSHOT</version>
 			</dependency>
 			
 			<dependency>
@@ -425,7 +370,7 @@
 			<artifactId>unbbayes</artifactId>
 			<!-- test scope only, from the reactor's core: the 4.49.0 tests jar is not on Maven Central
 			     (it ships from 4.50.0, #1642). The release profile excludes exactly this artifact. -->
-			<version>4.49.0-SNAPSHOT</version>
+			<version>4.51.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
@@ -534,9 +479,9 @@
 											<message>A final PR-OWL 2 (Protégé) release cannot depend on a SNAPSHOT, the core included (versioning.md section 8).</message>
 											<onlyWhenRelease>false</onlyWhenRelease>
 											<!-- the one exception (Uber TL ruling, #1504/#1642): core's test helpers (TutorialPage) at
-											     test scope, which consumers never see; the 4.49.0 tests jar is not on Maven Central -->
+											     test scope, which consumers never see; the core's tests jar is not on Maven Central; any version (*, #2050), since set_versions.py moves the core SNAPSHOT -->
 											<excludes>
-												<exclude>org.unbbayes:unbbayes:4.49.0-SNAPSHOT:test-jar:test</exclude>
+												<exclude>org.unbbayes:unbbayes:*:test-jar:test</exclude>
 											</excludes>
 										</requireReleaseDeps>
 									</rules>

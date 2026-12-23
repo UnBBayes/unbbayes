@@ -7,15 +7,15 @@ uma nova. Ela faz isso só em redes com mais de 100 nós. Esta página a escolhe
 nós. Leva uns cinco minutos.
 
 *In English: [Choose the incremental junction tree](../tutorials/incremental-junction-tree.md).
-Em código Java, onde o reaproveitamento funciona hoje (em inglês):
-[The incremental junction tree with the API](../tutorials/incremental-junction-tree-api.md).*
+Em código Java, onde o reaproveitamento funciona hoje:
+[Escolher a árvore de junção incremental com a API](arvore-de-juncao-incremental-api.md).*
 
 !!! warning "No editor ela compila do zero toda vez"
     No editor, a árvore de junção incremental não consegue reaproveitar a árvore de junção anterior: cada
     compilação tenta, falha e monta uma nova sem avisar
     ([#582](https://github.com/UnBBayes/unbbayes/issues/582)). Assim ela dá as mesmas probabilidades da árvore de
     junção comum, em mais ou menos o mesmo tempo. O reaproveitamento funciona em código Java; veja
-    [o tutorial da API](../tutorials/incremental-junction-tree-api.md).
+    [o tutorial da API](arvore-de-juncao-incremental-api.md).
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md), que mostra como abrir e compilar uma rede. Os nomes de menus e
@@ -60,7 +60,7 @@ doenças possíveis, e a maioria dos outros 134 nós são coisas que um patologi
 
 ## 3. Compile
 
-Clique em **Compilar árvore de junção** (*Compile Bayesian Network*) na barra de ferramentas.
+Clique em **Compilar rede bayesiana** (*Compile Bayesian Network*) na barra de ferramentas.
 
 ![O Pathfinder compilado: a árvore de evidências à esquerda, os nós com suas probabilidades à direita](../assets/tutorials/incremental-junction-tree-pt/light/02-compiled.png#only-light)
 ![O Pathfinder compilado: a árvore de evidências à esquerda, os nós com suas probabilidades à direita](../assets/tutorials/incremental-junction-tree-pt/dark/02-compiled.png#only-dark)
@@ -89,5 +89,5 @@ quadro no início).
 
 ## Próximos passos
 
-- [The incremental junction tree with the API](../tutorials/incremental-junction-tree-api.md) (em inglês): o
-  reaproveitamento, em código Java.
+- [Escolher a árvore de junção incremental com a API](arvore-de-juncao-incremental-api.md): o reaproveitamento,
+  em código Java.

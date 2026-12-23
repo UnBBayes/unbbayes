@@ -269,13 +269,15 @@ public class McpTools implements ToolBackend {
 	private JSONObject start(String name, JSONObject args) {
 		if ("open_network".equals(name) && args.opt("path") instanceof String) {
 			try {
+				// a bare name that is not in the networks folder but is one of the bundled examples opens from there (#2287)
+				args.put("path", bundledByName(args.getString("path")));
 				File file = files.resolve(args.getString("path"), true);
 				if (file.length() > config.getMaxFileBytes()) {
 					return failure(name, null, new ActionException(ActionException.TOO_LARGE, file.getName() + " is "
 							+ file.length() + " bytes; the limit is " + config.getMaxFileBytes() + " (--max-file-mb)"));
 				}
 			} catch (ActionException e) {
-				return failure(name, null, e);
+				return failure(name, null, explainPlaces(e));
 			}
 		}
 		NetworkSession session = new NetworkSession();
@@ -299,6 +301,85 @@ public class McpTools implements ToolBackend {
 		return withId(result, id);
 	}
 
+	/** The network file extensions open_network reads, for listing the bundled examples. */
+	private static final String[] NETWORK_EXTENSIONS = {".net", ".dne", ".xml", ".xmlbif", ".bif"};
+
+	/**
+	 * The names of the networks in the read-only example folders (the extension bundles a few and the
+	 * gallery's bnlearn networks), sorted.
+	 */
+	List<String> bundledNames() {
+		java.util.TreeSet<String> names = new java.util.TreeSet<String>();
+		for (java.nio.file.Path folder : config.getReadOnlyRoots()) {
+			String[] list = folder.toFile().list();
+			for (int i = 0; list != null && i < list.length; i++) {
+				for (String extension : NETWORK_EXTENSIONS) {
+					if (list[i].toLowerCase().endsWith(extension)) {
+						names.add(list[i]);
+					}
+				}
+			}
+		}
+		return new ArrayList<String>(names);
+	}
+
+	/**
+	 * A bare file name ("insurance.net", or "insurance" with no extension) that is not in the networks folder but
+	 * is in a bundled example folder becomes that file's full path; anything else comes back as given.
+	 */
+	private String bundledByName(String path) {
+		if (path.contains("/") || path.contains("\\") || config.getReadOnlyRoots().isEmpty()) {
+			return path;
+		}
+		// the name as given, then with each network extension: "insurance" is as good as "insurance.net"
+		java.util.List<String> names = new java.util.ArrayList<String>();
+		names.add(path);
+		if (!path.contains(".")) {
+			for (String extension : NETWORK_EXTENSIONS) {
+				names.add(path + extension);
+			}
+		}
+		for (String candidate : names) {
+			for (java.nio.file.Path root : config.getRoots()) {
+				if (root.resolve(candidate).toFile().exists()) {
+					return candidate;
+				}
+			}
+		}
+		for (String candidate : names) {
+			for (java.nio.file.Path folder : config.getReadOnlyRoots()) {
+				java.nio.file.Path found = folder.resolve(candidate);
+				if (found.toFile().isFile()) {
+					return found.toString();
+				}
+			}
+		}
+		return path;
+	}
+
+	/**
+	 * A "no such file" or "outside the folders" error, with where the file may be: the networks folder, the
+	 * bundled examples and their names, and what to do (#2287). Without it the model could not tell the user
+	 * where to put a file, and asked for access instead. Other errors pass unchanged.
+	 */
+	private ActionException explainPlaces(ActionException e) {
+		boolean missing = ActionException.IO_ERROR.equals(e.getCode()) && String.valueOf(e.getMessage()).startsWith("no such file");
+		if (!missing && !ActionException.PATH_NOT_ALLOWED.equals(e.getCode())) {
+			return e;
+		}
+		StringBuilder where = new StringBuilder("UnBBayes can only open files from its networks folder");
+		if (!config.getRoots().isEmpty()) {
+			where.append(" (").append(config.getRoots().get(0)).append(")");
+		}
+		List<String> bundled = bundledNames();
+		if (!bundled.isEmpty()) {
+			where.append(" and from its bundled examples, which open by name: ").append(bundled.toString().replaceAll("^\\[|\\]$", ""));
+		}
+		where.append(". To use another file, copy it into the networks folder, or ask the user to; the folder is chosen in the"
+				+ " extension's settings (Networks folder). A request for access to other folders does not help: this server cannot widen them.");
+		return new ActionException(e.getCode(), e.getMessage(), where.toString());
+	}
+
 	/** Runs one action on the worker thread within the time limit. */
 	private JSONObject run(String id, final NetworkSession session, final String name, final JSONObject args) {
 		ActionException busy = busy();
@@ -312,11 +393,20 @@ public class McpTools implements ToolBackend {
 				synchronized (runner) {
 					runner[0] = Thread.currentThread();
 				}
-				return registry.run(session, name, args);
+				if (args != null && "add_node".equals(name)) {
+					DefaultSpacing.place(session, args); // #1843: room for a belief card
+				} else if (args != null && "batch".equals(name) && args.optJSONArray("actions") != null) {
+					DefaultSpacing.place(session, args.optJSONArray("actions"));
+				}
+				ActionResult result = registry.run(session, name, args);
+				if (result.isOk() && ("create_network".equals(name) || BayesUpdate.NAME.equals(name))) {
+					DefaultSpacing.spread(session);
+				}
+				return result;
 			}
 		});
 		try {
-			return future.get(config.getTimeoutMillis(), TimeUnit.MILLISECONDS).toJSON();
+			return conform(name, future.get(config.getTimeoutMillis(), TimeUnit.MILLISECONDS).toJSON());
 		} catch (TimeoutException e) {
 			future.cancel(true);
 			// the abandoned thread may still be using the network: close it, and use a new thread.
@@ -343,6 +433,40 @@ public class McpTools implements ToolBackend {
 		} catch (ExecutionException e) {
 			return failure(name, id, new ActionException(ActionException.INTERNAL, String.valueOf(e.getCause())));
 		}
+	}
+
+	/**
+	 * Makes a result match its declared outputSchema where the action layer's own shape does not (#2286).
+	 * create_network lists the nodes whose table it left at the default as {@code {node, reason}} objects,
+	 * while the schema, the docs and every other tool use plain names: Claude Desktop validates results
+	 * against the schema and refused the call. The names stay in {@code defaultTables}, and the reasons
+	 * move to {@code defaultTableReasons} ({@code {node: reason}}). A result already in that shape is
+	 * left alone, so this works with the core that has the object form and one that does not.
+	 */
+	static JSONObject conform(String name, JSONObject result) {
+		if (!"create_network".equals(name)) {
+			return result;
+		}
+		JSONObject data = result.optJSONObject("data");
+		JSONArray tables = data == null ? null : data.optJSONArray("defaultTables");
+		if (tables == null) {
+			return result;
+		}
+		JSONArray names = new JSONArray();
+		JSONObject reasons = data.optJSONObject("defaultTableReasons");
+		reasons = reasons == null ? new JSONObject() : reasons;
+		for (int i = 0; i < tables.length(); i++) {
+			Object entry = tables.get(i);
+			if (entry instanceof JSONObject) {
+				JSONObject object = (JSONObject) entry;
+				names.put(object.optString("node"));
+				reasons.put(object.optString("node"), object.optString("reason"));
+			} else {
+				names.put(String.valueOf(entry));
+			}
+		}
+		data.put("defaultTables", names).put("defaultTableReasons", reasons);
+		return result;
 	}
 
 	/**

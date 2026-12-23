@@ -54,9 +54,18 @@ def render_report(theory: dict, title: str = "Learned theory") -> str:
     note = (
         "Arc probability = posterior inclusion probability of the slot under the relational "
         "Bayesian-Dirichlet score (uniform inclusion prior). Source `data` means the arc is supported "
-        "by the counts alone; no elicited statement was used."
+        "by the counts alone; no elicited statement was used. "
+        + (
+            "Prior over table cells: CELL1, one imaginary case in every cell, in the scores and the fitted tables."
+            if theory.get("prior") == "CELL1"
+            else "Prior over table cells: BDeu with equivalent sample size 1 (the default)."
+        )
     )
     out = [f"# {title}", "", note, ""]
+    left_out = theory.get("references_left_out", [])
+    if left_out:
+        out += ["## WARNING: references left out (the learner never saw them)", ""]
+        out += [f"- relation `{n['table']}.{n['column']}`: {n['reason']}" for n in left_out] + [""]
     for child in order:
         fam = theory["families"][child]
         m = fam["map"]

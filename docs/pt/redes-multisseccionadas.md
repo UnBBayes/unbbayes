@@ -7,7 +7,7 @@ Neste tutorial você abre um modelo de Star Trek cortado em cinco seções, inse
 essas evidências chegarem a uma terceira. Leva uns quinze minutos.
 
 *In English: [Multiply-sectioned networks](../tutorials/msbn.md).
-Sem o editor, em código Java (em inglês): [Multiply-sectioned networks with the API](../tutorials/msbn-api.md).*
+Sem o editor, em código Java: [Redes multisseccionadas com a API](redes-multisseccionadas-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md): aqui você insere evidências e lê probabilidades do mesmo jeito.
@@ -29,6 +29,13 @@ MSBN é um plug-in. Na [página de releases do GitHub](https://github.com/UnBBay
 `unbbayes.prs.msbn-<versão>-dist.zip` e descompacte-o na pasta `plugins/` da sua pasta do UnBBayes. Abra o
 UnBBayes de novo: a barra de ferramentas ganha um botão para uma nova MSBN, e **Arquivo > Abrir...**
 (*File > Open...*) passa a abrir uma pasta de arquivos `.net` como uma MSBN.
+
+### Encontre o plug-in
+
+Abra **Arquivo > Novo...** (*File > New...*): **MSBN** tem seu próprio ícone, ao lado de **BN**, do núcleo. Desde a MSBN 1.2.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
+![Arquivo > Novo... com BN e MSBN e seus ícones](../assets/tutorials/msbn-pt/light/00-menu.png#only-light)
+![Arquivo > Novo... com BN e MSBN e seus ícones](../assets/tutorials/msbn-pt/dark/00-menu.png#only-dark)
 
 ## O modelo
 
@@ -82,7 +89,7 @@ arquivos ([#549](https://github.com/UnBBayes/unbbayes/issues/549)), então a sua
 
 ## 2. Compile
 
-Clique no terceiro botão acima da lista, **Compilar árvore de junção** (*Compile Bayesian Network*). O UnBBayes
+Clique no terceiro botão acima da lista, **Compilar rede bayesiana** (*Compile Bayesian Network*). O UnBBayes
 liga as seções numa árvore, a *hiperárvore*, pelos nós compartilhados, e compila cada uma. A lista vira essa
 árvore, e uma seção, a *ativa*, mostra a árvore de evidências e os nós com suas probabilidades.
 
@@ -156,5 +163,5 @@ os mesmos números que uma rede grande com todos os nós daria.
 
 ## Próximos passos
 
-- [Multiply-sectioned networks with the API](../tutorials/msbn-api.md) (em inglês): os mesmos passos em código
+- [Redes multisseccionadas com a API](redes-multisseccionadas-api.md): os mesmos passos em código
   Java.

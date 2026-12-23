@@ -15,4 +15,4 @@ Our software distributions are open source, **licensed under the [GNU Lesser Gen
 
 The full licence text is in [`LICENSE.txt`](../../LICENSE.txt) (GNU LGPL v3).
 
-Bug fixes and code contributions are very welcome. Please open an issue or a pull request on [GitHub](https://github.com/UnBBayes/unbbayes/issues). The old [discussion page on SourceForge](https://sourceforge.net/p/unbbayes/discussion/) is still online. 
+Bug fixes and code contributions are very welcome. Please open an issue or a pull request on [GitHub](https://github.com/UnBBayes/unbbayes/issues), and ask questions in [GitHub Discussions](https://github.com/UnBBayes/unbbayes/discussions). The old [discussion page on SourceForge](https://sourceforge.net/p/unbbayes/discussion/) stays online as a read-only archive. 

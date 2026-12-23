@@ -2,10 +2,13 @@
 # mebn-learning, release 0.1.0). Its own uv project, released apart from the client package in ../.
 [project]
 name = "mebn-learning"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Reference learner and generator of relational data with planted structure (MEBN learning research code)"
 readme = "README.md"
 license = "LGPL-3.0-or-later"  # confirmed by Rommel, 2026-12-13 (#1714)
+# SciPy's BSD-3-Clause notice for the Nelder-Mead adapted in noisy_or.py (#2680): in the sdist and in the wheel's
+# .dist-info/licenses
+license-files = ["THIRD_PARTY_NOTICES"]
 authors = [{ name = "The UnBBayes developers" }]
 requires-python = ">=3.11"
 dependencies = ["numpy>=2.0", "scipy>=1.13"]
@@ -13,8 +16,13 @@ dependencies = ["numpy>=2.0", "scipy>=1.13"]
 [project.scripts]
 mebn-learning = "mebn_learning.cli:main"
 
+[project.optional-dependencies]
+parquet = [
+    "pyarrow>=17",
+]
+
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.8"]
+dev = ["pytest>=8", "pytest-timeout>=2.3", "pytest-xdist>=3.6", "ruff>=0.8"]
 
 [build-system]
 requires = ["hatchling>=1.26"]
@@ -23,8 +31,15 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/mebn_learning"]
 
+# pilot/ is the research lead's pilot code, kept as handed over (pilot/README.md). It has its own uv
+# project; it is not shipped, linted or formatted with the package.
+[tool.hatch.build.targets.sdist]
+exclude = ["/pilot"]
+
 [tool.ruff]
 line-length = 120
+# docs/evidence holds run records kept as recorded and cited by sha256, so they are not linted.
+extend-exclude = ["pilot", "docs/evidence"]
 
 [tool.ruff.lint.per-file-ignores]
 # core.py is the pilot code, kept as handed over (its checks and numbers are the reference): math-style

@@ -71,7 +71,7 @@ explaining away gets missed, and two answers in the same conversation can contra
 UnBBayes has done exact inference on Bayesian networks for twenty years, but only through its
 editor and a Java API, which chat users never see.
 
-The MCP server already lets an LLM open, build and query networks through UnBBayes (36 tools).
+The MCP server already lets an LLM open, build and query networks through UnBBayes (37 tools).
 Rommel's question is whether that is worth building on:
 
 > "Can it use UnBBayes to learn whatever BN would be helpful on the fly, for whatever the person
@@ -411,7 +411,10 @@ Arms:
 - **knowledge:** the model writes the structure and CPTs; UnBBayes computes (way a).
 - **data:** UnBBayes learns from 100, 1,000 or 10,000 sampled rows (K2 with random orders, and
   hill climbing with BDeu); **true-structure-fit** learns only the CPTs on the true graph, as a
-  ceiling for parameter learning.
+  ceiling for parameter learning. Since #1092 every arm that uses data runs through the MCP
+  server's learning tools (`learn_network` for the arcs, scored with BIC; `fit_cpts` for the
+  tables) on the bnlearn files' own state names; the results in this section predate that
+  change and used EvalKit's K2 (MDL), hill climbing (BDeu) and fitting.
 - **hybrid-fit:** the model's network is the Dirichlet prior (weight 10), refitted on the data;
   **hybrid-k2-order:** K2 learns the structure using the model's arc order (way c).
 - **messy-data:** the model gets no rows, only a read-only SQL tool on three "business tables"
@@ -772,7 +775,7 @@ at 3.0 (#728).
 
 Existing tools (36 on 2026-12-12), one per action-layer action: `new_network`, `create_network`,
 `open_network`, `save_network`, `describe_network`, `add_node`, `remove_node`, `rename_node`,
-`set_states`, `add_edge`, `remove_edge`, `move_node`, `set_explanation`, `set_hierarchy`,
+`set_states`, `add_edge`, `remove_edge`, `move_node`, `layout_network`, `set_explanation`, `set_hierarchy`,
 `set_node_color`, `rename_network`, `get_cpt`, `set_cpt`, `suggest_cpt`, `set_cpt_noisy_or`, `set_cpt_from_counts`,
 `compile`, `junction_tree`, `set_evidence`, `clear_evidence`, `query`, `d_separated`,
 `evidence_impact`, `query_scenarios`, `expected_utilities`, `evaluate`, `check_network`, `undo`,

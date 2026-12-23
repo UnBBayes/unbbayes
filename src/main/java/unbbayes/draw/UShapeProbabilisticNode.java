@@ -156,12 +156,9 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 						
 			if( size > 0 ) 
 			{ 
-				// card: GAP margin, title row, one row per state, bottom padding
-				int cardHeight = GAP * 2 + NodeStyle.HEADER_HEIGHT + size * stateHeight + NodeStyle.CARD_BOTTOM_PADDING;
-				if(getWidth() < 250 )
-					setBounds(getX(), getY(), 250, cardHeight);
-				else
-					setBounds(getX(), getY(), getWidth(), cardHeight);
+				// card: GAP margin, title row, one row per state, bottom padding; it grows from
+				// its top-left corner. layout_network reserves the same size (NodeStyle, #2046).
+				setBounds(getX(), getY(), NodeStyle.cardWidth(getWidth()), NodeStyle.cardHeight(size, stateHeight));
 				
 				InitShape(); 
 				//by young4
@@ -488,7 +485,7 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 	     	
 	     	if( STYPE_NONE == getShapeType() )
 	     	{
-	     		item = new JMenuItem("Belief bar");
+	     		item = new JMenuItem(resource.getString("popupBeliefBar"));
 	     		     		
 				item.addActionListener
 				(	
@@ -507,7 +504,7 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 	     	else
 	     	if( STYPE_BAR == getShapeType() )
 	     	{
-	     		item = new JMenuItem("Default Shape");
+	     		item = new JMenuItem(resource.getString("popupDefaultShape"));
 		     		
 				item.addActionListener
 				(	

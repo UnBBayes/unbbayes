@@ -357,4 +357,46 @@ public class CentralPublishingSetupTest {
 		assertTrue("the MCP tag check has its own tests in the dry run",
 				read("tools/release/central/test-check-tag.sh").contains("release/mcp-1.1.0"));
 	}
+
+	/**
+	 * The Learning publish (#1482) follows the MCP one: a manual workflow for learning-v* tags in the guarded
+	 * environment with the four secrets only; the tag check (its own kind), the version check and the dependency
+	 * check come before the uploads; the published POMs are checked; and each module is uploaded once.
+	 */
+	@Test
+	public void learningPublishWorkflowIsAManualRunOnALearningTag() throws Exception {
+		String yml = read(".github/workflows/maven-central-learning.yml");
+		String on = yml.substring(yml.indexOf("\non:"), yml.indexOf("\npermissions:"));
+		assertTrue("dispatched by hand", on.contains("workflow_dispatch:"));
+		assertFalse("no release or tag-push trigger", on.contains("release:") || on.contains("push:") || on.contains("tags:"));
+		assertTrue(yml.contains("environment: maven-central"));
+		assertFalse(yml.contains("secrets: inherit"));
+		Set<String> secrets = new HashSet<String>();
+		Matcher m = Pattern.compile("secrets\\.([A-Z_]+)").matcher(yml);
+		while (m.find()) {
+			secrets.add(m.group(1));
+		}
+		assertEquals(new HashSet<String>(java.util.Arrays.asList("CENTRAL_TOKEN_USER", "CENTRAL_TOKEN_PASSWORD",
+				"MAVEN_GPG_PRIVATE_KEY", "MAVEN_GPG_PASSPHRASE")), secrets);
+		assertTrue("the Learning workflow passes its own kind", yml.contains("check-tag.sh learning \"$REF_NAME\""));
+		assertFalse("and never another kind", yml.contains("check-tag.sh core") || yml.contains("check-tag.sh mcp"));
+		for (String other : new String[] { ".github/workflows/maven-central.yml", ".github/workflows/maven-central-mcp.yml" }) {
+			assertFalse(other + " never passes the Learning kind", read(other).contains("check-tag.sh learning"));
+		}
+		assertTrue("learning accepts only learning-v tags",
+				read("tools/release/central/check-tag.sh").contains("\"$kind\" = learning ] && [[ \"$tag\" =~ ^learning-v"));
+		int tag = yml.indexOf("check-tag.sh learning");
+		int deps = yml.indexOf("check-deps-on-central.sh \"$LEARNING_POM\"");
+		int poms = yml.indexOf("check-published-pom.sh");
+		String upload = "MVN_SHIM_RETRIES=0 mvn -B -f \"$LEARNING_POM\" -P release -DskipTests deploy";
+		String uploadIncremental = "MVN_SHIM_RETRIES=0 mvn -B -f \"$INCREMENTAL_POM\" -P release -DskipTests deploy";
+		assertTrue("tag check, dependency check, POM check, then the uploads",
+				0 < tag && tag < deps && deps < poms && poms < yml.indexOf(upload) && yml.indexOf(upload) < yml.indexOf(uploadIncremental));
+		assertEquals("one Learning upload", yml.indexOf(upload), yml.lastIndexOf(upload));
+		assertEquals("one incrementalLearning upload", yml.indexOf(uploadIncremental), yml.lastIndexOf(uploadIncremental));
+		assertEquals("two deploys in all", 2, yml.split("-DskipTests deploy", -1).length - 1);
+		assertFalse("the version is read from the Learning pom, not the core's", yml.contains("pom-version.sh pom.xml"));
+		assertTrue("the Learning tag check has its own tests in the dry run",
+				read("tools/release/central/test-check-tag.sh").contains("release/learning-1.15.0"));
+	}
 }

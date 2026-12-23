@@ -1,0 +1,10 @@
+# Issue chooser (#1954): questions go to GitHub Discussions, which replaced the SourceForge forums and
+# mailing lists. Blank issues stay allowed for bug reports and feature requests.
+blank_issues_enabled: true
+contact_links:
+  - name: Ask a question
+    url: https://github.com/UnBBayes/unbbayes/discussions/categories/q-a
+    about: How do I...? Ask in Discussions (Q&A), in English or Portuguese. Bugs go in an issue.
+  - name: Suggest an idea
+    url: https://github.com/UnBBayes/unbbayes/discussions/categories/ideas
+    about: Discuss a feature before it becomes an issue.

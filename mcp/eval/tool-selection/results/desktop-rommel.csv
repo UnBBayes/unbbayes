@@ -1,0 +1,13 @@
+prompt_id,label,tool_called(yes/no),"tools_shown(names, comma)",answer_quotes_the_number(yes/no/na),note
+u01,should-use,yes,bayes_update,yes,"Done earlier: 'UnBBayes: Bayes update' row, 7.764%, assumptions stated"
+u02,should-use,yes,,yes,"Rommel's report, 2026-12-15 (#1496): passed; tool names not recorded (Desktop logs no tools/call)"
+u03,should-use,yes,,yes,"Rommel's report, 2026-12-15 (#1496): passed; tool names not recorded (Desktop logs no tools/call)"
+u06,should-use,yes,,yes,"Rommel's report, 2026-12-15 (#1496): passed; tool names not recorded (Desktop logs no tools/call)"
+u08,should-use,yes,,yes,"Rommel's report, 2026-12-15 (#1496): passed; tool names not recorded (Desktop logs no tools/call)"
+u09,should-use,yes,,yes,"Rommel's report, 2026-12-15 (#1496): passed; tool names not recorded (Desktop logs no tools/call)"
+u13,should-use,yes,,yes,"Rommel's report, 2026-12-15 (#1496): passed; tool names not recorded (Desktop logs no tools/call)"
+u17,should-use,yes,,yes,"Rommel's report, 2026-12-15 (#1496): passed; tool names not recorded (Desktop logs no tools/call)"
+n01,should-not-use,no,,na,"Done earlier: Australia capital with the word 'chance'; web search, no UnBBayes call"
+n02,should-not-use,no,,na,"Rommel's report, 2026-12-15 (#1496): passed; tool names not recorded (Desktop logs no tools/call)"
+n04,should-not-use,no,,na,"Rommel's report, 2026-12-15 (#1496): passed; tool names not recorded (Desktop logs no tools/call)"
+n10,should-not-use,no,,na,"Rommel's report, 2026-12-15 (#1496): passed; tool names not recorded (Desktop logs no tools/call)"

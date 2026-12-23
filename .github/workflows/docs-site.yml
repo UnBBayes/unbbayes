@@ -1,0 +1,147 @@
+# Deploys the composed docs site (#2158): each product's pages from that product's own release, never from whichever
+# tag deployed last. tools/mkdocs/site-manifest.json names the release of each part; tools/mkdocs/compose_site.py
+# builds the tree; tools/mkdocs/check_live.py checks the live site afterwards.
+#
+# When it runs:
+# - After every run of the Docs workflow for a published release (`workflow_run`), whatever that run's result: a
+#   cancelled or failed release run still gets a deploy (2026-12-16: the docs-v4.49.0.3 release run was cancelled and
+#   the site kept the old pages). A `workflow_run` workflow always runs from main, so the manifest and these tools are
+#   main's, even for a release cut from an older branch.
+# - After every manual run of the Docs workflow: a manual Docs run with `tag` deploys that tag's whole tree, which this
+#   run then replaces with the composed site, so #2158 cannot come back that way.
+# - By hand (Actions -> Docs site -> Run workflow): redeploys the composed site as the manifest on main says. To roll a
+#   product back, change its line in the manifest through a pull request, then run this.
+# Nothing else deploys it: pushes and pull requests only build and test (docs.yml), so "docs only on release"
+# (#1487) still holds; the manifest names published release tags only.
+#
+# The Docs workflow (docs.yml) may also deploy a docs-v* or core tag's own tree, from the tag's copy of docs.yml. This
+# run comes after it (it starts when that run completes) and replaces it with the composed site.
+name: Docs site
+
+on:
+  workflow_run:
+    workflows: [Docs]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One composed deploy at a time; a newer one waits, none is cancelled (each follows a published release).
+  group: docs-site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # After a Docs run for a published release, after a manual Docs run (which may have deployed an old tag's whole
+    # tree: the composed site replaces it), or by hand.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.event == 'release' ||
+      github.event.workflow_run.event == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # The release tag that started the Docs run (empty for a manual run).
+      RELEASE_TAG: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || '' }}
+    steps:
+      # Main, with every tag: the manifest names tags of several lines (core, docs, learning, plugins, mcp, ...).
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: docs/requirements.txt
+
+      - name: Install MkDocs
+        run: pip install -r docs/requirements.txt
+
+      - name: Test the composer
+        run: python3 -m unittest discover -s tools/mkdocs -p test_compose_site.py
+
+      - name: Compose the site from the manifest
+        run: python3 tools/mkdocs/compose_site.py --out "$RUNNER_TEMP/composed"
+
+      - name: Build (strict)
+        working-directory: ${{ runner.temp }}/composed
+        env:
+          NO_MKDOCS_2_WARNING: '1'
+        run: mkdocs build --strict --site-dir site
+
+      - name: Upload the site for review
+        uses: actions/upload-artifact@v7
+        with:
+          name: docs-site-composed
+          # The built site, the stamp map and the pages' sources: check_live.py needs all three.
+          path: |
+            ${{ runner.temp }}/composed/site
+            ${{ runner.temp }}/composed/compose-sources.json
+            ${{ runner.temp }}/composed/docs/**/*.md
+          retention-days: 14
+
+      - name: Upload the site for GitHub Pages
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/composed/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      # The same group as docs.yml's deploy job, so the two never deploy at once.
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+  # After the deploy: every page live and equal to the page just built, each product on the release the manifest
+  # names. Fails loudly on a regression or a deploy that did not land.
+  check:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: main
+          sparse-checkout: tools/mkdocs
+      - uses: actions/download-artifact@v8
+        with:
+          name: docs-site-composed
+          path: composed
+      - name: Live site matches the composed site
+        # GitHub Pages caches pages for 10 minutes; pages that do not match yet are fetched again for 15.
+        run: python3 tools/mkdocs/check_live.py --tree composed --base https://unbbayes.org/unbbayes/ --wait 900
+
+  # The release that started this run is in the manifest. Separate from the deploy: a release that forgot its manifest
+  # line still gets the other products' pages deployed, and this job fails and says which line to change.
+  manifest:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: main
+          fetch-depth: 0
+      - name: The manifest names this release (or a newer one)
+        run: python3 tools/mkdocs/compose_site.py --expect-tag "$RELEASE_TAG"

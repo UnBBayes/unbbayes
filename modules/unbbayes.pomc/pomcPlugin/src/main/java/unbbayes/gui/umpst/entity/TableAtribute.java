@@ -34,12 +34,16 @@ public class TableAtribute extends TableObject{
 
 	private IconController iconController = IconController.getInstance(); 
 
+	/** The UMP-ST texts in the interface's language (#2308). */
+	private static final java.util.ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
+			unbbayes.gui.umpst.resources.Resources.class.getName());
+
 	private Set<String> keys = new HashSet<String>();
 	private TreeSet<String> sortedKeys = new TreeSet<String>();
 	private Set<AttributeModel> set = new HashSet<AttributeModel>();
 	private Set<AttributeModel> setAux = new HashSet<AttributeModel>();
 
-	String[] columnNames = {"id","Atribute","","",""};
+	String[] columnNames = {"id",resource.getString("ttAtribute"),"","",""}; // column title in the interface's language (#2308)
 	Object[][] data = {};
 
 	AttributeModel atribute;

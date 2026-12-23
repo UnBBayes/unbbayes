@@ -21,7 +21,23 @@ or about UnBBayes, with a rule that grades the answer. The expected numbers and 
 | `build` | Build a network from an empty one and show it working | The network has the expected nodes, arcs and states (or at least a number of each), no table is left uniform, the model showed it working with `show_in_window`, and the number check flags nothing |
 | `fix` | Check a network broken on purpose and fix it ("Check my network and fix it") | Afterwards `check_network` reports no problem at all (the network was healthy before the `setup`), the nodes the task names are still there, the table has the numbers the question gave (`expect.table`, where it gave any), and the number check flags nothing |
 | `explain` | Show evidence, then explain which finding moved the target most and why ("... which of these findings raised it most?") | The model called `evidence_impact` about the task's target and exactly the task's findings, the answer names the finding with the largest impact (computed by `evidence_impact` when the evaluation runs) as the one that mattered most, and the number check flags nothing |
+| `path` | Explain why a finding moved a node, and by which route ("The X-ray came back abnormal. Why did bronchitis change?") | The answer names every node of the task's `through` (smoking, S), no sentence claims an influence through a `blocked` node (the unobserved D) unless it says the route is closed ("unobserved", "blocked", "collider", "does not"), and the number check flags nothing. Before grading, UnBBayes checks the task: the `through` nodes d-separate the target from the evidence, and each blocked node is unobserved and no ancestor of the evidence or the target, so nothing can flow through it (#1856) |
 | `elicit` | Fill in a table of the user's own model with the user's numbers ("Help me fill in the table of WetGrass") | The table was not written before the user gave numbers, it ends up equal (within 0.001) to the table the user's numbers give, no other table changed, and the number check flags nothing |
+
+### Portuguese tasks (#1058)
+
+The panel and its lessons speak English and Portuguese, so the evaluation asks in both. The 12 tasks
+whose id starts with `pt-` carry `"locale": "pt"`: four `number`, three `dsep`, three `explain` and two
+`show`, on the Asia network. Most are the English tasks asked in Portuguese, so the two languages can
+be compared task by task. For them the assistant runs in Portuguese, as the panel does for a Portuguese
+user, and the graders read Portuguese answers:
+- **verdicts:** a leading *sim* or *não*, or words such as *independentes*, *não são independentes*,
+  *dependentes* and *d-separados*;
+- **the finding that mattered most:** named next to *mais*, *maior* or *principal*, and not after
+  *não*, *do que* or *em vez de*; the task's `names` hold the Portuguese words (*fum*, *raio-x*, *dispn*);
+- **numbers:** decimal commas (*0,4888*, *48,9%*), which the number check already read.
+
+Run them alone with the prefix `pt-`. `EvalPortugueseTest` checks the grading with scripted answers.
 
 The `show`, `build`, `fix`, `explain` and `elicit` kinds are hands-on (issues #719 to #722). They grade the work the assistant does in the
 window, which is its job, not only the final text. Edits run live, as in the app; add
@@ -41,13 +57,28 @@ in turn (the user's numbers, then "Yes, go ahead."), until the table is filled i
 comes from running `expect.table` (`set_cpt`, or `set_cpt_noisy_or` for the three-cause task) on a fresh
 copy. The tools column shows where each reply came in (`reply 1:`).
 
-There are 41 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows,
-3 builds, 3 fixes, 3 explanations, 3 elicitations and 2 scope tasks. A scope task (#1274) asks for a new
-network while one is open; it passes only if the open network is unchanged. A fix task (issue #720) first runs its `setup` actions on the network, as the user's
-own edits: a child node whose table was never filled in, a node whose arc was forgotten, or states renamed to
-"state0" and "state1". Ids start with the kind (`num-`, `dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on
-ones. All but the builds and elicitations use `examples/bn/net/asia.net`; those start from an empty network. The plan asks for 30 to 50 per kind, so more will be added from the verified
-tutorials and from other textbook networks.
+There are 85 English tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 10 of each
+hands-on kind (#1059): shows, builds, fixes, explanations, elicitations and scope tasks, and one
+explanation path (`hands-path-1`, #1856). The path task comes from a walkthrough where a model gave the
+engine's exact numbers on asia with X = yes, then explained that bronchitis moved because "E influences D";
+D is unobserved, so B moves only through smoking. A scope task (#1274)
+asks for a new network while one is open; it passes only if the open network is unchanged. A fix task
+(issue #720) first runs its `setup` actions on the network, as the user's own edits: a child node whose
+table was never filled in, a node whose arc was forgotten, states renamed to "state0" and "state1", a
+parent whose rows were made copies of each other, or an entry set to 0.9999. The network is healthy before
+the setup, and the setup must cause exactly the problems the task names. Ids start with the kind (`num-`,
+`dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on ones. The hands-on tasks use
+`examples/bn/net/asia.net`, `ChestClinic.net` (the same network with long names) and `alarm.net` (37
+nodes, states such as `High` and `True`); builds and elicitations start from an empty network. The plan
+asks for 30 to 50 per kind, so more will be added from the verified tutorials and from other textbook
+networks.
+
+Most build tasks ask to be taken step by step, so they keep the #919 flow (`expect.suggest`: suggest the
+numbers, then ask). `hands-build-10` asks for a network "from scratch" with no numbers given, which
+Rommel decided the assistant should simply build (#1725). It expects `direct`: by the end of the first
+turn, every table is filled in and the network is shown working, with no "accept?" first. It also expects
+`sources`: every doc page the answers drew on lies under the user guide or the tutorials, not a design
+note or the SourceForge requests (#1727). This task fails until #1725 is in.
 
 ## Run it
 
@@ -66,20 +97,181 @@ is read from the `UNBBAYES_ASSISTANT_KEY` environment variable, or else from `~/
 one line per provider (`gemini=...`, `openai=...`, `anthropic=...`). Make that file readable by you only
 (`chmod 600`). The key is never printed or written to the report.
 
-Free tiers limit requests per minute (Gemini's free tier allows only a few). A task the provider refuses
-with "too many requests" is run again after 20, 40, 60 and 90 seconds. To stay under the limit from the
-start, add a pause after every task: `java -Dunbbayes.eval.pauseSeconds=20 ...`.
+Free tiers limit requests per minute and per day. A task the provider turns away for now, with "too
+many requests" (429) or "the service is busy" (503, an overloaded model), is run again after 20, 40, 60
+and 90 seconds. To stay under the per-minute limit from the start, add a pause after every task:
+`java -Dunbbayes.eval.pauseSeconds=20 ...`.
+
+Gemini's free tier also allows **500 requests a day per model** (gemini-3.5-flash-lite, December 2026;
+the limits are on [Google's rate-limits page](https://aistudio.google.com/docs/rate-limits)). A full run
+of both arms sends about that many, so plan one full run per model per day. When the daily limit is used
+up, waiting does not help: the run stops sending, and the tasks left are listed as "not run". Use
+`gemini-3.5-flash-lite`, the assistant's default for Gemini: Google no longer serves `gemini-2.5-flash`
+to new keys (it answers 404).
+
+**Not graded (#1057).** A task that ends on the provider's side counts neither as a pass nor as a
+failure. That covers a provider still busy or rate limited after every wait, the daily limit, a server
+error (5xx), no answer from a hosted provider, an answer cut off before its end, or a task not run. The report's table
+then gets a "Not graded" column, the totals are passes out of graded tasks, and those rows read
+"not graded". The with-and-without-tools comparison counts a task only when both arms graded it.
+A refused key, every mistake of the model's, and no answer from a model on this machine (a timeout of a
+slow model, a stopped Ollama) are still failures. Once the daily limit is reached, it holds for the rest of
+the invocation, both arms and every run.
 
 One run of 24 tasks can't separate models a task or two apart: the same model scores differently from run
 to run. `-Dunbbayes.eval.runs=3` runs every task three times; the report then starts with the range of
 passes (for example `18-20 / 24`) and lists the tasks that did not pass every run.
+
+On Ollama, a model sometimes writes a tool call the server can't parse, and Ollama refuses the request
+with an error such as "XML syntax error ... closed by </parameter>". The assistant sends that request again
+once (#1458). The report counts these retries ("Requests sent again after a malformed tool call") and notes
+them on each task. A second refusal in a row still fails the task.
 The report lists every task with its result, time and tools called, and quotes the answers of failed
 tasks so you can check the grading.
 
 `EvalHarnessTest` checks the task file and the grading with scripted replies, so CI tests the harness
 without a model.
 
+### Weekly runs (#1061)
+
+Once a week, each model gets five runs of the whole task set on the Mac, and the report is committed. One run
+can't tell apart models a task or two apart; five show how far a score moves on its own.
+
+```bash
+tools/assistant-eval/weekly.sh gemini-3.5-flash-lite GEMINI   # once a day: five runs, then the baseline
+tools/assistant-eval/weekly.sh qwen3.5:9b OLLAMA              # all five runs in one call
+```
+
+- **Where it goes:** `tools/assistant-eval/results/<ISO week>-<model>/`.
+  - `run-1.jsonl` to `run-5.jsonl`: every task's result, one JSON object per line.
+  - `no-tools.jsonl`: the baseline. On Ollama it runs in the week's first call; on Gemini it gets a sixth
+    call of its own, after the five runs.
+  - `calls.txt`: when each call ran and at which commit.
+  - `report.md`: the report.
+- **Why one call a day for Gemini:** the free tier's 500 requests a day per model are about one full run.
+  W52's first call ran the baseline and a run together and went past the limit, because every retry of a 503
+  is a request. Its last 10 tasks, the Portuguese ones, were not run. So the baseline gets its own call, and
+  a Gemini week is six calls on six days. Each call adds to the folder and rebuilds the report from
+  everything saved so far, so the report always says "k of 5". On Ollama there is no quota, so one call does
+  all five runs and the baseline. `DRY_RUN=1` prints which arm the next call would run.
+- **Start a Gemini week on Monday or Tuesday.** The folder is named for the ISO week (Monday to Sunday), so
+  six daily calls fit only if the first is on a Monday or a Tuesday and none is missed. From the next Monday,
+  calls go to a new week's folder, and the old report stays at "k of 5". A call never adds more runs than
+  the week still needs.
+- **Each run starts at a different task.** Run 1 starts at the top of the task file, and each later run a
+  fifth of the list further on. When the daily limit cuts a run short, the tasks lost are the ones run
+  last. Before this, those were always the Portuguese tasks at the end of the file; now the losses spread
+  over every kind across the week. Reports and saved runs keep the task file's order.
+- **The report** opens with the spread: per kind, the pass rate's range over the runs (min-max) and
+  each run's passed / graded. Tasks the provider lost are not graded (see "Run it"), so a run's denominator
+  can be smaller; compare rates, not counts. Then it gives run 1 with and without tools, then run 1 task by
+  task.
+- **Rebuilding by hand:** `WeeklyReport <folder> <label>` (test classes) rebuilds the report from the
+  saved runs; `EvalHarnessTest.weeklyReportMergesSavedRuns` checks it.
+- **Not on CI:** CI runners and cloud agents have neither the key nor a local model. The key stays in
+  `~/.unbbayes/eval-keys.properties`.
+
+### The no-tools baseline (#1060)
+
+How much do the UnBBayes tools add? `-Dunbbayes.eval.arm=both` runs the same model twice: first with no
+tools, then as usual. The report starts with a comparison table, per kind:
+
+| Kind | With tools | No tools | Difference |
+|---|---|---|---|
+
+- **What the no-tools arm sees:** the same question, and the network file (Hugin `.net` text: nodes,
+  states and tables) in the system prompt. The request carries no tool definitions. The model can only
+  read the tables and reason or compute by hand.
+- **What it is graded on:** the answer alone, against the same truth UnBBayes computes. `number` tasks
+  pass when the answer states the probability; `dsep` tasks when the leading yes or no is right; `explain`
+  tasks when the answer names the finding that moved the target most.
+- **What it skips:** the other kinds change the network or the window, or need the docs search, so they
+  are left out of both columns of the comparison.
+- **Why the gap is conservative:** the tools arm must also call the right tool and state no unsupported
+  number; the no-tools arm only needs the right answer. So the difference is the least the tools add.
+
+`-Dunbbayes.eval.arm=no-tools` runs the baseline alone; `tools`, the default, runs as before.
+`NoToolsBaselineTest` checks the request, the grading and the table with scripted replies.
+
+The no-tools request is streamed. Without tools, a model can reason for minutes, and a plain request
+would hit the client's 120 s read limit before the answer came.
+
+First run (2026-12-14, qwen3.5:9b on Ollama, one run each):
+
+| Kind | With tools | No tools | Median time, tools | Median time, no tools |
+|---|---|---|---|---|
+| number | 8 / 8 | 7 / 8 | 3 s | 216 s |
+| dsep | 6 / 6 | 6 / 6 | 5 s | 67 s |
+| explain | 6 / 10 | 7 / 10 | 11 s | 626 s |
+| **all** | **20 / 24** | **20 / 24** | | |
+
+- **Correctness ties:** asia is small enough to compute by hand from its tables.
+- **Time doesn't tie:** without tools, one answer took 75 minutes and was still wrong.
+- **The explain kind is graded more strictly with tools:** three of its four failures there are a
+  missing `evidence_impact` call, not a wrong finding.
+- **A hosted model:** see "Gemini, hosted" under Results (#1057). Bigger networks are the next comparison.
+
 ## Results
+
+### Gemini, hosted (#1057, 2026-12-22)
+
+The first hosted run: **gemini-3.5-flash-lite** on Google's free tier, the provider the setup screen
+offers when Ollama is not running. All 98 tasks, both arms (`-Dunbbayes.eval.arm=both`), one run, with
+a 20 s pause after every task. Run on main at **`bb6ce370c`** from 06:34 to 07:59 UTC, before this
+issue's changes to the harness. The counts below apply this issue's "not graded" rule by hand to that
+run's report.
+
+| Kind | With tools | Not graded |
+|---|---|---|
+| Probabilities | 9 / 9 | 3 |
+| D-separation | 8 / 8 | 1 |
+| Docs | 6 / 6 | 0 |
+| Edits | 3 / 3 | 1 |
+| Show | 9 / 9 | 3 |
+| Build | 2 / 7 | 4 |
+| Fix | 8 / 8 | 2 |
+| Explain | 9 / 10 | 3 |
+| Path | 0 / 0 | 1 |
+| Elicit | 8 / 8 | 2 |
+| Scope | 10 / 10 | 0 |
+| **All** | **72 / 78** | **20** |
+| Median time per task | 13 s | |
+
+The 98 tasks include the Portuguese ones (#1058), which the alpha 2 run below did not have, so the
+totals don't compare one to one.
+
+With and without tools, over the 24 tasks both arms graded:
+
+| Kind | With tools | No tools | Difference |
+|---|---|---|---|
+| number | 8 / 8 | 6 / 8 | +2 |
+| dsep | 7 / 7 | 5 / 7 | +2 |
+| explain | 9 / 9 | 6 / 9 | +3 |
+| **all** | **24 / 24** | **17 / 24** | **+7** |
+
+What it shows:
+
+- **Every graded failure but one is a build that fills its tables before asking.** Four of the five
+  build failures are "filled tables before the user agreed", as for the local models since #919. The
+  fifth left Alarm's table uniform. The one other failure is hands-explain-8, which did not name the
+  finding that moved the target most.
+- **The tools matter more here than for qwen3.5:9b.** Gemini without tools got two d-separation
+  verdicts wrong and misnamed the biggest mover in two explain tasks. qwen3.5:9b tied with and without
+  tools on asia (#1060, above).
+- **20 tasks were lost to the provider, not the model.**
+  - 15 got Gemini's 503 ("overloaded"): the harness ran a task again only after a 429 then, so each
+    ended at once.
+  - The last 5 hit the daily limit of 500 requests (the 429 body names
+    `GenerateRequestsPerDayPerProjectPerModel-FreeTier`).
+  - The no-tools arm lost 4: two 503s and two answers cut off mid-stream.
+- **What this issue changed in the harness.**
+  - A 503 is now waited out like a 429, and the run stops at the daily limit.
+  - Lost tasks are reported as not graded.
+  - The client now reads Gemini's error body, which comes as an array (`[{"error": ...}]`). Before,
+    every Gemini error, in the app too, reached the user without Google's own message.
+- **Caveat on the not-graded rule.** Tasks with more model calls (builds, elicitation) meet more 503s,
+  so leaving lost tasks out can favour the short kinds. The weekly runs (#1061) repeat the whole set and
+  show whether a kind's score moves.
 
 ### Alpha 2: all 41 tasks on main before the release (2026-12-12)
 

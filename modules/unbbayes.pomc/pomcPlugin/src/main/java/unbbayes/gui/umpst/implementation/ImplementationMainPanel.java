@@ -105,7 +105,7 @@ public class ImplementationMainPanel extends IUMPSTPanel{
 		JLabel titleLabel = new JLabel();
 		titleLabel.setFont(new Font("Arial", Font.BOLD, 24));
 		titleLabel.setHorizontalAlignment(JLabel.CENTER);
-		titleLabel.setText("Rule");
+		titleLabel.setText(unbbayes.gui.umpst.resources.UmpstTexts.get("ttRule"));
 		
 		c.fill = GridBagConstraints.BOTH;
 		c.gridx = 0;

@@ -7,7 +7,7 @@ utilidade esperada. Esta página resolve um exemplo clássico, o *oil wildcatter
 uns dez minutos.
 
 *In English: [Make a decision with an influence diagram](../tutorials/influence-diagrams.md).
-Sem o editor, em código Java (em inglês): [Make a decision with the API](../tutorials/influence-diagrams-api.md).*
+Sem o editor, em código Java: [Tomar uma decisão com um diagrama de influência com a API](diagramas-de-influencia-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md): esta página usa os mesmos botões e a mesma árvore de
@@ -99,7 +99,7 @@ do nó de chance; veja
 
 ## 3. Compile: ela deve testar?
 
-Clique em **Compilar árvore de junção** (*Compile Bayesian Network*) na barra de ferramentas. A árvore de
+Clique em **Compilar rede bayesiana** (*Compile Bayesian Network*) na barra de ferramentas. A árvore de
 evidências à esquerda mostra probabilidades para os nós de chance e, para cada nó de decisão, a **utilidade
 esperada** de cada opção, um número, não uma porcentagem:
 
@@ -203,7 +203,7 @@ o UnBBayes resolveu o diagrama.
 
 ## Próximos passos
 
-- [Make a decision with the API](../tutorials/influence-diagrams-api.md) (em inglês): os mesmos passos em código
-  Java.
+- [Tomar uma decisão com um diagrama de influência com a API](diagramas-de-influencia-api.md): os mesmos passos
+  em código Java.
 - Mude o custo do teste (clique em `Cost` no modo de edição e edite a tabela) e veja quando testar deixa de
   valer a pena.

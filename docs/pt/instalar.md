@@ -22,8 +22,8 @@ Se o comando não for encontrado, instale um JDK ou JRE e abra um novo terminal.
 
 As versões são publicadas no GitHub. Abaixo, `<versão>` é o número que aparece na página da versão.
 
-1. Baixe `unbbayes-<versão>.zip` da
-   [versão mais recente](https://github.com/UnBBayes/unbbayes/releases/latest).
+1. Baixe `unbbayes-<versão>.zip` da versão atual do núcleo, com link na
+   [página de download](https://unbbayes.org/download/#products).
    A mesma página tem os ZIPs dos plug-ins e o `SHA256SUMS.txt`, para conferir os arquivos baixados
    (`shasum -a 256 -c SHA256SUMS.txt` no macOS e no Linux). As mudanças estão em
    [Novidades](novidades/index.md).
@@ -137,3 +137,10 @@ java -jar unbbayes.jar -gui -n examples/bn/net/asia.net
 - **Mensagens no console ao iniciar**, como `log4j:WARN No appenders could be found`,
   `java.io.FileNotFoundException: config.cfg` ou `Error reading base plugin name from application.properties`.
   Elas não impedem o UnBBayes de funcionar e podem ser ignoradas.
+- **`clique of N cells exceeds the 2^31 table limit` ao compilar uma rede.** A compilação cria uma tabela de
+  probabilidade para cada clique da árvore de junção, e uma tabela não pode ter mais de 2^31 - 1 células
+  (cerca de 2,1 bilhões). `N` é o tamanho que esta rede exigiria, o produto dos números de estados dos nós do
+  seu maior clique. A rede é grande demais para inferência exata, então nenhuma configuração de memória
+  resolve: remova ou una nós, reduza o número de estados dos nós com mais estados, remova arcos ou avalie
+  com amostragem em vez de inferência exata. Antes do UnBBayes 4.50.0 isso aparecia como
+  `java.lang.NegativeArraySizeException`.

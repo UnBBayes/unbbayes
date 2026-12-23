@@ -51,6 +51,14 @@ public class PCStable {
 	/** The default significance level. */
 	public static final double DEFAULT_ALPHA = 0.05;
 
+	/**
+	 * The rows per degree of freedom that {@link #learnInto} needs before a test can show a
+	 * dependence (see {@link #setMinRowsPerDegreeOfFreedom}). Without it, PC-stable on 10,000 rows
+	 * of the 56-variable hailfinder network ran for more than 38 minutes; with it, 5 seconds (#884,
+	 * docs/developer/learning-benchmark.md).
+	 */
+	public static final double TOOLKIT_MIN_ROWS_PER_DEGREE_OF_FREEDOM = 5;
+
 	/** Where {@link #learnInto} reports v-structure conflicts and DAG-extension fallbacks. */
 	static final Logger LOGGER = Logger.getLogger(PCStable.class.getName());
 
@@ -58,6 +66,7 @@ public class PCStable {
 	private final List<String> names;
 	private double alpha = DEFAULT_ALPHA;
 	private int maxConditioningSize = -1;
+	private double minRowsPerDegreeOfFreedom;
 
 	private int[][] sepsets;
 	private List<String> conflicts = Collections.emptyList();
@@ -109,6 +118,39 @@ public class PCStable {
 	/** @return the largest conditioning set tested, negative for no limit */
 	public int getMaxConditioningSize() {
 		return maxConditioningSize;
+	}
+
+	/**
+	 * A test with fewer rows than this many per degree of freedom does not have enough data to
+	 * show a dependence, so it is taken as independence, as pcalg's discrete G-squared test does
+	 * with 10 (#884). Without the rule a sparse test keeps its edge, the edge's endpoints keep
+	 * their neighbours, and the number of tests can grow combinatorially on wide, sparse data.
+	 * Degrees of freedom count only the strata and states that occur.
+	 *
+	 * @param rows the rows needed per degree of freedom; 0 (the default) for no rule
+	 * @return this
+	 * @throws IllegalArgumentException if {@code rows} is negative, infinite or not a number
+	 */
+	public PCStable setMinRowsPerDegreeOfFreedom(double rows) {
+		if (!(rows >= 0) || Double.isInfinite(rows)) {
+			throw new IllegalArgumentException("rows per degree of freedom must be finite and at least 0: " + rows);
+		}
+		this.minRowsPerDegreeOfFreedom = rows;
+		return this;
+	}
+
+	/** @return the rows needed per degree of freedom, 0 for no rule */
+	public double getMinRowsPerDegreeOfFreedom() {
+		return minRowsPerDegreeOfFreedom;
+	}
+
+	/** Whether a test's result separates x and y: independence, or too little data to tell. */
+	private boolean separates(IndependenceTestResult result) {
+		if (result.isIndependent(alpha)) {
+			return true;
+		}
+		return minRowsPerDegreeOfFreedom > 0 && result.getDegreesOfFreedom() > 0
+				&& result.getSampleSize() < minRowsPerDegreeOfFreedom * result.getDegreesOfFreedom();
 	}
 
 	/**
@@ -187,7 +229,7 @@ public class PCStable {
 			for (int i = 0; i < size; i++) {
 				subset[i] = candidates[indices[i]];
 			}
-			if (test.test(x, y, subset).isIndependent(alpha)) {
+			if (separates(test.test(x, y, subset))) {
 				return subset;
 			}
 			// next combination in lexicographic order
@@ -414,20 +456,28 @@ public class PCStable {
 	 * <p>
 	 * Callers there see only the nodes, so conflicting v-structures and DAG-extension fallbacks
 	 * (a DAG outside the learned equivalence class) are logged at {@link Level#WARNING}.
+	 * <p>
+	 * A test needs {@link #TOOLKIT_MIN_ROWS_PER_DEGREE_OF_FREEDOM} rows per degree of freedom to
+	 * show a dependence, so that wide, sparse data cannot make the number of tests explode;
+	 * {@code rows=K} after the significance level sets another K, and {@code rows=0} removes the
+	 * limit (the learning dialog's "no limit" option, #2266).
 	 *
 	 * @param variables the learning variables; each one's data column is its {@code getPos()}
 	 * @param matrix the data, {@code -1} for missing
 	 * @param vector repetition counts of the rows when {@code compacted}
 	 * @param caseNumber the number of rows to use
-	 * @param param the significance level as text; blank means {@link #DEFAULT_ALPHA}
+	 * @param param {@code alpha[, rows=K]}: the significance level (blank means {@link #DEFAULT_ALPHA})
+	 *        and, optionally, the rows per degree of freedom
 	 * @param compacted whether {@code vector} holds row counts
 	 * @param extendToDag true to orient every edge (a DAG for inference), false to keep the CPDAG
 	 * @return the learned graph (the CPDAG, or its DAG extension)
-	 * @throws IllegalArgumentException if {@code param} is not a number in (0, 1)
+	 * @throws IllegalArgumentException if the significance level is not a number in (0, 1), or the
+	 *         option is not {@code rows=K} with K at least 0
 	 */
 	public static Pdag learnInto(List<? extends Node> variables, int[][] matrix, int[] vector,
 			long caseNumber, String param, boolean compacted, boolean extendToDag) {
 		double alpha = parseAlpha(param);
+		parseRowsPerDegreeOfFreedom(param); // fail before counting
 		int rows = (int) Math.min(caseNumber, matrix.length);
 		int[][] data = rows == matrix.length ? matrix : Arrays.copyOf(matrix, rows);
 		ContingencyTest test = ContingencyTest.fromNodes(variables, data, compacted ? vector : null,
@@ -436,7 +486,8 @@ public class PCStable {
 		for (Node node : variables) {
 			names.add(node.getName());
 		}
-		PCStable pc = new PCStable(test, names).setAlpha(alpha);
+		PCStable pc = new PCStable(test, names).setAlpha(alpha)
+				.setMinRowsPerDegreeOfFreedom(parseRowsPerDegreeOfFreedom(param));
 		Pdag graph = pc.learn();
 		if (!pc.getConflicts().isEmpty()) {
 			LOGGER.log(Level.WARNING, "PC-stable: conflicting v-structures, edges left undirected: {0}",
@@ -457,17 +508,19 @@ public class PCStable {
 	}
 
 	/**
-	 * @param param the significance level as text; blank or null means {@link #DEFAULT_ALPHA}
+	 * @param param the toolkit parameter, {@code alpha[, rows=K]}; a blank or null alpha means
+	 *        {@link #DEFAULT_ALPHA}
 	 * @return the significance level
 	 * @throws IllegalArgumentException if it is not a number in (0, 1)
 	 */
 	public static double parseAlpha(String param) {
-		if (param == null || param.trim().isEmpty()) {
+		String text = param == null ? "" : param.split(",", -1)[0].trim();
+		if (text.isEmpty()) {
 			return DEFAULT_ALPHA;
 		}
 		double alpha;
 		try {
-			alpha = Double.parseDouble(param.trim());
+			alpha = Double.parseDouble(text);
 		} catch (NumberFormatException e) {
 			throw new IllegalArgumentException(
 					"the PC-stable parameter is the significance level, e.g. 0.05: " + param, e);
@@ -477,6 +530,36 @@ public class PCStable {
 					"the significance level must be in (0, 1): %s", param));
 		}
 		return alpha;
+	}
+
+	/**
+	 * @param param the toolkit parameter, {@code alpha[, rows=K]}
+	 * @return K, the rows per degree of freedom a test needs (0 for no limit), or
+	 *         {@link #TOOLKIT_MIN_ROWS_PER_DEGREE_OF_FREEDOM} without {@code rows=} (#2266)
+	 * @throws IllegalArgumentException for another option, or a K that is negative, infinite or not a
+	 *         number
+	 */
+	public static double parseRowsPerDegreeOfFreedom(String param) {
+		double rows = TOOLKIT_MIN_ROWS_PER_DEGREE_OF_FREEDOM;
+		if (param == null) {
+			return rows;
+		}
+		String[] parts = param.split(",", -1);
+		for (int i = 1; i < parts.length; i++) {
+			String[] option = parts[i].trim().split("=", 2);
+			if (option.length != 2 || !option[0].trim().equalsIgnoreCase("rows")) {
+				throw new IllegalArgumentException("unknown PC-stable option, use rows=K: " + parts[i].trim());
+			}
+			try {
+				rows = Double.parseDouble(option[1].trim());
+			} catch (NumberFormatException e) {
+				throw new IllegalArgumentException("rows must be a number: " + parts[i].trim(), e);
+			}
+			if (!(rows >= 0) || Double.isInfinite(rows)) {
+				throw new IllegalArgumentException("rows must be a finite number, at least 0: " + parts[i].trim());
+			}
+		}
+		return rows;
 	}
 
 	// ------------------------------------------------------------------ helpers

@@ -1,6 +1,6 @@
 <?xml version="1.0" ?>
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
-<plugin id="unbbayes.util.extension.core" version="4.48.85"
+<plugin id="unbbayes.util.extension.core" version="4.51.0"
     class="unbbayes.util.extension.PluginCore">
     <runtime>
         <library id="core" path="/" type="code">
@@ -28,6 +28,9 @@
     	 	          			- user-defined (any category not listed above): the module's menu will be added into a new menu, but no localization support
     	 	          			              will be availabe.
     -->
+    <!-- A module's name and description can be translated without a new parameter (#552): the core reads the
+    	 optional bundle <plugin id>.PluginResources of the declaring plug-in, keys <extension id>.name and
+    	 <extension id>.description (unbbayes.util.extension.PluginTexts); plugin.xml's text otherwise. -->
     <extension-point id="Module">
         <parameter-def id="class"/>
         <parameter-def id="builder" multiplicity="none-or-one" />

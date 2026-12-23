@@ -9,8 +9,54 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
     A public copy runs at <https://web.unbbayes.org>, with nothing to install. Two differences: anyone with a network's
     link can open and edit it, so don't put anything private there, and deleting is turned off. Its list of
     networks shows only the gallery, plus the networks your browser opened (#1332). This copy counts visits
-    with GoatCounter, which sets no cookies: it sends only a fixed page name, never a network's link, name or content.
+    with GoatCounter, which uses no cookies: it sends only a fixed page name, never a network's link, name or content.
+    The hosting sets one technical cookie, `GAESA` (session affinity), for 30 days, and the editor keeps your
+    recent networks and which ones you own in this browser's local storage.
     Copies you run yourself send nothing.
+
+## What's new in 1.1.0
+
+- **A REST API for scripts** (#1315, #1463 to #1467). `/api/v1` is the public, versioned contract that scripts and the
+  Python client build on: the network calls, plus `POST /api/v1/networks/{id}/actions/{action}` for every action of
+  the editor and the MCP tools. Errors say what to do next (`code`, `message`, `hint`), reads send an `ETag`, and edits
+  accept `If-Match` and an `Idempotency-Key`, so a retry never applies an edit twice. The tutorial
+  [Script your network with the REST API](../tutorials/web-rest.md) walks through it. v1 is on for a server you
+  run yourself and off on the public copy until sign-in exists.
+- **Networks with continuous nodes open** (#1206 to #1208), read-only: the editor draws them and the inspector shows
+  each continuous node's distribution. Edit them in the desktop program
+  ([Build, organise and share](../tutorials/web-build.md#9-a-network-with-continuous-nodes), step 9).
+- **Undo brings the network back as it was** (#1209, #1210, #1395), for a batch of edits too: deleting an arc, setting
+  a table, changing states or deleting a node.
+- **Apple-silicon Macs and Arm servers** run the container image natively (#2180): it is published for linux/amd64
+  and linux/arm64.
+- **Fixes:** Back from the editor no longer leaves the start page stuck on "Working…" (#2162); a snapshot remembers
+  which tables are defaults (#1225); `create_network` and `new_network` take the same names as `rename_network`
+  (#1296); the jar and the container start without warnings you did not cause (#2103, #2181).
+- **For operators:** `GET /api/info` shows the commit the server was built from (#1392) and how many networks it
+  stores against its limit (#2154); learning actions are offered only when `UNBBAYES_WEB_LEARNING=on` (#2188); the
+  public copy's start page links the Privacy section below (#2137).
+- **Released versions only.** Web 1.1.0 is built on core 4.50.0 and the MCP module 1.2.2.
+
+## What's new in 1.0.0
+
+1.0.0 is the first final release of the web editor. It has everything the release candidates had, which
+you can read about below, plus these changes since the first candidate (rc1):
+
+- **Your work is private to you on the public copy.** The start page no longer lists other visitors'
+  networks (#1332, #1882), and opening an example gives every visitor a copy of their own, so strangers never
+  see your evidence or edits (#1879). The start page's list says what it holds: on a public server it reads
+  "Your recent networks (this browser)" and an empty list says another browser or device will not show them (#1918).
+  Operators of public servers: read the [security note](../project/security-web-network-list.md).
+- **A new network starts quietly.** A network with no nodes shows no alert about beliefs, because it has none
+  yet (#1881).
+- **The hosted copy opens networks behind a proxy.** The live channel works behind Cloud Run's TLS, and the
+  server lists its own origin as allowed (#1866).
+- **AI assistants** (ChatGPT, Claude) can use a server over MCP at `/mcp` with a bearer token (#851).
+- **Visit counting** on the public copy uses no cookies of its own and never sees a network's link, name or content (#1398).
+- **Released versions only.** The release is built on core 4.48.85 and the MCP module 1.0.0, and
+  `GET /api/info` shows the core version.
+
+The full list, row by row, is the [web changelog](https://github.com/UnBBayes/unbbayes/blob/main/web/CHANGELOG.md).
 
 ## Start it
 
@@ -23,6 +69,12 @@ docker compose up --build
 
 Then open <http://localhost:8080/>. Networks are kept between runs; `docker compose down -v` deletes
 them.
+
+!!! warning "Apple-silicon Macs (M1 and later), Web 1.0.0 only"
+    The 1.0.0 container image is built for linux/amd64 only, so `docker compose up` from the release's compose zip
+    stops with "no matching manifest for linux/arm64/v8". Add `platform: linux/amd64` under the service in
+    `compose.yaml` (or pass `--platform linux/amd64` to `docker run`); Docker then runs it under emulation, a little
+    slower. The jar runs natively. Web 1.1.0 and later publish one image for linux/amd64 and linux/arm64 (#2180), so this step is not needed there.
 
 Without Docker, with Java 21 or later, build the jar once and run it:
 
@@ -44,9 +96,14 @@ may have, 1000 by default).
 - **Open a file…** (or drop a file on the page) imports a Hugin `.net`, a Netica `.dne` or an XMLBIF
   `.xml` file.
 - **Examples** opens a copy of the chest clinic (Asia), the sprinkler, the oil wildcatter or Alarm.
-  Opening the same example again reopens your copy as long as nobody has edited it, so the list doesn't
-  fill up with copies.
-- The list below shows the networks on this server, newest first, so you can find one again.
+  Every visitor gets a copy of their own, so what you enter or change is never seen by another visitor
+  who opens the same example. Opening it again in this browser reopens your copy as long as you have not
+  edited it, so the list doesn't fill up with copies. A network's link is still shared on purpose: anyone
+  you send the link to opens the same network, because the id in the link is the key.
+- The list below shows your recent networks, newest first, so you can find one again. On a public server
+  it holds only the networks this browser opened (its heading says "Your recent networks (this browser)"):
+  another browser or device does not show them. A server that lists its networks, such as one on your own
+  computer, shows them all under "Networks on this server".
 - **Delete** removes a network you made in this browser, after you confirm. The row then offers
   **Restore** for a few days (7 by default). An example's copy that nobody has edited can't be deleted,
   because others may have it open.
@@ -175,8 +232,20 @@ Nodes that a result is about are ringed on the canvas.
 - **Print network…** (⌘P / Ctrl+P) prints the whole network on white, fitted to the page; **Print
   table…** in Find prints a node's table.
 
+## Privacy
+
+What the public copy at <https://web.unbbayes.org> counts and stores (the start page links here). Copies you run yourself send nothing.
+
+- **Visit counting.** GoatCounter counts page views. It sets no cookie and receives only a fixed page name: never a network's link, name or content.
+- **One technical cookie.** The hosting (Google Cloud Run) sets `GAESA`, for session affinity, for about 30 days. It carries no information about you.
+- **Your browser's own storage.** Your recent networks, the keys to edit the ones you created, your copies of the examples and your display settings (theme, panels) are kept in this browser's local storage only; your author name for the edit log is kept in the tab's session storage. None of it is sent anywhere else.
+
 ## Known limits
 
+- **Continuous nodes are read-only:** a network with continuous nodes opens and shows each node's distribution, but
+  the web editor cannot change those nodes or compute beliefs for such a network yet; use the desktop program.
+- **REST API v1 on the public copy:** off until sign-in exists (Web 1.2.0). Run your own server to use it; until then
+  every REST caller is the same anonymous author, `rest`.
 - **Not in the web editor yet:** learning from data and the plug-ins (MEBN, OOBN, MSBN, PRM and others)
   are only in the desktop program. The plan for the first release, and what is still missing compared
   with the desktop, is in [issue #974](https://github.com/UnBBayes/unbbayes/issues/974).
@@ -186,8 +255,8 @@ Nodes that a result is about are ringed on the canvas.
   address unless you set `unbbayes.web.allow-remote=true`. The exception is the public copy (see
   **Try it online** at the top of this page): it has no login either, so anyone with a network's link
   can open and edit it. Deleting is turned off there, and each client is capped at 10 connections and
-  10 new networks a minute. Its network list shows only example copies nobody edited
-  (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, from Web 1.0.0-rc2), so no one can find your networks by listing,
+  10 new networks a minute. Its network list shows only curated gallery models, none yet
+  (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, from Web 1.0.0-rc5), so no one can find your networks by listing,
   but a link still opens its network. The start page also lists the networks your browser opened. If you run
   a server that others can reach, set it too: see the
   [security note](../project/security-web-network-list.md).

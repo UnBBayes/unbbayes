@@ -6,8 +6,8 @@
 	<name>UnBBayes Learning</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.14.11</version>
-	<url>https://unbbayes.github.io/unbbayes/</url>
+	<version>1.17.0-SNAPSHOT</version>
+	<url>https://unbbayes.org/unbbayes/</url>
 	
 	<licenses>
 		<license>
@@ -26,64 +26,9 @@
 	
 	<mailingLists>
 		<mailingList>
-			<name> Announcements. All messages on this list are also sent to the
-				users list.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-announce
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-announce
-			</unsubscribe>
-			<post>unbbayes-announce@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-announce
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in developing
-				UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-developers
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-developers
-			</unsubscribe>
-			<post>unbbayes-developers@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-developers
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in translating
-				UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-translators
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-translators
-			</unsubscribe>
-			<post>unbbayes-translators@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-translators
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in discussing
-				about UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-users
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-users
-			</unsubscribe>
-			<post>unbbayes-users@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-users
-			</archive>
+			<name>GitHub Discussions (questions, ideas and announcements; replaces the SourceForge mailing lists)</name>
+			<post>https://github.com/UnBBayes/unbbayes/discussions</post>
+			<archive>https://github.com/UnBBayes/unbbayes/discussions</archive>
 		</mailingList>
 	</mailingLists>
 	
@@ -213,7 +158,14 @@
 		<!-- The released core this Learning release is pinned to (versioning.md section 8, #1503), from Maven
 		     Central. A property, so set_versions.py, which moves every literal core version to the core's own
 		     SNAPSHOT, leaves the pin alone, and its sibling check does not read it as a stale version. -->
-		<unbbayes.core.release>4.49.0</unbbayes.core.release>
+		<unbbayes.core.release>4.50.0</unbbayes.core.release>
+		<!-- The core the module is built and tested on (#1088, as #2130/#2133 for MEBN learning): the reactor's
+		     4.49.0-SNAPSHOT, which "mvn install" of the repository root puts in the local repository, so the plug-in
+		     can use core API that is on main but not yet released (DataLearner, #2152). Install the root core from
+		     main, never from a branch. The "release" profile sets it to unbbayes.core.release, so a release is built
+		     only on a released core: Learning 1.16.0 needs a core release with DataLearner (4.50.0) and the pin
+		     raised to it, and until then its release build fails on the missing class. Move it with the core's version. -->
+		<unbbayes.core.version>4.51.0-SNAPSHOT</unbbayes.core.version>
    		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
  	</properties>
 	
@@ -256,7 +208,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>${unbbayes.core.release}</version>
+			<version>${unbbayes.core.version}</version>
 			<scope>compile</scope>
 		</dependency>
 		<!-- TutorialPage, to check the numbers of docs/tutorials/learning.md (#414, #443) -->
@@ -264,7 +216,7 @@
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
 			<!-- the reactor's core, not Central: the core's tests jar is not published (#1642). Test scope only. -->
-			<version>4.49.0-SNAPSHOT</version>
+			<version>4.51.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
@@ -351,6 +303,8 @@
 			<id>release</id>
 			<properties>
 				<release.allowSnapshots>false</release.allowSnapshots>
+				<!-- a release builds on the released core only (see unbbayes.core.version above) -->
+				<unbbayes.core.version>${unbbayes.core.release}</unbbayes.core.version>
 			</properties>
 			<build>
 				<plugins>
@@ -376,10 +330,11 @@
 											<onlyWhenRelease>false</onlyWhenRelease>
 											<!-- One exception (#1642, the Uber TL's ruling on #1503): the core's tests jar is not on Maven
 											     Central, so the page tests take TutorialPage from the reactor's core, at test scope only.
-											     Exactly that artifact; compile and runtime stay on the released core 4.49.0. The version is
-											     the test-jar dependency's above and must move with it. -->
+											     Exactly that artifact; compile and runtime stay on the released core 4.49.0. Any version (*,
+											     #2050): the tests jar follows main's core SNAPSHOT, which set_versions.py moves; the group,
+											     artifact, type and scope stay exact. -->
 											<excludes>
-												<exclude>org.unbbayes:unbbayes:4.49.0-SNAPSHOT:test-jar:test</exclude>
+												<exclude>org.unbbayes:unbbayes:*:test-jar:test</exclude>
 											</excludes>
 										</requireReleaseDeps>
 									</rules>

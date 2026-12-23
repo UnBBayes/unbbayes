@@ -8,8 +8,8 @@ possível porém menos provável, útil para achar casos estranhos. O plug-in *J
 as duas ao UnBBayes. Leva uns dez minutos.
 
 *In English: [Find the most probable explanation](../tutorials/most-probable-explanation.md).
-Sem o editor, em código Java (em inglês):
-[Find the most probable explanation with the API](../tutorials/most-probable-explanation-api.md).*
+Sem o editor, em código Java:
+[Encontrar a explicação mais provável com a API](explicacao-mais-provavel-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md): esta página usa a mesma rede *Asia* e a mesma evidência, um
@@ -71,7 +71,7 @@ Os outros algoritmos do plug-in são **Árvore de Junção - LPE** (passo 4), **
 
 ## 3. Compile, insira a evidência, leia a explicação
 
-1. Clique em **Compilar árvore de junção** (*Compile Bayesian Network*) na barra de ferramentas. As
+1. Clique em **Compilar rede bayesiana** (*Compile Bayesian Network*) na barra de ferramentas. As
    probabilidades são as de sempre: a MPE aparece quando você propaga.
 2. O raio X do paciente é positivo: na árvore de evidências, sob **X**, dê um duplo clique em **yes**.
 3. Clique em **Propagar as evidências** (*Propagate evidence*).
@@ -152,5 +152,5 @@ acontecer. Ela é mesmo muito improvável:
 
 ## Próximos passos
 
-- [Find the most probable explanation with the API](../tutorials/most-probable-explanation-api.md) (em inglês):
-  as mesmas perguntas em código Java.
+- [Encontrar a explicação mais provável com a API](explicacao-mais-provavel-api.md): as mesmas perguntas em
+  código Java.

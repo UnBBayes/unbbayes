@@ -94,7 +94,7 @@ public class RulesSearchPanel extends IUMPSTPanel {
 		if (buttonAddRule == null){
 			buttonAddRule = new JButton (IconController.getInstance().getAddIconP());
 			buttonAddRule.setToolTipText(resource.getString("hpAddRule"));
-			buttonAddRule.setForeground(Color.blue);
+			// no blue foreground: the SVG icon is drawn in the button's foreground, and the theme's stays readable (#1809)
 			buttonAddRule.addActionListener(new ActionListener() {
 				
 				public void actionPerformed(ActionEvent e) {
@@ -122,7 +122,7 @@ public class RulesSearchPanel extends IUMPSTPanel {
 	public JLabel getLabelRule() {
 		
 		if(labelRule == null){
-			labelRule = new JLabel("Search for a rule: ");
+			labelRule = new JLabel(unbbayes.gui.umpst.resources.UmpstTexts.get("hpSearchRule") + ": ");
 			labelRule.setForeground(Color.white);
 		}
 		
@@ -138,7 +138,7 @@ public class RulesSearchPanel extends IUMPSTPanel {
 		if(buttonSearch == null){
 			buttonSearch = new JButton(IconController.getInstance().getSearchIcon());
 			buttonSearch.setToolTipText(resource.getString("hpSearchRule"));
-			buttonSearch.setForeground(Color.blue);
+			// no blue foreground: the SVG icon is drawn in the button's foreground, and the theme's stays readable (#1809)
 		}
 	
 			
@@ -164,9 +164,10 @@ public class RulesSearchPanel extends IUMPSTPanel {
 	public JButton getButtonCancel() {
 		
 		if (buttonCancel == null){
-			buttonCancel = new JButton (IconController.getInstance().getEditClear());
+			// the plug-in's cancel-search SVG, which follows the theme (#1809)
+			buttonCancel = new JButton (IconController.getInstance().getCancelSearchIcon());
 			buttonCancel.setToolTipText(resource.getString("hpCleanSearch"));
-			buttonCancel.setForeground(Color.blue);
+			// no blue foreground: the SVG icon is drawn in the button's foreground, and the theme's stays readable (#1809)
 			buttonCancel.addActionListener(new ActionListener() {
 				
 				public void actionPerformed(ActionEvent e) {
@@ -205,7 +206,7 @@ public class RulesSearchPanel extends IUMPSTPanel {
 	}
 	
 	public void updateTableRules(){
-    	String[] columnNames = {"ID","Rule","",""};
+    	String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttRule"),"",""};
     	
 		Pattern pattern = Pattern.compile(textRule.getText()); 
 		Matcher m; 
@@ -248,7 +249,7 @@ public class RulesSearchPanel extends IUMPSTPanel {
     }
 	
 	   public void returnTableRules(){
-	    	String[] columnNames = {"ID","Rule","",""};
+	    	String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttRule"),"",""};
 	    	
 			Object[][] data = new Object[getUmpstProject().getMapRules().size()][4];
 			Integer i=0;

@@ -49,6 +49,30 @@ mkdir -p "$repo"
 export MAVEN_ARGS="${MAVEN_ARGS:+$MAVEN_ARGS }-Dmaven.repo.local=$repo${1:+ -Dmaven.repo.local.tail=$1}"
 echo "Maven local repository for this dry run: $repo${1:+ (reads $1, writes nothing there)}"
 
+# 0b. Can the pinned core build Learning at all? (#1088) Learning 1.16.0 implements unbbayes.actions.DataLearner,
+# which no core before 4.50.0 has. On a push, a PR or a tag of anything but Learning with such a pin the dry run
+# is skipped with a ::warning:: (the release block is recorded in learning-1.16.0); on a learning-v* tag it fails (#2647). The check reads
+# the jar, not the version number, so the skip ends by itself when unbbayes.core.release moves.
+# The pinned core is on Central, or in lib/repository, only after its release is uploaded: Core 4.50.0 is held to
+# 2027-01-01 (UTC) (#1038, Maven Central's monthly cap). Until then main and pull requests cannot resolve it, so a
+# push, a PR or a tag of anything but Learning skips this dry run with a ::warning:: (as for a core without
+# DataLearner, below); on a Learning tag run (learning-v*) a core that cannot be resolved is a hard error. Only a
+# Learning tag publishes Learning, so a web-v* or research/* tag must not go red on it (#2647).
+if ! mvn -B -q -ntp dependency:copy -Dartifact="org.unbbayes:unbbayes:$CORE_VERSION" -DoutputDirectory="$work/core"; then
+  if "$here/learning-core-gate.sh" --learning-tag; then
+    echo "::error::the pinned core org.unbbayes:unbbayes:$CORE_VERSION cannot be resolved: a Learning release must fail hard"; exit 1
+  fi
+  echo "::warning::Learning dry run skipped: the pinned core $CORE_VERSION is not on Central yet (the upload is held to 2027-01-01 UTC)"
+  exit 0
+fi
+gate=0
+"$here/learning-core-gate.sh" "$work/core/unbbayes-$CORE_VERSION.jar" || gate=$?
+case $gate in
+  0) ;;
+  3) echo "Learning dry run skipped: core $CORE_VERSION has no DataLearner"; exit 0;;
+  *) exit "$gate";;
+esac
+
 # 1. Throwaway signing key, only in this run's temporary keyring.
 export GNUPGHOME="$work/gnupg"
 mkdir -m 700 "$GNUPGHOME"
@@ -117,9 +141,36 @@ PY
   # deploy passes through install (into the throwaway repository): incrementalLearning then finds Learning
   mvn -B -f "$pom" -P release -DskipTests -DskipUpload=true deploy
   check_bundle "$pom" "$artifact" "$version"
+  built_version=$version
 }
 
 # 3. and 4. Learning first: incrementalLearning depends on it.
 dry_run_module "$learning" unbbayes.learning
+# incrementalLearning depends on Learning. Between releases that dependency is Learning's SNAPSHOT (main
+# after a release bump, #1631), which the release check rightly refuses; the release commit points it at
+# the released Learning, so the dry run points it at the Learning version it just built and installed in
+# the throwaway repository (the POM is put back at the end).
+learning_dependency=$(python3 - "$incremental" <<'PY'
+import re, sys
+s = open(sys.argv[1], 'rb').read().decode('utf-8')
+m = re.search(r'<artifactId>unbbayes\.learning</artifactId>\s*<version>([^<]*)</version>', s)
+print(m.group(1) if m else '')
+PY
+)
+test -n "$learning_dependency" || { echo "::error::$incremental has no versioned unbbayes.learning dependency"; exit 1; }
+case "$learning_dependency" in
+  *-SNAPSHOT)
+    python3 - "$incremental" "$built_version" <<'PY'
+import re, sys, pathlib
+p = pathlib.Path(sys.argv[1])
+s = p.read_bytes().decode('utf-8')
+s, n = re.subn(r'(<artifactId>unbbayes\.learning</artifactId>\s*<version>)[^<]*(</version>)',
+               lambda m: m.group(1) + sys.argv[2] + m.group(2), s, count=1)
+assert n == 1, 'no unbbayes.learning dependency in ' + sys.argv[1]
+p.write_bytes(s.encode('utf-8'))
+PY
+    echo "incrementalLearning's dependency on Learning $learning_dependency set to $built_version for the dry run"
+    ;;
+esac
 dry_run_module "$incremental" unbbayes.learning.incrementalLearning
 echo "Learning dry run complete: two bundles, nothing uploaded, nothing written outside $work"

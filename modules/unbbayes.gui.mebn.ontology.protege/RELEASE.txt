@@ -1,3 +1,24 @@
+UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.15
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+
+BUG LIST
+Number	Request ID	Summary
+1	2544		The README.txt in the plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page (https://unbbayes.org/unbbayes/get-started/install/).
+2	2775		Opening a PR-OWL 2 file (and a MEDG decision model) waited for the reasoner in whole 0.9-second steps even when it was ready sooner; it now goes on as soon as the reasoner is ready (the longest wait is unchanged).
+
+
+UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.14
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Numbered per release from here on (docs/design/versioning.md, section 4).
+
+BUG LIST
+Number	Request ID	Summary
+1	2177		Opening a PR-OWL 2 file through Protege read the PR-OWL 2 definitions from www.pr-owl.org instead of the copy the plug-in ships, so the examples needed the network and did not open offline. They now open without contacting any host.
+2	2179		On macOS, starting Protege logged "Could not initialize OS X specific settings" at ERROR: its macOS menu handlers need com.apple.eawt, which current Java no longer has. Protege no longer installs them; UnBBayes owns the macOS menu.
+
+
 UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.13
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.

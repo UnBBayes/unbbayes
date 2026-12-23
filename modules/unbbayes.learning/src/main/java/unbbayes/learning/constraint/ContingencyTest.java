@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import unbbayes.learning.score.DiscreteData;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
 
@@ -45,7 +46,7 @@ public class ContingencyTest implements ConditionalIndependenceTest {
 
 	private final int[][] data;
 	private final int[] arities;
-	private final int[] weights;
+	private final double[] weights;
 	private final Statistic statistic;
 	private long testCount;
 
@@ -58,6 +59,44 @@ public class ContingencyTest implements ConditionalIndependenceTest {
 	 * @throws IllegalArgumentException if a value is out of range or the sizes disagree
 	 */
 	public ContingencyTest(int[][] data, int[] arities, int[] weights, Statistic statistic) {
+		this(data, arities, toDoubles(weights), statistic);
+	}
+
+	/**
+	 * Builds a test on the same rows as the scores of a {@link DiscreteData} (#888), so that a
+	 * learner that tests and scores (MMHC) uses one data table. The data has already left out the
+	 * rows with a missing value (complete-case analysis), so every test here counts the same rows
+	 * as every score: there is nothing left for test-wise deletion to skip. Variable {@code i} of
+	 * the test is column {@code i} of the data.
+	 *
+	 * @param data the data, with its row weights
+	 * @param statistic G-squared or chi-squared
+	 * @return the test
+	 * @throws IllegalArgumentException if data or statistic is null
+	 */
+	public static ContingencyTest fromData(DiscreteData data, Statistic statistic) {
+		if (data == null) {
+			throw new IllegalArgumentException("data is required");
+		}
+		int[] arities = new int[data.getVariableCount()];
+		for (int v = 0; v < arities.length; v++) {
+			arities[v] = data.getArity(v);
+		}
+		return new ContingencyTest(data.getRows(), arities, data.getWeights(), statistic);
+	}
+
+	private static double[] toDoubles(int[] counts) {
+		if (counts == null) {
+			return null;
+		}
+		double[] ret = new double[counts.length];
+		for (int i = 0; i < counts.length; i++) {
+			ret[i] = counts[i];
+		}
+		return ret;
+	}
+
+	private ContingencyTest(int[][] data, int[] arities, double[] weights, Statistic statistic) {
 		if (data == null || arities == null || statistic == null) {
 			throw new IllegalArgumentException("data, arities and statistic are required");
 		}
@@ -216,6 +255,9 @@ public class ContingencyTest implements ConditionalIndependenceTest {
 			}
 			radix *= arities[v];
 		}
+		if (denseStrata && fitsInLong && radix <= Math.max(DENSE_STRATA_MIN, data.length)) {
+			return countDense(x, y, z, rx, ry, (int) radix);
+		}
 		Map<Object, double[]> strata = new HashMap<Object, double[]>();
 		rows: for (int r = 0; r < data.length; r++) {
 			int[] row = data[r];
@@ -248,6 +290,81 @@ public class ContingencyTest implements ConditionalIndependenceTest {
 				strata.put(stratum, cells);
 			}
 			cells[vx * ry + vy] += weights == null ? 1 : weights[r];
+		}
+		return strata;
+	}
+
+	/** Up to this many strata (or one per row, if more), {@link #count} counts in an array (#2694). */
+	private static final int DENSE_STRATA_MIN = 4096;
+
+	/** Whether {@link #count} may count in an array; tests turn it off to compare both ways (#2694). */
+	boolean denseStrata = true;
+
+	/** The data by column, made on the first array count (#2694); see {@link #columns()}. */
+	private int[][] columns;
+
+	/**
+	 * The data by column: {@code columns()[v][r] == data[r][v]}. A test reads two or three columns of every row, and
+	 * reading them from their own arrays, in order, is much faster than visiting one row array after another.
+	 */
+	private int[][] columns() {
+		if (columns == null) {
+			int[][] byColumn = new int[arities.length][data.length];
+			for (int r = 0; r < data.length; r++) {
+				int[] row = data[r];
+				for (int v = 0; v < arities.length; v++) {
+					byColumn[v][r] = row[v];
+				}
+			}
+			columns = byColumn;
+		}
+		return columns;
+	}
+
+	/**
+	 * {@link #count} when every stratum key fits in an array of {@code radix} entries (#2694): no boxed key and no map
+	 * lookup per row, and the rows read by column, which were most of PCStableTest's time. The map it returns has the same keys, values and
+	 * insertion order (each stratum's first row) as {@link #count}'s own, so it iterates in the same order and the
+	 * statistic sums the same numbers in the same order.
+	 */
+	private Map<Object, double[]> countDense(int x, int y, int[] z, int rx, int ry, int radix) {
+		double[][] dense = new double[radix][];
+		int[] firstSeen = new int[Math.min(radix, data.length)];
+		int seen = 0;
+		int[][] columns = columns();
+		int[] xs = columns[x];
+		int[] ys = columns[y];
+		int[][] zs = new int[z.length][];
+		int[] zArities = new int[z.length];
+		for (int i = 0; i < z.length; i++) {
+			zs[i] = columns[z[i]];
+			zArities[i] = arities[z[i]];
+		}
+		rows: for (int r = 0; r < data.length; r++) {
+			int vx = xs[r];
+			int vy = ys[r];
+			if (vx == MISSING || vy == MISSING) {
+				continue;
+			}
+			int key = 0;
+			for (int i = 0; i < zs.length; i++) {
+				int value = zs[i][r];
+				if (value == MISSING) {
+					continue rows;
+				}
+				key = key * zArities[i] + value;
+			}
+			double[] cells = dense[key];
+			if (cells == null) {
+				cells = new double[rx * ry];
+				dense[key] = cells;
+				firstSeen[seen++] = key;
+			}
+			cells[vx * ry + vy] += weights == null ? 1 : weights[r];
+		}
+		Map<Object, double[]> strata = new HashMap<Object, double[]>();
+		for (int i = 0; i < seen; i++) {
+			strata.put(Long.valueOf(firstSeen[i]), dense[firstSeen[i]]);
 		}
 		return strata;
 	}

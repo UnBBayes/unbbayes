@@ -2,7 +2,6 @@ package unbbayes.prm.view.graphicator;
 
 import java.util.HashMap;
 
-import javax.swing.ImageIcon;
 
 import org.apache.ddlutils.model.Database;
 import org.apache.ddlutils.model.ForeignKey;
@@ -14,6 +13,7 @@ import unbbayes.prm.model.ParentRel;
 import unbbayes.prm.util.RelSchemaConsult;
 import unbbayes.prm.view.graphicator.editor.BasicGraphEditor;
 import unbbayes.prm.view.graphicator.editor.EditorPalette;
+import unbbayes.prm.view.graphicator.editor.PrmIcons;
 import unbbayes.prm.view.graphicator.editor.SchemaGraphComponent;
 import unbbayes.prm.view.graphicator.editor.TableRenderer;
 
@@ -82,8 +82,7 @@ public class RelationalGraphicator extends BasicGraphEditor {
 
 		shapesPalette.addEdgeTemplate(
 				unbbayes.prm.view.resources.Texts.get("arrow"),
-				new ImageIcon(RelationalGraphicator.class
-						.getResource(TableRenderer.IMAGE_PATH + "arrow.png")),
+				PrmIcons.edgeArrow(),
 				"arrow", 120, 120, "");
 
 		// Show outline.

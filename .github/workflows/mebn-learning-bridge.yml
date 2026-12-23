@@ -1,0 +1,66 @@
+# Builds the Java bridge jar of a mebn-learning release and attaches it to the GitHub release (#2100).
+#
+# `mebn-learning export` and `query` run Java. A user must not need Maven for that, so each release carries
+# `mebn-learning-bridge-<version>.jar` and its `.sha256`, and `mebn-learning setup-java` fetches them
+# (python/mebn-learning/src/mebn_learning/bridge.py). The jar is built by python/mebn-learning/bridge/build_bridge.py from
+# the module's sources, the RELEASED core and the RELEASED MEBN plug-in (assets of the core release v4.50.0, checked
+# against its SHA256SUMS.txt), so it holds no unreleased code.
+#
+# A pushed tag mebn-learning-v<version> builds the jar, runs the first-use flow against it (learn, setup-java from the
+# built file, export, query, and no WARN/ERROR line) and then adds the two files to the release of that tag (a draft is
+# created if there is none; nothing is public until Rommel publishes it). A pull request that touches the bridge, the module or this
+# file runs the same build and checks and uploads nothing, through mebn-learning-bridge-check.yml (a separate file: this one pushes on tags only).
+# The build itself is mebn-learning-bridge-build.yml (read-only, reusable); this file adds the publish job, the only one that can write. Run by hand (workflow_dispatch) it is a dry
+# run: the same build and checks, files kept as a workflow artifact, no release.
+name: mebn-learning bridge jar
+
+on:
+  push:
+    tags:
+      - 'mebn-learning-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mebn-learning-bridge-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    uses: ./.github/workflows/mebn-learning-bridge-build.yml
+    permissions:
+      contents: read
+    with:
+      upload: true
+
+  publish:
+    # only for a pushed tag; a manual run stops after build, even on a tag ref
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: mebn-learning-bridge-${{ needs.build.outputs.version }}
+          path: assets
+
+      - name: Add the jar, the preview plug-in zip and their checksums to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # the zip's own RELEASE.txt names its version and the oldest core and MEBN plug-in it needs (#2714)
+          zip=$(ls assets/unbbayes.learning.mebn-*-dist.zip)
+          notes=$(unzip -p "$zip" '*/RELEASE.txt' | head -n 4 | sed -n '1p;4p' | tr -s '\r\n' ' ')
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" assets/* --repo "$REPO" --clobber
+          else
+            gh release create "$TAG" assets/* --repo "$REPO" --draft --latest=false --title "mebn-learning ${TAG#mebn-learning-v}" \
+              --notes "Draft: the notes come with the release. Holds the Java bridge jar (#2100) and the PREVIEW plug-in zip $(basename "$zip") (#2582, #2714), each with its sha256. Plug-in: $notes"
+          fi

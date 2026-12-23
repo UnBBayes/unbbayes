@@ -1,0 +1,101 @@
+# Attaches the platform zips a release page lacks (issue #739): rebuilds the Linux, Windows and
+# Intel-macOS jlink zips from an existing mcp-v* tag and uploads them to that tag's release with
+# their own checksum file, SHA256SUMS-platforms. It never changes the tag, never replaces an asset
+# (no --clobber: an existing name fails the upload) and never touches SHA256SUMS. Run once for
+# mcp-v1.2.0, which was released with only the Apple-silicon bundle; later tags get these files from
+# the publish job of mcp-packages.yml. Started by hand (workflow_dispatch) only.
+name: MCP backfill platform zips
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing MCP tag whose release lacks platform zips, for example mcp-v1.2.0'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check the tag name and that its release exists
+        run: |
+          case "$TAG" in
+          mcp-v[0-9]*.[0-9]*.[0-9]*) ;;
+          *) echo "not an MCP release tag: $TAG" >&2; exit 1 ;;
+          esac
+          case "$TAG" in *[!A-Za-z0-9.-]*) echo "bad characters in $TAG" >&2; exit 1 ;; esac
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: '21'
+          scope: mcp
+
+      # the same steps as the package job of mcp-packages.yml, run on the tag's own files
+      - name: Build the core and the server
+        run: |
+          set -o pipefail
+          core=$(tools/release/central/pom-version.sh mcp/pom.xml unbbayes.version)
+          case "$core" in
+          *-SNAPSHOT) echo "$TAG pins a snapshot core ($core): not a release" >&2; exit 1 ;;
+          esac
+          git fetch --depth 1 origin "refs/tags/v$core:refs/tags/v$core"
+          git worktree add "$RUNNER_TEMP/core" "v$core"
+          (cd "$RUNNER_TEMP/core" && mvn -B -q -DskipTests install)
+          echo "UNBBAYES_CORE=$core" >> "$GITHUB_ENV"
+          mvn -B -q -f mcp/pom.xml -DskipTests -Dunbbayes.version="$core" package
+          test -f "mcp/target/lib/unbbayes-$core.jar"
+
+      - name: Zips with their own Java (Linux, Windows, Intel macOS)
+        run: |
+          jdks="$RUNNER_TEMP/jdks"
+          mkdir -p "$jdks"
+          host=$(tools/release/mcp/fetch-jdk.sh linux x64 "$jdks")
+          export JAVA_HOME="$host"
+          tools/release/mcp/package.sh jlink linux-x64 "$host"
+          for target in "mac x64 macos-x64" "windows x64 windows-x64"; do
+            set -- $target
+            jdk=$(tools/release/mcp/fetch-jdk.sh "$1" "$2" "$jdks")
+            tools/release/mcp/package.sh jlink "$3" "$jdk"
+            rm -rf "$jdks/$1-$2"
+          done
+          ls -l target/mcp-release/*.zip
+          for z in target/mcp-release/*.zip; do unzip -l "$z" | grep -q "/lib/unbbayes-$UNBBAYES_CORE.jar" || { echo "$z lacks core $UNBBAYES_CORE" >&2; exit 1; }; done
+
+      - name: Check the Linux one without a system Java
+        run: |
+          mkdir -p "$RUNNER_TEMP/linux"
+          unzip -q target/mcp-release/unbbayes-mcp-*-linux-x64.zip -d "$RUNNER_TEMP/linux"
+          tools/release/mcp/smoke-test.sh "$RUNNER_TEMP"/linux/unbbayes-mcp-* --no-system-java
+
+      - name: Upload (never replacing an asset)
+        run: |
+          set -euo pipefail
+          cd target/mcp-release
+          ls *.zip
+          shasum -a 256 *.zip > SHA256SUMS-platforms
+          cat SHA256SUMS-platforms
+          # no --clobber: if a name is already on the release the upload fails and nothing is replaced
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" *.zip SHA256SUMS-platforms
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: mcp
+          complete: ${{ job.status == 'success' }}

@@ -1,0 +1,9 @@
+<!-- TAN learning (tree-augmented naive Bayes), #1806: the class node above three attributes, which are joined in a chain (the tree). Drawn in Lucide's style (24x24, 2px round stroke, currentColor, no fill), so it follows the light and dark themes. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="4.5" r="2.5" />
+  <circle cx="4.5" cy="18" r="2.5" />
+  <circle cx="12" cy="18" r="2.5" />
+  <circle cx="19.5" cy="18" r="2.5" />
+  <path d="M10.6 6.6 5.9 15.9M12 7v8.5M13.4 6.6l4.7 9.3" />
+  <path d="M7 18h2.5M14.5 18H17" />
+</svg>

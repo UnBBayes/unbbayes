@@ -182,12 +182,25 @@ def candidate_slots(schema: Schema, child: str, max_len: int, allowed: set[str] 
     return slots
 
 
-def variants(schema: Schema, slot: Slot) -> list[Feature]:
-    """The aggregators that apply to a slot."""
+def variants(schema: Schema, slot: Slot, aggregators: frozenset[str] | None = None) -> list[Feature]:
+    """The aggregators that apply to a slot, limited to ``aggregators`` (a subset of VALUE, ANY, MODE) when given.
+
+    ``None`` is the learner as registered: every aggregator that applies. A slot can be left with none (a many-valued
+    slot when only VALUE is allowed); callers drop such slots.
+    """
     if is_single_valued(slot.path):
-        return [Feature(slot, ("VALUE",))]
-    r = schema.attr(slot.attr).r
-    return [Feature(slot, ("ANY", v)) for v in range(r)] + [Feature(slot, ("MODE",))]
+        out = [Feature(slot, ("VALUE",))]
+    else:
+        r = schema.attr(slot.attr).r
+        out = [Feature(slot, ("ANY", v)) for v in range(r)] + [Feature(slot, ("MODE",))]
+    return out if aggregators is None else [f for f in out if f.agg[0] in aggregators]
+
+
+def _without_diagonal(m: sparse.csr_matrix) -> sparse.csr_matrix:
+    """``m`` with its diagonal removed, staying in CSR (no list-of-lists copy of every entry)."""
+    c = m.tocoo()
+    keep = c.row != c.col
+    return sparse.csr_matrix((c.data[keep], (c.row[keep], c.col[keep])), shape=m.shape)
 
 
 class Grounder:
@@ -217,20 +230,38 @@ class Grounder:
                 t = f.src
             m.data[:] = 1  # set semantics: an entity is reached or it is not
         if path and t == start:
-            m = m.tolil()
-            m.setdiag(0)
-            m = m.tocsr()
-            m.eliminate_zeros()
+            m = _without_diagonal(m)
         self._pm[key] = m
         return m
 
     def counts(self, child_type: str, slot: Slot, values: dict[str, np.ndarray]) -> np.ndarray:
         """Influence counts: for each child entity, how many reached parents are in each state."""
         a = self.schema.attr(slot.attr)
-        m = self.path_matrix(child_type, slot.path)
         onehot = np.zeros((self.skel.n[a.etype], a.r), dtype=np.int32)
         onehot[np.arange(self.skel.n[a.etype]), values[slot.attr]] = 1
-        return np.asarray(m @ onehot)
+        p = slot.path
+        if len(p) == 2 and p[0].fwd and not p[1].fwd:
+            return self._up_down_counts(child_type, p, a.etype, onehot)
+        return np.asarray(self.path_matrix(child_type, p) @ onehot)
+
+    def _up_down_counts(self, start: str, path: Path, end: str, onehot: np.ndarray) -> np.ndarray:
+        """Counts of a path that goes up a foreign key and comes down another, without forming the pairs.
+
+        A foreign key gives each entity one target, so no instance is reached twice and the result equals
+        ``path_matrix @ onehot``: the up step applied to the down step applied to the states. At fan-in 12 the pair
+        matrix of such a path has hundreds of millions of entries; the counts have one row per entity.
+        """
+        up, down = self.schema.fk(path[0].fk), self.schema.fk(path[1].fk)
+        up_idx, down_idx = self.skel.fk[up.name], self.skel.fk[down.name]
+        if (up_idx < 0).any() or (down_idx < 0).any():  # numpy would wrap -1 to the last row; the matrix route raised
+            raise ValueError("a foreign key index is negative")
+        by_target = np.zeros((self.skel.n[up.dst], onehot.shape[1]), dtype=np.int32)
+        np.add.at(by_target, down_idx, onehot)  # states of the instances that point at each target
+        c = by_target[up_idx]
+        if end == start:  # an entity does not count itself, when it reaches itself
+            own = up_idx == down_idx
+            c[own] -= onehot[own]
+        return c
 
     def column(self, child_type: str, feat: Feature, values: dict[str, np.ndarray]) -> tuple[np.ndarray, int]:
         """The aggregate column of a feature and its number of states."""
@@ -381,10 +412,43 @@ def sample(rng: np.random.Generator, theory: Theory, skel: Skeleton) -> dict[str
 # --------------------------------------------------------------------------------------
 
 
+#: The priors over table cells (evaluation plan 1.7, section 3.1). ``BDeu1``: BDeu with equivalent sample size ``alpha``
+#: (1), spread over the whole table, the learner's default and A0's prior. ``CELL1``: ``alpha`` (1) imaginary case in every
+#: cell of the table, a Dirichlet of the K2 kind, in the family score and in the fitted table (#2002, #2466).
+PRIOR_BDEU1 = "BDeu1"
+PRIOR_CELL1 = "CELL1"
+PRIORS = (PRIOR_BDEU1, PRIOR_CELL1)
+
+
+def prior_kwargs(prior: str) -> dict:
+    """The keyword arguments that pass ``prior`` on to a learner call: none for the default, so that a default call is
+    the call made before the option existed (#2479)."""
+    return {} if check_prior(prior) == PRIOR_BDEU1 else {"prior": prior}
+
+
+def check_prior(prior: str) -> str:
+    """The name of a prior over table cells, checked: one of :data:`PRIORS`."""
+    if prior not in PRIORS:
+        raise ValueError(f"prior must be one of {', '.join(PRIORS)}, got {prior!r}")
+    return prior
+
+
+def _cell_alpha(alpha: float, q_tot: int, r: int, prior: str) -> float:
+    """The imaginary cases in each cell of a table of ``q_tot`` rows and ``r`` states under ``prior``."""
+    return alpha / (q_tot * r) if check_prior(prior) == PRIOR_BDEU1 else alpha
+
+
 def log_ml(
-    y: np.ndarray, r: int, cols: list[np.ndarray], cards: list[int], alpha: float = 1.0, mask: np.ndarray | None = None
+    y: np.ndarray,
+    r: int,
+    cols: list[np.ndarray],
+    cards: list[int],
+    alpha: float = 1.0,
+    mask: np.ndarray | None = None,
+    prior: str = PRIOR_BDEU1,
 ) -> float:
-    """Log marginal likelihood of one family with a BDeu prior of equivalent sample size ``alpha``.
+    """Log marginal likelihood of one family with a BDeu prior of equivalent sample size ``alpha``, or with ``alpha``
+    imaginary cases per cell when ``prior`` is ``CELL1``.
 
     ``mask`` marks the groundings whose gating context holds; the others share one default row.
     """
@@ -395,13 +459,13 @@ def log_ml(
         cfg = np.where(mask, cfg, q)
         q_tot = q + 1
     counts = np.bincount(cfg * r + y, minlength=q_tot * r).reshape(q_tot, r).astype(float)
-    a = alpha / (q_tot * r)
+    a = _cell_alpha(alpha, q_tot, r, prior)
     nj = counts.sum(axis=1)
     return float((gammaln(a * r) - gammaln(a * r + nj)).sum() + (gammaln(a + counts) - gammaln(a)).sum())
 
 
-def fitted_table(y, r, cols, cards, alpha=1.0, mask=None) -> np.ndarray:
-    """Posterior-mean LPD rows (the last row is the default distribution when ``mask`` is given)."""
+def fitted_table(y, r, cols, cards, alpha=1.0, mask=None, prior: str = PRIOR_BDEU1) -> np.ndarray:
+    """Posterior-mean LPD rows under ``prior`` (the last row is the default distribution when ``mask`` is given)."""
     n = len(y)
     cfg, q = config_index(cols, cards, n)
     q_tot = q
@@ -409,7 +473,7 @@ def fitted_table(y, r, cols, cards, alpha=1.0, mask=None) -> np.ndarray:
         cfg = np.where(mask, cfg, q)
         q_tot = q + 1
     counts = np.bincount(cfg * r + y, minlength=q_tot * r).reshape(q_tot, r).astype(float)
-    a = alpha / (q_tot * r)
+    a = _cell_alpha(alpha, q_tot, r, prior)
     return (counts + a) / (counts.sum(axis=1, keepdims=True) + a * r)
 
 
@@ -442,11 +506,13 @@ def score_family(
     max_parents: int = 2,
     alpha: float = 1.0,
     gates: list[Gate | None] | None = None,
+    aggregators: frozenset[str] | None = None,
+    prior: str = PRIOR_BDEU1,
 ) -> FamilyScores:
     a = schema.attr(child)
     y = values[child]
     gate_list = [None] + [x for x in (gates or []) if x is not None]  # index 0 = no gate
-    feats = [variants(schema, s) for s in slots]
+    feats = [variants(schema, s, aggregators) for s in slots]
     cache = {}
 
     def col(f: Feature):
@@ -466,7 +532,7 @@ def score_family(
                     sets.append(tuple(zip(combo, choice)))
                     set_gates.append(gate)
                     gate_id.append(gi)
-                    logml.append(log_ml(y, a.r, list(cols), list(cards), alpha, mask))
+                    logml.append(log_ml(y, a.r, list(cols), list(cards), alpha, mask, prior))
                     m = np.zeros(len(slots), dtype=bool)
                     m[list(combo)] = True
                     member.append(m)

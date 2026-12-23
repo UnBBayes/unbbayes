@@ -1,5 +1,6 @@
 # Builds and tests the web platform's service in web/ (issue #715, design docs/design/web-platform.md).
-# On a PR it runs unless the change cannot affect it (docs, python/, modules/, plugins/: #1566).
+# On a PR it always starts, so its checks always report (#1733); the `changes` job skips the heavy jobs
+# when the change cannot affect the web server (docs, python/, modules/, plugins/: #1566).
 name: Web
 
 # Every PR that touches these paths runs here, from a fork or from a branch of this repository
@@ -21,35 +22,83 @@ on:
       - '!testdata/**'
       - '!modules/**'
       - '!plugins/**'
-  # A PR skips this workflow only when every changed file is on the "cannot affect it" list below
-  # (#1566): a pattern with ! removes files from the match, so anything not listed there still runs it.
-  # Web needs the core (src/, lib/, pom.xml, .github/ ...), mcp/ (it embeds the server) and examples/bn/.
-  # Tests pin this list: tools/ci/test_workflow_paths.py.
+  # A PR always starts this workflow, with no paths filter (#1733): a required check must report on every
+  # PR, and a path-filtered workflow never reports on the PRs it skips. The `changes` job applies the push
+  # list above to the PR's files instead (tools/ci/web_gate.py), so a PR still skips the heavy jobs only
+  # when every changed file is on the "cannot affect it" list (#1566): a pattern with ! removes files from
+  # the match, so anything not listed there still runs them. Web needs the core (src/, lib/, pom.xml,
+  # .github/ ...), mcp/ (it embeds the server) and examples/bn/. Tests pin the list:
+  # tools/ci/test_workflow_paths.py.
   pull_request:
     # opened/synchronize as by default, plus the draft switches: a draft runs only the light job(s), and
     # marking it ready runs everything (#1625)
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
-    paths:
-      - '**'
-      - '!docs/**'
-      - '!*.md'
-      - '!python/**'
-      - '!testdata/**'
-      - '!modules/**'
-      - '!plugins/**'
+  # The merge queue (#1508): `image-gate` is a required check. `changes` applies the same list to the queue
+  # entry's files.
+  merge_group:
 
 # Read-only token: this workflow never writes to the repository.
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || ((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) && github.run_id) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || (startsWith(github.ref, 'refs/heads/release/') && github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Whether this run can affect the web server (#1733). Pushes and manual runs already passed the push
+  # paths filter, so they say yes; a PR applies the same list to its files. Light: it runs on a draft too.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      web: ${{ steps.pick.outputs.web }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/workflows/web.yml
+            tools/ci/web_gate.py
+          sparse-checkout-cone-mode: false
+
+      - name: Does this change affect the web server?
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
+          QUEUE_HEAD: ${{ github.event.merge_group.head_sha }}
+        run: |
+          set -o pipefail
+          if [ "$EVENT" = merge_group ]; then
+            # a queue entry: the files between its base and its head. The compare API lists at most 300 files, so
+            # a larger entry counts as affecting the web server.
+            gh api "repos/$REPO/compare/$QUEUE_BASE...$QUEUE_HEAD" --jq '.files[] | .filename, (.previous_filename // empty)' \
+              > "$RUNNER_TEMP/files.txt"
+            echo "$(wc -l < "$RUNNER_TEMP/files.txt") changed files"
+            if [ "$(wc -l < "$RUNNER_TEMP/files.txt")" -ge 300 ] || [ ! -s "$RUNNER_TEMP/files.txt" ]; then
+              echo "web=true" | tee -a "$GITHUB_OUTPUT"; exit 0
+            fi
+            python3 tools/ci/web_gate.py affected < "$RUNNER_TEMP/files.txt" | tee -a "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$EVENT" != pull_request ]; then echo "web=true" | tee -a "$GITHUB_OUTPUT"; exit 0; fi
+          # a renamed file counts at both paths: a rename out of web/ still affects the web server
+          gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)' \
+            > "$RUNNER_TEMP/files.txt"
+          echo "$(wc -l < "$RUNNER_TEMP/files.txt") changed files"
+          python3 tools/ci/web_gate.py affected < "$RUNNER_TEMP/files.txt" | tee -a "$GITHUB_OUTPUT"
+
   server:
     # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -92,6 +141,8 @@ jobs:
           complete: ${{ job.status == 'success' }}
 
   client:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -123,7 +174,8 @@ jobs:
     # change needs /api/v2). The server job's OpenApiV1DocumentTest keeps the checked-in file equal to what
     # the server generates, so an additive change shows up here as a change to that file. Light: no Maven,
     # so it runs on a draft too (#1625).
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -147,15 +199,20 @@ jobs:
           # ApiError.code, and clients treat an unknown code as unknown (ADR #1315 section 3). oasdiff
           # counts a value added to a response enum as breaking, so that one rule is a warning (#1465).
           echo 'response-property-enum-value-added warn' > "$RUNNER_TEMP/oas/levels.txt"
-          # oasdiff pinned by digest (the image publishes no version tags we track)
-          docker run --rm -v "$RUNNER_TEMP/oas:/s" -w /s \
-            tufin/oasdiff@sha256:d4a2f32767f4e8599ebc09355e35a51dc792cd512ed9c71e1b6a99322ba3e211 \
-            breaking base.json head.json --fail-on ERR --severity-levels levels.txt --format githubactions
+          # oasdiff from its GitHub release, pinned by version and SHA-256, not its Docker Hub image (#2257):
+          # a Docker Hub outage must not turn this required check red.
+          curl -fsSL -o "$RUNNER_TEMP/oasdiff.tgz" \
+            https://github.com/oasdiff/oasdiff/releases/download/v1.46.0/oasdiff_1.46.0_linux_amd64.tar.gz
+          echo "f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9  $RUNNER_TEMP/oasdiff.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/oasdiff.tgz" -C "$RUNNER_TEMP" oasdiff
+          (cd "$RUNNER_TEMP/oas" && "$RUNNER_TEMP/oasdiff" \
+            breaking base.json head.json --fail-on ERR --severity-levels levels.txt --format githubactions)
 
   e2e:
     # The editor in a real browser against the service's jar (#959).
     # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -189,13 +246,15 @@ jobs:
         run: npm ci
         working-directory: web/client
 
-      - name: Install Chromium for Playwright
-        run: npx playwright install --with-deps chromium
+      - name: Install the browsers for Playwright (Chromium, Firefox and WebKit, for the paint check of #1880)
+        run: npx playwright install --with-deps chromium firefox webkit
         working-directory: web/client
 
       - name: Browser tests
         run: npm run e2e -- --trace off
         working-directory: web/client
+        env:
+          UB_E2E_ENGINES: all
 
       - name: Upload the report
         if: failure()
@@ -219,25 +278,34 @@ jobs:
   # variables, the port from $PORT, listening beyond 127.0.0.1 with allow-remote and trust-proxy.
   image:
     # skipped on a draft PR; it runs when the PR is marked ready for review (#1625)
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_DB: unbbayes
-          POSTGRES_USER: unbbayes
-          POSTGRES_PASSWORD: ci-only-password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U unbbayes -d unbbayes" --health-interval 2s
-          --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      # PostgreSQL as a step, not a `services:` container (#1508): a service is pulled from its one registry before
+      # any step runs, with no fallback, and ECR Public's anonymous limit ("Data limit exceeded") failed this required
+      # check on 4 of the last 8 failed runs (2026-12-22 and 23). pull-image.sh tries ECR Public, then Google's mirror,
+      # then Docker Hub, which all serve the same digest (as the Build does for MySQL, #2501). The official image,
+      # pinned by digest (#2257). Update the digest in the PR that bumps the tag.
+      - name: Start PostgreSQL
+        run: |
+          image=$(tools/ci/pull-image.sh public.ecr.aws/docker/library/postgres:17-alpine@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428)
+          docker run -d --name postgres -p 5432:5432 \
+            -e POSTGRES_DB=unbbayes -e POSTGRES_USER=unbbayes -e POSTGRES_PASSWORD=ci-only-password \
+            --health-cmd "pg_isready -U unbbayes -d unbbayes" --health-interval 2s --health-timeout 5s --health-retries 30 \
+            "$image"
+          for i in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' postgres)" = healthy ] && exit 0
+            sleep 1
+          done
+          docker logs postgres | tail -20
+          echo "PostgreSQL did not become healthy" >&2
+          exit 1
 
       # Seed the image build with the Maven repository that the e2e job saves on main (the same core, MCP
       # module and web/server dependencies), so the build does not download them from Central again (#1606).
@@ -263,12 +331,21 @@ jobs:
         run: |
           mkdir -p web/m2-seed
           if [ -d "$HOME/.m2/repository" ]; then cp -a "$HOME/.m2/repository/." web/m2-seed/; fi
+          # the mirror settings the other CI jobs use (maven-setup, central-mirror), for the Maven inside the image build
+          mkdir -p web/m2-seed/.ci
+          cp tools/ci/settings.xml web/m2-seed/.ci/settings.xml
+          cp -a tools/ci/repo-filters web/m2-seed/.ci/repo-filters
           echo "seed: $(find web/m2-seed -type f | wc -l) files, $(du -sh web/m2-seed | cut -f1)"
 
       - name: Build the image
         run: |
           set -o pipefail
-          docker build --progress=plain --build-arg COMMIT="$(git rev-parse --short HEAD)" -f web/Dockerfile -t unbbayes-web:ci . 2>&1 | tee image-build.log
+          # MAVEN_ARGS: whatever the cache lacks (a new plug-in version after a pom change) comes from Google's mirror of
+          # Central, not from Central itself, which answered 429 and failed this check on 2 of 8 recent failed runs (#1508).
+          # The seed is copied to /m2 in the image, so the settings are at /m2/.ci. This image is never published.
+          docker build --progress=plain --build-arg COMMIT="$(git rev-parse --short HEAD)" \
+            --build-arg MAVEN_ARGS="-s /m2/.ci/settings.xml -Daether.remoteRepositoryFilter.groupId=true -Daether.remoteRepositoryFilter.groupId.basedir=/m2/.ci/repo-filters" \
+            -f web/Dockerfile -t unbbayes-web:ci . 2>&1 | tee image-build.log
 
       # The build runs Maven with -q, which hides download lines, so the proof is a file count: the seeded
       # repository, and how many files the build added to it (about 40 are the installed core and MCP module).
@@ -290,3 +367,28 @@ jobs:
           curl -fsS http://127.0.0.1:9090/actuator/health/readiness | grep -q '"UP"'
           curl -fsS http://127.0.0.1:9090/actuator/health/liveness | grep -q '"UP"'
           docker rm -f web
+
+  # The `image` check, made always-reporting so it can be required (#1733): it passes when `image` passed,
+  # when the change cannot affect the web server (`image` skipped), or on a draft (`image` waits for ready
+  # for review, which runs the workflow again); it fails otherwise, including when `changes` failed.
+  # The required check's name is this job's: image-gate.
+  image-gate:
+    needs: [changes, image]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/workflows/web.yml
+            tools/ci/web_gate.py
+          sparse-checkout-cone-mode: false
+
+      - name: Did the image pass, or was it not needed?
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          WEB: ${{ needs.changes.outputs.web }}
+          IMAGE: ${{ needs.image.result }}
+        run: python3 tools/ci/web_gate.py gate

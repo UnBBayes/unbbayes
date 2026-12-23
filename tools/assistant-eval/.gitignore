@@ -1,0 +1,3 @@
+# Console output of each call; the report, the saved runs and calls.txt are what is committed.
+results/*/runs.log
+results/*/last-call.md

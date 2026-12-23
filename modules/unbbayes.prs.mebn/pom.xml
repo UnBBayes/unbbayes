@@ -6,8 +6,8 @@
 	<name>Multi-Entity Bayesian Network</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.20.20</version>
-	<url>https://unbbayes.github.io/unbbayes/</url>
+	<version>1.23.0-SNAPSHOT</version>
+	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
 			<name> GNU Lesser General Public License, Version 3, 29 June 2007</name>
@@ -15,71 +15,15 @@
 		</license>
 	</licenses>
 	<issueManagement>
-		<system>SourceForge Tracker</system>
-		<url>http://sourceforge.net/tracker/?group_id=47519
-		</url>
+		<system>GitHub Issues</system>
+		<url>https://github.com/UnBBayes/unbbayes/issues</url>
 	</issueManagement>
 	<inceptionYear>2010</inceptionYear>
 	<mailingLists>
 		<mailingList>
-			<name> Announcements. All messages on this list are also sent to the
-				users list.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-announce
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-announce
-			</unsubscribe>
-			<post>unbbayes-announce@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-announce
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in developing
-				UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-developers
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-developers
-			</unsubscribe>
-			<post>unbbayes-developers@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-developers
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in translating
-				UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-translators
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-translators
-			</unsubscribe>
-			<post>unbbayes-translators@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-translators
-			</archive>
-		</mailingList>
-		<mailingList>
-			<name> A subscriber-only list for those interested in discussing
-				about UnBBayes.</name>
-			<subscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-users
-			</subscribe>
-			<unsubscribe>
-				https://lists.sourceforge.net/lists/listinfo/UnBBayes-users
-			</unsubscribe>
-			<post>unbbayes-users@lists.sourceforge.net
-			</post>
-			<archive>
-				http://sourceforge.net/mailarchive/forum.php?forum_name=unbbayes-users
-			</archive>
+			<name>GitHub Discussions (questions, ideas and announcements; replaces the SourceForge mailing lists)</name>
+			<post>https://github.com/UnBBayes/unbbayes/discussions</post>
+			<archive>https://github.com/UnBBayes/unbbayes/discussions</archive>
 		</mailingList>
 	</mailingLists>
 	<developers>
@@ -239,10 +183,16 @@
 				<artifactId>maven-surefire-plugin</artifactId>
 				<version>3.5.4</version>
 				<configuration>
+					<!-- A fixed heap, the same on every machine (#2555). StarTrek_Laxmi's ItExists questions build a table too
+						large for any heap and end in an OutOfMemoryError (SSBN_FAILED, in the golden files): with a 2 GB heap
+						that takes under a second; with the runner's default heap (a quarter of its memory) it took full
+						garbage collections and, on loaded hosted runners, more than the golden tests' 120 s query limit. -->
+					<argLine>-Xmx2g</argLine>
 					<systemPropertyVariables>
 						<!-- Protege writes logs/protege_0.log under protege.dir (default: the working directory);
 							keep it in target/ so that tests leave the source tree clean (#160) -->
 						<protege.dir>${project.build.directory}</protege.dir>
+						<unbbayes.user.plugins>${project.build.directory}/test-user-plugins</unbbayes.user.plugins>
 					</systemPropertyVariables>
 				</configuration>
 			</plugin>
@@ -371,7 +321,7 @@
 			<artifactId>unbbayes</artifactId>
 			<!-- test scope only, from the reactor's core: the 4.49.0 tests jar is not on Maven Central
 			     (it ships from 4.50.0, #1642). The release profile excludes exactly this artifact. -->
-			<version>4.49.0-SNAPSHOT</version>
+			<version>4.51.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
@@ -419,7 +369,7 @@
 					</reportSet>
 				</reportSets>
 				<configuration>
-					<issueLinkTemplate>http://sourceforge.net/support/tracker.php?aid=%ISSUE%</issueLinkTemplate>
+					<issueLinkTemplate>https://github.com/UnBBayes/unbbayes/issues/%ISSUE%</issueLinkTemplate>
   				</configuration>
 			</plugin>
 
@@ -446,12 +396,6 @@
 			</plugin>
 		</plugins>
 	</reporting>
-	<distributionManagement>
-		<site>
-  		 	<id>sourceforge.net</id>
-   			<url>scp://shell.sourceforge.net/home/groups/u/un/unbbayes/htdocs</url>
-  		</site>
-	</distributionManagement>
 	<description>Multi-Entity Bayesian Network, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
 	<!--
 		Release build (#1504, versioning.md section 8): the same rule as the core's release profile. A final
@@ -487,9 +431,9 @@
 											<message>A final MEBN release cannot depend on a SNAPSHOT, the core included (versioning.md section 8).</message>
 											<onlyWhenRelease>false</onlyWhenRelease>
 											<!-- the one exception (Uber TL ruling, #1504/#1642): core's test helpers (TutorialPage) at
-											     test scope, which consumers never see; the 4.49.0 tests jar is not on Maven Central -->
+											     test scope, which consumers never see; the core's tests jar is not on Maven Central; any version (*, #2050), since set_versions.py moves the core SNAPSHOT -->
 											<excludes>
-												<exclude>org.unbbayes:unbbayes:4.49.0-SNAPSHOT:test-jar:test</exclude>
+												<exclude>org.unbbayes:unbbayes:*:test-jar:test</exclude>
 											</excludes>
 										</requireReleaseDeps>
 									</rules>

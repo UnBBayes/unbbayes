@@ -11,21 +11,25 @@ probable parent set (MAP). Every arc carries its ``source``: ``data`` here (no e
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 
 import numpy as np
 
 from . import noisy_or
 from .core import (
+    PRIOR_BDEU1,
     Gate,
     Grounder,
     Schema,
     Skeleton,
     candidate_slots,
+    check_prior,
     config_index,
     describe_path,
     fitted_table,
     posterior,
     score_family,
+    variants,
 )
 from .dataio import feature_to_dict, gate_to_dict, schema_to_dict
 
@@ -33,6 +37,18 @@ FORMAT = "mebn-learning-theory/1"
 #: A table row fitted on fewer cases than this is marked in the report (pilot Experiment 6: a user must see
 #: when an answer rests on few cases).
 MIN_SUPPORT = 20
+
+
+AGGREGATORS = ("VALUE", "ANY", "MODE")
+
+
+def check_aggregators(names: Iterable[str]) -> list[str]:
+    """The names of an aggregator limit, checked: a non-empty subset of VALUE, ANY and MODE."""
+    names = list(names)
+    bad = [n for n in names if n not in AGGREGATORS]
+    if bad or not names:
+        raise ValueError(f"aggregators must be a non-empty subset of {', '.join(AGGREGATORS)}, got {names}")
+    return names
 
 
 def learn_theory(
@@ -44,8 +60,10 @@ def learn_theory(
     max_parents: int = 2,
     search_gates: bool = True,
     noisy_or_candidate: bool = False,
-    noisy_or_margin: float = 0.0,
+    noisy_or_margin: float = noisy_or.REGISTERED_MARGIN,
     min_support: int = MIN_SUPPORT,
+    aggregators: Iterable[str] | None = None,
+    prior: str = PRIOR_BDEU1,
 ) -> dict:
     """Learn a theory and return it as a JSON-ready dict (see ``report.render_report`` for the reading).
 
@@ -53,23 +71,37 @@ def learn_theory(
     MAP parent set with its aggregators and gate, the fitted probability table, and the log evidence.
     With ``noisy_or_candidate`` a family that has a many-valued candidate slot also gets a ``noisy_or`` entry: the best
     noisy-or over a count (see ``noisy_or.py``), its BIC against the best table, and whether BIC chooses it.
-    The candidate is off by default until the research lead sets the BIC margin (``noisy_or_margin``, nats; 0 = plain BIC).
+    The candidate is off by default (the plan's A0 is the learner without it). When on, it replaces the table only if its
+    BIC is at least ``noisy_or_margin`` nats higher (default 5, the plan's registered margin; 0 = plain BIC).
     Every family's MAP table also lists its rows with the number of training cases behind each (``map.rows``), flagging
     rows under ``min_support`` cases, and the range of related instances per parent slot (``map.related``).
+    ``aggregators`` limits the aggregator search to a subset of ``VALUE``, ``ANY`` and ``MODE`` (default ``None``: all
+    three, the learner as registered). ``("VALUE", "ANY")`` gives a theory every family of which exports to UnBBayes as an
+    exact table (``MODE`` has no exact local-distribution form there). The slots left with no aggregator are not
+    candidates, and the theory then carries ``"aggregators": [...]``; without the option the output has no such key.
+    ``prior`` is the prior over table cells, in every family's score and fitted table: ``BDeu1`` (default; BDeu with
+    equivalent sample size 1, A0's prior) or ``CELL1`` (one imaginary case per cell; evaluation plan 1.7, section 3.1).
+    With ``CELL1`` the theory carries ``"prior": "CELL1"``; with the default it has no such key, so ``theory.json`` is
+    the learner's as before, byte for byte (``report.md`` gains one sentence naming the prior). The subclass shares (``subclass_shares``) are not a learned family and keep
+    their smoothing under either prior.
     """
+    check_prior(prior)
+    allowed = None if aggregators is None else frozenset(check_aggregators(aggregators))
     g = Grounder(schema, skel)
     families: dict[str, dict] = {}
     for i, child in enumerate(order):
         attr = schema.attr(child)
         cand = candidate_slots(schema, child, max_len, allowed=set(order[:i]))
+        if allowed is not None:
+            cand = [sl for sl in cand if variants(schema, sl, allowed)]
         if not cand:
             # The first templates of the order have no candidate parent: their theory is the marginal.
-            marginal = fitted_table(values[child], attr.r, [], [])
+            marginal = fitted_table(values[child], attr.r, [], [], prior=prior)
             families[child] = _family_json(schema, child, [], [], None, 0.0, marginal, 0.0, "data", 1.0)
             _add_support(families[child], schema, g, values, child, [], None, min_support)
             families[child]["local_distribution"] = "table"
             continue
-        m = map_family(schema, g, values, child, cand, max_parents, search_gates)
+        m = map_family(schema, g, values, child, cand, max_parents, search_gates, allowed, prior)
         fs, w, pip, evidence, best = m["fs"], m["w"], m["pip"], m["evidence"], m["best"]
         feats, gate, mask, table = m["feats"], m["gate"], m["mask"], m["table"]
         # Posterior probability that some gating context applies (weight of all gated sets).
@@ -90,19 +122,31 @@ def learn_theory(
         )
         _add_support(families[child], schema, g, values, child, feats, mask, min_support)
         if noisy_or_candidate:
-            map_bic = _map_bic(schema, g, values, child, feats, mask)
-            cand_no = noisy_or.best_candidate(schema, g, values, child, cand, map_bic, noisy_or_margin)
+            cand_no = family_noisy_or(schema, g, values, child, cand, m, noisy_or_margin, allowed)
             if cand_no is not None:
                 families[child]["noisy_or"] = _noisy_or_json(schema, child, cand_no)
         families[child]["local_distribution"] = (
             "noisy-or" if families[child].get("noisy_or", {}).get("chosen") else "table"
         )
-    return {
+    out = {
         "format": FORMAT,
         "min_support": min_support,
         "schema": schema_to_dict(schema, order),
+        # the share of each subclass among the training entities of its type, smoothed as the learner smooths a table
+        # without parents ((count + 0.5) / (n + 1)): the table of the subclass node of a gate in the MTheory export
+        # (UnBBayes needs one; it is no learned family and no gate is scored by it)
+        "subclass_shares": {
+            s: float(fitted_table(skel.sub[s].astype(np.int64), 2, [], [])[0, 1])
+            for subs in schema.subs.values()
+            for s in subs
+        },
         "families": families,
     }
+    if allowed is not None:
+        out["aggregators"] = sorted(allowed)
+    if prior != PRIOR_BDEU1:
+        out["prior"] = prior
+    return out
 
 
 def _feature_state_label(schema: Schema, etype: str, f, j: int) -> str:
@@ -202,13 +246,22 @@ def _family_json(
 
 
 def map_family(
-    schema: Schema, g: Grounder, values, child: str, cand: list, max_parents: int = 2, search_gates: bool = True
+    schema: Schema,
+    g: Grounder,
+    values,
+    child: str,
+    cand: list,
+    max_parents: int = 2,
+    search_gates: bool = True,
+    aggregators: frozenset[str] | None = None,
+    prior: str = PRIOR_BDEU1,
 ) -> dict:
     """The exact posterior over the parent sets of ``child`` and its most probable (MAP) set with the fitted table.
 
     Returns ``fs`` (the scored sets), ``w`` (their posterior), ``pip`` (inclusion probability per candidate slot),
     ``evidence``, ``best`` (index of the MAP set), ``feats`` and ``gate`` of that set, ``mask`` (the gate's rows,
-    ``None`` without a gate) and ``table`` (posterior-mean probabilities; the last row is the default if gated).
+    ``None`` without a gate) and ``table`` (posterior-mean probabilities; the last row is the default if gated). ``prior`` is the prior over table
+    cells in the scores and the table (``BDeu1``, the default, or ``CELL1``; see :func:`learn_theory`).
     """
     attr = schema.attr(child)
     gates: list[Gate | None] = []
@@ -216,14 +269,16 @@ def map_family(
         for s in schema.subs.get(attr.etype, []):
             gates += [Gate(s, True), Gate(s, False)]
     logit = np.full(len(cand), math.log(1.0 / len(cand)))
-    fs = score_family(schema, g, values, child, cand, max_parents=max_parents, gates=gates)
+    fs = score_family(
+        schema, g, values, child, cand, max_parents=max_parents, gates=gates, aggregators=aggregators, prior=prior
+    )
     w, pip, evidence = posterior(fs, logit)
     best = int(np.argmax(w))
     feats = [f for _, f in fs.sets[best]]
     gate = fs.gates[best]
     mask = None if gate is None else g.gate_mask(gate, attr.etype)
     cols, cards = zip(*[g.column(attr.etype, f, values) for f in feats]) if feats else ((), ())
-    table = fitted_table(values[child], attr.r, list(cols), list(cards), mask=mask)
+    table = fitted_table(values[child], attr.r, list(cols), list(cards), mask=mask, prior=prior)
     return {
         "fs": fs,
         "w": w,
@@ -235,6 +290,26 @@ def map_family(
         "mask": mask,
         "table": table,
     }
+
+
+def family_noisy_or(
+    schema: Schema,
+    g: Grounder,
+    values,
+    child: str,
+    cand: list,
+    m: dict,
+    margin: float,
+    aggregators: frozenset[str] | None = None,
+) -> dict | None:
+    """The noisy-or candidate of a family against the learner's own table (``m`` from :func:`map_family`).
+
+    This is the choice ``learn_theory`` makes with ``noisy_or_candidate``; the confirmatory measures call it too, so that
+    what they count is what the learner does.
+    """
+    return noisy_or.best_candidate(
+        schema, g, values, child, cand, _map_bic(schema, g, values, child, m["feats"], m["mask"]), margin, aggregators
+    )
 
 
 def _map_bic(schema: Schema, g: Grounder, values, child: str, feats, mask) -> float:
@@ -267,3 +342,27 @@ def _noisy_or_json(schema: Schema, child: str, c: dict) -> dict:
         "bic_gain": c["bic_gain"],
         "chosen": c["chosen"],
     }
+
+
+def references_left_out(theory: dict) -> list[dict]:
+    """The references (foreign keys) the data had but the learner never saw: ``[{table, column, action, reason, rows?}]``, one per relation.
+
+    ``learn`` writes them as ``references_left_out`` in ``theory.json`` (the key is absent when none was left out, so the output of a clean run is
+    unchanged). Plan section 2.3: a reference left out is never silent.
+    """
+    return list(theory.get("references_left_out", []))
+
+
+def reference_rows(schema, skeleton) -> tuple[int, int]:
+    """``(rows checked, rows with no target)`` over every relation of a world: a source row must point at exactly one entity of the target type.
+
+    The check H9 makes on the worlds it uses (plan 2.3): the learner and the exporter read a null key differently (#2118), so a world must have none.
+    A relation array shorter than its source type, or with an index outside the target type, counts every missing row.
+    """
+    checked = bad = 0
+    for fk in schema.fks:
+        n_src, n_dst = skeleton.n[fk.src], skeleton.n[fk.dst]
+        arr = skeleton.fk[fk.name]
+        checked += n_src
+        bad += abs(n_src - len(arr)) + int(((arr < 0) | (arr >= n_dst)).sum())
+    return checked, bad

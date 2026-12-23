@@ -7,7 +7,7 @@ classes, vê como as instâncias se ligam, compila o modelo e pergunta se uma na
 inimigas pode atacar você. Leva uns quinze minutos.
 
 *In English: [Object-oriented networks](../tutorials/oobn.md).
-Sem o editor, em código Java (em inglês): [Object-oriented networks with the API](../tutorials/oobn-api.md).*
+Sem o editor, em código Java: [Redes orientadas a objetos com a API](redes-orientadas-a-objetos-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md): aqui você insere evidências e lê probabilidades do mesmo jeito.
@@ -39,6 +39,13 @@ próprio plug-in OOBN: a lista de classes, seus botões e dicas, a barra de stat
 nó e suas mensagens. Descompacte-o também em `plugins/` e abra o UnBBayes em japonês, por exemplo
 `JAVA_OPTS="-Duser.language=ja" ./unbbayes.sh`. O resto do UnBBayes e a janela da MSBN continuam em inglês, e
 quatro textos da OOBN ainda não estão traduzidos ([#520](https://github.com/UnBBayes/unbbayes/issues/520)).
+
+### Encontre o plug-in
+
+Abra **Arquivo > Novo...** (*File > New...*): **OOBN** e **MSBN** têm seus próprios ícones, ao lado de **BN**, do núcleo. Desde a OOBN 1.4.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
+![Arquivo > Novo... com BN, MSBN e OOBN e seus ícones](../assets/tutorials/oobn-pt/light/00-menu.png#only-light)
+![Arquivo > Novo... com BN, MSBN e OOBN e seus ícones](../assets/tutorials/oobn-pt/dark/00-menu.png#only-dark)
 
 ## O modelo
 
@@ -126,7 +133,7 @@ para ver as duas.
     ![A janela da MSBN: cinco seções listadas à esquerda, a primeira desenhada à direita](../assets/tutorials/oobn-pt/light/03-sections.png#only-light)
     ![A janela da MSBN: cinco seções listadas à esquerda, a primeira desenhada à direita](../assets/tutorials/oobn-pt/dark/03-sections.png#only-dark)
 
-2. Clique no terceiro botão acima da lista, **Compilar árvore de junção** (*Compile Bayesian Network*). O
+2. Clique no terceiro botão acima da lista, **Compilar rede bayesiana** (*Compile Bayesian Network*). O
    UnBBayes liga as seções numa árvore (a *hiperárvore*) e mostra uma seção, a *ativa*, compilada: sua árvore
    de evidências e seus nós com as probabilidades.
 
@@ -184,7 +191,7 @@ ou romulana, muitas vezes uma *warbird*, e a chance de ela atacar você sobe de 
 
 ## Próximos passos
 
-- [Object-oriented networks with the API](../tutorials/oobn-api.md) (em inglês): os mesmos passos em código
+- [Redes orientadas a objetos com a API](redes-orientadas-a-objetos-api.md): os mesmos passos em código
   Java.
 - [Redes multisseccionadas](redes-multisseccionadas.md): seções, a hiperárvore e a
   mudança de atenção, na MSBN em que este modelo se compila.

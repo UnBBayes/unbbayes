@@ -60,6 +60,22 @@ public class AssistantToolListsTest {
 		assertTrue(names.toString(), names.contains("move_node"));
 	}
 
+	/**
+	 * layout_network (#1729) is an edit tool the model sees, and the prompt asks for it once a
+	 * build's edges are in, instead of placing nodes one by one.
+	 */
+	@Test
+	public void offersLayoutNetworkAfterABuild() {
+		assertTrue(Assistant.EDIT_TOOLS.contains("layout_network"));
+		Set<String> names = Assistant.names(assistant(ActionRegistry.standard()).tools());
+		assertTrue(names.toString(), names.contains("layout_network"));
+		for (boolean askFirst : new boolean[] { false, true }) {
+			String prompt = Assistant.systemPrompt(java.util.Locale.ENGLISH, askFirst, false, false);
+			assertTrue(prompt, prompt.contains("Once the edges are in, call layout_network once"));
+			assertTrue(prompt, prompt.contains("don't place nodes one by one with move_node"));
+		}
+	}
+
 	/** The tools offered before #862 are all still offered. */
 	@Test
 	public void keepsTheToolsOfferedBefore() {

@@ -1,7 +1,6 @@
 package unbbayes.gui.umpst.rule;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -373,7 +372,7 @@ public class RulesEditionPanel extends IUMPSTPanel
 				}
 			}
 
-			String[] columns = {"","ID","Name"};
+			String[] columns = {"","ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttColName")};
 
 			DefaultTableModel model = new DefaultTableModel(dataBacktracking, 
 					columns);
@@ -451,7 +450,7 @@ public class RulesEditionPanel extends IUMPSTPanel
 				}
 			}
 
-			String[] columns = {" ","ID","Name"};
+			String[] columns = {" ","ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttColName")};
 
 			DefaultTableModel model = new DefaultTableModel(dataBacktracking, 
 					columns);
@@ -535,7 +534,7 @@ public class RulesEditionPanel extends IUMPSTPanel
 		if(listObjectModel.size() > 0){
 			data = new String[listObjectModel.size()][2]; 
 			for(ObjectModel objectModel: listObjectModel){
-				data[i][0] = objectModel.getType(); 
+				data[i][0] = unbbayes.gui.umpst.TraceType.displayNameOfModelType(objectModel.getType()); // in the interface's language (#2327) 
 				data[i][1] = objectModel.getName(); 
 				i++; 
 			}
@@ -545,8 +544,8 @@ public class RulesEditionPanel extends IUMPSTPanel
 		
 		DefaultTableModel model = new DefaultTableModel(data, columns);
 		JTable table = new JTable(model);
-		table.setGridColor(Color.WHITE); 
-		table.setEnabled(false); 
+		// read-only, in the theme's colours (#570)
+		unbbayes.gui.umpst.TraceabilityTables.readOnly(table);
 		
 		table.getColumnModel().getColumn(0).setMaxWidth(100); 
 
@@ -605,7 +604,7 @@ public class RulesEditionPanel extends IUMPSTPanel
 
 
 	public void updateTableRules(){
-		String[] columnNames = {"ID","Rule","",""};
+		String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttRule"),"",""};
 
 		Object[][] data = new Object[getUmpstProject().getMapRules().size()][4];
 		Integer i=0;
@@ -683,32 +682,32 @@ public class RulesEditionPanel extends IUMPSTPanel
 			int i;
 			for (i = 0; i < listEntity.getModel().getSize(); i++) {
 				dataBacktracking[i][0] = listEntity.getModel().getElementAt(i);
-				dataBacktracking[i][1] = "Entity";
+				dataBacktracking[i][1] = unbbayes.gui.umpst.TraceType.ENTITY;
 				dataBacktracking[i][2] = "";
 
 			}
 			int j;
 			for (j = 0; j < listAtribute.getModel().getSize(); j++) {
 				dataBacktracking[j+i][0] = listAtribute.getModel().getElementAt(j);
-				dataBacktracking[j+i][1] = "Atribute";
+				dataBacktracking[j+i][1] = unbbayes.gui.umpst.TraceType.ATTRIBUTE;
 				dataBacktracking[j+i][2] = "";
 
 			}
 			int k;
 			for (k = 0; k < listRelationship.getModel().getSize(); k++) {
 				dataBacktracking[k+j+i][0] = listRelationship.getModel().getElementAt(k);
-				dataBacktracking[k+j+i][1] = "Relationship";
+				dataBacktracking[k+j+i][1] = unbbayes.gui.umpst.TraceType.RELATIONSHIP;
 				dataBacktracking[k+j+i][2] = "";
 			}
 
 			int w;
 			for (w = 0; w < listRule.getModel().getSize(); w++) {
 				dataBacktracking[k+j+i+w][0] = listRule.getModel().getElementAt(w);
-				dataBacktracking[k+j+i+w][1] = "Rule";
+				dataBacktracking[k+j+i+w][1] = unbbayes.gui.umpst.TraceType.RULE;
 				dataBacktracking[k+j+i+w][2] = "";
 			}
 			
-			String[] columns = {"Name","Type",""};
+			String[] columns = {unbbayes.gui.umpst.resources.UmpstTexts.get("ttColName"),unbbayes.gui.umpst.resources.UmpstTexts.get("ttColType"),""};
 			DefaultTableModel model = new DefaultTableModel(dataBacktracking,columns);
 			JTable table = new JTable(model);
 
@@ -730,22 +729,22 @@ public class RulesEditionPanel extends IUMPSTPanel
 			buttonDel.addHandler(new TableButton.TableButtonPressedHandler() {	
 				public void onButtonPress(int row, int column) {
 					
-					if ((dataBacktracking[row][1]).toString().equals("Entity")) {						
+					if (dataBacktracking[row][1] == unbbayes.gui.umpst.TraceType.ENTITY) {						
 						EntityModel entity = (EntityModel)dataBacktracking[row][0];
 						listModelEntity.removeElement(entity);
 						rule.removeBacktrackingEntity(entity);
 					}
-					else if ((dataBacktracking[row][1]).toString().equals("Atribute")) {
+					else if (dataBacktracking[row][1] == unbbayes.gui.umpst.TraceType.ATTRIBUTE) {
 						AttributeModel attribute = (AttributeModel)dataBacktracking[row][0];
 						listModelAttribute.removeElement(attribute);
 						rule.removeBacktrackingAttibute(attribute);
 					}
-					else if ((dataBacktracking[row][1]).toString().equals("Relationship")) {
+					else if (dataBacktracking[row][1] == unbbayes.gui.umpst.TraceType.RELATIONSHIP) {
 						RelationshipModel relationship = (RelationshipModel)dataBacktracking[row][0];
 						listModelRelationship.removeElement(relationship);
 						rule.removeBacktrackingRelationship(relationship);
 					}
-					else if ((dataBacktracking[row][1]).toString().equals("Rule")) {
+					else if (dataBacktracking[row][1] == unbbayes.gui.umpst.TraceType.RULE) {
 						RuleModel ruleRemoved = (RuleModel)dataBacktracking[row][0];
 						listModelRule.removeElement(ruleRemoved);
 						controller.removeRuleFromRuleBackTrackingList(ruleRemoved, rule);
@@ -826,13 +825,13 @@ public class RulesEditionPanel extends IUMPSTPanel
 
 	public void createFrameEntities(){
 
-		final JFrame frame = new JFrame("Entities");
+		final JFrame frame = new JFrame(unbbayes.gui.umpst.resources.UmpstTexts.get("ttEntities"));
 		JPanel panel = new JPanel();
 
 		panel.setLayout(new BorderLayout());
 		//		GridBagConstraints c = new GridBagConstraints();
 
-		String[] columnNames = {"ID","Entity",""};
+		String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttEntity"),""};
 
 		dataFrame = new Object[getUmpstProject().getMapEntity().size()][3];
 
@@ -925,7 +924,7 @@ public class RulesEditionPanel extends IUMPSTPanel
 		JPanel panel = new JPanel();
 		panel.setLayout(new BorderLayout());
 
-		String[] columnNames = {"ID","Atribute",""};
+		String[] columnNames = {"ID",resource.getString("ttAtribute"),""}; // column title in the interface's language (#2308)
 
 		dataFrame = new Object[getUmpstProject().getMapAtribute().size()][3];
 
@@ -1009,11 +1008,11 @@ public class RulesEditionPanel extends IUMPSTPanel
 
 	public void createFrameRules(){
 
-		final JFrame frame = new JFrame("Rules");
+		final JFrame frame = new JFrame(unbbayes.gui.umpst.resources.UmpstTexts.get("ttRules"));
 		JPanel panel = new JPanel();
 		panel.setLayout(new BorderLayout());
 
-		String[] columnNames = {"ID","Rule",""};
+		String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttRule"),""};
 
 		dataFrame = new Object[getUmpstProject().getMapRules().size()][3];
 
@@ -1102,7 +1101,7 @@ public class RulesEditionPanel extends IUMPSTPanel
 		panel.setLayout(new BorderLayout());
 		//		GridBagConstraints c = new GridBagConstraints();
 
-		String[] columnNames = {"ID","Relationship",""};
+		String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttRelationship"),""};
 
 		dataFrame = new Object[getUmpstProject().getMapRelationship().size()][3];
 

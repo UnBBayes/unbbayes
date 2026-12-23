@@ -3,7 +3,8 @@
 <!-- This is a plugin descriptor for Inference module -->
 <plugin id="unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm" version="1.0.0">
 	<requires>
-		<import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
+		<!-- core 4.38.64 or later draws the .svg icons below (UnBBayesFrame and CoreCPFPluginManager load them with SvgIcons.fromUrl; #1806) -->
+		<import plugin-id="unbbayes.util.extension.core" plugin-version="4.38.64" match="greater-or-equal"/>
         <import plugin-id="unbbayes.learning" plugin-version="1.3.2"/>
 	</requires>
 	<runtime>
@@ -31,6 +32,6 @@
 			value="unbbayes.gui.table.extension.CountTablePanelBuilder" />
 		<parameter id="description"
 			value="Panel to edit absolute frequency (counts) instead of relative frequency (probabilities) to model second-order uncertainty." />
-		<parameter id="icon" value="baseline_insert_chart_outlined_black_18dp.png" />
+		<parameter id="icon" value="count-table.svg" />
 	</extension>
 </plugin>

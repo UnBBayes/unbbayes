@@ -1,4 +1,4 @@
-import { ServiceError, canDeleteHere, createNetwork, deleteNetwork, editorUrl, exportUrl, importNetwork, importWarnings, ownerToken, restoreNetwork } from './api';
+import { ServiceError, canDeleteHere, createNetwork, deleteNetwork, editorUrl, exportUrl, importNetwork, importWarnings, ownUneditedCopy, ownerToken, restoreNetwork } from './api';
 
 /** A fetch that records each call and answers with {@code response}. */
 function recording(response: () => Response) {
@@ -39,7 +39,7 @@ describe('importNetwork', () => {
     expect(body.get('example')).toBeNull();
   });
 
-  it('names the start-page example it opens, so the service can reuse its copy (#1260)', async () => {
+  it('names the start-page example it opens, so the copy is marked as that example\'s (#1260, #1879)', async () => {
     const { calls, fetcher } = recording(() => Response.json({ ...created, data: { warnings: [] } }, { status: 200 }));
     await importNetwork(new File(['net {}'], 'asia.net'), fetcher, 'asia');
     expect((calls[0].init.body as FormData).get('example')).toBe('asia');
@@ -119,5 +119,46 @@ describe('canDeleteHere (#1283)', () => {
     expect(canDeleteHere('n1', 2)).toBe(true);
     localStorage.setItem('unbbayes.owner.n2', 't2');
     expect(canDeleteHere('n2', 1)).toBe(true);
+  });
+});
+
+describe('ownUneditedCopy (#1879)', () => {
+  afterEach(() => localStorage.clear());
+
+  /** Remembers a network as this browser's copy of an example, newest last opened first. */
+  function remember(id: string, example: string | null) {
+    const recent = JSON.parse(localStorage.getItem('unbbayes.recent') ?? '[]');
+    localStorage.setItem('unbbayes.recent', JSON.stringify([{ id, name: null, openedAt: '2026-12-15T10:00:00.000Z' }, ...recent]));
+    if (example) {
+      localStorage.setItem('unbbayes.example.' + id, example);
+    }
+  }
+
+  it('is this browser\'s own copy of that example, while it is still at version 1', async () => {
+    remember('mine', 'asia');
+    const { calls, fetcher } = recording(() => Response.json({ id: 'mine', version: 1 }));
+    expect(await ownUneditedCopy('asia', fetcher)).toBe('mine');
+    expect(calls[0].url).toBe('/api/networks/mine');
+  });
+
+  it('is none once the copy has been edited, for another example, or for a network this browser did not open as an example', async () => {
+    remember('edited', 'asia');
+    const edited = recording(() => Response.json({ id: 'edited', version: 3 }));
+    expect(await ownUneditedCopy('asia', edited.fetcher)).toBeNull();
+
+    localStorage.clear();
+    remember('sprinkler-copy', 'sprinkler');
+    remember('plain', null);
+    const other = recording(() => Response.json({ version: 1 }));
+    expect(await ownUneditedCopy('asia', other.fetcher)).toBeNull();
+    // only networks this browser opened as that example are asked about: none here
+    expect(other.calls).toHaveLength(0);
+  });
+
+  it('is none when the service no longer has the copy, or cannot be reached', async () => {
+    remember('gone', 'asia');
+    expect(await ownUneditedCopy('asia', recording(() => new Response('', { status: 404 })).fetcher)).toBeNull();
+    const down = (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch;
+    expect(await ownUneditedCopy('asia', down)).toBeNull();
   });
 });

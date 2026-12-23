@@ -9,7 +9,7 @@ do painel.
 *In English: [Build and learn with the assistant](../tutorials/assistant.md).*
 
 !!! warning "Prévia"
-    O assistente é novo: está nas versões de desenvolvimento e no primeiro alfa. Ele precisa de
+    O assistente é novo: está nas versões de desenvolvimento, alfa e beta. Ele precisa de
     um modelo de linguagem, e as palavras do modelo podem estar erradas. Todo número vem do
     UnBBayes, e o painel marca em vermelho qualquer número de uma resposta que nenhuma
     ferramenta do UnBBayes produziu. As capturas usam respostas de modelo roteirizadas; os

@@ -403,6 +403,88 @@ public class AssistantTest {
 		assertTrue(turn.getSteps().get(0).isOk());
 	}
 
+	/**
+	 * A number on a docs page is no support for a number about the network (#1726): the docs
+	 * search found 0.35 in the learning page, and the answer's 0.35 is still flagged.
+	 */
+	@Test
+	public void docsNumbersDoNotSupportAnswers() throws Exception {
+		model.reply(200, DocsSearchTest.INDEX.replace("(K2, B&amp;B)", "(K2, B&amp;B, threshold 0.35)"));
+		model.text("Your prior is 0.35.");
+		model.text("Your prior is 0.35.");
+		Assistant withDocs = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
+				new SessionWorkspace(session, registry), registry,
+				new DocsSearch("https://example.org/docs/", model), Locale.ENGLISH);
+		Assistant.Turn turn = withDocs.ask("How do I learn a network from data?");
+		// the docs did reach the model
+		assertTrue(model.lastMessages().toString(), model.lastMessages().toString().contains("threshold 0.35"));
+		assertEquals(Collections.singletonList("0.35"), turn.getUnsupportedNumbers());
+	}
+
+	/** The same for a docs search the model asks for itself (#1726). */
+	@Test
+	public void docsNumbersFromASearchCallDoNotSupportAnswers() throws Exception {
+		model.calls(null, "search_docs", "{'query': 'learning plug-in'}");
+		model.reply(200, DocsSearchTest.INDEX.replace("(K2, B&amp;B)", "(K2, B&amp;B, threshold 0.35)"));
+		model.text("The Test prior is 0.35.");
+		model.text("The Test prior is 0.35.");
+		Assistant withDocs = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
+				new SessionWorkspace(session, registry), registry,
+				new DocsSearch("https://example.org/docs/", model), Locale.ENGLISH);
+		Assistant.Turn turn = withDocs.ask("Could I learn the Test table from data?");
+		assertEquals(Collections.singletonList("0.35"), turn.getUnsupportedNumbers());
+	}
+
+	/** Rule 1 asks for a query before saying a probability went up or down (#1726). */
+	@Test
+	public void promptAsksForThePriorBeforeAShift() {
+		String prompt = Assistant.systemPrompt(Locale.ENGLISH, false, false, false);
+		assertTrue(prompt, prompt.contains("Before saying a probability went up or down, call query"));
+		assertTrue(prompt, prompt.contains("a table entry (get_cpt) is not the prior"));
+	}
+
+	/** The prompt keeps layout_network off a layout the user arranged by hand (#2046). */
+	@Test
+	public void promptKeepsTheLayoutOffHandMadeLayouts() {
+		String prompt = Assistant.systemPrompt(Locale.ENGLISH, false, false, false);
+		assertTrue(prompt, prompt.contains("call layout_network once"));
+		assertTrue(prompt, prompt.contains("never on one the user arranged by hand"));
+		assertFalse(prompt, prompt.contains("Call it again after adding several nodes later"));
+	}
+
+	/** A request to build or edit skips the docs search; a question about how to still searches (#1727). */
+	@Test
+	public void buildRequestsSkipTheDocsSearch() throws Exception {
+		model.text("Done.");
+		Assistant withDocs = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
+				new SessionWorkspace(session, registry), registry,
+				new DocsSearch("https://example.org/docs/", model), Locale.ENGLISH);
+		Assistant.Turn turn = withDocs.ask("Build a network from scratch about learning from data");
+		assertTrue(turn.getSteps().isEmpty());
+		assertTrue(turn.getSources().isEmpty());
+		assertEquals(1, model.requests.size()); // the model only: the index was never fetched
+		assertTrue(Assistant.isBuildOrEdit("add a node Rain"));
+		assertTrue(Assistant.isBuildOrEdit("Please create a network for my garden"));
+		assertTrue(Assistant.isBuildOrEdit("crie uma rede do zero"));
+		assertFalse(Assistant.isBuildOrEdit("How do I add a node?"));
+		assertFalse(Assistant.isBuildOrEdit("Como faço para adicionar um nó?"));
+		assertFalse(Assistant.isBuildOrEdit("What is a joint probability?"));
+	}
+
+	/** Sources list only the docs pages the answer used (#1727). */
+	@Test
+	public void sourcesAreOnlyThePagesUsed() throws Exception {
+		model.reply(200, DocsSearchTest.INDEX);
+		model.text("Open the learning page and pick K2.");
+		Assistant withDocs = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
+				new SessionWorkspace(session, registry), registry,
+				new DocsSearch("https://example.org/docs/", model), Locale.ENGLISH);
+		Assistant.Turn turn = withDocs.ask("Learning a network from data with likelihood evidence?");
+		// both sections were found and sent, but only the learning page was used
+		assertTrue(model.lastMessages().toString(), model.lastMessages().toString().contains("user/evidence/"));
+		assertEquals(Collections.singletonList("https://example.org/docs/plugins/learning/"), turn.getSources());
+	}
+
 	/** If the docs cannot be reached (offline), the question goes to the model unchanged. */
 	@Test
 	public void unreachableDocsAreSkipped() throws Exception {
@@ -450,14 +532,15 @@ public class AssistantTest {
 	}
 
 	/**
-	 * When building, the prompt asks for the table numbers with a suggestion run through
-	 * suggest_cpt, a read tool (#919), instead of filling in illustrative numbers.
+	 * In a step-by-step build, the prompt asks for the table numbers with a suggestion run through
+	 * suggest_cpt, a read tool (#919), instead of filling in illustrative numbers. (A plain build
+	 * writes its estimates with source llm instead: #1725, AssistantBuildFlowTest.)
 	 */
 	@Test
 	public void promptSuggestsTableNumbersAndAsks() {
 		String prompt = Assistant.systemPrompt(Locale.ENGLISH, false);
-		assertTrue(prompt, prompt.contains("Call suggest_cpt for every table"));
-		assertTrue(prompt, prompt.contains("ask the user to accept them or give their own"));
+		assertTrue(prompt, prompt.contains("with your suggestion run through suggest_cpt"));
+		assertTrue(prompt, prompt.contains("Use these, or tell me yours?"));
 		assertFalse(prompt, prompt.contains("illustrative"));
 		assertTrue(Assistant.READ_TOOLS.contains("suggest_cpt"));
 	}

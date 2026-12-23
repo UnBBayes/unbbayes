@@ -3,9 +3,9 @@
 
 Cada versão tem a sua página, que não é reescrita quando sai uma versão posterior. Esta página lista todas.
 
-## Mais recente: 4.48.85
+## Mais recente: 4.50.0
 
-Uma correção de segurança (arquivos XMLBIF e entidades externas), salvamento atômico e correções na árvore de junção e na evidência. [Novidades da 4.48.85](4.48.85.md).
+Uma galeria de redes do bnlearn, aprendizado a partir de dados na camada de ações, compilação mais rápida de redes MEBN grandes e o log4j 1.2 removido. [Novidades da 4.50.0](4.50.0.md).
 
 ## Outros componentes
 
@@ -13,6 +13,7 @@ O **servidor MCP** (usar o UnBBayes a partir de um assistente de IA) tem versõe
 
 ## Versões anteriores
 
+- [4.48.85](4.48.85.md), dezembro de 2026: Uma correção de segurança (arquivos XMLBIF e entidades externas), salvamento atômico e correções na árvore de junção e na evidência.
 - [4.38.64](4.38.64.md), 6 de dezembro de 2026: A primeira versão no GitHub desde a 4.22.18: um editor novo com desfazer e refazer, inferência cancelável e todos os plug-ins recompilados.
 
 As versões anteriores à 4.38.64, até a 4.22.18 (março de 2020), estão no [SourceForge](https://sourceforge.net/projects/unbbayes/files/); a página da 4.38.64 lista tudo desde a 4.22.18.

@@ -106,6 +106,22 @@ the server finds with `ServiceLoader`. The core never imports the Learning modul
 3. **The cancel flag in `HillClimbing` and `K2` is a core change before 1.2.0,** filed for the core's
    active release, with a test that a cancelled search returns within one iteration and frees its
    data. Once it lands, the "one learning call at a time" rule goes or becomes a configurable limit.
+   **Landed (#1687):** `HillClimbing` and `K2` take a `CancelFlag` (or stop when their thread is interrupted); they check before every score, throw `LearningCancelledException`, and put every parent list back as it was, so no half-learned network is returned. It ships with the next Learning release.
+
+## load_data's arguments (#1088, #1089)
+
+`load_data` takes inline data (`columns` and `rows`, #1088) or a file (`path`, #1089): **exactly one of
+`rows` or `path`**, and `columns` only with `rows` (a file's first line names its columns). `path` goes
+through the same `path_not_allowed` check as `open_network`. The core reads the file itself, with the
+Commons CSV it already ships, so no learner method is needed: a `.csv` file is RFC 4180 with a header
+row; any other file is the learning text format (names, then one case per line, tabs or spaces, `%`
+comments), which covers the examples' `Chest_Clinic.txt`. A file is UTF-8 (a byte-order mark is
+skipped) and at most `setMaxDataFileBytes` (64 MiB); the row and column limits are checked while it is
+read. `missing` lists more values that mean missing (such as `-99` or `NA`), for both forms. Errors are
+typed: `path_not_allowed`, `io_error` (no such file), `too_large`, and `invalid_arguments` naming the
+line (never a value) for a row with the wrong number of values, an open quote, an empty file or
+non-UTF-8 text. An unknown argument is refused by name. All data sets of a session together stay under
+a cell limit (`setMaxDataCells`), and loading under an existing name replaces that data set.
 
 ## Follow-ups (not in this issue)
 

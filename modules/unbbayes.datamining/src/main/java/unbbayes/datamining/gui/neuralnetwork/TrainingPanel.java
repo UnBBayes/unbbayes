@@ -15,7 +15,6 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JToolBar;
 
-import ptolemy.plot.Plot;
 import unbbayes.controller.IconController;
 import unbbayes.datamining.classifiers.neuralnetwork.MeanSquaredError;
 
@@ -39,7 +38,8 @@ public class TrainingPanel extends JPanel implements MeanSquaredError{
   private BorderLayout borderLayout1 = new BorderLayout();
   private JPanel trainingPanel = new JPanel();
   private BorderLayout borderLayout2 = new BorderLayout();
-  private Plot chart = new Plot();
+  /** The chart of the mean squared error by epoch (it replaced PtPlot's Plot, #1478). */
+  private ErrorChart chart = new ErrorChart();
   private boolean firstPoint = true;
   private JToolBar jToolBar1 = new JToolBar();
   private JButton buttonFill = new JButton();
@@ -105,7 +105,6 @@ public class TrainingPanel extends JPanel implements MeanSquaredError{
     trainingPanel.add(chart,  BorderLayout.CENTER);
     trainingPanel.add(jToolBar1, BorderLayout.NORTH);
 
-    chart.setSize(400,300);
     chart.setTitle(resource.getString("chartTitle"));
     chart.setYRange(0, 0.5);
     chart.setXRange(0, 1000);
@@ -134,10 +133,10 @@ public class TrainingPanel extends JPanel implements MeanSquaredError{
    */
   private void addPoint(double x, double y){
     if(firstPoint){
-      chart.addPoint(0, x, y, false);
+      chart.addPoint(x, y, false);
       firstPoint = false;
     } else {
-      chart.addPoint(0, x, y, true);
+      chart.addPoint(x, y, true);
     }
   }
 
@@ -145,7 +144,7 @@ public class TrainingPanel extends JPanel implements MeanSquaredError{
    * Method used to clear the chart
    */
   public void clear(){
-    chart.clear(true);
+    chart.clear();
     firstPoint = true;
   }
 

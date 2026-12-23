@@ -24,7 +24,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -33,13 +33,20 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      # release only reviewed code: the tagged commit must be on main
-      - name: Tag is on main
+      # release only reviewed code: the tagged commit must be on main, or on a release/web-* branch
+      # (those change only through reviewed pull requests; the rc2 tag failed here, #1389)
+      - name: Tag is on main or a web release branch
         if: github.ref_type == 'tag'
         run: |
-          git fetch --no-tags origin main
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::$GITHUB_SHA is not on main; tag a commit of main"
+          git fetch --no-tags origin main '+refs/heads/release/web-*:refs/remotes/origin/release/web-*'
+          ok=false
+          checked=""
+          for ref in origin/main $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/release/web-*'); do
+            checked="$checked $ref"
+            if git merge-base --is-ancestor "$GITHUB_SHA" "$ref"; then ok=true; echo "$GITHUB_SHA is on $ref"; fi
+          done
+          if [ "$ok" != true ]; then
+            echo "::error::$GITHUB_SHA is not an ancestor of any of:$checked; tag a reviewed commit"
             exit 1
           fi
 
@@ -108,8 +115,44 @@ jobs:
           COMMIT="$(git rev-parse --short HEAD)" docker compose up -d --build
           ../tools/release/web/smoke-test.sh http://127.0.0.1:8080 || { docker compose logs; exit 1; }
           docker compose down -v
-          docker tag unbbayes-web-server "ghcr.io/unbbayes/unbbayes-web:$VERSION"
-          docker save "ghcr.io/unbbayes/unbbayes-web:$VERSION" | gzip > "$RUNNER_TEMP/image.tar.gz"
+
+      # The image for linux/amd64 and linux/arm64 (#2180: Apple-silicon Macs and Arm servers pull the native
+      # one). One buildx run makes the manifest list, kept as an OCI archive: the publish job pushes exactly
+      # these bytes, so what is tested here is what ghcr.io serves. The Maven build runs once, on the runner.
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build the image for amd64 and arm64
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          IMAGE="ghcr.io/unbbayes/unbbayes-web:$VERSION"
+          COMMIT="$(git rev-parse --short HEAD)"
+          docker buildx build -f web/Dockerfile --build-arg COMMIT="$COMMIT" \
+            --platform linux/amd64,linux/arm64 --cache-to type=local,dest="$RUNNER_TEMP/bx",mode=max \
+            --output type=oci,dest="$RUNNER_TEMP/image.oci.tar",name="$IMAGE" .
+          gzip -f "$RUNNER_TEMP/image.oci.tar"
+          # each platform's image from the same layers (cached), loaded to run it
+          for arch in amd64 arm64; do
+            docker buildx build -f web/Dockerfile --build-arg COMMIT="$COMMIT" --platform "linux/$arch" \
+              --cache-from type=local,src="$RUNNER_TEMP/bx" --load -t "unbbayes-web:smoke-$arch" .
+          done
+
+      # The same smoke test as the jar and the compose image, on each platform (arm64 under QEMU: slow, but it
+      # proves the image starts, answers a query and listens as documented).
+      - name: Smoke-test the image on each platform
+        run: |
+          for arch in amd64 arm64; do
+            echo "::group::linux/$arch"
+            docker run -d --name "web-$arch" --platform "linux/$arch" -p 127.0.0.1:8080:8080 "unbbayes-web:smoke-$arch"
+            SMOKE_ALLOW_REMOTE=1 tools/release/web/smoke-test.sh http://127.0.0.1:8080 || { docker logs "web-$arch"; exit 1; }
+            docker exec "web-$arch" uname -m
+            docker rm -f "web-$arch"
+            echo "::endgroup::"
+          done
 
       - name: Package
         env:
@@ -143,6 +186,19 @@ jobs:
           print(pick.split("\n", 1)[1].strip())
           PY
 
+      # The compose file a user downloads (the zip), run as a user runs it: `docker compose up` with the pinned image
+      # (here the amd64 image just built, under the released name, so nothing is pulled) and PostgreSQL (#2180).
+      - name: Run the release compose file
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          docker tag "unbbayes-web:smoke-amd64" "ghcr.io/unbbayes/unbbayes-web:$VERSION"
+          unzip -q "dist/unbbayes-web-$VERSION-compose.zip" -d "$RUNNER_TEMP/unzipped"
+          cd "$RUNNER_TEMP/unzipped/unbbayes-web-$VERSION"
+          docker compose up -d --pull never
+          "$GITHUB_WORKSPACE/tools/release/web/smoke-test.sh" http://127.0.0.1:8080 || { docker compose logs; exit 1; }
+          docker compose down -v
+
       - uses: actions/upload-artifact@v7
         with:
           name: web-release-${{ steps.version.outputs.version }}
@@ -154,7 +210,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: web-image-${{ steps.version.outputs.version }}
-          path: ${{ runner.temp }}/image.tar.gz
+          path: ${{ runner.temp }}/image.oci.tar.gz
           retention-days: 3
 
   publish:
@@ -181,9 +237,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
         run: |
-          echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
-          gunzip -c image.tar.gz | docker load
-          docker push "ghcr.io/unbbayes/unbbayes-web:$VERSION"
+          # the whole manifest list (amd64 and arm64) as it was tested, not a rebuild (#2180)
+          # the runner image ships skopeo; install it only if a runner image does not
+          command -v skopeo >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq skopeo; }
+          skopeo --version
+          gunzip -f image.oci.tar.gz
+          skopeo copy --all --dest-creds "$ACTOR:$GH_TOKEN" "oci-archive:image.oci.tar" "docker://ghcr.io/unbbayes/unbbayes-web:$VERSION"
+          skopeo inspect --raw "docker://ghcr.io/unbbayes/unbbayes-web:$VERSION" --creds "$ACTOR:$GH_TOKEN" | python3 -c "
+          import json, sys
+          platforms = sorted({m['platform']['os'] + '/' + m['platform']['architecture'] for m in json.load(sys.stdin)['manifests'] if 'platform' in m and m['platform']['architecture'] != 'unknown'})
+          print(platforms)
+          assert platforms == ['linux/amd64', 'linux/arm64'], platforms
+          "
 
       - name: Draft release
         env:
@@ -194,5 +259,9 @@ jobs:
         run: |
           prerelease=false
           case "$VERSION" in *-rc*) prerelease=true ;; esac
-          gh release create "$TAG" dist/* --repo "$REPO" --draft --prerelease="$prerelease" \
+          # Only a desktop release (v4.*) is the repository's "latest" (#2439).
+          # GitHub defaults a newly published draft to latest, so the publish
+          # step must pass the flag again:
+          #   gh release edit "$TAG" --draft=false --latest=false
+          gh release create "$TAG" dist/* --repo "$REPO" --draft --prerelease="$prerelease" --latest=false \
             --title "UnBBayes Web $VERSION" --notes-file dist-notes.md

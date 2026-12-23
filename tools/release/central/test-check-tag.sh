@@ -68,7 +68,7 @@ git update-ref refs/remotes/origin/release/4.50.0 "$snaptip"
 fails=0
 expect() { # expected exit code, tag, sha, label; the kind follows the tag, as each workflow's own does
   local want=$1 tag=$2 sha=$3 label=$4 got=0 kind=core
-  case "$tag" in mcp-*) kind=mcp ;; esac
+  case "$tag" in mcp-*) kind=mcp ;; learning-*) kind=learning ;; esac
   "$here/check-tag.sh" "$kind" "$tag" "$sha" >/dev/null 2>&1 || got=$?
   if [ "$got" -eq "$want" ]; then echo "ok   $label"; else echo "FAIL $label (exit $got, wanted $want)"; fails=1; fi
 }
@@ -111,4 +111,88 @@ bothmcp=$(git rev-parse HEAD); git checkout -q main
 git update-ref refs/remotes/origin/release/mcp-9.9.9 "$bothmcp"
 expect_kind 1 core mcp-v9.9.9 "$bothmcp"  "core workflow refuses mcp-v9.9.9 though core's pom also says 9.9.9"
 expect_kind 1 mcp v9.9.9 "$both"          "mcp workflow refuses v9.9.9 though mcp/pom.xml also says 9.9.9"
+# Learning (#1482): modules/unbbayes.learning/pom.xml and its own branch release/learning-<version>
+learning_pom() { mkdir -p modules/unbbayes.learning; printf '<project xmlns="http://maven.apache.org/POM/4.0.0"><parent><groupId>g</groupId><artifactId>p</artifactId><version>9.9.9</version></parent><groupId>org.unbbayes</groupId><artifactId>unbbayes.learning</artifactId><version>%s</version></project>\n' "$1" > modules/unbbayes.learning/pom.xml; }
+git checkout -q -b learning-main "$snap"
+learning_pom 1.15.0-SNAPSHOT
+git add modules; git commit -q -m "learning on main, snapshot"
+lsnap=$(git rev-parse HEAD)
+git checkout -q -b release/learning-1.15.0
+learning_pom 1.15.0
+git commit -q -am "learning release commit"
+lrel=$(git rev-parse HEAD)
+git checkout -q main
+git checkout -q -b release/learning-1.16.0 "$lsnap"
+learning_pom 1.15.9
+git commit -q -am "learning other version"
+lother=$(git rev-parse HEAD)
+git checkout -q main
+git update-ref refs/remotes/origin/release/learning-1.15.0 "$lrel"
+git update-ref refs/remotes/origin/release/learning-1.16.0 "$lother"
+git update-ref refs/remotes/origin/release/learning-1.17.0 "$lsnap"
+expect 0 learning-v1.15.0 "$lrel"   "Learning tag on the tip of release/learning-1.15.0, its pom 1.15.0"
+expect 1 learning-v1.15.0 "$lsnap"  "Learning tag on main, whose Learning pom is -SNAPSHOT (not the branch tip either)"
+expect 1 learning-v1.17.0 "$lsnap"  "Learning tag on the tip of release/learning-1.17.0 whose pom is -SNAPSHOT"
+expect 1 learning-v1.16.0 "$lother" "Learning tag whose pom says another version"
+expect 1 learning-v1.14.11 "$lrel"  "Learning tag with no release/learning-1.14.11 branch"
+expect 1 learning-v1.15.0-rc1 "$lrel" "Learning release candidate tag"
+expect 1 learning-1.15.0 "$lrel"    "Learning tag without the v"
+expect 1 learning-v1.15.0 "$rel"    "Learning tag on a core release commit (no Learning pom)"
+expect_kind 1 core learning-v1.15.0 "$lrel"  "core workflow refuses a Learning tag"
+expect_kind 1 mcp learning-v1.15.0 "$lrel"   "mcp workflow refuses a Learning tag"
+expect_kind 1 learning v4.49.0 "$rel"        "Learning workflow refuses a core tag"
+expect_kind 1 learning mcp-v1.1.0 "$mcptip"  "Learning workflow refuses an mcp tag"
+# the same version on the Learning release commit: refused for the prefix alone, not for a version mismatch
+expect_kind 1 learning v1.15.0 "$lrel"     "Learning workflow refuses v1.15.0 on its own release commit"
+expect_kind 1 learning mcp-v1.15.0 "$lrel" "Learning workflow refuses mcp-v1.15.0 on its own release commit"
+# Plug-ins (#2040): a team tag plugins-v<core>-p<n> on the tip of release/plugins-<core>-p<n>; every module in
+# tools/release/central/plugins.txt must be final and pin that core (unbbayes.core.release)
+plugin_pom() { # folder, version, pinned core
+  mkdir -p "$1"
+  printf '<project xmlns="http://maven.apache.org/POM/4.0.0"><groupId>org.unbbayes</groupId><artifactId>%s</artifactId><version>%s</version><properties><unbbayes.core.release>%s</unbbayes.core.release></properties></project>\n' "$(basename "$1")" "$2" "$3" > "$1/pom.xml"
+}
+plugins_list() { mkdir -p tools/release/central; printf '# comment line\n%s\n' "$@" > tools/release/central/plugins.txt; }
+git checkout -q -b plugins-main "$snap"
+plugin_pom modules/unbbayes.metaphor 1.2.3-SNAPSHOT 4.49.0
+plugin_pom modules/unbbayes.prs.msbn 1.1.5-SNAPSHOT 4.49.0
+plugins_list modules/unbbayes.metaphor modules/unbbayes.prs.msbn
+git add modules tools; git commit -q -m "plug-ins on main, snapshots"
+psnap=$(git rev-parse HEAD)
+git checkout -q -b release/plugins-4.49.0-p2
+plugin_pom modules/unbbayes.metaphor 1.3.0 4.49.0
+plugin_pom modules/unbbayes.prs.msbn 1.2.0 4.49.0
+git commit -q -am "plug-ins release commit"
+prel=$(git rev-parse HEAD)
+git checkout -q main
+git checkout -q -b release/plugins-4.49.0-p3 "$prel"
+plugin_pom modules/unbbayes.prs.msbn 1.2.1-SNAPSHOT 4.49.0
+git commit -q -am "one listed plug-in still a snapshot"
+pone=$(git rev-parse HEAD)
+git checkout -q main
+git checkout -q -b release/plugins-4.50.0-p1 "$prel"
+git commit -q --allow-empty -m "plug-ins final, but pinned to core 4.49.0"
+pcore=$(git rev-parse HEAD)
+git checkout -q main
+git checkout -q -b release/plugins-4.49.0-p4 "$prel"
+plugins_list modules/unbbayes.metaphor modules/unbbayes.missing
+git commit -q -am "lists a module with no pom"
+pmissing=$(git rev-parse HEAD)
+git checkout -q main
+git update-ref refs/remotes/origin/release/plugins-4.49.0-p2 "$prel"
+git update-ref refs/remotes/origin/release/plugins-4.49.0-p3 "$pone"
+git update-ref refs/remotes/origin/release/plugins-4.50.0-p1 "$pcore"
+git update-ref refs/remotes/origin/release/plugins-4.49.0-p4 "$pmissing"
+expect_kind 0 plugins plugins-v4.49.0-p2 "$prel"   "plug-ins tag on the tip of release/plugins-4.49.0-p2, every listed plug-in final on core 4.49.0"
+expect_kind 1 plugins plugins-v4.49.0-p2 "$psnap"  "plug-ins tag on main, whose plug-ins are -SNAPSHOT"
+expect_kind 1 plugins plugins-v4.49.0-p3 "$pone"   "plug-ins tag where one listed plug-in is still -SNAPSHOT"
+expect_kind 1 plugins plugins-v4.50.0-p1 "$pcore"  "plug-ins tag on core 4.50.0 whose plug-ins pin core 4.49.0"
+expect_kind 1 plugins plugins-v4.49.0-p4 "$pmissing" "plug-ins tag whose list names a module with no pom"
+expect_kind 1 plugins plugins-v4.49.0-p9 "$prel"   "plug-ins tag with no release/plugins-4.49.0-p9 branch"
+expect_kind 1 plugins plugins-v4.49.0 "$prel"      "plug-ins tag without -p<n>"
+expect_kind 1 plugins plugins-v4.49.0-p2-rc1 "$prel" "plug-ins release candidate tag"
+expect_kind 1 plugins plugins-v4.49-p2 "$prel"     "plug-ins tag on a two-part core version"
+expect_kind 1 plugins v4.49.0 "$rel"               "plug-ins workflow refuses a core tag"
+expect_kind 1 plugins learning-v1.15.0 "$lrel"     "plug-ins workflow refuses a Learning tag"
+expect_kind 1 core plugins-v4.49.0-p2 "$prel"      "core workflow refuses a plug-ins tag"
+expect_kind 1 learning plugins-v4.49.0-p2 "$prel"  "Learning workflow refuses a plug-ins tag"
 exit $fails

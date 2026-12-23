@@ -50,6 +50,7 @@
               "too_large",
               "unknown_action",
               "unknown_arc",
+              "unknown_data",
               "unknown_network",
               "unknown_node",
               "unknown_state",
@@ -346,7 +347,7 @@
               "schema": {
                 "properties": {
                   "example": {
-                    "description": "Set by the start page for one of its examples, e.g. asia (#1260): the newest unedited copy of that example holding the same file is reopened instead of importing another",
+                    "description": "Set by the start page for one of its examples, e.g. asia (#1260): marks the new network as that example's copy. It is always a new network of its own (#1879)",
                     "type": "string"
                   },
                   "file": {
@@ -372,7 +373,7 @@
                 }
               }
             },
-            "description": "An example's unedited copy reopened (#1260); Location is its URL"
+            "description": "Not returned since #1879: an import always makes a network of its own (201). Kept in the document so a v1 client built on it stays valid"
           },
           "201": {
             "content": {

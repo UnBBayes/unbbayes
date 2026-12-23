@@ -162,6 +162,35 @@ public class ChatClientTest {
 		}
 	}
 
+	/**
+	 * Gemini's OpenAI-compatible route wraps its error in an array; its message is read, cut to the first
+	 * line, and a 429 on the daily quota says so (#1057). A 503 reads as busy.
+	 */
+	@Test
+	public void geminiErrorsInAnArray() throws Exception {
+		String daily = "[{\"error\": {\"code\": 429, \"message\": \"You exceeded your current quota.\\n* Quota exceeded "
+				+ "for metric: generate_content_free_tier_requests, limit: 500\", \"status\": \"RESOURCE_EXHAUSTED\", "
+				+ "\"details\": [{\"quotaId\": \"GenerateRequestsPerDayPerProjectPerModel-FreeTier\"}]}}]";
+		String minute = "[{\"error\": {\"code\": 429, \"message\": \"Resource has been exhausted.\", "
+				+ "\"details\": [{\"quotaId\": \"GenerateRequestsPerMinutePerProjectPerModel-FreeTier\"}]}}]";
+		String busy = "[{\"error\": {\"code\": 503, \"message\": \"The model is overloaded. Please try again later.\"}}]";
+		ChatClient client = new ChatClient(AssistantSettings.of(Provider.GEMINI, "k"),
+				new FakeTransport().reply(429, daily).reply(429, minute).reply(503, busy).reply(500, "{\"error\": \"boom\"}"));
+		String[] expected = {
+				"generativelanguage.googleapis.com: " + ChatClient.DAILY_LIMIT + " (You exceeded your current quota.)",
+				"generativelanguage.googleapis.com: too many requests (a rate or free-tier limit) (Resource has been exhausted.)",
+				"generativelanguage.googleapis.com: " + ChatClient.BUSY + " (The model is overloaded. Please try again later.)",
+				"generativelanguage.googleapis.com: error 500 (boom)" }; // the bare-object shape still reads
+		for (String e : expected) {
+			try {
+				client.complete(hello(), null);
+				fail();
+			} catch (ChatClient.ChatException x) {
+				assertEquals(e, x.getMessage());
+			}
+		}
+	}
+
 	@Test
 	public void detectsOllamaModels() {
 		FakeTransport transport = new FakeTransport()
@@ -496,5 +525,64 @@ public class ChatClientTest {
 			assertTrue(e.getMessage(), e.getMessage().contains("refused"));
 			assertEquals(0, e.getStatus());
 		}
+	}
+
+	/** Ollama's refusal of a model's malformed tool call, as seen in the alpha 2 evaluation (#1458). */
+	private static final String MALFORMED = "{\"error\": {\"message\": \"XML syntax error on line 12: "
+			+ "element <function> closed by </parameter>\"}}";
+
+	/** One refusal of a malformed tool call, then success: the request is sent again once (#1458). */
+	@Test
+	public void malformedToolCallIsRetriedOnce() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(500, MALFORMED).text("Done.");
+		ChatClient client = new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), transport);
+		assertEquals("Done.", client.complete(hello(), new JSONArray()).getText());
+		assertEquals(2, transport.requests.size());
+		assertEquals("the same request", transport.requests.get(0).body, transport.requests.get(1).body);
+		assertEquals(1, client.getMalformedRetries());
+	}
+
+	/** Two refusals in a row: no second retry, the turn ends with the error as before (#1458). */
+	@Test
+	public void secondMalformedRefusalEndsTheTurn() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(500, MALFORMED).reply(500, MALFORMED).text("never");
+		ChatClient client = new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), transport);
+		try {
+			client.complete(hello(), new JSONArray());
+			fail();
+		} catch (ChatClient.ChatException e) {
+			assertEquals(500, e.getStatus());
+			assertTrue(e.getMessage(), e.getMessage().contains("XML syntax error"));
+		}
+		assertEquals(2, transport.requests.size());
+		assertEquals(1, client.getMalformedRetries());
+	}
+
+	/**
+	 * Any other failure is not retried (#1458): an unrelated 500 from Ollama, and the same
+	 * malformed-call text from another provider.
+	 */
+	@Test
+	public void otherFailuresAreNotRetried() throws Exception {
+		FakeTransport ollama = new FakeTransport()
+				.reply(500, "{\"error\": {\"message\": \"model requires more system memory\"}}").text("never");
+		ChatClient client = new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), ollama);
+		try {
+			client.complete(hello(), new JSONArray());
+			fail();
+		} catch (ChatClient.ChatException e) {
+			assertEquals(500, e.getStatus());
+		}
+		assertEquals(1, ollama.requests.size());
+		assertEquals(0, client.getMalformedRetries());
+
+		FakeTransport gemini = new FakeTransport().reply(500, MALFORMED).text("never");
+		try {
+			new ChatClient(AssistantSettings.of(Provider.GEMINI, "k"), gemini).complete(hello(), new JSONArray());
+			fail();
+		} catch (ChatClient.ChatException e) {
+			assertEquals(500, e.getStatus());
+		}
+		assertEquals(1, gemini.requests.size());
 	}
 }

@@ -19,7 +19,7 @@
 	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes-web-server</artifactId>
 	<!-- the web's own version (docs/developer/web-release.md); web/client/package.json follows it -->
-	<version>1.0.0-rc2</version>
+	<version>1.2.0-SNAPSHOT</version>
 	<name>UnBBayes web server</name>
 	<description>The web platform's service: networks, ops and queries over the action layer.</description>
 
@@ -32,9 +32,9 @@
 		<java.version>21</java.version>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- the core this service is built against; keep it at the root pom's version -->
-		<unbbayes.version>4.49.0-SNAPSHOT</unbbayes.version>
+		<unbbayes.version>4.51.0-SNAPSHOT</unbbayes.version>
 		<!-- the MCP module's artifact (D12, #851): McpServer carries the protocol, this service the tools. Install it after the core: mvn -DskipTests install -f mcp/pom.xml -->
-		<unbbayes.mcp.version>1.0.0-SNAPSHOT</unbbayes.mcp.version>
+		<unbbayes.mcp.version>1.1.0-SNAPSHOT</unbbayes.mcp.version>
 		<springdoc.version>3.2.1</springdoc.version>
 	</properties>
 
@@ -227,7 +227,7 @@
 			</build>
 		</profile>
 	</profiles>
-	<url>https://unbbayes.github.io/unbbayes/</url>
+	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
 			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
@@ -238,7 +238,7 @@
 		<developer>
 			<name>The UnBBayes contributors</name>
 			<organization>UnBBayes</organization>
-			<organizationUrl>https://unbbayes.github.io/unbbayes/</organizationUrl>
+			<organizationUrl>https://unbbayes.org/unbbayes/</organizationUrl>
 		</developer>
 	</developers>
 	<scm>

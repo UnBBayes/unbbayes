@@ -1,3 +1,32 @@
+UNBBAYES MEDG PLUGIN - VERSION 0.1.1
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+
+BUG LIST
+Number	Request ID	Summary
+1	2544		The README.txt in the plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page (https://unbbayes.org/unbbayes/get-started/install/).
+2	2778		An SSID query no longer saves its network as an XMLBIF file under examples/MEBN/SSBN of the working folder (the MEBN plug-in's change, #2778); set unbbayes.prs.mebn.ssbn.util.SSBNDebugInformationUtil.save=true to save it again. Needs MEBN 1.23.0 or later; with an older MEBN the file is still saved.
+
+
+UNBBAYES MEDG PLUGIN - VERSION 0.1.0
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+
+FEATURE LIST
+Number	Request ID	Summary
+1	1805		The decision-node and utility-node buttons are SVG icons that follow the light and dark themes.
+
+BUG LIST
+Number	Request ID	Summary
+2	2177		Opening a MEDG file read the PR-OWL 2 Decision definitions from www.pr-owl.org through Protege instead of the copies the plug-in ships; the examples now open without the network.
+3	2278, 2113		Every MEDG query logged "BN algorithm should work OK without mediator" (WARN) with an IllegalArgumentException, "Change the mediator from the option panel instead of from algorithm": the SSID's junction tree now gets the window's controller through its option panel, as the BN module does.
+
+
+UNBBAYES MEDG PLUGIN - VERSION 0.0.6
+----------------------------
+Released with UnBBayes 4.49.0. No bug fixes or features: the version step came with the build change to the org.unbbayes Maven groupId and Central's POM metadata (#1474). The build also stopped copying the MEBN plug-in descriptor into this module (#355), and a test reads the SSID window on the event thread (#887). This section was missing when 4.49.0 shipped (#2318).
+
+
 UNBBAYES MEDG PLUGIN - VERSION 0.0.5
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.

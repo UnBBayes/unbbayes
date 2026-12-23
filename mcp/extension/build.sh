@@ -5,7 +5,7 @@
 #
 # Needs the built server (target/unbbayes-mcp.jar and target/lib) and Node.js for the MCPB tool,
 # @anthropic-ai/mcpb, which validates the manifest and writes the zip. The extension holds:
-#   manifest.json, icon.png, server/unbbayes-mcp(.cmd), server/unbbayes-mcp.jar, server/lib/*.jar, server/examples/*.net
+#   manifest.json, icon.png, server/unbbayes-mcp(.cmd), server/unbbayes-mcp.jar, server/lib/*.jar, server/examples/*.net (the example networks and the gallery's five), GALLERY-README.md
 set -eu
 
 MCPB_VERSION=2.1.2
@@ -30,6 +30,9 @@ cp -R "$TARGET/lib" "$STAGE/server/lib"
 # a few small example networks, read-only, always available to open (--examples in the manifest)
 mkdir -p "$STAGE/server/examples"
 for n in asia alarm car_buyer oil-wildcatter ChestClinic; do cp "$MCP/../examples/bn/net/$n.net" "$STAGE/server/examples/"; done
+# the gallery's bnlearn networks, so a question about one of them by name opens it (#2287); their attribution goes along
+for n in child hailfinder insurance sachs win95pts; do cp "$MCP/../examples/gallery/bnlearn/$n.net" "$STAGE/server/examples/"; done
+cp "$MCP/../examples/gallery/bnlearn/README.md" "$STAGE/server/examples/GALLERY-README.md"
 # the core warns on every start when lib/plugins is missing (see tools/release/mcp/package.sh). The folder
 # holds a note because the .mcpb zip drops an empty folder (#1541)
 mkdir -p "$STAGE/server/lib/plugins"
@@ -38,3 +41,10 @@ cp "$MCP/../tools/release/mcp/plugins-README.txt" "$STAGE/server/lib/plugins/REA
 npx -y "@anthropic-ai/mcpb@$MCPB_VERSION" validate "$STAGE/manifest.json"
 npx -y "@anthropic-ai/mcpb@$MCPB_VERSION" pack "$STAGE" "$TARGET/unbbayes.mcpb"
 echo "build.sh: wrote $TARGET/unbbayes.mcpb"
+
+# the skill that makes Claude reach for UnBBayes on a probability question (#1778). Skills put their name and description
+# in Claude's context at all times, even when a chat app keeps an extension's tools out of sight. Upload this zip in
+# Claude Desktop: Settings > Capabilities > Skills.
+rm -f "$TARGET/unbbayes-probability-skill.zip"
+(cd "$HERE/skill" && zip -qr "$TARGET/unbbayes-probability-skill.zip" unbbayes-probability)
+echo "build.sh: wrote $TARGET/unbbayes-probability-skill.zip"

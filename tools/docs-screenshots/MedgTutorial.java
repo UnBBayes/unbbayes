@@ -1,3 +1,4 @@
+import java.awt.Container;
 import java.io.File;
 import java.util.List;
 import java.util.Locale;
@@ -5,6 +6,7 @@ import java.util.Locale;
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
+import javax.swing.JFrame;
 import javax.swing.JInternalFrame;
 import javax.swing.JTabbedPane;
 
@@ -24,6 +26,8 @@ import unbbayes.prs.bn.TreeVariable;
  * <li>{@code 01-reader.png}: File &gt; Open, {@code fisher.ubf}; the "I/O extension conflict" question with
  * "PR-OWL 2 Decision" chosen;</li>
  * <li>{@code 02-mtheory.png}: the MTheory, FisherMFrag with its decision and utility nodes;</li>
+ * <li>{@code 02-node-types.png}: the same, with the list of the node palette's last button ("...") painted open:
+ * MEDG's Decision and Utility node types and their icons (#2096);</li>
  * <li>Load Knowledge Base, {@code fisher.plm} (the observations), next to the {@code .ubf};</li>
  * <li>{@code 03-options.png}: MEBN Options, the SSBN Algorithm tab with "SSID generator" chosen;</li>
  * <li>{@code 04-ssid.png}: Execute Query, AllowableCatchVolume(NORTHSEA, YEAR2015): the situation-specific
@@ -95,6 +99,7 @@ public final class MedgTutorial {
 		MebnTutorial.selectInTree(window, "MTheoryTree", "FisherMFrag");
 		Shots.settle();
 		Shots.shoot(frame, out, "02-mtheory.png");
+		shootPluginNodeList(frame, window, out, "02-node-types.png");
 
 		// 3. Load Knowledge Base: the observations, fisher.plm next to the .ubf
 		Dialogs.clickLater(MebnTutorial.buttons(MebnTutorial.find(window, "DefaultKBToolBar")).get(0));
@@ -185,5 +190,56 @@ public final class MedgTutorial {
 			}
 			System.out.println(line);
 		}
+	}
+
+	/**
+	 * Paints the main window with the list of the MEBN node palette's last button ("...") open: the node types
+	 * plug-ins add, here MEDG's Decision and Utility with their icons (#2096, #1805). An open popup closes when
+	 * the window loses focus, so the list is laid out and painted onto the window image instead of being opened
+	 * (the technique of {@link ToolsMenuShots}). The split button and its menu are read by reflection, so this
+	 * file still compiles without the MEBN plug-in's classes.
+	 *
+	 * @param frame the main window
+	 * @param window the MEBN window
+	 * @param out the image folder
+	 * @param name the file name
+	 * @throws Exception if the button is missing or the image cannot be written
+	 */
+	static void shootPluginNodeList(JFrame frame, JInternalFrame window, File out, String name) throws Exception {
+		Shots.settle();
+		Shots.onEdt(() -> {
+			try {
+				// the button is a field of the edition tool bar, an inner class of MEBNEditionPane
+				Container pane = MebnTutorial.find(window, "ToolBarEdition");
+				if (pane == null) {
+					throw new IllegalStateException("no ToolBarEdition in the MEBN window");
+				}
+				java.lang.reflect.Field field = pane.getClass().getDeclaredField("btnAddPluginNode");
+				field.setAccessible(true);
+				Object split = field.get(pane);
+				javax.swing.JPopupMenu menu = (javax.swing.JPopupMenu) split.getClass().getMethod("getMenu").invoke(split);
+				java.awt.Component button = (java.awt.Component) split;
+				javax.swing.JRootPane root = frame.getRootPane();
+				java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(
+						(int) (root.getWidth() * Shots.SCALE), (int) (root.getHeight() * Shots.SCALE),
+						java.awt.image.BufferedImage.TYPE_INT_RGB);
+				java.awt.Graphics2D g = image.createGraphics();
+				g.scale(Shots.SCALE, Shots.SCALE);
+				g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
+						java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+				root.printAll(g);
+				// the list opens below the button (SplitToggleButton, SwingConstants.SOUTH)
+				java.awt.Point at = javax.swing.SwingUtilities.convertPoint(button, 0, button.getHeight(), root);
+				ToolsMenuShots.paintPopup(g, menu, at);
+				g.dispose();
+				out.mkdirs();
+				javax.imageio.ImageIO.write(image, "png", new File(out, name));
+				System.out.println("wrote " + new File(out, name));
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException("cannot read the plug-in node button of the MEBN palette", e);
+			} catch (java.io.IOException e) {
+				throw new RuntimeException(e);
+			}
+		});
 	}
 }

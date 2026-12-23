@@ -45,7 +45,7 @@ public final class ErrorCodes {
 			ActionException.UNSUPPORTED_NODE, ActionException.INVALID_TABLE, ActionException.INVALID_EVIDENCE,
 			ActionException.IMPOSSIBLE_EVIDENCE, ActionException.COMPILE_FAILED, ActionException.TOO_LARGE,
 			ActionException.IO_ERROR, ActionException.UNSUPPORTED_FORMAT, ActionException.PATH_NOT_ALLOWED,
-			ActionException.NOTHING_TO_UNDO, ActionException.INTERNAL,
+			ActionException.NOTHING_TO_UNDO, ActionException.UNKNOWN_DATA, ActionException.INTERNAL,
 			NetworkService.BUSY, NetworkService.UNKNOWN_NETWORK, NetworkService.INVALID_OP, NetworkService.NOT_ALLOWED,
 			NetworkService.NOT_COMMITTED, NetworkService.LOAD_FAILED, NetworkService.CLOSED,
 			NetworkService.NETWORK_LIMIT, NetworkService.RATE_LIMITED, NetworkService.DELETES_DISABLED,

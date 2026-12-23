@@ -5,9 +5,14 @@ How to use the UnBBayes editor, task by task. For a first tour, see
 
 - [The Bayesian network editor](editor.md): the window, menus and toolbars; building a network (nodes,
   arcs, states, probability tables); compiling, entering and removing evidence; opening and saving;
-  keyboard shortcuts.
+  keyboard shortcuts; what delete, cut and paste do to arcs and tables ([em português](../pt/editar-tabelas.md)).
 - [The web editor](web-editor.md): the editor in your browser, run on your own computer: building and
   editing networks, evidence, influence diagrams, analysis, export and print.
+- [Evaluating a network](evaluation.md): what the evaluation dialog computes (PCC, MPCC, IPCC, MI, the
+  confusion matrix), how to read it, sample size and error, conditions ([em português](../pt/avaliacao.md)).
+- Influence diagrams (decision and utility nodes, expected utilities): see the tutorial
+  [Make a decision with an influence diagram](../tutorials/influence-diagrams.md)
+  ([em português](../pt/diagramas-de-influencia.md)).
 
 ## Known limits
 
@@ -21,7 +26,7 @@ here.
 - On macOS one learning test fails, though it passes on Linux
   ([#779](https://github.com/UnBBayes/unbbayes/issues/779)). The learning tutorials pass, and none of them
   uses it.
-- The **UnBBayes Assistant** is only in alpha builds; its own limits are on its
+- The **UnBBayes Assistant** is only in alpha and beta builds; its own limits are on its
   [page](assistant.md).
 - The **web editor** has no sign-in yet. Only the browser that made a network can delete it, and a deleted
   network can be restored for 7 days (the server's `unbbayes.web.delete.retention`); after that it is gone
@@ -36,6 +41,4 @@ screenshots once the new editor look is merged:
 - **Editing in the new look**: undo and redo, the Edit menu, zoom, pan and fit, grid, light and dark theme
   (in open pull requests, not on `main` yet).
 - **Compiled mode in depth**: likelihood and soft evidence, ordering the evidence tree.
-- **Influence diagrams**: decision and utility nodes, expected utilities (the oil wildcatter example).
-- **Evaluation dialog**: exact and Monte Carlo evaluation, PCC, conditions, what the error means.
 - **Load warnings** shown after opening a file.

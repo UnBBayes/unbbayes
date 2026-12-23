@@ -201,7 +201,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					getNonPROWLClassExtractor().resetNonPROWLClassExtractor();
 				}
 			}
-			public void undoCommand() {getLogger().error("There is no undo for resetNonPROWLClassExtractor()");}
+			// the extractor is a cache that refills on demand: nothing to undo, and nothing wrong (#2179)
+			public void undoCommand() {getLogger().debug("There is no undo for resetNonPROWLClassExtractor()");}
 		});
 		
 		// add resetCache() to the commands to be executed on clearKnowledgeBase()
@@ -209,7 +210,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			public void doCommand() {
 				resetCache();
 			}
-			public void undoCommand() {getLogger().error("There is no undo for resetCache();");}
+			// the cache refills on demand: nothing to undo, and nothing wrong (#2179)
+			public void undoCommand() {getLogger().debug("There is no undo for resetCache();");}
 		});
 		
 		this.setProwlModelUserDelegator(DefaultPROWL2ModelUser.getInstance());

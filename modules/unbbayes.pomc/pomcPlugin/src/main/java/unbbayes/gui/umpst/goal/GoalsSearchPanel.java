@@ -101,9 +101,10 @@ public class GoalsSearchPanel extends IUMPSTPanel {
 
 		if (buttonCancel == null){
 			
-			buttonCancel = new JButton (IconController.getInstance().getEditClear());
+			// the plug-in's cancel-search SVG, which follows the theme (#1809)
+			buttonCancel = new JButton (IconController.getInstance().getCancelSearchIcon());
 			buttonCancel.setToolTipText(resource.getString("hpCleanSearch"));
-			buttonCancel.setForeground(Color.blue);
+			// no blue foreground: the SVG icon is drawn in the button's foreground, and the theme's stays readable (#1809)
 			
 			buttonCancel.addActionListener(new ActionListener() {
 
@@ -125,7 +126,7 @@ public class GoalsSearchPanel extends IUMPSTPanel {
 		if (buttonAddGoal == null){
 			buttonAddGoal = new JButton (IconController.getInstance().getAddIconP());
 			buttonAddGoal.setToolTipText(resource.getString("hpAddGoal"));
-			buttonAddGoal.setForeground(Color.blue);
+			// no blue foreground: the SVG icon is drawn in the button's foreground, and the theme's stays readable (#1809)
 			
 			buttonAddGoal.addActionListener(new ActionListener() {
 
@@ -178,7 +179,7 @@ public class GoalsSearchPanel extends IUMPSTPanel {
 		if(buttonSearch == null){
 			buttonSearch = new JButton(IconController.getInstance().getSearchIcon());
 			buttonSearch.setToolTipText(resource.getString("hpSearchGoal"));
-			buttonSearch.setForeground(Color.blue);
+			// no blue foreground: the SVG icon is drawn in the button's foreground, and the theme's stays readable (#1809)
 		}
 
 		buttonSearch.addActionListener(new ActionListener() {

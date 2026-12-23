@@ -11,7 +11,7 @@
 	<!-- change version and library settings on plugin.xml too, because this 
 		is included as library -->
 	<version>0.2.0-SNAPSHOT</version>
-	<url>https://unbbayes.github.io/unbbayes/</url>
+	<url>https://unbbayes.org/unbbayes/</url>
 	<packaging>pom</packaging>
 
 	<licenses>
@@ -118,7 +118,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.49.0-SNAPSHOT</version>
+			<version>4.51.0-SNAPSHOT</version>
 			<scope>compile</scope>
 			<exclusions>
 				<!-- Do not load old log4j -->
@@ -137,10 +137,15 @@
 
 		<!-- This plug-in project also uses Beta & Diriclet distribution features 
 			from the unbbayes.learning -->
+		<!-- The Learning of this checkout, a literal version so the release commit (set_versions.py) makes it the
+		     released one from versions.txt (#2719). SBN needs Learning 1.17.0: before it, Learning's EM learned wrong
+		     tables for SBN networks with deterministic OR/AND nodes that are not in the data. Until #2719 this was the
+		     property unbbayes.learning.release, pinned to the released 1.15.0 so SBN 0.2.0 could ship on core 4.49.0
+		     (#2329). -->
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes.learning</artifactId>
-			<version>1.14.11</version>
+			<version>1.17.0-SNAPSHOT</version>
 			<scope>compile</scope>
 		</dependency>
 
@@ -153,21 +158,13 @@
 		</dependency>
 
 
-		<!-- Logger -->
+		<!-- Logging (#1735): the core brings SLF4J, the log4j-1.2-api bridge and log4j-core. The plug-in ZIP still ships SLF4J,
+		     Log4j 2 and this binding in lib/, because the released core 4.49.0 has none of them (#2334, plugin/dist.xml). -->
 		<dependency>
 			<groupId>org.apache.logging.log4j</groupId>
-			<artifactId>log4j-api</artifactId>
-			<version>2.17.2</version>
-		</dependency>
-		<dependency>
-			<groupId>org.apache.logging.log4j</groupId>
-			<artifactId>log4j-core</artifactId>
-			<version>2.17.2</version>
-		</dependency>
-		<dependency>
-			<groupId>org.apache.logging.log4j</groupId>
-			<artifactId>log4j-slf4j-impl</artifactId>
-			<version>2.17.2</version>
+			<artifactId>log4j-slf4j2-impl</artifactId>
+			<version>2.26.1</version>
+			<scope>runtime</scope>
 		</dependency>
 
 

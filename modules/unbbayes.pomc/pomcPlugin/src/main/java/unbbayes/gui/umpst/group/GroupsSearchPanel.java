@@ -93,7 +93,7 @@ public class GroupsSearchPanel extends IUMPSTPanel {
 		if (buttonAddGroup == null){
 			buttonAddGroup = new JButton (IconController.getInstance().getAddIconP());
 			buttonAddGroup.setToolTipText(resource.getString("hpAddGroup"));
-			buttonAddGroup.setForeground(Color.blue);
+			// no blue foreground: the SVG icon is drawn in the button's foreground, and the theme's stays readable (#1809)
 			buttonAddGroup.addActionListener(new ActionListener() {
 				
 				public void actionPerformed(ActionEvent e) {
@@ -112,9 +112,10 @@ public class GroupsSearchPanel extends IUMPSTPanel {
 	public JButton getButtonCancel() {
 		
 		if (buttonCancel == null){
-			buttonCancel = new JButton (IconController.getInstance().getEditClear());
+			// the plug-in's cancel-search SVG, which follows the theme (#1809)
+			buttonCancel = new JButton (IconController.getInstance().getCancelSearchIcon());
 			buttonCancel.setToolTipText(resource.getString("hpCleanSearch"));
-			buttonCancel.setForeground(Color.blue);
+			// no blue foreground: the SVG icon is drawn in the button's foreground, and the theme's stays readable (#1809)
 			buttonCancel.addActionListener(new ActionListener() {
 				
 				public void actionPerformed(ActionEvent e) {
@@ -143,7 +144,7 @@ public class GroupsSearchPanel extends IUMPSTPanel {
 	public JLabel getLabelGroup() {
 		
 		if(labelGroup == null){
-			labelGroup = new JLabel("Search for a group: ");
+			labelGroup = new JLabel(unbbayes.gui.umpst.resources.UmpstTexts.get("hpSearchGroup") + ": ");
 			labelGroup.setForeground(Color.white);
 		}
 		
@@ -159,7 +160,7 @@ public class GroupsSearchPanel extends IUMPSTPanel {
 		if(buttonSearch == null){
 			buttonSearch = new JButton(IconController.getInstance().getSearchIcon());
 			buttonSearch.setToolTipText(resource.getString("hpSearchGroup"));
-			buttonSearch.setForeground(Color.blue);
+			// no blue foreground: the SVG icon is drawn in the button's foreground, and the theme's stays readable (#1809)
 		}
 	
 		buttonSearch.addActionListener(new ActionListener() {
@@ -205,7 +206,7 @@ public class GroupsSearchPanel extends IUMPSTPanel {
 	}
 	
 	public void updateTableGroups(){
-    	String[] columnNames = {"ID","Group","",""};
+    	String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttGroup"),"",""};
     	
 		Pattern pattern = Pattern.compile(textGroup.getText()); 
 		Matcher m; 
@@ -251,7 +252,7 @@ public class GroupsSearchPanel extends IUMPSTPanel {
 	
 	 
     public void returnTableGroups(){
-    	String[] columnNames = {"ID","Group","",""};	    
+    	String[] columnNames = {"ID",unbbayes.gui.umpst.resources.UmpstTexts.get("ttGroup"),"",""};	    
 	    
 		Object[][] data = new Object[getUmpstProject().getMapGroups().size()][4];
 		Integer i=0;

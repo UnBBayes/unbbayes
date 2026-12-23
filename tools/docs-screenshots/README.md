@@ -20,8 +20,35 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
 
 - `Shots.java`: start UnBBayes at a fixed window size, open a network, paint the window at 2x.
 - `FirstNetworkTutorial.java`: the scenario for "Your first Bayesian network".
+- `BiggerModelTutorial.java`: section 6 of the same page, "Try a bigger model" (#2464): `examples/gallery/bnlearn/insurance.net` compiled, Age = Adolescent, Accident open in the evidence tree. Run `capture.sh BiggerModelTutorial examples/gallery/bnlearn/insurance.net docs/assets/tutorials/first-network-bigger` (and `first-network-bigger-pt pt`): its own folders, because `capture.sh` empties the output folder.
+- `GalleryDownloadTutorial.java`: File > Open with `asia.net` as the gallery's download page serves it, for the
+  "Or download it from the gallery" paragraph of the same page (#2433). Make the file with
+  `tools/gallery/downloads.py` (`credited_net("asia", ".")`) into a folder named `Downloads`, then
+  `capture.sh GalleryDownloadTutorial <Downloads>/asia.net docs/assets/tutorials/first-network-gallery` (and
+  `first-network-gallery-pt pt`). Its own folders, because `capture.sh` empties the output folder first. The
+  picture of the download page beside it (`gallery-download.png`) is a browser screenshot of the Asia entry
+  (`#asia`) in the built site, 900 px wide at 2x, light and dark.
+- `LearnMTheoryTutorial.java`: MEBN Learning's GUI path (#2582): Tools > "Learn MTheory from data... (preview)", the dialog, the
+  run's output, then the original and the learned MTheory with the comparison report. It runs the real `mebn-learning e2e`, so
+  it needs the MEBN plug-in and the `unbbayes.learning.mebn` plug-in in `UNBBAYES_HOME/plugins`, `mebn-learning` on the PATH and
+  its Java side (`MEBN_LEARNING_CLASSPATH`, or `mebn-learning setup-java`). Pass `-Dshots.population=<file>` (and `shots.seed`,
+  `shots.run`) through `JAVA_TOOL_OPTIONS`. The run folder defaults to the dialog's, `<name>-learned-seed<seed>` next to the
+  MTheory, and the scenario's earlier run there is removed first. Pictures: `docs/assets/tutorials/mebn-learning-gui` and
+  `mebn-learning-gui-pt`.
 - `McpOpenedNetwork.java`: a network opened, compiled and (with `MCP_EVIDENCE="Node=state,..."`) given evidence, for the MCP tutorial (#1432).
 - `HelpMenuShots.java`: the Help menu (#449).
+- `ToolsMenuShots.java`: the Tools menu with the icons of the plug-ins in `UNBBAYES_HOME` (#1806), for before and after shots of plug-in icons. `-Dshots.menu=samplingMenu` (through `JAVA_TOOL_OPTIONS`) shoots the Sampling menu instead (#1807). A submenu works too: `-Dshots.menu=newMenu` shoots File > New (#1808).
+- `FileOpenCheck.java`: File > Open with the plug-ins in `UNBBAYES_HOME`; paints the file chooser, and exits with status 1 if another dialog comes first or the PRM (RU) plug-in is missing (#2034).
+- `MebnQuickStart.java` and `time-mebn-quick-start.sh`: not pictures but timings, for the MEBN quick start
+  (`docs/get-started/mebn-quick-start.md`, #1212). The script unzips a core release ZIP and the MEBN plug-in's
+  ZIP, runs the scenario (start, open `StarTrek.ubf`, load the situation, the first query, through the same
+  buttons as `MebnTutorial.java`) in a new JVM each time, checks the answer, and prints the median of each step
+  as a Markdown table:
+
+  ```sh
+  tools/docs-screenshots/time-mebn-quick-start.sh unbbayes-4.49.0.zip unbbayes.prs.mebn-1.21.0-dist.zip 5
+  ```
+
 - `NewsPostShots.java`: the before/after pictures of the release announcement (#406) and the What's new pages. It only uses API the
   SVN import already had, so it runs on old builds too.
 - `capture-before.sh`: the same as `capture.sh`, but builds and runs an old commit (default `eeaad58b0`,

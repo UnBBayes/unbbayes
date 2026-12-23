@@ -7,9 +7,11 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 import java.util.Map.Entry;
 import java.util.ResourceBundle;
 import java.util.Set;
@@ -80,6 +82,97 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	public static final IJunctionTreeBuilder DEFAULT_JUNCTION_TREE_BUILDER = new DefaultJunctionTreeBuilder();
 
 	private IJunctionTreeBuilder junctionTreeBuilder = DEFAULT_JUNCTION_TREE_BUILDER;
+
+	/** Restarts of the triangulation (#2109): seeded orders tried after the first one when its largest clique is above the threshold. */
+	public static final int DEFAULT_TRIANGULATION_RESTARTS = 150;
+	/** Cells of the largest clique of the first order above which {@link #triangulate(ProbabilisticNetwork)} runs the restarts. */
+	public static final long DEFAULT_TRIANGULATION_RESTART_THRESHOLD_CELLS = 1L << 20;
+	/** Seed of the first restart; restart <code>i</code> uses this plus <code>i</code>. */
+	public static final long DEFAULT_TRIANGULATION_RESTART_SEED = 2109L;
+	/** The restarts end once this many in a row bring no improvement (a count, so the result does not depend on the machine). */
+	public static final int DEFAULT_TRIANGULATION_PATIENCE = 40;
+	/**
+	 * Safety net only: the restarts stop after this many milliseconds, keeping the best order found, and
+	 * {@link TriangulationReport#isSafetyNetFired()} says so. The result must not depend on the speed of the machine, so the limit
+	 * that counts is the number of restarts; with the defaults the networks of the tests and of H9 finish far below this.
+	 */
+	public static final long DEFAULT_TRIANGULATION_SAFETY_NET_MILLIS = 300000L;
+
+	private int triangulationRestarts = DEFAULT_TRIANGULATION_RESTARTS;
+	private long triangulationRestartThresholdCells = DEFAULT_TRIANGULATION_RESTART_THRESHOLD_CELLS;
+	private long triangulationRestartSeed = DEFAULT_TRIANGULATION_RESTART_SEED;
+	private int triangulationPatience = DEFAULT_TRIANGULATION_PATIENCE;
+	private long triangulationSafetyNetMillis = DEFAULT_TRIANGULATION_SAFETY_NET_MILLIS;
+	private TriangulationReport lastTriangulationReport = null;
+	/** Random ties for {@link #getEliminationNode(List)} during a restart; null in the first, deterministic order. */
+	private Random tieBreaker = null;
+	private boolean tieBreakerUsed = false;
+
+	/** @return how many seeded orders {@link #triangulate(ProbabilisticNetwork)} may try after the first one; 0 turns the restarts off. */
+	public int getTriangulationRestarts() { return triangulationRestarts; }
+	public void setTriangulationRestarts(int restarts) { this.triangulationRestarts = restarts; }
+	public long getTriangulationRestartThresholdCells() { return triangulationRestartThresholdCells; }
+	public void setTriangulationRestartThresholdCells(long cells) { this.triangulationRestartThresholdCells = cells; }
+	public long getTriangulationRestartSeed() { return triangulationRestartSeed; }
+	public void setTriangulationRestartSeed(long seed) { this.triangulationRestartSeed = seed; }
+	public int getTriangulationPatience() { return triangulationPatience; }
+	public void setTriangulationPatience(int restarts) { this.triangulationPatience = restarts; }
+	public long getTriangulationSafetyNetMillis() { return triangulationSafetyNetMillis; }
+	public void setTriangulationSafetyNetMillis(long millis) { this.triangulationSafetyNetMillis = millis; }
+
+	/** @return what the last {@link #triangulate(ProbabilisticNetwork)} did, or null if it has not run. */
+	public TriangulationReport getLastTriangulationReport() { return lastTriangulationReport; }
+
+	/**
+	 * What one {@link JunctionTreeAlgorithm#triangulate(ProbabilisticNetwork)} did (#2109): the largest clique of the first, deterministic
+	 * min-fill order and of the order that was kept, so a caller can report both with no per-network tuning.
+	 */
+	public static final class TriangulationReport {
+		private final long firstLargestCliqueCells;
+		private final long firstTotalCells;
+		private final long chosenLargestCliqueCells;
+		private final long chosenTotalCells;
+		private final int restartsRun;
+		private final int chosenRestart;
+		private final boolean safetyNetFired;
+		private final int restartsAllowed;
+		private final int patience;
+		private final long seed;
+		private final long thresholdCells;
+
+		TriangulationReport(long[] first, long[] chosen, int restartsRun, int chosenRestart, boolean safetyNetFired,
+				JunctionTreeAlgorithm settings) {
+			this.restartsAllowed = settings.triangulationRestarts;
+			this.patience = settings.triangulationPatience;
+			this.seed = settings.triangulationRestartSeed;
+			this.thresholdCells = settings.triangulationRestartThresholdCells;
+			this.firstTotalCells = first[0];
+			this.firstLargestCliqueCells = first[1];
+			this.chosenTotalCells = chosen[0];
+			this.chosenLargestCliqueCells = chosen[1];
+			this.restartsRun = restartsRun;
+			this.chosenRestart = chosenRestart;
+			this.safetyNetFired = safetyNetFired;
+		}
+
+		/** @return cells of the largest clique of the plain deterministic order. */
+		public long getFirstLargestCliqueCells() { return firstLargestCliqueCells; }
+		public long getFirstTotalCells() { return firstTotalCells; }
+		/** @return cells of the largest clique of the order that was kept (equal to the first one when no restart was better). */
+		public long getChosenLargestCliqueCells() { return chosenLargestCliqueCells; }
+		public long getChosenTotalCells() { return chosenTotalCells; }
+		/** @return how many restarts were run (0 when the first order was under the threshold). */
+		public int getRestartsRun() { return restartsRun; }
+		/** @return the index of the restart that was kept, or -1 when the first order was kept. */
+		public int getChosenRestart() { return chosenRestart; }
+		/** @return the settings this triangulation ran with: the most restarts allowed (150 by default), the patience, the seed and the threshold. */
+		public int getRestartsAllowed() { return restartsAllowed; }
+		public int getPatience() { return patience; }
+		public long getSeed() { return seed; }
+		public long getThresholdCells() { return thresholdCells; }
+		/** @return true if the wall-clock safety net stopped the restarts before the planned number: the result then depends on the machine. */
+		public boolean isSafetyNetFired() { return safetyNetFired; }
+	}
 
 	/** Load resource file from util */
 	private static ResourceBundle utilResource = unbbayes.util.ResourceController
@@ -1783,7 +1876,22 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	}
 
 	/**
-	 * Starts the triangularization process of the junction tree algorithm
+	 * Starts the triangularization process of the junction tree algorithm.
+	 * <br/>
+	 * The first order is the deterministic min-fill one ({@link #getEliminationNode(List)}). When its largest clique is
+	 * above {@link #getTriangulationRestartThresholdCells()} cells, {@link #getTriangulationRestarts()} more orders
+	 * are tried: min-fill with random ties, the <code>i</code>-th from the seed <code>getTriangulationRestartSeed() + i</code>,
+	 * so the same network always gives the same tree. The order with the fewest cells in all is kept (ties: the smaller
+	 * largest clique), and the number of restarts, the patience (the restarts end after {@link #getTriangulationPatience()} in a row without
+	 * an improvement, or when the largest clique is down to the threshold), the seed and the threshold are constants of the code, so the tree depends
+	 * on the network only. A wall-clock safety net ({@link #getTriangulationSafetyNetMillis()}) stops the restarts with the best order found
+	 * so far; {@link TriangulationReport#isSafetyNetFired()} says when it did, because that result depends on the machine. Networks whose
+	 * first order is small run no restarts. {@link #getLastTriangulationReport()} gives the largest clique of the first order and of the
+	 * kept one. The posteriors do not depend
+	 * on the order.
+	 * <br/>
+	 * One instance keeps per-run state (the random tie breaker and {@link #getLastTriangulationReport()}), so do not
+	 * triangulate on one instance from two threads at once; use one instance for each thread.
 	 * 
 	 * @param net
 	 * @return a list specifying the order of elimination of nodes used in this
@@ -1791,6 +1899,108 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * @see #minimumWeightElimination(List, ProbabilisticNetwork, List)
 	 */
 	public List<INode> triangulate(ProbabilisticNetwork net) {
+		int markovArcsBefore = net.getMarkovArcs().size();
+		tieBreaker = null;
+		List<INode> order = triangulateOnce(net);
+		if (triangulationRestarts <= 0) {
+			return order;
+		}
+		long[] first = eliminationCliqueCells(order);
+		long[] best = first;
+		if (first[1] <= triangulationRestartThresholdCells) {
+			lastTriangulationReport = new TriangulationReport(first, first, 0, -1, false, this);
+			return order; // small network: the deterministic order is kept, no restarts are run
+		}
+		long deadline = System.nanoTime() + triangulationSafetyNetMillis * 1000000L;
+		int bestRestart = -1;
+		int run = 0;
+		int lastImprovement = -1; // index of the restart that last improved the order; -1 is the first order
+		boolean safetyNetFired = false;
+		try {
+			for (int i = 0; i < triangulationRestarts; i++) {
+				if (best[1] <= triangulationRestartThresholdCells || (triangulationPatience > 0 && i - lastImprovement > triangulationPatience)) {
+					break; // good enough, or no gain for a while: both counts, so the same on every machine
+				}
+				if (System.nanoTime() >= deadline) {
+					safetyNetFired = true;
+					break;
+				}
+				removeMarkovArcsFrom(net, markovArcsBefore);
+				tieBreaker = new Random(triangulationRestartSeed + i);
+				tieBreakerUsed = false;
+				List<INode> candidate = triangulateOnce(net);
+				if (!tieBreakerUsed) {
+					break; // getEliminationNode was overridden: random ties are not used, so every restart would be the same
+				}
+				run++;
+				long[] cells = eliminationCliqueCells(candidate);
+				if (cells[0] < best[0] || (cells[0] == best[0] && cells[1] < best[1])) {
+					best = cells;
+					bestRestart = i;
+					lastImprovement = i;
+				}
+			}
+		} finally {
+			tieBreaker = null;
+		}
+		// the last candidate tried is not always the best one: build the chosen order again
+		removeMarkovArcsFrom(net, markovArcsBefore);
+		if (bestRestart >= 0) {
+			tieBreaker = new Random(triangulationRestartSeed + bestRestart);
+		}
+		try {
+			order = triangulateOnce(net);
+		} finally {
+			tieBreaker = null;
+		}
+		lastTriangulationReport = new TriangulationReport(first, best, run, bestRestart, safetyNetFired, this);
+		return order;
+	}
+
+	/** Removes the arcs that a triangulation added to {@link ProbabilisticNetwork#getMarkovArcs()} after the first <code>size</code> ones, and rebuilds the adjacents. */
+	private void removeMarkovArcsFrom(ProbabilisticNetwork net, int size) {
+		List<Edge> arcs = net.getMarkovArcs();
+		while (arcs.size() > size) {
+			arcs.remove(arcs.size() - 1);
+		}
+		makeAdjacents(net); // the graph before the triangulation again: a triangulation leaves its fill-in arcs in the adjacents
+	}
+
+	/**
+	 * The cells of the cliques of an elimination order (each node with the adjacents that come after it, in the triangulated graph, which
+	 * {@link #makeAdjacents(ProbabilisticNetwork)} has just rebuilt).
+	 *
+	 * @return {total cells, largest clique cells}, each at most {@link Long#MAX_VALUE}
+	 */
+	private static long[] eliminationCliqueCells(List<INode> order) {
+		Map<INode, Integer> position = new HashMap<INode, Integer>();
+		for (int i = 0; i < order.size(); i++) {
+			position.put(order.get(i), i);
+		}
+		long total = 0;
+		long largest = 0;
+		for (int i = 0; i < order.size(); i++) {
+			Node node = (Node) order.get(i);
+			long cells = node.getStatesSize();
+			for (Node adjacent : node.getAdjacents()) {
+				Integer later = position.get(adjacent);
+				if (later != null && later > i) {
+					cells = (cells > Long.MAX_VALUE / adjacent.getStatesSize()) ? Long.MAX_VALUE : cells * adjacent.getStatesSize();
+				}
+			}
+			largest = Math.max(largest, cells);
+			total = (total > Long.MAX_VALUE - cells) ? Long.MAX_VALUE : total + cells;
+		}
+		return new long[] { total, largest };
+	}
+
+	/**
+	 * One triangulation by the heuristic of {@link #getEliminationNode(List)}: what {@link #triangulate(ProbabilisticNetwork)} runs once, and
+	 * again for each restart.
+	 *
+	 * @see #triangulate(ProbabilisticNetwork)
+	 */
+	protected List<INode> triangulateOnce(ProbabilisticNetwork net) {
 
 //		Node aux;
 		List<Node> auxNodes;
@@ -2062,6 +2272,34 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			clique.getAssociatedUtilityNodesList().clear();
 		}
 
+		// #2693: this method runs after every change of a dynamically compiled net, and it used to scan every clique's
+		// list of nodes for every node: most of the time of a large net's compilation. Each node now looks only at the
+		// cliques (and separators) that hold it, from an index built once, in the same order as before, with the same
+		// tests. A clique that does not hold a probabilistic node, or a utility node's first parent, could never be
+		// chosen for it, so the choices are exactly the old ones.
+		List<Clique> cliqueList = junctionTree.getCliques();
+		int numCliques = cliqueList.size();
+		List<Integer> allCliques = new ArrayList<Integer>(numCliques);
+		for (int c = 0; c < numCliques; c++) {
+			allCliques.add(c);
+		}
+		// by identity, as SetToolkit.containsAllExact and containsExact compare (==)
+		List<Set<Node>> cliqueNodesByIdentity = new ArrayList<Set<Node>>(numCliques);
+		Map<Node, List<Integer>> cliquesByIdentity = new IdentityHashMap<Node, List<Integer>>();
+		for (int c = 0; c < numCliques; c++) {
+			Set<Node> nodes = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+			nodes.addAll(cliqueList.get(c).getNodesList());
+			cliqueNodesByIdentity.add(nodes);
+			for (Node node : nodes) {
+				List<Integer> holders = cliquesByIdentity.get(node);
+				if (holders == null) {
+					holders = new ArrayList<Integer>();
+					cliquesByIdentity.put(node, holders);
+				}
+				holders.add(c);
+			}
+		}
+
 		int numNodes = net.getNodeCount();
 		for (int n = 0; n < numNodes; n++) {
 			if (net.getNodes().get(n).getType() == Node.DECISION_NODE_TYPE) {
@@ -2071,16 +2309,24 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			min = Integer.MAX_VALUE;
 			auxNode = net.getNodes().get(n);
 
-			int numCliques = junctionTree.getCliques().size();
-			for (int c = 0; c < numCliques; c++) {
-				auxClique = (Clique) junctionTree.getCliques().get(c);
+			List<Integer> candidates;
+			if (auxNode.getType() == Node.PROBABILISTIC_NODE_TYPE) {
+				candidates = cliquesByIdentity.get(auxNode);
+			} else if (!auxNode.getParents().isEmpty()) {
+				candidates = cliquesByIdentity.get(auxNode.getParents().get(0));
+			} else {
+				candidates = allCliques;
+			}
+			if (candidates == null) {
+				candidates = Collections.emptyList();
+			}
+			for (int c : candidates) {
+				auxClique = (Clique) cliqueList.get(c);
 
 				if (auxClique.getProbabilityFunction().tableSize() < min
-						&& SetToolkit.containsAllExact(auxClique.getNodesList(),
-								auxNode.getParents())) {
+						&& cliqueNodesByIdentity.get(c).containsAll(auxNode.getParents())) {
 					if (auxNode.getType() == Node.PROBABILISTIC_NODE_TYPE
-							&& !SetToolkit.containsExact(
-									auxClique.getNodesList(), auxNode)) {
+							&& !cliqueNodesByIdentity.get(c).contains(auxNode)) {
 						continue;
 					}
 					smallestClique = auxClique;
@@ -2096,6 +2342,27 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			}
 		}
 
+		// The inverse link tests membership with List.contains, that is, Node.equals. Node.equals requires equal name
+		// hashes (Node.hashCode), so a hash index gives the same answers, but only while every node uses Node's own
+		// equals: a subclass may override it (ProbabilisticNodeWrapper does), and then the old scans run unchanged.
+		List<Separator> separatorList = new ArrayList<Separator>(junctionTree.getSeparators());
+		List<Integer> allSeparators = new ArrayList<Integer>(separatorList.size());
+		for (int s = 0; s < separatorList.size(); s++) {
+			allSeparators.add(s);
+		}
+		Map<Node, List<Integer>> separatorsByEquality = null;
+		Map<Node, List<Integer>> cliquesByEquality = null;
+		if (usesNodeEquality(net.getNodes(), cliqueList, separatorList)) {
+			separatorsByEquality = new HashMap<Node, List<Integer>>();
+			for (int s = 0; s < separatorList.size(); s++) {
+				index(separatorsByEquality, separatorList.get(s).getNodesList(), s);
+			}
+			cliquesByEquality = new HashMap<Node, List<Integer>>();
+			for (int c = 0; c < numCliques; c++) {
+				index(cliquesByEquality, cliqueList.get(c).getNodesList(), c);
+			}
+		}
+
 		// also build the inverse link (from node to cliques)
 		for (Node node : net.getNodesCopy()) {
 			// this code will associate nodes with clique/separator with
@@ -2105,8 +2372,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			// find smallest separator containing the node (because separators
 			// are likely to have smaller table size than cliques)
 			if (node instanceof ProbabilisticNode) {
-				for (Separator separator : junctionTree.getSeparators()) {
-					if (separator.getNodesList().contains(node)
+				for (int s : holders(separatorsByEquality, node, allSeparators)) {
+					Separator separator = separatorList.get(s);
+					if ((separatorsByEquality != null || separator.getNodesList().contains(node))
 							&& (separator.getProbabilityFunction()
 									.tableSize() < smallestTableSize)) {
 						if (!separator.getClique1().getNodesList()
@@ -2131,8 +2399,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			// if node was not present in any separator, then associate it with
 			// smallest clique.
 			if (smallestTableSize == Integer.MAX_VALUE) {
-				for (Clique clique : junctionTree.getCliques()) {
-					if (clique.getNodesList().contains(node)
+				for (int c : holders(cliquesByEquality, node, allCliques)) {
+					Clique clique = cliqueList.get(c);
+					if ((cliquesByEquality != null || clique.getNodesList().contains(node))
 							&& (clique.getProbabilityFunction()
 									.tableSize() < smallestTableSize)) {
 						if (node instanceof ProbabilisticNode) {
@@ -2152,6 +2421,69 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 		} // end of for each node
 
+	}
+
+	/** Adds {@code position} to the positions of each of {@code nodes} in {@code index}, once (#2693). */
+	private static void index(Map<Node, List<Integer>> index, List<Node> nodes, int position) {
+		for (Node node : nodes) {
+			List<Integer> positions = index.get(node);
+			if (positions == null) {
+				positions = new ArrayList<Integer>();
+				index.put(node, positions);
+			}
+			if (positions.isEmpty() || positions.get(positions.size() - 1) != position) {
+				positions.add(position);
+			}
+		}
+	}
+
+	/**
+	 * The positions, in ascending order, of the cliques or separators that may hold {@code node}: from {@code index},
+	 * or all of them when there is no index (#2693).
+	 */
+	private static List<Integer> holders(Map<Node, List<Integer>> index, Node node, List<Integer> all) {
+		if (index == null) {
+			return all;
+		}
+		List<Integer> positions = index.get(node);
+		return positions == null ? Collections.<Integer>emptyList() : positions;
+	}
+
+	/**
+	 * True if every node of the net, the cliques and the separators uses {@link Node#equals(Object)} itself, so that
+	 * {@link Node#hashCode()} agrees with it and a hash index answers as {@link List#contains(Object)} does (#2693).
+	 */
+	private static boolean usesNodeEquality(List<Node> netNodes, List<Clique> cliques, List<Separator> separators) {
+		Map<Class<?>, Boolean> checked = new HashMap<Class<?>, Boolean>();
+		List<List<Node>> lists = new ArrayList<List<Node>>();
+		lists.add(netNodes);
+		for (Clique clique : cliques) {
+			lists.add(clique.getNodesList());
+		}
+		for (Separator separator : separators) {
+			lists.add(separator.getNodesList());
+		}
+		for (List<Node> nodes : lists) {
+			for (Node node : nodes) {
+				if (node == null) {
+					return false;
+				}
+				Boolean plain = checked.get(node.getClass());
+				if (plain == null) {
+					try {
+						plain = node.getClass().getMethod("equals", Object.class).getDeclaringClass() == Node.class
+								&& node.getClass().getMethod("hashCode").getDeclaringClass() == Node.class;
+					} catch (NoSuchMethodException e) {
+						plain = false;
+					}
+					checked.put(node.getClass(), plain);
+				}
+				if (!plain) {
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -2454,9 +2786,29 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// only consider cliques that are not entirely contained in another
 		// clique (e.g. if there are clique {A,B} and {A,B,C}, consider only
 		// {A,B,C} and discard {A,B})
+		// #2693: a later clique can contain clique1 only if it holds clique1's first node, so with Node's own equality
+		// (see usesNodeEquality) only those cliques are tested, in the same order, with the same containsAll; this
+		// pairwise test was most of the time of a large net's compilation once associateCliques was fast.
+		Map<Node, List<Integer>> cliquesByEquality = null;
+		if (usesNodeEquality(net.getNodes(), generatedCliques, Collections.<Separator>emptyList())) {
+			cliquesByEquality = new HashMap<Node, List<Integer>>();
+			for (int j = 0; j < numCliques; j++) {
+				index(cliquesByEquality, generatedCliques.get(j).getNodesList(), j);
+			}
+		}
+		List<Integer> allCliques = new ArrayList<Integer>(numCliques);
+		for (int j = 0; j < numCliques; j++) {
+			allCliques.add(j);
+		}
 		for1: for (int i = 0; i < numCliques; i++) {
 			Clique clique1 = generatedCliques.get(i);
-			for (int j = i + 1; j < numCliques; j++) {
+			// every clique above starts with its own node, so the list is never empty; if it were (a subclass), the
+			// old scan of every later clique runs, as containsAll of an empty list is true
+			List<Integer> candidates = clique1.getNodesList().isEmpty() ? allCliques
+					: holders(cliquesByEquality, clique1.getNodesList().get(0), allCliques);
+			int from = Collections.binarySearch(candidates, i + 1);
+			for (int k = (from >= 0) ? from : -from - 1; k < candidates.size(); k++) {
+				int j = candidates.get(k);
 				Clique clique2 = generatedCliques.get(j);
 
 				if (clique2.getNodesList()
@@ -2553,7 +2905,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 
 		if (nodes.size() > 0) {
-			Node auxNo = getMinWeightNode(nodes); // auxNo: clique with maximum
+			Node auxNo = getEliminationNode(nodes); // auxNo: node to eliminate next;
 													// weight.
 			nodeEliminationOrder.add(auxNo);
 			if (net.isCreateLog()) {
@@ -2567,6 +2919,125 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 
 		return false;
+	}
+
+	/**
+	 * Chooses the next node to eliminate when no node can be eliminated
+	 * without adding an arc. The default is {@link #getMinFillNode(List)}
+	 * (min-fill, ties broken by the weight of the clique); subclasses that
+	 * want another rule override this method (for example, by returning
+	 * {@link #getMinWeightNode(List)}).
+	 *
+	 * @param nodes
+	 *            available nodes. {@link Node#getAdjacents()} must be filled
+	 *            already.
+	 * @return the node to eliminate, or null if nodes is empty
+	 * @see #getMinFillNode(List)
+	 */
+	protected Node getEliminationNode(List<Node> nodes) {
+		if (tieBreaker == null) {
+			return getMinFillNode(nodes);
+		}
+		tieBreakerUsed = true;
+		return getMinFillNodeRandomTies(nodes, tieBreaker);
+	}
+
+	/**
+	 * Min-fill with random ties: among the nodes whose elimination adds the fewest arcs, one picked by <code>random</code>
+	 * (the weight of {@link #getMinFillNode(List)} is not used). Used by the restarts of
+	 * {@link #triangulate(ProbabilisticNetwork)}.
+	 *
+	 * @param nodes available nodes; {@link Node#getAdjacents()} must be filled already.
+	 * @return the node to eliminate, or null if nodes is empty
+	 */
+	protected Node getMinFillNodeRandomTies(List<Node> nodes, Random random) {
+		List<Node> ties = new ArrayList<Node>();
+		int bestFill = Integer.MAX_VALUE;
+		for (Node node : nodes) {
+			List<Node> adj = node.getAdjacents();
+			int fill = 0;
+			for (int a = adj.size() - 1; a > 0 && fill <= bestFill; a--) {
+				List<Node> adjOfA = adj.get(a).getAdjacents();
+				for (int b = a - 1; b >= 0; b--) {
+					if (!adjOfA.contains(adj.get(b))) {
+						fill++;
+					}
+				}
+			}
+			if (fill < bestFill) {
+				bestFill = fill;
+				ties.clear();
+			}
+			if (fill == bestFill) {
+				ties.add(node);
+			}
+		}
+		return ties.isEmpty() ? null : ties.get(random.nextInt(ties.size()));
+	}
+
+	/**
+	 * Min-fill heuristic: picks the node whose elimination adds the fewest
+	 * arcs (pairs of adjacent nodes that are not adjacent to each other).
+	 * Ties are broken by the smaller weight (the product of the state counts
+	 * of the node and its adjacents, as in {@link #getMinWeightNode(List)}),
+	 * then by the smaller number of adjacents, then by the position in the
+	 * list (the last one wins, like {@link #getMinWeightNode(List)}).
+	 * <br/>
+	 * Min-fill ignores the state counts when it counts arcs, but the weight
+	 * tie-break keeps the cliques small when many nodes add the same number of
+	 * arcs. On the SSBNs (ground Bayesian networks) of one MEBN study it gave
+	 * a largest clique 17 times smaller than {@link #getMinWeightNode(List)}
+	 * (143,327,232 against 8,388,608 cells; measured offline by the MEBN Learning
+	 * team, reported in UnBBayes issue 2109, not reproduced by this project's tests).
+	 * On other networks the total size can go either way. The
+	 * posteriors do not depend on the elimination order.
+	 *
+	 * @param nodes
+	 *            available nodes. {@link Node#getAdjacents()} must be filled
+	 *            already.
+	 * @return the node to eliminate, or null if nodes is empty
+	 */
+	protected Node getMinFillNode(List<Node> nodes) {
+		Node best = null;
+		int bestFill = Integer.MAX_VALUE;
+		double bestWeight = Double.MAX_VALUE;
+		int bestDegree = Integer.MAX_VALUE;
+
+		for (int i = nodes.size() - 1; i >= 0; i--) {
+			Node node = nodes.get(i);
+			List<Node> adj = node.getAdjacents();
+			int degree = adj.size();
+
+			// count the missing arcs among the adjacents; stop early when this
+			// node can no longer beat the best one on fill
+			int fill = 0;
+			for (int a = degree - 1; a > 0 && fill <= bestFill; a--) {
+				List<Node> adjOfA = adj.get(a).getAdjacents();
+				for (int b = a - 1; b >= 0; b--) {
+					if (!adjOfA.contains(adj.get(b))) {
+						fill++;
+					}
+				}
+			}
+			if (fill > bestFill) {
+				continue;
+			}
+
+			double weight = Math.log(node.getStatesSize());
+			for (int j = degree - 1; j >= 0; j--) {
+				weight += Math.log(adj.get(j).getStatesSize());
+			}
+
+			if (fill < bestFill
+					|| weight < bestWeight
+					|| (weight == bestWeight && degree < bestDegree)) {
+				best = node;
+				bestFill = fill;
+				bestWeight = weight;
+				bestDegree = degree;
+			}
+		}
+		return best;
 	}
 
 	/**

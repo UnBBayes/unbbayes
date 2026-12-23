@@ -12,7 +12,6 @@ import java.awt.dnd.DropTargetListener;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 
-import javax.swing.ImageIcon;
 import javax.swing.JComponent;
 import javax.swing.JTable;
 import javax.swing.TransferHandler;
@@ -316,9 +315,7 @@ public class GraphicRelTable extends JTable implements DropTargetListener,
 	 */
 	public void enableCPDFor(Column c) {
 		int i = getRowNumber(c);
-		data[i][2] = new ImageIcon(
-				TableRenderer.class.getResource(TableRenderer.IMAGE_PATH
-						+ "preferences.gif"));
+		data[i][2] = PrmIcons.cpdDefined();
 		repaint();
 		clearSelection();
 		cpdEnabledRow[i] = true;

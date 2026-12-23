@@ -89,15 +89,24 @@
 				</exclusion>
 			</exclusions>
 		</dependency>
+		<!-- Logging: the core brings log4j-api and log4j-core 2.26.1. Spring Boot's
+			spring-boot-starter-log4j2 2.7.6 pinned log4j 2.17.2 and the SLF4J 1.x
+			binding, which does not fit the core's SLF4J 2.x, so the binding and the
+			JUL bridge are named here at the core's version. -->
 		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-log4j2</artifactId>
-			<version>2.7.6</version>
+			<groupId>org.apache.logging.log4j</groupId>
+			<artifactId>log4j-slf4j2-impl</artifactId>
+			<version>2.26.1</version>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.logging.log4j</groupId>
+			<artifactId>log4j-jul</artifactId>
+			<version>2.26.1</version>
 		</dependency>
 
 	</dependencies>
 	<description>UnBBayes-SBN server, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
-	<url>https://unbbayes.github.io/unbbayes/</url>
+	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
 			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
@@ -108,7 +117,7 @@
 		<developer>
 			<name>The UnBBayes contributors</name>
 			<organization>UnBBayes</organization>
-			<organizationUrl>https://unbbayes.github.io/unbbayes/</organizationUrl>
+			<organizationUrl>https://unbbayes.org/unbbayes/</organizationUrl>
 		</developer>
 	</developers>
 	<scm>

@@ -1,5 +1,6 @@
 package unbbayes.learning.score;
 
+import unbbayes.learning.PublicApi;
 import java.util.Arrays;
 
 /**
@@ -14,7 +15,10 @@ import java.util.Arrays;
  * and raise its score whatever the dependence.
  * <p>
  * When no row is dropped the arrays are not copied; do not change them while the data is in use.
+ * <p>
+ * Public API of the Learning module (issue #1720, {@link unbbayes.learning.PublicApi}).
  */
+@PublicApi
 public class DiscreteData {
 
 	/** The value of a missing cell. */
@@ -138,6 +142,25 @@ public class DiscreteData {
 	/** @return the number of rows used: the complete ones. */
 	public int getRowCount() {
 		return rows.length;
+	}
+
+	/**
+	 * The rows used, so that other statistics on the same data (a conditional-independence test,
+	 * #888) count the same cases as the scores. Not a copy: do not change it.
+	 *
+	 * @return the complete rows, in order; none holds {@link #MISSING}.
+	 */
+	public int[][] getRows() {
+		return rows;
+	}
+
+	/**
+	 * Not a copy: do not change it.
+	 *
+	 * @return the weight of each row of {@link #getRows()}, or null if every row weighs one.
+	 */
+	public double[] getWeights() {
+		return weights;
 	}
 
 	/** @return how many rows were left out because they had a missing value. */

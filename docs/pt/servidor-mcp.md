@@ -16,6 +16,36 @@ ferramentas e mais soluções de problemas estão no guia em inglês,
 [guia do usuário](guia-mcp.md) cobre cada ferramenta, configuração e limite. Esta página é a de instalação e
 referência.
 
+## Novidades da 1.2.0
+
+O UnBBayes agora funciona também no ChatGPT e no claude.ai. O comportamento do servidor é o mesmo da 1.1.0.
+
+- **Clientes remotos, testados ao vivo.** A [seção 5 do guia em inglês](../developer/mcp-server.md#5-over-http-chatgpt-claudeai-and-other-remote-clients)
+  diz o que cada aplicativo pede. O claude.ai reconhece o login por *chave de API* e envia o seu token como
+  `Authorization: Bearer`; o formulário de servidor MCP personalizado do ChatGPT oferece só *Sem autenticação* ou OAuth.
+  O [guia do usuário](guia-mcp.md) tem os passos e as telas.
+- **O teste de escolha de ferramenta terminou.** Com a 1.1.0 publicada, o Claude Code chama o UnBBayes em 119 de 120
+  execuções em que deveria e em nenhuma das 60 em que não deveria; à mão, no Claude Desktop, 8 de 8 e 0 de 4
+  (`mcp/eval/tool-selection/results/SUMMARY.md`).
+
+## Novidades da 1.1.0
+
+Um assistente agora recorre ao UnBBayes por conta própria, e diz o que usou.
+
+- **Ele escolhe o UnBBayes para perguntas de probabilidade.** A descrição de cada ferramenta começa dizendo quando usá-la,
+  e as instruções do servidor apontam o caminho mais curto. Uma ferramenta nova, `bayes_update`, responde à pergunta
+  "taxa base, teste, resultado" em uma chamada (agora são 36 ferramentas).
+- **Pontos de partida prontos.** Clientes que mostram os prompts do MCP (o menu "+" do Claude Desktop) oferecem
+  *build_network*, *explain_belief* e *compare_decisions*.
+- **Resultados com formato declarado.** Toda ferramenta lista um `outputSchema`, e uma evidência pode ser uma meta da
+  regra de Jeffrey, `{"soft": [0.7, 0.3]}`.
+- **Menos jeitos de travar.** Um agente Java em `JAVA_TOOL_OPTIONS` não aparece mais como "sem Java 17"; `"network": null`
+  vale como a última rede; a extensão do Claude Desktop tem o ícone do UnBBayes; os tokens de `--http` são conferidos
+  (ao menos 8 caracteres diferentes, ASCII imprimível).
+- **Testado com um modelo local.** `mcp/eval/ollama-e2e/` roda o zip com um modelo do Ollama (veja abaixo).
+
+Cada mudança, com a sua issue: [histórico de mudanças](https://github.com/UnBBayes/unbbayes/blob/main/mcp/CHANGELOG.md) (em inglês).
+
 ## 1. Baixe
 
 A versão `mcp-v1.0.0` e as seguintes, na [página de releases](https://github.com/UnBBayes/unbbayes/releases),
@@ -38,7 +68,10 @@ nos zips de cada sistema, `runtime/`, o Java em que o servidor roda. Confira se 
 
 ```sh
 ~/Applications/unbbayes-mcp/unbbayes-mcp --help
+~/Applications/unbbayes-mcp/unbbayes-mcp --version   # mostra a versão (vem na 1.2.1), por exemplo "unbbayes-mcp 1.2.1"
 ```
+
+Uma opção digitada errado aparece no erro (`unknown option: --x`), seguida do mesmo texto de ajuda.
 
 No macOS, se o sistema recusar executar o lançador porque ele veio da internet, rode uma vez
 `xattr -dr com.apple.quarantine ~/Applications/unbbayes-mcp`.
@@ -142,7 +175,8 @@ chamadas a `add_node`, `add_edge` e `set_cpt`:
   linha é dividida pela própria soma em vez de ser recusada.
 - Algumas coisas são relatadas em vez de recusadas, para o modelo saber o que falta:
   - `refusedArcs`: arcos que formariam um ciclo. A tabela do filho fica com o valor padrão.
-  - `defaultTables`: nós sem `cpt`. As tabelas deles ficam uniformes.
+  - `defaultTables`: os nomes dos nós sem `cpt` (ou cuja tabela não pôde ser ligada aos pais); as tabelas deles ficam
+    uniformes. `defaultTableReasons` diz o porquê, nó a nó.
   - `defaultRows`: tabelas em que algumas linhas foram omitidas. Essas linhas ficam uniformes e
     aparecem na lista.
 - O resultado termina com o relatório de `check_network` sobre a rede nova (`check`).

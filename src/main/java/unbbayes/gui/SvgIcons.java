@@ -9,7 +9,7 @@ import javax.swing.ImageIcon;
 import com.formdev.flatlaf.extras.FlatSVGIcon;
 
 /**
- * Loads the toolbar's SVG icons (issue #8).
+ * Loads the toolbar's SVG icons (issue #8), and plug-ins' own SVG icons (issue #1804).
  * <p>
  * Icons come from two folders on the class path:
  * <ul>
@@ -73,14 +73,62 @@ public final class SvgIcons {
 	 *         can fall back to the old bitmap instead of painting nothing
 	 */
 	public static ImageIcon load(String resourcePath, int size) {
+		// Use this class's loader explicitly: plug-ins run under their own class loaders,
+		// but the core's SVGs live in the core jar next to this class.
+		return load(resourcePath, size, SvgIcons.class.getClassLoader());
+	}
+
+	/**
+	 * Loads an SVG through a given class loader, so that a plug-in can draw icons that it
+	 * ships in its own jar or resources folder, not in the core (issue #1804).
+	 * <p>
+	 * The icon behaves like the core's own: drawn in {@code currentColor}, it is dark on
+	 * the light theme and light on the dark theme, and FlatLaf scales it for HiDPI screens.
+	 * A plug-in usually calls {@link #forPlugin(Class, String)} instead.
+	 *
+	 * @param resourcePath class-path location without a leading slash,
+	 *                     e.g. {@code "icons/svg/oobn-new.svg"}
+	 * @param size         logical width and height in pixels
+	 * @param loader       the class loader that can see the file, e.g. the plug-in's;
+	 *                     if null, the core's loader is used
+	 * @return the icon, or {@code null} if {@code loader} cannot find the resource, so that
+	 *         callers can fall back to the old bitmap instead of painting nothing
+	 */
+	public static ImageIcon load(String resourcePath, int size, ClassLoader loader) {
+		ClassLoader effective = loader == null ? SvgIcons.class.getClassLoader() : loader;
 		// Check first: FlatSVGIcon does not fail on a missing file, it only logs and paints
 		// a red placeholder, which would hide a packaging mistake from the caller.
-		if (resourceUrl(resourcePath) == null) {
+		if (resourceUrl(resourcePath, effective) == null) {
 			return null;
 		}
-		// Use this class's loader explicitly: plug-ins run under their own class loaders,
-		// but the SVGs live in the core jar next to this class.
-		return new FlatSVGIcon(resourcePath, size, size, SvgIcons.class.getClassLoader());
+		return new FlatSVGIcon(resourcePath, size, size, effective);
+	}
+
+	/**
+	 * Loads an SVG that a plug-in ships, at toolbar size, through the class loader of one
+	 * of the plug-in's classes (issue #1804).
+	 * <p>
+	 * Under JPF every plug-in has its own class loader, which sees the plug-in's jar and
+	 * the resource folders its {@code plugin.xml} declares; the core's loader does not.
+	 * Passing a class of the plug-in picks the right loader. A typical use, keeping the old
+	 * bitmap as a fallback:
+	 *
+	 * <pre>{@code
+	 * ImageIcon icon = SvgIcons.forPlugin(getClass(), "icons/svg/new-oobn.svg");
+	 * if (icon == null) {
+	 *     icon = new ImageIcon(getClass().getResource("/icons/new-oobn.png"));
+	 * }
+	 * }</pre>
+	 *
+	 * Subclasses of {@code unbbayes.controller.IconController} can write the same thing as
+	 * {@code svgOrBitmap(SvgIcons.forPlugin(getClass(), "..."), "/icons/...")}.
+	 *
+	 * @param owner        a class of the plug-in; its class loader looks the file up
+	 * @param resourcePath class-path location without a leading slash
+	 * @return the icon, or {@code null} if the plug-in has no such file
+	 */
+	public static ImageIcon forPlugin(Class<?> owner, String resourcePath) {
+		return load(resourcePath, TOOLBAR_SIZE, owner == null ? null : owner.getClassLoader());
 	}
 
 	/**
@@ -137,7 +185,17 @@ public final class SvgIcons {
 	 * @return the URL or {@code null}
 	 */
 	static URL resourceUrl(String resourcePath) {
-		ClassLoader loader = SvgIcons.class.getClassLoader();
+		return resourceUrl(resourcePath, SvgIcons.class.getClassLoader());
+	}
+
+	/**
+	 * Returns the URL of a resource as one class loader sees it.
+	 *
+	 * @param resourcePath class-path location without a leading slash
+	 * @param loader       the class loader to ask; may be null
+	 * @return the URL, or {@code null} if {@code loader} is null or cannot find it
+	 */
+	static URL resourceUrl(String resourcePath, ClassLoader loader) {
 		return loader == null ? null : loader.getResource(resourcePath);
 	}
 }

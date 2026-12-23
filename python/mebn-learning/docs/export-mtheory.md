@@ -1,0 +1,156 @@
+# Run a learned theory in UnBBayes (`export` and `query`)
+
+`mebn-learning export` turns a learned `theory.json` into an MTheory that UnBBayes opens, and `mebn-learning query` asks it a question
+(an SSBN query) and writes the posterior as JSON. Both run the Java module `modules/unbbayes.learning.mebn` (class
+`unbbayes.learning.mebn.Main`) through `java -cp`; the learner itself stays pure Python. No window opens. (0.2.0, #1756.)
+
+## First use
+
+Run from `python/mebn-learning/` (the learner's folder; `uv` creates its environment on the first command). You need a JDK or JRE of Java 8 or
+later on the PATH for the Java side, and the network once, for step 2.
+
+1. Learn a theory. For an export that is exact, limit the aggregators to the ones the stock editor can write (see the limits below). This
+   writes `examples/example/learned/theory.json`:
+
+   ```bash
+   uv run mebn-learning learn examples/example --aggregators VALUE,ANY
+   ```
+
+2. Fetch the Java side once. This downloads the release's bridge jar (`mebn-learning-bridge-<version>.jar`, about 35 MB: the export and query
+   code, the released UnBBayes core and the released MEBN plug-in in one file), checks it against its published `sha256` and keeps it in your
+   user cache (`~/Library/Caches/mebn-learning` on macOS, `$XDG_CACHE_HOME` or `~/.cache/mebn-learning` on Linux, `%LOCALAPPDATA%` on Windows;
+   `$MEBN_LEARNING_CACHE` moves it). There is no Maven step and nothing is built:
+
+   ```bash
+   uv run mebn-learning setup-java
+   ```
+
+3. Make the findings file from the data and the theory, export, then query. The example's first attribute is `A0` and its first entity
+   `T0x0`; use the names of your own data:
+
+   ```bash
+   uv run python -m mebn_learning.roundtrip examples/example examples/example/learned/theory.json examples/example/learned/findings.json
+   uv run mebn-learning export examples/example/learned/theory.json examples/example/learned/example.ubf --report examples/example/learned/export-report.json
+   uv run mebn-learning query examples/example/learned/example.ubf examples/example/learned/findings.json --node A0 --entity T0x0 --out examples/example/learned/posteriors.json
+   ```
+
+   On the example data the export says `counts: false`: two families (`A10` and `A12`) have entities with more related instances than UnBBayes can
+   build a table for, so the theory does not count as exactly run on its own training data. `export-report.json` shows it per family
+   (`buildable_on_training_data: false`); this is the size limit described below, and a query on such an entity comes back `built: false`.
+   The query above, on `A0`, is built.
+
+   `export` and `query` look for the Java class path in this order: `--classpath`, `$MEBN_LEARNING_CLASSPATH`, then the cached bridge jar of this
+   package's own version. `--java` replaces the `java` on the PATH. A theory file can be given instead of the `.ubf`: it is then exported in memory.
+
+   If `setup-java` says the release has no bridge jar (a development checkout, or a version that is not released yet), use the developer route below.
+
+### Developers: build the Java side yourself
+
+For a checkout of the repository (`REPO` is its root, `LEARNER` is `REPO/python/mebn-learning`), with a JDK 21 (it builds the code, which targets
+Java 8). In `REPO`, build the module and put its classes and the UnBBayes core with its dependencies on the class path:
+
+```bash
+mvn -q -DskipTests install
+mvn -q -f modules/pom.xml -pl unbbayes.learning.mebn -am -DskipTests install
+mvn -q -f modules/pom.xml -pl unbbayes.learning.mebn dependency:build-classpath -Dmdep.outputFile=mebn-cp.txt
+export MEBN_LEARNING_CLASSPATH="$PWD/modules/unbbayes.learning.mebn/target/classes:$(cat modules/unbbayes.learning.mebn/mebn-cp.txt)"
+```
+
+Or build the bridge jar the release ships, from the same released assets (the core release v4.50.0: its zip and the MEBN plug-in 1.22.0's zip, checked against
+that release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
+
+```bash
+uv run python bridge/build_bridge.py --version 0.2.0 --out /tmp/bridge
+uv run mebn-learning export theory.json out.ubf --classpath /tmp/bridge/mebn-learning-bridge-0.2.0.jar
+```
+
+The release workflow (`.github/workflows/mebn-learning-bridge.yml`) does this at the tag, runs the first-use flow on the result and attaches the jar and its
+`.sha256` to the GitHub release.
+
+The exit codes are 0 (done), 1 (failed, the message is on stderr) and 2 (a mistake in the command line). `--help` of either
+command lists its options.
+
+## How names are written
+
+UnBBayes' table compiler accepts only letters, digits and underscores in a node name. `mebn-learning import` names
+templates and relations after their table and column, `Table.Column`, so the exporter writes every name as an
+identifier (#2700):
+- each dot becomes two underscores (`Object.ObjectType` is written `Object__ObjectType`, and its states
+  `Object__ObjectType_s0`, ...);
+- any other character that is not an ASCII letter, digit or underscore becomes one underscore. A character is a Unicode code point, so an emoji gives one underscore and a combining accent gives its own (#2709);
+- a name that doesn't start with a letter gets the prefix `x`.
+
+A name that is already valid, such as a generated data set's `A0`, `T0` or `f0`, is kept unchanged.
+
+- **The export report keeps the learner's names.** Its `names` object maps each name the exporter changed to the
+  identifier it wrote. A theory whose names are all valid has no `names`.
+- **Two names that would get the same identifier are refused**, for example `T.a` and `T__a`. The message names both.
+- **`query` and the findings file take either form**: the learner's names (`--node Object.ObjectType`, `--observe`, the
+  findings file's keys) or the written ones. The rule leaves an identifier unchanged.
+- **Other UnBBayes tools read the MTheory itself**, so they see the written names. `mebn-learning compare` translates
+  its questions to them for you (`mebn_learning.mtheory.identifier` is the same rule in Python).
+
+## The findings file
+
+`findings.json` is what `python -m mebn_learning.roundtrip DATA THEORY OUT.json` writes: `entities` (type to names), `relations`
+(foreign key to pairs), `subclasses` (flag per entity) and `states` (the observed state of every attribute and entity). `query` puts in
+the entities, relations and subclass flags, and the states of the attributes named in `--observe`; the others are what the
+theory infers.
+
+`posteriors.json` has one record per `--node`/`--entity` pair: the node, the entity, `states`, `probabilities`, `built` and
+`warnings`. A query whose network UnBBayes cannot build has `built: false` and the reason; it is not an error.
+`states` and `probabilities` are in the learner's order, state k first: UnBBayes lists a node's states sorted by name (`A_s10` before `A_s2`), and the exporter and `query` read a state by its name `<node>_s<k>`, never by its position in that list (#2182).
+
+## Limits (read these first)
+
+* **`MODE` and noisy-or families are not exported.** The stock UnBBayes editor has no way to write "the most frequent state" as a
+  table, and the exporter does not yet write the noisy-or. A theory with such a family is exported with `approximated: true`, the family
+  is listed in the export report, and the theory does not count as "a learned theory runs in UnBBayes". An exact `MODE` might come with a function plug-in (not tried). Learn with `--aggregators VALUE,ANY` (`docs/aggregators.md`) and every family exports exactly.
+* **UnBBayes tabulates a node over all its parent instances.** A node with c related instances of an r-state parent has r^c
+  columns, and the time of a query doubles with every instance at r = 2 (measured: 24 instances in 117 s; `docs/scaling-related-instances.md`).
+  The export report states per family the largest number of related instances on the training data and the size of its table
+  (`table_cells_log2`, `buildable_on_training_data`); a query whose table is above the exporter's guard of about 2^20 cells (a policy: the
+  engine builds bigger ones, slowly) comes back `built: false` with its size, never a match. `export --any-as chain` writes an `ANY` over
+  such a slot as a chain of two-parent nodes (500 instances in 2.4 s), but UnBBayes' pruning then does not finish, so a query on it must
+  run with pruning off (`query` does so by itself): see the same page.
+* **A query too large for exact inference can be answered by sampling (UnBBayes, not `mebn-learning query`).** When a query's junction tree does not fit in memory, exact inference cannot answer it (on the H9 development worlds at the merged harness, 7996f19cc, the largest clique of any query is 262,144 cells, and 4,194,304 on sizing seeds 22 to 41, so those fit; the limit is for larger worlds). Open the exported MTheory in UnBBayes, click **Open MEBN Options**, choose **Grounded Gibbs Sampling** in the tab **SSBN Algorithm** (it needs three plug-ins: MEBN Gibbs, Gibbs sampling and Monte Carlo sampling, see [Install the MEBN plug-in](../../../docs/tutorials/mebn.md#install-the-mebn-plug-in)), and run the query. The answer is an estimate, not exact: **check its warnings**. A run with no warning is within about 2 percentage points of the exact value on the tutorial's examples; a warning gives the largest R-hat and the standard error, and then the probabilities may be off by more. `mebn-learning query` has no sampling option and stays exact. Step by step: [tutorial, MEBN step 6](../../../docs/tutorials/mebn.md#6-another-ssbn-algorithm-gibbs-sampling).
+* **Known issue (0.2.0, #2078): a query on an entity whose subclass is unobserved gets the family's default distribution.**
+  The learner treats subclass membership as given (observed data, like the relations), not as something to infer, so with a gate
+  written as a context node (`gate_as: context_node`, the default) UnBBayes cannot prove the context and silently uses the
+  gate-false (default) row; the subclass is not marginalised over. The answer looks like a real posterior but is the
+  default row. Workaround: observe the subclass - give a subclass finding for every queried entity in the findings file, as
+  `roundtrip` does from the data. `query` warns about each entity whose subclass is not observed. `--gate-as input_node` writes
+  the gate as an input node, which marginalises an unobserved subclass; it does not work for a family whose first feature is `ANY`.
+  The real fix is [#2077](https://github.com/UnBBayes/unbbayes/issues/2077).
+* **`ANY` over the children of a hub is written as shared count nodes** (R28, #2175; the default, `--any-as hub`). A feature whose path goes
+  up one foreign key and comes down another to the same hub type (the other children of my parent), or comes down one foreign key from
+  the entity (my children), is not written as a helper that reads every child. It reads a **hub count**: a node on the hub with three
+  states, zero, one or many children in the state, fed by a Boolean **indicator** of each child ("the attribute is in the state"), and,
+  when the entity is itself one of the children of its hub, an **own-in** node (true when the entity is in the group and in the state).
+  The feature is true when the count is many, or one and the entity is not that one. The count is capped at two, which is exact for "any"
+  and for "any other", so nothing is approximated. The nodes are shared by key (hub type, relation of the children, attribute, state), so
+  features of several families that ask the same question read one count; this is what keeps the cliques small, because the helpers that
+  overlap on the same siblings no longer meet in one clique (measured offline on the 17 heaviest development queries of H9: the largest
+  clique falls from 143 to 1,162 million cells to at most 2 million, with the posteriors within 2e-07 of the learner's). The hub count has
+  3 x 2^c cells for c children of one hub, so the 2^20 guard applies at about 18 children per hub (`table_cells_log2` and
+  `hub_count_table_cells_log2` in the report); above it the family is `buildable_on_training_data: false`, never approximated. Longer
+  paths, forward-only paths, `VALUE` and noisy-or features keep the direct form below. The report lists each hub feature under `hub_counts`
+  (family, feature, shape, the three nodes), and `--any-as parents` writes the direct form for a comparison.
+* **`ANY` over a to-many slot is a helper node** (#1756, slice 7). The exporter writes each such feature as a Boolean resident node of its
+  own (`<family>_any<j>`), deterministic (true when some related instance is in the state, false otherwise), with `false` as its default
+  distribution, so an entity with no related instance reads `false` as the learner does, and the family keeps its other parents (gate,
+  second feature). The export report lists each helper as "added by the exporter, deterministic, not learned". `query` reports the nodes
+  UnBBayes built from a default distribution because a path context failed in `context_failures`; for a helper this is expected at c = 0.
+  Before this fix such an entity got the family's last row, silently (a wrong answer); do not use an export made before it.
+* **A second feature on the same attribute is read through a copy node** (#2086). When two features of one family read the same parent
+  attribute (for example by two paths that can end at the same entity), the exporter writes the second as a deterministic copy
+  resident node `<family>_v<j>` (the parent's state, reached by that path) and the family reads the copy. With two inputs of the same node
+  UnBBayes' CPT compiler gives a wrong row when both reach the same unobserved parent instance (engine bug, filed on the MEBN team: the
+  exported script is right, the compiled table has `[0.5, 0.5]` where the learner has `[0.9, 0.1]`). The copy is listed in the export
+  report as "added by the exporter, deterministic, not learned" and adds one node per entity. Cost, measured on the h9-01 case with the structure (`SameParentCaseTest`): the one affected query went from 9 to 11 SSBN nodes and 4 to 6 cliques, the largest clique stayed at 729 cells. It is the default export, behind no option (the plain export gives a wrong answer without saying so). Why: UnBBayes issue [#2086](https://github.com/UnBBayes/unbbayes/issues/2086); the copy comes out once the engine is fixed and released.
+* **A missing relation is read as unknown, not as none** (#2118). The learner never has a null foreign key (a data set with one is rejected by
+  the loader, and the relational importer skips such a relation), so every family stays `exact`. But UnBBayes reads a relation that has no
+  finding for an entity as *unknown* and sums over every entity it could point to, so a query whose findings leave a relation out gets the open-world
+  answer, not the learner's (on the `same-parent` case: a different posterior). `query` warns about each relation of an entity that has no finding.
+  Give every relation finding, as `roundtrip` does. The closed-world reading (a "none" finding the engine understands) is the open part of #2118.
+* The subclass share written for each gate comes from `theory.json` (`subclass_shares`); without it the exporter assumes 0.5 and says so.

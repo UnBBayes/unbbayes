@@ -1,4 +1,28 @@
-UNBBAYES PLUGIN - MONTE CARLO SIMULATION VERSION 1.1.2
+UNBBAYES PLUGIN - MONTE CARLO SIMULATION VERSION 1.2.1
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Needs core 4.38.64 or later (the first that draws SVG icons of plug-in menu items).
+
+BUG LIST
+Number	Request ID	Summary
+1	2694		Empirical-distribution sampling rebuilt its 3,000 bin bounds for every value drawn, and the sample files were written one system call per number; the bounds are now computed once per column and the files are buffered, with the same samples and bytes. Sampling a 3,245-row file of 37 columns takes less than half the time.
+
+
+UNBBAYES PLUGIN - MONTE CARLO SIMULATION VERSION 1.2.0
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Needs core 4.38.64 or later (the first that draws SVG icons of plug-in menu items).
+
+FEATURE LIST
+Number	Request ID	Summary
+1	1807		The Logic Sampling menu item has an SVG icon (a die) that follows the light and dark themes.
+
+BUG LIST
+Number	Request ID	Summary
+1	552		The sample size window was a separate window without owner, which could hide behind UnBBayes and had its own taskbar entry, stayed open after the samples were saved, and read "Sample size :"; it is now a small dialog of the UnBBayes window that closes after saving, and its menu item is in Portuguese too ("Amostragem lógica").
+
+
+UNBBAYES PLUGIN - MONTE CARLO SIMULATION VERSION 1.1.3
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 Base: 1.1.1, the version in the pom at the SVN import.

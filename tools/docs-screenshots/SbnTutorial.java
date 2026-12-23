@@ -115,7 +115,7 @@ public final class SbnTutorial {
 		Dialogs.clickLater(window.getNetWindowEdition().getBtnGlobalOption());
 		JDialog options = Dialogs.waitForDialogOfClass("GlobalOptionsDialog");
 		// the dialog lists the algorithms of the installed plug-ins a moment after it opens
-		JRadioButtonMenuItem sbn = null;
+		javax.swing.AbstractButton sbn = null;
 		for (int i = 0; i < 50 && sbn == null; i++) {
 			Shots.onEdt(() -> { });
 			sbn = radio(options, "Monte-Carlo SBN");
@@ -128,7 +128,7 @@ public final class SbnTutorial {
 			listButtons(options, all);
 			throw new IllegalStateException("no algorithm Monte-Carlo SBN; the dialog has " + all);
 		}
-		JRadioButtonMenuItem chosen = sbn;
+		javax.swing.AbstractButton chosen = sbn;
 		Shots.onEdt(chosen::doClick);
 		Shots.settle();
 		Dialogs.shootWithDialog(frame, options, out, "03-algorithm.png");
@@ -172,14 +172,18 @@ public final class SbnTutorial {
 		throw new IllegalStateException("no dialog asked which reader to use");
 	}
 
-	/** Finds the algorithm's radio item in the Global Option dialog. */
-	private static JRadioButtonMenuItem radio(java.awt.Container root, String text) {
+	/**
+	 * Finds the algorithm's radio button in the Global Option dialog: a {@link javax.swing.JRadioButton} today,
+	 * a {@link JRadioButtonMenuItem} in older versions (#2035).
+	 */
+	private static javax.swing.AbstractButton radio(java.awt.Container root, String text) {
 		for (java.awt.Component c : root.getComponents()) {
-			if (c instanceof JRadioButtonMenuItem && text.equals(((JRadioButtonMenuItem) c).getText())) {
-				return (JRadioButtonMenuItem) c;
+			if ((c instanceof javax.swing.JRadioButton || c instanceof JRadioButtonMenuItem)
+					&& text.equals(((javax.swing.AbstractButton) c).getText())) {
+				return (javax.swing.AbstractButton) c;
 			}
 			if (c instanceof java.awt.Container) {
-				JRadioButtonMenuItem inner = radio((java.awt.Container) c, text);
+				javax.swing.AbstractButton inner = radio((java.awt.Container) c, text);
 				if (inner != null) {
 					return inner;
 				}

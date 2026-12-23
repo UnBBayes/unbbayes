@@ -71,6 +71,52 @@ class `unbbayes.plugin.module.stub.StubModule` (a subclass of `unbbayes.util.ext
 The extension points, and the parameters each one takes, are described in the comments of
 [`plugins/unbbayes.core/plugin.xml`](../../plugins/unbbayes.core/plugin.xml) in the core.
 
+### The menu name in other languages
+
+`name` and `description` are one text each, in one language. From core 4.50.0, a plug-in can translate them
+([#552](https://github.com/UnBBayes/unbbayes/issues/552)): put a resource bundle named after the plug-in id,
+`<plugin id>.PluginResources`, in the plug-in's jar, with the keys `<extension id>.name` (the menu item) and
+`<extension id>.description` (its tool tip). For the stub above, `src/main/resources/unbbayes/plugin/module/stub/PluginResources_pt.properties`:
+
+```properties
+stub.name=Esbo\u00e7o
+stub.description=Um m\u00f3dulo de exemplo
+```
+
+UnBBayes shows the text for the language it runs in, and `plugin.xml`'s text when the bundle has
+none. Keep the English bundle, if you add one, equal to `plugin.xml`: older cores show `plugin.xml`. It is a
+naming convention, not a `plugin.xml` parameter, because the plug-in framework rejects an extension with a
+parameter its extension point does not declare. Write letters outside ASCII as `\u` escapes, so Java 8 reads
+them too.
+
+### Icons that follow the theme
+
+The `icon` parameter can name an `.svg` file instead of a `.png` or `.gif`. UnBBayes draws an SVG icon like
+its own toolbar icons: at 16 pixels, sharp on HiDPI screens, and in the text colour, so it is dark on the light
+theme and light on the dark theme. Draw the SVG on a 24×24 view box with `stroke="currentColor"` and no fill,
+like the [Lucide](https://lucide.dev) icons the core uses.
+
+An icon the plug-in loads in its own code, for a button or a tab, comes from the plug-in's jar, which only the
+plug-in's class loader sees. From core 4.50.0, `unbbayes.gui.SvgIcons.forPlugin` loads it through the
+class loader of a class you pass ([#1804](https://github.com/UnBBayes/unbbayes/issues/1804)):
+
+```java
+ImageIcon icon = SvgIcons.forPlugin(getClass(), "icons/svg/my-action.svg");
+if (icon == null) { // no such file: keep the old bitmap
+    icon = new ImageIcon(getClass().getResource("/icons/my-action.png"));
+}
+```
+
+The path has no leading slash. `SvgIcons.load(path, size, classLoader)` does the same at another size.
+
+### API changes in core 4.50.0
+
+`GlobalOptionsDialog.getAlgorithmToOptionMap()`, and its protected `loadAlgorithmsAsPlugins()` and
+`getDefaultAlgorithms()`, now use `Map<JRadioButton, InferenceAlgorithmOptionPanel>` instead of
+`JRadioButtonMenuItem` keys ([#552](https://github.com/UnBBayes/unbbayes/issues/552)). The change is
+incompatible in source and in binary. If your plug-in calls or overrides them, change the key type and rebuild it
+against 4.50.0. Nothing else in the repository uses them.
+
 To test the plug-in, run the program from the stub test class called `UnBBayesMainDelegator`, with the plug-in project's folder as working directory, so that UnBBayes finds its `plugins` folder (see [Running the plug-in from its source code](building-a-plug-in-with-eclipse.md#running-the-plug-in-from-its-source-code)). See its code below:
 
 ```java

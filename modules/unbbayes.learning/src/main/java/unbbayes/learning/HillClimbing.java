@@ -76,21 +76,63 @@ public class HillClimbing extends ScoringToolkit {
 	 */
 	public HillClimbing(List<Node> variables, int[][] dataBase, int[] vector, long caseNumber,
 			String metric, String param, boolean compacted, StructureConstraints constraints) {
-		this.constraints = constraints == null || constraints.isEmpty() ? null : constraints;
-		if (this.constraints != null) {
-			applyToStart(variables, this.constraints);
+		this(variables, dataBase, vector, caseNumber, metric, param, compacted, constraints, null);
+	}
+
+	/**
+	 * Runs the search under background knowledge, and stops when cancelled (issue #1687).
+	 * <p>
+	 * The search checks for a cancel before every score, so it stops within one score, not one step. It
+	 * is cancelled by {@link CancelFlag#cancel()} or by interrupting the thread that runs it. A
+	 * cancelled search gives no network: every variable's parent list goes back to what it held when
+	 * this constructor was called, and the constructor throws.
+	 *
+	 * @param variables the variables; their parent lists hold the start and receive the result.
+	 * @param dataBase the data, one row per case.
+	 * @param vector how many times each row repeats, if compacted.
+	 * @param caseNumber number of cases.
+	 * @param metric a {@link AlgorithmController.METRICS} name, e.g. "MDL" or "BDEU:10".
+	 * @param param not used; may be null.
+	 * @param compacted whether {@code vector} holds row counts.
+	 * @param constraints required and forbidden arcs and an order; null or empty for none.
+	 * @param cancelFlag the switch that stops the search; null for none (an interrupt still stops it).
+	 * @throws IllegalArgumentException if the constraints name unknown variables, contradict
+	 *         themselves or require a cycle (see {@link StructureConstraints#check}).
+	 * @throws LearningCancelledException if the search was cancelled; the parent lists are as they were.
+	 */
+	public HillClimbing(List<Node> variables, int[][] dataBase, int[] vector, long caseNumber,
+			String metric, String param, boolean compacted, StructureConstraints constraints,
+			CancelFlag cancelFlag) {
+		setCancelFlag(cancelFlag);
+		// the parent lists the search will change, to put back if it is cancelled
+		List<List<Node>> start = new ArrayList<List<Node>>();
+		for (Node variable : variables) {
+			start.add(new ArrayList<Node>(variable.getParents()));
 		}
+		this.constraints = constraints == null || constraints.isEmpty() ? null : constraints;
 		this.variablesVector = variables;
 		this.dataBase = dataBase;
 		this.vector = vector;
 		this.caseNumber = caseNumber;
 		this.compacted = compacted;
-		setMetric(metric);
 		familyScore = new double[variables.size()];
-		for (int i = 0; i < variables.size(); i++) {
-			familyScore[i] = score(i, parentsOf(i));
+		try {
+			if (this.constraints != null) {
+				applyToStart(variables, this.constraints);
+			}
+			setMetric(metric);
+			for (int i = 0; i < variables.size(); i++) {
+				familyScore[i] = score(i, parentsOf(i));
+			}
+			search();
+		} catch (LearningCancelledException cancelled) {
+			for (int i = 0; i < variables.size(); i++) {
+				List<Node> parents = variables.get(i).getParents();
+				parents.clear();
+				parents.addAll(start.get(i));
+			}
+			throw cancelled;
 		}
-		search();
 	}
 
 	/** @return how many arc changes the search applied. */
@@ -192,6 +234,14 @@ public class HillClimbing extends ScoringToolkit {
 		return getG(variable(i), parents);
 	}
 
+	/**
+	 * The rule of {@code LocalSearch}: the first move must gain more than MIN_GAIN, and a later one must
+	 * beat the best by more than MIN_GAIN, so floating-point noise cannot break a near-tie (#883).
+	 */
+	private static boolean better(double gain, double bestGain, char bestOperation) {
+		return bestOperation == 0 ? gain > bestGain : unbbayes.learning.search.LocalSearch.clearlyBetter(gain, bestGain);
+	}
+
 	private void search() {
 		int n = variablesVector.size();
 		while (steps < MAX_STEPS) {
@@ -217,7 +267,7 @@ public class HillClimbing extends ScoringToolkit {
 						without.remove(fromNode);
 						double toScore = score(to, without);
 						double gain = toScore - familyScore[to];
-						if (gain > bestGain) {
+						if (better(gain, bestGain, bestOperation)) {
 							bestGain = gain;
 							bestOperation = 'd';
 							bestFrom = from;
@@ -231,7 +281,7 @@ public class HillClimbing extends ScoringToolkit {
 							fromParents.add(variablesVector.get(to));
 							double fromScore = score(from, fromParents);
 							gain = (toScore - familyScore[to]) + (fromScore - familyScore[from]);
-							if (gain > bestGain) {
+							if (better(gain, bestGain, bestOperation)) {
 								bestGain = gain;
 								bestOperation = 'r';
 								bestFrom = from;
@@ -247,7 +297,7 @@ public class HillClimbing extends ScoringToolkit {
 						with.add(fromNode);
 						double toScore = score(to, with);
 						double gain = toScore - familyScore[to];
-						if (gain > bestGain) {
+						if (better(gain, bestGain, bestOperation)) {
 							bestGain = gain;
 							bestOperation = 'a';
 							bestFrom = from;

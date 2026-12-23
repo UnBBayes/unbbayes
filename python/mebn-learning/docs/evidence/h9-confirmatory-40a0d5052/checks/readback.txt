@@ -1,0 +1,4 @@
+training config: root_entities 200 fan_in 3 subclass_probability 0.5
+training worlds read back: 20/20 with T0=200 root entities and T1=600 (fan-in 3)
+query worlds (root type, next type) counts: {(2, 4): 200} cases 200
+largest related count in any query: 8 (cap 8)

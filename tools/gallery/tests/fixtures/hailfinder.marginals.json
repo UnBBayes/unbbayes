@@ -1,0 +1,676 @@
+{
+ "model": "hailfinder",
+ "pgmpy_version": "1.1.2",
+ "queries": [
+  {
+   "evidence": {},
+   "marginals": {
+    "AMCINInScen": {
+     "Average": 0.43215278834000004,
+     "LessThanAve": 0.33537032543,
+     "MoreThanAve": 0.23247688623
+    },
+    "AMDewptCalPl": {
+     "Instability": 0.3,
+     "Neutral": 0.25,
+     "Stability": 0.45
+    },
+    "AMInsWliScen": {
+     "Average": 0.3320312884655,
+     "LessUnstable": 0.3356108424019,
+     "MoreUnstable": 0.33235786913259996
+    },
+    "AMInstabMt": {
+     "None": 0.333333,
+     "Strong": 0.333334,
+     "Weak": 0.333333
+    },
+    "AreaMeso_ALS": {
+     "Down": 0.172625,
+     "Neutral": 0.43931250000000005,
+     "StrongUp": 0.11674999999999999,
+     "WeakUp": 0.2713125
+    },
+    "AreaMoDryAir": {
+     "Dry": 0.16909476515625,
+     "Neutral": 0.33363350789062507,
+     "VeryWet": 0.211008231796875,
+     "Wet": 0.28626349515625
+    },
+    "Boundaries": {
+     "None": 0.22833892825257496,
+     "Strong": 0.30251027796308966,
+     "Weak": 0.46915079378433533
+    },
+    "CapChange": {
+     "Decreasing": 0.23595409119422717,
+     "Increasing": 0.40608340892981953,
+     "LittleChange": 0.35796249987595335
+    },
+    "CapInScen": {
+     "Average": 0.2857075261155309,
+     "LessThanAve": 0.3420200744954185,
+     "MoreThanAve": 0.37227239938905055
+    },
+    "CldShadeConv": {
+     "Marked": 0.3266413416861474,
+     "None": 0.36865017132569877,
+     "Some": 0.3047084869881539
+    },
+    "CldShadeOth": {
+     "Clear": 0.41491869349631855,
+     "Cloudy": 0.20755105447248173,
+     "PC": 0.37753025203119966
+    },
+    "CombClouds": {
+     "Clear": 0.4426,
+     "Cloudy": 0.16035000000000002,
+     "PC": 0.39705000000000007
+    },
+    "CombMoisture": {
+     "Dry": 0.17712500000000003,
+     "Neutral": 0.35887500000000006,
+     "VeryWet": 0.182625,
+     "Wet": 0.281375
+    },
+    "CombVerMo": {
+     "Down": 0.172625,
+     "Neutral": 0.4393125,
+     "StrongUp": 0.11675,
+     "WeakUp": 0.27131249999999996
+    },
+    "CompPlFcst": {
+     "DecCapIncIns": 0.23595409119422717,
+     "IncCapDecIns": 0.40608340892981953,
+     "LittleChange": 0.35796249987595335
+    },
+    "CurPropConv": {
+     "Moderate": 0.20939999999999998,
+     "None": 0.33429000000000003,
+     "Slight": 0.25106999999999996,
+     "Strong": 0.20523999999999995
+    },
+    "Date": {
+     "Aug11_Aug20": 0.07377,
+     "Aug20_Sep15": 0.221312,
+     "Jul16_Aug10": 0.213115,
+     "Jul2_Jul15": 0.106557,
+     "Jun15_Jul1": 0.131148,
+     "May15_Jun14": 0.254098
+    },
+    "Dewpoints": {
+     "HighEvrywher": 0.1366467182,
+     "LowAtStation": 0.16698032929999998,
+     "LowEvrywhere": 0.1488188516,
+     "LowMtsHighPl": 0.1800475406,
+     "LowNHighS": 0.09575082029999998,
+     "LowSHighN": 0.16672213239999997,
+     "Other": 0.10503360759999998
+    },
+    "IRCloudCover": {
+     "Clear": 0.4,
+     "Cloudy": 0.15,
+     "PC": 0.45
+    },
+    "InsChange": {
+     "Decreasing": 0.30869842755424143,
+     "Increasing": 0.35626051789997204,
+     "LittleChange": 0.33504105454578653
+    },
+    "InsInMt": {
+     "None": 0.2076161115626266,
+     "Strong": 0.5857636427427052,
+     "Weak": 0.20662024569466814
+    },
+    "InsSclInScen": {
+     "Average": 0.2663225788864247,
+     "LessUnstable": 0.3564622926701435,
+     "MoreUnstable": 0.37721512844343186
+    },
+    "LIfr12ZDENSd": {
+     "LIGt0": 0.10000000000000002,
+     "LILt_8": 0.08000000000000002,
+     "N1GtLIGt_4": 0.5200000000000001,
+     "N5GtLIGt_8": 0.30000000000000004
+    },
+    "LLIW": {
+     "Moderate": 0.38,
+     "Strong": 0.18,
+     "Unfavorable": 0.12,
+     "Weak": 0.32
+    },
+    "LatestCIN": {
+     "None": 0.4,
+     "PartInhibit": 0.4,
+     "Stifling": 0.15,
+     "TotalInhibit": 0.05
+    },
+    "LoLevMoistAd": {
+     "Negative": 0.3,
+     "Neutral": 0.3,
+     "StrongPos": 0.12,
+     "WeakPos": 0.28
+    },
+    "LowLLapse": {
+     "CloseToDryAd": 0.25330491810000005,
+     "ModerateOrLe": 0.2454508202,
+     "Stable": 0.1688549146,
+     "Steep": 0.3323893471
+    },
+    "MeanRH": {
+     "Average": 0.4347311446,
+     "Dry": 0.367128693,
+     "VeryMoist": 0.19814016240000001
+    },
+    "MidLLapse": {
+     "CloseToDryAd": 0.2958467229,
+     "ModerateOrLe": 0.3494459032,
+     "Steep": 0.3547073739
+    },
+    "MorningBound": {
+     "None": 0.5,
+     "Strong": 0.15,
+     "Weak": 0.35
+    },
+    "MorningCIN": {
+     "None": 0.15000000000000002,
+     "PartInhibit": 0.5700000000000001,
+     "Stifling": 0.20000000000000004,
+     "TotalInhibit": 0.08000000000000002
+    },
+    "MountainFcst": {
+     "SIG": 0.39619194421868664,
+     "SVR": 0.17986149773670493,
+     "XNIL": 0.4239465580446084
+    },
+    "MvmtFeatures": {
+     "MarkedUpper": 0.2249745871,
+     "NoMajor": 0.4645245901,
+     "OtherRapid": 0.1685573749,
+     "StrongFront": 0.14194344790000002
+    },
+    "N0_7muVerMo": {
+     "Down": 0.25,
+     "Neutral": 0.25,
+     "StrongUp": 0.25,
+     "WeakUp": 0.25
+    },
+    "N34StarFcst": {
+     "SIG": 0.2504426268119235,
+     "SVR": 0.15556062376416244,
+     "XNIL": 0.5939967494239141
+    },
+    "OutflowFrMt": {
+     "None": 0.39268251038549684,
+     "Strong": 0.3502161547619805,
+     "Weak": 0.2571013348525227
+    },
+    "PlainsFcst": {
+     "SIG": 0.23824002148673704,
+     "SVR": 0.14810878884277218,
+     "XNIL": 0.6136511896704907
+    },
+    "QGVertMotion": {
+     "Down": 0.2,
+     "Neutral": 0.5,
+     "StrongUp": 0.15,
+     "WeakUp": 0.15
+    },
+    "R5Fcst": {
+     "SIG": 0.4405994793211566,
+     "SVR": 0.3073357152545062,
+     "XNIL": 0.2520648054243373
+    },
+    "RHRatio": {
+     "DryMMoistL": 0.3498114785,
+     "MoistMDryL": 0.30096311200000003,
+     "Other": 0.3492254095000001
+    },
+    "RaoContMoist": {
+     "Dry": 0.25,
+     "Neutral": 0.4,
+     "VeryWet": 0.15,
+     "Wet": 0.2
+    },
+    "SatContMoist": {
+     "Dry": 0.25,
+     "Neutral": 0.4,
+     "VeryWet": 0.15,
+     "Wet": 0.2
+    },
+    "ScenRel3_4": {
+     "ACEFK": 0.4472950700000001,
+     "B": 0.13565574,
+     "D": 0.07844263,
+     "GJ": 0.19721312,
+     "HI": 0.14139344
+    },
+    "ScenRelAMCIN": {
+     "AB": 0.19442622,
+     "CThruK": 0.80557378
+    },
+    "ScenRelAMIns": {
+     "ABI": 0.27065573,
+     "CDEJ": 0.40696720999999997,
+     "F": 0.03352459,
+     "G": 0.09680328,
+     "H": 0.06516393,
+     "K": 0.12688526
+    },
+    "Scenario": {
+     "A": 0.05877048,
+     "B": 0.13565574,
+     "C": 0.09655737,
+     "D": 0.07844263,
+     "E": 0.13155737,
+     "F": 0.03352459000000001,
+     "G": 0.09680328,
+     "H": 0.06516393000000001,
+     "I": 0.07622951,
+     "J": 0.10040984,
+     "K": 0.12688526
+    },
+    "ScnRelPlFcst": {
+     "A": 0.05877048000000001,
+     "B": 0.13565574,
+     "C": 0.09655736999999999,
+     "D": 0.07844263,
+     "E": 0.13155737,
+     "F": 0.03352459,
+     "G": 0.09680328,
+     "H": 0.06516393,
+     "I": 0.07622951,
+     "J": 0.10040984,
+     "K": 0.12688526
+    },
+    "SfcWndShfDis": {
+     "DenvCyclone": 0.1635172083,
+     "DryLine": 0.19043033310000002,
+     "E_W_N": 0.1393303239,
+     "E_W_S": 0.11202786750000002,
+     "MovingFtorOt": 0.1281278722,
+     "None": 0.19256147550000002,
+     "Other": 0.07400491950000002
+    },
+    "SubjVertMo": {
+     "Down": 0.2,
+     "Neutral": 0.5,
+     "StronUp": 0.15,
+     "WeakUp": 0.15
+    },
+    "SynForcng": {
+     "LittleChange": 0.3295532809,
+     "NegToPos": 0.1647180309,
+     "PosToNeg": 0.1866385236,
+     "SigNegative": 0.16683196629999997,
+     "SigPositive": 0.1522581983
+    },
+    "TempDis": {
+     "Moving": 0.1464106574,
+     "None": 0.43010983459999996,
+     "Other": 0.266557374,
+     "QStationary": 0.15692213400000002
+    },
+    "VISCloudCov": {
+     "Clear": 0.4,
+     "Cloudy": 0.1,
+     "PC": 0.5
+    },
+    "WindAloft": {
+     "AllElse": 0.26833853050000006,
+     "LV": 0.21296311850000002,
+     "NWQuad": 0.22198114980000003,
+     "SWQuad": 0.29671720120000006
+    },
+    "WindFieldMt": {
+     "LVorOther": 0.4723852491,
+     "Westerly": 0.5276147509
+    },
+    "WindFieldPln": {
+     "DenvCyclone": 0.18344179940000002,
+     "E_NE": 0.1259418002,
+     "LV": 0.2229631155,
+     "LongAnticyc": 0.1672401608,
+     "SEQuad": 0.13899508470000002,
+     "WidespdDnsl": 0.16141803940000002
+    },
+    "WndHodograph": {
+     "DCVZFavor": 0.3,
+     "Other": 0.2,
+     "StrongWest": 0.25,
+     "Westerly": 0.25
+    }
+   }
+  },
+  {
+   "evidence": {
+    "R5Fcst": "SVR",
+    "Scenario": "A"
+   },
+   "marginals": {
+    "AMCINInScen": {
+     "Average": 0.3218849272135931,
+     "LessThanAve": 0.5192561216023382,
+     "MoreThanAve": 0.15885895118406873
+    },
+    "AMDewptCalPl": {
+     "Instability": 0.3379567567756885,
+     "Neutral": 0.2555690396892992,
+     "Stability": 0.4064742035350123
+    },
+    "AMInsWliScen": {
+     "Average": 0.28113728469698973,
+     "LessUnstable": 0.37467323197566305,
+     "MoreUnstable": 0.34418948332734717
+    },
+    "AMInstabMt": {
+     "None": 0.2486933641522044,
+     "Strong": 0.39766921048009,
+     "Weak": 0.3536374253677056
+    },
+    "AreaMeso_ALS": {
+     "Down": 0.18087651111740224,
+     "Neutral": 0.4410655603658147,
+     "StrongUp": 0.11094141548166406,
+     "WeakUp": 0.26711651303511896
+    },
+    "AreaMoDryAir": {
+     "Dry": 0.17183631218045103,
+     "Neutral": 0.3347026895560778,
+     "VeryWet": 0.20762882566473717,
+     "Wet": 0.2858321725987341
+    },
+    "Boundaries": {
+     "None": 0.20214274875722074,
+     "Strong": 0.32093735346841257,
+     "Weak": 0.4769198977743666
+    },
+    "CapChange": {
+     "Decreasing": 0.20736841546945445,
+     "Increasing": 0.44444423270394395,
+     "LittleChange": 0.3481873518266016
+    },
+    "CapInScen": {
+     "Average": 0.2664041598701197,
+     "LessThanAve": 0.4129099786553488,
+     "MoreThanAve": 0.32068586147453154
+    },
+    "CldShadeConv": {
+     "Marked": 0.3872876977862773,
+     "None": 0.29724250516834166,
+     "Some": 0.315469797045381
+    },
+    "CldShadeOth": {
+     "Clear": 0.42693292262276133,
+     "Cloudy": 0.20330318603738085,
+     "PC": 0.3697638913398579
+    },
+    "CombClouds": {
+     "Clear": 0.4488046822083523,
+     "Cloudy": 0.15844005818007167,
+     "PC": 0.392755259611576
+    },
+    "CombMoisture": {
+     "Dry": 0.17729388036003793,
+     "Neutral": 0.35901232343556816,
+     "VeryWet": 0.18240527361670034,
+     "Wet": 0.28128852258769366
+    },
+    "CombVerMo": {
+     "Down": 0.18087651111740222,
+     "Neutral": 0.4410655603658146,
+     "StrongUp": 0.11094141548166407,
+     "WeakUp": 0.267116513035119
+    },
+    "CompPlFcst": {
+     "DecCapIncIns": 0.20736841546945448,
+     "IncCapDecIns": 0.444444232703944,
+     "LittleChange": 0.34818735182660154
+    },
+    "CurPropConv": {
+     "Moderate": 0.22445071646785353,
+     "None": 0.29889410104880076,
+     "Slight": 0.2414545119600352,
+     "Strong": 0.23520067052331042
+    },
+    "Date": {
+     "Aug11_Aug20": 0.0502088803766789,
+     "Aug20_Sep15": 0.18828500294705777,
+     "Jul16_Aug10": 0.1450490110000803,
+     "Jul2_Jul15": 0.07252416519313777,
+     "Jun15_Jul1": 0.11157642408229436,
+     "May15_Jun14": 0.4323565164007508
+    },
+    "Dewpoints": {
+     "HighEvrywher": 0.3,
+     "LowAtStation": 0.05,
+     "LowEvrywhere": 0.04,
+     "LowMtsHighPl": 0.19,
+     "LowNHighS": 0.05,
+     "LowSHighN": 0.15,
+     "Other": 0.22
+    },
+    "IRCloudCover": {
+     "Clear": 0.4021044390447428,
+     "Cloudy": 0.14912307066224748,
+     "PC": 0.4487724902930097
+    },
+    "InsChange": {
+     "Decreasing": 0.2493383753434536,
+     "Increasing": 0.42504904074730027,
+     "LittleChange": 0.32561258390924613
+    },
+    "InsInMt": {
+     "None": 0.14636444663757192,
+     "Strong": 0.7011614997522019,
+     "Weak": 0.15247405361022626
+    },
+    "InsSclInScen": {
+     "Average": 0.25319807406880956,
+     "LessUnstable": 0.2913622564615322,
+     "MoreUnstable": 0.4554396694696583
+    },
+    "LIfr12ZDENSd": {
+     "LIGt0": 0.0852041201806145,
+     "LILt_8": 0.09337314447944349,
+     "N1GtLIGt_4": 0.49966353169857625,
+     "N5GtLIGt_8": 0.3217592036413658
+    },
+    "LLIW": {
+     "Moderate": 0.38940800203021286,
+     "Strong": 0.19578468602828025,
+     "Unfavorable": 0.10881106661596616,
+     "Weak": 0.30599624532554076
+    },
+    "LatestCIN": {
+     "None": 0.4200456957626265,
+     "PartInhibit": 0.39228825914454757,
+     "Stifling": 0.14199425312061661,
+     "TotalInhibit": 0.04567179197220929
+    },
+    "LoLevMoistAd": {
+     "Negative": 0.26380654850547314,
+     "Neutral": 0.2976529029978901,
+     "StrongPos": 0.1383698184179709,
+     "WeakPos": 0.3001707300786659
+    },
+    "LowLLapse": {
+     "CloseToDryAd": 0.04000000000000001,
+     "ModerateOrLe": 0.35000000000000003,
+     "Stable": 0.36000000000000004,
+     "Steep": 0.25000000000000006
+    },
+    "MeanRH": {
+     "Average": 0.5,
+     "Dry": 0.17,
+     "VeryMoist": 0.33
+    },
+    "MidLLapse": {
+     "CloseToDryAd": 0.25,
+     "ModerateOrLe": 0.2,
+     "Steep": 0.55
+    },
+    "MorningBound": {
+     "None": 0.5017016461070721,
+     "Strong": 0.14876612264600683,
+     "Weak": 0.349532231246921
+    },
+    "MorningCIN": {
+     "None": 0.14370556870913417,
+     "PartInhibit": 0.5656333295588584,
+     "Stifling": 0.2056122415551915,
+     "TotalInhibit": 0.08504886017681594
+    },
+    "MountainFcst": {
+     "SIG": 0.28180561507483903,
+     "SVR": 0.41828950658347175,
+     "XNIL": 0.2999048783416893
+    },
+    "MvmtFeatures": {
+     "MarkedUpper": 0.55,
+     "NoMajor": 0.0,
+     "OtherRapid": 0.2,
+     "StrongFront": 0.25
+    },
+    "N0_7muVerMo": {
+     "Down": 0.2546126241751309,
+     "Neutral": 0.25046066289128516,
+     "StrongUp": 0.24570071757149445,
+     "WeakUp": 0.2492259953620894
+    },
+    "N34StarFcst": {
+     "SIG": 0.11940682556112445,
+     "SVR": 0.7099756767872499,
+     "XNIL": 0.17061749765162568
+    },
+    "OutflowFrMt": {
+     "None": 0.32683784165836083,
+     "Strong": 0.4037153534991054,
+     "Weak": 0.2694468048425338
+    },
+    "PlainsFcst": {
+     "SIG": 0.14405722986061326,
+     "SVR": 0.6753916131080941,
+     "XNIL": 0.1805511570312926
+    },
+    "QGVertMotion": {
+     "Down": 0.20348328273086758,
+     "Neutral": 0.5000986130312296,
+     "StrongUp": 0.1472254333915491,
+     "WeakUp": 0.14919267084635382
+    },
+    "RHRatio": {
+     "DryMMoistL": 0.5,
+     "MoistMDryL": 0.05,
+     "Other": 0.45
+    },
+    "RaoContMoist": {
+     "Dry": 0.2500602331659861,
+     "Neutral": 0.4000344741004321,
+     "VeryWet": 0.14994052041296363,
+     "Wet": 0.19996477232061818
+    },
+    "SatContMoist": {
+     "Dry": 0.24998910050011663,
+     "Neutral": 0.4001093347691312,
+     "VeryWet": 0.14991798662023345,
+     "Wet": 0.19998357811051876
+    },
+    "ScenRel3_4": {
+     "ACEFK": 1.0,
+     "B": 0.0,
+     "D": 0.0,
+     "GJ": 0.0,
+     "HI": 0.0
+    },
+    "ScenRelAMCIN": {
+     "AB": 1.0,
+     "CThruK": 0.0
+    },
+    "ScenRelAMIns": {
+     "ABI": 1.0,
+     "CDEJ": 0.0,
+     "F": 0.0,
+     "G": 0.0,
+     "H": 0.0,
+     "K": 0.0
+    },
+    "ScnRelPlFcst": {
+     "A": 1.0,
+     "B": 0.0,
+     "C": 0.0,
+     "D": 0.0,
+     "E": 0.0,
+     "F": 0.0,
+     "G": 0.0,
+     "H": 0.0,
+     "I": 0.0,
+     "J": 0.0,
+     "K": 0.0
+    },
+    "SfcWndShfDis": {
+     "DenvCyclone": 0.65,
+     "DryLine": 0.04,
+     "E_W_N": 0.05,
+     "E_W_S": 0.1,
+     "MovingFtorOt": 0.08,
+     "None": 0.07,
+     "Other": 0.01
+    },
+    "SubjVertMo": {
+     "Down": 0.20348328273086758,
+     "Neutral": 0.5000986130312296,
+     "StronUp": 0.1472254333915491,
+     "WeakUp": 0.14919267084635385
+    },
+    "SynForcng": {
+     "LittleChange": 0.05,
+     "NegToPos": 0.25,
+     "PosToNeg": 0.35,
+     "SigNegative": 0.35,
+     "SigPositive": 0.0
+    },
+    "TempDis": {
+     "Moving": 0.15,
+     "None": 0.1,
+     "Other": 0.62,
+     "QStationary": 0.13
+    },
+    "VISCloudCov": {
+     "Clear": 0.4034313369439522,
+     "Cloudy": 0.09895127444766467,
+     "PC": 0.49761738860838306
+    },
+    "WindAloft": {
+     "AllElse": 0.04,
+     "LV": 0.0,
+     "NWQuad": 0.01,
+     "SWQuad": 0.95
+    },
+    "WindFieldMt": {
+     "LVorOther": 0.2,
+     "Westerly": 0.8
+    },
+    "WindFieldPln": {
+     "DenvCyclone": 0.6,
+     "E_NE": 0.1,
+     "LV": 0.05,
+     "LongAnticyc": 0.02,
+     "SEQuad": 0.23,
+     "WidespdDnsl": 0.0
+    },
+    "WndHodograph": {
+     "DCVZFavor": 0.3004985193341773,
+     "Other": 0.19927626400129222,
+     "StrongWest": 0.25044594395111963,
+     "Westerly": 0.24977927271341074
+    }
+   }
+  }
+ ],
+ "reference": "reference marginals computed with pgmpy 1.1.2 (exact variable elimination) on the bnlearn BIF file",
+ "source": {
+  "sha256": "efa122a88c4b550569ec821c7879bed9007f2b1e012e1ea52ea26069c7f26099",
+  "url": "https://www.bnlearn.com/bnrepository/hailfinder/hailfinder.bif.gz"
+ }
+}

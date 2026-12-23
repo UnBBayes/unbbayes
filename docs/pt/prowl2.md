@@ -9,8 +9,8 @@ no editor MEBN, escolhe a base de conhecimento PR-OWL 2 e pergunta que tipo de o
 quinze minutos.
 
 *In English: [A PR-OWL 2 ontology in the MEBN editor](../tutorials/prowl2.md).
-Sem o editor, em código Java ou com um comando (em inglês):
-[A PR-OWL 2 ontology with the API](../tutorials/prowl2-api.md).*
+Sem o editor, em código Java ou com um comando:
+[Uma ontologia PR-OWL 2 com a API](prowl2-api.md).*
 
 Antes de começar, faça [Um primeiro modelo MEBN e uma consulta](mebn.md): esta página usa o mesmo editor, o
 mesmo diálogo Query e o mesmo tipo de SSBN. Os nomes de menus e botões abaixo são os da interface em
@@ -88,6 +88,8 @@ clique duas vezes em **Object_MFrag**.
 *Region* e a região onde o objeto está (**rgn = Location(obj)**). Com o PR-OWL 2, o raciocinador OWL responde a
 essas perguntas a partir das classes e propriedades da ontologia; não há arquivo do PowerLoom para carregar.
 
+Ao lado de **MTheory**, o plug-in PR-OWL 2 acrescenta as abas **Property2Node** e **Imports**, cada uma com seu ícone. Desde o PR-OWL 2 text mode 1.1.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
 ## 3. Escolha a base de conhecimento PR-OWL 2
 
 A barra de ferramentas diz **KB: Default**: a base de conhecimento do PowerLoom do tutorial de MEBN, que não
@@ -130,7 +132,7 @@ Obj1 é um veículo de esteiras, com 96,84 %:
 
 Os três nós a 100 % são as evidências, lidas da ontologia. O relatório de uma imagem de veículo de esteiras,
 de um objeto que se move devagar num terreno muito acidentado, é o que torna *Tracked* provável. São os
-números da [página do modo texto](../tutorials/prowl2-api.md): o editor e a API usam a mesma base de
+números da [página do modo texto](prowl2-api.md): o editor e a API usam a mesma base de
 conhecimento.
 
 ## O editor Protégé
@@ -141,10 +143,10 @@ MTheory. Ele traz o próprio leitor e a própria base de conhecimento, com uma e
 Descompacte-o em `plugins/`, ao lado do plug-in MEBN, e abra o UnBBayes de novo. A pasta dele,
 `plugins/unbbayes.gui.mebn.ontology.protege-<versão>/`, tem o mesmo exemplo em `examples/VehicleIdentification/`.
 
-Abra `VehicleIdentification.ubf` dessa pasta e escolha **UnBBayes File with PR-OWL 2.0**.
+Abra `VehicleIdentification.ubf` dessa pasta e escolha **Arquivo UnBBayes com PR-OWL 2.0**.
 
-![A pergunta "Conflito de extensão de E/S", com UnBBayes File with PR-OWL 2.0 escolhido](../assets/tutorials/prowl2-protege-pt/light/01-reader.png#only-light)
-![A pergunta "Conflito de extensão de E/S", com UnBBayes File with PR-OWL 2.0 escolhido](../assets/tutorials/prowl2-protege-pt/dark/01-reader.png#only-dark)
+![A pergunta "Conflito de extensão de E/S", com Arquivo UnBBayes com PR-OWL 2.0 escolhido](../assets/tutorials/prowl2-protege-pt/light/01-reader.png#only-light)
+![A pergunta "Conflito de extensão de E/S", com Arquivo UnBBayes com PR-OWL 2.0 escolhido](../assets/tutorials/prowl2-protege-pt/dark/01-reader.png#only-dark)
 
 A janela MEBN tem mais uma aba, **OWL2Entities**: as vistas do Protégé das classes, propriedades e indivíduos
 da ontologia. Em **Opções para MEBN > Base de Conhecimento** (*MEBN Options > Knowledge Base*), selecione
@@ -276,6 +278,38 @@ de suspeita continuam improváveis, porque os dados não dizem nada sobre eles:
 | hasRelatedParticipants__procurement1 | 0,22 % |
 | hasMemberRelatedToParticipant__procurement1 | 0,22 % |
 
+## Um segundo exemplo: sinais de alerta em compras públicas
+
+O repositório também tem um exemplo PR-OWL 2 maior, `examples/mebn/ProcurementRedFlags/` (#1983): sinais de alerta
+em compras públicas (cartel de licitantes, comprador que direciona adjudicações, empresas relacionadas, propostas
+de cobertura) como uma MTheory de 20 MFrags, com variáveis ocultas e tabelas noisy-or. Está no repositório, não no
+ZIP do plug-in. **Toda probabilidade nele é ilustrativa: não é um modelo de nenhuma organização real.** Copie a
+pasta (`ProcurementRedFlags.ubf` e `ProcurementRedFlags.owl`, juntos) para o seu computador.
+
+Abra-o como no [passo 1](#1-abra-a-ontologia): **Arquivo > Abrir...**, escolha `ProcurementRedFlags.ubf` e, quando o
+UnBBayes perguntar qual leitor usar, escolha **UnBBayes File with PR-OWL 2 and structural reasoner**.
+
+![A pergunta "I/O extension conflict" com UnBBayes File with PR-OWL 2 and structural reasoner escolhido, para ProcurementRedFlags.ubf](../assets/tutorials/prowl2-procurement/light/01-reader.png#only-light)
+![A pergunta "I/O extension conflict" com UnBBayes File with PR-OWL 2 and structural reasoner escolhido, para ProcurementRedFlags.ubf](../assets/tutorials/prowl2-procurement/dark/01-reader.png#only-dark)
+
+O editor MEBN abre com a árvore da MTheory. Clique duas vezes em **Rigging_MF**: o nó residente **Collusion(l)** é
+um noisy-or de três causas, um cartel ativo no mercado do lote, um comprador que direciona adjudicações e duas
+licitantes relacionadas; são os nós de entrada da MFrag. A descrição do modelo (selecione a MTheory) lista as
+variáveis ocultas e a origem dos números.
+
+![O editor MEBN com Rigging_MF selecionada na árvore da MTheory e a MFrag aberta; o arquivo não guarda posições dos nós, então eles ficam no canto superior esquerdo da área de desenho](../assets/tutorials/prowl2-procurement/light/02-collusion.png#only-light)
+![O editor MEBN com Rigging_MF selecionada na árvore da MTheory e a MFrag aberta; o arquivo não guarda posições dos nós, então eles ficam no canto superior esquerdo da área de desenho](../assets/tutorials/prowl2-procurement/dark/02-collusion.png#only-dark)
+
+**O arquivo traz o modelo sem uma cena.** Não tem indivíduos (nenhum mercado, lote ou organização), então uma
+consulta como Collusion(L1) não tem sobre o que perguntar no editor, e os nós de cada MFrag não têm posição gravada
+(começam num canto, como acima: arraste-os). A consulta é feita por um teste:
+[`ProcurementRedFlagsTest`](../../modules/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/java/unbbayes/prs/mebn/prowl2/procurement/ProcurementRedFlagsTest.java)
+acrescenta uma cena pequena (mercado M1, lote L1 do período Q3, duas licitantes O1 e O2 e a pessoa H1, que pode
+controlar as duas), faz o mesmo tipo de consulta e confere a resposta com um cálculo à mão, com quatro casas
+decimais: a probabilidade de **CartelActive(M1, Q3)** é **0,1592** e a de **Collusion(L1)** é **0,1702**, o
+noisy-or do cartel, do comprador que direciona e das licitantes relacionadas. Uma cena para abrir no editor, e
+posições gravadas dos nós, ficam para uma versão futura.
+
 ## Problemas conhecidos
 
 - [#602](https://github.com/UnBBayes/unbbayes/issues/602): na interface em português, o leitor, a base de
@@ -289,7 +323,7 @@ de suspeita continuam improváveis, porque os dados não dizem nada sobre eles:
 
 ## Próximos passos
 
-- [A PR-OWL 2 ontology with the API](../tutorials/prowl2-api.md) (em inglês): a mesma consulta em código Java
+- [Uma ontologia PR-OWL 2 com a API](prowl2-api.md): a mesma consulta em código Java
   ou com um comando.
 - [Um primeiro modelo MEBN e uma consulta](mebn.md): MEBN com uma MTheory PR-OWL 1 e uma situação do
   PowerLoom.

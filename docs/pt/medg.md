@@ -9,7 +9,7 @@ Neste tutorial você abre um pequeno modelo de pesca, carrega quatro anos de obs
 permitir pescar no Mar do Norte em 2015. Leva uns cinco minutos.
 
 *In English: [Try multi-entity decision graphs](../tutorials/medg.md).
-Sem o editor, em código Java (em inglês): [Try multi-entity decision graphs with the API](../tutorials/medg-api.md).*
+Sem o editor, em código Java: [Experimentar os grafos de decisão multi-entidade com a API](medg-api.md).*
 
 !!! warning "Experimental"
     O plug-in MEDG é **experimental**: funciona nos passos abaixo, mas tem arestas (veja
@@ -84,6 +84,11 @@ retângulo lilás, a utilidade o losango rosa.
 ![FisherMFrag: nós de contexto no alto, os nós de entrada ActualFishVolume(sea, tPrev) e AllowableCatchVolume(sea, tPrev), os nós residentes ActualFishVolume(sea, t) e ObservedFishVolume(sea, t), a decisão AllowableCatchVolume(sea, t) e a utilidade UtilitySea](../assets/tutorials/medg-pt/light/02-mtheory.png#only-light)
 ![FisherMFrag: nós de contexto no alto, os nós de entrada ActualFishVolume(sea, tPrev) e AllowableCatchVolume(sea, tPrev), os nós residentes ActualFishVolume(sea, t) e ObservedFishVolume(sea, t), a decisão AllowableCatchVolume(sea, t) e a utilidade UtilitySea](../assets/tutorials/medg-pt/dark/02-mtheory.png#only-dark)
 
+Para acrescentar você mesmo um nó de decisão ou de utilidade, abra o último botão da paleta de nós (**...**): o MEDG acrescenta ali **Decision** e **Utility**, ao lado do **Identity node** do MEBN, cada um com seu ícone. Desde o MEDG 0.1.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
+
+![A lista ... da paleta de nós aberta: Utility, Identity node e Decision, cada um com seu ícone](../assets/tutorials/medg-pt/light/02-node-types.png#only-light)
+![A lista ... da paleta de nós aberta: Utility, Identity node e Decision, cada um com seu ícone](../assets/tutorials/medg-pt/dark/02-node-types.png#only-dark)
+
 ## 2. Carregue as observações
 
 O primeiro botão à direita de **KB: Default** é **Carregar Base de Conhecimento** (*Load Knowledge Base*):
@@ -152,8 +157,7 @@ observações passam a importar: é para esse tipo de compromisso que serve o ME
 
 ## Próximos passos
 
-- [Try multi-entity decision graphs with the API](../tutorials/medg-api.md) (em inglês): os mesmos passos em
-  código Java.
+- [Experimentar os grafos de decisão multi-entidade com a API](medg-api.md): os mesmos passos em código Java.
 - [Tomar uma decisão com um diagrama de influência](diagramas-de-influencia.md): decisões e utilidades numa única
   rede, sem MEBN.
 - [Uma ontologia PR-OWL 2 no editor MEBN](prowl2.md): a linguagem de ontologias em que os modelos MEDG são

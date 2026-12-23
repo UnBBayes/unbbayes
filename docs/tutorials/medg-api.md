@@ -5,6 +5,8 @@ MEDG, loads the observed fish volumes, builds the situation-specific influence d
 fish to allow caught in the North Sea in 2015, and prints the expected utility of each choice. Use it to run
 MEDG decisions from your own programs.
 
+*Em português: [Experimentar os grafos de decisão multi-entidade com a API](../pt/medg-api.md).*
+
 !!! warning "Experimental"
     The MEDG plug-in is **experimental**: it works for the steps below, but it has rough edges (see the
     [known issues](medg.md#known-issues) of the GUI tutorial) and may change.

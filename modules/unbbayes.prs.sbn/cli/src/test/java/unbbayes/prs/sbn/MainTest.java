@@ -553,7 +553,43 @@ public class MainTest {
 			assertEquals(300, countTable.getSum(), 0.05d, node.toString());
 		}
 
+		// Exact counts of two families whose parent is a deterministic node that is not in the data (#2719). Every
+		// parent of OR14 and AND1 is observed, so these are the complete-data counts. Before #2719, EM gave OR14 and
+		// AND1 a uniform table, never converged (200 iterations, 75 s) and learned 19.5 / 19.5 for the first two cells.
+		// Cells are given by state, false = 0 and true = 1: { sv4_ccs0_10, s4_ccs0_10, OR14, count }.
+		int[][] sv4 = { { 0, 0, 0, 24 }, { 1, 0, 0, 0 }, { 0, 0, 1, 15 }, { 1, 0, 1, 0 }, { 0, 1, 0, 21 },
+				{ 1, 1, 0, 23 }, { 0, 1, 1, 95 }, { 1, 1, 1, 122 } };
+		assertCounts(countTableHandler, trainedNet, "sv4_ccs0_10", new String[] { "sv4_ccs0_10", "s4_ccs0_10", "OR14" },
+				sv4);
+		// { outcome, AND1, count }
+		int[][] outcome = { { 0, 0, 225 }, { 1, 0, 0 }, { 0, 1, 0 }, { 1, 1, 75 } };
+		assertCounts(countTableHandler, trainedNet, "outcome", new String[] { "outcome", "AND1" }, outcome);
+
 		Files.delete(outputFile.toPath());
+	}
+
+	/** Each row of {@code cells} is the states of {@code variables}, then the count expected for them. */
+	private static void assertCounts(CountTablePanelBuilder handler, ProbabilisticNetwork net, String nodeName,
+			String[] variables, int[][] cells) {
+		handler.setProbabilityFunctionOwner(net.getNode(nodeName));
+		PotentialTable counts = handler.getCountTable();
+		assertNotNull(counts, nodeName);
+		for (int[] cell : cells) {
+			int[] coord = new int[counts.getVariablesSize()];
+			for (int v = 0; v < coord.length; v++) {
+				String name = counts.getVariableAt(v).getName();
+				int at = -1;
+				for (int k = 0; k < variables.length; k++) {
+					if (variables[k].equals(name)) {
+						at = k;
+					}
+				}
+				assertTrue(at >= 0, nodeName + ": unexpected variable " + name);
+				coord[v] = cell[at];
+			}
+			assertEquals(cell[variables.length], counts.getValue(counts.getLinearCoord(coord)), 0.05d,
+					nodeName + " " + java.util.Arrays.toString(cell));
+		}
 	}
 
 	/**
@@ -603,7 +639,12 @@ public class MainTest {
 		// read the network to compare
 		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(netFile);
 		// make sure all nodes (except the Mission) was printed
+		// (the analysed node is not its own input; the check used to pass only because
+		// log lines on stdout happened to contain its name)
 		for (Node node : net.getNodes()) {
+			if ("Mission".equals(node.getName())) {
+				continue;
+			}
 			assertTrue(consoleOutput.contains(node.getName() + ","), node.toString() + ":\n\n" + consoleOutput);
 		}
 
@@ -656,7 +697,12 @@ public class MainTest {
 		// read the network to compare
 		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(netFile);
 		// make sure all nodes (except the Mission) was printed
+		// (the analysed node is not its own input; the check used to pass only because
+		// log lines on stdout happened to contain its name)
 		for (Node node : net.getNodes()) {
+			if ("Mission".equals(node.getName())) {
+				continue;
+			}
 			assertTrue(consoleOutput.contains(node.getName() + ","), node.toString() + ":\n\n" + consoleOutput);
 		}
 

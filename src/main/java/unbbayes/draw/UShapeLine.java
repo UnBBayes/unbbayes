@@ -311,7 +311,7 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 //			Debug.println("Right button released.");
 			
 
-			JMenuItem item = new JMenuItem("Line Size: 1");
+			JMenuItem item = new JMenuItem(resource.getString("popupLineSize1"));
 			item.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent ae) {
 					setStroke(stroke1);
@@ -319,7 +319,7 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 				}
 			});
 
-			JMenuItem item1 = new JMenuItem("Line Size: 2");
+			JMenuItem item1 = new JMenuItem(resource.getString("popupLineSize2"));
 			item1.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent ae) {
 					setStroke(stroke2);
@@ -327,7 +327,7 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 				}
 			});
 
-			JMenuItem item2 = new JMenuItem("Line Size: 3");
+			JMenuItem item2 = new JMenuItem(resource.getString("popupLineSize3"));
 			item2.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent ae) {
 					setStroke(stroke3);
@@ -335,7 +335,7 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 				}
 			});
 
-			JMenuItem item4 = new JMenuItem("Line Shape: Dash");
+			JMenuItem item4 = new JMenuItem(resource.getString("popupLineShapeDash"));
 			item4.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent ae) {
 
@@ -344,7 +344,7 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 				}
 			});
 
-			JMenuItem item5 = new JMenuItem("Line Shape: Dash2");
+			JMenuItem item5 = new JMenuItem(resource.getString("popupLineShapeDash2"));
 			item5.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent ae) {
 					setStroke(dashed2);
@@ -364,7 +364,7 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 			if (controller != null && (controller.getNetwork() instanceof ProbabilisticNetwork)
 					&& getEdge() != null && getEdge().isChangeDirectionSupported()
 					&& !getLearningLineSelection()) {
-				JMenuItem invertEdgeItem = new JMenuItem("Invert Edge");
+				JMenuItem invertEdgeItem = new JMenuItem(resource.getString("popupInvertEdge"));
 				invertEdgeItem.addActionListener(new ActionListener() {
 					public void actionPerformed(ActionEvent ae) {
 						Edge edge = getEdge();

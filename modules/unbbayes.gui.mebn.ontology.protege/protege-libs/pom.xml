@@ -220,7 +220,7 @@
 		</plugins>
 	</build>
 	<description>Protege 4.1 jars for the Protege based ontology editor, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
-	<url>https://unbbayes.github.io/unbbayes/</url>
+	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
 			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
@@ -231,7 +231,7 @@
 		<developer>
 			<name>The UnBBayes contributors</name>
 			<organization>UnBBayes</organization>
-			<organizationUrl>https://unbbayes.github.io/unbbayes/</organizationUrl>
+			<organizationUrl>https://unbbayes.org/unbbayes/</organizationUrl>
 		</developer>
 	</developers>
 	<scm>

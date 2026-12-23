@@ -5,8 +5,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.Set;
 
 import unbbayes.gui.HierarchicTree;
 import unbbayes.io.NetworkCompilationLogManager;
@@ -265,7 +267,9 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
      *  @deprecated use {@link #isConnected()} instead.
      */
     public void verifyConectivity() throws Exception {
-        List<Node> visitados = new ArrayList<Node>(nodeList.size());
+        // a set: the propagation checks the connectivity after every run (JunctionTreeAlgorithm), and a list's
+        // contains made each check quadratic in the number of nodes (#2692)
+        Set<Node> visitados = new HashSet<Node>(nodeList.size() * 2);
         if (nodeList.size() <= 1) {
             return;
         }
@@ -294,7 +298,7 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
     /**
      * Depth first search to verify connectivity.
      */
-    private void dfsConnectivity(Node no, List<Node> visitados) {
+    private void dfsConnectivity(Node no, Set<Node> visitados) {
         visitados.add(no);
         for (int i = 0; i < no.getAdjacents().size(); i++) {
             Node aux = no.getAdjacents().get(i);

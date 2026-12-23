@@ -1,9 +1,10 @@
 <?xml version="1.0" ?>
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
 <!-- This is medical metaphor plugin (module plugin). -->
-<plugin id="unbbayes.metaphor" version="1.2.3">
+<plugin id="unbbayes.metaphor" version="1.3.0">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <!-- 4.38.64: the first core that draws a plug-in's .svg icon (#1810) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.38.64" match="greater-or-equal"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">
@@ -11,7 +12,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.metaphor" path="unbbayes.metaphor-1.2.3-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.metaphor" path="unbbayes.metaphor-1.3.0-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
     </runtime>
@@ -20,7 +21,7 @@
         <parameter id="name" value="Medical Metaphor" />
         <parameter id="builder" value="unbbayes.metaphor.extension.MetaphorModule" />
 		<parameter id="description" value="Medical Metaphor Project" />
-		<parameter id="icon" value="open.png" />
+		<parameter id="icon" value="metaphor.svg" />
 		<parameter id="category" value="tool" />
     </extension>
 </plugin>

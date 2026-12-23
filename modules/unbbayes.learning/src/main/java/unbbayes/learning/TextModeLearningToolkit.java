@@ -483,7 +483,13 @@ for2:       for (int j = 0; j < parentsLength; j++) {
 	public ProbabilisticNetwork instantiateProbabilisticNetwork(
 			List<LearningNode> nodeList) {
 		ProbabilisticNetwork net = new ProbabilisticNetwork("NewNetwork");
-		boolean direction = true;
+		// Mutual parents are an edge the learner left undirected. It stays an undirected edge, but only one
+		// end keeps the other as a parent: the one a DAG of the class picks (#391, #1672). Tools > Learning
+		// orients them the same way (ProbabilisticController, #1906).
+		java.util.Set<String> undirected = new java.util.HashSet<String>();
+		for (Node[] arc : ClassOrientation.orientMutualParents(nodeList)) {
+			undirected.add(arc[0].getName() + "\u0000" + arc[1].getName());
+		}
 		int length  = nodeList.size(); 
 		for (int i = 0; i < length; i++) {
 			Node child = nodeList.get(i);
@@ -498,16 +504,8 @@ for2:       for (int j = 0; j < parentsLength; j++) {
 			for (int j = 0; j < child.getParents().size(); j++) {
 				Node parent = (Node)child.getParents().get(j);
 				parent.getChildren().add(child);
-				for(int k = 0 ; k < parent.getParents().size() && direction; k++){
-					Node tempNode = (Node)parent.getParents().get(k);
-					if(tempNode == child){
-						parent.getParents().remove(k);
-						direction = false;
-					}                      		
-				}                 
 				Edge edge = new Edge(parent, child);
-				edge.setDirection(direction);                	
-				direction = true;
+				edge.setDirection(!undirected.contains(parent.getName() + "\u0000" + child.getName()));
 				net.getEdges().add(edge);
 			}
 			

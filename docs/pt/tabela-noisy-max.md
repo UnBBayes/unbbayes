@@ -7,8 +7,8 @@ quando *só* aquela causa está presente. O plug-in *NoisyMax* acrescenta isso, 
 Noisy-XOR e Noisy-ADD, ao editor de tabelas. Leva uns dez minutos.
 
 *In English: [Fill a table with Noisy-MAX](../tutorials/noisy-max.md).
-Sem o editor, em código Java (em inglês):
-[Fill a table with Noisy-MAX with the API](../tutorials/noisy-max-api.md).*
+Sem o editor, em código Java:
+[Preencher uma tabela com Noisy-MAX com a API](tabela-noisy-max-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
 [Sua primeira rede bayesiana](primeira-rede.md), que mostra como abrir uma rede, compilá-la e inserir evidências.
@@ -48,7 +48,7 @@ Um paciente pode ter um resfriado (**Cold**, 30 % dos pacientes), gripe (**Flu**
 (**Malaria**, 1 %), e qualquer um deles pode dar febre. Cada nó é `no` (não) ou `yes` (sim). A tabela de
 **Fever** tem oito colunas, uma para cada combinação das três causas, e ainda está vazia: todas as colunas dizem
 *sem febre*. Ao lado da aba **Tabela** (*Table*), o plug-in acrescenta três abas: **Noisy Average**,
-**Noisy Min/Max/XOR/Add** e **Noisy OR+/OR-**.
+**Noisy Min/Max/XOR/Add** e **Noisy OR+/OR-**. Cada aba tem seu próprio ícone. Desde o NoisyMax 0.2.0, os ícones são desenhos SVG: ficam nítidos em qualquer escala de tela e acompanham o tema claro ou escuro.
 
 ## 2. Um número por causa
 
@@ -93,7 +93,7 @@ com as duas, o paciente escapa da febre só se as duas falharem, 0,2 × 0,1 = 0,
 
 ## 4. Compile e pergunte por quê
 
-1. Clique em **Compilar árvore de junção** (*Compile Bayesian Network*) na barra de ferramentas. Leia a
+1. Clique em **Compilar rede bayesiana** (*Compile Bayesian Network*) na barra de ferramentas. Leia a
    probabilidade de febre em **Fever**.
 2. O paciente tem febre: na árvore de evidências, sob **Fever**, dê um duplo clique em **yes**.
 3. Clique em **Propagar as evidências** (*Propagate evidence*).
@@ -126,5 +126,4 @@ de edição, e os quatro nós da rede ficam com as mesmas probabilidades de ante
 
 ## Próximos passos
 
-- [Fill a table with Noisy-MAX with the API](../tutorials/noisy-max-api.md) (em inglês): a mesma tabela em
-  código Java.
+- [Preencher uma tabela com Noisy-MAX com a API](tabela-noisy-max-api.md): a mesma tabela em código Java.

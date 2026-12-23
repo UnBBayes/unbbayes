@@ -1,0 +1,19 @@
+ .../java/unbbayes/learning/mebn/DoublePass.java    | 296 ++++++++
+ .../main/java/unbbayes/learning/mebn/H9Query.java  |  68 +-
+ .../java/unbbayes/learning/mebn/RoundTrip.java     |  16 +-
+ .../unbbayes/prs/mebn/ssbn/DoublePosterior.java    | 302 ++++++++
+ .../java/unbbayes/prs/mebn/ssbn/EntityTree.java    |  30 +-
+ .../java/unbbayes/prs/mebn/ssbn/HeadlessMebn.java  | 830 +++++++++++++++++++++
+ .../unbbayes/prs/mebn/ssbn/HeadlessMebnCli.java    | 161 ++++
+ .../io/mebn/UbfIO/PluginResources_pt.properties    |   3 +
+ src/main/java/unbbayes/assistant/ChatClient.java   |  51 +-
+ src/main/java/unbbayes/gui/AboutPane.java          |  23 +
+ src/main/java/unbbayes/gui/NetworkWindow.java      |   4 +
+ src/main/java/unbbayes/gui/PNEditionPane.java      |   4 +
+ .../java/unbbayes/gui/resources/GuiResources.java  |   2 +
+ .../unbbayes/gui/resources/GuiResources_pt.java    |   4 +-
+ .../java/unbbayes/gui/util/AccessibleNames.java    | 118 +++
+ .../jpf/PluginAwareFileExtensionIODelegator.java   |   6 +-
+ .../manager/UnBBayesPluginContextHolder.java       |  61 +-
+ src/main/resources/html/Colaborators.html          |   2 +-
+ 18 files changed, 1951 insertions(+), 30 deletions(-)

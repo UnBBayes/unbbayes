@@ -39,6 +39,13 @@ type, and its messages. Unzip it into `plugins/` too, and start UnBBayes in Japa
 `JAVA_OPTS="-Duser.language=ja" ./unbbayes.sh`. The rest of UnBBayes, and the MSBN window, stay in English, and
 four OOBN texts are not translated yet ([#520](https://github.com/UnBBayes/unbbayes/issues/520)).
 
+### Find the plug-in
+
+Open **File > New...**: **OOBN** and **MSBN** have their own icons, next to the core's **BN**. Since OOBN 1.4.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
+
+![File > New... with BN, MSBN and OOBN and their icons](../assets/tutorials/oobn/light/00-menu.png#only-light)
+![File > New... with BN, MSBN and OOBN and their icons](../assets/tutorials/oobn/dark/00-menu.png#only-dark)
+
 ## The model
 
 The plug-in folder has the example `examples/oobn/StarTrek/`

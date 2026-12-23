@@ -146,6 +146,8 @@ public class OutputSchemaTest {
 		ok("rename_node", "{'name':'Z','new_name':'Zed'}");
 		ok("set_states", "{'name':'Zed','states':['a','b','c']}");
 		ok("move_node", "{'name':'Zed','x':10,'y':20}");
+		// #1729: the whole network is laid out; Zed at (10, 20) is sure to move, so "moved" has entries
+		ok("layout_network", "{}");
 		ok("set_explanation", "{'name':'Zed','description':'hi','explanation':true}");
 		ok("set_node_color", "{'name':'Zed','color':'#ff0000'}");
 		ok("set_hierarchy", "{'hierarchy':['X',{'folder':'F','items':['S']}]}");
@@ -157,6 +159,19 @@ public class OutputSchemaTest {
 		ok("save_network", "{'path':'output-schema-test.net'}");
 		ok("new_network", "{'name':'N2'}");
 		ok("create_network", "{'name':'Flu','nodes':[{'name':'Flu','states':['yes','no'],'cpt':[[0.1,0.9]]}]}");
+		// #2286: the optional lists of create_network's result, filled: a node with no table (defaultTables, defaultTableReasons),
+		// a table with a row left out (defaultRows) and an arc refused (refusedArcs); Claude Desktop validated this and rejected it
+		JSONObject partial = ok("create_network", "{'name':'Partial','nodes':["
+				+ "{'name':'A','states':['y','n']},"
+				+ "{'name':'B','states':['y','n'],'parents':['A'],'cpt':[{'given':{'A':'y'},'probabilities':[0.9,0.1]}]},"
+				+ "{'name':'C','states':['y','n'],'parents':['B'],'cpt':[[0.5,0.5],[0.5,0.5]]}]}");
+		assertEquals("A", partial.getJSONObject("data").getJSONArray("defaultTables").getString(0));
+		assertTrue(partial.getJSONObject("data").getJSONObject("defaultTableReasons").has("A"));
+		assertTrue(partial.getJSONObject("data").getJSONArray("defaultRows").length() > 0);
+		// a create_network that fails leaves the network that was open as it was: nothing is created (#2286)
+		JSONObject refused = call("create_network", "{'name':'Broken','nodes':[{'name':'X','states':['y','n'],'cpt':[[0.9,0.5]]}]}");
+		assertTrue(!refused.getBoolean("ok"));
+		assertEquals("Partial", ok("describe_network", "{}").getJSONObject("data").getString("name"));
 		ok("bayes_update", "{'prior':0.01,'results':[{'sensitivity':0.9,'false_positive_rate':0.1,'result':'positive'}]}");
 		ok("open_network", "{'path':'car_buyer.net'}");
 		ok("expected_utilities", "{}");

@@ -29,7 +29,7 @@ public class MCResources extends ListResourceBundle {
 		{"textFileFilter","Text (.txt)"},
 		
 		{"mcTitle", "Sampling / Simulation"},
-		{"sampleSizeLbl", "Sample size :"},
+		{"sampleSizeLbl", "Sample size:"}, // no space before the colon (#552)
 		{"ok", "OK"},
 		
 		{"success", "Success"},

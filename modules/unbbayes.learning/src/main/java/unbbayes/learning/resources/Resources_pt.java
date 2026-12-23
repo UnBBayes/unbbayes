@@ -68,6 +68,33 @@ public class Resources_pt extends ListResourceBundle {
 		{"metricLabel","Métrica:"},
 		{"parameterLabel","Parâmetro:"},
 		{"progressVariableLabel","Variável: "},
+		// média sobre reamostras bootstrap na janela do algoritmo (#1863)
+		{"bootstrapCheck","Média sobre reamostras bootstrap"},
+		{"bootstrapTooltip","<html>Só Tabu e HillClimbing: aprende a estrutura em cada reamostra dos dados e mantém<br>os arcos encontrados em mais que a fração do limiar delas. Leva cerca de reamostras \u00d7 uma execução.</html>"},
+		{"pcBoundLabel","PC-stable: {0} linhas por grau de liberdade"},
+		{"pcNoBoundLabel","PC-stable: sem limite para testes esparsos"},
+		{"pcNoLimitCheck","Sem limite (pode ser lento)"},
+		{"pcNoLimitTooltip","<html>Só PC-stable e PC-stable-DAG: testa cada par por menos linhas que o teste tenha.<br>Em dados largos ou esparsos isso pode levar horas; com o limite leva segundos, mas pode perder arcos com poucos dados.</html>"},
+		{"bootstrapResamplesLabel","Reamostras:"},
+		{"bootstrapThresholdLabel","Limiar de força do arco:"},
+		{"bootstrapSeedLabel","Semente:"},
+		{"bootstrapProgress","Reamostra {0} de {1}"},
+		{"bootstrapCancel","Cancelar execução"},
+		{"bootstrapResamplesError","O número de reamostras deve ser um inteiro maior ou igual a 1, como 50."},
+		{"bootstrapThresholdError","O limiar de força do arco deve ser um número de 0 até 1 (sem incluir o 1), como 0,5."},
+		{"bootstrapSeedError","A semente deve ser um número inteiro, como 1."},
+		{"bootstrapCompleteDataError","A média bootstrap precisa de dados completos:\n{0}\nDesmarque-a para aprender com dados faltantes."},
+		{"bootstrapFailed","A média bootstrap falhou:\n{0}"},
+		// o passo da estrutura: arcos que um DAG da classe aprendida pode apontar para qualquer lado (#1906)
+		{"reversibleArcTooltip","<html>Os dados não dizem para que lado este arco aponta: a classe aprendida o deixa sem direção.<br>Clique nele para invertê-lo. Não aponte dois desses arcos para um mesmo nó a partir de dois nós não ligados.</html>"},
+		{"classLeftWarning","Os arcos que você inverteu dão uma rede fora da classe de equivalência aprendida:\nela tem uma estrutura em v (dois arcos para um mesmo nó vindos de dois nós não ligados) que a classe não tem, ou perde uma que ela tem.\nAs probabilidades são aprendidas mesmo assim, mas os dados se ajustam pior a esta rede.\nOs arcos tracejados podem ser invertidos sem sair da classe desde que dois deles não apontem para um mesmo nó a partir de dois nós não ligados."},
+		// o assistente de aprendizagem de parâmetros por verossimilhança (#1668)
+		{"likelihoodParameterLearningName","Aprendizagem de parâmetros por verossimilhança"},
+		{"openNetworkToTrain","Abrir rede para treinar"},
+		{"openTrainingData","Abrir dados de treinamento"},
+		{"skippedCellsMessage","{0} célula(s) dos dados de treinamento foram ignoradas:\n"},
+		{"skippedCellsAndMore","... e mais {0}."},
+		{"skippedCellsTitle","Dados de treinamento"},
 	};
 
 }

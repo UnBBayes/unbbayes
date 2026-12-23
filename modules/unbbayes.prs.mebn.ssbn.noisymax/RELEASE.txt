@@ -1,3 +1,28 @@
+UNBBAYES PLUGIN - MEBN with Noisy MAX VERSION 0.0.6
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+
+BUG LIST
+Number	Request ID	Summary
+1	2544		The README.txt in the plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page (https://unbbayes.org/unbbayes/get-started/install/).
+
+
+UNBBAYES PLUGIN - MEBN with Noisy MAX VERSION 0.0.5
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Numbered per release from here on (docs/design/versioning.md, section 4).
+
+BUG LIST
+Number	Request ID	Summary
+1	573		In the dark theme, the SSBN Algorithm tab of MEBN Options showed the error margin (5.0E-5) in light grey on a white field; the field now takes the theme's colours.
+
+
+UNBBAYES PLUGIN - MEBN with Noisy MAX VERSION 0.0.4
+----------------------------
+Released with UnBBayes 4.49.0. No bug fixes or features: the version step came with the build change to the
+org.unbbayes Maven groupId and Central's POM metadata (#1474). This section was missing when 4.49.0 shipped (#2315).
+
+
 UNBBAYES PLUGIN - MEBN with Noisy MAX VERSION 0.0.3
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.

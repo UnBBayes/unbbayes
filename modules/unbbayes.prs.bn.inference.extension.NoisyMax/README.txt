@@ -1,3 +1,16 @@
+MAVEN CENTRAL
+-------------
+From its 0.2.0 release, the NoisyMax plug-in is published to Maven Central (#2059):
+
+    <dependency>
+        <groupId>org.unbbayes</groupId>
+        <artifactId>unbbayes.prs.bn.inference.extension.NoisyMax</artifactId>
+        <version>0.2.0</version>
+    </dependency>
+
+It depends on the core (org.unbbayes:unbbayes) it was released on, also from Maven Central. The desktop
+application still loads it from the plug-in zip in its plugins folder.
+
 CONFIGURING MAVEN
 ------------------
 

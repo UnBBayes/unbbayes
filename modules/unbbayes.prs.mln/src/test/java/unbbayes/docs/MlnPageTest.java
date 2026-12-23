@@ -63,7 +63,7 @@ public class MlnPageTest {
 				new String[] { "Most likely world", "Infer runs that agree (of 10)", "smokes", "doesn't smoke",
 						"Exact", "Tuffy, lowest", "Tuffy, highest", "not listed" } },
 			{ "docs/pt/mln.md", "Ramo", "Itens", "Predicado", "Peso", "Fórmula",
-				new String[] { "Mundo mais provável", "Execuções do Infer que concordam (de 10)", "fuma", "não fuma",
+				new String[] { "Mundo mais provável", "Execuções que concordam (de 10)", "fuma", "não fuma",
 						"Exata", "Tuffy, menor", "Tuffy, maior", "não listada" } },
 		});
 	}

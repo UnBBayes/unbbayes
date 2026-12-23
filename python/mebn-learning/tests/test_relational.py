@@ -11,6 +11,7 @@ import pytest
 from mebn_learning.cli import main
 from mebn_learning.dataio import read_dataset
 from mebn_learning.datasets import DATASETS
+from mebn_learning.learn import references_left_out
 from mebn_learning.relational import (
     MAIN,
     SENSITIVITY,
@@ -277,3 +278,149 @@ def test_fixtures_match_their_generator(tmp_path):
     for f in sorted((tmp_path / "f").rglob("*")):
         if f.is_file():
             assert f.read_bytes() == (FIXTURES / f.relative_to(tmp_path / "f")).read_bytes(), f
+
+
+def test_sqlite_keeps_user_tables_whose_names_start_with_sqlite(tmp_path):
+    """Only SQLite's own ``sqlite_`` tables are skipped; ``SqliteOrders`` and ``sqlite1data`` are user tables."""
+    db = tmp_path / "s.sqlite"
+    con = sqlite3.connect(db)
+    for name in ("SqliteOrders", "sqlite1data"):
+        con.execute(f'CREATE TABLE "{name}" (id INTEGER PRIMARY KEY, v TEXT)')
+        con.execute(f"INSERT INTO \"{name}\" VALUES (1, 'a')")
+    con.execute("CREATE TABLE t (id INTEGER PRIMARY KEY, o INTEGER REFERENCES SqliteOrders(id))")
+    con.execute("CREATE TABLE u (id INTEGER PRIMARY KEY AUTOINCREMENT)")  # makes SQLite's own sqlite_sequence
+    con.execute("INSERT INTO u DEFAULT VALUES")
+    con.commit()
+    con.close()
+    raw = load_sqlite(db)
+    assert set(raw.tables) == {"SqliteOrders", "sqlite1data", "t", "u"}  # sqlite_sequence is skipped
+
+
+def test_sqlite_table_name_with_a_double_quote_and_a_path_with_special_characters(tmp_path):
+    """A quote in a table name is doubled; a path with ?, # and % opens through the read-only URI."""
+    odd = tmp_path / "dir with #, ? and %25"
+    odd.mkdir()
+    db = odd / "a#b?c.sqlite"
+    con = sqlite3.connect(db)
+    con.execute('CREATE TABLE "we""ird" (id INTEGER PRIMARY KEY, kind TEXT)')
+    con.executemany('INSERT INTO "we""ird" VALUES (?, ?)', [(1, "a"), (2, "b")])
+    con.execute('CREATE TABLE "child" (id INTEGER PRIMARY KEY, parent INTEGER REFERENCES "we""ird"(id))')
+    con.execute('INSERT INTO "child" VALUES (1, 2)')
+    con.commit()
+    con.close()
+    before = db.read_bytes()
+    raw = load_sqlite(db)
+    assert set(raw.tables) == {'we"ird', "child"}
+    assert raw.tables['we"ird'].data["kind"] == ["a", "b"]
+    assert [(f.table, f.references) for f in raw.foreign_keys] == [("child", 'we"ird')]
+    assert db.read_bytes() == before  # opened read-only
+
+
+def test_table_order_is_referenced_first_with_ties_by_name_whatever_the_file_order(tmp_path):
+    """Two schema files that list the same tables in different orders give the same template order."""
+    import shutil
+
+    orders = []
+    for k, reverse in enumerate((False, True)):
+        folder = tmp_path / f"f{k}"
+        shutil.copytree(FIXTURES / "uw-cse-like", folder)
+        spec = json.loads((folder / "database.json").read_text())
+        spec["tables"] = dict(reversed(list(spec["tables"].items()))) if reverse else spec["tables"]
+        (folder / "database.json").write_text(json.dumps(spec))
+        loaded = preprocess(load_csv_database(folder))
+        orders.append(loaded.order)
+        tables = [a.split(".")[0] for a in loaded.order]
+        first = {t: tables.index(t) for t in dict.fromkeys(tables)}
+        for f in load_csv_database(folder).foreign_keys:
+            if f.references != f.table and f.table in first and f.references in first:
+                assert first[f.references] < first[f.table]
+        # worked by hand: course and person have no references and course comes first by name; then person (both link tables
+        # wait for it); then advisedBy (references person), then taughtBy (references course and person)
+        from mebn_learning.relational import _table_order
+
+        assert _table_order(load_csv_database(folder)) == ["course", "person", "advisedBy", "taughtBy"]
+        assert list(first) == ["course", "person"]  # the two link tables have no attributes, so no template
+    assert orders[0] == orders[1]
+
+
+def _database(tables: list[str], references: list[tuple[str, str]]) -> RawDatabase:
+    """Tables with one column each, listed in the given file order, and the declared foreign keys."""
+    raw = {t: RawTable(t, ["x"], {"x": [1]}, primary_key=[]) for t in tables}
+    return RawDatabase("t", raw, [ForeignKey(a, ("x",), b) for a, b in references])
+
+
+def _order(tables, references=()):
+    from mebn_learning.relational import _table_order
+
+    return _table_order(_database(list(tables), list(references)))
+
+
+def test_the_next_table_is_the_first_by_name_among_those_whose_references_are_placed():
+    """Issue #1795: written out by hand; a tie-break by any other key, or by file order, fails one of these."""
+    # no references: the order is by name whatever the file order; a file-order tie-break gives ["b", "a", "c"] here
+    assert _order(["b", "a", "c"]) == ["a", "b", "c"] == _order(["c", "b", "a"])
+    # x waits for z; y does not: y, z are ready at the start, y is first by name, then z, then x
+    assert _order(["x", "z", "y"], [("x", "z")]) == ["y", "z", "x"]
+    # a greedy walk down the references (depth first) would give z, x, y; by-name readiness gives y first
+    assert _order(["z", "y", "x"], [("x", "z")]) == ["y", "z", "x"]
+    # a table with two references waits for both
+    assert _order(["t", "a", "b", "c"], [("t", "c"), ("t", "a")]) == ["a", "b", "c", "t"]
+
+
+def test_names_are_compared_by_code_point_case_sensitive_and_without_a_locale():
+    assert _order(["dispat", "Bio"]) == [
+        "Bio",
+        "dispat",
+    ]  # a case-insensitive or locale order gives Bio, dispat only by luck
+    assert _order(["bio", "Dispat"]) == ["Dispat", "bio"]  # here a case-insensitive order would put bio first
+    assert _order(["a", "B", "_", "9"]) == ["9", "B", "_", "a"]  # '9' < 'B' < '_' < 'a'
+
+
+def test_every_declared_reference_counts_but_a_self_reference_does_not():
+    # a reference that no relation would use later still makes the table wait
+    assert _order(["a", "b"], [("a", "b")]) == ["b", "a"]
+    # a table that references itself is ready when its other references are placed
+    assert _order(["a", "b"], [("a", "a")]) == ["a", "b"]
+    assert _order(["a", "b"], [("a", "a"), ("a", "b")]) == ["b", "a"]
+
+
+def test_a_cycle_places_the_first_remaining_table_by_name_and_the_known_limit():
+    assert _order(["b", "a"], [("a", "b"), ("b", "a")]) == ["a", "b"]  # a two-table cycle
+    # known limit: A references M, M references N, N references M: the cycle M, N is entered by name, A is placed first
+    assert _order(["N", "M", "A"], [("A", "M"), ("M", "N"), ("N", "M")]) == ["A", "M", "N"]
+
+
+def test_a_relation_dropped_at_import_is_a_warning_in_import_learn_and_the_report(tmp_path, capsys):
+    """#2118: "relation skipped: N rows have no target" is lost structure; it names the relation and the row count, in both commands and the report."""
+    import shutil
+
+    src = tmp_path / "uw"
+    shutil.copytree(FIXTURES / "uw-cse-like", src)
+    rows = (src / "advisedBy.csv").read_text().splitlines()
+    _, cells = rows[1].split(",")
+    rows[1] = f",{cells}"  # the first row has no p_id
+    (src / "advisedBy.csv").write_text("\n".join(rows) + "\n")
+    assert main(["import", str(src), str(tmp_path / "d")]) == 0
+    err = capsys.readouterr().err
+    assert "WARN relation skipped at import: advisedBy.p_id: 1 rows have no target" in err
+    marker = json.loads((tmp_path / "d" / "import-warnings.json").read_text())
+    assert [(n["table"], n["column"]) for n in marker] == [("advisedBy", "p_id")]
+    assert "## WARNING: relations dropped" in (tmp_path / "d" / "import-report.md").read_text()
+    assert main(["learn", str(tmp_path / "d")]) == 0
+    assert "WARN relation skipped at import: advisedBy.p_id: 1 rows have no target" in capsys.readouterr().err
+    report = (tmp_path / "d" / "learned" / "report.md").read_text()
+    assert "## WARNING: references left out" in report
+    assert "relation `advisedBy.p_id`: 1 rows have no target" in report
+    theory = json.loads((tmp_path / "d" / "learned" / "theory.json").read_text())
+    assert [(n["table"], n["column"], n["rows"]) for n in theory["references_left_out"]] == [("advisedBy", "p_id", 1)]
+    assert len(references_left_out(theory)) == 1
+
+
+def test_a_clean_import_has_no_warning_file_and_no_warning_section(tmp_path, capsys):
+    assert main(["import", str(FIXTURES / "uw-cse-like"), str(tmp_path / "d")]) == 0
+    assert "WARN" not in capsys.readouterr().err
+    assert not (tmp_path / "d" / "import-warnings.json").exists()
+    assert main(["learn", str(tmp_path / "d")]) == 0
+    assert "WARNING" not in (tmp_path / "d" / "learned" / "report.md").read_text()
+    theory = json.loads((tmp_path / "d" / "learned" / "theory.json").read_text())
+    assert "references_left_out" not in theory and references_left_out(theory) == []

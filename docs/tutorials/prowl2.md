@@ -83,6 +83,8 @@ double-click **Object_MFrag**.
 and the region where the object is (**rgn = Location(obj)**). With PR-OWL 2 the OWL reasoner answers these
 questions from the ontology's classes and properties; there is no PowerLoom file to load.
 
+Next to **MTheory**, the PR-OWL 2 plug-in adds the **Property2Node** and **Imports** tabs, each with its icon. Since PR-OWL 2 text mode 1.1.0, the icons are SVG drawings: they stay sharp at any display scale and follow the light or dark theme.
+
 ## 3. Choose the PR-OWL 2 knowledge base
 
 The tool bar says **KB: Default**: the PowerLoom knowledge base of the MEBN tutorial, which knows nothing about
@@ -287,6 +289,38 @@ reasons for suspicion stay unlikely, because the data says nothing about them:
     ```
 
     For UnBBayes in general, see [Cite UnBBayes](../project/cite.md).
+
+## A second example: public procurement red flags
+
+The repository also has a larger PR-OWL 2 example, `examples/mebn/ProcurementRedFlags/` (#1983): red flags in
+public procurement (a bidding cartel, a buyer that steers awards, firms that are related, cover bids) as an MTheory
+of 20 MFrags, with hidden variables and noisy-or tables. It is in the repository, not in the plug-in's ZIP. **Every
+probability in it is illustrative: it is not a model of any real organisation.** Copy the folder
+(`ProcurementRedFlags.ubf` and `ProcurementRedFlags.owl`, kept together) to your computer.
+
+Open it as in [step 1](#1-open-the-ontology): **File > Open...**, choose `ProcurementRedFlags.ubf`, and when
+UnBBayes asks which reader to use, choose **UnBBayes File with PR-OWL 2 and structural reasoner**.
+
+![The question "I/O extension conflict" with UnBBayes File with PR-OWL 2 and structural reasoner chosen, for ProcurementRedFlags.ubf](../assets/tutorials/prowl2-procurement/light/01-reader.png#only-light)
+![The question "I/O extension conflict" with UnBBayes File with PR-OWL 2 and structural reasoner chosen, for ProcurementRedFlags.ubf](../assets/tutorials/prowl2-procurement/dark/01-reader.png#only-dark)
+
+The MEBN editor opens with the MTheory tree. Double-click **Rigging_MF**: its resident node **Collusion(l)** is a
+noisy-or of three causes, an active cartel in the lot's market, a buyer that steers awards and two tenderers that
+are related; they are the input nodes of the MFrag. The model's description (select the MTheory) lists the hidden
+variables and where the numbers come from.
+
+![The MEBN editor with Rigging_MF selected in the MTheory tree and the MFrag open; the file stores no node positions, so its nodes sit in the top left corner of the canvas](../assets/tutorials/prowl2-procurement/light/02-collusion.png#only-light)
+![The MEBN editor with Rigging_MF selected in the MTheory tree and the MFrag open; the file stores no node positions, so its nodes sit in the top left corner of the canvas](../assets/tutorials/prowl2-procurement/dark/02-collusion.png#only-dark)
+
+**The file ships the model without a scene.** It has no individuals (no market, lot or organisation), so a query
+such as Collusion(L1) has nothing to ask about in the editor, and the nodes of each MFrag have no stored positions
+(they start in one corner, as above: drag them apart). The query is run by a test instead:
+[`ProcurementRedFlagsTest`](../../modules/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/java/unbbayes/prs/mebn/prowl2/procurement/ProcurementRedFlagsTest.java)
+adds a small scene (market M1, lot L1 of period Q3, two tenderers O1 and O2 and the person H1 who may control both),
+asks the same kind of query and checks the answer against a hand calculation to four decimals: the probability of
+**CartelActive(M1, Q3)** is **0.1592** and that of **Collusion(L1)** is **0.1702**, the noisy-or of the cartel, the
+steering buyer and the related tenderers. A scene to open in the editor, and stored node positions, are a later
+feature.
 
 ## Known issues
 

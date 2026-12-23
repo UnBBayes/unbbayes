@@ -29,8 +29,11 @@ public class IconController extends unbbayes.controller.IconController {
 		if (mTheoryViewIcon != null) {
 			return mTheoryViewIcon;
 		} else {
-			mTheoryViewIcon = new ImageIcon(getClass().getResource(
-					"/icons/mtheory-view.gif"));
+			// SVG that follows the theme (#1805), loaded with SvgIcons.fromUrl, which every
+			// core from 4.48.85 has; the old bitmap is the fallback
+			mTheoryViewIcon = svgOrBitmap(
+					unbbayes.gui.SvgIcons.fromUrl(getClass().getResource("/icons/svg/mtheory-view.svg")),
+					"/icons/mtheory-view.gif");
 			return mTheoryViewIcon;
 		}
 	}	

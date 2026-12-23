@@ -71,6 +71,7 @@ public class SplitToggleButton extends JToggleButton implements ActionListener{
     
     this.dropDownButton  = new BasicArrowButton(orientation);
     dropDownButton.addActionListener(this);
+    nameAfterOwnToolTip(dropDownButton);
     dropDownButton.setPreferredSize(new Dimension(15, 40));
     dropDownButton.setMaximumSize(dropDownButton.getPreferredSize());
 
@@ -94,6 +95,47 @@ public class SplitToggleButton extends JToggleButton implements ActionListener{
 	this.setContentAreaFilled(false);// hide background
 	this.setRolloverEnabled(false);	
     
+  }
+
+  /**
+   * Sets the tool tip and names the button, its arrow and (unless it has a tool tip of its own) its main half
+   * after it, so VoiceOver and UI automation read the text instead of an unnamed button (#2385, like the network
+   * window's toolbars in #1853). Swing takes the name from a button's text, and these have none (a blank text, an
+   * icon or an arrow), so the name stays empty even with a tool tip. The tool tip is already translated, so the
+   * name is in UnBBayes' language. A main half that gets its own tool tip later (the plug-in node button of the
+   * edition tool bar) is named after that one.
+   * @param text the tool tip; {@code null} or blank leaves the names as they are
+   */
+  @Override
+  public void setToolTipText(String text) {
+    super.setToolTipText(text);
+    if (text == null || text.trim().isEmpty()) {
+      return;
+    }
+    this.getAccessibleContext().setAccessibleName(text);
+    nameUnlessItHasItsOwn(this.dropDownButton, text);
+    nameUnlessItHasItsOwn(this.mainButton, text);
+  }
+
+  /** Names a half after {@code text}, unless it has a tool tip of its own (then its name is that one). */
+  private static void nameUnlessItHasItsOwn(AbstractButton half, String text) {
+    if (half == null) {
+      return;
+    }
+    String own = half.getToolTipText();
+    half.getAccessibleContext().setAccessibleName(own == null || own.trim().isEmpty() ? text : own);
+  }
+
+  /** Keeps a half's name equal to its own tool tip when it gets one later (or a new one). */
+  private static void nameAfterOwnToolTip(AbstractButton half) {
+    half.addPropertyChangeListener("ToolTipText", new java.beans.PropertyChangeListener() {
+      public void propertyChange(java.beans.PropertyChangeEvent event) {
+        Object now = event.getNewValue();
+        if (now instanceof String && !((String) now).trim().isEmpty()) {
+          ((AbstractButton) event.getSource()).getAccessibleContext().setAccessibleName((String) now);
+        }
+      }
+    });
   }
 
   /**
@@ -168,6 +210,7 @@ public class SplitToggleButton extends JToggleButton implements ActionListener{
 		this.mainButton = mainButton;
 		if (this.mainButton != null) {
 			this.mainButton.setContentAreaFilled(false);
+			nameAfterOwnToolTip(this.mainButton);
 			this.add(this.mainButton, BorderLayout.CENTER);
 		}
 		this.repaint();

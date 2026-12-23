@@ -1,9 +1,10 @@
 <?xml version="1.0" ?>
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
 <!-- This is the plugin descriptor for UnBBayes' MEBN module. -->
-<plugin id="unbbayes.prs.mebn" version="1.20.20">
+<plugin id="unbbayes.prs.mebn" version="1.23.0">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
+        <!-- 4.37.52: the first core with SvgIcons.fromUrl and IconController.svgOrBitmap, which the icons use (#1805) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.37.52" match="greater-or-equal"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">
@@ -15,7 +16,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.prs.mebn" path="unbbayes.prs.mebn-1.20.20.jar" type="code" >
+        <library id="unbbayes.prs.mebn" path="unbbayes.prs.mebn-1.23.0-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
         <library id="iri" path="lib/iri-2.4.jar" type="code">
@@ -248,7 +249,7 @@
         <parameter id="name" value="MEBN" />
         <parameter id="builder" value="unbbayes.gui.mebn.extension.MEBNWindowBuilder" />
 		<parameter id="description" value="Multi Entity Bayesian Network" />
-		<parameter id="icon" value="new-mebn.png" />
+		<parameter id="icon" value="new-mebn.svg" />
 		<parameter id="category" value="bn" />
     </extension>
     

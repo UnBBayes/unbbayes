@@ -1,10 +1,11 @@
 <?xml version="1.0" ?>
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
 <!-- This is a plugin descriptor for Likelihood weighting Sampling and Inference module -->
-<plugin id="unbbayes.simulation.likelihoodweighting.inference" version="1.2.1">
+<plugin id="unbbayes.simulation.likelihoodweighting.inference" version="1.3.0">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
-        <import plugin-id="unbbayes.simulation.montecarlo.sampling"/>
+        <!-- core 4.38.64 or later draws the .svg icon below (UnBBayesFrame loads it with SvgIcons.fromUrl; #1807) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.38.64" match="greater-or-equal"/>
+        <import plugin-id="unbbayes.simulation.montecarlo.sampling" plugin-version="1.1.3" match="greater-or-equal"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">
@@ -12,7 +13,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.simulation.likelihoodweighting.inference" path="unbbayes.simulation.likelihoodweighting.inference-1.2.1-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.simulation.likelihoodweighting.inference" path="unbbayes.simulation.likelihoodweighting.inference-1.3.0-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
     </runtime>
@@ -21,7 +22,7 @@
         <parameter id="name" value="Likelihood Weighting Sampling" />
         <parameter id="builder" value="unbbayes.simulation.likelihoodweighting.inference.gui.extension.LikelihoodWeightingSamplingModule" />
 		<parameter id="description" value="Sampling using Likelihood Weighting" />
-		<parameter id="icon" value="sampling.png" />
+		<parameter id="icon" value="likelihood-weighting.svg" />
 		<parameter id="category" value="sampling" />
     </extension>
     <extension plugin-id="unbbayes.util.extension.core" point-id="InferenceAlgorithm" id="likelihoodWeightingAlgorithm">

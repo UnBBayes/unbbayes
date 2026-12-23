@@ -55,6 +55,7 @@ public final class StructureActions {
 		ret.add(new AddEdge());
 		ret.add(new RemoveEdge());
 		ret.add(new MoveNode());
+		ret.add(new LayoutNetwork());
 		ret.add(new SetExplanation());
 		ret.add(new HierarchyActions.SetHierarchy());
 		ret.add(new SetNodeColor());
@@ -65,8 +66,13 @@ public final class StructureActions {
 	static final ResourceBundle RESOURCES = unbbayes.util.ResourceController.newInstance()
 			.getBundle(unbbayes.actions.resources.ActionResources.class.getName());
 
-	/** Distance between automatically placed nodes, in canvas pixels. */
-	private static final int GRID = 160;
+	/**
+	 * Distance between automatically placed nodes, in canvas pixels: across, a belief card's width
+	 * ({@link unbbayes.prs.NodeCardSize#MIN_WIDTH}) and a gap, so two cards never overlap once the network compiles
+	 * (they did at 160, #1843); down, a card of up to eight states and a gap.
+	 */
+	static final int GRID_X = unbbayes.prs.NodeCardSize.MIN_WIDTH + 50;
+	static final int GRID_Y = unbbayes.prs.NodeCardSize.height(8) + 40;
 
 	/**
 	 * Checks a list of state names: at least two, no repeats, no double quotes (which the
@@ -259,12 +265,12 @@ public final class StructureActions {
 				return new double[] { args.optNumber("x", 100), args.optNumber("y", 100) };
 			}
 			for (int cell = 0;; cell++) {
-				double x = 100 + GRID * (cell % 5);
-				double y = 80 + GRID * (cell / 5);
+				double x = 100 + GRID_X * (cell % 5);
+				double y = 80 + GRID_Y * (cell / 5);
 				boolean free = true;
 				for (Node other : net.getNodes()) {
-					free &= Math.abs(other.getPosition().getX() - x) > GRID / 2
-							|| Math.abs(other.getPosition().getY() - y) > GRID / 2;
+					free &= Math.abs(other.getPosition().getX() - x) > GRID_X / 2
+							|| Math.abs(other.getPosition().getY() - y) > GRID_Y / 2;
 				}
 				if (free) {
 					return new double[] { x, y };
@@ -585,11 +591,113 @@ public final class StructureActions {
 			NodePositionEdit edit = NodePositionEdit.between(node, oldX, oldY, RESOURCES.getString("moveNodeEdit"),
 					session.refreshHook());
 			if (edit != null) {
-				session.record(edit);
+				session.recordLayout(edit); // positions only: the compiled tree stays (#633)
 			}
 			return ok("Moved " + node.getName() + " to (" + x + ", " + y + ").",
 					new JSONObject().put("name", node.getName()).put("x", x).put("y", y), edit != null)
 							.withInverse("move_node", new JSONObject().put("name", node.getName()).put("x", oldX).put("y", oldY));
+		}
+	}
+
+	/**
+	 * {@code layout_network} (#1729): places every node by {@link LayeredLayout}, causes above
+	 * effects, with no two nodes overlapping. All the moves are one undo step, and the inverse
+	 * is a {@code batch} of {@code move_node} calls that puts every node back.
+	 */
+	static final class LayoutNetwork extends AbstractAction {
+		LayoutNetwork() {
+			super("layout_network",
+					"Arranges the whole network in layers: causes above their effects, nodes spaced so none "
+							+ "overlap, arcs crossing as little as possible. Use it after building or adding "
+							+ "several nodes, instead of moving nodes one at a time with move_node. Nothing but "
+							+ "positions changes; undo puts every node back.",
+					Schema.object(), false);
+		}
+
+		@Override
+		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+			ProbabilisticNetwork net = session.requireNetwork();
+			List<Node> nodes = new ArrayList<Node>(net.getNodes());
+			java.util.Map<Node, double[]> placed = LayeredLayout.positions(nodes);
+			javax.swing.undo.CompoundEdit moves = new javax.swing.undo.CompoundEdit() {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public String getPresentationName() {
+					return RESOURCES.getString("layoutNetworkEdit");
+				}
+			};
+			JSONArray back = new JSONArray();
+			JSONArray moved = new JSONArray();
+			for (Node node : nodes) {
+				double[] to = placed.get(node);
+				double oldX = node.getPosition().getX();
+				double oldY = node.getPosition().getY();
+				node.setPosition(to[0], to[1]);
+				// one edit per node, without a refresh each; the step refreshes once, below
+				NodePositionEdit edit = NodePositionEdit.between(node, oldX, oldY,
+						RESOURCES.getString("layoutNetworkEdit"), null);
+				if (edit != null) {
+					moves.addEdit(edit);
+					back.put(new JSONObject().put("action", "move_node").put("args",
+							new JSONObject().put("name", node.getName()).put("x", oldX).put("y", oldY)));
+					moved.put(new JSONObject().put("name", node.getName()).put("x", to[0]).put("y", to[1]));
+				}
+			}
+			moves.end();
+			boolean changed = moved.length() > 0;
+			if (changed) {
+				session.recordLayout(new RefreshingEdit(moves, session.refreshHook())); // positions only: the compiled tree stays (#633)
+			}
+			ActionResult result = ok(changed
+					? "Arranged " + nodes.size() + " nodes in " + layerCount(nodes) + " layers, causes above effects."
+					: "The network is already laid out; nothing moved.",
+					new JSONObject().put("moved", moved), changed);
+			return changed ? result.withInverse("batch",
+					new JSONObject().put("actions", back).put("name", RESOURCES.getString("layoutNetworkEdit"))) : result;
+		}
+
+		private static int layerCount(List<Node> nodes) {
+			int ret = 0;
+			for (int layer : LayeredLayout.layers(nodes).values()) {
+				ret = Math.max(ret, layer + 1);
+			}
+			return ret;
+		}
+	}
+
+	/** An edit that runs a refresh after undo and redo, so the canvas repaints once for a whole layout. */
+	static final class RefreshingEdit extends javax.swing.undo.AbstractUndoableEdit {
+		private static final long serialVersionUID = 1L;
+		private final javax.swing.undo.UndoableEdit inner;
+		private final transient Runnable refresh;
+
+		RefreshingEdit(javax.swing.undo.UndoableEdit inner, Runnable refresh) {
+			this.inner = inner;
+			this.refresh = refresh;
+		}
+
+		@Override
+		public void undo() {
+			super.undo();
+			inner.undo();
+			if (refresh != null) {
+				refresh.run();
+			}
+		}
+
+		@Override
+		public void redo() {
+			super.redo();
+			inner.redo();
+			if (refresh != null) {
+				refresh.run();
+			}
+		}
+
+		@Override
+		public String getPresentationName() {
+			return inner.getPresentationName();
 		}
 	}
 

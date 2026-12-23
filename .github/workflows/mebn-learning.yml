@@ -8,10 +8,16 @@ on:
     branches: [main, 'release/**', '!release/**-commit']
     paths:
       - 'python/mebn-learning/**'
+      - 'examples/mebn/**'  # the coverage tests read the published MTheories
       - '.github/workflows/mebn-learning.yml'
   pull_request:
+    # opened/synchronize as by default, plus the draft switches: a draft runs only lint, and marking it ready
+    # runs the tests (#1625). Without `ready_for_review` here, a PR opened as a draft and then marked ready
+    # never ran the suite until its next push.
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
     paths:
       - 'python/mebn-learning/**'
+      - 'examples/mebn/**'  # the coverage tests read the published MTheories
       - '.github/workflows/mebn-learning.yml'
   workflow_dispatch:
 
@@ -20,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || ((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) && github.run_id) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || (startsWith(github.ref, 'refs/heads/release/') && github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
@@ -58,19 +64,38 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # No macOS on a pull request, and macos-15-intel elsewhere (#2070, see python.yml).
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest","macos-15-intel"]') }}
         python: ['3.11', '3.13']
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
+    # 25 for now (#2617): on macos-15-intel the suite needs about 17 minutes, so at 15 both Mac jobs were cancelled on
+    # every push with no result. Back to 15 once the suite is faster.
+    timeout-minutes: 25
     steps:
+      # The whole commit graph, with file contents fetched only when something reads them (a few megabytes more
+      # than a checkout at depth 1). tests/test_evaluation_plan_freeze.py needs it: it reads the evaluation plan at
+      # the commit each frozen version is pinned to and requires that commit to be on main. At depth 1 those
+      # commits are missing, and the test fails here instead of skipping. The repository is public, so the one
+      # old file it reads is fetched without credentials.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
       - name: Install uv
         run: python -m pip install "uv==$UV_VERSION"
-      # includes tests/test_core_checks.py: the score against brute force
+      # includes tests/test_core_checks.py: the score against brute force.
+      # -n auto runs the tests in parallel on the runner's cores (266 tests took about 4 minutes in one process, and a loaded
+      # runner came close to the job's 15-minute timeout, #2016); --timeout makes a hung test fail with its own name
+      # instead of the whole job being cancelled. No test is left out of this run.
+      # --dist worksteal: an idle worker takes tests queued for a busy one. With the default (load) one worker was handed
+      # the golden-records tests together and ran them alone for the last minute of a 2-minute local run (on macOS the
+      # last 4% of the tests took 226 of 677 s); with worksteal the four workers end within seconds of each other (#2680).
+      # --extra parquet: pyarrow, the optional extra of the RelBench loader (#2425). The Uber TL's ruling: the parquet
+      # tests must really run here, not be skipped, so the job installs the extra.
       - name: Test
-        run: uv run --python "${{ matrix.python }}" --managed-python pytest
+        run: uv run --python "${{ matrix.python }}" --managed-python --extra parquet pytest -n auto --dist worksteal --timeout 300

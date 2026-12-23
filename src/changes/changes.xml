@@ -8,7 +8,208 @@
 	</properties>
 	<body>
 	
-		<release version="4.49.0" date="unreleased" description="Fixes after 4.48.85 and the Maven Central coordinates (org.unbbayes). Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2775">
+				PR-OWL 2 1.2.15: opening a PR-OWL 2 file, and a MEDG decision model that is read through it, no longer waits for the reasoner in whole 0.9-second steps; the reasoner's status is read every 25 ms, with the same longest wait. On a 2-core machine each load spent one to three of those steps.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2588">
+				Interval answers, step 3b: the bounds of a node are computed for the findings the user has set now, so setting a finding changes them. A finding that is not "the node is in state S" is refused with its name instead of being left out.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2588">
+				Interval answers, step 3: a new IntervalProvenance turns the table ranges the user gave into the ranges the interval computation uses, and the answer names which tables it used as ranges and which it treated as single numbers.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2689">
+				Plug-in MEBN 1.23.0: loading a knowledge base file (.plm) no longer goes through a file called Temp.plm in the working directory. Two knowledge bases loading at once (two programs started in one folder, or two queries in one program) overwrote and deleted that file under each other, so one could load the other's modules (a PowerLoom NoSuchContextException) or the other's findings (a wrong SSBN). Each load now writes its own temporary file and deletes it after. Found by running the module's tests in two JVMs at once. (2689)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2774">
+				Plug-in Learning 1.17.0: parameter learning checked that every column of a table sums to 1 once for each column, a pass over the whole table each time, so a node with many parent states took time that grew with the square of its table. LearningToolkit now runs the check once per table, with the same tables and counts. (2774)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2694">
+				The progress dialog of loading and saving data (more than 1,000 rows) closed only at the next tick of its half-second timer, so every such load or save took at least half a second; it now closes as soon as the work ends. Plug-ins Learning 1.17.0, Monte Carlo Simulation 1.2.1 and PRM (RU) 0.3.1 are faster too: structure learning counts rows with plain arithmetic, empirical-distribution sampling computes its bin bounds once and buffers its files, and PRM (RU) reads the database schema once per connection.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2694">
+				Plug-ins: faster independence tests and sampling, and no needless wait when opening PR-OWL 2 RL files. Learning 1.17.0: the counts of the constraint-based searches (PC-stable, MMHC) go into an array read column by column, with bit-for-bit the same statistics. Gibbs Simulation 1.4.1: one-chain sampling reads the tables through precomputed positions, with the same samples for the same seed. PR-OWL 2 RL 1.0.10: the reasoner's status is read every 25 ms instead of after a whole 8-second sleep, which every load on a 2-core machine spent.
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2745">
+				Plug-in Gibbs Sampling 1.4.1: a block-Gibbs move (the default four chains, and MEBN Gibbs queries) is faster, with the same results for a given seed. A move multiplied every table of the block for each joint state of the block; it now orders the tables so the ones that hold the fastest-changing block member come last, keeps the product of the ones that did not change, and moves the table indexes only for the members that changed. When a product is zero in a table the faster members do not touch, every state left with the same slower members is zero too and is skipped. The tables are multiplied in another order, so a probability could in principle differ in its last bit; on the OR and Starship queries of the tests (nine seeded runs, every node) every marginal is the same to the last digit. On the MEBN Starship query the Gibbs examples test class takes 6.8 s instead of 8.3 s on a Mac. (2745)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2693">
+				Core: compiling a large network into a junction tree is faster, with the same junction tree. Matching each node to its smallest clique and separator (associateCliques), and dropping the cliques contained in another (cliques), compared every node or clique with every other; they now look only at the cliques and separators that hold the node, from an index, in the same order and with the same tests. The dynamic compilation of a network of 2,000 nodes in the MarkovEngine tests takes under a quarter of the time it did (86 s to 19 s on a Mac), and the whole MarkovEngineTest class 58 s instead of 152 s. A test runs the old and the new code on the bundled networks, influence diagrams and random networks and finds the same cliques, associations and links.
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2770">
+				Plug-in MEBN 1.23.0: building the tables of an SSBN is faster again, with the same numbers. The memo of 2670 was made anew for every row of a table, because each row got new copies of the parents' argument lists and of the ordinary variables' possible values, although they are the same for every row. The compiler now builds them once per table and every row shares them, so an if-clause keeps one memo for the whole table; at each row the memo checks, by identity, that each leaf still carries the same argument lists and forgets the verdicts of a leaf whose lists changed. Nothing is kept across nodes, queries or findings. The 56 golden examples give byte-identical expected and table files, and the test class takes 25.6 s instead of 30.0 s on the same machine (three runs each). (2770)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2670">
+				Plug-in MEBN 1.23.0: building the tables of an SSBN is faster, with the same numbers. The compiler checked, for every combination of states of the parents in an if-clause, whether the same ordinary variable took the same entity everywhere (TempTableHeaderCell.isSameOVsameEntity), rebuilding the set of the clause's variable names and comparing every argument again each time. It now reads the verdict on a state, or on a pair of states, from a memo kept for the one table column being evaluated and dropped after it (nothing is cached across queries or findings; no memo for a pair of leaves with more than 4 Mi pairs of states), and builds the set of names once per clause. The 56 golden examples give the same posteriors and the CPU time of that test class falls by about 17%. (2670)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2012">
+				Plug-in MEBN 1.23.0: LPD scripts accept a chain of arithmetic (0.1 + 0.2 + 0.3, and the same for -, * and /, with the usual precedence and left associativity), and MIN and MAX of two or more arguments. A parse error names the token and its line and column instead of a misleading message, and an operand that is not a number is an error instead of being dropped. The MEBN golden tests now also store the LPD table of every SSBN node they build, with its SHA-256, and the change leaves them all unchanged. (2012)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2587">
+				Core API, unbbayes.prs.bn: PosteriorBounds.compute gives a lower and an upper posterior for every state of a node from ranges on rows of the tables (RowRanges), instead of one number. The result (BoundsResult) is exact up to 4096 combinations of row vertices and otherwise a labelled outer bound; a request that cannot be answered (an empty range set, decision or utility nodes, evidence of probability zero, a table too large) is refused with a BoundsRefusedException naming the cause. The network is not changed and findings already on its nodes are ignored. Design: docs/design/interval-answers.md. (2587)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2692">
+				Core, unbbayes.prs.bn: SingleEntityNetwork.isConnected(), which the junction tree algorithm calls after every propagation, keeps the visited nodes in a set instead of a list, so the check is linear instead of quadratic in the number of nodes. An EM fit of the 729 tables of a network from 300 rows with missing values (60,000 propagations) takes 77 s instead of 103 s; the results are the same. (2692)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2719">
+				Plug-in Learning 1.17.0: learning with missing values (Tools &gt; Learning, and parameter learning from text mode and the sbn command line) learned wrong tables when the network has a node that is not in the data and has two or more parents, such as a deterministic OR. EM's copy of the network lists the parents in another order than the node's table, and then started that node from a uniform table: it was a fair coin during EM, its children were learned against it, and EM never converged. LearningToolkit now matches the tables by variable name. Results learned this way since Learning 1.14.10 change: the children of such a node get the counts its known parents imply, and EM stops when it converges. The actions layer (learn_network, fit_cpts) was not affected. (2719)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2545">
+				Plug-ins Learning 1.17.0 and Incremental Learning 1.3.1: the README.txt in each zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2617">
+				Plug-in MEBN 1.23.0 and UnBBayes Learning MEBN: queries no longer get slower the longer a program runs. PowerLoom is one engine for the whole program and every knowledge base (PowerLoomKB.getNewInstanceKB) adds two modules to it, which were emptied at best and never removed; a program that makes a knowledge base per query (HeadlessMebn, the mebn command line, the learner's round trip and grounder) piled them up, and each query was slower than the one before (a test class that takes 20 seconds alone took 54 to 143 in a long run). New PowerLoomKB.destroy() takes a knowledge base's modules out of the engine, and those callers use it when a query is done. After destroy(), clearKnowledgeBase() and clearFindings() do nothing and every other call that needs the engine throws an IllegalStateException; isDestroyed() tells. The answers do not change. (2617)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2617">
+				Plug-in MEBN 1.23.0: a headless MEBN query (HeadlessMebn and the mebn command line) is about 1.5 times faster. HeadlessMebn no longer keeps the SSBN generator's step-by-step log, so it no longer saves every generated SSBN as an XMLBIF file under examples/MEBN/SSBN of the folder the program runs in (nothing read those files; a caller that wants them uses LaskeySSBNGenerator with its log on). Compiler.removeMFragScopePrefix no longer compiles a pattern on every call. (2617)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2477">
+				Plug-in MEBN 1.23.0: a query whose SSBN is too large no longer runs for hours. With a cell cap (HeadlessMebn Options.maxCells), a node whose own table would pass the cap is refused with CELL_CAP_EXCEEDED, naming the node and its size, before the tables are filled; in LahoreBombing33, IsAgentOf reads "any" agent at "any" venue and gets 17 parents, 387,420,489 cells. The MEBN d-separation pruner uses one breadth-first search instead of listing routes (the search of core #2069, for cores before 4.50.0), so LahoreBombing33 to 35 answer in about a second. The golden tests cover the three examples and the plug-in's own LahoreBombing, with a cap of 10,000,000 cells for 33 and 34. (2477)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2592">
+				Plug-in MEBN 1.23.0: an SSBN whose tables would not fit is refused before any table is built, with an error (SSBNTableTooLargeException; CELL_CAP_EXCEEDED in HeadlessMebn) that names the node, its ground parents, the budget and the heap. Before, 30 two-state ground parents overflowed a Java array (2^31 cells) and much smaller tables ran out of memory after minutes: in or.ubf with a 2 GB heap, 2,097,152 cells answer in 6.7 s and 4,194,304 run out of memory after 12 s. A node's table may have at most the heap over 2,048 bytes a cell (Runtime.maxMemory() / 2048, and at least 1,048,576 cells) and the estimated junction tree (the core's CompileCost, before the compile, for the plain junction tree only) at most 100,000,000; the system properties unbbayes.mebn.maxTableCells and unbbayes.mebn.maxJunctionTreeCells, or LaskeySSBNGenerator's setters, change them, 0 for none. UnBBayes Learning MEBN's query command lists such a query as built=false, as it does a query that runs out of memory. Its H9 queries and sizes pass turn the budgets off, so they measure every query as before, whatever the heap. The MEBN tutorial (EN and PT) and the library guide say so. (2592)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2705">
+				Plug-in MEBN 1.23.0: the SSBN table budget (2592) counts a node's context parents: an undecided context gives the nodes under it a multiplexor parent with one state per possible entity, which the check used to leave out, so it under-counted those tables. (2705)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2517">
+				Plug-in MEBN 1.23.0: a situation file that gives a categorical node a value no longer makes PowerLoom fail with a NullPointerException (Proposition.eradicateHoldsProposition) on the first query. PowerLoomKB defines a node's states as a concept with one assertion per state instead of (member-of ?z (setof ...)), which PowerLoom could not apply to such a value. A value that is not one of the node's states is skipped with a line that names the node and the value. StarTrek_Laxmi with KB_Laxmi.plm answers; its golden file is regenerated and no other golden file changes. (2517)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2541">
+				Plug-in MEBN 1.23.0: the README.txt in the zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page. (2541)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2750">
+				Plug-in MEBN 1.23.0: the pom named the read-only SourceForge tracker as its issue management and linked request IDs to it; it now names GitHub Issues (https://github.com/UnBBayes/unbbayes/issues) and links each ID to its issue. The SourceForge site deployment is removed: the site is not deployed from Maven. (2750)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2778">
+				Plug-ins MEBN 1.23.0 and MEDG 0.1.1: a query no longer saves its SSBN (XMLBIF) and its log under examples/MEBN/SSBN of the working folder unless asked; the save was about half the time of a small query and left files in the working folder of API and headless users. The SSBN log is unchanged. To save again: unbbayes.prs.mebn.ssbn.util.SSBNDebugInformationUtil.save=true in application.properties or as a system property. (2778)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2731">
+				Plug-in MEBN 1.23.0: a headless query whose findings have probability zero under the model fails with the new error code IMPOSSIBLE_EVIDENCE, naming the question and the findings, instead of answering with all zeros (checked in double precision, so very improbable evidence is not reported). A state or finding PowerLoom refuses (Unknown, a name it reserves) is reported with its node and value. (2731)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2544">
+				Plug-ins PR-OWL 2 1.2.15, PR-OWL 2 Textmode 1.1.1, MEBN Gibbs Sampling 0.1.6, MEBN Noisy MAX 0.0.6, MEDG 0.1.1 and UMP-ST 1.2.2: the README.txt in each zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page. The READMEs of the SSMSBN, question generator and HMLP plug-ins, which no release ships, say the same. (2544)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1843">
+				MCP server and action layer: nodes placed by default (add_node without x and y, create_network, bayes_update) are a belief card's width apart (300 px across, 200 px down) instead of 160, so their cards do not overlap once the network is compiled.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1090">
+				learn_network takes time_limit_seconds: the whole call's time, above 0 and at most the session's learning limit (its default); past it the call fails with timeout. The search gets 80% of it (DataLearner.Request.getSearchSeconds, a five-argument Request): a learner that supports it keeps the best network so far when that runs out and the result says stopped_early, so the tables still have the remaining 20%. A four-argument Request has no search limit, as before. (1090)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="358">
+				Plug-in MEBN 1.22.0: headless MEBN queries on UBF (PR-OWL 1) models with a PowerLoom knowledge base. HeadlessMebn.load(ubf[, plm]) reads a model and query(model, findings, questions) returns, for each question, the states with their posteriors and the size of the SSBN, as Java objects or JSON, with the precision (float32), the engine and build ids and SHA-256 hashes of the model, the knowledge base and the findings. Options switch pruning off, cap the cells of the largest clique, set a time limit or add a labelled double-precision posterior; a call can add entities of its own; HeadlessMebnCli does the same from a JSON file on the command line. Every failure has an error code. No window; findings count for that call only; the same numbers as the editor's query. In 1.22.0 a query whose SSBN cannot be built can make later calls in the same program fail (fixed in 1.23.0, #1771). The MEBN API tutorial has a step for it.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2192">
+				Plug-in MEBN 1.22.0: two ordinary variables of one type, each bound by its own context node (o1 = TendererOf(k1), o2 = TendererOf(k2)), no longer make the query fail with "Ordinary Variable fault!!!" when both take the same entity.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1771">
+				Plug-in MEBN 1.23.0: a headless MEBN query (HeadlessMebn) whose SSBN cannot be built no longer breaks the queries after it. The query's PowerLoom modules are emptied when it ends, so a definition left by a failed query no longer makes every later query in the same program fail ("Can't evaluate the term null") or hang, on any model. (1771)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2480">
+				Plug-in MEBN 1.23.0: a query no longer fails with a NullPointerException when the situation leaves a context node unknown (no finding says it is true or false) while the engine looks for an ordinary variable's entities. It fails with an error that names the context node, its MFrag and the entities; an unknown context is not read as false (the context-uncertainty path is 2549). Headless queries on an unfinished model, with resident nodes that declare no states, fail with an SSBN_FAILED error that names those nodes. examples/mebn/README.md lists the shipped examples that answer no query and why.
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="1771">
+				Plug-in MEBN 1.23.0: golden tests for the shipped MEBN examples. Each PR-OWL 1 example the MEBN plug-in loads (52 cases over examples/mebn and the plug-in's own examples, with their PowerLoom situation files) is queried through the headless API, and every posterior is compared with a committed expected file within 1e-6, so an engine change that moves a shipped example's numbers fails the build. The test list is the example list: an example with no case fails the build unless it is excluded with the issue that will test it (PR-OWL 2 and other plug-ins' examples, #2476). How to add a case and regenerate an expected file: docs/developer/mebn-golden-tests.md. (1771)
+			</action>
+		</release>
+
+		<release version="4.50.0" date="2026-12-23" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2437">
+				Plug-in MEBN 1.22.0, headless queries: an entity of the call that the model already has under another type is a BAD_ARGUMENTS error naming both types, instead of being used silently under the model's type. The Javadoc and docs/developer/library.md say where a finding's and a question's entities may come from, and that the cell cap is checked after the build and does not bound its memory or time. (2437)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2316">
+				MEBN editor, dark theme: the five buttons above the MTheory tree filter (MTheory tree, ordinary variables, entities, entity findings, node findings) take the theme's button colours instead of a fixed white. The other MEBN tab and option buttons that used the same colour (resident node options, the OWL property tabs) follow the theme too. A colour set with MebnToolkit.setColorTabPanelButton still wins.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1853">
+				The buttons of the network window's toolbars have an accessible name, the same as their tooltip (English and Portuguese), so VoiceOver and UI automation no longer meet blank buttons. This includes the plug-in node button and its drop-down arrow, which now have tooltips. A test walks the window in edit, compiled and evaluation mode.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="491">
+				The Edit the Learned Network dialog opens sized to the whole learned network (at least 550 x 470, at most the screen), over the UnBBayes window instead of on its own frame, and its "All arcs must be directed." message comes from the English and Portuguese bundles.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2287">
+				MCP server: the gallery's networks (child, hailfinder, insurance, sachs, win95pts) are bundled with the Claude Desktop extension and open by name; a file that cannot be opened gets an error naming the networks folder and the bundled networks.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2286">
+				MCP server: create_network's result matches its output schema: defaultTables lists node names and defaultTableReasons gives the reason per node (the entries were {node, reason} objects, which Claude Desktop rejected). A schema test covers a result of every tool.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="151">
+				Documentation, English and Portuguese: Evaluating a network (the evaluation dialog, PCC, MPCC, IPCC, MI, the confusion matrix and the standard error), Using UnBBayes as a library (Maven Central and a Java example run by a test), Architecture, Plug-ins: overview, and History.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1089">
+				load_data reads a data file in the allowed folders (path): CSV with a header row, or the learning text format. missing lists more missing-value markers. Files are UTF-8, at most 64 MiB (NetworkSession.setMaxDataFileBytes), and the row and column limits are checked while reading.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2451">
+				fit_cpts takes pseudocount: with prior_weight 0, the cases added to every cell of every table, above 0 (1, add-one smoothing, by default, so nothing changes without it; 1e-6 is near maximum likelihood). The result names the value used; 0 or less, or a pseudocount next to a prior, is refused. DataLearner has a five-argument fit with the pseudocount, a default method that takes only 1, so a learner written before it keeps working. (2451)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1088">
+				Learning from data through the action layer: load_data keeps a data set in the session, learn_network learns a network from it (with required and forbidden arcs and a variable order) and fit_cpts learns the tables of the open network, optionally with its current tables as a prior. They are registered when a learner (unbbayes.actions.DataLearner, found through java.util.ServiceLoader) is on the class path, as the Learning plug-in from 1.16.0 provides. learn_network and fit_cpts have their own time limit (120 s by default) and the error codes timeout and busy. (1088)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2109">
+				The junction tree is triangulated with the min-fill rule (the node whose elimination adds the fewest arcs; ties go to the smaller clique) instead of min-weight. Posteriors do not change. On its own this rule gave the same largest clique as min-weight on the ground networks of one MEBN study (143 million cells); the gain below comes from the restarts. Subclasses that override JunctionTreeAlgorithm.getMinWeightNode should also override getEliminationNode, which now picks the node. (2109)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2109">
+				Triangulation restarts: when the first (deterministic min-fill) order has a largest clique above 2^20 cells, JunctionTreeAlgorithm.triangulate also tries up to 150 more min-fill orders with random ties, each from a fixed seed (2109 plus its index), and keeps the one with the fewest cells in all, so the same network always gives the same tree on every machine. The restarts end early, by count, after 40 in a row without an improvement or when the largest clique is down to 2^20 cells. Smaller networks run no restarts: none of the 43 networks in examples/bn, examples/gallery/bnlearn and examples/msbn that were measured has a clique above 2^20 cells (the largest is 36,565), and the worst triangulation of them takes 0.23 ms. A wall-clock safety net of 5 minutes stops the restarts with the best order so far; getLastTriangulationReport().isSafetyNetFired() says when it did. The report also gives the largest clique of the first order and of the kept one. Setters: setTriangulationRestarts (0 turns it off), setTriangulationRestartThresholdCells, setTriangulationPatience, setTriangulationRestartSeed, setTriangulationSafetyNetMillis. Posteriors do not change. Measured on the ground network of one MEBN study (h9-10, 36 nodes): the largest clique falls from 143,327,232 to 8,388,608 cells, in about 21 ms (re-measured 2026-12-16 on a MacBook, Java 21: 16 runs of the fixture, 21 ms once warm, 34 ms the first call in a JVM). Shipped networks are unaffected (0.23 ms worst). Networks above 2^20 cells can take seconds more to compile: up to 150 extra triangulations, measured 4.4 to 8.3 seconds on random 400-node networks with cliques far above 2^20 cells (100 to 180 ms without the restarts). The report of the last triangulation (getLastTriangulationReport) gives the restarts run and allowed, the patience, the seed and the threshold. (2109)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1894">
+				Five bnlearn networks are bundled for the gallery in examples/gallery/bnlearn/ (Sachs, CHILD, Insurance, Hailfinder, Win95pts), with per-table provenance and attribution to bnlearn, the HUJI repository and the original papers, redistributed with permission from M. Scutari by email, 14 Dec 2026. (1894)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1983">
+				The repository bundles a demonstration MEBN, examples/mebn/ProcurementRedFlags (PR-OWL 2 .ubf and .owl): public procurement red flags (cartels, buyers that steer awards, related firms, cover bids, contract states) over periods, with hidden variables and a noisy-or for collusion. Every probability is illustrative; the winner rule is unchecked (Awarded per tender, not one winner per lot). A test opens it and compares two posteriors with hand calculations.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1801">
+				File > Open from Gallery... lists the gallery's models with their credit, source and licence on screen, downloads the one you choose from its source on your computer, checks it against its pinned SHA-256 (a mismatch opens nothing) and opens it; a typed URL opens without a check, and the dialog says so. English and Portuguese. File > Get All Gallery Models... saves every model, each from its own source and checked, in ~/.unbbayes/examples/gallery/ with a CREDITS.txt per model.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2069">
+				The d-separation pruner of the MEBN query (MSeparationUtility.isDSeparated and MSeparationUtilityIncludingSeparators.getAllDSeparatedNodes) finds the nodes with a route to the query with one breadth-first search (new MSeparationUtility.getAllNodesWithRouteTo) instead of enumerating every simple route per node, which did not finish when a node's neighbours form a large clique in the moral graph (a hub whose children are all parents of one node). It removes the same nodes as before wherever the old search finished.
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="633">
+				Moving nodes (move_node) or laying the network out (layout_network) in the action layer no longer drops the compiled junction tree: positions are not part of the network's fingerprint, so the next query answers without compiling again. Every other edit still does.
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="202">
+				Compiling a network the selected inference algorithm cannot handle (for example one with a node type it does not support) now shows a plain message naming the algorithm and the unsupported node types, instead of the raw ClassCastException text.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="236">
+				The Portuguese tooltip of the compile button no longer says "junction tree" (the button compiles with whichever algorithm is selected); it reads "Compilar rede bayesiana", like the English one.
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="203">
+				The graph's right-click menus (resize to fit text, change color, align, distribute, line size and shape, invert edge, belief bar) take their labels from the GUI resource bundles, so they follow the language (English and Portuguese) and can be translated.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2091">
+				Normalisation tolerance tightened from 5e-5 to 1e-6 (2091): a clique table whose sum was within 5e-5 of 1 was left as it was, so junction tree marginals could be off by that much.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="306">
+				The Evaluate probabilistic network dialog no longer fails with a ClassCastException on an influence diagram: it says that evaluation works on Bayesian networks only. (306)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="291">
+				Right-clicking a state of a decision node in the evidence tree does nothing, instead of showing a ClassCastException error; decision nodes take no likelihood evidence. (291)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="292">
+				The text-mode evidence file (-i FILE) accepts state names with spaces, quoted or not, and reports an unknown node, an unknown state or a state number out of range with its line number. (292)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1735">
+				log4j 1.2 (end of life, with open CVEs) is removed: logging goes through SLF4J with Log4j 2 as the backend; the zip's log4j2.xml sets the levels, and code that calls org.apache.log4j keeps working through log4j-1.2-api. (1735)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1805">
+				Plug-ins MEBN 1.21.0, PR-OWL 2 text mode 1.1.0 and MEDG 0.1.0: their icons are SVG icons that follow the light and dark themes (MEBN menu item, identity, decision and utility node buttons, MTheory view, PR-OWL 2 property icons and editor tabs). The PR-OWL 2 editor tab icons need MEBN 1.21.0. (1805)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="342">
+				Plug-ins MEBN 1.22.0 and PR-OWL 2 RL 1.0.10: names with special characters no longer break or change knowledge-base queries. The PowerLoom knowledge base writes a name it would misread (a space, a parenthesis, #, a comma, a slash) between vertical bars and reads it back; plain names are written as before. The triplestore knowledge base percent-encodes the characters SPARQL forbids in an IRI. (342)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="1772">
+				Plug-ins MEBN, PR-OWL 2 (Protege), PR-OWL 2 text mode and PR-OWL 2 RL build and pass their tests on Java 21 and Java 25, and compile with --release 21; their examples open the same way on both. A test keeps the PR-OWL 2 editor from turning on OSGi security, which would make the bundled Felix call System.setSecurityManager (it throws on Java 24 and later). The spike and its decision (merge the two PR-OWL 2 implementations, #344, before the OWL stack upgrade, #1436) are in docs/design/mebn-java-21-25.md. (1772)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="1759">
+				Plug-in MEBN 1.21.0: the chain option of a Boolean resident node (ResidentNode.setToLimitQuantityOfParentsInstances) works when another node reads the chained node, and the chain nodes count as instances of the other parent in the LPD script; before, such a child failed to compile or used only the last parent instance. (1759)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="552">
+				A plug-in can translate the menu name and tool tip of its extensions with a resource bundle named &lt;plugin id&gt;.PluginResources (keys &lt;extension id&gt;.name and &lt;extension id&gt;.description); see unbbayes.util.extension.PluginTexts and the plug-in guide. Plug-ins with a bundle still load on 4.49.0, which shows the plugin.xml text. (552)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="552">
+				API changes (source and binary): GlobalOptionsDialog.getAlgorithmToOptionMap() and the protected loadAlgorithmsAsPlugins() and getDefaultAlgorithms() use Map&lt;JRadioButton, InferenceAlgorithmOptionPanel&gt; instead of JRadioButtonMenuItem keys. A third-party plug-in that calls or overrides them must be rebuilt. (552)
+			</action>
+		</release>
+
+		<release version="4.49.0" date="2026-12-14" description="Fixes after 4.48.85 and the Maven Central coordinates (org.unbbayes). Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="1404">
 				The core zip now contains examples/bn/net/Pathfinder.net, which the incremental junction tree tutorials open. (1404)
 			</action>
@@ -26,7 +227,7 @@
 			</action>
 		</release>
 
-		<release version="4.48.85" date="unreleased" description="Bug fixes after 4.38.64 (XXE, atomic save, junction tree, soft evidence), plug-in resource bundles and the new brand mark. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+		<release version="4.48.85" date="2026-12-12" description="Bug fixes after 4.38.64 (XXE, atomic save, junction tree, soft evidence), plug-in resource bundles and the new brand mark. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="add" issue="444">
 				UnBBayes Assistant (alpha): a panel beside the editor that works in your window with a local (Ollama) or hosted language model. Every number comes from UnBBayes; a number no tool produced is flagged. Shown in development and alpha builds. (444, 918)
 			</action>
@@ -125,7 +326,7 @@
 			</action>
 		</release>
 
-		<release version="4.38.64" date="unreleased" description="First release from GitHub: new editor, Java 21, plug-ins built from one repository. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+		<release version="4.38.64" date="2026-12-06" description="First release from GitHub: new editor, Java 21, plug-ins built from one repository. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="add">
 				New look (FlatLaf) with light, dark and system themes; the canvas and probability table editor follow the theme. (PR 15, 7)
 			</action>
@@ -343,7 +544,7 @@
 				Remove Continuous Node.
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="3314852">
-				Remove Color Controller & Size Controller.
+				Remove Color Controller &amp; Size Controller.
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="3314838">
 				Auto complete probability tables.

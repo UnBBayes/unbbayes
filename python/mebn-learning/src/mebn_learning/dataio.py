@@ -176,7 +176,10 @@ def read_dataset(folder: str | Path) -> tuple[Schema, list[str], Skeleton, dict[
             raise ValueError(f"{src / (a.etype + '.csv')}: attribute '{a.name}' has a value outside 0..{a.r - 1}")
     for t, names in schema.subs.items():
         for s in names:
-            sub[s] = column(t, s).astype(bool)
+            col = column(t, s)
+            if len(col) and (col.min() < 0 or col.max() > 1):  # 0 = not a member, 1 = member; nothing else
+                raise ValueError(f"{src / (t + '.csv')}: subclass column '{s}' has a value outside 0..1")
+            sub[s] = col.astype(bool)
     return schema, order, Skeleton(n, fk, sub), values
 
 

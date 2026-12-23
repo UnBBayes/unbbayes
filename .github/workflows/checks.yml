@@ -8,6 +8,8 @@
 # - doc-links: relative links and anchors in changed Markdown files resolve, and when the
 #   PR touches the docs site, `mkdocs build --strict` passes;
 # - release-kit: every changed REVIEW*.md file accounts for the whole release kit.
+# - version-steps: each next version in tools/release/versions.txt is the released one or one
+#   versioning.md section 4 step from it (#2073).
 #
 # The scripts are in tools/checks/ (tests: python3 -m unittest discover tools/checks) and the
 # one allow-list is tools/checks/allowlist.toml. CONTRIBUTING.md, "Fast PR checks", says how to
@@ -26,6 +28,9 @@ on:
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
   push:
     branches: [main]
+  # The merge queue (#1508): GitHub builds main + the queued pull requests and runs the required checks on that
+  # tree before it merges. A required workflow must start on this event, or its check never reports in the queue.
+  merge_group:
   workflow_dispatch:
 
 # Read-only token: this workflow never writes to the repository.
@@ -67,8 +72,12 @@ jobs:
           # the step.
           status=0
           python3 tools/checks/private_paths.py $CHECK_MODE || status=1
+          # hand-edited XML parses: src/changes/changes.xml had a bare & (#2351)
+          python3 tools/checks/xml_wellformed.py || status=1
           python3 -m unittest discover tools/checks || status=1
           python3 -m unittest discover -s tools/ci -p 'test_*.py' || status=1
+          # the gallery's unit tests: catalogue, download records and pages (#1798); no network, no Java
+          python3 -I -m unittest discover -s tools/gallery/tests || status=1
           exit "$status"
 
       - name: doc-links
@@ -103,6 +112,35 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 tools/checks/release_kit.py $CHECK_MODE
 
+      # versions.txt against the last releases (#2073): each next version is the released one or one versioning.md
+      # §4 step from it, where "released" is versions.txt at the last core tag v<x.y.z> and any final pom version at
+      # a final tag since (Learning released on its own, the plug-ins team's tags). The tags come at depth 1: the
+      # check reads their files and dates, never their history.
+      - name: version-steps
+        id: version-steps
+        if: ${{ !cancelled() }}
+        run: |
+          git fetch --quiet --no-tags --depth=1 origin '+refs/tags/*:refs/tags/*'
+          python3 tools/release/check_version_steps.py
+          # every workflow publish says --latest=false, so only a desktop release can be GitHub's latest (#2439)
+          python3 tools/release/check_latest.py --flags
+          python3 -m unittest discover tools/release -p 'test_check_latest.py'
+
+      # A pull request must not edit a RELEASE.txt section that a release tag since v4.49.0 shipped, or that a cut
+      # release/* branch already has (#2444; it would have failed #2404 and #2406). Reads the tags and the release
+      # branches at depth 1, and each product release's assets with gh. Only on pull requests.
+      - name: frozen-notes
+        id: frozen-notes
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ github.base_ref }}
+        run: |
+          git fetch --quiet --no-tags --depth=1 origin '+refs/tags/*:refs/tags/*'
+          git fetch --quiet --no-tags --depth=1 origin '+refs/heads/release/*:refs/remotes/origin/release/*' || true
+          python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen-pr --base HEAD^1 \
+            --target "$TARGET" --repo "$GITHUB_REPOSITORY"
+
       # The three results in one table on the run's page (a skipped mkdocs step is "skipped": nothing to build).
       - name: Summary of the three checks
         if: ${{ !cancelled() }}
@@ -111,6 +149,7 @@ jobs:
           DOC_LINKS: ${{ steps.doc-links.outcome }}
           MKDOCS: ${{ steps.mkdocs.outcome }}
           RELEASE_KIT: ${{ steps.release-kit.outcome }}
+          VERSION_STEPS: ${{ steps.version-steps.outcome }}
         run: |
           {
             echo '### Checks'
@@ -119,4 +158,5 @@ jobs:
             echo "| private-paths | $PRIVATE_PATHS |"
             echo "| doc-links | $DOC_LINKS (docs site build: $MKDOCS) |"
             echo "| release-kit | $RELEASE_KIT |"
+            echo "| version-steps | $VERSION_STEPS |"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -15,6 +15,11 @@ on:
       - 'pom.xml'
       - 'modules/unbbayes.learning/pom.xml'
       - 'modules/unbbayes.learning.incrementalLearning/pom.xml'
+      - 'modules/unbbayes.metaphor/pom.xml'
+      - 'modules/unbbayes.prs.bn.inference.extension.NoisyMax/pom.xml'
+      - 'modules/unbbayes.prs.bn.incrementalJT/pom.xml'
+      - 'modules/unbbayes.prs.msbn/pom.xml'
+      - 'modules/unbbayes.prs.prm/pom.xml'
       - 'mcp/pom.xml'
       - 'tools/release/central/**'
       - '.github/workflows/maven-central*.yml'
@@ -23,6 +28,11 @@ on:
       - 'pom.xml'
       - 'modules/unbbayes.learning/pom.xml'
       - 'modules/unbbayes.learning.incrementalLearning/pom.xml'
+      - 'modules/unbbayes.metaphor/pom.xml'
+      - 'modules/unbbayes.prs.bn.inference.extension.NoisyMax/pom.xml'
+      - 'modules/unbbayes.prs.bn.incrementalJT/pom.xml'
+      - 'modules/unbbayes.prs.msbn/pom.xml'
+      - 'modules/unbbayes.prs.prm/pom.xml'
       - 'mcp/pom.xml'
       - 'tools/release/central/**'
       - '.github/workflows/maven-central*.yml'
@@ -59,6 +69,10 @@ jobs:
       - name: Version reader
         run: tools/release/central/test-pom-version.sh
 
+      # the Learning dry run skips (warning) on a pinned core without DataLearner, except on a Learning tag (#1088, #2647)
+      - name: Learning core gate skips on branches and other tags and fails on Learning tags
+        run: tools/release/central/test-learning-core-gate.sh
+
       # a published Learning POM with a SNAPSHOT or a test-scope dependency is refused (#1482)
       - name: Published-POM check refuses SNAPSHOT and test-scope dependencies
         run: tools/release/central/test-check-published-pom.sh
@@ -67,8 +81,13 @@ jobs:
       - name: JPF bundle with a throwaway key
         run: tools/release/central/test-jpf-bundle.sh
 
-      # a pom that names a dependency Central does not have is refused (#1657); resolves from Central
+      # a pom that names a dependency Central does not have is refused (#1657); resolves from Central.
+      # It takes 14-24 s (median 18 s, the 18 green runs of 2026-12-15), but twice it hung in Maven's
+      # download from Central until the job's 30-minute limit (runs 49136589800, 49485708060). 2 minutes is
+      # about twice the slowest run, rounded up to whole minutes with room for a cold cache: a hang now fails
+      # this step, and the job, after 2 minutes, and a re-run can start (#1814).
       - name: Dependency check refuses an unpublished dependency
+        timeout-minutes: 2
         run: |
           export PATH="$GITHUB_WORKSPACE/tools/ci:$PATH"
           tools/release/central/test-check-deps-on-central.sh
@@ -98,6 +117,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      # The Plug-ins team's plug-ins (#2040): every module in tools/release/central/plugins.txt, built, signed with
+      # a throwaway key and checked; nothing uploaded. A plug-in added to that list is covered here: add its
+      # pom.xml to the paths above too.
+      - name: Build and sign the plug-ins' bundles with a throwaway key, upload nothing
+        run: tools/release/central/dry-run-plugins.sh "$HOME/.m2/repository"
+      - name: Keep the plug-ins' bundles for inspection
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: central-bundle-plugins-dry-run
+          path: modules/*/target/central-publishing/central-bundle.zip
+          if-no-files-found: ignore
+          retention-days: 7
       # the MCP server (#1477): the same checks on mcp/pom.xml, built against the released core from
       # Central; it edits mcp/pom.xml in place, which is fine on this checkout
       - name: Build and sign the MCP bundle with a throwaway key, upload nothing

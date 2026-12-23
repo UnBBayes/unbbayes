@@ -142,13 +142,13 @@ public class NetworkController {
 			description = "Reads a .net (Hugin), .net.gz (Hugin, gzipped), .dne (Netica) or .xml (XMLBIF) file into a new network and returns it, with any "
 					+ "warnings from reading the file under data.warnings.")
 	@ApiResponse(responseCode = "201", description = "Imported; Location is the network's URL")
-	@ApiResponse(responseCode = "200", description = "An example's unedited copy reopened (#1260); Location is its URL")
+	@ApiResponse(responseCode = "200", description = "Not returned since #1879: an import always makes a network of its own (201). Kept in the document so a v1 client built on it stays valid")
 	@ApiResponse(responseCode = "413", description = "The file or the network is too large",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<NetworkView> importNetwork(
 			@Parameter(description = "A .net, .net.gz, .dne or .xml file") @RequestPart("file") MultipartFile file,
-			@Parameter(description = "Set by the start page for one of its examples, e.g. asia (#1260): the newest "
-					+ "unedited copy of that example holding the same file is reopened instead of importing another")
+			@Parameter(description = "Set by the start page for one of its examples, e.g. asia (#1260): marks the new "
+					+ "network as that example's copy. It is always a new network of its own (#1879)")
 			@RequestPart(name = "example", required = false) String example,
 			HttpServletRequest http) throws IOException {
 		String fileName = file.getOriginalFilename();
@@ -160,11 +160,6 @@ public class NetworkController {
 		String client = clientOf(http);
 		OpResult result = await(call(() -> networks.importNetwork(AUTHOR, fileName, content, client, example)));
 		NetworkView view = view(result.networkId(), result);
-		if (!result.logged()) {
-			// a reused example copy (#1260) was not created now: 200 with its Location, and no owner
-			// token (#1283), since this caller did not make it
-			return ResponseEntity.ok().location(location(http, result.networkId())).body(view);
-		}
 		String token = result.isAccepted() ? call(() -> networks.issueOwnerToken(result.networkId())) : null;
 		return created(http, result.networkId(), view.withOwnerToken(token));
 	}

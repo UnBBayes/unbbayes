@@ -1,0 +1,42 @@
+{
+ "A1": {
+  "hidden": 1,
+  "many": 1,
+  "to_many_family": true
+ },
+ "A3": {
+  "hidden": 5,
+  "many": 5,
+  "to_many_family": true
+ },
+ "A7": {
+  "hidden": 5,
+  "many": 0,
+  "to_many_family": false
+ },
+ "A2": {
+  "hidden": 2,
+  "many": 2,
+  "to_many_family": true
+ },
+ "A12": {
+  "hidden": 6,
+  "many": 6,
+  "to_many_family": true
+ },
+ "A4": {
+  "hidden": 3,
+  "many": 0,
+  "to_many_family": false
+ },
+ "A9": {
+  "hidden": 5,
+  "many": 4,
+  "to_many_family": true
+ },
+ "A5": {
+  "hidden": 3,
+  "many": 3,
+  "to_many_family": true
+ }
+}

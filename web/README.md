@@ -105,10 +105,10 @@ issue #525). Phase 1, the service, is tracked in #715.
     | Call | What it does |
     |------|--------------|
     | `GET /api/networks[?limit=n]` | list networks, latest change first: id, name, version, created, lastChange (#904) |
-    | `GET /api/networks?limit=N` | the networks, latest change first. `unbbayes.web.list-networks` chooses what it shows: `all` (default), `gallery` (only example copies nobody edited) or `none`; a hosted server sets `gallery` (#1332) |
+    | `GET /api/networks?limit=N` | the networks, latest change first. `unbbayes.web.list-networks` chooses what it shows: `all` (default), `gallery` (curated gallery models only, none yet, from 1.0.0-rc5; on rc3 and rc4 it listed visitors' unedited example copies, #1882) or `none`; a hosted server sets `gallery` (#1332) |
     | `POST /api/networks` `{"name": "..."}` | create an empty network |
     | `PATCH /api/networks/{id}` `{"name": "..."}` | rename it (`rename_network`, an edit: versioned, undoable, seen by open editors); 1 to 100 characters (#1262) |
-    | `POST /api/networks/import` (multipart `file`, optional `example`) | import a `.net`, `.net.gz`, `.dne` or `.xml` file; with `example` (a start-page example's id) it reopens, with 200, the newest copy of that example nobody has edited that holds the same file (#1260) |
+    | `POST /api/networks/import` (multipart `file`, optional `example`) | import a `.net`, `.net.gz`, `.dne` or `.xml` file; with `example` (a start-page example's id) the new network is marked as that example's copy; it is always a new network, answered 201 (#1260, #1879) |
     | `GET /api/networks/{id}[?version=v]` | read it (as `describe_network`), now or at version `v` |
     | `POST /api/networks/{id}/query[?version=v]` `{"targets": [...], "evidence": {...}}` | posteriors |
     | `GET /api/networks/{id}/export?format=net\|net.gz\|xml\|dne` | download it; `X-Network-Version` says which version |
@@ -139,7 +139,7 @@ npm ci && npm test                  # Node 20.19 or later
 npm run dev                         # http://localhost:5173, proxies /api and /ws to localhost:8080
 cd ../server
 mvn -B -Pclient package             # builds the editor into the jar; downloads its own Node
-java -jar target/unbbayes-web-server-1.0.0-rc2.jar   # http://localhost:8080/
+java -jar target/unbbayes-web-server-1.2.0-SNAPSHOT.jar   # http://localhost:8080/
 ```
 
 Browser tests (#959) drive the editor in Chromium against that jar, which they start themselves
@@ -179,7 +179,7 @@ only protection until there are logins (design D10). In Docker, publish the port
 ### Visit counting (off by default)
 
 The hosted public copy, <https://web.unbbayes.org>, counts how many people open the editor, with
-[GoatCounter](https://www.goatcounter.com) (#1398). It is cookie-free and aggregate. Each page load sends
+[GoatCounter](https://www.goatcounter.com) (#1398). GoatCounter uses no cookies, and the counts are aggregate (the hosting's own `GAESA` session-affinity cookie, kept for 30 days, is separate). Each page load sends
 one request to the counter with a fixed path (`/`), the title `UnBBayes` and an empty referrer, with no
 HTTP `Referer`. **A network's id, name and content are never sent**: the id is the only key to a network, so
 the editor never reads the address or the page title for the count (GoatCounter's own script isn't used,

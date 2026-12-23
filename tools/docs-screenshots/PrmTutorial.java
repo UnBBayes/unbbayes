@@ -79,6 +79,7 @@ public final class PrmTutorial {
 		compile(tabs);
 		NetworkWindow first = waitForNetworkWindow(frame, null);
 		arrange(first);
+		printMarginals(first, "compiled");
 		Shots.shoot(frame, out, "03-compiled.png");
 
 		// 4. Back in the PRM window, Mary's blood type is O: type it in her BloodType cell
@@ -106,9 +107,30 @@ public final class PrmTutorial {
 		compile(tabs);
 		NetworkWindow second = waitForNetworkWindow(frame, first);
 		arrange(second);
+		printMarginals(second, "given Mary O");
 		Shots.shoot(frame, out, "05-given-mary.png");
 
 		Shots.quit();
+	}
+
+	/**
+	 * Prints every node's probabilities as the window shows them, {@code marginals <when>: <node> <state>=<percent>%},
+	 * so the first-use run ({@code tools/first-use}, #1850) can compare them with the page's answer.
+	 *
+	 * @param window the compiled network's window
+	 * @param when what the network was compiled with, as the check's key names it
+	 */
+	private static void printMarginals(NetworkWindow window, String when) throws Exception {
+		Shots.onEdt(() -> {
+			for (Node node : window.getNet().getNodes()) {
+				StringBuilder line = new StringBuilder("marginals " + when + ": " + node.getName().replace(' ', '_'));
+				unbbayes.prs.bn.ProbabilisticNode p = (unbbayes.prs.bn.ProbabilisticNode) node;
+				for (int i = 0; i < p.getStatesSize(); i++) {
+					line.append(String.format(java.util.Locale.ROOT, " %s=%.2f%%", p.getStateAt(i), p.getMarginalAt(i) * 100));
+				}
+				System.out.println(line);
+			}
+		});
 	}
 
 	/** Selects a class by name in the class tree of a tab (0 = Schema, 1 = Skeleton). */
