@@ -510,8 +510,14 @@ public final class RoundTrip {
 			}
 			destroy.invoke(kb);
 		} catch (Exception e) {
-			// the modules stay, as they did before destroy() existed; said in the debug log so a slow run can be traced to it
+			// said in the debug log so a slow run can be traced to it; the modules stay, so empty them at least: what a query
+			// left in the one PowerLoom engine can break a later query (UnBBayes#1771)
 			unbbayes.util.Debug.println(RoundTrip.class, "Could not remove a knowledge base's PowerLoom modules", e);
+			try {
+				kb.clearKnowledgeBase();
+			} catch (RuntimeException e2) {
+				unbbayes.util.Debug.println(RoundTrip.class, "Could not empty a knowledge base's PowerLoom modules either", e2);
+			}
 		}
 	}
 }

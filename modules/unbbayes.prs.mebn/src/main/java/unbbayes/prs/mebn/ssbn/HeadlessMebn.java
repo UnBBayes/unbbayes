@@ -772,6 +772,13 @@ public final class HeadlessMebn {
 						}
 					} catch (RuntimeException e) {
 						Debug.println(HeadlessMebn.class, "Could not remove the call's PowerLoom modules", e);
+						// the modules are still in the engine with what the call put in them: empty them at least, which is what
+						// kept calls apart before destroy() existed (#1771). A knowledge base whose destroy() failed still allows it.
+						try {
+							kb.clearKnowledgeBase();
+						} catch (RuntimeException e2) {
+							Debug.println(HeadlessMebn.class, "Could not empty the call's PowerLoom modules either", e2);
+						}
 					}
 				}
 				for (RandomVariableFinding f : added) {
