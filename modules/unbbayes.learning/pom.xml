@@ -165,7 +165,7 @@
 		     main, never from a branch. The "release" profile sets it to unbbayes.core.release, so a release is built
 		     only on a released core: Learning 1.16.0 needs a core release with DataLearner (4.50.0) and the pin
 		     raised to it, and until then its release build fails on the missing class. Move it with the core's version. -->
-		<unbbayes.core.version>4.51.0-SNAPSHOT</unbbayes.core.version>
+		<unbbayes.core.version>4.51.0</unbbayes.core.version>
 		<!-- Whether the core under test has DataLearner.Request.getSearchSeconds (#2481, core 4.51.0). True on main, so
 		     EngineDataLearnerTest fails if the core lacks it; the release profile, built on core 4.50.0, sets it false and
 		     the three time-limit tests are skipped there (#2811, Uber TL ruling). Remove with #2650's bridge when
@@ -226,7 +226,7 @@
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
 			<!-- the reactor's core, not Central: the core's tests jar is not published (#1642). Test scope only. -->
-			<version>4.51.0-SNAPSHOT</version>
+			<version>4.51.0</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>

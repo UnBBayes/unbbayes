@@ -6,7 +6,7 @@
 	<name>Montecarlo Logic Sampling</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.2.1-SNAPSHOT</version>
+	<version>1.2.0-SNAPSHOT</version>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
 		<license>
@@ -165,7 +165,7 @@
 		<!-- The core the module is built and tested on, as in unbbayes.learning: the reactor's SNAPSHOT, so main builds
 		     before the released core is on Central (4.50.0's upload is held to 2027-01-01 UTC, #1038). The "release"
 		     profile sets it to unbbayes.core.release, so a release is built on the released core only. -->
-		<unbbayes.core.version>4.51.0-SNAPSHOT</unbbayes.core.version>
+		<unbbayes.core.version>4.51.0</unbbayes.core.version>
 	</properties>
 	<build>
 		<plugins>
