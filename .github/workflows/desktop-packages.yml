@@ -20,6 +20,7 @@ on:
     tags: ['v4.*']
     paths:
       - 'tools/release/desktop/**'
+      - 'src/main/resources/icons/brand/**'
       - 'tools/release/mcp/fetch-jdk.sh'
       - 'tools/release/mcp/jdks.txt'
       - 'tools/release/announce/plugins.tsv'
@@ -28,6 +29,7 @@ on:
   pull_request:
     paths:
       - 'tools/release/desktop/**'
+      - 'src/main/resources/icons/brand/**'
       - 'tools/release/mcp/fetch-jdk.sh'
       - 'tools/release/mcp/jdks.txt'
       - 'tools/release/announce/plugins.tsv'
@@ -89,6 +91,9 @@ jobs:
       # for the smoke test (#1784): PluginLoadCheck and the first tutorial's page test, and JUnit to run it
       - name: Tests of the launcher check
         run: python3 tools/release/desktop/test_check_launcher.py
+
+      - name: Tests of the app icons
+        run: python3 tools/release/desktop/test_icons.py
 
       - name: Smoke-test classes
         run: |
@@ -188,6 +193,12 @@ jobs:
           tools/ci/unzip-any.sh "target/desktop-release/unbbayes-$UNBBAYES_VERSION-${{ matrix.platform }}.zip" unzipped
           tools/release/desktop/smoke-test.sh "unzipped/unbbayes-$UNBBAYES_VERSION-${{ matrix.platform }}" \
             smoke/test-classes smoke/smoke-junit .
+
+      # #2904: without --icon, jpackage gives the app the Java mascot
+      - name: The app has the UnBBayes icon
+        env:
+          UNBBAYES_VERSION: ${{ needs.inputs.outputs.version }}
+        run: python3 tools/release/desktop/icons.py check "unzipped/unbbayes-$UNBBAYES_VERSION-${{ matrix.platform }}"
 
       # #2546: a broken launcher .cfg, here a wrong main class in a copy of the real app, must fail the launcher check
       - name: A broken launcher .cfg fails the check

@@ -17,6 +17,7 @@ import unbbayes.prs.bn.ProbabilisticNode;
  * The double-precision pass on evidence below the range of doubles (#2792): a hub with many observed children, half of them
  * pointing to the hub's first state and half to its last. Every message favours one state, so the clique that receives them
  * underflows double unless its table is rescaled as the messages come in, and the pass then read the evidence as impossible.
+ * The pass is {@link LogPosterior} since #2926.
  */
 public class DoublePosteriorTest {
 
@@ -59,7 +60,7 @@ public class DoublePosteriorTest {
 			children.get(k).addFinding(k % 2 == 0 ? 0 : 2);
 		}
 		// P(evidence) is about (0.9 x 0.05)^500 / 3, near 1e-674; the hub's posterior is a and c, even, with b about 1e-650 of them
-		double[] p = DoublePosterior.marginal(net, hub);
+		double[] p = LogPosterior.of(net, hub).posterior;
 		assertEquals(0.5, p[0], 1e-12);
 		assertEquals(0.0, p[1], 1e-12);
 		assertEquals(0.5, p[2], 1e-12);

@@ -243,6 +243,9 @@ compartilhar, mantenha `--read-only` ligado e encerre o túnel ao terminar.
 
 ## 9. Quão certa é a resposta? Intervalos e limites
 
+Este passo precisa do MCP 1.3.0 ou mais novo. Os arquivos para baixar já trazem o núcleo do UnBBayes de que `bounds`
+precisa (4.51.0).
+
 Um número publicado muitas vezes vem como intervalo: "a sensibilidade fica entre 0,85 e 0,95". Quando o Claude
 preenche uma tabela com `set_cpt`, ele pode registrar esse intervalo junto do número (`range`, com `source` e
 `reference`), e `bounds` responde então com a menor e a maior probabilidade, sobre todas as escolhas de números
@@ -291,8 +294,8 @@ Os intervalos são salvos com a rede, em `DiseaseTest.net.provenance.json` ao la
 `bounds` dá a mesma resposta depois de `save_network` e `open_network`. A matemática e os limites estão na
 [nota de projeto](../design/interval-answers.md) (em inglês).
 
-O editor do desktop mostra a mesma resposta. Salve a rede (`save_network`), abra o arquivo `.net` no UnBBayes e
-compile: sob a árvore de evidências, **Limites pelos intervalos das tabelas** dá a menor e a maior probabilidade de
+O editor do desktop mostra a mesma resposta, a partir do UnBBayes 4.51.0. Salve a rede
+(`save_network`), abra o arquivo `.net` no UnBBayes e compile: sob a árvore de evidências, **Limites pelos intervalos das tabelas** dá a menor e a maior probabilidade de
 cada estado do nó escolhido, com o método, e acompanha os achados que você informa com um clique duplo num estado.
 Ele lê os intervalos do arquivo de procedência e só aparece para uma rede salva com intervalos. (A figura mostra a
 interface em inglês.)
@@ -302,6 +305,38 @@ interface em inglês.)
 !!! success "Conferido por um teste"
     `McpTutorialBoundsStepTest` roda as chamadas acima e compara o resultado com a tabela, em inglês e em
     português.
+
+## 10. Um desenho arrumado
+
+Numa rede que o Claude monta nó por nó, os nós ficam na ordem em que foram criados, não na ordem de causa e efeito.
+`layout_network` organiza o desenho inteiro num passo, o que faz diferença quando você abre o arquivo salvo no UnBBayes.
+A pergunta:
+
+> Use o UnBBayes. Monte uma rede para o alarme de uma casa, nó por nó: Mary liga, o alarme, John liga, um roubo, um
+> terremoto. Um roubo ou um terremoto dispara o alarme, e o alarme faz John e Mary ligarem. Depois arrume o desenho.
+
+As chamadas (este passo precisa do MCP 1.3.0 ou mais novo):
+
+```text
+[tool] new_network {"name": "House alarm"}
+[tool] add_node {"name": "MaryCalls", "states": ["yes", "no"]}
+[tool] add_node {"name": "Alarm", "states": ["on", "off"]}
+[tool] add_node {"name": "JohnCalls", "states": ["yes", "no"]}
+[tool] add_node {"name": "Burglary", "states": ["yes", "no"]}
+[tool] add_node {"name": "Earthquake", "states": ["yes", "no"]}
+[tool] add_edge {"from": "Burglary", "to": "Alarm"}
+[tool] add_edge {"from": "Earthquake", "to": "Alarm"}
+[tool] add_edge {"from": "Alarm", "to": "JohnCalls"}
+[tool] add_edge {"from": "Alarm", "to": "MaryCalls"}
+[tool] layout_network {}
+```
+
+`layout_network` responde "Arranged 5 nodes in 3 layers, causes above effects." (o servidor escreve em inglês): Burglary e
+Earthquake no alto, Alarm abaixo deles, JohnCalls e MaryCalls embaixo. Só as posições mudam, e `undo` devolve cada nó ao
+seu lugar. Uma rede feita numa chamada só, com `create_network`, já sai arrumada assim.
+
+!!! success "Conferido por um teste"
+    `McpTutorialLayoutStepTest` roda as chamadas acima e confere as três camadas e o `undo`, em inglês e em português.
 
 ## Para onde ir depois
 

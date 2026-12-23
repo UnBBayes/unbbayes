@@ -236,6 +236,82 @@ public class BoundsPanelTest {
 		assertEquals("no copy of a network without a side file", 0, (int) call(() -> panel().getCopies()));
 	}
 
+	/**
+	 * Right after compiling, the evidence tree is in sight above the bounds, all rows of this small network included,
+	 * and stays so after a finding, after clearing it and after editing and compiling again. The box used to take more
+	 * than the whole column until the window was resized (#2937).
+	 */
+	@Test
+	public void theEvidenceTreeStaysInSight() throws Exception {
+		openAndCompile(saveNetwork(true));
+		waitForAnswer("{}");
+		assertTreeInSight("after compiling", 6);
+		doubleClickState("Test", "positive", false);
+		waitForAnswer("{'Test': 'positive'}".replace('\'', '"'));
+		assertTreeInSight("after a finding", 6);
+		onEdt(() -> window.getNetWindowCompilation().getReset().doClick());
+		waitForAnswer("{}");
+		assertTreeInSight("after clearing the evidence", 6);
+		onEdt(() -> window.getNetWindowCompilation().getEditMode().doClick());
+		EdtTestSupport.settle();
+		onEdt(() -> window.getNetWindowEdition().getBtnCompile().doClick());
+		CompilationThread.t.join(30000);
+		waitForAnswer("{}");
+		assertTreeInSight("after compiling again", 6);
+	}
+
+	/**
+	 * In a small window (1000 x 700) the longest messages, in English and in Portuguese, leave several rows of the tree
+	 * and a row of the table in sight; what doesn't fit scrolls (#2937).
+	 */
+	@Test
+	public void aLongMessageInASmallWindowLeavesTheTreeInSight() throws Exception {
+		openAndCompile(saveNetwork(true));
+		waitForAnswer("{}");
+		onEdt(() -> {
+			frame.setSize(1000, 700);
+			window.setBounds(0, 0, 1000, 700);
+		});
+		for (java.util.ListResourceBundle texts : new java.util.ListResourceBundle[] {
+				new unbbayes.gui.resources.GuiResources(), new unbbayes.gui.resources.GuiResources_pt() }) {
+			String longest = "";
+			for (String key : texts.keySet()) {
+				if (key.startsWith("boundsRefused.") && texts.getString(key).length() > longest.length()) {
+					longest = texts.getString(key);
+				}
+			}
+			String text = java.text.MessageFormat.format(texts.getString("boundsRefused"), longest);
+			onEdt(() -> {
+				panel().getMessage().setText(text);
+				panel().revalidate();
+			});
+			EdtTestSupport.settle();
+			assertTreeInSight("with \"" + text + "\"", 4);
+			int rows = call(() -> panel().getTable().getVisibleRect().height / panel().getTable().getRowHeight());
+			assertTrue("a row of the table is in sight, not " + rows, rows >= 1);
+			assertEquals("the message shows its beginning", 0, (int) call(() -> panel().getMessage().getVisibleRect().y));
+		}
+	}
+
+	/** The tree shows at least this many rows, and it and the bounds share the column without overlapping. */
+	private void assertTreeInSight(String when, int rows) throws Exception {
+		EdtTestSupport.settle();
+		onEdt(() -> {
+			int column = panel().getParent().getHeight();
+			assertTrue(when + ": the bounds take " + panel().getHeight() + " px of " + column,
+					panel().getY() >= 0 && panel().getHeight() <= column / 2);
+			EvidenceTree tree = window.getEvidenceTree();
+			Rectangle visible = tree.getVisibleRect();
+			int shown = 0;
+			for (int i = 0; i < tree.getRowCount(); i++) {
+				if (visible.contains(tree.getRowBounds(i))) {
+					shown++;
+				}
+			}
+			assertTrue(when + ": " + shown + " rows of the evidence tree in sight, " + rows + " expected", shown >= rows);
+		});
+	}
+
 	/** Paints the evidence side of the compiled pane (tree and bounds) with printAll, never a screen capture. */
 	private void paint(File out) throws Exception {
 		onEdt(() -> {
