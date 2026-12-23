@@ -23,7 +23,6 @@ import math
 from collections import OrderedDict
 
 import numpy as np
-from scipy.optimize import minimize
 from scipy.special import expit
 
 from .core import Grounder, Schema, Slot, config_index, is_single_valued, variants
@@ -70,6 +69,111 @@ def _clip8(t) -> float:
     if math.isnan(t):  # np.clip returns a NaN unchanged
         return t
     return min(max(t, -8.0), 8.0)
+
+
+def _nan_last(f: float) -> tuple[bool, float]:
+    """The sort key of ``np.argsort`` on floats: NaN last, the others ascending; equal values keep their order."""
+    return (math.isnan(f), f)
+
+
+class _TooManyCalls(Exception):
+    pass
+
+
+# Adapted from SciPy's `scipy.optimize._optimize._minimize_neldermead` (SciPy 1.17), Copyright (c) 2001-2002 Enthought,
+# Inc. 2003, SciPy Developers. BSD-3-Clause; see THIRD_PARTY_NOTICES.
+def _nelder_mead2(func, x0) -> tuple[list[float], float]:
+    """``scipy.optimize.minimize(func, x0, method="Nelder-Mead")`` for two parameters, step for step, in Python floats (#2680).
+
+    The noisy-or fit calls the optimiser tens of thousands of times on a two-parameter function that takes microseconds,
+    so SciPy's per-step NumPy work on 3-by-2 arrays was most of the fit's time. This is the same algorithm with SciPy's
+    defaults (SciPy 1.17 and 1.18 alike): the same initial simplex (5% steps, 0.00025 for a zero), coefficients (reflection
+    1, expansion 2, contraction 0.5, shrink 0.5), the same order of the floating-point operations, ties kept in order as
+    ``np.argsort`` keeps them, at most 400 calls and 400 iterations, and stopping when both the simplex and its values are
+    within 1e-4. So it returns the same bits as SciPy: ``tests/test_noisy_or.py`` compares the two on random and real
+    likelihoods, and the golden records stay byte for byte. Returns the best point and its value.
+
+    The same bits hold for functions that return no NaN (``nll`` cannot): Python's ``min`` and ``max`` with a NaN depend
+    on the order of their arguments, where NumPy's propagate it, so with a NaN value the stopping test could differ.
+    """
+    n = 2
+    rho, chi, psi, sigma = 1, 2, 0.5, 0.5
+    xatol = fatol = 1e-4
+    maxfun = maxiter = n * 200
+    start = [float(v) for v in x0]
+    sim = [list(start)]
+    for k in range(n):
+        y = list(start)
+        y[k] = (1 + 0.05) * y[k] if y[k] != 0 else 0.00025
+        sim.append(y)
+    calls = 0
+
+    def f(x):
+        nonlocal calls
+        if calls >= maxfun:
+            raise _TooManyCalls
+        calls += 1
+        return func(x)
+
+    fsim = [math.inf] * (n + 1)
+    try:
+        for k in range(n + 1):
+            fsim[k] = f(sim[k])
+    except _TooManyCalls:
+        pass
+
+    def ordered():
+        idx = sorted(range(n + 1), key=lambda i: _nan_last(fsim[i]))
+        return [sim[i] for i in idx], [fsim[i] for i in idx]
+
+    sim, fsim = ordered()
+    iterations = 1
+    while calls < maxfun and iterations < maxiter:
+        try:
+            s0 = sim[0]
+            if (
+                max(abs(sim[j][k] - s0[k]) for j in (1, 2) for k in (0, 1)) <= xatol
+                and max(abs(fsim[0] - fsim[j]) for j in (1, 2)) <= fatol
+            ):
+                break
+            last = sim[-1]
+            xbar = [(sim[0][k] + sim[1][k]) / n for k in (0, 1)]
+            xr = [(1 + rho) * xbar[k] - rho * last[k] for k in (0, 1)]
+            fxr = f(xr)
+            doshrink = False
+            if fxr < fsim[0]:
+                xe = [(1 + rho * chi) * xbar[k] - rho * chi * last[k] for k in (0, 1)]
+                fxe = f(xe)
+                if fxe < fxr:
+                    sim[-1], fsim[-1] = xe, fxe
+                else:
+                    sim[-1], fsim[-1] = xr, fxr
+            elif fxr < fsim[-2]:
+                sim[-1], fsim[-1] = xr, fxr
+            else:
+                if fxr < fsim[-1]:
+                    xc = [(1 + psi * rho) * xbar[k] - psi * rho * last[k] for k in (0, 1)]
+                    fxc = f(xc)
+                    if fxc <= fxr:
+                        sim[-1], fsim[-1] = xc, fxc
+                    else:
+                        doshrink = True
+                else:
+                    xcc = [(1 - psi) * xbar[k] + psi * last[k] for k in (0, 1)]
+                    fxcc = f(xcc)
+                    if fxcc < fsim[-1]:
+                        sim[-1], fsim[-1] = xcc, fxcc
+                    else:
+                        doshrink = True
+                if doshrink:
+                    for j in (1, 2):
+                        sim[j] = [sim[0][k] + sigma * (sim[j][k] - sim[0][k]) for k in (0, 1)]
+                        fsim[j] = f(sim[j])
+            iterations += 1
+        except _TooManyCalls:
+            pass
+        sim, fsim = ordered()
+    return sim[0], min(fsim, key=_nan_last)
 
 
 def _unpack(theta) -> tuple[float, float]:
@@ -120,14 +224,21 @@ def _fit(y: np.ndarray, r: int, count: np.ndarray, on: int) -> dict:
     n_c = np.bincount(inv, minlength=len(cs)).astype(float)
     on_c = np.bincount(inv, weights=is_on.astype(float), minlength=len(cs))
 
+    off_c = n_c - on_c
+    lo, hi = LEAK_Q_BOUNDS
+    span = hi - lo
+
     def nll(theta) -> float:
-        leak, q = _unpack(theta)
-        p1 = np.clip(1.0 - (1.0 - leak) * (1.0 - q) ** cs, 1e-12, 1.0 - 1e-12)
-        return -float((on_c * np.log(p1) + (n_c - on_c) * np.log1p(-p1)).sum())
+        # the same operations as before #2680, in the same order (so the same bits); only the per-call overhead is gone:
+        # _unpack inlined, np.clip as maximum then minimum (equal, NaN included), and the off counts computed once
+        leak = lo + span * float(expit(_clip8(theta[0])))
+        q = lo + span * float(expit(_clip8(theta[1])))
+        p1 = np.minimum(np.maximum(1.0 - (1.0 - leak) * (1.0 - q) ** cs, 1e-12), 1.0 - 1e-12)
+        return -float(np.add.reduce(on_c * np.log(p1) + off_c * np.log1p(-p1)))
 
     starts = ([-2.0, -1.0], [-3.0, 0.0], [0.0, -2.0])
-    best = min((minimize(nll, np.array(s), method="Nelder-Mead") for s in starts), key=lambda o: o.fun)
-    leak, q = _unpack(best.x)
+    best = min((_nelder_mead2(nll, s) for s in starts), key=lambda o: o[1])
+    leak, q = _unpack(best[0])
     others = [s for s in range(r) if s != on]
     share = np.array([(y == s).sum() + 0.5 for s in others], dtype=float)
     weights = (share / share.sum()).tolist()
