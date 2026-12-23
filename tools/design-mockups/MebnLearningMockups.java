@@ -54,7 +54,8 @@ public class MebnLearningMockups {
 			s.put("10-review", () -> review(false));
 			s.put("11-review-weak", () -> review(true));
 			s.put("17-keys", () -> own(0, keysPage(), t("Object_TimeStep: 800 rows, 800 different keys.", "Object_TimeStep: 800 linhas, 800 chaves diferentes."), DesignKit.button(t("Cancel", "Cancelar")), DesignKit.primary(t("Use this key", "Usar esta chave"))));
-			s.put("18-quality-dates", () -> named("vehicle-tables-by-month", 422, 3, datesPage(), t("The test months were used once.", "Os meses de teste foram usados uma vez."), DesignKit.button(t("Export report…", "Exportar relatório…")), DesignKit.primary(t("Review the model", "Revisar o modelo"))));
+			s.put("18-quality-dates", () -> named("vehicle-tables-by-month", 422, 3, datesPage(false), t("The test months were used once.", "Os meses de teste foram usados uma vez."), DesignKit.button(t("Export report…", "Exportar relatório…")), DesignKit.primary(t("Review the model", "Revisar o modelo"))));
+			s.put("21-quality-dates-tuned", () -> named("vehicle-tables-by-month", 422, 3, datesPage(true), t("The test months were used once.", "Os meses de teste foram usados uma vez."), DesignKit.button(t("Export report…", "Exportar relatório…")), DesignKit.primary(t("Review the model", "Revisar o modelo"))));
 			s.put("19-quality-none", () -> named("vehicle-tables-shuffled", 782, 3, nonePage(), t("0 arcs learned.", "0 arcos aprendidos."), DesignKit.button(t("Export report…", "Exportar relatório…")), DesignKit.button(t("Review the model", "Revisar o modelo")), DesignKit.primary(t("Back to Columns", "Voltar para Colunas"))));
 			s.put("12-query", () -> own(5, queryPage(), t("Exact answer.", "Resposta exata."), DesignKit.button(t("Copy answer", "Copiar resposta")), DesignKit.primary(t("Ask", "Perguntar"))));
 			s.put("13-check-setup", () -> check(0, checkSetup(), t("Ready.", "Pronto."), DesignKit.button(t("Back", "Voltar")), DesignKit.primary(t("Draw data and learn", "Gerar dados e aprender"))));
@@ -704,18 +705,23 @@ public class MebnLearningMockups {
 	static final Object[][] LATER = { { "GISReport", .231, .949, -.717, -.945, -.485, .528 }, { "Speed", .698, 1.153, -.455, -.776, -.105, .507 }, { "ObjectType", .671, 1.037, -.365, -.544, -.122, .273 },
 			{ "MTI", null, null, 0d, 0d, 0d, .146 }, { "ImageTypeReport", 1.542, 1.014, .528, .092, 1.051, .250 } };
 
-	static JComponent datesPage() {
+	static final Object[] MTI_UNTUNED = { "MTI", 1.166, 1.318, -.152, -.390, .084, .146 };
+
+	/** Without tuning (0.3.0) April belongs to the learning months; the tuned version comes later. */
+	static JComponent datesPage(boolean tune) {
 		JComponent strip = draw(956, 64, g -> {
-			double[] w = { 3, 1, 2 };
-			String[][] what = { { "Learn", "Aprender" }, { "Tune", "Ajustar" }, { "Test, once", "Testar, uma vez" } };
-			String[][] when = { { "January to March · 30 reports", "janeiro a março · 30 relatórios" }, { "April · 10", "abril · 10" }, { "May and June · 20 reports", "maio e junho · 20 relatórios" } };
-			double x = 1, unit = (954 - 12) / 6d;
-			for (int i = 0; i < 3; i++) {
+			double[] w = tune ? new double[] { 3, 1, 2 } : new double[] { 4, 2 };
+			String[] test = { "Test, once", "Testar, uma vez" }, may = { "May and June · 20 reports", "maio e junho · 20 relatórios" };
+			String[][] what = tune ? new String[][] { { "Learn", "Aprender" }, { "Tune", "Ajustar" }, test } : new String[][] { { "Learn", "Aprender" }, test };
+			String[][] when = tune ? new String[][] { { "January to March · 30 reports", "janeiro a março · 30 relatórios" }, { "April · 10", "abril · 10" }, may } : new String[][] { { "January to April · 40 reports", "janeiro a abril · 40 relatórios" }, may };
+			int last = w.length - 1;
+			double x = 1, unit = (954 - 6 * last) / 6d;
+			for (int i = 0; i <= last; i++) {
 				Shape b = new RoundRectangle2D.Double(x, 1, w[i] * unit, 60, 10, 10);
-				g.setColor(i == 2 ? p.selectionFill() : p.nodeFill());
+				g.setColor(i == last ? p.selectionFill() : p.nodeFill());
 				g.fill(b);
-				g.setColor(i == 2 ? p.accent() : p.arc());
-				g.setStroke(new BasicStroke(i == 2 ? 1.8f : 1f));
+				g.setColor(i == last ? p.accent() : p.arc());
+				g.setStroke(new BasicStroke(i == last ? 1.8f : 1f));
 				g.draw(b);
 				g.setColor(p.text());
 				g.setFont(DesignKit.font(Font.BOLD, 13f));
@@ -728,9 +734,9 @@ public class MebnLearningMockups {
 		});
 		Object[][] rows = new Object[LATER.length][];
 		for (int i = 0; i < rows.length; i++) {
-			Object[] r = LATER[i];
+			Object[] r = i == 3 && !tune ? MTI_UNTUNED : LATER[i];
 			double m = (Double) r[3];
-			String word = m == 0 ? t("No better", "Não é melhor") : (Double) r[5] < 0 ? t("Better", "Melhor") : t("Worse", "Pior");
+			String word = m == 0 ? t("No better", "Não é melhor") : (Double) r[5] < 0 ? t("Better", "Melhor") : m > 0 ? t("Worse", "Pior") : t("Not clear", "Incerto");
 			String diff = m == 0 ? t("none", "nenhum") : signed(-m) + "  (" + signed(-(Double) r[5]) + t(" to ", " a ") + signed(-(Double) r[4]) + ")";
 			rows[i] = new Object[] { DesignKit.strong((String) r[0]), m > 0 ? DesignKit.text(word, Font.BOLD, DesignKit.BODY, p.warning()) : word, diff, gain(r, false, 170, 150), DesignKit.text(num((Double) r[6], 2), Font.PLAIN, DesignKit.BODY, p.mutedText()) };
 		}
@@ -739,14 +745,17 @@ public class MebnLearningMockups {
 				"<b>Não confie neste modelo para ImageTypeReport.</b> Nas linhas sorteadas ele parecia útil (0,25). Nos meses seguintes, foi pior que as frequências gerais."), 620, true);
 		JComponent random = card(DesignKit.section(t("Why two tests?", "Por que dois testes?")), g(6),
 				wrap(t("<b>Trust the later months.</b> Random rows come from similar days the model has already seen, so they can look better than real use.", "<b>Confie nos meses seguintes.</b> As linhas sorteadas são de dias parecidos com os que o modelo já viu, então podem parecer melhores que o uso real."), 200));
+		JComponent unclear = card(DesignKit.section(t("Not clear", "Incerto")), g(6),
+				wrap(t("<b>MTI.</b> The gain of 0.15 could also be a small loss (−0.08 to 0.39). More months would tell.", "<b>MTI.</b> O ganho de 0,15 também pode ser uma pequena perda (−0,08 a 0,39). Mais meses dirão."), 200));
 		JComponent tuned = card(DesignKit.section(t("What tuning changed", "O que o ajuste mudou")), g(6),
 				wrap(t("<b>MTI now has no parent.</b> Its link didn't help in April. With the usual settings, its gain on the test months is 0.15, which isn't clear either (−0.08 to 0.39).", "<b>MTI ficou sem pai.</b> A ligação dele não ajudou em abril. Com as configurações usuais, o ganho nos meses de teste é 0,15, também incerto (−0,08 a 0,39)."), 200));
 		JComponent not = card(DesignKit.section(t("Not tested on later months", "Sem teste nos meses seguintes")), g(6),
 				wrap(t("<b>TerrainType and Weather.</b> Regions have no date, and the learner found no parents for them.", "<b>TerrainType e Weather.</b> As regiões não têm data, e o aprendiz não achou pais para elas."), 200));
 		JPanel x = DesignKit.panel(new BorderLayout());
-		x.add(DesignKit.column(DesignKit.wide(strip), g(10), tbl, g(10), say, g(12), DesignKit.wide((JComponent) grid(3, 12, random, tuned, not))), BorderLayout.NORTH);
+		x.add(DesignKit.column(DesignKit.wide(strip), g(10), tbl, g(10), say, g(12), DesignKit.wide((JComponent) grid(3, 12, random, tune ? tuned : unclear, not))), BorderLayout.NORTH);
 		return page(t("On later months, it predicts 3 of 5 columns better than their overall frequencies", "Nos meses seguintes, prevê 3 de 5 colunas melhor que as frequências gerais"),
-				t("Learned on earlier months, tuned on the next one, and tested once on the last two.", "Aprendeu nos primeiros meses, foi ajustado no seguinte e testado uma vez nos dois últimos."), x);
+				tune ? t("Learned on earlier months, tuned on the next one, and tested once on the last two.", "Aprendeu nos primeiros meses, foi ajustado no seguinte e testado uma vez nos dois últimos.")
+						: t("Learned on the first four months and tested once on the last two.", "Aprendeu nos quatro primeiros meses e foi testado uma vez nos dois últimos."), x);
 	}
 
 	/** The same tables with every column shuffled: there is nothing to find, and the learner finds nothing. */

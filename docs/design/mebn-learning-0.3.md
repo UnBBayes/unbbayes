@@ -167,19 +167,25 @@ and not as an error:
 The question is no longer *does it predict hidden rows?* but *does it predict what comes next?* The headline, the labels and the chart are all
 about the **later months**.
 
-- **The strip** shows the three periods in time order, with their rows. **Learn** and **Tune** may be used as often as needed. **Test** is used
-  once, when every setting is fixed. If the user changes something and tests again, the strip says *Test, used 2 times* in the warning
+- **The strip** shows the periods in time order, with their rows. **Learn** may be used as often as needed. **Test** is used once, when
+  every setting is fixed. If the user changes something and tests again, the strip says *Test, used 2 times* in the warning
   colour, and the status line says that the score is no longer independent.
 - **Which date:** a date column in any table. A row without a date takes the date of the row it belongs to. With several date columns,
   the user picks one in Columns. The periods are proposed as whole months, weeks or days, and can be changed in **Learning settings…**.
 - **Random rows** come second, in muted text and with no chart. *Similar days already seen* is why they can look better.
-- **What tuning changed** names each change and compares it with the usual settings on the same test months.
-- **Tuning is a separate option,** off at first, because it hasn't been checked on enough datasets
-  ([Rommel's decision](https://github.com/UnBBayes/unbbayes/issues/2852#issuecomment-8007290192)). Without it, the strip has two parts, *Learn* and *Test*, and that card isn't shown.
 - **Not tested on later months** names the columns whose table has no date.
 - In Review, ✓ and ? come from the later months.
 
-In this example, *ImageTypeReport* would have passed on random rows (gain 0.25) and is clearly worse on later months (−0.53).
+In this example, *ImageTypeReport* looks useful on random rows (gain 0.25) and is clearly worse on later months (−0.53).
+
+**Later, with tuning.** A third period sits between the two, as Rommel [asked](https://github.com/UnBBayes/unbbayes/issues/2852#issuecomment-8007290192):
+
+![Later: Quality with learning, tuning and test months](../assets/design/mebn-learning-0.3/light/21-quality-dates-tuned.png#only-light)
+![Later: Quality with learning, tuning and test months](../assets/design/mebn-learning-0.3/dark/21-quality-dates-tuned.png#only-dark)
+
+**What tuning changed** names each change and compares it with the usual settings on the same test months. Tuning stays a separate option until it
+has been checked on other datasets, so 0.3.0 splits by time without it, as the PM recommends on
+[#2852](https://github.com/UnBBayes/unbbayes/issues/2852).
 
 #### When nothing can be predicted
 
@@ -277,6 +283,7 @@ HTML or Markdown.
 |---|---|---|
 | **Look** | Today's palette and node cards | The new design, when the plug-in moves to Core 5.0 |
 | **Own data** | All six steps, CSV and SQLite, keys of several columns, dates | Other databases; typing in a table |
+| **Data with dates** | Learn on earlier rows, test on later ones | Tuning on a period in between |
 | **Order** | The user sets it; the effect of reversing it is shown | Suggesting an order |
 | **Review** | Read-only picture; remove an arc; choose between equal paths | Editing on the MEBN 2.0 canvas |
 | **Query** | Its own small form, one row at a time | The MEBN 2.0 query panel; many rows at once |
@@ -293,7 +300,7 @@ leaves `h5.py` and its published results alone. Changes 3, 5 and 6 come from run
 | 1 | **Progress events,** one JSON object a line on standard error, each with `"v": 1`. The last one is `done`, `failed` (with the step and exit code) or `cancelled`. They are also saved as `events.jsonl` in the run folder | The Learn page, and reopening a run that failed. Any other line goes to Details. A run with no last event is shown as failed |
 | 2 | **Keys:** list every empty or unmatched key instead of dropping the relation or stopping at the first; accept the user's choice; accept keys of several columns | Today 3 empty keys in 400 rows drop the whole relation |
 | 3 | **Real state names** in the exported MTheory and in answers | Today *Tracked* is written `Object__ObjectType_s1`, so the user can't recognise their own data in the editor |
-| 4 | **Held-out report:** per column against the frequencies and against the one-row method, with ranges; later rows when there is a date; hits in the top 10%; rounds that found each arc; the reversed order. With a date in any table: learn, tune and test periods, how often the test rows were used, and both arms on the same test rows. Learned, scored and exported with `VALUE` and `ANY` only | The Quality page. The window computes no measure itself |
+| 4 | **Held-out report:** per column against the frequencies and against the one-row method, with ranges; later rows when there is a date; hits in the top 10%; rounds that found each arc; the reversed order. With a date in any table: learning and test periods, and how often the test rows were used. Learned, scored and exported with `VALUE` and `ANY` only | The Quality page. The window computes no measure itself |
 | 5 | **A missing Java is reported as such** | Today the message is *cannot write the run folder*, with the exit code of a disk problem |
 | 6 | **A question carries the row's links and only the rows near it,** on both paths | With 400 objects, 3 of the 5 questions of the check failed: a table of 2.7 billion cells. With the links and the near rows, the same questions took about 1.6 s |
 | 7 | **`report.json` gains** `summary` (the two averages) and the names of the arcs that can't be learned. Existing fields don't change | Compare and Review |
@@ -429,22 +436,22 @@ Portuguese pictures: [Start](../assets/design/mebn-learning-0.3/light-pt/01-star
   is one click away.
 - **Removing arcs until the score improves** fits the model to the test. After three removals, Quality says that the score is
   no longer an independent test.
-- **Tuning isn't built yet.** The Research lead fixes its rules on #2852. The page above shows the simplest one: drop a link that doesn't
+- **Tuning, later.** The Research lead fixes its rules on #2852. The tuned page shows the simplest one: drop a link that doesn't
   help on the tuning months. More rules change only the card *What tuning changed*.
 
 ## Plan
 
-One row is one issue, filed when this page merges. Rows 1 to 3 are the pipeline (Python and its Java exporter) and can start first; 4 to 9 need only Core 4.x.
+The PM splits these rows into issues when this page merges; the [draft split](https://github.com/UnBBayes/unbbayes/issues/2852) has 16, and it wins where the two differ. Rows 1 to 3 are the pipeline (Python and its Java exporter) and can start first; 4 to 9 need only Core 4.x.
 
 | # | Builds | Done when |
 |---|---|---|
 | 1 | Pipeline changes 1, 5 and 7 | A test reads the events of a good, a failed and a cancelled run; without Java, the reason is `java-not-found` |
 | 2 | Pipeline changes 2 and 3 | A copy of the example with 12 empty and 3 unmatched keys gives the counts in `04`; the exported MTheory has a state called *Tracked* |
-| 3 | Pipeline changes 4, 6 and 8, as the own-data command | The example gives the numbers in `08`, `09`, `10`, `12` and `19`, and `18` once tuning is in; five questions at 400 objects all answer |
+| 3 | Pipeline changes 4, 6 and 8, as the own-data command | The example gives the numbers in `08`, `09`, `10`, `12`, `18` and `19`; five questions at 400 objects all answer |
 | 4 | The window: start page, both step rails, Recent, program missing | `01`, `02`; a unit test for each state of a step |
 | 5 | Data, Edit keys, and Columns | `03`, `04`, `05`, `17`; order changed by keyboard alone |
 | 6 | Learn, for both paths | A fake program drives done, running, failed and cancelled; `06`, `07` |
-| 7 | Quality, with its export | `08`, `09`, `18`, `19`; without tuning, the strip has two parts |
+| 7 | Quality, with its export | `08`, `09`, `18`, `19` |
 | 8 | Review and Query | `10`, `11`, `12`; a test fails if an arc crosses a group's title |
 | 9 | Check the learner: set up, review, query, compare | `13` to `16`; nothing 0.2.0 checks is lost (Windows paths, a folder that isn't empty, exit codes) |
 | 10 | Tutorial and pictures, EN and PT | Follows the six steps on one real dataset, with its true result |
@@ -467,7 +474,7 @@ Core 4.50.0's theme and today's palette.
   own-data pages treat those tables as if a user had brought them.
 - **The results are real,** from `mebn-learning` on main at that date. The held-out comparison with the overall frequencies, the
   top-10% counts and the near-rows questions came from small scripts on top of it, because no command gives them yet.
-- **The tables with dates** (`18`) are the first 60 objects and reports of that set, with a month I added, 10 reports a month. I tried
+- **The tables with dates** (`18`, `21`) are the first 60 objects and reports of that set, with a month I added, 10 reports a month. I tried
   60, 120 and 180 reports and show 60, because it has a column that gets worse. With 120 and 180, no column was clearly worse. The random-rows gains use
   the usual settings, in five rounds.
 - **The tables where nothing can be predicted** (`19`) are the first 120 objects and reports, with every column shuffled.
