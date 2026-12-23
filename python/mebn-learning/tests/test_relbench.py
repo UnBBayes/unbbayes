@@ -9,9 +9,15 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-import pyarrow as pa
-import pyarrow.parquet as pq
 import pytest
+
+try:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+except ImportError as e:  # not a skip (Uber TL ruling on #2425): fail, but say what to install (#2497)
+    raise ImportError(
+        "tests/test_relbench.py needs the optional extra 'parquet' (pyarrow): run uv run --extra parquet pytest"
+    ) from e
 
 from mebn_learning.cli import main
 from mebn_learning.relational import (

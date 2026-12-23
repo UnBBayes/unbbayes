@@ -328,6 +328,7 @@ nav:
       - Influence-diagram nodes: design/influence-diagram-nodes.md
       - MEBN editor 2.0: design/mebn-editor-2.md
       - MEBN on Java 21 and 25: design/mebn-java-21-25.md
+      - Interval answers: design/interval-answers.md
   - Research Corner:
       - research/index.md
       - Design deep dives:
