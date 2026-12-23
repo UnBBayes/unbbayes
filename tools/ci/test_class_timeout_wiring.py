@@ -27,7 +27,17 @@ class ClassTimeoutWiringTest(unittest.TestCase):
         self.assertEqual(3, len(loads))
         for i in loads:
             self.assertEqual("Build the class-timeout agent", names[i - 1], names[i])
-            self.assertIn("mvn -B -q -f tools/ci/class-timeout-agent/pom.xml package", steps[i - 1])
+            self.assertIn("run: tools/ci/class-timeout-agent/build.sh", steps[i - 1])
+            # starting Maven for one small jar cost 6 to 9 s in each of 11 jobs (#2687); the wall-time rule (#1508)
+            self.assertNotIn("mvn", steps[i - 1].split("run:", 1)[1], "the agent is built without Maven")
+
+    def test_the_build_script_uses_javac_and_jar_and_keeps_the_agent_loadable_on_java_8(self):
+        script = (BUILD.parents[2] / "tools" / "ci" / "class-timeout-agent" / "build.sh").read_text(encoding="utf-8")
+        commands = [line for line in script.splitlines() if line and not line.startswith("#")]
+        self.assertFalse([line for line in commands if "mvn" in line])
+        self.assertTrue([line for line in commands if line.startswith("javac ") and "--release 8" in line])
+        self.assertIn("Premain-Class: unbbayes.ci.timeout.Agent", script)
+        self.assertIn("target/class-timeout-agent.jar", script)
 
     def test_the_budget_file_and_the_agent_exist(self):
         root = BUILD.parents[2]

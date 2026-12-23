@@ -178,9 +178,10 @@ jobs:
       # Every test class gets a time budget (#2611): one that runs past it fails within minutes, names itself in the log
       # and leaves a thread dump, instead of holding the job until the job's own timeout (as #2600's hang did). The agent
       # does nothing outside a Surefire fork. Budgets: tools/ci/class-timeouts.properties.
+      # Built with javac and jar, not Maven: a second or two instead of 6 to 9 s in every test job (#2687).
       - name: Build the class-timeout agent
         if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-        run: mvn -B -q -f tools/ci/class-timeout-agent/pom.xml package
+        run: tools/ci/class-timeout-agent/build.sh
 
       # Some tests touch Swing/AWT, so run them under a virtual display. Not on a draft PR (see the header).
       - name: Test
@@ -276,8 +277,9 @@ jobs:
       # Every test class gets a time budget (#2611): one that runs past it fails within minutes, names itself in the log
       # and leaves a thread dump, instead of holding the job until the job's own timeout (as #2600's hang did). The agent
       # does nothing outside a Surefire fork. Budgets: tools/ci/class-timeouts.properties.
+      # Built with javac and jar, not Maven: a second or two instead of 6 to 9 s in every test job (#2687).
       - name: Build the class-timeout agent
-        run: mvn -B -q -f tools/ci/class-timeout-agent/pom.xml package
+        run: tools/ci/class-timeout-agent/build.sh
 
       - name: Test headless
         env:
@@ -552,8 +554,9 @@ jobs:
       # Every test class gets a time budget (#2611): one that runs past it fails within minutes, names itself in the log
       # and leaves a thread dump, instead of holding the job until the job's own timeout (as #2600's hang did). The agent
       # does nothing outside a Surefire fork. Budgets: tools/ci/class-timeouts.properties.
+      # Built with javac and jar, not Maven: a second or two instead of 6 to 9 s in every test job (#2687).
       - name: Build the class-timeout agent
-        run: mvn -B -q -f tools/ci/class-timeout-agent/pom.xml package
+        run: tools/ci/class-timeout-agent/build.sh
 
       - name: Test the shard's modules
         # under a virtual display, as in AGENTS.md: the Protégé-based tests need a screen. Headless loading (OWLAPI fallback) is tracked in #650
