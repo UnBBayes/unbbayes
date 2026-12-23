@@ -1,4 +1,5 @@
 package utils;
+import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.FileReader;
@@ -669,16 +670,16 @@ public class SimulatedUserStatisticsCalculator extends DirichletUserSimulator {
 		if (isToPrintAll()) {	// print in different files
 			// print query results
 			File file = new File(getOutput().getParentFile(), getOutput().getName() + "_Statistics.csv");
-			PrintStream printer = new PrintStream(new FileOutputStream(file, true));
+			PrintStream printer = new PrintStream(new BufferedOutputStream(new FileOutputStream(file, true)));
 			this.printSummary(printer);
 			printer.close();
 			// print the data
 			file = new File(getOutput().getParentFile(), getOutput().getName() + "_Answers.csv");
-			printer = new PrintStream(new FileOutputStream(file, true));
+			printer = new PrintStream(new BufferedOutputStream(new FileOutputStream(file, true)));
 			this.printAnswerData(printer);
 			printer.close();
 		} else {
-			PrintStream printer = new PrintStream(new FileOutputStream(getOutput(), true));
+			PrintStream printer = new PrintStream(new BufferedOutputStream(new FileOutputStream(getOutput(), true)));
 			if (isToPrintSummary()) {
 				// print query results
 				this.printSummary(printer);
@@ -1613,7 +1614,7 @@ public class SimulatedUserStatisticsCalculator extends DirichletUserSimulator {
 		// We'll copy to a temporary file. Prepare the stream to print results
 		File output = File.createTempFile("Preprocessed_Users_", ".csv", outputDirectory);
 		output.deleteOnExit();
-		PrintStream printer = new PrintStream(new FileOutputStream(output, false));	// do not append
+		PrintStream printer = new PrintStream(new BufferedOutputStream(new FileOutputStream(output, false)));	// do not append	// buffered (#2617): unbuffered, each print() was one write to the disk
 		
 		// store which columns we should read;
 		List<Integer> columnsToCopy = new ArrayList<Integer>(row.length);
