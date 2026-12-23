@@ -47,7 +47,12 @@ public class MebnEditor2Mockups extends JComponent {
 			s.put("04-findings", () -> editor(star(), 0, findingsTab(), canvas(dangerToSelf(null)), findingInspector(), kbLoaded()));
 			s.put("14-knowledge-base", MebnEditor2Mockups::kbMenu);
 			s.put("05-query", () -> editor(star(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), queryPanel(0), kbLoaded()));
-			s.put("06-query-running", () -> editor(star(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), queryPanel(1), t("Building the network… 3 s", "Construindo a rede… 3 s")));
+			s.put("06-query-running", () -> {
+				running = true;
+				JComponent x = editor(star(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), queryPanel(1), t("Building the network… 3 s", "Construindo a rede… 3 s"));
+				running = false;
+				return x;
+			});
 			s.put("07-query-problem", () -> editor(star(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), queryPanel(2), t("No findings loaded.", "Nenhuma evidência carregada.")));
 			s.put("08-results", MebnEditor2Mockups::results);
 			s.put("09-map", MebnEditor2Mockups::map);
@@ -103,9 +108,29 @@ public class MebnEditor2Mockups extends JComponent {
 		return desk;
 	}
 
+	/** While a query runs, editing pauses: the drawing tools, Delete and Query… are disabled. */
+	static boolean running;
+
+	static JComponent disabled(JComponent c) {
+		JPanel x = new JPanel(new BorderLayout()) {
+			@Override
+			public void paint(Graphics g) {
+				Graphics2D h = (Graphics2D) g.create();
+				h.setComposite(AlphaComposite.SrcOver.derive(.42f));
+				super.paint(h);
+				h.dispose();
+			}
+		};
+		x.setOpaque(false);
+		x.add(c);
+		x.setMaximumSize(x.getPreferredSize());
+		return x;
+	}
+
 	static JComponent header(Doc d, int mode) {
+		JComponent query = DesignKit.primary(t("Query…", "Consulta…"));
 		JComponent r = DesignKit.row(8, DesignKit.segments(mode, t("Model", "Modelo"), t("Map", "Mapa"), t("Results", "Resultados")), DesignKit.push(),
-				DesignKit.menu(d.kb), DesignKit.menu(t("More", "Mais")), DesignKit.primary(t("Query…", "Consulta…")));
+				DesignKit.menu(d.kb), DesignKit.menu(t("More", "Mais")), running ? disabled(query) : query);
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 		if (d.pluginTabs != null) {
 			x.add(DesignKit.pad(DesignKit.tabs(0, d.pluginTabs), 0, 6, 0, 0), BorderLayout.NORTH);
@@ -131,6 +156,11 @@ public class MebnEditor2Mockups extends JComponent {
 		}
 		c.add(DesignKit.push());
 		c.add(DesignKit.tool(DesignKit.trashIcon(), t("Delete", "Excluir"), false));
+		if (running) {
+			for (int i : new int[] { 2, 3, 4, 5, 6, 7, c.size() - 1 }) {
+				c.set(i, disabled(c.get(i)));
+			}
+		}
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 		x.add(DesignKit.row(0, c.toArray(new JComponent[0])));
 		DesignKit.edge(x, 0, 0, 1, 0);
@@ -370,9 +400,9 @@ public class MebnEditor2Mockups extends JComponent {
 			c.add(DesignKit.gap(6));
 			c.add(DesignKit.wide(b));
 			c.add(DesignKit.gap(12));
-			c.add(DesignKit.row(8, DesignKit.button(t("Stop waiting", "Parar de esperar")), DesignKit.push()));
+			c.add(DesignKit.row(8, DesignKit.button(t("Cancel", "Cancelar")), DesignKit.push()));
 			c.add(DesignKit.gap(6));
-			c.add(DesignKit.wrapped(t("You can keep editing. If you stop waiting, the result is dropped.", "Você pode continuar editando. Se parar de esperar, o resultado é descartado."), 185, DesignKit.CAPTION,
+			c.add(DesignKit.wrapped(t("You can look around and save. Editing resumes when the query ends.", "Você pode navegar e salvar. A edição volta quando a consulta terminar."), 185, DesignKit.CAPTION,
 					DesignKit.p.mutedText()));
 		} else {
 			c.add(DesignKit.caption(t("Uses the 36 findings in the knowledge base.", "Usa as 36 evidências da base de conhecimento.")));

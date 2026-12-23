@@ -152,14 +152,19 @@ resident node that was selected on the canvas is already picked. There are no pa
 ![After: the panel while the network is being built](../assets/design/mebn-editor-2/light/06-query-running.png#only-light)
 ![After: the panel while the network is being built](../assets/design/mebn-editor-2/dark/06-query-running.png#only-dark)
 
-**While it runs** the work is off the interface thread, so the window stays usable. The engine reports no progress and can't
-be cancelled, so the panel shows only the elapsed time and **Stop waiting**. That drops the result when it arrives; it doesn't
-promise to stop the work. A second query can't start until the first has ended, and the panel then says *The last query is still
-finishing.* The query uses the model and findings as they were when it started.
+**While it runs** the work is off the interface thread, so the window stays usable, but **editing pauses**, because the engine reads the
+live model and knowledge base. The panel shows the elapsed time; the engine reports no other progress.
 
-> **To confirm in technical review:** editing during a run needs a copy of the model and the knowledge base, because the engine reads the live
-> ones. If a copy isn't practical, editing pauses during a run while looking around still works, and the panel says *You can look around.
-> Editing resumes when the query ends.*
+| During a run | |
+|---|---|
+| **Stays available** | Looking around: selecting, zooming, the side tabs, *Map*, the last *Results*. **Saving**, so a long query can't cost anyone their work |
+| **Disabled** | The drawing tools, *Delete*, every field in the inspector, *Undo*, *Query…*, *Load findings…* and *Clear findings…* |
+
+- **Cancel** stops an algorithm that can be cancelled; the default one can (piece 6b). Editing resumes at once.
+- **Stop waiting** replaces *Cancel* for an algorithm that can't. It drops the result, but the engine is still reading the model, so **editing
+  resumes when the engine ends**. Until then the panel says *The last query is still finishing. Editing resumes when it ends.*
+- **One query at a time in the whole program,** not per window, because the knowledge base engine is shared. When another window holds it, *Run query*
+  is disabled, with *A query is running in StarTrek.ubf.* under it.
 
 ![After: a query that cannot run because a type has no entities](../assets/design/mebn-editor-2/light/07-query-problem.png#only-light)
 ![After: a query that cannot run because a type has no entities](../assets/design/mebn-editor-2/dark/07-query-problem.png#only-dark)
@@ -177,7 +182,7 @@ finishing.* The query uses the model and findings as they were when it started.
 ![After: the condition of a context node being edited](../assets/design/mebn-editor-2/dark/16-condition.png#only-dark)
 
 **A context node** shows its condition in the inspector, with the operators, variables, nodes and entities that can be inserted. It
-is checked like the table script. Skolem terms, which today's editor also offers, are the last operator.
+is checked like the table script. Skolem terms aren't offered: today's editor has a button for them, but it is always disabled.
 
 ![After: the states of a resident node being edited](../assets/design/mebn-editor-2/light/15-states.png#only-light)
 ![After: the states of a resident node being edited](../assets/design/mebn-editor-2/dark/15-states.png#only-dark)
@@ -252,6 +257,9 @@ appear only when a plug-in adds one. Its extra side bar tabs join the four text 
 **MEDG** adds *Decision, Utility* and *Identity* to **More nodes**. The menu shows each type's shape and the plug-in's own
 name for it, and follows a *reload plug-ins* while the window is open.
 
+**A plug-in that hasn't moved to the new editor** still works in the classic one. The new editor doesn't load its tab, and says so once per
+plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.* **Open in the classic editor** · **Dismiss**.
+
 ## Where every function of today's editor goes
 
 | Today | 2.0 |
@@ -267,7 +275,7 @@ name for it, and follows a *reload plug-ins* while the window is open.
 | **Resident node:** arguments, states, table, aliases for other types (polymorphism) | Inspector: *Arguments*, *States*, *Probability table*; aliases in **Arguments › Edit…** |
 | States: list, Boolean, entity type, existing states, *Globally exclusive* | **States › Edit…** |
 | **Input node:** which node it copies, its arguments | Inspector: *Copies* (a searchable list) and *Arguments* |
-| **Context node:** formula, operators, variables, nodes, entities, Skolem terms | Inspector: *Condition* |
+| **Context node:** formula, operators, variables, nodes, entities | Inspector: *Condition*. The Skolem button, always disabled today, is dropped |
 | **Variables tab:** name, type, add, remove | **Variables** tab and inspector |
 | **Entity type:** name, ordered, add, remove | **Entities** tab and inspector |
 | **Findings:** add, remove, reset the form | **Findings** tab and inspector |
@@ -280,8 +288,9 @@ name for it, and follows a *reload plug-ins* while the window is open.
 
 ## How it is built
 
-The editor lives in its own module, and no 1.x ZIP contains it. MEBN 2.0's ZIP does, and makes it the default. The parts below take what
-they need as arguments and never reach for the window, so MEBN Learning can use them later.
+The editor lives in its own module, and no 1.x ZIP contains it. MEBN 2.0's ZIP does, and makes it the default. **The classic editor stays in
+the MEBN module for all of 2.x.** *Options › Miscellaneous › Open models in the classic editor* brings it back as the default. The parts
+below take what they need as arguments and never reach for the window, so MEBN Learning can use them later.
 
 ```mermaid
 classDiagram
@@ -308,6 +317,7 @@ classDiagram
     class QueryRun {
         <<Observer>>
         +start()
+        +cancel()
         +abandon()
     }
     class MEBNQueryService {
@@ -316,9 +326,22 @@ classDiagram
     class ResultsView {
         +show(SSBN, Scope)
     }
-    class LegacyEditorAdapter {
-        <<Adapter>>
-        today's MEBNEditionPane getters
+    class ModelController {
+        model, knowledge base, commands
+        no window
+    }
+    class EngineLock {
+        <<Singleton>>
+        one run in the whole program
+    }
+    class EditorExtension {
+        <<interface>>
+        editor tab, side bar tab, tool,
+        inspector panel, knowledge base section
+    }
+    class EditorContext {
+        <<Facade>>
+        model, selection, commands
     }
     EditorWindow --> EditorSideBar
     EditorWindow --> InsertToolBar
@@ -327,41 +350,67 @@ classDiagram
     InspectorColumn --> QueryPanel
     QueryPanel --> QueryRun
     QueryRun --> MEBNQueryService
-    LegacyEditorAdapter --> EditorWindow
+    QueryRun --> EngineLock
+    EditorWindow --> ModelController
+    EditorWindow --> EditorExtension : loads
+    EditorExtension --> EditorContext : receives
+    EditorContext --> ModelController
 ```
 
-**Rules from the code** (read by MEBN implementer 3):
+**Rules from the code** (read by MEBN implementer 3; decided by the technical lead in [#2868](https://github.com/UnBBayes/unbbayes/pull/2868)):
 
-- Four plug-in builders take today's editor apart through `MEBNEditionPane`'s getters: they hide and insert tab buttons, add
-  cards and click buttons. They must work unchanged. `LegacyEditorAdapter` returns live components for them. **The
-  technical lead confirms this, or a new extension point, in review.** Those uses get a test before anything else.
-- `MEBNGraphPane` draws both the MFrag and the results, and is tied to the MEBN controller and window. Those two
-  ties are cut first. Model and Results each get their own instance, so each keeps its zoom and position.
-- Generating the network and showing it are one method today. They are split so the first half can leave the interface thread.
+- **Plug-ins get new, small extension points:** an editor tab, a side bar tab, a tool, an inspector panel for a node type, and a knowledge
+  base section. Each receives an `EditorContext`, never the window. PR-OWL 2 and MEDG move to them in piece 11. An adapter for the old
+  way can't work: those builders create today's panes and cast to today's window and controller.
+- **`MEBNController` is split first,** without changing behaviour: `ModelController` holds the model, the knowledge base and the commands, and the rest
+  belongs to today's window. Generating the network and showing it are one method today; the same split separates them.
+- `MEBNGraphPane` draws both the MFrag and the results. Its ties to the controller and the window are cut in the same split. Model and
+  Results each get their own instance, so each keeps its zoom and position.
+- **One lock for the engine.** `QueryRun`, *Load findings…*, *Clear findings…* and `HeadlessMebn` share it. The lock is released when the engine
+  ends, not when the user stops waiting.
 - Plug-in tool listeners are weak, so a closed window can be freed.
 - Every control has a stable `setName(…)`, and the screenshot scenarios find it by that name.
 
 ## Delivery
 
-Small pull requests, in the new module, in this order. Each gets a design review.
+Small pull requests, in this order. Each one that changes a screen gets a design review. **No piece starts until Rommel has said yes and this
+page has merged.** Merging to main isn't shipping: MEBN 2.0 is released on Core 5.0.
 
-| # | Piece | Needs |
+| # | Piece | Needs | Gate |
+|---|---|---|---|
+| 1 | Tests for what the plug-ins do in the classic editor (#2875) | — | TL |
+| 1b | Split `MEBNController` and cut `MEBNGraphPane`'s ties; no behaviour change, so it can merge in 1.x | 1 | TL |
+| 2 | Core: the palette roles, `outline()` and the name-fitting helper (#2876), and the [new controls](#core-controls) | — | TL |
+| 3 | The module, with the window and the extension points: header, side bar, status line, inspector. The classic MTheory view, table window and options dialog open from it (#2877) | 1b, 2 | TL |
+| 4 | Tool bar and *More nodes*; the MFrag canvas, its shapes and the node inspectors (#2878) | 2, 3 | TL |
+| 5 | Entities, findings and the knowledge base menu, with the plug-in section (#2879) | 3 | auto |
+| 6 | Query panel, `QueryRun` and the engine lock (#2880) | 3 | TL |
+| 6b | Cancel in the default algorithm | — | TL |
+| 7 | Results view and display names (#2881) | 6 | auto |
+| 8 | Map (#2882) | 4 | auto |
+| 9 | The docked table shell (#2883) | 3, agreed with Table scale | TL |
+| 10 | Options (#2884) | 3 | auto |
+| 11 | PR-OWL 2 and MEDG on the new extension points (#2217, #2218) | 4, 5 | TL |
+| 12 | Tutorials and pictures, in English and Portuguese (#2885) | what ships | auto |
+
+**When this page merges,** 1, 1b, 2 and 6b can start side by side; 1b merges after 1, whose tests guard it.
+
+**Smallest version to release:** 1 to 7 with 1b and 6b, then 11 and 12. If 8, 9 or 10 is late, the window opens today's MTheory view, table window or
+options dialog instead. Piece 3 tests all three.
+
+### Core controls
+
+Piece 2 adds these to Core as new classes that nothing in 4.x uses, marked as not yet public. Sizes are at 100%.
+
+| Control | States | Size |
 |---|---|---|
-| 1 | Tests for the plug-ins' use of today's getters | — |
-| 2 | Core: the palette roles, `outline()` and the name-fitting helper | Core's design components |
-| 3 | The module, with the window: header, side bar, status line, inspector | 1, Core 5.0 components |
-| 4 | Tool bar and *More nodes*; the MFrag canvas and its shapes | 2, 3 |
-| 5 | Entities, findings and the knowledge base menu, with the plug-in section | 3 |
-| 6 | Query panel and `QueryRun` | 3 |
-| 7 | Results view and display names | 6 |
-| 8 | Map | 4 |
-| 9 | The docked table shell | 3, agreed with Table scale |
-| 10 | Options | 3 |
-| 11 | PR-OWL 2 and MEDG on the new editor (#2217, #2218) | 4, 5 |
-| 12 | Tutorials and pictures, in English and Portuguese | all |
+| **View switch** (*Model · Map · Results*) | Selected (card fill, `outline()` line, bold), other (muted), hover, focus ring, disabled | 14 px sides, 4 px above and below the text; 3 px around the group; 9 px corners outside, 7 inside |
+| **Text tabs** | Selected (bold, 3 px accent underline), other (muted), hover, focus ring; tabs that don't fit go to **⋯** | 8 px sides, 9 px above and below; 6 px sides when space is short |
+| **Tool with a shape and a word** | Active (accent line, selection fill, bold), idle, hover, focus ring, disabled (42% opacity), shape only | 7 px sides, 5 px above and below; 6 px from shape to word; 8 px corners |
+| **Inspector column** | Open, closed, over the canvas in narrow windows | 284 px, resizable; 14 px sides; title row with ✕ |
+| **Status line** | Text, text with a value on the right, warning count that opens a list | 12 px text; 5 px above, 6 below, 12 at the sides |
 
-**Smallest useful version:** 1 to 7 and 11. The Map can fall back to today's whole-MTheory view, and the table to today's
-window, if they would hold up the release.
+The neutral bars on the belief card are **not** here: they change what 4.x shows, so they belong to Core 5.0's design.
 
 ## Words
 
@@ -373,7 +422,12 @@ window, if they would hold up the release.
 | Knowledge base: 36 findings / empty | Base: 36 evidências / vazia |
 | Load findings… · Save findings… · Clear findings… | Carregar evidências… · Salvar evidências… · Limpar evidências… |
 | Clear all findings and entities? This can't be undone. | Limpar todas as evidências e entidades? Não dá para desfazer. |
-| Query… · Run query · Stop waiting · Run again | Consulta… · Executar consulta · Parar de esperar · Executar de novo |
+| Query… · Run query · Cancel · Stop waiting · Run again | Consulta… · Executar consulta · Cancelar · Parar de esperar · Executar de novo |
+| You can look around and save. Editing resumes when the query ends. | Você pode navegar e salvar. A edição volta quando a consulta terminar. |
+| The last query is still finishing. Editing resumes when it ends. | A última consulta ainda está terminando. A edição volta quando ela acabar. |
+| A query is running in StarTrek.ubf. | Há uma consulta em execução em StarTrek.ubf. |
+| PR-OWL 2 works only in the classic editor. · Open in the classic editor · Dismiss | O PR-OWL 2 só funciona no editor clássico. · Abrir no editor clássico · Dispensar |
+| Open models in the classic editor | Abrir modelos no editor clássico |
 | What do you want to know? · For which entities? | O que você quer saber? · Para quais entidades? |
 | ST9 is not in the knowledge base. The answer uses only the general model. | ST9 não está na base de conhecimento. A resposta usa só o modelo geral. |
 | Building the network… 3 s | Construindo a rede… 3 s |
@@ -398,6 +452,9 @@ Counts use plural forms (*1 finding, 2 findings*; *1 evidência, 2 evidências*)
 - A new user builds a two-node MFrag, loads findings and runs a query from the tutorial alone, without using a tooltip.
 - The StarTrek query on this page gives the same probabilities as MEBN 1.x.
 - The PR-OWL 2, PR-OWL 2 RL, MEDG and triplestore module tests pass, and those plug-ins load in the new editor.
+- A plug-in that hasn't moved still works in the classic editor, and the new one says so once.
+- Closing the window during a query frees it once the engine ends.
+- A test shows that no knowledge base call runs on the interface thread during a run.
 - Every screen here has a light and a dark capture, painted with `printAll`, that matches it, and `01` and `05` also in Portuguese.
 - Each interface pull request has the designer's `Design: ok`.
 
@@ -409,8 +466,10 @@ Counts use plural forms (*1 finding, 2 findings*; *1 evidência, 2 evidências*)
 | D2 | The query is a panel beside the canvas | A dialog, which hides the MFrag you are asking about |
 | D3 | Results open on the answer and its parents | The whole network, which hides the answer |
 | D4 | Names that aren't in the knowledge base stay allowed, with a note | A closed list, which would remove something users can do today |
-| D5 | *Stop waiting*, not *Cancel* | A cancel button that can't stop the engine |
+| D5 | *Cancel* only where the algorithm can really be stopped; *Stop waiting* elsewhere | One button that promises more than it does |
 | D6 | The Map shows MFrags as cards, without their inner nodes | Today's view, which draws every node of every MFrag |
+| D7 | Editing pauses during a query | A copy of the model and knowledge base, which plug-in storage and external knowledge bases rule out |
+| D8 | New extension points; the classic editor stays for 2.x | An adapter that would have to be today's window |
 
 ## About the pictures
 
