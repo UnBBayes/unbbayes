@@ -375,13 +375,13 @@ public class MebnLearningMockups {
 	static JComponent installCard() {
 		JPanel c = new DesignKit.Rounded(p.warningFill(), p.warning(), 10);
 		c.setLayout(new BorderLayout());
-		JTextField f = DesignKit.field("uv tool install mebn-learning==0.3.0", "");
-		f.setFont(DesignKit.mono(12.5f));
+		JTextField f = DesignKit.field("uv tool install \"git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.3.0#subdirectory=python/mebn-learning\"", "");
+		f.setFont(DesignKit.mono(11f));
 		c.add(DesignKit.column(DesignKit.section(t("One thing to install first", "Uma instalação antes de começar")), g(3),
-				DesignKit.body(t("The learning itself runs in a small separate program, mebn-learning. UnBBayes can install it for you, from PyPI.",
-						"O aprendizado roda em um pequeno programa separado, o mebn-learning. O UnBBayes pode instalá-lo para você, do PyPI.")), g(8),
+				DesignKit.body(t("The learning itself runs in a small separate program, mebn-learning. UnBBayes can install it for you, from the UnBBayes release on GitHub. The program's own libraries come from PyPI.",
+						"O aprendizado roda em outro programa, o mebn-learning. O UnBBayes pode instalá-lo, da versão publicada no GitHub. As bibliotecas dele vêm do PyPI.")), g(8),
 				DesignKit.row(8, DesignKit.primary(t("Install", "Instalar")), DesignKit.button(t("I have it: choose the program…", "Já tenho: escolher o programa…")), DesignKit.link(t("How to install", "Como instalar"))), g(9),
-				DesignKit.row(8, DesignKit.caption(t("Or in a terminal:", "Ou em um terminal:")), DesignKit.fixed(f, 330), DesignKit.button(t("Copy", "Copiar")), DesignKit.button(t("Check again", "Verificar de novo")))));
+				DesignKit.row(8, DesignKit.caption(t("Or in a terminal:", "Ou em um terminal:")), DesignKit.fixed(f, 774), DesignKit.button(t("Copy", "Copiar")), DesignKit.button(t("Check again", "Verificar de novo")))));
 		return DesignKit.wide(DesignKit.pad(c, 11, 14, 12, 14));
 	}
 

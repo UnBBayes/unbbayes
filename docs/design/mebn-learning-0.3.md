@@ -59,8 +59,15 @@ buttons disabled and the words *After you install it* beside them:
 ![Start, when the learning program is not installed](../assets/design/mebn-learning-0.3/light/02-start-missing.png#only-light)
 ![Start, when the learning program is not installed](../assets/design/mebn-learning-0.3/dark/02-start-missing.png#only-dark)
 
-- **Install** runs the same command as the line below it, `uv tool install mebn-learning==0.3.0`, and shows its progress in the card. It
-  installs only that version, from PyPI (the public Python package index), and only after the click. Then the card goes away and the buttons work.
+- **Install** takes one file: the program attached to UnBBayes' own GitHub release of the same version. The plug-in has that file's address and its
+  SHA-256 (a fingerprint of the file) built in. It downloads the file, checks it, and only then hands it to `uv`. It starts only after the click,
+  shows its progress in the card, and then the card goes away and the buttons work.
+- **If the check fails,** nothing is installed, and the card says *The download isn't the file we published. Nothing was installed.* with **Try again**.
+- **Never from PyPI** (the public Python package index) under the name `mebn-learning`: UnBBayes doesn't publish there, so anyone could take that name.
+  The program's own libraries do come from PyPI, and the card says so.
+- **The line for the terminal** installs the same version from the source on GitHub:
+  `uv tool install "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.3.0#subdirectory=python/mebn-learning"`.
+- **For the release:** the program's file is built before the plug-in, so that the plug-in can carry its SHA-256.
 - **Without `uv`** (the installer for Python programs), UnBBayes doesn't install that too: the button is disabled, and the card says *Installing needs uv, a free
   installer for Python programs.* with **Get uv…**, which opens its page in the browser.
 - **If it fails,** the card shows the last line of the output, **Try again** and **Copy the details**.
