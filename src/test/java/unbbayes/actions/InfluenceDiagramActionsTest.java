@@ -83,6 +83,34 @@ public class InfluenceDiagramActionsTest extends ActionTestSupport {
 		}
 	}
 
+	/** What comes after an open decision follows the best plan (#627), for every client of the action layer. */
+	@Test
+	public void bestPlanWhileADecisionIsOpen() {
+		buildOilWildcatter();
+		JSONObject data = ok("expected_utilities", null);
+		JSONObject plan = data.getJSONObject("bestPlan");
+		assertEquals("Test", plan.getString("firstOpenDecision"));
+		JSONObject byName = new JSONObject();
+		for (int i = 0; i < plan.getJSONArray("nodes").length(); i++) {
+			JSONObject node = plan.getJSONArray("nodes").getJSONObject(i);
+			byName.put(node.getString("node"), node);
+		}
+		assertEquals("[\"yes\"]", byName.getJSONObject("Test").getJSONArray("best").toString());
+		JSONObject seismic = byName.getJSONObject("Seismic");
+		assertEquals("probabilities", seismic.getString("status"));
+		assertEquals(0.24, seismic.getJSONArray("probabilities").getDouble(0), 1e-5);
+		assertEquals("yes", seismic.getJSONObject("assumes").getString("Test"));
+		JSONObject drill = byName.getJSONObject("Drill");
+		assertEquals("best_for_each_result", drill.getString("status"));
+		JSONObject diffuse = drill.getJSONArray("results").getJSONObject(2);
+		assertEquals("diffuse", diffuse.getJSONObject("given").getString("Seismic"));
+		assertEquals("[\"no\"]", diffuse.getJSONArray("best").toString());
+		assertEquals(-10, diffuse.getJSONArray("expectedUtilities").getDouble(1), 1e-3);
+
+		data = ok("expected_utilities", "{'evidence': {'Test': 'yes', 'Seismic': 'diffuse', 'Drill': 'no'}}");
+		assertTrue("no decision is open", data.isNull("bestPlan"));
+	}
+
 	@Test
 	public void addsDecisionAndUtilityNodes() {
 		ok("new_network", "{'name': 'N'}");
