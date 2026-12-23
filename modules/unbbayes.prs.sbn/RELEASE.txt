@@ -11,6 +11,7 @@ Number	Request ID	Summary
 BUG LIST
 Number	Request ID	Summary
 1	2334		On the released core 4.49.0 the plug-in could not load its classes (NoClassDefFoundError: org/slf4j/LoggerFactory): that core's lib folder has no SLF4J. The ZIP's lib folder now has slf4j-api-2.0.17.jar, log4j-api-2.26.1.jar, log4j-core-2.26.1.jar and log4j-slf4j2-impl-2.26.1.jar; on a core that has them (4.50.0) the core's copies are used.
+2	2719		Parameter learning from the sbn command line (-n network -t data) learned wrong tables for the children of a deterministic node that is not in the data and has two or more parents (the OR and AND nodes of the SBN networks): Learning's EM started such a node from a uniform table and never converged. SBN now builds on Learning 1.17.0, which has the fix; on the test network sv6 the first two counts of sv4_ccs0_10 are 24 and 15 where 19.5 and 19.5 were learned, and the fit takes about 1 s instead of 75 s. Needs Learning 1.17.0 or later.
 
 
 UNBBAYES PLUGIN - SBN VERSION 0.1.3
