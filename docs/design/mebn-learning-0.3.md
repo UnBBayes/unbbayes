@@ -285,9 +285,9 @@ On the small tables, *ObjectType → MTI* has support 0.97, and only 8 of 20 ran
 - **Before any of them** shows what the evidence changed.
 - **How far to trust it** stays beside every answer: the column's label and gain from Quality, whether the row was used for learning (then the answer *isn't a
   test*), and the cases behind it. A line under 20 cases is marked.
-- **A merged value says so.** In **What is known**, *SFO* shows as *SFO, learned as “other”*. For a *what if*, the list offers the states the model has. When the
-  asked column has merged values, the answer has one line, *other (4 values)*, with the values in its tooltip, and never a line for *SFO* alone. If the asked row's own value
-  is merged, the page says *The model doesn't tell SFO apart from the other 3 values in “other”.*
+- **A merged value says so, and names what it is merged with.** In **What is known**, *SFO* shows as *SFO, learned as “other”*, and the line under the answer says *SFO counts
+  as “other” here, together with DEN, JFK and SEA.* When the asked column has merged values, the answer has one line for them, *other*, never one for *SFO* alone, and under it *“other” is
+  DEN, JFK, SEA and SFO.* Above six names, it gives the five most frequent and *and 12 more*, with all of them in the tooltip.
 - **Calculated exactly from the learned model** is the status line. It doesn't say *exact answer*: the calculation is exact, and the model may still be wrong.
   It shows only for an answer that passed the check in logarithms (change 6). When that check can't run, there is no answer, and the page gives the reason.
 - If the asked column is *Not clear*, *Worse* or *No better* in Quality, that card is in the warning colour and moves above the answer.
@@ -467,7 +467,7 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | Don't rely on this model to predict … | Não confie neste modelo para prever … | Low quality |
 | Ask, question | Perguntar, pergunta | Query, run |
 | Cases | Casos | Support, n |
-| SFO, learned as “other” · other (4 values) | SFO, aprendido como “outros” · outros (4 valores) | Rare, unknown, misc |
+| SFO, learned as “other” · SFO counts as “other” here, together with DEN, JFK and SEA · “other” is DEN, JFK, SEA and SFO | SFO, aprendido como “outros” · Aqui, SFO conta como “outros”, junto com DEN, JFK e SEA · “outros” são DEN, JFK, SEA e SFO | Rare, unknown, misc |
 | This answer couldn't be checked, so it isn't shown | Não foi possível conferir esta resposta, por isso ela não aparece | Numerical underflow |
 | Recovered · Missed · Added · Other path | Recuperado · Perdido · Adicionado · Outro caminho | In both, false negative |
 
@@ -522,12 +522,12 @@ The PM splits these rows into issues when this page merges; the [draft split](ht
 |---|---|---|
 | 1 | Pipeline changes 1, 5 and 7 | A test reads the events of a good, a failed and a cancelled run; without Java on the `PATH`, and with a `--java` that names no file, the reason is `java-not-found` and the exit code 2 |
 | 2 | Pipeline changes 2 and 3 | A copy of the example with 12 empty and 3 unmatched keys gives the counts in `04`; the exported MTheory has a state called *Tracked*; a test has one of each name a script can't hold. That copy is `Report-problems.csv` in [the example's folder](#the-pictures) |
-| 3 | Pipeline changes 4, 6 and 8, as the own-data command | On the tables and splits in [the example's folder](#the-pictures), the command gives the numbers in its `results`, which are those in `08` to `12`, `18` and `19`; five questions at 400 objects all answer; on a small table, the answer with the near rows equals the answer with all rows; on both paths, with 400 findings for each of two states, in blocks and alternating, the answer equals the closed form, for a node of two states and one of three. Three issues, in this order: 6, then 4, then 8 |
+| 3 | Pipeline changes 4, 6 and 8, as the own-data command | On the tables and splits in `python/mebn-learning/docs/evidence/design-0.3.0-pictures`, the command gives the numbers in its `results`, which are those in `08` to `12`, `18` and `19`; five questions at 400 objects all answer; on a small table, the answer with the near rows equals the answer with all rows; on both paths, with 400 findings for each of two states, in blocks and alternating, the answer equals the closed form, for a node of two states and one of three. Three issues, in this order: 6, then 4, then 8 |
 | 4 | The window: start page, both step rails, Recent, program missing | `01`, `02`; a unit test for each state of a step |
 | 5 | Data, Edit keys, and Columns | `03`, `04`, `05`, `17`; order changed by keyboard alone; a column with 9 different values names the 5 it keeps and counts the rows in *other* |
 | 6 | Learn, for both paths | A fake program drives done, running, failed and cancelled; `06`, `07` |
 | 7 | Quality, with its export | `08`, `09`, `18`, `19` |
-| 8 | Review and Ask | `10`, `11`, `12`; a test fails if an arc crosses a group's title; a merged value shows as *learned as “other”* |
+| 8 | Review and Ask | `10`, `11`, `12`; a test fails if an arc crosses a group's title; a merged value shows as *learned as “other”*, and the answer names the values in *other* |
 | 9 | Check the learner: set up, learn, review, ask, compare | `13` to `16`; nothing 0.2.0 checks is lost (Windows paths, a folder that isn't empty, exit codes) |
 | 10 | Tutorial and pictures, EN and PT | Follows the six steps on one real dataset, with its true result |
 
@@ -549,7 +549,8 @@ Core 4.50.0's theme and today's palette.
   own-data pages treat those tables as if a user had brought them.
 - **The results are real,** from `mebn-learning` on main at that date. The held-out comparison with the overall frequencies, the
   top-10% counts and the near-rows questions came from small scripts on top of it, because no command gives them yet.
-- **The tables, the splits, the scripts and their output are in the repository,** in [`tools/design-mockups/mebn-learning-data`](https://github.com/UnBBayes/unbbayes/tree/main/tools/design-mockups/mebn-learning-data).
+- **The tables, the splits, the scripts and their output are in the repository,** in [`python/mebn-learning/docs/evidence/design-0.3.0-pictures`](https://github.com/UnBBayes/unbbayes/tree/main/python/mebn-learning/docs/evidence/design-0.3.0-pictures).
+  The tables are made up: they are drawn from UnBBayes' own example.
   Its README has each file's SHA-256 and the commands that give the numbers again.
 - **The tables with dates** (`18`) are the first 360 objects and reports of that set, with a date I added: two reports a day, on 30 days a month. **The change in
   May is made up:** the image report's codes *Tracked* and *Wheeled* are swapped from then on. The data, the change and the split were written down before the run, and it was run once.

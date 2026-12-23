@@ -1,6 +1,6 @@
 # The tables and numbers behind the MEBN Learning 0.3.0 pictures
 
-Pictures `08` to `12`, `18` and `19` of [the design](../../../docs/design/mebn-learning-0.3.md) show real results. This folder has what is
+Pictures `08` to `12`, `18` and `19` of [the design](../../../../../docs/design/mebn-learning-0.3.md) show real results. This folder has what is
 needed to get them again, and to check the own-data command of 0.3.0 against them (row 3 of the design's plan, #2852). It is design evidence
 and is never shipped.
 
@@ -16,7 +16,7 @@ and is never shipped.
 
 ## Get the numbers again
 
-From `python/mebn-learning`, with `D=../../tools/design-mockups/mebn-learning-data`:
+From `python/mebn-learning`, with `D=docs/evidence/design-0.3.0-pictures`:
 
 ```bash
 uv run python $D/make_tables.py /tmp/tables
