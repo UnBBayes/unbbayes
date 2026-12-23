@@ -1,0 +1,483 @@
+# Learn-back (demonstration): the counted runs
+
+Made at commit `086aff1b5601d480e4f0ec678e7f39fe1f041e24` (#2757), as amendment 2 of the [run record](run-record.md) fixes, on 2026-12-23: 40 worlds (Vehicle Identification at scales 10 and 20, Fraud in Public Procurement v04 at scales 3 and 5, five worlds each, settings A0 and G-large), each through `heavyrun`, one at a time. The frozen learner ran from a clean checkout; each world's `run.json` records its commit, interpreter and `uv.lock` hash, and all 40 agree with the line below. How the runs work: [runs.md](runs.md).
+
+The stored worlds (every world folder, its `run.json` and `measures.json`, and the run log) are kept as one archive, 4.3 MB, sha256 `8f6852e99cb6a9982dcdbb5631c7599c8271bc456b36163d466227bffd6fa44a`. The gradient-boosting column is computed later on exactly these worlds.
+
+The tables below are written by `python -m mebn_learning.lback_run report`, unedited.
+
+
+**Learn-back (demonstration).** Development data, not confirmation; never pooled with other sets.  Run record: `docs/l-back/run-record.md`.
+
+The gradient-boosting baseline is not in these tables: it is computed later on the same stored worlds (the research lead's ruling of 2026-12-23). G-large is G-large's limits, searched in full; the frozen learner has no greedy search, so its result is at least as good by the score, and nothing is claimed about accuracy.
+
+Learner `c34e46425635ed5321d8b09e946bdc58cc632d2a`; interpreter 3.11.18 macOS-27.3-arm64-arm-64bit; `uv.lock` sha256 `b2df90d28b7b4600faa8f05f2754a33d985921211f4193b791105c7c4bf40296`.
+
+## fraud-v04, x3, A0
+
+5 world(s).
+
+| item | repair distance | reference size | effort saved |
+|---|---|---|---|
+| 0 | 12 | 11 | -0.091 |
+| 1 | 11 | 11 | 0.000 |
+| 2 | 11 | 11 | 0.000 |
+| 3 | 10 | 11 | 0.091 |
+| 4 | 11 | 11 | 0.000 |
+
+Templates outside the record's order (placed first, no parents): Person_Person.isRelated, Procurement.isProcurementFinished.
+- item 0: arcs drawn from them (extra arcs in the repair distance): none
+- item 1: arcs drawn from them (extra arcs in the repair distance): none
+- item 2: arcs drawn from them (extra arcs in the repair distance): none
+- item 3: arcs drawn from them (extra arcs in the repair distance): none
+- item 4: arcs drawn from them (extra arcs in the repair distance): none
+
+Decision quality, mean over the worlds (lift over the worlds where the query gives one):
+
+| query | origin | family | instances | no lift | ONE: precision / lift / log-loss | learned: precision / lift / log-loss | reference: precision / lift / log-loss |
+|---|---|---|---|---|---|---|---|
+| doFurtherInvestigation = true | listed | exact | 6 | 5 of 5 | 0.240 / - / 0.845 | 0.240 / - / 0.773 | 0.360 / - / 0.430 |
+| existsFrontInEnterprise = true | listed | exact | 9 | 5 of 5 | 0.120 / - / 0.552 | 0.120 / - / inf | 0.280 / - / 0.012 |
+| isCompetitionCompromised = true | listed | exact | 6 | 5 of 5 | 0.320 / - / 0.802 | 0.320 / - / 0.802 | 0.480 / - / 0.373 |
+| doFurtherInvestigation = true | mechanical | exact | 6 | 5 of 5 | 0.240 / - / 0.773 | 0.240 / - / 0.773 | 0.360 / - / 0.227 |
+| existsFrontInEnterprise = true | mechanical | exact | 9 | 5 of 5 | 0.160 / - / 0.553 | 0.160 / - / inf | 0.280 / - / 0.000 |
+| hasAdministrativeHistory = NeverInvestigated | mechanical | exact | 12 | 5 of 5 | 1.000 / - / 0.025 | 1.000 / - / 0.025 | 1.000 / - / 0.001 |
+| hasAnnualIncome = From60kTo100k | mechanical | exact | 12 | 2 of 5 | 0.120 / 0.111 / 0.459 | 0.120 / 0.111 / inf | 0.200 / 1.000 / 0.364 |
+| hasCleanHistory = true | mechanical | exact | 12 | 5 of 5 | 1.000 / - / 0.025 | 1.000 / - / 0.025 | 1.000 / - / 0.006 |
+| hasCriminalHistory = NeverInvestigated | mechanical | exact | 12 | 5 of 5 | 1.000 / - / 0.000 | 1.000 / - / 0.000 | 1.000 / - / 0.001 |
+| hasEducationLevel = Graduate | mechanical | exact | 12 | 2 of 5 | 0.160 / 1.000 / 0.354 | 0.160 / 1.000 / inf | 0.160 / 1.000 / 0.297 |
+| hasMemberRelatedToParticipant = false | mechanical | exact | 6 | 5 of 5 | 0.960 / - / 0.474 | 0.960 / - / inf | 0.960 / - / inf |
+| hasRelatedParticipants = false | mechanical | exact | 6 | 5 of 5 | 0.960 / - / 0.280 | 0.960 / - / inf | 0.960 / - / inf |
+| hasValue = From500kTo1000k | mechanical | exact | 6 | 5 of 5 | 0.240 / - / 0.608 | 0.240 / - / 0.628 | 0.240 / - / 0.514 |
+| isCompetitionCompromised = true | mechanical | exact | 6 | 5 of 5 | 0.320 / - / 0.802 | 0.320 / - / 0.802 | 0.480 / - / 0.193 |
+| isFrontFor = true | mechanical | exact | 108 | 0 of 5 | 0.055 / 0.258 / 0.078 | 0.073 / 0.480 / inf | 0.127 / 1.000 / 0.000 |
+| isOwnEnterpriseSuspendedForBiddingInPublicProcurements = false | mechanical | exact | 12 | 5 of 5 | 1.000 / - / 0.000 | 1.000 / - / 0.000 | 1.000 / - / 0.000 |
+| isSuspendedForBiddingInPublicProcurements = false | mechanical | exact | 9 | 5 of 5 | 1.000 / - / 0.000 | 1.000 / - / 0.000 | 1.000 / - / 0.000 |
+
+Log-loss is not clipped. Per query and system, over the worlds: the instances whose log-loss is infinite, and the mean over the finite ones (labelled finite). Findings left out: known values in a state the training world never drew, which the learned model could not be given; the reference got every finding.
+
+| query | origin | findings left out (learned) | ONE: infinite rows / finite mean | learned: infinite rows / finite mean | reference: infinite rows / finite mean |
+|---|---|---|---|---|---|
+| doFurtherInvestigation = true | listed | 16 | 0 / 0.845 (finite) | 0 / 0.773 (finite) | 0 / 0.430 (finite) |
+| existsFrontInEnterprise = true | listed | 16 | 0 / 0.552 (finite) | 3 / 0.341 (finite) | 0 / 0.012 (finite) |
+| isCompetitionCompromised = true | listed | 16 | 0 / 0.802 (finite) | 0 / 0.802 (finite) | 0 / 0.373 (finite) |
+| doFurtherInvestigation = true | mechanical | 30 | 0 / 0.773 (finite) | 0 / 0.773 (finite) | 0 / 0.227 (finite) |
+| existsFrontInEnterprise = true | mechanical | 27 | 0 / 0.553 (finite) | 3 / 0.254 (finite) | 0 / 0.000 (finite) |
+| hasAdministrativeHistory = NeverInvestigated | mechanical | 30 | 0 / 0.025 (finite) | 0 / 0.025 (finite) | 0 / 0.001 (finite) |
+| hasAnnualIncome = From60kTo100k | mechanical | 25 | 0 / 0.459 (finite) | 4 / 0.190 (finite) | 0 / 0.364 (finite) |
+| hasCleanHistory = true | mechanical | 30 | 0 / 0.025 (finite) | 0 / 0.025 (finite) | 0 / 0.006 (finite) |
+| hasCriminalHistory = NeverInvestigated | mechanical | 30 | 0 / 0.000 (finite) | 0 / 0.000 (finite) | 0 / 0.001 (finite) |
+| hasEducationLevel = Graduate | mechanical | 26 | 0 / 0.354 (finite) | 4 / 0.077 (finite) | 0 / 0.297 (finite) |
+| hasMemberRelatedToParticipant = false | mechanical | 29 | 0 / 0.474 (finite) | 1 / 0.374 (finite) | 5 / 0.000 (finite) |
+| hasRelatedParticipants = false | mechanical | 29 | 0 / 0.280 (finite) | 1 / 0.180 (finite) | 10 / 0.000 (finite) |
+| hasValue = From500kTo1000k | mechanical | 23 | 0 / 0.608 (finite) | 0 / 0.628 (finite) | 0 / 0.514 (finite) |
+| isCompetitionCompromised = true | mechanical | 30 | 0 / 0.802 (finite) | 0 / 0.802 (finite) | 0 / 0.193 (finite) |
+| isFrontFor = true | mechanical | 27 | 0 / 0.078 (finite) | 3 / 0.042 (finite) | 0 / 0.000 (finite) |
+| isOwnEnterpriseSuspendedForBiddingInPublicProcurements = false | mechanical | 30 | 0 / 0.000 (finite) | 0 / 0.000 (finite) | 0 / 0.000 (finite) |
+| isSuspendedForBiddingInPublicProcurements = false | mechanical | 30 | 0 / 0.000 (finite) | 0 / 0.000 (finite) | 0 / 0.000 (finite) |
+
+## fraud-v04, x5, A0
+
+5 world(s).
+
+| item | repair distance | reference size | effort saved |
+|---|---|---|---|
+| 0 | 9 | 11 | 0.182 |
+| 1 | 10 | 11 | 0.091 |
+| 2 | 13 | 11 | -0.182 |
+| 3 | 9 | 11 | 0.182 |
+| 4 | 11 | 11 | 0.000 |
+
+Templates outside the record's order (placed first, no parents): Person_Person.isRelated, Procurement.isProcurementFinished.
+- item 0: arcs drawn from them (extra arcs in the repair distance): none
+- item 1: arcs drawn from them (extra arcs in the repair distance): none
+- item 2: arcs drawn from them (extra arcs in the repair distance): Procurement.hasValue <- Procurement.isProcurementFinished
+- item 3: arcs drawn from them (extra arcs in the repair distance): none
+- item 4: arcs drawn from them (extra arcs in the repair distance): none
+
+Decision quality, mean over the worlds (lift over the worlds where the query gives one):
+
+| query | origin | family | instances | no lift | ONE: precision / lift / log-loss | learned: precision / lift / log-loss | reference: precision / lift / log-loss |
+|---|---|---|---|---|---|---|---|
+| doFurtherInvestigation = true | listed | exact | 10 | 5 of 5 | 0.360 / - / 0.740 | 0.280 / - / inf | - / - / - |
+| existsFrontInEnterprise = true | listed | exact | 15 | 0 of 5 | 0.320 / 0.700 / 0.564 | 0.320 / 0.700 / inf | 0.480 / 1.000 / 0.063 |
+| isCompetitionCompromised = true | listed | exact | 10 | 5 of 5 | 0.400 / - / 0.794 | 0.360 / - / 0.769 | 0.560 / - / 0.380 |
+| doFurtherInvestigation = true | mechanical | exact | 10 | 5 of 5 | 0.480 / - / 0.596 | 0.480 / - / inf | 0.560 / - / 0.179 |
+| existsFrontInEnterprise = true | mechanical | exact | 15 | 0 of 5 | 0.400 / 0.625 / 0.632 | 0.440 / 0.925 / inf | 0.480 / 1.000 / 0.000 |
+| hasAdministrativeHistory = NeverInvestigated | mechanical | exact | 20 | 4 of 5 | 0.960 / -3.000 / 0.057 | 0.960 / -3.000 / inf | 1.000 / 1.000 / 0.031 |
+| hasAnnualIncome = From60kTo100k | mechanical | exact | 20 | 3 of 5 | 0.040 / -1.000 / 0.484 | 0.040 / -1.000 / inf | 0.080 / 1.000 / 0.396 |
+| hasCleanHistory = true | mechanical | exact | 20 | 4 of 5 | 0.960 / -3.000 / 0.042 | 0.960 / -3.000 / inf | 1.000 / 1.000 / 0.007 |
+| hasCriminalHistory = NeverInvestigated | mechanical | exact | 20 | 5 of 5 | 1.000 / - / 0.000 | 1.000 / - / 0.000 | 1.000 / - / 0.001 |
+| hasEducationLevel = Graduate | mechanical | exact | 20 | 3 of 5 | 0.120 / 1.000 / 0.270 | 0.120 / 1.000 / inf | 0.120 / 1.000 / 0.257 |
+| hasMemberRelatedToParticipant = false | mechanical | exact | 10 | 5 of 5 | 0.920 / - / 0.406 | 0.920 / - / inf | 1.000 / - / 0.000 |
+| hasRelatedParticipants = false | mechanical | exact | 10 | 5 of 5 | 0.920 / - / 0.260 | 0.920 / - / 0.260 | 1.000 / - / inf |
+| hasValue = From500kTo1000k | mechanical | exact | 10 | 5 of 5 | 0.320 / - / 0.848 | 0.360 / - / 0.777 | 0.320 / - / 0.589 |
+| isCompetitionCompromised = true | mechanical | exact | 10 | 5 of 5 | 0.520 / - / 0.588 | 0.520 / - / 0.580 | 0.600 / - / 0.127 |
+| isFrontFor = true | mechanical | exact | 300 | 2 of 5 | 0.047 / 0.630 / 0.041 | 0.033 / 0.444 / inf | 0.080 / 1.000 / 0.000 |
+| isOwnEnterpriseSuspendedForBiddingInPublicProcurements = false | mechanical | exact | 20 | 5 of 5 | 1.000 / - / 0.000 | 1.000 / - / 0.000 | 1.000 / - / 0.000 |
+| isSuspendedForBiddingInPublicProcurements = false | mechanical | exact | 15 | 5 of 5 | 1.000 / - / 0.000 | 1.000 / - / 0.000 | 1.000 / - / 0.000 |
+
+Log-loss is not clipped. Per query and system, over the worlds: the instances whose log-loss is infinite, and the mean over the finite ones (labelled finite). Findings left out: known values in a state the training world never drew, which the learned model could not be given; the reference got every finding.
+
+| query | origin | findings left out (learned) | ONE: infinite rows / finite mean | learned: infinite rows / finite mean | reference: infinite rows / finite mean |
+|---|---|---|---|---|---|
+| doFurtherInvestigation = true | listed | 14 | 0 / 0.740 (finite) | 6 / 0.404 (finite) | 0 / - (finite) |
+| existsFrontInEnterprise = true | listed | 14 | 0 / 0.564 (finite) | 1 / 0.404 (finite) | 0 / 0.063 (finite) |
+| isCompetitionCompromised = true | listed | 14 | 0 / 0.794 (finite) | 0 / 0.769 (finite) | 0 / 0.380 (finite) |
+| doFurtherInvestigation = true | mechanical | 31 | 0 / 0.596 (finite) | 6 / 0.214 (finite) | 0 / 0.179 (finite) |
+| existsFrontInEnterprise = true | mechanical | 36 | 0 / 0.632 (finite) | 1 / 0.159 (finite) | 0 / 0.000 (finite) |
+| hasAdministrativeHistory = NeverInvestigated | mechanical | 36 | 0 / 0.057 (finite) | 1 / 0.015 (finite) | 0 / 0.031 (finite) |
+| hasAnnualIncome = From60kTo100k | mechanical | 34 | 0 / 0.484 (finite) | 3 / 0.349 (finite) | 0 / 0.396 (finite) |
+| hasCleanHistory = true | mechanical | 36 | 0 / 0.042 (finite) | 1 / 0.000 (finite) | 0 / 0.007 (finite) |
+| hasCriminalHistory = NeverInvestigated | mechanical | 37 | 0 / 0.000 (finite) | 0 / 0.000 (finite) | 0 / 0.001 (finite) |
+| hasEducationLevel = Graduate | mechanical | 35 | 0 / 0.270 (finite) | 2 / 0.175 (finite) | 0 / 0.257 (finite) |
+| hasMemberRelatedToParticipant = false | mechanical | 35 | 0 / 0.406 (finite) | 2 / 0.275 (finite) | 0 / 0.000 (finite) |
+| hasRelatedParticipants = false | mechanical | 37 | 0 / 0.260 (finite) | 0 / 0.260 (finite) | 10 / 0.000 (finite) |
+| hasValue = From500kTo1000k | mechanical | 29 | 0 / 0.848 (finite) | 0 / 0.777 (finite) | 0 / 0.589 (finite) |
+| isCompetitionCompromised = true | mechanical | 37 | 0 / 0.588 (finite) | 0 / 0.580 (finite) | 0 / 0.127 (finite) |
+| isFrontFor = true | mechanical | 36 | 0 / 0.041 (finite) | 1 / 0.034 (finite) | 0 / 0.000 (finite) |
+| isOwnEnterpriseSuspendedForBiddingInPublicProcurements = false | mechanical | 37 | 0 / 0.000 (finite) | 0 / 0.000 (finite) | 0 / 0.000 (finite) |
+| isSuspendedForBiddingInPublicProcurements = false | mechanical | 37 | 0 / 0.000 (finite) | 0 / 0.000 (finite) | 0 / 0.000 (finite) |
+
+Notes:
+
+- doFurtherInvestigation: the reference's call failed: {'code': 'CELL_CAP_EXCEEDED', 'message': 'The junction tree of this SSBN would need more than 100000000 table cells (its largest clique, existsFrontInEnterprise__e1, existsFrontInEnterprise__e13, existsFrontInEnterprise__e4, existsFrontInEnterprise__e7, hasMemberRelatedToParticipant__c1, hasMemberRelatedToParticipant__c3, hasMemberRelatedToParticipant__c4, hasMemberRelatedToParticipant__c6, hasMemberRelatedToParticipant__c8, hasMemberRelatedToParticipant__c9, hasRelatedParticipants__c6, hasToChangeCommittee__c1, hasToChangeCommittee__c10, hasToChangeCommittee__c2, hasToChangeCommittee__c4, hasToChangeCommittee__c5, hasToChangeCommittee__c6, hasToChangeCommittee__c7, hasToChangeCommittee__c8, hasToChangeCommittee__c9, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p17, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p6, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p9, isRelated__p17_p9, isRelated__p6_p9, isRelated__p9_p17, isRelated__p9_p6, alone has 134217728), so it was not compiled (the heap is 30688 MB). Query with fewer entities, or raise the budget with -Dunbbayes.mebn.maxJunctionTreeCells=<cells> (0 turns it off).'}
+- doFurtherInvestigation: the reference's call failed: {'code': 'CELL_CAP_EXCEEDED', 'message': 'The junction tree of this SSBN would need more than 100000000 table cells (its largest clique, existsFrontInEnterprise__e1, existsFrontInEnterprise__e3, existsFrontInEnterprise__e6, existsFrontInEnterprise__e7, existsFrontInEnterprise__e9, hasCleanHistory__p16, hasCleanHistory__p17, hasCleanHistory__p2, hasCleanHistory__p6, hasCleanHistory__p8, hasMemberRelatedToParticipant__c10, hasMemberRelatedToParticipant__c3, hasMemberRelatedToParticipant__c4, hasMemberRelatedToParticipant__c5, hasMemberRelatedToParticipant__c9, hasRelatedParticipants__c10, hasRelatedParticipants__c2, hasRelatedParticipants__c3, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p1, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p10, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p11, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p12, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p19, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p20, isRelated__p12_p19, isRelated__p1_p19, alone has 67108864), so it was not compiled (the heap is 30688 MB). Query with fewer entities, or raise the budget with -Dunbbayes.mebn.maxJunctionTreeCells=<cells> (0 turns it off).'}
+- doFurtherInvestigation: the reference's call failed: {'code': 'CELL_CAP_EXCEEDED', 'message': 'The junction tree of this SSBN would need more than 100000000 table cells (its largest clique, existsFrontInEnterprise__e10, existsFrontInEnterprise__e11, existsFrontInEnterprise__e6, existsFrontInEnterprise__e7, hasMemberRelatedToParticipant__c1, hasMemberRelatedToParticipant__c5, hasMemberRelatedToParticipant__c7, hasMemberRelatedToParticipant__c8, hasToChangeCommittee__c3, hasToChangeCommittee__c4, hasToChangeCommittee__c5, hasToChangeCommittee__c6, hasToChangeCommittee__c7, isCompetitionCompromised__c2, isCompetitionCompromised__c8, isCompetitionCompromised__c9, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p14, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p5, isRelated__p14_p20, isRelated__p5_p15, isRelated__p5_p20, isRelated__p5_p4, isRelated__p5_p6, isRelated__p6_p2, isRelated__p6_p5, alone has 33554432), so it was not compiled (the heap is 30688 MB). Query with fewer entities, or raise the budget with -Dunbbayes.mebn.maxJunctionTreeCells=<cells> (0 turns it off).'}
+- doFurtherInvestigation: the reference's call failed: {'code': 'CELL_CAP_EXCEEDED', 'message': 'The junction tree of this SSBN would need more than 100000000 table cells (its largest clique, existsFrontInEnterprise__e12, existsFrontInEnterprise__e14, existsFrontInEnterprise__e7, hasMemberRelatedToParticipant__c10, hasMemberRelatedToParticipant__c2, hasMemberRelatedToParticipant__c3, hasMemberRelatedToParticipant__c4, hasMemberRelatedToParticipant__c5, hasMemberRelatedToParticipant__c8, hasToChangeCommittee__c1, hasToChangeCommittee__c10, hasToChangeCommittee__c2, hasToChangeCommittee__c3, hasToChangeCommittee__c4, hasToChangeCommittee__c5, hasToChangeCommittee__c6, hasToChangeCommittee__c7, hasToChangeCommittee__c8, hasToChangeCommittee__c9, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p14, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p15, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p5, isRelated__p14_p15, isRelated__p15_p5, isRelated__p15_p9, isRelated__p5_p14, isRelated__p5_p15, alone has 134217728), so it was not compiled (the heap is 30688 MB). Query with fewer entities, or raise the budget with -Dunbbayes.mebn.maxJunctionTreeCells=<cells> (0 turns it off).'}
+- doFurtherInvestigation: the reference's call failed: {'code': 'CELL_CAP_EXCEEDED', 'message': 'The junction tree of this SSBN would need more than 100000000 table cells (its largest clique, hasCleanHistory__p12, hasCleanHistory__p13, hasCleanHistory__p16, hasCleanHistory__p17, hasCleanHistory__p18, hasCleanHistory__p19, hasCleanHistory__p2, hasCleanHistory__p20, hasCleanHistory__p3, hasCleanHistory__p9, hasMemberRelatedToParticipant__c1, hasMemberRelatedToParticipant__c2, hasMemberRelatedToParticipant__c3, hasMemberRelatedToParticipant__c4, hasMemberRelatedToParticipant__c5, hasMemberRelatedToParticipant__c8, hasMemberRelatedToParticipant__c9, hasToChangeCommittee__c1, hasToChangeCommittee__c10, hasToChangeCommittee__c2, hasToChangeCommittee__c4, hasToChangeCommittee__c5, hasToChangeCommittee__c6, hasToChangeCommittee__c7, hasToChangeCommittee__c8, hasToChangeCommittee__c9, alone has 67108864), so it was not compiled (the heap is 30688 MB). Query with fewer entities, or raise the budget with -Dunbbayes.mebn.maxJunctionTreeCells=<cells> (0 turns it off).'}
+
+## fraud-v04, x3, G-large
+
+5 world(s).
+
+| item | repair distance | reference size | effort saved |
+|---|---|---|---|
+| 0 | 12 | 11 | -0.091 |
+| 1 | 11 | 11 | 0.000 |
+| 2 | 11 | 11 | 0.000 |
+| 3 | 10 | 11 | 0.091 |
+| 4 | 11 | 11 | 0.000 |
+
+Templates outside the record's order (placed first, no parents): Person_Person.isRelated, Procurement.isProcurementFinished.
+- item 0: arcs drawn from them (extra arcs in the repair distance): none
+- item 1: arcs drawn from them (extra arcs in the repair distance): none
+- item 2: arcs drawn from them (extra arcs in the repair distance): none
+- item 3: arcs drawn from them (extra arcs in the repair distance): none
+- item 4: arcs drawn from them (extra arcs in the repair distance): none
+
+Decision quality, mean over the worlds (lift over the worlds where the query gives one):
+
+| query | origin | family | instances | no lift | ONE: precision / lift / log-loss | learned: precision / lift / log-loss | reference: precision / lift / log-loss |
+|---|---|---|---|---|---|---|---|
+| doFurtherInvestigation = true | listed | exact | 6 | 5 of 5 | 0.240 / - / 0.845 | 0.240 / - / 0.773 | 0.360 / - / 0.430 |
+| existsFrontInEnterprise = true | listed | exact | 9 | 5 of 5 | 0.120 / - / 0.552 | 0.120 / - / inf | 0.280 / - / 0.012 |
+| isCompetitionCompromised = true | listed | exact | 6 | 5 of 5 | 0.320 / - / 0.802 | 0.320 / - / 0.802 | 0.480 / - / 0.373 |
+| doFurtherInvestigation = true | mechanical | exact | 6 | 5 of 5 | 0.240 / - / 0.773 | 0.240 / - / 0.773 | 0.360 / - / 0.227 |
+| existsFrontInEnterprise = true | mechanical | exact | 9 | 5 of 5 | 0.160 / - / 0.553 | 0.160 / - / inf | 0.280 / - / 0.000 |
+| hasAdministrativeHistory = NeverInvestigated | mechanical | exact | 12 | 5 of 5 | 1.000 / - / 0.025 | 1.000 / - / 0.025 | 1.000 / - / 0.001 |
+| hasAnnualIncome = From60kTo100k | mechanical | exact | 12 | 2 of 5 | 0.120 / 0.111 / 0.459 | 0.120 / 0.111 / inf | 0.200 / 1.000 / 0.364 |
+| hasCleanHistory = true | mechanical | exact | 12 | 5 of 5 | 1.000 / - / 0.025 | 1.000 / - / 0.025 | 1.000 / - / 0.006 |
+| hasCriminalHistory = NeverInvestigated | mechanical | exact | 12 | 5 of 5 | 1.000 / - / 0.000 | 1.000 / - / 0.000 | 1.000 / - / 0.001 |
+| hasEducationLevel = Graduate | mechanical | exact | 12 | 2 of 5 | 0.160 / 1.000 / 0.354 | 0.160 / 1.000 / inf | 0.160 / 1.000 / 0.297 |
+| hasMemberRelatedToParticipant = false | mechanical | exact | 6 | 5 of 5 | 0.960 / - / 0.474 | 0.960 / - / inf | 0.960 / - / inf |
+| hasRelatedParticipants = false | mechanical | exact | 6 | 5 of 5 | 0.960 / - / 0.280 | 0.960 / - / inf | 0.960 / - / inf |
+| hasValue = From500kTo1000k | mechanical | exact | 6 | 5 of 5 | 0.240 / - / 0.608 | 0.240 / - / 0.628 | 0.240 / - / 0.514 |
+| isCompetitionCompromised = true | mechanical | exact | 6 | 5 of 5 | 0.320 / - / 0.802 | 0.320 / - / 0.802 | 0.480 / - / 0.193 |
+| isFrontFor = true | mechanical | exact | 108 | 0 of 5 | 0.055 / 0.258 / 0.078 | 0.073 / 0.480 / inf | 0.127 / 1.000 / 0.000 |
+| isOwnEnterpriseSuspendedForBiddingInPublicProcurements = false | mechanical | exact | 12 | 5 of 5 | 1.000 / - / 0.000 | 1.000 / - / 0.000 | 1.000 / - / 0.000 |
+| isSuspendedForBiddingInPublicProcurements = false | mechanical | exact | 9 | 5 of 5 | 1.000 / - / 0.000 | 1.000 / - / 0.000 | 1.000 / - / 0.000 |
+
+Log-loss is not clipped. Per query and system, over the worlds: the instances whose log-loss is infinite, and the mean over the finite ones (labelled finite). Findings left out: known values in a state the training world never drew, which the learned model could not be given; the reference got every finding.
+
+| query | origin | findings left out (learned) | ONE: infinite rows / finite mean | learned: infinite rows / finite mean | reference: infinite rows / finite mean |
+|---|---|---|---|---|---|
+| doFurtherInvestigation = true | listed | 16 | 0 / 0.845 (finite) | 0 / 0.773 (finite) | 0 / 0.430 (finite) |
+| existsFrontInEnterprise = true | listed | 16 | 0 / 0.552 (finite) | 3 / 0.341 (finite) | 0 / 0.012 (finite) |
+| isCompetitionCompromised = true | listed | 16 | 0 / 0.802 (finite) | 0 / 0.802 (finite) | 0 / 0.373 (finite) |
+| doFurtherInvestigation = true | mechanical | 30 | 0 / 0.773 (finite) | 0 / 0.773 (finite) | 0 / 0.227 (finite) |
+| existsFrontInEnterprise = true | mechanical | 27 | 0 / 0.553 (finite) | 3 / 0.254 (finite) | 0 / 0.000 (finite) |
+| hasAdministrativeHistory = NeverInvestigated | mechanical | 30 | 0 / 0.025 (finite) | 0 / 0.025 (finite) | 0 / 0.001 (finite) |
+| hasAnnualIncome = From60kTo100k | mechanical | 25 | 0 / 0.459 (finite) | 4 / 0.190 (finite) | 0 / 0.364 (finite) |
+| hasCleanHistory = true | mechanical | 30 | 0 / 0.025 (finite) | 0 / 0.025 (finite) | 0 / 0.006 (finite) |
+| hasCriminalHistory = NeverInvestigated | mechanical | 30 | 0 / 0.000 (finite) | 0 / 0.000 (finite) | 0 / 0.001 (finite) |
+| hasEducationLevel = Graduate | mechanical | 26 | 0 / 0.354 (finite) | 4 / 0.077 (finite) | 0 / 0.297 (finite) |
+| hasMemberRelatedToParticipant = false | mechanical | 29 | 0 / 0.474 (finite) | 1 / 0.374 (finite) | 5 / 0.000 (finite) |
+| hasRelatedParticipants = false | mechanical | 29 | 0 / 0.280 (finite) | 1 / 0.180 (finite) | 10 / 0.000 (finite) |
+| hasValue = From500kTo1000k | mechanical | 23 | 0 / 0.608 (finite) | 0 / 0.628 (finite) | 0 / 0.514 (finite) |
+| isCompetitionCompromised = true | mechanical | 30 | 0 / 0.802 (finite) | 0 / 0.802 (finite) | 0 / 0.193 (finite) |
+| isFrontFor = true | mechanical | 27 | 0 / 0.078 (finite) | 3 / 0.042 (finite) | 0 / 0.000 (finite) |
+| isOwnEnterpriseSuspendedForBiddingInPublicProcurements = false | mechanical | 30 | 0 / 0.000 (finite) | 0 / 0.000 (finite) | 0 / 0.000 (finite) |
+| isSuspendedForBiddingInPublicProcurements = false | mechanical | 30 | 0 / 0.000 (finite) | 0 / 0.000 (finite) | 0 / 0.000 (finite) |
+
+## fraud-v04, x5, G-large
+
+5 world(s).
+
+| item | repair distance | reference size | effort saved |
+|---|---|---|---|
+| 0 | 10 | 11 | 0.091 |
+| 1 | 10 | 11 | 0.091 |
+| 2 | 13 | 11 | -0.182 |
+| 3 | 9 | 11 | 0.182 |
+| 4 | 10 | 11 | 0.091 |
+
+Templates outside the record's order (placed first, no parents): Person_Person.isRelated, Procurement.isProcurementFinished.
+- item 0: arcs drawn from them (extra arcs in the repair distance): Procurement.isProcurementFinished <- Person_Person.isRelated
+- item 1: arcs drawn from them (extra arcs in the repair distance): none
+- item 2: arcs drawn from them (extra arcs in the repair distance): Procurement.hasValue <- Procurement.isProcurementFinished
+- item 3: arcs drawn from them (extra arcs in the repair distance): none
+- item 4: arcs drawn from them (extra arcs in the repair distance): none
+
+Decision quality, mean over the worlds (lift over the worlds where the query gives one):
+
+| query | origin | family | instances | no lift | ONE: precision / lift / log-loss | learned: precision / lift / log-loss | reference: precision / lift / log-loss |
+|---|---|---|---|---|---|---|---|
+| doFurtherInvestigation = true | listed | exact | 10 | 5 of 5 | 0.360 / - / 0.740 | 0.280 / - / inf | - / - / - |
+| existsFrontInEnterprise = true | listed | exact | 15 | 0 of 5 | 0.320 / 0.700 / 0.564 | 0.320 / 0.700 / inf | 0.480 / 1.000 / 0.063 |
+| isCompetitionCompromised = true | listed | exact | 10 | 5 of 5 | 0.400 / - / 0.794 | 0.360 / - / 0.769 | 0.560 / - / 0.380 |
+| doFurtherInvestigation = true | mechanical | exact | 10 | 5 of 5 | 0.480 / - / 0.596 | 0.480 / - / inf | 0.560 / - / 0.179 |
+| existsFrontInEnterprise = true | mechanical | exact | 15 | 0 of 5 | 0.400 / 0.625 / 0.632 | 0.440 / 0.925 / inf | 0.480 / 1.000 / 0.000 |
+| hasAdministrativeHistory = NeverInvestigated | mechanical | exact | 20 | 4 of 5 | 0.960 / -3.000 / 0.057 | 0.960 / -3.000 / inf | 1.000 / 1.000 / 0.031 |
+| hasAnnualIncome = From60kTo100k | mechanical | exact | 20 | 3 of 5 | 0.040 / -1.000 / 0.484 | 0.040 / -1.000 / inf | 0.080 / 1.000 / 0.396 |
+| hasCleanHistory = true | mechanical | exact | 20 | 4 of 5 | 0.960 / -3.000 / 0.042 | 0.960 / -3.000 / inf | 1.000 / 1.000 / 0.007 |
+| hasCriminalHistory = NeverInvestigated | mechanical | exact | 20 | 5 of 5 | 1.000 / - / 0.000 | 1.000 / - / 0.000 | 1.000 / - / 0.001 |
+| hasEducationLevel = Graduate | mechanical | exact | 20 | 3 of 5 | 0.120 / 1.000 / 0.270 | 0.120 / 1.000 / inf | 0.120 / 1.000 / 0.257 |
+| hasMemberRelatedToParticipant = false | mechanical | exact | 10 | 5 of 5 | 0.920 / - / 0.406 | 0.920 / - / inf | 1.000 / - / 0.000 |
+| hasRelatedParticipants = false | mechanical | exact | 10 | 5 of 5 | 0.920 / - / 0.260 | 0.920 / - / 0.260 | 1.000 / - / inf |
+| hasValue = From500kTo1000k | mechanical | exact | 10 | 5 of 5 | 0.320 / - / 0.848 | 0.320 / - / 0.787 | 0.320 / - / 0.589 |
+| isCompetitionCompromised = true | mechanical | exact | 10 | 5 of 5 | 0.520 / - / 0.588 | 0.520 / - / 0.580 | 0.600 / - / 0.127 |
+| isFrontFor = true | mechanical | exact | 300 | 2 of 5 | 0.047 / 0.630 / 0.041 | 0.033 / 0.444 / inf | 0.080 / 1.000 / 0.000 |
+| isOwnEnterpriseSuspendedForBiddingInPublicProcurements = false | mechanical | exact | 20 | 5 of 5 | 1.000 / - / 0.000 | 1.000 / - / 0.000 | 1.000 / - / 0.000 |
+| isSuspendedForBiddingInPublicProcurements = false | mechanical | exact | 15 | 5 of 5 | 1.000 / - / 0.000 | 1.000 / - / 0.000 | 1.000 / - / 0.000 |
+
+Log-loss is not clipped. Per query and system, over the worlds: the instances whose log-loss is infinite, and the mean over the finite ones (labelled finite). Findings left out: known values in a state the training world never drew, which the learned model could not be given; the reference got every finding.
+
+| query | origin | findings left out (learned) | ONE: infinite rows / finite mean | learned: infinite rows / finite mean | reference: infinite rows / finite mean |
+|---|---|---|---|---|---|
+| doFurtherInvestigation = true | listed | 14 | 0 / 0.740 (finite) | 6 / 0.404 (finite) | 0 / - (finite) |
+| existsFrontInEnterprise = true | listed | 14 | 0 / 0.564 (finite) | 1 / 0.404 (finite) | 0 / 0.063 (finite) |
+| isCompetitionCompromised = true | listed | 14 | 0 / 0.794 (finite) | 0 / 0.769 (finite) | 0 / 0.380 (finite) |
+| doFurtherInvestigation = true | mechanical | 31 | 0 / 0.596 (finite) | 6 / 0.214 (finite) | 0 / 0.179 (finite) |
+| existsFrontInEnterprise = true | mechanical | 36 | 0 / 0.632 (finite) | 1 / 0.159 (finite) | 0 / 0.000 (finite) |
+| hasAdministrativeHistory = NeverInvestigated | mechanical | 36 | 0 / 0.057 (finite) | 1 / 0.015 (finite) | 0 / 0.031 (finite) |
+| hasAnnualIncome = From60kTo100k | mechanical | 34 | 0 / 0.484 (finite) | 3 / 0.349 (finite) | 0 / 0.396 (finite) |
+| hasCleanHistory = true | mechanical | 36 | 0 / 0.042 (finite) | 1 / 0.000 (finite) | 0 / 0.007 (finite) |
+| hasCriminalHistory = NeverInvestigated | mechanical | 37 | 0 / 0.000 (finite) | 0 / 0.000 (finite) | 0 / 0.001 (finite) |
+| hasEducationLevel = Graduate | mechanical | 35 | 0 / 0.270 (finite) | 2 / 0.175 (finite) | 0 / 0.257 (finite) |
+| hasMemberRelatedToParticipant = false | mechanical | 35 | 0 / 0.406 (finite) | 2 / 0.275 (finite) | 0 / 0.000 (finite) |
+| hasRelatedParticipants = false | mechanical | 37 | 0 / 0.260 (finite) | 0 / 0.260 (finite) | 10 / 0.000 (finite) |
+| hasValue = From500kTo1000k | mechanical | 29 | 0 / 0.848 (finite) | 0 / 0.787 (finite) | 0 / 0.589 (finite) |
+| isCompetitionCompromised = true | mechanical | 37 | 0 / 0.588 (finite) | 0 / 0.580 (finite) | 0 / 0.127 (finite) |
+| isFrontFor = true | mechanical | 36 | 0 / 0.041 (finite) | 1 / 0.034 (finite) | 0 / 0.000 (finite) |
+| isOwnEnterpriseSuspendedForBiddingInPublicProcurements = false | mechanical | 37 | 0 / 0.000 (finite) | 0 / 0.000 (finite) | 0 / 0.000 (finite) |
+| isSuspendedForBiddingInPublicProcurements = false | mechanical | 37 | 0 / 0.000 (finite) | 0 / 0.000 (finite) | 0 / 0.000 (finite) |
+
+Notes:
+
+- doFurtherInvestigation: the reference's call failed: {'code': 'CELL_CAP_EXCEEDED', 'message': 'The junction tree of this SSBN would need more than 100000000 table cells (its largest clique, existsFrontInEnterprise__e1, existsFrontInEnterprise__e13, existsFrontInEnterprise__e4, existsFrontInEnterprise__e7, hasMemberRelatedToParticipant__c1, hasMemberRelatedToParticipant__c3, hasMemberRelatedToParticipant__c4, hasMemberRelatedToParticipant__c6, hasMemberRelatedToParticipant__c8, hasMemberRelatedToParticipant__c9, hasRelatedParticipants__c6, hasToChangeCommittee__c1, hasToChangeCommittee__c10, hasToChangeCommittee__c2, hasToChangeCommittee__c4, hasToChangeCommittee__c5, hasToChangeCommittee__c6, hasToChangeCommittee__c7, hasToChangeCommittee__c8, hasToChangeCommittee__c9, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p17, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p6, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p9, isRelated__p17_p9, isRelated__p6_p9, isRelated__p9_p17, isRelated__p9_p6, alone has 134217728), so it was not compiled (the heap is 30688 MB). Query with fewer entities, or raise the budget with -Dunbbayes.mebn.maxJunctionTreeCells=<cells> (0 turns it off).'}
+- doFurtherInvestigation: the reference's call failed: {'code': 'CELL_CAP_EXCEEDED', 'message': 'The junction tree of this SSBN would need more than 100000000 table cells (its largest clique, existsFrontInEnterprise__e1, existsFrontInEnterprise__e3, existsFrontInEnterprise__e6, existsFrontInEnterprise__e7, existsFrontInEnterprise__e9, hasCleanHistory__p16, hasCleanHistory__p17, hasCleanHistory__p2, hasCleanHistory__p6, hasCleanHistory__p8, hasMemberRelatedToParticipant__c10, hasMemberRelatedToParticipant__c3, hasMemberRelatedToParticipant__c4, hasMemberRelatedToParticipant__c5, hasMemberRelatedToParticipant__c9, hasRelatedParticipants__c10, hasRelatedParticipants__c2, hasRelatedParticipants__c3, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p1, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p10, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p11, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p12, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p19, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p20, isRelated__p12_p19, isRelated__p1_p19, alone has 67108864), so it was not compiled (the heap is 30688 MB). Query with fewer entities, or raise the budget with -Dunbbayes.mebn.maxJunctionTreeCells=<cells> (0 turns it off).'}
+- doFurtherInvestigation: the reference's call failed: {'code': 'CELL_CAP_EXCEEDED', 'message': 'The junction tree of this SSBN would need more than 100000000 table cells (its largest clique, existsFrontInEnterprise__e10, existsFrontInEnterprise__e11, existsFrontInEnterprise__e6, existsFrontInEnterprise__e7, hasMemberRelatedToParticipant__c1, hasMemberRelatedToParticipant__c5, hasMemberRelatedToParticipant__c7, hasMemberRelatedToParticipant__c8, hasToChangeCommittee__c3, hasToChangeCommittee__c4, hasToChangeCommittee__c5, hasToChangeCommittee__c6, hasToChangeCommittee__c7, isCompetitionCompromised__c2, isCompetitionCompromised__c8, isCompetitionCompromised__c9, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p14, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p5, isRelated__p14_p20, isRelated__p5_p15, isRelated__p5_p20, isRelated__p5_p4, isRelated__p5_p6, isRelated__p6_p2, isRelated__p6_p5, alone has 33554432), so it was not compiled (the heap is 30688 MB). Query with fewer entities, or raise the budget with -Dunbbayes.mebn.maxJunctionTreeCells=<cells> (0 turns it off).'}
+- doFurtherInvestigation: the reference's call failed: {'code': 'CELL_CAP_EXCEEDED', 'message': 'The junction tree of this SSBN would need more than 100000000 table cells (its largest clique, existsFrontInEnterprise__e12, existsFrontInEnterprise__e14, existsFrontInEnterprise__e7, hasMemberRelatedToParticipant__c10, hasMemberRelatedToParticipant__c2, hasMemberRelatedToParticipant__c3, hasMemberRelatedToParticipant__c4, hasMemberRelatedToParticipant__c5, hasMemberRelatedToParticipant__c8, hasToChangeCommittee__c1, hasToChangeCommittee__c10, hasToChangeCommittee__c2, hasToChangeCommittee__c3, hasToChangeCommittee__c4, hasToChangeCommittee__c5, hasToChangeCommittee__c6, hasToChangeCommittee__c7, hasToChangeCommittee__c8, hasToChangeCommittee__c9, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p14, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p15, isOwnEnterpriseSuspendedForBiddingInPublicProcurements__p5, isRelated__p14_p15, isRelated__p15_p5, isRelated__p15_p9, isRelated__p5_p14, isRelated__p5_p15, alone has 134217728), so it was not compiled (the heap is 30688 MB). Query with fewer entities, or raise the budget with -Dunbbayes.mebn.maxJunctionTreeCells=<cells> (0 turns it off).'}
+- doFurtherInvestigation: the reference's call failed: {'code': 'CELL_CAP_EXCEEDED', 'message': 'The junction tree of this SSBN would need more than 100000000 table cells (its largest clique, hasCleanHistory__p12, hasCleanHistory__p13, hasCleanHistory__p16, hasCleanHistory__p17, hasCleanHistory__p18, hasCleanHistory__p19, hasCleanHistory__p2, hasCleanHistory__p20, hasCleanHistory__p3, hasCleanHistory__p9, hasMemberRelatedToParticipant__c1, hasMemberRelatedToParticipant__c2, hasMemberRelatedToParticipant__c3, hasMemberRelatedToParticipant__c4, hasMemberRelatedToParticipant__c5, hasMemberRelatedToParticipant__c8, hasMemberRelatedToParticipant__c9, hasToChangeCommittee__c1, hasToChangeCommittee__c10, hasToChangeCommittee__c2, hasToChangeCommittee__c4, hasToChangeCommittee__c5, hasToChangeCommittee__c6, hasToChangeCommittee__c7, hasToChangeCommittee__c8, hasToChangeCommittee__c9, alone has 67108864), so it was not compiled (the heap is 30688 MB). Query with fewer entities, or raise the budget with -Dunbbayes.mebn.maxJunctionTreeCells=<cells> (0 turns it off).'}
+
+## vehicle-identification, x10, A0
+
+5 world(s).
+
+| item | repair distance | reference size | effort saved |
+|---|---|---|---|
+| 0 | 4 | 6 | 0.333 |
+| 1 | 5 | 6 | 0.167 |
+| 2 | 4 | 6 | 0.333 |
+| 3 | 5 | 6 | 0.167 |
+| 4 | 5 | 6 | 0.167 |
+
+Decision quality, mean over the worlds (lift over the worlds where the query gives one):
+
+| query | origin | family | instances | no lift | ONE: precision / lift / log-loss | learned: precision / lift / log-loss | reference: precision / lift / log-loss |
+|---|---|---|---|---|---|---|---|
+| GISReport = VeryRough | mechanical | exact | 30 | 0 of 5 | 0.680 / 0.856 / 0.390 | 0.600 / 1.000 / 0.412 | 0.800 / 1.000 / 0.272 |
+| ImageTypeReport = NonVehicle | mechanical | exact | 30 | 0 of 5 | 0.440 / 1.233 / 0.566 | 1.000 / 1.000 / 0.507 | 0.600 / 1.000 / 0.382 |
+| Weather = Cloudy | mechanical | exact | 20 | 1 of 5 | 0.200 / -0.833 / 0.590 | 0.000 / -3.000 / 0.665 | 0.400 / 1.000 / 0.550 |
+| ObjectType = Tracked | listed (ours, kept apart) | MODE in 1 of 5 | 30 | 0 of 5 | 0.680 / 0.479 / 0.662 | 1.000 / 1.000 / 0.246 | 1.000 / 1.000 / 0.189 |
+| ObjectType = NonVehicle | mechanical | MODE in 1 of 5 | 30 | 1 of 5 | 0.200 / 0.250 / 0.328 | 0.600 / 1.000 / 0.262 | 0.320 / 1.000 / 0.179 |
+| Speed = Stationary | mechanical | MODE in 2 of 5 | 60 | 2 of 5 | 0.000 / -0.111 / 0.145 | 0.000 / -0.111 / 0.199 | 0.267 / 1.000 / 0.029 |
+| TerrainType = VeryRough | mechanical | MODE in 2 of 5 | 20 | 0 of 5 | 0.320 / 0.163 / 0.614 | 1.000 / 1.000 / 0.175 | 0.760 / 1.000 / 0.202 |
+
+Log-loss is not clipped. Per query and system, over the worlds: the instances whose log-loss is infinite, and the mean over the finite ones (labelled finite). Findings left out: known values in a state the training world never drew, which the learned model could not be given; the reference got every finding.
+
+| query | origin | findings left out (learned) | ONE: infinite rows / finite mean | learned: infinite rows / finite mean | reference: infinite rows / finite mean |
+|---|---|---|---|---|---|
+| ObjectType = Tracked | listed | 0 | 0 / 0.662 (finite) | 0 / 0.246 (finite) | 0 / 0.189 (finite) |
+| GISReport = VeryRough | mechanical | 1 | 0 / 0.390 (finite) | 0 / 0.412 (finite) | 0 / 0.272 (finite) |
+| ImageTypeReport = NonVehicle | mechanical | 1 | 0 / 0.566 (finite) | 0 / 0.507 (finite) | 0 / 0.382 (finite) |
+| ObjectType = NonVehicle | mechanical | 1 | 0 / 0.328 (finite) | 0 / 0.262 (finite) | 0 / 0.179 (finite) |
+| Speed = Stationary | mechanical | 0 | 0 / 0.145 (finite) | 0 / 0.199 (finite) | 0 / 0.029 (finite) |
+| TerrainType = VeryRough | mechanical | 1 | 0 / 0.614 (finite) | 0 / 0.175 (finite) | 0 / 0.202 (finite) |
+| Weather = Cloudy | mechanical | 1 | 0 / 0.590 (finite) | 0 / 0.665 (finite) | 0 / 0.550 (finite) |
+
+Notes:
+
+- GISReport: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- GISReport: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object__ObjectType'}
+- GISReport: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Query on unknown resident node Report__GISReport'}
+- ImageTypeReport: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- ImageTypeReport: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object__ObjectType'}
+- ImageTypeReport: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Query on unknown resident node Report__ImageTypeReport'}
+- ObjectType: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- ObjectType: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Query on unknown resident node Object__ObjectType'}
+- Speed: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Query on unknown resident node Object_TimeStep__Speed'}
+- TerrainType: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- TerrainType: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object__ObjectType'}
+- TerrainType: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Query on unknown resident node Region__TerrainType'}
+- Weather: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- Weather: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object__ObjectType'}
+- Weather: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Report__GISReport'}
+
+## vehicle-identification, x20, A0
+
+5 world(s).
+
+| item | repair distance | reference size | effort saved |
+|---|---|---|---|
+| 0 | 5 | 6 | 0.167 |
+| 1 | 4 | 6 | 0.333 |
+| 2 | 3 | 6 | 0.500 |
+| 3 | 6 | 6 | 0.000 |
+| 4 | 3 | 6 | 0.500 |
+
+Decision quality, mean over the worlds (lift over the worlds where the query gives one):
+
+| query | origin | family | instances | no lift | ONE: precision / lift / log-loss | learned: precision / lift / log-loss | reference: precision / lift / log-loss |
+|---|---|---|---|---|---|---|---|
+| ObjectType = Tracked | listed (ours, kept apart) | exact | 60 | 0 of 5 | 0.800 / 0.694 / 0.517 | 0.967 / 1.000 / 0.367 | 0.967 / 1.000 / 0.257 |
+| GISReport = VeryRough | mechanical | exact | 60 | 0 of 5 | 0.833 / 1.016 / 0.304 | 0.667 / 0.706 / 0.389 | 0.833 / 1.000 / 0.282 |
+| ImageTypeReport = NonVehicle | mechanical | exact | 60 | 0 of 5 | 0.733 / 1.010 / 0.302 | 0.833 / 0.792 / 0.255 | 0.733 / 1.000 / 0.261 |
+| ObjectType = NonVehicle | mechanical | exact | 60 | 0 of 5 | 0.133 / 0.012 / 0.414 | 0.667 / 0.756 / 0.521 | 0.600 / 1.000 / inf |
+| TerrainType = VeryRough | mechanical | exact | 40 | 0 of 5 | 0.440 / 0.208 / 0.549 | - / - / - | 0.800 / 1.000 / inf |
+| Weather = Cloudy | mechanical | exact | 40 | 1 of 5 | 0.200 / -0.160 / 0.510 | 0.000 / -0.412 / 0.524 | 0.440 / 1.000 / 0.465 |
+| Speed = Stationary | mechanical | MODE in 4 of 5 | 120 | 0 of 5 | 0.250 / 0.496 / 0.195 | 0.083 / 0.111 / 0.123 | 0.517 / 1.000 / inf |
+
+Log-loss is not clipped. Per query and system, over the worlds: the instances whose log-loss is infinite, and the mean over the finite ones (labelled finite). Findings left out: known values in a state the training world never drew, which the learned model could not be given; the reference got every finding.
+
+| query | origin | findings left out (learned) | ONE: infinite rows / finite mean | learned: infinite rows / finite mean | reference: infinite rows / finite mean |
+|---|---|---|---|---|---|
+| ObjectType = Tracked | listed | 0 | 0 / 0.517 (finite) | 0 / 0.367 (finite) | 0 / 0.257 (finite) |
+| GISReport = VeryRough | mechanical | 11 | 0 / 0.304 (finite) | 0 / 0.389 (finite) | 0 / 0.282 (finite) |
+| ImageTypeReport = NonVehicle | mechanical | 11 | 0 / 0.302 (finite) | 0 / 0.255 (finite) | 0 / 0.261 (finite) |
+| ObjectType = NonVehicle | mechanical | 11 | 0 / 0.414 (finite) | 0 / 0.521 (finite) | 1 / 0.260 (finite) |
+| Speed = Stationary | mechanical | 0 | 0 / 0.195 (finite) | 0 / 0.123 (finite) | 1 / 0.044 (finite) |
+| TerrainType = VeryRough | mechanical | 11 | 0 / 0.549 (finite) | 0 / - (finite) | 1 / 0.300 (finite) |
+| Weather = Cloudy | mechanical | 11 | 0 / 0.510 (finite) | 0 / 0.524 (finite) | 0 / 0.465 (finite) |
+
+Notes:
+
+- GISReport: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- ImageTypeReport: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- ObjectType: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- Speed: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Query on unknown resident node Object_TimeStep__Speed'}
+- TerrainType: the learned model's call failed: {'code': 'CELL_CAP_EXCEEDED', 'message': 'The table of SSBN node Region__TerrainType_any0__r15 would have 33554432 cells (12 ground parents), more than the budget of 15712256 cells (the default is the heap, here 30688 MB, over 2048 bytes a cell, and at least 1048576), so the SSBN was not built. Query with fewer entities or findings that narrow the parents, or raise the budget with -Dunbbayes.mebn.maxTableCells=<cells> (0 turns it off).'}
+- TerrainType: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- Weather: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+
+## vehicle-identification, x10, G-large
+
+5 world(s).
+
+| item | repair distance | reference size | effort saved |
+|---|---|---|---|
+| 0 | 6 | 6 | 0.000 |
+| 1 | 7 | 6 | -0.167 |
+| 2 | 5 | 6 | 0.167 |
+| 3 | 5 | 6 | 0.167 |
+| 4 | 9 | 6 | -0.500 |
+
+Decision quality, mean over the worlds (lift over the worlds where the query gives one):
+
+| query | origin | family | instances | no lift | ONE: precision / lift / log-loss | learned: precision / lift / log-loss | reference: precision / lift / log-loss |
+|---|---|---|---|---|---|---|---|
+| GISReport = VeryRough | mechanical | exact | 30 | 0 of 5 | 0.680 / 0.856 / 0.390 | - / - / - | 0.800 / 1.000 / 0.272 |
+| ImageTypeReport = NonVehicle | mechanical | exact | 30 | 0 of 5 | 0.440 / 1.233 / 0.566 | - / - / - | 0.600 / 1.000 / 0.382 |
+| Weather = Cloudy | mechanical | exact | 20 | 1 of 5 | 0.200 / -0.833 / 0.590 | - / - / - | 0.400 / 1.000 / 0.550 |
+| ObjectType = Tracked | listed (ours, kept apart) | MODE in 1 of 5 | 30 | 0 of 5 | 0.680 / 0.479 / 0.662 | 1.000 / 1.000 / 0.273 | 1.000 / 1.000 / 0.189 |
+| ObjectType = NonVehicle | mechanical | MODE in 1 of 5 | 30 | 1 of 5 | 0.200 / 0.250 / 0.328 | - / - / - | 0.320 / 1.000 / 0.179 |
+| Speed = Stationary | mechanical | MODE in 4 of 5 | 60 | 2 of 5 | 0.000 / -0.111 / 0.145 | - / - / - | 0.267 / 1.000 / 0.029 |
+| TerrainType = VeryRough | mechanical | MODE in 1 of 5 | 20 | 0 of 5 | 0.320 / 0.163 / 0.614 | - / - / - | 0.760 / 1.000 / 0.202 |
+
+Log-loss is not clipped. Per query and system, over the worlds: the instances whose log-loss is infinite, and the mean over the finite ones (labelled finite). Findings left out: known values in a state the training world never drew, which the learned model could not be given; the reference got every finding.
+
+| query | origin | findings left out (learned) | ONE: infinite rows / finite mean | learned: infinite rows / finite mean | reference: infinite rows / finite mean |
+|---|---|---|---|---|---|
+| ObjectType = Tracked | listed | 0 | 0 / 0.662 (finite) | 0 / 0.273 (finite) | 0 / 0.189 (finite) |
+| GISReport = VeryRough | mechanical | 1 | 0 / 0.390 (finite) | 0 / - (finite) | 0 / 0.272 (finite) |
+| ImageTypeReport = NonVehicle | mechanical | 1 | 0 / 0.566 (finite) | 0 / - (finite) | 0 / 0.382 (finite) |
+| ObjectType = NonVehicle | mechanical | 1 | 0 / 0.328 (finite) | 0 / - (finite) | 0 / 0.179 (finite) |
+| Speed = Stationary | mechanical | 0 | 0 / 0.145 (finite) | 0 / - (finite) | 0 / 0.029 (finite) |
+| TerrainType = VeryRough | mechanical | 1 | 0 / 0.614 (finite) | 0 / - (finite) | 0 / 0.202 (finite) |
+| Weather = Cloudy | mechanical | 1 | 0 / 0.590 (finite) | 0 / - (finite) | 0 / 0.550 (finite) |
+
+Notes:
+
+- GISReport: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- GISReport: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object__ObjectType'}
+- GISReport: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Query on unknown resident node Report__GISReport'}
+- ImageTypeReport: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- ImageTypeReport: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object__ObjectType'}
+- ImageTypeReport: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Query on unknown resident node Report__ImageTypeReport'}
+- ObjectType: the learned model's call failed: {'code': 'CELL_CAP_EXCEEDED', 'message': 'The table of SSBN node Object__ObjectType_any0__o6 would have 536870912 cells (14 ground parents), more than the budget of 15712256 cells (the default is the heap, here 30688 MB, over 2048 bytes a cell, and at least 1048576), so the SSBN was not built. Query with fewer entities or findings that narrow the parents, or raise the budget with -Dunbbayes.mebn.maxTableCells=<cells> (0 turns it off).'}
+- ObjectType: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- ObjectType: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Query on unknown resident node Object__ObjectType'}
+- Speed: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Query on unknown resident node Object_TimeStep__Speed'}
+- TerrainType: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- TerrainType: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object__ObjectType'}
+- TerrainType: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Query on unknown resident node Region__TerrainType'}
+- Weather: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- Weather: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object__ObjectType'}
+- Weather: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Report__GISReport'}
+
+## vehicle-identification, x20, G-large
+
+5 world(s).
+
+| item | repair distance | reference size | effort saved |
+|---|---|---|---|
+| 0 | 7 | 6 | -0.167 |
+| 1 | 4 | 6 | 0.333 |
+| 2 | 6 | 6 | 0.000 |
+| 3 | 6 | 6 | 0.000 |
+| 4 | 5 | 6 | 0.167 |
+
+Decision quality, mean over the worlds (lift over the worlds where the query gives one):
+
+| query | origin | family | instances | no lift | ONE: precision / lift / log-loss | learned: precision / lift / log-loss | reference: precision / lift / log-loss |
+|---|---|---|---|---|---|---|---|
+| ObjectType = Tracked | listed (ours, kept apart) | exact | 60 | 0 of 5 | 0.800 / 0.694 / 0.517 | 0.967 / 1.000 / 0.367 | 0.967 / 1.000 / 0.257 |
+| GISReport = VeryRough | mechanical | exact | 60 | 0 of 5 | 0.833 / 1.016 / 0.304 | - / - / - | 0.833 / 1.000 / 0.282 |
+| ImageTypeReport = NonVehicle | mechanical | exact | 60 | 0 of 5 | 0.733 / 1.010 / 0.302 | - / - / - | 0.733 / 1.000 / 0.261 |
+| ObjectType = NonVehicle | mechanical | exact | 60 | 0 of 5 | 0.133 / 0.012 / 0.414 | - / - / - | 0.600 / 1.000 / inf |
+| TerrainType = VeryRough | mechanical | exact | 40 | 0 of 5 | 0.440 / 0.208 / 0.549 | - / - / - | 0.800 / 1.000 / inf |
+| Weather = Cloudy | mechanical | exact | 40 | 1 of 5 | 0.200 / -0.160 / 0.510 | - / - / - | 0.440 / 1.000 / 0.465 |
+| Speed = Stationary | mechanical | MODE | 120 | 0 of 5 | 0.250 / 0.496 / 0.195 | - / - / - | 0.517 / 1.000 / inf |
+
+Log-loss is not clipped. Per query and system, over the worlds: the instances whose log-loss is infinite, and the mean over the finite ones (labelled finite). Findings left out: known values in a state the training world never drew, which the learned model could not be given; the reference got every finding.
+
+| query | origin | findings left out (learned) | ONE: infinite rows / finite mean | learned: infinite rows / finite mean | reference: infinite rows / finite mean |
+|---|---|---|---|---|---|
+| ObjectType = Tracked | listed | 0 | 0 / 0.517 (finite) | 0 / 0.367 (finite) | 0 / 0.257 (finite) |
+| GISReport = VeryRough | mechanical | 11 | 0 / 0.304 (finite) | 0 / - (finite) | 0 / 0.282 (finite) |
+| ImageTypeReport = NonVehicle | mechanical | 11 | 0 / 0.302 (finite) | 0 / - (finite) | 0 / 0.261 (finite) |
+| ObjectType = NonVehicle | mechanical | 11 | 0 / 0.414 (finite) | 0 / - (finite) | 1 / 0.260 (finite) |
+| Speed = Stationary | mechanical | 0 | 0 / 0.195 (finite) | 0 / - (finite) | 1 / 0.044 (finite) |
+| TerrainType = VeryRough | mechanical | 11 | 0 / 0.549 (finite) | 0 / - (finite) | 1 / 0.300 (finite) |
+| Weather = Cloudy | mechanical | 11 | 0 / 0.510 (finite) | 0 / - (finite) | 0 / 0.465 (finite) |
+
+Notes:
+
+- GISReport: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- ImageTypeReport: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- ObjectType: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- Speed: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Query on unknown resident node Object_TimeStep__Speed'}
+- TerrainType: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+- Weather: the learned model's call failed: {'code': 'UNKNOWN_NODE', 'message': 'Finding on unknown resident node Object_TimeStep__Speed'}
+
