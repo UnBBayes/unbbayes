@@ -19,6 +19,7 @@ spend less.
 
     gh run list --workflow Build --event push --status success --limit 200 --json headSha,headBranch,databaseId,url \\
       | python3 tools/ci/release_reuse.py --head HEAD [--depth 30] [--self RUN_ID] [--github-output FILE]
+            [--ref-pattern '^ci-probe/']    # a probe branch: reuse only probe runs (and never on a release push)
 
 With --github-output, `release_reuse=<run id>` is appended for a reuse and nothing otherwise, so the workflow's jobs,
 which test `== ''`, run on an empty value.
@@ -32,6 +33,9 @@ import sys
 
 # what a release push is: a release branch, or one of the release tags Build runs on
 RELEASE_REF = re.compile(r"^(release/.+|v\d.*|(mcp|web|learning|plugins|assistant)-v\d.*)$")
+# --ref-pattern may only narrow the fast path to probe branches (ci-probe/...), which fire no release workflow: a probe
+# exercises this code without a release ref, and its runs never count for a release push (RELEASE_REF excludes them)
+PROBE_PREFIX = "^ci-probe/"
 
 _V = r"\d+(?:\.\d+)+(?:-[A-Za-z0-9.]+)?"
 # each pattern masks the version in one kind of line set_versions writes; group 1 and 2 are kept
@@ -100,20 +104,30 @@ def tree_differs_only_in_versions(base, head):
     return True, ""
 
 
-def green_release_runs(runs, self_id=None):
+def ref_pattern(pattern=None):
+    """The pattern of the head branches whose runs may be reused: the release refs, or a ci-probe/ pattern."""
+    if not pattern:
+        return RELEASE_REF
+    if not pattern.startswith(PROBE_PREFIX):
+        raise ValueError("--ref-pattern must start with %s, got %r" % (PROBE_PREFIX, pattern))
+    return re.compile(pattern)
+
+
+def green_release_runs(runs, self_id=None, pattern=None):
     """{sha: run} for the successful release-branch and release-tag push runs, the newest run first per commit."""
+    refs = ref_pattern(pattern)
     found = {}
     for run in runs:
         if str(run.get("databaseId")) == str(self_id or ""):
             continue
-        if RELEASE_REF.match(run.get("headBranch") or "") and run.get("headSha"):
+        if refs.match(run.get("headBranch") or "") and run.get("headSha"):
             found.setdefault(run["headSha"], run)
     return found
 
 
-def decide(head, runs, depth=30, self_id=None):
+def decide(head, runs, depth=30, self_id=None, pattern=None):
     """(run or None, report lines). Walks HEAD's first-parent ancestors, HEAD itself first."""
-    green = green_release_runs(runs, self_id)
+    green = green_release_runs(runs, self_id, pattern)
     report = []
     if not green:
         return None, ["no green Build on a release branch or tag to reuse: everything runs"]
@@ -138,11 +152,12 @@ def main(argv=None):
     p.add_argument("--depth", type=int, default=30, help="first-parent commits to look back (default 30)")
     p.add_argument("--self", dest="self_id", default="", help="this run's id, never reused")
     p.add_argument("--github-output", help="append release_reuse=<run id> on a reuse")
+    p.add_argument("--ref-pattern", default="", help="probe only: the head branches to reuse, starting with ^ci-probe/")
     a = p.parse_args(argv)
     try:
         runs = json.load(sys.stdin)
         head = git("rev-parse", a.head).strip()
-        run, report = decide(head, runs, a.depth, a.self_id)
+        run, report = decide(head, runs, a.depth, a.self_id, a.ref_pattern)
     except Exception as e:  # fail safe: any doubt runs everything
         run, report = None, ["could not decide (%s): everything runs" % e]
     print("\n".join(report))

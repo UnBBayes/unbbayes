@@ -221,7 +221,12 @@ jobs:
     # main: the compatibility jobs and the merge-queue skip; release branches and release tags: the release fast path
     if: >-
       github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/'))
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/') ||
+      startsWith(github.ref, 'refs/heads/ci-probe/'))
+    # ci-probe/ (#2612): a probe branch exercises the release fast path without a release/ ref, which would also fire the
+    # release jobs of other workflows. Build has no push trigger for it (a push trigger outside main and release/ would
+    # also fire on pull-request branches, #1589): a probe adds `- 'ci-probe/**'` under push.branches in a commit of its own
+    # on the probe branch. A probe run reuses only an earlier probe run, and a release push never reuses a probe run.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -319,12 +324,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           git fetch --no-tags --deepen=30 origin "$GITHUB_SHA" || true
+          probe=()
+          case "$GITHUB_REF" in refs/heads/ci-probe/*) probe=(--ref-pattern '^ci-probe/') ;; esac
           gh run list --workflow Build --event push --status success --limit 200 \
             --json headSha,headBranch,databaseId,url > runs.json || echo '[]' > runs.json
           {
             echo '### Release fast path'
             echo '```'
-            python3 tools/ci/release_reuse.py --head HEAD --self "$GITHUB_RUN_ID" --github-output "$GITHUB_OUTPUT" < runs.json
+            python3 tools/ci/release_reuse.py --head HEAD --self "$GITHUB_RUN_ID" --github-output "$GITHUB_OUTPUT" "${probe[@]}" < runs.json
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 

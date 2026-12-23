@@ -179,6 +179,27 @@ class ReleaseReuseTest(unittest.TestCase):
         self.assertRuns([run(self.green, branch="main"), run(self.green, branch="fix/2719-em-start-table")],
                         "no green Build on a release branch or tag")
 
+    def test_merge_queue_and_main_runs_are_never_reused(self):
+        self.repo.commit(base_files("1.16.0"))
+        self.assertRuns([run(self.green, branch="gh-readonly-queue/main/pr-2760-abc123"), run(self.green, branch="main")],
+                        "no green Build on a release branch or tag")
+
+    def test_a_probe_reuses_only_probe_runs(self):
+        self.repo.commit(base_files("1.16.0"))
+        reused, report = self.decide([run(self.green, branch="ci-probe/2612-a")], pattern="^ci-probe/")
+        self.assertIsNotNone(reused, report)
+        reused, _ = self.decide([run(self.green, branch="release/learning-1.16.0")], pattern="^ci-probe/")
+        self.assertIsNone(reused)
+
+    def test_a_release_push_never_reuses_a_probe_run(self):
+        self.repo.commit(base_files("1.16.0"))
+        self.assertRuns([run(self.green, branch="ci-probe/2612-a")], "no green Build on a release branch or tag")
+
+    def test_the_ref_pattern_may_only_name_probe_branches(self):
+        for bad in ("^release/", ".*", "^main$", "ci-probe/"):
+            with self.assertRaises(ValueError, msg=bad):
+                self.decide([run(self.green)], pattern=bad)
+
     def test_release_tags_count(self):
         self.repo.commit(base_files("1.16.0"))
         for tag in ("v4.50.0", "learning-v1.16.0", "plugins-v4.49.0-p2", "mcp-v1.2.3", "web-v1.1.0"):
@@ -262,6 +283,14 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("continue-on-error: true", step)
         self.assertIn("--self \"$GITHUB_RUN_ID\"", step)
         self.assertIn("release_reuse: ${{ steps.release.outputs.release_reuse }}", compat)
+
+    def test_probe_branches_reuse_only_probe_runs_and_have_no_trigger_on_main(self):
+        on = self.build[:self.build.index("\njobs:")]
+        self.assertNotIn("- 'ci-probe/**'", on)  # added by the probe's own commit only (#1589: no double runs on PRs)
+        compat = self.job("compat")
+        self.assertIn("startsWith(github.ref, 'refs/heads/ci-probe/')", compat)
+        self.assertIn("refs/heads/ci-probe/*) probe=(--ref-pattern '^ci-probe/')", compat)
+        self.assertIn('"${probe[@]}"', compat)
 
     def test_the_test_jobs_skip_on_a_reuse(self):
         for name in ("headless", "newer-java", "route", "modules-shard", "modules-shard-mac", "modules", "launchers",
