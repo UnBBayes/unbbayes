@@ -920,8 +920,8 @@ import unbbayes.learning.PublicApi;
 import unbbayes.learning.score.BDeuScore;
 import unbbayes.learning.search.HillClimbingSearch;
 
-System.out.println(BDeuScore.class.isAnnotationPresent(PublicApi.class));          // true: pode se apoiar nela
-System.out.println(HillClimbingSearch.class.isAnnotationPresent(PublicApi.class)); // false: interna, pode mudar
+System.out.println(BDeuScore.class.isAnnotationPresent(PublicApi.class));          // true: safe to build on
+System.out.println(HillClimbingSearch.class.isAnnotationPresent(PublicApi.class)); // false: internal, may change
 ```
 
 Os testes do próprio módulo mantêm a promessa: o `PublicApiTest` compara as assinaturas de cada classe marcada com
