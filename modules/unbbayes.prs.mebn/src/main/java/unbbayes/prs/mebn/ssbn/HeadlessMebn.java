@@ -828,6 +828,9 @@ public final class HeadlessMebn {
 			// the call's cap replaces the engine's default table budget (#2592), so a cap above it is honoured
 			generator.setMaxTableCells(maxCells);
 		}
+		// No step-by-step log: nothing here reads it, and with a log the generator also saves every SSBN as an XMLBIF file under
+		// examples/MEBN/SSBN of the working folder (SSBNDebugInformationUtil), which was 28% of the time of a query (#2617).
+		generator.setLogEnabled(false);
 		return generator;
 	}
 
