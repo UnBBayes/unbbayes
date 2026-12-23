@@ -3,6 +3,7 @@ package unbbayes.io.mebn.protege;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
+import java.util.function.BooleanSupplier;
 
 import org.osgi.framework.BundleException;
 import org.protege.editor.core.ProtegeManager;
@@ -32,6 +33,9 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 	private long sleepTimeWaitingReasonerInitialization = 8000;
 	
 	private IBundleLauncher protegeBundleLauncher;
+
+	/** How often, in milliseconds, the reasoner's status is read while waiting for it (#2694). */
+	static final long REASONER_POLL_MILLIS = 25;
 	
 	/**
 	 * This is public just to enable plug-in compatibility
@@ -250,13 +254,16 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 								break;
 							}
 							Debug.println(this.getClass(), "Waiting for reasoner initialization...");
-							try {
-								// sleep and try reasoner status after
-								Thread.sleep(this.getSleepTimeWaitingReasonerInitialization());
-							} catch (Throwable t) {
-								// a thread sleep should not break normal program flow...
-								t.printStackTrace();
-							}
+							// wait up to the same time as before, but stop as soon as the reasoner reaches a status this
+							// loop acts on: a whole 8 s step was spent even when HermiT finished in 0.1 s (#2694)
+							final OWLModelManager modelManager = protegeModelManager;
+							waitUntil(new BooleanSupplier() {
+								public boolean getAsBoolean() {
+									ReasonerStatus status = modelManager.getOWLReasonerManager().getReasonerStatus();
+									return ReasonerStatus.INITIALIZED.equals(status)
+											|| ReasonerStatus.NO_REASONER_FACTORY_CHOSEN.equals(status);
+								}
+							}, this.getSleepTimeWaitingReasonerInitialization(), REASONER_POLL_MILLIS);
 						}
 						
 						// if the reasoner tells the ontology is consistent, use it to load MEBN.
@@ -338,6 +345,37 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 	public void setSleepTimeWaitingReasonerInitialization(
 			long sleepTimeWaitingReasonerInitialization) {
 		this.sleepTimeWaitingReasonerInitialization = sleepTimeWaitingReasonerInitialization;
+	}
+
+	/**
+	 * Waits until a condition holds or a time has passed, reading the condition every {@code pollMillis}.
+	 * It replaces a plain {@link Thread#sleep(long)} of {@code maxMillis}: the longest wait is the same, but it ends as
+	 * soon as there is something to act on (#2694). An interrupt ends this wait only, as the plain sleep's catch did:
+	 * the flag stays cleared, so the caller's polling loop goes on waiting instead of running through every step at once.
+	 * @param condition what to wait for; read at once, then after each poll.
+	 * @param maxMillis the longest wait, in milliseconds.
+	 * @param pollMillis the time between two reads of the condition, in milliseconds (at least 1).
+	 * @return whether the condition held when the wait ended.
+	 */
+	static boolean waitUntil(BooleanSupplier condition, long maxMillis, long pollMillis) {
+		long deadline = System.nanoTime() + maxMillis * 1000000L;
+		long step = Math.max(1, pollMillis);
+		while (true) {
+			if (condition.getAsBoolean()) {
+				return true;
+			}
+			long leftMillis = (deadline - System.nanoTime()) / 1000000L;
+			if (leftMillis <= 0) {
+				return false;
+			}
+			try {
+				Thread.sleep(Math.min(step, leftMillis));
+			} catch (InterruptedException e) {
+				// a waiting time that was interrupted should not interrupt the loading
+				e.printStackTrace();
+				return condition.getAsBoolean();
+			}
+		}
 	}
 
 }
