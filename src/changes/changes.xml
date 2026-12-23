@@ -9,6 +9,12 @@
 	<body>
 	
 		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2940">
+				UnBBayes Assistant: if a model service redirects a message to another address, the message is no longer sent there. The assistant names the address, in English or Portuguese, so you can choose it in Settings if you trust it. A redirect within the same server is still followed. (2940)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2930">
+				UnBBayes Assistant: when the settings can't be saved, the setup screen says so, instead of "Could not save the conversation"; and while the assistant works, the panel says "Thinking..." instead of "Model thinking". (2930)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2906">
 				UnBBayes Assistant: the setup screen shows two of Google's rules when Google Gemini is chosen, before a key is saved: people in the European Economic Area, Switzerland or the United Kingdom need a paid key, and on the free tier Google may use what is sent, and people may read it. Gemini is no longer selected by itself when Ollama isn't running, and its name no longer says "free key". (2906)
 			</action>
