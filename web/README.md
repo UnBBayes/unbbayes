@@ -192,6 +192,7 @@ npm run e2e
 `npm run e2e-auth` runs the sign-in flows against a small provider on this computer (`e2e-auth/provider.mjs`; Google and
 GitHub are never contacted). It needs an empty PostgreSQL: `playwright.auth.config.ts` says how to start one. Set
 `UB_AUTH_SHOTS` to a folder to get a screenshot of each step.
+A second copy of the service runs on the same database with sign-in off, to make networks from before accounts.
 
 ### MCP for agents (#851)
 
