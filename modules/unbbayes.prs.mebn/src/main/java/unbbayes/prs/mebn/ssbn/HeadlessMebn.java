@@ -27,12 +27,14 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.util.ApplicationPropertyHolder;
@@ -412,7 +414,7 @@ public final class HeadlessMebn {
 		UNKNOWN_TYPE,
 		/** a finding names a state the node does not have */
 		UNKNOWN_STATE,
-		/** the largest clique has more cells than {@link Options#maxCells(long)} allows */
+		/** a node's table, or the largest clique, has more cells than {@link Options#maxCells(long)} allows */
 		CELL_CAP_EXCEEDED,
 		/** the call took longer than {@link Options#timeoutMillis(long)} */
 		TIMEOUT,
@@ -465,10 +467,12 @@ public final class HeadlessMebn {
 
 		/**
 		 * @param maxCells largest number of cells a clique table may have; more is a {@link ErrorCode#CELL_CAP_EXCEEDED} error
-		 *                 that gives the clique's size. It is checked after the build, once the junction tree exists: it
-		 *                 refuses the answer, but it does not bound the memory or the time the build itself takes, and it
-		 *                 cannot stop the engine from allocating a table too big for the memory. Use
-		 *                 {@link #timeoutMillis(long)} and the JVM's heap size for those. 0 (default) for no cap.
+		 *                 that gives the clique's size. It is checked twice. Before the node tables are filled, a node whose
+		 *                 own table (its states times its parents' states) passes the cap is refused at once, with its name
+		 *                 and size (#2477): that step cannot be stopped and is where a model with many parents spends its
+		 *                 time. After the build, once the junction tree exists, the largest clique is checked. The cap does
+		 *                 not bound the time or the memory of the junction tree step itself: use {@link #timeoutMillis(long)}
+		 *                 and the JVM's heap size for those. 0 (default) for no cap.
 		 */
 		public Options maxCells(long maxCells) {
 			this.maxCells = maxCells;
@@ -714,11 +718,17 @@ public final class HeadlessMebn {
 					added.add(f);
 					kb.insertRandomVariableFinding(f);
 				}
-				SSBN ssbn = service.generateSSBN(queries, kb, newGenerator(opt.prune));
+				SSBN ssbn = service.generateSSBN(queries, kb, newGenerator(opt.prune, opt.maxCells));
 				return answers(ssbn, questions, opt, model, findingsHash);
 			} catch (HeadlessMebnException e) {
 				throw e;
 			} catch (Exception e) {
+				// the engine may wrap the early cell cap of newGenerator: give it its own code, not SSBN_FAILED
+				for (Throwable t = e; t != null; t = t.getCause()) {
+					if (t instanceof FamilyTooLarge) {
+						throw new HeadlessMebnException(ErrorCode.CELL_CAP_EXCEEDED, t.getMessage(), t);
+					}
+				}
 				throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN could not be built: " + e, e);
 			} finally {
 				// Empty the call's PowerLoom modules, whether the call worked or not. PowerLoom is one engine per JVM and finalises
@@ -747,16 +757,86 @@ public final class HeadlessMebn {
 		}
 	}
 
-	/** The Laskey generator with the parameters of the GUI's query: initialise, build, prune (unless switched off), generate the tables. */
-	private static LaskeySSBNGenerator newGenerator(boolean prune) {
+	/**
+	 * The Laskey generator with the parameters of the GUI's query: initialise, build, prune (unless switched off), generate the
+	 * tables. With a cell cap, the tables are not generated when one of them alone would pass the cap (#2477): see
+	 * {@link #largestFamily(SSBN, long)}.
+	 *
+	 * @param prune    whether the SSBN step prunes
+	 * @param maxCells the call's {@link Options#maxCells(long)}; 0 for no cap
+	 */
+	private static LaskeySSBNGenerator newGenerator(boolean prune, final long maxCells) {
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, prune ? "true" : "false");
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
-		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters);
+		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters) {
+			@Override
+			protected void buildLocalDistribution(SSBN ssbn) throws MEBNException, SSBNNodeGeneralException {
+				// Filling the tables is the step that cannot be stopped and may run for hours: a node whose own table would
+				// pass the cap is refused before it starts, since the clique that holds that table would pass it anyway.
+				if (maxCells > 0) {
+					String refused = largestFamily(ssbn, maxCells);
+					if (refused != null) {
+						throw new FamilyTooLarge(refused);
+					}
+				}
+				super.buildLocalDistribution(ssbn);
+			}
+		};
 		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
 		return generator;
+	}
+
+	/**
+	 * Looks for a node of the built (and pruned) SSBN whose table, the node's states times the states of each of its parents,
+	 * has more cells than {@code maxCells}, before the tables are generated (#2477).
+	 *
+	 * <p>A node's table is part of a clique of the junction tree (moralisation joins a node and its parents), so a node over
+	 * the cap means a clique over the cap: the call would be refused by {@link Options#maxCells(long)} anyway, after the
+	 * engine spent minutes or hours filling the table (LahoreBombing33 to 35: an "any" over every agent and venue gives
+	 * {@code IsAgentOf} 17 parents, about 3.9e8 cells). Parents the table step adds later (context fathers) only make tables
+	 * larger, so the count here never refuses a call the cap would let through.</p>
+	 *
+	 * @param ssbn     the SSBN after the structure step, with its simple nodes
+	 * @param maxCells the cap, more than 0
+	 * @return a message that names the first node over the cap and its size, or null when every table fits
+	 */
+	static String largestFamily(SSBN ssbn, long maxCells) {
+		for (SimpleSSBNNode node : ssbn.getSimpleSsbnNodeList()) {
+			long cells = states(node);
+			for (SimpleSSBNNode parent : node.getParents()) {
+				cells = saturatedProduct(cells, states(parent));
+			}
+			if (cells > maxCells) {
+				// the same words as the clique check of answers(), "N cells (V variables)": the node and its parents
+				return "The table of SSBN node " + node + " has "
+						+ (cells == Long.MAX_VALUE ? "more than " + Long.MAX_VALUE : String.valueOf(cells))
+						+ " cells (" + (node.getParents().size() + 1) + " variables), more than the cap of " + maxCells
+						+ "; it was refused before it was built";
+			}
+		}
+		return null;
+	}
+
+	/** @return the number of states the node's table gives it: its resident node's states, entity states included */
+	private static long states(SimpleSSBNNode node) {
+		return Math.max(1, node.getResidentNode().getPossibleValueListIncludingEntityInstances().size());
+	}
+
+	/** @return a times b, or {@link Long#MAX_VALUE} when that does not fit in a long (a and b are at least 1) */
+	private static long saturatedProduct(long a, long b) {
+		return a > Long.MAX_VALUE / b ? Long.MAX_VALUE : a * b;
+	}
+
+	/** The early cell cap of {@link #newGenerator(boolean, long)}: thrown inside the engine, read back as {@link ErrorCode#CELL_CAP_EXCEEDED}. */
+	private static final class FamilyTooLarge extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+
+		FamilyTooLarge(String message) {
+			super(message);
+		}
 	}
 
 	/** Resolves the names of a finding against the MTheory, without changing it. */

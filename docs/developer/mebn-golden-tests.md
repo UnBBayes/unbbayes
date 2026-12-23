@@ -21,6 +21,11 @@ The questions are derived from the model, so nobody picks them by hand. For each
 the test takes the first two argument tuples over the model's entities in alphabetical order, up to 40 questions per
 case. A case can change those limits with `perNode` and `maxQueries`.
 
+A case can also set `maxCells`, a cell cap. A question whose SSBN would need a table or a clique with more cells than that
+is answered with the error code `CELL_CAP_EXCEEDED`, within milliseconds, instead of being built. That is how the tests
+cover a situation that is too large for exact inference: the expected file records which questions it refuses
+([#2477](https://github.com/UnBBayes/unbbayes/issues/2477)).
+
 ## The files
 
 `modules/unbbayes.prs.mebn/src/test/resources/golden/`:
@@ -97,9 +102,12 @@ each one a test:
 - Some cases pin an error on every question: entity-valued nodes with "no possible states", and situation files the
   engine cannot evaluate ([#2480](https://github.com/UnBBayes/unbbayes/issues/2480)). They are tested, so a fix shows up
   as a changed expected file; regenerate it in the fix's pull request.
-- LahoreBombing 33 to 35, and the plug-in's own LahoreBombing, run too long with their situation files
-  ([#2477](https://github.com/UnBBayes/unbbayes/issues/2477)). A query that never ends holds the engine, and every later
-  case would wait for it, so such an example is excluded rather than given a time limit.
+- LahoreBombing 33 and 34 are too large for exact inference with their situation files
+  ([#2477](https://github.com/UnBBayes/unbbayes/issues/2477)). `IsAgentOf` reads "any" victim expected at "any" venue, so
+  its SSBN node gets every agent and venue pair as a parent: 17 parents and 387,420,489 cells in LahoreBombing33, 14 parents
+  and 14,348,907 cells in LahoreBombing34. Their cases set `maxCells` to 10,000,000, so the questions that need that table
+  are recorded as `CELL_CAP_EXCEEDED`; the others are answered. LahoreBombing35 and the plug-in's own LahoreBombing answer
+  every question.
 
 A model with no entities and no situation file gets its own in the case (`"entities": {"Pizza": ["pizza1"]}`), added for
 each query only, so its MFrags are still built and compiled.
