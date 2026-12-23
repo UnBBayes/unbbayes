@@ -125,6 +125,16 @@ class GraphTest(unittest.TestCase):
             self.assertIn('modules/' + name, result['modules'])
         self.assertNotIn('modules/unbbayes.learning', result['modules'])
 
+    def test_a_mebn_change_runs_the_learned_models_golden_tests(self):
+        """#1760: the golden tests of the learned models (unbbayes.learning.mebn, GoldenTheoriesTest) run with the MEBN golden
+        tests (#1771) whenever the MEBN plug-in or its golden cases change."""
+        for path in ('modules/unbbayes.prs.mebn/src/main/java/A.java',
+                     'modules/unbbayes.prs.mebn/src/test/resources/golden/cases.json'):
+            result = pick([path])
+            self.assertTrue(result['jobs']['modules'], path)
+            self.assertIn('modules/unbbayes.prs.mebn', result['modules'], path)
+            self.assertIn('modules/unbbayes.learning.mebn', result['modules'], path)
+
     def test_the_graph_comes_from_poms_not_a_list(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

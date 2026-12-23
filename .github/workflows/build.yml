@@ -10,8 +10,8 @@
 # The `build` and `headless` check names stay, for branch protection: a job skipped on a draft counts as
 # passed, and GitHub does not merge a draft. Jobs that may later run on a self-hosted runner must also
 # require `github.event.pull_request.head.repo.full_name == github.repository` (a fork's code must never
-# reach that machine). The only such job is the Mac pilot of #1533 (modules-shard-mac-pilot), behind the
-# MAC_RUNNER variable; every other job uses GitHub-hosted runners.
+# reach that machine). The only such job is `modules-shard-mac` (#1533), which `route` fills only while the
+# MAC_RUNNER variable is `on` and never for a fork; every other job uses GitHub-hosted runners.
 name: Build
 
 on:
@@ -349,6 +349,40 @@ jobs:
   # Protégé loader is tracked in #650. Report-only for now: some module tests
   # already failed when this job was added (#500). Remove continue-on-error once they pass.
   #
+  # Which shards run on GitHub's runners and which on the maintainer's Mac (#1533; Rommel's "A", 2026-12-22: move the slow shards that can move,
+  # and keep a quick way back). While the repository variable MAC_RUNNER is `on`, the shards of MAC_SHARDS (default markov-sbn,sbn-cli: they need no
+  # service, no R and no display) go to the Mac; `off`, or anything else, sends every shard to GitHub's runners again: that one flip is the way back
+  # when the Mac sleeps or is busy. A pull request from a fork never uses the Mac. The rule is route() in tools/ci/modules-shard.py. If this job
+  # fails, both matrices fall back to the hosted shards.
+  route:
+    needs: select
+    if: >-
+      !cancelled() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
+      needs.select.outputs.modules != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      hosted: ${{ steps.route.outputs.hosted }}
+      mac: ${{ steps.route.outputs.mac }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Route the shards
+        id: route
+        env:
+          SHARDS: ${{ needs.select.outputs.shards }}
+          MAC_ON: ${{ vars.MAC_RUNNER == 'on' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+          MAC_SHARDS: ${{ vars.MAC_SHARDS }}
+        run: |
+          hosted=$(python3 tools/ci/modules-shard.py --route "$SHARDS" "$MAC_ON" "$MAC_SHARDS" hosted)
+          mac=$(python3 tools/ci/modules-shard.py --route "$SHARDS" "$MAC_ON" "$MAC_SHARDS" mac)
+          echo "hosted=$hosted" >> "$GITHUB_OUTPUT"
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+          echo "Shards: hosted $hosted, Mac $mac (Mac on: $MAC_ON)" | tee -a "$GITHUB_STEP_SUMMARY"
+
   # Five shards run at once (#1508): one reactor of 36 modules took 30 minutes on main, 25 of them in
   # four modules. tools/ci/modules-shard.py gives each slow module its own shard and puts every other
   # module in `rest`, so every module is still tested exactly once on every run (tools/ci/test_ci_tools.py
@@ -362,17 +396,18 @@ jobs:
     # no continue-on-error here: it would make needs.modules-shard.result read `success` over a failed
     # shard. Report-only is the aggregator's job below, which keeps it.
     # not on a draft pull request (see the header), and not when the change does not need it (select)
-    needs: select
+    needs: [select, route]
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      needs.select.outputs.modules != 'false'
+      needs.select.outputs.modules != 'false' &&
+      needs.route.outputs.hosted != '[]'
     strategy:
       fail-fast: false
       matrix:
-        # only the shards that hold an affected module (select); every shard when select narrowed nothing or did
-        # not run (a push). The list after || is every shard of tools/ci/modules-shard.py; a test keeps them equal.
-        shard: ${{ fromJSON(needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "learning-mebn", "rest"]') }}
+        # the shards that hold an affected module (select) and stay on GitHub's runners (route); every shard when select narrowed nothing or did
+        # not run (a push), or when route did not answer. The list after || is every shard of tools/ci/modules-shard.py; a test keeps them equal.
+        shard: ${{ fromJSON(needs.route.outputs.hosted || needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "learning-mebn", "rest"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -492,28 +527,24 @@ jobs:
           # tests are report-only here: what matters is that the downloads (install) finished
           complete: ${{ steps.install.outcome == 'success' }}
 
-  # Pilot of a maintainer's Mac as a runner of our own (#1508 option A, design docs/design/ci-mac-runner.md,
-  # #1533). The `markov-sbn` shard runs once more on the Mac, report-only, and the report-only job
-  # `modules-mac-compare` compares its surefire counts with the hosted run's: the shard moves there only if they are equal on
-  # three runs. Runs only when the repository variable MAC_RUNNER is `on` (anything else sends everything to
-  # GitHub at once) or the pull request has the label `ci:mac-pilot` (the way in before the variable is set:
-  # label first, then push; `labeled` is not an event type here; a fork cannot add labels either) and never for a fork: a push to this repository, or a pull request whose head repository
-  # is this one. No services (they need Linux, and this shard uses none), no xvfb (headless, set by the
-  # runner), no R (the Mac user has none, so the optimizer shard, whose R tests need it, is not piloted: #1533), and the system python3
-  # of the Command Line Tools for the tool scripts (actions/setup-python wants to create the hosted images' tool folder).
-  modules-shard-mac-pilot:
-    name: modules shard (markov-sbn) on Mac
-    # only when `select` sends the markov-sbn shard to the hosted runners (#1562, #1571), so the two can be compared
-    needs: select
+  # The shards `route` sends to the maintainer's Mac (#1508 option A, #1533; design docs/design/ci-mac-runner.md; Rommel, 2026-12-22: "go with A"). Same
+  # steps as `modules-shard`, same counts artifact, so `modules` below reads them like any shard; a failure fails the check, and a Mac that is asleep
+  # or busy leaves these shards queued: flip the repository variable MAC_RUNNER to `off` and re-run (route sends them back to GitHub's runners).
+  # The runner holds the org's heavy-run lock for the job and waits for free memory (its job hooks). No services (they need Linux, and these shards
+  # use none), no xvfb (headless, set by the runner), no R, and the system python3 of the Command Line Tools for the tool scripts.
+  modules-shard-mac:
+    name: modules shard (${{ matrix.shard }}) on Mac
+    needs: [select, route]
     if: >-
       !cancelled() &&
-      (vars.MAC_RUNNER == 'on' || contains(github.event.pull_request.labels.*.name, 'ci:mac-pilot')) &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      (github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository) &&
-      contains(fromJSON(needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "learning-mebn", "rest"]'), 'markov-sbn')
+      needs.select.outputs.modules != 'false' &&
+      needs.route.outputs.mac != '' && needs.route.outputs.mac != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.route.outputs.mac) }}
     runs-on: [self-hosted, macOS, unbbayes-mac]
-    continue-on-error: true
     timeout-minutes: 60
     env:
       UNBBAYES_DEBUG_OFF: 'true'
@@ -547,20 +578,49 @@ jobs:
 
       - name: Pick the shard's modules
         id: pick
-        run: echo "modules=$(python3 tools/ci/modules-shard.py markov-sbn)" >> "$GITHUB_OUTPUT"
+        env:
+          MODULE_LIST: ${{ needs.select.outputs.module_list }}
+        run: |
+          echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --only "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
+          echo "tests=$(python3 tools/ci/modules-shard.py --test '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
 
       - name: Install what the shard's modules need
         run: mvn -B -DskipTests -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' -am install
 
       - name: Test the shard's modules
-        run: mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' test
+        env:
+          SHARD_TESTS: ${{ steps.pick.outputs.tests }}
+        run: mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} test
 
       - name: Count the tests this shard ran
         if: always()
-        run: python3 tools/ci/surefire-counts.py count modules > surefire-counts.tsv
+        env:
+          SHARD_STATUS: ${{ job.status }}
+          SHARD_TESTS: ${{ steps.pick.outputs.tests }}
+        run: |
+          python3 tools/ci/surefire-counts.py count modules ${SHARD_TESTS:+--part '${{ matrix.shard }}'} > surefire-counts.tsv
+          echo "$SHARD_STATUS" > shard-status.txt
 
-      # The Mac's own entry (key macOS-ARM64: no hosted job reads it). It saves on this pull request too, so
-      # the next run shows whether the Mac hits its own cache (the Linux entry can never match on macOS).
+      - name: Keep the counts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-counts-${{ matrix.shard }}-a${{ github.run_attempt }}
+          path: |
+            surefire-counts.tsv
+            shard-status.txt
+          retention-days: 14
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-modules-${{ matrix.shard }}
+          path: modules/**/target/surefire-reports
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # The Mac's own cache entry (key macOS-ARM64: no hosted job reads it).
       - name: Save the Mac's Maven cache
         if: always()
         uses: ./.github/actions/maven-cache-save
@@ -569,67 +629,11 @@ jobs:
           complete: ${{ steps.install.outcome == 'success' }}
           any-ref: 'true'
 
-      - name: Keep the counts
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: pilot-counts-markov-sbn
-          path: surefire-counts.tsv
-          retention-days: 14
-
-  # Compares the Mac pilot's counts with the hosted markov-sbn shard's (#1533). Its own job, report-only,
-  # and nothing needs it: a Mac that is asleep leaves the pilot queued (up to 24 h) and must not hold
-  # `modules` or any check back. Same draft and fork guards as the pilot it waits for.
-  modules-mac-compare:
-    name: modules Mac pilot counts
-    needs: [modules-shard, modules-shard-mac-pilot]
-    if: >-
-      always() &&
-      (vars.MAC_RUNNER == 'on' || contains(github.event.pull_request.labels.*.name, 'ci:mac-pilot')) &&
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      (github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository) &&
-      needs.modules-shard-mac-pilot.result != 'skipped'
-    continue-on-error: true
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: surefire-counts-markov-sbn-a*
-          path: hosted
-
-      - name: Take the newest attempt
-        run: python3 tools/ci/surefire-counts.py latest hosted
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: pilot-counts-markov-sbn
-          path: pilot
-
-      # the compare's exit status decides this job; the output goes to the summary afterwards
-      - name: Compare the Mac pilot with the hosted markov-sbn shard
-        run: |
-          status=0
-          python3 tools/ci/surefire-counts.py compare hosted/surefire-counts-markov-sbn/surefire-counts.tsv pilot/surefire-counts.tsv > compare.txt || status=$?
-          {
-            echo '### Mac pilot (markov-sbn): counts against the hosted run'
-            echo '```'
-            cat compare.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          cat compare.txt
-          exit "$status"
-
   # The shards together are the old `modules` job: same check name, same report-only status. It sums the
   # tests they ran, so a run can be compared with the one-job run it replaced (1037 tests in 31 modules
   # with tests on main, 2026-12-12), and fails when a shard failed.
   modules:
-    needs: [select, modules-shard]
+    needs: [select, route, modules-shard, modules-shard-mac]
     # not on a draft pull request (see the header), and not when no module is affected (select)
     if: >-
       always() &&
@@ -674,12 +678,16 @@ jobs:
       - name: Fail if a shard failed or did not report
         env:
           RESULT: ${{ needs.modules-shard.result }}
+          MAC_RESULT: ${{ needs.modules-shard-mac.result }}
           SHARDS: ${{ needs.select.outputs.shards }}
         run: |
-          if [ "$RESULT" != success ]; then
-            echo "::error::the modules shards finished as $RESULT"
-            exit 1
-          fi
+          # a group with no shard (all hosted, or all on the Mac) is skipped, which is fine; `verify` below checks every selected shard reported
+          for r in "$RESULT" "$MAC_RESULT"; do
+            if [ "$r" != success ] && [ "$r" != skipped ]; then
+              echo "::error::the modules shards finished as hosted=$RESULT, Mac=$MAC_RESULT"
+              exit 1
+            fi
+          done
           # only the shards select started (all of them when it narrowed nothing)
           python3 tools/ci/surefire-counts.py verify counts "$(python3 -c "import json,os;print(','.join(json.loads(os.environ['SHARDS'] or '[]')))")"
 

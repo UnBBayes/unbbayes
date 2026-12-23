@@ -70,6 +70,25 @@ git diff src/test/resources/golden/expected
 
 The run rewrites every expected file. Read the diff, and say in the pull request which numbers moved and why.
 
+## Learned models
+
+The theories that MEBN Learning learns are held to the same bar ([#1760](https://github.com/UnBBayes/unbbayes/issues/1760)).
+`GoldenTheoriesTest`, in `modules/unbbayes.learning.mebn`, exports 20 learned theories (G-main, development seeds 1 to 20,
+learned with `VALUE` and `ANY`) to MTheories, loads each with its findings, and asks its queries through the SSBN. Each
+posterior must equal the committed one within 1e-6, the tolerance of `MebnExampleGoldenTest` (a test checks that the two
+are the same). The files are in `src/test/resources/golden-theories/<theory>/`: `theory.json`, `findings.json` with the
+queries, and `golden.json` with the answers. The committed answers are UnBBayes's own; when they were recorded, each
+agreed with the learner's own probability within 1e-4 (the round-trip test's tolerance), so they are checked from outside
+UnBBayes as well as being regression values.
+
+They run whenever the MEBN golden tests do: the learning module needs the MEBN plug-in, so CI tests it whenever the
+plug-in or its golden cases change (`tools/ci/test_select_jobs.py` pins that). To record them again on purpose, in
+`modules/unbbayes.learning.mebn`:
+
+```sh
+mvn test -Dtest=GoldenTheoriesTest -DargLine=-Dgolden.regenerate=true
+```
+
 ## Not covered yet
 
 The `excluded` list in `cases.json` says which example files have no golden test yet, and why, with the issue that will give
