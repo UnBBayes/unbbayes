@@ -268,6 +268,11 @@ public class NetworkWindow extends UnBBayesModule {
 	}
 
 	public void updateTitle(){
+		Object example = getClientProperty(UnBBayesFrame.EXAMPLE_TITLE);
+		if (file == null && example != null) {
+			super.setTitle((String) example); // an example is a copy: it has no file until it is saved (#2905)
+			return;
+		}
 		super.setTitle(net.getName() + " " + "[" + fileName + "]"); 
 	}
 	
