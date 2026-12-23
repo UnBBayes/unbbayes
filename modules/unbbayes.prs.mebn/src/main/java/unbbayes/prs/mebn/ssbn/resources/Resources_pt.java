@@ -66,8 +66,8 @@ public class Resources_pt extends ListResourceBundle {
 		{"EmptyTree", "Novos valores para as variáveis ordinárias do nó de contexto são inconsistentes com os anteriores. Arvore de avaliação vazia."},
 		
 		//SSBNTableTooLargeException (#2592)
-		{"TableOverBudget", "A tabela do nó {0} da SSBN teria {2} células ({1} pais instanciados), mais que o limite de {3} células, por isso a SSBN não foi construída. Consulte com menos entidades ou com evidências que reduzam os pais, ou aumente o limite com -D{4}=<células> (0 o desliga)."},
-		{"JunctionTreeOverBudget", "A árvore de junção desta SSBN precisaria de mais de {0} células de tabela (seu maior clique, {1}, sozinho tem {2}), por isso não foi compilada. Consulte com menos entidades, ou aumente o limite com -D{3}=<células> (0 o desliga)."},
+		{"TableOverBudget", "A tabela do nó {0} da SSBN teria {2} células ({1} pais instanciados), mais que o limite de {3} células (o padrão é o heap, aqui {5} MB, dividido por 2048 bytes por célula, e no mínimo 1048576), por isso a SSBN não foi construída. Consulte com menos entidades ou com evidências que reduzam os pais, ou aumente o limite com -D{4}=<células> (0 o desliga)."},
+		{"JunctionTreeOverBudget", "A árvore de junção desta SSBN precisaria de mais de {0} células de tabela (seu maior clique, {1}, sozinho tem {2}), por isso não foi compilada (o heap é de {4} MB). Consulte com menos entidades, ou aumente o limite com -D{3}=<células> (0 o desliga)."},
 		
 		//Other
 		{"_", "End"} 

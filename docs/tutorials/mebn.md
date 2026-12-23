@@ -251,9 +251,9 @@ the largest R-hat and standard error, and the probabilities may be off by more t
 
 **When an SSBN is too large.** A node's table has a cell for each combination of its states and its parents'
 states, so it doubles with each two-state parent: with 30 entities, `OR__a` would read 30 `Parent` nodes and need
-2^31 cells. Before it builds any table, a query checks every node's table against a budget of 1,048,576 cells, and
-the estimated junction tree against 100,000,000 cells. Over either one, the query stops at once with an error that
-names the node (or the largest clique), its size and the budget, instead of running out of memory minutes later.
+2^31 cells. Before it builds any table, a query checks every node's table against a budget that follows the heap (its size
+over 2,048 bytes a cell, and at least 1,048,576 cells: 4,194,304 on an 8 GB heap), and the estimated junction tree against 100,000,000 cells. Over either one, the query stops at once with an error that
+names the node (or the largest clique), its size, the budget and the heap, instead of running out of memory minutes later.
 Query with fewer entities, add findings that narrow the parents, or raise a budget by starting UnBBayes with
 `-Dunbbayes.mebn.maxTableCells=<cells>` or `-Dunbbayes.mebn.maxJunctionTreeCells=<cells>` (0 turns the check off).
 

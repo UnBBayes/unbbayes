@@ -44,7 +44,8 @@ public class SSBNTableBudgetTest {
 	public void thirtyEntitiesAreRefusedInUnderASecond() throws Exception {
 		MultiEntityBayesianNetwork mtheory = orWithEntities(30);
 		LaskeySSBNGenerator generator = generator();
-		assertEquals(SSBNTableBudget.DEFAULT_MAX_TABLE_CELLS, generator.getMaxTableCells());
+		long budget = SSBNTableBudget.heapTableCells(Runtime.getRuntime().maxMemory());
+		assertEquals(budget, generator.getMaxTableCells());
 		long start = System.nanoTime();
 		try {
 			queryOrA(mtheory, generator);
@@ -55,11 +56,37 @@ public class SSBNTableBudgetTest {
 			assertEquals("OR__a", e.getWhat());
 			assertEquals(30, e.getGroundParents());
 			assertEquals(1L << 31, e.getCells());
-			assertEquals(SSBNTableBudget.DEFAULT_MAX_TABLE_CELLS, e.getBudget());
+			assertEquals(budget, e.getBudget());
 			assertTrue(e.getMessage(), e.getMessage().contains("OR__a"));
 			assertTrue(e.getMessage(), e.getMessage().contains("2147483648 cells (30 ground parents)"));
-			assertTrue(e.getMessage(), e.getMessage().contains("budget of 1048576 cells"));
+			assertTrue(e.getMessage(), e.getMessage().contains("budget of " + budget + " cells"));
+			assertTrue(e.getMessage(), e.getMessage().contains((Runtime.getRuntime().maxMemory() / (1024L * 1024L)) + " MB"));
 			assertTrue(e.getMessage(), e.getMessage().contains(SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY));
+		}
+	}
+
+	/** The default family budget is the heap over 2048 bytes a cell, and never less than 2^20 cells (#2592, the TL's review). */
+	@Test
+	public void theDefaultBudgetFollowsTheHeap() {
+		long mb = 1024L * 1024L;
+		assertEquals("2 GB, the measured heap", 1L << 20, SSBNTableBudget.heapTableCells(2048 * mb));
+		assertEquals("8 GB", 1L << 22, SSBNTableBudget.heapTableCells(8192 * mb));
+		assertEquals("32 GB", 1L << 24, SSBNTableBudget.heapTableCells(32768 * mb));
+		assertEquals("a heap a little under 2 GB keeps the floor", 1L << 20, SSBNTableBudget.heapTableCells(2047 * mb));
+		assertEquals("512 MB keeps the floor", 1L << 20, SSBNTableBudget.heapTableCells(512 * mb));
+		assertEquals("no limit", 1L << 20, SSBNTableBudget.heapTableCells(Long.MAX_VALUE));
+		assertEquals("unknown", 1L << 20, SSBNTableBudget.heapTableCells(0));
+		assertEquals(SSBNTableBudget.heapTableCells(Runtime.getRuntime().maxMemory()), SSBNTableBudget.defaultMaxTableCells());
+		String old = System.getProperty(SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY);
+		try {
+			System.setProperty(SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY, "12345");
+			assertEquals("the property wins over the heap", 12345L, SSBNTableBudget.defaultMaxTableCells());
+		} finally {
+			if (old == null) {
+				System.clearProperty(SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY);
+			} else {
+				System.setProperty(SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY, old);
+			}
 		}
 	}
 

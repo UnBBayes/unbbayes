@@ -66,8 +66,8 @@ public class Resources extends ListResourceBundle {
 		{"EmptyTree", "The new values for context node ordinary variables are inconsistent with previous. Empty evaluation tree."},
 		
 		//SSBNTableTooLargeException (#2592)
-		{"TableOverBudget", "The table of SSBN node {0} would have {2} cells ({1} ground parents), more than the budget of {3} cells, so the SSBN was not built. Query with fewer entities or findings that narrow the parents, or raise the budget with -D{4}=<cells> (0 turns it off)."},
-		{"JunctionTreeOverBudget", "The junction tree of this SSBN would need more than {0} table cells (its largest clique, {1}, alone has {2}), so it was not compiled. Query with fewer entities, or raise the budget with -D{3}=<cells> (0 turns it off)."},
+		{"TableOverBudget", "The table of SSBN node {0} would have {2} cells ({1} ground parents), more than the budget of {3} cells (the default is the heap, here {5} MB, over 2048 bytes a cell, and at least 1048576), so the SSBN was not built. Query with fewer entities or findings that narrow the parents, or raise the budget with -D{4}=<cells> (0 turns it off)."},
+		{"JunctionTreeOverBudget", "The junction tree of this SSBN would need more than {0} table cells (its largest clique, {1}, alone has {2}), so it was not compiled (the heap is {4} MB). Query with fewer entities, or raise the budget with -D{3}=<cells> (0 turns it off)."},
 		
 		//Others 
 		{"_", "End"} 

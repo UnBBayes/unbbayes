@@ -263,8 +263,9 @@ o alerta mostra o maior R-hat e o maior erro padrão, e as probabilidades podem 
 **Quando a SSBN é grande demais.** A tabela de um nó tem uma célula para cada combinação dos seus estados e dos
 estados dos seus pais, então ela dobra a cada pai de dois estados: com 30 entidades, `OR__a` leria 30 nós `Parent`
 e precisaria de 2^31 células. Antes de montar qualquer tabela, a consulta compara a tabela de cada nó com um limite
-de 1.048.576 células, e a árvore de junção estimada com 100.000.000 de células. Acima de um deles, a consulta para
-na hora com um erro que diz o nó (ou o maior clique), o seu tamanho e o limite, em vez de esgotar a memória minutos
+que acompanha o heap (seu tamanho dividido por 2.048 bytes por célula, e no mínimo 1.048.576 células: 4.194.304 num heap
+de 8 GB), e a árvore de junção estimada com 100.000.000 de células. Acima de um deles, a consulta para
+na hora com um erro que diz o nó (ou o maior clique), o seu tamanho, o limite e o heap, em vez de esgotar a memória minutos
 depois. Consulte com menos entidades, acrescente evidências que reduzam os pais, ou aumente um limite iniciando o
 UnBBayes com `-Dunbbayes.mebn.maxTableCells=<células>` ou `-Dunbbayes.mebn.maxJunctionTreeCells=<células>` (0
 desliga a verificação).

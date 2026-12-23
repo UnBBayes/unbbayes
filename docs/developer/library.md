@@ -74,7 +74,7 @@ SSBNs grow fast: the StarTrek example's situation 1 gives 33 nodes and a largest
 questions, so on models of that size or larger set `maxCells` as the guard, since a time limit cannot stop the engine's
 thread. With the cap, a node whose own table passes it is refused before the tables are filled; the largest clique is
 checked after the build. Without a cap the engine's own budgets still apply (#2592): a node's table may have at most
-1,048,576 cells and the estimated junction tree at most 100,000,000, both checked before any table is built, and
+the heap over 2,048 bytes a cell (`Runtime.maxMemory() / 2048`, and at least 1,048,576 cells) and the estimated junction tree at most 100,000,000, both checked before any table is built, and
 `maxCells` replaces the first. Over a budget the call fails with `CELL_CAP_EXCEEDED`, naming the node or clique. The
 system properties `unbbayes.mebn.maxTableCells` and `unbbayes.mebn.maxJunctionTreeCells` change them for the whole
 program (0 turns a check off); `SSBNTableBudget` gives the measurements behind the defaults. Give the JVM the heap the

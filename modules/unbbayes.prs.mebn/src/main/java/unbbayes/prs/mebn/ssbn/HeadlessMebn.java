@@ -474,7 +474,7 @@ public final class HeadlessMebn {
 		 *                 time. After the build, once the junction tree exists, the largest clique is checked. The cap does
 		 *                 not bound the time or the memory of the junction tree step itself: use {@link #timeoutMillis(long)}
 		 *                 and the JVM's heap size for those. A cap replaces the engine's own table budget, and 0 (default)
-		 *                 leaves that budget in place: {@link SSBNTableBudget}, 1,048,576 cells a table and an estimated
+		 *                 leaves that budget in place: {@link SSBNTableBudget}, the heap over 2048 bytes a cell (at least 1,048,576) a table and an estimated
 		 *                 100,000,000 for the junction tree, checked before any table is built and also reported as
 		 *                 {@link ErrorCode#CELL_CAP_EXCEEDED} (#2592).
 		 */

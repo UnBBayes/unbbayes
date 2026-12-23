@@ -27,9 +27,11 @@ import unbbayes.util.Debug;
  * <tr><td>24</td><td>33,554,432</td><td>out of memory after 91 s</td></tr>
  * </table>
  *
- * <p>So the default family budget, {@value #DEFAULT_MAX_TABLE_CELLS} cells (2^20), keeps a table that answers in seconds,
- * half the size of the largest one that answered, and refuses, at once and with the node's name, one that would run
- * out of memory after seconds or minutes. The junction tree
+ * <p>So the default family budget is the heap divided by {@value #HEAP_BYTES_PER_CELL} bytes a cell, and never less than
+ * {@value #DEFAULT_MAX_TABLE_CELLS} cells (2^20): on the 2 GB heap above that is 2^20 cells, half the size of the largest
+ * table that answered, and a table over it is refused at once, with the node's name, instead of running out of memory after
+ * seconds or minutes. A larger heap (the GUI's default is a quarter of the machine's memory) keeps the same margin, so a
+ * table that answers today is not refused. The junction tree
  * budget, {@value #DEFAULT_MAX_JUNCTION_TREE_CELLS} cells in all cliques, is about 400 MB of tables (4 bytes a cell),
  * estimated with the core's {@link CompileCost} before the tree is built. Both can be set with a system property, or on
  * the {@link unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator}; 0 or less turns a check off.</p>
@@ -42,8 +44,14 @@ public final class SSBNTableBudget {
 	/** System property with the largest number of cells the junction tree may have in all cliques. */
 	public static final String MAX_JUNCTION_TREE_CELLS_PROPERTY = "unbbayes.mebn.maxJunctionTreeCells";
 
-	/** The default of {@link #MAX_TABLE_CELLS_PROPERTY}, from the measurements above. */
+	/** The smallest default of {@link #MAX_TABLE_CELLS_PROPERTY}, whatever the heap: 2^20 cells. */
 	public static final long DEFAULT_MAX_TABLE_CELLS = 1048576L;
+
+	/**
+	 * Heap bytes a table cell is given by the default family budget: the 2 GB heap of the measurements above over its 2^20
+	 * cells. The largest table that answered there, 2^21 cells, used about 1 KB of heap a cell while it was built.
+	 */
+	public static final long HEAP_BYTES_PER_CELL = 2048L;
 
 	/** The default of {@link #MAX_JUNCTION_TREE_CELLS_PROPERTY}: about 400 MB of tables. */
 	public static final long DEFAULT_MAX_JUNCTION_TREE_CELLS = 100000000L;
@@ -54,9 +62,34 @@ public final class SSBNTableBudget {
 	private SSBNTableBudget() {
 	}
 
-	/** @return the family budget: {@link #MAX_TABLE_CELLS_PROPERTY}, or {@link #DEFAULT_MAX_TABLE_CELLS} */
+	/**
+	 * @return the family budget: {@link #MAX_TABLE_CELLS_PROPERTY}, or else {@link #heapTableCells(long)} of this JVM's
+	 *         heap ({@link Runtime#maxMemory()})
+	 */
 	public static long defaultMaxTableCells() {
-		return Long.getLong(MAX_TABLE_CELLS_PROPERTY, DEFAULT_MAX_TABLE_CELLS);
+		Long set = Long.getLong(MAX_TABLE_CELLS_PROPERTY);
+		return set != null ? set.longValue() : heapTableCells(Runtime.getRuntime().maxMemory());
+	}
+
+	/**
+	 * The default family budget for a heap: {@code max(}{@value #DEFAULT_MAX_TABLE_CELLS}{@code , maxMemory / }
+	 * {@value #HEAP_BYTES_PER_CELL}{@code )}. A heap with no limit ({@link Long#MAX_VALUE}) or an unknown one (0 or less) gets
+	 * {@value #DEFAULT_MAX_TABLE_CELLS}.
+	 *
+	 * @param maxMemory the heap in bytes, as {@link Runtime#maxMemory()} gives it
+	 * @return the budget in cells
+	 */
+	public static long heapTableCells(long maxMemory) {
+		if (maxMemory <= 0 || maxMemory == Long.MAX_VALUE) {
+			return DEFAULT_MAX_TABLE_CELLS;
+		}
+		return Math.max(DEFAULT_MAX_TABLE_CELLS, maxMemory / HEAP_BYTES_PER_CELL);
+	}
+
+	/** @return this JVM's heap in MB, for the messages, or "?" when it has no limit */
+	static String heapMegabytes() {
+		long max = Runtime.getRuntime().maxMemory();
+		return max == Long.MAX_VALUE ? "?" : String.valueOf(max / (1024L * 1024L));
 	}
 
 	/** @return the junction tree budget: {@link #MAX_JUNCTION_TREE_CELLS_PROPERTY}, or {@link #DEFAULT_MAX_JUNCTION_TREE_CELLS} */
@@ -85,7 +118,7 @@ public final class SSBNTableBudget {
 				int parents = node.getParents().size();
 				String message = java.text.MessageFormat.format(RESOURCE.getString("TableOverBudget"), name(node),
 						String.valueOf(parents), cells == Long.MAX_VALUE ? "> " + Long.MAX_VALUE : String.valueOf(cells),
-						String.valueOf(budget), MAX_TABLE_CELLS_PROPERTY);
+						String.valueOf(budget), MAX_TABLE_CELLS_PROPERTY, heapMegabytes());
 				throw new SSBNTableTooLargeException(message, name(node), parents, cells, budget);
 			}
 		}
@@ -113,7 +146,8 @@ public final class SSBNTableBudget {
 		if (cost.isOverLimit()) {
 			String clique = String.join(", ", cost.getLargestClique());
 			String message = java.text.MessageFormat.format(RESOURCE.getString("JunctionTreeOverBudget"),
-					String.valueOf(budget), clique, String.valueOf(cost.getLargestCells()), MAX_JUNCTION_TREE_CELLS_PROPERTY);
+					String.valueOf(budget), clique, String.valueOf(cost.getLargestCells()), MAX_JUNCTION_TREE_CELLS_PROPERTY,
+					heapMegabytes());
 			throw new SSBNTableTooLargeException(message, clique, -1, cost.getCells(), budget);
 		}
 	}

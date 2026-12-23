@@ -146,8 +146,8 @@ Os números são os de uma consulta no editor, em `float32` (a precisão da árv
 Um nó, entidade ou estado desconhecido, um achado que contradiz o arquivo de situação ou uma SSBN que não pode ser
 montada lança uma `HeadlessMebnException` cujo `getCode()` diz qual foi. `result.toJson()` dá a resposta inteira em
 JSON, e `new HeadlessMebn.Options()` desliga a poda, limita as células do maior clique (`maxCells`), define um tempo
-limite ou acrescenta uma posterior em precisão dupla. Sem `maxCells`, valem os limites do próprio motor: 1.048.576
-células na tabela de um nó e 100.000.000 na árvore de junção estimada, verificados antes de montar as tabelas
+limite ou acrescenta uma posterior em precisão dupla. Sem `maxCells`, valem os limites do próprio motor: o heap dividido por 2.048 bytes
+por célula (no mínimo 1.048.576 células) na tabela de um nó e 100.000.000 na árvore de junção estimada, verificados antes de montar as tabelas
 (`CELL_CAP_EXCEEDED` acima deles). `unbbayes.prs.mebn.ssbn.HeadlessMebnCli` faz o mesmo a partir de
 um arquivo JSON, na linha de comando. Os detalhes estão no
 [guia da biblioteca](../developer/library.md#query-a-mebn-ubf-without-a-window) (em inglês). Arquivos PR-OWL 2 ainda
