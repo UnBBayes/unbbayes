@@ -519,6 +519,11 @@ class NetworkServiceTest {
 			public List<Entry> list(int limit) {
 				return store.list(limit);
 			}
+
+			@Override
+			public List<Entry> listLegacy(int limit) {
+				return store.listLegacy(limit);
+			}
 		};
 		NetworkService service = service(flaky, 64);
 		String id = service.create();

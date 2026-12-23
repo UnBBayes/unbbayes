@@ -341,7 +341,11 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 	}
 
-	private static CloseStatus noAccess(Caller caller) {
+	private CloseStatus noAccess(Caller caller) {
+		if (!authorizer.enabled()) {
+			// nobody can sign in, so a network made while sign-in was on (#2968) is as good as missing
+			return new CloseStatus(UNKNOWN_NETWORK, "no such network");
+		}
 		return caller.kind() == Caller.Kind.USER ? new CloseStatus(NO_ACCESS, "no access to this network")
 				: new CloseStatus(SIGN_IN, "sign in to open this network");
 	}

@@ -174,6 +174,13 @@ gcloud run services update-traffic unbbayes-web --region us-east4 --project unbb
 Networks live in Neon, so a rollback loses nothing. An older revision lists every network again: roll back only if
 the new revision is broken.
 
+**Once sign-in has been on** (`unbbayes.web.auth.mode=on`), never send traffic to a revision from before #2968. It does not
+know that a network can be private, so anyone with the id could open and edit every private network. If sign-in has a
+fault, turn it off instead: deploy the same revision with `UNBBAYES_WEB_AUTH_MODE=off`. Networks from before accounts
+keep working by their links, private networks answer "not found", and they are their owners' again when sign-in is back
+on. So a revision with #2968 must have run in production with sign-in off before sign-in is first turned on: it is the one
+to go back to.
+
 ## Cost
 
 - **Cloud Run:** a monthly free tier of requests, CPU and memory; at light traffic with scale to zero it stays

@@ -636,7 +636,7 @@ public final class CoreMockups {
 			g.fill(new Rectangle2D.Double(x + 1, y + 31, w - 2, 1));
 			double bw = 66;
 			for (int i = 0; i < 2; i++) {
-				double by = y + 33 + i * 20, v = i == 0 ? n.now : 1 - n.now;
+				double by = y + 33 + i * 20, v = i == 0 ? n.now : DesignKit.rest(n.now);
 				boolean most = v >= .5;
 				g.setFont(DesignKit.font(n.seen && i == 0 ? Font.BOLD : Font.PLAIN, 12f));
 				g.setColor(n.seen && i == 1 ? DesignKit.p.mutedText() : DesignKit.p.text());
@@ -685,7 +685,7 @@ public final class CoreMockups {
 			Graphics2D g = DesignKit.aa(g0);
 			double w = getWidth() - 2;
 			for (int i = 0; i < 2; i++) {
-				double y = i * 32, v = i == 0 ? n.now : 1 - n.now, b = i == 0 ? n.prior : 1 - n.prior;
+				double y = i * 32, v = i == 0 ? n.now : DesignKit.rest(n.now), b = i == 0 ? n.prior : 1 - n.prior;
 				g.setFont(DesignKit.font(v >= .5 ? Font.BOLD : Font.PLAIN, 13f));
 				g.setColor(DesignKit.p.text());
 				g.drawString(i == 0 ? yes() : no(), 0f, (float) y + 12);

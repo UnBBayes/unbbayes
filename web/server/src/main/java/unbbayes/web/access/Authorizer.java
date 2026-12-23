@@ -19,7 +19,7 @@ import unbbayes.web.network.Ownership;
  * docs/design/web-login.md §5, #1349).
  *
  * <table>
- * <caption>With {@code auth.mode=on}</caption>
+ * <caption>Who may do what</caption>
  * <tr><th></th><th>legacy</th><th>guest</th><th>private</th></tr>
  * <tr><td>read</td><td>anyone with the id</td><td>its guest; with no guest, its owner-token holder</td><td>its account</td></tr>
  * <tr><td>edit</td><td>anyone with the id</td><td>its guest</td><td>its account</td></tr>
@@ -27,8 +27,12 @@ import unbbayes.web.network.Ownership;
  * </table>
  *
  * <p>A caller who may not read a network gets the very answer an id that does not exist gets, so nobody can find out
- * which ids are in use. With {@code auth.mode=off} nothing is asked and nothing refused here: every network is legacy
- * and the service's own checks (the owner token on delete and restore, #1283) are what they were.
+ * which ids are in use.
+ *
+ * <p>With {@code auth.mode=off} nothing is asked and nothing refused here about a legacy network, and every network made
+ * then is legacy: the service's own checks (the owner token on delete and restore, #1283) are what they were. A network
+ * made while sign-in was on keeps its row of the table (#2968). Nobody is signed in then, so a private one is closed
+ * until sign-in is on again.
  *
  * <p>Members and share links (ADR §5) will add rows to {@link #allowed}; no caller of this class changes then.
  */
@@ -75,10 +79,10 @@ public class Authorizer {
 	 *                                {@link NetworkService#LOGIN_REQUIRED} or {@link NetworkService#FORBIDDEN_ROLE}
 	 */
 	public void require(Caller caller, String networkId, Need need, String token) {
-		if (!enabled) {
+		Ownership ownership = networks.ownership(networkId).orElseThrow(() -> unknown(networkId));
+		if (unasked(ownership)) {
 			return;
 		}
-		Ownership ownership = networks.ownership(networkId).orElseThrow(() -> unknown(networkId));
 		if (allowed(caller, networkId, ownership, need, token)) {
 			return;
 		}
@@ -89,7 +93,7 @@ public class Authorizer {
 			throw new LimitExceededException(NetworkService.NOT_OWNER, "only whoever made this network may do that",
 					"Do it from the browser that made it.");
 		}
-		if (caller.kind() != Caller.Kind.USER) {
+		if (enabled && caller.kind() != Caller.Kind.USER) {
 			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "sign in to do that with this network", null);
 		}
 		throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE, "you can read this network but not do that with it", null);
@@ -97,8 +101,13 @@ public class Authorizer {
 
 	/** Whether the caller may do this; false too for a network that does not exist. */
 	public boolean may(Caller caller, String networkId, Need need, String token) {
-		return !enabled || networks.ownership(networkId)
-				.map(ownership -> allowed(caller, networkId, ownership, need, token)).orElse(false);
+		return networks.ownership(networkId)
+				.map(ownership -> unasked(ownership) || allowed(caller, networkId, ownership, need, token)).orElse(false);
+	}
+
+	/** Whether this class leaves the network to the service's own checks: a legacy one, with sign-in off. */
+	private boolean unasked(Ownership ownership) {
+		return !enabled && ownership.state() == Ownership.State.LEGACY;
 	}
 
 	/**
@@ -107,10 +116,10 @@ public class Authorizer {
 	 * @throws LimitExceededException as {@link #require}, if no token could help this caller
 	 */
 	public Proof requireManager(Caller caller, String networkId, String token) {
-		if (!enabled) {
+		Ownership ownership = networks.ownership(networkId).orElseThrow(() -> unknown(networkId));
+		if (unasked(ownership)) {
 			return Proof.TOKEN;
 		}
-		Ownership ownership = networks.ownership(networkId).orElseThrow(() -> unknown(networkId));
 		if (owns(caller, ownership)) {
 			return Proof.PRINCIPAL;
 		}

@@ -89,6 +89,25 @@ public abstract class OpLogContract {
 		assertEquals(List.of(), log().listOwned(newUser(), 10));
 	}
 
+	/** What a server with sign-in off may list: nothing that was made with it on (#2968). */
+	@Test
+	void listLegacyLeavesOutEveryOwnedNetwork() {
+		String plain = newId();
+		String deleted = newId();
+		log().create(plain);
+		log().create(deleted);
+		log().markDeleted(deleted, Instant.now());
+		List<String> owned = List.of(newId(), newId(), newId());
+		log().create(owned.get(0), Ownership.ofUser(newUser()));
+		log().create(owned.get(1), Ownership.ofGuest("0123456789abcdef"));
+		log().create(owned.get(2), Ownership.TOKEN_ONLY);
+		List<String> listed = log().listLegacy(Integer.MAX_VALUE).stream().map(OpLog.Entry::networkId).toList();
+		assertTrue(listed.contains(plain));
+		assertTrue(!listed.contains(deleted));
+		assertTrue(listed.stream().noneMatch(owned::contains));
+		assertEquals(1, log().listLegacy(1).size());
+	}
+
 	@Test
 	void creatingANetworkTwiceFails() {
 		String id = newId();
