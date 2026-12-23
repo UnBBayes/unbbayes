@@ -6,7 +6,8 @@ Needs core 4.38.64 or later (the first that draws SVG icons of plug-in menu item
 BUG LIST
 Number	Request ID	Summary
 1	2694		Every database query read the whole schema again from the database's metadata (about half a second on MySQL 8); the schema is now read once per connection, so compiling a PRM query is about three times faster. A schema changed while connected is seen after reconnecting.
-2	2384		Compiling a query failed with an SQL error when a parent found through a foreign key had that key empty (in the BloodType example, the mother of a mother who is not in the table): the compiler now stops there, as it already did for children. The compiled network's title also reads "... with id 34" instead of "...with id34".
+2	2543		The README.txt in the plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page (https://unbbayes.org/unbbayes/get-started/install/).
+3	2384		Compiling a query failed with an SQL error when a parent found through a foreign key had that key empty (in the BloodType example, the mother of a mother who is not in the table): the compiler now stops there, as it already did for children. The compiled network's title also reads "... with id 34" instead of "...with id34".
 
 
 UNBBAYES PLUGIN - PRM (RU) VERSION 0.3.0

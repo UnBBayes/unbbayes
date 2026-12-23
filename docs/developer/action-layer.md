@@ -231,7 +231,8 @@ node's parents); weights above 1 are divided by their sum.
 `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`,
 `unsupported_node`, `invalid_table`, `invalid_evidence`, `impossible_evidence`,
 `compile_failed`, `too_large`, `io_error`, `unsupported_format`, `path_not_allowed`,
-`nothing_to_undo`, `timeout`, `busy`, `unknown_data`, `internal`. Clients branch on the code,
+`nothing_to_undo`, `timeout`, `busy`, `unknown_data`, `internal`, and the `bounds` refusals
+`bounds_refused`, `bounds_finding_not_hard`, `bounds_finding_stale` (#2589). Clients branch on the code,
 never on the message.
 
 ## Learning from data
