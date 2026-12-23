@@ -51,6 +51,30 @@ def plugin_descriptor(plugin_xml: str) -> tuple[str, str]:
     return m.group(1), libs[0]
 
 
+def pom_version(pom_xml: str) -> str:
+    """The module's own ``<version>``: the first one after its ``<artifactId>`` (the parent's comes before it)."""
+    m = re.search(
+        r"<artifactId>" + re.escape(PLUGIN_ID) + r"</artifactId>.*?<version>([^<]+)</version>", pom_xml, re.DOTALL
+    )
+    if not m:
+        raise SystemExit(f"pom.xml: no <version> after <artifactId>{PLUGIN_ID}</artifactId>")
+    return m.group(1).strip()
+
+
+def check_release_zip(zip_path: Path, version: str) -> None:
+    """A release's plug-in zip holds exactly one ``unbbayes.learning.mebn-<pom version>.jar`` and no ``-SNAPSHOT`` jar, as
+    released plug-ins do (the 0.2.0 candidate shipped ``unbbayes.learning.mebn-0.2.0-SNAPSHOT.jar``, #1761)."""
+    with zipfile.ZipFile(zip_path) as zf:
+        jars = [n for n in zf.namelist() if n.endswith(".jar")]
+    snapshots = [n for n in jars if "-SNAPSHOT" in n]
+    if snapshots:
+        raise SystemExit(f"{zip_path.name} holds a SNAPSHOT jar {snapshots}: set the module's version for the release")
+    own = [n for n in jars if n.rsplit("/", 1)[-1].startswith(PLUGIN_ID + "-")]
+    want = f"{PLUGIN_ID}-{version}/{PLUGIN_ID}-{version}.jar"
+    if own != [want]:
+        raise SystemExit(f"{zip_path.name} holds {own}, not exactly [{want}] (the pom's version {version})")
+
+
 def add(zf: zipfile.ZipFile, name: str, data: bytes) -> None:
     zi = zipfile.ZipInfo(name, FIXED_TIME)
     zi.compress_type = zipfile.ZIP_DEFLATED
@@ -135,6 +159,11 @@ def build(args: argparse.Namespace) -> Path:
     version, library = plugin_descriptor(plugin_xml.read_text(encoding="utf-8"))
     if args.version is not None and version != args.version:
         raise SystemExit(f"plugin.xml says version {version}, not {args.version}: build from the tag of the release")
+    module_version = pom_version((module / "pom.xml").read_text(encoding="utf-8"))
+    if args.version is not None and module_version != args.version:
+        raise SystemExit(
+            f"the module's pom.xml says version {module_version}, not {args.version}: run tools/release/set_versions.py"
+        )
     tag = f"v{args.core_release}"
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -191,6 +220,8 @@ def build(args: argparse.Namespace) -> Path:
                 library: jar,
             },
         )
+        if args.version is not None:
+            check_release_zip(zip_path, module_version)
         installed = extract(zip_path, work / "zip") / f"{PLUGIN_ID}-{version}"
         load_check(core_root, [mebn_root, installed], installed, repo_root, work)
     digest = build_bridge.sha256(zip_path)
