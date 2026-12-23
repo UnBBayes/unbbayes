@@ -12,9 +12,9 @@ from . import bootstrap as bs
 from .configs import MECHANISMS, PRESET_NAMES, preset
 from .core import PRIOR_BDEU1, PRIORS
 from .dataio import read_dataset
+from .datasets import describe
 from .e2e import DEFAULT_AGGREGATORS
 from .e2e import MAX_QUERIES as E2E_MAX_QUERIES
-from .datasets import describe
 from .generate import generate_to_folder
 from .importer import WARNINGS_FILE, import_database, skipped_relations, warning_text
 from .learn import learn_theory
