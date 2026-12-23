@@ -1,11 +1,14 @@
 package unbbayes.learning;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
-import java.util.function.DoubleSupplier;
+import java.util.logging.Logger;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -37,8 +40,9 @@ import unbbayes.prs.exception.InvalidParentException;
  * The search gets a {@link LearningBudget} from {@link Request#getSearchSeconds()} (#1090): when it runs
  * out, every search keeps the best structure it has, and the report says {@code "stoppedEarly": true}.
  * The action's cancel comes with an interrupt of the thread, which stops the search with
- * {@link LearningCancelledException}. {@code getSearchSeconds} is new in core 4.51.0: on an older core
- * the search has no deadline (see {@link #searchSeconds(DoubleSupplier)}).
+ * {@link LearningCancelledException}. {@code getSearchSeconds} is new in core 4.51.0, and Learning 1.17.0
+ * builds and runs on core 4.50.0, so it is read through {@link SearchSecondsBridge} (#2650): on core
+ * 4.50.0 the search has no deadline, as that core's {@code learn_network} takes no time limit.
  */
 public class EngineDataLearner implements DataLearner {
 
@@ -102,7 +106,7 @@ public class EngineDataLearner implements DataLearner {
 				: algorithm;
 		// the searches stop at the deadline with what they have; the action's cancel comes with an
 		// interrupt of this thread, which cancels them (#1687)
-		double limit = searchSeconds(() -> request.getSearchSeconds());
+		double limit = SEARCH_SECONDS.read(request);
 		LearningBudget budget = limit > 0 ? LearningBudget.ofSeconds(limit) : LearningBudget.unlimited();
 		// throws IllegalArgumentException for constraints that contradict each other
 		AlgorithmController run = new AlgorithmController(variables, matrix, repetitions, matrix.length,
@@ -196,20 +200,76 @@ public class EngineDataLearner implements DataLearner {
 		}
 	}
 
+	/** The search time limit of a request, on whichever core this runs (#2650). */
+	static final SearchSecondsBridge SEARCH_SECONDS = new SearchSecondsBridge(DataLearner.Request.class);
+
 	/**
-	 * The search's time limit from the request, or 0 (no limit) on a core older than 4.51.0, whose
-	 * {@code DataLearner.Request} has no {@code getSearchSeconds} (#1090): Learning 1.17.0 also runs on
-	 * core 4.50.0, where the call would throw {@link NoSuchMethodError}. That core's
-	 * {@code learn_network} takes no time limit, so no limit is lost.
-	 *
-	 * @param read reads the limit, as {@code () -> request.getSearchSeconds()}: a lambda, not a method
-	 *            reference, so a missing method fails here when called and not where the lambda is made
+	 * Reads {@code DataLearner.Request.getSearchSeconds()} by reflection, the one place in Learning that
+	 * does (#2650). The method is new in core 4.51.0 (#1090, #2481), but Learning 1.17.0 pins core 4.50.0
+	 * ({@code unbbayes.core.release}) and is compiled against it in its release build, where a direct call
+	 * does not compile. The method is looked up once, when the class loads, and the answer is kept.
+	 * <ul>
+	 * <li>Present (core 4.51.0 or later): the request's limit, as given.</li>
+	 * <li>Absent (core 4.50.0): no limit. That core cannot carry one: its {@code Request} has no time
+	 * argument, and its only maker, the core's {@code learn_network}, takes no {@code time_limit_seconds}.
+	 * The first such read logs once that the limit needs core 4.51.0 or later, so it is not silent.</li>
+	 * <li>A getter that throws, or cannot be called, is an error: never a quiet "no limit".</li>
+	 * </ul>
+	 * Remove this class, and call {@code request.getSearchSeconds()} directly, when Learning's core pin
+	 * moves to a release that has it (#2656).
 	 */
-	static double searchSeconds(DoubleSupplier read) {
-		try {
-			return read.getAsDouble();
-		} catch (NoSuchMethodError e) {
-			return 0;
+	static final class SearchSecondsBridge {
+
+		/** What the log says when the core has no limit to give. */
+		static final String NO_LIMIT_ON_THIS_CORE = "this UnBBayes core has no search time limit for learn_network: "
+				+ "it needs UnBBayes core 4.51.0 or later, so the structure search runs with no deadline";
+
+		private static final Logger LOGGER = Logger.getLogger(EngineDataLearner.class.getName());
+
+		private final Method getter;
+		private final AtomicBoolean logged = new AtomicBoolean();
+
+		/** @param requestClass {@code DataLearner.Request}, or a stand-in in tests */
+		SearchSecondsBridge(Class<?> requestClass) {
+			Method found;
+			try {
+				found = requestClass.getMethod("getSearchSeconds");
+			} catch (NoSuchMethodException e) {
+				found = null;
+			}
+			getter = found != null && found.getReturnType() == double.class ? found : null;
+		}
+
+		/** @return whether this core's request has the limit */
+		boolean present() {
+			return getter != null;
+		}
+
+		/**
+		 * @param request the request ({@code DataLearner.Request}, or the stand-in class given above)
+		 * @return its search time limit in seconds, 0 for none
+		 */
+		double read(Object request) {
+			if (getter == null) {
+				if (logged.compareAndSet(false, true)) {
+					LOGGER.info(NO_LIMIT_ON_THIS_CORE);
+				}
+				return 0;
+			}
+			try {
+				return (Double) getter.invoke(request);
+			} catch (InvocationTargetException e) {
+				Throwable cause = e.getCause();
+				if (cause instanceof RuntimeException) {
+					throw (RuntimeException) cause;
+				}
+				if (cause instanceof Error) {
+					throw (Error) cause;
+				}
+				throw new IllegalStateException("DataLearner.Request.getSearchSeconds() failed", cause);
+			} catch (IllegalAccessException e) {
+				throw new IllegalStateException("DataLearner.Request.getSearchSeconds() cannot be called", e);
+			}
 		}
 	}
 
