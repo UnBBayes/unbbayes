@@ -352,3 +352,75 @@ unchanged, except as below.
      in the same table for both systems: the reference on Fraud ×5's `doFurtherInvestigation`, the learned model on
      Vehicle Identification's `any0` nodes. It is a limit of the engine, which this amendment does not change.
 4. **CI cost:** `tests/test_lback_run.py` gains 6 tests, under a second together, with no Java.
+
+## 14. Amendment 5 (2026-12-23): the evaluation again, with an engine that checks its answers
+
+Section 13 is amendment 3 (the gradient-boosting baseline), a separate change (UnBBayes PR #2795). This amendment was
+**written after the decision-quality results had been seen**, and before any answer of the new engine was. It follows
+the research lead's ruling of 2026-12-23 (#2567, issuecomment-8011597136). Sections 1 to 12 stay as they are, except
+as below.
+
+1. **What was found.** With many findings that contradict each other, the engine could give a confident wrong answer
+   with no error (UnBBayes #2926).
+   - A state's weight leaves the range of the engine's numbers and becomes 0. Later findings can't bring it back.
+   - What is left still adds up to 1, so amendment 4's rule, which looks at the sum, can't catch it. The
+     double-precision answers of #2792 had the same defect.
+   - The counted runs' engine (`086aff1b5`) has no check for this. The reference's calls carry from 250 to 2,000
+     findings, listed queries included. So every decision-quality number in the report is in doubt until it is checked.
+2. **What was already known when this was written.** Below, a *call* is one query on one world under one setting, and an
+   *answer* is one instance of the query's target.
+   - The research lead recomputed 434 of the learned model's 437 published calls in logarithms, without the engine, and
+     none changed: each call's mean log-loss agrees within 4e-7, and its number of infinite rows is the same (#2567,
+     issuecomment-8009884992). The other three were too large for that method.
+   - The reference's answers had not been checked by anyone.
+   - The old engine had been run again, with this amendment's code, on two of the 40 worlds (Fraud ×3 item 0 and Vehicle
+     Identification ×10 item 0, both A0). It reproduced their published scores exactly.
+3. **What runs.** Only the evaluation, on the 40 stored worlds: both models, all queries, the listed ones included, with
+   the queries fixed before the counted runs. Nothing is sampled or learned again.
+   - The measures, the budget, the seeds and `ONE` are unchanged.
+   - **The code, for both engines,** is the head of this amendment's pull request (UnBBayes #3032) that the research lead,
+     the reviewer and the Uber TL all approved before the run. A comment there names the full commit before the run
+     starts, and every world's measures record it, with no uncommitted changes (`dirty` is false).
+   - That head stays as it is until the run is finished. Afterwards only `main` may be merged into it, and no commit is
+     rewritten.
+   - **What merges is what ran.** The report gives the git tree hash of `python/mebn-learning/src` at the commit that ran
+     and at the merge commit. If they differ, it lists the changed files and says why they can't change an answer; if one
+     can, the evaluation runs again.
+   - After the squash merge, the commit that ran is found through the pull request, which the report names beside it
+     (`git fetch origin pull/3032/head`).
+4. **Two engines, the same code.** The stored measures hold scores, not each answer, so the answers of the old engine
+   are asked for again.
+   - **Old:** the counted runs' build, at `086aff1b5601d480e4f0ec678e7f39fe1f041e24`. It must reproduce every published
+     score exactly (amendment 4's, evaluated at `66025447d`). If it does not, nothing is compared until the reason is
+     known.
+   - **New:** a build of `b7b55c46b6b5b941958d2c0a42c444a784450697` (#2966). It computes every question with findings in
+     logarithms too, and gives that answer when its first one is more than 1e-5 away.
+   - **A limit of the new engine:** it keeps its first answer when that is within 1e-5 of the check, in absolute terms.
+     So a probability shown as 0 can really be anything up to 1e-5, and its log-loss is then infinite where the true one
+     is large but finite.
+   - The full commit and a hash of the class path of each engine are recorded and published.
+5. **A question the new engine could not check** is "not answered (the engine's check could not run)", for that model on
+   that world. The engine's error is `EVIDENCE_UNDERFLOW`. Findings that are impossible under the model
+   (`IMPOSSIBLE_EVIDENCE`) and calls over the cell budget (`CELL_CAP_EXCEEDED`) are not answered either, each under its
+   own reason. Without the reference's answer no system gets a lift on that world, as before.
+6. **What is published,** whatever it shows:
+   - the old and the new tables, side by side, for every query and system;
+   - where the two engines answered different worlds for a query and system, also both engines' means over the worlds
+     that both answered, since the means over each engine's own worlds can't be compared;
+   - for each model, how many answers moved, and the largest change. An answer moved when the probability of any of its
+     states changed by more than 1e-5, or when one engine gave a number that is not finite (NaN) and the other a finite
+     one. The answers with such a number are also counted apart, and the largest change leaves them out. The two settings share their test worlds, so the reference's answers are counted
+     once, over the distinct test worlds, and only that number is quoted;
+   - the calls that only one of the two engines answered;
+   - the infinite rows of both engines, described as "probability 0, or below 1e-5" (item 4).
+7. **The rule for stopping.** The new engine's answers for the learned model should be the old ones (item 2). If any of
+   them moved, in any of the 437 calls, the run stops there and the research lead is told. **Once the difference is
+   explained, everything in item 6 is published, whatever it shows.**
+   - For the 434 calls recomputed, a move would mean that one of the three calculations is wrong. For the other three it
+     contradicts only the old engine.
+   - The recomputation compared means of the log-loss, so a small move can appear without contradicting it.
+   - A learned call that the new engine can't check is not a move. It is reported as not answered, and doesn't stop the
+     run.
+8. **What replaces the report's do-not-cite note** (#2939): the new tables, or the statement that nothing changed. The
+   earlier tables stay in the side-by-side view.
+9. **CI cost:** `tests/test_lback_run.py` gains 8 tests, about a second together, with no Java.

@@ -14,7 +14,8 @@ python -m mebn_learning.lback_run run --model vehicle-identification --smoke \
 python -m mebn_learning.lback_run run --model vehicle-identification --scale 10 --setting A0 \
   --examples examples/mebn --frozen /path/to/frozen --out lback-out
 python -m mebn_learning.lback_run report lback-out          # writes lback-out/report.md
-python -m mebn_learning.lback_run evaluate lback-out        # amendment 4: the evaluation again on the stored worlds
+python -m mebn_learning.lback_run evaluate lback-out --engine-commit COMMIT   # amendments 4 and 5: the evaluation again on the stored worlds
+python -m mebn_learning.lback_run compare OLD-out NEW-out                      # amendment 5: two engines side by side
 ```
 
 It needs the Java side as `export` does (`--classpath`, `$MEBN_LEARNING_CLASSPATH` or the bridge jar), with the
@@ -69,9 +70,21 @@ It differs from `e2e` in two places, both from the record:
     and MODE is not exported yet), a paired table gives every system's means over the worlds they all answered,
     labelled a descriptive presentation added after amendment 4: the learned model's worlds are chosen by its own
     output, so only the paired means compare the systems.
+    A newer engine refuses such calls itself: `IMPOSSIBLE_EVIDENCE` (#2731) is "not answered (evidence impossible under
+    the model)", and `EVIDENCE_UNDERFLOW` is "not answered (the engine's check could not run)", since #2926 made it mean
+    that (amendment 5). It may also answer from its double-precision pass and mark the answer `"precision": "float64"`; such answers count as
+    answered, and the report gives their number. The counted runs' engine (`086aff1b`) does neither.
   - **`evaluate`** runs the measures again on every stored world, with the queries fixed before the run. It samples and
-    learns nothing. Each world's earlier `measures.json` is kept once as `measures.before-amendment-4.json`, and the new
-    one records the evaluation's commit (`evaluation`).
+    learns nothing. Each world's earlier `measures.json` is kept once as `measures.before-amendment-5.json`, and the new
+    one records the evaluation's commit (`evaluation`). `answers.json` beside it holds every answer of the engine as it
+    came. `--engine-commit` names the commit the class path was built from; with the class path's hash it goes to
+    `engine.json`, which the report prints, and to each world's own `engine.json`, written last. After a run that
+    stopped, `report` and `compare` refuse the folder until `evaluate` has run on all of it.
+  - **`compare OLD NEW`** (amendment 5) takes two copies of the same worlds, each evaluated with its own engine, and
+    writes `NEW/comparison.md`: how many answers moved by more than 1e-5, and both engines' tables side by side, with
+    the means over the worlds both answered where those differ. It says STOP at the top when a learned answer moved. It
+    refuses when the old engine does not reproduce the scores its worlds had before, when the code differs or
+    is not a clean commit, and when a world was not evaluated with the folder's engine.
 
 ## Choices the record did not make, and the research lead's rulings
 
