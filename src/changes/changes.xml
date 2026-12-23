@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2620">
+				Plug-ins MEBN 1.23.0, PR-OWL 2 1.2.15 and PR-OWL 2 TextMode 1.1.1: File > Open of a .ubf no longer asks which reader to use when only one installed reader is for that file. Each .ubf declares its format in its first line (Version=0.04 for PR-OWL 1, 2.0 for PR-OWL 2, 2.5 for PR-OWL 2 RL), and each reader now claims only the files of its version; with the PR-OWL 2 RL plug-in installed, opening any .ubf asked between three readers, with PR-OWL 2 RL preselected. The question stays when two installed readers are for the same version. The PR-OWL 2 tutorial (EN, PT) no longer shows the question where it no longer comes. (2620)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2775">
 				PR-OWL 2 1.2.15: opening a PR-OWL 2 file, and a MEDG decision model that is read through it, no longer waits for the reasoner in whole 0.9-second steps; the reasoner's status is read every 25 ms, with the same longest wait. On a 2-core machine each load spent one to three of those steps.
 			</action>
