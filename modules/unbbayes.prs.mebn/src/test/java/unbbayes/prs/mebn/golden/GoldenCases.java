@@ -34,8 +34,10 @@ import unbbayes.prs.mebn.ssbn.HeadlessMebn.HeadlessMebnException;
  * <li>{@code cases}: one entry per (model, knowledge base) pair, with an {@code id} that names its expected file
  * {@code golden/expected/<id>.json}, the {@code model}, the optional {@code kb}, the optional {@code perNode} and
  * {@code maxQueries} limits, the optional {@code entities} (entity name to instance names, added for each query, for a
- * model that has no entities and no situation file), and an optional {@code issues} list of known bugs its numbers
- * carry;</li>
+ * model that has no entities and no situation file), an optional {@code maxCells} cell cap (a question whose SSBN has
+ * a table or clique larger than that is answered with the error code {@code CELL_CAP_EXCEEDED}, within milliseconds, instead
+ * of building it: for a model whose situation is too large for exact inference, #2477), and an optional {@code issues} list
+ * of known bugs its numbers carry;</li>
  * <li>{@code excluded}: example files that have no case, each with the {@code reason} and the {@code issue} that will give it
  * one. {@link MebnExampleListTest} fails when an example file is in neither list.</li>
  * </ul>
@@ -108,7 +110,7 @@ final class GoldenCases {
 		JSONArray answers = new JSONArray();
 		for (String[] q : questions(m.getMebn(), kb, entities, c.optInt("perNode", DEFAULT_PER_NODE),
 				c.optInt("maxQueries", DEFAULT_MAX_QUERIES))) {
-			answers.put(answer(m, entities, q));
+			answers.put(answer(m, entities, q, c.optLong("maxCells", 0L)));
 		}
 		out.put("answers", answers);
 		return out;
@@ -229,8 +231,11 @@ final class GoldenCases {
 		return false;
 	}
 
-	/** @return one question's answer: the states and marginals and the SSBN's size, or the error code */
-	private static JSONObject answer(HeadlessMebn.Model m, Map<String, List<String>> entities, String[] q)
+	/**
+	 * @param maxCells the case's cell cap, 0 for none
+	 * @return one question's answer: the states and marginals and the SSBN's size, or the error code
+	 */
+	private static JSONObject answer(HeadlessMebn.Model m, Map<String, List<String>> entities, String[] q, long maxCells)
 			throws HeadlessMebnException {
 		JSONObject a = new JSONObject();
 		a.put("node", q[0]);
@@ -240,7 +245,7 @@ final class GoldenCases {
 		try {
 			HeadlessMebn.Result r = HeadlessMebn.query(m, entities, null,
 					Collections.singletonList(new HeadlessMebn.Question(q[0], args)),
-					new HeadlessMebn.Options().timeoutMillis(QUERY_TIMEOUT_MS));
+					new HeadlessMebn.Options().timeoutMillis(QUERY_TIMEOUT_MS).maxCells(maxCells));
 			HeadlessMebn.Answer ans = r.getAnswers().get(0);
 			a.put("ssbnNodes", r.getSsbnNodes());
 			a.put("states", new JSONArray(ans.getStates()));

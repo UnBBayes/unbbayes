@@ -39,13 +39,14 @@ public class DSeparationPruner implements IPruner {
 	
 	/**
 	 * Construction method.
-	 * Sets a default d-separation utility as {@link MSeparationUtility}
+	 * Sets a default d-separation utility as {@link ReachabilityMSeparationUtility}: core's
+	 * {@link MSeparationUtilityIncludingSeparators} with one breadth-first search instead of a route search per node (#2477).
 	 * @return new instance
 	 * @see {@link MSeparationUtility}
 	 */
 	public static DSeparationPruner newInstance() {
 		DSeparationPruner pruner = new DSeparationPruner();
-		pruner.setDSeparationUtility(MSeparationUtilityIncludingSeparators.newInstance());
+		pruner.setDSeparationUtility(ReachabilityMSeparationUtility.newInstance());
 		return pruner;
 	}
 	
