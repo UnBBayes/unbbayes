@@ -1,125 +1,159 @@
 # Aprender uma MTheory a partir de dados, do começo ao fim, sem janela
 
-<!-- RASCUNHO da #2583 (E4, metade sem janela). Só entra depois da E1 (#2580), com cada comando executado de novo na main.
-     TODO(E1): refazer em torno de `mebn-learning e2e --mtheory examples/mebn/VehicleIdentification/VehicleIdentification.ubf --population modules/unbbayes.learning.mebn/samples/vehicle-identification.population.json --seed 7 --out DIR` (a execução de resposta conhecida da E1); citar a saída dela; nunca fixar nomes de nós aprendidos (a #2700 os renomeia). -->
+<!-- RASCUNHO da #2583 (E4, metade sem janela). Só entra depois da E1 (#2580, PR #2715), com cada comando executado de novo na main.
+     Saídas abaixo: uma execução na PR #2715 em 5f1a77e4, núcleo 4.50.0 e plug-in MEBN 1.22.0 no jar da ponte, Java 21.
+     TODO(release): colar a saída do setup-java da instalação publicada. TODO(E1): a linha de sucesso do e2e, se a #2715 a acrescentar. -->
+
+Este tutorial faz o ciclo inteiro de aprendizagem MEBN a partir de um terminal, num só comando. Ele parte de uma
+MTheory cujas respostas você conhece, sorteia dados a partir dela, aprende uma nova MTheory só com os dados, salva-a
+num arquivo que o editor MEBN abre e grava um relatório que compara o que foi aprendido com a MTheory de onde os
+dados vieram. Depois faz à MTheory aprendida uma pergunta sua. Nenhuma janela se abre, então os mesmos comandos rodam
+num servidor ou num teste.
 
 *In English: [Learn an MTheory from data, end to end, without a window](../tutorials/mebn-learning-headless.md).*
 
-Este tutorial faz o ciclo inteiro de aprendizagem MEBN a partir de um terminal: gera dados cujo modelo verdadeiro é
-conhecido, aprende uma MTheory a partir dos dados, salva-a num arquivo que o editor MEBN abre, faz uma pergunta a ela e
-compara o que foi aprendido com o modelo verdadeiro. Nenhuma janela se abre, então os mesmos comandos rodam num
-servidor ou num teste.
-
 O aprendiz é o `mebn-learning`, um pacote Python no repositório do UnBBayes. O UnBBayes faz as partes que precisam de
-uma MTheory: salvá-la, montar a rede bayesiana específica da situação (SSBN) para uma pergunta e respondê-la.
+uma MTheory: sortear os dados, salvar a MTheory aprendida, montar a rede bayesiana específica da situação (SSBN) para
+uma pergunta e respondê-la.
 
 ## O que você precisa
 
 - Um clone do repositório do UnBBayes e o [uv](https://docs.astral.sh/uv/), que instala o pacote e o seu Python no
   primeiro comando.
 - Java 8 ou posterior no PATH, para o lado do UnBBayes.
-- Acesso à rede uma vez, para buscar o lado do UnBBayes no passo 3.
+- Acesso à rede uma vez, para buscar o lado do UnBBayes.
 
-Execute todos os comandos a partir da pasta do aprendiz, `python/mebn-learning/`:
+Execute todos os comandos a partir da pasta do aprendiz, `python/mebn-learning/`. Busque o lado do UnBBayes uma vez:
+o comando baixa um jar com o núcleo do UnBBayes e o plug-in MEBN publicados, confere o SHA-256 dele e o guarda no
+cache do seu usuário.
 
 ```sh
 cd python/mebn-learning
-```
-
-## 1. Gere dados com resposta conhecida
-
-<!-- TODO(E1): o ciclo começa de uma MTheory e de uma população (SampleTables, #1911). Até a E1 entrar, este
-     rascunho usa o gerador de teorias plantadas, que já grava o modelo verdadeiro junto com os dados. -->
-
-`generate` sorteia um conjunto de dados relacional a partir de uma teoria plantada e grava a teoria usada,
-`truth.json`, junto com as tabelas. A semente é obrigatória, então o mesmo comando dá os mesmos dados em qualquer
-máquina:
-
-```sh
-uv run mebn-learning generate runs/first --seed 1234 --config G-main --root-entities 10
-```
-
-```text title="Output"
-wrote G-main (seed 1234) data, truth.json to runs/first
-```
-
-A pasta tem uma tabela CSV por tipo de entidade (`T0.csv` a `T3.csv`), o `schema.json` com os tipos, os seus
-atributos e as relações entre eles, e o `truth.json`.
-
-## 2. Aprenda a MTheory
-
-```sh
-uv run mebn-learning learn runs/first --aggregators VALUE,ANY
-```
-
-```text title="Output"
-wrote runs/first/learned/theory.json and runs/first/learned/report.md
-```
-
-O `theory.json` guarda, para cada atributo, os pais mais prováveis, quão certo o aprendiz está de cada arco e a tabela
-de probabilidades ajustada. O `report.md` traz o mesmo para uma pessoa ler. `--aggregators VALUE,ANY` se limita aos
-agregadores que o editor MEBN sabe gravar, para que o próximo passo salve a teoria exatamente.
-
-## 3. Salve-a como MTheory
-
-Busque o lado do UnBBayes uma vez. O comando baixa um jar com o código de exportação e de consulta, o núcleo do
-UnBBayes publicado e o plug-in MEBN publicado, confere o SHA-256 dele e o guarda no cache do seu usuário:
-
-```sh
 uv run mebn-learning setup-java
 ```
 
-<!-- TODO(release): setup-java responde HTTP 404 até a versão do pacote publicar o seu jar. Colar aqui a saída da
-     instalação da versão publicada. -->
+## 1. Execute o ciclo
 
-Depois gere o arquivo de evidências a partir dos dados e exporte:
+A MTheory é a *Vehicle Identification*, que vem com o plug-in MEBN: regiões têm um tipo de terreno e um clima, objetos
+numa região têm um tipo de objeto, e laudos sobre um objeto dizem o que um sensor viu. O arquivo de população nomeia
+10 regiões, 60 objetos, 60 laudos e 2 instantes de tempo, e diz onde fica cada objeto e de que trata cada laudo. A
+semente fixa todos os sorteios.
 
 ```sh
-uv run python -m mebn_learning.roundtrip runs/first runs/first/learned/theory.json runs/first/learned/findings.json
-uv run mebn-learning export runs/first/learned/theory.json runs/first/learned/learned.ubf --report runs/first/learned/export-report.json
+uv run mebn-learning e2e --mtheory ../../examples/mebn/VehicleIdentification/VehicleIdentification.ubf --population ../../modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json --seed 7 --out vi-run
+```
+
+Leva cerca de 40 segundos. A maior parte são as perguntas do relatório, cada uma feita às duas MTheories por um
+processo Java próprio. Execute de novo com a mesma semente noutra pasta e todos os arquivos, menos o `cost.json` e a
+`logs/`, saem iguais, byte a byte.
+
+## 2. O que ele gerou
+
+| passo | o que fez | onde |
+|---|---|---|
+| copy | copiou a MTheory que você passou | `original.ubf`, `.owl`, `.plm` |
+| sample | instanciou a MTheory para a população e sorteou um mundo: 620 nós, 440 deles sorteados | `data/` |
+| import, learn | leu as tabelas e aprendeu uma MTheory a partir delas | `learned/theory.json`, `learned/report.md` |
+| export | salvou-a como uma MTheory que o editor abre | `learned/learned.ubf`, `learned/export-report.json` |
+| record | casou os nomes aprendidos com os da original e escolheu as perguntas | `mapping.json`, `queries.json`, `run.json` |
+| compare | comparou as duas MTheories | `report.md`, `report.json` |
+
+O aprendiz dá a cada nó aprendido o nome da sua tabela e coluna, então o `TerrainType` da original é
+`Region.TerrainType` na MTheory aprendida; o `mapping.json` guarda esse dicionário. O `cost.json` tem o tempo e a
+memória de cada passo.
+
+## 3. Leia o relatório
+
+O `vi-run/report.md` tem três partes. Os números abaixo são da execução acima; as perguntas foram respondidas pelo
+núcleo 4.50.0 do UnBBayes com o plug-in MEBN 1.22.0, por inferência exata na árvore de junção.
+
+**(a) Estrutura.** Cada arco da original foi encontrado, está faltando ou é alcançado por outro caminho; os arcos que
+o aprendiz acrescentou também aparecem:
+
+| filho | pai | situação |
+|---|---|---|
+| GISReport | TerrainType | nos dois |
+| ImageTypeReport | ObjectType | nos dois |
+| Speed | ObjectType | nos dois |
+| ObjectType | TerrainType | outro caminho (2 passos na MTheory aprendida, 1 na original) |
+| ImageTypeReport | Weather | faltando |
+| Speed | TerrainType | faltando |
+| MTI | ObjectType | a mais |
+| Weather | TerrainType | a mais |
+
+O esforço de reparo é de 5 posições, contra 6 para começar do zero.
+
+**(b) Parâmetros.** Para cada atributo, a distância entre as probabilidades aprendidas e as da original em cada nó da
+amostra, como variação total (TV; 0 é igual, 1 é o mais distante possível):
+
+| atributo | nós | TV médio |
+|---|---|---|
+| Weather | 10 | 0,2216 |
+| TerrainType | 10 | 0,1667 |
+| ImageTypeReport | 60 | 0,1159 |
+| ObjectType | 60 | 0,0918 |
+| GISReport | 60 | 0,0444 |
+
+`MTI` e `Speed` têm dois argumentos (um objeto e um instante de tempo), e esta parte cobre só nós com um.
+
+**(c) Perguntas.** Cada pergunta é feita às duas MTheories, sem evidências:
+
+| pergunta | original | aprendida | TV |
+|---|---|---|---|
+| TerrainType(r1): OffRoad, Road, VeryRough | 0,30; 0,50; 0,20 | 0,21; 0,67; 0,12 | 0,1667 |
+| Weather(r1): Clear, Cloudy | 0,75; 0,25 | 0,86; 0,14 | 0,1136 |
+| ObjectType(o1): NonVehicle, Tracked, Wheeled | 0,10; 0,45; 0,45 | 0,12; 0,87; 0,01 | 0,4410 |
+| GISReport(p1): OffRoad, Road, VeryRough | 0,29; 0,45; 0,26 | 0,24; 0,59; 0,17 | 0,1385 |
+| ImageTypeReport(p1) | 0,70; 0,15; 0,15 | SSBN_FAILED | - |
+
+Uma pergunta que falha é uma linha do relatório, não uma queda do programa. Aqui a rede da MTheory aprendida para
+`ImageTypeReport(p1)` precisa de uma tabela com mais de 2^31 células, mais do que a inferência exata consegue montar; o
+`report.json` tem a mensagem inteira. Os números aprendidos vêm de um mundo de 60 objetos; mais dados os aproximam.
+
+## 4. Faça uma pergunta sua
+
+Gere um arquivo de evidências a partir dos dados aprendidos e pergunte à MTheory aprendida sobre a região `r1`. O
+aprendiz a chama de `Regionx0`, a primeira linha de `learned/data/Region.csv`; o `mapping.json` lista todas as
+entidades.
+
+```sh
+uv run python -m mebn_learning.roundtrip vi-run/learned/data vi-run/learned/theory.json vi-run/findings.json
+uv run mebn-learning query vi-run/learned/learned.ubf vi-run/findings.json --node Region.TerrainType --entity Regionx0 --out vi-run/terrain.json
 ```
 
 ```text title="Output"
-wrote runs/first/learned/findings.json (26 queries)
-exported 13 families to runs/first/learned/learned.ubf; every family exact
+wrote vi-run/findings.json (14 queries)
+wrote 1 queries to vi-run/terrain.json
 ```
 
-*Every family exact* quer dizer que cada tabela aprendida entrou na MTheory sem mudança. O `export-report.json` diz
-isso família por família; com mais dados, algumas famílias têm entidades com mais instâncias relacionadas do que o
-UnBBayes consegue montar numa tabela, e o relatório as marca.
-
-O `learned.ubf` abre no editor MEBN como qualquer MTheory: **Arquivo > Abrir**, e escolha o arquivo.
-
-## 4. Faça uma pergunta a ela
+O `terrain.json` dá OffRoad 21,21 %, Road 66,67 %, VeryRough 12,12 %: a tabela aprendida do `TerrainType`. Agora
+acrescente o que os dados dizem do clima (em `r1` ele era Clear):
 
 ```sh
-uv run mebn-learning query runs/first/learned/learned.ubf runs/first/learned/findings.json --node A0 --entity T0x0 --out runs/first/learned/posteriors.json
+uv run mebn-learning query vi-run/learned/learned.ubf vi-run/findings.json --node Region.TerrainType --entity Regionx0 --observe Region.Weather --out vi-run/terrain-weather.json
 ```
 
 ```text title="Output"
-wrote 1 queries to runs/first/learned/posteriors.json
+wrote 1 queries to vi-run/terrain-weather.json
 ```
 
-O UnBBayes montou a SSBN de `A0(T0x0)` com as evidências dos dados e gravou as probabilidades dela:
+Road sobe para 75,44 %, e OffRoad e VeryRough caem para 12,28 % cada. O aprendiz ligou `Weather` a `TerrainType` (um
+arco que a original não tem), então uma evidência num move o outro.
 
-| estado | probabilidade |
-|---|---|
-| A0_s0 | 12,12 % |
-| A0_s1 | 21,21 % |
-| A0_s2 | 66,67 % |
+Os nomes dos estados no arquivo são os aprendidos (`Region__TerrainType_s0` e assim por diante); o
+`learned/data/labels.json` dá os nomes originais deles na mesma ordem.
 
-Elas vêm da árvore de junção do UnBBayes, em float32. Uma consulta cuja rede é grande demais para a inferência exata
-volta com `"built": false` e o motivo; com `--root-entities 100` em vez de 10, esta volta assim.
+## 5. A sua própria MTheory
 
-## 5. Compare com o modelo verdadeiro
-
-<!-- TODO(E1): `mebn-learning compare RUN_DIR` lê a pasta de execução da E1 (run.json, mapping.json, queries.json,
-     data/conditionals.jsonl, learned/data/). Mostrar a execução de resposta conhecida da E1: a tabela de estrutura
-     (nos dois, invertido, outro caminho, faltando, a mais, esforço de reparo), as distâncias dos parâmetros e as
-     linhas das consultas, cada número tirado da execução mostrada, com o núcleo e o motor nomeados (R47, #2663). -->
+Passe ao `e2e` outra MTheory e uma população para ela. A população nomeia as instâncias de cada tipo de entidade e dá
+as relações que os contextos leem; o [sampling.md](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/sampling.md)
+tem as regras, e o [e2e.md](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/e2e.md), cada
+opção e código de saída (em inglês). Comece com uma população pequena: as perguntas instanciam a MTheory inteira
+sobre ela.
 
 ## Próximos passos
 
-- [Um primeiro modelo MEBN e uma consulta](mebn.md): o editor MEBN, para abrir o `learned.ubf`.
-- [Um primeiro modelo MEBN e uma consulta com a API](mebn-api.md#consultas-sem-janela-em-poucas-linhas): o mesmo
-  tipo de consulta a partir de Java, com `HeadlessMebn`.
+- [Um primeiro modelo MEBN e uma consulta](mebn.md): o editor MEBN, para abrir o `original.ubf` e o
+  `learned/learned.ubf` lado a lado.
+- [Um primeiro modelo MEBN e uma consulta com a API](mebn-api.md#consultas-sem-janela-em-poucas-linhas): perguntas a
+  partir de Java, com `HeadlessMebn`.
