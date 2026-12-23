@@ -533,7 +533,7 @@ and CI servers; the public instance keeps v1 off (§7). Web 1.2.0 adds login, pe
    - the memo;
    - the `reads-per-second` bucket.
 5. **The parity corpus**, size **S–M**: the recorder, plus the Java and REST runners. The Python
-   runner comes with python-v0.1.0.
+   runner comes with the first Python package release.
 
 **Left for the implementation issues** (from the reviewer's second pass, not ADR decisions):
 - whether `GET /networks/{id}` also takes `?version=N`, like `/query` and the read-only actions (item 3);

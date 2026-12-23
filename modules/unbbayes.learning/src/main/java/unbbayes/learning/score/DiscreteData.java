@@ -1,6 +1,5 @@
 package unbbayes.learning.score;
 
-import unbbayes.learning.PublicApi;
 import java.util.Arrays;
 
 /**
@@ -15,10 +14,7 @@ import java.util.Arrays;
  * and raise its score whatever the dependence.
  * <p>
  * When no row is dropped the arrays are not copied; do not change them while the data is in use.
- * <p>
- * Public API of the Learning module (issue #1720, {@link unbbayes.learning.PublicApi}).
  */
-@PublicApi
 public class DiscreteData {
 
 	/** The value of a missing cell. */
