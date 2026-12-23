@@ -19,7 +19,7 @@ question, and answering it.
 
 - A clone of the UnBBayes repository, and [uv](https://docs.astral.sh/uv/), which installs the package and its
   Python on the first command.
-- Java 8 or later on the PATH, for the UnBBayes side.
+- Java 21 on the PATH, for the UnBBayes side: the version UnBBayes is built and tested with ([Install](../get-started/install.md#1-install-java)).
 - The network once, to fetch the UnBBayes side.
 
 Run every command from the learner's folder, `python/mebn-learning/`. Fetch the UnBBayes side once: it downloads one

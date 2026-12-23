@@ -20,7 +20,7 @@ uma pergunta e respondê-la.
 
 - Um clone do repositório do UnBBayes e o [uv](https://docs.astral.sh/uv/), que instala o pacote e o seu Python no
   primeiro comando.
-- Java 8 ou posterior no PATH, para o lado do UnBBayes.
+- Java 21 no PATH, para o lado do UnBBayes: a versão com que o UnBBayes é construído e testado ([Instalar](instalar.md#1-instale-o-java)).
 - Acesso à rede uma vez, para buscar o lado do UnBBayes.
 
 Execute todos os comandos a partir da pasta do aprendiz, `python/mebn-learning/`. Busque o lado do UnBBayes uma vez:
