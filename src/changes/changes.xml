@@ -15,6 +15,9 @@
 			<action dev="Rommel Carvalho" type="add" issue="2587">
 				Core API, unbbayes.prs.bn: PosteriorBounds.compute gives a lower and an upper posterior for every state of a node from ranges on rows of the tables (RowRanges), instead of one number. The result (BoundsResult) is exact up to 4096 combinations of row vertices and otherwise a labelled outer bound; a request that cannot be answered (an empty range set, decision or utility nodes, evidence of probability zero, a table too large) is refused with a BoundsRefusedException naming the cause. The network is not changed and findings already on its nodes are ignored. Design: docs/design/interval-answers.md. (2587)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2719">
+				Plug-in Learning 1.17.0: learning with missing values (Tools &gt; Learning, and parameter learning from text mode and the sbn command line) learned wrong tables when the network has a node that is not in the data and has two or more parents, such as a deterministic OR. EM's copy of the network lists the parents in another order than the node's table, and then started that node from a uniform table: it was a fair coin during EM, its children were learned against it, and EM never converged. LearningToolkit now matches the tables by variable name. Results learned this way since Learning 1.14.10 change: the children of such a node get the counts its known parents imply, and EM stops when it converges. The actions layer (learn_network, fit_cpts) was not affected. (2719)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2545">
 				Plug-ins Learning 1.17.0 and Incremental Learning 1.3.1: the README.txt in each zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page.
 			</action>
