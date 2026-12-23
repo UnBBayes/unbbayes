@@ -1178,7 +1178,7 @@ jobs:
   # of them would not show until the pin moves (#2851). One job, on the schedule only; the module shards above keep testing the pinned core. Which
   # modules, the version (from the root pom.xml) and the check of the core really used are in tools/ci/own_core.py. A failure opens the nightly issue.
   modules-own-core:
-    if: true
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
