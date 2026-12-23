@@ -245,6 +245,7 @@ describe('signed in', () => {
 
   it.each([
     ['link-failed', "Linking GitHub didn't finish. Nothing changed; you can try again."],
+    ['link-error', "We couldn't link GitHub right now. Nothing changed; try again in a minute."],
     ['link-taken', "That GitHub account already opens another UnBBayes account, so it wasn't linked."],
     ['link-exists', 'Another GitHub account is already linked. Unlink it first to use this one.'],
   ] as const)('explains %s', async (kind, text) => {

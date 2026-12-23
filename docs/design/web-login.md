@@ -143,7 +143,8 @@ providers.
   - an identity that already opens another account stays there, and an account has at most one identity
     per provider;
   - linking doesn't replace the session. The outcome comes back as `signin=linked`, `link-failed`,
-    `link-taken` (it opens another account) or `link-exists` (another identity of that provider is linked).
+    `link-error` (this server couldn't store it), `link-taken` (it opens another account) or `link-exists`
+    (another identity of that provider is linked).
 
   This stops an attacker attaching their Google account to a victim's account.
 - **Linking and unlinking need a recent sign-in:** at most 10 minutes ago in this session (the Uber TL's

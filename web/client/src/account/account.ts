@@ -69,7 +69,7 @@ export function waysIn(account: Account): string[] {
   return (account.identities ?? []).map((i) => i.provider).filter((id) => account.providers.some((p) => p.id === id));
 }
 
-const OUTCOMES = ['done', 'failed', 'error', 'busy', 'expired', 'linked', 'link-failed', 'link-taken', 'link-exists', 'sign-in-again'] as const;
+const OUTCOMES = ['done', 'failed', 'error', 'busy', 'expired', 'linked', 'link-failed', 'link-error', 'link-taken', 'link-exists', 'sign-in-again'] as const;
 export type OutcomeKind = (typeof OUTCOMES)[number];
 
 /** What the browser came back with from a sign-in or from linking a provider. */

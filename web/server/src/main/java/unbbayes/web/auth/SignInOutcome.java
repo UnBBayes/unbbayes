@@ -36,6 +36,8 @@ class SignInOutcome implements AuthenticationSuccessHandler, AuthenticationFailu
 	static final String LINKED = "linked";
 	/** Linking was cancelled, did not check out, or its account is no longer signed in here. */
 	static final String LINK_FAILED = "link-failed";
+	/** This server could not store the link; nothing changed. */
+	static final String LINK_ERROR = "link-error";
 	/** Linking needs a more recent sign-in ({@link SignedInSession#RECENT}); nothing was sent to the provider. */
 	static final String SIGN_IN_AGAIN = "sign-in-again";
 	/** Too many sign-ins were started from this address; nothing was sent to the provider. */
@@ -109,7 +111,7 @@ class SignInOutcome implements AuthenticationSuccessHandler, AuthenticationFailu
 			};
 		} catch (DataAccessException | TransactionException e) {
 			log.error("Linking {} could not be stored", provider, e);
-			return ERROR;
+			return LINK_ERROR;
 		}
 	}
 

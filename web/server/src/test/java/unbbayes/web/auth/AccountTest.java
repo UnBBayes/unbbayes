@@ -106,6 +106,20 @@ class AccountTest {
 		assertEquals(List.of("github", "mock"), linked(browser));
 	}
 
+	/** The database refuses the row: the person is still signed in, so the page must not say that signing in failed. */
+	@Test
+	void aLinkThatCannotBeStoredSaysSoAndChangesNothing() throws Exception {
+		TestBrowser browser = signedIn(someone("Ana"), "mock");
+		Person refused = someone("refused");
+		jdbc.execute("alter table identities add constraint test_refuses check (subject <> '" + refused.subject() + "')");
+		try {
+			assertEquals(BACK + "link-error&provider=github", link(browser, refused, "github"));
+		} finally {
+			jdbc.execute("alter table identities drop constraint test_refuses");
+		}
+		assertEquals(List.of("mock"), linked(browser));
+	}
+
 	@Test
 	void anIdentityOfAnotherAccountIsNeverTakenOver() throws Exception {
 		Person bob = someone("Bob");

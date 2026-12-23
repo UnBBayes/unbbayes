@@ -117,8 +117,19 @@ test('comes back to the network that was open', async ({ page }) => {
   await signIn(page);
   await page.getByRole('button', { name: 'New network' }).click();
   await expect(page).toHaveURL(/\?network=/);
+  const network = page.url();
   await expect(chip(page)).toBeVisible();
   await shot(page, '10-editor');
+  await chip(page).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in' })).toBeVisible();
+
+  // now the sign-in starts from the network's own page, and must end there
+  await page.goto(network);
+  await page.getByRole('banner').getByRole('button', { name: 'Sign in' }).click();
+  await choose(page, 'Test University', 'Continue as Ana Souza');
+  await expect(page.getByText('Signed in as Ana Souza.')).toBeVisible();
+  expect(page.url()).toBe(network);
 });
 
 test('dark, Portuguese and a phone', async ({ browser }) => {
