@@ -102,7 +102,7 @@ jobs:
         run: |
           export MEBN_LEARNING_CLASSPATH="$RUNNER_TEMP/release/mebn-learning-v$VERSION/mebn-learning-bridge-$VERSION.jar"
           test -f "$MEBN_LEARNING_CLASSPATH"
-          uv run pytest -q -rs tests/test_h9_forms_java.py tests/test_mtheory_cli.py tests/test_compare.py
+          uv run pytest -q -rs tests/test_h9_forms_java.py tests/test_mtheory_cli.py tests/test_compare.py tests/test_e2e_java.py
 
       - uses: actions/upload-artifact@v7
         if: inputs.upload
