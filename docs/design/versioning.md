@@ -13,7 +13,9 @@ core from 4.X.Y to 5?"*, then *"Yes, write the ADR"*. Until now, the roadmap's `
 2. **Raising the minimum Java runtime is a major change for core** (trigger 2). So `--release 21` is
    **core 5.0's first step**, not a 4.x release (§5).
 3. **A Java API is removed only in a major release**, with no notice period before it. Each removed or
-   changed API has a row in the migration guide, and earlier versions stay available for download (§3).
+   changed API has a row in the migration guide, and earlier versions stay available for download.
+   Raising the minimum Java runtime also happens only in a major, with no notice period. The other
+   contracts keep one minor release and 3 months, and REST v1 keeps 6 months and two minors (§3).
 4. **Core moves to plain semver after 4.48.85**, which keeps its number. The next core release is
    4.49.0 for features, or 4.48.86 for fixes only. The plug-ins move too (§4); Shou agreed (§7).
 5. **Plug-ins declare the core range they need** in their JPF descriptor. The core's descriptor
@@ -83,9 +85,13 @@ contract (§1):
   on without any worry."* Until then, this rule asked for one minor release and at least 3 months.
   His words are about the 3 months; dropping the minor release too is the [Uber TL's reading](https://github.com/UnBBayes/unbbayes/issues/1049#issuecomment-8006841449)
   of his reason.
-- **The rest of §1** (actions, MCP tools, file formats, settings, the Python package) is deprecated in
-  a minor release first. The major that removes it comes at least one minor release and at least
-  3 months later. REST v1 keeps its longer window: 6 months and two minors.
+- **Raising the minimum Java runtime** (trigger 2) happens only in a major, with no notice period. The
+  major's release notes and the migration guide (#1050) name the new minimum and the last release that
+  runs on the old one. This is the [Uber TL's reading](https://github.com/UnBBayes/unbbayes/pull/2890#issuecomment-8007441327) too: Rommel's words are about the
+  3-month notice for the API.
+- **The rest of §1** (actions, MCP tools, file formats, the launcher's command line, settings, the
+  Python package and dropping a Python version) is deprecated in a minor release first. The major that removes it comes at least one
+  minor release and at least 3 months later. REST v1 keeps its longer window: 6 months and two minors.
 - **How it's marked:**
   - Java (optional, when the replacement already exists): `@Deprecated` and a Javadoc `@deprecated` tag
     that says *since* which version, *why*, and *what to use instead*. While core compiles with
@@ -326,7 +332,9 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
    minor?
 3. **Deprecation:** decided by Rommel on 2026-12-23 ([#1049](https://github.com/UnBBayes/unbbayes/issues/1049#issuecomment-8006676402)): no notice period for the Java API.
    It is removed only in a major, each removal has a row in the migration guide (#1050), and earlier
-   versions stay available for download (§3).
+   versions stay available for download. Raising the minimum Java runtime needs none
+   either, by the Uber TL's ruling. The other contracts keep one minor release and 3 months, and REST v1
+   keeps 6 months and two minors (§3).
 4. **Numbering:** plain semver for core after 4.48.85 (next 4.49.0 or 4.48.86), and for the plug-ins
    too. Or keep the counts?
 5. **Placement:** `core-java-21` becomes 5.0's first milestone, with the order and the #1345 edits in
