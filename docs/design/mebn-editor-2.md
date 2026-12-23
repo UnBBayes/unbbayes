@@ -52,11 +52,12 @@ main window around the editor (Core 5.0).
 | **Status line** | The result of the last action | Success never opens a dialog. |
 
 **Inside UnBBayes.** The main menu and UnBBayes' own tool bar stay above this window. This page changes neither. *File ›
-Save*, *Edit › Undo* and the *View* and *Window* menus act on the editor as they do today. What the main window looks like in Core
-5.0 is a separate page; nothing here needs it to change.
+Save*, *Edit › Undo* and the *View* and *Window* menus act on the editor as they do today. Nothing here
+needs the main window to change. In Core 5.0 ([#2920](https://github.com/UnBBayes/unbbayes/pull/2920)) the editor is a tab of the new window, without a
+title bar of its own:
 
-![After: the editor inside UnBBayes, under its menu and tool bar](../assets/design/mebn-editor-2/light/17-in-the-app.png#only-light)
-![After: the editor inside UnBBayes, under its menu and tool bar](../assets/design/mebn-editor-2/dark/17-in-the-app.png#only-dark)
+![After: the editor as a tab of the Core 5.0 window, with one observation added in Beliefs](../assets/design/mebn-editor-2/light/17-in-the-app.png#only-light)
+![After: the editor as a tab of the Core 5.0 window, with one observation added in Beliefs](../assets/design/mebn-editor-2/dark/17-in-the-app.png#only-dark)
 
 **Narrow windows.** When the tools no longer fit, their words go first and the shapes stay, with the word as tooltip and
 accessible name. *Delete* is the first to lose its word, as in the Portuguese window below, then the others together. This is measured, not a fixed width, because Portuguese words are longer. Below 1000 px the inspector
@@ -209,13 +210,17 @@ canvas the states line then reads, for example, *0 to 200 km*.
 ![After: the answer and its parents](../assets/design/mebn-editor-2/light/08-results.png#only-light)
 ![After: the answer and its parents](../assets/design/mebn-editor-2/dark/08-results.png#only-dark)
 
-- **The answer comes first**, at the top of the left column, sorted in the node's own state order with the largest in bold.
-  **Copy** puts it on the clipboard as text.
+**The layout is Core's own *Beliefs*,** so that a Bayesian network and an MEBN answer read the same way: evidence and nodes on the left, the network in the middle, one node's details
+on the right.
+
+- **The answer comes first.** The asked node is selected, so the panel on the right shows it: each state in the node's own order, the largest in bold. **Copy** puts it on the clipboard
+  as text. Selecting another node shows that one; **Ask again…** opens the question with the same node and entities.
 - **The network opens on the answer and its parents**, *9 of 41 nodes* here. **Show** offers *The answer and its parents*,
   *Everything the answer depends on* and *All nodes*. The choice is remembered.
-- **Evidence** comes next, the same list as in Core's *Beliefs*: every observation the network was built with, *18 from the knowledge base* here, with ✓ and its value.
+- **Evidence** is the same list as in Core's *Beliefs*: every observation the network was built with, *18 from the knowledge base* here, with ✓ and its value.
 - **Trying a "what if":** a click on a state observes it, and a second click takes it back, as in Core. What the user adds is listed first, under *Added here*, each with
-  **✕**, and **Clear what I added** takes back all of it. The answer then shows what the additions changed, with Core's sentence: *Your 2 observations raised Un from 74.6% to …*.
+  **✕**, and **Clear what I added** takes back all of it. The panel then shows what the additions changed, in Core's words, with a mark on each bar where it was before.
+  In the picture of the Core 5.0 window, *HarmPotential(ST3, T0) = false* lowers *Un* from 74.6% to 71.0%.
   Nothing added here goes into the knowledge base. **Observations from the knowledge base have no ✕:** the network was built from them, so changing one means asking again. Their
   tooltip says so.
 - **Nodes** lists all of them, each with its most likely state and that state's probability. Choosing one centres it, and brings it in if it was hidden.
@@ -518,7 +523,7 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 | D3 | Beliefs open on the answer and its parents | The whole network, which hides the answer |
 | D4 | Names that aren't in the knowledge base stay allowed, with a note | A closed list, which would remove something users can do today |
 | D5 | *Cancel* only where the algorithm can really be stopped; *Stop waiting* elsewhere | One button that promises more than it does |
-| D6 | The Map shows MFrags as cards, without their inner nodes | Today's view, which draws every node of every MFrag |
+| D6 | The Map shows MFrags as cards, with their resident nodes; inputs and conditions on request | Today's view, which draws every node of every MFrag |
 | D7 | Editing pauses during a query | A copy of the model and knowledge base, which plug-in storage and external knowledge bases rule out |
 | D8 | New extension points; the classic editor stays for 2.x | An adapter that would have to be today's window |
 
@@ -526,5 +531,6 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 
 They are painted off screen by `tools/design-mockups/MebnEditor2Mockups.java` on `DesignKit.java`, the parts every module's
 mockups share. The model, findings and probabilities are what UnBBayes 4.50.0 with MEBN 1.23.0 gives for `examples/mebn/StarTrek`
-with `KnowledgeBase_Situation1.plm`; the plug-in screens use `VehicleIdentification` and MEDG's `fisher.ubf`. Node positions
+with `KnowledgeBase_Situation1.plm`; `17` is painted by `CoreFamilyMockups.java` on the Core 5.0 branch (#2920), and its beliefs after the added
+observation come from the same network. The plug-in screens use `VehicleIdentification` and MEDG's `fisher.ubf`. Node positions
 were adjusted, and the elapsed time is illustrative.

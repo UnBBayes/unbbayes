@@ -54,7 +54,7 @@ public class MebnEditor2Mockups extends JComponent {
 				return x;
 			});
 			s.put("07-query-problem", () -> editor(new Doc(star().title, t("Knowledge base: empty", "Base: vazia"), null, null), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), queryPanel(2), t("No evidence loaded.", "Nenhuma evidência carregada.")));
-			s.put("08-results", MebnEditor2Mockups::results);
+			s.put("08-results", () -> results(false));
 			s.put("09-map", MebnEditor2Mockups::map);
 			s.put("10-options", MebnEditor2Mockups::options);
 			s.put("11-new", MebnEditor2Mockups::fresh);
@@ -67,9 +67,6 @@ public class MebnEditor2Mockups extends JComponent {
 					DesignKit.paint(v.get(), W, H, new File(a[0], k + ".png"));
 				}
 			});
-			if (only == null || "17-in-the-app".contains(only)) {
-				DesignKit.paint(inTheApp(), W, H + 68, new File(a[0], "17-in-the-app.png"));
-			}
 		});
 		System.exit(0);
 	}
@@ -322,26 +319,6 @@ public class MebnEditor2Mockups extends JComponent {
 				DesignKit.item(-8, DesignKit.glyph(R), "DangerToOthers(s, t)", null, false), DesignKit.item(-8, DesignKit.glyph(R), "DangerToSelf(s, t)", null, false), DesignKit.item(-8, DesignKit.glyph(E), "ST0", null, false));
 	}
 
-	/** The editor inside UnBBayes, whose menu bar and tool bar this design leaves as they are. */
-	static JComponent inTheApp() {
-		JMenuBar bar = new JMenuBar();
-		for (String s : new String[] { t("File", "Arquivo"), t("Edit", "Editar"), t("View", "Exibir"), t("Window", "Janela"), "Plugins", t("Help", "Ajuda") }) {
-			bar.add(new JMenu(s));
-		}
-		List<JComponent> c = new ArrayList<>();
-		for (String s : "file-plus folder-open save | sun moon monitor | layers-2 rows-2 columns-2 | circle-question-mark".split(" ")) {
-			c.add(s.equals("|") ? DesignKit.bar() : new JLabel(unbbayes.gui.SvgIcons.lucide(s)));
-		}
-		c.add(DesignKit.push());
-		JPanel top = DesignKit.panel(new BorderLayout());
-		top.add(bar, BorderLayout.NORTH);
-		top.add(DesignKit.pad(DesignKit.row(14, c.toArray(new JComponent[0])), 10, 14, 10, 14));
-		JPanel x = new JPanel(new BorderLayout());
-		x.add(DesignKit.pref(top, 10, 68), BorderLayout.NORTH);
-		x.add(editor(star(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), residentInspector(), kbLoaded()));
-		return x;
-	}
-
 	static JComponent entityInspector() {
 		return inspector(M, t("Entity type", "Tipo de entidade"), DesignKit.caption(t("Name", "Nome")), DesignKit.gap(3), DesignKit.field("Starship", ""), DesignKit.gap(14),
 				new JCheckBox(t("Ordered (such as time steps)", "Ordenado (como passos de tempo)")), DesignKit.gap(16), head(t("Entities", "Entidades"), t("Add…", "Adicionar…")), DesignKit.gap(6),
@@ -580,15 +557,36 @@ public class MebnEditor2Mockups extends JComponent {
 
 	// ---- results ----
 
-	static final Object[][] ANSWER = { { "Hi", .1391 }, { "Low", .0437 }, { "Medium", .0714 }, { "Un", .7458 } };
+	static final Object[][] ANSWER = { { "Hi", .13914, .151101 }, { "Low", .0437158, .05851 }, { "Medium", .0713592, .0800567 }, { "Un", .745785, .710332 } };
 
-	static JComponent results() {
+	/** One row of the evidence list: Core's check mark, the node and its value; × only for what the user added here. */
+	static JComponent seen(String name, String value, boolean added) {
+		return DesignKit.item(-4, DesignKit.icon(18, 14, g -> {
+			g.setColor(DesignKit.p.evidence());
+			g.fill(new Ellipse2D.Double(2.5, .5, 13, 13));
+			g.setColor(DesignKit.panel());
+			g.setStroke(new BasicStroke(1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			Path2D p = new Path2D.Double();
+			p.moveTo(6, 7.2);
+			p.lineTo(8.2, 9.4);
+			p.lineTo(12.2, 4.8);
+			g.draw(p);
+		}), name, added ? value + "   ×" : value, false);
+	}
+
+	/**
+	 * The answer in Core's layout: evidence and nodes on the left, the asked node on the right.
+	 *
+	 * @param added the user has observed HarmPotential(ST3, T0) = false in the network
+	 */
+	static JComponent results(boolean added) {
+		int now = added ? 2 : 1;
 		JPanel bars = new JPanel() {
 			@Override
 			protected void paintComponent(Graphics g0) {
 				Graphics2D g = DesignKit.aa(g0);
 				for (int i = 0; i < ANSWER.length; i++) {
-					double v = (Double) ANSWER[i][1];
+					double v = (Double) ANSWER[i][now], before = (Double) ANSWER[i][1];
 					boolean top = v > .5;
 					g.setFont(DesignKit.font(top ? Font.BOLD : Font.PLAIN, 13f));
 					g.setColor(DesignKit.p.text());
@@ -599,78 +597,109 @@ public class MebnEditor2Mockups extends JComponent {
 					g.fill(new RoundRectangle2D.Double(0, 20 + i * 36, getWidth(), 7, 7, 7));
 					g.setColor(DesignKit.bar(top));
 					g.fill(new RoundRectangle2D.Double(0, 20 + i * 36, getWidth() * v, 7, 7, 7));
+					if (added) {
+						g.setColor(DesignKit.p.text());
+						g.fill(new Rectangle2D.Double(getWidth() * before - 1, 17 + i * 36, 2, 13));
+					}
+				}
+				if (added) {
+					g.fill(new Rectangle2D.Double(1, 148, 2, 11));
+					g.setFont(DesignKit.font(Font.PLAIN, 11.5f));
+					g.setColor(DesignKit.p.mutedText());
+					g.drawString(t("before what you added", "antes do que você adicionou"), 9f, 158f);
 				}
 				g.dispose();
 			}
 		};
 		bars.setOpaque(false);
-		bars.setPreferredSize(new Dimension(220, 144));
+		bars.setPreferredSize(new Dimension(220, added ? 164 : 144));
 		DesignKit.wide(bars);
-		String[][] seen = { { "CloakMode(ST1)", "false" }, { "CloakMode(ST2)", "true" }, { "CloakMode(ST4)", "true" } };
-		List<JComponent> c = new ArrayList<>(List.of(DesignKit.caption(t("Answer", "Resposta")), DesignKit.gap(2), DesignKit.section("DangerToSelf(ST0, T0)"), DesignKit.gap(12), bars, DesignKit.gap(4),
-				DesignKit.row(8, DesignKit.button(t("Ask again…", "Perguntar de novo…")), DesignKit.button(t("Copy", "Copiar")), DesignKit.push()), DesignKit.gap(18),
-				DesignKit.row(0, DesignKit.strong(t("Evidence", "Evidências")), DesignKit.push(), DesignKit.caption(t("18 from the knowledge base", "18 da base"))), DesignKit.gap(4)));
-		for (String[] n : seen) {
-			c.add(DesignKit.item(-4, null, n[0], "✓ " + n[1], false));
+		List<JComponent> a = new ArrayList<>(List.of(DesignKit.section("DangerToSelf(ST0, T0)"), DesignKit.gap(12), bars, DesignKit.gap(8)));
+		if (added) {
+			a.addAll(List.of(DesignKit.wrapped(t("Your observation lowered <b>Un</b> from 74.6% to 71.0%.", "Sua observação reduziu <b>Un</b> de 74,6% para 71,0%."), 186, 12.5f, DesignKit.p.text()), DesignKit.gap(12)));
 		}
-		c.addAll(List.of(DesignKit.row(0, DesignKit.link(t("Show all 18", "Mostrar as 18")), DesignKit.push()), DesignKit.gap(6),
-				DesignKit.wrapped(t("Click a state in the network to try “what if”.", "Clique em um estado da rede para testar um “e se”."), 170, DesignKit.CAPTION, DesignKit.p.mutedText()), DesignKit.gap(16), DesignKit.strong(t("Nodes", "Nós")), DesignKit.gap(6),
+		a.addAll(List.of(DesignKit.row(8, DesignKit.button(t("Ask again…", "Perguntar de novo…")), DesignKit.button(t("Copy", "Copiar")), DesignKit.push()), DesignKit.gap(20), head(t("Depends on", "Depende de"), t("Open its MFrag", "Abrir a MFrag")), DesignKit.gap(4)));
+		String[][] on = { { "HarmPotential(ST1, T0)", "false 95.0%" }, { "HarmPotential(ST2, T0)", "true 100.0%" }, { "HarmPotential(ST3, T0)", added ? "false ✓" : "true 61.2%" }, { "HarmPotential(ST4, T0)", "true 90.8%" } };
+		for (String[] n : on) {
+			a.add(DesignKit.item(-8, null, n[0], DesignKit.pt ? n[1].replace('.', ',') : n[1], false));
+		}
+		a.addAll(List.of(DesignKit.row(0, DesignKit.link(t("Show all 8", "Mostrar os 8")), DesignKit.push())));
+		List<JComponent> c = new ArrayList<>(List.of(DesignKit.row(0, DesignKit.section(t("Evidence", "Evidências")), DesignKit.push(), DesignKit.caption(added ? "19" : "18")), DesignKit.gap(8)));
+		if (added) {
+			c.addAll(List.of(DesignKit.row(0, DesignKit.caption(t("Added here", "Adicionadas aqui")), DesignKit.push(), DesignKit.link(t("Clear what I added", "Limpar o que adicionei"))), DesignKit.gap(2), seen("HarmPotential(ST3, T0)", "false", true), DesignKit.gap(10)));
+		}
+		c.addAll(List.of(DesignKit.caption(t("From the knowledge base", "Da base de conhecimento")), DesignKit.gap(2), seen("CloakMode(ST1)", "false", false), seen("CloakMode(ST2)", "true", false), seen("CloakMode(ST4)", "true", false),
+				seen("StarshipClass(ST1)", "Freighter", false), DesignKit.gap(2), DesignKit.row(0, DesignKit.link(t("Show all 18", "Mostrar as 18")), DesignKit.push()), DesignKit.gap(18), DesignKit.section(t("Nodes", "Nós")), DesignKit.gap(8),
 				DesignKit.search(t("Filter 41 nodes", "Filtrar 41 nós")), DesignKit.gap(6)));
-		for (String[] n : new String[][] { { "CloakMode(ST3)", "false 61.0%" }, { "DangerToSelf(ST0, T0)", "Un 74.6%" }, { "HarmPotential(ST1, T0)", "false 95.0%" } }) {
+		for (String[] n : new String[][] { { "CloakMode(ST3)", added ? "false 81.4%" : "false 61.0%" }, { "DangerToSelf(ST0, T0)", added ? "Un 71.0%" : "Un 74.6%" }, { "HarmPotential(ST1, T0)", "false 95.0%" }, { "HarmPotential(ST2, T0)", "true 100.0%" }, { "HarmPotential(ST4, T0)", "true 90.8%" } }) {
 			c.add(DesignKit.item(-4, null, n[0], DesignKit.pt ? n[1].replace('.', ',') : n[1], n[0].startsWith("DangerToSelf")));
 		}
 		JPanel left = DesignKit.panel(new BorderLayout());
-		left.add(DesignKit.pad(DesignKit.all(c), 14, 14, 10, 14));
-		Object[][][] species = { { { "Cardassian", .2357 }, { "Friend", .2031 }, { "Klingon", .1583 }, { "Romulan", .1487 }, { "Unknown", .2541 } },
-				{ { "Cardassian", 0.0 }, { "Friend", 0.0 }, { "Klingon", .1583 }, { "Romulan", .8409 }, { "Unknown", .0008 } },
-				{ { "Absurd", .0000709759 }, { "Cardassian", .1768 }, { "Friend", .1980 }, { "Klingon", .2338 }, { "Romulan", .3218 }, { "Unknown", .0696 } },
-				{ { "Cardassian", 0.0 }, { "Friend", 0.0 }, { "Klingon", .2894 }, { "Romulan", .7082 }, { "Unknown", .0024 } } };
-		double[][] harm = { { .05, .95 }, { 1, 0 }, { .6121, .3879 }, { .9081, .0919 } };
+		left.add(DesignKit.pad(DesignKit.all(c), 14, 12, 10, 12));
+		Object[][][] species = { { { "Cardassian", .235728 }, { "Friend", .203089 }, { "Klingon", .158342 }, { "Romulan", .148704 }, { "Unknown", .254138 } },
+				{ { "Cardassian", 0.0 }, { "Friend", 0.0 }, { "Klingon", .158345 }, { "Romulan", .840866 }, { "Unknown", .000788804 } },
+				added ? new Object[][] { { "Absurd", .000182977 }, { "Cardassian", .218302 }, { "Friend", .287609 }, { "Klingon", .158566 }, { "Romulan", .209769 }, { "Unknown", .125572 } }
+						: new Object[][] { { "Absurd", .0000709759 }, { "Cardassian", .176781 }, { "Friend", .197981 }, { "Klingon", .233766 }, { "Romulan", .321824 }, { "Unknown", .069577 } },
+				{ { "Cardassian", 0.0 }, { "Friend", 0.0 }, { "Klingon", .289401 }, { "Romulan", .708223 }, { "Unknown", .00237561 } } };
+		double[][] harm = { { .05, .95 }, { 1, 0 }, added ? new double[] { 0, 1 } : new double[] { .612104, .387896 }, { .908063, .0919366 } };
 		JComponent net = new JComponent() {
 			@Override
 			protected void paintComponent(Graphics g0) {
 				Graphics2D g = DesignKit.aa(g0);
 				DesignKit.grid(g, getWidth(), getHeight());
-				int w = 226, gap = 20, x0 = (getWidth() - 4 * w - 3 * gap) / 2;
-				double qx = getWidth() / 2.0 - 140, qy = 482;
+				int up = Math.max(0, 616 - getHeight()); // a lower window moves the network up
+				g.translate(0, -up);
+				int w = 172, gap = 12, x0 = (getWidth() - 4 * w - 3 * gap) / 2;
+				double qx = getWidth() / 2.0 - 110, qy = 482;
 				for (int i = 0; i < 4; i++) {
 					double x = x0 + i * (w + gap);
-					double to = qx + 40 + i * 66;
+					double to = qx + 32 + i * 52;
 					Path2D c = new Path2D.Double();
 					// the species card's arc passes beside the harm card below it
 					double side = x + (i < 2 ? w + gap / 2.0 : -gap / 2.0);
 					c.moveTo(x + (i < 2 ? w - 24 : 24), 219 + (species[i].length - 5) * 19);
 					c.curveTo(side, 245, side, 280, side, 330);
-					c.curveTo(side, 440, to - (i < 2 ? 14 : -14), 440, to - (i < 2 ? 14 : -14), qy - 8);
+					c.curveTo(side, 440, to - (i < 2 ? 11 : -11), 440, to - (i < 2 ? 11 : -11), qy - 8);
 					g.setColor(DesignKit.p.arc());
 					g.setStroke(new BasicStroke(1.5f));
 					g.draw(c);
-					DesignKit.head(g, to - (i < 2 ? 14 : -14), qy - 1, Math.PI / 2, DesignKit.p.arc());
+					DesignKit.head(g, to - (i < 2 ? 11 : -11), qy - 1, Math.PI / 2, DesignKit.p.arc());
 					Path2D h = new Path2D.Double();
 					h.moveTo(x + w / 2.0, 378);
-					h.curveTo(x + w / 2.0, 440, to + (i < 2 ? 10 : -10), 425, to + (i < 2 ? 10 : -10), qy - 8);
+					h.curveTo(x + w / 2.0, 440, to + (i < 2 ? 8 : -8), 425, to + (i < 2 ? 8 : -8), qy - 8);
 					g.draw(h);
-					DesignKit.head(g, to + (i < 2 ? 10 : -10), qy - 1, Math.PI / 2, DesignKit.p.arc());
+					DesignKit.head(g, to + (i < 2 ? 8 : -8), qy - 1, Math.PI / 2, DesignKit.p.arc());
 				}
 				for (int i = 0; i < 4; i++) {
 					double x = x0 + i * (w + gap);
 					DesignKit.beliefCard(g, x, 86, w, "OperatorSpecies(ST" + (i + 1) + ")", species[i], false);
 					DesignKit.beliefCard(g, x, 300, w, "HarmPotential(ST" + (i + 1) + ", T0)", new Object[][] { { "true", harm[i][0] }, { "false", harm[i][1] } }, false);
 				}
-				DesignKit.beliefCard(g, qx, qy, 280, "DangerToSelf(ST0, T0)", ANSWER, true);
+				DesignKit.beliefCard(g, qx, qy, 220, "DangerToSelf(ST0, T0)", java.util.Arrays.stream(ANSWER).map(r -> new Object[] { r[0], r[now] }).toArray(Object[][]::new), true);
+				if (added) {
+					double x = x0 + 2 * (w + gap);
+					g.setColor(DesignKit.p.evidence());
+					g.setStroke(new BasicStroke(2.2f));
+					g.draw(new RoundRectangle2D.Double(x, 300, w, 76, 16, 16));
+					g.setColor(DesignKit.alpha(DesignKit.p.evidence(), 34));
+					g.fill(new Rectangle2D.Double(x + 1, 353, w - 2, 19));
+					g.setColor(DesignKit.p.evidence());
+					g.fill(new RoundRectangle2D.Double(x + w - 47, 359, 36, 6, 6, 6));
+				}
+				g.translate(0, up);
 				zoom(g, getWidth() - 20, getHeight() - 16);
 				g.dispose();
 			}
 		};
 		net.setLayout(null);
 		JPanel tools = DesignKit.filled(new BorderLayout(), DesignKit.panel());
-		tools.add(DesignKit.row(8, DesignKit.body(t("Show", "Mostrar")), DesignKit.fixed(DesignKit.combo(t("The answer and its parents", "A resposta e seus pais")), 230),
-				DesignKit.caption(t("9 of 41 nodes · absurd shown only where it is possible", "9 de 41 nós · absurd só aparece onde é possível")), DesignKit.push(), DesignKit.button(t("Save network…", "Salvar rede…")), DesignKit.button(t("Save as picture…", "Salvar como imagem…"))));
+		tools.add(DesignKit.row(8, DesignKit.body(t("Show", "Mostrar")), DesignKit.fixed(DesignKit.combo(t("The answer and its parents", "A resposta e seus pais")), 210),
+				DesignKit.caption(t("9 of 41 nodes", "9 de 41 nós")), DesignKit.push(), DesignKit.button(t("Save network…", "Salvar rede…")), DesignKit.button(t("Save as picture…", "Salvar como imagem…"))));
 		DesignKit.pad(DesignKit.edge(tools, 0, 0, 1, 0), 7, 14, 7, 14);
 		JPanel centre = DesignKit.panel(new BorderLayout());
 		centre.add(tools, BorderLayout.NORTH);
 		centre.add(net);
-		return editor(star(), 2, left, centre, null, t("Built from 36 observations: 41 nodes, 68 arcs.", "Construída com 36 observações: 41 nós, 68 arcos."));
+		return editor(star(), 2, left, centre, inspector(R, t("Answer", "Resposta"), a.toArray(new JComponent[0])), added ? t("HarmPotential(ST3, T0) observed as false.", "HarmPotential(ST3, T0) observado como false.") : t("Built from 36 observations: 41 nodes, 68 arcs.", "Construída com 36 observações: 41 nós, 68 arcos."));
 	}
 
 	// ---- the whole MTheory ----
