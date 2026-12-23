@@ -147,6 +147,15 @@ contract (§1):
       while it fails, and the TL's pre-tag GO needs it green. It isn't run on `main` or on other pull requests, where
       `versions.txt` may name the next patch, which has no section until its release.
     - A frozen section (above) is never renamed to fix this: the missing version gets a new section of its own.
+  - **A core release may carry an older plug-in** (the Uber TL's ruling, 2026-12-23, #2856). A plug-in can be cut or
+    published again between a core release's cut and its tag: 4.51.0 carries MEBN 1.23.0, and MEBN 1.23.1 was cut
+    before its tag. On a core release branch (`release/x.y.z`), in pull requests into it and on its tag:
+    - a whole `RELEASE.txt` section may be missing when `versions.txt` names an older version of that module
+      (`--check-frozen-pr`, `--check-shipped-notes`);
+    - `versions.txt` may name an older released version of a plug-in, never of the core (`check_version_steps.py`).
+
+    An edit inside a frozen section still fails, and so does dropping the section of the carried version or an older
+    one. Each check prints a line for every case it lets through. On main and on product branches nothing changes.
 - **The JPF descriptor follows.** The core's plug-in descriptor (`unbbayes.util.extension.core`) takes
   the Maven version from that release on. Today it's set by hand, and plug-ins import versions from
   4.11.4 to 4.22.19.
