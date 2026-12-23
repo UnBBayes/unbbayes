@@ -59,7 +59,9 @@ if [ "$1" != "--no-build" ]; then
 		grep -q "<packaging>pom</packaging>" "modules/$m/pom.xml" && continue
 		ls "modules/$m"/target/*.zip > /dev/null 2>&1 && continue
 		id="$(sed -n '/<parent>/,/<\/parent>/d; s:.*<artifactId>\(.*\)</artifactId>.*:\1:p' "modules/$m/pom.xml" | head -1)"
-		echo "  no ZIP for $m: $(grep -m1 "on project $id:" "$ROOT/target/modules-assembly.log" | sed -E "s/.*on project [^:]+: //" | cut -c1-160)"
+		# a module whose goal did not fail (a library with no assembly) is not listed, as in the loop this replaced
+		why="$(grep -m1 "on project $id:" "$ROOT/target/modules-assembly.log" | sed -E "s/.*on project [^:]+: //" | cut -c1-160)"
+		[ -n "$why" ] && echo "  no ZIP for $m: $why"
 	done
 fi
 
