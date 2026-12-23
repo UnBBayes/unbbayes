@@ -22,8 +22,8 @@ import org.junit.runners.Parameterized.Parameters;
  * Golden tests of the shipped MEBN examples (#1771): every case of {@code golden/cases.json} loads its example (UBF model and
  * PR-OWL 1 ontology, with its PowerLoom facts when the case names them), asks the questions {@link GoldenCases} derives from
  * the model, and compares every answer with the committed expected file {@code golden/expected/<id>.json}: the same
- * questions, the same SSBN size, the same states and the same posteriors within 1e-6; a question the engine cannot answer
- * must fail with the same error code.
+ * questions, the same SSBN size, the same states and the same posteriors within 1e-6, each answer divided by its own sum,
+ * which must be 1 within 5e-5 (#2851); a question the engine cannot answer must fail with the same error code.
  *
  * <p>The same run checks the LPD tables (#2012): every table the compiler filled in those SSBNs must equal the stored one in
  * {@code golden/tables/<id>.json} within 1e-12, and each stored table's SHA-256 must match its stored values. The same keys
@@ -152,14 +152,29 @@ public class MebnExampleGoldenTest {
 			assertEquals(q + ": states", ea.getJSONArray("states").toString(), aa.getJSONArray("states").toString());
 			JSONArray ep = ea.getJSONArray("marginals");
 			JSONArray ap = aa.getJSONArray("marginals");
+			assertEquals(q + ": number of probabilities", ep.length(), ap.length());
+			double wantSum = sum(q + ": the stored answer", ep);
+			double gotSum = sum(q + ": the answer", ap);
 			for (int s = 0; s < ep.length(); s++) {
-				double want = ep.getDouble(s);
-				double got = ap.getDouble(s);
-				if (Math.abs(want - got) > GoldenCases.TOL) {
+				double want = ep.getDouble(s) / wantSum;
+				double got = ap.getDouble(s) / gotSum;
+				if (!(Math.abs(want - got) <= GoldenCases.TOL)) {
 					fail(q + ": P(" + ea.getJSONArray("states").getString(s) + ") is " + got + ", expected " + want
-							+ " (within " + GoldenCases.TOL + ")");
+							+ " (within " + GoldenCases.TOL + "; each answer divided by its sum)");
 				}
 			}
 		}
+	}
+
+	/** @return the sum of an answer's probabilities, which must be 1 within {@link GoldenCases#SUM_TOL} */
+	private static double sum(String what, JSONArray probabilities) {
+		double sum = 0;
+		for (int s = 0; s < probabilities.length(); s++) {
+			sum += probabilities.getDouble(s);
+		}
+		if (!(Math.abs(sum - 1) <= GoldenCases.SUM_TOL)) {
+			fail(what + " " + probabilities + " sums to " + sum + ", not to 1 (within " + GoldenCases.SUM_TOL + ")");
+		}
+		return sum;
 	}
 }
