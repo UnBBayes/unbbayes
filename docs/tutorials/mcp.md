@@ -244,6 +244,8 @@ want to share, keep `--read-only` on, and stop the tunnel when you are done.
 
 ## 9. How sure is the answer? Ranges and bounds
 
+This step needs MCP 1.3.0 or later. Its downloads already include the UnBBayes core that `bounds` needs (4.51.0).
+
 A published number often comes as a range: "the sensitivity is between 0.85 and 0.95". When Claude enters a
 table with `set_cpt`, it can record that range next to the number (`range`, with the `source` and `reference`),
 and `bounds` then answers with the lowest and the highest probability over every choice of numbers inside
@@ -290,8 +292,8 @@ The ranges are saved with the network, in `DiseaseTest.net.provenance.json` next
 `bounds` gives the same answer after `save_network` and `open_network`. The maths and the limits are in the
 [design note](../design/interval-answers.md).
 
-The desktop editor shows the same answer. Save the network (`save_network`), open the `.net` file in UnBBayes and
-compile it: under the evidence tree, **Bounds from the tables' ranges** gives the lowest and highest probability of
+The desktop editor shows the same answer, from UnBBayes 4.51.0. Save the network (`save_network`), open the `.net`
+file in UnBBayes and compile it: under the evidence tree, **Bounds from the tables' ranges** gives the lowest and highest probability of
 each state of the node you choose, with the method, and follows the findings you set by double-clicking a state.
 It reads the ranges from the side file, and it appears only for a network saved with ranges.
 

@@ -14,6 +14,55 @@ later.)
 [user guide](../user-guide/mcp.md) covers every tool, setting and limit. This page is the install and
 reference page.
 
+## What's new in 1.3.0
+
+Two new tools (38 in all), and UnBBayes core 4.51.0 inside the downloads.
+
+- **`bounds`: how sure is the answer?** When a table's numbers were entered with ranges ("between 0.85 and 0.95"),
+  it gives the lowest and the highest probability of each state, and says whether they are exact or an outer
+  interval. The [tutorial's step 9](../tutorials/mcp.md#9-how-sure-is-the-answer-ranges-and-bounds) has an example.
+- **`layout_network`: a tidy drawing in one step.** It arranges the network in layers, causes above effects, so the
+  file is readable when you open it in the UnBBayes window. `undo` puts every node back.
+- **Network names can have spaces and accents,** such as "Triagem do câncer", in `new_network` and `create_network`.
+- **`set_cpt` and `suggest_cpt` take one flat list of numbers,** row after row. Before, a table with parents needed one
+  list per row and the call failed otherwise.
+
+## What's new in 1.2.3
+
+A patch: the server's tools are the same as 1.2.2 (36).
+
+- **Nodes the server places by default no longer overlap.** `add_node` without `x` and `y`, `create_network` and
+  `bayes_update` now put nodes 300 px apart across and 254 px down, enough for a belief card (250 px wide) once the
+  network is compiled. Before, they were 160 px apart and a second test's card was drawn over the first's. Positions
+  you give with `x` and `y` are unchanged. The server places them itself, so the fix does not wait for a core release.
+
+## What's new in 1.2.2
+
+A patch: the server's tools are the same as 1.2.1 (36).
+
+- **`create_network` works in Claude Desktop.** Its result no longer fails the output schema that Claude Desktop
+  checks: `defaultTables` lists plain node names again, as the schema says, and the new `defaultTableReasons` says
+  why each table was left at its default. A failed `create_network` leaves the open network as it was.
+- **The gallery's networks open by name in the extension.** `child`, `hailfinder`, `insurance`, `sachs` and
+  `win95pts` are bundled with it, read-only, with their attribution, and open by name, with or without `.net`
+  (`insurance` is enough). When a file cannot be opened, the error names
+  the networks folder and the bundled networks and says to copy the file into the networks folder.
+- **The publish job runs at a release tag.** Its condition no longer skips `mcp-v1.2.1`-style tags.
+
+## What's new in 1.2.1
+
+A small release: the server's tools are the same as 1.2.0 (36).
+
+- **`unbbayes-mcp --version`** prints the server's version and exits, and a misspelt option is named in the error
+  (`unknown option: --x`) instead of "missing value after".
+- **Every download is on the release page.** The zips with their own Java for Linux, Windows and macOS with Intel
+  are attached, with `SHA256SUMS`, as the Apple-silicon one is. They were missing from the 1.2.0 page and have been
+  added there too (`SHA256SUMS-platforms`).
+- **A worked gallery demo.** [Ask a gallery network a question through Claude](../tutorials/mcp-gallery.md) opens the
+  Insurance network, enters a teenager's severe accident and checks the answer against pgmpy.
+- **Registry listing, prepared.** The entry for the official MCP registry is in the repository
+  (see [Registry listings](#registry-listings)); nothing is listed until its owner approves.
+
 ## What's new in 1.2.0
 
 UnBBayes now works from ChatGPT and claude.ai as well. The server's behaviour is the same as 1.1.0.
@@ -65,7 +114,7 @@ and, in the per-system zips, `runtime/`, the Java the server runs on. Check that
 
 ```sh
 ~/Applications/unbbayes-mcp/unbbayes-mcp --help
-~/Applications/unbbayes-mcp/unbbayes-mcp --version   # prints the version, coming in 1.2.1, for example "unbbayes-mcp 1.2.1"
+~/Applications/unbbayes-mcp/unbbayes-mcp --version   # prints the version (1.2.1 and later), for example "unbbayes-mcp 1.2.1"
 ```
 
 A misspelt option is named in the error (`unknown option: --x`), followed by the same help text.
@@ -404,8 +453,8 @@ tools/release/mcp/package.sh jlink windows-x64 "$jdk"
 ```
 
 `smoke-test.sh` unpacks nothing: give it an unzipped folder. It starts the launcher, sends
-`initialize`, `tools/list`, `open_network` (asia.net) and `query` over stdin, and checks the
-answers; `--no-system-java` hides the system's Java and checks that the server ran on the bundled
+`initialize`, `tools/list`, `open_network` (asia.net) and `query` over stdin, then the tutorial's step 9 up to
+`bounds`, and checks the answers; `--no-system-java` hides the system's Java and checks that the server ran on the bundled
 `runtime/`. The **MCP packages** workflow (`.github/workflows/mcp-packages.yml`) builds every zip
 on Linux and runs the smoke test on Linux, Windows and macOS, on every change to the server;
 on `main` and when started by hand (`workflow_dispatch`) it also keeps the zips as workflow

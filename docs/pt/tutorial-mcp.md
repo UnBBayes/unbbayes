@@ -243,6 +243,9 @@ compartilhar, mantenha `--read-only` ligado e encerre o túnel ao terminar.
 
 ## 9. Quão certa é a resposta? Intervalos e limites
 
+Este passo precisa do MCP 1.3.0 ou mais novo. Os arquivos para baixar já trazem o núcleo do UnBBayes de que `bounds`
+precisa (4.51.0).
+
 Um número publicado muitas vezes vem como intervalo: "a sensibilidade fica entre 0,85 e 0,95". Quando o Claude
 preenche uma tabela com `set_cpt`, ele pode registrar esse intervalo junto do número (`range`, com `source` e
 `reference`), e `bounds` responde então com a menor e a maior probabilidade, sobre todas as escolhas de números
@@ -291,8 +294,8 @@ Os intervalos são salvos com a rede, em `DiseaseTest.net.provenance.json` ao la
 `bounds` dá a mesma resposta depois de `save_network` e `open_network`. A matemática e os limites estão na
 [nota de projeto](../design/interval-answers.md) (em inglês).
 
-O editor do desktop mostra a mesma resposta. Salve a rede (`save_network`), abra o arquivo `.net` no UnBBayes e
-compile: sob a árvore de evidências, **Limites pelos intervalos das tabelas** dá a menor e a maior probabilidade de
+O editor do desktop mostra a mesma resposta, a partir do UnBBayes 4.51.0. Salve a rede
+(`save_network`), abra o arquivo `.net` no UnBBayes e compile: sob a árvore de evidências, **Limites pelos intervalos das tabelas** dá a menor e a maior probabilidade de
 cada estado do nó escolhido, com o método, e acompanha os achados que você informa com um clique duplo num estado.
 Ele lê os intervalos do arquivo de procedência e só aparece para uma rede salva com intervalos. (A figura mostra a
 interface em inglês.)

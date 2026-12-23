@@ -16,6 +16,55 @@ ferramentas e mais soluções de problemas estão no guia em inglês,
 [guia do usuário](guia-mcp.md) cobre cada ferramenta, configuração e limite. Esta página é a de instalação e
 referência.
 
+## Novidades da 1.3.0
+
+Duas ferramentas novas (38 ao todo), e o núcleo 4.51.0 do UnBBayes dentro dos arquivos para baixar.
+
+- **`bounds`: quão certa é a resposta?** Quando os números de uma tabela foram informados com intervalos ("entre 0,85
+  e 0,95"), ela dá a menor e a maior probabilidade de cada estado, e diz se são exatas ou um intervalo externo. O
+  [passo 9 do tutorial](tutorial-mcp.md#9-quão-certa-é-a-resposta-intervalos-e-limites) tem um exemplo.
+- **`layout_network`: um desenho arrumado num passo.** Organiza a rede em camadas, causas acima dos efeitos, para o
+  arquivo ficar legível quando você o abre na janela do UnBBayes. `undo` devolve cada nó ao seu lugar.
+- **Os nomes de rede podem ter espaços e acentos,** como "Triagem do câncer", em `new_network` e `create_network`.
+- **`set_cpt` e `suggest_cpt` aceitam uma lista única de números,** linha após linha. Antes, uma tabela com pais
+  precisava de uma lista por linha, e a chamada falhava sem isso.
+
+## Novidades da 1.2.3
+
+Uma correção: as ferramentas do servidor são as mesmas da 1.2.2 (36).
+
+- **Os nós que o servidor posiciona por padrão não se sobrepõem mais.** `add_node` sem `x` e `y`, `create_network` e
+  `bayes_update` agora afastam os nós 300 px na horizontal e 254 px na vertical, o bastante para um cartão de
+  crença (250 px de largura) depois de compilar a rede. Antes eram 160 px e o cartão de um segundo teste cobria o
+  do primeiro. As posições dadas com `x` e `y` não mudam. O próprio servidor posiciona os nós, então a correção não espera uma versão nova do núcleo.
+
+## Novidades da 1.2.2
+
+Uma correção: as ferramentas do servidor são as mesmas da 1.2.1 (36).
+
+- **`create_network` funciona no Claude Desktop.** O resultado dele não falha mais no esquema de saída que o Claude
+  Desktop confere: `defaultTables` volta a listar os nomes dos nós, como o esquema diz, e o novo
+  `defaultTableReasons` diz por que cada tabela ficou no padrão. Um `create_network` que falha deixa a rede aberta
+  como estava.
+- **As redes da galeria abrem pelo nome na extensão.** `child`, `hailfinder`, `insurance`, `sachs` e `win95pts`
+  vêm junto, só para leitura, com a atribuição, e abrem pelo nome, com ou sem `.net` (`insurance` basta). Quando um arquivo não abre, o erro cita a pasta de redes e as redes
+  incluídas e diz para copiar o arquivo para a pasta de redes.
+- **O job de publicação roda numa tag de versão.** A condição dele não pula mais tags no estilo `mcp-v1.2.1`.
+
+## Novidades da 1.2.1
+
+Uma versão pequena: as ferramentas do servidor são as mesmas da 1.2.0 (36).
+
+- **`unbbayes-mcp --version`** mostra a versão do servidor e termina, e uma opção digitada errado é citada no erro
+  (`unknown option: --x`) em vez de "missing value after".
+- **Todos os downloads estão na página da versão.** Os zips com Java próprio para Linux, Windows e macOS com Intel
+  foram anexados, com o `SHA256SUMS`, como o de Apple silicon. Faltavam na página da 1.2.0 e foram acrescentados lá
+  também (`SHA256SUMS-platforms`).
+- **Uma demonstração com uma rede da galeria.** [Faça uma pergunta a uma rede da galeria pelo Claude](../pt/tutorial-mcp-galeria.md)
+  abre a rede Insurance, lança o acidente grave de um adolescente e confere a resposta com o pgmpy.
+- **Listagem em registros, preparada.** A entrada do registro oficial de servidores MCP está no repositório; nada é
+  listado até o dono aprovar.
+
 ## Novidades da 1.2.0
 
 O UnBBayes agora funciona também no ChatGPT e no claude.ai. O comportamento do servidor é o mesmo da 1.1.0.
@@ -68,7 +117,7 @@ nos zips de cada sistema, `runtime/`, o Java em que o servidor roda. Confira se 
 
 ```sh
 ~/Applications/unbbayes-mcp/unbbayes-mcp --help
-~/Applications/unbbayes-mcp/unbbayes-mcp --version   # mostra a versão (vem na 1.2.1), por exemplo "unbbayes-mcp 1.2.1"
+~/Applications/unbbayes-mcp/unbbayes-mcp --version   # mostra a versão (1.2.1 ou mais nova), por exemplo "unbbayes-mcp 1.2.1"
 ```
 
 Uma opção digitada errado aparece no erro (`unknown option: --x`), seguida do mesmo texto de ajuda.
