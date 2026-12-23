@@ -53,7 +53,7 @@ public class MebnEditor2Mockups extends JComponent {
 				running = false;
 				return x;
 			});
-			s.put("07-query-problem", () -> editor(star(), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), queryPanel(2), t("No findings loaded.", "Nenhuma evidência carregada.")));
+			s.put("07-query-problem", () -> editor(new Doc(star().title, t("Knowledge base: empty", "Base: vazia"), null, null), 0, modelTab(), canvas(dangerToSelf("DangerToSelf")), queryPanel(2), t("No evidence loaded.", "Nenhuma evidência carregada.")));
 			s.put("08-results", MebnEditor2Mockups::results);
 			s.put("09-map", MebnEditor2Mockups::map);
 			s.put("10-options", MebnEditor2Mockups::options);
@@ -75,7 +75,7 @@ public class MebnEditor2Mockups extends JComponent {
 	}
 
 	static String kbLoaded() {
-		return t("Knowledge base loaded: 16 entities, 36 findings.", "Base de conhecimento carregada: 16 entidades, 36 evidências.");
+		return t("Knowledge base loaded: 16 entities, 36 observations.", "Base de conhecimento carregada: 16 entidades, 36 observações.");
 	}
 
 	// ---- the window ----
@@ -85,7 +85,7 @@ public class MebnEditor2Mockups extends JComponent {
 	}
 
 	static Doc star() {
-		return new Doc("Starship_MTheory — StarTrek.ubf", t("Knowledge base: 36 findings", "Base: 36 evidências"), null, null);
+		return new Doc("Starship_MTheory — StarTrek.ubf", t("Knowledge base: 36 observations", "Base: 36 observações"), null, null);
 	}
 
 	static JComponent frame(Doc d, JComponent content) {
@@ -128,8 +128,8 @@ public class MebnEditor2Mockups extends JComponent {
 	}
 
 	static JComponent header(Doc d, int mode) {
-		JComponent query = DesignKit.primary(t("Query…", "Consulta…"));
-		JComponent r = DesignKit.row(8, DesignKit.segments(mode, t("Model", "Modelo"), t("Map", "Mapa"), t("Results", "Resultados")), DesignKit.push(),
+		JComponent query = DesignKit.primary(t("Ask…", "Perguntar…"));
+		JComponent r = DesignKit.row(8, DesignKit.segments(mode, t("Model", "Modelo"), t("Map", "Mapa"), t("Beliefs", "Crenças")), DesignKit.push(),
 				DesignKit.menu(d.kb), DesignKit.menu(t("More", "Mais")), running ? disabled(query) : query);
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 		if (d.pluginTabs != null) {
@@ -146,7 +146,7 @@ public class MebnEditor2Mockups extends JComponent {
 				DesignKit.tool(DesignKit.glyph(DesignKit.Kind.INPUT), t("Input", "Entrada"), false),
 				DesignKit.tool(DesignKit.glyph(DesignKit.Kind.CONTEXT), t("Context", "Contexto"), false),
 				DesignKit.tool(DesignKit.glyph(DesignKit.Kind.VARIABLE), t("Variable", "Variável"), false),
-				DesignKit.tool(DesignKit.edgeIcon(), t("Edge", "Arco"), false)));
+				DesignKit.tool(DesignKit.edgeIcon(), t("Arc", "Arco"), false)));
 		// Always there: MEBN itself brings one plug-in node type, Identity.
 		c.add(DesignKit.bar());
 		JLabel more = DesignKit.body(t("More nodes", "Mais nós"));
@@ -191,7 +191,7 @@ public class MebnEditor2Mockups extends JComponent {
 
 	static JComponent side(int tab, JComponent body) {
 		JPanel x = DesignKit.panel(new BorderLayout());
-		x.add(DesignKit.tabs(tab, t("Model", "Modelo"), t("Variables", "Variáveis"), t("Entities", "Entidades"), t("Findings", "Evidências")), BorderLayout.NORTH);
+		x.add(DesignKit.tabs(tab, t("Model", "Modelo"), t("Variables", "Variáveis"), t("Entities", "Entidades"), t("Evidence", "Evidências")), BorderLayout.NORTH);
 		x.add(DesignKit.pad(body, 10, 10, 10, 10));
 		return x;
 	}
@@ -240,7 +240,7 @@ public class MebnEditor2Mockups extends JComponent {
 		String[][] f = { { "CloakMode(st)", "3" }, { "DangerToOthers(s, t)", "0" }, { "DangerToSelf(s, t)", "0" }, { "DistFromOwn(st, t)", "4" }, { "HarmPotential(st, t)", "0" },
 				{ "IsOwnStarship(st)", "5" }, { "ItExists(st)", "5" }, { "OperatorSpecies(st)", "0" }, { "SRClass(sr, t)", "3" }, { "SRDistance(sr, t)", "3" },
 				{ "StarshipClass(st)", "2" }, { "StarshipZone(st)", "4" }, { "Subject(sr)", "3" }, { "ZoneEShips(z)", "0" }, { "ZoneFShips(z)", "0" }, { "ZoneMD(z, t)", "2" }, { "ZoneNature(z)", "2" } };
-		List<JComponent> c = new ArrayList<>(List.of(DesignKit.search(t("Filter findings", "Filtrar evidências")), DesignKit.gap(8)));
+		List<JComponent> c = new ArrayList<>(List.of(DesignKit.search(t("Filter evidence", "Filtrar evidências")), DesignKit.gap(8)));
 		for (String[] x : f) {
 			c.add(DesignKit.item(0, DesignKit.glyph(R), x[0], x[1].equals("0") ? "" : x[1], x[0].startsWith("StarshipClass")));
 		}
@@ -351,9 +351,9 @@ public class MebnEditor2Mockups extends JComponent {
 	}
 
 	static JComponent findingInspector() {
-		return inspector(R, "StarshipClass(st)", head(t("Findings", "Evidências"), null), DesignKit.gap(6), known("ST1", "Freighter"), DesignKit.gap(4), known("ST2", "WarBird"), DesignKit.gap(20),
-				head(t("Add a finding", "Adicionar evidência"), null), DesignKit.gap(8), DesignKit.caption("st · Starship"), DesignKit.gap(3), DesignKit.combo("ST3"), DesignKit.gap(10), DesignKit.caption(t("Value", "Valor")),
-				DesignKit.gap(3), DesignKit.combo("Freighter"), DesignKit.gap(12), DesignKit.row(8, DesignKit.primary(t("Add finding", "Adicionar evidência")), DesignKit.push()));
+		return inspector(R, "StarshipClass(st)", head(t("Evidence", "Evidências"), null), DesignKit.gap(6), known("ST1", "Freighter"), DesignKit.gap(4), known("ST2", "WarBird"), DesignKit.gap(20),
+				head(t("Add an observation", "Adicionar observação"), null), DesignKit.gap(8), DesignKit.caption("st · Starship"), DesignKit.gap(3), DesignKit.combo("ST3"), DesignKit.gap(10), DesignKit.caption(t("Value", "Valor")),
+				DesignKit.gap(3), DesignKit.combo("Freighter"), DesignKit.gap(12), DesignKit.row(8, DesignKit.primary(t("Add", "Adicionar")), DesignKit.push()));
 	}
 
 	static JComponent known(String who, String value) {
@@ -388,10 +388,10 @@ public class MebnEditor2Mockups extends JComponent {
 		c.add(time);
 		c.add(DesignKit.gap(14));
 		if (state == 2) {
-			c.add(DesignKit.note(t("<b>This model has no Starship or TimeStep entities yet.</b> Load findings, or add them in the Entities tab.",
+			c.add(DesignKit.note(t("<b>This model has no Starship or TimeStep entities yet.</b> Load evidence, or add them in the Entities tab.",
 					"<b>Este modelo ainda não tem entidades Starship ou TimeStep.</b> Carregue evidências ou adicione-as na aba Entidades."), 178, true));
 			c.add(DesignKit.gap(10));
-			c.add(DesignKit.row(8, DesignKit.button(t("Load findings…", "Carregar evidências…")), DesignKit.push()));
+			c.add(DesignKit.row(8, DesignKit.button(t("Load evidence…", "Carregar evidências…")), DesignKit.push()));
 		} else if (state == 1) {
 			JProgressBar b = new JProgressBar();
 			b.setIndeterminate(true);
@@ -401,14 +401,14 @@ public class MebnEditor2Mockups extends JComponent {
 			c.add(DesignKit.gap(12));
 			c.add(DesignKit.row(8, DesignKit.button(t("Cancel", "Cancelar")), DesignKit.push()));
 			c.add(DesignKit.gap(6));
-			c.add(DesignKit.wrapped(t("You can look around and save. Editing resumes when the query ends.", "Você pode navegar e salvar. A edição volta quando a consulta terminar."), 185, DesignKit.CAPTION,
+			c.add(DesignKit.wrapped(t("You can look around and save. Editing resumes when the answer is ready.", "Você pode navegar e salvar. A edição volta quando a resposta estiver pronta."), 185, DesignKit.CAPTION,
 					DesignKit.p.mutedText()));
 		} else {
-			c.add(DesignKit.caption(t("Uses the 36 findings in the knowledge base.", "Usa as 36 evidências da base de conhecimento.")));
+			c.add(DesignKit.caption(t("Uses the 36 observations in the knowledge base.", "Usa as 36 observações da base.")));
 			c.add(DesignKit.gap(12));
-			c.add(DesignKit.row(8, DesignKit.primary(t("Run query", "Executar consulta")), DesignKit.push()));
+			c.add(DesignKit.row(8, DesignKit.primary(t("Ask", "Perguntar")), DesignKit.push()));
 		}
-		return inspector(null, t("Query", "Consulta"), c.toArray(new JComponent[0]));
+		return inspector(null, t("Ask a question", "Fazer uma pergunta"), c.toArray(new JComponent[0]));
 	}
 
 	// ---- the MFrag canvas ----
@@ -495,7 +495,7 @@ public class MebnEditor2Mockups extends JComponent {
 	}
 
 	static void legend(Graphics2D g, int x, int y) {
-		Object[][] k = { { R, t("Resident: defined here", "Residente: definido aqui") }, { I, t("Input: from another MFrag", "Entrada: de outra MFrag") }, { C, t("Context: a condition", "Contexto: uma condição") },
+		Object[][] k = { { R, t("Resident: defined here", "Residente: definido aqui") }, { I, t("Input: a copy of a resident", "Entrada: uma cópia") }, { C, t("Context: a condition", "Contexto: condição") },
 				{ V, t("Variable", "Variável") } };
 		g.setFont(DesignKit.font(Font.PLAIN, 11.5f));
 		for (Object[] e : k) {
@@ -606,19 +606,24 @@ public class MebnEditor2Mockups extends JComponent {
 		bars.setOpaque(false);
 		bars.setPreferredSize(new Dimension(220, 144));
 		DesignKit.wide(bars);
-		String[][] nodes = { { "CloakMode(ST1)", "✓ false" }, { "CloakMode(ST2)", "✓ true" }, { "CloakMode(ST3)", "" }, { "CloakMode(ST4)", "✓ true" }, { "DangerToSelf(ST0, T0)", "" }, { "DistFromOwn(ST1, T0)", "✓" },
-				{ "DistFromOwn(ST2, T0)", "✓" }, { "DistFromOwn(ST3, T0)", "✓" }, { "DistFromOwn(ST4, T0)", "✓" }, { "HarmPotential(ST1, T0)", "" } };
+		String[][] seen = { { "CloakMode(ST1)", "false" }, { "CloakMode(ST2)", "true" }, { "CloakMode(ST4)", "true" } };
 		List<JComponent> c = new ArrayList<>(List.of(DesignKit.caption(t("Answer", "Resposta")), DesignKit.gap(2), DesignKit.section("DangerToSelf(ST0, T0)"), DesignKit.gap(12), bars, DesignKit.gap(4),
-				DesignKit.row(8, DesignKit.button(t("Ask again…", "Perguntar de novo…")), DesignKit.button(t("Copy", "Copiar")), DesignKit.push()), DesignKit.gap(18), DesignKit.strong(t("Nodes", "Nós")), DesignKit.gap(6),
+				DesignKit.row(8, DesignKit.button(t("Ask again…", "Perguntar de novo…")), DesignKit.button(t("Copy", "Copiar")), DesignKit.push()), DesignKit.gap(18),
+				DesignKit.row(0, DesignKit.strong(t("Evidence", "Evidências")), DesignKit.push(), DesignKit.caption(t("18 from the knowledge base", "18 da base"))), DesignKit.gap(4)));
+		for (String[] n : seen) {
+			c.add(DesignKit.item(-4, null, n[0], "✓ " + n[1], false));
+		}
+		c.addAll(List.of(DesignKit.row(0, DesignKit.link(t("Show all 18", "Mostrar as 18")), DesignKit.push()), DesignKit.gap(6),
+				DesignKit.wrapped(t("Click a state in the network to try “what if”.", "Clique em um estado da rede para testar um “e se”."), 170, DesignKit.CAPTION, DesignKit.p.mutedText()), DesignKit.gap(16), DesignKit.strong(t("Nodes", "Nós")), DesignKit.gap(6),
 				DesignKit.search(t("Filter 41 nodes", "Filtrar 41 nós")), DesignKit.gap(6)));
-		for (String[] n : nodes) {
-			c.add(DesignKit.item(-4, null, n[0], n[1], n[0].startsWith("DangerToSelf")));
+		for (String[] n : new String[][] { { "CloakMode(ST3)", "false 61.0%" }, { "DangerToSelf(ST0, T0)", "Un 74.6%" }, { "HarmPotential(ST1, T0)", "false 95.0%" } }) {
+			c.add(DesignKit.item(-4, null, n[0], DesignKit.pt ? n[1].replace('.', ',') : n[1], n[0].startsWith("DangerToSelf")));
 		}
 		JPanel left = DesignKit.panel(new BorderLayout());
 		left.add(DesignKit.pad(DesignKit.all(c), 14, 14, 10, 14));
 		Object[][][] species = { { { "Cardassian", .2357 }, { "Friend", .2031 }, { "Klingon", .1583 }, { "Romulan", .1487 }, { "Unknown", .2541 } },
 				{ { "Cardassian", 0.0 }, { "Friend", 0.0 }, { "Klingon", .1583 }, { "Romulan", .8409 }, { "Unknown", .0008 } },
-				{ { "Cardassian", .1768 }, { "Friend", .1980 }, { "Klingon", .2338 }, { "Romulan", .3218 }, { "Unknown", .0696 } },
+				{ { "Absurd", .0000709759 }, { "Cardassian", .1768 }, { "Friend", .1980 }, { "Klingon", .2338 }, { "Romulan", .3218 }, { "Unknown", .0696 } },
 				{ { "Cardassian", 0.0 }, { "Friend", 0.0 }, { "Klingon", .2894 }, { "Romulan", .7082 }, { "Unknown", .0024 } } };
 		double[][] harm = { { .05, .95 }, { 1, 0 }, { .6121, .3879 }, { .9081, .0919 } };
 		JComponent net = new JComponent() {
@@ -634,7 +639,7 @@ public class MebnEditor2Mockups extends JComponent {
 					Path2D c = new Path2D.Double();
 					// the species card's arc passes beside the harm card below it
 					double side = x + (i < 2 ? w + gap / 2.0 : -gap / 2.0);
-					c.moveTo(x + (i < 2 ? w - 24 : 24), 219);
+					c.moveTo(x + (i < 2 ? w - 24 : 24), 219 + (species[i].length - 5) * 19);
 					c.curveTo(side, 245, side, 280, side, 330);
 					c.curveTo(side, 440, to - (i < 2 ? 14 : -14), 440, to - (i < 2 ? 14 : -14), qy - 8);
 					g.setColor(DesignKit.p.arc());
@@ -660,12 +665,12 @@ public class MebnEditor2Mockups extends JComponent {
 		net.setLayout(null);
 		JPanel tools = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 		tools.add(DesignKit.row(8, DesignKit.body(t("Show", "Mostrar")), DesignKit.fixed(DesignKit.combo(t("The answer and its parents", "A resposta e seus pais")), 230),
-				DesignKit.caption(t("9 of 41 nodes · absurd states at 0.0% hidden", "9 de 41 nós · estados absurd com 0,0% ocultos")), DesignKit.push(), DesignKit.button(t("Save network…", "Salvar rede…")), DesignKit.button(t("Export image…", "Exportar imagem…"))));
+				DesignKit.caption(t("9 of 41 nodes · absurd shown only where it is possible", "9 de 41 nós · absurd só aparece onde é possível")), DesignKit.push(), DesignKit.button(t("Save network…", "Salvar rede…")), DesignKit.button(t("Save as picture…", "Salvar como imagem…"))));
 		DesignKit.pad(DesignKit.edge(tools, 0, 0, 1, 0), 7, 14, 7, 14);
 		JPanel centre = DesignKit.panel(new BorderLayout());
 		centre.add(tools, BorderLayout.NORTH);
 		centre.add(net);
-		return editor(star(), 2, left, centre, null, t("Built from 36 findings: 41 nodes, 68 arcs.", "Construída com 36 evidências: 41 nós, 68 arcos."));
+		return editor(star(), 2, left, centre, null, t("Built from 36 observations: 41 nodes, 68 arcs.", "Construída com 36 observações: 41 nós, 68 arcos."));
 	}
 
 	// ---- the whole MTheory ----
@@ -744,8 +749,8 @@ public class MebnEditor2Mockups extends JComponent {
 			}
 		};
 		JPanel tools = DesignKit.filled(new BorderLayout(), DesignKit.panel());
-		JCheckBox cond = new JCheckBox(t("Show links from conditions", "Mostrar ligações das condições"));
-		tools.add(DesignKit.row(12, DesignKit.body(t("An arrow means: this MFrag's nodes are inputs of that one.", "A seta significa: nós desta MFrag são entradas daquela.")), DesignKit.push(), cond, DesignKit.button(t("Export image…", "Exportar imagem…"))));
+		JComponent cond = DesignKit.menu(t("Show", "Mostrar"));
+		tools.add(DesignKit.row(12, DesignKit.body(t("An arrow means: this MFrag's nodes are inputs of that one.", "A seta significa: nós desta MFrag são entradas daquela.")), DesignKit.push(), cond, DesignKit.button(t("Save as picture…", "Salvar como imagem…"))));
 		DesignKit.pad(DesignKit.edge(tools, 0, 0, 1, 0), 7, 14, 7, 14);
 		JPanel centre = DesignKit.panel(new BorderLayout());
 		centre.add(tools, BorderLayout.NORTH);
@@ -764,8 +769,8 @@ public class MebnEditor2Mockups extends JComponent {
 		JComponent tabs = DesignKit.tabs(1, t("Knowledge base", "Base de conhecimento"), t("SSBN algorithm", "Algoritmo de SSBN"), t("Miscellaneous", "Diversos"));
 		JLabel title = DesignKit.section(t("MEBN options", "Opções de MEBN"));
 		dlg.add(DesignKit.column(DesignKit.pad(DesignKit.row(0, title, DesignKit.push()), 14, 18, 8, 18), DesignKit.pad(tabs, 0, 10, 0, 10)), BorderLayout.NORTH);
-		dlg.add(DesignKit.pad(DesignKit.column(DesignKit.strong(t("How should queries be answered?", "Como as consultas devem ser respondidas?")), DesignKit.gap(10),
-				radio(t("Default algorithm", "Algoritmo padrão"), t("Builds the network from the findings, then computes the exact answer.", "Constrói a rede a partir das evidências e calcula a resposta exata."), false), DesignKit.gap(8),
+		dlg.add(DesignKit.pad(DesignKit.column(DesignKit.strong(t("How should questions be answered?", "Como as perguntas devem ser respondidas?")), DesignKit.gap(10),
+				radio(t("Default algorithm", "Algoritmo padrão"), t("Builds the network from the evidence, then calculates the answer exactly.", "Constrói a rede a partir das evidências e calcula a resposta exatamente."), false), DesignKit.gap(8),
 				radio(t("Bayes-Ball algorithm", "Algoritmo Bayes-Ball"), t("The same, but leaves out nodes that can't change the answer.", "O mesmo, mas deixa de fora nós que não mudam a resposta."), false), DesignKit.gap(8),
 				radio(t("Grounded Gibbs sampling", "Amostragem de Gibbs"), t("An approximate answer, by sampling.", "Uma resposta aproximada, por amostragem."), false), DesignKit.gap(8),
 				radio("Noisy-MAX", t("Combines many parents with noisy-MAX. From the Noisy-MAX plug-in.", "Combina muitos pais com noisy-MAX. Do plug-in Noisy-MAX."), true), DesignKit.gap(18),
@@ -780,10 +785,10 @@ public class MebnEditor2Mockups extends JComponent {
 		JComponent base = editor(star(), 0, findingsTab(), canvas(dangerToSelf(null)), findingInspector(), kbLoaded());
 		DesignKit.Rounded menu = new DesignKit.Rounded(DesignKit.panel(), DesignKit.outline(), 8);
 		menu.setLayout(new BorderLayout());
-		menu.add(DesignKit.column(DesignKit.pad(DesignKit.column(DesignKit.strong(t("16 entities, 36 findings", "16 entidades, 36 evidências")), DesignKit.gap(2),
+		menu.add(DesignKit.column(DesignKit.pad(DesignKit.column(DesignKit.strong(t("16 entities, 36 observations", "16 entidades, 36 observações")), DesignKit.gap(2),
 				DesignKit.caption(t("From KnowledgeBase_Situation1.plm", "De KnowledgeBase_Situation1.plm"))), 6, 12, 8, 12), line(),
-				DesignKit.item(4, null, t("Load findings…", "Carregar evidências…"), null, true), DesignKit.item(4, null, t("Save findings…", "Salvar evidências…"), null, false),
-				DesignKit.item(4, null, t("Clear findings…", "Limpar evidências…"), null, false), line(), DesignKit.item(4, null, t("Choose another knowledge base…", "Escolher outra base…"), null, false)));
+				DesignKit.item(4, null, t("Load evidence…", "Carregar evidências…"), null, true), DesignKit.item(4, null, t("Save evidence…", "Salvar evidências…"), null, false),
+				DesignKit.item(4, null, t("Clear evidence…", "Limpar evidências…"), null, false), line(), DesignKit.item(4, null, t("Choose another knowledge base…", "Escolher outra base…"), null, false)));
 		DesignKit.pad(menu, 6, 4, 6, 4);
 		return over(base, menu, 868, 70, 254, 194, false);
 	}
@@ -874,7 +879,7 @@ public class MebnEditor2Mockups extends JComponent {
 		Doc d = new Doc("MEBN — fisher.ubf", t("Knowledge base: empty", "Base: vazia"), null, new DesignKit.Kind[] { DesignKit.Kind.DECISION, DesignKit.Kind.UTILITY });
 		Frag f = new Frag("MEBN", "FisherMFrag", t("2 residents · 1 decision · 1 utility · 2 inputs · 2 context nodes · 3 variables", "2 residentes · 1 decisão · 1 utilidade · 2 entradas · 2 nós de contexto · 3 variáveis"),
 				List.of(new N("a", V, "isA(tPrev, TimeStep)", null, 150, 112), new N("b", V, "isA(t, TimeStep)", null, 350, 112), new N("c", V, "isA(sea, Sea)", null, 520, 130), new N("d", C, "tPrev = Previous(t)", null, 235, 178),
-						new N("e", C, "¬ IsFirstTimeStep(t)", null, 455, 178), new N("f", I, "ActualFishVolume(sea, tPrev)", null, 180, 262), new N("g", I, "AllowableCatchVolume(sea, tPrev)", null, 500, 262),
+						new N("e", C, "¬ IsFirstTimeStep(t)", null, 455, 178), new N("f", I, "ActualFishVolume(sea, tPrev)", t("from this MFrag, one step earlier", "desta MFrag, um passo antes"), 180, 262), new N("g", I, "AllowableCatchVolume(sea, tPrev)", t("from this MFrag, one step earlier", "desta MFrag, um passo antes"), 500, 262),
 						new N("h", R, "ActualFishVolume(sea, t)", null, 180, 358), new N("i", R, "ObservedFishVolume(sea, t)", null, 500, 358), new N("j", DesignKit.Kind.DECISION, "AllowableCatchVolume(sea, t)", null, 180, 470),
 						new N("k", DesignKit.Kind.UTILITY, "UtilitySea(sea, t)", null, 500, 470)),
 				new String[][] { { "f", "h" }, { "g", "h" }, { "h", "i" }, { "i", "j" }, { "j", "k" } }, "j");

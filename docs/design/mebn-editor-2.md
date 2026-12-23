@@ -11,7 +11,7 @@ it saw. Asking about specific things (*how dangerous is ST0's situation at T0?*)
 for that question, the **SSBN** (situation-specific Bayesian network). The PR-OWL 2 and MEDG (multi-entity decision graphs) plug-ins are
 built on this editor. Its interface dates from 2008.
 
-**Goal.** Someone who knows the Bayesian network editor can build an MFrag, load findings and run a query without guessing
+**Goal.** Someone who knows the Bayesian network editor can build an MFrag, load evidence and ask a question without guessing
 what an icon means, in light and dark, in English and Portuguese.
 
 **In short:** the model, one MFrag and the selected element side by side; tools with a shape and a word; the probability
@@ -44,9 +44,9 @@ main window around the editor (Core 5.0).
 
 | Part | Holds | Rules |
 |---|---|---|
-| **Header** | The view switch **Model · Map · Results**; on the right, **Knowledge base**, **More** (Export image…, Options…) and **Query…** | *Results* is enabled once a query has run. The knowledge base button always says what is loaded. |
-| **Side bar**, left | Four text tabs: **Model, Variables, Entities, Findings**, each with a filter and a list | 252 px, resizable; it grows to fit its tab names. Counts are plain muted text. |
-| **Tool bar**, above the canvas | **Select**, then **MFrag, Resident, Input, Context, Variable, Edge**, then **More nodes** with the plug-ins' types (MEBN itself brings one, *Identity*), then **Delete** | Each tool shows the shape it draws, and a word. The active tool has the accent outline and bold text. |
+| **Header** | The view switch **Model · Map · Beliefs**; on the right, **Knowledge base**, **More** (Save as picture…, Options…) and **Ask…** | *Beliefs* is enabled once a question has been answered. The knowledge base button always says what is loaded. |
+| **Side bar**, left | Four text tabs: **Model, Variables, Entities, Evidence**, each with a filter and a list | 252 px, resizable; it grows to fit its tab names. Counts are plain muted text. |
+| **Tool bar**, above the canvas | **Select**, then **MFrag, Resident, Input, Context, Variable, Arc**, then **More nodes** with the plug-ins' types (MEBN itself brings one, *Identity*), then **Delete** | Each tool shows the shape it draws, and a word. The active tool has the accent outline and bold text. |
 | **Canvas** | One MFrag: its path, name and a one-line summary; the nodes; a legend; zoom and **Fit** | The legend hides when the canvas is less than 400 px high. |
 | **Inspector**, right | Everything about the selected element, with its **name at the top** | 284 px, resizable, closed with ✕, back on the next selection or with *View › Inspector*. |
 | **Status line** | The result of the last action | Success never opens a dialog. |
@@ -110,7 +110,7 @@ old one. A numeric node uses the same place for its distribution; its table is c
 This part is the shell only. The editor inside it, `gui/mebn/cpt/**`, belongs to the Table scale work, and its new table
 views go in the same place.
 
-## Entities, findings and the knowledge base
+## Entities, evidence and the knowledge base
 
 ![After: entity types and their entities in one list](../assets/design/mebn-editor-2/light/03-entities.png#only-light)
 ![After: entity types and their entities in one list](../assets/design/mebn-editor-2/dark/03-entities.png#only-dark)
@@ -123,18 +123,18 @@ views go in the same place.
 ![After: the findings of StarshipClass and the form that adds one](../assets/design/mebn-editor-2/light/04-findings.png#only-light)
 ![After: the findings of StarshipClass and the form that adds one](../assets/design/mebn-editor-2/dark/04-findings.png#only-dark)
 
-- **Findings** lists the resident nodes with how many findings each has. The inspector lists them, removes them and
+- **Evidence** lists the resident nodes with how many observations each has. (MEBN calls an observation a *finding*; the tooltip says so, and the files keep the word.) The inspector lists them, removes them and
   adds new ones. An argument's label is its name and type, *st · Starship*.
 
 ![After: the knowledge base menu](../assets/design/mebn-editor-2/light/14-knowledge-base.png#only-light)
 ![After: the knowledge base menu](../assets/design/mebn-editor-2/dark/14-knowledge-base.png#only-dark)
 
-- The **Knowledge base** button opens a menu: what is loaded and from which file, *Load findings…*, *Save findings…*,
-  *Clear findings…* and *Choose another knowledge base…* (the Options tab).
-- *Clear findings…* asks first. There is no undo for it today, so the question says so.
+- The **Knowledge base** button opens a menu: what is loaded and from which file, *Load evidence…*, *Save evidence…*,
+  *Clear evidence…* and *Choose another knowledge base…* (the Options tab).
+- *Clear evidence…* asks first. There is no undo for it today, so the question says so.
 - **A plug-in with its own knowledge base controls** (`IKBToolBarBuilder`) gets a section at the top of this menu, and the
   button's text comes from it. For the triplestore that is *Triplestore: connected* or *not connected*, with the repository
-  address. Both are shown only, as today; connecting is done in Options. *Load*, *Save* and *Clear findings…* are hidden there, because a
+  address. Both are shown only, as today; connecting is done in Options. *Load*, *Save* and *Clear evidence…* are hidden there, because a
   triplestore doesn't support them.
 - **A knowledge base without files** loads and saves without a file dialog, as today, so those two items lose their *…*.
 
@@ -143,7 +143,7 @@ views go in the same place.
 ![After: the query panel](../assets/design/mebn-editor-2/light/05-query.png#only-light)
 ![After: the query panel](../assets/design/mebn-editor-2/dark/05-query.png#only-dark)
 
-**Query…** (Ctrl/⌘ + Enter) opens one panel in the inspector's column. Pick a node and its arguments appear underneath; a
+**Ask…** (Ctrl/⌘ + Enter) opens one panel in the inspector's column. Pick a node and its arguments appear underneath; a
 resident node that was selected on the canvas is already picked. There are no pages, *Next* or *Back*.
 
 **Entity fields** are editable combos.
@@ -161,19 +161,19 @@ live model and knowledge base. The panel shows the elapsed time; the engine repo
 
 | During a run | |
 |---|---|
-| **Stays available** | Looking around: selecting, zooming, the side tabs, *Map*, the last *Results*. **Saving a `.ubf` model**, so a long query can't cost anyone their work |
+| **Stays available** | Looking around: selecting, zooming, the side tabs, *Map*, the last *Beliefs*. **Saving a `.ubf` model**, so a long query can't cost anyone their work |
 | **Waits** | Saving a model that is stored in an ontology (PR-OWL 2). It would write into the ontology that the query is reading, so *Save* is disabled until the engine ends |
-| **Disabled** | The drawing tools, moving nodes, *Delete*, *Undo*, *Redo*, *Cut*, *Paste*, every field in the inspector, *Query…*, *Options…*, and everything in the knowledge base menu: *Load*, *Save* and *Clear findings…*, *Choose another knowledge base…* |
+| **Disabled** | The drawing tools, moving nodes, *Delete*, *Undo*, *Redo*, *Cut*, *Paste*, every field in the inspector, *Ask…*, *Options…*, and everything in the knowledge base menu: *Load*, *Save* and *Clear evidence…*, *Choose another knowledge base…* |
 
-- **Every disabled item says why** in its tooltip: *Available when the query ends*. For an ontology, the panel's last line is *You can look around. Saving
-  and editing resume when the query ends.*
+- **Every disabled item says why** in its tooltip: *Available when the answer is ready*. For an ontology, the panel's last line is *You can look around. Saving
+  and editing resume when the answer is ready.*
 - **Plug-ins pause too.** `EditorContext` has an *editing paused* state that a plug-in's tab listens to.
 - **Cancel** is shown only for an algorithm that says it can be cancelled; the default one will (piece 6b). After a click the panel says *Stopping…*,
   because the engine stops at its next check. Editing resumes when it has stopped.
 - **Stop waiting** replaces *Cancel* for an algorithm that can't. It drops the result, but the engine is still reading the model, so **editing
-  resumes when the engine ends**. Until then the panel says *The last query is still finishing. Editing resumes when it ends.*
-- **One query at a time in the whole program,** not per window, because the knowledge base engine is shared. When another window holds it, *Run query*
-  is disabled, with *A query is running in StarTrek.ubf.* under it.
+  resumes when the engine ends**. Until then the panel says *The last question is still finishing. Editing resumes when it ends.*
+- **One query at a time in the whole program,** not per window, because the knowledge base engine is shared. When another window holds it, *Ask*
+  is disabled, with *StarTrek.ubf is answering a question.* under it.
 
 ![After: a query that cannot run because a type has no entities](../assets/design/mebn-editor-2/light/07-query-problem.png#only-light)
 ![After: a query that cannot run because a type has no entities](../assets/design/mebn-editor-2/dark/07-query-problem.png#only-dark)
@@ -181,7 +181,7 @@ live model and knowledge base. The panel shows the elapsed time; the engine repo
 | Case | What the user sees |
 |---|---|
 | No resident nodes | *This model has no resident nodes yet.* and **Add a resident** |
-| A type has no entities | The type is named, with **Load findings…**. Typing a name is still possible, except for ordered types. |
+| A type has no entities | The type is named, with **Load evidence…**. Typing a name is still possible, except for ordered types. |
 | The build fails | The reason in words and the MFrag's name; **Show details** has the log. The panel and its choices stay. |
 | No answer within 60 s | The time keeps counting, and a line suggests *More › Options* for another algorithm |
 
@@ -204,7 +204,7 @@ picks states that other nodes already use. Removing a state that a table uses as
 type, range and unit, and its bin edges with where each came from (*threshold*, *yours*, *automatic*) instead of states. On the
 canvas the states line then reads, for example, *0 to 200 km*.
 
-## Results
+## Beliefs
 
 ![After: the answer and its parents](../assets/design/mebn-editor-2/light/08-results.png#only-light)
 ![After: the answer and its parents](../assets/design/mebn-editor-2/dark/08-results.png#only-dark)
@@ -213,16 +213,24 @@ canvas the states line then reads, for example, *0 to 200 km*.
   **Copy** puts it on the clipboard as text.
 - **The network opens on the answer and its parents**, *9 of 41 nodes* here. **Show** offers *The answer and its parents*,
   *Everything the answer depends on* and *All nodes*. The choice is remembered.
-- **Nodes** lists all of them; ✓ marks a finding. Choosing one centres it, and brings it in if it was hidden.
+- **Evidence** comes next, the same list as in Core's *Beliefs*: every observation the network was built with, *18 from the knowledge base* here, with ✓ and its value.
+- **Trying a "what if":** a click on a state observes it, and a second click takes it back, as in Core. What the user adds is listed first, under *Added here*, each with
+  **✕**, and **Clear what I added** takes back all of it. The answer then shows what the additions changed, with Core's sentence: *Your 2 observations raised Un from 74.6% to …*.
+  Nothing added here goes into the knowledge base. **Observations from the knowledge base have no ✕:** the network was built from them, so changing one means asking again. Their
+  tooltip says so.
+- **Nodes** lists all of them, each with its most likely state and that state's probability. Choosing one centres it, and brings it in if it was hidden.
+- **Warnings from the build,** today's orange button, are a line above the network, *3 warnings while building this network*, with **Show**. Without warnings there is no line.
 - Names read `HarmPotential(ST3, T0)`, with each entity spelled as the user entered it. Files, the API and the MCP server keep `HarmPotential__ST3_T0`.
 - **Bars show size, not good or bad.** Every bar is the neutral `outline()` colour, and only the most likely state has the accent. Today's
   green for a high probability made *Un*, unacceptable danger, look like good news. This changes Core's card, so it
   belongs to Core 5.0's design too.
-- **The `absurd` state** is hidden while it rounds to 0.0%, in every card, and the line above the network says so. If it is higher
-  anywhere, it shows in that card in the warning colour, because it means the model contradicts its findings. No other state is ever hidden.
-- The cards are Core's belief cards. Findings can be entered here and the network recompiled, as today.
-- Going back to *Model* keeps the result. When the model or the findings change, the status line says *The model has changed
-  since this answer.*, with **Run again**.
+- **The `absurd` state** is hidden only when its probability is exactly zero. Anything above zero shows in that card, in the warning colour, because it means that the model
+  partly contradicts its evidence. Here `OperatorSpecies(ST3)` has a 0.007% chance of being absurd, which the card shows as *<0.1%*. No other state is ever hidden.
+- **Numbers never round to certainty.** One decimal, as in Core: *0.0%* and *100.0%* only for exactly 0 and 1; *<0.1%* and *>99.9%* for what is close to them. A percentage outside a card
+  always names its state.
+- The cards are Core's belief cards. An observation updates them at once.
+- Going back to *Model* keeps the result. When the model or the evidence changes, the status line says *The model has changed
+  since this answer.*, with **Ask again**.
 
 ## Map
 
@@ -230,8 +238,8 @@ canvas the states line then reads, for example, *0 to 200 km*.
 ![After: the map of the eight StarTrek MFrags](../assets/design/mebn-editor-2/dark/09-map.png#only-dark)
 
 The whole MTheory with one card per MFrag. An arrow goes from the MFrag that defines a node to one that uses it as an input;
-several nodes between the same two MFrags share one arrow, and its tooltip names them. MFrags that only feed conditions sit apart, and
-**Show links from conditions** draws those links. An MFrag that uses its own node from an earlier time step has a small loop
+several nodes between the same two MFrags share one arrow, and its tooltip names them. A card lists the MFrag's resident nodes. **Show** adds its **inputs**, its
+**conditions**, or the **links from conditions**; MFrags that only feed conditions sit apart. **Hide** and **Show** on one MFrag are in its context menu and in the tree's. An MFrag that uses its own node from an earlier time step has a small loop
 mark. Double-click opens the MFrag. Positions are laid out on opening, in the direction of the arrows, and aren't saved.
 
 ## Options
@@ -267,8 +275,8 @@ appear only when a plug-in adds one. They stay above the editor, because each on
 name for it, and follows a *reload plug-ins* while the window is open. In the MFrag, the utility node is a **diamond**, as in the Bayesian network
 editor ([influence-diagram nodes](influence-diagram-nodes.md)).
 
-In 2.0, the influence diagram that MEDG's algorithm builds opens in a **Bayesian network window**, and *Results* says *The answer is in the window "…"*, with
-**Show it**. After *Stop waiting*, that window doesn't open. Drawing decisions and utilities in *Results* can come later.
+In 2.0, the influence diagram that MEDG's algorithm builds opens in a **Bayesian network window**, and *Beliefs* says *The answer is in the window "…"*, with
+**Show it**. After *Stop waiting*, that window doesn't open. Drawing decisions and utilities in *Beliefs* can come later.
 
 **OWL properties.** With PR-OWL 2, a property dragged from the *OWL properties* tab to the MFrag's canvas becomes a resident node, selected. There is one canvas, the main one.
 
@@ -281,11 +289,11 @@ plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.
 
 | Today | 2.0 |
 |---|---|
-| **Top row:** execute query | **Query…** |
-| Turn to SSBN mode · See MTheory · Edit | The **Results**, **Map** and **Model** views |
+| **Top row:** execute query | **Ask…** |
+| Turn to SSBN mode · See MTheory · Edit | The **Beliefs**, **Map** and **Model** views |
 | Save graph as an image · Options | **More** menu; also a button in Map and Results |
 | **Knowledge base:** load, save, clear; a plug-in's own controls | **Knowledge base** menu |
-| **Side tabs:** MTheory tree, variables, entities, entity instances, findings | **Model, Variables, Entities** (types and instances), **Findings** |
+| **Side tabs:** MTheory tree, variables, entities, entity instances, findings | **Model, Variables, Entities** (types and instances), **Evidence** |
 | Tree menu: open, delete, add MFrag, resident, input, context | Same menu, on the Model tree |
 | **Canvas:** copy, cut and paste nodes; move them | The same, with the *Edit* menu and its shortcuts |
 | **Tool strip:** select, MTheory, MFrag, resident, input, context, variable, edge, delete, plug-in types | Tool bar. *MTheory* becomes *Rename* on the tree's root (double-click, F2 or its menu) |
@@ -298,11 +306,14 @@ plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.
 | **Resident node's arguments:** add, remove, reorder | **Arguments › Edit…**, with *Move up* and *Move down* |
 | **Entity type:** name, ordered, add, remove, add a type under another | **Entities** tab and inspector |
 | **Entities:** add, remove, reorder those of an ordered type | Inspector of the type |
-| **Findings:** add, remove, reset the form | **Findings** tab and inspector |
+| **Findings:** add, remove, reset the form | **Evidence** tab and inspector |
 | Description | Bottom of the inspector |
 | **SSBN view:** expand and collapse the list | Not needed: *Nodes* is a flat list, and the cards show the states |
-| Enter a finding, propagate, reset | On a card, as in the Bayesian network editor. **Update** and **Reset findings** appear in the row above the network once a finding is entered |
-| Save the network · save it as an image | **Save network…** · **Export image…** |
+| Enter a finding, propagate, reset | A click on a card's state, or the inspector, as in the Bayesian network editor. Beliefs update at once. **Clear what I added** resets |
+| Expand and collapse the list of nodes | **List › Open all** and **Close all**, as in Core's *Beliefs* |
+| Back to editing the model | **Model** |
+| The orange warning button | *3 warnings while building this network*, above the network, with **Show** |
+| Save the network · save it as an image | **Save network…** · **Save as picture…** |
 | Preview · print · log · warnings | **More › Print…**, **More › Show log**; warnings show as a count in the status line that opens the list |
 | **MTheory view:** show or hide each MFrag's title, body and round border | Removed. The Map has one card style, and the tree hides or shows an MFrag |
 
@@ -434,7 +445,7 @@ Piece 2 adds these to Core as new classes that nothing in 4.x uses, marked as no
 
 | Control | States | Size |
 |---|---|---|
-| **View switch** (*Model · Map · Results*) | Selected (card fill, `outline()` line, bold), other (muted), hover, focus ring, disabled | 14 px sides, 4 px above and below the text; 3 px around the group; 9 px corners outside, 7 inside |
+| **View switch** (*Model · Map · Beliefs*) | Selected (card fill, `outline()` line, bold), other (muted), hover, focus ring, disabled | 14 px sides, 4 px above and below the text; 3 px around the group; 9 px corners outside, 7 inside |
 | **Text tabs** | Selected (bold, 3 px accent underline), other (muted), hover, focus ring; tabs that don't fit go to **⋯** | 8 px sides, 9 px above and below; 6 px sides when space is short |
 | **Tool with a shape and a word** | Active (accent line, selection fill, bold), idle, hover, focus ring, disabled (42% opacity), shape only | 7 px sides, 5 px above and below; 6 px from shape to word; 8 px corners |
 | **Inspector column** | Open, closed, over the canvas in narrow windows | 284 px, resizable; 14 px sides; title row with ✕ |
@@ -446,29 +457,34 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 
 | English | Português |
 |---|---|
-| Model · Map · Results | Modelo · Mapa · Resultados |
-| Model · Variables · Entities · Findings | Modelo · Variáveis · Entidades · Evidências |
-| Select · MFrag · Resident · Input · Context · Variable · Edge · More nodes · Delete | Seleção · MFrag · Residente · Entrada · Contexto · Variável · Arco · Mais nós · Excluir |
-| Knowledge base: 36 findings / empty | Base: 36 evidências / vazia |
-| Load findings… · Save findings… · Clear findings… | Carregar evidências… · Salvar evidências… · Limpar evidências… |
-| Clear all findings and entities? This can't be undone. | Limpar todas as evidências e entidades? Não dá para desfazer. |
-| Query… · Run query · Cancel · Stop waiting · Run again | Consulta… · Executar consulta · Cancelar · Parar de esperar · Executar de novo |
-| You can look around and save. Editing resumes when the query ends. | Você pode navegar e salvar. A edição volta quando a consulta terminar. |
-| The last query is still finishing. Editing resumes when it ends. | A última consulta ainda está terminando. A edição volta quando ela acabar. |
-| A query is running in StarTrek.ubf. | Há uma consulta em execução em StarTrek.ubf. |
+| Model · Map · Beliefs | Modelo · Mapa · Crenças |
+| Model · Variables · Entities · Evidence | Modelo · Variáveis · Entidades · Evidências |
+| Select · MFrag · Resident · Input · Context · Variable · Arc · More nodes · Delete | Seleção · MFrag · Residente · Entrada · Contexto · Variável · Arco · Mais nós · Excluir |
+| Knowledge base: 36 observations / empty | Base: 36 observações / vazia |
+| Load evidence… · Save evidence… · Clear evidence… | Carregar evidências… · Salvar evidências… · Limpar evidências… |
+| Clear all evidence and entities? This can't be undone. | Limpar todas as evidências e entidades? Não dá para desfazer. |
+| Ask… · Ask a question · Ask · Cancel · Stop waiting · Ask again | Perguntar… · Fazer uma pergunta · Perguntar · Cancelar · Parar de esperar · Perguntar de novo |
+| Added here · Clear what I added | Adicionadas aqui · Limpar o que adicionei |
+| 3 warnings while building this network · Show | 3 avisos ao construir esta rede · Mostrar |
+| You can look around and save. Editing resumes when the answer is ready. | Você pode navegar e salvar. A edição volta quando a resposta estiver pronta. |
+| The last question is still finishing. Editing resumes when it ends. | A última pergunta ainda está terminando. A edição volta quando ela acabar. |
+| StarTrek.ubf is answering a question. | StarTrek.ubf está respondendo a uma pergunta. |
 | PR-OWL 2 works only in the classic editor. · Open in the classic editor · Dismiss | O PR-OWL 2 só funciona no editor clássico. · Abrir no editor clássico · Dispensar |
 | Open models in the classic editor | Abrir modelos no editor clássico |
 | What do you want to know? · For which entities? | O que você quer saber? · Para quais entidades? |
 | ST9 is not in the knowledge base. The answer uses only the general model. | ST9 não está na base de conhecimento. A resposta usa só o modelo geral. |
 | Building the network… 3 s · Stopping… | Construindo a rede… 3 s · Parando… |
-| Available when the query ends | Disponível quando a consulta terminar |
-| You can look around. Saving and editing resume when the query ends. | Você pode navegar. Salvar e editar voltam quando a consulta terminar. |
+| Available when the answer is ready | Disponível quando a resposta estiver pronta |
+| You can look around. Saving and editing resume when the answer is ready. | Você pode navegar. Salvar e editar voltam quando a resposta estiver pronta. |
 | Add a type under this one · Move up · Move down | Adicionar um tipo sob este · Mover para cima · Mover para baixo |
 | The answer is in the window "…" · Show it | A resposta está na janela "…" · Mostrar |
-| Knowledge base loaded: 16 entities, 36 findings. | Base de conhecimento carregada: 16 entidades, 36 evidências. |
+| Knowledge base loaded: 16 entities, 36 observations. | Base de conhecimento carregada: 16 entidades, 36 observações. |
 | The answer and its parents · Everything the answer depends on · All nodes | A resposta e seus pais · Tudo de que a resposta depende · Todos os nós |
 
-Counts use plural forms (*1 finding, 2 findings*; *1 evidência, 2 evidências*). The Portuguese query panel:
+Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 observações*).
+
+**One word for one thing,** in all of UnBBayes' new designs: *evidence* and *observation*, not *finding*; *arc*, not *edge*; *ask* and *question*, not *query* or *run*; *beliefs*, not *results*;
+*save as picture*, not *export image*. The full list is in the Core 5.0 spec ([#2920](https://github.com/UnBBayes/unbbayes/pull/2920)). The Portuguese query panel:
 
 ![After: the query panel in Portuguese](../assets/design/mebn-editor-2/light-pt/05-query.png#only-light)
 ![After: the query panel in Portuguese](../assets/design/mebn-editor-2/dark-pt/05-query.png#only-dark)
@@ -480,10 +496,11 @@ Counts use plural forms (*1 finding, 2 findings*; *1 evidência, 2 evidências*)
   focus in the inspector. **Esc** closes the query panel, then the inspector.
 - A finished or failed query is announced through the status line's accessible text.
 - Nothing is told by colour alone.
+- **Fields, lists, check boxes and radio buttons** have an outline of at least 3:1 (3.6:1 in light, 3.5:1 in dark). The theme gives 1.4:1 and less today; Core 5.0 sets it for the whole program.
 
 ## Done when
 
-- A new user builds a two-node MFrag, loads findings and runs a query from the tutorial alone, without using a tooltip.
+- A new user builds a two-node MFrag, loads evidence and asks a question from the tutorial alone, without using a tooltip.
 - The StarTrek query on this page gives the same probabilities as MEBN 1.x.
 - The PR-OWL 2, PR-OWL 2 RL, MEDG and triplestore module tests pass, and those plug-ins load in the new editor.
 - A plug-in that hasn't moved still works in the classic editor, and the new one says so once.
@@ -498,7 +515,7 @@ Counts use plural forms (*1 finding, 2 findings*; *1 evidência, 2 evidências*)
 |---|---|---|
 | D1 | Keep the literature's shapes; variables become teal pills, and conditions keep the green house (Rommel, 2026-12-23) | One card style for every kind, which loses what MEBN readers know |
 | D2 | The query is a panel beside the canvas | A dialog, which hides the MFrag you are asking about |
-| D3 | Results open on the answer and its parents | The whole network, which hides the answer |
+| D3 | Beliefs open on the answer and its parents | The whole network, which hides the answer |
 | D4 | Names that aren't in the knowledge base stay allowed, with a note | A closed list, which would remove something users can do today |
 | D5 | *Cancel* only where the algorithm can really be stopped; *Stop waiting* elsewhere | One button that promises more than it does |
 | D6 | The Map shows MFrags as cards, without their inner nodes | Today's view, which draws every node of every MFrag |
