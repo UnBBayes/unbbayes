@@ -527,8 +527,9 @@ These are the numbers of the table in [section 6](mebn.md#6-another-ssbn-algorit
 
 From version 1.22.0 the MEBN plug-in has `HeadlessMebn`, which does the steps of the first program in one call:
 it opens the MTheory and its situation file once, and each `query` builds the SSBN with the Default Algorithm and
-returns, for each question, the states with their probabilities. No window opens and nothing is kept between
-calls: the findings you pass count for that call only. Here it asks which kind of object `Obj1` is in the
+returns, for each question, the states with their probabilities. No window opens, and the findings you pass count for
+that call only. In 1.22.0, a query whose SSBN cannot be built can make later calls in the same program fail;
+1.23.0 fixes this (#1771). Here it asks which kind of object `Obj1` is in the
 *VehicleIdentification* example, first with the situation file alone, then with an image report that says the
 object looks wheeled.
 
