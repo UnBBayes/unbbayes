@@ -378,7 +378,16 @@ as below.
 3. **What runs.** Only the evaluation, on the 40 stored worlds: both models, all queries, the listed ones included, with
    the queries fixed before the counted runs. Nothing is sampled or learned again.
    - The measures, the budget, the seeds and `ONE` are unchanged.
-   - The code is this amendment's merge commit, for both engines.
+   - **The code, for both engines,** is the head of this amendment's pull request (UnBBayes #3032) that the research lead,
+     the reviewer and the Uber TL all approved before the run. A comment there names the full commit before the run
+     starts, and every world's measures record it, with no uncommitted changes (`dirty` is false).
+   - That head stays as it is until the run is finished. Afterwards only `main` may be merged into it, and no commit is
+     rewritten.
+   - **What merges is what ran.** The report gives the git tree hash of `python/mebn-learning/src` at the commit that ran
+     and at the merge commit. If they differ, it lists the changed files and says why they can't change an answer; if one
+     can, the evaluation runs again.
+   - After the squash merge, the commit that ran is found through the pull request, which the report names beside it
+     (`git fetch origin pull/3032/head`).
 4. **Two engines, the same code.** The stored measures hold scores, not each answer, so the answers of the old engine
    are asked for again.
    - **Old:** the counted runs' build, at `086aff1b5601d480e4f0ec678e7f39fe1f041e24`. It must reproduce every published
