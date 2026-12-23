@@ -14,6 +14,8 @@
 # 3. Each plug-in, in the list's order: while its version is a SNAPSHOT, the release check must refuse it; the
 #    run then gives it a release version (<x.y.z>-dryrun1), put back at the end. With a release version the
 #    check must pass with nothing switched off; then the bundle is built and every file Central needs is checked.
+#    A plug-in whose pinned core is not on Central yet is skipped with a ::warning::, except on a plugins-v* tag
+#    run, where it fails (plugins-tag.sh, #2062).
 # 4. The bundle's POM is the one Central users get: no SNAPSHOT, no test-scope dependency, and the released core
 #    that the module pins (unbbayes.core.release).
 set -euo pipefail
@@ -97,6 +99,7 @@ check_bundle() {
 }
 
 # 3. and 4. Each plug-in, in the list's order.
+skipped=0
 for m in "${modules[@]}"; do
   pom="$m/pom.xml"
   artifact=$(artifact_id "$pom")
@@ -104,6 +107,20 @@ for m in "${modules[@]}"; do
   case "$core" in
     ''|*-SNAPSHOT) echo "::error::$pom pins unbbayes.core.release '$core'; a release builds on a released core"; exit 1;;
   esac
+  # A plug-in may pin a released core that is not on Central yet (Monte Carlo pins 4.50.0, whose upload is held to
+  # 2027-01-01 UTC by Central's monthly cap, #1038, #2062). On a push, a PR or another team's tag that plug-in is
+  # skipped with a ::warning::, as dry-run-learning.sh does for Learning (#2647); on a plugins-v* tag, the only
+  # run that publishes plug-ins, it is a hard error. The check is the download, not a version list, so the skip
+  # ends by itself once the core is on Central.
+  if ! mvn -B -q -ntp dependency:copy -Dartifact="org.unbbayes:unbbayes:$core" -DoutputDirectory="$work/core-$core" >"$work/core.log" 2>&1; then
+    if "$here/plugins-tag.sh"; then
+      echo "::error::$artifact pins core org.unbbayes:unbbayes:$core, which cannot be resolved: a plug-ins release must fail hard"
+      cat "$work/core.log"; exit 1
+    fi
+    echo "::warning::$artifact dry run skipped: its pinned core $core is not on Central yet"
+    skipped=$((skipped + 1))
+    continue
+  fi
   version=$("$here/pom-version.sh" "$pom")
   case "$version" in
     *-SNAPSHOT)
@@ -131,4 +148,4 @@ PY
   mvn -B -f "$pom" -P release -DskipTests -DskipUpload=true deploy
   check_bundle "$pom" "$artifact" "$version" "$core"
 done
-echo "Plug-ins dry run complete: ${#modules[@]} bundle(s), nothing uploaded, nothing written outside $work"
+echo "Plug-ins dry run complete: $((${#modules[@]} - skipped)) bundle(s), $skipped skipped (core not on Central yet), nothing uploaded, nothing written outside $work"
