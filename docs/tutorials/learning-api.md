@@ -809,7 +809,8 @@ JSON, and errors come back as a `code` and a hint, never as an exception:
   whole call's time, the session's learning limit by default. The search gets 80% of it, and when that runs out it
   keeps the best network it has found (see [Give a search a time budget](#give-a-search-a-time-budget)). The result
   then says `"stopped_early": true`, and the network is still a whole one, with every table. The option needs core
-  4.51.0 or later: on core 4.50.0, Learning 1.17.0 runs the search with no deadline.
+  4.51.0 or later: core 4.50.0's `learn_network` refuses it with the code `invalid_arguments`, and the search runs with
+  no deadline of its own.
 - `fit_cpts` learns the tables of the network open now and keeps its structure. Use it for a structure you or a
   language model drew; `prior_weight` keeps the current tables as a prior worth that many cases per row. Without a
   prior, every cell gets one case of smoothing, so no probability is 0 for want of a case; `pseudocount` sets
