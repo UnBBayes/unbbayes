@@ -23,6 +23,9 @@ from mebn_learning import compare, mtheory
         ("_id", "x_id"),
         ("caf\u00e9", "caf_"),
         ("", "x"),
+        ("T.a\U0001F600b", "T__a_b"),  # #2709: a character outside the BMP is one character, as Java now reads it
+        ("\U0001F600x", "x_x"),
+        ("e\u0301", "e_"),  # a combining mark is a code point of its own
     ],
 )
 def test_the_rule_is_the_java_sides(name, written):
