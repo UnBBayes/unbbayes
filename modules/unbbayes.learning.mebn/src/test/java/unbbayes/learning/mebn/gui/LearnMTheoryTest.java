@@ -111,6 +111,107 @@ public class LearnMTheoryTest {
 		assertTrue(pt.getString("menuItem").contains("prévia"));
 	}
 
+	/**
+	 * #2712: UnBBayes adds the module to the desktop before it hands over the frame, which selects the module itself. The MTheory to fill in is
+	 * the one of the window that was selected before. On the core's own desktop pane, without a display: Swing selects only a window that shows,
+	 * so these say they do. tools/docs-screenshots/LearnMTheoryChecks.java clicks the real menu item.
+	 */
+	@Test
+	public void theMTheoryIsTheOneSelectedBeforeTheModuleWasAdded() throws Exception {
+		unbbayes.gui.MDIDesktopPane desktop = new unbbayes.gui.MDIDesktopPane();
+		LearnMTheoryModule first = showingModule();
+		desktop.add(first);
+		assertNull("no window open", first.leaveDesktop(desktop));
+		desktop.add(new FileWindow(tmp.newFile("other.ubf")));
+		FileWindow vehicle = new FileWindow(tmp.newFile("vehicle.ubf"));
+		desktop.add(vehicle);
+		for (int time = 1; time <= 2; time++) { // its window is selected again, so a second dialog is filled in too
+			LearnMTheoryModule module = showingModule();
+			desktop.add(module);
+			assertEquals("UnBBayes selects the module itself", module, desktop.getSelectedFrame());
+			assertEquals("time " + time, vehicle.getFile(), module.leaveDesktop(desktop));
+			assertEquals(vehicle, desktop.getSelectedFrame());
+			assertEquals("the module leaves no window behind", 2, desktop.getAllFrames().length);
+		}
+		for (File other : new File[] { tmp.newFile("asia.net"), null }) { // another kind of file, and a model that was never saved
+			FileWindow window = new FileWindow(other);
+			desktop.add(window);
+			LearnMTheoryModule module = showingModule();
+			desktop.add(module);
+			assertNull(String.valueOf(other), module.leaveDesktop(desktop));
+			assertEquals(window, desktop.getSelectedFrame());
+		}
+	}
+
+	private static LearnMTheoryModule showingModule() {
+		return new LearnMTheoryModule() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public boolean isShowing() {
+				return true;
+			}
+		};
+	}
+
+	/** A window with a file, as File &rarr; Open leaves one. */
+	static final class FileWindow extends unbbayes.util.extension.UnBBayesModule {
+		private static final long serialVersionUID = 1L;
+
+		FileWindow(File file) {
+			setTitle(String.valueOf(file));
+			setFile(file);
+		}
+
+		@Override
+		public boolean isShowing() {
+			return true;
+		}
+
+		@Override
+		public unbbayes.util.extension.UnBBayesModule openFile(File file) {
+			return this;
+		}
+
+		@Override
+		public String getModuleName() {
+			return "file window";
+		}
+
+		public unbbayes.io.BaseIO getIO() {
+			return null;
+		}
+
+		public unbbayes.prs.Graph getPersistingGraph() {
+			return null;
+		}
+	}
+
+	/**
+	 * #2712: MessageFormat takes a single apostrophe for a quote and then shows {0} as it is. So each text with a placeholder must show its values,
+	 * and a text without one, which is not formatted, must not have a doubled apostrophe.
+	 */
+	@Test
+	public void everyTextWithAPlaceholderShowsItsValues() {
+		for (java.util.ListResourceBundle texts : new java.util.ListResourceBundle[] { new Resources(),
+				new unbbayes.learning.mebn.gui.resources.Resources_pt() }) {
+			int formatted = 0;
+			for (String key : Collections.list(texts.getKeys())) {
+				String text = texts.getString(key);
+				String where = texts.getClass().getSimpleName() + " " + key;
+				if (!text.contains("{0}")) {
+					assertFalse(where, text.contains("''"));
+					continue;
+				}
+				formatted++;
+				String shown = java.text.MessageFormat.format(text, "FIRST", "SECOND");
+				assertFalse(where + ": " + shown, shown.contains("{"));
+				assertEquals(where, text.replace("''", "'").replace("{0}", "FIRST").replace("{1}", "SECOND"), shown);
+			}
+			assertEquals(texts.getClass().getSimpleName(), 8, formatted);
+		}
+	}
+
 	/** The install command the plug-in shows names this plug-in's own release tag, not main (release prep of 0.2.0, #1761). */
 	@Test
 	public void installCommandNamesThePluginsReleaseTag() throws IOException {

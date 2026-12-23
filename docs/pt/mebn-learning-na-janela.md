@@ -56,7 +56,7 @@ Escolha **Ferramentas > Aprender MTheory a partir de dados... (prévia)**.
 ![O menu Ferramentas aberto, com o item Aprender MTheory a partir de dados... (prévia)](../assets/tutorials/mebn-learning-gui-pt/light/01-tools-menu.png#only-light)
 ![O menu Ferramentas aberto, com o item Aprender MTheory a partir de dados... (prévia)](../assets/tutorials/mebn-learning-gui-pt/dark/01-tools-menu.png#only-dark)
 
-Se uma janela MEBN estiver aberta, a MTheory dela já vem preenchida. Senão, clique em **Procurar...** ao lado de
+Se uma janela MEBN estiver selecionada, a MTheory dela já vem preenchida. Senão, clique em **Procurar...** ao lado de
 **MTheory original (.ubf)** e escolha `VehicleIdentification.ubf`. A população ao lado dela também é preenchida.
 
 ## 2. Preencha a execução
