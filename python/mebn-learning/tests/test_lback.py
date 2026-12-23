@@ -26,6 +26,11 @@ def test_the_seed_derivation_is_the_plans_with_the_development_base():
     expected = int(hashlib.sha256(f"{lback.BASE}:{s}".encode()).hexdigest()[:8], 16)
     assert lback.seed_base(s) == expected
     assert lback.seed("vehicle-identification", 1, "train", 2) == expected + 2
+    smoke = lback.seed_base("L-back/vehicle-identification/x1-smoke/train")
+    assert lback.seed("vehicle-identification", 1, "train", 0, smoke=True) == smoke != expected
+    assert all(
+        w["seed"] == lback.seed(w["model"], w["scale"], w["role"], w["item"], not w["counted"]) for w in lback.worlds()
+    )
 
 
 def test_the_base_is_no_commit_and_no_data_set_of_the_freeze_record_is_an_l_back_one():
