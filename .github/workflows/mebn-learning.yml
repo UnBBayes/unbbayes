@@ -11,6 +11,10 @@ on:
       - 'examples/mebn/**'  # the coverage tests read the published MTheories
       - '.github/workflows/mebn-learning.yml'
   pull_request:
+    # opened/synchronize as by default, plus the draft switches: a draft runs only lint, and marking it ready
+    # runs the tests (#1625). Without `ready_for_review` here, a PR opened as a draft and then marked ready
+    # never ran the suite until its next push.
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
     paths:
       - 'python/mebn-learning/**'
       - 'examples/mebn/**'  # the coverage tests read the published MTheories
@@ -88,7 +92,10 @@ jobs:
       # -n auto runs the tests in parallel on the runner's cores (266 tests took about 4 minutes in one process, and a loaded
       # runner came close to the job's 15-minute timeout, #2016); --timeout makes a hung test fail with its own name
       # instead of the whole job being cancelled. No test is left out of this run.
+      # --dist worksteal: an idle worker takes tests queued for a busy one. With the default (load) one worker was handed
+      # the golden-records tests together and ran them alone for the last minute of a 2-minute local run (on macOS the
+      # last 4% of the tests took 226 of 677 s); with worksteal the four workers end within seconds of each other (#2680).
       # --extra parquet: pyarrow, the optional extra of the RelBench loader (#2425). The Uber TL's ruling: the parquet
       # tests must really run here, not be skipped, so the job installs the extra.
       - name: Test
-        run: uv run --python "${{ matrix.python }}" --managed-python --extra parquet pytest -n auto --timeout 300
+        run: uv run --python "${{ matrix.python }}" --managed-python --extra parquet pytest -n auto --dist worksteal --timeout 300
