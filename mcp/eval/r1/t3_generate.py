@@ -32,7 +32,7 @@ a non-monotone one has no sign to keep.
 Choices the preregistration leaves open (deviation-log row): renamed twins keep the original states (the
 preregistration moves "the variables and descriptions"); the random twin's rows use the pilot's draw
 (weights u^2 + 0.02, normalised) at 4 decimals instead of 3; the 8 queries of a network are chosen on the
-original and carried to every twin by name, so the four versions are asked the same questions.
+original and carried to every twin by name, so the five versions are asked the same questions.
 """
 import argparse
 import hashlib
