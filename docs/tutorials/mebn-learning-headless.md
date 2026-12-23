@@ -9,7 +9,7 @@ answers you know, draws data from it, learns a new MTheory from the data alone, 
 opens, and writes a report that compares what was learned with the MTheory the data came from. Then it asks the
 learned MTheory a question of your own. No window opens, so the same commands run on a server or in a test.
 
-*Em português: [Aprender uma MTheory a partir de dados, do começo ao fim, sem janela](../pt/aprendizagem-mebn-sem-janela.md).*
+*Em português: [Aprender uma MTheory a partir de dados, do começo ao fim, sem janela](../pt/mebn-learning-sem-janela.md).*
 
 The learner is `mebn-learning`, a Python package in the UnBBayes repository. UnBBayes does the parts that need an
 MTheory: drawing the data, saving the learned MTheory, building the situation-specific Bayesian network (SSBN) for a
@@ -21,6 +21,12 @@ question, and answering it.
   Python on the first command.
 - Java 8 or later on the PATH, for the UnBBayes side.
 - The network once, to fetch the UnBBayes side.
+
+<!-- Remove this note with the mebn-learning release that ships e2e (kit item 10, #2583). -->
+!!! note "Until the next mebn-learning release"
+    `mebn-learning e2e` is on main since [#2715](https://github.com/UnBBayes/unbbayes/pull/2715) and not yet in a
+    mebn-learning release, so `setup-java` finds no jar to download. Until then, build the UnBBayes side as
+    [Developers: build the Java side yourself](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/export-mtheory.md#developers-build-the-java-side-yourself) describes, and set `MEBN_LEARNING_CLASSPATH` to the jar.
 
 Run every command from the learner's folder, `python/mebn-learning/`. Fetch the UnBBayes side once: it downloads one
 jar with the released UnBBayes core and MEBN plug-in, checks its SHA-256 and keeps it in your user cache.

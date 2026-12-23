@@ -23,6 +23,13 @@ uma pergunta e respondê-la.
 - Java 8 ou posterior no PATH, para o lado do UnBBayes.
 - Acesso à rede uma vez, para buscar o lado do UnBBayes.
 
+<!-- Remover esta nota com a versão do mebn-learning que trouxer o e2e (item 10 do kit, #2583). -->
+!!! note "Até a próxima versão do mebn-learning"
+    O `mebn-learning e2e` está na main desde a [#2715](https://github.com/UnBBayes/unbbayes/pull/2715) e ainda não
+    saiu numa versão do mebn-learning, então o `setup-java` não encontra jar para baixar. Até lá, monte o lado do
+    UnBBayes como descreve [Developers: build the Java side yourself](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/export-mtheory.md#developers-build-the-java-side-yourself) (em inglês) e aponte
+    `MEBN_LEARNING_CLASSPATH` para o jar.
+
 Execute todos os comandos a partir da pasta do aprendiz, `python/mebn-learning/`. Busque o lado do UnBBayes uma vez:
 o comando baixa um jar com o núcleo do UnBBayes e o plug-in MEBN publicados, confere o SHA-256 dele e o guarda no
 cache do seu usuário.
