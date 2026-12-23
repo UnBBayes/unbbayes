@@ -352,3 +352,49 @@ unchanged, except as below.
      in the same table for both systems: the reference on Fraud ×5's `doFurtherInvestigation`, the learned model on
      Vehicle Identification's `any0` nodes. It is a limit of the engine, which this amendment does not change.
 4. **CI cost:** `tests/test_lback_run.py` gains 6 tests, under a second together, with no Java.
+
+## 14. Amendment 5 (2026-12-23): the evaluation again, with an engine that checks its answers
+
+Section 13 is amendment 3 (the gradient-boosting baseline), a separate change (UnBBayes PR #2795). This amendment was
+**written after the decision-quality results had been seen**, and before any answer of the new engine was. It follows
+the research lead's ruling of 2026-12-23 (#2567, issuecomment-8011597136). Sections 1 to 12 stay as they are, except
+as below.
+
+1. **What was found.** With many findings that contradict each other, the engine could give a confident wrong answer
+   with no error (UnBBayes #2926).
+   - A state's weight leaves the range of the engine's numbers and becomes 0. Later findings can't bring it back.
+   - What is left still adds up to 1, so amendment 4's rule, which looks at the sum, can't catch it. The
+     double-precision answers of #2792 had the same defect.
+   - The counted runs' engine (`086aff1b5`) has no check for this. The reference's calls carry from 250 to 2,000
+     findings, listed queries included. So every decision-quality number in the report is in doubt until it is checked.
+2. **What was already known when this was written.** The research lead recomputed 434 of the learned model's 437
+   published answers (one per query, world and setting) in logarithms, without the engine, and none changed: each
+   query's mean log-loss agrees within 4e-7, and so does its number of infinite rows (#2567, issuecomment-8009884992).
+   The reference's answers had not been checked by anyone.
+3. **What runs.** Only the evaluation, on the 40 stored worlds: both models, all queries, the listed ones included, with
+   the queries fixed before the counted runs. Nothing is sampled or learned again.
+   - The measures, the budget, the seeds and `ONE` are unchanged.
+   - The code is this amendment's merge commit, for both engines.
+4. **Two engines, the same code.** The stored measures hold scores, not each answer, so the answers of the old engine
+   are asked for again.
+   - **Old:** the counted runs' build, at `086aff1b5601d480e4f0ec678e7f39fe1f041e24`. It must reproduce every published
+     score exactly (amendment 4's, evaluated at `66025447d`). If it does not, nothing is compared until the reason is
+     known.
+   - **New:** a build of `b7b55c46b` (#2966) or a later commit of `main`. It computes every question with findings in
+     logarithms too, and gives that answer when its first one is more than 1e-5 away.
+   - The full commit and a hash of the class path of each engine are recorded and published.
+5. **A question the new engine could not check** is "not answered (the engine's check could not run)", for that model on
+   that world. The engine's error is `EVIDENCE_UNDERFLOW`. Findings that are impossible under the model
+   (`IMPOSSIBLE_EVIDENCE`) and calls over the cell budget (`CELL_CAP_EXCEEDED`) are not answered either, each under its
+   own reason. Without the reference's answer no system gets a lift on that world, as before.
+6. **What is published,** whatever it shows:
+   - the old and the new tables, side by side, for every query and system;
+   - for each model, how many answers moved, and the largest change. An answer is one instance of a query's target. It
+     moved when the probability of any of its states changed by more than 1e-5;
+   - apart from those, the calls that only one of the two engines answered.
+7. **The rule for stopping.** The new engine's answers for the learned model should be the old ones (item 2). If any of
+   them moved, the run stops there, the research lead is told, and no table is published until the difference is
+   explained: one of the three calculations would be wrong.
+8. **What replaces the report's do-not-cite note** (#2939): the new tables, or the statement that nothing changed. The
+   earlier tables stay in the side-by-side view.
+9. **CI cost:** `tests/test_lback_run.py` gains 3 tests, well under a second together, with no Java.

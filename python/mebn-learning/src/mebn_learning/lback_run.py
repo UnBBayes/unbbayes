@@ -19,7 +19,9 @@ Nothing here changes a frozen command, and no frozen command imports this module
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -73,6 +75,12 @@ class FrozenCheckoutError(ValueError):
     """The ``--frozen`` folder is not a checkout of the frozen learner's commit."""
 
 
+#: The amendment of the run record whose rules this code evaluates by.
+AMENDMENT = 5
+#: Where ``evaluate`` keeps the measures a world had before it.
+BEFORE = f"measures.before-amendment-{AMENDMENT}.json"
+
+
 def evaluation_source() -> dict:
     """The commit of the code that evaluated a world (``lback_dq``, this module), with the amendment whose rules it
     applies. The learner is the frozen commit (``run.json``); after amendment 4 the evaluation runs again at its merge
@@ -89,18 +97,42 @@ def evaluation_source() -> dict:
         )
     except (OSError, subprocess.CalledProcessError):
         commit, dirty = None, None
-    return {"commit": commit, "dirty": dirty, "amendment": 4}
+    return {"commit": commit, "dirty": dirty, "amendment": AMENDMENT}
 
 
-def reevaluate(out: Path, classpath: str | None = None, java: str | None = None, extra=None) -> list[Path]:
-    """Amendment 4: the evaluation again, on every stored world of ``out`` (``out/worlds/*`` with a ``train/`` and a test
-    world), with the queries fixed before the run (``out/queries``). Nothing is learned or sampled again. The first
-    time, each world's ``measures.json`` is kept as ``measures.before-amendment-4.json``."""
+def classpath_sha256(classpath: str) -> str:
+    """One hash of everything on ``classpath``, in its order: each jar's bytes; each class folder's files, by name. It
+    tells two engine builds apart, whatever commit they are said to come from."""
+    h = hashlib.sha256()
+    for entry in filter(None, classpath.split(os.pathsep)):
+        root = Path(entry)
+        files = sorted(f for f in root.rglob("*") if f.is_file()) if root.is_dir() else [root]
+        for f in files:
+            if f.is_file():
+                h.update((f.relative_to(root).as_posix() if root.is_dir() else f.name).encode())
+                h.update(hashlib.sha256(f.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def reevaluate(
+    out: Path, classpath: str | None = None, java: str | None = None, extra=None, engine_commit: str | None = None
+) -> list[Path]:
+    """Amendments 4 and 5: the evaluation again, on every stored world of ``out`` (``out/worlds/*`` with a ``train/`` and
+    a test world), with the queries fixed before the run (``out/queries``). Nothing is learned or sampled again. The
+    first time, each world's ``measures.json`` is kept as ``measures.before-amendment-5.json``.
+
+    ``engine_commit`` is the commit the class path was built from. With the class path's hash it goes to
+    ``out/engine.json``, which the report prints."""
     done = []
+    cp = classpath or os.environ.get(mtheory.CLASSPATH_ENV)
+    if engine_commit:
+        if not cp:
+            raise ValueError(f"an engine commit needs its class path (--classpath or {mtheory.CLASSPATH_ENV})")
+        e2e._write_json(out / "engine.json", {"commit": engine_commit, "classpath_sha256": classpath_sha256(cp)})
     for folder in sorted(p.parent.parent for p in (out / "worlds").glob("*/train/run.json")):
         model = json.loads((folder / "train" / "run.json").read_text(encoding="utf-8"))["lback"]["model"]
         fixed = json.loads((out / "queries" / f"{model}.json").read_text(encoding="utf-8"))
-        before = folder / "measures.before-amendment-4.json"
+        before = folder / BEFORE
         if (folder / "measures.json").is_file() and not before.is_file():
             (folder / "measures.json").rename(before)
         measure_world(folder, fixed, classpath, java, extra)
@@ -398,6 +430,7 @@ def measure_world(out: Path, fixed: dict, classpath: str | None = None, java: st
         ],
     }
     e2e._write_json(out / "measures.json", json.loads(json.dumps(result, default=str)))
+    e2e._write_json(out / "answers.json", [r.answers for r in rows])
     return result
 
 
@@ -494,6 +527,16 @@ def _by_query(ws: list[dict]) -> dict[tuple, list]:
     return by_q
 
 
+def _quality_cell(ds: list[dict], system: str) -> str:
+    """One system on one query: the worlds it answered, and its mean precision, lift and log-loss over them."""
+    sc = [d["result"]["systems"][system] for d in ds if d["result"] and system in d["result"]["systems"]]
+    if not sc:
+        return f"0 of {len(ds)}: not answered"
+    return f"{len(sc)} of {len(ds)}: " + " / ".join(
+        _f(_mean([x[k] for x in sc])) for k in ("precision", "lift_recovered", "log_loss")
+    )
+
+
 def _not_answered_lines(by_q: dict[tuple, list], sysnames: list[str]) -> list[str]:
     """Amendment 4's table: per query and system, the worlds not answered and why, the answers flagged for a sum of
     marginals outside 1 +- 1e-6, and the infinite rows the reading before amendment 4 gave (vanished marginals read as
@@ -523,8 +566,9 @@ def _not_answered_lines(by_q: dict[tuple, list], sysnames: list[str]) -> list[st
             "Not answered (amendment 4). Infinite rows before / after: the reading before amendment 4 took vanished"
             " marginals (every marginal 0, float32 underflow of the evidence, #2792) as probabilities, which made the"
             " rows where the state happened infinite; after it, those worlds are not answered. An engine with #2731 and"
-            " #2792 refuses such calls itself (IMPOSSIBLE_EVIDENCE, EVIDENCE_UNDERFLOW: not answered, under the reasons"
-            " above), or answers them from its double-precision pass, counted as answers in float64."
+            " #2792 refuses such calls itself (IMPOSSIBLE_EVIDENCE), or answers them from its double-precision pass, counted"
+            " as answers in float64. Since #2926 it checks every question with findings, and refuses one it could not"
+            " check (EVIDENCE_UNDERFLOW: the engine's check could not run, amendment 5)."
         ),
         "",
         (
@@ -633,6 +677,9 @@ def render_report(out: Path) -> str:
                 f"Evaluated at `{e.get('commit')}`{dirty}, under amendment {e.get('amendment')} of the record.",
                 "",
             ]
+    if (out / "engine.json").is_file():
+        engine = json.loads((out / "engine.json").read_text(encoding="utf-8"))
+        lines += [f"Engine at `{engine['commit']}`; class path sha256 `{engine['classpath_sha256']}`.", ""]
     groups: dict[tuple, list] = {}
     for w in worlds:
         key = (w["world"]["model"], w["learner"]["setting"], w["world"]["counted"], w["world"]["scale"])
@@ -683,14 +730,7 @@ def render_report(out: Path) -> str:
             nolift = sum(1 for r in res if r["no_lift"])
             cells = []
             for s in sysnames:
-                sc = [r["systems"][s] for r in res if s in r["systems"]]
-                if not sc:
-                    cells.append(f"0 of {len(ds)}: not answered")
-                    continue
-                cells.append(
-                    f"{len(sc)} of {len(ds)}: "
-                    + " / ".join(_f(_mean([x[k] for x in sc])) for k in ("precision", "lift_recovered", "log_loss"))
-                )
+                cells.append(_quality_cell(ds, s))
             label = origin + (" (ours, kept apart)" if origin == "listed" and model == "vehicle-identification" else "")
             lines.append(
                 f"| {target} = {state} | {label} | {fam(ds)} | {', '.join(map(str, n))} | {nolift} of {len(res)} | "
@@ -727,6 +767,137 @@ def render_report(out: Path) -> str:
     return "\n".join(lines) + "\n"
 
 
+# --- two engines on the same worlds (amendment 5) ---------------------------------------------------------------------
+
+#: An answer moved when the probability of any of its states changed by more than this (the engine's own tolerance).
+MOVED = 1e-5
+
+
+def compare_answers(old: dict, new: dict) -> dict:
+    """Two engines' answers to one call of one model. ``both``: the answers both gave; ``moved``: those of them where any
+    state's probability changed by more than :data:`MOVED`; ``largest``: the largest change; ``gained`` / ``lost``: a call
+    that only the new / only the old engine answered. A call whose marginals vanished is not answered (amendment 4)."""
+
+    from . import lback_dq
+
+    def given(x: dict) -> list | None:
+        got = x.get("answers")
+        if got is None or any(sum(a["marginals"]) < lback_dq.NOT_ANSWERED_BELOW for a in got):
+            return None
+        return got
+
+    a, b = given(old), given(new)
+    row = {"both": 0, "moved": 0, "largest": 0.0, "gained": int(a is None and b is not None), "lost": 0, "neither": 0}
+    row["lost"], row["neither"] = int(a is not None and b is None), int(a is None and b is None)
+    if a is None or b is None:
+        return row
+    for x, y in zip(a, b, strict=True):
+        if x["states"] != y["states"]:
+            raise ValueError(f"the two engines answered different states: {x['states']}, {y['states']}")
+        change = max(abs(p - q) for p, q in zip(x["marginals"], y["marginals"], strict=True))
+        row["both"] += 1
+        row["moved"] += change > MOVED
+        row["largest"] = max(row["largest"], change)
+    return row
+
+
+def _reproduces(folder: Path) -> list[str]:
+    """The queries of one world where the evaluation did not give the scores it had before (``BEFORE``)."""
+    before = json.loads((folder / BEFORE).read_text(encoding="utf-8"))["decision_quality"]
+    now = json.loads((folder / "measures.json").read_text(encoding="utf-8"))["decision_quality"]
+    if len(before) != len(now):
+        return [f"{folder.name}: {len(before)} queries before, {len(now)} now"]
+    keys = ("query", "result", "not_answered", "off_sum", "log_loss_detail")
+    return [
+        f"{folder.name}: {b['query']['target']} = {b['query']['state']}"
+        for b, n in zip(before, now)
+        if any(b.get(k) != n.get(k) for k in keys)
+    ]
+
+
+def render_comparison(old: Path, new: Path) -> str:
+    """Amendment 5's comparison: the worlds of ``old`` and ``new`` are the same, evaluated by the same code, each with its
+    engine. Refuses when the old engine does not reproduce the scores published before, since a difference would then
+    not be the engine's alone."""
+    names = sorted(p.parent.name for p in (new / "worlds").glob("*/measures.json"))
+    if names != sorted(p.parent.name for p in (old / "worlds").glob("*/measures.json")):
+        raise ValueError("the two folders do not hold the same worlds")
+    differ = [x for n in names for x in _reproduces(old / "worlds" / n)]
+    if differ:
+        raise ValueError("the old engine does not reproduce the published scores: " + "; ".join(differ[:5]))
+
+    def read(root: Path, name: str, file: str):
+        return json.loads((root / "worlds" / name / file).read_text(encoding="utf-8"))
+
+    sources = {json.dumps(read(r, n, "measures.json")["evaluation"], sort_keys=True) for r in (old, new) for n in names}
+    if len(sources) != 1:
+        raise ValueError(f"the worlds were not all evaluated by the same code: {sorted(sources)}")
+    engines = [json.loads((r / "engine.json").read_text(encoding="utf-8")) for r in (old, new)]
+    counts: dict[tuple, dict] = {}
+    groups: dict[tuple, tuple[list, list]] = {}
+    for n in names:
+        a, b = read(old, n, "measures.json"), read(new, n, "measures.json")
+        key = (b["world"]["model"], b["world"]["scale"], b["learner"]["setting"])
+        pair = groups.setdefault(key, ([], []))
+        pair[0].append(a)
+        pair[1].append(b)
+        for x, y in zip(read(old, n, "answers.json"), read(new, n, "answers.json"), strict=True):
+            for system in sorted(x.keys() | y.keys()):
+                got = compare_answers(x[system], y[system])
+                total = counts.setdefault((system, *key), dict.fromkeys(got, 0))
+                for k, v in got.items():
+                    total[k] = max(total[k], v) if k == "largest" else total[k] + v
+    lines = [
+        "# Learn-back (demonstration): the same worlds with two engines",
+        "",
+        (
+            "Amendment 5 of the run record. The same code evaluated the same stored worlds twice; only the engine differs."
+            " The old engine reproduced every score published before."
+        ),
+        "",
+        *(
+            f"- {label}: `{e['commit']}`; class path sha256 `{e['classpath_sha256']}`."
+            for label, e in zip(("old", "new"), engines)
+        ),
+        "",
+        (
+            f"**Answers.** One answer is one instance of a query's target. It moved when the probability of any state changed"
+            f" by more than {MOVED:g}. A call is one query on one world. Worlds of the two settings share their test data,"
+            " so the reference's rows repeat across settings."
+        ),
+        "",
+        (
+            "| model asked | theory | setting | answers from both | moved | largest change | calls only the new answered"
+            " | calls only the old answered | calls neither answered |"
+        ),
+        "|" + "---|" * 9,
+    ]
+    for (system, model, scale, setting), c in sorted(counts.items()):
+        lines.append(
+            f"| {system} | {model}, x{scale} | {setting} | {c['both']} | {c['moved']} | {c['largest']:.1e} | {c['gained']}"
+            f" | {c['lost']} | {c['neither']} |"
+        )
+    for (model, scale, setting), (a, b) in sorted(groups.items()):
+        qa, qb = _by_query(a), _by_query(b)
+        systems = sorted(
+            {s for ds in [*qa.values(), *qb.values()] for d in ds if d["result"] for s in d["result"]["systems"]}
+        )
+        lines += [
+            "",
+            f"## {model}, x{scale}, {setting}",
+            "",
+            "Worlds answered: precision / lift / log-loss, as in the report.",
+            "",
+            "| query | origin | system | old engine | new engine | same |",
+            "|---|---|---|---|---|---|",
+        ]
+        for q in sorted(qa):
+            for s in systems:
+                x, y = _quality_cell(qa[q], s), _quality_cell(qb[q], s)
+                lines.append(f"| {q[1]} = {q[2]} | {q[0]} | {s} | {x} | {y} | {'yes' if x == y else '**no**'} |")
+    return "\n".join(lines) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
@@ -745,10 +916,16 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--java")
     rep = sub.add_parser("report", help="write report.md from the worlds' measures")
     rep.add_argument("out", type=Path)
-    ev = sub.add_parser("evaluate", help="amendment 4: evaluate every stored world again (nothing is learned again)")
+    ev = sub.add_parser(
+        "evaluate", help="amendments 4 and 5: evaluate every stored world again (nothing is learned again)"
+    )
     ev.add_argument("out", type=Path)
     ev.add_argument("--classpath")
     ev.add_argument("--java")
+    ev.add_argument("--engine-commit", required=True, help="the full commit the class path was built from")
+    co = sub.add_parser("compare", help="amendment 5: the same worlds evaluated with two engines, side by side")
+    co.add_argument("old", type=Path)
+    co.add_argument("new", type=Path)
     a = p.parse_args(argv)
     if a.command == "run":
         model = next(m for m in lback.MODELS if m.id == a.model)
@@ -758,8 +935,11 @@ def main(argv: list[str] | None = None) -> int:
         done = run_model(model, scale, a.smoke, a.setting, a.examples, a.frozen, a.out, a.classpath, a.java)
         print(f"{len(done)} world(s) of {model.id} x{scale} {a.setting} in {a.out / 'worlds'}")
     elif a.command == "evaluate":
-        done = reevaluate(a.out, a.classpath, a.java)
+        done = reevaluate(a.out, a.classpath, a.java, engine_commit=a.engine_commit)
         print(f"evaluated {len(done)} world(s) of {a.out / 'worlds'} again")
+    elif a.command == "compare":
+        (a.new / "comparison.md").write_text(render_comparison(a.old, a.new), encoding="utf-8")
+        print(f"wrote {a.new / 'comparison.md'}")
     else:
         (a.out / "report.md").write_text(render_report(a.out), encoding="utf-8")
         print(f"wrote {a.out / 'report.md'}")

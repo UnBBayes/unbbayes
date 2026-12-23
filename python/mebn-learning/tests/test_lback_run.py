@@ -1,6 +1,7 @@
 """The harness of the learn-back runs (#2567): lback_run and lback_dq, without Java or the frozen learner."""
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -351,14 +352,14 @@ def test_reevaluate_keeps_the_counted_measures_and_measures_every_stored_world_a
 
     def measure(folder, fixed, classpath, java, extra):
         seen.append(folder.name)
-        (folder / "measures.json").write_text('{"amendment": 4}')
+        (folder / "measures.json").write_text('{"amendment": 5}')
 
     monkeypatch.setattr(lback_run, "measure_world", measure)
     lback_run.reevaluate(tmp_path)
     lback_run.reevaluate(tmp_path)  # a second run keeps the first copy of the counted measures
     assert seen == ["fraud-v04-x3-0-A0", "fraud-v04-x3-1-A0"] * 2
     for tag in ("fraud-v04-x3-0-A0", "fraud-v04-x3-1-A0"):
-        kept = tmp_path / "worlds" / tag / "measures.before-amendment-4.json"
+        kept = tmp_path / "worlds" / tag / lback_run.BEFORE
         assert json.loads(kept.read_text()) == {"counted": True}
 
 
@@ -521,11 +522,11 @@ def test_the_not_answered_rule_is_the_same_for_the_reference_and_the_learned_mod
 
 def test_the_engines_refusals_are_not_answered_and_float64_answers_are_counted(tmp_path):
     """Since #2731 and #2792 the engine refuses itself (IMPOSSIBLE_EVIDENCE, EVIDENCE_UNDERFLOW) or answers from its
-    double-precision pass, marked "precision": "float64" (the TL's ruling on #2812). Refusals are not answered, under
-    amendment 4's reasons, with no infinite rows "before" (nothing was read as a probability); float64 answers count."""
+    double-precision pass, marked "precision": "float64" (the TL's ruling on #2812). Refusals are not answered, each with
+    its reason (since #2926 EVIDENCE_UNDERFLOW says the engine's check could not run, amendment 5), with no infinite rows "before" (nothing was read as a probability); float64 answers count."""
     for code, why in (
         ("IMPOSSIBLE_EVIDENCE", lback_dq.NOT_ANSWERED_IMPOSSIBLE),
-        ("EVIDENCE_UNDERFLOW", lback_dq.NOT_ANSWERED_ZERO),
+        ("EVIDENCE_UNDERFLOW", lback_dq.NOT_ANSWERED_UNCHECKED),
     ):
         got = lback_dq.read_answers({"error": {"code": code, "message": "x"}}, "a")
         assert got == lback_dq.Answers(None, why)
@@ -553,7 +554,9 @@ def test_the_engines_refusals_are_not_answered_and_float64_answers_are_counted(t
         }
 
     (row,) = lback_dq.evaluate(train, data, POP, [usefulness.DecisionQuery("Speed", "Fast")], engine, 7)
-    assert row.not_answered == {"reference": lback_dq.NOT_ANSWERED_ZERO}
+    assert row.not_answered == {"reference": lback_dq.NOT_ANSWERED_UNCHECKED}
+    assert row.answers["reference"] == {"error": "EVIDENCE_UNDERFLOW"}
+    assert row.answers["learned"]["answers"][0]["marginals"] == [0.6, 0.4]
     assert row.infinite_before_amendment_4 == {}
     assert row.float64 == {"learned": 2}
     assert set(row.result.systems) == {"learned"} and row.result.no_lift == "the engine cannot compute the reference"
@@ -645,3 +648,89 @@ def test_the_report_pairs_the_systems_on_the_worlds_the_learned_model_answered(t
     for item in (1, 2):
         (tmp_path / "worlds" / f"w{item}" / "measures.json").write_text(json.dumps(world(item, True)))
     assert lback_run.PAIRED_LABEL not in lback_run.render_report(tmp_path)
+
+
+# --- amendment 5 (two engines on the same worlds) ---------------------------------------------------------------------
+
+
+def _answer(*p):
+    return {"states": ["a", "b", "c"][: len(p)], "marginals": list(p)}
+
+
+def test_an_answer_moved_when_any_state_changed_by_more_than_the_tolerance():
+    old = {"answers": [_answer(0.5, 0.5), _answer(0.2, 0.3, 0.5), _answer(1.0, 0.0)]}
+    new = {"answers": [_answer(0.500009, 0.499991), _answer(0.2, 0.29, 0.51), _answer(0.0, 1.0)]}
+    got = lback_run.compare_answers(old, new)
+    assert (got["both"], got["moved"], got["largest"]) == (3, 2, 1.0)
+    assert (got["gained"], got["lost"], got["neither"]) == (0, 0, 0)
+    vanished, refused = {"answers": [_answer(0.0, 0.0)]}, {"error": "EVIDENCE_UNDERFLOW"}
+    for a, b, which in ((vanished, new, "gained"), (old, refused, "lost"), (vanished, refused, "neither")):
+        got = lback_run.compare_answers(a, b)
+        assert got[which] == 1 and got["both"] == got["moved"] == 0
+        assert got["gained"] + got["lost"] + got["neither"] == 1
+    with pytest.raises(ValueError, match="different states"):
+        lback_run.compare_answers({"answers": [_answer(1.0)]}, {"answers": [_answer(0.5, 0.5)]})
+
+
+def test_the_class_path_hash_tells_two_builds_apart(tmp_path):
+    for name, code in (("a", b"1"), ("b", b"1"), ("c", b"2")):
+        (tmp_path / name / "p").mkdir(parents=True)
+        (tmp_path / name / "p" / "X.class").write_bytes(code)
+    (tmp_path / "lib.jar").write_bytes(b"jar")
+    a, b, c = (lback_run.classpath_sha256(f"{tmp_path / n}{os.pathsep}{tmp_path / 'lib.jar'}") for n in "abc")
+    assert a == b != c
+
+
+def _evaluated(root, monkeypatch, commit, reference, published=None):
+    """One stored world of ``root`` evaluated through :func:`lback_run.reevaluate` with an engine that answers ``reference``
+    for the original; with ``published``, the scores that world had before."""
+    folder = root / "worlds" / "vi-0-A0"
+    train_run(folder / "train")
+    record = {"lback": {"model": "vi", "scale": 10, "item": 0, "counted": True, "seeds": {"test": 7}}}
+    record["learner"] = {"setting": "A0", "commit": "c34e", "interpreter": "3.11", "uv_lock_sha256": "ab"}
+    (folder / "train" / "run.json").write_text(json.dumps(record))
+    (folder / "train" / "report.json").write_text(json.dumps({"structure": {}}))
+    sampled(folder / "test" / "data")
+    (folder / "test.population.json").write_text(json.dumps(POP))
+    if published is not None:
+        (folder / "measures.json").write_text(json.dumps(published))
+    (root / "queries").mkdir()
+    q = {"target": "Speed", "state": "Fast", "known": None, "origin": "mechanical"}
+    (root / "queries" / "vi.json").write_text(json.dumps({"queries": [q]}))
+    (root / "engine.class").write_text(commit)
+
+    def runner(classpath, java):
+        def engine(model, call):
+            if model.name == "original.ubf":
+                return reference
+            states = ["Object_TimeStep__Speed_s0", "Object_TimeStep__Speed_s1"]
+            return {"answers": [{"states": states, "marginals": [0.6, 0.4]} for _ in call["queries"]]}
+
+        return engine
+
+    monkeypatch.setattr(lback_dq, "engine_runner", runner)
+    monkeypatch.setattr(
+        lback_dq, "one_system", lambda *_: lambda q, targets: [0.5] * len(targets)
+    )  # no training data here
+    lback_run.reevaluate(root, str(root / "engine.class"), engine_commit=commit)
+    return json.loads((folder / "measures.json").read_text())
+
+
+def _reference(*p):
+    return {"answers": [{"states": ["Fast", "Slow"], "marginals": [x, 1 - x]} for x in p]}
+
+
+def test_the_comparison_shows_both_engines_and_refuses_an_old_one_that_does_not_reproduce(tmp_path, monkeypatch):
+    published = _evaluated(tmp_path / "published", monkeypatch, "old", _reference(0.9, 0.2))
+    _evaluated(tmp_path / "old", monkeypatch, "old", _reference(0.9, 0.2), published)
+    _evaluated(tmp_path / "new", monkeypatch, "new", _reference(0.4, 0.2), published)
+    assert json.loads((tmp_path / "new" / "worlds" / "vi-0-A0" / lback_run.BEFORE).read_text()) == published
+    text = lback_run.render_comparison(tmp_path / "old", tmp_path / "new")
+    assert "| reference | vi, x10 | A0 | 2 | 1 | 5.0e-01 | 0 | 0 | 0 |" in text
+    assert "| learned | vi, x10 | A0 | 2 | 0 | 0.0e+00 | 0 | 0 | 0 |" in text
+    rows = [x for x in text.splitlines() if x.startswith("| Speed = Fast | mechanical |")]
+    assert [r.split(" | ")[2] for r in rows if r.endswith("| **no** |")] == ["reference"]
+    assert "- old: `old`; class path sha256 `" in text and "- new: `new`; class path sha256 `" in text
+    assert "Engine at `new`; class path sha256 `" in lback_run.render_report(tmp_path / "new")
+    with pytest.raises(ValueError, match="does not reproduce the published scores: vi-0-A0: Speed = Fast"):
+        lback_run.render_comparison(tmp_path / "new", tmp_path / "old")
