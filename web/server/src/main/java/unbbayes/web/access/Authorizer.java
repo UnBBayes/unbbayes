@@ -181,10 +181,10 @@ public class Authorizer {
 	 *                                {@link NetworkService#NOT_ALLOWED} on a server without accounts
 	 */
 	public void claim(Caller caller, String networkId, String token) {
+		require(caller, networkId, Need.READ, token);
 		if (!enabled) {
 			throw new LimitExceededException(NetworkService.NOT_ALLOWED, "this server has no accounts to claim a network for", null);
 		}
-		require(caller, networkId, Need.READ, token);
 		if (caller.kind() != Caller.Kind.USER) {
 			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "claiming a network needs an account", "Sign in first.");
 		}
