@@ -622,8 +622,11 @@ jobs:
         env:
           SHARD_TESTS: ${{ steps.pick.outputs.tests }}
           SHARD_ARGS: ${{ steps.pick.outputs.args }}
+          # the nightly slow profile: tests behind -Dunbbayes.test.full=true run only at night (#2786: TwoPassSamplerTest's
+          # draw-by-draw comparison; pinned by tools/ci/test_nightly_full_tests.py)
+          NIGHTLY_ARGS: ${{ github.event_name == 'schedule' && '-Dunbbayes.test.full=true' || '' }}
           JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties
-        run: xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS test
+        run: xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test
 
       # continue-on-error hides a failed shard from `needs.<job>.result`, so the shard writes its own
       # status (job.status is `failure` once any step failed) next to its counts for the aggregator
@@ -731,7 +734,10 @@ jobs:
         env:
           SHARD_TESTS: ${{ steps.pick.outputs.tests }}
           SHARD_ARGS: ${{ steps.pick.outputs.args }}
-        run: mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS test
+          # the nightly slow profile: tests behind -Dunbbayes.test.full=true run only at night (#2786: TwoPassSamplerTest's
+          # draw-by-draw comparison; pinned by tools/ci/test_nightly_full_tests.py)
+          NIGHTLY_ARGS: ${{ github.event_name == 'schedule' && '-Dunbbayes.test.full=true' || '' }}
+        run: mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test
 
       - name: Count the tests this shard ran
         if: always()
