@@ -7,7 +7,7 @@ e da mãe. Você abre uma pequena árvore genealógica, pergunta o tipo sanguín
 informa ao UnBBayes o da mãe dele e pergunta de novo. Leva uns cinco minutos.
 
 *In English: [Try probabilistic relational models (PRM)](../tutorials/prm.md).
-Sem o editor, em código Java (em inglês): [Try PRM with the API](../tutorials/prm-api.md).*
+Sem o editor, em código Java: [Experimentar os modelos relacionais probabilísticos com a API](prm-api.md).*
 
 !!! warning "Experimental"
     Os plug-ins de PRM são experimentais (*ALPHA*, nas palavras deles): funcionam para exemplos pequenos como
@@ -169,6 +169,7 @@ qual for o arquivo. Antes do PRM - RU 0.3.0, ele mostrava primeiro o diálogo **
 
 ## Próximos passos
 
-- [Try PRM with the API](../tutorials/prm-api.md) (em inglês): as mesmas duas perguntas em código Java.
+- [Experimentar os modelos relacionais probabilísticos com a API](prm-api.md): as mesmas duas perguntas em
+  código Java.
 - [Sua primeira rede bayesiana](primeira-rede.md): o que fazer com a rede compilada.
 - [Tutoriais](../tutorials/index.md) (em inglês): os outros plug-ins.

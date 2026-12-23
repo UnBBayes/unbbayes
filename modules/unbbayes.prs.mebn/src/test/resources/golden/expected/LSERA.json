@@ -1,0 +1,12 @@
+{
+ "entities": {},
+ "kb": null,
+ "answers": [{
+  "args": [],
+  "node": "Behavior",
+  "error": "SSBN_FAILED"
+ }],
+ "model": "examples/mebn/LSERA/lsera.ubf",
+ "id": "LSERA",
+ "issues": []
+}

@@ -1,0 +1,197 @@
+{
+ "entities": {},
+ "kb": "examples/mebn/CGU/kbtest.plm",
+ "answers": [
+  {
+   "args": ["ind1"],
+   "node": "IndiceUtilizadoNaLicitacao",
+   "marginals": [
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "lic1",
+    "lic2"
+   ]
+  },
+  {
+   "args": ["ind2"],
+   "node": "IndiceUtilizadoNaLicitacao",
+   "marginals": [
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "lic1",
+    "lic2"
+   ]
+  },
+  {
+   "args": ["ind1"],
+   "node": "TipoDeIndice",
+   "marginals": [
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "IE",
+    "ILC",
+    "ILG",
+    "ISG",
+    "Outro"
+   ]
+  },
+  {
+   "args": ["ind2"],
+   "node": "TipoDeIndice",
+   "marginals": [
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "IE",
+    "ILC",
+    "ILG",
+    "ISG",
+    "Outro"
+   ]
+  },
+  {
+   "args": ["lic1"],
+   "node": "ExigeExperienciaEmUnicoContrato",
+   "marginals": [
+    0.95,
+    0.05,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["lic2"],
+   "node": "ExigeExperienciaEmUnicoContrato",
+   "marginals": [
+    0.95,
+    0.05,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["ind1"],
+   "node": "ValorMinimoDoIndice",
+   "marginals": [
+    0,
+    0,
+    1,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Entre0e1",
+    "Entre1e2",
+    "Entre2e3",
+    "MaiorQue3"
+   ]
+  },
+  {
+   "args": ["ind2"],
+   "node": "ValorMinimoDoIndice",
+   "marginals": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "Entre0e1",
+    "Entre1e2",
+    "Entre2e3",
+    "MaiorQue3"
+   ]
+  },
+  {
+   "args": ["lic1"],
+   "node": "DirecionamentoDaLicitacaoPorIndice",
+   "marginals": [
+    0.45,
+    0.55,
+    0
+   ],
+   "ssbnNodes": 5,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["lic2"],
+   "node": "DirecionamentoDaLicitacaoPorIndice",
+   "marginals": [
+    0.9999,
+    1.0E-4,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["lic1"],
+   "node": "DirecionamentoDaLicitacao",
+   "marginals": [
+    0.70232254,
+    0.29767755,
+    0
+   ],
+   "ssbnNodes": 7,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  },
+  {
+   "args": ["lic2"],
+   "node": "DirecionamentoDaLicitacao",
+   "marginals": [
+    0.97400063,
+    0.025999406,
+    0
+   ],
+   "ssbnNodes": 3,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
+  }
+ ],
+ "model": "examples/mebn/CGU/Licitacao_Indices.ubf",
+ "id": "CGU-Licitacao_Indices-kbtest",
+ "issues": []
+}

@@ -1,0 +1,74 @@
+{
+ "entities": {
+  "Pizza": ["pizza1"],
+  "Wine": ["wine1"],
+  "Topping": ["topping1"],
+  "Number": ["number1"],
+  "Client": ["client1"]
+ },
+ "kb": null,
+ "answers": [
+  {
+   "args": ["wine1"],
+   "node": "WineSubstitute",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["client1"],
+   "node": "MoneyDisponible",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "pizza1",
+    "topping1"
+   ],
+   "node": "ToppedBy",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "pizza1",
+    "wine1"
+   ],
+   "node": "ServedTogether",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["topping1"],
+   "node": "PizzaTopping",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["wine1"],
+   "node": "WineBody",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["wine1"],
+   "node": "WineFlavour",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["wine1"],
+   "node": "WineColour",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "wine1",
+    "number1"
+   ],
+   "node": "WineType",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": ["pizza1"],
+   "node": "PizzaBase",
+   "error": "SSBN_FAILED"
+  }
+ ],
+ "model": "examples/mebn/WineAndPizza/ModeloArtigo_plusWineExtra_plusWineSubstitute.ubf",
+ "id": "WineAndPizza-ModeloArtigo_plusWineExtra_plusWineSubstitute",
+ "issues": []
+}

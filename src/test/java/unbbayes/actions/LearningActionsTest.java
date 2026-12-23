@@ -99,7 +99,9 @@ public class LearningActionsTest {
 					table.setValue(i, 1f / node.getStatesSize());
 				}
 			}
-			return new Learned(net, new JSONObject().put("algorithm", request.getAlgorithm()));
+			// as a learner with a time budget (#1090): a short search limit stops it early
+			return new Learned(net, new JSONObject().put("algorithm", request.getAlgorithm())
+					.put("stoppedEarly", request.getSearchSeconds() > 0 && request.getSearchSeconds() < 1));
 		}
 
 		@Override
@@ -251,6 +253,64 @@ public class LearningActionsTest {
 		fails(ActionException.UNKNOWN_DATA, "learn_network", null);
 		loadSmokers();
 		fails(ActionException.UNKNOWN_DATA, "learn_network", "{'data': 'other'}");
+	}
+
+	/** The search gets 80% of the time limit, the session's by default (#1090). */
+	@Test
+	public void learnNetworkGivesTheSearchATimeLimit() {
+		loadSmokers();
+		JSONObject data = ok("learn_network", null);
+		assertEquals(session.getLearnTimeoutSeconds() * 0.8, learner.lastRequest.getSearchSeconds(), 1e-9);
+		assertFalse(data.getBoolean("stopped_early"));
+		data = ok("learn_network", "{'time_limit_seconds': 10}");
+		assertEquals(8, learner.lastRequest.getSearchSeconds(), 1e-9);
+		assertFalse(data.getBoolean("stopped_early"));
+	}
+
+	/** A search that ran out of time still gives a network, and the result says so (#1090). */
+	@Test
+	public void learnNetworkReportsAnEarlyStop() {
+		loadSmokers();
+		ActionResult result = okResult("learn_network", "{'time_limit_seconds': 0.5}");
+		assertEquals(0.4, learner.lastRequest.getSearchSeconds(), 1e-9);
+		assertTrue(result.getData().getBoolean("stopped_early"));
+		assertTrue(result.getSummary(), result.getSummary().contains("ran out of time"));
+		assertEquals(2, session.getNetwork().getNodeCount());
+	}
+
+	/** time_limit_seconds bounds the whole call, not only the search: past it, timeout (#1090). */
+	@Test(timeout = 20000)
+	public void learnNetworkTimesOutAtItsOwnLimit() throws Exception {
+		buildModel();
+		ProbabilisticNetwork before = session.getNetwork();
+		loadSmokers();
+		session.setLearnTimeoutSeconds(60);
+		learner.hang = true;
+		long start = System.nanoTime();
+		ActionException e = fails(ActionException.TIMEOUT, "learn_network", "{'time_limit_seconds': 0.5}");
+		double took = (System.nanoTime() - start) / 1e9;
+		assertTrue("took " + took + " s", took < 10);
+		assertTrue(e.getMessage(), e.getMessage().contains("within 0.5 s"));
+		assertTrue(learner.stopped.await(5, TimeUnit.SECONDS));
+		assertSame(before, session.getNetwork());
+	}
+
+	/** time_limit_seconds must be above 0 and within the session's limit (#1090). */
+	@Test
+	public void learnNetworkRefusesABadTimeLimit() {
+		loadSmokers();
+		for (String bad : new String[] { "0", "-1", String.valueOf(session.getLearnTimeoutSeconds() + 1) }) {
+			ActionException e = fails(ActionException.INVALID_ARGUMENTS, "learn_network",
+					"{'time_limit_seconds': " + bad + "}");
+			assertTrue(e.getMessage(), e.getMessage().contains("time_limit_seconds"));
+		}
+	}
+
+	/** The four-argument request has no search limit, as before #1090. */
+	@Test
+	public void anOldRequestHasNoSearchLimit() {
+		assertEquals(0, new DataLearner.Request(null, null, null, null).getSearchSeconds(), 0);
+		assertEquals(0, new DataLearner.Request(null, null, null, null, -3).getSearchSeconds(), 0);
 	}
 
 	@Test
