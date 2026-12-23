@@ -20,7 +20,7 @@ part of the report.
 ## What you need
 
 - UnBBayes 4.50.0 or later, with the MEBN plug-in 1.22.0 or later ([Install](../get-started/install.md)).
-- Java 8 or later, which UnBBayes needs anyway.
+- Java 21, the version UnBBayes is built and tested with ([Install](../get-started/install.md#1-install-java)).
 - [uv](https://docs.astral.sh/uv/) (or pipx), to install the `mebn-learning` program, and the network once.
 
 **1. Install the program.** It goes on your PATH, where the menu item looks for it:
