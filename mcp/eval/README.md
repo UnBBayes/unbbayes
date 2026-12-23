@@ -103,6 +103,9 @@ parallel; Ollama runs one model at a time.
   achieved treewidth per network, and each query with its answer. Generated networks go to `work/`.
   `r1/arms.py` is the arms (#2562): one `run(item, model, workdir)` interface for each arm of the
   preregistration, a `ChatModel` interface (`StubModel` for the tests) and the scoring of one answer.
+  `r1/t2_generate.py` is task T2 (#2563): 100 natural-language questions on the n = 20 and 50 networks renamed into a
+  domain, each with a gold mapping, and `check_mapping`, which scores a mapping against it. `r1/t2-manifest.json`
+  is the question set.
 - `run_eval.py`: the harness (tasks, prompts, model back ends, a small MCP client, scoring).
 - `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning
   (the Learning plug-in), CPT fitting with a Dirichlet prior, SHD.
