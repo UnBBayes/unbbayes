@@ -1,6 +1,6 @@
 # Versioning and breaking changes across the projects
 
-**Status:** In review (ADR) · **Issue:** #1372 · **Updated:** 2026-12-12 (§8 added: released dependencies only, and carried modules released first; §5 correction note)
+**Status:** In review (ADR) · **Issue:** #1372 · **Updated:** 2026-12-23 (§3: no notice period for the Java API, #2873); 2026-12-12 (§8 added: released dependencies only, and carried modules released first; §5 correction note)
 
 Rommel asked: *"Did the PMs think about when to makes sense to move to new major release, like moving
 core from 4.X.Y to 5?"*, then *"Yes, write the ADR"*. Until now, the roadmap's `core-5.0` cites
@@ -12,8 +12,8 @@ core from 4.X.Y to 5?"*, then *"Yes, write the ADR"*. Until now, the roadmap's `
    happens only when a numbered trigger (§2) fires. Nothing else counts as a reason.
 2. **Raising the minimum Java runtime is a major change for core** (trigger 2). So `--release 21` is
    **core 5.0's first step**, not a 4.x release (§5).
-3. **Removal needs a deprecation first:** one minor release, and at least 3 months, before the major
-   that removes it, with a migration note (§3).
+3. **A Java API is removed only in a major release**, with no notice period before it. Each removed or
+   changed API has a row in the migration guide, and earlier versions stay available for download (§3).
 4. **Core moves to plain semver after 4.48.85**, which keeps its number. The next core release is
    4.49.0 for features, or 4.48.86 for fixes only. The plug-ins move too (§4); Shou agreed (§7).
 5. **Plug-ins declare the core range they need** in their JPF descriptor. The core's descriptor
@@ -71,13 +71,26 @@ contract (§1):
 
 ## 3. Deprecation policy
 
-- **Deprecate first, remove only in a major.** Anything listed in §1 is deprecated in a 4.x (or N.x)
-  minor release. The major that removes it comes **at least one minor release and at least 3 months
-  later**. REST v1 keeps its longer window: 6 months and two minors.
+- **The Java API: removed only in a major, with no notice period.** This is the plug-in-facing API
+  of §1: extension points and the classes plug-ins import. No earlier release has to deprecate it first.
+  Instead:
+  - every removed or changed API has a row in the migration guide (#1050): what it was, what replaces
+    it, and the last 4.x (or N.x) release that has it. The major doesn't ship without the guide;
+  - earlier versions stay available for download.
+
+  Rommel decided this on 2026-12-23 ([#1049](https://github.com/UnBBayes/unbbayes/issues/1049#issuecomment-8006676402)): *"no need for this 3 month notice. We do not
+  have a big user base and they can always continue to use previous versions if they prefer, so move
+  on without any worry."* Until then, this rule asked for one minor release and at least 3 months.
+  His words are about the 3 months; dropping the minor release too is the [Uber TL's reading](https://github.com/UnBBayes/unbbayes/issues/1049#issuecomment-8006841449)
+  of his reason.
+- **The rest of §1** (actions, MCP tools, file formats, settings, the Python package) is deprecated in
+  a minor release first. The major that removes it comes at least one minor release and at least
+  3 months later. REST v1 keeps its longer window: 6 months and two minors.
 - **How it's marked:**
-  - Java: `@Deprecated` and a Javadoc `@deprecated` tag that says *since* which version, *why*, and
-    *what to use instead*. While core compiles with `--release 8`, the annotation's `since` and
-    `forRemoval` attributes aren't available (they're Java 9), so the Javadoc carries them.
+  - Java (optional, when the replacement already exists): `@Deprecated` and a Javadoc `@deprecated` tag
+    that says *since* which version, *why*, and *what to use instead*. While core compiles with
+    `--release 8`, the annotation's `since` and `forRemoval` attributes aren't available (they're
+    Java 9), so the Javadoc carries them.
   - Actions and MCP tools: a `deprecated` note in the tool description, and a warning field in the
     result.
   - REST: `Deprecation` and `Sunset` headers (#1329 §4).
@@ -85,9 +98,9 @@ contract (§1):
   - a "Deprecated" section in `RELEASE.txt` and in the release notes;
   - the migration guide (#1050) for anything plug-ins use;
   - a news post before the major ships.
-- **The #1049 pattern:** for each API a major will remove, add the replacement and deprecate the old
-  one in the same 4.x release; migrate the project's own plug-ins in that release; then remove it in
-  5.0. Plug-in authors get one release in which both work.
+- **Core 5.0 (#1049):** the name-based node lookups and Swing-typed methods are removed in 5.0 itself,
+  with their rows in the migration guide (#1050) and the project's own plug-ins migrated in the same
+  release. No 4.x release has to deprecate them first.
 
 ## 4. Numbering for core and the plug-ins
 
@@ -175,8 +188,8 @@ contract (§1):
   M2 refactor #54/#37, M3 removals) → `core-causal-1`, `core-dbn-1` and `core-desktop-polish` as 5.x
   minors.
 
-The #1049 deprecations must ship in a 4.x release before 5.0. They go into the last 4.x feature
-release (likely `core-io-uai`'s).
+#1049 is part of 5.0, delivered with the migration guide (#1050). No 4.x release has to carry its
+deprecations first (§3, 2026-12-23).
 
 **Edits the PM makes to #1345 once Rommel decides:**
 1. `core.md`:
@@ -186,8 +199,7 @@ release (likely `core-io-uai`'s).
    - replace "TL design (triggers 1, 3)" with "triggers 1, 2, 3 (`versioning.md` §2)".
 2. `core.md`: `core-causal-1`'s "comes after `core-java-21`" becomes "after `core-5.0`", and its slot
    text becomes "a 5.x".
-3. `core.md`: put #1049 in the last 4.x feature release's milestones, with its note "plug-in authors
-   get one release of warning".
+3. `core.md`: put #1049 in `core-5.0`, with the migration guide (#1050) (§3, 2026-12-23).
 4. `sequence.md`: Core's order as above. Re-date the targets after `core-io-uai`.
 5. `releases.md`: core's version line follows §4 (4.49.0 or 4.48.86 next; 5.0.0 for the major).
 6. #1327: its release becomes `core-5.0` (M0). Step a stays in `core-robust-edges`.
@@ -312,8 +324,9 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
 1. **Semver per project**, with the contracts in §1 and the triggers in §2. Accept?
 2. **A minimum Java raise is a major** (trigger 2), so Java 21 starts core 5.0. Or keep it as a 4.x
    minor?
-3. **Deprecation:** at least one minor release and 3 months before removal, with the #1049 pattern.
-   Accept?
+3. **Deprecation:** decided by Rommel on 2026-12-23 ([#1049](https://github.com/UnBBayes/unbbayes/issues/1049#issuecomment-8006676402)): no notice period for the Java API.
+   It is removed only in a major, each removal has a row in the migration guide (#1050), and earlier
+   versions stay available for download (§3).
 4. **Numbering:** plain semver for core after 4.48.85 (next 4.49.0 or 4.48.86), and for the plug-ins
    too. Or keep the counts?
 5. **Placement:** `core-java-21` becomes 5.0's first milestone, with the order and the #1345 edits in
