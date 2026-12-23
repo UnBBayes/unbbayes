@@ -1317,3 +1317,48 @@ and R15 and R16 in
       doesn't change.
     - **Freezes reported.** `a801469b5` (superseded, unused), `9f8e15b6e` (drawn, not used; entry 51) and
       `40a0d5052` (this draw and run).
+
+55. **H5 results: inconclusive.** Read by the Org research lead on 23 December 2026 on #2427, from the confirmatory
+    run made by the research lead at the Uber TL's go. Evidence: `python/mebn-learning/docs/evidence/h5-confirmatory-e47644fc1/`,
+    with its `SHA256SUMS`.
+    - **Freeze and seeds.** The run-freeze commit is `e47644fc1` (#2619's merge, tag `research/h5-run-freeze`), and the
+      run commit is its second parent, `832241c79` (harness `847c9e67e`). The seeds come from `e47644fc1` alone:
+      H5/rel-f1 578342483, H5/rel-stack 3058378098, H5/rel-salt 1263024291 and H5/bootstrap 1189796096. The research
+      lead recomputed them after the run, and they equal `h5.json`'s `run_freeze`.
+    - **The run.** One run from a clean detached checkout of `832241c79`, under heavyrun: exit 0, 6,814 s, peak 28.0 GB,
+      and no warning. It wasn't stopped or repeated. No arm, option or rule changed after any result was seen.
+    - **Primary (A0 − `ONE`, held-out log-loss per attribute value, 95% cluster intervals, 10,000 resamples), each
+      database on its time split (R46, #2427):**
+      - **rel-f1:** +0.0187 [+0.0158, +0.0216], wholly above +0.01;
+      - **rel-stack:** −0.0003 [−0.0013, +0.0008], below;
+      - **rel-salt:** −0.0000 [−0.0001, −0.0000], below.
+
+      Pooled over the databases: +0.0061 [−0.0003, +0.0187].
+    - **Reading.** With three databases, H5 is supported if all three lie below and none wholly above, and refuted if
+      two or more lie wholly above (plan, H5, version 1.8). Two lie below and one wholly above, so **H5 is neither
+      supported nor refuted: inconclusive**, as the harness's verdict line says. The plan's "If refuted" branch
+      doesn't apply.
+    - **Secondaries, as registered:**
+      - **Against `FLAT`:** A0 is better on all three databases, with every interval below 0: rel-f1 −0.652, rel-stack
+        −0.267 and rel-salt −1.308.
+      - **The second rule set** (A0 − `ONE`, no verdict): rel-f1 −0.0131 [−0.0163, −0.0099], rel-stack +0.0081
+        [+0.0072, +0.0090] and rel-salt −0.0000. Every database lies below +0.01.
+      - **The cell prior** (A0-CELL1 − `ONE`, no verdict): rel-f1 +0.0232 (above), rel-stack −0.0003 and rel-salt
+        −0.0005.
+      - **The share of learned parents that use a to-many slot:** 16 of 68 (0.235). The learned fragments are listed
+        in `h5.md`.
+    - **Exploratory notes** (read after the results; they carry no weight in the verdict, and no claim rests on them):
+      - **rel-f1:** most of its excess comes from one template, `races.year`: A0 1.319 against `ONE` 0.724. A time
+        split puts later years in the test set, and A0's learned parents for `year` (a `MODE` and an `ANY` over
+        to-many slots) don't carry over to them.
+      - **rel-stack:** only `badges` is scored, because posts, comments, votes, post history and post links reach no
+        root user through the declared relations. Its result is about a narrow slice of the database.
+      - **rel-salt:** A0 and `ONE` learn nearly the same parents (mostly `VALUE` slots), so its difference is close to
+        0 by construction.
+      - **Preprocessing:** the verdict on rel-f1 depends on the rule set. Under the second rule set every database
+        lies below the bar.
+    - **What may follow** (each is a new study with its own registration, not a rerun of H5):
+      - a declaration review of rel-stack's relations, under #2425's rules and before any new data is used;
+      - a look at how A0 handles a time-ordered attribute such as `races.year`;
+      - and any change to the learner as a new hypothesis.
+

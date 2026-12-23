@@ -272,11 +272,12 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see #createGenerativeKnowledgeBase(MultiEntityBayesianNetwork)
 	 */
 	public void clearKnowledgeBase() {
-		if (destroyed) {
-			return;	// nothing left to empty
+		if (destroyed || !used) {
+			return;	// nothing left to empty, or nothing put in yet
 		}
 		this.clearFindings();
 		PLI.clearModule(moduleGenerative);
+		used = findingRemoved;	// after a destroy() that failed half-way, keep emptying on every call: nothing else can
 		
 		
 	}
@@ -298,13 +299,31 @@ public class PowerLoomKB implements KnowledgeBase {
 		if (destroyed) {
 			return;
 		}
-		destroyed = true;
 		synchronized (PowerLoomKB.class) {
 			// the finding module is a child of the generative one: the child first
-			Module.destroyModule(moduleFinding);
-			Module.destroyModule(moduleGenerative);
+			if (!findingRemoved) {
+				removeModule(moduleFinding);
+				findingRemoved = true;
+			}
+			removeModule(moduleGenerative);
 		}
+		// only now: if PowerLoom threw above, this knowledge base is not destroyed, so a caller can still empty what is left
+		// of it (clearKnowledgeBase) or try again. Marked first, a failed removal left modules that nothing could empty any
+		// more, and a definition left in the engine breaks every later query (#1771).
+		destroyed = true;
 	}
+
+	/**
+	 * Takes one module out of the PowerLoom engine. Its own method so that a test can make it fail.
+	 *
+	 * @param module the module to remove
+	 */
+	protected void removeModule(Module module) {
+		Module.destroyModule(module);
+	}
+
+	/** True once the finding module is out of the engine, which a {@link #destroy()} that failed half-way can leave. */
+	private volatile boolean findingRemoved = false;
 
 	/** True once {@link #destroy()} has removed the modules. */
 	private volatile boolean destroyed = false;
@@ -324,14 +343,23 @@ public class PowerLoomKB implements KnowledgeBase {
 		if (destroyed) {
 			throw new IllegalStateException("This PowerLoom knowledge base (" + moduleFindingName + ") was destroyed: get a new one with PowerLoomKB.getNewInstanceKB()");
 		}
+		used = true;
 	}
+
+	/**
+	 * False until the first call that can put something into this knowledge base's modules or read from them, and again after
+	 * {@link #clearKnowledgeBase()}. While it is false the two modules are as PowerLoom made them, so emptying them is skipped:
+	 * emptying a module makes PowerLoom walk every object of the whole engine, 9% of a headless query for a knowledge base that
+	 * was just made (#2617).
+	 */
+	private volatile boolean used = false;
 
 	/**
 	 * @see KnowledgeBase
 	 */
 	public void clearFindings() {
-		if (destroyed) {
-			return;	// nothing left to empty
+		if (destroyed || !used || findingRemoved) {
+			return;	// nothing left to empty, or nothing put in yet
 		}
 		PLI.clearModule(moduleFinding);
 		
