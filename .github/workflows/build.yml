@@ -546,28 +546,23 @@ jobs:
       # the image (every shard pulled it, and ECR Public's anonymous limit turned PRs red, #2501). The official image
       # from its mirror on Amazon ECR Public, not Docker Hub, pinned by digest (#2257); pull-image.sh falls back to
       # other registries serving the same digest. Update the digest in the PR that bumps the tag.
-      - name: Start MySQL for PRM.ru
+      # Started in the background (#2691): the pull and the first start took 27 s on the critical shard, while the two
+      # Maven installs below take about 40 s. "Wait for MySQL" (before the tests) checks it came up, and fails the job with
+      # the start log if it did not.
+      - name: Start MySQL for PRM.ru (in the background)
         if: matrix.shard == 'rest'
         run: |
-          image=$(tools/ci/pull-image.sh public.ecr.aws/docker/library/mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac)
-          docker run -d --name mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=fds \
-            --health-cmd "mysqladmin ping -h 127.0.0.1 -pfds" --health-interval 5s --health-timeout 5s --health-retries 20 \
-            "$image"
-          for i in $(seq 1 40); do
-            [ "$(docker inspect -f '{{.State.Health.Status}}' mysql)" = healthy ] && exit 0
-            sleep 3
-          done
-          docker logs mysql | tail -20
-          echo "MySQL did not become healthy" >&2
-          exit 1
-
-      - name: Load the PRM.ru test databases
-        if: matrix.shard == 'rest'
-        run: |
-          prm=modules/unbbayes.prs.prm.ru
-          mysql -h 127.0.0.1 -uroot -pfds -e 'CREATE DATABASE MDA'
-          mysql -h 127.0.0.1 -uroot -pfds MDA < $prm/examples/maritimeDomainAwareness/creationScript.SQL.sql
-          mysql -h 127.0.0.1 -uroot -pfds < $prm/src/test/resources/db/PathTesting.sql
+          rm -f "$RUNNER_TEMP/mysql-start.rc"
+          nohup setsid bash -c '
+            # the result goes to mysql-start.rc, so the wait step breaks early only on a real failure
+            trap "echo \$? > \$RUNNER_TEMP/mysql-start.rc" EXIT
+            set -e
+            image=$(tools/ci/pull-image.sh public.ecr.aws/docker/library/mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac)
+            docker run -d --name mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=fds \
+              --health-cmd "mysqladmin ping -h 127.0.0.1 -pfds" --health-interval 5s --health-timeout 5s --health-retries 20 \
+              "$image"
+            echo started
+          ' > "$RUNNER_TEMP/mysql-start.log" 2>&1 < /dev/null &
 
       # OptimizerUtils' UserActivitySimulatorTest runs PCA_DownSelect_Driver.r, which needs
       # Rscript and the reshape2 package (issue #608).
@@ -594,6 +589,25 @@ jobs:
       # the modules the shard's own modules need, built without their tests (they are tested in their shard)
       - name: Install what the shard's modules need
         run: mvn -B -DskipTests -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' -am install
+
+      - name: Wait for MySQL and load the PRM.ru test databases
+        if: matrix.shard == 'rest'
+        run: |
+          for i in $(seq 1 60); do
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' mysql 2>/dev/null)" = healthy ]; then break; fi
+            # the start script failed (rc not 0): its log says why
+            if [ -f "$RUNNER_TEMP/mysql-start.rc" ] && [ "$(cat "$RUNNER_TEMP/mysql-start.rc")" != 0 ]; then break; fi
+            sleep 3
+          done
+          if [ "$(docker inspect -f '{{.State.Health.Status}}' mysql 2>/dev/null)" != healthy ]; then
+            cat "$RUNNER_TEMP/mysql-start.log"; docker logs mysql 2>&1 | tail -20
+            echo "MySQL did not become healthy" >&2
+            exit 1
+          fi
+          prm=modules/unbbayes.prs.prm.ru
+          mysql -h 127.0.0.1 -uroot -pfds -e 'CREATE DATABASE MDA'
+          mysql -h 127.0.0.1 -uroot -pfds MDA < $prm/examples/maritimeDomainAwareness/creationScript.SQL.sql
+          mysql -h 127.0.0.1 -uroot -pfds < $prm/src/test/resources/db/PathTesting.sql
 
       # Every test class gets a time budget (#2611): one that runs past it fails within minutes, names itself in the log
       # and leaves a thread dump, instead of holding the job until the job's own timeout (as #2600's hang did). The agent
