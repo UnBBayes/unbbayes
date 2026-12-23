@@ -1,9 +1,9 @@
 {
  "tolerance_per_cell": 1e-06,
- "base_commit": "17bdf01eb57127736255d4f9eb2d50bb0945454f",
+ "base_commit": "e20c55219e84ed60f0780e5d6eb5585c27602c11",
  "tree_dirty_at_run": false,
  "source_sha256": {
-  "lpd2/lpd2.py": "a5f503ed2447790400bb04a5a88ec7205ce351973d0246faa40dd9b93c1d4289",
+  "lpd2/lpd2.py": "f1112b2339ad702e53162ace31f1ea482726df621a00a291b65ad649b7109ed2",
   "today/src/R6Today.java": "fa4108eadeb63957d8565e1bb7e8eb0babea0faa76d64a83a306045ddf787111",
   "today/run.sh": "ac26c10cfcfa484da0a679a9dbda4871431579566b9858c72a91c6c6758211ce",
   "today/build.sh": "9c8e59c641c8d76252ffc75571e88a20d6cbaeea871c7aa8dd98d65b6b2a38b6",

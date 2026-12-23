@@ -398,7 +398,10 @@ class Checker(object):
         scope = {k: ("ent", t) for k, t in self.n.types_of_child_vars.items()}
         for name, e in lets:
             scope = dict(scope)
-            scope[name.val] = self.expr(e, scope)
+            t = self.expr(e, scope)
+            if t == "unknown":
+                cerr(e[1], "unknown name '%s'" % e[1].val)
+            scope[name.val] = t
         self.dist(d, scope)
 
     def dist(self, d, scope):
@@ -632,8 +635,11 @@ class Evaluator(object):
             if e[1].val in env:
                 return env[e[1].val]
             # a state of the parent whose min/max is on the other side
-            p = self.ord_parent(other)
-            return self.n.parents[p]["states"].index(e[1].val)
+            p = self.ord_parent(other, env)
+            states = self.n.parents[p]["states"] if p in self.n.parents else []
+            if e[1].val not in states:
+                rerr(e[1], "unknown name '%s'" % e[1].val)
+            return states.index(e[1].val)
         if k == "bin":
             a, b = self.expr(e[2], env), self.expr(e[3], env)
             return a + b if e[1].val == "+" else a - b
@@ -653,11 +659,17 @@ class Evaluator(object):
             rerr(e[1], "%s over an empty range (no %s satisfies the filter)" % (e[1].val, e[5].val))
         return ("ord", e[2].val, min(vals) if e[1].val == "min" else max(vals))
 
-    def ord_parent(self, other):
-        # the static check guarantees the other side is a min/max of one parent
-        while other[0] in ("bin",):
+    def ord_parent(self, other, env):
+        """The parent whose state order a bare state name is read in: the other side of the comparison is a
+        min/max, or a let-bound min/max (its value in env is ("ord", parent, index))."""
+        while other is not None and other[0] == "bin":
             other = other[2]
-        return other[2].val
+        if other is not None:
+            if other[0] == "minmax":
+                return other[2].val
+            if other[0] == "name" and isinstance(env.get(other[1].val), tuple) and env[other[1].val][0] == "ord":
+                return env[other[1].val][1]
+        return None
 
 
 # ---------------------------------------------------------------- driver
@@ -668,12 +680,28 @@ def configs(node):
     return itertools.product(*pstates)
 
 
+def internal(stage, e):
+    """An unexpected exception in the checker or evaluator becomes a one-line error, never a traceback."""
+    return {"ok": False, "stage": stage,
+            "diagnostics": "line 1, column 1: the checker could not process this script (%s)" % type(e).__name__}
+
+
 def score(spec):
     try:
-        toks = tokenize(spec["script"])
-        lets, d = Parser(toks).body()
+        try:
+            toks = tokenize(spec["script"])
+            lets, d = Parser(toks).body()
+        except LPDError:
+            raise
+        except Exception as e:
+            return internal("parse", e)
         node = Node(spec)
-        Checker(node).run(lets, d)
+        try:
+            Checker(node).run(lets, d)
+        except LPDError:
+            raise
+        except Exception as e:
+            return internal("compile", e)
         ev = Evaluator(node, lets, d)
         rows = []
         for states in configs(node):
@@ -683,6 +711,8 @@ def score(spec):
             except LPDError as e:
                 e.msg += " [parents: %s]" % (label or "none")
                 raise
+            except Exception as e:
+                return internal("eval", e)
             rows.append({"parents": list(states), "dist": dist})
         return {"ok": True, "rows": rows}
     except LPDError as e:
