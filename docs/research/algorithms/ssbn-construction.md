@@ -24,7 +24,7 @@ scripts; and **compile and propagate** with the junction tree. The expansion is 
 with the number of entities, and its output is what the junction tree has to hold in memory.
 
 The algorithm follows Laskey's SSBN construction in outline. It departs from it in one important
-way: Laskey's algorithm is an *anytime* process that makes a sequence of approximate networks and
+way: the algorithm of Laskey's 2006 report (the basis of Laskey, 2008) is an *anytime* process that makes a sequence of approximate networks and
 can handle infinitely many parents. UnBBayes builds one finite network in a single pass, and stops
 with an error if it passes a node limit. The [table of differences](#how-it-differs-from-the-paper)
 lists the others.
@@ -110,8 +110,10 @@ which version it exists in this form I could not tell from the source.
 
 ## How it differs from the paper
 
-"The paper" here is Laskey's algorithm as stated in her 2006 technical report, Appendix A.2 (the
-journal article's text was not available to me: see [References](#references)). All rows were found
+"The paper" here is Laskey's algorithm as stated in her 2006 technical report, Appendix A.2, the
+basis of the journal article (Laskey, 2008). The article's text was not available: no free copy was
+found on 2026-12-22 (her GMU pages returned 403 and 404), so where this note says "Laskey's
+algorithm" it means the report's. All rows were found
 by reading the code. Nothing was run, so every row is *reading*. Rows marked (inferred) rest on my
 reading of how the pieces fit, not on a line of code that says it.
 
@@ -123,6 +125,7 @@ reading of how the pieces fit, not on a line of code that says it.
 | Which parents are added | a finite number per round, in an order that eventually adds all of them | **all** parent instances of a node at once: every combination of entities for the parent's free ordinary variables that the context allows | |
 | Infinitely many parents | the process still works, as an approximation | the build only ends if the set is finite; past `NUMBER_NODES_LIMIT` it throws `SSBNNodeGeneralException` and returns no network | the default of the limit is stated in three different ways, see [Surprises](#surprises-in-the-code) |
 | Context and influencing configurations | arcs not matching an influencing configuration are removed | context nodes are evaluated against the knowledge base ([`MFragContextNodeAvaliator2`](https://github.com/UnBBayes/unbbayes/blob/main/modules/unbbayes.prs.mebn/src/main/java/unbbayes/prs/mebn/ssbn/MFragContextNodeAvaliator2.java)); if a context node fails, the whole MFrag instance uses its default distribution and a warning is recorded (inferred: this is the counterpart of removing the arc) | |
+| A context node the knowledge base can't decide | influencing configurations and default distributions handle a context that isn't satisfied (report, Appendix A.2) | since MEBN 1.23.0 (#2536, merged 2026-12-22), a context node whose formula the knowledge base answers only UNKNOWN, during the search for an ordinary variable's entities, **stops the query** with `UnknownContextNodeException`, which names the node, the MFrag and the entities ([`MFragContextNodeAvaliator2`](https://github.com/UnBBayes/unbbayes/blob/main/modules/unbbayes.prs.mebn/src/main/java/unbbayes/prs/mebn/ssbn/MFragContextNodeAvaliator2.java)); before, it ended in a `NullPointerException` (#2480) | a clear error instead of a crash; whether it should take the context-uncertainty path instead is open (#2549) |
 | Several context parents | no such limit in the report | at most **one** context-node parent per node: a second one throws `ImplementationRestrictionException` | implementation restriction, named as such in the code |
 | Pruning | inside the loop, every round: barren nodes, nodes d-separated from the targets by findings, and *nuisance* nodes | once, after the build: barren and d-separated nodes. No nuisance-node removal (a search for "nuisance" in the SSBN code finds nothing) | |
 | Local distributions | values of each variable capped at N<sub>i</sub> (extra values grouped); a *leak parent* stands for the instances not yet enumerated | the full LPD script is run for every node, giving a full CPT. No cap on values, no leak parent (a search for "leak" finds nothing) | with all parents enumerated, a leak parent is not needed |
@@ -153,10 +156,18 @@ reading of how the pieces fit, not on a line of code that says it.
 ## State of the art
 
 Laskey's SSBN construction is a *grounding* method: it builds a propositional network for the
-query, then runs a propositional algorithm on it. Since about 2015 the main work on the same
-problem has moved in three directions. Each source below is in [References](#references) with the
+query, then runs a propositional algorithm on it. Its closest counterparts are other query-driven
+grounding methods, and the main later work on the same problem has moved in four directions. Each source below is in [References](#references) with the
 date it was checked.
 
+- **Query-driven grounding elsewhere.** ProbLog reduces inference to weighted model counting on a
+  weighted Boolean formula built from the ground program (Fierens et al., 2015, *TPLP* 15(3); checked
+  on Crossref); that it grounds only the part relevant to the query is the reviewer's description of
+  the paper's body, which I did not read *(unverified)*. BLOG's open-universe models (Milch et al.,
+  2005) and knowledge-based model construction for PRMs (Koller and Pfeffer, 1998) are the other
+  classic counterparts *(unverified: their proceedings pages could not be fetched)*. On what was
+  read, UnBBayes's single-pass grounding plus barren and d-separation pruning does the same job as a
+  relevant-grounding step; it is level in kind, and no measurement compares them.
 - **Lifted inference** avoids grounding by treating interchangeable individuals together. Kimmig,
   Mihalkova and Getoor (2014) survey lifted graphical models. Braun and Möller (2016) gave the
   *lifted junction tree algorithm*; their 2018 IJCAI paper says it uses a first-order cluster
@@ -166,9 +177,7 @@ date it was checked.
   (2021) collect the field in one book, "recent significant advances in the area of lifted
   inference".
 - **Statistical relational AI as a whole.** De Raedt, Kersting, Natarajan and Poole (2016) is the
-  survey of the field that puts logic, probability and computation side by side, with MEBN's
-  family of languages among its subjects *(unverified: I did not open the book to check that MEBN is
-  covered)*.
+  survey of the field that puts logic, probability and computation side by side.
 - **Probabilistic programming.** The model is a program, not a set of fragments, and there is no
   network to build first. Pyro (Bingham et al., 2019) is built on PyTorch and uses stochastic
   variational inference; Gen (Cusumano-Towner et al., 2019) is a system with "programmable
@@ -185,11 +194,12 @@ tools on a common model.
 
 ## Open questions
 
-- **How much of the SSBN is redundant?** Pruning runs once, after the build. Does moving it into
-  the expansion (pruning as nodes are created, as Laskey's loop does) cut the size of the built network,
-  or only the time? Test: count nodes after the build and after pruning on the shipped examples, with
-  and without early pruning. A large gap would justify it. The counts are printed by the `Benchmark
-  Overview` lines of `LaskeySSBNGenerator` when debug output is on.
+- **How much of the SSBN is redundant?** Pruning runs once, after the build. UnBBayes already has a
+  generator that prunes during expansion, [`BayesBallSSBNGenerator`](#variants-in-unbbayes). Test: on
+  the shipped examples, compare it with `LaskeySSBNGenerator` on nodes built, nodes after pruning,
+  time and posteriors (which must agree). A large gap in nodes built would favour pruning early; no
+  new code is needed for the test. The counts are printed by the `Benchmark Overview` lines of
+  `LaskeySSBNGenerator` when debug output is on.
 - **Does re-evaluating the MFrag instance for each node cost much?** Count calls to the knowledge
   base per query on the shipped examples, then cache by MFrag and bindings and count again.
 - **Would lifting pay off on the models we have?** A node with many parents of one kind (an "any
@@ -197,13 +207,19 @@ tools on a common model.
   [noisy-MAX plug-in](#variants-in-unbbayes) and the chain option hide this inside the compile
   step. A test: for the shipped examples, how many SSBN nodes are instances of the same resident
   node with the same parents' structure? If that share is high, a lifted step has something to find.
-- **What should happen at the node limit?** Laskey's algorithm would return the approximate
+- **What should happen at the node limit?** The 2006 report's algorithm would return the approximate
   network. UnBBayes throws. Is an approximate SSBN useful to MEBN users, and with what leak or
   default distribution? Test: truncate the expansion at depth *d* with a default distribution for
   the cut parents, and compare the posterior with the full build on small models.
 - **Do impossible findings give a clear error?** The report detects them by a zero probability. I did
   not trace what the junction tree does in that case. Test: a model with a finding of probability
   zero; the result should be a message, not a wrong number.
+- **When should an undecided context node become a parent rather than an error?** Since #2536 an
+  UNKNOWN context result stops the query; `ENABLE_SIMPLE_CONTEXT_NODE_UNCERTAINTY` already makes a
+  context node a parent of the node in another path (#2549). Test: on a model whose knowledge base
+  leaves one context undecided, compare the posterior with the context as a parent against the two
+  worlds where it is true and false, weighted by its prior; the parent version should equal that
+  mixture.
 - **Is the "one context parent" restriction needed?** Give a model with two reference-uncertain
   ordinary variables and see which part of the CPT generation fails.
 
@@ -243,7 +259,7 @@ refer to, and the findings.
 
 ## The theory
 
-Laskey's construction is *backward chaining over the MFrags*: start from the query and the findings,
+Laskey's construction (as the 2006 report states it, the basis of Laskey, 2008) is *backward chaining over the MFrags*: start from the query and the findings,
 and for each variable instance, instantiate its home MFrag to find the parent instances, until the
 network is closed. Then prune, set the distributions, and call a standard algorithm.
 
@@ -255,7 +271,7 @@ graph LR
     L --> J["5. compile and propagate<br/>junction tree"]
 ```
 
-In Laskey's report the loop repeats expand, prune and inference, with a stopping rule; in UnBBayes
+In Laskey's 2006 report the loop repeats expand, prune and inference, with a stopping rule; in UnBBayes
 each step runs once (see [How it differs](#how-it-differs-from-the-paper)).
 
 ### The running example
@@ -618,15 +634,28 @@ evidence, and propagates. The algorithm is a `JunctionTreeAlgorithm` unless a ge
 
 ### Correctness and cost
 
-Laskey's report shows that, for a consistent theory, the sequence of approximate networks converges
-with probability 1 to the posterior over the MTheory, and that an inconsistent theory is found in
-finitely many steps (report, Appendix A.2, Theorem 11 and the discussion that follows). It does not
-bound the size of the network: "even when a finite-size SSBN exists, constructing it and computing a
-query response is often intractable" (report, §4.6), which is why it discusses pruning and hypothesis
-management. For UnBBayes's single pass, the exactness argument is the ordinary one: if the loop ends,
-the network contains every ancestor of the targets and findings that the context nodes allow, so
-inference on it is exact for the model. I did not find a proof for UnBBayes's variant in the sources I
-read, and no test in the repository checks the claim for random models *(unverified)*.
+Laskey's report **states** (§4.6) that the construction is "an anytime process that yields a sequence
+of approximate SSBNs converging to the correct query response if one exists"; it does not prove
+convergence there. Theorem 11 (Appendix A.2) proves the other half: if the theory is unsatisfiable,
+construction on the findings terminates in finitely many steps with an indication that it is
+inconsistent. The report does not bound the size of the network: "even when a finite-size SSBN
+exists, constructing it and computing a query response is often intractable" (§4.6), which is why it
+discusses pruning and hypothesis management.
+
+For UnBBayes's single pass, the exactness argument is the ordinary one: if the loop ends, the network
+contains every ancestor of the targets and findings that the context nodes allow, so inference on it
+is exact for the model. It needs four conditions, each read from the code, not tested:
+
+1. the build ends without the node-limit exception;
+2. when a context fails, the default distribution is the model's own semantics in MEBN, not an
+   approximation;
+3. the one-context-parent restriction is met, so no part of the CPT generation is refused;
+4. CPTs are generated **after** pruning, so a kept node can lose a d-separated parent. Those parents'
+   tables are not requisite for P(Q | e) (Shachter, 1998, on requisite probability nodes), so the
+   answer does not change.
+
+I did not find a proof for UnBBayes's variant in the sources I read, and no test in the repository
+checks the claim for random models *(unverified)*.
 
 ## A worked example
 
@@ -828,9 +857,17 @@ page redirected or was not readable.
   Intelligence: Logic, Probability, and Computation*. Synthesis Lectures on Artificial Intelligence
   and Machine Learning, Morgan & Claypool. doi:10.1007/978-3-031-01574-8 (checked 2026-12-22,
   Crossref: authors, title series and year; the subtitle is from memory, unverified).
+- Fierens, D., Van den Broeck, G., Renkens, J., Shterionov, D., Gutmann, B., Thon, I., Janssens, G.
+  and De Raedt, L. (2015). Inference and learning in probabilistic logic programs using weighted
+  Boolean formulas. *Theory and Practice of Logic Programming*, 15(3), 358–401.
+  doi:10.1017/S1471068414000076 (checked 2026-12-22, Crossref: authors, title, journal, volume,
+  issue and pages; first published online 2014. The abstract was read; the body was not).
 - Kimmig, A., Mihalkova, L. and Getoor, L. (2014). Lifted graphical models: a survey. *Machine
   Learning*, 99(1), 1–45. doi:10.1007/s10994-014-5443-2 (checked 2026-12-22, Crossref: published
   online 2014-05-22; I did not read the survey).
+- Koller, D. and Pfeffer, A. (1998). Probabilistic frame-based systems. In *Proceedings of the
+  Fifteenth National Conference on Artificial Intelligence (AAAI-98)* (unverified: the proceedings
+  page could not be fetched on 2026-12-22; cited as a classic counterpart only).
 - Laskey, K. B. (2006). *MEBN: A logic for open-world probabilistic reasoning*. GMU C4I Center
   Technical Report C4I-06-01, George Mason University, dated 2/3/06.
   <https://cse.sc.edu/~mgv/csce798F06/Laskey_MEBN_Long.pdf> (checked 2026-12-22: the PDF was
@@ -841,10 +878,15 @@ page redirected or was not readable.
   title, author, journal, volume, issue, pages and date agree. Unverified: I could not read the
   article, because the publisher page redirected and would not show the text. I assume, from the
   code's Javadoc and from search results that cite it, that its SSBN algorithm matches the
-  report's Appendix A.2; I did not check that).
+  report's Appendix A.2; I did not check that. A free author copy was looked for on 2026-12-22 and not
+  found: her GMU pages returned 403 and 404).
 - Mahoney, S. M. and Laskey, K. B. (1998). Constructing situation specific belief networks. In
   *Proceedings of the Fourteenth Conference on Uncertainty in Artificial Intelligence (UAI)*, 370–378.
   arXiv:1301.7399 (checked 2026-12-22: arXiv record read).
+- Milch, B., Marthi, B., Russell, S., Sontag, D., Ong, D. L. and Kolobov, A. (2005). BLOG:
+  probabilistic models with unknown objects. In *Proceedings of the Nineteenth International Joint
+  Conference on Artificial Intelligence (IJCAI-05)* (unverified: the proceedings page could not be
+  fetched on 2026-12-22; cited as a classic counterpart only).
 - Park, C. Y. and Laskey, K. B. (2019). MEBN-RM: A mapping between Multi-Entity Bayesian Network
   and Relational Model. *Applied Sciences*, 9(9), 1743. doi:10.3390/app9091743 (checked 2026-12-22:
   publisher page read, including the abstract).
@@ -866,3 +908,10 @@ page redirected or was not readable.
 
 - 2026-12-22 ([#2558](https://github.com/UnBBayes/unbbayes/issues/2558)): first draft. Sources
   checked that day as listed in [References](#references). No code was run for this note.
+- 2026-12-23 ([#2558](https://github.com/UnBBayes/unbbayes/issues/2558), Plug-ins reviewer's findings
+  on PR #2571): the convergence claim is attributed to §4.6 (stated), with Theorem 11 for
+  inconsistency only; "Laskey's algorithm" is the 2006 report's throughout, and no free copy of the
+  2008 article was found; the UNKNOWN-context row (#2536) and an open question on #2549; query-driven
+  grounding (ProbLog, BLOG, PRM KBMC) in State of the art; the four conditions of the exactness
+  argument, with Shachter (1998) for pruning before CPTs; the early-pruning question now compares the
+  existing Bayes-Ball generator; an unverified clause dropped.
