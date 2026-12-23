@@ -9,7 +9,7 @@ the job's own timeout (as #2600's RoundTripTest hang did).
 Through `JAVA_TOOL_OPTIONS`, so it reaches the Surefire fork of every module with no pom edit:
 
 ```bash
-mvn -o -q -f tools/ci/class-timeout-agent/pom.xml package
+tools/ci/class-timeout-agent/build.sh   # javac and jar alone, about a second; CI uses this (the pom.xml is for the agent's own tests)
 export JAVA_TOOL_OPTIONS="-javaagent:$PWD/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=$PWD/tools/ci/class-timeouts.properties"
 ```
 
