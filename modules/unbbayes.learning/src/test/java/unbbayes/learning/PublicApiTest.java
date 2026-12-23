@@ -55,7 +55,7 @@ public class PublicApiTest {
 				+ (type.isInterface() ? "" : " extends " + type.getSuperclass().getName())
 				+ " implements " + sortedNames(type.getInterfaces()));
 		for (Field f : type.getDeclaredFields()) {
-			if (visible(f.getModifiers())) {
+			if (visible(f.getModifiers()) && !f.isSynthetic()) { // JaCoCo adds one in the nightly (#2819)
 				lines.add(name + " : field " + Modifier.toString(f.getModifiers()) + " "
 						+ f.getGenericType().getTypeName() + " " + f.getName());
 			}

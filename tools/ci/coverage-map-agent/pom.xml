@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Coverage-map Java agent for the test forks (UnBBayes#2819, test selection stage 0).
+
+  A standalone build, not a reactor module and not a dependency of anything. build.sh makes the jar the
+  nightly Build uses and copies JaCoCo and ASM beside it, in the versions named here. This runs its unit tests:
+
+    mvn -q -f tools/ci/coverage-map-agent/pom.xml package
+
+  See README.md in this folder.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<!-- PomCoordinatesTest: every pom uses the org.unbbayes groupId and the metadata Central requires;
+	     this one is never published -->
+	<groupId>org.unbbayes</groupId>
+	<artifactId>unbbayes-ci-coverage-map-agent</artifactId>
+	<version>1.0.0</version>
+	<packaging>jar</packaging>
+	<name>UnBBayes CI coverage-map agent</name>
+	<description>Java agent for the nightly CI test forks: which classes each test class ran (UnBBayes#2819). Build tooling only; not published.</description>
+	<url>https://unbbayes.org/unbbayes/</url>
+	<licenses>
+		<license>
+			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
+			<url>https://www.gnu.org/licenses/lgpl-3.0.html</url>
+		</license>
+	</licenses>
+	<developers>
+		<developer>
+			<name>The UnBBayes contributors</name>
+			<organization>UnBBayes</organization>
+			<organizationUrl>https://unbbayes.org/unbbayes/</organizationUrl>
+		</developer>
+	</developers>
+	<scm>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes</url>
+		<tag>HEAD</tag>
+	</scm>
+
+	<properties>
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<!-- forks of modules that still target Java 8 must be able to load it -->
+		<maven.compiler.release>8</maven.compiler.release>
+	</properties>
+
+	<dependencies>
+		<!-- build.sh copies these two jars; the agent reads their paths from its argument -->
+		<dependency>
+			<groupId>org.jacoco</groupId>
+			<artifactId>org.jacoco.agent</artifactId>
+			<version>0.8.16</version>
+			<classifier>runtime</classifier>
+			<scope>runtime</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.ow2.asm</groupId>
+			<artifactId>asm</artifactId>
+			<version>9.11.1</version>
+		</dependency>
+		<dependency>
+			<groupId>junit</groupId>
+			<artifactId>junit</artifactId>
+			<version>4.12</version>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<finalName>coverage-map-agent</finalName>
+		<plugins>
+			<plugin>
+				<!-- build.sh: the two jars, without their version in the file name -->
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<version>3.11.0</version>
+				<configuration>
+					<includeScope>runtime</includeScope>
+					<outputDirectory>${project.build.directory}/lib</outputDirectory>
+					<stripVersion>true</stripVersion>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<version>3.13.0</version>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>3.2.5</version>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-jar-plugin</artifactId>
+				<version>3.4.1</version>
+				<configuration>
+					<archive>
+						<manifestEntries>
+							<Premain-Class>unbbayes.ci.coverage.CoverageAgent</Premain-Class>
+								<Can-Retransform-Classes>true</Can-Retransform-Classes>
+						</manifestEntries>
+					</archive>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+</project>

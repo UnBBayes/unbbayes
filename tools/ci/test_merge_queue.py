@@ -129,7 +129,8 @@ class MainPushTest(unittest.TestCase):
     def test_the_jobs_the_queue_already_ran_wait_for_the_answer(self):
         """A job that does not read compat's `build` output would still run on a push the queue already built."""
         heads = self.heads()
-        self.assertEqual(set(self.LINUX) | set(self.MAC) | {"launchers", "select", "compat", "nightly-report"}, set(heads))
+        self.assertEqual(set(self.LINUX) | set(self.MAC) | {"launchers", "select", "compat",
+                          "nightly-report", "coverage-map"}, set(heads))      # the last two: only on the schedule
         for name in self.LINUX:
             head = heads[name]
             self.assertIn("needs.compat.outputs.build != 'skip'", head, name)
