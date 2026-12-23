@@ -1,10 +1,12 @@
 UNBBAYES PLUGIN - JAPANESE OOBN RESOURCES VERSION 1.1.2
 ----------------------------
-Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 1.1.1, released with UnBBayes 4.49.0.
 
 BUG LIST
 Number	Request ID	Summary
-1	520		Four texts of the OOBN module were in English in Japanese: the module's name, a new network's name, and the node's right-click items "Resize to fit text" and "Change color". They now read オブジェクト指向ベイジアンネットワーク, 新規OOBN, テキストに合わせてサイズを変更 and 色を変更. A test checks that every key of each English OOBN bundle has a Japanese and a Portuguese text.
+1	2543		The README.txt in the plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page (https://unbbayes.org/unbbayes/get-started/install/).
+2	520		Four texts of the OOBN module were in English in Japanese: the module's name, a new network's name, and the node's right-click items "Resize to fit text" and "Change color". They now read オブジェクト指向ベイジアンネットワーク, 新規OOBN, テキストに合わせてサイズを変更 and 色を変更. A test checks that every key of each English OOBN bundle has a Japanese and a Portuguese text.
 
 
 UNBBAYES PLUGIN - JAPANESE OOBN RESOURCES VERSION 1.1.1
