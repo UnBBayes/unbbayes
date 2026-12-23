@@ -1,6 +1,6 @@
 # MEBN editor 2.0: UX spec
 
-**Status:** In review — **Issue:** #2206 — **Updated:** 2026-12-23 — **Owner:** Org · Product designer
+**Status:** Approved (#2868) — **Issue:** #2206 — **Updated:** 2026-12-23 — **Owner:** Org · Product designer
 
 > **This page replaces the first spec (#2230).** Rommel asked for a new design as part of the product-wide revamp
 > (#1768). He approved the direction and the teal pills on 2026-12-23, after seeing the mockups (#2206).
@@ -53,7 +53,7 @@ main window around the editor (Core 5.0).
 
 **Inside UnBBayes.** The main menu and UnBBayes' own tool bar stay above this window. This page changes neither. *File ›
 Save*, *Edit › Undo* and the *View* and *Window* menus act on the editor as they do today. Nothing here
-needs the main window to change. In Core 5.0 ([#2920](https://github.com/UnBBayes/unbbayes/pull/2920)) the editor is a tab of the new window, without a
+needs the main window to change. In [Core 5.0](core-5.md) the editor is a tab of the new window, without a
 title bar of its own:
 
 ![After: the editor as a tab of the Core 5.0 window, with one observation added in Beliefs](../assets/design/mebn-editor-2/light/17-in-the-app.png#only-light)
@@ -296,7 +296,7 @@ plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.
 |---|---|
 | **Top row:** execute query | **Ask…** |
 | Turn to SSBN mode · See MTheory · Edit | The **Beliefs**, **Map** and **Model** views |
-| Save graph as an image · Options | **More** menu; also a button in Map and Results |
+| Save graph as an image · Options | **More** menu; also a button in Map and Beliefs |
 | **Knowledge base:** load, save, clear; a plug-in's own controls | **Knowledge base** menu |
 | **Side tabs:** MTheory tree, variables, entities, entity instances, findings | **Model, Variables, Entities** (types and instances), **Evidence** |
 | Tree menu: open, delete, add MFrag, resident, input, context | Same menu, on the Model tree |
@@ -313,9 +313,8 @@ plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.
 | **Entities:** add, remove, reorder those of an ordered type | Inspector of the type |
 | **Findings:** add, remove, reset the form | **Evidence** tab and inspector |
 | Description | Bottom of the inspector |
-| **SSBN view:** expand and collapse the list | Not needed: *Nodes* is a flat list, and the cards show the states |
 | Enter a finding, propagate, reset | A click on a card's state, or the inspector, as in the Bayesian network editor. Beliefs update at once. **Clear what I added** resets |
-| Expand and collapse the list of nodes | **List › Open all** and **Close all**, as in Core's *Beliefs* |
+| **SSBN view:** expand and collapse the list of nodes | **List › Open all** and **Close all**, as in Core's *Beliefs* |
 | Back to editing the model | **Model** |
 | The orange warning button | *3 warnings while building this network*, above the network, with **Show** |
 | Save the network · save it as an image | **Save network…** · **Save as picture…** |
@@ -489,7 +488,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 observações*).
 
 **One word for one thing,** in all of UnBBayes' new designs: *evidence* and *observation*, not *finding*; *arc*, not *edge*; *ask* and *question*, not *query* or *run*; *beliefs*, not *results*;
-*save as picture*, not *export image*. The full list is in the Core 5.0 spec ([#2920](https://github.com/UnBBayes/unbbayes/pull/2920)). The Portuguese query panel:
+*save as picture*, not *export image*. The full list is in the [Core 5.0 spec](core-5.md#words). The Portuguese query panel:
 
 ![After: the query panel in Portuguese](../assets/design/mebn-editor-2/light-pt/05-query.png#only-light)
 ![After: the query panel in Portuguese](../assets/design/mebn-editor-2/dark-pt/05-query.png#only-dark)
@@ -531,6 +530,6 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 
 They are painted off screen by `tools/design-mockups/MebnEditor2Mockups.java` on `DesignKit.java`, the parts every module's
 mockups share. The model, findings and probabilities are what UnBBayes 4.50.0 with MEBN 1.23.0 gives for `examples/mebn/StarTrek`
-with `KnowledgeBase_Situation1.plm`; `17` is painted by `CoreFamilyMockups.java` on the Core 5.0 branch (#2920), and its beliefs after the added
+with `KnowledgeBase_Situation1.plm`; `17` is painted by `CoreFamilyMockups.java`, and its beliefs after the added
 observation come from the same network. The plug-in screens use `VehicleIdentification` and MEDG's `fisher.ubf`. Node positions
 were adjusted, and the elapsed time is illustrative.

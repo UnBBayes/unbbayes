@@ -1,6 +1,6 @@
 # Core 5.0 windows: UX spec
 
-**Status:** In review. Rommel approved the direction and the closed list on 2026-12-23; the Uber TL's final check is left — **Issue:** #1768 — **Updated:** 2026-12-23 — **Owner:** Org · Product designer
+**Status:** Approved on 2026-12-23: the direction and the closed list by Rommel, the page by the Uber TL — **Issue:** #1768 — **Updated:** 2026-12-23 — **Owner:** Org · Product designer
 
 **Context.** Core is the main window of UnBBayes and its editor for *Bayesian networks*: nodes, the arcs between them,
 and a probability table for each node (*conditional probability table*, CPT). Compiling a network calculates what to
@@ -86,7 +86,7 @@ earlier, on 4.x.
 
 **Numbers.** One decimal. *0.0%* and *100.0%* are only for exactly 0 and 1. What would round to them shows as *<0.1%* and
 *>99.9%*. The engine rounds near 1, so a value within 0.000001 of 1 counts as 1. Near 0 there is no such allowance: only 0
-is *0.0%*. Until [#2923](https://github.com/UnBBayes/unbbayes/issues/2923) is fixed, a very improbable state can also show
+is *0.0%*. Each state shows its own number from the engine, never 1 minus the others, because the engine can hold an observed state as 0.99999994 while the other one is exactly 0. Until [#2923](https://github.com/UnBBayes/unbbayes/issues/2923) is fixed, a very improbable state can also show
 *0.0%*, because the engine loses it. A percentage always has its state beside it: *no 55.6%*. *Options › Nodes and names* sets the decimals, from 0 to 4.
 
 **When a change counts.** One rule for Core and the MEBN editor:
@@ -97,6 +97,19 @@ is *0.0%*. Until [#2923](https://github.com/UnBBayes/unbbayes/issues/2923) is fi
 
 **Undo** covers *Model* and *Beliefs*, and its tooltip names the step: *Undo: observe Dyspnoea? = yes*. **Clear evidence**
 is one step, so one undo brings all of it back.
+
+**Undo goes to where the step was made, and takes it back there.** There is one list of steps for both views.
+
+| You are in | The last step | One press of **Undo** |
+|---|---|---|
+| *Beliefs* | an observation, or *Clear evidence* | takes it back, and the beliefs update |
+| *Beliefs* | an edit in *Model* | shows *Model* with the edited node selected and in view, and takes the edit back. It doesn't compile |
+| *Model* | an edit | takes it back |
+| *Model* | an observation | takes it back first, then shows *Beliefs*, which compiles if it has to |
+
+- When the view will change, the tooltip says so: *Undo in Model: change the table of Dyspnoea?* **Redo** follows the same rule.
+- An edit and the observations it dropped are one step. Undoing the removal of a state brings back the state, its row in the table and the observation.
+- Compiling and changing the view aren't steps. Observations don't change the file, so they put no dot on the tab.
 
 ## Start page
 
@@ -321,13 +334,15 @@ the others. Five or fewer keep the order of the file. The panel has all of them,
 
 ## Closing and quitting
 
-![After: quitting with unsaved changes, a running question and a learning run](../assets/design/core-5/light/24-quit.png#only-light)
-![After: quitting with unsaved changes, a running question and a learning run](../assets/design/core-5/dark/24-quit.png#only-dark)
+![After: quitting with changes in two networks](../assets/design/core-5/light/24-quit.png#only-light)
+![After: quitting with changes in two networks](../assets/design/core-5/dark/24-quit.png#only-dark)
 
-- One question for everything that is open, never one dialog after another. Only what would be lost is listed. A network with changes has *Save it*, already checked.
+- One question for everything that is open, never one dialog after another. A network with changes has *Save it*, already checked.
+- **The list has only what Core itself knows:** files with changes, and a network that is compiling or updating.
 - **Closing one tab** asks the same about that tab: **Save**, **Don't save**, **Cancel** ([#2908](https://github.com/UnBBayes/unbbayes/issues/2908)).
 - The button says what it does: **Save and quit**, or **Quit without saving** when nothing is checked. Esc means *Keep working*.
-- While a network compiles, its tab can't close, as today. A plug-in's work that UnBBayes doesn't know about isn't listed.
+- **While a network compiles,** its tab can't close, as today, and UnBBayes can't quit. The list says *Is still compiling. You can quit when it's done.*, and the button is off until then.
+- **A plug-in's work,** such as a MEBN question or a learning run, isn't listed in 5.0, and the question never says that everything else is finished. A window that refuses to close still refuses. In 5.1, a plug-in's window can say that it is still working.
 
 ## MEBN and Learning in this window
 
@@ -338,7 +353,7 @@ the others. Five or fewer keep the order of the file. The panel has all of them,
 ![After: MEBN Learning as a tab of the Core window](../assets/design/core-5/dark/17-learning.png#only-dark)
 
 The plug-ins ship on their own, and each has its own page: [MEBN editor 2.0](mebn-editor-2.md) and
-[MEBN Learning](https://github.com/UnBBayes/unbbayes/pull/2850). They are here to show one product: the same tabs, view
+[MEBN Learning](mebn-learning-0.3.md). They are here to show one product: the same tabs, view
 switch, evidence list, belief cards and panel on the right. MEBN has a third view, *Map*, and its main button is **Ask…**,
 because a MEBN model has no beliefs until someone asks a question.
 
@@ -442,6 +457,8 @@ The Uber TL reviewed these on [the pull request](https://github.com/UnBBayes/unb
 - **D2. The start page is not a frame.** It stands beside the desktop. Choosing its tab also deselects the frame, so *Save* or a plug-in never acts on a network that the user can't see. A frame that opens brings its own tab forward.
 - **D3. One set of parts.** The side list, the panel on the right, the tool with a word, the view switch and the title line become shared components in Core. MEBN editor 2.0 needs the same ones.
 - **D4. Colours only from `CanvasPalette`.** New roles: control outline, observed, most likely, other states. The theme's outlines (`Component.borderColor` and the check boxes') go to at least 3:1, and its link colour (`Component.linkColor`), 3.7:1 in light and 4.2:1 in dark today, to at least 4.5:1.
+    - **Every system uses the palette's own backgrounds** when the new window is on, as in the pictures: panels in the card colour; fields, lists and tables in the card colour in light and the canvas colour in dark. On the theme's own greys for Windows and Linux, some outlines, links and the observed green are too weak ([measurements](https://github.com/UnBBayes/unbbayes/issues/2980#issuecomment-8011230645)).
+    - Plug-in windows get these backgrounds too, because the theme has one setting for the whole program.
 - **D5. Curved arcs (5.1, or 5.0 if there is time).** They need a new shape in `UShapeLine`, which draws a straight `Line2D` today. Clicks, the arrow head and the picture export must follow the curve. To join 5.0:
     - They start only when phases 1 to 4 are merged, in their own pull request (`gate:tl`), behind the setting of D10.
     - Only Core's own arcs curve. A plug-in that draws its own arcs keeps them.
@@ -521,6 +538,9 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | This network has parts that can't be copied: … | Esta rede tem partes que não podem ser copiadas: … |
 | Get all gallery models… | Baixar todos da galeria… |
 | Quit UnBBayes? · Save and quit · Quit without saving · Keep working | Sair do UnBBayes? · Salvar e sair · Sair sem salvar · Continuar trabalhando |
+| Has changes that aren't saved. · Save it | Tem mudanças que não foram salvas. · Salvar |
+| Is still compiling. You can quit when it's done. | Ainda está compilando. Você pode sair quando terminar. |
+| Undo in Model: … · Undo in Beliefs: … | Desfazer no Modelo: … · Desfazer em Crenças: … |
 
 ![The Beliefs view in Portuguese](../assets/design/core-5/light-pt/04-beliefs.png)
 
@@ -560,7 +580,7 @@ keyboard. *View › Keys* hides it.
 | Below 800 px | **List** does the same for the list. The tool bar shows its pictures without words, on one line with the view switch. The words stay as tooltips and for screen readers |
 | Below 640 px | Not supported. The window doesn't get smaller |
 
-- **Contrast:** text has at least 4.5:1 in both themes, and outlines and bars at least 3:1. Measured on the mockups' colours: the lowest text is blue on the canvas, 4.8:1, and the lowest mark is the observed green, 3.3:1, both in light.
+- **Contrast:** text has at least 4.5:1 in both themes, and outlines and bars at least 3:1. Measured on the mockups' colours: the lowest text is blue on the canvas, 4.8:1, and the lowest mark is the observed green on the canvas, 3.07:1, both in light. Bars are measured on the card, not on their grey track, because the number stands beside every bar. A selected row has no link and no green mark without a white disc behind it: both are too weak there in light.
 - **Two colours of today are too weak** and aren't used for controls: the node border (1.5:1 in light, 1.4:1 in dark) and the dot of a chance node in light (2.97:1). The border stays only for lines inside tables.
 - **Never colour alone:** observed has a check mark, *best choice* is written, and the most likely state comes first or has the highest number.
 - **Screen readers:** a card reads *Has lung cancer: yes 44.4%, no 55.6%*, and *observed* when it is.
