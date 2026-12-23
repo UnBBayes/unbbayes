@@ -33,6 +33,7 @@ import unbbayes.actions.ActionException;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
 import unbbayes.web.network.OpResult;
+import unbbayes.web.network.Ownership;
 
 /**
  * The REST API (#747) against a mocked network service: each endpoint calls the service as agreed
@@ -110,7 +111,7 @@ class NetworkControllerTest {
 
 	@Test
 	void createStartsANamedNetworkAndReturnsIt() throws Exception {
-		when(networks.create(any())).thenReturn(ID);
+		when(networks.create(any(), eq(Ownership.LEGACY))).thenReturn(ID);
 		when(networks.submit(eq(ID), opNamed("new_network")))
 				.thenReturn(accepted(1, "new_network", "Started", new JSONObject().put("name", "Diagnosis")));
 		when(networks.submit(eq(ID), opNamed("describe_network"))).thenReturn(accepted(1, "describe_network",
@@ -136,7 +137,7 @@ class NetworkControllerTest {
 
 	@Test
 	void createWithoutABodyUsesTheDefaultName() throws Exception {
-		when(networks.create(any())).thenReturn(ID);
+		when(networks.create(any(), eq(Ownership.LEGACY))).thenReturn(ID);
 		when(networks.submit(eq(ID), any())).thenReturn(accepted(1, "new_network", "Started", new JSONObject()));
 
 		HttpResponse<String> response = http.send(HttpRequest.newBuilder(uri("/api/networks"))
@@ -151,7 +152,7 @@ class NetworkControllerTest {
 
 	@Test
 	void createWithABadNameIsABadRequest() throws Exception {
-		when(networks.create(any())).thenReturn(ID);
+		when(networks.create(any(), eq(Ownership.LEGACY))).thenReturn(ID);
 		when(networks.submit(eq(ID), opNamed("new_network")))
 				.thenReturn(rejected(ActionException.INVALID_ARGUMENTS, "bad name", "Use letters."));
 
@@ -164,7 +165,7 @@ class NetworkControllerTest {
 	@Test
 	void importSendsTheFileToTheServiceAndReturnsTheNetwork() throws Exception {
 		String net = "net { }\nnode A { states = (\"yes\" \"no\"); }\n";
-		when(networks.importNetwork(anyString(), anyString(), any(), any(), any()))
+		when(networks.importNetwork(anyString(), anyString(), any(), any(), any(), eq(Ownership.LEGACY)))
 				.thenReturn(accepted(1, "import_network", "Imported asia.net", new JSONObject().put("name", "asia"))
 						.thenApply(NetworkControllerTest::logged));
 
@@ -174,13 +175,14 @@ class NetworkControllerTest {
 		assertEquals("/api/networks/" + ID, response.headers().firstValue("Location").orElse(null));
 		assertEquals(1, new JSONObject(response.body()).getLong("version"));
 		ArgumentCaptor<byte[]> content = ArgumentCaptor.forClass(byte[].class);
-		verify(networks).importNetwork(eq(NetworkController.AUTHOR), eq("asia.net"), content.capture(), any(), isNull());
+		verify(networks).importNetwork(eq(NetworkController.AUTHOR), eq("asia.net"), content.capture(), any(), isNull(),
+				eq(Ownership.LEGACY));
 		assertArrayEquals(net.getBytes(StandardCharsets.UTF_8), content.getValue());
 	}
 
 	@Test
 	void importOfAnUnreadableFileGivesTheServiceError() throws Exception {
-		when(networks.importNetwork(anyString(), anyString(), any(), any(), any())).thenReturn(CompletableFuture.completedFuture(
+		when(networks.importNetwork(anyString(), anyString(), any(), any(), any(), eq(Ownership.LEGACY))).thenReturn(CompletableFuture.completedFuture(
 				new OpResult(OpResult.Status.REJECTED, null, -1, null, false, false, null,
 						ActionException.UNSUPPORTED_FORMAT, "cannot read a.txt", "Send a .net file.")));
 
@@ -197,7 +199,7 @@ class NetworkControllerTest {
 				.POST(HttpRequest.BodyPublishers.ofString("--x--\r\n")).build(), HttpResponse.BodyHandlers.ofString());
 
 		assertError(response, 400, ActionException.INVALID_ARGUMENTS);
-		verify(networks, never()).importNetwork(anyString(), anyString(), any());
+		verify(networks, never()).importNetwork(any(), any(), any(), any(), any(), any());
 	}
 
 	@Test
