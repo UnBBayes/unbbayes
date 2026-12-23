@@ -57,13 +57,15 @@ UnBBayes gives the lowest and the highest probability they allow, not one number
 
 - **{{core}} is not on Maven Central yet.** The upload waits for Central's monthly cap on new artifact versions,
   until 2027-01-01 (UTC). Until then, use the download.
-- **Three problems with observations, also in 4.50.0.** The next three items; fixes are planned for 4.51.1.
+- **Four problems with evidence, also in 4.50.0.** The next four items; fixes are planned for 4.51.1.
 - **Observations that can't all be true** show every probability as 0, with no message (#2923). If you then remove one
   of them, the numbers look normal but are wrong. **Reset beliefs** and enter the evidence again to get the right ones.
 - **Many strong observations can give a wrong answer with no error** when they contradict each other (#2923). In a test
   on one node with three states, 15 observations for each state were enough. Very many observations that agree can show
   NaN instead of an answer; 100 were enough in the same test.
 - **The probability of the evidence can be far too large** when many nodes are observed (#2916).
+- **Likelihood evidence in an influence diagram becomes certain** when you propagate a second
+  time, with no message. Before each new propagation, use **Reset beliefs** and enter all the evidence again (#3049).
 - **Bounds take only findings of the form "the node is in state S".** Any other finding is refused by name.
 - **Bounds follow a double-clicked finding at once; the beliefs wait for Propagate evidence** (#2867). Propagate
   before you compare them.
