@@ -27,7 +27,7 @@ unbbayes.prs.mebn                                         1.23.0  # 1.22.0 (the 
 unbbayes.gui.mebn.prowl2rl                                1.0.10  # 1.0.9 (released with 4.49.0) + 1 bug (#342)
 unbbayes.prs.mebn.ontology.prowl2.textmode                1.1.1   # 1.1.0 (released with v4.50.0) + 1 bug (#2544)
 unbbayes.gui.mebn.ontology.protege                        1.2.15  # 1.2.14 (released with v4.50.0) + 2 bugs (#2544, #2775)
-unbbayes.prs.prm2                                         0.3.1   # 0.3.0 (released) + 1 bug (#2694)
+unbbayes.prs.prm2                                         0.3.1   # 0.3.0 (released) + 2 bugs (#2694, #2384)
 unbbayes.prs.prm                                          0.2.0   # 0.1.1 (released) + 1 feature (#1810): minor
 unbbayes.model.umpst                                      1.2.2   # 1.2.1 (released with v4.50.0) + 1 bug (#2544)
 unbbayes.prs.sbn.plugin                                   0.2.1   # 0.2.0 (v4.50.0) + 1 bug (#2719)
