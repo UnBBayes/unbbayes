@@ -748,10 +748,11 @@ public class MebnLearningMockups {
 		JComponent change = card(DesignKit.section(t("What can make this happen?", "O que pode causar isto?")), g(6),
 				wrap(t("The data may have changed: a new device, a new code for the same thing, or other people filling it in.", "Os dados podem ter mudado: um aparelho novo, um código novo para a mesma coisa ou outras pessoas preenchendo."), 200));
 		JComponent not = card(DesignKit.section(t("Not tested on later months", "Sem teste nos meses seguintes")), g(6),
-				wrap(t("<b>TerrainType and Weather.</b> Regions have no date.", "<b>TerrainType e Weather.</b> As regiões não têm data."), 200));
+				wrap(t("<b>TerrainType and Weather.</b> Regions have no date. We assume these values were known from the start.", "<b>TerrainType e Weather.</b> As regiões não têm data. Supomos que estes valores já eram conhecidos desde o início."), 200));
 		JPanel x = DesignKit.panel(new BorderLayout());
 		x.add(DesignKit.column(DesignKit.wide(strip), g(10), tbl, g(10), say, g(12), DesignKit.wide((JComponent) grid(3, 12, random, change, not)), g(12),
-				small(t("The model you save is learned again on all your months, with the same choices. The scores above come from before that.", "O modelo que você salva é aprendido de novo com todos os meses, com as mesmas escolhas. As notas acima são de antes disso."), 700)), BorderLayout.NORTH);
+				small(t("The model you save is learned again on all your months, with the same choices. The scores above come from before that.", "O modelo que você salva é aprendido de novo com todos os meses, com as mesmas escolhas. As notas acima são de antes disso."), 700), g(4),
+				small(t("To test one value, the model may read the other rows of the same months.", "Para testar um valor, o modelo pode ler as outras linhas dos mesmos meses."), 700)), BorderLayout.NORTH);
 		return page(t("On later months, it predicts 4 of 5 columns better than their overall frequencies", "Nos meses seguintes, prevê 4 de 5 colunas melhor que as frequências gerais"),
 				t("Each column given everything else that is known about the row. Learned on the first four months, tested once on the last two.", "Cada coluna, dado tudo o mais que se sabe sobre a linha. Aprendeu nos quatro primeiros meses; um só teste nos dois últimos."), x);
 	}

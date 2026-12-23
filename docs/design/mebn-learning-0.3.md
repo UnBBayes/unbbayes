@@ -186,7 +186,7 @@ In this example nothing points at *TerrainType*, so its parents say nothing abou
   a region with its objects and reports. With a date, see [below](#when-the-data-has-dates).
 - **Would it help you pick?** The user names a column and a value. The answer is a count among the top 10% of rows, next to
   what picking at random would find.
-- **Is it better than a simple rule?** The second comparison, against a method that looks at one linked row at a time.
+- **Is it better than a simple rule?** The second comparison, against a method that looks at one linked row at a time. That method reads only parents, so it is compared with the score from the parents alone.
 - **Would it learn this again?** The learner runs again on **20 random halves** of the days, or of the groups: *Found in 14 of 20 random halves of
   your regions.* Rounds would overstate it, because any two of them share 75% of their rows. When an arc goes through a table with many
   rows for each parent, halves of those parents are taken too, and the lower count is shown. The card also says what stays when the column order is reversed.
@@ -223,7 +223,9 @@ about the **later months**.
 - **Which date:** a date column in any table. A row without a date takes the date of the row it belongs to. With several date columns,
   the user picks one in Columns. The periods are proposed as whole months, weeks or days, and can be changed in **Learning settings…**.
 - **Random days** come second, in muted text and with no chart. *Similar days already seen* is why they can look better.
-- **Not tested on later months** names the columns whose table has no date.
+- **Not tested on later months** names the columns whose table has no date. If that table also points to no table with a date, its rows may be read in every period, and the card adds: *We assume these values were known from the start.*
+- **What the test may read:** learning reads no row of the test months, not even through a link. The test itself fills in one value given the others, so it may read other rows of those months. The page says so in one line:
+  *To test one value, the model may read the other rows of the same months.*
 - In Review, ✓ and ? come from the later months.
 - **Worse says what happened, not what the model is:** *On these months, ImageTypeReport did worse than its overall frequencies.* The card *What can make this happen?*
   gives the user something to check.
@@ -239,6 +241,9 @@ months, and say so when it isn't better.
 
 ![Quality, when no column is predicted better](../assets/design/mebn-learning-0.3/light/19-quality-none.png#only-light)
 ![Quality, when no column is predicted better](../assets/design/mebn-learning-0.3/dark/19-quality-none.png#only-dark)
+
+The page is the same when the learner kept an arc by chance: that column is *Not clear* instead of *No better*, and the card says *The arcs it found didn't help on hidden rows.* It says that it *found no column that
+helps predict another* only when there are no arcs.
 
 This is a normal result, so nothing on the page is in the warning colours. It says what to check next, and the main button goes back to
 Columns. The model can still be reviewed, saved and queried.
@@ -282,7 +287,8 @@ On the small tables, *ObjectType → MTI* has support 0.97, and only 8 of 20 ran
 - **The question carries the links of that row,** and only the rows near it: those that the learned arcs connect to the asked row, directly or
   through other rows. No other row can change the answer. Without this rule, the question can't be answered at all on tables of this
   size (see [the pipeline](#what-the-pipeline-must-do), change 6).
-- **If a limit cuts that set further,** the answer says so: *This answer leaves out 12 linked rows, because the question got too large.*
+- **If a limit cuts that set further,** the status line says *Approximate: leaves out 12 linked rows, because the question got too large.* It takes the place of *Calculated exactly…*,
+  and an approximate answer is never used for a quality number. A cut takes a whole link with all its rows, never some of them: without one late flight, *some flight is late* could turn into *none is*.
 - When the tables already hold the value being asked for, the page says so and leaves it out.
 - **Before any of them** shows what the evidence changed.
 - **How far to trust it** stays beside every answer: the column's label and gain from Quality, whether the row was used for learning (then the answer *isn't a
@@ -291,7 +297,7 @@ On the small tables, *ObjectType → MTI* has support 0.97, and only 8 of 20 ran
   as “other” here, together with DEN, JFK and SEA.* When the asked column has merged values, the answer has one line for them, *other*, never one for *SFO* alone, and under it *“other” is
   DEN, JFK, SEA and SFO.* Above six names, it gives the five most frequent and *and 12 more*, with all of them in the tooltip.
 - **Calculated exactly from the learned model** is the status line. It doesn't say *exact answer*: the calculation is exact, and the model may still be wrong.
-  It shows only for an answer that passed the check in logarithms (change 6). When that check can't run, there is no answer, and the page gives the reason.
+  It shows only for an answer that left out no linked row and passed the check in logarithms (change 6). When that check can't run, there is no answer, and the page gives the reason.
 - If the asked column is *Not clear*, *Worse* or *No better* in Quality, that card is in the warning colour and moves above the answer.
 
 ## Check the learner
@@ -363,9 +369,9 @@ leaves `h5.py` and its published results alone. It takes `--max-parents` (2 or 3
 | 1 | **Progress events,** one JSON object a line on standard error, each with `"v": 1`. The last one is `done`, `failed` (with the step and exit code) or `cancelled`. They are also saved as `events.jsonl` in the run folder | The Learn page, and reopening a run that failed. Any other line goes to Details. A run with no last event is shown as failed |
 | 2 | **Keys:** list every empty or unmatched key instead of dropping the relation or stopping at the first; accept the user's choice; accept keys of several columns | Today 3 empty keys in 400 rows drop the whole relation |
 | 3 | **Real state names** in the exported MTheory and in answers. The exporter writes a legal, unique name for one that a table script can't hold (spaces, accents, a leading digit, a reserved word, two values that become the same name, a value already called *other* or *missing* beside the learner's own state). The original value stays in `mapping.json`, and the window shows that one. No value reaches a script unescaped | Today *Tracked* is written `Object__ObjectType_s1`, so the user can't recognise their own data in the editor |
-| 4 | **Held-out report:** per column, given all other known values, against the frequencies; the same from its parents alone, under another name, and against the one-row method; each arc's own gain, with the column learned again from its other arcs only; all with ranges adjusted for the number of columns, their level, rows and days or groups; later rows when there is a date; hits in the top 10%; how many of 20 random halves found each arc; the reversed order. No *Better* or *Worse* below 30 days or groups. With a date in any table: learning and test periods, and how often the test rows were used, by the data's fingerprint and the test period. Ranges resample days or groups, and are left out below 10. A test: a second parent that is a copy of the first gets no ✓. Learned, scored and exported with `VALUE` and `ANY` only | The Quality page. The window computes no measure itself |
+| 4 | **Held-out report:** per column, given all other known values, against the frequencies; the same from its parents alone, under another name, compared with the frequencies and with the one-row method; each arc's own gain, with the column learned again from its other arcs only; all with ranges adjusted for the number of columns, their level, rows and days or groups; later rows when there is a date; hits in the top 10%; how many of 20 random halves found each arc; the reversed order. No *Better* or *Worse* below 30 days or groups. With a date in any table: learning and test periods, and how often the test rows were used, by the data's fingerprint and the test period. Ranges resample days or groups, and are left out below 10. A test: a second parent that is a copy of the first gets no ✓. Learned, scored and exported with `VALUE` and `ANY` only | The Quality page. The window computes no measure itself |
 | 5 | **A missing Java is reported as such, however it is missing:** the reason `java-not-found` and exit code 2 | Without Java on the `PATH`, the message is right today, with exit code 2. When `--java` names a file that isn't there, it is *cannot write the run folder*, with exit code 3, a disk problem's. The window will pass `--java`, so its users would get the wrong one |
-| 6 | **A question carries the row's links and only the rows near it,** on both paths. Near means connected to it by the learned arcs, directly or through other rows. If a limit cuts that set, the answer reports it. **Every answer comes from a calculation that is checked in logarithms:** the one `query` gets in #2915, or MEBN's own once #2926 is fixed. If the check can't run, there is an error and no answer | With 400 objects, 3 of the 5 questions of the check failed: a table of 2.7 billion cells. With the links and the near rows, the same questions took about 1.6 s. With many findings that contradict each other, MEBN 1.23.0 can answer 0 and 1 where 0.004 and 0.996 is right, with no error (#2926), and the check's questions go through `compare`, which doesn't notice |
+| 6 | **A question carries the row's links and only the rows near it,** on both paths. Near means connected to it by the learned arcs, directly or through other rows. If a limit cuts that set, it cuts whole links, and the answer is marked *approximate* with the number of rows left out. **Every answer comes from a calculation that is checked in logarithms:** the one `query` gets in #2915, or MEBN's own once #2926 is fixed. If the check can't run, there is an error and no answer | With 400 objects, 3 of the 5 questions of the check failed: a table of 2.7 billion cells. With the links and the near rows, the same questions took about 1.6 s. With many findings that contradict each other, MEBN 1.23.0 can answer 0 and 1 where 0.004 and 0.996 is right, with no error (#2926), and the check's questions go through `compare`, which doesn't notice |
 | 7 | **`report.json` gains** `summary` (the two averages) and the names of the arcs that can't be learned. Existing fields don't change | Compare and Review |
 | 8 | **Exclude an arc, and choose between equal paths,** as options that learn one column again | Review |
 
@@ -461,10 +467,14 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | Most parents: 3 can predict better, but makes bigger tables | Máximo de pais: 3 pode prever melhor, mas cria tabelas maiores | Max fan-in, complexity |
 | Found in 14 of 20 random halves of your regions | Achado em 14 de 20 metades sorteadas das regiões | Stable, 5 of 5 rounds, bootstrap |
 | Calculated exactly from the learned model | Calculada exatamente a partir do modelo aprendido | Exact answer |
+| Approximate: leaves out 12 linked rows, because the question got too large | Aproximada: deixa de fora 12 linhas ligadas, porque a pergunta ficou grande demais | Pruned, truncated |
 | Learn · Test, once | Aprender · Testar, uma vez | Train, validation, test set |
 | Later months · Random days | Meses seguintes · Dias sorteados | Out-of-time, cross-validation |
 | Test, used 2 times on this computer | Teste, usado 2 vezes neste computador | Leakage, contaminated |
 | Too few separate days for a firm answer | Poucos dias diferentes para uma resposta firme | Insufficient sample |
+| We assume these values were known from the start | Supomos que estes valores já eram conhecidos desde o início | Static, time-invariant |
+| To test one value, the model may read the other rows of the same months | Para testar um valor, o modelo pode ler as outras linhas dos mesmos meses | Transductive, leakage |
+| The arcs it found didn't help on hidden rows | Os arcos que ele achou não ajudaram nas linhas escondidas | Spurious arcs |
 | Better · Not clear · Worse · No better | Melhor · Incerto · Pior · Não é melhor | Supported, significant |
 | Don't rely on this model to predict … | Não confie neste modelo para prever … | Low quality |
 | Ask, question | Perguntar, pergunta | Query, run |
