@@ -38,7 +38,6 @@ from pathlib import Path
 # the modules that take most of the time (measured on main, 2026-12-12: 9.0, 7.4, 4.5 and 4.2 of 29 min).
 # markov-sbn and sbn-cli used to be one shard of two modules run one after the other, about 3.5 to 4.5 min each
 # (MarkovEngineTest 220 s; unbbayes.prs.sbn.MainTest about the same); each now has its own (#1575).
-H9_BAR = 'H9Test#twentyTheoriesTenCasesFiveQueriesAgreeWithTheLearnerTo1e6'   # the 20-theory bar: 40 of learning-mebn's 50 minutes
 
 SLOW = {
     'protege': ['unbbayes.gui.mebn.ontology.protege'],
@@ -47,11 +46,10 @@ SLOW = {
     'markov-sbn': ['MarkovEngine'],
     'sbn-cli': ['unbbayes.prs.sbn/cli'],
     # the MEBN-learning export took 47 of the 56.7 minutes `rest` needed on #2482 (#2508); it needs no MySQL or R.
-    # 40 of its 50 minutes are one test, the H9 bar, so it runs in two parts of the theories (-Dh9.slice, ARGS) and
-    # every other class runs in `learning-mebn` (SPLIT below; #2533)
+    # Its H9 bar ran in two more shards of half the theories each (#2533) until #2653 made it fast: on main
+    # (2026-12-23) each half took 28 to 53 s of tests beside 72 to 106 s for the rest of the module, so the whole
+    # module is one shard again and saves two jobs' set-up (#2679). H9Test still reads -Dh9.slice for a local run.
     'learning-mebn': ['unbbayes.learning.mebn'],
-    'learning-mebn-h9-1': ['unbbayes.learning.mebn'],
-    'learning-mebn-h9-2': ['unbbayes.learning.mebn'],
 }
 SHARDS = list(SLOW) + ['rest']
 
@@ -62,20 +60,12 @@ SPLIT = {
         'protege-query': ['ProtegeGuiQueryPathTest'],
         'protege': None,
     },
-    # a `Class#method` entry names one test method; the catch-all runs the rest of the class and every other class,
-    # so a class added later runs in `learning-mebn`, exactly once
-    'unbbayes.learning.mebn': {
-        'learning-mebn-h9-1': [H9_BAR],
-        'learning-mebn-h9-2': [H9_BAR],
-        'learning-mebn': None,
-    },
+    # a `Class#method` entry may name one test method; the catch-all then runs the rest of that class
 }
 
-# extra Maven arguments of a shard (a `-D` the tests read): H9's theories in two disjoint parts that together are every theory
-ARGS = {
-    'learning-mebn-h9-1': ['-Dh9.slice=1/2'],
-    'learning-mebn-h9-2': ['-Dh9.slice=2/2'],
-}
+# extra Maven arguments of a shard (a `-D` the tests read), by shard name; none at present (the H9 halves used
+# -Dh9.slice=K/2 until #2679)
+ARGS = {}
 
 
 def test_filter(shard):

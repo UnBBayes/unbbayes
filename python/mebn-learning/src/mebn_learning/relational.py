@@ -275,9 +275,35 @@ def sha256_file(path: str | Path) -> str:
     return h.hexdigest()
 
 
-def _yaml_scalar(raw: str, where: str):
-    """One scalar of the manifest subset: null, {}, a quoted string or a plain string."""
+def _without_comment(raw: str, where: str) -> str:
+    """The value part of ``raw`` (what follows ``key:``) without a trailing ``# comment``, as YAML reads it (#2498).
+
+    A ``#`` starts a comment only at the start of the value or after a space; inside quotes, or inside a word such as
+    ``c#sharp``, it is text. After a quoted string only spaces and a comment may follow.
+    """
     v = raw.strip()
+    if v.startswith("#"):
+        return ""
+    if v[:1] in ("'", '"'):
+        q, i = v[0], 1
+        while i < len(v):
+            if v[i] == q:
+                if q == "'" and v[i + 1 : i + 2] == "'":  # '' is one quote inside single quotes
+                    i += 2
+                    continue
+                break
+            i += 1
+        rest = v[i + 1 :]
+        if i >= len(v) or (rest.strip() and not re.match(r"\s+#", rest)):
+            raise ValueError(f"{where}: a quoted value must end at its closing quote (a comment may follow)")
+        return v[: i + 1]
+    m = re.search(r"\s#", v)
+    return v[: m.start()].rstrip() if m else v
+
+
+def _yaml_scalar(raw: str, where: str):
+    """One scalar of the manifest subset: null, {}, a quoted string or a plain string (a trailing comment is dropped)."""
+    v = _without_comment(raw, where)
     if v in ("null", "~", ""):
         return None
     if v == "{}":
@@ -298,7 +324,8 @@ def read_manifest(path: str | Path) -> dict:
     """Read a RelBench ``manifest.yaml``: nested mappings of scalars, nothing else.
 
     The file is untrusted data, so it is parsed here by a small reader of that subset (no YAML library, no tags, no
-    anchors, no lists); anything outside it is an error naming the line. Indentation is spaces only.
+    anchors, no lists); anything outside it is an error naming the line. Indentation is spaces only. A comment, whole-line
+    or after a value (`` # ...``), is dropped as YAML drops it (#2498).
     """
     p = Path(path)
     return parse_manifest(p.read_text(encoding="utf-8"), str(p))
@@ -326,7 +353,7 @@ def parse_manifest(text: str, name: str = "manifest.yaml") -> dict:
         parent = stack[-1][1]
         if key in parent:
             raise ValueError(f"{where}: key '{key}' repeats")
-        if rest.strip():
+        if _without_comment(rest, where):  # "key:  # comment" opens a mapping, as "key:" does
             parent[key] = _yaml_scalar(rest, where)
         else:
             child: dict = {}

@@ -3,6 +3,7 @@
 Run: python3 tools/ci/test_ci_baseline.py
 """
 import contextlib
+import csv
 import importlib.util
 import io
 import json
@@ -101,7 +102,7 @@ class SummaryTest(unittest.TestCase):
 
     def test_report_tables(self):
         text = cb.report(self.agg, top=5)
-        self.assertIn("Baseline over 3 green push Builds", text)
+        self.assertIn("Baseline over 3 green Builds of main that ran the Linux tests", text)
         self.assertIn("| modules shard (rest) | 3 | 240 | 432 | 60 | 60 | 4.0 | 2 |", text)
         self.assertIn("| PrmCompilerTest | unbbayes.prs.prm.ru | rest | 3 | 200 | 280 | 300 | 80 |", text)
         self.assertIn("### What makes up shard rest (p50 sum of classes 200 s)", text)
@@ -133,6 +134,117 @@ class SummaryTest(unittest.TestCase):
         self.assertEqual("class,module,shard,runs,p50,p90,max", lines[0])
         self.assertEqual("unbbayes.prm.PrmCompilerTest,unbbayes.prs.prm.ru,rest,3,200.000,280.000,300.000", lines[1])
 
+    def test_csv_quotes_a_shard_name_that_holds_a_comma(self):
+        """"newer-java (25, 27)" unquoted made 8 fields under a 7-column header."""
+        agg = {"classes": {("newer-java (25, 27)", "unbbayes", "a.BTest"): [1.0, 2.0, 3.0]}}
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "c.csv")
+            cb.write_csv(agg, p)
+            with open(p, encoding="utf-8", newline="") as f:
+                rows = list(csv.reader(f))
+            with open(p, encoding="utf-8") as f:
+                self.assertIn('a.BTest,unbbayes,"newer-java (25, 27)",3,2.000,', f.read())
+        self.assertEqual([7, 7], [len(r) for r in rows])
+        self.assertEqual("newer-java (25, 27)", rows[1][2])
+
+
+def api_run(id_, event="push", branch="main", conclusion="success"):
+    return {"id": id_, "event": event, "head_branch": branch, "conclusion": conclusion, "head_sha": "abc",
+            "created_at": "2026-12-23T07:00:00Z", "updated_at": "2026-12-23T07:10:00Z"}
+
+
+def skip_run_jobs():
+    """The jobs of a push Build of main with the merge queue on: compat and the Mac jobs ran, every Linux shard skipped."""
+    return [job(5, "compat", "2026-12-23T07:00:00Z", "2026-12-23T07:00:05Z", "2026-12-23T07:00:20Z"),
+            job(6, "modules shard (markov-sbn) on Mac", "2026-12-23T07:00:00Z", "2026-12-23T07:00:30Z", "2026-12-23T07:05:00Z"),
+            job(7, "modules shard (rest)", "2026-12-23T07:00:00Z", None, None, conclusion="skipped")]
+
+
+class WhichRunsCountTest(unittest.TestCase):
+    def test_events_and_branches(self):
+        self.assertTrue(cb.counts(api_run(1)))
+        self.assertTrue(cb.counts(api_run(1, "schedule")))
+        self.assertTrue(cb.counts(api_run(1, "merge_group", "gh-readonly-queue/main/pr-2677-b6c0415")))
+        self.assertFalse(cb.counts(api_run(1, "pull_request", "ci/2609-baseline")), "a PR's Build is not main")
+        self.assertFalse(cb.counts(api_run(1, "push", "ci/2609-baseline")), "a push to another branch")
+        self.assertFalse(cb.counts(api_run(1, "merge_group", "gh-readonly-queue/release/pr-1-a")), "another queue")
+        self.assertFalse(cb.counts(api_run(1, conclusion="failure")))
+
+    def test_a_skip_run_did_not_run_the_linux_tests(self):
+        self.assertFalse(cb.ran_linux_tests(skip_run_jobs()), "a Mac shard alone is not the Linux tests")
+        self.assertTrue(cb.ran_linux_tests(run(1, 10, "2026-12-23T07:05:00Z")["jobs"]))
+
+
+class FakeGitHub:
+    """Stands in for gh_json and gh_text: the listing, the job pages and the logs, and counts the calls."""
+
+    def __init__(self, runs, jobs_of, page_size=100):
+        self.runs, self.jobs_of, self.page_size, self.paths = runs, jobs_of, page_size, []
+
+    def json(self, path):
+        self.paths.append(path)
+        if "/actions/workflows/" in path:
+            return {"workflow_runs": self.runs if "page=1" in path else []}
+        run_id = int(path.split("/runs/")[1].split("/")[0])
+        page = int(path.split("page=")[-1])
+        jobs = self.jobs_of[run_id]
+        n = self.page_size
+        return {"total_count": len(jobs), "jobs": jobs[(page - 1) * n:page * n]}
+
+    def text(self, path):
+        self.paths.append(path)
+        return run(0, 42, "2026-12-23T07:05:00Z")["logs"]["2"] + "noise that is not kept\n"
+
+
+class CollectTest(unittest.TestCase):
+    def collect(self, fake, cache, runs=20):
+        old = cb.gh_json, cb.gh_text
+        cb.gh_json, cb.gh_text = fake.json, fake.text
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                return cb.collect(cache, runs)
+        finally:
+            cb.gh_json, cb.gh_text = old
+
+    def test_skip_runs_are_cached_but_not_reported_and_the_queue_counts(self):
+        listed = [api_run(30), api_run(29, "merge_group", "gh-readonly-queue/main/pr-1-a"),
+                  api_run(28, "pull_request", "feature"), api_run(27, "schedule")]
+        jobs_of = {30: skip_run_jobs(), 29: run(29, 1, "2026-12-23T07:05:00Z")["jobs"],
+                   27: run(27, 1, "2026-12-23T07:05:00Z")["jobs"]}
+        fake = FakeGitHub(listed, jobs_of)
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(2, self.collect(fake, d))
+            self.assertFalse(any("/runs/28/" in p for p in fake.paths), "a PR's run is never fetched")
+            self.assertTrue(os.path.exists(os.path.join(d, "30", "jobs.json")), "the skip run's jobs are cached")
+            self.assertFalse(any(f.endswith(".log") for f in os.listdir(os.path.join(d, "30"))), "and no log of it")
+            with open(os.path.join(d, "29", "2.log"), encoding="utf-8") as f:
+                self.assertNotIn("noise", f.read(), "only surefire lines are kept")
+            loaded = cb.load(d, 20)
+            self.assertEqual([27, 29], [r["id"] for r in loaded])
+            self.assertEqual({"merge_group": 1, "schedule": 1}, cb.summarize(loaded)["events"])
+            calls = len(fake.paths)
+            self.assertEqual(2, self.collect(fake, d))
+            self.assertEqual(calls + 1, len(fake.paths), "a second collect only lists: every run and log is cached")
+
+    def test_stops_at_the_wanted_number_of_runs(self):
+        listed = [api_run(i) for i in range(50, 40, -1)]
+        fake = FakeGitHub(listed, {i: run(i, 1, "2026-12-23T07:05:00Z")["jobs"] for i in range(41, 51)})
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(3, self.collect(fake, d, runs=3))
+            self.assertEqual(["48", "49", "50"], sorted(os.listdir(d)))
+
+    def test_the_jobs_of_a_run_are_read_page_by_page(self):
+        jobs = [job(i, f"modules shard (s{i})", "2026-12-23T07:00:00Z", "2026-12-23T07:00:01Z", "2026-12-23T07:00:02Z")
+                for i in range(1, 6)]
+        fake = FakeGitHub([], {9: jobs}, page_size=2)
+        old = cb.gh_json
+        cb.gh_json = fake.json
+        try:
+            got, pages = cb.all_jobs(9)
+        finally:
+            cb.gh_json = old
+        self.assertEqual(([1, 2, 3, 4, 5], 3), ([j["id"] for j in got], pages))
+
 
 class CacheTest(unittest.TestCase):
     def test_report_reads_the_cache_and_needs_no_network(self):
@@ -147,11 +259,11 @@ class CacheTest(unittest.TestCase):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 self.assertEqual(0, cb.main(["report", "--cache", d]))
-            self.assertIn("Baseline over 2 green push Builds", out.getvalue())
+            self.assertIn("Baseline over 2 green Builds of main that ran the Linux tests", out.getvalue())
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 self.assertEqual(0, cb.main(["report", "--cache", d, "--runs", "1"]))
-            self.assertIn("Baseline over 1 green push Builds", out.getvalue())
+            self.assertIn("Baseline over 1 green Builds of main that ran the Linux tests", out.getvalue())
             self.assertEqual([11], [r["id"] for r in cb.load(d, 1)], "the newest run is kept")
 
     def test_report_without_a_cache_fails(self):

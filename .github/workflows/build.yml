@@ -135,6 +135,10 @@ jobs:
   build:
     # Always runs: on a draft PR it only compiles and packages (the steps below that need a ready PR are
     # guarded); on a ready PR, main, a release branch or a tag it also runs the tests.
+    # `compat` runs only on a push to main; `!cancelled()` lets this job run when it is skipped (every other event).
+    # Not on a push to main that the merge queue already built (see compat's step "Does this push ... need a Build").
+    needs: compat
+    if: ${{ !cancelled() && needs.compat.outputs.build != 'skip' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -175,9 +179,19 @@ jobs:
       - name: Build
         run: mvn -B -DskipTests package
 
+      # Every test class gets a time budget (#2611): one that runs past it fails within minutes, names itself in the log
+      # and leaves a thread dump, instead of holding the job until the job's own timeout (as #2600's hang did). The agent
+      # does nothing outside a Surefire fork. Budgets: tools/ci/class-timeouts.properties.
+      # Built with javac and jar, not Maven: a second or two instead of 6 to 9 s in every test job (#2687).
+      - name: Build the class-timeout agent
+        if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+        run: tools/ci/class-timeout-agent/build.sh
+
       # Some tests touch Swing/AWT, so run them under a virtual display. Not on a draft PR (see the header).
       - name: Test
         if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+        env:
+          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties
         run: xvfb-run -a mvn -B test
 
       - name: Upload test reports
@@ -212,6 +226,8 @@ jobs:
       newer_java: ${{ steps.compat.outputs.newer_java }}
       launchers: ${{ steps.compat.outputs.launchers }}
       learning_macos: ${{ steps.compat.outputs.learning_macos }}
+      # 'skip' or empty; see the step "Does this push to main need a Build at all"
+      build: ${{ steps.queue.outputs.build }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -242,13 +258,49 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # With the merge queue on (#1508, Rommel 2026-12-22: "A"), the commit a push puts on main is the commit the
+      # queue already built and tested as a queue entry, so building it again tests nothing new: it was about 81
+      # runner-minutes per merge. One thing only a run on main can do is save the Maven caches, which are keyed by
+      # the hash of every pom.xml and readable by pull requests and queue entries only when saved from main. So:
+      # when the repository variable MERGE_QUEUE is 'on' and no pom.xml changed since the newest main push Build
+      # that passed, the jobs the queue already ran are skipped (`build: skip`); when a pom.xml changed, the whole run
+      # goes ahead as before and saves the new caches. The macOS jobs are not skipped (learning-macos, the Mac leg of
+      # launchers, the Mac shards with `route`): they run neither in the queue nor on pull requests, so the push to main
+      # is the only place a merge is checked on macOS (Uber TL, #2678). The base is the newest run that passed, not the
+      # newest that ran as in the step above: a pom.xml push whose Build failed saved at best a partial cache, and
+      # taking it as the base would skip every later push and leave the complete cache unsaved until the nightly. The nightly run (`schedule`) never comes through here and
+      # stays a full run every night. Fail safe, like the step above: the variable not 'on', no base found, a diff
+      # that cannot be read or this step failing leaves the output empty, and everything runs.
+      # Rollback: set MERGE_QUEUE to anything but 'on' (or delete it); this step then always answers `run`.
+      - name: Does this push to main need a Build at all
+        id: queue
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MERGE_QUEUE: ${{ vars.MERGE_QUEUE }}
+        run: |
+          base=$(gh run list --workflow Build --branch main --event push --status completed --limit 30 \
+            --json headSha,conclusion --jq '[.[] | select(.conclusion == "success")][0].headSha // empty') || base=
+          changed=
+          if [ -n "$base" ] && git fetch --no-tags --depth=1 origin "$base"; then
+            changed=$(git diff --name-only "$base" HEAD) || base=
+          else
+            base=
+          fi
+          printf '%s\n' "$changed" | python3 tools/ci/main_push.py --queue "$MERGE_QUEUE" --base "$base" \
+            --github-output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
+
   # The same tests without any display (issue #424): GUI tests must skip themselves when
   # headless, as they do for users who run UnBBayes from the command line (#403).
   headless:
-    # not on a draft pull request (see the header)
+    # not on a draft pull request (see the header); not on a push to main the merge queue already built (compat)
+    needs: compat
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.draft == false
+      !cancelled() &&
+      (github.event_name != 'pull_request' ||
+      github.event.pull_request.draft == false) &&
+      needs.compat.outputs.build != 'skip'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -264,7 +316,16 @@ jobs:
           scope: core
           central-mirror: 'true'
 
+      # Every test class gets a time budget (#2611): one that runs past it fails within minutes, names itself in the log
+      # and leaves a thread dump, instead of holding the job until the job's own timeout (as #2600's hang did). The agent
+      # does nothing outside a Surefire fork. Budgets: tools/ci/class-timeouts.properties.
+      # Built with javac and jar, not Maven: a second or two instead of 6 to 9 s in every test job (#2687).
+      - name: Build the class-timeout agent
+        run: tools/ci/class-timeout-agent/build.sh
+
       - name: Test headless
+        env:
+          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties
         run: mvn -B test -Djava.awt.headless=true
 
       - name: Upload test reports
@@ -306,7 +367,8 @@ jobs:
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      (needs.select.outputs.newer_java || needs.compat.outputs.newer_java) != 'false'
+      (needs.select.outputs.newer_java || needs.compat.outputs.newer_java) != 'false' &&
+      needs.compat.outputs.build != 'skip'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -407,7 +469,7 @@ jobs:
   # when the Mac sleeps or is busy. A pull request from a fork never uses the Mac. The rule is route() in tools/ci/modules-shard.py. If this job
   # fails, both matrices fall back to the hosted shards.
   route:
-    needs: select
+    needs: [select, compat]
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
@@ -448,18 +510,19 @@ jobs:
     # no continue-on-error here: it would make needs.modules-shard.result read `success` over a failed
     # shard. Report-only is the aggregator's job below, which keeps it.
     # not on a draft pull request (see the header), and not when the change does not need it (select)
-    needs: [select, route]
+    needs: [select, compat, route]
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       needs.select.outputs.modules != 'false' &&
+      needs.compat.outputs.build != 'skip' &&
       needs.route.outputs.hosted != '[]'
     strategy:
       fail-fast: false
       matrix:
         # the shards that hold an affected module (select) and stay on GitHub's runners (route); every shard when select narrowed nothing or did
         # not run (a push), or when route did not answer. The list after || is every shard of tools/ci/modules-shard.py; a test keeps them equal.
-        shard: ${{ fromJSON(needs.route.outputs.hosted || needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "learning-mebn", "learning-mebn-h9-1", "learning-mebn-h9-2", "rest"]') }}
+        shard: ${{ fromJSON(needs.route.outputs.hosted || needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "learning-mebn", "rest"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -532,12 +595,20 @@ jobs:
       - name: Install what the shard's modules need
         run: mvn -B -DskipTests -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' -am install
 
+      # Every test class gets a time budget (#2611): one that runs past it fails within minutes, names itself in the log
+      # and leaves a thread dump, instead of holding the job until the job's own timeout (as #2600's hang did). The agent
+      # does nothing outside a Surefire fork. Budgets: tools/ci/class-timeouts.properties.
+      # Built with javac and jar, not Maven: a second or two instead of 6 to 9 s in every test job (#2687).
+      - name: Build the class-timeout agent
+        run: tools/ci/class-timeout-agent/build.sh
+
       - name: Test the shard's modules
         # under a virtual display, as in AGENTS.md: the Protégé-based tests need a screen. Headless loading (OWLAPI fallback) is tracked in #650
         # a shard that splits a module by test class passes its classes to surefire (-Dtest); the others run all
         env:
           SHARD_TESTS: ${{ steps.pick.outputs.tests }}
           SHARD_ARGS: ${{ steps.pick.outputs.args }}
+          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties
         run: xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS test
 
       # continue-on-error hides a failed shard from `needs.<job>.result`, so the shard writes its own
@@ -588,7 +659,7 @@ jobs:
   # use none), no xvfb (headless, set by the runner), no R, and the system python3 of the Command Line Tools for the tool scripts.
   modules-shard-mac:
     name: modules shard (${{ matrix.shard }}) on Mac
-    needs: [select, route]
+    needs: [select, compat, route]
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
@@ -689,12 +760,13 @@ jobs:
   # tests they ran, so a run can be compared with the one-job run it replaced (1037 tests in 31 modules
   # with tests on main, 2026-12-12), and fails when a shard failed.
   modules:
-    needs: [select, route, modules-shard, modules-shard-mac]
+    needs: [select, compat, route, modules-shard, modules-shard-mac]
     # not on a draft pull request (see the header), and not when no module is affected (select)
     if: >-
       always() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      needs.select.outputs.modules != 'false'
+      needs.select.outputs.modules != 'false' &&
+      needs.compat.outputs.build != 'skip'
     continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -766,7 +838,10 @@ jobs:
       fail-fast: false
       matrix:
         # No macOS on a pull request (#2070, see learning-macos); it runs on main, release/*, tags and the nightly.
-        os: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && fromJSON('["ubuntu-latest","windows-latest"]') || fromJSON('["ubuntu-latest","macos-15-intel","windows-latest"]') }}
+        # On a push to main the merge queue already built (compat: `build: skip`), macOS alone: the queue ran the other two.
+        # (The spaces inside that one-entry list are deliberate: tools/ci/test_ci_tools.py allows the workflow one compact
+        # JSON list, the shard fallback.)
+        os: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && fromJSON('["ubuntu-latest","windows-latest"]') || needs.compat.outputs.build == 'skip' && fromJSON('[ "macos-15-intel" ]') || fromJSON('["ubuntu-latest","macos-15-intel","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     # Hosted macOS runners were often not available in Dec 2026 ("not acquired ... capacity
     # constraints"), which fails the job without running it. Linux runs the same unbbayes.sh.
@@ -882,10 +957,13 @@ jobs:
   # Every module's plug-in ZIP, installed into a fresh download the way users install it, must load
   # (issue #409, release bar #408). Classes are loaded without being initialized, so no display is needed.
   plugins:
-    # not on a draft pull request (see the header)
+    # not on a draft pull request (see the header); not on a push to main the merge queue already built (compat)
+    needs: compat
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.draft == false
+      !cancelled() &&
+      (github.event_name != 'pull_request' ||
+      github.event.pull_request.draft == false) &&
+      needs.compat.outputs.build != 'skip'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

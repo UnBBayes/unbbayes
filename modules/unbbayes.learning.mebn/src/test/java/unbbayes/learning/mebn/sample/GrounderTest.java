@@ -76,6 +76,30 @@ public class GrounderTest {
 		return names;
 	}
 
+	/**
+	 * #2592: the MEBN plug-in's cell budgets are off for grounding, so a world is grounded and sampled whatever the heap. Both budgets are set
+	 * to 1 cell here, which refuses every SSBN where they apply.
+	 */
+	@Test
+	public void aWorldOverTheMebnCellBudgetsIsStillGrounded() throws Exception {
+		String[] keys = { "unbbayes.mebn.maxTableCells", "unbbayes.mebn.maxJunctionTreeCells" };
+		String[] old = { System.getProperty(keys[0]), System.getProperty(keys[1]) };
+		try {
+			System.setProperty(keys[0], "1");
+			System.setProperty(keys[1], "1");
+			ProbabilisticNetwork net = Grounder.ground(vehicles(), tiny());
+			assertEquals(Arrays.asList("TERRAINTYPE__R1"), parents(net, "ObjectType__o1"));
+		} finally {
+			for (int i = 0; i < keys.length; i++) {
+				if (old[i] == null) {
+					System.clearProperty(keys[i]);
+				} else {
+					System.setProperty(keys[i], old[i]);
+				}
+			}
+		}
+	}
+
 	/** Each context is decided by the population: a node's parents are its own object's and region's, with no reference uncertainty. */
 	@Test
 	public void contextsAreDecidedByTheGivenRelations() throws Exception {

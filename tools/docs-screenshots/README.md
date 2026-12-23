@@ -28,6 +28,13 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
   `first-network-gallery-pt pt`). Its own folders, because `capture.sh` empties the output folder first. The
   picture of the download page beside it (`gallery-download.png`) is a browser screenshot of the Asia entry
   (`#asia`) in the built site, 900 px wide at 2x, light and dark.
+- `LearnMTheoryTutorial.java`: MEBN Learning's GUI path (#2582): Tools > "Learn MTheory from data... (preview)", the dialog, the
+  run's output, then the original and the learned MTheory with the comparison report. It runs the real `mebn-learning e2e`, so
+  it needs the MEBN plug-in and the `unbbayes.learning.mebn` plug-in in `UNBBAYES_HOME/plugins`, `mebn-learning` on the PATH and
+  its Java side (`MEBN_LEARNING_CLASSPATH`, or `mebn-learning setup-java`). Pass `-Dshots.population=<file>` (and `shots.seed`,
+  `shots.run`) through `JAVA_TOOL_OPTIONS`. The run folder defaults to the dialog's, `<name>-learned-seed<seed>` next to the
+  MTheory, and the scenario's earlier run there is removed first. Pictures: `docs/assets/tutorials/mebn-learning-gui` and
+  `mebn-learning-gui-pt`.
 - `McpOpenedNetwork.java`: a network opened, compiled and (with `MCP_EVIDENCE="Node=state,..."`) given evidence, for the MCP tutorial (#1432).
 - `HelpMenuShots.java`: the Help menu (#449).
 - `ToolsMenuShots.java`: the Tools menu with the icons of the plug-ins in `UNBBAYES_HOME` (#1806), for before and after shots of plug-in icons. `-Dshots.menu=samplingMenu` (through `JAVA_TOOL_OPTIONS`) shoots the Sampling menu instead (#1807). A submenu works too: `-Dshots.menu=newMenu` shoots File > New (#1808).

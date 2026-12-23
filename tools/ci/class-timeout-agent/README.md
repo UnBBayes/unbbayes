@@ -9,16 +9,17 @@ the job's own timeout (as #2600's RoundTripTest hang did).
 Through `JAVA_TOOL_OPTIONS`, so it reaches the Surefire fork of every module with no pom edit:
 
 ```bash
-mvn -o -q -f tools/ci/class-timeout-agent/pom.xml package
+tools/ci/class-timeout-agent/build.sh   # javac and jar alone, about a second; CI uses this (the pom.xml is for the agent's own tests)
 export JAVA_TOOL_OPTIONS="-javaagent:$PWD/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=$PWD/tools/ci/class-timeouts.properties"
 ```
 
 `JAVA_TOOL_OPTIONS` also reaches Maven itself, the web and end-to-end JVMs and any `java` a test
 starts. The agent checks the JVM's main command first and does nothing, silently, unless it is a
 Surefire (or Failsafe) fork (`ForkedBooter`, or the `surefirebooter*.jar` Surefire launches it with).
-The JVM's own `Picked up JAVA_TOOL_OPTIONS` line goes to standard error; the tests that start a
-`java` and read its standard error already strip or remove it (LauncherLoggingTest,
-HeadlessMebnCliTest, the MCP ITs).
+Every JVM in a step that sets the variable (Maven, compiler daemons, any `java` a test starts)
+prints the JVM's own `Picked up JAVA_TOOL_OPTIONS: ...` line on standard error, agent or not. It is
+harmless, but anything that parses a JVM's standard error must expect it: the tests that do
+already strip it or remove the variable (LauncherLoggingTest, HeadlessMebnCliTest, the MCP ITs).
 
 On Rommel's Mac it goes after the window-placement agent:
 
@@ -46,21 +47,30 @@ stack from the outside in, the first frame below JUnit's runner frames whose cla
 When the thread runs tests but no test class can be named, it fires as `[class-timeout] <unknown>`
 after the unknown budget (1800 s).
 
-Limit: a stack frame names the class that declares the method, so a test method inherited from a
-base test class is timed under the base class's name.
+Limits:
+
+- Only the fork's main thread is watched, the thread that runs the tests in a plain Surefire fork.
+  Tests run in other threads (Surefire `parallel`, JUnit 5 parallel execution) are not timed. No
+  module turns those on today.
+- A stack frame names the class that declares the method, so a test method inherited from a base
+  test class is timed under the base class's name.
 
 ## Budgets
 
 `tools/ci/class-timeouts.properties` holds `class.<FQCN>=<seconds>`, generated from Org · tools'
 baseline of the last main runs by `tools/ci/class_timeouts.py`
-(`seconds = max(floor, ceil(k * p90))`). A class missing from it gets the floor and a one-time
+(`seconds = max(floor, ceil(k * p90))`, with k = 3 and a 300 s floor in the file). A class missing
+from it (a new class, or one with fewer than 3 runs) gets the agent's own, more generous floor
+(900 s) and a one-time
 `[class-timeout] warning: no budget for ...` line. A module may also ship
 `src/test/resources/test-timeouts.properties` with the same keys; its entries win.
 
 To refresh the budgets after a new baseline:
 
 ```bash
-python3 tools/ci/class_timeouts.py ci10x-class-times.csv --source "last 20 main runs, <date>"
+python3 tools/ci/ci_baseline.py collect --runs 20 --cache /tmp/bl
+python3 tools/ci/ci_baseline.py report --runs 20 --cache /tmp/bl --csv /tmp/class-times.csv
+python3 tools/ci/class_timeouts.py /tmp/class-times.csv --floor 300 --source "last 20 main runs, <date>"
 ```
 
 ## Settings
@@ -75,7 +85,7 @@ As agent arguments (`=key=value,key=value`) or system properties `unbbayes.test.
 | `unknown` | 1800 | seconds of tests with no class named before `<unknown>` fires |
 | `grace` | 30 | seconds between the interrupt and the halt (not scaled) |
 | `period` | 1000 | milliseconds between samples |
-| `scale` | 1.0 | factor on every budget, the floor and `unknown`, for slow runners (`unbbayes.test.timeout.scale`) |
+| `scale` | 1.0 | factor on every budget, the floor and `unknown` alike, for slow runners (`unbbayes.test.timeout.scale`); with 2, a class with no budget gets 1800 s and `<unknown>` 3600 s |
 | `dir` | `target/surefire-reports/class-timeouts` | folder for thread dumps, relative to the module |
 | `disabled` | false | `true` turns the agent off (`unbbayes.test.timeout.disabled`) |
 

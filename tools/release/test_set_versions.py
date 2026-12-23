@@ -749,17 +749,17 @@ if __name__ == "__main__":
 
 
 class SbnLearningPinTest(unittest.TestCase):
-    """SBN 0.2.0 builds on the released Learning 1.15.0 after the release commit too (#2329).
+    """After the release commit SBN builds on a released Learning, the one versions.txt names (#2719).
 
-    The release commit runs set_versions.py with versions.txt, which names the Learning team's next release (1.16.0,
-    for core 4.50.0). A literal ``<version>`` on SBN's Learning dependency would become 1.16.0 there; SBN ships with
-    plugins-p2 on the released core 4.49.0, so it reads the version from ``unbbayes.learning.release`` instead, which
-    set_versions leaves alone.
+    Until #2719 SBN read the version from the property ``unbbayes.learning.release``, pinned to the released 1.15.0
+    so SBN 0.2.0 could ship on core 4.49.0 (#2329); set_versions leaves properties alone. SBN now needs Learning 1.17.0
+    (the EM fix), so its dependency is a literal ``-SNAPSHOT`` on main, and the release commit must make it the
+    released version: a property left at ``-SNAPSHOT`` would ship SBN on a snapshot.
     """
 
     ROOT = Path(__file__).resolve().parents[2]
 
-    def test_release_commit_keeps_sbn_on_learning_1_15_0(self):
+    def test_release_commit_puts_sbn_on_the_released_learning(self):
         pom = (self.ROOT / "modules/unbbayes.prs.sbn/pom.xml").read_text(encoding="utf-8")
         versions = sv.read_versions(self.ROOT / "tools/release/versions.txt")
         released, _ = sv.update_pom(pom, versions)
@@ -771,4 +771,8 @@ class SbnLearningPinTest(unittest.TestCase):
             m = re.search(r"<%s>\s*([^<\s]+)\s*</%s>" % (re.escape(name), re.escape(name)), released)
             self.assertIsNotNone(m, "property %s in SBN's pom" % name)
             version = m.group(1)
-        self.assertEqual("1.15.0", version, "SBN's Learning dependency after set_versions with versions.txt")
+        self.assertEqual(versions["unbbayes.learning"], version,
+                         "SBN's Learning dependency after set_versions with versions.txt")
+        self.assertFalse(version.endswith("-SNAPSHOT"), version)
+        major_minor = tuple(int(x) for x in version.split(".")[:2])
+        self.assertGreaterEqual(major_minor, (1, 17), "SBN needs Learning 1.17.0 or later, with the EM fix (#2719)")
