@@ -103,6 +103,9 @@ parallel; Ollama runs one model at a time.
   achieved treewidth per network, and each query with its answer. Generated networks go to `work/`.
   `r1/arms.py` is the arms (#2562): one `run(item, model, workdir)` interface for each arm of the
   preregistration, a `ChatModel` interface (`StubModel` for the tests) and the scoring of one answer.
+  `r1/t3_generate.py` is the T3 twins (#2564): random, plausible (same signs of qualitative influence) and renamed
+  twins of Asia, Child, Insurance and Alarm. `r1/t3-manifest.json` is the record: the eight queries of each version and
+  UnBBayes's answers. Child and Insurance are downloaded from bnlearn by `generate`, checked against a pinned SHA-256.
   `r1/t2_generate.py` is task T2 (#2563): 100 natural-language questions on the n = 20 and 50 networks renamed into a
   domain, each with a gold mapping, and `check_mapping`, which scores a mapping against it. `r1/t2-manifest.json`
   is the question set.
