@@ -142,6 +142,31 @@ class Twins(unittest.TestCase):
             self.assertGreaterEqual(len(entities) * len(attributes), 37)
 
 
+class QuerySelection(unittest.TestCase):
+
+    def ans(self, p):
+        return None if p is None else {"states": ["a", "b"], "p": [p, 1 - p]}
+
+    def test_a_query_must_be_usable_under_every_version(self):
+        per_version = {"original": [self.ans(0.5), self.ans(0.5), self.ans(0.5), self.ans(0.5)],
+                       "random": [self.ans(0.4), self.ans(0.999), self.ans(0.4), self.ans(0.3)],
+                       "plausible": [self.ans(0.4), self.ans(0.4), None, self.ans(0.3)],
+                       "renamed": [self.ans(0.5)] * 4}
+        self.assertEqual(t3.select_queries(per_version, 8), [0, 3])      # 1: near-certain in a twin; 2: impossible in one
+        self.assertEqual(t3.select_queries(per_version, 1), [0])
+
+    def test_the_bound_is_inclusive_and_symmetric(self):
+        per_version = {"original": [self.ans(0.995), self.ans(0.005), self.ans(0.9951)]}
+        self.assertEqual(t3.select_queries(per_version, 8), [0, 1])
+
+    def test_a_renamed_query_is_mapped_and_the_others_are_not(self):
+        q = {"target": "A", "evidence": {"B": "x"}}
+        rename = {"A": "pump_noise", "B": "valve_wear"}
+        self.assertEqual(t3.rename_query(q, rename, "renamed"), {"target": "pump_noise", "evidence": {"valve_wear": "x"}})
+        for v in ("original", "random", "plausible"):
+            self.assertEqual(t3.rename_query(q, rename, v), q)
+
+
 class CommittedManifest(unittest.TestCase):
 
     def test_four_networks_in_four_versions_with_eight_queries_each(self):
@@ -170,10 +195,17 @@ class CommittedManifest(unittest.TestCase):
                             if max(abs(x - y) for x, y in zip(a["truth"], b["truth"])) > 0.01)
                 self.assertGreaterEqual(moved, 6, (name, v))
 
-    def test_no_query_on_the_original_is_near_certain(self):
+    def test_no_query_is_near_certain_under_any_version(self):
         for entry in manifest()["networks"].values():
-            for q in entry["versions"]["original"]["queries"]:
-                self.assertLessEqual(max(q["truth"]), 0.995)
+            for version in entry["versions"].values():
+                for q in version["queries"]:
+                    self.assertLessEqual(max(q["truth"]), t3.NEAR_CERTAIN)
+
+    def test_every_version_is_asked_the_same_queries(self):
+        for entry in manifest()["networks"].values():
+            shapes = {v: [(len(q["evidence"]), q["states"]) for q in version["queries"]]
+                      for v, version in entry["versions"].items()}
+            self.assertEqual(len({json.dumps(s) for s in shapes.values()}), 1)
 
 
 @unittest.skipUnless(java_ready(), "needs java with the UnBBayes libraries (UNBBAYES_EVAL_CLASSPATH)")

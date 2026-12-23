@@ -47,6 +47,7 @@ SEED = t1.SEED + 3
 NETWORKS = ("asia", "child", "insurance", "alarm")
 VERSIONS = ("original", "random", "plausible", "renamed")
 QUERIES = 8
+NEAR_CERTAIN = 0.995             # a query whose answer exceeds this for any state, under any version, is dropped
 DECIMALS = 4
 MANIFEST = os.path.join(HERE, "t3-manifest.json")
 EPS = 1e-9
@@ -237,8 +238,8 @@ def renamed_twin(spec, domain, seed):
 
 # ---------------------------------------------------------------- queries
 
-def query_candidates(spec, seed, count=60):
-    """Random P(target | 1-3 findings) shapes; the first QUERIES that are not near-certain on the original are kept."""
+def query_candidates(spec, seed, count=120):
+    """Random P(target | 1-3 findings) shapes; select_queries keeps the first QUERIES usable under every version."""
     rng = random.Random(seed)
     names = [x["name"] for x in spec["nodes"]]
     states = {x["name"]: x["states"] for x in spec["nodes"]}
@@ -316,25 +317,41 @@ def generate(out, networks=NETWORKS, work=None, log=print):
             paths[v] = os.path.join(out, "t3_%s_%s.net" % (name, v))
             t1.kit("build", sp, paths[v])
         candidates = query_candidates(original, SEED + sum(map(ord, name)) + 4)
-        truth = answers(out, paths["original"], candidates)
-        keep = [(q, a) for q, a in zip(candidates, truth) if a is not None and max(a["p"]) <= 0.995][:QUERIES]
-        if len(keep) < QUERIES:
-            raise RuntimeError("only %d usable queries for %s" % (len(keep), name))
+        per_version = {v: answers(out, paths[v], [rename_query(q, rename, v) for q in candidates]) for v in versions}
+        chosen = select_queries(per_version, QUERIES)
+        if len(chosen) < QUERIES:
+            raise RuntimeError("only %d queries are usable under every version of %s" % (len(chosen), name))
         entry = {"nodes": len(original["nodes"]), "arcs": sum(len(x["parents"]) for x in original["nodes"]),
                  "signs": dict(sorted(count_signs(influences(original)).items())), "versions": {}}
-        for v, spec in versions.items():
-            mapped = [{"target": rename[q["target"]] if v == "renamed" else q["target"],
-                       "evidence": {(rename[n] if v == "renamed" else n): s for n, s in q["evidence"].items()}}
-                      for q, _ in keep]
-            res = answers(out, paths[v], mapped)
+        for v in versions:
             entry["versions"][v] = {"id": "t3_%s_%s" % (name, v), "queries": [
-                {"target": m["target"], "evidence": m["evidence"], "states": r["states"], "truth": r["p"]}
-                for m, r in zip(mapped, res)]}
+                {**rename_query(candidates[i], rename, v), "states": per_version[v][i]["states"],
+                 "truth": per_version[v][i]["p"]} for i in chosen]}
         manifest["networks"][name] = entry
         log("%s: %d nodes, signs %s" % (name, entry["nodes"], entry["signs"]))
     with open(os.path.join(out, "t3-manifest.json"), "w") as f:
         json.dump(manifest, f, indent=1)
     return manifest
+
+
+def rename_query(query, rename, version):
+    """The query as asked of one version: names are mapped for the renamed twin and kept for the others."""
+    if version != "renamed":
+        return {"target": query["target"], "evidence": dict(query["evidence"])}
+    return {"target": rename[query["target"]], "evidence": {rename[n]: s for n, s in query["evidence"].items()}}
+
+
+def select_queries(per_version, count):
+    """Indexes of the first `count` candidates that are usable under EVERY version: the evidence is possible
+    (UnBBayes gave an answer) and no state of the target has probability above NEAR_CERTAIN."""
+    versions = list(per_version.values())
+    chosen = []
+    for i in range(len(versions[0])):
+        if all(v[i] is not None and max(v[i]["p"]) <= NEAR_CERTAIN for v in versions):
+            chosen.append(i)
+        if len(chosen) == count:
+            break
+    return chosen
 
 
 def count_signs(signs):
