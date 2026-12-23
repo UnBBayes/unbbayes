@@ -30,8 +30,7 @@ import unbbayes.prs.bn.ProbabilisticNode;
  * junction tree, then enter X = yes, D = yes and A = yes, propagating after each finding as the editor does.
  * After each step it reads the matching table <em>from the page</em> and checks every row against the
  * computed marginals, to the two decimals of a percentage the page shows. The command-line output block is
- * checked to the precision it prints. Section 6 does the same on a bigger model,
- * {@code examples/gallery/bnlearn/insurance.net} (#2464).
+ * checked to the precision it prints.
  * <p>
  * <b>If this test fails, the page and UnBBayes disagree.</b> Either the code changed a result (fix the code,
  * or update the page if the new number is right), or the page was edited by hand (rerun the example).
@@ -41,9 +40,6 @@ public class FirstNetworkPageTest {
 
 	/** The example the page opens, relative to the project folder. */
 	private static final String ASIA = "examples/bn/net/asia.net";
-
-	/** The bigger model of section 6, "Try a bigger model" (#2464), relative to the project folder. */
-	private static final String INSURANCE = "examples/gallery/bnlearn/insurance.net";
 
 	/** One line of the text-mode output, e.g. {@code T=0.092410885,0.9075892}. */
 	private static final Pattern OUTPUT = Pattern.compile("([A-Z])=([0-9.E-]+),([0-9.E-]+)");
@@ -129,42 +125,6 @@ public class FirstNetworkPageTest {
 		}
 	}
 
-	/**
-	 * Section 6, "Try a bigger model" (#2464): Insurance compiled, then Age = Adolescent. The table has one row
-	 * per state of Accident; its second column is before the finding (headed "Before" or "Antes"), its third
-	 * after it. Every state of Accident must have a row.
-	 */
-	@Test
-	public void biggerModelGivenAnAdolescentDriver() throws Exception {
-		File file = TutorialPage.projectFile(INSURANCE);
-		assertTrue("Missing " + file.getAbsolutePath(), file.isFile());
-		ProbabilisticNetwork insurance = (ProbabilisticNetwork) new NetIO().load(file);
-		JunctionTreeAlgorithm insuranceAlgorithm = new JunctionTreeAlgorithm(insurance);
-		insuranceAlgorithm.run();
-		ProbabilisticNode accident = (ProbabilisticNode) insurance.getNode("Accident");
-		ProbabilisticNode age = (ProbabilisticNode) insurance.getNode("Age");
-		assertNotNull(INSURANCE + ": node Accident", accident);
-		assertNotNull(INSURANCE + ": node Age", age);
-
-		TutorialPage.Table table = page.tableWithColumn("Age = Adolescent");
-		assertEquals(table + ": one row per state of Accident", accident.getStatesSize(), table.rows().size());
-		assertStates(table, 1, accident);
-		age.addFinding(stateIndex(age, "Adolescent"));
-		insuranceAlgorithm.propagate();
-		assertStates(table, table.column("Age = Adolescent"), accident);
-	}
-
-	/** Checks P(node = row's state), in percent with two decimals, for every row of one column. */
-	private void assertStates(TutorialPage.Table table, int column, ProbabilisticNode node) {
-		assertTrue(table + ": no such column", column > 0);
-		for (List<String> row : table.rows()) {
-			double computed = node.getMarginalAt(stateIndex(node, TutorialPage.Table.key(row)));
-			assertEquals(table.where() + ", column \"" + table.header().get(column) + "\", " + node.getName() + " = "
-					+ TutorialPage.Table.key(row) + " (computed: " + computed + ")",
-					Math.round(table.number(row, column) * 100), Math.round(computed * 10000));
-		}
-	}
-
 	/** Checks P(row's node = yes), in percent with two decimals, for every row of one column. */
 	private void assertColumn(TutorialPage.Table table, int column) {
 		assertTrue(table + ": no such column", column > 0);
@@ -195,6 +155,6 @@ public class FirstNetworkPageTest {
 				return i;
 			}
 		}
-		throw new AssertionError("State " + state + " of node " + node.getName());
+		throw new AssertionError("State " + state + " of node " + node.getName() + " in " + ASIA);
 	}
 }

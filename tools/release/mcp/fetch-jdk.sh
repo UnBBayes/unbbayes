@@ -8,14 +8,13 @@
 # reproducible, and the trust root is a reviewed commit rather than an API answer. The download
 # is checked against that SHA-256, unpacked into <dest>/<os>-<arch>, and the JDK's home folder
 # (the one with jmods/) is printed on stdout. Needs curl, sha256sum or shasum, tar and unzip.
-# JDKS_FILE names another table in the same format (the desktop packager's tests use it).
 set -eu
 
 [ $# -eq 3 ] || { echo "usage: fetch-jdk.sh <os> <arch> <dest>" >&2; exit 2; }
 os=$1 arch=$2 dest=$3
 HERE=$(cd "$(dirname "$0")" && pwd)
 
-row=$(awk -v os="$os" -v arch="$arch" '$1 == os && $2 == arch { print $3, $4 }' "${JDKS_FILE:-$HERE/jdks.txt}")
+row=$(awk -v os="$os" -v arch="$arch" '$1 == os && $2 == arch { print $3, $4 }' "$HERE/jdks.txt")
 [ -n "$row" ] || { echo "fetch-jdk.sh: no JDK for $os $arch in jdks.txt" >&2; exit 1; }
 sum=${row%% *}
 link=${row#* }

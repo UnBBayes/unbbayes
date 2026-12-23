@@ -4,7 +4,7 @@
 	<groupId>org.unbbayes</groupId>
 	<artifactId>unbbayes</artifactId>
 	<name>UnBBayes</name>
-	<version>4.49.0-SNAPSHOT</version>
+	<version>4.50.0</version>
 	<description>UnBBayes: a library and desktop application for Bayesian networks, influence diagrams and other probabilistic graphical models.</description>
 	<url>https://unbbayes.org/unbbayes/</url>
 	<licenses>
@@ -293,7 +293,6 @@
 						<!-- the shared parity corpus (#1321): language-neutral, read in place, not a test resource -->
 						<parity.dir>${project.basedir}/testdata/parity</parity.dir>
 						<parity.root>${project.basedir}</parity.root>
-						<unbbayes.user.plugins>${project.build.directory}/test-user-plugins</unbbayes.user.plugins>
 					</systemPropertyVariables>
 					<properties>
 						<property>

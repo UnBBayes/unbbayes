@@ -1,7 +1,5 @@
 package unbbayes.learning.score;
 
-import unbbayes.learning.PublicApi;
-
 /**
  * A network score that is the sum of its families' scores, over a fixed list of variables known by
  * index (issue #829). Structure searches ({@link unbbayes.learning.search.HillClimbingSearch},
@@ -10,10 +8,7 @@ import unbbayes.learning.PublicApi;
  * <p>
  * Implementations normally extend {@link CachedDecomposableScore}, which keeps every family score it
  * computes. {@link DataScore} scores a {@link DiscreteData} set with a {@link LocalScore}.
- * <p>
- * Public API of the Learning module (issue #1720, {@link unbbayes.learning.PublicApi}).
  */
-@PublicApi
 public interface DecomposableScore {
 
 	/** @return the number of variables; they are numbered from 0. */
