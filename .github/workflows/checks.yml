@@ -123,12 +123,10 @@ jobs:
       - name: version-steps
         id: version-steps
         if: ${{ !cancelled() }}
-        env:
-          TARGET: ${{ github.base_ref || github.ref }}
         run: |
           git fetch --quiet --no-tags --depth=1 origin '+refs/tags/*:refs/tags/*' \
             '+refs/heads/release/*:refs/remotes/origin/release/*'
-          python3 tools/release/check_version_steps.py --target "$TARGET"
+          python3 tools/release/check_version_steps.py
           # every workflow publish says --latest=false, so only a desktop release can be GitHub's latest (#2439)
           python3 tools/release/check_latest.py --flags
           python3 -m unittest discover tools/release -p 'test_check_latest.py'

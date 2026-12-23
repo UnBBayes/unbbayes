@@ -15,10 +15,48 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "release"))
 import check_version_steps as cvs  # noqa: E402
+
+
+class ProductBranchTest(unittest.TestCase):
+    """#2526: on release/<product>-<version> only the product's own components are checked."""
+
+    def keep(self, branch, name):
+        scope = cvs.branch_scope([branch])
+        return True if scope is None else scope(name)
+
+    def test_a_web_release_branch_checks_no_core_or_plugin_component(self):
+        for name in ("unbbayes", "unbbayes.prs.mebn", "unbbayes.gui.mebn.prowl2rl", "unbbayes.model.umpst", "unbbayes.learning"):
+            self.assertFalse(self.keep("release/web-1.1.0", name), name)
+
+    def test_learning_keeps_its_own_and_plugins_keep_every_plugin(self):
+        self.assertTrue(self.keep("release/learning-1.16.0", "unbbayes.learning.incrementalLearning"))
+        self.assertFalse(self.keep("release/learning-1.16.0", "unbbayes.prs.mebn"))
+        self.assertTrue(self.keep("release/plugins-4.50.0", "unbbayes.prs.mebn"))
+        self.assertFalse(self.keep("release/plugins-4.50.0", "unbbayes"))
+
+    def test_anything_else_is_checked_in_full(self):
+        for branch in ("release/4.50.0", "release/4.50.0-commit", "release/475-core-4.37.56", "main", "feature/web-1.1.0", "", None, "release/newthing-1.0.0"):
+            self.assertIsNone(cvs.branch_scope([branch]), branch)
+
+    def test_the_first_product_branch_wins(self):
+        self.assertIsNotNone(cvs.branch_scope(["feature/x", "release/web-1.1.0", "main"]))
+        self.assertIsNone(cvs.branch_scope(["feature/x", "main"]))
+
+    def test_a_forward_merge_into_main_keeps_the_full_check(self):
+        """A pull request from release/web-1.1.0 into main has that head; the head is never read, so core's check still runs."""
+        env = {"GITHUB_HEAD_REF": "release/web-1.1.0", "GITHUB_BASE_REF": "main", "GITHUB_REF_NAME": "123/merge"}
+        self.assertIsNone(cvs.scope_from([], env))
+
+    def test_scope_comes_from_the_flag_then_the_base_then_the_pushed_branch(self):
+        self.assertIsNotNone(cvs.scope_from([], {"GITHUB_BASE_REF": "release/web-1.1.0"}))            # a PR into the product branch
+        self.assertIsNotNone(cvs.scope_from([], {"GITHUB_BASE_REF": "", "GITHUB_REF_NAME": "release/web-1.1.0"}))   # a push to it
+        self.assertIsNotNone(cvs.scope_from(["--branch", "release/web-1.1.0"], {"GITHUB_BASE_REF": "main"}))
+        self.assertIsNone(cvs.scope_from([], {"GITHUB_REF_NAME": "main"}))
 
 
 class StepRuleTest(unittest.TestCase):
@@ -151,9 +189,11 @@ class TagsTest(unittest.TestCase):
         self.cut("release/mebn-1.23.0-commit", "1.23.0")        # a PR's branch: its name isn't a release's
         self.assertFalse(self.mebn_steps()["1.23.1"])
 
-    def run_main(self, *args):
+    def run_main(self, *args, **github):
+        """Runs ``main``; ``github`` are the GITHUB_ variables it sees, never those of the CI run around this test."""
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
+        env = {f"GITHUB_{name}": value for name, value in {"BASE_REF": "", "REF_NAME": "", **github}.items()}
+        with mock.patch.dict(os.environ, env), contextlib.redirect_stdout(out):
             code = cvs.main(list(args))
         return code, out.getvalue()
 
@@ -168,25 +208,46 @@ class TagsTest(unittest.TestCase):
         # #2856: 4.51.0 carries MEBN 1.23.0, and MEBN 1.23.1 is released before it
         self.carry("1.23.0")
         for target in ("release/4.51.0", "refs/tags/v4.51.0"):
-            code, out = self.run_main("--target", target)
+            code, out = self.run_main("--branch", target)
             self.assertEqual(0, code, out)
             self.assertIn("note: unbbayes.prs.mebn: this core release carries 1.23.0; 1.23.1 is newer", out)
 
+    def test_ci_names_the_branch_by_its_own_variables(self):
+        # checks.yml passes no option: a pull request into the branch, a push to it, and its tag
+        self.carry("1.23.0")
+        for github in ({"BASE_REF": "release/4.51.0", "REF_NAME": "3007/merge"}, {"REF_NAME": "release/4.51.0"}, {"REF_NAME": "v4.51.0"}):
+            self.assertEqual(0, self.run_main(**github)[0], github)
+        # the merge back into main, and a flag that names main
+        self.assertEqual(1, self.run_main(BASE_REF="main", REF_NAME="3100/merge")[0])
+        self.assertEqual(1, self.run_main("--branch", "main", BASE_REF="release/4.51.0")[0])
+
+    def test_a_product_branch_checks_only_its_own_components(self):
+        # #2526 next to #2856: the older plug-in isn't the web's, so it isn't checked there, nor let through as carried
+        self.carry("1.23.0")
+        code, out = self.run_main("--branch", "release/web-1.1.0")
+        self.assertEqual(0, code, out)
+        self.assertIn("version-steps: 0 components of the release branch product", out)
+        self.assertNotIn("this core release carries", out)
+        # the plug-ins team's branch checks every plug-in, and may not go back
+        code, out = self.run_main("--branch", "release/plugins-4.51.0")
+        self.assertEqual(1, code, out)
+        self.assertIn("a step back", out)
+
     def test_the_same_older_plugin_fails_anywhere_else(self):
         self.carry("1.23.0")
-        for args in ((), ("--target", "main"), ("--target", "release/mebn-1.23.1"), ("--target", "release/4.51.0-commit")):
+        for args in ((), ("--branch", "main"), ("--branch", "release/mebn-1.23.1"), ("--branch", "release/4.51.0-commit")):
             code, out = self.run_main(*args)
             self.assertEqual(1, code, args)
             self.assertIn("a step back", out)
 
     def test_a_core_release_branch_may_not_name_a_version_nobody_released(self):
         self.carry("1.22.9")
-        self.assertEqual(1, self.run_main("--target", "release/4.51.0")[0])
+        self.assertEqual(1, self.run_main("--branch", "release/4.51.0")[0])
 
     def test_the_core_itself_may_not_step_back(self):
         self.carry("1.23.1", core="4.49.0")
         self.commit({"pom.xml": _pom("unbbayes", "4.49.0")}, "learning-v1.15.0", "2026-12-17T12:00:00Z")
-        code, out = self.run_main("--target", "release/4.49.0")
+        code, out = self.run_main("--branch", "release/4.49.0")
         self.assertEqual(1, code)
         self.assertIn("unbbayes: next 4.49.0, but it last shipped 4.50.0", out)
 

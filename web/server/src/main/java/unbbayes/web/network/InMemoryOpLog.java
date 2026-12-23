@@ -24,10 +24,15 @@ public class InMemoryOpLog implements OpLog {
 		final List<OpRecord> ops = new ArrayList<>();
 		final Map<String, OpRecord> byClientOp = new HashMap<>();
 		final Instant created = Instant.now();
+		final Ownership ownership;
 		/** When it was soft-deleted (#1283); null while live. */
 		volatile Instant deletedAt;
 		/** SHA-256 of its owner token (#1283); null when it has none. */
 		volatile String ownerHash;
+
+		NetworkLog(Ownership ownership) {
+			this.ownership = java.util.Objects.requireNonNull(ownership, "ownership");
+		}
 	}
 
 	private final ConcurrentHashMap<String, NetworkLog> networks = new ConcurrentHashMap<>();
@@ -39,10 +44,15 @@ public class InMemoryOpLog implements OpLog {
 	}
 
 	@Override
-	public void create(String networkId) {
-		if (networks.putIfAbsent(networkId, new NetworkLog()) != null) {
+	public void create(String networkId, Ownership ownership) {
+		if (networks.putIfAbsent(networkId, new NetworkLog(ownership)) != null) {
 			throw new OpLogException("network " + networkId + " exists already");
 		}
+	}
+
+	@Override
+	public Optional<Ownership> ownership(String networkId) {
+		return Optional.ofNullable(networks.get(networkId)).map(log -> log.ownership);
 	}
 
 	/** The characters an op takes: its arguments and its result. */
@@ -239,10 +249,20 @@ public class InMemoryOpLog implements OpLog {
 
 	@Override
 	public List<Entry> list(int limit) {
+		return list(limit, null);
+	}
+
+	@Override
+	public List<Entry> listOwned(java.util.UUID user, int limit) {
+		return list(limit, java.util.Objects.requireNonNull(user, "user"));
+	}
+
+	/** @param owner only this account's networks; null for every network */
+	private List<Entry> list(int limit, java.util.UUID owner) {
 		List<Entry> entries = new ArrayList<>();
 		networks.forEach((id, log) -> {
-			if (log.deletedAt != null) {
-				return; // soft-deleted (#1283): not listed
+			if (log.deletedAt != null || owner != null && !owner.equals(log.ownership.ownerUser())) {
+				return; // soft-deleted (#1283), or not this owner's: not listed
 			}
 			synchronized (log) {
 				OpRecord latest = log.ops.isEmpty() ? null : log.ops.get(log.ops.size() - 1);
