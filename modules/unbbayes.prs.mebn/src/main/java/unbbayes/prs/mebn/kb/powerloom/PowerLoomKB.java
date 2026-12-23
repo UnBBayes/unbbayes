@@ -195,6 +195,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	/*-------------------------------------------------------------------------*/	
 	
 	public void saveGenerativeMTheory(MultiEntityBayesianNetwork mebn, File file) {
+		requireAlive();
 		Debug.println("Saving generative module...");
 		PLI.sSaveModule(moduleGenerativeName, file.getAbsolutePath(),
 				"REPLACE", environment);
@@ -205,6 +206,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
 	public void saveFindings(MultiEntityBayesianNetwork mebn, File file) {
+		requireAlive();
 		Debug.println("Saving finding module...");
 		PLI.sSaveModule(moduleFindingName, file.getAbsolutePath(), "REPLACE",
 				environment);
@@ -215,6 +217,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
 	public synchronized void loadModule(File file, boolean findingModule) throws UBIOException{
+		requireAlive();
 		Debug.println("Loading module " + file);
 		
 		File tempFile = preLoad(file, findingModule);
@@ -269,6 +272,9 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see #createGenerativeKnowledgeBase(MultiEntityBayesianNetwork)
 	 */
 	public void clearKnowledgeBase() {
+		if (destroyed) {
+			return;	// nothing left to empty
+		}
 		this.clearFindings();
 		PLI.clearModule(moduleGenerative);
 		
@@ -276,9 +282,57 @@ public class PowerLoomKB implements KnowledgeBase {
 	}
 	
 	/**
+	 * Removes this knowledge base's two PowerLoom modules from the PowerLoom engine. After it, this object must not be used.
+	 *
+	 * <p>PowerLoom is one engine for the whole program, and every knowledge base adds two modules to it
+	 * ({@link #getNewInstanceKB()}). {@link #clearKnowledgeBase()} empties them but leaves them in the engine, with what the
+	 * engine keeps per module. A program that makes a knowledge base per query (the headless API, the learner's round
+	 * trip) so piled up modules query after query, and every later query was slower for it: in one test run the engine held
+	 * 5.5 million list cells and 1.3 million propositions, and a class that takes 20 s alone took 54 to 143 s (#2617). A
+	 * caller that is done with a knowledge base calls this.</p>
+	 *
+	 * <p>Calling it twice does nothing the second time. After it, {@link #clearKnowledgeBase()} and {@link #clearFindings()}
+	 * do nothing, and every other call that needs the engine throws an {@link IllegalStateException}.</p>
+	 */
+	public synchronized void destroy() {
+		if (destroyed) {
+			return;
+		}
+		destroyed = true;
+		synchronized (PowerLoomKB.class) {
+			// the finding module is a child of the generative one: the child first
+			Module.destroyModule(moduleFinding);
+			Module.destroyModule(moduleGenerative);
+		}
+	}
+
+	/** True once {@link #destroy()} has removed the modules. */
+	private volatile boolean destroyed = false;
+
+	/** True once {@link #destroy()} was called: this object can no longer be used. */
+	public boolean isDestroyed() {
+		return destroyed;
+	}
+
+	/**
+	 * Stops a call on a knowledge base whose modules {@link #destroy()} removed: without this, PowerLoom would look for a module
+	 * that is gone and fail with an error that names nothing useful, or answer from another module.
+	 *
+	 * @throws IllegalStateException if this knowledge base was destroyed
+	 */
+	private void requireAlive() {
+		if (destroyed) {
+			throw new IllegalStateException("This PowerLoom knowledge base (" + moduleFindingName + ") was destroyed: get a new one with PowerLoomKB.getNewInstanceKB()");
+		}
+	}
+
+	/**
 	 * @see KnowledgeBase
 	 */
 	public void clearFindings() {
+		if (destroyed) {
+			return;	// nothing left to empty
+		}
 		PLI.clearModule(moduleFinding);
 		
 		
@@ -424,6 +478,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
 	public void createEntityDefinition(ObjectEntity entity) {
+		requireAlive();
 
 		LogicObject lo = PLI.sCreateConcept(PowerLoomNames.symbol(entity.getType().getName()), null,
 				moduleGenerativeName, environment);
@@ -449,6 +504,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
 	public void createRandomVariableDefinition(ResidentNode resident){
+		requireAlive();
 		
 		List<StateLink> links = resident.getPossibleValueLinkList(); 
 		
@@ -563,6 +619,7 @@ public class PowerLoomKB implements KnowledgeBase {
 
 	public void createGenerativeKnowledgeBase(
 			MultiEntityBayesianNetwork mebn) {
+		requireAlive();
 		
 		this.mebn = mebn;
 		
@@ -589,6 +646,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
 	public void insertEntityInstance(ObjectEntityInstance entityInstance) {
+		requireAlive();
 		Debug.println("Entity finding: " + entityInstance.getName());
 
 		// (STARSHIP_LABEL ST0)
@@ -615,6 +673,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public void insertRandomVariableFinding(
 	        RandomVariableFinding randonVariableFinding){
+		requireAlive();
 		
 		String finding = "";
 		
@@ -717,6 +776,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public Boolean evaluateContextNodeFormula(ContextNode context,
 			List<OVInstance> ovInstances) {
+		requireAlive();
 
 		String formula = "";
 
@@ -757,6 +817,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
     public List<String> evaluateSingleSearchContextNodeFormula(ContextNode context, List<OVInstance> ovInstances)
                                      throws OVInstanceFaultException{
+		requireAlive();
     	
     	String formula = ""; 
 		
@@ -806,6 +867,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public SearchResult evaluateSearchContextNodeFormula(
 			ContextNode context, List<OVInstance> ovInstances) {
+		requireAlive();
 		
     	String formula = ""; 
 		
@@ -889,6 +951,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
 	public Map<OrdinaryVariable, List<String>> evaluateMultipleSearchContextNodeFormula(List<ContextNode> contextList, List<OVInstance> ovInstances){
+		requireAlive();
 	
 		
 		HashMap<OrdinaryVariable, List<String>> values = new HashMap<OrdinaryVariable, List<String>>(); 
@@ -977,6 +1040,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
 	public boolean existEntity(String name) {
+		requireAlive();
 		
 		Stella_Object so = PLI.sGetObject(PowerLoomNames.symbol(name), moduleFindingName, environment); 
 		
@@ -991,6 +1055,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
     public StateLink searchFinding(ResidentNode randomVariable, Collection<OVInstance> listArguments) {
+		requireAlive();
 		
 		String finding = "";
 		
@@ -1048,6 +1113,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
 	public List<String> getEntityByType(String type) {
+		requireAlive();
 		
 		List<String> list = new ArrayList<String>(); 
 		
@@ -1402,6 +1468,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @return the result of execution (console text of PowerLoom)
 	 */
 	public String executeCommand(String command){
+		requireAlive();
 		return query(command, () -> PLI.sEvaluate(command, moduleFindingName, null).toString());
 	}
 	
@@ -1413,6 +1480,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see unbbayes.prs.mebn.kb.KnowledgeBase#fillFindings(unbbayes.prs.mebn.ResidentNode)
 	 */
 	public void fillFindings(ResidentNode resident) {
+		requireAlive();
 		final boolean NONBOOLEAN = false;
 		final boolean ISBOOLEAN = true;
 		boolean booleanValue = false;

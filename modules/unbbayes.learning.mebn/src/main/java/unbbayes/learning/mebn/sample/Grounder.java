@@ -95,12 +95,16 @@ public final class Grounder {
 		try {
 			ssbn = service.generateSSBN(queries, kb, newGenerator());
 		} catch (NullPointerException e) {
+			unbbayes.learning.mebn.RoundTrip.destroyQuietly(kb);
 			// MFragContextNodeAvaliator2 dereferences an undecided context's result: a variable that a context reads is not given
 			throw new IllegalArgumentException("UnBBayes could not decide a context node: give every variable that a context reads in the "
 					+ "population's relations (" + e.getMessage() + ")", e);
 		}
 		ProbabilisticNetwork net = (ProbabilisticNetwork) ssbn.getNetwork();
-		return new GroundWorld(net, variables(ssbn));
+		GroundWorld world = new GroundWorld(net, variables(ssbn));
+		// this world's knowledge base is done: out of the PowerLoom engine with its modules (#2617)
+		unbbayes.learning.mebn.RoundTrip.destroyQuietly(kb);
+		return world;
 	}
 
 	/**

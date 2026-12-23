@@ -5,6 +5,26 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 ## 0.2.0 (unreleased)
 
+- **`mebn-learning compare RUN_DIR`: a learned theory against the original MTheory** (#2581, E2 of #2578). It reads the
+  run folder of the headless pipeline (#2580) and writes `report.json` (canonical JSON, the same bytes for a seeded run;
+  carries `run.json`'s sha256), `report.md` and `cost.json` (times and memory, kept apart). Three parts:
+  - **(a) structure:** each arc in both, missing, added, reversed or on another path, with the repair effort of #1912;
+  - **(b) parameters:** per attribute, the total variation and KL between the original's distribution of each sampled
+    ground node and the learned row;
+  - **(c) queries:** the same questions asked of both models through `HeadlessMebnCli`, one JVM per question and model
+    (#1771). A failed query is a row, not a crash.
+
+  The schema is a design note agreed with the pipeline: [docs/comparison-report.md](docs/comparison-report.md). The
+  tests run on known-answer pairs (a theory against itself, one arc removed and one added, a reversed arc, a cap that
+  fails a query); the engine tests run in the bridge-jar job. The isolation test of #1912 now lets `compare.py` import
+  `mebn_learning.usefulness`, and a new test checks that loading the command line loads neither module.
+- **The bridge jar is built from the core release v4.50.0, with the MEBN plug-in 1.22.0** (#2581; it was v4.49.0 and
+  1.20.20). MEBN 1.22.0 is the first release with `HeadlessMebnCli`, which `compare` runs for its queries; with the old
+  jar the queries part could not run from a release. The module's sources and the plug-ins' own core pin are unchanged.
+  Clique sizes, and so H9's numbers (sizes, memory, the cap's redraws), can differ from runs on the 4.49.0 bridge: the
+  newer core triangulates differently (on h9-02, 15 of 50 queries change size; the largest drops from 1,024 to 512 cells).
+  Results from the two bridges are not pooled.
+- **`tests/test_relbench.py` names the `parquet` extra when pyarrow is missing** (#2497, review of #2488): a plain `uv run pytest` still fails at collection (the parquet tests are never skipped, Uber TL ruling on #2425), now with "needs the optional extra 'parquet' (pyarrow): run uv run --extra parquet pytest" instead of a bare import error.
 - **`noisy_or.fit` caches its results by the exact input** (#2651, CI 10x step 7b; a speed-up that changes no number): a repeat of the same number of states, on-state and child-value and count arrays (dtype, shape and the SHA-256 of their bytes) gets a deep copy of the first fit. The cache is per process and bounded at 4,096 fits. The clip of the optimiser's parameters to [-8, 8] stays (it binds when q goes to its bound) but is computed on Python floats, which gives the same values. The golden records are byte-identical (same SHA-256 from main and from this change on a Mac, and the byte comparison on Linux CI). The Python suite goes from 111 s to 73-80 s on 4 workers. See [docs/noisy-or.md](docs/noisy-or.md).
 - **Sampling relational data from an MTheory** (#1911, Java module `unbbayes.learning.mebn`, package `sample`): `SampleTables MTHEORY POPULATION SEED WORLDS OUT` grounds the whole MTheory for a population with UnBBayes (every variable the population does not give, for every combination of its entities), draws worlds forward from the seed, and writes them as tables by the link-table rule of plan 2.3 (a CSV folder with `database.json` that `import` reads), with `conditionals.jsonl` (the table row each state was drawn from, for the comparison report) and `states.json`, plus a run record (`sample.json`) and the cost (`cost.json`). A given or evidence node with a drawn parent is refused (it would sample do(), not the world given it), a given argument of the wrong type is refused, and given relations that no node holds are listed. Every file but the cost is the same for the same seed. Populations for Vehicle Identification and Fraud in Public Procurement v04 are in `modules/unbbayes.learning.mebn/samples/`; each samples in about a second at about 330 MB peak RSS. See [docs/sampling.md](docs/sampling.md).
 - **A test pins which relation a dependant follows in the H5 split** (#2559, asked on #2427 before the run freeze): in rel-salt's shape, `salesdocumentitem`'s customer relations (`BILLTOPARTY` and the others) sort before `SALESDOCUMENT` but reach no root entity, so the item follows its sales document, in random folds and in the split by time. No code change: `make_split` already takes the first relation by name whose target reaches the root.
@@ -79,6 +99,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 | Related instances that compile, `ANY` as a chain, decision on `MODE` (#1759) | [docs/scaling-related-instances.md](docs/scaling-related-instances.md) |
 | `python -m mebn_learning.coverage` (#1910) | [docs/coverage.md](docs/coverage.md) |
 | `mebn_learning.usefulness`, the measures of usefulness (#1912) | [docs/usefulness.md](docs/usefulness.md) |
+| `mebn-learning compare`, the comparison report (#2581) | [docs/comparison-report.md](docs/comparison-report.md) |
 | Scope of a 0.1.0 verdict (#1980) | [docs/release-0.1.0.md](docs/release-0.1.0.md) |
 | Known issue: an unobserved subclass gets the default distribution (#2078) | [docs/export-mtheory.md](docs/export-mtheory.md) (Limits) |
 

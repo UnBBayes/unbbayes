@@ -38,6 +38,11 @@ on:
     # `ready_for_review` is not a default type: without it, marking a draft ready would not start the
     # full run. `converted_to_draft` cancels the stale full run through the concurrency group.
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
+  # The merge queue (#1508): GitHub builds main + the queued pull requests and runs the required checks on that
+  # tree before it merges. A required workflow must start on this event, or its check never reports in the queue.
+  # An entry is selected like a pull request (job `select`), from its diff with the tip of main, and runs no macOS
+  # job, as on a pull request.
+  merge_group:
 
 # Read-only token: this workflow never writes to the repository.
 permissions:
@@ -64,7 +69,10 @@ jobs:
     # Only for a pull request. A push (main, release/*, tags) always runs everything, so the shards and the
     # heavy jobs must not wait, queue and all, for a job whose answer is fixed (#1610). The jobs below read
     # its outputs with `!= 'false'` and `||` fallbacks, so a skipped `select` means "run everything".
-    if: github.event_name == 'pull_request'
+    # Also for a merge-queue entry (#1508), selected like a pull request from the entry's diff with the tip of its
+    # base branch: that diff holds every pull request ahead of it in the queue as well as its own, so what two
+    # pull requests break together is in the selection.
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -93,9 +101,17 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
+          QUEUE_BASE_REF: ${{ github.event.merge_group.base_ref }}
         run: |
           base=()
           if [ "$EVENT" = pull_request ]; then base=(--base HEAD^1 --head HEAD); fi
+          if [ "$EVENT" = merge_group ]; then
+            # the entry against the tip of the branch it merges into (refs/heads/main), not against the entry ahead
+            # of it. If the fetch fails the step fails, the outputs stay empty and everything runs.
+            git fetch --no-tags --depth=1 origin "+$QUEUE_BASE_REF:refs/remotes/origin/queue-base"
+            base=(--base refs/remotes/origin/queue-base --head HEAD)
+            EVENT=pull_request
+          fi
           {
             echo '### Jobs this change needs'
             echo '```'
@@ -276,8 +292,15 @@ jobs:
   # wait for a free runner (about 4 to 15 minutes on main when many builds queue). The checks are not
   # required by the main ruleset (only `build` and `headless` are). 27's steps are report-only
   # (continue-on-error) and run even when 25 failed, so a 25 failure fails the job and a 27 failure does not.
+  #
+  # Java 27 runs only on the nightly run (#1508, Rommel 2026-12-23: "Java 27 report-only tests nightly, yes"). It
+  # never gated anything, and it was 200 s of this job's 438 s on every pull request and every push to main. Since
+  # its steps cannot fail the job, a red 27 is reported another way: the job's output `java27`, which the
+  # `nightly-report` job turns into the issue "compat: Java 27 nightly failed".
   newer-java:
     name: newer-java (25, 27)
+    outputs:
+      java27: ${{ steps.verdict27.outputs.result }}
     # not on a draft pull request (see the header), and not when the change does not need it (select)
     needs: [select, compat]
     if: >-
@@ -316,9 +339,10 @@ jobs:
           retention-days: 14
 
       # Report-only: each step may fail without failing the job, and runs even if a Java 25 step failed.
+      # Nightly only (see the job's header).
       - name: Set up Java 27
         id: java27
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
         continue-on-error: true
         uses: actions/setup-java@v6
         with:
@@ -328,15 +352,31 @@ jobs:
 
       - name: Test on Java 27 (report-only)
         id: test27
-        if: ${{ !cancelled() && steps.java27.outcome == 'success' }}
+        if: ${{ !cancelled() && github.event_name == 'schedule' && steps.java27.outcome == 'success' }}
         continue-on-error: true
         run: xvfb-run -a mvn -B clean test
 
       - name: Check that each plug-in loads from its ZIP on Java 27 (report-only)
         id: check27
-        if: ${{ !cancelled() && steps.java27.outcome == 'success' }}
+        if: ${{ !cancelled() && github.event_name == 'schedule' && steps.java27.outcome == 'success' }}
         continue-on-error: true
         run: tools/plugin-check/check-plugins.sh
+
+      # The three steps above cannot fail the job, so their result leaves it as an output for `nightly-report`.
+      - name: Java 27 verdict
+        id: verdict27
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        env:
+          SETUP: ${{ steps.java27.outcome }}
+          TESTS: ${{ steps.test27.outcome }}
+          PLUGINS: ${{ steps.check27.outcome }}
+        run: |
+          result=ok
+          for outcome in "$SETUP" "$TESTS" "$PLUGINS"; do
+            if [ "$outcome" != success ]; then result=failure; fi
+          done
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          echo "Java 27 (report-only): $result (set-up $SETUP, core tests $TESTS, plug-in load check $PLUGINS)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload test reports (Java 27)
         if: ${{ !cancelled() && (steps.test27.outcome == 'failure' || steps.check27.outcome == 'failure') }}
@@ -723,7 +763,7 @@ jobs:
       fail-fast: false
       matrix:
         # No macOS on a pull request (#2070, see learning-macos); it runs on main, release/*, tags and the nightly.
-        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest","windows-latest"]') || fromJSON('["ubuntu-latest","macos-15-intel","windows-latest"]') }}
+        os: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && fromJSON('["ubuntu-latest","windows-latest"]') || fromJSON('["ubuntu-latest","macos-15-intel","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     # Hosted macOS runners were often not available in Dec 2026 ("not acquired ... capacity
     # constraints"), which fails the job without running it. Linux runs the same unbbayes.sh.
@@ -790,7 +830,7 @@ jobs:
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      github.event_name != 'pull_request' &&
+      github.event_name != 'pull_request' && github.event_name != 'merge_group' &&
       (needs.select.outputs.learning_macos || needs.compat.outputs.learning_macos) != 'false'
     # macos-15-intel, not macos-latest (#2070): on 2026-12-15 the macOS arm64 pool (macos-latest = macOS 26 arm64) cancelled
     # this job with 0 steps on every main build ("not acquired by Runner of type hosted even after multiple attempts"),
@@ -898,7 +938,8 @@ jobs:
     # A job that never got a runner (macOS capacity, "not acquired even after multiple attempts") ends as
     # cancelled, not failure, and fails the run all the same (#1613: the first nightly, 2026-12-14). !cancelled()
     # is false only when the whole run was cancelled by hand, so a manual cancel opens no issue.
-    if: ${{ !cancelled() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    # Java 27 is report-only and cannot fail its job, so it has its own notice, from newer-java's output.
+    if: ${{ !cancelled() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.newer-java.outputs.java27 == 'failure') }}
     needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -910,7 +951,21 @@ jobs:
       GH_REPO: ${{ github.repository }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
+      - name: Open or update the Java 27 issue
+        if: ${{ needs.newer-java.outputs.java27 == 'failure' }}
+        run: |
+          title='compat: Java 27 nightly failed'
+          body="Java 27 (report-only) failed in the nightly Build on main: $RUN_URL (job newer-java: the Java 27 set-up, core tests or plug-in load check; the job's summary says which). It runs only at night since #1508, so this issue is the only notice."
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --label "area:ci-speed" --body "$body"
+          fi
+
       - name: Open or update the issue
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: |
           title='compat: nightly failed'
           body="The nightly Build on main failed: $RUN_URL (jobs: ${{ join(needs.*.result, ', ') }})."
