@@ -40,8 +40,8 @@ on:
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
   # The merge queue (#1508): GitHub builds main + the queued pull requests and runs the required checks on that
   # tree before it merges. A required workflow must start on this event, or its check never reports in the queue.
-  # An entry runs every job a pull request can run, none skipped by path (`select` and `compat` do not run, so
-  # their outputs are empty and every job runs), and no macOS job, as on a pull request.
+  # An entry is selected like a pull request (job `select`), from its diff with the tip of main, and runs no macOS
+  # job, as on a pull request.
   merge_group:
 
 # Read-only token: this workflow never writes to the repository.
@@ -69,8 +69,10 @@ jobs:
     # Only for a pull request. A push (main, release/*, tags) always runs everything, so the shards and the
     # heavy jobs must not wait, queue and all, for a job whose answer is fixed (#1610). The jobs below read
     # its outputs with `!= 'false'` and `||` fallbacks, so a skipped `select` means "run everything".
-    # Not for a merge-queue entry either (#1508): the queue tests the merged result, so nothing is skipped by path.
-    if: github.event_name == 'pull_request'
+    # Also for a merge-queue entry (#1508), selected like a pull request from the entry's diff with the tip of its
+    # base branch: that diff holds every pull request ahead of it in the queue as well as its own, so what two
+    # pull requests break together is in the selection.
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -99,9 +101,17 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
+          QUEUE_BASE_REF: ${{ github.event.merge_group.base_ref }}
         run: |
           base=()
           if [ "$EVENT" = pull_request ]; then base=(--base HEAD^1 --head HEAD); fi
+          if [ "$EVENT" = merge_group ]; then
+            # the entry against the tip of the branch it merges into (refs/heads/main), not against the entry ahead
+            # of it. If the fetch fails the step fails, the outputs stay empty and everything runs.
+            git fetch --no-tags --depth=1 origin "+$QUEUE_BASE_REF:refs/remotes/origin/queue-base"
+            base=(--base refs/remotes/origin/queue-base --head HEAD)
+            EVENT=pull_request
+          fi
           {
             echo '### Jobs this change needs'
             echo '```'

@@ -47,19 +47,21 @@ public class CiSelectWiringTest {
 
 	/**
 	 * The merge queue (#1508): Build starts on a queue entry ({@code merge_group}), or its required checks would never
-	 * report there. An entry tests the merged result, so nothing is skipped by path: neither select nor compat runs on it,
-	 * which leaves their outputs empty, and every job that reads them with {@code != 'false'} runs. No macOS job, as on a
-	 * pull request.
+	 * report there. An entry is selected like a pull request, from its diff with the tip of the branch it merges into:
+	 * that diff holds the pull requests ahead of it in the queue too, so what two of them break together is selected.
+	 * compat (pushes to main) does not run on it, and no macOS job, as on a pull request.
 	 */
 	@Test
-	public void aMergeQueueEntryRunsEveryJobAndNoMacOs() throws Exception {
+	public void aMergeQueueEntryIsSelectedFromItsDiffWithTheBaseBranch() throws Exception {
 		String yml = build();
 		String on = yml.substring(yml.indexOf("\non:\n"), yml.indexOf("\npermissions:"));
 		assertTrue(on, on.contains("\n  merge_group:\n"));
 		String sel = yml.substring(yml.indexOf("\n  select:\n"), yml.indexOf("\n  build:\n"));
+		assertTrue(sel.contains("QUEUE_BASE_REF: ${{ github.event.merge_group.base_ref }}"));
+		assertTrue(sel.contains("git fetch --no-tags --depth=1 origin \"+$QUEUE_BASE_REF:refs/remotes/origin/queue-base\""));
+		assertTrue(sel.contains("base=(--base refs/remotes/origin/queue-base --head HEAD)"));
 		String compat = yml.substring(yml.indexOf("\n  compat:\n"), yml.indexOf("\n  headless:\n"));
-		assertFalse("select must not narrow a queue entry", sel.contains("merge_group"));
-		assertFalse("compat must not narrow a queue entry", compat.contains("merge_group"));
+		assertFalse("compat is for pushes to main only", compat.contains("merge_group"));
 		assertTrue("launchers: the pull-request OS list on an entry", yml.contains(
 				"(github.event_name == 'pull_request' || github.event_name == 'merge_group') && fromJSON('[\"ubuntu-latest\",\"windows-latest\"]')"));
 		assertTrue("learning-macos: not on an entry", yml.contains("github.event_name != 'pull_request' && github.event_name != 'merge_group' &&"));
@@ -70,8 +72,8 @@ public class CiSelectWiringTest {
 	public void selectJobPassesEventAndRef() throws Exception {
 		String yml = build();
 		String sel = yml.substring(yml.indexOf("\n  select:\n"), yml.indexOf("\n  build:\n"));
-		assertTrue("select runs only for a pull request; a push runs everything without it (#1610)",
-				sel.contains("\n    if: github.event_name == 'pull_request'\n"));
+		assertTrue("select runs only for a pull request or a merge-queue entry; a push runs everything without it (#1610, #1508)",
+				sel.contains("\n    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'\n"));
 		assertTrue(sel.contains("select_jobs.py --event \"$EVENT\" --ref \"$REF\""));
 		assertTrue(sel.contains("--github-output \"$GITHUB_OUTPUT\""));
 		assertTrue("build, headless and plugins stay unconditional", !yml.contains("needs.select.outputs.build")
