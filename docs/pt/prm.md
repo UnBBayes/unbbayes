@@ -152,8 +152,57 @@ está.
 ![A janela do PRM - RU: a tabela PERSON com as colunas ID, FATHER, MOTHER, NAME e BLOODTYPE](../assets/tutorials/prm-ru-pt/light/07-ru-schema.png#only-light)
 ![A janela do PRM - RU: a tabela PERSON com as colunas ID, FATHER, MOTHER, NAME e BLOODTYPE](../assets/tutorials/prm-ru-pt/dark/07-ru-schema.png#only-dark)
 
-Definir ali as dependências e suas probabilidades leva mais passos do que cabe numa página de "experimente";
-esta página para no esquema.
+### Perguntar o tipo sanguíneo de XX
+
+O banco sabe alguns tipos sanguíneos e outros não. `XX` (id 34) não tem, mas a mãe dela, `baraja` (id 12), é
+B. Faça o tipo sanguíneo de uma pessoa depender do da mãe e pergunte o de XX.
+
+3. Na tabela `PERSON` da janela, clique em `BLOODTYPE` (o pai: o da mãe) e depois em `BLOODTYPE` de novo (o
+   filho: o da pessoa). O diálogo **Escolha um caminho até o pai** lista os caminhos de um ao outro pelas chaves
+   estrangeiras. Escolha `PERSON.BLOODTYPE PERSON.ID PERSON.MOTHER PERSON.BLOODTYPE`: do tipo sanguíneo da mãe,
+   pelo `ID` dela, até a `MOTHER` do filho. Deixe a função de agregação como está (com uma só mãe ela não é
+   usada) e clique em **OK**. Aparece um botão de tabela no fim da linha `BLOODTYPE`.
+
+   ![O diálogo Escolha um caminho até o pai com o caminho PERSON.BLOODTYPE PERSON.ID PERSON.MOTHER PERSON.BLOODTYPE](../assets/tutorials/prm-ru-pt/light/08-ru-dependency.png#only-light)
+   ![O diálogo Escolha um caminho até o pai com o caminho PERSON.BLOODTYPE PERSON.ID PERSON.MOTHER PERSON.BLOODTYPE](../assets/tutorials/prm-ru-pt/dark/08-ru-dependency.png#only-dark)
+
+4. Clique nesse botão de tabela. A primeira tabela é para uma pessoa cuja mãe não está no banco: o plug-in a
+   preenche com a parcela de cada tipo sanguíneo entre os conhecidos. Clique em **Aceitar**. A segunda tabela é
+   o tipo sanguíneo do filho (linhas) dado o da mãe (colunas). Digite nela estes números e clique em
+   **Aceitar**:
+
+   | Filho ↓ · mãe → | A | AB | B | O |
+   |---|---|---|---|---|
+   | A | 0.7 | 0.1 | 0.1 | 0.1 |
+   | AB | 0.1 | 0.7 | 0.1 | 0.1 |
+   | B | 0.1 | 0.1 | 0.7 | 0.1 |
+   | O | 0.1 | 0.1 | 0.1 | 0.7 |
+
+   Eles foram inventados para esta página: o filho tem o tipo da mãe com 70 % e cada outro tipo com 10 %. A
+   herança real depende do pai e da mãe, como no exemplo do PRM acima.
+
+   ![A tabela de PERSON.BLOODTYPE dado o da mãe, com 0.7 na diagonal e 0.1 no resto](../assets/tutorials/prm-ru-pt/light/09-ru-table.png#only-light)
+   ![A tabela de PERSON.BLOODTYPE dado o da mãe, com 0.7 na diagonal e 0.1 no resto](../assets/tutorials/prm-ru-pt/dark/09-ru-table.png#only-dark)
+
+5. Clique no botão à direita do título `PERSON`: as linhas da tabela aparecem embaixo do diagrama. Clique na
+   célula `BLOODTYPE` vazia de XX (linha `34`).
+
+O UnBBayes monta uma rede bayesiana com as linhas ligadas a XX e a abre já compilada: um nó por tipo
+sanguíneo, chamado `PERSON <id> BLOODTYPE`. Os tipos sanguíneos que o banco sabe são evidência: o B de
+`baraja` e o O do outro filho dela, `bacteria cabeluda` (id 10).
+
+![A rede compilada: PERSON 12 BLOODTYPE é B e PERSON 10 BLOODTYPE é O (evidência), PERSON 34 BLOODTYPE é B com 70 % e A, AB e O com 10 % cada](../assets/tutorials/prm-ru-pt/light/10-ru-compiled.png#only-light)
+![A rede compilada: PERSON 12 BLOODTYPE é B e PERSON 10 BLOODTYPE é O (evidência), PERSON 34 BLOODTYPE é B com 70 % e A, AB e O com 10 % cada](../assets/tutorials/prm-ru-pt/dark/10-ru-compiled.png#only-dark)
+
+| Nó | A | AB | B | O |
+|---|---|---|---|---|
+| PERSON 12 BLOODTYPE (baraja) | 0.00 % | 0.00 % | 100.00 % | 0.00 % |
+| PERSON 10 BLOODTYPE (bacteria cabeluda) | 0.00 % | 0.00 % | 0.00 % | 100.00 % |
+| PERSON 34 BLOODTYPE (XX) | 10.00 % | 10.00 % | 70.00 % | 10.00 % |
+
+Com o tipo da mãe conhecido, o de XX é a coluna da tabela para uma mãe do tipo B. O O do irmão não muda nada:
+ele só informa sobre a mãe, que já é conhecida. Antes do PRM - RU 0.3.1 esse clique falhava com um erro, porque
+`baraja` não tem mãe na tabela ([#2384](https://github.com/UnBBayes/unbbayes/issues/2384)).
 
 Com o PRM - RU instalado, **Arquivo > Abrir...** (*File > Open...*) vai direto para a escolha do arquivo, seja
 qual for o arquivo. Antes do PRM - RU 0.3.0, ele mostrava primeiro o diálogo **New data source**
