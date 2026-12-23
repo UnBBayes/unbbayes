@@ -10,6 +10,7 @@ import unbbayes.io.log.IdentationLevel;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.ProbabilisticTable;
@@ -36,11 +37,13 @@ import unbbayes.prs.mebn.ssbn.Parameters;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.SSBNNode;
+import unbbayes.prs.mebn.ssbn.SSBNTableBudget;
 import unbbayes.prs.mebn.ssbn.SimpleSSBNNode;
 import unbbayes.prs.mebn.ssbn.SimpleSSBNNodeUtils;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
+import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
 import unbbayes.prs.mebn.ssbn.pruner.IPruneStructure;
 import unbbayes.prs.mebn.ssbn.pruner.impl.PruneStructureImpl;
 import unbbayes.prs.mebn.ssbn.util.SSBNDebugInformationUtil;
@@ -76,6 +79,12 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 	private final boolean addFindings = true;
 
 	private boolean sanityCheck = true;
+
+	/** Largest number of cells one node's table may have; 0 or less for no limit (#2592). */
+	private long maxTableCells = SSBNTableBudget.defaultMaxTableCells();
+
+	/** Largest estimated number of cells in all cliques of the junction tree; 0 or less for no limit (#2592). */
+	private long maxJunctionTreeCells = SSBNTableBudget.defaultMaxJunctionTreeCells();
 	
 //	private INetworkMediator mediator;
 	
@@ -278,6 +287,8 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 		if(Boolean.valueOf(getParameters().getParameterValue(LaskeyAlgorithmParameters.COMPILE_AND_INITIALIZE_SSBN))){
 			try {
 				this.compileAndInitializeSSBN(ssbn);
+			} catch (SSBNTableTooLargeException e) {
+				throw e; // its message says what to do: keep it as it is
 			} catch (Exception e) {
 				throw new MEBNException(e);
 			}
@@ -331,6 +342,10 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 	 * @see SSBN#compileAndInitializeSSBN()
 	 */
 	protected void compileAndInitializeSSBN(SSBN ssbn) throws Exception {
+		// the estimate fits the plain junction tree only: Noisy-MAX's factorisation (#351) and the samplers build other structures
+		if (ssbn.getAlgorithm() != null && ssbn.getAlgorithm().getClass() == JunctionTreeAlgorithm.class) {
+			SSBNTableBudget.checkJunctionTree(ssbn.getProbabilisticNetwork(), getMaxJunctionTreeCells());
+		}
 		ssbn.compileAndInitializeSSBN();
 	}
 
@@ -584,7 +599,37 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 	 * @see #getBuildLocalDistribution()
 	 */
 	protected void buildLocalDistribution(SSBN ssbn) throws MEBNException, SSBNNodeGeneralException{
+		// before any table is allocated: a node over the budget would overflow an int or run out of memory (#2592)
+		SSBNTableBudget.checkTables(ssbn, getMaxTableCells());
 		getBuildLocalDistribution().buildLocalDistribution(ssbn); 
+	}
+
+	/**
+	 * @return the largest number of cells one node's table may have; a larger one is refused with an
+	 * {@link SSBNTableTooLargeException} before any table is built. 0 or less for no limit. The default is
+	 * {@link SSBNTableBudget#defaultMaxTableCells()} (#2592).
+	 */
+	public long getMaxTableCells() {
+		return maxTableCells;
+	}
+
+	/** @param maxTableCells see {@link #getMaxTableCells()} */
+	public void setMaxTableCells(long maxTableCells) {
+		this.maxTableCells = maxTableCells;
+	}
+
+	/**
+	 * @return the largest estimated number of cells in all cliques of the junction tree; a larger SSBN is refused with an
+	 * {@link SSBNTableTooLargeException} before it is compiled with a plain {@link JunctionTreeAlgorithm}. 0 or less for no
+	 * limit. The default is {@link SSBNTableBudget#defaultMaxJunctionTreeCells()} (#2592).
+	 */
+	public long getMaxJunctionTreeCells() {
+		return maxJunctionTreeCells;
+	}
+
+	/** @param maxJunctionTreeCells see {@link #getMaxJunctionTreeCells()} */
+	public void setMaxJunctionTreeCells(long maxJunctionTreeCells) {
+		this.maxJunctionTreeCells = maxJunctionTreeCells;
 	}
 
 	public IBuilderStructure getBuilderStructure() {

@@ -72,8 +72,13 @@ caps the cells of the largest clique and sets a time limit; every failure has an
 `ErrorCode` (unknown node, entity or state, a cap or a time limit hit, an SSBN that could not be built).
 SSBNs grow fast: the StarTrek example's situation 1 gives 33 nodes and a largest clique of 140,625 cells for most
 questions, so on models of that size or larger set `maxCells` as the guard, since a time limit cannot stop the engine's
-thread. The cap is checked after the build, once the junction tree exists: it refuses the answer, but it does not bound
-the memory or the time the build itself takes. Give the JVM the heap the largest SSBN you expect needs.
+thread. With the cap, a node whose own table passes it is refused before the tables are filled; the largest clique is
+checked after the build. Without a cap the engine's own budgets still apply (#2592): a node's table may have at most
+1,048,576 cells and the estimated junction tree at most 100,000,000, both checked before any table is built, and
+`maxCells` replaces the first. Over a budget the call fails with `CELL_CAP_EXCEEDED`, naming the node or clique. The
+system properties `unbbayes.mebn.maxTableCells` and `unbbayes.mebn.maxJunctionTreeCells` change them for the whole
+program (0 turns a check off); `SSBNTableBudget` gives the measurements behind the defaults. Give the JVM the heap the
+largest SSBN you expect needs.
 `new Options().doublePosterior(true)` adds, per answer, the posterior summed out again in double precision on the SSBN's
 own junction tree, labelled in the result as a record beside the float32 answer, never a replacement. A learned MTheory
 has no entities of its own: `query(model, entities, findings, questions, options)` adds them for the call. A name the
