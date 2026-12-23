@@ -67,6 +67,47 @@ public class UbfVersionClaimTest {
 		assertFalse(io.supports(ubf("net.net", "Version=0.04"), true));
 	}
 
+	/** A reader that subclasses UbfIO as the readers released before #2620 do, with no rule of its own. */
+	static class OldStyleReader extends UbfIO {
+	}
+
+	/** A reader that subclasses UbfIO and declares its own rule, as the PR-OWL 2 readers do since #2620. */
+	static class TwoPointZeroReader extends UbfIO {
+		@Override
+		protected boolean claimsUbfVersion(double declared) {
+			return declared == 2.0;
+		}
+	}
+
+	/** A reader below one that declares the rule, as PR-OWL 2 RL's reader is below PR-OWL 2's. */
+	static class BelowTwoPointZeroReader extends TwoPointZeroReader {
+	}
+
+	/**
+	 * MEBN ships on its own: with this MEBN, a PR-OWL 2 reader released before #2620 (PR-OWL 2 1.2.14, TextMode 1.1.0,
+	 * RL 1.0.10) has no rule of its own, and UbfIO's "up to 0.04" would make it refuse its own files, leaving no reader
+	 * for them. Such a reader keeps claiming every .ubf, as before.
+	 */
+	@Test
+	public void aReaderWithNoRuleOfItsOwnClaimsEveryUbfAsBefore() throws IOException {
+		UbfIO old = new OldStyleReader();
+		assertTrue(old.supports(ubf("two.ubf", "Version=2.0"), true));
+		assertTrue(old.supports(ubf("rl.ubf", "Version=2.5"), true));
+		assertTrue(old.supports(ubf("old.ubf", "Version=0.04"), true));
+		assertFalse(UbfIO.declaresUbfVersionRule(OldStyleReader.class));
+		assertTrue(UbfIO.declaresUbfVersionRule(UbfIO.class));
+	}
+
+	/** A reader that declares the rule, or extends one that does, follows it. */
+	@Test
+	public void aReaderWithItsOwnRuleFollowsIt() throws IOException {
+		for (UbfIO io : new UbfIO[] { new TwoPointZeroReader(), new BelowTwoPointZeroReader() }) {
+			assertTrue(io.supports(ubf(io.getClass().getSimpleName() + "-two.ubf", "Version=2.0"), true));
+			assertFalse(io.supports(ubf(io.getClass().getSimpleName() + "-old.ubf", "Version=0.04"), true));
+			assertFalse(io.supports(ubf(io.getClass().getSimpleName() + "-rl.ubf", "Version=2.5"), true));
+		}
+	}
+
 	/** The repository's own examples: the old ones open with this reader, the PR-OWL 2 one does not. */
 	@Test
 	public void theExamplesGoToTheirReader() {

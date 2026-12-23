@@ -1212,7 +1212,10 @@ public class UbfIO implements MebnIO {
 		}
 		// #2620: several readers claim .ubf (UnBBayes File, PR-OWL 2.0, PR-OWL 2 RL...). For an existing .ubf to open,
 		// claim it only if this reader is the one for the version the file declares, so File > Open does not ask.
-		if (isLoadOnly && FILE_EXTENSION.equalsIgnoreCase(fileExtension) && file.isFile()) {
+		// A subclass that does not declare its own rule (a PR-OWL 2 or RL reader built before this change, installed
+		// with this MEBN) would inherit "up to 0.04" and refuse its own files, so it keeps claiming every .ubf.
+		if (isLoadOnly && FILE_EXTENSION.equalsIgnoreCase(fileExtension) && file.isFile()
+				&& declaresUbfVersionRule(this.getClass())) {
 			Double declared = readDeclaredUbfVersion(file);
 			if (declared != null) {
 				return this.claimsUbfVersion(declared.doubleValue());
@@ -1233,6 +1236,28 @@ public class UbfIO implements MebnIO {
 	 */
 	protected boolean claimsUbfVersion(double declared) {
 		return declared <= ubfVersion;
+	}
+
+	/**
+	 * Whether {@link #claimsUbfVersion(double)} applies to readers of this class (#2620): true for UbfIO itself and
+	 * for a subclass that declares (or inherits from a class below UbfIO) its own {@code claimsUbfVersion}. A
+	 * subclass compiled before #2620, such as UbfIO2 of PR-OWL 2 1.2.14 or the text-mode UbfIO2Simple of 1.1.0, has
+	 * none: with UbfIO's rule it would refuse the PR-OWL 2 files it reads, so it keeps claiming every .ubf, as
+	 * before. MEDGUBFIO, which reads the files UbfIO reads, has none either, and keeps that behaviour too.
+	 *
+	 * @param readerClass the reader's runtime class
+	 * @return true if the reader's own version rule decides which .ubf files it claims
+	 */
+	static boolean declaresUbfVersionRule(Class<?> readerClass) {
+		for (Class<?> c = readerClass; c != null && c != UbfIO.class; c = c.getSuperclass()) {
+			try {
+				c.getDeclaredMethod("claimsUbfVersion", double.class);
+				return true;
+			} catch (NoSuchMethodException e) {
+				// not declared here: look at the superclass
+			}
+		}
+		return readerClass == UbfIO.class;
 	}
 
 	/**
