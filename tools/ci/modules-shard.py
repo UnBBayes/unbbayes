@@ -73,6 +73,10 @@ SPLIT = {
 
 # extra Maven arguments of a shard (a `-D` the tests read): H9's theories in two disjoint parts that together are every theory
 ARGS = {
+    # `rest` runs about 300 test classes one after another in one JVM per module: 363 s of class time on main run 51295231009. Two forks
+    # per module (surefire's forkCount, a user property the module poms leave alone, except one that fixes 1) spread a module's classes over the
+    # runner's cores: 237 s at best, since one class (MebnExampleGoldenTest) is 108 s. Forks inside the job are not a split (#2689).
+    'rest': ['-DforkCount=2'],
     'learning-mebn-h9-1': ['-Dh9.slice=1/2'],
     'learning-mebn-h9-2': ['-Dh9.slice=2/2'],
 }

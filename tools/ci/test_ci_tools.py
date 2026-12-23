@@ -122,6 +122,7 @@ class ShardTest(unittest.TestCase):
         self.assertEqual(1, len(n))
         self.assertEqual(list(range(1, n.pop() + 1)), sorted(int(p.split('/')[0]) for p in parts))
         self.assertEqual([], shard.ARGS.get('learning-mebn', []))
+        self.assertEqual(['-DforkCount=2'], shard.ARGS['rest'])                       # #2689: forks inside `rest`, no new job
         self.assertEqual(len(modules), len(shard.check(modules)))
 
     def test_every_run_command_of_a_shard_passes_its_args(self):
