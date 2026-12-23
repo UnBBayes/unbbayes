@@ -809,7 +809,8 @@ JSON, and errors come back as a `code` and a hint, never as an exception:
   whole call's time, the session's learning limit by default. The search gets 80% of it, and when that runs out it
   keeps the best network it has found (see [Give a search a time budget](#give-a-search-a-time-budget)). The result
   then says `"stopped_early": true`, and the network is still a whole one, with every table. The option needs core
-  4.51.0 or later: on core 4.50.0, Learning 1.17.0 runs the search with no deadline.
+  4.51.0 or later: core 4.50.0's `learn_network` refuses it with the code `invalid_arguments`, and the search runs with
+  no deadline of its own.
 - `fit_cpts` learns the tables of the network open now and keeps its structure. Use it for a structure you or a
   language model drew; `prior_weight` keeps the current tables as a prior worth that many cases per row. Without a
   prior, every cell gets one case of smoothing, so no probability is 0 for want of a case; `pseudocount` sets
@@ -897,6 +898,33 @@ P(Cance = Present | Fumante = Smoker) = 0.099
 
 The order keeps every arc pointing from cause to effect. K2 finds no arc out of `Asia`: in this sample, a visit to
 Asia changes the chance of tuberculosis too little to pay for the extra table.
+
+## Which classes you can build on: the public API
+
+Since Learning 1.17.0 ([#1720](https://github.com/UnBBayes/unbbayes/issues/1720)), the classes that other modules
+build on carry the `@PublicApi` mark (`unbbayes.learning.PublicApi`). Within a major version of Learning their public
+and protected members stay as they are, so code written against them keeps compiling. A new member may appear, but
+none is removed or changed before Learning 2.0.0. The marked classes are:
+
+- the scores in `unbbayes.learning.score`: `DecomposableScore`, `LocalScore`, `BDeuScore`, `BayesianDirichletScore`,
+  `CachedDecomposableScore` and `DiscreteData`;
+- `unbbayes.learning.StructureConstraints`, the required and forbidden arcs and the order;
+- `unbbayes.learning.io.LearningDataSetIO`, which reads data files.
+
+Everything else in the module is internal and may change in any release. The mark is kept at run time, so a
+program or a build check can ask for it:
+
+```java
+import unbbayes.learning.PublicApi;
+import unbbayes.learning.score.BDeuScore;
+import unbbayes.learning.search.HillClimbingSearch;
+
+System.out.println(BDeuScore.class.isAnnotationPresent(PublicApi.class));          // true: safe to build on
+System.out.println(HillClimbingSearch.class.isAnnotationPresent(PublicApi.class)); // false: internal, may change
+```
+
+The module's own tests keep the promise: `PublicApiTest` compares each marked class's signatures with
+`src/test/resources/unbbayes/learning/public-api.txt` and fails on any difference.
 
 ## Next steps
 

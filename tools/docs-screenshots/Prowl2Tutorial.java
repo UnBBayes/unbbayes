@@ -22,7 +22,7 @@ import unbbayes.gui.UnBBayesFrame;
  * plug-in's installed download (it includes the MEBN plug-in) and the {@code VehicleIdentification.ubf} that
  * the text-mode zip ships in {@code resources/VehicleIdentification/}.
  * <p>
- * It drives the real GUI: File &gt; Open, the "I/O extension conflict" question (the PR-OWL 2 reader), the
+ * It drives the real GUI: File &gt; Open, the "I/O extension conflict" question if one comes (#2620), the
  * MTheory tree (Object_MFrag), MEBN Options &gt; Knowledge Base (the PR-OWL 2 reasoner), and the Execute Query dialog
  * for ObjectType(Obj1). Like {@link MebnTutorial}, it finds the icon-only MEBN buttons by their place.
  * <p>
@@ -84,22 +84,28 @@ public class Prowl2Tutorial {
 		out.mkdirs();
 		UnBBayesFrame frame = Shots.start();
 
-		// 1. File > Open asks which reader to use: the PR-OWL 2 one
+		// 1. File > Open. Each .ubf reader claims only the files of its own version (#2620), so with one PR-OWL 2
+		// reader installed the file opens at once; only when two readers of that version are installed does
+		// UnBBayes ask which one to use, and the scenario then chooses the page's reader.
 		Dialogs.clickLater(Dialogs.menuItem(frame, "Open...", "Abrir..."));
 		Dialogs.chooseFile(Dialogs.waitForFileChooser(), ubf);
-		JDialog question = waitForReaderQuestion(steps.reader);
-		JComboBox<?> readers = Dialogs.component(question, JComboBox.class);
-		Shots.onEdt(() -> {
-			for (int i = 0; i < readers.getItemCount(); i++) {
-				if (isReader(readers.getItemAt(i), steps.reader)) {
-					readers.setSelectedIndex(i);
+		JDialog question = waitForReaderQuestionOrWindow(frame, steps.reader);
+		if (question != null) {
+			JComboBox<?> readers = Dialogs.component(question, JComboBox.class);
+			Shots.onEdt(() -> {
+				for (int i = 0; i < readers.getItemCount(); i++) {
+					if (isReader(readers.getItemAt(i), steps.reader)) {
+						readers.setSelectedIndex(i);
+					}
 				}
+			});
+			if (steps.readerImage != null) {
+				Dialogs.shootWithDialog(frame, question, out, steps.readerImage);
 			}
-		});
-		if (steps.readerImage != null) {
-			Dialogs.shootWithDialog(frame, question, out, steps.readerImage);
+			Dialogs.clickLater(Dialogs.button(question, "OK"));
+		} else {
+			System.out.println("[Prowl2Tutorial] no reader question: the file opened with its only reader");
 		}
-		Dialogs.clickLater(Dialogs.button(question, "OK"));
 
 		// 2. The MTheory, with the MFrag that defines the query's random variable shown
 		JInternalFrame window = MebnTutorial.waitForWindow(frame, "MEBNNetworkWindow");
@@ -247,8 +253,29 @@ public class Prowl2Tutorial {
 
 	/** Waits for the "I/O extension conflict" question: a dialog whose list offers this reader. */
 	static JDialog waitForReaderQuestion(String reader) throws Exception {
+		JDialog question = waitForReaderQuestionOrWindow(null, reader);
+		if (question == null) {
+			throw new IllegalStateException("No question about the reader of the file");
+		}
+		return question;
+	}
+
+	/**
+	 * Waits for the "I/O extension conflict" question offering this reader, or, when {@code frame} is given, for the
+	 * MEBN window to open without one (#2620: a .ubf whose version only one installed reader reads opens at once).
+	 *
+	 * @return the question, or {@code null} if the MEBN window opened first
+	 */
+	static JDialog waitForReaderQuestionOrWindow(UnBBayesFrame frame, String reader) throws Exception {
 		long end = System.currentTimeMillis() + 60000;
 		while (System.currentTimeMillis() < end) {
+			if (frame != null) {
+				JInternalFrame[] selected = new JInternalFrame[1];
+				Shots.onEdt(() -> selected[0] = frame.getSelectedWindow());
+				if (selected[0] != null && selected[0].getClass().getSimpleName().equals("MEBNNetworkWindow")) {
+					return null;
+				}
+			}
 			for (Window w : Window.getWindows()) {
 				if (w instanceof JDialog && w.isShowing()) {
 					JComboBox<?> combo = Dialogs.component((JDialog) w, JComboBox.class);
@@ -263,7 +290,7 @@ public class Prowl2Tutorial {
 			}
 			Thread.sleep(200);
 		}
-		throw new IllegalStateException("No question about the reader of the file");
+		throw new IllegalStateException("No question about the reader of the file, and no MEBN window");
 	}
 
 	/** @return the index of the tab whose title contains this text (titles may be padded), or -1 */

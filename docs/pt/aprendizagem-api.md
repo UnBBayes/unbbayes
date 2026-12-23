@@ -777,9 +777,14 @@ terminam uma execução de modos diferentes:
   tem nenhum arco proibido.
 - **A flag é cancelada, ou a thread é interrompida:** a busca lança `LearningCancelledException`, como acima.
 
-As buscas conferem o limite antes de cada movimento candidato, operador ou teste de independência. Assim uma
-execução passa do seu prazo por no máximo uma dessas unidades. Um limite que já se esgotou (`ofMillis(0)`) dá a
-rede inicial, com os arcos obrigatórios.
+As buscas conferem o limite antes de cada movimento candidato, operador avaliado ou teste de independência. Assim
+uma execução costuma passar do seu prazo por mais ou menos uma dessas unidades. Parte do trabalho entre as
+verificações não tem limite: o GES ainda termina de enumerar os seus operadores e aplica no fim as orientações das
+restrições. Um limite que já se esgotou (`ofMillis(0)`) dá a rede inicial, com os arcos obrigatórios.
+
+Desde a 1.17.0, interromper a thread também para o hill climbing, a busca tabu, o GES e o MMHC com
+`LearningCancelledException`, mesmo sem nenhum limite definido. Antes, só o K2 e a antiga classe `HillClimbing`
+percebiam uma interrupção.
 
 ```java
 CancelFlag flag = new CancelFlag();                  // optional: cancel() still throws
@@ -793,6 +798,14 @@ GreedyEquivalenceSearch.Result ges = new GreedyEquivalenceSearch(bic)
 SearchResult mmhc = new MaxMinHillClimbing(names, arities, rows, null)
         .setBudget(LearningBudget.ofSeconds(30)).learn();     // one budget for the skeleton and the search
 ```
+
+Desde a 1.17.0, o K2 aceita o limite por `K2.withBudget(...)`, que devolve a execução, e assim você pode ler
+`isStoppedEarly()`. Quando o prazo passa, as variáveis que o K2 terminou ficam com os pais que ele escolheu, e as que
+ele não alcançou ficam como estavam no início. Os toolkits e o `AlgorithmController` têm as mesmas variantes: um
+construtor que termina com um `LearningBudget`, e `AlgorithmController.isStoppedEarly()`. Os outros algoritmos
+(`AlgorithmController.supportsBudget` diz quais) rodam sem prazo. O bootstrap (`BootstrapArcStrength.setBudget`)
+confere o limite entre as reamostras. A primeira reamostra sempre roda, e então as forças são calculadas sobre as
+reamostras que ele terminou (`ArcStrengths.isStoppedEarly()`, `getReplicates()`).
 
 O prazo começa quando o limite é criado, então crie um novo limite para cada execução. Um mesmo limite
 compartilhado por vários passos limita o tempo deles juntos. O MMHC para na fase do esqueleto se o prazo passar
@@ -811,7 +824,12 @@ Cada uma recebe e devolve JSON, e os erros voltam como um `code` e uma dica, nun
   ela permite (`session.setFileAccess`).
 - `learn_network` aprende uma estrutura e as suas tabelas a partir dele. Aceita `algorithm` (GES por padrão,
   `K2`, `HillClimbing`, `Tabu` ou `MMHC`), `order`, `required_arcs` e `forbidden_arcs`, e abre o resultado na
-  sessão.
+  sessão. Desde a 1.17.0 ([#1090](https://github.com/UnBBayes/unbbayes/issues/1090)) aceita também
+  `time_limit_seconds`: o tempo da chamada inteira, por padrão o limite de aprendizagem da sessão. A busca recebe 80%
+  dele e, quando esse tempo acaba, fica com a melhor rede que achou (veja
+  [Dê à busca um limite de tempo](#dê-à-busca-um-limite-de-tempo)). O resultado então diz `"stopped_early": true`, e
+  a rede continua inteira, com todas as tabelas. A opção precisa do núcleo 4.51.0 ou mais novo: o `learn_network` do
+  núcleo 4.50.0 a recusa com o código `invalid_arguments`, e a busca roda sem prazo próprio.
 - `fit_cpts` aprende as tabelas da rede aberta no momento e mantém a sua estrutura. Use-a para uma estrutura que
   você ou um modelo de linguagem desenhou; `prior_weight` mantém as tabelas atuais como distribuição a priori
   valendo esse número de casos por linha. Sem distribuição a priori, cada célula ganha um caso de suavização,
@@ -819,8 +837,9 @@ Cada uma recebe e devolve JSON, e os erros voltam como um `code` e uma dica, nun
   frequências simples, para comparar com o ajuste de máxima verossimilhança de outra ferramenta).
 
 Você não registra nada: com o jar de aprendizagem no class path, `ActionRegistry.standard()` acha o algoritmo
-de aprendizagem e acrescenta as três ações. Uma busca que passa do limite de aprendizagem da sessão (120 s por
-padrão, `session.setLearnTimeoutSeconds`) para com o código `timeout`, e a sessão fica como estava.
+de aprendizagem e acrescenta as três ações. A busca para no seu prazo com o que tem, então o `learn_network` só falha
+com o código `timeout` se a chamada inteira ainda passar de `time_limit_seconds` (o limite de aprendizagem da sessão,
+120 s por padrão, `session.setLearnTimeoutSeconds`). A sessão então fica como estava.
 
 <!-- api-tutorial: plugin=unbbayes.learning main=LearnWithActions args=modules/unbbayes.learning/examples/Chest_Clinic.txt -->
 
@@ -899,6 +918,33 @@ P(Cance = Present | Fumante = Smoker) = 0.099
 
 A ordem mantém todo arco apontando da causa para o efeito. O K2 não acha nenhum arco saindo de `Asia`: nesta
 amostra, uma visita à Ásia muda pouco demais a chance de tuberculose para pagar pela tabela extra.
+
+## Em quais classes você pode se apoiar: a API pública
+
+Desde o Learning 1.17.0 ([#1720](https://github.com/UnBBayes/unbbayes/issues/1720)), as classes em que outros módulos
+se apoiam levam a marca `@PublicApi` (`unbbayes.learning.PublicApi`). Dentro de uma versão maior do Learning, seus
+membros públicos e protegidos ficam como estão, e o código escrito sobre elas continua compilando. Um membro novo pode
+aparecer, mas nenhum é removido ou mudado antes do Learning 2.0.0. As classes marcadas são:
+
+- os escores de `unbbayes.learning.score`: `DecomposableScore`, `LocalScore`, `BDeuScore`, `BayesianDirichletScore`,
+  `CachedDecomposableScore` e `DiscreteData`;
+- `unbbayes.learning.StructureConstraints`, os arcos obrigatórios e proibidos e a ordem;
+- `unbbayes.learning.io.LearningDataSetIO`, que lê os arquivos de dados.
+
+O resto do módulo é interno e pode mudar em qualquer versão. A marca fica disponível em tempo de execução, então um
+programa ou uma verificação do build pode consultá-la:
+
+```java
+import unbbayes.learning.PublicApi;
+import unbbayes.learning.score.BDeuScore;
+import unbbayes.learning.search.HillClimbingSearch;
+
+System.out.println(BDeuScore.class.isAnnotationPresent(PublicApi.class));          // true: safe to build on
+System.out.println(HillClimbingSearch.class.isAnnotationPresent(PublicApi.class)); // false: internal, may change
+```
+
+Os testes do próprio módulo mantêm a promessa: o `PublicApiTest` compara as assinaturas de cada classe marcada com
+`src/test/resources/unbbayes/learning/public-api.txt` e falha em qualquer diferença.
 
 ## Próximos passos
 

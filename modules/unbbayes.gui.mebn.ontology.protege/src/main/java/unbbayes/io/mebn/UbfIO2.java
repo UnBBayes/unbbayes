@@ -1144,6 +1144,18 @@ public class UbfIO2 extends UbfIO {
 	}
 
 	/**
+	 * A .ubf is offered to this reader only if it declares exactly the version this reader writes (#2620): PR-OWL 2.0 (2.0); PR-OWL 2 RL's {@code UbfIO2RL} writes 2.5.
+	 * Older files belong to the UnBBayes File reader, and a file of another PR-OWL 2 flavour to its own reader, so
+	 * File &gt; Open does not ask which reader to use. Without this, every UBF reader claimed every .ubf.
+	 *
+	 * @see UbfIO#claimsUbfVersion(double)
+	 */
+	@Override
+	protected boolean claimsUbfVersion(double declared) {
+		return declared == this.getUbfVersion();
+	}
+
+	/**
 	 * @param ubfVersion the ubfVersion to set
 	 */
 	public void setUbfVersion(double ubfVersion) {

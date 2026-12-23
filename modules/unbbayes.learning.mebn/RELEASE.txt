@@ -3,6 +3,10 @@ UNBBAYES PLUGIN - MEBN LEARNING VERSION 0.2.0 (PREVIEW)
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 Needs core 4.50.0 or later and the MEBN plug-in 1.22.0 or later. A preview asset of the mebn-learning 0.2.0 GitHub release; not on Maven Central.
 
+BUG LIST
+Number	Request ID	Summary
+1	2711	The exporter (mebn-learning export, the Learn MTheory dialog) writes a theory's names as identifiers in their places only: the names of entity types, relations and templates, where the schema, a family, an arc, a feature or a related slot gives them. It used to change every string of the theory spelled exactly like a name, so a description, a row label or a subclass spelled like a renamed Table.Column name changed too; the export report gets the learner's names back on its families only. Entity instance names were never changed: they are in the findings file, whose values are kept.
+
 FEATURE LIST
 Number	Request ID	Summary
 1	2582	Tools > "Learn MTheory from data... (preview)". The dialog asks for the original MTheory (.ubf; the active MEBN window's file by default), the population file (.json), the seed and the run folder (empty or new: a run never overwrites another), and runs "mebn-learning e2e" as a child process (an argument list, no shell). The program is found through the dialog's setting, then the PATH; when it is missing, a dialog says how to install it with uv or pipx and links the tutorial. Its output streams into the dialog, and Cancel ends the program and every process it started. When the run is done, the original and the learned MTheory open side by side in the MEBN editor, where they can be queried as usual, and the comparison report (report.md) opens below them.

@@ -20,7 +20,7 @@ Every action is a tool: `new_network`, `create_network`, `open_network`, `save_n
 `remove_edge`, `move_node`, `layout_network`, `set_explanation`, `set_hierarchy`, `get_cpt`, `set_cpt`, `set_cpt_from_counts`, `compile`, `set_evidence`, `clear_evidence`,
 `query`, `d_separated`, `expected_utilities`, `check_network`, `undo`, `redo`, `batch`, `set_node_color`,
 `set_cpt_noisy_or`, `suggest_cpt`, `junction_tree`, `evidence_impact`, `query_scenarios`, `evaluate`,
-`rename_network`, `bayes_update`.
+`rename_network`, `bayes_update`, `bounds`.
 
 - **A question-shaped tool.** `bayes_update` (#1494) takes a base rate and, for each test result, its
   sensitivity and false-positive rate, and answers "how likely is it now?" in one call. It builds a small
