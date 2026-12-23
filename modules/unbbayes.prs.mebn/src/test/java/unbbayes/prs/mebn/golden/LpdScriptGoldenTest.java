@@ -30,7 +30,9 @@ import unbbayes.prs.mebn.ssbn.HeadlessMebn.HeadlessMebnException;
  * <p>Each case of {@code golden/scripts.json} puts its {@code script} on one resident node of a small test model, asks for
  * that node, and compares the table the compiler filled with the stored one in {@code golden/script-tables.json}, with the
  * same rules as the examples' tables ({@link MebnExampleGoldenTest#compareTables}). A case with an {@code error} must be
- * refused with that code instead. {@code pins} says which behaviour the case is there for.</p>
+ * refused with that code instead. A case with a {@code kb} names a shipped example and its situation file, both from the
+ * repository's root, instead of a test model; one with a {@code table} stores that SSBN node's table instead of the asked one's.
+ * {@code pins} says which behaviour the case is there for.</p>
  *
  * <p>To rewrite the stored tables on purpose, run this class with {@code golden.regenerate=true} and review the diff; see
  * {@code docs/developer/mebn-golden-tests.md}.</p>
@@ -63,7 +65,9 @@ public class LpdScriptGoldenTest {
 	@Test
 	public void theTableIsTheStoredOne() throws Exception {
 		String id = script.getString("id");
-		HeadlessMebn.Model model = HeadlessMebn.load(new File("src/test/resources", script.getString("model")));
+		HeadlessMebn.Model model = script.has("kb")
+				? HeadlessMebn.load(new File(GoldenCases.REPO, script.getString("model")), new File(GoldenCases.REPO, script.getString("kb")))
+				: HeadlessMebn.load(new File("src/test/resources", script.getString("model")));
 		String name = script.getString("node");
 		ResidentNode node = model.getMebn().getDomainResidentNode(name);
 		assertNotNull(id + ": no node " + name, node);
@@ -83,7 +87,7 @@ public class LpdScriptGoldenTest {
 			return;
 		}
 		assertTrue(id + ": must be refused with " + script.optString("error"), !script.has("error"));
-		HeadlessMebn.NodeTable table = result.getNodeTables().get(name + "__" + String.join("_", args));
+		HeadlessMebn.NodeTable table = result.getNodeTables().get(script.optString("table", name + "__" + String.join("_", args)));
 		assertNotNull(id + ": no table for the node in " + result.getNodeTables().keySet(), table);
 		JSONObject actual = GoldenCases.tableEntry(table);
 		if (GoldenCases.regenerate()) {
