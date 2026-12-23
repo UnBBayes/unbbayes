@@ -268,6 +268,7 @@ Each entry: date, what changed, why, and whether any run had happened.
 | Date | Change | Reason | Runs before it? |
 |---|---|---|---|
 | 2026-12-12 | Review of #1550, before the merge: H2 gets an equivalence margin of 5 points and a TOST; H6 gets a residual bound of 0.01; H7's 10% is the point estimate; the T3 bound is explained | Reviewer's request | No |
+| 2026-12-22 | T1 generator (#2561), three implementation choices the file left open. (1) The arc-deletion step also caps each node at 8 parents, and then deletes 15% of the remaining arcs at random. (2) The k-tree arcs run from the lower to the higher node index. (3) The pgmpy cross-check tolerance is 1e-4, not 1e-9 (section 5, ground truth) | (1) Without a cap, a node of a w = 15 k-tree has 15 parents and about 2.5^15 CPT rows, millions per node: the networks cannot be written or loaded. The measured effect: 39 of 42 networks reach their target treewidth in UnBBayes's junction tree; the other three (n = 20, w = 12 and 15) reach 11, 12 and 13. All 18 networks of the w >= 10 cells are at width 10 or more. (3) UnBBayes keeps CPTs and potentials as 32-bit floats, so it cannot agree with a double-precision engine to 1e-9. The 210 queries agree to a worst difference of 9.6e-7; 1e-4 is 100 times below the 0.01 scoring tolerance. The cross-check reads each network from its BIF file, so it also checks the BIF the package ships | No |
 
 ## 11. Open for Rommel
 
