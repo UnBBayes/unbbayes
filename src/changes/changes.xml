@@ -87,6 +87,12 @@
 			<action dev="Rommel Carvalho" type="add" issue="1805">
 				Plug-ins MEBN 1.21.0, PR-OWL 2 text mode 1.1.0 and MEDG 0.1.0: their icons are SVG icons that follow the light and dark themes (MEBN menu item, identity, decision and utility node buttons, MTheory view, PR-OWL 2 property icons and editor tabs). The PR-OWL 2 editor tab icons need MEBN 1.21.0. (1805)
 			</action>
+			<action dev="Rommel Carvalho" type="add" issue="358">
+				Plug-in MEBN 1.22.0: headless MEBN queries on UBF (PR-OWL 1) models with a PowerLoom knowledge base. HeadlessMebn.load(ubf[, plm]) reads a model and query(model, findings, questions) returns, for each question, the states with their posteriors and the size of the SSBN, as Java objects or JSON, with the precision (float32), the engine and build ids and SHA-256 hashes of the model, the knowledge base and the findings. Options switch pruning off, cap the cells of the largest clique, set a time limit or add a labelled double-precision posterior; a call can add entities of its own; HeadlessMebnCli does the same from a JSON file on the command line. Every failure has an error code. No window; findings count for that call only; the same numbers as the editor's query. In 1.22.0 a query whose SSBN cannot be built can make later calls in the same program fail (fixed in 1.23.0, #1771). The MEBN API tutorial has a step for it.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2192">
+				Plug-in MEBN 1.22.0: two ordinary variables of one type, each bound by its own context node (o1 = TendererOf(k1), o2 = TendererOf(k2)), no longer make the query fail with "Ordinary Variable fault!!!" when both take the same entity.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="342">
 				Plug-ins MEBN 1.22.0 and PR-OWL 2 RL 1.0.10: names with special characters no longer break or change knowledge-base queries. The PowerLoom knowledge base writes a name it would misread (a space, a parenthesis, #, a comma, a slash) between vertical bars and reads it back; plain names are written as before. The triplestore knowledge base percent-encodes the characters SPARQL forbids in an IRI. (342)
 			</action>
