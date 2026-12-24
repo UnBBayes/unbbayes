@@ -632,11 +632,12 @@ public class BeliefsViewTest {
 
 	/** Opens a model where two reports are about Obj1, and gives each report of the names new probabilities of 20%, 30% and 50%. */
 	private void askAboutReports(String... reports) throws Exception {
-		askWithNumbers("ImageTypeReport", reports);
+		openWithNumbers("ImageTypeReport", reports);
+		ask("ObjectType", "Obj1");
 	}
 
 	/** The same, about the entities of any node with the states NonVehicle, Tracked and Wheeled. */
-	private void askWithNumbers(String about, String... entities) throws Exception {
+	private void openWithNumbers(String about, String... entities) throws Exception {
 		File vehicles = new File("examples/mebn/VehicleIdentification"), facts = folder.newFile();
 		String text = new String(Files.readAllBytes(new File(vehicles, "VehicleIdentification.plm").toPath()), StandardCharsets.UTF_8);
 		Files.write(facts.toPath(), text.replace("(REPORTEDOBJECT RPT2) OBJ2", "(REPORTEDOBJECT RPT2) OBJ1")
@@ -651,7 +652,6 @@ public class BeliefsViewTest {
 			}
 			return null;
 		});
-		ask("ObjectType", "Obj1");
 	}
 
 	/** Two nodes with new probabilities move each other, so the user reads where each of them ended (#3482). */
@@ -728,7 +728,8 @@ public class BeliefsViewTest {
 	/** Only a wheeled vehicle is very fast, so the numbers for the other types couldn't be kept. */
 	@Test
 	public void anObservationThatRulesOutAStateWithANumberIsNotAdded() throws Exception {
-		askWithNumbers("ObjectType", "Obj1");
+		openWithNumbers("ObjectType", "Obj1");
+		ask("Speed", "Obj1", "T0");
 		on(() -> {
 			Node type = node("ObjectType(Obj1)"), speed = node("Speed(Obj1, T0)");
 			String first = beliefs().textOf(type);

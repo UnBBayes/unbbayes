@@ -268,6 +268,9 @@ views go in the same place.
   *Clear evidence…* and *Choose another knowledge base…* (the Options tab).
 - *Clear evidence…* asks first. There is no undo for it today, so the question says so.
 - *Save evidence…* asks before it replaces a file.
+- **Nodes that miss their numbers** ([#3482](https://github.com/UnBBayes/unbbayes/issues/3482)): several nodes with new probabilities move each
+  other. A line above the network in *Beliefs* names the node and the state with the largest difference, and **Show** lists every node that is more than
+  1 percentage point away, with its states, the user's numbers and the ones in the answer. A click on a node there selects it.
 - **Uncertain evidence can't be saved:** a knowledge base only keeps plain values. *Save evidence…* says how many observations that leaves out, and asks
   whether to save the rest, before it asks for a file.
 - *Load evidence…* adds to what is already there. What it does when something doesn't fit is [below](#when-a-file-doesnt-fit).
