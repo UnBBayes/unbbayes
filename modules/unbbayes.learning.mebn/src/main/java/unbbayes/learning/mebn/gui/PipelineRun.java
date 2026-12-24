@@ -105,9 +105,24 @@ public class PipelineRun {
 		this(request, request.argv(program), Collections.<String>emptyList());
 	}
 
+	/**
+	 * The program looks for Java on the PATH, and who has a desktop package of UnBBayes may have none there: it gets the Java this program runs on,
+	 * which the packages have too (#3017).
+	 */
+	static List<String> ownJava(File javaHome) {
+		for (String name : new String[] { "java.exe", "java" }) {
+			File java = new File(javaHome, "bin/" + name);
+			if (java.isFile()) {
+				return Arrays.asList("--java", java.getPath());
+			}
+		}
+		return Collections.emptyList();
+	}
+
 	private PipelineRun(E2eRequest request, List<String> argv, List<String> more) {
 		outDir = request.getOutDir().getAbsoluteFile();
 		List<String> all = new ArrayList<String>(argv);
+		all.addAll(ownJava(new File(System.getProperty("java.home"))));
 		all.addAll(more);
 		// runs in the run folder's parent, which run() creates first
 		process = new PipelineProcess(all, outDir.getParentFile());

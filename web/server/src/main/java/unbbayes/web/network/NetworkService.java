@@ -1164,8 +1164,17 @@ public class NetworkService {
 	 */
 	public int expireLegacyNetworks(Instant graceEnd) {
 		Instant now = Instant.ofEpochMilli(clock.getAsLong());
-		Instant cutoff = now.minus(accounts.guest().keptFor());
-		return graceEnd.isBefore(cutoff) ? expire(Ownership.State.LEGACY, cutoff, now) : 0;
+		return now.isAfter(legacyNetworksDeletedFrom(graceEnd))
+				? expire(Ownership.State.LEGACY, now.minus(accounts.guest().keptFor()), now) : 0;
+	}
+
+	/**
+	 * From when {@link #expireLegacyNetworks} deletes networks that nobody claimed.
+	 *
+	 * @param graceEnd when the grace period ends or ended
+	 */
+	public Instant legacyNetworksDeletedFrom(Instant graceEnd) {
+		return graceEnd.plus(accounts.guest().keptFor());
 	}
 
 	private int expire(Ownership.State state, Instant cutoff, Instant now) {

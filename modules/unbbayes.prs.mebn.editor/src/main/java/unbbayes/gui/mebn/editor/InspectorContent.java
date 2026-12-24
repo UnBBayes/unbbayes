@@ -5,6 +5,7 @@ import java.awt.Font;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -43,6 +44,27 @@ class InspectorContent extends JPanel {
 		add(Box.createVerticalStrut(UIScale.scale(16)));
 		add(this.hint);
 		applyTheme();
+	}
+
+	/** Shows another name, because the element was renamed. */
+	void setShownName(String shown) {
+		if (!shown.equals(name.getText())) {
+			name.setText(shown);
+		}
+	}
+
+	/** Puts a plug-in's panel in the place of the hint: under the name, above the buttons. */
+	void setPanel(JComponent panel) {
+		hint.setVisible(false);
+		panel.setAlignmentX(LEFT_ALIGNMENT);
+		add(panel, getComponentZOrder(hint));
+	}
+
+	/** Puts a button at the bottom. */
+	void addButton(JButton button) {
+		button.setAlignmentX(LEFT_ALIGNMENT);
+		add(Box.createVerticalStrut(UIScale.scale(16)));
+		add(button);
 	}
 
 	@Override

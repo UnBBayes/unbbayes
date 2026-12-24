@@ -208,7 +208,7 @@ public class LearnMTheoryTest {
 				assertFalse(where + ": " + shown, shown.contains("{"));
 				assertEquals(where, text.replace("''", "'").replace("{0}", "FIRST").replace("{1}", "SECOND").replace("{2}", "THIRD"), shown);
 			}
-			assertEquals(texts.getClass().getSimpleName(), 19, formatted);
+			assertEquals(texts.getClass().getSimpleName(), 23, formatted);
 		}
 	}
 
@@ -414,7 +414,7 @@ public class LearnMTheoryTest {
 		assertNotNull(r.lines.toString(), echo);
 		assertTrue(echo, echo.startsWith("fake mebn-learning e2e --mtheory "));
 		assertTrue(echo, echo.endsWith(" --population " + new File(tmp.getRoot(), "a population.json").getAbsolutePath() + " --seed 3 --out "
-				+ r.out.getAbsolutePath()));
+				+ r.out.getAbsolutePath() + " " + String.join(" ", PipelineRun.ownJava(new File(System.getProperty("java.home"))))));
 	}
 
 	@Test

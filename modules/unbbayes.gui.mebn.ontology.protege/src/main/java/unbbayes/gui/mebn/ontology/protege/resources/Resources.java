@@ -76,6 +76,7 @@ public class Resources extends unbbayes.gui.mebn.resources.Resources {
 		{"chooseTypeOfMapping" , "Choose the type of association"},
 		
 		{"invalidSelectedNode" , "The selected node seems to be invalid"},
+		{"DeletedNodeInFormula" , "The model was not saved, because a formula names something that was deleted. MFrag: {0}. Context node: {1}. Deleted: {2}. Change the formula or delete the context node, and save again. The files saved before are as they were."},
 		
 	};
 

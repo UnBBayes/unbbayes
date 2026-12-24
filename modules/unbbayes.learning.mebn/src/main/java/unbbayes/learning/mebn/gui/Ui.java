@@ -200,8 +200,16 @@ final class Ui {
 
 	// ---- text
 
+	/** Shows the text as it is, also one that starts like HTML: it can be the name of a file. */
 	static JLabel text(String s, int style, float size, Color color) {
-		JLabel l = new JLabel(s) {
+		JLabel l = label(style, size, color);
+		l.putClientProperty("html.disable", Boolean.TRUE);
+		l.setText(s);
+		return l;
+	}
+
+	private static JLabel label(int style, float size, Color color) {
+		JLabel l = new JLabel() {
 			private static final long serialVersionUID = 1L;
 
 			@Override
@@ -224,7 +232,9 @@ final class Ui {
 
 	/** Text that wraps at a width in Swing's HTML pixels. */
 	static JLabel wrapped(String s, int width, float size, Color color) {
-		return text("<html><body style='width:" + width + "px'>" + escape(s) + "</body></html>", Font.PLAIN, size, color);
+		JLabel l = label(Font.PLAIN, size, color);
+		l.setText("<html><body style='width:" + width + "px'>" + escape(s) + "</body></html>");
+		return l;
 	}
 
 	/** A name of the user's own (a file, a table) can hold what HTML reads as a tag. */

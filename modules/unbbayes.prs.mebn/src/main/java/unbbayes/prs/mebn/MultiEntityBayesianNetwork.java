@@ -562,6 +562,21 @@ public class MultiEntityBayesianNetwork extends Network {
 	}
 
 	/**
+	 * Takes this very object out, also when another node has its name. {@link #removeNode(Node)} goes by the name, and could
+	 * take the other one.
+	 * @see MFrag#takeOut(Node)
+	 */
+	void takeOut(Node node) {
+		if (nodeList.removeIf(one -> one == node)) {
+			node.removeNodeNameChangedListener(nodeNameChangedListener);
+			nodeIndexes.clear();
+			for (int i = 0; i < nodeList.size(); i++) {
+				nodeIndexes.putIfAbsent(nodeList.get(i).getName(), i); // the first of two with one name is the one that counts
+			}
+		}
+	}
+
+	/**
 	 * Adds a reference from self to {@link SSBN}
 	 * 
 	 * @param ssbn : the {@link SSBN} to refer to.

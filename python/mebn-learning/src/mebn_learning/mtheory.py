@@ -47,6 +47,13 @@ class JavaSideError(RuntimeError):
     """Java or the class path is missing, or the Java command failed; the message says what to do."""
 
 
+# a bridge jar older than this package (a --classpath or $MEBN_LEARNING_CLASSPATH that names the last release's, #3015)
+OLD_JAVA_SIDE = (
+    "the Java side is older than this mebn-learning and can't check an answer: run 'mebn-learning setup-java', and leave "
+    "out --classpath and $MEBN_LEARNING_CLASSPATH if they name the old one"
+)
+
+
 class JavaNotFoundError(JavaSideError):
     """There is no Java to run: none on the PATH, or ``--java`` names none, or what it names is not a Java that starts."""
 

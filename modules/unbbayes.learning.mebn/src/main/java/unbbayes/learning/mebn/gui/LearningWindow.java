@@ -58,12 +58,17 @@ public final class LearningWindow extends JPanel {
 	 * @param folders the runs there have been
 	 */
 	public LearningWindow(ResourceBundle words, WindowHost host, ProgramLocator locator, RunFolders folders) {
+		this(words, host, locator, folders, new ProgramInstaller());
+	}
+
+	/** @param installer installs the learning program when the locator doesn't find it */
+	LearningWindow(ResourceBundle words, WindowHost host, ProgramLocator locator, RunFolders folders, ProgramInstaller installer) {
 		super(new BorderLayout());
 		this.words = words;
 		this.host = host;
 		this.say = new RunWords(words, Locale.getDefault());
 		setBackground(Ui.palette().canvas());
-		start = new StartPage(words, Locale.getDefault(), host, locator, folders, new StartPage.Choices() {
+		start = new StartPage(words, Locale.getDefault(), host, locator, folders, installer, new StartPage.Choices() {
 			public void ownData(File tables) {
 				LearningWindow.this.open(new RunModel(LearningPaths.OWN_DATA, tables.getName()), null);
 			}

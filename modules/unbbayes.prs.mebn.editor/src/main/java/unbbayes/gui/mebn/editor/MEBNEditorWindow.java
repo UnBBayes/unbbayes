@@ -7,6 +7,7 @@ import java.io.IOException;
 import javax.swing.JInternalFrame;
 
 import unbbayes.gui.UnBBayesFrame;
+import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.io.BaseIO;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Graph;
@@ -28,13 +29,13 @@ public class MEBNEditorWindow extends UnBBayesModule {
 
 	/** A window with a new model, which has no MFrag. */
 	public MEBNEditorWindow() {
-		this(new MultiEntityBayesianNetwork("MEBN"));
+		this(new MultiEntityBayesianNetwork(new Words().get("newModel")));
 	}
 
 	/** @param model the model to edit */
 	public MEBNEditorWindow(MultiEntityBayesianNetwork model) {
 		super(model.getName());
-		editor = new MEBNEditor(model, this::openExample);
+		editor = new MEBNEditor(model, this::openExample, this::openInClassicEditor);
 		setLayout(new BorderLayout());
 		add(editor, BorderLayout.CENTER);
 		setResizable(true);
@@ -54,6 +55,29 @@ public class MEBNEditorWindow extends UnBBayesModule {
 		if (main != null) {
 			main.showExamples();
 		}
+	}
+
+	/** Opens the model, as it is now, in a window of the classic editor, which takes this window's place. */
+	private void openInClassicEditor() {
+		UnBBayesFrame main = getUnbbayesFrame();
+		if (main == null) {
+			return;
+		}
+		MEBNNetworkWindow classic = classicWindow();
+		main.addWindow(classic);
+		classic.setBounds(getBounds());
+		classic.setVisible(true);
+		dispose();
+	}
+
+	/** @return a window of the classic editor with this model and file. Only close this window after it */
+	MEBNNetworkWindow classicWindow() {
+		MEBNNetworkWindow classic = new MEBNNetworkWindow(editor.getModel());
+		editor.leaveModel(); // when nothing failed: until then this window keeps working
+		if (getFile() != null) {
+			classic.setFile(getFile()); // which also puts its name in the title
+		}
+		return classic;
 	}
 
 	/** @return a new window with the file's model. This window is disposed of */

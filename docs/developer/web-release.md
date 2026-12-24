@@ -69,7 +69,9 @@ everything and keeps the files as workflow artifacts, with no image push and no 
    package.json. Release builds use no caches.
 2. Builds the core, then the jar with `-Pclient`, and runs the server, client and end-to-end tests
    (#959).
-3. Builds the image and smoke-tests it with `docker compose up`:
+3. Builds the image and smoke-tests it with `docker compose up`. If a registry refuses a base image, the build asks the next
+   one for the same digest: Amazon ECR Public, then Google's mirror, then Docker Hub (`tools/ci/pull-image.sh`, and
+   `tools/ci/buildx-web.sh` for the two-platform image).
    - `/actuator/health` answers `UP`;
    - importing `examples/bn/asia.net` and querying it gives the desktop's numbers;
    - port 8080 is bound to 127.0.0.1 only.

@@ -33,6 +33,7 @@ checked. Lines whose version is not ``x.y.z`` (``@core``) are not checked.
 can predate the core release that came after it, so its versions.txt looks like a step back for every component that
 is not the product's own (#2526). On such a branch only the product's own components are checked: ``web``, ``mcp``,
 ``python``, ``docs`` and ``rest`` have none in versions.txt (nothing to check), ``learning`` has ``unbbayes.learning*``,
+``mebn`` has ``unbbayes.prs.mebn`` alone (a patch such as ``release/mebn-1.23.2``, #3242),
 ``plugins`` has every plug-in (everything but core). A branch that is not of that form (``release/4.50.0``, a pull
 request into main) and a product not listed here get the full check. The branch is the pull request's base branch or the pushed one,
 never the pull request's head (a forward merge from the product branch into main gets the full check).
@@ -77,6 +78,7 @@ PRODUCT_COMPONENTS = {
     "docs": lambda name: False,
     "rest": lambda name: False,
     "learning": lambda name: name.startswith("unbbayes.learning"),
+    "mebn": lambda name: name == "unbbayes.prs.mebn",
     "plugins": lambda name: name not in ("unbbayes", "unbbayes.modules"),
 }
 

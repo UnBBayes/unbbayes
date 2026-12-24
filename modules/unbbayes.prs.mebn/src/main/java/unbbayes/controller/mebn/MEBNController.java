@@ -9,6 +9,7 @@ import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.EventObject;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -86,6 +87,7 @@ import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.EngineLock;
+import unbbayes.prs.mebn.ssbn.FindingsCheck;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.Query;
@@ -186,7 +188,8 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	/*-------------------------------------------------------------------------*/
 	/* Pools of frames */
 	/*-------------------------------------------------------------------------*/
-	private HashMap<ResidentNode, JFrame> mapCpt = new HashMap<ResidentNode, JFrame>();
+	// by identity: a node's hash code is its name's, so a node that is renamed would lose its window (#2877)
+	private Map<ResidentNode, JFrame> mapCpt = new IdentityHashMap<ResidentNode, JFrame>();
 
 	/*-------------------------------------------------------------------------*/
 	/* Constants */
@@ -257,13 +260,30 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	 */
 	public MEBNController(MultiEntityBayesianNetwork multiEntityBayesianNetwork, MEBNNetworkWindow screen) {
 
-		this.multiEntityBayesianNetwork = multiEntityBayesianNetwork;
 		this.modelController = new ModelController(multiEntityBayesianNetwork) {
 			@Override
 			protected MEBNQueryService newQueryService() {
 				return MEBNController.this.newQueryService(); // which a subclass may change
 			}
 		};
+		open(multiEntityBayesianNetwork, screen);
+	}
+
+	/**
+	 * A controller for the classic views of a model that another editor has open (#2877). It uses that editor's model
+	 * controller, so both have one knowledge base, one algorithm and the same options.
+	 *
+	 * @param modelController the other editor's
+	 * @param screen          the classic window that holds the views
+	 */
+	public MEBNController(ModelController modelController, MEBNNetworkWindow screen) {
+		this.modelController = modelController;
+		open(modelController.getModel(), screen);
+	}
+
+	/** What both constructors do once there is a model controller. */
+	private void open(MultiEntityBayesianNetwork multiEntityBayesianNetwork, MEBNNetworkWindow screen) {
+		this.multiEntityBayesianNetwork = multiEntityBayesianNetwork;
 
 		// initialize plugin-aware IO with some attribute customization
 		this.setBaseIO(this.setUpPluginIO());
@@ -275,7 +295,6 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			}
 		});
 
-		this.multiEntityBayesianNetwork = multiEntityBayesianNetwork;
 		this.setScreen(screen);
 		this.mebnEditionPane = new MEBNEditionPane(screen, this);
 
@@ -1854,8 +1873,16 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			}
 			logUsedMemory();
 
+			// before the network is shown, so that its zeros never are
+			String noAnswer = ssbn != null && ssbn.getNetwork() instanceof ProbabilisticNetwork
+					? noAnswerText(ssbn.getAlgorithm(), (ProbabilisticNetwork) ssbn.getNetwork(), null) : null;
+			clearNoAnswerStatus();
+
 			// show on display
 			showSSBN(ssbn);
+			if (noAnswer != null) {
+				showNoAnswer(noAnswer);
+			}
 
 			if (ssbn != null) {
 				ret = ssbn.getNetwork();
@@ -1887,6 +1914,43 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		}
 
 		return ret;
+	}
+
+	/**
+	 * Looks at a network that was just propagated (#3185). If it has no answer for its findings, its zeros are replaced
+	 * with the probabilities without findings; the findings stay.
+	 *
+	 * @param negative the nodes with a finding "not this state", or null
+	 * @return what to tell the user, or null when the network shows an answer
+	 */
+	private static String noAnswerText(IInferenceAlgorithm algorithm, ProbabilisticNetwork net, Set<Node> negative) {
+		switch (FindingsCheck.check(algorithm, net, negative)) {
+		case IMPOSSIBLE:
+			return resourcePN.getString("impossibleFindings") + "\n" + resourcePN.getString("numbersWithoutFindings");
+		case TOO_IMPROBABLE:
+			return resourcePN.getString("tooImprobableFindings") + "\n" + resourcePN.getString("numbersWithoutFindings");
+		default:
+			return null;
+		}
+	}
+
+	/**
+	 * Tells the user that there is no answer for the findings: in a message, and in the status line, where it stays
+	 * until the next propagation, reset or query.
+	 *
+	 * @param text what {@link #noAnswerText} gave
+	 */
+	private void showNoAnswer(String text) {
+		getScreen().setStatus(resourcePN.getString("statusWithoutFindings"));
+		getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+		JOptionPane.showMessageDialog(getScreen(), text, resourcePN.getString("statusError"), JOptionPane.ERROR_MESSAGE);
+	}
+
+	/** Takes back the status text of {@link #showNoAnswer(String)}, and no other text. */
+	private void clearNoAnswerStatus() {
+		if (resourcePN.getString("statusWithoutFindings").equals(getScreen().getStatus().getText())) {
+			getScreen().setStatus(resourcePN.getString("statusReady"));
+		}
 	}
 
 	/** Prints the used heap before and after a garbage collection, in debug mode only. */
@@ -2198,8 +2262,14 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	public void initialize() {
 		try {
 			ssbn.reinitializeSSBN();
+			// the findings of the knowledge base are entered again, and they alone may be impossible
+			String noAnswer = noAnswerText(ssbn.getAlgorithm(), ssbn.getProbabilisticNetwork(), null);
+			clearNoAnswerStatus();
 			// by young2
 			this.getScreen().getEvidenceTree().updateTree(true);
+			if (noAnswer != null) {
+				showNoAnswer(noAnswer);
+			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
@@ -2213,6 +2283,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	public void propagate() {
 		this.getScreen().setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		boolean temLikeliHood = false;
+		String noAnswer = null;
 		try {
 			// following substitutes getSpecificSituationBayesianNetwork().updateEvidences()
 			IInferenceAlgorithm algorithm = getBNAlgorithm();
@@ -2223,7 +2294,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 				algorithm.setNetwork(netToPropagate);
 				algorithm.run();
 			}
+			Set<Node> negative = FindingsCheck.negativeFindings(netToPropagate);
 			algorithm.propagate();
+			noAnswer = noAnswerText(algorithm, netToPropagate, negative);
 			
 			if (!temLikeliHood) {
 				this.getScreen().setStatus(resourcePN.getString("statusEvidenceProbabilistic")
@@ -2242,6 +2315,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		// by young2
 		this.getScreen().getEvidenceTree().updateTree(false);
 		this.getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+		if (noAnswer != null) {
+			showNoAnswer(noAnswer); // last, when the tree and the graph show what the message says
+		}
 	}
 
 	/*--------------------------------------------------------------------------

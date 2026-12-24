@@ -86,18 +86,23 @@ clique em **Executar Query**.
 O UnBBayes monta a *rede bayesiana específica da situação* (SSBN) para a pergunta e a compila. A resposta é o
 último nó da árvore à esquerda, **DangerToSelf__ST0_T0**:
 
-![A SSBN compilada; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,58%](../assets/tutorials/mebn-pt/light/06-ssbn.png#only-light)
-![A SSBN compilada; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,58%](../assets/tutorials/mebn-pt/dark/06-ssbn.png#only-dark)
+![A SSBN compilada; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,43%](../assets/tutorials/mebn-pt/light/06-ssbn.png#only-light)
+![A SSBN compilada; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,43%](../assets/tutorials/mebn-pt/dark/06-ssbn.png#only-dark)
 
 | Nó | Estado | Probabilidade |
 |---|---|---|
-| DangerToSelf__ST0_T0 | Un | 74,58 % |
-| DangerToSelf__ST0_T0 | Hi | 13,91 % |
-| DangerToSelf__ST0_T0 | Medium | 7,14 % |
-| DangerToSelf__ST0_T0 | Low | 4,37 % |
+| DangerToSelf__ST0_T0 | Un | 74,43 % |
+| DangerToSelf__ST0_T0 | Hi | 13,75 % |
+| DangerToSelf__ST0_T0 | Medium | 7,05 % |
+| DangerToSelf__ST0_T0 | Low | 4,76 % |
 
-O perigo para a nossa nave é *Un* (inaceitável) com 74,58 %. [Um primeiro modelo MEBN e uma consulta](mebn.md)
+O perigo para a nossa nave é *Un* (inaceitável) com 74,43 %. [Um primeiro modelo MEBN e uma consulta](mebn.md)
 explica por quê, e o que muda quando chega um novo relatório de sensor.
+
+!!! note "74,58 % em vez de 74,43 %?"
+    Você tem o MEBN 1.23.1 ou anterior. O modelo de exemplo dessas versões tem um erro de digitação no script de
+    `SRDistance`, e por isso um relatório de sensor não diz nada sobre a distância de uma nave. O MEBN 1.24.0
+    corrige o erro ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)).
 
 ## Quanto tempo leva
 
