@@ -131,37 +131,37 @@ This step needs a server with sign-in: its top bar has a **Sign in** button. A s
 
 1. On the start page, a line at the top says that you're using UnBBayes as a guest. Click **Sign in to keep them**.
 
-![The start page of a guest: the line at the top, and My sprinkler in the list](../assets/tutorials/web/12-guest.png#only-light)
-![The start page of a guest: the line at the top, and My sprinkler in the list](../assets/tutorials/web/12-guest-dark.png#only-dark)
+    ![The start page of a guest: the line at the top, and My sprinkler in the list](../assets/tutorials/web/12-guest.png#only-light)
+    ![The start page of a guest: the line at the top, and My sprinkler in the list](../assets/tutorials/web/12-guest-dark.png#only-dark)
 
 2. Click **Continue with Google** or **Continue with GitHub**, and sign in there. UnBBayes keeps your name and an ID from
-   Google or GitHub, not your e-mail address and no password.
+    Google or GitHub, not your e-mail address and no password.
 
-![The sign-in dialog. This server also offers a sign-in of its own, Example University](../assets/tutorials/web/13-sign-in.png#only-light)
-![The sign-in dialog. This server also offers a sign-in of its own, Example University](../assets/tutorials/web/13-sign-in-dark.png#only-dark)
+    ![The sign-in dialog. This server also offers a sign-in of its own, Example University](../assets/tutorials/web/13-sign-in.png#only-light)
+    ![The sign-in dialog. This server also offers a sign-in of its own, Example University](../assets/tutorials/web/13-sign-in-dark.png#only-dark)
 
 3. Back in UnBBayes, a dialog asks which of the networks you made here you want to keep. Leave **My sprinkler** ticked. Your copy of
-   the chest clinic is in the list too: untick it if you don't need it. Then click the **Keep** button.
+    the chest clinic is in the list too: untick it if you don't need it. Then click the **Keep** button.
 
-![The dialog that asks which networks to keep](../assets/tutorials/web/14-keep.png#only-light)
-![The dialog that asks which networks to keep](../assets/tutorials/web/14-keep-dark.png#only-dark)
+    ![The dialog that asks which networks to keep](../assets/tutorials/web/14-keep.png#only-light)
+    ![The dialog that asks which networks to keep](../assets/tutorials/web/14-keep-dark.png#only-dark)
 
 4. My sprinkler is now in **My networks**. It no longer expires, and it opens in every browser where you sign in.
 
-![My networks, with My sprinkler](../assets/tutorials/web/15-my-networks.png#only-light)
-![My networks, with My sprinkler](../assets/tutorials/web/15-my-networks-dark.png#only-dark)
+    ![My networks, with My sprinkler](../assets/tutorials/web/15-my-networks.png#only-light)
+    ![My networks, with My sprinkler](../assets/tutorials/web/15-my-networks-dark.png#only-dark)
 
 5. Click **Share** in its row. Leave **Can view** as it is, click **New link**, then **Copy**. Copy it now: the
-   link is shown only this once.
+    link is shown only this once.
 
-![The Share dialog with a new link](../assets/tutorials/web/16-share.png#only-light)
-![The Share dialog with a new link](../assets/tutorials/web/16-share-dark.png#only-dark)
+    ![The Share dialog with a new link](../assets/tutorials/web/16-share.png#only-light)
+    ![The Share dialog with a new link](../assets/tutorials/web/16-share-dark.png#only-dark)
 
 6. Send the link to somebody, or open it in a private window to see what they see. The network opens without signing in. People who
-   sign in can click **Join** to find it later under **Shared with me**. The line next to the button says what you will see of them.
+    sign in can click **Join** to find it later under **Shared with me**. The line next to the button says what you will see of them.
 
-![What Bruno sees: Ana's network, and the Join button](../assets/tutorials/web/17-join.png#only-light)
-![What Bruno sees: Ana's network, and the Join button](../assets/tutorials/web/17-join-dark.png#only-dark)
+    ![What Bruno sees: Ana's network, and the Join button](../assets/tutorials/web/17-join.png#only-light)
+    ![What Bruno sees: Ana's network, and the Join button](../assets/tutorials/web/17-join-dark.png#only-dark)
 
 With this link people can look at the network but not change it. To try evidence, they open a copy of their own. If you change
 your mind, open **Share** again and click **Revoke** next to the link. The guide has the rest:

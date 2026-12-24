@@ -52,7 +52,8 @@ são compartilhadas por links feitos para isso: [Visitantes e contas](editor-web
 `docker compose` inicia para você, e de pelo menos um lugar com que entrar.
 
 1. **Escolha o endereço do servidor,** o que as pessoas digitam, sem caminho: `https://web.example.org`, ou `http://localhost:8080` para testar
-   no seu computador. Qualquer outro endereço precisa ser `https`.
+   no seu computador. Qualquer outro endereço precisa ser `https`. Para testar em `localhost`, use o Chrome: o motor do Safari não guarda os
+   cookies de login e de visitante sem `https`, então ninguém continua conectado e **Nova rede** volta à página inicial.
 2. **Registre um aplicativo** no Google, no GitHub ou nos dois. É grátis, e cada um dá um client ID e um client secret. Informe este endereço de retorno:
 
     | | Onde | Endereço de retorno |
@@ -85,10 +86,12 @@ em que `uni` é um id que você escolhe. Como variáveis de ambiente: `UNBBAYES_
 
 **Antes de ligá-lo para outras pessoas:**
 
-- **As redes que já existem** não são de ninguém e continuam abrindo pelo link. Defina `UNBBAYES_WEB_AUTH_LEGACY_GRACE_END` com o dia em que isso acaba e avise que cada
-  pessoa pode reivindicar as suas até lá. Confira o ano: com uma data no passado, elas fecham na hora e são excluídas 7 dias depois
+- **As redes que já existem** não são de ninguém e continuam abrindo pelo link. Defina `UNBBAYES_WEB_AUTH_LEGACY_GRACE_END` com o momento em que isso acaba, data e
+  hora, como `2030-01-31T00:00:00Z`, e avise que cada pessoa pode reivindicar as suas até lá. As que ninguém reivindicou são excluídas 7 dias depois dessa data. Por isso, confira o
+  ano: com uma data há mais de 7 dias no passado, o servidor as exclui um minuto depois de iniciar, menos as editadas ou restauradas nos últimos 7 dias
   ([detalhes, em inglês](../developer/web-hosting.md#turning-sign-in-on-check-the-end-date)).
-- **O seu aviso de privacidade.** Defina `UNBBAYES_WEB_AUTH_PRIVACY_NOTICE` com o endereço completo dele. A janela para entrar passa a apontar para ele, e o site ganha um rodapé e uma barra sobre cookies.
+- **O seu aviso de privacidade.** Defina `UNBBAYES_WEB_AUTH_PRIVACY_NOTICE` com o endereço completo dele. A janela para entrar e o menu da conta passam a
+  apontar para ele, e o site ganha um rodapé e uma barra sobre cookies. Sem ele, o link abre a seção Privacidade do nosso guia, que é sobre a nossa cópia pública, não sobre a sua.
 - **Atrás de um proxy** que termina o TLS, defina `UNBBAYES_WEB_TRUST_PROXY=true`.
 - **Os limites** de visitantes e contas também são configurações: [Safety limits](../developer/web-limits.md#guests-and-accounts-with-sign-in-on) (em inglês).
 

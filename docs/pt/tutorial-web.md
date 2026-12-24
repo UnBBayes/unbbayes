@@ -131,37 +131,37 @@ você [ligar o login](web-hosting.md#login-no-seu-próprio-servidor), então, ne
 
 1. Na página inicial, uma linha no alto diz que você está usando o UnBBayes como visitante. Clique em **Entrar para mantê-las**.
 
-![A página inicial de um visitante: a linha no alto e Meu irrigador na lista](../assets/tutorials/web-pt/12-guest.png#only-light)
-![A página inicial de um visitante: a linha no alto e Meu irrigador na lista](../assets/tutorials/web-pt/12-guest-dark.png#only-dark)
+    ![A página inicial de um visitante: a linha no alto e Meu irrigador na lista](../assets/tutorials/web-pt/12-guest.png#only-light)
+    ![A página inicial de um visitante: a linha no alto e Meu irrigador na lista](../assets/tutorials/web-pt/12-guest-dark.png#only-dark)
 
 2. Clique em **Continuar com Google** ou **Continuar com GitHub** e entre por lá. O UnBBayes guarda o seu nome e um identificador do
-   Google ou do GitHub, sem o seu e-mail e sem nenhuma senha.
+    Google ou do GitHub, sem o seu e-mail e sem nenhuma senha.
 
-![A janela para entrar. Este servidor também oferece uma entrada própria, Example University](../assets/tutorials/web-pt/13-sign-in.png#only-light)
-![A janela para entrar. Este servidor também oferece uma entrada própria, Example University](../assets/tutorials/web-pt/13-sign-in-dark.png#only-dark)
+    ![A janela para entrar. Este servidor também oferece uma entrada própria, Example University](../assets/tutorials/web-pt/13-sign-in.png#only-light)
+    ![A janela para entrar. Este servidor também oferece uma entrada própria, Example University](../assets/tutorials/web-pt/13-sign-in-dark.png#only-dark)
 
 3. De volta ao UnBBayes, uma janela pergunta quais das redes que você criou aqui quer manter. Deixe **Meu irrigador** marcada. A sua cópia da
-   clínica de tórax também está na lista: desmarque-a se não precisar dela. Depois clique no botão **Manter**.
+    clínica de tórax também está na lista: desmarque-a se não precisar dela. Depois clique no botão **Manter**.
 
-![A janela que pergunta quais redes manter](../assets/tutorials/web-pt/14-keep.png#only-light)
-![A janela que pergunta quais redes manter](../assets/tutorials/web-pt/14-keep-dark.png#only-dark)
+    ![A janela que pergunta quais redes manter](../assets/tutorials/web-pt/14-keep.png#only-light)
+    ![A janela que pergunta quais redes manter](../assets/tutorials/web-pt/14-keep-dark.png#only-dark)
 
 4. Meu irrigador agora está em **Minhas redes**. Ela não expira mais e abre em qualquer navegador em que você entrar.
 
-![Minhas redes, com Meu irrigador](../assets/tutorials/web-pt/15-my-networks.png#only-light)
-![Minhas redes, com Meu irrigador](../assets/tutorials/web-pt/15-my-networks-dark.png#only-dark)
+    ![Minhas redes, com Meu irrigador](../assets/tutorials/web-pt/15-my-networks.png#only-light)
+    ![Minhas redes, com Meu irrigador](../assets/tutorials/web-pt/15-my-networks-dark.png#only-dark)
 
 5. Clique em **Compartilhar** na linha dela. Deixe **Pode ver** como está, clique em **Novo link** e depois em **Copiar**. Copie agora: o
-   link só aparece desta vez.
+    link só aparece desta vez.
 
-![A janela Compartilhar com um link novo](../assets/tutorials/web-pt/16-share.png#only-light)
-![A janela Compartilhar com um link novo](../assets/tutorials/web-pt/16-share-dark.png#only-dark)
+    ![A janela Compartilhar com um link novo](../assets/tutorials/web-pt/16-share.png#only-light)
+    ![A janela Compartilhar com um link novo](../assets/tutorials/web-pt/16-share-dark.png#only-dark)
 
 6. Mande o link para alguém, ou abra-o em uma janela anônima para ver o que a pessoa vê. A rede abre sem entrar em uma conta. Quem
-   entra pode clicar em **Participar** para encontrá-la depois em **Compartilhadas comigo**. A linha ao lado do botão diz o que você vai ver dessa pessoa.
+    entra pode clicar em **Participar** para encontrá-la depois em **Compartilhadas comigo**. A linha ao lado do botão diz o que você vai ver dessa pessoa.
 
-![O que Bruno vê: a rede de Ana e o botão Participar](../assets/tutorials/web-pt/17-join.png#only-light)
-![O que Bruno vê: a rede de Ana e o botão Participar](../assets/tutorials/web-pt/17-join-dark.png#only-dark)
+    ![O que Bruno vê: a rede de Ana e o botão Participar](../assets/tutorials/web-pt/17-join.png#only-light)
+    ![O que Bruno vê: a rede de Ana e o botão Participar](../assets/tutorials/web-pt/17-join-dark.png#only-dark)
 
 Com esse link, as pessoas veem a rede, mas não a mudam. Para testar evidências, elas abrem uma cópia própria. Se você mudar de
 ideia, abra **Compartilhar** de novo e clique em **Revogar** ao lado do link. O resto está no guia:

@@ -366,7 +366,8 @@ networks are shared by links made for that: [Guests and accounts](../user-guide/
 which `docker compose` starts for you, and at least one place to sign in with.
 
 1. **Choose the server's address,** the one people type, with no path: `https://web.example.org`, or `http://localhost:8080` to try it
-   on your own computer. Any other address must be `https`.
+   on your own computer. Any other address must be `https`. For a trial on `localhost` use Chrome: Safari's engine doesn't keep the
+   sign-in and guest cookies without `https`, so there nobody stays signed in and **New network** goes back to the start page.
 2. **Register an app** with Google, with GitHub or with both. It is free, and each gives you a client ID and a client secret. Give it this address to come back to:
 
     | | Where | Address to come back to |
@@ -399,9 +400,12 @@ where `uni` is an id of your choice. As environment variables: `UNBBAYES_WEB_AUT
 
 **Before you turn it on for others:**
 
-- **Networks that are there already** belong to nobody, and open by their link as before. Set `UNBBAYES_WEB_AUTH_LEGACY_GRACE_END` to the day that ends, and tell people
-  that they can claim theirs until then. [Check the year](#turning-sign-in-on-check-the-end-date): a date in the past closes them at once, and they are deleted 7 days later.
-- **Your privacy notice.** Set `UNBBAYES_WEB_AUTH_PRIVACY_NOTICE` to its whole address. The sign-in dialog then links to it, and the site gets a footer and a bar about cookies.
+- **Networks that are there already** belong to nobody, and open by their link as before. Set `UNBBAYES_WEB_AUTH_LEGACY_GRACE_END` to when that ends, a date
+  and time such as `2030-01-31T00:00:00Z`, and tell people that they can claim theirs until then. Those that nobody claimed are deleted 7 days after that date.
+  So [check the year](#turning-sign-in-on-check-the-end-date): with a date more than 7 days in the past, the server deletes them one minute after it starts, except
+  those edited or restored in the last 7 days.
+- **Your privacy notice.** Set `UNBBAYES_WEB_AUTH_PRIVACY_NOTICE` to its whole address. The sign-in dialog and the account menu then link
+  to it, and the site gets a footer and a bar about cookies. Without it their link opens the Privacy section of our user guide, which is about our public copy, not yours.
 - **Behind a proxy** that ends TLS, set `UNBBAYES_WEB_TRUST_PROXY=true`.
 - **The limits** of guests and accounts are settings too: [Safety limits](web-limits.md#guests-and-accounts-with-sign-in-on).
 
