@@ -29,6 +29,7 @@ any large piece of work, so contributors can challenge the design before code ex
 | [Interval answers](interval-answers.md) | Lower and upper posteriors from table ranges (strong extension): exact by vertex enumeration, labelled outer bound beyond a size limit | In review | #2586, #1335 |
 | [LPD 2 and numeric nodes](lpd2.md) | One language for MEBN distributions, model files (#1213) and numeric nodes: the numeric-node contract for Core, the grammar, the translator, the compile report | Agreed, not built | #2597 |
 | [Numeric nodes in the window](numeric-nodes.md) | UX spec for Core 4.53.0 and 5.0: a chance node whose values are a number, its distribution, states that depend on a number, beliefs and evidence, what is refused | In review | #2804 |
+| [The plug-in manager](plugin-manager.md) | UX spec for Core 5.0: see, install, update and remove plug-ins, the restart, and what is said when something is wrong | In review | #1788 |
 | [Template](template.md) | The skeleton for a new design doc | — | — |
 
 ## How it works
