@@ -1,6 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
 import java.awt.BasicStroke;
+import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -38,7 +39,7 @@ class EmptyModelPage extends JPanel {
 
 	/** @param openExample shows the examples; null when there is no main window to show them */
 	EmptyModelPage(Words words, Runnable addMFrag, Runnable openExample) {
-		super(new GridBagLayout()); // it keeps the card in the middle
+		super(new BorderLayout()); // the editor puts a plug-in's note at the top
 		setName("emptyModel");
 		title = new JLabel(words.get("emptyTitle"));
 		text = Look.wrapped(words.get("emptyText"));
@@ -62,7 +63,10 @@ class EmptyModelPage extends JPanel {
 		card.add(text);
 		card.add(Box.createVerticalStrut(UIScale.scale(18)));
 		card.add(buttons);
-		add(card);
+		JPanel middle = new JPanel(new GridBagLayout()); // it keeps the card in the middle
+		middle.setOpaque(false);
+		middle.add(card);
+		add(middle, BorderLayout.CENTER);
 		applyTheme();
 	}
 
