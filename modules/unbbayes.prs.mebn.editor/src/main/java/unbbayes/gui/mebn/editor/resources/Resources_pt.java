@@ -104,6 +104,15 @@ public class Resources_pt extends ListResourceBundle {
 			{"dismiss", "Dispensar"},
 			{"pluginFailed", "N\u00e3o foi poss\u00edvel abrir {0}. O resto do editor continua funcionando."},
 			{"pluginError", "O plug-in n\u00e3o conseguiu fazer isto. A sa\u00edda de erros diz por qu\u00ea."},
+			{"list", "Lista"},
+			{"listHint", "Mostrar ou esconder as partes do modelo"},
+			{"details", "Detalhes"},
+			{"detailsHint", "Mostrar ou esconder o que o elemento selecionado tem"},
+			{"tablesTitle", "Tabelas n\u00e3o salvas"},
+			{"tableTyped", "A tabela de {0} tem mudan\u00e7as que ainda n\u00e3o est\u00e3o no modelo."},
+			{"tablesTyped", "Estas tabelas t\u00eam mudan\u00e7as que ainda n\u00e3o est\u00e3o no modelo: {0}."},
+			{"tablesKeep", "Manter as mudan\u00e7as"},
+			{"tablesDiscard", "Descartar"},
 			{"editingPaused", "A edi\u00e7\u00e3o est\u00e1 em pausa at\u00e9 a resposta ficar pronta."},
 		};
 	}

@@ -190,6 +190,16 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	// by identity: a node's hash code is its name's, so a node that is renamed would lose its window (#2877)
 	private Map<ResidentNode, JFrame> mapCpt = new IdentityHashMap<ResidentNode, JFrame>();
 
+	/**
+	 * Reads the plug-ins' file formats again. It is a field because the holder of the plug-ins, which is never freed, has
+	 * only a weak reference to it: so the controller of a closed window, and its model, can be freed (#2877).
+	 */
+	private final UnBBayesPluginContextHolder.OnReloadActionListener reloadIO = new UnBBayesPluginContextHolder.OnReloadActionListener() {
+		public void onReload(EventObject event) {
+			setBaseIO(setUpPluginIO());
+		}
+	};
+
 	/*-------------------------------------------------------------------------*/
 	/* Constants */
 	/*-------------------------------------------------------------------------*/
@@ -287,12 +297,8 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		// initialize plugin-aware IO with some attribute customization
 		this.setBaseIO(this.setUpPluginIO());
 
-		// adding a listener to reload IO if plugin reload action is triggered
-		UnBBayesPluginContextHolder.newInstance().addListener(new UnBBayesPluginContextHolder.OnReloadActionListener() {
-			public void onReload(EventObject arg0) {
-				setBaseIO(setUpPluginIO());
-			}
-		});
+		// reload IO if plugin reload action is triggered
+		UnBBayesPluginContextHolder.newInstance().addWeakListener(reloadIO);
 
 		this.setScreen(screen);
 		this.mebnEditionPane = new MEBNEditionPane(screen, this);
@@ -1610,7 +1616,8 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	 */
 	public void closeAllCPTDialogs() {
 		if (mapCpt != null) {
-			for (ResidentNode residentNode : mapCpt.keySet()) {
+			// a copy, because closing one takes it out of the map
+			for (ResidentNode residentNode : new ArrayList<ResidentNode>(mapCpt.keySet())) {
 				closeCPTDialog(residentNode);
 			}
 		}

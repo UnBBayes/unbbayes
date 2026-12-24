@@ -18,7 +18,6 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.io.IOException;
-import java.util.EventObject;
 import java.util.ResourceBundle;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -100,6 +99,9 @@ public class MEBNNetworkWindow extends NetworkWindow {
 
 	/** This is the context for UnBBayes' plugin framework */
 	private IMEBNEditionPanelPluginManager pluginManager = MEBNEditionPanelPluginManager.newInstance(false);	// instantiate, do not initialize
+
+	/** A field, because the holder of the plug-ins has only a weak reference to it, so that a closed window can be freed. */
+	private final transient UnBBayesPluginContextHolder.OnReloadActionListener reloadTabs = event -> reloadMEBNEditionTabs();
 
 	private JScrollPane pluginDistributionScrollPane;
 	
@@ -258,11 +260,7 @@ public class MEBNNetworkWindow extends NetworkWindow {
 		
 		// add a listener to reload tabs when "reload plugins" button is pressed
 		try {
-			this.getPluginManager().getPluginContextHolder().addListener(new UnBBayesPluginContextHolder.OnReloadActionListener() {
-				public void onReload(EventObject eventObject) {
-					reloadMEBNEditionTabs();	// only reload tabs.
-				}
-			});
+			this.getPluginManager().getPluginContextHolder().addWeakListener(reloadTabs);
 		} catch (Throwable t) {
 			t.printStackTrace();
 		}

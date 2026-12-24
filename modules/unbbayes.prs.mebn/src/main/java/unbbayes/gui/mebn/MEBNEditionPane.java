@@ -15,7 +15,6 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.util.Enumeration;
-import java.util.EventObject;
 import java.util.ResourceBundle;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -1207,6 +1206,13 @@ public class MEBNEditionPane extends JPanel {
   	    private final JToggleButton btnEditMTheory;
   	    
   	    private final SplitToggleButton btnAddPluginNode;
+  		/** A field, because the holder of the plug-ins has only a weak reference to it, so that a closed window can be freed. */
+  		private final UnBBayesPluginContextHolder.OnReloadActionListener reloadMenu =
+  				event -> reloadPluginNodes();
+
+  		private void reloadPluginNodes() {
+  			btnAddPluginNode.setMenu(buildAddPluginSplitButtonMenu());
+  		}
   	  
   	    //by young2
   	    //private final JToggleButton btnSelectObject;
@@ -1226,11 +1232,7 @@ public class MEBNEditionPane extends JPanel {
   	        btnAddPluginNode = new SplitToggleButton("...",SwingConstants.SOUTH);
   	        btnAddPluginNode.setMenu(this.buildAddPluginSplitButtonMenu());
   	        // adding a listener to be called when a "reload plugin" event is dispatched (in order to refresh split button)
-  	        UnBBayesPluginContextHolder.newInstance().addListener(new UnBBayesPluginContextHolder.OnReloadActionListener(){
-				public void onReload(EventObject eventObject) {
-					btnAddPluginNode.setMenu(buildAddPluginSplitButtonMenu());
-				}
-  	        });
+  	        UnBBayesPluginContextHolder.newInstance().addWeakListener(reloadMenu);
   	        
   	        // ajust size of plugin button
   	        this.ajustPluginButtonSize(btnAddPluginNode);

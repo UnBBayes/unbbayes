@@ -128,7 +128,10 @@ public class EditorColumns extends JPanel {
 		return panel.isOpen();
 	}
 
-	/** Shows the panel or closes it. In a narrow window it opens over the canvas. */
+	/**
+	 * Shows the panel or closes it. In a narrow window it opens over the canvas. When it closes with the focus inside, the
+	 * focus goes back to where it was at the last call that opened it, also if it was open already.
+	 */
 	public void setPanelOpen(boolean open) {
 		setOpen(panel, list, open);
 	}
@@ -204,12 +207,11 @@ public class EditorColumns extends JPanel {
 	}
 
 	private void setOpen(Side side, Side other, boolean open) {
+		if (open && !side.hasFocusInside()) {
+			side.focusBefore = new WeakReference<Component>(focusOwner());
+		}
 		if (side.isOpen() == open) {
 			return;
-		}
-		if (open) {
-			Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
-			side.focusBefore = new WeakReference<Component>(owner);
 		}
 		boolean hadFocus = !open && side.hasFocusInside();
 		if (side.folded) {
@@ -226,9 +228,15 @@ public class EditorColumns extends JPanel {
 		if (hadFocus) {
 			Component back = side.focusBefore == null ? null : side.focusBefore.get();
 			if (back == null || !back.isShowing() || !back.requestFocusInWindow()) {
-				canvas.requestFocusInWindow();
+				Component inCanvas = PartKeys.firstControl(canvas);
+				(inCanvas == null ? canvas : inCanvas).requestFocusInWindow();
 			}
 		}
+	}
+
+	/** @return what has the keyboard's focus; a test's window can't take it, so a test answers for itself */
+	Component focusOwner() {
+		return KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
 	}
 
 	private void setWidth(Side side, int width) {
@@ -381,7 +389,7 @@ public class EditorColumns extends JPanel {
 		}
 
 		boolean hasFocusInside() {
-			Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+			Component owner = focusOwner();
 			return owner != null && (SwingUtilities.isDescendingFrom(owner, this) || owner == divider);
 		}
 

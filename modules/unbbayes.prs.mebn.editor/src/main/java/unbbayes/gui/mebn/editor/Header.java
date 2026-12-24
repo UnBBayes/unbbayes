@@ -1,10 +1,12 @@
 package unbbayes.gui.mebn.editor;
 
+import java.awt.Component;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JPanel;
+import javax.swing.JToggleButton;
 
 import com.formdev.flatlaf.util.UIScale;
 
@@ -13,14 +15,21 @@ import unbbayes.gui.ViewSwitch;
 
 /**
  * The editor's top row: which view shows, at the left, and what works on the whole model, at the right. What later pieces
- * of the editor bring is off, and its tooltip says so.
+ * of the editor bring is off, and its tooltip says so. In a narrow window <b>List</b> and <b>Details</b> stand around the
+ * views and open what no longer fits beside the canvas.
  */
 class Header extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
 	private final Words words;
+	/** Opens and closes the side bar; it shows only while the window is too narrow for the side bar. */
+	final JToggleButton list;
 	final ViewSwitch views;
+	/** Opens and closes the inspector; it shows only while the window is too narrow for the inspector. */
+	final JToggleButton details;
+	private final Component afterList = Box.createHorizontalStrut(UIScale.scale(8));
+	private final Component beforeDetails = Box.createHorizontalStrut(UIScale.scale(8));
 	final JButton knowledgeBase;
 	final JButton more;
 	final JButton ask;
@@ -41,13 +50,42 @@ class Header extends JPanel {
 		Look.opensMenu(more);
 		ask = Look.button("ask", words.get("ask"), words.get("askLater"));
 		Look.primary(ask);
+		list = opens("list");
+		details = opens("details");
+		add(list);
+		add(afterList);
 		add(views);
+		add(beforeDetails);
+		add(details);
+		showList(false, false);
+		showDetails(false, false);
 		add(Box.createHorizontalGlue());
 		for (JButton button : new JButton[] {knowledgeBase, more, ask}) {
 			add(Box.createHorizontalStrut(UIScale.scale(8)));
 			add(button);
 		}
 		applyTheme();
+	}
+
+	private JToggleButton opens(String key) {
+		JToggleButton button = new JToggleButton(words.get(key));
+		button.setName(key);
+		button.setToolTipText(words.get(key + "Hint"));
+		return button;
+	}
+
+	/** @param shown whether the side bar needs the button; @param open whether the side bar is over the canvas now */
+	void showList(boolean shown, boolean open) {
+		list.setVisible(shown);
+		afterList.setVisible(shown);
+		list.setSelected(open);
+	}
+
+	/** @param shown whether the inspector needs the button; @param open whether the inspector is over the canvas now */
+	void showDetails(boolean shown, boolean open) {
+		details.setVisible(shown);
+		beforeDetails.setVisible(shown);
+		details.setSelected(open);
 	}
 
 	/**
