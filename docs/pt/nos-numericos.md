@@ -1,0 +1,109 @@
+# Nós numéricos: um nó cujos valores são números
+
+Uma temperatura, um preço ou um número de dias não tem estados: tem um valor. Um **nó numérico** guarda esse valor e diz como ele se
+distribui. A partir do Core 4.53.0, uma rede pode ter nós numéricos ao lado dos comuns.
+
+*In English: [Numeric nodes: a node whose values are numbers](../user-guide/numeric-nodes.md).*
+
+Para experimentar, siga [Perguntar sobre um número com a API](nos-numericos-api.md). Os exemplos daqui usam o modelo de lá: um forno
+que pode estar com defeito, a temperatura dele, um alarme e um detector de fumaça.
+
+## O que é um nó numérico
+
+Ele tem três partes:
+
+| Parte | O que diz | Exemplo |
+|---|---|---|
+| Tipo | Números reais ou inteiros, talvez com um intervalo e uma unidade | `Real`, `Int[0..10]`, `Real[0..200]` |
+| Distribuição | Quão prováveis são os valores, para cada combinação dos pais | `normal(60, 5)`: média 60, desvio padrão 5 |
+| Passos de cálculo | Os intervalos com que o UnBBayes calcula | de 52,5 a 53,6 |
+
+O tipo e a distribuição são o seu modelo. Os passos são só a forma de calcular a resposta.
+
+A distribuição pode depender dos pais. Um forno com defeito (`Faulty`) é mais quente:
+
+```text
+case { Faulty = true -> normal(85, 10); else -> normal(60, 5) }
+```
+
+**As distribuições da primeira versão** são `normal(mean, sd)`, `uniform(low, high)`, `truncate(…, low, high)`, que corta outra
+distribuição em dois limites, e `bins { … }`, em que você escreve uma probabilidade para cada intervalo. No texto, os números usam
+ponto decimal.
+
+**Um nó com estados pode depender de um número** de três formas:
+
+- **Ele compara o número com um limite:** `case { Temperature >= 80 -> true; else -> false }`.
+- **Ele usa o valor numa fórmula:** `bernoulli(logistic(0.2 * Temperature - 18))`. Quanto mais quente, mais provável é a fumaça.
+- **Ele tem uma tabela que você preenche,** com uma coluna para cada passo.
+
+## Quando usar
+
+- **Use um nó numérico** quando você conhece uma distribuição, quando observa o próprio valor, ou quando quer uma média ou uma chance
+  como *100 ou mais*.
+- **Use um nó com estados** quando só alguns grupos importam, como *baixo* e *alto*, ou quando tudo o que você tem é uma tabela para
+  eles.
+
+## Como os passos são escolhidos
+
+1. **Todo limite com que um filho compara o número** é o fim de um passo. O 80 do alarme é um deles.
+2. **Os extremos que você pede** são acrescentados e nunca mudam de lugar.
+3. **O UnBBayes completa até 32 passos** (você pode pedir outro número), de modo que cada um seja mais ou menos tão provável quanto os
+   outros.
+
+Os passos de um nó com `bins { … }` são os intervalos que você escreveu, e nenhum outro.
+
+## O que você pode dizer sobre o número
+
+| O que você sabe | Exemplo | O que acontece |
+|---|---|---|
+| O valor | A temperatura é 75 | O UnBBayes calcula com o próprio 75, não com o passo em volta dele |
+| Um intervalo | de 70 a 80 | Ele pode terminar dentro de um passo |
+| Um passo | o passo de 52,5 a 53,6 | Como um estado de qualquer outro nó |
+
+A rede e as suas tabelas não mudam: um valor ou um intervalo vale para uma pergunta.
+
+## Respostas exatas e aproximadas
+
+Cada resposta tem um de dois rótulos.
+
+- **Exata** (*exact*): a resposta é a do próprio modelo, fora o arredondamento do computador.
+- **Aproximada** (*approximate*): a resposta está próxima, mas os passos a mudaram um pouco. Mais passos em geral a deixam mais
+  próxima, mas nem sempre.
+
+**O que torna uma resposta aproximada** é um filho que usa o valor de um número, quando esse valor não foi observado e o filho pode
+afetar a resposta. Dentro de um passo, o UnBBayes calcula então com um só valor para o passo inteiro. Um filho que só compara o
+número com um limite não perde nada.
+
+| O forno está com defeito, se… | Rótulo | 4 passos | 32 passos | 128 passos | Valor exato |
+|---|---|---|---|---|---|
+| há um alarme | exata | 99,91 % | 99,91 % | 99,91 % | 99,91 % |
+| a temperatura é 75 | exata | 58,96 % | 58,96 % | 58,96 % | 58,96 % |
+| há fumaça | aproximada | 83,07 % | 81,77 % | 82,13 % | 82,10 % |
+
+Com fumaça, os 32 passos de costume erram por 0,33 ponto percentual, e 4 passos erram por 0,97. O valor exato foi calculado sem o
+UnBBayes, por integração numérica. **O rótulo não diz quanto uma resposta erra,** e em outro modelo pode ser muito mais, sobretudo se
+poucos passos têm quase toda a probabilidade. Para ver quanto os passos importam, pergunte de novo com mais deles.
+
+**Uma média e uma chance** têm o rótulo da resposta. Um **extremo de *9 de cada 10 casos*** também pode ser aproximado porque quase
+nenhum valor é provável perto dele: então uma diferença mínima o leva para longe, e mais passos não ajudam.
+
+## O que não é possível
+
+O UnBBayes recusa estes casos com uma mensagem, em inglês, e não muda nada:
+
+| O quê | A mensagem | O que fazer |
+|---|---|---|
+| Uma distribuição que pode sair do intervalo | `Temperature: normal(mean: 85, sd: 10) can leave the range of Real[0..200]. Write truncate(normal(mean: 85, sd: 10), 0, 200) if that is what you mean.` | Escreva o que ela sugere |
+| Um número determinado pelos pais | `X: The value 2 * W is fixed by the parents, so it has no density. …` | Escreva a fórmula no filho que o usa |
+| Uma decisão ou uma utilidade abaixo de um número | `Stop: a decision can't use the number Temperature yet. Put a node with states between them.` | Ponha um nó com estados entre eles. Uma decisão *acima* de um número funciona |
+| Um limite dentro de um intervalo de `bins { … }` | `Age: Old needs an edge at 40, but nothing is known inside a bin of bins { ... }. The edges there are 0, 30, 60.` | Escreva um intervalo que termine ali |
+| Uma tabela grande demais | `Sum: its table would have 16,777,216 cells: 64 (Sum) x 64 (A) x 64 (B) x 64 (C). …` | Menos passos ou menos pais |
+| Um valor fora do intervalo | `Temperature: 250 is not a value of type Real[0..200].` | Confira o valor |
+
+O UnBBayes nunca diminui o número de passos sem dizer. Ele também recusa evidências que não podem ser todas verdadeiras, como uma
+temperatura de 75 junto com um alarme que começa em 80.
+
+## Próximos passos
+
+- [Perguntar sobre um número com a API](nos-numericos-api.md): construa este modelo e faça perguntas a ele.
+- [O projeto dos nós numéricos](../design/lpd2.md#part-a-the-numeric-node) (em inglês): as regras e as medições por trás delas.
