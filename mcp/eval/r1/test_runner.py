@@ -312,6 +312,18 @@ class Money(InFolder):
         self.assertNotIn("$", "".join(said))
 
 
+class LastOutput(unittest.TestCase):
+    """What the last program printed is in no message, so the transcript keeps it: the judge needs it (#2853)."""
+
+    def test_the_transcript_keeps_it(self):
+        r = runner.Recorder(arms.StubModel(["the program"]))
+        r.chat([{"role": "user", "content": "q"}])
+        self.assertEqual(r.transcript("what it printed")["output"], "what it printed")
+        self.assertNotIn("output", r.transcript("the program"))         # the arm's text is the reply itself
+        self.assertNotIn("output", r.transcript())
+        self.assertLess(len(r.transcript("x" * 10 ** 6)["output"]), runner.OUTPUT_KEPT + 20)
+
+
 class Plan(unittest.TestCase):
 
     def test_open_and_closed_models_get_their_runs(self):

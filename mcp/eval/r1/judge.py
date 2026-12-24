@@ -14,7 +14,7 @@ maker. The prompt is judge-prompt.md, whose hash results.py records.
 - `label` needs a passed check of the same model digest. It writes copies of the wrong lines with judge_class and judge_reason; the
   results stay as they are. A line that has its copy is skipped, so a stopped run goes on.
 - One request per answer. A verdict that can't be read is recorded as such and gives no label: in the check it counts as wrong, and
-  in the results a human labels that answer.
+  H4 counts it as not mapping (analysis_h4.NO_VERDICT).
 """
 import argparse
 import json
