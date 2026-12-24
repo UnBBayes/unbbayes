@@ -145,6 +145,12 @@
 			<action dev="Rommel Carvalho" type="fix" issue="3470">
 				UnBBayes Assistant: with a Llama 3 model in Ollama it no longer stops after its first change with a wrong message about the context, and llama3.2, too small to build networks, is no longer selected by itself. (3470)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3475">
+				UnBBayes Assistant: with Ollama on another computer, the set-up and the chat no longer say that your network stays on this one; they name the computer that gets it. (3475)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3479">
+				UnBBayes Assistant: with one of Ollama's cloud models, the set-up and the chat say that it runs on Ollama's servers, and UnBBayes never selects such a model by itself. (3479)
+			</action>
 		</release>
 		<release version="4.51.1" date="unreleased" description="Fixes after 4.51.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="2916">

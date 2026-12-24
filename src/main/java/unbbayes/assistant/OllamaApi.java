@@ -151,6 +151,9 @@ final class OllamaApi {
 	private static final java.util.regex.Pattern ACTION = java.util.regex.Pattern.compile("\\{\\{.*?\\}\\}",
 			java.util.regex.Pattern.DOTALL);
 
+	/** The variable {@code $last}, and not another one such as {@code $lastUserIdx}. */
+	private static final java.util.regex.Pattern LAST = java.util.regex.Pattern.compile("\\$last\\b");
+
 	/**
 	 * Whether a model's template shows the tools only while the last message is the user's, as those of Llama 3 do
 	 * (#3470): {@code if and $.Tools $last}, or the same with the count of the messages left written out.
@@ -167,7 +170,7 @@ final class OllamaApi {
 		java.util.regex.Matcher action = ACTION.matcher(template);
 		while (action.find()) {
 			String text = action.group();
-			if (text.contains(".Tools") && (text.contains("$last") || text.contains("len (slice"))) {
+			if (text.contains(".Tools") && (LAST.matcher(text).find() || text.contains("len (slice"))) {
 				return true;
 			}
 		}
