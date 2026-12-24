@@ -45,7 +45,8 @@ export type FetchProblem =
   | { kind: 'down'; status: number | null }
   /** The source answers, but does not let a page of another site read its files (CORS). */
   | { kind: 'blocked' }
-  | { kind: 'too-large' }
+  /** `everyone`: larger than anybody may open, not only a guest. */
+  | { kind: 'too-large'; everyone?: true }
   /** The browser cannot compute a SHA-256: it does so only on https or localhost pages. */
   | { kind: 'cannot-check' };
 

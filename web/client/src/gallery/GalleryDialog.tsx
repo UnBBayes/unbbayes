@@ -51,11 +51,14 @@ export interface GalleryDialogProps {
 
 export function GalleryDialog({ messages, fetcher = fetch, model = null, unknown = false, onClose, onOpened }: GalleryDialogProps) {
   const words = messages.gallery;
-  const { account, refused } = useAccount();
+  const { account, metLimit, refused } = useAccount();
   const [step, setStep] = useState<Step>(model ? { at: 'credit', model } : { at: 'pick' });
   const frame = useRef<HTMLDivElement>(null);
   const running = useRef<AbortController | null>(null);
-  const maxBytes = account?.guest?.limits.importBytes ?? IMPORT_BYTES;
+  const guest = account?.guest;
+  const maxBytes = guest?.limits.importBytes ?? IMPORT_BYTES;
+  // the most anybody may open; a guest who meets only their own limit is offered to sign in (#1348)
+  const mostBytes = guest?.signedInLimits.importBytes ?? maxBytes;
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
@@ -102,8 +105,11 @@ export function GalleryDialog({ messages, fetcher = fetch, model = null, unknown
         if (signal.aborted) {
           return;
         }
-        if (error instanceof FetchError) {
-          fail(error.problem);
+        const { problem } = error instanceof FetchError ? error : { problem: null };
+        if (problem?.kind === 'too-large' && !problem.everyone && guest && metLimit('import')) {
+          onClose();
+        } else if (problem) {
+          fail(problem);
         } else if (refused(error)) {
           onClose(); // a guest's limit or a wait has its own dialog or toast (#1348)
         } else if (error instanceof ServiceError) {
@@ -114,7 +120,7 @@ export function GalleryDialog({ messages, fetcher = fetch, model = null, unknown
         }
       }
     },
-    [fetcher, messages, onClose, onOpened, refused, words],
+    [fetcher, guest, messages, metLimit, onClose, onOpened, refused, words],
   );
 
   const open = useCallback(
@@ -145,7 +151,7 @@ export function GalleryDialog({ messages, fetcher = fetch, model = null, unknown
       }
       void run(target, async () => {
         if (file.size > maxBytes) {
-          throw new FetchError({ kind: 'too-large' });
+          throw new FetchError(file.size > mostBytes ? { kind: 'too-large', everyone: true } : { kind: 'too-large' });
         }
         const bytes = new Uint8Array(await file.arrayBuffer());
         // the browser may have renamed it ("water.net (1).gz"), so a checked file goes by the model's name
@@ -154,7 +160,7 @@ export function GalleryDialog({ messages, fetcher = fetch, model = null, unknown
         setStep((now) => (now.at === 'failed' && now.failure.kind === 'mismatch' ? { ...now, failure: { kind: 'picked-mismatch', file } } : now)),
       );
     },
-    [maxBytes, messages, run],
+    [maxBytes, messages, mostBytes, run],
   );
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -211,7 +217,7 @@ export function GalleryDialog({ messages, fetcher = fetch, model = null, unknown
             messages={messages}
             target={step.target}
             failure={step.failure}
-            maxBytes={maxBytes}
+            maxBytes={mostBytes}
             onRetry={() => step.target.file === undefined && open(step.target)}
             onFile={(file) => openPicked(step.target, file)}
             onAnyway={(file) => openPicked({ file: file.name }, file)}

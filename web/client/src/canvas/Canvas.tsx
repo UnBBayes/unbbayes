@@ -887,7 +887,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         fileItems={[
           { label: messages.newNetwork, onSelect: newNetwork },
           { label: messages.openFile, onSelect: () => filePicker.current?.click() },
-          { label: messages.gallery.open, onSelect: () => setGallery(true) },
+          { label: messages.gallery.open, onSelect: () => setGallery(true), opensDialog: true },
         ]}
         onShortcuts={() => setShortcuts(true)}
         title={doc?.name ?? messages.title}

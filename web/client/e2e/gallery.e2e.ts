@@ -85,6 +85,22 @@ test('any https address opens from inside a network, and a file that cannot be r
   await waitForNetwork(page);
   const first = page.url();
 
+  // from the keyboard: the dialog has the focus, Esc closes it, and the menu's button gets the focus back
+  const file = page.getByRole('button', { name: 'File', exact: true });
+  await file.press('Enter');
+  await page.getByRole('menuitem', { name: 'From the gallery or a URL…' }).press('Enter');
+  await expect(page.getByRole('textbox', { name: 'Search models…' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(file).toBeFocused();
+  // Help > Keyboard shortcuts had the same problem
+  const help = page.getByRole('button', { name: 'Help', exact: true });
+  await help.click();
+  await page.getByRole('menuitem', { name: /Keyboard shortcuts/ }).click();
+  await expect(dialog(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
+
   await page.getByRole('button', { name: 'File', exact: true }).click();
   await page.getByRole('menuitem', { name: 'From the gallery or a URL…' }).click();
   await page.getByRole('textbox', { name: 'URL' }).fill('https://files.example.org/broken.net');

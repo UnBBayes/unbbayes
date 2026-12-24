@@ -3,6 +3,7 @@ package unbbayes.web;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import java.lang.reflect.RecordComponent;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -38,11 +39,19 @@ class NoGalleryProxyTest {
 			}
 			for (MethodParameter parameter : method.getMethodParameters()) {
 				Class<?> type = parameter.getParameterType();
-				assertFalse(type == java.net.URI.class || type == java.net.URL.class, method + " takes an address");
-				String name = parameter.getParameter().getName().toLowerCase(Locale.ROOT);
-				assertFalse(name.equals("url") || name.equals("uri"), method + " takes an address");
+				assertFalse(isAddress(type, parameter.getParameter().getName()), method + " takes an address");
+				if (type.isRecord()) { // a request body's fields
+					for (RecordComponent field : type.getRecordComponents()) {
+						assertFalse(isAddress(field.getType(), field.getName()), method + " takes an address: " + field);
+					}
+				}
 			}
 		});
+	}
+
+	private static boolean isAddress(Class<?> type, String name) {
+		return type == java.net.URI.class || type == java.net.URL.class
+				|| Set.of("url", "uri").contains(name.toLowerCase(Locale.ROOT));
 	}
 
 	private static List<String> named(String path, Set<String> words) {

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AccountProvider } from '../account/AccountProvider';
 import { App } from '../App';
 import { openedUrl } from '../api';
 import { messagesFor } from '../i18n';
@@ -199,6 +200,40 @@ describe('the dialog', () => {
     await waitFor(() => expect(onOpened).toHaveBeenCalledWith('n1', null));
     expect(w.files()[0].name).toBe('mine.net');
     expect(w.names()).toEqual([]); // it keeps its own name
+  });
+
+  it.each([
+    ['only a guest may not open', 300 * 1024, /Guests can import files up to 256 KB/],
+    ['nobody may open', 6 * 1024 * 1024, /The file is larger than 5 MB/],
+  ])('a picked file %s', async (_, size, said) => {
+    const guest = {
+      signedIn: false,
+      providers: [{ id: 'google', name: 'Google' }],
+      guest: {
+        networksUsed: 0,
+        keptDays: 7,
+        limits: { networks: 3, nodes: 50, compileCells: 1, importBytes: 262_144 },
+        signedInLimits: { networks: 200, nodes: 1000, compileCells: 10, importBytes: 5 * 1024 * 1024 },
+      },
+    };
+    const w = web(refuse);
+    const fetcher = ((url: string, init?: RequestInit) => {
+      if (url === '/api/account') return Promise.resolve(Response.json(guest));
+      if (url === '/api/info') return Promise.resolve(Response.json({ service: 's', actions: [], signIn: true }));
+      return w.fetcher(url, init);
+    }) as typeof fetch;
+    const view = render(
+      <AccountProvider messages={messagesFor('en')} fetcher={fetcher}>
+        <App messages={messagesFor('en')} fetcher={fetcher} path="/open" gallery="mildew" />
+      </AccountProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Open model' }));
+    await screen.findByRole('button', { name: 'Open a file…' });
+    const input = view.container.ownerDocument.querySelector('[role="dialog"] input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [new File([new Uint8Array(size)], 'mildew.net')] } });
+    expect(await screen.findByText(said)).toBeTruthy();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(w.files()).toEqual([]);
   });
 
   it('opens any https address, always with the warning in view, and refuses others before fetching', async () => {
