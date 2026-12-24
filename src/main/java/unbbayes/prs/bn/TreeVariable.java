@@ -326,7 +326,8 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     }
     
     /**
-     * Add the state associated to the given index as the evidence.
+     * Add the state associated to the given index as the evidence. It replaces a likelihood or new probabilities that were
+     * entered in this node and aren't propagated yet.
      *
      * @param stateIndex the index of the state to be set as evidence.
      * @param isNegative: if set to true, the evidence will have the meaning
@@ -336,6 +337,9 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
 //        float[] likelihood = new float[getStatesSize()];
 //        likelihood[stateIndex] = 1;
 //        setMarginalProbabilities(likelihood);
+        if (hasLikelihood()) {
+        	resetLikelihood(); // it waits for the next propagation, and would count there instead of this state (#3494)
+        }
         evidence = stateIndex;
         vectorFinding = null;
         negativeFinding = isNegative;

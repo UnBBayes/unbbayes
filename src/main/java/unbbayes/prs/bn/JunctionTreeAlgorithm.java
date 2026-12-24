@@ -10,7 +10,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -3544,34 +3543,27 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// first those that were propagated before, then the new ones, so that the last one in the list was entered last
 		Set<INode> virtualNodes = getVirtualNodesToCliquesAndSeparatorsMap().keySet();
 		Map<TreeVariable, List<INode>> dependsOn = new HashMap<TreeVariable, List<INode>>();
-		List<INode> replaced = new ArrayList<INode>();
+		Set<INode> withVirtualNode = new HashSet<INode>();
+		// a state chosen later on the same node takes the place of the numbers
+		Set<TreeVariable> withState = new HashSet<TreeVariable>();
 		for (INode virtualNode : virtualNodes) {
 			List<INode> parents = virtualNode.getParentNodes();
 			TreeVariable node = (TreeVariable) parents.get(0);
-			if (parents.size() > 1) {
-				if (!node.hasLikelihood()) { // else the new one replaces it
-					dependent.add(node);
-					dependsOn.put(node, new ArrayList<INode>(parents.subList(1, parents.size())));
-				}
-			} else if (newProbabilities.containsKey(node)) {
-				replaced.add(virtualNode);
+			Map<TreeVariable, ?> numbers = parents.size() > 1 ? numbersWithCondition : newProbabilities;
+			if (numbers.containsKey(node) && node.hasEvidence() && !node.hasLikelihood() && node.getVectorFinding() == null) {
+				withState.add(node);
+			} else if (parents.size() == 1) {
+				withVirtualNode.add(node);
+			} else if (!node.hasLikelihood()) { // else the new one replaces it
+				dependent.add(node);
+				dependsOn.put(node, new ArrayList<INode>(parents.subList(1, parents.size())));
 			}
 		}
-		for (Iterator<Map.Entry<TreeVariable, float[]>> each = newProbabilities.entrySet().iterator(); each.hasNext();) {
-			Map.Entry<TreeVariable, float[]> entry = each.next();
-			TreeVariable node = entry.getKey();
-			boolean isStillThere = node.getVectorFinding() != null;
-			for (INode virtualNode : replaced) {
-				isStillThere |= virtualNode.getParentNodes().get(0) == node && !node.hasEvidence();
-			}
-			if (isStillThere) {
-				given.put(node, toDouble(entry.getValue()));
-			} else { // removed, or another finding on the node took its place
-				each.remove();
-				if (!node.hasLikelihood()) { // else retractOldLikelihoodEvidence() does it, and takes it out of the tables
-					removeVirtualNodes(node);
-				}
-			}
+		for (Map.Entry<TreeVariable, float[]> each : newProbabilities.entrySet()) {
+			TreeVariable node = each.getKey();
+			if (node.getVectorFinding() != null || withVirtualNode.contains(node) && !node.hasEvidence()) {
+				given.put(node, toDouble(each.getValue()));
+			} // else removed, or something newer on the node takes its place
 		}
 		for (Node each : getNet().getNodes()) {
 			if (each instanceof TreeVariable && ((TreeVariable) each).hasLikelihood()) {
@@ -3600,8 +3592,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			showWithoutFindings();
 			throw NewProbabilitiesException.dependsOnOther(last.getName(), names, others);
 		}
-		numbersWithCondition.keySet().retainAll(dependent);
 		if (!dependent.isEmpty()) {
+			forgetNumbers(given.keySet(), dependent, withState);
 			TreeVariable node = dependent.get(0);
 			if (node.hasLikelihood()) {
 				numbersWithCondition.put(node, new NumbersWithCondition(node.getLikelihood(), node.getLikelihoodParents()));
@@ -3614,7 +3606,16 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			return before != null;
 		}
 		if (given.isEmpty()) {
+			forgetNumbers(given.keySet(), dependent, withState);
 			return false;
+		}
+		// the fit works out new vectors for these nodes, so none of their old ones may count as other evidence
+		List<INode> replaced = new ArrayList<INode>();
+		for (INode virtualNode : virtualNodes) {
+			INode node = virtualNode.getParentNodes().get(0);
+			if (given.containsKey(node) || withState.contains(node)) {
+				replaced.add(virtualNode);
+			}
 		}
 		SoftEvidenceFit fit;
 		try {
@@ -3623,6 +3624,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			showWithoutFindings();
 			throw e;
 		}
+		forgetNumbers(given.keySet(), dependent, withState);
 		for (Map.Entry<TreeVariable, double[]> each : given.entrySet()) {
 			TreeVariable node = each.getKey();
 			float[] numbers = new float[each.getValue().length];
@@ -3639,6 +3641,19 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 		softEvidenceFit = fit;
 		return false; // the vectors are there, and nothing old is left in the network
+	}
+
+	/**
+	 * Forgets the numbers that no longer count. Only call it once nothing can be refused or canceled any more: until then the
+	 * old virtual nodes are still there, and the next attempt has to know whose they are.
+	 * @param withState nodes on which a state was chosen after their numbers were propagated
+	 */
+	private void forgetNumbers(Collection<TreeVariable> given, Collection<TreeVariable> dependent, Collection<TreeVariable> withState) {
+		newProbabilities.keySet().retainAll(given);
+		numbersWithCondition.keySet().retainAll(dependent);
+		for (TreeVariable node : withState) {
+			removeVirtualNodes(node);
+		}
 	}
 
 	private void showWithoutFindings() {

@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.CancellationException;
+import java.util.function.Consumer;
 
 import org.junit.Test;
 
@@ -543,6 +544,203 @@ public class SoftEvidenceFitTest {
 		return marginal;
 	}
 
+	/** @return false if it was refused or canceled */
+	private boolean tryToPropagate() {
+		try {
+			propagate();
+			return true;
+		} catch (ImpossibleEvidenceException | CancellationException e) {
+			return false;
+		}
+	}
+
+	private static void giveFor(TreeVariable node, INode condition, float... numbers) {
+		node.addLikeliHood(numbers, Collections.singletonList(condition));
+	}
+
+	/** Numbers entered straight over numbers with a condition, and the other way round: only the last ones count. */
+	@Test
+	public void numbersOverNumbersWithACondition() throws Exception {
+		example();
+		giveFor(b, a, .6f, .4f, .1f, .9f);
+		propagate();
+		give(b, .7, .3);
+		propagate();
+		assertBelief(.7, b);
+		assertTrue(algorithm.getSoftEvidenceFit().isExact());
+		giveFor(b, a, .6f, .4f, .1f, .9f);
+		propagate();
+		assertBelief(.35, b);
+	}
+
+	/** Numbers changed, and refused: when the other finding is gone, the node ends on the changed numbers at once. */
+	@Test
+	public void changedNumbersAfterARefusal() throws Exception {
+		a = node("A", 2, new float[] { .5f, .5f });
+		b = node("B", 2, new float[] { 1, 0, .2f, .8f }, a);
+		compile();
+		give(b, .7, .3);
+		propagate();
+		a.addFinding(0); // then B can't be no
+		assertFalse(tryToPropagate());
+		give(b, .75, .25);
+		assertFalse(tryToPropagate());
+		a.resetEvidence();
+		propagate();
+		assertBelief(.75, b);
+	}
+
+	/** Numbers changed, and canceled: the next propagation ends on the changed numbers at once. */
+	@Test
+	public void changedNumbersAfterACancel() throws Exception {
+		example();
+		give(a, .68, .32);
+		give(b, .8, .2);
+		propagate();
+		give(b, .3, .7);
+		int[] asked = new int[1];
+		algorithm.setFitCanceled(() -> ++asked[0] == 3);
+		assertFalse(tryToPropagate());
+		algorithm.setFitCanceled(null);
+		propagate();
+		assertBelief(.68, a);
+		assertBelief(.3, b);
+	}
+
+	/** A state chosen over numbers counts, not the numbers: before they are propagated, after that, and after they were refused. */
+	@Test
+	public void aStateOverNumbers() throws Exception {
+		example();
+		for (boolean isWithCondition : new boolean[] { false, true }) {
+			for (boolean isPropagated : new boolean[] { false, true }) {
+				algorithm.reset();
+				if (isWithCondition) {
+					giveFor(b, a, .6f, .4f, .1f, .9f);
+				} else {
+					give(b, .7, .3);
+				}
+				if (isPropagated) {
+					propagate();
+				}
+				b.addFinding(1);
+				assertFalse(b.hasLikelihood());
+				for (int i = 0; i < 2; i++) {
+					propagate();
+					assertBelief(0, b);
+					assertBelief(.2, a);
+					assertBelief(.3, c);
+				}
+			}
+		}
+		algorithm.reset();
+		b.addFinding(0);
+		propagate();
+		giveFor(c, b, 1, 0, 1, 0);
+		give(a, .7, .3);
+		assertFalse("not together", tryToPropagate());
+		c.addFinding(1);
+		propagate();
+		assertBelief(.7, a);
+		assertBelief(0, c);
+	}
+
+	/**
+	 * What was entered before must not matter: a random series of states, "not", numbers, numbers with a condition and nothing,
+	 * each straight over what the node had, with refusals and cancels in between, gives the same as a new network that only
+	 * got the last one of each node.
+	 */
+	@Test
+	public void whatWasEnteredBeforeDoesNotMatter() throws Exception {
+		int answers = 0, refusals = 0, cancels = 0;
+		for (int seed = 0; seed < 150; seed++) {
+			Random random = new Random(seed);
+			SoftEvidenceFitTest one = new SoftEvidenceFitTest();
+			float[][] tables = new float[4][];
+			for (int i = 0; i < tables.length; i++) {
+				tables[i] = i == 0 ? column(random) : join(column(random), column(random));
+			}
+			List<ProbabilisticNode> nodes = one.chain(tables);
+			Map<Integer, Consumer<List<ProbabilisticNode>>> last = new LinkedHashMap<Integer, Consumer<List<ProbabilisticNode>>>();
+			for (int step = 0; step < 12; step++) {
+				int i = random.nextInt(nodes.size());
+				Consumer<List<ProbabilisticNode>> entry = entry(i, random);
+				if (entry == null) { // as "Remove evidence" does it
+					last.remove(i);
+					nodes.get(i).resetEvidence();
+					one.algorithm.removeVirtualNodes(nodes.get(i));
+				} else {
+					last.put(i, entry);
+					entry.accept(nodes);
+				}
+				if (random.nextInt(4) == 0) {
+					continue; // several entries, then one propagation
+				}
+				if (random.nextInt(4) == 0) {
+					int[] left = { random.nextInt(4) };
+					one.algorithm.setFitCanceled(() -> left[0]-- <= 0);
+					cancels += one.tryToPropagate() ? 0 : 1;
+					one.algorithm.setFitCanceled(null);
+				}
+				SoftEvidenceFitTest other = new SoftEvidenceFitTest();
+				List<ProbabilisticNode> fresh = other.chain(tables);
+				for (Consumer<List<ProbabilisticNode>> each : last.values()) {
+					each.accept(fresh);
+				}
+				boolean isAnswer = other.tryToPropagate();
+				String where = "seed " + seed + " step " + step;
+				assertEquals(where, isAnswer, one.tryToPropagate());
+				if (!isAnswer) {
+					refusals++;
+					continue;
+				}
+				answers++;
+				SoftEvidenceFit fit = one.algorithm.getSoftEvidenceFit();
+				assertEquals(where, other.algorithm.getSoftEvidenceFit() == null, fit == null);
+				if (fit != null) {
+					assertEquals(where, other.algorithm.getSoftEvidenceFit().getProbabilityOfEvidence(), fit.getProbabilityOfEvidence(), 1e-5);
+				}
+				for (int j = 0; j < nodes.size(); j++) {
+					assertEquals(where + " N" + j, fresh.get(j).getMarginalAt(0), nodes.get(j).getMarginalAt(0), 1e-4);
+				}
+			}
+		}
+		assertTrue(answers + " answers, " + refusals + " refusals, " + cancels + " cancels", answers > 500 && refusals > 100 && cancels > 50);
+	}
+
+	/** N0 → N1 → N2 → N3. */
+	private List<ProbabilisticNode> chain(float[][] tables) throws Exception {
+		List<ProbabilisticNode> nodes = new ArrayList<ProbabilisticNode>();
+		for (int i = 0; i < tables.length; i++) {
+			nodes.add(i == 0 ? node("N0", 2, tables[0].clone()) : node("N" + i, 2, tables[i].clone(), nodes.get(i - 1)));
+		}
+		compile();
+		return nodes;
+	}
+
+	/** @return two probabilities, now and then 1 and 0 */
+	private static float[] column(Random random) {
+		float yes = random.nextInt(5) == 0 ? random.nextInt(2) : .1f + .8f * random.nextFloat();
+		return new float[] { yes, 1 - yes };
+	}
+
+	private static float[] join(float[] one, float[] two) {
+		return new float[] { one[0], one[1], two[0], two[1] };
+	}
+
+	/** @return enters something random in node i; null to remove its evidence */
+	private static Consumer<List<ProbabilisticNode>> entry(int i, Random random) {
+		int kind = random.nextInt(8), state = random.nextInt(2);
+		float[] numbers = column(random), more = join(numbers, column(random));
+		if (kind == 0) {
+			return null;
+		} else if (kind < 3) {
+			return nodes -> nodes.get(i).addFinding(state, kind == 2);
+		} else if (kind == 3 && i > 0) {
+			return nodes -> giveFor(nodes.get(i), nodes.get(i - 1), more.clone());
+		}
+		return nodes -> nodes.get(i).addLikeliHood(numbers.clone());
+	}
+
 	/** Without the Jeffrey option, a likelihood stays a likelihood. */
 	@Test
 	public void likelihoodsAreNotFitted() throws Exception {
@@ -555,5 +753,12 @@ public class SoftEvidenceFitTest {
 		assertNotNull(net.getJunctionTree());
 		double yesYes = .5 * .8 * .68 * .8, yesNo = .5 * .2 * .68 * .2, noYes = .5 * .2 * .32 * .8, noNo = .5 * .8 * .32 * .2;
 		assertBelief((yesYes + yesNo) / (yesYes + yesNo + noYes + noNo), a);
+		// a state chosen over a likelihood that isn't propagated yet takes its place
+		algorithm.reset();
+		give(b, .8, .2);
+		b.addFinding(1);
+		propagate();
+		assertBelief(0, b);
+		assertBelief(.2, a);
 	}
 }
