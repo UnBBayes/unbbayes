@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
@@ -16,6 +17,7 @@ import org.junit.Test;
 
 import unbbayes.io.NetIO;
 import unbbayes.prs.Edge;
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.util.extension.bn.inference.AbstractInferenceAlgorithm;
 
@@ -104,6 +106,99 @@ public class ImpossibleEvidenceTest {
 		node("E").addLikeliHood(new float[] { 0, 1 });
 		assertImpossible();
 		assertEquals(0, node("L").getEvidence());
+	}
+
+	/** Soft evidence, as the window enters it: the probabilities that E should have, given the states of the conditions. */
+	private void addSoftEvidence(float[] probabilities, INode... conditions) {
+		algorithm.setLikelihoodExtractor(JeffreyRuleLikelihoodExtractor.newInstance());
+		node("E").addLikeliHood(probabilities, Arrays.asList(conditions));
+	}
+
+	/** Takes the evidence of a node back, as SENController does; the uncertain part is in a virtual node. */
+	private void takeBack(String name) {
+		node(name).resetEvidence();
+		algorithm.removeVirtualNodes(net.getNode(name));
+		algorithm.propagate();
+		JunctionTreeAlgorithm.checkEvidence(algorithm);
+	}
+
+	/** Soft evidence that gives probability to a state that another finding rules out (#3667): all of it, or a part. */
+	@Test
+	public void softEvidence() {
+		for (float[] probabilities : new float[][] { { 0, 1 }, { .7f, .3f }, { .999f, .001f } }) {
+			node("L").addFinding(0);
+			algorithm.propagate();
+			addSoftEvidence(probabilities);
+			assertImpossible();
+			assertEquals("the finding of L stays", 0, node("L").getEvidence());
+			assertEquals("the evidence on E stays", 1, algorithm.getVirtualNodesToCliquesAndSeparatorsMap().size());
+			assertImpossible(); // and trying again says the same
+
+			takeBack("E");
+			assertFirstStates(1, 1, .98, .573);
+			takeBack("L");
+			assertFirstStates(.055, .0648, .1103, .45);
+		}
+	}
+
+	/** The other way round: the soft evidence is there first. */
+	@Test
+	public void aFindingAfterSoftEvidence() {
+		addSoftEvidence(new float[] { 0, 1 });
+		algorithm.propagate();
+		double x = node("X").getMarginalAt(0);
+		double b = node("B").getMarginalAt(0);
+		assertFirstStates(0, 0, x, b);
+
+		node("L").addFinding(0);
+		assertImpossible();
+		assertEquals("the evidence on E stays", 1, algorithm.getVirtualNodesToCliquesAndSeparatorsMap().size());
+
+		takeBack("L");
+		assertFirstStates(0, 0, x, b);
+	}
+
+	/** Soft evidence that agrees with the other finding still works. */
+	@Test
+	public void possibleSoftEvidence() {
+		node("L").addFinding(0);
+		algorithm.propagate();
+		addSoftEvidence(new float[] { 1, 0 });
+		algorithm.propagate();
+		JunctionTreeAlgorithm.checkEvidence(algorithm);
+		assertFirstStates(1, 1, .98, .573);
+	}
+
+	/** With a condition: E given L. The column of the state of L that is ruled out has no say. */
+	@Test
+	public void softEvidenceWithACondition() {
+		node("L").addFinding(0);
+		algorithm.propagate();
+		addSoftEvidence(new float[] { 1, 0, .5f, .5f }, net.getNode("L"));
+		algorithm.propagate();
+		JunctionTreeAlgorithm.checkEvidence(algorithm);
+		assertFirstStates(1, 1, .98, .573);
+
+		addSoftEvidence(new float[] { 0, 1, .5f, .5f }, net.getNode("L"));
+		assertImpossible();
+		assertEquals(0, node("L").getEvidence());
+		takeBack("E");
+		assertFirstStates(1, 1, .98, .573);
+	}
+
+	/** Under a condition that is only possible, not observed: E can't be no when L is yes, whatever else is entered. */
+	@Test
+	public void softEvidenceThatTheConditionRulesOut() {
+		addSoftEvidence(new float[] { 0, 1, .5f, .5f }, net.getNode("L"));
+		assertImpossible();
+		takeBack("E");
+		assertFirstStates(.055, .0648, .1103, .45);
+
+		addSoftEvidence(new float[] { 1, 0, .5f, .5f }, net.getNode("L"));
+		algorithm.propagate();
+		JunctionTreeAlgorithm.checkEvidence(algorithm);
+		assertEquals("L is as probable as before", .055, node("L").getMarginalAt(0), 1e-3);
+		assertEquals(.055 + .945 * .5, node("E").getMarginalAt(0), 1e-3);
 	}
 
 	@Test
