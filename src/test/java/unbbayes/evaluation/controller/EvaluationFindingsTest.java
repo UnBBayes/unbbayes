@@ -117,8 +117,10 @@ public class EvaluationFindingsTest {
 		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
 			public void run() throws Throwable {
 				net.resetEvidences();
+				JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+				algorithm.run();
 				((TreeVariable) net.getNode("S")).addFinding(0, true);
-				restoreAndPropagate(net, "S", 0f);
+				restoreAndPropagate(algorithm, net, "S", 0f);
 				assertEquals(.01f, ((TreeVariable) net.getNode("L")).getMarginalAt(0), 1e-4f);
 			}
 		});
@@ -131,17 +133,17 @@ public class EvaluationFindingsTest {
 			public void run() throws Throwable {
 				ProbabilisticNetwork oil = (ProbabilisticNetwork) new NetIO()
 						.load(new File("examples/bn/net/oil-wildcatter.net"));
+				JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(oil);
+				algorithm.run();
 				((TreeVariable) oil.getNode("Oil")).addLikeliHood(new float[] { .8f, .5f, .2f });
-				restoreAndPropagate(oil, "Oil", .67797f);
+				restoreAndPropagate(algorithm, oil, "Oil", .67797f);
 			}
 		});
 	}
 
 	/** Propagates, saves the findings, resets, restores and propagates again, checking {@code name}'s first state. */
-	private static void restoreAndPropagate(ProbabilisticNetwork network, String name, float expected)
-			throws Exception {
-		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(network);
-		algorithm.run();
+	private static void restoreAndPropagate(JunctionTreeAlgorithm algorithm, ProbabilisticNetwork network, String name,
+			float expected) throws Exception {
 		algorithm.propagate();
 		TreeVariable variable = (TreeVariable) network.getNode(name);
 		assertEquals("before the evaluation", expected, variable.getMarginalAt(0), 1e-4f);

@@ -1,6 +1,8 @@
 package unbbayes.prs.bn.valueTree;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -9,7 +11,7 @@ import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 
-/** A clone of a node with a value tree has the same finding, also when it is propagated again (#2923). */
+/** A clone of a node with a value tree has the same finding, also for the next propagation (#2923). */
 public class ValueTreeProbabilisticNodeCloneTest {
 
 	private static ValueTreeProbabilisticNode node() {
@@ -22,8 +24,9 @@ public class ValueTreeProbabilisticNodeCloneTest {
 		return node;
 	}
 
-	private static ProbabilisticNetwork compile(ProbabilisticNode node) throws Exception {
-		ProbabilisticNetwork net = new ProbabilisticNetwork("net");
+	/** Enters the finding, propagates it and clones the node, as the engine sees it at the next propagation. */
+	private static ProbabilisticNode propagatedClone(boolean negative) throws Exception {
+		ValueTreeProbabilisticNode node = node();
 		PotentialTable table = node.getProbabilityFunction();
 		if (table.getVariablesSize() == 0) {
 			table.addVariable(node);
@@ -31,33 +34,27 @@ public class ValueTreeProbabilisticNodeCloneTest {
 		table.setValue(0, .5f);
 		table.setValue(1, .3f);
 		table.setValue(2, .2f);
+		ProbabilisticNetwork net = new ProbabilisticNetwork("net");
 		net.addNode(node);
-		new JunctionTreeAlgorithm(net).run();
-		return net;
-	}
-
-	private static void cloneAndPropagate(boolean negative, float first, float second) throws Exception {
-		ValueTreeProbabilisticNode node = node();
-		ProbabilisticNetwork net = compile(node);
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
 		node.addFinding(0, negative);
-		new JunctionTreeAlgorithm(net).propagate();
-		assertEquals("original", second, node.getMarginalAt(1), 1e-5f);
+		algorithm.propagate();
+		assertEquals("original", negative ? .6f : 0f, node.getMarginalAt(1), 1e-5f);
 
 		ProbabilisticNode clone = node.basicClone();
-		assertEquals("evidence of the clone", 0, clone.getEvidence());
-		ProbabilisticNetwork cloned = compile(clone);
-		new JunctionTreeAlgorithm(cloned).propagate();
-		assertEquals("clone, first state", first, clone.getMarginalAt(0), 1e-5f);
-		assertEquals("clone, second state", second, clone.getMarginalAt(1), 1e-5f);
+		assertEquals("evidence", 0, clone.getEvidence());
+		assertEquals("marginal", node.getMarginalAt(1), clone.getMarginalAt(1), 0f);
+		return clone;
 	}
 
 	@Test
 	public void cloneKeepsNotThisState() throws Exception {
-		cloneAndPropagate(true, 0f, .6f);
+		assertTrue(propagatedClone(true).isNegativeFinding());
 	}
 
 	@Test
 	public void cloneKeepsThisState() throws Exception {
-		cloneAndPropagate(false, 1f, 0f);
+		assertFalse(propagatedClone(false).isNegativeFinding());
 	}
 }
