@@ -1363,7 +1363,8 @@ and R15 and R16 in
       - and any change to the learner as a new hypothesis.
 56. **Deviation: StarTrek has 24 arcs in the coverage of L-back, not 25.** Found by the Org research lead while ruling on
     #2584, and recorded on 24 December 2026 (#3040), after the demonstration's run record. No confirmatory data are
-    concerned: L-back is a demonstration.
+    concerned: L-back is a demonstration. Nothing had been learned from StarTrek data yet, and the coverage of the two
+    models that had been run, Vehicle Identification and Fraud in Public Procurement, doesn't change. So no result changes.
     - **Why.** `StarTrek.owl` lists `ZoneMD` as its own direct parent, beside the real one, `ZoneMD` at the step before.
       UnBBayes skips such an entry (`createParents` in `BuilderStructureImpl`), so it is no arc of the model. The
       coverage tool counted it as an arc on the variable's own instances (A2).
