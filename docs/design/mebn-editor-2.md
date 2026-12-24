@@ -186,11 +186,13 @@ So a node has its own colour only when the saved one differs from that default. 
 - **Insert** lists the parents, this node's states, the conditions and the functions. A click inserts at the cursor. After a parent's name, it
   offers that parent's states too, because a comparison needs one.
 - The text is checked while typing pauses: *No problems*, or the first problem in words with its line number.
-  **Check** has every problem, with a link to its line.
+  **Check** has every problem it can find, with a link to its line. Names are checked once the script can be read, and a line says so until then.
 - **Apply** is disabled while there is a problem, and leaves the table open. Leaving with unapplied changes asks *Apply, Discard, Cancel*. With a
   problem it says which one, and only *Discard* and *Cancel* are there. *Cancel* above the script reads *Close* while nothing is typed.
 - The table stays open while the user looks at another MFrag, since a parent's home is often one. The *Map* hides it until *Model* is chosen again.
+  While something else is selected, the node's name in the title is a link back to it, and what was typed stays.
 - Saving the file keeps what is typed, also with a problem, and the status line says so. The file can hold such a script, and losing it would be worse.
+  A node whose table has a problem gets the red **!** in the side bar that a condition gets, and so does its MFrag while it is closed. *Ask* says which table to correct first.
 - A plug-in's own compiler reads a script only on *Apply*, because it may keep what it reads.
 
 ### The new table language
@@ -517,6 +519,7 @@ plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.
 | **Name bar** above the canvas | Top of the inspector |
 | **Resident node:** arguments, states, table, aliases for other types (polymorphism) | Inspector: *Arguments*, *States*, *Probability table*; aliases in **Arguments › Edit…** |
 | States: list, Boolean, entity type, existing states, *Globally exclusive* | **States › Edit…** |
+| **Script editor** with colours: completion of words, find and replace | **Edit table**, under the canvas. *Insert* does what the completion does. Find and replace come later ([#3647](https://github.com/UnBBayes/unbbayes/issues/3647)); until then they are in the classic editor |
 | **Input node:** which node it copies, its arguments | Inspector: *Copies* (a searchable list) and *Arguments* |
 | **Context node:** formula, operators, variables, nodes, entities | Inspector: *Condition*. The Skolem button, always disabled today, is dropped |
 | **Variables tab:** name, type, add, remove | **Variables** tab (the MFrags with their variables and types; the filter finds both; *Add variable* opens the new row for its name) and inspector |
@@ -765,6 +768,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | Equal · Not · And · Or · Implies · If and only if · For all · There exists | Igual · Não · E · Ou · Implica · Se e somente se · Para todo · Existe |
 | Filter nodes and entities · No nodes or entities match "{0}". · Insert · This MFrag has no variables yet. | Filtrar nós e entidades · Nenhum nó ou entidade corresponde a "{0}". · Inserir · Esta MFrag ainda não tem variáveis. |
 | (tooltip) A condition in this MFrag has a problem. | Uma condição desta MFrag tem um problema. |
+| (tooltip) The table of this node has a problem. · A table in this MFrag has a problem. | A tabela deste nó tem um problema. · Uma tabela desta MFrag tem um problema. |
 | Filter variables and types · Add variable · Select an MFrag first. · Add a variable | Filtrar variáveis e tipos · Adicionar variável · Selecione antes uma MFrag. · Adicionar uma variável |
 | Nodes arranged. · Undo | Nós organizados. · Desfazer |
 | The nodes were already arranged. | Os nós já estavam organizados. |
@@ -817,11 +821,13 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | Table of {0} · Insert · Check · Parents · States of this node · States of {0} · Conditions · Functions | Tabela de {0} · Inserir · Conferir · Pais · Estados deste nó · Estados de {0} · Condições · Funções |
 | No parents yet. An arc to this node adds one. | Sem pais ainda. Um arco até este nó adiciona um. |
 | Go to line {0} · Write {0} | Ir para a linha {0} · Escrever {0} |
+| Names are checked after this is corrected. | Os nomes são conferidos depois que isto for corrigido. |
+| (tooltip of the name in *Table of {0}*) Go to {0} | Ir para {0} |
 | New language · 1 thing to know · {0} things to know | Nova linguagem · 1 aviso · {0} avisos |
 | {0}: the table has no problems. · {0}: the table has a problem. | {0}: a tabela não tem problemas. · {0}: a tabela tem um problema. |
 | The table of {0} is in the model now. · Nothing has changed. · Correct the problem first. | A tabela de {0} agora está no modelo. · Nada mudou. · Corrija antes o problema. |
 | They can't be applied, because there is a problem: | Elas não podem ser aplicadas, porque há um problema: |
-| The table of {0} has a problem. Correct it or close the table, and ask again. | A tabela de {0} tem um problema. Corrija-o ou feche a tabela e pergunte de novo. |
+| The table of {0} has a problem. Correct it and ask again. | A tabela de {0} tem um problema. Corrija-o e pergunte de novo. |
 | The table of {0} was saved with a problem. | A tabela de {0} foi salva com um problema. |
 | A plug-in reads this table. It is checked when you click Apply. · The table can't be read. | Um plug-in lê esta tabela. Ela é conferida quando você clica em Aplicar. · Não foi possível ler a tabela. |
 | Height of the table · What to insert, and the check | Altura da tabela · O que inserir e a conferência |

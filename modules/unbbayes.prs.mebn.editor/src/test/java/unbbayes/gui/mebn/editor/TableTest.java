@@ -11,6 +11,7 @@ import static org.junit.Assert.assertTrue;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
 import java.io.File;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -27,8 +28,10 @@ import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTextArea;
+import javax.swing.JTree;
 import javax.swing.SwingUtilities;
 import javax.swing.text.StyleConstants;
+import javax.swing.tree.TreePath;
 
 import org.junit.After;
 import org.junit.Assume;
@@ -88,6 +91,10 @@ public class TableTest {
 	}
 
 	private void open(String name) throws Exception {
+		open(name, 1280, 800);
+	}
+
+	private void open(String name, int width, int height) throws Exception {
 		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
 		on(() -> {
 			editor = new MEBNEditor(model, null, Locale.ENGLISH);
@@ -98,7 +105,7 @@ public class TableTest {
 			frame = new JFrame();
 			frame.setFocusableWindowState(false); // a test never takes the keyboard
 			frame.add(editor);
-			frame.setSize(1280, 800);
+			frame.setSize(width, height);
 			frame.setVisible(true);
 			editor.openTable(node(name));
 			return null;
@@ -530,5 +537,157 @@ public class TableTest {
 			assertNotNull(find(table(), "tableNoParents"));
 			return null;
 		});
+	}
+
+	private JTree tree() {
+		return (JTree) find(editor, "modelTree");
+	}
+
+	/** A file can hold a script with a problem, and the model must not look finished then (#2883). */
+	@Test
+	public void aSavedTableWithAProblemHasAMark() throws Exception {
+		ResidentNode danger = node("DangerToSelf");
+		String good = danger.getTableFunction();
+		danger.setTableFunction(good.replaceFirst("OperatorSpecies", "OperatorSpecie")); // it can be read, but no parent has the name
+		open("HarmPotential");
+		RowTree tree = (RowTree) tree();
+		on(() -> {
+			assertEquals("The table of this node has a problem.", tree.problem(danger));
+			assertNull(tree.problem(node("HarmPotential")));
+			tree.collapseRow(tree.getRowForPath(pathOf(danger.getMFrag())));
+			assertEquals("A table in this MFrag has a problem.", tree.problem(danger.getMFrag()));
+			editor.getModelTree().getCommands().open(danger);
+			return null;
+		});
+		on(() -> {
+			assertEquals("A script with an error", ((JTextArea) find(editor, "tableFacts")).getText());
+			editor.openTable(danger);
+			script().setText(good);
+			table().check();
+			press("applyTable");
+			return null;
+		});
+		on(() -> {
+			assertNull("corrected", tree.problem(danger));
+			assertNull(tree.problem(danger.getMFrag()));
+			assertEquals(1, TableCheck.of(danger, "if any", words).getFindings().size());
+			script().setText("if any");
+			editor.applyTables(); // as saving does
+			return null;
+		});
+		on(() -> {
+			assertEquals("The table of this node has a problem.", tree.problem(danger));
+			return null;
+		});
+	}
+
+	private TreePath pathOf(Object element) {
+		for (int row = 0; row < tree().getRowCount(); row++) {
+			if (RowTree.elementOf(tree().getPathForRow(row)) == element) {
+				return tree().getPathForRow(row);
+			}
+		}
+		throw new AssertionError(element);
+	}
+
+	/** The question would fail in the engine, or stop at a node that the user doesn't know of. */
+	@Test
+	public void aTableWithAProblemIsCorrectedBeforeAQuestion() throws Exception {
+		node("DangerToSelf").setTableFunction("if any");
+		open("HarmPotential");
+		List<String> told = new ArrayList<>();
+		on(() -> {
+			editor.setWarn(told::add);
+			assertFalse(editor.tablesInModel());
+			assertEquals(Arrays.asList("The table of DangerToSelf has a problem. Correct it and ask again."), told);
+			node("DangerToSelf").setTableFunction(null); // no script isn't a problem
+			assertTrue(editor.tablesInModel());
+			assertEquals(1, told.size());
+			return null;
+		});
+	}
+
+	/** Names can only be checked in a script that can be read, and the list says so. */
+	@Test
+	public void anUnreadableScriptSaysThatNamesComeLater() throws Exception {
+		open("DangerToSelf");
+		String before = node("DangerToSelf").getTableFunction();
+		on(() -> {
+			script().setText(before.replaceFirst("OperatorSpecies", "OperatorSpecie"));
+			table().check();
+			assertNull("the names are what is wrong", find(table(), "namesLater"));
+			script().setText(before.replaceFirst("OperatorSpecies", "OperatorSpecie").replaceFirst("else", ""));
+			table().check();
+			assertEquals("Names are checked after this is corrected.", ((JTextArea) find(table(), "namesLater")).getText());
+			script().setText(before);
+			table().check();
+			assertNull(find(table(), "namesLater"));
+			return null;
+		});
+	}
+
+	@Test
+	public void theTitleGoesBackToTheNode() throws Exception {
+		open("DangerToSelf");
+		on(() -> {
+			AbstractButton home = (AbstractButton) find(table(), "tableNode");
+			assertFalse("it is selected", home.isVisible());
+			script().setText("typed");
+			editor.getModelTree().getCommands().open(node("StarshipClass")); // in another MFrag
+			return null;
+		});
+		on(() -> {
+			AbstractButton home = (AbstractButton) find(table(), "tableNode");
+			assertTrue(home.isVisible());
+			assertEquals("DangerToSelf(s, t)", home.getText());
+			assertEquals("Go to DangerToSelf(s, t)", home.getToolTipText());
+			assertEquals("Table of DangerToSelf(s, t)", script().getAccessibleContext().getAccessibleName());
+			home.doClick(0);
+			return null;
+		});
+		on(() -> {
+			assertSame(node("DangerToSelf"), editor.getController().getSelection());
+			assertSame(node("DangerToSelf").getMFrag(), editor.getController().getCurrentMFrag());
+			assertFalse(find(table(), "tableNode").isVisible());
+			assertEquals("typed", script().getScript());
+			assertEquals(Collections.emptyList(), asked);
+			return null;
+		});
+	}
+
+	/** The table takes more than half of the canvas's height, and the node must not be under it, also after the window got smaller. */
+	@Test
+	public void theNodeIsInViewAboveItsTable() throws Exception {
+		for (int[] size : new int[][] { { 1280, 800 }, { 900, 640 }, { 700, 560 } }) {
+			for (String name : new String[] { "DangerToSelf", "HarmPotential", "StarshipClass" }) {
+				open(name, size[0], size[1]);
+				waitForNode(name, size[0]);
+				on(() -> {
+					frame.setSize(700, 560);
+					return null;
+				});
+				waitForNode(name, 700);
+				on(() -> {
+					editor.close();
+					frame.dispose();
+					return null;
+				});
+			}
+		}
+	}
+
+	/** The columns fold and the bars come in layouts of their own, so the canvas has its size only after some events. */
+	private void waitForNode(String name, int width) throws Exception {
+		String[] where = new String[1];
+		for (int calm = 0, i = 0; calm < 5; i++) {
+			boolean seen = on(() -> {
+				Rectangle canvas = editor.getCanvas().getVisibleRect(), box = editor.getCanvas().getNodeUShape(node(name)).getBounds();
+				where[0] = box + " in " + canvas;
+				return frame.getWidth() == width && canvas.contains(box);
+			});
+			calm = seen ? calm + 1 : 0; // and it stays there
+			assertTrue(name + " at " + width + ": " + where[0], i < 200);
+			Thread.sleep(10);
+		}
 	}
 }

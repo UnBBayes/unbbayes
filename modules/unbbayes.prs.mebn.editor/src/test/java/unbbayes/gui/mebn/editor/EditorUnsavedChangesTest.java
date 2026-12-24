@@ -2,6 +2,7 @@ package unbbayes.gui.mebn.editor;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
@@ -284,7 +285,7 @@ public class EditorUnsavedChangesTest {
 		CountDownLatch go = new CountDownLatch(1);
 		on(() -> {
 			MEBNEditor editor = window.getEditor();
-			danger(editor.getModel()).setTableFunction(TYPED);
+			danger(editor.getModel()).setTableFunction(null); // a change that doesn't stop the question, as a table with a problem would
 			editor.getModel().setStorageImplementor((IBridgeImplementor) Proxy.newProxyInstance(getClass().getClassLoader(),
 					new Class<?>[] {IBridgeImplementor.class}, (proxy, method, arguments) -> null));
 			editor.getController().getModelController().setSSBNGenerator((ISSBNGenerator) Proxy.newProxyInstance(getClass().getClassLoader(),
@@ -311,7 +312,7 @@ public class EditorUnsavedChangesTest {
 			String said = closeTheMessage();
 			assertTrue(said, said.contains("Save again when the question ends."));
 			assertFalse("the window stays", result(closing));
-			assertFalse(isInTheFile());
+			assertNotNull("the file still has the table", danger(new UbfIO().loadMebn(file)).getTableFunction());
 		} finally {
 			go.countDown();
 			while (QueryRun.getCurrent() != null) {

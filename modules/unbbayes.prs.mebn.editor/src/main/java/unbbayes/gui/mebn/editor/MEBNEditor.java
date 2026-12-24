@@ -329,6 +329,12 @@ public class MEBNEditor extends JPanel {
 				canvas.sized();
 			}
 		});
+		viewport.addComponentListener(new ComponentAdapter() { // also when only a scroll bar comes
+			@Override
+			public void componentResized(ComponentEvent e) {
+				showNodeOfTable();
+			}
+		});
 		canvas.setTransferHandler(new Drops());
 		JPanel above = new JPanel(new BorderLayout());
 		above.setOpaque(false);
@@ -861,9 +867,15 @@ public class MEBNEditor extends JPanel {
 			return null;
 		}
 
-		/** A condition can stop fitting after a node or a variable that it names was changed. One that isn't written yet says so itself. */
+		/**
+		 * A condition can stop fitting after a node or a variable that it names was changed. One that isn't written yet says so itself.
+		 * The model, and a file, can also have a table with a problem.
+		 */
 		@Override
 		public String problemOf(Node node) {
+			if (Part.of(node) == Part.RESIDENT) {
+				return TableCheck.isRefused((ResidentNode) node, words) ? words.get("problemInTable") : null;
+			}
 			return Part.of(node) == Part.CONTEXT ? nodeEdits.getConditions().problemOf((ContextNode) node) : null;
 		}
 
@@ -1328,6 +1340,7 @@ public class MEBNEditor extends JPanel {
 		Object selection = nodes.size() > 1 ? new ArrayList<Node>(nodes) : controller.getSelection();
 		tree.select(nodes.size() > 1 ? mfrag : selection);
 		variableTree.select(nodes.size() > 1 ? mfrag : selection);
+		dock.showSelection(selection);
 		boolean another = !same(selection, shownSelection) || mfrag != shownMFrag;
 		if (edited && asking && run == null) {
 			queryPanel.refresh();
@@ -1741,8 +1754,24 @@ public class MEBNEditor extends JPanel {
 		focus(PartKeys.firstControl(queryPanel)); // the button that was pressed is gone
 	}
 
-	/** The answer comes from the model, so text that is only in the table's editor must go into it first. */
-	private boolean tablesInModel() {
+	/** The answer comes from the model, so text that is only in the table's editor must go into it first, and no table in it may have a problem. */
+	boolean tablesInModel() {
+		return typedInModel() && noTableRefused();
+	}
+
+	private boolean noTableRefused() {
+		for (MFrag mfrag : getModel().getDomainMFragList()) {
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				if (TableCheck.isRefused(node, words)) {
+					warn.accept(words.get("tableFirst", node.getName()));
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	private boolean typedInModel() {
 		if (!dock.hasTyped()) {
 			return true;
 		}
@@ -2478,13 +2507,18 @@ public class MEBNEditor extends JPanel {
 		if (node.getMFrag() != controller.getCurrentMFrag() || controller.getSelection() != node) {
 			canvas.quietly(() -> open(node));
 		}
+		dock.showSelection(controller.getSelection());
 		focus(dock.getTable().getScript());
-		SwingUtilities.invokeLater(() -> { // when the canvas has its new height
-			UShape shape = canvas.getNodeUShape(node);
-			if (shape != null) {
-				canvas.scrollRectToVisible(new Rectangle(shape.getBounds()));
-			}
-		});
+		SwingUtilities.invokeLater(this::showNodeOfTable);
+	}
+
+	/** Keeps the node above its table: the canvas gets lower when the table opens, the border is dragged or the window gets smaller. */
+	private void showNodeOfTable() {
+		TablePanel table = dock.getTable();
+		UShape shape = table == null || controller.getSelection() != table.getNode() ? null : canvas.getNodeUShape(table.getNode());
+		if (shape != null) {
+			canvas.scrollRectToVisible(new Rectangle(shape.getBounds()));
+		}
 	}
 
 	/** The node is gone, and its table with it. */
@@ -2505,6 +2539,12 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public void say(String text) {
 			MEBNEditor.this.say(text);
+		}
+
+		@Override
+		public void go(ResidentNode node) {
+			canvas.quietly(() -> open(node));
+			focus(canvas); // the link is gone
 		}
 
 		@Override

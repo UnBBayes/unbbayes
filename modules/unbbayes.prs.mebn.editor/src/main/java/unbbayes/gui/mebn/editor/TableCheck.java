@@ -9,6 +9,7 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.Compiler;
 import unbbayes.prs.mebn.compiler.ICompiler;
 import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
+import unbbayes.prs.mebn.compiler.lpd.LpdParser;
 import unbbayes.prs.mebn.exception.MEBNException;
 
 /**
@@ -43,11 +44,27 @@ final class TableCheck {
 
 	private final List<Finding> findings;
 	private final boolean refused, later;
+	/** Whether the names in the script couldn't be checked yet, because it can't be read. */
+	private final boolean unread;
 
 	TableCheck(List<Finding> findings, boolean refused, boolean later) {
+		this(findings, refused, later, false);
+	}
+
+	private TableCheck(List<Finding> findings, boolean refused, boolean later, boolean unread) {
+		this.unread = unread;
 		this.findings = findings;
 		this.refused = refused;
 		this.later = later;
+	}
+
+	/**
+	 * @return whether the script that the model has for a node can't be used, as after a file was saved while it had a problem. No script is
+	 *         fine, and one that a plug-in reads isn't judged here
+	 */
+	static boolean isRefused(ResidentNode node, Words words) {
+		String script = node.getTableFunction();
+		return script != null && !script.trim().isEmpty() && of(node, script, words).refused;
 	}
 
 	/** Checks a script that is being typed. */
@@ -94,7 +111,8 @@ final class TableCheck {
 			errors = Collections.singletonList(new Finding(line, at, at,
 					problem == null || problem.trim().isEmpty() ? words.get("tableRefused") : problem, null));
 		}
-		return new TableCheck(errors, true, false);
+		// the checker looks at names only in a script that the parser can read
+		return new TableCheck(errors, true, false, compiler.getClass() == Compiler.class && LpdParser.parse(script).getScript() == null);
 	}
 
 	private static List<Finding> findings(List<LpdDiagnostic> found) {
@@ -113,6 +131,11 @@ final class TableCheck {
 	/** @return whether the script can't be used */
 	boolean isRefused() {
 		return refused;
+	}
+
+	/** @return whether there may be more to find, in the names, once the script can be read */
+	boolean isUnread() {
+		return unread;
 	}
 
 	/** @return whether a plug-in reads it, only when it goes into the model */

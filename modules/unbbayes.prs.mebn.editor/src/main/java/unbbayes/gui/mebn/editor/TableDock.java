@@ -39,6 +39,9 @@ class TableDock extends JPanel {
 
 		void say(String text);
 
+		/** Selects a node and shows its MFrag. */
+		void go(ResidentNode node);
+
 		/**
 		 * Asks what to do with the changes before the table is left.
 		 *
@@ -177,6 +180,13 @@ class TableDock extends JPanel {
 	 */
 	OpenTables tableWith(Node renamed, String newName) {
 		return !hasTyped() ? null : new OpenTables(table.getScript(), table.getNode(), renamed, newName);
+	}
+
+	/** @param selected what the canvas and the side bar have selected */
+	void showSelection(Object selected) {
+		if (table != null) {
+			table.setAway(selected != table.getNode());
+		}
 	}
 
 	/** Reads the model again. */

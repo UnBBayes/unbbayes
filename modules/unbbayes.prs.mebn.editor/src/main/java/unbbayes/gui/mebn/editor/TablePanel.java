@@ -45,6 +45,9 @@ class TablePanel extends JPanel {
 	private final Words words;
 	private final transient TableDock.Host host;
 	private final PartPanel.Text title = new PartPanel.Text("", Font.BOLD, 1, false);
+	/** The node's name after the title while something else is selected; a click goes back to it. */
+	private final JButton home;
+	private boolean away;
 	private final PartPanel.Text answer = new PartPanel.Text("", Font.PLAIN, 0, false);
 	private final JButton cancel, apply;
 	private final ScriptText script = new ScriptText();
@@ -85,6 +88,9 @@ class TablePanel extends JPanel {
 			}
 		});
 		Look.primary(apply);
+		home = Look.link("tableNode", "");
+		home.addActionListener(e -> host.go(node));
+		home.setVisible(false);
 		answer.setName("tableAnswer");
 		answer.addMouseListener(new MouseAdapter() {
 			@Override
@@ -100,7 +106,11 @@ class TablePanel extends JPanel {
 		buttons.add(cancel);
 		buttons.add(apply);
 		head.setOpaque(false);
-		head.add(title, BorderLayout.WEST);
+		JPanel name = new JPanel(new BorderLayout(UIScale.scale(4), 0));
+		name.setOpaque(false);
+		name.add(title, BorderLayout.WEST);
+		name.add(home, BorderLayout.CENTER);
+		head.add(name, BorderLayout.WEST);
 		head.add(answer, BorderLayout.CENTER); // it is cut when there is no room, and its tooltip has all of it
 		head.add(buttons, BorderLayout.EAST);
 		script.getDocument().addDocumentListener(new DocumentListener() {
@@ -162,8 +172,8 @@ class TablePanel extends JPanel {
 
 	/** Reads the model again. What was typed stays. */
 	final void refresh() {
-		title.setText(words.get("tableOf", Part.label(node, words)));
-		script.getAccessibleContext().setAccessibleName(title.getText());
+		showTitle();
+		script.getAccessibleContext().setAccessibleName(words.get("tableOf", Part.label(node, words)));
 		String now = inModel();
 		if (offered == null || !now.equals(known) && same(script.getScript(), known)) {
 			quiet = true;
@@ -182,6 +192,21 @@ class TablePanel extends JPanel {
 			pause.restart(); // a parent or a state may be another one now
 		}
 		showButtons();
+	}
+
+	/** @param away whether another node or MFrag is selected, so that the name in the title goes back to this one */
+	void setAway(boolean away) {
+		this.away = away;
+		showTitle();
+	}
+
+	private void showTitle() {
+		String name = Part.label(node, words);
+		title.setText(words.get("tableOf", away ? "" : name).trim());
+		home.setText(name);
+		home.setFont(title.getFont());
+		home.setToolTipText(words.get("goToNode", name));
+		home.setVisible(away);
 	}
 
 	/** @return whether the text isn't the one in the model */
@@ -280,6 +305,9 @@ class TablePanel extends JPanel {
 				fix.setEnabled(paused == null);
 				PartPanel.addTo(problems, 0, fix);
 			}
+		}
+		if (check.isUnread()) {
+			PartPanel.addTo(problems, 14, PartPanel.note("namesLater", words.get("namesLater")));
 		}
 		problems.revalidate();
 		problems.repaint();
@@ -423,6 +451,7 @@ class TablePanel extends JPanel {
 		super.updateUI();
 		if (side != null) { // null while JPanel's constructor calls this
 			applyTheme();
+			home.setFont(title.getFont());
 			if (checked != null) {
 				script.mark(checked.getFindings());
 				colourAnswer();
