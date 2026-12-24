@@ -12,6 +12,7 @@ path (not from inside a jar), and the core looks for a ``plugins`` folder under 
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import shutil
@@ -20,6 +21,7 @@ import tempfile
 import urllib.error
 import urllib.request
 import zipfile
+from collections.abc import Iterator
 from importlib import metadata
 from pathlib import Path
 
@@ -46,6 +48,20 @@ class FetchError(BridgeError):
     """The download did not work."""
 
     exit_code = 4
+
+
+class SaveError(BridgeError):
+    """The jar was downloaded, or was there, and its folder can't be written: a full disk, or no permission (#3252)."""
+
+    exit_code = 5
+
+
+@contextlib.contextmanager
+def _saving(folder: Path) -> Iterator[None]:
+    try:
+        yield
+    except OSError as e:
+        raise SaveError(f"the Java part couldn't be saved in {folder}: {e}") from None
 
 
 def package_version() -> str:
@@ -151,13 +167,15 @@ def setup_java(
     v = version or package_version()
     dest = cached_jar(v)
     if sha256 is not None and dest.is_file() and sha256_of(dest) != sha256.lower():
-        dest.unlink()  # before the download: if that fails, the wrong jar must not be used
+        with _saving(dest.parent):
+            dest.unlink()  # before the download: if that fails, the wrong jar must not be used
     if dest.is_file() and not force:
         if sha256 is None:
             check_cached(dest)
-        else:
-            dest.with_name(dest.name + ".sha256").write_text(f"{sha256.lower()}  {dest.name}\n")
-        prepare_home(dest)
+        with _saving(dest.parent):
+            if sha256 is not None:
+                dest.with_name(dest.name + ".sha256").write_text(f"{sha256.lower()}  {dest.name}\n")
+            prepare_home(dest)
         return dest
     url = release_url(v, url_base)
     if sha256 is None:
@@ -171,18 +189,19 @@ def setup_java(
     got = hashlib.sha256(data).hexdigest()
     if got != want:
         raise WrongFileError(f"{url}: sha256 is {got}, it should be {want}; nothing was stored")
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".part-")
-    try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(data)
-        os.replace(tmp, dest)
-    finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-    (dest.parent / (dest.name + ".sha256")).write_text(f"{got}  {dest.name}\n")
-    shutil.rmtree(dest.with_name(dest.name + ".home"), ignore_errors=True)
-    prepare_home(dest)
+    with _saving(dest.parent):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".part-")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+            os.replace(tmp, dest)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+        (dest.parent / (dest.name + ".sha256")).write_text(f"{got}  {dest.name}\n")
+        shutil.rmtree(dest.with_name(dest.name + ".home"), ignore_errors=True)
+        prepare_home(dest)
     return dest
 
 

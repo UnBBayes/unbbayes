@@ -1,7 +1,6 @@
 package unbbayes.web.rest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
@@ -32,9 +31,6 @@ import unbbayes.web.network.NetworkService;
  */
 class ErrorCodesDocTest {
 
-	/** Codes the table already lists for the login ADR (section 7); registered with personal tokens (#1352). */
-	static final Set<String> LOGIN_CODES = Set.of("unauthenticated");
-
 	private static final Pattern ROW = Pattern.compile("^\\| (\\d{3}) \\|(.*)\\|\\s*$");
 	private static final Pattern CODE = Pattern.compile("`([a-z][a-z_]*)`");
 
@@ -62,10 +58,6 @@ class ErrorCodesDocTest {
 		assertTrue(table.size() > 30, "the table was not found or has changed shape: " + table);
 		for (Map.Entry<String, Integer> entry : table.entrySet()) {
 			String code = entry.getKey();
-			if (LOGIN_CODES.contains(code)) {
-				assertFalse(ErrorCodes.CODES.contains(code), code + " is registered now: take it out of LOGIN_CODES");
-				continue;
-			}
 			assertTrue(ErrorCodes.CODES.contains(code), "the table names " + code + ", which ErrorCodes.CODES does not register");
 			assertEquals(entry.getValue().intValue(), ErrorCodes.status(code).value(), code);
 		}

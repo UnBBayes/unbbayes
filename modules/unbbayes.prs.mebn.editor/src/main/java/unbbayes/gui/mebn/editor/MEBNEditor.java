@@ -898,12 +898,23 @@ public class MEBNEditor extends JPanel {
 		tellNodes(null);
 	}
 
+	/** @return whether a table window has text that isn't in the model yet */
+	boolean hasTypedInTables() {
+		return !classic.typedInTables().isEmpty();
+	}
+
+	/** Puts the text that is typed in the table windows in the model. The windows stay open. */
+	void applyTables() {
+		classic.typedInTables().forEach(classic::keepTable);
+	}
+
 	/**
-	 * Asks what to do with the text typed in the table windows that isn't in the model yet, if there is any, and does it.
+	 * Asks what to do with the text typed in the table windows that isn't in the model yet, if there is any, and does it. It is
+	 * for a model that moves to another window; when this one closes, the main window asks about all changes at once.
 	 *
-	 * @return whether the editor may close; if not, nothing has changed
+	 * @return whether the model may leave; if not, nothing has changed
 	 */
-	boolean mayClose() {
+	boolean mayLeave() {
 		Map<ResidentNode, String> typed = classic.typedInTables();
 		if (typed.isEmpty()) {
 			return true;
@@ -915,7 +926,7 @@ public class MEBNEditor extends JPanel {
 		Collections.sort(names);
 		Typed answer = askAboutTables.apply(names);
 		if (answer == Typed.APPLY) {
-			typed.forEach(classic::keepTable);
+			applyTables();
 		}
 		return answer != Typed.CANCEL;
 	}
@@ -950,8 +961,8 @@ public class MEBNEditor extends JPanel {
 	}
 
 	/**
-	 * Closes the windows it opened and lets go of what would keep it in memory. Call {@link #mayClose} before, because the
-	 * text in the table windows is lost. Don't use the editor after it.
+	 * Closes the windows it opened and lets go of what would keep it in memory. The text in the table windows
+	 * is lost: see {@link #hasTypedInTables}. Don't use the editor after it.
 	 */
 	void close() {
 		if (closed) {

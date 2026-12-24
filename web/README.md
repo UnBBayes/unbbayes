@@ -119,6 +119,12 @@ issue #525). Phase 1, the service, is tracked in #715.
     had opened at once (4403). A link that reaches its `expiresAt` closes them within a minute. The editor has no screen
     for this yet.
 
+    **API tokens** (#1352, `unbbayes.web.auth.ApiTokens`). A signed-in person makes them at `/account/tokens`, and a script
+    sends one as `Authorization: Bearer ubb_pat_...` to `/api/v1`, and nowhere else. It acts as that person: `read` opens,
+    queries and exports their networks; `write` also creates, changes and deletes them. Sharing and claiming need the
+    browser. A token lasts a year at most and is shown once; the server keeps only a hash. One that does not work
+    gets `401 unauthenticated`, whatever cookies come with it.
+
     Set `unbbayes.web.auth.legacy-grace-end` when you turn sign-in on: until then `legacy` networks open by their link, and
     REST answers about them carry `Deprecation` and `Sunset`. Afterwards only the owner token's holder can read and claim one,
     and unclaimed ones are deleted (#1349, `docs/developer/web-limits.md`, "Networks made before accounts").

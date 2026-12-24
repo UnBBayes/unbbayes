@@ -56,6 +56,9 @@ opens a link without signing in gets the cookie `__Host-ubb_grant`, which lasts 
 opening the link again starts the 90 days again. One link can be open in 1000 browsers; the next one gets `400 not_allowed`,
 and needs a new link. A guest's limits don't apply on a network somebody shared with them.
 
+**API tokens.** An account can have 20 that work at a time (`409 too_many_tokens`), each for a year at most. What a script does with one
+counts towards the account's own rates and its 200 networks, together with its browsers.
+
 **How long the guest cookie lasts.** `unbbayes.web.auth.guest-cookie-lifetime`, 90 days (`P90D`) from the last time the editor
 was used. It must be longer than `guest.kept-for` and `unbbayes.web.delete.retention` together, so that no guest loses the key to a
 network that still exists. The server refuses to start otherwise.

@@ -13,7 +13,6 @@ import java.awt.FocusTraversalPolicy;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.KeyEvent;
 import java.awt.geom.AffineTransform;
-import java.beans.PropertyVetoException;
 import java.io.File;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -372,45 +371,39 @@ public class EditorWindowTest {
 		return null;
 	}
 
-	/** Types a comment at the end, and closes the window as its button does. @return whether it closed */
-	private boolean typeAndClose(CPTFrame table, MEBNEditor.Typed answer) throws Exception {
+	/** Types a comment at the end, and asks as before the model moves to the classic editor. @return whether it may */
+	private boolean typeAndLeave(CPTFrame table, MEBNEditor.Typed answer) throws Exception {
 		this.answer = answer;
 		return on(() -> {
 			JTextComponent text = textIn(table.getContentPane());
 			text.getDocument().insertString(text.getDocument().getLength(), " ZZZ", null);
-			try {
-				window.setClosed(true);
-			} catch (PropertyVetoException e) {
-				return false;
-			}
-			return true;
+			return editor.mayLeave();
 		});
 	}
 
 	@Test
-	public void closingAsksAboutTextInTheTables() throws Exception {
+	public void movingTheModelAsksAboutTextInTheTables() throws Exception {
 		ResidentNode danger = resident("DangerToSelf"), zone = resident("ZoneMD");
 		String before = danger.getTableFunction();
 		CPTFrame table = openTable(danger), other = openTable(zone);
 
-		assertFalse(typeAndClose(table, MEBNEditor.Typed.CANCEL));
+		assertFalse(typeAndLeave(table, MEBNEditor.Typed.CANCEL));
 		assertEquals("only the one with changes", Arrays.asList("DangerToSelf"), asked);
 		assertTrue("nothing changed", table.isShowing() && other.isShowing() && window.isShowing());
 		assertEquals(before, danger.getTableFunction());
 
-		assertTrue(typeAndClose(table, MEBNEditor.Typed.APPLY));
-		assertTrue(danger.getTableFunction(), danger.getTableFunction().trim().endsWith("ZZZ ZZZ"));
-		assertFalse("they close with the editor", table.isDisplayable() || other.isDisplayable());
-	}
-
-	@Test
-	public void discardedTextIsNotInTheModel() throws Exception {
-		ResidentNode danger = resident("DangerToSelf");
-		String before = danger.getTableFunction();
-		CPTFrame table = openTable(danger);
-		assertTrue(typeAndClose(table, MEBNEditor.Typed.DISCARD));
+		assertTrue(typeAndLeave(table, MEBNEditor.Typed.DISCARD));
 		assertEquals(before, danger.getTableFunction());
-		assertFalse(table.isDisplayable());
+
+		assertTrue(typeAndLeave(table, MEBNEditor.Typed.APPLY));
+		assertTrue(danger.getTableFunction(), danger.getTableFunction().trim().endsWith("ZZZ ZZZ ZZZ"));
+
+		on(() -> {
+			window.setClosed(true);
+			return null;
+		});
+		assertFalse("they close with the editor", table.isDisplayable() || other.isDisplayable());
+		assertEquals("closing leaves the question to the main window", 3, asked.size());
 	}
 
 	/** Opening a table is no change, whatever its text looks like. */
