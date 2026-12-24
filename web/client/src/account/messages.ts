@@ -188,8 +188,8 @@ const en: AccountMessages = {
   openByLink: 'open by link',
   linksStop: '"Open by link" networks become private: their present link stops working for everyone else at once. You can share them again with a new link.',
   notKept: "Guest networks you don't keep are deleted 7 days after their last edit. You can't open them while signed in.",
-  onlyYours: "Afterwards only your account can open them. On a shared computer, untick any that aren't yours.",
-  keepThem: (n) => (n === 1 ? 'Keep 1 network' : `Keep ${n} networks`),
+  onlyYours: "Only your account can open the networks you keep. On a shared computer, untick any that aren't yours.",
+  keepThem: (n) => (n === 0 ? 'Keep' : n === 1 ? 'Keep 1 network' : `Keep ${n} networks`),
   kept: (n) => (n === 1 ? "Kept 1 network. It's in My networks." : `Kept ${n} networks. They're in My networks.`),
   keptSome: (kept, of, names, why) =>
     `Kept ${kept} of ${of}. ${names.map((n) => `"${n}"`).join(', ')} couldn't be moved: ${why === 'gone' ? 'deleted, or kept by someone else.' : 'the server had a problem. Try again.'}`,
@@ -308,8 +308,8 @@ const pt: AccountMessages = {
   linksStop:
     'As redes "abertas por link" passam a ser privadas: o link atual deixa de funcionar para todos os outros na hora. Você pode compartilhá-las de novo com um link novo.',
   notKept: 'As redes de visitante que você não mantiver são excluídas 7 dias depois da última edição. Você não consegue abri-las com a conta aberta.',
-  onlyYours: 'Depois disso, só a sua conta poderá abri-las. Em um computador compartilhado, desmarque as que não são suas.',
-  keepThem: (n) => (n === 1 ? 'Manter 1 rede' : `Manter ${n} redes`),
+  onlyYours: 'Só a sua conta poderá abrir as redes que você mantiver. Em um computador compartilhado, desmarque as que não são suas.',
+  keepThem: (n) => (n === 0 ? 'Manter' : n === 1 ? 'Manter 1 rede' : `Manter ${n} redes`),
   kept: (n) => (n === 1 ? '1 rede mantida. Ela está em Minhas redes.' : `${n} redes mantidas. Elas estão em Minhas redes.`),
   keptSome: (kept, of, names, why) =>
     `${kept} de ${of} ${of === 1 ? 'mantida' : 'mantidas'}. Não foi possível mover ${names.map((n) => `"${n}"`).join(', ')}: ${why === 'gone' ? 'excluída ou mantida por outra pessoa.' : 'houve um problema no servidor. Tente de novo.'}`,

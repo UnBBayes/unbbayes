@@ -191,6 +191,12 @@ describe('keeping the networks from before the sign-in (#1348)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it.each([['en', 'Keep'], ['pt', 'Manter']] as const)('has in %s a button without a number, turned off, when nothing is ticked (#3448)', async (locale, name) => {
+    home(server([{ ...BLANK, name: null }]).fetcher, DONE, locale);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true);
+  });
+
   it('has the focus also when nothing is chosen, so Escape closes it', async () => {
     home(server([BLANK]).fetcher);
     const dialog = await screen.findByRole('dialog');
@@ -240,8 +246,8 @@ describe('keeping the networks from before the sign-in (#1348)', () => {
   });
 
   it.each([
-    ['en', "Afterwards only your account can open them. On a shared computer, untick any that aren't yours."],
-    ['pt', 'Depois disso, só a sua conta poderá abri-las. Em um computador compartilhado, desmarque as que não são suas.'],
+    ['en', "Only your account can open the networks you keep. On a shared computer, untick any that aren't yours."],
+    ['pt', 'Só a sua conta poderá abrir as redes que você mantiver. Em um computador compartilhado, desmarque as que não são suas.'],
   ] as const)('always says in %s that only the account opens them afterwards, last before the buttons (#3448)', async (locale, text) => {
     home(server([ASIA]).fetcher, DONE, locale);
     const dialog = await screen.findByRole('dialog');

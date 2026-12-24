@@ -209,8 +209,8 @@ editor where the protocol allows; otherwise the op is rejected and undone. While
  │  Guest networks you don't keep are deleted 7 days after  │
  │  their last edit. You can't open them while signed in.   │
  │                                                          │
- │  Afterwards only your account can open them. On a shared │
- │  computer, untick any that aren't yours.                 │
+ │  Only your account can open the networks you keep. On a  │
+ │  shared computer, untick any that aren't yours.          │
  │                                                          │
  │                    [ Not now ]  [ Keep 2 networks ]      │
  └──────────────────────────────────────────────────────────┘
@@ -223,7 +223,7 @@ editor where the protocol allows; otherwise the op is rejected and undone. While
     sentence about links shows only when there is such a row, and the one about 7 days only when there is a guest network.
   - **On a shared computer** another person's networks can be among them, and keeping them takes them away from that person. The last sentence says so, always, since the page can't know whether a computer is
     shared. All sentences belong to the dialog's description, so a screen reader reads them when it opens.
-  - The primary button counts the checked rows.
+  - The primary button counts the checked rows. With none checked it says `Keep` and is off.
 - **`Not now`:** the networks stay as guest networks. The home page shows a strip until none is left:
   `{n} networks from before you signed in. [Keep…]`. When there is a guest network among them, it adds `Guest networks are deleted 7 days after their last edit.` In the editor, such a network shows
   `This network is from before you signed in. Keep it to open it with your account.` with `[Keep…]`. If that fails, the strip stays, with the reason and `[Try again]`.
@@ -620,7 +620,7 @@ For everything on this page that isn't built yet. What is built has its words in
 | open now · edited {when} · open by link | aberta agora · editada {quando} · aberta por link |
 | "Open by link" networks become private: their present link stops working for everyone else at once. You can share them again with a new link. | As redes "abertas por link" passam a ser privadas: o link atual deixa de funcionar para todos os outros na hora. Você pode compartilhá-las de novo com um link novo. |
 | Guest networks you don't keep are deleted 7 days after their last edit. You can't open them while signed in. | As redes de visitante que você não mantiver são excluídas 7 dias depois da última edição. Você não consegue abri-las com a conta aberta. |
-| Afterwards only your account can open them. On a shared computer, untick any that aren't yours. | Depois disso, só a sua conta poderá abri-las. Em um computador compartilhado, desmarque as que não são suas. |
+| Only your account can open the networks you keep. On a shared computer, untick any that aren't yours. | Só a sua conta poderá abrir as redes que você mantiver. Em um computador compartilhado, desmarque as que não são suas. |
 | Guest networks are deleted 7 days after their last edit. (after *{n} networks from before you signed in.*) | As redes de visitante são excluídas 7 dias depois da última edição. |
 | **Home page (§6)** |  |
 | My networks · Shared with me · Gallery | Minhas redes · Compartilhadas comigo · Galeria |
