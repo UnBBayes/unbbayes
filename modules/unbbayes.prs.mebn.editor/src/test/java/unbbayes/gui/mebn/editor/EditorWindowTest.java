@@ -49,10 +49,6 @@ import org.junit.rules.TemporaryFolder;
 
 import com.formdev.flatlaf.FlatLightLaf;
 
-import unbbayes.controller.mebn.IMEBNMediator;
-import unbbayes.gui.mebn.cpt.CPTFrame;
-import unbbayes.gui.mebn.cpt.CPTFrameFactory;
-import unbbayes.gui.mebn.cpt.OpenTables;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -77,7 +73,7 @@ public class EditorWindowTest {
 	private MEBNEditor editor;
 	/** What the editor asked about, and what the test answers. */
 	private final List<String> asked = new ArrayList<>();
-	private MEBNEditor.Typed answer;
+	private TableDock.Typed answer;
 
 	@Before
 	public void openStarTrek() throws Exception {
@@ -96,8 +92,8 @@ public class EditorWindowTest {
 			editor = window.getEditor();
 			desktop.add(window);
 			window.setVisible(true);
-			editor.setAskAboutTables(names -> {
-				asked.addAll(names);
+			editor.setAskAboutTable((node, problem) -> {
+				asked.add(node);
 				return answer;
 			});
 			return null;
@@ -350,73 +346,44 @@ public class EditorWindowTest {
 		}
 	}
 
-	private CPTFrame openTable(ResidentNode node) throws Exception {
+	private TablePanel openTable(ResidentNode node) throws Exception {
 		return on(() -> {
-			editor.getClassicViews().controller().setLPDFrameFactory(TABLES);
-			editor.getClassicViews().openTable(node);
-			return (CPTFrame) editor.getClassicViews().controller().getCPTEditionFrame(node);
+			editor.openTable(node);
+			return editor.getDock().getTable();
 		});
 	}
 
-	/** The classic table windows, which don't take the keyboard. */
-	private static final CPTFrameFactory TABLES = new CPTFrameFactory() {
-		@Override
-		public CPTFrame buildCPTFrame(IMEBNMediator mediator, ResidentNode node) {
-			return new CPTFrame(mediator, node) {
-				private static final long serialVersionUID = 1L;
-
-				@Override
-				protected void initComponents() {
-					setFocusableWindowState(false);
-					super.initComponents();
-				}
-			};
-		}
-	};
-
-	private static JTextComponent textIn(Container parent) {
-		for (Component child : parent.getComponents()) {
-			JTextComponent text = child instanceof JTextComponent ? (JTextComponent) child
-					: child instanceof Container ? textIn((Container) child) : null;
-			if (text != null && text.isEditable()) {
-				return text;
-			}
-		}
-		return null;
-	}
-
-	/** Types a comment at the end, and asks as before the model moves to the classic editor. @return whether it may */
-	private boolean typeAndLeave(CPTFrame table, MEBNEditor.Typed answer) throws Exception {
+	/** Changes a number of the table, and asks as before the model moves to the classic editor. @return whether it may */
+	private boolean typeAndLeave(TablePanel table, TableDock.Typed answer) throws Exception {
 		this.answer = answer;
 		return on(() -> {
-			JTextComponent text = textIn(table.getContentPane());
-			text.getDocument().insertString(text.getDocument().getLength(), " ZZZ", null);
+			table.getScript().getDocument().insertString(table.getScript().getDocument().getLength(), "\n\n", null);
+			table.getScript().setText(table.getScript().getScript().replaceFirst("Low = 0(?!\\.)", "Low = 0.0"));
 			return editor.mayLeave();
 		});
 	}
 
 	@Test
-	public void movingTheModelAsksAboutTextInTheTables() throws Exception {
-		ResidentNode danger = resident("DangerToSelf"), zone = resident("ZoneMD");
+	public void movingTheModelAsksAboutTextInTheTable() throws Exception {
+		ResidentNode danger = resident("DangerToSelf");
 		String before = danger.getTableFunction();
-		CPTFrame table = openTable(danger), other = openTable(zone);
+		TablePanel table = openTable(danger);
 
-		assertFalse(typeAndLeave(table, MEBNEditor.Typed.CANCEL));
-		assertEquals("only the one with changes", Arrays.asList("DangerToSelf"), asked);
-		assertTrue("nothing changed", table.isShowing() && other.isShowing() && window.isShowing());
+		assertFalse(typeAndLeave(table, TableDock.Typed.CANCEL));
+		assertEquals(Arrays.asList("DangerToSelf"), asked);
+		assertTrue("nothing changed", table.isShowing() && window.isShowing());
 		assertEquals(before, danger.getTableFunction());
 
-		assertTrue(typeAndLeave(table, MEBNEditor.Typed.DISCARD));
+		assertTrue(typeAndLeave(table, TableDock.Typed.DISCARD));
 		assertEquals(before, danger.getTableFunction());
 
-		assertTrue(typeAndLeave(table, MEBNEditor.Typed.APPLY));
-		assertTrue(danger.getTableFunction(), danger.getTableFunction().trim().endsWith("ZZZ ZZZ ZZZ"));
-
+		assertTrue(typeAndLeave(table, TableDock.Typed.APPLY));
+		assertTrue(danger.getTableFunction(), danger.getTableFunction().contains("Low = 0.0"));
 		on(() -> {
+			table.getScript().setText("x");
 			window.setClosed(true);
 			return null;
 		});
-		assertFalse("they close with the editor", table.isDisplayable() || other.isDisplayable());
 		assertEquals("closing leaves the question to the main window", 3, asked.size());
 	}
 
@@ -442,43 +409,52 @@ public class EditorWindowTest {
 		assertTrue(told.get(0), told.get(0).contains("TimeStep") && told.get(0).contains("T3, Extra"));
 	}
 
-	/** An open table gets the new name between what the user typed; one that can't be read is told, and keeps its text (#3253). */
+	/** The open table gets the new name between what the user typed; one that can't be read is told, and keeps its text (#3253). */
 	@Test
-	public void renamingANodeReachesTheOpenTables() throws Exception {
-		ResidentNode species = resident("OperatorSpecies"), cloak = resident("CloakMode"), danger = resident("DangerToSelf");
-		CPTFrame opened = openTable(resident("StarshipClass")), typing = openTable(cloak), broken = openTable(danger);
+	public void renamingANodeReachesTheOpenTable() throws Exception {
+		ResidentNode species = resident("OperatorSpecies"), danger = resident("DangerToSelf");
 		List<String> told = new ArrayList<>();
-		String[] before = new String[2];
+		TablePanel table = openTable(resident("StarshipClass"));
 		on(() -> {
 			editor.setWarn(told::add);
-			textIn(typing.getContentPane()).getDocument().insertString(0, " \n ", null);
-			textIn(broken.getContentPane()).getDocument().insertString(0, "OperatorSpecies ", null);
-			before[0] = textOf(typing);
-			before[1] = textOf(broken);
-			JTree tree = editor.getModelTree().getTree();
-			editor.getModelTree().rename(species);
-			((JTextField) ((DefaultCellEditor) tree.getCellEditor()).getComponent()).setText("Kind");
-			assertTrue(tree.stopEditing());
+			rename(species, "Kind");
+			assertTrue(table.getScript().getScript().contains("Kind"));
+			assertFalse("a table that was only opened has nothing to save", editor.hasTypedInTables());
+			return null;
+		});
+		TablePanel typing = openTable(danger);
+		String[] before = new String[1];
+		on(() -> {
+			typing.getScript().getDocument().insertString(typing.getScript().getScript().indexOf("if") + 2, " \n ", null);
+			before[0] = typing.getScript().getScript();
+			rename(species, "Crew");
+			assertEquals("Renamed Kind to Crew. 3 tables use it and have the new name too.", editor.getStatus().getText());
+			assertEquals(before[0].replace("Kind", "Crew"), typing.getScript().getScript());
+			typing.getScript().getActionMap().get("undoTyping").actionPerformed(null);
+			assertTrue("undo doesn't bring the old name back", typing.getScript().getScript().contains("Crew"));
+			typing.getScript().getDocument().insertString(0, "Crew ", null);
+			before[0] = typing.getScript().getScript();
 			return null;
 		});
 		on(() -> {
-			assertEquals("Kind", species.getName());
-			assertEquals("Renamed OperatorSpecies to Kind. 3 tables use it and have the new name too.", editor.getStatus().getText());
-			assertEquals(before[0].replace("OperatorSpecies", "Kind"), textOf(typing));
-			assertEquals(before[1], textOf(broken));
-			assertTrue("the model's own text can be read", danger.getTableFunction().contains("Kind"));
+			assertEquals(Collections.emptyList(), told);
+			rename(species, "Race");
+			assertEquals(before[0], typing.getScript().getScript());
+			assertTrue("the model's own text can be read", danger.getTableFunction().contains("Race"));
+			return null;
+		});
+		on(() -> {
 			assertEquals(told.toString(), 1, told.size());
 			assertTrue(told.get(0), told.get(0).contains("- DangerToSelf in " + danger.getMFrag().getName()));
-			assertFalse(told.get(0), told.get(0).contains("CloakMode"));
-			assertTrue(textOf(opened).contains("Kind"));
-			assertFalse("a table that was only opened has nothing to save",
-					editor.getClassicViews().typedInTables().containsKey(resident("StarshipClass")));
 			return null;
 		});
 	}
 
-	private static String textOf(CPTFrame table) {
-		return OpenTables.textOf(textIn(table.getContentPane()));
+	private void rename(ResidentNode node, String name) {
+		JTree tree = editor.getModelTree().getTree();
+		editor.getModelTree().rename(node);
+		((JTextField) ((DefaultCellEditor) tree.getCellEditor()).getComponent()).setText(name);
+		assertTrue(tree.stopEditing());
 	}
 
 	/** Opening a table is no change, whatever its text looks like. */
@@ -486,25 +462,9 @@ public class EditorWindowTest {
 	public void aTableThatWasOnlyOpenedIsNotAskedAbout() throws Exception {
 		for (String name : Arrays.asList("DangerToSelf", "OperatorSpecies", "ZoneMD", "SRDistance")) {
 			openTable(resident(name));
+			assertFalse(name, on(() -> editor.hasTypedInTables()));
 		}
-		assertTrue(on(() -> editor.getClassicViews().typedInTables()).isEmpty());
-	}
-
-	@Test
-	public void theQuestionNamesAtMostFiveTables() throws Exception {
-		on(() -> {
-			assertEquals(3, editor.tablesQuestion(Arrays.asList("A")).getOptions().length);
-			assertEquals(1, lines("A"));
-			assertEquals("the sentence, and a line for each", 6, lines("A", "B", "C", "D", "E"));
-			assertEquals("and how many more", 7, lines("A", "B", "C", "D", "E", "F", "G", "H"));
-			Object[] all = (Object[]) editor.tablesQuestion(Arrays.asList("A", "B", "C", "D", "E", "F", "G", "H")).getMessage();
-			assertTrue(((JLabel) all[6]).getText().contains("3"));
-			return null;
-		});
-	}
-
-	private int lines(String... tables) {
-		return ((Object[]) editor.tablesQuestion(Arrays.asList(tables)).getMessage()).length;
+		assertEquals(Collections.emptyList(), asked);
 	}
 
 	/** With all that it opened: the map, a table and the options. */

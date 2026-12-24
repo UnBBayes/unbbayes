@@ -180,11 +180,11 @@ class ModelTree extends JPanel {
 		applyTheme();
 	}
 
-	/** @return whether a node in an MFrag's closed row has a problem, which nobody would see */
-	private boolean hidesProblem(MFrag mfrag) {
+	/** @return the first node with a problem in an MFrag's closed row, where nobody would see it; null for none */
+	private Node hiddenProblem(MFrag mfrag) {
 		DefaultMutableTreeNode row = rows.get(mfrag);
-		return row != null && !tree.isExpanded(new TreePath(row.getPath()))
-				&& childrenOf(mfrag).stream().anyMatch(problems::containsKey);
+		return row == null || tree.isExpanded(new TreePath(row.getPath())) ? null
+				: childrenOf(mfrag).stream().filter(problems::containsKey).findFirst().orElse(null);
 	}
 
 	private void remember(TreeExpansionEvent event, boolean opened) {
@@ -544,7 +544,9 @@ class ModelTree extends JPanel {
 
 		@Override
 		String problem(Object element) {
-			return element instanceof MFrag && hidesProblem((MFrag) element) ? getWords().get("problemInMFrag") : problems.get(element);
+			Node hidden = element instanceof MFrag ? hiddenProblem((MFrag) element) : null;
+			return hidden == null ? problems.get(element)
+					: getWords().get(Part.of(hidden) == Part.RESIDENT ? "tableProblemInMFrag" : "problemInMFrag");
 		}
 
 		@Override
