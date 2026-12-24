@@ -36,31 +36,52 @@ final class BuildProgress {
 	/** A question about networks or UnBBayes ("How do I build a network?"), not a request. */
 	private static final Pattern QUESTION = Pattern.compile("^\\W*(?:how|what|why|where|when|which|who|is|are|does|do|did"
 			+ "|can i|could i|should|como|o que|por que|porque|onde|quando|qual|quais|quem|existe|é possível|posso)\\b", FLAGS);
-	/** A request for one part of a network ("Add a node Rain to the network"). */
-	private static final Pattern ONE_PART = Pattern.compile("^\\W*(?:please\\s+|por favor,?\\s+)?(?:add|create|make|build|insert"
-			+ "|adicione|acrescente|crie|faça|insira|monte)\\s+(?:(?:a|an|one|the|um|uma|o)\\s+)?(?:(?:new|novo|nova)\\s+)?"
-			+ "(?:node|variable|edge|arc|arrow|nó|variável|aresta|arco|ligação)\\b", FLAGS);
+	/** A request for parts of a network ("Add nodes Rain and Snow to the network"). */
+	private static final Pattern PARTS = Pattern.compile("^\\W*(?:please\\s+|por favor,?\\s+)?(?:add|create|make|build|insert|connect"
+			+ "|link|adicione|acrescente|crie|faça|insira|monte|conecte|ligue)\\s+(?:(?:an?|the|one|two|three|some|more|another|new|\\d+"
+			+ "|uma?|o|os|as|dois|duas|três|mais|outr[oa]s?|nov[oa]s?|alguns|algumas)\\s+)*"
+			+ "(?:nodes?|variables?|edges?|arcs?|arrows?|nó|nós|variável|variáveis|arestas?|arcos?|setas?|ligação|ligações)\\b", FLAGS);
 	/**
-	 * Words of a user who wants a say in the numbers, or to follow along: a question to them then
-	 * ends the turn, as in any conversation. When in doubt it matches, because a wrong match only
-	 * leaves the build to the model, as before, and a miss would take a decision from the user.
+	 * Any mention of numbers or tables. The user may want to give, guard or skip them, in more ways
+	 * than a list can hold, so the numbers are theirs unless {@link #HANDED_OVER} says otherwise.
 	 */
-	private static final Pattern USER_DECIDES = Pattern.compile("\\b(?:step by step|step-by-step|walk me|teach|tutorial|lesson"
-			+ "|explain(?:ing)? (?:as|each|every)|with me|together|ask me|check with me|my (?:own )?(?:numbers|estimates|data)"
-			+ "|let me (?:choose|give|set|check|decide|review|fill|do|pick|enter|provide)"
-			+ "|i(?:'ll| will|'d like to| would like to| want to| can) (?:choose|give|set|check|decide|review|fill|do|pick|enter|provide|tell)"
-			+ "|before (?:you )?(?:fill|set|us)\\w*"
-			+ "|passo a passo|me (?:ensine|guie|pergunte|explique|mostre como)|ensine|ensinar|tutorial|aula|lição"
-			+ "|explicando|explique cada|comigo|juntos|juntas|pergunte|confirme|meus (?:próprios )?(?:números|dados)"
-			+ "|minhas (?:próprias )?(?:estimativas|probabilidades)"
-			+ "|(?:eu )?(?:quero|vou|gostaria de|posso) (?:escolher|dar|definir|conferir|decidir|revisar|preencher|informar|dizer|passar)"
-			+ "|deixe?(?:-me| que eu| eu)|antes de (?:preencher|usar|definir))\\b", FLAGS);
+	private static final Pattern NUMBERS = Pattern.compile("%|\\b(?:numbers?|numeric\\w*|figures|values?|probabilit\\w+|estimat\\w+|tables?"
+			+ "|cpts?|percent\\w*|priors?|números?|valor(?:es)?|probabilidades?|estimativas?|estim[ae]\\w*|tabelas?|porcentage\\w+"
+			+ "|percentua\\w+)\\b", FLAGS);
+	/** The user has no numbers, or tells the assistant to choose them. */
+	private static final Pattern HANDED_OVER = Pattern.compile("\\b(?:"
+			+ "(?:don't|do not) have (?:any |the |real )?(?:numbers|probabilities|estimates|data)|have no (?:numbers|probabilities|estimates|data)"
+			+ "|your (?:own )?(?:best |realistic )?(?:judge?ment|estimates?|guess(?:es)?|numbers|probabilities)"
+			+ "|you (?:can )?(?:choose|pick|decide|estimate)"
+			+ "|não tenho (?:os |as |nenhum |nenhuma )?(?:números?|probabilidades?|estimativas?|dados)"
+			+ "|(?:seu|teu) (?:próprio |melhor )?(?:julgamento|critério|bom senso)|(?:suas|tuas) (?:próprias |melhores )?(?:estimativas|probabilidades)"
+			+ "|seus (?:próprios )?números|você (?:pode )?(?:escolh\\w+|decid\\w+|defin\\w+|estim\\w+))\\b", FLAGS);
+	/**
+	 * Words of a user who wants a say, sets the pace or wants to learn: a question to them then ends
+	 * the turn, as in any conversation. They win over {@link #HANDED_OVER}. The list is broad on
+	 * purpose: a wrong match only leaves the build to the model, as before #3069, and a miss would
+	 * take a decision from the user.
+	 */
+	private static final Pattern USER_DECIDES = Pattern.compile("\\b(?:"
+			// a say in it
+			+ "ask|asking|wait (?:for|until|before)|confirm\\w*|approv\\w+|check (?:with|them|it|the|each|before)|review|from me|you need"
+			+ "|let me|let us|let's|i'll|i will|i'm going to|i am going to|we'll|we will|i can|my own"
+			+ "|i(?: want|'d like| would like) to (?!build|create|make|have|see|get)"
+			+ "|(?:don't|do not|never|not|without) (?:\\w+ ){0,2}(?:invent\\w*|mak(?:e|ing)|guess\\w*|assum\\w+|estimat\\w+|us(?:e|ing)|choos\\w+)"
+			+ "|pergunt\\w+|confirme\\w*|aprov\\w+|confer\\w+|revis\\w+|de mim|você precisa|espere|deix[ae]\\w*|vou|vamos|eu mesm[oa]|posso"
+			+ "|quero (?!uma|criar|montar|construir|fazer|ver|que você)|gostaria de (?!uma|criar|montar|construir|ter|ver)"
+			+ "|(?:não|sem|nunca) (?:\\w+ ){0,2}(?:invent\\w+|chut\\w+|adivinh\\w+|estim\\w+|us[ea]\\w*|suponh\\w+|escolh\\w+)"
+			// the pace
+			+ "|step by step|step-by-step|at a time|one by one|slowly|with me|together|passo a passo|(?:de cada|por) vez|uma? (?:a|por) uma?"
+			+ "|devagar|comigo|junt[oa]s"
+			// to learn
+			+ "|learn|teach\\w*|tutorial|lesson|guide|walk me|show me how|explain\\w*|understand|aprend\\w+|ensin\\w+|gui[ae]|guiar|aula|lição"
+			+ "|expli\\w+|entender|mostr\\w+ como"
+			+ ")\\b", FLAGS);
 	/** Words of a user who wants the structure alone. */
-	private static final Pattern NO_TABLES = Pattern.compile("\\b(?:(?:only|just) the (?:structure|nodes|graph)|structure only"
-			+ "|without (?:the |any )?(?:tables|numbers|probabilities)|no (?:tables|probabilities)"
-			+ "|(?:don't|do not) (?:fill|set|compile|add (?:the |any )?(?:tables|numbers))"
-			+ "|leave the (?:tables|numbers)|(?:só|somente|apenas) (?:a estrutura|os nós|o grafo)"
-			+ "|sem (?:as |os )?(?:tabelas|números|probabilidades)|não (?:preencha|defina|compile))\\b", FLAGS);
+	private static final Pattern STRUCTURE_ONLY = Pattern.compile("\\b(?:(?:only|just)(?: the)? (?:structure|nodes|graph|arrows|arcs|skeleton)"
+			+ "|structure only|(?:don't|do not) (?:fill|set|compile)|later|(?:só|somente|apenas) (?:a |os |as |o )?(?:estrutura|nós|grafo|setas)"
+			+ "|não (?:preencha|defina|compile)|mais tarde)\\b", FLAGS);
 
 	/** Nodes whose table a tool set since the last change to its size, in lower case. */
 	private final Set<String> given = new HashSet<String>();
@@ -71,15 +92,18 @@ final class BuildProgress {
 
 	/**
 	 * Whether {@code text} asks for a whole network and leaves the numbers to the assistant. False
-	 * when the user wants to go step by step, to give or check the numbers, or to have no tables.
+	 * when it mentions numbers without handing them over, or when the user wants a say, to go at
+	 * their own pace, to learn, or to have no tables.
 	 */
 	static boolean isRequest(String text) {
 		if (text == null) {
 			return false;
 		}
 		String t = text.replace('\u2019', '\''); // a curly apostrophe, as in "I\u2019ll"
-		return NETWORK.matcher(t).find() && !QUESTION.matcher(t).find() && !ONE_PART.matcher(t).find()
-				&& (BUILD.matcher(t).find() || !OPEN.matcher(t).find()) && !USER_DECIDES.matcher(t).find() && !NO_TABLES.matcher(t).find();
+		return NETWORK.matcher(t).find() && (BUILD.matcher(t).find() || !OPEN.matcher(t).find())
+				&& !QUESTION.matcher(t).find() && !PARTS.matcher(t).find()
+				&& (!NUMBERS.matcher(t).find() || HANDED_OVER.matcher(t).find())
+				&& !USER_DECIDES.matcher(t).find() && !STRUCTURE_ONLY.matcher(t).find();
 	}
 
 	/** Takes note of the edits of one step that worked, in their order. */

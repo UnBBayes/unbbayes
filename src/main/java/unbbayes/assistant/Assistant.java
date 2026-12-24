@@ -1312,7 +1312,7 @@ public class Assistant {
 				return finish(unfinished(phrase("The model wrote a step that Ollama could not read, several times. "
 						+ "Ask again, or try a larger model.",
 						"O modelo escreveu várias vezes um passo que o Ollama não conseguiu ler. "
-								+ "Peça de novo ou tente um modelo maior.")),
+								+ "Peça de novo ou tente um modelo maior."), made),
 						steps, null, made, sources);
 			}
 			listener.draft("");
@@ -1373,7 +1373,7 @@ public class Assistant {
 					messages.add(new JSONObject().put("role", "user").put("content", PROMISE_NOTE));
 					continue;
 				}
-				return finish(unfinished(reply.getText()), steps, null, made, sources);
+				return finish(unfinished(reply.getText(), made), steps, null, made, sources);
 			}
 			if (!askFirst) {
 				int before = made.size() + turnShown.size();
@@ -1426,7 +1426,7 @@ public class Assistant {
 		}
 		listener.draft("");
 		messages.add(reply.getMessage());
-		return finish(unfinished(reply.getText()), steps, null, made, sources);
+		return finish(unfinished(reply.getText(), made), steps, null, made, sources);
 	}
 
 	/**
@@ -1448,13 +1448,21 @@ public class Assistant {
 		if (build.isShown()) {
 			return null;
 		}
-		arrange(made);
-		ActionResult result = workspace.show(new JSONObject());
+		ActionResult result = showBuild(made);
 		if (!result.isOk()) {
 			return build.tryAgain() ? String.format(NOT_SHOWN_NOTE, summary(result)) : null;
 		}
-		shown(result);
 		return build.askForAnswer() ? String.format(FINISHED_NOTE, result.toJSON()) : null;
+	}
+
+	/** Arranges, compiles and shows a build whose tables are all in. */
+	private ActionResult showBuild(List<Change> made) {
+		arrange(made);
+		ActionResult result = workspace.show(new JSONObject());
+		if (result.isOk()) {
+			shown(result);
+		}
+		return result;
 	}
 
 	/** Arranges a build's network in layers if the model has not (#1729, #3069), as a change the user can undo. */
@@ -1477,7 +1485,7 @@ public class Assistant {
 	 * {@code text}, and what a build still lacks when it ends without a working network (#3069), so
 	 * the user is never left to find out. The names come from the network, not from the model.
 	 */
-	private String unfinished(String text) {
+	private String unfinished(String text, List<Change> made) {
 		JSONObject network = build == null ? null : described();
 		if (network == null || network.optJSONArray("nodes") == null || network.getJSONArray("nodes").length() == 0) {
 			return text;
@@ -1487,7 +1495,7 @@ public class Assistant {
 		if (!missing.isEmpty()) {
 			left = phrase("The network isn't finished. These nodes still need their tables: ",
 					"A rede não está pronta. Estes nós ainda precisam das tabelas: ") + String.join(", ", missing) + ".";
-		} else if (!build.isShown()) {
+		} else if (!build.isShown() && !showBuild(made).isOk()) { // the last rounds may end before it was shown
 			left = phrase("The tables are filled in, but the network isn't compiled.",
 					"As tabelas estão preenchidas, mas a rede não está compilada.");
 		} else {

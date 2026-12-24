@@ -211,25 +211,87 @@ public class AssistantFinishesBuildsTest {
 		assertTrue(session.isCompiled());
 	}
 
+	/**
+	 * The conversation of the review of #3103: "don't invent" keeps the question, and nothing is
+	 * filled in behind the user's back.
+	 */
+	@Test
+	public void aUserWhoForbidsInventedNumbersIsAsked() throws Exception {
+		model.calls(null, NODES).text("How common is flu?");
+		assertEquals("How common is flu?",
+				assistant.ask("Build a network for flu, but don't invent any probabilities.").getText());
+		assertEquals(2, model.requests.size());
+		assertEquals(2, run("describe_network", "{}").getJSONArray("defaultTables").length());
+	}
+
+	/** At the round limit, a build with all its tables is still arranged and shown, without the model. */
+	@Test
+	public void aBuildWithAllItsTablesIsShownAtTheRoundLimit() throws Exception {
+		model.calls(null, NODES).calls(null, "set_cpt", RAIN, "set_cpt", WET);
+		for (int i = 2; i < Assistant.MAX_ROUNDS; i++) {
+			model.calls(null, "describe_network", "{}");
+		}
+		model.text("I ran out of steps.");
+		Assistant.Turn turn = assistant.ask(ASK);
+		assertWorks(turn);
+		assertEquals("I ran out of steps.", turn.getText());
+	}
+
 	@Test
 	public void requestsThatLeaveTheNumbersToTheAssistant() {
-		for (String yes : new String[] { ASK, "Create a network about flight delays",
-				"Can you build a network for a car that won't start?",
-				"Build me a network from scratch about flights. I don't have any numbers, so use your best judgment.",
-				"I need a Bayesian network for flu, fever and cough",
+		assertRequests(true, ASK, "Create a network about flight delays", "Build me a network", "Make a network for flu.",
+				"Can you build a network for a car that won't start?", "I want to build a network for flu",
+				"I need a Bayesian network for flu, fever and cough", "I'd like a network about credit risk",
+				"Build a network for whether I'm late: oversleeping or traffic. Then show me it working.",
+				"Build me a network from scratch about whether my flight will be delayed: bad weather and a late incoming "
+						+ "plane both cause delays. I don't have any numbers, so use your best judgment.",
+				"Build a network for flu; you choose the numbers", "Build a network for flu with your own estimates",
 				"Monte uma rede para o porquê de a grama estar molhada: chuva ou o irrigador.",
-				"Crie uma rede do zero sobre atrasos de voo", "Abra uma rede nova e monte uma sobre gripe" }) {
-			assertTrue(yes, BuildProgress.isRequest(yes));
-		}
-		for (String no : new String[] { null, "Hello", "How do I build a network?", "Now open a new network with Moon.", "Add a node Rain to the network",
-				"Build this with me, step by step: Rain causes WetGrass.", "Teach me to build a small network",
-				"Build a network for wet grass, but ask me for the numbers", "Build a network. I\u2019ll give you the numbers.",
-				"Build a network and let me check the tables before you compile", "Build a network with my own numbers",
-				"Build just the structure of a network for flu", "Build a network without numbers",
-				"Create a moderate network for me, like a live tutorial: explain each step as you build it",
-				"Como monto uma rede?", "Monte uma rede passo a passo", "Monte uma rede comigo sobre gripe",
-				"Monte uma rede; eu quero dar os números", "Monte só a estrutura de uma rede", "Crie um nó Chuva na rede" }) {
-			assertFalse(no, BuildProgress.isRequest(no));
+				"Crie uma rede do zero sobre atrasos de voo", "Abra uma rede nova e monte uma sobre gripe",
+				"Quero uma rede sobre gripe e febre", "Crie uma rede sobre gripe. Não tenho números, use suas estimativas.",
+				"Monte uma rede sobre gripe e você escolhe os números");
+	}
+
+	/** In all of these the user keeps the numbers or the pace, wants to learn, or wants less than a network. */
+	@Test
+	public void requestsThatKeepSomethingForTheUser() {
+		assertRequests(false, null, "Hello", "How do I build a network?", "Now open a new network with Moon.",
+				"Como monto uma rede?");
+		// gives or guards the numbers (the first ones from the review of #3103)
+		assertRequests(false, "Build a network for flu. What numbers do you need from me?",
+				"Build a network for flu, but don't invent any probabilities.",
+				"Build a network for flu. I have the numbers for each table.", "Crie uma rede sobre gripe, mas não invente números.",
+				"Build a network for flu and ask for the probabilities", "Build a network for flu, asking me about each table",
+				"Build a network for flu but don't make up numbers", "Build a network for flu and don't guess the numbers",
+				"Build a network for flu. I'm going to give you the probabilities", "Build a network for flu. I will send the probabilities next",
+				"Build a network for flu using my probabilities", "Build a network for flu. Use only the numbers I give you",
+				"Build a network for flu. Wait for my approval on the numbers", "Build a network for flu; show me the numbers so I can approve them",
+				"Monte uma rede sobre gripe. Eu tenho os números", "Monte uma rede sobre gripe. Eu te dou os números",
+				"Monte uma rede sobre gripe. Vou te passar as probabilidades", "Monte uma rede sobre gripe perguntando cada tabela",
+				"Build a network. I\u2019ll give you the numbers.", "Build a network with my own numbers",
+				"Build a network and let me check the tables before you compile", "Monte uma rede; eu quero dar os números",
+				"Build a network for flu, but don't make anything up", "Monte uma rede sobre gripe sem inventar nada",
+				"Build a network where 30% of days are rainy", "Build a network for flu. What do you need from me?",
+				"I don't have the numbers yet. Build a network for flu and ask me for each one.");
+		// their own pace
+		assertRequests(false, "Build this with me, step by step: Rain causes WetGrass.", "Build a network for flu, one table at a time",
+				"Build a network for flu and go through the tables one by one", "Monte uma rede sobre gripe, uma tabela de cada vez",
+				"Monte uma rede passo a passo", "Monte uma rede comigo sobre gripe");
+		// to learn
+		assertRequests(false, "Teach me to build a small network", "Show me how to build a network", "I want to learn to build a network",
+				"I want to build a network, can you guide me?", "Explain how to build a Bayesian network", "Me ensina a montar uma rede",
+				"Me mostra como montar uma rede", "Quero aprender a montar uma rede", "Explique como montar uma rede",
+				"Create a moderate network for me, like a live tutorial: explain each step as you build it");
+		// no tables, or only parts
+		assertRequests(false, "Build a network for flu. We'll fill in the tables later", "Build a network for flu with just nodes and arrows",
+				"Monte uma rede sobre gripe e deixe as tabelas vazias", "Build just the structure of a network for flu",
+				"Build a network without numbers", "Monte só a estrutura de uma rede", "Add a node Rain to the network",
+				"Add nodes Rain and Snow to the network", "Add two new nodes to the network", "Crie um nó Chuva na rede");
+	}
+
+	private static void assertRequests(boolean expected, String... texts) {
+		for (String text : texts) {
+			assertEquals(text, expected, BuildProgress.isRequest(text));
 		}
 	}
 }
