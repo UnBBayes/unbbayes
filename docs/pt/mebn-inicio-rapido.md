@@ -23,19 +23,21 @@ em português; entre parênteses, os da interface em inglês.
 
 ## 1. Baixe o UnBBayes
 
-Na versão do núcleo no GitHub, por exemplo [v4.49.0](https://github.com/UnBBayes/unbbayes/releases/tag/v4.49.0),
-baixe `unbbayes-<versão>.zip` (`unbbayes-4.49.0.zip`, 16 MB).
+Na versão do núcleo no GitHub, por exemplo [v4.52.0](https://github.com/UnBBayes/unbbayes/releases/tag/v4.52.0),
+baixe `unbbayes-<versão>.zip` (`unbbayes-4.52.0.zip`, 18 MB).
 
 ## 2. Baixe o plug-in MEBN
 
-Na versão de **plug-ins** mais recente, por exemplo
-[plugins-v4.49.0-p2](https://github.com/UnBBayes/unbbayes/releases/tag/plugins-v4.49.0-p2), baixe
-`unbbayes.prs.mebn-<versão>-dist.zip` (`unbbayes.prs.mebn-1.21.0-dist.zip`, 16 MB).
+Na versão mais recente do **MEBN**, por exemplo
+[mebn-v1.24.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.24.0), baixe
+`unbbayes.prs.mebn-<versão>-dist.zip` (`unbbayes.prs.mebn-1.24.0-dist.zip`, 16 MB).
 
 !!! tip "Pegue o mais novo"
-    A versão do núcleo também tem um ZIP do MEBN, o que era o atual quando o núcleo saiu
-    (`unbbayes.prs.mebn-1.20.20-dist.zip` na v4.49.0). Os dois servem para esta página; a versão de plug-ins
-    tem o mais novo.
+    A versão do núcleo também tem um ZIP do MEBN, o que era o atual quando o núcleo saiu. Os dois servem para esta página, mas um
+    mais antigo dá uma resposta um pouco diferente, e a versão do MEBN tem o mais novo.
+
+!!! note "Qual núcleo"
+    O MEBN 1.24.0 precisa do UnBBayes 4.49.0 ou mais novo. Num UnBBayes mais antigo, fique com o MEBN 1.23.3.
 
 ## 3. Descompacte os dois
 
@@ -43,8 +45,8 @@ Descompacte `unbbayes-<versão>.zip` onde quiser. Depois descompacte o ZIP do ME
 criada. Num terminal:
 
 ```sh
-unzip unbbayes-4.49.0.zip
-unzip unbbayes.prs.mebn-1.21.0-dist.zip -d unbbayes-4.49.0/plugins
+unzip unbbayes-4.52.0.zip
+unzip unbbayes.prs.mebn-1.24.0-dist.zip -d unbbayes-4.52.0/plugins
 ```
 
 ## 4. Abra o UnBBayes
@@ -99,10 +101,12 @@ O UnBBayes monta a *rede bayesiana específica da situação* (SSBN) para a perg
 O perigo para a nossa nave é *Un* (inaceitável) com 74,43 %. [Um primeiro modelo MEBN e uma consulta](mebn.md)
 explica por quê, e o que muda quando chega um novo relatório de sensor.
 
-!!! note "74,58 % em vez de 74,43 %?"
-    Você tem o MEBN 1.23.1 ou anterior. O modelo de exemplo dessas versões tem um erro de digitação no script de
-    `SRDistance`, e por isso um relatório de sensor não diz nada sobre a distância de uma nave. O MEBN 1.24.0
-    corrige o erro ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)).
+!!! note "74,51 % ou 74,58 % em vez de 74,43 %?"
+    Você tem uma versão anterior do MEBN: a 1.23.3 responde 74,51 %, e a 1.23.2 e as mais antigas respondem 74,58 %. O
+    modelo de exemplo delas tem um erro de digitação no script de `SRDistance`, e por isso um relatório de sensor não diz nada
+    sobre a distância de uma nave ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)). As versões anteriores à 1.23.3 também
+    mudam a ordem dos passos de tempo quando carregam a situação ([#3311](https://github.com/UnBBayes/unbbayes/issues/3311)). O MEBN
+    1.24.0 não tem nenhuma das duas falhas.
 
 ## Quanto tempo leva
 

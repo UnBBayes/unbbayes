@@ -796,6 +796,13 @@ public class GuiResources extends ListResourceBundle {
 		{"nodeListFilter", "Filter nodes"},
 		{"nodeListEmpty", "No nodes yet."},
 		{"nodeListNoMatch", "No nodes match \"{0}\""},
+		{"nodeValuesAll", "Show all {0}"},
+		{"nodeObserved", "observed"},
+		{"nodeValuesTakeBack", "Take back {0}"},
+		{"zoomBoxIn", "Zoom in"},
+		{"zoomBoxOut", "Zoom out"},
+		{"zoomBoxFit", "Fit"},
+		{"zoomBoxFitHint", "Show everything"},
 
 		// the bounds display under the evidence tree (#2589): interval answers from the tables' ranges
 		{"boundsTitle", "Bounds from the tables' ranges"},
