@@ -12,7 +12,7 @@ public class OwlPropertyTest {
 		return new OwlProperty(address, OwlProperty.Kind.OBJECT, null).isProwlItself();
 	}
 
-	/** An RL model has its own copy of PR-OWL, and its 45 properties were listed among the user's. */
+	/** An RL model has its own copy of PR-OWL, whose properties were listed among the user's. */
 	@Test
 	public void theRlVersionOfProwlIsProwlToo() {
 		assertTrue(isProwlItself("http://www.pr-owl.org/pr-owl2.owl#hasArgument"));
