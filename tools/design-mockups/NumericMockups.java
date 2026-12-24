@@ -1156,12 +1156,8 @@ public final class NumericMockups {
 				words(g, (int) v + (v == 20 ? years : ""), 252 * v / 20 + (v == 0 ? 0 : v == 20 ? 2 : 0), 105, Font.PLAIN, 11f, DesignKit.p.mutedText(), v == 0 ? -1 : v == 20 ? 1 : 0);
 			}
 		}));
-		JRadioButton is = new JRadioButton(t("It is", "É"));
-		is.setOpaque(false);
-		is.setEnabled(false);
-		is.setFont(DesignKit.font(Font.PLAIN, 13f));
-		JComponent know = DesignKit.column(DesignKit.strong(t("What do you know about it?", "O que você já sabe?")), DesignKit.gap(6), CoreMockups.radio(t("Nothing yet", "Nada ainda"), true), DesignKit.gap(4), DesignKit.row(6, tight(t("From", "De"), false), pick(60, "0"), DesignKit.body(t("to", "a")), pick(60, "5"), DesignKit.body(years.trim()), DesignKit.push()), DesignKit.gap(4), DesignKit.row(4, is, DesignKit.push()),
-				DesignKit.pad(PlugInKit.quiet(t("One exact value can't be used, because nothing is known inside a step.", "Um valor exato não pode ser usado, porque nada se sabe dentro de um passo."), 225), 0, 22, 0, 0));
+		JComponent know = DesignKit.column(DesignKit.strong(t("What do you know about it?", "O que você já sabe?")), DesignKit.gap(6), CoreMockups.radio(t("Nothing yet", "Nada ainda"), true), DesignKit.gap(4), DesignKit.row(6, tight(t("From", "De"), false), pick(60, "0"), DesignKit.body(t("to", "a")), pick(60, "5"), DesignKit.body(years.trim()), DesignKit.push()), DesignKit.gap(4), DesignKit.row(6, tight(t("It is", "É"), false), DesignKit.fixed(DesignKit.field("", ""), 60), DesignKit.body(years.trim()), DesignKit.push()),
+				DesignKit.pad(PlugInKit.quiet(t("A value counts as its whole step: 8.4 years as 5 to 10.", "Um valor conta como o passo inteiro: 8,4 anos como 5 a 10."), 225), 0, 22, 0, 0));
 		JComponent right = inspector(age, CoreMockups.head(t("What to expect", "O que esperar"), null), DesignKit.gap(6), plot, DesignKit.gap(6), PlugInKit.say(t("Most likely <b>5 to 10 years</b>: 40.0%.", "O mais provável é <b>5 a 10 anos</b>: 40,0%."), 250), DesignKit.gap(4), PlugInKit.quiet(t("There is no average, because you filled in the chance of each step and nothing inside it.", "Não há média, porque você preencheu a chance de cada passo e nada dentro dele."), 250), DesignKit.gap(10),
 				DesignKit.row(6, DesignKit.body(t("Chance of", "Chance de")), pick(56, "10"), DesignKit.body(t("or more", "ou mais")), DesignKit.push(), DesignKit.strong(DesignKit.percent(.3))), DesignKit.gap(16), know);
 		JComponent page = CoreMockups.document(1, null, list, net, right);

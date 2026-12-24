@@ -204,7 +204,9 @@ Checked with a small script on the machine, with a limit at 90. *Flat* is what t
 
 - The card has flat steps and names the most likely one. A small box and the tree do the same: *5 to 10, 40.0 %*.
 - There is no average and no *9 of 10*, and the panel says why. A screen reader hears *Most likely 5 to 10 years, 40.0 percent*.
-- **Chance of … or more** and **From … to** offer only the ends of its steps, in lists. **It is** is off.
+- **Chance of … or more** and **From … to** offer only the ends of its steps, in lists.
+- **It is** takes any value on the scale, and the value counts as its whole step: 8.4 years gives the same answers as *5 to 10*, because nothing that depends on this number can see more than the step. A value at an end counts as the step that starts there, and the highest value as the last step.
+- **The value stays as typed,** in the panel, on the card and in the file, with the words *counts as 5 to 10*.
 - A formula or a curve in another node can't use it: *Machine age has no value inside its steps, so a formula can't use it. Use limits at 0, 5, 10 or 20.*
 
 ### When one step holds nearly everything
@@ -222,7 +224,8 @@ Checked with a small script on the machine, with a limit at 90. *Flat* is what t
 
 - **When:** one step holds more than half of the belief about a number, and a node with evidence below it uses the number's *value*. A limit, such as the alarm's, is always the end of a step, so nothing is said there. The engine decides it in one function, so that files, the web and AI tools can say it too.
 - **The card** says *! one wide step* in place of ≈. **The panel** says how wide it is, above the numbers.
-- **Add steps there** cuts the fullest step and the two beside it into 8 parts each, and again until no step holds more than half. That took two or three rounds in the seven readings tried. A first or last step with no end gets 7 new ends instead: the first as far away as the step beside it is wide, and each one after that twice as far from the one before. The new ends stand in *Accuracy* as the person's own, and *Undo* takes them away.
+- **Add steps there** cuts the fullest step and the two beside it into 8 parts each, and again until no step holds more than half. That took two or three rounds in the seven readings tried. A first or last step with no end gets 7 new ends instead: the first as far away as the step beside it is wide, and each one after that twice as far from the one before. The new ends stand in *Accuracy* as the person's own.
+- **The button also raises *Steps*** by the number of new ends. The engine fills up *to* that number and counts the person's own ends, so with *Steps* still at 32 the new ends would push out the automatic ones: the reading of 130 would be right, and a later reading of 80 would give 54.9 to 98.4 in place of 76.7 to 83.3. One *Undo* takes back both, the ends and the number.
 - **Without the button:** when another node has a table of its own for these steps, they can't change. Then only the text stands there. The same when more steps make a table too large.
 
 ### What do you know about it?
@@ -335,7 +338,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 |---|---|
 | No card and no result in the window: a network with one continuous node **doesn't compile**, and says *Junction tree cannot handle continuous nodes…* | The curve and the average on the card, and more in the panel ([Beliefs](#beliefs)) |
 | In text mode, *Gaussian Mixture* prints an average and a variance: `C2=7.7,34.11`. It is marked as out of date, and evidence doesn't change its numbers | It stays as it is for old nodes. For the new ones, text mode prints the average, the standard deviation and the chance of each step. Taking *Gaussian Mixture* away would need its own yes from Rommel. |
-| Evidence isn't possible in the window, because the network doesn't compile. In text mode it is accepted and changes nothing | **It is…** for a value ([What do you know about it?](#what-do-you-know-about-it)), **From… to…** for a part of the scale. What you type is never changed. Not for a value when you filled in shares ([Shares you fill in](#shares-you-fill-in)). For an old node, text mode says that its evidence changes nothing |
+| Evidence isn't possible in the window, because the network doesn't compile. In text mode it is accepted and changes nothing | **It is…** for a value ([What do you know about it?](#what-do-you-know-about-it)), **From… to…** for a part of the scale. What you type is never changed. When you filled in shares, a value counts as its whole step ([Shares you fill in](#shares-you-fill-in)). For an old node, text mode says that its evidence changes nothing |
 | Uncertain evidence: not possible | Not in the first version: the engine has no such evidence for numbers. For a reading that can be wrong, add a node *Reading* that depends on the number. When it falls in one wide step, the panel says so, with **Add steps there** ([When one step holds nearly everything](#when-one-step-holds-nearly-everything)) |
 | Nothing says how good an answer is | A quiet **≈** on each answer that is close and not exact, and why in the panel. Nothing on an exact one. In the first version every average has it. Screen readers say *approximate* |
 | The probability of the evidence is shown for states | Not shown when a real number is observed, because it isn't a probability there. *How it was calculated…* says so. With **Whole numbers only** it is shown |
@@ -395,7 +398,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Core 5.2: value of information (#1041) | Refused when the question is about a number: the engine measures it over states. A number that could be observed is left out of the list, and a line says so |
 | Core 5.2: do-intervention (#1042) | *Set it to a value*, in the same place as **It is**. ≈ stands where the answer is close, as everywhere: Alarm, which only has a limit, stays exact |
 | Core 5.2: choosing the way to calculate (#1044) | The junction tree works. The others are refused, naming the node, until each has its own rule |
-| Core 5.2: most likely combination (#1003), and *MPE* and *LPE* of today's LPE plug-in | Refused at first, in the plug-in already in Core 4.53.0. The most likely step depends on how the steps are cut, so it would mislead |
+| Core 5.2: most likely combination (#1003), and *MPE* and *LPE* of today's LPE plug-in | Refused at first. Core does it, from 4.53.0, for every way of calculating that doesn't say it can handle numbers, so plug-ins installed today are covered. The most likely step depends on how the steps are cut, so it would mislead |
 | Core 5.2: joint questions (#303) | They ask about *from … to* for a number, not about one exact value. An exact value as evidence works |
 | Core 5.2: removing a node and keeping its effect (#275) | Refused at first for a number above a formula: the result usually isn't one of the shapes |
 | Learning from columns of numbers | Not in Learning 2.0. The design note gives it its own release; it has no issue yet |
@@ -439,6 +442,8 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | There is no average, because you filled in the chance of each step and nothing inside it. | Não há média, porque você preencheu a chance de cada passo e nada dentro dele. |
 | ! one wide step | ! um passo largo |
 | ! This can be far off · Nearly all of the answer is in one step, 108 to 200 °C. With more steps there it gets closer. · Add steps there | ! Pode estar longe do certo · Quase toda a resposta está em um só passo, de 108 a 200 °C. Com mais passos ali, ela fica mais próxima. · Acrescentar passos ali |
+| A value counts as its whole step: 8.4 years as 5 to 10. · counts as 5 to 10 | Um valor conta como o passo inteiro: 8,4 anos como 5 a 10. · conta como 5 a 10 |
+| Most likely combination can't calculate a network with numbers yet: Temperature. | A combinação mais provável ainda não calcula uma rede com números: Temperatura. |
 | This way to calculate gives only the steps. | Esta forma de calcular só dá os passos. |
 | This node is a number. This version can show it but not change it. | Este nó é um número. Esta versão pode mostrá-lo, mas não mudá-lo. |
 | Kept between 0 and 100, the average becomes 20.2 | Mantida entre 0 e 100, a média passa a ser 20,2 |
@@ -517,18 +522,18 @@ classDiagram
 
 ## Plan
 
-For **Core 4.53.0**, in the window of 4.x (#2804), after #2803. **Each refusal is built in the piece that makes it possible.** Until piece 4 is in, *Values* shows only with a start-up setting, so 4.53.0 can ship with #2803 alone.
+For **Core 4.53.0**, in the window of 4.x (#2804), after #2803. **Core refuses every way of calculating that doesn't say it can handle numbers,** and names the node and the way: *Most likely combination can't calculate a network with numbers yet: Temperature.* So a plug-in installed today is refused too, without a new release of it. **Each other refusal is built in the piece that makes it possible.** Until piece 4 is in, *Values* shows only with a start-up setting, so 4.53.0 can ship with #2803 alone.
 
 | Piece | Builds | Done when |
 |---|---|---|
-| 0 | `NumericSummary` with `below(v)`, and the function that says when one step holds too much, in the engine | On the machine, with nothing observed, with Alarm on, with 80 to 92 °C and with an empty highest value, at 8 and at 32 steps: the average and the *9 of 10* are within 0.5 % of the scale of direct integration, and the chance of 110 °C or more within 0.5 points. Also: whole numbers; *From 115* on a machine that isn't faulty; a decision still open, and one made. A reading of 130 is reported, a limit isn't, and after adding steps neither is. The time for the largest table allowed is measured |
+| 0 | `NumericSummary` with `below(v)`, and the function that says when one step holds too much, in the engine | On the machine, with nothing observed, with Alarm on, with 80 to 92 °C and with an empty highest value, at 8 and at 32 steps: the average and the *9 of 10* are within 0.5 % of the scale of direct integration, and the chance of 110 °C or more within 0.5 points. Also: whole numbers; *From 115* on a machine that isn't faulty; a decision still open, and one made. A reading of 130 is reported, a limit isn't, and after adding steps neither is. After adding steps for 130, a reading of 80 still gives 76.7 to 83.3. The time for the largest table allowed is measured |
 | 1 | A numeric node that comes from a file, also without the start-up setting: its states and its table are read-only, and a line says *This node is a number. This version can show it but not change it.* | A file with a numeric node opens, shows this and is saved without a change |
 | 1 | *Values*, the scale, one line without *When*, and the change from states, with their refusals: not a number, the ends, the standard deviation, a decision or a utility node under a number | A new node becomes a number and back; the question comes only when typed numbers would go away; Undo restores the network exactly |
 | 2 | All lines, *All cases*, the picture, *As text*, and what is wrong in a formula | Lines → text → lines gives the same lines, in a test with random distributions; what the lines can't show stays a text |
 | 3 | States that depend on a number, the three ways, with their refusals | The example gives the numbers of the pictures within 0.5 points; the curve keeps its two points through a file, also at 2000 and 3000 |
 | 4 | Card, tree, small window, the three kinds of evidence and what they refuse, ≈, *one wide step*, *too large* with its button and the field *Steps*, *Shares you fill in*; the question before saving `.dne` | A card is ready in 0.1 s for a node with three numbers above it, or draws its curve later. Saving as `.dne` never loses a distribution without a word; `save_network` refuses it, naming the node. Evidence reads back exactly as typed; after clearing it, the saved file is the same byte for byte |
 | 5 | The rest of the tab *Accuracy*: the picture and one's own ends | A limit of another node can't be removed; the size in the title line is the real one |
-| 6 | *Print table*, text mode, and the refusals of *Evaluate*, sampling, sensitivity, interval answers, and the LPE plug-in's *MPE* and *LPE* | Each has a test with a numeric node |
+| 6 | *Print table*, text mode, and what is shown when *Evaluate*, sampling, sensitivity, interval answers, *MPE* or *LPE* is refused | Each has a test with a numeric node. The refusal itself is in Core (#2803, part 4), and its test uses the LPE plug-in as published |
 | 7 | Tutorial and user guide, English and Portuguese | A new user builds the machine and observes 88 °C from the tutorial alone |
 
 Piece 5 and the rest of 6 can come one release later, but not the refusals in 6. For **Core 5.0** the same panels move to the new window. **The old form** for old continuous nodes must keep working in the windows of 4.53.0, 5.0 and 5.1: the converter comes with Core 5.2.
@@ -547,8 +552,7 @@ Piece 5 and the rest of 6 can come one release later, but not the refusals in 6.
 
 | Question | Who | Until then |
 |---|---|---|
-| Who refuses *MPE* and *LPE* for a numeric node: the LPE plug-in, in a release of its own, or Core on its behalf? The plug-in has them in today's window, and they would name a step, which depends on how the steps are cut | Uber TL | Drawn as refused |
-| Can the engine add the steps by itself, on the copy, when one step holds too much? | Core team, an issue of its own | The person presses **Add steps there** |
+| Adding the steps by itself, on the copy, when one step holds too much: wanted, as an issue of its own after 4.53.0 (Uber TL). How? | Core team | The person presses **Add steps there**. The button stays afterwards too, because it also improves the saved network |
 | Which file formats save a numeric node? | Core team, #2803 | `.net` and `.xml` |
 | The nodes of Naive Bayes in the converter | PM, #2914 | They stay as they are |
 
