@@ -416,10 +416,11 @@ public final class HeadlessMebn {
 
 		/**
 		 * @return the result as JSON: {@code {"precision":..,"algorithm":..,"pruningRan":..,"ssbn":{"nodes":n,"largestClique":c,
-		 *         "largestCliqueCells":..,"totalCells":..}, and "helperNodes":h after "nodes" if there are any (#2593),"provenance":{"engineVersion":..,"buildId":..,"modelSha256":..,
+		 *         "largestCliqueCells":..,"totalCells":..},"provenance":{"engineVersion":..,"buildId":..,"modelSha256":..,
 		 *         "knowledgeBaseSha256":..,"findingsSha256":..},"answers":[{"node":..,"arguments":[..],"ssbnNode":..,
 		 *         "states":[..],"marginals":[..],"precision":..}]}}; marginals are the float32 values written in their shortest
-		 *         decimal form, unless the answer's own precision is float64 (#2792)
+		 *         decimal form, unless the answer's own precision is float64 (#2792). A network with helper nodes (#2593) also has
+		 *         {@code "helperNodes":h} after {@code "nodes"}.
 		 */
 		public String toJson() {
 			StringBuilder sb = new StringBuilder();
