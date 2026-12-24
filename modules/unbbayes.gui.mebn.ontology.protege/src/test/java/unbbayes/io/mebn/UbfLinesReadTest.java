@@ -54,12 +54,21 @@ public class UbfLinesReadTest {
 
 	private static File saved;
 	private static String text;
+	/** The same as an earlier version wrote it, without the two lines about the end (#3817). */
+	private static String older;
 
 	@BeforeClass
 	public static void save() throws Exception {
 		saved = new File(FOLDER.getRoot(), "My.ubf");
 		UbfIO2.getInstance().saveMebn(saved, starTrek());
 		text = read(saved);
+		older = withoutEndLines(text);
+	}
+
+	private static String withoutEndLines(String ubf) {
+		String without = ubf.replaceFirst("% This file is complete only if it has the line: % End of file\\R", "").replaceFirst("\\R% End of file\\R$", "");
+		assertEquals("both lines are there", ubf.split("\\R").length - 3, without.split("\\R").length);
+		return without;
 	}
 
 	private static MultiEntityBayesianNetwork starTrek() throws Exception {
@@ -79,7 +88,10 @@ public class UbfLinesReadTest {
 
 	/** @return a reader that takes this model for the content of any .owl file, because reading one takes long */
 	private static UbfIO withModel(MultiEntityBayesianNetwork model) {
-		UbfIO2 io = (UbfIO2) UbfIO2.getInstance();
+		return withModel(model, (UbfIO) UbfIO2.getInstance());
+	}
+
+	private static UbfIO withModel(MultiEntityBayesianNetwork model, UbfIO io) {
 		io.setProwlIO(new PrOwlIO() {
 			@Override
 			public MultiEntityBayesianNetwork loadMebn(File file) {
@@ -92,9 +104,11 @@ public class UbfLinesReadTest {
 	@Test
 	public void aFileWithoutItsLastLineBreakIsTheSameModel() throws Exception {
 		String without = text.replaceAll("\\s+$", "");
-		assertTrue("the last line has the steps", without.endsWith("=T0,T1,T2,T3"));
+		assertTrue("the last line", without.endsWith("% End of file"));
+		assertTrue("the last line has the steps", older.trim().endsWith("=T0,T1,T2,T3"));
 		String opened = describe(open(UbfIO2.getInstance(), without));
 		assertEquals(describe(open(UbfIO2.getInstance(), text)), opened);
+		assertEquals(opened, describe(open(UbfIO2.getInstance(), older.trim())));
 		assertTrue(opened, opened.contains("TimeStep T0<null T1<T0 T2<T1 T3<T2"));
 	}
 
@@ -103,7 +117,7 @@ public class UbfLinesReadTest {
 	public void aFileThatEndsInsideAnyLineOpensOrFails() throws Exception {
 		Set<String> words = new LinkedHashSet<String>();
 		Set<Integer> cuts = new TreeSet<Integer>();
-		cuts.add(0);
+		cuts.addAll(Arrays.asList(0, text.trim().length()));
 		int at = 0;
 		for (String line : text.split("(?<=\n)")) {
 			int sign = line.indexOf('=');
@@ -132,26 +146,28 @@ public class UbfLinesReadTest {
 	/** The steps that a cut file doesn't name stay in the model, and the user hears it: saving the model used to lose them. */
 	@Test
 	public void aCutInTheLastPartKeepsEveryStepAndSaysSo() throws Exception {
-		String until = text.substring(0, text.indexOf("ObjEntity=TimeStep"));
 		String[][] ends = { // the end of the file, the steps in order, the warnings
-				{ "", "T0 T1 T2 T3", "" },
 				{ "ObjEntity=TimeStep", "T0", "UbfIncomplete UbfOrderIncomplete" },
 				{ "ObjEntity=TimeStep\nInst", "T0", "UbfIncomplete UbfOrderIncomplete" },
 				{ "ObjEntity=TimeStep\nInstances=", "T0", "UbfOrderIncomplete" },
 				{ "ObjEntity=TimeStep\nInstances=T0,T1", "T0 T1", "UbfOrderIncomplete" },
 				{ "ObjEntity=TimeStep\nInstances=T0,T1,T2,T", "T0 T1 T2", "UbfOrderIncomplete" },
 				{ "ObjEntity=TimeStep\nInstances=T0,T1,T2,T3", "T0 T1 T2 T3", "" } };
-		for (String[] end : ends) {
+		for (int i = 0; i < 2 * ends.length; i++) {
+			String[] end = ends[i / 2];
+			String file = i % 2 == 0 ? text : older;
 			MultiEntityBayesianNetwork model = starTrek();
 			UbfIO io = withModel(model);
-			open(io, end[0].isEmpty() ? text : until + end[0]);
+			open(io, file.substring(0, file.indexOf("ObjEntity=TimeStep")) + end[0]);
 			assertEquals(end[0], "[T0, T1, T2, T3]", steps(model).toString());
 			assertEquals(end[0], end[1], inOrder(model));
 			StringBuilder codes = new StringBuilder();
 			for (LoadWarning warning : io.getLoadWarnings()) {
 				codes.append(' ').append(warning.getCode());
 			}
-			assertEquals(end[0], end[2], codes.toString().trim());
+			// without its end line, a file that announces it is incomplete, even after the complete line of an entity (#3817)
+			String expected = file == older || end[2].startsWith("UbfIncomplete") ? end[2] : ("UbfIncomplete " + end[2]).trim();
+			assertEquals(end[0], expected, codes.toString().trim());
 		}
 	}
 
@@ -164,7 +180,7 @@ public class UbfLinesReadTest {
 			model.getObjectEntityContainer().addEntityInstance(type.addInstance("T" + i));
 		}
 		UbfIO io = withModel(model);
-		String start = text.substring(0, text.indexOf("Instances=", text.indexOf("ObjEntity=TimeStep")));
+		String start = older.substring(0, older.indexOf("Instances=", older.indexOf("ObjEntity=TimeStep")));
 		open(io, start + "Instances=T0,T1");
 		assertEquals("T1 has no place", "T0", inOrder(model));
 		String message = io.getLoadWarnings().get(0).getMessage();
@@ -173,6 +189,42 @@ public class UbfLinesReadTest {
 		message = io.getLoadWarnings().get(0).getMessage();
 		assertTrue(message, message.contains("Changed.ubf is incomplete") && message.contains("My.owl"));
 		assertEquals(16, steps(model).size());
+	}
+
+	/**
+	 * MEBN writes and looks for the same two lines, character by character. Its files have another version, which decides who reads
+	 * them, so each reader gets the other's file with its own version.
+	 */
+	@Test
+	public void mebnAndThisReaderAgreeAboutTheEnd() throws Exception {
+		File saved = new File(FOLDER.getRoot(), "Mebn.ubf");
+		UbfIO.getInstance().saveMebn(saved, starTrek());
+		String mebns = read(saved);
+		withoutEndLines(mebns); // both lines are there
+		String mebnVersion = "Version=" + UbfIO.ubfVersion;
+		assertTrue(mebns.contains(mebnVersion) && text.contains("Version=2.0"));
+
+		UbfIO io = withModel(starTrek());
+		String asOurs = mebns.replace(mebnVersion, "Version=2.0");
+		open(io, asOurs);
+		assertEquals("[]", io.getLoadWarnings().toString());
+		open(io, withoutLastLine(asOurs));
+		assertEquals("UbfIncomplete", io.getLoadWarnings().get(0).getCode());
+
+		assertNoticeOnlyWhenCut(withModel(starTrek(), (UbfIO) UbfIO.getInstance()), text.replace("Version=2.0", mebnVersion));
+		assertNoticeOnlyWhenCut(withModel(starTrek(), (UbfIO) UbfIO.getInstance()), mebns);
+		assertNoticeOnlyWhenCut((UbfIO) UbfIO2.getInstance(), mebns); // it hands the file to MEBN's reader, with MEBN's .owl
+	}
+
+	/** MEBN's reader puts its notices into the model. */
+	private static void assertNoticeOnlyWhenCut(UbfIO reader, String file) throws IOException {
+		assertEquals("[]", open(reader, file).getOpeningNotices().toString());
+		String notices = open(reader, withoutLastLine(file)).getOpeningNotices().toString();
+		assertTrue(notices, notices.contains("Changed.ubf"));
+	}
+
+	private static String withoutLastLine(String ubf) {
+		return ubf.substring(0, ubf.lastIndexOf("% End of file"));
 	}
 
 	private static Set<String> steps(MultiEntityBayesianNetwork model) {
