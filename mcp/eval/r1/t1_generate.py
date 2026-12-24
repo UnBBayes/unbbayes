@@ -294,11 +294,17 @@ def classpath():
     return run_eval.CLASSPATH
 
 
+KIT_TIMEOUT = 3600              # seconds for one EvalKit command
+
+
 def kit(*args):
     """Runs an EvalKit command and returns its JSON result (the last line of stdout)."""
     env = dict(os.environ, JAVA_TOOL_OPTIONS="-Djava.awt.headless=true -Dapple.awt.UIElement=true")
-    out = subprocess.run(["java", "-cp", classpath(), os.path.join(EVAL, "EvalKit.java")] + [str(a) for a in args],
-                         capture_output=True, text=True, env=env, timeout=3600)
+    try:
+        out = subprocess.run(["java", "-cp", classpath(), os.path.join(EVAL, "EvalKit.java")] + [str(a) for a in args],
+                             capture_output=True, text=True, env=env, timeout=KIT_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("EvalKit %s gave no answer in %d s" % (args[0], KIT_TIMEOUT)) from None
     if out.returncode != 0:
         raise RuntimeError("EvalKit %s failed: %s" % (args[0], out.stderr[-2000:]))
     return json.loads(out.stdout.strip().splitlines()[-1])
