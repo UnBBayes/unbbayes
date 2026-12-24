@@ -111,6 +111,48 @@ public class EvaluationFindingsTest {
 		assertEquals("findings after a failed run", before, findings());
 	}
 
+	/** After restore, the next propagation gives the numbers from before the evaluation: "not" stays "not" (#2923). */
+	@Test
+	public void restoredFindingsSurviveThePropagation() throws Throwable {
+		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
+			public void run() throws Throwable {
+				net.resetEvidences();
+				((TreeVariable) net.getNode("S")).addFinding(0, true);
+				restoreAndPropagate(net, "S", 0f);
+				assertEquals(.01f, ((TreeVariable) net.getNode("L")).getMarginalAt(0), 1e-4f);
+			}
+		});
+	}
+
+	/** The same for a likelihood in an influence diagram, which has no virtual node (#3049). */
+	@Test
+	public void restoredLikelihoodOfInfluenceDiagramSurvivesThePropagation() throws Throwable {
+		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
+			public void run() throws Throwable {
+				ProbabilisticNetwork oil = (ProbabilisticNetwork) new NetIO()
+						.load(new File("examples/bn/net/oil-wildcatter.net"));
+				((TreeVariable) oil.getNode("Oil")).addLikeliHood(new float[] { .8f, .5f, .2f });
+				restoreAndPropagate(oil, "Oil", .67797f);
+			}
+		});
+	}
+
+	/** Propagates, saves the findings, resets, restores and propagates again, checking {@code name}'s first state. */
+	private static void restoreAndPropagate(ProbabilisticNetwork network, String name, float expected)
+			throws Exception {
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(network);
+		algorithm.run();
+		algorithm.propagate();
+		TreeVariable variable = (TreeVariable) network.getNode(name);
+		assertEquals("before the evaluation", expected, variable.getMarginalAt(0), 1e-4f);
+		EvaluationController.Findings saved = EvaluationController.Findings.of(network);
+		network.resetEvidences();
+		algorithm.propagate();
+		saved.restore(network);
+		algorithm.propagate();
+		assertEquals("after restore and propagate", expected, variable.getMarginalAt(0), 1e-4f);
+	}
+
 	/** Target D, evidence S and X, condition L = yes. */
 	private void selectTargetEvidenceAndCondition() throws Throwable {
 		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
