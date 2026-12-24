@@ -767,7 +767,8 @@ public class GuiResources extends ListResourceBundle {
 		{"columnsPanelWidth", "Width of the panel"},
 		{"nodeListTitle", "Nodes"},
 		{"nodeListFilter", "Filter nodes"},
-		{"nodeListNothing", "No node has this name."},
+		{"nodeListEmpty", "No nodes yet."},
+		{"nodeListNoMatch", "No nodes match \"{0}\""},
 
 		// the bounds display under the evidence tree (#2589): interval answers from the tables' ranges
 		{"boundsTitle", "Bounds from the tables' ranges"},

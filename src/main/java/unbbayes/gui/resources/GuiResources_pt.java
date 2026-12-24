@@ -769,7 +769,8 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"columnsPanelWidth", "Largura do painel"},
 		{"nodeListTitle", "Nós"},
 		{"nodeListFilter", "Filtrar nós"},
-		{"nodeListNothing", "Nenhum nó tem este nome."},
+		{"nodeListEmpty", "Nenhum nó ainda."},
+		{"nodeListNoMatch", "Nenhum nó corresponde a \"{0}\""},
 
 		// o painel de limites sob a árvore de evidências (#2589): respostas em intervalo a partir dos intervalos das tabelas
 		{"boundsTitle", "Limites pelos intervalos das tabelas"},

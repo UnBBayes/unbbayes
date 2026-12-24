@@ -11,8 +11,11 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.text.MessageFormat;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -57,7 +60,8 @@ import unbbayes.prs.Node;
  * each other without a loop.
  * <p>
  * <b>Keyboard.</b> In the field, the down arrow goes to the list, Enter chooses the first node of the list, and Esc
- * clears the filter. In the list, the arrows choose a node, and Enter chooses the same one again.
+ * clears the filter. In the list, the arrows choose a node, and Enter chooses the one with the
+ * focus, also when it is selected already.
  * <p>
  * It needs nothing from the main window, and it follows a change of theme while it is open. Use it on the interface
  * thread, like every Swing component. It stands beside {@link EvidenceTree}, which plug-ins create themselves and which
@@ -79,6 +83,8 @@ public class NodeListPanel extends JPanel {
 	private final JScrollPane scroll = new JScrollPane(list, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
 			JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 
+	private final String noMatch;
+	private final String empty;
 	private List<Node> nodes = new ArrayList<Node>();
 	private Node selected;
 	/** While this class changes the rows or the selection itself, which is no choice of the user. */
@@ -94,7 +100,8 @@ public class NodeListPanel extends JPanel {
 	NodeListPanel(ResourceBundle resource) {
 		super(new BorderLayout());
 		title.setText(resource.getString("nodeListTitle"));
-		nothing.setText(resource.getString("nodeListNothing"));
+		noMatch = resource.getString("nodeListNoMatch");
+		empty = resource.getString("nodeListEmpty");
 		String filterName = resource.getString("nodeListFilter");
 		filter.setName("filterNodes"); // the same in every language, for tests and picture scenarios
 		filter.getAccessibleContext().setAccessibleName(filterName);
@@ -168,8 +175,8 @@ public class NodeListPanel extends JPanel {
 
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				if (list.getSelectedValue() != null) {
-					choose(list.getSelectedValue());
+				if (!shown.isEmpty()) {
+					choose(shown.get(list.rowWithFocus()));
 				}
 			}
 		});
@@ -197,6 +204,9 @@ public class NodeListPanel extends JPanel {
 		this.nodes = new ArrayList<Node>(nodes);
 		if (!containsSame(this.nodes, selected)) {
 			selected = null;
+		}
+		if (this.nodes.isEmpty()) {
+			filter.setText(""); // it is hidden now, and must not hide the first new node
 		}
 		showNodes();
 	}
@@ -288,7 +298,12 @@ public class NodeListPanel extends JPanel {
 		} finally {
 			changing = false;
 		}
-		nothing.setVisible(found.isEmpty() && !nodes.isEmpty());
+		filter.setVisible(!nodes.isEmpty());
+		nothing.setVisible(found.isEmpty());
+		nothing.setText(nodes.isEmpty() ? empty : MessageFormat.format(noMatch, filter.getText().trim()));
+		nothing.setBorder(BorderFactory.createEmptyBorder(nodes.isEmpty() ? 0 : UIScale.scale(12), 0, 0, 0));
+		filter.getAccessibleContext().setAccessibleDescription(found.isEmpty() ? nothing.getText() : null);
+		list.setFocusable(!found.isEmpty()); // without a row nothing could show the focus
 		select();
 	}
 
@@ -325,13 +340,13 @@ public class NodeListPanel extends JPanel {
 		title.setFont(PartButton.font(Font.BOLD, 13));
 		title.setBorder(BorderFactory.createEmptyBorder(0, 0, UIScale.scale(11), 0));
 		nothing.setFont(PartButton.font(Font.PLAIN, 12.5f));
-		nothing.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(12), 0, 0, 0));
 		setBorder(BorderFactory.createEmptyBorder(UIScale.scale(15), 0, 0, 0));
 		((JComponent) title.getParent()).setBorder(
 				BorderFactory.createEmptyBorder(0, UIScale.scale(12), UIScale.scale(10), UIScale.scale(12)));
 		filter.putClientProperty("JTextField.leadingIcon", new FlatSearchIcon()); // it keeps the colours it is made with
 		scroll.setBorder(BorderFactory.createEmptyBorder());
 		list.look();
+		showNodes();
 	}
 
 	@Override
@@ -349,6 +364,7 @@ public class NodeListPanel extends JPanel {
 		private static final long serialVersionUID = 1L;
 
 		private final Row row = new Row();
+		private boolean focused;
 
 		Rows(DefaultListModel<Node> model) {
 			super(model);
@@ -356,6 +372,24 @@ public class NodeListPanel extends JPanel {
 			setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 			setCellRenderer(row);
 			setToolTipText(""); // registers it for tooltips; the text is decided when one is asked for
+			addFocusListener(new FocusListener() {
+				@Override
+				public void focusGained(FocusEvent e) {
+					focused = true;
+					repaint();
+				}
+
+				@Override
+				public void focusLost(FocusEvent e) {
+					focused = false;
+					repaint();
+				}
+			});
+		}
+
+		/** @return the selected row, or the first one, which the down arrow would choose */
+		int rowWithFocus() {
+			return Math.max(0, getSelectedIndex());
 		}
 
 		void look() {
@@ -388,7 +422,7 @@ public class NodeListPanel extends JPanel {
 			return at >= 0 && getCellBounds(at, at).contains(point) ? getModel().getElementAt(at) : null;
 		}
 
-		/** @return the whole name, when the row can't show it */
+		/** @return the name and the short name, when the row can't show all of them */
 		@Override
 		public String getToolTipText(MouseEvent event) {
 			Node node = nodeAt(event.getPoint());
@@ -396,7 +430,7 @@ public class NodeListPanel extends JPanel {
 				return null;
 			}
 			getCellRenderer().getListCellRendererComponent(this, node, 0, node == selected, false);
-			return row.isCut(getWidth()) ? nameOf(node) : null;
+			return row.isCut(getWidth()) ? row.getAccessibleContext().getAccessibleName() : null;
 		}
 
 		/** A tooltip that shows the name as it is. */
@@ -410,9 +444,8 @@ public class NodeListPanel extends JPanel {
 		@Override
 		protected void paintComponent(Graphics g) {
 			super.paintComponent(g);
-			int at = isFocusOwner() ? getSelectedIndex() : -1;
-			if (at >= 0) {
-				Rectangle bounds = getCellBounds(at, at);
+			if (focused && getModel().getSize() > 0) {
+				Rectangle bounds = getCellBounds(rowWithFocus(), rowWithFocus());
 				bounds.grow(-UIScale.scale(12), 0);
 				PartRow.paintOutline(g, bounds, -UIScale.scale(1f)); // inside, because the next row begins below it
 			}
@@ -482,13 +515,15 @@ public class NodeListPanel extends JPanel {
 			super.paint(g);
 		}
 
-		/** @return whether the name doesn't fit in a row of this width */
+		/** @return whether the name or the short name doesn't fit in a row of this width */
 		boolean isCut(int width) {
 			setSize(width, UIScale.scale(ROW_HEIGHT));
 			doLayout();
 			FontMetrics metrics = name.getFontMetrics(name.getFont());
 			return name.getIcon().getIconWidth() + name.getIconTextGap() + metrics.stringWidth(name.getText()) > name
-					.getWidth();
+					.getWidth()
+					|| shortName.getFontMetrics(shortName.getFont()).stringWidth(shortName.getText()) > shortName
+							.getWidth();
 		}
 
 		@Override

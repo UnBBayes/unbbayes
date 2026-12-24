@@ -21,8 +21,6 @@ import unbbayes.prs.Node;
 class NodeShape implements Icon {
 
 	private static final float WIDTH = 18, HEIGHT = 14, LINE = 1.5f, CORNER = 5;
-	/** How much of the line's colour is in the shape: enough to see, and the text beside it stays the strongest. */
-	private static final float FILL = 0.12f;
 
 	private final NodeStyle.Kind kind;
 	private final boolean explanation;
@@ -43,7 +41,10 @@ class NodeShape implements Icon {
 	@Override
 	public void paintIcon(Component c, Graphics g, int x, int y) {
 		CanvasPalette palette = CanvasPalette.current();
-		Color line = explanation ? palette.mutedText() : palette.badge(kind);
+		// not badge(), whose amber is too weak beside text in the light theme
+		CanvasPalette.MFragNode pair = kind == NodeStyle.Kind.DECISION ? CanvasPalette.MFragNode.DECISION
+				: kind == NodeStyle.Kind.UTILITY ? CanvasPalette.MFragNode.UTILITY : CanvasPalette.MFragNode.RESIDENT;
+		Color line = explanation ? palette.mutedText() : palette.line(pair);
 		Graphics2D g2 = (Graphics2D) g.create();
 		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
@@ -54,7 +55,7 @@ class NodeShape implements Icon {
 		Shape shape = kind == NodeStyle.Kind.CHANCE
 				? new RoundRectangle2D.Float(x + stroke / 2, y + stroke / 2, w, h, corner, corner)
 				: NodeStyle.outline(kind, x + stroke / 2, y + stroke / 2, w, h);
-		g2.setColor(new Color(line.getRed(), line.getGreen(), line.getBlue(), Math.round(255 * FILL)));
+		g2.setColor(palette.fill(explanation ? CanvasPalette.MFragNode.INPUT : pair)); // the grey one
 		g2.fill(shape);
 		g2.setColor(line);
 		g2.setStroke(new BasicStroke(stroke));

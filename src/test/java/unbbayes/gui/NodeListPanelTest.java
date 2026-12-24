@@ -8,10 +8,13 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -26,6 +29,7 @@ import javax.imageio.ImageIO;
 import javax.swing.Action;
 import javax.swing.JComponent;
 import javax.swing.JInternalFrame;
+import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.KeyStroke;
 import javax.swing.LookAndFeel;
@@ -155,12 +159,71 @@ public class NodeListPanelTest {
 	@Test
 	public void itSaysWhenNoNodeMatches() {
 		NodeListPanel panel = panel(Arrays.asList(node(new ProbabilisticNode(), "A", "Visit to Asia?")));
-		Component nothing = ((Container) panel.getComponent(0)).getComponent(2);
+		JLabel nothing = (JLabel) ((Container) panel.getComponent(0)).getComponent(2);
 		assertFalse(nothing.isVisible());
 		panel.getFilterField().setText("zzz");
 		assertTrue(nothing.isVisible());
+		assertEquals("No nodes match \"zzz\"", nothing.getText());
+		assertEquals("for a screen reader", nothing.getText(),
+				panel.getFilterField().getAccessibleContext().getAccessibleDescription());
+		assertFalse("no row could show the focus", panel.getList().isFocusable());
+		panel.getFilterField().setText("it's {0}");
+		assertEquals("No nodes match \"it's {0}\"", nothing.getText());
+
 		panel.setNodes(new ArrayList<Node>());
-		assertFalse("an empty network isn't the filter's fault", nothing.isVisible());
+		assertEquals("No nodes yet.", nothing.getText());
+		assertFalse("nothing to filter", panel.getFilterField().isVisible());
+		panel.setNodes(Arrays.asList(node(new ProbabilisticNode(), "B", "The first new node")));
+		assertEquals("the old filter doesn't hide it", Arrays.asList("B"), names(panel));
+		assertTrue(panel.getFilterField().isVisible());
+		assertFalse(nothing.isVisible());
+	}
+
+	@Test
+	public void theFocusShowsAlsoWithoutASelection() throws Exception {
+		NodeListPanel panel = panel(asia());
+		int[] without = pixels(panel);
+		focus(panel);
+		Rectangle first = SwingUtilities.convertRectangle(panel.getList(), panel.getList().getCellBounds(0, 0), panel);
+		int above = (first.y + 1) * 252 + 126;
+		assertEquals("the outline is on the first row", CanvasPalette.LIGHT.text().getRGB(), pixels(panel)[above]);
+		assertFalse(without[above] == CanvasPalette.LIGHT.text().getRGB());
+		assertNull("which isn't selected", panel.getSelectedNode());
+		panel.setSelectedNode(panel.getList().getModel().getElementAt(3));
+		assertFalse("then it is on the selected row", pixels(panel)[above] == CanvasPalette.LIGHT.text().getRGB());
+		assertEquals(CanvasPalette.LIGHT.text().getRGB(), pixels(panel)[above + 3 * first.height * 252]);
+	}
+
+	/** Tells the list that it has the focus, as the system does, and takes the focus from nobody. */
+	private static void focus(NodeListPanel panel) {
+		for (FocusListener listener : panel.getList().getFocusListeners()) {
+			listener.focusGained(new FocusEvent(panel.getList(), FocusEvent.FOCUS_GAINED));
+		}
+	}
+
+	/** The page asks for 3:1 for every outline, also on a selected row. */
+	@Test
+	public void theShapesCanBeSeen() {
+		for (CanvasPalette palette : new CanvasPalette[] {CanvasPalette.LIGHT, CanvasPalette.DARK}) {
+			for (CanvasPalette.MFragNode kind : new CanvasPalette.MFragNode[] {CanvasPalette.MFragNode.RESIDENT,
+					CanvasPalette.MFragNode.DECISION, CanvasPalette.MFragNode.UTILITY}) {
+				assertTrue(kind + " on the list", CanvasPalette.contrast(palette.line(kind), palette.nodeFill()) >= 3);
+				assertTrue(kind + " on a selected row",
+						CanvasPalette.contrast(palette.line(kind), over(palette.selectionFill(), palette.nodeFill())) >= 3);
+			}
+		}
+	}
+
+	/** @return what a translucent colour looks like on another one */
+	private static Color over(Color top, Color below) {
+		BufferedImage pixel = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = pixel.createGraphics();
+		g.setColor(below);
+		g.fillRect(0, 0, 1, 1);
+		g.setColor(top);
+		g.fillRect(0, 0, 1, 1);
+		g.dispose();
+		return new Color(pixel.getRGB(0, 0));
 	}
 
 	@Test
@@ -244,6 +307,9 @@ public class NodeListPanelTest {
 		assertEquals("X", panel.getList().getSelectedValue().getName());
 
 		panel.setSelectedNode(null);
+		press(panel.getList(), KeyEvent.VK_ENTER);
+		assertSame("Enter takes the row with the focus", nodes.get(0), panel.getSelectedNode());
+		panel.setSelectedNode(null);
 		press(panel.getFilterField(), KeyEvent.VK_DOWN);
 		assertSame("the down arrow goes to the first", nodes.get(0), panel.getSelectedNode());
 	}
@@ -252,11 +318,14 @@ public class NodeListPanelTest {
 	public void aLongNameIsCutAndTheTooltipHasAllOfIt() {
 		String longName = "A name that is much longer than the list is wide, as some files have";
 		NodeListPanel panel = panel(Arrays.asList(node(new ProbabilisticNode(), "A", longName),
-				node(new ProbabilisticNode(), "B", "Short"), node(new ProbabilisticNode(), "C", "<html><b>x")));
+				node(new ProbabilisticNode(), "B", "Short"), node(new ProbabilisticNode(), "C", "<html><b>x"),
+				node(new ProbabilisticNode(), "Seismic_structure_of_the_site", "Oil")));
 		JList<Node> list = panel.getList();
 		assertEquals("no scrolling to the side", list.getParent().getWidth(), list.getWidth());
-		assertEquals(longName, list.getToolTipText(at(list, 0, MouseEvent.MOUSE_MOVED)));
+		assertEquals(longName + ", A", list.getToolTipText(at(list, 0, MouseEvent.MOUSE_MOVED)));
 		assertNull(list.getToolTipText(at(list, 1, MouseEvent.MOUSE_MOVED)));
+		assertEquals("also when only the short name is cut", "Oil, Seismic_structure_of_the_site",
+				list.getToolTipText(at(list, 3, MouseEvent.MOUSE_MOVED)));
 		assertEquals("a name from a file is shown as it is", "<html><b>x, C", spoken(panel, 2));
 	}
 
@@ -303,12 +372,22 @@ public class NodeListPanelTest {
 				NodeListPanel nothing = new NodeListPanel(words(english));
 				nothing.setNodes(asia);
 				nothing.getFilterField().setText("zzz");
-				BufferedImage image = new BufferedImage(3 * 252 * 2 + 40, 2 * 300, BufferedImage.TYPE_INT_RGB);
+				NodeListPanel empty = new NodeListPanel(words(english));
+				empty.setNodes(new ArrayList<Node>());
+				NodeListPanel focused = new NodeListPanel(words(english));
+				focused.setNodes(asia);
+				focus(focused);
+				NodeListPanel both = new NodeListPanel(words(english));
+				both.setNodes(asia);
+				both.setSelectedNode(asia.get(2));
+				focus(both);
+				NodeListPanel[] panels = {all, kinds, nothing, empty, focused, both};
+				BufferedImage image = new BufferedImage((panels.length * 262 - 10) * 2, 2 * 300, BufferedImage.TYPE_INT_RGB);
 				Graphics2D g = image.createGraphics();
 				g.setColor(CanvasPalette.current().canvas());
 				g.fillRect(0, 0, image.getWidth(), image.getHeight());
 				g.scale(2, 2);
-				for (NodeListPanel panel : new NodeListPanel[] {all, kinds, nothing}) {
+				for (NodeListPanel panel : panels) {
 					layOut(panel, 252, 300);
 					Graphics2D at = (Graphics2D) g.create(0, 0, 252, 300);
 					panel.printAll(at);
