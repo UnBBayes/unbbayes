@@ -13,6 +13,9 @@ rule set       numeric columns              categorical columns with many values
                                             and "other"                                own
 =============  ===========================  =========================================  ==============
 
+``OWN``, for a user's own tables (``owndata.py``), is ``MAIN`` without the bins that no training row is in: such a bin comes
+from where the cuts fall, not from the data (#3250). It is not a rule set of the evaluation.
+
 Free text, identifiers and columns with one value are dropped; dates are dropped (their values are kept in
 ``Loaded.dates`` so that a later split can order by them). Every dropped, skipped or interpreted column is listed
 in ``Loaded.notes`` with the reason.
@@ -61,11 +64,13 @@ class Rules:
     numeric_bins: int  # bins for a numeric column (cut at equal quantiles of the training rows)
     keep_values: int  # most frequent values kept when a categorical column has too many
     max_plain: int  # a categorical column with at most this many values keeps all of them
+    merge_empty: bool = False  # a bin that no training row is in becomes part of a neighbour (#3250)
 
 
 MAIN = Rules("main", 3, 5, 6)
 SENSITIVITY = Rules("sensitivity", 2, 3, 4)
 RULE_SETS = {r.name: r for r in (MAIN, SENSITIVITY)}
+OWN = Rules("own", 3, 5, 6, merge_empty=True)  # a user's own tables: MAIN without empty bins. No part of the evaluation
 
 
 @dataclass
@@ -639,6 +644,8 @@ def _encode_numeric(cells: list, train: np.ndarray, rules: Rules) -> tuple[np.nd
     base = vals[train & ok]
     qs = [k / rules.numeric_bins for k in range(1, rules.numeric_bins)]
     cuts = sorted({float(c) for c in np.quantile(base, qs)}) if len(base) else []
+    if rules.merge_empty:
+        cuts = _without_empty_bins(cuts, base)
     state = np.where(ok, np.searchsorted(np.array(cuts), np.where(ok, vals, 0.0), side="left"), -1)
     labels = []
     for i in range(len(cuts) + 1):
@@ -649,6 +656,20 @@ def _encode_numeric(cells: list, train: np.ndarray, rules: Rules) -> tuple[np.nd
         state[~ok] = len(labels)
         labels.append("missing")
     return state.astype(np.int64), labels, cuts
+
+
+def _without_empty_bins(cuts: list[float], values: np.ndarray) -> list[float]:
+    """The cut points without those that close a bin with none of ``values`` in it (the last one, for the last bin). If that
+    leaves none, most values are the largest: one cut at the second largest keeps them apart from the rest (#3250)."""
+    cuts, i = list(cuts), 0
+    while cuts and i <= len(cuts):
+        rows = np.bincount(np.searchsorted(np.array(cuts), values, side="left"), minlength=len(cuts) + 1)
+        if rows[i]:
+            i += 1
+        else:
+            cuts.pop(min(i, len(cuts) - 1))
+    different = np.unique(values)
+    return cuts or [float(x) for x in different[-2:-1]]
 
 
 def _encode_categorical(cells: list, train: np.ndarray, rules: Rules) -> tuple[np.ndarray, list[str], list[str]]:

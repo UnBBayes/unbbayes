@@ -10,12 +10,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mebn_learning import owndata
+from mebn_learning import mtheory, owndata
 from mebn_learning.cli import main
 from mebn_learning.dataio import read_dataset
 from mebn_learning.importer import import_database
 from mebn_learning.owndata import DataCheckError, NotOurFolder, check_data, check_to_folder
-from mebn_learning.relational import MAIN, RULE_SETS, preprocess
+from mebn_learning.relational import MAIN, OWN, RULE_SETS, _encode_numeric, load_database, preprocess
 
 HERE = Path(__file__).parent
 FIXTURES = HERE / "fixtures"
@@ -287,13 +287,6 @@ def test_links_to_a_table_that_is_left_out_are_not_used_and_no_row_goes(tmp_path
     assert c.loaded.order == ["B.y"]  # the link's column stays an identifier
 
 
-def test_a_key_of_several_columns_is_reported_as_not_used_yet(tmp_path):
-    tables = {"W": ["day,hour,rain", "1,1,yes", "1,2,no"], "F": ["id,day,hour,late", "1,1,1,yes", "2,1,2,no"]}
-    links = [{"table": "F", "columns": ["day", "hour"], "references": "W"}]
-    r = check_data(folder(tmp_path, tables, keys={"W": ["day", "hour"]}, foreign_keys=links)).report
-    assert r["ready"] and not r["links"][0]["used"] and "several columns" in r["links"][0]["reason"]
-
-
 def test_nothing_is_written_to_learn_from_when_every_row_would_go(tmp_path):
     src = folder(tmp_path, {"A": ["id,x", "a,u"], "B": ["id,a,y", "1,,u", "2,z,v"]}, [("B", "a", "A")])
     done = check_to_folder(src, tmp_path / "run")
@@ -397,6 +390,75 @@ def test_a_number_has_its_groups_and_cut_points(tmp_path):
     assert [s["state"] for s in f["states"]] == c.loaded.labels["T.delay"]
 
 
+HOURS = [*[40] * 10, 10, 15, 18, 20, 22, 25, 28, 30, 34, 36]  # a cap: the last group had no row
+MOSTLY_LARGEST = [*[40] * 14, 10, 15, 18, 20, 22, 25]  # one group had every row
+MIDDLE = [1, 2, 3, *[40] * 8, 45, 50, 55, 60, 65, 70]  # the middle group had none
+
+
+@pytest.mark.parametrize("empty", [0, 3])
+@pytest.mark.parametrize(
+    ("numbers", "groups"),
+    [
+        (HOURS, [(None, 28.6667, 7), (28.6667, None, 13)]),
+        (MOSTLY_LARGEST, [(None, 25, 6), (25, None, 14)]),
+        (MIDDLE, [(None, 40, 11), (40, None, 6)]),
+    ],
+)
+def test_a_group_that_no_row_is_in_is_merged_and_the_model_has_the_same_groups(tmp_path, numbers, groups, empty):
+    cells = [*numbers, *[""] * empty]
+    src, run = folder(tmp_path, {"T": lines(hours=cells, y=["uv"[i % 2] for i in range(len(cells))])}), tmp_path / "run"
+    f = facts(check_to_folder(src, run).report)["T", "hours"]
+    said = [(s["over"], s["up_to"], s["rows"]) for s in f["states"] if s["is"] == "group"]
+    assert [x[2] for x in said] == [g[2] for g in groups]
+    for got, want in zip(said, groups, strict=True):
+        assert got[:2] == tuple(None if x is None else pytest.approx(x, abs=1e-4) for x in want[:2])
+    rows = [s["rows"] for s in f["states"]]
+    assert sum(rows) == len(cells) and 0 not in rows
+    assert [s["rows"] for s in f["states"] if s["is"] == "missing"] == [empty] * bool(empty)
+    assert main(["learn", str(run / "data"), "--out", str(tmp_path / "out")]) == 0
+    learned = json.loads((tmp_path / "out" / "theory.json").read_text())["families"]["T.hours"]["map"]["table"]
+    r = len(rows)
+    assert learned == [pytest.approx([(k + 1 / r) / (len(cells) + 1) for k in rows])]
+
+
+def test_a_group_is_empty_by_the_learning_rows_and_a_hidden_row_still_gets_a_learned_one(tmp_path):
+    """The learning rows are capped at 40. Of the hidden ones, 50 and 60 are over the cap: there was a group for them that
+    no learning row was in."""
+    cells = [*HOURS, 50, 60, 12]
+    db = owndata.read_source(folder(tmp_path, {"T": lines(hours=cells)})).db
+    ld = preprocess(db, OWN, {"T": np.arange(len(cells)) < 20})
+    (f,) = (f for f in owndata.column_facts(ld, db) if f["learn"])
+    assert [s["rows"] for s in f["states"]] == [8, 15]
+    assert ld.values["T.hours"][20:].tolist() == [1, 1, 0]
+    only_hidden = preprocess(db, OWN, {"T": np.arange(len(cells)) >= 20})  # and the other way round
+    assert set(only_hidden.values["T.hours"][20:]) == set(range(len(only_hidden.labels["T.hours"])))
+
+
+def test_no_group_is_ever_empty_and_the_others_keep_their_cut_points():
+    rng = np.random.default_rng(3)
+    merged = 0
+    for _ in range(3000):
+        n = int(rng.integers(2, 40))
+        cells = np.minimum(rng.integers(0, 30, n), rng.integers(1, 30)).tolist()
+        train = rng.random(n) < 0.8
+        if len({c for c, t in zip(cells, train, strict=True) if t}) < 2:
+            continue
+        before, _, old = _encode_numeric(cells, train, MAIN)
+        after, labels, new = _encode_numeric(cells, train, OWN)
+        assert len(labels) == len(new) + 1 >= 2
+        assert np.bincount(after[train], minlength=len(labels)).min() > 0
+        if np.bincount(before[train], minlength=len(old) + 1).min() > 0:
+            assert new == old
+        else:
+            merged += 1
+    assert merged > 100
+
+
+def test_the_evaluations_import_keeps_its_groups(tmp_path):
+    src = folder(tmp_path, {"T": lines(hours=HOURS)})
+    assert len(preprocess(load_database(src), MAIN).labels["T.hours"]) == 3
+
+
 @pytest.mark.parametrize("empty", [0, 2])
 def test_a_category_of_nine_values_keeps_five_and_says_what_goes_to_other(tmp_path, empty):
     often = {"ATL": 9, "BOS": 8, "LAX": 7, "MCO": 6, "ORD": 5, "SEA": 4, "SFO": 3, "JFK": 2, "DEN": 1}
@@ -430,6 +492,42 @@ def test_every_value_in_other_is_counted_and_the_most_frequent_are_named(tmp_pat
     other = facts(check_data(folder(tmp_path, {"T": lines(x=values)})).report)["T", "x"]["other"]
     assert (other["different"], other["rows"], len(other["values"])) == (145, 160, owndata.MERGED_LISTED)
     assert other["values"][:2] == ["v005", "v006"]
+
+
+def test_the_mapping_of_an_exported_model_names_what_went_to_other(tmp_path):
+    """#3013: the learner's own "other" gets the values, not the one that the tables have."""
+    values = ["other"] * 9 + ["missing"] * 8 + [*"aaabbbccc", "d", "d", "e", ""]
+    src = folder(tmp_path, {"T": lines(x=values, y=["yes", "no"] * 15)})
+    data = check_to_folder(src, tmp_path / "run").loaded and tmp_path / "run" / "data"
+    labels = json.loads((data / "labels.json").read_text())
+    mapping = tmp_path / "mapping.json"  # as the Java side writes it
+    states = {t: {"written": t, "states": [{"written": "w", "value": v} for v in vs]} for t, vs in labels.items()}
+    mapping.write_text(json.dumps({"schema": "s", "attributes": states}))
+    mtheory.name_merged(data, mapping)
+    got = json.loads(mapping.read_text(encoding="utf-8"))
+    merged = [[s.pop("merged", None) for s in got["attributes"][t]["states"]] for t in ("T.x", "T.y")]
+    assert merged == [[None] * 5 + [{"different": 2, "rows": 3, "values": ["d", "e"]}, None], [None, None]]
+    assert got == {"schema": "s", "attributes": states}
+
+    (src / "T.csv").write_text("\n".join(lines(x=["a", "b"] * 4)) + "\n")
+    check_to_folder(src, tmp_path / "run")
+    assert not (data / owndata.MERGED_FILE).exists()  # an earlier check's is gone
+    before = mapping.read_bytes()
+    mtheory.name_merged(data, mapping)
+    assert mapping.read_bytes() == before
+
+
+def test_an_import_into_the_folder_of_a_check_forgets_its_merged_values(tmp_path):
+    """#3013: else the mapping would name values of the earlier tables, or a state that isn't there."""
+    src = folder(tmp_path, {"T": lines(x=[*"aaabbbcccdddeeefg", "h"])})
+    check_to_folder(src, tmp_path / "run")
+    data = tmp_path / "run" / "data"
+    assert (data / owndata.MERGED_FILE).exists()
+    (src / "T.csv").write_text("\n".join(lines(x=["a", "b"] * 4)) + "\n")
+    import_database(src, data)
+    import_database(src, tmp_path / "new")
+    assert not (data / owndata.MERGED_FILE).exists()
+    assert all((data / f.name).read_bytes() == f.read_bytes() for f in (tmp_path / "new").iterdir())
 
 
 @pytest.mark.parametrize(("different", "treat", "reason"), [(6, "category", "few-numbers"), (7, "number", "numbers")])
@@ -688,6 +786,15 @@ def test_the_run_folder_is_never_the_users_and_is_replaced_whole(tmp_path):
     assert (run / "data" / "B.csv").exists()
     assert main(["check-data", str(src), str(run)]) == 2  # without the choice there is nothing to learn from
     assert not list((run / "data").iterdir())
+
+
+def test_tables_inside_the_run_folder_are_refused_and_kept(tmp_path):
+    src = folder(tmp_path, {"A": ["id,x", "1,u", "2,v"]})
+    run = tmp_path / "run"
+    check_to_folder(src, run)
+    before = {f: f.read_bytes() for f in run.rglob("*") if f.is_file()}
+    assert main(["check-data", str(run / "data"), str(run)]) == 3
+    assert {f: f.read_bytes() for f in run.rglob("*") if f.is_file()} == before
 
 
 def test_no_file_of_the_run_names_the_users_folders(spoiled, tmp_path):

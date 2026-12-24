@@ -199,10 +199,16 @@ nav:
           - Por que seus números mudaram: pt/por-que-seus-numeros-mudaram.md
           - Seu primeiro plug-in, nomes traduzidos e ícones: pt/primeiro-plugin.md
           - Avaliar uma rede: pt/avaliacao.md
+          - Algoritmos de inferência e de aprendizagem: pt/algoritmos.md
+          - Onde o UnBBayes guarda suas configurações: pt/configuracao.md
+          - O editor de redes bayesianas: pt/editor.md
+          - Formatos de arquivo: pt/referencia-formatos.md
           - O que editar faz com as tabelas: pt/editar-tabelas.md
           - Usar o UnBBayes como biblioteca Java: pt/biblioteca-java.md
+          - Como contribuir: pt/contribuir.md
           - Arquitetura: pt/arquitetura.md
           - Plug-ins: pt/plugins.md
+          - Como citar o UnBBayes: pt/como-citar.md
           - História: pt/historia.md
           - Novidades:
               - pt/novidades/index.md
@@ -290,6 +296,7 @@ nav:
       - Monte Carlo samples: wiki/a-tutorial-on-how-to-create-monte-carlo-samples.md
   - Developer:
       - developer/index.md
+      - Contributing: developer/contributing.md
       - Using UnBBayes as a library: developer/library.md
       - Using UnBBayes as API (wiki): wiki/using-unbbayes-as-api.md
       - Architecture: developer/architecture.md
@@ -319,6 +326,7 @@ nav:
       - reference/index.md
       - File formats: reference/file-formats.md
       - Inference and learning algorithms: reference/algorithms.md
+      - Where UnBBayes keeps your settings: reference/configuration.md
       - Download a model from the gallery: gallery/index.md
       - Gallery models: gallery/list.md
   - Design:

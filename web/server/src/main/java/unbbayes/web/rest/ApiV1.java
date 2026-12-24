@@ -22,6 +22,8 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -49,6 +51,9 @@ import jakarta.servlet.http.HttpServletResponse;
  */
 @Configuration
 public class ApiV1 {
+
+	/** The name of the personal access token in the document. */
+	private static final String TOKEN = "accessToken";
 
 	/** The path prefix of the versioned contract. */
 	public static final String PREFIX = "/api/v1";
@@ -94,9 +99,16 @@ public class ApiV1 {
 	 * release, so a release that leaves the API as it is leaves the document unchanged.
 	 */
 	static OpenApiCustomizer describe() {
-		return openApi -> openApi.setInfo(new Info().title("UnBBayes REST API").version("1")
+		return openApi -> openApi.info(new Info().title("UnBBayes REST API").version("1")
 				.description("The public, versioned contract of the UnBBayes web service (ADR #1315). "
-						+ "Breaking changes go to /api/v2; see docs/design/rest-v1.md."));
+						+ "Breaking changes go to /api/v2; see docs/design/rest-v1.md."))
+				// either nothing or a token (#1352)
+				.addSecurityItem(new SecurityRequirement()).addSecurityItem(new SecurityRequirement().addList(TOKEN))
+				.schemaRequirement(TOKEN, new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer")
+						.description("On a server with sign-in, a personal access token, ubb_pat_..., made on the account "
+								+ "page. Its scope is read, or write, which includes read; for anything else it answers 403 "
+								+ "forbidden_role. One that is wrong, expired or revoked answers 401 unauthenticated, and never "
+								+ "as if it were not there. A server without sign-in ignores it."));
 	}
 
 	/**

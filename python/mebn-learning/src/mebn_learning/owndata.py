@@ -12,7 +12,7 @@ problem             what it is                                             choic
 ``unmatched-key``   a link names a row that isn't there                    ``leave-rows-out``, ``drop-link``
 ``empty-value``     a column to learn has empty cells                      ``learn-missing``, ``leave-column-out``
 ``empty-row-key``   a row's own key is empty                               ``leave-rows-out``
-``no-key``          no key is stated, or it doesn't tell the rows apart    ``choose-key`` with ``key``, or
+``no-key``          no key is stated, or it doesn't tell the rows apart    ``choose-key`` with ``key`` (and ``links``), or
                                                                            ``leave-table-out`` (no default)
 ==================  =====================================================  =============================================
 
@@ -25,6 +25,9 @@ is left to decide, ``data/`` (what ``mebn-learning learn`` reads). The user's fi
 
 Keys are compared as text, with spaces around them removed; ``5`` and ``5.0`` are the same key, because a program that
 met an empty cell often writes whole numbers that way. ``007`` and ``7`` are different keys.
+
+A key can have several columns, on both sides of a link; one empty part makes the whole key empty. For a table that states
+neither a key nor a link, ``keys.py`` proposes them, and nothing is learned until the user confirms them (#3010).
 
 When nothing is left to decide, ``check.json`` also says how each column will be treated, and why (``columns``, #3029):
 category, number, date or left out, with the groups of a number and the values that become *other*. It is read off the
@@ -48,14 +51,16 @@ from pathlib import Path
 import numpy as np
 
 from .dataio import write_dataset
-from .importer import WARNINGS_FILE, render_import_report, skipped_relations
+from .importer import MERGED_FILE, WARNINGS_FILE, render_import_report, skipped_relations
+from .keys import Key, as_numbers, blank, key_part, propose_key, propose_links, row_keys
 from .relational import (
     _KINDS,
-    MAIN,
+    OWN,
     ForeignKey,
     Loaded,
     RawDatabase,
     RawTable,
+    Rules,
     _classify,
     _encode_categorical,
     _encode_numeric,
@@ -88,14 +93,11 @@ CHOICES = {
     EMPTY_ROW_KEY: (LEAVE_ROWS_OUT,),
     NO_KEY: (CHOOSE_KEY, LEAVE_TABLE_OUT),
 }
+STATED, PROPOSED, USER = "stated", "proposed", "user"  # where a key or a link comes from
+TABLE_CELLS = 2**20 / 3  # the largest table that the exporter lets UnBBayes build, over the 3 states of a hub's count
 LARGE_POINTS = 20  # a difference of this many percentage points or more, on any state, is large (#3009)
 MERGED_LISTED = 100  # how many of the values in "other" are named, the most frequent first; all are counted
 EXAMPLES = 5  # how many different unmatched keys, or spellings of an empty key, a problem names
-
-_WHOLE = re.compile(r"^([+-]?\d+)\.0+$")
-_NUMBER = re.compile(r"^([+-]?)([0-9]+)(?:\.([0-9]+))?$")
-
-Key = tuple[str, ...]
 
 
 class DataCheckError(ValueError):
@@ -347,17 +349,31 @@ def _problem_id(p: dict) -> tuple:
 def read_choices(path: str | Path) -> list[dict]:
     """Read a choices file: ``{"v": 1, "choices": [{problem, table, columns, references, choice, key}]}``.
 
-    ``columns`` names the link or the column, ``references`` the table a link points at, and ``key`` the columns chosen
-    with ``choose-key``. A choice that the problem doesn't offer is an error. One marked ``"by": "default"`` is ignored:
-    that is how ``choices.json`` records the defaults, so a run folder's own file can be given back.
+    A ``choose-key`` can also give the table's ``links``, each with ``columns``, ``references`` and, if they aren't the other
+    table's key, ``ref_columns``. ``columns`` names the link or the column, ``references`` the table a link points at, and ``key`` the columns chosen
+    with ``choose-key``. A choice that the problem doesn't offer is an error. One marked ``"by": "default"`` or
+    ``"by": "proposed"`` is ignored: that is how ``choices.json`` records what nobody chose, so a run folder's own file can be given back.
     """
     try:
         d = json.loads(Path(path).read_text(encoding="utf-8"))
+    except OSError as e:
+        raise DataCheckError(f"{Path(path).name}: the choices can't be read: {e.strerror}") from None
     except ValueError as e:
         raise DataCheckError(f"{Path(path).name}: not valid JSON: {e}") from None
     if not isinstance(d, dict) or d.get("v") != 1 or not isinstance(d.get("choices"), list):
         raise DataCheckError(f'{Path(path).name}: expected {{"v": 1, "choices": [...]}}')
     return check_choices(d["choices"], Path(path).name)
+
+
+def _are_links(v) -> bool:
+    return isinstance(v, list) and all(
+        isinstance(k, dict)
+        and _names(k.get("columns"))
+        and k["columns"]
+        and isinstance(k.get("references"), str)
+        and _names(k.get("ref_columns") or [])
+        for k in v
+    )
 
 
 def check_choices(choices: list[dict], where: str = "choices") -> list[dict]:
@@ -369,7 +385,7 @@ def check_choices(choices: list[dict], where: str = "choices") -> list[dict]:
             raise DataCheckError(f"{at}: needs 'table' and a 'problem' out of {', '.join(CHOICES)}")
         if not _names(c.get("columns") or []):
             raise DataCheckError(f"{at}: 'columns' isn't a list of column names")
-        if c.get("by") == "default":
+        if c.get("by") in ("default", PROPOSED):
             continue
         if c.get("choice") not in CHOICES[c["problem"]]:
             raise DataCheckError(f"{at}: {c['problem']} offers {', '.join(CHOICES[c['problem']])}")
@@ -377,6 +393,8 @@ def check_choices(choices: list[dict], where: str = "choices") -> list[dict]:
             not c.get("key") or not _names(c["key"]) or len(set(c["key"])) < len(c["key"])
         ):
             raise DataCheckError(f"{at}: {CHOOSE_KEY} needs 'key', a list of different column names")
+        if "links" in c and c["choice"] == CHOOSE_KEY and not _are_links(c["links"]):
+            raise DataCheckError(f"{at}: 'links' needs a list of links, each with 'columns' and 'references'")
         if _problem_id(c) in out:
             raise DataCheckError(f"{at}: this problem already has a choice")
         out[_problem_id(c)] = c
@@ -388,45 +406,28 @@ def check_choices(choices: list[dict], where: str = "choices") -> list[dict]:
 # --------------------------------------------------------------------------------------
 
 
-def _blank(v) -> bool:
-    return v is None or (isinstance(v, float) and math.isnan(v)) or (isinstance(v, str) and not v.strip())
-
-
-def _key_part(v) -> str:
-    """A key cell as text: spaces around it removed, a whole number without its ``.0``. Never through a float's text, so
-    that long numbers stay different."""
-    if isinstance(v, bool | int):
-        return str(int(v))
-    if isinstance(v, float):
-        return str(int(v)) if v.is_integer() else repr(v)
-    s = str(v).strip()
-    m = _WHOLE.match(s)
-    return m.group(1) if m else s
-
-
-def _as_number(key: str) -> str | None:
-    """One text for every way to write a number (``007``, ``7``, ``+7``), or None when it isn't one. Exact at any length."""
-    m = _NUMBER.match(key)
-    if not m:
-        return None
-    whole, part = m[2].lstrip("0") or "0", (m[3] or "").rstrip("0")
-    text = f"{whole}.{part}" if part else whole
-    return f"-{text}" if m[1] == "-" and text != "0" else text
-
-
-def _row_keys(t: RawTable, columns: list[str] | tuple[str, ...]) -> list[Key | None]:
-    """The key of each row; None when any of its cells is blank."""
-    cols = [t.data[c] for c in columns]
-    return [None if any(_blank(c[i]) for c in cols) else tuple(_key_part(c[i]) for c in cols) for i in range(t.n)]
-
-
 @dataclass
 class _Link:
     fk: ForeignKey
     name: str
+    by: str  # STATED in the source, PROPOSED from the names, or by the USER
     unused: str | None = None  # why the link isn't used, or None
+    there: tuple[str, ...] = ()  # the columns it points at
     target: np.ndarray | None = None  # row pointed at, -1 where there is none
+    words: tuple[set[str], ...] = ()  # for each column, the words for "missing" that are a value in the other table
     problems: list[dict] = field(default_factory=list)
+
+    def cells(self, db: RawDatabase, i: int) -> list:
+        """The cells of row ``i`` that make the link's key."""
+        return [db.tables[self.fk.table].data[c][i] for c in self.fk.columns]
+
+    def empty(self, cells) -> list[int]:
+        """Which of the key's cells are empty. NA isn't, where the other table has it in that column: it can be a country."""
+        return [
+            i
+            for i, (v, words) in enumerate(zip(cells, self.words, strict=True))
+            if blank(v) or (_is_missing(v) and key_part(v) not in words)
+        ]
 
 
 @dataclass
@@ -438,6 +439,18 @@ class Check:
     choices: list[dict]
     left_out: list[dict]  # {table, row, key, reason}: row counts from 1, without the header
     loaded: Loaded | None
+
+
+def _columns(k: int) -> str:
+    return "1 column" if k == 1 else f"{k} columns"
+
+
+def _words(key: Key) -> str:
+    return " + ".join(key)
+
+
+def _link_json(f: ForeignKey) -> dict:
+    return {"columns": list(f.columns), "references": f.references, "ref_columns": list(f.ref_columns)}
 
 
 def _rows(k: int) -> str:
@@ -455,7 +468,10 @@ class _Checker:
         self.used: set[tuple] = set()
         self.problems: list[dict] = []
         self.blocked: list[str] = []  # why the data can't be learned yet
-        self.key: dict[str, list[str]] = {}  # table -> its key, once settled
+        self.key: dict[str, list[str]] = {}  # table -> its key, once settled, or as proposed
+        self.key_by: dict[str, str] = {}  # table -> STATED, PROPOSED or USER
+        self.fks: list[tuple[ForeignKey, str]] = []  # the links to check, and where each comes from
+        self.changed: list[dict] = []  # the user's keys for tables that had no problem with theirs
         self.keys: dict[str, list[Key | None]] = {}
         self.no_table: set[str] = set()  # tables the user leaves out
         self.out: dict[str, np.ndarray] = {}  # table -> mask of the rows left out
@@ -471,8 +487,7 @@ class _Checker:
         if asked:
             self.used.add(_problem_id(p))
             p["choice"], p["by"] = asked["choice"], "user"
-            if asked["choice"] == CHOOSE_KEY:
-                p["key"] = list(asked["key"])
+            p |= {k: asked[k] for k in ("key", "links") if k in asked and asked["choice"] == CHOOSE_KEY}
         else:
             p["choice"], p["by"] = (None, None) if kind == NO_KEY else (CHOICES[kind][0], "default")
         self.problems.append(p)
@@ -482,40 +497,93 @@ class _Checker:
 
     def _repeats(self, t: RawTable, key: list[str]) -> tuple[list[Key | None], int]:
         """The keys of the rows, and how many rows share theirs with another row."""
-        keys = _row_keys(t, key)
+        keys = row_keys(t, key)
         counts = Counter(k for k in keys if k is not None)
         return keys, sum(k for k in counts.values() if k > 1)
 
     def table_keys(self) -> None:
+        """Settle each table's key: the user's, else the stated one if it tells the rows apart, else a proposed one, which
+        is used to go on looking for problems but has to be confirmed. Then the links, from the same places."""
+        links: dict[str, list[ForeignKey]] = {}  # the user's own
+        to_confirm: dict[str, dict] = {}
         for name, t in self.db.tables.items():
-            key, reason, rows = list(t.primary_key), "no key is stated", t.n
+            asked = self.asked.get((NO_KEY, name, (), None))
+            key, reason, repeats, by = list(t.primary_key), "no key is stated", t.n, STATED
             if key:
-                keys, rows = self._repeats(t, key)
-                reason = f"the key {' + '.join(key)} is the same in {_rows(rows)}"
-            if not key or rows:
-                unique = [c for c in t.columns if not self._repeats(t, [c])[1] and not any(map(_blank, t.data[c]))]
-                p = self.problem(NO_KEY, name, [], rows, reason=reason, unique_columns=unique if t.n else [])
-                if p["choice"] == LEAVE_TABLE_OUT:
-                    self.no_table.add(name)
-                    continue
+                _, repeats = self._repeats(t, key)
+                reason = f"the key {' + '.join(key)} is the same in {_rows(repeats)}"
+            if not key or repeats:
+                unique = [c for c in t.columns if not self._repeats(t, [c])[1] and not any(map(blank, t.data[c]))]
+                p = self.problem(NO_KEY, name, [], repeats, reason=reason, unique_columns=unique if t.n else [])
                 if p["choice"] is None:
+                    if not key and (proposed := propose_key(t, self.db.tables)):
+                        p["proposed"] = {"key": proposed}
+                        to_confirm[name] = p
+                        self._settle(name, proposed, PROPOSED)
+                        reason += f" ({' + '.join(proposed)} is proposed)"
                     self.blocked.append(f"{name}: {reason}; choose its key columns or leave the table out")
                     continue
-                key = p["key"]
-                gone = [c for c in key if c not in t.data]
-                if gone:
-                    raise DataCheckError(f"table {name} has no column '{gone[0]}' to use as its key")
-                keys, rows = self._repeats(t, key)
-                p["repeats"] = rows
-                if rows:
-                    self.blocked.append(f"{name}: the key {' + '.join(key)} is the same in {_rows(rows)}")
+            elif asked:
+                p = asked
+                self.used.add(_problem_id(asked))
+                self.changed.append(asked)
+            if asked:
+                if asked["choice"] == LEAVE_TABLE_OUT:
+                    self.no_table.add(name)
                     continue
-            self.key[name], self.keys[name] = key, keys
-            empty = [i for i, k in enumerate(keys) if k is None]
-            self.out[name] = np.zeros(t.n, dtype=bool)
-            if empty:
-                self.problem(EMPTY_ROW_KEY, name, key, len(empty))
-                self._leave(name, empty, f"its key {' + '.join(key)} is empty")
+                key, by = list(asked["key"]), USER
+                if gone := [c for c in key if c not in t.data]:
+                    raise DataCheckError(f"table {name} has no column '{gone[0]}' to use as its key")
+                _, repeats = self._repeats(t, key)
+                if p is asked and repeats:
+                    self.changed.remove(asked)
+                    reason = f"the key {' + '.join(key)} is the same in {_rows(repeats)}"
+                    p = self.problem(NO_KEY, name, [], repeats, reason=reason, unique_columns=[])
+                if p is not asked:
+                    p["repeats"] = repeats
+                if "links" in asked:
+                    links[name] = [self._users_link(name, k) for k in asked["links"]]
+                if repeats:
+                    self.blocked.append(f"{name}: the key {' + '.join(key)} is the same in {_rows(repeats)}")
+                    continue
+            self._settle(name, key, by)
+        self._gather_links(links, to_confirm)
+
+    def _settle(self, name: str, key: list[str], by: str) -> None:
+        t = self.db.tables[name]
+        self.key[name], self.key_by[name], self.keys[name] = key, by, row_keys(t, key)
+        self.out[name] = np.zeros(t.n, dtype=bool)
+        if empty := [i for i, k in enumerate(self.keys[name]) if k is None]:
+            self.problem(EMPTY_ROW_KEY, name, key, len(empty))
+            self._leave(name, empty, f"its key {' + '.join(key)} is empty")
+
+    def _users_link(self, table: str, k: dict) -> ForeignKey:
+        fk = ForeignKey(table, tuple(k["columns"]), k["references"], tuple(k.get("ref_columns") or ()))
+        if fk.references not in self.db.tables:
+            raise DataCheckError(f"the link of {table} names no table '{fk.references}'")
+        for t, columns in ((table, fk.columns), (fk.references, fk.ref_columns)):
+            if gone := [c for c in columns if c not in self.db.tables[t].data]:
+                raise DataCheckError(f"table {t} has no column '{gone[0]}' for the link {table} to {fk.references}")
+        return fk
+
+    def _gather_links(self, users: dict[str, list[ForeignKey]], to_confirm: dict[str, dict]) -> None:
+        """The links of each table: the user's, else the stated ones. A table that states neither its key nor a link gets
+        proposed ones, for the user to confirm with the key. When no table states a link, as in many SQLite files, they all
+        get proposed ones, so that the user hears that the tables aren't connected; without a choice they aren't used."""
+        stated: dict[str, list[ForeignKey]] = {}
+        for f in self.db.foreign_keys:
+            stated.setdefault(f.table, []).append(f)
+        for name, t in self.db.tables.items():
+            if name in users:
+                self.fks += [(f, USER) for f in users[name]]
+            elif stated.get(name) or (t.primary_key and stated):
+                self.fks += [(f, STATED) for f in stated.get(name, [])]
+            elif name in self.key:  # confirmed without links: they are still listed, and not used
+                proposed = propose_links(t, self.db.tables, self.key)
+                self.fks += [(f, PROPOSED) for f in proposed]
+                if name in to_confirm:
+                    to_confirm[name]["proposed"]["links"] = [_link_json(f) for f in proposed]
+        self.fks += [(f, STATED) for t, fs in stated.items() if t not in self.db.tables for f in fs]
 
     def _leave(self, table: str, rows, reason: str, through: str | None = None) -> int:
         """Leave rows out, each with the first reason found for it; how many were new."""
@@ -532,19 +600,23 @@ class _Checker:
     def links(self) -> list[_Link]:
         found: list[_Link] = []
         seen: set[str] = set()
-        for f in self.db.foreign_keys:
+        for f, by in self.fks:
             if f.table not in self.db.tables or f.table in self.no_table:
                 continue
-            link = _Link(f, f"{f.table}.{'+'.join(f.columns)}")
+            link = _Link(f, f"{f.table}.{'+'.join(f.columns)}", by)
             found.append(link)
+            there = f.ref_columns or tuple(self.key.get(f.references, ()))
+            link.there = there
             if f.references in self.no_table:
                 link.unused = f"table {f.references} is left out"
             elif f.references not in self.db.tables:
                 link.unused = f"table {f.references} couldn't be read"
             elif f.table not in self.key or f.references not in self.key:
                 link.unused = "not checked: one of its tables has no key yet"
-            elif len(f.columns) != 1 or len(f.ref_columns or self.key[f.references]) != 1:
-                link.unused = "a key of several columns can't be used yet (#3010)"
+            elif len(f.columns) != len(there):
+                link.unused = f"it has {_columns(len(f.columns))}, and the key {' + '.join(there)} has {len(there)}"
+            elif by == PROPOSED and self.key_by[f.table] != PROPOSED:
+                link.unused = "it is only proposed; name it in the table's links to use it"
             elif link.name in seen:
                 link.unused = "the same column already has a link"
             else:
@@ -554,7 +626,7 @@ class _Checker:
 
     def _match(self, link: _Link) -> None:
         f = link.fk
-        there = list(f.ref_columns or self.key[f.references])
+        there = list(link.there)
         if there == self.key[f.references]:
             named = self.keys[f.references]
         else:
@@ -565,18 +637,20 @@ class _Checker:
                 )
                 return
         row_of = {k: i for i, k in enumerate(named) if k is not None}
-        cells = self.db.tables[f.table].data[f.columns[0]]
-        link.target = np.full(len(cells), -1, dtype=np.int64)
+        link.words = tuple({k[i] for k in row_of if _is_missing(k[i])} for i in range(len(there)))
+        keys = row_keys(self.db.tables[f.table], f.columns)
+        link.target = np.full(len(keys), -1, dtype=np.int64)
         empty: Counter = Counter()
         unmatched: Counter = Counter()
-        for i, v in enumerate(cells):
-            key = None if _blank(v) else (_key_part(v),)
-            if key in row_of:  # before the words for "missing": NA can be a country
+        for i, key in enumerate(keys):
+            if key is not None and key in row_of:  # before the words for "missing": NA can be a country
                 link.target[i] = row_of[key]
-            elif key is None or _is_missing(v):
-                empty["" if key is None else key[0]] += 1
+            elif key is None:
+                empty[""] += 1
+            elif parts := link.empty(key):  # one empty part makes the whole key empty
+                empty[key[parts[0]]] += 1
             else:
-                unmatched[key[0]] += 1
+                unmatched[key] += 1
         where = {"references": f.references}
 
         def examples(c: Counter) -> list[dict]:
@@ -587,14 +661,15 @@ class _Checker:
             link.problems.append(self.problem(EMPTY_KEY, f.table, f.columns, n, **where, written_as=examples(empty)))
         if unmatched:
             n = sum(unmatched.values())
-            more = {"different": len(unmatched), "examples": examples(unmatched)}
-            numbers = {_as_number(k[0]): k[0] for k in reversed(row_of)}  # the first row that has the number
-            near = [(v, numbers[x]) for v in unmatched if (x := _as_number(v)) is not None and x in numbers]
+            words = Counter({_words(k): n for k, n in unmatched.items()})
+            more = {"different": len(unmatched), "examples": examples(words)}
+            numbers = {as_numbers(k): k for k in reversed(row_of)}  # the first row that has the number
+            near = [(k, numbers[x]) for k in unmatched if (x := as_numbers(k)) in numbers]
             if near:  # nothing is matched this way: it says that two files may write one key in two ways
                 more["as_numbers"] = {
-                    "rows": sum(unmatched[v] for v, _ in near),
-                    "value": near[0][0],
-                    "key": near[0][1],
+                    "rows": sum(unmatched[k] for k, _ in near),
+                    "value": _words(near[0][0]),
+                    "key": _words(near[0][1]),
                 }
             link.problems.append(self.problem(UNMATCHED_KEY, f.table, f.columns, n, **where, **more))
         if any(p["choice"] == DROP_LINK for p in link.problems):
@@ -604,15 +679,12 @@ class _Checker:
         """First the rows with a problem of their own, then the rows that point at a left-out row, until none is left."""
         inuse = [k for k in links if k.unused is None]
         for k in inuse:
-            cells = self.db.tables[k.fk.table].data[k.fk.columns[0]]
-            for i in np.flatnonzero(k.target < 0):
-                v = cells[i]
-                reason = (
-                    "is empty"
-                    if _blank(v) or _is_missing(v)
-                    else f"names {_key_part(v)}, which isn't in {k.fk.references}"
-                )
-                self._leave(k.fk.table, [int(i)], f"{k.fk.columns[0]} {reason}")
+            for i in np.flatnonzero(k.target < 0).tolist():
+                cells = k.cells(self.db, i)
+                empty = [k.fk.columns[j] for j in k.empty(cells)]
+                named = _words(tuple(map(key_part, cells))) if not empty else ""
+                reason = "is empty" if empty else f"names {named}, which isn't in {k.fk.references}"
+                self._leave(k.fk.table, [i], f"{' + '.join(empty or k.fk.columns)} {reason}")
         again = True
         while again:
             again = False
@@ -636,7 +708,7 @@ class _Checker:
 
         On all the rows, so that the list of problems stays the same whatever is chosen."""
         raw, ids = self.db.tables[t], self.identifiers(t)
-        kinds = {c: _classify(t, c, raw.data[c], raw.kinds.get(c), MAIN)[0] for c in raw.columns if c not in ids}
+        kinds = {c: _classify(t, c, raw.data[c], raw.kinds.get(c), OWN)[0] for c in raw.columns if c not in ids}
         return {c: k for c, k in kinds.items() if k in ("numeric", "categorical")}
 
     def empty_values(self) -> set[tuple[str, str]]:
@@ -646,7 +718,7 @@ class _Checker:
             if t in self.no_table:
                 continue
             for c in self.learnable(t):
-                written = Counter("" if _blank(v) else str(v).strip() for v in raw.data[c] if _is_missing(v))
+                written = Counter("" if blank(v) else str(v).strip() for v in raw.data[c] if _is_missing(v))
                 if not written:
                     continue
                 spelled = [{"value": v, "rows": k} for v, k in sorted(written.items(), key=lambda x: (-x[1], x[0]))]
@@ -667,15 +739,15 @@ class _Checker:
             for c, kind in self.learnable(t).items():
                 cells = self.db.tables[t].data[c]
                 encode = _encode_numeric if kind == "numeric" else _encode_categorical
-                state, labels = encode(cells, ~mask, MAIN)[
-                    :2
-                ]  # groups and frequent values as the learner will have them
+                empty = any(map(_is_missing, cells))
+                state, labels, more = encode(cells, ~mask, OWN)  # groups and frequent values as the learner has them
+                merged = kind == "categorical" and bool(more)
                 outs = np.bincount(state[mask], minlength=len(labels)).tolist()
                 kept = np.bincount(state[~mask], minlength=len(labels)).tolist()
                 gap = max(abs(x * b - y * a) for x, y in zip(outs, kept, strict=True))  # whole numbers: 20 is 20
                 states = [
-                    {"state": s, "left_out": _share(x, a), "kept": _share(y, b)}
-                    for s, x, y in zip(labels, outs, kept, strict=True)
+                    {"state": s, "is": i, "left_out": _share(x, a), "kept": _share(y, b)}
+                    for s, i, x, y in zip(labels, _kinds(labels, kind, empty, merged), outs, kept, strict=True)
                 ]
                 large = 100 * gap >= LARGE_POINTS * a * b
                 columns.append((gap, {"column": c, "points": _share(gap, a * b), "large": large, "states": states}))
@@ -685,7 +757,7 @@ class _Checker:
 
 
 def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> tuple[Loaded, list[dict]]:
-    """The kept rows and tables in the learner's data model, by the evaluation's own rules for columns; and how each column
+    """The kept rows and tables in the learner's data model, by the evaluation's rules for columns (``OWN``); and how each column
     is treated, in the order to start with."""
     names = [t for t in ch.db.tables if t not in ch.no_table]
     tables, new_row = {}, {}
@@ -703,7 +775,7 @@ def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> tu
     fks = [k.fk for k in links if named.get(k.name) is k]
     given = {name: k.unused or new_row[k.fk.references][k.target[~ch.out[k.fk.table]]] for name, k in named.items()}
     db = RawDatabase(ch.db.name, tables, fks)
-    ld = preprocess(db, MAIN, links=given)
+    ld = preprocess(db, OWN, links=given)
     for n in ld.notes:
         if (n["table"], n["column"]) in dropped:
             n["reason"] = "it has empty values, and you chose not to learn it"
@@ -734,6 +806,16 @@ def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> tu
         if f["reason"] == "key" and f["column"] not in ch.key.get(f["table"], ch.db.tables[f["table"]].primary_key):
             f["reason"] = "link"
     return ld, facts
+
+
+def _kinds(labels: list[str], kind: str, empty: bool, merged: bool, rules: Rules = OWN) -> list[str]:
+    """What each state is: a ``value``, a ``group`` of numbers, ``other`` or ``missing``. A value can be called *other* too."""
+    found = ["group" if kind == "numeric" else "value"] * len(labels)
+    if empty:
+        found[-1] = "missing"
+    if merged:
+        found[rules.keep_values] = "other"
+    return found
 
 
 _TREAT = {"numeric": "number", "categorical": "category", "date": "date"}
@@ -775,11 +857,7 @@ def column_facts(ld: Loaded, db: RawDatabase, chosen: set[tuple[str, str]] = fro
             name = f"{t}.{c}"
             labels = ld.labels[name]
             rows = np.bincount(ld.values[name], minlength=len(labels)).tolist()
-            is_a = ["group" if col.kind == "numeric" else "value"] * len(labels)
-            if empty:
-                is_a[-1] = "missing"
-            if col.merged:
-                is_a[ld.rules.keep_values] = "other"
+            is_a = _kinds(labels, col.kind, bool(empty), bool(col.merged), ld.rules)
             fact["states"] = [{"state": s, "is": i, "rows": k} for s, i, k in zip(labels, is_a, rows, strict=True)]
             if col.kind == "numeric":
                 cuts = [_limit(x) for x in col.cuts]
@@ -820,12 +898,47 @@ def check_data(source: str | Path, choices: list[dict] | None = None) -> Check:
         for t, mask in ch.out.items()
         for i in np.flatnonzero(mask)
     ]
-    kept = [
-        {k: p[k] for k in ("problem", "table", "columns", "references", "choice", "key", "by") if k in p}
-        for p in ch.problems
-        if p["choice"]
-    ]
+    fields = ("problem", "table", "columns", "references", "choice", "key", "links", "by")
+    kept = [{k: p[k] for k in fields if k in p} for p in ch.problems if p["choice"]]
+    kept += [{"columns": [], **{k: c[k] for k in fields if k in c}, "by": USER} for c in ch.changed]
+    for p in ch.problems:
+        if "proposed" in p:
+            guess = {"choice": CHOOSE_KEY, **p["proposed"], "by": PROPOSED}
+            kept.append({"problem": NO_KEY, "table": p["table"], "columns": [], **guess})
     return Check(src, _report(ch, links, ch.who_is_left_out(), loaded, columns), kept, left_out, loaded)
+
+
+def _seen(column: str, cells: list) -> dict:
+    """What the page of a table's keys shows about a column: how many different values, and one of them."""
+    values = {key_part(v) for v in set(cells) if not blank(v)}
+    return {
+        "column": column,
+        "different": len(values),
+        "example": next((key_part(v) for v in cells if not blank(v)), None),
+    }
+
+
+def ask_limit(states: int) -> int:
+    """About how many rows of one parent UnBBayes can still take into one question, when the column read in them has
+    ``states`` states: it builds a table with a row for each combination (18 with two states, 12 with three; see
+    docs/scaling-related-instances.md)."""
+    return round(math.log(TABLE_CELLS) / math.log(states))
+
+
+def _related(ch: _Checker, k: _Link, columns: list[dict]) -> dict:
+    """The most rows that one parent has over the link ``k``, and, once the columns are known, above how many Ask may not
+    be able to answer: for the column with the most states, which has the lowest limit."""
+    if k.unused is not None or k.target is None:
+        return {}
+    kept = k.target[~ch.out[k.fk.table]]
+    each = np.bincount(kept[kept >= 0]) if (kept >= 0).any() else np.zeros(1, dtype=int)
+    found = {"most_rows": int(each.max())}
+    sizes = [(len(c["states"]), c["column"]) for c in columns if c["table"] == k.fk.table and c["learn"]]
+    limits = [(ask_limit(r), column) for r, column in sizes if r > 1]  # with one state there is only one combination
+    if limits:
+        limit, column = min(limits, key=lambda x: x[0])
+        found |= {"ask_limit": limit, "ask_limit_column": column, "above_limit": int((each > limit).sum())}
+    return found
 
 
 def _report(ch: _Checker, links: list[_Link], who: list[dict], loaded: Loaded | None, columns: list[dict]) -> dict:
@@ -833,7 +946,15 @@ def _report(ch: _Checker, links: list[_Link], who: list[dict], loaded: Loaded | 
     tables = []
     for t, raw in ch.db.tables.items():
         mask = ch.out.get(t)
-        row = {"table": t, "rows": raw.n, "key": ch.key.get(t), "used": t not in ch.no_table}
+        named = {k for k in ch.keys.get(t, ()) if k is not None}
+        row = {
+            "table": t,
+            "rows": raw.n,
+            "key": ch.key.get(t),
+            "key_by": ch.key_by.get(t),
+            "different_keys": len(named),
+        }
+        row |= {"used": t not in ch.no_table, "columns": [_seen(c, raw.data[c]) for c in raw.columns]}
         if t in ch.no_table:
             row |= {"kept": 0, "left_out": raw.n, "belong_to": {}}
         else:
@@ -858,8 +979,13 @@ def _report(ch: _Checker, links: list[_Link], who: list[dict], loaded: Loaded | 
                 "table": k.fk.table,
                 "columns": list(k.fk.columns),
                 "references": k.fk.references,
+                "ref_columns": list(k.there),
+                "by": k.by,
+                "rows": ch.db.tables[k.fk.table].n,
+                "match": None if k.target is None else int((k.target >= 0).sum()),
                 "used": k.unused is None,
                 "reason": k.unused,
+                **_related(ch, k, columns),
             }
             for k in links
         ],
@@ -877,7 +1003,13 @@ def problem_text(p: dict) -> str:
     """One problem as a sentence, with its table, its column and its count."""
     where, cols = p["table"], " + ".join(p["columns"])
     if p["problem"] == NO_KEY:
-        return f"{where}: {p['reason']}."
+        said = f"{where}: {p['reason']}."
+        if guess := p.get("proposed"):
+            said += f" Proposed key: {' + '.join(guess['key'])}."
+            if guess["links"]:
+                links = [f"{' + '.join(k['columns'])} to {k['references']}" for k in guess["links"]]
+                said += f" Proposed links: {_listed(links)}."
+        return said
     if p["problem"] == UNMATCHED_KEY:
         named = ", ".join(e["value"] for e in p["examples"]) + (", ..." if p["different"] > len(p["examples"]) else "")
         said = f"{where}.{cols} names a row that isn't in {p['references']} in {p['rows']:,} of {_rows(p['of'])} ({named})."
@@ -991,6 +1123,25 @@ def render_check(r: dict) -> str:
             for k in unused
         ]
         out.append("")
+    if r["links"]:
+        out += ["## Links", "", "| link | to | rows that match | used |", "|---|---|---|---|"]
+        for k in r["links"]:
+            match = "" if k["match"] is None else f"{k['match']:,} of {k['rows']:,}"
+            used = f"no: {k['reason']}" if not k["used"] else "once you confirm it" if k["by"] == PROPOSED else "yes"
+            to = f"{k['references']}.{' + '.join(k['ref_columns'])}" if k["ref_columns"] else k["references"]
+            out.append(
+                f"| {_cell(k['table'])}.{_cell(' + '.join(k['columns']))} | {_cell(to)} | {match} | {_cell(used)} |"
+            )
+        out.append("")
+    if many := [k for k in r["links"] if k.get("above_limit")]:
+        out += ["## Many rows for one parent", ""]
+        for k in many:
+            t, to = _cell(k["table"]), _cell(k["references"])
+            out.append(
+                f"- {t}.{_cell(' + '.join(k['columns']))}: one row of {to} has {k['most_rows']:,} rows of {t}. The learner may still find an arc across "
+                f"this link. Above about {k['ask_limit']}, Ask may not be able to answer questions that use {_cell(k['ask_limit_column'])}."
+            )
+        out.append("")
     for w in r["who_is_left_out"]:
         out += [f"## Who is left out of {_cell(w['table'])}", ""]
         if not w["columns"]:
@@ -1029,8 +1180,13 @@ def _clear(run: Path) -> None:
     data = run / DATA_FOLDER
     schema = data / "schema.json"
     if schema.is_file():
-        types = json.loads(schema.read_text())["types"]
-        for f in [*(f"{t}.csv" for t in types), "labels.json", WARNINGS_FILE, "schema.json"]:
+        try:
+            types = json.loads(schema.read_text())["types"]
+        except (ValueError, KeyError, TypeError):
+            raise NotOurFolder(
+                f"{run.name}: {DATA_FOLDER}/schema.json is damaged, so its tables can't be replaced; choose another folder"
+            ) from None
+        for f in [*(f"{t}.csv" for t in types), "labels.json", MERGED_FILE, WARNINGS_FILE, "schema.json"]:
             (data / f).unlink(missing_ok=True)
     for f in (CHOICES_FILE, LEFT_OUT_FILE, REPORT_FILE):
         (run / f).unlink(missing_ok=True)
@@ -1047,6 +1203,8 @@ def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | N
     src, folder = Path(source).resolve(), Path(run)
     if folder.resolve() == src or src in folder.resolve().parents:
         raise NotOurFolder(f"{folder.name}: choose a run folder outside your data, which is never changed")
+    if folder.resolve() in src.parents:  # an earlier check's files are cleared, and these could be among them
+        raise NotOurFolder(f"{folder.name}: your data is inside this run folder; choose another run folder")
     if folder.exists() and (not folder.is_dir() or (any(folder.iterdir()) and not (folder / CHECK_FILE).is_file())):
         raise NotOurFolder(f"{folder.name}: this isn't an empty folder or an earlier check")
     done = check_data(source, read_choices(choices) if choices else None)
@@ -1057,6 +1215,13 @@ def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | N
         ld, data = done.loaded, folder / DATA_FOLDER
         write_dataset(data, ld.schema, ld.order, ld.skeleton, ld.values)
         (data / "labels.json").write_text(json.dumps(ld.labels, indent=2) + "\n", encoding="utf-8")
+        merged = {
+            f"{c['table']}.{c['column']}": {"state": ld.rules.keep_values, **c["other"]}
+            for c in done.report["columns"]
+            if "other" in c
+        }
+        if merged:
+            (data / MERGED_FILE).write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
         if skipped := skipped_relations(ld):
             (data / WARNINGS_FILE).write_text(json.dumps(skipped, indent=2) + "\n", encoding="utf-8")
         text += "\n" + render_import_report(ld)

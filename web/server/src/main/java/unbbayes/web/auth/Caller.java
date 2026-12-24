@@ -1,5 +1,6 @@
 package unbbayes.web.auth;
 
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -13,9 +14,26 @@ import java.util.Set;
  * @param principalId a stable id: empty for an anonymous caller
  * @param displayName a name to show, may be empty
  * @param clientKey   what the rate limits are keyed on (the client's address today)
- * @param scopes      what a personal token allows; empty for everything else
+ * @param scopes      what a personal access token allows, some of {@link #SCOPES}; empty for everything else
+ * @param holders     who the caller is to the share links they opened, see {@link GrantCookies}: besides their kind, since
+ *                    a guest and an account can open somebody else's link too
  */
-public record Caller(Kind kind, String principalId, String displayName, String clientKey, Set<String> scopes) {
+public record Caller(Kind kind, String principalId, String displayName, String clientKey, Set<String> scopes,
+		Set<String> holders) {
+
+	/** The scope of a token that reads: open, list, query and export. */
+	public static final String READ = "read";
+	/** The scope of a token that also makes and changes networks; it includes {@link #READ}. */
+	public static final String WRITE = "write";
+	/** The scope of a token for {@code /mcp}, which allows nothing in the REST API. */
+	public static final String MCP = "mcp";
+	/** Every scope a token can have. */
+	public static final List<String> SCOPES = List.of(READ, WRITE, MCP);
+
+	/** A caller who has opened no share link. */
+	public Caller(Kind kind, String principalId, String displayName, String clientKey, Set<String> scopes) {
+		this(kind, principalId, displayName, clientKey, scopes, Set.of());
+	}
 
 	/** The kinds of caller. */
 	public enum Kind {
@@ -25,7 +43,7 @@ public record Caller(Kind kind, String principalId, String displayName, String c
 		GUEST,
 		/** A signed-in account. */
 		USER,
-		/** Someone holding a share link's grant. */
+		/** Someone on a network that a share link opened for them, by the grant's id; see {@code Authorizer.on}. */
 		LINK,
 		/** The operator's admin token. */
 		ADMIN
@@ -34,5 +52,20 @@ public record Caller(Kind kind, String principalId, String displayName, String c
 	/** The anonymous caller of {@code clientKey}. */
 	public static Caller anonymous(String clientKey) {
 		return new Caller(Kind.ANONYMOUS, "", "", clientKey, Set.of());
+	}
+
+	/** Whether a personal access token speaks for the account, and not the person's own browser. */
+	public boolean isToken() {
+		return !scopes.isEmpty();
+	}
+
+	/** Whether the caller's token, if they use one, covers {@link #READ} or {@link #WRITE}. */
+	public boolean covers(String scope) {
+		return !isToken() || scopes.contains(scope) || READ.equals(scope) && scopes.contains(WRITE);
+	}
+
+	/** The same caller, with the share links they opened. */
+	Caller withHolders(Set<String> opened) {
+		return new Caller(kind, principalId, displayName, clientKey, scopes, opened);
 	}
 }

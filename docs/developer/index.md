@@ -38,14 +38,9 @@ Using UnBBayes from your own code, writing plug-ins, building and contributing.
 
 ## Building and debugging
 
+- [Contributing](contributing.md): from a copy of the code to a pull request, the tests on a machine without a display,
+  and the programs that make the docs' pictures ([em português](../pt/contribuir.md)).
 - Build from source: see [Install and run](../get-started/install.md#option-b-build-from-the-source-code).
 - [Running UnBBayes in debug mode](../wiki/running-unbbayes-in-debug-mode.md)
 - [Compatibility issue of OpenJDK and JPF](../wiki/compatibility-issue-of-openjdk-and-jpf.md)
 - [Dependency to JUnit in old Protégé jars](../wiki/dependency-to-junit-in-old-protege-jars.md)
-
-## Planned
-
-Tracked in [issue #1938](https://github.com/UnBBayes/unbbayes/issues/1938):
-
-- Contributing: the workflow, running the GUI tests without a display, and the programs that take the
-  screenshots. Until then, see [CONTRIBUTING.md](https://github.com/UnBBayes/unbbayes/blob/main/CONTRIBUTING.md).

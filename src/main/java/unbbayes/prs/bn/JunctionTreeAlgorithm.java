@@ -3297,6 +3297,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * It returns without a warning when there is no answer for the findings: every
 	 * probability is then 0 or NaN. If you show or use the numbers, call
 	 * {@link #checkEvidence(IInferenceAlgorithm)} after it (#2923).
+	 * <p>
+	 * A probability of 0 can also mean a possible state whose probability is
+	 * below about 1e-11.
 	 * 
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#propagate()
 	 */
@@ -4598,6 +4601,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 		for (Separator sep : getNet().getJunctionTree().getSeparators()) {
 			sep.getProbabilityFunction().copyData();
+		}
+		if (getNet().getJunctionTree() instanceof JunctionTree) {
+			((JunctionTree) getNet().getJunctionTree()).compiledTablesReplaced();
 		}
 
 		// reset evidences from nodes that were handled already

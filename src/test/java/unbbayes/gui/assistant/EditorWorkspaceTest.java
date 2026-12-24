@@ -170,9 +170,9 @@ public class EditorWorkspaceTest {
 		assertEquals(ActionException.UNKNOWN_STATE, r.getError().getCode());
 	}
 
-	/** Possible findings that floats can't hold are not called impossible; findings with a real 0 are (#2923). */
+	/** Possible findings that floats can't hold get an answer; findings with a real 0 are called impossible (#2923). */
 	@Test
-	public void showTellsTooImprobableFromImpossible() throws Exception {
+	public void showTellsImprobableFromImpossible() throws Exception {
 		JSONArray actions = new JSONArray().put(json("{'action': 'add_node', 'args': {'name': 'T', 'states': ['a', 'b']}}"))
 				.put(json("{'action': 'set_cpt', 'args': {'node': 'T', 'probabilities': [0.5, 0.5]}}"));
 		JSONObject improbable = new JSONObject();
@@ -189,9 +189,8 @@ public class EditorWorkspaceTest {
 		assertTrue(built.toString(), built.isOk());
 
 		ActionResult r = workspace.show(new JSONObject().put("evidence", improbable));
-		assertFalse(r.toString(), r.isOk());
-		assertTrue(r.toString(), r.toString().contains("too improbable"));
-		assertFalse(r.toString(), r.toString().contains("impossible"));
+		assertTrue(r.toString(), r.isOk());
+		assertEquals("four findings for each state", .5, ((TreeVariable) window.getNet().getNode("T")).getMarginalAt(0), 1e-4);
 		r = workspace.show(json("{'evidence': {'Never': 'y'}}"));
 		assertFalse(r.toString(), r.isOk());
 		assertTrue(r.toString(), r.toString().contains("impossible"));
