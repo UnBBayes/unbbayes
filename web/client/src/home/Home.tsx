@@ -31,6 +31,7 @@ import { TopBar } from '../shell/Shell';
 import { BrandMark } from '../shell/BrandMark';
 import type { GalleryModel } from '../gallery/gallery';
 import { GalleryDialog } from '../gallery/GalleryDialog';
+import { AccountNetworks } from './AccountNetworks';
 import { EXAMPLES, type Example } from './examples';
 import { forgetNetwork, recentNetworks, rememberNetwork } from './recent';
 import './home.css';
@@ -58,7 +59,7 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
   const [gallery, setGallery] = useState(link !== null);
   const [fromLink, setFromLink] = useState(link);
   const [work, setWork] = useState<Work>({ kind: 'idle' });
-  const { account, refused } = useAccount();
+  const { state, account, refused } = useAccount();
   const [dropping, setDropping] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   // Only the hosted public copy counts visits (#1398): the server says so in /api/info, and only then the page says what it
@@ -152,6 +153,30 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
   };
 
   const busy = work.kind === 'busy';
+  const examples = (
+    <section aria-labelledby="home-examples">
+      <h2 id="home-examples" className="home-section">
+        <Icon name="layers-2" />
+        {messages.examplesHeading}
+      </h2>
+      <ul className="home-examples">
+        {EXAMPLES.map((example) => {
+          const text = messages.example(example.id);
+          return (
+            <li key={example.id} className="home-example">
+              <Preview id={example.id} />
+              <button type="button" className="home-card-action" disabled={busy} onClick={() => void openExample(example)}>
+                {text.title}
+              </button>
+              <p>
+                {messages.nodeCount(example.nodes)} · {text.about}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
   return (
     <div
       className={`home-page${dropping ? ' dropping' : ''}`}
@@ -273,30 +298,15 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
           </section>
         )}
 
-        <section aria-labelledby="home-examples">
-          <h2 id="home-examples" className="home-section">
-            <Icon name="layers-2" />
-            {messages.examplesHeading}
-          </h2>
-          <ul className="home-examples">
-            {EXAMPLES.map((example) => {
-              const text = messages.example(example.id);
-              return (
-                <li key={example.id} className="home-example">
-                  <Preview id={example.id} />
-                  <button type="button" className="home-card-action" disabled={busy} onClick={() => void openExample(example)}>
-                    {text.title}
-                  </button>
-                  <p>
-                    {messages.nodeCount(example.nodes)} · {text.about}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <Networks messages={messages} fetcher={fetcher} />
+        {state === 'on' ? (
+          <AccountNetworks messages={messages} fetcher={fetcher} gallery={examples} onBrowse={() => setGallery(true)} />
+        ) : (
+          <>
+            {examples}
+            {/* once the server has said that it has no sign-in: until then nobody knows whose networks to show */}
+            {state === 'off' && <Networks messages={messages} fetcher={fetcher} />}
+          </>
+        )}
 
         {counting && (
           <p className="home-note home-privacy">
@@ -342,20 +352,17 @@ type Listing = { kind: 'loading' } | { kind: 'loaded'; networks: ListedNetwork[]
  * The server's list plus the networks this browser opened (#1332): a public server lists only its
  * gallery, so "my networks" come from local storage. A network on both keeps the server's row.
  */
-function withMine(listed: ListedNetwork[], account: string | undefined): ListedNetwork[] {
+function withMine(listed: ListedNetwork[]): ListedNetwork[] {
   const known = new Set(listed.map((n) => n.id));
   const mine: ListedNetwork[] = recentNetworks()
-    // one that somebody else's sign-in opened is not shown, not even before the page has heard who is signed in
-    .filter((n) => !known.has(n.id) && (n.account === undefined || n.account === account))
+    // nor one that an account opened, from when the server had sign-in on (#1349)
+    .filter((n) => !known.has(n.id) && n.account === undefined)
     .map((n) => ({ id: n.id, name: n.name, version: -1, created: n.openedAt, lastChange: n.openedAt }));
   return [...listed, ...mine].sort((a, b) => Date.parse(b.lastChange) - Date.parse(a.lastChange));
 }
 
-/** The networks on the server, the latest change first, each a link to its editor. */
+/** Without sign-in: the networks on the server, the latest change first, each a link to its editor. */
 function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof fetch }) {
-  const { state, account, refused, refresh, keptTimes } = useAccount();
-  const signInOn = state === 'on';
-  const accountId = account?.signedIn ? account.id : undefined;
   const [listing, setListing] = useState<Listing>({ kind: 'loading' });
   /** The row whose Delete waits for confirmation, and a failed delete's row. */
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -387,9 +394,6 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
         // a deleted network is no longer one of this browser's: it must not come back on a reload
         forgetNetwork(id);
         setDeleted((d) => new Set(d).add(id));
-        if (signInOn) {
-          void refresh(); // the banner counts the networks
-        }
       })
       .catch((error: unknown) =>
         setFailed({
@@ -403,29 +407,24 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
     restoreNetwork(id, fetcher)
       .then(() => {
         setFailed(null);
-        if (signInOn) {
-          void refresh();
-        }
         // restored: this browser's own again
         const row = listing.kind === 'loaded' ? listing.networks.find((n) => n.id === id) : undefined;
-        if (!account?.signedIn) {
-          rememberNetwork(id, row?.name ?? null);
-        }
+        rememberNetwork(id, row?.name ?? null);
         setDeleted((d) => {
           const next = new Set(d);
           next.delete(id);
           return next;
         });
       })
-      .catch((error: unknown) => refused(error) || setFailed({ id, message: messages.restoreFailed }));
+      .catch(() => setFailed({ id, message: messages.restoreFailed }));
   };
   useEffect(() => {
     let current = true;
     listNetworks(fetcher)
-      .then((networks) => current && setListing({ kind: 'loaded', networks: withMine(networks, accountId), onServer: networks.length > 0 }))
+      .then((networks) => current && setListing({ kind: 'loaded', networks: withMine(networks), onServer: networks.length > 0 }))
       // a server that lists nothing is not a failure: this browser's own networks still show
       .catch(() => {
-        const mine = withMine([], accountId);
+        const mine = withMine([]);
         if (current) {
           setListing(mine.length > 0 ? { kind: 'loaded', networks: mine, onServer: false } : { kind: 'failed' });
         }
@@ -433,13 +432,13 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
     return () => {
       current = false;
     };
-  }, [fetcher, keptTimes, accountId]);
+  }, [fetcher]);
 
   return (
     <section aria-labelledby="home-networks">
       <h2 id="home-networks" className="home-section">
         <Icon name="folder" />
-        {account?.guest ? messages.account.guestNetworksHeading : listing.kind === 'loaded' && !listing.onServer ? messages.recentNetworksHeading : messages.networksHeading}
+        {listing.kind === 'loaded' && !listing.onServer ? messages.recentNetworksHeading : messages.networksHeading}
       </h2>
       {listing.kind === 'loaded' && !listing.onServer && listing.networks.length > 0 && (
         <p className="home-note">{messages.recentNetworksNote}</p>
@@ -468,9 +467,8 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
                       {messages.changedAgo(n.lastChange)}
                     </time>
                   </a>
-                  {/* Delete only where the server allows it and this browser made the network (#1261, #1283). With sign-in on the
-                      server lists only the caller's own, and they need no token (#1348) */}
-                  {!canDelete || !((signInOn && n.version >= 0) || canDeleteHere(n.id, n.version)) ? null : confirming === n.id ? (
+                  {/* Delete only where the server allows it and this browser made the network (#1261, #1283) */}
+                  {!canDelete || !canDeleteHere(n.id, n.version) ? null : confirming === n.id ? (
                     <div className="home-network-confirm" role="alertdialog" aria-label={messages.deleteNetwork}>
                       <span>{messages.deleteNetworkConfirm(n.name || messages.untitled, retentionDays)}</span>
                       <button type="button" className="home-network-delete" onClick={() => remove(n.id)}>

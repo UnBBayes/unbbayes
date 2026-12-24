@@ -43,7 +43,24 @@ To choose, copy the run folder's `choices.json`, change the `choice`, remove `"b
 ]}
 ```
 
-A choice for a problem that the tables don't have does nothing, and is listed. A choice marked `"by": "default"` or `"by": "proposed"` is ignored.
+A table without a key that nothing was proposed for has an entry with an empty `key`, marked `"by": "to-decide"`: write the columns in it. A choice for a problem that the tables don't have does nothing, and is listed. A choice marked `"by": "default"` or `"by": "proposed"` is ignored.
+
+### How columns are treated, and their order
+
+`check.json` says how each column will be treated, and why. To change that, add `columns` or `order` to the file, or both:
+
+```json
+{"v": 1, "choices": [],
+ "columns": [{"table": "Object", "column": "Size", "treat": "number"},
+             {"table": "Object", "column": "Note", "treat": "leave-out"}],
+ "order": ["Region.TerrainType", "Object.ObjectType", "Object.Size"]}
+```
+
+- **`treat`** is `category`, `number`, `date` or `leave-out`. A date isn't learned. A column that isn't listed keeps its usual treatment.
+- **`order`** has every column that is learned. A column can only depend on those before it. Columns that aren't learned may be in it too, and are passed over.
+- **What can't be done is said, and nothing is learned:** a number for a column with text, a date for one with something else, or learning a key, a link or a column with only one value.
+
+`order` can also be in `database.json`, and the one with your choices wins.
 
 ## Keys and links
 
@@ -68,6 +85,10 @@ write another key or other links there:
  "links": [{"columns": ["airport", "day", "hour"], "references": "Weather"}]}
 ```
 
+**When no key fits,** `check-data` names the columns that come closest, if at most 5% of the rows are in the way. It says in how many rows they
+are the same or empty, with one example, so that you can repair those rows. A table without a key has no
+proposed links yet. The report says that they can only be proposed once it has one.
+
 - `links` replaces all the links of that table; `[]` means none. Without `links`, stated links stay, and proposed ones are listed but not used.
 - The same choice changes a key or the links of a table that does state them.
 - When tables state their keys but no table states a link, as in many SQLite files, the links are proposed too, listed and not used. The data
@@ -84,6 +105,8 @@ write another key or other links there:
 | `tables[].columns` | For each column, how many `different` values it has and an `example` |
 | `tables[].first` | The first 5 rows, with a cell for each column: `null` when it is empty, and cut after 60 characters |
 | `tables[].tried` | Only when a key was stated or chosen and doesn't tell all rows apart: that `key`, and how many `different_keys` it has |
+| `problems[].closest` | When no key fits: the columns that come closest (`key`), in how many rows they are the same (`repeats`) or empty (`empty`), and one `example` |
+| `problems[].links_later` | True when links from or to this table can only be proposed once it has a key |
 | `links[].by`, `match`, `rows` | Where the link is from, and how many of the table's rows find their row, for example 800 of 800 |
 | `links[].parts` | For each column of the link and its `ref_column`, how many `different` values it has, and how many of them are `found` in the other table. Not there when the link couldn't be checked |
 | `links[].most_rows` | The most rows that point at one row of the other table |
@@ -176,7 +199,7 @@ in `database.json` wins. (`import` puts tables by name where no link decides.)
 - As text, with the spaces around them removed. `5` and `5.0` are the same key; `007` and `7` are not. When unmatched keys would match as numbers,
   the report says so, for example *388 of them would match if 007 and 7 were the same key* (`as_numbers` in `check.json`). It changes nothing.
 - An empty cell is a blank, NULL, or one of the words `null`, `na`, `n/a`, `nan`, `none` and `?`. A word counts as empty only when no row has it
-  as its key, so a country called `NA` works. `written_as` lists the words that were counted as empty.
+  as its key, so a country called `NA` works. `written_as` lists the words that were counted as empty. An `empty-value` of a column that you leave out under `columns` has `"treat": "leave-out"`, whatever its choice.
 - A key of several columns is compared part by part. If any part is empty, the whole key is empty.
 
 ## Files that can't be read
