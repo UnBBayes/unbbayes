@@ -85,7 +85,7 @@ final class LoadedModels {
 	synchronized void started(Transport transport, String root, String model, Transport.Response ps) {
 		Use use = uses.computeIfAbsent(key(root, model), k -> new Use(transport, root, model));
 		use.conversations++;
-		if (ps != null && isThisComputer(root)) {
+		if (ps != null && ServerAddress.isThisComputer(root)) {
 			use.lastUse = Instant.now(); // we just loaded it
 			Instant until = until(ps, model);
 			Duration kept = until == null ? null : Duration.between(use.lastUse, until);
@@ -231,15 +231,5 @@ final class LoadedModels {
 			// unclear: not ours to unload
 		}
 		return null;
-	}
-
-	/** True for an address of this computer. */
-	static boolean isThisComputer(String root) {
-		try {
-			String host = new java.net.URL(root).getHost();
-			return "localhost".equalsIgnoreCase(host) || host.startsWith("127.") || "[::1]".equals(host);
-		} catch (java.net.MalformedURLException e) {
-			return false;
-		}
 	}
 }

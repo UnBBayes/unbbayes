@@ -22,6 +22,7 @@ import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.lpd.LpdRename;
 import unbbayes.prs.mebn.exception.ArgumentNodeAlreadySetException;
 import unbbayes.prs.mebn.exception.CycleFoundException;
 import unbbayes.prs.mebn.exception.DuplicatedNameException;
@@ -66,12 +67,6 @@ class EditorController extends NetworkController implements MFragCommands {
 	private void delete(Object element) {
 		if (element instanceof ResidentNode) {
 			beforeDeleting.accept((ResidentNode) element);
-			MFrag mfrag = ((ResidentNode) element).getMFrag();
-			for (Edge arc : new ArrayList<Edge>(mfrag.getEdges())) {
-				if (arc.getDestinationNode() == element && arc.getOriginNode() instanceof InputNode) {
-					mfrag.removeEdge(arc); // the node forgets these arcs itself, but leaves them in the MFrag (#3425)
-				}
-			}
 		}
 		commands.delete(element);
 	}
@@ -128,19 +123,22 @@ class EditorController extends NetworkController implements MFragCommands {
 	/**
 	 * Gives the model, an MFrag or a resident node another name.
 	 *
+	 * @return the tables that a resident node's new name changes, and those it can't; null for the model or an MFrag
 	 * @throws DuplicatedNameException if something in the model has the name
 	 * @throws ReservedWordException   if the file format or the knowledge base uses the word
 	 */
-	void rename(Object element, String name) throws DuplicatedNameException, ReservedWordException {
+	LpdRename rename(Object element, String name) throws DuplicatedNameException, ReservedWordException {
+		LpdRename tables = null;
 		if (element instanceof MFrag) {
 			commands.renameMFrag((MFrag) element, name);
 		} else if (element instanceof ResidentNode) {
-			commands.renameResidentNode((ResidentNode) element, name);
+			tables = commands.renameResidentNodeAndTables((ResidentNode) element, name);
 		} else {
 			commands.renameMTheory(name);
 		}
 		renamed = true;
 		edited();
+		return tables;
 	}
 
 	/** Removes an MFrag with its nodes. If it was the current one, another takes its place. */

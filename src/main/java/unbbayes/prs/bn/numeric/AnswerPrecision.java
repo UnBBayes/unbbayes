@@ -1,0 +1,287 @@
+package unbbayes.prs.bn.numeric;
+
+import java.util.ArrayDeque;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import unbbayes.prs.INode;
+import unbbayes.prs.Network;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.UtilityNode;
+
+/**
+ * Says whether an answer is <b>exact</b>, to the precision of a float, or <b>approximate</b>, because a number was replaced by
+ * its mean in each bin. It is about the probabilities of states and of whole bins, and about expected utilities. A mean or a
+ * percentile of a number has a label of its own.
+ * <p>
+ * An answer is exact if every table that can change it reads each of its numeric parents without loss:
+ * <ul>
+ * <li>the parent's value was observed, or</li>
+ * <li>it is only compared with constants that are edges of its bins, or</li>
+ * <li>each of its bins is one whole number.</li>
+ * </ul>
+ * A table written by hand has a column for each bin, so it loses nothing either.
+ */
+public final class AnswerPrecision {
+
+	private static final AnswerPrecision EXACT = new AnswerPrecision(null, null);
+
+	private final Node child;
+	private final Node parent;
+
+	private AnswerPrecision(Node child, Node parent) {
+		this.child = child;
+		this.parent = parent;
+	}
+
+	/** @return false if the answer is approximate */
+	public boolean isExact() {
+		return child == null;
+	}
+
+	/** @return a node whose table makes the answer approximate, because it uses the value of {@link #getParent()}; null if exact */
+	public Node getChild() {
+		return child;
+	}
+
+	/** @return the number whose bins make the answer approximate; null if it is exact */
+	public Node getParent() {
+		return parent;
+	}
+
+	@Override
+	public String toString() {
+		return isExact() ? "exact" : "approximate: " + child.getName() + " uses the value of " + parent.getName();
+	}
+
+	/**
+	 * For the probabilities of a node.
+	 * @param network its calculated tables are up to date; findings that were entered in its nodes count
+	 * @param query the node that is asked about
+	 * @param findings the values and ranges observed of its numbers, see {@link NumericEvidence}
+	 */
+	public static AnswerPrecision of(Network network, Node query, Map<ProbabilisticNode, NumericFinding> findings) {
+		if (isFixed(query, findings)) {
+			return EXACT;
+		}
+		for (Node node : network.getNodes()) {
+			if (node instanceof DecisionNode && !isFixed(node, findings)) {
+				// what is chosen there depends on the utilities, and on all that they depend on
+				return check(network, allAbove(network, Collections.singleton(query), findings), findings);
+			}
+		}
+		return check(network, relevant(query, findings), findings);
+	}
+
+	/** For the expected utilities of a network with decisions, and so for its best choices. */
+	public static AnswerPrecision ofUtilities(Network network, Map<ProbabilisticNode, NumericFinding> findings) {
+		return check(network, allAbove(network, Collections.<Node>emptySet(), findings), findings);
+	}
+
+	private static AnswerPrecision check(Network network, Set<Node> tables, Map<ProbabilisticNode, NumericFinding> findings) {
+		for (Node node : network.getNodes()) {
+			NumericPart part = part(node);
+			if (part != null && tables.contains(node)) {
+				Set<Node> parents = approximateParents(node, part, findings);
+				if (!parents.isEmpty()) {
+					return new AnswerPrecision(node, parents.iterator().next());
+				}
+			}
+		}
+		return EXACT;
+	}
+
+	/**
+	 * @param copies the nodes that have the other findings, by the nodes of the network
+	 * @return whether a child uses the value of this number, which has only bins, and there is evidence on that child or below it
+	 */
+	static boolean isValueUsedByEvidence(Node number, Map<? extends Node, NumericFinding> findings, Map<Node, Node> copies) {
+		Deque<Node> next = new ArrayDeque<Node>();
+		for (INode child : number.getChildNodes()) {
+			NumericPart part = part((Node) child);
+			if (part != null && approximateParents((Node) child, part, findings).contains(number)) {
+				next.add((Node) child);
+			}
+		}
+		Set<Node> seen = identitySet();
+		while (!next.isEmpty()) {
+			Node node = next.poll();
+			if (findings.containsKey(node) || hasFinding(copies.get(node))) {
+				return true;
+			}
+			if (seen.add(node)) {
+				for (INode child : node.getChildNodes()) {
+					next.add((Node) child);
+				}
+			}
+		}
+		return false;
+	}
+
+	/** @return the parents whose value the node's distribution needs, and that have only bins, in the order of their use */
+	private static Set<Node> approximateParents(Node node, NumericPart part, Map<? extends Node, NumericFinding> findings) {
+		Set<Node> found = new LinkedHashSet<Node>();
+		part.getDistribution().eachUse(new ParentUses() {
+			private Node node(ParentReference reference) {
+				for (INode parent : node.getParentNodes()) {
+					if (parent.getName().equals(reference.getName())) {
+						return (Node) parent;
+					}
+				}
+				throw new NumericModelException(node.getName() + ": " + reference + " is not one of its parents.");
+			}
+
+			@Override
+			public Double observed(ParentReference reference) {
+				NumericFinding finding = findings.get(node(reference));
+				return finding != null && finding.isValue() ? finding.getLow() : null;
+			}
+
+			@Override
+			public void threshold(ParentReference reference, Comparison comparison, double constant) {
+				if (observed(reference) != null) {
+					return;
+				}
+				Node parent = node(reference);
+				BinEdges edges = edges(parent);
+				if (!edges.getType().isWhole() && (comparison == Comparison.EQUAL || comparison == Comparison.NOT_EQUAL)) {
+					value(reference);
+					return;
+				}
+				for (double edge : BinEdges.thresholds(edges.getType(), comparison, constant)) {
+					// with a constant outside of the range, all values are on the same side
+					if (edge > edges.getType().getLow() && edge < edges.getType().getHigh() && !edges.isEdge(edge)) {
+						value(reference);
+					}
+				}
+			}
+
+			@Override
+			public void value(ParentReference reference) {
+				Node parent = node(reference);
+				if (observed(reference) == null && !hasSingleValues(parent)) {
+					found.add(parent);
+				}
+			}
+
+			@Override
+			public void state(ParentReference reference, String state) {
+				// a state is what it is
+			}
+		});
+		return found;
+	}
+
+	private static NumericPart part(Node node) {
+		return node instanceof ProbabilisticNode ? ((ProbabilisticNode) node).getNumericPart() : null;
+	}
+
+	private static boolean isNumber(Node node) {
+		return part(node) != null && part(node).isNumeric();
+	}
+
+	private static BinEdges edges(Node node) {
+		BinEdges edges = part(node).getEdges();
+		if (edges == null) {
+			throw new NumericModelException(node.getName() + ": its bins aren't calculated yet.");
+		}
+		return edges;
+	}
+
+	/** @return whether each bin is one whole number, so that the bin says the value */
+	private static boolean hasSingleValues(Node node) {
+		BinEdges edges = edges(node);
+		boolean single = edges.getType().isWhole();
+		for (int i = 0; single && i < edges.getBinCount(); i++) {
+			single = edges.getEdge(i + 1) - edges.getEdge(i) == 1;
+		}
+		return single;
+	}
+
+	/**
+	 * @return whether the findings say exactly what the node is. That a number is in some bin doesn't: a child that uses its value
+	 *         still says something about where in the bin it is, and so about the node's parents
+	 */
+	private static boolean isFixed(Node node, Map<? extends Node, NumericFinding> findings) {
+		NumericFinding finding = findings.get(node);
+		if (finding != null) {
+			return finding.isValue();
+		}
+		if (!hasFinding(node) || isNumber(node) && !hasSingleValues(node)) {
+			return false;
+		}
+		TreeVariable variable = (TreeVariable) node;
+		return !variable.hasLikelihood() && !variable.isNegativeFinding() && variable.getVectorFinding() == null;
+	}
+
+	private static boolean hasFinding(Node node) {
+		return node instanceof TreeVariable && (((TreeVariable) node).hasEvidence() || ((TreeVariable) node).hasLikelihood());
+	}
+
+	/**
+	 * Bayes-Ball (Shachter 1998): the nodes whose tables can change the probabilities of the query. They are the ones where another
+	 * parent wouldn't be d-separated from the query.
+	 */
+	private static Set<Node> relevant(Node query, Map<ProbabilisticNode, NumericFinding> findings) {
+		Set<Node> tables = identitySet();
+		Set<Node> passedDown = identitySet();
+		Deque<Node> fromChild = new ArrayDeque<Node>();
+		Deque<Node> fromParent = new ArrayDeque<Node>();
+		fromChild.add(query);
+		while (!fromChild.isEmpty() || !fromParent.isEmpty()) {
+			boolean up = !fromChild.isEmpty();
+			Node node = up ? fromChild.poll() : fromParent.poll();
+			boolean fixed = isFixed(node, findings);
+			if (up && fixed) {
+				continue; // what is above can't change a value that is known
+			}
+			// a finding below a table, or on its node, says something about the parents
+			boolean observed = fixed || hasFinding(node) || findings.containsKey(node);
+			if ((up || observed) && tables.add(node)) {
+				for (INode parent : node.getParentNodes()) {
+					fromChild.add((Node) parent);
+				}
+			}
+			if (!fixed && passedDown.add(node)) {
+				for (INode child : node.getChildNodes()) {
+					fromParent.add((Node) child);
+				}
+			}
+		}
+		return tables;
+	}
+
+	/** @return the queries, the utilities, all nodes with a finding, and everything above them: more than can change the answer */
+	private static Set<Node> allAbove(Network network, Collection<Node> queries, Map<ProbabilisticNode, NumericFinding> findings) {
+		Set<Node> result = identitySet();
+		Deque<Node> next = new ArrayDeque<Node>(queries);
+		for (Node node : network.getNodes()) {
+			if (node instanceof UtilityNode || hasFinding(node) || findings.containsKey(node)) {
+				next.add(node);
+			}
+		}
+		while (!next.isEmpty()) {
+			Node node = next.poll();
+			if (result.add(node)) {
+				List<INode> parents = node.getParentNodes();
+				for (INode parent : parents) {
+					next.add((Node) parent);
+				}
+			}
+		}
+		return result;
+	}
+
+	private static Set<Node> identitySet() {
+		return Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+	}
+}

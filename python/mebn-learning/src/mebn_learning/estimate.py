@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .core import PRIOR_BDEU1, Feature, Gate, Grounder, Path, Schema, Skeleton, Slot, score_sets, variants
+from .core import PRIOR_BDEU1, Feature, Gate, Grounder, Path, Schema, Skeleton, Slot, parent, score_sets, variants
 from .learn import candidate_gates, candidates, check_aggregators
 
 COMPARED = (2, 3)  # the most parents that a user chooses between
@@ -31,7 +31,7 @@ EXIT_ASK = 5  # the exit code when learning would pass a limit, and nobody has s
 
 # Bytes a scored set adds to the process at its peak, which is when the posterior is computed: measured on one Mac with
 # 36,051 to 562,626 sets over 60 to 150 links (docs/estimate.md)
-SET_BYTES, SET_BYTES_A_LINK = 570, 9.7
+SET_BYTES, SET_BYTES_A_LINK = 375, 9.7
 # Bytes a row of the column while its sets are scored, beside the arrays that are kept: also measured
 ROW_BYTES = 64
 # What learning has freed but the process still has. Each column needs arrays of other sizes than the one before, so little of
@@ -89,7 +89,7 @@ def searches(
 
 
 def draw(s: Search, k: int, rng: random.Random) -> tuple[int, tuple[int, ...], tuple[Feature, ...]]:
-    """One parent set of ``k`` parents, every one equally likely, as :func:`core.score_sets` takes it."""
+    """One parent set of ``k`` parents, every one equally likely, as its gate's number, its slots' numbers and their features."""
     ways = _ways(s.features, k)
     combo, choice, left = [], [], k
     for i, f in enumerate(s.features):
@@ -138,21 +138,24 @@ def memory(schema: Schema, skel: Skeleton, found: list[Search], limit: int) -> l
 
 def _price(s: Search, sizes: Iterable[int], schema, g: Grounder, values, aggregators, prior, rng) -> tuple[float, dict]:
     """Seconds to prepare the columns that ``s`` reads, and seconds a set for each of ``sizes``."""
-    cache: dict = {}
+    etype = schema.attr(s.column).etype
+    ready: dict[Feature, tuple] = {}  # a feature names its slot
     a_set: dict[int, float] = {}
 
     def score(sets) -> float:
         t = time.perf_counter()
-        score_sets(schema, g, values, s.column, s.slots, sets, 1.0, s.gates, aggregators, prior, cache)
+        score_sets(schema, g, values, s.column, s.slots, sets, 1.0, s.gates, aggregators, prior)
         return time.perf_counter() - t
 
     prepare = []
     for k in sorted({min(k, len(s.slots)) for k in sizes}):  # a column with one link has no set of two parents
         sets = [draw(s, k, rng) for _ in range(min(_SAMPLE, s.of_size(k)))]
-        for f in {f for _, _, choice in sets for f in choice} - set(cache):
-            t = time.perf_counter()
-            cache[f] = g.column(schema.attr(s.column).etype, f, values)
-            prepare.append(time.perf_counter() - t)
+        for i, f in {x for _, combo, choice in sets for x in zip(combo, choice)}:
+            if f not in ready:
+                t = time.perf_counter()
+                ready[f] = parent(g, etype, i, f, values)
+                prepare.append(time.perf_counter() - t)
+        sets = [(gi, combo, tuple(ready[f] for f in choice)) for gi, combo, choice in sets]
         score(sets[:1])  # the first call is slower
         start = min(score([]) for _ in range(3))  # what a call costs before its first set: learning pays it once
         spent, scored = 0.0, 0

@@ -105,13 +105,30 @@ public abstract class Condition {
 
 		@Override
 		void eachUse(ParentUses uses) {
-			if (left instanceof Expression.Parent && right.isConstant()) {
-				uses.threshold(((Expression.Parent) left).parent, comparison, right.evaluate(null));
-			} else if (right instanceof Expression.Parent && left.isConstant()) {
-				uses.threshold(((Expression.Parent) right).parent, comparison.swapped(), left.evaluate(null));
+			ParentValues observed = new ParentValues() {
+				@Override
+				public double number(ParentReference parent) {
+					return uses.observed(parent);
+				}
+
+				@Override
+				public String state(ParentReference parent) {
+					throw new IllegalStateException(parent.toString()); // an expression has numbers only
+				}
+			};
+			if (left instanceof Expression.Parent && isKnown(right, uses)) {
+				uses.threshold(((Expression.Parent) left).parent, comparison, right.evaluate(observed));
+			} else if (right instanceof Expression.Parent && isKnown(left, uses)) {
+				uses.threshold(((Expression.Parent) right).parent, comparison.swapped(), left.evaluate(observed));
 			} else {
 				eachParent(uses::value);
 			}
+		}
+
+		private static boolean isKnown(Expression expression, ParentUses uses) {
+			boolean[] known = { true };
+			expression.eachParent(parent -> known[0] &= uses.observed(parent) != null);
+			return known[0];
 		}
 
 		@Override

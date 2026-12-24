@@ -144,6 +144,7 @@ class Coverage:
     gates: list[tuple[str, str, str]] = field(default_factory=list)  # child, condition, "gate" / "no gate"
     undecided: list[str] = field(default_factory=list)
     context_kinds: dict[str, int] = field(default_factory=dict)
+    own_parents: list[str] = field(default_factory=list)  # listed as their own direct parent: no arc (#3040)
 
     # counts as the plan's table reads them
     @property
@@ -280,6 +281,13 @@ def analyse(graph: Graph, name: str = "") -> Coverage:
             return inst[0] if inst else par
         return par
 
+    def parents(r: str) -> list[str]:
+        """The parents of a resident node. A node that is listed as its own is left out, as UnBBayes does (``createParents``
+        in ``BuilderStructureImpl``, #3040). A parent through an input node, such as an earlier time step, is another entry."""
+        return [p for p in g.out(r, "hasParent", "isParentOf") if p != r]
+
+    cov.own_parents = sorted(_short(r) for r in res if r in g.out(r, "hasParent", "isParentOf"))
+
     # rows of the resident nodes
     info: dict[str, tuple[str, list[str], str, int]] = {}
     arg_ids: dict[str, list[str]] = {}
@@ -289,7 +297,7 @@ def analyse(graph: Graph, name: str = "") -> Coverage:
             home(r, "isResidentNodeIn", "hasResidentNode"),
             [ov_type(o) for o in a],
             value_kind(r),
-            len(g.out(r, "hasParent", "isParentOf")),
+            len(parents(r)),
         )
         arg_ids[r] = a
 
@@ -474,7 +482,7 @@ def analyse(graph: Graph, name: str = "") -> Coverage:
                     cov.gates.append(
                         (_short(r), ("not " if q[3] else "") + _short(b), "gate" if is_gate else "no gate")
                     )
-        for par in sorted(g.out(r, "hasParent", "isParentOf")):
+        for par in sorted(parents(r)):
             base = parent_base(par)
             par_ovs = ov_terms(par)
             label = (
@@ -564,6 +572,10 @@ def report(c: Coverage) -> str:
         f"  arcs: {len(c.arcs)}; left out because the local distribution never names the parent: {c.left_out}; "
         f"counted: {len(c.counted)}"
     )
+    if c.own_parents:
+        lines.append(
+            f"    no arc, and in no count: listed as its own direct parent, which UnBBayes skips: {', '.join(c.own_parents)}"
+        )
     lines.append(
         f"    stated: direct {c.stated_direct}, with link tables {len(c.stated_arcs)} (of them loosely {c.loosely}); "
         f"not stated {c.not_stated}"

@@ -15,6 +15,7 @@ The new editor for MEBN models, built piece by piece (#2206). The design is in
 | `EntityTree`, `EntityPanel` | The side bar's *Entities* tab, and what the inspector shows about an entity type or an entity |
 | `Entities` | What the *Entities* tab reads and changes in the model, without a window |
 | `EvidenceTree`, `EvidencePanel` | The side bar's *Evidence* tab, and what the inspector shows about a node's observations (MEBN calls them findings) |
+| `UncertainForm`, `UncertainEvidence` | The form's part for uncertain evidence, and the observation it makes: its numbers stay with their values, and it gives them to the engine in the order of the states |
 | `Evidence` | What the *Evidence* tab reads and changes in the model, without a window |
 | `KnowledgeBaseMenu` | The *Knowledge base* button's menu: loads, saves and clears evidence |
 | `ClassicViews` | The classic MTheory view and table windows, on the same model, until the new ones are built |

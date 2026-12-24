@@ -1,5 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.text.MessageFormat;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -39,6 +41,11 @@ class Words {
 		}
 		// an apostrophe is a quote to MessageFormat
 		return new MessageFormat(get(key).replace("'", "''")).format(shown);
+	}
+
+	/** @return a percentage as "12.5%", with the language's decimal sign */
+	String percent(double percent) {
+		return new DecimalFormat("0.######", DecimalFormatSymbols.getInstance(bundle.getLocale())).format(percent) + "%";
 	}
 
 	/** @return "5 entities", or "4 entities, ordered" */
