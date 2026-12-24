@@ -257,6 +257,7 @@ export class NetworkStore {
   /** Closes the connection for good. */
   close(): void {
     this.status = 'closed';
+    this.full = null; // it won't connect by itself any more
     this.detach()?.close(1000, 'closed by the client');
     this.tableReads.clear();
     this.reads.clear();

@@ -1299,14 +1299,14 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         items={[
           doc ? messages.sizeSummary(doc.nodes.length, doc.edges.length) : null,
           pEvidence,
-          stale && doc ? <span className="editor-updating">{messages.updating}</span> : null,
+          stale && doc && connected ? <span className="editor-updating">{messages.updating}</span> : null,
         ]}
         // the beliefs' notice already says why the network doesn't compile
         note={expected.error ? !beliefsError && messages.noExpectedUtilities(expected.error) : utilitiesText}
         trailing={
           <>
             <ServiceVersions messages={messages} />
-            {!viewOnly && <span className="ub-hint">{messages.canvasHint}</span>}
+            {doc && !viewOnly && <span className="ub-hint">{messages.canvasHint}</span>}
           </>
         }
       />

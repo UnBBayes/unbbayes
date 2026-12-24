@@ -115,7 +115,9 @@ describe('Canvas', () => {
       ? ['Waiting for room', 'Keep this page open: your latest changes are sent then.']
       : ['Aguardando lugar', 'Deixe esta página aberta: suas últimas alterações serão enviadas nesse momento.'];
     render(<Canvas store={store} messages={messagesFor(locale)} fitView={false} />);
+    expect(screen.queryByText(messagesFor(locale).canvasHint)).toBeNull(); // no network yet to add a node to
     act(join);
+    expect(screen.getByText(messagesFor(locale).canvasHint)).toBeTruthy();
     const refuse = () => act(() => {
       socket.onclose?.({ code });
       store.connect();
@@ -127,6 +129,7 @@ describe('Canvas', () => {
     expect(screen.getByText(status)).toBeTruthy();
     act(() => void store.edit('move_node', { name: 'Rain', x: 1, y: 2 }));
     expect(screen.getByText(`${text} ${keep}`)).toBeTruthy();
+    expect(screen.queryByText(messagesFor(locale).updating)).toBeNull(); // nothing is, until it connects
     act(join);
     expect(document.querySelector('.guest-banner')).toBeNull();
     expect(screen.queryByText(status)).toBeNull();

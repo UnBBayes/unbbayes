@@ -561,6 +561,19 @@ describe('when the sign-in or the access ends (#3075)', () => {
     expect(store.full).toBeNull();
   });
 
+  it.each([[NETWORK_DELETED, null], [NO_ACCESS, 'no-access']])('does not wait for room any more after a %i (#3592)', (code, ended) => {
+    const store = page('a', 'ana');
+    state();
+    ready();
+    for (let i = 0; i < 2; i++) {
+      close(TOO_MANY_HERE);
+      vi.advanceTimersByTime(60_000);
+    }
+    expect(store.full).toBe('address');
+    close(code);
+    expect([store.full, store.status, store.ended]).toEqual([null, 'closed', ended]);
+  });
+
   it('stops at once on a 4403', () => {
     const store = page('a', 'ana');
     state();

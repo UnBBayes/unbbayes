@@ -21,6 +21,8 @@ test('the 11th editor of one person says why it waits, and opens when another is
   const why = last.getByRole('status').filter({ hasText: 'You have UnBBayes open in too many tabs or windows. Close one' });
   await expect(why).toBeVisible();
   await expect(footer(last)).toContainText('Waiting for room');
+  await expect(footer(last)).not.toContainText('Double-click');
+  expect((await why.boundingBox())!.height, 'a strip of one line').toBe(32);
   if (process.env.UB_AUTH_SHOTS) {
     await last.screenshot({ path: `${process.env.UB_AUTH_SHOTS}/90-no-room.png` });
   }
