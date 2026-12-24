@@ -97,6 +97,7 @@ class Run:
     queries: list
     original_theory: dict | None
     conditionals: list[dict]
+    links: list | None = None  # the population's relations, for every question (#3015); None in a folder of 0.2.0
 
     def attr_to_original(self, learned_attr: str) -> str:
         m = self.mapping.get("attributes", {}).get(learned_attr)
@@ -112,7 +113,8 @@ def read_run(folder: Path) -> Run:
     run = _read_json(folder / "run.json")
     mapping = _read_json(folder / "mapping.json")
     learned = _read_json(folder / "learned" / "theory.json")
-    queries = _read_json(folder / "queries.json").get("queries", [])
+    asked = _read_json(folder / "queries.json")
+    queries = asked.get("queries", [])
     ot = folder / "original" / "theory.json"
     original_theory = _read_json(ot) if ot.exists() else None
     cpath = folder / "data" / "conditionals.jsonl"
@@ -127,7 +129,7 @@ def read_run(folder: Path) -> Run:
                 raise InputError(f"{cpath}:{n}: unreadable ({e})") from None
     if original_theory is None and not (folder / "original.owl").is_file():
         raise InputError(f"{folder / 'original.owl'}: missing (and no original/theory.json)")
-    return Run(folder, run, mapping, learned, queries, original_theory, conditionals)
+    return Run(folder, run, mapping, learned, queries, original_theory, conditionals, asked.get("links"))
 
 
 # --- (a) structure -----------------------------------------------------------------------------------------------
@@ -412,6 +414,8 @@ def headless_runner(
     sampler does, and a ``.plm`` beside the model is not read. The data were not sampled from those facts, and the
     learned model does not have them (#2886).
 
+    Every answer is checked in logarithms (#3015): one that can't be checked is an error with the reason.
+
     The class path is found as ``export`` finds it (``--classpath``, ``$MEBN_LEARNING_CLASSPATH``, the bridge jar); a
     missing Java side raises ``mtheory.JavaSideError`` before any call."""
     from . import mtheory
@@ -421,7 +425,7 @@ def headless_runner(
     def run(model: Path, call: dict) -> dict:
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp) / "call.json"
-            f.write_text(json.dumps(call), encoding="utf-8")
+            f.write_text(json.dumps({**call, "checked": True}), encoding="utf-8")
             args = [str(model), str(f)]
             if max_cells is not None:
                 args += ["--max-cells", str(max_cells)]
@@ -478,13 +482,68 @@ def _learned_call(run: Run, q: dict) -> dict:
     }
 
 
+class _Linked:
+    """Part (c)'s questions for the learned model with the links of the sampled tables, on the rows near the asked one
+    (#3015). The learned model has more entities than the original (the rows of a link table), so its rows and links come
+    from ``learned/data``, the tables it was learned from."""
+
+    def __init__(self, run: Run):
+        from . import near
+        from .dataio import read_dataset
+
+        folder = run.folder / "learned" / "data"
+        try:
+            schema, _order, skel, _values = read_dataset(folder)
+        except (OSError, ValueError) as e:
+            raise InputError(f"{folder}: {e}") from None
+        self.near = near.Near(schema, skel, run.learned)
+        self.attr_of = {m["resident"]: k for k, m in run.mapping["attributes"].items()}
+        self.states = {a: {s: int(k) for k, s in m["states"].items()} for a, m in run.mapping["attributes"].items()}
+        self.rows = {e: (t, int(i)) for e, (t, i) in run.mapping["entities"].items()}
+        self.names = {row: e for e, row in self.rows.items()}
+
+    def _node(self, x: Mapping):
+        """The learned value that a finding or question in the original's names is about."""
+        attr = self.attr_of.get(x["node"])
+        if attr is None:
+            raise ValueError(f"the learned model has no {x['node']}")
+        row = self.rows.get(x["arguments"][0]) if len(x["arguments"]) == 1 else None
+        if row is None or row[0] != self.near.type_of[attr]:
+            raise ValueError(f"the learned model has no row for {x['node']}({', '.join(x['arguments'])})")
+        return attr, row[1]
+
+    def ask(self, q: dict, runner: Runner, model: Path) -> dict:
+        try:
+            known = {}
+            for f in q.get("findings", []):
+                attr, i = self._node(f)
+                if f["state"] not in self.states[attr]:
+                    raise ValueError(f"{f['node']} was never {f['state']} in the sampled tables")
+                known[attr, i] = self.states[attr][f["state"]]
+            question = self.near.question(self._node(q["question"]), known)
+        except ValueError as e:
+            return {"error": {"code": "NOT_IN_LEARNED_MODEL", "message": str(e)}}
+        call = self.near.call(question, lambda t, i: self.names.get((t, i)) or self.near.name(t, i))
+        answer = _answer(runner(model, call))
+        # nothing is ever left out here: these answers are compared. Too large is an error that names the link
+        link = self.near.largest_link(question)
+        if link and answer.get("error", {}).get("code") in TOO_LARGE:
+            answer["error"]["message"] += f". The largest link: {link}"
+        return answer
+
+
+# the engine's codes for a question that didn't fit, or that it couldn't build
+TOO_LARGE = ("CELL_CAP_EXCEEDED", "SSBN_FAILED", "NOT_CHECKED", "EVIDENCE_UNDERFLOW", "NO_OUTPUT", "TIMEOUT")
+
+
 def _answer(result: dict) -> dict:
     if "error" in result:
         return {"error": result["error"]}
     a = result["answers"][0]
     return {
         "states": a["states"],
-        "marginals": a["marginals"],
+        # the check's own numbers (#3015); the engine's floats can be a few millionths off
+        "marginals": a.get("doubleMarginals") or a["marginals"],
         "largest_clique_cells": result.get("ssbn", {}).get("largestCliqueCells"),
     }
 
@@ -494,12 +553,17 @@ def queries(run: Run, runner: Runner, on_question: Callable[[int, int], None] | 
     out = {}
     learned_model = run.folder / "learned" / "learned.ubf"
     original_model = run.folder / "original.ubf"
+    linked = _Linked(run) if run.links is not None and run.queries else None
     for k, q in enumerate(run.queries, 1):
         if on_question is not None:
             on_question(k, len(run.queries))
-        call = {"entities": q.get("entities", {}), "findings": q.get("findings", []), "queries": [q["question"]]}
+        findings = [*(run.links or ()), *q.get("findings", [])]
+        call = {"entities": q.get("entities", {}), "findings": findings, "queries": [q["question"]]}
         o = _answer(runner(original_model, call))
-        lr = _answer(runner(learned_model, _learned_call(run, q)))
+        if linked is not None:
+            lr = linked.ask(q, runner, learned_model)
+        else:
+            lr = _answer(runner(learned_model, _learned_call(run, q)))
         row = {"question": q["question"], "original": o, "learned": lr}
         if "error" not in o and "error" not in lr:
             attr_of = {v["resident"]: k for k, v in run.mapping.get("attributes", {}).items()}

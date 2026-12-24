@@ -19,7 +19,7 @@ public final class Findings {
 
 	/**
 	 * Loads the data as findings: every entity and relation, every subclass, and the states of the attributes in {@code observed}
-	 * (the findings file is the one {@code mebn_learning.roundtrip} writes).
+	 * (the findings file is the one {@code mebn_learning.roundtrip} writes). A state that is {@code null} isn't known: it gets no finding (#3015).
 	 */
 	public static void load(MultiEntityBayesianNetwork mebn, JSONObject fx, List<String> observed) throws Exception {
 		fx = written(fx);
@@ -67,6 +67,9 @@ public final class Findings {
 			JSONArray names = entities.getJSONArray(typeOf(mebn, node));
 			JSONArray states = values.getJSONArray(attr);
 			for (int i = 0; i < states.length(); i++) {
+				if (states.isNull(i)) {
+					continue;
+				}
 				Entity state = null;
 				for (Entity s : node.getPossibleValueList()) {
 					if (s.getName().equals(attr + "_s" + states.getInt(i))) {

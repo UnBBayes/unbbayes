@@ -46,6 +46,8 @@ public final class RoundTrip {
 		 */
 		public double[] doubleMarginals;
 		public String doubleError;
+		/** The posterior of the pass in logarithms, in the learner's state order, when the caller asked for it (#3015); else null. */
+		public double[] exact;
 
 		Result(double[] marginals, List<String> warnings, List<String> contextFailures, long largestCliqueCells, long totalCliqueCells) {
 			this.marginals = marginals;
@@ -89,6 +91,16 @@ public final class RoundTrip {
 	public static Result queryWithEngineBudgets(MultiEntityBayesianNetwork mebn, Map<String, String> gates, String resident,
 			String... arguments) throws Exception {
 		return query(mebn, gates, false, true, resident, arguments);
+	}
+
+	/**
+	 * The same, and the check in logarithms runs for a question without findings too: {@link Result#exact} has its numbers, always (#3015).
+	 *
+	 * @throws IllegalStateException when the check could not run: then there is no answer
+	 */
+	public static Result queryChecked(MultiEntityBayesianNetwork mebn, Map<String, String> gates, String resident, String... arguments)
+			throws Exception {
+		return query(mebn, gates, false, true, true, resident, arguments);
 	}
 
 	/**
@@ -290,6 +302,11 @@ public final class RoundTrip {
 
 	static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, boolean sizesOnly, boolean engineBudgets,
 			String resident, String... arguments) throws Exception {
+		return query(mebn, gates, sizesOnly, engineBudgets, false, resident, arguments);
+	}
+
+	private static Result query(MultiEntityBayesianNetwork mebn, Map<String, String> gates, boolean sizesOnly, boolean engineBudgets,
+			boolean alwaysCheck, String resident, String... arguments) throws Exception {
 		resident = Identifiers.of(resident); // the learner's name or the MTheory's (#2700)
 		List<String> warnings = unobservedGates(mebn, gates);
 		warnings.addAll(missingRelations(mebn));
@@ -401,8 +418,11 @@ public final class RoundTrip {
 			}
 		}
 		if (engineBudgets) {
-			marginals = checked(resident + "(" + String.join(", ", arguments) + ")", resident, (ProbabilisticNetwork) net, node, marginals, warnings);
-			return new Result(marginals, warnings, failures, largest, total);
+			String question = resident + "(" + String.join(", ", arguments) + ")";
+			double[] exact = exact(question, resident, (ProbabilisticNetwork) net, node, alwaysCheck);
+			Result checked = new Result(exact == null ? marginals : choose(question, marginals, exact, null, warnings), warnings, failures, largest, total);
+			checked.exact = alwaysCheck ? exact : null;
+			return checked;
 		}
 		Result result = new Result(marginals, warnings, failures, largest, total);
 		try {
@@ -419,23 +439,24 @@ public final class RoundTrip {
 	static final double FLOAT_TOLERANCE = 1e-5;
 
 	/**
-	 * The posterior that {@code Main query} answers with (#2712). The junction tree keeps floats. Findings that are too improbable for them, or
+	 * The check of the posterior that {@code Main query} answers with (#2712). The junction tree keeps floats. Findings that are too improbable for them, or
 	 * that many related instances pull opposite ways, leave marginals that are all zero, or that lost a state and still sum to one. So the sum
 	 * proves nothing: with findings, {@link LogPosterior} always checks the floats, and answers when the two differ.
+	 *
+	 * @param always check a question without findings too
+	 * @return the posterior of {@link LogPosterior}; null for a question without findings, unless {@code always}
+	 * @throws IllegalStateException when the check could not run
 	 */
-	private static double[] checked(String question, String resident, ProbabilisticNetwork net, ProbabilisticNode node, double[] floats,
-			List<String> warnings) {
+	private static double[] exact(String question, String resident, ProbabilisticNetwork net, ProbabilisticNode node, boolean always) {
 		List<String> findings = new ArrayList<String>();
 		for (unbbayes.prs.Node n : net.getNodes()) {
 			if (n instanceof ProbabilisticNode && ((ProbabilisticNode) n).hasEvidence()) {
 				findings.add(n.getName() + " = " + n.getStateAt(((ProbabilisticNode) n).getEvidence()));
 			}
 		}
-		if (findings.isEmpty()) {
-			return floats;
+		if (findings.isEmpty() && !always) {
+			return null;
 		}
-		double[] exact = null;
-		String why = null;
 		try {
 			LogPosterior pass = LogPosterior.of(net, node);
 			if (pass.logWeight == Double.NEGATIVE_INFINITY) {
@@ -445,13 +466,17 @@ public final class RoundTrip {
 						+ (findings.size() > shown ? "; and " + (findings.size() - shown) + " more" : "") + ". (An exported MTheory writes "
 						+ LpdScript.DECIMALS + " decimals, so a smaller probability is zero in it.)");
 			}
-			exact = inLearnerOrder(resident, node, pass.posterior);
+			return inLearnerOrder(resident, node, pass.posterior);
 		} catch (ImpossibleFindings e) {
 			throw e;
 		} catch (OutOfMemoryError | RuntimeException e) {
-			why = whyUnchecked(net, e);
+			throw unchecked(question, whyUnchecked(net, e));
 		}
-		return choose(question, floats, exact, why, warnings);
+	}
+
+	private static IllegalStateException unchecked(String question, String why) {
+		return new IllegalStateException("can't answer " + question + " safely: with findings, UnBBayes' single-precision tables can give a wrong answer, "
+				+ "and the check in double precision could not run: " + why);
 	}
 
 	/**
@@ -464,8 +489,7 @@ public final class RoundTrip {
 	 */
 	static double[] choose(String question, double[] floats, double[] exact, String why, List<String> warnings) {
 		if (exact == null) {
-			throw new IllegalStateException("can't answer " + question + " safely: with findings, UnBBayes' single-precision tables can give a wrong answer, "
-					+ "and the check in double precision could not run: " + why);
+			throw unchecked(question, why);
 		}
 		for (int i = 0; i < floats.length; i++) {
 			if (!(Math.abs(floats[i] - exact[i]) <= FLOAT_TOLERANCE)) { // true for a NaN too

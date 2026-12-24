@@ -320,8 +320,9 @@ def build_queries(out: Path, population: Mapping, mapping: Mapping, limit: int =
     """queries.json: one question per sampled resident of one argument that the learner modelled, in name order.
 
     The question is the resident of the first entity the sampler drew it for, with no findings, so both models
-    answer with the marginal they imply for it; the entities of the question are the whole population. At most
-    ``limit`` questions (each costs two JVM starts).
+    answer with the marginal they imply for it; the entities of the question are the whole population. ``links`` are the
+    population's relations, given to both models with every question (#3015): without them the engine reads each as
+    unknown and sums over every entity it could point to. At most ``limit`` questions (each costs two JVM starts).
     """
     learned_residents = {m["resident"] for m in mapping["attributes"].values()}
     first: dict[str, list[str]] = {}
@@ -335,7 +336,10 @@ def build_queries(out: Path, population: Mapping, mapping: Mapping, limit: int =
         {"id": f"q{i + 1:03d}", "entities": entities, "findings": [], "question": {"node": r, "arguments": first[r]}}
         for i, r in enumerate(sorted(first)[:limit])
     ]
-    return {"queries": qs}
+    links = [
+        {"node": r["node"], "arguments": list(r["args"]), "state": r["value"]} for r in population.get("relations", [])
+    ]
+    return {"links": links, "queries": qs}
 
 
 def build_run_record(

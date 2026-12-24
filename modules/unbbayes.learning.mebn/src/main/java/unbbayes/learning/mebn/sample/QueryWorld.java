@@ -29,6 +29,10 @@ import unbbayes.prs.mebn.ssbn.HeadlessMebn.Question;
  * {@code queries}; the two options are its limits on the query. The output is {@link HeadlessMebn.Result#toJson()} on standard output, or
  * {@code {"error":{"code":..,"message":..}}} with exit code 2 (a bad command line: exit code 1).</p>
  *
+ * <p>With {@code "checked": true} in the call (#3015, {@code compare}), every answer also has {@code doubleMarginals}, the posterior summed out in logarithms, and a
+ * question for which that pass can't run is an error with the reason, never an answer. HeadlessMebn itself checks only questions with
+ * findings, and only from MEBN 1.23.1 on (#2926); an older MEBN is refused, because its pass in doubles can lose a state without a sign.</p>
+ *
  * <p>The one difference from {@code HeadlessMebnCli}: before the query, the MTheory's own entity instances and findings are removed,
  * as {@link Grounder} removes them before it grounds a population ({@code Grounder.emptyWorld}). A model file may carry instances of
  * its own (FraudInPublicProcurement-v04 stores a {@code procurement1}); the sampler never sees them, so a query that answers for a
@@ -79,8 +83,21 @@ public final class QueryWorld {
 			} catch (Exception e) {
 				throw new IllegalArgumentException("Cannot read " + args[1] + " as JSON: " + e.getMessage(), e);
 			}
+			boolean checked = call.optBoolean("checked");
+			if (checked && !checksInLogarithms()) {
+				out.println(error("NOT_CHECKED", "no answer: this MEBN plug-in can't check an answer in logarithms, so a wrong one could look right. "
+						+ "Use MEBN 1.23.1 or later (run 'mebn-learning setup-java' again)"));
+				return 2;
+			}
+			options.doublePosterior(checked);
 			Model model = load(new File(args[0]));
-			out.println(HeadlessMebn.query(model, entities(call), findings(call), questions(call), options).toJson());
+			String result = HeadlessMebn.query(model, entities(call), findings(call), questions(call), options).toJson();
+			String why = checked ? unchecked(new JSONObject(result)) : null;
+			if (why != null) {
+				out.println(error("NOT_CHECKED", why));
+				return 2;
+			}
+			out.println(result);
 			return 0;
 		} catch (HeadlessMebn.HeadlessMebnException e) {
 			out.println(error(e.getCode().name(), e.getMessage()));
@@ -89,6 +106,30 @@ public final class QueryWorld {
 			out.println(error("BAD_INPUT", String.valueOf(e.getMessage())));
 			return 2;
 		}
+	}
+
+	/** Whether the MEBN plug-in's double-precision pass works in logarithms: the class came with #2926. */
+	private static boolean checksInLogarithms() {
+		try {
+			Class.forName("unbbayes.prs.mebn.ssbn.LogPosterior", false, HeadlessMebn.class.getClassLoader());
+			return true;
+		} catch (ClassNotFoundException e) {
+			return false;
+		}
+	}
+
+	/** Why an answer has no posterior from the pass in logarithms, or null when each has one. */
+	static String unchecked(JSONObject result) {
+		JSONArray answers = result.getJSONArray("answers");
+		for (int i = 0; i < answers.length(); i++) {
+			JSONObject a = answers.getJSONObject(i);
+			JSONArray exact = a.optJSONArray("doubleMarginals");
+			if (exact == null) {
+				return "no safe answer for " + a.getString("node") + a.getJSONArray("arguments") + ": the check in logarithms could not run: "
+						+ a.optString("doubleError", "no reason given");
+			}
+		}
+		return null;
 	}
 
 	/** Loads an MTheory and removes the entity instances and findings its file carries, as the sampler does. */

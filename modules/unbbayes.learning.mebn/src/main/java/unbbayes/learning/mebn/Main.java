@@ -93,6 +93,7 @@ public final class Main {
 			"        pair. POSTERIORS.json has, per query: node, entity, states, probabilities, built, warnings, context_failures. A query whose network",
 			"        UnBBayes cannot build (a table too large to build: the core refuses one over 2^31 cells, or it does not fit the heap)",
 			"        has built=false and the reason, and is not an error. Findings that have probability zero under the model are one (exit 1).",
+			"        --check always checks the answer in logarithms also when no node has a finding, and adds the check's numbers as \"exact\".",
 			"",
 			"exit codes: 0 done, 1 failed (message on stderr), 2 usage error.");
 
@@ -240,7 +241,7 @@ public final class Main {
 
 	private static void query(List<String> rest, PrintStream out) throws Exception {
 		List<String> positional = new ArrayList<String>();
-		Map<String, List<String>> o = options(rest, positional, Arrays.asList("--node", "--entity", "--observe", "--out", "--any-as"));
+		Map<String, List<String>> o = options(rest, positional, Arrays.asList("--node", "--entity", "--observe", "--out", "--any-as", "--check"));
 		if (positional.size() != 2) {
 			throw new UsageException("query needs MODEL and FINDINGS.json");
 		}
@@ -251,6 +252,10 @@ public final class Main {
 		}
 		if (!o.containsKey("--out")) {
 			throw new UsageException("--out POSTERIORS.json is needed");
+		}
+		boolean check = o.containsKey("--check");
+		if (check && !o.get("--check").get(0).equals("always")) {
+			throw new UsageException("--check must be always");
 		}
 		List<String> observe = new ArrayList<String>();
 		if (o.containsKey("--observe")) {
@@ -289,7 +294,8 @@ public final class Main {
 			JSONObject r = new JSONObject();
 			r.put("node", nodes.get(i)).put("entity", entities.get(i));
 			try {
-				RoundTrip.Result result = RoundTrip.queryWithEngineBudgets(mebn, gates, node, entities.get(i));
+				RoundTrip.Result result = check ? RoundTrip.queryChecked(mebn, gates, node, entities.get(i))
+						: RoundTrip.queryWithEngineBudgets(mebn, gates, node, entities.get(i));
 				JSONArray states = new JSONArray(), probabilities = new JSONArray();
 				for (String s : TheoryExporter.stateNames(mebn.getDomainResidentNode(node))) {
 					states.put(s);
@@ -300,6 +306,9 @@ public final class Main {
 				r.put("states", states).put("probabilities", probabilities).put("built", true)
 						.put("warnings", new JSONArray(result.warnings))
 						.put("context_failures", new JSONArray(result.contextFailures));
+				if (check) {
+					r.put("exact", new JSONArray(result.exact));
+				}
 			} catch (ArrayIndexOutOfBoundsException | OutOfMemoryError | NegativeArraySizeException | IllegalStateException e) {
 				String reason = notBuiltReason(e);
 				if (reason == null) {

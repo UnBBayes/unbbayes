@@ -339,6 +339,28 @@ def _build_parser() -> argparse.ArgumentParser:
     q.add_argument("--out", type=Path, required=True, help="the posteriors, JSON")
     _java_options(q)
 
+    a = sub.add_parser(
+        "ask",
+        help="ask about one row of your tables: its links and the rows that matter are filled in (needs Java)",
+    )
+    a.add_argument("data", type=Path, help="the data folder that 'learn' read (what 'import' writes)")
+    a.add_argument("theory", type=Path, help="the theory.json learned from it")
+    a.add_argument("--node", required=True, help="the column to ask about, as Table.Column")
+    a.add_argument("--row", required=True, help="the row: its number in the table, from 0")
+    a.add_argument(
+        "--observe",
+        default=None,
+        help="comma-separated columns whose values are known; \"\" for none (default: every column)",
+    )
+    a.add_argument(
+        "--max-rows",
+        type=int,
+        default=None,
+        help="use at most this many rows; an answer that leaves rows out is marked approximate",
+    )
+    a.add_argument("--out", type=Path, required=True, help="the answer, JSON (docs/ask.md)")
+    _java_options(a)
+
     j = sub.add_parser(
         "setup-java",
         help="download this release's Java bridge jar once (checked by sha256) so export and query run without Maven",
@@ -571,6 +593,22 @@ def main(argv: list[str] | None = None) -> int:
                 args.classpath,
                 args.java,
             )
+        elif args.command == "ask":
+            from mebn_learning import ask
+
+            observe = None if args.observe is None else [x.strip() for x in args.observe.split(",") if x.strip()]
+            answer = ask.ask_file(
+                args.data,
+                args.theory,
+                args.node,
+                args.row,
+                args.out,
+                observe,
+                args.max_rows,
+                args.classpath,
+                args.java,
+            )
+            print(ask.line(answer))
         elif args.command == "setup-java":
             from mebn_learning import bridge
 
