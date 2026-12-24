@@ -1063,9 +1063,8 @@ def _parts(ch: _Checker, k: _Link) -> dict:
     parts = []
     for c, r in zip(k.fk.columns, k.there, strict=True):
         there = values(k.fk.references, r)
-        here = {
-            v for v in values(k.fk.table, c) if v in there or not _is_missing(v)
-        }  # NA is empty, unless it is a country
+        # NA is an empty cell, unless the other table has it: it can be a country
+        here = {v for v in values(k.fk.table, c) if v in there or not _is_missing(v)}
         parts.append({"column": c, "ref_column": r, "different": len(here), "found": len(here & there)})
     return {"parts": parts}
 
