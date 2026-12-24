@@ -28,8 +28,17 @@ permissions:
   contents: read
 
 concurrency:
-  # One composed deploy at a time; a newer one waits, none is cancelled (each follows a published release).
-  group: docs-site
+  # One composed deploy at a time, and none is cancelled: `queue: max` lets every one wait its turn. The default keeps
+  # one waiting run and cancels it when another arrives, whatever `cancel-in-progress` says (#3129).
+  # This workflow also starts after the Docs runs of pushes and pull requests, which deploy nothing. Each of those gets
+  # a group of its own, so it neither waits for a deploy nor takes a place in the queue. The events are those of the
+  # `if` of `build`: change both together (tools/mkdocs/test_compose_site.py compares them).
+  group: >-
+    ${{ (github.event_name == 'workflow_dispatch' ||
+    github.event.workflow_run.event == 'release' ||
+    github.event.workflow_run.event == 'workflow_dispatch')
+    && 'docs-site' || format('docs-site-no-deploy-{0}', github.run_id) }}
+  queue: max
   cancel-in-progress: false
 
 jobs:

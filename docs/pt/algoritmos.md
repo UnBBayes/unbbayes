@@ -84,11 +84,11 @@ O [`JunctionTreeAlgorithm`](../../src/main/java/unbbayes/prs/bn/JunctionTreeAlgo
 árvore de junção (moralização, triangulação, cliques e separadores) e propaga nela as evidências. Os resultados são
 exatos. É o algoritmo por trás de **Compilar rede bayesiana** e **Propagar as evidências** no editor e do modo texto.
 Ele trata redes bayesianas e diagramas de influência (nós de decisão e de utilidade) e os tipos de evidência que o
-editor oferece: certa, negativa e por verossimilhança (ou *soft*).
+editor oferece: certa, negativa, de verossimilhança e suave (*soft*).
 
 Os números de [Sua primeira rede bayesiana](primeira-rede.md) foram calculados com ele. Para ver os cliques e os
 separadores, use **Show Junction Tree structure (beta)** no editor ou `-json` no modo texto (veja
-[File formats](../reference/file-formats.md#junction-tree-structure-json), em inglês).
+[Formatos de arquivo](referencia-formatos.md#estrutura-da-árvore-de-junção-json)).
 
 ### Heurística de triangulação por pesos iguais
 
@@ -102,7 +102,7 @@ imprime as mesmas probabilidades que a árvore de junção (até 7 dígitos). S�
 O [`IterativeSecondOrderJunctionTreeAlgorithm`](../../src/main/java/unbbayes/prs/bn/IterativeSecondOrderJunctionTreeAlgorithm.java)
 é para redes cujas tabelas são distribuições, e não números: tabelas de contagens (parâmetros de distribuições
 Dirichlet-multinomiais), lidas de arquivos `.net` pelo `CountCompatibleNetIO` (veja
-[File formats](../reference/file-formats.md#hugin-net), em inglês). Ele sorteia tabelas a partir das contagens,
+[Formatos de arquivo](referencia-formatos.md#hugin-net)). Ele sorteia tabelas a partir das contagens,
 executa a árvore de junção em cada amostra e guarda nos nós a média e o desvio padrão de cada marginal. O
 [`SecondOrderJunctionTreeQuasiMonteCarloSensitivityAlgorithm`](../../src/main/java/unbbayes/prs/bn/sensitivity/SecondOrderJunctionTreeQuasiMonteCarloSensitivityAlgorithm.java)
 o estende com iterações quase Monte Carlo, para medir o quanto os nós variam com a evidência.

@@ -79,16 +79,16 @@ export interface NodePanelProps {
 }
 
 export function NodePanel({ store, messages, node: name, onRenamed, onSoftEvidence, onConditional }: NodePanelProps) {
-  const { doc } = useNetwork(store);
+  const { doc, status } = useNetwork(store);
   const node = doc?.nodes.find((n) => n.name === name);
   if (!doc || !node) {
     return null;
   }
   // a new key per node, so drafts never leak from one node to another
-  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} onRenamed={onRenamed} onSoftEvidence={onSoftEvidence} onConditional={onConditional} />;
+  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} closed={status === 'closed'} onRenamed={onRenamed} onSoftEvidence={onSoftEvidence} onConditional={onConditional} />;
 }
 
-function Panel({ store, messages, doc, node, onRenamed, onSoftEvidence, onConditional }: { store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; onRenamed?: (n: string) => void; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void }) {
+function Panel({ store, messages, doc, node, closed, onRenamed, onSoftEvidence, onConditional }: { store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; closed: boolean; onRenamed?: (n: string) => void; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void }) {
   const send = (op: { action: string; args: Record<string, unknown> }) => void store.edit(op.action, op.args);
   return (
     <aside className="node-panel" aria-label={messages.panelLabel(node.name)}>
@@ -97,6 +97,8 @@ function Panel({ store, messages, doc, node, onRenamed, onSoftEvidence, onCondit
         <span className="panel-title">{node.name}</span>
         <span className="panel-kind">{messages.nodeKind(node.type)}</span>
       </header>
+      {/* no edit can be made any more: signed out, no access or deleted (#3075). What was typed stays, to copy it */}
+      <fieldset className="panel-fields" disabled={closed}>
       <DetailsSection node={node} messages={messages} onSave={(newName, description) => {
         send(renameOp(node, newName, description));
         if (newName !== node.name) {
@@ -105,7 +107,7 @@ function Panel({ store, messages, doc, node, onRenamed, onSoftEvidence, onCondit
       }} />
       {inHierarchy(node) && <FolderSection doc={doc} node={node} messages={messages} onApply={send} />}
       <ColourSection node={node} messages={messages} onApply={(color) => send({ action: 'set_node_color', args: { name: node.name, color } })} />
-      {node.type !== 'utility' && node.type !== 'continuous' && <StatesSection doc={doc} node={node} messages={messages} onApply={send} />}
+      {node.type !== 'utility' && node.type !== 'continuous' && <StatesSection doc={doc} node={node} messages={messages} closed={closed} onApply={send} />}
       {(node.type === 'chance' || node.type === 'decision') && (
         <EvidenceSection finding={doc.evidence[node.name] ?? null} node={node} messages={messages} onSoftEvidence={onSoftEvidence} onConditional={onConditional} onClear={() => send({ action: 'clear_evidence', args: { nodes: [node.name] } })} />
       )}
@@ -126,6 +128,7 @@ function Panel({ store, messages, doc, node, onRenamed, onSoftEvidence, onCondit
         )}
       </section>
       )}
+      </fieldset>
     </aside>
   );
 }
@@ -397,7 +400,7 @@ function problemText(messages: Messages, problem: StatesProblem): string {
   }
 }
 
-function StatesSection({ doc, node, messages, onApply }: { doc: NetworkDoc; node: NetworkNode; messages: Messages; onApply: (op: { action: string; args: Record<string, unknown> }) => void }) {
+function StatesSection({ doc, node, messages, onApply, closed }: { doc: NetworkDoc; node: NetworkNode; messages: Messages; closed: boolean; onApply: (op: { action: string; args: Record<string, unknown> }) => void }) {
   const [draft, setDraft] = useState<DraftState[]>(() => draftStatesOf(node.states));
   const [dragged, setDragged] = useState<number | null>(null);
   // the states changed on the service (by anyone): start again from them. Keyed by content,
@@ -426,7 +429,7 @@ function StatesSection({ doc, node, messages, onApply }: { doc: NetworkDoc; node
           <li
             key={i}
             className={dragged === i ? 'state-chip dragging' : 'state-chip'}
-            draggable
+            draggable={!closed}
             onDragStart={(e) => {
               setDragged(i);
               e.dataTransfer?.setData('text/plain', String(i));

@@ -273,6 +273,7 @@ class AccountTest {
 		HttpResponse<String> renamed = laptop.script("PATCH", "/api/account", "{\"displayName\":\"  Ana  Lúcia \"}");
 		assertEquals("Ana Lúcia", new JSONObject(renamed.body()).getString("displayName"));
 		assertEquals("Ana Lúcia", phone.account().getString("displayName"));
+		assertEquals(laptop.account().getString("id"), phone.account().getString("id"), "one account, one id (#3075)");
 		// the copy each session keeps, which is what a Caller shows
 		String kept = String.join(" ", jdbc.queryForList("select encode(a.attribute_bytes, 'hex') from spring_session s"
 				+ " join spring_session_attributes a on a.session_primary_id = s.primary_id"

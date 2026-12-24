@@ -15,6 +15,7 @@ import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.MutableTreeNode;
 
 import unbbayes.io.mebn.exceptions.IOMebnException;
+import unbbayes.prs.Node;
 import unbbayes.prs.mebn.BuiltInRV;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IMultiEntityNode;
@@ -189,25 +190,9 @@ public class SaverPrOwlIO extends PROWLModelUser{
 		if (formula == null) {
 			return null;
 		}
-		Object variable = formula.getNodeVariable();
-		if (variable instanceof ResidentNodePointer) {
-			ResidentNodePointer pointer = (ResidentNodePointer) variable;
-			if (!inModel.contains(pointer.getResidentNode())) {
-				return pointer.getResidentNode().getName();
-			}
-			for (OrdinaryVariable argument : pointer.getOrdinaryVariableArray()) {
-				if (argument != null && !inModel.contains(argument)) {
-					return argument.getName();
-				}
-			}
-		} else if (variable instanceof OrdinaryVariable && formula.getSubTypeNode() == EnumSubType.OVARIABLE
-				&& !inModel.contains(variable)) {
-			return ((OrdinaryVariable) variable).getName();
-		}
-		for (NodeFormulaTree child : formula.getChildren()) {
-			String deleted = findDeleted(child, inModel);
-			if (deleted != null) {
-				return deleted;
+		for (Node node : formula.getNamedNodes()) {
+			if (!inModel.contains(node)) {
+				return node.getName();
 			}
 		}
 		return null;

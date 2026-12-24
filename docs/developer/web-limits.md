@@ -38,6 +38,7 @@ as a guest, within smaller limits. Each one is a property too, checked by the se
 | `guest.edits-per-second` / `guest.edit-burst` | 5 / 20 | `busy` with `rate_limited` and `retryAfterMs`, as for everybody |
 | `guest.kept-for` | `P7D` (7 days) | a guest's network is deleted this long after its last edit or restore (checked once an hour). It can be restored until the purge, `unbbayes.web.delete.retention` later |
 | `user.networks` | 200 | an account that has this many: `507 network_limit` |
+| `sign-ins-per-minute` | 10 | sign-ins started per address, so people behind one address share it: back to the page with "Too many sign-ins", or `429` with `Retry-After` for a script |
 
 `guestLimit` is in `details` over REST, and in `error` over the WebSocket. An account otherwise has the server's own limits:
 `unbbayes.web.max-nodes`, `compile-cells` and the upload size.
@@ -55,6 +56,9 @@ cleared cookies make a new guest, and the limits per address are what holds then
 opens a link without signing in gets the cookie `__Host-ubb_grant`, which lasts as long as the link and at most 90 days;
 opening the link again starts the 90 days again. One link can be open in 1000 browsers; the next one gets `400 not_allowed`,
 and needs a new link. A guest's limits don't apply on a network somebody shared with them.
+
+**API tokens.** An account can have 20 that work at a time (`409 too_many_tokens`), each for a year at most. What a script does with one
+counts towards the account's own rates and its 200 networks, together with its browsers.
 
 **How long the guest cookie lasts.** `unbbayes.web.auth.guest-cookie-lifetime`, 90 days (`P90D`) from the last time the editor
 was used. It must be longer than `guest.kept-for` and `unbbayes.web.delete.retention` together, so that no guest loses the key to a

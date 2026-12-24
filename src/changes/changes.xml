@@ -35,6 +35,9 @@
 			</action>
 		</release>
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3154">
+				UnBBayes Assistant: it asks Ollama for the context it needs, 32,768 tokens. On a computer with less than 24 GiB of graphics memory, Ollama read only 4,096 tokens and dropped the rest without saying so, so a build could stop after one node. A request that is still cut, or a model that doesn't fit in memory, now stops with a message that says what to do. Tried on a Mac with 128 GB; not on Windows or Linux, nor on a computer where the model does not fit in memory.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="3242">
 				Plug-in MEBN 1.23.2: a save that fails leaves every old file as it was. Before, a MEBN model that couldn't be written left the user's old .ubf empty, for example after deleting a node that a context node's formula names. The .ubf, .owl and .repository files are now complete before any old one is replaced, and the message names the MFrag and the context node to repair, or the file that another program has open. If an old file cannot be put back after a failed replacement, it is kept in a folder that the message names. New files are made beside the old ones first, so a folder where files may be changed but not added is now refused. (3242)
 			</action>

@@ -43,14 +43,14 @@ class MergeQueueTest(unittest.TestCase):
                 continue
             self.assertRegex(found.group(1), r"\|\| github\.ref \}\}$", name)
 
-    def test_a_queue_entry_is_selected_from_its_diff_with_the_tip_of_main(self):
+    def test_a_queue_entry_is_selected_from_its_own_change(self):
         build = text("build.yml")
         select = build[build.index("\n  select:\n"):build.index("\n  build:\n")]
         self.assertIn("\n    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'\n", select)
-        # the base is the branch the queue merges into, so the diff holds the pull requests ahead in the queue too
-        self.assertIn('origin "+$QUEUE_BASE_REF:refs/remotes/origin/queue-base"', select)
-        self.assertIn("base=(--base refs/remotes/origin/queue-base --head HEAD)", select)
-        self.assertIn("QUEUE_BASE_REF: ${{ github.event.merge_group.base_ref }}", select)
+        # the base is the entry directly ahead, and must be the commit GitHub names (#3341)
+        self.assertIn('\n            base=(--base HEAD^1 --expect-base "$QUEUE_BASE_SHA" --head HEAD)\n', select)
+        self.assertIn("QUEUE_BASE_SHA: ${{ github.event.merge_group.base_sha }}", select)
+        self.assertIn("\n          fetch-depth: 2\n", select)
         # no macOS in the queue: the Mac jobs stay on pushes to main and the nightly run
         self.assertIn("(github.event_name == 'pull_request' || github.event_name == 'merge_group') && "
                       "fromJSON('[\"ubuntu-latest\",\"windows-latest\"]')", build)

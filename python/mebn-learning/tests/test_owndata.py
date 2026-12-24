@@ -287,13 +287,6 @@ def test_links_to_a_table_that_is_left_out_are_not_used_and_no_row_goes(tmp_path
     assert c.loaded.order == ["B.y"]  # the link's column stays an identifier
 
 
-def test_a_key_of_several_columns_is_reported_as_not_used_yet(tmp_path):
-    tables = {"W": ["day,hour,rain", "1,1,yes", "1,2,no"], "F": ["id,day,hour,late", "1,1,1,yes", "2,1,2,no"]}
-    links = [{"table": "F", "columns": ["day", "hour"], "references": "W"}]
-    r = check_data(folder(tmp_path, tables, keys={"W": ["day", "hour"]}, foreign_keys=links)).report
-    assert r["ready"] and not r["links"][0]["used"] and "several columns" in r["links"][0]["reason"]
-
-
 def test_nothing_is_written_to_learn_from_when_every_row_would_go(tmp_path):
     src = folder(tmp_path, {"A": ["id,x", "a,u"], "B": ["id,a,y", "1,,u", "2,z,v"]}, [("B", "a", "A")])
     done = check_to_folder(src, tmp_path / "run")
@@ -793,6 +786,15 @@ def test_the_run_folder_is_never_the_users_and_is_replaced_whole(tmp_path):
     assert (run / "data" / "B.csv").exists()
     assert main(["check-data", str(src), str(run)]) == 2  # without the choice there is nothing to learn from
     assert not list((run / "data").iterdir())
+
+
+def test_tables_inside_the_run_folder_are_refused_and_kept(tmp_path):
+    src = folder(tmp_path, {"A": ["id,x", "1,u", "2,v"]})
+    run = tmp_path / "run"
+    check_to_folder(src, run)
+    before = {f: f.read_bytes() for f in run.rglob("*") if f.is_file()}
+    assert main(["check-data", str(run / "data"), str(run)]) == 3
+    assert {f: f.read_bytes() for f in run.rglob("*") if f.is_file()} == before
 
 
 def test_no_file_of_the_run_names_the_users_folders(spoiled, tmp_path):
