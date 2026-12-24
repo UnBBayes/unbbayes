@@ -48,6 +48,8 @@ public class WarningPanel extends JPanel{
 		super(new BorderLayout());
 		
 		textArea = new JTextArea(); 
+		textArea.setLineWrap(true); // the sentences are longer than the window is wide
+		textArea.setWrapStyleWord(true);
 		toolBar = new JToolBar(); 
 
 		this.mebnController = mebnController; 
