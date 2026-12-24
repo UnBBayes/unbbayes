@@ -3,6 +3,7 @@
 import io
 import json
 import random
+import tracemalloc
 from collections import Counter
 from itertools import combinations, product
 
@@ -87,6 +88,45 @@ def test_the_sets_to_time_are_drawn_evenly_from_all_of_the_largest_size():
     drawn = Counter(draw(s, 2, rng) for _ in range(300 * len(every)))
     assert set(drawn) == every and len(every) == s.of_size(2)
     assert min(drawn.values()) > 200 and max(drawn.values()) < 400
+
+
+# --- the memory
+
+
+def bigger(made, times):
+    """The same tables with ``times`` as many rows."""
+    schema, order, n, _ = made
+    n = {t: times * x for t, x in n.items()}
+    rng = np.random.default_rng(5)
+    return data((schema, order, n, {f.name: rng.integers(0, n[f.dst], n[f.src]) for f in schema.fks}))
+
+
+@pytest.mark.parametrize("most", [2, 3])
+@pytest.mark.parametrize("name", SCHEMAS)
+def test_the_memory_of_a_whole_learning_grows_with_the_rows(name, most):
+    """What Python and numpy hold at the peak of ``learn_theory``, on tables where the rows are what counts."""
+    schema, order, skel, values = bigger(SCHEMAS[name](), 1000)
+    learn_theory(*data(SCHEMAS[name]()))  # what is imported once isn't learning's
+    tracemalloc.start()
+    learn_theory(schema, order, skel, values, max_parents=most)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    said = max(estimate.memory(schema, skel, searches(schema, order, skel), most))
+    assert peak < said < 1.5 * peak
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_the_rows_that_a_path_leads_to_are_never_counted_too_low(seed):
+    rng = np.random.default_rng(seed)
+    schema = core.random_schema(rng, n_types=4)
+    skel = core.random_skeleton(rng, schema, {t: int(rng.integers(5, 40)) for t in schema.types})
+    g, lengths = core.Grounder(schema, skel), set()
+    for a in schema.attrs:
+        for slot in core.candidate_slots(schema, a.name, 3, allowed={b.name for b in schema.attrs}):
+            kept, said = g.path_matrix(a.etype, slot.path).nnz, estimate._reached(schema, skel, a.etype, slot.path)
+            assert kept <= said and (len(slot.path) > 1 or kept == said)
+            lengths.add(len(slot.path))
+    assert lengths == {0, 1, 2, 3}
 
 
 # --- the time

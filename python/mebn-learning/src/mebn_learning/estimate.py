@@ -3,7 +3,7 @@
 The learner scores every parent set of every column, so the work is known beforehand: the sets are counted from the columns
 and the links alone. The time is that count times the time of one set, which is measured on this computer: for each
 column a few sets are drawn at random, from the largest size (small sets come first and are cheaper), and scored by the
-learner's own loop (``core.score_sets``). The memory comes from the count and the number of candidate links.
+learner's own loop (``core.score_sets``). The memory comes from the count, the candidate links and the rows.
 
 The estimate is a lower bound to be rounded down (``time_text``), not a promise. It leaves out writing the results, the noisy-or
 candidate, and whatever else the caller does. Nothing here changes what is learned. See docs/estimate.md.
@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .core import PRIOR_BDEU1, Feature, Gate, Grounder, Schema, Skeleton, Slot, score_sets, variants
+from .core import PRIOR_BDEU1, Feature, Gate, Grounder, Path, Schema, Skeleton, Slot, score_sets, variants
 from .learn import candidate_gates, candidates, check_aggregators
 
 COMPARED = (2, 3)  # the most parents that a user chooses between
@@ -31,6 +31,8 @@ TIME, MEMORY = "time", "memory"
 # Bytes a scored set adds to the process at its peak, which is when the posterior is computed: measured on one Mac with
 # 36,051 to 562,626 sets over 60 to 150 links (docs/estimate.md)
 SET_BYTES, SET_BYTES_A_LINK = 570, 9.7
+# Bytes a row of the column while its sets are scored, beside the arrays that are kept: also measured
+ROW_BYTES = 64
 
 _SAMPLE, _BATCH, _BUDGET = 40, 5, 0.05  # at most 40 sets of a size for a column, 5 at a time, for 0.05 seconds
 
@@ -94,6 +96,40 @@ def draw(s: Search, k: int, rng: random.Random) -> tuple[int, tuple[int, ...], t
     return (rng.randrange(1 + len(s.gates)) if k else 0), tuple(combo), tuple(choice)
 
 
+def _reached(schema: Schema, skel: Skeleton, start: str, path: Path) -> int:
+    """At most how many pairs of a row of ``start`` and a row that ``path`` leads to there are."""
+    ways, t = np.ones(skel.n[start]), start
+    for step in path:
+        f = schema.fk(step.fk)
+        to = skel.fk[f.name]
+        t = f.dst if step.fwd else f.src
+        ways = np.bincount(to, weights=ways, minlength=skel.n[t]) if step.fwd else ways[to]
+    return int(min(ways.sum(), skel.n[start] * skel.n[t]))
+
+
+def memory(schema: Schema, skel: Skeleton, found: list[Search], limit: int) -> list[int]:
+    """The bytes that learning adds to the process while it learns each column of ``found``, with at most ``limit`` parents.
+
+    What the scored sets need, and what grows with the rows: an array of 8 bytes a row for every feature, the arrays of
+    the set being scored, the counts of one feature, and which rows each path of links leads to, which the learner keeps
+    until the last column.
+    """
+    kept: dict[tuple[str, Path], int] = {}
+    needs = []
+    for s in found:
+        etype = schema.attr(s.column).etype
+        counts = 0
+        for slot in s.slots:
+            a, p = schema.attr(slot.attr), slot.path
+            counts = max(counts, 4 * a.r * (skel.n[a.etype] + s.rows))
+            if (etype, p) not in kept and not (len(p) == 2 and p[0].fwd and not p[1].fwd):  # Grounder.counts: no pairs
+                kept[etype, p] = 8 * _reached(schema, skel, etype, p) + 4 * s.rows
+        by_set = s.up_to(limit) * (SET_BYTES + SET_BYTES_A_LINK * len(s.slots))
+        by_row = s.rows * (8 * sum(map(len, s.features)) + ROW_BYTES) if s.slots else 0
+        needs.append(round(by_set + by_row + counts + sum(kept.values())))
+    return needs
+
+
 def _price(s: Search, sizes: Iterable[int], schema, g: Grounder, values, aggregators, prior, rng) -> tuple[float, dict]:
     """Seconds to prepare the columns that ``s`` reads, and seconds a set for each of ``sizes``."""
     cache: dict = {}
@@ -147,19 +183,16 @@ def estimate(
     allowed = None if aggregators is None else frozenset(check_aggregators(aggregators))
     g, rng = Grounder(schema, skel), random.Random(seed)
     columns = []
-    for s in searches(schema, order, skel, max_len, search_gates, aggregators):
+    found = searches(schema, order, skel, max_len, search_gates, aggregators)
+    needs = {limit: memory(schema, skel, found, limit) for limit in limits}
+    for i, s in enumerate(found):
         prepare, a_set = _price(s, limits, schema, g, values, allowed, prior, rng) if s.slots else (0.0, {})
         row: dict = {"column": s.column, "rows": s.rows, "links": len(s.slots), "parents": {}}
         for limit in limits:
             seconds = prepare if limit else 0.0
             for k in range(min(limit, len(s.slots)) + 1 if s.slots else 0):
                 seconds += s.of_size(k) * a_set[min(x for x in a_set if x >= k)]
-            sets = s.up_to(limit)
-            row["parents"][str(limit)] = {
-                "sets": sets,
-                "seconds": seconds,
-                "bytes": round(sets * (SET_BYTES + SET_BYTES_A_LINK * len(s.slots))),
-            }
+            row["parents"][str(limit)] = {"sets": s.up_to(limit), "seconds": seconds, "bytes": needs[limit][i]}
         columns.append(row)
     total = {}
     for limit in map(str, limits):
