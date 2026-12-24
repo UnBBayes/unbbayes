@@ -74,6 +74,12 @@ class ModelTree extends JPanel {
 		/** @return what is wrong with a node, in words; null for nothing */
 		String problemOf(Node node);
 
+		/** @return whether an MFrag has a card on the map; only the user hides one */
+		boolean isOnMap(MFrag mfrag);
+
+		/** Takes an MFrag's card off the map, or puts it back. */
+		void showOnMap(MFrag mfrag, boolean shown);
+
 		/** Shows a line of text in the status line; null for what it shows when there is nothing to say. */
 		void say(String text);
 	}
@@ -437,6 +443,9 @@ class ModelTree extends JPanel {
 				item(menu, "menuAddInput", () -> commands.addNode(Part.INPUT, (MFrag) element));
 				item(menu, "menuAddContext", () -> commands.addNode(Part.CONTEXT, (MFrag) element));
 				item(menu, "menuAddVariable", () -> addVariable((MFrag) element));
+				menu.addSeparator();
+				boolean shown = commands.isOnMap((MFrag) element);
+				Pause.stays(item(menu, shown ? "mapHide" : "mapShowOne", () -> commands.showOnMap((MFrag) element, !shown)));
 			}
 			if (menu.getComponentCount() > 0) {
 				menu.addSeparator();

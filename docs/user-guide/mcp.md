@@ -141,6 +141,11 @@ An option can be impossible with the evidence, for example a patient who had a r
 didn't get it. It then has `null` instead of a number, the decision lists it in `impossible`, and it is never the best
 option.
 
+While a decision is open, evidence that depends on it can leave another decision without numbers. Its options then have
+`null`, `best` is `null`, and `noUtilities` says what to decide, or which evidence to add or remove. For the open decision
+itself, `noBest` says that its numbers answer a what-if: no option is the best. Make the decision first, then enter what you
+see after it.
+
 ## Undo, redo and batch
 
 | Tool | What it does |
@@ -157,10 +162,26 @@ A `batch` `{"name": "Add Cough", "actions": [...]}` does both in one step, so a 
 |---|---|---|
 | **Networks folder** | Settings → Extensions → UnBBayes → *Networks folder*. Default `~/Documents/UnBBayes`, made on first start | `--root DIR` (repeat for several folders). The folder must exist, unless you add `--create-roots` |
 | **Read-only** | the *Read-only* switch in the same place | `--read-only` |
+| **Call log** (from MCP 1.4.0) | *Call log file*, in the same place. Empty, the default, keeps no log | `--call-log FILE`, or the variable `UNBBAYES_MCP_CALL_LOG` |
 | **HTTP mode** | not for the extension | `--http PORT` serves Streamable HTTP for ChatGPT, claude.ai and other remote clients; a bearer token is required (`UNBBAYES_MCP_TOKEN` or `--token`), and the server listens on this computer only unless you give `--host`. See [Over HTTP](../developer/mcp-server.md#5-over-http-chatgpt-claudeai-and-other-remote-clients) |
 
 **Read-only** offers only the tools that change no network and write no file: open, describe, query and
 the like. Use it when the assistant should never edit or save.
+
+**Call log** keeps a record of the tools that the assistant called, for example to check that an answer came from UnBBayes.
+It is off unless you name a file. Each call adds one line, and what is already in the file stays:
+
+```json
+{"time":"2026-12-24T16:20:05.123Z","tool":"query","status":"ok","ms":12,"args":["evidence","targets"]}
+```
+
+- **It never has the answers.** A line has the time (UTC), the tool, *ok* or *error*, the milliseconds it took and the
+  arguments' names. After an error, `error` has its code. A name that the tool doesn't have is only counted, in
+  `unknownArgs`, because it can be a name from your network.
+- **The arguments' values are left out,** because they can hold private names and numbers. To add them, start the server with
+  `--call-log-args`. The extension doesn't offer that.
+- **Give a full path,** or one that starts with `~/`. The folder must exist. If the file can't be written, the server says
+  so in its own log and works without it.
 
 The server reads and writes only inside the networks folder, and follows no symbolic link that leaves it. The extension
 also bundles a few example networks, read-only, that open **by name**: `asia.net`, `alarm.net`, `car_buyer.net`,
@@ -172,67 +193,12 @@ It makes no network calls and calls no language model.
 
 ## ChatGPT and claude.ai through a tunnel
 
-> **Tried live on 2026-12-15** with UnBBayes MCP 1.1.0. ChatGPT (Plus, web): the screening question came back as
-> 9.1743% from the UnBBayes tool. claude.ai: the same question gave "about 9.2%" and the chat showed the connector
-> as used. Screens change often; if one differs, the field names above are what to look for.
+ChatGPT and claude.ai connect to a public **HTTPS** address, not to a program on your computer. So you start UnBBayes in
+HTTP mode and put a tunnel in front of it. [Step 8 of the tutorial](../tutorials/mcp.md#8-from-chatgpt-and-claudeai) goes
+through it: the shared folder and the token, the tunnel, the form in each app, and what you should see.
 
-ChatGPT and claude.ai connect to a public **HTTPS** address, not to a program on your computer. So you
-start UnBBayes in HTTP mode and put a tunnel in front of it.
-
-1. **Make a folder with only the networks you want to share**, and a long random token:
-
-   ```sh
-   export UNBBAYES_MCP_TOKEN="$(openssl rand -hex 24)"
-   java -Djava.awt.headless=true -jar /absolute/path/to/unbbayes-mcp.jar \
-     --root /absolute/path/to/shared-networks --read-only --http 8765
-   ```
-
-   Leave `--read-only` on unless the assistant must build or save networks.
-2. **Start a tunnel** to port 8765 in another terminal. Either one works:
-
-   ```sh
-   cloudflared tunnel --url http://127.0.0.1:8765     # Cloudflare: prints https://<random>.trycloudflare.com
-   ngrok http 8765                                    # ngrok: prints https://<random>.ngrok-free.app
-   ```
-
-   Your server's address is the printed URL followed by `/mcp`. If `cloudflared` answers `status 429`, the free
-   quick tunnels are rate-limited for now: wait, or use a free Cloudflare account and a named tunnel
-   (`cloudflared tunnel login`, `cloudflared tunnel create NAME`, then `cloudflared tunnel run --url http://127.0.0.1:8765 NAME`
-   with a DNS name on your own domain).
-3. **Add it in the app**, with the address from step 2 and the token from step 1:
-   - **claude.ai:** Settings → Connectors → Add custom connector (you do this yourself in the app). Paste the
-     address. claude.ai detects the sign-in method **API key** by itself: paste only the token into the *API
-     key* field (*Send as* is `Authorization: Bearer` by default; no extra header is needed). Claude cannot
-     change a connector's authentication afterwards: to change it, remove the connector and add it again. In a
-     new chat, the connector is under + → Plugins → Connectors; the answer shows "Used <connector name>".
-   - **ChatGPT:** Plugins → Add → **Add custom MCP server** (seen on a Plus account on 2026-12-15; OpenAI's
-     [help page](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)
-     documents it for Business, Enterprise and Edu). The form asks for a name and description, then a
-     **Connection**: *Server URL* (paste the address from step 2) or *Tunnel* (OpenAI's own tunnel, which needs a
-     tunnel ID and an API key from the OpenAI Platform and OpenAI's `tunnel-client` program, so it is more work
-     than the Cloudflare route). Then **Authentication**: *OAuth*, *No authentication* or *OAuth or no
-     authentication*. There is no field for a fixed token or header, and UnBBayes' HTTP mode does not do OAuth
-     yet, so for ChatGPT start the server with `--no-auth` instead of a token and choose *No authentication*.
-     Do that only for a short test with read-only mode and a folder of example networks, and stop the tunnel
-     right after: anyone who learns the address can call the tools while it is up.
-4. **Ask a question** such as "A screening test is 90% sensitive and 91% specific, and the condition affects
-   1% of people. If someone tests positive, what is the chance they have it?" and look for the UnBBayes tool
-   call in the answer.
-   ![ChatGPT's Add custom MCP server form: Server URL, No authentication](../assets/mcp-tunnel/chatgpt-add-custom-mcp-server.png)
-   ![claude.ai's Add custom connector dialog with the API key sign-in detected and the token field empty (the address shown is the example one used for the test)](../assets/mcp-tunnel/claudeai-add-custom-connector.png)
-
-   What you should see: ChatGPT's answer comes with a result card from UnBBayes, and claude.ai's shows
-   "Used <connector name>". The test question named UnBBayes ("Use the screening.net network in UnBBayes"), so
-   it shows that the connection works and the numbers come from UnBBayes; whether an app picks UnBBayes on
-   its own is a different question, measured in the [tool-selection eval](https://github.com/UnBBayes/unbbayes/issues/1496).
-
-   ![ChatGPT answering the screening question with 9.1743% from the UnBBayes tool](../assets/mcp-tunnel/chatgpt-answer.png)
-   ![claude.ai answering "about 9.2% (0.0917)" with the connector's tool row shown](../assets/mcp-tunnel/claudeai-answer.png)
-
-5. **When you are done,** press Ctrl-C in both terminals. The tunnel and the token stop working.
-
-Anyone who has the address and the token can open every network in the folder, so share only what you
-mean to. If the app says it cannot connect, see "`401` or `403` over HTTP" under Troubleshooting.
+Anyone who has the address and the token can open every network in the folder, so share only what you mean to, and stop the
+tunnel when you are done. If the app says it cannot connect, see "`401` or `403` over HTTP" under Troubleshooting.
 
 ## Will the assistant use UnBBayes on its own?
 
@@ -250,7 +216,8 @@ each kind.
 Our target was at least 80% and at most 10%. What to take from it:
 
 - **Claude Desktop needs the skill.** Without it, Desktop answered the mammogram question by hand and made no tool
-  call; the `unbbayes-probability` skill (in the release downloads) fixes that. See "Settings" above.
+  call; the `unbbayes-probability` skill (in the release downloads) fixes that. [Step 7 of the
+  tutorial](../tutorials/mcp.md#install-the-skill) shows how to install it.
 - **If an assistant still answers by hand,** say "use UnBBayes", or add one line to your preferences.
 - **ChatGPT and claude.ai** were tried with a question that named UnBBayes, so they show the connection works, not
   unprompted use.

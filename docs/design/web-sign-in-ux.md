@@ -35,7 +35,9 @@ menu, no cookie bar and no new footer. Today's editor and start page exactly, wi
 ```
 
 **The bar keeps everything it has today; only `Share` and `Sign in` (or the account chip) are new,** at its right end. It is one line; the drawing
-breaks it to fit the page. In a narrow window `Share` is its icon, with the word as its name, and `Sign in` keeps its word.
+breaks it to fit the page. Up to 1100 px, the editor's bar has the mark, the network's
+name, `View only`, `Share` as an icon and `⋯` with every other command. From 600 px on, *Undo* and *Redo* stay in it too. From 1101 to
+1280 px the whole bar is there, with `Share` and the account as icons.
 
 - **The network's name** stays the field it is: a click or F2 renames it. For someone who may not rename it (a member, a link's
   holder, a network from before accounts without its key) it is plain text.
@@ -532,6 +534,9 @@ The notice is `/privacy`, and Rommel approves its text. It is linked from:
 
 **On a server run by someone else** with sign-in on, the operator sets the address of their own notice, because this one names who runs the public copy.
 
+**As built ([#3558](https://github.com/UnBBayes/unbbayes/issues/3558)):** the address is `unbbayes.web.auth.privacy-notice`. The footer, its links in the Help menu and the cookie bar
+show only with sign-in on and that address set. Without it the start page keeps today's note. The public copy sets it when its notice exists (#1341).
+
 ## 11a. The cookie banner (Rommel, 2026-12-14: keep one; Google Analytics may come later)
 
 It is shown on the first visit, on every page, and comes back only when the choices change (a new
@@ -543,17 +548,17 @@ it.
 
 ```
  ┌──────────────────────────────────────────────────────────────────────────────┐
- │ UnBBayes uses only the cookies it needs to work: to keep you signed in, keep │
- │ guest networks, and protect forms. No ads. Page views are counted without    │
- │ cookies.                                                                     │
+ │ UnBBayes uses only the cookies it needs to work, for example to keep you     │
+ │ signed in, to keep the networks you made or opened as a guest, and to        │
+ │ protect forms. No ads. Page views are counted without cookies.               │
  │                                             [Privacy notice]   [ OK ]        │
  └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
 The start page's present note goes away. What it says is in the bar, and in the notice: GoatCounter's count, the host's cookie, and what this browser keeps. *Page views are counted…* is left out on a server that doesn't count them.
 
-- **`OK`** closes the bar. It has no other way to close, and asks for nothing.
-- **For keyboards and screen readers:** a region named `Cookies`, first in the tab order. It doesn't take the focus by itself and never covers the element that has it: the page scrolls above it. After `OK` the focus goes to the top of the page.
+- **`OK`** closes the bar. It has no other way to close, and asks for nothing. This browser remembers it in its own storage (`unbbayes.cookie-bar`), not in a cookie.
+- **For keyboards and screen readers:** a region named `Cookies`, first in the tab order. It doesn't take the focus by itself and never covers the element that has it: the page scrolls above it. After `OK` the focus goes to the top of the page, or back to the footer or the Help menu if the bar was opened from there. It isn't printed.
 
 **When optional analytics are added** (a future release), the same bar becomes a consent choice:
 
@@ -716,7 +721,7 @@ For everything on this page that isn't built yet. What is built has its words in
 | Type your display name to confirm. · The last copies on our server are removed after 7 days. | Digite seu nome de exibição para confirmar. · As últimas cópias no nosso servidor são removidas depois de 7 dias. |
 | Revoke "{name}"? Scripts that use it stop working now. | Revogar "{nome}"? Os scripts que o usam param de funcionar agora. |
 | **Cookies (§11a)** |  |
-| UnBBayes uses only the cookies it needs to work: to keep you signed in, keep guest networks, and protect forms. No ads. Page views are counted without cookies. | O UnBBayes usa só os cookies de que precisa para funcionar: para manter sua conta aberta, guardar redes de visitantes e proteger formulários. Sem anúncios. As visitas às páginas são contadas sem cookies. |
+| UnBBayes uses only the cookies it needs to work, for example to keep you signed in, to keep the networks you made or opened as a guest, and to protect forms. No ads. Page views are counted without cookies. | O UnBBayes usa só os cookies de que precisa para funcionar, por exemplo para manter sua conta aberta, guardar as redes que você criou ou abriu como visitante e proteger formulários. Sem anúncios. As visitas às páginas são contadas sem cookies. |
 | Learn more | Saiba mais |
 | **When a session or the access ends (§12)** |  |
 | You've been signed out. {n} changes are kept in this browser for 30 days. Sign in with the same account to save them. | Sua sessão terminou. {n} alterações ficam guardadas neste navegador por 30 dias. Entre com a mesma conta para salvá-las. |

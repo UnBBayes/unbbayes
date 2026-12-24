@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """R1 task T1 generator: the treewidth sweep (#2561, PREREGISTRATION-R1.md section 5).
 
-Builds the 42 synthetic networks and the 210 stratified queries of task T1, deterministic from one seed,
+Builds the 42 synthetic networks and the 420 stratified queries of task T1, deterministic from one seed,
 and cross-checks every network and every query against pgmpy.
 
     python3 mcp/eval/r1/t1_generate.py generate   --out DIR [--seed 20261212]
@@ -15,9 +15,11 @@ The design, as preregistered, and what this file adds:
   networks. 2-3 states per node, CPT rows drawn from Dirichlet(1).
 - k-tree generation (k = w), then random arc deletion. The true treewidth is the one UnBBayes's junction tree
   reports (EvalKit treewidth); it is stored per network, next to the target.
-- Queries: 5 per network, P(target | findings), 1-5 findings, stratified: causal (findings are ancestors of the
-  target), evidential (descendants) and intercausal (at least one finding is a common child of the target and
-  another node). The type stream cycles over the 42 x 5 = 210 queries, so each type gets exactly 70.
+- Queries: 10 per network in two blocks of 5, P(target | findings), 1-5 findings, stratified: causal (findings are ancestors
+  of the target), evidential (descendants) and intercausal (at least one finding is a common child of the target and
+  another node). The type stream cycles over the 42 x 5 = 210 queries of a block, so each type gets exactly 70 in
+  each. The first block is the preregistered one. The second was added before any run (#2853), for the models whose hours
+  allow 420 questions, and T2 is written from the first alone.
 
 Two choices the preregistration leaves open (deviations log): with arcs oriented along the k-tree's construction
 order, a node can have w parents, and its CPT has about 2.5^w rows: millions for w = 15. The random arc deletion is
@@ -44,7 +46,8 @@ SEED = 20261212                 # the date of the preregistration: the one seed 
 SIZES = (20, 50, 100)
 WIDTHS = (2, 4, 6, 8, 10, 12, 15)
 NETWORKS_PER_CELL = 2
-QUERIES_PER_NETWORK = 5
+QUERIES_PER_NETWORK = 5         # in each block
+BLOCKS = 2
 QUERY_TYPES = ("causal", "evidential", "intercausal")
 STATES = (2, 3)                 # 2-3 states per node
 MAX_PARENTS = 3                 # CPT cap (see the module docstring)
@@ -276,8 +279,11 @@ def sweep_cells():
 
 
 def query_types_for(index):
-    """The type of each of a network's queries: the stream cycles over all 210, so each type gets 70."""
-    return [QUERY_TYPES[(index * QUERIES_PER_NETWORK + j) % len(QUERY_TYPES)] for j in range(QUERIES_PER_NETWORK)]
+    """The type of each of a network's queries, block by block: the stream cycles over the 210 of a block, so each type gets
+    70 in each. The queries of the first block don't depend on the second, because they are drawn first."""
+    block = len(sweep_cells()) * QUERIES_PER_NETWORK
+    return [QUERY_TYPES[(b * block + index * QUERIES_PER_NETWORK + j) % len(QUERY_TYPES)]
+            for b in range(BLOCKS) for j in range(QUERIES_PER_NETWORK)]
 
 
 # ---------------------------------------------------------------- files and engines
@@ -351,7 +357,7 @@ def generate(out, seed=SEED, cells=None, log=print):
         ranked = ranked_queries(seed, spec, (n, w, rep), query_types_for(index))
         queries = choose_queries(ranked, lambda asked: kit_queries(out, name, net, asked))
         for j, (q, a) in enumerate(queries):
-            q.update(id="%s_q%d" % (name, j + 1), network=name, truth=a["p"], states=a["states"])
+            q.update(id="%s_q%d" % (name, j + 1), network=name, block=1 + j // QUERIES_PER_NETWORK, truth=a["p"], states=a["states"])
             manifest["queries"].append(q)
         log("%s: treewidth %d (target %d), %d arcs, %d queries" % (name, width["treewidth"], w, facts["arcs"], len(queries)))
     with open(os.path.join(out, "manifest.json"), "w") as f:

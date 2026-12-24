@@ -131,7 +131,7 @@ test('somebody with only the link saves a copy, in Portuguese, in the dark and o
   await shot(page, '44-legacy-dark-pt');
   await page.setViewportSize({ width: 375, height: 700 });
   const button = (await banner.getByRole('button').boundingBox())!;
-  expect(button.x + button.width).toBeLessThanOrEqual(375); // the top bar is wider than a phone, the banner is not
+  expect(button.x + button.width).toBeLessThanOrEqual(375);
   await shot(page, '45-legacy-phone');
   await page.setViewportSize({ width: 1280, height: 800 });
   await banner.getByRole('button', { name: 'Entrar para salvar uma cópia' }).click();

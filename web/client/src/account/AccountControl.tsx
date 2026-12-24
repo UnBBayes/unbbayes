@@ -3,6 +3,7 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
 
 import type { Messages } from '../i18n';
+import type { BarCommand, BarGroup } from '../shell/MoreMenu';
 import { START_PAGE, signOut } from './account';
 import { useAccount } from './AccountProvider';
 import { TOKENS_PAGE } from './tokens';
@@ -22,64 +23,97 @@ export function initials(name: string): string {
   return chosen.map((w) => (Array.from(w ?? '')[0] ?? '').toUpperCase()).join('');
 }
 
-export function AccountControl({ messages, leave = (url) => location.assign(url) }: { messages: Messages; leave?: (url: string) => void }) {
-  const { state, account, openSignIn, notify } = useAccount();
+type Leave = (url: string) => void;
+const goTo: Leave = (url) => location.assign(url);
+
+/** What the account's menu has; null while nobody is signed in. */
+function useSignedIn(messages: Messages, leave: Leave) {
+  const { state, account, notify, privacyNotice } = useAccount();
   const words = messages.account;
-  if (state !== 'on') {
+  if (state !== 'on' || !account?.signedIn) {
     return null;
   }
-  if (!account?.signedIn) {
-    return (
-      <button type="button" className="ub-button sign-in-open" onClick={() => openSignIn()}>
-        {words.signIn}
-      </button>
-    );
-  }
-  const name = account.displayName ?? '';
-  const provider = account.providers.find((p) => p.id === account.provider)?.name ?? account.provider ?? '';
   const out = () =>
     signOut(window.fetch).then(
       // the start page: the next person at this computer should not find the network on the screen
       () => leave(START_PAGE),
       () => notify({ text: words.signOutFailed, problem: true }),
     );
+  const pages: BarCommand[] = [
+    { label: words.myNetworks, href: `${START_PAGE}#home-networks` },
+    { label: words.sharedWithMe, href: `${START_PAGE}#home-shared` },
+    { label: words.accountPage, href: '/account' },
+    { label: messages.tokens.title, href: TOKENS_PAGE },
+  ];
+  const rest: BarCommand[] = [
+    { label: words.privacyNotice, href: privacyNotice ?? messages.privacyUrl, newTab: true },
+    { label: words.signOut, onSelect: () => void out() },
+  ];
+  return {
+    name: account.displayName ?? '',
+    provider: account.providers.find((p) => p.id === account.provider)?.name ?? account.provider ?? '',
+    pages,
+    rest,
+  };
+}
+
+/** "Sign in", or the account, for the "⋯" menu of a narrow window (#3645); null with sign-in off. */
+export function useAccountMenu(messages: Messages, leave: Leave = goTo): BarGroup | null {
+  const { state, openSignIn } = useAccount();
+  const me = useSignedIn(messages, leave);
+  if (state !== 'on') {
+    return null;
+  }
+  return me
+    ? { label: messages.account.menuLabel(shortName(me.name)), note: messages.account.signedInWith(me.provider), items: [...me.pages, ...me.rest] }
+    : { items: [{ label: messages.account.signIn, onSelect: () => openSignIn(), opensDialog: true }] };
+}
+
+export function AccountControl({ messages, leave = goTo }: { messages: Messages; leave?: Leave }) {
+  const { state, openSignIn } = useAccount();
+  const me = useSignedIn(messages, leave);
+  const words = messages.account;
+  if (state !== 'on') {
+    return null;
+  }
+  if (!me) {
+    return (
+      <button type="button" className="ub-button sign-in-open" onClick={() => openSignIn()}>
+        {words.signIn}
+      </button>
+    );
+  }
+  const item = (command: BarCommand) =>
+    command.href === undefined ? (
+      <Menu.Item key={command.label} className="ub-menu-item" onSelect={command.onSelect}>
+        {command.label}
+      </Menu.Item>
+    ) : (
+      <Menu.Item key={command.label} className="ub-menu-item" asChild>
+        <a href={command.href} {...(command.newTab ? { target: '_blank', rel: 'noreferrer' } : {})}>
+          {command.label}
+        </a>
+      </Menu.Item>
+    );
   return (
     <Menu.Root>
-      <Menu.Trigger className="ub-button account-chip" aria-label={words.menuLabel(name)}>
+      <Menu.Trigger className="ub-button account-chip" aria-label={words.menuLabel(me.name)}>
         <span className="account-initials" aria-hidden="true">
-          {initials(name)}
+          {initials(me.name)}
         </span>
-        <span className="account-name">{shortName(name)}</span>
+        <span className="account-name">{shortName(me.name)}</span>
         <span className="ub-caret" aria-hidden="true" />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Content className="ub-menu" align="end" sideOffset={4}>
           <Menu.Label className="account-menu-head">
-            <strong>{name}</strong>
-            <span>{words.signedInWith(provider)}</span>
+            <strong>{me.name}</strong>
+            <span>{words.signedInWith(me.provider)}</span>
           </Menu.Label>
           <Menu.Separator className="ub-menu-separator" />
-          <Menu.Item className="ub-menu-item" asChild>
-            <a href={`${START_PAGE}#home-networks`}>{words.myNetworks}</a>
-          </Menu.Item>
-          <Menu.Item className="ub-menu-item" asChild>
-            <a href={`${START_PAGE}#home-shared`}>{words.sharedWithMe}</a>
-          </Menu.Item>
-          <Menu.Item className="ub-menu-item" asChild>
-            <a href="/account">{words.accountPage}</a>
-          </Menu.Item>
-          <Menu.Item className="ub-menu-item" asChild>
-            <a href={TOKENS_PAGE}>{messages.tokens.title}</a>
-          </Menu.Item>
+          {me.pages.map(item)}
           <Menu.Separator className="ub-menu-separator" />
-          <Menu.Item className="ub-menu-item" asChild>
-            <a href={messages.privacyUrl} target="_blank" rel="noreferrer">
-              {words.privacyNotice}
-            </a>
-          </Menu.Item>
-          <Menu.Item className="ub-menu-item" onSelect={() => void out()}>
-            {words.signOut}
-          </Menu.Item>
+          {me.rest.map(item)}
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>

@@ -90,6 +90,8 @@ public class InfoController {
 		// only with sign-in on: the editor then asks GET /api/account who is here (#1347)
 		if (auth != null && auth.enabled()) {
 			info.put("signIn", true);
+			// the operator's own notice (#3558): without it the editor shows no footer and no cookie bar
+			auth.privacyNotice().ifPresent(notice -> info.put("privacyNotice", notice));
 			// when networks from before accounts stop opening by their link, and from when unclaimed ones are deleted (#1349):
 			// the editor says so to whoever holds a network's owner token, who can still claim it in between
 			if (networks != null) {

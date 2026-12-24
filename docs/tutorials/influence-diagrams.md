@@ -70,7 +70,8 @@ cost. In thousands of dollars, say:
 
 ## 1. Open the example
 
-Choose **File > Open...** and open `examples/bn/net/oil-wildcatter.net` from your UnBBayes folder
+If your version has **File > Open Example...**, choose it, pick *Oil wildcatter* and press **Open**. In an older version,
+choose **File > Open...** and open `examples/bn/net/oil-wildcatter.net` from your UnBBayes folder
 ([`examples/bn/net/oil-wildcatter.net`](../../examples/bn/net/oil-wildcatter.net) in the source code).
 
 ![The oil wildcatter influence diagram in edit mode: ovals Oil and Seismic, rectangles Test and Drill, diamonds Cost and Payoff](../assets/tutorials/influence-diagrams/light/01-open.png#only-light)
@@ -113,26 +114,26 @@ Read the first decision first, and enter it before you read anything after it.
 
 ### What the numbers show before a decision is entered
 
-Right after Compile, `Drill` and `Seismic` show numbers too, but they come *before* the test is decided, and
-UnBBayes does not use any plan for `Test` there. It treats both options of `Test` as equally likely (as if she
-chose by tossing a coin) and, for `Drill`, leaves out the cost of the test. For example:
+Right after Compile, `Drill` and `Seismic` show numbers too, but they come *before* the test is decided:
 
-- `Drill` shows 20 for *yes* and 0 for *no*. These are the numbers of "no test": the cost of the test (-10) is
-  missing. After `Test = yes` the same options are 10 and -10 (step 4).
+- `Drill` shows 20 for *yes* and 0 for *no*. For a decision that comes later, the number of an option is the best
+  expected utility you can still reach if you settle on this option now, whatever you learn before, and choose the best
+  option everywhere else. If she settles on drilling now, a test can't change anything, so the best she can do is not to
+  pay for it: 20. After `Test = yes` the same options are 10 and -10 (step 4).
 - `Seismic` shows closed 28.67 %, open 34.17 %, diffuse 37.17 %. That is the average of "tested" (24, 35 and
-  41 %) and "not tested" (one third each). It is neither the result of the best plan (testing: 24, 35, 41 %)
+  41 %) and "not tested" (one third each), as if she chose by tossing a coin. It is neither the result of the best plan (testing: 24, 35, 41 %)
   nor anything she could act on.
 
-The numbers are not wrong for what they compute, they just answer a question nobody asked. Only the first
+The numbers are not wrong for what they compute, they just answer another question. Only the first
 decision of the diagram has numbers that are final after Compile (`Test`: 22.5 and 20). So:
 
 - **Read a decision only after you have entered every decision and observation before it**, in the order of
   the story: `Test`, then `Seismic`, then `Drill`. After that, every number is right (steps 4 and 5).
 - **Do not read the other nodes right after Compile** to choose a plan, and do not copy those numbers into a
   report.
-- The editor does not mark these nodes as "not decided yet" today. Whether it should show the numbers of the
-  best plan instead, or hide them, is still open ([#627](https://github.com/UnBBayes/unbbayes/issues/627)); this
-  page will change when it is decided.
+- The editor does not mark these nodes as "not decided yet". From UnBBayes 4.52.0 a program can get the numbers of the
+  best plan: see [The best plan in one call](influence-diagrams-api.md#the-best-plan-in-one-call). Showing them in the
+  editor is planned ([#2993](https://github.com/UnBBayes/unbbayes/issues/2993)).
 
 ## 4. Decide to test
 
@@ -188,6 +189,16 @@ UnBBayes solved the diagram.
 - **impossible** means that the option can't be true together with the evidence. This diagram has no such case. Take a
   drug and a reaction that only the drug can cause: once the reaction is seen, *no drug* is impossible. It has no
   expected utility, so it can't be the best option.
+- **?** means that the number can't be calculated yet, because another decision is still open and some of the evidence
+  depends on it. This diagram has no such case either. The status line says what to do: make that decision, add evidence
+  on what is known by then, or remove the evidence that depends on it.
+
+### Evidence that depends on an open decision
+
+Click **Reset beliefs**, double-click **closed** under **Seismic** without choosing anything under **Test**, and
+propagate. `Test` still shows two numbers, but they answer a what-if: *if* the result is closed, how good was each option?
+They don't say which option to choose. Each number counts only the cases that end with this evidence. An option can look
+good because its bad cases are left out. So enter your decision first, and then what you see after it.
 
 ## Known issues
 

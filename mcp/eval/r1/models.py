@@ -38,6 +38,9 @@ TIMEOUT = 1800                   # seconds per request; section 7 calls a timeou
 # At least twice what the longest prompt and a full reply take each local model, from `runner.py timing`. A measured run
 # refuses a local model that is not here: a timeout must mean that the server hangs, not that the model thinks long.
 TIMEOUT_OF = {}
+# The local models that answer both blocks of T1 (420 questions), as {name: 2}: those whose T1 fits in 150 hours by
+# `runner.py timing`. Every other model answers the first 210 (the Research lead's ruling on #2853).
+T1_BLOCKS_OF = {}
 KEEP_ALIVE = "2h"                # Ollama unloads an idle model after 5 minutes, and loading it would be timed
 OLLAMA_TIMES = ("load_duration", "prompt_eval_duration", "eval_duration")      # nanoseconds, from Ollama itself
 RETRIES = 4                      # vendors only: a rate limit or an overloaded server is asked again, with a pause
@@ -143,6 +146,10 @@ class OllamaModel:
         http_json(self.base_url + "/api/chat",
                   {"model": self.name, "messages": [{"role": "user", "content": "Reply with OK."}], "stream": False,
                    "keep_alive": KEEP_ALIVE, "options": {**self.options, "num_predict": 1}}, timeout=self.timeout)
+
+    def unload(self):
+        """Frees the model's memory, which Ollama would keep for KEEP_ALIVE."""
+        http_json(self.base_url + "/api/generate", {"model": self.name, "keep_alive": 0}, timeout=60)
 
     @staticmethod
     def convert(messages):

@@ -36,14 +36,28 @@ class ProductBranchTest(unittest.TestCase):
     def test_learning_keeps_its_own_and_plugins_keep_every_plugin(self):
         self.assertTrue(self.keep("release/learning-1.16.0", "unbbayes.learning.incrementalLearning"))
         self.assertFalse(self.keep("release/learning-1.16.0", "unbbayes.prs.mebn"))
+        # #3279: MEBN Learning is released by itself, so a Learning release doesn't ship it
+        for branch in ("release/learning-1.18.0", cvs.tag_branch("refs/tags/learning-v1.18.0")):
+            self.assertTrue(self.keep(branch, "unbbayes.learning"), branch)
+            self.assertFalse(self.keep(branch, "unbbayes.learning.mebn"), branch)
         self.assertTrue(self.keep("release/plugins-4.50.0", "unbbayes.prs.mebn"))
         self.assertFalse(self.keep("release/plugins-4.50.0", "unbbayes"))
 
-    def test_mebn_keeps_the_mebn_plugin_alone_and_mebn_learning_is_checked_in_full(self):
+    def test_mebn_and_mebn_learning_each_keep_their_plugin_alone(self):
         self.assertTrue(self.keep("release/mebn-1.23.2", "unbbayes.prs.mebn"))
         for name in ("unbbayes", "unbbayes.learning.mebn", "unbbayes.gui.mebn.ontology.protege"):
             self.assertFalse(self.keep("release/mebn-1.23.2", name), name)
-        self.assertIsNone(cvs.branch_scope(["release/mebn-learning-0.3.0"]))
+        # #3279: a product's name may have a dash
+        for branch in ("release/mebn-learning-0.3.0", cvs.tag_branch("refs/tags/mebn-learning-v0.3.0")):
+            self.assertTrue(self.keep(branch, "unbbayes.learning.mebn"), branch)
+            for name in ("unbbayes", "unbbayes.prs.mebn", "unbbayes.learning", "unbbayes.learning.incrementalLearning"):
+                self.assertFalse(self.keep(branch, name), f"{branch}: {name}")
+
+    def test_a_products_tag_is_read_as_its_branch(self):
+        for tag, branch in (("refs/tags/mebn-v1.23.3", "release/mebn-1.23.3"), ("mebn-learning-v0.3.0", "release/mebn-learning-0.3.0"),
+                            ("refs/tags/plugins-v4.51.0-p1", "release/plugins-4.51.0-p1"), ("refs/tags/v4.52.0", "v4.52.0"),
+                            ("refs/heads/release/mebn-learning-0.3.0", "release/mebn-learning-0.3.0")):
+            self.assertEqual(branch, cvs.tag_branch(tag), tag)
 
     def test_anything_else_is_checked_in_full(self):
         for branch in ("release/4.50.0", "release/4.50.0-commit", "release/475-core-4.37.56", "main", "feature/web-1.1.0", "", None, "release/newthing-1.0.0"):
@@ -275,8 +289,10 @@ class TagsTest(unittest.TestCase):
         self.assertIn("unbbayes.prs.mebn: next 1.23.0", out)
         self.assertIn("a step back", out)
         self.assertNotIn("unbbayes: next", out)
-        # MEBN Learning's branch still gets the full check, the core included
+        # neither is asked on MEBN Learning's branch (#3279); a product without a list gets the full check
         code, out = self.run_main("--branch", "release/mebn-learning-0.3.0")
+        self.assertEqual(0, code, out)
+        code, out = self.run_main("--branch", "release/newthing-1.0.0")
         self.assertEqual(1, code, out)
         self.assertIn("unbbayes: next 4.49.0", out)
         # one step up passes on the MEBN branch

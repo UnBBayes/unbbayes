@@ -119,7 +119,9 @@ rede, 1000 por padrão).
   clique nele, ou tecle F2, para renomear a rede (Enter mantém o novo nome, Esc cancela); **Buscar**
   (⌘K / Ctrl+K), **Desfazer** e **Refazer**, **Limpar evidências**, **Arquivo** (Nova rede, Abrir um
   arquivo…), **Exportar**, o tema claro ou escuro, e a ajuda. Passe o mouse sobre um botão, ou chegue a
-  ele com Tab, para ver o que ele faz e o seu atalho.
+  ele com Tab, para ver o que ele faz e o seu atalho. Em uma janela estreita, a barra mantém o nome
+  da rede, **Desfazer** e **Refazer**, e o botão com três pontos (**Mais**) traz os outros comandos. No celular,
+  **Desfazer** e **Refazer** também ficam ali.
 - **Barra de ferramentas** (à esquerda): selecionar (V), nó de chance (N), nó de decisão (D), nó
   de utilidade (U); mostrar o painel de evidências, o painel de análise e a lista de nós; zoom e ajustar
   a rede à tela.
@@ -180,8 +182,20 @@ Clique no nome de um nó para abrir o inspetor à direita.
 Nós de decisão (D) e de utilidade (U) formam diagramas de influência. O cartão de uma decisão mostra a
 utilidade esperada de cada opção, com a melhor em negrito. Um nó de utilidade tem uma linha de valores por
 combinação de estados dos pais, editada no inspetor. Observar uma opção de uma decisão fixa essa decisão.
+Se duas opções são igualmente boas, as duas ficam em negrito.
+
+Numa decisão que vem depois de outra ainda em aberto, o número de uma opção é a maior utilidade esperada que você ainda
+pode alcançar se ficar com essa opção desde já, não importa o que descubra antes, e escolher a melhor opção em todas as
+outras decisões. Tome as decisões na ordem delas, e cada uma mostra o que escolher naquele momento.
+
 Uma opção que mostra **impossível** não pode ser verdadeira junto com as evidências e por isso não tem utilidade esperada.
 Depois de observar uma das opções, as outras mostram **–**: nada é calculado para uma opção que não foi escolhida.
+Opções que mostram **?** ainda não têm número, porque parte das evidências depende de outra decisão ainda em aberto. A barra
+de status diz o que fazer.
+
+Se parte das evidências depende de uma decisão ainda em aberto, tome essa decisão primeiro. Até lá, os números dela
+respondem a um "e se" e não dizem qual opção escolher. Cada número conta só os casos que terminam com esta evidência. Uma
+opção pode parecer boa porque os casos ruins dela ficam de fora. Por isso nenhuma opção fica em negrito nem tem barra, e a barra de status diz por quê.
 
 ![A prospecção de petróleo: utilidades esperadas de Test e Drill](../assets/user-guide/web-pt/influence-diagram.png)
 

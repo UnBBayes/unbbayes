@@ -33,8 +33,9 @@ checked. Lines whose version is not ``x.y.z`` (``@core``) are not checked.
 **Product release branches.** A branch ``release/<product>-<version>`` (``release/web-1.1.0``) is cut for one product and
 can predate the core release that came after it, so its versions.txt looks like a step back for every component that
 is not the product's own (#2526). On such a branch only the product's own components are checked: ``web``, ``mcp``,
-``python``, ``docs`` and ``rest`` have none in versions.txt (nothing to check), ``learning`` has ``unbbayes.learning*``,
+``python``, ``docs`` and ``rest`` have none in versions.txt (nothing to check), ``learning`` has ``unbbayes.learning*`` without MEBN Learning,
 ``mebn`` has ``unbbayes.prs.mebn`` alone (a patch such as ``release/mebn-1.23.2``, #3242),
+``mebn-learning`` has ``unbbayes.learning.mebn`` alone (#3279),
 ``plugins`` has every plug-in (everything but core). A branch that is not of that form (``release/4.50.0``, a pull
 request into main) and a product not listed here get the full check. The branch is the pull request's base branch or the pushed one,
 never the pull request's head (a forward merge from the product branch into main gets the full check).
@@ -76,8 +77,9 @@ CORE_TAG = re.compile(r"^v(\d+\.\d+\.\d+)$")
 FINAL_TAG = re.compile(r"^(?:[a-z][a-z0-9-]*-)?v\d+\.\d+\.\d+(?:-p\d+|\.\d+)?$")
 
 
-#: release/<product>-<version>: the product is a lower-case word, then a dash and a version that starts with a digit
-PRODUCT_BRANCH = re.compile(r"^release/([a-z][a-z0-9]*)-\d")
+#: release/<product>-<version>: the product is one or more lower-case words with dashes between them (web, mebn-learning), then a
+#: dash and a version that starts with a digit
+PRODUCT_BRANCH = re.compile(r"^release/([a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*)-\d")
 #: a plug-ins release branch or its tag: release/plugins-4.50.0-p4, plugins-v4.50.0-p4; not a helper branch (-commit)
 PLUGINS_RELEASE = re.compile(r"^(?:release/plugins-|(?:refs/tags/)?plugins-v)\d+\.\d+\.\d+(?:-p\d+)?$")
 #: product -> predicate on a versions.txt component name; a product not in this table is checked in full (fail safe)
@@ -87,8 +89,9 @@ PRODUCT_COMPONENTS = {
     "python": lambda name: False,
     "docs": lambda name: False,
     "rest": lambda name: False,
-    "learning": lambda name: name.startswith("unbbayes.learning"),
+    "learning": lambda name: name.startswith("unbbayes.learning") and name != "unbbayes.learning.mebn",  # that one is mebn-learning's
     "mebn": lambda name: name == "unbbayes.prs.mebn",
+    "mebn-learning": lambda name: name == "unbbayes.learning.mebn",
     "plugins": lambda name: name not in ("unbbayes", "unbbayes.modules"),
 }
 
@@ -113,7 +116,7 @@ def tag_branch(ref) -> str:
     """The release branch that a product's tag is named like: ``refs/tags/mebn-v1.23.3`` -> ``release/mebn-1.23.3``. A
     branch, or a tag of another form, comes back without ``refs/heads/`` or ``refs/tags/``."""
     name = re.sub(r"^refs/(?:heads|tags)/", "", ref or "")
-    m = re.match(r"([a-z][a-z0-9]*)-v(\d.*)$", name)
+    m = re.match(r"([a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*)-v(\d.*)$", name)
     return f"release/{m[1]}-{m[2]}" if m else name
 
 
