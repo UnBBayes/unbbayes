@@ -667,6 +667,8 @@ jobs:
         run: |
           # only the shard's affected modules (select's module_list); all of them when the list is empty
           echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --only "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
+          # the same without the modules that only install jars, which would hold up the other test thread (INSTALL_ONLY)
+          echo "tested=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --tested "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
           echo "tests=$(python3 tools/ci/modules-shard.py --test '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
           echo "args=$(python3 tools/ci/modules-shard.py --args '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
 
@@ -720,7 +722,7 @@ jobs:
           # draw-by-draw comparison; pinned by tools/ci/test_nightly_full_tests.py)
           NIGHTLY_ARGS: ${{ github.event_name == 'schedule' && '-Dunbbayes.test.full=true' || '' }}
           JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties ${{ env.COVERAGE_AGENT }}
-        run: xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test
+        run: xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.tested }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test
 
       - name: Keep the coverage part (nightly)
         if: ${{ always() && github.event_name == 'schedule' && env.COVERAGE_AGENT != '' }}
