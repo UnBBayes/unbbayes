@@ -8,6 +8,8 @@ import javax.swing.JInternalFrame;
 import javax.swing.plaf.basic.BasicHTML;
 
 import unbbayes.controller.mebn.MEBNController;
+import unbbayes.gui.GraphPane;
+import unbbayes.gui.EditableCanvasWindow;
 import unbbayes.gui.UnBBayesFrame;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.io.BaseIO;
@@ -21,7 +23,7 @@ import unbbayes.util.extension.UnBBayesModule;
  * <p>
  * <b>Not in the program yet (#2206):</b> the module that holds it is in no release before MEBN 2.0.
  */
-public class MEBNEditorWindow extends UnBBayesModule {
+public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWindow {
 
 	private static final long serialVersionUID = 1L;
 
@@ -106,6 +108,12 @@ public class MEBNEditorWindow extends UnBBayesModule {
 
 	private static String asText(String title) {
 		return BasicHTML.isHTMLString(title) ? " " + title : title;
+	}
+
+	/** The program's <i>Edit</i> menu works on the MFrag that shows. */
+	@Override
+	public GraphPane getEditableCanvas() {
+		return editor.getEditableCanvas();
 	}
 
 	/** @return the editor in this window */
