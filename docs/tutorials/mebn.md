@@ -130,9 +130,9 @@ on the left.
 ![The SSBN, compiled: nodes such as ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.58%](../assets/tutorials/mebn/light/06-ssbn.png#only-light)
 ![The SSBN, compiled: nodes such as ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.58%](../assets/tutorials/mebn/dark/06-ssbn.png#only-dark)
 
-The danger is *Un*acceptable with 74.58 % (column **Situation 1** below). The harm potential of each other
+The danger is *Un*acceptable with 74.51 % (column **Situation 1** below). The harm potential of each other
 starship tells why: ST2 is a cloaked warbird at torpedo range (100 %), ST4 is cloaked at phaser range
-(90.81 %), and nothing is known about the class of ST3 (61.21 %). ST1 is a freighter (5 %).
+(90.81 %), and nothing is known about the class of ST3 (55.33 %). ST1 is a freighter (5 %).
 
 ## 4. Add a finding and ask again
 
@@ -151,13 +151,13 @@ Run the same query again, **DangerToSelf** with **ST0** and **T0**.
 
 | Node | State | Situation 1 | With ST3 = Freighter |
 |---|---|---|---|
-| DangerToSelf__ST0_T0 | Un | 74.58 % | **71.08 %** |
-| DangerToSelf__ST0_T0 | Hi | 13.91 % | 15.10 % |
-| DangerToSelf__ST0_T0 | Medium | 7.14 % | 8.00 % |
-| DangerToSelf__ST0_T0 | Low | 4.37 % | 5.83 % |
+| DangerToSelf__ST0_T0 | Un | 74.51 % | **71.08 %** |
+| DangerToSelf__ST0_T0 | Hi | 13.84 % | 15.10 % |
+| DangerToSelf__ST0_T0 | Medium | 7.10 % | 8.00 % |
+| DangerToSelf__ST0_T0 | Low | 4.55 % | 5.83 % |
 | HarmPotential__st1_T0 | true | 5.00 % | 5.00 % |
 | HarmPotential__st2_T0 | true | 100.00 % | 100.00 % |
-| HarmPotential__st3_T0 | true | 61.21 % | **1.00 %** |
+| HarmPotential__st3_T0 | true | 55.33 % | **1.00 %** |
 | HarmPotential__st4_T0 | true | 90.81 % | 90.81 % |
 
 ST3 is now almost harmless, but the danger drops only a little: the cloaked warbird ST2 and the cloaked ST4
@@ -240,7 +240,7 @@ Bayesian network.
 |---|---|---|---|---|
 | OR(a) | OR__a = Yes | 87.62 % | 87.50 % | no |
 | OR(a) | Parent__A = Yes | 50.00 % | 50.00 % | no |
-| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74.40 % | 74.58 % | no |
+| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74.74 % | 74.51 % | no |
 
 *Exact* is the Default Algorithm. Sampling is random, so your numbers will differ a little; a run without a
 warning is within **2 percentage points** of the exact value. Over 20 runs the largest difference was 0.8

@@ -7,10 +7,16 @@ import java.io.FileNotFoundException;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.nio.charset.Charset;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.StringTokenizer;
 import java.util.regex.Matcher;
@@ -138,6 +144,10 @@ public class PowerLoomKB implements KnowledgeBase {
 
 	private static final String POSSIBLE_STATE_SUFIX = "_state";
 
+	/** A concept with one instance, {@code (TIMESTEP_LABEL T0)}; either name may be barred, {@code |bob smith|} (#3311). */
+	private static final Pattern INSTANCE_DECLARATION = Pattern.compile(
+			"\\(\\s*(\\|(?:\\\\.|[^|\\\\])*\\||[^\\s()|;]+)\\s+(\\|(?:\\\\.|[^|\\\\])*\\||[^\\s()|;]+)\\s*\\)");
+
 	private MultiEntityBayesianNetwork mebn = null;
 
 	private String wildCardSymbol = "?";
@@ -245,21 +255,22 @@ public class PowerLoomKB implements KnowledgeBase {
 		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
 			
 			boolean hasOrder = entity.isOrdereable();	// use a local variable, so that we don't need to call isOrderable in next loop
-			ObjectEntityInstanceOrdereable previousInOrder = null;	// this will be used if we find an entity with ordering
+			// the order the model has, read before the load adds instances to it (#3311)
+			List<ObjectEntityInstanceOrdereable> ordered = hasOrder ? modelOrder(entity) : null;
+			List<String> instanceNames = getEntityByType(entity.getType().getName());
+			if (hasOrder) {
+				instanceNames = inFileOrder(instanceNames, entity.getType().getName(), file);
+			}
 			
-			for (String instanceName : getEntityByType(entity.getType().getName())) {
+			for (String instanceName : instanceNames) {
 				ObjectEntityInstance instance = entity.getInstanceByName(instanceName);
 				try {
 					if (instance == null) {
 						instance = entity.addInstance(instanceName);
 					}
-					// special treatment if instance has ordering
-					if (hasOrder) {
-						((ObjectEntityInstanceOrdereable)instance).setPrev(previousInOrder);
-						if (previousInOrder != null) {
-							previousInOrder.setProc((ObjectEntityInstanceOrdereable) instance);
-						}
-						previousInOrder = (ObjectEntityInstanceOrdereable) instance;
+					// an ordered instance that the model did not have in its order comes after those it had
+					if (hasOrder && !ordered.contains(instance)) {
+						ordered.add((ObjectEntityInstanceOrdereable) instance);
 					}
 					if (mebn.getObjectEntityContainer().getEntityInstanceByName(instance.getName()) == null) {
 						mebn.getObjectEntityContainer().addEntityInstance(instance);
@@ -270,9 +281,97 @@ public class PowerLoomKB implements KnowledgeBase {
 					Debug.println(getClass(), e.getClass().getName(), e);
 				}
 			}
+			if (hasOrder) {
+				link(ordered);
+			}
 		}
 		
 		Debug.println("Entity instances loaded from file: " + file);
+	}
+
+	/**
+	 * The instances of an ordered entity in the order the model gives them, following {@link ObjectEntityInstanceOrdereable#getPrev()}.
+	 *
+	 * @param entity an ordered entity
+	 * @return a new list, first instance first; empty if the instances have no order yet
+	 */
+	private static List<ObjectEntityInstanceOrdereable> modelOrder(ObjectEntity entity) {
+		List<ObjectEntityInstanceOrdereable> order = new ArrayList<ObjectEntityInstanceOrdereable>();
+		Map<ObjectEntityInstanceOrdereable, ObjectEntityInstanceOrdereable> next =
+				new IdentityHashMap<ObjectEntityInstanceOrdereable, ObjectEntityInstanceOrdereable>();
+		ObjectEntityInstanceOrdereable first = null;
+		for (ObjectEntityInstance instance : entity.getInstanceList()) {
+			ObjectEntityInstanceOrdereable current = (ObjectEntityInstanceOrdereable) instance;
+			ObjectEntityInstanceOrdereable previous = current.getPrev();
+			if (previous != null) {
+				next.put(previous, current);
+				if (previous.getPrev() == null) {
+					first = previous;
+				}
+			} else if (entity.getInstanceList().size() == 1) {
+				first = current;	// a single instance has no neighbours, and is an order all the same
+			}
+		}
+		// the size check ends the walk if the links form a loop
+		for (ObjectEntityInstanceOrdereable i = first; i != null && order.size() < entity.getInstanceList().size(); i = next.get(i)) {
+			order.add(i);
+		}
+		return order;
+	}
+
+	/**
+	 * Sorts the names of an entity's instances by where the file first declares them, as in {@code (ASSERT (TIMESTEP_LABEL T0))}.
+	 * PowerLoom can't tell: it gives the instances of a concept in an order of its own, often the last one first, whatever
+	 * the file's order is (#3311).
+	 *
+	 * @param names the names as PowerLoom gives them
+	 * @param type the name of the entity's type, a concept in the file
+	 * @param file the file that was loaded
+	 * @return a new list; names that the file doesn't declare come last, in the order given
+	 * @throws UBIOException if the file can't be read
+	 */
+	private static List<String> inFileOrder(List<String> names, String type, File file) throws UBIOException {
+		String text;
+		try {
+			text = new String(Files.readAllBytes(file.toPath()), Charset.defaultCharset());	// as preLoad reads it
+		} catch (IOException e) {
+			throw new UBIOException(UBIOException.ED_READWRITE_FILE, e);
+		}
+		final Map<String, Integer> position = new HashMap<String, Integer>();
+		Matcher declaration = INSTANCE_DECLARATION.matcher(text);
+		while (declaration.find()) {
+			if (PowerLoomNames.fromPowerLoom(declaration.group(1)).equalsIgnoreCase(type)) {
+				// names are compared without case, as ObjectEntity.getInstanceByName does
+				String name = PowerLoomNames.fromPowerLoom(declaration.group(2)).toLowerCase(Locale.ROOT);
+				if (!position.containsKey(name)) {
+					position.put(name, position.size());
+				}
+			}
+		}
+		List<String> sorted = new ArrayList<String>(names);
+		Collections.sort(sorted, new Comparator<String>() {	// a stable sort
+			public int compare(String a, String b) {
+				return Integer.compare(of(a), of(b));
+			}
+			private int of(String name) {
+				Integer found = position.get(name.toLowerCase(Locale.ROOT));
+				return found == null ? Integer.MAX_VALUE : found;
+			}
+		});
+		return sorted;
+	}
+
+	/**
+	 * Links ordered instances to their neighbours, in the order of the list. The ends are cleared too: a link left over from
+	 * another order made a loop (#3311).
+	 *
+	 * @param ordered the instances, first one first
+	 */
+	private static void link(List<ObjectEntityInstanceOrdereable> ordered) {
+		for (int i = 0; i < ordered.size(); i++) {
+			ordered.get(i).setPrev(i == 0 ? null : ordered.get(i - 1));
+			ordered.get(i).setProc(i == ordered.size() - 1 ? null : ordered.get(i + 1));
+		}
 	}
 
 	/**

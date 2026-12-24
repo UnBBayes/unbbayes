@@ -136,9 +136,9 @@ da árvore à esquerda.
 ![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,58%](../assets/tutorials/mebn-pt/light/06-ssbn.png#only-light)
 ![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,58%](../assets/tutorials/mebn-pt/dark/06-ssbn.png#only-dark)
 
-O perigo é *Un*acceptable (inaceitável) com 74,58 % (coluna **Situação 1** abaixo). O potencial de dano de
+O perigo é *Un*acceptable (inaceitável) com 74,51 % (coluna **Situação 1** abaixo). O potencial de dano de
 cada outra nave explica por quê: ST2 é uma nave de guerra camuflada ao alcance de torpedos (100 %), ST4 está
-camuflada ao alcance de phasers (90,81 %), e não se sabe nada sobre a classe de ST3 (61,21 %). ST1 é um
+camuflada ao alcance de phasers (90,81 %), e não se sabe nada sobre a classe de ST3 (55,33 %). ST1 é um
 cargueiro (5 %).
 
 ## 4. Acrescente uma evidência e pergunte de novo
@@ -159,13 +159,13 @@ Faça a mesma pergunta de novo, **DangerToSelf** com **ST0** e **T0**.
 
 | Nó | Estado | Situação 1 | Com ST3 = Freighter |
 |---|---|---|---|
-| DangerToSelf__ST0_T0 | Un | 74,58 % | **71,08 %** |
-| DangerToSelf__ST0_T0 | Hi | 13,91 % | 15,10 % |
-| DangerToSelf__ST0_T0 | Medium | 7,14 % | 8,00 % |
-| DangerToSelf__ST0_T0 | Low | 4,37 % | 5,83 % |
+| DangerToSelf__ST0_T0 | Un | 74,51 % | **71,08 %** |
+| DangerToSelf__ST0_T0 | Hi | 13,84 % | 15,10 % |
+| DangerToSelf__ST0_T0 | Medium | 7,10 % | 8,00 % |
+| DangerToSelf__ST0_T0 | Low | 4,55 % | 5,83 % |
 | HarmPotential__st1_T0 | true | 5,00 % | 5,00 % |
 | HarmPotential__st2_T0 | true | 100,00 % | 100,00 % |
-| HarmPotential__st3_T0 | true | 61,21 % | **1,00 %** |
+| HarmPotential__st3_T0 | true | 55,33 % | **1,00 %** |
 | HarmPotential__st4_T0 | true | 90,81 % | 90,81 % |
 
 ST3 agora quase não oferece perigo, mas o perigo cai pouco: a nave de guerra camuflada ST2 e a ST4 camuflada
@@ -251,7 +251,7 @@ rede bayesiana.
 |---|---|---|---|---|
 | OR(a) | OR__a = Yes | 87,62 % | 87,50 % | não |
 | OR(a) | Parent__A = Yes | 50,00 % | 50,00 % | não |
-| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74,40 % | 74,58 % | não |
+| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74,74 % | 74,51 % | não |
 
 *Exato* é o Algoritmo Padrão. A amostragem é aleatória, então os seus números vão variar um pouco; uma execução
 sem alerta fica a no máximo **2 pontos percentuais** do valor exato. Em 20 execuções a maior diferença foi 0,8
