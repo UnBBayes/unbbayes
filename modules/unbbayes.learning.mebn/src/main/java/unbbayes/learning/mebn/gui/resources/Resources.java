@@ -692,6 +692,8 @@ public class Resources extends ListResourceBundle {
 			{ "ask.matches", "Rows that match" },
 			{ "ask.noRow", "No row of {0} has {1}." },
 			{ "ask.leftOut", "This row was left out in Data, because {0}. So the model can''t answer about it." },
+			{ "ask.leftOut.others", "{0} other rows have this text in their key." },
+			{ "ask.leftOut.others.one", "1 other row has this text in its key." },
 			{ "ask.leftOut.empty", "its {0} is empty" },
 			{ "ask.leftOut.names", "its {0} is {1}, which isn''t in {2}" },
 			{ "ask.leftOut.belongs", "it belongs to a row of {0} that was left out" },

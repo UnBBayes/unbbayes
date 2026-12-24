@@ -231,8 +231,83 @@ public class AskPageTest {
 		assertEquals("something new", why("something new"));
 	}
 
+	/** Runs since #3633 have the reason as a code too, in a column of its own. The words are then the page's own, whatever the program's are. */
+	@Test
+	public void aReasonWithACodeNeedsNoReadingOfWords() throws Exception {
+		assertEquals("its machine is mqx999, which isn't in Machine", why("x", "{'code': 'not-there', 'columns': ['machine'], 'value': 'mqx999', 'table': 'Machine'}"));
+		assertEquals("its a + b and c is 1, 2, which isn't in T", why("x", "{'code': 'not-there', 'columns': ['a + b', 'c'], 'value': '1, 2', 'table': 'T'}"));
+		assertEquals("its machine is empty", why("x", "{'code': 'empty', 'columns': ['machine']}"));
+		assertEquals("its Machine and Day is empty", why("x", "{'code': 'empty-key', 'columns': ['Machine', 'Day']}"));
+		assertEquals("it belongs to a row of Machine that was left out", why("x", "{'code': 'belongs', 'table': 'Machine'}"));
+		assertEquals("a code from a newer program: its words", "x y", why("x y", "{'code': 'new'}"));
+		assertEquals("no code: its words are read", "its machine is empty", why("machine is empty", ""));
+		assertEquals("not JSON", "its machine is empty", why("machine is empty", "{"));
+		write("why,reason,more,key,row,table\n,machine is empty,,rqx100,101,Reading\n");
+		assertEquals("the columns are found by their names", "its machine is empty", whyOfTheRow());
+		for (String unreadable : new String[] { "", "table,row\nReading,101\n", "table,row,key,reason\nReading,101\n" }) {
+			write(unreadable);
+			AskModel m = model();
+			m.setColumn("Reading.Temp");
+			m.type(0, "rqx100");
+			assertEquals("No row of Reading has id rqx100.", words(m, Locale.US).rows());
+		}
+		assertTrue(new File(dir, "check/left-out.csv").delete());
+		assertFalse(words(model(), Locale.US).isLeftOut());
+	}
+
+	/** With numbers as keys, a left-out key is often a part of others: 13 of 113. */
+	@Test
+	public void aRowThatWasLeftOutSaysWhyAlsoWhenOthersMatch() throws Exception {
+		write("table,row,key,reason\nReading,1,rqx39,machine is empty\nReading,2,qx3,machine is empty\nReading,3,qx397,machine is empty\nMachine,1,rqx37,machine is empty\nReading,4,rqx38,machine is empty\nReading,5,,its key id is empty\n");
+		JSONObject keys = new JSONObject(resource("check/data/keys.json"));
+		JSONArray of = keys.getJSONObject("Reading").getJSONArray("keys");
+		for (int i = of.length() - 1; i >= 0; i--) {
+			if (of.getJSONArray(i).getString(0).equals("rqx39")) {
+				of.getJSONArray(i).put(0, "zz");
+			}
+		}
+		Files.write(new File(dir, "check/data/keys.json").toPath(), keys.toString().getBytes(StandardCharsets.UTF_8));
+		AskModel m = model();
+		AskWords say = words(m, Locale.US);
+		m.setColumn("Reading.Temp");
+		assertFalse("nothing is typed, and a row without a key was left out", say.isLeftOut());
+		String why = "This row was left out in Data, because its machine is empty. So the model can't answer about it. ";
+		m.type(0, " rqx39 ");
+		assertEquals(why + "10 other rows have this text in their key.", say.rows());
+		assertTrue(say.isLeftOut());
+		assertEquals("the others can still be chosen", 10, m.matching().rows.size());
+		m.type(0, "qx397");
+		assertEquals(why + "1 other row has this text in its key.", say.rows());
+		assertTrue(words(m, PT).rows().endsWith(" 1 outra linha tem esse texto na chave."));
+		m.type(0, "qx3");
+		assertEquals(why + "50 of 110 rows. Type more to find yours.", say.rows());
+		m.type(0, "rqx3");
+		assertFalse("only a part of its key", say.isLeftOut());
+		m.type(0, "rqx37");
+		assertFalse("the one left out is of another table", say.isLeftOut());
+		m.type(0, " rqx38 ");
+		assertEquals("this key is there too", "11 rows match. Choose yours.", say.rows());
+		m.type(0, "rqx39");
+		m.choose(m.matching().rows.get(0));
+		assertFalse("a row is chosen", say.isLeftOut());
+	}
+
+	private void write(String leftOut) throws Exception {
+		Files.write(new File(dir, "check/left-out.csv").toPath(), leftOut.getBytes(StandardCharsets.UTF_8));
+	}
+
 	private String why(String reason) throws Exception {
-		Files.write(new File(dir, "check/left-out.csv").toPath(), ("table,row,key,reason\nReading,101,rqx100," + reason + "\n").getBytes(StandardCharsets.UTF_8));
+		write("table,row,key,reason\nReading,101,rqx100," + reason + "\n");
+		return whyOfTheRow();
+	}
+
+	/** @param why with single quotes for double ones */
+	private String why(String reason, String why) throws Exception {
+		write("table,row,key,reason,why\r\nReading,101,rqx100," + reason + ",\"" + why.replace("'", "\"\"") + "\"\r\n");
+		return whyOfTheRow();
+	}
+
+	private String whyOfTheRow() throws Exception {
 		AskModel m = model();
 		m.setColumn("Reading.Temp");
 		m.type(0, "rqx100");
@@ -396,6 +471,8 @@ public class AskPageTest {
 		all = words(answered(json("known"), answer), Locale.US).copy("x");
 		assertTrue(all, all.contains("isn't a test.\nUnBBayes says") && all.contains("Leaves out 12 linked rows, because the question got too large. The answer can differ."));
 		assertFalse("then it isn't called exact", all.contains("exactly"));
+		answer.getJSONObject("rows").put("left_out", 1);
+		assertEquals("one is enough", "Leaves out 1 linked row, because the question got too large. The answer can differ.", words(answered(json("known"), answer), Locale.US).status());
 	}
 
 	@Test
@@ -440,7 +517,8 @@ public class AskPageTest {
 		assumeTrue(program.isDirectory());
 		holds(new File(program, "ask.py"), "\"no answer: the question is too large\"", "f\". {link}\"", "f\". UnBBayes said: {last['error']}\"");
 		holds(new File(program, "near.py"), " of {self.called(self.type_of[child], i)} depends on {attr} in {count} linked rows (through {via})\"");
-		holds(new File(program, "owndata.py"), "f\"its key {' + '.join(key)} is empty\"", "f\"names {named}, which isn't in {k.fk.references}\"", "f\"it belongs to a row of {k.fk.references} that is left out\"");
+		holds(new File(program, "owndata.py"), "\"empty-key\", columns=list(key))", "\"empty\", columns=empty)", "\"not-there\", columns=columns, value=named, table=to)", "\"belongs\", table=k.fk.references)",
+				"[\"table\", \"row\", \"key\", \"reason\", \"why\"]");
 		holds(new File("src/main/java/unbbayes/learning/mebn/RoundTrip.java"), "the check in double precision could not run: \" + why");
 	}
 
@@ -867,6 +945,24 @@ public class AskPageTest {
 				return null;
 			}
 		});
+	}
+
+	/** Whatever isn't better is said before the answer. */
+	@Test
+	public void everyLabelButBetterWarns() throws Exception {
+		String[][] said = { { "worse", "In Quality, Temp did worse than its frequencies: gain " }, { "no-better", "In Quality, Temp is no better than its frequencies." },
+				{ "not-clear", "In Quality, it is not clear that Temp" }, { "untested", "In Quality, Temp was not tested." }, { "better", null } };
+		for (String[] label : said) {
+			JSONObject report = json("report");
+			for (Object c : report.getJSONArray("columns")) {
+				((JSONObject) c).put("label", label[0]);
+			}
+			Files.write(new File(dir, "report.json").toPath(), report.toString().getBytes(StandardCharsets.UTF_8));
+			AskWords say = words(answered(json("known"), json("answer")), Locale.US);
+			assertEquals(label[0], label[1] != null, say.isDoubted());
+			assertEquals(say.copy("x"), label[1] != null, say.copy("x").startsWith("In Quality, "));
+			assertTrue(say.copy("x"), label[1] == null || say.copy("x").startsWith(label[1]));
+		}
 	}
 
 	/** Without a score there is nothing to warn from: the page says that it doesn't know. */

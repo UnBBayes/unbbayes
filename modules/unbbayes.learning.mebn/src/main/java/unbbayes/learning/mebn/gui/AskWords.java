@@ -15,6 +15,8 @@ import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import unbbayes.learning.mebn.gui.AskModel.Change;
 import unbbayes.learning.mebn.gui.AskModel.Doing;
@@ -78,18 +80,19 @@ final class AskWords extends PageWords {
 			return count("rows", table.rows());
 		}
 		Matches found = model.matching();
-		if (found.count > found.rows.size()) {
-			return say("rows.first", number(found.rows.size()), number(found.count));
+		boolean cut = found.count > found.rows.size();
+		String first = cut ? say("rows.first", number(found.rows.size()), number(found.count)) : null;
+		AskTables.LeftOut out = model.leftOut();
+		if (out != null) {
+			String why = say("leftOut", because(out));
+			return found.count == 0 ? why : why + " " + (cut ? first : say(one("leftOut.others", found.count), number(found.count)));
+		} else if (cut) {
+			return first;
 		}
 		return found.count > 0 ? say(one("rows.match", found.count), number(found.count)) : noRow();
 	}
 
-	/** Why there is no row: it was left out in Data, or there is none. */
 	private String noRow() {
-		String why = whyLeftOut();
-		if (why != null) {
-			return say("leftOut", why);
-		}
 		List<String> parts = new ArrayList<String>();
 		for (int i = 0; i < model.getTyped().size(); i++) {
 			String t = model.getTyped().get(i).trim();
@@ -102,17 +105,31 @@ final class AskWords extends PageWords {
 
 	/** @return whether the typed key is that of a row that was left out in Data */
 	boolean isLeftOut() {
-		return model.getRow() < 0 && model.isAnythingTyped() && model.matching().count == 0 && whyLeftOut() != null;
+		return model.leftOut() != null;
 	}
 
-	private String whyLeftOut() {
-		String why = model.isKeyComplete() ? model.whyLeftOut() : null;
-		if (why == null) {
-			return null;
+	/** Why the row was left out: from the code, or from the program's words when the run has no codes. */
+	private String because(AskTables.LeftOut row) {
+		String code = row.why == null ? "" : row.why.optString("code");
+		if (code.equals("empty-key") || code.equals("empty")) {
+			return say("leftOut.empty", listed(row.why));
+		} else if (code.equals("not-there")) {
+			return say("leftOut.names", listed(row.why), row.why.optString("value"), row.why.optString("table"));
+		} else if (code.equals("belongs")) {
+			return say("leftOut.belongs", row.why.optString("table"));
 		}
-		Matcher empty = EMPTY.matcher(why), names = NAMES.matcher(why), belongs = BELONGS.matcher(why);
+		Matcher empty = EMPTY.matcher(row.reason), names = NAMES.matcher(row.reason), belongs = BELONGS.matcher(row.reason);
 		return belongs.matches() ? say("leftOut.belongs", belongs.group(1)) : names.matches() ? say("leftOut.names", columns(names.group(1)), names.group(2), names.group(3))
-				: empty.matches() ? say("leftOut.empty", columns(empty.group(1))) : why;
+				: empty.matches() ? say("leftOut.empty", columns(empty.group(1))) : row.reason;
+	}
+
+	private String listed(JSONObject why) {
+		List<String> all = new ArrayList<String>();
+		JSONArray columns = why.optJSONArray("columns");
+		for (int i = 0; columns != null && i < columns.length(); i++) {
+			all.add(columns.optString(i));
+		}
+		return names(all);
 	}
 
 	/** The program joins the columns of a key with a plus sign. */

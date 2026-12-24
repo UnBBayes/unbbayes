@@ -368,7 +368,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		ofThis.setText(say.say("ofThis", model.table().name));
 		Ui.flow(rows, PageWords.html(say.rows()));
 		boolean leftOut = say.isLeftOut();
-		rows.setForeground(!chosen && model.isAnythingTyped() && model.matching().count == 0 ? Ui.palette().warning() : Ui.palette().mutedText());
+		rows.setForeground(leftOut || !chosen && model.isAnythingTyped() && model.matching().count == 0 ? Ui.palette().warning() : Ui.palette().mutedText());
 		data.setVisible(leftOut);
 		found.clear();
 		if (!chosen) {

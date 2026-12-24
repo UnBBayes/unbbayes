@@ -691,6 +691,8 @@ public class Resources_pt extends ListResourceBundle {
 			{ "ask.matches", "Linhas que combinam" },
 			{ "ask.noRow", "Nenhuma linha de {0} tem {1}." },
 			{ "ask.leftOut", "Esta linha foi deixada de fora em Dados, porque {0}. Por isso o modelo não responde sobre ela." },
+			{ "ask.leftOut.others", "{0} outras linhas têm esse texto na chave." },
+			{ "ask.leftOut.others.one", "1 outra linha tem esse texto na chave." },
 			{ "ask.leftOut.empty", "não tem valor em {0}" },
 			{ "ask.leftOut.names", "seu valor em {0} é {1}, que não está em {2}" },
 			{ "ask.leftOut.belongs", "pertence a uma linha de {0} que ficou de fora" },

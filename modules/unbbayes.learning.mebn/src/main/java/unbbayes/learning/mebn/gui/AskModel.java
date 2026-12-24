@@ -66,7 +66,6 @@ final class AskModel {
 	private List<String> typed;
 	/** What was found for {@link #typed}; null until it is needed. */
 	private Matches matching;
-	private String whyLeftOut;
 	private int row = -1;
 	private AskResult known, answer;
 	/** The answer without any known value. No change can alter it, so it is asked for once for a row. */
@@ -127,7 +126,6 @@ final class AskModel {
 			return;
 		}
 		matching = null;
-		whyLeftOut = null;
 		typed.set(part, text);
 		int whole = isKeyComplete() ? table().row(typed) : -1;
 		if (whole >= 0 && table().key(whole).equals(typed) && matching().count == 1) {
@@ -147,13 +145,17 @@ final class AskModel {
 		return matching;
 	}
 
-	/** @return why the row that was typed was left out in Data, in the program's words, or null */
-	String whyLeftOut() {
-		if (whyLeftOut == null) {
-			String why = tables.whyLeftOut(table(), typed);
-			whyLeftOut = why == null ? "" : why;
+	/** @return why the row whose whole key was typed was left out in Data, or null when it wasn't, or a row with this key is there. Other rows can still match a part of what was typed */
+	AskTables.LeftOut leftOut() {
+		if (!isKeyComplete()) {
+			return null;
 		}
-		return whyLeftOut.isEmpty() ? null : whyLeftOut;
+		List<String> key = new ArrayList<String>();
+		for (String t : typed) {
+			key.add(t.trim());
+		}
+		int same = table().row(key);
+		return same >= 0 && table().key(same).equals(key) ? null : tables.leftOut(table(), key);
 	}
 
 	/** @return whether every field of the key has something in it */
@@ -184,7 +186,6 @@ final class AskModel {
 	void choose(int wanted) {
 		stop();
 		matching = null;
-		whyLeftOut = null;
 		row = wanted;
 		known = null;
 		answer = null;

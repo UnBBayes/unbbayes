@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
@@ -119,7 +120,8 @@ final class AskTables {
 	final int minSupport;
 	/** The columns of years, whose numbers have no separator. */
 	private final Set<String> years = new HashSet<String>();
-	private final File leftOut;
+	/** The rows that check-data left out, by their table and their key. */
+	private final Map<String, Map<String, LeftOut>> leftOut = new HashMap<String, Map<String, LeftOut>>();
 
 	/** Reads files that can be large: not on the Swing thread. */
 	AskTables(RunFolder folder) throws IOException {
@@ -146,7 +148,7 @@ final class AskTables {
 				}
 			}
 		}
-		leftOut = folder.leftOut();
+		readLeftOut(folder.leftOut());
 	}
 
 	Table tableOf(String column) {
@@ -157,25 +159,58 @@ final class AskTables {
 		return years.contains(column);
 	}
 
-	/**
-	 * @return why check-data left the row with this key out, in the program's words, or null when it didn't. It reads the file each time: it is asked for
-	 *         only when no row has the key
-	 */
-	String whyLeftOut(Table table, List<String> key) {
+	/** @return why check-data left the row with this key out, or null when it didn't */
+	LeftOut leftOut(Table table, List<String> key) {
 		StringBuilder joined = new StringBuilder();
 		for (String part : key) {
 			joined.append(joined.length() == 0 ? "" : " + ").append(part.trim());
 		}
+		Map<String, LeftOut> rows = leftOut.get(table.name);
+		return rows == null ? null : rows.get(joined.toString());
+	}
+
+	/** Why a row was left out: in the program's English words, and as a code with its values, which runs from before #3633 don't have. */
+	static final class LeftOut {
+		final String reason;
+		/** Or null. */
+		final JSONObject why;
+
+		private LeftOut(String reason, String why) {
+			this.reason = reason;
+			JSONObject read = null;
+			try {
+				read = why.isEmpty() ? null : new JSONObject(why);
+			} catch (JSONException e) {
+				// then the words have to do
+			}
+			this.why = read;
+		}
+	}
+
+	/** Finds the columns by their names, so a file with more of them can be read too. */
+	private void readLeftOut(File file) {
 		try {
-			for (List<String> line : csv(new String(Files.readAllBytes(leftOut.toPath()), StandardCharsets.UTF_8))) {
-				if (line.size() == 4 && line.get(0).equals(table.name) && line.get(2).equals(joined.toString())) {
-					return line.get(3);
+			List<List<String>> lines = csv(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+			if (lines.isEmpty()) {
+				return;
+			}
+			List<String> head = lines.get(0);
+			int table = head.indexOf("table"), key = head.indexOf("key"), reason = head.indexOf("reason"), why = head.indexOf("why");
+			for (List<String> line : lines.subList(1, lines.size())) {
+				if (Math.min(table, Math.min(key, reason)) < 0 || line.size() <= Math.max(table, Math.max(key, reason))) {
+					continue;
+				}
+				Map<String, LeftOut> rows = leftOut.get(line.get(table));
+				if (rows == null) {
+					leftOut.put(line.get(table), rows = new HashMap<String, LeftOut>());
+				}
+				if (!rows.containsKey(line.get(key))) {
+					rows.put(line.get(key), new LeftOut(line.get(reason), why >= 0 && why < line.size() ? line.get(why) : ""));
 				}
 			}
 		} catch (IOException e) {
 			// then the page says only that there is no such row
 		}
-		return null;
 	}
 
 	/** The cells of a CSV file as Python writes it: a cell in quotes can have commas, line ends and doubled quotes. */
