@@ -255,4 +255,155 @@ public class MainTest {
 				"T0x0", "--out", out), "no node NoSuchNode");
 		assertTrue(!new File(out).exists());
 	}
+
+	/** Findings of a Site with one Sensor per number in {@code readings}: the state of its {@code attribute}. */
+	private File sensors(String attribute, int... readings) throws Exception {
+		org.json.JSONArray sensors = new org.json.JSONArray(), at = new org.json.JSONArray(), values = new org.json.JSONArray();
+		for (int i = 0; i < readings.length; i++) {
+			sensors.put("n" + i);
+			at.put(new org.json.JSONArray().put("n" + i).put("site"));
+			values.put(readings[i]);
+		}
+		JSONObject findings = new JSONObject().put("entities", new JSONObject().put("Site", new org.json.JSONArray().put("site")).put("Sensor", sensors))
+				.put("relations", new JSONObject().put("at", at)).put("subclasses", new JSONObject())
+				.put("states", new JSONObject().put("order", new org.json.JSONArray().put(attribute)).put("values", new JSONObject().put(attribute, values)));
+		File f = tmp.newFile();
+		Files.write(f.toPath(), findings.toString().getBytes(StandardCharsets.UTF_8));
+		return f;
+	}
+
+	private Run ask(String node, String observed, File findings, File out) throws Exception {
+		return run("query", new File("src/test/resources/improbable-findings/theory.json").getAbsolutePath(), findings.getPath(), "--node", node,
+				"--entity", "site", "--observe", observed, "--out", out.getPath());
+	}
+
+	/** n findings of 0 and {@code ones} of 1: the zeros first, the ones first, and alternating. */
+	private static int[][] orders(int n, int ones) {
+		int[] zerosFirst = new int[n + ones], onesFirst = new int[n + ones], alternating = new int[n + ones];
+		for (int i = 0; i < n + ones; i++) {
+			zerosFirst[i] = i < n ? 0 : 1;
+			onesFirst[i] = i < ones ? 1 : 0;
+			alternating[i] = (i + 1) % 2;
+		}
+		return new int[][] { zerosFirst, onesFirst, alternating };
+	}
+
+	private void assertAnswer(String node, String observed, int[] readings, double... expected) throws Exception {
+		File out = new File(tmp.getRoot(), "answer.json");
+		Run q = ask(node, observed, sensors(observed, readings), out);
+		assertEquals(q.err, 0, q.code);
+		JSONObject got = new JSONObject(new String(Files.readAllBytes(out.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries").getJSONObject(0);
+		for (int k = 0; k < expected.length; k++) { // every state: an answer that lost one can still sum to one
+			assertEquals(readings.length + " findings, state " + k, expected[k], got.getJSONArray("probabilities").getDouble(k), 1e-4);
+		}
+		if (readings.length >= 400 && readings[0] == 0 && readings[1] == 0) { // zeros first: beyond the floats for certain
+			assertTrue("the output says that the pass in double precision answered: " + got, got.getJSONArray("warnings").toString().contains("answered in double precision"));
+		}
+	}
+
+	/**
+	 * #2712: n sensors that read 0 and n + 1 that read 1 pull the site's state opposite ways with ordinary probabilities (0.01 and 0.89), and the
+	 * engine's floats underflow to zeros, which the command gave as the answer. The pairs cancel, so one reading of 1 is left to compute by hand.
+	 * With all the zeros first, one state leaves the range of a double from about n = 165, before the ones bring it back (review of #2915).
+	 */
+	@Test
+	public void contradictingFindingsAreAnsweredExactlyInAnyOrder() throws Exception {
+		double dry = 0.75 * 0.89, wet = 0.25 * 0.01;
+		for (int n : new int[] { 5, 60, 200, 400 }) {
+			for (int[] readings : orders(n, n + 1)) {
+				assertAnswer("Wet", "Reading", readings, dry / (dry + wet), wet / (dry + wet));
+			}
+		}
+	}
+
+	/** The same with three states, where the floats lose one state while the others still sum to one: 0.8 x 0.05 = 0.2 x 0.2, so all pairs cancel. */
+	@Test
+	public void contradictingFindingsLoseNoneOfThreeStates() throws Exception {
+		for (int n : new int[] { 5, 25, 35, 40, 60, 200 }) {
+			for (int[] readings : orders(n, n)) {
+				assertAnswer("Soil", "Probe", readings, 0.5, 0.25, 0.25);
+			}
+		}
+	}
+
+	/** #2712: a reading that the model gives probability zero has no posterior: an error that names it, and no file with zeros. */
+	@Test
+	public void impossibleFindingsAreAnErrorNotZeros() throws Exception {
+		File out = new File(tmp.getRoot(), "impossible.json");
+		Run q = ask("Wet", "Reading", sensors("Reading", 1, 3), out);
+		assertEquals(q.out, 1, q.code);
+		assertTrue(q.err, q.err.contains("probability zero") && q.err.contains("Wet(site)") && q.err.contains("Reading__n1"));
+		assertTrue("no answer is written", !out.exists());
+	}
+
+	/** #2712: 100 findings that agree aren't improbable, yet the engine's floats can give NaN for them (Uber TL, #2926). */
+	@Test
+	public void manyFindingsThatAgreeAreAnswered() throws Exception {
+		for (int n : new int[] { 100, 200 }) {
+			assertAnswer("Soil", "Probe", new int[n], 1, 0, 0);
+			int[] ones = new int[n];
+			java.util.Arrays.fill(ones, 1);
+			assertAnswer("Wet", "Reading", ones, 1, 0);
+		}
+	}
+
+	/** #2712: when the pass in logarithms can't run, nothing vouches for the floats, so there is no answer, even if they look like one. */
+	@Test
+	public void withoutTheSecondPassThereIsNoAnswer() {
+		java.util.List<String> warnings = new java.util.ArrayList<String>();
+		for (double[] floats : new double[][] { { 0, 0 }, { 0, 1 }, { 0.25, 0.75 } }) {
+			try {
+				RoundTrip.choose("Wet(site)", floats, null, "out of memory", warnings);
+				org.junit.Assert.fail("answered " + java.util.Arrays.toString(floats));
+			} catch (IllegalStateException e) {
+				assertTrue(e.getMessage(), e.getMessage().contains("can't answer Wet(site) safely") && e.getMessage().contains("out of memory"));
+				assertEquals("not listed as a query that was not built, so the command exits 1", null, Main.notBuiltReason(e));
+			}
+		}
+	}
+
+	/** #2712: the error names the reason, and what the user can do about it (Uber TL's condition on #2915). */
+	@Test
+	public void theErrorSaysWhyTheCheckCouldNotRunAndWhatToDo() throws Exception {
+		unbbayes.prs.bn.ProbabilisticNetwork net = new unbbayes.prs.bn.ProbabilisticNetwork("one node");
+		unbbayes.prs.bn.ProbabilisticNode wet = new unbbayes.prs.bn.ProbabilisticNode();
+		wet.setName("Wet");
+		wet.appendState("no");
+		wet.appendState("yes");
+		wet.getProbabilityFunction().addVariable(wet);
+		wet.getProbabilityFunction().setValue(0, .5f);
+		wet.getProbabilityFunction().setValue(1, .5f);
+		net.addNode(wet);
+		net.compile();
+		String big = RoundTrip.whyUnchecked(net, new OutOfMemoryError("Java heap space"));
+		assertTrue(big, big.contains("too big") && big.contains("fewer entities") && big.contains("JAVA_TOOL_OPTIONS=-Xmx8g"));
+		String clique = RoundTrip.whyUnchecked(net, new IllegalStateException("a clique with at least 3000000000 cells does not fit in one array"));
+		assertTrue(clique, clique.contains("too big") && clique.contains("fewer entities") && !clique.contains("Xmx"));
+		String other = RoundTrip.whyUnchecked(net, new IllegalStateException("the network has no junction tree"));
+		assertTrue(other, other.contains("no junction tree") && other.contains("report it"));
+		wet.addLikeliHood(new float[] { .5f, 1f });
+		try {
+			LogPosterior.of(net, wet);
+			org.junit.Assert.fail("read a likelihood");
+		} catch (IllegalStateException e) {
+			String soft = RoundTrip.whyUnchecked(net, e);
+			assertTrue(soft, soft.contains("soft evidence") && soft.contains("Wet") && soft.contains("one observed state"));
+		}
+	}
+
+	/** #2712: Protege's .repository file beside the .owl holds the absolute path of the PR-OWL file on this computer; the export opens without it. */
+	@Test
+	public void anExportLeavesNoFileWithAPathOfThisComputer() throws Exception {
+		File ubf = new File(tmp.newFolder("exported"), "sites.ubf");
+		Run e = run("export", new File("src/test/resources/improbable-findings/theory.json").getAbsolutePath(), ubf.getPath());
+		assertEquals(e.err, 0, e.code);
+		String[] files = ubf.getParentFile().list();
+		java.util.Arrays.sort(files);
+		assertEquals("[sites.owl, sites.ubf]", java.util.Arrays.toString(files));
+		for (File f : ubf.getParentFile().listFiles()) {
+			String text = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+			assertTrue(f.getName(), !text.contains(System.getProperty("user.home")) && !text.contains(tmp.getRoot().getCanonicalPath()));
+		}
+		assertTrue(unbbayes.io.mebn.UbfIO.getInstance().loadMebn(ubf.getCanonicalFile()).getDomainResidentNode("Reading") != null);
+	}
 }

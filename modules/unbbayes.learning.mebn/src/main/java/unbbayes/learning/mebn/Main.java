@@ -92,7 +92,7 @@ public final class Main {
 			"        flags and the states of the --observe attributes from FINDINGS.json, and runs one SSBN query per --node/--entity",
 			"        pair. POSTERIORS.json has, per query: node, entity, states, probabilities, built, warnings, context_failures. A query whose network",
 			"        UnBBayes cannot build (a table too large to build: the core refuses one over 2^31 cells, or it does not fit the heap)",
-			"        has built=false and the reason, and is not an error.",
+			"        has built=false and the reason, and is not an error. Findings that have probability zero under the model are one (exit 1).",
 			"",
 			"exit codes: 0 done, 1 failed (message on stderr), 2 usage error.");
 

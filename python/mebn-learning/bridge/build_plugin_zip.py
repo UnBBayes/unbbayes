@@ -6,7 +6,7 @@
 The Uber TL's ruling on #2714: the 0.2.0 zip ships only if it comes from this committed script at the release tag, from the released
 core and MEBN plug-in, without Maven, with the plug-in load check passing and its sha256 recorded. What it does:
   * checks ``unbbayes-<core>.zip`` and ``unbbayes.prs.mebn-<mebn>-dist.zip`` of release v<core> against that release's SHA256SUMS.txt
-    (build_bridge.py's checks, the same assets the bridge jar is built from);
+    (build_bridge.py's checks); MEBN is the oldest version the plug-in accepts, MEBN_MINIMUM_VERSION, not the newer one in the bridge jar;
   * compiles modules/unbbayes.learning.mebn/src/main/java with javac --release 8 against their jars;
   * writes the module jar under the name the plug-in's plugin.xml gives its library, with fixed timestamps (the same sources give the
     same bytes);
@@ -37,6 +37,7 @@ build_bridge = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(build_bridge)
 
 PLUGIN_ID = "unbbayes.learning.mebn"
+MEBN_MINIMUM_VERSION = "1.22.0"  # the plug-in is compiled against the oldest MEBN it accepts (#2712)
 FIXED_TIME = build_bridge.FIXED_TIME
 
 
@@ -49,6 +50,30 @@ def plugin_descriptor(plugin_xml: str) -> tuple[str, str]:
     if len(libs) != 1:
         raise SystemExit(f"plugin.xml: expected one code library, found {libs}")
     return m.group(1), libs[0]
+
+
+def pom_version(pom_xml: str) -> str:
+    """The module's own ``<version>``: the first one after its ``<artifactId>`` (the parent's comes before it)."""
+    m = re.search(
+        r"<artifactId>" + re.escape(PLUGIN_ID) + r"</artifactId>.*?<version>([^<]+)</version>", pom_xml, re.DOTALL
+    )
+    if not m:
+        raise SystemExit(f"pom.xml: no <version> after <artifactId>{PLUGIN_ID}</artifactId>")
+    return m.group(1).strip()
+
+
+def check_release_zip(zip_path: Path, version: str) -> None:
+    """A release's plug-in zip holds exactly one ``unbbayes.learning.mebn-<pom version>.jar`` and no ``-SNAPSHOT`` jar, as
+    released plug-ins do (the 0.2.0 candidate shipped ``unbbayes.learning.mebn-0.2.0-SNAPSHOT.jar``, #1761)."""
+    with zipfile.ZipFile(zip_path) as zf:
+        jars = [n for n in zf.namelist() if n.endswith(".jar")]
+    snapshots = [n for n in jars if "-SNAPSHOT" in n]
+    if snapshots:
+        raise SystemExit(f"{zip_path.name} holds a SNAPSHOT jar {snapshots}: set the module's version for the release")
+    own = [n for n in jars if n.rsplit("/", 1)[-1].startswith(PLUGIN_ID + "-")]
+    want = f"{PLUGIN_ID}-{version}/{PLUGIN_ID}-{version}.jar"
+    if own != [want]:
+        raise SystemExit(f"{zip_path.name} holds {own}, not exactly [{want}] (the pom's version {version})")
 
 
 def add(zf: zipfile.ZipFile, name: str, data: bytes) -> None:
@@ -135,20 +160,18 @@ def build(args: argparse.Namespace) -> Path:
     version, library = plugin_descriptor(plugin_xml.read_text(encoding="utf-8"))
     if args.version is not None and version != args.version:
         raise SystemExit(f"plugin.xml says version {version}, not {args.version}: build from the tag of the release")
+    module_version = pom_version((module / "pom.xml").read_text(encoding="utf-8"))
+    if args.version is not None and module_version != args.version:
+        raise SystemExit(
+            f"the module's pom.xml says version {module_version}, not {args.version}: run tools/release/set_versions.py"
+        )
     tag = f"v{args.core_release}"
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="mebn-plugin-zip-") as tmp:
         work = Path(tmp)
-        sums_file = work / "SHA256SUMS.txt"
-        if args.sums:
-            shutil.copy(args.sums, sums_file)
-        else:
-            build_bridge.fetch(
-                f"https://github.com/{build_bridge.REPO}/releases/download/{tag}/SHA256SUMS.txt", sums_file
-            )
-        sums = build_bridge.expected_sums(sums_file.read_text())
-        mebn_name = f"unbbayes.prs.mebn-{build_bridge.MEBN_PLUGIN_VERSION}-dist.zip"
+        sums = build_bridge.release_sums(tag, args.sums, work / "SHA256SUMS.txt")
+        mebn_name = f"unbbayes.prs.mebn-{MEBN_MINIMUM_VERSION}-dist.zip"
         core_zip = build_bridge.checked_asset(f"unbbayes-{args.core_release}.zip", args.core_zip, sums, work, tag)
         mebn_zip = build_bridge.checked_asset(mebn_name, args.mebn_zip, sums, work, tag)
         core_dir = extract(core_zip, work / "core")
@@ -191,12 +214,14 @@ def build(args: argparse.Namespace) -> Path:
                 library: jar,
             },
         )
+        if args.version is not None:
+            check_release_zip(zip_path, module_version)
         installed = extract(zip_path, work / "zip") / f"{PLUGIN_ID}-{version}"
         load_check(core_root, [mebn_root, installed], installed, repo_root, work)
     digest = build_bridge.sha256(zip_path)
     (out / (zip_path.name + ".sha256")).write_text(f"{digest}  {zip_path.name}\n")
     print(
-        f"{zip_path} {digest} ({zip_path.stat().st_size} bytes; core {args.core_release}, mebn {build_bridge.MEBN_PLUGIN_VERSION})"
+        f"{zip_path} {digest} ({zip_path.stat().st_size} bytes; core {args.core_release}, mebn {MEBN_MINIMUM_VERSION})"
     )
     return zip_path
 
