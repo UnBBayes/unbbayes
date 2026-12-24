@@ -499,4 +499,49 @@ public class InfluenceDiagramActionsTest extends ActionTestSupport {
 		ok("set_evidence", "{'evidence': {'Test': 'yes', 'Seismic': 'diffuse'}}");
 		assertEquals("no", expectedUtilities().getJSONObject("Drill").getString("best"));
 	}
+
+	/** The example of #3675. The other options stay open, in the plan too; the last one that is left is the choice. */
+	@Test
+	public void anOptionThatIsRuledOut() {
+		ok("new_network", "{'name': 'Ruled_out'}");
+		ok("add_node", "{'name': 'D', 'type': 'decision', 'states': ['a', 'b', 'c']}");
+		ok("add_node", "{'name': 'X', 'states': ['yes', 'no']}");
+		ok("add_node", "{'name': 'U', 'type': 'utility'}");
+		ok("add_edge", "{'from': 'D', 'to': 'X'}");
+		ok("add_edge", "{'from': 'X', 'to': 'U'}");
+		ok("set_cpt", "{'node': 'X', 'rows': [{'given': {'D': 'a'}, 'probabilities': [0.9, 0.1]},"
+				+ "{'given': {'D': 'b'}, 'probabilities': [0.5, 0.5]}, {'given': {'D': 'c'}, 'probabilities': [0.2, 0.8]}]}");
+		ok("set_cpt", "{'node': 'U', 'rows': [{'given': {'X': 'yes'}, 'probabilities': [100]}, {'given': {'X': 'no'}, 'probabilities': [0]}]}");
+		ok("compile", null);
+
+		JSONObject query = ok("query", "{'targets': ['X'], 'evidence': {'D': {'not': 'a'}}}");
+		assertEquals(1, query.getDouble("probabilityOfEvidence"), 1e-6);
+		assertEquals(0.35, query.getJSONArray("posteriors").getJSONObject(0).getJSONArray("probabilities").getDouble(0), 1e-6);
+		assertTrue(query.toString(), query.toString().contains("While the decision D is open"));
+
+		JSONObject data = ok("expected_utilities", "{'evidence': {'D': {'not': 'a'}}}");
+		JSONObject decision = data.getJSONArray("decisions").getJSONObject(0);
+		assertEquals("[null,50,20]", decision.getJSONArray("expectedUtilities").toString().replace(".0", ""));
+		assertEquals("[\"a\"]", decision.getJSONArray("impossible").toString());
+		assertEquals("[\"b\"]", decision.getJSONArray("bestOptions").toString());
+		assertFalse(decision.getBoolean("fixedByEvidence"));
+		JSONObject plan = data.getJSONObject("bestPlan").getJSONArray("nodes").getJSONObject(0);
+		assertEquals("[null,50,20]", plan.getJSONArray("expectedUtilities").toString().replace(".0", ""));
+		assertEquals("[\"b\"]", plan.getJSONArray("best").toString());
+
+		// with two options, the other one is the choice
+		ok("set_states", "{'name': 'D', 'states': ['a', 'b']}");
+		data = ok("expected_utilities", "{'evidence': {'D': {'not': 'a'}}}");
+		decision = data.getJSONArray("decisions").getJSONObject(0);
+		assertTrue(decision.getBoolean("fixedByEvidence"));
+		assertEquals("b", decision.getString("best"));
+		assertTrue(data.isNull("bestPlan"));
+		assertFalse(ok("query", "{'targets': ['X'], 'evidence': {'D': {'not': 'a'}}}").toString().contains("is open"));
+
+		for (String kind : new String[] { "likelihood", "soft" }) {
+			String message = fails(ActionException.INVALID_EVIDENCE, "query",
+					"{'targets': ['X'], 'evidence': {'D': {'" + kind + "': [0.2, 0.8]}}}").getMessage();
+			assertTrue(message, message.contains("the decision D can't have a likelihood or soft evidence"));
+		}
+	}
 }

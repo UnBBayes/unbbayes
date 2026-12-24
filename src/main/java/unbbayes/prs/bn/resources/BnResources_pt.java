@@ -43,6 +43,7 @@ public class BnResources_pt extends ListResourceBundle {
 		{"variableTableName","Tabela da variável "},
 		{"inconsistencyName"," inconsistente -> "},
 		{"utilityName","Utilidade"},
+		{"likelihoodOnDecision","A decisão {0} não pode ter uma verossimilhança. Escolha uma das opções dela ou exclua uma."},
 		{"impossibleEvidence","Estas evidências não podem ser todas verdadeiras: juntas, elas têm probabilidade 0 nesta rede. Remova ou mude uma delas."},
 		{"tooImprobableEvidence","Estas evidências são tão improváveis juntas que o UnBBayes não consegue calcular uma resposta. Remova ou mude algumas delas."},
 		{"numbersWithoutFindings","Até lá, os outros nós mostram suas probabilidades sem nenhuma evidência."},

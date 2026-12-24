@@ -78,7 +78,7 @@ final class OptionValues {
 		// if no clique further up has an earlier open decision, the messages from there only add up
 		for (Clique clique : path.subList(1, path.size())) {
 			for (Node node : clique.getNodesList()) {
-				if (node instanceof DecisionNode && !((DecisionNode) node).hasEvidence() && !later.contains(node)) {
+				if (node instanceof DecisionNode && !((DecisionNode) node).isMade() && !later.contains(node)) {
 					return true;
 				}
 			}

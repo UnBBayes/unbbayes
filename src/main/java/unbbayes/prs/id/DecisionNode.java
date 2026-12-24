@@ -122,6 +122,39 @@ public class DecisionNode extends TreeVariable implements java.io.Serializable, 
         }
     }
 
+	/**
+	 * Evidence on a decision either chooses an option or rules one out, "not this option" (#3675). Everything that calculates asks here
+	 * which options are left, never {@link #getEvidence()}, which names the option in both cases.
+	 * @return false for an option that the evidence on this decision rules out, or that isn't the chosen one
+	 */
+	public boolean isOpen(int option) {
+		return !hasEvidence() || hasLikelihood() || (option == getEvidence()) != isNegativeFinding();
+	}
+
+	/** @return how many options the evidence on this decision leaves: all of them without evidence, and 1 for a decision that is made */
+	public int countOpenOptions() {
+		int count = 0;
+		for (int option = 0; option < getStatesSize(); option++) {
+			count += isOpen(option) ? 1 : 0;
+		}
+		return count;
+	}
+
+	/** @return true if the evidence on this decision leaves one option, chosen or because the others are ruled out */
+	public boolean isMade() {
+		return hasEvidence() && !hasLikelihood() && countOpenOptions() == 1;
+	}
+
+	/** @return the option of a decision that {@link #isMade()}; -1 for any other */
+	public int getChoice() {
+		for (int option = 0; isMade() && option < getStatesSize(); option++) {
+			if (isOpen(option)) {
+				return option;
+			}
+		}
+		return -1;
+	}
+
 	/** The decision or utility colour of the desktop (issue #964). */
 	@Override
 	public int getDefaultColorRGB() {
