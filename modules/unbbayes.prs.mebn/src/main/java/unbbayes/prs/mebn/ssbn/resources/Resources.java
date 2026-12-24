@@ -66,7 +66,7 @@ public class Resources extends ListResourceBundle {
 		{"unknownVariableInTable", "A probability table names a variable that its MFrag doesn't have, perhaps because the variable was renamed.\nThe answer may leave out evidence. Please correct the name in the table, and ask again."},
 		{"tableWarnings", "Some conditions in the tables name something that isn't there at the moment. The answer was calculated without it.\nIf you didn't expect this, check the names."},
 		{"missedNumbers", "{0} didn''t end on your numbers. You gave: {1}. In the answer: {2}."},
-		{"missedNumbersWhy", "Each of these nodes was set to your numbers by itself. Together they move each other. A node ends on your numbers when it is the only one with probabilities that you gave."},
+		{"missedNumbersWhy", "You gave probabilities to several nodes. Each was set to your numbers by itself, and together they move each other. A node ends on your numbers when it is the only one with probabilities that you gave."},
 		{"tableOfNode", "Table of {0} in {1}"},
 		
 		//ImpossibleNumbersException (#3482)

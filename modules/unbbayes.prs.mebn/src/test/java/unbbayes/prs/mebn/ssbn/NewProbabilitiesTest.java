@@ -295,7 +295,7 @@ public class NewProbabilitiesTest {
 					assertEquals((english ? name + " didn't end on your numbers. You gave: " : name + " n\u00e3o ficou com os seus n\u00fameros. Voc\u00ea deu: ")
 							+ "NonVehicle 20%, Tracked 30%, Wheeled 50%. " + (english ? "In the answer" : "Na resposta") + ": NonVehicle " + shown[0]
 							+ ", Tracked " + shown[1] + ", Wheeled " + shown[2] + ".", warnings.get(i).getExplanation());
-					String why = i == 0 ? "" : english ? "Each of these nodes was set" : "Cada um destes n\u00f3s recebeu";
+					String why = i == 0 ? "" : english ? "You gave probabilities to several nodes." : "Voc\u00ea deu probabilidades para v\u00e1rios n\u00f3s.";
 					String detail = warnings.get(i).getDetalhedExplanation();
 					assertTrue(detail, i == 0 ? detail.trim().isEmpty() : detail.startsWith(why));
 				}

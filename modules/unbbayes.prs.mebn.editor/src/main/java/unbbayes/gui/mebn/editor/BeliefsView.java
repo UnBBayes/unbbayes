@@ -25,6 +25,7 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
@@ -122,6 +123,8 @@ class BeliefsView extends JPanel {
 	private final JPanel missed = new JPanel(new BorderLayout());
 	private final JTextArea missedText = Look.wrapped("");
 	private final transient MissedNumbers missedNumbers;
+	/** The window behind <b>Show</b>; null before the first one. */
+	private JDialog missedList;
 	private final JTextArea refused = Look.wrapped("");
 	/** Over the top of the canvas and not above it, so that it moves no card away from the pointer. */
 	private final JPanel refusedLine = new JPanel(new BorderLayout(UIScale.scale(8), 0));
@@ -219,7 +222,7 @@ class BeliefsView extends JPanel {
 		fillLine(warnings, warningsText, showWarnings);
 		missedText.setName("beliefsMissed");
 		JButton showMissed = Look.button("showMissed", words.get("show"), null);
-		showMissed.addActionListener(e -> files.show(words.get("missedTitle"), missedNumbers.list(answer.getMissed(), answer, this::choose)));
+		showMissed.addActionListener(e -> showMissedList());
 		fillLine(missed, missedText, showMissed);
 		refused.setName("beliefsRefused");
 		refusedLine.add(new JLabel(SvgIcons.tinted(SvgIcons.LUCIDE_DIR + "triangle-alert.svg", 16, () -> CanvasPalette.current().warning())),
@@ -413,6 +416,7 @@ class BeliefsView extends JPanel {
 
 	/** Lets go of the answer, so that it can be freed. */
 	void forget() {
+		closeMissedList(); // its names belong to this answer
 		answer = null;
 		showElsewhere = null;
 		broughtIn.clear();
@@ -707,6 +711,42 @@ class BeliefsView extends JPanel {
 		missedText.setText(text);
 		missedText.setToolTipText(name == null || MissedNumbers.shorter(name).equals(name) ? null : name);
 		missedText.getAccessibleContext().setAccessibleName(text.isEmpty() ? null : text);
+		if (found.isEmpty()) {
+			closeMissedList();
+		} else if (isMissedListOpen()) { // it follows what the user tries
+			fillMissedList();
+		}
+	}
+
+	/** Opens the list of the nodes that aren't on the user's numbers, or brings the open one to the front. */
+	private void showMissedList() {
+		if (isMissedListOpen()) {
+			missedList.toFront();
+		} else {
+			missedList = files.show(words.get("missedTitle"), missedNumbers.list(answer.getMissed(), answer, this::choose));
+		}
+	}
+
+	private boolean isMissedListOpen() {
+		return missedList != null && missedList.isDisplayable();
+	}
+
+	/** Shows the numbers of now in the open list, and leaves it scrolled where it was. */
+	private void fillMissedList() {
+		int place = MissedNumbers.scrollBarOf(missedList.getContentPane().getComponent(0)).getValue();
+		JComponent list = missedNumbers.list(answer.getMissed(), answer, this::choose);
+		missedList.getContentPane().removeAll();
+		missedList.getContentPane().add(list);
+		missedList.getContentPane().validate();
+		missedList.getContentPane().repaint();
+		MissedNumbers.scrollBarOf(list).setValue(place);
+	}
+
+	private void closeMissedList() {
+		if (missedList != null) {
+			missedList.dispose();
+			missedList = null;
+		}
 	}
 
 	/** @param problem why an observation wasn't added; null if nothing went wrong */

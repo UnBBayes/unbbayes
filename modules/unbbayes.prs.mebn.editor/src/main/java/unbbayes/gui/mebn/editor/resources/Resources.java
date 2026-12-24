@@ -566,7 +566,7 @@ public class Resources extends ListResourceBundle {
 			{"missedState", "State"},
 			{"missedGiven", "You gave"},
 			{"missedInAnswer", "In the answer"},
-			{"missedWhy", "Each of these nodes was set to your numbers by itself. Together they move each other. A node ends on your numbers when it is the only one with probabilities that you gave."},
+			{"missedWhy", "You gave probabilities to several nodes. Each was set to your numbers by itself, and together they move each other. A node ends on your numbers when it is the only one with probabilities that you gave."},
 			{"beliefsAnswer", "Answer"},
 			{"beliefsOther", "Node"},
 			{"askAgainOpens", "Ask again\u2026"},

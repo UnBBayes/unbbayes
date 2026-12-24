@@ -1,6 +1,8 @@
 package unbbayes.gui.mebn.editor;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
@@ -14,6 +16,7 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
@@ -119,6 +122,11 @@ final class MissedNumbers {
 		int high = Math.min(top.getPreferredSize().height, UIScale.scale(360)) + why.getPreferredSize().height + UIScale.scale(36);
 		content.setPreferredSize(new Dimension(wide + UIScale.scale(32), high));
 		return content;
+	}
+
+	/** @return the vertical scroll bar of what {@link #list} gave */
+	static JScrollBar scrollBarOf(Component list) {
+		return ((JScrollPane) ((BorderLayout) ((Container) list).getLayout()).getLayoutComponent(BorderLayout.CENTER)).getVerticalScrollBar();
 	}
 
 	private static void addRow(JPanel rows, GridBagConstraints at, int style, boolean muted, String... cells) {

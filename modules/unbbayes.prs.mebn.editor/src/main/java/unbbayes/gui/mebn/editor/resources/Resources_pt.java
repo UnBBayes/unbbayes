@@ -566,7 +566,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"missedState", "Estado"},
 			{"missedGiven", "Voc\u00ea deu"},
 			{"missedInAnswer", "Na resposta"},
-			{"missedWhy", "Cada um destes n\u00f3s recebeu os seus n\u00fameros separadamente. Juntos, eles alteram uns aos outros. Um n\u00f3 fica com os seus n\u00fameros quando s\u00f3 ele tem probabilidades dadas por voc\u00ea."},
+			{"missedWhy", "Voc\u00ea deu probabilidades para v\u00e1rios n\u00f3s. Cada um recebeu os seus n\u00fameros separadamente e, juntos, eles alteram uns aos outros. Um n\u00f3 fica com os seus n\u00fameros quando s\u00f3 ele tem probabilidades dadas por voc\u00ea."},
 			{"beliefsAnswer", "Resposta"},
 			{"beliefsOther", "N\u00f3"},
 			{"askAgainOpens", "Perguntar de novo\u2026"},

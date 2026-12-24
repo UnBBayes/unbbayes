@@ -14,6 +14,7 @@ import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -43,6 +44,7 @@ import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
 import org.junit.After;
@@ -73,6 +75,7 @@ import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.NewProbabilities;
 import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.SSBNWarning;
+import unbbayes.util.PercentText;
 
 /** The <i>Beliefs</i> view of the editor (#2881), with the StarTrek example. */
 public class BeliefsViewTest {
@@ -721,6 +724,73 @@ public class BeliefsViewTest {
 				}
 			}
 			assertNull("each is on its numbers", text("beliefsMissed"));
+			return null;
+		});
+	}
+
+	private JDialog openMissedList() {
+		press("showMissed");
+		return dialogs.get(dialogs.size() - 1);
+	}
+
+	private static String numbers(JDialog list) {
+		return Arrays.stream(((Container) all(list, "missedList").get(0)).getComponents())
+				.map(cell -> cell instanceof JLabel ? ((JLabel) cell).getText() : ((AbstractButton) cell).getText()).collect(Collectors.joining(" "));
+	}
+
+	@Test
+	public void theListOfMissedNumbersFollowsTheAnswerAndClosesWithIt() throws Exception {
+		askAboutReports("Rpt1", "Rpt2");
+		on(() -> {
+			JDialog list = openMissedList();
+			String before = numbers(list);
+			click("ObjectType(Obj1)", "Tracked");
+			String now = numbers(list);
+			assertFalse("it follows what the user tries", before.equals(now));
+			for (NewProbabilities numbers : answer().getMissed()) {
+				int state = numbers.getFarthestState();
+				assertTrue(now, now.contains(new PercentText(1, Locale.ENGLISH).format(numbers.getInAnswer(state))));
+			}
+			click("ObjectType(Obj1)", "Tracked");
+			assertEquals(before, numbers(list));
+
+			press("showMissed");
+			assertEquals("the open one comes to the front", 1, dialogs.size());
+
+			for (Node node : answer().getNodes()) {
+				if (!answer().isKnown(node) && answer().observedState(node) == null) {
+					beliefs().observe(node, answer().mostLikely(node));
+				}
+			}
+			assertNull(text("beliefsMissed"));
+			assertFalse("every node is on its numbers", list.isDisplayable());
+			return null;
+		});
+	}
+
+	@Test
+	public void theListOfMissedNumbersClosesWithAnotherAnswerAndWithNone() throws Exception {
+		askAboutReports("Rpt1", "Rpt2");
+		JDialog first = on(this::openMissedList);
+		ask("ObjectType", "Obj1");
+		on(() -> {
+			assertFalse("another answer", first.isDisplayable());
+			JDialog second = openMissedList();
+			assertTrue(second != first && second.isDisplayable());
+			beliefs().forget();
+			assertFalse("no answer", second.isDisplayable());
+			return null;
+		});
+	}
+
+	@Test
+	public void escClosesTheListOfMissedNumbers() throws Exception {
+		askAboutReports("Rpt1", "Rpt2");
+		on(() -> {
+			JDialog list = openMissedList();
+			list.getRootPane().getActionForKeyStroke(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0)).actionPerformed(null);
+			assertFalse(list.isDisplayable());
+			assertTrue("Show opens a new one", openMissedList().isDisplayable());
 			return null;
 		});
 	}

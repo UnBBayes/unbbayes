@@ -66,7 +66,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"unknownVariableInTable", "Uma tabela de probabilidade usa uma variável que a MFrag dela não tem, talvez porque a variável foi renomeada.\nA resposta pode não considerar todas as evidências. Corrija o nome na tabela e pergunte de novo."},
 		{"tableWarnings", "Algumas condições das tabelas citam algo que não existe no momento. A resposta foi calculada sem isso.\nSe você não esperava isso, confira os nomes."},
 		{"missedNumbers", "{0} não ficou com os seus números. Você deu: {1}. Na resposta: {2}."},
-		{"missedNumbersWhy", "Cada um destes nós recebeu os seus números separadamente. Juntos, eles alteram uns aos outros. Um nó fica com os seus números quando só ele tem probabilidades dadas por você."},
+		{"missedNumbersWhy", "Você deu probabilidades para vários nós. Cada um recebeu os seus números separadamente e, juntos, eles alteram uns aos outros. Um nó fica com os seus números quando só ele tem probabilidades dadas por você."},
 		{"tableOfNode", "Tabela de {0} em {1}"},
 		
 		//ImpossibleNumbersException (#3482)
