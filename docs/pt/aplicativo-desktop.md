@@ -76,7 +76,7 @@ macOS e o Windows o barram na primeira vez e você precisa permitir uma vez. É 
     **Abrir** e, no diálogo, **Abrir** de novo. A Apple
     [retirou esse caminho no macOS 15](https://developer.apple.com/news/?id=saqachfa).
 
-    Os arquivos do programa e os plug-ins estão dentro do aplicativo: clique com o botão direito em `UnBBayes.app`,
+    Os arquivos do programa, os plug-ins e os exemplos estão dentro do aplicativo: clique com o botão direito em `UnBBayes.app`,
     escolha **Mostrar Conteúdo do Pacote**, depois **Contents** e **app**.
 
 === "Windows"
@@ -91,8 +91,18 @@ macOS e o Windows o barram na primeira vez e você precisa permitir uma vez. É 
     1. Execute `UnBBayes/bin/UnBBayes` em um terminal ou no gerenciador de arquivos.
     2. Se aparecer permissão negada, execute `chmod +x UnBBayes/bin/UnBBayes` uma vez.
 
-A janela que abre é a descrita em [Instalar e executar](instalar.md); continue com
-[Sua primeira rede bayesiana](primeira-rede.md).
+A janela que abre é a descrita em [Instalar e executar](instalar.md).
+
+## Abra um exemplo
+
+O aplicativo já vem com os exemplos. Enquanto nada está aberto, clique em um deles no meio da janela; **Todos os
+exemplos...**, ali mesmo, ou **Arquivo > Abrir exemplo...**, a qualquer momento, mostra todos, inclusive os dos plug-ins.
+O exemplo abre como cópia e, ao salvar, o UnBBayes pergunta onde guardar.
+
+![A janela principal sem nenhuma rede aberta: criar uma rede, abrir uma ou experimentar Clínica torácica, Prospecção de petróleo ou Compra de carro](../assets/open-example/1-start-pt-light.png#only-light)
+![A janela principal sem nenhuma rede aberta: criar uma rede, abrir uma ou experimentar Clínica torácica, Prospecção de petróleo ou Compra de carro](../assets/open-example/1-start-pt-dark.png#only-dark)
+
+Escolha *Clínica torácica* e continue com [Sua primeira rede bayesiana](primeira-rede.md).
 
 ## Onde ficam os plug-ins
 

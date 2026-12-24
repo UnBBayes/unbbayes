@@ -74,7 +74,7 @@ the first time and you have to allow it once. This is expected; it does not mean
     in the dialog. Apple
     [removed it in macOS 15](https://developer.apple.com/news/?id=saqachfa).
 
-    The program files and the plug-ins are inside the app: right-click `UnBBayes.app`, choose
+    The program files, the plug-ins and the examples are inside the app: right-click `UnBBayes.app`, choose
     **Show Package Contents**, then **Contents**, then **app**.
 
 === "Windows"
@@ -88,8 +88,18 @@ the first time and you have to allow it once. This is expected; it does not mean
     1. Run `UnBBayes/bin/UnBBayes` from a terminal or your file manager.
     2. If it says permission denied, run `chmod +x UnBBayes/bin/UnBBayes` once.
 
-The window that opens is the one described in [Install and run](install.md#3-start-unbbayes); continue with
-[Your first Bayesian network](first-network.md).
+The window that opens is the one described in [Install and run](install.md#3-start-unbbayes).
+
+## Open an example
+
+The app comes with its examples. While nothing is open, click one in the middle of the window; **All examples...**
+there, or **File > Open Example...** at any time, shows them all, those of the plug-ins included. An example opens as a
+copy, and **Save** asks where to keep it.
+
+![The main window with no network open: start a new network, open one, or try Chest clinic, Oil wildcatter or Car buyer](../assets/open-example/1-start-en-light.png#only-light)
+![The main window with no network open: start a new network, open one, or try Chest clinic, Oil wildcatter or Car buyer](../assets/open-example/1-start-en-dark.png#only-dark)
+
+Choose *Chest clinic* and continue with [Your first Bayesian network](first-network.md).
 
 ## Where plug-ins go
 
