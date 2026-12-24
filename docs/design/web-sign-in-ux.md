@@ -318,6 +318,7 @@ A banner on each network from before accounts, under the top bar. What it says d
 | Has only the link, signed in | The same, with `[Save a copy to my account]` |
 | The server has set no end date | Without *until {date}* |
 | After the end date, with its key | `This network's link stopped working on {date}. Claim it by {date} to keep it.` with `[Claim it]` or `[Sign in to claim it]` |
+| After the claim-by date, with its key | Only `This network's link stopped working on {date}.`, with the same button: until it is removed for good a claim can still work, but no date is sure |
 | After the end date, without its key | The network doesn't open (§12) |
 
 - **The info style** until the last 14 days. Then it uses the warning colour (`#C2410C` /

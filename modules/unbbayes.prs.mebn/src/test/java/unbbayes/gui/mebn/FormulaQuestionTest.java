@@ -176,6 +176,53 @@ public class FormulaQuestionTest {
 		theFileHasWhatTheWindowShows();
 	}
 
+	/** The panel's button takes the argument off one node; the variable stays in its MFrag (#3406). */
+	@Test
+	public void anArgumentTakenOffANodeGoesFromEveryFormula() throws Exception {
+		model = UbfIO.getInstance().loadMebn(new File(FRAUD));
+		ResidentNode front = model.getDomainResidentNode("IsFrontFor");
+		OrdinaryVariable person = variable("IsFrontFor", "person");
+		String question = FormulaQuestion.aboutArgument(front, person);
+		assertTrue(question, question.startsWith("person is an argument of IsFrontFor.\n"));
+		assertTrue(question, question.contains(" in CompetitionCompromised_MFrag: IsFrontFor(person1,enterprise1)"));
+		assertTrue(question, question.contains("The model can still be saved"));
+		front.removeArgument(person);
+		assertTrue(texts(model).toString(), texts(model).containsValue("IsFrontFor(enterprise1)"));
+		assertTrue(front.getMFrag().getOrdinaryVariableList().contains(person));
+		theFileHasWhatTheWindowShows();
+
+		ResidentNode participant = model.getDomainResidentNode("IsParticipantIn");
+		participant.removeArgument(variable("IsParticipantIn", "enterprise"));
+		assertTrue(texts(model).toString(), texts(model).containsValue("IsParticipantIn(procurement)"));
+		assertFalse(texts(model).toString(), texts(model).toString().contains("IsParticipantIn(enterprise"));
+		theFileHasWhatTheWindowShows();
+	}
+
+	/** Input nodes lost all their arguments, and only the file showed the formula's empty place (#3406). */
+	@Test
+	public void aNewArgumentLeavesTheOthersInEveryFormula() throws Exception {
+		model = UbfIO.getInstance().loadMebn(new File(FRAUD));
+		for (String name : Arrays.asList("IsFrontFor", "IsParticipantIn")) {
+			ResidentNode node = model.getDomainResidentNode(name);
+			OrdinaryVariable extra = new OrdinaryVariable("extra" + name, node.getOrdinaryVariableList().get(0).getValueType(),
+					node.getMFrag());
+			node.getMFrag().addOrdinaryVariable(extra);
+			node.addArgument(extra, true);
+		}
+		String after = texts(model).toString();
+		assertTrue(after, after.contains("IsFrontFor(person1,enterprise1, )"));
+		assertTrue(after, after.contains("IsParticipantIn(enterprise1,procurement,)"));
+		theFileHasWhatTheWindowShows();
+
+		// taking it off again gives the model of before
+		Map<String, String> whole = texts(UbfIO.getInstance().loadMebn(new File(FRAUD)));
+		for (String name : Arrays.asList("IsFrontFor", "IsParticipantIn")) {
+			model.getDomainResidentNode(name).removeArgument(variable(name, "extra" + name));
+		}
+		assertEquals(whole, texts(model));
+		theFileHasWhatTheWindowShows();
+	}
+
 	/**
 	 * For each variable of the example: without a question, no formula changes, and no input node that doesn't have the variable
 	 * itself. One that has it gets a gap there, which isn't asked.

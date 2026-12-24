@@ -159,7 +159,8 @@ public class ActionRegistry {
 			ActionResult ret = null;
 			session.beginCall();
 			try {
-				ret = action.execute(session, new Args(name, args));
+				session.takeNotes(); // none left over from a call that failed
+				ret = action.execute(session, new Args(name, args)).withNotes(session.takeNotes());
 			} catch (ActionException e) {
 				ret = ActionResult.failed(name, e);
 			} catch (RuntimeException e) {

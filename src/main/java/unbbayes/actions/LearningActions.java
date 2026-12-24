@@ -599,6 +599,7 @@ public final class LearningActions {
 					throw new ActionException(ActionException.UNSUPPORTED_NODE, "fit_cpts takes a Bayesian network "
 							+ "of discrete chance nodes; " + node.getName() + " is not one");
 				}
+				NumericNodes.requireTableByHand(node); // now, not after a fit that can take minutes
 			}
 			List<String> matched = new ArrayList<String>();
 			for (String column : data.getColumns()) {

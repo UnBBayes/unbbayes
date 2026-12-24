@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** A parent of a plain network that gets another name, or other names for its states. */
+/** New names for a parent of a plain network and its states, or for the states of the node itself. */
 final class Renaming {
 
 	private final String parent;
@@ -18,6 +18,11 @@ final class Renaming {
 		this.states = states;
 	}
 
+	/** For the states of the node that has the distribution. */
+	Renaming(Map<String, String> ownStates) {
+		this(null, null, ownStates);
+	}
+
 	private boolean isAbout(ParentReference reference) {
 		return reference.getArguments() == null && reference.getName().equals(parent);
 	}
@@ -28,6 +33,10 @@ final class Renaming {
 
 	String state(ParentReference reference, String state) {
 		return isAbout(reference) ? states.getOrDefault(state, state) : state;
+	}
+
+	String ownState(String state) {
+		return parent == null ? states.getOrDefault(state, state) : state;
 	}
 
 	List<Expression> all(List<Expression> expressions) {

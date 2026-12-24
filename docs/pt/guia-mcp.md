@@ -2,7 +2,7 @@
 
 O servidor MCP deixa um assistente de IA usar o UnBBayes. Ele roda no seu computador e o assistente chama as
 suas **38 ferramentas** para abrir, montar, editar, salvar e consultar redes bayesianas e diagramas de
-influência. Toda probabilidade de uma resposta vem da inferência exata do UnBBayes, não do modelo de linguagem.
+influência, e a partir da 1.4.0 mais três para [aprender com dados](#aprender-com-dados). Toda probabilidade de uma resposta vem da inferência exata do UnBBayes, não do modelo de linguagem.
 Esta página é a referência de uso; se você está começando, veja o [tutorial](tutorial-mcp.md). A instalação e a
 conexão de cada cliente estão na [página de instalação](servidor-mcp.md).
 
@@ -105,7 +105,8 @@ Exemplo: *"Por que um raio X positivo pesa tanto para o câncer de pulmão?"* `e
 
 ## Aprender com dados
 
-A partir do MCP 1.4.0, com o UnBBayes Learning instalado ao lado do servidor ([tutorial, passo 11](tutorial-mcp.md#11-aprenda-com-dados)).
+A partir do MCP 1.4.0. Os arquivos para baixar e a extensão do Claude Desktop já trazem o UnBBayes Learning, de que estas três
+ferramentas precisam ([tutorial, passo 11](tutorial-mcp.md#11-aprenda-com-dados)).
 
 | Ferramenta | O que faz |
 |---|---|

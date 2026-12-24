@@ -47,6 +47,7 @@ from .progress import (
     Cancelled,
     Progress,
     cancellable,
+    run_program,
 )
 from .steps import CannotContinueError, Steps, is_new, sha256_file
 
@@ -197,7 +198,7 @@ def java_runner(classpath: str | None = None, java: str | None = None) -> JavaRu
         cmd = mtheory.java_command(args, classpath, java, main_class=main_class)
         log.parent.mkdir(parents=True, exist_ok=True)
         with open(log, "w", encoding="utf-8") as fh:
-            return subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT, check=False).returncode
+            return run_program(cmd, stdout=fh, stderr=subprocess.STDOUT).returncode
 
     return run
 

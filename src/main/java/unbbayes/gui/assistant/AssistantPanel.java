@@ -256,6 +256,11 @@ public class AssistantPanel extends JPanel {
 	private final List<Object> parts = new ArrayList<Object>();
 	/** The changes shown, by id, for their Undo and Redo links. */
 	private final Map<Integer, Assistant.Change> changes = new HashMap<Integer, Assistant.Change>();
+	/**
+	 * What each card in {@link #parts} belongs to: a change to its conversation (an {@link Assistant}), evidence to its
+	 * network (a {@link Target}). When that is no longer the current one, the card's link is off (#3352).
+	 */
+	private final Map<Object, Object> owners = new java.util.IdentityHashMap<Object, Object>();
 	private final JPanel proposalPanel = new JPanel(new BorderLayout(4, 4));
 	private final JLabel proposalList = new JLabel();
 	private final JButton applyButton = new JButton();
@@ -357,6 +362,19 @@ public class AssistantPanel extends JPanel {
 			}
 		});
 		providerBox.addActionListener(e -> providerChanged());
+		urlField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+			public void insertUpdate(javax.swing.event.DocumentEvent e) {
+				updatePrivacyNote();
+			}
+
+			public void removeUpdate(javax.swing.event.DocumentEvent e) {
+				updatePrivacyNote();
+			}
+
+			public void changedUpdate(javax.swing.event.DocumentEvent e) {
+				updatePrivacyNote();
+			}
+		});
 		c.gridwidth = 1;
 		row(form, c, text("provider"), providerBox);
 		c.gridx = 0;
@@ -412,6 +430,8 @@ public class AssistantPanel extends JPanel {
 		cancel.addActionListener(e -> {
 			if (settings.isComplete()) {
 				showChat();
+			} else if (dock != null) {
+				dock.close(); // the first set-up: there is no chat to go back to (#3353)
 			}
 		});
 		JButton save = new JButton(text("save"));
@@ -559,8 +579,19 @@ public class AssistantPanel extends JPanel {
 		keyLink.setVisible(provider.getKeyPage() != null);
 		keyLink.setText("<html><u>" + escape(text(provider == Provider.OLLAMA ? "installOllama" : "getKey"))
 				+ "</u></html>");
+		updatePrivacyNote();
+	}
+
+	/** Says where the questions go: for a cloud service, the host of the address in the field, as typed (#3353). */
+	private void updatePrivacyNote() {
+		Provider provider = (Provider) providerBox.getSelectedItem();
+		if (provider == null) {
+			return; // nothingChosen() has its own text
+		}
+		String host = host(urlField.getText().trim());
 		privacyNote.setText("<html><body style='width: 270px'>"
-				+ escape(provider.isLocal() ? text("localNote") : text("cloudNote", host(provider.getBaseUrl())))
+				+ escape(provider.isLocal() ? text("localNote")
+						: text("cloudNote", host == null ? text("typedAddress") : host))
 				+ (provider.needsKey() ? "<br>" + escape(text("keyNote",
 						displayPath(new File(settingsFolder, AssistantSettings.FILE_NAME))))
 						: "")
@@ -1106,13 +1137,30 @@ public class AssistantPanel extends JPanel {
 		return lesson;
 	}
 
-	/** The next message starts a new conversation; the old one's local model is unloaded if it was ours (#3203). */
+	/**
+	 * The next message starts a new conversation; the old one's local model is unloaded if it was ours (#3203). The
+	 * links on its cards go off, and a proposal that waits is taken away (#3352): they would act on another network, or
+	 * not at all.
+	 */
 	private void endConversation() {
 		assistant = null;
+		changes.clear();
+		nextPanel.setVisible(false);
+		if (proposalPanel.isVisible()) {
+			hideProposal();
+			note(text("proposalDropped"));
+		}
 		if (client != null) {
 			client.end();
 			client = null;
 		}
+		render(); // the old cards, without their links
+	}
+
+	/** Whether the link on a card still acts on what the card shows (#3352). */
+	private boolean isCurrent(Object card) {
+		Object owner = owners.get(card);
+		return owner != null && (owner == assistant || assistant != null && owner == target);
 	}
 
 	/** Forgets the conversation; the network is unchanged. */
@@ -1124,6 +1172,7 @@ public class AssistantPanel extends JPanel {
 		target = null;
 		log.clear();
 		parts.clear();
+		owners.clear();
 		hideProposal();
 		nextPanel.setVisible(false);
 		lesson = null;
@@ -1303,7 +1352,9 @@ public class AssistantPanel extends JPanel {
 			return;
 		}
 		if ("clear".equals(what[0])) {
-			if (!busy && assistant != null) {
+			boolean current = parts.stream().anyMatch(part -> part instanceof Assistant.Shown && isCurrent(part)
+					&& what.length > 1 && what[1].equals(String.valueOf(((Assistant.Shown) part).getId())));
+			if (!busy && current) {
 				status.setText(text(assistant.clearShown() ? "evidenceCleared" : "clearFailed"));
 			}
 			return;
@@ -1460,6 +1511,7 @@ public class AssistantPanel extends JPanel {
 	 * evidence shown in the window. A walkthrough reads step by step, in time with the window.
 	 */
 	private Assistant.Listener live() {
+		final Assistant owner = assistant;
 		return new Assistant.Listener() {
 			public void note(final String text) {
 				later(() -> parts.add("<div class='msg'>" + markdown(text) + "</div>"));
@@ -1478,13 +1530,21 @@ public class AssistantPanel extends JPanel {
 
 			public void change(final Assistant.Change change) {
 				later(() -> {
-					changes.put(change.getId(), change);
+					owners.put(change, owner);
+					if (owner == assistant) { // else the conversation ended while this turn ran
+						changes.put(change.getId(), change);
+					}
 					parts.add(change);
 				});
 			}
 
 			public void shown(final Assistant.Shown shown) {
-				later(() -> parts.add(shown));
+				later(() -> {
+					if (owner == assistant) {
+						owners.put(shown, target);
+					}
+					parts.add(shown);
+				});
 			}
 
 			/**
@@ -1558,7 +1618,9 @@ public class AssistantPanel extends JPanel {
 		}
 		parts.add(body.append("</div>").toString());
 		render();
-		if (turn.getProposal() != null) {
+		if (turn.getProposal() != null && assistant == null) {
+			note(text("proposalDropped")); // the conversation ended while this turn ran
+		} else if (turn.getProposal() != null) {
 			StringBuilder list = new StringBuilder("<html>");
 			for (ChatClient.ToolCall call : turn.getProposal().getCalls()) {
 				list.append("&bull; ").append(escape(describe(call, null))).append("<br>");
@@ -1600,9 +1662,11 @@ public class AssistantPanel extends JPanel {
 				.append("' width='100%' cellspacing='0' cellpadding='6' bgcolor='").append(hex(colours[0], "#eeeeee"))
 				.append("'><tr><td").append(style).append("><b>").append(undone ? "&#8630; " : "&#10022; ")
 				.append(escape(text(undone ? "changeUndone" : "changed"))).append("</b></td><td align='right'>");
-		if (change.isUndoable()) {
+		if (change.isUndoable() && isCurrent(change)) {
 			String action = undone ? "redo" : "undo";
 			ret.append(pill(LINK + action + '/' + change.getId(), text(action), colours[0]));
+		} else if (change.isUndoable()) {
+			lines.append("<i>").append(escape(text(undone ? "oldRedo" : "oldUndo"))).append("</i><br>");
 		}
 		ret.append("</td></tr><tr><td colspan='2' class='cardbody'").append(style).append(">").append(lines)
 				.append("</td></tr></table>");
@@ -1630,11 +1694,14 @@ public class AssistantPanel extends JPanel {
 		StringBuilder ret = new StringBuilder("<table class='card' data-kind='shown' width='100%' cellspacing='0' "
 				+ "cellpadding='6' bgcolor='").append(hex(colours[0], "#eeeeee")).append("'><tr><td").append(style)
 				.append("><b>&#9673; ").append(escape(text("shown"))).append("</b></td><td align='right'>");
-		if (evidence.length() > 0) {
+		String old = ""; // below the bars: the evidence and what follows from it belong together
+		if (evidence.length() > 0 && !isCurrent(shown)) {
+			old = "<i>" + escape(text("oldClear")) + "</i>";
+		} else if (evidence.length() > 0) {
 			ret.append(pill(LINK + "clear/" + shown.getId(), text("clearEvidence"), colours[0]));
 		}
 		ret.append("</td></tr><tr><td colspan='2' class='cardbody'").append(style).append(">").append(lines)
-				.append(bars(shown, colours)).append("</td></tr></table>");
+				.append(bars(shown, colours)).append(old).append("</td></tr></table>");
 		return ret.toString();
 	}
 
@@ -2233,11 +2300,12 @@ public class AssistantPanel extends JPanel {
 		return s.length() > 40 ? s.substring(0, 40) + "…" : s;
 	}
 
+	/** The host of an address, or null when it has none (yet). */
 	private static String host(String url) {
 		try {
 			return new URI(url).getHost();
-		} catch (Exception e) {
-			return url;
+		} catch (java.net.URISyntaxException e) {
+			return null;
 		}
 	}
 
@@ -2588,6 +2656,11 @@ public class AssistantPanel extends JPanel {
 	/** For tests: the key field of the setup screen. */
 	JPasswordField keyFieldForTest() {
 		return keyField;
+	}
+
+	/** For tests: the address field of the setup screen. */
+	JTextField urlFieldForTest() {
+		return urlField;
 	}
 
 	/** For tests: the setup screen's message, note and Ollama status, one per line. */

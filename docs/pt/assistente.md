@@ -22,7 +22,9 @@ UnBBayes.
   assistente faz na hora. Um cartão na conversa diz o que mudou ("Nó Fever adicionado",
   "Ligação B → Fever criada") e os nós alterados ficam selecionados no grafo. **Desfazer** no
   cartão volta atrás; **Editar > Desfazer** faz o mesmo. Um cartão que removeu algo fica
-  vermelho.
+  vermelho. Os cartões de uma conversa anterior, por exemplo antes de você trocar de rede ou mudar a
+  configuração, não têm mais **Desfazer** nem **Limpar**, e dizem isso. Na janela daquela rede,
+  **Editar > Desfazer** desfaz a última mudança dela, e **Reiniciar as crenças** limpa as evidências.
 - **Prefere aprovar antes?** Marque **Perguntar antes de mudar a minha rede** em
   **Configurar**: as mudanças só acontecem quando você clica em **Aplicar**.
 - **Lento com um modelo local?** Em **Configurar**, escolha **Desligado (mais rápido)** em

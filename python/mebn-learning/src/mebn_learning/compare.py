@@ -19,7 +19,6 @@ import hashlib
 import json
 import math
 import re
-import subprocess
 import sys
 import tempfile
 import time
@@ -30,6 +29,7 @@ from pathlib import Path
 import numpy as np
 
 from . import usefulness as u
+from .progress import run_program
 
 SCHEMA = "mebn-learning/comparison-report/1"
 QUERY_WORLD = "unbbayes.learning.mebn.sample.QueryWorld"
@@ -433,7 +433,7 @@ def headless_runner(
                 args += ["--timeout-ms", str(timeout_ms)]
             cmd = mtheory.java_command(args, classpath, java, main_class=QUERY_WORLD)
             t0 = time.perf_counter()
-            p = subprocess.run(cmd, capture_output=True, text=True, check=False)  # a failed call is a row, not a crash
+            p = run_program(cmd, capture_output=True, text=True)  # a failed call is a row, not a crash
             if costs is not None:
                 costs.append({"model": model.name, "seconds": time.perf_counter() - t0, "exit": p.returncode})
         out = p.stdout.strip()

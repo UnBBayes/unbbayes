@@ -44,6 +44,12 @@ one may be released again before the core is (#2856). The number must be one tha
 line gets no such exception, and each case is printed. The core's line is compared with the releases of its own line of
 versions and older ones: on ``release/4.51.1``, a 4.52.0 that is cut or released already doesn't count (#3290).
 
+**Plug-ins release branches.** On ``release/plugins-<x.y.z>-p<n>``, in a pull request into it and on its tag
+``plugins-v<x.y.z>-p<n>``, a component that another product releases from its own branches may be at an older released number
+too: the plug-ins team doesn't ship MEBN or Learning, so their lines only say what the branch was cut with (#3232). Which
+components those are comes from ``PRODUCT_COMPONENTS``. The number must be one that was really released, and each case is
+printed. Every other plug-in keeps the full check.
+
 Needs the release tags and ``release/*`` branches locally; CI fetches them at depth 1 (``checks.yml``, step ``version-steps``). Exits 1 with
 one line per wrong component, 0 otherwise. Only the standard library.
 """
@@ -71,6 +77,8 @@ FINAL_TAG = re.compile(r"^(?:[a-z][a-z0-9-]*-)?v\d+\.\d+\.\d+(?:-p\d+|\.\d+)?$")
 
 #: release/<product>-<version>: the product is a lower-case word, then a dash and a version that starts with a digit
 PRODUCT_BRANCH = re.compile(r"^release/([a-z][a-z0-9]*)-\d")
+#: a plug-ins release branch or its tag: release/plugins-4.50.0-p4, plugins-v4.50.0-p4; not a helper branch (-commit)
+PLUGINS_RELEASE = re.compile(r"^(?:release/plugins-|(?:refs/tags/)?plugins-v)\d+\.\d+\.\d+(?:-p\d+)?$")
 #: product -> predicate on a versions.txt component name; a product not in this table is checked in full (fail safe)
 PRODUCT_COMPONENTS = {
     "web": lambda name: False,
@@ -103,6 +111,21 @@ def run_branches(argv, env) -> list[str]:
 def carries_plugins(argv, env) -> bool:
     """True when this run is about a core release branch or tag, which may carry an older released plug-in (#2856)."""
     return set_versions.is_core_release(next(iter(run_branches(argv, env)), None))
+
+
+def released_elsewhere(name: str) -> bool:
+    """True for a component that a product other than the plug-ins team releases from its own branches: MEBN, Learning."""
+    return any(keep(name) for product, keep in PRODUCT_COMPONENTS.items() if product != "plugins")
+
+
+def may_carry(argv, env) -> "callable":
+    """The predicate for the components that may be at an older released number in this run: every plug-in on a core
+    release (#2856), those of another product on a plug-ins release (#3232), none anywhere else."""
+    if carries_plugins(argv, env):
+        return lambda name: name != set_versions.CORE
+    if PLUGINS_RELEASE.match(next(iter(run_branches(argv, env)), "")):
+        return released_elsewhere
+    return lambda name: False
 
 
 def core_line(argv, env) -> tuple[int, int, int] | None:
@@ -180,7 +203,7 @@ def released_core(sources: list[dict[str, str]], tags: list[str], line: tuple[in
 def carried_versions(current: dict[str, str], released: dict[str, tuple[int, int, int]],
                      sources: list[dict[str, str]]) -> dict[str, str]:
     """The plug-ins of ``current`` at an older version than ``released`` that one of ``sources`` did release: what a
-    core release branch may carry (#2856). Never the core itself."""
+    release branch may carry, if ``may_carry`` allows the component there. Never the core itself."""
     out = {}
     for name, version in current.items():
         nxt = parse(version)
@@ -276,9 +299,11 @@ def main(argv=None) -> int:
     current = read_versions((ROOT / VERSIONS).read_text(encoding="utf-8"))
     if scope is not None:
         current = {n: v for n, v in current.items() if scope(n)}
-    carried = carried_versions(current, released, sources) if carries_plugins(argv, os.environ) else {}
+    allowed = may_carry(argv, os.environ)
+    carried = {n: v for n, v in carried_versions(current, released, sources).items() if allowed(n)}
+    kind, issue = ("core", "#2856") if carries_plugins(argv, os.environ) else ("plug-ins", "#3232")
     for name, version in carried.items():
-        print(f"note: {name}: this core release carries {version}; {'.'.join(map(str, released[name]))} is newer (#2856)")
+        print(f"note: {name}: this {kind} release carries {version}; {'.'.join(map(str, released[name]))} is newer ({issue})")
     bad = wrong_steps({n: v for n, v in current.items() if n not in carried}, released)
     for line in bad:
         print(f"::error file={VERSIONS}::{line}")

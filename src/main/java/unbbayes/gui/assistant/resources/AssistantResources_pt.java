@@ -26,6 +26,7 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "keyNote", "Salva só neste computador, em {0}, e só você pode lê-la." },
 			{ "localNote", "Roda neste computador: a sua rede e as suas perguntas ficam aqui." },
 			{ "cloudNote", "Serviço na nuvem: as suas perguntas e os nomes e números da rede são enviados para {0}." },
+			{ "typedAddress", "o endereço que você digitar" },
 			{ "ollamaRunning", "O Ollama está rodando com: {0}" },
 			{ "ollamaNoModel", "O Ollama está rodando, mas ainda sem modelo. Num terminal: ollama pull qwen3.5:9b" },
 			{ "ollamaMissing", "O Ollama não está rodando neste computador." },
@@ -127,6 +128,10 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "reject", "Rejeitar" },
 			{ "applied", "Aplicado como um passo: Editar > Desfazer volta atrás." },
 			{ "rejected", "Rejeitado; nada mudou." },
+			{ "proposalDropped", "A mudança proposta não foi feita, porque uma nova conversa começou. Peça de novo se ainda quiser." },
+			{ "oldUndo", "Este cartão é de uma conversa anterior, por isso não tem Desfazer. Editar > Desfazer, na janela daquela rede, desfaz a última mudança dela." },
+			{ "oldRedo", "Este cartão é de uma conversa anterior, por isso não tem Refazer. Editar > Refazer, na janela daquela rede, refaz a última mudança desfeita." },
+			{ "oldClear", "Este cartão é mais antigo, por isso não tem Limpar. Reiniciar as crenças, na janela daquela rede, limpa as evidências dela." },
 			{ "compiledMode", "Volte ao modo de edição para aplicar mudanças." },
 			{ "error", "O modelo não conseguiu responder: {0}" },
 			{ "redirected", "o serviço neste endereço repassa os pedidos para {0}. Nada foi enviado para lá. Se você confia nesse endereço, coloque-o em Configurar." }, // {0}: scheme and host (#2940)

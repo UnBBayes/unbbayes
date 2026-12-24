@@ -244,6 +244,11 @@ that share parents, so a network can be too large to compile although each of it
 calls `NumericEdit`, which brings everything up to date as one step with undo. If something can't be calculated, nothing
 changes. The language names parents, so a renamed parent or state is also renamed in its children's distributions.
 
+**The actions do this in the same undo step as the change,** wherever they run: `NetworkSession.record` calls it for every
+edit that a table can depend on. They refuse what would contradict a distribution: writing numbers into a calculated table,
+editing the states of a number (they're its bins), and removing a parent that a distribution uses. If a bin with evidence is
+gone afterwards, the evidence is removed and the result says so.
+
 **A child's hand-written table holds the bins of its numeric parents.** Automatic edges then stay where they are, also when
 a change further up would now put them elsewhere, or would give a whole number more or fewer of them. A change that needs
 an edge that isn't there, or asks for another number of bins, is refused, and the message names the child.

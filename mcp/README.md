@@ -28,7 +28,8 @@ Every action is a tool: `new_network`, `create_network`, `open_network`, `save_n
   and it leaves that network open with the findings entered. It returns the posterior after each result.
   Every number is required: a missing one is an error, never a default.
 - **Learning from data** (#736): `load_data`, `learn_network` and `fit_cpts`, offered only when the UnBBayes Learning jar
-  is on the class path. Without it, `initialize`'s instructions say so. How to add it:
+  is on the class path. Every download has it, as `lib/unbbayes.learning.jar` (#1008); a build from the source gets it with
+  `../tools/release/mcp/add-learning.sh target/lib`. Without it, `initialize`'s instructions say so. Details:
   [`docs/developer/mcp-server.md`](../docs/developer/mcp-server.md#learning-from-data).
 - **Several networks at once.** `new_network`, `create_network` (a whole network from one spec,
   #734), `open_network` and `bayes_update` return the network's id as
@@ -67,10 +68,10 @@ else, copy `target/unbbayes-mcp.jar` together with `target/lib/`.
 
 ## Downloads without Maven
 
-`tools/release/mcp/` makes the release zips (issue #739): `package.sh zip` (jar, `lib/`, the
+`tools/release/mcp/` makes the release zips (issue #739): `package.sh zip` (jar, `lib/` with the published Learning plug-in, the
 launchers, a README; needs Java 17+) and `package.sh jlink <platform>` (the same with a trimmed
 Java runtime in `runtime/`, which the launchers use first). `smoke-test.sh` starts an unzipped
-download and checks `initialize`, `tools/list`, `open_network` and `query`. The **MCP packages**
+download and checks `initialize`, `tools/list`, `open_network`, `query`, `bounds` and the learning tools. The **MCP packages**
 workflow builds them all. Details: [`docs/developer/mcp-server.md`](../docs/developer/mcp-server.md#making-the-downloads).
 
 ## Claude Desktop extension

@@ -17,6 +17,7 @@ from pathlib import Path
 
 from mebn_learning import bridge
 from mebn_learning.importer import MERGED_FILE
+from mebn_learning.progress import run_program
 
 MAIN_CLASS = "unbbayes.learning.mebn.Main"
 CLASSPATH_ENV = "MEBN_LEARNING_CLASSPATH"
@@ -78,11 +79,10 @@ def check_java(java: str | None = None) -> None:
     only fails when it is run."""
     exe = find_java(java)
     try:
-        done = subprocess.run(
+        done = run_program(
             [exe, "-version"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            check=False,
             timeout=JAVA_ANSWERS_WITHIN,
         )
     except subprocess.TimeoutExpired:
