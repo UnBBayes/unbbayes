@@ -142,6 +142,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="3353">
 				UnBBayes Assistant: Cancel on the first set-up closes the assistant, and the note for the service Other names the address you type. (3353)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3470">
+				UnBBayes Assistant: with a Llama 3 model in Ollama it no longer stops after its first change with a wrong message about the context, and llama3.2, too small to build networks, is no longer selected by itself. (3470)
+			</action>
 		</release>
 		<release version="4.51.1" date="unreleased" description="Fixes after 4.51.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="2916">
