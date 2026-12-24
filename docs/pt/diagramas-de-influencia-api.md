@@ -195,7 +195,9 @@ Drill: BEST_FOR_EACH_RESULT, assumes {Test=yes}
 - `Seismic` tem as probabilidades *se ela testar*, e `getAssumedChoices()` diz isso.
 - `Drill` tem a melhor escolha para cada resultado de `Seismic`. Um resultado com probabilidade 0 fica de fora.
 - Só a próxima decisão é preenchida. As decisões depois dela ficam como `DECIDE_FIRST`, e `getDecision()` diz qual
-  decisão tomar primeiro.
+  decisão tomar primeiro. Num diagrama muito grande, todos os nós podem ficar como `TOO_LARGE`: nesse caso,
+  `BestPlan` não dá números, e `getDecision()` devolve null. Pode ajudar informar o que já se sabe, porque assim
+  há menos resultados.
 - Se duas escolhas são igualmente boas, `getBest()` traz as duas, e o que vem depois é um `TIE`, sem números.
 
 ## Próximos passos
