@@ -33,6 +33,7 @@ import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.slf4j.Logger;
@@ -706,8 +707,20 @@ public class NetworkService {
 	 * @param version    its latest version: how many edits it has had
 	 * @param created    when it was created
 	 * @param lastChange when it last changed
+	 * @param role       what the caller may do there, viewer or editor, if it is somebody else's and they joined it (#1349);
+	 *                   else null, and left out
 	 */
-	public record Listed(String id, String name, long version, Instant created, Instant lastChange) {
+	public record Listed(String id, String name, long version, Instant created, Instant lastChange,
+			@JsonInclude(JsonInclude.Include.NON_NULL) String role) {
+	}
+
+	/** This network with the caller's role there. */
+	public static Listed withRole(Listed network, String role) {
+		return new Listed(network.id(), network.name(), network.version(), network.created(), network.lastChange(), role);
+	}
+
+	private Listed listed(OpLog.Entry e) {
+		return new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange(), null);
 	}
 
 	/**
@@ -739,7 +752,7 @@ public class NetworkService {
 			return listed;
 		}
 		for (OpLog.Entry e : entries.apply(limit)) {
-			listed.add(new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange()));
+			listed.add(listed(e));
 			if (listed.size() >= limit) {
 				break;
 			}
@@ -805,13 +818,18 @@ public class NetworkService {
 	 */
 	public List<Listed> listOwned(UUID user, int limit) {
 		return oplog.listOwned(user, limit).stream()
-				.map(e -> new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange())).toList();
+				.map(this::listed).toList();
+	}
+
+	/** As {@link #listOwned(UUID, int)}, for the networks of others the account is a member of (#1349), without its role. */
+	public List<Listed> listJoined(UUID user, int limit) {
+		return oplog.listJoined(user, limit).stream().map(this::listed).toList();
 	}
 
 	/** As {@link #listOwned(UUID, int)}, for a guest (#1348). */
 	public List<Listed> listOwnedByGuest(String principal, int limit) {
 		return oplog.listOwnedByGuest(principal, limit).stream()
-				.map(e -> new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange())).toList();
+				.map(this::listed).toList();
 	}
 
 	/** How many live networks this guest has (#1348). */

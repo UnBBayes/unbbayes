@@ -443,6 +443,11 @@ class NetworkServiceTest {
 			}
 
 			@Override
+			public List<Entry> listJoined(java.util.UUID user, int limit) {
+				return store.listJoined(user, limit);
+			}
+
+			@Override
 			public boolean exists(String networkId) {
 				return store.exists(networkId);
 			}

@@ -133,8 +133,8 @@ class PathFilterTest(unittest.TestCase):
         self.check(["python/src/unbbayes/x.py"], False, False, True)
         self.check(["testdata/parity/cases/a.json"], False, False, True)
 
-    def test_build_files_and_workflows_run_everything(self):
-        for f in ["pom.xml", ".github/workflows/build.yml",
+    def test_build_files_and_shared_actions_run_everything(self):
+        for f in ["pom.xml", ".github/actions/maven-setup/action.yml",
                   "lib/repository/a/b.jar", "tools/ci/select_jobs.py"]:
             with self.subTest(f):
                 got = (runs(WEB, [f]), runs(MCP, [f]), python_runs([f]))
@@ -156,6 +156,30 @@ class PathFilterTest(unittest.TestCase):
     def test_an_unknown_path_runs_everything(self):
         self.check(["brand-new-folder/file.txt"], True, True, True)
         self.check(["Makefile"], True, True, True)
+
+    def test_notes_mockups_and_docs_tools_run_none_of_them(self):
+        # none of the three projects can read these (#3341); CannotReadTest below checks that it stays so
+        for f in ("release-notes/unbbayes.prs.mebn/1.fixed.md", "RELEASE.txt", "mkdocs.yml", "src/changes/changes.xml",
+                  "tools/checks/a.py", "tools/design-mockups/a.html", "tools/docs/a.py", "tools/docs-screenshots/A.java",
+                  "tools/gallery/a.py", "tools/mkdocs/a.py", "tools/plugin-check/a.sh", "tools/release/versions.txt",
+                  "tools/release/fragments.py", "tools/ci/test_select_jobs.py"):
+            with self.subTest(f):
+                self.check([f], False, False, False)
+
+    def test_a_workflow_file_runs_its_own_workflow_only(self):
+        self.check([".github/workflows/web.yml"], True, False, False)
+        self.check([".github/workflows/mcp-tests.yml"], False, True, False)
+        self.check([".github/workflows/python-quick.yml"], False, False, True)
+        self.check([".github/workflows/python.yml"], False, False, True)
+        self.check([".github/workflows/build.yml"], False, False, False)
+
+    def test_the_release_scripts_these_workflows_call_still_run_them(self):
+        self.check(["tools/release/web/install-pinned.sh"], True, True, True)
+        self.check(["tools/release/central/pom-version.sh"], True, True, True)
+
+    def test_files_outside_web_that_its_server_tests_read_run_web(self):
+        self.assertTrue(runs(WEB, ["deploy/cloudrun/service.yaml"]))  # PublicInstanceApiV1OffTest
+        self.assertTrue(runs(WEB, ["docs/design/rest-v1.md"]))  # ErrorCodesDocTest
 
     def test_a_mixed_pr_runs_what_any_file_needs(self):
         self.check(["docs/a.md", "web/client/src/App.tsx"], True, False, False)
@@ -191,6 +215,45 @@ class PathFilterTest(unittest.TestCase):
     def test_every_filter_starts_with_everything(self):
         for name in (WEB, MCP, PY_FULL, PY_QUICK):
             self.assertEqual("**", pr_patterns(name)[0], name)
+
+
+class CannotReadTest(unittest.TestCase):
+    """The files the lists leave out are not named by the code, tests and scripts of these workflows (#3341).
+
+    A hit means that a change to such a file could break the workflow without starting it: take the file off the
+    lists, or list the one file again after them (as docs/design/rest-v1.md).
+    """
+
+    REPO = Path(__file__).resolve().parents[2]
+    LEFT_OUT = re.compile(
+        r"release-notes/|RELEASE\.txt|mkdocs\.yml|src/changes|versions\.txt"
+        r"|tools/(?:checks|design-mockups|docs|docs-screenshots|gallery|mkdocs|plugin-check)/|tools/release/[\w-]+\.\w+")
+    READERS = ("web/server/src", "web/server/pom.xml", "web/client/src", "web/client/e2e", "web/client/package.json",
+               "web/Dockerfile", "mcp/src", "mcp/pom.xml", "python/src", "python/tests", "python/pyproject.toml",
+               "tools/release/web", "tools/release/central/pom-version.sh", "tools/ci/pull-image.sh",
+               "tools/ci/hub-pulls.sh", "tools/ci/drop-own-jars.sh", ".github/actions")
+    TEXT = {".java", ".ts", ".tsx", ".js", ".mjs", ".json", ".xml", ".py", ".toml", ".sh", ".yml", ".properties", ""}
+    COMMENT = re.compile(r"^\s*(?:#|//|/?\*|<!--)")
+
+    def test_no_reader_names_a_file_that_was_left_out(self):
+        hits, seen = [], 0
+        for reader in self.READERS:
+            top = self.REPO / reader
+            self.assertTrue(top.exists(), reader)
+            for f in [top] if top.is_file() else sorted(top.rglob("*")):
+                if not f.is_file() or f.suffix not in self.TEXT or "node_modules" in f.parts:
+                    continue
+                seen += 1
+                for n, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                    if self.LEFT_OUT.search(line) and not self.COMMENT.match(line):
+                        hits.append("%s:%d: %s" % (f.relative_to(self.REPO), n, line.strip()[:120]))
+        self.assertGreater(seen, 300)
+        self.assertEqual([], hits)
+
+    def test_the_check_sees_a_path(self):
+        self.assertTrue(self.LEFT_OUT.search('new File("../../release-notes/names.tsv")'))
+        self.assertTrue(self.LEFT_OUT.search("sh tools/release/check_latest.py"))
+        self.assertFalse(self.LEFT_OUT.search("sh tools/release/web/install-pinned.sh"))
 
 
 def on_block(text):
@@ -293,7 +356,7 @@ class PythonMatrixTest(unittest.TestCase):
     def test_what_only_feeds_the_package_runs_one_version(self):
         for f in ("testdata/parity/cases/a.json", "examples/bn/net/asia.net",
                   "src/test/java/unbbayes/parity/ParityCorpus.java", "pom.xml",
-                  "tools/ci/select_jobs.py", ".github/workflows/build.yml"):
+                  "tools/ci/select_jobs.py", ".github/actions/maven-setup/action.yml"):
             with self.subTest(f):
                 self.assertEqual((False, True), self.which([f]))
 

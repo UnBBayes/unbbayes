@@ -24,10 +24,26 @@ on:
       - '!web/**'
       - '!modules/**'
       - '!plugins/**'
+      - '!release-notes/**'
+      - '!RELEASE.txt'
+      - '!mkdocs.yml'
+      - '!src/changes/**'
+      - '!tools/checks/**'
+      - '!tools/design-mockups/**'
+      - '!tools/docs/**'
+      - '!tools/docs-screenshots/**'
+      - '!tools/gallery/**'
+      - '!tools/mkdocs/**'
+      - '!tools/plugin-check/**'
+      - '!tools/release/*'
+      - '!tools/ci/test_*.py'
+      - '!.github/workflows/**'
+      - '.github/workflows/mcp-tests.yml'
   # A PR skips this workflow only when every changed file is on the "cannot affect it" list below
   # (#1566): a pattern with ! removes files from the match, so anything not listed there still runs it.
-  # The server depends on the core (src/, lib/, pom.xml, .github/ ...) and reads examples/bn/ and
-  # docs/design/mcp-server.md (DocsToolListTest) and the two tutorials with their data (LearningIT), which are listed again after docs/**.
+  # The server depends on the core (src/, lib/, pom.xml, .github/actions/ ...) and reads examples/bn/,
+  # docs/design/mcp-server.md (DocsToolListTest) and the two tutorials with their data (LearningIT); those
+  # docs are listed again after docs/**. LearningIT's plug-in comes from tools/release/mcp/, which is not skipped.
   # Unlike build.yml, PRs from this repository are checked here too. Tests pin this list:
   # tools/ci/test_workflow_paths.py.
   pull_request:
@@ -44,6 +60,21 @@ on:
       - '!web/**'
       - '!modules/**'
       - '!plugins/**'
+      - '!release-notes/**'
+      - '!RELEASE.txt'
+      - '!mkdocs.yml'
+      - '!src/changes/**'
+      - '!tools/checks/**'
+      - '!tools/design-mockups/**'
+      - '!tools/docs/**'
+      - '!tools/docs-screenshots/**'
+      - '!tools/gallery/**'
+      - '!tools/mkdocs/**'
+      - '!tools/plugin-check/**'
+      - '!tools/release/*'
+      - '!tools/ci/test_*.py'
+      - '!.github/workflows/**'
+      - '.github/workflows/mcp-tests.yml'
   workflow_dispatch:
 
 # Read-only token: this workflow never writes to the repository.

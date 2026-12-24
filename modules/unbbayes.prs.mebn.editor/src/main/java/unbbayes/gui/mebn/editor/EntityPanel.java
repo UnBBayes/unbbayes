@@ -37,7 +37,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
  * and the nodes that use it; an entity has its name, its type and how many observations name it. It stays while the same
  * element is shown, and {@link #refresh} reads the model again, so that what is being typed isn't lost.
  */
-class EntityPanel extends JPanel {
+class EntityPanel extends TabPanel {
 
 	private static final long serialVersionUID = 1L;
 
@@ -160,7 +160,13 @@ class EntityPanel extends JPanel {
 		add(4, users);
 		JButton under = Look.button("addTypeUnder", words.get("addTypeUnder"), null);
 		under.addActionListener(e -> commands.addType(type));
-		add(18, under);
+		// always on: when the model uses the type, the status line says why it stays
+		JButton delete = Look.button("deleteType", words.get("menuDelete"), null);
+		delete.addActionListener(e -> commands.delete(type));
+		WrapRow buttons = new WrapRow();
+		buttons.add(under);
+		buttons.add(delete);
+		add(18, buttons);
 	}
 
 	/** The entities of an ordered type, with the buttons and keys that move them. */
@@ -248,11 +254,12 @@ class EntityPanel extends JPanel {
 	}
 
 	/** @return the type or the entity it shows */
+	@Override
 	Entity getElement() {
 		return element;
 	}
 
-	/** Reads the model again. */
+	@Override
 	final void refresh() {
 		name.refresh(element.getName());
 		if (element instanceof ObjectEntity) {
