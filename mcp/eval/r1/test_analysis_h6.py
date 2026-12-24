@@ -61,6 +61,26 @@ class H6(unittest.TestCase):
         self.assertAlmostEqual(r["without the engine"][h6.LEFT_OUT][h6.REGISTERED]["slope"], 0.0115, delta=0.001)
         self.assertEqual((r["unreadable_answers"], r["excluded_runs"]), ({"mcp": 0, "no-tools": 0},) * 2)
 
+    def test_what_stands_beside_the_tests(self):
+        r = h6.report(lines(self.growing))
+        self.assertTrue(r["statement"].startswith(h6.STATEMENT) and h6.LIMIT in r["statement"])
+        same = r["beside the tests"]["same kind, turns 4 and 8"]
+        self.assertAlmostEqual(same[self.ids[0]][0], 0.04 + 0.005)
+        self.assertAlmostEqual(same[self.ids[0]][1], 0.08 + 0.005)
+
+        def copied(arm, item, seed):                    # grows until turn 11, and the first answer again at turn 12
+            a = grown(0.01)
+            return RIGHT if arm == "mcp" else a[:11] + [a[0]]
+        r = h6.report(lines(copied))
+        self.assertIsNone(r["statement"])
+        self.assertAlmostEqual(r["beside the tests"]["slope without turn 12"][h6.REGISTERED], 0.01)
+        self.assertLess(r["without the engine"][h6.LEFT_OUT][h6.REGISTERED]["slope"], 0)
+
+    def test_a_conversation_that_broke_down_has_no_slope_beside(self):
+        r = h6.report(lines(lambda a, i, s: RIGHT if a == "mcp" else [None] * 12))
+        self.assertIn("not_computed", r["beside the tests"]["slope without turn 12"])
+        self.assertEqual(r["beside the tests"]["same kind, turns 4 and 8"][self.ids[0]], (None, None))
+
     def test_the_registered_model_against_least_squares(self):
         import numpy as np
         table = {c: {t: 0.01 * t + 0.02 * ((3 * i + 7 * j) % 5) for j, t in enumerate(h6.TURNS)} for i, c in enumerate("abcd")}

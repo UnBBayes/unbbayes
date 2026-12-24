@@ -20,8 +20,10 @@ Choices that section 7 leaves open (deviations log):
 - An identity with an answer that can't be read has no residual. For `mcp` it counts as 1, the largest possible, because section 7 scores such an
   answer as wrong. For `no-tools` that would help H6 when a model breaks down late, so the slope must pass with these left out and with 1.
 - A conversation whose runs were all excluded leaves its arm's part without a result, which counts as not shown.
-- Each identity belongs to one turn, so its kind and its turn can't be told apart: "grows with the turn" can also mean that later identities
-  are harder. The report has the mean residual of each identity.
+- Each identity belongs to one turn, so its kind and its turn can't be told apart. So the report's sentence is fixed (STATEMENT and LIMIT): it
+  doesn't say that answers drift, or that the turn is the cause. Beside the tests, and deciding nothing, stand the mean residual of each
+  identity, two identities of the same kind at turns 4 and 8 (SAME_KIND), and the slope without turn 12, whose question is the first one
+  again: there a model can copy its first answer, which hides growth.
 """
 import statistics
 
@@ -36,6 +38,9 @@ BOUND, ALPHA = 0.01, 0.05
 IDENTITY_AT = {max(used): name for name, used in t4.IDENTITIES.items()}
 TURNS = tuple(sorted(IDENTITY_AT))
 REGISTERED, BY_CONVERSATION = "one intercept per conversation", "one slope per conversation"
+SAME_KIND = ("total-probability S1", "total-probability S2")          # they share the first question
+STATEMENT = "without the engine, the identities checked later were further off"
+LIMIT = "each identity belongs to one turn, so this can't tell a later turn from a harder identity"
 LEFT_OUT, AS_ONE = "unreadable left out", "unreadable as 1"
 
 
@@ -93,6 +98,18 @@ def slopes(table):
     return dict(out, each=dict(zip(table, own)))
 
 
+def beside(table):
+    """The two descriptions of `no-tools` beside its tests, from a table with the unreadable ones left out."""
+    first, second = (max(t4.IDENTITIES[name]) for name in SAME_KIND)
+    without_last = {c: {t: r for t, r in by_turn.items() if t != TURNS[-1]} for c, by_turn in table.items()}
+    try:
+        slope = {k: v["slope"] for k, v in slopes(without_last).items() if k != "each"}
+    except results.ResultError as e:
+        slope = {"not_computed": str(e)}
+    return {"same kind, turns %d and %d" % (first, second): {c: (r.get(first), r.get(second)) for c, r in table.items()},
+            "slope without turn %d" % TURNS[-1]: slope}
+
+
 def report(lines):
     """H6 for one model. All of its T4 conversations must have their lines (analysis_h2.all_in)."""
     lines = mixed.all_in(lines, task="T4")
@@ -107,6 +124,8 @@ def report(lines):
             "verdict": {"stays below %g with the engine" % BOUND: "shown" if stays else "not shown",
                         "grows with the turn without it": "shown" if grows else "not shown"},
             "h6_holds": stays and grows,
+            "statement": "%s (%s)" % (STATEMENT, LIMIT) if grows else None,
+            "beside the tests": beside(values(lines, "no-tools")),
             "mean_residual": {a: {IDENTITY_AT[t]: statistics.fmean(v) if v else None for t in TURNS
                                   for v in [[r[t] for r in values(lines, a).values() if t in r]]} for a in ("mcp", "no-tools")},
             "unreadable_answers": {a: sum(x is None for l in counted if l["arm"] == a and not l.get("excluded") for x in l["answers"])
