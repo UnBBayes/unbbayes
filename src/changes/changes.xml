@@ -85,6 +85,12 @@
 			<action dev="Rommel Carvalho" type="update" issue="2617">
 				Plug-in PR-OWL 2 1.2.15: queries that name an individual (inverse P value i, P value i, {i}) run 2 to 3 times faster with the Protege knowledge base, with the same answers. They are answered from the reasoner's property values instead of one HermiT satisfiability test per individual of the ontology.
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2694">
+				Plug-ins Monte Carlo Simulation 1.2.1 and PRM (RU) 0.3.1 are faster: empirical-distribution sampling computes its bin bounds once and buffers its files, and PRM (RU) reads the database schema once per connection.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2778">
+				Plug-in MEDG 0.1.1: a query no longer saves its network (XMLBIF) and its log under examples/MEBN/SSBN of the working folder unless asked. To save again: unbbayes.prs.mebn.ssbn.util.SSBNDebugInformationUtil.save=true in application.properties or as a system property. (2778)
+			</action>
 		</release>
 		<release version="4.51.1" date="unreleased" description="Fixes after 4.51.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="2916">
