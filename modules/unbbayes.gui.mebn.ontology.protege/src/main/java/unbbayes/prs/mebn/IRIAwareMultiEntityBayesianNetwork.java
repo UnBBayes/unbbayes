@@ -6,9 +6,16 @@ package unbbayes.prs.mebn;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
 
 import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.OWLAxiom;
+import org.semanticweb.owlapi.model.OWLOntology;
+
+import unbbayes.io.mebn.owlapi.IOWLAPIStorageImplementorDecorator;
 
 /**
  * This is a MEBN containing a map from MEBN elements (e.g. resident nodes, input nodes,
@@ -27,7 +34,8 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	
 	private Map<Object, IRI> iriMap = new HashMap<Object, IRI>();
 	
-	private Map<ResidentNode, IRI> defineProbabilityOfMap = new HashMap<ResidentNode, IRI>();
+	/** By the node itself: nodes with the same name are equal, and a renamed node has another hash, so that a HashMap lost its link (#2217). */
+	private Map<ResidentNode, IRI> defineProbabilityOfMap = new IdentityHashMap<ResidentNode, IRI>();
 
 	private Map<Argument, Collection<IRI>> isSubjectOfMap = new HashMap<Argument, Collection<IRI>>();
 	private Map<Argument, Collection<IRI>> isObjectInMap = new HashMap<Argument, Collection<IRI>>();
@@ -47,6 +55,54 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 */
 	public static MultiEntityBayesianNetwork getInstance(String name) {
 		return new IRIAwareMultiEntityBayesianNetwork(name);
+	}
+
+	/**
+	 * The OWL property of each node, how its arguments fit, what the ontology imports, and what it says about classes and
+	 * properties, which Protégé's tab can change: without this, UnBBayes would close the window without a question after only one
+	 * of these was changed (#2217). A MEBN before 1.25.0 doesn't ask for it.
+	 * <p>
+	 * Individuals aren't in it, because a knowledge base adds its findings to the ontology, and those are no change of the model.
+	 */
+	protected Object getFormatContent() {
+		return formatContent(this);
+	}
+
+	/** Lets a model of another kind, which has just been put in an ontology, tell its links and definitions as {@link #getFormatContent()} does. */
+	public static void tellFormatContent(final MultiEntityBayesianNetwork mebn) {
+		if (!(mebn instanceof IRIAwareMultiEntityBayesianNetwork)) {
+			// the property's name as text: a MEBN before 1.25.0 doesn't have the constant
+			mebn.addProperty("unbbayes.prs.mebn.MultiEntityBayesianNetwork.formatContent", (Supplier<Object>) () -> formatContent(mebn));
+		}
+	}
+
+	private static Object formatContent(MultiEntityBayesianNetwork mebn) {
+		Map<String, Object> content = new HashMap<String, Object>();
+		for (MFrag mfrag : mebn.getDomainMFragList()) {
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				content.put("property/" + node.getName(), getDefineUncertaintyFromMEBN(mebn, node));
+				for (Argument argument : node.getArgumentList()) {
+					String key = "/" + node.getName() + "/" + argument.getArgNumber();
+					content.put("subject" + key, copy(getIsSubjectFromMEBN(mebn, argument)));
+					content.put("object" + key, copy(getIsObjectFromMEBN(mebn, argument)));
+				}
+			}
+		}
+		if (mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
+			OWLOntology ontology = ((IOWLAPIStorageImplementorDecorator) mebn.getStorageImplementor()).getAdaptee();
+			if (ontology != null) {
+				content.put("imports", new HashSet<Object>(ontology.getImportsDeclarations()));
+				Set<OWLAxiom> definitions = new HashSet<OWLAxiom>(ontology.getAxioms());
+				definitions.removeIf(axiom -> !axiom.getIndividualsInSignature().isEmpty());
+				content.put("definitions", definitions);
+			}
+		}
+		return content;
+	}
+
+	/** @return a set of its own, because the maps' collections change; an argument that nothing is said about may have none or an empty one */
+	private static Collection<IRI> copy(Collection<IRI> some) {
+		return some == null ? new HashSet<IRI>() : new HashSet<IRI>(some);
 	}
 
 //	/* (non-Javadoc)
@@ -103,6 +159,22 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	}
 	
 	/**
+	 * A model of another kind, such as a new one that was saved as PR-OWL 2, can't keep links to OWL properties. It has a model of this
+	 * class as a property, only to keep them.
+	 * @return the model that keeps the links of mebn: itself if it can; null if it has none yet, unless create is true
+	 */
+	private static MultiEntityBayesianNetwork linksOf(MultiEntityBayesianNetwork mebn, boolean create) {
+		if (mebn == null || mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
+			return mebn;
+		}
+		String name = IRIAwareMultiEntityBayesianNetwork.class.getName() + "#links";
+		if (create && mebn.getProperty(name) == null) {
+			mebn.addProperty(name, new IRIAwareMultiEntityBayesianNetwork(mebn.getName()));
+		}
+		return (MultiEntityBayesianNetwork) mebn.getProperty(name);
+	}
+
+	/**
 	 * This is an adaptor to add a key-value to {@link #getDefineUncertaintyOfMap()} if mebn is a {@link IRIAwareMultiEntityBayesianNetwork}.
 	 * The "definesUncertaintyOf" property (the one that associates  
 	 * a resident node to an OWL property) of the PR-OWL2 definition will be implemented
@@ -113,9 +185,10 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * @deprecated static methods are deprecated
 	 */
 	public static void addDefineUncertaintyToMEBN(MultiEntityBayesianNetwork mebn, ResidentNode key, IRI value) {
+		mebn = linksOf(mebn, true);
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
 			if (((IRIAwareMultiEntityBayesianNetwork)mebn).getDefineUncertaintyOfMap() == null) {
-				((IRIAwareMultiEntityBayesianNetwork)mebn).setDefineUncertaintyOfMap(new HashMap<ResidentNode, IRI>());
+				((IRIAwareMultiEntityBayesianNetwork)mebn).setDefineUncertaintyOfMap(new IdentityHashMap<ResidentNode, IRI>());
 			}
 			((IRIAwareMultiEntityBayesianNetwork)mebn).getDefineUncertaintyOfMap().put(key, value);
 		}
@@ -132,6 +205,7 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * @deprecated static methods are deprecated
 	 */
 	public static void addSubjectToMEBN(MultiEntityBayesianNetwork mebn, Argument key, IRI value) {
+		mebn = linksOf(mebn, true);
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
 			Map<Argument, Collection<IRI>> map =((IRIAwareMultiEntityBayesianNetwork)mebn).getIsSubjectOfMap();
 			if (map == null) {
@@ -158,6 +232,7 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * @deprecated static methods are deprecated
 	 */
 	public static void addObjectToMEBN(MultiEntityBayesianNetwork mebn, Argument key, IRI value) {
+		mebn = linksOf(mebn, true);
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
 			Map<Argument, Collection<IRI>> map =((IRIAwareMultiEntityBayesianNetwork)mebn).getIsObjectInMap();
 			if (map == null) {
@@ -184,6 +259,7 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * @deprecated static methods are deprecated
 	 */
 	public static void clearObjectMappingOfMEBN(MultiEntityBayesianNetwork mebn, Argument key) {
+		mebn = linksOf(mebn, true);
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
 			if (((IRIAwareMultiEntityBayesianNetwork)mebn).getIsObjectInMap() != null) {
 				if (key == null) {
@@ -207,6 +283,7 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * @deprecated static methods are deprecated
 	 */
 	public static void clearSubjectMappingOfMEBN(MultiEntityBayesianNetwork mebn, Argument key) {
+		mebn = linksOf(mebn, true);
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
 			if (((IRIAwareMultiEntityBayesianNetwork)mebn).getIsSubjectOfMap() != null) {
 				if (key == null) {
@@ -229,6 +306,7 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * @deprecated static methods are deprecated
 	 */
 	public static IRI getDefineUncertaintyFromMEBN(MultiEntityBayesianNetwork mebn, Object key) {
+		mebn = linksOf(mebn, false);
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
 			if (((IRIAwareMultiEntityBayesianNetwork)mebn).getDefineUncertaintyOfMap() != null) {
 				return ((IRIAwareMultiEntityBayesianNetwork)mebn).getDefineUncertaintyOfMap().get(key);
@@ -245,6 +323,7 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * @deprecated static methods are deprecated
 	 */
 	public static Collection<IRI> getIsSubjectFromMEBN(MultiEntityBayesianNetwork mebn, Argument key) {
+		mebn = linksOf(mebn, false);
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
 			if (((IRIAwareMultiEntityBayesianNetwork)mebn).getIsSubjectOfMap() != null) {
 				return ((IRIAwareMultiEntityBayesianNetwork)mebn).getIsSubjectOfMap().get(key);
@@ -261,6 +340,7 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * @deprecated static methods are deprecated
 	 */
 	public static Collection<IRI> getIsObjectFromMEBN(MultiEntityBayesianNetwork mebn, Argument key) {
+		mebn = linksOf(mebn, false);
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
 			if (((IRIAwareMultiEntityBayesianNetwork)mebn).getIsObjectInMap() != null) {
 				return ((IRIAwareMultiEntityBayesianNetwork)mebn).getIsObjectInMap().get(key);

@@ -197,6 +197,11 @@ public final class Lpd2Parser {
 	// ---- the text as tokens
 
 	private static List<Token> tokens(String s) {
+		return tokens(s, new ArrayList<int[]>());
+	}
+
+	/** @param comments gets the start and end of each comment */
+	private static List<Token> tokens(String s, List<int[]> comments) {
 		List<Token> out = new ArrayList<Token>();
 		int i = 0;
 		while (i < s.length()) {
@@ -206,6 +211,7 @@ public final class Lpd2Parser {
 				i++;
 			} else if (s.startsWith("//", i)) {
 				i = endOfLine(s, i);
+				comments.add(new int[] { from, i });
 			} else if (isLetter(c) || Character.isLetter(c)) {
 				int simple = endOfWord(s, i);
 				while (i < s.length() && Character.isUnicodeIdentifierPart(s.charAt(i))) {
@@ -233,6 +239,24 @@ public final class Lpd2Parser {
 			}
 		}
 		out.add(new Token(Type.END, "", s.length(), s.length()));
+		return out;
+	}
+
+	/** @return the start and end of each name, keyword and number, in the order of the text; formatting a script changes none of them */
+	static List<int[]> words(String script) {
+		List<int[]> out = new ArrayList<int[]>();
+		for (Token token : tokens(script)) {
+			if (token.type == Type.WORD || token.type == Type.QUOTED || token.type == Type.NUMBER) {
+				out.add(new int[] { token.start, token.end });
+			}
+		}
+		return out;
+	}
+
+	/** @return the start and end of each comment, without its line break, in the order of the text */
+	static List<int[]> comments(String script) {
+		List<int[]> out = new ArrayList<int[]>();
+		tokens(script, out);
 		return out;
 	}
 

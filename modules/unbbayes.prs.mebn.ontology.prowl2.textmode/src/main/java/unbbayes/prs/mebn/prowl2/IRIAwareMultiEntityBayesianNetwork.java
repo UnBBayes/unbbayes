@@ -5,12 +5,17 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import javax.annotation.Nonnull;
 
 import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.OWLOntology;
 
+import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIStorageImplementorDecorator;
 import unbbayes.prs.mebn.Argument;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
 
@@ -72,6 +77,48 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 */
 	public static MultiEntityBayesianNetwork getInstance(String name) {
 		return new IRIAwareMultiEntityBayesianNetwork(name);
+	}
+
+	/**
+	 * The OWL property of each node, how its arguments fit, and what the ontology imports: without this, UnBBayes would close
+	 * the window without a question after only one of these was changed (#2217). A MEBN before 1.25.0 doesn't ask for it.
+	 */
+	protected Object getFormatContent() {
+		return formatContent(this);
+	}
+
+	/** Lets a model of another kind, which has just been put in an ontology, tell its links and imports as {@link #getFormatContent()} does. */
+	public static void tellFormatContent(MultiEntityBayesianNetwork mebn) {
+		if (!(mebn instanceof IRIAwareMultiEntityBayesianNetwork)) {
+			// the property's name as text: a MEBN before 1.25.0 doesn't have the constant
+			mebn.addProperty("unbbayes.prs.mebn.MultiEntityBayesianNetwork.formatContent", (Supplier<Object>) () -> formatContent(mebn));
+		}
+	}
+
+	private static Object formatContent(MultiEntityBayesianNetwork mebn) {
+		Map<String, Object> content = new HashMap<String, Object>();
+		for (MFrag mfrag : mebn.getDomainMFragList()) {
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				content.put("property/" + node.getName(), getDefineUncertaintyFromMEBN(mebn, node));
+				for (Argument argument : node.getArgumentList()) {
+					String key = "/" + node.getName() + "/" + argument.getArgNumber();
+					content.put("subject" + key, copy(getIsSubjectFromMEBN(mebn, argument)));
+					content.put("object" + key, copy(getIsObjectFromMEBN(mebn, argument)));
+				}
+			}
+		}
+		if (mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
+			OWLOntology ontology = ((IOWLAPIStorageImplementorDecorator) mebn.getStorageImplementor()).getAdaptee();
+			if (ontology != null) {
+				content.put("imports", ontology.importsDeclarations().collect(Collectors.toSet()));
+			}
+		}
+		return content;
+	}
+
+	/** @return a set of its own, because the maps' collections change; an argument that nothing is said about may have none or an empty one */
+	private static Collection<IRI> copy(Collection<IRI> some) {
+		return some == null ? new HashSet<IRI>() : new HashSet<IRI>(some);
 	}
 
 //	/* (non-Javadoc)

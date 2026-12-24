@@ -567,7 +567,7 @@ public final class Lpd2Checker {
 		}
 		if (!row.normalized) {
 			sum(row, values, rest && !states.containsAll(model.type.values), scope);
-		} else if (total(values, scope, true) != null && total(values, scope, true) == 0) {
+		} else if (!rest && total(values, scope, true) != null && total(values, scope, true) == 0) {
 			error(Code.WRONG_SUM, row, "NothingToNormalize");
 		}
 	}

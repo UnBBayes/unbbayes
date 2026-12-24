@@ -15,6 +15,35 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
     recent networks and which ones you own in this browser's local storage.
     Copies you run yourself send nothing.
 
+## What's new in 1.2.0
+
+- **Sign in, and your networks are yours** (#1347, #1349). On a server with sign-in, a network belongs to the account that made it, and nobody
+  else can open it until you share it. You sign in with Google, GitHub or what else the server offers. UnBBayes gets no password and keeps no
+  e-mail address. [Step 11 of the tutorial](../tutorials/web.md#11-sign-in-and-share-your-network) shows the way in, and
+  [Guests and accounts](#guests-and-accounts) has the rest.
+- **Try it without an account** (#1348). A guest has up to 3 networks, each kept for 7 days after the last edit, and can keep them by signing in.
+- **Share a network** (#1349) with a link to view or to edit, with or without an end date. People who sign in can join. You see who they are, change what
+  they may do, or remove them. Whoever may only view can open a copy of their own to try evidence.
+- **My networks, Shared with me and Gallery** (#1349) are tabs of the start page. A deleted network can be restored for 7 days.
+- **Delete your account** (#3824) yourself, with all its networks, on the [account page](#delete-your-account).
+- **API tokens** (#1352) let a script or the Python client work with your networks, to read or also to write:
+  [step 7 of the REST tutorial](../tutorials/web-rest.md#7-on-a-server-with-sign-in-use-a-token).
+- **Your edits survive a lost sign-in** (#3075, #3376): they stay in the browser for 30 days and are made when you sign in again, but
+  never over something that somebody else changed since.
+- **On a phone** (#3645) the editor no longer scrolls sideways, and the **⋯** menu has the commands that don't fit in the top bar:
+  [try it](../tutorials/web-build.md#10-on-a-phone). **Fit the network on screen** (#3638) shows every node, with a free edge around them.
+- **More people behind one internet connection** (#3592): limits count each person, and an editor that finds no room says so and connects by itself later.
+- **Open a gallery model or a file on the web** (#1800): **From the gallery or a URL…**, on the start page and in the **File** menu. Each model shows its licence
+  and its source first. [Step 4 of the tutorial](../tutorials/web-build.md#4-bring-files-in-take-them-out-print) opens one.
+- **Influence diagrams:** an option that the evidence rules out says **impossible** (#3490), a decision already made says which option was chosen
+  (#3521), and with several decisions each one shows the best expected utility you can still reach (#3531).
+  A **?** marks a decision whose values can't be told yet, because evidence depends on another open decision (#3528).
+- **Corrected numbers in influence diagrams** (#3488, #3491): in 1.1.0, P(evidence) and the probabilities of the chance nodes were wrong while a decision was open and
+  evidence depended on it (an observed state could show 50%), and a utility with no connection to the decision wasn't counted.
+  If you used such numbers from 1.1.0, open the network again and check them.
+- **For operators:** sign-in is off until you [turn it on](../developer/web-hosting.md#sign-in-on-your-own-server), and with it off
+  the server works as before. The update adds tables to the database, so make a backup first.
+
 ## What's new in 1.1.0
 
 - **A REST API for scripts** (#1315, #1463 to #1467). `/api/v1` is the public, versioned contract that scripts and the
@@ -96,6 +125,8 @@ may have, 1000 by default).
 - **New network** starts an empty network.
 - **Open a file…** (or drop a file on the page) imports a Hugin `.net`, a Netica `.dne` or an XMLBIF
   `.xml` file.
+- **From the gallery or a URL…** opens one of 11 classic models, with its authors, licence and source, or a file at any `https` address. Your browser
+  downloads it, never the server. The **File** menu of the editor has it too.
 - **Examples** opens a copy of the chest clinic (Asia), the sprinkler, the oil wildcatter or Alarm.
   Every visitor gets a copy of their own, so what you enter or change is never seen by another visitor
   who opens the same example. Opening it again in this browser reopens your copy as long as you have not
@@ -331,7 +362,7 @@ Everyone who has the network open sees each change at once, evidence included.
 
 ### Your account
 
-**Account and sign-in** in the account menu has three parts:
+**Account and sign-in** in the account menu has four parts:
 
 ![The account page](../assets/user-guide/web/account.png#only-light)
 ![The account page](../assets/user-guide/web/account-dark.png#only-dark)
@@ -340,6 +371,20 @@ Everyone who has the network open sees each change at once, evidence included.
 - **Sign-in methods:** link a second one. If you lose your Google or GitHub account and have no other way in, nobody can open your
   UnBBayes account for you.
 - **Sessions:** **Sign out everywhere** signs out this browser and all others. API tokens go on working until you revoke them.
+- **Delete account** (#3824): see below.
+
+#### Delete your account
+
+**Delete account…** can't be undone. A dialog first says what goes with the account, and you type your display name to confirm. If you signed in more than 10 minutes ago,
+it asks you to sign in again.
+
+- **To keep a network,** [export it](#copy-paste-export-and-print) first. Deleting the account deletes all your networks. The people you shared them with
+  can't open them any more, and the dialog names those networks.
+- **At once,** your name, the IDs from your sign-in providers, your share links and your API tokens are deleted. You leave the networks that others shared with you;
+  what you changed there stays.
+- **Your networks** close at once and can't be restored. The server deletes them for good after the number of days that the dialog says, 7 on the public copy.
+- **You can sign in again** later with the same Google or GitHub account. You then get a new, empty account.
+
 
 ### API tokens
 
@@ -376,6 +421,7 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
 
 - **Continuous nodes are read-only:** a network with continuous nodes opens and shows each node's distribution, but
   the web editor cannot change those nodes or compute beliefs for such a network yet; use the desktop program.
+- **Deleting your account deletes your shared networks too.** You can't hand them over to somebody else yet, or download everything in one step (#3825).
 - **REST API v1 on the public copy:** only while sign-in is on there, with an [API token](#api-tokens). On a server without sign-in
   every REST caller is the same anonymous author, `rest`.
 - **Not in the web editor yet:** learning from data and the plug-ins (MEBN, OOBN, MSBN, PRM and others)

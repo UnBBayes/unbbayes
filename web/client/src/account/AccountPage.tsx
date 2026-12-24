@@ -1,5 +1,5 @@
-// The account page, /account (docs/design/web-sign-in-ux.md §9): name, sign-in methods and sessions. Downloading and
-// deleting the account's data come with #1341.
+// The account page, /account (docs/design/web-sign-in-ux.md §9): name, sign-in methods, sessions and deleting
+// the account. Downloading its data comes with #3825.
 
 import { useEffect, useState, type FormEvent } from 'react';
 
@@ -8,6 +8,7 @@ import { SiteFooter } from '../privacy/SiteFooter';
 import { TopBar } from '../shell/Shell';
 import { START_PAGE, rename, signOutEverywhere, unlink, waysIn, AccountError, type Account } from './account';
 import { useAccount } from './AccountProvider';
+import { DeleteAccount } from './DeleteAccount';
 import { ProviderForm, ProviderMark, useLeaving } from './ProviderForm';
 import { TOKENS_PAGE } from './tokens';
 
@@ -33,6 +34,7 @@ export function AccountPage({ messages, fetcher = fetch, leave = (url) => locati
               <Name account={account} messages={messages} fetcher={fetcher} />
               <Methods account={account} messages={messages} fetcher={fetcher} />
               <Sessions messages={messages} fetcher={fetcher} leave={leave} />
+              <DeleteAccount account={account} messages={messages} fetcher={fetcher} leave={leave} />
             </>
           ) : (
             <section>

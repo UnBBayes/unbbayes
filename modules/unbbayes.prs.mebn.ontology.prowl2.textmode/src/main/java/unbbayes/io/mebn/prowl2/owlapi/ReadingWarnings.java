@@ -34,6 +34,17 @@ public final class ReadingWarnings {
 	/** {@link LoadWarning#getCode()}: a part of a context node's condition isn't in the file (#3564). */
 	public static final String INCOMPLETE_CONDITION = "IncompleteCondition";
 
+	/** {@link LoadWarning#getCode()}: the .ubf file ends too early (#3502). The words are those of MEBN's own reader. */
+	public static final String UBF_INCOMPLETE = "UbfIncomplete";
+
+	/** {@link LoadWarning#getCode()}: the .ubf file gives some entities, such as time steps, no place in their order (#3502). */
+	public static final String ORDER_INCOMPLETE = "UbfOrderIncomplete";
+
+	static final String NAMES_MORE = "UbfNamesMore";
+
+	/** So many names are shown in a list at most. */
+	private static final int LONGEST_LIST = 12;
+
 	/** MEBN 1.24.0 and later tell the user about incomplete conditions, whatever read the model. */
 	private static final String MESSAGE_OF_MEBN = "unbbayes.gui.mebn.IncompleteConditionsMessage";
 
@@ -41,11 +52,21 @@ public final class ReadingWarnings {
 
 	/** @param arguments the names that the message of the code asks for */
 	public void add(String code, Object... arguments) {
-		String text = ResourceController.newInstance().getBundle(ReadingWarningsResources.class.getName(),
-				Locale.getDefault(), ReadingWarnings.class.getClassLoader()).getString(code);
-		LoadWarning warning = new LoadWarning(code, MessageFormat.format(text, arguments));
+		LoadWarning warning = new LoadWarning(code, text(code, arguments));
 		System.err.println(warning);
 		warnings.add(warning);
+	}
+
+	private static String text(String key, Object... arguments) {
+		return MessageFormat.format(ResourceController.newInstance().getBundle(ReadingWarningsResources.class.getName(),
+				Locale.getDefault(), ReadingWarnings.class.getClassLoader()).getString(key), arguments);
+	}
+
+	/** @return the names in one line; of a long list, the first ones and how many more there are */
+	public static String list(Collection<String> names) {
+		int shown = names.size() > LONGEST_LIST ? LONGEST_LIST - 1 : names.size();
+		String first = String.join(", ", new ArrayList<String>(names).subList(0, shown));
+		return shown == names.size() ? first : text(NAMES_MORE, first, names.size() - shown);
 	}
 
 	/** @return a copy, in the order in which they were found */

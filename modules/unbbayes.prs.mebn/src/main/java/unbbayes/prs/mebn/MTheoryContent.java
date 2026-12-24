@@ -41,6 +41,10 @@ final class MTheoryContent {
 		parts.put("name", text(model.getName()));
 		parts.put("description", text(model.getDescription()));
 		parts.put("label", text(model.getLabel()));
+		Object format = model.getFormatContent();
+		if (format != null) {
+			parts.put("format", format);
+		}
 		for (MFrag mfrag : model.getDomainMFragList()) {
 			content.addMFrag(mfrag);
 		}

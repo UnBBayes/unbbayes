@@ -88,7 +88,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     - a database, and `allowed-origins` unless it listens on this computer only.
     `POST /auth/login/<provider>` starts a sign-in, `POST /auth/logout` ends it, and `GET /api/account` says who is signed
     in. `POST /account/link/<provider>` adds a provider to the account; `PATCH /api/account`,
-    `DELETE /api/account/identities/<provider>` and `POST /api/account/sign-out-everywhere` change it. These are the
+    `DELETE /api/account/identities/<provider>` and `POST /api/account/sign-out-everywhere` change it. `DELETE /api/account` deletes it, after a recent sign-in, and
+    `GET /api/account/deletion` says before what that would delete (#3824). These are the
     editor's own calls, not part of the public API. The editor shows its sign-in button, account menu and `/account` page
     only when `/api/info` says `signIn: true`. Behind a proxy that ends TLS, set `unbbayes.web.trust-proxy=true`; do not set `server.forward-headers-strategy`.
 
@@ -101,7 +102,7 @@ issue #525). Phase 1, the service, is tracked in #715.
     | share | nobody: claim it first | nobody | its owner |
 
     Anyone else gets `404 unknown_network`, exactly as for an id that does not exist; a WebSocket is closed with 4401
-    (not signed in) or 4403 (signed in). Signing out closes the editors that sign-in opened, with 4401; a session that
+    (not signed in, with the reason `account deleted` if that is why) or 4403 (signed in). Signing out closes the editors that sign-in opened, with 4401; a session that
     expires closes them within the hour. With no room for one more editor it is closed with 4429 (this person's limit), 4430
     (the address's) or 4431 (the whole server's), sign-in on or off (`docs/developer/web-limits.md`). A visitor who creates or
     imports a network in the editor becomes a guest, with smaller limits and a cookie that opens it again (#1348,

@@ -17,6 +17,7 @@ import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.compiler.Compiler;
 import unbbayes.prs.mebn.compiler.ICompiler;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Parser;
+import unbbayes.prs.mebn.compiler.lpd.LpdTableWarning;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.ssbn.ContextFatherSSBNNode;
 import unbbayes.prs.mebn.ssbn.ILiteralEntityInstance;
@@ -319,7 +320,7 @@ public class CPTForSSBNNodeGenerator {
 		}
 
 		int indexEntity = -1; 
-		Set<String> tableWarnings = new LinkedHashSet<String>();
+		Set<LpdTableWarning> tableWarnings = new LinkedHashSet<LpdTableWarning>();
 
 		for(ILiteralEntityInstance entity: contextFather.getPossibleValues()){
 
@@ -402,7 +403,7 @@ public class CPTForSSBNNodeGenerator {
 				firstEvaluateOK = true; 
 			}
 		}	
-		ssbnNode.setTableWarnings(new ArrayList<String>(tableWarnings));
+		ssbnNode.setTableWarnings(new ArrayList<LpdTableWarning>(tableWarnings));
 
 		// Print the Column Valid for debug
 		if(debugMethod) {
