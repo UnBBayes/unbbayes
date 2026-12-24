@@ -5,7 +5,7 @@
  "new_class_seconds": 10,
  "job": {"over_p50_ratio": 1.20, "over_p50_seconds": 30},
  "job_unknown_speed": {"over_p90_times": 3, "over_seconds": 120},
- "main_newest": {"builds": 10, "at_least": 5, "look_back": 60, "over_ratio": 1.25, "over_seconds": 5},
+ "main_newest": {"builds": 10, "at_least": 5, "look_back": 60, "over_ratio": 1.25, "over_seconds": 5, "time_limit_seconds": 120},
  "job_limit_seconds": 300,
  "known_debt_jobs": ["modules shard (rest)", "newer-java", "plugins"],
  "run_wall_seconds": 300,

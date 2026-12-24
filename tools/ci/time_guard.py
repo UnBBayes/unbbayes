@@ -34,8 +34,8 @@ The second look (#2686, 2026-12-24): the baseline is made once a night, and a sl
 every later pull request. It made 7 of 50 merged pull requests look guilty. So with --newest, when a flag may fail, the guard reads
 main's newest merge queue Builds that ended before this Build started: 10 that ran the flagged job. The flag may only fail when
 the time, divided by the runner's speed, is also above the slowest of those by more than 25% and more than 5 s. Otherwise it
-stays in the table with "main already has this". When those Builds can't be read, or fewer than 5 of them ran the job, the flag is
-only reported.
+stays in the table with "main already has this". When those Builds can't be read within 2 minutes, or fewer than 5 of them ran the
+job, the flag is only reported.
 
 Report-only by default: the exit code is 0 whatever it finds. With --enforce it is 1 when a flag that may fail fired,
 unless the PR carries the label ci-time:accepted (set only by the Uber TL, with the reason on the PR). Flags of the
@@ -46,6 +46,7 @@ import argparse
 import importlib.util
 import json
 import os
+import signal
 import statistics
 import subprocess
 import sys
@@ -220,14 +221,22 @@ def second_look(flags, speed, builds, t):
 
 
 def read_newest(flags, run_folder, cache, t):
-    """main's newest Builds for second_look, or None when they can't be read: the guard never fails for want of data."""
+    """main's newest Builds for second_look, or None when they can't be read, or not in time: the guard never fails for want of
+    data. The time limit is an alarm, so it also ends a call that hangs; its own job would be stopped as failed after 5 minutes."""
     n = t["main_newest"]
     shards = {flagged_shard(f) for f in flags if f["fails"] and not f.get("new_job")}
+    def late(*_):
+        raise TimeoutError(f"not done after {n['time_limit_seconds']} s")
+    before = signal.signal(signal.SIGALRM, late)
+    signal.setitimer(signal.ITIMER_REAL, n["time_limit_seconds"])
     try:
         return [current(load_run(d)) for d in cb.newest(run_folder, sorted(shards), cache, n["builds"], n["look_back"])]
     except (subprocess.SubprocessError, zipfile.BadZipFile, OSError, ValueError, KeyError) as e:
         print(f"time_guard: main's newest Builds could not be read ({type(e).__name__}: {e})", file=sys.stderr)
         return None
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, before)
 
 
 def verdict(flags, labels, t, enforce):
