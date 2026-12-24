@@ -96,8 +96,9 @@ one per attribute, one 0/1 column per subclass) and, for generated data, `truth.
 - A learned theory's query can be too large for exact inference in UnBBayes (its junction tree does not fit in memory). Then select **Grounded Gibbs Sampling** as the SSBN algorithm in UnBBayes (it needs three plug-ins: MEBN Gibbs, Gibbs sampling and Monte Carlo sampling, see [Install the MEBN plug-in](../../docs/tutorials/mebn.md#install-the-mebn-plug-in)) and check its warnings (R-hat and standard error); see [docs/export-mtheory.md](docs/export-mtheory.md) and the [MEBN tutorial, step 6](../../docs/tutorials/mebn.md#6-another-ssbn-algorithm-gibbs-sampling).
 - Arc probabilities are posterior inclusion probabilities under a uniform inclusion prior: there is no
   elicited prior in this release. Recall of planted arcs is partial on small data.
-- The numbers of the pilot (`pilot/`) and of the confirmation run all come from generated data. The confirmation run of release 0.1.0
-  (H1, H2 and H6 supported) is described in [docs/release-0.1.0.md](docs/release-0.1.0.md); nothing here has run on real data.
+- The numbers of the pilot (`pilot/`) and of the confirmation run of release 0.1.0 (H1, H2 and H6 supported, see
+  [docs/release-0.1.0.md](docs/release-0.1.0.md)) all come from generated data. H5, held-out prediction, ran on three real databases
+  on 23 December 2026 and is inconclusive: see entry 55 of [the freeze record](docs/evaluation-plan-freeze.md).
 
 ## Evaluation plan and pilot
 
