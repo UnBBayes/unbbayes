@@ -44,6 +44,7 @@ import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.Scrollable;
 import javax.swing.SwingWorker;
+import javax.swing.Timer;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.AbstractTableModel;
@@ -111,6 +112,25 @@ final class StartPage extends JPanel {
 	private boolean onlyJavaPart = false;
 	/** Whether the program said that its Java part is missing. */
 	private boolean javaPartMissing = false;
+	/** The version that brought the learning from the user's own tables; the program before it can only check the learner (#3252). */
+	private static final String OWN_DATA_SINCE = "0.3.0";
+	/** The version of the program when it is older than this window's, or null. */
+	private String older = null;
+	/** The folder an older program stays in, because uv puts the new one somewhere else, or null. */
+	private File staysIn = null;
+	/** The user went on with the older program, and now wants the card back. */
+	private boolean updateOpened = false;
+	/** Looks whether a run has ended while the update waits for it. */
+	private final Timer runs = new Timer(500, new ActionListener() {
+		public void actionPerformed(ActionEvent e) {
+			if (!PipelineRun.isAnyGoing()) {
+				runs().stop();
+				if (!signature().equals(shown)) {
+					build();
+				}
+			}
+		}
+	});
 	/** Why the last install didn't work, or null. */
 	private ProgramInstaller.Failure failed = null;
 	/** What the status line says when the runs have been read. */
@@ -171,13 +191,18 @@ final class StartPage extends JPanel {
 		}
 		final int turn = ++reading;
 		status.setText(words.getString("readingRuns"));
-		final File program = installing == null ? locator.locate() : null;
+		final boolean asked = installing == null;
+		final File program = asked ? locator.locate() : null;
 		new SwingWorker<List<Row>, Void>() {
 			private boolean missing;
+			private String version;
+			private File stays;
 
 			@Override
 			protected List<Row> doInBackground() {
-				missing = installer.isJavaPartMissing(program);
+				version = installer.olderVersion(program);
+				missing = version == null && installer.isJavaPartMissing(program); // an older one is updated, with its Java part
+				stays = version == null || isWhereUvInstalls(program) ? null : program.getAbsoluteFile().getParentFile();
 				return read();
 			}
 
@@ -194,6 +219,10 @@ final class StartPage extends JPanel {
 					if (program != null) {
 						javaPartMissing = missing;
 					}
+					if (asked) {
+						older = version;
+						staysIn = stays;
+					}
 					if (!signature().equals(shown)) {
 						build();
 					}
@@ -205,6 +234,20 @@ final class StartPage extends JPanel {
 				}
 			}
 		}.execute();
+	}
+
+	/** @return false only when uv says that it puts programs somewhere else */
+	private boolean isWhereUvInstalls(File program) {
+		File place = installer.whereUvInstalls();
+		try {
+			return place == null || place.getCanonicalFile().equals(program.getAbsoluteFile().getParentFile().getCanonicalFile());
+		} catch (IOException e) {
+			return true;
+		}
+	}
+
+	private Timer runs() {
+		return runs;
 	}
 
 	private List<Row> read() {
@@ -224,9 +267,9 @@ final class StartPage extends JPanel {
 
 	private String signature() {
 		StringBuilder s = new StringBuilder().append(isMissing()).append(refused).append(installing != null)
-				.append(onlyJavaPart())
+				.append(onlyJavaPart()).append(isOlder() ? older + staysIn + isUpdateShown() + (isUpdateShown() && PipelineRun.isAnyGoing()) : "")
 				.append(failed == null ? "" : failed.getReason() + failed.getMessage());
-		if (isMissing() && installer.getFile() != null) {
+		if (isCardShown() && installer.getFile() != null) {
 			s.append(installer.findUv() == null);
 		}
 		for (Row row : rows) {
@@ -245,13 +288,28 @@ final class StartPage extends JPanel {
 		return installing != null ? onlyJavaPart : locator.locate() != null && javaPartMissing;
 	}
 
+	/** Whether the program is there and older than this window's; it can be used, but not for everything. */
+	private boolean isOlder() {
+		return older != null && (installing != null || locator.locate() != null);
+	}
+
+	/** Whether the card offers the update; else one line says which version is used. */
+	private boolean isUpdateShown() {
+		return isOlder() && (installing != null || updateOpened || failed != null || !locator.wentOn(older, installer.getFile().getVersion()));
+	}
+
+	private boolean isCardShown() {
+		return isMissing() || isUpdateShown();
+	}
+
 	private void build() {
 		shown = signature();
 		String focused = Ui.focusedIn(content);
 		boolean missing = isMissing();
 		content.removeAll();
 		JLabel title = Ui.text(words.getString("startTitle"), Font.BOLD, Ui.HEADLINE, Ui.palette().text());
-		content.add(missing ? Ui.column(title, Ui.gap(12), wide(missingCard())) : title, BorderLayout.NORTH);
+		content.add(isCardShown() ? Ui.column(title, Ui.gap(12), wide(missingCard())) : isOlder() ? Ui.column(title, Ui.gap(8), olderLine()) : title,
+				BorderLayout.NORTH);
 		JPanel rest = Ui.panel(new BorderLayout(0, 14));
 		JPanel cards = Ui.panel(new BorderLayout(14, 0));
 		cards.add(ownCard(missing));
@@ -282,14 +340,14 @@ final class StartPage extends JPanel {
 		if (owner != null && owner != this) { // install() gave it to the page itself
 			return null;
 		}
-		String button = isMissing() ? "install" : "chooseTables";
+		String button = isCardShown() ? "install" : "chooseTables";
 		focus(button);
 		return button;
 	}
 
 	/** Gives the keyboard to a part of the page, or to the first button that is there and on. */
 	void focus(String wanted) {
-		for (String name : new String[] { wanted, "chooseTables", "haveProgram" }) {
+		for (String name : new String[] { wanted, "chooseTables", "haveProgram", "chooseMTheory" }) {
 			Component c = Ui.named(content, name);
 			if (c != null && c.isEnabled()) {
 				c.requestFocusInWindow();
@@ -306,7 +364,9 @@ final class StartPage extends JPanel {
 	// ---- the two ways
 
 	private JPanel ownCard(boolean missing) {
-		JButton folder = missing ? Ui.button(words.getString("chooseTables")) : Ui.primary(words.getString("chooseTables"));
+		boolean tooOld = isOlder() && ProgramInstaller.isOlder(older, OWN_DATA_SINCE);
+		boolean off = missing || tooOld;
+		JButton folder = off ? Ui.button(words.getString("chooseTables")) : Ui.primary(words.getString("chooseTables"));
 		JButton sqlite = Ui.button(words.getString("chooseSqlite"));
 		act(folder, "chooseTables", new Runnable() {
 			public void run() {
@@ -328,12 +388,17 @@ final class StartPage extends JPanel {
 				}
 			}
 		});
-		folder.setEnabled(!missing);
-		sqlite.setEnabled(!missing);
+		folder.setEnabled(!off);
+		sqlite.setEnabled(!off);
 		return Ui.card(false, Ui.text(words.getString("ownTitle"), Font.BOLD, 20f, Ui.palette().text()), Ui.gap(6),
 				Ui.wrapped(words.getString("ownText"), 470, Ui.BODY, Ui.palette().text()), Ui.gap(10), new TablesToModel(), Ui.gap(14),
-				missing ? Ui.row(8, folder, sqlite, Ui.caption(words.getString("afterInstall"))) : Ui.row(8, folder, sqlite, example), Ui.gap(9),
+				off ? Ui.row(8, folder, sqlite, Ui.caption(missing ? whenOn() : MessageFormat.format(words.getString("needsVersion"), OWN_DATA_SINCE))) : Ui.row(8, folder, sqlite, example), Ui.gap(9),
 				Ui.wrapped(words.getString("ownNote"), 480, Ui.SMALL, Ui.palette().mutedText()));
+	}
+
+	/** When the ways that are off can be used. */
+	private String whenOn() {
+		return words.getString(isOlder() ? "afterUpdate" : "afterInstall");
 	}
 
 	private void own(File tables) {
@@ -355,19 +420,67 @@ final class StartPage extends JPanel {
 		choose.setEnabled(!missing);
 		return Ui.card(false, Ui.text(words.getString("checkTitle"), Font.BOLD, 16f, Ui.palette().text()), Ui.gap(6),
 				Ui.wrapped(words.getString("checkText"), 255, Ui.BODY, Ui.palette().text()), Ui.gap(14),
-				missing ? Ui.row(8, choose, Ui.caption(words.getString("afterInstall"))) : Ui.row(8, choose), Ui.gap(9),
+				missing ? Ui.row(8, choose, Ui.caption(whenOn())) : Ui.row(8, choose), Ui.gap(9),
 				Ui.wrapped(words.getString("checkNote"), 250, Ui.SMALL, Ui.palette().mutedText()));
 	}
 
-	// ---- the program is missing
+	// ---- the program is missing, or older than this window's
+
+	/** After <i>Go on with …</i>: which version is used, and the way back to the card. */
+	private JPanel olderLine() {
+		JLabel using = Ui.body(format("usingOlder", older, installer.getFile().getVersion()));
+		using.setName("usingOlder");
+		JButton update = Ui.link(words.getString("openUpdate"));
+		act(update, "openUpdate", new Runnable() {
+			public void run() {
+				updateOpened = true;
+				build();
+				focus("install");
+			}
+		});
+		return Ui.row(4, using, update);
+	}
+
+	private String format(String key, Object... with) {
+		return MessageFormat.format(words.getString(key), with);
+	}
+
+	/** What the card says about the older program and the update. */
+	private String updateText(ProgramFile file) {
+		StringBuilder s = new StringBuilder(format("updateText", older, file.getVersion()));
+		if (ProgramInstaller.isOlder(older, OWN_DATA_SINCE)) {
+			s.append(' ').append(format("updateOwnData", older));
+		}
+		if (staysIn != null) {
+			s.append(' ').append(format("updateStays", older, staysIn));
+		}
+		return s.append(' ').append(words.getString("installPython")).toString();
+	}
+
+	/** @return the line that does the same in a terminal */
+	private String terminalLine(ProgramFile file, boolean javaPart) {
+		File home = new File(System.getProperty("user.home")), program = locator.locate(), uv = installer.findUv();
+		if (failed != null && failed.getReason() == ProgramInstaller.Reason.EXISTS) {
+			return "pipx uninstall mebn-learning";
+		}
+		if (javaPart) {
+			return (program == null ? "mebn-learning" : locator.inTerminal(program, home)) + " setup-java";
+		}
+		String line = words.getString("installLine");
+		if (file != null) {
+			line = line.replaceFirst("@mebn-learning-v[^#]+#", "@mebn-learning-v" + file.getVersion() + "#");
+		}
+		return uv == null ? line : locator.inTerminal(uv, home) + line.substring("uv".length());
+	}
 
 	private JPanel missingCard() {
-		JButton have = Ui.button(words.getString("haveProgram")), copy = Ui.button(words.getString("copy")), again = Ui.button(words.getString("checkAgain"));
+		final boolean update = isOlder();
+		final String haveText = words.getString(update ? "chooseOther" : "haveProgram");
+		JButton have = Ui.button(haveText), copy = Ui.button(words.getString("copy")), again = Ui.button(words.getString("checkAgain"));
 		JButton how = Ui.link(words.getString("howToInstall"));
 		final ProgramFile file = installer.getFile();
 		boolean javaPart = onlyJavaPart();
-		String known = words.getString("installLine");
-		final String line = javaPart ? "mebn-learning setup-java" : file == null ? known : known.replaceFirst("@mebn-learning-v[^#]+#", "@mebn-learning-v" + file.getVersion() + "#");
+		final String line = terminalLine(file, javaPart);
 		JTextField command = new JTextField(line);
 		command.setEditable(false);
 		command.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
@@ -382,7 +495,7 @@ final class StartPage extends JPanel {
 		Ui.outlined(command);
 		act(have, "haveProgram", new Runnable() {
 			public void run() {
-				File f = asker.ask(StartPage.this, words.getString("haveProgram"), null, null);
+				File f = asker.ask(StartPage.this, haveText, null, null);
 				if (f == null) {
 					return;
 				}
@@ -392,6 +505,8 @@ final class StartPage extends JPanel {
 					refused = words.getString("notAProgram");
 				} else {
 					refused = null;
+					failed = null;
+					updateOpened = false;
 					locator.setSetting(f.getPath());
 				}
 				refresh();
@@ -411,14 +526,18 @@ final class StartPage extends JPanel {
 		act(again, "checkAgain", new Runnable() {
 			public void run() {
 				refused = null;
+				if (failed != null && failed.getReason() == ProgramInstaller.Reason.EXISTS) {
+					failed = null; // the user may have removed it since
+				}
 				checkedAgain = true;
 				refresh();
 				said = locator.locate() == null ? words.getString("stillMissing") : " ";
 			}
 		});
 		List<JComponent> parts = new ArrayList<JComponent>();
-		Collections.addAll(parts, Ui.text(words.getString(javaPart ? "javaPartTitle" : "missingTitle"), Font.BOLD, Ui.SECTION, Ui.palette().text()), Ui.gap(3),
-				Ui.wrapped(words.getString(javaPart ? "javaPartText" : file == null ? "missingText" : "missingInstallText"), 820, Ui.BODY, Ui.palette().text()), Ui.gap(8));
+		Collections.addAll(parts, Ui.text(words.getString(update ? "updateTitle" : javaPart ? "javaPartTitle" : "missingTitle"), Font.BOLD, Ui.SECTION, Ui.palette().text()), Ui.gap(3),
+				Ui.wrapped(update ? updateText(file) : javaPart ? words.getString("javaPartText") : file == null ? words.getString("missingText")
+						: words.getString("missingInstallText") + ' ' + words.getString("installPython"), 820, Ui.BODY, Ui.palette().text()), Ui.gap(8));
 		if (refused != null) {
 			JLabel why = Ui.wrapped(refused, 820, Ui.BODY, Ui.palette().warning());
 			why.setName("refused");
@@ -433,7 +552,9 @@ final class StartPage extends JPanel {
 	/** The buttons with <i>Install</i> before them, and what there is to say about it on {@code above}. */
 	private JPanel installRow(final ProgramFile file, boolean javaPart, JButton have, JButton how, List<JComponent> above) {
 		final ProgramInstaller.Failure failed = this.failed != null && this.failed.isJavaPart() == javaPart ? this.failed : null;
-		JButton install = Ui.primary(words.getString(failed != null ? "tryAgain" : javaPart ? "installJavaPart" : "install"));
+		final boolean update = isOlder();
+		JButton install = Ui.primary(failed != null ? words.getString("tryAgain") : update ? format("update", file.getVersion())
+				: words.getString(javaPart ? "installJavaPart" : "install"));
 		act(install, "install", new Runnable() {
 			public void run() {
 				install(file);
@@ -448,11 +569,15 @@ final class StartPage extends JPanel {
 		if (failed != null) {
 			String reason = failed.getReason() == ProgramInstaller.Reason.DOWNLOAD ? words.getString("downloadFailed")
 					: failed.getReason() == ProgramInstaller.Reason.WRONG_FILE ? words.getString(javaPart ? "javaPartWrongFile" : "installWrongFile")
-							: MessageFormat.format(words.getString("installFailed"), failed.getMessage());
+					: failed.getReason() == ProgramInstaller.Reason.SAVE ? format("saveFailed", failed.getPlace())
+					: failed.getReason() == ProgramInstaller.Reason.EXISTS ? format("programExists", failed.getPlace())
+							: format("installFailed", failed.getMessage());
 			JLabel why = Ui.wrapped(reason, 820, Ui.BODY, Ui.palette().warning());
 			why.setName("installFailed");
 			Collections.addAll(above, why, Ui.gap(8));
 		}
+		List<JComponent> row = new ArrayList<JComponent>();
+		row.add(install);
 		if (!javaPart && installer.findUv() == null) {
 			install.setEnabled(false);
 			JButton get = Ui.button(words.getString("getUv"));
@@ -464,23 +589,51 @@ final class StartPage extends JPanel {
 			JLabel needs = Ui.body(words.getString("needsUv"));
 			needs.setName("needsUv");
 			Collections.addAll(above, needs, Ui.gap(8));
-			return Ui.row(8, install, get, have, how);
+			row.add(get);
+		} else if (update && PipelineRun.isAnyGoing()) {
+			install.setEnabled(false);
+			row.add(Ui.caption(words.getString("afterRun")));
+			runs.start();
 		}
-		if (failed == null) {
-			return javaPart ? Ui.row(8, install, how) : Ui.row(8, install, have, how);
+		if (failed != null) {
+			row.add(detailsButton(failed.getDetails()));
 		}
+		if (update) {
+			JButton goOn = Ui.button(format("goOnWith", older));
+			act(goOn, "goOnWith", new Runnable() {
+				public void run() {
+					locator.goOn(older, file.getVersion());
+					updateOpened = false;
+					StartPage.this.failed = null;
+					refused = null;
+					build();
+				}
+			});
+			row.add(goOn);
+		}
+		if (!javaPart) {
+			row.add(have);
+		}
+		row.add(how);
+		return Ui.row(8, row.toArray(new JComponent[0]));
+	}
+
+	private JButton detailsButton(final String text) {
 		JButton details = Ui.button(words.getString("copyDetails"));
-		final String text = failed.getDetails();
 		act(details, "copyDetails", new Runnable() {
 			public void run() {
 				Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
 				status.setText(words.getString("copied"));
 			}
 		});
-		return javaPart ? Ui.row(8, install, details, how) : Ui.row(8, install, details, have, how);
+		return details;
 	}
 
 	private void install(final ProgramFile file) {
+		if (isOlder() && PipelineRun.isAnyGoing()) {
+			build(); // a run began since the card was built, and it uses the program
+			return;
+		}
 		final File there = onlyJavaPart() ? locator.locate() : null;
 		onlyJavaPart = there != null;
 		refused = null;
@@ -531,6 +684,8 @@ final class StartPage extends JPanel {
 				installing = null;
 				if (program != null) {
 					locator.setSetting(program.getPath()); // its folder may not be on this program's PATH
+					older = null;
+					updateOpened = false;
 				}
 				try {
 					get();
