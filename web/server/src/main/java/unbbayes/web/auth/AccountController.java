@@ -5,9 +5,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -18,6 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.HttpServletRequest;
+import unbbayes.web.limits.AccountLimits;
+import unbbayes.web.network.NetworkService;
 import unbbayes.web.rest.ApiError;
 
 /**
@@ -26,7 +30,7 @@ import unbbayes.web.rest.ApiError;
  * the public REST API; only a session opens them, never a bearer token, and changes need the CSRF token.
  *
  * <ul>
- * <li>{@code GET /api/account}: who is signed in, how, and which providers there are;</li>
+ * <li>{@code GET /api/account}: who is signed in, how, and which providers there are; for a visitor, a guest's limits;</li>
  * <li>{@code PATCH /api/account}: a new display name;</li>
  * <li>{@code DELETE /api/account/identities/<provider>}: unlink a provider, except the last one, after a recent sign-in;</li>
  * <li>{@code POST /api/account/sign-out-everywhere}.</li>
@@ -42,8 +46,18 @@ class AccountController {
 	private final UserStore users;
 	private final AccountSessions sessions;
 	private final SignInProviders providers;
+	private final GuestCookies guests;
+	private final NetworkService networks;
+	private final AccountLimits limits;
+	private final DataSize largestImport;
 
-	AccountController(UserStore users, AccountSessions sessions, SignInProviders providers) {
+	AccountController(UserStore users, AccountSessions sessions, SignInProviders providers, GuestCookies guests,
+			NetworkService networks, AccountLimits limits,
+			@Value("${spring.servlet.multipart.max-file-size:1MB}") DataSize largestImport) {
+		this.guests = guests;
+		this.networks = networks;
+		this.limits = limits;
+		this.largestImport = largestImport;
 		this.users = users;
 		this.sessions = sessions;
 		this.providers = providers;
@@ -76,7 +90,27 @@ class AccountController {
 		});
 		body.put("providers", providers.registrations().stream()
 				.map(r -> Map.of("id", r.getRegistrationId(), "name", r.getClientName())).toList());
+		if (session.isEmpty()) {
+			body.put("guest", guest(request));
+		}
 		return answer(HttpStatus.OK, body);
+	}
+
+	/**
+	 * What a visitor may have as a guest and with an account, for the editor's words about the limits (#1348). It answers
+	 * the same whether or not the browser has a guest cookie yet.
+	 */
+	private Map<String, Object> guest(HttpServletRequest request) {
+		AccountLimits.Guest guest = limits.guest();
+		Map<String, Object> ret = new LinkedHashMap<>();
+		ret.put("networksUsed", guests.principal(request).map(networks::guestNetworkCount).orElse(0L));
+		ret.put("keptDays", guest.keptFor().toDays());
+		ret.put("limits", Map.of("networks", guest.networks(), "nodes", Math.min(guest.nodes(), networks.maxNodes()),
+				"compileCells", Math.min(guest.compileCells(), networks.maxCompileCells()), "importBytes",
+				Math.min(guest.importBytes(), largestImport.toBytes())));
+		ret.put("signedInLimits", Map.of("networks", limits.userNetworks(), "nodes", networks.maxNodes(), "compileCells",
+				networks.maxCompileCells(), "importBytes", largestImport.toBytes()));
+		return ret;
 	}
 
 	@PatchMapping("/api/account")

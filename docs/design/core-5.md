@@ -89,6 +89,9 @@ earlier, on 4.x.
 is *0.0%*. Each state shows its own number from the engine, never 1 minus the others, because the engine can hold an observed state as 0.99999994 while the other one is exactly 0. Until [#2923](https://github.com/UnBBayes/unbbayes/issues/2923) is fixed, a very improbable state can also show
 *0.0%*, because the engine loses it. A percentage always has its state beside it: *no 55.6%*. *Options › Nodes and names* sets the decimals, from 0 to 4.
 
+A value that can't be a probability is a mistake, and it has to be seen: *150.0%* shows as it is, never cut to 100. Just
+outside, where rounding would hide it, it is *>100.0%* or *<0.0%*. One that isn't a number shows as *?*, and a screen reader says *not a number*.
+
 **When a change counts.** One rule for Core and the MEBN editor:
 
 - One value counts at once, and **Undo** takes it back: a table cell, a name, a state, an observation.
@@ -146,10 +149,13 @@ is one step, so one undo brings all of it back.
 |---|---|
 | **Tabs** | One for each open file. A dot before the name means unsaved changes. ⌘W closes, ⌃Tab goes to the next. When they no longer fit, a menu at the end lists the rest |
 | **Model · Beliefs** | *Beliefs*, or **See beliefs**, compiles first when it has to. The button's tooltip says *Compile the network and show its beliefs*. If the network can't be compiled, the view stays on *Model* and says why above the canvas |
-| **Node list**, left | 252 px, can be resized or hidden. ⌘F puts the cursor in the filter. Choosing a node brings it into view |
+| **Node list**, left | 252 px, can be resized or hidden. It grows by itself up to 340 px when its tabs need it, and can't be made narrower than 180 px. ⌘F puts the cursor in the filter, which looks in names and short names. Choosing a node brings it into view. The order is *As on the canvas*: top to bottom, and left to right in each row |
 | **Tools** | *Select* is active again after one node is drawn; a double-click on a tool keeps it on. A plug-in's nodes come after *Utility* |
 | **Canvas** | The full name, with the states below it. A file opens at a size that fits the window, never above 100% |
-| **Node panel**, right | 284 px, can be resized or closed. With nothing selected: the network's name, its size and its notes |
+| **Node panel**, right | 284 px, can be resized or closed. It can't be made narrower than 240 px. With nothing selected: the network's name, its size and its notes |
+
+**An empty list says why.** A network without nodes shows *No nodes yet.* and no filter. A filter that finds nothing shows
+*No nodes match "zzz"*, with what was typed, as *Open example* does.
 
 **Names.** A node shows its label from the file, or its short name when it has none. A long name goes to a second line,
 then ends in "…", with the whole name as tooltip. **Opening a file never moves or saves a node's size:** a node whose
@@ -226,6 +232,7 @@ paged tables.
 - While an update runs, the window takes no input. The wait state shows only after 0.2 seconds.
 - **Not this state:** ⌘ and a double-click, as today, or a right-click on the state and *Not this state*. One click with ⌘ does nothing. The *Evidence* list shows *not no*.
 - **Bars:** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed. Uncertain evidence has a dashed outline and ≈, and its bars stay blue and neutral.
+- **Bars or a shape:** a right-click on a chance node has *Show as a shape*, and *Show with bars* on one shown that way. See [below](#one-node-as-a-shape).
 - **What the evidence changed:** each state's bar, with a line where it was before any evidence.
 - **Edit in Model** goes to the same node in *Model*. The evidence is kept by the names of the node and the state. If an edit removes one, the status line says which observation was dropped.
 
@@ -241,7 +248,25 @@ paged tables.
 ![After: an observation that contradicts the others isn't added](../assets/design/core-5/light/20-contradiction.png#only-light)
 ![After: an observation that contradicts the others isn't added](../assets/design/core-5/dark/20-contradiction.png#only-dark)
 
-**Impossible evidence.** An observation that can't be true together with the others isn't added. Someone who thinks it is
+### One node as a shape
+
+![After: three nodes shown as shapes, and the right-click menu of a node](../assets/design/core-5/light/27-bars-or-shape.png#only-light)
+![After: three nodes shown as shapes, and the right-click menu of a node](../assets/design/core-5/dark/27-bars-or-shape.png#only-dark)
+
+Today's *Belief bar* and *Default Shape* stay, as one entry of a chance node's right-click menu: ***Show as a shape***, or
+***Show with bars*** when it is already a shape. The menu key and ⇧F10 open the same menu.
+
+- **Where:** only in *Beliefs*. *Model* always shows shapes. Today the entry is also there while editing, where the bars have no numbers yet.
+- **Which nodes:** every selected chance node, as today. ⌘A and *Show with bars* bring all of them back.
+- **What a shape shows:** what it shows in *Model*. An observed node keeps the green outline and the check mark, with the state under its name. Uncertain evidence keeps the dashed outline and ≈.
+- **Observing it:** in the list on the left or in the panel. Both still show its bars. A click on the shape selects it.
+- **How long it lasts:** until the file is closed, also after new evidence and after a visit to *Model*. Today every update brings all the bars back.
+- **Saving:** the choice isn't saved with the network, as today. A file opens with all the bars. It doesn't count as an unsaved change, and *Undo* doesn't list it.
+- **Pictures and printing** show the network as the canvas does, shapes included, as today.
+
+### Impossible evidence
+
+An observation that can't be true together with the others isn't added. Someone who thinks it is
 possible has two ways on: take another observation back, or correct the table.
 
 **A 0 on the screen isn't proof.** On 4.50.0, 23 reports that agree are enough for a possible state to show exactly 0. So a
@@ -340,6 +365,7 @@ the others. Five or fewer keep the order of the file. The panel has all of them,
 - One question for everything that is open, never one dialog after another. A network with changes has *Save it*, already checked.
 - **The list has only what Core itself knows:** files with changes, and a network that is compiling or updating.
 - **Closing one tab** asks the same about that tab: **Save**, **Don't save**, **Cancel** ([#2908](https://github.com/UnBBayes/unbbayes/issues/2908)).
+- **When the file's format can't keep everything,** the question says what is missing (*Its format can't keep: …*) and offers **Save as…** and **Close anyway** ([#3067](https://github.com/UnBBayes/unbbayes/pull/3067)). The list for quitting then says *Doesn't have all your changes.*
 - The button says what it does: **Save and quit**, or **Quit without saving** when nothing is checked. Esc means *Keep working*.
 - **While a network compiles or updates,** its tab can't close, as today while it compiles, and UnBBayes can't quit. The list says *Is still calculating. You can quit when it's done.*, and the button is off until then. When the work ends, the line goes away and the button comes on by itself.
 - **When a file can't be saved,** or the user cancels the file window of a network that has no file yet, UnBBayes doesn't quit. The question comes back, and that network's line says *Wasn't saved.*, with the reason if there is one. What was already saved stays saved and leaves the list.
@@ -408,7 +434,7 @@ off while a setting is not valid, and the field says why.
 | Compile | **See beliefs**, or a click on **Beliefs** |
 | Right-click on the canvas: *View Name*, *View Description* | *View › Names on nodes*: *Short names*, *Full names*, for every network |
 | Evaluate | **More › Test its accuracy…**, with today's window |
-| Global Option | **More › Options…** |
+| Global Option | **More › Options…**, with every option of today: the method and its settings under *Calculation*, with *Delete virtual nodes when returning to edit mode*; the paged tables, the grouped headers and the fixed first column under *Tables*; descriptions as names under *Nodes and names*; the log under *Log*. *Restore defaults* is today's *Reset* |
 | Hierarchy | **More › Groups of nodes…**, with today's window |
 | Search (⌘F) | The *Filter nodes* field. ⌘F puts the cursor there |
 | Filter (⌘L) | **More › Show only some nodes…**, with today's filter (5.1: also *Show only its neighbours* on a node) |
@@ -418,7 +444,8 @@ off while a setting is not valid, and the field says why.
 | Table, its function list and *Apply* | The table under the network. The list becomes **Fill** |
 | A plug-in's tabs next to *Table* | The same tabs, on the table's title line |
 | Paged tables | The table scrolls, and *Options › Tables › Use paged CPTs* stays (5.1: *Open large* takes its place, with every case in one list and a filter for each parent) |
-| Right-click on a node or an arc: align, distribute, colour, size, invert | The same menus. Colour and size are also in the panel on the right |
+| Right-click on a node: *Resize to fit text*, colour, align, distribute | The same menu, with *Size to the name* and *Colour…*. Colour and size are also in the panel on the right |
+| Right-click on an arc: three thicknesses, two kinds of dashes, *Invert Edge* | The same menu |
 | *Properties…*: description and explanation | *Notes*, in the panel on the right |
 
 **Beliefs**
@@ -436,11 +463,16 @@ off while a setting is not valid, and the field says why.
 | Reset beliefs (⌘R) | **Clear evidence** (⌘R) |
 | Remove the selected node's evidence (⇧⌘R) | The × in the *Evidence* list, another click on the state, or ⇧⌘R |
 | *Not this state* (⌘ and double-click) | The same, and in the menu of a right-click on the state. The *Evidence* list shows it as *not yes* |
-| Likelihood, soft evidence (right-click a node or a state in the evidence tree) | *Uncertain evidence…*, in the menu of the same right-click and in the panel on the right, opens today's dialog (5.1: a grid for many states) |
+| Likelihood, soft evidence (right-click a node or a state in the evidence tree) | *Uncertain evidence…*, in the menu of the same right-click and in the panel on the right, opens today's dialog, with its conditions on other nodes (5.1: a grid for many states) |
+| Right-click on a node: *Belief bar*, *Default Shape* | *Show with bars* and *Show as a shape*, in the same menu, in *Beliefs*. See [One node as a shape](#one-node-as-a-shape) |
 | *Bounds from the tables' ranges* | A part of the panel on the right, for the networks that have ranges |
 | Return to edit mode | **Model** |
 
-**Nothing is dropped** except *View › Toolbars*, which has no bars left to show or hide.
+**One function is dropped:** *View › Toolbars*, which has no bars left to show or hide.
+
+This table was checked again on 23 December 2026 against the menu items, buttons and tooltips in Core's code. *Belief bar* and
+*Default Shape* had been missed and now have a place. The arc's lines and three options were kept but not named, and now
+they are.
 
 **Every shortcut of today stays, except ⌘P,** which now prints. On Windows and Linux, ⌘ is Ctrl.
 
@@ -522,10 +554,13 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | What do you know about it? | O que você sabe sobre ele? |
 | Uncertain evidence | Evidência incerta |
 | Not this state | Não é este estado |
+| Show as a shape · Show with bars | Mostrar como forma · Mostrar com barras |
+| Size to the name · Colour… · Align · Distribute | Ajustar ao nome · Cor… · Alinhar · Distribuir |
 | best choice · expected value | melhor escolha · valor esperado |
 | if you test · best choice for each result | se testar · melhor escolha por resultado |
 | Decide Seismic test? first | Decida Teste sísmico? primeiro |
 | Show only some nodes… · Show only its neighbours | Mostrar só alguns nós… · Mostrar só os vizinhos |
+| No nodes yet. · No nodes match "zzz" · not a number | Nenhum nó ainda. · Nenhum nó corresponde a "zzz" · não é um número |
 | Order: As on the canvas · Alphabetical · As in the file | Ordem: Como na rede · Alfabética · Como no arquivo |
 | Observed nodes on top · Open all · Close all | Observados no topo · Abrir todos · Fechar todos |
 | How it was calculated… · Test its accuracy… | Como foi calculado… · Testar a acurácia… |
@@ -542,6 +577,11 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | Has changes that aren't saved. · Save it | Tem mudanças que não foram salvas. · Salvar |
 | Is still calculating. You can quit when it's done. | Ainda está calculando. Você pode sair quando terminar. |
 | Wasn't saved. | Não foi salva. |
+| Save changes? · Save changes to {0}? | Salvar as mudanças? · Salvar as mudanças em {0}? |
+| Save · Don't save · Cancel | Salvar · Não salvar · Cancelar |
+| {0} doesn't have all your changes. · Doesn't have all your changes. | {0} não tem todas as suas mudanças. · Não tem todas as suas mudanças. |
+| Its format can't keep: {0}. | O formato do arquivo não guarda: {0}. |
+| Save as… · Close anyway | Salvar como… · Fechar mesmo assim |
 | Undo in Model: … · Undo in Beliefs: … | Desfazer no Modelo: … · Desfazer em Crenças: … |
 
 ![The Beliefs view in Portuguese](../assets/design/core-5/light-pt/04-beliefs.png)
@@ -570,6 +610,8 @@ keyboard. *View › Keys* hides it.
 
 **Focus** is an outline 2 px wide in the text colour, 3 px outside the part, so it is never mistaken for the blue of
 *selected* or the green of *observed*. After an observation, the focus stays on the state.
+In rows and text tabs, which touch each other, the outline is inside the part. A list that has the focus always shows it:
+on the selected row, or on the first row when none is selected.
 
 ![After: the window at 640 × 400, which is what text at 200% leaves of 1280 × 800](../assets/design/core-5/light/25-small.png#only-light)
 ![After: the window at 640 × 400, which is what text at 200% leaves of 1280 × 800](../assets/design/core-5/dark/25-small.png#only-dark)

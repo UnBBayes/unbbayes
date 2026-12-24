@@ -45,6 +45,7 @@ public class Resources_pt extends GuiResources_pt {
 	{	
 
 
+		{"nameStartsWithDigit", "Um nome não pode começar com um dígito: o modelo salvo não poderia ser aberto de novo. Comece com uma letra ou _."},
 		{"defaultMEBNEditor" , "MTheory"},
 		{"defaultMEBNEditorTip" , "Editor padrão de MTheory"},
 		{"MEBNModuleName" , "Rede Bayesiana Multi-Entidade"},
@@ -60,6 +61,14 @@ public class Resources_pt extends GuiResources_pt {
 		{"selectEntityFirst","Selecione uma entidade para a qual se deseja adicionar uma nova entidade"},
 		{"removingEntityWarning","Remover esta entidade tamb�m remover� todos os seus descendentes. Deseja Continuar?"},
 		{"removeRootWarning","Root node cannot be removed!"},
+		
+		// before something is deleted that a context node's formula names (#3245)
+		{"deletedNodeInFormulas", "Estes n\u00f3s de contexto t\u00eam {0} em suas f\u00f3rmulas:"},
+		{"formulaOfContextNode", "- {0} em {1}: {2}"},
+		{"moreFormulas", "- e mais {0}"},
+		{"deleteAndRepair", "Estas f\u00f3rmulas ficar\u00e3o incompletas, e talvez n\u00e3o seja poss\u00edvel salvar o modelo\nat\u00e9 que voc\u00ea as altere ou exclua. Excluir mesmo assim?"},
+		{"deleteAnyway", "Excluir mesmo assim"},
+		{"cancelDeleting", "Cancelar"},
 		
 		//Menus MEBN
 		{"menuDelete", "Delete"}, 
@@ -138,5 +147,7 @@ public class Resources_pt extends GuiResources_pt {
         
         {"filter", "Filtro"}, 
 		
+		{"scriptErrors", "Erros no script: {0}"},
+		{"scriptWarnings", "O script compila, com avisos: {0}"},
 	};
 }

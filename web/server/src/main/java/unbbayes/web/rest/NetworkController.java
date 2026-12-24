@@ -45,11 +45,14 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import unbbayes.actions.ActionException;
 import unbbayes.web.access.Authorizer;
 import unbbayes.web.access.Authorizer.Need;
 import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
+import unbbayes.web.auth.GuestCookies;
+import unbbayes.web.network.GuestLimit;
 import unbbayes.web.network.LimitExceededException;
 import unbbayes.web.network.NetworkFiles;
 import unbbayes.web.network.NetworkService;
@@ -89,6 +92,7 @@ public class NetworkController {
 
 	private final NetworkService networks;
 	private final Authorizer authorizer;
+	private final GuestCookies guests;
 	private final long timeoutSeconds;
 
 	/**
@@ -98,11 +102,12 @@ public class NetworkController {
 	 */
 	private final String engineTag;
 
-	public NetworkController(NetworkService networks, Authorizer authorizer,
+	public NetworkController(NetworkService networks, Authorizer authorizer, GuestCookies guests,
 			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds,
 			ObjectProvider<BuildProperties> build) {
 		this.networks = networks;
 		this.authorizer = authorizer;
+		this.guests = guests;
 		this.timeoutSeconds = timeoutSeconds;
 		this.engineTag = engineTag(ActionsController.engineVersion(build.getIfAvailable()));
 	}
@@ -137,10 +142,10 @@ public class NetworkController {
 	@ApiResponse(responseCode = "401", description = "With sign-in on, creating a network needs an account (code login_required)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<NetworkView> create(@RequestBody(required = false) CreateNetworkRequest request,
-			HttpServletRequest http) {
+			HttpServletRequest http, HttpServletResponse response) {
 		String name = request == null || request.name() == null ? DEFAULT_NAME : request.name();
 		String client = clientOf(http);
-		Ownership ownership = call(() -> authorizer.ownershipFor(caller(http)));
+		Ownership ownership = call(() -> authorizer.ownershipFor(maker(http, response)));
 		String author = author(http);
 		String id = call(() -> networks.create(client, ownership));
 		run(id, null, "new_network", new JSONObject().put("name", name), author);
@@ -164,8 +169,8 @@ public class NetworkController {
 			@Parameter(description = "Set by the start page for one of its examples, e.g. asia (#1260): marks the new "
 					+ "network as that example's copy. It is always a new network of its own (#1879)")
 			@RequestPart(name = "example", required = false) String example,
-			HttpServletRequest http) throws IOException {
-		Ownership ownership = call(() -> authorizer.ownershipFor(caller(http)));
+			HttpServletRequest http, HttpServletResponse response) throws IOException {
+		Ownership ownership = call(() -> authorizer.ownershipFor(maker(http, response)));
 		String author = author(http);
 		String fileName = file.getOriginalFilename();
 		if (fileName == null || fileName.isBlank()) {
@@ -183,6 +188,21 @@ public class NetworkController {
 	/** The client a request comes from, for the creation rate limit (#1263). */
 	private String clientOf(HttpServletRequest http) {
 		return networks.clientOf(http.getRemoteAddr(), http.getHeader("X-Forwarded-For"));
+	}
+
+	/**
+	 * Who makes a network with this request. In the editor a visitor becomes a guest with their first one (#1348); the
+	 * public API has no guests (login ADR §4).
+	 */
+	private Caller maker(HttpServletRequest http, HttpServletResponse response) {
+		return isV1(http) ? caller(http) : guests.orNewGuest(caller(http), http, response);
+	}
+
+	/** Whether the caller used the public API's path and not the editor's. */
+	private static boolean isV1(HttpServletRequest http) {
+		// the routed path, as the v1 switch reads it, so the two never disagree on a spelling (#1463)
+		String path = http == null ? "" : ApiV1.routedPath(http);
+		return path.equals(V1) || path.startsWith(V1 + "/");
 	}
 
 	private static Caller caller(HttpServletRequest http) {
@@ -222,10 +242,12 @@ public class NetworkController {
 			return ResponseEntity.ok(networks.listLegacy(limit));
 		}
 		Caller caller = caller(http);
-		// everyone else sees the gallery only, which has no models before web-1.3.0 (#1882); never the server's
-		// networks, whatever unbbayes.web.list-networks says
+		// a guest sees their own in the editor (#1348); everyone else sees the gallery only, which has no models before
+		// web-1.3.0 (#1882); never the server's networks, whatever unbbayes.web.list-networks says
 		List<NetworkService.Listed> own = caller.kind() == Caller.Kind.USER
-				? networks.listOwned(UUID.fromString(caller.principalId()), limit) : List.of();
+				? networks.listOwned(UUID.fromString(caller.principalId()), limit)
+				: caller.kind() == Caller.Kind.GUEST ? networks.listOwnedByGuest(caller.principalId(), limit)
+				: List.of();
 		return ResponseEntity.ok().cacheControl(CacheControl.noCache().cachePrivate())
 				.header("Vary", "Cookie", "Authorization").body(own);
 	}
@@ -449,7 +471,7 @@ public class NetworkController {
 			throw ApiException.of(ErrorCodes.BUSY, "network " + id + " is busy", "Try again in a moment.");
 		}
 		if (result.status() == OpResult.Status.REJECTED) {
-			throw ApiException.of(result.code(), result.message(), result.hint());
+			throw withGuestLimit(ApiException.of(result.code(), result.message(), result.hint()), result.guestLimit());
 		}
 		JSONObject json = result.result() == null ? new JSONObject() : result.result();
 		if (!json.optBoolean("ok", true)) {
@@ -472,10 +494,7 @@ public class NetworkController {
 	 * crosses from the contract to the unversioned API (#1463).
 	 */
 	static URI location(HttpServletRequest http, String id) {
-		// the routed path, as the v1 switch reads it, so the two never disagree on a spelling (#1463)
-		String path = http == null ? "" : ApiV1.routedPath(http);
-		String base = path.equals(V1) || path.startsWith(V1 + "/") ? V1 : UNVERSIONED;
-		return URI.create(base + "/" + id);
+		return URI.create((isV1(http) ? V1 : UNVERSIONED) + "/" + id);
 	}
 
 	/** Calls the network service, mapping what it throws. */
@@ -501,6 +520,11 @@ public class NetworkController {
 		}
 	}
 
+	/** Says which of a guest's limits was met, in the answer's details (#1348), if one was. */
+	private static ApiException withGuestLimit(ApiException error, GuestLimit limit) {
+		return limit == null ? error : error.detail("guestLimit", limit.wire());
+	}
+
 	/** An error of the network service as an API error. */
 	static RuntimeException translate(Throwable e) {
 		if (e instanceof CompletionException && e.getCause() != null) {
@@ -513,8 +537,8 @@ public class NetworkController {
 			return ApiException.of(action.getCode(), action.getMessage(), action.getHint());
 		}
 		if (e instanceof LimitExceededException limit) {
-			return ApiException.of(limit.getCode(), limit.getMessage(), limit.getHint())
-					.retryAfter((limit.getRetryAfterMs() + 999) / 1000);
+			return withGuestLimit(ApiException.of(limit.getCode(), limit.getMessage(), limit.getHint())
+					.retryAfter((limit.getRetryAfterMs() + 999) / 1000), limit.getGuestLimit());
 		}
 		if (e instanceof RejectedExecutionException) {
 			return ApiException.of(ErrorCodes.BUSY, "the network is busy", "Try again in a moment.");

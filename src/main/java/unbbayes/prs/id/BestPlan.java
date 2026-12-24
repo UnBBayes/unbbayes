@@ -416,14 +416,8 @@ public final class BestPlan {
 
 		/** True for a decision that was made and a chance node with a state; false for "not this state" and a likelihood. */
 		private static boolean isObserved(Node node) {
-			return node instanceof TreeVariable && ((TreeVariable) node).hasEvidence() && !isNegative((TreeVariable) node)
+			return node instanceof TreeVariable && ((TreeVariable) node).hasEvidence() && !((TreeVariable) node).isNegativeFinding()
 					&& ((TreeVariable) node).getVectorFinding() == null;
-		}
-
-		/** A finding "not this state" is stored as a probability of 0 for the state (a decision's 0 is a utility). */
-		private static boolean isNegative(TreeVariable node) {
-			return node instanceof ProbabilisticNode && node.hasEvidence() && node.getVectorFinding() == null
-					&& node.getMarginalAt(node.getEvidence()) == 0;
 		}
 
 		/** True if a chance node has any evidence, certain or not. */
@@ -516,7 +510,7 @@ public final class BestPlan {
 					if (variable.getVectorFinding() != null) {
 						((TreeVariable) copies.get(node)).addLikeliHood(variable.getVectorFinding());
 					} else {
-						((TreeVariable) copies.get(node)).addFinding(variable.getEvidence(), isNegative(variable));
+						((TreeVariable) copies.get(node)).addFinding(variable.getEvidence(), variable.isNegativeFinding());
 					}
 				}
 			}

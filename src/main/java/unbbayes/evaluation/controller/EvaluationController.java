@@ -283,6 +283,8 @@ public class EvaluationController {
 	static class Findings {
 		private final List<TreeVariable> nodes = new ArrayList<TreeVariable>();
 		private final List<Integer> evidences = new ArrayList<Integer>();
+		/** True for "not this state"; the restored marginals don't tell the engine that (#2923). */
+		private final List<Boolean> negatives = new ArrayList<Boolean>();
 		private final List<float[]> likelihoods = new ArrayList<float[]>();
 		private final List<List<INode>> likelihoodParents = new ArrayList<List<INode>>();
 		private final List<float[]> marginals = new ArrayList<float[]>();
@@ -296,7 +298,12 @@ public class EvaluationController {
 				TreeVariable variable = (TreeVariable) node;
 				findings.nodes.add(variable);
 				findings.evidences.add(variable.getEvidence());
+				findings.negatives.add(variable.isNegativeFinding());
 				float[] likelihood = variable.getLikelihood();
+				if (likelihood == null) {
+					// a likelihood already propagated in an influence diagram; the next propagation enters it again
+					likelihood = variable.getVectorFinding();
+				}
 				findings.likelihoods.add(likelihood == null ? null : likelihood.clone());
 				List<INode> parents = variable.getLikelihoodParents();
 				findings.likelihoodParents.add(parents == null ? null : new ArrayList<INode>(parents));
@@ -333,7 +340,7 @@ public class EvaluationController {
 				if (likelihood != null) {
 					variable.addLikeliHood(likelihood.clone(), likelihoodParents.get(n));
 				} else if (evidence >= 0) {
-					variable.addFinding(evidence);
+					variable.addFinding(evidence, negatives.get(n));
 				}
 				float[] marginal = marginals.get(n);
 				if (marginal != null) {

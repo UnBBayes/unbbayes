@@ -1,4 +1,4 @@
-UnBBayes {{core}} follows 4.49.0 (13 December 2026). It removes log4j 1.2, adds learning from data to the action layer (`load_data`, `learn_network`, `fit_cpts`), bundles five bnlearn networks for the gallery with File > Open from Gallery..., and speeds up junction-tree compiling for large MEBN ground networks. **The early Spring Boot REST server is removed**; its replacement, the web server's REST API v1, comes with Web 1.1.0, the next release. **It is not yet on Maven Central: the upload is held to 2027-01-01 (UTC).**
+UnBBayes {{core}} follows 4.50.0 (23 December 2026). It adds interval answers: when the numbers of a table are known only as ranges, UnBBayes gives the lowest and highest probability they allow. It also loads plug-ins from a folder of your own and says at start-up which plug-in is missing. **It is not yet on Maven Central: the upload is held to 2027-01-01 (UTC).**
 
 - **What's new, in full:** [What's new in {{core}}](https://unbbayes.org/unbbayes/project/whats-new/{{core}}/) (English) and [Novidades da versão {{core}}](https://unbbayes.org/unbbayes/pt/novidades/{{core}}/) (Português).
 
@@ -17,41 +17,44 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 
 ## What's new
 
-- **Gallery** (#1894, #1801): five bnlearn networks (Sachs, CHILD, Insurance, Hailfinder, Win95pts) in `examples/gallery/bnlearn/` of the repository, with per-table provenance; their beliefs match pgmpy within 1e-5. File > Open from Gallery... shows each model's credit, source and licence, downloads it from its source, checks it against a pinned SHA-256 and opens it.
-- **Learning from data in the action layer** (#1088, #1089, #2451): `load_data` (a CSV file with a header row, or the learning text format), `learn_network` (optional required and forbidden arcs) and `fit_cpts` (add-one smoothing or a `pseudocount`). They appear when a learner is installed: the Learning plug-in 1.16.0, which follows this release and needs core {{core}}.
-- **Larger MEBN ground networks compile** (#2109, #2069): min-fill triangulation with up to 150 seeded restarts when the largest clique is above 2^20 cells; on one MEBN study the largest clique falls from 143,327,232 to 8,388,608 cells. Posteriors do not change.
-- **A demonstration MEBN**, `examples/mebn/ProcurementRedFlags` (#1983): public-procurement red flags; every probability is illustrative.
-- **Plug-ins can translate their menus** (#552). **Documentation** (#151): five new pages, English and Portuguese.
+- **Interval answers** (#2587, #2588, #2589): **Bounds from the tables' ranges** in the desktop, and the `bounds` action, which the MCP server also gets in 1.3.0, its next release. Exact up to 4096 combinations of range ends; beyond that, a wider interval that surely contains the exact one, labelled as such.
+- **A plug-ins folder of your own**, `~/.unbbayes/plugins` (#1782), besides the installation's `plugins/`.
+- **One notice at start-up** names every plug-in that cannot be used, with the reason and what to do (#2377, #2866). It replaces the older error window.
+- **`learn_network` takes `time_limit_seconds`** (#1090), with the Learning plug-in {{plugin:unbbayes.learning}}.
 
 ## Fixed
 
-- **log4j 1.2 is removed** (#1735). Logging goes through SLF4J with Log4j 2; `log4j2.xml` next to the launchers sets the levels. A `log4j.properties` or `log4j.xml` file is no longer read.
-- **Junction tree marginals** could be off by up to 5e-5; the tolerance is now 1e-6 (#2091). A clique of more than 2^31 cells fails with a clear error (#2194). `DneIO` refuses a file with no `bnet` declaration (#1200).
-- Evaluate on an influence diagram says it works on Bayesian networks only (#306); a decision node's state in the evidence tree no longer errors on right-click (#291); the text-mode evidence file accepts state names with spaces (#292).
-- Help > About is readable in the dark theme (#1854); the network window's toolbar buttons have accessible names (#1853); a missing prerequisite plug-in gets a console warning (#2367); the bnlearn networks open laid out (#2467); the Portuguese I/O conflict dialog reads correctly (#2368).
-- UnBBayes Assistant (alpha) fixes (#1457, #1570, #1726, #1727, #1728, #1855, #1872, #2046): see the Assistant's own release notes.
+- Large networks compile and propagate faster, with the same results (#2684, #2692, #2693).
+- Open and Save no longer start at the root of the disk (#2905). When UnBBayes is started from there, they start in your Documents folder; otherwise in the folder it was started from.
+- Start-up no longer looks up the name of the computer, for a property that UnBBayes does not use (#2903). On Linux, Java itself still looks it up once.
+- Nodes placed by default no longer overlap once compiled (#1843). Loading and saving more than 1,000 rows of data ends as soon as the work does (#2694). The main window's toolbar buttons have accessible names (#2385).
 
 ## API changes
 
-- `GlobalOptionsDialog.getAlgorithmToOptionMap()`, `loadAlgorithmsAsPlugins()` and `getDefaultAlgorithms()` use `JRadioButton` keys instead of `JRadioButtonMenuItem` (#552): a plug-in that overrides them must change the key type and be rebuilt.
-- New public `DataLearner`, `DataTable` and `LearningActions` (#1088, #1089, #2451); `JunctionTreeAlgorithm` gains `getEliminationNode` and triangulation setters (a subclass that overrides `getMinWeightNode` should also override `getEliminationNode`, #2109).
-- **Removed in 4.50.0:** the module `modules/unbbayes.server.springframework.boot` and its `/api/networks` endpoints (deprecated in 4.49.0, #1329). Its replacement, the web server's REST API v1, comes with Web 1.1.0, the next release (#1564).
+- New public `PosteriorBounds`, `RowRanges`, `BoundsResult` and `BoundsRefusedException` in `unbbayes.prs.bn` (#2587).
+- `ActionException` gains three `bounds_*` codes (#2589); `DataLearner.Request` a constructor with a search limit (#1090); `UnBBayesPluginContextHolder` the user plug-ins folder and the unshown plug-in problems (#1782, #2377). `UnBBayesFrame.showPluginDependencyError()` is deprecated (#2866). Everything else is an addition.
 
 ## Plug-ins in this release
 
-Each plug-in ZIP below was installed into a fresh copy of this download and checked to load. **Supported** plug-ins have a tested tutorial ([Tutorials](https://unbbayes.org/unbbayes/tutorials/)); **experimental** ones have a short try-it page.
+The 26 plug-in ZIPs below were installed together in one copy of this download, and all of them load. Learning, PRM, PRM - RU and PR-OWL 2 (with MEBN) were also started in fresh copies of their own. **Supported** plug-ins have a tested tutorial ([Tutorials](https://unbbayes.org/unbbayes/tutorials/)); **experimental** ones have a short try-it page.
 
 {{plugin_table}}
+
+**If you run MEBN queries from a program or the command line, install [MEBN 1.23.1](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.23.1) instead of 1.23.0:** it fixes wrong answers when many findings contradict each other.
 
 ## Known limits
 
 - **Not on Maven Central yet.** `org.unbbayes:unbbayes:{{core}}` is held to **2027-01-01 (UTC)** by Central's monthly cap on new artifact versions. Until then, use the download.
-- **Learning from data needs the Learning plug-in 1.16.0**, which follows this release.
-- Compiling a network with a clique above 2^20 cells can take seconds longer. A clique above 2^31 cells is refused.
-- **Win95pts** differs from the HUJI original in 269 of 574 table rows (bnlearn's version); **ProcurementRedFlags** probabilities are illustrative. A typed URL in File > Open from Gallery... opens without the SHA-256 check, and the dialog says so. The Assistant is alpha.
+- After observations that can't all be true, every probability shows as 0 with no message. If one of them is then removed, the numbers look normal but are wrong. **Reset beliefs** and entering the evidence again gives the right ones (#2923; also in 4.50.0; a fix is planned for 4.51.1).
+- Many strong observations can give a wrong answer with no error when they contradict each other. In a test on one node with three states, 15 observations for each state were enough. Very many observations that agree can show NaN instead of an answer; 100 were enough in the same test (#2923; also in 4.50.0; a fix is planned for 4.51.1).
+- The probability of the evidence can be far too large when many nodes are observed (#2916; also in 4.50.0; a fix is planned for 4.51.1).
+- Likelihood evidence in an influence diagram becomes certain when you propagate a second time, with no message. Before each new propagation, use **Reset beliefs** and enter all the evidence again (#3049; also in 4.50.0; a fix is planned for 4.51.1).
+- The PRM - RU 0.3.0 plug-in can't compile a network when a person in the table has no mother recorded (#2384; also in 4.50.0). It is fixed in PRM - RU 0.3.1, which comes with the next plug-ins release.
+- **Bounds** take only findings of the form "the node is in state S". They follow a double-clicked finding at once, while the beliefs wait for Propagate evidence (#2867).
 - **Open dialogs.** With the sampling plug-ins installed (Gibbs Sampling, Logic Sampling, Likelihood Weighting Sampling), opening a network asks which module should handle it. Pick **Probabilistic Network** to open it in the editor with exact inference (junction tree), as the tutorials do ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
 - **Open dialogs.** With the PR-OWL 2 RL plug-in installed, opening a `.ubf` file asks for the file format. Pick **UnBBayes File with PR-OWL 2.0** for PR-OWL 2 models ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
 - **MLN** inference needs a PostgreSQL server, and **PR-OWL 2 RL** queries need a GraphDB server; the tutorials show how to set them up (#511, #606).
+- The Assistant is alpha.
 
 Please report problems as [GitHub issues](https://github.com/UnBBayes/unbbayes/issues).
 

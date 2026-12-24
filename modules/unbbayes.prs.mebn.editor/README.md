@@ -1,0 +1,60 @@
+# The MEBN 2.0 editor
+
+The new editor for MEBN models, built piece by piece (#2206). The design is in
+[`docs/design/mebn-editor-2.md`](../../docs/design/mebn-editor-2.md).
+
+**Not released.** It ships with MEBN 2.0. Until then the module makes no plug-in ZIP (`assembly.skipAssembly` in its `pom.xml`), and
+`tools/plugin-check/check-plugins.sh` fails if any download holds it.
+
+| Class | What it is |
+|---|---|
+| `MEBNEditorWindow` | The window in UnBBayes' main window; opens a file |
+| `MEBNEditor` | The editor: header, side bar, canvas, inspector and status line |
+| `ModelTree`, `RenameField` | The side bar's *Model* tab: its filter, the rows' menu, and renaming in a row |
+| `ClassicViews` | The classic MTheory view and table windows, on the same model, until the new ones are built |
+| `OptionsWindow` | The MEBN options: `ChoicePage` is a tab with a list to choose from, `OptionChoice` one line of it, `DefaultAlgorithmSettings` the default algorithm's settings |
+| `OptionStack` | Parts under each other whose texts wrap |
+| `EditorController` | What the canvas asks of its window; the commands are in `ModelController` of the MEBN module |
+| `EditorPlugins` | Finds what the plug-ins add, and the plug-ins that work only in the classic editor |
+| `PluginContext`, `PluginPage` | What a plug-in gets from the editor, and a plug-in's tab, made when it is first shown |
+| `ClassicOnlyNotice` | The line about a plug-in that works only in the classic editor |
+| `EmptyModelPage` | What shows while the model has no MFrag |
+
+## Adding to the editor from a plug-in
+
+**Not public API yet:** these may change until MEBN 2.0 ships. The interfaces are in the MEBN module, in
+`unbbayes.gui.mebn.plugin`, and the extension points are in that module's `plugin.xml`.
+
+| Extension point | Interface | Parameters besides `class` |
+|---|---|---|
+| `EditorTab`, a tab above the editor | `EditorPanel` | `name` |
+| `EditorSideBarTab`, a tab in the side bar | `EditorPanel` | `name` |
+| `EditorTool`, a tool above the canvas | `EditorTool` | `name`, and if you like `icon` and `description` |
+| `EditorInspectorPanel`, a panel for a type of node | `InspectorPanel` | `nodeClass` |
+| `EditorKnowledgeBaseSection`, the words of the *Knowledge base* button and its menu | `KnowledgeBaseSection` | none |
+
+Each one gets an `EditorContext`, except the knowledge base section, which gets the knowledge base. The context has the model, the
+selection, the commands, and the *editing paused* state; it also takes a `CanvasDropHandler` for what is dropped on the canvas. Change
+the model only through `addNode` and `edit`, so the editor redraws and refuses changes while editing is paused. A node that implements
+`EditorContextAware` gets the context too.
+
+**Algorithms and knowledge bases** need nothing new: the options read the extension points `SSBN` and `KnowledgeBase`, as the classic
+editor does, and show the plug-in's own `optionPanel`. A plug-in can add the line under its name, and translate the name, in its text
+bundle (`<plugin id>/PluginResources.properties` and `_pt`; see `unbbayes.util.extension.PluginTexts`):
+
+```properties
+<extension id>.name=Bayes-Ball algorithm
+<extension id>.description=Also exact. Finds the nodes that matter while it builds the network, not after.
+```
+
+There is no parameter for it in `plugin.xml`, because an older MEBN would then refuse the extension.
+
+`EditorPluginsTest` has a small plug-in that adds one of each.
+
+## Build and test
+
+From the repository's root:
+
+```bash
+mvn -B test -f modules/pom.xml -pl unbbayes.prs.mebn.editor -am
+```

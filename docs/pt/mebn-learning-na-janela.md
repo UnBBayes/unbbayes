@@ -86,6 +86,19 @@ A última linha da saída é o resumo do programa, em inglês:
 wrote .../VehicleIdentification-learned-seed7/report.md: 6 arcs compared (3 in both, 1 by another path, 2 missing, 2 added), 5 questions (1 failed)
 ```
 
+!!! tip "Aparece 3 failed em vez de 1 failed?"
+    Isso acontece num computador com menos de 16 GB de memória. Por padrão, o Java usa um quarto da memória, e o UnBBayes
+    recusa uma pergunta cujas tabelas talvez não caibam nesse espaço. A MTheory aprendida é a mesma; só as perguntas do
+    relatório mudam. Para deixar o Java usar 4 GB:
+
+    1. Feche o UnBBayes e abra um terminal na pasta do UnBBayes.
+    2. No macOS e no Linux, digite `export JAVA_TOOL_OPTIONS=-Xmx4g` e depois `./unbbayes.sh`. No Windows, no PowerShell,
+       digite `$env:JAVA_TOOL_OPTIONS = "-Xmx4g"` e depois `.\unbbayes.bat`.
+    3. Execute o exemplo de novo, com outra pasta da execução.
+
+    O ajuste só vale para um UnBBayes iniciado nessa janela do terminal, não pelo ícone. O `JAVA_OPTS`, que dá mais
+    memória à própria janela do UnBBayes, não chega às perguntas. Testamos num computador Linux com 8 GB.
+
 Quando a execução falha, o diálogo diz por quê: a entrada que não conseguiu ler, uma pasta da execução em que não
 conseguiu gravar ou a etapa que falhou, com o arquivo de log dessa etapa na saída.
 

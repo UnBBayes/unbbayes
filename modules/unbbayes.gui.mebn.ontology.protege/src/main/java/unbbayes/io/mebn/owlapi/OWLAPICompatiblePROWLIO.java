@@ -3255,7 +3255,7 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 	public void save(File output, Graph net) throws IOException {
 		
 		if (net instanceof MultiEntityBayesianNetwork) {
-			this.saveMebn(output, (MultiEntityBayesianNetwork)net);
+			super.save(output, net); // calls saveMebn, and tells the model that it was saved (#3068)
 		} else {
 			throw new IOException(net + " is not an instance of MultiEntityBayesianNetwork" );
 		}
@@ -3479,5 +3479,8 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 		this.isToLoadPROWLfromHTTPS = isToLoadPROWLfromHTTPS;
 	}
 
-	
+	/** The OWL API writes the chosen file alone, without the .repository file of the PR-OWL 1 format (issue #3047). */
+	public java.util.List<File> getFilesWritten(File output, Graph graph) {
+		return java.util.Collections.singletonList(output);
+	}
 }

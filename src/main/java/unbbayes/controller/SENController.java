@@ -27,12 +27,14 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.Network;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.resources.BnResources;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.hybridbn.CNNormalDistribution;
 import unbbayes.prs.hybridbn.ContinuousNode;
@@ -40,6 +42,7 @@ import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.util.ApplicationPropertyHolder;
 import unbbayes.util.Debug;
+import unbbayes.util.ResourceController;
 import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
@@ -197,6 +200,7 @@ public class SENController {
 	 */
 	public void initialize() {
 		try {
+			clearNoAnswerStatus();
 			this.getInferenceAlgorithm().reset();
 			//by young2 (true:update, false:complie)
 			screen.getEvidenceTree().updateTree(true);
@@ -231,6 +235,17 @@ public class SENController {
 		}
 	}
 	
+	private static String bnText(String key) {
+		return ResourceController.newInstance().getBundle(BnResources.class.getName()).getString(key);
+	}
+
+	/** Takes back the status text that says that the numbers shown don't include the findings (#2923). */
+	private void clearNoAnswerStatus() {
+		if (bnText("statusWithoutFindings").equals(screen.getStatus().getText())) {
+			screen.setStatus(JunctionTreeAlgorithm.getResource().getString("statusReady"));
+		}
+	}
+
 	/**
 	 * Propagates the network's evidences.
 	 */
@@ -276,10 +291,19 @@ public class SENController {
 //				((TreeVariable)singleEntityNetwork.getNode(name)).addLikeliHood(likelihood);
 //			}
 //			// Finally propage evidence
+			clearNoAnswerStatus();
 			this.getInferenceAlgorithm().propagate();
+			JunctionTreeAlgorithm.checkEvidence(this.getInferenceAlgorithm());
 		} catch (Exception e) {
 			Debug.println(getClass(), "Error when propagating", e);
-			JOptionPane.showMessageDialog(screen, e.getMessage(), resource
+			String message = e.getMessage();
+			if (e instanceof ImpossibleEvidenceException) {
+				// the bars show numbers, but not the ones for these findings (#2923)
+				message += "\n" + bnText("numbersWithoutFindings");
+				// stays after the message is closed, until the next propagation or reset
+				screen.setStatus(bnText("statusWithoutFindings"));
+			}
+			JOptionPane.showMessageDialog(screen, message, resource
 					.getString("statusError"), JOptionPane.ERROR_MESSAGE);
 			bReset = true;
 		}

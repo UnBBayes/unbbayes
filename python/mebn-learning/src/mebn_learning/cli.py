@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -200,6 +201,19 @@ def _build_parser() -> argparse.ArgumentParser:
     i.add_argument("out", type=Path)
     i.add_argument("--rules", choices=sorted(RULE_SETS), default="main", help="preprocessing rule set (default main)")
 
+    d = sub.add_parser(
+        "check-data",
+        help="read your own tables (CSV folder or SQLite), list every problem at once, and apply your choices",
+        description="Reads your tables and never changes them. RUN gets check.json, choices.json, left-out.csv, "
+        "import-report.md and, when nothing is left to decide, data/ for 'learn'. Exit 0: ready to learn. 2: something "
+        "to settle first (it is listed), or a wrong choice. 3: RUN can't be written.",
+    )
+    d.add_argument("source", type=Path, help="a folder of CSV files, with database.json for the keys, or a SQLite file")
+    d.add_argument("run", type=Path, help="the run folder: new, empty, or one of an earlier check")
+    d.add_argument(
+        "--choices", type=Path, default=None, help="your choices, in the form of the run folder's choices.json"
+    )
+
     y = sub.add_parser(
         "dry-load",
         help="load a RelBench database (parquet) against its declaration and report tables, kinds and order; no learning",
@@ -311,6 +325,19 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="how a gate is written (default context_node)",
     )
+    e.add_argument(
+        "--data",
+        type=Path,
+        default=None,
+        help="the data folder the theory was learned from: the states get the names of its values, as far as an MTheory "
+        "can hold them (default: numbers, <node>_s0); needs --mapping",
+    )
+    e.add_argument(
+        "--mapping",
+        type=Path,
+        default=None,
+        help="with --data: write the original value of every state, and how each name is written, as JSON",
+    )
     _java_options(e)
 
     q = sub.add_parser("query", help="query an exported theory, posteriors as JSON, through UnBBayes (needs Java)")
@@ -323,14 +350,50 @@ def _build_parser() -> argparse.ArgumentParser:
     q.add_argument(
         "--observe", default=None, help="comma-separated attributes whose states in the findings are observed"
     )
+    q.add_argument(
+        "--mapping",
+        type=Path,
+        default=None,
+        help="the file that 'export --data' wrote with this .ubf: needed to observe a state, and the answer gets the values' own words",
+    )
     q.add_argument("--out", type=Path, required=True, help="the posteriors, JSON")
     _java_options(q)
+
+    a = sub.add_parser(
+        "ask",
+        help="ask about one row of your tables: its links and the rows that matter are filled in (needs Java)",
+    )
+    a.add_argument("data", type=Path, help="the data folder that 'learn' read (what 'import' writes)")
+    a.add_argument("theory", type=Path, help="the theory.json learned from it")
+    a.add_argument("--node", required=True, help="the column to ask about, as Table.Column")
+    a.add_argument("--row", required=True, help="the row: its number in the table, from 0")
+    a.add_argument(
+        "--observe",
+        default=None,
+        help='comma-separated columns whose values are known; "" for none (default: every column)',
+    )
+    a.add_argument(
+        "--max-rows",
+        type=int,
+        default=None,
+        help="use at most this many rows; an answer that leaves rows out is marked approximate",
+    )
+    a.add_argument("--out", type=Path, required=True, help="the answer, JSON (docs/ask.md)")
+    _java_options(a)
 
     j = sub.add_parser(
         "setup-java",
         help="download this release's Java bridge jar once (checked by sha256) so export and query run without Maven",
     )
     j.add_argument("--force", action="store_true", help="fetch it again even if it is in the cache")
+    j.add_argument(
+        "--check", action="store_true", help="download nothing: say whether the Java side is there (exit 1: missing)"
+    )
+    j.add_argument(
+        "--sha256",
+        default=None,
+        help="the fingerprint the jar must have (default: the one published beside it); also checks a jar already in the cache",
+    )
     j.add_argument("--version", default=None, help="the release to fetch (default: this package's version)")
     j.add_argument(
         "--url-base", default=None, help="where releases are downloaded from (default: the GitHub releases of UnBBayes)"
@@ -356,6 +419,12 @@ def _build_parser() -> argparse.ArgumentParser:
     x.add_argument("--population", type=Path, required=True, help="the population file (docs/sampling.md)")
     x.add_argument("--seed", type=int, required=True, help="the sampler's seed; the run is determined by it")
     x.add_argument("--out", type=Path, required=True, help="the run folder to write (must not exist or be empty)")
+    x.add_argument(
+        "--continue",
+        dest="go_on",
+        action="store_true",
+        help="go on with the run that failed or was cancelled in --out: keep its finished steps",
+    )
     x.add_argument("--max-parents", type=int, default=2)
     x.add_argument("--no-gates", action="store_true", help="do not search gating contexts")
     x.add_argument(
@@ -369,6 +438,12 @@ def _build_parser() -> argparse.ArgumentParser:
     x.add_argument("--max-queries", type=int, default=E2E_MAX_QUERIES, help="at most this many questions (default 10)")
     x.add_argument("--max-cells", type=int, default=None, help="cap on the largest clique of each query")
     x.add_argument("--timeout-ms", type=int, default=None, help="time limit of each query")
+    x.add_argument(
+        "--progress",
+        choices=["none", "json"],
+        default="none",
+        help="json: also write the progress events to standard error, one JSON object a line (docs/events.md)",
+    )
     _java_options(x)
 
     r = sub.add_parser("report", help="render report.md from a theory.json")
@@ -434,6 +509,33 @@ def _dry_load(args: argparse.Namespace) -> int:
     return 0
 
 
+def _check_data(args) -> int:
+    """``check-data``: 0 when the tables are ready to learn, 2 when something is left to settle, 3 when RUN can't be written."""
+    from . import owndata
+
+    try:
+        done = owndata.check_to_folder(args.source, args.run, args.choices)
+    except (OSError, owndata.NotOurFolder) as e:
+        print(f"mebn-learning: error: {e}", file=sys.stderr)
+        return 3
+    except owndata.DataCheckError as e:
+        print(f"mebn-learning: error: {e}", file=sys.stderr)
+        return 2
+    r = done.report
+    for p in r["problems"]:
+        print(f"{owndata.problem_text(p)} Choice: {p['choice'] or 'to decide'}.")
+    for c in r["choices_not_used"]:
+        print(f"WARN no such problem in these tables: {c['problem']} in {c['table']}", file=sys.stderr)
+    for text in r["to_settle"]:
+        print(f"TO SETTLE {text}", file=sys.stderr)
+    out = sum(t["left_out"] for t in r["tables"])
+    print(
+        f"wrote {args.run} ({len(r['tables'])} tables, {out:,} rows left out)"
+        + ("" if r["ready"] else "; not ready to learn")
+    )
+    return 0 if r["ready"] else 2
+
+
 def import_warnings(folder: Path) -> list[dict]:
     """What `import` recorded in the data folder about relations it dropped (empty for a folder that was not imported)."""
     marker = folder / WARNINGS_FILE
@@ -473,6 +575,8 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"wrote {args.out} ({len(ld.schema.types)} types, {len(ld.schema.attrs)} templates, {sum(ld.row_counts.values())} rows)"
             )
+        elif args.command == "check-data":
+            return _check_data(args)
         elif args.command == "dry-load":
             return _dry_load(args)
         elif args.command == "h5":
@@ -505,11 +609,16 @@ def main(argv: list[str] | None = None) -> int:
             (out / "report.md").write_text(render_report(theory))
             print(f"wrote {out / 'theory.json'} and {out / 'report.md'}")
         elif args.command == "export":
-            return mtheory.run_java(
-                mtheory.export_args(args.theory, args.out, args.name, args.report, args.gate_as),
+            code = mtheory.run_java(
+                mtheory.export_args(
+                    args.theory, args.out, args.name, args.report, args.gate_as, args.data, args.mapping
+                ),
                 args.classpath,
                 args.java,
             )
+            if code == 0 and args.mapping is not None:
+                mtheory.name_merged(args.data, args.mapping)
+            return code
         elif args.command == "query":
             return mtheory.run_java(
                 mtheory.query_args(
@@ -519,14 +628,40 @@ def main(argv: list[str] | None = None) -> int:
                     args.entity,
                     args.out,
                     args.observe.split(",") if args.observe else None,
+                    args.mapping,
                 ),
                 args.classpath,
                 args.java,
             )
+        elif args.command == "ask":
+            from mebn_learning import ask
+
+            observe = None if args.observe is None else [x.strip() for x in args.observe.split(",") if x.strip()]
+            answer = ask.ask_file(
+                args.data,
+                args.theory,
+                args.node,
+                args.row,
+                args.out,
+                observe,
+                args.max_rows,
+                args.classpath,
+                args.java,
+            )
+            print(ask.line(answer))
         elif args.command == "setup-java":
             from mebn_learning import bridge
 
-            jar = bridge.setup_java(args.version, args.url_base, args.force)
+            if args.check:
+                jar = bridge.cached_jar(args.version)
+                there = bool(os.environ.get(mtheory.CLASSPATH_ENV)) or jar.is_file()
+                print(f"ready: {jar}" if there else f"missing: {jar}")
+                return 0 if there else 1
+            try:
+                jar = bridge.setup_java(args.version, args.url_base, args.force, args.sha256)
+            except bridge.BridgeError as e:
+                print(f"mebn-learning: error: {e}", file=sys.stderr)
+                return 1 if args.sha256 is None else e.exit_code
             print(f"bridge jar ready: {jar}")
             print("export and query use it when --classpath and $MEBN_LEARNING_CLASSPATH are not set")
         elif args.command == "compare":
@@ -554,8 +689,10 @@ def main(argv: list[str] | None = None) -> int:
                 ),
                 queries_off=args.no_queries,
                 max_queries=args.max_queries,
+                events=sys.stderr if args.progress == "json" else None,
                 max_cells=args.max_cells,
                 timeout_ms=args.timeout_ms,
+                go_on=args.go_on,
             )
         elif args.command == "report":
             theory = json.loads(args.theory.read_text())

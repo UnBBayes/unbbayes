@@ -40,6 +40,7 @@ import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
 import unbbayes.web.auth.CallerHandshakeInterceptor;
 import unbbayes.web.auth.SignedOut;
+import unbbayes.web.limits.AccountLimits;
 import unbbayes.web.limits.Limits;
 import unbbayes.web.network.InMemoryOpLog;
 import unbbayes.web.network.NetworkService;
@@ -66,7 +67,7 @@ class EditingRacesTest {
 	private final SignedInSockets signedIn = new SignedInSockets((String session) -> true);
 	private final EditingHandler handler = new EditingHandler(networks,
 			new Authorizer(new AuthProperties(new MockEnvironment().withProperty("unbbayes.web.auth.mode", "on")), networks),
-			signedIn, 1, 10_000, 524_288, Limits.DEFAULTS);
+			signedIn, 1, 10_000, 524_288, Limits.DEFAULTS, AccountLimits.DEFAULTS);
 	private final String network = networks.create();
 	/** The types of the messages the socket was sent. */
 	private final List<String> sent = new CopyOnWriteArrayList<>();
@@ -149,7 +150,7 @@ class EditingRacesTest {
 
 	/** Somebody else claims the network. */
 	private void claimed() {
-		assertTrue(networks.claim(network, Ownership.LEGACY, UUID.randomUUID()));
+		assertTrue(networks.claim(network, Ownership.LEGACY, UUID.randomUUID(), false));
 	}
 
 	@Test

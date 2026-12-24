@@ -90,6 +90,33 @@ for zip in $(for m in $MODULES; do ls "modules/$m"/target/*.zip 2>/dev/null; don
 done
 
 phase "ZIPs unpacked"
+# Every different file time in a ZIP ($1), one per line
+entry_times() {
+	unzip -Z -T "$1" | awk '$7 ~ /^[0-9]+\.[0-9]+$/ { print $7 }' | sort -u
+}
+# A module that sets project.build.outputTimestamp promises the same bytes for the same commit (#3058): every entry of its
+# ZIP, and of its own jar inside, has that one time. A plug-in too old for the setting, or a file added past it, breaks that.
+unfixed=()
+for m in $MODULES; do
+	grep -q "<project.build.outputTimestamp>" "modules/$m/pom.xml" || continue
+	for archive in "modules/$m"/target/*.zip "modules/$m"/target/"$m"-*.jar; do
+		case "$archive" in *-tests.jar|*-sources.jar|*-javadoc.jar) continue ;; esac
+		times="$([ -f "$archive" ] && entry_times "$archive")" || times=""
+		[ "$(echo "$times" | grep -c .)" -eq 1 ] || unfixed+=("$archive: $(echo $times | cut -c1-80)")
+	done
+done
+
+# The MEBN 2.0 editor is built with the modules and ships with MEBN 2.0, so until then no download holds it (#2877): not as a
+# jar of its own, and not inside another UnBBayes jar. Take this out in the release that ships it.
+early=()
+while IFS= read -r jar; do
+	case "$(basename "$jar")" in
+		unbbayes.prs.mebn.editor-*) early+=("${jar#"$WORK"/}"); continue ;;
+	esac
+	# no grep -q: it would end the pipe early, and pipefail would call that a failure
+	if unzip -Z1 "$jar" 2>/dev/null | grep '^unbbayes/gui/mebn/editor/' > /dev/null; then early+=("${jar#"$WORK"/}"); fi
+done < <(find "$ZIPS" "$BASE" -name 'unbbayes*.jar')
+
 # The ZIPs a ZIP needs: those providing its imports, transitively (the core's own plug-ins are already there)
 requires() {
 	local name="$1" seen="$2"
@@ -143,6 +170,14 @@ JOBS="${PLUGIN_CHECK_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
 if [ "$JOBS" -gt 4 ]; then JOBS=4; fi
 
 ok=0; failed=0; skipped=0; known=0; summary=()
+for archive in ${unfixed[@]+"${unfixed[@]}"}; do
+	failed=$((failed + 1)); summary+=("FAIL ${archive%%:*}: its files do not all have one fixed time (#3058)")
+	echo "-- FAIL $archive (expected one fixed time for all entries, #3058)"
+done
+for jar in ${early[@]+"${early[@]}"}; do
+	failed=$((failed + 1)); summary+=("FAIL $jar: holds the MEBN 2.0 editor, which is not released yet (#2877)")
+	echo "-- FAIL $jar: holds the MEBN 2.0 editor, which is not released yet (#2877)"
+done
 # First pass: the ZIPs that need no load check (skipped, or with a packaging fault), and an installed download per other ZIP
 # with its load check started. Second pass (below): the verdicts of those checks, in the order of the ZIPs.
 started=()

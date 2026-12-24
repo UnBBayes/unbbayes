@@ -3,11 +3,11 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 
 import type { Messages } from '../i18n';
-import { waysIn, type Account } from './account';
+import { START_PAGE, waysIn, type Account, type GuestLimit } from './account';
 import { ProviderForm, useLeaving } from './ProviderForm';
 
-/** Why it opened: the person asked, a sign-in did not work, or a change needs a fresh sign-in. */
-export type DialogReason = { kind: 'start' } | { kind: 'problem'; text: string } | { kind: 'again' };
+/** Why it opened: the person asked, a sign-in did not work, a change needs a fresh sign-in, or a guest met a limit (#1348). */
+export type DialogReason = { kind: 'start' } | { kind: 'problem'; text: string } | { kind: 'again' } | { kind: 'limit'; limit: GuestLimit };
 
 export interface SignInDialogProps {
   messages: Messages;
@@ -48,9 +48,10 @@ export function SignInDialog({ messages, account, reason, refresh, onClose }: Si
   const again = reason.kind === 'again' && account?.signedIn === true;
   const providers = (account?.providers ?? []).filter((p) => !again || waysIn(account!).includes(p.id));
   const problem = reason.kind === 'problem' ? reason.text : account ? null : words.problem.error(null);
+  const met = reason.kind === 'limit' && account?.guest ? words.limit[reason.limit](account.guest) : null;
   return (
     <div className="ub-dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={frame} className="ub-dialog sign-in" role="dialog" aria-modal="true" aria-labelledby="sign-in-title" onKeyDown={onKeyDown}>
+      <div ref={frame} className="ub-dialog sign-in" role="dialog" aria-modal="true" aria-labelledby="sign-in-title" aria-describedby="sign-in-lead" onKeyDown={onKeyDown}>
         <div className="sign-in-head">
           <h2 id="sign-in-title">{words.dialogTitle}</h2>
           <button type="button" className="ub-icon-button" aria-label={words.close} onClick={onClose}>
@@ -62,7 +63,7 @@ export function SignInDialog({ messages, account, reason, refresh, onClose }: Si
             {problem}
           </p>
         )}
-        <p>{again ? words.signInAgainLead : words.dialogLead}</p>
+        <p id="sign-in-lead">{met ?? (again ? words.signInAgainLead : words.dialogLead)}</p>
         {account ? (
           providers.map((p) => (
             <ProviderForm key={p.id} action="/auth/login/" provider={p} className="sign-in-provider" leaving={leaving} onLeave={leave}>
@@ -81,8 +82,13 @@ export function SignInDialog({ messages, account, reason, refresh, onClose }: Si
             <span className="ub-visually-hidden"> ({words.opensInNewTab})</span>
           </a>
         </p>
+        {reason.kind === 'limit' && reason.limit === 'networks' && (
+          <a className="ub-button sign-in-networks" href={`${START_PAGE}#home-networks`} onClick={onClose}>
+            {words.openMyNetworks}
+          </a>
+        )}
         <button type="button" className="sign-in-skip" onClick={onClose}>
-          {account?.signedIn ? words.notNow : words.keepAsGuest}
+          {account?.signedIn || reason.kind === 'limit' ? words.notNow : words.keepAsGuest}
         </button>
       </div>
     </div>

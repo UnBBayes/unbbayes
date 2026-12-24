@@ -8,7 +8,9 @@
     "the section they sit in must already exist there, or the compose fails.",
     "`pages` are globs relative to the repository root. A product's pages bring the files under docs/ they link to",
     "(pictures, downloads) from the same tag. A product's `tag` may be a docs release (docs-v*) when its pages were",
-    "written after its own tag was cut. See docs/developer/docs-on-release.md."
+    "written after its own tag was cut. See docs/developer/docs-on-release.md.",
+    "A product whose tag has none of its pages yet needs \"unreleased\": true: its pages, their nav entries and the table",
+    "rows that link only to them stay off the site (#2722). Remove it in the pull request that sets the release's tag."
   ],
   "site": {
     "tag": "docs-v4.51.0.1",
@@ -27,7 +29,7 @@
     },
     {
       "name": "plugins",
-      "tag": "plugins-v4.49.0-p2",
+      "tag": "plugins-v4.50.0-p3",
       "tag_prefix": "plugins-v",
       "pages": [
         "docs/tutorials/prm*.md",
@@ -37,19 +39,21 @@
         "docs/tutorials/umpst*.md",
         "docs/tutorials/data-mining*.md",
         "docs/tutorials/medg*.md",
-        "docs/pt/prm.md",
-        "docs/pt/mln.md",
-        "docs/pt/sbn.md",
-        "docs/pt/metafora.md",
-        "docs/pt/umpst.md",
-        "docs/pt/mineracao-de-dados.md",
-        "docs/pt/medg.md",
+        "docs/tutorials/most-probable-explanation*.md",
+        "docs/pt/prm*.md",
+        "docs/pt/mln*.md",
+        "docs/pt/sbn*.md",
+        "docs/pt/metafora*.md",
+        "docs/pt/umpst*.md",
+        "docs/pt/mineracao-de-dados*.md",
+        "docs/pt/medg*.md",
+        "docs/pt/explicacao-mais-provavel*.md",
         "docs/pt/primeiro-plugin.md"
       ]
     },
     {
       "name": "mcp",
-      "tag": "mcp-v1.2.3",
+      "tag": "mcp-v1.3.0",
       "tag_prefix": "mcp-v",
       "pages": [
         "docs/tutorials/mcp*.md",

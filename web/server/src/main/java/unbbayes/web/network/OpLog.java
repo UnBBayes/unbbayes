@@ -77,6 +77,16 @@ public interface OpLog {
 	/** As {@link #list(int)}, only the networks this account owns (#1349). */
 	List<Entry> listOwned(java.util.UUID user, int limit);
 
+	/** As {@link #list(int)}, only the networks this guest owns (#1348). */
+	List<Entry> listOwnedByGuest(String principal, int limit);
+
+	/**
+	 * How many live networks this account or guest has (#1348); soft-deleted ones do not count.
+	 *
+	 * @param owner an ownership with an account or a guest in it
+	 */
+	long countOwned(Ownership owner);
+
 	/** How many networks exist (#1263: the cap on networks). */
 	long count();
 
@@ -116,9 +126,29 @@ public interface OpLog {
 	/**
 	 * Undoes {@link #markDeleted} (#1283).
 	 *
+	 * @param at when, which counts as a change for {@link #unchangedSince}
 	 * @return false if there is no such network, or it is not deleted
 	 */
-	boolean restore(String networkId);
+	boolean restore(String networkId, Instant at);
+
+	/**
+	 * The live networks of one kind that nobody has edited or restored since {@code cutoff}.
+	 *
+	 * @param state {@link Ownership.State#GUEST} for those a guest holds (#1348); one with no guest is not among them:
+	 *              only its owner token opens it, and it has no such lifetime. {@link Ownership.State#LEGACY} for those
+	 *              from before accounts (#1349)
+	 * @throws IllegalArgumentException for {@link Ownership.State#PRIVATE}: an account's networks are never unused
+	 */
+	List<String> unchangedSince(Ownership.State state, Instant cutoff);
+
+	/**
+	 * Soft-deletes a network as {@link #markDeleted} does, but only if it is still one of
+	 * {@link #unchangedSince}, checked in the same step: an edit that comes first keeps it, and so does
+	 * an account that claims it.
+	 *
+	 * @return true if it was deleted
+	 */
+	boolean expire(String networkId, Ownership.State state, Instant cutoff, Instant at);
 
 	/** When the network was soft-deleted (#1283); empty if it is live or does not exist. */
 	Optional<Instant> deletedAt(String networkId);
@@ -130,9 +160,10 @@ public interface OpLog {
 	 * Gives a network to an account and forgets its owner token, in one step and only if it still belongs to
 	 * {@code from} (#1349): of two people claiming at once, one gets it.
 	 *
+	 * @param evenDeleted whether a soft-deleted network may be claimed too, which restores it in the same step
 	 * @return false if it was given away, deleted or purged in the meantime
 	 */
-	boolean claim(String networkId, Ownership from, java.util.UUID user);
+	boolean claim(String networkId, Ownership from, java.util.UUID user, boolean evenDeleted);
 
 	/** Keeps the SHA-256 of a network's owner token (#1283); null clears it. */
 	void setOwnerHash(String networkId, String hash);
