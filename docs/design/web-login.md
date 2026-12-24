@@ -306,6 +306,11 @@ spring_session, spring_session_attributes
 - Networks made over REST, MCP or in another browser are claimable by presenting their owner token.
   Those without a token stay `legacy` until the grace period ends, and any editor of a legacy network
   can "Save a copy to my account".
+- **The call** is `POST /api/v1/networks/{id}/claim` with the token in `X-Owner-Token`, one network at a time, so each
+  succeeds or fails on its own. Repeating it does no harm. The owner token stops working, and everyone else who has the
+  network open is disconnected at once (4401 or 4403). Claiming by guest principal comes with #1348.
+- **A claim is never refused for the number of networks the account has.** The network exists already, and refusing would
+  lose it to its maker when the grace period ends. It counts like any other when the account next makes one.
 
 **Account linking** never attaches an identity because two e-mails match: there are no e-mails, and
 linking is explicit (§1).
