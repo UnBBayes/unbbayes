@@ -33,6 +33,9 @@ TIME, MEMORY = "time", "memory"
 SET_BYTES, SET_BYTES_A_LINK = 570, 9.7
 # Bytes a row of the column while its sets are scored, beside the arrays that are kept: also measured
 ROW_BYTES = 64
+# What learning has freed but the process still has. Each column needs arrays of other sizes than the one before, so little of
+# it is used again. Measured on one Mac: bytes for every set of the columns before, and a share of what the rows need
+FREED_SET_BYTES, FREED_ROWS_SHARE = 420, 0.25
 
 _SAMPLE, _BATCH, _BUDGET = 40, 5, 0.05  # at most 40 sets of a size for a column, 5 at a time, for 0.05 seconds
 
@@ -112,10 +115,10 @@ def memory(schema: Schema, skel: Skeleton, found: list[Search], limit: int) -> l
 
     What the scored sets need, and what grows with the rows: an array of 8 bytes a row for every feature, the arrays of
     the set being scored, the counts of one feature, and which rows each path of links leads to, which the learner keeps
-    until the last column.
+    until the last column. To both comes what was freed and the process still has.
     """
     kept: dict[tuple[str, Path], int] = {}
-    needs = []
+    needs, before = [], 0  # the sets of the columns before
     for s in found:
         etype = schema.attr(s.column).etype
         counts = 0
@@ -126,7 +129,9 @@ def memory(schema: Schema, skel: Skeleton, found: list[Search], limit: int) -> l
                 kept[etype, p] = 8 * _reached(schema, skel, etype, p) + 4 * s.rows
         by_set = s.up_to(limit) * (SET_BYTES + SET_BYTES_A_LINK * len(s.slots))
         by_row = s.rows * (8 * sum(map(len, s.features)) + ROW_BYTES) if s.slots else 0
-        needs.append(round(by_set + by_row + counts + sum(kept.values())))
+        rows = (1 + FREED_ROWS_SHARE) * (by_row + counts + sum(kept.values()))
+        needs.append(round(by_set + FREED_SET_BYTES * before + rows))
+        before += s.up_to(limit)
     return needs
 
 

@@ -105,7 +105,8 @@ def bigger(made, times):
 @pytest.mark.parametrize("most", [2, 3])
 @pytest.mark.parametrize("name", SCHEMAS)
 def test_the_memory_of_a_whole_learning_grows_with_the_rows(name, most):
-    """What Python and numpy hold at the peak of ``learn_theory``, on tables where the rows are what counts."""
+    """What Python and numpy hold at the peak of ``learn_theory``, on tables where the rows are what counts. The process has
+    more than that, because it doesn't give back all that was freed, and the formula counts it: docs/estimate.md."""
     schema, order, skel, values = bigger(SCHEMAS[name](), 1000)
     learn_theory(*data(SCHEMAS[name]()))  # what is imported once isn't learning's
     tracemalloc.start()
@@ -113,7 +114,18 @@ def test_the_memory_of_a_whole_learning_grows_with_the_rows(name, most):
     peak = tracemalloc.get_traced_memory()[1]
     tracemalloc.stop()
     said = max(estimate.memory(schema, skel, searches(schema, order, skel), most))
-    assert peak < said < 1.5 * peak
+    assert peak < said < 3 * peak
+
+
+def test_what_earlier_columns_freed_counts_for_the_later_ones():
+    """The process still has it. With 100 columns and 3 parents it's more than the largest column itself needs."""
+    names = [f"T.c{i}" for i in range(100)]
+    schema, skel = core.Schema(["T"], [], [core.Attr(n, "T", 3) for n in names], {}), core.Skeleton({"T": 10}, {}, {})
+    found = searches(schema, names, skel)
+    needs, alone = estimate.memory(schema, skel, found, 3), estimate.memory(schema, skel, found[-1:], 3)[0]
+    earlier = sum(s.up_to(3) for s in found[:-1])
+    assert max(needs) == needs[-1] and needs[-1] - alone == pytest.approx(estimate.FREED_SET_BYTES * earlier, rel=1e-3)
+    assert needs[-1] > 1.04e9  # what the process really gained at its peak (docs/estimate.md)
 
 
 @pytest.mark.parametrize("name", SCHEMAS)

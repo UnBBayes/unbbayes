@@ -9,8 +9,8 @@ uv run mebn-learning learn /tmp/run/data --max-parents 3 --go-ahead   # the answ
 ```
 
 ```text
-With 2 parents: 15,111 sets of parents to check, less than a minute, about 2 MB of memory
-With 3 parents: 262,510 sets of parents to check, less than a minute, about 59 MB of memory
+With 2 parents: 15,111 sets of parents to check, less than a minute, about 8 MB of memory
+With 3 parents: 262,510 sets of parents to check, less than a minute, about 139 MB of memory
 ```
 
 ## The limits
@@ -29,8 +29,12 @@ and the message says so. At a terminal, after a *yes*, the time is measured, and
   are follows from the columns, their order and the links, so counting them takes no learning. A test compares the count with the sets scored.
 - **The time of a set is measured on your computer.** For each column, up to 40 sets drawn at random from the largest size are scored by the
   learner's own code, for about 0.05 seconds. The first sets would give too low a number, because small sets come first and are cheaper.
-- **The memory comes from a formula:** 570 bytes a set, plus 9.7 for each candidate link of the column. One column is learned at a time, so the
-  column that needs most counts.
+- **The memory comes from a formula.** One column is learned at a time, so the column that needs most counts. It adds up:
+  - **the sets of the column:** 570 bytes a set, plus 9.7 for each candidate link;
+  - **the rows:** 8 bytes a row for each candidate link and aggregator, 64 more a row while sets are scored, the counts for one link, and which rows each
+    path of links leads to. The paths are kept until the last column;
+  - **what was freed, but the process still has:** 420 bytes for every set of the columns before, and a quarter more for the rows. Each column needs
+    arrays of other sizes than the one before, so little of the freed memory is used again. Learning doesn't hold it, but other programs can't have it.
 - **While it learns,** the time left is corrected by how long the finished columns really took.
 
 It is not a promise. It leaves out the noisy-or candidate (`--noisy-or`), writing the files, and what other programs do to the computer meanwhile, so the time is
@@ -50,7 +54,25 @@ On one Mac (2026-12-23), estimated and real seconds for learning once:
 
 Below a tenth of a second it can be off by a third, which doesn't matter: it says *less than a minute*.
 
-The memory that the process gained at its peak, with 3 parents:
+The memory that a process gained at its peak in one whole learning, every value with 3 states:
+
+| Data | Parents | Sets | Formula, MB | Gained, MB |
+|---|---:|---:|---:|---:|
+| 41 columns, 200,000 rows | 2 | 11,520 | 110 | 124 to 156 |
+| 41 columns, 1,000,000 rows | 2 | 11,520 | 530 | 368 |
+| 12 columns, 1,000,000 rows | 3 | 792 | 235 | 134 |
+| 60 columns, 2,000 rows | 3 | 523,684 | 246 | 215 |
+| 100 columns, 2,000 rows | 3 | 4,087,974 | 1,899 | 1,044 |
+| 4 linked tables, the largest with 1,000,000 rows | 2 | 1,159 | 458 | 456 |
+| The same with 6 states | 2 | 2,413 | 609 | 574 |
+| The same with 200,000 rows and more columns | 2 | 3,014 | 117 | 119 |
+| The same with 20,000 rows | 3 | 26,334 | 26 | 19 |
+| `financial-like`, 21 columns in several tables | 3 | 262,510 | 139 | 87 |
+
+So it can say up to about twice as much as learning takes, and it was once 30% too low. Freed memory is what makes it uncertain, and it can differ on Windows
+and Linux, where it hasn't been measured.
+
+The sets of a single column with 3 parents and few rows:
 
 | Links of the column | Sets | Bytes a set | Formula |
 |---:|---:|---:|---:|
