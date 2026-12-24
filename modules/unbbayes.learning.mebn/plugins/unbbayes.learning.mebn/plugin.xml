@@ -6,14 +6,14 @@
      of the mebn-learning GitHub release, never on Maven Central. -->
 <plugin id="unbbayes.learning.mebn" version="0.2.0">
     <requires>
-        <!-- 4.50.0: the core release that ships the MEBN plug-in 1.22.0, the first with HeadlessMebnCli, which mebn-learning's compare runs (#2581) -->
+        <!-- 4.50.0: the core release that ships the MEBN plug-in 1.22.0, the first with HeadlessMebn, the engine of mebn-learning's compare (#2581) -->
         <import plugin-id="unbbayes.util.extension.core" plugin-version="4.50.0" match="greater-or-equal"/>
         <!-- opens the original and the learned MTheory in the MEBN editor -->
         <import plugin-id="unbbayes.prs.mebn" plugin-version="1.22.0" match="greater-or-equal"/>
     </requires>
     <runtime>
         <!-- If you change the library, change the pom's version too (set_versions.py keeps them in step) -->
-        <library id="unbbayes.learning.mebn" path="unbbayes.learning.mebn-0.2.0-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.learning.mebn" path="unbbayes.learning.mebn-0.2.0.jar" type="code" >
             <export prefix="*"/>
         </library>
     </runtime>

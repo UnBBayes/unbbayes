@@ -24,7 +24,7 @@ public class InMemoryOpLog implements OpLog {
 		final List<OpRecord> ops = new ArrayList<>();
 		final Map<String, OpRecord> byClientOp = new HashMap<>();
 		final Instant created = Instant.now();
-		final Ownership ownership;
+		volatile Ownership ownership;
 		/** When it was soft-deleted (#1283); null while live. */
 		volatile Instant deletedAt;
 		/** SHA-256 of its owner token (#1283); null when it has none. */
@@ -160,6 +160,22 @@ public class InMemoryOpLog implements OpLog {
 			}
 		});
 		return ids;
+	}
+
+	@Override
+	public boolean claim(String networkId, Ownership from, java.util.UUID user) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return false;
+		}
+		synchronized (log) {
+			if (log.deletedAt != null || !log.ownership.equals(from)) {
+				return false;
+			}
+			log.ownership = Ownership.ofUser(user);
+			log.ownerHash = null;
+			return true;
+		}
 	}
 
 	@Override

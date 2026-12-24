@@ -28,6 +28,8 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
   `first-network-gallery-pt pt`). Its own folders, because `capture.sh` empties the output folder first. The
   picture of the download page beside it (`gallery-download.png`) is a browser screenshot of the Asia entry
   (`#asia`) in the built site, 900 px wide at 2x, light and dark.
+- `LearnMTheoryChecks.java`: checks the same dialog through its real menu item, without a run or pictures (#2712): the selected MTheory is
+  filled in, and the message for a missing `mebn-learning` shows the tutorial's address.
 - `LearnMTheoryTutorial.java`: MEBN Learning's GUI path (#2582): Tools > "Learn MTheory from data... (preview)", the dialog, the
   run's output, then the original and the learned MTheory with the comparison report. It runs the real `mebn-learning e2e`, so
   it needs the MEBN plug-in and the `unbbayes.learning.mebn` plug-in in `UNBBAYES_HOME/plugins`, `mebn-learning` on the PATH and

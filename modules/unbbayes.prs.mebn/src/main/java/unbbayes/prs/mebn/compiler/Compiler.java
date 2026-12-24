@@ -2,7 +2,6 @@ package unbbayes.prs.mebn.compiler;
 
 import java.text.MessageFormat;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -51,6 +50,28 @@ import unbbayes.prs.mebn.compiler.exception.TableFunctionMalformedException;
 import unbbayes.prs.mebn.compiler.extension.IUserDefinedFunction;
 import unbbayes.prs.mebn.compiler.extension.IUserDefinedFunctionBuilder;
 import unbbayes.prs.mebn.compiler.extension.jpf.UserDefinedFunctionPluginManager;
+import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
+import unbbayes.prs.mebn.compiler.lpd.LpdParser;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.And;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.Arm;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.Binary;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.Body;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.Call;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.Cardinality;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.Case;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.Compare;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.Condition;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.Expression;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.Let;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.Name;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.NameValue;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.Negate;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.Not;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.NumberLiteral;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.Or;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.Row;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree.TextLiteral;
 import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.BooleanStatesEntityContainer;
@@ -291,17 +312,10 @@ CARDINALITY_COMPARISON(String b_expression, String comparisonSymbol, int arg2);
 	@Author Rommel Carvalho (rommel.carvalho@gmail.com)		
  */
 public class Compiler implements ICompiler {
-	// TODO migrate to simpler parsers, like stream/string tokenizer or Antlr
-	// TODO report a problem and next compilation reports next problem (i.e. multiple compilation error report).
-	
 	/** This is a default instance of {@link #getTableNormalizer()} */
 	public static final ITableFunction DEFAULT_NORMALIZE_TABLE_FUNCTION = new NormalizeTableFunction();
 
-	/**
-	 * Label that indicates that an identifier was expected.
-	 * 
-	 * @see #expected(String)
-	 */
+	/** Label that indicates that an identifier was expected. */
 	private static final String IDENTIFIER_LABEL = "Identifier";
 
 	private Comparator<List<INode>> cacheParentsComparator = (list1, list2) -> {
@@ -342,36 +356,14 @@ public class Compiler implements ICompiler {
 		);
 
 	
-	/* A previously read character (lookahead) */
-	private char look;
-
-	/* Current text cursor position (where inside "text" we're scanning now) */
+	/** where the last error is (just after its first character), or the end of the script: {@link #getIndex()} */
 	private int index = 0;
 
-	private char[] text = null;
-	/** The script as written, before each whitespace run became one space: error messages give positions in it (#2012). */
-	private String scriptAsWritten = null;
-	/** For each character of {@link #text}, its offset in {@link #scriptAsWritten} (#2012). */
-	private int[] offsetInScript = null;
+	/** the script as written, or null if there is none */
+	private String script = null;
 
-	/* keywords. */
-	private String[] kwlist = { "IF", "ELSE", "ALL", "ANY", "HAVE" };
-
-	/*
-	 * Special codes for keywords.
-	 * Obviously, it should represent kwlist.
-	 */
-	private char[] kwcode = { 'i', 'l', 'a', 'y', 'h' };
-
-	/* coded token */
-	private char token;
-
-	/*
-	 * uncoded token's value
-	 */
-	private String value = "";
-	private String noCaseChangeValue = "";
-	
+	/** a run of whitespace */
+	private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 	
 	// Informations used by this class to check pre-SSBN consistency
 	private ResidentNode node = null;
@@ -401,10 +393,6 @@ public class Compiler implements ICompiler {
 	 * its occurrence probability.
 	 */
 	private TempTable tempTable = null;
-	private TempTableHeaderCell currentHeader = null;
-	
-	// stores the length of the original text before deleting extra spaces
-	private int originalTextLength = 0;	
 	
 	// if true, varSetName must use exact match for strong OVs. If false, then all parents containing at least one of the OVs will be considered
 	private boolean isExactMatchStrongOV = false;
@@ -421,7 +409,6 @@ public class Compiler implements ICompiler {
 	 */
 	protected Compiler() {
 		tempTable = new TempTable();
-		originalTextLength = 0;
 		this.cpt = null;
 	}
 	
@@ -491,20 +478,13 @@ public class Compiler implements ICompiler {
 		if (isToResetCache) {
 			this.clearCache();
 		}
-		this.originalTextLength = 0;
 		if (text == null || text.length() == 0) {
-			this.originalTextLength = 0;
-			this.text = null;
-			this.scriptAsWritten = null;
-			this.offsetInScript = null;
+			this.script = null;
 			return;
 		}
-		index = 0;
-		originalTextLength = text.length();
-		this.scriptAsWritten = text;
-		this.text = collapseWhitespace(text);
-		nextChar();
-			
+		this.index = 0;
+		this.script = text;
+		
 		getUserFunctionPluginManager().initialize();
 		
 		tempTable = new TempTable();
@@ -536,15 +516,28 @@ public class Compiler implements ICompiler {
 	}
 
 	/**
+	 * Reads the script into its syntax tree ({@link LpdParser}, #2602) and builds the clauses that {@link #getCPT()} fills the table from.
+	 *
 	 * @see unbbayes.prs.mebn.compiler.AbstractCompiler#parse()
 	 */
 	@Override
 	public void parse() throws MEBNException {
-		if (this.text == null) {
+		if (this.script == null) {
 			return;
 		}
-		this.skipWhite();
-		this.distribution();
+		LpdParser.Result result = LpdParser.parse(this.script);
+		if (!result.getErrors().isEmpty()) {
+			throw syntaxError(result.getErrors());
+		}
+		LpdTree.Script tree = result.getScript();
+		this.tempTable.setScriptBeginIndex(tree.start);
+		this.tempTable.setScriptEndIndex(tree.end);
+		if (this.script.charAt(tree.start) == '[') {
+			buildDefault(tree.body, this.tempTable);
+		} else {
+			buildCase((Case) tree.body, this.tempTable);
+		}
+		this.index = this.script.length();
 	}
 	
 	/**
@@ -628,7 +621,7 @@ public class Compiler implements ICompiler {
 		if (this.ssbnnode.getProbNode() == null) {
 			return null;
 		}
-		if (this.text == null || this.tempTable.isEmptyNestedClauses() ) {
+		if (this.script == null || this.tempTable.isEmptyNestedClauses() ) {
 			// Special condition: if pseudocode was not declared, use linear (equal) distribution instead
 			this.generateLinearDistroCPT(this.ssbnnode.getProbNode());
 			return this.ssbnnode.getProbNode().getProbabilityFunction();
@@ -955,14 +948,9 @@ public class Compiler implements ICompiler {
 	public void clear() {
 		this.tempTable = null;
 		this.cpt = null;
-		this.currentHeader = null;
-		this.kwcode = null;
-		this.kwlist = null;
-		this.noCaseChangeValue = null;
 		this.node = null;
 		this.ssbnnode = null;
-		this.text = null;
-		this.value = null;
+		this.script = null;
 		this.clearCache();
 	}
 	
@@ -1126,493 +1114,299 @@ public class Compiler implements ICompiler {
 	}
 	
 	
-	/**
-	 * distribution := statement | if_statement
-	 */
-	protected void distribution() throws NoDefaultDistributionDeclaredException,
-			InvalidConditionantException,
-			SomeStateUndeclaredException,
-			InvalidProbabilityRangeException,
-			TableFunctionMalformedException {
-		
-		if (this.look == '[') {
-			// Prepare temporary table's header to declare a default (no-if-clause) statement
-			this.currentHeader = new TempTableHeaderCell(null, true, true, this.ssbnnode);
-			this.tempTable.addNestedClause(this.currentHeader);			
-			
-			// every exceptions would be thrown up...
-			statement(this.currentHeader);
-			
-		} else {
-			// We don't have to prepare temporary table's header to declare a if-clause statement
-			// because the if statement parser would do so.
-			
-			// Please note table() repasses every exception reported by ifStatement()
-			
-			// evaluate if-statement setting the tempTable as the upper statement container
-			this.ifStatement(this.tempTable);
-		}
-		
-		// after the final else clause, no declaration should be present
-		this.skipWhite();
-		if (this.look != ' ') {
-			expected("end of declaration");
-		}
-	}
-	
-	/**
-	 * @deprecated use {@link #distribution()} instead.
-	 */
-	@Deprecated
-	protected void table() throws NoDefaultDistributionDeclaredException,
-	  							InvalidConditionantException,
-	  							SomeStateUndeclaredException,
-	  							InvalidProbabilityRangeException,
-	  							TableFunctionMalformedException{
-		this.distribution();
-	}
-
-	/**
-	 * if_statement ::= "if" allop ident "have" "(" b_expression ")" statement [
-	 * "else" else_statement ]
-	 * @param upperIf: if this if clause is an inner if, the upper if-clause should be referenced
-	 * by this parameter. If this is a temporary table, this if-clause is the upper-most if-clause within CPT pseudocode.
-	 * If it is null, it will assume tempTable is the upper container
-	 */
-	protected void ifStatement(INestedIfElseClauseContainer upperIf)
-			throws NoDefaultDistributionDeclaredException, InvalidConditionantException, SomeStateUndeclaredException,
-			InvalidProbabilityRangeException, TableFunctionMalformedException {
-		
-		if (upperIf != null) {
-			upperIf.setScriptBeginIndex(this.index - 1);
-		}
-		
-		// SCAN FOR IF. Note that any blank spaces were already skipped
-		scan();
-		matchString("IF");
-		
-		// SCAN FOR ALL/ANY
-		scan();
-		switch (token) {
-		case 'a':
-			// sets the table header w/ this parameters (empty list,false,false): 
-			// empty list (no verified parents), is not ANY and is not default
-			this.currentHeader = new TempTableHeaderCell(new ArrayList<>(), false, false, this.ssbnnode);
-			break;
-		case 'y':
-			//	sets the table header w/ this parameters (empty list,true,false): 
-			// empty list (no verified parents), is ANY and is not default
-			this.currentHeader = new TempTableHeaderCell(new ArrayList<>(), true, false, this.ssbnnode);
-			break;
-		default:
-			expected("ALL or ANY");
-		}
-
-		// stores this.currentHeader in order to become an upper clause of any further nested if/else clause
-		INestedIfElseClauseContainer currentIfContainer = this.currentHeader;
-
-		
-		// adds the header to the container (table or upper if/else-clause) before it is changed to another header.
-		if (upperIf == null) {
-			// No upper container identified. Let's assume to be the upper-most container (the temporary table)
-			upperIf = this.tempTable;			
-		} 		
-		upperIf.addNestedClause(this.currentHeader);
-		
-		// SCAN FOR varsetname
-		String varSetName = this.varsetname();
-		this.currentHeader.setVarsetname(varSetName);
-
-		// SCAN FOR HAVE
-		scan();
-		matchString("HAVE");
-
-		// ( EXPECTED
-		match('(');
-		// if we catch sintax error here, it may be conditionant error
-		
-		// Now, parsing a boolean expression - tree format (we'll store it inside this variable)
-		ICompilerBooleanValue expressionTree = null;
-		
-		try {
-			expressionTree = bExpression();
-		} catch (TableFunctionMalformedException e) {
-			throw new InvalidConditionantException(getNode().toString() , e);
-		}
-
-		// ) EXPECTED
-		match(')');
-		
-		// since we extracted the expression tree, store it inside the current header in temporary table
-		if (expressionTree != null) {
-			this.currentHeader.setBooleanExpressionTree(expressionTree);
-		} else {
-			throw new InvalidConditionantException(this.node.toString());
-		}
-		
-		
-		// if we catch a sintax error here, it may be a value error
-		// if there is a nested if, this if should be the upper clause (set currentHeader as upper clause).
-		statement(currentIfContainer);
-		
-		// LOOK FOR ELSE
-		// Consistency check C09: the grammar "may" state else as optional,
-		// but semantically every table must have a default distribution, which is
-		// declared within an else clause.
-		
-		// We dont have to create a new temp table header, because else_statement would do so.
-		
-		//	This test is necessary to verify if  there is an else clause
-		if (this.index < this.text.length) {
-			try {
-				scan();
-			} catch (TableFunctionMalformedException e) {
-				// a sintax error here represents a statement other than an else statement
-				throw new NoDefaultDistributionDeclaredException(e);
-			}
-		} else {
-			// No statement was found at all (that means no else statement).
-			throw new NoDefaultDistributionDeclaredException(String.valueOf(getNode()));
-		}
-		
-		if (token == 'l') {
-			// The else statement should be a child statement of the upper container,
-			// that means, it is on the same level of currently evaluated IF clause
-			elseStatement(upperIf);
-		} else {
-			// The statement found was not an else statement
-			throw new NoDefaultDistributionDeclaredException(getNode().toString());
-		}
-		
-		upperIf.setScriptEndIndex(this.index);
-		
-		// we may have another if/else clause after this...
-		
-	}
-	
-	/**
-	 *   It skippes white spaces after evaluation.
-	 *   varsetname ::= ident[["."|","]ident]*
-	 *   @return a string containing "varsetname" (e.g. "st.sr.z")
-	 */
-	protected String varsetname() throws TableFunctionMalformedException {
-
-		// we don't have to set header's varsetname here because ifStatement (upper
-		// caller) would do so.
-
-		// a string containing "varsetname" (e.g. "st.sr.z")
-		StringBuilder ret = new StringBuilder();
-
-		// scan for the ident
-		do {
-			scan();
-
-			if (token == 'x') {
-				ret.append(this.noCaseChangeValue);
-			} else {
-				expected(IDENTIFIER_LABEL);
-			}
-
-			// search for ["." ident]* loop
-			if (this.look == '.' || this.look == ',') {
-				this.nextChar();
-				if (this.ssbnnode != null) {
-					// adds a separator (a dot ".")
-					ret.append(this.ssbnnode.getStrongOVSeparator());
-				} else {
-					ret.append(".");
-				}
-			} else {
+	/** Raises the first error the parser found, with the type and the wording a script error always had. */
+	private MEBNException syntaxError(List<LpdDiagnostic> errors) {
+		LpdDiagnostic first = errors.get(0);
+		for (LpdDiagnostic error : errors) {
+			if (error.getCode() != LpdDiagnostic.Code.MISSING_ELSE) {
+				first = error; // what stands in the way of the "else" says more than the missing "else"
 				break;
 			}
-		} while (index < text.length); // actually, this check is unreachable
-
-		skipWhite();
-
-		return ret.toString();
+		}
+		if (first.getCode() == LpdDiagnostic.Code.MISSING_ELSE) {
+			this.index = first.getStart() + 1;
+			return new NoDefaultDistributionDeclaredException(String.valueOf(getNode()));
+		}
+		TableFunctionMalformedException error = expected(first.getExpected(), first.getStart());
+		return first.isInCondition() ? new InvalidConditionantException(String.valueOf(getNode()), error) : error;
 	}
 
 	/**
-	 * b_expression ::= b_term [ "|" b_term ]*
-	 * 
+	 * Builds the clauses of an {@code if … else if … else …}.
+	 *
+	 * @param container what the clauses belong to: the table, or the clause whose brackets the {@code if} is in
 	 */
-	protected ICompilerBooleanValue bExpression() throws InvalidConditionantException,
-									  TableFunctionMalformedException{
-		
-		ICompilerBooleanValue val1 = bTerm();
-		
-		// LOOK FOR OR (OPTIONAL)
-		if (look == '|') {
-			match('|');
-			ICompilerBooleanValue val2 = bTerm();
-			if (look == '|') {
-				match('|');
-				return new CompilerOrValue(val1, new CompilerOrValue(val2,bExpression()));
-			} else {
-				return new CompilerOrValue(val1, val2);
+	private void buildCase(Case cases, INestedIfElseClauseContainer container) throws MEBNException {
+		for (Arm arm : cases.arms) {
+			TempTableHeaderCell clause = new TempTableHeaderCell(new ArrayList<>(), arm.guard.kind == LpdTree.Kind.ANY, false,
+					this.ssbnnode);
+			container.addNestedClause(clause);
+			clause.setVarsetname(varsetname(arm.guard.varset));
+			clause.setBooleanExpressionTree(buildCondition(arm.guard.head, clause));
+			buildBody(arm.body, clause);
+		}
+		buildDefault(cases.otherwise, container);
+	}
+
+	/** Builds the clause that applies when no other does: the last {@code else}, or a script without an {@code if}. */
+	private void buildDefault(Body body, INestedIfElseClauseContainer container) throws MEBNException {
+		TempTableHeaderCell clause = new TempTableHeaderCell(null, true, true, this.ssbnnode);
+		container.addNestedClause(clause);
+		buildBody(body, clause);
+	}
+
+	/** Builds what a clause gives: its probabilities, or the nested {@code if} in its brackets. */
+	private void buildBody(Body body, TempTableHeaderCell clause) throws MEBNException {
+		clause.setScriptBeginIndex(body.start);
+		clause.setScriptEndIndex(body.end);
+		if (body instanceof Case) {
+			buildCase((Case) body, clause);
+			return;
+		}
+		// Consistency check C09: which states have a probability declared
+		List<Entity> possibleStates = this.node == null ? null : this.node.getPossibleValueListIncludingEntityInstances();
+		List<Entity> declaredStates = new ArrayList<>();
+		if (body instanceof Let) {
+			Let let = (Let) body;
+			for (LpdTree.Entry entry : let.entries) {
+				buildEntry(entry, clause, declaredStates, possibleStates);
 			}
+			// Only variables may come before a nested "if". Without a comma before the "if" this was never checked, and such scripts
+			// compile, so they still do.
+			int entriesEnd = let.entries.get(let.entries.size() - 1).end;
+			if (!clause.getCellList().isEmpty() && this.script.substring(entriesEnd, let.body.start).indexOf(',') >= 0) {
+				throw new SomeStateUndeclaredException(getResource().getString("NonUserDefinedVariablesFoundBeforeIfClause"));
+			}
+			buildCase(let.body, clause);
 		} else {
-			return val1;
+			for (LpdTree.Entry entry : ((Row) body).entries) {
+				buildEntry(entry, clause, declaredStates, possibleStates);
+			}
+			buildUndeclaredStates(clause, declaredStates, possibleStates);
 		}
 	}
 
-	/**
-	 * b_term ::= not_factor [ "&" not_factor ]*
-	 * 
-	 */
-	protected ICompilerBooleanValue bTerm() throws InvalidConditionantException,
-							    TableFunctionMalformedException{
-		
-		ICompilerBooleanValue val1 = notFactor();
-
-		// LOOK FOR AND (OPTIONAL)
-		if (look == '&') {
-			match('&');
-			ICompilerBooleanValue val2 = notFactor();
-			if (look == '&') {
-				match('&');
-				return new CompilerAndValue(val1, new CompilerAndValue(val2,bTerm()));
-			} else {
-				return new CompilerAndValue(val1, val2);
-			}
-		} else {
-			return val1;
-		}
-	}
-
-	/**
-	 * not_factor ::= [ "~" ] b_factor
-	 * 
-	 */
-	protected ICompilerBooleanValue notFactor() throws InvalidConditionantException,
-									TableFunctionMalformedException{
-		
-		// tests if '~' was found previously.
-		boolean isNot = false;	
-		
-		// SCAN FOR NOT (OPTIONAL)
-		if (look == '~') {
-			isNot = true;
-			match('~');
-		}
-
-		ICompilerBooleanValue factor = bFactor();
-		if (factor == null) {
-			throw new TableFunctionMalformedException(getNode().toString());
-		}
-		
-		if (isNot) {
-			return new CompilerNotValue(factor);
-		} else {
-			return factor;
-		}
-	}
-
-	/**
-	 * b_factor ::= ident ["(" arguments ")"]  "=" ident ["(" arguments ")"] | "(" b_expression ")"
-	 * <br/>
-	 * <br/>
-	 * For example: Node = state
-	 * <br/>
-	 * Another example: OV = entityInstance
-	 * <br/>
-	 * Another example: b_cardinality(Node;state;1)
-	 * 
-	 */
-	protected ICompilerBooleanValue bFactor() throws InvalidConditionantException,
-								  TableFunctionMalformedException{
-		
-		String conditionantName1 = null;
-		
-		// first, check if it is an expression with parenhtesis - "(" b_expression ")" case.
-		if (look == '(') {
-			match('(');
-			ICompilerBooleanValue ret = bExpression();
-			match(')');
-			return ret;
-		} 
-		
-		// this is not a "(" b_expression ")" case; so, check as ident "=" ident.
-		
-		// SCAN FOR CONDITIONANTS
-		scan();
-		
-		MultiEntityBayesianNetwork mebn = getMEBN();
-		if (token == 'x') {
-			conditionantName1 = this.noCaseChangeValue;
-			// consistency check C09: verify whether is condition variable of the node
-			if (this.node != null && !this.isValidConditionant(mebn, this.node, conditionantName1)) {
-				throw new InvalidConditionantException(this.node.toString());
-			}
-		} else {
-			try{
-				expected(IDENTIFIER_LABEL);
-			} catch (TableFunctionMalformedException e) {
-				throw new InvalidConditionantException(getNode().toString() , e);
-			}
-		}
-
-		// Check if node has arguments specified.
-
-		// arguments of 1st condition variable (i.e. left-side of "=")
-		List<OrdinaryVariable> arguments1 = null;	
-		if (look == '(') {
-			match('(');
-			arguments1 = this.arguments(conditionantName1);
-			match(')');
-		}
-		
-		// LOOK FOR = OPERATOR
-		match('=');
-		
-		// SCAN FOR CONDITIONANTS' POSSIBLE STATES
-		scan();
-		
-		// now, handle the right side of "=". It may be a variable (node or ordinary variable), or a single value
-		
-		String conditionantName2 = this.noCaseChangeValue;
-		// if true, then conditionantName2 represents a single value. If false, then it represents another node
-		boolean isConditionantName2SingleValue = true;	
-		// this will be the arguments of 2nd condition value (i.e. right-side of "="), if such thing exists
-		List<OrdinaryVariable> arguments2 = null;	
-		if (token == 'x') {
-			// TODO the name of the possible value may contain characters like dots, but this method cannot handle such characters
-
-			// consistency check C09: verify whether condition has valid values
-			if (this.node != null
-					&& !this.isValidConditionantValue(mebn, this.node, conditionantName1, conditionantName2)) {
-				// if it is not a single value, then let's check if it is a variable (node or
-				// ordinary variable)
-				if (this.isValidConditionant(mebn, this.node, conditionantName2)) {
-					// the 2nd condition value (right side of "=") is a name of another node
-					isConditionantName2SingleValue = false;
-
-					// check if node has arguments specified
-					if (look == '(') {
-						match('(');
-						arguments2 = this.arguments(conditionantName2);
-						match(')');
-					}
-
-				} else {
-					throw new InvalidConditionantException(this.node.toString());
-				}
-			}
-		} else {
-			try{
-				expected(IDENTIFIER_LABEL);
-			} catch (TableFunctionMalformedException e) {
-				throw new InvalidConditionantException(getNode().toString(),e);
-			}
-		}
-		
-		// if code reached here, the condition check is ok
-		
-		// this is an object representing either the left-side of "=", or a value attribution if the right side is a vale 
-		TempTableHeader header1 = null;	 // (e.g. Node=state, or OV=value)
-
-		//	prepare to add current temp table's header's parent node (condition list)
-		ResidentNode resident1 = mebn.getDomainResidentNode(conditionantName1);
-		if (resident1 != null) {
+	/** Gives the states that a row does not declare what is left of 1, in equal parts, and checks the sum. */
+	private void buildUndeclaredStates(TempTableHeaderCell clause, List<Entity> declaredStates, List<Entity> possibleStates)
+			throws InvalidProbabilityRangeException {
+		Collection<Entity> undeclaredStates = new HashSet<>(possibleStates);
+		undeclaredStates.removeAll(declaredStates);
+		if (!undeclaredStates.isEmpty()) {
+			// get the current (without the undeclared states) sum of probabilities
+			float sumOfDeclaredProb = clause.getProbCellSum();
 			
-			Entity condvalue = null;
-			if (isConditionantName2SingleValue) {
-				// search for an entity with a name this.noCaseChangeValue
-				for (Entity possibleValue : resident1.getPossibleValueListIncludingEntityInstances()) {
-					if (possibleValue.getName().equalsIgnoreCase(conditionantName2)) {
-						condvalue = possibleValue;
-						break;
+			// distribute the remaining probability (1-sumOfDeclaredProb) uniformly across the non-declared states
+			float probOfUndeclaredState = (1f-sumOfDeclaredProb)/undeclaredStates.size();
+			if (!isToNormalize() || (sumOfDeclaredProb >= 1)) {
+				// if we don't need to normalize, then simply set all undeclared states to zero
+				probOfUndeclaredState = 0f;
+			}
+			for (Entity entity : undeclaredStates) {
+				if (entity != null) {
+					if (this.getSSBNNode() != null) {
+						// use a special type of cell which will recalculate the probability each time getProbabiity is called, by uniformly distributing 1-(probability of declared states)
+						clause.addCell(new TempTableProbabilityCell(entity, new UniformComplementProbabilityValue(clause, entity)));
+					} else {
+						// substitute NaN with 0
+						clause.addCell(new TempTableProbabilityCell(entity, new SimpleProbabilityValue(Float.isNaN(probOfUndeclaredState)?0f:probOfUndeclaredState )));
 					}
 				}
-				// If not found, its an error!		
-				if (condvalue == null) {
-					try{
-						expected(IDENTIFIER_LABEL);
-					} catch (TableFunctionMalformedException e) {
-						throw new InvalidConditionantException(getNode().toString(),e);
-					}
-				}
-				// TODO optimize above code, because its highly redundant (condvalue should be found anyway on that portion of code)
 			}
-			// Set temp table's header condition. 
-			// condvalue will be null if this is not a declaration like Node=state
-			header1 = new TempTableHeaderParent(resident1, condvalue, arguments1, null);
-		} else {
-			if (this.node == null) {
-				throw new IllegalStateException("This compiler " + this + " is not associated with any node.");
-			}
-			// we did not find a parent node with the specified name. It may be an ordinary variable
-			OrdinaryVariable ov = this.node.getMFrag().getOrdinaryVariableByName(conditionantName1);
-			// If we did not find either one (node or OV), its an error!		
-			if (ov == null) {
+		}
+		
+		// Consistency check C09
+		// Verify if sum of all declared states' probability is 1
+		
+		// runtime probability bound check (on SSBN generation time)
+		if (isToNormalize()
+				// check if normalization of probabilities smaller than 1 worked
+				&& clause.getProbCellSum() < 0.99995
+				&& !Float.isNaN(clause.getProbCellSum())) {
+			throw new InvalidProbabilityRangeException(getNode().toString());
+		}
+	}
+
+	/** Builds one {@code name = value}: the probability of a state of the node or, if the node has no such state, a variable. */
+	private void buildEntry(LpdTree.Entry entry, TempTableHeaderCell clause, List<Entity> declaredStates, List<Entity> possibleStates)
+			throws MEBNException {
+		this.index = entry.start + 1;
+		Entity state = null;
+		boolean isVariable = false;
+		if (this.node != null) {
+			int stateIndex = this.node.getPossibleValueIndex(entry.name);
+			if (stateIndex < 0) {
+				isVariable = true;
+			} else {
 				try {
-					expected(IDENTIFIER_LABEL);
-				} catch (TableFunctionMalformedException e) {
-					throw new InvalidConditionantException(getNode().toString(), e);
+					state = possibleStates.get(stateIndex);
+				} catch (Exception e) {
+					throw new TableFunctionMalformedException(this.node.toString(), e);
 				}
-			}
-			if (ov == null || ov.getValueType() == null) {
-				throw new InvalidConditionantException("OV '" + ov + "' has no associated value.");
-			}
-			
-			// extract the type of this OV
-			ObjectEntity objectEntity = mebn.getObjectEntityContainer().getObjectEntityByType(ov.getValueType());
-			
-			// extract the actual instance of this type
-			Entity entityInstance = null;
-			if (isConditionantName2SingleValue) {
-				entityInstance = objectEntity.getInstanceByName(conditionantName2);
-			}
-			
-			// value will be null if this is not a declaration like OV=value
-			header1 = new TempTableHeaderOV(ov, entityInstance);
-		}
-		
-		// Similarly, create an instance of the right-side of "=" if its not a simple value
-		TempTableHeader header2 = null;		// e.g. node=node, or ov=node, or node=ov, or ov=ov
-		
-		if (!isConditionantName2SingleValue) {
-			//	prepare to add current temp table's header's parent node (condition list)
-			ResidentNode resident2 = mebn.getDomainResidentNode(conditionantName2);
-			if (resident2 != null) {
-				// Set temp table's header condition. Its never a single value, so the second argument is null
-				header2 = new TempTableHeaderParent(resident2, null, arguments2, null);
-			} else {
-				// we did not find a parent node with the specified name. It may be an ordinary variable
-				OrdinaryVariable ov = this.node.getMFrag().getOrdinaryVariableByName(conditionantName2);
-				// If we did not find either one (node or OV), its an error!		
-				if (ov == null) {
-					try{
-						expected(IDENTIFIER_LABEL);
-					} catch (TableFunctionMalformedException e) {
-						throw new InvalidConditionantException(getNode().toString(),e);
-					}
+				if (state == null) {
+					throw new TableFunctionMalformedException(getNode().toString());
 				}
-				if (ov == null || ov.getValueType() == null) {
-					throw new InvalidConditionantException("OV '" + ov + "' has no associated value.");
-				}
-				// again, the right-hand side of "=" is never in a format like OV=value, so use null as the value of this OV
-				header2 = new TempTableHeaderOV(ov, null);
+				declaredStates.add(state);
 			}
 		}
 		
+		IExpressionValue value = buildExpression(entry.value, clause);
+		if (value == null) {
+			throw new TableFunctionMalformedException(getResource().getString("NonDeclaredVarStateAssignment"));
+		}
+		if (isVariable) {
+			// visible in this clause and in the clauses nested in it
+			clause.addUserDefinedVariable(entry.name, value);
+			return;
+		}
+		if (!value.isNumeric()) {
+			// state of nodes must be probabilities (numbers)
+			throw new TableFunctionMalformedException(getResource().getString("NonNumericProbAssignment"));
+		}
+		if (state != null) {
+			TempTableProbabilityCell cell = new TempTableProbabilityCell(null, null);
+			cell.setPossibleValue(state);
+			cell.setProbability(value);
+			clause.addCell(cell);
+		}
+		
+		// consistency check C09
+		// a single state shall never have negative prob
+		if (isToNormalize()) {
+			float probability;
+			try {
+				probability = Float.parseFloat(value.getValue());
+			} catch (NumberFormatException e) {
+				probability = Float.NaN;
+			}
+			if (probability < 0) {
+				throw new InvalidProbabilityRangeException(getNode().toString());
+			}
+		}
+	}
+
+	/** @return the variables after {@code any}, {@code all} or in {@code CARDINALITY}, as one text (e.g. "st.sr.z") */
+	private String varsetname(List<String> varset) {
+		return String.join(this.ssbnnode == null ? "." : this.ssbnnode.getStrongOVSeparator(), varset);
+	}
+
+	/** Builds a condition, and tells the clause which parents and variables it reads. */
+	private ICompilerBooleanValue buildCondition(Condition condition, TempTableHeaderCell clause) throws MEBNException {
+		if (condition instanceof Or) {
+			List<ICompilerBooleanValue> operands = buildConditions(((Or) condition).operands, clause);
+			ICompilerBooleanValue ret = operands.get(operands.size() - 1);
+			for (int i = operands.size() - 2; i >= 0; i--) {
+				ret = new CompilerOrValue(operands.get(i), ret);
+			}
+			return ret;
+		}
+		if (condition instanceof And) {
+			List<ICompilerBooleanValue> operands = buildConditions(((And) condition).operands, clause);
+			ICompilerBooleanValue ret = operands.get(operands.size() - 1);
+			for (int i = operands.size() - 2; i >= 0; i--) {
+				ret = new CompilerAndValue(operands.get(i), ret);
+			}
+			return ret;
+		}
+		if (condition instanceof Not) {
+			return new CompilerNotValue(buildCondition(((Not) condition).operand, clause));
+		}
+		if (condition instanceof Compare) {
+			return buildCompare((Compare) condition, clause);
+		}
+		throw new UnsupportedOperationException(condition.toString());
+	}
+
+	private List<ICompilerBooleanValue> buildConditions(List<Condition> conditions, TempTableHeaderCell clause) throws MEBNException {
+		List<ICompilerBooleanValue> ret = new ArrayList<>(conditions.size());
+		for (Condition condition : conditions) {
+			ret.add(buildCondition(condition, clause));
+		}
+		return ret;
+	}
+
+	/**
+	 * Builds {@code left = right}. The left side is a parent or an ordinary variable. The right side is one of its values or, if it has
+	 * no such value, another parent or ordinary variable.
+	 */
+	private ICompilerBooleanValue buildCompare(Compare compare, TempTableHeaderCell clause) throws MEBNException {
+		MultiEntityBayesianNetwork mebn = getMEBN();
+		Name left = compare.left;
+		Name right = compare.right;
+		
+		// consistency check C09: verify whether is condition variable of the node
+		this.index = left.start + 1;
+		if (this.node != null && !this.isValidConditionant(mebn, this.node, left.name)) {
+			throw new InvalidConditionantException(this.node.toString());
+		}
+		List<OrdinaryVariable> leftArguments = left.args == null ? null : this.arguments(left);
+		
+		// consistency check C09: verify whether condition has valid values
+		// TODO the name of the possible value may contain characters like dots, but the language cannot write such names
+		this.index = right.start + 1;
+		boolean isRightValue = this.node == null || this.isValidConditionantValue(mebn, this.node, left.name, right.name);
+		if (isRightValue && right.args != null) {
+			throw expected("')'", this.script.indexOf('(', right.start)); // a value has no arguments
+		}
+		if (!isRightValue && !this.isValidConditionant(mebn, this.node, right.name)) {
+			throw new InvalidConditionantException(this.node.toString());
+		}
+		List<OrdinaryVariable> rightArguments = right.args == null ? null : this.arguments(right);
+		
+		// if the right side is not a value, the left side has none for now: it is compared when the table is filled
+		TempTableHeader header1 = buildOperand(mebn, left, leftArguments, isRightValue ? right : null);
+		TempTableHeader header2 = isRightValue ? null : buildOperand(mebn, right, rightArguments, null);
 		
 		// store headers as conditions declared inside a boolean expression.
 		// This record is used later in order to fill the headers with current parent's values (i.e. states of parents in the header of current column in CPT)
-		this.currentHeader.addParent(header1);	
-		if (header2 != null) {
-			// only add the right-side of "=" if it was created.
-			// the right side is created only if the right-side is a variable (not a single value)
-			this.currentHeader.addParent(header2);	
-		}
-		
-		if (isConditionantName2SingleValue) {
+		clause.addParent(header1);
+		if (header2 == null) {
 			return header1;
-		} else {
-			return new TempTableHeaderVariableEqualsVariable(header1,header2);
 		}
+		clause.addParent(header2);
+		return new TempTableHeaderVariableEqualsVariable(header1, header2);
 	}
-	
+
+	/**
+	 * @param name      a parent or an ordinary variable
+	 * @param arguments its arguments, or null if it was written without
+	 * @param value     the value it is compared with, or null if it is compared with another parent or variable
+	 */
+	private TempTableHeader buildOperand(MultiEntityBayesianNetwork mebn, Name name, List<OrdinaryVariable> arguments, Name value)
+			throws MEBNException {
+		ResidentNode resident = mebn.getDomainResidentNode(name.name);
+		if (resident != null) {
+			Entity state = null;
+			if (value != null) {
+				for (Entity possibleValue : resident.getPossibleValueListIncludingEntityInstances()) {
+					if (possibleValue.getName().equalsIgnoreCase(value.name)) {
+						state = possibleValue;
+						break;
+					}
+				}
+				if (state == null) {
+					throw new InvalidConditionantException(getNode().toString(), expected("'" + IDENTIFIER_LABEL + "'", value.start));
+				}
+			}
+			return new TempTableHeaderParent(resident, state, arguments, null);
+		}
+		if (this.node == null) {
+			throw new IllegalStateException("This compiler " + this + " is not associated with any node.");
+		}
+		// we did not find a parent node with the specified name. It may be an ordinary variable
+		OrdinaryVariable ov = this.node.getMFrag().getOrdinaryVariableByName(name.name);
+		if (ov == null) {
+			throw new InvalidConditionantException(getNode().toString(), expected("'" + IDENTIFIER_LABEL + "'", name.start));
+		}
+		if (ov.getValueType() == null) {
+			throw new InvalidConditionantException("OV '" + ov + "' has no associated value.");
+		}
+		Entity entity = null;
+		if (value != null) {
+			entity = mebn.getObjectEntityContainer().getObjectEntityByType(ov.getValueType()).getInstanceByName(value.name);
+		}
+		return new TempTableHeaderOV(ov, entity);
+	}
+
 	/**
 	 * @param nodesToConsider : only these nodes will be considered
 	 * @param parentOV : nodes with OV as the argument at a given index will be retrieved. 
@@ -1652,15 +1446,14 @@ public class Compiler implements ICompiler {
 	}
 	
 	/**
-	 * arguments ::= ident[["."|","]ident]*
-	 * @param parentName : name of the node (usually a parent of {@link #getNode()}) specified in {@link #bFactor()}.
-	 * Consistency of this name will not be checked here, because such check is a responsibility 
+	 * @param name : a node (usually a parent of {@link #getNode()}) with its arguments.
+	 * Consistency of the node's name will not be checked here, because such check is a responsibility 
 	 * of {@link #isValidConditionant(MultiEntityBayesianNetwork, ResidentNode, String)}
 	 * @return : ordinary variables representing the arguments
-	 * @throws TableFunctionMalformedException  this is thrown by {@link #expected(String)}
-	 * @throws InvalidConditionantException   if ident is invalid (because it's not an OV or the OV is never used by any parent).
+	 * @throws InvalidConditionantException   if an argument is invalid (because it's not an OV or the OV is never used by any parent).
 	 */
-	protected List<OrdinaryVariable> arguments(String parentName) throws TableFunctionMalformedException, InvalidConditionantException {
+	private List<OrdinaryVariable> arguments(Name name) throws InvalidConditionantException {
+		String parentName = name.name;
 		
 		// this is the value to return
 		List<OrdinaryVariable> ret = new ArrayList<>();
@@ -1692,81 +1485,37 @@ public class Compiler implements ICompiler {
 			}
 		}
 		
-		// scan for the ident
-		// in the next for-clause, the test for condition "index < text.length" (to end loop) is never executed, because of breaks and continues
 		// argIndex represents the index of parent node's argument.
-		// If parent node is Parent(x,y,z), then argIndex == 0 points to x, argIndex == 2 points to y, and argIndex == 2 points to z  
-		int argIndex = 0;	// this will be pointing to last argument after exitting the for-loop
-		for (; index < text.length; argIndex++) { 
+		// If parent node is Parent(x,y,z), then argIndex == 0 points to x, argIndex == 1 points to y, and argIndex == 2 points to z
+		for (int argIndex = 0; argIndex < name.args.size(); argIndex++) {
+			// Check if it is a valid OV
+			OrdinaryVariable ov = this.getNode().getMFrag().getOrdinaryVariableByName(name.args.get(argIndex));
 			
-			scan();	
-			
-			if (token == 'x') {
-				// found an identifier. Check if it is a valid OV
-				OrdinaryVariable ov = this.getNode().getMFrag().getOrdinaryVariableByName(this.noCaseChangeValue);
-				if (ov == null) {
-					// build message to display. It's something like 
-					// "Parent( _ , _ , "x" , ... ) is an invalid condition"
-					StringBuilder message = new StringBuilder(parentName);
-					message.append("( ");
-					for (int i = 0; i < argIndex; i++) {
-						message.append("_ , ");
-					}
-					message.append("\"");
-					message.append(this.noCaseChangeValue);
-					message.append("\" , ... )");
-					throw new InvalidConditionantException(message.toString());
-				}
-				
-				// check if there are parents with such OV at current argument index.
-				// also update parentsToConsider, because in next iteration we don't need to consider parents with no such OV at current index
+			// check if there are parents with such OV at current argument index.
+			// also update parentsToConsider, because in next iteration we don't need to consider parents with no such OV at current index
+			if (ov != null) {
 				parentsToConsider = this.getNodesByOV(parentsToConsider, ov, argIndex);
-				if (parentsToConsider.isEmpty()) {
-					// build message to display. It's something like
-					// "Parent( _ , _ , "x" , ... ) is an invalid conditionant"
-					StringBuilder message = new StringBuilder(parentName);
-					message.append("( ");
-					for (int i = 0; i < argIndex; i++) {
-						message.append("_ , ");
-					}
-					message.append("\"");
-					message.append(this.noCaseChangeValue);
-					message.append("\" , ... )");
-					throw new InvalidConditionantException(message.toString());
-				}
-				
-				ret.add(ov);
-			} else {
-				expected(IDENTIFIER_LABEL);
-			}	
-			
-			// search for ["." ident]* loop
-			if (this.look == '.' || this.look == ',') {
-				this.nextChar();
-			} else {
-				break;
 			}
+			if (ov == null || parentsToConsider.isEmpty()) {
+				// It's something like "Parent( _ , _ , "x" , ... )"
+				throw new InvalidConditionantException(
+						parentName + "( " + String.join("", Collections.nCopies(argIndex, "_ , ")) + "\"" + name.args.get(argIndex) + "\" , ... )");
+			}
+			
+			ret.add(ov);
 		}
 		
 		// make sure all the arguments were considered
 		for (MultiEntityNode multiEntityNode : parentsToConsider) {
-			// argIndex will be pointing to last argument
-			if (argIndex < multiEntityNode.getOrdinaryVariablesInArgument().size() - 1) {
+			if (name.args.size() < multiEntityNode.getOrdinaryVariablesInArgument().size()) {
 				// The declaration in LPD had less arguments
 				// than the actual number of arguments in the node...
-				// We shall build message to display. It's something like
-				// "Parent( _ , _ , ... is an invalid condition"
-				StringBuilder message = new StringBuilder(parentName);
-				message.append("( ");
-				for (int i = 0; i < argIndex; i++) {
-					message.append("_ , ");
-				}
-				message.append(" ... ");
-				throw new InvalidConditionantException(message.toString());
+				// It's something like "Parent( _ , _ , ... "
+				throw new InvalidConditionantException(
+						parentName + "( " + String.join("", Collections.nCopies(name.args.size() - 1, "_ , ")) + " ... ");
 			}
 		}
 		
-		skipWhite();
 		return ret;
 	}
 
@@ -1872,358 +1621,6 @@ public class Compiler implements ICompiler {
 	}
 
 	/**
-	 * @deprecated use {@link #elseStatement(INestedIfElseClauseContainer)} instead.
-	 */
-	@Deprecated
-	protected void else_statement(INestedIfElseClauseContainer upperIf)
-			throws NoDefaultDistributionDeclaredException, InvalidConditionantException, SomeStateUndeclaredException,
-			InvalidProbabilityRangeException, TableFunctionMalformedException {
-		this.elseStatement(upperIf);
-	}
-
-	/**
-	 * else_statement ::= statement | if_statement
-	 * 
-	 * @param upperIf: if this if clause is an inner if, the upper if-clause should
-	 *                 be referenced by this parameter. If this is a temporary
-	 *                 table, this if-clause is the upper-most if-clause within CPT
-	 *                 pseudocode. If it is null, it will assume tempTable is the
-	 *                 upper container
-	 */
-	protected void elseStatement(INestedIfElseClauseContainer upperIf)
-			throws NoDefaultDistributionDeclaredException, InvalidConditionantException, SomeStateUndeclaredException,
-			InvalidProbabilityRangeException, TableFunctionMalformedException {
-
-		if (look == '[') {
-			// header ::= there are no known parents yet, is ANY and is default.
-			this.currentHeader = new TempTableHeaderCell(null, true, true, this.ssbnnode);
-
-			// register it to the upper container
-			// (might be another clause or the temporary table)
-			if (upperIf == null) {
-				// No upper container identified. Let's assume to be the upper-most container
-				// (the temporary table)
-				this.tempTable.addNestedClause(this.currentHeader);
-			} else {
-				upperIf.addNestedClause(this.currentHeader);
-			}
-
-			// if there are nested if/else clauses, their upper container should be the
-			// currently evaluated else clause (currentHeader)
-			this.statement(this.currentHeader);
-		} else {
-			// we dont have to create new header here because ifStatement would do so.
-			// the if statement without "[" is on the same level of currently evaluated else
-			// clause, so, pass upperIf as upper container
-			ifStatement(upperIf);
-		}
-
-	}
-
-	/**
-	 * statement ::= "[" assignment_or_if "]"
-	 * 
-	 * @param upperIf: the upper if-clause or the tempTable (upper-most container).
-	 *                 Since assignment_or_if might start a nested if/else-clause,
-	 *                 this parameter helps us keep track where the new
-	 *                 if/else-clause is contained.
-	 */
-	protected void statement(INestedIfElseClauseContainer upperIf)
-			throws NoDefaultDistributionDeclaredException, InvalidConditionantException, SomeStateUndeclaredException,
-			InvalidProbabilityRangeException, TableFunctionMalformedException {
-		if (look == '[') {
-
-			upperIf.setScriptBeginIndex(this.index - 1);
-
-			match('[');
-
-			assignmentOrIf(upperIf);
-
-			match(']');
-
-			if (this.index < text.length) {
-				upperIf.setScriptEndIndex(this.index
-						// if there is an else clause next,
-						// do not count the index of the "else" keyword
-						-1);
-			} else {
-				upperIf.setScriptEndIndex(this.index);
-			}
-
-		} else {
-			this.expected("[");
-		}
-	}
-
-	/**
-	 * assignment_or_if ::= assignment [ "," if_statement] | if_statement
-	 * 
-	 * @param upperIf: the upper if-clause or the tempTable (upper-most container).
-	 *                 Since assignment_or_if might start a nested if/else-clause,
-	 *                 this parameter helps us keep track where the new
-	 *                 if/else-clause is contained.
-	 *
-	 * @throws InvalidProbabilityRangeException
-	 * @throws TableFunctionMalformedException
-	 * @throws SomeStateUndeclaredException
-	 * @throws NoDefaultDistributionDeclaredException : if-clause may throw this
-	 * @throws InvalidConditionantException           : if-clause may throw this
-	 */
-	protected void assignmentOrIf(INestedIfElseClauseContainer upperIf)
-			throws InvalidProbabilityRangeException, TableFunctionMalformedException, SomeStateUndeclaredException,
-			NoDefaultDistributionDeclaredException, InvalidConditionantException {
-
-		try {
-			if (this.tokenLookAhead() == this.kwcode[this.lookup("IF")]) {
-				// this is an if-clause
-				this.ifStatement(upperIf);
-				// an if-clause doesnt have do return something...
-			} else {
-				// since it is an assignment, we should check probability consistency as well
-				
-				// Consistency check C09
-				// Structures that allow us to Verify if all states has probability declared
-				List<Entity> declaredStates = new ArrayList<>();
-				List<Entity> possibleStates = null;			
-				if (this.node != null) {
-					possibleStates = this.node.getPossibleValueListIncludingEntityInstances();
-				}
-				
-				this.assignment(declaredStates, possibleStates);
-				
-
-				if (this.look == this.kwcode[this.lookup("IF")]) {
-					
-					// this is an if-clause after user-defined variable declaration
-					this.ifStatement(upperIf);
-					
-				} else {
-					// After the assignment, if there are undeclared states, distribute the remaining probability uniformly.
-					// obtain undeclared states = possibleStates - declaredStates
-					Collection<Entity> undeclaredStates = new HashSet<>(possibleStates);
-					undeclaredStates.removeAll(declaredStates);
-					if (!undeclaredStates.isEmpty()) {
-						// get the current (without the undeclared states) sum of probabilities
-						float sumOfDeclaredProb = currentHeader.getProbCellSum();
-						
-						// distribute the remaining probability (1-sumOfDeclaredProb) uniformly across the non-declared states
-						float probOfUndeclaredState = (1f-sumOfDeclaredProb)/undeclaredStates.size();
-						if (!isToNormalize() || (sumOfDeclaredProb >= 1)) {
-							// if we don't need to normalize, then simply set all undeclared states to zero
-							probOfUndeclaredState = 0f;
-						}
-						for (Entity entity : undeclaredStates) {
-							if (entity != null) {
-								// distribute the remaining probability (1-retValue) uniformly across the non-declared states, but substitute NaN with 0
-								if (this.getSSBNNode() != null) {
-									// use a special type of cell which will recalculate the probability each time getProbabiity is called, by uniformly distributing 1-(probability of declared states)
-									this.currentHeader.addCell(new TempTableProbabilityCell(entity, new UniformComplementProbabilityValue(this.currentHeader, entity)));
-								} else {
-									this.currentHeader.addCell(new TempTableProbabilityCell(entity, new SimpleProbabilityValue(Float.isNaN(probOfUndeclaredState)?0f:probOfUndeclaredState )));
-								}
-							}
-						}
-					}
-					// Note: we're already filling all undeclared states automatically
-					
-					// Consistency check C09
-					// Verify if sum of all declared states' probability is 1
-
-					// runtime probability bound check (on SSBN generation time)
-					if (isToNormalize()
-							// check if normalization of probabilities smaller than 1 worked
-							&& this.currentHeader.getProbCellSum() < 0.99995
-							&& !Float.isNaN(this.currentHeader.getProbCellSum())) {
-						throw new InvalidProbabilityRangeException(getNode().toString());
-					}
-				}
-			}
-		} catch (ArrayIndexOutOfBoundsException e) {
-			/*
-			 * Catching ArrayIndexOutOfBoundsException means that the keyword "IF" was not
-			 * found in the list of static keywords. It's probably an implementation error.
-			 */
-			throw new UnsupportedOperationException(resource.getString("FatalError"), e);
-		}
-		
-		// any other exception should be thrown to caller
-		
-	}
-	
-	/**
-	 * assignment ::= ident "=" expression [ "," assignment ]*
-	 * 
-	 * declaredStates, possibleStates are used to verify if every single possible state for
-	 * RV has its probability declared.
-	 * @param declaredStates: states actually declared within this clause. It is used afterwards in order to check
-	 * if all states have probability declared.
-	 * @param possibleStates: list of all possible states a node (hosting the pseudocode) may have.
-	 * It is compared to declaredStates in order to ensure declardStates is a sublist of possibleStates.
-	 * returns the sum of all declared states' probability after this assignment recursion phase
-	 * 
-	 */
-	protected IExpressionValue assignment(List<Entity> declaredStates, List<Entity> possibleStates) 
-					throws InvalidProbabilityRangeException, 
-						   TableFunctionMalformedException,
-						   SomeStateUndeclaredException{
-		
-		// prepare a representation of a cell inside the temporary table
-		TempTableProbabilityCell currentCell = new TempTableProbabilityCell(null, null);
-		
-		// SCAN FOR IDENTIFIER
-		scan();
-		String userDefinedVariableName = null;	// this will become non-null if there is an unknown state declared (unknown states will become user-defined variables)
-		if (token == 'x') {
-			if (this.node != null) {
-				// Consistency check C09
-				// Remember declared states, so we can check later if all states was declared
-				Entity possibleValue = null;
-				int possibleValueIndex = this.node.getPossibleValueIndex(this.noCaseChangeValue);
-				if (possibleValueIndex < 0) {
-					// unknown states will be considered as a new variable that user has declared
-					userDefinedVariableName = this.noCaseChangeValue;
-				} else {
-					try {
-						possibleValue = possibleStates.get(possibleValueIndex);
-					} catch (Exception e) {
-						throw new TableFunctionMalformedException(this.node.toString(), e);
-					}
-					if (possibleValue == null) {
-						throw new TableFunctionMalformedException(getNode().toString());
-					}
-					declaredStates.add(possibleValue);
-					currentCell.setPossibleValue(possibleValue);
-				}
-			}
-			
-		} else {
-			expected(IDENTIFIER_LABEL);
-		}
-
-		// LOOK FOR = OPERATOR
-		match('=');
-
-		// consistency check C09
-		// ret verifies the sum of all declared states' probability (must be 1)
-		// boolean hasUnknownValue shows if some ret was negative or NaN.
-		IExpressionValue ret = expression();	
-		if (ret == null) {
-			throw new TableFunctionMalformedException(getResource().getString("NonDeclaredVarStateAssignment"));
-		}
-		float retValue = 0;	// initialize with a value which will not impact consistency check (the one that checks if sum is 1)
-		if (userDefinedVariableName == null) {
-			// this is a state of current node, so store the probability in order to calculate consistency later
-			if (!ret.isNumeric()) {
-				// state of nodes must be probabilities (numbers)
-				throw new TableFunctionMalformedException(getResource().getString("NonNumericProbAssignment"));
-			}
-			try {
-				retValue = Float.parseFloat(ret.getValue());
-			} catch (NumberFormatException e) {
-				retValue = Float.NaN;
-			}
-		} else {
-			// this is a user-defined value
-			// store it in the scope of current if-clause
-			this.currentHeader.addUserDefinedVariable(userDefinedVariableName, ret);
-		}
-		boolean hasUnknownValue = Float.isNaN(retValue);
-		
-		// add cell to header
-		currentCell.setProbability(ret);
-		if (currentCell.getPossibleValue() != null && currentCell.getPossibleValue() != null) {
-			this.currentHeader.addCell(currentCell);
-		}
-
-		// consistency check C09
-		// a single state shall never have negative prob 
-		if ( isToNormalize()
-				&& (retValue < 0.0
-//						|| (1.0 < retValue)
-						)) {
-			throw new InvalidProbabilityRangeException(getNode().toString());
-		}
-		
-		// LOOK FOR , (OPTIONAL)
-		if (look == ',') {
-			match(',');
-			if (look != this.kwcode[this.lookup("IF")]) {
-				IExpressionValue temp = assignment(declaredStates, possibleStates);
-				float tempValue = Float.NaN;
-				try {
-					tempValue = Float.parseFloat(temp.getValue());
-				} catch (NumberFormatException e) {
-					tempValue = Float.NaN;
-				}
-				hasUnknownValue = hasUnknownValue || (Float.isNaN(tempValue));
-				if (hasUnknownValue) {
-					retValue = Float.NaN;
-				} else {
-					retValue += tempValue;
-				}
-			} else {
-				// this is an if-clause after assignment.
-				// we should finish assignment (assignments in same block of if-clauses must be always before the if clause)
-				// if assignment and if-clause happens in same block, assingments must be only for user-defined variables
-				if (!currentHeader.getCellList().isEmpty()) {
-					// user-defined variables are not added to cellList. Assignments to states of variables are added to cell list.
-					// if this is not empty, then there were assignments to states of variables, so this is invalid.
-					throw new SomeStateUndeclaredException(getResource().getString("NonUserDefinedVariablesFoundBeforeIfClause"));
-				}
-				// let the upper clause actually handle the if=clause
-			}
-		}
-		
-		if (isToNormalize() && (retValue < 0)) {
-			throw new InvalidProbabilityRangeException(getNode().toString());
-		}
-		return new SimpleProbabilityValue(retValue);
-	}
-
-	/**
-	 * expression ::= term [ addop term ]*
-	 * Any number of + and - (#2012), left to right: {@code a - b - c} is {@code (a - b) - c}.
-	 * returns the probability declared with this grammar category.
-	 * 	NAN if undefined or unknown.
-	 */
-	protected IExpressionValue expression()
-			throws TableFunctionMalformedException, InvalidProbabilityRangeException, SomeStateUndeclaredException {
-
-		// temp table already created by upper caller
-		int leftAt = mark();
-		IExpressionValue left = term();
-		// LOOK FOR +/- (OPTIONAL, ANY NUMBER OF THEM)
-		while (look == '+' || look == '-') {
-			char operator = look;
-			match(operator);
-			int rightAt = mark();
-			left = operation(operator, left, leftAt, term(), rightAt);
-		}
-		return left;
-	}
-
-	/**
-	 * term ::= signed_factor [ mulop signed_factor ]*
-	 * Any number of * and / (#2012), left to right: {@code a / b / c} is {@code (a / b) / c}, and they bind tighter than +
-	 * and - because {@link #expression()} reads its operands with this method.
-	 * returns the probability declared with this grammar category. NAN if undefined or unknown.
-	 */
-	protected IExpressionValue term()
-			throws TableFunctionMalformedException, InvalidProbabilityRangeException, SomeStateUndeclaredException {
-
-		int leftAt = mark();
-		IExpressionValue left = signedFactor();
-		// LOOK FOR * OR / (OPTIONAL, ANY NUMBER OF THEM)
-		while (look == '*' || look == '/') {
-			char operator = look;
-			match(operator);
-			int rightAt = mark();
-			left = operation(operator, left, leftAt, signedFactor(), rightAt);
-		}
-		return left;
-	}
-
-	/**
 	 * Builds one binary operation of an expression (#2012).
 	 *
 	 * <p>An operand that is a fixed number is folded to that number, as before. Before #2012 an operation whose operand had no
@@ -2233,13 +1630,13 @@ public class Compiler implements ICompiler {
 	 *
 	 * @param operator one of + - * /
 	 * @param left     the left operand
-	 * @param leftAt   where the left operand starts ({@link #mark()}), for the error message
+	 * @param leftAt   where the left operand starts (its offset in the script), for the error message
 	 * @param right    the right operand
-	 * @param rightAt  where the right operand starts ({@link #mark()}), for the error message
+	 * @param rightAt  where the right operand starts (its offset in the script), for the error message
 	 * @return the operation
 	 * @throws TableFunctionMalformedException if an operand can never be a number
 	 */
-	protected IExpressionValue operation(char operator, IExpressionValue left, int leftAt, IExpressionValue right, int rightAt)
+	private IExpressionValue operation(char operator, IExpressionValue left, int leftAt, IExpressionValue right, int rightAt)
 			throws TableFunctionMalformedException, InvalidProbabilityRangeException {
 		requireNumber(operator, left, leftAt);
 		requireNumber(operator, right, rightAt);
@@ -2275,7 +1672,7 @@ public class Compiler implements ICompiler {
 	 *
 	 * @param operator the operator, for the message
 	 * @param operand  the operand
-	 * @param at       where the operand starts ({@link #mark()}), for the message
+	 * @param at       where the operand starts (its offset in the script), for the message
 	 */
 	private void requireNumber(char operator, IExpressionValue operand, int at) throws TableFunctionMalformedException {
 		if (operand == null || operand instanceof SimpleStringValue) {
@@ -2284,344 +1681,15 @@ public class Compiler implements ICompiler {
 		}
 	}
 
-	/**
-	 * signed_factor ::= [ addop ] factor
-	 * returns the probability declared with this grammar category.
-	 * 	NAN if undefined or unknown.
-	 */
-	protected IExpressionValue signedFactor() throws TableFunctionMalformedException,
-													InvalidProbabilityRangeException,
-													SomeStateUndeclaredException{
-
-		boolean isMinus = false;
-		int at = -1;
-		
-		// CHECK TO SEE IF THERE IS A -/+ UNARY SIGN
-		if (isAddOp(look)) {
-			
-			if (this.isMinus(look)) {
-				isMinus = true;
-			}
-			
-			nextChar();
-			skipWhite();
-			at = mark();
-		}
-		if (isMinus) {
-			IExpressionValue operand = factor();
-			requireNumber('-', operand, at);	// -"x" or -undeclaredName: an error, not a null inside the operation (#2012)
-			return new NegativeOperationProbabilityValue(operand);
-		} else {
-			return factor();
-		}
-	}
-
-	/**
-	 * factor ::= number | string | function | ( expression )
-	 * returns the probability declared with this grammar category.
-	 * 	NAN if undefined or unknown.
-	 */
-	protected IExpressionValue factor() throws TableFunctionMalformedException,
-											  InvalidProbabilityRangeException,
-											  SomeStateUndeclaredException{
-		IExpressionValue ret = null;
-		if (look == '(') {
-			match('(');
-			ret = expression();
-			match(')');
-		} else if (look == '"') {
-			ret = this.getStr();
-		} else if (isAlpha(look)) {
-			ret = function();
-		} else {
-			ret =  getNum();
-		}
-		return ret;
-	}
-
-	/**
-	 * String is anything between quotes
-	 * @return instance of a {@link SimpleStringValue}
-	 */
-	protected IExpressionValue getStr()throws TableFunctionMalformedException {
-		value = "";
-		if (look != '"') {
-			expected("String");
-		}
-		nextChar();
-		while ((look != '"')) {
-			if (index >= text.length) {
-				break;
-			}
-			value += look;
-			nextChar();
-		}
-		if (look != '"') {
-			throw new TableFunctionMalformedException(getResource().getString("PrematureEndScript"));
-		}
-		
-		noCaseChangeValue = value;	// this is "value" without case change
-		value = value.toUpperCase();
-		
-		token = 'x';
-		
-		nextChar();
-		skipWhite();
-
-		// Debug.println("GetNum returned " + Float.parseFloat(value));
-		return new SimpleStringValue(noCaseChangeValue);
-	}
-	
-	/**
-	 * ident ::= letter [ letter | digit ]*
-	 * 
-	 */
-	protected void getName()throws TableFunctionMalformedException {
-		//// Debug.println("RESETING VALUE FROM " + value);
-		value = "";
-		//// Debug.println("LOOKAHEAD IS " + look);
-		if (!isAlpha(look))
-			expected("Name");
-		while (isAlphaNumeric(look)) {
-			value += look;
-			nextChar();
-		}
-		
-		noCaseChangeValue = value;	// this is "value" without case change
-		value = value.toUpperCase();
-
-		token = 'x';
-		//skipWhite();
-
-		//// Debug.print(value + " ");
-		
-		
-		
-	}
-	
-	/**
-	 * possibleVal ::= ident
-	 * returns the probability declared with this grammar category.
-	 * 	NAN if undefined or unknown.
-	 */
-	protected IExpressionValue possibleVal()throws TableFunctionMalformedException,
-												  SomeStateUndeclaredException {
-
-		this.getName();
-		
-		// Use a list to store already known states or identifiers to evaluate already known values... 
-//		IExpressionValue ret = new SimpleProbabilityValue(Float.NaN);
-		if (this.currentHeader != null) {
-			// check if this is not a user-defined variable first;
-			IExpressionValue userDefinedVariableValue = this.currentHeader.getUserDefinedVariable(noCaseChangeValue);
-			if (userDefinedVariableValue != null) {
-				return userDefinedVariableValue;
-			}
-			// check if this is not another state of current node
-			for (TempTableProbabilityCell cell : this.currentHeader.getCellList()) {
-				 if (cell.getPossibleValue().getName().equalsIgnoreCase(value) ) {
-					 // Debug.println("\n => Variable value found: " + cell.getPossibleValue().getName());
-					 return cell.getProbability();
-					 
-				 }
-			}
-		} else {
-			// if null, it means it was called before an assignment
-			throw new SomeStateUndeclaredException(getNode().toString());
-		}
-		
-
-
-		// Debug.println("An undeclared possible value or a \"varsetname\" was used : " + value);
-//		return ret;
-		return null;
-	}
-
-	/**
-	 * number ::= [digit]+
-	 * returns the probability declared with this grammar category.
-	 * 	NAN if undefined or unknown.
-	 */
-	protected IExpressionValue getNum() throws TableFunctionMalformedException {
-		value = "";
-
-		if (!((isNumeric(look)) || ((look == '.') && (value.indexOf('.') == -1))))
-			expected("Number");
-
-		while ((isNumeric(look))
-				|| ((look == '.') && (value.indexOf('.') == -1))) {
-			value += look;
-			nextChar();
-		}
-
-		token = '#';
-		skipWhite();
-
-		// Debug.println("GetNum returned " + Float.parseFloat(value));
-		return new SimpleProbabilityValue(Float.parseFloat(value));
-	}
-	
-	/**
-	 * Scan the text and skippes white space
-	 * @throws TableFunctionMalformedException
-	 */
-	protected void scan() throws TableFunctionMalformedException {
-			
-		int kw;
-		
-		getName();
-		skipWhite();
-		kw = lookup(value);
-		if (kw == -1)
-			token = 'x';
-		else
-			token = kwcode[kw];
-		// Debug.println("\n!!!Value = "  + value);
-	}
-	
-	/**
-	 * Scan the text but doesnt skip white spaces
-	 * @throws TableFunctionMalformedException
-	 */
-	protected void scanNoSkip() throws TableFunctionMalformedException {
-			
-		int kw;
-		
-		getName();
-		
-		kw = lookup(value);
-		if (kw == -1)
-			token = 'x';
-		else
-			token = kwcode[kw];
-		// Debug.println("\n!!!Value = "  + value);
-	}
-	
-	/**
-	 * Performs a scan and revert attributes (value, token, look, index, noCaseChangeValue)
-	 * @return: token of the scanned element
-	 */
-	protected char tokenLookAhead () throws TableFunctionMalformedException {
-		int originalIndex = this.index;
-		char originalLook = this.look;
-		String originalValue = new String(this.value);
-		String originalNoCaseChangeValue = new String(this.noCaseChangeValue);
-		char originalToken = this.token;
-		char returnedToken = ' ';
-		
-		this.scan();
-		
-		returnedToken = this.token;	// this value will be the return value
-		
-		// revert global attributes
-		this.index = originalIndex;
-		this.look = originalLook;
-		this.value = originalValue;
-		this.noCaseChangeValue = originalNoCaseChangeValue;
-		this.token = originalToken;
-		
-		return returnedToken;
-		
-	}
-
-	/**
-	 * Searches the kwlist for a String. Returns its index when found.
-	 * @param s: a keyword to look for
-	 * @return kwlist's index where the keyword resides. -1 if not found.
-	 */
-	protected int lookup(String s) {
-		int i;
-
-		for (i = 0; i < kwlist.length; i++) {
-			if (kwlist[i].equalsIgnoreCase(s))
-				return i;
-		}
-
-		return -1;
-	}
-
-	/**
-	 *  reads the next input character (updates lookup character)
-	 */
-	protected void nextChar() {
-		
-//		if (index < text.length) {
-//			look = text[index++];
-//		} else {
-//			look = ' ';
-//		}
-		look = (index < text.length)?(text[index++]):(' ');
-	}
-
-	protected void skipWhite() {
-		while ((index < text.length) && (look == ' '))
-			nextChar();
-	}
-
-	/**
-	 * Turns each run of whitespace into one space, as {@code script.replaceAll("\\s+", " ")} does, and records where each
-	 * character of the result was in the script as written ({@link #offsetInScript}), so that an error can name its line and
-	 * column (#2012).
-	 *
-	 * @param script the script as written
-	 * @return the script with each whitespace run turned into one space
-	 */
-	private char[] collapseWhitespace(String script) {
-		StringBuilder out = new StringBuilder(script.length());
-		int[] offsets = new int[script.length()];
-		boolean inRun = false;
-		for (int i = 0; i < script.length(); i++) {
-			char c = script.charAt(i);
-			// the characters of the regular expression \s
-			boolean white = c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\f' || c == '\r';
-			if (white && inRun) {
-				continue;
-			}
-			offsets[out.length()] = i;
-			out.append(white ? ' ' : c);
-			inRun = white;
-		}
-		this.offsetInScript = Arrays.copyOf(offsets, out.length());
-		char[] collapsed = new char[out.length()];
-		out.getChars(0, out.length(), collapsed, 0);
-		return collapsed;
-	}
-
-	/** @return whether the whole script has been read: the lookahead is past its last character */
-	private boolean atEndOfScript() {
-		return text == null || text.length == 0 || (index >= text.length && look != text[text.length - 1]);
-	}
-
-	/**
-	 * @return where the parser is, for an error message (#2012): "line L, column C" (both from 1) of the lookahead
-	 *         character in the script as written, or "the end of the script"
-	 */
-	protected String currentPosition() {
-		return positionOf(mark());
-	}
-
-	/**
-	 * @return a cheap mark of where the parser is (the lookahead's index, or -1 at the end of the script), turned into a line
-	 *         and column by {@link #positionOf(int)} only if an error needs it: counting lines on every operand would make
-	 *         parsing quadratic in the script's length, and the SSBN parses each script once per node (#2012)
-	 */
-	private int mark() {
-		return atEndOfScript() ? -1 : index;
-	}
-
-	/**
-	 * @param mark a mark from {@link #mark()}
-	 * @return "line L, column C" (both from 1) of the marked character in the script as written, or "the end of the script"
-	 */
-	private String positionOf(int mark) {
-		if (mark < 0 || offsetInScript == null || scriptAsWritten == null || offsetInScript.length == 0) {
+	/** @return "line L, column C" (both from 1) of a character of the script, or "the end of the script" */
+	private String positionOf(int offset) {
+		if (offset >= this.script.length()) {
 			return getResource().getString("EndOfScript");
 		}
-		int offset = offsetInScript[Math.max(0, Math.min(mark - 1, offsetInScript.length - 1))];
 		int line = 1;
 		int lineStart = 0;
 		for (int i = 0; i < offset; i++) {
-			if (scriptAsWritten.charAt(i) == '\n') {
+			if (this.script.charAt(i) == '\n') {
 				line++;
 				lineStart = i + 1;
 			}
@@ -2630,75 +1698,20 @@ public class Compiler implements ICompiler {
 				String.valueOf(offset - lineStart + 1));
 	}
 
-	/** @return the lookahead character in quotes, or "the end of the script", for an error message (#2012) */
-	private String describeLookahead() {
-		return atEndOfScript() ? getResource().getString("EndOfScript") : "'" + look + "'";
-	}
-
 	/**
-	 * Fails because the script does not have the input the grammar needs here. The message names what was expected, the token
-	 * found instead and its line and column (#2012), such as {@code ']' expected, but found '+' at line 1, column 22}.
+	 * The script does not have what the language needs at a place. The message names what was expected, the character found instead and
+	 * its line and column (#2012), such as {@code ']' expected, but found '+' at line 1, column 22}.
 	 *
-	 * @param error the input that was expected
+	 * @param what   what was expected, as the message shows it
+	 * @param offset the place
 	 */
-	protected void expected(String error) throws TableFunctionMalformedException {
-		throw new TableFunctionMalformedException(getNode() + " : " + MessageFormat.format(getResource().getString("ExpectedButFound"),
-				"'" + error + "'", describeLookahead(), currentPosition()));
+	private TableFunctionMalformedException expected(String what, int offset) {
+		this.index = offset + 1;
+		String found = offset >= this.script.length() ? getResource().getString("EndOfScript") : "'" + this.script.charAt(offset) + "'";
+		return new TableFunctionMalformedException(getNode() + " : "
+				+ MessageFormat.format(getResource().getString("ExpectedButFound"), what, found, positionOf(offset)));
 	}
 
-	/* Verifies if an input is an expected one */
-	protected void match(char c) throws TableFunctionMalformedException {
-		
-		//Debug.println("Matching " + c + " ");
-		if (look != c)
-			expected("" + c);
-		nextChar();
-		skipWhite();
-	}
-
-	protected void matchString(String s) throws TableFunctionMalformedException {
-		if (!value.equalsIgnoreCase(s))
-			expected(s);
-	}
-
-	protected boolean isAlpha(final char c) {
-//		if ((c >= 'a') && (c <= 'z'))
-//			return true; // lowercase
-//		if ((c >= 'A') && (c <= 'Z'))
-//			return true; // uppercase
-//		if (c == '_') {
-//			return true; // underscore
-//		}
-		
-		return ((c >= 'a') && (c <= 'z'))
-					|| ((c >= 'A') && (c <= 'Z'))
-					|| (c == '_');
-	}
-
-	protected boolean isAlphaNumeric(final char c) {
-		if (isAlpha(c)) {
-			return true; // uppercase
-		} else	if (isNumeric(c)) {
-			return true; // numeric
-		}
-		return false;
-	}
-
-	protected boolean isNumeric(final char c) {
-		return (((c >= '0') && (c <= '9')));
-	}
-
-	/** identifies the + or - symbols */
-	protected boolean isAddOp(char c) {
-		return (c == '+' || c == '-');
-	}
-	
-	/** identifies the "negative" simbol*/
-	protected boolean isMinus(char c) {
-		return c == '-';
-	}
-
-	
 	/**
 	 * @return Returns the node.
 	 */
@@ -2830,150 +1843,90 @@ public class Compiler implements ICompiler {
 	
 	
 	/**
-	 *  function ::= ident 
-	 *   	| "CARDINALITY" "(" ident ")"
-	 *   	| "CARDINALITY" "(" ")"
-	 *    	| "MIN" "(" expression ( ";"|"," expression )+ ")"
-	 *     	| "MAX" "(" expression ( ";"|"," expression )+ ")"
-	 *     	| "UNIFORM" "(" ")"
-	 *     	| external_function([expression [";"|"," expression]])
-	 * @return numeric value expected for the function
-	 * @throws TableFunctionMalformedException
-	 */
-	protected IExpressionValue function()throws TableFunctionMalformedException,
-											   InvalidProbabilityRangeException,
-											   SomeStateUndeclaredException{
-		IExpressionValue ret = this.possibleVal();
-		skipWhite();
-		if (this.look == '(') {
-			if (this.value.equalsIgnoreCase("CARDINALITY")) {
-				return cardinality();
-			} else if (this.value.equalsIgnoreCase("MIN") ) {
-				return min();
-			} else if (this.value.equalsIgnoreCase("MAX") ) {
-				return max();
-			} else if (this.value.equalsIgnoreCase("UNIFORM") ) {
-				return uniform();
-			} else {
-				for (IUserDefinedFunctionBuilder functionBuilder : getUserFunctionPluginManager().getFunctionBuilders()) {
-					if (this.value.equalsIgnoreCase(functionBuilder.getFunctionName())) {
-						return external_function(functionBuilder);
-					}
-				}
-				// if reached this point, we did not find function with specified name
-				// Debug.println("UNKNOWN FUNCTION FOUND: " + this.value);
-				throw new TableFunctionMalformedException(((getSSBNNode()!=null)?getSSBNNode():getNode()) + " : " + Compiler.getResource().getString("UnexpectedTokenFound")
-						+ ": " + value);
-			}
-		}
-		
-		// Debug.println("Function returning " + ret);
-		return ret;
-	}
-	
-	
-	/**
-	 * external_function([expression [";"|"," expression]])
-	 * @param functionBuilder : builder responsible for building an object representing this external function.
-	 * @return a wrapper for functionBuilder which virtually convertes {@link IUserDefinedFunction} (built by {@link IUserDefinedFunctionBuilder})
-	 * to a {@link IExpressionValue}.
-	 * @throws TableFunctionMalformedException
-	 * @throws SomeStateUndeclaredException 
-	 * @throws InvalidProbabilityRangeException 
-	 */
-	protected IExpressionValue external_function(IUserDefinedFunctionBuilder functionBuilder) throws TableFunctionMalformedException, InvalidProbabilityRangeException, SomeStateUndeclaredException {
-		
-		// prepare arguments to pass to external function
-		List<IExpressionValue> args = new ArrayList<Compiler.IExpressionValue>();
-		
-		match('(');
-		if (look != ')') {	// check if argument was provided
-			// add 1st argument
-			args.add(this.expression());
-			while (look == ';' || look == ',') {
-				// add next arguments if they were provided (";" or "," separates arguments)
-				nextChar();
-				skipWhite();
-				args.add(this.expression());
-			}
-		}
-		match(')');
-		
-		if (!args.isEmpty()) {
-			functionBuilder.setArguments(args);
-		}
-		
-		return new ExternalFunctionProbabilityValue(functionBuilder);
-		
-	}
-	
-	/**
-	 * Computes cardinality funcion's arguments and values
-	 * @return
-	 * @throws TableFunctionMalformedException
-	 */
-	protected IExpressionValue cardinality()throws TableFunctionMalformedException {
-		IExpressionValue ret = null;
-		match('(');
-		
-		skipWhite();
-		String var = null;
-		if (look != ')') {	// check if argument was provided
-			var = this.varsetname();
-			skipWhite();
-		}
-		
-		// Debug.println("CARDINALITY'S ARGUMENT IS " + var);
-		// TODO test if ret has returned NaN (guarantees "value" is a varsetname)?
-		ret = new CardinalityProbabilityValue(this.currentHeader, var);
-		match(')');
-		return ret;
-		
-	}
-	
-	/**
-	 * Computes min funcion's arguments and values
-	 * @return
-	 * @throws TableFunctionMalformedException
-	 */
-	protected IExpressionValue min()throws TableFunctionMalformedException,
-										  InvalidProbabilityRangeException,
-										  SomeStateUndeclaredException{
-		return comparison(false);
-	}
-	
-	/**
-	 * Computes MAX funcion's arguments and values
-	 * @return
-	 * @throws TableFunctionMalformedException
-	 */
-	protected IExpressionValue max()throws TableFunctionMalformedException,
-										  InvalidProbabilityRangeException,
-										  SomeStateUndeclaredException{
-		return comparison(true);
-	}
-	
-	/**
-	 * MIN or MAX of two or more arguments separated by ";" or "," (#2012; before, exactly two): the arguments are compared
-	 * left to right, so {@code MIN(a; b; c)} is {@code MIN(MIN(a; b); c)}.
+	 * Builds an expression.
 	 *
-	 * @param isMax true for MAX, false for MIN
-	 * @return the comparison
+	 * @return the value, or null for a name that is not declared before
 	 */
-	private IExpressionValue comparison(boolean isMax) throws TableFunctionMalformedException, InvalidProbabilityRangeException,
-			SomeStateUndeclaredException {
-		match('(');
-		IExpressionValue ret = this.expression();
-		if (look != ';' && look != ',') {
-			expected(";");
+	private IExpressionValue buildExpression(Expression expression, TempTableHeaderCell clause) throws MEBNException {
+		if (expression instanceof NumberLiteral) {
+			return new SimpleProbabilityValue(Float.parseFloat(((NumberLiteral) expression).text));
 		}
-		while (look == ';' || look == ',') {
-			nextChar();
-			skipWhite();
-			ret = new ComparisionProbabilityValue(ret, this.expression(), isMax);
+		if (expression instanceof TextLiteral) {
+			// plug-in functions have always been given each run of whitespace as one space
+			return new SimpleStringValue(WHITESPACE.matcher(((TextLiteral) expression).text).replaceAll(" "));
 		}
-		match(')');
-		return ret;
+		if (expression instanceof NameValue) {
+			return declaredValue(((NameValue) expression).name, clause);
+		}
+		if (expression instanceof Negate) {
+			Expression negated = ((Negate) expression).operand;
+			IExpressionValue operand = buildExpression(negated, clause);
+			requireNumber('-', operand, negated.start);	// -"x" or -undeclaredName: an error, not a null inside the operation (#2012)
+			return new NegativeOperationProbabilityValue(operand);
+		}
+		if (expression instanceof Binary) {
+			Binary binary = (Binary) expression;
+			IExpressionValue left = buildExpression(binary.left, clause);
+			IExpressionValue right = buildExpression(binary.right, clause);
+			return operation(binary.operator, left, binary.left.start, right, binary.right.start);
+		}
+		if (expression instanceof Cardinality) {
+			List<String> varset = ((Cardinality) expression).varset;
+			return new CardinalityProbabilityValue(clause, varset.isEmpty() ? null : varsetname(varset));
+		}
+		if (expression instanceof Call) {
+			return buildCall((Call) expression, clause);
+		}
+		throw new UnsupportedOperationException(expression.toString());
+	}
+
+	/** @return the value of a variable or of another state of the node that is declared before, or null */
+	private IExpressionValue declaredValue(String name, TempTableHeaderCell clause) {
+		// check if this is not a user-defined variable first;
+		IExpressionValue variable = clause.getUserDefinedVariable(name);
+		if (variable != null) {
+			return variable;
+		}
+		// check if this is not another state of current node
+		for (TempTableProbabilityCell cell : clause.getCellList()) {
+			if (cell.getPossibleValue().getName().equalsIgnoreCase(name)) {
+				return cell.getProbability();
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Builds {@code MIN}, {@code MAX}, {@code UNIFORM} or a plug-in's function. {@code MIN} and {@code MAX} compare their arguments left
+	 * to right (#2012): {@code MIN(a; b; c)} is {@code MIN(MIN(a; b); c)}.
+	 */
+	private IExpressionValue buildCall(Call call, TempTableHeaderCell clause) throws MEBNException {
+		this.index = call.start + 1;
+		if (call.name.equalsIgnoreCase("UNIFORM")) {
+			return uniform();
+		}
+		boolean isMax = call.name.equalsIgnoreCase("MAX");
+		if (isMax || call.name.equalsIgnoreCase("MIN")) {
+			IExpressionValue ret = buildExpression(call.args.get(0), clause);
+			for (Expression argument : call.args.subList(1, call.args.size())) {
+				ret = new ComparisionProbabilityValue(ret, buildExpression(argument, clause), isMax);
+			}
+			return ret;
+		}
+		for (IUserDefinedFunctionBuilder functionBuilder : getUserFunctionPluginManager().getFunctionBuilders()) {
+			if (call.name.equalsIgnoreCase(functionBuilder.getFunctionName())) {
+				List<IExpressionValue> arguments = new ArrayList<>();
+				for (Expression argument : call.args) {
+					arguments.add(buildExpression(argument, clause));
+				}
+				if (!arguments.isEmpty()) {
+					functionBuilder.setArguments(arguments);
+				}
+				return new ExternalFunctionProbabilityValue(functionBuilder);
+			}
+		}
+		throw new TableFunctionMalformedException(((getSSBNNode()!=null)?getSSBNNode():getNode()) + " : "
+				+ Compiler.getResource().getString("UnexpectedTokenFound") + ": " + call.name);
 	}
 
 	/**
@@ -2984,10 +1937,6 @@ public class Compiler implements ICompiler {
 	protected IExpressionValue uniform()throws TableFunctionMalformedException,
 	InvalidProbabilityRangeException,
 	SomeStateUndeclaredException{
-		
-		// expect "()"
-		match('(');
-		match(')');
 		
 		// uniform value is 1/<number of states>
 		float uniformValue = Float.NaN;
@@ -3008,15 +1957,10 @@ public class Compiler implements ICompiler {
 
 	/**
 	 * Use this method to determine where the error has occurred
-	 * @return Returns the last read index.
+	 * @return after an error, the offset in the script just after its first character; else the end of the script
 	 */
 	public int getIndex() {
-		try {
-			return (int)(index * ((float)this.originalTextLength / (float)this.text.length));
-		} catch (Exception e) {
-			// maybe there were a division by zero
-			return index;
-		}
+		return index;
 	}
 
 	/**
@@ -3172,28 +2116,28 @@ public class Compiler implements ICompiler {
 		public SSBNNode getSSBNNode();
 
 		/**
-		 * @return index of {@link Compiler#text} where this statement begins.
+		 * @return index of {@link Compiler#script} where this statement begins.
 		 * 
 		 * @see Compiler#index
 		 */
 		public int getScriptBeginIndex();
 
 		/**
-		 * @param index of {@link Compiler#text} where this statement begins.
+		 * @param index of {@link Compiler#script} where this statement begins.
 		 * 
 		 * @see Compiler#index
 		 */
 		public void setScriptBeginIndex(int index);
 
 		/**
-		 * @return index of {@link Compiler#text} where this statement ends.
+		 * @return index of {@link Compiler#script} where this statement ends.
 		 * 
 		 * @see Compiler#index
 		 */
 		public int getScriptEndIndex();
 
 		/**
-		 * @param index of {@link Compiler#text} where this statement ends.
+		 * @param index of {@link Compiler#script} where this statement ends.
 		 * 
 		 * @see Compiler#index
 		 */
@@ -3440,13 +2384,8 @@ public class Compiler implements ICompiler {
 				// return the script from begin index to end index
 				int beginIndex = getScriptBeginIndex();
 				int endIndex = getScriptEndIndex();
-				char[] script = getText();
 				if (beginIndex >= 0 && endIndex >= beginIndex) {
-					// do not exceed the length of the script
-					if (endIndex > script.length) {
-						endIndex = script.length;
-					}
-					return String.valueOf(script, beginIndex, endIndex - beginIndex);
+					return script.substring(beginIndex, endIndex);
 				}
 			} catch (Exception e) {
 				Debug.println(getClass(),
@@ -4498,13 +3437,8 @@ public class Compiler implements ICompiler {
 				// return the script from begin index to end index
 				int beginIndex = getScriptBeginIndex();
 				int endIndex = getScriptEndIndex();
-				char[] script = getText();
 				if (beginIndex >= 0 && endIndex >= beginIndex) {
-					// do not exceed the length of the script
-					if (endIndex > script.length) {
-						endIndex = script.length;
-					}
-					return String.valueOf(script, beginIndex, endIndex - beginIndex);
+					return script.substring(beginIndex, endIndex);
 				}
 			} catch (Exception e) {
 				Debug.println(getClass(),
@@ -5874,49 +4808,6 @@ public class Compiler implements ICompiler {
 	
 
 	/**
-	 * This method is can be used with {@link #restoreMemento()}
-	 * in order to undo changes.
-	 * If you implement this method, you should also implement {@link #restoreMemento(Object)}
-	 * in order to treat the returned object consistently.
-	 * E.g. <br/>
-	 *   memento = getMemento();<br/>
-	 *   // do changes<br/>
-	 *   restoreMemento(memento);// undo changes<br/>
-	 * @return the current state of the compiler.
-	 */
-	public Object getMemento() {
-		Map<String, Object> memento = new HashMap<String, Object>();
-		memento.put("index", this.index);
-		memento.put("look", this.look);
-		memento.put("value", new String(this.value));
-		memento.put("noCaseChangeValue", new String(this.noCaseChangeValue));
-		memento.put("token", this.token);
-		return memento;
-	}
-	
-
-	/**
-	 * This method can be used with {@link #getMemento()} in order to undo changes.
-	 * If you implement this method, you should also implement {@link #getMemento()}
-	 * in order to treat the parameter object consistently.
-	 * E.g. <br/>
-	 *   memento = getMemento();<br/>
-	 *   // do changes<br/>
-	 *   restoreMemento(memento);// undo changes<br/>
-	 * @param memento
-	 */
-	public void restoreMemento(Object memento) {
-		@SuppressWarnings("unchecked")
-		Map<String, Object> temp = (Map<String, Object>)memento;
-		this.index = (Integer)(temp.get("index"));
-		this.look = (Character) temp.get("look");
-		this.value = (String) temp.get("value");
-		this.noCaseChangeValue = (String) temp.get("noCaseChangeValue");
-		this.token = (Character) temp.get("token");
-	}
-
-
-	/**
 	 * @return the resource
 	 */
 	public static ResourceBundle getResource() {
@@ -5929,118 +4820,6 @@ public class Compiler implements ICompiler {
 	 */
 	public static void setResource(ResourceBundle resource) {
 		Compiler.resource = resource;
-	}
-
-
-	/**
-	 * @return the look
-	 */
-	protected char getLook() {
-		return this.look;
-	}
-
-
-	/**
-	 * @param look the look to set
-	 */
-	protected void setLook(char look) {
-		this.look = look;
-	}
-
-
-	/**
-	 * @return the text
-	 */
-	protected char[] getText() {
-		return this.text;
-	}
-
-
-	/**
-	 * @param text the text to set
-	 */
-	protected void setText(char[] text) {
-		this.text = text;
-	}
-
-
-	/**
-	 * @return the kwlist
-	 */
-	protected String[] getKwlist() {
-		return this.kwlist;
-	}
-
-
-	/**
-	 * @param kwlist the kwlist to set
-	 */
-	protected void setKwlist(String[] kwlist) {
-		this.kwlist = kwlist;
-	}
-
-
-	/**
-	 * @return the kwcode
-	 */
-	protected char[] getKwcode() {
-		return this.kwcode;
-	}
-
-
-	/**
-	 * @param kwcode the kwcode to set
-	 */
-	protected void setKwcode(char[] kwcode) {
-		this.kwcode = kwcode;
-	}
-
-
-	/**
-	 * @return the token
-	 */
-	protected char getToken() {
-		return this.token;
-	}
-
-
-	/**
-	 * @param token the token to set
-	 */
-	protected void setToken(char token) {
-		this.token = token;
-	}
-
-
-	/**
-	 * @return the value
-	 */
-	protected String getValue() {
-		return this.value;
-	}
-
-
-	/**
-	 * @param value the value to set
-	 */
-	protected void setValue(String value) {
-		this.value = value;
-	}
-
-
-	/**
-	 * @return the noCaseChangeValue
-	 */
-	protected String getNoCaseChangeValue() {
-		return this.noCaseChangeValue;
-	}
-
-
-	/**
-	 * @param noCaseChangeValue the noCaseChangeValue to set
-	 */
-	protected void setNoCaseChangeValue(String noCaseChangeValue) {
-		this.noCaseChangeValue = noCaseChangeValue;
 	}
 
 
@@ -6109,30 +4888,6 @@ public class Compiler implements ICompiler {
 	 */
 	protected void setTempTable(TempTable tempTable) {
 		this.tempTable = tempTable;
-	}
-
-
-	/**
-	 * @return the originalTextLength
-	 */
-	protected int getOriginalTextLength() {
-		return this.originalTextLength;
-	}
-
-
-	/**
-	 * @param originalTextLength the originalTextLength to set
-	 */
-	protected void setOriginalTextLength(int originalTextLength) {
-		this.originalTextLength = originalTextLength;
-	}
-
-
-	/**
-	 * @param index the index to set
-	 */
-	protected void setIndex(int index) {
-		this.index = index;
 	}
 
 
