@@ -128,7 +128,7 @@ class Sandbox(unittest.TestCase):
         self.assertIn("(deny process-exec*)", sandbox.profile(self.work, sys.executable))
 
     def test_the_networks_and_the_results_are_out_of_reach(self):
-        for place in sorted({tempfile.gettempdir(), "/private/tmp", os.path.dirname(os.path.abspath(sandbox.__file__))}):
+        for place in sorted({tempfile.gettempdir(), os.path.realpath("/tmp"), os.path.dirname(os.path.abspath(sandbox.__file__))}):
             with tempfile.TemporaryDirectory(dir=place) as folder:
                 self.assertFalse(sandbox.readable(folder, sys.executable))
                 for name in ("t1-truth.json", "transcript.json"):
