@@ -399,6 +399,7 @@ YEARS = range(1990, 2020)
         ("year", YEARS, "up to 1999.67, 1999.67 to 2009.33, over 2009.33"),
         ("ModelYear", range(1950, 1981), "up to 1960, 1960 to 1970, over 1970"),
         ("ano_nascimento", range(1950, 1981), "up to 1960, 1960 to 1970, over 1970"),
+        ("AnoNascimento", range(1950, 1981), "up to 1960, 1960 to 1970, over 1970"),
         (
             "year",
             [*range(1950, 1980), "NA"],
