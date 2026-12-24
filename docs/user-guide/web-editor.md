@@ -125,6 +125,9 @@ Choose **From the gallery or a URL…** on the home page or in the **File** menu
    source doesn't let another site open its files. Choose **Source page**, download the file there, then choose
    **Open a file…**. The editor checks that it is the expected file. If it isn't, you can still open it, without the model's credit.
 
+On a server with sign-in, a guest can open networks of up to 50 nodes and files of up to 256 KB. Sign in to open Win95pts,
+Hailfinder, ANDES and HEPAR II, and Mildew if your browser unpacked the download.
+
 To open any other file, type its address under **URL**. It must start with `https://` and end in `.net`, `.net.gz`,
 `.dne` or `.xml`. The editor can't check what such a file is. If the site refuses, download the file and use **Open a file…**.
 

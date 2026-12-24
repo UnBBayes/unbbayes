@@ -124,6 +124,9 @@ Escolha **Da galeria ou de uma URL…** na página inicial ou no menu **Arquivo*
    deles não deixa outro site abrir os seus arquivos. Escolha **Página da fonte**, baixe o arquivo lá e escolha
    **Abrir um arquivo…**. O editor confere se é o arquivo esperado. Se não for, você ainda pode abri-lo, sem o crédito do modelo.
 
+Em um servidor com login, um visitante pode abrir redes de até 50 nós e arquivos de até 256 KB. Entre na sua conta para
+abrir Win95pts, Hailfinder, ANDES e HEPAR II, e também Mildew, se o navegador descompactou o arquivo baixado.
+
 Para abrir qualquer outro arquivo, digite o endereço dele em **URL**. O endereço deve começar com `https://` e terminar em
 `.net`, `.net.gz`, `.dne` ou `.xml`. O editor não tem como conferir o que é esse arquivo. Se o site recusar, baixe o
 arquivo e use **Abrir um arquivo…**.
