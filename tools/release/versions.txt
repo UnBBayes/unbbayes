@@ -39,7 +39,7 @@ unbbayes.prs.msbn                                         1.2.2   # 1.2.1 (relea
 unbbayes.prs.mebn.simulation.sampling.GibbsSampling       0.1.6   # 0.1.5 (released with v4.49.0) + 2 bugs (#2544, #2745)
 unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm 2.0.5   # 2.0.4 (released) + 1 bug (#2330)
 unbbayes.simulation.montecarlo.sampling                   1.2.1   # 1.2.0 (released) + 4 bugs (#2694, #2620, #2543, #2958)
-unbbayes.prs.bn.incrementalJT                             1.0.5   # 1.0.3 + 1 bug
+unbbayes.prs.bn.incrementalJT                             1.0.6   # 1.0.5 (released with v4.49.0) + 1 bug (#2979)
 unbbayes.simulation.sampling.GibbsSampling                1.4.1   # 1.4.0 (released) + 4 bugs (#2694, #2745, #2620, #2543)
 unbbayes.prs.bn.inference.extension.NoisyMax              0.2.1   # 0.2.0 (released) + 1 bug (#2543)
 unbbayes.prs.mebn.ssbn.noisymax                           0.0.6   # 0.0.5 (released with v4.50.0) + 1 bug (#2544)
