@@ -109,11 +109,11 @@ final class NetworkContent {
 			PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
 			// only probabilities come in columns that add up to 1; a utility's numbers do not
 			boolean probabilities = node.getType() == Node.PROBABILISTIC_NODE_TYPE;
-			addTable(parts, key + "table", table, probabilities ? node.getStatesSize() : 1);
+			addTable(parts, key + "table", table, probabilities ? node.getStatesSize() : 0);
 		}
 		Object counts = net.getProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + node.getName());
 		if (counts instanceof PotentialTable) {
-			addTable(parts, key + "counts", (PotentialTable) counts, 1);
+			addTable(parts, key + "counts", (PotentialTable) counts, 0);
 		}
 	}
 
@@ -128,7 +128,7 @@ final class NetworkContent {
 		return ret;
 	}
 
-	/** @param column how many numbers in a row add up to 1, or 1 if they do not have to */
+	/** @param column how many numbers in a row add up to 1 (one, for a node with one state), or 0 if they do not have to */
 	private static void addTable(Map<String, Object> parts, String key, PotentialTable table, int column) {
 		List<String> variables = new ArrayList<String>();
 		for (int i = 0; i < table.getVariablesSize(); i++) {
@@ -184,6 +184,25 @@ final class NetworkContent {
 				ret.parts.put(name, before.parts.get(name));
 			} else {
 				ret.parts.remove(name);
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * What to compare with after compiling, which scales the columns of a table to add up to 1: this content, with the
+	 * scaled tables as they are now. A table that had an unsaved change before keeps it, and so does every other part.
+	 * @param before the network when the compilation started
+	 * @param now the network when it ended
+	 */
+	NetworkContent withScaledTablesOf(NetworkContent before, NetworkContent now) {
+		NetworkContent ret = new NetworkContent();
+		ret.parts.putAll(parts);
+		for (Map.Entry<String, Object> part : parts.entrySet()) {
+			Object after = now.parts.get(part.getKey());
+			if (part.getValue() instanceof Table && part.getValue().equals(before.parts.get(part.getKey()))
+					&& after instanceof Table && ((Table) part.getValue()).sameButForScale((Table) after)) {
+				ret.parts.put(part.getKey(), after);
 			}
 		}
 		return ret;
@@ -246,8 +265,12 @@ final class NetworkContent {
 		}
 
 		private double scaled(int i) {
+			if (column == 0) {
+				return values.get(i);
+			}
 			double sum = 0;
-			for (int j = i - i % Math.max(1, column); column > 1 && j < Math.min(values.limit(), i - i % column + column); j++) {
+			int start = i - i % column;
+			for (int j = start; j < Math.min(values.limit(), start + column); j++) {
 				sum += values.get(j);
 			}
 			return sum > 0 ? values.get(i) / sum : values.get(i);

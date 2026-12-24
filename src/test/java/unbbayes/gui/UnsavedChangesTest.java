@@ -367,6 +367,38 @@ public class UnsavedChangesTest {
 		}
 	}
 
+	/** The end of a compilation accepts what compiling does, not what the user changed meanwhile or before. */
+	@Test(timeout = 120000)
+	public void changesMadeWhileCompilingStayUnsaved() throws Exception {
+		for (boolean works : new boolean[] { true, false }) {
+			NetworkWindow window = open("compiling-" + works + ".net");
+			onEdt(() -> {
+				window.setCompiling(true);
+				window.getNetworkController().insertProbabilisticNode(100, 100);
+				if (works) { // a failed compilation ends without calculating
+					new unbbayes.prs.bn.JunctionTreeAlgorithm((ProbabilisticNetwork) window.getNet()).run();
+				}
+				window.setCompiling(false);
+				return null;
+			});
+			assertTrue("a node added while compiling, works: " + works, onEdt(window::hasUnsavedChanges));
+			FutureTask<Boolean> closing = close(window);
+			press(question("closeQuestionTitle"), "closeDontSave");
+			assertTrue(result(closing));
+		}
+		NetworkWindow window = open("before.net");
+		onEdt(() -> {
+			unbbayes.prs.bn.PotentialTable table = (unbbayes.prs.bn.PotentialTable) ((unbbayes.prs.bn.ProbabilisticNode) window
+					.getNet().getNodeAt(0)).getProbabilityFunction();
+			table.setValue(0, 0.123f); // its column no longer adds up to 1, so compiling scales it
+			window.setCompiling(true);
+			new unbbayes.prs.bn.JunctionTreeAlgorithm((ProbabilisticNetwork) window.getNet()).run();
+			window.setCompiling(false);
+			return null;
+		});
+		assertTrue("changed before compiling", onEdt(window::hasUnsavedChanges));
+	}
+
 	// ---- quitting
 
 	@Test(timeout = 120000)

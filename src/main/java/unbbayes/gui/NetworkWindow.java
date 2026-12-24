@@ -100,8 +100,8 @@ public class NetworkWindow extends UnBBayesModule {
 	/** What the last save could not write of the user's changes; see {@link NetworkContent#lost}. */
 	private Set<String> notKept = Collections.emptySet();
 
-	/** Whether the network had no unsaved changes when its compilation started. */
-	private boolean unchangedBeforeCompiling = false;
+	/** The network when its compilation started, or null while it does not compile or if it could not be taken. */
+	private NetworkContent contentBeforeCompiling = null;
 
 	/** The file the network was opened from or last saved to, or null (#2589: the bounds display reads its side file). */
 	private java.io.File file = null;
@@ -619,11 +619,16 @@ public class NetworkWindow extends UnBBayesModule {
 		if (this.compiling == compiling) {
 			return;
 		}
-		// compiling scales the rows of a table that do not add up to 1 exactly; that is not a change of the user
+		// compiling scales the columns of a table that do not add up to 1 exactly; that is not a change of the user, but
+		// whatever else is different at the end is: a large network can be edited while it compiles
 		if (compiling) {
-			unchangedBeforeCompiling = !hasUnsavedChanges();
-		} else if (unchangedBeforeCompiling) {
-			markUnchanged();
+			contentBeforeCompiling = content();
+		} else {
+			NetworkContent now = content();
+			if (now != null && savedContent != null && contentBeforeCompiling != null) {
+				savedContent = savedContent.withScaledTablesOf(contentBeforeCompiling, now);
+			}
+			contentBeforeCompiling = null;
 		}
 		this.compiling = compiling;
 		if (compiling && !vetoesCloseWhileCompiling) {
