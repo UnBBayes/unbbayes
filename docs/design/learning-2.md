@@ -246,7 +246,7 @@ classDiagram
     class LearningStep {
         <<Strategy>>
         +load(LearningRequest)
-        +save(LearningRequest)
+        +save(LearningRequest.Builder)
         +problems()
     }
     class LearningRequest {
@@ -255,7 +255,7 @@ classDiagram
     }
     class LearningRun {
         <<Observer>>
-        +start()
+        +learn() LearningResult
         +stopAndKeep()
         +cancel()
     }
@@ -264,9 +264,10 @@ classDiagram
     }
     class ReviewModel {
         <<Command>>
-        +turn(arc)
-        +remove(arc)
-        +fits()
+        +direct(from, to)
+        +add(from, to)
+        +remove(from, to)
+        +checkDirections()
     }
     LearningPage o-- LearningStep
     LearningStep --> LearningRequest
@@ -275,7 +276,7 @@ classDiagram
     ReviewModel --> LearningResult
 ```
 
-`LearningRequest`, `LearningRun`, `LearningResult` and `ReviewModel` have no window, so tests, Java programs and the MCP server can use them. Incremental Learning adds its task to the
+`LearningRequest`, `LearningRun`, `LearningResult` and `ReviewModel` have no window, so tests, Java programs and the MCP server can use them. [Learning 2.0: the API without windows](learning-2-api.md) describes them, and its names are the ones to build. Incremental Learning adds its task to the
 start page through the extension point `LearningEntry`, as the older page proposes: it needs Learning, and Learning doesn't need it.
 
 **Today's code already has** GES as the default, arc strength with progress and cancel (`BootstrapArcStrength`), required and forbidden arcs and an order (`StructureConstraints`), missing values in the tables (`ParameterFitter`), CSV files with codes for missing (`CsvDataSet`), and the check that chosen directions still fit.
