@@ -24,7 +24,7 @@ unbbayes.learning.incrementalLearning                     1.3.1   # 1.3.0 (learn
 unbbayes.datamining                                       1.3.2   # 1.3.1 (released, plugins-v4.50.0-p3) + 1 bug (#2617)
 unbbayes.metaphor                                         1.3.2   # 1.3.1 (released, plugins-v4.50.0-p3) + 1 bug (#3116)
 unbbayes.metaphor.afin                                    1.3.2   # 1.3.1 (released, plugins-v4.50.0-p3) + 1 bug (#3116)
-unbbayes.prs.mebn                                         1.24.0  # 1.23.3 (release/mebn-1.23.3) + 2 features (#2602, #2960), 6 bugs (#2997, #2959, #3055, #2951, #3047, #2617); more features of the mebn-1.24.0 release to come
+unbbayes.prs.mebn                                         1.24.0  # 1.23.3 (released) + 5 features (#2602, #2960, #3181, #2593, #3068), 30 bugs (#2997, #2959, #3055, #2951, #3047, #2617, #3149, #2877, #3185, #3282, #3245, #3323, #2879, #3406, #3246, #3253, #3472, #3425, #3481, #3472, #3388, #3293, #3545, #3499, #3384, #3550, #3584, #3548, #3596, #3620)
 unbbayes.gui.mebn.prowl2rl                                1.0.11  # 1.0.10 (released with v4.50.0) + 2 bugs (#2694, #2236)
 unbbayes.prs.mebn.ontology.prowl2.textmode                1.1.1   # 1.1.0 (released with v4.50.0) + 2 bugs (#2544, #2620)
 unbbayes.gui.mebn.ontology.protege                        1.2.16  # 1.2.15 (released in plugins-v4.50.0-p3) + 2 bugs (#3055, #3047)
