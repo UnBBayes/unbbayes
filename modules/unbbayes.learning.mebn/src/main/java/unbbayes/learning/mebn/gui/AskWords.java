@@ -378,24 +378,27 @@ final class AskWords extends PageWords {
 
 	// ---- how far to trust it
 
+	/** @return what the test found about the asked column, or null when the report can't be read or doesn't have it */
+	private Column tested() {
+		for (Column c : quality == null ? Collections.<Column>emptyList() : quality.columns) {
+			if (c.name.equals(model.getColumn())) {
+				return c;
+			}
+		}
+		return null;
+	}
+
 	/** @return what Quality says about the column */
 	String quality() {
-		Column c = null;
-		for (Column q : quality == null ? Collections.<Column>emptyList() : quality.columns) {
-			c = q.name.equals(model.getColumn()) ? q : c;
-		}
+		Column c = tested();
 		return c == null ? say("quality.unknown", name(model.getColumn()))
 				: say("quality." + c.label.name().toLowerCase(Locale.ROOT), name(c.name), c.given == null ? "" : decimal(c.given.mean, 2, false));
 	}
 
-	/** @return whether the test shows that the model predicts the column. If not, that is said before the answer */
-	boolean isTrusted() {
-		for (Column q : quality == null ? Collections.<Column>emptyList() : quality.columns) {
-			if (q.name.equals(model.getColumn())) {
-				return q.label == Label.BETTER;
-			}
-		}
-		return false;
+	/** @return whether the test doesn't show that the model predicts the column. That is said before the answer */
+	boolean isDoubted() {
+		Column c = tested();
+		return c != null && c.label != Label.BETTER;
 	}
 
 	/** @return a line of the cases behind the answer */
@@ -466,7 +469,7 @@ final class AskWords extends PageWords {
 	 */
 	String copy(String source) {
 		List<String> all = new ArrayList<String>();
-		if (!isTrusted()) {
+		if (isDoubted()) {
 			all.add(quality());
 		}
 		all.add(asked());
@@ -487,7 +490,7 @@ final class AskWords extends PageWords {
 		}
 		all.add("");
 		all.add(say("trust"));
-		if (isTrusted()) {
+		if (!isDoubted()) {
 			all.add(quality());
 		}
 		all.add(say("notTest"));

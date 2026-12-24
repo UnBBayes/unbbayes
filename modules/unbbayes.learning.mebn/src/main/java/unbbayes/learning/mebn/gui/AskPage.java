@@ -420,7 +420,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 			parts.add(named(Ui.card(false, Ui.flowing(PageWords.html(say.nothingYet()), Font.PLAIN, Ui.BODY, p.mutedText())), "askNothing"));
 			return parts;
 		}
-		if (!say.isTrusted()) {
+		if (say.isDoubted()) {
 			parts.add(named(Ui.card(true, text(say.quality())), "askWarning"));
 			parts.add(Ui.gap(12));
 		}
@@ -442,7 +442,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		}
 		parts.add(Ui.gap(12));
 		card = new ArrayList<JComponent>(Arrays.<JComponent>asList(title("trust"), Ui.gap(6)));
-		if (say.isTrusted()) {
+		if (!say.isDoubted()) {
 			card.add(text(say.quality()));
 			card.add(Ui.gap(3));
 		}

@@ -836,6 +836,19 @@ public class AskPageTest {
 		});
 	}
 
+	/** Without a score there is nothing to warn from: the page says that it doesn't know. */
+	@Test
+	public void withoutAScoreThereIsNoWarning() throws Exception {
+		JSONObject report = json("report");
+		report.put("columns", new JSONArray());
+		Files.write(new File(dir, "report.json").toPath(), report.toString().getBytes(StandardCharsets.UTF_8));
+		AskWords say = words(answered(json("known"), json("answer")), Locale.US);
+		assertFalse(say.isDoubted());
+		assertTrue(say.copy("x"), say.copy("x").contains("How far to trust it\nThe report of this run doesn't say how well Temp is predicted.\n"));
+		say = new AskWords(ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH), Locale.US, answered(json("known"), json("answer")), null);
+		assertFalse("a report that can't be read", say.isDoubted());
+	}
+
 	/** Another theme or another page builds the page again: the question is still there. The start page ends it. */
 	@Test
 	public void theQuestionStaysWhileTheRunIsOpen() throws Exception {
