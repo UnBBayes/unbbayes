@@ -108,6 +108,20 @@ class Graph:
         return [o[1] for o in self.po[s][p] if isinstance(o, tuple)]
 
 
+_CHILD_PARENT = re.compile(r"^\s*(\w+)\(.*<-\s*(\w+)\(")
+
+# Why an arc isn't stated, for a program that chooses its own words: the start of the status, and its code
+REASONS = {
+    "on its own instances": "own-instances",
+    "the parent is a relation given as data": "parent-is-given",
+    "an end is no stated variable": "no-stated-variable",
+    "the parent's pairs are not given": "pairs-not-given",
+    "no relation given as data ties": "no-link",
+    "tied along": "several-chains",
+    "the chain has": "chain-too-long",
+}
+
+
 @dataclass
 class Arc:
     """One parent link of a resident node, decided by the rules."""
@@ -122,6 +136,24 @@ class Arc:
     @property
     def stated(self) -> bool:
         return self.status == "stated"
+
+    @property
+    def reason(self) -> str:
+        """Why it isn't stated, in words; "" when it is."""
+        return "" if self.stated else self.status.removeprefix("not stated: ")
+
+    @property
+    def code(self) -> str | None:
+        """The code of :data:`REASONS`, or None when it is stated."""
+        return None if self.stated else next(c for start, c in REASONS.items() if self.reason.startswith(start))
+
+
+@dataclass
+class Variable:
+    """A resident node: the entity types of its arguments, in their order, and the rule that states it, or "" when none does."""
+
+    arguments: list[str]
+    rule: str
 
 
 @dataclass
@@ -144,6 +176,7 @@ class Coverage:
     gates: list[tuple[str, str, str]] = field(default_factory=list)  # child, condition, "gate" / "no gate"
     undecided: list[str] = field(default_factory=list)
     context_kinds: dict[str, int] = field(default_factory=dict)
+    variables: dict[str, Variable] = field(default_factory=dict)
     own_parents: list[str] = field(default_factory=list)  # listed as their own direct parent: no arc (#3040)
 
     # counts as the plan's table reads them
@@ -199,6 +232,16 @@ class Coverage:
     @property
     def reference_size(self) -> int:
         return self.reference_slots + self.n_gates
+
+    def not_learnable(self) -> list[dict]:
+        """The arcs that the learner has no way to express, by name, each with its reason in words (#3012) and its code (#3024)."""
+        rows = []
+        for a in self.counted:
+            if not a.stated:
+                m = _CHILD_PARENT.match(a.label)
+                child, parent = m.groups() if m else (None, None)
+                rows.append({"child": child, "parent": parent, "arc": a.label, "reason": a.reason, "code": a.code})
+        return sorted(rows, key=lambda r: r["arc"])
 
     def not_stated_reasons(self) -> dict[str, int]:
         return dict(sorted(collections.Counter(a.status for a in self.counted if not a.stated).items()))
@@ -381,6 +424,8 @@ def analyse(graph: Graph, name: str = "") -> Coverage:
             v4.add(r)
     stated = v1 | v2 | v3 | v4
     cov.v1, cov.v2, cov.v3, cov.v4 = len(v1), len(v2), len(v3), len(v4)
+    rules = {r: rule for rule, found in (("V1", v1), ("V2", v2), ("V3", v3), ("V4", v4)) for r in found}
+    cov.variables = {_short(r): Variable(info[r][1], rules.get(r, "")) for r in res}
     cov.not_stated_vars = sorted(_short(r) for r in set(res) - stated)
 
     def why_not(r: str) -> str:

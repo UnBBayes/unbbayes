@@ -190,7 +190,7 @@ A seeded run gives the **same bytes**: no time, date, host, path or memory goes 
     change to `coverage.py`.
   - The arcs the language cannot state are counted under `repair_effort.unstated_arcs`, never compared as missing.
     `structure.unstated_arcs` lists them: `child`, `parent`, `arc` (with the arguments, as `Speed(obj, t) <- Speed(obj, tPrev)`)
-    and `reason`. It is empty on the `theory` route.
+    `reason`, and the reason's `code`, for a program that chooses its own words (`REASONS` in `coverage.py`). It is empty on the `theory` route.
 - **The learned side:** `usefulness.theory_from_families` of `learned/theory.json`.
 - **Statuses:**
   - `in_both` and `missing` are exact.

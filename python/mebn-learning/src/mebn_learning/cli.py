@@ -545,6 +545,20 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     _java_options(x)
 
+    d = sub.add_parser(
+        "describe",
+        help="say what e2e would do with an MTheory: what there is to learn, which arcs can't be, and the rows a population gives "
+        "(docs/e2e.md; no Java)",
+    )
+    d.add_argument("mtheory", type=Path, help="the MTheory, a .ubf file (its .owl beside it)")
+    d.add_argument("--population", type=Path, default=None, help="the population file (docs/sampling.md)")
+    d.add_argument(
+        "--progress",
+        choices=["none", "json"],
+        default="none",
+        help="json: also write the description to standard error, as a progress event (docs/events.md)",
+    )
+
     r = sub.add_parser("report", help="render report.md from a theory.json")
     r.add_argument("theory", type=Path)
     r.add_argument("--out", type=Path, default=None, help="Markdown file (default: next to the theory)")
@@ -963,6 +977,10 @@ def _run_command(args) -> int:
                 timeout_ms=args.timeout_ms,
                 go_on=args.go_on,
             )
+        elif args.command == "describe":
+            from mebn_learning.describe import run as run_describe
+
+            return run_describe(args.mtheory, args.population, sys.stderr if args.progress == "json" else None)
         elif args.command == "learn-data":
             from mebn_learning import learndata
 
