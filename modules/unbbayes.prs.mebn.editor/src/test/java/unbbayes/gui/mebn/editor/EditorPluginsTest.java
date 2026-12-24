@@ -292,7 +292,11 @@ public class EditorPluginsTest {
 			holder.setPluginsDirectoryName(new File("plugins").getAbsolutePath());
 			holder.setUserPluginsDirectory(new File(folder.getRoot(), "plugins"));
 		}
-		model = new UbfIO().loadMebn(new File("examples/mebn/StarTrek/StarTrek.ubf"));
+		open(new UbfIO().loadMebn(new File("examples/mebn/StarTrek/StarTrek.ubf")), openClassic);
+	}
+
+	private void open(MultiEntityBayesianNetwork shown, Runnable openClassic) throws Exception {
+		model = shown;
 		on(() -> {
 			editor = new MEBNEditor(model, null, openClassic, Locale.ENGLISH, holder);
 			editor.setSize(1280, 700);
@@ -605,6 +609,56 @@ public class EditorPluginsTest {
 			assertTrue("the canvas, not the map", ((AbstractButton) find("viewModel")).isSelected());
 			assertEquals(Collections.singletonList(resident("DangerToSelf")), given.getSelectedNodes());
 		});
+	}
+
+	/** From the side bar the user can add nodes while the map, or a tab above the editor, is in front of the canvas. */
+	@Test
+	public void aNewNodeAndANoteAreSeenWhateverWasInFront() throws Exception {
+		plugin(ID, ONE_OF_EACH);
+		open(null);
+		on(() -> {
+			click(ID + ".side");
+			click("viewMap");
+			click(ID + ".top");
+			given.showNote(null, null);
+			assertEquals("nothing to see", 1, editor.getTopTabs().getSelectedIndex());
+			given.showNote("One wasn't added.", null);
+			assertCanvasInFront();
+			assertTrue(isShown(find("note")));
+			click("viewMap");
+			click(ID + ".top");
+			given.addNode(new ResidentNode("Fresh", given.getCurrentMFrag()));
+			assertCanvasInFront();
+			assertEquals(Collections.singletonList(resident("Fresh")), given.getSelectedNodes());
+		});
+	}
+
+	@Test
+	public void aNoteIsSeenInAModelWithoutAnMFragToo() throws Exception {
+		plugin(ID, ONE_OF_EACH);
+		open(null); // finds the plug-ins
+		open(new MultiEntityBayesianNetwork("Empty"), null);
+		on(() -> {
+			assertTrue(isShown(find("emptyModel")));
+			click(ID + ".side");
+			given.showNote("Add an MFrag first.", null);
+			assertTrue(isShown(find("note")));
+		});
+	}
+
+	private void assertCanvasInFront() {
+		assertEquals(0, editor.getTopTabs().getSelectedIndex());
+		assertTrue(((AbstractButton) find("viewModel")).isSelected());
+	}
+
+	/** @return whether no page above it is hidden behind another */
+	private boolean isShown(Component component) {
+		for (Component one = component; one != editor; one = one.getParent()) {
+			if (!one.isVisible()) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	@Test

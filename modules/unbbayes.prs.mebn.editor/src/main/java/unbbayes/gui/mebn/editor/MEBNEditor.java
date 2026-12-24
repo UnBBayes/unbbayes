@@ -233,6 +233,9 @@ public class MEBNEditor extends JPanel {
 	private final JPanel notices = new JPanel();
 	/** Where a plug-in's note goes; empty most of the time. */
 	private final JPanel notePlace = new JPanel(new BorderLayout());
+	private final JPanel toolsAndNote = new JPanel(new BorderLayout());
+	/** What takes the canvas's place in a model without an MFrag. */
+	private final EmptyModelPage emptyPage;
 	private final JPanel toolPlace = new JPanel(new BorderLayout());
 	private final transient Runnable openClassic;
 	private final transient Supplier<EditorPlugins> loadPlugins;
@@ -343,10 +346,8 @@ public class MEBNEditor extends JPanel {
 		JPanel above = new JPanel(new BorderLayout());
 		above.setOpaque(false);
 		notePlace.setOpaque(false);
-		JPanel toolsAndNote = new JPanel(new BorderLayout());
 		toolsAndNote.setOpaque(false);
 		toolsAndNote.add(toolPlace, BorderLayout.NORTH);
-		toolsAndNote.add(notePlace, BorderLayout.CENTER);
 		above.add(toolsAndNote, BorderLayout.NORTH);
 		above.add(title, BorderLayout.CENTER);
 		arrange = Look.button("arrange", words.get("arrange"), null);
@@ -359,7 +360,8 @@ public class MEBNEditor extends JPanel {
 		canvasPage.add(above, BorderLayout.NORTH);
 		canvasPage.add(canvasScroll, BorderLayout.CENTER);
 		centre.add(canvasPage, CANVAS);
-		centre.add(new EmptyModelPage(words, this::addMFrag, openExample), EMPTY);
+		emptyPage = new EmptyModelPage(words, this::addMFrag, openExample);
+		centre.add(emptyPage, EMPTY);
 		centre.add(map, MAP);
 
 		inspector.setName("inspector");
@@ -585,7 +587,13 @@ public class MEBNEditor extends JPanel {
 
 	/** Shows the canvas or the map; an empty model has one page for both. */
 	private void showCentre() {
-		cards.show(centre, controller.getCurrentMFrag() == null ? EMPTY : isMap() ? MAP : CANVAS);
+		boolean empty = controller.getCurrentMFrag() == null;
+		if (empty) {
+			emptyPage.add(notePlace, BorderLayout.NORTH); // takes it from the canvas's page
+		} else {
+			toolsAndNote.add(notePlace, BorderLayout.CENTER);
+		}
+		cards.show(centre, empty ? EMPTY : isMap() ? MAP : CANVAS);
 	}
 
 	/** The map marks the MFrag that is selected, or the one with the selected nodes. */
@@ -2634,6 +2642,7 @@ public class MEBNEditor extends JPanel {
 				classic.renameTable(node);
 			}
 			if (added != null) {
+				toCanvas(); // or the new node would be selected behind the map
 				canvas.quietly(() -> {
 					canvas.update();
 					selectOnCanvas(added);
@@ -2661,6 +2670,9 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void note(String lead, String text) {
+			if (lead != null) {
+				toCanvas(); // the note is there, and it must not be missed
+			}
 			showNote(lead, text);
 		}
 	}
