@@ -76,7 +76,7 @@ class CheckPage(unittest.TestCase):
             "structure": {
                 "arcs": [
                     {"child": "B", "parent": "A", "status": "in_both"},
-                    {"child": "C", "parent": "A", "status": "other_path"},
+                    {"child": "C", "parent": "A", "status": "other_path", "learned_path": "steps:2", "path": "steps:1"},
                 ],
                 "repair_effort": {"distance": 5, "reference_size": 6},
             },
@@ -120,6 +120,8 @@ class CheckPage(unittest.TestCase):
             ("44 of", "45 of", "ground nodes and how many"),
             ("| B | A | in both |", "| B | A | missing |", "the arc A -> B"),
             ("| B | A | in both |\n", "", "the arc A -> B"),
+            ("(2 steps", "(5 steps", "the steps of A -> C"),
+            (" 1 in the original", " 3 in the original", "the steps of A -> C"),
             ("5 slots", "4 slots", "repair effort"),
             ("| A | 10 |", "| A | 11 |", "ground nodes of A"),
             ("0.1667", "0.1668", "mean TV of A"),

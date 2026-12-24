@@ -136,6 +136,12 @@ def _structure(c: Check, language: str, rows: list[list[str]], structure: dict) 
     run = {(a["child"], a["parent"]): a["status"] for a in structure["arcs"]}
     for child, parent in sorted(shown.keys() | run.keys()):
         c.same(f"step 3, the arc {parent} -> {child}", shown.get((child, parent)), run.get((child, parent)))
+    # an arc by another path also shows the steps of both paths: "(2 steps in the learned MTheory, 1 in the original)"
+    steps = {(child, parent): re.findall(r"\d+", s) for child, parent, s in rows}
+    for a in structure["arcs"]:
+        if a["status"] == "other_path":
+            both = [a["learned_path"].removeprefix("steps:"), a["path"].removeprefix("steps:")]
+            c.same(f"step 3, the steps of {a['parent']} -> {a['child']}", steps.get((a["child"], a["parent"])), both)
 
 
 def _parameters(c: Check, rows: list[list[str]], parameters: dict) -> None:
