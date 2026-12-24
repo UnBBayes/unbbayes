@@ -483,6 +483,7 @@ class Tested:
 
     way: Way
     other_ways: int  # paths to other groups, which its rows may share across rounds
+    known_groups: int  # those with a known value of the column
     largest: float  # the share of the tested rows in the largest group
     rounds: list[Scored]
     passed_over: dict[str, Passed]  # the lookup tables: hidden rows and the others share their few rows
@@ -533,9 +534,11 @@ def plan(tables: Tables, seed: int = 0) -> Plan:
         possible, passed_over = choices.of(t, known[c])
         way = choose(possible, known[c])
         sizes = np.bincount(way.of[known[c]])
-        found[c] = Tested(way, len(possible) - 1, float(sizes.max() / sizes.sum()), [], passed_over)
+        found[c] = Tested(
+            way, len(possible) - 1, int((sizes > 0).sum()), float(sizes.max() / sizes.sum()), [], passed_over
+        )
     # With a single group, there is nothing left to learn from
-    testable = [c for c, x in found.items() if len(np.unique(x.way.of[known[c]])) > 1]
+    testable = [c for c, x in found.items() if x.known_groups > 1]
     rounds = []
     for g in choices.all():
         columns = {c: (found[c].way, known[c]) for c in testable if found[c].way.groups is g}
@@ -572,6 +575,7 @@ class Found:
 
     tables: list[str]
     times: int
+    kept: float  # the share of the column's rows that a half learns from, on average
 
 
 def random_halves(n: int, seed: int) -> Iterator[np.ndarray]:
@@ -612,38 +616,45 @@ def count_halves(
     arcs: dict[str, list[Arc]],
     seed: int = 0,
     max_parents: int = 2,
-    on_half: Callable[[int, int], None] | None = None,
+    on_half: Callable[[int, int, int, int], None] | None = None,
 ) -> dict[tuple[str, Arc], list[Found]]:
     """In how many random halves each of ``arcs``, by column, is learned again: halves of the column's own groups first, then of
-    each table in :func:`shared_tables`. The lowest count is the one to show. An arc has no entry when there is nothing to halve."""
+    each table in :func:`shared_tables`. The lowest count is the one to show. An arc has no entry when there is nothing to halve, and
+    neither when its column has known values in fewer than :data:`FEW` groups: half of eight countries is four rows. ``on_half`` gets
+    the number of the half, how many there are, and how many columns were learned before it, of how many."""
     schema, skel = tables.whole.schema, tables.whole.skeleton
     made = groupings(schema, skel)
     jobs: dict[tuple[str, ...], tuple[Groups, dict[str, list[Arc]]]] = {}
     for c, found in arcs.items():
+        way = tested[c].way
+        if tested[c].known_groups < FEW:
+            continue
         for arc in found:
-            own = tested[c].way.groups
-            for g in [own, *shared_tables(schema, skel, made, own, c, arc)]:
-                if g.n > 1:
-                    jobs.setdefault(tuple(g.tables), (g, {}))[1].setdefault(c, []).append(arc)
+            for g in [way.groups, *shared_tables(schema, skel, made, way.groups, c, arc)]:
+                jobs.setdefault(tuple(g.tables), (g, {}))[1].setdefault(c, []).append(arc)
     out: dict[tuple[str, Arc], list[Found]] = {}
-    done = 0
+    done = learned = 0
+    to_learn = HALVES * sum(len(columns) for _, columns in jobs.values())
     for groups, columns in jobs.values():
         times = {(c, arc): 0 for c in columns for arc in columns[c]}
+        kept = dict.fromkeys(columns, 0.0)
         for half in random_halves(groups.n, seed):
             done += 1
             if on_half:
-                on_half(done, HALVES * len(jobs))
+                on_half(done, HALVES * len(jobs), learned, to_learn)
+            learned += len(columns)
             hidden = hidden_rows(schema, skel, groups, ~half)
             data = tables.seen_by_learning(hidden)
             seen = _Seen(data.schema, skel, hidden)
             for c in columns:
                 rows = np.flatnonzero(~hidden[schema.attr(c).etype])
+                kept[c] += len(rows) / skel.n[schema.attr(c).etype] / HALVES
                 if c in data.values and len(rows):
                     for arc in tables.arcs_of(c, learn_column(data, seen, c, rows, max_parents)[0]):
                         if (c, arc) in times:
                             times[c, arc] += 1
         for (c, arc), k in times.items():
-            entry = Found(groups.tables, k)
+            entry = Found(groups.tables, k, kept[c])
             place = out.setdefault((c, arc), [])
             place.insert(0 if groups.tables == tested[c].way.groups.tables else len(place), entry)
     return out

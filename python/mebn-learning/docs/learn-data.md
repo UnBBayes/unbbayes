@@ -68,8 +68,10 @@ The report has two more numbers for each arc of the saved model.
 both are scored on the same hidden rows. **✓ Helps** needs at least 30 groups and a range wholly above zero. Anything else is **? Not clear**.
 
 - The learner isn't asked to find a replacement for the arc. Another column could sometimes take its place.
-- **Two arcs that carry the same information** both get a **?**, because either one is enough. When the column is *Better* and none of its arcs gets a ✓, the
-  report says that they say the same thing.
+- **Two arcs that carry the same information** both get a **?**, because either one is enough. The report says that they *say much the same thing* when the column
+  is *Better*, none of its arcs gets a ✓, and their own gains add up to less than half of the column's gain from its parents.
+- **Two weak causes** can both get a **?** too, when there is too little data to see what each one adds. Their own gains add up to more, so the report says that
+  they *help together, but it isn't clear how much each one adds*.
 - A round whose model didn't have the arc counts as a gain of zero.
 
 **Would the learner find it again?** It runs on **20 random halves** of the groups, and the report counts in how many it found the arc: *14 of 20 random
@@ -78,6 +80,9 @@ halves of Region*. No group is drawn twice. The five rounds would overstate this
 - **A table that many rows share is halved too.** Sixty flights of one plane say the same thing about that plane sixty times. So for an arc that goes
   through the planes, the learner also runs on halves of the planes, and the lowest count is shown. "Many" is two or more rows for each one, on average.
   Tables of which fewer than 10 rows are used aren't halved: half of 3 countries is one country, and nothing can be learned from that.
+- **With several links to the halved table, a half keeps fewer rows,** so an arc is found again less often. A flight from one airport to another stays only when both are in the half,
+  which leaves about a quarter of the flights. The report says so: *13 of 20 random halves of Airport, each with about 25% of the rows*. Counts with different shares can't be compared.
+- **A column with fewer than 10 groups of its own has no count,** for the same reason. The report shows a dash.
 - **Two paths that lead every row to the same rows are one arc.** When each report names the region its object is in, an object's region can be reached by its own link or by
   its report's. The learner may take either one.
 
@@ -91,7 +96,7 @@ A group is a row of a table that points to no other table, with the rows that po
   fewer than 10 groups, however many rows it has itself, is left out of this choice, as if it weren't there, so the airports make the groups. This goes on down the links, as far as the column's own
   table, whose rows are then the groups. The learner still reads the lookup table, and its own columns are tested on its own rows.
 - **What that means for the result:** it is about new airports *in the same 3 countries*, and says nothing about a fourth one. An effect of the country itself can look
-  like an effect of one of its columns. So the report names each table that was passed over, and marks every arc from one: *tested only within the same 3 rows of Country*.
+  like an effect of one of its columns. So the report names each table that was passed over, and marks every arc from one or through one: *tested only within the same 3 rows of Country*.
 - **Two links to the same table are two ways to group.** A flight can be grouped by the airport it leaves from or by the one where it lands.
   On a tie, the first in the order of your links is taken. The report names the link.
 - **Tables that point at each other or at themselves** can also make the groups: employees who are linked through their managers are one
@@ -114,7 +119,7 @@ many groups there are, the share of the tested rows in the largest one, and how 
 - **Empty cells aren't scored.** While learning, they are the state *missing*.
 - **The list of a category's values comes from all your rows,** and nothing else does. A value that only hidden rows have would otherwise have
   probability zero. The overall frequencies use the same list.
-- **The halves take longer than the rest.** They are 20 more learnings, each from about half of the rows, and 20 more for each shared table. The [estimate](estimate.md) counts those
+- **The halves take longer than the rest.** They are 20 more learnings, each from about half of the rows or fewer, and 20 more for each shared table. The [estimate](estimate.md) counts those
   of the groups only, because the shared tables aren't known before the arcs are.
 - **An arc isn't a cause.** It says that one column helps to predict another in your data.
 
@@ -131,18 +136,19 @@ many groups there are, the share of the tested rows in the largest one, and how 
               "over_one_row": {"mean": 0.002714, "low": -0.006516, "high": 0.012367}}],
  "arcs": [{"parent": "Region.TerrainType", "links": ["Report.ReportedRegion"], "child": "Report.GISReport", "tested": true, "within": null,
            "own_gain": {"mean": 0.624499, "low": 0.485237, "high": 0.753098}, "helps": true,
-           "found": 20, "halves": [{"of": ["Region"], "found": 20}]}],
- "halves": 20, "same_information": [],
+           "found": 20, "halves": [{"of": ["Region"], "found": 20, "kept": 0.5018}]}],
+ "halves": 20, "same_information": [], "only_together": [],
  "date_columns": [],
  "says": {"headline": "It predicts 5 of your 7 columns better …", "notes": ["…"]}}
 ```
 
 `label` is `better`, `worse`, `not-clear`, `no-better` or `untested`. `low` and `high` are `null` below 10 groups. `level` is the range's, in
 percent. `score` says what the gain is measured on. `parents` and `over_one_row` are missing when no row was tested.
-`passed_over` lists the lookup tables that didn't make the groups, such as `{"table": "Country", "rows": 3, "groups": null}`, and an arc from one of them has it as `within`.
+`passed_over` lists the lookup tables that didn't make the groups, such as `{"table": "Country", "rows": 3, "groups": null}`, and an arc from one of them or through one has it as `within`: the one with the fewest rows, if there are several.
 `rows` counts the rows that the column's known values lead to, so it is 3 also when the table lists 200 countries.
 `groups` is `null`, or for a table that points at itself, how many separate groups those rows make.
 
 For each arc, `links` are the ones to follow from the child's row to the parent's; `~` marks a link followed backwards, from a row to those that point to
 it. `own_gain` is `null` when no tested model had the arc, `helps` is the ✓, and `found` is the lowest count in `halves`, or `null` when there was nothing to
-halve. `same_information` lists the columns whose arcs say the same thing.
+halve. `kept` is the share of the column's rows that a half learns from, on average. `same_information` lists the columns whose arcs say much the same thing, and `only_together` those whose arcs help together
+while it isn't clear how much each one adds.

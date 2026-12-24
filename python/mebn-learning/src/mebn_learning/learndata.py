@@ -35,6 +35,8 @@ from .steps import Steps
 
 FORMAT = "mebn-learning/own-data-report/1"
 NOT_READY = "not-ready"
+SAID_KEPT = 0.4  # a half is said to keep few rows below this part of them: about 0.5 with one link to the halved table, 0.25 with two
+SAME = 0.5  # arcs say the same thing when their own gains add up to less than this part of the column's gain (#3458)
 CELL_BYTES = 150  # memory for preparing the tables again and again, for each cell: 56 to 134 measured
 OUTPUTS = {
     "import": ["check"],
@@ -124,8 +126,13 @@ def saved_arcs(theory: dict) -> dict[str, list[heldout.Arc]]:
 
 
 def count_halves(tables: heldout.Tables, found: dict[str, heldout.Tested], arcs: dict, **more) -> list[dict]:
-    """Every arc of the saved model with its counts, and ``same_as``: the links it is known by in ``scores``, which are other ones
-    when two paths lead to the same rows."""
+    """Every arc of the saved model with its counts, the tables that it goes ``through``, its parent's last, and ``same_as``: the
+    links it is known by in ``scores``, which are other ones when two paths lead to the same rows."""
+    schema = tables.whole.schema
+
+    def through(links: tuple[str, ...]) -> list[str]:
+        return [schema.fk(x[1:]).src if x.startswith("~") else schema.fk(x).dst for x in links]
+
     known = {
         c: {a: (a[0], tables.first_links(tables.whole.schema.attr(c).etype)[a[1]]) for a in x} for c, x in arcs.items()
     }
@@ -136,7 +143,10 @@ def count_halves(tables: heldout.Tables, found: dict[str, heldout.Tested], arcs:
             "links": list(links),
             "child": c,
             "same_as": list(first[1]),
-            "halves": [{"of": f.tables, "found": f.times} for f in counts.get((c, first), [])],
+            "through": through(links),
+            "halves": [
+                {"of": f.tables, "found": f.times, "kept": round(f.kept, 4)} for f in counts.get((c, first), [])
+            ],
         }
         for c, x in known.items()
         for (p, links), first in x.items()
@@ -160,14 +170,16 @@ def build_report(done: dict, halves: list[dict], settings: dict, checked: dict) 
     tested = {(s["column"], a["parent"], tuple(a["links"])): a["own_gain"] for s in done["columns"] for a in s["arcs"]}
     groups = {s["column"]: s["groups"] for s in done["columns"]}
     # What was seen of a lookup table is all that the test had of it
-    few = {(s["column"], x["table"]): x for s in done["columns"] for x in s["passed_over"]}
+    few = {s["column"]: s["passed_over"] for s in done["columns"]}
     for a in halves:
         own = tested.get((a["child"], a["parent"], tuple(a["same_as"])))
         arcs.append(
             {
                 **{k: a[k] for k in ("parent", "links", "child")},
                 "tested": own is not None,
-                "within": few.get((a["child"], a["parent"].split(".", 1)[0])),
+                "within": min(
+                    (x for x in few[a["child"]] if x["table"] in a["through"]), key=lambda x: x["rows"], default=None
+                ),
                 "own_gain": own,
                 "helps": own is not None
                 and heldout.helps(Gain(own["mean"], own["low"], own["high"], groups[a["child"]])),
@@ -175,6 +187,7 @@ def build_report(done: dict, halves: list[dict], settings: dict, checked: dict) 
                 "halves": a["halves"],
             }
         )
+    same, together = _no_arc_alone(columns, arcs)
     report = {
         "format": FORMAT,
         "version": __version__,
@@ -185,20 +198,38 @@ def build_report(done: dict, halves: list[dict], settings: dict, checked: dict) 
         "columns": columns,
         "halves": heldout.HALVES,
         "arcs": arcs,
-        "same_information": _same_information(columns, arcs),
+        "same_information": same,
+        "only_together": together,
         "date_columns": done["date_columns"],
     }
     return report | {"says": _says(report)}
 
 
-def _same_information(columns: list[dict], arcs: list[dict]) -> list[str]:
-    """The columns that are predicted better by arcs of which none helps beyond the others."""
-    found = []
+def _no_arc_alone(columns: list[dict], arcs: list[dict]) -> tuple[list[str], list[str]]:
+    """The columns that are predicted better by arcs of which none is seen to help beyond the others. First those whose arcs say the
+    same thing: without one of them, the others do its work, so the own gains add up to less than :data:`SAME` of the column's gain.
+    Then the rest: the gains of two weak causes add up to about the whole, but each is too small for this much data."""
+    same, together = [], []
     for c in columns:
         own = [a for a in arcs if a["child"] == c["column"]]
         if c["label"] == BETTER and len(own) > 1 and all(a["tested"] and not a["helps"] for a in own):
-            found.append(c["column"])
-    return found
+            alike = sum(a["own_gain"]["mean"] for a in own) < SAME * c["parents"]["mean"]
+            (same if alike else together).append(c["column"])
+    return same, together
+
+
+def _together(r: dict, column: str, same: bool) -> str:
+    """The sentence about a column of :func:`_no_arc_alone`, in the words of the design page."""
+    parents = [a["parent"] for a in r["arcs"] if a["child"] == column]
+    *others, last = dict.fromkeys(parents)
+    if others:
+        arcs = f"The arcs from {', '.join(others)} and {last}"
+    else:  # one column, over different links
+        arcs = f"The {'two' if len(parents) == 2 else len(parents)} arcs from {last}"
+    if not same:
+        return f"{arcs} to {column} help together, but it isn't clear how much each one adds."
+    enough = "either one" if len(parents) == 2 else "fewer of them"
+    return f"{arcs} to {column} say much the same thing: together they help, and {enough} may be enough."
 
 
 def _says(r: dict) -> dict:
@@ -273,11 +304,8 @@ def _says(r: dict) -> dict:
             "Rows in different groups can still point to the same row of another table, so the ranges can be somewhat too "
             "narrow."
         )
-    for c in r["same_information"]:
-        parents = " and ".join(a["parent"] for a in r["arcs"] if a["child"] == c)
-        notes.append(
-            f"The arcs from {parents} to {c} say the same thing: together they help, and either one may be enough."
-        )
+    notes += [_together(r, c, same=True) for c in r["same_information"]]
+    notes += [_together(r, c, same=False) for c in r["only_together"]]
     left_out, unused = r["check"]["rows_left_out"], r["check"]["links_not_used"]
     if left_out:
         notes.append(
@@ -325,6 +353,8 @@ def _arc_table(arcs: list[dict], level: str, halves: int) -> list[str]:
         if a["halves"]:
             least = min(a["halves"], key=lambda h: h["found"])
             again = f"{least['found']} of {halves} random halves of {' and '.join(least['of'])}"
+            if least["kept"] < SAID_KEPT:
+                again += f", each with about {least['kept']:.0%} of the rows"
         lines.append(
             f"| {a['parent']} → {a['child']}{_over(a['links'])} | {helps} | {_range(a['own_gain'])} | {again} |"
         )
@@ -544,13 +574,10 @@ def _steps(
     with steps.step("halves"):
         start = time.perf_counter()
 
-        def on_half(k: int, of: int) -> None:
-            """As in the rounds. There are more halves than the estimate counts when arcs go through shared tables."""
-            left = (
-                (time.perf_counter() - start) / (k - 1) * (of - k + 1)
-                if k > 1
-                else spent * in_halves / max(in_test, 1e-9)
-            )
+        def on_half(k: int, of: int, learned: int, to_learn: int) -> None:
+            """As in the rounds, by the columns learned. The arcs are known by now, so halves of shared tables count from the first one."""
+            each = (time.perf_counter() - start) / learned if learned else spent / max(in_test, 1.0) / 2
+            left = each * (to_learn - learned)
             steps.progress.update(half=k, of=of, seconds_left=round(left, 3))
 
         again = count_halves(tables, found, saved_arcs(theory), seed=seed, max_parents=max_parents, on_half=on_half)
