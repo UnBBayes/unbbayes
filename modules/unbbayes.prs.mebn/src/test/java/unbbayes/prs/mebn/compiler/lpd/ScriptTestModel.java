@@ -134,7 +134,7 @@ abstract class ScriptTestModel {
 
 	double[] fill(SSBNNode child) throws Exception {
 		PotentialTable table = Compiler.getInstance(child.getResident(), child).generateCPT(child);
-		warnings = child.getTableWarnings();
+		warnings = LpdTableWarning.texts(child.getTableWarnings());
 		double[] cells = new double[table.tableSize()];
 		INode node = child.getProbNode();
 		List<String> order = Arrays.asList("Low", "Medium", "High"); // the model sorts the states by name; the tests don't

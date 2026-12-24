@@ -107,6 +107,9 @@ seguinte.
 O editor avisa sobre uma entidade desconhecida quando você clica em **Compilar** e sugere um nome parecido. Você pode escrever o
 script primeiro e carregar a base de conhecimento depois.
 
+Uma rede pode ter centenas de nós com o mesmo script. Uma mensagem sobre a mesma linha dele aparece só uma vez, com os nomes dos
+primeiros nós e quantos mais há. As mensagens sobre uma entidade desconhecida vêm primeiro.
+
 ## A partir da linguagem antiga
 
 | Antiga | LPD 2 |
