@@ -55,6 +55,13 @@ final class MTheoryContent {
 		return new MTheoryContent();
 	}
 
+	/** @return the content that no model ever has, not even one that can't be read */
+	static MTheoryContent neverSaved() {
+		MTheoryContent content = new MTheoryContent();
+		content.parts.put("never saved", Boolean.TRUE);
+		return content;
+	}
+
 	/** Many places write an empty text where there was none; that is no change. */
 	private static String text(String text) {
 		return text == null ? "" : text;

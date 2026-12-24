@@ -100,6 +100,24 @@ public class MTheoryUnsavedChangesTest {
 		counts("an entity's instance", () -> controller.createEntityInstance(starship, "enterprise"));
 	}
 
+	/** Its changes can't be told, so closing asks; and after a save it doesn't ask again (#3314). */
+	@Test
+	public void aModelThatCantBeReadCountsAsChangedUntilItIsSaved() {
+		MultiEntityBayesianNetwork broken = new MultiEntityBayesianNetwork("Broken") {
+			@Override
+			public String getDescription() {
+				throw new IllegalStateException("can't be read");
+			}
+		};
+		assertFalse("nobody tracks it", broken.hasUnsavedChanges());
+		broken.startTrackingChanges();
+		assertTrue(broken.hasUnsavedChanges());
+		broken.startTrackingChanges(); // a second editor
+		assertTrue(broken.hasUnsavedChanges());
+		broken.markSaved();
+		assertFalse(broken.hasUnsavedChanges());
+	}
+
 	@Test
 	public void theFormulaOfAContextNodeCounts() throws Exception {
 		for (MFrag mfrag : model.getDomainMFragList()) {

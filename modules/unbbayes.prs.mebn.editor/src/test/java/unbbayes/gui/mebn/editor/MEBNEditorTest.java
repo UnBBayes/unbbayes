@@ -776,7 +776,8 @@ public class MEBNEditorTest {
 			assertEquals(8, window.getEditor().getModel().getDomainMFragList().size());
 			assertTrue(window.getTitle(), window.getTitle().endsWith("StarTrek.ubf"));
 			assertSame(window.getEditor().getModel(), window.getPersistingGraph());
-			assertTrue(window.getEditor().getStatus().getText().contains("StarTrek.ubf"));
+			// the first MFrag's nodes were too close, which the user has to know; the title has the file's name
+			assertEquals(new Words().get("nodesMovedApart"), window.getEditor().getStatus().getText());
 			window.dispose();
 		});
 	}

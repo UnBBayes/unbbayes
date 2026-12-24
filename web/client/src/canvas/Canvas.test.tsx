@@ -76,6 +76,68 @@ describe('Canvas', () => {
     });
   }
 
+  it.each([
+    ['en', 4401, "You've been signed out. Sign in again to keep editing.", 'Sign in', 'Set Rain\'s table'],
+    ['pt', 4401, 'Sua sessão terminou. Entre de novo para continuar editando.', 'Entrar', 'Definir a tabela de Rain'],
+    ['en', 4403, 'You no longer have access to this network.', null, ''],
+    ['pt', 4403, 'Você não tem mais acesso a esta rede.', null, ''],
+  ] as const)('says in %s why it stopped after a %i, and lists the edits that were lost (#3075)', (locale, code, text, signIn, line) => {
+    const messages = messagesFor(locale);
+    render(<Canvas store={store} messages={messages} fitView={false} />);
+    act(() => store.signedInAs('ana'));
+    act(join);
+    act(() => socket.onclose?.({ code }));
+    act(() => socket.onclose?.({ code }));
+    const strip = screen.getByText(text).closest('[role="alert"]') as HTMLElement;
+    if (signIn) {
+      expect(within(strip).getByRole('button', { name: signIn })).toBeTruthy();
+      act(() => {
+        store.dropped = [{ clientOpId: 'x', action: 'set_cpt', args: { node: 'Rain' }, baseVersion: 1 }];
+        store.connect(); // any change makes the page look again
+        socket.push({ type: 'pong' });
+      });
+      fireEvent.click(screen.getByRole('button', { name: messages.account.show }));
+      expect(screen.getByText(line)).toBeTruthy();
+      fireEvent.click(within(document.querySelector('.dropped-edits') as HTMLElement).getByRole('button', { name: messages.account.close }));
+      expect(document.querySelector('.dropped-edits')).toBeNull();
+    } else {
+      expect(within(strip).getByRole('link').getAttribute('href')).toBe('/#home-networks');
+    }
+  });
+
+  it.each([
+    ['en', '1 change may not have been saved.'],
+    ['pt', '1 alteração pode não ter sido salva.'],
+  ] as const)('says in %s that an edit without an answer may be lost when the access ends (#3075)', (locale, text) => {
+    const messages = messagesFor(locale);
+    render(<Canvas store={store} messages={messages} fitView={false} />);
+    act(join);
+    act(() => void store.edit('move_node', { name: 'Rain', x: 1, y: 2 }));
+    act(() => socket.onclose?.({ code: 4403 }));
+    expect(screen.getByText(text).closest('[role="alert"]')).toBeTruthy();
+  });
+
+  it('asks again who is signed in when the network opens again without the account (#3075)', async () => {
+    let asked = 0;
+    const fetcher = ((path: string) => {
+      asked += path === '/api/account' ? 1 : 0;
+      return Promise.resolve(Response.json(path === '/api/info' ? { service: 's', actions: [], signIn: true } : { signedIn: false, providers: [] }));
+    }) as typeof fetch;
+    render(
+      <AccountProvider messages={messagesFor('en')} fetcher={fetcher}>
+        <Canvas store={store} messages={messagesFor('en')} fitView={false} />
+      </AccountProvider>,
+    );
+    await screen.findByRole('button', { name: 'Sign in' });
+    act(() => store.signedInAs('ana'));
+    act(join);
+    const before = asked;
+    act(() => socket.onclose?.({ code: 4401 }));
+    expect(asked).toBe(before);
+    await act(async () => join());
+    expect(asked).toBe(before + 1);
+  });
+
   it('offers a guest to sign in for a limit, once, and keeps the network as it was (#1348)', async () => {
     const guest = {
       networksUsed: 1,

@@ -42,10 +42,14 @@ class SignInStartFilter extends OncePerRequestFilter {
 	private final SignInProviders providers;
 	private final boolean trustProxy;
 	private final String baseUrl;
-	/** Ten starts at once from one address, then one every six seconds. */
-	private final RateLimiter starts = new RateLimiter(1 / 6.0, 10);
+	/** Per address: a minute's starts at once, then as many a minute. */
+	private final RateLimiter starts;
 
-	SignInStartFilter(SignInProviders providers, boolean trustProxy, String baseUrl) {
+	SignInStartFilter(SignInProviders providers, boolean trustProxy, String baseUrl, int startsPerMinute) {
+		if (startsPerMinute < 1) {
+			throw new IllegalArgumentException("unbbayes.web.limits.sign-ins-per-minute must be at least 1");
+		}
+		this.starts = new RateLimiter(startsPerMinute / 60.0, startsPerMinute);
 		this.providers = providers;
 		this.trustProxy = trustProxy;
 		this.baseUrl = baseUrl;
