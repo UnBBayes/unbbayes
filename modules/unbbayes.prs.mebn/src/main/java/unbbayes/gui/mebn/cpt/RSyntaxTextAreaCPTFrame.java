@@ -377,7 +377,13 @@ public class RSyntaxTextAreaCPTFrame extends CPTFrame implements SearchListener 
 		try {
 			compiler.init(textArea.getText());
 			compiler.parse();
-			getStatusBar().setLabel(resource.getString("CptCompileOK"));
+			List<LpdDiagnostic> warnings = ScriptErrors.warnings(compiler, getResidentNode(), getTextArea().getText());
+			if (warnings.isEmpty()) {
+				getStatusBar().setLabel(resource.getString("CptCompileOK"));
+			} else {
+				getStatusBar().setLabel(ScriptErrors.title(warnings, true));
+				ScriptErrors.show(getMebnController().getCPTEditionFrame(getResidentNode()), getTextArea(), warnings, true);
+			}
 		} catch (MEBNException e1) {
 			if (showScriptErrors(compiler)) {
 				return;
@@ -405,8 +411,8 @@ public class RSyntaxTextAreaCPTFrame extends CPTFrame implements SearchListener 
 		if (errors.isEmpty()) {
 			return false;
 		}
-		getStatusBar().setLabel(ScriptErrors.title(errors));
-		ScriptErrors.show(getMebnController().getCPTEditionFrame(getResidentNode()), getTextArea(), errors);
+		getStatusBar().setLabel(ScriptErrors.title(errors, false));
+		ScriptErrors.show(getMebnController().getCPTEditionFrame(getResidentNode()), getTextArea(), errors, false);
 		return true;
 	}
 

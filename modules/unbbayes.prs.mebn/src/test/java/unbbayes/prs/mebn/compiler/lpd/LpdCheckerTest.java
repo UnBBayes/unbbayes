@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 import org.junit.After;
 import org.junit.Before;
@@ -33,8 +32,6 @@ import unbbayes.prs.mebn.entity.Entity;
 public class LpdCheckerTest {
 
 	private static final Set<String> NO_PLUGINS = Collections.emptySet();
-
-	private static final Pattern NAME_WITH_I_AFTER_COMMA = Pattern.compile(",\\s*i(?!(?i:f)\\W)");
 
 	/** loaded once: it takes most of a test's time */
 	private static ResidentNode danger;
@@ -156,6 +153,53 @@ public class LpdCheckerTest {
 		assertEquals(Code.UNDECLARED_VALUE, LpdChecker.check(script, danger(), NO_PLUGINS).get(0).getCode());
 	}
 
+	private static void warnings(String script, String... messages) throws Exception {
+		assertTrue("the compiler accepts\n" + script, LpdParserTest.compiles(danger(), script));
+		List<String> actual = new ArrayList<String>();
+		for (LpdDiagnostic d : LpdChecker.warnings(script, danger())) {
+			actual.add(d.getMessage());
+		}
+		assertEquals(script, Arrays.asList(messages), actual);
+	}
+
+	/** A misspelt state is a variable for the compiler, and the state gets another probability than the author wrote. */
+	@Test
+	public void aVariableThatNothingUsesIsAWarning() throws Exception {
+		String unused = " is not a state of 'DangerToSelf', so it is a variable, and nothing uses it. The states are: Hi, Low, Medium, Un.";
+		warnings("[ Un = .5, Hgih = .5 ]", "Line 1, column 12: 'Hgih'" + unused);
+		warnings("[ x = .5, Un = x, hi = 1 - x ]");
+		warnings("[ x = .5, y = x, Un = 1 ]", "Line 1, column 11: 'y'" + unused);
+		String nested = "if any st have ( HarmPotential = true ) [ Un = ";
+		warnings("[ x = .5, " + nested + "1 ] else [ Un = x ] ]");
+		warnings("[ x = .5, " + nested + "1 ] else [ x = 1, Un = x ] ]", "Line 1, column 3: 'x'" + unused);
+	}
+
+	@Test
+	public void anUnknownNameAfterAnyOrAllIsAWarning() throws Exception {
+		String unknown = " is not a variable of the MFrag, so it matches no parent. The variables are: ";
+		String script = "if any st.zz have ( HarmPotential = true ) [ Un = 1 ] else if all z,zz have ( HarmPotential = true ) [ Un = 1 ] else [ Un = 1 ]";
+		List<LpdDiagnostic> found = LpdChecker.warnings(script, danger());
+		assertEquals("one for each name: " + found, 2, found.size());
+		assertTrue(found.get(0).getMessage(), found.get(0).getMessage().startsWith("Line 1, column 11: 'zz'" + unknown));
+		assertTrue(found.get(1).getMessage(), found.get(1).getMessage().startsWith("Line 1, column 67: 'z'" + unknown));
+		warnings(when("HarmPotential = true"));
+	}
+
+	/** In Turkish, the lowercase of "I" is not "i", so a state written in another case must not depend on the computer's language. */
+	@Test
+	public void statesDoNotDependOnTheComputersLanguage() throws Exception {
+		Locale.setDefault(new Locale("tr", "TR"));
+		String script = "[ Hi = .2, Un = 1 - HI ]";
+		assertTrue(LpdParserTest.compiles(danger(), script));
+		assertEquals(Collections.emptyList(), LpdChecker.check(script, danger(), NO_PLUGINS));
+	}
+
+	@Test
+	public void aPluginsFunctionNeedsArgumentsWithAValue() throws Exception {
+		assertEquals(Code.UNDECLARED_VALUE,
+				LpdChecker.check("[ Un = normal(z; .5) ]", danger(), Collections.singleton("normal")).get(0).getCode());
+	}
+
 	@Test
 	public void messagesInPortuguese() throws Exception {
 		Locale.setDefault(new Locale("pt", "BR"));
@@ -165,9 +209,8 @@ public class LpdCheckerTest {
 
 	/**
 	 * On the shipped examples' scripts, as they are and with one name changed for another of the model or of the script, or in another
-	 * case, the checker finds errors exactly when the compiler refuses the script. Two refusals of the compiler are left out: a sum of
-	 * probabilities that is not 1, because the checker does not look at values, and a name that starts with "i" after a comma, which is
-	 * a fault of the compiler (#2951).
+	 * case, the checker finds errors exactly when the compiler refuses the script. One refusal of the compiler is left out: a sum of
+	 * probabilities that is not 1, because the checker does not look at values.
 	 */
 	@Test
 	public void agreesWithTheCompiler() throws Exception {
@@ -201,9 +244,6 @@ public class LpdCheckerTest {
 				} catch (InvalidProbabilityRangeException e) {
 					continue;
 				} catch (Exception e) {
-					if (noErrors && NAME_WITH_I_AFTER_COMMA.matcher(script).find()) {
-						continue;
-					}
 					refused++;
 					assertFalse(node + ": the compiler refuses (" + e + ")\n" + script, noErrors);
 				}

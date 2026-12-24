@@ -9,11 +9,32 @@
 	<body>
 	
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2951">
+				Plug-in MEBN 1.24.0: in an LPD script, a state or variable that starts with a lowercase "i" is no longer taken for an "if" after a comma, and an "IF" in capitals after a comma is. (2951)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3055">
+				Plug-in MEBN 1.24.0: a model given by its file name alone, with no folder, opens (HeadlessMebnCli --model model.ubf). UbfIO failed with a NullPointerException, and only ./model.ubf or a full path worked. (3055)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2940">
 				UnBBayes Assistant: if a model service redirects a message to another address, the message is no longer sent there. The assistant names the address, in English or Portuguese, so you can choose it in Settings if you trust it. A redirect within the same server is still followed. (2940)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2930">
 				UnBBayes Assistant: when the settings can't be saved, the setup screen says so, instead of "Could not save the conversation"; and while the assistant works, the panel says "Thinking..." instead of "Model thinking". (2930)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2905">
+				File > Open Example lists the networks that come with UnBBayes and with each plug-in, with a search, and the main window offers a new network, Open and three examples while nothing is open. An example opens as a copy, so the example itself is never changed. (2905)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2905">
+				Save and Save as ask before they replace another file, and cancelling Save as no longer makes the window forget its file. (2905)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="627">
+				Influence diagrams: expected_utilities also returns bestPlan, what follows from the best choice while a decision is open: the probabilities of later results and the best choice of a later decision for each result. New public class unbbayes.prs.id.BestPlan. (627)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2908">
+				Closing a network with unsaved changes and quitting UnBBayes ask first, and name what a file format can't keep. New method UnBBayesModule.hasUnsavedChanges(), false by default. (2908)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2959">
+				For plug-ins: a network canvas (GraphPane) can be used in a window that isn't a NetworkWindow; adding a node or going back to the selection tool no longer fails there with a NullPointerException. (2959)
 			</action>
 		</release>
 		<release version="4.51.1" date="unreleased" description="Fixes after 4.51.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">

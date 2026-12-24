@@ -135,6 +135,7 @@ public class Resources extends GuiResources {
         {"filter", "Filter"}, 
 		
 		{"scriptErrors", "Errors in the script: {0}"},
+		{"scriptWarnings", "The script compiles, with warnings: {0}"},
 	};
 	
 }

@@ -643,7 +643,7 @@ public class CPTEditionPane extends JPanel{
 			if (errors.isEmpty()) {
 				return false;
 			}
-			ScriptErrors.show(mebnController.getCPTEditionFrame(residentNode), cptTextPane, errors);
+			ScriptErrors.show(mebnController.getCPTEditionFrame(residentNode), cptTextPane, errors, false);
 			return true;
 		}
 		
@@ -669,6 +669,11 @@ public class CPTEditionPane extends JPanel{
 					try {
 						compiler.init(cptTextPane.getTableTxt());
 						compiler.parse(); 
+						List<LpdDiagnostic> warnings = ScriptErrors.warnings(compiler, residentNode, cptTextPane.getTableTxt());
+						if (!warnings.isEmpty()) {
+							ScriptErrors.show(mebnController.getCPTEditionFrame(residentNode), cptTextPane, warnings, true);
+							return;
+						}
 						JOptionPane.showMessageDialog(mebnController.getCPTEditionFrame(residentNode), 
 								resource.getString("CptCompileOK"), resource.getString("sucess"), 
 								JOptionPane.INFORMATION_MESSAGE);

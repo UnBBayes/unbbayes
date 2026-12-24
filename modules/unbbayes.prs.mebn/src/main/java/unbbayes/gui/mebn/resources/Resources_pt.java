@@ -139,5 +139,6 @@ public class Resources_pt extends GuiResources_pt {
         {"filter", "Filtro"}, 
 		
 		{"scriptErrors", "Erros no script: {0}"},
+		{"scriptWarnings", "O script compila, com avisos: {0}"},
 	};
 }

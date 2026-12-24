@@ -56,7 +56,7 @@ public class ScriptErrorsTest {
 	@Test
 	public void allTheErrorsAreListedAndSelectable() {
 		List<LpdDiagnostic> errors = errorsOf(THREE_ERRORS);
-		assertEquals("Errors in the script: 3", ScriptErrors.title(errors));
+		assertEquals("Errors in the script: 3", ScriptErrors.title(errors, false));
 		String text = ScriptErrors.list(errors).getText();
 		assertTrue(text, text.startsWith("Line 1, column 18: ") && text.contains("\n\nLine 2, column 13: ") && text.contains("\n\nLine 3, column 13: "));
 		JTextArea editor = new JTextArea(THREE_ERRORS);
@@ -79,6 +79,20 @@ public class ScriptErrorsTest {
 	public void noErrorsWhenTheCheckerDoesNotKnowTheReason() {
 		assertTrue("negative probability", errorsOf("[ Un = -1 ]").isEmpty());
 		assertTrue("another compiler", ScriptErrors.find(new IdentityNodeCompiler(), node, THREE_ERRORS).isEmpty());
+	}
+
+	@Test
+	public void aScriptThatCompilesCanHaveWarnings() throws Exception {
+		String script = "[ Un = .5, Hgih = .5 ]";
+		ICompiler compiler = Compiler.getInstance(node);
+		compiler.init(script);
+		compiler.parse();
+		List<LpdDiagnostic> warnings = ScriptErrors.warnings(compiler, node, script);
+		assertEquals("The script compiles, with warnings: 1", ScriptErrors.title(warnings, true));
+		JTextArea editor = new JTextArea(script);
+		ScriptErrors.select(editor, warnings.get(0));
+		assertEquals("Hgih", editor.getSelectedText());
+		assertTrue("another compiler", ScriptErrors.warnings(new IdentityNodeCompiler(), node, script).isEmpty());
 	}
 
 	@Test

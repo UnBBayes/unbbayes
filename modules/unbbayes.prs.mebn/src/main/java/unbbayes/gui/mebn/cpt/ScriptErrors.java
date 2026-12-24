@@ -19,7 +19,7 @@ import unbbayes.prs.mebn.compiler.lpd.LpdChecker;
 import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
 import unbbayes.util.ResourceController;
 
-/** Shows every error of an LPD script at once, for both script editors (#2602). */
+/** Shows every error of an LPD script at once, or the warnings of one that compiles, for both script editors (#2602). */
 final class ScriptErrors {
 
 	/** the size of the list, in characters */
@@ -30,7 +30,7 @@ final class ScriptErrors {
 	}
 
 	/**
-	 * Call it only for a script that the compiler refused: the checker is stricter in two rare cases (see {@link LpdChecker}).
+	 * Call it only for a script that the compiler refused: the checker is stricter in three rare cases (see {@link LpdChecker}).
 	 *
 	 * @param compiler the node's compiler; another plug-in's compiler may have another language, so the list is empty for it
 	 * @return the errors that the parser and the checker find; empty when the compiler refused the script for another reason, such as
@@ -47,17 +47,31 @@ final class ScriptErrors {
 		return LpdChecker.check(script, node, functions);
 	}
 
-	/** Selects the first error in the editor and shows all of them in a dialog. */
-	static void show(Component parent, JTextComponent editor, List<LpdDiagnostic> errors) {
-		select(editor, errors.get(0));
-		JOptionPane.showMessageDialog(parent, new JScrollPane(list(errors)), title(errors), JOptionPane.ERROR_MESSAGE);
+	/**
+	 * @param compiler the node's compiler, which accepted the script; the list is empty for another plug-in's compiler
+	 * @return what is probably a mistake although the script compiles, such as a misspelt state
+	 */
+	static List<LpdDiagnostic> warnings(ICompiler compiler, ResidentNode node, String script) {
+		return compiler == null || compiler.getClass() != Compiler.class ? Collections.<LpdDiagnostic>emptyList()
+				: LpdChecker.warnings(script, node);
+	}
+
+	/**
+	 * Selects the first error or warning in the editor and shows all of them in a dialog.
+	 *
+	 * @param compiles whether these are the warnings of a script that compiles
+	 */
+	static void show(Component parent, JTextComponent editor, List<LpdDiagnostic> found, boolean compiles) {
+		select(editor, found.get(0));
+		JOptionPane.showMessageDialog(parent, new JScrollPane(list(found)), title(found, compiles),
+				compiles ? JOptionPane.WARNING_MESSAGE : JOptionPane.ERROR_MESSAGE);
 		editor.requestFocusInWindow();
 	}
 
-	/** @return how many errors there are, in the user's language */
-	static String title(List<LpdDiagnostic> errors) {
+	/** @return how many errors or warnings there are, in the user's language */
+	static String title(List<LpdDiagnostic> found, boolean compiles) {
 		return MessageFormat.format(ResourceController.newInstance().getBundle(unbbayes.gui.mebn.resources.Resources.class.getName())
-				.getString("scriptErrors"), String.valueOf(errors.size()));
+				.getString(compiles ? "scriptWarnings" : "scriptErrors"), String.valueOf(found.size()));
 	}
 
 	/** Selects what an error is about; for a script that ends too soon, puts the caret at its end. */
