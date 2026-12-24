@@ -72,6 +72,9 @@ com as próprias estimativas e compila, e você vê as barras. A resposta lista 
 preencheu. São estimativas, não dados: mude qualquer uma pedindo, por exemplo *Chuva está mais para
 30%*.
 
+Um modelo local pequeno às vezes para antes de terminar a rede. Se o seu parar, monte uma rede pequena à
+mão com a lição **Monte você mesmo** (passo 6), ou tente um modelo maior.
+
 ![O assistente montou a rede da grama molhada, preencheu as suas estimativas e compilou](../assets/user-guide/assistant-build-pt-light.png)
 
 Para aprender como se faz, comece outra rede vazia e peça: *Monte uma rede sobre chuva, irrigador e

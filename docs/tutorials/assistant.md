@@ -76,6 +76,9 @@ table with its own estimates, and compiles, so you see the bars. Its answer list
 filled in. They are estimates, not data: change any of them by asking, for example *Rain is more
 like 30%*.
 
+A small local model sometimes stops before the network is finished. If yours does, build a small one by
+hand with the lesson **Build it yourself** (step 6), or try a larger model.
+
 ![The assistant built the wet-grass network, filled in its estimates and compiled it](../assets/user-guide/assistant-build-light.png#only-light)
 ![The assistant built the wet-grass network, filled in its estimates and compiled it](../assets/user-guide/assistant-build-dark.png#only-dark)
 
