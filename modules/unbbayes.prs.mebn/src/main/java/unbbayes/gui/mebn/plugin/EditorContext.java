@@ -28,10 +28,13 @@ public interface EditorContext {
 	/** @return the selected nodes, all of the current MFrag; empty if none is. The list doesn't change later */
 	List<Node> getSelectedNodes();
 
-	/** Shows an MFrag of the model on the canvas, with none of its nodes selected. */
+	/** Shows an MFrag of the model on the canvas, with none of its nodes selected. A tab above the editor makes way for it. */
 	void showMFrag(MFrag mfrag);
 
-	/** Shows a node in its MFrag and selects it. A node that isn't in the model is ignored. */
+	/**
+	 * Shows a node in its MFrag and selects it. A tab above the editor makes way for the canvas. A node that isn't in the model
+	 * is ignored.
+	 */
 	void selectNode(Node node);
 
 	/**
@@ -53,6 +56,12 @@ public interface EditorContext {
 	void addNode(Node node, double x, double y) throws MEBNException;
 
 	/**
+	 * As {@link #addNode(Node, double, double)}, in the middle of what the canvas shows, or beside what is there already: for a
+	 * command that has no place of its own, such as a key.
+	 */
+	void addNode(Node node) throws MEBNException;
+
+	/**
 	 * Changes the model in a way that has no command here, and then brings the editor up to date.
 	 *
 	 * @param change what to do. It runs before this method returns. What it throws comes out of this method
@@ -65,6 +74,15 @@ public interface EditorContext {
 
 	/** Shows one line of text in the editor's status line, such as what a command did. */
 	void say(String text);
+
+	/**
+	 * Shows a note above the canvas until the user dismisses it, for what must not be missed, such as a part of a command that
+	 * couldn't be done. There is one note at a time: a new one takes the place of the one before it.
+	 *
+	 * @param lead what happened, in one sentence; it is shown in bold. Null takes the note away
+	 * @param text the rest, or null
+	 */
+	void showNote(String lead, String text);
 
 	/** @return whether nobody may change the model now, because a question about it is being answered */
 	boolean isEditingPaused();

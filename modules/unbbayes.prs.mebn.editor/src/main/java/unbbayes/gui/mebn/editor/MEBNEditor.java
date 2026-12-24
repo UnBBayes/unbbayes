@@ -231,6 +231,8 @@ public class MEBNEditor extends JPanel {
 	private final JPanel page = new JPanel(new BorderLayout());
 	/** The lines about plug-ins that work only in the classic editor. */
 	private final JPanel notices = new JPanel();
+	/** Where a plug-in's note goes; empty most of the time. */
+	private final JPanel notePlace = new JPanel(new BorderLayout());
 	private final JPanel toolPlace = new JPanel(new BorderLayout());
 	private final transient Runnable openClassic;
 	private final transient Supplier<EditorPlugins> loadPlugins;
@@ -340,7 +342,12 @@ public class MEBNEditor extends JPanel {
 		canvas.setTransferHandler(new Drops());
 		JPanel above = new JPanel(new BorderLayout());
 		above.setOpaque(false);
-		above.add(toolPlace, BorderLayout.NORTH);
+		notePlace.setOpaque(false);
+		JPanel toolsAndNote = new JPanel(new BorderLayout());
+		toolsAndNote.setOpaque(false);
+		toolsAndNote.add(toolPlace, BorderLayout.NORTH);
+		toolsAndNote.add(notePlace, BorderLayout.CENTER);
+		above.add(toolsAndNote, BorderLayout.NORTH);
 		above.add(title, BorderLayout.CENTER);
 		arrange = Look.button("arrange", words.get("arrange"), null);
 		arrange.setToolTipText(words.get("arrangeHint"));
@@ -2029,6 +2036,7 @@ public class MEBNEditor extends JPanel {
 	/** Reads the plug-ins and shows what they add, in the place of what they added before. */
 	private void showPlugins() {
 		context.forgetPlugins();
+		showNote(null, null); // it was the old plug-in's
 		for (PluginPage old : pluginPages) {
 			old.discard();
 		}
@@ -2599,12 +2607,22 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void show(MFrag mfrag) {
+			toCanvas();
 			canvas.quietly(() -> showMFrag(mfrag));
+		}
+
+		/** A plug-in's tab above the editor, the map or an answer may be in front. */
+		private void toCanvas() {
+			if (topTabs != null) {
+				topTabs.setSelectedIndex(0);
+			}
+			header.views.setSelectedIndex(0);
 		}
 
 		@Override
 		public void select(Node node) {
-			if (node != null) {
+			if (node != null && mfragOf(node) != null) {
+				toCanvas();
 				canvas.quietly(() -> open(node));
 			}
 		}
@@ -2634,6 +2652,30 @@ public class MEBNEditor extends JPanel {
 		public void say(String text) {
 			status.setText(text);
 		}
+
+		@Override
+		public Point middle() {
+			Rectangle shown = canvas.getVisibleRect();
+			return UCanvas.toModelHitPoint(canvas, (int) shown.getCenterX(), (int) shown.getCenterY());
+		}
+
+		@Override
+		public void note(String lead, String text) {
+			showNote(lead, text);
+		}
+	}
+
+	/** Shows a plug-in's note between the tools and the MFrag's name, in the place of the one before it; none if lead is null. */
+	private void showNote(String lead, String text) {
+		notePlace.removeAll();
+		if (lead != null) {
+			notePlace.add(new Note(words, lead, text, () -> {
+				showNote(null, null);
+				canvas.requestFocusInWindow(); // the button that was pressed is gone
+			}), BorderLayout.CENTER);
+		}
+		notePlace.revalidate();
+		notePlace.repaint();
 	}
 
 	/** What the nodes on the canvas ask for. */

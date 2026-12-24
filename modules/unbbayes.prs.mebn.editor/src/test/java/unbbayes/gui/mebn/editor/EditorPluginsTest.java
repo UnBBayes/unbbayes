@@ -589,6 +589,60 @@ public class EditorPluginsTest {
 		});
 	}
 
+	/** The way back from a table of nodes above the editor (#2217). */
+	@Test
+	public void showingANodeLeavesThePluginsTabAndTheMap() throws Exception {
+		plugin(ID, ONE_OF_EACH);
+		open(null);
+		on(() -> {
+			click("viewMap");
+			click(ID + ".top");
+			assertEquals(1, editor.getTopTabs().getSelectedIndex());
+			given.selectNode(new ResidentNode("Elsewhere", new MFrag("Other", model)));
+			assertEquals("a node that isn't in the model changes nothing", 1, editor.getTopTabs().getSelectedIndex());
+			given.selectNode(resident("DangerToSelf"));
+			assertEquals(0, editor.getTopTabs().getSelectedIndex());
+			assertTrue("the canvas, not the map", ((AbstractButton) find("viewModel")).isSelected());
+			assertEquals(Collections.singletonList(resident("DangerToSelf")), given.getSelectedNodes());
+		});
+	}
+
+	@Test
+	public void aNodeWithoutAPlaceGoesToTheMiddleBesideTheOthers() throws Exception {
+		plugin(ID, ONE_OF_EACH);
+		open(null);
+		on(() -> {
+			click(ID + ".side");
+			given.addNode(new ResidentNode("First", given.getCurrentMFrag()));
+			given.addNode(new ResidentNode("Second", given.getCurrentMFrag()));
+			assertEquals(Collections.singletonList(resident("Second")), given.getSelectedNodes());
+		});
+		on(() -> assertFalse("no node covers another", ((MFragNodeShape) editor.getCanvas().getNodeUShape(resident("First"))).getBody()
+				.intersects(((MFragNodeShape) editor.getCanvas().getNodeUShape(resident("Second"))).getBody())));
+	}
+
+	@Test
+	public void aNoteStaysAboveTheCanvasUntilItIsDismissed() throws Exception {
+		plugin(ID, ONE_OF_EACH);
+		open(null);
+		on(() -> {
+			click(ID + ".side");
+			given.showNote("<html>One wasn't added.", "Its name is taken.");
+			assertEquals("a plug-in's words aren't HTML", "<html>One wasn't added. Its name is taken.",
+					((javax.swing.text.JTextComponent) find("noteText")).getText());
+			given.showNote("Another.", null);
+			assertEquals("one at a time", "Another.", ((javax.swing.text.JTextComponent) find("noteText")).getText());
+			click("dismissNote");
+			assertTrue(all(editor, "note").isEmpty());
+			given.showNote("Again.", null);
+			given.showNote(null, null);
+			assertTrue(all(editor, "note").isEmpty());
+			given.showNote("The old plug-in's.", null);
+			holder.notifyReload(this);
+			assertTrue(all(editor, "note").isEmpty());
+		});
+	}
+
 	@Test
 	public void withoutPluginsNothingIsAdded() throws Exception {
 		open(null);
