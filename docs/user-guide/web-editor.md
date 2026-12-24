@@ -120,6 +120,8 @@ may have, 1000 by default).
   it, or press F2, to rename the network (Enter keeps the new name, Esc cancels); **Find** (⌘K / Ctrl+K),
   **Undo** and **Redo**, **Clear evidence**, **File** (New network, Open a file…), **Export**, the light or
   dark theme, and help. Hover over a button, or tab to it, to see what it does and its shortcut.
+  In a narrow window the bar keeps the network's name, **Undo** and **Redo**, and the button with three dots
+  (**More**) has the other commands. On a phone, **Undo** and **Redo** are in there too.
 - **Tool rail** (left): select (V), chance node (N), decision node (D), utility node (U); show the
   evidence panel, the analysis panel and the nodes list; zoom and fit the network on screen.
 - **Canvas:** each node is a card with its states and belief bars, in the desktop's colours.
@@ -186,6 +188,12 @@ in their order, and each one shows what to choose then.
 
 An option that says **impossible** can't be true together with the evidence, so it has no expected utility.
 Once you have observed one of its options, the others show **–**: nothing is computed for an option that wasn't chosen.
+Options that show **?** have no number yet, because some of the evidence depends on another decision that is still open. The
+status bar says what to do.
+
+If some of the evidence depends on a decision that is still open, make that decision first. Until then, its numbers answer
+a what-if and don't say which option to choose. Each number counts only the cases that end with this evidence. An option can
+look good because its bad cases are left out. So no option is in bold or has a bar, and the status bar says why.
 
 ![The oil wildcatter: expected utilities of Test and Drill](../assets/user-guide/web/influence-diagram.png)
 

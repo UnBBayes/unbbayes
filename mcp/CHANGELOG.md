@@ -16,6 +16,7 @@ on the "Unreleased" heading.
 | 736 | `load_data`, `learn_network` and `fit_cpts` say when to use them and list the shape of their results, and `fit_cpts` warns that a high `prior_weight` on a wrong model makes the numbers worse. Without UnBBayes Learning, the server's instructions say that it isn't installed and how to add it. The MCP tutorial has a new step 11, in English and Portuguese. |
 | 1981 | An optional call log: `--call-log FILE`, `UNBBAYES_MCP_CALL_LOG` or the extension's *Call log file* setting adds one JSON line per tool call (time, tool, status, duration, the arguments' names). Off by default. The answers are never written, and the arguments' values only with `--call-log-args`. A file that can't be written gives a warning and stops nothing. |
 | 1010 | A worked example, EN and PT (`docs/tutorials/mcp-expert-data.md`): an expert's arcs and 100 deliveries together answer better than either alone, how much data is enough, and what a forgotten arc does. The tests run its calls and compare its numbers (`mcp/eval/demo_expert_data.py`). |
+| 2228 | The MCP tutorial, EN and PT, has the steps it lacked: a second test result and one you aren't sure of (`bayes_update`), the skill, the ready-made requests, and the server behind a tunnel for the ChatGPT app. |
 
 ### Bugs fixed
 
@@ -23,6 +24,7 @@ on the "Unreleased" heading.
 |---|---|
 | 3490 | `expected_utilities` no longer gives 0 to an option under which the evidence is impossible, or names it as the best one. Such an option has `null`, and the decision lists it in `impossible`. |
 | 3531 | `expected_utilities`: in a diagram with several decisions, a utility is no longer left out, and the numbers of a decision after another open one are the best expected utility that can still be reached with each option. These numbers can change. `bestOptions` lists all the options that are equally good; `best` is the first of them. |
+| 3528 | `expected_utilities` gives `null` instead of numbers that can be wrong because evidence depends on another open decision; `noUtilities` says what to decide, or which evidence to add or remove. While evidence depends on an open decision, `best` is `null` for it, and `noBest` says why: its numbers answer a what-if and don't say which option to choose. |
 | 736 | A `batch` whose steps come as JSON text, as small models often write them, can no longer save into the read-only examples folder. MCP 1.3.0 has this bug: it checks only steps sent as a list. Such a batch also spaces its new nodes as any other. |
 
 ## 1.3.0 (2026-12-24)

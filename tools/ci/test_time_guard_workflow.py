@@ -24,6 +24,9 @@ class TimeGuardWorkflow(unittest.TestCase):
         for block in re.findall(r"run: \|\n((?: {10}.*\n|\n)+)", TEXT):
             self.assertNotIn("${{", block)
 
+    def test_it_takes_the_newest_baseline(self):
+        self.assertIn("max_by(.created_at)", TEXT)            # GitHub's list is not in order of creation
+
     def test_it_only_reports(self):
         self.assertNotIn("--enforce", TEXT)
 

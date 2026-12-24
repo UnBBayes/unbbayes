@@ -448,6 +448,36 @@ def test_a_column_in_two_proposed_links_is_free_only_without_both(tmp_path):
     assert free() == {"faa", "day"}
 
 
+def test_a_column_in_three_proposed_links_is_free_without_all_of_them(tmp_path):
+    port = ["faa,Size", *(f"P{i},{'ab'[i % 2]}" for i in range(4))]
+    two = {t: [f"faa,{c},{w}", *(f"P{i % 4},{c}{i // 4},{'xyz'[i % 3]}" for i in range(12))] for t, c, w in [("Weather", "day", "Wind"), ("Crew", "shift", "Rank")]}  # fmt: skip
+    ride = ["id,faa,day,shift,Late", *(f"{i},P{i % 4},day{i % 3},shift{i // 4 % 3},{'yn'[i % 2]}" for i in range(24))]
+    src = bare(tmp_path, {"Port": port, **two, "Ride": ride})
+    keyed = [("Port", ["faa"]), ("Weather", ["faa", "day"]), ("Crew", ["faa", "shift"]), ("Ride", ["id"])]
+    r = check_data(src, [pick("no-key", t, [], "choose-key", key=k) for t, k in keyed]).report
+    (to_port,) = (k for k in owndata.to_decide(r) if (k["table"], k["references"]) == ("Ride", "Port"))
+    assert (
+        "faa is also in the proposed links to Crew and Weather, so it is learned only if you give up all of them. Then faa"
+        in owndata.proposed_text(to_port)
+    )
+
+
+def test_a_link_the_user_dropped_no_longer_holds_its_column(tmp_path):
+    """Only links that still wait are named in also_in."""
+    port = ["faa,Size", *(f"P{i},{'ab'[i % 2]}" for i in range(4))]
+    weather = ["faa,day,Wind", *(f"P{i % 4},D{i // 4},{'xyz'[i % 3]}" for i in range(12))]
+    ride = ["id,faa,day,Late", *(f"{i},{'P9' if i == 5 else f'P{i % 4}'},D{i % 3},{'yn'[i % 2]}" for i in range(24))]
+    src = bare(tmp_path, {"Port": port, "Weather": weather, "Ride": ride})
+
+    def faa(*more):
+        links = check_data(src, list(more)).report["links"]
+        (k,) = (k for k in links if (k["table"], k["references"]) == ("Ride", "Weather"))
+        return next(x for x in k["if_not_a_link"] if x["column"] == "faa")
+
+    assert faa()["also_in"] == [{"columns": ["faa"], "references": "Port"}]
+    assert "also_in" not in faa(pick("unmatched-key", "Ride", ["faa"], "drop-link", "Port"))
+
+
 def test_what_giving_up_a_link_means_is_judged_on_the_rows_kept(tmp_path):
     ride = ["id,Late", *(f"{i},{'yn'[i % 2]}" for i in range(40))]
     port = ["faa,Size", *(f"P{i},{'ab'[i % 2]}" for i in range(9))]

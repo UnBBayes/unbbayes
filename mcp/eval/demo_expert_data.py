@@ -115,7 +115,14 @@ class Tools:
         self.root = root
         if server:                                          # a download finds the Learning plug-in in its own lib folder
             run_eval.JAR = os.path.join(server, "unbbayes-mcp.jar")
-        self.mcp = run_eval.Mcp(root, learning=not server)
+        try:
+            self.mcp = run_eval.Mcp(root, learning=not server)
+            names = {t["name"] for t in self.mcp.tools()}
+        except (ValueError, KeyError, OSError):                 # no answer: java or the server's jar isn't there
+            names = set()
+        if not {"load_data", "learn_network", "fit_cpts"} <= names:
+            raise SystemExit("No server that can learn from data at %s. Is unbbayes-mcp.jar in that folder, and is it 1.4.0 or "
+                             "later?" % run_eval.JAR)
 
     def call(self, tool, arguments):
         result = self.mcp.call(tool, arguments)
