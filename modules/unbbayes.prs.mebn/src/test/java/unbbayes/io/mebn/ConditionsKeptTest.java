@@ -2,6 +2,7 @@ package unbbayes.io.mebn;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -43,8 +44,13 @@ import unbbayes.prs.mebn.context.IncompleteConditions;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.OVInstance;
+import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.exception.IncompleteConditionException;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 
 /**
  * A condition says the same after the model is saved and opened (#3545). States, entities and the variables of &#8704; and &#8707;
@@ -243,6 +249,37 @@ public class ConditionsKeptTest {
 				}
 			}
 		}
+	}
+
+	/** The same with a real question and the default algorithm, for a condition about known variables and for one that needs a search. */
+	@Test
+	public void aQuestionStopsAtAnIncompleteCondition() throws Exception {
+		ContextNode context = model.condition("CX_asked", not(equal(variable(model.s), variable(model.s))));
+		assertNotNull(ask()); // a complete condition doesn't stop it, not even a false one
+		for (NodeFormulaTree formula : Arrays.asList(equal(variable(model.s), gap()), equal(variable(model.st), gap()),
+				or(model.is(model.own, model.s), gap()), exists(model.is(model.own, model.st)))) {
+			context.setFormulaTree(formula);
+			try {
+				ask();
+				fail("answered with " + formula.getFormulaViewText());
+			} catch (IncompleteConditionException e) {
+				assertTrue(e.getMessage(), e.getMessage().contains("CX_asked") && e.getMessage().contains("Ship_MFrag"));
+			}
+		}
+	}
+
+	/** Asks for OperatorSpecies(ST0). */
+	private SSBN ask() throws Exception {
+		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
+		for (int step : new int[] { LaskeyAlgorithmParameters.DO_INITIALIZATION, LaskeyAlgorithmParameters.DO_BUILDER,
+				LaskeyAlgorithmParameters.DO_PRUNE, LaskeyAlgorithmParameters.DO_CPT_GENERATION }) {
+			parameters.setParameterValue(step, "true");
+		}
+		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters);
+		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
+		MEBNQueryService service = new MEBNQueryService();
+		return service.executeQuery(model.mebn, PowerLoomKB.getNewInstanceKB(), generator,
+				Arrays.asList(service.createQuery(model.mebn, "OperatorSpecies", "ST0")));
 	}
 
 	private MultiEntityBayesianNetwork saveAndOpen(MultiEntityBayesianNetwork mebn) throws Exception {
