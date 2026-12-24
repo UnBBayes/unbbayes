@@ -22,6 +22,7 @@ import {
 } from '../api';
 import { useAccount } from '../account/AccountProvider';
 import { GuestBanner } from '../account/GuestBanner';
+import { fileSize } from '../account/messages';
 import type { Messages } from '../i18n';
 import { VersionLabel } from '../shell/Versions';
 import { Icon } from '../shell/Icon';
@@ -30,6 +31,9 @@ import { BrandMark } from '../shell/BrandMark';
 import { EXAMPLES, type Example } from './examples';
 import { forgetNetwork, recentNetworks, rememberNetwork } from './recent';
 import './home.css';
+
+/** The largest file the service takes from anyone who is not a guest. */
+const IMPORT_BYTES = 5 * 1024 * 1024;
 
 /** What the page is doing with a new network or a file. */
 type Work =
@@ -46,7 +50,7 @@ export interface HomeProps {
 
 export function Home({ messages, fetcher, open }: HomeProps) {
   const [work, setWork] = useState<Work>({ kind: 'idle' });
-  const { refused } = useAccount();
+  const { account, refused } = useAccount();
   const [dropping, setDropping] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   // Only the hosted public copy counts visits (#1398): the server says so in /api/info, and only then the page says what it
@@ -214,7 +218,7 @@ export function Home({ messages, fetcher, open }: HomeProps) {
             </div>
           </div>
         </div>
-        <p className="home-hint">{messages.openFileHint}</p>
+        <p className="home-hint">{messages.openFileHint(fileSize(account?.guest?.limits.importBytes ?? IMPORT_BYTES))}</p>
 
         {busy && <p aria-live="polite">{messages.working}</p>}
         {work.kind === 'failed' && (

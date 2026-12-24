@@ -5,7 +5,7 @@ import type { GuestAllowance, GuestLimit, OutcomeKind } from './account';
 export type Problem = Exclude<OutcomeKind, 'done' | 'linked'>;
 
 /** A file size as people write it: 256 KB, 5 MB. */
-const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.floor(bytes / 1024)} KB` : `${Math.floor(bytes / (1024 * 1024))} MB`);
+export const fileSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.floor(bytes / 1024)} KB` : `${Math.floor(bytes / (1024 * 1024))} MB`);
 
 /** How many times larger an account's networks may be; at least 1. */
 const times = (g: GuestAllowance) => Math.max(1, Math.floor(g.signedInLimits.compileCells / g.limits.compileCells));
@@ -129,7 +129,7 @@ const en: AccountMessages = {
     nodes: (g) => `Guest networks can have up to ${g.limits.nodes} nodes. Sign in to build up to ${g.signedInLimits.nodes}.`,
     compile: (g) =>
       `This network is too large for a guest to compile (its tables would have over ${g.limits.compileCells.toLocaleString('en')} cells). Sign in to compile networks up to ${times(g)} times larger.`,
-    import: (g) => `Guests can import files up to ${size(g.limits.importBytes)}. Sign in to import up to ${size(g.signedInLimits.importBytes)}.`,
+    import: (g) => `Guests can import files up to ${fileSize(g.limits.importBytes)}. Sign in to import up to ${fileSize(g.signedInLimits.importBytes)}.`,
   },
   openMyNetworks: 'Open my networks',
   tooFast: (seconds) => `You're going a bit fast. Try again in ${seconds} s.`,
@@ -200,7 +200,7 @@ const pt: AccountMessages = {
     nodes: (g) => `Redes de visitantes podem ter até ${g.limits.nodes} nós. Entre para criar redes de até ${g.signedInLimits.nodes}.`,
     compile: (g) =>
       `Esta rede é grande demais para um visitante compilar (suas tabelas teriam mais de ${g.limits.compileCells.toLocaleString('pt-BR')} células). Entre para compilar redes até ${times(g)} vezes maiores.`,
-    import: (g) => `Visitantes podem importar arquivos de até ${size(g.limits.importBytes)}. Entre para importar até ${size(g.signedInLimits.importBytes)}.`,
+    import: (g) => `Visitantes podem importar arquivos de até ${fileSize(g.limits.importBytes)}. Entre para importar até ${fileSize(g.signedInLimits.importBytes)}.`,
   },
   openMyNetworks: 'Abrir minhas redes',
   tooFast: (seconds) => `Você está indo rápido demais. Tente de novo em ${seconds} s.`,

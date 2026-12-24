@@ -109,6 +109,36 @@ describe('a guest (#1348)', () => {
     await waitFor(() => expect(calls.filter((c) => c === 'GET /api/account')).toHaveLength(2));
   });
 
+  it('is offered to sign in when restoring a network would be one too many', async () => {
+    let restoring = false;
+    const { calls, fetcher } = server(() => (restoring ? limited('networks') : new Response(null, { status: 204 })));
+    home(fetcher);
+    fireEvent.click(await screen.findByRole('button', { name: /^Delete.*: Mine$/ }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getAllByRole('button')[0]);
+    const restore = await screen.findByRole('button', { name: 'Restore' });
+    restoring = true;
+    fireEvent.click(restore);
+    expect(within(await screen.findByRole('dialog')).getByText(/^Guests can keep 3 networks at a time/)).toBeTruthy();
+    expect(calls).toContain('POST /api/networks/mine/restore');
+    // the dialog says it, not the row, which can still be restored
+    expect(screen.queryByText(messagesFor('en').restoreFailed)).toBeNull();
+    expect(screen.getByText(messagesFor('en').restoreNetwork)).toBeTruthy();
+  });
+
+  it('reads on the start page how large a file may be for a guest, and for everyone else', async () => {
+    for (const [locale, guests, others] of [['en', 'file of up to 256 KB as', 'file of up to 5 MB as'], ['pt', 'de até 256 KB como', 'de até 5 MB como']] as const) {
+      const { fetcher } = server(() => new Response());
+      home(fetcher, locale);
+      expect(await screen.findByText(new RegExp(guests))).toBeTruthy();
+      expect(screen.queryByText(new RegExp(others))).toBeNull();
+      cleanup();
+      home(server(() => new Response(), { signedIn: true, displayName: 'Ana', providers: [] }).fetcher, locale);
+      await screen.findByText('Mine');
+      expect(screen.getByText(new RegExp(others))).toBeTruthy();
+      cleanup();
+    }
+  });
+
   it('is offered to sign in even before the page has heard that people can', async () => {
     const { fetcher } = server(() => limited('import'));
     // /api/info never answers
