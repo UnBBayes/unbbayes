@@ -19,7 +19,8 @@ else. The Uber TL decides them: first on #2686, changed in #3666 with the measur
 - a new test class: over 10 s;
 - a job: above main's p90 AND more than 20% AND more than 30 s above main's p50;
 - any job over 300 s: reported; the jobs listed as known debt, and those whose p90 on main is over it too, never fail on
-  this flag. A job that main's baseline doesn't have fails on it on any runner: a new job starts well below the limit;
+  this flag. A job that main's baseline doesn't have fails on it on any runner: a new job starts well below the limit.
+  A shard that runs on the Mac ("... on Mac") and that main doesn't have there yet is not a new job: reported only;
 - a job on a runner of unknown speed (below): over 3 times main's p90 AND over 120 s. No runner explains that much;
 - the run's wall time over 300 s: reported only, until main is under it.
 
@@ -75,6 +76,9 @@ UNKNOWN_SPEED = " (reported only: too few test classes to know the speed of the 
 
 
 NEW_JOB = " (main's baseline doesn't have this job yet: a new job starts below the limit)"
+
+
+NEW_ON_MAC = " (reported only: a shard that moved to the Mac, and main's baseline doesn't have it there yet)"
 
 
 def shown(name):
@@ -158,12 +162,13 @@ def compare(baseline, cur, t):
                               "why": f"more than {u['over_p90_times']} times main's p90 and over {u['over_seconds']} s: "
                                      "more than a slow runner explains"})
         if now > t["job_limit_seconds"]:
-            new = bool(base_jobs) and b is None                       # without any baseline no job is known to be new
+            moved = bool(base_jobs) and b is None and name.endswith(" on Mac")
+            new = bool(base_jobs) and b is None and not moved         # without any baseline no job is known to be new
             debt = _is(name, t.get("known_debt_jobs", [])) or bool(b and b["p90"] > t["job_limit_seconds"])
             flags.append({"kind": "job-limit", "name": name, "now": now, "p50": b["p50"] if b else None,
-                          "p90": b["p90"] if b else None, "fails": may_fail and not debt and (new or shard in speed),
+                          "p90": b["p90"] if b else None, "fails": may_fail and not debt and not moved and (new or shard in speed),
                           "why": f"over {t['job_limit_seconds']} s" + (" (known debt: reported, never fails here)" if debt else
-                                                                      NEW_JOB if new else "" if shard in speed else UNKNOWN_SPEED)})
+                                                                      NEW_ON_MAC if moved else NEW_JOB if new else "" if shard in speed else UNKNOWN_SPEED)})
 
     if cur.get("wall") is not None and cur["wall"] > t["run_wall_seconds"]:
         w = (baseline or {}).get("wall") or {}
