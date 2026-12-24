@@ -1,14 +1,18 @@
 package unbbayes.prs.bn.numeric;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.function.Consumer;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
@@ -23,8 +27,12 @@ import unbbayes.prs.bn.numeric.BinEdges.Origin;
  * Chooses the bins of a network's numeric nodes and computes the tables of all nodes with a {@link NumericPart}. Only a call of
  * {@link #compute(Network)} does this: no table is computed again by itself when an arc, a state or a distribution changes.
  * <p>
- * <b>Not finished (issue #2803):</b> a distribution may compare a numeric parent with constants, and nothing else; and only a
- * node without parents gets automatic edges. Anything else is refused with a message.
+ * A child that only compares a numeric parent with constants gets those constants as edges, and its table is exact. Any other use
+ * of the parent's value, in a formula, a link or a comparison of two parents, takes the parent's mean in each bin, which is an
+ * approximation. That mean and the automatic edges come from the node's distribution before evidence, with its parents taken as
+ * independent. If they aren't, the bins are less even and the means are off a little.
+ * <p>
+ * The edges don't depend on the order in which nodes and arcs were added.
  */
 public final class NumericTables {
 
@@ -44,7 +52,12 @@ public final class NumericTables {
 		final Map<Double, String> thresholds = new HashMap<Double, String>();
 		BinEdges edges;
 		NumericPart withEdges;
-		int cellCount;
+		/** whether the distribution has <code>bins { ... }</code>, which says nothing about the inside of a bin */
+		boolean written;
+		/** the first child that uses the value and not only a comparison with a constant, or null */
+		String valueUser;
+		/** the value that stands for each bin */
+		double[] numbers;
 		float[] cells;
 
 		Plan(ProbabilisticNode node) {
@@ -52,14 +65,36 @@ public final class NumericTables {
 			this.part = node.getNumericPart();
 		}
 
-		NumericModelException refuse(String why) {
-			return new NumericModelException(node.getName() + ": " + why);
+		Refusal refuse(String why) {
+			return new Refusal(node.getName() + ": " + why);
+		}
+
+		/** Does something for this node, and puts its name in front of every message. */
+		void run(Consumer<Plan> step) {
+			try {
+				step.accept(this);
+			} catch (Refusal e) {
+				throw e;
+			} catch (NumericModelException e) {
+				throw refuse(e.getMessage());
+			}
+		}
+	}
+
+	/** A refusal that names its node already. */
+	private static final class Refusal extends NumericModelException {
+		private static final long serialVersionUID = 1L;
+
+		Refusal(String message) {
+			super(message);
 		}
 	}
 
 	private final Map<Node, Plan> plans = new IdentityHashMap<Node, Plan>();
 	/** the same plans, in the order of the network */
 	private final List<Plan> order = new ArrayList<Plan>();
+	/** the probability of each state, with the parents of every node taken as independent */
+	private final Map<Node, double[]> weights = new IdentityHashMap<Node, double[]>();
 
 	private NumericTables() {
 	}
@@ -87,10 +122,17 @@ public final class NumericTables {
 				tables.order.add(plan);
 			}
 		}
-		tables.order.forEach(tables::readParents);
-		tables.order.forEach(tables::chooseEdges);
-		tables.order.forEach(tables::checkSize);
-		tables.order.forEach(tables::computeCells);
+		tables.order.forEach(plan -> plan.run(tables::readParents));
+		tables.order.forEach(NumericTables::checkValueIsKnown);
+		for (Node node : tables.parentsFirst()) {
+			Plan plan = tables.plans.get(node);
+			if (plan != null) {
+				plan.run(tables::chooseEdges);
+				plan.run(tables::checkSize);
+				plan.run(tables::computeCells);
+			}
+			tables.weights.put(node, tables.weigh(node, plan));
+		}
 		// nothing is refused from here on
 		tables.order.forEach(NumericTables::apply);
 		if (!tables.order.isEmpty() && network instanceof SingleEntityNetwork) {
@@ -101,18 +143,11 @@ public final class NumericTables {
 
 	/** Checks what the distribution says about each parent, and tells the numeric ones which edges it needs. */
 	private void readParents(Plan plan) {
-		if (!(plan.node.getProbabilityFunction() instanceof PotentialTable)) {
-			throw plan.refuse("its probability function isn't a table.");
+		if (!hasUsualTable(plan.node)) {
+			throw plan.refuse("it needs a table with the node and its parents as variables.");
 		}
-		PotentialTable table = plan.node.getProbabilityFunction();
-		boolean matches = table.getVariablesSize() == plan.node.getParents().size() + 1 && table.getVariableAt(0) == plan.node;
-		for (int i = 1; matches && i < table.getVariablesSize(); i++) {
-			Node parent = (Node) table.getVariableAt(i);
-			matches = plan.node.getParents().stream().anyMatch(each -> each == parent);
+		for (Node parent : plan.node.getParents()) {
 			plan.parents.put(parent.getName(), parent);
-		}
-		if (!matches) {
-			throw plan.refuse("its table doesn't have the node and its parents as variables.");
 		}
 		if (plan.part.isNumeric() && plan.part.getEdges() != null
 				&& plan.part.getEdges().getBinCount() != plan.node.getStatesSize()) {
@@ -120,6 +155,7 @@ public final class NumericTables {
 					+ " bins. A numeric node's states can't be edited.");
 		}
 		plan.part.getDistribution().eachBody(body -> {
+			plan.written |= body instanceof NodeDistribution.Bins;
 			if (body instanceof NodeDistribution.Formula) {
 				throw plan.refuse(((NodeDistribution.Formula) body).refusal().getMessage());
 			}
@@ -128,20 +164,17 @@ public final class NumericTables {
 			@Override
 			public void threshold(ParentReference parent, Comparison comparison, double constant) {
 				Plan numeric = numericParent(plan, parent);
-				try {
-					for (double edge : BinEdges.thresholds(numeric.part.getType(), comparison, constant)) {
-						numeric.thresholds.putIfAbsent(edge + 0.0, plan.node.getName()); // + 0.0: -0.0 is the same edge
-					}
-				} catch (NumericModelException e) {
-					throw plan.refuse(e.getMessage());
+				for (double edge : BinEdges.thresholds(numeric.part.getType(), comparison, constant)) {
+					numeric.thresholds.putIfAbsent(edge + 0.0, plan.node.getName()); // + 0.0: -0.0 is the same edge
 				}
 			}
 
 			@Override
 			public void value(ParentReference parent) {
-				numericParent(plan, parent);
-				throw plan.refuse("it uses the value of " + parent + ". For now, a numeric parent can only be compared with a"
-						+ " constant (#2803).");
+				Plan numeric = numericParent(plan, parent);
+				if (numeric.valueUser == null) {
+					numeric.valueUser = plan.node.getName();
+				}
 			}
 
 			@Override
@@ -155,6 +188,45 @@ public final class NumericTables {
 				}
 			}
 		});
+	}
+
+	private static void checkValueIsKnown(Plan plan) {
+		if (plan.written && plan.valueUser != null) {
+			throw plan.refuse(plan.valueUser + " uses its value, but nothing is known inside a bin of bins { ... }. Compare it with"
+					+ " one of its edges instead.");
+		}
+	}
+
+	/**
+	 * @return the nodes with a distribution and all nodes above them, each one after its parents
+	 */
+	private List<Node> parentsFirst() {
+		List<Node> sorted = new ArrayList<Node>();
+		Map<Node, Boolean> done = new IdentityHashMap<Node, Boolean>(); // false while the parents are being visited
+		Deque<Node> stack = new ArrayDeque<Node>();
+		for (Plan plan : order) {
+			stack.push(plan.node);
+			while (!stack.isEmpty()) {
+				Node node = stack.peek();
+				if (done.containsKey(node)) {
+					stack.pop();
+					if (!done.put(node, true)) {
+						sorted.add(node);
+					}
+					continue;
+				}
+				done.put(node, false);
+				for (INode parent : node.getParentNodes()) {
+					Boolean visited = done.get(parent);
+					if (visited == null) {
+						stack.push((Node) parent);
+					} else if (!visited) {
+						throw new NumericModelException(node.getName() + ": it is in a cycle with " + parent.getName() + ".");
+					}
+				}
+			}
+		}
+		return sorted;
 	}
 
 	private static boolean hasState(Node node, String state) {
@@ -191,39 +263,106 @@ public final class NumericTables {
 			return;
 		}
 		NumericType type = plan.part.getType();
-		try {
-			List<Double> user = new ArrayList<Double>(plan.part.getUserEdges());
-			boolean onlyWritten = addWrittenEdges(plan, user);
-			plan.edges = BinEdges.of(type, new TreeSet<Double>(plan.thresholds.keySet()), user, Collections.<Double>emptyList());
-			if (!onlyWritten && plan.edges.getBinCount() < plan.part.getWantedBins()) {
-				if (!plan.parents.isEmpty()) {
-					throw new NumericModelException("it has parents, so its bins can't be chosen automatically yet (#2803). Give it"
-							+ " edges for " + plan.part.getWantedBins() + " bins, or ask for fewer.");
-				}
-				NumericDistribution own = plan.part.getDistribution().numeric(type, null);
-				plan.edges = BinEdges.of(type, new TreeSet<Double>(plan.thresholds.keySet()), user,
-						fill(plan.edges, own, plan.part.getWantedBins()));
-			}
-			plan.withEdges = plan.part.withEdges(plan.edges);
-		} catch (NumericModelException e) {
-			throw plan.refuse(e.getMessage());
+		TreeSet<Double> thresholds = new TreeSet<Double>(plan.thresholds.keySet());
+		List<Double> user = new ArrayList<Double>(plan.part.getUserEdges());
+		if (plan.written) {
+			addWrittenEdges(plan, user);
 		}
+		plan.edges = BinEdges.of(type, thresholds, user, Collections.<Double>emptyList());
+		boolean fills = !plan.written && plan.edges.getBinCount() < plan.part.getWantedBins();
+		if (fills) {
+			// whole numbers can't have more bins than values
+			double most = type.isWhole() ? Math.min(plan.part.getWantedBins(), type.getHigh() - type.getLow() + 1)
+					: plan.part.getWantedBins();
+			if (most > getMaxCells()) {
+				checkSize(plan, most); // before making that many edges
+			}
+		}
+		Mixture all = null;
+		if (fills || plan.valueUser != null) {
+			checkSize(plan); // there may be too many rows already
+			all = mixture(plan);
+		}
+		if (fills) {
+			plan.edges = BinEdges.of(type, thresholds, user, fill(plan.edges, all, plan.part.getWantedBins()));
+		}
+		plan.withEdges = plan.part.withEdges(plan.edges);
+		plan.numbers = numbers(plan.edges, plan.valueUser == null ? null : all);
 		checkHandWrittenChildren(plan);
+	}
+
+	/** @return the distributions of all rows, each with the probability of the row */
+	private Mixture mixture(Plan plan) {
+		List<NumericDistribution> rows = new ArrayList<NumericDistribution>();
+		List<Double> rowWeights = new ArrayList<Double>();
+		Row row = new Row(plan.node);
+		do {
+			double weight = row.weight();
+			if (weight > 0) {
+				rows.add(distribution(plan, row));
+				rowWeights.add(weight);
+			}
+		} while (row.next());
+		return new Mixture(rows, rowWeights, plan.part.getType().isWhole());
+	}
+
+	private static NumericDistribution distribution(Plan plan, Row row) {
+		try {
+			return plan.part.getDistribution().numeric(plan.part.getType(), row);
+		} catch (NumericModelException e) {
+			throw plan.refuse(e.getMessage() + row.explain());
+		}
+	}
+
+	/** @return the probability of each state, if the node's parents were independent. The same for a hand-written table */
+	private double[] weigh(Node node, Plan plan) {
+		double[] result = new double[size(node)];
+		double sum = 0;
+		if (hasUsualTable(node)) {
+			PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+			Row row = new Row(node);
+			do {
+				double weight = row.weight();
+				for (int i = 0; i < result.length; i++) {
+					result[i] += weight * (plan == null ? table.getValue(row.start() + i) : plan.cells[row.start() + i]);
+				}
+			} while (row.next());
+			for (double each : result) {
+				sum += each;
+			}
+		}
+		for (int i = 0; i < result.length; i++) {
+			// a decision, or a table that nobody filled in yet: every state counts the same
+			result[i] = sum > 0 ? result[i] / sum : 1.0 / result.length;
+		}
+		return result;
+	}
+
+	/** @return whether the node has a table over itself and exactly its parents */
+	private static boolean hasUsualTable(Node node) {
+		if (!(node instanceof ProbabilisticNode)
+				|| !(((ProbabilisticNode) node).getProbabilityFunction() instanceof PotentialTable)) {
+			return false;
+		}
+		PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+		boolean matches = table.getVariablesSize() == node.getParents().size() + 1 && table.getVariableAt(0) == node;
+		for (int i = 1; matches && i < table.getVariablesSize(); i++) {
+			INode variable = table.getVariableAt(i);
+			matches = node.getParents().stream().anyMatch(each -> each == variable);
+		}
+		return matches;
 	}
 
 	/**
 	 * Adds the edges of every {@code bins { ... }} in the node's distribution. Nothing is known inside such a bin, so a child
 	 * can't compare the node with a number there.
-	 * @return whether there is one; the node then gets no automatic edges
 	 */
-	private static boolean addWrittenEdges(Plan plan, List<Double> user) {
-		boolean[] found = { false };
+	private static void addWrittenEdges(Plan plan, List<Double> user) {
 		boolean whole = plan.part.getType().isWhole();
 		plan.part.getDistribution().eachBody(body -> {
 			if (!(body instanceof NodeDistribution.Bins)) {
 				return;
 			}
-			found[0] = true;
 			double[] written = ((NodeDistribution.Bins) body).edges.clone();
 			if (whole) {
 				written[written.length - 1]++; // its last bin has the last number too
@@ -242,7 +381,6 @@ public final class NumericTables {
 				}
 			}
 		});
-		return found[0];
 	}
 
 	private static String text(Iterable<Double> numbers) {
@@ -257,9 +395,12 @@ public final class NumericTables {
 	 * Shares the missing bins out among the present ones: the next one always goes where the pieces are most probable. Pieces
 	 * of one bin are equally probable. Whole numbers may give fewer bins, as {@code Int[1..6]} has only 6 values.
 	 */
-	private static List<Double> fill(BinEdges present, NumericDistribution distribution, int wanted) {
+	private static List<Double> fill(BinEdges present, Mixture distribution, int wanted) {
 		int count = present.getBinCount();
-		double[] mass = present.probabilities(distribution);
+		double[] mass = new double[count];
+		for (int i = 0; i < count; i++) {
+			mass[i] = distribution.probability(present.getEdge(i), present.getEdge(i + 1));
+		}
 		int[] pieces = new int[count];
 		Arrays.fill(pieces, 1);
 		for (int bins = count; bins < wanted; bins++) {
@@ -316,78 +457,122 @@ public final class NumericTables {
 	}
 
 	private void checkSize(Plan plan) {
+		checkSize(plan, size(plan.node));
+	}
+
+	/** @param states how many states the node itself has, or would have */
+	private void checkSize(Plan plan, double states) {
 		PotentialTable table = plan.node.getProbabilityFunction();
 		double cells = 1; // a double doesn't overflow
 		StringBuilder product = new StringBuilder();
 		for (int i = 0; i < table.getVariablesSize(); i++) {
 			Node variable = (Node) table.getVariableAt(i);
-			cells *= size(variable);
-			product.append(i == 0 ? "" : " x ").append(size(variable)).append(" (").append(variable.getName()).append(")");
+			double count = i == 0 ? states : size(variable);
+			cells *= count;
+			product.append(i == 0 ? "" : " x ").append(Numbers.text(count)).append(" (").append(variable.getName()).append(")");
 		}
 		if (cells > getMaxCells()) {
 			throw plan.refuse(String.format(Locale.ROOT,
 					"its table would have %,.0f cells: %s. The limit for one table is %,d. Use fewer bins or fewer parents, or raise"
 							+ " the limit with the system property %s.", cells, product, getMaxCells(), MAX_CELLS_PROPERTY));
 		}
-		plan.cellCount = (int) cells;
 	}
 
 	private void computeCells(Plan plan) {
-		PotentialTable table = plan.node.getProbabilityFunction();
-		int parentCount = table.getVariablesSize() - 1;
-		Row row = new Row(plan, table);
 		List<String> states = new ArrayList<String>();
 		for (int i = 0; i < plan.node.getStatesSize(); i++) {
 			states.add(plan.node.getStateAt(i));
 		}
-		int size = size(plan.node);
-		plan.cells = new float[plan.cellCount];
-		for (int start = 0; start < plan.cells.length; start += size) {
+		Row row = new Row(plan.node);
+		plan.cells = new float[row.cellCount()];
+		do {
 			double[] probabilities;
-			try {
-				NodeDistribution distribution = plan.part.getDistribution();
-				probabilities = plan.part.isNumeric() ? plan.edges.probabilities(distribution.numeric(plan.part.getType(), row))
-						: distribution.discrete(states, row);
-			} catch (NumericModelException e) {
-				throw plan.refuse(e.getMessage() + (parentCount == 0 ? "" : " This is for " + row + "."));
+			if (plan.part.isNumeric()) {
+				probabilities = plan.edges.probabilities(distribution(plan, row));
+			} else {
+				try {
+					probabilities = plan.part.getDistribution().discrete(states, row);
+				} catch (NumericModelException e) {
+					throw plan.refuse(e.getMessage() + row.explain());
+				}
 			}
-			for (int i = 0; i < size; i++) {
-				plan.cells[start + i] = (float) probabilities[i];
+			for (int i = 0; i < probabilities.length; i++) {
+				plan.cells[row.start() + i] = (float) probabilities[i];
 			}
-			row.next();
-		}
+		} while (row.next());
 	}
 
-	/** The parents' values for one row of a table. The first parent changes fastest, as in {@link PotentialTable}. */
+	/**
+	 * Goes through the rows of a node's table, and has the parents' values for each. It goes in the order of the parents' names,
+	 * whatever their order in the table is: adding up in another order would change the last digits of the edges.
+	 */
 	private final class Row implements ParentValues {
 		private final Node[] parents;
 		private final int[] at;
-		private final double[][] numbers;
+		/** how far apart two states of this parent are in the table */
+		private final int[] stride;
 		private final Map<String, Integer> index = new HashMap<String, Integer>();
+		private final int cellCount;
 
-		Row(Plan plan, PotentialTable table) {
-			parents = new Node[table.getVariablesSize() - 1];
+		Row(Node node) {
+			PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+			Map<String, Integer> strides = new HashMap<String, Integer>();
+			List<Node> sorted = new ArrayList<Node>();
+			int cells = size(node);
+			for (int i = 1; i < table.getVariablesSize(); i++) {
+				Node parent = (Node) table.getVariableAt(i);
+				sorted.add(parent);
+				strides.put(parent.getName(), cells);
+				cells *= size(parent);
+			}
+			cellCount = cells;
+			sorted.sort(Comparator.comparing(Node::getName));
+			parents = sorted.toArray(new Node[0]);
 			at = new int[parents.length];
-			numbers = new double[parents.length][];
+			stride = new int[parents.length];
 			for (int i = 0; i < parents.length; i++) {
-				parents[i] = (Node) table.getVariableAt(i + 1);
 				index.put(parents[i].getName(), i);
-				if (isNumeric(parents[i])) {
-					numbers[i] = numbers(plans.get(parents[i]).edges);
-				}
+				stride[i] = strides.get(parents[i].getName());
 			}
 		}
 
-		void next() {
-			for (int i = 0; i < at.length && ++at[i] == size(parents[i]); i++) {
+		int cellCount() {
+			return cellCount;
+		}
+
+		/** @return whether there is another row */
+		boolean next() {
+			for (int i = 0; i < at.length; i++) {
+				if (++at[i] < size(parents[i])) {
+					return true;
+				}
 				at[i] = 0;
 			}
+			return false;
+		}
+
+		/** @return where the row starts in the table */
+		int start() {
+			int start = 0;
+			for (int i = 0; i < at.length; i++) {
+				start += at[i] * stride[i];
+			}
+			return start;
+		}
+
+		/** @return the probability of the row if the parents were independent */
+		double weight() {
+			double weight = 1;
+			for (int i = 0; i < at.length; i++) {
+				weight *= weights.get(parents[i])[at[i]];
+			}
+			return weight;
 		}
 
 		@Override
 		public double number(ParentReference parent) {
 			int i = index.get(parent.getName());
-			return numbers[i][at[i]];
+			return plans.get(parents[i]).numbers[at[i]];
 		}
 
 		@Override
@@ -396,32 +581,36 @@ public final class NumericTables {
 			return parents[i].getStateAt(at[i]);
 		}
 
-		@Override
-		public String toString() {
+		/** @return the end of a message about this row */
+		String explain() {
 			StringBuilder text = new StringBuilder();
 			for (int i = 0; i < parents.length; i++) {
-				text.append(i == 0 ? "" : ", ").append(parents[i].getName()).append(" = ")
+				text.append(i == 0 ? " This is for " : ", ").append(parents[i].getName()).append(" = ")
 						.append(isNumeric(parents[i]) ? stateName(plans.get(parents[i]).edges, at[i]) : parents[i].getStateAt(at[i]));
 			}
-			return text.toString();
+			return text.append(parents.length == 0 ? "" : ".").toString();
 		}
 	}
 
 	/**
-	 * @return a value inside each bin. Every comparison with a constant is the same for all values inside a bin, so any will do.
-	 *         A real bin's lower edge won't: {@code X > 3} is false at 3 itself, which has probability 0, and true in the rest
+	 * @param distribution null if children only compare the node with constants. That gives the same for all values inside a bin,
+	 *            so any will do
+	 * @return the value that stands for each bin: its mean. It is never a real bin's lower edge, as {@code X > 3} is false at 3
+	 *         itself, which has probability 0, and true in the rest
 	 */
-	private static double[] numbers(BinEdges edges) {
+	private static double[] numbers(BinEdges edges, Mixture distribution) {
 		double[] numbers = new double[edges.getBinCount()];
+		boolean whole = edges.getType().isWhole();
 		for (int i = 0; i < numbers.length; i++) {
 			double low = edges.getEdge(i);
 			double high = edges.getEdge(i + 1);
-			boolean whole = edges.getType().isWhole();
-			if (!Double.isInfinite(low)) {
-				numbers[i] = whole ? low : Math.nextUp(low);
-			} else {
-				numbers[i] = Double.isInfinite(high) ? 0 : whole ? high - 1 : Math.nextDown(high);
+			double first = whole ? low : Math.nextUp(low);
+			double last = whole ? high - 1 : Math.nextDown(high);
+			double mean = distribution == null ? Double.NaN : distribution.mean(low, high);
+			if (Double.isNaN(mean)) {
+				mean = Double.isInfinite(low) ? Double.isInfinite(high) ? 0 : last : Double.isInfinite(high) ? first : low / 2 + high / 2;
 			}
+			numbers[i] = Math.max(first, Math.min(last, mean));
 		}
 		return numbers;
 	}

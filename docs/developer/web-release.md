@@ -110,5 +110,7 @@ Final (needs Rommel's go):
   empty "Unreleased" section.
 - [ ] The tag contains the release's docs pages and none for another unpublished release. After
   Rommel publishes, merge the news post PR.
+- [ ] Deploying the public copy ([web-hosting.md](web-hosting.md#the-gate-copy)), with Rommel's go: build the image, run the
+  gate on the gate copy, and **drop the gate copy** (`GATE_DROP=1`) before the preview.
 - [ ] Announce it only where Rommel says.
 - [ ] Post on #97 when it is done.

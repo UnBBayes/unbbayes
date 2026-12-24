@@ -23,6 +23,8 @@ import java.util.Arrays;
  * <li>{@code events}: as {@code ok}, with the progress events of a check (#3012) on standard error and in events.jsonl.</li>
  * <li>{@code hang}: starts to learn, as its events say, then waits; ended by a request, it says nothing.</li>
  * <li>{@code polite}: as {@code hang}, but it writes the last event, cancelled, when it is asked to end.</li>
+ * <li>{@code own-STEP-HOW} and {@code check-STEP-HOW}: the steps of a way to learn up to STEP, where it ends with the reason HOW, or waits when HOW
+ * is {@code wait}. With {@code --continue} it keeps the steps before STEP and does the rest.</li>
  * <li>{@code sleep}: prints its process id and waits.</li>
  * </ul>
  */
@@ -54,6 +56,10 @@ public final class FakeMebnLearning {
 			return;
 		}
 		File out = new File(arg(rest, "--out"));
+		if (mode.startsWith("own-") || mode.startsWith("check-")) {
+			steps(out, mode.split("-", 3), Arrays.asList(rest).contains("--continue"));
+			return;
+		}
 		if ("fail".equals(mode)) {
 			System.err.println("error: the fake failed on purpose");
 			System.exit(3);
@@ -99,6 +105,51 @@ public final class FakeMebnLearning {
 				"# Comparison report\n\n| arcs | in both |\n|---|---|\n| 3 | 3 |\n");
 		System.out.println("wrote " + out);
 		System.exit(0);
+	}
+
+	private static void steps(File out, String[] mode, boolean goOn) throws Exception {
+		String[] names = "own".equals(mode[0]) ? new String[] { "import", "learn", "export", "test" }
+				: new String[] { "check", "copy", "sample", "import", "learn", "export", "record", "compare" };
+		String[] details = { "import", "{\"tables\": 6, \"rows\": 2462, \"columns\": 7}", "learn", "{\"arcs\": 6}", "compare", "{\"recovered\": 4, \"of\": 6}" };
+		out.mkdirs();
+		write(new File(out, "state.json"), null, "{\"record\": {\"versions\": {\"mebn_learning\": \"0.3.0\"}}}");
+		if (goOn) {
+			if ("check".equals(names[0])) { // the program opens the file after its first step has begun
+				event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"check\", \"state\": \"running\"}");
+			}
+			event(out, "{\"v\": 1, \"event\": \"run\", \"state\": \"continued\"}");
+		}
+		boolean before = true;
+		for (String name : names) {
+			before &= !name.equals(mode[1]);
+			int d = Arrays.asList(details).indexOf(name);
+			String detail = d < 0 ? "{}" : details[d + 1], step = "{\"v\": 1, \"event\": \"step\", \"step\": \"" + name + "\", \"state\": ";
+			if (goOn && before && !"check".equals(name)) {
+				event(out, step + "\"kept\", \"detail\": " + detail + "}");
+				continue;
+			}
+			if (!goOn || !"check".equals(name)) {
+				event(out, step + "\"running\"}");
+			}
+			if (!goOn && !before) {
+				if ("test".equals(name)) {
+					event(out, step + "\"running\", \"detail\": {\"round\": 3, \"of\": 5, \"seconds_left\": 350}}");
+				}
+				System.out.println("ready");
+				System.out.flush();
+				if ("wait".equals(mode[2])) {
+					Thread.sleep(600000L);
+				}
+				event(out, "{\"v\": 1, \"event\": \"run\", \"state\": \"failed\", \"step\": \"" + name + "\", \"exit\": 2, \"reason\": \"" + mode[2] + "\"}");
+				System.exit(2);
+			}
+			event(out, step + "\"done\", \"seconds\": 0.5, \"detail\": " + detail + "}");
+		}
+		event(out, "{\"v\": 1, \"event\": \"run\", \"state\": \"done\"}");
+		new File(out, "learned").mkdirs();
+		write(new File(out, "original.ubf"), null, "original");
+		write(new File(out, "learned/learned.ubf"), null, "learned");
+		write(new File(out, "report.md"), null, "# Report\n");
 	}
 
 	private static void event(File out, String line) throws IOException {

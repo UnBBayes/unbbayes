@@ -43,7 +43,8 @@ final class NodeLook {
 			path.lineTo(x + width, y + height);
 			path.lineTo(x, y + height);
 			break;
-		case VARIABLE: // a pill
+		case VARIABLE:
+		case ENTITY: // a pill
 			return new RoundRectangle2D.Double(x, y, width, height, height, height);
 		case RESIDENT:
 			return new RoundRectangle2D.Double(x, y, width, height, corner, corner);
@@ -54,7 +55,7 @@ final class NodeLook {
 		return path;
 	}
 
-	/** @return the colour inside; an MFrag and a plug-in's node have the neutral one */
+	/** @return the colour inside; an MFrag, an entity type, an entity and a plug-in's node have the neutral one */
 	static Color fill(Part part, CanvasPalette palette) {
 		return part.colours == null ? palette.nodeFill() : palette.fill(part.colours);
 	}

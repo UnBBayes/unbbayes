@@ -260,8 +260,8 @@ def anonymized_twin(spec):
 
 def query_errors(answers, truths):
     """Per query, the largest absolute difference over the target's states (the pilot's measure); an answer that is
-    missing or has the wrong number of states counts as 1.0."""
-    return [1.0 if a is None or len(a) != len(t) else max(abs(x - y) for x, y in zip(a, t))
+    missing, has the wrong number of states or holds a NaN or an infinity counts as 1.0 (max() alone would skip a NaN)."""
+    return [max(abs(x - y) for x, y in zip(a, t)) if a is not None and len(a) == len(t) and all(map(math.isfinite, a)) else 1.0
             for a, t in zip(answers, truths)]
 
 

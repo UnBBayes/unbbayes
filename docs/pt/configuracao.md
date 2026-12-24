@@ -22,15 +22,15 @@ Eles ficam na pasta `.unbbayes`, dentro da sua pasta pessoal: `~/.unbbayes` no m
 | `config.cfg` | a lista de **Arquivo > Arquivos Recentes**, com até 10 arquivos | quando você sai |
 | `plugins/` | os plug-ins que você instala só para você (a partir da versão 4.51.0) | a pasta é criada no primeiro início; você põe os plug-ins |
 | `examples/gallery/` | os modelos que você baixa com **Arquivo > Baixar todos os modelos da galeria...**, se não escolher outra pasta | quando você os baixa |
-| `lessons/` | as redes das [lições do assistente](assistente.md#aprenda-com-uma-lição), com as suas mudanças, se você as salvou | quando você começa uma lição: uma cópia nova substitui a que estava lá |
+| `lessons/` | as redes das [lições do assistente](assistente.md#aprenda-com-uma-lição), de versões anteriores à 4.52.0, com as suas mudanças, se você as salvou | não é mais gravada; os arquivos que já estão lá ficam como estão |
 | `assistant.properties` | o provedor, o modelo e a **chave de API** do assistente | quando você salva a configuração do assistente |
 | `mln.properties` | o banco de dados do plug-in de [lógica de Markov](mln.md), com a senha | você mesmo escreve |
 
 Outros plug-ins podem guardar arquivos próprios na mesma pasta, como a lista de execuções do plug-in MEBN Learning,
 `mebn-learning-runs.jsonl`.
 
-Para ficar com a rede de uma lição que você mudou, salve-a em outra pasta com **Arquivo > Salvar como...**. Começar a
-mesma lição de novo, ou outra que usa a mesma rede, substitui a cópia que está em `lessons/`.
+A partir da versão 4.52.0, a rede de uma lição abre como uma cópia ainda sem arquivo, então **Arquivo > Salvar**
+pergunta onde guardá-la. Começar a lição de novo nunca muda o que você salvou.
 
 !!! warning "Dois desses arquivos podem guardar segredos"
     O `assistant.properties` pode ter uma chave de API, e o `mln.properties`, a senha de um banco de dados. Deixe os

@@ -62,10 +62,12 @@ new menus in 5.0, as today's windows in the new colours. The last column is what
 | *Compare*: the differences between two tabs | *Open a copy*, then *Tile* |
 | *Groups of nodes…*, *Test its accuracy…*, *Canvas size…* | Today's windows |
 | *How it was calculated…* | Today's log window |
+| *Junction tree*: sizes, groups and their nodes | Its tab, with today's drawing |
 | Gallery, about, warnings on opening, plug-in problems | Today's windows |
 
-**Not on either list:** the Assistant, the junction-tree view, the panel for continuous nodes and every plug-in window
-keep their design until their own page. Asking before closing an unsaved network (#2908) and *Open example* (#2905) ship
+**Not on either list:** the Assistant has [its own page](assistant.md) and comes in 5.1. The [junction tree](#the-junction-tree) and the panel
+for continuous nodes keep today's drawing and controls in 5.0; only their place is new. Every plug-in window
+keeps its design until its own page. Asking before closing an unsaved network (#2908) and *Open example* (#2905) ship
 earlier, on 4.x.
 
 ## Today
@@ -326,6 +328,20 @@ Sliders are for up to five states. 5.0 opens today's dialog from the panel inste
 *After* shows what the node's own beliefs become, before anything is applied. The other nodes change with **Apply**. A
 state that is 0 in the column becomes impossible, and a column of zeros can't be applied.
 
+### The junction tree
+
+![The junction tree in its own tab: groups, their sizes, and the nodes of one](../assets/design/core-5/light/28-junction-tree.png#only-light)
+![The junction tree in its own tab: groups, their sizes, and the nodes of one](../assets/design/core-5/dark/28-junction-tree.png#only-dark)
+
+*New in 5.1; in 5.0 the tab has today's drawing.* **More › Junction tree** opens it. It is for people who teach or learn how the calculation works, or who want to know why a network is slow.
+
+- **The top line says what matters:** how many groups there are, and how many numbers the largest one holds, because that decides the speed. *6 groups. The largest has 8 numbers, so it is fast.*
+- **A box is a group of nodes (a clique).** The number on a line is how many nodes the two groups share (a separator). The status line has the technical words.
+- **The list** has the largest group first, and its filter finds the groups of a node. A group is named after one of its nodes: *Dyspnoea? +2*.
+- **The panel** names the nodes of the chosen group and those it shares. **Show its nodes in the network** goes back to the network with them selected.
+- The tab belongs to its network: it closes with it. When the network changes, it says *From before your last change*, with **Update**.
+- With an algorithm that makes no junction tree, *More › Junction tree* is off and its tooltip says why.
+
 ## Large networks
 
 ![After: Pathfinder in Model, with a node and its neighbours named (Core 5.1)](../assets/design/core-5/light/09-large-model.png#only-light)
@@ -458,7 +474,8 @@ off while a setting is not valid, and the field says why.
 | Order: *Evidence First* | **List › Observed nodes on top**. It works together with the other three |
 | Propagate evidence (⌘P) | Beliefs update by themselves. **More › Update now** (⌘↩) when that is off. ⌘P now prints, as in other programs |
 | Log | **More › How it was calculated…**, with today's log window (5.1: a new one) |
-| Junction-tree view (when its option is on) | A tab of its own after compiling, by *Options › Calculation › Show the junction tree after compiling* |
+| Junction-tree view (when its option is on) | **More › Junction tree**, next to *How it was calculated…*, opens it in a tab of its own, with today's drawing (5.1: [a new one](#the-junction-tree)). *Options › Calculation › Show the junction tree after compiling* stays |
+| Panel of a continuous node | *Distribution*, under the network, in the place of the table, with today's controls. Its new design comes with numeric nodes (#2804) |
 | Double-click a state: observe it | One click. A double-click still works: it counts as one click |
 | Reset beliefs (⌘R) | **Clear evidence** (⌘R) |
 | Remove the selected node's evidence (⇧⌘R) | The × in the *Evidence* list, another click on the state, or ⇧⌘R |
@@ -564,6 +581,8 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | Order: As on the canvas · Alphabetical · As in the file | Ordem: Como na rede · Alfabética · Como no arquivo |
 | Observed nodes on top · Open all · Close all | Observados no topo · Abrir todos · Fechar todos |
 | How it was calculated… · Test its accuracy… | Como foi calculado… · Testar a acurácia… |
+| Junction tree · Groups · Show its nodes in the network | Árvore de junção · Grupos · Mostrar seus nós na rede |
+| Distribution | Distribuição |
 | Print… · Save as picture… · Options… | Imprimir… · Salvar como imagem… · Opções… |
 | Column 3 adds up to 0.9 · Make it add up to 1 | A coluna 3 soma 0,9 · Fazer somar 1 |
 | Tuberculosis or cancer = “no” can't be true together with what you observed. It wasn't added. | Tuberculose ou câncer = “não” contradiz o que você observou. Não foi adicionado. |
