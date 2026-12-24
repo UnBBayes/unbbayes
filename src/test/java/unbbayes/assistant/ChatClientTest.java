@@ -654,6 +654,41 @@ public class ChatClientTest {
 		assertTrue(transport.requests.get(0).json().getJSONObject("stream_options").getBoolean("include_usage"));
 	}
 
+	/**
+	 * (#3470) The Llama 3 templates in Ollama leave the tools out after a tool's result: 2,074 tokens, where the same model read
+	 * 7,456 with them. That request is whole; the same count with the user's message last is a cut one, and so is a long
+	 * conversation of which half a 32,768-token context was read.
+	 */
+	@Test
+	public void toolsLeftOutAfterAToolsResultAreNotACut() throws Exception {
+		org.json.JSONArray tools = new org.json.JSONArray().put(new JSONObject().put("description", characters(25519)));
+		java.util.List<JSONObject> messages = new java.util.ArrayList<JSONObject>();
+		messages.add(new JSONObject().put("role", "system").put("content", characters(7450)));
+		messages.add(new JSONObject().put("role", "user").put("content", characters(100)));
+		assertCut(messages, tools, 2074);
+		messages.add(new JSONObject().put("role", "assistant").put("content", "").put("tool_calls", new org.json.JSONArray()));
+		messages.add(new JSONObject().put("role", "tool").put("content", "{\"ok\": true}"));
+		assertEquals("Hi.", client(Provider.OLLAMA, new FakeTransport().reply(200, answer(2074)), false)
+				.complete(messages, tools).getText());
+		messages.add(new JSONObject().put("role", "tool").put("content", characters(100000)));
+		assertCut(messages, tools, 16386);
+	}
+
+	private static void assertCut(java.util.List<JSONObject> messages, org.json.JSONArray tools, int read) throws Exception {
+		try {
+			client(Provider.OLLAMA, new FakeTransport().reply(200, answer(read)), false).complete(messages, tools);
+			fail("the answer to a cut request was taken: " + read);
+		} catch (ChatClient.CutRequestException e) {
+			assertEquals(read, e.getRead());
+		}
+	}
+
+	private static String characters(int n) {
+		char[] text = new char[n];
+		java.util.Arrays.fill(text, 'x');
+		return new String(text);
+	}
+
 	/** An earlier reply's reasoning isn't counted: the models' templates leave it out. */
 	@Test
 	public void earlierReasoningIsNotCounted() throws Exception {

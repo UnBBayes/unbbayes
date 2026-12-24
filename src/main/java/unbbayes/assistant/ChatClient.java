@@ -249,6 +249,14 @@ public class ChatClient {
 	 */
 	private static final int CUT_CHARS_PER_TOKEN = 7;
 
+	/**
+	 * The same for the messages without the tools, after a tool's result: some models' templates (Llama 3 in Ollama)
+	 * show the tools only while the last message is the user's (#3470). Then the messages alone must have too few tokens. They
+	 * have 3.6 characters per token or a little more when they are whole; a request cut in a 32,768-token context has 6
+	 * or more.
+	 */
+	private static final double CUT_MESSAGE_CHARS_PER_TOKEN = 5.5;
+
 	private final AssistantSettings settings;
 	private final Transport transport;
 	/** Ask for streamed replies; off until {@link #setStreaming}, or after the server refused it. */
@@ -636,14 +644,18 @@ public class ChatClient {
 		if (!settings.getProvider().isLocal() || read <= 0) {
 			return;
 		}
-		int chars = tools == null ? 0 : tools.toString().length();
+		int chars = 0;
 		for (JSONObject message : messages) {
 			// not the reasoning: a model's template leaves out that of earlier replies
 			chars += message.optString("content", "").length();
 			JSONArray calls = message.optJSONArray("tool_calls");
 			chars += calls == null ? 0 : calls.toString().length();
 		}
-		if (chars / read >= CUT_CHARS_PER_TOKEN) {
+		boolean toolsMayBeLeftOut = !messages.isEmpty()
+				&& !"user".equals(messages.get(messages.size() - 1).optString("role"));
+		boolean messagesCut = chars >= read * CUT_MESSAGE_CHARS_PER_TOKEN;
+		chars += tools == null ? 0 : tools.toString().length();
+		if (chars / read >= CUT_CHARS_PER_TOKEN && (messagesCut || !toolsMayBeLeftOut)) {
 			plan = null; // the user is told to change the context: look again next time
 			throw new CutRequestException(read, chars / CHARS_PER_TOKEN);
 		}
