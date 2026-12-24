@@ -427,7 +427,8 @@ public class ResidentNode extends MultiEntityNode
 	 * @see unbbayes.prs.mebn.IResidentNode#removeInputInstanceFromList(unbbayes.prs.mebn.InputNode)
 	 */
 	public void removeInputInstanceFromList(InputNode node){
-		if (getInputInstanceFromList().remove(node)) {
+		// this very node: another one that says the same is equal, and has to stay in the list (#3384)
+		if (getInputInstanceFromList().removeIf(one -> one == node)) {
 			// the following code initiates an infinite loop when inputInstanceFromList does not contain node...
 			// that's why I included a test to avoid such situation...
 			try{

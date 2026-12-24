@@ -474,6 +474,7 @@ public class MEBNNetworkWindow extends NetworkWindow {
 		
 		// we do not use this current instance. Instead, dispose it and return the new instance of window
 		this.dispose();
+		IncompleteConditionsMessage.showFor(window, window.getMultiEntityBayesianNetwork());
 		return window;
 	}
 	

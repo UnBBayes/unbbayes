@@ -6,10 +6,14 @@ import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
+import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.concurrent.Callable;
@@ -35,11 +39,13 @@ import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.kb.FindingsFile;
 import unbbayes.prs.mebn.kb.FindingsLoad;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
@@ -699,7 +705,9 @@ public final class HeadlessMebn {
 
 	/**
 	 * Like {@link #query(Model, List, List, Options)}, with entities of the call: instances added to the model for this call
-	 * only (a learned MTheory has none of its own), by type name, in the order given. A name the model already has under the
+	 * only (a learned MTheory has none of its own), by type name. The new entities of an ordered type, such as time steps, come
+	 * after those the model and its PowerLoom file have, in the order given; a call that gives the model's own in another order is
+	 * a {@link ErrorCode#BAD_ARGUMENTS} error (they used to have no order, which gave wrong answers, #3550). A name the model already has under the
 	 * same type is used as is; a name it has under another type is a {@link ErrorCode#BAD_ARGUMENTS} error that names both
 	 * types (it used to be reused silently under its own type, #2437).
 	 *
@@ -750,23 +758,40 @@ public final class HeadlessMebn {
 	}
 
 	/**
-	 * The findings on each resident node and the entity instances of the model before the knowledge-base file's findings are
-	 * copied onto it, so that each call leaves the model as it found it (calls are repeatable, #358).
+	 * The model before a call puts its entities, and the entities and findings of the knowledge-base file, on it: the findings on
+	 * each resident node, the entity instances and the order of the steps. So each call leaves the model as it found it (calls are
+	 * repeatable, #358).
 	 */
 	private static final class ModelSnapshot {
 		private final MultiEntityBayesianNetwork mebn;
 		private final Map<ResidentNode, List<RandomVariableFinding>> findings = new LinkedHashMap<ResidentNode, List<RandomVariableFinding>>();
-		private final List<ObjectEntityInstance> instances;
+		private final Set<ObjectEntityInstance> instances = Collections.newSetFromMap(new IdentityHashMap<ObjectEntityInstance, Boolean>());
+		private final Set<String> names;
+		/** each step with the ones before and after it */
+		private final Map<ObjectEntityInstanceOrdereable, ObjectEntityInstanceOrdereable[]> links =
+				new IdentityHashMap<ObjectEntityInstanceOrdereable, ObjectEntityInstanceOrdereable[]>();
 
-		ModelSnapshot(MultiEntityBayesianNetwork mebn) {
+		/** @param withFindings whether the call may copy a file's findings to the model */
+		ModelSnapshot(MultiEntityBayesianNetwork mebn, boolean withFindings) {
 			this.mebn = mebn;
-			for (ResidentNode r : mebn.getDomainResidentNodes()) {
-				findings.put(r, new ArrayList<RandomVariableFinding>(r.getRandomVariableFindingList()));
+			if (withFindings) {
+				for (ResidentNode r : mebn.getDomainResidentNodes()) {
+					findings.put(r, new ArrayList<RandomVariableFinding>(r.getRandomVariableFindingList()));
+				}
 			}
-			instances = new ArrayList<ObjectEntityInstance>(mebn.getObjectEntityContainer().getListEntityInstances());
+			instances.addAll(mebn.getObjectEntityContainer().getListEntityInstances());
+			names = new HashSet<String>(mebn.getNamesUsed());
+			for (ObjectEntity type : mebn.getObjectEntityContainer().getListEntity()) {
+				for (ObjectEntityInstance i : type.getInstanceList()) {
+					if (i instanceof ObjectEntityInstanceOrdereable) {
+						ObjectEntityInstanceOrdereable step = (ObjectEntityInstanceOrdereable) i;
+						links.put(step, new ObjectEntityInstanceOrdereable[] { step.getPrev(), step.getProc() });
+					}
+				}
+			}
 		}
 
-		/** Puts back the findings and removes the instances that were added since the snapshot. */
+		/** Puts back the findings and the order of the steps, and removes the instances that were added since the snapshot. */
 		void restore() {
 			for (Map.Entry<ResidentNode, List<RandomVariableFinding>> e : findings.entrySet()) {
 				e.getKey().getRandomVariableFindingList().retainAll(e.getValue());
@@ -777,7 +802,73 @@ public final class HeadlessMebn {
 					mebn.getObjectEntityContainer().removeEntityInstance(i);
 				}
 			}
+			mebn.getNamesUsed().retainAll(names);
+			for (Map.Entry<ObjectEntityInstanceOrdereable, ObjectEntityInstanceOrdereable[]> e : links.entrySet()) {
+				e.getKey().setPrev(e.getValue()[0]);
+				e.getKey().setProc(e.getValue()[1]);
+			}
 		}
+	}
+
+	/**
+	 * The order of an ordered type's steps in a call (#3550): the model's, then those of its facts file, then the call's own new
+	 * ones, as the call gives them.
+	 *
+	 * @param type  the type, before the call's steps are added to it
+	 * @param facts the model's facts file, or null
+	 * @param given the names in the call
+	 * @return the names; null if the model has steps without an order, unless the call names all of them and there is no file
+	 * @throws HeadlessMebnException {@link ErrorCode#BAD_ARGUMENTS} if the call has them in another order than the model
+	 */
+	private static List<String> orderOfSteps(ObjectEntity type, File facts, List<String> given) throws HeadlessMebnException, UBIOException {
+		List<String> known = PowerLoomKB.orderWithFile(type, facts);
+		boolean ordered = known != null;
+		if (!ordered) {
+			known = new ArrayList<String>();
+			for (ObjectEntityInstanceOrdereable step : ObjectEntityInstanceOrdereable.inOrder(type)) {
+				known.add(step.getName());
+			}
+		}
+		// names are compared without case, as the model looks them up
+		List<String> inModel = new ArrayList<String>();
+		for (String name : known) {
+			inModel.add(name.toLowerCase(Locale.ROOT));
+		}
+		Set<String> inCall = new LinkedHashSet<String>();
+		for (String name : given) {
+			inCall.add(name.toLowerCase(Locale.ROOT));
+		}
+		if (!ordered) {
+			if (facts != null || !inCall.containsAll(inModel)) {
+				return null;
+			}
+			List<String> order = new ArrayList<String>(inCall);
+			for (ObjectEntityInstanceOrdereable step : ObjectEntityInstanceOrdereable.inOrder(type)) { // some may be linked
+				ObjectEntityInstanceOrdereable before = step.getPrev();
+				if (before != null && order.indexOf(before.getName().toLowerCase(Locale.ROOT)) > order.indexOf(step.getName().toLowerCase(Locale.ROOT))) {
+					throw otherOrder(type, given, before.getName() + ", " + step.getName());
+				}
+			}
+			return order;
+		}
+		int last = -1;
+		for (String name : inCall) {
+			int at = inModel.indexOf(name);
+			int now = at < 0 ? inModel.size() : at; // a new one comes after all of them
+			if (now < last) {
+				throw otherOrder(type, given, String.join(", ", known) + (last == inModel.size() ? ", and then the new ones" : ""));
+			}
+			last = now;
+		}
+		Set<String> order = new LinkedHashSet<String>(inModel);
+		order.addAll(inCall);
+		return new ArrayList<String>(order);
+	}
+
+	private static HeadlessMebnException otherOrder(ObjectEntity type, List<String> given, String known) {
+		return new HeadlessMebnException(ErrorCode.BAD_ARGUMENTS, "The call gives the steps of " + type.getName() + " as "
+				+ String.join(", ", given) + ", but the model has them in another order: " + known
+				+ ". Give the model's steps in its order, or leave them out of the call.");
 	}
 
 	/**
@@ -872,9 +963,9 @@ public final class HeadlessMebn {
 			// generator reads evidence from the findings kept on the model's resident nodes (as the GUI's findings are), and
 			// fillKnowledgeBase copies the model's instances to PowerLoom. The extra findings go into PowerLoom after the file's
 			// own facts, so one that contradicts a fact makes PowerLoom raise a clash: an error, not a silent choice.
-			List<ObjectEntityInstance> addedInstances = new ArrayList<ObjectEntityInstance>();
 			List<RandomVariableFinding> added = new ArrayList<RandomVariableFinding>();
-			ModelSnapshot snapshot = null;
+			ModelSnapshot snapshot = new ModelSnapshot(mebn, model.knowledgeBaseFile != null);
+			Map<ObjectEntity, List<String>> steps = new LinkedHashMap<ObjectEntity, List<String>>(); // the order of each ordered type in the call
 			KnowledgeBase kb = null;
 			try {
 				if (entities != null) {
@@ -883,12 +974,14 @@ public final class HeadlessMebn {
 						if (type == null) {
 							throw new HeadlessMebnException(ErrorCode.UNKNOWN_TYPE, "Unknown entity type " + e.getKey());
 						}
+						if (type.isOrdereable()) {
+							steps.put(type, orderOfSteps(type, model.knowledgeBaseFile, e.getValue()));
+						}
 						for (String name : e.getValue()) {
 							ObjectEntityInstance existing = mebn.getObjectEntityContainer().getEntityInstanceByName(name);
 							if (existing == null) {
 								ObjectEntityInstance instance = type.addInstance(name);
 								mebn.getObjectEntityContainer().addEntityInstance(instance);
-								addedInstances.add(instance);
 							} else if (existing.getInstanceOf() != type) {
 								// reusing it would query an entity of the wrong type without a word (#2437)
 								throw new HeadlessMebnException(ErrorCode.BAD_ARGUMENTS, "Entity " + name + " of the call is given as "
@@ -912,8 +1005,13 @@ public final class HeadlessMebn {
 					// The file's findings go onto the resident nodes, which is where the generator reads evidence, as the editors do. Without
 					// it a fact of the file such as StarshipClass(ST1) = Freighter never reaches the SSBN (#2406 review). What it adds is
 					// taken off in finally. The model's own findings go into the knowledge base too, which the context nodes ask.
-					snapshot = new ModelSnapshot(mebn);
 					loadFile(mebn, kb, model.knowledgeBaseFile, problems);
+				}
+				// after the file, which may bring steps that come before the call's own (#3550)
+				for (Map.Entry<ObjectEntity, List<String>> e : steps.entrySet()) {
+					if (e.getValue() != null) {
+						PowerLoomKB.linkInOrder(e.getKey(), e.getValue());
+					}
 				}
 				// an entity the question names must exist, in the model or in the PowerLoom facts: no silent empty answer
 				for (Question q : questions) {
@@ -941,7 +1039,8 @@ public final class HeadlessMebn {
 						throw new HeadlessMebnException(ErrorCode.CELL_CAP_EXCEEDED, t.getMessage(), t);
 					}
 				}
-				throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN could not be built: " + e, e);
+				boolean forTheUser = e instanceof ImplementationRestrictionException && e.getMessage() != null; // it says what is wrong
+				throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN could not be built: " + (forTheUser ? e.getMessage() : e), e);
 			} finally {
 				// Take the call's PowerLoom modules out of the engine, whether the call worked or not. PowerLoom is one engine per JVM
 				// and finalises the definitions it still holds on every later call: a definition left over from a call whose SSBN
@@ -970,14 +1069,7 @@ public final class HeadlessMebn {
 				for (RandomVariableFinding f : added) {
 					f.getNode().removeRandomVariableFinding(f);
 				}
-				// the file's findings and instances first (the snapshot was taken after the call's entities were added), then the call's entities
-				if (snapshot != null) {
-					snapshot.restore();
-				}
-				for (ObjectEntityInstance instance : addedInstances) {
-					instance.getInstanceOf().removeInstance(instance);
-					mebn.getObjectEntityContainer().removeEntityInstance(instance);
-				}
+				snapshot.restore();
 			}
 		}
 	}

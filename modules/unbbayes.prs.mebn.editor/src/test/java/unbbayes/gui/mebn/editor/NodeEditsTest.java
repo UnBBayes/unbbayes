@@ -22,6 +22,7 @@ import unbbayes.gui.mebn.editor.NodeEdits.Values;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.InputNode;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.RandomVariableFinding;
@@ -93,6 +94,25 @@ public class NodeEditsTest {
 		edits.removeArgument(danger, st);
 		assertEquals(Arrays.asList("s", "t"), names(danger.getOrdinaryVariableList()));
 		assertNotNull("it stays in the MFrag", variable(danger, "st"));
+	}
+
+	/** In this old file some nodes have another MFrag's variable as an argument, and the model takes no second one that equals it. */
+	@Test
+	public void everyOfferedVariableCanBeAdded() throws Exception {
+		MultiEntityBayesianNetwork old = new UbfIO().loadMebn(new File("examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf"));
+		ModelController commands = new ModelController(old);
+		NodeEdits oldEdits = new NodeEdits(commands, new Entities(commands, words), words);
+		boolean foreign = false;
+		for (MFrag mfrag : old.getDomainMFragList()) {
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				foreign |= node.getOrdinaryVariableList().stream().anyMatch(one -> one.getMFrag() != mfrag);
+				for (OrdinaryVariable variable : oldEdits.variablesLeft(node)) {
+					oldEdits.addArgument(node, variable);
+				}
+				assertTrue(node.getName(), oldEdits.variablesLeft(node).isEmpty());
+			}
+		}
+		assertTrue("the file has such a node", foreign);
 	}
 
 	@Test

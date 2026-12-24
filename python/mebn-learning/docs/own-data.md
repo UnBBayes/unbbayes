@@ -92,6 +92,9 @@ screen and in `import-report.md`, and so does the report of `learn-data`:
 > We think Object.Location names a row of Region. Until you decide, the link isn't used and Location isn't learned. Confirm the link, or say that it
 > isn't one to learn Location as an ordinary column. If it isn't a link: Location is learned with its 5 most frequent values. The 55 others become "other".
 
+A column can be in two proposed links, such as `origin` alone to Airport, and `origin` with `time_hour` to Weather. It is then learned only if you give up
+both, and the text says so.
+
 Both reports have the lines to put in `choices.json`. `links` replaces all the links of a table, so you decide link by link: name the ones you
 confirm, and the others are given up. For example, when two links are proposed for Flight, `tailnum` to Plane and `origin` to Airport, this confirms the first, and `origin` is
 learned as an ordinary column:
@@ -125,7 +128,7 @@ proposed links yet. The report says that they can only be proposed once it has o
 | `problems[].links_later` | True when links from or to this table can only be proposed once it has a key |
 | `links[].by`, `match`, `rows` | Where the link is from, and how many of the table's rows find their row, for example 800 of 800 |
 | `links[].parts` | For each column of the link and its `ref_column`, how many `different` values it has, and how many of them are `found` in the other table. Not there when the link couldn't be checked |
-| `links[].if_not_a_link` | Only for a link that waits for your decision: for each of its columns, how it would be treated if you gave up the link (`treat`, `learn`, `reason`, how many `different` values, and how many of those become `other`). Without the columns of the key and those you left out |
+| `links[].if_not_a_link` | Only for a link that waits for your decision: for each of its columns, how it would be treated if you gave up the link (`treat`, `learn`, `reason`, how many `different` values, and how many of those become `other`). A column that is in other waiting links too names them in `also_in`: it is learned only if you give up all of them. Without the columns of the key and those you left out |
 | `links[].most_rows` | The most rows that point at one row of the other table |
 | `links[].ask_limit`, `ask_limit_column`, `above_limit` | See below. Only when nothing is left to settle |
 
@@ -147,7 +150,7 @@ says how many rows of the other table are over it. See [scaling-related-instance
 | `choices.json` | The choice in force for each problem, and whether you made it (`"by": "user"`) |
 | `left-out.csv` | Each row left out: table, row (from 1, without the header and blank lines), key and reason |
 | `import-report.md` | The same in words, and how each column will be treated |
-| `data/` | The tables to learn from. Only when nothing is left to settle. `data/keys.json` has the key of each row, for [`ask --key`](ask.md) |
+| `data/` | The tables to learn from. Only when nothing is left to settle. `data/keys.json` has the key of each row, for [`ask --key`](ask.md), and `data/groups.json` the exact limits of the groups of each column of numbers |
 
 **Who is left out.** Leaving rows out can change what a model learns. For each table, `who_is_left_out` compares the rows left out with
 the rows kept: the share of each value, column by column. The column where they differ most comes first. A difference of 20 percentage
@@ -232,5 +235,5 @@ commas and a header row. Blank lines are skipped. A CSV file that `database.json
 ## Not the evaluation's import
 
 `mebn-learning import` ([loaders.md](loaders.md)) follows the evaluation plan: it drops a relation for one empty key and stops at the first
-unmatched one. It doesn't change. On tables without problems, listed by name, both write the same data, which a test checks; only `check-data` also writes `keys.json`.
+unmatched one. It doesn't change. On tables without problems, listed by name, both write the same data, which a test checks; only `check-data` also writes `keys.json` and `groups.json`.
 The one exception is a group of numbers that no row is in: `import` keeps it, as the evaluation's rules say.

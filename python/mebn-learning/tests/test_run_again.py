@@ -279,6 +279,26 @@ def test_the_report_names_the_columns_that_wait_for_a_decision_about_a_link(tmp_
         assert ("Object.region" in {c["column"] for c in report(out)["columns"]}) == learned
 
 
+def test_a_link_that_waits_comes_first_also_when_the_dates_arent_used(tmp_path):
+    """And a column that wouldn't be learned anyway isn't named as not learned because of the link."""
+    source = write(
+        tmp_path / "tables",
+        {
+            "Region": [{"id": f"r{i}", "Terrain": ["road", "field"][i % 2]} for i in range(200)],
+            "Object": [
+                {"id": f"o{i}", "region": f"r{i}", "day": f"2023-{1 + i % 12:02}-01", "Kind": "ab"[i % 3 == 0]}
+                for i in range(200)
+            ],
+        },
+        {"Region": "id", "Object": "id"},
+        [],
+    )
+    assert run(source, tmp_path / "run", dates=learndata.Dates(column="none")) == 0
+    notes = report(tmp_path / "run")["says"]["notes"]
+    assert notes[0].startswith("Not used: 1 link that we only propose (Object.region). Confirm it"), notes
+    assert notes[1].startswith("On rows hidden at random: ")
+
+
 def test_a_continued_run_is_one_use(whole, tmp_path, settings_folder):
     source, _, base = whole
     for step in ("test", "learn", "report"):

@@ -410,6 +410,58 @@ def test_what_giving_up_a_link_frees(tmp_path):
     assert said["Pilot"]["if_not_a_link"] == []
 
 
+def test_a_column_in_two_proposed_links_is_free_only_without_both(tmp_path):
+    port = ["faa,Size", *(f"P{i},{'ab'[i % 2]}" for i in range(4))]
+    weather = ["faa,day,Wind", *(f"P{i % 4},D{i // 4},{'xyz'[i % 3]}" for i in range(12))]
+    ride = ["id,faa,day,Late", *(f"{i},P{i % 4},D{i % 3},{'yn'[i % 2]}" for i in range(24))]
+    src = bare(tmp_path, {"Port": port, "Weather": weather, "Ride": ride})
+    keyed = [("Port", ["faa"]), ("Weather", ["faa", "day"]), ("Ride", ["id"])]
+    choices = [pick("no-key", t, [], "choose-key", key=k) for t, k in keyed]
+    r = check_data(src, choices).report
+    to_port, to_weather = (k for k in owndata.to_decide(r) if k["table"] == "Ride")
+    assert (to_port["columns"], to_weather["columns"]) == (["faa"], ["faa", "day"])
+    (faa,) = to_port["if_not_a_link"]
+    assert faa["also_in"] == [{"columns": ["faa", "day"], "references": "Weather"}]
+    both = "faa is also in the proposed link to Weather, so it is learned only if you give up both. Then faa is learned with its 4 values."
+    assert owndata.proposed_text(to_port) == (
+        "We think Ride.faa names a row of Port. Until you decide, the link isn't used and faa isn't learned. Confirm the link, or "
+        f"say that it isn't one. If it isn't a link: {both}"
+    )
+    said = owndata.proposed_text(to_weather)
+    assert (
+        "faa and day aren't learned. Confirm the link, or say that it isn't one to learn day as an ordinary column."
+        in said
+    )
+    assert "faa is also in the proposed link to Port" in said and said.endswith("day is learned with its 3 values.")
+    # Under the columns too, whichever of the two links is named there
+    assert "learned only if you give up both." in next(
+        x for x in owndata.render_check(r).splitlines() if x.startswith("| Ride | faa |")
+    )
+
+    def free(*links):
+        choices[2]["links"] = [{"columns": c, "references": to} for c, to in links]
+        found = check_data(src, choices).report["columns"]
+        return {c["column"] for c in found if c["table"] == "Ride" and c["learn"]} - {"Late"}
+
+    assert free((["faa", "day"], "Weather")) == set()  # one given up, and faa still isn't free
+    assert free((["faa"], "Port")) == {"day"}
+    assert free() == {"faa", "day"}
+
+
+def test_what_giving_up_a_link_means_is_judged_on_the_rows_kept(tmp_path):
+    ride = ["id,Late", *(f"{i},{'yn'[i % 2]}" for i in range(40))]
+    port = ["faa,Size", *(f"P{i},{'ab'[i % 2]}" for i in range(9))]
+    stop = ["id,faa,ride_id,Long", *(f"{i},P{i},{i if i < 8 else 99},{'yn'[i % 2]}" for i in range(9))]
+    stop += [f"{i},P{i % 8},{i},{'yn'[i % 2]}" for i in range(9, 40)]
+    src = bare(tmp_path, {"Ride": ride, "Port": port, "Stop": stop})
+    keyed = [("Ride", "id"), ("Port", "faa"), ("Stop", "id")]
+    r = check_data(src).report  # the keys are only proposed, so the links count, and the row with ride 99 is left out
+    assert {t["table"]: t["key"] for t in r["tables"]} == {t: [k] for t, k in keyed}
+    assert [t["left_out"] for t in r["tables"] if t["table"] == "Stop"] == [1]
+    (faa,) = next(k for k in owndata.to_decide(r) if k["columns"] == ["faa"])["if_not_a_link"]
+    assert faa["different"] == 8  # P8 is only in that row
+
+
 def test_no_key_is_proposed_when_none_tells_the_rows_apart():
     t = raw("T", a="xxyy", b="uuvv")
     assert keys.propose_key(t, {"T": t}) is None

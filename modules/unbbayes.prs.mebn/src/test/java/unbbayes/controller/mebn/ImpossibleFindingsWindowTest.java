@@ -16,16 +16,23 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.JTree;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.tree.DefaultMutableTreeNode;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.RuleChain;
+import org.junit.rules.Timeout;
+import org.junit.runner.Description;
+import org.junit.runners.model.Statement;
 
 import unbbayes.controller.mebn.resources.Resources;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
@@ -41,6 +48,9 @@ import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 /**
  * The MEBN window says so when findings can't all be true, instead of showing zeros (#3185). The tests drive the window's controller, and read and
  * close the real message window.
+ * <p>
+ * Each test runs on the event thread, as the program does. When another thread opens a message, the timer can close it when it is showing but
+ * <code>Dialog.show</code> hasn't made the loop that waits for it yet. Nothing ends that loop then (#3366).
  */
 public class ImpossibleFindingsWindowTest {
 
@@ -48,11 +58,39 @@ public class ImpossibleFindingsWindowTest {
 			+ "Until then, the other nodes show their probabilities without any findings.";
 	private static final String STATUS = "No answer for these findings. The numbers shown don't include them.";
 
+	/** A test takes a second or two. If one hangs all the same, only that test fails, and soon. */
+	@Rule
+	public final RuleChain rules = RuleChain.outerRule(Timeout.seconds(60)).around(ImpossibleFindingsWindowTest::onEventThread);
+
 	private MEBNController controller;
 	private ResourceBundle texts;
 	/** The messages shown since the last look, and the timer that reads and closes them. */
 	private final List<String> messages = Collections.synchronizedList(new ArrayList<String>());
 	private Timer reader;
+
+	/** Runs a test on the event thread, with {@link #setUp} and {@link #tearDown}, and throws here what it throws there. */
+	private static Statement onEventThread(Statement test, Description description) {
+		return new Statement() {
+			@Override
+			public void evaluate() throws Throwable {
+				if (GraphicsEnvironment.isHeadless()) {
+					test.evaluate(); // setUp skips it
+					return;
+				}
+				AtomicReference<Throwable> thrown = new AtomicReference<Throwable>();
+				SwingUtilities.invokeAndWait(() -> {
+					try {
+						test.evaluate();
+					} catch (Throwable e) {
+						thrown.set(e);
+					}
+				});
+				if (thrown.get() != null) {
+					throw thrown.get();
+				}
+			}
+		};
+	}
 
 	@Before
 	public void setUp() throws Exception {
