@@ -74,7 +74,9 @@ custo. Em milhares de dólares, digamos:
 
 ## 1. Abra o exemplo
 
-Escolha **Arquivo > Abrir...** (*File > Open...*) e abra `examples/bn/net/oil-wildcatter.net` da sua pasta do
+Se a sua versão tem **Arquivo > Abrir exemplo...** (*File > Open Example...*), escolha essa opção, selecione *Prospecção de
+petróleo* e clique em **Abrir**. Em uma versão mais antiga, escolha **Arquivo > Abrir...** (*File > Open...*) e abra
+`examples/bn/net/oil-wildcatter.net` da sua pasta do
 UnBBayes ([`examples/bn/net/oil-wildcatter.net`](../../examples/bn/net/oil-wildcatter.net) no código-fonte).
 
 ![O diagrama de influência do prospector no modo de edição: ovais Oil e Seismic, retângulos Test e Drill, losangos Cost e Payoff](../assets/tutorials/influence-diagrams-pt/light/01-open.png#only-light)

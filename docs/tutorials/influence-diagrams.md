@@ -70,7 +70,8 @@ cost. In thousands of dollars, say:
 
 ## 1. Open the example
 
-Choose **File > Open...** and open `examples/bn/net/oil-wildcatter.net` from your UnBBayes folder
+If your version has **File > Open Example...**, choose it, pick *Oil wildcatter* and press **Open**. In an older version,
+choose **File > Open...** and open `examples/bn/net/oil-wildcatter.net` from your UnBBayes folder
 ([`examples/bn/net/oil-wildcatter.net`](../../examples/bn/net/oil-wildcatter.net) in the source code).
 
 ![The oil wildcatter influence diagram in edit mode: ovals Oil and Seismic, rectangles Test and Drill, diamonds Cost and Payoff](../assets/tutorials/influence-diagrams/light/01-open.png#only-light)
