@@ -52,6 +52,7 @@ class AuthModeOnTest {
 	void theServerHandsOutACsrfCookieAndSecurityHeaders() throws Exception {
 		HttpResponse<String> info = send(HttpRequest.newBuilder(URI.create(base + "/api/info")).GET());
 		assertEquals(200, info.statusCode());
+		assertTrue(!info.body().contains("privacyNotice"), "no address set, so nothing to link: " + info.body()); // (#3558)
 		assertEquals("DENY", info.headers().firstValue("x-frame-options").orElse(""));
 		assertEquals("nosniff", info.headers().firstValue("x-content-type-options").orElse(""));
 		// no blanket no-store: the responses' own cache headers stay (static assets, gallery, ETags)

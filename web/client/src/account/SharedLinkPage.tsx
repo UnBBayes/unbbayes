@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { editorUrl } from '../api';
 import type { Messages } from '../i18n';
+import { SiteFooter } from '../privacy/SiteFooter';
 import { TopBar } from '../shell/Shell';
 import { START_PAGE } from './account';
 import { useAccount } from './AccountProvider';
@@ -80,6 +81,7 @@ export function SharedLinkPage({ messages, networkId, fetcher = fetch, enter = (
           )}
         </div>
       </main>
+      <SiteFooter messages={messages} fetcher={fetcher} />
     </div>
   );
 }

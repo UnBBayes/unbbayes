@@ -13,6 +13,7 @@ import { startVisitCount } from './analytics';
 import { readOpened } from './gallery/OpenedToast';
 import { tabAuthor } from './Editor';
 import { localeFor, messagesFor } from './i18n';
+import { PrivacyProvider } from './privacy/PrivacyProvider';
 import { startTheme } from './theme/theme';
 import { TipProvider } from './shell/Tip';
 
@@ -35,14 +36,16 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <TipProvider>
       <AccountProvider messages={messagesFor(locale)} outcome={arrival.outcome}>
-        <App
-          messages={messagesFor(locale)}
-          networkId={new URLSearchParams(location.search).get('network')}
-          author={tabAuthor()}
-          path={location.pathname}
-          gallery={new URLSearchParams(location.search).get('gallery')}
-          opened={opened}
-        />
+        <PrivacyProvider messages={messagesFor(locale)}>
+          <App
+            messages={messagesFor(locale)}
+            networkId={new URLSearchParams(location.search).get('network')}
+            author={tabAuthor()}
+            path={location.pathname}
+            gallery={new URLSearchParams(location.search).get('gallery')}
+            opened={opened}
+          />
+        </PrivacyProvider>
       </AccountProvider>
     </TipProvider>
   </StrictMode>,

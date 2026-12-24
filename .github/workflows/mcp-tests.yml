@@ -18,6 +18,9 @@ on:
       - 'docs/tutorials/mcp.md'
       - 'docs/pt/tutorial-mcp.md'
       - 'docs/assets/mcp-tutorial/learning/**'
+      - 'docs/tutorials/mcp-expert-data.md'
+      - 'docs/pt/tutorial-mcp-especialista-dados.md'
+      - 'docs/assets/mcp-tutorial/expert-data/**'
       - '!*.md'
       - '!python/**'
       - '!testdata/**'
@@ -54,6 +57,9 @@ on:
       - 'docs/tutorials/mcp.md'
       - 'docs/pt/tutorial-mcp.md'
       - 'docs/assets/mcp-tutorial/learning/**'
+      - 'docs/tutorials/mcp-expert-data.md'
+      - 'docs/pt/tutorial-mcp-especialista-dados.md'
+      - 'docs/assets/mcp-tutorial/expert-data/**'
       - '!*.md'
       - '!python/**'
       - '!testdata/**'
@@ -118,6 +124,9 @@ jobs:
           # the published Learning plug-in, for LearningIT (#736): a real learner beside the server
           learning=$(tools/release/mcp/fetch-learning.sh "$RUNNER_TEMP/learning")
           mvn -B -f mcp/pom.xml -Dunbbayes.version="$core" -Dunbbayes.learning.jar="$learning" verify
+          # the worked example's calls and numbers, in English and Portuguese (#1010); about 10 seconds
+          (cd mcp/eval && python3 -m unittest test_demo_expert_data)
+          UNBBAYES_LEARNING_JAR="$learning" python3 mcp/eval/demo_expert_data.py
 
       - name: Upload test reports
         if: failure()
