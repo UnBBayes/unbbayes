@@ -87,6 +87,8 @@ public class BeliefUpdates {
 	private Map<TreeVariable, Observation> wanted = new LinkedHashMap<TreeVariable, Observation>();
 	private Map<TreeVariable, Observation> counted = new LinkedHashMap<TreeVariable, Observation>();
 	private Map<TreeVariable, float[]> beliefs = new HashMap<TreeVariable, float[]>();
+	/** The beliefs right after compiling. */
+	private Map<TreeVariable, float[]> beforeEvidence = new HashMap<TreeVariable, float[]>();
 	private boolean slow = true;
 	private Boolean chosen;
 	private FutureTask<Result> running;
@@ -112,14 +114,25 @@ public class BeliefUpdates {
 	 * @param milliseconds how long compiling took
 	 */
 	public void compiled(long milliseconds) {
+		compiled(milliseconds, Collections.<TreeVariable, Observation>emptyMap());
+	}
+
+	/**
+	 * Starts again with observations that the user made before. They count like new ones: at once, or with
+	 * {@link #update()}. One that has no answer any more is refused.
+	 * @param milliseconds how long compiling took
+	 * @param observations what is still observed, in that order
+	 */
+	public void compiled(long milliseconds, Map<TreeVariable, Observation> observations) {
 		if (isRunning()) {
 			throw new IllegalStateException("An update still runs");
 		}
-		wanted = new LinkedHashMap<TreeVariable, Observation>();
+		wanted = new LinkedHashMap<TreeVariable, Observation>(observations);
 		counted = new LinkedHashMap<TreeVariable, Observation>();
 		beliefs = readBeliefs();
+		beforeEvidence = beliefs; // an update makes new arrays, so nobody writes to these
 		slow = milliseconds > AT_ONCE_UP_TO;
-		window.beliefsChanged();
+		changed();
 	}
 
 	/** @return whether an observation changes the beliefs at once: as the user chose, else as fits the network */
@@ -164,6 +177,25 @@ public class BeliefUpdates {
 	public float[] getBeliefs(TreeVariable node) {
 		float[] all = beliefs.get(node);
 		return all == null ? null : all.clone();
+	}
+
+	/** @return the belief in each state without any observation, a copy from when the network was compiled; null for a node that has none */
+	public float[] getBeliefsBeforeEvidence(TreeVariable node) {
+		float[] all = beforeEvidence.get(node);
+		return all == null ? null : all.clone();
+	}
+
+	/**
+	 * Puts these observations in the place of all others, for undo and redo.
+	 * @return false if nothing happened, because an update runs or exactly these are observed
+	 */
+	public boolean observeOnly(Map<TreeVariable, Observation> observations) {
+		if (isRunning() || observations.equals(wanted)) {
+			return false;
+		}
+		wanted = new LinkedHashMap<TreeVariable, Observation>(observations);
+		changed();
+		return true;
 	}
 
 	/**
