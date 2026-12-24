@@ -148,6 +148,7 @@ test('somebody with only the link saves a copy, in Portuguese, in the dark and o
 
 test('a network from before accounts keeps its link unless its maker ticks it (#3448)', async ({ page, browser, request }) => {
   const made = await request.post(`${beforeAccounts}/api/networks`, { data: { name: 'Class example' } });
+  expect(made.ok()).toBe(true);
   const { id, ownerToken } = (await made.json()) as { id: string; ownerToken: string };
   await page.goto('/');
   await page.evaluate(([key, token]) => localStorage.setItem(key, token), [`unbbayes.owner.${id}`, ownerToken]);
@@ -188,6 +189,6 @@ test('a network from before accounts keeps its link unless its maker ticks it (#
   await dialog.getByRole('button', { name: 'Keep 1 network' }).click();
   await expect(dialog).toHaveCount(0);
   await visitor.goto(`/?network=${id}`);
-  await expect(visitor.getByRole('alert')).toContainText("isn't available to this browser");
+  await expect(visitor.getByRole('alert').filter({ hasText: "This network isn't available to this browser." })).toBeVisible();
   await other.close();
 });
