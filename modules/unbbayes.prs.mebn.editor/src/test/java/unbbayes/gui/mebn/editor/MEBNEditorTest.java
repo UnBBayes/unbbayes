@@ -51,9 +51,6 @@ import org.junit.rules.TemporaryFolder;
 import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UShape;
-import unbbayes.gui.mebn.MEBNNetworkWindow;
-import unbbayes.gui.mebn.MTheoryGraphPane;
-import unbbayes.gui.mebn.MTheoryViewPane;
 import unbbayes.gui.mebn.cpt.CPTFrame;
 import unbbayes.gui.mebn.cpt.CPTFrameFactory;
 import unbbayes.gui.mebn.editor.resources.Resources;
@@ -262,8 +259,8 @@ public class MEBNEditorTest {
 			ModelTree tree = editor.getModelTree();
 			MFrag mfrag = mfrag("DangerToSelf_MFrag");
 			assertEquals(Arrays.asList("menuRename", "menuAddMFrag"), names(tree.menuOf(starTrek)));
-			assertEquals(Arrays.asList("menuRename", "menuAddResident", "menuAddInput", "menuAddContext", "menuAddVariable", "menuDelete"),
-					names(tree.menuOf(mfrag)));
+			assertEquals(Arrays.asList("menuRename", "menuAddResident", "menuAddInput", "menuAddContext", "menuAddVariable", "mapHide",
+					"menuDelete"), names(tree.menuOf(mfrag)));
 			assertEquals(Arrays.asList("menuRename", "menuDelete"),
 					names(tree.menuOf(mfrag.getResidentNodeList().get(0))));
 			JPopupMenu input = tree.menuOf(mfrag.getInputNodeList().get(0));
@@ -601,39 +598,6 @@ public class MEBNEditorTest {
 			MFrag danger = mfrag("DangerToSelf_MFrag");
 			assertFalse(ModelTree.canRename(danger.getInputNodeList().get(0)));
 			assertFalse(ModelTree.canRename(danger.getContextNodeList().get(0)));
-		});
-	}
-
-	private MTheoryViewPane shownMap() {
-		MTheoryViewPane map = ((MEBNNetworkWindow) editor.getClassicViews().controller().getScreen()).getMtheoryViewPane();
-		assertTrue("it is in the editor", SwingUtilities.isDescendingFrom(map, editor));
-		assertTrue("it can be seen", map.isVisible());
-		return map;
-	}
-
-	@Test
-	public void theMapShowsTheClassicMTheoryView() throws Exception {
-		open(1280);
-		on(() -> assertFalse("it isn't made before it is needed", editor.getClassicViews().isMade()));
-		on(() -> ((AbstractButton) find(editor, "viewMap")).doClick());
-		on(() -> {
-			MTheoryViewPane map = shownMap();
-			assertTrue(map.getParent().isVisible());
-			assertFalse("one status line is enough", ((BorderLayout) map.getLayout())
-					.getLayoutComponent(BorderLayout.SOUTH).isVisible());
-			assertFalse(editor.getColumns().isVisible());
-			assertEquals(8, ((MTheoryGraphPane) map.getGraphPane()).getShapes().size());
-		});
-		on(() -> ((AbstractButton) find(editor, "viewModel")).doClick());
-		on(() -> choose(starTrek, "menuAddMFrag"));
-		on(() -> ((AbstractButton) find(editor, "viewMap")).doClick());
-		on(() -> {
-			MTheoryViewPane map = shownMap();
-			assertEquals("it shows the model as it is now", 9, ((MTheoryGraphPane) map.getGraphPane()).getShapes().size());
-			// its Edit button leaves it
-			((MEBNNetworkWindow) editor.getClassicViews().controller().getScreen()).changeToMEBNEditionPane();
-			assertTrue(editor.getColumns().isVisible());
-			assertFalse(map.getParent().isVisible());
 		});
 	}
 

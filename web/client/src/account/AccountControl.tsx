@@ -23,7 +23,7 @@ export function initials(name: string): string {
 }
 
 export function AccountControl({ messages, leave = (url) => location.assign(url) }: { messages: Messages; leave?: (url: string) => void }) {
-  const { state, account, openSignIn, notify } = useAccount();
+  const { state, account, openSignIn, notify, privacyNotice } = useAccount();
   const words = messages.account;
   if (state !== 'on') {
     return null;
@@ -73,7 +73,7 @@ export function AccountControl({ messages, leave = (url) => location.assign(url)
           </Menu.Item>
           <Menu.Separator className="ub-menu-separator" />
           <Menu.Item className="ub-menu-item" asChild>
-            <a href={messages.privacyUrl} target="_blank" rel="noreferrer">
+            <a href={privacyNotice ?? messages.privacyUrl} target="_blank" rel="noreferrer">
               {words.privacyNotice}
             </a>
           </Menu.Item>

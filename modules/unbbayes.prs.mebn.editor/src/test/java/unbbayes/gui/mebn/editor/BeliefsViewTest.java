@@ -10,6 +10,7 @@ import static org.junit.Assert.fail;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -33,6 +34,7 @@ import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -50,6 +52,7 @@ import unbbayes.controller.mebn.ModelController;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeStyle;
 import unbbayes.gui.BeliefCanvas;
+import unbbayes.gui.GraphPane;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.io.NetIO;
 import unbbayes.io.mebn.UbfIO;
@@ -669,6 +672,94 @@ public class BeliefsViewTest {
 			}
 			assertEquals(Arrays.asList("Print", "Show log"), Arrays.asList(dialogs.get(0).getTitle(), dialogs.get(1).getTitle()));
 			assertTrue(((JTextArea) all(dialogs.get(1), "answerText").get(0)).getText().length() > 100);
+			return null;
+		});
+	}
+
+	/** <i>Save as picture…</i> is one command of the menu, and saves what shows: the canvas, the map or the answer. */
+	@Test
+	public void eachViewSavesItsOwnPicture() throws Exception {
+		askAboutDanger();
+		File answer = new File(folder.getRoot(), "answer.png");
+		List<BufferedImage> classic = new ArrayList<>(); // what the classic window would ask a file for
+		on(() -> {
+			java.lang.reflect.Field field = MEBNEditor.class.getDeclaredField("classic");
+			field.setAccessible(true);
+			field.set(editor, new ClassicViews(commands(), () -> null) {
+
+				@Override
+				void savePicture(GraphPane canvas) {
+					paint(canvas.getGraphViewport(), (int) canvas.getBiggestPoint().getX(), (int) canvas.getBiggestPoint().getY());
+				}
+
+				@Override
+				void savePicture(JComponent picture) {
+					paint(picture, picture.getWidth(), picture.getHeight());
+				}
+
+				private void paint(Component what, int width, int height) {
+					BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+					what.paint(image.getGraphics());
+					classic.add(image);
+				}
+			});
+			beliefs().getFiles().setChoose(chooser -> answer);
+
+			saveAsPicture();
+			assertEquals(0, classic.size());
+			assertEquals(2 * beliefs().getCanvas().getContentBounds().width, ImageIO.read(answer).getWidth());
+			assertTrue(answer.delete());
+
+			editor.getHeader().views.setSelectedIndex(1);
+			layOut(editor);
+			saveAsPicture();
+			assertEquals(1, classic.size());
+			assertEquals(editor.getMap().picture().getSize(), new Dimension(classic.get(0).getWidth(), classic.get(0).getHeight()));
+
+			editor.getHeader().views.setSelectedIndex(0);
+			layOut(editor);
+			saveAsPicture();
+			assertEquals(2, classic.size());
+			assertFalse("the answer isn't saved again", answer.exists());
+			for (BufferedImage image : classic) {
+				assertTrue("something is drawn", Arrays.stream(image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth()))
+						.distinct().count() > 10);
+			}
+			return null;
+		});
+	}
+
+	private void saveAsPicture() {
+		for (Component item : editor.moreMenu().getComponents()) {
+			if ("savePicture".equals(item.getName())) {
+				assertTrue(item.isEnabled());
+				((AbstractButton) item).doClick(0);
+				return;
+			}
+		}
+		fail("the menu has no picture");
+	}
+
+	/** The map folds the inspector away, and the model gets it back, also with the answer in between. */
+	@Test
+	public void theMapAndTheAnswerLeaveTheModelsInspectorOpen() throws Exception {
+		askAboutDanger();
+		on(() -> {
+			editor.getHeader().views.setSelectedIndex(0);
+			layOut(editor);
+			assertTrue(editor.getColumns().isPanelOpen());
+			editor.getHeader().views.setSelectedIndex(1);
+			layOut(editor);
+			assertFalse(editor.getColumns().isPanelOpen());
+			String map = status();
+			editor.getHeader().views.setSelectedIndex(2);
+			assertEquals("38 nodes, 62 arcs, and 18 of the 36 observations in the knowledge base.", status());
+			editor.getHeader().views.setSelectedIndex(1);
+			layOut(editor);
+			assertEquals(map, status());
+			editor.getHeader().views.setSelectedIndex(0);
+			layOut(editor);
+			assertTrue(editor.getColumns().isPanelOpen());
 			return null;
 		});
 	}

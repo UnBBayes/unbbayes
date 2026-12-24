@@ -14,12 +14,14 @@ on the "Unreleased" heading.
 | 1008 | Every download can learn from data, with nothing to add: the five zips and the Claude Desktop extension include UnBBayes Learning 1.17.0 (`lib/unbbayes.learning.jar`), so `load_data`, `learn_network` and `fit_cpts` are in the tool list. A server built from the source gets it with `tools/release/mcp/add-learning.sh`. |
 | 736 | Learning calls get limits of their own, for a server with UnBBayes Learning beside it. `learn_network` and `fit_cpts` may take 120 s (`--learn-timeout-seconds`); past that the call fails with `timeout`, its network stays open and unchanged, and the other tools keep working. Before, the server cut such a call off after 30 s and closed the network. `--max-data-file-mb`, `--max-data-rows` and `--max-data-cells` limit the data that `load_data` takes. |
 | 736 | `load_data`, `learn_network` and `fit_cpts` say when to use them and list the shape of their results, and `fit_cpts` warns that a high `prior_weight` on a wrong model makes the numbers worse. Without UnBBayes Learning, the server's instructions say that it isn't installed and how to add it. The MCP tutorial has a new step 11, in English and Portuguese. |
+| 1010 | A worked example, EN and PT (`docs/tutorials/mcp-expert-data.md`): an expert's arcs and 100 deliveries together answer better than either alone, how much data is enough, and what a forgotten arc does. The tests run its calls and compare its numbers (`mcp/eval/demo_expert_data.py`). |
 
 ### Bugs fixed
 
 | Issue | Summary |
 |---|---|
 | 3490 | `expected_utilities` no longer gives 0 to an option under which the evidence is impossible, or names it as the best one. Such an option has `null`, and the decision lists it in `impossible`. |
+| 3531 | `expected_utilities`: in a diagram with several decisions, a utility is no longer left out, and the numbers of a decision after another open one are the best expected utility that can still be reached with each option. These numbers can change. `bestOptions` lists all the options that are equally good; `best` is the first of them. |
 | 736 | A `batch` whose steps come as JSON text, as small models often write them, can no longer save into the read-only examples folder. MCP 1.3.0 has this bug: it checks only steps sent as a list. Such a batch also spaces its new nodes as any other. |
 
 ## 1.3.0 (2026-12-24)

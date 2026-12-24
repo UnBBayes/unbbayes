@@ -2,6 +2,7 @@ package unbbayes.learning.mebn.gui;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -51,6 +52,7 @@ public final class RunModel implements ProgressListener {
 	private final LearningPath path;
 	private final String source;
 	private final Set<Step> finished = new HashSet<Step>();
+	private final Map<Step, String> said = new HashMap<Step, String>();
 	private final Map<String, ProgramStep> program = new LinkedHashMap<String, ProgramStep>();
 	private final List<String> lines = new ArrayList<String>();
 	private final List<Runnable> listeners = new ArrayList<Runnable>();
@@ -91,6 +93,24 @@ public final class RunModel implements ProgressListener {
 		if (step != path.learnStep() && finished.add(step)) {
 			changed();
 		}
+	}
+
+	/** What the user did in a step that prepares the run no longer holds, so what comes after it is closed again. */
+	void reopen(Step step) {
+		if (run == StepState.AVAILABLE && finished.contains(step)) {
+			finished.removeAll(path.steps().subList(path.steps().indexOf(step), path.steps().size()));
+			changed();
+		}
+	}
+
+	/** @param line what the list of steps says under a step's name, or null for the usual words */
+	void say(Step step, String line) {
+		said.put(step, line);
+	}
+
+	/** @return what a page has to say about its step, or null */
+	String saidOf(Step step) {
+		return said.get(step);
 	}
 
 	/** The program is about to start: everything a run before it left is gone. */

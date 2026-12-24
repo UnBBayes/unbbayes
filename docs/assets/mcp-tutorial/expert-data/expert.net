@@ -1,0 +1,93 @@
+net
+{
+     node_size = (0 0);
+     name = "Deliveries";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node Storm
+{
+     label = "Storm";
+     position = (100 80);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("no" "yes");
+}
+
+node DriverShort
+{
+     label = "DriverShort";
+     position = (400 80);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("no" "yes");
+}
+
+node RouteDelayed
+{
+     label = "RouteDelayed";
+     position = (100 334);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("no" "yes");
+}
+
+node WrongAddress
+{
+     label = "WrongAddress";
+     position = (700 80);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("no" "yes");
+}
+
+node ParcelLate
+{
+     label = "ParcelLate";
+     position = (100 588);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("no" "yes");
+}
+
+node Complaint
+{
+     label = "Complaint";
+     position = (100 842);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("no" "yes");
+}
+
+potential (Storm)
+{
+ data = ( 0.8 0.2 );
+}
+
+potential (DriverShort)
+{
+ data = ( 0.9 0.1 );
+}
+
+potential (RouteDelayed | DriverShort Storm)
+{
+ data = ((( 0.9 0.1 )
+( 0.6 0.4 ))
+(( 0.7 0.3 )
+( 0.3 0.7 )));
+}
+
+potential (WrongAddress)
+{
+ data = ( 0.9 0.1 );
+}
+
+potential (ParcelLate | WrongAddress RouteDelayed)
+{
+ data = ((( 0.95 0.05 )
+( 0.3 0.7 ))
+(( 0.4 0.6 )
+( 0.1 0.9 )));
+}
+
+potential (Complaint | ParcelLate)
+{
+ data = (( 0.95 0.05 )
+( 0.8 0.2 ));
+}
+
