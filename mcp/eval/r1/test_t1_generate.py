@@ -37,12 +37,13 @@ def treewidth_upper_bound(spec):
 
 class Generation(unittest.TestCase):
 
-    def test_the_sweep_has_42_networks_and_210_queries(self):
+    def test_the_sweep_has_42_networks_and_two_blocks_of_210_queries(self):
         cells = t1.sweep_cells()
         self.assertEqual(len(cells), 42)
         self.assertEqual(len(cells) * t1.QUERIES_PER_NETWORK, 210)
-        types = collections.Counter(q for i in range(42) for q in t1.query_types_for(i))
-        self.assertEqual(types, {"causal": 70, "evidential": 70, "intercausal": 70})
+        for block in (slice(0, 5), slice(5, 10)):
+            types = collections.Counter(q for i in range(42) for q in t1.query_types_for(i)[block])
+            self.assertEqual(types, {"causal": 70, "evidential": 70, "intercausal": 70})
 
     def test_a_network_is_deterministic_from_the_seed_and_ignores_other_cells(self):
         a, _ = t1.make_network(t1.SEED, 50, 6, 1)
@@ -147,7 +148,8 @@ class Generation(unittest.TestCase):
         manifest = json.load(open(os.path.join(HERE, "t1-manifest.json")))
         self.assertEqual(manifest["seed"], t1.SEED)
         self.assertEqual(len(manifest["networks"]), 42)
-        self.assertEqual(len(manifest["queries"]), 210)
+        self.assertEqual(len(manifest["queries"]), 420)
+        self.assertEqual(sum(q["block"] == 1 for q in manifest["queries"]), 210)
         by_net = collections.defaultdict(list)
         for q in manifest["queries"]:
             by_net[q["network"]].append(q)
@@ -182,7 +184,7 @@ class CrossCheck(unittest.TestCase):
             t1.generate(out, cells=cells, log=lambda *_: None)
             report = t1.crosscheck(out, log=lambda *_: None)
             self.assertEqual(report["failures"], [])
-            self.assertEqual(report["checked"], len(cells) * t1.QUERIES_PER_NETWORK)
+            self.assertEqual(report["checked"], len(cells) * t1.QUERIES_PER_NETWORK * t1.BLOCKS)
             self.assertLess(report["max_abs_diff"], t1.CROSSCHECK_TOLERANCE)
         finally:
             shutil.rmtree(out, ignore_errors=True)

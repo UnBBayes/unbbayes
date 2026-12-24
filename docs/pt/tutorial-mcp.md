@@ -260,6 +260,10 @@ UnBBayes", ele usou o servidor.) Três formas de tornar isso confiável:
     > Para perguntas de probabilidade, use as ferramentas do UnBBayes.
 
 Confira sempre: a resposta deve mostrar "Used UnBBayes" no Claude Desktop, ou linhas `[tool]` no Claude Code.
+A partir do MCP 1.4.0, o servidor também pode manter um [registro de chamadas](guia-mcp.md#configurações). No Claude Desktop,
+abra Settings → Extensions → UnBBayes e escreva `~/Documents/unbbayes-calls.jsonl` em *Call log file*. Faça a sua pergunta e
+abra esse arquivo: ele tem uma linha para cada ferramenta que o Claude chamou. Um arquivo vazio quer dizer que os números não
+são do UnBBayes.
 
 ### Instale a skill
 

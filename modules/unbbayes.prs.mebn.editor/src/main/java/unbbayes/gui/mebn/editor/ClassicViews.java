@@ -17,7 +17,6 @@ import unbbayes.controller.mebn.MEBNController;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
-import unbbayes.gui.mebn.MTheoryViewPane;
 import unbbayes.gui.mebn.cpt.OpenTables;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
@@ -25,8 +24,7 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ssbn.EngineLock;
 
 /**
- * The classic editor's views that the new editor opens until it has its own (#2882, #2883): the MTheory view and the table
- * windows; and the new options (#2884). They need the classic window and its controller, so this makes one, the first time a
+ * The classic editor's table windows, which the new editor opens until it has its own (#2883); and the new options (#2884). They need the classic window and its controller, so this makes one, the first time a
  * view is asked for. That window is never shown. It has the new editor's {@link ModelController}, so an algorithm or a
  * knowledge base chosen in the options is the new editor's too.
  */
@@ -34,25 +32,22 @@ class ClassicViews {
 
 	private final ModelController commands;
 	private final Supplier<Window> owner;
-	private final Runnable backToModel;
 	private Hidden window;
 	private OptionsWindow options;
 	/** What the options were made with. */
 	private EditorPlugins optionPlugins;
 
 	/**
-	 * @param owner       gives the window that the options dialog belongs to; it may give null
-	 * @param backToModel what the MTheory view's <i>Edit</i> button does
+	 * @param owner gives the window that the options dialog belongs to; it may give null
 	 */
-	ClassicViews(ModelController commands, Supplier<Window> owner, Runnable backToModel) {
+	ClassicViews(ModelController commands, Supplier<Window> owner) {
 		this.commands = commands;
 		this.owner = owner;
-		this.backToModel = backToModel;
 	}
 
 	private MEBNNetworkWindow window() {
 		if (window == null) {
-			window = new Hidden(commands, backToModel);
+			window = new Hidden(commands);
 		}
 		return window;
 	}
@@ -70,18 +65,6 @@ class ClassicViews {
 	/** @return whether the options allow aliases of resident nodes for other types */
 	boolean allowsAliases() {
 		return window != null && controller().isPolymorphismEnabled();
-	}
-
-	/** @return the MTheory view of the model as it is now, taken out of its window */
-	JComponent mtheory() {
-		window().changeToMTheoryPane();
-		MTheoryViewPane view = window().getMtheoryViewPane();
-		view.setStatusVisible(false); // the editor has a status line
-		if (view.getParent() != null) {
-			view.getParent().remove(view); // the window's card layout hides what is taken out of it
-		}
-		view.setVisible(true);
-		return view;
 	}
 
 	/** Opens the window with a resident node's table. One that is open comes to the front and keeps what was typed. */
@@ -220,26 +203,23 @@ class ClassicViews {
 		controller().saveNetImage(canvas);
 	}
 
+	/** Asks for a file and saves what a component paints in it, as large as the component is. */
+	void savePicture(JComponent picture) {
+		controller().saveImage(picture, picture.getSize());
+	}
+
 	/** @return whether the classic window was made; a test asks */
 	boolean isMade() {
 		return window != null;
 	}
 
-	/** The classic window. Its <i>Edit</i> button goes back to the new editor's own view. */
+	/** The classic window, which only a subclass can make with the new editor's commands. */
 	private static class Hidden extends MEBNNetworkWindow {
 
 		private static final long serialVersionUID = 1L;
 
-		private final transient Runnable backToModel;
-
-		Hidden(ModelController commands, Runnable backToModel) {
+		Hidden(ModelController commands) {
 			super(commands);
-			this.backToModel = backToModel;
-		}
-
-		@Override
-		public void changeToMEBNEditionPane() {
-			backToModel.run();
 		}
 	}
 }

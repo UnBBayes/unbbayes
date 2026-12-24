@@ -55,6 +55,10 @@ export interface AccountContextValue {
   legacyLinks: ServiceInfo['legacyLinks'] | null;
   /** Goes up each time networks moved to the account, so a list of them can be read again. */
   keptTimes: number;
+  /** The address of this server's privacy notice; null if it has none (#3558). */
+  privacyNotice: string | null;
+  /** This server counts page views (#1398). */
+  countsVisits: boolean;
 }
 
 const nothing: AccountContextValue = {
@@ -74,6 +78,8 @@ const nothing: AccountContextValue = {
   wantShare: () => undefined,
   legacyLinks: null,
   keptTimes: 0,
+  privacyNotice: null,
+  countsVisits: false,
 };
 
 /** What the page before this one left to say. */
@@ -143,6 +149,8 @@ export function AccountProvider({
   const [keeping, setKeeping] = useState<Claimable[] | null>(null);
   const [keptTimes, setKeptTimes] = useState(0);
   const [legacyLinks, setLegacyLinks] = useState<ServiceInfo['legacyLinks'] | null>(null);
+  const [privacyNotice, setPrivacyNotice] = useState<string | null>(null);
+  const [countsVisits, setCountsVisits] = useState(false);
   const [shareWanted, setShareWanted] = useState(shareIsWanted);
   const wantShare = useCallback((wanted: boolean) => {
     const id = openNetwork();
@@ -182,6 +190,8 @@ export function AccountProvider({
         return;
       }
       setLegacyLinks(info?.legacyLinks ?? null);
+      setPrivacyNotice((info?.signIn === true && info.privacyNotice) || null);
+      setCountsVisits(Boolean(info?.analytics));
       if (info?.signIn !== true) {
         if (info) {
           forgetOtherAccounts(null);
@@ -305,6 +315,8 @@ export function AccountProvider({
       },
       legacyLinks,
       keptTimes,
+      privacyNotice,
+      countsVisits,
       explain: (error) => {
         if (error instanceof AccountError && error.code === 'recent_sign_in_required') {
           setDialog({ kind: 'again' });
@@ -318,7 +330,7 @@ export function AccountProvider({
     }),
     // go and reload are new functions on every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state, account, refresh, words, metLimit, refused, claimable, keptTimes, legacyLinks, shareWanted, wantShare],
+    [state, account, refresh, words, metLimit, refused, claimable, keptTimes, legacyLinks, shareWanted, wantShare, privacyNotice, countsVisits],
   );
 
   const closeKeep = () => {
@@ -352,7 +364,7 @@ export function AccountProvider({
     <AccountContext.Provider value={value}>
       {children}
       {state === 'on' && dialog && (
-        <SignInDialog messages={messages} account={account} reason={dialog} refresh={refresh}
+        <SignInDialog messages={messages} account={account} reason={dialog} refresh={refresh} privacyNotice={privacyNotice}
           onClose={() => {
             setDialog(null);
             wantShare(false);
