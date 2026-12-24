@@ -178,6 +178,7 @@ Click a node's name to open its inspector on the right.
 Decision nodes (D) and utility nodes (U) build influence diagrams. A decision's card shows the expected
 utility of each option, with the best one in bold. A utility node has one row of values per combination
 of its parents' states, edited in its inspector. Observing a decision's option fixes that decision.
+An option that says **impossible** can't be true together with the evidence, so it has no expected utility.
 
 ![The oil wildcatter: expected utilities of Test and Drill](../assets/user-guide/web/influence-diagram.png)
 

@@ -14,6 +14,7 @@ import org.json.JSONObject;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.numeric.OptionWeights;
 import unbbayes.prs.id.BestPlan;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.util.dseparation.impl.MSeparationUtility;
@@ -125,7 +126,9 @@ public final class AnalysisActions {
 					"For an influence diagram (a network with decision and utility nodes): the expected "
 							+ "utility of each option of each decision, given the session's evidence plus "
 							+ "any 'evidence' passed here, and the best option. A decision can be fixed to one "
-							+ "of its options with a state name; its other options then show 0. While a decision "
+							+ "of its options with a state name; its other options then show 0. An option under "
+							+ "which the evidence is impossible has null instead of a number, is listed in the "
+							+ "decision's impossible, and is never the best one. While a decision "
 							+ "is open, read what comes after it in bestPlan: the best choice of the next decision "
 							+ "for each result, the probabilities if those choices are made, or that a decision "
 							+ "comes first.",
@@ -162,11 +165,19 @@ public final class AnalysisActions {
 			JSONArray result = session.withEvidence(extra, new NetworkSession.Work<JSONArray>() {
 				public JSONArray call() throws ActionException {
 					JSONArray ret = new JSONArray();
+					Map<DecisionNode, Set<Integer>> ruledOut = OptionWeights.impossible(session.getNetwork());
 					for (DecisionNode decision : decisions) {
+						Set<Integer> impossible = ruledOut.getOrDefault(decision, Collections.<Integer>emptySet());
+						JSONArray names = new JSONArray();
 						JSONArray values = new JSONArray();
 						String best = null;
 						float bestValue = Float.NEGATIVE_INFINITY;
 						for (int i = 0; i < decision.getStatesSize(); i++) {
+							if (impossible.contains(i)) {
+								values.put(JSONObject.NULL); // the engine has a 0 here that is no expected utility (#3490)
+								names.put(decision.getStateAt(i));
+								continue;
+							}
 							float value = decision.getMarginalAt(i);
 							if (Float.isNaN(value) || Float.isInfinite(value)) {
 								throw NetworkSession.impossible(null);
@@ -180,7 +191,7 @@ public final class AnalysisActions {
 						Finding fixed = used.get(decision.getName());
 						ret.put(new JSONObject().put("node", decision.getName())
 								.put("options", new JSONArray(NetworkSession.states(decision)))
-								.put("expectedUtilities", values)
+								.put("expectedUtilities", values).put("impossible", names)
 								.put("best", fixed != null ? fixed.getState() : best)
 								.put("fixedByEvidence", fixed != null));
 					}
@@ -191,9 +202,12 @@ public final class AnalysisActions {
 			StringBuilder summary = new StringBuilder();
 			for (int i = 0; i < result.length(); i++) {
 				JSONObject decision = result.getJSONObject(i);
-				summary.append(i == 0 ? "" : " ").append("Best option for ").append(decision.getString("node"))
-						.append(": ").append(decision.getString("best")).append('.');
+				boolean onlyOne = decision.getJSONArray("impossible").length() == decision.getJSONArray("options").length() - 1
+						&& decision.getJSONArray("impossible").length() > 0;
+				summary.append(i == 0 ? "" : " ").append(onlyOne ? "Only option left for " : "Best option for ")
+						.append(decision.getString("node")).append(": ").append(decision.getString("best")).append('.');
 			}
+			summary.append(impossibleOptions(result));
 			if (bestPlan.length() > 0 && bestPlan.getJSONArray("nodes").length() > 1) {
 				String first = bestPlan.getString("firstOpenDecision");
 				summary.append(" The numbers in decisions for what comes after ").append(first)
@@ -203,6 +217,19 @@ public final class AnalysisActions {
 					.put("bestPlan", bestPlan.length() == 0 ? JSONObject.NULL : bestPlan)
 					.put("evidence", InferenceActions.evidenceJSON(used)).put("algorithm", InferenceActions.ALGORITHM);
 			return ok(summary.toString(), data, false);
+		}
+
+		/** @return a sentence with the options that the evidence rules out, or nothing if there are none */
+		private static String impossibleOptions(JSONArray decisions) {
+			List<String> options = new ArrayList<String>();
+			for (int i = 0; i < decisions.length(); i++) {
+				JSONObject decision = decisions.getJSONObject(i);
+				for (Object option : decision.getJSONArray("impossible")) {
+					options.add(decision.getString("node") + " = " + option);
+				}
+			}
+			return options.isEmpty() ? ""
+					: " Impossible with this evidence, so without an expected utility: " + String.join(", ", options) + ".";
 		}
 
 		/** Writes a plan (#627) into {@code into}, which stays empty if no decision is open. */

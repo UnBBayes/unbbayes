@@ -67,12 +67,6 @@ class EditorController extends NetworkController implements MFragCommands {
 	private void delete(Object element) {
 		if (element instanceof ResidentNode) {
 			beforeDeleting.accept((ResidentNode) element);
-			MFrag mfrag = ((ResidentNode) element).getMFrag();
-			for (Edge arc : new ArrayList<Edge>(mfrag.getEdges())) {
-				if (arc.getDestinationNode() == element && arc.getOriginNode() instanceof InputNode) {
-					mfrag.removeEdge(arc); // the node forgets these arcs itself, but leaves them in the MFrag (#3425)
-				}
-			}
 		}
 		commands.delete(element);
 	}

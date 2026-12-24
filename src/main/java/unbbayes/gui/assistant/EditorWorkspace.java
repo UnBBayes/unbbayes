@@ -5,6 +5,7 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -35,6 +36,8 @@ import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.OptionWeights;
+import unbbayes.prs.id.DecisionNode;
 
 /**
  * The assistant's tools on the network open in an editor window (issue #489).
@@ -420,6 +423,7 @@ public class EditorWorkspace implements Workspace {
 			JunctionTreeAlgorithm.checkEvidence(sen.getInferenceAlgorithm());
 		} catch (Exception e) {
 			sen.getInferenceAlgorithm().reset(); // leave the window at the priors, not half-propagated
+			sen.showFindings(false);
 			window.getEvidenceTree().updateTree(true);
 			if (e instanceof ImpossibleEvidenceException && ((ImpossibleEvidenceException) e).isTooImprobable()) {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS,
@@ -430,6 +434,7 @@ public class EditorWorkspace implements Workspace {
 					"this evidence is impossible in the network: " + e.getMessage(),
 					"Its probability is 0; choose other states.", e);
 		}
+		sen.showFindings(true);
 		window.getEvidenceTree().updateTree(false);
 		window.getGraphPane().repaint();
 
@@ -441,6 +446,7 @@ public class EditorWorkspace implements Workspace {
 			summary.append(summary.length() == 0 ? "" : ", ").append(finding.getKey().getName()).append(" = ").append(state);
 		}
 		JSONArray posteriors = new JSONArray();
+		Map<DecisionNode, Set<Integer>> impossible = OptionWeights.impossible(net);
 		JSONArray targets = args.optJSONArray("targets");
 		List<Node> nodes = new ArrayList<Node>();
 		if (targets != null && targets.length() > 0) {
@@ -455,8 +461,9 @@ public class EditorWorkspace implements Workspace {
 				continue;
 			}
 			JSONArray p = new JSONArray();
+			Set<Integer> without = impossible.getOrDefault(node, Collections.<Integer>emptySet());
 			for (int i = 0; i < node.getStatesSize(); i++) {
-				p.put(((TreeVariable) node).getMarginalAt(i));
+				p.put(without.contains(i) ? JSONObject.NULL : (Object) ((TreeVariable) node).getMarginalAt(i)); // no number (#3490)
 			}
 			posteriors.put(new JSONObject().put("node", node.getName())
 					.put("states", new JSONArray(NetworkSession.states(node))).put("probabilities", p));

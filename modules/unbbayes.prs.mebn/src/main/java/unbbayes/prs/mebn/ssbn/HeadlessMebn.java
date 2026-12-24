@@ -318,6 +318,7 @@ public final class HeadlessMebn {
 		private final String modelSha256;
 		private final String knowledgeBaseSha256;
 		private final String findingsSha256;
+		private List<String> warnings = Collections.emptyList();
 		private SortedMap<String, NodeTable> nodeTables = Collections.unmodifiableSortedMap(new TreeMap<String, NodeTable>());
 
 		private List<String> knowledgeBaseProblems = Collections.emptyList();
@@ -392,6 +393,14 @@ public final class HeadlessMebn {
 			return helperNodes;
 		}
 
+		/**
+		 * @return what may make the answers wrong although they were computed, in the user's language: such as a table that names a variable
+		 *         its MFrag doesn't have (#3472); usually empty
+		 */
+		public List<String> getWarnings() {
+			return warnings;
+		}
+
 		/** @return the number of variables in the largest clique of the SSBN's junction tree */
 		public int getLargestClique() {
 			return largestClique;
@@ -433,7 +442,8 @@ public final class HeadlessMebn {
 		 *         "knowledgeBaseSha256":..,"findingsSha256":..},"answers":[{"node":..,"arguments":[..],"ssbnNode":..,
 		 *         "states":[..],"marginals":[..],"precision":..}]}}; marginals are the float32 values written in their shortest
 		 *         decimal form, unless the answer's own precision is float64 (#2792). A network with helper nodes (#2593) also has
-		 *         {@code "helperNodes":h} after {@code "nodes"}.
+		 *         {@code "helperNodes":h} after {@code "nodes"}. If there are {@link #getWarnings() warnings}, {@code "warnings":[..]}
+		 *         comes before "answers"
 		 */
 		public String toJson() {
 			StringBuilder sb = new StringBuilder();
@@ -446,7 +456,11 @@ public final class HeadlessMebn {
 					.append("},\"provenance\":{\"engineVersion\":").append(quote(engineVersion()))
 					.append(",\"buildId\":").append(quote(buildId)).append(",\"modelSha256\":").append(quote(modelSha256))
 					.append(",\"knowledgeBaseSha256\":").append(quote(knowledgeBaseSha256))
-					.append(",\"findingsSha256\":").append(quote(findingsSha256)).append("},\"answers\":[");
+					.append(",\"findingsSha256\":").append(quote(findingsSha256)).append('}');
+			for (int i = 0; i < warnings.size(); i++) {
+				sb.append(i == 0 ? ",\"warnings\":[" : ",").append(quote(warnings.get(i))).append(i == warnings.size() - 1 ? "]" : "");
+			}
+			sb.append(",\"answers\":[");
 			for (int i = 0; i < answers.size(); i++) {
 				Answer a = answers.get(i);
 				if (i > 0) {
@@ -805,15 +819,16 @@ public final class HeadlessMebn {
 		} catch (FindingsFile.UnreadableException e) {
 			throw new HeadlessMebnException(ErrorCode.BAD_INPUT, e.getMessage(), e);
 		}
-		if (!load.getUnread().isEmpty()) {
-			throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The findings of these nodes couldn't be read: " + load.getUnread());
-		}
 		if (!load.getDifferences().isEmpty()) {
 			// a call can't be asked which values win, so it doesn't choose in silence
 			throw new HeadlessMebnException(ErrorCode.BAD_INPUT, file.getName() + " has another value than the model: "
 					+ load.getDifferences());
 		}
 		load.apply(null);
+		load.complete(kb); // the model can have findings of its own: getMebn() gives it to a script
+		if (!load.getUnread().isEmpty()) {
+			throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The findings of these nodes couldn't be read: " + load.getUnread());
+		}
 		for (FindingsLoad.Problem problem : load.getProblems()) {
 			problems.add(problem.getLines().isEmpty() ? problem.toString() : "Line "
 					+ problem.getLines().toString().replaceAll("[\\[\\]]", "") + ": " + problem);
@@ -896,7 +911,7 @@ public final class HeadlessMebn {
 				} else {
 					// The file's findings go onto the resident nodes, which is where the generator reads evidence, as the editors do. Without
 					// it a fact of the file such as StarshipClass(ST1) = Freighter never reaches the SSBN (#2406 review). What it adds is
-					// taken off in finally. The knowledge base keeps what was read: the model of a call has no findings of its own.
+					// taken off in finally. The model's own findings go into the knowledge base too, which the context nodes ask.
 					snapshot = new ModelSnapshot(mebn);
 					loadFile(mebn, kb, model.knowledgeBaseFile, problems);
 				}
@@ -1259,6 +1274,11 @@ public final class HeadlessMebn {
 		Result result = new Result(answers, opt.prune, opt.doublePosterior, net.getNodeCount() - ssbn.getHelperNodes().size(),
 				ssbn.getHelperNodes().size(), largest, largestCells, totalCells, model,
 				findingsHash);
+		List<String> warnings = new ArrayList<String>();
+		for (SSBNWarning warning : ssbn.getWarningList() == null ? new ArrayList<SSBNWarning>() : ssbn.getWarningList()) {
+			warnings.add(warning.getExplanation() + "\n" + warning.getDetalhedExplanation());
+		}
+		result.warnings = Collections.unmodifiableList(warnings);
 		if (opt.nodeTables) {
 			result.nodeTables = Collections.unmodifiableSortedMap(nodeTables(net, ssbn.getHelperNodes()));
 		}

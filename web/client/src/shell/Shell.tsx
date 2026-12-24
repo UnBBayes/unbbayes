@@ -5,6 +5,7 @@ import * as Menu from '@radix-ui/react-dropdown-menu';
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 import { AccountControl } from '../account/AccountControl';
+import { onlyExplains, type Explain } from '../account/ViewOnly';
 import type { Messages } from '../i18n';
 import { ThemeToggle } from '../theme/ThemeToggle';
 import { BrandMark } from './BrandMark';
@@ -13,8 +14,10 @@ import { Tip } from './Tip';
 
 export interface TopBarProps {
   messages: Messages;
-  /** The network's name, or the app's while it loads. */
+  /** The network's name, or the app's while it loads. Empty on a page that has its heading in its text. */
   title: string;
+  /** Beside the title. */
+  badge?: ReactNode;
   /** Buttons for the network shown, before the export menu. */
   actions?: ReactNode;
   /** Export links; no menu while there is nothing to export. */
@@ -141,7 +144,7 @@ function useAfterClose() {
   };
 }
 
-export function TopBar({ messages, title, actions, exports, exportHint, onShortcuts, homeHref, fileItems, onRename, renaming = false, onRenaming }: TopBarProps) {
+export function TopBar({ messages, title, badge, actions, exports, exportHint, onShortcuts, homeHref, fileItems, onRename, renaming = false, onRenaming }: TopBarProps) {
   const file = useAfterClose();
   const help = useAfterClose();
   return (
@@ -159,8 +162,9 @@ export function TopBar({ messages, title, actions, exports, exportHint, onShortc
       {onRename && onRenaming ? (
         <TitleEdit messages={messages} title={title} renaming={renaming} onRenaming={onRenaming} onRename={onRename} />
       ) : (
-        <h1 className="ub-title">{title}</h1>
+        title && <h1 className="ub-title">{title}</h1>
       )}
+      {badge}
       <div className="ub-spacer" />
       {actions}
       {fileItems && fileItems.length > 0 && (
@@ -256,6 +260,8 @@ export interface RailTool {
   label: string;
   active?: boolean;
   disabled?: boolean;
+  /** Set for a tool the person may not use: a click says why (#1349). */
+  explain?: Explain;
   onClick: () => void;
 }
 
@@ -274,6 +280,7 @@ export function ToolRail({ messages, groups }: { messages: Messages; groups: Rai
                 aria-pressed={tool.active === undefined ? undefined : tool.active}
                 disabled={tool.disabled}
                 onClick={tool.onClick}
+                {...(tool.explain && onlyExplains(tool.explain))}
               >
                 <Icon name={tool.icon} size={18} />
               </button>

@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 
 import org.json.JSONObject;
 import org.junit.Test;
@@ -22,6 +23,8 @@ import unbbayes.learning.StructureConstraints;
 import unbbayes.learning.TextModeConstructionController;
 import unbbayes.learning.TextModeLearningToolkit;
 import unbbayes.learning.api.LearningProblem.Kind;
+import unbbayes.learning.api.LearningResult.NoShares;
+import unbbayes.learning.bootstrap.ArcStrengthsKnowledgeTest;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -39,9 +42,14 @@ public class ReviewModelTest {
 		List<LearnedArc> learned = new ArrayList<LearnedArc>();
 		for (String arc : arcs) {
 			String from = arc.substring(0, 1), to = arc.substring(arc.length() - 1);
-			learned.add(new LearnedArc(from, to, !arc.contains(">"), facts.isRequired(from, to)));
+			learned.add(new LearnedArc(from, to, !arc.contains(">"), facts.isRequired(from, to),
+					OptionalDouble.empty()));
 		}
-		return new ReviewModel(new LearningResult(LearningRequest.of(data).knowledge(facts).build(), learned));
+		return new ReviewModel(result(LearningRequest.of(data).knowledge(facts).build(), learned));
+	}
+
+	private static LearningResult result(LearningRequest request, List<LearnedArc> arcs) {
+		return new LearningResult(new LearningRun(request), arcs, NoShares.NOT_ASKED_FOR, 0, null);
 	}
 
 	private static ReviewModel review(String... arcs) {
@@ -159,7 +167,7 @@ public class ReviewModelTest {
 		kit.runParameterLearning(data.getVariablesList(), data.getMatrix(), data.getRepeatingRows(), data.getCaseNumber());
 		ProbabilisticNetwork today = kit.getLearnedNet();
 
-		LearningResult result = new LearningRun(LearningRequest.of(LearningData.read(CHEST)).build()).learn();
+		LearningResult result = new LearningRun(LearningRequest.of(LearningData.read(CHEST)).resamples(0).build()).learn();
 		for (ProbabilisticNetwork network : Arrays.asList(result.createNetwork(), new ReviewModel(result).createNetwork())) {
 			assertEquals(today.getNodeCount(), network.getNodeCount());
 			assertEquals(today.getEdges().size(), network.getEdges().size());
@@ -184,7 +192,7 @@ public class ReviewModelTest {
 	@Test
 	public void theNetworkHasTheChanges() throws Exception {
 		LearningRequest request = LearningRequest.of(LearningData.read(CHEST)).method(LearningMethod.K2)
-				.variables(Arrays.asList("Fumante", "Bronquite", "XRay")).build();
+				.variables(Arrays.asList("Fumante", "Bronquite", "XRay")).resamples(0).build();
 		ReviewModel review = new ReviewModel(new LearningRun(request).learn());
 		review.direct("Bronquite", "Fumante");
 		review.add("Bronquite", "XRay");
@@ -199,7 +207,7 @@ public class ReviewModelTest {
 		DataTable table = new DataTable("t", Arrays.asList("a", "b"), Arrays.asList(new String[] { "x", "x" },
 				new String[] { "x", null }, new String[] { "x", null }, new String[] { "y", "y" }));
 		LearningRequest request = LearningRequest.of(LearningData.of(table, false)).build();
-		ProbabilisticNetwork network = new LearningResult(request, new ArrayList<LearnedArc>()).createNetwork();
+		ProbabilisticNetwork network = result(request, new ArrayList<LearnedArc>()).createNetwork();
 		assertEquals(4 / 6f, ((ProbabilisticNode) network.getNode("a")).getProbabilityFunction().getValue(0), 1e-6);
 	}
 
@@ -207,12 +215,185 @@ public class ReviewModelTest {
 	public void theNoteSaysThatItCameFromAFile() throws Exception {
 		LearningData data = LearningData.from(new File("examples/contact-lenses3.txt")).countColumn("tot").read();
 		LearningRequest request = LearningRequest.of(data).variables(Arrays.asList("age", "contact")).build();
-		ProbabilisticNetwork network = new LearningResult(request, new ArrayList<LearnedArc>()).createNetwork();
+		ProbabilisticNetwork network = result(request, new ArrayList<LearnedArc>()).createNetwork();
 		JSONObject note = new JSONObject((String) network.getProperty(LearnedFromFileNote.PROPERTY));
 		assertEquals("[\"age\",\"contact\"]", note.getJSONArray("columns").toString());
 		// the counts 1 to 24 are 300 cases, and the 8 young ones are the first
 		assertEquals(37 / 303f, ((ProbabilisticNode) network.getNode("age")).getProbabilityFunction().getValue(0), 1e-6);
 
 		assertNull(review("a>b").createNetwork().getProperty(LearnedFromFileNote.PROPERTY));
+	}
+
+	/** A review with shares; {@code "a>b 0.9"}. Those that start with {@code !} are pairs without an arc. */
+	private static LearningResult withShares(LearningRun run, String... arcs) {
+		List<LearnedArc> learned = new ArrayList<LearnedArc>();
+		double[][] weight = new double[4][4];
+		for (String arc : arcs) {
+			String two = arc.substring(0, arc.indexOf(' ')).replace("!", "");
+			String from = two.substring(0, 1), to = two.substring(2);
+			weight["abcd".indexOf(from)]["abcd".indexOf(to)] = 100 * Double.parseDouble(arc.substring(arc.indexOf(' ')));
+			if (!arc.startsWith("!")) {
+				learned.add(new LearnedArc(from, to, !two.contains(">"),
+						run.getRequest().getKnowledge().isRequired(from, to), OptionalDouble.empty()));
+			}
+		}
+		return new LearningResult(run, learned,
+				ArcStrengthsKnowledgeTest.strengths(new String[] { "a", "b", "c", "d" }, weight, 100));
+	}
+
+	private static LearningRun run(StructureConstraints facts) {
+		LearningData data = LearningData.of(new DataTable("t", Arrays.asList("a", "b", "c", "d"),
+				Arrays.asList(new String[] { "x", "x", "x", "x" }, new String[] { "y", "y", "y", "y" })), false);
+		return new LearningRun(LearningRequest.of(data).knowledge(facts).build());
+	}
+
+	private static void assertLeftOut(ReviewModel review, String... expected) {
+		List<String> pairs = new ArrayList<String>();
+		for (LeftOutPair pair : review.getLeftOut()) {
+			pairs.add(pair.getFrom() + pair.getTo() + " " + pair.getStrength());
+		}
+		assertEquals(Arrays.asList(expected), pairs);
+	}
+
+	@Test
+	public void weakArcsAreLeftOutAndComeBack() {
+		ReviewModel review = new ReviewModel(withShares(run(new StructureConstraints()), "a>b 0.9", "a>c 0.4", "b>c 0.5",
+				"a>d 0.7", "!d>c 0.2"));
+		assertLeftOut(review, "dc 0.2");
+		review.leaveOutBelow(0.5);
+		assertArcs(review, "a>b", "b>c", "a>d"); // 0.5 isn't below 0.5
+		assertLeftOut(review, "ac 0.4", "dc 0.2");
+		review.leaveOutBelow(0.8);
+		assertArcs(review, "a>b");
+		review.leaveOutBelow(0.5);
+		assertArcs(review, "a>b", "b>c", "a>d");
+		review.leaveOutBelow(0);
+		assertArcs(review, "a>b", "a>c", "b>c", "a>d"); // in the order of the table
+		review.undo();
+		review.undo();
+		assertArcs(review, "a>b");
+		assertFalse(review.remove("a", "b").isPresent());
+		review.leaveOutBelow(0);
+		assertArcs(review, "a>c", "b>c", "a>d");
+		assertLeftOut(review, "ab 0.9", "dc 0.2");
+	}
+
+	@Test
+	public void theLevelNeverTakesAnArcOfThePerson() {
+		ReviewModel review = new ReviewModel(withShares(run(new StructureConstraints().require("a", "b")), "a>b 0.1",
+				"a-c 0.1", "b>d 0.1", "!d>c 0.2"));
+		review.direct("a", "c");
+		review.add("d", "c");
+		review.leaveOutBelow(1);
+		assertArcs(review, "a>b", "a>c", "d>c");
+		assertFalse("brought back", review.add("b", "d").isPresent());
+		review.leaveOutBelow(0.5);
+		assertArcs(review, "a>b", "a>c", "d>c", "b>d");
+		assertEquals(0.2, LearnedArc.find(review.getArcs(), "c", "d").getStrength().getAsDouble(), 0);
+	}
+
+	@Test
+	public void anArcThatWouldCloseACircleStaysOut() {
+		ReviewModel review = new ReviewModel(withShares(run(new StructureConstraints()), "a>b 0.9", "b>c 0.3"));
+		review.leaveOutBelow(0.5);
+		assertFalse(review.add("c", "a").isPresent());
+		review.leaveOutBelow(0);
+		assertArcs(review, "c>a", "a>b");
+		assertLeftOut(review, "bc 0.3");
+		assertFalse(review.remove("c", "a").isPresent());
+		review.leaveOutBelow(0.1);
+		assertArcs(review, "a>b", "b>c");
+	}
+
+	/** b - c is out when a -> b comes to point the other way, and has to fit when it comes back. */
+	@Test
+	public void anArcThatIsOutTurnsWithTheOthers() {
+		ReviewModel review = new ReviewModel(withShares(run(new StructureConstraints()), "a-b 0.9", "b-c 0.3"));
+		review.leaveOutBelow(0.5);
+		review.direct("a", "b");
+		review.undo();
+		review.leaveOutBelow(0);
+		assertArcs(review, "a-b", "b-c");
+		review = new ReviewModel(withShares(run(new StructureConstraints()), "b-a 0.3", "b-c 0.9"));
+		review.leaveOutBelow(0.5);
+		assertFalse(review.direct("c", "b").isPresent());
+		assertArcs(review, "c>b");
+		review.leaveOutBelow(0);
+		assertArcs(review, "b>a", "c>b");
+	}
+
+	@Test
+	public void sharesComeLaterAndTheChangesStay() {
+		LearningRun run = run(new StructureConstraints());
+		String[] learned = { "a>b 0.9", "a>c 0.2", "b>d 0.3", "!d>c 0.2" };
+		LearningResult done = withShares(run, learned);
+		List<LearnedArc> without = new ArrayList<LearnedArc>();
+		for (LearnedArc arc : done.getArcs()) {
+			without.add(arc.withStrength(OptionalDouble.empty()));
+		}
+		ReviewModel review = new ReviewModel(new LearningResult(run, without, NoShares.NOT_READY, 0, null));
+		review.leaveOutBelow(0.5);
+		assertArcs(review, "a>b", "a>c", "b>d");
+		review.direct("d", "b");
+		review.remove("a", "b");
+		review.undo();
+		assertTrue(review.getLeftOut().isEmpty());
+		review.useShares(done);
+		assertArcs(review, "a>b", "d>b"); // a -> c waited for its share, and the person turned d -> b
+		assertLeftOut(review, "ac 0.2", "dc 0.2");
+		assertEquals(0.3, review.getArcs().get(1).getStrength().getAsDouble(), 0);
+		review.redo();
+		assertArcs(review, "d>b");
+		review.undo();
+		review.undo();
+		assertArcs(review, "a>b");
+		review.undo();
+		assertArcs(review, "a>b", "a>c", "b>d");
+		assertEquals(0.2, review.getArcs().get(1).getStrength().getAsDouble(), 0);
+		assertFalse("the shares aren't a step", review.canUndo());
+		try {
+			review.useShares(withShares(run(new StructureConstraints()), learned));
+			fail("shares of another run");
+		} catch (IllegalArgumentException expected) {
+			// they could be about other arcs
+		}
+	}
+
+	/** b -> c stays out because of c -> a, so the shares must not bring it back. */
+	@Test(timeout = 60000)
+	public void theSameSharesAgainChangeNothing() throws Exception {
+		LearningResult result = withShares(run(new StructureConstraints()), "a>b 0.9", "b>c 0.3");
+		ReviewModel review = new ReviewModel(result);
+		review.leaveOutBelow(0.5);
+		review.add("c", "a");
+		review.leaveOutBelow(0);
+		review.useShares(result);
+		assertArcs(review, "c>a", "a>b");
+		review.createNetwork().compile();
+		review.undo();
+		review.redo();
+		assertArcs(review, "c>a", "a>b");
+	}
+
+	@Test
+	public void anArcOfThePersonHasTheShareZeroIfNoResampleHasIt() {
+		ReviewModel review = new ReviewModel(withShares(run(new StructureConstraints())));
+		assertFalse(review.add("a", "b").isPresent());
+		assertEquals(0, review.getArcs().get(0).getStrength().getAsDouble(), 0);
+	}
+
+	@Test
+	public void aShareIsFromZeroToOne() {
+		ReviewModel review = review("a>b");
+		for (double wrong : new double[] { -0.1, 1.1, Double.NaN }) {
+			try {
+				review.leaveOutBelow(wrong);
+				fail("took " + wrong);
+			} catch (IllegalArgumentException expected) {
+				// not a share
+			}
+		}
+		review.leaveOutBelow(0.5);
+		assertArcs(review, "a>b"); // it has no share
 	}
 }

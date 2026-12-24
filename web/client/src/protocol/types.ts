@@ -2,6 +2,7 @@
 // (unbbayes.web.editing.EditingHandler, unbbayes.web.network.NetworkState; issues #755, #765).
 
 import type { GuestLimit } from '../account/account';
+import type { Shared } from '../account/sharing';
 
 /** A finding: an observed state, a ruled-out state, or soft evidence (one weight per state). */
 /** One row of a conditional likelihood (#966): a combination of the given nodes' states and a weight per state. */
@@ -154,7 +155,7 @@ export interface BeliefsMessage {
 
 export type ServerMessage =
   | ({ type: 'state' } & NetworkDoc)
-  | { type: 'ready'; networkId: string; version: number; /** Only the owner token's holder may rename (#2972). */ renameNeedsToken?: boolean; /** A guest's network, with a guest's limits (#1348). */ guest?: boolean; /** Made before accounts, so everyone with its link can open it (#1349). */ legacy?: boolean; /** When that stops, if the operator set a date. */ linkEnds?: string; /** The share link that opened it, and what it lets this browser do (#1349). */ shared?: { role: string } }
+  | { type: 'ready'; networkId: string; version: number; /** Only the owner token's holder may rename (#2972). */ renameNeedsToken?: boolean; /** A guest's network, with a guest's limits (#1348). */ guest?: boolean; /** Made before accounts, so everyone with its link can open it (#1349). */ legacy?: boolean; /** When that stops, if the operator set a date. */ linkEnds?: string; /** Somebody else's network, by a share link or joined (#1349). */ shared?: Shared }
   | OpMessage
   | OpAnswer
   | BeliefsMessage

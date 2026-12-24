@@ -247,8 +247,10 @@ public class ModelController {
 		// the engine first: when it is busy, nothing changes
 		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
 			load.apply(choice);
-			if (load.hadFindings()) {
-				resetKnowledgeBase(); // it has only what was read
+			if (!load.getDifferences().isEmpty()) {
+				resetKnowledgeBase(); // it has the values that were read, and some may have lost
+			} else if (load.hadFindings()) {
+				load.complete(getKnowledgeBase()); // it has only what was read
 			}
 		} finally {
 			keepSaved(changed);

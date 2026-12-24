@@ -13,6 +13,9 @@ final class StandardNormal {
 	private static final double[] WEIGHT = { 0.2955242247147529, 0.2692667193099963, 0.2190863625159820, 0.1494513491505806,
 			0.0666713443086881 };
 
+	/** so many standard deviations out, the density is still far from the end of a double's range */
+	private static final double FAR = 30;
+
 	private StandardNormal() {
 	}
 
@@ -87,11 +90,37 @@ final class StandardNormal {
 
 	/** @return the mean of the values between a and b */
 	static double meanBetween(double a, double b) {
+		if (b < -FAR) {
+			return -meanBetween(-b, -a);
+		}
+		if (a > FAR) { // a density is too small for a double there: everything is relative to the one at a
+			if (isNarrow(a, b)) {
+				return a + distanceFrom(a, b);
+			}
+			double log = logBetween(a, b);
+			return Math.min(b, Math.max(a, Math.exp(logDensity(a) - log) - Math.exp(logDensity(b) - log)));
+		}
 		if (isNarrow(a, b)) {
 			return a + integrate(a, b, true) / integrate(a, b, false);
 		}
 		double mean = (density(a) - density(b)) / between(a, b);
 		return Math.min(b, Math.max(a, mean));
+	}
+
+	/** @return the mean distance of the values between a and b from a, for a narrow interval far out */
+	private static double distanceFrom(double a, double b) {
+		double half = (b - a) / 2;
+		double all = 0;
+		double sum = 0;
+		for (int i = 0; i < NODE.length; i++) {
+			for (int side = -1; side <= 1; side += 2) {
+				double distance = half * (1 + side * NODE[i]);
+				double each = WEIGHT[i] * Math.exp(-distance * (a + distance / 2));
+				all += each;
+				sum += each * distance;
+			}
+		}
+		return sum / all;
 	}
 
 	/** Whether the density changes so little from a to b that a difference of two tails would lose digits. */

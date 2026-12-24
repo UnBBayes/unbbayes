@@ -61,6 +61,8 @@ public class Resources extends ListResourceBundle {
 		{"contextInputNodeProblem", "Evaluation of context nodes fail because don't found all entities that match the ordinary variables."}, 
 		{"OVProblemResidentChild", "Entity instance fault for evaluation the resident node child"}, 
 		{"contextNodeFailure", "The context nodes of an MFrag instance could not be evaluated, so it uses the default distribution."}, 
+		{"unknownVariableInTable", "A probability table names a variable that its MFrag doesn't have, perhaps because the variable was renamed.\nThe answer may leave out evidence. Please correct the name in the table, and ask again."},
+		{"tableOfNode", "Table of {0} in {1}"},
 		
 		//MFragContextFailException
 		{"EmptyTree", "The new values for context node ordinary variables are inconsistent with previous. Empty evaluation tree."},

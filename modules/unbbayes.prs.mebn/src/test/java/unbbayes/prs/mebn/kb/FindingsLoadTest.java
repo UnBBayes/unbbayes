@@ -277,6 +277,37 @@ public class FindingsLoadTest {
 		assertEquals(Arrays.asList("ST5=Cruiser", "ST6=Frigate"), of(model, "StarshipClass"));
 	}
 
+	private void onTheModel(String node, String entity, String state) {
+		ResidentNode resident = model.getDomainResidentNode(node);
+		resident.addRandomVariableFinding(new RandomVariableFinding(resident,
+				new ObjectEntityInstance[] {model.getObjectEntityContainer().getEntityInstanceByName(entity)},
+				resident.getPossibleValueByName(state).getState(), model));
+	}
+
+	/** A rule of the file can need a finding that the model had before, and the knowledge base has both kinds after the load. */
+	@Test
+	public void aRuleUsesWhatTheModelHadBefore() throws Exception {
+		load(file("(ASSERT (STARSHIP_LABEL ST5))", "(ASSERT (STARSHIP_LABEL ST6))"));
+		onTheModel("StarshipClass", "ST5", "Cruiser");
+		FindingsLoad load = load(file("(ASSERT (= (STARSHIPCLASS ST6) CRUISER))", "(ASSERT (= (STARSHIPCLASS ST5) CRUISER))",
+				"(ASSERT (FORALL (?S) (=> (= (STARSHIPCLASS ?S) CRUISER) (= (OPERATORSPECIES ?S) KLINGON))))"));
+		assertTrue(problems(load).toString(), load.getProblems().isEmpty());
+		assertEquals(Arrays.asList("ST5=Cruiser", "ST6=Cruiser"), of(model, "StarshipClass"));
+		assertEquals(Arrays.asList("ST5=Klingon", "ST6=Klingon"), of(model, "OperatorSpecies"));
+	}
+
+	/** Only the model's finding makes the rules say something, and they say two things: neither is used, and the list tells. */
+	@Test
+	public void rulesThatGiveTwoValuesWithTheModelsFindingAreSaid() throws Exception {
+		load(file("(ASSERT (STARSHIP_LABEL ST5))"));
+		onTheModel("StarshipClass", "ST5", "Cruiser");
+		FindingsLoad load = load(file("(ASSERT (FORALL (?S) (=> (= (STARSHIPCLASS ?S) CRUISER) (= (OPERATORSPECIES ?S) KLINGON))))",
+				"(ASSERT (FORALL (?S) (=> (= (STARSHIPCLASS ?S) CRUISER) (= (OPERATORSPECIES ?S) ROMULAN))))"));
+		assertEquals(Collections.<String>emptyList(), of(model, "OperatorSpecies"));
+		assertEquals(Arrays.asList("[] OperatorSpecies(ST5): the file has two values for it"), problems(load));
+		assertEquals(Arrays.asList("ST5=Cruiser"), of(model, "StarshipClass"));
+	}
+
 	@Test
 	public void aProgramGetsTheListWithItsAnswers() throws Exception {
 		HeadlessMebn.Model loaded = HeadlessMebn.load(MODEL, situation(folder, "(ASSERT (= (STARSHIPCLASS ST3) TUGBOAT))"));

@@ -79,16 +79,16 @@ export interface NodePanelProps {
 }
 
 export function NodePanel({ store, messages, node: name, onRenamed, onSoftEvidence, onConditional }: NodePanelProps) {
-  const { doc, status } = useNetwork(store);
+  const { doc, status, viewOnly } = useNetwork(store);
   const node = doc?.nodes.find((n) => n.name === name);
   if (!doc || !node) {
     return null;
   }
   // a new key per node, so drafts never leak from one node to another
-  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} closed={status === 'closed'} onRenamed={onRenamed} onSoftEvidence={onSoftEvidence} onConditional={onConditional} />;
+  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} closed={status === 'closed' || viewOnly} viewOnly={viewOnly} onRenamed={onRenamed} onSoftEvidence={onSoftEvidence} onConditional={onConditional} />;
 }
 
-function Panel({ store, messages, doc, node, closed, onRenamed, onSoftEvidence, onConditional }: { store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; closed: boolean; onRenamed?: (n: string) => void; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void }) {
+function Panel({ store, messages, doc, node, closed, viewOnly, onRenamed, onSoftEvidence, onConditional }: { store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; closed: boolean; viewOnly: boolean; onRenamed?: (n: string) => void; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void }) {
   const send = (op: { action: string; args: Record<string, unknown> }) => void store.edit(op.action, op.args);
   return (
     <aside className="node-panel" aria-label={messages.panelLabel(node.name)}>
@@ -97,7 +97,8 @@ function Panel({ store, messages, doc, node, closed, onRenamed, onSoftEvidence, 
         <span className="panel-title">{node.name}</span>
         <span className="panel-kind">{messages.nodeKind(node.type)}</span>
       </header>
-      {/* no edit can be made any more: signed out, no access or deleted (#3075). What was typed stays, to copy it */}
+      {viewOnly && <p className="panel-view-only">{messages.account.viewOnlyWhy}</p>}
+      {/* no edit can be made any more: signed out, no access or deleted (#3075), or none may be made (#1349). What was typed stays, to copy it */}
       <fieldset className="panel-fields" disabled={closed}>
       <DetailsSection node={node} messages={messages} onSave={(newName, description) => {
         send(renameOp(node, newName, description));
@@ -112,6 +113,7 @@ function Panel({ store, messages, doc, node, closed, onRenamed, onSoftEvidence, 
         <EvidenceSection finding={doc.evidence[node.name] ?? null} node={node} messages={messages} onSoftEvidence={onSoftEvidence} onConditional={onConditional} onClear={() => send({ action: 'clear_evidence', args: { nodes: [node.name] } })} />
       )}
       {node.type === 'chance' && <ExplanationSection doc={doc} node={node} messages={messages} onApply={send} />}
+      </fieldset>
       {node.type === 'continuous' ? (
         <DistributionSection node={node} messages={messages} />
       ) : (
@@ -122,13 +124,14 @@ function Panel({ store, messages, doc, node, closed, onRenamed, onSoftEvidence, 
         ) : !node.table ? (
           <p role="status">{messages.tableLoading}</p>
         ) : node.type === 'utility' ? (
-          <UtilityTableSection node={node} table={node.table} messages={messages} onApply={(draft) => send(setUtilityOp(node.name, draft))} />
+          <fieldset className="panel-fields" disabled={closed}>
+            <UtilityTableSection node={node} table={node.table} messages={messages} onApply={(draft) => send(setUtilityOp(node.name, draft))} />
+          </fieldset>
         ) : (
-          <TableSection node={node} table={node.table} messages={messages} onApply={(draft) => send(setCptOp(node.name, draft))} />
+          <TableSection node={node} table={node.table} messages={messages} closed={closed} viewOnly={viewOnly} onApply={(draft) => send(setCptOp(node.name, draft))} />
         )}
       </section>
       )}
-      </fieldset>
     </aside>
   );
 }
@@ -491,7 +494,7 @@ function StatesSection({ doc, node, messages, onApply, closed }: { doc: NetworkD
 const features = tableFeatures({});
 const column = createColumnHelper<typeof features, DraftRow>();
 
-function TableSection({ node, table, messages, onApply }: { node: NetworkNode; table: NodeTable; messages: Messages; onApply: (draft: DraftRow[]) => void }) {
+function TableSection({ node, table, messages, closed, viewOnly, onApply }: { node: NetworkNode; table: NodeTable; messages: Messages; closed: boolean; viewOnly: boolean; onApply: (draft: DraftRow[]) => void }) {
   const [draft, setDraft] = useState(() => draftOf(table));
   // a different table from the service (this client's or another's) replaces the draft; keyed
   // by content, so an unrelated op (which hands out new objects) keeps what is being typed
@@ -551,6 +554,8 @@ function TableSection({ node, table, messages, onApply }: { node: NetworkNode; t
   return (
     <>
       {table.defaultTable && <p className="panel-note">{messages.tableDefault}</p>}
+      {/* how this browser shows the table, not an edit: also for somebody who may only view the network (#1349) */}
+      <fieldset className="panel-fields" disabled={closed && !viewOnly}>
       <div className="panel-row table-tools">
         <div className="segmented" role="group" aria-label={messages.tableLayout}>
           <button type="button" aria-pressed={layout === 'desktop'} onClick={() => choose('desktop')}>
@@ -561,6 +566,8 @@ function TableSection({ node, table, messages, onApply }: { node: NetworkNode; t
           </button>
         </div>
       </div>
+      </fieldset>
+      <fieldset className="panel-fields" disabled={closed}>
       <div className="panel-row table-tools" role="group" aria-label={messages.tableFunctions}>
         <button type="button" title={messages.uniformHint} onClick={() => setDraft(uniformTable)}>
           {messages.uniform}
@@ -611,6 +618,7 @@ function TableSection({ node, table, messages, onApply }: { node: NetworkNode; t
         </button>
       </div>
       {!allOk && <p className="panel-problem">{layout === 'desktop' ? messages.columnsMustSumToOne : messages.rowsMustSumToOne}</p>}
+      </fieldset>
     </>
   );
 }
