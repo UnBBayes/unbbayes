@@ -206,6 +206,11 @@ final class AnswerFiles {
 		content.setPreferredSize(new Dimension(UIScale.scale(760), UIScale.scale(520)));
 		content.add(new JScrollPane(text), BorderLayout.CENTER);
 		content.add(buttons, BorderLayout.SOUTH);
+		show(title, content);
+	}
+
+	/** Opens a window of its own, beside which the answer can still be used. */
+	void show(String title, Component content) {
 		JDialog dialog = dialog(title, content);
 		dialog.pack();
 		dialog.setLocationRelativeTo(window);

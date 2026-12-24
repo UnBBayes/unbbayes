@@ -18,6 +18,8 @@ import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -29,6 +31,8 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.prefs.Preferences;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
@@ -62,8 +66,11 @@ import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
+import unbbayes.prs.mebn.ssbn.NewProbabilities;
 import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.SSBNWarning;
 
@@ -91,18 +98,22 @@ public class BeliefsViewTest {
 	}
 
 	private void openWindow() throws Exception {
+		openWindow(new File(FOLDER, "StarTrek.ubf"), new File(FOLDER, "KnowledgeBase_Situation1.plm"));
+	}
+
+	private void openWindow(File model, File facts) throws Exception {
 		on(() -> {
 			if (window != null) {
 				window.dispose();
 			}
-			window = new MEBNEditorWindow(new UbfIO().loadMebn(new File(FOLDER, "StarTrek.ubf")));
+			window = new MEBNEditorWindow(new UbfIO().loadMebn(model));
 			editor = window.getEditor();
 			editor.setSize(1280, 760);
 			layOut(editor);
 			editor.setWarn(text -> fail(text));
 			editor.setOpenAnswer(windows::add);
 			beliefs().getFiles().setOpen(dialogs::add);
-			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> new File(FOLDER, "KnowledgeBase_Situation1.plm"));
+			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> facts);
 			editor.getKnowledgeBase().load();
 			return null;
 		});
@@ -617,6 +628,104 @@ public class BeliefsViewTest {
 			assertFalse(((JTextArea) all(dialogs.get(0), "answerText").get(0)).getText().isEmpty());
 			return null;
 		});
+	}
+
+	/** Opens a model where two reports are about Obj1, and gives each report of the names new probabilities of 20%, 30% and 50%. */
+	private void askAboutReports(String... reports) throws Exception {
+		File vehicles = new File("examples/mebn/VehicleIdentification"), facts = folder.newFile();
+		String text = new String(Files.readAllBytes(new File(vehicles, "VehicleIdentification.plm").toPath()), StandardCharsets.UTF_8);
+		Files.write(facts.toPath(), text.replace("(REPORTEDOBJECT RPT2) OBJ2", "(REPORTEDOBJECT RPT2) OBJ1")
+				.replace("(REPORTEDREGION RPT2) RGN2", "(REPORTEDREGION RPT2) RGN1").getBytes(StandardCharsets.UTF_8));
+		openWindow(new File(vehicles, "VehicleIdentification.ubf"), facts);
+		on(() -> {
+			ResidentNode node = editor.getModel().getDomainResidentNode("ImageTypeReport");
+			for (String report : reports) {
+				ObjectEntityInstance argument = editor.getModel().getObjectEntityContainer().getEntityInstanceByName(report);
+				node.addRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[] {argument},
+						new SoftEvidenceEntity("uncertain", Arrays.asList(0.2f, 0.3f, 0.5f), false), editor.getModel()));
+			}
+			return null;
+		});
+		ask("ObjectType", "Obj1");
+	}
+
+	/** Two nodes with new probabilities move each other, so the user reads where each of them ended (#3482). */
+	@Test
+	public void nodesThatMissTheirNumbersHaveALineAListAndASentence() throws Exception {
+		askAboutReports("Rpt1", "Rpt2");
+		on(() -> {
+			List<NewProbabilities> missed = answer().getMissed();
+			assertEquals(2, missed.size());
+			NewProbabilities first = missed.get(0);
+			String name = answer().nameOf((Node) first.getNode()), state = first.getStateName(first.getFarthestState());
+			String line = text("beliefsMissed");
+			assertTrue(line, line.matches("2 nodes didn't end on your numbers\\. The largest difference: " + Pattern.quote(name) + ", where you gave " + state
+					+ " (20|30|50)%, and it is \\d+\\.\\d%\\."));
+			assertEquals("for a screen reader", line, part("beliefsMissed").getAccessibleContext().getAccessibleName());
+			assertNull("the asked node got no numbers", text("beliefsMissedHere"));
+
+			press("showMissed");
+			JDialog list = dialogs.get(0);
+			assertEquals("Nodes that didn't end on your numbers", list.getTitle());
+			assertEquals(2, all(list, "missedNode").size());
+			assertEquals(name, ((AbstractButton) all(list, "missedNode").get(0)).getText());
+			List<JLabel> cells = new ArrayList<>();
+			for (Component cell : ((Container) all(list, "missedList").get(0)).getComponents()) {
+				if (cell instanceof JLabel) {
+					cells.add((JLabel) cell);
+				}
+			}
+			assertEquals("State, You gave, In the answer", cells.subList(0, 3).stream().map(JLabel::getText).collect(Collectors.joining(", ")));
+			int states = answer().statesOf((Node) first.getNode()).size();
+			assertEquals("a heading and all the states of both", 2 * 3 * (1 + states), cells.size());
+			for (int i = 0; i < states; i++) {
+				int at = answer().statesOf((Node) first.getNode()).get(i);
+				JLabel cell = cells.get(3 + 3 * i);
+				assertEquals(first.getStateName(at), cell.getText());
+				assertEquals(cell.getText(), first.isMissed(at), cell.getFont().isBold());
+			}
+
+			((AbstractButton) all(list, "missedNode").get(0)).doClick(0);
+			assertEquals("a click selects the node", line.substring(line.indexOf(name) + name.length()).replace(", where", ":"),
+					text("beliefsMissedHere").substring((name + " didn't end on your numbers").length()));
+			return null;
+		});
+	}
+
+	/** Every node on its numbers: nothing to say. */
+	@Test
+	public void theLineAboutMissedNumbersFollowsWhatTheUserTries() throws Exception {
+		askAboutReports("Rpt1");
+		on(() -> {
+			assertNull("one node is on its numbers", text("beliefsMissed"));
+			click("ObjectType(Obj1)", "Tracked");
+			assertNull("also with an observation that the user tries", text("beliefsMissed"));
+			return null;
+		});
+		askAboutReports("Rpt1", "Rpt2");
+		on(() -> {
+			String before = text("beliefsMissed");
+			assertNotNull(before);
+			click("ObjectType(Obj1)", "Tracked");
+			assertFalse("the numbers moved", before.equals(text("beliefsMissed")));
+			click("ObjectType(Obj1)", "Tracked");
+			assertEquals("taken back", before, text("beliefsMissed"));
+			for (Node node : answer().getNodes()) { // everything that the reports share
+				if (!answer().isKnown(node) && answer().observedState(node) == null) {
+					beliefs().observe(node, answer().mostLikely(node));
+				}
+			}
+			assertNull("each is on its numbers", text("beliefsMissed"));
+			return null;
+		});
+	}
+
+	@Test
+	public void aLongNameIsCutInTheMiddle() {
+		assertEquals("ImageTypeReport(Rpt1)", MissedNumbers.shorter("ImageTypeReport(Rpt1)"));
+		String cut = MissedNumbers.shorter("AnExtremelyLongNameOfAReportAboutTheTypeOfAnObject(Report_1, Region_1)");
+		assertEquals(48, cut.length());
+		assertTrue(cut, cut.startsWith("AnExtremelyLong") && cut.contains("\u2026") && cut.endsWith("(Report_1, Region_1)"));
 	}
 
 	/** An influence diagram can't be shown here. */

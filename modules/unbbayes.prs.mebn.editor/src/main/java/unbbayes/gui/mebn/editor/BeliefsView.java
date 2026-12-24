@@ -49,6 +49,7 @@ import unbbayes.gui.ZoomBox;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ssbn.FindingsCheck;
+import unbbayes.prs.mebn.ssbn.NewProbabilities;
 import unbbayes.prs.mebn.ssbn.SSBNWarning;
 import unbbayes.util.PercentText;
 
@@ -117,6 +118,10 @@ class BeliefsView extends JPanel {
 	private final JLabel count = new JLabel();
 	private final JPanel warnings = new JPanel(new BorderLayout());
 	private final JTextArea warningsText = Look.wrapped("");
+	/** About nodes that aren't on the probabilities that the user gave them. */
+	private final JPanel missed = new JPanel(new BorderLayout());
+	private final JTextArea missedText = Look.wrapped("");
+	private final transient MissedNumbers missedNumbers;
 	private final JTextArea refused = Look.wrapped("");
 	/** Over the top of the canvas and not above it, so that it moves no card away from the pointer. */
 	private final JPanel refusedLine = new JPanel(new BorderLayout(UIScale.scale(8), 0));
@@ -128,6 +133,7 @@ class BeliefsView extends JPanel {
 	private final JPanel details = column();
 	private final JTextArea name = Look.wrapped("");
 	private final NodeBars bars;
+	private final JTextArea missedHere = Look.wrapped("");
 	private final JTextArea changed = Look.wrapped("");
 	private final JTextArea fromKnowledgeBase;
 	private final JButton askAgain, copy, openMFrag;
@@ -146,6 +152,7 @@ class BeliefsView extends JPanel {
 		this.words = words;
 		this.host = host;
 		percent = new PercentText(1, locale);
+		missedNumbers = new MissedNumbers(words, percent);
 		files = new AnswerFiles(words, this, host);
 		setLayout(cards);
 		setName("beliefsView");
@@ -209,11 +216,11 @@ class BeliefsView extends JPanel {
 		warningsText.setName("beliefsWarnings");
 		JButton showWarnings = Look.button("showWarnings", words.get("show"), null);
 		showWarnings.addActionListener(e -> files.showText(words.get("beliefsWarningsTitle"), warningsOf(answer), question()));
-		JPanel beside = new JPanel(new GridBagLayout());
-		beside.setOpaque(false);
-		beside.add(showWarnings);
-		warnings.add(warningsText, BorderLayout.CENTER);
-		warnings.add(beside, BorderLayout.EAST);
+		fillLine(warnings, warningsText, showWarnings);
+		missedText.setName("beliefsMissed");
+		JButton showMissed = Look.button("showMissed", words.get("show"), null);
+		showMissed.addActionListener(e -> files.show(words.get("missedTitle"), missedNumbers.list(answer.getMissed(), answer, this::choose)));
+		fillLine(missed, missedText, showMissed);
 		refused.setName("beliefsRefused");
 		refusedLine.add(new JLabel(SvgIcons.tinted(SvgIcons.LUCIDE_DIR + "triangle-alert.svg", 16, () -> CanvasPalette.current().warning())),
 				BorderLayout.WEST);
@@ -253,7 +260,7 @@ class BeliefsView extends JPanel {
 		zoom = new ZoomBox(canvas);
 		JPanel above = new JPanel();
 		above.setLayout(new BoxLayout(above, BoxLayout.Y_AXIS));
-		addTo(above, tools, warnings);
+		addTo(above, tools, warnings, missed);
 		JPanel centre = new JPanel(new BorderLayout());
 		centre.add(above, BorderLayout.NORTH);
 		centre.add(new WithZoom(), BorderLayout.CENTER);
@@ -263,6 +270,7 @@ class BeliefsView extends JPanel {
 		bars = new NodeBars(beliefs, percent);
 		bars.setName("beliefsBars");
 		bars.setObserver(this::observe);
+		missedHere.setName("beliefsMissedHere");
 		changed.setName("beliefsChanged");
 		fromKnowledgeBase = Look.wrapped(words.get("beliefsKnown"));
 		fromKnowledgeBase.setName("beliefsKnown");
@@ -287,7 +295,7 @@ class BeliefsView extends JPanel {
 		dependsHead.setOpaque(false);
 		dependsHead.add(dependsTitle, BorderLayout.CENTER);
 		dependsHead.add(openMFrag, BorderLayout.EAST);
-		addTo(details, name, space(12), bars, changed, fromKnowledgeBase, space(10), buttons, space(20), dependsHead, space(4), dependsNone, depends);
+		addTo(details, name, space(12), bars, missedHere, changed, fromKnowledgeBase, space(10), buttons, space(20), dependsHead, space(4), dependsNone, depends);
 		panel.setName("beliefsPanel");
 		panel.setContent(details);
 		panel.addCloseListener(e -> columns().setPanelOpen(false));
@@ -315,6 +323,15 @@ class BeliefsView extends JPanel {
 		add(columns, NETWORK);
 		add(elsewhere, ELSEWHERE);
 		applyTheme();
+	}
+
+	/** A line above the network: the text, and a button in the middle of its height. */
+	private static void fillLine(JPanel line, JTextArea text, JButton button) {
+		JPanel beside = new JPanel(new GridBagLayout());
+		beside.setOpaque(false);
+		beside.add(button);
+		line.add(text, BorderLayout.CENTER);
+		line.add(beside, BorderLayout.EAST);
 	}
 
 	private static JPanel column() {
@@ -363,6 +380,7 @@ class BeliefsView extends JPanel {
 		int found = answer.getWarnings().size();
 		warnings.setVisible(found > 0);
 		warningsText.setText(found == 0 ? "" : words.count("beliefsWarnings", found));
+		showMissed();
 		showNodeTexts();
 		nodes.setNodes(answer.getNodes());
 		showNetwork();
@@ -593,6 +611,12 @@ class BeliefsView extends JPanel {
 		panel.setTitle(null, words.get(asked ? "beliefsAnswer" : "beliefsOther"));
 		name.setText(answer.nameOf(node));
 		bars.setNode(node);
+		String numbers = "";
+		for (NewProbabilities each : answer.getMissed()) {
+			numbers = each.getNode() == node ? missedNumbers.about(each, answer.nameOf(node)) : numbers;
+		}
+		missedHere.setText(numbers);
+		missedHere.setVisible(!numbers.isEmpty());
 		changed.setText(whatChanged(node));
 		changed.setVisible(!changed.getText().isEmpty());
 		fromKnowledgeBase.setVisible(answer.isKnown(node));
@@ -670,6 +694,20 @@ class BeliefsView extends JPanel {
 				: words.get(outcome == FindingsCheck.Outcome.IMPOSSIBLE ? "beliefsImpossible" : "beliefsImprobable", observation));
 	}
 
+	/** Says which nodes aren't on the probabilities that the user gave them, or nothing if all are. */
+	private void showMissed() {
+		List<NewProbabilities> found = answer.getMissed();
+		missed.setVisible(!found.isEmpty());
+		String name = found.isEmpty() ? null : answer.nameOf((Node) found.get(0).getNode());
+		String text = name == null ? "" : missedNumbers.line(found, name);
+		if (!text.equals(missedText.getText()) || name == null) {
+			missedText.getAccessibleContext().setAccessibleName(null); // a change of the name is how a screen reader learns of it
+		}
+		missedText.setText(text);
+		missedText.setToolTipText(name == null || MissedNumbers.shorter(name).equals(name) ? null : name);
+		missedText.getAccessibleContext().setAccessibleName(text.isEmpty() ? null : text);
+	}
+
 	/** @param problem why an observation wasn't added; null if nothing went wrong */
 	private void beliefsChanged(String problem) {
 		refused.setText(problem);
@@ -677,6 +715,7 @@ class BeliefsView extends JPanel {
 		refused.getAccessibleContext().setAccessibleName(problem);
 		refusedLine.setVisible(problem != null);
 		canvas.beliefsChanged();
+		showMissed();
 		showNodeTexts();
 		showEvidence();
 		showDetails();
@@ -758,12 +797,13 @@ class BeliefsView extends JPanel {
 		tools.setBackground(palette.nodeFill());
 		tools.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, UIScale.scale(1), 0, palette.divider()),
 				BorderFactory.createEmptyBorder(UIScale.scale(8), beside, UIScale.scale(8), beside)));
-		for (JComponent line : new JComponent[] {warnings, refusedLine}) {
+		for (JComponent line : new JComponent[] {warnings, missed, refusedLine}) {
 			line.setBackground(palette.canvas());
 			line.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, UIScale.scale(1), 0, palette.divider()),
 					BorderFactory.createEmptyBorder(UIScale.scale(6), beside, UIScale.scale(6), beside)));
 		}
 		warningsText.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(5), 0, 0, beside)); // in the middle of the button's height
+		missedText.setBorder(warningsText.getBorder());
 		canvasScroll.getViewport().setBackground(palette.canvas());
 		elsewhere.setBackground(palette.canvas());
 		Look.theme(evidenceTitle, Font.BOLD, 0, false);
@@ -772,6 +812,8 @@ class BeliefsView extends JPanel {
 		Look.theme(showLabel, Font.PLAIN, 0, false);
 		Look.theme(count, Font.PLAIN, 0, true);
 		Look.theme(warningsText, Font.PLAIN, 0, false);
+		Look.theme(missedText, Font.PLAIN, 0, false);
+		Look.theme(missedHere, Font.PLAIN, 0, false);
 		Look.theme(refused, Font.PLAIN, 0, false);
 		refused.setForeground(palette.warning());
 		Look.theme(name, Font.BOLD, 1, false);
