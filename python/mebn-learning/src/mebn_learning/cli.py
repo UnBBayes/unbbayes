@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
+from contextlib import nullcontext
 from pathlib import Path
 
-from . import __version__, confirm, mtheory
+from . import __version__, confirm, estimate, mtheory
 from . import bootstrap as bs
 from .configs import MECHANISMS, PRESET_NAMES, preset
 from .core import PRIOR_BDEU1, PRIORS
@@ -21,6 +23,7 @@ from .learn import learn_theory
 from .measure import Settings, run_h6c
 from .measure import render as render_h6c
 from .noisy_or import REGISTERED_MARGIN
+from .progress import BAD_INPUT, CANNOT_WRITE, OVER_LIMIT, STEP_FAILED, Cancelled, Progress, cancellable
 from .relational import RULE_SETS, dry_load_report, load_relbench, preprocess, read_declaration, render_dry_load
 from .report import render_report
 from .seeds import SeedPlan, checked_out_commit
@@ -287,6 +290,32 @@ def _build_parser() -> argparse.ArgumentParser:
     l.add_argument("folder", type=Path)
     l.add_argument("--out", type=Path, default=None, help="output folder (default <folder>/learned)")
     l.add_argument("--max-parents", type=int, default=2)
+    l.add_argument(
+        "--estimate-only",
+        action="store_true",
+        help="say how long learning with 2 and with 3 parents will take, and stop (docs/estimate.md)",
+    )
+    l.add_argument(
+        "--go-ahead", action="store_true", help="learn also when it will pass a limit of time or memory; don't ask"
+    )
+    l.add_argument(
+        "--limit-minutes",
+        type=_positive,
+        default=estimate.MINUTES,
+        help="ask first when learning will take longer than this (default 10)",
+    )
+    l.add_argument(
+        "--limit-memory",
+        type=_positive,
+        default=estimate.MEMORY_SHARE,
+        help="ask first when learning will need more than this share of the computer's memory (default 0.5)",
+    )
+    l.add_argument(
+        "--progress",
+        choices=["none", "json"],
+        default="none",
+        help="json: write the progress events to standard error, one JSON object a line (docs/events.md)",
+    )
     l.add_argument("--no-gates", action="store_true", help="do not search gating contexts")
     l.add_argument(
         "--aggregators",
@@ -459,6 +488,105 @@ def _dry_load(args: argparse.Namespace) -> int:
     return 0
 
 
+EXIT_ASK = 5  # learning would pass a limit, and nobody has said to go ahead
+EXIT_CANCELLED = 130
+
+
+def _positive(text: str) -> float:
+    x = float(text)
+    if not 0 < x < float("inf"):
+        raise argparse.ArgumentTypeError("it must be more than 0")
+    return x
+
+
+def _learn(args) -> int:
+    """``learn``: say how long it will take, ask when that passes a limit, learn. 5: it asked, and the answer wasn't yes."""
+    progress = Progress(sys.stderr if args.progress == "json" else None)
+    reason = BAD_INPUT
+    try:
+        with cancellable() if args.progress == "json" else nullcontext():
+            with progress.step("estimate") as detail:
+                schema, order, skel, values = read_dataset(args.folder)
+                aggregators = None if args.aggregators is None else [x.strip() for x in args.aggregators.split(",")]
+                kw = {"max_parents": args.max_parents, "search_gates": not args.no_gates}
+                kw |= {"aggregators": aggregators, "prior": args.prior}
+                est = estimate.estimate(schema, order, skel, values, **kw)
+                memory = estimate.computer_memory()
+                over = estimate.over(est, memory, args.limit_minutes, args.limit_memory)
+                detail.update({k: est[k] for k in ("max_parents", "learnings", "parents")}, over=over)
+            for k, e in est["parents"].items():
+                print(f"With {k} parents: {estimate.words(e)}")
+            if args.estimate_only:
+                progress.done()
+                return 0
+            if over and not args.go_ahead and not _asked(args, est, memory, over):
+                progress.failed(EXIT_ASK, OVER_LIMIT)
+                return EXIT_ASK
+            reason = STEP_FAILED
+            with progress.step("learn") as detail:
+                left, columns = estimate.Left(est), 0
+
+                def on_column(column: str) -> None:
+                    nonlocal columns
+                    columns += 1
+                    progress.update(column=columns, of=len(order), seconds_left=round(left.finished(column), 3))
+
+                t0 = time.perf_counter()
+                theory = learn_theory(
+                    schema,
+                    order,
+                    skel,
+                    values,
+                    **kw,
+                    noisy_or_candidate=args.noisy_or,
+                    noisy_or_margin=args.noisy_or_margin,
+                    min_support=args.min_support,
+                    on_column=on_column,
+                )
+                est["took"] = {"seconds": time.perf_counter() - t0}
+                detail["arcs"] = sum(len(f["map"]["features"]) for f in theory["families"].values())
+                reason = CANNOT_WRITE
+                out = args.out or args.folder / "learned"
+                out.mkdir(parents=True, exist_ok=True)
+                dropped = import_warnings(args.folder)
+                if dropped:  # plan 2.3: a reference left out is never silent: a WARN line, theory.json and report.md
+                    theory["references_left_out"] = dropped
+                    for n in dropped:
+                        print(f"WARN {warning_text(n)}", file=sys.stderr)
+                (out / "theory.json").write_text(json.dumps(theory, indent=2) + "\n")
+                (out / "report.md").write_text(render_report(theory))
+                (out / "estimate.json").write_text(json.dumps(est, indent=2) + "\n")
+            print(f"wrote {out / 'theory.json'} and {out / 'report.md'}")
+            progress.done()
+            return 0
+    except Cancelled:
+        progress.cancelled()
+        return EXIT_CANCELLED
+    except Exception:
+        progress.failed(1, reason)
+        raise
+
+
+def _asked(args, est: dict, memory: int | None, over: list[str]) -> bool:
+    """Say which limit learning will pass and ask, when there is somebody at a terminal to answer; otherwise say how to go on."""
+    e = est["parents"][str(args.max_parents)]
+    said = []
+    if estimate.TIME in over:
+        said.append(f"takes {estimate.time_text(e['seconds'])}; the limit is {args.limit_minutes:g} minutes")
+    if estimate.MEMORY in over:
+        limit = estimate.memory_text(args.limit_memory * memory)
+        said.append(f"needs {estimate.memory_text(e['bytes'])} of memory; the limit is {limit}")
+    print(f"Learning with {args.max_parents} parents {', and '.join(said)}.", file=sys.stderr)
+    if args.progress == "none" and sys.stdin.isatty() and sys.stderr.isatty():
+        print("Go ahead? [y/N] ", end="", file=sys.stderr, flush=True)
+        if sys.stdin.readline().strip().lower() in ("y", "yes"):
+            return True
+        print("Nothing was learned.", file=sys.stderr)
+    else:
+        print("Nothing was learned. To learn anyway, add --go-ahead.", file=sys.stderr)
+    return False
+
+
 def _check_data(args) -> int:
     """``check-data``: 0 when the tables are ready to learn, 2 when something is left to settle, 3 when RUN can't be written."""
     from . import owndata
@@ -534,30 +662,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "datasets":
             print(describe(args.name))
         elif args.command == "learn":
-            schema, order, skel, values = read_dataset(args.folder)
-            theory = learn_theory(
-                schema,
-                order,
-                skel,
-                values,
-                max_parents=args.max_parents,
-                search_gates=not args.no_gates,
-                noisy_or_candidate=args.noisy_or,
-                noisy_or_margin=args.noisy_or_margin,
-                min_support=args.min_support,
-                aggregators=None if args.aggregators is None else [x.strip() for x in args.aggregators.split(",")],
-                prior=args.prior,
-            )
-            out = args.out or args.folder / "learned"
-            out.mkdir(parents=True, exist_ok=True)
-            dropped = import_warnings(args.folder)
-            if dropped:  # plan 2.3: a reference left out is never silent: a WARN line, theory.json and report.md
-                theory["references_left_out"] = dropped
-                for n in dropped:
-                    print(f"WARN {warning_text(n)}", file=sys.stderr)
-            (out / "theory.json").write_text(json.dumps(theory, indent=2) + "\n")
-            (out / "report.md").write_text(render_report(theory))
-            print(f"wrote {out / 'theory.json'} and {out / 'report.md'}")
+            return _learn(args)
         elif args.command == "export":
             return mtheory.run_java(
                 mtheory.export_args(args.theory, args.out, args.name, args.report, args.gate_as),

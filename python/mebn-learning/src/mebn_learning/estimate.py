@@ -1,0 +1,236 @@
+"""How long learning will take, and how much memory, before it starts, with 2 and with 3 parents (#3030).
+
+The learner scores every parent set of every column, so the work is known beforehand: the sets are counted from the columns
+and the links alone. The time is that count times the time of one set, which is measured on this computer: for each
+column a few sets are drawn at random, from the largest size (small sets come first and are cheaper), and scored by the
+learner's own loop (``core.score_sets``). The memory comes from the count and the number of candidate links.
+
+The estimate is a lower bound to be rounded down (``time_text``), not a promise. It leaves out writing the results, the noisy-or
+candidate, and whatever else the caller does. Nothing here changes what is learned. See docs/estimate.md.
+"""
+
+from __future__ import annotations
+
+import os
+import random
+import sys
+import time
+from collections.abc import Iterable
+from dataclasses import dataclass
+
+import numpy as np
+
+from .core import PRIOR_BDEU1, Feature, Gate, Grounder, Schema, Skeleton, Slot, score_sets, variants
+from .learn import candidate_gates, candidates, check_aggregators
+
+COMPARED = (2, 3)  # the most parents that a user chooses between
+MINUTES = 10.0  # past this many minutes, or this share of the computer's memory, ask first: the Research lead's
+MEMORY_SHARE = 0.5  # choice on #3030, not measured
+TIME, MEMORY = "time", "memory"
+
+# Bytes a scored set adds to the process at its peak, which is when the posterior is computed: measured on one Mac with
+# 36,051 to 562,626 sets over 60 to 150 links (docs/estimate.md)
+SET_BYTES, SET_BYTES_A_LINK = 570, 9.7
+
+_SAMPLE, _BATCH, _BUDGET = 40, 5, 0.05  # at most 40 sets of a size for a column, 5 at a time, for 0.05 seconds
+
+
+@dataclass(frozen=True)
+class Search:
+    """The parent sets that the learner will score for one column."""
+
+    column: str
+    rows: int
+    slots: list[Slot]  # the candidate links
+    features: list[list[Feature]]  # for each slot, its aggregators
+    gates: list[Gate | None]
+
+    def of_size(self, k: int) -> int:
+        """How many sets have exactly ``k`` parents, over all gates. The set without parents has no gate."""
+        return _ways(self.features, k)[0][k] * (1 + len(self.gates) if k else 1)
+
+    def up_to(self, k: int) -> int:
+        """How many sets have at most ``k`` parents: what the learner scores. None for a column with no candidate link."""
+        return sum(self.of_size(j) for j in range(k + 1)) if self.slots else 0
+
+
+def _ways(features: list[list[Feature]], k: int) -> list[list[int]]:
+    """``ways[i][j]``: in how many ways ``j`` parents can be taken from the slots ``i`` and later, one aggregator each."""
+    ways = [[1] + [0] * k]
+    for f in reversed(features):
+        after = ways[0]
+        ways.insert(0, [1] + [after[j] + len(f) * after[j - 1] for j in range(1, k + 1)])
+    return ways
+
+
+def searches(
+    schema: Schema,
+    order: list[str],
+    skel: Skeleton,
+    max_len: int = 2,
+    search_gates: bool = True,
+    aggregators: Iterable[str] | None = None,
+) -> list[Search]:
+    """What :func:`learn.learn_theory` will search with these settings, column by column in ``order``."""
+    allowed = None if aggregators is None else frozenset(check_aggregators(aggregators))
+    found = []
+    for child in order:
+        etype = schema.attr(child).etype
+        slots = candidates(schema, order, child, max_len, allowed)
+        features = [variants(schema, s, allowed) for s in slots]
+        found.append(Search(child, skel.n[etype], slots, features, candidate_gates(schema, etype, search_gates)))
+    return found
+
+
+def draw(s: Search, k: int, rng: random.Random) -> tuple[int, tuple[int, ...], tuple[Feature, ...]]:
+    """One parent set of ``k`` parents, every one equally likely, as :func:`core.score_sets` takes it."""
+    ways = _ways(s.features, k)
+    combo, choice, left = [], [], k
+    for i, f in enumerate(s.features):
+        if left and rng.randrange(ways[i][left]) < len(f) * ways[i + 1][left - 1]:
+            combo.append(i)
+            choice.append(rng.choice(f))
+            left -= 1
+    return (rng.randrange(1 + len(s.gates)) if k else 0), tuple(combo), tuple(choice)
+
+
+def _price(s: Search, sizes: Iterable[int], schema, g: Grounder, values, aggregators, prior, rng) -> tuple[float, dict]:
+    """Seconds to prepare the columns that ``s`` reads, and seconds a set for each of ``sizes``."""
+    cache: dict = {}
+    a_set: dict[int, float] = {}
+
+    def score(sets) -> float:
+        t = time.perf_counter()
+        score_sets(schema, g, values, s.column, s.slots, sets, 1.0, s.gates, aggregators, prior, cache)
+        return time.perf_counter() - t
+
+    prepare = []
+    for k in sorted({min(k, len(s.slots)) for k in sizes}):  # a column with one link has no set of two parents
+        sets = [draw(s, k, rng) for _ in range(min(_SAMPLE, s.of_size(k)))]
+        for f in {f for _, _, choice in sets for f in choice} - set(cache):
+            t = time.perf_counter()
+            cache[f] = g.column(schema.attr(s.column).etype, f, values)
+            prepare.append(time.perf_counter() - t)
+        score(sets[:1])  # the first call is slower
+        start = min(score([]) for _ in range(3))  # what a call costs before its first set: learning pays it once
+        spent, scored = 0.0, 0
+        while scored < len(sets) and spent < _BUDGET:
+            batch = sets[scored : scored + _BATCH]
+            spent, scored = spent + max(0.0, score(batch) - start), scored + len(batch)
+        a_set[k] = spent / scored
+    # The median: the first column of a path also works out the path, which happens once
+    each = float(np.median(prepare)) if prepare else 0.0
+    return each * sum(len(f) for f in s.features), a_set
+
+
+def estimate(
+    schema: Schema,
+    order: list[str],
+    skel: Skeleton,
+    values: dict[str, np.ndarray],
+    max_parents: int = 2,
+    max_len: int = 2,
+    search_gates: bool = True,
+    aggregators: Iterable[str] | None = None,
+    prior: str = PRIOR_BDEU1,
+    learnings: float = 1,
+    seed: int = 0,
+) -> dict:
+    """The sets, the seconds and the bytes of learning with at most 2 parents, 3 parents and ``max_parents``.
+
+    ``learnings`` is how many times the caller will learn all this (a command that tests a model learns it many times);
+    a learning from part of the rows counts as that part, which can only make the estimate lower. Bytes are of one learning.
+    Returns a JSON-ready dict: ``max_parents``, ``learnings``, ``parents`` (for each limit, the totals of one learning's sets,
+    and the seconds and bytes) and ``columns`` (the same for each column, for one learning).
+    """
+    limits = sorted({*COMPARED, max_parents})
+    allowed = None if aggregators is None else frozenset(check_aggregators(aggregators))
+    g, rng = Grounder(schema, skel), random.Random(seed)
+    columns = []
+    for s in searches(schema, order, skel, max_len, search_gates, aggregators):
+        prepare, a_set = _price(s, limits, schema, g, values, allowed, prior, rng) if s.slots else (0.0, {})
+        row: dict = {"column": s.column, "rows": s.rows, "links": len(s.slots), "parents": {}}
+        for limit in limits:
+            seconds = prepare if limit else 0.0
+            for k in range(min(limit, len(s.slots)) + 1 if s.slots else 0):
+                seconds += s.of_size(k) * a_set[min(x for x in a_set if x >= k)]
+            sets = s.up_to(limit)
+            row["parents"][str(limit)] = {
+                "sets": sets,
+                "seconds": seconds,
+                "bytes": round(sets * (SET_BYTES + SET_BYTES_A_LINK * len(s.slots))),
+            }
+        columns.append(row)
+    total = {}
+    for limit in map(str, limits):
+        each = [c["parents"][limit] for c in columns]
+        total[limit] = {
+            "sets": sum(c["sets"] for c in each),
+            "seconds": learnings * sum(c["seconds"] for c in each),
+            "bytes": max((c["bytes"] for c in each), default=0),  # one column at a time
+        }
+    return {"max_parents": max_parents, "learnings": learnings, "parents": total, "columns": columns}
+
+
+class Left:
+    """The seconds left, corrected by how long the finished columns took."""
+
+    def __init__(self, est: dict):
+        limit = str(est["max_parents"])
+        self._waiting = {c["column"]: c["parents"][limit]["seconds"] for c in est["columns"]}
+        self._done, self._start = 0.0, time.perf_counter()
+
+    def finished(self, column: str) -> float:
+        self._done += self._waiting.pop(column)
+        left = sum(self._waiting.values())
+        return left * (time.perf_counter() - self._start) / self._done if self._done else left
+
+
+# --- limits ----------------------------------------------------------------------------------------------------------
+
+
+def computer_memory() -> int | None:
+    """The computer's memory in bytes; None when the system doesn't say."""
+    if sys.platform == "win32":
+        import ctypes
+
+        class Status(ctypes.Structure):
+            _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+                (name, ctypes.c_ulonglong) for name in ("total", "free", "pt", "pf", "vt", "vf", "ve")
+            ]
+
+        status = Status(length=ctypes.sizeof(Status))
+        return int(status.total) if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)) else None
+    try:
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
+def over(
+    est: dict, memory: int | None, minutes: float = MINUTES, share: float = MEMORY_SHARE, limit: int | None = None
+) -> list[str]:
+    """Which limits learning with ``limit`` parents (the chosen number) would pass: ``time``, ``memory``, both or none."""
+    e = est["parents"][str(est["max_parents"] if limit is None else limit)]
+    return [TIME] * (e["seconds"] > 60 * minutes) + [MEMORY] * (memory is not None and e["bytes"] > share * memory)
+
+
+def time_text(seconds: float) -> str:
+    """Rounded down, never exact: *less than a minute*, *at least 4 minutes*, *at least 1 hour 20 minutes*."""
+    minutes = int(seconds // 60)
+    if minutes < 1:
+        return "less than a minute"
+    if minutes > 10:
+        minutes -= minutes % 5  # 1 hour 23 minutes would sound measured
+    hours, minutes = divmod(minutes, 60)
+    said = [f"{n} {word}{'' if n == 1 else 's'}" for n, word in ((hours, "hour"), (minutes, "minute")) if n]
+    return "at least " + " ".join(said)
+
+
+def memory_text(size: float) -> str:
+    return f"about {size / 1e9:.0f} GB" if size >= 9.5e8 else f"about {max(1, round(size / 1e6)):,} MB"
+
+
+def words(e: dict) -> str:
+    """One entry of ``parents`` in words."""
+    return f"{e['sets']:,} sets of parents to check, {time_text(e['seconds'])}, {memory_text(e['bytes'])} of memory"
