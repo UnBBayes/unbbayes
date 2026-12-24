@@ -44,8 +44,8 @@ spec:
               value: https://web.unbbayes.org
             - name: UNBBAYES_WEB_TRUST_PROXY       # per-client limits use X-Forwarded-For (#1263)
               value: "true"
-            - name: UNBBAYES_WEB_ALLOW_DELETE        # no sign-in: nobody may delete others' networks (#1261)
-              value: "false"
+            - name: UNBBAYES_WEB_ALLOW_DELETE        # off while there is no sign-in (#1261), and on together with it (#3434)
+              value: with-sign-in
             - name: UNBBAYES_WEB_LIST_NETWORKS       # no sign-in: a network is as private as its id, so the list shows only the gallery (#1332)
               value: gallery
             - name: UNBBAYES_WEB_API_V1_ENABLED      # no sign-in yet: REST v1 stays off here until Web 1.2.0 brings login (ADR #1315 section 7, #1463)

@@ -139,6 +139,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -147,6 +151,10 @@
             "type": "string"
           },
           "name": {
+            "type": "string"
+          },
+          "restorableUntil": {
+            "format": "date-time",
             "type": "string"
           },
           "role": {
@@ -389,6 +397,16 @@
                 "shared"
               ],
               "type": "string"
+            }
+          },
+          {
+            "description": "Whether the caller's own networks that were deleted and can still be restored are listed too, after the others, the last deleted first, and at most limit of them. They have deletedAt and restorableUntil. Says nothing without sign-in",
+            "in": "query",
+            "name": "deleted",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],

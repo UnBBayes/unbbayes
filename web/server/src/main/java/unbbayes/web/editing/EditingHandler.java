@@ -58,8 +58,10 @@ import unbbayes.web.network.OpResult;
  * this client may rename the network only with its owner token (#2972). With {@code guest: true} the network is a guest's,
  * with a guest's limits (#1348). {@code linkEnds}, a time such as {@code 2030-01-31T00:00:00Z}, is when a network made
  * before accounts stops opening by its link (#1349); it is missing for any other network, and while no end is set.
- * {@code shared: {role, by}} says that a share link opened the network: {@code role} is {@code viewer}, who may not edit,
- * or {@code editor}, and {@code by} is its owner's display name.</li>
+ * {@code shared: {role, member, by, byProviders}} says that the network is somebody else's, opened by a share link or,
+ * with {@code member: true}, joined: {@code role} is {@code viewer}, who may not edit, or {@code editor}. {@code by} is its
+ * owner's display name and {@code byProviders} the ids of the providers they sign in with; both are missing for somebody
+ * without an account (#3434).</li>
  * <li>{@code accepted}, {@code rejected} or {@code busy}: the answer to this client's own op,
  * {@link OpResult#toJSON()} plus the type. The client's own ops are not echoed as {@code op}.</li>
  * <li>{@code beliefs}: every chance node's posteriors with the {@code version} they were
@@ -386,8 +388,11 @@ public class EditingHandler extends TextWebSocketHandler {
 			authorizer.sharedWith(caller, networkId).ifPresent(grant -> {
 				keepEnd(session, grant);
 				session.getAttributes().put(SHARED_ROLE, grant.role());
-				ready.put("shared", new JSONObject().put("role", grant.role().wire()).put("by", grant.by())
-						.put("member", grant.member()));
+				JSONObject shared = new JSONObject().put("role", grant.role().wire()).put("member", grant.member());
+				if (caller.kind() == Caller.Kind.USER) { // a link may be passed on to anyone, the owner's name may not (#3434)
+					shared.put("by", grant.by().displayName()).put("byProviders", grant.by().providers());
+				}
+				ready.put("shared", shared);
 			});
 			authorizer.linkEnds(networkId).ifPresent(end -> ready.put("linkEnds", end.toString()));
 			send(out, ready);
