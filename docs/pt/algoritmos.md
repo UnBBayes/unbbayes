@@ -28,7 +28,7 @@ classe. A primeira parte trata do programa principal; os [plug-ins](#em-plug-ins
 
 | Algoritmo | Classe | Editor | Modo texto (`-a CLASSE`) |
 |---|---|---|---|
-| Árvore de junção (exato) | `unbbayes.prs.bn.JunctionTreeAlgorithm` | **Junction tree**, o padrão e, sem plug-ins, a única opção | padrão |
+| Árvore de junção (exato) | `unbbayes.prs.bn.JunctionTreeAlgorithm` | **Árvore de Junção**, o padrão e, sem plug-ins, a única opção | padrão |
 | Árvore de junção, com outra heurística de triangulação | `unbbayes.prs.bn.EqualWeightHeuristicsJunctionTreeAlgorithm` | não | sim |
 | Redes bayesianas de segunda ordem | `unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm` | não | sim |
 | Sensibilidade de segunda ordem (quase Monte Carlo) | `unbbayes.prs.bn.sensitivity.SecondOrderJunctionTreeQuasiMonteCarloSensitivityAlgorithm` | não | sim |
@@ -42,9 +42,9 @@ A amostragem de Gibbs, a aprendizagem e outros estão em [plug-ins](#em-plug-ins
 
 ### No editor
 
-Na janela da rede, clique em **Opções Globais**. A aba dos algoritmos de inferência os lista em **Algoritmos
-disponíveis**. Sem plug-ins a lista tem um só item, **Junction tree** (a árvore de junção). O nome dele e os dos
-seus parâmetros aparecem em inglês também na interface em português:
+Na janela da rede, clique em **Opções Globais**. A aba **Algoritmo de Inferência** os lista em **Algoritmos
+disponíveis**. Sem plug-ins a lista tem um só item, **Árvore de Junção**. Os parâmetros dele aparecem em inglês
+também na interface em português:
 
 - **Delete virtual nodes when returning to edit mode**: apaga os nós virtuais ao voltar para o modo de edição;
 - **Use soft evidence instead of likelihood evidence**: usa evidência *soft* no lugar da verossimilhança;
