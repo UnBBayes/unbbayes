@@ -260,6 +260,7 @@
   {
    "id": "not-a-parent-without-instance",
    "pins": "an input of the MFrag with no instance in this network (asked for Z1 at T2, the ancestor Z1 at T1 has no starship) makes its comparison false, so ~ makes it true",
+   "otherInLpd2": "a set has only the instances whose parents are all in the network, so any is false",
    "model": "examples/mebn/StarTrek/StarTrek.ubf",
    "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation1.plm",
    "node": "ZoneMD",

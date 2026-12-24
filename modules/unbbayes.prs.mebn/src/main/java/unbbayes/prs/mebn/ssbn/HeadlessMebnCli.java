@@ -12,6 +12,10 @@ import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
+import unbbayes.prs.mebn.compiler.lpd.LpdTranslation;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.ErrorCode;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.Finding;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.HeadlessMebnException;
@@ -25,7 +29,7 @@ import unbbayes.util.Debug;
  *
  * <pre>
  * java -cp &lt;core and MEBN jars&gt; unbbayes.prs.mebn.ssbn.HeadlessMebnCli --model model.ubf [--kb facts.plm] --input call.json
- *      [--no-prune] [--max-cells N] [--timeout-ms N] [--double]
+ *      [--no-prune] [--max-cells N] [--timeout-ms N] [--double] [--to-lpd2 new.ubf]
  * </pre>
  *
  * <p>The input file:</p>
@@ -39,6 +43,11 @@ import unbbayes.util.Debug;
  * of an ordered type, such as time steps, have the order of the list, after those the model has (#3550). The output is
  * {@link HeadlessMebn.Result#toJson()}, exit code 0; on an error it is {@code {"error":{"code":..,"message":..}}} with exit
  * code 2 (bad command line: exit code 1, usage on standard error).</p>
+ *
+ * <p>With {@code --to-lpd2} (#3164), the call translates the scripts of the model's tables to LPD 2 instead: it answers the queries with
+ * the old and the new scripts, compares the tables, and saves a copy of the model where each script whose table stays the same is in
+ * LPD 2. The output is {@code {"scripts":[{"node":..,"translated":..,"tablesCompared":..,"script":..,"reason":..,"warnings":[..]}]}};
+ * {@code tablesCompared} is 0 if no query needed the script, and then nothing shows that its table stays the same.</p>
  */
 public final class HeadlessMebnCli {
 
@@ -57,7 +66,7 @@ public final class HeadlessMebnCli {
 	 */
 	static int run(String[] args, PrintStream out, PrintStream err) {
 		Debug.setDebug(false);
-		File model = null, kb = null, input = null;
+		File model = null, kb = null, input = null, translated = null;
 		Options options = new Options();
 		try {
 			for (int i = 0; i < args.length; i++) {
@@ -76,6 +85,8 @@ public final class HeadlessMebnCli {
 					options.timeoutMillis(Long.parseLong(args[++i]));
 				} else if ("--double".equals(a)) {
 					options.doublePosterior(true);
+				} else if ("--to-lpd2".equals(a)) {
+					translated = new File(args[++i]);
 				} else {
 					throw new IllegalArgumentException("unknown option " + a);
 				}
@@ -83,9 +94,12 @@ public final class HeadlessMebnCli {
 			if (model == null || input == null) {
 				throw new IllegalArgumentException("--model and --input are required");
 			}
+			if (translated != null && translated.exists()) {
+				throw new IllegalArgumentException("--to-lpd2 needs the name of a new file, and " + translated + " exists");
+			}
 		} catch (RuntimeException e) { // a missing value (index out of range), a bad number, an unknown option
 			err.println("HeadlessMebnCli: " + e.getMessage());
-			err.println("usage: --model model.ubf [--kb facts.plm] --input call.json [--no-prune] [--max-cells N] [--timeout-ms N] [--double]");
+			err.println("usage: --model model.ubf [--kb facts.plm] --input call.json [--no-prune] [--max-cells N] [--timeout-ms N] [--double] [--to-lpd2 new.ubf]");
 			return 1;
 		}
 		try {
@@ -96,12 +110,45 @@ public final class HeadlessMebnCli {
 				throw new HeadlessMebnException(ErrorCode.BAD_INPUT, "Cannot read " + input + " as JSON: " + e.getMessage(), e);
 			}
 			Model m = HeadlessMebn.load(model, kb);
+			if (translated != null) {
+				out.println(translate(m, model, call, options, translated));
+				return 0;
+			}
 			out.println(HeadlessMebn.query(m, entities(call), findings(call), questions(call), options).toJson());
 			return 0;
 		} catch (HeadlessMebnException e) {
 			out.println(new JSONObject().put("error", new JSONObject().put("code", e.getCode().name()).put("message", e.getMessage())));
 			return 2;
 		}
+	}
+
+	/** Translates the model's scripts and saves them in a copy of the model. @return the report */
+	private static JSONObject translate(Model m, File model, JSONObject call, Options options, File output) throws HeadlessMebnException {
+		List<LpdTranslation.Item> items = LpdTranslation.translate(m, entities(call), findings(call), questions(call), options);
+		JSONArray scripts = new JSONArray();
+		MultiEntityBayesianNetwork copy = HeadlessMebn.load(model).getMebn(); // without what the questions added
+		for (LpdTranslation.Item item : items) {
+			String name = item.getNode().getName();
+			JSONObject script = new JSONObject().put("node", name).put("translated", item.getScript() != null)
+					.put("tablesCompared", item.getTables());
+			if (item.getScript() != null) {
+				copy.getDomainResidentNode(name).setTableFunction(item.getScript());
+				script.put("script", item.getScript());
+			} else {
+				script.put("reason", item.getReason());
+			}
+			JSONArray warnings = new JSONArray();
+			for (LpdDiagnostic warning : item.getWarnings()) {
+				warnings.put(warning.getMessage());
+			}
+			scripts.put(script.put("warnings", warnings));
+		}
+		try {
+			UbfIO.getInstance().saveMebn(output, copy);
+		} catch (Exception e) {
+			throw new HeadlessMebnException(ErrorCode.BAD_INPUT, "Cannot save " + output + ": " + e, e);
+		}
+		return new JSONObject().put("scripts", scripts);
 	}
 
 	/** {@code entities}: type name to entity names, in the file's order of types. */

@@ -118,8 +118,8 @@ values are derived without UnBBayes, by an enumeration that
 [`VehicleIdentificationByHandTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/VehicleIdentificationByHandTest.java)
 re-runs. The same call from a shell prints the JSON
 (`java -cp <core and MEBN jars> unbbayes.prs.mebn.ssbn.HeadlessMebnCli --model m.ubf [--kb facts.plm] --input call.json
-[--no-prune] [--max-cells N] [--timeout-ms N] [--double]`, the input file has `entities`, `findings` and `queries`; see
-the class comment). Two fresh JVMs give byte-identical output on the two examples (a test checks it). PR-OWL 2 files are not
+[--no-prune] [--max-cells N] [--timeout-ms N] [--double] [--to-lpd2 new.ubf]`, the input file has `entities`, `findings` and `queries`; see
+the class comment; `--to-lpd2`, from MEBN 1.25.0, [translates the model's scripts](../user-guide/lpd2.md#translate-your-scripts)). Two fresh JVMs give byte-identical output on the two examples (a test checks it). PR-OWL 2 files are not
 covered yet (step 2 of [#358](https://github.com/UnBBayes/unbbayes/issues/358)).
 
 From MEBN 1.24.0 `Result.getWarnings()`, and `warnings` in the JSON (only if there are any), say what may make an answer wrong

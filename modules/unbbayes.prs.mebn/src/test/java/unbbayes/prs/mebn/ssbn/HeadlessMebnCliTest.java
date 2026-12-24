@@ -137,4 +137,49 @@ public class HeadlessMebnCliTest {
 			pool.shutdownNow();
 		}
 	}
+
+	/** --to-lpd2 (#3164): the copy has the scripts in LPD 2 and gives the same answer, and the model's own file is untouched. */
+	@Test
+	public void translatesTheScripts() throws Exception {
+		File folder = Files.createTempDirectory("to-lpd2").toFile();
+		File copy = new File(folder, "vehicles.ubf");
+		File model = new File(VEHICLES + "VehicleIdentification.ubf");
+		byte[] before = Files.readAllBytes(model.toPath());
+		String[] call = { "--model", model.getPath(), "--kb", VEHICLES + "VehicleIdentification.plm", "--input", input(VEHICLE_CALL).getPath() };
+		String[] translating = Arrays.copyOf(call, call.length + 2);
+		translating[call.length] = "--to-lpd2";
+		translating[call.length + 1] = copy.getPath();
+		try {
+			String[] r = inProcess(translating);
+			assertEquals(r[1], "0", r[0]);
+			org.json.JSONArray scripts = new org.json.JSONObject(r[1]).getJSONArray("scripts");
+			int compared = 0;
+			for (int i = 0; i < scripts.length(); i++) {
+				org.json.JSONObject script = scripts.getJSONObject(i);
+				assertTrue(script.toString(), script.getBoolean("translated"));
+				compared += script.getInt("tablesCompared") > 0 ? 1 : 0;
+				assertEquals(script.getString("script"),
+						HeadlessMebn.load(copy).getMebn().getDomainResidentNode(script.getString("node")).getTableFunction());
+			}
+			assertTrue("compared: " + compared, compared > 3);
+			org.junit.Assert.assertArrayEquals(before, Files.readAllBytes(model.toPath()));
+			String[] old = inProcess(call);
+			call[1] = copy.getPath();
+			org.json.JSONArray expected = new org.json.JSONObject(old[1]).getJSONArray("answers");
+			org.json.JSONArray answers = new org.json.JSONObject(inProcess(call)[1]).getJSONArray("answers");
+			assertEquals(expected.length(), answers.length());
+			for (int i = 0; i < expected.length(); i++) {
+				org.json.JSONArray want = expected.getJSONObject(i).getJSONArray("marginals");
+				for (int k = 0; k < want.length(); k++) {
+					assertEquals(want.getDouble(k), answers.getJSONObject(i).getJSONArray("marginals").getDouble(k), 1e-6);
+				}
+			}
+			assertEquals("it doesn't write over a file", "1", inProcess(translating)[0]);
+		} finally {
+			for (File file : folder.listFiles()) {
+				file.delete();
+			}
+			folder.delete();
+		}
+	}
 }
