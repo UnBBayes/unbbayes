@@ -167,6 +167,12 @@ contract (§1):
     change the section of a cut release to exactly the one on its release branch, the whole section; any other edit still
     fails `--check-frozen-pr`. `--compare-notes release/4.51.1` compares the two on GitHub and names each difference. The
     captain runs it before the tag: after it, `--check-frozen` stops every merge into main until they are equal.
+  - **A release branch may keep the notes it was cut with** (the Uber TL's ruling, 2026-12-24, #3170).
+    `plugins-v4.50.0-p3` was cut before Core 4.51.0 and tagged after it, so its 4.51.0 section was older than the released
+    one. On a release branch or tag, and in pull requests into a release branch, `--check-frozen` lets a section differ
+    from the newest Core tag if it is exactly the copy the branch got at its cut, the merge base with main, or is missing
+    in both. It prints a line for each one. Any other difference still fails, and if the cut can't be found, every
+    difference does. On main nothing changes.
   - **A cut plug-ins branch counts as cut** (#3079). `release/plugins-4.50.0-p3` ships many modules, and its name has none of
     their versions. So both checks read its `pom.xml` files: from the cut on, a module with a final version there
     (no `-SNAPSHOT`) has its `RELEASE.txt` section of that version frozen, and main may take the module's next version.
