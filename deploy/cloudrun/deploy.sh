@@ -361,6 +361,7 @@ day_number() {
   if [ "$m" -le 2 ]; then y=$((y - 1)); m=$((m + 12)); fi
   echo $((365 * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + d - 1))
 }
+days_until() { echo $(($(day_number "$1") - $(day_number "$(date -u +%Y-%m-%d)"))); }
 
 if [ -n "$PROMOTE" ]; then
   read_service
@@ -391,6 +392,20 @@ if [ -n "$PROMOTE" ]; then
       if signs_in "$live" && [ "$(setting "$promoted" UNBBAYES_WEB_AUTH_LEGACY_GRACE_END)" != "$(setting "$live" UNBBAYES_WEB_AUTH_LEGACY_GRACE_END)" ]; then
         echo "refusing: tag \"$PROMOTE\" would change the date that people were told for networks from before accounts. Make the preview again." >&2
         exit 1
+      fi
+      # Sign-in goes on now, perhaps days after the preview was made (#3859). As there, a date from an earlier time with sign-in
+      # on stays, but not once it has come.
+      if signs_in "$promoted" && ! signs_in "$live"; then
+        end="$(setting "$promoted" UNBBAYES_WEB_AUTH_LEGACY_GRACE_END)"
+        if [ -z "$end" ]; then
+          echo "refusing: tag \"$PROMOTE\" has sign-in on and no GRACE_END. Make the preview again, with SIGN_IN=on and GRACE_END." >&2
+          exit 1
+        fi
+        days="$(days_until "$end")"
+        if [ "$days" -lt 1 ] || { [ "$days" -lt 90 ] && [ "$end" != "$(setting "$live" UNBBAYES_WEB_AUTH_LEGACY_GRACE_END)" ]; }; then
+          echo "refusing: GRACE_END $end of tag \"$PROMOTE\" is $days days from now, and people get at least 90. Make the preview again, with a new GRACE_END." >&2
+          exit 1
+        fi
       fi
     fi
     if signs_in "$promoted" && [ -z "$(setting "$promoted" UNBBAYES_WEB_AUTH_PRIVACY_NOTICE)" ]; then
@@ -523,7 +538,7 @@ if [ -n "$PREVIEW" ]; then
       # A wrong year deletes networks (docs/developer/web-hosting.md). People get 90 days; a few more, since the go comes later.
       # A date from an earlier time with sign-in on stays, since people were told that one, but not once it has come: the preview
       # itself would delete networks a minute after it starts.
-      days=$(($(day_number "$GRACE_END") - $(day_number "$(date -u +%Y-%m-%d)")))
+      days="$(days_until "$GRACE_END")"
       if [ "$days" -lt 1 ]; then
         echo "refusing: GRACE_END $GRACE_END has come already, so old networks would be deleted at once. Give a new date." >&2
         exit 1
