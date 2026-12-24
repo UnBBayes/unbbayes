@@ -49,17 +49,17 @@ class ShareLinkTest {
 		links.setClock(InstantSource.system());
 	}
 
-	private static String code(HttpResponse<String> response) {
+	static String code(HttpResponse<String> response) {
 		return response.statusCode() + " " + new JSONObject(response.body()).optString("code");
 	}
 
-	private static TestBrowser visitor() throws Exception {
+	static TestBrowser visitor() throws Exception {
 		TestBrowser browser = new TestBrowser();
 		browser.account();
 		return browser;
 	}
 
-	private static TestBrowser signedIn(String name) throws Exception {
+	static TestBrowser signedIn(String name) throws Exception {
 		SERVER.provider.deny = false;
 		SERVER.provider.person = new Person("share-" + UUID.randomUUID(), name, null, null);
 		TestBrowser browser = new TestBrowser();
@@ -68,13 +68,13 @@ class ShareLinkTest {
 		return browser;
 	}
 
-	private static String create(TestBrowser browser) throws Exception {
+	static String create(TestBrowser browser) throws Exception {
 		HttpResponse<String> made = browser.script("POST", "/api/networks", "{\"name\":\"Asia\"}");
 		assertEquals(201, made.statusCode(), made.body());
 		return new JSONObject(made.body()).getString("id");
 	}
 
-	private static JSONObject share(TestBrowser owner, String id, String role, Instant ends) throws Exception {
+	static JSONObject share(TestBrowser owner, String id, String role, Instant ends) throws Exception {
 		HttpResponse<String> made = owner.script("POST", "/api/networks/" + id + "/share-links",
 				new JSONObject().put("role", role).put("expiresAt", ends == null ? null : ends.toString()).toString());
 		assertEquals(201, made.statusCode(), made.body());
@@ -82,7 +82,7 @@ class ShareLinkTest {
 		return new JSONObject(made.body());
 	}
 
-	private static HttpResponse<String> redeem(TestBrowser browser, JSONObject link) throws Exception {
+	static HttpResponse<String> redeem(TestBrowser browser, JSONObject link) throws Exception {
 		return browser.script("POST", "/api/v1/share-links/redeem",
 				new JSONObject().put("token", link.getString("token")).toString());
 	}
@@ -95,7 +95,7 @@ class ShareLinkTest {
 		return Long.parseLong(cookie.replaceAll(".*Max-Age=(\\d+).*", "$1"));
 	}
 
-	private static TestSocket open(TestBrowser browser, String base, String id) {
+	static TestSocket open(TestBrowser browser, String base, String id) {
 		TestSocket socket = new TestSocket();
 		WebSocket.Builder builder = HTTP.newWebSocketBuilder().header("Origin", "http://localhost")
 				.header("X-Forwarded-For", browser.headers.get("X-Forwarded-For")).header("Cookie", browser.cookies.entrySet()

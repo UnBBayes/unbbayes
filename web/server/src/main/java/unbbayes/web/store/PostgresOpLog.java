@@ -358,6 +358,12 @@ public class PostgresOpLog implements OpLog {
 	}
 
 	@Override
+	public List<Entry> listJoined(UUID user, int limit) {
+		return list(limit, "AND n.id IN (SELECT m.network_id FROM network_members m WHERE m.user_id = ?) ",
+				Objects.requireNonNull(user, "user"));
+	}
+
+	@Override
 	public List<Entry> listOwnedByGuest(String principal, int limit) {
 		return list(limit, "AND n.owner_guest = ? ", Objects.requireNonNull(principal, "principal"));
 	}
