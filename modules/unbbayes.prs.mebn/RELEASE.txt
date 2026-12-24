@@ -1,7 +1,7 @@
 UNBBAYES PLUGIN - MEBN VERSION 1.24.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
-Base: 1.23.2 (release/mebn-1.23.2).
+Base: 1.23.3 (release/mebn-1.23.3).
 
 FEATURE LIST
 Number	Request ID	Summary
@@ -21,6 +21,17 @@ Number	Request ID	Summary
 NOTES
 - The LPD compiler reads scripts with the new parser (2602). Every script that compiled before gives the same table. A script with several errors may name another one first, because all of the script is read before its names are checked. For a developer: the methods of Compiler that read the script one character at a time (such as scan, match, bExpression and getMemento) are gone; LpdParser gives the script as a tree. An error's getIndex() is now its exact place in the script.
 - The classic editor's controller is split (2959): the new ModelController edits a model and answers queries without a window, and MEBNGraphPane can edit through any MFragCommands. MEBNController and MEBNGraphPane keep their constructors and public methods. Not a counted change.
+
+
+UNBBAYES PLUGIN - MEBN VERSION 1.23.3
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 1.23.2, released in mebn-v1.23.2.
+Needs core 4.37.52 or later, as 1.23.2 does.
+
+BUG LIST
+Number	Request ID	Summary
+1	3311, 2419		Loading a knowledge base file (.plm) keeps the order of ordered entities, such as time steps. The load used to change it, often to the reverse, so time ran backwards and questions over time steps got wrong answers, with no message, in the editor and in headless queries. Answers can change after a load: with StarTrek.ubf and KnowledgeBase_Situation1.plm, ZoneMD(Z1, T3) = High is now 6.4 %; it was 20 %. The model's own order is kept, and entities that only the file has come after it, in the file's order. If you saved a model after such a load, its file has the wrong order: put the entities in order again with the up and down buttons of the editor's panel of entity instances, and save.
 
 
 UNBBAYES PLUGIN - MEBN VERSION 1.23.2

@@ -1,3 +1,4 @@
+==== release-notes/unbbayes.prs.mebn/3311.fix.md
 Loading a knowledge base file (.plm) keeps the order of ordered entities, such as time steps. The load used to change it,
 often to the reverse, so time ran backwards and questions over time steps got wrong answers, with no message, in the
 editor and in headless queries. Answers can change after a load: with StarTrek.ubf and KnowledgeBase_Situation1.plm,
