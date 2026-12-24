@@ -792,5 +792,11 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"boundsRefused.bounds_finding_not_hard", "eles aceitam só achados do tipo \"o nó está no estado S\". Remova o achado suave, de verossimilhança ou de \"não\", ou informe um estado."},
 		{"boundsRefused.bounds_finding_stale", "um achado cita um estado que o nó não tem mais. Informe-o de novo."},
 		{"boundsRefused.impossible_evidence", "os achados são impossíveis nesta rede."},
+
+		// utilidades esperadas das opções que não têm nenhuma (#3490)
+		{"optionImpossible", "impossível"},
+		{"optionImpossibleTooltip", "{0} = {1} é impossível com estas evidências e por isso não tem utilidade esperada."},
+		{"optionsImpossibleStatus", "{0} opções são impossíveis com estas evidências e por isso não têm utilidade esperada."},
+		{"optionNotChosenTooltip", "Não escolhida: você decidiu {0} = {1}."},
 	};
 }

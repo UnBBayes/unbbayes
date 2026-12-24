@@ -251,7 +251,7 @@ function EvidenceNode({ node, evidence }: { node: BeliefFlowNode; evidence: Evid
                 <span className="belief-fill" style={{ width: `${(bar.probability ?? 0) * 100}%`, '--p': bar.probability ?? 0 } as CSSProperties} />
               </span>
               {/* a decision's option shows its expected utility, not a probability (#908) */}
-              <span className={`evidence-value${bar.best ? ' best' : ''}`}>{bar.utility !== undefined ? utilityText(bar.utility) : percent(bar.probability)}</span>
+              <span className={`evidence-value${bar.best ? ' best' : ''}`}>{bar.impossible ? evidence.messages.impossibleOption : bar.utility !== undefined ? utilityText(bar.utility) : percent(bar.probability)}</span>
             </>
           );
           return (
@@ -262,7 +262,7 @@ function EvidenceNode({ node, evidence }: { node: BeliefFlowNode; evidence: Evid
                   className="evidence-row-button"
                   aria-pressed={mark === 'observed'}
                   aria-label={label}
-                  title={`${label} ${evidence.messages.ruleOutHint}`}
+                  title={bar.impossible ? evidence.messages.impossibleOptionOf(data.name, bar.state) : `${label} ${evidence.messages.ruleOutHint}`}
                   onClick={(event) => evidence.onState(data.name, bar.state, event.altKey)}
                 >
                   {row}

@@ -9,11 +9,15 @@ import java.awt.event.ComponentListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.text.NumberFormat;
+import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Enumeration;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 
@@ -31,6 +35,8 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.OptionWeights;
+import unbbayes.prs.id.DecisionNode;
 import unbbayes.util.ArrayMap;
 import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
@@ -75,6 +81,14 @@ public class EvidenceTree extends JTree {
     private final NetworkWindow netWindow; 
     
 	private ResourceBundle resource = ResourceController.RS_GUI; 
+
+	/** What an option of a decision shows instead of a number when another option was chosen (#3490). */
+	static final String NOT_CHOSEN = "\u2013";
+
+	/** The options that the findings behind the numbers rule out (#3490); see {@link #setFindingsShown}. */
+	private transient Map<DecisionNode, Set<Integer>> impossibleOptions = Collections.emptyMap();
+	/** The choice of each decision that was made when the numbers were calculated; see {@link #setFindingsShown}. */
+	private transient Map<Node, Integer> choices = Collections.emptyMap();
 
 	/** Cache of {@link #getStateNameColumnWidth(FontMetrics)}: the model it was measured on. */
 	private transient Object nameColumnModel;
@@ -316,6 +330,7 @@ public class EvidenceTree extends JTree {
 	 */
 	public void resetTree() {
 		collapsedNodes.clear();
+		setFindingsShown(false); // a network that is compiled has no findings
 	}
 
 	/**
@@ -521,7 +536,9 @@ public class EvidenceTree extends JTree {
 
 			for (int j = 0; j < statesSize; j++) {
 				String stateLabel;
-				if (treeVariable.getType() == Node.PROBABILISTIC_NODE_TYPE) {
+				if (withoutNumber(node, j) != null) {
+					stateLabel = node.getStateAt(j) + ": " + withoutNumber(node, j);
+				} else if (treeVariable.getType() == Node.PROBABILISTIC_NODE_TYPE) {
 					stateLabel = node.getStateAt(j) + ": "
 							+ nf.format(treeVariable.getMarginalAt(j) * 100.0);
 				} else {
@@ -558,6 +575,58 @@ public class EvidenceTree extends JTree {
 		netWindow.getGraphPane().compiled(reset, null);
 
 		fireUpdateListeners();
+	}
+
+	/**
+	 * Says whether the numbers of the network include its findings. Call it after a propagation or a reset, before
+	 * {@link #updateTree}: only then is it known which options of the decisions have no expected utility (#3490). A finding
+	 * that is entered but not propagated yet changes nothing here.
+	 *
+	 * @param shown true after a propagation that gave an answer; false if the numbers are the ones without findings
+	 */
+	public void setFindingsShown(boolean shown) {
+		impossibleOptions = shown ? OptionWeights.impossible(net) : Collections.<DecisionNode, Set<Integer>>emptyMap();
+		choices = new HashMap<Node, Integer>();
+		if (shown) {
+			for (Node node : net.getNodes()) {
+				if (node instanceof DecisionNode && ((DecisionNode) node).hasEvidence() && !((DecisionNode) node).isNegativeFinding()) {
+					choices.put(node, ((DecisionNode) node).getEvidence());
+				}
+			}
+		}
+	}
+
+	/** @return a sentence about the options that the findings rule out, for the status line; null if there are none (#3490) */
+	public String getImpossibleOptionsText() {
+		int count = 0;
+		String text = null;
+		for (Map.Entry<DecisionNode, Set<Integer>> entry : impossibleOptions.entrySet()) {
+			for (int option : entry.getValue()) {
+				count++;
+				text = noNumberTooltip(entry.getKey(), option);
+			}
+		}
+		return count > 1 ? MessageFormat.format(resource.getString("optionsImpossibleStatus"), count) : text;
+	}
+
+	/** @return true if some option shows the word for "impossible", so that the value column must have room for it */
+	boolean hasImpossibleOptions() {
+		return !impossibleOptions.isEmpty();
+	}
+
+	/** @return what a row shows instead of a number; null if it shows its number */
+	String withoutNumber(Node node, int state) {
+		if (impossibleOptions.containsKey(node) && impossibleOptions.get(node).contains(state)) {
+			return resource.getString("optionImpossible");
+		}
+		return choices.containsKey(node) && choices.get(node) != state ? NOT_CHOSEN : null;
+	}
+
+	/** @return why a row shows {@link #withoutNumber} */
+	String noNumberTooltip(Node node, int state) {
+		return choices.containsKey(node)
+				? MessageFormat.format(resource.getString("optionNotChosenTooltip"), node.getLabel(), node.getStateAt(choices.get(node)))
+				: MessageFormat.format(resource.getString("optionImpossibleTooltip"), node.getLabel(), node.getStateAt(state));
 	}
 
 	/** Tells whoever shows something that depends on the findings (the bounds display, #2589). */

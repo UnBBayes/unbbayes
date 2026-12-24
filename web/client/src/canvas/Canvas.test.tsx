@@ -516,6 +516,24 @@ describe('Canvas', () => {
       localStorage.setItem('unbbayes.leftPanel', 'closed');
     });
 
+    it('says that an option is impossible with the evidence, on the card and in the panel (#3490)', async () => {
+      localStorage.removeItem('unbbayes.leftPanel');
+      render(<Canvas store={store} messages={messagesFor('pt')} />);
+      joinOil();
+      const read = socket.sent.filter((m) => m.action === 'expected_utilities').at(-1)!;
+      await act(async () =>
+        socket.answer('accepted', read, 3, { logged: false, result: { ok: true, action: 'expected_utilities', data: { decisions: [{ node: 'Drill', options: ['yes', 'no'], expectedUtilities: [-30, null], impossible: ['no'], best: 'yes', fixedByEvidence: false }] } } }),
+      );
+      const row = screen.getByTestId('node-Drill').querySelectorAll('.belief-bar')[1];
+      expect(row.querySelector('.belief-value')!.textContent).toBe('impossível');
+      expect(row.getAttribute('title')).toBe('Drill = no é impossível com estas evidências e por isso não tem utilidade esperada.');
+      expect(row.className).not.toContain('best');
+      const values = [...document.querySelectorAll('.evidence-value')].map((v) => v.textContent);
+      expect(values).toContain('impossível');
+      expect(values).toContain('-30');
+      localStorage.setItem('unbbayes.leftPanel', 'closed');
+    });
+
     it('says why there are no expected utilities when the read fails', async () => {
       render(<Canvas store={store} messages={messagesFor('en')} />);
       joinOil();

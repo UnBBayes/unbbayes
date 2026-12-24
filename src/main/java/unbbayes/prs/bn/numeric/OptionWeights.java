@@ -1,14 +1,18 @@
 package unbbayes.prs.bn.numeric;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
+import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.JunctionTree;
@@ -21,11 +25,15 @@ import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.id.DecisionNode;
 
 /**
- * Tells whether findings are too improbable to compute with in a network with decisions, where the engine works in float only. If they
- * are so under one option of an open decision, the numbers of that option are lost, and its expected utility reads 0. The total of the
- * network, which the engine checks, can look normal all the same.
+ * How probable the findings are under each option of the decisions that aren't made. In a network with decisions the engine works in
+ * float only, and an option reads an expected utility of 0 in two cases that its number doesn't tell apart from a real 0:
+ * <ul>
+ * <li>the findings are impossible under it: {@link #impossible(Network)} names these options (#3490);</li>
+ * <li>they are possible, but too improbable to compute with: {@link #areLost}. The total of the network, which the engine checks,
+ * can look normal all the same.</li>
+ * </ul>
  */
-final class OptionWeights {
+public final class OptionWeights {
 
 	/** ln(1e-20), the limit of the engine for the total of all findings: above it, cells that a float loses don't count */
 	private static final double LEAST = -20 * Math.log(10);
@@ -33,12 +41,12 @@ final class OptionWeights {
 	/** With more combinations of open decisions and what is known when they are made, nothing is computed: they count as lost. */
 	private static final int MOST_COMBINATIONS = 1000;
 
-	private final ProbabilisticNetwork network;
+	private final Network network;
 	private final Map<Node, double[]> logTables;
 	/** the decisions that aren't made, and what will be known when they are */
 	private final Set<Node> open = new LinkedHashSet<Node>();
 
-	private OptionWeights(ProbabilisticNetwork network, Map<Node, double[]> logTables) {
+	private OptionWeights(Network network, Map<Node, double[]> logTables) {
 		this.network = network;
 		this.logTables = logTables;
 		for (Node node : network.getNodes()) {
@@ -61,6 +69,90 @@ final class OptionWeights {
 	static boolean areLost(ProbabilisticNetwork network, Map<Node, double[]> logTables) {
 		OptionWeights weights = new OptionWeights(network, logTables);
 		return network.getNodes().stream().anyMatch(DecisionNode.class::isInstance) && !weights.isSafe() && weights.isOneLost();
+	}
+
+	/**
+	 * The options that the findings rule out. This is the one place that decides it: everything that shows expected utilities asks here,
+	 * as an expected utility of 0 says nothing about it.
+	 * @param network has its findings, propagated or not; it is only read
+	 * @return the indexes of these options, for each decision without evidence that has any. Empty if every option is ruled out, as the
+	 *         findings then can't all be true whatever is decided; and empty for a network with nodes of another kind
+	 */
+	public static Map<DecisionNode, Set<Integer>> impossible(Network network) {
+		Map<DecisionNode, Set<Integer>> result = new LinkedHashMap<DecisionNode, Set<Integer>>();
+		for (Node node : network.getNodes()) {
+			if (node instanceof TreeVariable && !(node instanceof ProbabilisticNode) && !(node instanceof DecisionNode)) {
+				return result;
+			}
+		}
+		OptionWeights weights = new OptionWeights(network, Collections.<Node, double[]>emptyMap());
+		if (!weights.isAFindingImpossibleInARow()) {
+			return result; // most networks end here, without computing anything
+		}
+		for (Node node : network.getNodes()) {
+			if (node instanceof DecisionNode && !((DecisionNode) node).hasEvidence() && hasFindingAfter(node)) {
+				Set<Integer> options = weights.impossibleOptions(node);
+				if (options.size() == node.getStatesSize()) {
+					return Collections.emptyMap();
+				}
+				if (!options.isEmpty()) {
+					result.put((DecisionNode) node, options);
+				}
+			}
+		}
+		return result;
+	}
+
+	/** Without such a row, every finding is possible whatever its parents are. */
+	private boolean isAFindingImpossibleInARow() {
+		for (Node node : network.getNodes()) {
+			if (node instanceof ProbabilisticNode && finding(node) != null && leastInARow(node) == Double.NEGATIVE_INFINITY) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** @return whether a decision can change how probable a finding is: only a finding after it, and not after a decision that is made */
+	private static boolean hasFindingAfter(Node decision) {
+		Set<Node> seen = new LinkedHashSet<Node>();
+		List<Node> queue = new ArrayList<Node>(Collections.singletonList(decision));
+		while (!queue.isEmpty()) {
+			for (INode child : queue.remove(queue.size() - 1).getChildNodes()) {
+				Node node = (Node) child;
+				if (node instanceof ProbabilisticNode && finding(node) != null) {
+					return true;
+				}
+				if (!(node instanceof DecisionNode && isFixed(node)) && seen.add(node)) {
+					queue.add(node);
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Observes each option in turn, in a network of chance nodes only. The other open decisions keep all their options there, so an
+	 * option is impossible only if it is so whatever else is decided. The engine has a second pass with logarithms for such a network:
+	 * a total of 0 is a real one, not one that a float lost.
+	 */
+	private Set<Integer> impossibleOptions(Node decision) {
+		open.clear();
+		open.add(decision);
+		Map<Node, Node> twins = new IdentityHashMap<Node, Node>();
+		ProbabilisticNetwork chances = chances(twins);
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(chances);
+		algorithm.run();
+		Set<Integer> options = new TreeSet<Integer>();
+		for (int option = 0; option < decision.getStatesSize(); option++) {
+			algorithm.reset();
+			enter(twins, Collections.singletonList(decision), new int[] { option });
+			algorithm.propagate();
+			if (chances.getJunctionTree().getLogN() == Double.NEGATIVE_INFINITY) {
+				options.add(option);
+			}
+		}
+		return options;
 	}
 
 	private static boolean isFixed(Node node) {
@@ -104,22 +196,26 @@ final class OptionWeights {
 	private boolean isSafe() {
 		double least = 0;
 		for (Node node : network.getNodes()) {
-			double[] finding = node instanceof ProbabilisticNode ? finding(node) : null;
-			if (finding == null) {
-				continue;
+			if (node instanceof ProbabilisticNode && finding(node) != null) {
+				least += leastInARow(node);
 			}
-			double[] logs = logTable(node);
-			double leastRow = Double.POSITIVE_INFINITY;
-			for (int start = 0; start < logs.length; start += finding.length) {
-				double row = Double.NEGATIVE_INFINITY;
-				for (int i = 0; i < finding.length; i++) {
-					row = Expression.logOfSum(row, logs[start + i] + Math.log(finding[i]));
-				}
-				leastRow = Math.min(leastRow, row);
-			}
-			least += leastRow;
 		}
 		return least >= LEAST;
+	}
+
+	/** @return the logarithm of what the finding of a node has in the row of its table where it is least probable */
+	private double leastInARow(Node node) {
+		double[] finding = finding(node);
+		double[] logs = logTable(node);
+		double least = Double.POSITIVE_INFINITY;
+		for (int start = 0; start < logs.length; start += finding.length) {
+			double row = Double.NEGATIVE_INFINITY;
+			for (int i = 0; i < finding.length; i++) {
+				row = Expression.logOfSum(row, logs[start + i] + Math.log(finding[i]));
+			}
+			least = Math.min(least, row);
+		}
+		return least;
 	}
 
 	/**

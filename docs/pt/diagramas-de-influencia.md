@@ -189,6 +189,14 @@ Essa tabela é o plano inteiro: testar, depois perfurar a menos que a estrutura 
 de cada linha pela sua probabilidade e some: você obtém a utilidade esperada de testar do passo 3. Foi assim que
 o UnBBayes resolveu o diagrama.
 
+### Opções sem número
+
+- **–** ao lado de uma opção quer dizer que você escolheu outra opção dessa decisão, como **no** em **Test** depois
+  que ela decide testar.
+- **impossível** quer dizer que a opção não pode ser verdadeira junto com as evidências. Este diagrama não tem esse caso.
+  Pense num remédio e numa reação que só ele pode causar: vista a reação, *sem remédio* é impossível. Essa opção não tem
+  utilidade esperada e por isso não pode ser a melhor.
+
 ## Problemas conhecidos
 
 - [#625](https://github.com/UnBBayes/unbbayes/issues/625): o desenho corta nomes de seis letras ou mais

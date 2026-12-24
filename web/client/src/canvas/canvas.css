@@ -236,6 +236,8 @@ button.belief-soft:hover {
   font-weight: 600;
 }
 
+/* an option without an expected utility says so in words (#3490) */
+.belief-bar.impossible .belief-value,
 .belief-bar.observed .belief-value {
   color: var(--ub-text);
 }
