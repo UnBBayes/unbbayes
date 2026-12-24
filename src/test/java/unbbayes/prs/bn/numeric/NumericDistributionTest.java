@@ -198,6 +198,16 @@ public class NumericDistributionTest {
 				}
 			}
 		}
+		double large = 1L << 53; // large + 1 is large, so X <= large can't become X < large + 1
+		assertEquals(Arrays.asList(large), BinEdges.thresholds(NumericType.INT, Comparison.AT_MOST, large - 1));
+		for (Comparison comparison : Comparison.values()) {
+			for (double constant : new double[] { large, -large, 1e300, Double.NaN }) {
+				assertTrue(refusal(() -> BinEdges.thresholds(NumericType.INT, comparison, constant)).contains("2^53"));
+			}
+		}
+		assertTrue(refusal(() -> NumericType.whole(0, large)).contains("2^53"));
+		assertTrue(refusal(() -> BinEdges.of(NumericType.REAL, Arrays.asList(Double.NaN), NONE, NONE)).contains("NaN"));
+		assertTrue(Double.isNaN(new NormalDistribution(0, 1).cumulative(Double.NaN)));
 		assertTrue(refusal(() -> BinEdges.thresholds(NumericType.REAL, Comparison.EQUAL, 3)).contains("probability 0"));
 	}
 

@@ -57,6 +57,9 @@ public final class BinEdges {
 		all.put(type.getLow(), Origin.RANGE);
 		all.put(end(type), Origin.RANGE);
 		for (double edge : thresholds) {
+			if (Double.isNaN(edge)) {
+				throw new NumericModelException("NaN can't be an edge of a node of type " + type + ".");
+			}
 			if (edge > type.getLow() && edge < end(type)) {
 				add(type, all, edge, Origin.THRESHOLD);
 			}
@@ -89,6 +92,7 @@ public final class BinEdges {
 			}
 			return Collections.singletonList(constant);
 		}
+		Numbers.checkHasNeighbours(constant);
 		switch (comparison) {
 		case LESS:
 		case AT_LEAST:

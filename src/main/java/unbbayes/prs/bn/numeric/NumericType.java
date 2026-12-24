@@ -28,6 +28,10 @@ public final class NumericType {
 			throw new NumericModelException("The range of an Int must have whole numbers, not " + Numbers.text(low) + ".."
 					+ Numbers.text(high) + ".");
 		}
+		if (whole) {
+			Numbers.checkHasNeighbours(low);
+			Numbers.checkHasNeighbours(high);
+		}
 		this.whole = whole;
 		this.low = low;
 		this.high = high;

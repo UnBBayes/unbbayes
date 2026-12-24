@@ -53,7 +53,7 @@ final class NormalDistribution implements NumericDistribution {
 
 	@Override
 	public double cumulative(double x) {
-		return x >= high ? 1 : probability(Double.NEGATIVE_INFINITY, x);
+		return Double.isNaN(x) ? x : x >= high ? 1 : probability(Double.NEGATIVE_INFINITY, x);
 	}
 
 	@Override

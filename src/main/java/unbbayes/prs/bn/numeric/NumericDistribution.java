@@ -26,7 +26,11 @@ public interface NumericDistribution {
 		return Math.exp(logDensity(x));
 	}
 
-	/** @return the smallest value whose {@link #cumulative(double)} is at least p, for p from 0 to 1 */
+	/**
+	 * @param p from 0 to 1
+	 * @return the smallest value whose {@link #cumulative(double)} is at least p. For a truncated distribution whose limits
+	 *         have a tiny probability themselves, p times that may be too small for a double; it is then the lower limit
+	 */
 	double quantile(double p);
 
 	double mean();
