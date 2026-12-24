@@ -172,6 +172,8 @@ public class NumericSummaryTest {
 			NumericSummary far = summary(heat, Collections.singletonMap(heat, NumericFinding.range(360, Double.POSITIVE_INFINITY)), faulty, 1);
 			assertEquals(60 + 5 * (60 + 1 / 60.0 - 2 / 216000.0), far.average(), 1e-3);
 			assertEquals(1 - Math.exp(-60 * 0.02 - 0.0002), far.below(360.1), 1e-3);
+			far = summary(heat, Collections.singletonMap(heat, NumericFinding.range(Double.NEGATIVE_INFINITY, -240)), faulty, 1);
+			assertEquals(60 - 5 * (60 + 1 / 60.0 - 2 / 216000.0), far.average(), 1e-3);
 		}
 	}
 
@@ -312,6 +314,29 @@ public class NumericSummaryTest {
 		NumericSummary isKnown = summary(age, NOTHING, isNew, 0);
 		assertTrue("the other row is out", isKnown.isKnownInside());
 		assertEquals(2.5, isKnown.average(), 1e-6);
+	}
+
+	/** Less than 4.5 is less than 5, which is an edge. */
+	@Test
+	public void writtenBinsOfWholeNumbers() {
+		ProbabilisticNode count = number("Count", NumericType.whole(0, 9), "bins { 0..5: 0.3, 5..9: 0.7 }", Collections.<Double>emptyList(),
+				2);
+		NumericTables.compute(network);
+		NumericSummary summary = summary(count, NOTHING);
+		assertEquals(0.3, summary.below(4.5), 1e-6);
+		assertEquals(0.7, summary.chanceFrom(4.5), 1e-6);
+		assertTrue(Double.isNaN(summary.below(4)));
+	}
+
+	/** More than half is too much, half isn't. */
+	@Test
+	public void howMuchIsTooMuch() {
+		BinEdges edges = BinEdges.of(NumericType.real(0, 10), Collections.<Double>emptyList(), Arrays.asList(4.0),
+				Collections.<Double>emptyList());
+		NumericDistribution[] rows = { new UniformDistribution(0, 10, false) };
+		assertArrayEquals(new double[] { 4, 10 }, new NumericSummary(edges, rows, new double[] { 0.49, 0.51 }, true).getWideStep(), 0);
+		assertNull(new NumericSummary(edges, rows, new double[] { 0.5, 0.5 }, true).getWideStep());
+		assertNull(new NumericSummary(edges, rows, new double[] { 0.49, 0.51 }, false).getWideStep());
 	}
 
 	/** The rows are the ones that filled the copy's tables, also if a table further up was changed without calculating again. */
