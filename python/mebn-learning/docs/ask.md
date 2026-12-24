@@ -23,8 +23,11 @@ Object.ObjectType of Objectx194: NonVehicle: 0.0087, Tracked: 0.9728, Wheeled: 0
 | `--key` | the row, by its own key in your tables. For a key of several columns, give `--key` once for each, in the key's order: `--key JFK --key 2` |
 | `--row` | or the row by its number in the data folder's table, from 0 |
 | `--observe` | the columns whose values are known, with commas between them; `""` for none. Without it, every column is known |
+| `--known` | a file with single values to leave out or to change: see [What if](#what-if) |
+| `--before` | also give the answer when only the links are known |
 | `--max-rows` | use at most this many rows |
-| `--out` | the answer file |
+| `--list` | ask nothing, and write what is known near the row: see [What is known](#what-is-known-near-a-row) |
+| `--out` | the answer file, or the list |
 | `--classpath`, `--java` | as for [`query`](export-mtheory.md) |
 
 The value you ask about is never given to the model, also when its column is in `--observe`.
@@ -54,9 +57,16 @@ It never leaves a row out, so there `--row 0` is the first row of your file.
  "probabilities": [0.0087, 0.9728, 0.0185],
  "calculation": "exact",
  "rows": {"used": 3, "left_out": 0},
- "known": [{"node": "Region.TerrainType", "entity": "Regionx0", "row": 0, "key": {"id": "0:r1"}, "state": "VeryRough"},
-           {"node": "Report.ImageTypeReport", "entity": "Reportx194", "row": 194, "key": {"id": "0:p195"}, "state": "Tracked"}],
- "warnings": [], "context_failures": []}
+ "known": [{"node": "Region.TerrainType", "entity": "Regionx0", "row": 0, "key": {"id": "0:r1"}, "state": "VeryRough", "state_number": 2},
+           {"node": "Report.ImageTypeReport", "entity": "Reportx194", "row": 194, "key": {"id": "0:p195"}, "state": "Tracked", "state_number": 1}],
+ "warnings": [], "context_failures": [],
+ "in_tables": {"state": "Tracked", "state_number": 1},
+ "other": {},
+ "cases": [{"node": "Object.ObjectType", "values": 1, "cases": 226, "low": false,
+            "when": [{"node": "Region.TerrainType", "link": "~Report.ReportedObject . Report.ReportedRegion", "is": "none", "state": "Road"}]},
+           {"node": "Report.ImageTypeReport", "values": 1, "cases": 200, "low": false,
+            "when": [{"node": "Object.ObjectType", "link": "Report.ReportedObject", "is": "is", "state": "Tracked"}]}],
+ "before": {"probabilities": [0.0978, 0.4788, 0.4234], "calculation": "exact", "rows": {"used": 2, "left_out": 0}}}
 ```
 
 The answer to the question with `--key` above. `import` gives the same one with every `key` as `null`.
@@ -64,10 +74,63 @@ The answer to the question with `--key` above. `import` gives the same one with 
 - `key` is the row's own key, column by column, and `null` when the data folder doesn't have it. `entity` is the row's name in UnBBayes, and `row` its number.
 - **A group of numbers** is named in words, such as `711 to 1,076`. When the node has numbers, `limits` has the exact limits of each of its `states`, more than `over` and not more than
   `up_to`: `{"over": 711.0, "up_to": 1076.0}`. An open side is `null`, and so is the entry of `missing`. A known value has its own `limits`.
+- **The words and the number of a state.** `state` is what the tables call it, and `state_number` its place among the states of its column, from 0. Two states can have the same
+  words, for example a value called *other* beside the state for rare values, so `--known` takes the number.
+- **The cell itself.** A number is only known by its group, and a rare value only as *other*. For such a column, `cell` has what your table says (`null`: it's empty). Only `check-data` and
+  `learn-data` write the file for it, `cells.json`.
+- `in_tables` is what your tables have for the value you ask about. The model isn't told.
+- `other` has, for each column here with rare values in one state, how many `different` values there are and their names, the most frequent first (at most 100). `state_number` says which state it is.
+- `cases` says how many rows of your tables the numbers behind the answer were learned from: see [The cases behind an answer](#the-cases-behind-an-answer).
+- `before` is only there with `--before`. When that question has no answer, it is `{"no_answer": "…"}` with the reason, and the answer itself stands.
 - `calculation` is `exact` or `approximate`. It is `approximate` exactly when `rows.left_out` isn't 0.
 - `known` lists the known values that the answer rests on. The others can't change it.
 - `rows.used` counts the rows that UnBBayes gets. It can be smaller than the number of rows in `known`: see below.
 - *Exact* is about the calculation. How good the learned theory is, is another question.
+
+## What is known near a row
+
+`--list` writes the known values near the row, for a program that shows them before it asks. It needs no Java.
+
+```bash
+uv run mebn-learning ask run/data learned/theory.json --node Object.ObjectType --key 0:o195 --list --out known.json
+```
+
+The file has the `schema` `mebn-learning/known/1`, the row and its `in_tables` as above, and:
+
+- `known`: the values that the answer would rest on, and the others in the same rows. `used` is true for the first. `left_out` is true for a value that isn't given to the
+  model, because you left it out or because `--observe` doesn't name its column.
+- `columns`: for each column in the list, its `states` in order, and their `limits` when it has groups of numbers;
+- `other`, as in the answer.
+
+**Leaving a value out can bring others in.** When the terrain of a region is known, a report about that terrain says nothing more. Without it, that report counts, and so do the other objects
+of the region. So make the list again with the same `--known` file after each change.
+
+## What if
+
+`--known` takes a JSON file with single values. `state_number` is the state to use instead of the one in the tables, and `null` leaves the value out. `row` is the number in the data folder's
+table, as in the list:
+
+```json
+[{"node": "Report.ImageTypeReport", "row": 194, "state_number": 2},
+ {"node": "Region.TerrainType", "row": 0, "state_number": null}]
+```
+
+All other values are as in the tables, or as `--observe` says. In the answer, a value that you changed has `"changed": true`, and `in_tables` with what your tables say. Your tables don't
+change. The value you ask about can't be in the file.
+
+## The cases behind an answer
+
+Each number in the model was learned from some rows of your tables. `cases` lists the lines of its tables that the answer comes from, the asked column's own first, on the assumption that the
+**most likely answer** is true:
+
+- `when` says which line: the linked value `is` this state, or a linked row has it (`some`), or no linked row has it (`none`). `link` is the path to those rows; `~` goes from a row to the
+  rows that point at it.
+- `cases` is how many rows it was learned from, and `low` is true below the theory's `min_support`, usually 20.
+- `values` is how many values near the row are read from this line.
+- **`cases` is `null`** when the line depends on a value that isn't known.
+- A known value that says nothing about the answer isn't there.
+
+`cases` itself is `null` for a theory without these counts.
 
 ## Which rows
 

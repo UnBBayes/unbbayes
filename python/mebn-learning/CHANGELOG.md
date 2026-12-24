@@ -6,6 +6,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 ## 0.3.0 (unreleased)
 
+- **`ask` can try a *what if*, and says what is behind an answer** (#3023, part of #2852). `--known FILE` leaves out or changes single values, `--before` also gives the answer when only the links are known, and `--list` writes what is known near a row, without asking. The answer file now says how many cases its numbers were learned from, what your tables have for the value you ask about, and which values are in *other*. `check-data` and `learn-data` write `cells.json`, with the cells of numbers and rare values. See [docs/ask.md](docs/ask.md#what-if).
 - **An old Java part is found before anything is learned** (#3546, part of #2852). `learn-data` and `e2e` ask it first what it can do. If it is missing or older than `mebn-learning`, they stop at once and say to run `setup-java`; before, `learn-data` learned everything and failed at the export. `export` and `query` say the same when they need something an old one can't do.
 - **`--continue` goes on after `setup-java`** (#3546). A new Java part no longer makes it another run: `learn-data` keeps all it learned and only does the export again. `e2e` goes on until its data are sampled; after that it refuses, and says why.
 - **`check-data`'s next command works when several columns have dates** (#3546): it has `--date`, and the columns to choose from are listed.

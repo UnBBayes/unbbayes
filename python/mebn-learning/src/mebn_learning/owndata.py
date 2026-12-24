@@ -54,7 +54,15 @@ import numpy as np
 
 from . import bytime
 from .dataio import write_dataset
-from .importer import GROUPS_FILE, KEYS_FILE, MERGED_FILE, WARNINGS_FILE, render_import_report, skipped_relations
+from .importer import (
+    CELLS_FILE,
+    GROUPS_FILE,
+    KEYS_FILE,
+    MERGED_FILE,
+    WARNINGS_FILE,
+    render_import_report,
+    skipped_relations,
+)
 from .keys import Key, as_numbers, blank, closest_key, key_part, propose_key, propose_links, row_keys
 from .relational import (
     _DATE,
@@ -1457,6 +1465,7 @@ def _clear(run: Path) -> None:
             *(f"{t}.csv" for t in types),
             "labels.json",
             KEYS_FILE,
+            CELLS_FILE,
             MERGED_FILE,
             GROUPS_FILE,
             WARNINGS_FILE,
@@ -1474,6 +1483,20 @@ def write_keys(folder: Path, ld: Loaded) -> None:
     """``keys.json``: table -> ``columns``, and ``keys`` with one list of cells per row (``null``: a part is empty)."""
     keys = {t: {"columns": columns, "keys": rows} for t, (columns, rows) in ld.keys.items()}
     (folder / KEYS_FILE).write_text(json.dumps(keys, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def write_cells(folder: Path, ld: Loaded, db: RawDatabase) -> None:
+    """``cells.json``: column -> the cell of each row, as text (``null``: empty). Only for the columns whose states don't show it: a
+    number is in a group, and a rare value is in *other*. ``ask`` shows them; the learner doesn't read them. Without such a column
+    there is no file."""
+    cells = {}
+    for c in ld.columns:
+        if c.learned and (c.cuts or c.merged):
+            text = key_part if c.kind == "numeric" else _label  # a category's states are named with ``_label``
+            raw = db.tables[c.table].data[c.column]
+            cells[f"{c.table}.{c.column}"] = [None if _is_missing(v) else text(v) for v in raw]
+    if cells:
+        (folder / CELLS_FILE).write_text(json.dumps(cells, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def check_place(source: str | Path, run: str | Path) -> None:
@@ -1498,6 +1521,7 @@ def write_check(done: Check, folder: Path, first_rows: bool = False) -> None:
         write_dataset(data, ld.schema, ld.order, ld.skeleton, ld.values)
         (data / "labels.json").write_text(json.dumps(ld.labels, indent=2) + "\n", encoding="utf-8")
         write_keys(data, ld)
+        write_cells(data, ld, done.db)
         merged = {
             f"{c['table']}.{c['column']}": {"state": ld.rules.keep_values, **c["other"]}
             for c in done.report["columns"]
