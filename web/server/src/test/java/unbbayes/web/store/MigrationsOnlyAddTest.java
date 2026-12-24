@@ -31,6 +31,8 @@ class MigrationsOnlyAddTest {
 	 * renaming takes two releases: name the issue, and the release that stopped using the old thing.
 	 */
 	private static final Map<String, String> JUDGED = Map.of(
+			"V5__network_owner_and_state.sql: ALTER TABLE network ADD COLUMN owner_user_id",
+			"it points to users without ON DELETE, and an older server never deletes from there",
 			"V5__network_owner_and_state.sql: ALTER TABLE network ADD COLUMN state",
 			"an older server doesn't name the column, so its rows get the default, legacy, which the check allows",
 			"V5__network_owner_and_state.sql: ALTER TABLE network ADD CONSTRAINT network_owner_fits_state",
@@ -40,7 +42,9 @@ class MigrationsOnlyAddTest {
 	private static final Pattern INDEX = Pattern.compile("^CREATE (UNIQUE )?INDEX \\w+ ON (\\w+) .*$");
 	private static final Pattern ALTER = Pattern.compile("^ALTER TABLE \\w+ (.*)$");
 	private static final Pattern NEW_COLUMN = Pattern.compile("^ADD (?:COLUMN )?(?!CONSTRAINT\\b|CHECK\\b|UNIQUE\\b|PRIMARY\\b|FOREIGN\\b|EXCLUDE\\b)\\w+ (.*)$");
-	/** A row of the new table that points to an older table's row would stop an older server from deleting that one. */
+	/** A text or a comment, whichever starts first: a text may have -- in it, and a comment an apostrophe. */
+	private static final Pattern TEXT_OR_COMMENT = Pattern.compile("('[^']*')|--[^\n]*|(?s:/\\*.*?\\*/)");
+	/** A new table or column that points to an older table's row would stop an older server from deleting that one. */
 	private static final Pattern HOLDS_A_ROW = Pattern.compile("\\bREFERENCES \\w++ ?+(\\([^)]*\\))?+(?! ?ON DELETE (CASCADE|SET NULL)\\b)");
 
 	@Test
@@ -79,7 +83,11 @@ class MigrationsOnlyAddTest {
 				"ALTER TABLE network ADD COLUMN a INT PRIMARY KEY;",
 				// an older server could no longer remove the network
 				"CREATE TABLE a (network_id TEXT REFERENCES network (id));", "CREATE TABLE a (network_id TEXT REFERENCES network);",
-				"CREATE TABLE a (b TEXT REFERENCES network (id) ON DELETE CASCADE, c TEXT REFERENCES op (id));")) {
+				"CREATE TABLE a (b TEXT REFERENCES network (id) ON DELETE CASCADE, c TEXT REFERENCES op (id));",
+				"ALTER TABLE network ADD COLUMN copied_from TEXT REFERENCES network (id);", "CREATE TABLE a (b INT) INHERITS (network);",
+				// what looks like a comment inside a text, and like a text inside a comment
+				"ALTER TABLE network ADD COLUMN a TEXT DEFAULT '--'; DROP TABLE op;",
+				"ALTER TABLE network ADD COLUMN a TEXT DEFAULT '/*';\nDROP TABLE op; -- */", "-- it's new\nDROP TABLE op; -- isn't it")) {
 			assertEquals(1, notKnownToAdd(refused).size(), refused);
 		}
 	}
@@ -90,6 +98,7 @@ class MigrationsOnlyAddTest {
 				"ALTER TABLE network ADD COLUMN a TEXT NOT NULL DEFAULT 'x, y; z';", "ALTER TABLE op ADD a INT, ADD COLUMN b NUMERIC(3, 1);",
 				"-- DROP TABLE op;\nCREATE INDEX a ON op (author);", "/* DROP TABLE op;\n */ CREATE INDEX a ON op (author) WHERE author IS NOT NULL;",
 				"CREATE TABLE a (b TEXT REFERENCES network (id) ON DELETE CASCADE);", "CREATE TABLE a (b TEXT REFERENCES network ON DELETE SET NULL);",
+				"ALTER TABLE network ADD COLUMN copied_from TEXT REFERENCES network (id) ON DELETE SET NULL;",
 				"CREATE TABLE a (b INT);\nCREATE UNIQUE INDEX i ON a (b);")) {
 			assertEquals(List.of(), notKnownToAdd(fine), fine);
 		}
@@ -99,8 +108,8 @@ class MigrationsOnlyAddTest {
 	private static List<String> notKnownToAdd(String sql) {
 		List<String> found = new ArrayList<>();
 		Set<String> newTables = new HashSet<>();
-		String plain = sql.replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("--[^\n]*", " ")
-				.replaceAll("'[^']*'", "''"); // what a text says doesn't matter
+		// what a text says doesn't matter
+		String plain = TEXT_OR_COMMENT.matcher(sql).replaceAll(match -> match.group(1) == null ? " " : "''");
 		for (String part : plain.split(";")) {
 			String statement = part.strip().replaceAll("\\s+", " ");
 			if (!statement.isEmpty() && !onlyAdds(statement.toUpperCase(Locale.ROOT), newTables)) {
@@ -114,7 +123,7 @@ class MigrationsOnlyAddTest {
 		Matcher table = NEW_TABLE.matcher(statement);
 		if (table.matches()) {
 			newTables.add(table.group(1));
-			return !HOLDS_A_ROW.matcher(statement).find();
+			return !HOLDS_A_ROW.matcher(statement).find() && !statement.contains(" INHERITS ");
 		}
 		Matcher index = INDEX.matcher(statement);
 		if (index.matches()) {
@@ -127,7 +136,7 @@ class MigrationsOnlyAddTest {
 	/** An older server inserts rows without the new column, and more than one of them. */
 	private static boolean addsAColumnThatMayBeLeftOut(String action) {
 		Matcher column = NEW_COLUMN.matcher(action);
-		return column.matches() && !column.group(1).matches(".*\\b(CHECK|UNIQUE|PRIMARY KEY|GENERATED)\\b.*")
+		return column.matches() && !HOLDS_A_ROW.matcher(action).find() && !column.group(1).matches(".*\\b(CHECK|UNIQUE|PRIMARY KEY|GENERATED)\\b.*")
 				&& (!column.group(1).contains("NOT NULL") || column.group(1).matches(".*\\bDEFAULT\\b.*"));
 	}
 

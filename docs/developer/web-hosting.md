@@ -293,7 +293,7 @@ With sign-in off, 1.2.0 has one timed job that changes stored data: every minute
   inserting rows without it.
 - `MigrationsOnlyAddTest` knows the few forms that are always safe: a new table, a new column, an index. It fails on every other statement. It can't judge
   a `CHECK` or a unique constraint on a table that exists already, so those need an entry in the test's list, with the reason why the older version's rows fit.
-- A new table that points to an older one says `ON DELETE CASCADE` or `SET NULL`. Otherwise the older version could no longer remove the row it points to.
+- A new table or column that points to an older table says `ON DELETE CASCADE` or `SET NULL`. Otherwise the older version could no longer remove the row it points to.
 - The version that is live must work on the new schema, and on what the new version wrote. The trial above tests both, and it is what makes a rollback possible.
 - **Removing or renaming takes two releases.** The first one stops using the old name. The second removes it, once the first is live and
   nobody would go back further. That second migration needs an entry in the test's list too, with the issue's number.
