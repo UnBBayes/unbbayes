@@ -66,10 +66,16 @@ A group is a row of a table that points to no other table, with the rows that po
 
 - **When there are several such tables,** each column has its own groups: the fewest that are at least 30, because fewer and larger groups
   are the stricter test. If none has 30, it's the one with the most. Only groups with a known value of the column count.
+- **A small lookup table is passed over.** When flights land at 40 airports in 3 countries, the countries would make only 3 groups. A table that gives
+  fewer than 10 groups is left out of this choice, as if it weren't there, so the airports make the groups. This goes on down the links, as far as the column's own
+  table, whose rows are then the groups. The learner still reads the lookup table, and its own columns are tested on its own rows.
+- **What that means for the result:** it is about new airports *in the same 3 countries*, and says nothing about a fourth one. An effect of the country itself can look
+  like an effect of one of its columns. So the report names each table that was passed over, and marks every arc from one: *tested only within the same 3 rows of Country*.
 - **Two links to the same table are two ways to group.** A flight can be grouped by the airport it leaves from or by the one where it lands.
   On a tie, the first in the order of your links is taken. The report names the link.
 - **Tables that point at each other or at themselves** can also make the groups: employees who are linked through their managers are one
-  group. Only those links count for this, so two teams at the same airport stay apart.
+  group. Only those links count for this, so two teams at the same airport stay apart. Such tables are never passed over: with one director above
+  everybody, there is a single group, and the columns may be untested.
 - **A row that points to a hidden row by another link** is hidden from learning too. It is scored in the round of its own group, so every row
   is scored once.
 
@@ -94,14 +100,15 @@ many groups there are, the share of the tested rows in the largest one, and how 
  "check": {"rows_left_out": 0, "links_not_used": []},
  "score": "from-parents", "level": 99.2857,
  "columns": [{"column": "Object.ObjectType", "label": "better", "rows": 400, "groups": 60,
-              "group_of": ["Region"], "path": ["Object.Location"], "other_paths": 0, "largest_group": 0.0325,
+              "group_of": ["Region"], "path": ["Object.Location"], "other_paths": 0, "largest_group": 0.0325, "passed_over": [],
               "learned_from": [322, 317, 320, 313, 328],
               "parents": {"mean": 0.332076, "low": 0.241233, "high": 0.421676},
               "over_one_row": {"mean": 0.002714, "low": -0.006516, "high": 0.012367}}],
- "arcs": [{"parent": "Region.TerrainType", "links": ["Report.ReportedRegion"], "child": "Report.GISReport", "tested": true}],
+ "arcs": [{"parent": "Region.TerrainType", "links": ["Report.ReportedRegion"], "child": "Report.GISReport", "tested": true, "within": null}],
  "date_columns": [],
  "says": {"headline": "It predicts 5 of your 7 columns better …", "notes": ["…"]}}
 ```
 
 `label` is `better`, `worse`, `not-clear`, `no-better` or `untested`. `low` and `high` are `null` below 10 groups. `level` is the range's, in
 percent. `score` says what the gain is measured on. `parents` and `over_one_row` are missing when no row was tested.
+`passed_over` lists the lookup tables that didn't make the groups, such as `{"table": "Country", "rows": 3}`, and an arc from one of them has it as `within`.

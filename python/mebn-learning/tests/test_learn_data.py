@@ -146,6 +146,91 @@ def test_employees_are_grouped_by_their_managers_links_only(tmp_path):
     assert sorted(np.concatenate([r.rows for r in found.rounds])) == list(range(180))
 
 
+def countries(folder: Path, n: int | None) -> Path:
+    """600 flights that land at 40 airports, in ``n`` countries or without them. The delay follows the airport's weather."""
+    rng = np.random.default_rng(4)
+    airports = [{"id": f"a{i}", "Weather": rng.choice(["fine", "storm"])} for i in range(40)]
+    rows = []
+    for i in range(600):
+        k = int(rng.integers(40))
+        late = rng.random() < (0.9 if airports[k]["Weather"] == "storm" else 0.1)
+        rows.append({"id": f"f{i}", "airport": f"a{k}", "Late": "yes" if late else "no"})
+    tables, links = {"Airport": airports, "Flight": rows}, [("Flight", "airport", "Airport")]
+    if n:
+        size = [{"id": f"c{i}", "Size": ["small", "large"][i % 2]} for i in range(n)]
+        airports[:] = [a | {"country": f"c{i % n}"} for i, a in enumerate(airports)]
+        tables, links = {"Country": size, **tables}, [*links, ("Airport", "country", "Country")]
+    return write(folder, tables, {t: "id" for t in tables}, links)
+
+
+def test_a_small_lookup_table_does_not_decide_the_groups(tmp_path):
+    """40 airports in 3 countries are tested as 40 airports are, and the report says how far that goes."""
+    late = {}
+    for n in (None, 3):
+        out = tmp_path / f"run{n}"
+        assert learndata.run(countries(tmp_path / f"tables{n}", n), out, runner=exported) == 0
+        r = json.loads((out / "report.json").read_text())
+        columns = {c["column"]: c for c in r["columns"]}
+        late[n] = columns["Flight.Late"]
+        text = (out / "report.md").read_text()
+        said = (
+            "Country has only 3 rows, too few to test on others. So the test is on new rows of Airport within the same 3 rows of "
+            "Country. This says nothing about other rows of Country."
+        )
+        assert (said in text) == (n == 3)
+    assert late[None]["label"] == late[3]["label"] == BETTER
+    assert [(x["groups"], x["group_of"], x["largest_group"]) for x in late.values()] == [
+        (late[None]["groups"], ["Airport"], late[None]["largest_group"])
+    ] * 2
+    assert late[None]["passed_over"] == [] and late[3]["passed_over"] == [{"table": "Country", "rows": 3}]
+    # Its own column is tested on the countries, as before
+    assert columns["Country.Size"]["group_of"] == ["Country"] and columns["Country.Size"]["groups"] == 3
+
+
+@pytest.mark.parametrize("n, group", [(9, "Airport"), (10, "Country")])
+def test_fewer_than_ten_rows_are_passed_over(n, group, tmp_path):
+    x = heldout.plan(loaded(countries(tmp_path / "tables", n))).tested["Flight.Late"]
+    assert x.way.groups.tables == [group] and x.passed_over == (["Country"] if n == 9 else [])
+
+
+def test_lookup_tables_are_passed_over_down_to_the_columns_own_table(tmp_path):
+    """Three countries of two continents: the customers themselves are the groups."""
+    tables = {
+        "Continent": [{"id": f"k{i}", "Size": "sl"[i]} for i in range(2)],
+        "Country": [{"id": f"c{i}", "continent": f"k{i % 2}", "Rich": "yn"[i % 2]} for i in range(3)],
+        "Customer": [{"id": f"p{i}", "country": f"c{i % 3}", "Buys": "yn"[i // 3 % 2]} for i in range(90)],
+    }
+    links = [("Customer", "country", "Country"), ("Country", "continent", "Continent")]
+    planned = heldout.plan(loaded(write(tmp_path / "shop", tables, {t: "id" for t in tables}, links)))
+    x = planned.tested["Customer.Buys"]
+    assert (x.way.groups.tables, x.way.path, x.way.groups.n) == (["Customer"], (), 90)
+    assert x.passed_over == ["Continent", "Country"]
+    # The rounds of the countries' own columns and those of the customers are apart, and each group table has one set of rounds
+    assert planned.tested["Country.Rich"].way.groups.tables == ["Country"]
+    assert len(planned.rounds) == 3 + 5
+
+
+def test_a_circle_is_never_passed_over(tmp_path):
+    """One director is above all 60 employees, at 3 airports. They are one group, so nothing can be hidden, and the report says why."""
+    airports = [{"id": f"a{i}", "Size": "sll"[i]} for i in range(3)]
+    staff = [
+        {"id": f"e{i}", "manager": f"e{i // 4}", "airport": f"a{i % 3}", "Shift": "dn"[i // 2 % 2]} for i in range(60)
+    ]
+    links = [("Employee", "manager", "Employee"), ("Employee", "airport", "Airport")]
+    keys = {"Airport": "id", "Employee": "id"}
+    x = heldout.plan(loaded(write(tmp_path / "staff", {"Airport": airports, "Employee": staff}, keys, links)))
+    x = x.tested["Employee.Shift"]
+    assert x.way.groups.tables == ["Employee"] and x.way.groups.n == 1 and x.passed_over == ["Airport"]
+
+
+def test_an_arc_from_a_lookup_table_says_so():
+    few = [{"table": "C", "rows": 3}]
+    r = report([{"read": [["C.size", ["T.to"]]], "passed_over": few}], parents={"T.c0": "C.size"})
+    assert r["arcs"][0]["within"] == few[0]
+    assert "- C.size → T.c0, over T.to: tested only within the same 3 rows of C" in learndata.render(r)
+    assert report([{"read": [["T.c1", ["T.to"]]]}, {}], parents={"T.c0": "T.c1"})["arcs"][0]["within"] is None
+
+
 def test_empty_cells_are_not_scored(tmp_path):
     rows = [{"id": f"r{i}", "A": "" if i % 3 == 0 else "xy"[i % 2], "B": "uv"[i % 2]} for i in range(90)]
     found = heldout.score_hidden_rows(loaded(write(tmp_path / "one", {"T": rows}, {"T": "id"}, [])))
@@ -300,7 +385,14 @@ def report(columns: list[dict], dates=(), parents=None, left_out=0) -> dict:
     done = {"level": 99.0, "date_columns": list(dates), "columns": []}
     for i, c in enumerate(columns):
         gains = {"mean": 0.2, "low": c.get("low", 0.1), "high": c.get("high", 0.3)}
-        base = {"column": f"T.c{i}", "group_of": ["T"], "path": [], "other_paths": 0, "largest_group": 0.1}
+        base = {
+            "column": f"T.c{i}",
+            "group_of": ["T"],
+            "path": [],
+            "other_paths": 0,
+            "largest_group": 0.1,
+            "passed_over": [],
+        }
         base |= {"learned_from": [80] * 5, "rows": 100, "groups": 100, "parents": gains, "over_one_row": gains}
         done["columns"].append(
             base | {"read": [["T.c9", []]]} | {k: v for k, v in c.items() if k not in ("low", "high")}
@@ -433,6 +525,11 @@ def test_tables_with_something_to_settle_stop_the_run(tmp_path, capsys):
     assert not out.exists()
 
 
+def of_tables(folder: Path) -> list:
+    data = loaded(folder).whole
+    return [data.schema, data.order, data.skeleton, data.values]
+
+
 def test_it_asks_before_a_long_run(tmp_path, capsys):
     """Nobody is at a terminal here, so it stops, and leaves no folder behind."""
     source, out = str(PICTURES / "vehicle-60"), tmp_path / "run"
@@ -440,6 +537,11 @@ def test_it_asks_before_a_long_run(tmp_path, capsys):
     assert learndata.run(source, out, runner=exported, limits=limits) == estimate.EXIT_ASK
     said = capsys.readouterr()
     assert "With 3 parents: " in said.out and "add --go-ahead" in said.err and not out.exists()
+    # Preparing the tables counts too, so this limit is passed by the cells and not by the learning
+    est = estimate.estimate(*of_tables(PICTURES / "vehicle-60"), aggregators=heldout.AGGREGATORS)
+    share = (est["parents"]["2"]["bytes"] + 1000) / estimate.computer_memory()
+    assert learndata.run(source, out, runner=exported, limits=learndata.Limits(memory=share)) == estimate.EXIT_ASK
+    assert "memory" in capsys.readouterr().err and not out.exists()
     limits = learndata.Limits(minutes=1e-9, go_ahead=True)
     assert learndata.run(source, out, runner=exported, limits=limits) == 0
 
@@ -468,5 +570,8 @@ def test_a_table_where_all_rows_are_linked_is_untested(tmp_path):
     assert learndata.run(source, out, runner=exported) == 0
     r = json.loads((out / "report.json").read_text())
     assert [c["label"] for c in r["columns"]] == [UNTESTED]
-    assert r["says"]["headline"].startswith("This model is untested")
+    assert r["says"]["headline"] == (
+        "This model is untested: all the rows are linked to each other, so none can be hidden."
+    )
+    assert "at random" not in " ".join(r["says"]["notes"])  # none was hidden
     assert "Untested" in (out / "report.md").read_text()

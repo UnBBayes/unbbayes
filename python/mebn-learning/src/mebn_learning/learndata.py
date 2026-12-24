@@ -35,6 +35,7 @@ from .steps import Steps
 
 FORMAT = "mebn-learning/own-data-report/1"
 NOT_READY = "not-ready"
+CELL_BYTES = 90  # memory for preparing the tables, for each cell: 34 to 85 measured, more with more columns
 OUTPUTS = {
     "import": ["check"],
     "test": ["scores.json"],
@@ -76,6 +77,7 @@ def scores(tables: heldout.Tables, found: dict[str, heldout.Tested]) -> dict:
             "group_of": x.way.groups.tables,
             "path": list(x.way.path),
             "other_paths": x.other_ways,
+            "passed_over": [{"table": t, "rows": tables.whole.skeleton.n[t]} for t in x.passed_over],
             "largest_group": round(x.largest, 4),
             "learned_from": [r.learned_from for r in x.rounds],
             "rows": 0,
@@ -117,8 +119,16 @@ def build_report(done: dict, theory: dict, settings: dict, checked: dict) -> dic
             entry["label"] = UNTESTED
         columns.append(entry)
     read = {s["column"]: s["read"] for s in done["columns"]}
+    # What was seen of a lookup table is all that the test had of it
+    few = {(s["column"], x["table"]): x for s in done["columns"] for x in s["passed_over"]}
     arcs = [
-        {"parent": p, "links": list(links), "child": c, "tested": [p, list(links)] in read[c]}
+        {
+            "parent": p,
+            "links": list(links),
+            "child": c,
+            "tested": [p, list(links)] in read[c],
+            "within": few.get((c, p.split(".", 1)[0])),
+        }
         for c, found in parents.items()
         for p, links in found
     ]
@@ -143,10 +153,12 @@ def _says(r: dict) -> dict:
     most_rows = max((c["rows"] for c in columns), default=0)
     most_groups = max(columns, key=lambda c: c["groups"], default=None)
     notes = []
-    if all(c["label"] == UNTESTED for c in columns) or most_rows < LEAST_ROWS:
+    if not columns:
+        found = "This model is untested: your tables have no column to learn"
+    elif not most_rows:
+        found = "This model is untested: all the rows are linked to each other, so none can be hidden"
+    elif most_rows < LEAST_ROWS:
         found = f"This model is untested: there are only {_count(most_rows, 'row')} to test it on, and it takes {LEAST_ROWS}"
-        if most_rows >= LEAST_ROWS:
-            found = "This model is untested: all the rows are linked to each other, so none can be hidden"
     elif most_groups["groups"] < FIRM:
         found = "There isn't enough data to say how well it predicts"
         of = " and ".join(most_groups["group_of"])
@@ -164,7 +176,9 @@ def _says(r: dict) -> dict:
             if r["arcs"] or any(c["label"] != heldout.NO_BETTER for c in columns)
             else "It found no column that helps predict another."
         )
-    if dates:
+    if not most_rows:
+        pass  # no row was hidden, at random or otherwise
+    elif dates:
         # Rows of the same days are alike, so a good result on random rows says little about later ones
         notes = [f"On rows hidden at random: {found[0].lower()}{found[1:]}.", *notes]
         found = "Not tested on later rows"
@@ -179,6 +193,15 @@ def _says(r: dict) -> dict:
     if any(c["label"] == WORSE for c in columns):
         worse = ", ".join(c["column"] for c in columns if c["label"] == WORSE)
         notes.append(f"On these rows, the model did worse than the overall frequencies, from the parents: {worse}.")
+    lookups = {x["table"]: x["rows"] for c in columns if c["rows"] for x in c["passed_over"]}
+    for t, n in lookups.items():
+        new = dict.fromkeys(
+            g for c in columns if c["rows"] for x in c["passed_over"] if x["table"] == t for g in c["group_of"]
+        )
+        notes.append(
+            f"{t} has only {_count(n, 'row')}, too few to test on others. So the test is on new rows of {' and '.join(new)} within the same "
+            f"{_count(n, 'row')} of {t}. This says nothing about other rows of {t}."
+        )
     if any(c["other_paths"] and c["rows"] for c in columns):
         notes.append(
             "Rows in different groups can still point to the same row of another table, so the ranges can be somewhat too "
@@ -193,9 +216,11 @@ def _says(r: dict) -> dict:
         notes.append(
             f"Not used as {'a link' if len(unused) == 1 else 'links'}: {', '.join(unused)}. check/import-report.md says why."
         )
-    notes.append(
+    again = (
         "The saved model was learned again on all the rows, with the same choices. The scores come from before that."
     )
+    if most_rows:
+        notes.append(again)
     return {"headline": found + ".", "notes": notes}
 
 
@@ -212,6 +237,13 @@ def _range(g: dict | None) -> str:
 def _by(c: dict) -> str:
     """The table whose rows make the groups, and the links that lead there when there is more than one way."""
     return " and ".join(c["group_of"]) + (f" ({' → '.join(c['path'])})" if c["other_paths"] and c["path"] else "")
+
+
+def _how_tested(arc: dict) -> str:
+    if not arc["tested"]:
+        return ": **not tested**, no tested model had it"
+    few = arc["within"]
+    return f": tested only within the same {_count(few['rows'], 'row')} of {few['table']}" if few else ""
 
 
 def render(r: dict) -> str:
@@ -250,7 +282,7 @@ def render(r: dict) -> str:
     lines += [
         f"- {a['parent']} → {a['child']}"
         + (f", over {' and '.join(a['links'])}" if a["links"] else "")
-        + ("" if a["tested"] else ": **not tested**, no tested model had it")
+        + _how_tested(a)
         for a in r["arcs"]
     ] or ["None."]
     return "\n".join(lines) + "\n"
@@ -288,6 +320,9 @@ def _agreed(
     data = tables.whole
     times = {c: 1 + n for c, n in planned.learnings(tables).items()}
     memory = estimate.computer_memory()
+    prepared = CELL_BYTES * sum(
+        len(t.columns) * len(next(iter(t.data.values()), ())) for t in tables.db.tables.values()
+    )
 
     def measure(most: float | None) -> dict:
         est = estimate.estimate(
@@ -298,8 +333,10 @@ def _agreed(
             max_parents,
             aggregators=AGGREGATORS,
             learnings=times,
-            most_bytes=most,
+            most_bytes=None if most is None else most - prepared,
         )
+        for e in est["parents"].values():
+            e["bytes"] += prepared
         if est["parents"][str(max_parents)]["seconds"] is not None:
             # Each round also prepares the tables again, which takes longer than learning when there are many rows
             t = time.perf_counter()

@@ -54,6 +54,7 @@ class Groups:
     tables: list[str]
     n: int
     of: dict[str, np.ndarray]  # table -> the group of each row
+    circle: bool = False
 
 
 @dataclass
@@ -66,10 +67,10 @@ class Way:
     of: np.ndarray  # the group of each row
 
 
-def groupings(schema: Schema, skel: Skeleton) -> list[Groups]:
-    """The tables whose rows make groups, in the schema's order."""
+def groupings(schema: Schema, skel: Skeleton, without: frozenset[str] = frozenset()) -> list[Groups]:
+    """The tables whose rows make groups, in the schema's order, as if the tables in ``without`` weren't there."""
     number = {t: i for i, t in enumerate(schema.types)}
-    ends = [(number[f.src], number[f.dst]) for f in schema.fks]
+    ends = [(number[f.src], number[f.dst]) for f in schema.fks if not {f.src, f.dst} & without]
     size = len(number)
     links = sparse.csr_matrix(([1] * len(ends), tuple(zip(*ends)) if ends else ([], [])), shape=(size, size))
     _, circle = connected_components(links, directed=True, connection="strong")
@@ -77,14 +78,14 @@ def groupings(schema: Schema, skel: Skeleton) -> list[Groups]:
     points_on = {circle[a] for a, b in ends if circle[a] != circle[b]}
     found = []
     for c in dict.fromkeys(circle.tolist()):
-        if c in points_on and c not in in_circle:
-            continue
         tables = [t for t in schema.types if circle[number[t]] == c]
+        if c in points_on and c not in in_circle or without & set(tables):
+            continue
         start, n = _places(tables, skel)
         a, b = _linked_rows([f for f in schema.fks if f.src in start and f.dst in start], start, skel)
         n_groups, group = connected_components(sparse.csr_matrix((np.ones(len(a)), (a, b)), shape=(n, n)), False)
         of = {t: group[start[t] : start[t] + skel.n[t]].astype(np.int64) for t in tables}
-        found.append(Groups(tables, int(n_groups), of))
+        found.append(Groups(tables, int(n_groups), of, c in in_circle))
     return found
 
 
@@ -101,9 +102,11 @@ def _linked_rows(fks: list, start: dict[str, int], skel: Skeleton) -> tuple[np.n
     return np.concatenate([np.zeros(0, int), *a]), np.concatenate([np.zeros(0, int), *b])
 
 
-def ways(schema: Schema, skel: Skeleton, made: list[Groups], table: str) -> list[Way]:
-    """Every path of links from ``table`` to a group, in the order of the links in the data. No path visits a table twice
-    or goes on inside a circle, where all linked rows are in the same group."""
+def ways(
+    schema: Schema, skel: Skeleton, made: list[Groups], table: str, without: frozenset[str] = frozenset()
+) -> list[Way]:
+    """Every path of links from ``table`` to a group, in the order of the links in the data. No path visits a table twice,
+    goes on inside a circle, where all linked rows are in the same group, or enters a table in ``without``."""
     home = {t: g for g in made for t in g.tables}
     found: list[Way] = []
 
@@ -113,7 +116,7 @@ def ways(schema: Schema, skel: Skeleton, made: list[Groups], table: str) -> list
             found.append(Way(here, path, here.of[t][rows]))
             been = been | set(here.tables)
         for f in schema.fks:
-            if f.src == t and f.dst not in been:
+            if f.src == t and f.dst not in been | without:
                 go(f.dst, (*path, f.name), skel.fk[f.name][rows], been | {f.dst})
 
     go(table, (), np.arange(skel.n[table]), frozenset([table]))
@@ -127,6 +130,44 @@ def choose(candidates: list[Way], known: np.ndarray) -> Way:
     counted = [(w, len(np.unique(w.of[known]))) for w in candidates]
     firm = [x for x in counted if x[1] >= FIRM]
     return (min(firm, key=lambda x: x[1]) if firm else max(counted, key=lambda x: x[1]))[0]
+
+
+class Choices:
+    """The groups that each column can be tested on. A **lookup table**, one that gives fewer than :data:`FEW` groups, is passed over
+    as if it weren't there: three countries must not decide the groups of 40 airports and their flights. What it points at or what
+    points at it takes its place, down to the column's own table. A circle is never passed over: its rows are linked."""
+
+    def __init__(self, schema: Schema, skel: Skeleton):
+        self.schema, self.skel = schema, skel
+        self._made: dict[frozenset[str], list[Groups]] = {}
+        self._same: dict[tuple[str, ...], Groups] = {}
+
+    def made(self, without: frozenset[str]) -> list[Groups]:
+        """A table's groups don't depend on what is passed over, so there is one object for them, and the columns share its rounds."""
+        if without not in self._made:
+            found = groupings(self.schema, self.skel, without)
+            self._made[without] = [self._same.setdefault(tuple(g.tables), g) for g in found]
+        return self._made[without]
+
+    def all(self) -> list[Groups]:
+        """Every :class:`Groups` that a column may have been given, in the schema's order."""
+        place = {t: i for i, t in enumerate(self.schema.types)}
+        return sorted(self._same.values(), key=lambda g: place[g.tables[0]])
+
+    def of(self, table: str, known: np.ndarray) -> tuple[list[Way], list[str]]:
+        """The ways of a column of ``table``, and the lookup tables that were passed over for it."""
+        without: frozenset[str] = frozenset()
+        while True:
+            found = ways(self.schema, self.skel, self.made(without), table, without)
+            most: dict[str, int] = {}  # by two links to the same table, the one that gives more groups counts
+            for w in found:
+                if not w.groups.circle and table not in w.groups.tables:
+                    (t,) = w.groups.tables
+                    most[t] = max(most.get(t, 0), len(np.unique(w.of[known])))
+            small = {t for t, n in most.items() if n < FEW}
+            if not small:
+                return found, [t for t in self.schema.types if t in without]
+            without |= small
 
 
 def hidden_rows(schema: Schema, skel: Skeleton, groups: Groups, hide: np.ndarray) -> dict[str, np.ndarray]:
@@ -343,6 +384,7 @@ class Tested:
     other_ways: int  # paths to other groups, which its rows may share across rounds
     largest: float  # the share of the tested rows in the largest group
     rounds: list[Scored]
+    passed_over: list[str]  # the lookup tables: the hidden rows have the same few rows of them as the others
 
 
 @dataclass
@@ -367,19 +409,19 @@ class Plan:
 def plan(tables: Tables, seed: int = 0) -> Plan:
     """Every column's groups, and which of them each round hides."""
     schema, skel = tables.whole.schema, tables.whole.skeleton
-    made = groupings(schema, skel)
-    of_table = {t: ways(schema, skel, made, t) for t in schema.types}
+    choices = Choices(schema, skel)
     found, known = {}, {}
     for c in tables.whole.order:
         t, name = schema.attr(c).etype, c.split(".", 1)[1]
         known[c] = np.array([not _is_missing(v) for v in tables.db.tables[t].data[name]])
-        way = choose(of_table[t], known[c])
+        possible, passed_over = choices.of(t, known[c])
+        way = choose(possible, known[c])
         sizes = np.bincount(way.of[known[c]])
-        found[c] = Tested(way, len(of_table[t]) - 1, float(sizes.max() / sizes.sum()), [])
+        found[c] = Tested(way, len(possible) - 1, float(sizes.max() / sizes.sum()), [], passed_over)
     # With a single group, there is nothing left to learn from
     testable = [c for c, x in found.items() if len(np.unique(x.way.of[known[c]])) > 1]
     rounds = []
-    for g in made:
+    for g in choices.all():
         columns = {c: (found[c].way, known[c]) for c in testable if found[c].way.groups is g}
         if columns:
             fold = np.empty(g.n, int)
