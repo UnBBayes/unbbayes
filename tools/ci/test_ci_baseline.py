@@ -48,6 +48,10 @@ def run(id_, rest_secs, last_end):
 class ParseTest(unittest.TestCase):
     def test_classes_with_their_module(self):
         got = cb.parse_surefire(LOG)
+        # a line as in Build 51629401768: LaTeX's own message came right behind the class
+        stuck = LOG.replace("in unbbayes.learning.TanWithoutBSearchTest", "in unbbayes.learning.TanWithoutBSearchTestERROR: Can't use the class")
+        self.assertNotEqual(LOG, stuck)
+        self.assertEqual(got, cb.parse_surefire(stuck))
         self.assertEqual([
             ("unbbayes.learning", "unbbayes.learning.TanWithoutBSearchTest", 0.96, 1),
             ("unbbayes.learning", "unbbayes.learning.bench.DefaultLearnerShdTest", 2.182, 3),

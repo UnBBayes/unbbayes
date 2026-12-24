@@ -16,6 +16,9 @@ public class ReadingWarningsResources extends ListResourceBundle {
 			{Conditions.LINE, "\u2022 {0} in {1}: {2}"},
 			{Conditions.MORE, "\u2022 and {0} more"},
 			{Conditions.NOT_CHECKED, "The model was not saved, because UnBBayes could not read its conditions back from what it would write: {0}. The old file is as it was."},
+			{FormulaCheck.DELETED_NODE, "The model was not saved, because a formula names something that was deleted. MFrag: {0}. Context node: {1}. Deleted: {2}. Change the formula or delete the context node, and save again. The files saved before are as they were."},
+			{KeepOldFile.NOT_REPLACED, "The model was not saved: {0} is in use by another program or cannot be replaced. Close it there and save again. The old files are as they were."},
+			{KeepOldFile.KEPT, "The model was not saved, and the old file {0} could not be put back in its place. It is safe here: {1}. Copy it from there."},
 		};
 	}
 }

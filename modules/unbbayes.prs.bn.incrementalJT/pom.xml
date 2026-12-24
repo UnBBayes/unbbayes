@@ -15,9 +15,8 @@
 		</license>
 	</licenses>
 	<issueManagement>
-		<system>SourceForge Tracker</system>
-		<url>http://sourceforge.net/tracker/?group_id=47519
-		</url>
+		<system>GitHub Issues</system>
+		<url>https://github.com/UnBBayes/unbbayes/issues</url>
 	</issueManagement>
 	<inceptionYear>2010</inceptionYear>
 	<mailingLists>
@@ -371,7 +370,7 @@
 					</reportSet>
 				</reportSets>
 				<configuration>
-					<issueLinkTemplate>http://sourceforge.net/support/tracker.php?aid=%ISSUE%</issueLinkTemplate>
+					<issueLinkTemplate>https://github.com/UnBBayes/unbbayes/issues/%ISSUE%</issueLinkTemplate>
   				</configuration>
 			</plugin>
 
@@ -398,11 +397,5 @@
 			</plugin>
 		</plugins>
 	</reporting>
-	<distributionManagement>
-		<site>
-  		 	<id>sourceforge.net</id>
-   			<url>scp://shell.sourceforge.net/home/groups/u/un/unbbayes/htdocs</url>
-  		</site>
-	</distributionManagement>
 	<description>Incrementally/dynamically compile junction tree structures, part of UnBBayes, a library and desktop application for Bayesian networks and other probabilistic graphical models.</description>
 </project>

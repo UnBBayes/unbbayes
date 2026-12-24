@@ -167,4 +167,15 @@ public class LearnedFromFileTest {
 		public String getName() { return "none"; }
 		public String getDescription() { return "none"; }
 	}
+
+	/** The junction tree as a network: its tables are made of the same numbers. */
+	@Test
+	public void theJunctionTreeAsANetworkKeepsTheNote() throws Exception {
+		net.addNode(node("A"));
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		assertNull("no note, none in the copy", LearnedFromFile.textOf(algorithm.getTranslatedFormat()));
+		LearnedFromFile.add(net, Arrays.asList("A"));
+		assertEquals(LearnedFromFile.textOf(net), LearnedFromFile.textOf(algorithm.getTranslatedFormat()));
+	}
 }

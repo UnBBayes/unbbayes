@@ -50,8 +50,9 @@ LINUX_SHARD = re.compile(r"^modules shard \(.+\)$")
 EVENTS = {"push": "main", "schedule": "main", "merge_group": "gh-readonly-queue/main/"}
 
 SUREFIRE_MODULE = re.compile(r"--- surefire:[^ ]+:test \([^)]*\) @ (\S+) ---")
+# A program that prints at the same moment can put its message right behind the class ("...PageTestERROR: Can't use ..."): not part of it.
 SUREFIRE_CLASS = re.compile(r"Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+), "
-                            r"Time elapsed: ([0-9.,]+) s(?: <<< [A-Z]+!)? -{1,2} in (\S+)")
+                            r"Time elapsed: ([0-9.,]+) s(?: <<< [A-Z]+!)? -{1,2} in (\S+?)(?:[A-Z]{4,}:\S*)?(?:\s|$)")
 
 
 PARALLEL_BUILD = "Using the MultiThreadedBuilder implementation"

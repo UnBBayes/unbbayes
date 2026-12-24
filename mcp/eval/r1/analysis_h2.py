@@ -153,17 +153,18 @@ def closed(line):
     return models.PROVIDERS[line["provider"]].paid
 
 
-def all_in(lines, blocks=None):
-    """The T1 lines of the questions this model answers, after checking that its last run is in: nobody looks at a part of a
+def all_in(lines, blocks=None, task="T1"):
+    """The T1 lines (or T2's, which has one block of 100 questions) of the questions this model answers, after checking that its last run is in: nobody looks at a part of a
     model's results. Every primary arm that asks a model must have a line for every run of the runner's schedule: three runs
     of each question for a closed model; for an open one, the run at temperature 0 and the two at 0.7 on a fifth of the
     questions. The questions are the first 210, or 420 for the models of models.T1_BLOCKS_OF. `blocks=1` leaves out the second
     block of a model whose second block was dropped for lack of time; the log says so."""
     one_model(lines)
-    lines = [l for l in lines if l["task"] == "T1"]
+    lines = [l for l in lines if l["task"] == task]
     if not lines:
-        raise results.ResultError("no T1 lines")
-    in_blocks = [runner.item_ids("T1", b) for b in range(1, (blocks or models.T1_BLOCKS_OF.get(lines[0]["model_id"], 1)) + 1)]
+        raise results.ResultError("no %s lines" % task)
+    count = (blocks or models.T1_BLOCKS_OF.get(lines[0]["model_id"], 1)) if task == "T1" else 1
+    in_blocks = [runner.item_ids(task, b) for b in range(1, count + 1)]
     due = {(seed, item) for ids in in_blocks for seed, _, item in runner.schedule(ids, closed(lines[0]))}
     there = {}
     for l in lines:

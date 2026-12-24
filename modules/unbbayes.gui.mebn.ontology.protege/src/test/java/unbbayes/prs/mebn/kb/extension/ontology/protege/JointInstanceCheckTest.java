@@ -118,6 +118,19 @@ public class JointInstanceCheckTest {
 				f.getOWLClassAssertionAxiom(f.getOWLObjectComplementOf(has(p)), b)));
 	}
 
+	/** Only the candidates matter: b has to be an instance too, for a reason that this class doesn't find, but nobody asks about b. */
+	@Test
+	public void aQuestionAboutSomeIndividualsHasAnAnswerWithoutTheOthers() {
+		OWLNamedIndividual a = individual("a"), b = individual("b"), c = individual("c");
+		OWLObjectProperty p = property("p");
+		add(f.getOWLObjectPropertyAssertionAxiom(p, a, c), f.getOWLClassAssertionAxiom(has(p), b));
+		Reasoner reasoner = new Reasoner(ontology);
+		assertNull(JointInstanceCheck.instances(has(p), reasoner));
+		assertEquals(Collections.singleton(a), JointInstanceCheck.among(new HashSet<OWLNamedIndividual>(java.util.Arrays.asList(a, c)), has(p), reasoner));
+		assertNull("b is asked for", JointInstanceCheck.among(new HashSet<OWLNamedIndividual>(java.util.Arrays.asList(a, b)), has(p), reasoner));
+		assertEquals(Collections.emptySet(), JointInstanceCheck.among(new HashSet<OWLNamedIndividual>(), has(p), reasoner));
+	}
+
 	/**
 	 * HermiT 1.3.1's own list misses an individual if the ontology says that whatever isn't an A is a B, although the value is stated and
 	 * its own test confirms the individual. If a newer HermiT finds it, the first check can go.
@@ -196,6 +209,18 @@ public class JointInstanceCheckTest {
 				count[joint == null ? 1 : 0]++;
 				if (joint != null) {
 					assertEquals(expression + " in " + ontology.getAxioms(), byReasoner(expression, reasoner), joint);
+				}
+				Set<OWLNamedIndividual> candidates = new HashSet<OWLNamedIndividual>();
+				for (OWLNamedIndividual individual : ontology.getIndividualsInSignature()) {
+					if (random.nextInt(3) > 0) {
+						candidates.add(individual);
+					}
+				}
+				Set<OWLNamedIndividual> among = JointInstanceCheck.among(candidates, expression, reasoner);
+				if (among != null) {
+					Set<OWLNamedIndividual> tested = byReasoner(expression, reasoner);
+					tested.retainAll(candidates);
+					assertEquals(expression + " among " + candidates + " in " + ontology.getAxioms(), tested, among);
 				}
 			}
 		}
