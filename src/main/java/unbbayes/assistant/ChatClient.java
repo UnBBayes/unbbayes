@@ -619,7 +619,7 @@ public class ChatClient {
 				message = answer.getJSONArray("choices").getJSONObject(0).getJSONObject("message");
 				usage = answer.optJSONObject("usage");
 			}
-			checkWhole(messages, tools, usage);
+			checkWhole(messages, tools, usage, progress);
 			return reply(message);
 		} catch (JSONException e) {
 			throw new ChatException("could not read the reply of " + host() + ": " + e.getMessage(), response.getStatus(), e);
@@ -629,23 +629,48 @@ public class ChatClient {
 	/**
 	 * Throws if a model on this computer read only part of the request (#3154), going by the token
 	 * count in its answer. An answer without one says nothing, and neither does a hosted model:
-	 * those refuse a request that is too long.
+	 * those refuse a request that is too long. A model that isn't shown the tools after a tool's result
+	 * reads a shorter request then, which is not a cut one (#3470).
 	 */
-	private void checkWhole(List<JSONObject> messages, JSONArray tools, JSONObject usage) throws CutRequestException {
+	private void checkWhole(List<JSONObject> messages, JSONArray tools, JSONObject usage, Progress progress)
+			throws ChatException {
 		int read = usage == null ? 0 : usage.optInt("prompt_tokens", 0);
 		if (!settings.getProvider().isLocal() || read <= 0) {
 			return;
 		}
-		int chars = tools == null ? 0 : tools.toString().length();
+		int toolChars = tools == null ? 0 : tools.toString().length();
+		int chars = toolChars;
 		for (JSONObject message : messages) {
 			// not the reasoning: a model's template leaves out that of earlier replies
 			chars += message.optString("content", "").length();
 			JSONArray calls = message.optJSONArray("tool_calls");
 			chars += calls == null ? 0 : calls.toString().length();
 		}
+		if (chars / read >= CUT_CHARS_PER_TOKEN && toolChars > 0 && leavesToolsOut(messages, progress)) {
+			chars -= toolChars;
+		}
 		if (chars / read >= CUT_CHARS_PER_TOKEN) {
 			plan = null; // the user is told to change the context: look again next time
 			throw new CutRequestException(read, chars / CHARS_PER_TOKEN);
+		}
+	}
+
+	/**
+	 * Whether the model wasn't shown the tools with these messages, going by its template (#3470). Asked only
+	 * when a request looks cut, so it costs nothing otherwise. If Ollama doesn't say, the tools count.
+	 */
+	private boolean leavesToolsOut(List<JSONObject> messages, Progress progress) throws ChatException {
+		if (settings.getProvider() != Provider.OLLAMA || messages.isEmpty()
+				|| "user".equals(messages.get(messages.size() - 1).optString("role"))) {
+			return false;
+		}
+		try {
+			return OllamaApi.showsToolsOnlyToTheUser(ollama("POST", "/api/show",
+					new JSONObject().put("model", settings.getModel()).toString(), progress));
+		} catch (CancelledException e) {
+			throw e;
+		} catch (ChatException e) {
+			return false;
 		}
 	}
 

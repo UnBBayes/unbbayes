@@ -12,12 +12,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 import java.util.function.Consumer;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IRandomVariable;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
@@ -61,6 +63,18 @@ public final class NumericTables {
 		/** the value that stands for each bin */
 		double[] numbers;
 		float[] cells;
+		/** what was observed, in a calculation with evidence; null if nothing was, or for a stored network */
+		NumericFinding finding;
+		/** only with evidence: the node's present bin that each state of the calculation belongs to */
+		int[] presentBin;
+		/** only for an observed value: the logarithm of its density in each row, in the order of {@link Row} */
+		double[] logDensities;
+		/** the logarithm of each cell, only on a copy for evidence and if a float can't hold all cells; see {@link #getLogTables()} */
+		double[] logCells;
+
+		boolean hasValue() {
+			return finding != null && finding.isValue();
+		}
 
 		Plan(ProbabilisticNode node) {
 			this.node = node;
@@ -98,7 +112,14 @@ public final class NumericTables {
 	/** the probability of each state, with the parents of every node taken as independent */
 	private final Map<Node, double[]> weights = new IdentityHashMap<Node, double[]>();
 
-	private NumericTables() {
+	/** what was observed, for a calculation on a copy that keeps the present edges; null for a stored network */
+	private final Map<Node, NumericFinding> findings;
+	/** the wider tables of nodes that were written by hand and have a parent with other states in the calculation */
+	private final Map<Node, float[]> widened = new IdentityHashMap<Node, float[]>();
+	private double logScale;
+
+	private NumericTables(Map<Node, NumericFinding> findings) {
+		this.findings = findings;
 	}
 
 	/** @return the largest number of cells that one table may have, from {@link #MAX_CELLS_PROPERTY} if that is above 0 */
@@ -116,7 +137,51 @@ public final class NumericTables {
 	 *             as it was
 	 */
 	public static void compute(Network network) {
-		NumericTables tables = new NumericTables();
+		new NumericTables(null).computeAll(network);
+	}
+
+	/**
+	 * Computes the tables of a network that is used for one calculation only. The bins stay as they are, but a range that ends
+	 * inside a bin splits it. A node whose value was observed gets two states: that value, and all others. The first one has
+	 * the density of the value under the node's parents, divided by the largest one.
+	 * @param copy a network of its own; its nodes have the parts and tables of the stored one
+	 * @param findings by the nodes of the copy
+	 * @return what is needed to read the answer
+	 */
+	static NumericTables forEvidence(Network copy, Map<Node, NumericFinding> findings) {
+		NumericTables tables = new NumericTables(findings);
+		tables.computeAll(copy);
+		return tables;
+	}
+
+	/** @return the logarithm of all that the densities were divided by */
+	double getLogScale() {
+		return logScale;
+	}
+
+	/** @return the logarithm of each cell, for the nodes whose tables have numbers that a float can't hold */
+	Map<Node, double[]> getLogTables() {
+		Map<Node, double[]> result = new IdentityHashMap<Node, double[]>();
+		for (Plan plan : order) {
+			if (plan.logCells != null) {
+				result.put(plan.node, plan.logCells);
+			}
+		}
+		return result;
+	}
+
+	/** @return the edges of a number in the calculation; for an observed value, the present ones */
+	BinEdges edgesOf(Node node) {
+		return plans.get(node).edges;
+	}
+
+	/** @return for each state of a number in the calculation, its present bin. For an observed value, only the first one counts */
+	int[] presentBinsOf(Node node) {
+		return plans.get(node).presentBin;
+	}
+
+	private void computeAll(Network network) {
+		NumericTables tables = this;
 		for (Node node : network.getNodes()) {
 			if (node instanceof ProbabilisticNode && ((ProbabilisticNode) node).getNumericPart() != null) {
 				Plan plan = new Plan((ProbabilisticNode) node);
@@ -129,6 +194,9 @@ public final class NumericTables {
 		tables.order.forEach(NumericTables::checkValueIsKnown);
 		for (Node node : tables.parentsFirst()) {
 			Plan plan = tables.plans.get(node);
+			if (plan == null) {
+				widen(node);
+			}
 			if (plan != null) {
 				plan.run(tables::chooseEdges);
 				plan.run(tables::checkSize);
@@ -136,8 +204,13 @@ public final class NumericTables {
 			}
 			tables.weights.put(node, tables.weigh(node, plan));
 		}
+		if (findings != null) {
+			network.getNodes().forEach(this::widen);
+			weighValues();
+		}
 		// nothing is refused from here on
 		tables.order.forEach(NumericTables::apply);
+		widened.forEach((node, cells) -> write((ProbabilisticNode) node, null, cells));
 		if (!tables.order.isEmpty()) {
 			forgetLastCompilation(network);
 		}
@@ -277,6 +350,10 @@ public final class NumericTables {
 		if (!plan.part.isNumeric()) {
 			return;
 		}
+		if (findings != null) {
+			chooseEdgesForEvidence(plan);
+			return;
+		}
 		NumericType type = plan.part.getType();
 		TreeSet<Double> thresholds = new TreeSet<Double>(plan.thresholds.keySet());
 		List<Double> user = new ArrayList<Double>(plan.part.getUserEdges());
@@ -309,6 +386,60 @@ public final class NumericTables {
 		checkHandWrittenChildren(plan);
 	}
 
+	/** The present edges stay. Only the ends of an observed range are added, for this calculation. */
+	private void chooseEdgesForEvidence(Plan plan) {
+		BinEdges present = plan.part.getEdges();
+		if (present == null) {
+			throw plan.refuse("its table hasn't been calculated yet.");
+		}
+		plan.edges = present;
+		plan.finding = findings.get(plan.node);
+		if (plan.hasValue()) {
+			double value = plan.finding.getLow();
+			plan.presentBin = new int[] { present.binOf(value), 0 };
+			plan.numbers = new double[] { value, value };
+			return;
+		}
+		if (plan.finding != null) {
+			List<Double> ends = new ArrayList<Double>();
+			for (double end : ends(plan.finding, present.getType())) {
+				if (end > present.getEdge(0) && end < present.getEdge(present.getBinCount())) {
+					ends.add(end);
+				}
+			}
+			if (plan.written) {
+				checkEndsAreWritten(plan, ends);
+			}
+			plan.edges = present.with(ends);
+		}
+		plan.presentBin = new int[plan.edges.getBinCount()];
+		for (int i = 0; i < plan.presentBin.length; i++) {
+			int bin = i == 0 ? 0 : plan.presentBin[i - 1];
+			plan.presentBin[i] = i > 0 && plan.edges.getEdge(i) >= present.getEdge(bin + 1) ? bin + 1 : bin;
+		}
+		Mixture all = null;
+		if (plan.valueUser != null) {
+			checkSize(plan);
+			all = mixture(plan);
+		}
+		plan.numbers = numbers(plan.edges, all);
+	}
+
+	/** @return the edges that a range needs: whole numbers up to 92 are those below 93 */
+	static double[] ends(NumericFinding range, NumericType type) {
+		return type.isWhole() ? new double[] { Math.ceil(range.getLow()), Math.floor(range.getHigh()) + 1 }
+				: new double[] { range.getLow(), range.getHigh() };
+	}
+
+	private static void checkEndsAreWritten(Plan plan, List<Double> ends) {
+		for (double end : ends) {
+			if (!plan.part.getEdges().isEdge(end)) {
+				throw plan.refuse("the range " + plan.finding + " ends inside a bin, and nothing is known inside a bin of bins { ... }."
+						+ " Choose a range between its edges, " + plan.part.getEdges() + ", or add an edge to the distribution.");
+			}
+		}
+	}
+
 	/** @return the distributions of all rows, each with the probability of the row */
 	private Mixture mixture(Plan plan) {
 		List<NumericDistribution> rows = new ArrayList<NumericDistribution>();
@@ -334,15 +465,19 @@ public final class NumericTables {
 
 	/** @return the probability of each state, if the node's parents were independent. The same for a hand-written table */
 	private double[] weigh(Node node, Plan plan) {
+		if (plan != null && plan.hasValue()) {
+			return new double[] { 1, 0 };
+		}
 		double[] result = new double[size(node)];
 		double sum = 0;
 		if (hasUsualTable(node)) {
 			PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+			float[] wide = widened.get(node);
 			Row row = new Row(node);
 			do {
 				double weight = row.weight();
 				for (int i = 0; i < result.length; i++) {
-					result[i] += weight * (plan == null ? table.getValue(row.start() + i) : plan.cells[row.start() + i]);
+					result[i] += weight * (plan == null ? wide == null ? table.getValue(row.start() + i) : wide[row.start() + i] : plan.cells[row.start() + i]);
 				}
 			} while (row.next());
 			for (double each : result) {
@@ -502,7 +637,46 @@ public final class NumericTables {
 	}
 
 	private int size(Node variable) {
-		return isNumeric(variable) ? plans.get(variable).edges.getBinCount() : variable.getStatesSize();
+		if (!isNumeric(variable)) {
+			return variable.getStatesSize();
+		}
+		return plans.get(variable).hasValue() ? 2 : plans.get(variable).edges.getBinCount();
+	}
+
+	/** A table that someone wrote says the same for all values in a bin. So all parts of a split bin get its column. */
+	private void widen(Node node) {
+		if (findings == null || plans.containsKey(node) || widened.containsKey(node) || !hasUsualTable(node)
+				|| node.getParents().stream().noneMatch(this::isNumeric)) {
+			return;
+		}
+		PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+		Map<Node, Integer> strides = new IdentityHashMap<Node, Integer>();
+		double wide = node.getStatesSize();
+		int cells = node.getStatesSize();
+		for (int i = 1; i < table.getVariablesSize(); i++) {
+			Node parent = (Node) table.getVariableAt(i);
+			strides.put(parent, cells);
+			cells *= parent.getStatesSize();
+			wide *= size(parent);
+		}
+		if (wide > getMaxCells()) {
+			throw new Refusal(String.format(Locale.ROOT, "%s: with this evidence its table would have %,.0f cells. The limit for one"
+					+ " table is %,d.", node.getName(), wide, getMaxCells()));
+		}
+		Row row = new Row(node);
+		float[] result = new float[row.cellCount()];
+		do {
+			int from = 0;
+			for (int i = 0; i < row.parents.length; i++) {
+				Plan parent = plans.get(row.parents[i]);
+				int state = parent != null && parent.presentBin != null ? parent.presentBin[row.at[i]] : row.at[i];
+				from += state * strides.get(row.parents[i]);
+			}
+			for (int i = 0; i < node.getStatesSize(); i++) {
+				result[row.start() + i] = table.getValue(from + i);
+			}
+		} while (row.next());
+		widened.put(node, result);
 	}
 
 	private void checkSize(Plan plan) {
@@ -531,21 +705,141 @@ public final class NumericTables {
 		List<String> states = states(plan.node);
 		Row row = new Row(plan.node);
 		plan.cells = new float[row.cellCount()];
+		if (plan.hasValue()) {
+			plan.logDensities = logDensities(plan);
+			return;
+		}
 		do {
-			double[] probabilities;
+			NodeDistribution written = plan.part.getDistribution();
 			if (plan.part.isNumeric()) {
-				probabilities = plan.edges.probabilities(distribution(plan, row));
+				NumericDistribution distribution = distribution(plan, row);
+				setRow(plan, row.start(), plan.edges.probabilities(distribution), () -> plan.edges.logProbabilities(distribution));
 			} else {
 				try {
-					probabilities = plan.part.getDistribution().discrete(states, row);
+					setRow(plan, row.start(), written.discrete(states, row), () -> written.logDiscrete(states, row));
 				} catch (NumericModelException e) {
 					throw plan.refuse(e.getMessage() + row.explain());
 				}
 			}
-			for (int i = 0; i < probabilities.length; i++) {
-				plan.cells[row.start() + i] = (float) probabilities[i];
-			}
 		} while (row.next());
+	}
+
+	/**
+	 * @return the logarithm of the value's density in each row. With <code>bins { ... }</code> the value counts as its bin: the
+	 *         density inside isn't known, and isn't needed, as the bin is the same in all rows
+	 */
+	private double[] logDensities(Plan plan) {
+		double value = plan.finding.getLow();
+		double[] result = logDensities(plan, value);
+		if (isImpossible(result) && plan.written && !plan.edges.getType().isWhole() && plan.presentBin[0] > 0
+				&& plan.edges.isEdge(value)) {
+			plan.presentBin[0]--; // the upper end of the last written bin belongs to that bin
+			result = logDensities(plan, value);
+		}
+		if (isImpossible(result)) {
+			throw new ImpossibleEvidenceException(plan.node.getName() + " can't be " + plan.finding + ": its distribution never gives that.",
+					false);
+		}
+		return result;
+	}
+
+	private double[] logDensities(Plan plan, double value) {
+		double low = plan.edges.getEdge(plan.presentBin[0]);
+		double high = plan.edges.getEdge(plan.presentBin[0] + 1);
+		Row row = new Row(plan.node);
+		double[] result = new double[row.cellCount() / 2];
+		int count = 0;
+		boolean bin = false;
+		boolean density = false;
+		do {
+			NumericDistribution distribution = distribution(plan, row);
+			boolean written = distribution instanceof BinsDistribution;
+			double each = written ? distribution.logProbability(low, high) : distribution.logDensity(value);
+			result[count++] = each;
+			bin |= written && each > Double.NEGATIVE_INFINITY;
+			density |= !written && each > Double.NEGATIVE_INFINITY;
+		} while (row.next());
+		if (bin && density) {
+			throw plan.refuse("its value can't be observed, because bins { ... } doesn't say how probable a value inside a bin is, and"
+					+ " another case of the distribution does. Observe a range between its edges, " + plan.edges + ".");
+		}
+		return result;
+	}
+
+	/**
+	 * Sets the cells of a row. For evidence it also keeps the logarithms, from the first row on with a number that is possible
+	 * but too small for a float: findings that disagree can make it the one that counts.
+	 * @param logs gives the logarithm of each probability; only asked if one of them is too small, as it takes longer
+	 */
+	private void setRow(Plan plan, int start, double[] probabilities, Supplier<double[]> logs) {
+		boolean small = false;
+		for (int i = 0; i < probabilities.length; i++) {
+			plan.cells[start + i] = (float) probabilities[i];
+			small |= probabilities[i] < Float.MIN_NORMAL;
+		}
+		if (findings == null || !small && plan.logCells == null) {
+			return;
+		}
+		double[] row = small ? logs.get() : Arrays.stream(probabilities).map(Math::log).toArray();
+		for (int i = 0; i < row.length; i++) {
+			if (plan.logCells == null && row[i] > Double.NEGATIVE_INFINITY && probabilities[i] < Float.MIN_NORMAL) {
+				plan.logCells = new double[plan.cells.length];
+				for (int j = 0; j < plan.cells.length; j++) {
+					plan.logCells[j] = Math.log(plan.cells[j]); // the cells that come later are set again
+				}
+			}
+			if (plan.logCells != null) {
+				plan.logCells[start + i] = row[i];
+			}
+		}
+	}
+
+	private static boolean isImpossible(double[] logDensities) {
+		return Arrays.stream(logDensities).allMatch(each -> each == Double.NEGATIVE_INFINITY);
+	}
+
+	/**
+	 * Turns the densities of the observed values into rows. A density can be too large or too small for a table, so the largest
+	 * one becomes 1. Nodes with the same parents are added up first: two readings that disagree would otherwise cancel each
+	 * other to zero.
+	 */
+	private void weighValues() {
+		Map<TreeSet<String>, Plan> groups = new HashMap<TreeSet<String>, Plan>();
+		for (Plan plan : order) {
+			if (!plan.hasValue()) {
+				continue;
+			}
+			TreeSet<String> parents = new TreeSet<String>(plan.parents.keySet());
+			Plan group = groups.putIfAbsent(parents, plan);
+			if (group != null) {
+				for (int i = 0; i < plan.logDensities.length; i++) {
+					group.logDensities[i] += plan.logDensities[i];
+				}
+				Arrays.fill(plan.logDensities, 0);
+			}
+		}
+		for (Plan plan : order) {
+			if (!plan.hasValue()) {
+				continue;
+			}
+			if (isImpossible(plan.logDensities)) {
+				throw new ImpossibleEvidenceException("The observed values of the nodes with the same parents as " + plan.node.getName()
+						+ " can't all be true: no combination of those parents allows them together.", false);
+			}
+			double most = Arrays.stream(plan.logDensities).max().getAsDouble();
+			logScale += most;
+			int count = 0;
+			plan.logCells = new double[plan.cells.length];
+			Row row = new Row(plan.node);
+			do {
+				double log = plan.logDensities[count++] - most;
+				float cell = (float) Math.exp(log);
+				plan.cells[row.start()] = cell;
+				plan.cells[row.start() + 1] = 1 - cell;
+				plan.logCells[row.start()] = log;
+				plan.logCells[row.start() + 1] = Math.log(1 - cell);
+			} while (row.next());
+		}
 	}
 
 	/**
@@ -632,7 +926,8 @@ public final class NumericTables {
 			StringBuilder text = new StringBuilder();
 			for (int i = 0; i < parents.length; i++) {
 				text.append(i == 0 ? " This is for " : ", ").append(parents[i].getName()).append(" = ")
-						.append(isNumeric(parents[i]) ? stateName(plans.get(parents[i]).edges, at[i]) : parents[i].getStateAt(at[i]));
+						.append(!isNumeric(parents[i]) ? parents[i].getStateAt(at[i]) : plans.get(parents[i]).hasValue()
+								? plans.get(parents[i]).finding.toString() : stateName(plans.get(parents[i]).edges, at[i]));
 			}
 			return text.append(parents.length == 0 ? "" : ".").toString();
 		}
@@ -673,12 +968,17 @@ public final class NumericTables {
 
 	private static void apply(Plan plan) {
 		List<String> names = null;
-		if (plan.part.isNumeric()) {
+		if (plan.hasValue()) {
+			plan.node.setNumericPart(null); // two states, and not bins
+			names = Arrays.asList(plan.finding.toString(), "other");
+		} else if (plan.part.isNumeric()) {
 			names = new ArrayList<String>();
 			for (int i = 0; i < plan.edges.getBinCount(); i++) {
 				names.add(stateName(plan.edges, i));
 			}
-			plan.node.setNumericPart(plan.withEdges);
+			if (plan.withEdges != null) {
+				plan.node.setNumericPart(plan.withEdges);
+			}
 		}
 		write(plan.node, names, plan.cells);
 		plan.cells = null;

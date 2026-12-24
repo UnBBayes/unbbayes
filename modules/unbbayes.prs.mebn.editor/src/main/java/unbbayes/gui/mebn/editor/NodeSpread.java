@@ -34,7 +34,8 @@ final class NodeSpread {
 			places.add(new Rectangle(node));
 		}
 		order.sort(Comparator.<Integer>comparingInt(i -> nodes.get(i).y).thenComparingInt(i -> nodes.get(i).x));
-		// It ends: a node moves only beyond one that comes before it in the first order, or beyond a fixed one, and never back.
+		// It ends: nodes never move back. One goes right only beyond a node that was left of it, and down only beyond one that was
+		// above it (or beyond a fixed one), so no two nodes can push each other the same way for ever.
 		boolean moved = true;
 		while (moved) {
 			moved = false;

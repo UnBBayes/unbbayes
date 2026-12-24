@@ -226,4 +226,26 @@ public class NumericDistributionTest {
 				six.probabilities(new UniformDistribution(1, 6, true)), 1e-15);
 		assertTrue(refusal(() -> whole.probabilities(new UniformDistribution(0, 11, true))).contains("leave the range"));
 	}
+
+	/** The logarithm of a tail agrees with the tail as long as a double can hold it, and goes on smoothly after that. */
+	@Test
+	public void logarithmsOfTails() {
+		for (double z = -8; z < 37; z += 0.37) {
+			assertEquals("" + z, Math.log(StandardNormal.upperTail(z)), StandardNormal.logUpperTail(z), 1e-11);
+			for (double width : new double[] { 1e-6, 0.001, 0.02, 0.5, 3, Double.POSITIVE_INFINITY }) {
+				double log = Math.log(StandardNormal.between(z, z + width));
+				assertEquals(z + " to " + (z + width), log, StandardNormal.logBetween(z, z + width), 1e-9);
+				assertEquals("the other side", log, StandardNormal.logBetween(-z - width, -z), 1e-9);
+			}
+		}
+		// the tail divided by the density is 1/z - 1/z^3 + 3/z^5, within 15/z^7
+		for (double z : new double[] { 50, 300, 1000 }) {
+			double ratio = 1 / z - Math.pow(z, -3) + 3 * Math.pow(z, -5);
+			assertEquals(1, Math.exp(StandardNormal.logUpperTail(z) - StandardNormal.logDensity(z)) / ratio, 15 * Math.pow(z, -6) + 1e-9);
+			double narrow = 0.1 / z;
+			assertEquals(1, Math.exp(StandardNormal.logBetween(z, z + narrow) - StandardNormal.logUpperTail(z)) / -Math.expm1(-0.1), 1e-3);
+		}
+		assertEquals(Double.NEGATIVE_INFINITY, StandardNormal.logUpperTail(Double.POSITIVE_INFINITY), 0);
+		assertEquals(Double.NEGATIVE_INFINITY, StandardNormal.logBetween(3, 3), 0);
+	}
 }
