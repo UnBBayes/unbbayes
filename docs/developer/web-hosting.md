@@ -185,8 +185,9 @@ to go back to.
 
 `unbbayes.web.auth.legacy-grace-end` says when networks from before accounts stop opening by their link
 ([what happens then](web-limits.md#networks-made-before-accounts)). It is the one setting that can delete people's
-networks: with a date more than 7 days in the past, for example a wrong year, the server marks every network that nobody
-claimed or used in the last 7 days as deleted, **one minute after it starts**.
+networks: with a date more than 7 days in the past, for example a wrong year, the server marks every unclaimed one that
+nobody edited or restored in the last 7 days as deleted, **one minute after it starts**. Opening or querying a network does
+not count.
 
 **Right after the start, read the server's line about it:**
 
