@@ -46,7 +46,9 @@ export function NoteBeside({ label, text, beside, button, onClose }: NoteBesideP
     const note = frame.current;
     if (note) {
       const box = (beside.closest('.belief-node') ?? beside).getBoundingClientRect();
-      setAt(placeBeside(box, note.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight }, beside.closest('.ub-topbar') !== null));
+      // the cookie bar is drawn over the end of the window while it is open (#3558)
+      const height = document.querySelector('.cookie-bar')?.getBoundingClientRect().top ?? window.innerHeight;
+      setAt(placeBeside(box, note.getBoundingClientRect(), { width: window.innerWidth, height }, beside.closest('.ub-topbar') !== null));
       (note.querySelector('button') ?? note).focus({ preventScroll: true });
     }
   }, [beside]);

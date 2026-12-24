@@ -180,6 +180,42 @@ class Near:
         found = ((c, i) for c, back in self._readers.get(node[0], ()) for _, i in self._walk(self.row(node), back)[-1])
         return [n for n in dict.fromkeys(found) if self._in_gate(n)]
 
+    def line(self, node: Node, known: Mapping[Node, int]) -> tuple[int | None, list[tuple[Path, str, str, int]]]:
+        """The line of its table that ``node`` is read from, and what it says of the linked rows: the path, the attribute, ``is``
+        (the state), ``some`` or ``none`` (a linked row with it), and the state. The line is None when it hangs on a value that isn't
+        known. A row outside the gate has the table's last line, which says nothing."""
+        attr = node[0]
+        if not self._in_gate(node):
+            return self._last_line(attr), []
+        place, says, is_open = 0, [], False
+        for f in self.features[attr]:
+            path, of = f.slot.path, f.slot.attr
+            found = [known.get((of, i)) for _, i in self._walk(self.row(node), path)[-1]]
+            if f.agg[0] == "ANY":
+                shown = f.agg[1] in found
+                is_open |= not shown and None in found
+                digit, card = int(shown), 2
+                says.append((path, of, "some" if shown else "none", f.agg[1]))
+            else:  # one linked row (``check_exact`` has refused the most frequent value); state 0 without one, as the learner counts
+                state = found[0] if found else 0
+                is_open |= state is None
+                digit, card = state or 0, self.states[of]
+                says.append((path, of, "is", digit))
+            place = place * card + digit  # the first parent is the most significant digit, as in ``core.config_index``
+        return (None, []) if is_open else (place, says)
+
+    def _last_line(self, attr: str) -> int:
+        lines = 1
+        for f in self.features[attr]:
+            lines *= 2 if f.agg[0] == "ANY" else self.states[f.slot.attr]
+        return lines
+
+    def read_from(self, q: Question) -> list[Node]:
+        """The values whose tables the answer comes from, the asked one first. ``computed`` has them, and also known values that read
+        the same line whatever the answer is, so they say nothing about it: a port that is busy, when a known flight is late anyway."""
+        found = [n for n in q.computed if n not in q.known or self.line(n, q.known)[0] is None]
+        return [q.asked, *sorted(set(found) - {q.asked})]
+
     # --- the rows of a question ------------------------------------------------------------------------------------
 
     def question(self, asked: Node, known: Mapping[Node, int]) -> Question:

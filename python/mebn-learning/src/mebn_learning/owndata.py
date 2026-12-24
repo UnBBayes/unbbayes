@@ -54,7 +54,15 @@ import numpy as np
 
 from . import bytime
 from .dataio import write_dataset
-from .importer import GROUPS_FILE, KEYS_FILE, MERGED_FILE, WARNINGS_FILE, render_import_report, skipped_relations
+from .importer import (
+    CELLS_FILE,
+    GROUPS_FILE,
+    KEYS_FILE,
+    MERGED_FILE,
+    WARNINGS_FILE,
+    render_import_report,
+    skipped_relations,
+)
 from .keys import Key, as_numbers, blank, closest_key, key_part, propose_key, propose_links, row_keys
 from .relational import (
     _DATE,
@@ -1566,6 +1574,7 @@ def _clear(run: Path) -> None:
             *(f"{t}.csv" for t in types),
             "labels.json",
             KEYS_FILE,
+            CELLS_FILE,
             MERGED_FILE,
             GROUPS_FILE,
             WARNINGS_FILE,
@@ -1585,6 +1594,26 @@ def write_keys(folder: Path, ld: Loaded) -> None:
     (folder / KEYS_FILE).write_text(json.dumps(keys, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+NOT_TO_SHARE = (
+    "**Before you share this folder:** it has rows of your tables, with their keys and exact numbers. They are in `data/`, "
+    "`check.json`, `left-out.csv` and this report."
+)
+
+
+def write_cells(folder: Path, ld: Loaded, db: RawDatabase) -> None:
+    """``cells.json``: column -> the cell of each row, as text (``null``: empty). Only for the columns whose states don't show it: a
+    number is in a group, and a rare value is in *other*. ``ask`` shows them; the learner doesn't read them. Without such a column
+    there is no file."""
+    cells = {}
+    for c in ld.columns:
+        if c.learned and (c.cuts or c.merged):
+            text = key_part if c.kind == "numeric" else _label  # a category's states are named with ``_label``
+            raw = db.tables[c.table].data[c.column]
+            cells[f"{c.table}.{c.column}"] = [None if _is_missing(v) else text(v) for v in raw]
+    if cells:
+        (folder / CELLS_FILE).write_text(json.dumps(cells, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def check_place(source: str | Path, run: str | Path) -> None:
     """Refuse a run folder that is in the user's data, or has it inside."""
     src, folder = Path(source).resolve(), Path(run)
@@ -1598,7 +1627,7 @@ def write_check(done: Check, folder: Path, first_rows: bool = False) -> None:
     """The files of a check. An earlier check's files in ``folder`` are replaced.
 
     ``first_rows`` keeps the first rows of each table in ``check.json``. They have every column, also one that the user
-    left out, so they never go into a folder that is made to be shared, as ``learn-data``'s is."""
+    left out, so ``learn-data`` doesn't keep them. Its ``check/`` still isn't to be shared: see :data:`NOT_TO_SHARE`."""
     folder.mkdir(parents=True, exist_ok=True)
     _clear(folder)
     text = render_check(done.report)
@@ -1607,6 +1636,7 @@ def write_check(done: Check, folder: Path, first_rows: bool = False) -> None:
         write_dataset(data, ld.schema, ld.order, ld.skeleton, ld.values)
         (data / "labels.json").write_text(json.dumps(ld.labels, indent=2) + "\n", encoding="utf-8")
         write_keys(data, ld)
+        write_cells(data, ld, done.db)
         merged = {
             f"{c['table']}.{c['column']}": {"state": ld.rules.keep_values, **c["other"]}
             for c in done.report["columns"]
@@ -1623,7 +1653,7 @@ def write_check(done: Check, folder: Path, first_rows: bool = False) -> None:
             (data / GROUPS_FILE).write_text(json.dumps(groups, indent=2) + "\n", encoding="utf-8")
         if skipped := skipped_relations(ld):
             (data / WARNINGS_FILE).write_text(json.dumps(skipped, indent=2) + "\n", encoding="utf-8")
-        text += "\n" + render_import_report(ld)
+        text += f"\n{render_import_report(ld).rstrip()}\n\n{NOT_TO_SHARE}\n"
     (folder / REPORT_FILE).write_text(text, encoding="utf-8")
     with open(folder / LEFT_OUT_FILE, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, ["table", "row", "key", "reason"])

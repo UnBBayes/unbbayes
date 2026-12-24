@@ -22,13 +22,15 @@ def expit(x):
 
 
 def made_up(chance, seed=1, runs=1, tier="mid-open"):
-    """T1 lines with right answers drawn by `chance(arm, query)`."""
+    """T1 lines of the first 210 questions, with right answers drawn by `chance(arm, query)`."""
     rng = random.Random(seed)
     with open(os.path.join(HERE, "t1-manifest.json")) as f:
         manifest = json.load(f)
     networks = {n["id"]: n for n in manifest["networks"]}
     lines = []
     for q in manifest["queries"]:
+        if q["block"] > 1:
+            continue
         net = networks[q["network"]]
         for arm in ("no-tools", "mcp"):
             for run in range(1, runs + 1):

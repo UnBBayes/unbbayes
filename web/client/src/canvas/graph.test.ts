@@ -211,6 +211,9 @@ describe('expected utilities on decision cards (#908)', () => {
     ]);
     // equal utilities fill every bar; other options than the decision's show nothing
     expect(decisionBars(['a', 'b'], { options: ['a', 'b'], expectedUtilities: [3, 3], best: 'a' }).map((b) => b.probability)).toEqual([1, 1]);
+    // equally good options are all marked (#3531), whatever their last digits
+    const tie = utilitiesOf({ decisions: [{ node: 'D', options: ['a', 'b', 'c'], expectedUtilities: [3, 3.0000002, 1], best: 'a', bestOptions: ['a', 'b'] }] })!;
+    expect(decisionBars(['a', 'b', 'c'], tie.get('D')).map((b) => b.best)).toEqual([true, true, false]);
     expect(decisionBars(['a', 'b'], { options: ['a', 'c'], expectedUtilities: [3, 3], best: 'a' })).toEqual([
       { state: 'a', probability: null },
       { state: 'b', probability: null },
