@@ -76,7 +76,7 @@ move behind a button, as in [Core 5.0](core-5.md):
 ## The MFrag canvas
 
 The shapes come from the MEBN literature and stay. Each kind has a line colour and a pale fill of the same hue. These are
-new roles in Core's `CanvasPalette`, so no shape class holds a colour of its own.
+new roles in Core's `CanvasPalette`, so no shape class holds a colour of its own. You can still give a node [another fill](#a-nodes-own-colour).
 
 | Kind | Shape | Light: line / fill | Dark: line / fill | Text |
 |---|---|---|---|---|
@@ -144,6 +144,36 @@ nodes of this MFrag in rows, each centred:
 
 *Core has a layout to start from:* `LayeredLayout` (#1729) makes the rows and orders them by their arcs.
 `MEBNController.organizeAllNodes` already uses these four rows, but no menu calls it and it puts all residents in one row.
+
+### A node's own colour
+
+The colour says the kind of a node, and you can give any node another one, as today (Rommel, 2026-12-23).
+
+![After: three nodes with a colour of their own, and Appearance open in the inspector](../assets/design/mebn-editor-2/light/19-colour.png#only-light)
+![After: three nodes with a colour of their own, and Appearance open in the inspector](../assets/design/mebn-editor-2/dark/19-colour.png#only-dark)
+
+- **Where:** *Colour…* in a node's right-click menu opens **Appearance** in the inspector, with the focus on the colours. Every kind
+  of node has that part, so the keyboard gets there without the menu. It has Core's six colours and *Another colour…*, which
+  opens today's colour window. A choice shows at once, on every selected node, and the model counts as changed.
+- **Back to the colour of its kind:** the first of the six colours. It follows the theme; the others stay as you chose them.
+- **What changes is only the fill.** The shape, its line and the dashes of an input node stay, so the kind can still be told. The line
+  is at least 4.1:1 against the canvas, whatever the fill.
+- **The text stays readable:** all of a node's text, with the states and the *from* line, takes Core's `CanvasPalette.textOn(fill)`. It was
+  at least 4.5:1 on each of 636,056 colours spread over the whole range, in light and in dark.
+- **Everywhere else** a kind keeps its colour: the tree, the tool bar, the legend and the Map.
+- **Copies keep it.** A pasted node has the colour of its original. An input node has its own, not its resident node's.
+
+**Colours in saved files.** A `.ubf` file has a colour for every node, also when nobody chose one: the old default of its kind.
+So a node has its own colour only when the saved one differs from that default. In the example models, no node of the four kinds does.
+
+| Kind | Old default, shown as the colour of its kind |
+|---|---|
+| Resident | `#FEFA9E` |
+| Input · *Identity* | `#DCDCDC` |
+| Context · Variable | `#B0FC83` |
+| A plug-in's node | The colour of a new node of its type: for MEDG, `#FFC800` for a decision and `#00FFFF` for a utility |
+
+- Choosing the first colour writes the old default back, so the file format stays and the classic editor shows its usual colour.
 
 ## The probability table
 
@@ -358,7 +388,7 @@ plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.
 | **Canvas:** copy, cut and paste nodes; move them | The same, with the *Edit* menu and its shortcuts. New: **Arrange** |
 | **A node's right-click menu:** align (left, right, top, bottom), distribute (across, down), auto distribute | The same menu, after *Rename* and *Delete*. Nodes that would end up on each other are moved apart |
 | **A node's size:** its handles, *Resize to fit text* | Dropped: a node always fits its text. A size saved in the file is the least a node has |
-| **A node's colour:** *Color Change* | *Waits for Rommel.* Proposed: dropped, because the colour says the kind. A colour saved in the file stays there, and the classic editor still shows it |
+| **A node's colour:** *Color Change* | *Colour…* in the same menu, and **Appearance** in the inspector. Colours in older files show |
 | **Tool strip:** select, MTheory, MFrag, resident, input, context, variable, edge, delete, plug-in types | Tool bar. *MTheory* becomes *Rename* on the tree's root (double-click, F2 or its menu) |
 | **Name bar** above the canvas | Top of the inspector |
 | **Resident node:** arguments, states, table, aliases for other types (polymorphism) | Inspector: *Arguments*, *States*, *Probability table*; aliases in **Arguments › Edit…** |
@@ -528,6 +558,10 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | (tooltip) Put the nodes in rows: variables, conditions, inputs, residents | Colocar os nós em linhas: variáveis, condições, entradas, residentes |
 | (states line) + 2 more | e mais 2 |
 | Open in Starship_MFrag | Abrir em Starship_MFrag |
+| Appearance · Colour… · Done | Aparência · Cor… · Pronto |
+| The first is the colour of its kind | A primeira é a cor do tipo |
+| Another colour… | Outra cor… |
+| (names of the colours, for tooltips and screen readers) Colour of its kind · Blue · Green · Red · Purple · Grey | Cor do tipo · Azul · Verde · Vermelho · Roxo · Cinza |
 | Nodes arranged. · Undo | Nós organizados. · Desfazer |
 | The nodes were already arranged. | Os nós já estavam organizados. |
 | Some nodes were too close, so they were moved apart. The file changes only if you save. | Alguns nós estavam perto demais e foram afastados. O arquivo só muda se você salvar. |
@@ -583,6 +617,7 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 - A test shows that no knowledge base call runs on the interface thread during a run.
 - Every screen here has a light and a dark capture, painted with `printAll`, that matches it, and `01` and `05` also in Portuguese.
 - No node covers another in any MFrag of the example models, and opening one and closing it leaves the file as it was.
+- A node with a colour of its own shows it in light and dark, also from a file saved by the classic editor, and the first colour takes it back.
 - Each interface pull request has the designer's `Design: ok`.
 
 ## Decisions taken here
@@ -599,6 +634,7 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 | D8 | New extension points; the classic editor stays for 2.x | An adapter that would have to be today's window |
 | D9 | Nodes that are too close move apart when the MFrag is shown, and the file changes only on *Save* | Leaving them, which hides names; or writing new places to the file just by opening it |
 | D10 | *Arrange* is a button you press; only an MFrag that nobody has placed is arranged by itself | Arranging every model, which would undo the places its author chose |
+| D11 | A node's own colour changes its fill, not its line | Colouring the whole node, which would hide its kind |
 
 ## About the pictures
 

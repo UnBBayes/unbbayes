@@ -63,6 +63,7 @@ public class MebnEditor2Mockups extends JComponent {
 			s.put("12-prowl2", MebnEditor2Mockups::prowl2);
 			s.put("13-medg", MebnEditor2Mockups::medg);
 			s.put("18-arranged", MebnEditor2Mockups::arranged);
+			s.put("19-colour", MebnEditor2Mockups::coloured);
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
 					DesignKit.paint(v.get(), W, H, new File(a[0], k + ".png"));
@@ -269,6 +270,10 @@ public class MebnEditor2Mockups extends JComponent {
 	}
 
 	static JComponent residentInspector() {
+		return residentInspector(appearance());
+	}
+
+	static JComponent residentInspector(JComponent appearance) {
 		return inspector(R, t("Resident node", "Nó residente"), DesignKit.caption(t("Name", "Nome")), DesignKit.gap(3), DesignKit.field("DangerToSelf", ""), DesignKit.gap(16),
 				head(t("Arguments", "Argumentos"), t("Edit…", "Editar…")), DesignKit.gap(6), pair("s", "Starship"), DesignKit.gap(3), pair("t", "TimeStep"), DesignKit.gap(16),
 				head(t("States", "Estados"), t("Edit…", "Editar…")), DesignKit.gap(6),
@@ -276,7 +281,46 @@ public class MebnEditor2Mockups extends JComponent {
 				head(t("Depends on", "Depende de"), null), DesignKit.gap(4), DesignKit.item(-8, DesignKit.glyph(I), "HarmPotential(st, t)", null, false),
 				DesignKit.item(-8, DesignKit.glyph(I), "OperatorSpecies(st)", null, false), DesignKit.gap(12), head(t("Probability table", "Tabela de probabilidades"), null), DesignKit.gap(4),
 				DesignKit.text(t("A script with 8 cases", "Um script com 8 casos"), Font.PLAIN, DesignKit.BODY, DesignKit.p.mutedText()), DesignKit.gap(8), DesignKit.row(8, DesignKit.button(t("Edit table", "Editar tabela")), DesignKit.push()), DesignKit.gap(16),
+				appearance, DesignKit.gap(16),
 				head(t("Description", "Descrição"), null), DesignKit.gap(6), DesignKit.field("", t("What does this node mean?", "O que este nó significa?")));
+	}
+
+	static JComponent appearance() {
+		return head(t("Appearance", "Aparência"), t("Colour…", "Cor…"));
+	}
+
+	/** The colours to choose from, as in Core. The first one is the colour of the node's kind. */
+	static JComponent swatches(int on) {
+		Color[] c = { R.fill(), new Color(0xDCEBFF), new Color(0xDDF5E3), new Color(0xFDE2E1), new Color(0xEDE4FF), new Color(0xE5E9EF) };
+		return new JLabel(DesignKit.icon(200, 30, g -> {
+			for (int i = 0; i < c.length; i++) {
+				Shape s = new RoundRectangle2D.Double(3 + i * 33, 3, 24, 24, 8, 8);
+				g.setColor(c[i]);
+				g.fill(s);
+				g.setColor(i == on ? DesignKit.p.accent() : i == 0 ? R.line() : DesignKit.outline());
+				g.setStroke(new BasicStroke(i == on ? 2.4f : 1.2f));
+				g.draw(s);
+			}
+		}));
+	}
+
+	/** Three nodes with a colour of their own, and the part of the inspector where it's chosen. */
+	static JComponent coloured() {
+		JComponent open = DesignKit.column(head(t("Appearance", "Aparência"), t("Done", "Pronto")), DesignKit.gap(8), DesignKit.row(0, swatches(1), DesignKit.push()), DesignKit.gap(4),
+				DesignKit.row(0, DesignKit.caption(t("The first is the colour of its kind", "A primeira é a cor do tipo")), DesignKit.push()), DesignKit.gap(6),
+				DesignKit.row(0, DesignKit.link(t("Another colour…", "Outra cor…")), DesignKit.push()));
+		JComponent canvas = canvas(dangerToSelf("DangerToSelf"));
+		Map<String, Color> mine = Map.of("DangerToSelf", new Color(0xDCEBFF), "os", new Color(0x1E3A8A), "own", new Color(0xFDE2E1));
+		JPanel x = new JPanel(new BorderLayout()) {
+			@Override
+			protected void paintChildren(Graphics g) {
+				own = mine;
+				super.paintChildren(g);
+				own = Map.of();
+			}
+		};
+		x.add(canvas);
+		return editor(star(), 0, modelTab(), x, residentInspector(open), kbLoaded());
 	}
 
 	/** The states of a resident node: what kind of values it takes, and each state's options. */
@@ -317,7 +361,7 @@ public class MebnEditor2Mockups extends JComponent {
 				DesignKit.text(t("✓ No problems", "✓ Sem problemas"), Font.PLAIN, 12.5f, DesignKit.Kind.CONTEXT.line()), DesignKit.gap(14), DesignKit.caption(t("Insert an operator", "Inserir um operador")), DesignKit.gap(4), ops,
 				DesignKit.gap(14), DesignKit.caption(t("Insert a variable", "Inserir uma variável")), DesignKit.gap(4), DesignKit.row(4, DesignKit.chip("s"), DesignKit.chip("st"), DesignKit.chip("t"), DesignKit.push()), DesignKit.gap(14),
 				DesignKit.caption(t("Insert a node or an entity", "Inserir um nó ou uma entidade")), DesignKit.gap(4), DesignKit.search(t("Filter", "Filtrar")), DesignKit.gap(4), DesignKit.item(-8, DesignKit.glyph(R), "CloakMode(st)", null, false),
-				DesignKit.item(-8, DesignKit.glyph(R), "DangerToOthers(s, t)", null, false), DesignKit.item(-8, DesignKit.glyph(R), "DangerToSelf(s, t)", null, false), DesignKit.item(-8, DesignKit.glyph(E), "ST0", null, false));
+				DesignKit.item(-8, DesignKit.glyph(R), "DangerToOthers(s, t)", null, false), DesignKit.item(-8, DesignKit.glyph(R), "DangerToSelf(s, t)", null, false), DesignKit.item(-8, DesignKit.glyph(E), "ST0", null, false), DesignKit.gap(16), appearance());
 	}
 
 	static JComponent entityInspector() {
@@ -450,6 +494,9 @@ public class MebnEditor2Mockups extends JComponent {
 		};
 	}
 
+	/** Nodes with a colour of their own, by id. The text on it is the one that reads best: Core's {@code CanvasPalette.textOn}. */
+	static Map<String, Color> own = Map.of();
+
 	static void node(Graphics2D g, N n, boolean sel) {
 		Rectangle2D b = n.box();
 		Shape s = DesignKit.shape(n.kind, b.getX(), b.getY(), b.getWidth(), b.getHeight());
@@ -458,18 +505,19 @@ public class MebnEditor2Mockups extends JComponent {
 			g.setStroke(new BasicStroke(9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 			g.draw(s);
 		}
-		g.setColor(n.kind.fill());
+		Color fill = own.getOrDefault(n.id, n.kind.fill());
+		g.setColor(fill);
 		g.fill(s);
 		g.setColor(sel ? DesignKit.p.accent() : n.kind.line());
 		g.setStroke(n.kind == I && !sel ? new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10, new float[] { 5, 3 }, 0) : new BasicStroke(sel ? 2.2f : 1.5f));
 		g.draw(s);
 		double y = b.getCenterY() + (n.sub == null ? 4.5 : -2) + (n.kind == C ? 3 : 0);
-		g.setColor(DesignKit.p.text());
+		g.setColor(DesignKit.p.textOn(fill));
 		g.setFont(DesignKit.font(n.kind == R || n.kind == DesignKit.Kind.DECISION || n.kind == DesignKit.Kind.UTILITY ? Font.BOLD : Font.PLAIN, 13f));
 		g.drawString(n.name, (float) (b.getCenterX() - g.getFontMetrics().stringWidth(n.name) / 2.0), (float) y);
 		if (n.sub != null) {
 			g.setFont(DesignKit.font(Font.PLAIN, 11.5f));
-			g.setColor(DesignKit.p.mutedText());
+			g.setColor(own.containsKey(n.id) ? DesignKit.p.textOn(fill) : DesignKit.p.mutedText());
 			g.drawString(n.sub, (float) (b.getCenterX() - g.getFontMetrics().stringWidth(n.sub) / 2.0), (float) y + 16);
 		}
 	}
