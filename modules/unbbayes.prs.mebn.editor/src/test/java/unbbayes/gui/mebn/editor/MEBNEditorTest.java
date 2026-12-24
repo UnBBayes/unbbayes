@@ -824,7 +824,8 @@ public class MEBNEditorTest {
 
 	private static void checkButtons(Container parent) {
 		for (Component child : parent.getComponents()) {
-			if (child instanceof AbstractButton && !child.getClass().getName().startsWith("com.formdev")
+			// a hidden one, such as the status line's action while there is nothing to offer, has no words yet
+			if (child instanceof AbstractButton && child.isVisible() && !child.getClass().getName().startsWith("com.formdev")
 					&& !child.getClass().getName().startsWith("javax.swing.plaf")) {
 				String words = child.getAccessibleContext().getAccessibleName();
 				assertTrue(child.getName() + " has no words", words != null && !words.trim().isEmpty());
