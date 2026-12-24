@@ -25,10 +25,12 @@ import java.util.WeakHashMap;
 
 import javax.swing.AbstractAction;
 import javax.swing.JButton;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.WindowConstants;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -50,6 +52,11 @@ public final class LearningWindow extends JPanel {
 		void put(String text);
 	}
 
+	/** Where a column's whole table is shown. */
+	interface RowsWindow {
+		void show(RowsPanel rows, String title);
+	}
+
 	private final ResourceBundle words;
 	private final WindowHost host;
 	private final StartPage start;
@@ -62,6 +69,29 @@ public final class LearningWindow extends JPanel {
 	/** What the open run's Quality page says, or null when it isn't open or its report can't be read. */
 	private QualityWords quality;
 	private QualityPage.Open qualityOpen = new QualityPage.Open();
+	/** What the open run's Review page says, or null when it isn't open or its model can't be read; and what the user has open there. */
+	private ReviewWords review;
+	private ReviewPage.Open reviewOpen = new ReviewPage.Open();
+	/** Asks where to save the model. */
+	ModelSaver modelSaver = ModelSaver.FILES;
+	/** Shows a column's whole table. */
+	RowsWindow rowsWindow = new RowsWindow() {
+		public void show(RowsPanel rows, String title) {
+			final JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(LearningWindow.this), title);
+			dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+			ActionListener close = new ActionListener() {
+				public void actionPerformed(ActionEvent e) {
+					dialog.dispose();
+				}
+			};
+			rows.close.addActionListener(close);
+			dialog.getRootPane().registerKeyboardAction(close, KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), WHEN_IN_FOCUSED_WINDOW);
+			dialog.setContentPane(rows);
+			dialog.pack();
+			dialog.setLocationRelativeTo(LearningWindow.this);
+			dialog.setVisible(true);
+		}
+	};
 	/** Asks where to save the report. */
 	QualitySaver saver = QualitySaver.FILES;
 	/** The open run's question, or null before its Ask page was opened; and why it can't be asked, or null. */
@@ -598,6 +628,8 @@ public final class LearningWindow extends JPanel {
 		learning = null;
 		quality = null;
 		qualityOpen = new QualityPage.Open();
+		review = null;
+		reviewOpen = new ReviewPage.Open();
 		boolean focused = Ui.focusedIn(this) != null;
 		build(model.firstToShow());
 		setTitle(MessageFormat.format(words.getString("windowTitleOf"), model.getSource()));
@@ -741,9 +773,10 @@ public final class LearningWindow extends JPanel {
 					}
 				}, open);
 		quality = null;
+		review = null;
 		askPage = null;
 		page.add(learning != null ? learning : step == dataStep() ? dataPage() : step == columnsStep() ? columnsPage() : isQuality() && folder != null ? qualityPage()
-				: isAsk() && folder != null ? askPage() : Ui.pad(stepPage(), 16, 18, 14, 18));
+				: isReview() && folder != null ? reviewPage() : isAsk() && folder != null ? askPage() : Ui.pad(stepPage(), 16, 18, 14, 18));
 		foot = footer();
 		page.add(foot, BorderLayout.SOUTH);
 		add(page);
@@ -872,6 +905,89 @@ public final class LearningWindow extends JPanel {
 		return Ui.pad(p, 16, 18, 14, 18);
 	}
 
+	private boolean isReview() {
+		return step.getId().equals("own.review");
+	}
+
+	/** The page that shows what was learned and what supports it (#3022), or why it can't be shown. */
+	private JPanel reviewPage() {
+		String why;
+		try {
+			review = new ReviewWords(words, Locale.getDefault(), new ReviewModel(folder));
+			return new ReviewPage(review, reviewOpen, new ReviewPage.Actions() {
+				public boolean isAgain() {
+					return false; // comes with the page Columns (#3019), which knows how to start a run
+				}
+
+				public boolean canLearn() {
+					return false;
+				}
+
+				public void remove(ReviewModel.Way way) {
+				}
+
+				public void use(ReviewModel.Way way, List<String> links) {
+				}
+
+				public void leaveOut(String column) {
+				}
+
+				public void allRows(ReviewWords say, String column) {
+					String title = say.say("allRows.title", say.name(column), say.number(say.model.tableOf(column).rows.size()));
+					rowsWindow.show(new RowsPanel(say, column, clip), title);
+				}
+			});
+		} catch (IOException e) {
+			why = e.getClass().getSimpleName() + ": " + e.getMessage();
+		} catch (JSONException e) {
+			why = say("unreadable.other") + " " + e.getMessage();
+		}
+		return message(true, PageWords.format(words, Locale.getDefault(), "review.unreadable", why), "reviewUnreadable");
+	}
+
+	/** Under the Review page: what was learned, and what to do with the model. */
+	private JPanel reviewFooter(final Step ask) {
+		status.setText(review.status());
+		JButton save = Ui.button(review.say("save")), edit = Ui.button(review.say("open"));
+		save.setName("save");
+		save.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				saveModel();
+			}
+		});
+		edit.setName("edit");
+		edit.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				host.openLearned(folder.learned());
+			}
+		});
+		main = Ui.primary(review.say("ask"));
+		main.setName("main");
+		main.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				model.finish(step);
+				show(ask);
+			}
+		});
+		return foot(Ui.row(8, status, Ui.push(), save, edit, main));
+	}
+
+	private void saveModel() {
+		File file = modelSaver.ask(this, words, new File(System.getProperty("user.home"), model.getSource().replaceAll("[\\\\/:*?\"<>|]", "-") + ".ubf"));
+		if (file == null) {
+			return;
+		}
+		try {
+			ModelSaver.write(folder.learned(), file);
+			status.setForeground(Ui.palette().mutedText());
+			status.setText(review.say("save.done", file.getPath()));
+		} catch (IOException e) {
+			status.setForeground(Ui.palette().warning());
+			status.setText(review.say("save.failed", file.getPath(), e.toString()));
+		}
+		status.setToolTipText(Ui.escaped(status.getText()));
+	}
+
 	private boolean isAsk() {
 		return step.getId().equals("own.ask");
 	}
@@ -927,6 +1043,9 @@ public final class LearningWindow extends JPanel {
 					why = e.getClass().getSimpleName() + ": " + e.getMessage();
 				} catch (JSONException e) {
 					why = say("unreadable.other") + " " + e.getMessage();
+				} catch (Throwable e) { // too little memory for the tables, for example: the page must not wait for ever
+					e.printStackTrace();
+					why = e.toString();
 				}
 				final AskTables read = tables;
 				final String failed = why == null && read.columns.isEmpty() ? say("headline.noColumns") : why;
@@ -1034,6 +1153,9 @@ public final class LearningWindow extends JPanel {
 		}
 		if (quality != null) {
 			return qualityFooter(steps, at);
+		}
+		if (review != null) {
+			return reviewFooter(steps.get(at + 1));
 		}
 		if (askPage != null) {
 			status = askPage.status;

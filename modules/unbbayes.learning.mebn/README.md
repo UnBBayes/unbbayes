@@ -122,6 +122,18 @@ The page (#3021) shows a finished `learn-data` run, from the `report.json` in it
 `QualityPageTest` holds the page against the program's own `report.md` for five whole runs in `src/test/resources/quality`: the headline, and each column's
 label, gain, range and rows. When the report's format or words change, make them again with `mebn-learning learn-data` and copy `report.json` and `report.md`.
 
+### The *Review* page of Tools > MEBN Learning...
+
+It shows what a finished `learn-data` run learned, and what supports each arc (#3022).
+
+- `ReviewModel` joins the arcs of `report.json` with the tables of `learned/theory.json`. It works out no measure, and says so when the two files aren't those of one run.
+- `ModelPicture` draws the model. Each table is a box, in layers from left to right. An arc runs only between the layers, or in a lane of its own in a layer that it passes, so it can't
+  cross a title or a card. `ReviewPageTest` checks that on three real runs and on 60 random models.
+- `ReviewWords` makes every sentence, also those of the list, which has the same arcs for the keyboard and screen readers. `RowsPanel` is a column's whole table.
+- `ModelSaver` writes the `.ubf` and the `.owl` that it names. In the MEBN editor the model opens without its file, so *Save* there asks where and the run keeps what it learned.
+
+The three runs in `src/test/resources/review` come from `mebn-learning learn-data`: a small factory, and the vehicle tables of `python/mebn-learning/docs/evidence/design-0.3.0-pictures`.
+
 ### The *Ask* page of Tools > MEBN Learning...
 
 It asks `mebn-learning ask` about one column of one row of the user's tables (#3023; [the command](../../python/mebn-learning/docs/ask.md)).
