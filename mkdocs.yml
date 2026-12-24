@@ -202,6 +202,7 @@ nav:
           - Algoritmos de inferência e de aprendizagem: pt/algoritmos.md
           - Onde o UnBBayes guarda suas configurações: pt/configuracao.md
           - O editor de redes bayesianas: pt/editor.md
+          - Formatos de arquivo: pt/referencia-formatos.md
           - O que editar faz com as tabelas: pt/editar-tabelas.md
           - Usar o UnBBayes como biblioteca Java: pt/biblioteca-java.md
           - Como contribuir: pt/contribuir.md

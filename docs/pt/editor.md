@@ -240,7 +240,7 @@ estão em [Avaliar uma rede](avaliacao.md).
 - **Sair** faz uma só pergunta, com a lista das redes que têm mudanças. O botão diz **Salvar e sair**, ou **Sair sem
   salvar** se nada estiver marcado; **Continuar trabalhando** volta.
 
-O que cada formato guarda e perde está em [File formats](../reference/file-formats.md) (em inglês). Também dá para abrir
+O que cada formato guarda e perde está em [Formatos de arquivo](referencia-formatos.md). Também dá para abrir
 uma rede pela linha de comando: `java -jar unbbayes.jar -gui -n ARQUIVO` (veja as
 [opções de linha de comando](instalar.md#opções-de-linha-de-comando)).
 
