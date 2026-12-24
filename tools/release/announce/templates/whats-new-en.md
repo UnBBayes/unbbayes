@@ -33,8 +33,8 @@ it discards changes or replaces a file.
 ### Fixed
 
 - **Saving asks before it replaces another file** (#2905, #3047), and names every file it would replace. A MEBN model is
-  saved as three files and an MSBN as one for each section; the question covers those too with the next versions of the
-  two plug-ins, MEBN 1.24.0 and MSBN 1.2.2.
+  saved as three files and an MSBN as one for each section; the question covers those too with the plug-ins
+  MSBN 1.2.2, which is on the release page, and MEBN 1.24.0, which is still to come.
 - **Cancelling Save as keeps the window's file** (#2905). The window used to forget it.
 - **XMLBIF files with a picture open again** (#3119). They failed on Java 9 and later. UnBBayes doesn't show the picture,
   and doesn't write it when you save.

@@ -24,7 +24,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 
 ## Fixed
 
-- Save and Save as ask before they replace another file, and name every file they would replace (#2905, #3047). For the extra files of a MEBN model or an MSBN, this needs MEBN 1.24.0 or MSBN 1.2.2, the next versions of those plug-ins. Cancelling Save as keeps the window's file.
+- Save and Save as ask before they replace another file, and name every file they would replace (#2905, #3047). For the extra files of a MEBN model or an MSBN, this needs MEBN 1.24.0, which is not published yet, or MSBN 1.2.2, listed below. Cancelling Save as keeps the window's file.
 - An XMLBIF file with a picture in it opens again; it failed on Java 9 and later (#3119). The picture isn't shown, and isn't written when you save.
 - Influence diagrams with two or more decisions no longer lose a utility in many cases (#3531). The expected utilities could leave one out, also without evidence, and a wrong option could then have the highest one. What is left is under *Known limits*.
 - Evidence files with many columns are written faster (#2617).
@@ -42,7 +42,7 @@ TO CONFIRM ON THE FINAL BUILD: The 26 plug-in ZIPs below were installed together
 | Plug-in ZIP | Tier | Also install |
 |---|---|---|
 | `unbbayes.prs.mebn-1.23.2-dist.zip` (MEBN / PR-OWL) | supported | — |
-| `unbbayes.gui.mebn.ontology.protege-1.2.15-dist.zip` (PR-OWL 2) | supported | `unbbayes.prs.mebn` |
+| `unbbayes.gui.mebn.ontology.protege-1.2.16-dist.zip` (PR-OWL 2) | supported | `unbbayes.prs.mebn` |
 | `unbbayes.prs.mebn.ontology.prowl2.textmode-1.1.1-dist.zip` | supported | `unbbayes.prs.mebn` |
 | `unbbayes.prs.mebn.simulation.sampling.GibbsSampling-0.1.6-dist.zip` | supported | `unbbayes.prs.mebn`, `unbbayes.simulation.sampling.GibbsSampling`, `unbbayes.simulation.montecarlo.sampling` |
 | `unbbayes.prs.mebn.ssbn.noisymax-0.0.6-dist.zip` | supported | `unbbayes.prs.mebn`, `unbbayes.prs.bn.inference.extension.NoisyMax` |
@@ -51,19 +51,19 @@ TO CONFIRM ON THE FINAL BUILD: The 26 plug-in ZIPs below were installed together
 | `unbbayes.simulation.montecarlo.sampling-1.2.1-dist.zip` | supported | — |
 | `unbbayes.simulation.likelihoodweighting.inference-1.3.1-dist.zip` | supported | `unbbayes.simulation.montecarlo.sampling` |
 | `unbbayes.simulation.sampling.GibbsSampling-1.4.1-dist.zip` | supported | `unbbayes.simulation.montecarlo.sampling` |
-| `unbbayes.prs.msbn-1.2.1-dist.zip` | supported | — |
+| `unbbayes.prs.msbn-1.2.2-dist.zip` | supported | — |
 | `unbbayes.prs.oobn-1.4.1-dist.zip` | supported | `unbbayes.prs.msbn` |
 | `unbbayes.oobn.resources.ja-1.1.2-dist.zip` | supported | `unbbayes.prs.oobn`, `unbbayes.prs.msbn` |
-| `unbbayes.prs.bn.incrementalJT-1.0.5-dist.zip` | supported | — |
-| `unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm-2.0.5-dist.zip` | supported | `unbbayes.prs.bn.incrementalJT` |
+| `unbbayes.prs.bn.incrementalJT-1.0.6-dist.zip` | supported | — |
+| `unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm-2.0.6-dist.zip` | supported | `unbbayes.prs.bn.incrementalJT` |
 | `unbbayes.prs.bn.inference.extension.NoisyMax-0.2.1-dist.zip` | supported | — |
-| `unbbayes.datamining-1.3.1-dist.zip` | experimental | `unbbayes.learning` |
+| `unbbayes.datamining-1.3.2-dist.zip` | experimental | `unbbayes.learning` |
 | `unbbayes.gui.mebn.prowl2rl-1.0.11-dist.zip` | experimental | `unbbayes.prs.mebn`, `unbbayes.gui.mebn.ontology.protege` |
 | `unbbayes.prs.medg-0.1.1-dist.zip` | experimental | `unbbayes.prs.mebn`, `unbbayes.gui.mebn.ontology.protege` |
-| `unbbayes.metaphor-1.3.1-dist.zip` | experimental | — |
-| `unbbayes.metaphor.afin-1.3.1-dist.zip` | experimental | — |
+| `unbbayes.metaphor-1.3.2-dist.zip` | experimental | — |
+| `unbbayes.metaphor.afin-1.3.2-dist.zip` | experimental | — |
 | `unbbayes.model.umpst-1.2.2-dist.zip` | experimental | — |
-| `unbbayes.prs.mln-1.0.7-dist.zip` | experimental | — |
+| `unbbayes.prs.mln-1.0.8-dist.zip` | experimental | — |
 | `unbbayes.prs.prm-0.2.1-dist.zip` | experimental | — |
 | `unbbayes.prs.prm2-0.3.1-dist.zip` | experimental | — |
 | `unbbayes.prs.sbn.plugin-0.2.1-dist.zip` | experimental | `unbbayes.learning` |
