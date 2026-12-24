@@ -15,6 +15,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.DoubleUnaryOperator;
 
 import org.junit.After;
 import org.junit.Test;
@@ -27,13 +29,22 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.numeric.BinEdges.Origin;
 
-/** Bins and tables computed from distributions, against closed forms, and everything that is refused (#2803, part 2b). */
+/** Bins and tables computed from distributions, against closed forms, and everything that is refused (#2803, part 2). */
 public class NumericTablesTest {
 
 	private static final List<Double> NONE = Collections.emptyList();
 	private static final NormalDistribution STANDARD = new NormalDistribution(0, 1);
 
-	private final ProbabilisticNetwork network = new ProbabilisticNetwork("numeric");
+	private final ProbabilisticNetwork network;
+
+	public NumericTablesTest() {
+		this(new ProbabilisticNetwork("numeric"));
+	}
+
+	/** To build several networks in one test. */
+	private NumericTablesTest(ProbabilisticNetwork network) {
+		this.network = network;
+	}
 
 	@After
 	public void clearLimit() {
@@ -359,27 +370,216 @@ public class NumericTablesTest {
 
 	/** The first node could be computed, the last one not: the first one must stay as it was too. */
 	@Test
-	public void whatIsNotThereYetIsRefused() {
+	public void aValueFixedByTheParentsIsRefused() {
 		ProbabilisticNode x = number("X", NumericType.REAL, "normal(0, 1)", NONE, 4);
-		ProbabilisticNode w = number("W", NumericType.REAL, "normal(2 * X, 1)", Arrays.asList(0.0), 2, x);
-		assertEquals("W: it uses the value of X. For now, a numeric parent can only be compared with a constant (#2803).", refused());
-		w.setNumericPart(NumericPart.numeric(NumericType.REAL, NumericParser.numeric("2 * X", NumericType.REAL, types(x)), NONE, 2));
+		number("W", NumericType.REAL, "2 * X", NONE, 2, x);
 		assertTrue(refused().startsWith("W: The value 2 * X is fixed by the parents"));
-		w.setNumericPart(NumericPart.numeric(NumericType.REAL,
-				NumericParser.numeric("case { X < 0 -> normal(0, 1); else -> normal(1, 1) }", NumericType.REAL, types(x)), NONE, 3));
-		assertEquals("W: it has parents, so its bins can't be chosen automatically yet (#2803). Give it edges for 3 bins, or ask for fewer.",
-				refused());
+	}
+
+	/** Nothing is known inside a written bin, so there is no value to put into a formula. */
+	@Test
+	public void theValueOfWrittenBinsIsRefused() {
+		ProbabilisticNode x = number("X", NumericType.real(0, 200), "bins { 0..90: 0.25, 90..200: 0.75 }", NONE, 32);
+		child("Y", "bernoulli(logistic(X - 90))", x);
+		assertEquals("X: Y uses its value, but nothing is known inside a bin of bins { ... }. Compare it with one of its edges"
+				+ " instead.", refused());
+	}
+
+	/** The parent's mean in its lowest bin is below 0, so this standard deviation is too. */
+	@Test
+	public void aParameterThatIsWrongForSomeValuesIsRefused() {
+		ProbabilisticNode x = number("X", NumericType.REAL, "normal(0, 1)", Arrays.asList(0.0), 2);
+		number("W", NumericType.REAL, "normal(0, X)", NONE, 4, x);
+		String message = refused();
+		assertTrue(message, message.startsWith("W: The standard deviation") && message.endsWith(" This is for X = -inf..0."));
+	}
+
+	private static double integrate(DoubleUnaryOperator f, double from, double to) {
+		int steps = 4000;
+		double h = (to - from) / steps;
+		double sum = f.applyAsDouble(from) + f.applyAsDouble(to);
+		for (int i = 1; i < steps; i++) {
+			sum += f.applyAsDouble(from + i * h) * (i % 2 == 1 ? 4 : 2);
+		}
+		return sum * h / 3;
+	}
+
+	/** @return the probability that a node is at least this large, which must be one of its edges */
+	private static double atLeast(ProbabilisticNode x, double edge) {
+		assertTrue(edges(x).isEdge(edge));
+		double sum = 0;
+		for (int i = 0; i < x.getStatesSize(); i++) {
+			sum += edges(x).getEdge(i) >= edge ? x.getMarginalAt(i) : 0;
+		}
+		return sum;
+	}
+
+	/** P1, P2 and H3 of #2603, with 32 bins: a probit and a logistic child, and a number that is linear in its parent. */
+	@Test
+	public void linksAndFormulasAgainstClosedForms() {
+		for (double a : new double[] { 0.5, 2, 8 }) {
+			for (double b : new double[] { 0, 1 }) {
+				NumericTablesTest each = new NumericTablesTest();
+				String line = a + " * X + " + b;
+				ProbabilisticNode x = each.number("X", NumericType.REAL, "normal(0, 1)", NONE, 32);
+				ProbabilisticNode probit = each.child("Probit", "bernoulli(probit(" + line + "))", x);
+				ProbabilisticNode logistic = each.child("Logistic", "bernoulli(logistic(" + line + "))", x);
+				ProbabilisticNode z = each.number("Z", NumericType.REAL, "normal(" + a + " * X, 1)", Arrays.asList(1.0), 32, x);
+				NumericTables.compute(each.network);
+				assertEquals(32, z.getStatesSize());
+				JunctionTreeAlgorithm algorithm = each.compile();
+				double width = Math.sqrt(1 + a * a);
+				double truth = STANDARD.cumulative(b / width);
+				assertEquals("probit " + line, truth, probit.getMarginalAt(0), 3e-4);
+				assertEquals("logistic " + line, integrate(v -> STANDARD.density(v) / (1 + Math.exp(-a * v - b)), -9, 9),
+						logistic.getMarginalAt(0), 3e-4);
+				assertEquals("Z, " + a, STANDARD.cumulative(-1 / width), atLeast(z, 1), 3e-4);
+				probit.addFinding(0);
+				algorithm.propagate();
+				for (int i = 0; i < x.getStatesSize(); i++) {
+					double expected = integrate(v -> STANDARD.density(v) * STANDARD.cumulative(a * v + b),
+							Math.max(-9, edges(x).getEdge(i)), Math.min(9, edges(x).getEdge(i + 1))) / truth;
+					assertEquals("bin " + i + ", " + line, expected, x.getMarginalAt(i), 3e-4);
+				}
+			}
+		}
 	}
 
 	@Test
-	public void aLinkAndTwoComparedNumbersAreRefused() {
-		ProbabilisticNode x = number("X", NumericType.REAL, "normal(0, 1)", NONE, 4);
-		ProbabilisticNode w = number("W", NumericType.REAL, "normal(0, 1)", NONE, 4);
-		ProbabilisticNode y = child("Y", "bernoulli(logistic(X))", x, w);
-		assertTrue(refused().startsWith("Y: it uses the value of X."));
-		y.setNumericPart(NumericPart.discrete(NumericParser.discrete("case { W < X -> true; else -> false }",
-				Arrays.asList("true", "false"), types(x, w))));
-		assertTrue(refused().startsWith("Y: it uses the value of "));
+	public void softmaxAgainstIntegration() {
+		ProbabilisticNode x = number("X", NumericType.REAL, "normal(0, 1)", NONE, 32);
+		ProbabilisticNode y = child("Y", "categorical(softmax([2 * X + 1, 0]))", x);
+		NumericTables.compute(network);
+		compile();
+		assertEquals(integrate(v -> STANDARD.density(v) / (1 + Math.exp(-2 * v - 1)), -9, 9), y.getMarginalAt(0), 3e-4);
+	}
+
+	/** Two numbers compared, and a formula in a condition: both use the means. */
+	@Test
+	public void comparingTwoNumbers() {
+		ProbabilisticNode x = number("X", NumericType.REAL, "normal(0, 1)", NONE, 32);
+		ProbabilisticNode w = number("W", NumericType.REAL, "normal(1, 1)", NONE, 32);
+		ProbabilisticNode y = child("Y", "case { X < W -> true; else -> false }", x, w);
+		NumericTables.compute(network);
+		compile();
+		assertEquals(STANDARD.cumulative(1 / Math.sqrt(2)), y.getMarginalAt(0), 0.01);
+	}
+
+	/** Equal numbers of each: the mean of 1 and 2 is 1.5, and of 3 to 6 it is 4.5. */
+	@Test
+	public void wholeNumbersUseTheMeanToo() {
+		ProbabilisticNode n = number("N", NumericType.whole(1, 6), "uniform(1, 6)", Arrays.asList(3.0), 2);
+		ProbabilisticNode y = child("Y", "bernoulli(N / 10)", n);
+		NumericTables.compute(network);
+		assertArrayEquals(new float[] { 0.15f, 0.85f, 0.45f, 0.55f }, table(y), 1e-7f);
+		compile();
+		assertEquals(0.35, y.getMarginalAt(0), 1e-6);
+	}
+
+	/** The parent's rows count as much as they are probable, through a hand-written table above them too. */
+	@Test
+	public void automaticEdgesUnderParentsAreEquallyProbable() {
+		ProbabilisticNode c = discrete("C", 0.2f, 0.8f);
+		ProbabilisticNode d = add("D", Arrays.asList("true", "false"), c);
+		set(d, 0.9f, 0.1f, 0.25f, 0.75f); // P(D = true) = 0.38
+		ProbabilisticNode x = number("X", NumericType.REAL, "case { D = true -> normal(-5, 1); else -> normal(5, 3) }", NONE, 10, d);
+		ProbabilisticNode w = number("W", NumericType.whole(0, 99), "case { D = true -> uniform(0, 9); else -> uniform(0, 99) }", NONE, 4, d);
+		NumericTables.compute(network);
+		compile();
+		assertEquals(10, x.getStatesSize());
+		for (int i = 0; i < 10; i++) {
+			assertEquals("bin " + i, 0.1, x.getMarginalAt(i), 1e-6);
+		}
+		assertEquals(4, w.getStatesSize());
+		// below 6: 0.38 * 0.6 + 0.62 * 0.06 = 0.2652, and below 5 it is 0.221
+		assertEquals(6, edges(w).getEdge(1), 0);
+	}
+
+	/** A chain of 10 numbers: each step uses means of bins, and the errors must not run away. */
+	@Test
+	public void aLongChain() {
+		ProbabilisticNode last = number("X0", NumericType.REAL, "normal(0, 1)", NONE, NumericPart.DEFAULT_BINS);
+		for (int i = 1; i <= 10; i++) {
+			last = number("X" + i, NumericType.REAL, "normal(X" + (i - 1) + ", 1)", Arrays.asList(1.0), NumericPart.DEFAULT_BINS, last);
+		}
+		NumericTables.compute(network);
+		compile();
+		assertEquals(STANDARD.cumulative(-1 / Math.sqrt(11)), atLeast(last, 1), 7e-4);
+	}
+
+	/**
+	 * The parents are taken as independent to place the edges. Here the second one is almost a copy of the first (correlation
+	 * 0.995): the bins are up to three times as probable as they should be, or empty, and the answers stay close.
+	 */
+	@Test
+	public void stronglyDependentParentsGiveUnevenBins() {
+		ProbabilisticNode a = number("A", NumericType.REAL, "normal(0, 1)", NONE, 32);
+		ProbabilisticNode b = number("B", NumericType.REAL, "normal(A, 0.1)", NONE, 32, a);
+		ProbabilisticNode sum = number("Sum", NumericType.REAL, "normal(A + B, 0.5)", Arrays.asList(1.0), 32, a, b);
+		ProbabilisticNode difference = number("Difference", NumericType.REAL, "normal(A - B, 0.5)", Arrays.asList(1.0), 32, a, b);
+		NumericTables.compute(network);
+		compile();
+		assertEquals(0.0895, largest(sum), 0.001);
+		assertEquals(0.0913, largest(difference), 0.001);
+		assertEquals(STANDARD.cumulative(-1 / Math.sqrt(4.01 + 0.25)), atLeast(sum, 1), 3e-4);
+		assertEquals(STANDARD.cumulative(-1 / Math.sqrt(0.01 + 0.25)), atLeast(difference, 1), 3e-4);
+	}
+
+	private static double largest(ProbabilisticNode node) {
+		double largest = 0;
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			largest = Math.max(largest, node.getMarginalAt(i));
+		}
+		return largest;
+	}
+
+	/** The same network, its nodes and arcs added in every order: the same edges and cells, to the last digit. */
+	@Test
+	public void theOrderOfNodesAndArcsDoesNotMatter() {
+		int[][] orders = { { 0, 1, 2 }, { 0, 2, 1 }, { 1, 0, 2 }, { 1, 2, 0 }, { 2, 0, 1 }, { 2, 1, 0 } };
+		BinEdges first = null;
+		Map<String, Float> firstCells = null;
+		for (int[] nodes : orders) {
+			for (int[] arcs : orders) {
+				ProbabilisticNetwork each = new ProbabilisticNetwork("order");
+				NumericTablesTest build = new NumericTablesTest(each);
+				ProbabilisticNode[] parents = new ProbabilisticNode[3];
+				for (int i : nodes) {
+					parents[i] = i == 2 ? build.discrete("D", 0.3f, 0.7f)
+							: build.number(i == 0 ? "A" : "B", NumericType.REAL, i == 0 ? "normal(0.1, 1.3)" : "normal(0.7, 0.9)", NONE, 7);
+				}
+				ProbabilisticNode x = build.number("X", NumericType.REAL, "case { D = true -> normal(A * B, 1); else -> normal(A / 3, 0.7) }",
+						NONE, 9, parents[arcs[0]], parents[arcs[1]], parents[arcs[2]]);
+				NumericTables.compute(each);
+				Map<String, Float> cells = new TreeMap<String, Float>();
+				PotentialTable table = x.getProbabilityFunction();
+				for (int cell = 0; cell < table.tableSize(); cell++) {
+					int[] at = table.getMultidimensionalCoord(cell);
+					Map<String, Integer> byName = new TreeMap<String, Integer>();
+					for (int i = 0; i < at.length; i++) {
+						byName.put(table.getVariableAt(i).getName(), at[i]);
+					}
+					cells.put(byName.toString(), table.getValue(cell));
+				}
+				first = first == null ? edges(x) : first;
+				firstCells = firstCells == null ? cells : firstCells;
+				assertEquals(first, edges(x));
+				assertEquals(firstCells, cells);
+			}
+		}
+		assertEquals(9, first.getBinCount());
+	}
+
+	@Test
+	public void aCycleIsRefused() {
+		ProbabilisticNode a = discrete("A", 0.5f, 0.5f);
+		ProbabilisticNode x = number("X", NumericType.REAL, "normal(0, 1)", NONE, 2, a);
+		try {
+			network.addEdge(new Edge(x, a));
+		} catch (Exception e) {
+			return; // the network itself refuses it
+		}
+		assertTrue(refused().contains("it is in a cycle with "));
 	}
 
 	@Test
