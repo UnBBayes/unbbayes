@@ -92,8 +92,26 @@ test('in the editor the bar is below the status line, and Help has the links', a
   await above();
   await expect(footer(page)).toHaveCount(0);
   await shot(page, '72-cookies-editor');
+  // both kinds of toast stand above the bar, and not on each other: about edits that were dropped, and the rest
+  const toasts = async () => {
+    const [dropped, other] = await page.evaluate(() => {
+      const made = ['ub-toast problem dropped-edits', 'ub-toast'].map((name) => {
+        const region = document.body.appendChild(document.createElement('div'));
+        region.className = 'ub-toasts';
+        region.innerHTML = `<div class="${name}"><span>Text</span><button class="ub-button">Show</button></div>`;
+        return region;
+      });
+      const boxes = made.map((region) => region.getBoundingClientRect()).map(({ top, bottom }) => ({ top, bottom }));
+      made.forEach((region) => region.remove());
+      return boxes;
+    });
+    expect(other!.bottom).toBeLessThanOrEqual((await bar(page).boundingBox())!.y);
+    expect(dropped!.bottom).toBeLessThanOrEqual(other!.top);
+  };
+  await toasts();
   await page.setViewportSize({ width: 375, height: 700 });
   await expect(above).toPass();
+  await toasts();
   await shot(page, '73-cookies-editor-phone');
   await page.setViewportSize({ width: 1280, height: 800 });
   await bar(page).getByRole('button', { name: 'OK' }).click();
