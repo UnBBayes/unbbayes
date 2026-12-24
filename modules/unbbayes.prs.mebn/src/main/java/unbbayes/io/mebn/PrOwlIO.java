@@ -186,6 +186,8 @@ public class PrOwlIO extends PROWLModelUser implements MebnIO {
 	 */
 	public void save(File output, Graph net) throws IOException {
 		this.saveMebn(output, (MultiEntityBayesianNetwork)net);
+		// not in saveMebn, which UbfIO calls before its own file is written
+		((MultiEntityBayesianNetwork)net).markSaved();
 	}
 
 

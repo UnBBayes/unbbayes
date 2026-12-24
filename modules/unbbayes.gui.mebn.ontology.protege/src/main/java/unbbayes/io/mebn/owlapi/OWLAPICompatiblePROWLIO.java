@@ -3255,7 +3255,7 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 	public void save(File output, Graph net) throws IOException {
 		
 		if (net instanceof MultiEntityBayesianNetwork) {
-			this.saveMebn(output, (MultiEntityBayesianNetwork)net);
+			super.save(output, net); // calls saveMebn, and tells the model that it was saved (#3068)
 		} else {
 			throw new IOException(net + " is not an instance of MultiEntityBayesianNetwork" );
 		}

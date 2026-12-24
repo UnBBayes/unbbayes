@@ -732,6 +732,7 @@ public class UbfIO implements MebnIO {
 	 */
 	public void save(File output, Graph net) throws IOException {
 		this.saveMebn(output, (MultiEntityBayesianNetwork)net);
+		((MultiEntityBayesianNetwork)net).markSaved(); // here, because the PR-OWL 2 formats have a saveMebn of their own
 	}
 	
 	/**
