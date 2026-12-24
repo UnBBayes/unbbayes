@@ -1,5 +1,7 @@
 package unbbayes.prs.id;
 
+import java.util.Arrays;
+
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -65,22 +67,29 @@ public class UtilityTable extends PotentialTable implements java.io.Serializable
 		removeVariable(variable); 
 	}
     
+    /**
+     * Keeps the largest cell over the states of a variable, in one pass over the table (#3531). It doesn't take the variable off the
+     * list.
+     * @param control the last index of the variables
+     * @param index the variable
+     * @param coord not used; a subclass can still override this method
+     */
     protected void argMax(int control, int index, int coord[]) {
-        if (control == -1) {
-            int linearCoordToKill = getLinearCoord(coord);
-            int linearCoordDestination = linearCoordToKill - coord[index]*factorsPT[index];
-            float value = Math.max(dataPT.data[linearCoordDestination], dataPT.data[linearCoordToKill]);
-            dataPT.data[linearCoordDestination] = value;
-            dataPT.remove(linearCoordToKill);
-            return;
+        int stride = factorsPT[index]; // how far apart two states of the variable are
+        int block = stride * variableList.get(index).getStatesSize();
+        int before = dataPT.size;
+        int kept = 0; // never ahead of the cells that are read
+        for (int start = 0; start < before; start += block) {
+            for (int i = 0; i < stride; i++) {
+                float largest = dataPT.data[start + i];
+                for (int cell = start + i + stride; cell < start + block; cell += stride) {
+                    largest = Math.max(largest, dataPT.data[cell]);
+                }
+                dataPT.data[kept++] = largest;
+            }
         }
-
-        int fim = (index == control) ? 1 : 0;
-        Node node = variableList.get(control);
-        for (int i = node.getStatesSize()-1; i >= fim; i--) {
-            coord[control] = i;
-            argMax(control-1, index, coord);
-        }
+        dataPT.size = kept;
+        Arrays.fill(dataPT.data, kept, before, 0);
     }
 
     /*

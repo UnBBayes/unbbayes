@@ -169,6 +169,51 @@ public class SeveralDecisionsTest {
 		}
 	}
 
+	/** Four states for each of 8 scores and two for each of two decisions are 262,144 cells: the limit. One score more is too large. */
+	@Test(timeout = 20000)
+	public void theLimit() throws Exception {
+		scores(8);
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		assertFalse(algorithm.isDecisionLinksLeftOut());
+		assertEquals(262144, algorithm.getLastTriangulationReport().getChosenLargestCliqueCells());
+		// it took 50 s while the largest cell was found in quadratic time
+		assertEquals(BestPlan.Status.BEST_FOR_EACH_RESULT, BestPlan.of(net).getEntry(net.getNode("D0")).getStatus());
+
+		setUp();
+		scores(9);
+		algorithm.setNetwork(net);
+		algorithm.run();
+		assertTrue(algorithm.isDecisionLinksLeftOut());
+
+		// the same instance, with a network that has no decision
+		setUp();
+		set(add(new ProbabilisticNode(), "A", 2), .5, .5);
+		algorithm.setNetwork(net);
+		algorithm.run();
+		assertFalse(algorithm.isDecisionLinksLeftOut());
+	}
+
+	/** The utility alone has 524,288 cells. Leaving the links out makes nothing smaller, so they stay, with the right numbers. */
+	@Test(timeout = 20000)
+	public void largeWithAndWithoutTheLinks() throws Exception {
+		Node[] parents = new Node[10];
+		for (int i = 0; i < 9; i++) {
+			parents[i] = add(new ProbabilisticNode(), "A" + i, 4);
+			set(parents[i], .25, .25, .25, .25);
+		}
+		DecisionNode decision = add(new DecisionNode(), "D", 2);
+		parents[9] = decision;
+		Node utility = add(new UtilityNode(), "U", 0, parents);
+		for (int i = 0; i < table(utility).tableSize(); i++) {
+			table(utility).setValue(i, i < table(utility).tableSize() / 2 ? 1 : 3); // the decision is the last variable
+		}
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		assertFalse(algorithm.isDecisionLinksLeftOut());
+		assertArrayEquals(new double[] { 1, 3 }, numbers(decision), 1e-4);
+	}
+
 	/** The action passes the status on, and its text doesn't send the reader to numbers that aren't there. */
 	@Test(timeout = 20000)
 	public void theActionSaysThatTheDiagramIsTooLarge() throws Exception {
