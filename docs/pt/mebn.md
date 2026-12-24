@@ -69,6 +69,8 @@ O *potencial de dano* (*HarmPotential*) de cada uma depende disso; o *perigo par
 nave depende do potencial de dano de todas as outras, quantas forem.
 
 - `StarTrek.ubf` e `StarTrek.owl`: a MTheory, em PR-OWL. Mantenha os dois arquivos juntos.
+  A partir do MEBN 1.24.0, um arquivo `.ubf` cortado, por exemplo por uma cópia que falhou, abre com uma mensagem que
+  diz o que falta ([#3584](https://github.com/UnBBayes/unbbayes/issues/3584)).
 - `KnowledgeBase_Situation1.plm`: uma situação, na linguagem do PowerLoom: as naves ST0 (a nossa) a ST4, três
   zonas, quatro relatórios de sensor, os instantes T0 a T3 e o que se sabe sobre eles.
 
