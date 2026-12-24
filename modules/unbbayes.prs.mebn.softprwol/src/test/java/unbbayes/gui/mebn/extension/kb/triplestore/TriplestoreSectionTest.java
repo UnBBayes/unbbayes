@@ -18,6 +18,7 @@ import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.extension.triplestore.TriplestoreKnowledgeBase;
 import unbbayes.triplestore.Triplestore;
 import unbbayes.triplestore.TriplestoreController;
+import unbbayes.util.ResourceController;
 
 /** The MEBN 2.0 editor only shows a triplestore's state and address (#2879). */
 public class TriplestoreSectionTest {
@@ -59,6 +60,19 @@ public class TriplestoreSectionTest {
 		assertEquals("Triplestore: connected", section.getTitle(connected()));
 		assertEquals(Collections.singletonList(ADDRESS), section.getDetails(connected()));
 		assertEquals("Triplestore: conectada", new TriplestoreSection(new Resources_pt()).getTitle(connected()));
+	}
+
+	/** In the installed program, the usual class loader for texts doesn't see this plug-in, and the section was left out (#2217). */
+	@Test
+	public void itFindsItsTextsInAPlugIn() {
+		ResourceController resources = ResourceController.newInstance();
+		ClassLoader before = resources.getDefaultClassLoader();
+		resources.setDefaultClassLoader(ClassLoader.getSystemClassLoader().getParent());
+		try {
+			assertFalse(new TriplestoreSection().getTitle(new TriplestoreKnowledgeBase()).isEmpty());
+		} finally {
+			resources.setDefaultClassLoader(before);
+		}
 	}
 
 	@Test

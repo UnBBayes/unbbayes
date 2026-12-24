@@ -14,7 +14,6 @@ stale modules/unbbayes.datamining/plugins/unbbayes.io.CountCompatibleNetIO/plugi
 stale modules/unbbayes.datamining/plugins/unbbayes.io.NetIO/plugin.xml
 stale modules/unbbayes.datamining/plugins/unbbayes.learning/plugin.xml
 stale modules/unbbayes.gui.mebn.ontology.protege/plugins/unbbayes.io.NetIO/plugin.xml
-stale modules/unbbayes.gui.mebn.ontology.protege/plugins/unbbayes.prs.mebn/plugin.xml
 stale modules/unbbayes.learning.incrementalLearning/plugins/unbbayes.io.NetIO/plugin.xml
 stale modules/unbbayes.learning.incrementalLearning/plugins/unbbayes.learning/plugin.xml
 stale modules/unbbayes.learning/plugins/unbbayes.io.NetIO/plugin.xml
