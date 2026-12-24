@@ -140,6 +140,20 @@ class Running(InFolder):
         with self.assertRaisesRegex(runner.Stop, "does not answer"):
             self.cells([models.ModelUnavailable("refused")], PLAN, healthy=False)
         self.assertFalse(os.path.exists(os.path.join(self.out, "T1.jsonl")))
+        with open(os.path.join(self.out, "stopped-attempts.jsonl")) as f:
+            self.assertEqual(json.load(f)["failed_attempts"][0]["reason"], "refused")
+
+    def test_a_failed_attempt_keeps_the_tokens_of_its_replies(self):
+        def execute(task, arm, item, model, workdir):
+            model.chat([{"role": "user", "content": "q"}])
+            model.chat([{"role": "user", "content": "q"}])
+            return {"answer": None, "failure": "parse", "correct": False}
+        reply = arms.Reply(text="a", input_tokens=7, output_tokens=5)
+        with mock.patch.object(runner, "execute", execute):
+            self.cells([reply, models.ModelUnavailable("timed out"), reply, reply], PLAN[:1])
+        (line,), (failed,) = self.lines(), self.lines()[0]["failed_attempts"]
+        self.assertEqual((line["attempts"], failed["reason"], failed["replies"]), (2, "timed out", 1))
+        self.assertEqual((failed["input_tokens"], failed["output_tokens"]), (7, 5))
 
     def test_two_harness_failures_in_a_row_stop_the_run(self):
         with self.assertRaisesRegex(runner.Stop, "two runs in a row"):

@@ -555,9 +555,13 @@ class Runner:
                     error = str(e)[:500]
             if error is None:
                 break
-            failed.append({"reason": error, "seconds": round(time.time() - started, 3)})
+            got = recorder.replies if recorder else []          # the replies before the failure; the tokens of a lost one aren't known
+            failed.append({"reason": error, "seconds": round(time.time() - started, 3), "replies": len(got),
+                           "input_tokens": sum(r["input_tokens"] for r in got), "output_tokens": sum(r["output_tokens"] for r in got)})
             self.log("%s: harness failure, attempt %d: %s" % (item_id, attempt, error))
             if not model.healthy():
+                with open(os.path.join(self.out, "stopped-attempts.jsonl"), "a", encoding="utf-8") as f:       # this run gets no line now
+                    f.write(json.dumps({"key": key, "failed_attempts": failed}) + "\n")
                 raise Stop("the model's server does not answer (%s): this run was not counted; run again when it is up" % error)
             model.warm()                            # the server may have lost the model: the next run must not pay for it
         line["attempts"] = attempt
