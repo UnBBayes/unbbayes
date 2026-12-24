@@ -5,6 +5,7 @@ import * as Menu from '@radix-ui/react-dropdown-menu';
 import type { Messages } from '../i18n';
 import { START_PAGE, signOut } from './account';
 import { useAccount } from './AccountProvider';
+import { TOKENS_PAGE } from './tokens';
 
 const LONGEST_NAME = 16;
 
@@ -60,6 +61,9 @@ export function AccountControl({ messages, leave = (url) => location.assign(url)
           <Menu.Separator className="ub-menu-separator" />
           <Menu.Item className="ub-menu-item" asChild>
             <a href="/account">{words.accountPage}</a>
+          </Menu.Item>
+          <Menu.Item className="ub-menu-item" asChild>
+            <a href={TOKENS_PAGE}>{messages.tokens.title}</a>
           </Menu.Item>
           <Menu.Separator className="ub-menu-separator" />
           <Menu.Item className="ub-menu-item" asChild>
