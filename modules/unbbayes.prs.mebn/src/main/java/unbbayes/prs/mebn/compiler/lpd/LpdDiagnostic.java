@@ -30,8 +30,30 @@ public final class LpdDiagnostic {
 		UNKNOWN_FUNCTION,
 		/** a warning: a variable of the script that nothing uses, which is often a misspelt state */
 		UNUSED_VARIABLE,
-		/** a warning: a name after {@code any} or {@code all} that is not a variable of the MFrag */
-		UNKNOWN_VARIABLE
+		/** a name after {@code any} or {@code all} that is not a variable of the MFrag: a warning in today's scripts, an error in LPD 2 */
+		UNKNOWN_VARIABLE,
+		/** LPD 2: a name with a letter that needs back-quotes, such as an accented one */
+		NAME_NEEDS_QUOTES,
+		/** LPD 2: a variable that can stand for several entities, outside a set */
+		UNBOUND_VARIABLE,
+		/** LPD 2: the model has no entity type with this name */
+		UNKNOWN_TYPE,
+		/** LPD 2: the same state, variable or {@code let} twice in one place */
+		DUPLICATE_NAME,
+		/** LPD 2: a comparison between different types, or an order between values that have none */
+		WRONG_TYPE,
+		/** LPD 2: a parent used as a condition although it isn't Boolean */
+		NOT_BOOLEAN,
+		/** LPD 2: a branch that is not a distribution for the node */
+		NOT_A_DISTRIBUTION,
+		/** LPD 2: a distribution where the value is fixed, after {@code =} */
+		NOT_DETERMINED,
+		/** LPD 2: the numbers of a row can't add up to 1 */
+		WRONG_SUM,
+		/** LPD 2: a number outside its limits, such as a probability above 1 */
+		OUT_OF_RANGE,
+		/** LPD 2, a warning: a parent has the name of a function, and wins */
+		SHADOWED_FUNCTION
 	}
 
 	private final Code code;
@@ -42,9 +64,10 @@ public final class LpdDiagnostic {
 	private final String message;
 	private final String expected;
 	private final boolean inCondition;
+	private final String fix;
 
 	private LpdDiagnostic(Code code, int start, int end, int line, int column, String message, String expected,
-			boolean inCondition) {
+			boolean inCondition, String fix) {
 		this.code = code;
 		this.start = start;
 		this.end = end;
@@ -53,6 +76,7 @@ public final class LpdDiagnostic {
 		this.message = message;
 		this.expected = expected;
 		this.inCondition = inCondition;
+		this.fix = fix;
 	}
 
 	/** @return the text of the compiler's resources, in the user's language */
@@ -80,13 +104,23 @@ public final class LpdDiagnostic {
 		all[0] = String.valueOf(line);
 		all[1] = String.valueOf(column);
 		System.arraycopy(args, 0, all, 2, args.length);
-		return new LpdDiagnostic(code, start, end, line, column, MessageFormat.format(text(pattern), all), null, false);
+		return new LpdDiagnostic(code, start, end, line, column, MessageFormat.format(text(pattern), all), null, false, null);
 	}
 
 	/** @return the error of a script that needs {@code expected} where {@code found} is */
 	static LpdDiagnostic expected(String source, int start, int end, String expected, String found, boolean inCondition) {
 		LpdDiagnostic error = at(source, Code.EXPECTED, start, end, "ExpectedButFoundAt", expected, found);
-		return new LpdDiagnostic(error.code, start, end, error.line, error.column, error.message, expected, inCondition);
+		return new LpdDiagnostic(error.code, start, end, error.line, error.column, error.message, expected, inCondition, null);
+	}
+
+	/** @return this diagnostic with a fix; the text it is about must be exactly what the fix replaces */
+	LpdDiagnostic withFix(String text) {
+		return new LpdDiagnostic(code, start, end, line, column, message, expected, inCondition, text);
+	}
+
+	/** @return what to write instead of the text from {@link #getStart()} to {@link #getEnd()}, or null if there is no such simple fix */
+	public String getFix() {
+		return fix;
 	}
 
 	/** @return what is wrong */
