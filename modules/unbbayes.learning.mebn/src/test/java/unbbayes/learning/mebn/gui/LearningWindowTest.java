@@ -187,7 +187,7 @@ public class LearningWindowTest {
 					assertFalse(b.getString("programState." + state.name().toLowerCase(Locale.ROOT)).isEmpty());
 				}
 			}
-			for (String reason : new String[] { "java-not-found", "java-side-missing", "bad-input", "cannot-continue", "cannot-write", "step-failed", "unexpected-error",
+			for (String reason : new String[] { "java-not-found", "java-side-missing", "bad-input", "not-ready", "date-to-pick", "over-limit", "cannot-continue", "cannot-write", "step-failed", "unexpected-error",
 					RunModel.OTHER_VERSION, RunModel.CANNOT_START, RunModel.FILES_MISSING }) {
 				for (String key : new String[] { "reason." + reason, "why." + reason, "why." + reason + ".text" }) {
 					assertFalse(b.getString(key).isEmpty());
@@ -334,6 +334,10 @@ public class LearningWindowTest {
 
 		public void showCheck(RunFolder folder) {
 			calls.add("show " + folder.getDir().getName());
+		}
+
+		public void openLearned(File ubf) {
+			calls.add("open " + ubf.getName());
 		}
 
 		public void browse(String url) {
@@ -1389,17 +1393,17 @@ public class LearningWindowTest {
 	public void theLearnPageFollowsARunAndOpensItsResult() throws Exception {
 		RunFolders folders = list();
 		final File dir = new File(tmp.getRoot(), "mine");
-		final LearningWindow w = learn(LearningPaths.OWN_DATA, asked(dir), "own-test-step-failed", new FakeHost(), folders);
+		final LearningWindow w = learn(LearningPaths.OWN_DATA, asked(dir), "own-halves-step-failed", new FakeHost(), folders);
 		untilRun(w, StepState.FAILED);
 		onSwing(new Callable<Void>() {
 			public Void call() {
-				assertEquals("DDDF", phases(w.getModel()));
+				assertEquals("DDDDF", phases(w.getModel()));
 				assertEquals("6 tables, 2,462 rows, 7 columns to learn", text(w, "about.read").replace('.', ','));
 				assertEquals("6 arcs found", text(w, "about.learn"));
 				assertFalse("Details starts closed", named(w, "details").getParent().getParent().isVisible());
 				click(w, "main");
 				assertEquals(StepState.RUNNING, w.getModel().getRun());
-				assertEquals("DDDR", phases(w.getModel()));
+				assertEquals("DDDDR", phases(w.getModel()));
 				return null;
 			}
 		});
@@ -1408,14 +1412,16 @@ public class LearningWindowTest {
 			public Void call() {
 				assertEquals("the result opens by itself", "own.quality", w.getStep().getId());
 				click(w, "step.own.learn");
-				assertEquals("DDDD", phases(w.getModel()));
+				assertEquals("DDDDD", phases(w.getModel()));
+				assertEquals("5 columns predicted better than by overall frequencies", text(w, "about.test"));
+				assertEquals("Done", text(w, "about.halves"));
 				assertEquals("a kept step has the time it took then", 0.5, w.getModel().secondsOf(LearningPaths.OWN_DATA.phases().get(1)), 1e-9);
 				assertTrue(w.getModel().getLines().toString(), w.getModel().getLines().toString().contains("--progress json --continue"));
 				return null;
 			}
 		});
 		assertEquals(1, folders.list().size());
-		assertEquals("a run opened later is the same", "DDDD", phases(folders.list().get(0).toModel()));
+		assertEquals("a run opened later is the same", "DDDDD", phases(folders.list().get(0).toModel()));
 		assertEquals(0.5, folders.list().get(0).toModel().secondsOf(LearningPaths.OWN_DATA.phases().get(1)), 1e-9);
 	}
 
@@ -1461,7 +1467,7 @@ public class LearningWindowTest {
 		untilRun(w, StepState.CANCELLED);
 		onSwing(new Callable<Void>() {
 			public Void call() {
-				assertEquals("DDDC", phases(model));
+				assertEquals("DCLLL", phases(model));
 				assertEquals("You stopped this run.", text(w, "why"));
 				assertTrue(text(w, "whyText"), text(w, "whyText").contains("Run again goes on with: Test on rows it has not seen."));
 				assertTrue(named(w, "main").isEnabled());
@@ -1480,9 +1486,9 @@ public class LearningWindowTest {
 		assertTrue(java.setExecutable(true));
 		onSwing(new Callable<Void>() {
 			public Void call() {
-				assertEquals("2 of 4 steps finished. Nothing was lost.", text(w, "learnLine"));
+				assertEquals("3 of 5 steps finished. Nothing was lost.", text(w, "learnLine"));
 				assertEquals("UnBBayes couldn't start Java to write the MTheory", text(w, "why"));
-				assertEquals("Not run", text(w, "about.test"));
+				assertEquals("Not run", text(w, "about.halves"));
 				click(w, "openRunFolder");
 				assertEquals("[folder mine]", host.calls.toString());
 				choose(w, notes);

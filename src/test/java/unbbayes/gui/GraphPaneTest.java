@@ -15,6 +15,7 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -37,6 +38,7 @@ import org.junit.runner.RunWith;
 import unbbayes.gui.GraphPane.SearchNodeKeyManager;
 import unbbayes.io.NetIO;
 import unbbayes.io.exception.LoadException;
+import unbbayes.prs.LearnedFromFile;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -1243,5 +1245,49 @@ public class GraphPaneTest {
 		pane.cutSelection();
 		assertFalse(net.getNodes().contains(smoker));
 		assertNull(pane.getController().getSelectedNode());
+	}
+
+	/** Issue #3408: pasted nodes bring the note that their network was learned from a file, and undo takes it away again. */
+	@Test
+	public void testPasteBringsTheNoteOfALearnedNetwork() throws Exception {
+		LearnedFromFile.add(net, Arrays.asList("Xray", "Asia"));
+		String theirs = LearnedFromFile.textOf(net);
+		for (String copied : new String[] { theirs, "damaged" }) {
+			LearnedFromFile.setText(net, copied);
+			for (String[] columns : new String[][] { null, { "Age" } }) {
+				ProbabilisticNetwork other = new ProbabilisticNetwork("other");
+				if (columns != null) {
+					LearnedFromFile.add(other, Arrays.asList(columns));
+				}
+				String before = LearnedFromFile.textOf(other);
+				NetworkWindow otherWindow = new NetworkWindow(other);
+				GraphPane pane = otherWindow.getGraphPane();
+				pane.setPasteWarningHandler(null);
+				select(this.window.getGraphPane(), "Xray");
+				this.window.getGraphPane().copySelection();
+				pane.pasteFromClipboard();
+				String after = LearnedFromFile.textOf(other);
+				if (copied == theirs) {
+					assertEquals(columns == null ? Arrays.asList("Xray", "Asia") : Arrays.asList("Age", "Xray", "Asia"),
+							LearnedFromFile.of(other).getColumns());
+				} else {
+					assertEquals("damaged", after);
+				}
+				pane.undo(); // one step
+				assertEquals(0, other.getNodeCount());
+				assertEquals(before, LearnedFromFile.textOf(other));
+				pane.redo();
+				assertEquals(1, other.getNodeCount());
+				assertEquals(after, LearnedFromFile.textOf(other));
+				otherWindow.dispose();
+			}
+		}
+		// in its own network the note stays the same
+		LearnedFromFile.setText(net, theirs);
+		select(this.window.getGraphPane(), "Xray");
+		this.window.getGraphPane().copySelection();
+		this.window.getGraphPane().setPasteWarningHandler(null);
+		this.window.getGraphPane().pasteFromClipboard();
+		assertEquals(theirs, LearnedFromFile.textOf(net));
 	}
 }

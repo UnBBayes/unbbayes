@@ -8,14 +8,19 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import javax.swing.JDialog;
 
+import org.semanticweb.owlapi.io.IRIDocumentSource;
+import org.semanticweb.owlapi.model.AddImport;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLImportsDeclaration;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyChangeListener;
+import org.semanticweb.owlapi.model.OWLOntologyIRIMapper;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
 import org.semanticweb.owlapi.model.OWLProperty;
 import org.semanticweb.owlapi.model.RemoveImport;
@@ -26,10 +31,12 @@ import unbbayes.gui.mebn.extension.OWLImportTreePanelBuilder;
 import unbbayes.gui.mebn.extension.OWLPropertyViewerPanel;
 import unbbayes.gui.mebn.extension.PropertySelectionDialog;
 import unbbayes.gui.mebn.extension.Prowl2Icons;
+import unbbayes.gui.mebn.plugin.ontology.ImportRefusedException;
 import unbbayes.gui.mebn.plugin.ontology.ImportedOntology;
 import unbbayes.gui.mebn.plugin.ontology.ModelOntology;
 import unbbayes.gui.mebn.plugin.ontology.OwlProperty;
 import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIStorageImplementorDecorator;
+import unbbayes.io.mebn.prowl2.owlapi.mapper.AutoVersionIRIMapperFactory;
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -138,7 +145,60 @@ class Prowl2Ontology implements ModelOntology {
 
 	@Override
 	public void addImport(ImportedOntology to, URI address) throws Exception {
-		new OWLImportTreePanelBuilder().addOWLImportDeclarationToOntology(((Imported) to).ontology, address);
+		OWLOntology importing = ((Imported) to).ontology;
+		OWLOntologyManager manager = importing.getOWLOntologyManager();
+		Set<OWLOntology> known = manager.ontologies().collect(Collectors.toSet());
+		Set<OWLImportsDeclaration> before = importing.importsDeclarations().collect(Collectors.toSet());
+		boolean kept = false;
+		try {
+			new OWLImportTreePanelBuilder().addOWLImportDeclarationToOntology(importing, address);
+			for (OWLImportsDeclaration one : importing.importsDeclarations().collect(Collectors.toList())) {
+				if (!before.contains(one)) {
+					makeSureItIsFoundAgain(importing, one, address);
+				}
+			}
+			kept = true;
+		} catch (NoSuchElementException e) { // the ontology's address, which it doesn't have
+			throw new ImportRefusedException(ImportRefusedException.Reason.NO_ADDRESS, null);
+		} finally {
+			if (!kept) {
+				manager.ontologies().filter(one -> !known.contains(one)).collect(Collectors.toList()).forEach(manager::removeOntology);
+			}
+		}
+	}
+
+	/**
+	 * The file names an import by its address, and not by where it was read from. When the model is opened again, the address is
+	 * looked for in the model's folder and then on the web; if it isn't there, the model doesn't open.
+	 *
+	 * @param readFrom where the ontology was read from
+	 */
+	private static void makeSureItIsFoundAgain(OWLOntology importing, OWLImportsDeclaration added, URI readFrom)
+			throws ImportRefusedException {
+		OWLOntologyManager manager = importing.getOWLOntologyManager();
+		IRI address = added.getIRI();
+		if (address.equals(IRI.create(readFrom))) {
+			return;
+		}
+		IRI model = manager.getOntologyDocumentIRI(importing);
+		List<OWLOntologyIRIMapper> places = new ArrayList<OWLOntologyIRIMapper>();
+		manager.getIRIMappers().forEach(places::add); // PR-OWL 2's own ontologies are in the plug-in
+		if ("file".equals(model.getScheme())) {
+			places.add(new AutoVersionIRIMapperFactory().createMapper(new IRIDocumentSource(model))); // the folder as it is now
+		}
+		for (OWLOntologyIRIMapper place : places) {
+			IRI found = place.getDocumentIRI(address);
+			if (found != null && !found.equals(address)) {
+				return;
+			}
+		}
+		manager.applyChange(new RemoveImport(importing, added));
+		if (!"file".equalsIgnoreCase(readFrom.getScheme())) { // where it is on the web is an address too
+			manager.applyChange(new AddImport(importing, manager.getOWLDataFactory().getOWLImportsDeclaration(IRI.create(readFrom))));
+			return;
+		}
+		throw new ImportRefusedException(ImportRefusedException.Reason.OTHER_FOLDER,
+				"file".equals(model.getScheme()) ? new File(model.toURI()).getParent() : model.toString());
 	}
 
 	@Override

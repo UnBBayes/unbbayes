@@ -729,9 +729,13 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends r-base-core r-cran-reshape2
 
+      # On a pull request into main and in its merge queue: the core that main built and saved (job `save-core`), if this commit's core is exactly
+      # the same (#3627). Everywhere else, and whenever anything differs or is missing, from source. The log says which.
       - name: Install the core
         id: install
-        run: mvn -B -DskipTests install
+        uses: ./.github/actions/core
+        with:
+          reuse: ${{ (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'merge_group' && github.event.merge_group.base_ref == 'refs/heads/main') }}
 
       - name: Pick the shard's modules
         id: pick
@@ -1394,6 +1398,58 @@ jobs:
           # a failed test does not matter here: what matters is that the downloads (install) finished
           complete: ${{ steps.install.outcome == 'success' }}
 
+  # Saves main's core for the module shards of changes that don't touch it (#3627, .github/actions/core). A job of its own, because most pushes to main
+  # skip the other jobs since the merge queue. Only main writes. On a push it does nothing when a core with this key is there already. The nightly run
+  # always builds the core and compares: if the saved one with the same key holds other files, something that the build reads is missing in the key.
+  save-core:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: '21'
+          scope: core  # restored only: without the tests' downloads this job must not save it
+          central-mirror: 'true'
+
+      - name: Key of this core
+        id: key
+        run: |
+          key=$(python3 tools/ci/saved_core.py key)
+          echo "key=$key" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Is it saved already?
+        id: saved
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/unbbayes-core
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: ${{ github.event_name == 'push' }}
+
+      - name: Build the core from source
+        if: github.event_name == 'schedule' || steps.saved.outputs.cache-hit != 'true'
+        uses: ./.github/actions/core
+
+      - name: Compare the saved core with the one built now
+        if: github.event_name == 'schedule' && steps.saved.outputs.cache-hit == 'true'
+        shell: bash  # with pipefail, or tee would hide a difference
+        run: python3 tools/ci/saved_core.py compare "$HOME/unbbayes-core" --key '${{ steps.key.outputs.key }}' | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Put the core where the cache takes it from
+        if: steps.saved.outputs.cache-hit != 'true'
+        run: python3 tools/ci/saved_core.py stage "$HOME/unbbayes-core" --key '${{ steps.key.outputs.key }}'
+
+      - name: Save it
+        if: steps.saved.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/unbbayes-core
+          key: ${{ steps.key.outputs.key }}
+
   # The nightly run's failure notice (#1613). One issue, "compat: nightly failed": opened on the first red
   # night, commented on every later red night, so it is not missed and not duplicated. Only for the schedule
   # event, and the only job here with a write permission (issues). It runs `gh` with the run's own token.
@@ -1403,7 +1459,7 @@ jobs:
     # is false only when the whole run was cancelled by hand, so a manual cancel opens no issue.
     # Java 27 is report-only and cannot fail its job, so it has its own notice, from newer-java's output.
     if: ${{ !cancelled() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.newer-java.outputs.java27 == 'failure') }}
-    needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins, modules-own-core]
+    needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins, modules-own-core, save-core]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

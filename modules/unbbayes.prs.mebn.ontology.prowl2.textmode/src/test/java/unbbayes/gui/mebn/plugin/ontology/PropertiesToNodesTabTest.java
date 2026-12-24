@@ -19,12 +19,14 @@ import javax.swing.SwingUtilities;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.semanticweb.owlapi.model.IRI;
 
 import unbbayes.gui.mebn.extension.prowl2.Prowl2Tabs;
 import unbbayes.gui.mebn.plugin.ontology.PropertiesToNodesTab.Row;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.prs.mebn.Argument;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
@@ -36,6 +38,8 @@ public class PropertiesToNodesTabTest {
 
 	@Rule
 	public final EnglishRule english = new EnglishRule();
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
 
 	private final FakeEditor editor = new FakeEditor();
 	private MultiEntityBayesianNetwork model;
@@ -152,6 +156,58 @@ public class PropertiesToNodesTabTest {
 		assertFalse(new Row(ontology(), node).isWarning());
 	}
 
+	private MultiEntityBayesianNetwork savedAndOpened(MultiEntityBayesianNetwork saved) throws Exception {
+		File file = new File(folder.getRoot(), "saved.owl");
+		OWLAPICompatiblePROWL2IO.newInstance().saveMebn(file, saved);
+		return (MultiEntityBayesianNetwork) OWLAPICompatiblePROWL2IO.newInstance().load(file);
+	}
+
+	/** The link was found by the node's name, which had changed. */
+	@Test
+	public void aRenamedNodeKeepsItsProperty() throws Exception {
+		ResidentNode node = withArguments(2);
+		String old = node.getName();
+		IRIAwareMultiEntityBayesianNetwork.addDefineUncertaintyToMEBN(model, node, OTHER);
+		int nodes = OntologyTab.nodes(model).size();
+		node.setName("Renamed");
+		assertEquals(OTHER.toString(), new Row(ontology(), node).property);
+		model = savedAndOpened(model);
+		assertEquals(OTHER, IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(model, model.getDomainResidentNode("Renamed")));
+		assertNull(model.getDomainResidentNode(old));
+		assertEquals(nodes, OntologyTab.nodes(model).size());
+	}
+
+	/** Nodes with the same name are equal, so the new one had the old one's link. */
+	@Test
+	public void aNewNodeWithTheNameOfADeletedOneHasNoProperty() throws Exception {
+		ResidentNode old = withArguments(1);
+		MFrag mfrag = old.getMFrag();
+		IRIAwareMultiEntityBayesianNetwork.addDefineUncertaintyToMEBN(model, old, OTHER);
+		old.delete();
+		ResidentNode fresh = ontology().createNode(old.getName(), mfrag);
+		mfrag.addResidentNode(fresh);
+		assertNull(new Row(ontology(), fresh).property);
+		model = savedAndOpened(model);
+		assertNull(IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(model, model.getDomainResidentNode(old.getName())));
+	}
+
+	/** A new model isn't of PR-OWL 2's own class, also not after it is saved as one. */
+	@Test
+	public void theLinksOfAModelThatWasMadeAsPlainMebnFollowTheNodesToo() throws Exception {
+		MultiEntityBayesianNetwork plain = new MultiEntityBayesianNetwork("Plain");
+		MFrag mfrag = new MFrag("Things_MFrag", plain);
+		plain.addDomainMFrag(mfrag);
+		ResidentNode node = new ResidentNode("Thing", mfrag);
+		mfrag.addResidentNode(node);
+		assertNull(IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(plain, node));
+		IRIAwareMultiEntityBayesianNetwork.addDefineUncertaintyToMEBN(plain, node, OTHER);
+		node.setName("Renamed");
+		assertEquals(OTHER, IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(plain, node));
+		assertNull(IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(plain, new ResidentNode("Renamed", mfrag)));
+		MultiEntityBayesianNetwork again = savedAndOpened(plain);
+		assertEquals(OTHER, IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(again, again.getDomainResidentNode("Renamed")));
+	}
+
 	@Test
 	public void everyResidentNodeHasARowAndTheWarningsAreCounted() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
@@ -239,10 +295,19 @@ public class PropertiesToNodesTabTest {
 			assertEquals(2, editor.edits);
 			assertTrue(view.table.getValueAt(view.table.getSelectedRow(), 2).toString().contains(" is the subject, "));
 
+			String first = chosen;
+			chosen = OntologyTab.properties(ontology()).get(1).getAddress();
+			view.choose.doClick(0);
+			assertEquals("how an argument fits the old property says nothing about the new one", "Not said",
+					view.table.getValueAt(view.table.getSelectedRow(), 2));
+			chosen = first;
+			view.choose.doClick(0);
+			assertEquals(4, editor.edits);
+
 			view.remove.doClick(0);
 			assertEquals("Remove the link between " + node.getName() + " and the property " + property
 					+ "? How its arguments fit is removed too. This can't be undone.", question);
-			assertEquals("cancelled", 2, editor.edits);
+			assertEquals("cancelled", 4, editor.edits);
 			yes = true;
 			view.remove.doClick(0);
 			assertNull(IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(model, node));

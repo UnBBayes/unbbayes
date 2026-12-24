@@ -1,6 +1,6 @@
 // The words of the sign-in screens (docs/design/web-sign-in-ux.md), in the editor's two languages.
 import type { GuestAllowance, GuestLimit, OutcomeKind } from './account';
-import type { AccessEnd } from '../protocol/store';
+import type { AccessEnd, Full } from '../protocol/store';
 
 /** An edit's plain words, by its action (#3075). */
 type EditNames = Record<string, (args: Record<string, unknown>) => string>;
@@ -81,6 +81,11 @@ export interface AccountMessages {
   openMyNetworks: string;
   /** Why the editor stopped (#3075). */
   ended: Record<AccessEnd, string>;
+  /** Why there is no room for the editor yet, and the status line meanwhile (#3592). */
+  full: Record<Full, string>;
+  fullAccount: string;
+  fullEdits: string;
+  statusFull: string;
   goToMyNetworks: string;
   /** Keeping what the browser made before the sign-in (#1348). */
   keepTitle: string;
@@ -276,6 +281,14 @@ const en: AccountMessages = {
     unavailable: "This network isn't available to this browser. Sign in, or open your networks.",
     'no-access': 'You no longer have access to this network.',
   },
+  full: {
+    person: 'You have UnBBayes open in too many tabs or windows. Close one, and this one connects by itself.',
+    address: "Too many people are using UnBBayes from the same internet connection, such as a school's or a company's. This page connects by itself when there is room.",
+    server: 'Too many people are using UnBBayes right now. This page connects by itself when there is room.',
+  },
+  fullAccount: 'You have UnBBayes open in too many tabs or windows, here or on another device. Close one, and this one connects by itself.',
+  fullEdits: 'Keep this page open: your latest changes are sent then.',
+  statusFull: 'Waiting for room',
   goToMyNetworks: 'Go to My networks',
   keepTitle: 'Keep the networks you made here?',
   keepLead: 'They move to your account, open wherever you sign in, and no longer expire.',
@@ -497,6 +510,14 @@ const pt: AccountMessages = {
     unavailable: 'Esta rede não está disponível neste navegador. Entre ou abra suas redes.',
     'no-access': 'Você não tem mais acesso a esta rede.',
   },
+  full: {
+    person: 'Você está com o UnBBayes aberto em abas ou janelas demais. Feche uma, e esta se conecta sozinha.',
+    address: 'Há pessoas demais usando o UnBBayes pela mesma conexão de internet, como a de uma escola ou empresa. Esta página se conecta sozinha quando houver lugar.',
+    server: 'Há pessoas demais usando o UnBBayes neste momento. Esta página se conecta sozinha quando houver lugar.',
+  },
+  fullAccount: 'Você está com o UnBBayes aberto em abas ou janelas demais, aqui ou em outro aparelho. Feche uma, e esta se conecta sozinha.',
+  fullEdits: 'Deixe esta página aberta: suas últimas alterações serão enviadas nesse momento.',
+  statusFull: 'Aguardando lugar',
   goToMyNetworks: 'Ir para Minhas redes',
   keepTitle: 'Manter as redes que você criou aqui?',
   keepLead: 'Elas passam para sua conta, abrem onde você entrar e não expiram mais.',

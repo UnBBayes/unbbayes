@@ -264,14 +264,20 @@ class SignInTest {
 	void startsAreLimitedPerClientWhateverTheClientWritesInTheHeader() throws Exception {
 		TestBrowser browser = new TestBrowser();
 		String address = browser.headers.get("X-Forwarded-For");
-		HttpResponse<String> last = null;
-		for (int i = 0; i < 12 && (last == null || last.statusCode() == 302); i++) {
+		// two classes at once (#3592)
+		for (int i = 0; i < 60; i++) {
 			// the proxy appends the real address; the entry before it is the client's, a new one every time
 			browser.headers.put("X-Forwarded-For", "6.6.6." + i + ", " + address);
+			assertEquals(302, browser.start("mock", "/").statusCode(), "start " + i);
+		}
+		// one more fits every 6 seconds, so a slow run may have let some in
+		HttpResponse<String> last = browser.start("mock", "/");
+		for (int i = 0; i < 10 && last.statusCode() == 302; i++) {
 			last = browser.start("mock", "/");
 		}
 		assertEquals(429, last.statusCode());
-		assertTrue(last.headers().firstValue("retry-after").isPresent());
+		int wait = Integer.parseInt(last.headers().firstValue("retry-after").orElseThrow());
+		assertTrue(wait >= 1 && wait <= 6, "10 a minute, got " + wait);
 
 		// the sign-in button is a form: a browser goes back to its page, which says why
 		browser.headers.put("Accept", "text/html,application/xhtml+xml");

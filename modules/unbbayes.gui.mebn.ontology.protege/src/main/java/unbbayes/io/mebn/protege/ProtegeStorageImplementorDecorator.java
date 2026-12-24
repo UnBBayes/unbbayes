@@ -114,7 +114,7 @@ public class ProtegeStorageImplementorDecorator extends OWLAPIStorageImplementor
 		if (!(owlReasoner instanceof NoOpReasoner)
 				|| !owlReasoner.getReasonerName().equalsIgnoreCase(oldReasonerID)) {
 			try {
-				owlReasonerManager.classifyAsynchronously(owlReasonerManager.getReasonerPreferences().getPrecomputedInferences());
+				owlReasonerManager.classifyAsynchronously(ReasonerStart.inferences(owlReasonerManager));
 			} catch (Exception e) {
 				e.printStackTrace();
 			}

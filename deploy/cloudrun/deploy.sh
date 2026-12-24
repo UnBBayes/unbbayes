@@ -204,6 +204,10 @@ case "$RELEASE_TAG" in
   web-v*) ;;
   *) refuse_today "HEAD is not a web-v* release tag. Check out the release's tag (git checkout web-v1.0.0)." ;;
 esac
+# This checkout's service.yaml is for the server from Web 1.2.0 on (#3592).
+if [[ "$RELEASE_TAG" =~ ^web-v([0-9]+)\.([0-9]+)\. ]] && [ $((10#${BASH_REMATCH[1]} * 1000 + 10#${BASH_REMATCH[2]})) -lt 1002 ]; then
+  refuse_today "$RELEASE_TAG is older than Web 1.2.0, and the limits in this service.yaml are only for 1.2.0 and later (#3592)."
+fi
 if [ -z "$DRY_RUN" ]; then
   draft="$(gh release view "$RELEASE_TAG" --json isDraft -q .isDraft 2>/dev/null || echo missing)"
   if [ "$draft" != "false" ]; then
@@ -338,6 +342,11 @@ if [ -n "$PROMOTE" ]; then
         exit 1
       fi
     fi
+    # The second lock (#3696). A server that isn't told has v1 on, so only a plain "false" counts as off.
+    if ! signs_in "$promoted" && [ "$(setting "$promoted" UNBBAYES_WEB_API_V1_ENABLED)" != false ]; then
+      echo "refusing: tag \"$PROMOTE\" has REST v1 on and sign-in off, so anyone could use the API without an account. Make the preview again." >&2
+      exit 1
+    fi
   fi
   commit="$(info "$url" commit)"
   head="$(git rev-parse HEAD)"
@@ -381,7 +390,21 @@ as_live() { # keeps the live revision's value of each setting, or its absence
     if grep -q "^$name=" <<< "$live"; then set_to "$name" "$(setting "$live" "$name")"; else removes="$removes${removes:+,}$name"; fi
   done
 }
+# in_file <name>: a setting's value in service.yaml. Stops when it isn't there, so that a preview can't go without it.
+in_file() {
+  local value
+  value="$(awk -v name="$1" '$1 == "-" && $2 == "name:" && $3 == name { getline; sub(/^ *value: */, ""); gsub(/"/, ""); print; exit }' \
+    deploy/cloudrun/service.yaml)"
+  if [ -z "$value" ]; then echo "refusing: service.yaml has no value for $1." >&2; return 1; fi
+  echo "$value"
+}
 if [ -n "$PREVIEW" ]; then
+  # How many people fit belongs to the release, not to the revision that is live now (#3592): from service.yaml each time.
+  concurrency="$(awk '$1 == "containerConcurrency:" { print $2; exit }' deploy/cloudrun/service.yaml)"
+  for name in JAVA_TOOL_OPTIONS UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT; do
+    value="$(in_file "$name")"
+    set_to "$name" "$value"
+  done
   read_service
   if [ -z "$service_url" ] || [ -z "$live_revision" ]; then
     echo "refusing: no revision of $SERVICE has all of the traffic, so the preview has no settings to start from." >&2
@@ -452,13 +475,16 @@ if [ -n "$PREVIEW" ]; then
     origins="$(setting "$live" UNBBAYES_WEB_ALLOWED_ORIGINS | tr ',' '\n' | { grep -vF -- "---${service_url#https://}" || true; } | paste -sd, -)"
     set_to UNBBAYES_WEB_ALLOWED_ORIGINS "${origins:-$HOSTED_ORIGIN},$preview_url"
   fi
+  # REST v1 goes with sign-in (#3696, docs/design/rest-v1.md §7): API tokens work only there, and without accounts anyone could use
+  # it. Always written, never taken over from the live revision, because a server that isn't told has it on.
+  set_to UNBBAYES_WEB_API_V1_ENABLED "$([ -n "$signed_in" ] && echo true || echo false)"
   if [ -n "$signed_in" ]; then
     check_secrets
     secrets=(--update-secrets "$(sed 's/$/:latest/' <<< "$SIGN_IN_SECRETS" | paste -sd, -)")
-    echo "sign-in: ON, at $(tr '|' '\n' <<< "$updates" | sed -n 's/^UNBBAYES_WEB_AUTH_BASE_URL=//p')"
+    echo "sign-in and REST v1: ON, at $(tr '|' '\n' <<< "$updates" | sed -n 's/^UNBBAYES_WEB_AUTH_BASE_URL=//p')"
   else
     secrets=(--remove-secrets "$(sed 's/=.*//' <<< "$SIGN_IN_SECRETS" | paste -sd, -)")
-    echo "sign-in: off, as on the live service"
+    echo "sign-in: off, as on the live service, and REST v1 with it"
   fi
 elif [ "$modes" -eq 0 ]; then
   # Direct mode. The first deploy has no service yet; later it replaces every setting with service.yaml's.
@@ -543,7 +569,7 @@ if [ -n "$PREVIEW" ]; then
   # "^|^" makes | the list separator, because a value holds a comma. One instance, sign-in or not: limits per owner and the
   # order of edits live in one server's memory (service.yaml).
   cloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
-    --no-traffic --tag "$PREVIEW" --max-instances 1 \
+    --no-traffic --tag "$PREVIEW" --max-instances 1 --concurrency "$concurrency" \
     --update-env-vars "^|^$updates" ${removes:+--remove-env-vars "$removes"} "${secrets[@]}"
   if [ -n "$DRY_RUN" ]; then exit 0; fi
   echo "preview deployed with 0% traffic: $preview_url"

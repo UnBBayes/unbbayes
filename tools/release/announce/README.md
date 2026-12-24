@@ -56,8 +56,8 @@ live, so it is no longer rendered from here. `PUBLISHED` in `render.py` names it
 for the next release. When a release is published, set `PUBLISHED` to it and write the next post.
 
 Merge the PR when the release is published, so the site and the release go live together.
-Publishing the GitHub release also deploys the docs site from the release tag (#1487,
-`docs/developer/docs-on-release.md`): check that the Docs run for the release is green.
+Publishing the GitHub release also deploys the docs site (#1487, `docs/developer/docs-on-release.md`): wait for the green
+**Docs site** run, then open a new page.
 
 ## Before publishing
 
@@ -95,6 +95,10 @@ Publishing the GitHub release also deploys the docs site from the release tag (#
       that has it. It also fails when an attached ZIP has the name of an already published one but other contents.
       Before there is a draft, use `--page <page.md> --files <folder>`. The Docs run of the published
       release repeats the check (job `release-page`). After editing a published page, run it by hand again.
+- [ ] **A release without plug-in ZIPs** has `{{plugin_links}}` in place of `{{plugin_table}}`: a table that links to the
+      newest published ZIP of each plug-in, from `published.tsv`. Run `check_published.py --open` right before publishing.
+      It fails if a newer version is out, a checksum differs or a link doesn't open. If it fails, correct
+      `published.tsv` and render again.
 - [ ] **Links checked: n of n.** Run `render.py --links` (add `--site "$SITE"` for the home-site post). It
       prints each http(s) link in the rendered pages once, numbered. Open every one and confirm it loads
       and says what the text around it promises. Then add a comment on the release candidate's issue:

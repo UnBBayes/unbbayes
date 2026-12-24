@@ -51,6 +51,16 @@ final class JointInstanceCheck {
 	 *         for another shape, another reasoner than HermiT, or if the one test doesn't settle it
 	 */
 	static Set<OWLNamedIndividual> instances(OWLClassExpression expression, OWLReasoner reasoner) {
+		return among(null, expression, reasoner);
+	}
+
+	/**
+	 * Which of the candidates are instances, for a question that also names a class with few members: then nobody else matters, and step 3
+	 * is about the other candidates only.
+	 * @param candidates the individuals to ask about; null for all
+	 * @return the candidates that are instances of the expression, or <code>null</code> if they must be tested one by one
+	 */
+	static Set<OWLNamedIndividual> among(Set<OWLNamedIndividual> candidates, OWLClassExpression expression, OWLReasoner reasoner) {
 		try {
 			if (expression == null || !(reasoner instanceof Reasoner) || !reasoner.isConsistent()) {
 				return null;
@@ -59,8 +69,15 @@ final class JointInstanceCheck {
 			Set<OWLNamedIndividual> individuals = new LinkedHashSet<OWLNamedIndividual>(
 					reasoner.getInstances(factory(reasoner).getOWLThing(), false).getFlattened());
 			Set<OWLNamedIndividual> known = known(expression, individuals, reasoner);
-			return known != null && areInstances(known, expression, reasoner)
-					&& canBeAll(known, expression, individuals, (Reasoner) reasoner) ? known : null;
+			if (known == null) {
+				return null;
+			}
+			if (candidates != null) {
+				individuals = candidates;
+				known = new LinkedHashSet<OWLNamedIndividual>(known); // it can be the set of all individuals itself
+				known.retainAll(candidates);
+			}
+			return areInstances(known, expression, reasoner) && canBeAll(known, expression, individuals, (Reasoner) reasoner) ? known : null;
 		} catch (RuntimeException e) {
 			return null; // for example a statement that HermiT can't add: it answers the question in its own way
 		} catch (LinkageError e) {
@@ -91,7 +108,7 @@ final class JointInstanceCheck {
 			OWLDataHasValue has = (OWLDataHasValue) expression;
 			Set<OWLNamedIndividual> ret = new LinkedHashSet<OWLNamedIndividual>();
 			for (OWLNamedIndividual individual : individuals) {
-				if (reasoner.getDataPropertyValues(individual, has.getProperty().asOWLDataProperty()).contains(has.getValue())) {
+				if (DataValues.of(individual, has.getProperty().asOWLDataProperty(), reasoner).contains(has.getValue())) {
 					ret.add(individual);
 				}
 			}

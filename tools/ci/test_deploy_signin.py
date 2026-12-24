@@ -28,6 +28,9 @@ SECRETS = {
     "UNBBAYES_WEB_AUTH_GITHUB_CLIENT_SECRET": "unbbayes-github-client-secret",
 }
 DATABASE_SECRET = {"SPRING_DATASOURCE_PASSWORD": "unbbayes-db-password"}
+# What every preview takes from service.yaml, whatever the live revision has (#3592).
+LIMITS = {name: re.search(r'- name: %s\b.*\n +value: "?([^"\n]+)' % name, (CLOUDRUN / "service.yaml").read_text())[1]
+          for name in ("JAVA_TOOL_OPTIONS", "UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT")}
 
 # Cloud Run, as far as the script uses it. state.json: revisions (oldest first), live, tags, secrets and their states.
 GCLOUD = r'''#!/usr/bin/env python3
@@ -133,6 +136,7 @@ class SignInDeployTest(unittest.TestCase):
         self.state_file = self.tmp / "state.json"
         self.live_env = {"SPRING_DATASOURCE_URL": LIVE_DB, "SPRING_DATASOURCE_USERNAME": "owner",
                          "UNBBAYES_WEB_ALLOWED_ORIGINS": PUBLIC, "UNBBAYES_WEB_ALLOW_DELETE": "false",
+                         "UNBBAYES_WEB_API_V1_ENABLED": "false",
                          "UNBBAYES_WEB_EXPOSURE_ACK": ""}
         self.write({"host": HOST, "live": "r1", "tags": {}, "version": "1.2.0", "commit": self.commit,
                     "secrets": {name: "enabled" for name in SECRETS.values()},
@@ -235,7 +239,7 @@ class SignInDeployTest(unittest.TestCase):
             result, _ = self.works(PREVIEW="v121", LIVE_DATABASE="1")
             new = self.latest()
             self.assertIn("sign-in: off", result.stdout)
-            self.assertEqual({**before["env"], "UNBBAYES_WEB_ALLOWED_ORIGINS": "%s,https://v121---%s" % (PUBLIC, HOST)}, new["env"])
+            self.assertEqual({**before["env"], **LIMITS, "UNBBAYES_WEB_ALLOWED_ORIGINS": "%s,https://v121---%s" % (PUBLIC, HOST)}, new["env"])
             self.assertEqual(before["secrets"], new["secrets"])
 
     def test_the_next_release_keeps_sign_in_as_it_is_on_the_live_service(self):
@@ -268,6 +272,41 @@ class SignInDeployTest(unittest.TestCase):
         self.assertEqual("with-sign-in", new["env"]["UNBBAYES_WEB_ALLOW_DELETE"])
         self.assertEqual("1", new["max"])
         self.assertEqual("r1", self.state()["live"], "on for everybody only with the promotion")
+
+    def test_the_rest_api_goes_on_and_off_together_with_sign_in(self):
+        """API tokens work only on /api/v1, and without accounts it must not be open to everybody (#3696)."""
+        def v1():
+            return self.latest()["env"]["UNBBAYES_WEB_API_V1_ENABLED"]
+        self.works(PREVIEW="signin", LIVE_DATABASE="1")
+        self.assertEqual("true", v1())
+        self.works(PREVIEW="v119", LIVE_DATABASE="1")
+        self.assertEqual("false", v1(), "sign-in is off for everybody still")
+        self.turn_on()
+        self.assertEqual("true", v1())
+        self.works(PREVIEW="v121", LIVE_DATABASE="1")
+        self.assertEqual("true", v1(), "the next release keeps both")
+
+    def test_the_rest_api_is_never_taken_over_from_the_live_revision(self):
+        for live in ("true", None):  # switched on by hand, or not set at all, which the server takes as on
+            state = self.state()
+            env = state["revisions"][0]["env"]
+            env.pop("UNBBAYES_WEB_API_V1_ENABLED", None)
+            if live:
+                env["UNBBAYES_WEB_API_V1_ENABLED"] = live
+            self.write(state)
+            self.works(PREVIEW="v120", LIVE_DATABASE="1")
+            self.assertEqual("false", self.latest()["env"]["UNBBAYES_WEB_API_V1_ENABLED"])
+
+    def test_a_revision_with_the_rest_api_and_no_sign_in_is_not_promoted(self):
+        self.works(PREVIEW="v120", LIVE_DATABASE="1")
+        for value in ("true", "", None):
+            state = self.state()
+            env = state["revisions"][-1]["env"]
+            env.pop("UNBBAYES_WEB_API_V1_ENABLED", None)
+            if value is not None:
+                env["UNBBAYES_WEB_API_V1_ENABLED"] = value
+            self.write(state)
+            self.refused("REST v1 on and sign-in off", PROMOTE="v120")
 
     def test_the_way_back_is_the_whole_earlier_revision(self):
         self.works(PREVIEW="v120", SIGN_IN="on", GRACE_END=in_days(91), LIVE_DATABASE="1")

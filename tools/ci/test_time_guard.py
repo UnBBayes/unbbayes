@@ -58,6 +58,8 @@ class Thresholds(unittest.TestCase):
         self.assertEqual(10, T["min_runs"])
         self.assertEqual(10, T["new_class_seconds"])
         self.assertEqual({"over_p50_ratio": 1.2, "over_p50_seconds": 30}, T["job"])
+        self.assertEqual({"over_p90_times": 3, "over_seconds": 120}, T["job_unknown_speed"])
+        self.assertEqual({"builds": 10, "at_least": 5, "look_back": 60, "over_ratio": 1.25, "over_seconds": 5}, T["main_newest"])
         self.assertEqual((300, 300, False), (T["job_limit_seconds"], T["run_wall_seconds"], T["run_wall_fails"]))
         self.assertEqual(["modules shard (rest)", "newer-java", "plugins"], T["known_debt_jobs"])
         self.assertEqual((["markov-sbn"], "ci-time:accepted"), (T["never_fails"], T["accepted_label"]))
@@ -171,6 +173,45 @@ class JobFlags(unittest.TestCase):
         self.assertEqual([("job-limit", "modules shard (learning-mebn)", False)],
                          kinds(tg.compare(b, cur(jobs={"modules shard (learning-mebn)": 307.0}), T)))
 
+    def test_a_job_far_over_main_fails_on_a_runner_of_unknown_speed(self):
+        name = "modules shard (optimizer)"
+        far = lambda b, now, job=name: [f for f in kinds(tg.compare(b, cur(jobs={job: now}), T)) if f[0] == "job-far-over"]
+        b = base(jobs={name: {"n": 20, "p50": 180.0, "p90": 219.0}})
+        self.assertEqual([], far(b, 657.0), "3 times is not over 3 times")
+        self.assertEqual([("job-far-over", name, True)], far(b, 658.0))
+        small = base(jobs={name: {"n": 20, "p50": 20.0, "p90": 30.0}})
+        self.assertEqual([], far(small, 120.0), "a small job needs 120 s too")
+        self.assertEqual([("job-far-over", name, True)], far(small, 121.0))
+        self.assertEqual([], far(base(jobs={name: {"n": 9, "p50": 20.0, "p90": 30.0}}), 200.0), "too few runs on main")
+        self.assertEqual([], far(base(jobs={"headless": {"n": 20, "p50": 20.0, "p90": 30.0}}), 200.0, "headless"),
+                         "with a known speed the finer rule decides")
+        quiet = "modules shard (markov-sbn)"
+        self.assertEqual([("job-far-over", quiet, False)], far(base(jobs={quiet: {"n": 20, "p50": 20.0, "p90": 30.0}}), 200.0, quiet))
+
+    def test_a_job_that_main_does_not_have_fails_on_the_300_line_on_any_runner(self):
+        name = "modules shard (brand-new)"
+        b = base(jobs={f"modules shard ({x})": {"n": 20, "p50": 200.0, "p90": 230.0} for x in ("rest", "protege")})
+        flags = tg.compare(b, cur(jobs={name: 700.0}), T)
+        self.assertEqual([("job-limit", name, True)], kinds(flags))
+        self.assertIn("doesn't have this job yet", flags[0]["why"])
+        self.assertEqual([], tg.compare(b, cur(jobs={name: 300.0}), T))
+        none = tg.compare({"runs": 0, "jobs": {}, "classes": {}}, cur(jobs={name: 700.0}), T)
+        self.assertEqual([("job-limit", name, False)], kinds(none), "without a baseline every job would look new")
+        thin = tg.compare(base(jobs={name: {"n": 3, "p50": 200.0, "p90": 210.0}}), cur(jobs={name: 700.0}), T)
+        self.assertEqual([("job-limit", name, False)], kinds(thin), "main has it, in too few runs to say more")
+
+    def test_a_shard_that_moved_to_the_mac_is_not_a_new_job(self):
+        name = "modules shard (rest) on Mac"
+        shards = {f"modules shard ({x})": {"n": 20, "p50": 200.0, "p90": 230.0} for x in ("rest", "protege")}
+        flags = tg.compare(base(jobs=shards), cur(jobs={name: 430.0}), T)
+        self.assertEqual([("job-limit", name, False)], kinds(flags))
+        self.assertIn("moved to the Mac", flags[0]["why"])
+        # once main has 10 runs of it there, the ordinary rules apply
+        shards[name] = {"n": 10, "p50": 100.0, "p90": 110.0}
+        there = [f"rest (Mac)|m|a.T{i}" for i in range(5)]
+        b = base({k: {"n": 10, "p50": 2.0, "p90": 2.2} for k in there}, shards)
+        self.assertIn(("job", name, True), kinds(tg.compare(b, cur({k: 2.0 for k in there}, {name: 190.0}), T)))
+
     def test_known_debt_gets_no_reprieve_from_the_job_flag(self):
         # the TL's ruling: rest is excused from the 300 s line, not from getting slower than main
         b = base(jobs={"modules shard (rest)": {"n": 20, "p50": 400.0, "p90": 450.0}})
@@ -189,6 +230,71 @@ class JobFlags(unittest.TestCase):
         b = base(jobs={"modules shard (markov-sbn)": {"n": 20, "p50": 130.0, "p90": 160.0}})
         self.assertEqual([("job", "modules shard (markov-sbn)", False)],
                          kinds(tg.compare(b, cur(jobs={"modules shard (markov-sbn)": 280.0}), T)))
+
+
+class SecondLook(unittest.TestCase):
+    """The nightly baseline doesn't know a slow test that got into main today; main's newest Builds do."""
+    REST = "modules shard (rest)"
+
+    def look(self, now, before, name=K, speed=1.0, jobs=None):
+        """The flags for class `name` at `now` seconds, when main's newest Builds had it at `before` (None: not there)."""
+        c = cur({name: now})
+        c["classes"] = {k: v if k == name else v * speed for k, v in c["classes"].items()}
+        flags = tg.compare(base(), c, T)
+        self.assertEqual([True], [f["fails"] for f in flags], "the first look flags it")
+        builds = None if before is None else [
+            {"wall": 1, "jobs": jobs or {self.REST: 200.0}, "classes": {} if s is None else {name: s}} for s in before]
+        return tg.second_look(flags, tg.speeds(c, base()["classes"], 10), builds, T)[0]
+
+    def test_a_slow_class_that_the_pull_request_brings_may_fail(self):
+        self.assertTrue(self.look(80.0, [40.0] * 10)["fails"])
+        self.assertTrue(self.look(17.0, [None] * 10, "rest|m|a.BrandNewTest")["fails"], "main never ran it")
+
+    def test_one_that_it_inherits_is_only_reported(self):
+        f = self.look(80.0, [40.0] * 9 + [78.0])
+        self.assertFalse(f["fails"])
+        self.assertIn("main already has this, up to 78 s", f["why"])
+        self.assertFalse(self.look(17.0, [None] * 9 + [15.0], "rest|m|a.NewOnMainTest")["fails"], "in main since one Build")
+
+    def test_one_that_is_on_main_and_gets_slower_again_may_fail(self):
+        self.assertTrue(self.look(120.0, [40.0] * 5 + [78.0] * 5)["fails"])
+        self.assertFalse(self.look(97.0, [78.0] * 10)["fails"], "25% above main's slowest is not over it")
+        self.assertTrue(self.look(98.0, [78.0] * 10)["fails"])
+        self.assertFalse(self.look(15.0, [10.0] * 10, "rest|m|a.NewOnMainTest")["fails"], "five seconds are needed too")
+
+    def test_the_runner_s_speed_is_taken_out_here_too(self):
+        self.assertTrue(self.look(120.0, [78.0] * 10)["fails"])
+        self.assertFalse(self.look(120.0, [78.0] * 10, speed=1.3)["fails"])
+
+    def test_only_the_ten_newest_that_ran_the_job_count(self):
+        self.assertTrue(self.look(80.0, [78.0] + [40.0] * 10)["fails"], "an older one was slow, and it is fixed since")
+
+    def test_without_enough_builds_a_flag_is_only_reported(self):
+        self.assertIn("could not be read", self.look(80.0, None)["why"])
+        for builds, jobs in (([], None), ([40.0] * 4, None), ([None] * 10, {"modules shard (protege)": 200.0})):
+            f = self.look(80.0, builds, jobs=jobs)
+            self.assertFalse(f["fails"])
+            self.assertIn("of main's newest Builds ran this job", f["why"])
+        self.assertTrue(self.look(80.0, [40.0] * 5)["fails"])
+
+    def test_jobs_get_the_second_look_too(self):
+        flags = tg.compare(base(), cur(jobs={"headless": 160.0}), T)
+        build = lambda s: {"wall": 1, "jobs": {"headless": s}, "classes": {}}
+        self.assertTrue(tg.second_look(flags, {"headless": 1.0}, [build(110.0)] * 10, T)[0]["fails"])
+        self.assertFalse(tg.second_look(flags, {"headless": 1.0}, [build(110.0)] * 9 + [build(150.0)], T)[0]["fails"])
+
+    def test_a_job_that_is_new_can_t_be_in_main_s_builds(self):
+        name = "modules shard (brand-new)"
+        b = base(jobs={f"modules shard ({x})": {"n": 20, "p50": 200.0, "p90": 230.0} for x in ("rest", "protege")})
+        flags = tg.compare(b, cur(jobs={name: 700.0}), T)
+        main = {"wall": 1, "jobs": {self.REST: 200.0, "modules shard (protege)": 200.0}, "classes": {}}
+        self.assertTrue(tg.second_look(flags, {}, [main] * 5, T)[0]["fails"])
+        self.assertFalse(tg.second_look(flags, {}, [main] * 4, T)[0]["fails"])
+        self.assertFalse(tg.second_look(flags, {}, [main] * 9 + [{**main, "jobs": {**main["jobs"], name: 650.0}}], T)[0]["fails"])
+
+    def test_a_flag_that_only_reports_keeps_its_own_reason(self):
+        f = {"kind": "run", "name": "wall time of the run", "now": 400, "p50": 1, "p90": 2, "fails": False, "why": "x"}
+        self.assertEqual([f], tg.second_look([f], {}, None, T))
 
 
 class RunAndVerdict(unittest.TestCase):
@@ -266,9 +372,48 @@ class CommandLine(unittest.TestCase):
         self.assertIn("report-only now", out)
         self.assertIn("rest **1.0**", out)
 
+    def look(self, secs, newest, extra=("--enforce",)):
+        """run_cli with --newest; `newest`: the class's seconds in main's newest Builds, or the error that reading them gives."""
+        def fake(run, shards, cache, n, look_back):
+            self.assertEqual((["rest"], 10, 60), (shards, n, look_back))
+            if isinstance(newest, Exception):
+                raise newest
+            return newest
+        real = tg.cb.newest, tg.load_run, tg.current
+        tg.cb.newest = fake
+        tg.load_run = lambda d: d if isinstance(d, float) else real[1](d)
+        tg.current = lambda r: {"wall": 1, "jobs": {"modules shard (rest)": 200.0}, "classes": {K: r}} if isinstance(r, float) else real[2](r)
+        try:
+            return self.run_cli(secs, extra=["--newest", "x", *extra])
+        finally:
+            tg.cb.newest, tg.load_run, tg.current = real
+
     def test_enforce_exits_one_and_the_label_zero(self):
-        self.assertEqual(1, self.run_cli(61, extra=["--enforce"])[0])
-        self.assertEqual(0, self.run_cli(61, extra=["--enforce", "--labels", "gate:tl, ci-time:accepted"])[0])
+        self.assertEqual(1, self.look(61, [40.0] * 10)[0])
+        self.assertEqual(0, self.look(61, [40.0] * 10, ["--enforce", "--labels", "gate:tl, ci-time:accepted"])[0])
+
+    def test_what_main_already_has_stays_in_the_table_and_passes(self):
+        code, out, _, _ = self.look(61, [40.0] * 9 + [60.0])
+        self.assertEqual(0, code)
+        self.assertRegex(out, r"a\.SlowTest` \| 61 s .*main already has this, up to 60 s in its newest Builds\) \| no \|")
+
+    def test_newest_builds_that_can_t_be_read_never_fail_a_pull_request(self):
+        for error in (tg.subprocess.CalledProcessError(1, "gh"), tg.zipfile.BadZipFile("x"), KeyError("jobs"), OSError("x"), ValueError("x")):
+            code, out, _, err = self.look(61, error)
+            self.assertEqual(0, code)
+            self.assertIn("could not be read", out)
+            self.assertIn(type(error).__name__, err)
+
+    def test_enforcing_without_the_second_look_is_refused(self):
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            tg.main(["--baseline", "b", "--run", "r", "--enforce"])
+
+    def test_no_call_is_made_when_nothing_may_fail(self):
+        real, tg.cb.newest = tg.cb.newest, lambda *a: self.fail("asked GitHub for nothing")
+        try:
+            self.assertEqual(0, self.run_cli(41, extra=["--newest", "x", "--enforce"])[0])
+        finally:
+            tg.cb.newest = real
 
     def test_a_quiet_run_says_so(self):
         code, out, _, _ = self.run_cli(41)
@@ -276,7 +421,7 @@ class CommandLine(unittest.TestCase):
         self.assertIn("Nothing got slower than the margins allow.", out)
 
     def test_a_missing_baseline_passes_and_says_so(self):
-        code, out, _, err = self.run_cli(900, baseline=False, extra=["--enforce"])
+        code, out, _, err = self.run_cli(900, baseline=False, extra=["--enforce", "--newest", "x"])
         self.assertEqual(0, code)
         self.assertIn("No baseline to compare with", out)
         self.assertIn("no usable baseline", err)

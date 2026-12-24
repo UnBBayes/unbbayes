@@ -102,7 +102,8 @@ issue #525). Phase 1, the service, is tracked in #715.
 
     Anyone else gets `404 unknown_network`, exactly as for an id that does not exist; a WebSocket is closed with 4401
     (not signed in) or 4403 (signed in). Signing out closes the editors that sign-in opened, with 4401; a session that
-    expires closes them within the hour. A visitor who creates or
+    expires closes them within the hour. With no room for one more editor it is closed with 4429 (this person's limit), 4430
+    (the address's) or 4431 (the whole server's), sign-in on or off (`docs/developer/web-limits.md`). A visitor who creates or
     imports a network in the editor becomes a guest, with smaller limits and a cookie that opens it again (#1348,
     `docs/developer/web-limits.md`); under `/api/v1`, and for a script without cookies, both answer `401 login_required`.
     `GET /api/networks` lists the caller's own networks only. A network made over MCP belongs to nobody: only
@@ -171,10 +172,10 @@ issue #525). Phase 1, the service, is tracked in #715.
     - a server-side memo answers repeated queries: at most `unbbayes.web.rest.memo-entries` (1000) results
       and `memo-bytes` (16 MiB), and none over 1 MiB;
     - reads that reach the network spend `unbbayes.web.limits.reads-per-second` / `read-burst` (20 / 50)
-      per client, and a 304 or a memo hit is free;
+      per account, or per address without one, and a 304 or a memo hit is free;
     - arguments end up in access logs, so send private evidence with POST.
     `unbbayes.web.api.v1.enabled=false` turns v1 off (every `/api/v1` path answers 404); the public
-    instance sets it until Web 1.2.0 brings login.
+    instance has v1 on only together with sign-in (#3696).
 
     | Call | What it does |
     |------|--------------|

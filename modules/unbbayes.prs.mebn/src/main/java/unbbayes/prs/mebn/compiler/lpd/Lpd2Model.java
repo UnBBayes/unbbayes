@@ -1,5 +1,6 @@
 package unbbayes.prs.mebn.compiler.lpd;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -14,6 +15,7 @@ import java.util.TreeSet;
 import unbbayes.io.mebn.SaverPrOwlIO;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.MultiEntityNode;
 import unbbayes.prs.mebn.OrdinaryVariable;
@@ -67,6 +69,11 @@ public final class Lpd2Model {
 			return entity == null && values.contains("true") && values.contains("false");
 		}
 
+		/** @return whether every entity of the other type is one of this type */
+		boolean includes(ValueType other) {
+			return other != null && kinds.contains(other.entity);
+		}
+
 		/** @return whether values of the two types can be equal: both numbers, one entity type within the other, or a state in common */
 		boolean canEqual(ValueType other) {
 			if (isNumber() || other.isNumber() || entity == null != (other.entity == null)) {
@@ -116,10 +123,18 @@ public final class Lpd2Model {
 	public final Map<String, ValueType> entityTypes;
 	/** the parents; two can have the same name and other arguments */
 	public final List<Parent> parents;
+	/** the names of the model's nodes and MFrags, with what each is: a key of the compiler's texts */
+	private final Map<String, String> others;
 
 	/** @param variables all the variables of the MFrag; the names in {@code arguments} are among them */
 	public Lpd2Model(String name, ValueType type, Collection<String> arguments, Map<String, ValueType> variables,
 			Collection<ValueType> entityTypes, Collection<Parent> parents) {
+		this(name, type, arguments, variables, entityTypes, parents, Collections.<String, String>emptyMap());
+	}
+
+	private Lpd2Model(String name, ValueType type, Collection<String> arguments, Map<String, ValueType> variables,
+			Collection<ValueType> entityTypes, Collection<Parent> parents, Map<String, String> others) {
+		this.others = others;
 		this.name = name;
 		this.type = type;
 		this.variables = Collections.unmodifiableMap(new LinkedHashMap<String, ValueType>(variables));
@@ -154,7 +169,37 @@ public final class Lpd2Model {
 			}
 		}
 		return new Lpd2Model(withoutPrefix(node.getName()), typeOf(mebn, node), variables(mebn, node.getOrdinaryVariableList()).keySet(),
-				variables(mebn, node.getMFrag().getOrdinaryVariableList()), types, parents);
+				variables(mebn, node.getMFrag().getOrdinaryVariableList()), types, parents, others(mebn));
+	}
+
+	private static Map<String, String> others(MultiEntityBayesianNetwork mebn) {
+		Map<String, String> out = new LinkedHashMap<String, String>();
+		for (MFrag mfrag : mebn.getDomainMFragList()) {
+			out.put(mfrag.getName(), "AnMFrag");
+			for (ResidentNode resident : mfrag.getResidentNodeList()) {
+				out.put(withoutPrefix(resident.getName()), "ANode");
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * @param name a name that is not an entity of the type where it is written
+	 * @return what else in the model has the name, in the user's language: an entity of another type, an entity type, a node or an MFrag;
+	 *         null if nothing has
+	 */
+	String whatIs(String name) {
+		ValueType closest = null; // the types above it have the entity too
+		for (ValueType each : entityTypes.values()) {
+			if (each.values.contains(name) && (closest == null || each.kinds.size() < closest.kinds.size())) {
+				closest = each;
+			}
+		}
+		if (closest != null) {
+			return MessageFormat.format(LpdDiagnostic.text("AnEntityOf"), closest.entity);
+		}
+		String key = entityTypes.containsKey(name) ? "ATypeOfEntity" : others.get(name);
+		return key == null ? null : LpdDiagnostic.text(key);
 	}
 
 	private static Parent parent(MultiEntityBayesianNetwork mebn, ResidentNode node, MultiEntityNode use) {

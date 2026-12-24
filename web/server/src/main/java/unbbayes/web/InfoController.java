@@ -36,7 +36,7 @@ public class InfoController {
 	/** The visit counter's address (#1398); empty, the default, means the editor counts nothing. */
 	private final String analytics;
 
-	/** Whether /api/v1 is served (#1463); off on the public instance until Web 1.2.0. */
+	/** Whether /api/v1 is served (#1463); on the public instance only together with sign-in, #3696. */
 	private final boolean v1;
 
 	/** Whether this server has sign-in (#1347); null in tests that build the controller alone. */

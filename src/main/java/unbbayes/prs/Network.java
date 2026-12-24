@@ -150,7 +150,7 @@ public class Network implements Graph{
 		// clear properties if flag is set
 		try {
 			if (isClearPropertiesOnStructureChange()) {
-				clearProperty();
+				clearPropertiesOfStructure();
 			}
 		} catch (Exception e) {
 			Debug.println(getClass(),
@@ -183,7 +183,7 @@ public class Network implements Graph{
 		// clear properties if flag is set
 		try {
 			if (isClearPropertiesOnStructureChange()) {
-				clearProperty();
+				clearPropertiesOfStructure();
 			}
 		} catch (Exception e) {
 			Debug.println(getClass(),
@@ -233,7 +233,7 @@ public class Network implements Graph{
 		// clear properties if flag is set
 		try {
 			if (isClearPropertiesOnStructureChange()) {
-				clearProperty();
+				clearPropertiesOfStructure();
 			}
 		} catch (Exception e) {
 			Debug.println(getClass(),
@@ -286,7 +286,7 @@ public class Network implements Graph{
 		// clear properties if flag is set
 		try {
 			if (isClearPropertiesOnStructureChange()) {
-				clearProperty();
+				clearPropertiesOfStructure();
 			}
 		} catch (Exception e) {
 			Debug.println(getClass(),
@@ -344,7 +344,7 @@ public class Network implements Graph{
 		// clear properties if flag is set
 		try {
 			if (isClearPropertiesOnStructureChange()) {
-				clearProperty();
+				clearPropertiesOfStructure();
 			}
 		} catch (Exception e) {
 			Debug.println(getClass(),
@@ -361,7 +361,7 @@ public class Network implements Graph{
 		// clear properties if flag is set
 		try {
 			if (isClearPropertiesOnStructureChange()) {
-				clearProperty();
+				clearPropertiesOfStructure();
 			}
 		} catch (Exception e) {
 			Debug.println(getClass(),
@@ -501,6 +501,16 @@ public class Network implements Graph{
 		this.getProperties().clear();
 	}
 
+	/**
+	 * Clears the properties because a node or an arc changed, all but the note {@link LearnedFromFile}: the other numbers still come
+	 * from the file (issue #3408).
+	 */
+	private void clearPropertiesOfStructure() {
+		String learnedFromFile = LearnedFromFile.textOf(this);
+		clearProperty();
+		LearnedFromFile.setText(this, learnedFromFile);
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * @see unbbayes.prs.Graph#getProperty(java.lang.String)
@@ -583,7 +593,7 @@ public class Network implements Graph{
 
 	/**
 	 * @return true if changes to the network structure
-	 * shall invoke {@link #clearProperty()}.
+	 * shall invoke {@link #clearProperty()}. The note {@link LearnedFromFile} stays.
 	 * False otherwise.
 	 * @see #addNode(Node)
 	 * @see #addEdge(Edge)

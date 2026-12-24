@@ -19,6 +19,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SelectionSnapshot;
+import unbbayes.prs.bn.numeric.BinEdges;
 import unbbayes.prs.bn.numeric.NodeDistribution;
 import unbbayes.prs.bn.numeric.NumericEdit;
 import unbbayes.prs.bn.numeric.NumericModelException;
@@ -45,6 +46,16 @@ public final class NumericNodes {
 	/** @return whether the node is a number, so that its states are bins */
 	public static boolean isNumber(Node node) {
 		return part(node) != null && part(node).isNumeric();
+	}
+
+	/** @return whether this state is a bin of a number with more than one value in it */
+	static boolean isWideBin(Node node, String state) {
+		int bin = NetworkSession.states(node).indexOf(state);
+		if (!isNumber(node) || bin < 0) {
+			return false;
+		}
+		BinEdges edges = part(node).getEdges();
+		return !part(node).getType().isWhole() || edges.getEdge(bin + 1) - edges.getEdge(bin) > 1;
 	}
 
 	/** @return whether the node's table is calculated from a distribution */
@@ -273,7 +284,7 @@ public final class NumericNodes {
 	}
 
 	/** @return one step with this name; its edits are undone from the last to the first */
-	static UndoableEdit together(String name, List<? extends UndoableEdit> edits) {
+	public static UndoableEdit together(String name, List<? extends UndoableEdit> edits) {
 		CompoundEdit all = new CompoundEdit() {
 			private static final long serialVersionUID = 1L;
 

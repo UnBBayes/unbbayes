@@ -1,0 +1,1204 @@
+<?xml version="1.0"?>
+<rdf:RDF xmlns="http://example.org/OldConditions.owl#"
+     xml:base="http://example.org/OldConditions.owl"
+     xmlns:OldConditions="http://example.org/OldConditions.owl#"
+     xmlns:pr-owl2rl="http://www.pr-owl.org/pr-owl2rl.owl#"
+     xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+     xmlns:owl="http://www.w3.org/2002/07/owl#"
+     xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
+     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#">
+    <owl:Ontology rdf:about="http://example.org/OldConditions.owl">
+        <owl:imports rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl"/>
+    </owl:Ontology>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Annotation properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    <owl:AnnotationProperty rdf:about="http://www.w3.org/2000/01/rdf-schema#comment"/>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Object Properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#hasArgumentA -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#hasArgumentA"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#hasArgumentB -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#hasArgumentB"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#hasContextNode -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#hasContextNode"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#hasMExpression -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#hasMExpression"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#hasMFrag -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#hasMFrag"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#hasOrdinaryVariable -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#hasOrdinaryVariable"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#hasResidentNode -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#hasResidentNode"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#isArgumentOf -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#isArgumentOf"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#isArgumentOfA -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#isArgumentOfA"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#isArgumentOfB -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#isArgumentOfB"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#isContextNodeIn -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#isContextNodeIn"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#isMExpressionOf -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#isMExpressionOf"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#isMFragOf -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#isMFragOf"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#isResidentNodeIn -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#isResidentNodeIn"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#isTypeOfArgumentIn -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#isTypeOfArgumentIn"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#isTypeOfMExpression -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#isTypeOfMExpression"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#typeOfArgument -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#typeOfArgument"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#typeOfMExpression -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#typeOfMExpression"/>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Data properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#hasArgumentNumber -->
+
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#hasArgumentNumber"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#hasPossibleValues -->
+
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#hasPossibleValues"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#hasUID -->
+
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#hasUID"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#isSubstitutedBy -->
+
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#isSubstitutedBy"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#typeOfDataArgument -->
+
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#typeOfDataArgument"/>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Classes
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Starship -->
+
+    <owl:Class rdf:about="http://example.org/OldConditions.owl#Starship">
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2002/07/owl#Thing"/>
+    </owl:Class>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#BooleanMExpression -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#BooleanMExpression"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#BooleanRandomVariable -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#BooleanRandomVariable"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#ConstantArgument -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#ConstantArgument"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#ContextNode -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#ContextNode"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#DeclarativeDistribution -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#DeclarativeDistribution"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#DomainMFrag -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#DomainMFrag"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#DomainResidentNode -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#DomainResidentNode"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#MExpression -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#MExpressionArgument -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#MExpressionArgument"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#MTheory -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#MTheory"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#MappingArgument -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#MappingArgument"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariable -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariable"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariableArgument -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariableArgument"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#RandomVariable -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#RandomVariable"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#SimpleMExpression -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#SimpleMExpression"/>
+    
+
+
+    <!-- http://www.w3.org/2002/07/owl#Thing -->
+
+    <owl:Class rdf:about="http://www.w3.org/2002/07/owl#Thing"/>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Individuals
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Absurd_Reading -->
+
+    <owl:Thing rdf:about="http://example.org/OldConditions.owl#Absurd_Reading">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+    </owl:Thing>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Conditions -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Conditions">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MTheory"/>
+        <pr-owl2rl:hasMFrag rdf:resource="http://example.org/OldConditions.owl#Domain_MFrag.Ship_MFrag"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Domain_MFrag.Ship_MFrag -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Domain_MFrag.Ship_MFrag">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#DomainMFrag"/>
+        <pr-owl2rl:isMFragOf rdf:resource="http://example.org/OldConditions.owl#Conditions"/>
+        <pr-owl2rl:hasResidentNode rdf:resource="http://example.org/OldConditions.owl#Domain_Res.IsOwnStarship"/>
+        <pr-owl2rl:hasResidentNode rdf:resource="http://example.org/OldConditions.owl#Domain_Res.OperatorSpecies"/>
+        <pr-owl2rl:hasResidentNode rdf:resource="http://example.org/OldConditions.owl#Domain_Res.SensorReport"/>
+        <pr-owl2rl:hasContextNode rdf:resource="http://example.org/OldConditions.owl#Exists"/>
+        <pr-owl2rl:hasContextNode rdf:resource="http://example.org/OldConditions.owl#GapLeft"/>
+        <pr-owl2rl:hasContextNode rdf:resource="http://example.org/OldConditions.owl#GapRight"/>
+        <pr-owl2rl:hasContextNode rdf:resource="http://example.org/OldConditions.owl#Inside"/>
+        <pr-owl2rl:hasContextNode rdf:resource="http://example.org/OldConditions.owl#IsTrue"/>
+        <pr-owl2rl:hasContextNode rdf:resource="http://example.org/OldConditions.owl#NoArgument"/>
+        <pr-owl2rl:hasOrdinaryVariable rdf:resource="http://example.org/OldConditions.owl#Ship_MFrag.s"/>
+        <pr-owl2rl:hasOrdinaryVariable rdf:resource="http://example.org/OldConditions.owl#Ship_MFrag.st"/>
+        <pr-owl2rl:hasContextNode rdf:resource="http://example.org/OldConditions.owl#Whole"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Domain_Res.IsOwnStarship -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Domain_Res.IsOwnStarship">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#DomainResidentNode"/>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string"></rdfs:comment>
+        <pr-owl2rl:isResidentNodeIn rdf:resource="http://example.org/OldConditions.owl#Domain_MFrag.Ship_MFrag"/>
+        <pr-owl2rl:hasMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_IsOwnStarship"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Domain_Res.OperatorSpecies -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Domain_Res.OperatorSpecies">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#DomainResidentNode"/>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string"></rdfs:comment>
+        <pr-owl2rl:isResidentNodeIn rdf:resource="http://example.org/OldConditions.owl#Domain_MFrag.Ship_MFrag"/>
+        <pr-owl2rl:hasMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_OperatorSpecies"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Domain_Res.SensorReport -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Domain_Res.SensorReport">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#DomainResidentNode"/>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string"></rdfs:comment>
+        <pr-owl2rl:isResidentNodeIn rdf:resource="http://example.org/OldConditions.owl#Domain_MFrag.Ship_MFrag"/>
+        <pr-owl2rl:hasMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_SensorReport"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Exists -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Exists">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#ContextNode"/>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string"></rdfs:comment>
+        <pr-owl2rl:isContextNodeIn rdf:resource="http://example.org/OldConditions.owl#Domain_MFrag.Ship_MFrag"/>
+        <pr-owl2rl:hasMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_Exists"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Exists_2 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Exists_2">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpressionArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:isArgumentOfA rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_Exists"/>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#Exists_2_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Exists_2_inner_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Exists_2_inner_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariableArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://example.org/OldConditions.owl#Ship_MFrag.st"/>
+        <pr-owl2rl:isArgumentOf rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#Exists_2_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#GapLeft -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#GapLeft">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#ContextNode"/>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string"></rdfs:comment>
+        <pr-owl2rl:isContextNodeIn rdf:resource="http://example.org/OldConditions.owl#Domain_MFrag.Ship_MFrag"/>
+        <pr-owl2rl:hasMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_GapLeft"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#GapLeft_2 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#GapLeft_2">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpressionArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:isArgumentOfA rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_GapLeft"/>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#GapLeft_2_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#GapLeft_2_inner_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#GapLeft_2_inner_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariableArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://example.org/OldConditions.owl#Ship_MFrag.s"/>
+        <pr-owl2rl:isArgumentOf rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#GapLeft_2_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#GapRight -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#GapRight">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#ContextNode"/>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string"></rdfs:comment>
+        <pr-owl2rl:isContextNodeIn rdf:resource="http://example.org/OldConditions.owl#Domain_MFrag.Ship_MFrag"/>
+        <pr-owl2rl:hasMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_GapRight"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#GapRight_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#GapRight_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpressionArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:isArgumentOfA rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_GapRight"/>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#GapRight_1_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#GapRight_1_inner_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#GapRight_1_inner_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariableArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://example.org/OldConditions.owl#Ship_MFrag.s"/>
+        <pr-owl2rl:isArgumentOf rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#GapRight_1_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Inside -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Inside">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#ContextNode"/>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string"></rdfs:comment>
+        <pr-owl2rl:isContextNodeIn rdf:resource="http://example.org/OldConditions.owl#Domain_MFrag.Ship_MFrag"/>
+        <pr-owl2rl:hasMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_Inside"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Inside_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Inside_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpressionArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://example.org/OldConditions.owl#Inside_1_inner"/>
+        <pr-owl2rl:isArgumentOfA rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_Inside"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Inside_1_inner -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Inside_1_inner">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#BooleanMExpression"/>
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#Inside_1"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#Inside_1_inner_1"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#Inside_1_inner_2"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#and"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Inside_1_inner_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Inside_1_inner_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpressionArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:isArgumentOfA rdf:resource="http://example.org/OldConditions.owl#Inside_1_inner"/>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#Inside_1_inner_1_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Inside_1_inner_1_inner_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Inside_1_inner_1_inner_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariableArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://example.org/OldConditions.owl#Ship_MFrag.s"/>
+        <pr-owl2rl:isArgumentOf rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#Inside_1_inner_1_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Inside_1_inner_2 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Inside_1_inner_2">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpressionArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:isArgumentOfA rdf:resource="http://example.org/OldConditions.owl#Inside_1_inner"/>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://example.org/OldConditions.owl#Inside_1_inner_2_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Inside_1_inner_2_inner -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Inside_1_inner_2_inner">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#BooleanMExpression"/>
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#Inside_1_inner_2"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#Inside_1_inner_2_inner_2"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#exists"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Inside_1_inner_2_inner_2 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Inside_1_inner_2_inner_2">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpressionArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:isArgumentOfA rdf:resource="http://example.org/OldConditions.owl#Inside_1_inner_2_inner"/>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#Inside_1_inner_2_inner_2_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Inside_1_inner_2_inner_2_inner_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Inside_1_inner_2_inner_2_inner_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariableArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://example.org/OldConditions.owl#Ship_MFrag.st"/>
+        <pr-owl2rl:isArgumentOf rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#Inside_1_inner_2_inner_2_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#IsOwnStarship_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#IsOwnStarship_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariableArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:isArgumentOf rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_IsOwnStarship"/>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://example.org/OldConditions.owl#Ship_MFrag.s"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#IsTrue -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#IsTrue">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#ContextNode"/>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string"></rdfs:comment>
+        <pr-owl2rl:isContextNodeIn rdf:resource="http://example.org/OldConditions.owl#Domain_MFrag.Ship_MFrag"/>
+        <pr-owl2rl:hasMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_IsTrue"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#IsTrue_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#IsTrue_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpressionArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:isArgumentOfA rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_IsTrue"/>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#IsTrue_1_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#IsTrue_1_inner_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#IsTrue_1_inner_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariableArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://example.org/OldConditions.owl#Ship_MFrag.s"/>
+        <pr-owl2rl:isArgumentOf rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#IsTrue_1_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#IsTrue_2 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#IsTrue_2">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#ConstantArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:typeOfDataArgument rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</pr-owl2rl:typeOfDataArgument>
+        <pr-owl2rl:isArgumentOfA rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_IsTrue"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Klingon -->
+
+    <owl:Thing rdf:about="http://example.org/OldConditions.owl#Klingon">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+    </owl:Thing>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#MEXPRESSION_Exists -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#MEXPRESSION_Exists">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#BooleanMExpression"/>
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isMExpressionOf rdf:resource="http://example.org/OldConditions.owl#Exists"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#Exists_2"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#exists"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#MEXPRESSION_GapLeft -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#MEXPRESSION_GapLeft">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#BooleanMExpression"/>
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isMExpressionOf rdf:resource="http://example.org/OldConditions.owl#GapLeft"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#GapLeft_2"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#implies"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#MEXPRESSION_GapRight -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#MEXPRESSION_GapRight">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#BooleanMExpression"/>
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isMExpressionOf rdf:resource="http://example.org/OldConditions.owl#GapRight"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#GapRight_1"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#implies"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#MEXPRESSION_Inside -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#MEXPRESSION_Inside">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#BooleanMExpression"/>
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isMExpressionOf rdf:resource="http://example.org/OldConditions.owl#Inside"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#Inside_1"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#not"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#MEXPRESSION_IsOwnStarship -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#MEXPRESSION_IsOwnStarship">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#SimpleMExpression"/>
+        <pr-owl2rl:isMExpressionOf rdf:resource="http://example.org/OldConditions.owl#Domain_Res.IsOwnStarship"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#IsOwnStarship_1"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://example.org/OldConditions.owl#RV_IsOwnStarship"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#MEXPRESSION_IsTrue -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#MEXPRESSION_IsTrue">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#BooleanMExpression"/>
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isMExpressionOf rdf:resource="http://example.org/OldConditions.owl#IsTrue"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#IsTrue_1"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#IsTrue_2"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#equalTo"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#MEXPRESSION_NoArgument -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#MEXPRESSION_NoArgument">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#BooleanMExpression"/>
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isMExpressionOf rdf:resource="http://example.org/OldConditions.owl#NoArgument"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#NoArgument_1"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#not"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#MEXPRESSION_OperatorSpecies -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#MEXPRESSION_OperatorSpecies">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#SimpleMExpression"/>
+        <pr-owl2rl:isMExpressionOf rdf:resource="http://example.org/OldConditions.owl#Domain_Res.OperatorSpecies"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#OperatorSpecies_1"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://example.org/OldConditions.owl#RV_OperatorSpecies"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#MEXPRESSION_SensorReport -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#MEXPRESSION_SensorReport">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#SimpleMExpression"/>
+        <pr-owl2rl:isMExpressionOf rdf:resource="http://example.org/OldConditions.owl#Domain_Res.SensorReport"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://example.org/OldConditions.owl#RV_SensorReport"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#SensorReport_1"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#MEXPRESSION_Whole -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#MEXPRESSION_Whole">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#BooleanMExpression"/>
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isMExpressionOf rdf:resource="http://example.org/OldConditions.owl#Whole"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#Whole_1"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#Whole_2"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#implies"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#NoArgument -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#NoArgument">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#ContextNode"/>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string"></rdfs:comment>
+        <pr-owl2rl:isContextNodeIn rdf:resource="http://example.org/OldConditions.owl#Domain_MFrag.Ship_MFrag"/>
+        <pr-owl2rl:hasMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_NoArgument"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#NoArgument_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#NoArgument_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpressionArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:isArgumentOfA rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_NoArgument"/>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#NoArgument_1_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Nothing -->
+
+    <owl:Thing rdf:about="http://example.org/OldConditions.owl#Nothing">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#NamedIndividual"/>
+    </owl:Thing>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#OperatorSpecies_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#OperatorSpecies_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariableArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:isArgumentOf rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_OperatorSpecies"/>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://example.org/OldConditions.owl#Ship_MFrag.s"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#RV_IsOwnStarship -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#RV_IsOwnStarship">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#BooleanRandomVariable"/>
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#RandomVariable"/>
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_IsOwnStarship"/>
+        <pr-owl2rl:hasArgumentB rdf:resource="http://example.org/OldConditions.owl#RV_IsOwnStarship_1"/>
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#Exists_2_inner"/>
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#GapLeft_2_inner"/>
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#GapRight_1_inner"/>
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#Inside_1_inner_1_inner"/>
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#Inside_1_inner_2_inner_2_inner"/>
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#IsTrue_1_inner"/>
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#NoArgument_1_inner"/>
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#Whole_2_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#RV_IsOwnStarship_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#RV_IsOwnStarship_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MappingArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:isArgumentOfB rdf:resource="http://example.org/OldConditions.owl#RV_IsOwnStarship"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#RV_OperatorSpecies -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#RV_OperatorSpecies">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#RandomVariable"/>
+        <pr-owl2rl:hasPossibleValues rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">http://example.org/OldConditions.owl#Absurd_Reading</pr-owl2rl:hasPossibleValues>
+        <pr-owl2rl:hasPossibleValues rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">http://example.org/OldConditions.owl#Klingon</pr-owl2rl:hasPossibleValues>
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_OperatorSpecies"/>
+        <pr-owl2rl:hasArgumentB rdf:resource="http://example.org/OldConditions.owl#RV_OperatorSpecies_1"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#RV_OperatorSpecies_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#RV_OperatorSpecies_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MappingArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:isArgumentOfB rdf:resource="http://example.org/OldConditions.owl#RV_OperatorSpecies"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#RV_SensorReport -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#RV_SensorReport">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#RandomVariable"/>
+        <pr-owl2rl:hasPossibleValues rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">http://example.org/OldConditions.owl#Absurd_Reading</pr-owl2rl:hasPossibleValues>
+        <pr-owl2rl:hasPossibleValues rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">http://example.org/OldConditions.owl#Nothing</pr-owl2rl:hasPossibleValues>
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_SensorReport"/>
+        <pr-owl2rl:hasArgumentB rdf:resource="http://example.org/OldConditions.owl#RV_SensorReport_1"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#RV_SensorReport_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#RV_SensorReport_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MappingArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:isArgumentOfB rdf:resource="http://example.org/OldConditions.owl#RV_SensorReport"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#ST0 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#ST0">
+        <rdf:type rdf:resource="http://example.org/OldConditions.owl#Starship"/>
+        <pr-owl2rl:hasUID rdf:datatype="http://www.w3.org/2001/XMLSchema#string">!ST0</pr-owl2rl:hasUID>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#ST1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#ST1">
+        <rdf:type rdf:resource="http://example.org/OldConditions.owl#Starship"/>
+        <pr-owl2rl:hasUID rdf:datatype="http://www.w3.org/2001/XMLSchema#string">!ST1</pr-owl2rl:hasUID>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#SensorReport_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#SensorReport_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariableArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:isArgumentOf rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_SensorReport"/>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://example.org/OldConditions.owl#Ship_MFrag.s"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Ship_MFrag.s -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Ship_MFrag.s">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariable"/>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string"></rdfs:comment>
+        <pr-owl2rl:isSubstitutedBy rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">http://example.org/OldConditions.owl#Starship</pr-owl2rl:isSubstitutedBy>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#GapLeft_2_inner_1"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#GapRight_1_inner_1"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#Inside_1_inner_1_inner_1"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#IsOwnStarship_1"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#IsTrue_1_inner_1"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#OperatorSpecies_1"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#SensorReport_1"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#Whole_1_inner_1_inner_1"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Ship_MFrag.st -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Ship_MFrag.st">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariable"/>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string"></rdfs:comment>
+        <pr-owl2rl:isSubstitutedBy rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">http://example.org/OldConditions.owl#Starship</pr-owl2rl:isSubstitutedBy>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#Exists_2_inner_1"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#Inside_1_inner_2_inner_2_inner_1"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#Whole_1_inner_1_inner_2"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#Whole_2_inner_1"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Whole -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Whole">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#ContextNode"/>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string"></rdfs:comment>
+        <pr-owl2rl:isContextNodeIn rdf:resource="http://example.org/OldConditions.owl#Domain_MFrag.Ship_MFrag"/>
+        <pr-owl2rl:hasMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_Whole"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Whole_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Whole_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpressionArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:isArgumentOfA rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_Whole"/>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://example.org/OldConditions.owl#Whole_1_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Whole_1_inner -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Whole_1_inner">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#BooleanMExpression"/>
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#Whole_1"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#Whole_1_inner_1"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#not"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Whole_1_inner_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Whole_1_inner_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpressionArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:isArgumentOfA rdf:resource="http://example.org/OldConditions.owl#Whole_1_inner"/>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://example.org/OldConditions.owl#Whole_1_inner_1_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Whole_1_inner_1_inner -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Whole_1_inner_1_inner">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#BooleanMExpression"/>
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#Whole_1_inner_1"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#Whole_1_inner_1_inner_1"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#Whole_1_inner_1_inner_2"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#equalTo"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Whole_1_inner_1_inner_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Whole_1_inner_1_inner_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariableArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://example.org/OldConditions.owl#Ship_MFrag.s"/>
+        <pr-owl2rl:isArgumentOf rdf:resource="http://example.org/OldConditions.owl#Whole_1_inner_1_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Whole_1_inner_1_inner_2 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Whole_1_inner_1_inner_2">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariableArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://example.org/OldConditions.owl#Ship_MFrag.st"/>
+        <pr-owl2rl:isArgumentOf rdf:resource="http://example.org/OldConditions.owl#Whole_1_inner_1_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Whole_2 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Whole_2">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpressionArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:isArgumentOfA rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_Whole"/>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#Whole_2_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://example.org/OldConditions.owl#Whole_2_inner_1 -->
+
+    <owl:NamedIndividual rdf:about="http://example.org/OldConditions.owl#Whole_2_inner_1">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#OrdinaryVariableArgument"/>
+        <pr-owl2rl:hasArgumentNumber rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</pr-owl2rl:hasArgumentNumber>
+        <pr-owl2rl:typeOfArgument rdf:resource="http://example.org/OldConditions.owl#Ship_MFrag.st"/>
+        <pr-owl2rl:isArgumentOf rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#Whole_2_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#Exists_2_inner -->
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#Exists_2_inner">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#Exists_2"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#Exists_2_inner_1"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://example.org/OldConditions.owl#RV_IsOwnStarship"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#GapLeft_2_inner -->
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#GapLeft_2_inner">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#GapLeft_2"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#GapLeft_2_inner_1"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://example.org/OldConditions.owl#RV_IsOwnStarship"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#GapRight_1_inner -->
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#GapRight_1_inner">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#GapRight_1"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#GapRight_1_inner_1"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://example.org/OldConditions.owl#RV_IsOwnStarship"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#Inside_1_inner_1_inner -->
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#Inside_1_inner_1_inner">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#Inside_1_inner_1"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#Inside_1_inner_1_inner_1"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://example.org/OldConditions.owl#RV_IsOwnStarship"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#Inside_1_inner_2_inner_2_inner -->
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#Inside_1_inner_2_inner_2_inner">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#Inside_1_inner_2_inner_2"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#Inside_1_inner_2_inner_2_inner_1"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://example.org/OldConditions.owl#RV_IsOwnStarship"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#IsOwnStarship_Table -->
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#IsOwnStarship_Table">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#DeclarativeDistribution"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#IsTrue_1_inner -->
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#IsTrue_1_inner">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#IsTrue_1"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#IsTrue_1_inner_1"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://example.org/OldConditions.owl#RV_IsOwnStarship"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#NoArgument_1_inner -->
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#NoArgument_1_inner">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#NoArgument_1"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://example.org/OldConditions.owl#RV_IsOwnStarship"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#OperatorSpecies_Table -->
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#OperatorSpecies_Table">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#DeclarativeDistribution"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#SensorReport_Table -->
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#SensorReport_Table">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#DeclarativeDistribution"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#Whole_2_inner -->
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#Whole_2_inner">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl2rl.owl#MExpression"/>
+        <pr-owl2rl:typeOfMExpression rdf:resource="http://example.org/OldConditions.owl#RV_IsOwnStarship"/>
+        <pr-owl2rl:isTypeOfArgumentIn rdf:resource="http://example.org/OldConditions.owl#Whole_2"/>
+        <pr-owl2rl:hasArgumentA rdf:resource="http://example.org/OldConditions.owl#Whole_2_inner_1"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#and -->
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#and">
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://example.org/OldConditions.owl#Inside_1_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#equalTo -->
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#equalTo">
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_IsTrue"/>
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://example.org/OldConditions.owl#Whole_1_inner_1_inner"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#exists -->
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#exists">
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://example.org/OldConditions.owl#Inside_1_inner_2_inner"/>
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_Exists"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#implies -->
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#implies">
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_GapLeft"/>
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_GapRight"/>
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_Whole"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2rl.owl#not -->
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl2rl.owl#not">
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_Inside"/>
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://example.org/OldConditions.owl#MEXPRESSION_NoArgument"/>
+        <pr-owl2rl:isTypeOfMExpression rdf:resource="http://example.org/OldConditions.owl#Whole_1_inner"/>
+    </owl:NamedIndividual>
+</rdf:RDF>
+
+
+
+<!-- Generated by the OWL API (version 3.1.0.20069) http://owlapi.sourceforge.net -->
+

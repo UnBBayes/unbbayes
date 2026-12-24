@@ -30,7 +30,7 @@ GATED = {
 }
 GATE_OF = {"web.yml": WEB_GATE}
 # one light job each, the same on a draft
-UNGATED = {"docs.yml", "mcp-tests.yml", "python-quick.yml", "checks.yml"}
+UNGATED = {"docs.yml", "mcp-tests.yml", "mcp-eval-tests.yml", "python-quick.yml", "checks.yml"}
 
 
 def text(name):
