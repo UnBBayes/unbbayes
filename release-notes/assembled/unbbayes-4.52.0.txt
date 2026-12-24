@@ -6,3 +6,10 @@ is working.
 
 changes.xml: UnBBayes Assistant: a local model no longer takes more and more memory; Ollama unloads it when the
 conversation ends and when UnBBayes closes.
+==== release-notes/unbbayes/3352.fix.md
+UnBBayes Assistant: Undo or Clear on an older card can't change another network any more. After a switch of network,
+Settings > Save and start or a new lesson, the older cards have no buttons and say why. A proposal that was waiting is
+taken away with a line that says it wasn't made, and the message box works again.
+
+changes.xml: UnBBayes Assistant: Undo or Clear on an older card can't change another network any more; the older cards
+have no buttons and say why.

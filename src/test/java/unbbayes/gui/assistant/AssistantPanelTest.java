@@ -1333,6 +1333,135 @@ public class AssistantPanelTest {
 		assertEquals("Evidence cleared; the window shows the priors.", panel.getStatusForTest());
 	}
 
+	/** How often {@code what} is in the conversation. */
+	private static int count(AssistantPanel panel, String what) {
+		return panel.getConversationHtml().split(java.util.regex.Pattern.quote(what), -1).length - 1;
+	}
+
+	private AssistantPanel panel(AssistantPanel.Targets targets, boolean askFirst) throws Exception {
+		File settings = folder.newFolder();
+		AssistantSettings chosen = AssistantSettings.of(Provider.OLLAMA, null);
+		chosen.setAskFirst(askFirst);
+		chosen.save(settings);
+		AssistantPanel[] made = new AssistantPanel[1];
+		SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(targets, settings, model, Locale.ENGLISH));
+		return made[0];
+	}
+
+	private void say(AssistantPanel panel, String message) throws Exception {
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest(message));
+		settle(panel);
+	}
+
+	/** After a switch of network, Undo on the first card can't take a change of the second network (#3352). */
+	@Test
+	public void anOldCardsUndoIsOffAfterASwitchOfNetwork() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		TwoWindows editor = new TwoWindows();
+		AssistantPanel panel = panel(editor, false);
+		model.calls(null, "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}").text("Fever is there.");
+		say(panel, "Add fever.");
+		assertEquals(1, count(panel, AssistantPanel.LINK + "undo/1"));
+
+		editor.create(); // the user opens another network
+		model.calls(null, "add_node", "{'name': 'Rain', 'states': ['yes', 'no']}").text("Rain is there.");
+		say(panel, "Add rain.");
+		assertEquals("only the new card has Undo", 1, count(panel, AssistantPanel.LINK + "undo/1"));
+		assertEquals("the old one says why not", 1, count(panel, "so it has no Undo"));
+		assertTrue(panel.getConversationHtml().indexOf("so it has no Undo") < panel.getConversationHtml()
+				.indexOf(AssistantPanel.LINK + "undo/1"));
+
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "undo/1"));
+		assertNull("the new card undoes its own change", editor.second.getNetwork().getNode("Rain"));
+		assertNotNull("the other network is as it was", session.getNetwork().getNode("Fever"));
+	}
+
+	/** Clear on an evidence card from another network leaves the evidence of the one open now (#3352). */
+	@Test
+	public void anOldEvidenceCardsClearIsOffAfterASwitchOfNetwork() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		run("add_node", "{'name': 'Flu', 'states': ['yes', 'no']}");
+		run("add_node", "{'name': 'Cough', 'states': ['yes', 'no']}");
+		TwoWindows editor = new TwoWindows();
+		AssistantPanel panel = panel(editor, false);
+		model.calls(null, "show_in_window", "{'evidence': {'Flu': 'yes'}}").text("Flu is certain.");
+		say(panel, "Show me flu.");
+		assertEquals(1, count(panel, AssistantPanel.LINK + "clear/1"));
+
+		// the assistant itself moves to a new window, in the same conversation
+		model.calls(null, "new_network_window", "{}")
+				.calls(null, "add_node", "{'name': 'Rain', 'states': ['yes', 'no']}").text("Rain is there.");
+		say(panel, "Open a new network with rain.");
+		registry.run(editor.second, "set_evidence", new JSONObject("{\"evidence\": {\"Rain\": \"yes\"}}"));
+		assertTrue(editor.second.getEvidence().containsKey("Rain"));
+		assertEquals(0, count(panel, AssistantPanel.LINK + "clear/"));
+		assertEquals(1, count(panel, "so it has no Clear"));
+		String html = panel.getConversationHtml();
+		assertTrue("the sentence stands below the bars", html.contains("Cough = yes")
+				&& html.indexOf("Cough = yes") < html.indexOf("so it has no Clear"));
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "clear/1"));
+		assertTrue("the new network's evidence stays", editor.second.getEvidence().containsKey("Rain"));
+		assertTrue(session.getEvidence().containsKey("Flu"));
+	}
+
+	/** Settings › Save and start: a waiting proposal goes away and says so, and the message box works (#3352). */
+	@Test
+	public void saveAndStartTakesAWaitingProposalAway() throws Exception {
+		AssistantPanel panel = fluPanel(true);
+		model.calls(null, "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}");
+		say(panel, "Add fever.");
+		assertTrue(panel.isProposalShown());
+
+		SwingUtilities.invokeAndWait(() -> {
+			panel.showSetup();
+			panel.saveSetupForTest();
+		});
+		assertFalse(panel.isProposalShown());
+		assertEquals(1, count(panel, "because a new conversation started"));
+		assertNull("it was not made", session.getNetwork().getNode("Fever"));
+
+		model.text("Hello.");
+		say(panel, "Hi");
+		assertEquals("the message box works again", 1, count(panel, "Hello."));
+	}
+
+	/** Settings › Save and start: Undo on the cards from before is off, and they say why (#3352). */
+	@Test
+	public void saveAndStartTurnsOldUndoOff() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.calls(null, "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}").text("Added.");
+		say(panel, "Add fever.");
+		SwingUtilities.invokeAndWait(() -> {
+			panel.showSetup();
+			panel.saveSetupForTest();
+		});
+		assertEquals(0, count(panel, AssistantPanel.LINK + "undo/"));
+		assertEquals(1, count(panel, "so it has no Undo"));
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "undo/1"));
+		assertNotNull(session.getNetwork().getNode("Fever"));
+	}
+
+	/** A lesson started while a proposal waits: the proposal goes away, and the lesson goes on (#3352). */
+	@Test
+	public void aLessonTakesAWaitingProposalAway() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		TwoWindows editor = new TwoWindows();
+		AssistantPanel panel = panel(editor, true);
+		model.calls(null, "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}");
+		say(panel, "Add fever.");
+		assertTrue(panel.isProposalShown());
+
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "lesson/build-it"));
+		assertFalse(panel.isProposalShown());
+		assertEquals(1, count(panel, "because a new conversation started"));
+		assertNotNull(panel.getLessonForTest());
+		assertNull(session.getNetwork().getNode("Fever"));
+		assertEquals(0, editor.second.getNetwork().getNodeCount());
+		model.text("Hello.");
+		say(panel, "Hi");
+		assertEquals(1, count(panel, "Hello."));
+	}
+
 	/**
 	 * A show with a target draws its probability as a bar with UnBBayes's number (issue #718);
 	 * the evidence node itself gets no bar.
