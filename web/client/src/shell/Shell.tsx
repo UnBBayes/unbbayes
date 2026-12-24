@@ -7,6 +7,8 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from '
 import { AccountControl } from '../account/AccountControl';
 import { onlyExplains, type Explain } from '../account/ViewOnly';
 import type { Messages } from '../i18n';
+import { usePrivacy } from '../privacy/PrivacyProvider';
+import { LICENCE_URL, SOURCE_URL } from '../privacy/SiteFooter';
 import { ThemeToggle } from '../theme/ThemeToggle';
 import { BrandMark } from './BrandMark';
 import { Icon } from './Icon';
@@ -149,6 +151,7 @@ function useAfterClose() {
 export function TopBar({ messages, title, badge, actions, exports, exportHint, onShare, onShortcuts, homeHref, fileItems, onRename, renaming = false, onRenaming }: TopBarProps) {
   const file = useAfterClose();
   const help = useAfterClose();
+  const { notice, showCookies } = usePrivacy();
   return (
     <header className="ub-topbar">
       {homeHref ? (
@@ -236,6 +239,30 @@ export function TopBar({ messages, title, badge, actions, exports, exportHint, o
                 {messages.shortcutsTitle}
                 <kbd>?</kbd>
               </Menu.Item>
+              {/* the editor has no room for the site's footer (#3558) */}
+              {notice && (
+                <>
+                  <Menu.Separator className="ub-menu-separator" />
+                  <Menu.Item className="ub-menu-item" asChild>
+                    <a href={notice} target="_blank" rel="noreferrer">
+                      {messages.privacy.privacy}
+                    </a>
+                  </Menu.Item>
+                  <Menu.Item className="ub-menu-item" onSelect={help.later(showCookies)}>
+                    {messages.privacy.cookies}
+                  </Menu.Item>
+                  <Menu.Item className="ub-menu-item" asChild>
+                    <a href={LICENCE_URL} target="_blank" rel="noreferrer">
+                      {messages.privacy.licence}
+                    </a>
+                  </Menu.Item>
+                  <Menu.Item className="ub-menu-item" asChild>
+                    <a href={SOURCE_URL} target="_blank" rel="noreferrer">
+                      {messages.privacy.source}
+                    </a>
+                  </Menu.Item>
+                </>
+              )}
             </Menu.Content>
           </Menu.Portal>
         </Menu.Root>

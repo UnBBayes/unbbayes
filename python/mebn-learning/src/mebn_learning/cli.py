@@ -240,7 +240,12 @@ def _build_parser() -> argparse.ArgumentParser:
     ld.add_argument(
         "source", type=Path, help="a folder of CSV files, with database.json for the keys, or a SQLite file"
     )
-    ld.add_argument("run", type=Path, help="the run folder: new or empty")
+    ld.add_argument("run", type=Path, nargs="?", help="the run folder: new or empty")
+    ld.add_argument(
+        "--estimate-only",
+        action="store_true",
+        help="say how long the whole run would take with 2 and with 3 parents, and stop; it needs no RUN and no Java, and writes nothing",
+    )
     ld.add_argument(
         "--continue",
         dest="go_on",
@@ -460,7 +465,19 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="use at most this many rows; an answer that leaves rows out is marked approximate",
     )
-    a.add_argument("--out", type=Path, required=True, help="the answer, JSON (docs/ask.md)")
+    a.add_argument(
+        "--known",
+        type=Path,
+        default=None,
+        help="a JSON file with single values to leave out or to change, for a 'what if' (docs/ask.md)",
+    )
+    a.add_argument("--before", action="store_true", help="also give the answer when only the links are known")
+    a.add_argument(
+        "--list",
+        action="store_true",
+        help="ask nothing: write the known values that the answer would rest on, and the states of their columns (no Java)",
+    )
+    a.add_argument("--out", type=Path, required=True, help="the answer, or with --list the list, JSON (docs/ask.md)")
     _java_options(a)
 
     j = sub.add_parser(
@@ -638,8 +655,8 @@ def _learn(args) -> int:
                 memory = estimate.computer_memory()
                 most = None if args.go_ahead or memory is None else args.limit_memory * memory
                 est = estimate.estimate(schema, order, skel, values, **kw, most_bytes=most)
-                over = estimate.over(est, memory, args.limit_minutes, args.limit_memory)
-                detail.update({k: est[k] for k in ("max_parents", "learnings", "parents")}, over=over)
+                detail.update(estimate.described(est, memory, args.limit_minutes, args.limit_memory))
+                over = detail["over"]
             for k, e in est["parents"].items():
                 print(f"With {k} parents: {estimate.words(e)}", flush=True)
             if args.estimate_only:
@@ -738,10 +755,9 @@ def _check_tables(args, progress: Progress) -> int:
         return failed(2, BAD_INPUT, e)
     for p in r["problems"]:
         print(f"{owndata.problem_text(p)} Choice: {owndata.choice_text(p)}.")
-    if r["ready"]:
-        for k in (k for k in r["links"] if k["by"] == owndata.PROPOSED):
-            link = f"{k['table']}.{' + '.join(k['columns'])} to {k['references']}"
-            print(f"WARN not used: the proposed link {link}. Name it in the choices to use it", file=sys.stderr)
+    waiting = owndata.to_decide(r)
+    for k in waiting:
+        print(f"TO DECIDE {owndata.proposed_text(k)}", file=sys.stderr)
     for c in r["choices_not_used"]:
         where = ".".join([c["table"], *([" + ".join(c["columns"])] if c.get("columns") else [])])
         said = f"WARN no such problem in these tables: {c['problem']} in {where}"
@@ -756,14 +772,15 @@ def _check_tables(args, progress: Progress) -> int:
         + ("" if r["ready"] else "; not ready to learn")
     )
     choices = "" if args.choices is None else f" --choices {shlex.quote(str(args.choices))}"
+    if waiting:
+        lines = shlex.quote(str(args.run / owndata.REPORT_FILE))
+        print(
+            f"To confirm the proposed link{'s' * (len(waiting) > 1)} or give {'them' if len(waiting) > 1 else 'it'} up: {lines} has the lines for your choices"
+        )
     if r["ready"]:
-        waiting = sum(k["by"] == owndata.PROPOSED for k in r["links"])
-        first = f"to use the proposed link{'s' * (waiting > 1)}, name {'them' if waiting > 1 else 'it'} in the choices and check again. Then: "
         dates = [f"{d['table']}.{d['column']}" for d in r["dates"]]
         which = " --date COLUMN" if len(dates) > 1 else ""
-        print(
-            f"Next: {first * bool(waiting)}mebn-learning learn-data {shlex.quote(str(args.source))} NEW_FOLDER{choices}{which}"
-        )
+        print(f"Next: mebn-learning learn-data {shlex.quote(str(args.source))} NEW_FOLDER{choices}{which}")
         if which:
             print(
                 f"COLUMN is the column of dates that orders the rows: {', '.join(dates)}. Or none, to test on random rows"
@@ -872,16 +889,14 @@ def _run_command(args) -> int:
             from mebn_learning import ask
 
             observe = None if args.observe is None else [x.strip() for x in args.observe.split(",") if x.strip()]
+            question = (args.data, args.theory, args.node, args.key or args.row, args.out, observe)
+            if args.list:
+                if args.before or args.max_rows is not None:
+                    raise ValueError("--list asks nothing, so --before and --max-rows don't go with it")
+                print(ask.list_line(ask.list_file(*question, changed=args.known)))
+                return 0
             answer = ask.ask_file(
-                args.data,
-                args.theory,
-                args.node,
-                args.key or args.row,
-                args.out,
-                observe,
-                args.max_rows,
-                args.classpath,
-                args.java,
+                *question, args.max_rows, args.classpath, args.java, changed=args.known, before=args.before
             )
             print(ask.line(answer))
         elif args.command == "setup-java":
@@ -932,6 +947,10 @@ def _run_command(args) -> int:
         elif args.command == "learn-data":
             from mebn_learning import learndata
 
+            if args.estimate_only and (args.run or args.go_on):
+                _build_parser().error("--estimate-only writes nothing: leave RUN and --continue out")
+            if not args.estimate_only and not args.run:
+                _build_parser().error("learn-data needs RUN, a new or empty folder")
             return learndata.run(
                 args.source,
                 args.run,

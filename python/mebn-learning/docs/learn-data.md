@@ -20,6 +20,8 @@ wrote my-run (report.md, report.json, learned/learned.ubf)
 | `check/` | what [`check-data`](own-data.md) writes: the problems, how each column is treated, and the rows left out |
 | `scores.json`, `uses.json`, `halves.json`, `reversed.json`, `events.jsonl`, `state.json`, `logs/` | the scores without labels, [how often the test rows were used](#how-often-the-test-rows-were-used), how often each arc was found again, how many are left with the column order reversed, the [progress](events.md), what is [finished](#going-on-after-a-stop) and the export's log |
 
+`check/` has your rows, with their keys and exact numbers: see [before you share a run folder](own-data.md#what-it-writes).
+
 | Option | What it is |
 |---|---|
 | `--choices` | your choices for the problems in your tables: `choices.json` of a `check-data` run, changed ([how](own-data.md#problems-and-choices)). It can also say [how columns are treated and their order](own-data.md#how-columns-are-treated-and-their-order). Without it, the usual choices are used |
@@ -30,6 +32,7 @@ wrote my-run (report.md, report.json, learned/learned.ubf)
 | `--seed` | which rows are hidden in each round (default 0). The same seed gives the same report, except for the count of uses |
 | `--min-support` | mark table rows learned from fewer cases (default 20) |
 | `--limit-minutes`, `--limit-memory`, `--go-ahead` | when to ask before a long run, and the answer in advance ([how](estimate.md#the-limits)) |
+| `--estimate-only` | say how long the whole run would take with 2 and with 3 parents, and stop. Give no `<run>`: nothing is written, and no Java is needed |
 | `--progress json` | also write the progress to standard error |
 | `--classpath`, `--java` | as for [`export`](export-mtheory.md) |
 
@@ -238,6 +241,9 @@ many groups there are, the share of the tested rows in the largest one, and how 
  "dates": null, "random_days": null,
  "says": {"headline": "It predicts 6 of your 7 columns better than their overall frequencies.", "notes": ["…"]}}
 ```
+
+`check.links_proposed` is only there when a link waits for your decision: its columns aren't in the model (`not_learned`). `check.link_choices` has, for each
+such table, the entry of `choices.json` that confirms its links and the one that gives them up. See [own-data.md](own-data.md).
 
 `label` is `better`, `worse`, `not-clear`, `no-better` or `untested`. `low` and `high` are `null` below 10 groups. `level` is the range's, in
 percent. `score` says which gain `label` is about: `given_all`, given everything else that is known. `parents` is the gain from the parents only, with `label_from_parents`, and `over_one_row` compares that

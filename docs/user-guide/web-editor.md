@@ -178,6 +178,12 @@ Click a node's name to open its inspector on the right.
 Decision nodes (D) and utility nodes (U) build influence diagrams. A decision's card shows the expected
 utility of each option, with the best one in bold. A utility node has one row of values per combination
 of its parents' states, edited in its inspector. Observing a decision's option fixes that decision.
+If two options are equally good, both are in bold.
+
+For a decision that comes after another open one, the number of an option is the best expected utility you can still reach
+if you settle on this option now, whatever you learn before, and choose the best option everywhere else. Make the decisions
+in their order, and each one shows what to choose then.
+
 An option that says **impossible** can't be true together with the evidence, so it has no expected utility.
 Once you have observed one of its options, the others show **–**: nothing is computed for an option that wasn't chosen.
 
@@ -256,7 +262,7 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
   The jar and the compose file listen on `127.0.0.1` only, and the server refuses to start on another
   address unless you set `unbbayes.web.allow-remote=true`. The exception is the public copy (see
   **Try it online** at the top of this page): it has no login either, so anyone with a network's link
-  can open and edit it. Deleting is turned off there, and one internet connection is capped at 50 open
+  can open and edit it. Deleting is turned off there, and one internet connection is capped at 60 open
   editors and 60 new networks in a row, then 10 a minute. Its network list shows only curated gallery models, none yet
   (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, from Web 1.0.0-rc5), so no one can find your networks by listing,
   but a link still opens its network. The start page also lists the networks your browser opened. If you run

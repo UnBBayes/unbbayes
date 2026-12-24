@@ -222,8 +222,13 @@ UnBBayes", ele usou o servidor.) Duas formas de tornar isso confiável:
 
     > Para perguntas de probabilidade, use as ferramentas do UnBBayes.
 
-Confira sempre: a resposta deve mostrar "Used UnBBayes" no Claude Desktop, ou linhas `[tool]` no Claude Code. A
-versão 1.1 vai facilitar a escolha do servidor pelo modelo (uma ferramenta em forma de pergunta, descrições mais
+Confira sempre: a resposta deve mostrar "Used UnBBayes" no Claude Desktop, ou linhas `[tool]` no Claude Code.
+A partir do MCP 1.4.0, o servidor também pode manter um [registro de chamadas](guia-mcp.md#configurações). No Claude Desktop,
+abra Settings → Extensions → UnBBayes e escreva `~/Documents/unbbayes-calls.jsonl` em *Call log file*. Faça a sua pergunta e
+abra esse arquivo: ele tem uma linha para cada ferramenta que o Claude chamou. Um arquivo vazio quer dizer que os números não
+são do UnBBayes.
+
+A versão 1.1 vai facilitar a escolha do servidor pelo modelo (uma ferramenta em forma de pergunta, descrições mais
 claras e um teste de seleção de ferramentas; issues #1494, #1495 e #1496).
 
 ## 8. A partir do ChatGPT e do claude.ai
@@ -398,6 +403,8 @@ você confie nos números que tem; nesse caso, escolha o peso por quantos casos 
 
 - O [guia do usuário](guia-mcp.md): cada grupo de ferramentas com um exemplo, as configurações, os limites e o
   que fazer quando algo dá errado.
+- [Junte o que um especialista sabe com poucos dados](tutorial-mcp-especialista-dados.md): os seus arcos, com números seus e
+  dos dados, e quantos dados bastam.
 - A [demonstração médica](demo-medico.md): a mesma ideia com números publicados e um script que os confere.
 - A [página de instalação](servidor-mcp.md): o modo HTTP para ChatGPT e claude.ai, outros clientes e como os
   downloads são feitos.

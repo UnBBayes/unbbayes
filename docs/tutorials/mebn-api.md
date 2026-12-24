@@ -103,7 +103,7 @@ public class MebnQuery {
         print(ssbn);
     }
 
-    /** Runs the query; the SSBN algorithm prints a trace on standard output, so that is muted meanwhile. */
+    /** Runs the query; old versions of the algorithm print a trace on standard output, so that is muted meanwhile. */
     private static SSBN quietly(MEBNQueryService service, MultiEntityBayesianNetwork mtheory, KnowledgeBase kb,
             Query query) throws Exception {
         PrintStream out = System.out;
@@ -174,12 +174,6 @@ On Windows, separate the class path with `;` instead of `:`. Before its own line
 harmless. To keep the loader's lines out of the standard output, add `-Dlog4j.configuration=file:/dev/null`
 after `java`.
 
-!!! note "`KnowledgeBase_Situation1.plm` not found?"
-    MEBN plug-in zips up to version 1.20.18 leave this file out
-    ([#569](https://github.com/UnBBayes/unbbayes/issues/569)). Download
-    [KnowledgeBase_Situation1.plm](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm)
-    into `$M/examples/mebn/StarTrek/`.
-
 ```text title="Output"
 Loaded 16 entities and 36 findings.
 Situation 1, an SSBN of 38 nodes:
@@ -220,10 +214,11 @@ With StarshipClass(ST3) = Freighter:
 
 These are the probabilities of steps 3 and 4 of [the GUI tutorial](mebn.md), with every state.
 
-!!! note "74.58 % instead of 74.43 %?"
-    You have MEBN 1.23.1 or earlier. The example model of those versions has a typing mistake in the script of
-    `SRDistance`, so a sensor report says nothing about the distance of a ship. MEBN 1.24.0 corrects it
-    ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)).
+!!! note "74.51 % or 74.58 % instead of 74.43 %?"
+    You have an earlier version of MEBN: 1.23.3 answers 74.51 %, and 1.23.2 and older answer 74.58 %. Their example model has a
+    typing mistake in the script of `SRDistance`, so a sensor report says nothing about the distance of a ship
+    ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)). Versions before 1.23.3 also change the order of the time steps when they
+    load the situation ([#3311](https://github.com/UnBBayes/unbbayes/issues/3311)). MEBN 1.24.0 has neither fault.
 
 ## How it works
 
@@ -237,8 +232,8 @@ These are the probabilities of steps 3 and 4 of [the GUI tutorial](mebn.md), wit
    `executeQuery` fills the knowledge base again from the MTheory (so findings added since count), builds the
    SSBN with the generator, and compiles it. `LaskeySSBNGenerator` is the editor's **Default Algorithm**.
    The SSBN's nodes are ordinary `ProbabilisticNode`s, named `<RandomVariable>__<argument>_<argument>`.
-   The algorithm prints a trace on standard output
-   ([#557](https://github.com/UnBBayes/unbbayes/issues/557)); the program mutes it while it runs.
+   Old versions of the algorithm print a long trace on standard output
+   ([#557](https://github.com/UnBBayes/unbbayes/issues/557)), so the program mutes it while the query runs.
 4. **Add a finding.** A `RandomVariableFinding` (a random variable, its arguments and a state) added to the
    resident node is what **Add finding** in the findings pane creates. The next query sees it.
 
@@ -537,7 +532,7 @@ From version 1.22.0 the MEBN plug-in has `HeadlessMebn`, which does the steps of
 it opens the MTheory and its situation file once, and each `query` builds the SSBN with the Default Algorithm and
 returns, for each question, the states with their probabilities. No window opens, and the findings you pass count for
 that call only. In 1.22.0, a query whose SSBN cannot be built can make later calls in the same program fail;
-the next MEBN release fixes this (#1771). Here it asks which kind of object `Obj1` is in the
+MEBN 1.23.0 fixes this ([#1771](https://github.com/UnBBayes/unbbayes/issues/1771)). Here it asks which kind of object `Obj1` is in the
 *VehicleIdentification* example, first with the situation file alone, then with an image report that says the
 object looks wheeled.
 
@@ -631,6 +626,21 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
   `(ASSERT (TIMESTEP_LABEL T4))`, the first one first. From MEBN 1.24.0 a question that needs the step before
   stops, and the message names the steps. In a call to `query` its code is `SSBN_FAILED`. Other questions are
   answered. A PR-OWL file (`.owl`) doesn't keep the order, so open the `.ubf` file beside it.
+- **A `.ubf` file with something missing.** From MEBN 1.24.0, steps that the `.owl` file has and the `.ubf` file
+  doesn't name stay in the model without an order. `getOpeningNotices()` on the opened
+  `MultiEntityBayesianNetwork` names them, and says when the file ends too early; it is empty for a complete
+  file. The same text goes to the error stream
+  ([#3584](https://github.com/UnBBayes/unbbayes/issues/3584)).
+- **Lines of the situation file that can't be used.** From MEBN 1.24.0, `result.getKnowledgeBaseProblems()` lists them, each with
+  its number and the reason: for example a value that isn't one of the node's states, or two values for the same entities, of which
+  neither is used. A file with another value than a finding on the model itself is the error `BAD_INPUT`, so a program that ran
+  before can stop here ([#3388](https://github.com/UnBBayes/unbbayes/issues/3388)).
+- **Warnings.** From MEBN 1.24.0, `result.getWarnings()` says what may make an answer wrong although it was computed, for example a
+  table that names a variable its MFrag doesn't have ([#3472](https://github.com/UnBBayes/unbbayes/issues/3472)). Look at both
+  lists before you trust an answer.
+- **Limits of conditions.** The search for the entities that fulfil a condition can miss some, without a message or a warning:
+  [What a condition can say](mebn.md#what-a-condition-can-say) says when
+  ([#3595](https://github.com/UnBBayes/unbbayes/issues/3595)).
 - **More in the result.** `result.toJson()` gives the whole answer as JSON, with the SSBN's size and SHA-256
   hashes of the model, the situation and the findings. `new HeadlessMebn.Options()` switches pruning off, caps
   the cells of the largest clique (`maxCells`, the guard to set on large models), sets a time limit or adds a
@@ -639,8 +649,8 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
   JSON file and prints the JSON result. The [library guide](../developer/library.md) describes it and the
   options.
 - **What it does not read yet.** PR-OWL 2 files (step 2 of
-  [#358](https://github.com/UnBBayes/unbbayes/issues/358)). A few shipped examples answer no headless query
-  yet ([#2480](https://github.com/UnBBayes/unbbayes/issues/2480)).
+  [#358](https://github.com/UnBBayes/unbbayes/issues/358)). A few shipped examples are unfinished
+  models and answer no query; the error names what is missing ([#2480](https://github.com/UnBBayes/unbbayes/issues/2480)).
 
 ## Stop a query that takes too long
 

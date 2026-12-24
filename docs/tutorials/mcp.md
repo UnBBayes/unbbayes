@@ -224,6 +224,10 @@ the extension, Claude answered the mammogram question by its own arithmetic and 
     > For probability questions, use the UnBBayes tools.
 
 Check every time: the answer should show "Used UnBBayes" in Claude Desktop, or `[tool]` lines in Claude Code.
+From MCP 1.4.0 on, the server can also keep a [call log](../user-guide/mcp.md#settings). In Claude Desktop, open Settings →
+Extensions → UnBBayes and type `~/Documents/unbbayes-calls.jsonl` under *Call log file*. Ask your question, then open that
+file: it has one line for each tool Claude called. An empty file means that the numbers are not from UnBBayes.
+
 Version 1.1 will make the server easier for the model to pick (a question-shaped tool, clearer tool
 descriptions and a tool-selection test; issues #1494, #1495 and #1496).
 
@@ -396,6 +400,8 @@ unless you trust the numbers you have, and then choose it by how many cases they
 
 - The [user guide](../user-guide/mcp.md): every group of tools with an example, the settings, the limits and
   what to do when something goes wrong.
+- [Combine what an expert knows with a small table of data](mcp-expert-data.md): your arcs, with numbers from you and from
+  the data, and how much data is enough.
 - The [medical base-rate demo](../developer/mcp-demo-medical.md): the same idea with published numbers and a
   script that checks them.
 - The [install page](../developer/mcp-server.md): HTTP mode for ChatGPT and claude.ai, other clients, and

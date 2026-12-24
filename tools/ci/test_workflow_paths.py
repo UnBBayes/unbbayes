@@ -113,6 +113,10 @@ class PathFilterTest(unittest.TestCase):
         self.check(["docs/tutorials/mcp.md"], False, True, False)
         self.check(["docs/pt/tutorial-mcp.md"], False, True, False)
         self.check(["docs/assets/mcp-tutorial/learning/trains.csv"], False, True, False)
+        # demo_expert_data.py runs the calls of the worked example and compares its numbers (#1010)
+        self.check(["docs/tutorials/mcp-expert-data.md"], False, True, False)
+        self.check(["docs/pt/tutorial-mcp-especialista-dados.md"], False, True, False)
+        self.check(["docs/assets/mcp-tutorial/expert-data/expert.net"], False, True, False)
 
     def test_core_source_runs_web_and_mcp_not_python(self):
         self.check(["src/main/java/unbbayes/prs/bn/ProbabilisticNetwork.java"], True, True, False)

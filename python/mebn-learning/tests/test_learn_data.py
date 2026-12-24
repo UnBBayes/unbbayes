@@ -5,6 +5,7 @@ import csv
 import importlib.util
 import json
 import re
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -1074,7 +1075,12 @@ def test_a_zero_has_no_minus():
 def test_groups_of_numbers_are_in_words_in_the_report_and_exact_in_its_json(tmp_path):
     rng = np.random.default_rng(0)
     rows = [
-        {"id": i, "Kind": "xy"[i % 2], "Size": round(float(rng.normal(1000 * (i % 2), 300)), 2), "Year": 1980 + i % 40}
+        {
+            "id": i,
+            "Kind": "xy"[i % 2],
+            "Size": round(float(rng.normal(1000 * (i % 2), 300)), 2),
+            "Year": 1980 + 20 * (i % 2) + i % 25,
+        }
         for i in range(300)
     ]
     source = write(tmp_path / "t", {"T": rows}, {"T": "id"}, [])
@@ -1102,7 +1108,11 @@ def test_groups_of_numbers_are_in_words_in_the_report_and_exact_in_its_json(tmp_
         assert cli.main([command, str(few), str(data.parent if command == "check-data" else data)]) == 0
         assert not (data / "groups.json").exists()
     assert cuts["T.Year"]["years"] is True and "group" not in columns["T.Kind"]["picks"][0]
-    # Years have no comma, as in check-data (#3561)
+    # Years have no comma, as in check-data (#3561), also in the picks of a whole run
+    years = columns["T.Year"]["picks"]
+    assert len(years) == 3 and all(p["group"]["years"] is True for p in years)
+    assert all(f"| T.Year | {x} | " in text for x in owndata.group_names(cuts["T.Year"]["cuts"], True))
+    assert not any("," in line.split("|")[2] for line in text.splitlines() if line.startswith("| T.Year | "))
     year = [
         {"value": "v", "rows": 1, "found": 1, "at_random": 1.0, "group": g | {"years": True}}
         for g in owndata.group_limits([1999.0, 2004.0])
@@ -1231,6 +1241,43 @@ def test_it_asks_before_a_long_run(tmp_path, capsys):
     assert "memory" in capsys.readouterr().err and not out.exists()
     limits = learndata.Limits(minutes=1e-9, go_ahead=True)
     assert learndata.run(source, out, runner=exported, limits=limits) == 0
+
+
+def test_the_estimate_alone_needs_no_folder_and_no_java(tmp_path, monkeypatch, capsys):
+    """For the window's page of columns (#3019): the time with 2 and with 3 parents, and the limits that each would pass."""
+    monkeypatch.setattr(learndata, "java_runner", lambda *a: pytest.fail("it looked for Java"))
+    source = shutil.copytree(PICTURES / "vehicle-60", tmp_path / "tables")
+    monkeypatch.chdir(tmp_path)
+    before = sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*"))
+
+    def said(*more) -> list[dict]:
+        assert cli.main(["learn-data", str(source), "--estimate-only", "--progress", "json", *more]) == 0
+        return [json.loads(x) for x in capsys.readouterr().err.splitlines() if x.startswith("{")]
+
+    events = said()
+    assert [(e.get("step"), e["state"]) for e in events if e["state"] == "done"] == [
+        ("check", "done"),
+        ("estimate", "done"),
+        (None, "done"),
+    ]
+    found = next(e["detail"] for e in events if e.get("step") == "estimate" and e["state"] == "done")
+    assert found["max_parents"] == 2 and found["computer_memory"] == estimate.computer_memory()
+    assert 0 < found["parents"]["2"]["seconds"] and set(found["parents"]) == {"2", "3"}
+    assert (found["over"], found["over_with"]) == ([], {"2": [], "3": []})
+    # A limit between the two: only 3 parents would pass it, whichever number is chosen
+    bytes_ = [found["parents"][k]["bytes"] for k in "23"]
+    assert bytes_[0] < bytes_[1]
+    share = str(sum(bytes_) / 2 / estimate.computer_memory())
+    for chosen, over in (("2", []), ("3", ["memory"])):
+        events = said("--limit-memory", share, "--max-parents", chosen)
+        found = next(e["detail"] for e in events if e.get("step") == "estimate" and e["state"] == "done")
+        assert (found["over"], found["over_with"]) == (over, {"2": [], "3": ["memory"]})
+    assert sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*")) == before
+    for wrong in ([], [str(tmp_path / "run"), "--estimate-only"], ["--estimate-only", "--continue"]):
+        with pytest.raises(SystemExit) as e:
+            cli.main(["learn-data", str(source), *wrong])
+        assert e.value.code == 2
+    assert not (tmp_path / "run").exists()
 
 
 def test_the_estimate_counts_the_learnings_of_the_rounds(tmp_path, monkeypatch):

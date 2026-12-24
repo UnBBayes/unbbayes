@@ -2,6 +2,7 @@
 
 import argparse
 import importlib.util
+import os
 import re
 import zipfile
 from pathlib import Path
@@ -19,17 +20,56 @@ PLUGIN_XML = ROOT / "modules" / "unbbayes.learning.mebn" / "plugins" / "unbbayes
 
 def test_the_committed_plugin_xml_names_its_version_and_one_code_library():
     version, library = build_plugin_zip.plugin_descriptor(PLUGIN_XML.read_text(encoding="utf-8"))
-    assert version == "0.2.0"
+    assert version == "0.3.0"
     assert library.startswith("unbbayes.learning.mebn-") and library.endswith(".jar")
 
 
+def _is_release_run(env) -> bool:
+    """Whether CI checks a mebn-learning release: a pull request into its release branch, a push to that branch, or its
+    tag (#2938). Only the target counts. A merge-back branch is named ``release/...`` too but goes into main, and other
+    products' release branches carry this module between its own releases; ``-SNAPSHOT`` is right in both."""
+    target = env.get("GITHUB_BASE_REF") or env.get("GITHUB_REF_NAME") or ""
+    return target.startswith(("release/mebn-learning-", "mebn-learning-v"))
+
+
+@pytest.mark.parametrize(
+    ("env", "release"),
+    [
+        ({"GITHUB_BASE_REF": "release/mebn-learning-0.3.0", "GITHUB_REF_NAME": "9/merge"}, True),
+        ({"GITHUB_BASE_REF": "", "GITHUB_REF_NAME": "release/mebn-learning-0.3.0"}, True),
+        ({"GITHUB_BASE_REF": "", "GITHUB_REF_NAME": "mebn-learning-v0.3.0"}, True),
+        ({}, False),  # a local run
+        ({"GITHUB_BASE_REF": "", "GITHUB_REF_NAME": "main"}, False),
+        ({"GITHUB_BASE_REF": "main", "GITHUB_HEAD_REF": "mebn-learning/2938-snapshot"}, False),
+        ({"GITHUB_BASE_REF": "main", "GITHUB_HEAD_REF": "release/mebn-learning-0.3.0-back-merge"}, False),
+        ({"GITHUB_BASE_REF": "release/web-1.1.0", "GITHUB_REF_NAME": "9/merge"}, False),
+    ],
+)
+def test_only_a_mebn_learning_release_branch_or_tag_is_a_release_run(env, release):
+    assert _is_release_run(env) is release
+
+
+def _check_no_snapshot(version, env):
+    if _is_release_run(env):
+        assert "SNAPSHOT" not in version, f"{version}: a release needs tools/release/set_versions.py without --suffix"
+
+
+def test_a_snapshot_version_fails_on_a_release_run_only():
+    _check_no_snapshot("0.3.0-SNAPSHOT", {"GITHUB_BASE_REF": "main"})
+    _check_no_snapshot("0.3.0", {"GITHUB_REF_NAME": "mebn-learning-v0.3.0"})
+    for env in ({"GITHUB_BASE_REF": "release/mebn-learning-0.3.0"}, {"GITHUB_REF_NAME": "mebn-learning-v0.3.0"}):
+        with pytest.raises(AssertionError, match="SNAPSHOT"):
+            _check_no_snapshot("0.3.0-SNAPSHOT", env)
+
+
 def test_the_committed_pom_and_plugin_xml_name_the_same_jar():
-    """#1761: the module's version (set by tools/release/set_versions.py) names the code library. On main it ends in -SNAPSHOT;
-    a release's build refuses that (``build`` compares the pom with the tag, ``check_release_zip`` looks in the zip)."""
+    """#1761: the module's version (set by tools/release/set_versions.py) names the code library, with no -SNAPSHOT in a
+    release; main carries the next development version, with it (#2938)."""
     pom = (PLUGIN_XML.parents[2] / "pom.xml").read_text(encoding="utf-8")
     version = build_plugin_zip.pom_version(pom)
     plugin_version, library = build_plugin_zip.plugin_descriptor(PLUGIN_XML.read_text(encoding="utf-8"))
-    assert version in (plugin_version, f"{plugin_version}-SNAPSHOT")
+    _check_no_snapshot(version, os.environ)
+    assert plugin_version == version.removesuffix("-SNAPSHOT")  # as set_versions.py writes it for every plug-in
     assert library == f"unbbayes.learning.mebn-{version}.jar"
 
 

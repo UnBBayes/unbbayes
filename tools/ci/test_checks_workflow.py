@@ -35,7 +35,7 @@ class ChecksWorkflowTest(unittest.TestCase):
 
     def test_the_three_checks_are_named_steps(self):
         names = [name for name, _ in self.steps]
-        for check in ("private-paths", "doc-links", "release-kit", "version-steps"):
+        for check in ("private-paths", "doc-links", "release-kit", "release-checks"):
             self.assertIn(check, names)
 
     def test_every_step_after_the_checkout_runs_even_if_an_earlier_one_failed(self):
@@ -46,7 +46,7 @@ class ChecksWorkflowTest(unittest.TestCase):
 
     def test_the_checks_still_run_the_same_scripts(self):
         for script in ("tools/checks/private_paths.py", "tools/checks/doc_links.py", "tools/checks/release_kit.py",
-                       "tools/release/check_version_steps.py",
+                       "tools/release/release_checks.py pull-request", "tools/release/check_latest.py --flags",
                        "unittest discover tools/checks", "unittest discover -s tools/ci -p 'test_*.py'", "mkdocs build --strict"):
             self.assertIn(script, self.text)
 

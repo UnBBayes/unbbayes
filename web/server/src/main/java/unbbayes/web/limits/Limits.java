@@ -29,8 +29,8 @@ public record Limits(int networks, int createPerMinute, int editsPerSecond, int 
 		long storageBytes, int bodyBytes, long compileCells, int openNetworks, int idleMinutes, boolean trustProxy) {
 
 	/** The defaults, as in the issue's table. */
-	public static final Limits DEFAULTS = new Limits(200, 10, 20, 50, 10, 50, 60, 100, 300, 20_000, 1L << 30, 1 << 20,
-			10_000_000L, 50, 30, false);
+	public static final Limits DEFAULTS = new Limits(200, 10, 20, 50, 10, 60, 60, 50, 150, 20_000, 1L << 30, 1 << 20,
+			10_000_000L, 150, 30, false);
 
 	/** A copy with another network cap, for tests. */
 	public Limits withNetworks(int value) {

@@ -14,18 +14,20 @@ from __future__ import annotations
 import json
 import re
 import tempfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
 from . import mtheory
+from .core import describe_path
 from .dataio import read_dataset, schema_from_dict
-from .importer import GROUPS_FILE, KEYS_FILE
+from .importer import CELLS_FILE, GROUPS_FILE, KEYS_FILE, MERGED_FILE
 from .keys import key_part
 from .near import CannotCut, Near, Node, Question, key_words, known_values
 from .owndata import group_limits, group_names
 from .progress import Cancelled, run_program
 
 SCHEMA = "mebn-learning/answer/1"
+LIST_SCHEMA = "mebn-learning/known/1"
 TOO_BIG_TO_CHECK = "the network is too big for it"  # RoundTrip.whyUnchecked
 TOO_LARGE = "TOO_LARGE"  # Main.notBuiltCode: the only reason to ask again with fewer rows
 
@@ -108,7 +110,14 @@ class Keys:
 
 
 def ask(near: Near, asked: Node, known: Mapping[Node, int], run: Engine, max_rows: int | None = None) -> dict:
-    """The answer to one question, as ``docs/ask.md`` describes it. Raises :class:`NoAnswer`."""
+    """The answer to one question, with the numbers of the states and not their words. Raises :class:`NoAnswer`."""
+    return _ask(near, asked, known, run, max_rows)[0]
+
+
+def _ask(
+    near: Near, asked: Node, known: Mapping[Node, int], run: Engine, max_rows: int | None = None
+) -> tuple[dict, Question]:
+    """The answer, and the question that it answers: a smaller one than was asked when rows were left out."""
     whole = near.question(asked, known)
     near.check_exact(whole)
     question = whole
@@ -140,7 +149,7 @@ def ask(near: Near, asked: Node, known: Mapping[Node, int], run: Engine, max_row
             answer = _run(near, question, run)
         if not answer["built"]:
             question, answer = smallest, last
-    return _record(near, whole, question, answer)
+    return _record(near, whole, question, answer), question
 
 
 def _run(near: Near, question: Question, run: Engine) -> dict:
@@ -172,6 +181,142 @@ def _record(near: Near, whole: Question, question: Question, answer: dict) -> di
     }
 
 
+class Tables:
+    """The data folder and the theory learned from it, with what the user calls every value."""
+
+    def __init__(self, data: Path, theory: Path):
+        schema, _order, skel, values = read_dataset(data)
+        learned = json.loads(Path(theory).read_text(encoding="utf-8"))
+        of = schema_from_dict(learned["schema"])[0]
+        if (of.types, of.fks, of.attrs, of.subs) != (schema.types, schema.fks, schema.attrs, schema.subs):
+            raise ValueError(f"{theory} was not learned from {data}: the tables, links or columns are not the same")
+        self.schema, self.values, self.families = schema, values, learned["families"]
+        self.near, self.keys = Near(schema, skel, learned), Keys(data, skel.n)
+        self.near.key_of = self.keys.key
+
+        def read(name: str) -> dict:
+            file = Path(data) / name
+            return json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {}
+
+        self.labels = read("labels.json")  # what each state is called in the tables; 'import' writes it
+        self.groups, self.merged = read(GROUPS_FILE), read(MERGED_FILE)  # only check-data writes these three
+        self.cells = read(CELLS_FILE)
+
+    def column(self, name: str) -> str:
+        """The attribute that ``name`` means, also in the spelling of the exported model."""
+        by_name = {mtheory.identifier(a.name): a.name for a in self.schema.attrs}
+        if mtheory.identifier(name) not in by_name:
+            raise ValueError(f"the tables have no {name!r}: they have {', '.join(sorted(by_name.values()))}")
+        return by_name[mtheory.identifier(name)]
+
+    def asked(self, node: str, row: str | list[str]) -> Node:
+        attr = self.column(node)
+        etype = self.near.type_of[attr]
+        if isinstance(row, list):
+            return attr, self.keys.row(etype, row)
+        return attr, row_number(row, etype, self.near.skel.n[etype])
+
+    def known(self, observe: list[str] | None) -> dict[Node, int]:
+        return known_values(self.schema, self.values, None if observe is None else [self.column(a) for a in observe])
+
+    def changes(self, file: Path, asked: Node) -> dict[Node, int | None]:
+        """``--known``: the values that the user left out (None) or changed, with the number of the state."""
+        try:
+            entries = json.loads(Path(file).read_text(encoding="utf-8"))
+        except ValueError as e:
+            raise ValueError(f"{file} isn't JSON: {e}") from None
+        if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+            raise ValueError(f"{file} isn't a list of values, as docs/ask.md describes it")
+        found: dict[Node, int | None] = {}
+        for e in entries:
+            if wrong := {"node", "row", "state_number"} ^ e.keys():
+                raise ValueError(f"{file}: each value has node, row and state_number, and nothing else: {min(wrong)}")
+            attr = self.column(str(e["node"]))
+            i, state, rows = e["row"], e["state_number"], self.near.skel.n[self.near.type_of[attr]]
+            if type(i) is not int or not 0 <= i < rows:
+                raise ValueError(f"{file}: {attr} has no row {i!r}: give a number from 0 to {rows - 1}")
+            if state is not None and (type(state) is not int or not 0 <= state < self.near.states[attr]):
+                raise ValueError(
+                    f"{file}: {attr} has no state {state!r}: give a number from 0 to {self.near.states[attr] - 1}"
+                )
+            if (attr, i) == asked:
+                raise ValueError(f"{file}: {attr} of this row is what you ask about, so it can't be given")
+            if (attr, i) in found:
+                raise ValueError(f"{file}: {attr} of row {i} is there twice")
+            found[attr, i] = state
+        return found
+
+    def names(self, attr: str) -> tuple[list, list[dict | None] | None]:
+        """What the states of a column are called, state k first, or their numbers when nothing says it; and the exact limits of each
+        when it has numbers in groups."""
+        if attr not in self.labels:
+            return list(range(self.near.states[attr])), None
+        names = [str(x) for x in self.labels[attr]]
+        if attr not in self.groups:
+            return names, None
+        cuts = self.groups[attr]["cuts"]
+        limits = group_limits(cuts)
+        names[: len(limits)] = group_names(cuts, self.groups[attr].get("years", False))
+        return names, [*limits, *[None] * (len(names) - len(limits))]  # the state "missing" has none
+
+    def said(self, node: Node, state: int) -> dict:
+        """One value in words, with the exact limits of its group."""
+        names, limits = self.names(node[0])
+        return {
+            "state": names[state],
+            "state_number": state,
+            **({"limits": limits[state]} if limits and limits[state] else {}),
+        }
+
+    def in_tables(self, node: Node) -> dict:
+        """What the tables have there: the state, and the cell itself where the state doesn't show it."""
+        attr, i = node
+        cell = {"cell": self.cells[attr][i]} if attr in self.cells else {}
+        return {**self.said(node, int(self.values[attr][i])), **cell}
+
+    def value(self, node: Node, known: Mapping[Node, int], changes: Mapping[Node, int | None]) -> dict:
+        """A known value, or one that was left out: ``changed`` when it isn't the one in the tables."""
+        mine = self.in_tables(node)
+        state = known.get(node, mine["state_number"])
+        if node in changes and state != mine["state_number"]:
+            return {**_row(self.near, *node), **self.said(node, state), "changed": True, "in_tables": mine}
+        return {**_row(self.near, *node), **mine}
+
+    def other(self, attrs: Iterable[str]) -> dict:
+        """For each of these columns with rare values in one state: its number, how many values there are, and their names."""
+        found = {}
+        for a in sorted(set(attrs) & self.merged.keys()):
+            m = self.merged[a]
+            found[a] = {"state_number": m["state"], "different": m["different"], "values": m["values"]}
+        return found
+
+    def cases(self, q: Question, top: int) -> list[dict] | None:
+        """How many rows of the tables each number behind the answer was learned from, when the asked value is its most likely
+        state. Values read from the same line of a table are one entry. ``cases`` is null when the line hangs on a value that
+        isn't known. None for a theory without the counts."""
+        near, lines = self.near, {}
+        for node in near.read_from(q):
+            place, says = near.line(node, {**q.known, q.asked: top})
+            lines.setdefault((node[0], place), [says, 0])[1] += 1
+        found = []
+        for (attr, place), (says, count) in lines.items():
+            rows = self.families[attr]["map"].get("rows")
+            if rows is None:
+                return None
+            when = [
+                {
+                    "node": of,
+                    "link": describe_path(self.schema, near.type_of[attr], path),
+                    "is": how,
+                    "state": self.names(of)[0][state],
+                }
+                for path, of, how, state in says
+            ]
+            learned = {"cases": None, "low": None} if place is None else {k: rows[place][k] for k in ("cases", "low")}
+            found.append({"node": attr, "values": count, "when": when, **learned})
+        return found
+
+
 def ask_file(
     data: Path,
     theory: Path,
@@ -182,65 +327,97 @@ def ask_file(
     max_rows: int | None = None,
     classpath: str | None = None,
     java: str | None = None,
+    changed: Path | None = None,
+    before: bool = False,
 ) -> dict:
     """``mebn-learning ask``: writes the answer to ``out``, and nothing when there is none. ``row`` is the number (or entity
-    name) of the row, or the list of the cells of its key."""
-    schema, _order, skel, values = read_dataset(data)
-    learned = json.loads(Path(theory).read_text(encoding="utf-8"))
-    of = schema_from_dict(learned["schema"])[0]
-    if (of.types, of.fks, of.attrs, of.subs) != (schema.types, schema.fks, schema.attrs, schema.subs):
-        raise ValueError(f"{theory} was not learned from {data}: the tables, links or columns are not the same")
-    near, keys = Near(schema, skel, learned), Keys(data, skel.n)
-    near.key_of = keys.key
-    by_name = {mtheory.identifier(a.name): a.name for a in schema.attrs}
-    unknown = [a for a in [node, *(observe or [])] if mtheory.identifier(a) not in by_name]
-    if unknown:
-        raise ValueError(f"the tables have no {unknown[0]!r}: they have {', '.join(sorted(by_name.values()))}")
-    attr = by_name[mtheory.identifier(node)]
-    etype = near.type_of[attr]
-    known = known_values(schema, values, None if observe is None else [by_name[mtheory.identifier(a)] for a in observe])
-    asked = attr, keys.row(etype, row) if isinstance(row, list) else row_number(row, etype, skel.n[etype])
-    answer = ask(near, asked, known, engine(theory, classpath, java), max_rows)
-    labels = Path(data) / "labels.json"  # what each state is called in the tables; 'import' writes it
-    if labels.is_file():
-        groups = Path(data) / GROUPS_FILE  # only check-data writes it
-        _label(
-            answer,
-            json.loads(labels.read_text(encoding="utf-8")),
-            json.loads(groups.read_text(encoding="utf-8")) if groups.is_file() else {},
-        )
+    name) of the row, or the list of the cells of its key. ``changed`` is the file of ``--known``. With ``before``, the file also
+    has the answer when nothing is known but the links."""
+    tables = Tables(data, theory)
+    asked = tables.asked(node, row)
+    changes = tables.changes(changed, asked) if changed else {}
+    known = _with(tables.known(observe), changes)
+    run = engine(theory, classpath, java)
+    answer, q = _ask(tables.near, asked, known, run, max_rows)
+    top = max(range(len(answer["probabilities"])), key=answer["probabilities"].__getitem__)
+    names, limits = tables.names(asked[0])
+    if asked[0] in tables.labels:
+        answer["states"] = names
+    if limits:
+        answer["limits"] = limits
+    answer["known"] = [tables.value(n, q.known, changes) for n in sorted(q.known)]
+    answer["in_tables"] = tables.in_tables(asked)
+    answer["other"] = tables.other([asked[0], *(a for a, _ in q.known)])
+    answer["cases"] = tables.cases(q, top)
+    if before:
+        try:
+            alone = ask(tables.near, asked, {}, run, max_rows)
+            answer["before"] = {k: alone[k] for k in ("probabilities", "calculation", "rows")}
+        except NoAnswer as e:  # the answer itself stands
+            answer["before"] = {"no_answer": str(e)}
+    _write(out, answer)
+    return answer
+
+
+def list_file(
+    data: Path,
+    theory: Path,
+    node: str,
+    row: str | list[str],
+    out: Path,
+    observe: list[str] | None = None,
+    changed: Path | None = None,
+) -> dict:
+    """``mebn-learning ask --list``: writes what is known near the row, without asking and without Java. It has the values that the
+    answer rests on (``used``), the others of the same rows, and what the user left out or changed. When a value is left out, others
+    that it stood in front of can matter, so the list is made again with the same ``--known`` file."""
+    tables = Tables(data, theory)
+    asked = tables.asked(node, row)
+    changes = tables.changes(changed, asked) if changed else {}
+    known = _with(tables.known(observe), changes)
+    near = tables.near
+    q = near.question(asked, known)
+    rows = {near.row(n) for n in (asked, *q.known)}
+    beside = {(a.name, i) for a in tables.schema.attrs for etype, i in rows if a.etype == etype}
+    nodes = sorted((q.known.keys() | changes.keys() | beside) - {asked})
+    columns = {}
+    for a in sorted({asked[0], *(a for a, _ in nodes)}):
+        names, limits = tables.names(a)
+        columns[a] = {"states": names, **({"limits": limits} if limits else {})}
+    found = {
+        "schema": LIST_SCHEMA,
+        **_row(near, *asked),
+        "in_tables": tables.in_tables(asked),
+        "known": [{**tables.value(n, known, changes), "used": n in q.known, "left_out": n not in known} for n in nodes],
+        "columns": columns,
+        "other": tables.other(columns),
+    }
+    _write(out, found)
+    return found
+
+
+def _with(known: dict[Node, int], changes: Mapping[Node, int | None]) -> dict[Node, int]:
+    """The known values after the user's changes: None takes one away."""
+    return {n: s for n, s in {**known, **changes}.items() if s is not None}
+
+
+def _write(out: Path, record: dict) -> None:
     try:
-        Path(out).write_text(json.dumps(answer, indent=1) + "\n", encoding="utf-8")
+        Path(out).write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
     except Cancelled:
         if Path(out).is_file():  # half an answer
             Path(out).unlink()
         raise
-    return answer
 
 
-def _label(answer: dict, labels: Mapping[str, list], groups: Mapping[str, dict]) -> None:
-    """Puts the tables' own words for the states. The engine's record is in the learner's order, state k first. A group of numbers is
-    named in words, with its exact limits in ``limits``."""
+def _called(record: Mapping) -> str:
+    """The asked value in words: its column, and its row by its own key when it's known."""
+    return f"{record['node']} of {key_words(record['key']) if record['key'] else record['entity']}"
 
-    def named(node: str) -> tuple[list[str], list[dict | None]]:
-        names, limits = [str(x) for x in labels[node]], []
-        if node in groups:
-            limits = group_limits(groups[node]["cuts"])
-            names[: len(limits)] = group_names(groups[node]["cuts"], groups[node].get("years", False))
-            limits += [None] * (len(names) - len(limits))  # the state "missing"
-        return names, limits
 
-    if answer["node"] in labels:
-        answer["states"], limits = named(answer["node"])
-        if limits:
-            answer["limits"] = limits
-    for k in answer["known"]:
-        if k["node"] in labels:
-            names, limits = named(k["node"])
-            place = k["state"]
-            k["state"] = names[place]
-            if limits and limits[place]:
-                k["limits"] = limits[place]
+def list_line(found: Mapping) -> str:
+    n = sum(k["used"] for k in found["known"])
+    return f"{_called(found)}: the answer rests on {n} known value{'' if n == 1 else 's'}"
 
 
 def line(answer: Mapping) -> str:
@@ -252,4 +429,4 @@ def line(answer: Mapping) -> str:
         if n
         else "calculated exactly from the learned model"
     )
-    return f"{answer['node']} of {key_words(answer['key']) if answer['key'] else answer['entity']}: {ps} ({how})"
+    return f"{_called(answer)}: {ps} ({how})"

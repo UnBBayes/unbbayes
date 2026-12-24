@@ -19,7 +19,9 @@ The new editor for MEBN models, built piece by piece (#2206). The design is in
 | `Evidence` | What the *Evidence* tab reads and changes in the model, without a window |
 | `KnowledgeBaseMenu` | The *Knowledge base* button's menu: loads, saves and clears evidence |
 | `LoadDialog` | The question which values win when a file has others than the model, and the list of what wasn't loaded |
-| `ClassicViews` | The classic MTheory view and table windows, on the same model, until the new ones are built |
+| `MapView`, `MapCanvas` | The *Map*: its buttons and zoom, and the cards and arrows on its canvas |
+| `MTheoryMap`, `MapLayout` | Which MFrag uses nodes of which other one, and where the cards and arrows go; both without a window |
+| `ClassicViews` | The classic table windows, on the same model, until the new ones are built |
 | `OptionsWindow` | The MEBN options: `ChoicePage` is a tab with a list to choose from, `OptionChoice` one line of it, `DefaultAlgorithmSettings` the default algorithm's settings |
 | `OptionStack` | Parts under each other whose texts wrap |
 | `EditorController` | What the canvas asks of its window; the commands are in `ModelController` of the MEBN module |

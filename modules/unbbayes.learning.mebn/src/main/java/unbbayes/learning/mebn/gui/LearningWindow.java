@@ -11,7 +11,9 @@ import java.awt.event.ActionListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.io.File;
+import java.io.IOException;
 import java.text.MessageFormat;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -25,6 +27,9 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * The MEBN Learning window (#3017, docs/design/mebn-learning-0.3.md): a start page with two ways to learn, then one page for each step,
@@ -47,10 +52,22 @@ public final class LearningWindow extends JPanel {
 	/** What starts, stops and starts the open run again, or null when it can't be. */
 	private LearnRun run;
 	private LearnPage learning;
+	/** What the open run's Quality page says, or null when it isn't open or its report can't be read. */
+	private QualityWords quality;
+	private QualityPage.Open qualityOpen = new QualityPage.Open();
+	/** Asks where to save the report. */
+	QualitySaver saver = QualitySaver.FILES;
 	private JPanel foot;
 	private JLabel status;
 	/** How the open run was when the window last looked. */
 	private StepState seen;
+	/** The user's tables, when the open run learns from them; else null. */
+	private TablesCheck tables;
+	private DataPage data;
+	/** <i>Edit keys…</i>, while it is open in place of {@link #data}. */
+	private KeysPage keys;
+	/** What the next step was opened with; other tables or choices close it again. */
+	private TablesCheck.Reading agreed;
 	/** The runs this window follows: one it opens again isn't followed twice. */
 	private final Set<RunModel> followed = Collections.newSetFromMap(new WeakHashMap<RunModel, Boolean>());
 	private final RunFolders folders;
@@ -84,7 +101,7 @@ public final class LearningWindow extends JPanel {
 		setBackground(Ui.palette().canvas());
 		start = new StartPage(words, Locale.getDefault(), host, locator, folders, installer, new StartPage.Choices() {
 			public void ownData(File tables) {
-				LearningWindow.this.open(new RunModel(LearningPaths.OWN_DATA, tables.getName()), null);
+				ownTables(tables);
 			}
 
 			public void check(File mtheory) {
@@ -117,6 +134,162 @@ public final class LearningWindow extends JPanel {
 		showStart();
 	}
 
+	/** Opens the user's own tables: reads them, and shows what was found. */
+	private void ownTables(File source) {
+		closeTables();
+		File program = locator.locate();
+		final TablesCheck check = new TablesCheck(source, places == null ? TablesCheck.places() : places,
+				fake != null ? fake : program == null ? null : Collections.singletonList(program.getPath()));
+		tables = check;
+		check.read();
+		check.addListener(new Runnable() {
+			public void run() {
+				if (tables == check) {
+					tablesChanged();
+				}
+			}
+		});
+		open(new RunModel(LearningPaths.OWN_DATA, source.getName()), null, null);
+	}
+
+	/** Where a test keeps the choices; null is the user's own place. */
+	File places;
+
+	private void closeTables() {
+		if (tables != null) {
+			tables.close();
+		}
+		tables = null;
+		data = null;
+		keys = null;
+		agreed = null;
+		askedForKeys = false;
+		deciding = null;
+	}
+
+	/** The window is gone: stops what only it waits for. A run that learns goes on. */
+	void close() {
+		closeTables();
+	}
+
+	/** @return the first step of the open run, when it is about the user's tables */
+	private Step dataStep() {
+		return tables == null ? null : model.getPath().steps().get(0);
+	}
+
+	/** The program started to read the user's tables, went on, or ended. */
+	private void tablesChanged() {
+		if (model == null || dataStep() == null) {
+			return; // it isn't open yet
+		}
+		TablesCheck.Reading reading = tables.getReading();
+		if (!tables.isBusy()) {
+			if (reading == null || !reading.isReady() || agreed != null && agreed != reading) {
+				agreed = null;
+				model.reopen(dataStep());
+			}
+			model.say(dataStep(), reading == null || reading.list("tables").isEmpty() ? null : say.data().size(reading));
+			if (!stateOpen(step)) {
+				show(dataStep());
+			}
+		}
+		rail.refresh(step);
+		if (step != dataStep()) {
+			return;
+		}
+		if (keys == null) {
+			if (!tables.isBusy() && reading != null && !reading.withoutKey().isEmpty() && !askedForKeys) {
+				askedForKeys = true;
+				editKeys(reading.withoutKey().get(0));
+				return;
+			}
+			if (!tables.isBusy() && nextLink()) {
+				return;
+			}
+			data.refresh();
+			refreshFoot();
+		}
+	}
+
+	private boolean stateOpen(Step s) {
+		return model.stateOf(s).isOpen();
+	}
+
+	/** Whether <i>Edit keys…</i> opened by itself for these tables. It does once; the page says what is missing after that. */
+	private boolean askedForKeys;
+
+	/** The tables whose waiting links were shown since <i>Decide…</i>, or null when the user isn't going through them. */
+	private List<String> deciding;
+
+	/** Opens <i>Edit keys…</i> for the next table with a link that waits. @return whether there was one */
+	private boolean nextLink() {
+		TablesCheck.Reading reading = tables.getReading();
+		for (JSONObject k : deciding == null || reading == null ? new ArrayList<JSONObject>() : reading.list("links")) {
+			String table = k.getString("table");
+			if (DataWords.isWaiting(k) && !deciding.contains(table)) {
+				deciding.add(table);
+				editKeys(table);
+				return true;
+			}
+		}
+		deciding = null;
+		return false;
+	}
+
+	private void editKeys(String table) {
+		if (keys != null) {
+			keys.close();
+		}
+		keys = new KeysPage(say.data(), tables, table, new KeysPage.Actions() {
+			public void changed() {
+				refreshFoot();
+			}
+
+			public void open(String other) {
+				editKeys(other);
+			}
+
+			public void leftOut() {
+				keys = null;
+				askedForKeys = false; // the next table without a key
+				show(dataStep());
+			}
+		});
+		show(dataStep());
+	}
+
+	private void leaveKeys(boolean use) {
+		KeysPage left = keys;
+		keys = null;
+		if (use) {
+			askedForKeys = false; // the next table without a key
+			left.use();
+		} else {
+			deciding = null;
+			left.close();
+		}
+		if (keys == null && step == dataStep()) {
+			show(step);
+		}
+	}
+
+	private void refreshFoot() {
+		boolean focused = Ui.focusedIn(foot) != null;
+		String name = Ui.focusedIn(foot);
+		page.remove(foot);
+		foot = footer();
+		page.add(foot, BorderLayout.SOUTH);
+		shown();
+		if (focused) {
+			Component again = name.isEmpty() ? null : Ui.named(foot, name);
+			if (again != null && again.isEnabled()) {
+				again.requestFocusInWindow();
+			} else {
+				focusPage();
+			}
+		}
+	}
+
 	private void key(KeyStroke stroke, String name, final Runnable what) {
 		getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(stroke, name);
 		getActionMap().put(name, new AbstractAction() {
@@ -130,6 +303,7 @@ public final class LearningWindow extends JPanel {
 
 	/** Shows the start page, with the program looked for and the runs read again. */
 	public void showStart() {
+		closeTables();
 		model = null;
 		folder = null;
 		run = null;
@@ -186,10 +360,15 @@ public final class LearningWindow extends JPanel {
 	List<String> fake;
 
 	private void open(final RunModel model, RunFolder folder, LearnRun run) {
+		if (model.getPath() != LearningPaths.OWN_DATA || folder != null) {
+			closeTables(); // the open run isn't about them
+		}
 		this.model = model;
 		this.folder = folder;
 		this.run = run;
 		learning = null;
+		quality = null;
+		qualityOpen = new QualityPage.Open();
 		boolean focused = Ui.focusedIn(this) != null;
 		build(model.firstToShow());
 		setTitle(MessageFormat.format(words.getString("windowTitleOf"), model.getSource()));
@@ -227,14 +406,7 @@ public final class LearningWindow extends JPanel {
 			if (now == before && now == StepState.RUNNING && (run == null || !run.isStopping())) {
 				status.setText(doing());
 			} else {
-				boolean focused = Ui.focusedIn(foot) != null;
-				page.remove(foot);
-				foot = footer();
-				page.add(foot, BorderLayout.SOUTH);
-				shown();
-				if (focused) {
-					focusPage();
-				}
+				refreshFoot();
 			}
 		}
 	}
@@ -325,7 +497,8 @@ public final class LearningWindow extends JPanel {
 						showStart();
 					}
 				}, open);
-		page.add(learning != null ? learning : Ui.pad(stepPage(), 16, 18, 14, 18));
+		quality = null;
+		page.add(learning != null ? learning : step == dataStep() ? dataPage() : isQuality() && folder != null ? qualityPage() : Ui.pad(stepPage(), 16, 18, 14, 18));
 		foot = footer();
 		page.add(foot, BorderLayout.SOUTH);
 		add(page);
@@ -337,7 +510,7 @@ public final class LearningWindow extends JPanel {
 
 	/** The keyboard was on something that is gone; without this the window's shortcuts would stop working. */
 	private void focusPage() {
-		(main != null ? main : Ui.named(rail, step.titleKey())).requestFocusInWindow();
+		(main != null && main.isEnabled() ? main : Ui.named(rail, step.titleKey())).requestFocusInWindow();
 	}
 
 	/** @return the step that is open, or null on the start page */
@@ -366,7 +539,29 @@ public final class LearningWindow extends JPanel {
 		repaint();
 	}
 
-	/** The page of a step that isn't built yet; they come with #3019 to #3024. {@link LearnPage} is the one that learns. */
+	private JPanel dataPage() {
+		if (data == null) {
+			data = new DataPage(say.data(), tables, new DataPage.Actions() {
+				public void anotherFolder() {
+					start.chooseTables(LearningWindow.this, !tables.getSource().isDirectory());
+				}
+
+				public void editKeys(String table) {
+					LearningWindow.this.editKeys(table);
+				}
+
+				public void decideLinks() {
+					deciding = new ArrayList<String>();
+					nextLink();
+				}
+			});
+		} else if (keys == null) {
+			data.refresh();
+		}
+		return keys != null ? keys : data;
+	}
+
+	/** The page of a step that isn't built yet; they come with #3019 to #3024. {@link LearnPage} is the one that learns, and {@link QualityPage} the first result. */
 	private JPanel stepPage() {
 		JPanel p = Ui.panel(new BorderLayout(0, 12));
 		p.add(Ui.column(Ui.text(words.getString(step.titleKey()), Font.BOLD, Ui.TITLE, Ui.palette().text()), Ui.gap(3),
@@ -378,12 +573,121 @@ public final class LearningWindow extends JPanel {
 		return p;
 	}
 
+	private JPanel keysFooter() {
+		JButton cancel = Ui.button(words.getString("cancel"));
+		cancel.setName("cancelKeys");
+		cancel.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				leaveKeys(false);
+			}
+		});
+		status.setText(keys.status());
+		main = Ui.primary(words.getString("useThisKey"));
+		main.setName("main");
+		main.setEnabled(keys.canUse());
+		main.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				leaveKeys(true);
+			}
+		});
+		return foot(Ui.row(8, status, Ui.push(), cancel, main));
+	}
+
+	private boolean isQuality() {
+		return step.getId().equals("own.quality");
+	}
+
+	/** The page that says how well the model predicts (#3021), or why its report can't be read. */
+	private JPanel qualityPage() {
+		try {
+			quality = new QualityWords(words, Locale.getDefault(), HeldOutResults.read(folder.report()));
+			return new QualityPage(quality, qualityOpen);
+		} catch (IOException e) {
+			return unreadable(folder.report() + ": " + e.getMessage());
+		} catch (JSONException e) {
+			return unreadable(say("unreadable.other") + " " + folder.report() + ": " + e.getMessage());
+		}
+	}
+
+	private JPanel unreadable(String why) {
+		JPanel p = Ui.panel(new BorderLayout());
+		JPanel card = Ui.card(true, Ui.flowing(QualityWords.html(say("unreadable", why)), Font.PLAIN, Ui.BODY, Ui.palette().text()));
+		card.setName("qualityUnreadable");
+		p.add(card, BorderLayout.NORTH);
+		return Ui.pad(p, 16, 18, 14, 18);
+	}
+
+	private String say(String key, Object... values) {
+		return QualityWords.say(words, Locale.getDefault(), key, values);
+	}
+
+	/** Under the Quality page: how it was tested, the export, and where to go next. After a result with nothing better, that is back to Columns. */
+	private JPanel qualityFooter(final List<Step> steps, final int at) {
+		status.setText(quality.status());
+		if (quality.isUsedAgain()) {
+			status.setForeground(Ui.palette().warning());
+		}
+		JButton export = Ui.button(say("export")), review = quality.isNothingBetter() ? Ui.button(say("review")) : Ui.primary(say("review"));
+		export.setName("export");
+		export.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				export();
+			}
+		});
+		review.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				model.finish(step);
+				show(steps.get(at + 1));
+			}
+		});
+		if (!quality.isNothingBetter()) {
+			main = review;
+			main.setName("main");
+			return foot(Ui.row(8, status, Ui.push(), export, review));
+		}
+		review.setName("review");
+		main = Ui.primary(MessageFormat.format(words.getString("backTo"), words.getString(steps.get(1).titleKey())));
+		main.setName("main");
+		main.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				show(steps.get(1));
+			}
+		});
+		return foot(Ui.row(8, status, Ui.push(), export, review, main));
+	}
+
+	private void export() {
+		File proposed = new File(folder.getDir(), say("export.name", model.getSource()).replaceAll("[\\\\/:*?\"<>|]", "-") + ".html");
+		File file = saver.ask(this, words, proposed);
+		if (file == null) {
+			return;
+		}
+		try {
+			QualityExport.write(quality, model.getSource(), Locale.getDefault(), file);
+			status.setForeground(Ui.palette().mutedText());
+			status.setText(say("export.saved", file.getPath()));
+		} catch (IOException e) {
+			status.setForeground(Ui.palette().warning());
+			status.setText(say("export.failed", file.getPath(), e.toString()));
+		}
+		status.setToolTipText(status.getText());
+	}
+
 	private JPanel footer() {
 		final List<Step> steps = model.getPath().steps();
 		final int at = steps.indexOf(step);
 		status = Ui.text(" ", Font.PLAIN, 12.5f, Ui.palette().mutedText());
 		main = null;
 		status.setName("status");
+		if (step == dataStep()) {
+			if (keys != null) {
+				return keysFooter();
+			}
+			status.setText(data.status());
+		}
+		if (quality != null) {
+			return qualityFooter(steps, at);
+		}
 		if (step == model.getPath().learnStep() && model.getRun() == StepState.RUNNING) {
 			status.setText(doing());
 			JButton cancel = Ui.button(words.getString("stopRun"));
@@ -431,8 +735,10 @@ public final class LearningWindow extends JPanel {
 			});
 		} else if (at + 1 < steps.size() && (step != model.getPath().learnStep() || model.stateOf(steps.get(at + 1)).isOpen())) {
 			main = Ui.primary(MessageFormat.format(words.getString("goOnTo"), words.getString(steps.get(at + 1).titleKey())));
+			main.setEnabled(step != dataStep() || data.canGoOn());
 			main.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent e) {
+					agreed = tables == null ? null : tables.getReading();
 					Step left = step;
 					Step next = steps.get(at + 1);
 					model.finish(left);

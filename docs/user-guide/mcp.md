@@ -157,10 +157,26 @@ A `batch` `{"name": "Add Cough", "actions": [...]}` does both in one step, so a 
 |---|---|---|
 | **Networks folder** | Settings → Extensions → UnBBayes → *Networks folder*. Default `~/Documents/UnBBayes`, made on first start | `--root DIR` (repeat for several folders). The folder must exist, unless you add `--create-roots` |
 | **Read-only** | the *Read-only* switch in the same place | `--read-only` |
+| **Call log** (from MCP 1.4.0) | *Call log file*, in the same place. Empty, the default, keeps no log | `--call-log FILE`, or the variable `UNBBAYES_MCP_CALL_LOG` |
 | **HTTP mode** | not for the extension | `--http PORT` serves Streamable HTTP for ChatGPT, claude.ai and other remote clients; a bearer token is required (`UNBBAYES_MCP_TOKEN` or `--token`), and the server listens on this computer only unless you give `--host`. See [Over HTTP](../developer/mcp-server.md#5-over-http-chatgpt-claudeai-and-other-remote-clients) |
 
 **Read-only** offers only the tools that change no network and write no file: open, describe, query and
 the like. Use it when the assistant should never edit or save.
+
+**Call log** keeps a record of the tools that the assistant called, for example to check that an answer came from UnBBayes.
+It is off unless you name a file. Each call adds one line, and what is already in the file stays:
+
+```json
+{"time":"2026-12-24T16:20:05.123Z","tool":"query","status":"ok","ms":12,"args":["evidence","targets"]}
+```
+
+- **It never has the answers.** A line has the time (UTC), the tool, *ok* or *error*, the milliseconds it took and the
+  arguments' names. After an error, `error` has its code. A name that the tool doesn't have is only counted, in
+  `unknownArgs`, because it can be a name from your network.
+- **The arguments' values are left out,** because they can hold private names and numbers. To add them, start the server with
+  `--call-log-args`. The extension doesn't offer that.
+- **Give a full path,** or one that starts with `~/`. The folder must exist. If the file can't be written, the server says
+  so in its own log and works without it.
 
 The server reads and writes only inside the networks folder, and follows no symbolic link that leaves it. The extension
 also bundles a few example networks, read-only, that open **by name**: `asia.net`, `alarm.net`, `car_buyer.net`,

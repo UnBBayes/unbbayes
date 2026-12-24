@@ -1,7 +1,7 @@
 # Web sign-in: the screens
 
 **Status:** In review — **Issues:** #1347 (sign-in), #1348 (guests and limits), #1349 (my networks,
-claiming), #1341 (privacy notice), #1352 (tokens page) — **Updated:** 2026-12-24
+claiming), #1341 (privacy notice), #1352 (tokens page), #3592 (too many editors) — **Updated:** 2026-12-24
 
 A UX spec by the Org · Product designer. The web login ADR ([web-login.md](web-login.md), #1346) decides
 the mechanics: providers, sessions, guest limits, roles and the privacy rules. This page decides
@@ -81,7 +81,7 @@ breaks it to fit the page. In a narrow window `Share` is its icon, with the word
   - When a limit opened the dialog, it reads `Not now`.
 - **Return:** after the provider, the user lands back on the same page (the same-origin return
   path, ADR §1), with a toast: `Signed in as {name}.`
-  - **From a gallery model** (`/open?gallery=<id>`), the way back is the same address, on the licence step ([#3375](https://github.com/UnBBayes/unbbayes/issues/3375)). Until that is
+  - **From a gallery model** (`/open?gallery=<id>`, and from web 1.3.0 [the model's own page](web-gallery.md)), the way back is the same address, on the licence step ([#3375](https://github.com/UnBBayes/unbbayes/issues/3375)). Until that is
     built, the text before the click says `You'll come back to the start page. Open the model again there.`
 - **States:**
   - **Waiting:** after a click, the clicked button shows a spinner and both are disabled.
@@ -119,11 +119,14 @@ breaks it to fit the page. In a narrow window `Share` is its icon, with the word
 
 Several strips can apply to one network. Only the first of these shows, because the editor has room for one:
 
-1. This network is from before you signed in (§5). It comes first because the server refuses such a network too, and *Keep it to open it* is the way out.
-2. The access has ended (§12).
-3. This network was made before accounts (§7).
-4. Somebody shared it with you (§8).
-5. The guest strip (above).
+1. Too many editors are open (below). It comes first because this page isn't connected, so nothing else can be answered yet.
+2. This network is from before you signed in (§5). It comes before the next one because the server refuses such a network too, and *Keep it to open it* is the way out.
+3. The access has ended (§12).
+4. This network was made before accounts (§7).
+5. Somebody shared it with you (§8).
+6. The guest strip (above).
+
+The page of a gallery model has a strip of its own, and none of these ([the gallery and its models](web-gallery.md)).
 
 The **cookie bar** (§11a) is at the bottom of the window. Toasts and the editor's status line stand above it, and dialogs lie over it. On a phone, 375 px wide:
 
@@ -149,6 +152,31 @@ The **cookie bar** (§11a) is at the bottom of the window. Toasts and the editor
 
 On a phone the dialogs of §2, §5 and §8 are full sheets that scroll, with their buttons at the end. In §8 `Revoke` and `Remove` stand under their row.
 
+### Too many editors ([#3592](https://github.com/UnBBayes/unbbayes/issues/3592))
+
+The server limits how many editors one person, and one internet address, can have open. The page that is refused says so and keeps trying:
+
+```
+ ┌──────────────────────────────────────────────────────────────────────────────┐
+ │ ⓘ You have UnBBayes open in too many tabs or windows. Close one, and this     │
+ │   one connects by itself.                                                    │
+ └──────────────────────────────────────────────────────────────────────────────┘
+```
+
+| When | Words |
+|---|---|
+| One person, a guest | `You have UnBBayes open in too many tabs or windows. Close one, and this one connects by itself.` |
+| One person, signed in | `You have UnBBayes open in too many tabs or windows, here or on another device. Close one, and this one connects by itself.` |
+| Too many people behind one address | `Too many people are using UnBBayes from the same internet connection, such as a school's or a company's. This page connects by itself when there is room.` |
+| Added to each, when edits are waiting | `Keep this page open: your latest changes are sent then.` |
+
+- **It shows after the second refusal,** not the first: a tab that was just closed or reloaded can still count for a moment.
+- **It stays between the tries,** without flickering, and goes when the page is connected.
+- **No ✕ and no button.** Nothing on this page can help except closing another tab, and the page tries by itself.
+- **The status line** says `Waiting for room` in place of `Connected`.
+- **If the network was never loaded,** the canvas stays empty, without the hint for a new network: it would look as if the work were gone.
+- **Style:** the info style and icon of the guest strip, since nothing is wrong. It appears later, so it is `role="status"` and is read once, not at each try. On a phone it grows with its text.
+
 ## 4. When a guest hits a limit (`401 login_required`)
 
 **One pattern for every limit that signing in lifts:** the sign-in dialog (§2), with a first line
@@ -168,7 +196,7 @@ that names the limit.
 - **The work is never lost.** The action that failed is undone cleanly: the node isn't added, the
   file isn't imported. The user's network stays as it was.
 - **The 4th network:** the dialog also has a secondary button, `Open my networks`, so the guest can
-  delete one.
+  delete one. It adds `If they aren't yours, sign in instead.`, because on a shared computer the 3 networks can be somebody else's.
 
 **When signing in doesn't help,** the sentence stands where the action failed, without the sign-in dialog:
 
@@ -279,7 +307,7 @@ editor where the protocol allows; otherwise the op is rejected and undone. While
 |---|---|---|
 | `My networks` | `This browser's networks`: up to 3 guest networks, with the guest banner, and the person's own from before accounts | owned networks, newest edit first, and those from before accounts that can still be claimed. The search covers all of them, not only the rows shown; `Show more` adds 50 |
 | `Shared with me` | hidden | networks where the user is a member, with the role as a chip (`Can view`, `Can edit`) and the owner's name. No `Delete` |
-| `Gallery` | the gallery, or the examples until web-1.3.0 | same |
+| `Gallery` | the examples until web-1.3.0, then [the gallery](web-gallery.md) | same |
 
 - **Delete** asks first: `Delete "Asia"? You can restore it for 7 days.` For a shared network it adds `The people you shared it with can't open it any more.` The row then shows `Restore` until the date. The
   public copy has deleting turned off today, because without sign-in anybody could delete anything. It has to be on when sign-in goes live ([#1353](https://github.com/UnBBayes/unbbayes/issues/1353)): §4 tells guests to delete a network.
@@ -504,6 +532,9 @@ The notice is `/privacy`, and Rommel approves its text. It is linked from:
 
 **On a server run by someone else** with sign-in on, the operator sets the address of their own notice, because this one names who runs the public copy.
 
+**As built ([#3558](https://github.com/UnBBayes/unbbayes/issues/3558)):** the address is `unbbayes.web.auth.privacy-notice`. The footer, its links in the Help menu and the cookie bar
+show only with sign-in on and that address set. Without it the start page keeps today's note. The public copy sets it when its notice exists (#1341).
+
 ## 11a. The cookie banner (Rommel, 2026-12-14: keep one; Google Analytics may come later)
 
 It is shown on the first visit, on every page, and comes back only when the choices change (a new
@@ -515,17 +546,17 @@ it.
 
 ```
  ┌──────────────────────────────────────────────────────────────────────────────┐
- │ UnBBayes uses only the cookies it needs to work: to keep you signed in, keep │
- │ guest networks, and protect forms. No ads. Page views are counted without    │
- │ cookies.                                                                     │
+ │ UnBBayes uses only the cookies it needs to work, for example to keep you     │
+ │ signed in, to keep the networks you made or opened as a guest, and to        │
+ │ protect forms. No ads. Page views are counted without cookies.               │
  │                                             [Privacy notice]   [ OK ]        │
  └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
 The start page's present note goes away. What it says is in the bar, and in the notice: GoatCounter's count, the host's cookie, and what this browser keeps. *Page views are counted…* is left out on a server that doesn't count them.
 
-- **`OK`** closes the bar. It has no other way to close, and asks for nothing.
-- **For keyboards and screen readers:** a region named `Cookies`, first in the tab order. It doesn't take the focus by itself and never covers the element that has it: the page scrolls above it. After `OK` the focus goes to the top of the page.
+- **`OK`** closes the bar. It has no other way to close, and asks for nothing. This browser remembers it in its own storage (`unbbayes.cookie-bar`), not in a cookie.
+- **For keyboards and screen readers:** a region named `Cookies`, first in the tab order. It doesn't take the focus by itself and never covers the element that has it: the page scrolls above it. After `OK` the focus goes to the top of the page, or back to the footer or the Help menu if the bar was opened from there. It isn't printed.
 
 **When optional analytics are added** (a future release), the same bar becomes a consent choice:
 
@@ -609,6 +640,12 @@ For everything on this page that isn't built yet. What is built has its words in
 | Sign in to share this network with links and roles. | Entre para compartilhar esta rede com links e papéis. |
 | Sign in to use {feature}. | Entre para usar {recurso}. |
 | Saving… | Salvando… |
+| If they aren't yours, sign in instead. | Se elas não são suas, prefira entrar na sua conta. |
+| You have UnBBayes open in too many tabs or windows. Close one, and this one connects by itself. | Você está com o UnBBayes aberto em abas ou janelas demais. Feche uma, e esta se conecta sozinha. |
+| You have UnBBayes open in too many tabs or windows, here or on another device. Close one, and this one connects by itself. | Você está com o UnBBayes aberto em abas ou janelas demais, aqui ou em outro aparelho. Feche uma, e esta se conecta sozinha. |
+| Too many people are using UnBBayes from the same internet connection, such as a school's or a company's. This page connects by itself when there is room. | Há pessoas demais usando o UnBBayes pela mesma conexão de internet, como a de uma escola ou empresa. Esta página se conecta sozinha quando houver lugar. |
+| Keep this page open: your latest changes are sent then. | Deixe esta página aberta: suas últimas alterações serão enviadas nesse momento. |
+| Waiting for room | Aguardando lugar |
 | There is no room for more guest networks right now. Sign in, or try again later. | Não há espaço para mais redes de visitantes agora. Entre ou tente de novo mais tarde. |
 | This server has no room for more networks right now. Try again later. | Este servidor não tem espaço para mais redes agora. Tente de novo mais tarde. |
 | You have 200 networks, the most an account can have. Delete one first. | Você tem 200 redes, o máximo de uma conta. Exclua uma antes. |
@@ -682,7 +719,7 @@ For everything on this page that isn't built yet. What is built has its words in
 | Type your display name to confirm. · The last copies on our server are removed after 7 days. | Digite seu nome de exibição para confirmar. · As últimas cópias no nosso servidor são removidas depois de 7 dias. |
 | Revoke "{name}"? Scripts that use it stop working now. | Revogar "{nome}"? Os scripts que o usam param de funcionar agora. |
 | **Cookies (§11a)** |  |
-| UnBBayes uses only the cookies it needs to work: to keep you signed in, keep guest networks, and protect forms. No ads. Page views are counted without cookies. | O UnBBayes usa só os cookies de que precisa para funcionar: para manter sua conta aberta, guardar redes de visitantes e proteger formulários. Sem anúncios. As visitas às páginas são contadas sem cookies. |
+| UnBBayes uses only the cookies it needs to work, for example to keep you signed in, to keep the networks you made or opened as a guest, and to protect forms. No ads. Page views are counted without cookies. | O UnBBayes usa só os cookies de que precisa para funcionar, por exemplo para manter sua conta aberta, guardar as redes que você criou ou abriu como visitante e proteger formulários. Sem anúncios. As visitas às páginas são contadas sem cookies. |
 | Learn more | Saiba mais |
 | **When a session or the access ends (§12)** |  |
 | You've been signed out. {n} changes are kept in this browser for 30 days. Sign in with the same account to save them. | Sua sessão terminou. {n} alterações ficam guardadas neste navegador por 30 dias. Entre com a mesma conta para salvá-las. |
@@ -696,10 +733,10 @@ The [design review](https://github.com/UnBBayes/unbbayes/issues/1353#issuecommen
 
 | Function | Release | Place |
 |---|---|---|
-| Open a gallery model read-only, then a copy ([#1339](https://github.com/UnBBayes/unbbayes/issues/1339), [#1303](https://github.com/UnBBayes/unbbayes/issues/1303)) | web-1.3.0 | Tab *Gallery*. The chip `View only` and `Open a copy` of §8 are the same there |
+| Open a gallery model read-only, then a copy ([#1339](https://github.com/UnBBayes/unbbayes/issues/1339), [#1303](https://github.com/UnBBayes/unbbayes/issues/1303)) | web-1.3.0 | Tab *Gallery*, and a page for each model: [the gallery and its models](web-gallery.md) |
 | Publish to the gallery and take back ([#1363](https://github.com/UnBBayes/unbbayes/issues/1363), [#1364](https://github.com/UnBBayes/unbbayes/issues/1364)) | web-1.3.0 | An entry in `File`, only for maintainers, with a form of its own and a fresh sign-in (§2) |
 | Roles of maintainers, and the log ([#1361](https://github.com/UnBBayes/unbbayes/issues/1361), [#1362](https://github.com/UnBBayes/unbbayes/issues/1362)) | web-1.3.0 | A page for the operator; not on these screens |
-| A fixed link for every example ([#1492](https://github.com/UnBBayes/unbbayes/issues/1492)) | None yet | `/open?gallery=<id>`, as for Asia |
+| A fixed link for every example ([#1492](https://github.com/UnBBayes/unbbayes/issues/1492)) | web-1.3.0 | [The same page](web-gallery.md): the base-rate example is one of the ten models. Until then `/open?gallery=<id>`, as for Asia |
 | Edits refused because they were made on an old version ([#634](https://github.com/UnBBayes/unbbayes/issues/634), [#1246](https://github.com/UnBBayes/unbbayes/issues/1246)) | web-1.4.0 | The list of §12, with the reason `(someone changed it since)` |
 | The Assistant in the browser ([#1076](https://github.com/UnBBayes/unbbayes/issues/1076)) | Later | Its panel in the editor; guests get the dialog of §4 |
 | Choose the language ([#2056](https://github.com/UnBBayes/unbbayes/issues/2056)) | None yet | The footer, and Help in the editor (§11) |
@@ -764,6 +801,7 @@ All four are built in [#3434](https://github.com/UnBBayes/unbbayes/issues/3434);
   - `Clear list…` and 30 newer entries leave a network from before accounts whose key the browser holds;
   - a member who was removed is told so, and the owner was told about the links that still work.
 - `auth.mode=off` renders no sign-in UI. A test checks the top bar.
+- One editor more than the limit shows the strip of *Too many editors* after the second refusal. When another tab is closed, the page connects by itself and sends the waiting edits.
 - At 375 px no strip, toast or cookie bar covers a button, in English and in Portuguese.
 - Screenshots of §1–§10 in light and dark, in the release kit.
 - The privacy link is reachable from each place in §11. A test checks the dialog's link.

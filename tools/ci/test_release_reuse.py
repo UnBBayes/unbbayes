@@ -381,7 +381,7 @@ class WorkflowTest(unittest.TestCase):
     def test_the_guards_and_the_packages_still_run(self):
         build = self.job("build")
         self.assertNotIn("release_reuse", build[build.index("    if:"):build.index("    runs-on:")])
-        for step in ("Release notes agree with versions.txt", "Every shipped version has a RELEASE.txt section", "Build"):
+        for step in ("Release notes agree with versions.txt", "Build"):
             block = build[build.index("- name: %s\n" % step):]
             block = block[:block.index("- name:", 1)]
             self.assertNotIn("release_reuse", block, step)

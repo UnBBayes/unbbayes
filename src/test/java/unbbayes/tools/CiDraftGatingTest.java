@@ -80,6 +80,12 @@ public class CiDraftGatingTest {
 			if (name.equals("nightly-report") || name.equals("coverage-map")) {
 				continue; // only for the schedule event (#1613, #2819), so they never run for a pull request
 			}
+			if (name.equals("route")) {
+				// only where select does not run (#3627), so it never runs for a pull request, a draft included: its first condition says so
+				assertTrue("route never runs for a pull request", text.contains("if: >- !cancelled() && github.event_name != 'pull_request' "
+						+ "&& github.event_name != 'merge_group' && needs.compat.outputs.release_reuse == '' runs-on:"));
+				continue;
+			}
 			if (name.equals("modules-own-core")) {
 				// only for the schedule event (#3046): the whole condition, so nothing can be added to it unseen
 				assertTrue("modules-own-core runs at night only", job[1].startsWith("\n    if: github.event_name == 'schedule'\n"));
@@ -99,33 +105,36 @@ public class CiDraftGatingTest {
 				guarded++;
 			}
 		}
-		assertEquals("headless, newer-java, route, modules-shard, modules-shard-mac, modules, launchers, learning-macos, plugins", 9, guarded);
+		assertEquals("headless, newer-java, modules-shard, modules-shard-mac, modules, launchers, learning-macos, plugins", 8, guarded);
 	}
 
 	/**
-	 * Only the Mac shards may run on the self-hosted runner (#1533, #2490), and only when {@code route} sends them there:
+	 * Only the Mac shards may run on the self-hosted runner (#1533, #2490), and only when the step "Route the shards" sends them
+	 * there, in {@code select} (pull requests, the merge queue) or in {@code route} (the other events, #3627). Both hold the same rule:
 	 * behind the MAC_RUNNER variable and for this repository's own code, never for a fork's pull request.
 	 */
 	@Test
 	public void onlyTheMacShardsUseTheSelfHostedRunnerAndNeverForAFork() throws Exception {
 		int selfHosted = 0;
-		String route = "";
+		int routed = 0;
 		for (String[] job : jobs(build())) {
 			String text = job[1].replaceAll("\\s+", " ");
-			if (job[0].equals("route")) {
-				route = text;
+			if (text.contains("modules-shard.py --route")) {
+				routed++;
+				assertTrue(job[0], job[0].equals("select") || job[0].equals("route"));
+				assertTrue(job[0] + ": behind the switch, and for the same repository only", text.contains("MAC_ON: ${{ vars.MAC_RUNNER == 'on' && "
+						+ "(github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}"));
+				assertEquals(job[0] + " sets it once", 2, text.split("MAC_ON:", -1).length);
 			}
 			if (!text.contains("self-hosted")) {
 				continue;
 			}
 			selfHosted++;
 			assertEquals("modules-shard-mac", job[0]);
-			assertTrue("only the shards route sent to the Mac", text.contains("needs.route.outputs.mac != ''"));
+			assertTrue("only the shards route sent to the Mac", text.contains("(needs.select.outputs.mac || needs.route.outputs.mac || '[]') != '[]' strategy:"));
 		}
 		assertEquals(1, selfHosted);
-		assertTrue("behind the switch", route.contains("vars.MAC_RUNNER == 'on'"));
-		assertTrue("same repository only", route.contains(
-				"github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository"));
+		assertEquals("select and route", 2, routed);
 	}
 
 	/** A Mac that is asleep leaves its shards queued; no check may wait for them except the report-only {@code modules} summary. */
@@ -167,7 +176,7 @@ public class CiDraftGatingTest {
 				assertTrue(job[0] + " needs a fallback shard list for a push", text.contains("needs.select.outputs.shards || '["));
 			}
 		}
-		assertEquals("newer-java, route, modules-shard, modules-shard-mac, modules, launchers, learning-macos", 7, dependents);
+		assertEquals("newer-java, modules-shard, modules-shard-mac, modules, launchers, learning-macos", 6, dependents);
 	}
 
 	/** #1610: Java 25 gates and 27 is report-only, in one job: 27's steps cannot fail the job. */

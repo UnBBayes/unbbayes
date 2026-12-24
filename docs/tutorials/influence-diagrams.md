@@ -113,17 +113,17 @@ Read the first decision first, and enter it before you read anything after it.
 
 ### What the numbers show before a decision is entered
 
-Right after Compile, `Drill` and `Seismic` show numbers too, but they come *before* the test is decided, and
-UnBBayes does not use any plan for `Test` there. It treats both options of `Test` as equally likely (as if she
-chose by tossing a coin) and, for `Drill`, leaves out the cost of the test. For example:
+Right after Compile, `Drill` and `Seismic` show numbers too, but they come *before* the test is decided:
 
-- `Drill` shows 20 for *yes* and 0 for *no*. These are the numbers of "no test": the cost of the test (-10) is
-  missing. After `Test = yes` the same options are 10 and -10 (step 4).
+- `Drill` shows 20 for *yes* and 0 for *no*. For a decision that comes later, the number of an option is the best
+  expected utility you can still reach if you settle on this option now, whatever you learn before, and choose the best
+  option everywhere else. If she settles on drilling now, a test can't change anything, so the best she can do is not to
+  pay for it: 20. After `Test = yes` the same options are 10 and -10 (step 4).
 - `Seismic` shows closed 28.67 %, open 34.17 %, diffuse 37.17 %. That is the average of "tested" (24, 35 and
-  41 %) and "not tested" (one third each). It is neither the result of the best plan (testing: 24, 35, 41 %)
+  41 %) and "not tested" (one third each), as if she chose by tossing a coin. It is neither the result of the best plan (testing: 24, 35, 41 %)
   nor anything she could act on.
 
-The numbers are not wrong for what they compute, they just answer a question nobody asked. Only the first
+The numbers are not wrong for what they compute, they just answer another question. Only the first
 decision of the diagram has numbers that are final after Compile (`Test`: 22.5 and 20). So:
 
 - **Read a decision only after you have entered every decision and observation before it**, in the order of

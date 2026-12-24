@@ -453,7 +453,7 @@ public class EditNetworkIntegrityTest {
 		net.addEdge(direct);
 		Snapshot before = snapshot(net);
 		List<String> messages = new ArrayList<String>();
-		window.getGraphPane().setArcRefusalHandler((title, message) -> messages.add(title + ": " + message));
+		window.getGraphPane().setRefusalHandler((title, message) -> messages.add(title + ": " + message));
 		window.getGraphPane().turnArc(direct);
 		assertSameNetwork("refused", before, snapshot(net));
 		assertTrue("a refused turn leaves no step", !window.getGraphPane().canUndo());
@@ -479,7 +479,7 @@ public class EditNetworkIntegrityTest {
 		Snapshot before = snapshot(net);
 		int lines = lines();
 		List<String> messages = new ArrayList<String>();
-		window.getGraphPane().setArcRefusalHandler((title, message) -> messages.add(title + ": " + message));
+		window.getGraphPane().setRefusalHandler((title, message) -> messages.add(title + ": " + message));
 		draw("Dyspnoea", "Smoker");
 		draw("Smoker", "LungCancer");
 		draw("LungCancer", "Smoker");
