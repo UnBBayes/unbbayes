@@ -95,6 +95,8 @@ may have, 1000 by default).
 - **New network** starts an empty network.
 - **Open a file…** (or drop a file on the page) imports a Hugin `.net`, a Netica `.dne` or an XMLBIF
   `.xml` file.
+- **From the gallery or a URL…** opens a classic model or a file on the web
+  ([see below](#open-a-gallery-model-or-a-file-on-the-web)).
 - **Examples** opens a copy of the chest clinic (Asia), the sprinkler, the oil wildcatter or Alarm.
   Every visitor gets a copy of their own, so what you enter or change is never seen by another visitor
   who opens the same example. Opening it again in this browser reopens your copy as long as you have not
@@ -111,6 +113,23 @@ may have, 1000 by default).
   core it runs on. Include them when you report a problem.
 
 ![A deleted network's row offers Restore](../assets/user-guide/web/delete.png)
+
+### Open a gallery model or a file on the web
+
+Choose **From the gallery or a URL…** on the home page or in the **File** menu. **Open in UnBBayes** on the
+[gallery page](../gallery/index.md) goes straight to one model.
+
+1. **Pick a model.** Search by name or author. The list shows each model's size, licence and source.
+2. **Read its licence and credit**, then choose **Open model**. Cite the model if you use it in your work.
+3. **For Water, Mildew, ANDES and HEPAR II, download the file yourself.** We may only link to these four, and their
+   source doesn't let another site open its files. Choose **Source page**, download the file there, then choose
+   **Open a file…**. The editor checks that it is the expected file. If it isn't, you can still open it, without the model's credit.
+
+On a server with sign-in, a guest can open networks of up to 50 nodes and files of up to 256 KB. Sign in to open Win95pts,
+Hailfinder, ANDES and HEPAR II, and Mildew if your browser unpacked the download.
+
+To open any other file, type its address under **URL**. It must start with `https://` and end in `.net`, `.net.gz`,
+`.dne` or `.xml`. The editor can't check what such a file is. If the site refuses, download the file and use **Open a file…**.
 
 ## The editor
 
@@ -239,6 +258,7 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
 - **Visit counting.** GoatCounter counts page views. It sets no cookie and receives only a fixed page name: never a network's link, name or content.
 - **One technical cookie.** The hosting (Google Cloud Run) sets `GAESA`, for session affinity, for about 30 days. It carries no information about you.
 - **Your browser's own storage.** Your recent networks, the keys to edit the ones you created, your copies of the examples and your display settings (theme, panels) are kept in this browser's local storage only; your author name for the edit log is kept in the tab's session storage. None of it is sent anywhere else.
+- **Files you open from the web.** Your browser asks the file's site directly, without cookies, and that site sees your IP address, as with any download. Our server doesn't fetch the file, but it receives and stores the network you open, as with any file.
 
 ## Known limits
 
