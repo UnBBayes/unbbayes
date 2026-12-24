@@ -23,6 +23,7 @@ on the "Unreleased" heading.
 | Issue | Summary |
 |---|---|
 | 3490 | `expected_utilities` no longer gives 0 to an option under which the evidence is impossible, or names it as the best one. Such an option has `null`, and the decision lists it in `impossible`. |
+| 3491 | `expected_utilities` counts a utility that has no connection to the decision. Before, it was left out, and every option could have 0. |
 | 3531 | `expected_utilities`: in a diagram with several decisions, a utility is no longer left out, and the numbers of a decision after another open one are the best expected utility that can still be reached with each option. These numbers can change. `bestOptions` lists all the options that are equally good; `best` is the first of them. |
 | 3528 | `expected_utilities` gives `null` instead of numbers that can be wrong because evidence depends on another open decision; `noUtilities` says what to decide, or which evidence to add or remove. While evidence depends on an open decision, `best` is `null` for it, and `noBest` says why: its numbers answer a what-if and don't say which option to choose. |
 | 3488 | In an influence diagram, `probabilityOfEvidence` and the posteriors are right while a decision is open and evidence depends on it. These numbers can change. The note says what they mean: the option counts as picked at random, and nobody was told which. |

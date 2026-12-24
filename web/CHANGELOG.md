@@ -11,6 +11,7 @@ CI or docs are not listed.
 - On a phone, or in a narrow window, the editor no longer scrolls sideways. The top bar keeps the network's name and `Share`, and its new `⋯` menu has every other command with its word, in English and Portuguese (#3645).
 - Influence diagrams: an option under which the evidence is impossible says **impossible** instead of an expected utility of 0, and is never marked as the best one (#3490).
 - Influence diagrams: once a decision is made, the options not chosen show a dash instead of an expected utility of 0, and say which option was chosen (#3521).
+- Influence diagrams: a utility that has no connection to the decision is counted. Before, it was left out, and every option could show 0 (#3491).
 - Influence diagrams with several decisions: a utility is no longer left out, and a decision after another open one shows the best expected utility you can still reach with each option. These numbers can change. Options that are equally good are now all in bold (#3531).
 - Influence diagrams: a decision whose expected utilities can be wrong, because evidence depends on another open decision, shows **?** instead, and the status bar says what to do. While evidence depends on an open decision, no option of it is in bold or has a bar, because its numbers answer a what-if. In a narrow window, the sentence stands above the status bar (#3528).
 - Influence diagrams: P(evidence) and the probabilities of the chance nodes are right while a decision is open and evidence depends on it. Before, an observed state could show 50% (#3488).
