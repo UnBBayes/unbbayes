@@ -199,16 +199,25 @@ public class LearnMTheoryTest {
 			for (String key : Collections.list(texts.getKeys())) {
 				String text = texts.getString(key);
 				String where = texts.getClass().getSimpleName() + " " + key;
-				if (!text.contains("{0}")) {
+				if (!text.contains("{0")) {
 					assertFalse(where, text.contains("''"));
 					continue;
 				}
 				formatted++;
-				String shown = java.text.MessageFormat.format(text, "FIRST", "SECOND", "THIRD");
-				assertFalse(where + ": " + shown, shown.contains("{"));
-				assertEquals(where, text.replace("''", "'").replace("{0}", "FIRST").replace("{1}", "SECOND").replace("{2}", "THIRD"), shown);
+				java.text.Format[] formats = new java.text.MessageFormat(text).getFormatsByArgumentIndex();
+				Object[] values = new Object[formats.length];
+				String plain = text.replace("''", "'");
+				for (int i = 0; i < values.length; i++) {
+					values[i] = formats[i] == null ? (Object) ("VALUE" + i) : (Object) (i + 2); // a number, or a choice by number
+					plain = plain.replace("{" + i + "}", "VALUE" + i).replace("{" + i + ",number}", String.valueOf(i + 2));
+				}
+				String shown = java.text.MessageFormat.format(text, values);
+				assertFalse(where + ": " + shown, shown.contains("{") || shown.contains("''"));
+				if (!plain.contains(",choice,")) {
+					assertEquals(where, plain, shown);
+				}
 			}
-			assertEquals(texts.getClass().getSimpleName(), 44, formatted);
+			assertEquals(texts.getClass().getSimpleName(), 119, formatted);
 		}
 	}
 

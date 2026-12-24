@@ -123,6 +123,12 @@ final class DataWords {
 		return c == null ? null : format("keyClosest", listed(TablesCheck.strings(c.getJSONArray("key"))), number(c.optInt("repeats") + c.optInt("empty")), rows(problem.getInt("of")), c.getJSONArray("key").length());
 	}
 
+	/** @return a choice for a problem with this many rows; not each one names them */
+	String choice(String choice, int rows) {
+		String text = get("choice." + choice);
+		return text.contains("{0") ? format("choice." + choice, rows) : text;
+	}
+
 	// ---- links
 
 	/** @return what a link is like: how many rows meet in one, or why it isn't used */

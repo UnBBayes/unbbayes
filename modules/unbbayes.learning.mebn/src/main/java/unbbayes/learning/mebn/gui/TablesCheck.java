@@ -131,7 +131,8 @@ final class TablesCheck {
 	private final File home;
 	private final List<String> program;
 	private final List<Runnable> listeners = new ArrayList<Runnable>();
-	private final ExecutorService worker = Executors.newSingleThreadExecutor(new ThreadFactory() {
+	/** One for all: the same tables can be opened again, and what the last check left must be gone before the next one writes in the same folder. */
+	private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(new ThreadFactory() {
 		public Thread newThread(Runnable r) {
 			Thread t = new Thread(r, "mebn-learning check-data");
 			t.setDaemon(true);
@@ -330,7 +331,7 @@ final class TablesCheck {
 		final File dir = new File(home, reading != null && reading.dir.getName().equals("a") ? "b" : "a"), file = new File(home, "asked.json");
 		final PipelineProcess process = program == null ? null : new PipelineProcess(argv(dir, file), null);
 		going = process;
-		worker.execute(new Runnable() {
+		WORKER.execute(new Runnable() {
 			public void run() {
 				String why = "";
 				Reading found = null;
@@ -404,7 +405,7 @@ final class TablesCheck {
 		if (going != null) {
 			going.cancel();
 		}
-		worker.execute(new Runnable() {
+		WORKER.execute(new Runnable() {
 			public void run() {
 				try {
 					remove(new File(home, "a"));
@@ -415,7 +416,6 @@ final class TablesCheck {
 				}
 			}
 		});
-		worker.shutdown();
 	}
 
 	private void changed() {

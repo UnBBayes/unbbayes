@@ -385,6 +385,15 @@ public class OwnTablesTest {
 	}
 
 	@Test
+	public void theSameTablesCanBeOpenedAgainAtOnce() throws Exception {
+		for (int i = 0; i < 6; i++) { // a page that is gone cleans up its own files, and none of the next page's
+			open("plain");
+			assertEquals("time " + i, 2, rows("tables").size());
+			assertTrue("time " + i, new File(place(), "a/check.json").exists());
+		}
+	}
+
+	@Test
 	public void choicesThatNoLongerFitCanBeForgotten() throws Exception {
 		open("plain");
 		Files.write(new File(place(), "my-choices.json").toPath(),

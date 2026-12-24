@@ -409,7 +409,7 @@ final class DataPage extends JPanel {
 			parts.add(Ui.gap(6));
 			ButtonGroup group = new ButtonGroup();
 			for (final String choice : choices) {
-				parts.add(radio(group, say.format("choice." + choice, p.getInt("rows")), "choice" + number + "." + choice, choice.equals(p.optString("choice")), say.title(p), new Runnable() {
+				parts.add(radio(group, say.choice(choice, p.getInt("rows")), "choice" + number + "." + choice, choice.equals(p.optString("choice")), say.title(p), new Runnable() {
 					public void run() {
 						tables.choose(together(p, choice), choice);
 					}
