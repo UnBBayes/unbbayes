@@ -202,7 +202,13 @@ class ProgramInstaller {
 	 * @return its version when it is older than this plug-in's, or null: the same, a newer one, or no answer that can be read
 	 */
 	synchronized String olderVersion(File program) {
-		if (file == null || program == null) {
+		String version = file == null ? null : version(program);
+		return version != null && isOlder(version, file.getVersion()) ? version : null;
+	}
+
+	/** @return the version of a program, asked once, or null when it doesn't say a release's */
+	synchronized String version(File program) {
+		if (program == null) {
 			return null;
 		}
 		String asked = program.getPath() + '|' + program.lastModified();
@@ -218,7 +224,7 @@ class ProgramInstaller {
 			told = asked; // also without an answer: the page asks each time its window is activated, and can't wait for it each time
 			toldVersion = r.code == 0 && m.find() ? m.group(1) : null;
 		}
-		return toldVersion != null && isOlder(toldVersion, file.getVersion()) ? toldVersion : null;
+		return toldVersion;
 	}
 
 	/** @return whether the first version comes before the second. Only the three numbers count: 0.3.0rc1 isn't older than 0.3.0 */
