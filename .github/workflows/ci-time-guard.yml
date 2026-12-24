@@ -1,0 +1,95 @@
+# Did this pull request make the tests or the Build slower? (#2686, part of the CI time budget, #1508)
+#
+# Two jobs in one file:
+#   guard     after a pull request's Build has passed: compares its job and test-class times with main's (tools/ci/time_guard.py)
+#             and writes a table to this run's summary. It only reports. The thresholds are in tools/ci/time-guard.json.
+#   baseline  every night: main's times over the last 20 green Builds (tools/ci/ci_baseline.py), kept as the artifact
+#             ci-time-baseline. The agent-org dashboard reads the same file.
+#
+# A workflow of its own, not a job in Build: there it would be one more job that waits for a runner at the end of every
+# Build (#3624). It starts when the Build is done, so nothing waits for it.
+#
+# `workflow_run` runs this file and the scripts from main, never the pull request's. The Build's logs are only read as data.
+# The token can only read.
+name: CI time guard
+run-name: ${{ github.event_name == 'workflow_run' && format('Time guard · {0}', github.event.workflow_run.head_branch) || 'Baseline of main' }}
+
+on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+  schedule:
+    - cron: '23 5 * * *'      # after the nightly Build (03:17), which ends by 04:30
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: ci-time-guard-${{ github.event.workflow_run.head_branch || 'baseline' }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # modules/ too: ci_baseline.py looks up there which module a test class belongs to
+          sparse-checkout: |
+            tools/ci
+            modules
+      - name: Compare with main's times
+        env:
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          rc=0
+          python3 tools/ci/ci_baseline.py fetch "$RUN_ID" --cache run || rc=$?
+          if [ "$rc" = 3 ]; then
+            echo "No test job ran in Build $RUN_ID: nothing to compare." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          [ "$rc" = 0 ] || exit "$rc"
+          # the newest baseline that a run on main of this repository made: a pull request could upload one of the same name
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ci-time-baseline&per_page=20" --jq '[.artifacts[]
+            | select((.expired | not) and .workflow_run.head_branch == "main"
+              and .workflow_run.head_repository_id == .workflow_run.repository_id)] | .[0].id // empty')
+          if [ -n "$id" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > baseline.zip
+            unzip -q -o baseline.zip baseline.json
+          fi
+          echo "Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" >> "$GITHUB_STEP_SUMMARY"
+          python3 tools/ci/time_guard.py --baseline baseline.json --run run --summary "$GITHUB_STEP_SUMMARY"
+
+  baseline:
+    if: github.event_name != 'workflow_run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/ci
+            modules
+      - name: Main's times over the last 20 green Builds
+        run: |
+          python3 tools/ci/ci_baseline.py collect --runs 20
+          python3 tools/ci/ci_baseline.py report --runs 20 --json baseline.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ci-time-baseline
+          path: baseline.json
+          if-no-files-found: error
+          retention-days: 14
