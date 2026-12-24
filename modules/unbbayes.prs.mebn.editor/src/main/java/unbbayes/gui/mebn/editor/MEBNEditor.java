@@ -9,6 +9,7 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.datatransfer.Transferable;
 import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -65,6 +66,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 import unbbayes.prs.mebn.exception.DuplicatedNameException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
@@ -667,6 +669,12 @@ public class MEBNEditor extends JPanel {
 			table.addActionListener(e -> classic.openTable((ResidentNode) selection));
 			content.addButton(table);
 		}
+		ResidentNode home = selection instanceof Node ? MFragNodeShape.homeOf((Node) selection) : null;
+		if (home != null) { // the keyboard's way to what a click on the node's second line does
+			JButton go = Look.button("openHome", words.get("openHome", home.getMFrag().getName()), null);
+			go.addActionListener(e -> open(home));
+			content.addButton(go);
+		}
 		EditorPlugins.Added<InspectorPanel> plugin = selection instanceof Node ? plugins.inspectorPanelFor((Node) selection)
 				: null;
 		if (plugin != null) {
@@ -1016,6 +1024,36 @@ public class MEBNEditor extends JPanel {
 		}
 	}
 
+	/** What the nodes on the canvas ask for. */
+	private final transient MFragNodeShape.Host nodeHost = new MFragNodeShape.Host() {
+
+		@Override
+		public void openHome(ResidentNode node) {
+			open(node);
+		}
+
+		/** The new name is typed in the tree, so the tree must be there. */
+		@Override
+		public void fillMenu(JPopupMenu menu, Node node) {
+			tree.fillMenu(menu, node);
+			for (Component item : menu.getComponents()) {
+				if ("menuRename".equals(item.getName())) {
+					JMenuItem rename = (JMenuItem) item;
+					for (ActionListener inTree : rename.getActionListeners()) {
+						rename.removeActionListener(inTree);
+					}
+					rename.addActionListener(e -> renameInTree(node));
+				}
+			}
+		}
+	};
+
+	private void renameInTree(Node node) {
+		sideBar.setSelectedIndex(0);
+		openList(true);
+		tree.rename(node);
+	}
+
 	/** Gives what is dropped on the canvas to the plug-ins. */
 	private class Drops extends TransferHandler {
 
@@ -1149,6 +1187,19 @@ public class MEBNEditor extends JPanel {
 
 		Canvas(EditorController controller, JViewport viewport) {
 			super(controller, viewport, controller);
+		}
+
+		/** MEBN's own kinds have the new shapes; a plug-in's node brings its own. */
+		@Override
+		public void createNode(Node node) {
+			Part part = Part.of(node);
+			if (part.colours == null || node instanceof IMEBNPluginNode) {
+				super.createNode(node);
+				return;
+			}
+			MFragNodeShape shape = new MFragNodeShape(this, node, words, nodeHost);
+			addShape(shape);
+			shape.setState(UShape.STATE_SELECTED, null);
 		}
 
 		/** The plug-in's tool that is on; null for <i>Select</i>. */
