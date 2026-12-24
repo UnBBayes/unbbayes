@@ -171,7 +171,7 @@ class Near:
             raise AssertionError("a row that was left out is still read")  # cut() leaves out only unread rows
         return Question(asked, frozenset(up), used, frozenset(rows), without)
 
-    def cut(self, q: Question, known: Mapping[Node, int], most: int) -> Question:
+    def cut(self, q: Question, most: int) -> Question:
         """``q`` with at most ``most`` rows: the rows farthest from the asked one go first, each only when no remaining
         row reads it. Raises :class:`CannotCut` when that isn't enough."""
         if len(q.rows) <= most:
@@ -214,14 +214,14 @@ class Near:
                 waiting[s] -= 1
                 if waiting[s] == 0 and s != asked:
                     heapq.heappush(free, (-far[s], s))
-        small = self._search(q.asked, {n: v for n, v in known.items() if n != q.asked}, frozenset(out))
+        small = self._search(q.asked, q.used, frozenset(out))
         # rows that mattered only through one that is gone go too, and count as left out
         return Question(q.asked, small.computed, small.used, small.rows, q.rows - small.rows)
 
-    def fewest(self, q: Question, known: Mapping[Node, int]) -> int:
+    def fewest(self, q: Question) -> int:
         """How many rows no limit may leave out."""
         try:
-            return len(self.cut(q, known, 1).rows)
+            return len(self.cut(q, 1).rows)
         except CannotCut as e:
             return e.fewest
 
@@ -236,7 +236,9 @@ class Near:
             return None
         count, (child, i), path, attr = best
         via = " and ".join(dict.fromkeys(s.fk for s in path))
-        return f"{child} of {self.name(self.type_of[child], i)} depends on {attr} in {count} linked rows (through {via})"
+        return (
+            f"{child} of {self.name(self.type_of[child], i)} depends on {attr} in {count} linked rows (through {via})"
+        )
 
     # --- what UnBBayes gets ------------------------------------------------------------------------------------------
 
@@ -317,7 +319,9 @@ class Near:
         }
 
 
-def known_values(schema: Schema, values: Mapping[str, np.ndarray], observe: Iterable[str] | None = None) -> dict[Node, int]:
+def known_values(
+    schema: Schema, values: Mapping[str, np.ndarray], observe: Iterable[str] | None = None
+) -> dict[Node, int]:
     """Every value of the tables, or of the attributes in ``observe`` only."""
     names = [a.name for a in schema.attrs] if observe is None else list(observe)
     return {(a, i): int(v) for a in names for i, v in enumerate(values[a])}

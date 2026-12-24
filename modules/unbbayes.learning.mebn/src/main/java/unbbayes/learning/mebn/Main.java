@@ -21,7 +21,7 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
  * {@code query} runs SSBN queries on an exported theory and writes the posteriors as JSON. No window opens.
  * <pre>
  * java -cp ... unbbayes.learning.mebn.Main export THEORY.json OUT.ubf [--name N] [--report REPORT.json] [--gate-as context_node|input_node]
- * java -cp ... unbbayes.learning.mebn.Main query MODEL FINDINGS.json --node A0 --entity T0x1 [--node ... --entity ...] [--observe A1,A2] --out POSTERIORS.json
+ * java -cp ... unbbayes.learning.mebn.Main query MODEL FINDINGS.json --node A0 --entity T0x1 [--node ... --entity ...] [--observe A1,A2] [--check always] --out POSTERIORS.json
  * </pre>
  * {@code MODEL} is a {@code .ubf} file or a {@code theory.json}. Exit codes: 0 done, 1 the command failed (message on stderr), 2 usage
  * error (message and usage on stderr). {@code --help} prints the usage on stdout and exits 0.
@@ -74,7 +74,7 @@ public final class Main {
 	static final String USAGE_TEXT = String.join("\n",
 			"usage: Main export THEORY.json OUT.ubf [--name N] [--report REPORT.json] [--gate-as context_node|input_node] [--any-as hub|chain|parents]",
 			"       Main query MODEL FINDINGS.json --node NODE --entity ENTITY [--node NODE --entity ENTITY ...]",
-			"                  [--observe ATTR,ATTR] [--any-as hub|chain|parents] --out POSTERIORS.json",
+			"                  [--observe ATTR,ATTR] [--any-as hub|chain|parents] [--check always] --out POSTERIORS.json",
 			"",
 			"export  writes the MTheory of a theory.json (format mebn-learning-theory/1) as a UBF file, and with --report the",
 			"        export report: per family its fidelity class, gate route, related instances and table size; 'approximated' and",

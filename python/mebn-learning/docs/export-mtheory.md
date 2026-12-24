@@ -56,8 +56,8 @@ mvn -q -f modules/pom.xml -pl unbbayes.learning.mebn dependency:build-classpath 
 export MEBN_LEARNING_CLASSPATH="$PWD/modules/unbbayes.learning.mebn/target/classes:$(cat modules/unbbayes.learning.mebn/mebn-cp.txt)"
 ```
 
-Or build the bridge jar the release ships, from the same released assets (the core 4.50.0's zip from the release v4.50.0 and the MEBN plug-in 1.23.0's zip from
-the release mebn-v1.23.0, each checked against its release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
+Or build the bridge jar the release ships, from the same released assets (the core 4.50.0's zip from the release v4.50.0 and the MEBN plug-in 1.23.1's zip from
+the release mebn-v1.23.1, each checked against its release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
 
 ```bash
 uv run python bridge/build_bridge.py --version 0.2.0 --out /tmp/bridge
@@ -99,7 +99,10 @@ value: an entity instance named `Region.TerrainType` in a findings file stays `R
 `findings.json` is what `python -m mebn_learning.roundtrip DATA THEORY OUT.json` writes: `entities` (type to names), `relations`
 (foreign key to pairs), `subclasses` (flag per entity) and `states` (the observed state of every attribute and entity). `query` puts in
 the entities, relations and subclass flags, and the states of the attributes named in `--observe`; the others are what the
-theory infers.
+theory infers. A state that is `null` isn't known: that entity gets no finding (#3015).
+
+To ask about one row of your own tables you need no findings file: `mebn-learning ask` writes it, with only the rows that matter.
+See [ask.md](ask.md).
 
 `posteriors.json` has one record per `--node`/`--entity` pair: the node, the entity, `states`, `probabilities`, `built` and
 `warnings`. A query whose network UnBBayes cannot build has `built: false` and the reason; it is not an error.

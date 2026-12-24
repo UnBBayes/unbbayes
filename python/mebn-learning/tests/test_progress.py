@@ -297,7 +297,7 @@ def test_each_question_is_counted_before_it_is_asked():
     from mebn_learning import compare
 
     q = {"question": {"node": "A", "arguments": ["a"]}}
-    run = SimpleNamespace(folder=Path("."), mapping={}, queries=[{"id": "q1", **q}, {"id": "q2", **q}])
+    run = SimpleNamespace(folder=Path("."), mapping={}, links=None, queries=[{"id": "q1", **q}, {"id": "q2", **q}])
     seen = []
     compare.queries(run, lambda model, call: {"error": {"code": "X"}}, lambda k, n: seen.append((k, n)))
     assert seen == [(1, 2), (2, 2)]

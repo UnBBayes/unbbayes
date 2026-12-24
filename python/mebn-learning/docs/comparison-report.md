@@ -112,8 +112,11 @@ One line per sampled ground node per world:
   {"id": "q001", "entities": {"Vehicle": ["Obj1"]},
    "findings": [{"node": "ImageTypeReport", "arguments": ["Rpt1"], "state": "Wheeled"}],
    "question": {"node": "ObjectType", "arguments": ["Obj1"]}}
-]}
+ ],
+ "links": [{"node": "ReportedObject", "arguments": ["Rpt1"], "state": "Obj1"}]}
 ```
+
+`links` (0.3.0) holds the population's relations, once for all questions. A folder of 0.2.0 doesn't have it.
 
 E1 writes this file; the sampler chooses no query. The questions are in the original's names, in a fixed order. The report translates each one through `mapping.json`
 for the learned model. The input is `HeadlessMebnCli`'s, with one question per entry.
@@ -234,13 +237,24 @@ than `exact`) is flagged `export_fidelity` in its row.
   - `QueryWorld` first removes the entities and findings that the model's file carries, as the sampler does, and a `.plm`
     beside the model is not read. The data were not sampled from those facts, and the learned model doesn't have them
     ([#2886](https://github.com/UnBBayes/unbbayes/issues/2886)).
-  - In MEBN 1.22.0 a failed SSBN could break later calls in the same process. MEBN 1.23.0, which the bridge jar holds, fixed that
+  - In MEBN 1.22.0 a failed SSBN could break later calls in the same process. MEBN 1.23.0 fixed that
     ([#1771](https://github.com/UnBBayes/unbbayes/issues/1771)).
   - One process per call also keeps one model's memory from counting against the other's.
-- **Settings:** `--max-cells` and `--timeout-ms` pass through to `QueryWorld`. The marginals are the engine's `float32`.
-- **Known limit: your own questions with many findings.** Many strong findings that contradict each other can give a wrong answer
-  with no error, since MEBN 1.23.0 computes it ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). `mebn-learning query` is not
-  affected. The questions that `e2e` writes have no findings.
+- **Settings:** `--max-cells` and `--timeout-ms` pass through to `QueryWorld`. 
+- **The links (0.3.0, [#3015](https://github.com/UnBBayes/unbbayes/issues/3015)).** When `queries.json` has `links`, both models get them
+  with every question. Without them UnBBayes reads each link as unknown and sums over every row it could point to, which answers another
+  question and soon doesn't fit in memory.
+  - *The original* gets the whole population and all its links.
+  - *The learned model* gets the links from the tables it was learned from (`learned/data`), and only the rows that can change the
+    answer. The answer is the same as with all rows ([ask.md](ask.md#which-rows)).
+  - Nothing is ever left out to make a question fit. One that is too large is an error in its row, and its message names the link that
+    joins the most rows.
+  - A finding on a state or a row that the learned model doesn't have is the error `NOT_IN_LEARNED_MODEL`.
+  - A run folder of 0.2.0 has no `links` and is compared as before.
+- **Every answer is checked in logarithms (0.3.0, #3015).** Many strong findings that contradict each other can leave UnBBayes'
+  single-precision tables with a wrong answer that looks normal ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). The marginals
+  are the check's numbers. When the check can't run, the row has the error `NOT_CHECKED` and no answer. It needs MEBN 1.23.1 or later,
+  which the bridge jar holds.
 - **A failure:** `{"error": {"code": "SSBN_NOT_BUILT", "message": "…"}}` in that model's place, and no difference
   in that row. The error code is `HeadlessMebn.ErrorCode`.
 - **States:** the learned model's states are put in the original's order through `mapping.json` before the

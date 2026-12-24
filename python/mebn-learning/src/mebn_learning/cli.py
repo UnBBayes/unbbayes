@@ -350,7 +350,7 @@ def _build_parser() -> argparse.ArgumentParser:
     a.add_argument(
         "--observe",
         default=None,
-        help="comma-separated columns whose values are known; \"\" for none (default: every column)",
+        help='comma-separated columns whose values are known; "" for none (default: every column)',
     )
     a.add_argument(
         "--max-rows",

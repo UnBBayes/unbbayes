@@ -116,6 +116,26 @@ public class QueryWorldTest {
 		}
 	}
 
+	/**
+	 * #3015: a call with {@code "checked": true} gets the posterior of the pass in logarithms for every question, and it is the engine's own
+	 * within a float's reach. When that pass couldn't run for one of them, there is no answer, and the reason is given.
+	 */
+	@Test
+	public void aCheckedCallHasTheNumbersOfThePassInLogarithmsOrNoAnswer() throws Exception {
+		JSONObject answer = new JSONObject(run(fraudCall().put("checked", true), 0)).getJSONArray("answers").getJSONObject(0);
+		JSONArray floats = answer.getJSONArray("marginals"), exact = answer.getJSONArray("doubleMarginals");
+		assertEquals(floats.length(), exact.length());
+		for (int i = 0; i < exact.length(); i++) {
+			assertEquals(floats.getDouble(i), exact.getDouble(i), 1e-5);
+		}
+		JSONObject result = new JSONObject().put("answers", new JSONArray().put(answer));
+		assertNull(QueryWorld.unchecked(result));
+		answer.remove("doubleMarginals");
+		answer.put("doubleError", "out of memory");
+		String why = QueryWorld.unchecked(result);
+		assertTrue(why, why.contains("doFurtherInvestigation") && why.contains("out of memory"));
+	}
+
 	/** The limits of a query reach the engine: one cell is too few for any clique (#2886). A bad option is a usage error. */
 	@Test
 	public void theLimitsOfAQueryReachTheEngine() throws Exception {

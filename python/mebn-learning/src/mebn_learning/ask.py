@@ -19,7 +19,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from . import mtheory
-from .dataio import read_dataset
+from .dataio import read_dataset, schema_from_dict
 from .near import CannotCut, Near, Node, Question, known_values
 
 SCHEMA = "mebn-learning/answer/1"
@@ -72,42 +72,52 @@ def ask(near: Near, asked: Node, known: Mapping[Node, int], run: Engine, max_row
     question = whole
     if max_rows is not None:
         try:
-            question = near.cut(whole, known, max_rows)
+            question = near.cut(whole, max_rows)
         except CannotCut as e:
-            raise NoAnswer(f"no answer with at most {max_rows} rows: {e}. Leaving one of them out would make the answer wrong") from None
-    fewest = near.fewest(question, known)
-    # too large: leave out half of the rows that may go, then half of the rest, down to those that must stay
-    spare = len(question.rows) - fewest
-    while True:
-        world = near.world(question)
-        attr, i = asked
-        entity = near.name(near.type_of[attr], i)
-        answer = run(world, attr, entity)
-        if answer["built"]:
-            return _record(near, whole, question, world, entity, answer)
-        if len(question.rows) <= fewest:
-            link = near.largest_link(question)
+            why = f"{e}. Leaving one of them out would make the answer wrong"
+            raise NoAnswer(f"no answer with at most {max_rows} rows: {why}") from None
+    asked_with = question
+    answer = _run(near, question, run)
+    if not answer["built"]:
+        # too large: the rows that must stay come first, since when they don't fit nothing does; then as many as fit
+        fewest = near.fewest(asked_with)
+        smallest = near.cut(asked_with, fewest)
+        spare = len(asked_with.rows) - fewest
+        last = _run(near, smallest, run) if spare else answer
+        if not last["built"]:
+            link = near.largest_link(smallest)
             raise NoAnswer(
                 "no answer: the question is too large"
                 + (f". {link}" if link else "")
-                + f". UnBBayes said: {answer['error']}"
+                + f". UnBBayes said: {last['error']}"
             )
-        spare //= 2
-        question = near.cut(question, question.used, fewest + spare)
+        while not answer["built"] and spare > 1:
+            spare //= 2
+            question = near.cut(asked_with, fewest + spare)
+            answer = _run(near, question, run)
+        if not answer["built"]:
+            question, answer = smallest, last
+    return _record(near, whole, question, answer)
 
 
-def _record(near: Near, whole: Question, question: Question, world: dict, entity: str, answer: dict) -> dict:
+def _run(near: Near, question: Question, run: Engine) -> dict:
+    attr, i = question.asked
+    return run(near.world(question), attr, near.name(near.type_of[attr], i))
+
+
+def _record(near: Near, whole: Question, question: Question, answer: dict) -> dict:
     left_out = len(whole.rows) - len(question.rows)
     return {
         "schema": SCHEMA,
         "node": question.asked[0],
-        "entity": entity,
+        "entity": near.name(near.type_of[question.asked[0]], question.asked[1]),
         "states": answer["states"],
         "probabilities": answer["exact"],
         "calculation": "approximate" if left_out else "exact",
         "rows": {"used": len(question.rows), "left_out": left_out},
         "known": [
-            {"node": a, "entity": near.name(near.type_of[a], i), "state": s} for (a, i), s in sorted(question.used.items())
+            {"node": a, "entity": near.name(near.type_of[a], i), "state": s}
+            for (a, i), s in sorted(question.used.items())
         ],
         "warnings": [w for w in answer["warnings"] if not w.startswith("answered in double precision")],
         "context_failures": answer.get("context_failures", []),
@@ -127,7 +137,11 @@ def ask_file(
 ) -> dict:
     """``mebn-learning ask``: writes the answer to ``out``, and nothing when there is none."""
     schema, _order, skel, values = read_dataset(data)
-    near = Near(schema, skel, json.loads(Path(theory).read_text(encoding="utf-8")))
+    learned = json.loads(Path(theory).read_text(encoding="utf-8"))
+    of = schema_from_dict(learned["schema"])[0]
+    if (of.types, of.fks, of.attrs, of.subs) != (schema.types, schema.fks, schema.attrs, schema.subs):
+        raise ValueError(f"{theory} was not learned from {data}: the tables, links or columns are not the same")
+    near = Near(schema, skel, learned)
     by_name = {mtheory.identifier(a.name): a.name for a in schema.attrs}
     unknown = [a for a in [node, *(observe or [])] if mtheory.identifier(a) not in by_name]
     if unknown:
@@ -137,13 +151,29 @@ def ask_file(
     known = known_values(schema, values, None if observe is None else [by_name[mtheory.identifier(a)] for a in observe])
     asked = attr, row_number(row, etype, skel.n[etype])
     answer = ask(near, asked, known, engine(theory, classpath, java), max_rows)
+    labels = Path(data) / "labels.json"  # what each state is called in the tables; 'import' writes it
+    if labels.is_file():
+        _label(answer, json.loads(labels.read_text(encoding="utf-8")))
     Path(out).write_text(json.dumps(answer, indent=1) + "\n", encoding="utf-8")
     return answer
+
+
+def _label(answer: dict, labels: Mapping[str, list]) -> None:
+    """Puts the tables' own words for the states. The engine's record is in the learner's order, state k first."""
+    if answer["node"] in labels:
+        answer["states"] = [str(x) for x in labels[answer["node"]]]
+    for k in answer["known"]:
+        if k["node"] in labels:
+            k["state"] = str(labels[k["node"]][k["state"]])
 
 
 def line(answer: Mapping) -> str:
     """The answer in one line, with what may not be left unsaid."""
     ps = ", ".join(f"{s} {p:.4f}" for s, p in zip(answer["states"], answer["probabilities"], strict=True))
     n = answer["rows"]["left_out"]
-    how = f"approximate: leaves out {n} linked row{'s' if n > 1 else ''}" if n else "calculated exactly from the learned model"
+    how = (
+        f"approximate: leaves out {n} linked row{'s' if n > 1 else ''}"
+        if n
+        else "calculated exactly from the learned model"
+    )
     return f"{answer['node']} of {answer['entity']}: {ps} ({how})"

@@ -475,7 +475,7 @@ public final class RoundTrip {
 	}
 
 	private static IllegalStateException unchecked(String question, String why) {
-		return new IllegalStateException("can't answer " + question + " safely: with findings, UnBBayes' single-precision tables can give a wrong answer, "
+		return new IllegalStateException("can't answer " + question + " safely: UnBBayes' single-precision tables can give a wrong answer, "
 				+ "and the check in double precision could not run: " + why);
 	}
 
