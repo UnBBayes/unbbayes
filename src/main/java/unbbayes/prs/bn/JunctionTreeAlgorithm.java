@@ -34,6 +34,7 @@ import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
 import unbbayes.util.dseparation.impl.MSeparationUtility;
 import unbbayes.util.extension.bn.inference.IAlgorithmChainEntry;
+import unbbayes.util.extension.bn.inference.CPTMutualInformationAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
 import unbbayes.util.extension.bn.inference.IMutualInformationAlgorithm;
@@ -3291,7 +3292,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 	/**
 	 * Just delegates to {@link #propagate(Clique, boolean)} passing null and
-	 * true as its argument
+	 * true as its argument.
+	 * <p>
+	 * It returns without a warning when there is no answer for the findings: every
+	 * probability is then 0 or NaN. If you show or use the numbers, call
+	 * {@link #checkEvidence(IInferenceAlgorithm)} after it (#2923).
 	 * 
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#propagate()
 	 */
@@ -3349,6 +3354,59 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				.getInferenceAlgorithmListeners()) {
 			listener.onAfterPropagate(this);
 		}
+	}
+
+	/**
+	 * To call after {@link #propagate()}, by a program that can tell its user: throws if there is no answer for the
+	 * findings, because they can't all be true or are too improbable to compute with. The tables then hold only zeros or
+	 * NaN, so this first puts back the probabilities that the nodes had before the propagation. The findings stay (#2923).
+	 * <p>
+	 * {@link #propagate()} itself doesn't throw: MEBN's headless queries, for one, answer such findings on their own.
+	 * 
+	 * @param algorithm : the algorithm that has just propagated. Nothing happens if it didn't use a junction tree, such as
+	 *            a sampling algorithm: the network may still have the tree of an earlier one. Nor if a plug-in uses the
+	 *            tree for other numbers than probabilities.
+	 * @throws ImpossibleEvidenceException if there is no answer for these findings
+	 */
+	public static void checkEvidence(IInferenceAlgorithm algorithm) {
+		if (algorithm instanceof ApproximateMutualInformationAlgorithmWrapper) {
+			algorithm = ((ApproximateMutualInformationAlgorithmWrapper) algorithm).getWrappedAlgorithm();
+		} else if (algorithm instanceof CPTMutualInformationAlgorithm) {
+			algorithm = ((CPTMutualInformationAlgorithm) algorithm).getWrappedObject();
+		}
+		if (!(algorithm instanceof JunctionTreeAlgorithm)) {
+			return;
+		}
+		Graph network = algorithm.getNetwork();
+		if (!(network instanceof SingleEntityNetwork)
+				|| !(((SingleEntityNetwork) network).getJunctionTree() instanceof JunctionTree)) {
+			return;
+		}
+		JunctionTree tree = (JunctionTree) ((SingleEntityNetwork) network).getJunctionTree();
+		boolean tooImprobable = tree.isEvidenceTooImprobable();
+		if (!tooImprobable && !tree.isEvidenceImpossible()) {
+			return;
+		}
+		if (!tooImprobable) {
+			// a product of small numbers can become 0 too: say "can't all be true" only if that is certain
+			tooImprobable = EvidenceSupport.isPossible((SingleEntityNetwork) network, tree);
+		}
+		for (Node node : ((SingleEntityNetwork) network).getNodesCopy()) {
+			if (!(node instanceof TreeVariable)) {
+				continue; // utility nodes have no probabilities
+			}
+			TreeVariable variable = (TreeVariable) node;
+			variable.restoreMarginal();
+			if (variable.getVectorFinding() != null) {
+				variable.addVectorFinding(variable.getVectorFinding());
+			} else if (variable.hasEvidence()) {
+				variable.addFinding(variable.getEvidence(), variable.isNegativeFinding());
+			}
+		}
+		throw new ImpossibleEvidenceException(
+				unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.prs.bn.resources.BnResources.class.getName())
+						.getString(tooImprobable ? "tooImprobableEvidence" : "impossibleEvidence"),
+				tooImprobable);
 	}
 
 	/**

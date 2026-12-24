@@ -552,6 +552,7 @@ public class ChatClientTest {
 			fail();
 		} catch (ChatClient.ChatException e) {
 			assertEquals(500, e.getStatus());
+			assertTrue(e.getMessage(), e.getMessage().startsWith("The model wrote a step that Ollama could not read"));
 			assertTrue(e.getMessage(), e.getMessage().contains("XML syntax error"));
 		}
 		assertEquals(2, transport.requests.size());
