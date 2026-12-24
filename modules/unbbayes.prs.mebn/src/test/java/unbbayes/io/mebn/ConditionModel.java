@@ -3,6 +3,7 @@ package unbbayes.io.mebn;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.prs.mebn.BuiltInRV;
 import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
@@ -50,6 +51,7 @@ class ConditionModel {
 		st = variable("st");
 		own = resident("IsOwnStarship");
 		edits.addBooleanAsPossibleValue(own);
+		own.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES); // as the editors and the loader do
 		species = resident("OperatorSpecies");
 		edits.addPossibleValue(species, "Klingon");
 		edits.addPossibleValue(species, "Absurd_Reading");

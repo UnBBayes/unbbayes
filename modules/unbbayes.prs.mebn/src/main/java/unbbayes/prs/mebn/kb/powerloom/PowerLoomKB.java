@@ -3,13 +3,13 @@ package unbbayes.prs.mebn.kb.powerloom;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -25,7 +25,6 @@ import java.util.regex.Pattern;
 
 import unbbayes.io.exception.UBIOException;
 import unbbayes.prs.mebn.Argument;
-import unbbayes.prs.mebn.BuiltInRV;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MFrag;
@@ -33,17 +32,6 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
-import unbbayes.prs.mebn.ResidentNodePointer;
-import unbbayes.prs.mebn.builtInRV.BuiltInRVAnd;
-import unbbayes.prs.mebn.builtInRV.BuiltInRVEqualTo;
-import unbbayes.prs.mebn.builtInRV.BuiltInRVExists;
-import unbbayes.prs.mebn.builtInRV.BuiltInRVForAll;
-import unbbayes.prs.mebn.builtInRV.BuiltInRVIff;
-import unbbayes.prs.mebn.builtInRV.BuiltInRVImplies;
-import unbbayes.prs.mebn.builtInRV.BuiltInRVNot;
-import unbbayes.prs.mebn.builtInRV.BuiltInRVOr;
-import unbbayes.prs.mebn.context.EnumSubType;
-import unbbayes.prs.mebn.context.EnumType;
 import unbbayes.prs.mebn.context.IncompleteConditions;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.Entity;
@@ -976,41 +964,47 @@ public class PowerLoomKB implements KnowledgeBase {
 			List<OVInstance> ovInstances) {
 		requireAlive();
 
-		String formula = "";
-
 		IncompleteConditions.check(context);
-		NodeFormulaTree formulaTree = (NodeFormulaTree) context
-				.getFormulaTree();
-
-		formula += "(";
-		if ((formulaTree.getTypeNode() == EnumType.OPERAND)
-				&& (formulaTree.getSubTypeNode() == EnumSubType.NODE)) {
-			formula += makeOperandString(formulaTree, ovInstances);
-		} else {
-			formula += makeOperatorString(formulaTree, ovInstances);
-		}
-		formula += ")";
-
-		Debug.println("Original formula: " + context.getLabel());
-		Debug.println("PowerLoom formula: " + formula);
-
-		TruthValue answer = PLI.sAsk(formula, moduleFindingName, null);
-
-		if (PLI.isTrue(answer)) {
-			Debug.println("Result: true");
-			return true;
-		} else if (PLI.isFalse(answer)) {
-			Debug.println("Result: false");
-			return false;
-		} else if (PLI.isUnknown(answer)) {
-			Debug.println("Result: unknown");
-//			return false;
-			return null;
-		} else {
-			return false;
+		NodeFormulaTree formula = (NodeFormulaTree) context.getFormulaTree();
+		try {
+			Boolean answer = newFormula().answer(formula, ovInstances);
+			Debug.println("Condition " + context.getLabel() + ": " + (answer == null ? "unknown" : answer));
+			return answer;
+		} catch (IllegalStateException tooLong) {
+			throw tooLong(context, tooLong);
 		}
 	}
-    
+
+	/** @return true, false, or null when PowerLoom doesn't know this fact */
+	private Boolean askFact(String fact) {
+		Debug.println("PowerLoom formula: " + fact);
+		TruthValue answer = PLI.sAsk(fact, moduleFindingName, null);
+		return PLI.isTrue(answer) ? Boolean.TRUE : PLI.isUnknown(answer) ? null : Boolean.FALSE;
+	}
+
+	private PowerLoomFormula newFormula() {
+		return new PowerLoomFormula(this::entitySymbols, this::askFact);
+	}
+
+	private static KnowledgeBaseQueryException tooLong(ContextNode context, IllegalStateException reason) {
+		return new KnowledgeBaseQueryException(context.getName() + ": "
+				+ ((NodeFormulaTree) context.getFormulaTree()).getFormulaViewText(), reason);
+	}
+
+	/**
+	 * Searches for the entities that fulfil a condition by trying them one by one (#3548).
+	 *
+	 * @param searched the variables to find entities for
+	 * @return the combinations of entities, as PowerLoom symbols
+	 */
+	private List<String[]> searchByTrying(ContextNode context, List<OrdinaryVariable> searched, List<OVInstance> ovInstances) {
+		try {
+			return newFormula().search((NodeFormulaTree) context.getFormulaTree(), searched, ovInstances);
+		} catch (IllegalStateException tooLong) {
+			throw tooLong(context, tooLong);
+		}
+	}
+
 	/**
 	 * @see KnowledgeBase
 	 */
@@ -1021,7 +1015,6 @@ public class PowerLoomKB implements KnowledgeBase {
     	String formula = ""; 
 		
 		IncompleteConditions.check(context);
-		NodeFormulaTree formulaTree = (NodeFormulaTree)context.getFormulaTree(); 
 		
 		List<OrdinaryVariable> ovFaultList = context.getOVFaultForOVInstanceSet(ovInstances); 
 		
@@ -1035,6 +1028,14 @@ public class PowerLoomKB implements KnowledgeBase {
 			return null; 
 		}
 		
+		if (PowerLoomFormula.isSearchedByTrying((NodeFormulaTree) context.getFormulaTree())) {
+			List<String> names = new ArrayList<String>();
+			for (String[] line : searchByTrying(context, ovFaultList, ovInstances)) {
+				names.add(PowerLoomNames.fromPowerLoom(line[0]));
+			}
+			return names;
+		}
+		
 		//The list have only one element
 		OrdinaryVariable ovFault = ovFaultList.get(0); 
 		
@@ -1045,10 +1046,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		formula+="(" + PowerLoomNames.variable(ovFault.getName()) + " " + PowerLoomNames.symbol(ovFault.getValueType().getName()) + ")"; 
 		
 		//Formula
-		formula+= "(";  
-		formula+= makeOperatorString(formulaTree, ovInstances); 		
-		formula+= ")"; 
-		
+		formula+= PowerLoomFormula.write((NodeFormulaTree) context.getFormulaTree(), ovInstances);
 		Debug.println("PowerLoom Formula: " + formula); 
 		
 		final String plQuery = formula;
@@ -1072,7 +1070,6 @@ public class PowerLoomKB implements KnowledgeBase {
     	String formula = ""; 
 		
 		IncompleteConditions.check(context);
-		NodeFormulaTree formulaTree = (NodeFormulaTree)context.getFormulaTree(); 
 		
 		OrdinaryVariable ovFaultArray[] = context.getOVFaultForOVInstanceSet(ovInstances).toArray(
 		                                		   new OrdinaryVariable[context.getOVFaultForOVInstanceSet(ovInstances).size()]); 
@@ -1080,6 +1077,18 @@ public class PowerLoomKB implements KnowledgeBase {
 		//The search isn't necessary. 
 		if(ovFaultArray.length == 0){
 			return null; 
+		}
+		
+		if (PowerLoomFormula.isSearchedByTrying((NodeFormulaTree) context.getFormulaTree())) {
+			SearchResult found = new SearchResult(ovFaultArray);
+			for (String[] line : searchByTrying(context, Arrays.asList(ovFaultArray), ovInstances)) {
+				for (int i = 0; i < line.length; i++) {
+					String name = PowerLoomNames.fromPowerLoom(line[i]);
+					line[i] = name.equals(line[i]) ? name.toLowerCase() : name; // as below
+				}
+				found.addResult(line);
+			}
+			return found.getValuesResultList().isEmpty() ? null : found;
 		}
 		
 		//Build the retrieve statement. 
@@ -1098,10 +1107,7 @@ public class PowerLoomKB implements KnowledgeBase {
         formula+=")"; 
 		
 		//Formula
-		formula+= "(";  
-		formula+= makeOperatorString(formulaTree, ovInstances); 		
-		formula+= ")"; 
-		
+		formula+= PowerLoomFormula.write((NodeFormulaTree) context.getFormulaTree(), ovInstances);
 		Debug.println("Evaluate PowerLoom Formula: " + formula); 
 		
 		PlIterator iterator = null;
@@ -1155,6 +1161,9 @@ public class PowerLoomKB implements KnowledgeBase {
 		requireAlive();
 		for (ContextNode context : contextList) {
 			IncompleteConditions.check(context);
+			if (PowerLoomFormula.isSearchedByTrying((NodeFormulaTree) context.getFormulaTree())) {
+				throw new UnsupportedOperationException("No search over several conditions with a quantifier, a state or an entity: " + context.getName());
+			}
 		}
 	
 		
@@ -1209,10 +1218,7 @@ public class PowerLoomKB implements KnowledgeBase {
         	
         	Debug.println("Context = " + context);
         	Debug.println("Formula = " + formula);	
-        	formula+="("; 
-        	NodeFormulaTree formulaTree = (NodeFormulaTree)context.getFormulaTree(); 
-    		formula+= makeOperatorString(formulaTree, ovInstances);
-    		formula+=")"; 
+        	formula+= PowerLoomFormula.write((NodeFormulaTree) context.getFormulaTree(), ovInstances);
     		
         }
         
@@ -1339,304 +1345,21 @@ public class PowerLoomKB implements KnowledgeBase {
 	/*-------------------------------------------------------------------------*/
 	
 	/**
-	 * It makes an operator string from the NodeFormulaTree. (an operator and
-	 * its operands).
-	 * 
-	 * @param operatorNode
-	 * @param ovInstances
-	 * @return
+	 * The entities that a variable can stand for, as symbols for a command. PowerLoom may print one with the path of its module
+	 * in front; a plain symbol has no "/", and a barred one (#342) is kept as it is.
 	 */
-	private String makeOperatorString(NodeFormulaTree operatorNode,
-			List<OVInstance> ovInstances) {
-
-		String operator = "";
-
-		switch (operatorNode.getTypeNode()) {
-
-		case SIMPLE_OPERATOR:
-
-			BuiltInRV builtIn = (BuiltInRV) operatorNode.getNodeVariable();
-			
-			if(builtIn instanceof BuiltInRVAnd){
-				operator+= makeBynaryStatement(operatorNode, "AND", ovInstances);
-			}else
-				if(builtIn instanceof BuiltInRVOr){
-					operator+= makeBynaryStatement(operatorNode, "OR", ovInstances);	
-				}else
-					if(builtIn instanceof BuiltInRVEqualTo){
-						operator+= makeEqualStatement(operatorNode, " = ", ovInstances); 	
-					}else
-						if(builtIn instanceof BuiltInRVIff){
-							operator+= makeBynaryStatement(operatorNode, "<=>", ovInstances);
-						}else
-							if(builtIn instanceof BuiltInRVImplies){
-								operator+= makeBynaryStatement(operatorNode, "=>", ovInstances);
-							}else
-								if(builtIn instanceof BuiltInRVNot){
-									operator+= makeUnaryStatement(operatorNode, "NOT", ovInstances) ; 
-								}	    
-			                    break;
-			
-		case QUANTIFIER_OPERATOR:
-
-			builtIn = (BuiltInRV) operatorNode.getNodeVariable();
-			
-			if (builtIn instanceof BuiltInRVExists) {
-				operator += makeQuantifier(operatorNode, "EXISTS", ovInstances);
-			} else if (builtIn instanceof BuiltInRVForAll) {
-				operator += makeQuantifier(operatorNode, "FORALL", ovInstances);
+	private List<String> entitySymbols(OrdinaryVariable variable) {
+		final String type = PowerLoomNames.symbol(variable.getValueType().getName());
+		return query(type, () -> {
+			List<String> symbols = new ArrayList<String>();
+			PlIterator iterator = PLI.sGetConceptInstances(type, moduleFindingName, environment);
+			while (iterator.nextP()) {
+				String printed = PLI.getNthString(iterator, 0, moduleFinding, environment);
+				int bar = printed.indexOf('|');
+				symbols.add(printed.substring(bar >= 0 ? bar : printed.lastIndexOf('/') + 1));
 			}
-
-			break;
-
-		case OPERAND:
-			if(operatorNode.getSubTypeNode() == EnumSubType.NODE){
-				   operator += makeNodeOperandCase(operatorNode, ovInstances);
-			}
-			break; 
-			
-		default:
-			Debug.println("ERROR! type of operator don't found");
-
-		}
-
-		return operator;
-
-	}
-
-	/**
-	 * The case of a operator that consists in only a node. 
-	 * ex: IsOwnStarship(st)
-	 * 
-	 * This case is valid only if the node is a boolean node. 
-	 */
-	private String makeNodeOperandCase(NodeFormulaTree operatorNode,
-			List<OVInstance> ovInstances) {
-		
-		String operator = ""; 
-		
-		ResidentNodePointer node = (ResidentNodePointer)operatorNode.getNodeVariable(); 
-		   operator+= PowerLoomNames.symbol(node.getResidentNode().getName()); 
-
-		   for(OrdinaryVariable ordVariable: node.getOrdinaryVariableList()){
-			   operator += " "; 
-			   OVInstance ovInstance = getOVInstanceForOV(ordVariable, ovInstances); 
-			   if(ovInstance != null){
-			       operator += PowerLoomNames.symbol(ovInstance.getEntity().getInstanceName()); 
-			   }
-			   else{
-				   operator += PowerLoomNames.variable(ordVariable.getName()); 
-			   } 
-		   }
-		   
-		return operator;
-	}
-	
-	/**
-	 * It makes an operand string from the NodeFormulaTree.
-	 * 
-	 * @param operator
-	 * @param ovInstances
-	 * @return
-	 */
-	private String makeOperandString(NodeFormulaTree operator, List<OVInstance> ovInstances){
-		
-		String operand = ""; 
-		
-		switch(operator.getTypeNode()){
-		
-		case SIMPLE_OPERATOR:
-			operand += makeOperatorString(operator, ovInstances);
-			break;
-
-		case QUANTIFIER_OPERATOR:
-			operand += makeOperatorString(operator, ovInstances); 
-		break; 	
-		
-		case OPERAND: 
-			
-		   switch(operator.getSubTypeNode()){
-		   
-		   case OVARIABLE: 
-			   OrdinaryVariable ov = (OrdinaryVariable)operator.getNodeVariable(); 
-			   OVInstance ovInstance = getOVInstanceForOV(ov, ovInstances); 
-			   if(ovInstance != null){
-			       operand+= PowerLoomNames.symbol(ovInstance.getEntity().getInstanceName()); 
-			   }
-			   else{ 
-				   operand+= PowerLoomNames.variable(ov.getName()); 
-			   }
-			   break; 
-		   
-		   case NODE:
-			   
-			   ResidentNodePointer node = (ResidentNodePointer)operator.getNodeVariable(); 
-			   operand+= PowerLoomNames.symbol(node.getResidentNode().getName()); 
-			   
-			   operand+= " "; 
-			   
-			   for(OrdinaryVariable ordVariable: node.getOrdinaryVariableList()){
-				   ovInstance = getOVInstanceForOV(ordVariable, ovInstances); 
-				   if(ovInstance != null){
-				       operand+= PowerLoomNames.symbol(ovInstance.getEntity().getInstanceName()); 
-				   }
-				   else{
-					   operand+= PowerLoomNames.variable(ordVariable.getName()); 
-				   }
-				   operand+=" "; 
-			   }
-			   
-			   break;   
-			   
-		   case ENTITY:
-			   Entity entity = (Entity) operator.getNodeVariable(); 
-			   operand+= PowerLoomNames.symbol(entity.getName()); 
-		   }
-		   
-		break; 
-		
-		}
-
-		return operand;
-	}
-	
-	/*
-	 * Used for: 
-	 * AND
-	 * OR
-	 * => (implies)
-	 * <=> (iff)
-	 */
-	private String makeBynaryStatement(NodeFormulaTree node, String conectiveName, List<OVInstance> ovInstances){
-    	
-		String retorno = ""; 
-		
-		retorno+= conectiveName; 
-		
-    	ArrayList<NodeFormulaTree> listChildren = (ArrayList<NodeFormulaTree>)node.getChildren(); 
-    	
-    	NodeFormulaTree leftOperando = listChildren.get(0);
-    	
-    	retorno+= "( "; 
-		retorno+= makeOperandString(leftOperando, ovInstances);   		
-    	retorno+=" ) "; 
-    	
-    	retorno+= "( "; 
-    	NodeFormulaTree rightOperando = listChildren.get(1); 
-		retorno+= makeOperandString(rightOperando, ovInstances);   
-    	retorno+=" ) "; 
-    	
-    	return retorno; 
-    	
-	}
-	
-	/* 
-	 * Used for:
-	 * = (equal)
-	 */
-	private String makeEqualStatement(NodeFormulaTree node, String conectiveName, List<OVInstance> ovInstances){
-    	
-		String retorno = ""; 
-		retorno+= conectiveName; 
-    	
-		ArrayList<NodeFormulaTree> listChildren = (ArrayList<NodeFormulaTree>)node.getChildren(); 
-    	
-    	NodeFormulaTree leftOperand = listChildren.get(0);
-    	
-    	// Brackets aren't necessary when the operand is a ordinary variable. 
-    	// ex: StarshipZone(st) = ov -> (= (StarshipZone ST) ?ov)
-    	// ex: ov = StarshipZone(st) -> (= ?ov (StarshipZone ST))
-    	if((leftOperand.getTypeNode() == EnumType.OPERAND)&&(leftOperand.getSubTypeNode() == EnumSubType.OVARIABLE)){
-    		retorno+= " ";
-    		retorno+= this.makeOperandString(leftOperand, ovInstances);
-    		retorno+= " ";
-    	}else{
-    		retorno+= " ( ";
-    		retorno+= this.makeOperandString(leftOperand, ovInstances);
-    		retorno+= " ) ";
-    	}
-    	
-    	NodeFormulaTree rightOperand = listChildren.get(1); 
-    	
-    	if((rightOperand.getTypeNode() == EnumType.OPERAND)&&(rightOperand.getSubTypeNode() == EnumSubType.OVARIABLE)){
-    		retorno+= " ";
-    		retorno+= this.makeOperandString(rightOperand, ovInstances);
-    		retorno+= " ";
-    	}else{
-    		retorno+= " ( ";
-    		retorno+= this.makeOperandString(rightOperand, ovInstances);
-    		retorno+= " ) ";
-    	}
-		
-		return retorno; 
-	}
-	
-	/*
-	 * Used for:
-	 * NOT
-	 */
-	private String makeUnaryStatement(NodeFormulaTree node, String conectiveName, List<OVInstance> ovInstances){
-    	
-		String retorno = ""; 
-		retorno+= conectiveName; 	
-		
-		ArrayList<NodeFormulaTree> listChildren = (ArrayList<NodeFormulaTree>)node.getChildren(); 
-    	
-    	retorno+= "( "; 
-		retorno+= this.makeOperandString(listChildren.get(0), ovInstances);   		
-    	retorno+=" ) "; 
-		
-		return retorno; 
-	
-	}
-	
-	/* 
-	 * Used for:
-	 * ALL
-	 * EXISTS
-	 */
-	private String makeQuantifier(NodeFormulaTree node, String name, List<OVInstance> ovInstances){
-    	
-		String retorno = ""; 
-		retorno+= name; 
-		
-		List<NodeFormulaTree> listChildren = node.getChildren(); 
-    	
-		/*--------------------- Exemplar variables --------------------------*/
-    	NodeFormulaTree listExemplares = listChildren.get(0);  //Var...
-    	
-    	retorno+="("; 
-    	for(NodeFormulaTree exemplar : listExemplares.getChildren()){
-    		OrdinaryVariable ov = (OrdinaryVariable)exemplar.getNodeVariable(); 
-    		retorno+= PowerLoomNames.variable(ov.getName()) + ",";
-    	}
-    	
-    	//delete the virgle
-    	if(listExemplares.getChildren().size() > 0){
-    	   retorno = retorno.substring(0, retorno.length() - 2); 
-    	}
-    	
-    	retorno+=")"; 
-    	
-    	/*-------------------------- Formula ----------------------------------*/
-    	NodeFormulaTree formula = listChildren.get(1); 
-    	retorno+="("; 
-		retorno+= makeOperatorString(formula, ovInstances);   		
-		retorno+=")"; 
-		
-		return retorno; 
-	}
-
-	private OVInstance getOVInstanceForOV(OrdinaryVariable ov,
-			List<OVInstance> list) {
-
-		for (OVInstance ovi : list) {
-			if (ovi.getOv().equals(ov)) {
-				return ovi;
-			}
-		}
-
-		return null;
+			return symbols;
+		});
 	}
 
 	/*
