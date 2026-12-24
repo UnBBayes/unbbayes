@@ -55,7 +55,7 @@ node's children and of the edge list may differ between a live network and one l
 
 ## Changing the format
 
-Add a migration with the next free version number, never edit an applied one. A new snapshot `format` must still load the old
+Add a migration with the next free version number, never edit an applied one. A migration [only adds](web-hosting.md#a-migration-only-adds). A new snapshot `format` must still load the old
 ones, or the old ones must be left to fall back to the log. The ops themselves are the source of
 truth, so an op's action name and arguments are part of the format: they follow the action layer's
 schema version.

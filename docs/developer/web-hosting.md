@@ -129,7 +129,7 @@ workflow made the draft, Rommel published it).
     **`LIVE_DATABASE=1` lets the new version start on the live database,** and its migrations change it at once, before any
     traffic. Set it only when all three are true (#3303): the version that is live now was tested on the new schema, Rommel
     has made a restore point, and Rommel's go names the change to the live database. Without it the script says which
-    database it would use, and stops.
+    database it would use, and stops. [Before a preview with new migrations](#before-a-preview-with-new-migrations) says how.
 
     The script checks that HEAD is a published release's tag and prints `deploying release <tag>`. Then:
     - It uses the image the gate copy ran, or builds it if there is none, from `web/Dockerfile` with Cloud Build, with BuildKit on. The Dockerfile's
@@ -221,6 +221,82 @@ From the clean checkout of the release tag:
   December 2026). When idle it scales to zero.
 - **Memory:** in a local run of the browser flows the server used at most 314 MiB of its 1 GiB and the database 92 MiB
   of its 512 MiB.
+
+## Before a preview with new migrations
+
+A preview starts on the live database, and Flyway runs the new migrations at that start. The version that is live goes on serving
+people on the changed database, and starts again on it after each idle time (#3303). Does the release have new ones? This prints them:
+
+```bash
+git diff --name-only --diff-filter=A web-v1.1.0 HEAD -- web/server/src/main/resources/db/migration
+```
+
+If it prints nothing, only the go is needed. Otherwise:
+
+1. **Try both versions on one database,** with the image that is live and the one to come. It takes about three minutes, needs Docker, and uses an
+   empty database that it deletes again. It ends with `The live version works on the new schema, and so does going back.`
+
+    ```bash
+    python3 tools/web/migration_trial.py --live ghcr.io/unbbayes/unbbayes-web:1.1.0 --next ghcr.io/unbbayes/unbbayes-web:1.2.0
+    ```
+
+2. **Ask for the go.** Rommel's go for such a preview says that it changes the live database, and names the migrations, for example "V3 to V9".
+3. **Rommel makes the restore point,** right before the preview. No agent signs in to Neon or handles the database password. In the Neon console:
+   the project, **Backup & restore**, turn on **Enhanced view** (without it the older page shows, which has no snapshots), **Create snapshot**. The free plan keeps one snapshot made by hand, so an older one has to go first. It has no end
+   date unless you set one. Write its time on the release issue.
+4. **Start the preview,** with `LIVE_DATABASE=1`.
+
+**The free plan's history isn't enough by itself.** Neon can also go back to any moment of the last 6 hours, up to 1 GB of changes, but a fault may show
+later than that. (Neon's pages on [plans](https://neon.com/docs/introduction/plans) and
+[backup and restore](https://neon.com/docs/guides/backup-restore), read on 2026-12-24. Check them again: they change.)
+
+### Going back to the restore point
+
+**A preview that doesn't work is no reason to restore.** The migrations only added something, and the live version doesn't use it. Leave the
+database as it is and don't promote. A restore is for data that was damaged, because **it also takes away everything that people did since the snapshot.**
+
+1. **Take the preview's tag away,** so that nobody can start the new version, which would migrate again:
+
+    ```bash
+    gcloud run services update-traffic unbbayes-web --region us-east4 --project unbbayes --remove-tags v120
+    ```
+
+    If the new version has the traffic already, [roll back](#roll-back) first.
+2. **Look before you replace.** In the Neon console, **Backup & restore** with **Enhanced view** on, at the snapshot: **Restore**, **Multi-step restore**. It makes a new branch and leaves the live one alone.
+   Compare the two in the SQL Editor. If only a few networks are damaged, copying those back loses less.
+3. **Restore.** At the snapshot: **Restore**, **One-step restore**. Neon says that the connection string stays the same, so the service needs no new setting.
+   Neon keeps the state from before as a branch with `(old)` in its name.
+4. **Let the live version start afresh,** because a running server still has networks in memory. Cloud Run stops it about 15 minutes after the last visit.
+   Don't force it with `gcloud run services update`: that copies the **latest** revision, which is the preview's, and would run the migrations again.
+   Then open a network that was there before.
+
+Nobody has tried a restore on the live project yet.
+
+### What a new version does by itself
+
+With sign-in off, 1.2.0 has one timed job that changes stored data: every minute it removes for good the networks that were deleted more than 7 days ago
+(`unbbayes.web.delete.retention`). 1.1.0 runs the same job with the same code, so a preview removes nothing that the live version would have kept.
+
+| Job in 1.2.0 | How often | With sign-in off |
+|---|---|---|
+| Remove networks deleted more than 7 days ago | every minute | runs, as in 1.1.0 |
+| Take networks that nobody uses out of memory | every minute | runs, as in 1.1.0; the database keeps them |
+| Close editors whose share link or old link has ended | every minute | runs, but finds none; it changes no data |
+| Delete guests' networks and unclaimed old ones, and ended links and tokens | every hour | doesn't exist |
+| Delete ended sessions, and close their editors | every hour | doesn't exist |
+
+**With sign-in on the fourth one deletes networks:** [check the end date](#turning-sign-in-on-check-the-end-date).
+
+### A migration only adds
+
+- It adds tables, columns, indexes or constraints that every row of the older version fits. A new column has a default or may be empty, because the older version goes on
+  inserting rows without it.
+- `MigrationsOnlyAddTest` knows the few forms that are always safe: a new table, a new column, an index. It fails on every other statement. It can't judge
+  a `CHECK` or a unique constraint on a table that exists already, so those need an entry in the test's list, with the reason why the older version's rows fit.
+- A new table or column that points to an older table says `ON DELETE CASCADE` or `SET NULL`. Otherwise the older version could no longer remove the row it points to.
+- The version that is live must work on the new schema, and on what the new version wrote. The trial above tests both, and it is what makes a rollback possible.
+- **Removing or renaming takes two releases.** The first one stops using the old name. The second removes it, once the first is live and
+  nobody would go back further. That second migration needs an entry in the test's list too, with the issue's number.
 
 ## Roll back
 
