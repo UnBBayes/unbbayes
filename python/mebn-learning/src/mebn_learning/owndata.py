@@ -53,7 +53,7 @@ import numpy as np
 from . import bytime
 from .dataio import write_dataset
 from .importer import KEYS_FILE, MERGED_FILE, WARNINGS_FILE, render_import_report, skipped_relations
-from .keys import Key, as_numbers, blank, key_part, propose_key, propose_links, row_keys
+from .keys import Key, as_numbers, blank, key_part, propose_key, propose_links, row_keys, says_year
 from .relational import (
     _KINDS,
     OWN,
@@ -832,6 +832,13 @@ def _limit(x: float) -> float | None:
     return x if math.isfinite(x) else None
 
 
+def _are_years(column: str, cells) -> bool:
+    """Whether a column of numbers holds years, which are shown without a comma (#3561): its name says so, and every number in it
+    is whole and from 1000 to 2999. A quantity such as 1,250 keeps its comma."""
+    numbers = (_to_float(v) for v in cells if not _is_missing(v))
+    return says_year(column) and all(x is not None and x.is_integer() and 1000 <= x <= 2999 for x in numbers)
+
+
 def column_facts(ld: Loaded, db: RawDatabase, chosen: set[tuple[str, str]] = frozenset()) -> list[dict]:
     """How each column of ``db`` is treated in ``ld``, and why (#3029): the columns to learn in ``ld.order``, and each of the
     others where its table and the file put it. ``chosen`` are the columns the user left out.
@@ -868,6 +875,8 @@ def column_facts(ld: Loaded, db: RawDatabase, chosen: set[tuple[str, str]] = fro
             if col.kind == "numeric":
                 cuts = [_limit(x) for x in col.cuts]
                 fact["cuts"] = cuts
+                if _are_years(c, written):
+                    fact["years"] = True
                 for s, low, high in zip(fact["states"], [None, *cuts], [*cuts, None], strict=False):
                     s |= {"over": low, "up_to": high}
             if col.merged:
@@ -1049,10 +1058,12 @@ def _listed(words: list[str]) -> str:
     return " and ".join([", ".join(words[:-1]), words[-1]] if len(words) > 1 else words)
 
 
-def _number(x: float | None) -> str:
-    """A cut point as a person writes it: 1,500,000 and not 1.5e+06."""
+def _number(x: float | None, year: bool = False) -> str:
+    """A cut point as a person writes it: 1,500,000 and not 1.5e+06, but the year 1999."""
     if x is None:
         return "infinity"
+    if year:
+        return f"{x:g}"
     return f"{int(x):,}" if x.is_integer() and abs(x) < 1e15 else f"{x:g}"
 
 
@@ -1062,7 +1073,7 @@ def column_text(c: dict) -> str:
     states = c.get("states", [])
     groups = [s for s in states if s["is"] == "group"]
     if groups:
-        edges = [_number(x) for x in c["cuts"]]
+        edges = [_number(x, c.get("years", False)) for x in c["cuts"]]
         middle = [f"{a} to {b}" for a, b in pairwise(edges)]
         said.append(f"{len(groups)} groups: {', '.join([f'up to {edges[0]}', *middle, f'over {edges[-1]}'])}.")
     if other := c.get("other"):

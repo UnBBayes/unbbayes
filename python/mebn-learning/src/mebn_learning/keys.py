@@ -97,6 +97,12 @@ def _names(column: str, table: str) -> int:
     return 0
 
 
+def says_year(column: str) -> bool:
+    """Whether a column's name says that it holds years: *year* anywhere in it (``birth_year``, ``modelyear``), or the word
+    *ano* or *anos*, which is Portuguese for it."""
+    return "year" in column.lower() or not {"ano", "anos"}.isdisjoint(_words(column))
+
+
 def _generic(column: str) -> bool:
     """``id`` and the like, which say nothing about the table they belong to."""
     return all(w in _ENDINGS for w in _words(column))
