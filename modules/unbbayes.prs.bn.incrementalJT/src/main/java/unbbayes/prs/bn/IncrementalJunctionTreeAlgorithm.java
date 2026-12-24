@@ -3966,6 +3966,9 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 * @param isToSplitVirtualNodeClique the isToSplitVirtualNodeClique to set.
 	 * If true, {@link #createCliqueAndSeparatorForVirtualNode(ProbabilisticNode, List, SingleEntityNetwork)} will
 	 * also attempt to split cliques that were temporary created for soft evidence.
+	 * <p>
+	 * <b>Known fault:</b> together with {@link #setToUseAgressiveLoopyBP(boolean)}, likelihood evidence with two conditions or
+	 * more stops with an exception (#3881).
 	 */
 	public void setToSplitVirtualNodeClique(boolean isToSplitVirtualNodeClique) {
 		this.isToSplitVirtualNodeClique = isToSplitVirtualNodeClique;
