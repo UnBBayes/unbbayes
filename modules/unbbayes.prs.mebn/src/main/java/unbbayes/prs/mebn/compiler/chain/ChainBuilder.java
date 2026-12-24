@@ -44,7 +44,8 @@ import unbbayes.prs.mebn.compiler.lpd.LpdTree.Quantified;
  * any more: 4 for {@code MIN(.10; .025 * CARDINALITY(st))}. The cap is found by working the rows out, not by looking for a
  * {@code MIN}. Without one the full count is kept, and the chain's tables then grow with the cube of the number of instances. Every
  * count from 0, which the compiler checks first, to the number of instances must give a valid distribution; if one does not, the
- * compiler could fail on it, so there is no chain.</p>
+ * compiler could fail on it, so there is no chain. That also refuses a row that divides by its own count, such as
+ * {@code MIN(.45; .2 / CARDINALITY(st))}, although the compiler takes some of those.</p>
  *
  * <p><b>Rounding.</b> The rows are worked out in {@code double} and the compiler uses {@code float}. So a row such as
  * {@code 1 - a - b} can be exactly 0 here and -3e-8 there, where the compiler then refuses it as negative.</p>
