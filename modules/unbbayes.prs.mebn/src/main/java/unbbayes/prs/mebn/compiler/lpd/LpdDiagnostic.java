@@ -55,7 +55,11 @@ public final class LpdDiagnostic {
 		/** LPD 2: a number outside its limits, such as a probability above 1 */
 		OUT_OF_RANGE,
 		/** LPD 2, a warning: a parent has the name of a function, and wins */
-		SHADOWED_FUNCTION
+		SHADOWED_FUNCTION,
+		/** LPD 2, a warning: the model has no entity with this name now; whether it matters is decided when the network is built */
+		MISSING_ENTITY,
+		/** LPD 2: a part of the language that this version can't compile yet */
+		NOT_BUILT_YET
 	}
 
 	private final Code code;
