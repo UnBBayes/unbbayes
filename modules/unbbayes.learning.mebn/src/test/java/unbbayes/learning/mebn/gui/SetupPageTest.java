@@ -176,7 +176,7 @@ public class SetupPageTest extends OwnTablesCase {
 	/** Swing's pages break lines only at spaces and hyphens, so a long path was cut at the card's edge. */
 	@Test
 	public void aLongPathIsShownInFull() throws Exception {
-		String path = "/Users/somebody/with a space/" + "deep/deep/deep/deep/deep/deep/deep/deep/deep/" + "a_name_that_is_longer_than_one_line_of_the_card_can_be_at_this_width/run";
+		String path = "/data/with a space/" + "deep/deep/deep/deep/deep/deep/deep/deep/deep/" + "a_name_that_is_longer_than_one_line_of_the_card_can_be_at_this_width/run";
 		String html = on(() -> {
 			JLabel l = Ui.flowing("", java.awt.Font.PLAIN, Ui.BODY, java.awt.Color.BLACK);
 			Ui.path(l, path);
