@@ -30,6 +30,8 @@ export interface GuestAllowance {
 /** GET /api/account. A visitor who is not signed in gets `signedIn: false`, the providers and a guest's limits. */
 export interface Account {
   signedIn: boolean;
+  /** Tells one account from another, and nothing else (#3075). */
+  id?: string;
   displayName?: string;
   /** The provider this browser signed in with. */
   provider?: string;

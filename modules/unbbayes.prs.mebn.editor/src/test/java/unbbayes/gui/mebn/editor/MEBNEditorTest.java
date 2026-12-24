@@ -428,6 +428,31 @@ public class MEBNEditorTest {
 		});
 	}
 
+	/** The Delete key on a variable that is an argument: the formulas of other MFrags lose it, so it asks (#3323). */
+	@Test
+	public void deletingAnArgumentThatOtherMFragsUseAsksFirst() throws Exception {
+		open(1280);
+		MFrag data = mfrag("StarshipData_MFrag");
+		ResidentNode zone = starTrek.getDomainResidentNode("StarshipZone");
+		unbbayes.prs.mebn.OrdinaryVariable ship = zone.getOrdinaryVariableList().get(0);
+		List<String> asked = new ArrayList<>();
+		on(() -> {
+			editor.setConfirm(question -> !asked.add(question));
+			editor.getController().getModelController().getModel().setCurrentMFrag(data);
+			editor.getCanvas().resetGraph();
+			editor.getCanvas().getNodeUShape(ship).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+			editor.getCanvas().DeleteSelectedShape();
+			assertEquals(asked.toString(), 1, asked.size());
+			assertTrue(asked.get(0), asked.get(0).contains("StarshipExistence_MFrag: ( StarshipZone(st) = z )"));
+			assertEquals(1, zone.getOrdinaryVariableList().size());
+			editor.setConfirm(question -> true);
+			editor.getCanvas().DeleteSelectedShape();
+			assertTrue(zone.getOrdinaryVariableList().isEmpty());
+			assertTrue(mfrag("StarshipExistence_MFrag").getContextNodeList().stream()
+					.anyMatch(context -> context.getLabel().equals("( StarshipZone() = z )")));
+		});
+	}
+
 	/** Side bar and canvas: a no deletes nothing, and the question names the formulas that would be left without the node (#3245). */
 	@Test
 	public void deletingANodeThatAFormulaNamesAsksFirst() throws Exception {
@@ -776,7 +801,8 @@ public class MEBNEditorTest {
 			assertEquals(8, window.getEditor().getModel().getDomainMFragList().size());
 			assertTrue(window.getTitle(), window.getTitle().endsWith("StarTrek.ubf"));
 			assertSame(window.getEditor().getModel(), window.getPersistingGraph());
-			assertTrue(window.getEditor().getStatus().getText().contains("StarTrek.ubf"));
+			// the first MFrag's nodes were too close, which the user has to know; the title has the file's name
+			assertEquals(new Words().get("nodesMovedApart"), window.getEditor().getStatus().getText());
 			window.dispose();
 		});
 	}

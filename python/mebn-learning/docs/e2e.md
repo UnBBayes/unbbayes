@@ -51,7 +51,8 @@ mebn-learning e2e --mtheory MTHEORY.ubf --population POPULATION.json --seed SEED
 - **It never writes over your changes.** If a file of a finished step was changed since, it says which and stops. Files that no step writes stay as they are.
 - **With no folder, or an empty one,** it starts from the beginning. A folder without `state.json` isn't continued: it is something else, or a
   version before 0.3.0 made it.
-- **Don't continue a run that is still going.** Nothing checks that.
+- **Don't continue a run that is still going.** Nothing checks that. If `mebn-learning` itself was ended by force (`kill -9`, or *End task* on Windows), the Java it
+  started may still be running and writing in the folder: wait until it is gone. After Ctrl+C or `SIGTERM` nothing is left running.
 
 What makes this possible is `state.json` (schema `mebn-learning/run-state/1`). It is written when the folder is made and after each step, in one move. It has the `record` of
 what must be the same, with file names and no paths, and for each `finished` step the sha256 of every file it wrote. Another command can use the same code: `mebn_learning/steps.py`.

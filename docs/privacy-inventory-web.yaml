@@ -69,6 +69,10 @@ storage:
   - key: unbbayes.author
     kind: session
     purpose: this tab's author name in the edit log, kept for the tab's life
+  - key: "unbbayes.unsent.*"
+    kind: local
+    purpose: edits not sent when the sign-in ended, per account and network, until they are made; after 30 days the app deletes them when it next starts in this browser (#3075)
+    conditional: true
   - key: unbbayes.guest-banner
     kind: session
     purpose: the guest's banner was closed (#1348)
@@ -77,6 +81,13 @@ files: []
 hosts:
   - host: unbbayes-web.goatcounter.com
     purpose: visit counting, hosted copy only; one image request per page load, fixed path, never a network id, name or content
+  # Only when a visitor opens a file from there (#1800). Their browser asks for it itself, without cookies or a referrer; as with
+  # any download, that site sees the visitor's address (IP). Our server takes no part.
+  - host: www.bnlearn.com
+    purpose: the file of a gallery model that we only link to, after the visitor chooses Open model
+    conditional: true
+  # A visitor may also type any address under "From the gallery or a URL", and their browser then asks that site in the same
+  # way. That is not listed as a host: a "*" here would make the check accept every host.
 subjects:
   - GoatCounter
   - visit counting

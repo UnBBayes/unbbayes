@@ -4,6 +4,7 @@ import java.text.MessageFormat;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
+import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.util.ResourceController;
 
 /** The editor's words in one language. Numbers are written as they are, without separators. */
@@ -38,6 +39,12 @@ class Words {
 		}
 		// an apostrophe is a quote to MessageFormat
 		return new MessageFormat(get(key).replace("'", "''")).format(shown);
+	}
+
+	/** @return "5 entities", or "4 entities, ordered" */
+	String entities(ObjectEntity type) {
+		int n = type.getInstanceList().size();
+		return (n == 0 ? get("entitiesZero") : count("entities", n)) + (type.isOrdereable() ? ", " + get("orderedShort") : "");
 	}
 
 	/** @return "1 MFrag" or "8 MFrags", from the keys <code>key + "One"</code> and <code>key + "Many"</code> */

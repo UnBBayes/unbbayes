@@ -310,8 +310,8 @@ public class LearnMTheoryDialog extends JDialog {
 		current = run;
 		lastOutcome = null;
 		log.setText("");
-		log.append("$ " + join(run.argv()) + "\n");
-		new RunFolders().add(LearningPaths.CHECK, request.getOutDir(), request.getMtheory().getName().replaceFirst("(?i)\\.ubf$", ""));
+		log.append("$ " + PipelineRun.commandLine(run.argv()) + "\n");
+		new RunFolders().add(LearningPaths.CHECK, request.getOutDir(), request.getMtheory().getName().replaceFirst("(?i)\\.ubf$", ""), request.toJson());
 		status.setText(resource.getString("statusRunning"));
 		runButton.setEnabled(false);
 		cancelButton.setEnabled(true);
@@ -420,16 +420,5 @@ public class LearnMTheoryDialog extends JDialog {
 			}
 		});
 		JOptionPane.showMessageDialog(this, text, resource.getString("notFoundTitle"), JOptionPane.WARNING_MESSAGE);
-	}
-
-	private static String join(List<String> argv) {
-		StringBuilder b = new StringBuilder();
-		for (String a : argv) {
-			if (b.length() > 0) {
-				b.append(' ');
-			}
-			b.append(a.contains(" ") ? "\"" + a + "\"" : a);
-		}
-		return b.toString();
 	}
 }

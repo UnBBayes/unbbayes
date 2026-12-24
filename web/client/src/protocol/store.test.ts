@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NETWORK_DELETED, NetworkStore, defaultId, type SocketLike } from './store';
+import { NETWORK_DELETED, NO_ACCESS, NetworkStore, SIGN_IN_NEEDED, defaultId, type SocketLike } from './store';
+import { UNSENT_KEPT_MS, forgetExpired, forgetUnsent, keepUnsent, unsentEdits } from './unsent';
 import type { NetworkDoc } from './types';
 
 class FakeSocket implements SocketLike {
@@ -405,5 +406,276 @@ describe('NetworkStore', () => {
     expect(store.status).toBe('closed');
     vi.advanceTimersByTime(10_000);
     expect(sockets).toHaveLength(1);
+  });
+});
+
+describe('when the sign-in or the access ends (#3075)', () => {
+  let sockets: FakeSocket[];
+  const last = () => sockets[sockets.length - 1];
+  const close = (code: number) => last().onclose?.({ code });
+  const ready = (extra: Record<string, unknown> = {}) => last().push({ type: 'ready', networkId: 'n1', version: 2, ...extra });
+  const state = () => last().push({ type: 'state', ...garden });
+
+  /** A page of the editor: its own store, with ids no other page has. */
+  function page(name: string, account?: string): NetworkStore {
+    let ids = 0;
+    const store = new NetworkStore({
+      networkId: 'n1',
+      author: 'ana',
+      url: () => 'ws://test',
+      socketFactory: (url) => {
+        sockets.push(new FakeSocket(url));
+        return last();
+      },
+      newId: () => `${name}${++ids}`,
+    });
+    store.connect();
+    if (account) {
+      store.signedInAs(account);
+    }
+    return store;
+  }
+
+  /** Ana adds B and moves Rain, and her sign-in ends before the server hears of it. */
+  async function signedOutWithEdits(): Promise<NetworkStore> {
+    const store = page('a', 'ana');
+    state();
+    ready();
+    const answers = [store.edit('add_node', { name: 'B', states: ['x', 'y'] }), store.edit('move_node', { name: 'Rain', x: 1, y: 2 })];
+    close(SIGN_IN_NEEDED);
+    close(SIGN_IN_NEEDED);
+    expect((await Promise.all(answers)).map((a) => a.error?.code)).toEqual(['closed', 'closed']);
+    return store;
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    sockets = [];
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('tries once more after a 4401 and then stops, read-only, with the edits still shown', async () => {
+    const store = await signedOutWithEdits();
+    expect(store.ended).toBe('signed-out');
+    expect(store.status).toBe('closed');
+    expect(sockets).toHaveLength(2);
+    vi.advanceTimersByTime(60_000);
+    expect(sockets).toHaveLength(2);
+    expect(store.view()!.nodes.map((n) => n.name)).toEqual(['Rain', 'B']);
+    expect((await store.edit('add_node', { name: 'C', states: ['x', 'y'] })).error?.code).toBe('closed');
+    expect(store.pending).toHaveLength(2);
+  });
+
+  it('goes on without the account where anyone with the link may edit', () => {
+    const store = page('a', 'ana');
+    state();
+    for (let i = 0; i < 3; i++) {
+      ready();
+      close(SIGN_IN_NEEDED);
+    }
+    ready();
+    expect(store.ended).toBeNull();
+    expect(store.status).toBe('ready');
+  });
+
+  it('is not available to a browser that never had access, nor to a guest whose cookie is gone', () => {
+    const never = page('a');
+    close(SIGN_IN_NEEDED);
+    expect(never.ended).toBe('unavailable');
+    const guest = page('b');
+    state();
+    ready({ guest: true });
+    void guest.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    close(SIGN_IN_NEEDED);
+    close(SIGN_IN_NEEDED);
+    expect(guest.ended).toBe('unavailable');
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it('does not tell a visitor who never signed in that they were signed out, when the network is claimed (#3083)', () => {
+    const visitor = page('a');
+    state();
+    ready();
+    close(SIGN_IN_NEEDED);
+    close(SIGN_IN_NEEDED);
+    expect(visitor.ended).toBe('unavailable');
+  });
+
+  it.each([false, true])('makes no edit twice when it goes on without the account (reloading: %s)', (reloading) => {
+    const urls: number[] = [];
+    const store = new NetworkStore({
+      networkId: 'n1',
+      author: 'ana',
+      url: (since) => {
+        urls.push(since);
+        return 'ws://test';
+      },
+      socketFactory: (url) => {
+        sockets.push(new FakeSocket(url));
+        return last();
+      },
+      newId: () => 'a1',
+    });
+    store.connect();
+    store.signedInAs('ana');
+    state();
+    ready();
+    void store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    if (reloading) {
+      last().push({ type: 'op', networkId: 'n1', version: 9, author: 'bia', clientOpId: 'b1', action: 'move_node', args: {} });
+    }
+    close(SIGN_IN_NEEDED);
+    expect(urls[urls.length - 1]).toBe(2);
+    // the server had made it: it comes back in the replay, so it is not sent again
+    last().push({ type: 'op', networkId: 'n1', version: 3, author: 'user:1', clientOpId: 'a1', action: 'move_node', args: { name: 'Rain', x: 1, y: 2 } });
+    ready({ version: 3 });
+    expect(last().ops()).toEqual([]);
+    expect(store.pending).toEqual([]);
+  });
+
+  it('stops at once on a 4403', () => {
+    const store = page('a', 'ana');
+    state();
+    ready();
+    close(NO_ACCESS);
+    expect(store.ended).toBe('no-access');
+    vi.advanceTimersByTime(60_000);
+    expect(sockets).toHaveLength(1);
+  });
+
+  it.each(['before', 'after'])('makes the kept edits with their own ids when the account is known %s the connection is ready', async (when) => {
+    await signedOutWithEdits();
+    const store = page('b', when === 'before' ? 'ana' : undefined);
+    state();
+    ready();
+    store.signedInAs('ana');
+    expect(last().ops().map((o) => [o.clientOpId, o.action])).toEqual([['a1', 'add_node'], ['a2', 'move_node']]);
+    last().push({ type: 'accepted', networkId: 'n1', version: 3, clientOpId: 'a1', logged: true, duplicate: false });
+    // Rain is gone meanwhile: listed, and not shown as a refusal of something just done
+    last().push({ type: 'rejected', networkId: 'n1', version: 3, clientOpId: 'a2', logged: false, duplicate: false, error: { code: 'unknown_node', message: 'm', hint: null } });
+    expect(store.confirmed!.nodes.map((n) => n.name)).toEqual(['Rain', 'B']);
+    expect(store.dropped.map((o) => o.clientOpId)).toEqual(['a2']);
+    expect(store.lastRejection).toBeNull();
+    expect(localStorage).toHaveLength(0);
+    store.dismissDropped();
+    expect(store.dropped).toEqual([]);
+  });
+
+  it('sends them again after another reload in between, until each is answered', async () => {
+    await signedOutWithEdits();
+    page('b', 'ana');
+    state();
+    ready();
+    last().push({ type: 'accepted', networkId: 'n1', version: 3, clientOpId: 'a1', logged: true, duplicate: false });
+    page('c', 'ana');
+    state();
+    ready();
+    expect(last().ops().map((o) => o.clientOpId)).toEqual(['a2']);
+  });
+
+  it('neither shows nor makes them for another account, and keeps them for theirs', async () => {
+    await signedOutWithEdits();
+    const other = page('b', 'bia');
+    state();
+    ready();
+    expect(last().ops()).toEqual([]);
+    close(NO_ACCESS);
+    expect(other.dropped).toEqual([]);
+    expect(localStorage).toHaveLength(1);
+  });
+
+  it.each([NO_ACCESS, NETWORK_DELETED])('lists them all when the network is closed to the account or gone (%i)', async (code) => {
+    await signedOutWithEdits();
+    const store = page('b');
+    close(code);
+    store.signedInAs('ana');
+    expect(store.dropped.map((o) => o.clientOpId)).toEqual(['a1', 'a2']);
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it('forgets them after 30 days', async () => {
+    await signedOutWithEdits();
+    vi.advanceTimersByTime(UNSENT_KEPT_MS - 1);
+    forgetExpired();
+    expect(localStorage).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    page('b', 'ana');
+    state();
+    ready();
+    expect(last().ops()).toEqual([]);
+    localStorage.setItem('unbbayes.theme', 'dark');
+    forgetExpired();
+    expect(Object.keys(localStorage)).toEqual(['unbbayes.theme']);
+  });
+
+  it('forgets each one 30 days after it was kept, also when a later one joins it', () => {
+    const op = (clientOpId: string) => ({ clientOpId, action: 'move_node', args: {}, baseVersion: 1 });
+    const ids = () => unsentEdits('ana', 'n1').map((o) => o.clientOpId);
+    keepUnsent('ana', 'n1', [op('old'), op('older')]);
+    vi.advanceTimersByTime(1000);
+    keepUnsent('ana', 'n1', [op('new')]);
+    forgetUnsent('ana', 'n1', 'older');
+    expect(ids()).toEqual(['old', 'new']);
+    vi.advanceTimersByTime(UNSENT_KEPT_MS - 1000);
+    expect(ids()).toEqual(['new']);
+  });
+
+  it.each([NO_ACCESS, NETWORK_DELETED])('lists this page\'s unanswered edits too, and stops showing them (%i)', (code) => {
+    const store = page('a', 'ana');
+    state();
+    ready();
+    void store.edit('add_node', { name: 'B', states: ['x', 'y'] });
+    close(code);
+    expect(store.dropped.map((o) => o.clientOpId)).toEqual(['a1']);
+    expect(store.pending).toEqual([]);
+    expect(store.view()!.nodes.map((n) => n.name)).toEqual(['Rain']);
+  });
+
+  it('lists a kept edit once when the access ends before its answer', async () => {
+    await signedOutWithEdits();
+    const store = page('b', 'ana');
+    state();
+    ready();
+    void store.edit('move_node', { name: 'Rain', x: 5, y: 5 });
+    close(NO_ACCESS);
+    expect(store.dropped.map((o) => o.clientOpId)).toEqual(['a1', 'a2', 'b1']);
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it('says that the sign-in ended when the network opens again without it', () => {
+    const store = page('a', 'ana');
+    state();
+    ready();
+    expect(store.signInEnded).toBe(false);
+    close(SIGN_IN_NEEDED);
+    expect(store.signInEnded).toBe(false);
+    ready();
+    expect(store.signInEnded).toBe(true);
+  });
+
+  it.each([
+    ['viewer', true],
+    ['editor', false],
+  ])('keeps the edits for the account when only a link is left, unless the link may edit (%s)', (role, keeps) => {
+    const store = page('a', 'ana');
+    state();
+    ready();
+    void store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    close(SIGN_IN_NEEDED);
+    ready({ shared: { role } });
+    expect(store.ended).toBe(keeps ? 'signed-out' : null);
+    expect(last().ops().map((o) => o.clientOpId)).toEqual(keeps ? [] : ['a1']);
+    expect(unsentEdits('ana', 'n1').map((o) => o.clientOpId)).toEqual(keeps ? ['a1'] : []);
+  });
+
+  it('stays open for looking when only a link to look is left and no edit waits', () => {
+    const store = page('a', 'ana');
+    state();
+    ready();
+    close(SIGN_IN_NEEDED);
+    ready({ shared: { role: 'viewer' } });
+    expect(store.ended).toBeNull();
+    expect(store.status).toBe('ready');
   });
 });

@@ -157,7 +157,20 @@ public class ClassicEditorEditingTest {
 				assertTrue(starTrek.getDomainMFragList().contains(data));
 				assertTrue(data.getResidentNodeList().contains(zone));
 
+				// a variable that is an argument: the formulas of other MFrags lose it (#3323)
+				OrdinaryVariable ship = zone.getOrdinaryVariableList().get(0);
+				pane.getNodeUShape(ship).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+				pane.DeleteSelectedShape();
+				chooseDelete(tree, "popupNode", ship, 0);
+				assertEquals(asked.toString(), 6, asked.size());
+				assertTrue(asked.get(5), asked.get(5).contains("StarshipExistence_MFrag: ( StarshipZone(st) = z )"));
+				assertEquals(1, zone.getOrdinaryVariableList().size());
+
 				answer[0] = true;
+				chooseDelete(tree, "popupNode", ship, 0);
+				assertTrue(zone.getOrdinaryVariableList().isEmpty());
+				assertTrue(starTrek.getMFragByName("StarshipExistence_MFrag").getContextNodeList().stream()
+						.anyMatch(context -> context.getLabel().equals("( StarshipZone() = z )")));
 				chooseDelete(tree, "popupNode", zone, 0);
 				assertFalse(data.getResidentNodeList().contains(zone));
 			} catch (Exception e) {

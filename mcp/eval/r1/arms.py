@@ -14,11 +14,13 @@ describe_network; zero against one repair round") as: the mcp arm without that t
 repair rounds instead of one. A test compares this list with the preregistration.
 """
 import json
+import math
 import os
 import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass, field
 
@@ -34,6 +36,7 @@ ANSWER_FORMAT = run_eval.ANSWER_FORMAT
 TOLERANCE = 0.01             # the primary measure (section 6)
 TIGHT_TOLERANCE = 0.001
 CODE_TIMEOUT = 120           # seconds per program
+SERVER_TIMEOUT = 600         # seconds per answer of the MCP server
 MAX_ROUNDS = 12              # chat rounds of the tool loop
 MCP_MIN_TOOLS = ("open_network", "describe_network", "set_evidence", "query")
 
@@ -92,11 +95,33 @@ def item_from_t2(out, question):
 
 @dataclass
 class Reply:
-    """What a ChatModel returns: text, tool calls [{id, name, arguments}], and the tokens it used."""
+    """What a ChatModel returns: text, tool calls [{id, name, arguments}], and the tokens it used.
+
+    stop: why the reply ended ("stop"; "length", "context", "bad-tool-call" or "refusal" when it was cut short, see
+    models.py). raw: the provider's own form of the reply, which the arms hand back unchanged on the next request.
+    """
     text: str = ""
     tool_calls: list = field(default_factory=list)
     input_tokens: int = 0
     output_tokens: int = 0
+    stop: str = "stop"
+    thinking: str = ""
+    raw: object = None
+    served_model: str = None
+    usage: dict = None
+
+
+class CutShort(Exception):
+    """A reply that did not end by itself: it ran out of room, or was refused. It is the model's failure, scored as wrong
+    whatever it holds: a first guess in unfinished work is not an answer (deviations log, 2026-12-24)."""
+
+    def __init__(self, stop):
+        super().__init__(stop)
+        self.stop = stop
+
+
+class ServerGone(Exception):
+    """The UnBBayes server or EvalKit ended, hangs or does not start: a harness failure (section 7), never scored."""
 
 
 class StubModel:
@@ -120,7 +145,8 @@ class ArmResult:
     item: str
     answer: list = None         # probabilities in the order of the item's states, or None (unparsed)
     text: str = ""
-    failure: str = None         # None, "parse" (no readable answer), "exec" (code failed), "tool" (tool error, unrecovered)
+    failure: str = None         # None, "parse" (no readable answer), "exec" (code failed), "tool" (tool error, unrecovered),
+                                # or why the reply was cut short (CutShort): "length", "context", "bad-tool-call", "refusal"
     tool_calls: int = 0
     repairs: int = 0
     input_tokens: int = 0
@@ -134,6 +160,8 @@ def score(result, item):
     """The preregistered measures of one answer (section 6): correct at 0.01 and at 0.001, and the maximum error
     (an unparsed answer counts as 1.0)."""
     if result.answer is None or len(result.answer) != len(item.truth):
+        err = 1.0
+    elif not all(map(math.isfinite, result.answer)):    # JSON accepts NaN and Infinity, and max() skips some NaNs
         err = 1.0
     else:
         err = max(abs(a - b) for a, b in zip(result.answer, item.truth))
@@ -150,7 +178,10 @@ class Arm:
         os.makedirs(workdir, exist_ok=True)
         result = ArmResult(arm=self.name, item=item.id)
         start = time.time()
-        self.execute(item, model, workdir, result)
+        try:
+            self.execute(item, model, workdir, result)
+        except CutShort as cut:
+            result.answer, result.failure = None, cut.stop
         result.seconds = time.time() - start
         if result.answer is None and result.failure is None:
             result.failure = "parse"
@@ -165,6 +196,8 @@ class Arm:
         result.input_tokens += reply.input_tokens
         result.output_tokens += reply.output_tokens
         result.transcript.append({"role": "assistant", "text": reply.text, "tool_calls": reply.tool_calls})
+        if reply.stop != "stop":
+            raise CutShort(reply.stop)
         return reply
 
     @staticmethod
@@ -212,7 +245,7 @@ class CodeArm(Arm):
         result.transcript.append({"role": "user", "text": prompt})
         for attempt in range(self.repair_rounds + 1):
             reply = self.ask(model, messages, result)
-            messages.append({"role": "assistant", "content": reply.text})
+            messages.append({"role": "assistant", "content": reply.text, "raw": reply.raw})
             code = run_eval.extract_code(reply.text)
             if code is None:
                 stdout, stderr, failure = "", "no code block in the reply", "exec"
@@ -235,7 +268,7 @@ class CodeArm(Arm):
 def run_code(code, python, workdir, timeout=CODE_TIMEOUT):
     """Runs a program in workdir inside the sandbox (sandbox.py); returns (stdout, stderr, returncode)."""
     path = os.path.join(workdir, "answer.py")
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8", errors="replace") as f:      # half of an emoji pair cannot be written
         f.write(code)
     return sandbox.run([python, "-I", path], workdir, python, timeout)
 
@@ -302,7 +335,7 @@ class ProbLog(Arm):
         result.transcript.append({"role": "user", "text": prompt})
         for attempt in range(self.repair_rounds + 1):
             reply = self.ask(model, messages, result)
-            messages.append({"role": "assistant", "content": reply.text})
+            messages.append({"role": "assistant", "content": reply.text, "raw": reply.raw})
             program = extract_problog(reply.text)
             if program is None:
                 out, err = "", "no ```prolog block in the reply"
@@ -330,7 +363,7 @@ def extract_problog(text):
 
 def run_problog(program, python, workdir, timeout=CODE_TIMEOUT):
     path = os.path.join(workdir, "model.pl")
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8", errors="replace") as f:
         f.write(program)
     stdout, stderr, rc = sandbox.run([python, "-W", "ignore", "-m", "problog", path], workdir, python, timeout,
                                     exec_subpaths=sandbox.problog_bin(python))
@@ -346,7 +379,10 @@ def parse_problog(output, item):
     for line in output.splitlines():
         m = re.match(r"\s*(\w+)\(\s*(\w+)\s*\)\s*:\s*([0-9.eE+-]+)\s*$", line)
         if m and m.group(1).lower() == target:
-            found[m.group(2).lower()] = float(m.group(3))
+            try:
+                found[m.group(2).lower()] = float(m.group(3))
+            except ValueError:                      # a program can print a line of its own
+                pass
     if not all(s.lower() in found for s in item.states):
         return None
     return [found[s.lower()] for s in item.states]
@@ -355,23 +391,35 @@ def parse_problog(output, item):
 class McpClient:
     """A minimal MCP client for the UnBBayes server over stdio (the jar is UNBBAYES_MCP_JAR or mcp/target)."""
 
-    def __init__(self, root, jar=None):
+    def __init__(self, root, jar=None, timeout=SERVER_TIMEOUT):
+        self.timeout = timeout
         jar = jar or os.environ.get("UNBBAYES_MCP_JAR") or run_eval.JAR
         env = dict(os.environ, JAVA_TOOL_OPTIONS="-Djava.awt.headless=true -Dapple.awt.UIElement=true")
         self.proc = subprocess.Popen(["java", "-jar", jar, "--root", root], stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env)
         self.next_id = 1
-        self.request("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
-                                    "clientInfo": {"name": "unbbayes-r1-harness", "version": "1"}})
+        hello = self.request("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
+                                            "clientInfo": {"name": "unbbayes-r1-harness", "version": "1"}})
+        self.server_info = hello["result"]["serverInfo"]         # {name, version}: the runner pins it on every line
 
     def request(self, method, params=None):
         msg = {"jsonrpc": "2.0", "id": self.next_id, "method": method}
         if params is not None:
             msg["params"] = params
         self.next_id += 1
-        self.proc.stdin.write(json.dumps(msg) + "\n")
-        self.proc.stdin.flush()
-        return json.loads(self.proc.stdout.readline())
+        late = threading.Timer(self.timeout, self.proc.kill)    # ends the readline below, which has no time limit
+        late.start()
+        try:
+            self.proc.stdin.write(json.dumps(msg) + "\n")
+            self.proc.stdin.flush()
+            line = self.proc.stdout.readline()
+        except OSError:                                         # a broken pipe
+            line = ""
+        finally:
+            late.cancel()
+        if not line.endswith("\n"):
+            raise ServerGone("the MCP server ended or did not answer %s within %g s" % (method, self.timeout))
+        return json.loads(line)
 
     def tools(self):
         return self.request("tools/list")["result"]["tools"]
@@ -388,6 +436,8 @@ class McpClient:
             self.proc.wait(timeout=10)
         except Exception:
             self.proc.kill()
+            self.proc.wait()
+        self.proc.stdout.close()
 
 
 class Mcp(Arm):
@@ -424,7 +474,8 @@ class Mcp(Arm):
             unrecovered = None
             for _ in range(self.rounds):
                 reply = self.ask(model, messages, result, tools)
-                messages.append({"role": "assistant", "content": reply.text, "tool_calls": reply.tool_calls})
+                messages.append({"role": "assistant", "content": reply.text, "tool_calls": reply.tool_calls,
+                                 "raw": reply.raw})
                 result.text = reply.text
                 if not reply.tool_calls:
                     break
@@ -436,7 +487,9 @@ class Mcp(Arm):
                     else:
                         try:
                             out = client.call(call["name"], call.get("arguments") or {})
-                        except Exception as e:  # the server went away
+                        except ServerGone:
+                            raise
+                        except Exception as e:  # arguments the client cannot send
                             out = {"ok": False, "error": {"message": str(e)}}
                     unrecovered = None if out.get("ok") else call["name"]
                     result.transcript.append({"role": "tool", "name": call["name"], "result": out})

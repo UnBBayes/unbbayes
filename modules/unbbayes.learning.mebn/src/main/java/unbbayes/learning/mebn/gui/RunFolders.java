@@ -30,8 +30,11 @@ public class RunFolders {
 		private final List<ProgressEvent> events;
 		private final JSONObject record;
 		private final String problem;
+		private final JSONObject inputs;
 
-		private Run(LearningPath path, File dir, String name, long started, List<ProgressEvent> events, JSONObject record, String problem) {
+		private Run(LearningPath path, File dir, String name, long started, List<ProgressEvent> events, JSONObject record, String problem,
+				JSONObject inputs) {
+			this.inputs = inputs;
 			this.path = path;
 			this.dir = dir;
 			this.name = name;
@@ -69,6 +72,16 @@ public class RunFolders {
 			return record;
 		}
 
+		/** @return what was asked for, or null when the list doesn't know it */
+		RunRequest getRequest() {
+			return inputs == null ? null : path.request(inputs, dir);
+		}
+
+		/** @return whether this UnBBayes is running it now, so that no last line in its folder doesn't mean that it was killed */
+		boolean isGoing() {
+			return PipelineRun.isGoing(dir) || LearnRun.going(dir) != null;
+		}
+
 		/** @return the run as the window shows it; only for a folder that can be read */
 		public RunModel toModel() {
 			RunModel model = new RunModel(path, name);
@@ -93,8 +106,9 @@ public class RunFolders {
 	 * Puts a run on top of the list. When the list can't be written, the run just isn't listed: that is no reason to stop it.
 	 *
 	 * @param name the name of what is learned from
+	 * @param inputs what was asked for ({@link RunRequest#toJson}), for <i>Run again</i>, or null
 	 */
-	public synchronized void add(LearningPath path, File dir, String name) {
+	public synchronized void add(LearningPath path, File dir, String name, JSONObject inputs) {
 		List<JSONObject> all = read();
 		String place = dir.getAbsolutePath();
 		for (int i = all.size() - 1; i >= 0; i--) {
@@ -102,7 +116,8 @@ public class RunFolders {
 				all.remove(i);
 			}
 		}
-		all.add(new JSONObject().put("dir", place).put("path", path.getId()).put("name", name).put("started", System.currentTimeMillis()));
+		all.add(new JSONObject().put("dir", place).put("path", path.getId()).put("name", name).put("started", System.currentTimeMillis())
+				.putOpt("inputs", inputs));
 		StringBuilder text = new StringBuilder();
 		for (JSONObject line : all.subList(Math.max(0, all.size() - KEPT), all.size())) {
 			text.append(line).append('\n');
@@ -129,14 +144,14 @@ public class RunFolders {
 			LearningPath path = LearningPaths.byId(line.optString("path"));
 			String dir = line.optString("dir");
 			if (path != null && !dir.isEmpty()) { // else a later UnBBayes wrote it
-				runs.add(open(path, new File(dir), line.optString("name"), line.optLong("started")));
+				runs.add(open(path, new File(dir), line.optString("name"), line.optLong("started"), line.optJSONObject("inputs")));
 			}
 		}
 		Collections.reverse(runs);
 		return runs;
 	}
 
-	private static Run open(LearningPath path, File dir, String name, long started) {
+	private static Run open(LearningPath path, File dir, String name, long started, JSONObject inputs) {
 		String problem = null;
 		List<ProgressEvent> events = new ArrayList<ProgressEvent>();
 		JSONObject record = new JSONObject();
@@ -161,7 +176,7 @@ public class RunFolders {
 				problem = "runUnreadable";
 			}
 		}
-		return new Run(path, dir, name, started, events, record, problem);
+		return new Run(path, dir, name, started, events, record, problem, inputs);
 	}
 
 	private List<JSONObject> read() {

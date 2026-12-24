@@ -636,6 +636,8 @@ public class EditorPluginsTest {
 		on(() -> {
 			click(ID + ".side");
 			for (double zoom : new double[] {1, 2, 0.5}) {
+				editor.getController().insertDomainMFrag(); // an empty one, where no node is in the way
+				editor.getCanvas().resetGraph();
 				editor.getCanvas().setZoom(zoom);
 				String name = "at" + (int) (zoom * 100);
 				assertTrue(editor.drop(new StringSelection(name), new Point(200, 100)));
