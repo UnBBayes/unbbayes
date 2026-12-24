@@ -149,7 +149,7 @@ public class LpdParserTest {
 	}
 
 	/** @return the nodes with a script, one per different script, of every shipped example that loads (the golden tests' list) */
-	private static Collection<ResidentNode> scripts() throws Exception {
+	static Collection<ResidentNode> scripts() throws Exception {
 		JSONArray cases = new JSONObject(new String(Files.readAllBytes(Paths.get("src/test/resources/golden/cases.json")),
 				StandardCharsets.UTF_8)).getJSONArray("cases");
 		Set<String> models = new TreeSet<String>();
@@ -169,7 +169,7 @@ public class LpdParserTest {
 		return out.values();
 	}
 
-	private static boolean compiles(ResidentNode node, String script) {
+	static boolean compiles(ResidentNode node, String script) {
 		try {
 			((Compiler) Compiler.getInstance(node)).parse(script);
 			return true;
