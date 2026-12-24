@@ -154,6 +154,8 @@ than one reply under way (`--jobs`), the total can pass the limit by a little.
   `r1/analysis_h3.py` compares the output tokens and the wall time of `mcp` with those of the code arms, and `r1/analysis_h4.py` says
   whether most errors of `mcp` on T2 are mapping errors. Each takes the lines of one model; H4's verdict then needs all models, because
   the judge is checked over all of them. `r1/simulate_h4.py` shows how often that check hides a true result or lets a false one through.
+  `r1/analysis_h6.py` says whether the answers of a conversation in T4 stay consistent with each other, with the engine and without it, and
+  `r1/simulate_h6.py` how often its tests are right with only four conversations.
   `r1/judge.py` labels the wrong answers of T1 and T2 with a local model, Gemma 4 12B. `check` comes first and runs once: the judge must get
   at least 80% right of the 60 wrong answers in `r1/judge-cases.json`, whose faults `r1/judge_cases.py` put in by script. Both are heavy
   runs. `r1/trace_mapping.py` finds the mapping errors of `mcp` from its trace, without a model, as a description beside the judge.
