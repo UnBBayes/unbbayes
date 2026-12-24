@@ -93,8 +93,8 @@ Publishing the GitHub release also deploys the docs site from the release tag (#
       `python3 tools/release/announce/check_release_page.py --tag v<core>` on the draft, after the files are attached.
       It fails when the page names a core or plug-in ZIP that isn't attached, unless the same line names the release
       that has it. It also fails when an attached ZIP has the name of an already published one but other contents.
-      Before there is a draft, use `--page <page.md> --files <folder>`. The **Release page** workflow repeats the
-      check when the release is published and when its page is edited.
+      Before there is a draft, use `--page <page.md> --files <folder>`. The Docs run of the published
+      release repeats the check (job `release-page`). After editing a published page, run it by hand again.
 - [ ] **Links checked: n of n.** Run `render.py --links` (add `--site "$SITE"` for the home-site post). It
       prints each http(s) link in the rendered pages once, numbered. Open every one and confirm it loads
       and says what the text around it promises. Then add a comment on the release candidate's issue:

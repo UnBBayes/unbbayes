@@ -15,7 +15,7 @@ It fails when
    releases, because their files are builds of a version that isn't final.
 
 Only the core's and the plug-ins' ZIPs are read (``unbbayes-4.51.0.zip``, ``<artifactId>-<version>-dist.zip``). The
-workflow release-page.yml runs this on each release when it is published and when its page is edited.
+job release-page of docs.yml runs this on each release when it is published, which is too late to stop it.
 ``check_published.py`` is another check: it compares our own list of the newest ZIPs, ``published.tsv``, with GitHub.
 """
 

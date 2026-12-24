@@ -51,8 +51,8 @@ branch. The tag needs the `docs-v*` pattern in the `github-pages` environment an
 
 **ZIPs on the release page (#2943):** before publishing a release with core or plug-in ZIPs, run
 `python3 tools/release/announce/check_release_page.py --tag <tag>` on its draft. It fails if the page names a ZIP that
-people can't find, or if a ZIP was published before under the same name with other contents. The **Release page** workflow
-runs it again when the release is published and when its page is edited.
+people can't find, or if a ZIP was published before under the same name with other contents. The Docs run
+of the published release repeats it (job `release-page`); a failure there doesn't stop the docs from going live.
 
 **Maven Central (#2979):** once the release's Maven Central uploads are published, and before its notes go out, run
 `python3 tools/release/check_central.py`. It fails if a module's README or newest notes name a version that isn't on
