@@ -100,6 +100,9 @@
 			<action dev="Rommel Carvalho" type="update" issue="2617">
 				Plug-in PR-OWL 2 1.2.15: queries that name an individual (inverse P value i, P value i, {i}) run 2 to 3 times faster with the Protege knowledge base, with the same answers. They are answered from the reasoner's property values instead of one HermiT satisfiability test per individual of the ontology.
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3117">
+				Plug-in MEDG 0.1.2: with it installed, File &gt; Open of a PR-OWL 2 .ubf with no decision nodes asked which reader to use, with "PR-OWL Decision" preselected, which can't read it. The two Decision readers now claim only files that have decision or utility nodes, so a plain MEBN or PR-OWL 2 .ubf opens with no question. (3117)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2694">
 				Plug-ins Monte Carlo Simulation 1.2.1 and PRM (RU) 0.3.1 are faster: empirical-distribution sampling computes its bin bounds once and buffers its files, and PRM (RU) reads the database schema once per connection.
 			</action>
