@@ -1,7 +1,6 @@
 package unbbayes.gui;
 
 import java.awt.Dimension;
-import java.awt.FontMetrics;
 import java.awt.event.MouseEvent;
 
 import javax.swing.JLabel;
@@ -33,7 +32,6 @@ class CutLabel extends JLabel {
 
 	@Override
 	public String getToolTipText(MouseEvent event) {
-		FontMetrics metrics = getFontMetrics(getFont());
-		return metrics.stringWidth(getText()) > getWidth() - getInsets().right ? getText() : null;
+		return getPreferredSize().width > getWidth() ? getText() : null; // counts an icon too
 	}
 }
