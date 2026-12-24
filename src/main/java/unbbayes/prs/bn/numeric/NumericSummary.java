@@ -206,7 +206,7 @@ public final class NumericSummary {
 			double p = side == 0 ? (1 - share) / 2 : (1 + share) / 2;
 			ends[side] = new double[] { quantile(p), quantile(Math.max(0, p - NEAR)), quantile(Math.min(1, p + NEAR)) };
 		}
-		double most = whole ? 0 : (ends[1][0] - ends[0][0]) / 100;
+		double most = whole ? 0 : (share == 0.9 ? ends[1][0] - ends[0][0] : quantile(0.95) - quantile(0.05)) / 100;
 		End[] result = new End[2];
 		for (int side = 0; side < 2; side++) {
 			double[] each = ends[side];
@@ -258,8 +258,8 @@ public final class NumericSummary {
 		}
 
 		/**
-		 * @return whether {@link #getLowest()} and {@link #getHighest()} differ by at most 1 % of the distance between the two ends; for
-		 *         whole numbers, whether they are the same
+		 * @return whether {@link #getLowest()} and {@link #getHighest()} differ by at most 1 % of the distance between the two ends of
+		 *         <i>9 of 10</i>, whatever share was asked for; for whole numbers, whether they are the same
 		 */
 		public boolean isFirm() {
 			return firm;
@@ -310,14 +310,17 @@ public final class NumericSummary {
 		return high - 1;
 	}
 
-	/** Brent's method: it needs about a third of the calls of {@link #below} that halving would. */
+	/**
+	 * Brent's method: it needs about a third of the calls of {@link #below} that halving would. It stops when the end is known to 10
+	 * digits, whatever the unit, or next to 0, when the probability below it is right to 13 decimals.
+	 */
 	private double realQuantile(double p, double low, double high) {
 		double atLow = below(low) - p;
 		double atHigh = below(high) - p;
 		if (atLow >= 0 || atHigh <= 0) {
 			return atLow >= 0 ? low : high;
 		}
-		return new BrentSolver(1e-10, 1e-10 * Math.min(1, high - low), 1e-14).solve(1000, x -> below(x) - p, low, high);
+		return new BrentSolver(1e-10, Double.MIN_NORMAL, 1e-13).solve(5000, x -> below(x) - p, low, high);
 	}
 
 	/**

@@ -1,9 +1,11 @@
 package unbbayes.prs.bn.numeric;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
@@ -40,6 +42,8 @@ public final class NumericEvidence {
 	private final ProbabilisticNetwork network;
 	private final ProbabilisticNetwork copy;
 	private final NumericTables tables;
+	/** the nodes of the copy with a soft finding that was propagated */
+	private final Set<Node> soft = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 
 	private NumericEvidence(ProbabilisticNetwork network, Map<ProbabilisticNode, NumericFinding> findings) {
 		this.findings = new IdentityHashMap<Node, NumericFinding>(findings);
@@ -183,6 +187,7 @@ public final class NumericEvidence {
 	 *             open decision, it is enough that they are so under one of its options: its expected utility would read 0
 	 */
 	public void check(JunctionTreeAlgorithm algorithm) {
+		rememberSoftFindings();
 		JunctionTreeAlgorithm.checkEvidence(algorithm);
 		if (OptionWeights.areLost(copy, tables.getLogTables())) {
 			throw new ImpossibleEvidenceException("These findings are too improbable to compute expected utilities with, at least under one"
@@ -235,7 +240,7 @@ public final class NumericEvidence {
 	}
 
 	/**
-	 * Call it when all findings are entered.
+	 * Call it when all findings are entered; it says the same before and after the propagation.
 	 * @param query a node of the network that this was made from
 	 * @return whether its probabilities, and what {@link #summary} says, are exact
 	 */
@@ -244,7 +249,24 @@ public final class NumericEvidence {
 	}
 
 	private AnswerPrecision.Known known() {
-		return new AnswerPrecision.Known(findings, copies);
+		rememberSoftFindings();
+		return new AnswerPrecision.Known(findings, copies, soft);
+	}
+
+	/**
+	 * The propagation takes a soft finding out of its node, and gives the node an observed child instead, which isn't in the network
+	 * that this was made from. The child can be removed again, but this is for one calculation, so the finding still counts.
+	 */
+	private void rememberSoftFindings() {
+		Set<Node> own = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+		own.addAll(copies.values());
+		for (Node node : copy.getNodes()) {
+			if (!own.contains(node)) {
+				for (INode parent : node.getParentNodes()) {
+					soft.add((Node) parent);
+				}
+			}
+		}
 	}
 
 	/** @return the belief in each cell of the node's table: the state of the node and of all its parents together */

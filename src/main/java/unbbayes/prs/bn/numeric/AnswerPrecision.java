@@ -44,11 +44,16 @@ public final class AnswerPrecision {
 	static final class Known {
 		private final Map<? extends Node, NumericFinding> findings;
 		private final Map<Node, Node> copies;
+		private final Set<Node> soft;
 
-		/** @param copies for each node of the network, the one that has its other findings; null if that is the node itself */
-		Known(Map<? extends Node, NumericFinding> findings, Map<Node, Node> copies) {
+		/**
+		 * @param copies for each node of the network, the one that has its other findings; null if that is the node itself
+		 * @param soft the nodes among those whose soft finding isn't in the node any more, because it was propagated
+		 */
+		Known(Map<? extends Node, NumericFinding> findings, Map<Node, Node> copies, Set<Node> soft) {
 			this.findings = findings;
 			this.copies = copies;
+			this.soft = soft;
 		}
 
 		private Node entered(Node node) {
@@ -88,7 +93,7 @@ public final class AnswerPrecision {
 	 * @param findings the values and ranges observed of its numbers, see {@link NumericEvidence}
 	 */
 	public static AnswerPrecision of(Network network, Node query, Map<ProbabilisticNode, NumericFinding> findings) {
-		return of(network, query, new Known(findings, null));
+		return of(network, query, new Known(findings, null, Collections.<Node>emptySet()));
 	}
 
 	/** For the probabilities of a node, with findings that may be in a copy of the network. */
@@ -107,7 +112,7 @@ public final class AnswerPrecision {
 
 	/** For the expected utilities of a network with decisions, and so for its best choices. */
 	public static AnswerPrecision ofUtilities(Network network, Map<ProbabilisticNode, NumericFinding> findings) {
-		Known known = new Known(findings, null);
+		Known known = new Known(findings, null, Collections.<Node>emptySet());
 		return check(network, allAbove(network, Collections.<Node>emptySet(), known), known);
 	}
 
@@ -241,12 +246,13 @@ public final class AnswerPrecision {
 			return false;
 		}
 		TreeVariable variable = (TreeVariable) known.entered(node);
-		return !variable.hasLikelihood() && !variable.isNegativeFinding() && variable.getVectorFinding() == null;
+		return variable.hasEvidence() && !variable.hasLikelihood() && !variable.isNegativeFinding() && variable.getVectorFinding() == null;
 	}
 
 	private static boolean hasFinding(Node node, Known known) {
 		Node entered = known.entered(node);
-		return entered instanceof TreeVariable && (((TreeVariable) entered).hasEvidence() || ((TreeVariable) entered).hasLikelihood());
+		return entered instanceof TreeVariable
+				&& (((TreeVariable) entered).hasEvidence() || ((TreeVariable) entered).hasLikelihood() || known.soft.contains(entered));
 	}
 
 

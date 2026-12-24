@@ -364,6 +364,73 @@ public class NumericSummaryTest {
 		}
 	}
 
+	/** The propagation takes a soft finding out of the node. The label and the wide step still count it, also if nobody asked before. */
+	@Test
+	public void aSoftFindingAfterThePropagation() {
+		ProbabilisticNode heat = real("Heat", "normal(60, 5)", 3);
+		ProbabilisticNode smoke = child("Smoke", "bernoulli(logistic(Heat - 60))", heat);
+		ProbabilisticNode alarm = add(new ProbabilisticNode(), "Alarm", YES_NO, smoke);
+		set(alarm, 0.9, 0.1, 0.2, 0.8);
+		NumericTables.compute(network);
+		for (ProbabilisticNode node : new ProbabilisticNode[] { smoke, alarm }) {
+			NumericEvidence evidence = NumericEvidence.of(network, NOTHING);
+			JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(evidence.getNetwork());
+			algorithm.run();
+			evidence.enter();
+			((TreeVariable) evidence.copyOf(node)).addLikeliHood(new float[] { 0.99f, 0.01f });
+			algorithm.propagate();
+			assertFalse("it isn't in the node any more", ((TreeVariable) evidence.copyOf(node)).hasLikelihood());
+			evidence.check(algorithm);
+			algorithm.clearVirtualNodes();
+			NumericSummary summary = evidence.summary(heat);
+			assertSame(node.getName(), smoke, summary.getPrecision().getChild());
+			assertNotNull(node.getName(), summary.getWideStep());
+			assertFalse("a soft finding on Smoke doesn't say its state", evidence.precision(alarm).isExact());
+		}
+	}
+
+	/** In farads, a capacitance is a tiny number. */
+	@Test
+	public void tinyAndLargeUnits() {
+		for (double unit : new double[] { 1e-15, 1e-12, 1e-9, 1, 1e12 }) {
+			network = new ProbabilisticNetwork("summary");
+			ProbabilisticNode x = real("X", "normal(" + 10 * unit + ", " + unit + ")", 8);
+			ProbabilisticNode zero = real("Zero", "normal(0, " + unit + ")", 3);
+			NumericTables.compute(network);
+			for (NumericSummary.End end : summary(x, NOTHING).between(0.9)) {
+				assertEquals("unit " + unit, 1.6448536, Math.abs(end.getValue() / unit - 10), 1e-5);
+				assertTrue(end.isExact());
+			}
+			assertEquals("unit " + unit, 0, summary(zero, NOTHING).between(0)[0].getValue() / unit, 1e-6);
+		}
+	}
+
+	/** Hardly any value is from 10 to 20. A millionth more or less moves the end there by 0.3 % or 7 % of the distance. */
+	@Test
+	public void howFirmAnEndMustBe() {
+		BinEdges edges = BinEdges.of(NumericType.real(0, 30), Collections.<Double>emptyList(), Arrays.asList(10.0, 20.0),
+				Collections.<Double>emptyList());
+		NumericDistribution[] rows = { new UniformDistribution(0, 30, false) };
+		for (double between : new double[] { 4e-4, 2e-5 }) {
+			NumericSummary summary = new NumericSummary(edges, rows, new double[] { 0.95 - between / 2, between, 0.05 - between / 2 },
+					false, AnswerPrecision.EXACT);
+			NumericSummary.End end = summary.between(0.9)[1];
+			assertEquals(15, end.getValue(), 1e-6);
+			assertEquals(2e-5 / between, end.getHighest() - end.getLowest(), 1e-6);
+			assertEquals(between == 4e-4, end.isFirm());
+		}
+	}
+
+	/** The distance is that of 9 of 10, also for the middle, whose two ends are the same. */
+	@Test
+	public void theMiddleIsFirm() {
+		ProbabilisticNode x = real("X", "normal(3, 1)", 3);
+		NumericTables.compute(network);
+		NumericSummary.End middle = summary(x, NOTHING).between(0)[0];
+		assertEquals(3, middle.getValue(), 1e-6);
+		assertTrue(middle.isExact());
+	}
+
 	private static Map<ProbabilisticNode, NumericFinding> value(ProbabilisticNode node, double value) {
 		return Collections.singletonMap(node, NumericFinding.value(value));
 	}
