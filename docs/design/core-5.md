@@ -42,7 +42,7 @@ new menus in 5.0, as today's windows in the new colours. The last column is what
 | 3 | **Network, Model:** node list, tools with words, canvas, the node's panel | Arcs stay straight, and every node keeps its words at any zoom |
 | 4 | **Probability table** under the network, also for decisions and utilities | All of it, without *Open large* |
 | 5 | **Network, Beliefs:** evidence, node list, cards, what the evidence changed | All of it. This is the reason for the release |
-| 6 | **Decisions:** expected values on the network | All of it, with what follows from the best choice: its calculation is in Core, with tests ([#3044](https://github.com/UnBBayes/unbbayes/pull/3044)) |
+| 6 | **Decisions:** expected values on the network | All of it, with what follows from the best choice: its calculation is in Core, with tests ([#3044](https://github.com/UnBBayes/unbbayes/pull/3044)). Four fixes come first: see [Risks](#risks) |
 | 7 | **Uncertain evidence** in the node's panel | Today's dialog, opened from the panel |
 | 8 | **Options** | Today's options, regrouped, with one line that explains each method |
 | 9 | **The menus** *File*, *More* and *List* | All of it: this is where the old buttons went |
@@ -177,7 +177,7 @@ common, and more so in *Beliefs*, where the cards are larger:
 | alarm | 46 | 6 | 24 |
 | Pathfinder | 200 | 87 | 124 |
 
-(Counted with straight arcs, the positions in the files, nodes of 80 × 44 and cards 190 wide. In *Beliefs*, [cards that would touch are moved apart](#beliefs), so fewer arcs pass behind one there.)
+(Counted with straight arcs, the positions in the files, nodes of 80 × 44 and cards 190 wide. In *Beliefs*, [cards that would touch get other places](#where-the-cards-stand), so fewer arcs pass behind one there.)
 
 - An arc is straight, unless it would pass behind a node that isn't one of its ends. Then it is one gentle curve around that node, on the shorter side, at least 12 px away.
 - If neither side is free, it stays straight.
@@ -235,10 +235,7 @@ paged tables.
 - **Not this state:** ⌘ and a double-click, as today, or a right-click on the state and *Not this state*. One click with ⌘ does nothing. The *Evidence* list shows *not no*.
 - **Bars:** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed. Uncertain evidence has a dashed outline and the word *uncertain*, and its bars stay blue and neutral. The sign ≈ means only [close, not exact](numeric-nodes.md#close-not-exact).
 - **A long name gives way.** *uncertain* and the check mark keep their room in the title line. The card gets wider for a long name, up to its limit, and then the name is cut in the middle: *Tem cân…pulmão*. The tooltip has the whole name.
-- **Cards never cover each other.** They are larger than the nodes, so at the file's positions they would touch in 11 of the 20 networks in `examples/bn/net` (`car_buyer`: all 7 cards; Pathfinder: 59 of 135).
-    - *Beliefs* moves all cards apart by the same factor, the smallest that leaves 12 px between any two. The arrangement stays as it was drawn. `car_buyer` needs 1.7, Pathfinder 1.4, and *asia* none.
-    - Where nodes stand almost on each other and the factor would be more than 3, the cards stand in rows, causes above effects, as *Arrange* does. Where many arcs pass between two cards of a row, the gap gets wider.
-    - Only the view changes. The positions in *Model* and in the file don't, and nothing counts as a change to save. The selected node stays at the same place on the screen when the view changes.
+- **Cards never cover each other** when a network opens. See [below](#where-the-cards-stand).
 - **Bars or a shape:** a right-click on a chance node has *Show as a shape*, and *Show with bars* on one shown that way. See [below](#one-node-as-a-shape).
 - **What the evidence changed:** each state's bar, with a line where it was before any evidence.
 - **Edit in Model** goes to the same node in *Model*. The evidence is kept by the names of the node and the state. If an edit removes one, the status line says which observation was dropped.
@@ -247,13 +244,47 @@ paged tables.
 |---|---|
 | No evidence | *Click a state on the canvas to say what you observed.* |
 | Compiling, or an update that takes more than 0.2 s | *Compiling…* and a bar in the status line. After 1 second, also in the middle of the canvas |
-| An observation is impossible with the others | It isn't added, and a line above the canvas says so. The beliefs stay as they were |
+| An observation is impossible with the others | It isn't added, and a line above the canvas says so. The beliefs stay as they were. The line goes away with the next observation, when another node is selected, or with Esc |
 | An observation is possible, but too improbable to calculate | The same, with its own words: *too unlikely*, never *can't be true* |
 | The beliefs are out of date | They fade, with **Update** above them. The observation that isn't counted yet says so in the list |
 | The network was edited since | Compiles again on the way back to *Beliefs* |
 
 ![After: an observation that contradicts the others isn't added](../assets/design/core-5/light/20-contradiction.png#only-light)
 ![After: an observation that contradicts the others isn't added](../assets/design/core-5/dark/20-contradiction.png#only-dark)
+
+### Where the cards stand
+
+Cards are larger than nodes. At the positions in the file they would touch in 7 of the 9 `.net` examples that come with UnBBayes, and in 11
+of the 20 in `examples/bn/net`. So the cards have places of their own, in one of two ways:
+
+| | How | When |
+|---|---|---|
+| **As drawn, moved apart** | All places are multiplied by the same factor, the smallest that leaves 12 px between any two cards. The arrangement stays as it was drawn | Always, unless one of the two cases below is true |
+| **In rows** | Causes above effects, as *Arrange* does | The factor would be more than 3. Or it would make a network too small to read: *Fit* falls from 40% or more to less than 40%, and in rows it is 40% or more |
+
+The zoom of *Fit* with each of them, on a canvas of 900 × 600:
+
+| Network | Factor | As it is | Moved apart | In rows | What *Beliefs* does |
+|---|---:|---:|---:|---:|---|
+| asia, oil-wildcatter | 1 | 100%, 99% | – | 100% | As drawn |
+| FootballCompiled | 1.09 | 34% | 31% | 50% | Moved apart: it was below 40% before |
+| Pathfinder | 1.34 | 21% | 16% | 20% | Moved apart: rows can't be read either |
+| mildew3, mildew3-2 | 2.39 | 100% | 67%, 70% | 50%, 65% | Moved apart |
+| HumanIdentification_eng, _eng2 | 2.64 | 100% | 59% | 100% | Moved apart |
+| Football | 2.08 | 49% | 25% | 63% | Rows: too small to read |
+| Cardio7Final4 | 2.87 | 64% | 25% | 46% | Rows: too small to read |
+| alarm (the one that comes with UnBBayes) | 5.33 | 59% | 12% | 33% | Rows: more than 3 |
+| car_buyer | 6.15 | 100% | 51% | 66% | Rows: more than 3 |
+
+(Counted with the card sizes of [#3606](https://github.com/UnBBayes/unbbayes/pull/3606) and the positions as UnBBayes loads them: a coordinate of 0 or less becomes the node's width or height, so two nodes of `car_buyer` stand almost on each other.)
+
+- **The cards don't jump while someone works.** The places are worked out when the network compiles, and again only after an edit of nodes, arcs, names, states or positions in *Model*. Evidence, the filter, *Show as a shape* and the size of the window change nothing: every node counts as a card with all the rows it can have, also one that is hidden or shown as a shape, and the canvas always counts as 900 × 600.
+- **Arcs in rows go around the cards,** through the gaps between them, as in the MEBN editor's *Beliefs*. This is in 5.0, and it has nothing to do with the curved arcs of [D5](#how-it-is-built). With straight arcs, all 43 arcs of Cardio7Final4 would pass behind a card. When many arcs pass through one gap, it gets wider, so that they stay 4 px apart. Moved apart, arcs are straight.
+- **Moving a card** works as today: drag it, or use *Align* and *Distribute*. It changes only this view. Today it also moves the node in the file; in 5.0, *Model* is the place for that, because in rows a card's place says nothing about the node's.
+    - The arcs of a card that was moved in rows are straight.
+    - It lasts until the file is closed or the places are worked out again. *Undo* doesn't list it. After a move, **More › Put the cards back** takes all moves back.
+- **Nothing is saved.** The positions in *Model* and in the file stay, and nothing counts as a change. The selected node stays at the same place on the screen when the view changes.
+- **The zoom buttons never hide a state:** a network larger than the view has free space below it, so that its last card can be scrolled clear of them.
 
 ### One node as a shape
 
@@ -267,6 +298,8 @@ Today's *Belief bar* and *Default Shape* stay, as one entry of a chance node's r
 - **Which nodes:** every selected chance node, as today. ⌘A and *Show with bars* bring all of them back.
 - **What a shape shows:** what it shows in *Model*. An observed node keeps the green outline and the check mark, with the state under its name. Uncertain evidence keeps the dashed outline, with *uncertain* under its name.
 - **Observing it:** in the list on the left or in the panel. Both still show its bars. A click on the shape selects it.
+- **Keyboard:** the arrows with ⌥ reach a shape like a card. ↑ ↓ and Space do nothing on it, because it shows no states. F6 leads to the panel, where it can be observed.
+- **Screen reader:** the same sentence as for a card, with its numbers: *Has tuberculosis: yes 39.2%, no 60.8%*.
 - **How long it lasts:** until the file is closed, also after new evidence and after a visit to *Model*. Today every update brings all the bars back.
 - **Saving:** the choice isn't saved with the network, as today. A file opens with all the bars. It doesn't count as an unsaved change, and *Undo* doesn't list it.
 - **Pictures and printing** show the network as the canvas does, shapes included, as today.
@@ -486,6 +519,7 @@ off while a setting is not valid, and the field says why.
 | A plug-in's tabs next to *Table* | The same tabs, on the table's title line |
 | Paged tables | The table scrolls, and *Options › Tables › Use paged CPTs* stays (5.1: *Open large* takes its place, with every case in one list and a filter for each parent) |
 | Right-click on a node: *Resize to fit text*, colour, align, distribute | The same menu, with *Size to the name* and *Colour…*. Colour and size are also in the panel on the right |
+| Move, align or distribute nodes while the network is compiled | The same, for this view only. In *Model* it changes the network. See [Where the cards stand](#where-the-cards-stand) |
 | Right-click on an arc: three thicknesses, two kinds of dashes, *Invert Edge* | The same menu, with *Invert arc* |
 | *Properties…*: description and explanation | *Notes*, in the panel on the right |
 
@@ -510,7 +544,8 @@ off while a setting is not valid, and the field says why.
 | *Bounds from the tables' ranges* | A part of the panel on the right, for the networks that have ranges |
 | Return to edit mode | **Model** |
 
-**One function is dropped:** *View › Toolbars*, which has no bars left to show or hide.
+**One function is dropped:** *View › Toolbars*, which has no bars left to show or hide. **One changes:** moving a node while the network is
+compiled no longer moves it in the file.
 
 This table was checked again on 23 December 2026 against the menu items, buttons and tooltips in Core's code. *Belief bar* and
 *Default Shape* had been missed and now have a place. The arc's lines and three options were kept but not named, and now
@@ -534,6 +569,7 @@ later. A function of a later release gets its own pictures and review before any
 | The plug-in manager ([#1788](https://github.com/UnBBayes/unbbayes/issues/1788)) | *Plugins › Manage plug-ins…*, a window of its own, with its own design |
 | Two versions of one plug-in ([#3421](https://github.com/UnBBayes/unbbayes/issues/3421)) | The plug-in manager says which one is used and why. Until then, today's window for plug-in problems |
 | What a plug-in's file can't keep ([#3299](https://github.com/UnBBayes/unbbayes/issues/3299)) | The same question as for a network: [Closing and quitting](#closing-and-quitting) |
+| A file that can't be opened ([#708](https://github.com/UnBBayes/unbbayes/issues/708), [#3391](https://github.com/UnBBayes/unbbayes/issues/3391)) | Today's window stays in 5.0, also for a recent file and one that was dropped. It says in one sentence what the file is and what to do, never a Java error. No tab opens. The sentences are under [Words](#words) |
 | The dot of unsaved changes after the Assistant's work ([#3438](https://github.com/UnBBayes/unbbayes/issues/3438)) | The tab. It comes when the Assistant ends a step |
 | A network remembers that it was learned from a file ([#3408](https://github.com/UnBBayes/unbbayes/issues/3408)) | With nothing selected, the panel shows *Learned from {0}* under the network's size. The [Assistant](assistant.md) asks before an online model sees it |
 | Bounds that are newer than the beliefs ([#2867](https://github.com/UnBBayes/unbbayes/issues/2867)) | Bounds and beliefs change together, and both fade while they are out of date |
@@ -610,6 +646,12 @@ The Uber TL reviewed these on [the pull request](https://github.com/UnBBayes/unb
 - **D11. The check for impossible evidence** is #2923's, never a comparison with 0 in the window. It runs in the background, like an update.
 - **D12. The selected node's arcs** get their blue while they are painted, never through `Edge.setColor`, which is one colour for all arcs. Printing and saved pictures paint without it.
 - **D13. *Open a copy*** goes through a file format that keeps everything in the network, because Core has no full copy today: the engine's clone holds only what the calculation needs, and `.net` can't hold a plug-in's nodes. The evidence is set again by names, as in D9.
+- **D14. *Beliefs* has its own places for the cards.** On today's `GraphPane`, `UShape.componentMoved` writes the place of every shape into its node, so showing the cards moved apart would change the network and its file. The places of *Beliefs* are kept beside the network, never in its nodes. Test: open a file, show *Beliefs*, move a card, go back and save; every position is the same as before.
+- **D15. What [#2989](https://github.com/UnBBayes/unbbayes/issues/2989) adds to the shared parts of [#3606](https://github.com/UnBBayes/unbbayes/pull/3606).** Rows and their arcs are there.
+    - The factor, and the choice between it and rows. Test: the last column of the table in [Where the cards stand](#where-the-cards-stand).
+    - A gap that gets wider with its arcs, the free space for the zoom buttons, and moving a card.
+    - Uncertain evidence: the dashed outline, and room for the word *uncertain* in the title line.
+    - Five states at most, and the line *72 more*.
 
 | Plug-ins add | Where it shows in 5.0 | Must keep working |
 |---|---|---|
@@ -692,6 +734,10 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | {0} doesn't have all your changes. · Doesn't have all your changes. | {0} não tem todas as suas mudanças. · Não tem todas as suas mudanças. |
 | Its format can't keep: {0}. | O formato do arquivo não guarda: {0}. |
 | Save as… · Close anyway | Salvar como… · Fechar mesmo assim |
+| Put the cards back | Pôr os cartões de volta no lugar |
+| {0} is a Protégé catalog, not a network. Open the .ubf file next to it. | {0} é um catálogo do Protégé, não uma rede. Abra o arquivo .ubf que está ao lado dele. |
+| UnBBayes doesn't know this kind of file. {0} is XML that starts with "{1}". | O UnBBayes não conhece este tipo de arquivo. {0} é um XML que começa com "{1}". |
+| {0} has an old continuous node, {1}. UnBBayes reads these only from .xml files. | {0} tem um nó contínuo antigo, {1}. O UnBBayes só lê nós assim em arquivos .xml. |
 | Undo in Model: … · Undo in Beliefs: … | Desfazer no Modelo: … · Desfazer em Crenças: … |
 
 ![The Beliefs view in Portuguese](../assets/design/core-5/light-pt/04-beliefs.png)
@@ -744,7 +790,8 @@ on the selected row, or on the first row when none is selected.
 - **Plug-ins that depend on a frame's title bar or size** may look wrong with D1. The plug-in checks of the release cover each one.
 - **MEBN Learning puts the original model, the learned one and its report side by side.** In 5.0 they are three tabs, and *Tile* brings them together. Its new design has one window.
 - **Updating at once** can be slow in a large network, so it starts off when compiling was slow (see *Beliefs*).
-- **Two fixes come first:** contradictory evidence (#2923), without which 5.0 can't ship, and closing with unsaved changes (#2908).
+- **These fixes come first:** contradictory evidence (#2923), without which 5.0 can't ship, and closing with unsaved changes (#2908).
+- **Decisions need right numbers.** With several decisions, expected values can be wrong today, even without evidence, and nothing says so ([#3531](https://github.com/UnBBayes/unbbayes/issues/3531), [#3528](https://github.com/UnBBayes/unbbayes/issues/3528)). A utility that isn't connected to the decision counts as 0 ([#3491](https://github.com/UnBBayes/unbbayes/issues/3491)), and with an open decision, evidence can give wrong probabilities ([#3488](https://github.com/UnBBayes/unbbayes/issues/3488)). All four are planned for 4.53.0. Part 6 doesn't ship before they are fixed.
 - **People who know the icons** lose them. The table above goes in the release notes and the user guide, and every shortcut stays except ⌘P.
 - **Too much for one release.** The nine parts ship in the order below, and the last ones can move to 5.1 without breaking the first.
 - **The web editor** has the green-to-blue bars approved earlier. They need the same change as here, in an issue of their own, or the two will disagree.
@@ -760,7 +807,7 @@ runs out, the cards of decisions keep today's look in the new colours, without n
 | 2 | Main window, tabs, menus, quitting (parts 1, 9) | Every plug-in's window opens, saves and closes in a tab. LPE and NoisyMax pass with their published ZIP files |
 | 3 | Model and the table (3, 4) | The first-network tutorial works from start to end with the new tools |
 | 4 | Beliefs, uncertain evidence, options (5, 7, 8) | #2923 is fixed. *asia.net* with three observations shows the numbers of 4.50.0, and an impossible one changes nothing. A state that shows 0 after 23 agreeing reports, but is possible, can still be observed. A double-click on a state observes it and doesn't take it back, also with *Observed nodes on top*. ⌘ and one click change nothing |
-| 5 | Start page and decisions (2, 6) | A new user opens an example with one click. *oil-wildcatter* shows no number that ignores an open decision |
+| 5 | Start page and decisions (2, 6) | A new user opens an example with one click. *oil-wildcatter* shows no number that ignores an open decision. #3531, #3528, #3491 and #3488 are fixed |
 | Extra | Curved arcs, after phase 4, and only once phase 5's work is safe | The conditions of D5 are met before the release candidate is cut. Otherwise they come in 5.1 |
 
 **Done when, for the release:** every row of the tables in [Where every function goes](#where-every-function-goes) works
