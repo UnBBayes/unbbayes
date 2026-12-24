@@ -308,6 +308,7 @@ public class GuiResources extends ListResourceBundle {
         {"exampleNoneText","This copy of UnBBayes came without its examples folder. The gallery has models you can download."},
         {"replaceFileTitle","Replace file?"},
         {"replaceFileMessage","{0} already exists. Do you want to replace it?"},
+        {"replaceFilesMessage","These files already exist:\n{0}\nDo you want to replace them?"},
         {"replaceFileYes","Replace"},
         {"replaceFileNo","Cancel"},
         {"closeQuestionTitle","Save changes?"},
@@ -762,6 +763,9 @@ public class GuiResources extends ListResourceBundle {
 
 		// the tabs of the new windows (#2981)
 		{"textTabsMore", "More tabs"},
+		{"sidePanelClose", "Close"},
+		{"columnsListWidth", "Width of the list"},
+		{"columnsPanelWidth", "Width of the panel"},
 
 		// the bounds display under the evidence tree (#2589): interval answers from the tables' ranges
 		{"boundsTitle", "Bounds from the tables' ranges"},

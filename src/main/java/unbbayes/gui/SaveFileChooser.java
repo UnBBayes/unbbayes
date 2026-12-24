@@ -1,11 +1,12 @@
 package unbbayes.gui;
 
+import java.awt.Component;
 import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.text.MessageFormat;
+import java.util.List;
 import java.util.ResourceBundle;
-import java.util.function.UnaryOperator;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
@@ -19,43 +20,41 @@ class SaveFileChooser extends JFileChooser {
 	private static final long serialVersionUID = 1L;
 
 	private final ResourceBundle texts;
-	private final File ownFile;
-	private final UnaryOperator<File> written;
+	private final Function<File, List<File>> replaced;
 
 	/**
 	 * @param folder the folder to start in
 	 * @param texts the texts of the main window
-	 * @param ownFile the file of the window to save, or null if it has none yet
-	 * @param written the file that saving to a chosen file really writes: some formats add an extension
+	 * @param replaced the existing files that saving to a chosen file would replace, without the window's own: some
+	 *            formats add an extension, or write a second file beside it (#3047)
 	 */
-	SaveFileChooser(File folder, ResourceBundle texts, File ownFile, UnaryOperator<File> written) {
+	SaveFileChooser(File folder, ResourceBundle texts, Function<File, List<File>> replaced) {
 		super(folder);
 		this.texts = texts;
-		this.ownFile = ownFile;
-		this.written = written;
+		this.replaced = replaced;
 	}
 
 	/** Called for Save, Enter and a double-click. Without the call to the parent, the file window stays open. */
 	@Override
 	public void approveSelection() {
-		File file = getSelectedFile() == null ? null : written.apply(getSelectedFile());
-		if (file == null || !file.isFile() || isOwnFile(file) || confirmsReplacing(file)) {
+		if (getSelectedFile() == null || confirmsReplacing(this, texts, replaced.apply(getSelectedFile()))) {
 			super.approveSelection();
 		}
 	}
 
-	private boolean isOwnFile(File file) {
-		try {
-			return ownFile != null && ownFile.isFile() && Files.isSameFile(ownFile.toPath(), file.toPath());
-		} catch (IOException e) {
-			return false; // cannot tell: ask
+	/**
+	 * Asks before files are replaced, naming each of them.
+	 * @param files the existing files; without any there is no question
+	 * @return whether to go on
+	 */
+	static boolean confirmsReplacing(Component parent, ResourceBundle texts, List<File> files) {
+		if (files.isEmpty()) {
+			return true;
 		}
-	}
-
-	private boolean confirmsReplacing(File file) {
+		String names = files.stream().map(File::getName).collect(Collectors.joining("\n"));
 		Object[] options = { texts.getString("replaceFileYes"), texts.getString("replaceFileNo") };
-		return JOptionPane.showOptionDialog(this,
-				MessageFormat.format(texts.getString("replaceFileMessage"), file.getName()),
+		return JOptionPane.showOptionDialog(parent,
+				MessageFormat.format(texts.getString(files.size() == 1 ? "replaceFileMessage" : "replaceFilesMessage"), names),
 				texts.getString("replaceFileTitle"), JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options,
 				options[1]) == 0; // Cancel is the default button, and closing the question cancels too
 	}
