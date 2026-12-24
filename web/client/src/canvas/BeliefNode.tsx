@@ -147,7 +147,7 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
                     }}
                     onDoubleClick={(event) => event.stopPropagation()}
                     {...readOnly}
-                    {...(none && { 'aria-label': `${evidence.explain ? bar.state : label}. ${none.why}` })}
+                    {...(none && { 'aria-label': `${evidence.explain ? bar.state : label}. ${none.label ?? none.why}` })}
                   >
                     {row}
                   </button>

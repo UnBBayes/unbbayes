@@ -139,6 +139,11 @@ ainda não tomadas são escolhidas ao acaso, com a mesma chance (#936).
 Uma opção pode ser impossível com a evidência: por exemplo, quem teve reação a um remédio não pode ser alguém que não o
 tomou. Ela tem então `null` em vez de um número, a decisão a lista em `impossible`, e ela nunca é a melhor opção.
 
+Enquanto uma decisão está em aberto, evidências que dependem dela podem deixar outra decisão sem números. As opções têm então
+`null`, `best` é `null`, e `noUtilities` diz o que decidir, ou qual evidência adicionar ou remover. Para a própria decisão em
+aberto, `noBest` diz que os números respondem a um "e se": nenhuma opção é a melhor. Tome primeiro a decisão e depois entre o
+que você vê depois dela.
+
 ## Desfazer, refazer e lote
 
 | Ferramenta | O que faz |

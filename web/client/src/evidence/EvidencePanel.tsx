@@ -272,7 +272,7 @@ function EvidenceNode({ node, evidence }: { node: BeliefFlowNode; evidence: Evid
                   title={none ? undefined : `${label} ${evidence.messages.ruleOutHint}`}
                   onClick={(event) => evidence.onState(data.name, bar.state, event.altKey)}
                   {...readOnly}
-                  {...(none && { 'aria-label': `${evidence.explain ? bar.state : label}. ${none.why}` })}
+                  {...(none && { 'aria-label': `${evidence.explain ? bar.state : label}. ${none.label ?? none.why}` })}
                 >
                   {row}
                 </button>

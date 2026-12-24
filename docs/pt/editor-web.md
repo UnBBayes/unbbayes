@@ -188,6 +188,12 @@ outras decisões. Tome as decisões na ordem delas, e cada uma mostra o que esco
 
 Uma opção que mostra **impossível** não pode ser verdadeira junto com as evidências e por isso não tem utilidade esperada.
 Depois de observar uma das opções, as outras mostram **–**: nada é calculado para uma opção que não foi escolhida.
+Opções que mostram **?** ainda não têm número, porque parte das evidências depende de outra decisão ainda em aberto. A barra
+de status diz o que fazer.
+
+Se parte das evidências depende de uma decisão ainda em aberto, tome essa decisão primeiro. Até lá, os números dela
+respondem a um "e se" e não dizem qual opção escolher. Cada número conta só os casos que terminam com esta evidência. Uma
+opção pode parecer boa porque os casos ruins dela ficam de fora. Por isso nenhuma opção fica em negrito, e a barra de status avisa.
 
 ![A prospecção de petróleo: utilidades esperadas de Test e Drill](../assets/user-guide/web-pt/influence-diagram.png)
 

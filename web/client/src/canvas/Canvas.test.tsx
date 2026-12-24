@@ -567,6 +567,45 @@ describe('Canvas', () => {
       localStorage.setItem('unbbayes.leftPanel', 'closed');
     });
 
+    it.each([
+      ['en', {}, 'Observe Drill = no. ', 'Expected utility of Drill = no: not known yet.', 'No expected utilities for Drill yet. Decide Test, add evidence on Oil, or remove the evidence on Review.'],
+      ['pt', {}, 'Observar Drill = no. ', 'Utilidade esperada de Drill = no: ainda desconhecida.', 'Ainda não há utilidades esperadas para Drill. Decida Test, adicione uma evidência em Oil ou remova a evidência de Review.'],
+    ] as const)('has a question mark while the expected utilities can be wrong, and says what to do (%s, %o, #3528)', async (locale, access, observe, label, why) => {
+      localStorage.removeItem('unbbayes.leftPanel');
+      render(<Canvas store={store} messages={messagesFor(locale)} />);
+      socket.push({ type: 'state', ...oil });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3, ...access });
+      const read = socket.sent.filter((m) => m.action === 'expected_utilities').at(-1)!;
+      const noUtilities = { reason: 'the English words', decide: 'Test', enter: ['Oil'], remove: ['Review'] };
+      await act(async () =>
+        socket.answer('accepted', read, 3, { logged: false, result: { ok: true, action: 'expected_utilities', data: { decisions: [{ node: 'Drill', options: ['yes', 'no'], expectedUtilities: [null, null], impossible: ['yes'], best: null, bestOptions: [], noUtilities, noBest: null, fixedByEvidence: false }] } } }),
+      );
+      const card = screen.getByTestId('node-Drill').querySelectorAll('.belief-bar');
+      const panel = [...document.querySelectorAll('.evidence-node')].find((n) => n.textContent!.includes('Drill'))!.querySelectorAll('.evidence-row');
+      for (const [rows, value] of [[card, '.belief-value'], [panel, '.evidence-value']] as const) {
+        expect(rows[0].querySelector(value)!.textContent).toBe(locale === 'en' ? 'impossible' : 'impossível');
+        expect(rows[1].querySelector(value)!.textContent).toBe('?');
+        expect(rows[1].querySelector('.belief-track')).toBeNull();
+        expect(rows[1].getAttribute('title')).toBe(why);
+        expect(rows[1].querySelector('button')!.getAttribute('aria-label')).toBe(`${observe}${label} ${why}`);
+      }
+      expect(screen.getByText(why).className).toBe('editor-eu-problem');
+      localStorage.setItem('unbbayes.leftPanel', 'closed');
+    });
+
+    it('marks no option as the best while the evidence depends on the decision, and says so (#3528)', async () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      joinOil();
+      const read = socket.sent.filter((m) => m.action === 'expected_utilities').at(-1)!;
+      await act(async () =>
+        socket.answer('accepted', read, 3, { logged: false, result: { ok: true, action: 'expected_utilities', data: { decisions: [{ node: 'Drill', options: ['yes', 'no'], expectedUtilities: [59.3, 45.3], impossible: [], best: null, bestOptions: [], noUtilities: null, noBest: { reason: 'x', evidence: ['Review'] }, fixedByEvidence: false }] } } }),
+      );
+      const card = screen.getByTestId('node-Drill');
+      expect([...card.querySelectorAll('.belief-value')].map((v) => v.textContent)).toEqual(['59.3', '45.3']);
+      expect(card.querySelector('.best')).toBeNull();
+      expect(screen.getByText("No best option for Drill: the evidence on Review depends on this decision. The numbers answer a what-if. They don't say which option to choose.")).toBeTruthy();
+    });
+
     it('says why there are no expected utilities when the read fails', async () => {
       render(<Canvas store={store} messages={messagesFor('en')} />);
       joinOil();

@@ -220,6 +220,12 @@ Algumas opções aparecem sem número:
 - **impossível**: a opção não pode ser verdadeira junto com as evidências e por isso não tem utilidade esperada. A linha
   de status também avisa.
 - **–**: você escolheu outra opção dessa decisão.
+- **?**: o número ainda não pode ser calculado, porque parte das evidências depende de outra decisão ainda em aberto. A
+  dica e a linha de status dizem o que fazer.
+
+Se parte das evidências depende de uma decisão ainda em aberto, tome essa decisão primeiro. Até lá, os números dela
+respondem a um "e se" e não dizem qual opção escolher. Cada número conta só os casos que terminam com esta evidência. Uma
+opção pode parecer boa porque os casos ruins dela ficam de fora.
 
 ### Limites a partir dos intervalos das tabelas
 

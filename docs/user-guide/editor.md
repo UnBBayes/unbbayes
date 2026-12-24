@@ -258,6 +258,12 @@ Some options show no number:
 - **impossible**: this option can't be true together with the evidence, so it has no expected utility. The status line
   says so too.
 - **–**: you chose another option of this decision.
+- **?**: the number can't be calculated yet, because some of the evidence depends on another decision that is still open.
+  The tooltip and the status line say what to do.
+
+If some of the evidence depends on a decision that is still open, make that decision first. Until then, its numbers answer
+a what-if and don't say which option to choose. Each number counts only the cases that end with this evidence. An option can
+look good because its bad cases are left out.
 
 ### Bounds from the tables' ranges
 
