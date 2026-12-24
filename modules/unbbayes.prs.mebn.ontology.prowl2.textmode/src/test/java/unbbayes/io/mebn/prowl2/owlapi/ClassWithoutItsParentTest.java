@@ -1,0 +1,92 @@
+package unbbayes.io.mebn.prowl2.owlapi;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import unbbayes.io.LoadWarning;
+import unbbayes.prs.mebn.entity.ObjectEntityContainer;
+
+/** As the test of the same name in the PR-OWL 2 plug-in: a class whose parent never becomes an entity doesn't freeze the reader (#3333). */
+public class ClassWithoutItsParentTest {
+
+	/** Without the fix the reader never ends. A model opens in a few seconds. */
+	private static final long TIME_LIMIT = 40000;
+
+	private static final String DECISION = "http://www.pr-owl.org/pr-owl-decision.owl";
+
+	@Rule
+	public TemporaryFolder folder = new TemporaryFolder();
+
+	private final OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
+
+	/** The MEBN window can make such a model: an entity with the name of an MFrag, and one below it. */
+	@Test(timeout = TIME_LIMIT)
+	public void parentWithTheNameOfAnMFrag() throws Exception {
+		ObjectEntityContainer entities = open(subclass("#FastThing", "#Speed_MFrag"));
+		assertTrue(entities.getParentsOfObjectEntity(entities.getObjectEntityByName("FastThing"))
+				.contains(entities.getObjectEntityByName("Speed_MFrag")));
+		assertEquals(Collections.emptyList(), codes());
+	}
+
+	/** Two classes are each below the other. */
+	@Test(timeout = TIME_LIMIT)
+	public void parentsInACircle() throws Exception {
+		ObjectEntityContainer entities = open(subclass("#A1", "#A2") + subclass("#A2", "#A1"));
+		assertNotNull(entities.getObjectEntityByName("A1"));
+		assertNotNull(entities.getObjectEntityByName("A2"));
+	}
+
+	/** The classes of PR-OWL 2 Decision describe nodes: they aren't types of the model. */
+	@Test(timeout = TIME_LIMIT)
+	public void theClassesOfDecisionsAreNotTypes() throws Exception {
+		ObjectEntityContainer entities = open(subclass(DECISION + "#DomainDecisionNode", "http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode"));
+		assertNull(entities.getObjectEntityByName("DomainDecisionNode"));
+		assertNotNull(entities.getObjectEntityByName("Region"));
+		assertEquals(Collections.emptyList(), codes());
+	}
+
+	/** A decision node is read as an ordinary one, so the user is told. */
+	@Test(timeout = TIME_LIMIT)
+	public void aDecisionNodeIsNamed() throws Exception {
+		open(subclass(DECISION + "#DomainDecisionNode", "http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode")
+				+ "<ClassAssertion><Class IRI=\"" + DECISION + "#DomainDecisionNode\"/><NamedIndividual IRI=\"#Domain_Res.Speed\"/></ClassAssertion>\n");
+		assertEquals(Collections.singletonList(ReadingWarnings.DECISION_NODES), codes());
+		assertTrue(io.getLoadWarnings().get(0).getMessage().contains("Speed"));
+	}
+
+	private List<String> codes() {
+		List<String> found = new ArrayList<String>();
+		for (LoadWarning warning : io.getLoadWarnings()) {
+			found.add(warning.getCode());
+		}
+		return found;
+	}
+
+	private static String subclass(String child, String parent) {
+		return "<Declaration><Class IRI=\"" + child + "\"/></Declaration>\n<SubClassOf><Class IRI=\"" + child
+				+ "\"/><Class IRI=\"" + parent + "\"/></SubClassOf>\n";
+	}
+
+	/** @param axioms added to the sample model, in OWL/XML */
+	private ObjectEntityContainer open(String axioms) throws Exception {
+		File sample = new File(getClass().getResource("/VehicleIdentificationTBox/VehicleIdentificationTBox.owl").toURI());
+		String text = new String(Files.readAllBytes(sample.toPath()), StandardCharsets.UTF_8);
+		assertTrue(text.contains("</Ontology>"));
+		File file = folder.newFile("model.owl");
+		Files.write(file.toPath(), text.replace("</Ontology>", axioms + "</Ontology>").getBytes(StandardCharsets.UTF_8));
+		return io.loadMebn(file).getObjectEntityContainer();
+	}
+}
