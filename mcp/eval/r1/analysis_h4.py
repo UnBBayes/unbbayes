@@ -10,8 +10,8 @@ The share of `mapping` among `mcp`'s errors on T2, with a 95% Wilson interval. H
   that more than half of its wrong runs have; without one it is MIXED, which counts as not mapping. Of an open model only the run at
   temperature 0 counts.
 - The judge's label counts for every case, so that one coder has labelled all of them the same way. The human reads a sample
-  only: the result is repeated with the human's label where there is one (HUMAN), and Cohen's kappa is reported. If the human
-  read none of these runs, the verdict says so. The sample is drawn from every wrong answer, so it also has runs at temperature 0.7
+  only: the result is repeated with the human's label where there is one (HUMAN), and Cohen's kappa is reported. H4 is
+  "not shown" if kappa is below MIN_KAPPA or the human read none of these runs. The sample is drawn from every wrong answer, so it also has runs at temperature 0.7
   of open models: they are left out here, and counted.
 - With fewer than MIN_CASES errors the interval can't be above one half even if all of them are mapping errors. Then the report
   says "too few errors", with the counts; with none, "no errors". Neither is evidence against H4.
@@ -24,7 +24,8 @@ import results
 MIXED = "mixed"
 MAIN, HUMAN = mixed.MAIN, "the human's labels where there are any"
 MIN_CASES = 4
-JUDGE_ALONE = " by the judge alone: the human read none of these runs"
+MIN_KAPPA = 0.6
+NO_HUMAN, NO_AGREEMENT = "not shown: no label of the human", "not shown: the judge and the human agree too little"
 
 
 def wilson(k, n, level=0.95):
@@ -70,8 +71,10 @@ def report(lines, human=None):
     read = sorted(set(human) & set(by_run))
     versions = {MAIN: h4(wrong), **({HUMAN: h4(wrong, human)} if read else {})}
     n = versions[MAIN]["errors"]
+    kappa = results.cohens_kappa([by_run[k] for k in read], [human[k] for k in read]) if read else None
     return {"versions": versions, "wrong_runs": len(wrong), "read_by_the_human": len(read),
             "read_but_not_counted": len(human) - len(read),
-            "kappa": results.cohens_kappa([by_run[k] for k in read], [human[k] for k in read]) if read else None,
+            "kappa": kappa,
             "verdict": "no errors" if not n else "too few errors" if n < MIN_CASES
-            else mixed.judged({v: r["passed"] for v, r in versions.items()}) + ("" if read else JUDGE_ALONE)}
+            else NO_HUMAN if kappa is None else NO_AGREEMENT if kappa < MIN_KAPPA
+            else mixed.judged({v: r["passed"] for v, r in versions.items()})}

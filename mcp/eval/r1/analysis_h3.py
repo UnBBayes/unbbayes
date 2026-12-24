@@ -4,8 +4,8 @@
     report(lines)           # the T1 lines of one model
 
 Four paired Wilcoxon signed-rank tests per model, one-sided: output tokens and wall time, `mcp` against `pgmpy-code` and against
-`problog`, on the T1 questions, with Holm's correction over the four. H3 holds if all four are passed, in the main result and on
-the questions that both arms got right, and `mcp`'s median difference is below zero in each.
+`problog`, on the T1 questions, with Holm's correction over the four. H3 holds if all four are passed in the main result, by network,
+and on the questions that both arms got right, and `mcp`'s median difference is below zero in each (NEEDED).
 
 - One value per question and arm: the median of its runs that weren't excluded (a closed model has three; of an open model only
   the run at temperature 0 counts, as in H1 and H2). A question without such a run in one of the two arms leaves that pair, and is counted.
@@ -13,13 +13,14 @@ the questions that both arms got right, and `mcp`'s median difference is below z
   cheap, hence the version with the questions that both arms got right in every run (BOTH_RIGHT).
 - A timeout or an outage is an excluded run (section 7) and has no time and no tokens. The slowest runs of `mcp` would drop out, so in
   one version (AGAINST_MCP) every question with an excluded run of `mcp` counts as if `mcp` had lost it by the most.
-- Ten questions about one network are not independent, so one version has one value per network, the median of its
-  differences (BY_NETWORK).
+- Questions about one network are not independent, and the test per question then finds a difference too often: without a real one, in
+  up to 19% of simulated studies instead of 5%. So one version has one value per network, the median of its differences (BY_NETWORK).
 - The test weighs how large a difference is. It can be passed with large savings on fewer than half of the questions, so the report gives
   the share of questions where `mcp` is lower, and a verdict says when the median difference isn't below zero.
 - "More input tokens" has no test in section 7. The report gives the difference and calls it no more than that.
 """
 import math
+import re
 import statistics
 
 from scipy import stats
@@ -33,6 +34,7 @@ OTHERS = ("pgmpy-code", "problog")
 TESTS = tuple((m, o) for m in MEASURES for o in OTHERS)
 MAIN, BY_NETWORK = mixed.MAIN, analysis_h1.BY_NETWORK
 BOTH_RIGHT, AGAINST_MCP = "questions both arms got right", "excluded runs of mcp against it"
+NEEDED = (MAIN, BY_NETWORK, BOTH_RIGHT)
 NOT_TYPICAL = "; on the typical question mcp isn't lower"
 
 
@@ -95,6 +97,12 @@ def h3(lines, both_right=False, by_network=False, against_mcp=False):
     return {"tests": tests, "passed": analysis_h1.holm({test: t["p"] for test, t in tests.items()})}
 
 
+def excluded(lines, arm):
+    """How many runs of an arm were excluded, and how many of them for time: a slow run that is taken out makes its arm look faster."""
+    reasons = [l["excluded"] for l in counting(lines) if l["arm"] == arm and l.get("excluded")]
+    return {"runs": len(reasons), "for time": sum(bool(re.search(r"time(d )?out|did not answer", r, re.I)) for r in reasons)}
+
+
 def typical(version, test):
     """Whether `mcp` is lower on the typical question of this version: its median difference is below zero."""
     return "tests" in version and version["tests"][test]["median_difference"] < 0
@@ -113,7 +121,7 @@ def report(lines, blocks=None):
                + (NOT_TYPICAL if passed[MAIN][t] and not typical(versions[MAIN], t) else "") for t in TESTS}
     asked = {l["item"] for l in lines}
     return {"versions": versions, "verdict": verdict,
-            "h3_holds": all(passed[v][t] and typical(versions[v], t) for v in (MAIN, BOTH_RIGHT) for t in TESTS),
-            "excluded_runs": {a: sum(bool(l.get("excluded")) for l in counting(lines) if l["arm"] == a) for a in ("mcp",) + OTHERS},
+            "h3_holds": all(passed[v][t] and typical(versions[v], t) for v in NEEDED for t in TESTS),
+            "excluded_runs": {a: excluded(lines, a) for a in ("mcp",) + OTHERS},
             "questions_without_a_pair": {o: len(asked) - len(pairs(lines, "seconds", o)) for o in OTHERS},
             "input_tokens": {o: described([m - s for _, m, s in pairs(lines, "input_tokens", o).values()]) for o in OTHERS}}

@@ -71,6 +71,7 @@ class H3(unittest.TestCase):
         r = analysis_h3.report(lines)
         self.assertEqual(r["verdict"]["output tokens", "problog"], "shown in the main result, not shown with: by network"
                          + analysis_h3.NOT_TYPICAL)
+        self.assertFalse(r["h3_holds"])
 
     def test_the_median_of_three_runs_counts_and_an_excluded_run_does_not(self):
         lines = made_up("T1", lambda a, i, s: {"output_tokens": {1: 10, 2: 20, 3: 900}[s], "seconds": 1, "input_tokens": 1}, "openai")
@@ -112,10 +113,11 @@ class H3(unittest.TestCase):
         faster = used({"mcp": 400}, {"mcp": 40})
         r = analysis_h3.report(self.excluded(made_up("T1", faster), lambda l: l["arm"] == "mcp" and l["item"] in ids[:93]))
         self.assertEqual(set(r["verdict"].values()), {"shown in the main result, not shown with: " + analysis_h3.AGAINST_MCP})
-        self.assertEqual(r["excluded_runs"], {"mcp": 93, "pgmpy-code": 0, "problog": 0})
+        self.assertEqual(r["excluded_runs"], {"mcp": {"runs": 93, "for time": 93}, "pgmpy-code": {"runs": 0, "for time": 0},
+                                              "problog": {"runs": 0, "for time": 0}})
         # one of three runs of a closed model, on every question
         r = analysis_h3.report(self.excluded(made_up("T1", faster, "openai"), lambda l: l["arm"] == "mcp" and l["seed"] == 1))
-        self.assertEqual((r["excluded_runs"]["mcp"], r["questions_without_a_pair"]["problog"]), (210, 0))
+        self.assertEqual((r["excluded_runs"]["mcp"]["runs"], r["questions_without_a_pair"]["problog"]), (210, 0))
         self.assertEqual({t["p"] for t in r["versions"][analysis_h3.AGAINST_MCP]["tests"].values()}, {1.0})
 
     def test_large_savings_on_fewer_than_half_of_the_questions(self):
@@ -127,6 +129,24 @@ class H3(unittest.TestCase):
         self.assertTrue(r["verdict"]["wall time", "problog"].endswith(analysis_h3.NOT_TYPICAL))
         self.assertAlmostEqual(r["versions"][analysis_h3.MAIN]["tests"]["wall time", "problog"]["mcp_lower"], 0.45, delta=0.03)
         self.assertFalse(r["h3_holds"])
+
+    def test_h3_needs_the_version_by_network(self):
+        # lower by 20% on every question of 26 networks, higher by 20% on every question of the other 16
+        nets = {q["id"]: q["network"] for q in runner.manifest("T1")["queries"]}
+        lower = set(sorted(set(nets.values()))[:26])
+        base = used({}, {}, noise=0)
+        lines = made_up("T1", lambda a, i, s: dict(base(a, i, s), **({"output_tokens": 400, "seconds": 40} if nets[i] in lower else
+                                                                    {"output_tokens": 600, "seconds": 60}) if a == "mcp" else base(a, i, s)))
+        r = analysis_h3.report(lines)
+        self.assertTrue(all(r["versions"][analysis_h3.MAIN]["passed"].values()))
+        self.assertFalse(any(r["versions"][analysis_h3.BY_NETWORK]["passed"].values()))
+        self.assertFalse(r["h3_holds"])
+
+    def test_the_reasons_that_are_about_time(self):
+        lines = [{"provider": "openai", "seed": 1, "arm": "mcp", "excluded": e} for e in
+                 ("TimeoutError: timed out", "URLError: <urlopen error timed out>", "HTTP 503", "Read timeout",
+                  "the MCP server ended or did not answer tools/call within 60 s")]
+        self.assertEqual(analysis_h3.excluded(lines, "mcp"), {"runs": 5, "for time": 4})
 
     def test_h3_needs_the_questions_both_arms_got_right(self):
         ids = runner.item_ids("T1")
@@ -169,9 +189,18 @@ class H4(unittest.TestCase):
         self.assertGreater(analysis_h4.wilson(n, n)[0], 0.5)
 
     def test_the_verdicts(self):
-        for classes, words in (([], "no errors"), (["mapping"] * 3, "too few errors"), (["mapping"] * 18 + ["numeric"] * 2, "shown" + analysis_h4.JUDGE_ALONE),
-                               (["mapping"] * 11 + ["numeric"] * 9, "not shown" + analysis_h4.JUDGE_ALONE)):
-            self.assertEqual(analysis_h4.report(errors(classes))["verdict"], words)
+        ids = runner.item_ids("T2")
+        for classes, words in (([], "no errors"), (["mapping"] * 3, "too few errors"), (["mapping"] * 18 + ["numeric"] * 2, "shown"),
+                               (["mapping"] * 11 + ["numeric"] * 9, "not shown")):
+            agrees = {(ids[i], 1): c for i, c in enumerate(classes)}
+            self.assertEqual(analysis_h4.report(errors(classes), agrees)["verdict"], words)
+
+    def test_h4_is_not_shown_without_a_judge_that_the_human_confirms(self):
+        ids, classes = runner.item_ids("T2"), ["mapping"] * 18 + ["numeric"] * 2
+        self.assertEqual(analysis_h4.report(errors(classes))["verdict"], analysis_h4.NO_HUMAN)
+        r = analysis_h4.report(errors(classes), {(ids[0], 1): "mapping", (ids[1], 1): "import", (ids[18], 1): "numeric"})
+        self.assertLess(r["kappa"], analysis_h4.MIN_KAPPA)
+        self.assertEqual(r["verdict"], analysis_h4.NO_AGREEMENT)
 
     def test_a_question_is_one_case_whatever_its_runs(self):
         r = analysis_h4.report(errors([("mapping",) * 3, ("mapping", None, "mapping"), ("mapping", "numeric", None),
@@ -181,12 +210,11 @@ class H4(unittest.TestCase):
         self.assertEqual((main["classes"]["mixed"], main["classes"]["parse"]), (1, 1))
 
     def test_the_humans_labels_are_a_second_version(self):
-        lines = errors(["mapping"] * 10)
-        ids = runner.item_ids("T2")
-        r = analysis_h4.report(lines, {(i, 1): "import" for i in ids[:4]})
-        self.assertEqual([r["versions"][v]["mapping"] for v in (analysis_h4.MAIN, analysis_h4.HUMAN)], [10, 6])
+        classes, ids = ["mapping"] * 16 + ["numeric"] * 6, runner.item_ids("T2")
+        r = analysis_h4.report(errors(classes), {(i, 1): c for i, c in zip(ids, ["import"] + classes[1:])})
+        self.assertEqual([r["versions"][v]["mapping"] for v in (analysis_h4.MAIN, analysis_h4.HUMAN)], [16, 15])
         self.assertEqual(r["verdict"], "shown in the main result, not shown with: " + analysis_h4.HUMAN)
-        self.assertEqual((r["kappa"], r["read_by_the_human"]), (0.0, 4))
+        self.assertEqual((r["kappa"] > 0.8, r["read_by_the_human"]), (True, 22))
 
     def test_a_label_on_a_warm_run_is_left_out_and_counted(self):
         spread = sorted(runner.subset(runner.item_ids("T2")))[0]
