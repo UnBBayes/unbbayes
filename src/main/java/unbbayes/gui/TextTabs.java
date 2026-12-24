@@ -10,6 +10,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.LayoutManager;
+import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
@@ -269,6 +270,14 @@ public class TextTabs extends JPanel {
 		Row() {
 			super(null);
 			setLayout(this);
+		}
+
+		/** Inside the tab and above its line, because the row has no room above and below its tabs. */
+		@Override
+		void paintFocus(Graphics g, Rectangle bounds) {
+			Rectangle inside = new Rectangle(bounds);
+			inside.height -= UIScale.scale(4);
+			paintOutline(g, inside, -UIScale.scale(2f));
 		}
 
 		private int widthOf(List<Tab> some, int side) {

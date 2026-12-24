@@ -30,6 +30,8 @@ class PartRow extends JPanel {
 	/** The outline's width and its distance from the button, in pixels at 100%. */
 	private static final float OUTLINE = 2f;
 	private static final float DISTANCE = 3f;
+	/** The corners of what it goes around. */
+	private static final float RADIUS = 8f;
 	/** The room a row leaves around its buttons, so that the outline isn't cut, in pixels at 100%. */
 	static final int ROOM = 5;
 
@@ -80,21 +82,24 @@ class PartRow extends JPanel {
 		super.paintChildren(g);
 		for (Component c : getComponents()) {
 			if (c instanceof PartButton && c.isVisible() && ((PartButton) c).isFocused()) {
-				paintFocus(g, c.getBounds(), 8);
+				paintFocus(g, c.getBounds());
 			}
 		}
 	}
 
-	/** Paints the outline around these bounds. */
-	static void paintFocus(Graphics g, Rectangle bounds, int radius) {
+	/** Paints the outline around the button with these bounds: 3 px outside it. */
+	void paintFocus(Graphics g, Rectangle bounds) {
+		paintOutline(g, bounds, UIScale.scale(DISTANCE + OUTLINE / 2));
+	}
+
+	/** Paints an outline whose line has its middle this far outside the bounds; negative for inside. */
+	static void paintOutline(Graphics g, Rectangle bounds, float out) {
 		Graphics2D g2 = (Graphics2D) g.create();
 		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE); // whole lines
 		g2.setColor(CanvasPalette.current().text());
-		float width = UIScale.scale(OUTLINE);
-		g2.setStroke(new BasicStroke(width));
-		float out = UIScale.scale(DISTANCE) + width / 2; // the middle of the stroke
-		float arc = 2 * (UIScale.scale((float) radius) + out);
+		g2.setStroke(new BasicStroke(UIScale.scale(OUTLINE)));
+		float arc = 2 * (UIScale.scale(RADIUS) + out);
 		g2.draw(new RoundRectangle2D.Float(bounds.x - out, bounds.y - out, bounds.width + 2 * out,
 				bounds.height + 2 * out, arc, arc));
 		g2.dispose();

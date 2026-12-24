@@ -350,6 +350,24 @@ public class EditorPartsTest {
 		assertFalse(CanvasPalette.LIGHT.text().equals(new Color(image(views).getRGB(x, y))));
 	}
 
+	/** The row of tabs has no room above and below them, so the outline has to be inside. */
+	@Test
+	public void theFocusOutlineOfATabIsWhole() {
+		TextTabs tabs = tabs(Locale.ENGLISH, "Model", "Variables");
+		layOut(tabs, 300, 200);
+		PartButton tab = tabs.getButton(1);
+		focus(tab, true);
+		BufferedImage image = image(tabs);
+		int middle = tab.getX() + tab.getWidth() / 2;
+		int text = CanvasPalette.LIGHT.text().getRGB();
+		assertEquals("above", text, image.getRGB(middle, tab.getY() + 1));
+		assertEquals("above, 2 px", text, image.getRGB(middle, tab.getY() + 2));
+		int below = tab.getY() + tab.getHeight() - 4;
+		assertEquals("below", text, image.getRGB(middle, below - 3));
+		assertEquals("below, 2 px", text, image.getRGB(middle, below - 2));
+		assertEquals("at the left", text, image.getRGB(tab.getX() + 1, tab.getY() + tab.getHeight() / 2));
+	}
+
 	/** An internal frame, as the MEBN editor is, whose theme changes while it is open. */
 	@Test
 	public void theyFollowAChangeOfTheme() throws Exception {
@@ -448,7 +466,9 @@ public class EditorPartsTest {
 		WordToolBar shapes = mebnTools(english);
 		tools(shapes).get(8).setEnabled(false);
 		sheet.add(shapes);
-		sheet.add(tabs(locale, names));
+		TextTabs all = tabs(locale, names);
+		focus(all.getButton(1), true);
+		sheet.add(all);
 		TextTabs few = tabs(locale, names);
 		few.setSelectedIndex(3);
 		sheet.add(few);
