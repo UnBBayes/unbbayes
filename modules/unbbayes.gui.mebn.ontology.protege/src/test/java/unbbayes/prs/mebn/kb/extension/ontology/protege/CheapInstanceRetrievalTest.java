@@ -89,6 +89,37 @@ public class CheapInstanceRetrievalTest {
 		assertNull(CheapInstanceRetrieval.instances(kb.parseExpression("Location some Thing"), null));
 	}
 
+	/** The names of the individuals that the program finds, sorted. */
+	private static String names(String expression) {
+		java.util.TreeSet<String> ret = new java.util.TreeSet<String>();
+		for (OWLNamedIndividual found : CheapInstanceRetrieval.allInstances(kb.parseExpression(expression), reasoner)) {
+			ret.add(found.getIRI().getFragment());
+		}
+		return ret.toString();
+	}
+
+	/**
+	 * One test for all individuals together (#3628). HermiT gives the same names, but it needs seconds for each of these questions, so
+	 * they are written down here; {@link JointInstanceCheckTest} compares many more questions on ontologies that are small.
+	 */
+	@Test
+	public void questionsThatNeedOneTestForAllIndividuals() {
+		String[][] questions = { { "Location some Thing", "[Obj1, Obj2]" }, { "isFirstTimeStep value true", "[T0]" },
+				{ "inverse MTI some ( MTI_hasReport value Rpt1 and MTI_hasTimeStep value T0 )", "[Slow]" } };
+		for (String[] question : questions) {
+			assertNotNull("answered without HermiT's slow way: " + question[0], JointInstanceCheck.instances(kb.parseExpression(question[0]), reasoner));
+			assertEquals(question[0], question[1], names(question[0]));
+		}
+	}
+
+	/** What the reader of .owl files asks for each random variable that a node names: the class has few instances to test (#3628). */
+	@Test
+	public void theReadersQuestionNeedsNoTestForEachIndividual() {
+		String question = "DomainResidentNode that hasMExpression some (typeOfMExpression value RV_Location)";
+		assertNotNull(CheapInstanceRetrieval.instances(kb.parseExpression(question), reasoner));
+		assertEquals("[Domain_Res.Location]", names(question));
+	}
+
 	/** The knowledge base's own entry point gives the same individuals as the reasoner. */
 	@Test
 	public void theKnowledgeBaseAnswersLikeTheReasoner() {
