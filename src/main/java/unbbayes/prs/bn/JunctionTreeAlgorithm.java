@@ -3572,7 +3572,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		try {
 			sepAndCliqueSet = createCliqueAndSeparatorForVirtualNode(virtualNode, parentNodes, net);
 		} catch (RuntimeException e) {
-			net.removeNode(virtualNode, false); // a node without a clique would make every later propagation fail (#3686)
+			getNet().removeNode(virtualNode, false); // a node without a clique would make every later propagation fail (#3686)
 			throw e;
 		}
 
