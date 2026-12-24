@@ -212,6 +212,24 @@ public class ProtegeTabsTest {
 		assertEquals("the same ontology, so its changes are the model's", before, ontology());
 	}
 
+	/** Saving puts a new model in an ontology, and then the tabs are for it. Its ontology isn't one that Prot&eacute;g&eacute; opened. */
+	@Test
+	public void aNewModelHasTheTabsOnceItIsSaved() throws Exception {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		MultiEntityBayesianNetwork fresh = new MultiEntityBayesianNetwork("Fresh");
+		assertFalse(new ProtegeTabs.Entities().isFor(fresh));
+		File file = File.createTempFile("fresh", ".owl");
+		assertTrue(file.delete()); // as a file that the user names
+		file.deleteOnExit();
+		Protege41CompatiblePROWL2IO.newInstance().saveMebn(file, fresh);
+		assertTrue(new ProtegeTabs.Entities().isFor(fresh));
+		assertTrue(new ProtegeTabs.OwlProperties().isFor(fresh));
+		assertNotNull(ProtegeOntology.of(fresh).getOntology().getAddress());
+		EditorContext context = (EditorContext) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {EditorContext.class},
+				(proxy, method, arguments) -> method.getName().equals("getModel") ? fresh : null);
+		SwingUtilities.invokeAndWait(() -> assertTrue(new ProtegeTabs.Entities().create(context).getComponentCount() > 0));
+	}
+
 	private static JMenuBar menuBar(Container parent) {
 		for (Component child : parent.getComponents()) {
 			JMenuBar found = child instanceof JMenuBar ? (JMenuBar) child : child instanceof Container ? menuBar((Container) child) : null;

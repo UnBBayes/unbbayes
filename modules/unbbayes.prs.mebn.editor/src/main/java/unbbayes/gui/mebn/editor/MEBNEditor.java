@@ -239,6 +239,8 @@ public class MEBNEditor extends JPanel {
 	private final JPanel toolPlace = new JPanel(new BorderLayout());
 	private final transient Runnable openClassic;
 	private final transient Supplier<EditorPlugins> loadPlugins;
+	/** The plug-ins' tabs that were of use for the model when they were last made. */
+	private transient List<EditorPlugins.Added<EditorPanel>> shownTabs;
 	private final transient UnBBayesPluginContextHolder installed;
 	/** Held here because the holder of the plug-ins has only a weak reference to it, so that a closed editor can be freed. */
 	private final transient UnBBayesPluginContextHolder.OnReloadActionListener reloaded = e -> onInterfaceThread(this::showPlugins);
@@ -2056,6 +2058,7 @@ public class MEBNEditor extends JPanel {
 		while (sideBar.getTabCount() > OWN_TABS) {
 			sideBar.removeTab(sideBar.getTabCount() - 1);
 		}
+		shownTabs = tabsForThisModel();
 		for (EditorPlugins.Added<EditorPanel> tab : forThisModel(plugins.sideBarTabs)) {
 			addPluginTab(sideBar, tab);
 		}
@@ -2092,6 +2095,22 @@ public class MEBNEditor extends JPanel {
 		}
 		revalidate();
 		repaint();
+	}
+
+	/**
+	 * A model may become of another kind when it is saved: PR-OWL 2's format puts a new model in an ontology. The plug-ins' tabs are
+	 * then other ones too, and only then are they made again.
+	 */
+	void modelSaved() {
+		if (!tabsForThisModel().equals(shownTabs)) {
+			showPlugins();
+		}
+	}
+
+	private List<EditorPlugins.Added<EditorPanel>> tabsForThisModel() {
+		List<EditorPlugins.Added<EditorPanel>> all = forThisModel(plugins.sideBarTabs);
+		all.addAll(forThisModel(plugins.tabs));
+		return all;
 	}
 
 	/** @return the tabs that are of use for the model, in the same order; one that can't say isn't among them */
