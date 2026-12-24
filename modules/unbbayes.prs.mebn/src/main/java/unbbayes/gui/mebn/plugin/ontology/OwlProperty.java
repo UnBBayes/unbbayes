@@ -89,6 +89,11 @@ public final class OwlProperty {
 		return isIn(OWL_ITSELF) && !RDF_TYPE.equals(address);
 	}
 
+	/** @return whether an ontology is part of PR-OWL itself, which a model can't do without */
+	static boolean isProwlOntology(String address) {
+		return PROWL_ITSELF.contains(address);
+	}
+
 	private boolean isIn(List<String> ontologies) {
 		for (String ontology : ontologies) {
 			if (address.startsWith(ontology + "#") || address.startsWith(ontology + "/")) {

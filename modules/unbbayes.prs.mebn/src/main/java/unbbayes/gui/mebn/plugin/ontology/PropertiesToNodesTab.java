@@ -20,7 +20,6 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -28,7 +27,6 @@ import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableCellRenderer;
 
@@ -43,7 +41,8 @@ import unbbayes.prs.mebn.ResidentNode;
 
 /**
  * <i>Properties to nodes</i>, above the editor: for each resident node, the OWL property that holds its facts, and which part of
- * the property each of its arguments is. An argument that nothing is said about is a warning, because its facts can't be read.
+ * the property each of its arguments is. An argument that nothing is said about is a warning, and so is a node with
+ * a property but without arguments, because their facts can't be read.
  * <p>
  * <b>Not yet public API:</b> nothing in MEBN 1.x uses it, and it may change until MEBN 2.0 ships.
  */
@@ -80,7 +79,9 @@ public abstract class PropertiesToNodesTab extends OntologyTab {
 				}
 			}
 			said = String.join(", ", known);
-			if (known.isEmpty() && !unknown.isEmpty()) {
+			if (property != null && node.getArgumentList().isEmpty()) {
+				missing = Texts.get("noArguments"); // reading the facts skips such a node, and says so only in the log
+			} else if (known.isEmpty() && !unknown.isEmpty()) {
 				missing = Texts.get("notSaid"); // of all of them
 			} else {
 				List<String> parts = new ArrayList<String>();
@@ -359,13 +360,7 @@ public abstract class PropertiesToNodesTab extends OntologyTab {
 		}
 
 		boolean confirms(String question) {
-			Object[] answers = {Texts.get("removeLink"), Texts.get("cancel")};
-			Muted words = Muted.wrapped(question);
-			words.setForeground(UIManager.getColor("Label.foreground"));
-			words.setColumns(36);
-			words.setSize(words.getPreferredSize()); // so that it knows how many lines it has
-			return JOptionPane.showOptionDialog(this, words, Texts.get("removeLink"), JOptionPane.DEFAULT_OPTION,
-					JOptionPane.QUESTION_MESSAGE, null, answers, answers[1]) == 0;
+			return OntologyTab.confirms(this, question, Texts.get("removeLink"));
 		}
 
 		/** The rows as a table. */
