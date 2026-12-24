@@ -34,6 +34,6 @@ jobs:
           {
             echo '### Jobs this change needs (dry run, nothing is skipped yet)'
             echo '```'
-            python3 tools/ci/select_jobs.py --event "$EVENT" --ref "$REF" --base origin/main --head HEAD
+            python3 tools/ci/select_jobs.py --event "$EVENT" --ref "$REF" --base "$(git merge-base origin/main HEAD)" --head HEAD
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
