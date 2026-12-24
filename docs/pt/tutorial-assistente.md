@@ -9,11 +9,12 @@ do painel.
 *In English: [Build and learn with the assistant](../tutorials/assistant.md).*
 
 !!! warning "Prévia"
-    O assistente é novo: está nas versões de desenvolvimento, alfa e beta. Ele precisa de
-    um modelo de linguagem, e as palavras do modelo podem estar erradas. Todo número vem do
-    UnBBayes, e o painel marca em vermelho qualquer número de uma resposta que nenhuma
-    ferramenta do UnBBayes produziu. As capturas usam respostas de modelo roteirizadas; os
-    números vêm de consultas reais do UnBBayes. As lições do passo 6 são conferidas por um
+    O assistente é novo: está nas versões de desenvolvimento, alfa e beta. Ele precisa de um
+    modelo de linguagem, e as palavras do modelo podem estar erradas. O UnBBayes calcula as
+    probabilidades com os números das tabelas da rede. Numa tabela que o assistente preenche,
+    eles são estimativas dele. O painel marca em vermelho qualquer número de uma resposta que
+    nenhuma ferramenta do UnBBayes produziu. As capturas usam respostas de modelo roteirizadas;
+    os números vêm de consultas reais do UnBBayes. As lições do passo 6 são conferidas por um
     teste, `LessonTest`, que refaz cada uma.
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md). Conhecer
@@ -69,9 +70,9 @@ o caminho por onde age, X <- E <- L, que ele seleciona na sua janela.
    chuva ou o irrigador.*
 
     O assistente acrescenta os nós e as setas, põe as causas acima dos efeitos, preenche cada tabela
-    com as próprias estimativas e compila, e você vê as barras. A resposta costuma listar os
-    números que ele preencheu. São estimativas, não dados: mude qualquer uma pedindo, por exemplo *Chuva está mais para
-    30%*.
+    com as próprias estimativas e compila, e você vê as barras. Os números são sempre estimativas do
+    próprio assistente, não dados, mesmo quando ele não avisa. Leia-os na rede, não na resposta.
+    Mude qualquer um pedindo, por exemplo *Chuva está mais para 30%*.
 
 3. Olhe a tabela da grama molhada antes de usar a rede. Clique em **Retornar ao modo de edição** e depois no
    nó da grama molhada: a tabela dele fica acima da rede. Com chuva **e** irrigador, a chance de a grama

@@ -9,11 +9,12 @@ describes every part of the panel.
 *Em português: [Construir e aprender com o assistente](../pt/tutorial-assistente.md).*
 
 !!! warning "Preview"
-    The assistant is new: it is in development, alpha and beta builds. It needs a language
-    model, and the model's words can be wrong. Every number comes from UnBBayes, and the panel
-    flags in red any number in a reply that no UnBBayes tool produced. The screenshots use
-    scripted model replies; their numbers come from real UnBBayes queries. The lessons in
-    step 6 are checked by a test, `LessonTest`, which replays each one.
+    The assistant is new: it is in development, alpha and beta builds. It needs a language model,
+    and the model's words can be wrong. UnBBayes calculates the probabilities, from the numbers in
+    the network's tables. In a table that the assistant fills in, they are its own estimates. The
+    panel flags in red any number in a reply that no UnBBayes tool produced. The screenshots use
+    scripted model replies; their numbers come from real UnBBayes queries. The lessons in step 6
+    are checked by a test, `LessonTest`, which replays each one.
 
 Before you start, [install and run UnBBayes](../get-started/install.md). Knowing
 [Your first Bayesian network](../get-started/first-network.md) helps but isn't needed: lesson 1
@@ -73,9 +74,9 @@ the X-ray, and the path it acts along, X <- E <- L, which it selects in your win
 2. For a quick start, ask: *Build me a network for why the grass is wet: rain or the sprinkler.*
 
     The assistant adds the nodes and the arrows, puts causes above their effects, fills in every
-    table with its own estimates, and compiles, so you see the bars. Its answer usually lists the
-    numbers it filled in. They are estimates, not data: change any of them by asking, for example *Rain is more
-    like 30%*.
+    table with its own estimates, and compiles, so you see the bars. The numbers are always its own
+    estimates, not data, even when it doesn't say so. Read them in the network, not in the answer.
+    Change any of them by asking, for example *Rain is more like 30%*.
 
 3. Look at the table of the wet grass before you use the network. Click **Return to edit mode**, then
    the wet grass's node: its table is above the network. With rain **and** the sprinkler, the grass has to
