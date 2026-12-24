@@ -17,6 +17,9 @@ const oidc = (id: string, name: string) =>
   `"--unbbayes.web.auth.oidc.${id}.name=${name}" --unbbayes.web.auth.oidc.${id}.issuer-uri=${provider} ` +
   `--unbbayes.web.auth.oidc.${id}.client-id=test-client --unbbayes.web.auth.oidc.${id}.client-secret=test-secret`;
 
+/** When the links of networks from before accounts end (#1349): so far off that the banner does not warn yet. */
+export const linksEnd = `${new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10)}T12:00:00Z`;
+
 /** The service on one port, with the database and whatever `more` sets. */
 const service = (servicePort: number, origin: string, more: string) => ({
   command:
@@ -48,7 +51,7 @@ export default defineConfig({
       url: `${provider}/.well-known/openid-configuration`,
       reuseExistingServer: false,
     },
-    service(port, site, `--unbbayes.web.auth.mode=on --unbbayes.web.auth.base-url=${site} --unbbayes.web.limits.sign-ins-per-minute=100 ${oidc('uni', 'Test University')} ${oidc('lab', 'Test Lab')}`),
+    service(port, site, `--unbbayes.web.auth.mode=on --unbbayes.web.auth.base-url=${site} --unbbayes.web.limits.sign-ins-per-minute=100 --unbbayes.web.auth.legacy-grace-end=${linksEnd} ${oidc('uni', 'Test University')} ${oidc('lab', 'Test Lab')}`),
     service(beforePort, beforeAccounts, '--unbbayes.web.auth.mode=off'),
   ],
 });

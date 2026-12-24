@@ -166,6 +166,11 @@ export class NetworkStore {
   /** True if the network is a guest's (#1348). */
   guest = false;
 
+  /** True if it was made before accounts and nobody has claimed it (#1349). */
+  legacy = false;
+  /** When such a network stops opening by its link; null for no date. */
+  linkEnds: string | null = null;
+
   /** True if the server lets only the holder of the network's owner token rename it (#2972). */
   private renameNeedsToken = false;
 
@@ -561,6 +566,14 @@ export class NetworkStore {
     };
   }
 
+  /** Connects again, to hear what this browser may do with the network now that it is the account's (#1349). */
+  reconnect(): void {
+    if (this.status !== 'closed') {
+      this.open(this.confirmed?.version ?? 0);
+      this.notify();
+    }
+  }
+
   /** Stops listening to the current socket and returns it. */
   private detach(): SocketLike | null {
     const socket = this.socket;
@@ -632,6 +645,8 @@ export class NetworkStore {
         this.status = 'ready';
         this.renameNeedsToken = message.renameNeedsToken === true;
         this.guest = message.guest === true;
+        this.legacy = message.legacy === true;
+        this.linkEnds = message.linkEnds ?? null;
         this.attempts = 0;
         if (this.refusedOnce && this.account !== null) {
           this.signInEnded = true;
