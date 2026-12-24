@@ -185,7 +185,7 @@ public class ChatClient {
 	}
 
 	/**
-	 * The model is too large for this computer with the context the assistant needs (#3154): Ollama
+	 * The model is too large for the computer that Ollama runs on, with the context the assistant needs (#3154): Ollama
 	 * could not load it, or it doesn't fit in graphics memory and the answer took too long. Ollama's
 	 * own message is about buffers, or there is none; this one says what to do.
 	 */
@@ -193,13 +193,22 @@ public class ChatClient {
 		private static final long serialVersionUID = 1L;
 		private final String model;
 		private final int context;
+		private final String computer;
 
-		ModelTooLargeException(String model, int context, int status) {
-			super(model + " is too large for this computer: there isn't enough free memory for it with the " + context
+		/** @param url the address of the server */
+		ModelTooLargeException(String model, int context, String url, int status) {
+			super(model + " is too large for " + (ServerAddress.isThisComputer(url) ? "this computer" : ServerAddress.host(url))
+					+ ": there isn't enough free memory for it with the " + context
 					+ " tokens of context the assistant needs. Close other programs, or choose a smaller model.", status,
 					null);
 			this.model = model;
 			this.context = context;
+			this.computer = ServerAddress.isThisComputer(url) ? null : ServerAddress.host(url);
+		}
+
+		/** The computer that the model is too large for, as in the address; null for this one (#3475). */
+		public String getComputer() {
+			return computer;
 		}
 
 		/** The model's name. */
@@ -507,7 +516,7 @@ public class ChatClient {
 		}
 		if (OllamaApi.isPartlyOutsideGraphicsMemory(ps, asked.model)) {
 			plan = null; // the user may free memory: look again next time
-			return new ModelTooLargeException(asked.model, asked.context, 0);
+			return new ModelTooLargeException(asked.model, asked.context, settings.getBaseUrl(), 0);
 		}
 		return OllamaApi.loadedContext(ps, asked.model) == 0 ? new SlowLoadException(asked.model) : error;
 	}
@@ -527,7 +536,8 @@ public class ChatClient {
 			return new CutRequestException(tooLong[1], tooLong[0]);
 		}
 		return OllamaApi.isOutOfMemory(error)
-				? new ModelTooLargeException(settings.getModel(), Math.max(asked.context, CONTEXT_NEEDED), status) : null;
+				? new ModelTooLargeException(settings.getModel(), Math.max(asked.context, CONTEXT_NEEDED),
+						settings.getBaseUrl(), status) : null;
 	}
 
 	private Reply send(List<JSONObject> messages, JSONArray tools, final Progress progress, boolean stream)
@@ -619,7 +629,7 @@ public class ChatClient {
 				message = answer.getJSONArray("choices").getJSONObject(0).getJSONObject("message");
 				usage = answer.optJSONObject("usage");
 			}
-			checkWhole(messages, tools, usage);
+			checkWhole(messages, tools, usage, progress);
 			return reply(message);
 		} catch (JSONException e) {
 			throw new ChatException("could not read the reply of " + host() + ": " + e.getMessage(), response.getStatus(), e);
@@ -629,23 +639,48 @@ public class ChatClient {
 	/**
 	 * Throws if a model on this computer read only part of the request (#3154), going by the token
 	 * count in its answer. An answer without one says nothing, and neither does a hosted model:
-	 * those refuse a request that is too long.
+	 * those refuse a request that is too long. A model that isn't shown the tools after a tool's result
+	 * reads a shorter request then, which is not a cut one (#3470).
 	 */
-	private void checkWhole(List<JSONObject> messages, JSONArray tools, JSONObject usage) throws CutRequestException {
+	private void checkWhole(List<JSONObject> messages, JSONArray tools, JSONObject usage, Progress progress)
+			throws ChatException {
 		int read = usage == null ? 0 : usage.optInt("prompt_tokens", 0);
 		if (!settings.getProvider().isLocal() || read <= 0) {
 			return;
 		}
-		int chars = tools == null ? 0 : tools.toString().length();
+		int toolChars = tools == null ? 0 : tools.toString().length();
+		int chars = toolChars;
 		for (JSONObject message : messages) {
 			// not the reasoning: a model's template leaves out that of earlier replies
 			chars += message.optString("content", "").length();
 			JSONArray calls = message.optJSONArray("tool_calls");
 			chars += calls == null ? 0 : calls.toString().length();
 		}
+		if (chars / read >= CUT_CHARS_PER_TOKEN && toolChars > 0 && leavesToolsOut(messages, progress)) {
+			chars -= toolChars;
+		}
 		if (chars / read >= CUT_CHARS_PER_TOKEN) {
 			plan = null; // the user is told to change the context: look again next time
 			throw new CutRequestException(read, chars / CHARS_PER_TOKEN);
+		}
+	}
+
+	/**
+	 * Whether the model wasn't shown the tools with these messages, going by its template (#3470). Asked only
+	 * when a request looks cut, so it costs nothing otherwise. If Ollama doesn't say, the tools count.
+	 */
+	private boolean leavesToolsOut(List<JSONObject> messages, Progress progress) throws ChatException {
+		if (settings.getProvider() != Provider.OLLAMA || messages.isEmpty()
+				|| "user".equals(messages.get(messages.size() - 1).optString("role"))) {
+			return false;
+		}
+		try {
+			return OllamaApi.showsToolsOnlyToTheUser(ollama("POST", "/api/show",
+					new JSONObject().put("model", settings.getModel()).toString(), progress));
+		} catch (CancelledException e) {
+			throw e;
+		} catch (ChatException e) {
+			return false;
 		}
 	}
 
@@ -954,7 +989,7 @@ public class ChatClient {
 	 * (e.g. {@code http://localhost:11434}). An empty list means Ollama runs but has no model
 	 * yet ({@code ollama pull qwen3.5:9b}).
 	 */
-	public static List<String> detectOllamaModels(Transport transport, String baseUrl) {
+	public static OllamaModels detectOllamaModels(Transport transport, String baseUrl) {
 		try {
 			String root = OllamaApi.root(baseUrl);
 			Transport.Response response = transport.send("GET", root + "/api/tags",
@@ -962,12 +997,7 @@ public class ChatClient {
 			if (response.getStatus() != 200) {
 				return null;
 			}
-			JSONArray models = new JSONObject(response.getBody()).optJSONArray("models");
-			List<String> ret = new ArrayList<String>();
-			for (int i = 0; models != null && i < models.length(); i++) {
-				ret.add(models.getJSONObject(i).getString("name"));
-			}
-			return ret;
+			return new OllamaModels(response.getBody());
 		} catch (IOException | JSONException e) {
 			return null;
 		}

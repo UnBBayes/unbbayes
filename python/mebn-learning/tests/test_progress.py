@@ -12,10 +12,13 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
 import pytest
 from test_e2e import POPULATION, SEED, VI, FakeJava
 
 from mebn_learning import e2e, mtheory, progress
+from mebn_learning.core import Attr, Schema, Skeleton
+from mebn_learning.dataio import schema_to_dict
 
 STEPS = ["check", "copy", "sample", "import", "learn", "export", "record", "compare"]
 posix_only = pytest.mark.skipif(os.name != "posix", reason="a shell script stands in for Java, and signals")
@@ -291,6 +294,118 @@ def test_a_cancel_while_java_is_being_started_stops_it_too(tmp_path, monkeypatch
         with pytest.raises(progress.Cancelled), progress.cancellable():
             start(java, tmp_path)
         assert len(started) == 1
+        with pytest.raises(ProcessLookupError):
+            os.kill(started[0], 0)
+    finally:
+        for pid in started:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGKILL)
+
+
+def _ask(tmp_path):
+    from mebn_learning.dataio import write_dataset
+
+    schema = Schema(["T"], [], [Attr("Kind", "T", 2)])
+    write_dataset(tmp_path / "data", schema, ["Kind"], Skeleton({"T": 2}, {}), {"Kind": np.array([0, 1])})
+    learned = {"map": {"features": [], "gate": None, "table": [[0.5, 0.5]]}}
+    theory = {"schema": schema_to_dict(schema, ["Kind"]), "families": {"Kind": learned}}
+    (tmp_path / "theory.json").write_text(json.dumps(theory))
+    return ["ask", str(tmp_path / "data"), str(tmp_path / "theory.json"), "--node", "Kind", "--row", "1"]
+
+
+def _export(tmp_path):
+    return ["export", "theory.json", "out.ubf"]
+
+
+def _query(tmp_path):
+    return ["query", "model.ubf", "findings.json", "--node", "Kind", "--entity", "Tx1"]
+
+
+def _compare(tmp_path):
+    assert _run(tmp_path / "run", FakeJava())[0] == e2e.EXIT_OK
+    return ["compare", str(tmp_path / "run")]
+
+
+@posix_only
+@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGINT])
+@pytest.mark.parametrize("command", [_ask, _export, _query, _compare])
+def test_a_command_that_is_asked_to_stop_stops_its_java(tmp_path, command, sig):
+    """#3463: also the commands with no progress. Java used to go on after a SIGTERM."""
+    pid_file, out = tmp_path / "pid", tmp_path / "answer.json"
+    java = _script(tmp_path / "java", f'[ "$1" = -version ] && exit 0\necho $$ > "{pid_file}"\nexec sleep 60\n')
+    argv = [*command(tmp_path), "--classpath", "x.jar", "--java", str(java)]
+    argv += ["--out", str(out)] if command in (_ask, _query) else []
+    p = subprocess.Popen(
+        [sys.executable, "-c", "import sys; from mebn_learning.cli import main; sys.exit(main(sys.argv[1:]))", *argv],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    pid = None
+    try:
+        deadline = time.monotonic() + 30
+        while not (pid_file.is_file() and pid_file.read_text().strip()):
+            assert p.poll() is None and time.monotonic() < deadline, p.communicate()[1] if p.poll() is not None else ""
+            time.sleep(0.02)
+        pid = int(pid_file.read_text())
+        p.send_signal(sig)
+        code = p.wait(timeout=30)
+        with pytest.raises(ProcessLookupError):
+            os.kill(pid, 0)
+        assert (code, p.stderr.read()) == (e2e.EXIT_CANCELLED, "mebn-learning: cancelled\n")
+        assert not out.exists()
+    finally:
+        p.kill()
+        if pid is not None:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGKILL)
+        p.communicate()
+
+
+@posix_only
+def test_a_cancel_while_an_answer_is_written_leaves_no_file(tmp_path, monkeypatch):
+    from mebn_learning import ask
+
+    argv = _ask(tmp_path)
+    out = tmp_path / "answer.json"
+    answer = {"built": True, "states": ["s0", "s1"], "exact": [0.5, 0.5], "warnings": []}
+    monkeypatch.setattr(ask, "engine", lambda *a: lambda world, attr, entity: answer)
+    write = Path.write_text
+
+    def cut_short(self, text, **kw):
+        write(self, text[:5], **kw)
+        os.kill(os.getpid(), signal.SIGTERM)
+        time.sleep(0.05)
+
+    monkeypatch.setattr(Path, "write_text", cut_short)
+    from mebn_learning.cli import main
+
+    with progress.cancellable(), contextlib.suppress(progress.Cancelled):  # so that no signal can end the tests
+        assert main([*argv, "--out", str(out)]) == e2e.EXIT_CANCELLED
+    assert not out.exists()
+
+
+@posix_only
+def test_a_cancel_just_after_the_time_limit_stops_the_program_too(tmp_path, monkeypatch):
+    """#3463: the limit has passed, and the signal comes before the clean-up has begun."""
+    started, later = [], progress._Cancel.later
+
+    class Popen(subprocess.Popen):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            started.append(self.pid)
+
+    def signal_first(self):
+        if started:
+            os.kill(os.getpid(), signal.SIGTERM)
+            time.sleep(0.05)
+        return later(self)
+
+    monkeypatch.setattr(subprocess, "Popen", Popen)
+    monkeypatch.setattr(progress._Cancel, "later", signal_first)
+    try:
+        with pytest.raises(progress.Cancelled), progress.cancellable():
+            progress.run_program([str(_script(tmp_path / "java", "exec sleep 60\n"))], timeout=0.1)
         with pytest.raises(ProcessLookupError):
             os.kill(started[0], 0)
     finally:

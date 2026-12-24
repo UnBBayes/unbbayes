@@ -11,14 +11,24 @@ final class BinsDistribution implements NumericDistribution {
 
 	private final double[] edges;
 	private final double[] probabilities;
+	private final double[] logs;
 	private final boolean whole;
 
-	/** @param edges one more than the probabilities, ascending */
+	/** For probabilities that a double can hold. */
 	BinsDistribution(double[] edges, double[] probabilities, boolean whole) {
+		this(edges, probabilities, Arrays.stream(probabilities).map(Math::log).toArray(), whole);
+	}
+
+	/**
+	 * @param edges one more than the probabilities, ascending
+	 * @param logs the logarithms of the probabilities, also of those that are too small for a double
+	 */
+	BinsDistribution(double[] edges, double[] probabilities, double[] logs, boolean whole) {
 		Families.checkRow(probabilities, "The probabilities of the bins");
 		this.whole = whole;
 		this.edges = edges.clone();
 		this.probabilities = probabilities.clone();
+		this.logs = logs.clone();
 	}
 
 	private NumericModelException unknown(String what) {
@@ -54,14 +64,30 @@ final class BinsDistribution implements NumericDistribution {
 
 	@Override
 	public double probability(double from, double to) {
-		int first = from <= getLow() ? 0 : edge(from);
-		int end = isAbove(to) ? probabilities.length : to <= getLow() ? 0 : edge(to);
 		double sum = 0;
-		for (int i = first; i < end; i++) {
+		for (int i = firstBin(from), end = endBin(to); i < end; i++) {
 			sum += probabilities[i];
 		}
 		return sum;
 	}
+
+	@Override
+	public double logProbability(double from, double to) {
+		double log = Double.NEGATIVE_INFINITY;
+		for (int i = firstBin(from), end = endBin(to); i < end; i++) {
+			log = Expression.logOfSum(log, logs[i]);
+		}
+		return log;
+	}
+
+	private int firstBin(double from) {
+		return from <= getLow() ? 0 : edge(from);
+	}
+
+	private int endBin(double to) {
+		return isAbove(to) ? probabilities.length : to <= getLow() ? 0 : edge(to);
+	}
+
 
 	/** @return whether every value is below this number, or it is an end that has no probability itself: a real one, or infinity */
 	private boolean isAbove(double value) {

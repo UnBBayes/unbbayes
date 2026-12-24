@@ -22,7 +22,7 @@ class AffectedTest(unittest.TestCase):
 
     def test_docs_python_and_modules_only_do_not_affect_the_web_server(self):
         for files in (["docs/index.md"], ["README.md", "python/src/unbbayes/client.py"], ["modules/x/pom.xml"],
-                      ["plugins/p/src/A.java", "testdata/parity/cases/a.json"]):
+                      ["plugins/p/src/A.java", "testdata/triangulation/a.txt"]):
             with self.subTest(files=files):
                 self.assertFalse(web_gate.affected(files, self.patterns))
 

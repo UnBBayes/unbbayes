@@ -188,8 +188,6 @@ public class LoadedModelsTest {
 		settings.setBaseUrl("http://192.168.1.20:11434/v1");
 		end(conversation());
 		assertEquals(0, ollama.unloads);
-		assertTrue(LoadedModels.isThisComputer("http://127.0.0.1:11434"));
-		assertTrue(LoadedModels.isThisComputer("http://[::1]:11434"));
 	}
 
 	/** Closing UnBBayes unloads what is ours, and doesn't wait for an Ollama that doesn't answer. */

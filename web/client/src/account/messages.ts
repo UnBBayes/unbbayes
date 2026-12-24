@@ -83,13 +83,33 @@ export interface AccountMessages {
   /** Keeping what the browser made before the sign-in (#1348). */
   keepTitle: string;
   keepLead: string;
+  openNow: string;
+  openByLink: string;
+  linksStop: string;
+  notKept: string;
+  onlyYours: string;
   keepThem: (n: number) => string;
   kept: (n: number) => string;
   keptSome: (kept: number, of: number, names: string[], why: 'gone' | 'failed') => string;
   keepLabel: string;
+  guestsExpire: string;
   fromBefore: (n: number) => string;
   thisFromBefore: string;
   keep: string;
+  /** A network from before accounts (#1349); the dates are written out already. */
+  legacyLabel: string;
+  legacyOpen: (until: string | null) => string;
+  legacyEndsSoon: (on: string) => string;
+  /** `claimBy` is null once that day has passed: it may still be there to claim, but no date is sure. */
+  legacyEnded: (on: string, claimBy: string | null) => string;
+  signInToClaim: string;
+  claim: string;
+  signInToCopy: string;
+  saveCopy: string;
+  claimAsk: (name: string) => string;
+  cancel: string;
+  claimedNow: (name: string) => string;
+  copyMade: string;
   droppedEdits: (n: number) => string;
   lostEdits: (n: number) => string;
   signedOutKept: (n: number) => string;
@@ -178,14 +198,33 @@ const en: AccountMessages = {
   goToMyNetworks: 'Go to My networks',
   keepTitle: 'Keep the networks you made here?',
   keepLead: 'They move to your account, open wherever you sign in, and no longer expire.',
-  keepThem: (n) => (n === 1 ? 'Keep 1 network' : `Keep ${n} networks`),
+  openNow: 'open now',
+  openByLink: 'open by link',
+  linksStop: '"Open by link" networks become private: their present link stops working for everyone else at once. You can share them again with a new link.',
+  notKept: "Guest networks you don't keep are deleted 7 days after their last edit. You can't open them while signed in.",
+  onlyYours: "Only your account can open the networks you keep. On a shared computer, untick any that aren't yours.",
+  keepThem: (n) => (n === 0 ? 'Keep' : n === 1 ? 'Keep 1 network' : `Keep ${n} networks`),
   kept: (n) => (n === 1 ? "Kept 1 network. It's in My networks." : `Kept ${n} networks. They're in My networks.`),
   keptSome: (kept, of, names, why) =>
     `Kept ${kept} of ${of}. ${names.map((n) => `"${n}"`).join(', ')} couldn't be moved: ${why === 'gone' ? 'deleted, or kept by someone else.' : 'the server had a problem. Try again.'}`,
   keepLabel: 'Networks from before you signed in',
+  guestsExpire: 'Guest networks are deleted 7 days after their last edit.',
   fromBefore: (n) => (n === 1 ? '1 network from before you signed in.' : `${n} networks from before you signed in.`),
   thisFromBefore: 'This network is from before you signed in. Keep it to open it with your account.',
   keep: 'Keep…',
+  legacyLabel: 'Made before accounts',
+  legacyOpen: (until) => `This network was made before accounts. Anyone with its link can open and edit it${until ? ` until ${until}` : ''}.`,
+  legacyEndsSoon: (on) => `This network stops being reachable by its link on ${on}. Claim it or save a copy to keep it.`,
+  legacyEnded: (on, claimBy) => `This network's link stopped working on ${on}.${claimBy ? ` Claim it by ${claimBy} to keep it.` : ''}`,
+  signInToClaim: 'Sign in to claim it',
+  claim: 'Claim it',
+  signInToCopy: 'Sign in to save a copy',
+  saveCopy: 'Save a copy to my account',
+  claimAsk: (name) =>
+    `Claim "${name}"? It becomes private, and its present link stops working for everyone else now. You can share it again with a new link.`,
+  cancel: 'Cancel',
+  claimedNow: (name) => `"${name}" is yours now. Only you can open it.`,
+  copyMade: "This is your copy, without the evidence. The original hasn't changed.",
   droppedEdits: (n) =>
     n === 1 ? "1 change made while you were signed out couldn't be applied." : `${n} changes made while you were signed out couldn't be applied.`,
   signedOutKept: (n) =>
@@ -291,14 +330,34 @@ const pt: AccountMessages = {
   goToMyNetworks: 'Ir para Minhas redes',
   keepTitle: 'Manter as redes que você criou aqui?',
   keepLead: 'Elas passam para sua conta, abrem onde você entrar e não expiram mais.',
-  keepThem: (n) => (n === 1 ? 'Manter 1 rede' : `Manter ${n} redes`),
+  openNow: 'aberta agora',
+  openByLink: 'aberta por link',
+  linksStop:
+    'As redes "abertas por link" passam a ser privadas: o link atual deixa de funcionar para todos os outros na hora. Você pode compartilhá-las de novo com um link novo.',
+  notKept: 'As redes de visitante que você não mantiver são excluídas 7 dias depois da última edição. Você não consegue abri-las com a conta aberta.',
+  onlyYours: 'Só a sua conta poderá abrir as redes que você mantiver. Em um computador compartilhado, desmarque as que não são suas.',
+  keepThem: (n) => (n === 0 ? 'Manter' : n === 1 ? 'Manter 1 rede' : `Manter ${n} redes`),
   kept: (n) => (n === 1 ? '1 rede mantida. Ela está em Minhas redes.' : `${n} redes mantidas. Elas estão em Minhas redes.`),
   keptSome: (kept, of, names, why) =>
     `${kept} de ${of} ${of === 1 ? 'mantida' : 'mantidas'}. Não foi possível mover ${names.map((n) => `"${n}"`).join(', ')}: ${why === 'gone' ? 'excluída ou mantida por outra pessoa.' : 'houve um problema no servidor. Tente de novo.'}`,
   keepLabel: 'Redes de antes de você entrar',
+  guestsExpire: 'As redes de visitante são excluídas 7 dias depois da última edição.',
   fromBefore: (n) => (n === 1 ? '1 rede de antes de você entrar.' : `${n} redes de antes de você entrar.`),
   thisFromBefore: 'Esta rede é de antes de você entrar. Mantenha-a para abri-la com sua conta.',
   keep: 'Manter…',
+  legacyLabel: 'De antes das contas',
+  legacyOpen: (until) => `Esta rede é de antes das contas. Quem tiver o link pode abri-la e editá-la${until ? ` até ${until}` : ''}.`,
+  legacyEndsSoon: (on) => `O link desta rede deixa de funcionar em ${on}. Reivindique-a ou salve uma cópia para não perdê-la.`,
+  legacyEnded: (on, claimBy) => `O link desta rede deixou de funcionar em ${on}.${claimBy ? ` Reivindique-a até ${claimBy} para não perdê-la.` : ''}`,
+  signInToClaim: 'Entrar para reivindicá-la',
+  claim: 'Reivindicar',
+  signInToCopy: 'Entrar para salvar uma cópia',
+  saveCopy: 'Salvar uma cópia na minha conta',
+  claimAsk: (name) =>
+    `Reivindicar "${name}"? Ela passa a ser privada, e o link atual deixa de funcionar agora para todos os outros. Você pode compartilhá-la de novo com um link novo.`,
+  cancel: 'Cancelar',
+  claimedNow: (name) => `"${name}" agora é sua. Só você pode abri-la.`,
+  copyMade: 'Esta é a sua cópia, sem as evidências. A original não mudou.',
   droppedEdits: (n) =>
     n === 1 ? '1 alteração feita enquanto você estava desconectado não pôde ser aplicada.' : `${n} alterações feitas enquanto você estava desconectado não puderam ser aplicadas.`,
   signedOutKept: (n) =>

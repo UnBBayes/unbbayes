@@ -175,6 +175,18 @@ abstract class RowTree extends JTree {
 		putClientProperty("FlatLaf.style", style);
 	}
 
+	/** The tree is as wide as the side bar: a name that is longer is cut at its end, and its tooltip has all of it. */
+	@Override
+	public boolean getScrollableTracksViewportWidth() {
+		return true;
+	}
+
+	/** Showing a row moves the tree only up or down: a long name would push the left edge, where all names begin, out of sight. */
+	@Override
+	public void scrollRectToVisible(Rectangle place) {
+		super.scrollRectToVisible(new Rectangle(getVisibleRect().x, place.y, 1, place.height));
+	}
+
 	/** What typing the first letters finds. */
 	@Override
 	public String convertValueToText(Object value, boolean selected, boolean expanded, boolean leaf, int row, boolean hasFocus) {
@@ -270,6 +282,13 @@ abstract class RowTree extends JTree {
 					: tree.getParent().getWidth() - tree.getInsets().left - indent(node.getLevel()) - UIScale.scale(2);
 			getAccessibleContext().setAccessibleName(element == null ? "" : spoken(element));
 			return this;
+		}
+
+		/** The tree gives a row all the width it asks for. It ends at the tree's edge, so that the label cuts the name and says so. */
+		@Override
+		public void setBounds(int x, int y, int width, int height) {
+			int edge = RowTree.this.getWidth();
+			super.setBounds(x, y, edge == 0 ? width : Math.max(0, Math.min(width, edge - x)), height);
 		}
 
 		/** A row with a count is as wide as the tree, so that the count is at the right edge. */

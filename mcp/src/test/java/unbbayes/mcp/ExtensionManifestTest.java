@@ -57,7 +57,10 @@ public class ExtensionManifestTest {
 		}
 	}
 
-	/** The listed tools are exactly the tools the server offers without --read-only. */
+	/**
+	 * The listed tools are exactly the tools the server offers without --read-only: the ones it has here, and the
+	 * learning tools, which come with the plug-in that build.sh puts into the extension (#1008).
+	 */
 	@Test
 	public void toolsMatchTheServer() throws Exception {
 		Set<String> listed = new TreeSet<String>();
@@ -70,6 +73,7 @@ public class ExtensionManifestTest {
 		for (int i = 0; i < definitions.length(); i++) {
 			served.add(definitions.getJSONObject(i).getString("name"));
 		}
+		served.addAll(McpTools.LEARNING_TOOLS);
 		assertEquals(served, listed);
 	}
 

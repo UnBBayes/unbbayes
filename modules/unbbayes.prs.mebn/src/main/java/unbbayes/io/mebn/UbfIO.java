@@ -8,6 +8,7 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.StreamTokenizer;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
@@ -125,6 +126,44 @@ public class UbfIO implements MebnIO {
 	
 	
 	
+	/**
+	 * Reads the name after a declarator such as "Node=". A name that starts with a digit is one word too: older versions
+	 * of the editor took such names (#3243), and as a number and a word they were not found, so the file didn't open (#3246).
+	 *
+	 * @param st right after the declarator
+	 * @return the name, or null when the line has none
+	 */
+	private static String readName(StreamTokenizer st) throws IOException {
+		st.ordinaryChars('0', '9'); // digits are letters now, and no longer the start of a number
+		st.wordChars('0', '9');
+		try {
+			while (st.nextToken() != StreamTokenizer.TT_EOL && st.ttype != StreamTokenizer.TT_EOF) {
+				if (st.ttype == StreamTokenizer.TT_WORD) {
+					return st.sval;
+				}
+			}
+			return null;
+		} finally {
+			st.parseNumbers();
+		}
+	}
+	
+	/**
+	 * Finds the .owl file that a .ubf file names. It is beside the .ubf. A model that was saved through a linked folder has
+	 * the full path instead of the name (#3244); then the file beside the .ubf goes first, because the two may have been
+	 * copied to another folder since.
+	 */
+	private static File findProwlFile(File ubfFile, String owlFilePath) throws IOException {
+		// absolute first: a file name with no folder has no parent (#3055)
+		File folder = ubfFile.getAbsoluteFile().getParentFile().getCanonicalFile();
+		File named = new File(owlFilePath);
+		if (named.isAbsolute()) {
+			File beside = new File(folder, named.getName());
+			return beside.exists() ? beside : named;
+		}
+		return new File(folder, owlFilePath);
+	}
+	
 	private MFrag searchMFrag(String name , MultiEntityBayesianNetwork mebn) {
 		//System.out.println("- searching for MFrag ");
 		for (Iterator iter = mebn.getDomainMFragList().iterator(); iter.hasNext();) {
@@ -225,13 +264,7 @@ public class UbfIO implements MebnIO {
 				continue;
 			}
 			if ( this.getToken("MTheoryDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					/*if (st.ttype == st.TT_WORD) {
-						mebn.setName(st.sval);
-						//System.out.println("Setting mtheory name to " + st.sval);
-						break;
-					}*/
-				}
+				readName(st); // the model's name comes from the .owl
 			}
 			
 			if (st.ttype != st.TT_WORD) {
@@ -331,15 +364,11 @@ public class UbfIO implements MebnIO {
 			
 			// determine considered mfrag
 			if ( this.getToken("MFragDeclarator").equals(st.sval)  )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_WORD) {
-						mfrag = this.searchMFrag(st.sval,mebn);
-						//System.out.println("Updating mfrag " + mfrag.getName());
-						break;
-					}
-				}
+				String mfragName = readName(st);
+				mfrag = mfragName == null ? null : this.searchMFrag(mfragName, mebn);
 				if (mfrag == null) {
-					//System.out.println("MFrag still not found");
+					// its lines are skipped, up to the next MFrag: they aren't about the MFrag before this one
+					System.err.println(MessageFormat.format(resource.getString("UbfElementNotInOwl"), mfragName));
 					continue;
 				} else {
 					if (this.isToUseOrderOfUBFFile()) {
@@ -360,7 +389,9 @@ public class UbfIO implements MebnIO {
 				}
 			}
 			
-			// by now, mfrag != null
+			if (mfrag == null) {
+				continue;
+			}
 			
 			if (st.ttype != st.TT_WORD) {
 				continue;
@@ -416,14 +447,11 @@ public class UbfIO implements MebnIO {
 			}
 			// determine considered mfrag
 			if ( this.getToken("ObjectEntityDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_WORD) {
-						objectEntity = mebn.getObjectEntityContainer().getObjectEntityByName(st.sval);
-						// initiate tracking of entity instances
-						owlDeclaredInstanceNames = new ArrayList<String>();
-						//System.out.println("Updating mfrag " + mfrag.getName());
-						break;
-					}
+				String entityName = readName(st);
+				if (entityName != null) {
+					objectEntity = mebn.getObjectEntityContainer().getObjectEntityByName(entityName);
+					// initiate tracking of entity instances
+					owlDeclaredInstanceNames = new ArrayList<String>();
 				}
 			}
 			
@@ -513,14 +541,11 @@ public class UbfIO implements MebnIO {
 			}
 			// determine considered node
 			if ( this.getToken("NodeDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_WORD) {
-						node = this.searchNode(st.sval,mfrag);
-						//System.out.println("Setting Node: " + node.getName());
-						break;
-					}
-				}
+				String nodeName = readName(st);
+				node = nodeName == null ? null : this.searchNode(nodeName, mfrag);
 				if (node == null) {
+					// its lines are skipped, up to the next node
+					System.err.println(MessageFormat.format(resource.getString("UbfElementNotInOwl"), nodeName));
 					continue;
 				} else {
 					// reorder node by its type
@@ -565,7 +590,9 @@ public class UbfIO implements MebnIO {
 			}
 			
 			
-			// by now, node != null
+			if (node == null) {
+				continue;
+			}
 			
 			
 			
@@ -647,7 +674,7 @@ public class UbfIO implements MebnIO {
 							Debug.println(this.getClass() , "Solving the order of possible values of " + node.getName());
 							
 							IResidentNode resident = (IResidentNode)node;
-							if (!resident.hasPossibleValue(name)) {
+							if (name == null || !resident.hasPossibleValue(name)) { // null for a number
 								// we should only add the instances also declared previously in OWL file
 								continue;
 							}
@@ -834,15 +861,12 @@ public class UbfIO implements MebnIO {
 			throw e;
 		}
 		
-		// Make owl file path relative to ubf file path (absolute first: a file name with no folder has no parent, #3055)
-		owlFilePath = file.getAbsoluteFile().getParentFile().getCanonicalPath().concat("/" + owlFilePath);
+		prowlFile = findProwlFile(file, owlFilePath);
 		
-		
-		Debug.println("Opening .owl file: " + owlFilePath);
+		Debug.println("Opening .owl file: " + prowlFile);
 		
 		// Extracting owl file
 		try {
-			prowlFile = new File(owlFilePath);
 			if (!prowlFile.exists()) {
 				throw new IOException(this.resource.getString("NoProwlFound"));
 			}
@@ -868,7 +892,7 @@ public class UbfIO implements MebnIO {
 		try {
 			this.updateMFrag(st,mebn);
 		} catch (Exception e) {
-			reader.close();
+			// the reader stays open: the entities' instances are read next, and a closed one hid this error (#3246)
 			e.printStackTrace();
 			System.err.println(e.getLocalizedMessage() + " : "
 					+ resource.getString("MFragConfigError"));

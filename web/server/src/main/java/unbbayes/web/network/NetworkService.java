@@ -193,10 +193,10 @@ public class NetworkService {
 	/** SHA-256 of the operator's admin token (#1283); null when there is none. */
 	private volatile String adminHash;
 	private final SecureRandom random = new SecureRandom();
-	/** Whether networks may be deleted at all (#1261); a public server with no sign-in turns it off. */
 	/** The value of {@code unbbayes.web.allow-delete} that turns deleting on together with sign-in (#3434). */
 	static final String WITH_SIGN_IN = "with-sign-in";
 
+	/** Whether networks may be deleted at all (#1261); a public server with no sign-in turns it off. */
 	private volatile boolean allowDelete = true;
 
 	/** The clock for idle times, in milliseconds; tests replace it. */

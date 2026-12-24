@@ -9,6 +9,11 @@ interface ParentUses {
 	/** The parent's value is used in any other way: in a formula, a link, or a comparison with another parent. */
 	void value(ParentReference parent);
 
+	/** @return the parent's value if it was observed, which makes {@code X < Y} a comparison with a constant; otherwise null */
+	default Double observed(ParentReference parent) {
+		return null;
+	}
+
 	/** The parent is compared with one of its states. */
 	void state(ParentReference parent, String state);
 }

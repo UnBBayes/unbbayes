@@ -38,11 +38,23 @@ class RenameField extends DefaultCellEditor {
 	 * @param say    shows the reason, and null takes it away
 	 */
 	RenameField(String accessibleName, BiFunction<Object, String, String> rename, Consumer<String> say) {
-		super(new JTextField());
+		super(new Field());
 		this.rename = rename;
 		this.say = say;
 		field().setName("rename");
 		field().getAccessibleContext().setAccessibleName(accessibleName);
+	}
+
+	/** The field, which ends at the tree's edge: then it follows the cursor through a long name. */
+	private static class Field extends JTextField {
+
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public void setBounds(int x, int y, int width, int height) {
+			int room = getParent() == null ? 0 : getParent().getWidth() - x;
+			super.setBounds(x, y, room > 0 ? Math.min(width, room) : width, height);
+		}
 	}
 
 	private JTextField field() {

@@ -111,6 +111,7 @@ public class OllamaApiTest {
 			} catch (ChatClient.ModelTooLargeException e) {
 				assertEquals("qwen3:8b", e.getModel());
 				assertEquals(32768, e.getContext());
+				org.junit.Assert.assertNull("this computer", e.getComputer());
 			}
 		}
 		loaded(32768).reply(200, HI);
@@ -338,6 +339,82 @@ public class OllamaApiTest {
 			assertEquals("more than it already has", 65536, e.getNeeded());
 		}
 		assertEquals(2, transport.requests.size());
+	}
+
+	private static final String LLAMA3 = "{{ if .System }}{{ .System }}{{- end }}{{- if .Tools }}You have tools.{{- end }}"
+			+ "{{- range $i, $_ := .Messages }}{{- $last := eq (len (slice $.Messages $i)) 1 }}"
+			+ "{{- if and $.Tools $last }}{{ range $.Tools }}{{- . }}{{ end }}{{- end }}{{- end }}";
+	private static final String QWEN3 = "{{- if or .System .Tools }}{{- range .Tools }}{{ . }}{{- end }}{{- end }}"
+			+ "{{- range $i, $_ := .Messages }}{{- $last := eq (len (slice $.Messages $i)) 1 -}}{{ .Content }}{{- end }}";
+
+	private static String characters(int n) {
+		char[] text = new char[n];
+		Arrays.fill(text, 'x');
+		return new String(text);
+	}
+
+	private static String read(int tokens) {
+		return HI.replace("\"prompt_eval_count\": 20", "\"prompt_eval_count\": " + tokens);
+	}
+
+	/**
+	 * A request of the sizes measured in #3470: 25,519 characters of tools, and about 7,600 of messages.
+	 *
+	 * @param template the model's, as /api/show gives it; null if it isn't asked
+	 * @return null if the answer was taken, else the error
+	 */
+	private ChatClient.CutRequestException cut(int tokens, String template, int resultLength) throws Exception {
+		JSONArray tools = new JSONArray().put(new JSONObject().put("description", characters(25519)));
+		List<JSONObject> messages = hello();
+		messages.add(0, new JSONObject().put("role", "system").put("content", characters(7500)));
+		if (resultLength > 0) {
+			messages.add(new JSONObject().put("role", "assistant").put("content", ""));
+			messages.add(new JSONObject().put("role", "tool").put("content", characters(resultLength)));
+		}
+		ChatClient client = client(true, null);
+		transport.requests.clear();
+		loaded(32768).reply(200, read(tokens));
+		if (template != null) {
+			transport.reply(200, new JSONObject().put("template", template).toString());
+		}
+		try {
+			assertEquals("Hi.", client.complete(messages, tools).getText());
+			return null;
+		} catch (ChatClient.CutRequestException e) {
+			return e;
+		} finally {
+			assertEquals("asked for the template only when in doubt", template == null ? 2 : 3, transport.requests.size());
+		}
+	}
+
+	/** Llama 3 isn't shown the tools after a tool's result: 2,074 tokens, all of the request (#3470). */
+	@Test
+	public void toolsLeftOutAfterAToolsResultAreNotACut() throws Exception {
+		org.junit.Assert.assertNull(cut(2074, LLAMA3, 80));
+	}
+
+	/** A model that keeps the tools: the same request, cut to half of an 8,192 or a 4,096-token context (#3470). */
+	@Test
+	public void aCutAfterAToolsResultIsStillAnError() throws Exception {
+		assertEquals(4098, cut(4098, QWEN3, 80).getRead());
+		assertEquals(2050, cut(2050, QWEN3, 80).getRead());
+		assertEquals("its own engine has no template", 4098, cut(4098, "{{ .Prompt }}", 80).getRead());
+		assertEquals("another variable", 4098, cut(4098, "{{ if and .Tools (gt $lastUserIdx 0) }}{{ .Tools }}{{ end }}", 80).getRead());
+		assertEquals("no template in the answer", 4098, cut(4098, "", 80).getRead());
+	}
+
+	/** Llama 3 again: a long conversation, of which half the 32,768-token context was read (#3470). */
+	@Test
+	public void aLongConversationCutWithoutTheToolsIsAnErrorToo() throws Exception {
+		assertEquals(16386, cut(16386, LLAMA3, 125000).getRead());
+	}
+
+	/** With the user's message last the tools are there, whatever the model: no question about the template (#3470). */
+	@Test
+	public void aCutWithTheUsersMessageLastIsAnErrorAsBefore() throws Exception {
+		assertEquals(2050, cut(2050, null, 0).getRead());
+		org.junit.Assert.assertNull(cut(7456, null, 0));
+		org.junit.Assert.assertNull("whole, with the tools", cut(8300, null, 80));
 	}
 
 	/** Where Ollama cuts all the same, the token count tells (its own engine on a Mac takes no truncate). */

@@ -104,7 +104,8 @@ public final class LearningDataReader {
 	}
 
 	/**
-	 * Reads the file, as UTF-8. In a file separated by blanks, {@code %} starts a comment, as in today's data files.
+	 * Reads the file, as UTF-8. In a file separated by blanks, {@code %} starts a comment, as in today's data files. In
+	 * other files, a line before the names that starts with {@code %} and doesn't have the separator is a comment.
 	 *
 	 * @throws LearningDataException if the file isn't such a table; it names the line
 	 * @throws IOException           if the file can't be read
@@ -173,6 +174,13 @@ public final class LearningDataReader {
 			if (c == '\r' && i + 1 < text.length() && text.charAt(i + 1) == '\n') {
 				i++;
 			}
+			if (c == '%' && rows.isEmpty() && values.isEmpty() && value.toString().trim().isEmpty() && !quoted
+					&& isComment(text, i, by)) {
+				while (i + 1 < text.length() && text.charAt(i + 1) != '\n' && text.charAt(i + 1) != '\r') {
+					i++;
+				}
+				continue; // the end of the line then ends an empty row, which is passed over
+			}
 			if (quoted) {
 				if (i >= text.length()) {
 					throw new LearningDataException(Kind.QUOTE_NOT_CLOSED, start, 0, 0, "", "a quoted value isn't closed");
@@ -206,6 +214,19 @@ public final class LearningDataReader {
 			}
 		}
 		return rows;
+	}
+
+	/**
+	 * @return whether the line that starts here, before the names, is a comment: it doesn't have the separator. In
+	 *         {@code % body fat,age} the {@code %} belongs to a name
+	 */
+	private static boolean isComment(String text, int start, char by) {
+		for (int i = start + 1; i < text.length() && text.charAt(i) != '\n' && text.charAt(i) != '\r'; i++) {
+			if (text.charAt(i) == by) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private List<String> names(List<Row> rows) throws LearningDataException {

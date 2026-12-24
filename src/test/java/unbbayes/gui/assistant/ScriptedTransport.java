@@ -23,8 +23,10 @@ class ScriptedTransport implements Transport {
 
 	/** Models Ollama reports; null means Ollama is not running. */
 	List<String> ollamaModels;
+	/** The one of {@link #ollamaModels} that runs on Ollama's servers; null for none (#3479). */
+	String cloudModel;
 	final LinkedList<JSONObject> replies = new LinkedList<JSONObject>();
-	final List<String> urls = new ArrayList<String>();
+	final List<String> urls = java.util.Collections.synchronizedList(new ArrayList<String>()); // the panel asks for the models on a thread
 	/** The body of each chat request, in order. */
 	final List<String> bodies = new ArrayList<String>();
 	/** Chat requests answered so far. */
@@ -122,7 +124,9 @@ class ScriptedTransport implements Transport {
 			}
 			JSONArray models = new JSONArray();
 			for (String m : ollamaModels) {
-				models.put(new JSONObject().put("name", m));
+				JSONObject model = new JSONObject().put("name", m);
+				models.put(m.equals(cloudModel) ? model.put("remote_model", "big").put("remote_host", "https://ollama.com:443")
+						: model);
 			}
 			return new Response(200, new JSONObject().put("models", models).toString());
 		}

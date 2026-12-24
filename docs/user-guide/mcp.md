@@ -1,7 +1,8 @@
 # The UnBBayes MCP server: user guide
 
 The MCP server lets an AI assistant use UnBBayes. It runs on your computer and the assistant calls its
-**38 tools** to open, build, edit, save and query Bayesian networks and influence diagrams. Every
+**38 tools** to open, build, edit, save and query Bayesian networks and influence diagrams, and from 1.4.0
+three more to [learn them from data](#learning-from-data). Every
 probability in an answer comes from UnBBayes' exact inference, not from the language model. This page is
 the reference for using it; if you are new, start with the [tutorial](../tutorials/mcp.md). Installing and
 connecting each client is on the [install page](../developer/mcp-server.md).
@@ -105,7 +106,8 @@ Example: *"Why does a positive X-ray matter so much for lung cancer?"* `evidence
 
 ## Learning from data
 
-From MCP 1.4.0, when UnBBayes Learning is installed beside the server ([tutorial, step 11](../tutorials/mcp.md#11-learn-from-data)).
+From MCP 1.4.0. The downloads and the Claude Desktop extension include UnBBayes Learning, which these three tools need
+([tutorial, step 11](../tutorials/mcp.md#11-learn-from-data)).
 
 | Tool | What it does |
 |---|---|

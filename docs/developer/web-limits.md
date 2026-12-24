@@ -76,9 +76,10 @@ network, because it could not come back to it.
 Networks that exist when a server turns sign-in on belong to no account (#1349). Anyone with the link can still open and
 edit them for a grace period of 90 days, and nobody loses one during it.
 
-**If you made one:** sign in and claim it, with the browser that made it or with its owner token
-(`POST /api/v1/networks/{id}/claim`, the token in `X-Owner-Token`). It is then yours alone, and its link stops working for
-others. If you only have the link, export the network and import the file into your account before the end date.
+**If you made one:** open it in the browser that made it, sign in and choose `Claim it` in the banner above the canvas. Over
+the API, claim it with its owner token (`POST /api/v1/networks/{id}/claim`, the token in `X-Owner-Token`). It is then yours
+alone, and its link stops working for others. If you only have the link, sign in and choose `Save a copy to my account`
+before the end date. The copy has no evidence.
 
 **When it ends.** Over REST, every answer about such a network says so, except to the claim call itself: `Sunset` has the moment its link stops working,
 and `Deprecation` when the grace period began. After it:
