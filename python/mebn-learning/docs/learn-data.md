@@ -41,8 +41,10 @@ be written, 4 when a step fails and 5 when it would take longer or need more mem
 A run that failed, was cancelled or was killed can go on in its folder: give the same command again with `--continue`. It keeps the finished steps and starts at the
 first one that isn't finished, so after a failed export nothing is learned again. The results are the same as without the stop.
 
-- **It has to be the same run:** the same tables, choices, options, versions and Java part. Otherwise it stops with exit code 2 and says what differs, and nothing in the
-  folder changes. Another `--java` is allowed, because that can be the fix.
+- **It has to be the same run:** the same tables, choices, options and versions. Otherwise it stops with exit code 2 and says what differs, and nothing in the
+  folder changes.
+- **Java and the Java part may be others,** because that can be the fix. Only the step `export` uses the Java part. If it had finished with the old one, it is done again
+  and the run says so; nothing is learned again.
 - **The estimate is for what is left,** and the limits are checked again for that.
 - The rest is as for [`e2e`](e2e.md#going-on-after-a-stop).
 
