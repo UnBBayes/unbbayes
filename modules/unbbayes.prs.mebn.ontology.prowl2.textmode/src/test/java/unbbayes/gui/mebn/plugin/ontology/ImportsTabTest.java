@@ -35,6 +35,8 @@ public class ImportsTabTest {
 	private MultiEntityBayesianNetwork model;
 	private File file;
 	private String address;
+	private boolean yes;
+	private String question;
 
 	@Before
 	public void load() throws Exception {
@@ -58,6 +60,12 @@ public class ImportsTabTest {
 			@Override
 			File askFile() {
 				return file;
+			}
+
+			@Override
+			boolean confirms(String words) {
+				question = words;
+				return yes;
 			}
 
 			@Override
@@ -95,8 +103,33 @@ public class ImportsTabTest {
 			assertFalse("the model's own ontology is no import", view.remove.isEnabled());
 			view.tree.setSelectionRow(rows(view).indexOf(NEW));
 			view.remove.doClick(0);
+			assertEquals("Remove the import of " + NEW + "? This model can't use what is in it any more. To get it back, import it again.",
+					question);
+			assertTrue("cancelled", rows(view).contains(NEW));
+			assertEquals(1, editor.edits);
+			yes = true;
+			view.remove.doClick(0);
 			assertEquals(before, rows(view));
 			assertFalse(OntologyTab.properties(ontology()).stream().anyMatch(p -> p.getAddress().equals(NEW + "#hasColor")));
+		});
+	}
+
+	/** Saving writes only the model's own ontology, so an import into another one would be lost. */
+	@Test
+	public void onlyTheModelsOwnOntologyIsChanged() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			ImportsTab.View view = view();
+			int prowl = rows(view).indexOf("http://www.pr-owl.org/pr-owl2.owl");
+			view.tree.setSelectionRow(prowl);
+			assertFalse("the model can't do without PR-OWL 2", view.remove.isEnabled());
+			view.addFile.doClick(0);
+			assertTrue(ontology().getOntology().getImports().stream().anyMatch(one -> one.getAddress().equals(NEW)));
+			for (int i = 1; i < view.tree.getRowCount(); i++) {
+				view.tree.setSelectionRow(i);
+				boolean direct = view.tree.getPathForRow(i).getPathCount() == 2;
+				assertEquals(rows(view).get(i), direct && i != rows(view).indexOf("http://www.pr-owl.org/pr-owl2.owl"),
+						view.remove.isEnabled());
+			}
 		});
 	}
 
@@ -112,7 +145,7 @@ public class ImportsTabTest {
 			assertEquals("not an address isn't an address.", view.problem.getText());
 			file = new File(folder.getRoot(), "missing.owl");
 			view.addFile.doClick(0);
-			assertTrue(view.problem.getText(), view.problem.getText().contains("missing.owl wasn't imported. "));
+			assertTrue(view.problem.getText(), view.problem.getText().contains("missing.owl wasn't imported. It couldn't be read as an ontology. Details: "));
 			assertFalse(view.problem.getText().contains("\n"));
 			assertEquals(before, rows(view));
 		});
@@ -122,7 +155,8 @@ public class ImportsTabTest {
 	public void aPauseTurnsTheButtonsOff() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
 			ImportsTab.View view = view();
-			view.tree.setSelectionRow(1);
+			view.addFile.doClick(0);
+			view.tree.setSelectionRow(rows(view).indexOf(NEW));
 			assertTrue(view.addFile.isEnabled() && view.addAddress.isEnabled() && view.remove.isEnabled());
 			editor.paused = true;
 			editor.listeners.forEach(listener -> listener.editingPausedChanged());

@@ -154,7 +154,7 @@ public class OwlPropertiesTabTest {
 		assertSame(editor.added.get(0), editor.selected);
 		String mfrag = context().getCurrentMFrag().getName();
 		assertEquals("2 nodes added to " + mfrag + ". 1 wasn't.", editor.said);
-		assertEquals("2 of the 3 nodes were added. " + other + " wasn't: taken", editor.note);
+		assertEquals("2 of the 3 nodes were added. " + other + " wasn't. Details: taken", editor.note);
 	}
 
 	@Test
@@ -168,7 +168,12 @@ public class OwlPropertiesTabTest {
 		assertEquals("1 of the 2 nodes was added. " + name + " wasn't: there is already a node with this name, in " + elsewhere.getName() + ".",
 				editor.note);
 		assertEquals(0, drop.addAll(two.subList(0, 1), null));
-		assertTrue(editor.note, editor.note.startsWith("The node wasn't added. " + name));
+		assertEquals("its name is said once", name + " wasn't added. There is already a node with this name, in " + elsewhere.getName() + ".",
+				editor.note);
+		String other = free().get(3).getName();
+		editor.refused = other;
+		assertEquals(0, drop.addAll(free().subList(3, 4), null));
+		assertEquals(other + " wasn't added. Details: taken", editor.note);
 		assertEquals(1, drop.addAll(free().subList(2, 3), null));
 		assertNull("the note was about an earlier drop", editor.note);
 	}

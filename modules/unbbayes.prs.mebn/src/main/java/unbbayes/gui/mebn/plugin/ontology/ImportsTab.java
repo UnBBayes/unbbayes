@@ -33,7 +33,8 @@ import unbbayes.gui.mebn.plugin.EditorContext;
 import unbbayes.gui.mebn.plugin.EditorContextListener;
 
 /**
- * <i>Imports</i>, above the editor: the ontologies that the model's own one imports, and what those import.
+ * <i>Imports</i>, above the editor: the ontologies that the model's own one imports, and what those import. Only the model's own
+ * ontology is changed, because saving writes only that one; the classic tab also changes the others.
  * <p>
  * <b>Not yet public API:</b> nothing in MEBN 1.x uses it, and it may change until MEBN 2.0 ships.
  */
@@ -224,21 +225,25 @@ public abstract class ImportsTab extends OntologyTab {
 			boolean on = !context.isEditingPaused();
 			addFile.setEnabled(on);
 			addAddress.setEnabled(on);
-			remove.setEnabled(on && selected() != null && !selected().isRoot()); // the model's own ontology is no import
+			remove.setEnabled(on && selected() != null && canRemove(selected()));
 		}
 
-		/** Imports an ontology into the selected one, or into the model's own if none is selected. */
+		/** Only what the model's own ontology imports, and never PR-OWL itself: saving puts that one back. */
+		private static boolean canRemove(OntologyNode node) {
+			return node.getLevel() == 1 && !OwlProperty.isProwlOntology(node.ontology().getAddress());
+		}
+
+		/** Imports an ontology into the model's own, whatever is selected. */
 		private void add(URI address) {
-			ImportedOntology to = selected() == null ? ontology.getOntology() : selected().ontology();
 			problem.setText("");
 			setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR)); // it may come from the web
 			try {
 				context.edit(() -> {
 					try {
-						ontology.addImport(to, address);
+						ontology.addImport(ontology.getOntology(), address);
 					} catch (Exception e) { // also a runtime exception of a parser: the file isn't an ontology
 						e.printStackTrace();
-						problem.setText(Texts.get("importFailed", address, firstLine(e)));
+						problem.setText(Texts.get("importFailed", address, Texts.details(e)));
 					}
 				});
 			} finally {
@@ -247,24 +252,23 @@ public abstract class ImportsTab extends OntologyTab {
 			fill();
 		}
 
-		/** The OWL API's messages go on for pages, with one part for each format it tried. */
-		private static String firstLine(Exception e) {
-			String message = e.getMessage() == null ? "" : e.getMessage().trim();
-			String line = message.split("\\R", 2)[0];
-			return line.isEmpty() ? e.getClass().getSimpleName() : line;
-		}
-
 		private void remove() {
 			OntologyNode node = selected();
-			ImportedOntology from = ((OntologyNode) node.getParent()).ontology();
+			if (!confirms(Texts.get("removeImportQuestion", node.ontology().getAddress()))) {
+				return;
+			}
 			problem.setText("");
-			context.edit(() -> ontology.removeImport(from, node.ontology()));
+			context.edit(() -> ontology.removeImport(ontology.getOntology(), node.ontology()));
 			fill();
 		}
 
-		/** Asks with a window. A test answers in its place, as for the one below. */
+		/** Asks with a window. A test answers in its place, as for the two below. */
 		File askFile() {
 			return ontology.askFile(this);
+		}
+
+		boolean confirms(String question) {
+			return OntologyTab.confirms(this, question, Texts.get("removeImport"));
 		}
 
 		String askAddress() {

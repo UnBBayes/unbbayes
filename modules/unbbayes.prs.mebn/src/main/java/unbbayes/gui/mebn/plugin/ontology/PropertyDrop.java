@@ -63,12 +63,13 @@ class PropertyDrop implements CanvasDropHandler {
 		}
 		ResidentNode first = null;
 		int added = 0;
-		List<String> problems = new ArrayList<String>();
+		List<Problem> problems = new ArrayList<Problem>();
 		for (OwlProperty property : properties) {
 			String name = nodeName(property);
 			ResidentNode taken = nodeCalled(name);
 			if (taken != null) {
-				problems.add(Texts.get("nameInMFrag", name, taken.getMFrag().getName()));
+				String mfrag = taken.getMFrag().getName();
+				problems.add(new Problem(name, Texts.get("nameInMFrag", name, mfrag), Texts.get("nameInMFragAlone", mfrag)));
 				continue;
 			}
 			try {
@@ -76,7 +77,7 @@ class PropertyDrop implements CanvasDropHandler {
 				first = first == null ? node : first;
 				added++;
 			} catch (MEBNException e) {
-				problems.add(Texts.get("otherReason", name, e.getMessage()));
+				problems.add(new Problem(name, Texts.get("otherReason", name, Texts.details(e)), Texts.get("otherReasonAlone", Texts.details(e))));
 			}
 		}
 		if (first != null) {
@@ -87,12 +88,14 @@ class PropertyDrop implements CanvasDropHandler {
 	}
 
 	/** Says in the status line what was added, and in a note what wasn't. */
-	private void tell(int added, List<String> problems) {
+	private void tell(int added, List<Problem> problems) {
 		int all = added + problems.size();
 		if (problems.isEmpty()) {
 			context.showNote(null, null); // the one about an earlier drop
+		} else if (all == 1) { // its name once, and not in both parts
+			context.showNote(Texts.get("oneNotAdded", problems.get(0).name), problems.get(0).alone);
 		} else {
-			context.showNote(all == 1 ? Texts.get("nodeNotAdded") : added == 0 ? Texts.get("noneAdded", all)
+			context.showNote(added == 0 ? Texts.get("noneAdded", all)
 					: Texts.get(added == 1 ? "someAdded" : "severalAdded", added, all), reasons(problems));
 		}
 		if (added > 0) {
@@ -104,11 +107,32 @@ class PropertyDrop implements CanvasDropHandler {
 	}
 
 	/** The first ones are enough to see what is wrong: a note with all of a long selection would hide the canvas. */
-	private static String reasons(List<String> problems) {
-		if (problems.size() <= NAMED + 1) { // "and 1 more" would take the room of the one it leaves out
-			return String.join(" ", problems);
+	private static String reasons(List<Problem> problems) {
+		boolean all = problems.size() <= NAMED + 1; // "and 1 more" would take the room of the one it leaves out
+		List<String> sentences = new ArrayList<String>();
+		for (Problem problem : all ? problems : problems.subList(0, NAMED)) {
+			sentences.add(problem.amongOthers);
 		}
-		return String.join(" ", problems.subList(0, NAMED)) + " " + Texts.get("moreProblems", problems.size() - NAMED);
+		if (!all) {
+			sentences.add(Texts.get("moreProblems", problems.size() - NAMED));
+		}
+		return String.join(" ", sentences);
+	}
+
+	/** Why a property couldn't be a node. */
+	private static final class Problem {
+
+		final String name;
+		/** The reason with the name in it, for a note about several. */
+		final String amongOthers;
+		/** The reason for a note that has the name in its first part. */
+		final String alone;
+
+		Problem(String name, String amongOthers, String alone) {
+			this.name = name;
+			this.amongOthers = amongOthers;
+			this.alone = alone;
+		}
 	}
 
 	private ResidentNode nodeCalled(String name) {
