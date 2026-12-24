@@ -344,17 +344,47 @@ public class ModelFormatsTest {
 		assertEquals(2, UbfIO.readDeclaredUbfVersion(saved), 0);
 	}
 
+	private void publishWithoutProwl2() throws Exception {
+		plugins = folder.newFolder("fewer");
+		copy(new File("../../plugins/unbbayes.core/plugin.xml"), "core");
+		copy(new File("../unbbayes.prs.mebn/plugins/unbbayes.prs.mebn/plugin.xml"), "mebn");
+		copy(new File(MODULE, "plugins/unbbayes.io.mebn.UbfIO/plugin.xml"), "ubf");
+		publish();
+	}
+
+	/** As above, but the save before the reload failed, so the next one asks. With one format in the list it didn't, and wrote that one. */
+	@Test
+	public void theModelsFormatCanBeChosenAfterAFailedSaveWhenItsPlugInIsGone() throws Exception {
+		MEBNEditorWindow window = open(VEHICLES);
+		File saved = folder.newFile("failed.ubf");
+		on(() -> window.getIO().save(saved, model(window)));
+		publishWithoutProwl2();
+		on(() -> {
+			ModelFormats formats = (ModelFormats) window.getIO();
+			try {
+				formats.save(new File(folder.getRoot(), "no such folder/model.ubf"), model(window));
+				fail("there is no such folder");
+			} catch (IOException e) {
+				assertFalse("the save fails, it doesn't ask", e instanceof MoreThanOneCompatibleIOException);
+			}
+			formats.setUnbbayesPluginContextHolder(holder);
+			for (int time = 0; time < 2; time++) {
+				formats.reloadPlugins();
+				assertEquals(2, formats.getDelegators().size());
+			}
+			assertTrue("it asks", save(window, saved, false));
+			assertEquals(2, UbfIO.readDeclaredUbfVersion(saved), 0);
+			assertFalse("and then keeps the format", save(window, saved, false));
+		});
+	}
+
 	/** The model's plug-in is gone after a reload. Saving in the format that is left would lose what only PR-OWL 2 keeps, without a word. */
 	@Test
 	public void theModelKeepsItsFormatWhenItsPlugInIsGone() throws Exception {
 		MEBNEditorWindow window = open(VEHICLES);
 		File saved = folder.newFile("gone.ubf");
 		on(() -> window.getIO().save(saved, model(window)));
-		plugins = folder.newFolder("fewer");
-		copy(new File("../../plugins/unbbayes.core/plugin.xml"), "core");
-		copy(new File("../unbbayes.prs.mebn/plugins/unbbayes.prs.mebn/plugin.xml"), "mebn");
-		copy(new File(MODULE, "plugins/unbbayes.io.mebn.UbfIO/plugin.xml"), "ubf");
-		publish();
+		publishWithoutProwl2();
 		on(() -> {
 			ModelFormats formats = (ModelFormats) window.getIO();
 			formats.setUnbbayesPluginContextHolder(holder);
