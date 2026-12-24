@@ -57,7 +57,7 @@ FREED_SET_BYTES, FREED_ROWS_SHARE = 80, 0.15
 # Several columns at once (docs/estimate.md): at most so many when the user names no number, and only for work that is longer than
 # starting the processes. Each one has Python and numpy, and its own copy of the tables. Measured on one Mac
 MOST_JOBS, WORTH_SECONDS, START_SECONDS = 4, 2.0, 0.3
-PROCESS_BYTES, COPIES = 60_000_000, 1.5
+PROCESS_BYTES, COPIES = 60_000_000, 2.0
 # The part of the work that several processes don't make faster: they share the computer's memory, and some wait at the end
 NOT_SHARED = 0.1
 
