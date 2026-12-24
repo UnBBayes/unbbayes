@@ -70,7 +70,8 @@ correções de erros desde a primeira versão dele. Da 4.22.18 à {{core}} o nú
   [página da versão](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}) tem uma tabela com o link da versão mais
   nova de cada plug-in.
   Depois de atualizar, você pode apagar a pasta antiga, por exemplo `unbbayes.prs.mebn-1.23.1`: quando `plugins/` tem
-  duas versões de um plug-in, o UnBBayes carrega só a mais nova.
+  duas versões de um plug-in, o UnBBayes carrega só a mais nova. **Em `~/.unbbayes/plugins`, apague mesmo a pasta
+  antiga:** lá, a versão antiga é que seria carregada (#3421).
 
 ## Como informar problemas
 
