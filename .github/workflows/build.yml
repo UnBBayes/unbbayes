@@ -669,9 +669,19 @@ jobs:
       # The tests keep their assertions and only stop printing (unbbayes.util.Debug).
       UNBBAYES_DEBUG_OFF: 'true'
     steps:
+      # Without the large files that no test or build of a module reads: more than half of the download, in every shard (#3627). A folder with a pom.xml
+      # must stay, because the key of the Maven cache is made from all of them. tools/ci/test_ci_tools.py checks both.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/doc/
+            !/docs/assets/
+            !/modules/unbbayes.prs.mln/samples/asia/
+            !/modules/unbbayes.simulation.montecarlo.sampling/src/test/resources/unbbayes/simulation/montecarlo/sampling/learnedDBNFreq*
+            !/modules/unbbayesplugin.hmlp/lib/
+          sparse-checkout-cone-mode: false
 
       - uses: ./.github/actions/maven-setup
         with:

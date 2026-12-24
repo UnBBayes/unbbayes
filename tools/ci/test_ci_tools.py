@@ -129,6 +129,29 @@ class ShardTest(unittest.TestCase):
         self.assertIn("needs.select.outputs.hosted != '[]' && needs.route.outputs.hosted != '[]'\n", job('modules-shard'))
         self.assertIn("(needs.select.outputs.mac || needs.route.outputs.mac || '[]') != '[]'\n", job('modules-shard-mac'))
 
+    # what the module shards don't check out (#3627), and the text a test would name it by
+    LEFT_OUT = {
+        '/doc/': '"../../doc/',
+        '/docs/assets/': 'docs/assets/',
+        '/modules/unbbayes.prs.mln/samples/asia/': 'samples/asia/',
+        '/modules/unbbayes.simulation.montecarlo.sampling/src/test/resources/unbbayes/simulation/montecarlo/sampling/learnedDBNFreq*': '_K2[-1.5].net',
+        '/modules/unbbayesplugin.hmlp/lib/': 'unbbayesplugin.hmlp/lib',
+    }
+
+    def test_a_shard_leaves_out_only_files_that_no_module_reads(self):
+        """#3627: a test that reads one of these files would fail in its shard or, worse, skip itself. A missing pom.xml would change the key of
+        the Maven cache."""
+        root = HERE.parents[1]
+        job = (root / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8').split('\n  modules-shard:\n')[1]
+        lines = job.split('sparse-checkout: |\n')[1].split('sparse-checkout-cone-mode: false')[0].split()
+        self.assertEqual(['/*'] + ['!' + path for path in self.LEFT_OUT], lines)
+        for path in self.LEFT_OUT:
+            if path.endswith('/'):
+                self.assertEqual([], list((root / path[1:]).glob('**/pom.xml')), path)
+        for test in root.glob('modules/**/src/test/**/*Test.java'):
+            text = test.read_text(encoding='utf-8', errors='replace')
+            self.assertEqual([], [path for path, name in self.LEFT_OUT.items() if name in text], test)
+
     def test_a_slow_mirror_does_not_hold_the_optimizer_shard(self):
         """#3627: the first try to install R gives up after a minute; only the second one can fail the job."""
         yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
