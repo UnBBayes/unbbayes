@@ -3,9 +3,9 @@
 
 Cada versão tem a sua página, que não é reescrita quando sai uma versão posterior. Esta página lista todas.
 
-## Mais recente: 4.50.0
+## Mais recente: 4.51.0
 
-Uma galeria de redes do bnlearn, aprendizado a partir de dados na camada de ações, compilação mais rápida de redes MEBN grandes e o log4j 1.2 removido. [Novidades da 4.50.0](4.50.0.md).
+Respostas em intervalo: a menor e a maior probabilidade quando os números de uma tabela são intervalos; plug-ins de uma pasta só sua; e redes grandes mais rápidas. [Novidades da 4.51.0](4.51.0.md).
 
 ## Outros componentes
 
@@ -13,6 +13,7 @@ O **servidor MCP** (usar o UnBBayes a partir de um assistente de IA) tem versõe
 
 ## Versões anteriores
 
+- [4.50.0](4.50.0.md), dezembro de 2026: Uma galeria de redes do bnlearn, aprendizado a partir de dados na camada de ações, compilação mais rápida de redes MEBN grandes e o log4j 1.2 removido.
 - [4.48.85](4.48.85.md), dezembro de 2026: Uma correção de segurança (arquivos XMLBIF e entidades externas), salvamento atômico e correções na árvore de junção e na evidência.
 - [4.38.64](4.38.64.md), 6 de dezembro de 2026: A primeira versão no GitHub desde a 4.22.18: um editor novo com desfazer e refazer, inferência cancelável e todos os plug-ins recompilados.
 

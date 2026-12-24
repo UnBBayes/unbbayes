@@ -382,6 +382,12 @@ def _build_parser() -> argparse.ArgumentParser:
     x.add_argument("--max-queries", type=int, default=E2E_MAX_QUERIES, help="at most this many questions (default 10)")
     x.add_argument("--max-cells", type=int, default=None, help="cap on the largest clique of each query")
     x.add_argument("--timeout-ms", type=int, default=None, help="time limit of each query")
+    x.add_argument(
+        "--progress",
+        choices=["none", "json"],
+        default="none",
+        help="json: also write the progress events to standard error, one JSON object a line (docs/events.md)",
+    )
     _java_options(x)
 
     r = sub.add_parser("report", help="render report.md from a theory.json")
@@ -596,6 +602,7 @@ def main(argv: list[str] | None = None) -> int:
                 ),
                 queries_off=args.no_queries,
                 max_queries=args.max_queries,
+                events=sys.stderr if args.progress == "json" else None,
                 max_cells=args.max_cells,
                 timeout_ms=args.timeout_ms,
             )
