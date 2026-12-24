@@ -70,7 +70,7 @@ class Lines(unittest.TestCase):
         for bad in (good(freeze_sha=None), good(freeze_sha="8de337d22"), good(measured=True, freeze_sha="")):
             self.assertRaises(results.ResultError, results.validate_line, bad)
         results.validate_line(good(freeze_sha=None, measured=False))
-        results.validate_line(good(freeze_sha=None, task="T5"))              # T5 has its own runner and freeze
+        self.assertRaises(results.ResultError, results.validate_line, good(freeze_sha=None, task="T5"))      # also from Claude Code
 
     def test_the_knowledge_arm_belongs_to_t3(self):
         results.validate_line(good(arm="knowledge", task="T3"))

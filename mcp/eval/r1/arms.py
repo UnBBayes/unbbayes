@@ -480,6 +480,7 @@ class McpClient:
         hello = self.request("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
                                             "clientInfo": {"name": "unbbayes-r1-harness", "version": "1"}})
         self.server_info = hello["result"]["serverInfo"]         # {name, version}: the runner pins it on every line
+        self.instructions = hello["result"].get("instructions") or ""       # a client puts them in the system prompt; only T5 uses them
 
     def request(self, method, params=None):
         msg = {"jsonrpc": "2.0", "id": self.next_id, "method": method}
@@ -538,6 +539,33 @@ class Mcp(Arm):
                                                            "parameters": t["inputSchema"]}})
         return specs
 
+    def converse(self, client, tools, model, messages, result):
+        """The tool loop: until a reply without a call, or the last round. Returns the name of the last call if it failed. Also T5's loop."""
+        allowed = {t["function"]["name"] for t in tools}
+        unrecovered = None
+        for _ in range(self.rounds):
+            reply = self.ask(model, messages, result, tools)
+            messages.append({"role": "assistant", "content": reply.text, "tool_calls": reply.tool_calls, "raw": reply.raw})
+            result.text = reply.text
+            if not reply.tool_calls:
+                break
+            for call in reply.tool_calls:
+                result.tool_calls += 1
+                if call["name"] not in allowed:
+                    out = {"ok": False, "error": {"message": "no such tool: %s" % call["name"]}}
+                else:
+                    try:
+                        out = client.call(call["name"], call.get("arguments") or {})
+                    except ServerGone:
+                        raise
+                    except Exception as e:  # arguments the client cannot send
+                        out = {"ok": False, "error": {"message": str(e)}}
+                unrecovered = None if out.get("ok") else call["name"]
+                result.transcript.append({"role": "tool", "name": call["name"], "result": out})
+                messages.append({"role": "tool", "tool_call_id": call.get("id"), "name": call["name"],
+                                 "content": json.dumps(out)})
+        return unrecovered
+
     def execute(self, item, model, workdir, result):
         root = os.path.join(workdir, "root")
         os.makedirs(root, exist_ok=True)
@@ -549,31 +577,7 @@ class Mcp(Arm):
         result.transcript.append({"role": "user", "text": prompt})
         client = self.client_factory(root)
         try:
-            tools = self.tool_specs(client)
-            unrecovered = None
-            for _ in range(self.rounds):
-                reply = self.ask(model, messages, result, tools)
-                messages.append({"role": "assistant", "content": reply.text, "tool_calls": reply.tool_calls,
-                                 "raw": reply.raw})
-                result.text = reply.text
-                if not reply.tool_calls:
-                    break
-                for call in reply.tool_calls:
-                    result.tool_calls += 1
-                    allowed = {t["function"]["name"] for t in tools}
-                    if call["name"] not in allowed:
-                        out = {"ok": False, "error": {"message": "no such tool: %s" % call["name"]}}
-                    else:
-                        try:
-                            out = client.call(call["name"], call.get("arguments") or {})
-                        except ServerGone:
-                            raise
-                        except Exception as e:  # arguments the client cannot send
-                            out = {"ok": False, "error": {"message": str(e)}}
-                    unrecovered = None if out.get("ok") else call["name"]
-                    result.transcript.append({"role": "tool", "name": call["name"], "result": out})
-                    messages.append({"role": "tool", "tool_call_id": call.get("id"), "name": call["name"],
-                                     "content": json.dumps(out)})
+            unrecovered = self.converse(client, self.tool_specs(client), model, messages, result)
             result.answer = self.read_answer(result.text, item)
             if result.answer is None and unrecovered:
                 result.failure = "tool"
