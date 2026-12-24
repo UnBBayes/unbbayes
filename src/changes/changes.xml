@@ -42,6 +42,9 @@
 			<action dev="Rommel Carvalho" type="add" issue="2908">
 				Closing a network with unsaved changes and quitting UnBBayes ask first, and name what a file format can't keep. New method UnBBayesModule.hasUnsavedChanges(), false by default. (2908)
 			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2617">
+				For programs: appending and merging two evidence files (CSVMultiEvidenceIO) is faster, and so are UnBMiner 1.3.1's TriangularDistributionSampler and LastBinSamplerListener on many rows. (2617)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2959">
 				For plug-ins: a network canvas (GraphPane) can be used in a window that isn't a NetworkWindow; adding a node or going back to the selection tool no longer fails there with a NullPointerException. (2959)
 			</action>
