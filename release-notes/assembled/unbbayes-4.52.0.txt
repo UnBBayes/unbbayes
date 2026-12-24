@@ -13,3 +13,9 @@ taken away with a line that says it wasn't made, and the message box works again
 
 changes.xml: UnBBayes Assistant: Undo or Clear on an older card can't change another network any more; the older cards
 have no buttons and say why.
+==== release-notes/unbbayes/3353.fix.md
+UnBBayes Assistant: Cancel on the first set-up closes the assistant; a docked panel couldn't be closed until a model was
+set. With the service Other, the note on where your questions go names the address you type; it could say "null".
+
+changes.xml: UnBBayes Assistant: Cancel on the first set-up closes the assistant, and the note for the service Other
+names the address you type.
