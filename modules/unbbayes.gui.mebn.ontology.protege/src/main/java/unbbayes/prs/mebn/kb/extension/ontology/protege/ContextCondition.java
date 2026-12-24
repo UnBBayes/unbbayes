@@ -28,7 +28,8 @@ import unbbayes.prs.mebn.ssbn.OVInstance;
  * Anything else stops with a {@link ConditionNotAnsweredException}.
  * <p>
  * A comparison is answered from the findings: the value of the node for these arguments is looked up and compared. No finding
- * means that the condition isn't known to hold, also after <code>¬</code>. Two values are different only if the ontology says so.
+ * means that the condition isn't known to hold, also after <code>¬</code>. Two values are different only if the reasoner says so. The
+ * structural reasoner of the text mode does for any two names; HermiT needs the ontology to declare them.
  * <p>
  * The PR-OWL 2 plug-in and its text mode have a copy each, because neither depends on the other.
  */
@@ -45,7 +46,7 @@ public final class ContextCondition {
 		/** @return the names of the same individual, with this one */
 		Collection<String> sameAs(String individual);
 
-		/** @return whether the ontology says that they are different */
+		/** @return whether the reasoner says that they are different */
 		boolean areDifferent(String individual, String other);
 	}
 
