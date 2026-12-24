@@ -4,6 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { ServiceError, editorUrl, fetchInfo, type ServiceInfo } from '../api';
+import { forgetOtherAccounts } from '../home/recent';
 import type { Messages } from '../i18n';
 import { forgetExpired } from '../protocol/unsent';
 import { AccountError, fetchAccount, type Account, type GuestLimit, type Outcome } from './account';
@@ -128,6 +129,8 @@ export function AccountProvider({
   const refresh = useCallback(async () => {
     try {
       const now = await fetchAccount(fetcher);
+      // before anything is drawn for this answer: a sign-in that ended takes its private networks off the list
+      forgetOtherAccounts(now.signedIn ? (now.id ?? null) : null);
       setAccount(now);
       return now;
     } catch {
@@ -146,6 +149,9 @@ export function AccountProvider({
       }
       setLegacyLinks(info?.legacyLinks ?? null);
       if (info?.signIn !== true) {
+        if (info) {
+          forgetOtherAccounts(null);
+        }
         setState('off');
         return;
       }

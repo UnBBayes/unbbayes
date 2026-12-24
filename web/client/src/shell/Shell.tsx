@@ -13,7 +13,7 @@ import { Tip } from './Tip';
 
 export interface TopBarProps {
   messages: Messages;
-  /** The network's name, or the app's while it loads. */
+  /** The network's name, or the app's while it loads. Empty on a page that has its heading in its text. */
   title: string;
   /** Buttons for the network shown, before the export menu. */
   actions?: ReactNode;
@@ -159,7 +159,7 @@ export function TopBar({ messages, title, actions, exports, exportHint, onShortc
       {onRename && onRenaming ? (
         <TitleEdit messages={messages} title={title} renaming={renaming} onRenaming={onRenaming} onRename={onRename} />
       ) : (
-        <h1 className="ub-title">{title}</h1>
+        title && <h1 className="ub-title">{title}</h1>
       )}
       <div className="ub-spacer" />
       {actions}

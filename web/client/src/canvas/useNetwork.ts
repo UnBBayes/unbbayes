@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 
+import type { Shared } from '../account/sharing';
 import type { AccessEnd, NetworkStore, DroppedEdit, Rejection, StoreStatus, UndoCounts } from '../protocol/store';
 import type { BeliefsMessage, NetworkDoc } from '../protocol/types';
 
@@ -23,6 +24,8 @@ export interface NetworkSnapshot {
   /** Whether it was made before accounts, and when it stops opening by its link (#1349). */
   legacy: boolean;
   linkEnds: string | null;
+  /** Set if it is somebody else's private network (#1349). */
+  shared: Shared | null;
   /** Why this browser may not edit it any more (#3075). */
   ended: AccessEnd | null;
   /** The network is open again, without the account whose sign-in ended (#3075). */
@@ -47,6 +50,7 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       guest: store.guest,
       legacy: store.legacy,
       linkEnds: store.linkEnds,
+      shared: store.shared,
       ended: store.ended,
       signInEnded: store.signInEnded,
       dropped: store.dropped,
@@ -65,6 +69,7 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       old.guest === next.guest &&
       old.legacy === next.legacy &&
       old.linkEnds === next.linkEnds &&
+      old.shared === next.shared &&
       old.ended === next.ended &&
       old.signInEnded === next.signInEnded &&
       old.dropped === next.dropped

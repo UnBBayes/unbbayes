@@ -372,3 +372,27 @@
   text-decoration: none;
   margin-right: 16px;
 }
+
+/* somebody else's network (#1349): the button stands in the sentence, which says before it what joining shows */
+.shared-strip .ub-button {
+  margin: 1px 2px;
+}
+
+.link-page {
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 20vh 1.5rem 1.5rem;
+  text-align: center;
+}
+
+.link-page h1 {
+  font-size: 1.25rem;
+}
+
+.link-page p {
+  margin: 0 0 1.25rem;
+}
+
+.link-page a.ub-button {
+  text-decoration: none;
+}

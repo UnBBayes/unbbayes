@@ -342,10 +342,11 @@ type Listing = { kind: 'loading' } | { kind: 'loaded'; networks: ListedNetwork[]
  * The server's list plus the networks this browser opened (#1332): a public server lists only its
  * gallery, so "my networks" come from local storage. A network on both keeps the server's row.
  */
-function withMine(listed: ListedNetwork[]): ListedNetwork[] {
+function withMine(listed: ListedNetwork[], account: string | undefined): ListedNetwork[] {
   const known = new Set(listed.map((n) => n.id));
   const mine: ListedNetwork[] = recentNetworks()
-    .filter((n) => !known.has(n.id))
+    // one that somebody else's sign-in opened is not shown, not even before the page has heard who is signed in
+    .filter((n) => !known.has(n.id) && (n.account === undefined || n.account === account))
     .map((n) => ({ id: n.id, name: n.name, version: -1, created: n.openedAt, lastChange: n.openedAt }));
   return [...listed, ...mine].sort((a, b) => Date.parse(b.lastChange) - Date.parse(a.lastChange));
 }
@@ -354,6 +355,7 @@ function withMine(listed: ListedNetwork[]): ListedNetwork[] {
 function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof fetch }) {
   const { state, account, refused, refresh, keptTimes } = useAccount();
   const signInOn = state === 'on';
+  const accountId = account?.signedIn ? account.id : undefined;
   const [listing, setListing] = useState<Listing>({ kind: 'loading' });
   /** The row whose Delete waits for confirmation, and a failed delete's row. */
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -406,7 +408,9 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
         }
         // restored: this browser's own again
         const row = listing.kind === 'loaded' ? listing.networks.find((n) => n.id === id) : undefined;
-        rememberNetwork(id, row?.name ?? null);
+        if (!account?.signedIn) {
+          rememberNetwork(id, row?.name ?? null);
+        }
         setDeleted((d) => {
           const next = new Set(d);
           next.delete(id);
@@ -418,13 +422,18 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
   useEffect(() => {
     let current = true;
     listNetworks(fetcher)
-      .then((networks) => current && setListing({ kind: 'loaded', networks: withMine(networks), onServer: networks.length > 0 }))
+      .then((networks) => current && setListing({ kind: 'loaded', networks: withMine(networks, accountId), onServer: networks.length > 0 }))
       // a server that lists nothing is not a failure: this browser's own networks still show
-      .catch(() => current && setListing(recentNetworks().length > 0 ? { kind: 'loaded', networks: withMine([]), onServer: false } : { kind: 'failed' }));
+      .catch(() => {
+        const mine = withMine([], accountId);
+        if (current) {
+          setListing(mine.length > 0 ? { kind: 'loaded', networks: mine, onServer: false } : { kind: 'failed' });
+        }
+      });
     return () => {
       current = false;
     };
-  }, [fetcher, keptTimes]);
+  }, [fetcher, keptTimes, accountId]);
 
   return (
     <section aria-labelledby="home-networks">
