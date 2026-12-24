@@ -37,6 +37,8 @@ MERGED_FILE = "merged.json"
 GROUPS_FILE = "groups.json"
 # in the data folder: the key that each row has in the user's tables, for `ask --key` (#3239). Only `check-data` writes it
 KEYS_FILE = "keys.json"
+#: the cells of the columns whose states don't show them: numbers in groups, and values that became "other" (#3023)
+CELLS_FILE = "cells.json"
 
 
 def skipped_relations(ld: Loaded) -> list[dict]:
@@ -56,7 +58,7 @@ def import_database(source: str | Path, out: str | Path, rules: Rules = MAIN) ->
     """
     ld = preprocess(load_database(source), rules)
     folder = Path(out)
-    for f in (KEYS_FILE, MERGED_FILE, GROUPS_FILE):
+    for f in (KEYS_FILE, CELLS_FILE, MERGED_FILE, GROUPS_FILE):
         (folder / f).unlink(missing_ok=True)  # an earlier check-data's: these are other tables now
     write_dataset(folder, ld.schema, ld.order, ld.skeleton, ld.values)
     (folder / "labels.json").write_text(json.dumps(ld.labels, indent=2) + "\n")
@@ -71,6 +73,7 @@ def import_database(source: str | Path, out: str | Path, rules: Rules = MAIN) ->
 
 
 __all__ = [
+    "CELLS_FILE",
     "GROUPS_FILE",
     "KEYS_FILE",
     "MERGED_FILE",
