@@ -25,7 +25,6 @@ import org.semanticweb.owlapi.util.SimpleIRIMapper;
 
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.io.mebn.UbfIO2RL;
-import unbbayes.prs.mebn.IRIAwareMultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
@@ -107,10 +106,6 @@ public class EntityParentsKeptRlTest {
 		Map<String, TreeSet<String>> all = new TreeMap<String, TreeSet<String>>();
 		ObjectEntityContainer entities = mebn.getObjectEntityContainer();
 		for (ObjectEntity entity : entities.getListEntity()) {
-			IRI address = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, entity);
-			if (address != null && address.toString().startsWith("http://www.pr-owl.org/")) {
-				continue; // this reader also lists the classes of PR-OWL itself, which are not the model's
-			}
 			TreeSet<String> names = new TreeSet<String>();
 			for (ObjectEntity parent : entities.getParentsOfObjectEntity(entity)) {
 				names.add(parent.getName());
