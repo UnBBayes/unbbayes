@@ -1,4 +1,4 @@
-package unbbayes.gui.mebn.editor.extension;
+package unbbayes.gui.mebn.plugin;
 
 import java.util.List;
 

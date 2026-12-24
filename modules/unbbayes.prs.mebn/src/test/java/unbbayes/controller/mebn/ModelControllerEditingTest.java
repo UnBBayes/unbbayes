@@ -104,6 +104,39 @@ public class ModelControllerEditingTest {
 		}
 	}
 
+	/** Fails after it was put in the lists, as a plug-in's own code may. */
+	private static class FailingNode extends IdentityNode {
+		@Override
+		public void onAddToMFrag(MFrag mfrag) throws MFragDoesNotExistException {
+			super.onAddToMFrag(mfrag);
+			if (getName().startsWith("Id")) {
+				setName("IsLate"); // now it equals the node that has this name
+			}
+			throw new IllegalStateException("on purpose");
+		}
+	}
+
+	/** The model is as it was, also when the node has the name of another one by then. */
+	@Test
+	public void nothingStaysOfAPluginNodeThatFails() throws Exception {
+		MFrag mfrag = controller.insertMFrag();
+		ResidentNode late = new ResidentNode("IsLate", mfrag);
+		controller.addNode(late, 0, 0);
+		Set<String> names = new HashSet<>(model.getNamesUsed());
+		try {
+			controller.addNode(new FailingNode(), 0, 0);
+			fail("it throws");
+		} catch (IllegalStateException expected) {
+			assertEquals(Arrays.asList(late), mfrag.getNodes());
+			assertSame(late, mfrag.getNodes().get(0));
+			assertEquals(1, mfrag.getResidentNodeList().size());
+			assertSame(late, mfrag.getResidentNodeList().get(0));
+			assertSame(late, model.getDomainResidentNode("IsLate"));
+			assertSame(late, model.getNode("IsLate"));
+			assertEquals(names, model.getNamesUsed());
+		}
+	}
+
 	/** MEBN's own plug-in node finds its argument's type without the classic editor (#2877). */
 	@Test
 	public void anIdentityNodeNeedsNoMediator() throws Exception {

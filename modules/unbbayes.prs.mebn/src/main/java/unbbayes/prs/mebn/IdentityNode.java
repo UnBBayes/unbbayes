@@ -14,8 +14,8 @@ import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.exception.ArgumentNodeAlreadySetException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.OVariableAlreadyExistsInArgumentList;
-import unbbayes.gui.mebn.editor.extension.EditorContext;
-import unbbayes.gui.mebn.editor.extension.EditorContextAware;
+import unbbayes.gui.mebn.plugin.EditorContext;
+import unbbayes.gui.mebn.plugin.EditorContextAware;
 import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 
 /**

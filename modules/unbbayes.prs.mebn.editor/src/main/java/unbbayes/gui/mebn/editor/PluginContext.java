@@ -8,14 +8,15 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
-import unbbayes.gui.mebn.editor.extension.CanvasDropHandler;
-import unbbayes.gui.mebn.editor.extension.EditorContext;
-import unbbayes.gui.mebn.editor.extension.EditorContextAware;
-import unbbayes.gui.mebn.editor.extension.EditorContextListener;
+import unbbayes.gui.mebn.plugin.CanvasDropHandler;
+import unbbayes.gui.mebn.plugin.EditorContext;
+import unbbayes.gui.mebn.plugin.EditorContextAware;
+import unbbayes.gui.mebn.plugin.EditorContextListener;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 import unbbayes.prs.mebn.exception.DuplicatedNameException;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
@@ -85,17 +86,38 @@ final class PluginContext implements EditorContext {
 	@Override
 	public void addNode(Node node, double x, double y) throws MEBNException {
 		checkNotPaused();
-		if (node instanceof EditorContextAware) {
-			((EditorContextAware) node).setEditorContext(this);
+		if (node instanceof IMEBNPluginNode
+				&& controller.getPluginNodeManager().getPluginNodeInformation(node.getClass()) == null) {
+			throw new IllegalArgumentException("No plug-in has registered " + node.getClass() + ", so it can't be drawn");
 		}
+		setContext(node, this);
+		boolean added = false;
 		try {
 			controller.getModelController().addNode(node, x, y);
+			added = true;
+		} catch (IllegalArgumentException e) {
+			String problem = Names.problem(node.getName(), words);
+			if (problem != null) {
+				throw new MEBNException(problem, e);
+			}
+			throw e;
 		} catch (DuplicatedNameException e) {
 			throw new MEBNException(words.get("nameTaken", node.getName()), e);
 		} catch (ReservedWordException e) {
 			throw new MEBNException(words.get("nameReserved", node.getName()), e);
+		} finally {
+			if (!added) {
+				setContext(node, null);
+			}
 		}
 		host.changed(node);
+	}
+
+	/** Tells a node which editor it is in, if it wants to know. */
+	static void setContext(Node node, EditorContext context) {
+		if (node instanceof EditorContextAware) {
+			((EditorContextAware) node).setEditorContext(context);
+		}
 	}
 
 	@Override
@@ -151,7 +173,7 @@ final class PluginContext implements EditorContext {
 
 	// ---- for the editor ----
 
-	/** Forgets every listener and drop handler: the plug-ins are loaded again, and their new objects add their own. */
+	/** Forgets every listener and drop handler: the plug-ins are loaded again, and their new objects and the nodes add theirs. */
 	void forgetPlugins() {
 		listeners.clear();
 		dropHandlers.clear();
@@ -206,11 +228,12 @@ final class PluginContext implements EditorContext {
 		}
 	}
 
-	/** Shows why something a plug-in did failed. */
+	/** Shows why something a plug-in did failed. The message of a fault in the code isn't for the user. */
 	void failed(Throwable e) {
 		if (!(e instanceof MEBNException)) { // such as a name that is taken: no fault of the plug-in
 			e.printStackTrace();
 		}
-		say(e.getMessage() == null || e.getMessage().isEmpty() ? words.get("pluginError") : e.getMessage());
+		boolean fault = e instanceof RuntimeException || e instanceof Error;
+		say(fault || e.getMessage() == null || e.getMessage().isEmpty() ? words.get("pluginError") : e.getMessage());
 	}
 }

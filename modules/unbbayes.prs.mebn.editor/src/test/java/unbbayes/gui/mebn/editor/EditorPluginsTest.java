@@ -12,6 +12,7 @@ import static org.junit.Assert.fail;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.Point;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
 import java.awt.datatransfer.Transferable;
@@ -40,16 +41,17 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.draw.UCanvas;
 import unbbayes.draw.UShape;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
-import unbbayes.gui.mebn.editor.extension.CanvasDropHandler;
-import unbbayes.gui.mebn.editor.extension.EditorContext;
-import unbbayes.gui.mebn.editor.extension.EditorContextAware;
-import unbbayes.gui.mebn.editor.extension.EditorContextListener;
-import unbbayes.gui.mebn.editor.extension.EditorPanel;
-import unbbayes.gui.mebn.editor.extension.EditorTool;
-import unbbayes.gui.mebn.editor.extension.InspectorPanel;
-import unbbayes.gui.mebn.editor.extension.KnowledgeBaseSection;
+import unbbayes.gui.mebn.plugin.CanvasDropHandler;
+import unbbayes.gui.mebn.plugin.EditorContext;
+import unbbayes.gui.mebn.plugin.EditorContextAware;
+import unbbayes.gui.mebn.plugin.EditorContextListener;
+import unbbayes.gui.mebn.plugin.EditorPanel;
+import unbbayes.gui.mebn.plugin.EditorTool;
+import unbbayes.gui.mebn.plugin.InspectorPanel;
+import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.IdentityNode;
@@ -303,8 +305,12 @@ public class EditorPluginsTest {
 	}
 
 	private void clickCanvas(int button) {
+		clickCanvas(button, 1);
+	}
+
+	private void clickCanvas(int button, int clicks) {
 		editor.getCanvas().mouseClicked(new MouseEvent(editor.getCanvas(), MouseEvent.MOUSE_CLICKED, 0,
-				button == MouseEvent.BUTTON1 ? MouseEvent.BUTTON1_DOWN_MASK : MouseEvent.BUTTON3_DOWN_MASK, 300, 320, 1,
+				button == MouseEvent.BUTTON1 ? MouseEvent.BUTTON1_DOWN_MASK : MouseEvent.BUTTON3_DOWN_MASK, 300, 320, clicks,
 				false, button));
 	}
 
@@ -380,7 +386,7 @@ public class EditorPluginsTest {
 					assertTrue(method + " gives " + name, type.isPrimitive() || type.isArray() && !Component.class.isAssignableFrom(type.getComponentType())
 							|| name.startsWith("java.lang.") || name.startsWith("java.util.")
 							|| name.startsWith("java.awt.datatransfer.") || name.startsWith("unbbayes.prs.")
-							|| name.startsWith("unbbayes.gui.mebn.editor.extension."));
+							|| name.startsWith("unbbayes.gui.mebn.plugin."));
 				}
 			}
 		}
@@ -406,6 +412,9 @@ public class EditorPluginsTest {
 			clickCanvas(MouseEvent.BUTTON1); // the tool is still on, and the name is taken
 			assertEquals("Drawn is already used in this model.", said());
 			assertEquals(nodes, drawn.getMFrag().getNodes().size());
+			editor.getStatus().setText("");
+			clickCanvas(MouseEvent.BUTTON1, 2);
+			assertEquals("the second click of a double click does nothing", "", said());
 			clickCanvas(MouseEvent.BUTTON3);
 			assertTrue(((AbstractButton) find("toolSelect")).isSelected());
 			assertFalse(((AbstractButton) find(ID + ".tool")).isSelected());
@@ -617,5 +626,115 @@ public class EditorPluginsTest {
 			classic.dispose();
 			window.dispose();
 		});
+	}
+
+	/** On a canvas that is zoomed, a drop goes where a click at the same place on the screen goes. */
+	@Test
+	public void aDropFollowsTheZoom() throws Exception {
+		plugin(ID, ONE_OF_EACH);
+		open(null);
+		on(() -> {
+			click(ID + ".side");
+			for (double zoom : new double[] {1, 2, 0.5}) {
+				editor.getCanvas().setZoom(zoom);
+				String name = "at" + (int) (zoom * 100);
+				assertTrue(editor.drop(new StringSelection(name), new Point(200, 100)));
+				MouseEvent click = UCanvas.toModelEvent(editor.getCanvas(), new MouseEvent(editor.getCanvas(),
+						MouseEvent.MOUSE_CLICKED, 0, MouseEvent.BUTTON1_DOWN_MASK, 200, 100, 1, false, MouseEvent.BUTTON1));
+				assertEquals(name, 200 / zoom, resident(name).getPosition().getX(), 0);
+				assertEquals(name, click.getX(), resident(name).getPosition().getX(), 0);
+				assertEquals(name, click.getY(), resident(name).getPosition().getY(), 0);
+			}
+		});
+	}
+
+	/** Such a name would be saved, and the file couldn't be opened again. */
+	@Test
+	public void aPluginCantGiveANameThatAFileCantHave() throws Exception {
+		plugin(ID, ONE_OF_EACH);
+		open(null);
+		on(() -> {
+			click(ID + ".side");
+			int nodes = model.getCurrentMFrag().getNodes().size();
+			for (String[] one : new String[][] {{"1abc", "A name can't start with a digit."},
+					{"two words", "Use only letters, digits and _, with no spaces or accents."},
+					{"1 a", "Use only letters, digits and _, with no spaces or accents."},
+					{"a\u00e7\u00e3o", "Use only letters, digits and _, with no spaces or accents."}}) {
+				assertFalse(editor.getContext().drop(new StringSelection(one[0]), 0, 0));
+				assertEquals(one[1], said());
+			}
+			assertEquals(nodes, model.getCurrentMFrag().getNodes().size());
+		});
+	}
+
+	/** A node whose type isn't in any descriptor has no shape, and drawing it would fail. */
+	@Test
+	public void aNodeThatCantBeDrawnIsRefused() throws Exception {
+		open(null);
+		on(() -> {
+			int nodes = model.getCurrentMFrag().getNodes().size();
+			try {
+				editor.getContext().addNode(new OldNode(), 0, 0);
+				fail("no plug-in has registered it");
+			} catch (IllegalArgumentException expected) {
+				assertEquals(nodes, model.getCurrentMFrag().getNodes().size());
+			}
+		});
+	}
+
+	/** Listens to the editor, as a node with a state of its own would. */
+	public static class ListeningNode extends IdentityNode {
+		private static int told;
+		private EditorContext context;
+
+		@Override
+		public void setEditorContext(EditorContext context) {
+			this.context = context;
+			if (context != null) {
+				context.addListener(new EditorContextListener() {
+					@Override
+					public void modelChanged() {
+						told++;
+					}
+				});
+			}
+		}
+	}
+
+	@Test
+	public void aNodeStillHearsTheEditorAfterAReload() throws Exception {
+		open(null);
+		ListeningNode node = new ListeningNode();
+		// as if it had been in the file; in an MFrag that isn't drawn, because no plug-in gives this class a shape
+		MFrag hidden = model.getDomainMFragList().get(0) == model.getCurrentMFrag() ? model.getDomainMFragList().get(1)
+				: model.getDomainMFragList().get(0);
+		on(() -> node.onAddToMFrag(hidden));
+		on(() -> {
+			holder.notifyReload(this);
+			ListeningNode.told = 0;
+			editor.getContext().edit(() -> { });
+		});
+		assertSame(editor.getContext(), node.context);
+		assertEquals("once, not twice", 1, ListeningNode.told);
+	}
+
+	/** An exception's own words are for whoever wrote the plug-in. */
+	@Test
+	public void aFaultInAPluginIsToldInTheUsersWords() throws Exception {
+		plugin(ID, extension("EditorInspectorPanel", "none", code(NoPanel.class), "nodeClass", ResidentNode.class.getName()));
+		open(null);
+		on(() -> editor.getContext().selectNode(resident("DangerToSelf")));
+		on(() -> {
+			assertEquals("The plug-in couldn't do this. The error output says why.", said());
+			assertTrue("the editor's own hint is there instead", all(editor, "pluginPanel").isEmpty());
+		});
+	}
+
+	/** Forgets to make a panel. */
+	public static class NoPanel implements InspectorPanel {
+		@Override
+		public JComponent create(EditorContext context, Node node) {
+			return null;
+		}
 	}
 }

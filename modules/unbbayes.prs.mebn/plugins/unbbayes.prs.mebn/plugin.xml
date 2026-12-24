@@ -247,7 +247,7 @@
     <!-- The extension points of the MEBN 2.0 editor (#2877). Nothing in MEBN 1.x reads them, and they may change until MEBN 2.0
     	 ships. They stand next to the classic editor's points above, which stay as they are: a plug-in can extend both.
     	 Hot plug is enabled. Every class must have a public default constructor (no parameters), and gets an
-    	 unbbayes.gui.mebn.editor.extension.EditorContext, never the window. The interfaces are in that package.
+    	 unbbayes.gui.mebn.plugin.EditorContext, never the window. The interfaces are in that package.
     	 The names and descriptions can be translated: see unbbayes.util.extension.PluginTexts.
 
     	 EditorTab: a tab above the editor. EditorSideBarTab: a tab in its side bar.

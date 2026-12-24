@@ -7,6 +7,7 @@ import java.awt.Cursor;
 import java.awt.Font;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.datatransfer.Transferable;
 import java.awt.event.ActionEvent;
 import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
@@ -17,7 +18,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import java.util.regex.Pattern;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -40,6 +40,7 @@ import javax.swing.TransferHandler;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.UCanvas;
 import unbbayes.draw.UShape;
 import unbbayes.gui.EditorColumns;
 import unbbayes.gui.GraphPane;
@@ -51,13 +52,12 @@ import unbbayes.gui.WordTool;
 import unbbayes.gui.WordToolBar;
 import unbbayes.gui.mebn.MEBNGraphPane;
 import unbbayes.gui.mebn.MTheoryViewPane;
-import unbbayes.gui.mebn.editor.extension.EditorContext;
-import unbbayes.gui.mebn.editor.extension.EditorContextAware;
-import unbbayes.gui.mebn.editor.extension.EditorContextListener;
-import unbbayes.gui.mebn.editor.extension.EditorPanel;
-import unbbayes.gui.mebn.editor.extension.EditorTool;
-import unbbayes.gui.mebn.editor.extension.InspectorPanel;
-import unbbayes.gui.mebn.editor.extension.KnowledgeBaseSection;
+import unbbayes.gui.mebn.plugin.EditorContext;
+import unbbayes.gui.mebn.plugin.EditorContextListener;
+import unbbayes.gui.mebn.plugin.EditorPanel;
+import unbbayes.gui.mebn.plugin.EditorTool;
+import unbbayes.gui.mebn.plugin.InspectorPanel;
+import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -88,9 +88,6 @@ public class MEBNEditor extends JPanel {
 	private static final int OWN_TABS = 4;
 
 	private static final String CANVAS = "canvas", EMPTY = "empty", MODEL = "model", MAP = "map";
-
-	/** The letters the classic editor allows in a name. It also allows a digit at the start, which {@link #startsWithDigit} refuses. */
-	private static final Pattern NAME = Pattern.compile("[a-zA-Z_0-9]+");
 
 	/** Between a node that is added from the tree and the nodes above it. */
 	private static final int NODE_GAP = 40;
@@ -421,14 +418,9 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public String rename(Object element, String name) {
-			if (name.isEmpty()) {
-				return words.get("nameEmpty");
-			}
-			if (!NAME.matcher(name).matches()) {
-				return words.get("nameLetters");
-			}
-			if (startsWithDigit(name)) {
-				return words.get("nameDigit");
+			String problem = Names.problem(name, words);
+			if (problem != null) {
+				return problem;
 			}
 			String before = RenameField.nameOf(element);
 			try {
@@ -449,11 +441,6 @@ public class MEBNEditor extends JPanel {
 		public void say(String text) {
 			status.setText(text == null ? words.get("ready") : text);
 		}
-	}
-
-	/** With such a node or MFrag a model is saved without an error, and its file can't be opened again; the model's own name is changed. */
-	private static boolean startsWithDigit(String name) {
-		return name.charAt(0) >= '0' && name.charAt(0) <= '9';
 	}
 
 	private MFrag mfragOf(Node node) {
@@ -646,6 +633,7 @@ public class MEBNEditor extends JPanel {
 		showTools();
 		showNotices();
 		if (again) {
+			tellNodes(context); // their listeners were forgotten with the others
 			pluginNode = null; // its panel is the old plug-in's
 			readModel();
 			inspect(shownSelection);
@@ -824,9 +812,7 @@ public class MEBNEditor extends JPanel {
 	private void tellNodes(EditorContext context) {
 		for (MFrag mfrag : getModel().getDomainMFragList()) {
 			for (Node node : mfrag.getNodes()) {
-				if (node instanceof EditorContextAware) {
-					((EditorContextAware) node).setEditorContext(context);
-				}
+				PluginContext.setContext(node, context);
 			}
 		}
 	}
@@ -886,9 +872,14 @@ public class MEBNEditor extends JPanel {
 			if (!canImport(support)) {
 				return false;
 			}
-			Point where = support.getDropLocation().getDropPoint();
-			return context.drop(support.getTransferable(), where.getX(), where.getY());
+			return drop(support.getTransferable(), support.getDropLocation().getDropPoint());
 		}
+	}
+
+	/** @param where as Swing gives it, which is unlike a mouse event's place on a canvas that is zoomed */
+	boolean drop(Transferable data, Point where) {
+		Point place = UCanvas.toModelHitPoint(canvas, where.x, where.y);
+		return context.drop(data, place.getX(), place.getY());
 	}
 
 	/** What an MFrag has: "1 resident · 2 inputs · 2 context nodes · 3 variables". */
@@ -1005,6 +996,8 @@ public class MEBNEditor extends JPanel {
 		public void mouseClicked(MouseEvent e) {
 			if (tool == null) {
 				super.mouseClicked(e);
+			} else if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() > 1) {
+				return; // the first click of a double click has used the tool
 			} else if (SwingUtilities.isLeftMouseButton(e)) {
 				useTool(tool, e.getX(), e.getY());
 			} else if (SwingUtilities.isRightMouseButton(e)) {

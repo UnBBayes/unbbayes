@@ -4,6 +4,9 @@ import java.io.File;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.ResourceBundle;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
@@ -67,6 +70,8 @@ import unbbayes.util.Debug;
  * names the holder.
  */
 public class ModelController {
+
+	private static final Pattern FILE_NAME = Pattern.compile("[a-zA-Z_][a-zA-Z_0-9]*");
 
 	private static final ResourceBundle RESOURCE = unbbayes.util.ResourceController.newInstance()
 			.getBundle(unbbayes.controller.mebn.resources.Resources.class.getName());
@@ -453,11 +458,47 @@ public class ModelController {
 	}
 
 	/**
+	 * Whether a model with this name in it can be saved and opened again. Other names are saved without an error, and then
+	 * the file can't be read (#3243).
+	 *
+	 * @return whether it has only letters without accents, digits and _, and doesn't start with a digit
+	 */
+	public static boolean isFileName(String name) {
+		return name != null && FILE_NAME.matcher(name).matches();
+	}
+
+	private static void checkFileName(Node node) {
+		if (!isFileName(node.getName())) {
+			throw new IllegalArgumentException("A file can't have a node with this name: " + node.getName());
+		}
+	}
+
+	/** Puts a plug-in's node in the MFrag, or leaves nothing of it behind if the node refuses. */
+	private void addPluginNode(IMEBNPluginNode plugin, Node node, MFrag mfrag, double x, double y)
+			throws MFragDoesNotExistException {
+		Set<String> names = new HashSet<String>(model.getNamesUsed());
+		boolean added = false;
+		try {
+			node.setPosition(x, y);
+			mfrag.addNode(node);
+			plugin.onAddToMFrag(mfrag);
+			checkFileName(node); // only now, because it may have taken another name
+			added = true;
+		} finally {
+			if (!added) {
+				mfrag.takeOut(node);
+				model.getNamesUsed().retainAll(names);
+			}
+		}
+	}
+
+	/**
 	 * Puts a node that was made elsewhere, such as in a plug-in, in the current MFrag. A resident node keeps its name,
-	 * which must be free. A plug-in's node is told of its MFrag, and may take another name then.
+	 * which must be free. A plug-in's node is told of its MFrag, and may take another name then. If anything is thrown, the
+	 * model is as it was.
 	 *
 	 * @param node a node that is in no MFrag yet. MEBN's own nodes must be made for the current MFrag
-	 * @throws IllegalArgumentException   if it was made for another one
+	 * @throws IllegalArgumentException   if it was made for another one, or {@link #isFileName} refuses its name
 	 * @throws MFragDoesNotExistException if there is no current MFrag
 	 * @throws DuplicatedNameException    if something in the model, or for a variable in the MFrag, has the name
 	 * @throws ReservedWordException      if the file format or the knowledge base uses the word
@@ -466,15 +507,14 @@ public class ModelController {
 			throws MFragDoesNotExistException, DuplicatedNameException, ReservedWordException {
 		MFrag mfrag = currentMFrag();
 		if (node instanceof IMEBNPluginNode) {
-			node.setPosition(x, y);
-			mfrag.addNode(node);
-			((IMEBNPluginNode) node).onAddToMFrag(mfrag);
+			addPluginNode((IMEBNPluginNode) node, node, mfrag, x, y);
 			return;
 		}
 		if (node instanceof IMultiEntityNode && ((IMultiEntityNode) node).getMFrag() != mfrag
 				|| node instanceof OrdinaryVariable && ((OrdinaryVariable) node).getMFrag() != mfrag) {
 			throw new IllegalArgumentException(node + " was made for another MFrag than " + mfrag);
 		}
+		checkFileName(node);
 		if (node instanceof OrdinaryVariable) {
 			if (mfrag.getOrdinaryVariableByName(node.getName()) != null) {
 				throw new DuplicatedNameException(node.getName());

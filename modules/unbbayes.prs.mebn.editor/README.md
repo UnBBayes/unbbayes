@@ -21,7 +21,7 @@ The new editor for MEBN models, built piece by piece (#2206). The design is in
 ## Adding to the editor from a plug-in
 
 **Not public API yet:** these may change until MEBN 2.0 ships. The interfaces are in the MEBN module, in
-`unbbayes.gui.mebn.editor.extension`, and the extension points are in that module's `plugin.xml`.
+`unbbayes.gui.mebn.plugin`, and the extension points are in that module's `plugin.xml`.
 
 | Extension point | Interface | Parameters besides `class` |
 |---|---|---|

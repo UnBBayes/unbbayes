@@ -20,11 +20,11 @@ import org.java.plugin.registry.ExtensionPoint;
 import org.java.plugin.registry.PluginDescriptor;
 
 import unbbayes.gui.SvgIcons;
-import unbbayes.gui.mebn.editor.extension.EditorContextAware;
-import unbbayes.gui.mebn.editor.extension.EditorPanel;
-import unbbayes.gui.mebn.editor.extension.EditorTool;
-import unbbayes.gui.mebn.editor.extension.InspectorPanel;
-import unbbayes.gui.mebn.editor.extension.KnowledgeBaseSection;
+import unbbayes.gui.mebn.plugin.EditorContextAware;
+import unbbayes.gui.mebn.plugin.EditorPanel;
+import unbbayes.gui.mebn.plugin.EditorTool;
+import unbbayes.gui.mebn.plugin.InspectorPanel;
+import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
 import unbbayes.prs.Node;
 import unbbayes.prs.builder.INodeBuilder;
 import unbbayes.util.extension.PluginTexts;

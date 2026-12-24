@@ -1,4 +1,4 @@
-package unbbayes.gui.mebn.editor.extension;
+package unbbayes.gui.mebn.plugin;
 
 /**
  * Hears what changes in an editor. Each method does nothing by default. They run on the interface thread, after the

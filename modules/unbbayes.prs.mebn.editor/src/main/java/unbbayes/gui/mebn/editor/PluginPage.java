@@ -4,8 +4,8 @@ import java.awt.BorderLayout;
 
 import javax.swing.JPanel;
 
-import unbbayes.gui.mebn.editor.extension.EditorContext;
-import unbbayes.gui.mebn.editor.extension.EditorPanel;
+import unbbayes.gui.mebn.plugin.EditorContext;
+import unbbayes.gui.mebn.plugin.EditorPanel;
 
 /**
  * The place of a plug-in's tab. The plug-in makes its content the first time the user opens the tab, because reading an

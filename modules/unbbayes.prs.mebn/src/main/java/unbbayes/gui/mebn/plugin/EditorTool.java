@@ -1,4 +1,4 @@
-package unbbayes.gui.mebn.editor.extension;
+package unbbayes.gui.mebn.plugin;
 
 import unbbayes.prs.mebn.exception.MEBNException;
 
@@ -13,7 +13,8 @@ import unbbayes.prs.mebn.exception.MEBNException;
 public interface EditorTool {
 
 	/**
-	 * The user clicked an empty place on the canvas while the tool was on. It isn't called while editing is paused.
+	 * The user clicked an empty place on the canvas while the tool was on. A double click counts once. It isn't called while
+	 * editing is paused.
 	 *
 	 * @throws MEBNException if it can't be done; the editor shows the message in its status line
 	 */

@@ -1,4 +1,4 @@
-package unbbayes.gui.mebn.editor.extension;
+package unbbayes.gui.mebn.plugin;
 
 import java.util.List;
 
@@ -42,8 +42,13 @@ public interface EditorContext {
 	 *             made for {@link #getCurrentMFrag()}
 	 * @param x    where it goes on the canvas
 	 * @param y    where it goes on the canvas
-	 * @throws MEBNException         if there is no MFrag, or the node's name is taken or reserved; the model is as it was
-	 * @throws IllegalStateException if {@linkplain #isEditingPaused() editing is paused}
+	 * <p>
+	 * Whatever it throws, the model is as it was.
+	 *
+	 * @throws MEBNException            if there is no MFrag, or the node's name is taken, reserved, or can't be in a file: it
+	 *                                  may have letters without accents, digits and _, and not start with a digit
+	 * @throws IllegalArgumentException if the node was made for another MFrag, or no plug-in has registered its type
+	 * @throws IllegalStateException    if {@linkplain #isEditingPaused() editing is paused}
 	 */
 	void addNode(Node node, double x, double y) throws MEBNException;
 
@@ -64,13 +69,16 @@ public interface EditorContext {
 	/** @return whether nobody may change the model now, because a question about it is being answered */
 	boolean isEditingPaused();
 
-	/** @param listener is told of changes for as long as the editor is open, or until it is removed */
+	/**
+	 * @param listener is told of changes until it is removed, the editor closes, or the user reloads the plug-ins. A reload
+	 *                 makes new objects for tabs, tools and panels, and gives each node the context again, so add it there
+	 */
 	void addListener(EditorContextListener listener);
 
 	/** Takes a listener away. */
 	void removeListener(EditorContextListener listener);
 
-	/** @param handler is asked about what the user drops on the canvas, after the ones that were added before it */
+	/** @param handler is asked about what the user drops on the canvas, after the ones that were added before it; for as long as a listener */
 	void addDropHandler(CanvasDropHandler handler);
 
 	/** Takes a drop handler away. */
