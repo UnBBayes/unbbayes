@@ -35,6 +35,19 @@ function web(source: Answer, imported: Answer = () => Response.json({ id: 'n1', 
   return { fetcher, calls, names: () => calls.filter((c) => c.init?.method === 'PATCH').map((c) => JSON.parse(String(c.init!.body)).name), files: () => calls.filter((c) => c.url === '/api/networks/import').map((c) => (c.init!.body as FormData).get('file') as File) };
 }
 const refuse = () => Promise.reject(new TypeError('Failed to fetch'));
+/** Ten bytes, and then the connection is lost. */
+const cut = () => {
+  let sent = false;
+  return new Response(
+    new ReadableStream({
+      pull(controller) {
+        if (sent) controller.error(new TypeError('network error'));
+        else controller.enqueue(new Uint8Array(10));
+        sent = true;
+      },
+    }),
+  );
+};
 
 function show(w: ReturnType<typeof web>, model: typeof water | null = null, locale: 'en' | 'pt' = 'en') {
   const onOpened = vi.fn();
@@ -75,6 +88,8 @@ describe('fetchBytes', () => {
   it.each([
     ['no answer the page can read', refuse, true, { kind: 'blocked' }],
     ['a browser that is offline', refuse, false, { kind: 'offline' }],
+    ['a connection lost part-way', cut, true, { kind: 'broken' }],
+    ['a browser that goes offline part-way', cut, false, { kind: 'offline' }],
     ['an error status', () => new Response('', { status: 404 }), true, { kind: 'down', status: 404 }],
     ['more than the limit', () => new Response('x'.repeat(101)), true, { kind: 'too-large' }],
   ] as const)('tells %s', async (_, source, online, problem) => {
@@ -115,6 +130,30 @@ describe('the checks', () => {
 });
 
 describe('the dialog', () => {
+  it.each([
+    ['offline', refuse, false, "You're offline. Connect and try again."],
+    ['cut off part-way', cut, true, 'The connection was lost before the whole file arrived. Try again.'],
+  ] as const)('a download that is %s can be tried again', async (_, fails, online, message) => {
+    let up = false;
+    const w = web(() => (up ? new Response('packed') : fails()));
+    const model = pinned('packed', 'unpacked');
+    const connected = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
+    const { onOpened } = show(w, model);
+    fireEvent.click(screen.getByRole('button', { name: 'Open model' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(message);
+    connected.mockRestore();
+    up = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(onOpened).toHaveBeenCalledWith('n1', model));
+  });
+
+  it('says whose copy opens before it says how "this copy" differs', () => {
+    show(web(refuse), GALLERY.find((m) => m.id === 'win95pts')!);
+    const own = screen.getByText(/UnBBayes's own copy/);
+    const differs = screen.getByText(/^This copy comes from bnlearn/);
+    expect(own.compareDocumentPosition(differs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('shows the licence and credit first, and fetches nothing until Open model', async () => {
     const w = web(() => new Response(repo('examples/bn/net/asia.net')));
     const { onOpened } = show(w, asia);

@@ -48,6 +48,7 @@ export interface GalleryMessages {
   openAnyway: string;
   down: (status: string) => string;
   offline: string;
+  broken: string;
   blocked: string;
   blockedUrl: string;
   tooLarge: (size: string) => string;
@@ -112,6 +113,7 @@ const en: GalleryMessages = {
   openAnyway: 'Open it anyway',
   down: (status) => `The source didn't answer (${status}). Try again later, or download the file from its page.`,
   offline: "You're offline. Connect and try again.",
+  broken: 'The connection was lost before the whole file arrived. Try again.',
   blocked: "Your browser couldn't get the file: the source may not allow it, or may not be answering. Download the file from its page, then open it here. UnBBayes checks that it's the expected one.",
   blockedUrl: "Your browser couldn't get the file: the source may not allow it, or may not be answering. Download the file from its page, then open it here.",
   tooLarge: (size) => `The file is larger than ${size}, the most you can open here.`,
@@ -176,6 +178,7 @@ const pt: GalleryMessages = {
   openAnyway: 'Abrir mesmo assim',
   down: (status) => `A fonte não respondeu (${status}). Tente mais tarde ou baixe o arquivo pela página dela.`,
   offline: 'Você está sem conexão. Conecte-se e tente de novo.',
+  broken: 'A conexão caiu antes de o arquivo chegar inteiro. Tente de novo.',
   blocked: 'Seu navegador não conseguiu baixar o arquivo: a fonte pode não permitir ou pode não estar respondendo. Baixe o arquivo pela página da fonte e abra-o aqui. O UnBBayes confere se é o arquivo esperado.',
   blockedUrl: 'Seu navegador não conseguiu baixar o arquivo: a fonte pode não permitir ou pode não estar respondendo. Baixe o arquivo pela página da fonte e abra-o aqui.',
   tooLarge: (size) => `O arquivo tem mais de ${size}, o máximo que você pode abrir aqui.`,

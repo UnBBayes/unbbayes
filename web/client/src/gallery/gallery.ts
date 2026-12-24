@@ -46,6 +46,8 @@ export type FetchProblem =
   /** No answer that the page can read: the source refuses other sites' pages (CORS), or it doesn't answer. */
   | { kind: 'blocked' }
   | { kind: 'offline' }
+  /** The connection was lost after a part of the file had arrived, so the source does let us read it. */
+  | { kind: 'broken' }
   /** `everyone`: larger than anybody may open, not only a guest. */
   | { kind: 'too-large'; everyone?: true }
   /** The browser cannot compute a SHA-256: it does so only on https or localhost pages. */
@@ -70,7 +72,7 @@ export interface FetchOptions {
 const PRIVATE: RequestInit = { credentials: 'omit', referrerPolicy: 'no-referrer' };
 
 /** No answer that the page can read. The browser reports a site that refuses us, a dead one and a lost connection alike. */
-const unread = () => new FetchError(navigator.onLine ? { kind: 'blocked' } : { kind: 'offline' });
+const unread = () => new FetchError({ kind: navigator.onLine ? 'blocked' : 'offline' });
 
 /** Downloads a file in the browser. Throws a FetchError, or the AbortError when `signal` stops it. */
 export async function fetchBytes(url: string, options: FetchOptions): Promise<Uint8Array<ArrayBuffer>> {
@@ -107,8 +109,7 @@ export async function fetchBytes(url: string, options: FetchOptions): Promise<Ui
     }
   } catch (error) {
     signal?.throwIfAborted();
-    // the connection broke half-way
-    throw error instanceof FetchError ? error : unread();
+    throw error instanceof FetchError ? error : new FetchError({ kind: navigator.onLine ? 'broken' : 'offline' });
   }
   const bytes = new Uint8Array(size);
   let at = 0;
