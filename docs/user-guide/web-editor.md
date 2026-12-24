@@ -360,6 +360,9 @@ network's row on the start page.
   opened it, but people who joined stay. Somebody you removed can come back with a link that still works.
 - **View only.** Whoever can only view sees the beliefs and the tables but can't enter evidence. **View only** in the top bar has **Open a
   copy**: the copy is theirs, without the evidence, and the original stays as it is.
+- **Earlier versions** (#3885). The server keeps every edit, also of what was removed since. You and the people who can edit can read the
+  earlier versions, through the [REST API](../tutorials/web-rest.md) for example. Whoever can only view gets the network as it is now. To let somebody edit without
+  the earlier versions, [export the network](#copy-paste-export-and-print), open the file as a new network, and share that one.
 
 Everyone who has the network open sees each change at once, evidence included.
 

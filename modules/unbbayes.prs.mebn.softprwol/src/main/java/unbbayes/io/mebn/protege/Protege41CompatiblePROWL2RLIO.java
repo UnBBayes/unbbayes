@@ -62,6 +62,8 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 	public MultiEntityBayesianNetwork loadMebn(File file) throws IOException,
 			IOMebnException {
 		
+		this.refuseOtherFormat(file); // before Protege asks for its definitions
+		
 		OWLEditorKit kit = null;	// kit to extract ontology and fill storage implementor (of mebn)
 		
 		Debug.println("Load MEBN");

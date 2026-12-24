@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ServiceError, editorUrl, fetchInfo, type ServiceInfo } from '../api';
 import { forgetOtherAccounts } from '../home/recent';
 import type { Messages } from '../i18n';
+import { noticeAddress } from '../privacy/notice';
 import { forgetExpired } from '../protocol/unsent';
 import { AccountError, fetchAccount, type Account, type GuestLimit, type Outcome } from './account';
 import { fetchClaimable, type Claimable } from './claim';
@@ -57,6 +58,8 @@ export interface AccountContextValue {
   keptTimes: number;
   /** The address of this server's privacy notice; null if it has none (#3558). */
   privacyNotice: string | null;
+  /** The address of this server's terms of use (#3863), as the editor links it, or null. */
+  termsOfUse: string | null;
   /** This server counts page views (#1398). */
   countsVisits: boolean;
 }
@@ -79,6 +82,7 @@ const nothing: AccountContextValue = {
   legacyLinks: null,
   keptTimes: 0,
   privacyNotice: null,
+  termsOfUse: null,
   countsVisits: false,
 };
 
@@ -159,6 +163,7 @@ export function AccountProvider({
   const [keptTimes, setKeptTimes] = useState(0);
   const [legacyLinks, setLegacyLinks] = useState<ServiceInfo['legacyLinks'] | null>(null);
   const [privacyNotice, setPrivacyNotice] = useState<string | null>(null);
+  const [termsOfUse, setTermsOfUse] = useState<string | null>(null);
   const [countsVisits, setCountsVisits] = useState(false);
   const [shareWanted, setShareWanted] = useState(shareIsWanted);
   const wantShare = useCallback((wanted: boolean) => {
@@ -199,7 +204,10 @@ export function AccountProvider({
         return;
       }
       setLegacyLinks(info?.legacyLinks ?? null);
-      setPrivacyNotice((info?.signIn === true && info.privacyNotice) || null);
+      const address = info?.signIn === true && info.privacyNotice;
+      setPrivacyNotice(address ? noticeAddress(address, document.documentElement.lang) : null);
+      const terms = info?.signIn === true && info.termsOfUse;
+      setTermsOfUse(terms ? noticeAddress(terms, document.documentElement.lang) : null);
       setCountsVisits(Boolean(info?.analytics));
       if (info?.signIn !== true) {
         if (info) {
@@ -321,6 +329,7 @@ export function AccountProvider({
       legacyLinks,
       keptTimes,
       privacyNotice,
+      termsOfUse,
       countsVisits,
       explain: (error) => {
         if (error instanceof AccountError && error.code === 'recent_sign_in_required') {
@@ -335,7 +344,7 @@ export function AccountProvider({
     }),
     // go and reload are new functions on every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state, account, refresh, words, metLimit, refused, claimable, keptTimes, legacyLinks, shareWanted, wantShare, privacyNotice, countsVisits],
+    [state, account, refresh, words, metLimit, refused, claimable, keptTimes, legacyLinks, shareWanted, wantShare, privacyNotice, termsOfUse, countsVisits],
   );
 
   const closeKeep = () => {
@@ -369,7 +378,7 @@ export function AccountProvider({
     <AccountContext.Provider value={value}>
       {children}
       {state === 'on' && dialog && (
-        <SignInDialog messages={messages} account={account} reason={dialog} refresh={refresh} privacyNotice={privacyNotice}
+        <SignInDialog messages={messages} account={account} reason={dialog} refresh={refresh} privacyNotice={privacyNotice} termsOfUse={termsOfUse}
           onClose={() => {
             setDialog(null);
             wantShare(false);

@@ -104,7 +104,13 @@ json.dump(state, open(path, "w"))
 CURL = r'''#!/usr/bin/env python3
 import json, os, sys
 state = json.load(open(os.environ["STUB_STATE"]))
-if sys.argv[-1].endswith("/privacy/"):
+with open(os.environ["STUB_LOG"] + ".curl", "a") as log:
+    log.write(sys.argv[-1] + "\n")
+if sys.argv[-1].endswith("/terms"):
+    page = state.get("terms", "<h1>Termos de uso</h1>")
+    print(page.replace("ADDRESS", sys.argv[-1]))
+    sys.exit(0 if page else 22)
+if "/privacy" in sys.argv[-1]:
     page = state.get("notice", "<h1>Aviso de privacidade</h1>")
     print(page.replace("ADDRESS", sys.argv[-1]))
     sys.exit(0 if page else 22)
@@ -167,7 +173,7 @@ class SignInDeployTest(unittest.TestCase):
         full = {"PATH": "%s:%s" % (self.tmp / "bin", os.environ["PATH"]), "HOME": str(self.tmp), "PROJECT": "proj",
                 "STUB_LOG": str(self.log), "STUB_STATE": str(self.state_file)}
         if env.get("SIGN_IN") == "on" and "PREVIEW" in env:
-            full["PRIVACY_NOTICE"] = NOTICE  # what turning it on always needs; a test can give another one
+            full.update(PRIVACY_NOTICE="/privacy", ACCOUNT_PURGE="delete")  # what turning it on always needs; a test can give others
         full.update(env)
         result = subprocess.run([shell, "deploy/cloudrun/deploy.sh"], cwd=self.repo, env=full, capture_output=True, text=True)
         return result, [json.loads(line) for line in self.log.read_text().splitlines()]
@@ -284,23 +290,77 @@ class SignInDeployTest(unittest.TestCase):
         name = "UNBBAYES_WEB_AUTH_PRIVACY_NOTICE"
         on = {"PREVIEW": "v120", "SIGN_IN": "on", "GRACE_END": in_days(91), "LIVE_DATABASE": "1"}
         self.refused("needs PRIVACY_NOTICE", PRIVACY_NOTICE="", **on)
+        self.refused("brings the terms of use", PRIVACY_NOTICE=NOTICE, **on)
+        elsewhere = dict(PREVIEW="v120", LIVE_DATABASE="1", PRIVACY_NOTICE=NOTICE)
         for wrong in ("http://site.example/privacy/", "site.example/privacy/", "https://a|X=1", "https://a b"):
-            self.refused("a whole https address", PRIVACY_NOTICE=wrong, **on)
+            self.refused("or a whole https address", **{**elsewhere, "PRIVACY_NOTICE": wrong})
         self.refused("goes with a PREVIEW", PRIVACY_NOTICE=NOTICE, PROMOTE="v120")
         self.state(notice="")
-        self.refused("doesn't open. Publish it first", **on)
+        self.refused("doesn't open. Publish it first", **elsewhere)
         # 200 with the start page, as the web server answers for any address it doesn't know
         for other in ("<title>UnBBayes</title>", '<title>UnBBayes</title><link rel="canonical" href="ADDRESS">'):
             self.state(notice=other)
-            self.refused("says nothing about privacy", **on)
+            self.refused("isn't the privacy notice", **elsewhere)
         self.state(notice="<h1>PRIVACY notice</h1>")
         self.turn_on()
-        self.assertEqual(NOTICE, self.latest()["env"][name])
+        self.assertEqual("/privacy", self.latest()["env"][name])
         self.works(PREVIEW="v121", LIVE_DATABASE="1")
-        self.assertEqual(NOTICE, self.latest()["env"][name], "the next release keeps it")
+        self.assertEqual("/privacy", self.latest()["env"][name], "the next release keeps it")
         moved = "https://site.example/new/privacy/"
         self.works(PREVIEW="v122", PRIVACY_NOTICE=moved, LIVE_DATABASE="1")
         self.assertEqual(moved, self.latest()["env"][name])
+        self.assertEqual("/terms", self.latest()["env"]["UNBBAYES_WEB_AUTH_TERMS_OF_USE"], "and the terms stay")
+
+    def test_the_notice_in_the_program_is_read_on_the_preview_itself(self):
+        """/privacy (#3830) opens only once the preview runs; a placeholder answers 503 and is never promoted."""
+        name, asked = "UNBBAYES_WEB_AUTH_PRIVACY_NOTICE", self.tmp / "calls.log.curl"
+        on = dict(PREVIEW="v120", SIGN_IN="on", GRACE_END=in_days(91), LIVE_DATABASE="1", PRIVACY_NOTICE="/privacy")
+        self.works(**on)
+        self.assertEqual("/privacy", self.latest()["env"][name])
+        self.assertIn("https://v120---%s/privacy\n" % HOST, asked.read_text())
+        self.assertNotIn(PUBLIC + "/privacy", asked.read_text(), "the live version has no such page yet")
+        self.works(PROMOTE="v120")
+        self.works(PREVIEW="v121", LIVE_DATABASE="1")
+        self.assertEqual("/privacy", self.latest()["env"][name], "the next release keeps it")
+        for page, why in (("", "doesn't open"), ("<title>UnBBayes</title>", "isn't the privacy notice")):
+            self.state(notice=page)
+            self.refused(why, PROMOTE="v121")
+            for more in ({"PRIVACY_NOTICE": "/privacy"}, {}):  # given again, or kept from the live revision
+                result, _ = self.deploy(PREVIEW="v122", LIVE_DATABASE="1", **more)
+                self.assertEqual(1, result.returncode, result.stdout)
+                self.assertIn(why, result.stderr)
+                self.assertIn("with 0% traffic. Don't promote it", result.stderr)
+                self.assertNotIn("then:", result.stdout, "no command that promotes it")
+
+    def test_the_terms_of_use_come_with_the_notice_in_the_program(self):
+        """/terms (#3863): both pages are the public copy's, and neither goes live as a placeholder."""
+        name, on = "UNBBAYES_WEB_AUTH_TERMS_OF_USE", dict(SIGN_IN="on", GRACE_END=in_days(91), LIVE_DATABASE="1")
+        self.works(PREVIEW="other", PRIVACY_NOTICE=NOTICE, LIVE_DATABASE="1")
+        self.assertNotIn(name, self.latest()["env"], "another notice brings no terms of ours")
+        self.works(PREVIEW="v120", PRIVACY_NOTICE="/privacy", **on)
+        self.assertEqual("/terms", self.latest()["env"][name])
+        self.assertIn("https://v120---%s/terms\n" % HOST, (self.tmp / "calls.log.curl").read_text())
+        for page in ("", "<title>UnBBayes</title>"):
+            self.state(terms=page)
+            self.refused("terms of use", PROMOTE="v120")
+        self.state(terms="<h1>Terms of use</h1>")
+        state = self.state()
+        del state["revisions"][-1]["env"][name]
+        self.write(state)
+        self.refused("sign-in on and no terms of use", PROMOTE="v120")
+        state["revisions"][-1]["env"][name] = "https://site.example/terms/"
+        self.write(state)
+        self.refused("not its terms of use", PROMOTE="v120")
+        state["revisions"][-1]["env"][name] = "/terms"
+        self.write(state)
+        self.works(PROMOTE="v120")
+        self.works(PREVIEW="v121", LIVE_DATABASE="1")
+        self.assertEqual("/terms", self.latest()["env"][name], "the next release keeps them")
+
+    def test_the_notice_in_the_program_works_before_sign_in_goes_on(self):
+        self.works(PREVIEW="v120", PRIVACY_NOTICE="/privacy", LIVE_DATABASE="1")
+        self.assertEqual("/privacy", self.latest()["env"]["UNBBAYES_WEB_AUTH_PRIVACY_NOTICE"])
+        self.assertNotEqual("on", self.latest()["env"].get("UNBBAYES_WEB_AUTH_MODE"))
 
     def test_the_sign_in_preview_can_show_the_cookie_bar_and_leaves_no_notice_behind(self):
         name = "UNBBAYES_WEB_AUTH_PRIVACY_NOTICE"
@@ -315,6 +375,45 @@ class SignInDeployTest(unittest.TestCase):
         del state["revisions"][-1]["env"]["UNBBAYES_WEB_AUTH_PRIVACY_NOTICE"]
         self.write(state)
         self.refused("no privacy notice", PROMOTE="v120")
+
+    def test_deleted_accounts_are_removed_wherever_everybody_signs_in(self):
+        """The notice says that the empty record goes after 7 days, and the server keeps it by default (#3824)."""
+        purge, retention = "UNBBAYES_WEB_ACCOUNT_PURGE", "UNBBAYES_WEB_ACCOUNT_DELETE_RETENTION"
+        on = dict(PREVIEW="v120", SIGN_IN="on", GRACE_END=in_days(91), LIVE_DATABASE="1")
+        for wrong in ("", "list"):
+            self.refused("needs ACCOUNT_PURGE=delete", ACCOUNT_PURGE=wrong, **on)
+        # tried before, on another database: its zero days must not reach the live one
+        self.works(PREVIEW="signin", ACCOUNT_PURGE="delete", DATABASE_URL=OTHER_DB, DATABASE_USER="owner")
+        self.works(**on)
+        self.assertEqual("delete", self.latest()["env"][purge])
+        self.assertNotIn(retention, self.latest()["env"])
+        state = self.state()
+        for value in ("off", "list", None):
+            state["revisions"][-1]["env"].pop(purge, None)
+            state["revisions"][-1]["env"].update({} if value is None else {purge: value})
+            self.write(state)
+            self.refused("would keep a record of deleted accounts", PROMOTE="v120")
+        state["revisions"][-1]["env"][purge] = "delete"
+        self.write(state)
+        self.works(PROMOTE="v120")
+        self.refused("Later previews keep it", PREVIEW="v121", ACCOUNT_PURGE="delete", LIVE_DATABASE="1")
+        self.works(PREVIEW="v121", LIVE_DATABASE="1")
+        self.assertEqual("delete", self.latest()["env"][purge], "the next release keeps it")
+
+    def test_the_purge_of_accounts_is_tried_on_another_database_only(self):
+        purge, retention = "UNBBAYES_WEB_ACCOUNT_PURGE", "UNBBAYES_WEB_ACCOUNT_DELETE_RETENTION"
+        other = dict(PREVIEW="signin", DATABASE_URL=OTHER_DB, DATABASE_USER="owner")
+        for value in ("list", "delete"):
+            self.works(ACCOUNT_PURGE=value, **other)
+            self.assertEqual((value, "PT0S"), (self.latest()["env"][purge], self.latest()["env"][retention]))
+            self.refused("on another database", PREVIEW="signin", ACCOUNT_PURGE=value, LIVE_DATABASE="1")
+            self.refused("DATABASE_URL is the live database", PREVIEW="signin", ACCOUNT_PURGE=value, LIVE_DATABASE="1",
+                         DATABASE_URL=LIVE_DB, DATABASE_USER="owner")
+        self.refused('"list" or "delete"', ACCOUNT_PURGE="off", **other)
+        self.refused('"list" or "delete"', ACCOUNT_PURGE="delete", PROMOTE="v120")
+        self.works(PREVIEW="signin", LIVE_DATABASE="1")
+        self.assertEqual("off", self.latest()["env"][purge], "on the live database the preview removes nobody")
+        self.assertNotIn(retention, self.latest()["env"])
 
     def test_the_rest_api_goes_on_and_off_together_with_sign_in(self):
         """API tokens work only on /api/v1, and without accounts it must not be open to everybody (#3696)."""
@@ -366,6 +465,39 @@ class SignInDeployTest(unittest.TestCase):
             self.refused("needs GRACE_END", PREVIEW="v120", SIGN_IN="on", GRACE_END=wrong, LIVE_DATABASE="1")
         for right in (90, 100):
             self.works(PREVIEW="v120", SIGN_IN="on", GRACE_END=in_days(right), LIVE_DATABASE="1")
+
+    def test_the_end_date_is_still_90_days_away_when_sign_in_goes_on(self):
+        """The preview may be days old when it is promoted (#3859)."""
+        name = "UNBBAYES_WEB_AUTH_LEGACY_GRACE_END"
+        self.works(PREVIEW="v120", SIGN_IN="on", GRACE_END=in_days(92), LIVE_DATABASE="1")
+
+        def ends(days, told=None):
+            state = self.state()
+            state["revisions"][-1]["env"][name] = "" if days is None else in_days(days)
+            state["revisions"][0]["env"][name] = "" if told is None else in_days(told)
+            self.write(state)
+
+        ends(89)
+        self.refused("89 days from now", PROMOTE="v120")
+        self.assertEqual("r1", self.state()["live"])
+        ends(None)
+        self.refused("no GRACE_END", PROMOTE="v120")
+        ends(0, told=0)
+        self.refused("0 days from now", PROMOTE="v120")
+        ends(40, told=40)  # from an earlier time with sign-in on: people were told this date
+        self.works(PROMOTE="v120")
+        state = self.state()
+        state["live"] = "r1"
+        self.write(state)
+        ends(90)
+        self.works(PROMOTE="v120")
+        # a later release, while sign-in is on: the date stays, however near it is
+        state = self.state()
+        state["revisions"][-1]["env"][name] = in_days(3)
+        self.write(state)
+        self.works(PREVIEW="v121", LIVE_DATABASE="1")
+        self.works(PROMOTE="v121")
+        self.assertEqual(in_days(3), self.latest()["env"][name])
 
     def test_an_end_date_that_people_were_told_before_stays_valid(self):
         state = self.state()

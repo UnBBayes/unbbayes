@@ -37,6 +37,10 @@ public class ControllerResources_pt extends ListResourceBundle {
 		{"statusEvidenceException","Evidências não consistentes ou underflow"},
 		{"statusError","Erro!"},
 		{"compileUnsupportedNodes","O algoritmo de inferência selecionado não consegue compilar esta rede. Ela provavelmente contém um tipo de nó que o algoritmo não suporta (por exemplo, um nó contínuo)."},
+		// MessageFormat, {0} o nome da árvore de junção: o que fazer com uma rede que o algoritmo não consegue calcular (#3847)
+		{"distributionRefusedCompile","Abra Opções Globais (a engrenagem na barra de ferramentas), escolha \"{0}\" em Algoritmo de Inferência e clique em Confirmar. Depois compile a rede de novo."},
+		{"distributionRefusedPropagate","Retorne ao modo de edição e abra Opções Globais (a engrenagem na barra de ferramentas). Escolha \"{0}\" em Algoritmo de Inferência e clique em Confirmar. Depois compile a rede de novo."},
+		{"distributionRefusedChoose","A opção \"{0}\" continua selecionada."},
 		{"compileAlgorithm","Algoritmo selecionado:"},
 		{"compileNodeTypes","Tipos de nó não suportados:"},
 		{"printLogToolTip","Imprimir o log de compilação"},

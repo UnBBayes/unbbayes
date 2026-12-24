@@ -3,8 +3,12 @@ package unbbayes.prs.mebn.ssbn;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
@@ -13,7 +17,9 @@ import unbbayes.io.log.SSBNTextLogManager;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ILikelihoodExtractor;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.LikelihoodExtractor;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
@@ -23,6 +29,7 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.ssbn.exception.ImpossibleNumbersException;
 import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.prs.mebn.ssbn.util.ISSBNDescriptionFiller;
@@ -244,50 +251,88 @@ public class SSBN {
 	}
 	
 	/**
-	 * Propagate the findings 
-	 * 
-	 * Pre-Requisite: 
-	 * - All the nodes of the list of findings have only one actual value
+	 * Enters the findings of the knowledge base, without propagating them: {@link #addFindings(Map)} with no other findings.
+	 *
+	 * @throws SSBNNodeGeneralException if a finding can't be entered
 	 */
 	public void addFindings() throws SSBNNodeGeneralException{
+		addFindings(Collections.<TreeVariable, Integer>emptyMap());
+	}
+
+	/**
+	 * Enters the findings of the knowledge base and more findings, without propagating them. The algorithm must have no findings yet: it has just
+	 * compiled, or was reset.
+	 * <p>
+	 * Each finding is entered as its own kind, so the order of the findings says nothing (#3482). New probabilities for a node (see
+	 * {@link NewProbabilities}) become a likelihood, which depends on the probabilities that all the other evidence gives the node. So that evidence is
+	 * propagated once first, as Core does it, and <code>more</code> has to come here instead of being added later.
+	 * 
+	 * @param more the index of the observed state of other nodes, such as what the user tries on an answer; such a node ignores the knowledge base
+	 * @throws ImpossibleNumbersException if a node got a number for a state that the other evidence makes impossible
+	 * @throws SSBNNodeGeneralException if another finding can't be entered
+	 */
+	public void addFindings(Map<? extends TreeVariable, Integer> more) throws SSBNNodeGeneralException{
+		
+		Map<SimpleSSBNNode, float[]> ratios = new IdentityHashMap<SimpleSSBNNode, float[]>();
+		IInferenceAlgorithm algorithm = getAlgorithm();
+		if (algorithm instanceof JunctionTreeAlgorithm) {
+			// everything below is a likelihood when the algorithm gets it, whatever an earlier question left there
+			boolean uncertain = false;
+			List<SimpleSSBNNode> newProbabilities = new ArrayList<SimpleSSBNNode>();
+			for (SimpleSSBNNode finding : findingList) {
+				if (finding.getProbNode() != null && !more.containsKey(finding.getProbNode())) {
+					uncertain |= finding.getState() instanceof SoftEvidenceEntity;
+					if (NewProbabilities.areGivenTo(finding)) {
+						newProbabilities.add(finding);
+					}
+				}
+			}
+			if (uncertain) {
+				((JunctionTreeAlgorithm) algorithm).setLikelihoodExtractor(JunctionTreeAlgorithm.DEFAULT_LIKELIHOOD_EXTRACTOR);
+			}
+			if (!newProbabilities.isEmpty()) {
+				algorithm.reset(); // the first reset after a compilation keeps the tables that the one below goes back to
+				try {
+					enter(more, new HashSet<SimpleSSBNNode>(newProbabilities), ratios);
+					algorithm.propagate();
+					for (SimpleSSBNNode finding : newProbabilities) {
+						ratios.put(finding, new NewProbabilities(finding, finding.getProbNode()).ratioTo(finding.getProbNode()));
+					}
+				} finally {
+					algorithm.reset(); // it also removes the virtual nodes
+				}
+			}
+		}
+		enter(more, Collections.<SimpleSSBNNode>emptySet(), ratios);
+		setState(State.WITH_FINDINGS); 
+		
+	}
+	
+	/**
+	 * Enters findings.
+	 *
+	 * @param more    the observed states that aren't in the knowledge base
+	 * @param leftOut findings of the knowledge base to leave out
+	 * @param ratios  what to enter for new probabilities
+	 */
+	private void enter(Map<? extends TreeVariable, Integer> more, Set<SimpleSSBNNode> leftOut, Map<SimpleSSBNNode, float[]> ratios)
+			throws SSBNNodeGeneralException {
 		
 		for(SimpleSSBNNode findingNode: findingList){
 			
-			if(findingNode.getProbNode()!=null){ //Not all findings nodes are at the network. 
+			//Not all findings nodes are at the network. 
+			if(findingNode.getProbNode()!=null && !leftOut.contains(findingNode) && !more.containsKey(findingNode.getProbNode())){
 				TreeVariable node = findingNode.getProbNode();
 
 				Entity state = findingNode.getState(); 
 				if (state instanceof SoftEvidenceEntity) {
-					
-					// this is not a hard evidence.
-					IInferenceAlgorithm algorithm = getAlgorithm();
-					if (algorithm instanceof JunctionTreeAlgorithm) {
-						// configure algorithm for soft/likelihood evidence
-						((JunctionTreeAlgorithm) algorithm).setLikelihoodExtractor(((SoftEvidenceEntity) state).getLikelihoodExtractor());
+					float[] ratio = ratios.get(findingNode);
+					// an algorithm that isn't a junction tree takes the numbers as they are
+					node.addLikeliHood(ratio != null ? ratio : NewProbabilities.numbersOf((SoftEvidenceEntity) state, node.getStatesSize()));
+					ILikelihoodExtractor kind = ((SoftEvidenceEntity) state).getLikelihoodExtractor();
+					if (getAlgorithm() instanceof JunctionTreeAlgorithm && ratio == null && kind != null && !(kind instanceof LikelihoodExtractor)) {
+						node.addLikeliHood(kind.extractLikelihoodRatio(getNetwork(), node)); // a kind of a plug-in
 					}
-					
-					// convert list of Float to array of float
-					List<Float> evidence = ((SoftEvidenceEntity) state).getSoftEvidence();
-					float[] likelihood = new float[node.getStatesSize()];	// this code is assuming that this initializes array with zeros
-					float sum = 0f;
-					for (int i = 0; i < likelihood.length; i++) {
-						if (i < evidence.size()) {
-							float value = evidence.get(i);
-							likelihood[i] = value;
-							sum += value;
-						} else if (sum < 1f) {
-							// evidence did not sum to 1 and it's smaller than the actual number of states of node
-							// fill undeclared states with remaining value (i.e. 1-sum) uniformly
-							likelihood[i] = (1f-sum)/(likelihood.length - evidence.size());
-						} else {
-							// evidence was smaller than number of states of this node, and the sum exceeded 1, so the rest will be filled with 0 (default value)
-							break;
-						}
-					}
-					
-					// set soft/likelihood evidence
-					node.addLikeliHood(likelihood);
-					
 				} else {
 					// default is hard evidence
 					String nameState = state.getName();
@@ -308,9 +353,32 @@ public class SSBN {
 			}
 			
 		}
-		
-		setState(State.WITH_FINDINGS); 
-		
+		for (Map.Entry<? extends TreeVariable, Integer> each : more.entrySet()) {
+			each.getKey().addFinding(each.getValue());
+		}
+	}
+	
+	/**
+	 * The nodes that didn't end on the probabilities that the user gave them, to call after the propagation. That happens when there are several: each
+	 * is set by itself, and together they move each other (#3482). A node that was observed since then isn't here.
+	 *
+	 * @return those with a state that is more than {@link NewProbabilities#TOLERANCE} away, the largest difference first; empty for none
+	 */
+	public List<NewProbabilities> getMissedNumbers() {
+		List<NewProbabilities> missed = new ArrayList<NewProbabilities>();
+		for (SimpleSSBNNode finding : findingList) {
+			if (finding.getProbNode() == null || !NewProbabilities.areGivenTo(finding)) {
+				continue;
+			}
+			Node inNetwork = getNetwork() == null ? null : getNetwork().getNode(finding.getProbNode().getName());
+			TreeVariable node = inNetwork instanceof TreeVariable ? (TreeVariable) inNetwork : finding.getProbNode();
+			NewProbabilities numbers = new NewProbabilities(finding, node);
+			if ((!node.hasEvidence() || node.hasLikelihood()) && numbers.isMissed(numbers.getFarthestState())) {
+				missed.add(numbers);
+			}
+		}
+		missed.sort(Comparator.comparing(NewProbabilities::getLargestDifference).reversed());
+		return missed;
 	}
 	
 	public State getState() {

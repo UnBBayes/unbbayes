@@ -363,6 +363,9 @@ linha da rede na página inicial.
   que o abriram, mas quem participa continua. Alguém que você removeu pode voltar com um link que ainda funciona.
 - **Só leitura.** Quem só pode ver enxerga as crenças e as tabelas, mas não pode informar evidências. **Só leitura**, na barra superior, tem **Abrir
   uma cópia**: a cópia é da pessoa, sem as evidências, e a original fica como está.
+- **Versões anteriores** (#3885). O servidor guarda todas as edições, também do que foi removido depois. Você e quem pode editar podem ler as versões
+  anteriores, por exemplo pela [API REST](tutorial-web-api-rest.md). Quem só pode ver recebe a rede como ela está agora. Para deixar alguém editar sem as
+  versões anteriores, [exporte a rede](#copiar-colar-exportar-e-imprimir), abra o arquivo como uma rede nova e compartilhe essa.
 
 Todos que estão com a rede aberta veem cada mudança na hora, inclusive as evidências.
 

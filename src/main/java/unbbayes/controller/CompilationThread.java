@@ -57,12 +57,12 @@ public class CompilationThread implements Runnable {
 			return; // nothing to compile, as in NetworkController.compileNetwork()
 		}
 		final long ini = System.currentTimeMillis();
-		SwingThreads.runAndWait(new Runnable() {
-			public void run() {
-				sen.prepareCompilation();
-			}
-		});
 		try {
+			SwingThreads.runAndWait(new Runnable() {
+				public void run() {
+					sen.prepareCompilation();
+				}
+			});
 			sen.runCompilation();
 		} catch (final Exception e) {
 			SwingThreads.runAndWait(new Runnable() {

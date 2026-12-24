@@ -81,7 +81,8 @@ Knowing only a range isn't the same as observing the value. With whole numbers, 
 
 With smoke, the usual 32 steps are 0.33 percentage points off, and 4 steps are 0.97 off. The exact value was calculated without
 UnBBayes, by numerical integration. **In another model it can be much more,** above all if only a few steps
-hold nearly all of the probability after what was observed. To see how much the steps matter, ask again with more of them.
+hold nearly all of the probability after what was observed. In a long chain of numbers, observations far from what was expected do
+that easily. To see how much the steps matter, ask again with more of them.
 
 **An average and a chance** have the label of the answer. One **end of *9 of 10 cases*** can also be approximate because hardly any
 value is probable near it: then a tiny difference moves it far, and more steps don't help.
@@ -115,6 +116,22 @@ the rest goes into extra lines.
 
 If UnBBayes can't read a distribution, for example one from a later version, the file still opens. The node then has the states and the
 table of the file, and a warning says so. If you save the file after that, the distribution is gone.
+
+## Which algorithms can calculate a number
+
+**Only *Junction tree* can.** It is the one that UnBBayes uses when you haven't chosen another. The others would take the steps of a number
+for ordinary states, so they refuse any network with a table that comes from a distribution. That includes the algorithms of the plug-ins,
+such as *Maximum a Posteriori*, *Likelihood weighting* and *Gibbs*. Nothing changes in your network, and the message names the
+algorithm and a node:
+
+> "Maximum a Posteriori" can't calculate this network, because the table of Temperature comes from a distribution. Only "Junction tree"
+> can do that.
+>
+> Open Global Option (the gear in the toolbar), choose "Junction tree" under Inference Algorithm and press Confirm. Then compile the
+> network again.
+
+A program that calls an algorithm's `run()` itself gets no such message. It can ask `DistributionRefusedException.check(network, algorithm)`
+first.
 
 ## What isn't possible
 

@@ -3,6 +3,7 @@ package unbbayes.controller;
 import java.awt.Cursor;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.text.MessageFormat;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +36,7 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.Network;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.DistributionRefusedException;
 import unbbayes.prs.bn.resources.BnResources;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.hybridbn.CNNormalDistribution;
@@ -200,6 +202,9 @@ public class SENController {
 	 * Reset the beliefs for the prior probabilities.
 	 */
 	public void initialize() {
+		if (refusesToCalculate()) {
+			return;
+		}
 		try {
 			this.getInferenceAlgorithm().reset();
 			showFindings(false);
@@ -214,6 +219,9 @@ public class SENController {
 	 * Reset the belief of the selected node.
 	 */
 	public void removeEvidence(Node node) {
+		if (refusesToCalculate()) {
+			return;
+		}
 		try {
 			if (node != null) {
 				if (node instanceof TreeVariable) {
@@ -267,9 +275,64 @@ public class SENController {
 	}
 
 	/**
+	 * Before anything of a compiled network is calculated again: tells the user if the algorithm can't do it (#3847).
+	 * @return true if so. Then nothing may change
+	 */
+	private boolean refusesToCalculate() {
+		return refuses(getInferenceAlgorithm(), "distributionRefusedPropagate");
+	}
+
+	/**
+	 * Before another algorithm is chosen: if the network is compiled and that one can't calculate it, tells the user (#3847).
+	 * @return true if so. Then the one that is chosen has to stay
+	 */
+	public boolean refusesChoice(IInferenceAlgorithm wanted) {
+		IInferenceAlgorithm now = getInferenceAlgorithm();
+		return screen.isCompiled() && refuses(wanted, now != null && now.getClass() == JunctionTreeAlgorithm.class
+				? "distributionRefusedChoose" : "distributionRefusedCompile");
+	}
+
+	private boolean refuses(IInferenceAlgorithm algorithm, String whatToDo) {
+		try {
+			DistributionRefusedException.check(singleEntityNetwork, algorithm);
+			return false;
+		} catch (DistributionRefusedException e) {
+			getErrorReporter().showError(resource.getString("statusError"), refusal(e, whatToDo));
+			return true;
+		}
+	}
+
+	/** @return the message and the line that fits the place, both broken for a message box, which doesn't do that */
+	private static String refusal(DistributionRefusedException e, String whatToDo) {
+		String junctionTree = new JunctionTreeAlgorithm().getName(); // as the options show it
+		return broken(e.getMessage()) + "\n\n" + broken(MessageFormat.format(resource.getString(whatToDo), junctionTree));
+	}
+
+	/** @return the text with a line break before the word that would pass 80 characters */
+	private static String broken(String text) {
+		StringBuilder ret = new StringBuilder();
+		int length = 0;
+		for (String word : text.split(" ")) {
+			if (length > 0 && length + 1 + word.length() > 80) {
+				ret.append('\n');
+				length = 0;
+			} else if (length > 0) {
+				ret.append(' ');
+				length++;
+			}
+			ret.append(word);
+			length += word.length();
+		}
+		return ret.toString();
+	}
+
+	/**
 	 * Propagates the network's evidences.
 	 */
 	public void propagate() {
+		if (refusesToCalculate()) {
+			return;
+		}
 		//by young4
 		boolean bReset = false;
 		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
@@ -355,8 +418,8 @@ public class SENController {
 	 */
 	public boolean compileNetwork() {
 		long ini = System.currentTimeMillis();
-		prepareCompilation();
 		try {
+			prepareCompilation();
 			runCompilation();
 		} catch (Exception e) {
 			compilationFailed(e);
@@ -370,8 +433,11 @@ public class SENController {
 	 * First step of {@link #compileNetwork()}: shows the wait cursor and resets the node
 	 * copies and the evidence tree to the current network. Touches Swing, so it must run
 	 * on the event dispatch thread (issue #117).
+	 * @throws DistributionRefusedException if the algorithm can't calculate the network (#3847). Then nothing has changed,
+	 * and {@link #compilationFailed(Exception)} is next
 	 */
 	public void prepareCompilation() {
+		DistributionRefusedException.check(singleEntityNetwork, getInferenceAlgorithm());
 		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		
 		// Make sure the copy of the nodes is updated due to changes in the network. (only possible in the edition mode).
@@ -390,6 +456,7 @@ public class SENController {
 	 * @throws Exception whatever the inference algorithm throws
 	 */
 	public void runCompilation() throws Exception {
+		DistributionRefusedException.check(singleEntityNetwork, getInferenceAlgorithm());
 		singleEntityNetwork.resetEvidences();
 		this.getInferenceAlgorithm().setNetwork(singleEntityNetwork);
 		// make sure the GUI updates which used to be hard-coded in JunctionTreeAlgorithm
@@ -404,8 +471,9 @@ public class SENController {
 	 */
 	public void compilationFailed(Exception e) {
 		Debug.println(getClass(), "Error compiling network", e);
-		getErrorReporter().showError(resource.getString("statusError"),
-				compilationErrorMessage(e, singleEntityNetwork, getInferenceAlgorithm()));
+		getErrorReporter().showError(resource.getString("statusError"), e instanceof DistributionRefusedException
+				? refusal((DistributionRefusedException) e, "distributionRefusedCompile")
+				: compilationErrorMessage(e, singleEntityNetwork, getInferenceAlgorithm()));
 		screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 	}
 

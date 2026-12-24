@@ -16,6 +16,7 @@ import java.util.regex.Pattern;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;
@@ -64,6 +65,11 @@ public class AuthProperties {
 		}
 	}
 
+	/** The value of {@code privacy-notice} that stands for this server's own page, {@code PrivacyPage} (#3830). */
+	public static final String OWN_NOTICE = "/privacy";
+	/** The value of {@code terms-of-use} that stands for this server's own page, {@code TermsPage} (#3863). */
+	public static final String OWN_TERMS = "/terms";
+
 	private final AuthMode mode;
 	private final List<Provider> providers = new ArrayList<>();
 	private final String baseUrl;
@@ -72,6 +78,7 @@ public class AuthProperties {
 	private final boolean hasDatabase;
 	private final String legacyGraceEnd;
 	private final String privacyNotice;
+	private final String termsOfUse;
 
 	public AuthProperties(ConfigurableEnvironment env) {
 		this.mode = AuthMode.parse(env.getProperty(PREFIX + "mode"));
@@ -89,6 +96,7 @@ public class AuthProperties {
 		this.address = env.getProperty("server.address", "");
 		this.legacyGraceEnd = text(env.getProperty(PREFIX + "legacy-grace-end"));
 		this.privacyNotice = text(env.getProperty(PREFIX + "privacy-notice"));
+		this.termsOfUse = text(env.getProperty(PREFIX + "terms-of-use"));
 		this.hasDatabase = !text(env.getProperty("spring.datasource.url")).isEmpty();
 	}
 
@@ -150,11 +158,30 @@ public class AuthProperties {
 
 	/**
 	 * The address of this server's privacy notice ({@code unbbayes.web.auth.privacy-notice}, #3558), which the editor links
-	 * from its footer, its cookie bar and the sign-in dialog. Empty while the operator has set none, and always with
+	 * from its footer, its cookie bar and the sign-in dialog; {@link #OWN_NOTICE} for the page this server has itself. Empty while the operator has set none, and always with
 	 * sign-in off: the editor then shows neither the footer nor the bar, since they would link to nothing.
 	 */
 	public Optional<String> privacyNotice() {
 		return enabled() && !privacyNotice.isEmpty() ? Optional.of(privacyNotice) : Optional.empty();
+	}
+
+	/** True if this server shows the notice of the project's public copy itself (#3830), with sign-in on or off. */
+	public static boolean isOwnNotice(Environment env) {
+		return OWN_NOTICE.equals(text(env.getProperty(PREFIX + "privacy-notice")));
+	}
+
+	/**
+	 * The address of this server's terms of use ({@code unbbayes.web.auth.terms-of-use}, #3863), which the editor links from
+	 * its footer, its Help menu and the sign-in dialog; {@link #OWN_TERMS} for the page this server has itself. Empty while
+	 * the operator has set none, and always with sign-in off: the editor then says nothing about terms.
+	 */
+	public Optional<String> termsOfUse() {
+		return enabled() && !termsOfUse.isEmpty() ? Optional.of(termsOfUse) : Optional.empty();
+	}
+
+	/** True if this server shows the terms of the project's public copy itself (#3863), with sign-in on or off. */
+	public static boolean isOwnTerms(Environment env) {
+		return OWN_TERMS.equals(text(env.getProperty(PREFIX + "terms-of-use")));
 	}
 
 	/**
@@ -189,9 +216,15 @@ public class AuthProperties {
 			throw new IllegalStateException("unbbayes.web.auth.mode=on needs unbbayes.web.auth.base-url, this server's "
 					+ "public address with no path, for example https://web.example.org (http only on this computer).");
 		}
-		if (!privacyNotice.isEmpty() && !isSecureUrl(privacyNotice)) {
+		if (!privacyNotice.isEmpty() && !privacyNotice.equals(OWN_NOTICE) && !isSecureUrl(privacyNotice)) {
 			throw new IllegalStateException("unbbayes.web.auth.privacy-notice must be the whole address of this server's privacy "
-					+ "notice, for example https://example.org/privacy (http only on this computer).");
+					+ "notice, for example https://example.org/privacy (http only on this computer). Only the project's public copy "
+					+ "uses " + OWN_NOTICE + ", its own page.");
+		}
+		if (!termsOfUse.isEmpty() && !termsOfUse.equals(OWN_TERMS) && !isSecureUrl(termsOfUse)) {
+			throw new IllegalStateException("unbbayes.web.auth.terms-of-use must be the whole address of this server's terms of "
+					+ "use, for example https://example.org/terms (http only on this computer). Only the project's public copy "
+					+ "uses " + OWN_TERMS + ", its own page.");
 		}
 		legacyGraceEnd(); // a typo must not leave the networks open for ever, or close them early
 		boolean noOrigins = allowedOrigins == null || allowedOrigins.length == 0

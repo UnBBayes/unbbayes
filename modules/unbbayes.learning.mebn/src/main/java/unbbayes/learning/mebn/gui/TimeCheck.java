@@ -170,6 +170,11 @@ final class TimeCheck {
 		askedWith = settings;
 	}
 
+	/** The tables that the last question was about are these now: only the choices for them were changed, and {@link #askFor} compares those. */
+	void readAs(Object tables) {
+		askedOf = tables;
+	}
+
 	/** Asks for these choices and settings. */
 	void ask(JSONObject choices, final LearnSettings settings) {
 		stop();

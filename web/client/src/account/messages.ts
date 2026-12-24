@@ -117,6 +117,8 @@ export interface AccountMessages {
   failed: string;
   guestBannerLabel: string;
   guestBanner: (days: number) => string;
+  /** Links the privacy notice's section on guests. */
+  guestLearnMore: string;
   networksUsed: (used: number, most: number) => string;
   signInToKeep: string;
   /** The limit a guest met and what signing in changes, with this server's own numbers. */
@@ -329,6 +331,7 @@ const en: AccountMessages = {
   guestBanner: (days) =>
     `You're using UnBBayes as a guest. Networks you make here are kept for ${days} ${days === 1 ? 'day' : 'days'} after your last edit, in this browser only.`,
   networksUsed: (used, most) => `${used} of ${most} networks used.`,
+  guestLearnMore: 'Learn more',
   signInToKeep: 'Sign in to keep them',
   limit: {
     networks: (g) =>
@@ -397,7 +400,7 @@ const en: AccountMessages = {
   share: 'Share',
   shareSignIn: 'Sign in to share this network with links and roles.',
   shareTitle: (name) => `Share "${name}"`,
-  shareAbout: 'Anyone with a link can view or edit the network, as the link says, without signing in.',
+  shareAbout: 'Anyone with a link can view or edit the network, as the link says, without signing in. They can also copy the network and pass the link on. Copies stay, even after you revoke the link or delete the network.',
   links: 'Links',
   people: 'People',
   newLink: 'New link',
@@ -578,6 +581,7 @@ const pt: AccountMessages = {
   guestBanner: (days) =>
     `Você está usando o UnBBayes como visitante. As redes que você cria aqui ficam guardadas por ${days} ${days === 1 ? 'dia' : 'dias'} depois da última edição, só neste navegador.`,
   networksUsed: (used, most) => `${used} de ${most} redes usadas.`,
+  guestLearnMore: 'Saiba mais',
   signInToKeep: 'Entrar para mantê-las',
   limit: {
     networks: (g) =>
@@ -647,7 +651,7 @@ const pt: AccountMessages = {
   share: 'Compartilhar',
   shareSignIn: 'Entre para compartilhar esta rede com links e papéis.',
   shareTitle: (name) => `Compartilhar "${name}"`,
-  shareAbout: 'Quem tiver um link pode ver ou editar a rede, conforme o link, sem entrar em uma conta.',
+  shareAbout: 'Quem tiver um link pode ver ou editar a rede, conforme o link, sem entrar em uma conta. Também pode copiar a rede e repassar o link. As cópias continuam existindo, mesmo depois que você revoga o link ou exclui a rede.',
   links: 'Links',
   people: 'Pessoas',
   newLink: 'Novo link',

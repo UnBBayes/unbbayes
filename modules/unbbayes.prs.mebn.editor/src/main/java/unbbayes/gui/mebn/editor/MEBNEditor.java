@@ -643,7 +643,16 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void savePicture() {
-			classic.savePicture(map.picture());
+			MEBNEditor.this.savePicture();
+		}
+	}
+
+	/** Saves the whole map, or all the nodes of the open MFrag. */
+	private void savePicture() {
+		if (isMap()) {
+			beliefs.getFiles().savePicture(map.picture(), getModel().getName());
+		} else {
+			beliefs.getFiles().savePicture(AnswerFiles.pictureOf(canvas, UIScale.scale(24)), controller.getCurrentMFrag().getName());
 		}
 	}
 
@@ -665,13 +674,8 @@ public class MEBNEditor extends JPanel {
 				log.setToolTipText(words.get("noLog"));
 			}
 		} else {
-			item(menu, "savePicture", () -> {
-				if (isMap()) {
-					classic.savePicture(map.picture());
-				} else {
-					classic.savePicture(canvas);
-				}
-			}).setEnabled(controller.getCurrentMFrag() != null && (!isMap() || map.hasPicture()));
+			item(menu, "savePicture", this::savePicture)
+					.setEnabled(controller.getCurrentMFrag() != null && (isMap() ? map.hasPicture() : canvas.getContentBounds() != null));
 		}
 		JMenuItem options = item(menu, "options", this::showOptions);
 		if (isPaused()) {
