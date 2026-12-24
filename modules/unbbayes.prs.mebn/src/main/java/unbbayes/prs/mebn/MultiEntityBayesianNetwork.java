@@ -114,6 +114,10 @@ public class MultiEntityBayesianNetwork extends Network {
 	public void startTrackingChanges() {
 		if (savedContent == null) {
 			savedContent = contentNow();
+			if (savedContent.equals(MTheoryContent.unknown())) {
+				// nothing could tell a later change, so it counts as changed until it is saved (#3314)
+				savedContent = MTheoryContent.neverSaved();
+			}
 		}
 	}
 
