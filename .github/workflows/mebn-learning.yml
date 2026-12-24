@@ -13,6 +13,8 @@ on:
     paths:
       - 'python/mebn-learning/**'
       - 'examples/mebn/**'  # the coverage tests read the published MTheories
+      - 'docs/tutorials/mebn-learning-own-data.md'  # tests/test_tutorial_own_data.py runs these two pages
+      - 'docs/pt/mebn-learning-seus-dados.md'
       - '.github/workflows/mebn-learning.yml'
   pull_request:
     # opened/synchronize as by default, plus the draft switches: a draft runs only lint, and marking it ready
@@ -22,6 +24,8 @@ on:
     paths:
       - 'python/mebn-learning/**'
       - 'examples/mebn/**'  # the coverage tests read the published MTheories
+      - 'docs/tutorials/mebn-learning-own-data.md'  # tests/test_tutorial_own_data.py runs these two pages
+      - 'docs/pt/mebn-learning-seus-dados.md'
       - '.github/workflows/mebn-learning.yml'
   workflow_dispatch:
 
