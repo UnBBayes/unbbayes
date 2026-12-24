@@ -60,5 +60,10 @@ public final class CountingChain {
 		public double[] getTable() {
 			return table.clone();
 		}
+
+		/** @return the number of cells of the table */
+		public int getTableSize() {
+			return table.length;
+		}
 	}
 }

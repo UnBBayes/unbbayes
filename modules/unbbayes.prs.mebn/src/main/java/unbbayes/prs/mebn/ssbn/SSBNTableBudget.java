@@ -109,28 +109,51 @@ public final class SSBNTableBudget {
 	 * @throws SSBNTableTooLargeException naming the first node over the budget, its ground parents and the budget
 	 */
 	public static void checkTables(SSBN ssbn, long budget) throws SSBNTableTooLargeException {
+		checkTables(ssbn, budget, null);
+	}
+
+	/**
+	 * As {@link #checkTables(SSBN, long)}, for an SSBN that may use chains (#2593): a node with a chain is not refused, since its full
+	 * table is never built and the tables of its chain are within the budget. The message of a refused node also says why it has no
+	 * chain.
+	 *
+	 * @param ssbn   the SSBN after the structure step
+	 * @param budget the budget; 0 or less for none
+	 * @param chains the chains of the SSBN, found with the same budget; null for none
+	 * @throws SSBNTableTooLargeException naming the first node over the budget without a chain, its ground parents and the budget
+	 */
+	public static void checkTables(SSBN ssbn, long budget, CountingChains chains) throws SSBNTableTooLargeException {
 		if (budget <= 0 || ssbn == null || ssbn.getSimpleSsbnNodeList() == null) {
 			return;
 		}
 		for (SimpleSSBNNode node : ssbn.getSimpleSsbnNodeList()) {
-			long cells = states(node);
-			for (SimpleSSBNNode parent : node.getParents()) {
-				cells = saturatedProduct(cells, states(parent));
-			}
-			List<SimpleContextNodeFatherSSBNNode> contextParents = node.getContextParents();
-			if (contextParents != null) {
-				for (SimpleContextNodeFatherSSBNNode context : contextParents) {
-					cells = saturatedProduct(cells, states(context));
-				}
-			}
-			if (cells > budget) {
+			long cells = cells(node);
+			if (cells > budget && (chains == null || chains.getChain(node) == null)) {
+				List<SimpleContextNodeFatherSSBNNode> contextParents = node.getContextParents();
 				int parents = node.getParents().size() + (contextParents == null ? 0 : contextParents.size());
 				String message = java.text.MessageFormat.format(RESOURCE.getString("TableOverBudget"), name(node),
 						String.valueOf(parents), cells == Long.MAX_VALUE ? "> " + Long.MAX_VALUE : String.valueOf(cells),
 						String.valueOf(budget), MAX_TABLE_CELLS_PROPERTY, heapMegabytes());
+				if (chains != null && chains.getReason(node) != null) {
+					message += java.text.MessageFormat.format(RESOURCE.getString("NoCountingChain"), chains.getReason(node));
+				}
 				throw new SSBNTableTooLargeException(message, name(node), parents, cells, budget);
 			}
 		}
+	}
+
+	/** @return the cells of a node's full table, with its context parents; {@link Long#MAX_VALUE} when they don't fit in a long */
+	static long cells(SimpleSSBNNode node) {
+		long cells = states(node);
+		for (SimpleSSBNNode parent : node.getParents()) {
+			cells = saturatedProduct(cells, states(parent));
+		}
+		if (node.getContextParents() != null) {
+			for (SimpleContextNodeFatherSSBNNode context : node.getContextParents()) {
+				cells = saturatedProduct(cells, states(context));
+			}
+		}
+		return cells;
 	}
 
 	/**

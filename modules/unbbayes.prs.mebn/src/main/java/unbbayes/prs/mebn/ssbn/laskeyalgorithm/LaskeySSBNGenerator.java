@@ -39,6 +39,7 @@ import unbbayes.prs.mebn.ssbn.Parameters;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.SSBNNode;
+import unbbayes.prs.mebn.ssbn.CountingChains;
 import unbbayes.prs.mebn.ssbn.SSBNTableBudget;
 import unbbayes.prs.mebn.ssbn.SimpleSSBNNode;
 import unbbayes.prs.mebn.ssbn.SimpleSSBNNodeUtils;
@@ -89,6 +90,9 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 	/** Largest estimated number of cells in all cliques of the junction tree; 0 or less for no limit (#2592). */
 	private long maxJunctionTreeCells = SSBNTableBudget.defaultMaxJunctionTreeCells();
 	
+	/** Which nodes get a chain of small tables instead of their full table (#2593). */
+	private CountingChains.Mode countingChains = CountingChains.defaultMode();
+
 	/** The stop signal of the query that runs now; null when there is none (#2960). */
 	private BooleanSupplier cancelled;
 
@@ -647,9 +651,50 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 	 * @see #getBuildLocalDistribution()
 	 */
 	protected void buildLocalDistribution(SSBN ssbn) throws MEBNException, SSBNNodeGeneralException{
+		CountingChains chains = null;
+		if (getCountingChains() != CountingChains.Mode.OFF && isAbleToUseCountingChains()
+				&& isExactly(ssbn.getAlgorithm(), JunctionTreeAlgorithm.class)) {
+			chains = CountingChains.of(ssbn, getMaxTableCells(), getCountingChains());
+		}
 		// before any table is allocated: a node over the budget would overflow an int or run out of memory (#2592)
-		SSBNTableBudget.checkTables(ssbn, getMaxTableCells());
-		getBuildLocalDistribution().buildLocalDistribution(ssbn); 
+		SSBNTableBudget.checkTables(ssbn, getMaxTableCells(), chains);
+		ssbn.setCountingChains(chains);
+		try {
+			getBuildLocalDistribution().buildLocalDistribution(ssbn); 
+		} finally {
+			ssbn.setCountingChains(null); // they hold the simple nodes, which the clean-up lets go
+		}
+	}
+
+	/**
+	 * @return which nodes get a chain of small tables instead of their full table (#2593). The default is
+	 *         {@link CountingChains#defaultMode()}, which is {@link CountingChains.Mode#OFF} unless its system property says otherwise.
+	 */
+	public CountingChains.Mode getCountingChains() {
+		return countingChains;
+	}
+
+	/** @param countingChains see {@link #getCountingChains()}; null for {@link CountingChains.Mode#OFF} */
+	public void setCountingChains(CountingChains.Mode countingChains) {
+		this.countingChains = countingChains == null ? CountingChains.Mode.OFF : countingChains;
+	}
+
+	/**
+	 * Whether the steps of this generator work with counting chains, where a node's parents in the network are not those of the model.
+	 * The plug-ins that extend this class (MEDG, MSSBN, Gibbs sampling, Noisy-MAX) may read the parents or fill the tables in their own
+	 * way, so this is only true for this class itself with its own table step. A subclass that changes neither can override it.
+	 *
+	 * @return whether {@link #getCountingChains()} counts
+	 */
+	protected boolean isAbleToUseCountingChains() {
+		return getClass() == LaskeySSBNGenerator.class && isUsingOwnTableStep();
+	}
+
+	/** @return whether the tables are filled by this module's own classes, not by those of a plug-in */
+	protected final boolean isUsingOwnTableStep() {
+		return isExactly(getBuildLocalDistribution(), BuilderLocalDistributionImpl.class)
+				&& isExactly(((BuilderLocalDistributionImpl) getBuildLocalDistribution()).getCptForSSBNNodeGeneratorBuilder(),
+						CPTForSSBNNodeGeneratorBuilder.class);
 	}
 
 	/**

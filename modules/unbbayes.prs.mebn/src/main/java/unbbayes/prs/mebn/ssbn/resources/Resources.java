@@ -70,8 +70,18 @@ public class Resources extends ListResourceBundle {
 		{"JunctionTreeOverBudget", "The junction tree of this SSBN would need more than {0} table cells (its largest clique, {1}, alone has {2}), so it was not compiled (the heap is {4} MB). Query with fewer entities, or raise the budget with -D{3}=<cells> (0 turns it off)."},
 		
 		//Others 
-		{"_", "End"} 
+		{"_", "End"}, 
 		
 		
+		{"NoCountingChain"," It has no chain of smaller tables either: {0}."},
+		{"ChainNodeDescription","Helper node of {0}: after {1} of its {2} instances, which line of its script applies so far. It replaces direct arrows from the parents of {0}."},
+		{"InstanceNodeDescription","Helper node of {0}: which conditions of its script instance {1} of {2} meets. It replaces direct arrows from the parents of {0}."},
+		{"NoChain.ContextParent","an undecided context node is one of its parents"},
+		{"NoChain.DefaultDistribution","it uses the default distribution"},
+		{"NoChain.VirtualNode","the option that limits the number of parents already splits it"},
+		{"NoChain.TwoNamings","the parent {0} is a parent under more than one set of variables"},
+		{"NoChain.Compiler","another compiler fills its table"},
+		{"NoChain.Script","its script cannot be read"},
+		{"NoChain.TableOverBudget","one table of the chain would have {0} cells"},
 	};
 }

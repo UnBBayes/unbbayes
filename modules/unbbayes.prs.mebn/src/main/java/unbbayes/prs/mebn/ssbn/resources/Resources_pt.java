@@ -70,6 +70,16 @@ public class Resources_pt extends ListResourceBundle {
 		{"JunctionTreeOverBudget", "A árvore de junção desta SSBN precisaria de mais de {0} células de tabela (seu maior clique, {1}, sozinho tem {2}), por isso não foi compilada (o heap é de {4} MB). Consulte com menos entidades, ou aumente o limite com -D{3}=<células> (0 o desliga)."},
 		
 		//Other
-		{"_", "End"} 
+		{"_", "End"}, 
+		{"NoCountingChain"," Também não há uma cadeia de tabelas menores para ele: {0}."},
+		{"ChainNodeDescription","Nó auxiliar de {0}: depois de {1} das suas {2} instâncias, qual linha do seu script vale até aqui. Ele substitui as setas diretas dos pais de {0}."},
+		{"InstanceNodeDescription","Nó auxiliar de {0}: quais condições do seu script a instância {1} de {2} satisfaz. Ele substitui as setas diretas dos pais de {0}."},
+		{"NoChain.ContextParent","um nó de contexto indeciso é um dos seus pais"},
+		{"NoChain.DefaultDistribution","ele usa a distribuição padrão"},
+		{"NoChain.VirtualNode","a opção que limita o número de pais já o divide"},
+		{"NoChain.TwoNamings","o pai {0} é pai com mais de um conjunto de variáveis"},
+		{"NoChain.Compiler","outro compilador preenche a sua tabela"},
+		{"NoChain.Script","o seu script não pode ser lido"},
+		{"NoChain.TableOverBudget","uma tabela da cadeia teria {0} células"},
 	};
 }

@@ -107,7 +107,7 @@ public class BuilderLocalDistributionImpl implements IBuilderLocalDistribution {
 				if ((simpleSsbnNodeList != null && !simpleSsbnNodeList.isEmpty())
 						&& (ssbn.getSsbnNodeList().isEmpty())) {
 					ProbabilisticNetwork pn =  new ProbabilisticNetwork(this.resource.getString("DefaultNetworkName") + "_" + System.currentTimeMillis());
-					ssbn.setSsbnNodeList(SimpleSSBNNodeUtils.translateSimpleSSBNNodeListToSSBNNodeList(ssbn.getSimpleSsbnNodeList(), pn)); 
+					ssbn.setSsbnNodeList(SimpleSSBNNodeUtils.translateSimpleSSBNNodeListToSSBNNodeList(ssbn.getSimpleSsbnNodeList(), pn, ssbn.getCountingChains())); 
 					ssbn.setProbabilisticNetwork(pn); 
 				}
 //			}
