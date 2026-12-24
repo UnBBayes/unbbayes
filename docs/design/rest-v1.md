@@ -235,7 +235,8 @@ adds a random extra field to every response.
   - in a banner on each legacy network;
   - by `Deprecation` and `Sunset` headers on every response for a legacy network during the grace
     period, with a `Link` (`rel="deprecation"`) to what its maker can do (#1349). They start when the operator has set the end
-    date. A refusal that comes before the network is looked at, such as `429 rate_limited`, has none.
+    date. A refusal that comes before the network is looked at, such as `429 rate_limited`, has none, nor
+    has the claim call, after which the date no longer holds for the network.
 - No other exception is allowed without `/api/v2`.
 
 **A breaking change means `/api/v2`**, served alongside v1 for the same 6 months.

@@ -46,7 +46,8 @@ class GuestRetention {
 		clock.scheduleWithFixedDelay(this::run, 1, 60, TimeUnit.MINUTES);
 	}
 
-	private void run() {
+	/** Both clean-ups, now. */
+	void run() {
 		run("guests' networks that were not edited for as long as they are kept", networks::expireGuestNetworks);
 		if (graceEnd != null) {
 			run("networks from before accounts that nobody claimed", () -> networks.expireLegacyNetworks(graceEnd));

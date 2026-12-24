@@ -512,10 +512,10 @@ public abstract class OpLogContract {
 		Ownership ana = Ownership.ofUser(newUser());
 		String id = owned(guest, cutoff.minusSeconds(1));
 		// the clean-up has listed it as due when the claim comes in
-		assertTrue(log().guestNetworksUnchangedSince(cutoff).contains(id));
-		assertTrue(log().claim(id, guest, ana.ownerUser()));
-		assertFalse(log().expireGuestNetwork(id, cutoff, now));
-		assertFalse(log().guestNetworksUnchangedSince(cutoff).contains(id));
+		assertTrue(log().unchangedSince(Ownership.State.GUEST, cutoff).contains(id));
+		assertTrue(log().claim(id, guest, ana.ownerUser(), false));
+		assertFalse(log().expire(id, Ownership.State.GUEST, cutoff, now));
+		assertFalse(log().unchangedSince(Ownership.State.GUEST, cutoff).contains(id));
 		assertTrue(log().exists(id));
 		assertEquals(ana, log().ownership(id).orElseThrow());
 		assertEquals(0, log().countOwned(guest), "it no longer counts for the guest");
@@ -523,8 +523,8 @@ public abstract class OpLogContract {
 
 		// the other way round: what the clean-up deleted first is not claimed
 		String gone = owned(guest, cutoff.minusSeconds(1));
-		assertTrue(log().expireGuestNetwork(gone, cutoff, now));
-		assertFalse(log().claim(gone, guest, ana.ownerUser()));
+		assertTrue(log().expire(gone, Ownership.State.GUEST, cutoff, now));
+		assertFalse(log().claim(gone, guest, ana.ownerUser(), false));
 	}
 
 	@Test

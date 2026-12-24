@@ -34,7 +34,6 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import unbbayes.web.WebServerApplication;
 import unbbayes.web.access.Authorizer;
 import unbbayes.web.auth.MockProvider.Person;
-import unbbayes.web.editing.EditingHandler;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
 import unbbayes.web.network.OpRecord;
@@ -505,7 +504,8 @@ class NetworkAccessTest {
 	void afterTheGracePeriodALegacyNetworkIsItsTokenHoldersToClaimUntilThePurge() throws Exception {
 		Instant end = Instant.now().plus(Duration.ofDays(80)).truncatedTo(ChronoUnit.SECONDS);
 		try (ConfigurableApplicationContext grace = new SpringApplicationBuilder(WebServerApplication.class)
-				.profiles("postgres").run(SERVER.arguments("--unbbayes.web.auth.legacy-grace-end=" + end))) {
+				.profiles("postgres").run(SERVER.arguments("--unbbayes.web.auth.legacy-grace-end=" + end,
+						"--unbbayes.web.grace-check-ms=200"))) {
 			String base = "http://localhost:" + grace.getEnvironment().getRequiredProperty("local.server.port");
 			Browser owner = new Browser();
 			owner.signIn();
@@ -543,7 +543,7 @@ class NetworkAccessTest {
 			}
 
 			grace.getBean(Authorizer.class).setClock(() -> end);
-			grace.getBean(EditingHandler.class).closeAfterGrace(); // what it does by itself every minute
+			// nobody edits, so only the server's own regular check can close them
 			assertEquals(4401, theirs.closed.get(20, TimeUnit.SECONDS));
 			assertEquals(4403, signedIn.closed.get(20, TimeUnit.SECONDS));
 			mine.op("add_node", "{\"name\":\"A\",\"states\":[\"x\",\"y\"]}");
@@ -566,6 +566,14 @@ class NetworkAccessTest {
 			assertTrue(networks.isDeleted(id) && networks.isDeleted(unclaimed));
 			assertHiddenOnEveryRoute(id, List.of(anyone, owner));
 			assertEquals("401 login_required", code(anyone.json("POST", at + "/claim", null, "X-Owner-Token", token)));
+			for (Browser holder : List.of(anyone, owner)) {
+				for (HttpResponse<String> answer : List.of(holder.json("GET", at, null, "X-Owner-Token", token),
+						holder.json("POST", at + "/restore", null, "X-Owner-Token", token),
+						holder.json("DELETE", at, null, "X-Owner-Token", token))) {
+					assertEquals("410 deleted_network", code(answer), answer.request().method());
+					assertTrue(new JSONObject(answer.body()).getString("hint").contains("claim"), answer.body());
+				}
+			}
 			HttpResponse<String> claimed = owner.json("POST", at + "/claim", null, "X-Owner-Token", token);
 			assertEquals(200, claimed.statusCode(), claimed.body());
 			assertTrue(claimed.body().contains("\"A\""), "with what was in it: " + claimed.body());

@@ -245,6 +245,8 @@ class AuthorizerTest {
 		assertEquals("login_required", ask(after, NOBODY, id, Need.EDIT, token));
 		assertEquals("forbidden_role", ask(after, OWNER, id, Need.MANAGE, token));
 		assertThrows(LimitExceededException.class, () -> after.requireManager(NOBODY, id, null));
+		assertEquals(Authorizer.CLAIM_IT,
+				assertThrows(LimitExceededException.class, () -> after.requireManager(OWNER, id, token)).getHint());
 		assertEquals("ok", ask(after, OWNER, own, Need.MANAGE, null));
 
 		// nothing was converted: a later date, or sign-in off, opens it again

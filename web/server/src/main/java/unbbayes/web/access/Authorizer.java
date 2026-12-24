@@ -64,6 +64,9 @@ public class Authorizer {
 		TOKEN
 	}
 
+	/** What the holder of an owner token can do about a network that belongs to nobody. */
+	static final String CLAIM_IT = "Sign in and claim it with its owner token (POST /api/v1/networks/{id}/claim): then it is yours.";
+
 	private final boolean enabled;
 	private final NetworkService networks;
 	/** When legacy networks stop opening by their link; null while no date is set, and with sign-in off. */
@@ -104,8 +107,24 @@ public class Authorizer {
 
 	/** Who the network belongs to now: as stored, but a legacy one belongs to nobody once the grace period is over. */
 	private Optional<Ownership> ownership(String networkId) {
-		return networks.ownership(networkId)
-				.map(stored -> stored.state() == Ownership.State.LEGACY && isGraceOver() ? Ownership.TOKEN_ONLY : stored);
+		return networks.ownership(networkId).map(stored -> isOrphan(stored) ? Ownership.TOKEN_ONLY : stored);
+	}
+
+	/** Whether a network with this stored ownership is a legacy one that nobody claimed in the grace period. */
+	private boolean isOrphan(Ownership stored) {
+		return stored.state() == Ownership.State.LEGACY && isGraceOver();
+	}
+
+	/**
+	 * Tells the holder of the owner token of a network that the clean-up after the grace period deleted how to have it
+	 * back: restoring needs an owner, and they are not one before they claim it.
+	 */
+	private void checkNotCleanedUp(Caller caller, String networkId) {
+		if (caller.kind() != Caller.Kind.ADMIN && networks.ownership(networkId).filter(this::isOrphan).isPresent()
+				&& networks.isDeleted(networkId)) {
+			throw new LimitExceededException(NetworkService.DELETED_NETWORK, "network " + networkId + " was deleted, because "
+					+ "nobody claimed it after its link stopped working", CLAIM_IT);
+		}
 	}
 
 	/**
@@ -122,19 +141,24 @@ public class Authorizer {
 			return;
 		}
 		if (allowed(caller, networkId, ownership, need, token)) {
+			if (need == Need.READ) {
+				checkNotCleanedUp(caller, networkId);
+			}
 			return;
 		}
 		if (!allowed(caller, networkId, ownership, Need.READ, token)) {
 			throw unknown(networkId);
 		}
+		checkNotCleanedUp(caller, networkId);
 		if (ownership.state() == Ownership.State.LEGACY) {
 			throw new LimitExceededException(NetworkService.NOT_OWNER, "only whoever made this network may do that",
 					"Do it from the browser that made it.");
 		}
+		String hint = enabled && ownership.needsToken() ? CLAIM_IT : null;
 		if (enabled && caller.kind() != Caller.Kind.USER) {
-			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "sign in to do that with this network", null);
+			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "sign in to do that with this network", hint);
 		}
-		throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE, "you can read this network but not do that with it", null);
+		throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE, "you can read this network but not do that with it", hint);
 	}
 
 	/** Whether the caller may do this; false too for a network that does not exist. */
@@ -237,7 +261,9 @@ public class Authorizer {
 	}
 
 	private void claimOnce(Caller caller, String networkId, String token) {
-		require(caller, networkId, Need.READ, token);
+		if (!may(caller, networkId, Need.READ, token)) { // not require: a network that was cleaned up can be claimed
+			throw unknown(networkId);
+		}
 		if (!enabled) {
 			throw new LimitExceededException(NetworkService.NOT_ALLOWED, "this server has no accounts to claim a network for", null);
 		}
@@ -254,7 +280,7 @@ public class Authorizer {
 					"Claim it from the browser that made it, or save a copy.");
 		}
 		// after the grace period the clean-up may have deleted it, and claiming is the only way back for its maker
-		boolean evenDeleted = ownership.state() == Ownership.State.LEGACY && isGraceOver();
+		boolean evenDeleted = isOrphan(ownership);
 		if (!evenDeleted && networks.isDeleted(networkId)) {
 			throw new LimitExceededException(NetworkService.DELETED_NETWORK, "network " + networkId + " was deleted",
 					"Restore it first.");

@@ -67,7 +67,7 @@ edit them for a grace period of 90 days, and nobody loses one during it.
 (`POST /api/v1/networks/{id}/claim`, the token in `X-Owner-Token`). It is then yours alone, and its link stops working for
 others. If you only have the link, export the network and import the file into your account before the end date.
 
-**When it ends.** Over REST, every answer about such a network says so: `Sunset` has the moment its link stops working,
+**When it ends.** Over REST, every answer about such a network says so, except to the claim call itself: `Sunset` has the moment its link stops working,
 and `Deprecation` when the grace period began. After it:
 
 | | |
