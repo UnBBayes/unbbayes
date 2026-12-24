@@ -160,7 +160,13 @@ class EntityPanel extends TabPanel {
 		add(4, users);
 		JButton under = Look.button("addTypeUnder", words.get("addTypeUnder"), null);
 		under.addActionListener(e -> commands.addType(type));
-		add(18, under);
+		// always on: when the model uses the type, the status line says why it stays
+		JButton delete = Look.button("deleteType", words.get("menuDelete"), null);
+		delete.addActionListener(e -> commands.delete(type));
+		WrapRow buttons = new WrapRow();
+		buttons.add(under);
+		buttons.add(delete);
+		add(18, buttons);
 	}
 
 	/** The entities of an ordered type, with the buttons and keys that move them. */

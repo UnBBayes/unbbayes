@@ -69,7 +69,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"typesMany", "{0} tipos"},
 			{"observationsOne", "1 observa\u00e7\u00e3o"},
 			{"observationsMany", "{0} observa\u00e7\u00f5es"},
-			{"entityUsed", "{0} n\u00e3o pode ser exclu\u00eddo enquanto o modelo o usa, em {1}."},
+			{"entityUsed", "N\u00e3o d\u00e1 para excluir {0} enquanto o modelo usa esse nome, em {1}."},
 			{"deleteEntity", "Excluir {0} e o que vai junto: {1}? N\u00e3o d\u00e1 para desfazer."},
 			{"filterEvidence", "Filtrar evid\u00eancias"},
 			{"filterEvidenceNothing", "Nenhum n\u00f3 corresponde a \"{0}\"."},

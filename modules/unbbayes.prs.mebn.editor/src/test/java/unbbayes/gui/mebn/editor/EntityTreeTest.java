@@ -354,6 +354,28 @@ public class EntityTreeTest {
 	}
 
 	@Test
+	public void aTypeIsDeletedFromTheInspector() throws Exception {
+		on(() -> select("Starship"));
+		on(() -> press(part("deleteType")));
+		on(() -> {
+			assertNotNull("the model uses it", type("Starship"));
+			assertTrue(editor.getStatus().getText(), editor.getStatus().getText().startsWith("Starship can't be deleted"));
+			assertTrue("the button stays on", part("deleteType").isEnabled());
+			press(part("addTypeUnder"));
+		});
+		ObjectEntity[] added = new ObjectEntity[1];
+		on(() -> {
+			added[0] = (ObjectEntity) editor.getEntityTree().getSelected();
+			assertNotNull(added[0]);
+			press(part("deleteType"));
+		});
+		on(() -> {
+			assertNull(type(added[0].getName()));
+			assertTrue("nothing else is lost", asked.isEmpty());
+		});
+	}
+
+	@Test
 	public void deletingAsksOnlyWhenMoreIsLost() throws Exception {
 		on(() -> {
 			tree().expandRow(rows().indexOf("Starship"));
