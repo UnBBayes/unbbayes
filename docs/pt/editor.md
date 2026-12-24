@@ -111,7 +111,9 @@ distribuir os nós, mostrar a barra de crença e abrir as **Propriedades...**.
 
 Clique em **Inserir Arco** e arraste do nó pai até o nó filho. A tabela do filho ganha uma coluna para cada estado do
 novo pai. Para remover um arco, selecione-o e tecle **Delete**. Clique em um arco com o botão direito para mudar o
-estilo da linha ou para **Inverter arco**.
+estilo da linha ou para **Inverter arco**, que faz do filho o pai. **Desfazer** devolve o arco e os números das duas
+tabelas. O UnBBayes não inverte um arco se isso formar um ciclo ou se o filho não puder ser pai: um nó de utilidade não tem
+filhos. Com a rede compilada, o comando fica desativado.
 
 ### Estados
 
