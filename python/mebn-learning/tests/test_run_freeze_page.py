@@ -49,7 +49,8 @@ def test_the_page_names_the_reference_platform_and_the_tolerances_of_the_golden_
     assert all(f"`{f}`" in PAGE for f in NOISY_OR_FIELDS)
     assert f"{RTOL:.0e}".replace("e-0", "e-") in PAGE and f"{RTOL_NOISY_OR:.0e}".replace("e-0", "e-") in PAGE
     assert (
-        PAGE.count("python3 $HEAVYRUN") == 7  # the five commands, the rerun of the second freeze, and one with clean_run
+        PAGE.count("python3 $HEAVYRUN")
+        == 7  # the five commands, the rerun of the second freeze, and one with clean_run
         and "python3 core/heavyrun.py" not in PAGE
     )  # no path that the clone lacks
 
