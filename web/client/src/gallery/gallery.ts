@@ -41,10 +41,13 @@ export function credit(model: GalleryModel, and = 'and'): string {
 /** Why a file could not be fetched or did not pass its check. */
 export type FetchProblem =
   | { kind: 'mismatch' }
-  /** The source answered with an error (`status`), or not at all (null). */
-  | { kind: 'down'; status: number | null }
-  /** The source answers, but does not let a page of another site read its files (CORS). */
+  /** The source answered with an error. */
+  | { kind: 'down'; status: number }
+  /** No answer that the page can read: the source refuses other sites' pages (CORS), or it doesn't answer. */
   | { kind: 'blocked' }
+  | { kind: 'offline' }
+  /** The connection was lost after a part of the file had arrived, so the source does let us read it. */
+  | { kind: 'broken' }
   /** `everyone`: larger than anybody may open, not only a guest. */
   | { kind: 'too-large'; everyone?: true }
   /** The browser cannot compute a SHA-256: it does so only on https or localhost pages. */
@@ -68,24 +71,8 @@ export interface FetchOptions {
 /** Nothing about the visitor goes to the source: no cookie, and no address of the page. */
 const PRIVATE: RequestInit = { credentials: 'omit', referrerPolicy: 'no-referrer' };
 
-/**
- * Whether anything answers at an address that `fetch` could not read. A browser reports a refused cross-site read
- * and a dead server alike; a "no-cors" request tells them apart, since it succeeds, unreadable, when the server answers.
- */
-async function answers(url: string, fetcher: typeof fetch, signal?: AbortSignal): Promise<boolean> {
-  const probe = new AbortController();
-  const stop = () => probe.abort();
-  signal?.addEventListener('abort', stop);
-  try {
-    await fetcher(url, { ...PRIVATE, mode: 'no-cors', signal: probe.signal });
-    return true;
-  } catch {
-    return false;
-  } finally {
-    signal?.removeEventListener('abort', stop);
-    probe.abort(); // the headers were enough: do not download the file
-  }
-}
+/** No answer that the page can read. The browser reports a site that refuses us, a dead one and a lost connection alike. */
+const unread = () => new FetchError({ kind: navigator.onLine ? 'blocked' : 'offline' });
 
 /** Downloads a file in the browser. Throws a FetchError, or the AbortError when `signal` stops it. */
 export async function fetchBytes(url: string, options: FetchOptions): Promise<Uint8Array<ArrayBuffer>> {
@@ -98,9 +85,7 @@ export async function fetchBytes(url: string, options: FetchOptions): Promise<Ui
     if (!(error instanceof TypeError)) {
       throw error;
     }
-    const reachable = await answers(url, fetcher, signal);
-    signal?.throwIfAborted();
-    throw new FetchError(reachable ? { kind: 'blocked' } : { kind: 'down', status: null });
+    throw unread();
   }
   if (!response.ok) {
     throw new FetchError({ kind: 'down', status: response.status });
@@ -124,8 +109,7 @@ export async function fetchBytes(url: string, options: FetchOptions): Promise<Ui
     }
   } catch (error) {
     signal?.throwIfAborted();
-    // the connection broke half-way
-    throw error instanceof FetchError ? error : new FetchError({ kind: 'down', status: null });
+    throw error instanceof FetchError ? error : new FetchError({ kind: navigator.onLine ? 'broken' : 'offline' });
   }
   const bytes = new Uint8Array(size);
   let at = 0;
