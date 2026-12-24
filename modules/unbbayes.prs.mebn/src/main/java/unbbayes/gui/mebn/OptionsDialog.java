@@ -13,7 +13,6 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentListener;
-import java.util.EventObject;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.ResourceBundle;
@@ -58,6 +57,10 @@ public class OptionsDialog extends JDialog {
 	
 	/** This reference may be used to change some MEBN options */
 	private MEBNController controller;
+
+	/** Fields, because the holder of the plug-ins has only weak references to them, so that a closed dialog can be freed. */
+	private final transient UnBBayesPluginContextHolder.OnReloadActionListener reloadAlgorithms = event -> reloadSSBNGeneratorPlugins();
+	private final transient UnBBayesPluginContextHolder.OnReloadActionListener reloadKnowledgeBases = event -> reloadKBPlugins();
 	
 	// Graphical contents
 	
@@ -318,11 +321,7 @@ public class OptionsDialog extends JDialog {
         
         // registers the "reload action" to the UnBBayesPluginContextHolder, so that when we press the
 	    // "reload plugin" button, ssbn algorithms' plugins are reloaded as well
-	    UnBBayesPluginContextHolder.newInstance().addListener(new UnBBayesPluginContextHolder.OnReloadActionListener() {
-			public void onReload(EventObject eventObject) {
-				reloadSSBNGeneratorPlugins();
-			}
-	    });
+	    UnBBayesPluginContextHolder.newInstance().addWeakListener(reloadAlgorithms);
 	    
 	    tabPane.addTab(resource.getString("ssbnTab"), ssbnMainPanel);
 	    
@@ -411,11 +410,7 @@ public class OptionsDialog extends JDialog {
         
         // registers the "reload action" to the UnBBayesPluginContextHolder, so that when we press the
 	    // "reload plugin" button, kb's plugins are reloaded as well
-	    UnBBayesPluginContextHolder.newInstance().addListener(new UnBBayesPluginContextHolder.OnReloadActionListener() {
-			public void onReload(EventObject eventObject) {
-				reloadKBPlugins();
-			}
-	    });
+	    UnBBayesPluginContextHolder.newInstance().addWeakListener(reloadKnowledgeBases);
 	    
 	    tabPane.addTab(resource.getString("kbTab"), kbMainPanel);
 	    

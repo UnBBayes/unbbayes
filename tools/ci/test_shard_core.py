@@ -163,7 +163,10 @@ class RepositoryTest(unittest.TestCase):
         for pick, test, check in zip(picks, tests, checks):
             self.assertIn('shard_core.py args "$CORE"', pick)
             self.assertIn("CORE_ARGS: ${{ steps.pick.outputs.core }}", test)
-            self.assertIn(" $CORE_ARGS ", test)
+            commands = [line for line in test.splitlines() if " mvn " in line]
+            self.assertTrue(commands)
+            for command in commands:
+                self.assertIn(" $CORE_ARGS ", command, "every test command runs on the chosen core")
             self.assertIn('shard_core.py check "$CORE"', check)
             self.assertIn("\n        shell: bash", check, "GitHub's default shell has no pipefail: tee would hide a failure")
             for step in (pick, check):

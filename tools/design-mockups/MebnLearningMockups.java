@@ -502,10 +502,10 @@ public class MebnLearningMockups {
 		JComponent c = problem(t("25 reports have no ImageTypeReport", "25 relatórios não têm ImageTypeReport"), t("A gap can mean something, so the learner treats it as a state of its own.", "Uma lacuna pode ter significado, então o aprendiz a trata como um estado próprio."),
 				radio(t("Learn “missing” as a fourth state", "Aprender “missing” como um quarto estado"), true), radio(t("Don't learn this column", "Não aprender esta coluna"), false));
 		JComponent rows = DesignKit.column(a, g(12), b, g(12), c);
-		JComponent insp = card(DesignKit.section(t("With these choices", "Com estas escolhas")), g(10), table(new int[] { 130, 50 }, 25, -1, new String[] { t("Table", "Tabela"), t("Kept", "Fica"), t("Left out", "Fora") },
+		JComponent insp = card(DesignKit.section(t("With these choices", "Com estas escolhas")), g(10), table(new int[] { 130, 50 }, 23, -1, new String[] { t("Table", "Tabela"), t("Kept", "Fica"), t("Left out", "Fora") },
 				new Object[] { "Region", "60", "0" }, new Object[] { "Object", "400", "0" }, new Object[] { "Report", "385", "15" }, new Object[] { "Object_TimeStep", "800", "0" }, new Object[] { "Report_TimeStep", "770", "30" }), g(12),
 				small(t("The 30 rows of Report_TimeStep belong to the 15 reports left out.", "As 30 linhas de Report_TimeStep são dos 15 relatórios deixados de fora."), 192), g(12),
-				DesignKit.section(t("Who is left out", "Quem fica de fora")), g(5), table(new int[] { 98, 70 }, 24, -1, new String[] { "GISReport", t("Left out", "Fora"), t("Kept", "Fica") }, new Object[] { "Road", "40%", "42%" }, new Object[] { "OffRoad", "33%", "36%" }, new Object[] { "VeryRough", "27%", "22%" }), g(4),
+				DesignKit.section(t("Who is left out", "Quem fica de fora")), g(5), table(new int[] { 124, 62 }, 21, -1, new String[] { "ImageTypeReport", t("Left out", "Fora"), t("Kept", "Fica") }, new Object[] { "Tracked", "47%", "41%" }, new Object[] { "Wheeled", "40%", "36%" }, new Object[] { "NonVehicle", "7%", "17%" }, new Object[] { "missing", "7%", "6%" }), g(4),
 				small(t("Much like the rows kept.", "Parecidos com os que ficam."), 192), g(8),
 				DesignKit.link(t("Show the 15 rows", "Mostrar as 15 linhas")), g(8), DesignKit.link(t("Read the tables again", "Ler as tabelas de novo")), g(10), small(t("Your files are never changed.", "Seus arquivos nunca são alterados."), 192));
 		JPanel left = DesignKit.panel(new BorderLayout());

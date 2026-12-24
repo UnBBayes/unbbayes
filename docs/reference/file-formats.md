@@ -35,8 +35,7 @@ the release zip does not include it, so the editor does not offer `.fg`. Text mo
 (with `CountCompatibleNetIO`), `.dne` and `.xml`. A `.net.gz` file given to `-n` is not recognised:
 text mode prints its help.
 
-Formats of the plug-ins that are not on `main` (MEBN/PR-OWL, OOBN, MSBN) are listed at the
-[end of this page](#formats-of-plug-ins-not-on-main).
+Formats of the plug-ins (MEBN/PR-OWL, OOBN, MSBN) are listed at the [end of this page](#formats-of-plug-ins).
 
 ## Hugin NET
 
@@ -179,16 +178,15 @@ comment. See [Check it from the command line](../get-started/first-network.md#ch
   defect, defect).`), printed before the usage text. From 4.50.0 an unknown node is an error too; earlier
   versions skipped such a line without a word ([#292](https://github.com/UnBBayes/unbbayes/issues/292)).
 
-## Formats of plug-ins (not on `main`)
+## Formats of plug-ins
 
-These formats belong to plug-ins whose source is not on `main`. It is being imported in
-[PR #144](https://github.com/UnBBayes/unbbayes/pull/144) (under `modules/`). They were **not checked** for
-this page; the classes are named from that branch.
+These formats belong to plug-ins, whose source is under `modules/`. What they lose when saving was **not
+checked** for this page.
 
 | Format | Extension | Plug-in, classes |
 |---|---|---|
 | MEBN with PR-OWL | `.ubf` (UnBBayes file) with an `.owl` ontology | MEBN plug-in: `unbbayes.io.mebn.UbfIO`, `PrOwlIO`; PR-OWL 2: `UbfIO2` |
-| Object-oriented BN | `.oobn` | OOBN plug-in, package `unbbayes.io.oobn` |
+| Object-oriented BN | `.oobn` | OOBN plug-in, `unbbayes.io.oobn.impl.DefaultOOBNIO` |
 | Multiply sectioned BN | a folder of `.net` files | MSBN plug-in: `unbbayes.io.msbn.impl.DefaultMSBNIO` |
 
 Examples are in [`examples/mebn/`](../../examples/mebn/Asia/asia3.ubf), `examples/oobn/` and `examples/msbn/`.

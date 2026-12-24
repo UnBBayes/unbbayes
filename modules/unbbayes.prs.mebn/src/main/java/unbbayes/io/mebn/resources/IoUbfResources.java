@@ -47,6 +47,7 @@ public class IoUbfResources extends ListResourceBundle {
 		{"MTheoryConfigError", "Some MTheory data where not loaded - using default"},
 		{"MFragConfigError", "Some MFrag/Node data where not loaded - using default"},
 		{"MFragTypeException", "System has tried to store a unexpected MFrag type"},
+		{"UbfNotWritten", "The file could not be written completely"},
 		{"UnknownPrOWLError", "Error manipulating pr-owl file (.owl)"}
 	};
 }

@@ -27,8 +27,10 @@ class NightlyFullTestsTest(unittest.TestCase):
         self.assertEqual(2, len(steps), "the hosted and the Mac shard step")
         for step in steps:
             self.assertIn(NIGHTLY, step)
-            run = step.split("\n        run: ", 1)[1].split("\n", 1)[0]
-            self.assertIn("$NIGHTLY_ARGS test", run, "the flag must reach Maven, before the goal")
+            commands = [line for line in step.split("\n") if "mvn -B -fae" in line]
+            self.assertEqual(2, len(commands), "with the shard's -Dtest, and without it")
+            for run in commands:
+                self.assertIn("$NIGHTLY_ARGS test", run, "the flag must reach Maven, before the goal")
 
     def test_the_flag_is_the_property_the_test_reads(self):
         """A renamed property on either side would turn the nightly comparison off silently."""

@@ -132,6 +132,14 @@ contract (§1):
     of `RELEASE.txt` and its pom at the SVN import) is retired, since every plug-in has a base by now.
   - `RELEASE.txt` keeps its FEATURE LIST and BUG LIST, numbered per release instead of as running
     totals.
+  - **Fragments decide the next version** (the Uber TL's ruling, 2026-12-24, #2797). Since Core 4.52.0's
+    cut, a pull request adds a file in `release-notes/` and leaves `versions.txt` alone. `tools/release/fragments.py
+    assemble` works out the number at release prep: the last released version, raised by the highest type among the
+    component's fragments. A number raised by hand stays if it is higher. A major needs `--allow-major`, and a release
+    branch refuses a fragment that asks for more than the version it ships.
+    - **Until then main shows a changed plug-in with the number it had after the last release.** So that number doesn't say
+      whether a plug-in changed: `fragments.py next` does. A ZIP built from main isn't published.
+    - `--check-shipped-notes` fails on a release branch or tag while a fragment of what it ships is left.
   - **Every version that ships gets a section** (the Uber TL's ruling, 2026-12-17, #2318). Any version of a
     module that a release publishes in a ZIP has a `RELEASE.txt` section, even one that only says "released with
     UnBBayes 4.49.0, no bug fixes or features". v4.49.0 shipped 17 module versions without one.
@@ -166,7 +174,14 @@ contract (§1):
   - **Main takes the final notes before the tag** (the Uber TL's ruling, 2026-12-24, #3112). A pull request into main may
     change the section of a cut release to exactly the one on its release branch, the whole section; any other edit still
     fails `--check-frozen-pr`. `--compare-notes release/4.51.1` compares the two on GitHub and names each difference. The
-    captain runs it before the tag: after it, `--check-frozen` stops every merge into main until they are equal.
+    captain runs it before the tag: after it, `--check-frozen` stops every merge into main until they are equal. For a
+    release that is tagged already, main may be the right side: compare with the module's own tag first.
+  - **A release branch may keep the notes it was cut with** (the Uber TL's ruling, 2026-12-24, #3170).
+    `plugins-v4.50.0-p3` was cut before Core 4.51.0 and tagged after it, so its 4.51.0 section was older than the released
+    one. On a release branch or tag, and in pull requests into a release branch, `--check-frozen` lets a section differ
+    from the newest Core tag if it is exactly the copy the branch got at its cut, the merge base with main, or is missing
+    in both. It prints a line for each one. Any other difference still fails, and if the cut can't be found, every
+    difference does. On main nothing changes.
   - **A cut plug-ins branch counts as cut** (#3079). `release/plugins-4.50.0-p3` ships many modules, and its name has none of
     their versions. So both checks read its `pom.xml` files: from the cut on, a module with a final version there
     (no `-SNAPSHOT`) has its `RELEASE.txt` section of that version frozen, and main may take the module's next version.
@@ -241,10 +256,25 @@ If Rommel rejects trigger 2, only edit 7's id rename is skipped, and `core-java-
 ## 6. Plug-in compatibility
 
 - **What a plug-in declares:** `<import plugin-id="unbbayes.util.extension.core" plugin-version="4.49.0"
-  match="compatible"/>`, which in JPF means the same major and at least that version. JPF 1.5's match
-  rules should be checked against its documentation in #1048; that's unverified here. From 4.49.0 on,
-  a 5.0 core refuses 4.x plug-ins **at load, with a clear message**, not with a `NoSuchMethodError` in
-  the middle of a session.
+  match="compatible"/>`, which in JPF means the same major and at least that version. #1434 checked this
+  against JPF 1.5 on Java 21 and 25 (`PluginVersionMatchTest`): a 5.0 core refuses such a plug-in **at load,
+  with a clear message**, not with a `NoSuchMethodError` in the middle of a session. A version without
+  `match` means the same.
+- **What doesn't protect a 5.0 core:** `match="greater-or-equal"`, and an import without a version. JPF
+  accepts any later core for both, 5.0 included. On 2026-12-23, 80 of the 114 core imports in this
+  repository's descriptors were like that (20 and 60), so those 4.x plug-ins would load on 5.0 (#3167).
+- **Core 5.0 refuses the older ZIPs** (Uber TL, 2026-12-24, #3167). JPF alone would accept most of them, so our own
+  loader (#2395) applies the rule. It changes nothing on a 4.x core:
+  - a plug-in whose import of the core names another major version than the running core, or no version, or a
+    plug-in that doesn't import the core at all, isn't loaded. The last two count as 4, and
+    `match="greater-or-equal"` doesn't get around the rule;
+  - a plug-in that needs a refused one isn't loaded either, and the message says which one is missing;
+  - one message, in English and Portuguese, names every refused plug-in with its version, and says that it was made
+    for UnBBayes 4 and needs a newer version. UnBBayes and the other plug-ins start normally;
+  - it applies to plug-ins made by others too, so the migration guide (#1050) tells their authors what to change.
+- **Our own plug-ins** move to `match="compatible"` one by one, each with its next version, and none gets a new
+  version only for this. `tools/checks/plugin_imports.py` fails for a plug-in that ships without it, unless it is on
+  the list in `tools/checks/allowlist.toml`. The list only gets shorter, and it is empty before 5.0 is cut (#1438).
 - **What #1048 enforces in CI:**
   - japicmp compares the plug-in-facing packages against the last release tag of the same major;
   - a binary or source break fails the build unless the major is bumped;

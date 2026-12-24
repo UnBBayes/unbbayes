@@ -35,8 +35,9 @@ SETTINGS = re.compile(r"java\.security\.manager\b|\borg\.osgi\.framework\.securi
 #: Files other than Java sources that can hold a launch setting.
 LAUNCH_FILES = ["*.sh", "*.bat", "*.cmd", "*.ps1", "*pom.xml", "*.yml", "*.yaml", "*.properties", "*.args", "*.launch"]
 
-#: A comment, a string or a character literal. The first that starts wins, so ``//`` in a string is no comment.
-TOKEN = re.compile(r"//[^\n]*|/\*.*?\*/|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'", re.S)
+#: A comment, a text block, a string or a character literal. The first that starts wins, so ``//`` in a string
+#: is no comment. The text block comes before the string, whose pattern would take its first two quotes.
+TOKEN = re.compile(r"//[^\n]*|/\*.*?\*/|\"\"\"(?:\\.|[^\\])*?\"\"\"|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'", re.S)
 
 
 def blank(text: str, strings: bool) -> str:

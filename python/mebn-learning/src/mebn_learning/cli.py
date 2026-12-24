@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -339,11 +340,41 @@ def _build_parser() -> argparse.ArgumentParser:
     q.add_argument("--out", type=Path, required=True, help="the posteriors, JSON")
     _java_options(q)
 
+    a = sub.add_parser(
+        "ask",
+        help="ask about one row of your tables: its links and the rows that matter are filled in (needs Java)",
+    )
+    a.add_argument("data", type=Path, help="the data folder that 'learn' read (what 'import' writes)")
+    a.add_argument("theory", type=Path, help="the theory.json learned from it")
+    a.add_argument("--node", required=True, help="the column to ask about, as Table.Column")
+    a.add_argument("--row", required=True, help="the row: its number in the table, from 0")
+    a.add_argument(
+        "--observe",
+        default=None,
+        help='comma-separated columns whose values are known; "" for none (default: every column)',
+    )
+    a.add_argument(
+        "--max-rows",
+        type=int,
+        default=None,
+        help="use at most this many rows; an answer that leaves rows out is marked approximate",
+    )
+    a.add_argument("--out", type=Path, required=True, help="the answer, JSON (docs/ask.md)")
+    _java_options(a)
+
     j = sub.add_parser(
         "setup-java",
         help="download this release's Java bridge jar once (checked by sha256) so export and query run without Maven",
     )
     j.add_argument("--force", action="store_true", help="fetch it again even if it is in the cache")
+    j.add_argument(
+        "--check", action="store_true", help="download nothing: say whether the Java side is there (exit 1: missing)"
+    )
+    j.add_argument(
+        "--sha256",
+        default=None,
+        help="the fingerprint the jar must have (default: the one published beside it); also checks a jar already in the cache",
+    )
     j.add_argument("--version", default=None, help="the release to fetch (default: this package's version)")
     j.add_argument(
         "--url-base", default=None, help="where releases are downloaded from (default: the GitHub releases of UnBBayes)"
@@ -369,6 +400,12 @@ def _build_parser() -> argparse.ArgumentParser:
     x.add_argument("--population", type=Path, required=True, help="the population file (docs/sampling.md)")
     x.add_argument("--seed", type=int, required=True, help="the sampler's seed; the run is determined by it")
     x.add_argument("--out", type=Path, required=True, help="the run folder to write (must not exist or be empty)")
+    x.add_argument(
+        "--continue",
+        dest="go_on",
+        action="store_true",
+        help="go on with the run that failed or was cancelled in --out: keep its finished steps",
+    )
     x.add_argument("--max-parents", type=int, default=2)
     x.add_argument("--no-gates", action="store_true", help="do not search gating contexts")
     x.add_argument(
@@ -571,10 +608,35 @@ def main(argv: list[str] | None = None) -> int:
                 args.classpath,
                 args.java,
             )
+        elif args.command == "ask":
+            from mebn_learning import ask
+
+            observe = None if args.observe is None else [x.strip() for x in args.observe.split(",") if x.strip()]
+            answer = ask.ask_file(
+                args.data,
+                args.theory,
+                args.node,
+                args.row,
+                args.out,
+                observe,
+                args.max_rows,
+                args.classpath,
+                args.java,
+            )
+            print(ask.line(answer))
         elif args.command == "setup-java":
             from mebn_learning import bridge
 
-            jar = bridge.setup_java(args.version, args.url_base, args.force)
+            if args.check:
+                jar = bridge.cached_jar(args.version)
+                there = bool(os.environ.get(mtheory.CLASSPATH_ENV)) or jar.is_file()
+                print(f"ready: {jar}" if there else f"missing: {jar}")
+                return 0 if there else 1
+            try:
+                jar = bridge.setup_java(args.version, args.url_base, args.force, args.sha256)
+            except bridge.BridgeError as e:
+                print(f"mebn-learning: error: {e}", file=sys.stderr)
+                return 1 if args.sha256 is None else e.exit_code
             print(f"bridge jar ready: {jar}")
             print("export and query use it when --classpath and $MEBN_LEARNING_CLASSPATH are not set")
         elif args.command == "compare":
@@ -605,6 +667,7 @@ def main(argv: list[str] | None = None) -> int:
                 events=sys.stderr if args.progress == "json" else None,
                 max_cells=args.max_cells,
                 timeout_ms=args.timeout_ms,
+                go_on=args.go_on,
             )
         elif args.command == "report":
             theory = json.loads(args.theory.read_text())

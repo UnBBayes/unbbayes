@@ -14,7 +14,9 @@ import java.util.Set;
 import org.junit.Test;
 
 import unbbayes.prs.Edge;
+import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.IdentityNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -67,6 +69,85 @@ public class ModelControllerEditingTest {
 		assertTrue(mfrag.getNodes().isEmpty());
 		assertFalse(model.getNamesUsed().contains(first.getName()));
 		assertFalse(model.getNamesUsed().contains(context.getName()));
+	}
+
+	/** A node that a plug-in made (#2877) keeps its name and description, and is refused before anything changes. */
+	@Test
+	public void aNodeMadeElsewhereIsAddedUnlessItsNameIsTaken() throws Exception {
+		MFrag mfrag = controller.insertMFrag();
+		ResidentNode node = new ResidentNode("hasSpeed", mfrag);
+		node.setDescription("From an ontology");
+		controller.addNode(node, 10, 20);
+		assertSame(node, model.getDomainResidentNode("hasSpeed"));
+		assertEquals("From an ontology", node.getDescription());
+		assertEquals(20, node.getPosition().getY(), 0);
+		OrdinaryVariable variable = new OrdinaryVariable("v", TypeContainer.getDefaultType(), mfrag);
+		controller.addNode(variable, 0, 0);
+		assertSame(variable, mfrag.getOrdinaryVariableByName("v"));
+
+		for (Node taken : new Node[] {new ResidentNode("hasSpeed", mfrag),
+				new OrdinaryVariable("v", TypeContainer.getDefaultType(), mfrag)}) {
+			try {
+				controller.addNode(taken, 0, 0);
+				fail(taken + " is taken");
+			} catch (DuplicatedNameException expected) {
+				assertEquals(2, mfrag.getNodes().size());
+			}
+		}
+		MFrag other = controller.insertMFrag();
+		try {
+			controller.addNode(new ResidentNode("elsewhere", mfrag), 0, 0);
+			fail("it was made for the MFrag that isn't the current one");
+		} catch (IllegalArgumentException expected) {
+			assertTrue(other.getNodes().isEmpty());
+			assertFalse(model.getNamesUsed().contains("elsewhere"));
+		}
+	}
+
+	/** Fails after it was put in the lists, as a plug-in's own code may. */
+	private static class FailingNode extends IdentityNode {
+		@Override
+		public void onAddToMFrag(MFrag mfrag) throws MFragDoesNotExistException {
+			super.onAddToMFrag(mfrag);
+			if (getName().startsWith("Id")) {
+				setName("IsLate"); // now it equals the node that has this name
+			}
+			throw new IllegalStateException("on purpose");
+		}
+	}
+
+	/** The model is as it was, also when the node has the name of another one by then. */
+	@Test
+	public void nothingStaysOfAPluginNodeThatFails() throws Exception {
+		MFrag mfrag = controller.insertMFrag();
+		ResidentNode late = new ResidentNode("IsLate", mfrag);
+		controller.addNode(late, 0, 0);
+		Set<String> names = new HashSet<>(model.getNamesUsed());
+		try {
+			controller.addNode(new FailingNode(), 0, 0);
+			fail("it throws");
+		} catch (IllegalStateException expected) {
+			assertEquals(Arrays.asList(late), mfrag.getNodes());
+			assertSame(late, mfrag.getNodes().get(0));
+			assertEquals(1, mfrag.getResidentNodeList().size());
+			assertSame(late, mfrag.getResidentNodeList().get(0));
+			assertSame(late, model.getDomainResidentNode("IsLate"));
+			assertSame(late, model.getNode("IsLate"));
+			assertEquals(names, model.getNamesUsed());
+		}
+	}
+
+	/** MEBN's own plug-in node finds its argument's type without the classic editor (#2877). */
+	@Test
+	public void anIdentityNodeNeedsNoMediator() throws Exception {
+		controller.insertMFrag();
+		ObjectEntity ship = controller.createObjectEntity(null);
+		IdentityNode node = new IdentityNode();
+		controller.addNode(node, 0, 0);
+		OrdinaryVariable variable = controller.addOrdinaryVariable();
+		variable.setValueType(ship.getType());
+		node.addArgument(variable, true);
+		assertTrue(node.hasPossibleValue(ship));
 	}
 
 	@Test

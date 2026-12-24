@@ -336,6 +336,39 @@ public class MainTest {
 		assertTrue("no answer is written", !out.exists());
 	}
 
+	private static JSONObject first(File out) throws Exception {
+		return new JSONObject(new String(Files.readAllBytes(out.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries").getJSONObject(0);
+	}
+
+	/**
+	 * #3015: a state that is null isn't known, so it changes nothing: one sensor that reads 1 and three that don't say answer as the one
+	 * does. {@code --check always} adds the numbers of the pass in logarithms, also when no node has a finding.
+	 */
+	@Test
+	public void anUnknownStateIsNoFindingAndTheCheckAlwaysRuns() throws Exception {
+		String model = new File("src/test/resources/improbable-findings/theory.json").getAbsolutePath();
+		JSONObject findings = new JSONObject(new String(Files.readAllBytes(sensors("Reading", 0, 1, 0, 0).toPath()), StandardCharsets.UTF_8));
+		org.json.JSONArray states = findings.getJSONObject("states").getJSONObject("values").getJSONArray("Reading");
+		double dry = 0.75 * 0.89, wet = 0.25 * 0.01;
+		for (double[] expected : new double[][] { { dry / (dry + wet), wet / (dry + wet) }, { 0.75, 0.25 } }) {
+			for (int i : new int[] { 0, 2, 3 }) {
+				states.put(i, JSONObject.NULL);
+			}
+			File f = tmp.newFile(), out = new File(tmp.getRoot(), "checked.json");
+			Files.write(f.toPath(), findings.toString().getBytes(StandardCharsets.UTF_8));
+			Run plain = ask("Wet", "Reading", f, out);
+			assertEquals(plain.err, 0, plain.code);
+			assertTrue("only on request: the file is as in 0.2.0", !first(out).has("exact"));
+			Run q = run("query", model, f.getPath(), "--node", "Wet", "--entity", "site", "--observe", "Reading", "--check", "always", "--out", out.getPath());
+			assertEquals(q.err, 0, q.code);
+			for (int k = 0; k < 2; k++) {
+				assertEquals(expected[k], first(out).getJSONArray("exact").getDouble(k), 1e-6);
+			}
+			states.put(1, JSONObject.NULL); // and then nothing is known
+		}
+		assertEquals(2, run("query", model, "f.json", "--node", "Wet", "--entity", "site", "--check", "never", "--out", "x.json").code);
+	}
+
 	/** #2712: 100 findings that agree aren't improbable, yet the engine's floats can give NaN for them (Uber TL, #2926). */
 	@Test
 	public void manyFindingsThatAgreeAreAnswered() throws Exception {
