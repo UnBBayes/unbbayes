@@ -16,6 +16,7 @@ Number	Request ID	Summary
 4	2959		For plug-ins: a network canvas (GraphPane) can be used in a window that isn't a NetworkWindow. Adding a node, or going back to the selection tool, failed there with a NullPointerException, because the canvas looked for that window's toolbar. Nothing changes in UnBBayes' own windows.
 5	3047		Saving asks about every file it would replace. A MEBN model saved as X.ubf also writes X.owl and X.repository, and those were replaced without a question (this needs plug-in MEBN 1.24.0); so were the files of an MSBN's sections in the chosen folder (plug-in MSBN 1.2.2), and a file without an extension, such as asia, when .net.gz was picked as the format.
 6	3119		An XMLBIF file (.xml, versions 0.4 to 0.6) with a picture in it opens again. It failed on Java 9 and later, so also in the desktop packages. UnBBayes doesn't show the picture and doesn't write it when you save. A damaged picture is left out, and the rest of the file opens.
+7	2617		CSVMultiEvidenceIO's appendEvidenceDataByColumn and mergeEvidenceDataByColumn write large files faster. They wrote every value to the disk on its own; the files are the same.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
