@@ -11,6 +11,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
@@ -97,6 +98,24 @@ public class SafeSave2Test {
 			folder.setWritable(true);
 		}
 		assertEquals(before, contents());
+	}
+
+	/** A model saved in a folder that is reached through a link opens again, through the link and without it (#3244). */
+	@Test
+	public void aLinkedFolder() throws Exception {
+		Path link = temporary.getRoot().toPath().resolve("linked");
+		try {
+			Files.createSymbolicLink(link, folder.toPath());
+		} catch (IOException | UnsupportedOperationException e) {
+			assumeTrue("no links here", false);
+		}
+		File throughLink = new File(link.toFile(), "My.ubf");
+		UbfIO2.getInstance().save(throughLink, model);
+		assertTrue(contents().get("My.ubf").contains("\"My.owl\""));
+		for (File file : new File[] { throughLink, new File(folder, "My.ubf") }) {
+			MultiEntityBayesianNetwork opened = UbfIO2.getInstance().loadMebn(file);
+			assertEquals(model.getDomainMFragList().size(), opened.getDomainMFragList().size());
+		}
 	}
 
 	/** A first save that fails after its .owl was written leaves no .owl. */
