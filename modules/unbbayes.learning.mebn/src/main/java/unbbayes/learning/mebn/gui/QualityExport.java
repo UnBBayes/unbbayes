@@ -115,7 +115,7 @@ final class QualityExport {
 		out.heading(1, say.headline());
 		out.paragraph(say.say("export.from", source));
 		out.paragraph(say.line());
-		card(out, say.waiting());
+		card(out, say.waiting(true));
 		for (Card part : say.strip()) {
 			out.paragraph(QualityWords.BOLD + part.title + QualityWords.PLAIN + ": " + part.text.get(0));
 		}

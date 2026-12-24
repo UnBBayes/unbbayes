@@ -44,7 +44,7 @@ final class QualityWords {
 	/** Marks in a text. Control characters, so that no name in the user's tables can be taken for one. */
 	static final char BOLD = '\u0002', PLAIN = '\u0003';
 
-	/** How many untested columns are named before <i>and 9 more</i>. */
+	/** How many untested columns, or links that wait, are named before <i>and 9 more</i>. */
 	static final int NAMED = 6;
 
 	/**
@@ -87,6 +87,15 @@ final class QualityWords {
 		for (Column c : results.columns) {
 			if (!seen.add(alone(c.name))) {
 				ambiguous.add(alone(c.name));
+			}
+		}
+		Set<String> notLearned = new LinkedHashSet<String>(); // two links can leave out the same column
+		for (ProposedLink k : results.linksProposed) {
+			notLearned.addAll(k.notLearned);
+		}
+		for (String c : notLearned) {
+			if (!seen.add(alone(c))) {
+				ambiguous.add(alone(c));
 			}
 		}
 		about = results.headlineColumns();
@@ -241,29 +250,31 @@ final class QualityWords {
 						: say("spoken", name, label, two(c.given.mean), two(c.given.low), two(c.given.high));
 	}
 
-	/** @return the links that wait for the user's decision, or null. It comes first: without their columns, a model can look complete */
-	Card waiting() {
+	/**
+	 * @param all whether it names every link and column, or six and how many more there are
+	 * @return the links that wait for the user's decision, or null. It comes first: without their columns, a model can look complete
+	 */
+	Card waiting(boolean all) {
 		List<ProposedLink> links = results.linksProposed;
 		if (links.isEmpty()) {
 			return null;
 		}
-		Set<String> columns = new LinkedHashSet<String>(), alone = new HashSet<String>();
-		List<String> named = new ArrayList<String>();
+		Set<String> columns = new LinkedHashSet<String>();
+		List<String> between = new ArrayList<String>();
 		for (ProposedLink k : links) {
-			columns.addAll(k.notLearned);
-			named.add(say("proposed.link", k.link, k.references));
+			for (String c : k.notLearned) {
+				columns.add(name(c));
+			}
+			between.add(say("proposed.link", k.link, k.references));
 		}
-		for (String c : columns) {
-			alone.add(alone(c));
-		}
-		List<String> names = new ArrayList<String>();
-		for (String c : columns) {
-			names.add(alone.size() == columns.size() ? name(c) : c);
-		}
-		String left = names.isEmpty() ? "" : say(one("proposed.columns", names.size()), names(names));
-		String why = links.size() == 1 ? say("proposed.why.one", links.get(0).link, links.get(0).references) : say("proposed.why", String.join(", ", named));
-		return new Card(links.size() == 1 ? say("proposed.title.one") : say("proposed.title", number(links.size())), Collections.singletonList(join(left, why)));
+		String wait = say(one("proposed.links", links.size()), number(links.size()));
+		String first = columns.isEmpty() ? say("proposed.none", wait) : say(one("proposed.columns", columns.size()), wait,
+				columns.size() == 1 ? columns.iterator().next() : number(columns.size()), some(columns, all));
+		String why = links.size() == 1 ? say("proposed.why.one", links.get(0).link, links.get(0).references)
+				: say("proposed.why", all || between.size() <= NAMED ? String.join(", ", between) : some(between, false));
+		return new Card(null, Collections.singletonList(join(first, why)));
 	}
+
 
 	/** @return what else the user should know before the cards, or null; see {@link #isWarning} */
 	Card message() {
@@ -395,10 +406,10 @@ final class QualityWords {
 			compared++;
 			if (c.groups < HeldOutResults.FIRM || g.low == null) {
 				unclear++;
-			} else if (g.low < -SAME || g.high > SAME) { // a small mean says little when the range is wide
-				if (g.mean > SAME && g.low > 0) {
+			} else if (g.low < -SAME || g.high > SAME) { // the range decides: a small mean says little when it is wide
+				if (g.low > 0) {
 					above.add(c);
-				} else if (g.mean < -SAME && g.high < 0) {
+				} else if (g.high < 0) {
 					below.add(c);
 				} else {
 					unclear++;
@@ -722,6 +733,12 @@ final class QualityWords {
 		List<String> all = new ArrayList<String>(names);
 		int last = all.size() - 1;
 		return last < 1 ? String.join("", all) : say("and", String.join(", ", all.subList(0, last)), all.get(last));
+	}
+
+	/** @return the names, or the first {@link #NAMED} and how many more there are */
+	private String some(Collection<String> names, boolean all) {
+		List<String> first = new ArrayList<String>(names);
+		return all || first.size() <= NAMED ? names(first) : say("andMore", String.join(", ", first.subList(0, NAMED)), number(first.size() - NAMED));
 	}
 
 	/** @return for example <i>January to April 2024</i> */

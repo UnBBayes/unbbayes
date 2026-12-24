@@ -80,7 +80,7 @@ public class QualityPageTest {
 	// ---- reports
 
 	private static final String RULE = "Is it better than a simple rule?";
-	private static final String UNCLEAR = "Not clear. The comparison is with a simpler method, which looks at one linked row at a time. No difference is large enough to tell which is better.";
+	private static final String UNCLEAR = "Not clear. In this test, neither this model nor a simpler method predicts clearly better. The simpler method looks at one linked row at a time, from the same parents.";
 
 	private static String resource(String name) throws IOException {
 		InputStream in = QualityPageTest.class.getResourceAsStream("/quality/" + name);
@@ -236,13 +236,16 @@ public class QualityPageTest {
 	@Test
 	public void theSimpleRuleIsAsGoodOnlyWhenNoRangeLeavesTheLimit() throws Exception {
 		String same = "About the same. A simpler method, which looks at one linked row at a time, predicts just as well from the same parents: no column differs by more than 0.01.";
-		String than = "It is compared with a simpler method, which looks at one linked row at a time, from the same parents.", others = " For the other columns, no difference is large enough to tell.";
+		String than = "It is compared with a simpler method, which looks at one linked row at a time, from the same parents.", others = " For the other columns, neither predicts clearly better.";
 		assertEquals(same, rule(0.002, -0.01, 0.01));
 		assertEquals("a difference that is there, but small", same, rule(0.005, 0.002, 0.009));
 		assertEquals("a small mean with a wide range", UNCLEAR, rule(0.005, -0.3, 0.31));
 		assertEquals("just over the limit", UNCLEAR, rule(0.002, -0.004, 0.0101));
 		assertEquals("just under it", UNCLEAR, rule(-0.002, -0.0101, 0.004));
-		assertEquals("no zero in the range, but a mean within the limit", UNCLEAR, rule(0.009, 0.001, 0.02));
+		assertEquals("all above zero, with a mean within the limit", "Better for ObjectType. " + than + others, rule(0.009, 0.002, 0.018));
+		assertEquals("all below zero, with a mean within the limit", "Worse for ObjectType. " + than + others, rule(-0.009, -0.018, -0.002));
+		assertEquals("from zero on", UNCLEAR, rule(0.009, 0, 0.018));
+		assertEquals("up to zero", UNCLEAR, rule(-0.009, -0.018, 0));
 		assertEquals("a large mean that can be zero", UNCLEAR, rule(0.2, -0.01, 0.4));
 		assertEquals("Better for ObjectType. " + than + others, rule(0.2, 0.1, 0.3));
 		assertEquals("Worse for ObjectType. " + than + others, rule(-0.2, -0.3, -0.1));
@@ -271,33 +274,58 @@ public class QualityPageTest {
 	/** Without the columns of a link that waits for the user, a model can look complete: the page and the export say it first (#3560). */
 	@Test
 	public void aLinkThatWaitsForTheUserComesFirst() throws Exception {
-		assertNull(words(report("many-regions")).waiting());
+		assertNull(words(report("many-regions")).waiting(false));
 		JSONObject report = report("many-regions");
 		JSONObject check = report.getJSONObject("check").put("links_not_used", new JSONArray().put("Object.Location").put("Report.Day"));
 		JSONArray links = new JSONArray().put(json("{'link': 'Object.Location', 'references': 'Region', 'not_learned': ['Object.Location'], 'says': '…'}"));
 		check.put("links_proposed", links);
 		QualityWords say = words(report);
-		assertEquals("A link waits for your decision", say.waiting().title);
-		assertEquals("Location isn't learned yet. We only propose the link from Object.Location to Region, so the model doesn't use it. In Data, confirm the link or say that it isn't one, and learn again.",
-				plain(say.waiting()));
+		String why = " The link from Object.Location to Region is only our proposal, and the model doesn't use it. In Data, confirm the link or say that it isn't one, then learn again.";
+		assertEquals("One link waits for your decision, so Location wasn't learned." + why, plain(say.waiting(false)));
 		String notes = plain(say.notes());
 		assertTrue("it is said once\n" + notes, notes.contains("Links that weren't used: Report.Day."));
-		String export = QualityExport.markdown(say, "x");
-		assertTrue(export, export.indexOf("A link waits for your decision") > 0 && export.indexOf("A link waits for your decision") < export.indexOf("| Column |"));
+		String export = QualityExport.markdown(say, "x"), bold = "**One link waits for your decision, so Location wasn't learned.** The link";
+		assertTrue(export, export.indexOf(bold) > 0 && export.indexOf(bold) < export.indexOf("| Column |"));
 		assertTrue("also when nothing could be tested", QualityExport.markdown(words(new JSONObject(report.toString()).put("columns", new JSONArray()).put("arcs", new JSONArray())), "x")
-				.contains("A link waits for your decision"));
+				.contains(bold));
 
 		links.put(json("{'link': 'Report.origin+hour', 'references': 'Weather', 'not_learned': ['Report.origin', 'Object.Location'], 'says': '…'}"));
-		say = words(report);
-		assertEquals("2 links wait for your decision", say.waiting().title);
-		assertEquals("Not learned yet: Location and origin. We only propose these links, so the model doesn't use them: Object.Location to Region, Report.origin+hour to Weather. "
-				+ "In Data, confirm each one or say that it isn't a link, and learn again.", plain(say.waiting()));
-		links.getJSONObject(1).put("not_learned", new JSONArray().put("Report.Location"));
-		assertTrue(plain(words(report).waiting()).startsWith("Not learned yet: Object.Location and Report.Location."));
+		assertEquals("2 links wait for your decision, so 2 columns weren't learned: Location and origin. These links are only our proposals, and the model doesn't use them: "
+				+ "Object.Location to Region, Report.origin+hour to Weather. In Data, confirm each one or say that it isn't a link, then learn again.", plain(words(report).waiting(false)));
 		links.remove(1);
 		links.getJSONObject(0).put("not_learned", new JSONArray());
-		assertTrue("a column of the key", plain(words(report).waiting()).startsWith("We only propose the link from Object.Location to Region"));
+		assertEquals("a column of the key", "One link waits for your decision." + why, plain(words(report).waiting(false)));
+		links.getJSONObject(0).put("not_learned", new JSONArray().put("Report.Speed"));
+		say = words(report);
+		assertTrue("another table has a learned column of that name", plain(say.waiting(false)).startsWith("One link waits for your decision, so Report.Speed wasn't learned."));
+		assertEquals("Object_TimeStep.Speed", say.name("Object_TimeStep.Speed"));
 	}
+
+	/** Six are named on the page, as in the card of untested columns; the export has them all. */
+	@Test
+	public void manyLinksThatWaitAreCounted() throws Exception {
+		JSONObject report = report("many-regions");
+		JSONArray links = new JSONArray();
+		report.getJSONObject("check").put("links_proposed", links);
+		for (int i = 1; i <= 6; i++) {
+			links.put(json("{'link': 'T.c" + i + "', 'references': 'R" + i + "', 'not_learned': ['T.c" + i + "']}"));
+		}
+		String six = plain(words(report).waiting(false));
+		assertTrue(six, six.contains("6 columns weren't learned: c1, c2, c3, c4, c5 and c6. ") && six.contains("T.c5 to R5, T.c6 to R6. In Data"));
+		for (int i = 7; i <= 8; i++) {
+			links.put(json("{'link': 'T.c" + i + "', 'references': 'R" + i + "', 'not_learned': ['T.c" + i + "']}"));
+		}
+		String page = plain(words(report).waiting(false)), export = QualityExport.markdown(words(report), "x");
+		assertTrue(page, page.contains("8 columns weren't learned: c1, c2, c3, c4, c5, c6 and 2 more. ") && page.contains("T.c6 to R6 and 2 more. In Data"));
+		assertTrue(export, export.contains("c6, c7 and c8. ") && export.contains("T.c7 to R7, T.c8 to R8. In Data"));
+		open(report.toString(), new Check() {
+			public void on(LearningWindow w, File dir) {
+				String card = texts((Container) Ui.named(w, "qualityWaiting")).toString();
+				assertTrue(card, card.contains("c6 and 2 more") && card.contains("T.c6 to R6 and 2 more") && !card.contains("c7"));
+			}
+		});
+	}
+
 
 	/** The limits are copies of the program's: this keeps them together. Only where its sources are beside this module. */
 	@Test
@@ -902,7 +930,7 @@ public class QualityPageTest {
 				List<String> texts = texts((Container) Ui.named(w, "qualityPage"));
 				int waits = -1, learned = -1;
 				for (int i = 0; i < texts.size(); i++) {
-					waits = texts.get(i).contains("A link waits for your decision") ? i : waits;
+					waits = texts.get(i).contains("One link waits for your decision") ? i : waits;
 					learned = texts.get(i).contains("January to April 2024") && learned < 0 ? i : learned;
 				}
 				assertTrue(texts.toString(), waits >= 0 && waits < learned);
