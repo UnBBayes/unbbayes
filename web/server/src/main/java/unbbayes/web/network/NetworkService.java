@@ -179,8 +179,10 @@ public class NetworkService {
 	private final ConcurrentHashMap<String, OpenNetwork> open = new ConcurrentHashMap<>();
 	private volatile boolean shutDown;
 	private final Limits limits;
-	/** How fast one client may create or import networks (#1263). */
+	/** How fast one account may create or import networks (#1263). */
 	private final RateLimiter creations;
+	/** The same for everybody without an account behind one address: a class at once, then the same rate (#3592). */
+	private final RateLimiter addressCreations;
 	/** The limits per guest and per account (#1348); only a server with sign-in on has any of them. */
 	private volatile AccountLimits accounts;
 	/** How fast one guest may create or import networks (#1348), besides the rate of their address. */
@@ -312,6 +314,7 @@ public class NetworkService {
 		setAccountLimits(AccountLimits.DEFAULTS);
 		// createPerMinute at once, then that many a minute, per client (#1263)
 		this.creations = new RateLimiter(limits.createPerMinute() / 60.0, limits.createPerMinute());
+		this.addressCreations = new RateLimiter(limits.createPerMinute() / 60.0, limits.addressCreateBurst());
 		this.deletions = new RateLimiter(limits.createPerMinute() / 60.0, limits.createPerMinute());
 		if (maxNodes < 1) {
 			throw new IllegalArgumentException("maxNodes must be at least 1");
@@ -432,7 +435,7 @@ public class NetworkService {
 		if (ownership.ownerGuest() != null) {
 			checkRate(guestCreations, ownership.ownerGuest(), accounts.guest().createPerMinute(), "from this browser");
 		}
-		checkRate(creations, client, limits.createPerMinute(), "from this address");
+		checkRate(addressCreations, client, limits.createPerMinute(), "from this address");
 	}
 
 	private static void checkRate(RateLimiter limiter, String key, int perMinute, String where) {

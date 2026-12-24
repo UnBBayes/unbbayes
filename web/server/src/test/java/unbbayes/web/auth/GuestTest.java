@@ -196,14 +196,15 @@ class GuestTest {
 			assertEquals("rejected", answer.getString("type"), "the other account's edits don't count: " + answer);
 		}
 
-		// five guests with 20 each are under their own rate, and over the 50 of their address
+		// guests with 20 each are under their own rate, and 25 of them over the 300 of their address (#3592)
 		TestBrowser first = visitor();
 		LinkedBlockingQueue<JSONObject> all = new LinkedBlockingQueue<>();
 		List<WebSocket> guests = new ArrayList<>();
-		for (int i = 0; i < 5; i++) {
+		for (int i = 0; i < 25; i++) {
 			TestBrowser guest = visitor();
+			String id = made(create(guest)); // from an address of its own: creating has a limit per address too
 			guest.headers.putAll(first.headers);
-			guests.add(open(guest, made(create(guest)), all));
+			guests.add(open(guest, id, all));
 			next(all, "ready");
 		}
 		guests.forEach(socket -> move(socket, 20));

@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
@@ -30,7 +31,6 @@ import unbbayes.web.auth.ReservedAuthors;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import unbbayes.web.limits.AccountLimits;
 import unbbayes.web.limits.ClientAddress;
@@ -94,6 +94,12 @@ public class EditingHandler extends TextWebSocketHandler {
 	public static final int TRY_AGAIN_LATER = 1013;
 	/** Close code for a malformed connection URI. */
 	public static final int BAD_REQUEST = 4400;
+	/** Close code when this person has as many editors open as one may (#3592): there is room again when they close one. */
+	public static final int TOO_MANY_OF_YOURS = 4429;
+	/** Close code when all the people behind this address together have as many editors open as they may (#3592). */
+	public static final int TOO_MANY_HERE = 4430;
+	/** Close code when the whole server has as many editors open as it may (#3592). */
+	public static final int SERVER_FULL = 4431;
 	/** Close code when the network was deleted while open (#1261): do not reconnect. */
 	public static final int DELETED = 4410;
 
@@ -102,6 +108,14 @@ public class EditingHandler extends TextWebSocketHandler {
 	private static final String AUTHOR = "author";
 	private static final String PENDING = "pending";
 	private static final String CLIENT = "client";
+	/** What this person is counted by, see {@link OpenEditors#personOf}; missing for a visitor with nothing of their own. */
+	private static final String PERSON = "person";
+	/** The {@link OpenEditors.Place} this socket takes. */
+	private static final String PLACE = "place";
+	/** When the client last showed that it is there, from {@link System#nanoTime}. */
+	private static final String HEARD = "heard";
+	/** The pieces so far of a long message, while more are to come. */
+	private static final String PIECES = "pieces";
 	/** When the share link that opened this socket ends, an Instant; missing for a socket no link opened. */
 	private static final String LINK_ENDS = "linkEnds";
 	/** Session attribute: the role an editor of a shared network was told it has. */
@@ -114,13 +128,17 @@ public class EditingHandler extends TextWebSocketHandler {
 	private final int sendTimeLimitMillis;
 	private final int bufferSizeLimit;
 	private final Limits limits;
-	/** Edits per client (#1263): a token bucket per address. */
+	/** Edits per person (#1263), except a guest's: a token bucket for each account, and each browser with a share link. */
 	private final RateLimiter edits;
+	/** Edits per address (#3592), for everybody there without an account together: a new cookie is a new person. */
+	private final RateLimiter addressEdits;
 	/** Edits per guest (#1348), besides those of their address: a new cookie is a new guest. */
 	private final RateLimiter guestEdits;
 	private final AccountLimits accounts;
-	/** Open connections per client (#1263). */
-	private final Map<String, AtomicInteger> connections = new ConcurrentHashMap<>();
+	/** How many editors each person and each address has open (#1263, #3592). */
+	private final OpenEditors openEditors;
+	/** Every open socket that has a place, to ask whether its client is still there. */
+	private final Set<WebSocketSession> sockets = ConcurrentHashMap.newKeySet();
 	private final Map<String, Set<Outbox>> rooms = new ConcurrentHashMap<>();
 	/** Whether {@link #closeAfterGrace} has run after the end of the grace period; only the scheduler's thread uses it. */
 	private boolean graceHandled;
@@ -149,6 +167,8 @@ public class EditingHandler extends TextWebSocketHandler {
 		this.guestEdits = new RateLimiter(accounts.guest().editsPerSecond(), accounts.guest().editBurst());
 		this.limits = limits;
 		this.edits = new RateLimiter(limits.editsPerSecond(), limits.editBurst());
+		this.addressEdits = new RateLimiter(limits.addressEditsPerSecond(), limits.addressEditBurst());
+		this.openEditors = new OpenEditors(limits.connectionsPerClient(), limits.connectionsPerAddress(), limits.connections());
 		this.service = service;
 		this.authorizer = authorizer;
 		this.signedIn = signedIn;
@@ -194,6 +214,46 @@ public class EditingHandler extends TextWebSocketHandler {
 	void watchEnds() {
 		scheduler.scheduleWithFixedDelay(this::closeAfterGrace, graceCheckMillis, graceCheckMillis, TimeUnit.MILLISECONDS);
 		scheduler.scheduleWithFixedDelay(this::closeAfterLinks, graceCheckMillis, graceCheckMillis, TimeUnit.MILLISECONDS);
+		scheduler.scheduleWithFixedDelay(this::closeSilent, pingMillis, pingMillis, TimeUnit.MILLISECONDS);
+	}
+
+	/** How often to ask each client whether it is still there; a test makes it shorter. */
+	@Value("${unbbayes.web.ws-ping-ms:20000}")
+	private long pingMillis = 20_000;
+
+	/**
+	 * Asks every client whether it is there, and closes those that have said nothing for three rounds (#3592). A laptop
+	 * that is shut or loses its Wi-Fi sends no goodbye, and its place would stay taken until the computer's network code
+	 * gives up, which can take many minutes. A browser answers a ping by itself, in a background tab too.
+	 */
+	private void closeSilent() {
+		long now = System.nanoTime();
+		for (WebSocketSession session : sockets) {
+			if (now - (Long) session.getAttributes().get(HEARD) > 3 * pingMillis * 1_000_000L) {
+				// the place first: closing waits for a client that isn't there
+				free(session);
+				Thread.ofVirtual().name("close-silent").start(() -> close(session, CloseStatus.SESSION_NOT_RELIABLE));
+			} else if (session.getAttributes().get(OUT) instanceof Outbox out) {
+				out.ping();
+			}
+		}
+	}
+
+	@Override
+	protected void handlePongMessage(WebSocketSession session, PongMessage message) {
+		heard(session);
+	}
+
+	private static void heard(WebSocketSession session) {
+		session.getAttributes().put(HEARD, System.nanoTime());
+	}
+
+	/** Gives back the socket's place, if it still has one. */
+	private void free(WebSocketSession session) {
+		sockets.remove(session);
+		if (session.getAttributes().get(PLACE) instanceof OpenEditors.Place place) {
+			place.free();
+		}
 	}
 
 	/**
@@ -289,15 +349,26 @@ public class EditingHandler extends TextWebSocketHandler {
 
 	@Override
 	public void afterConnectionEstablished(WebSocketSession session) throws Exception {
-		// at most so many open connections per client (#1263); counted until the connection closes
+		// at most so many open editors per person and per address (#1263, #3592); counted until the connection closes
 		String client = clientOf(session);
 		session.getAttributes().put(CLIENT, client);
-		int open = connections.computeIfAbsent(client, c -> new AtomicInteger()).incrementAndGet();
-		if (open > limits.connectionsPerClient()) {
-			session.close(CloseStatus.POLICY_VIOLATION.withReason("too many connections from this address (the limit is "
-					+ limits.connectionsPerClient() + ")"));
+		String person = OpenEditors.personOf(callerOf(session));
+		if (person != null) {
+			session.getAttributes().put(PERSON, person);
+		}
+		OpenEditors.Answer answer = openEditors.open(person, client);
+		if (answer.place() == null) {
+			session.close(switch (answer.refusal()) {
+			case PERSON -> new CloseStatus(TOO_MANY_OF_YOURS, "you have too many editors open (the limit is " + limits.connectionsPerClient() + ")");
+			case ADDRESS -> new CloseStatus(TOO_MANY_HERE, "too many editors are open from this address (the limit is "
+					+ limits.connectionsPerAddress() + ")");
+			case SERVER -> new CloseStatus(SERVER_FULL, "too many editors are open on this server (the limit is " + limits.connections() + ")");
+			});
 			return;
 		}
+		session.getAttributes().put(PLACE, answer.place());
+		heard(session);
+		sockets.add(session);
 		URI uri = session.getUri();
 		String networkId = uri == null ? null : lastSegment(uri.getPath());
 		// from here on, someone whom a share link let in is that link's holder
@@ -414,10 +485,7 @@ public class EditingHandler extends TextWebSocketHandler {
 
 	@Override
 	public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-		Object client = session.getAttributes().get(CLIENT);
-		if (client != null) {
-			connections.computeIfPresent((String) client, (c, n) -> n.decrementAndGet() <= 0 ? null : n);
-		}
+		free(session);
 		Outbox out = (Outbox) session.getAttributes().get(OUT);
 		Object networkId = session.getAttributes().get(NETWORK);
 		signedIn.remove(session);
@@ -436,15 +504,60 @@ public class EditingHandler extends TextWebSocketHandler {
 		});
 	}
 
+	/**
+	 * The largest message a client may send, in characters: room for a batch or a node with a long description. A larger
+	 * one closes the connection with code 1009.
+	 */
+	@Value("${unbbayes.web.ws-max-message-size:1048576}")
+	private int maxMessageSize = 1 << 20;
+
+	/** Long messages come in pieces, so that no connection has to keep room for the longest (#3592). */
+	@Override
+	public boolean supportsPartialMessages() {
+		return true;
+	}
+
+	/**
+	 * Puts the pieces of a message together. A session's messages come one at a time, so its pieces need no lock.
+	 *
+	 * @return the whole message, or null while more is to come or once it is too long
+	 */
+	private String whole(WebSocketSession session, TextMessage piece) {
+		StringBuilder before = (StringBuilder) session.getAttributes().get(PIECES);
+		if ((before == null ? 0 : before.length()) + piece.getPayload().length() > maxMessageSize) {
+			session.getAttributes().remove(PIECES);
+			close(session, CloseStatus.TOO_BIG_TO_PROCESS.withReason("a message may have " + maxMessageSize + " characters"));
+			return null;
+		}
+		if (before == null && piece.isLast()) {
+			return piece.getPayload();
+		}
+		if (before == null) {
+			before = new StringBuilder();
+			session.getAttributes().put(PIECES, before);
+		}
+		before.append(piece.getPayload());
+		if (!piece.isLast()) {
+			return null;
+		}
+		session.getAttributes().remove(PIECES);
+		return before.toString();
+	}
+
 	@Override
 	protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+		heard(session);
+		String text = whole(session, message);
+		if (text == null) {
+			return;
+		}
 		Outbox out = (Outbox) session.getAttributes().get(OUT);
 		if (out == null || SignedInSockets.ended(session)) {
 			return;
 		}
 		JSONObject json;
 		try {
-			json = new JSONObject(message.getPayload());
+			json = new JSONObject(text);
 		} catch (JSONException e) {
 			send(out, error("invalid_message", "the message is not a JSON object"));
 			return;
@@ -455,21 +568,15 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		String networkId = (String) session.getAttributes().get(NETWORK);
 		String author = (String) session.getAttributes().get(AUTHOR);
-		// at most so many edits per second (#1263): answer busy, with when to retry. An account has a rate of its own,
-		// wherever it is; a guest has one, and shares their address's (#1348)
-		Caller caller = callerOf(session);
-		boolean user = caller.kind() == Caller.Kind.USER;
-		long guestWait = caller.kind() == Caller.Kind.GUEST ? guestEdits.tryAcquire(caller.principalId()) : 0;
-		long wait = guestWait > 0 ? guestWait
-				: edits.tryAcquire(user ? "user:" + caller.principalId() : (String) session.getAttributes().get(CLIENT));
-		if (wait > 0) {
-			String from = user ? "this account" : guestWait > 0 ? "this browser" : "this address";
-			int perSecond = guestWait > 0 ? accounts.guest().editsPerSecond() : limits.editsPerSecond();
+		// at most so many edits per second (#1263): answer busy, with when to retry
+		TooFast tooFast = tooFast(session);
+		if (tooFast != null) {
+			long wait = tooFast.waitMillis();
 			String id = json.optString("clientOpId", null);
 			send(out, new JSONObject().put("type", "busy").put("status", "busy").put("clientOpId",
 					id == null ? JSONObject.NULL : id).put("retryAfterMs", wait).put("error", new JSONObject()
 							.put("code", NetworkService.RATE_LIMITED)
-							.put("message", "too many edits from " + from + " (the limit is " + perSecond + " a second)")
+							.put("message", "too many edits from " + tooFast.from() + " (the limit is " + tooFast.perSecond() + " a second)")
 							.put("hint", "Send the op again in " + wait + " ms.")));
 			return;
 		}
@@ -501,6 +608,32 @@ public class EditingHandler extends TextWebSocketHandler {
 				send(out, reply);
 			}
 		});
+	}
+
+	/** An edit that came too soon: how long to wait, and whose limit it is. */
+	private record TooFast(long waitMillis, String from, int perSecond) {
+	}
+
+	/**
+	 * Takes one edit from what this person may make, and, without an account, from what everybody at their address may make
+	 * together (#1348, #3592). An account has its rate for itself, wherever it is.
+	 *
+	 * @return null if the edit may go ahead
+	 */
+	private TooFast tooFast(WebSocketSession session) {
+		Caller caller = callerOf(session);
+		String person = (String) session.getAttributes().get(PERSON);
+		boolean user = caller.kind() == Caller.Kind.USER;
+		boolean guest = caller.kind() == Caller.Kind.GUEST; // on a shared network a guest is the link's holder, with its rate
+		if (person != null) {
+			long wait = (guest ? guestEdits : edits).tryAcquire(person);
+			if (wait > 0) {
+				return new TooFast(wait, user ? "this account" : "this browser",
+						guest ? accounts.guest().editsPerSecond() : limits.editsPerSecond());
+			}
+		}
+		long wait = user ? 0 : addressEdits.tryAcquire((String) session.getAttributes().get(CLIENT));
+		return wait > 0 ? new TooFast(wait, "this address", limits.addressEditsPerSecond()) : null;
 	}
 
 	/**
