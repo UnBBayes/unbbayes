@@ -426,7 +426,8 @@ The ranges are saved with the network, in `DiseaseTest.net.provenance.json` next
 
 The desktop editor shows the same answer, from UnBBayes 4.51.0. Save the network (`save_network`), open the `.net`
 file in UnBBayes and compile it: under the evidence tree, **Bounds from the tables' ranges** gives the lowest and highest probability of
-each state of the node you choose, with the method, and follows the findings you set by double-clicking a state.
+each state of the node you choose, with the method. To see them for a finding, double-click a state
+and click **Propagate evidence**.
 It reads the ranges from the side file, and it appears only for a network saved with ranges.
 
 ![The bounds display under the evidence tree: Disease = yes between 5.07% and 39.26% given Test = positive](../assets/mcp-tutorial/bounds/bounds-panel.png)

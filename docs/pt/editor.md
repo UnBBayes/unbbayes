@@ -234,8 +234,8 @@ probabilidades com uma opção, escolha essa opção.
 ### Limites a partir dos intervalos das tabelas
 
 Se a rede foi salva com intervalos, uma caixa abaixo da árvore de evidências mostra a menor e a maior probabilidade de
-cada
-estado do nó escolhido (a partir da versão 4.51.0). Veja
+cada estado do nó escolhido (a partir da versão 4.51.0). Eles mudam com **Propagar as evidências**, como as
+probabilidades. Veja
 [Veja quão certa é uma resposta](respostas-em-intervalo.md).
 
 ### Remover evidências
