@@ -296,7 +296,7 @@ final class StartPage extends JPanel {
 	}
 
 	/** Whether the program is there and older than this window's; it can be used, but not for everything. */
-	private boolean isOlder() {
+	boolean isOlder() {
 		return older != null && (installing != null || locator.locate() != null);
 	}
 

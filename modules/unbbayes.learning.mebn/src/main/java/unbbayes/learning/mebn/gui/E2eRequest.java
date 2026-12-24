@@ -73,16 +73,33 @@ public final class E2eRequest implements RunRequest {
 
 	/**
 	 * @return the run folder suggested for an MTheory and a seed: a sibling folder named after both, with -2, -3, ...
-	 *         added when that folder already holds a run
+	 *         added when that folder already holds a run; in the user's own folder when nothing can be written beside the MTheory
 	 */
 	public static File defaultOutDir(File mtheory, String seed) {
-		String name = mtheory.getName().replaceFirst("(?i)\\.ubf$", "") + "-learned-seed" + seed.trim();
 		File parent = mtheory.getAbsoluteFile().getParentFile();
+		return newDir(parent == null || parent.isDirectory() && !parent.canWrite() ? new File(System.getProperty("user.home")) : parent, runName(mtheory, seed));
+	}
+
+	static String runName(File mtheory, String seed) {
+		return mtheory.getName().replaceFirst("(?i)\\.ubf$", "") + "-learned-seed" + seed.trim();
+	}
+
+	/** @return a folder with this name that no run has, with -2, -3, ... added when it takes that */
+	static File newDir(File parent, String name) {
 		File dir = new File(parent, name);
-		for (int i = 2; !isEmptyOrAbsent(dir); i++) {
+		for (int i = 2; !isEmptyOrAbsent(dir) || LearnRun.going(dir) != null; i++) {
 			dir = new File(parent, name + "-" + i);
 		}
 		return dir;
+	}
+
+	/** @return whether a folder is there and can't be written in, or can't be made because the one it goes in is so */
+	private static boolean isClosed(File dir) {
+		File there = dir.getAbsoluteFile();
+		while (there != null && !there.exists()) {
+			there = there.getParentFile();
+		}
+		return there == null || !there.canWrite();
 	}
 
 	/**
@@ -131,6 +148,8 @@ public final class E2eRequest implements RunRequest {
 			problems.add("problemOutDirIsFile");
 		} else if (!isEmptyOrAbsent(outDir)) {
 			problems.add("problemOutDirNotEmpty");
+		} else if (isClosed(outDir)) {
+			problems.add("problemOutDirClosed");
 		}
 		return problems;
 	}

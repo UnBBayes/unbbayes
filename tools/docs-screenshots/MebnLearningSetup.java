@@ -1,0 +1,125 @@
+import java.awt.Component;
+import java.io.File;
+import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.prefs.Preferences;
+
+import javax.swing.JInternalFrame;
+import javax.swing.JLabel;
+import javax.swing.JSpinner;
+
+import unbbayes.gui.UnBBayesFrame;
+
+/**
+ * The page <i>Set up</i> of a check of the learner in the MEBN Learning window (#3024), and the check that it starts, in an installed plug-in and with the real learning program. Give it a
+ * user folder of its own with {@code -Duser.home} (through {@code JAVA_TOOL_OPTIONS}). The user's saved program is put back.
+ *
+ * <pre>
+ * UNBBAYES_HOME=... CHECK=an empty folder tools/docs-screenshots/capture.sh MebnLearningSetup PROGRAM target/setup [en|pt]
+ * </pre>
+ *
+ * It copies the model and the population from this repository, so start it at its root.
+ */
+public class MebnLearningSetup {
+
+	private static JInternalFrame window;
+	private static File out;
+	private static File chosen;
+
+	public static void main(String[] args) throws Exception {
+		out = new File(args[0]);
+		out.mkdirs();
+		File dir = new File(System.getenv("CHECK"));
+		File model = copy("examples/mebn/VehicleIdentification/VehicleIdentification.ubf", dir);
+		copy("examples/mebn/VehicleIdentification/VehicleIdentification.owl", dir);
+		File population = copy("modules/unbbayes.learning.mebn/samples/vehicle-identification-60.population.json", dir);
+		File fewer = new File(dir, "no-links.json");
+		String all = new String(Files.readAllBytes(population.toPath()), "UTF-8");
+		Files.write(fewer.toPath(), (all.substring(0, all.indexOf("\"relations\"")).replaceFirst(",\\s*$", "") + "}").getBytes("UTF-8"));
+		Runnable restore = LearnMTheoryTutorial.keepProgramSetting();
+		try {
+			Preferences.userRoot().node("unbbayes/learning/mebn/gui").put("mebnLearningProgram", new File(args[1]).getAbsolutePath());
+			UnBBayesFrame frame = Shots.start();
+			Shots.onEdt(() -> frame.setSize(1300, 980));
+			Shots.settle();
+			String item = "pt".equals(System.getProperty("user.language")) ? "Aprendizado MEBN..." : "MEBN Learning...";
+			Shots.onEdt(() -> Dialogs.menuItem(frame, item).doClick(0));
+			Shots.settle();
+			window = frame.getDesktop().getSelectedFrame();
+			MebnLearningWindow.ready(window);
+			asker();
+
+			choose("chooseMTheory", model);
+			shoot("13-setup-no-population");
+			choose("changePopulation", population);
+			shoot("13-setup");
+			press("whyNot");
+			shoot("13-setup-why");
+			for (String name : new String[] { "changeModel", "whyNot", "changePopulation", "seed", "newSeed", "changeFolder" }) {
+				MebnLearningWindow.shootFocused(window, out, "focus-setup-" + name, name);
+			}
+			choose("changePopulation", fewer);
+			shoot("13-setup-no-links");
+			choose("changePopulation", model);
+			shoot("13-setup-bad-population");
+			choose("changePopulation", population);
+			press("whyNot");
+			Shots.onEdt(() -> ((JSpinner) MebnLearningWindow.named(window, "seedSpinner")).setValue(7L));
+			Shots.settle();
+			MebnLearningWindow.press(window, "main");
+			MebnLearningWindow.until(window, "cancel", true);
+			Thread.sleep(1500);
+			shoot("check-learning");
+			MebnLearningWindow.until(window, "cancel", false);
+			shoot("check-ended");
+			press("step.check.setup");
+			shoot("13-setup-after-a-run");
+		} finally {
+			restore.run();
+		}
+		Shots.quit();
+	}
+
+	private static File copy(String file, File dir) throws Exception {
+		File to = new File(dir, new File(file).getName());
+		dir.mkdirs();
+		Files.copy(new File(file).toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
+		return to;
+	}
+
+	private static void shoot(String name) throws Exception {
+		MebnLearningWindow.shoot(window, out, name);
+	}
+
+	private static void choose(String button, File file) throws Exception {
+		chosen = file;
+		press(button);
+	}
+
+	private static void press(String name) throws Exception {
+		MebnLearningWindow.press(window, name);
+		for (int i = 0; i < 1200; i++) {
+			String[] says = new String[1];
+			Shots.onEdt(() -> says[0] = ((JLabel) MebnLearningWindow.named(window, "status")).getText());
+			if (!says[0].endsWith("\u2026")) {
+				Shots.settle();
+				return;
+			}
+			Thread.sleep(50);
+		}
+		throw new IllegalStateException("the program is still reading");
+	}
+
+	/** Answers for the file dialogs. */
+	private static void asker() throws Exception {
+		Component start = MebnLearningWindow.named(window, "startStatus");
+		while (!start.getClass().getSimpleName().equals("StartPage")) {
+			start = start.getParent();
+		}
+		Class<?> asker = start.getClass().getClassLoader().loadClass("unbbayes.learning.mebn.gui.StartPage$Asker");
+		java.lang.reflect.Field field = start.getClass().getDeclaredField("asker");
+		field.setAccessible(true);
+		field.set(start, Proxy.newProxyInstance(asker.getClassLoader(), new Class<?>[] { asker }, (proxy, method, a) -> chosen));
+	}
+}

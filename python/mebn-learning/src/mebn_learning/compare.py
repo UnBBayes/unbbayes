@@ -100,7 +100,7 @@ class Run:
     links: list | None = None  # the population's relations, for every question (#3015); None in a folder of 0.2.0
 
     def attr_to_original(self, learned_attr: str) -> str:
-        m = self.mapping.get("attributes", {}).get(learned_attr)
+        m = self.mapping["attributes"].get(learned_attr)
         return m["resident"] if m else learned_attr
 
     def relation_to_original(self, fk: str) -> str:
@@ -112,6 +112,10 @@ def read_run(folder: Path) -> Run:
     folder = Path(folder)
     run = _read_json(folder / "run.json")
     mapping = _read_json(folder / "mapping.json")
+    if not isinstance(
+        mapping.get("attributes"), dict
+    ):  # else every arc would count as one that can't be learned (#3024)
+        raise InputError(f"{folder / 'mapping.json'}: it has no 'attributes', the columns that the run learned")
     learned = _read_json(folder / "learned" / "theory.json")
     asked = _read_json(folder / "queries.json")
     queries = asked.get("queries", [])
@@ -214,7 +218,7 @@ def structure(run: Run) -> dict:
         from . import coverage
 
         owl = run.folder / "original.owl"
-        columns = {m["resident"] for m in run.mapping.get("attributes", {}).values()}
+        columns = {m["resident"] for m in run.mapping["attributes"].values()}
         not_given = sorted(coverage.analyse_file(owl).relations & columns)
         c = coverage.analyse_file(owl, columns)
         ref, unstated, reasons = _reference(c, owl)
@@ -313,7 +317,7 @@ def learned_rows(run: Run) -> dict[str, np.ndarray]:
 
 def parameters(run: Run, export_report: Mapping | None = None) -> dict:
     rows = learned_rows(run)
-    inverse = {m["resident"]: (k, m) for k, m in run.mapping.get("attributes", {}).items()}
+    inverse = {m["resident"]: (k, m) for k, m in run.mapping["attributes"].items()}
     entities = run.mapping.get("entities", {})
     fidelity = (export_report or {}).get("families", {})
     acc: dict[str, dict] = {}
@@ -442,7 +446,7 @@ def _learned_call(run: Run, q: dict) -> dict:
     """
     from . import mtheory
 
-    attr_of = {m["resident"]: k for k, m in run.mapping.get("attributes", {}).items()}
+    attr_of = {m["resident"]: k for k, m in run.mapping["attributes"].items()}
     type_of = {v: k for k, v in run.mapping.get("entity_types", {}).items()}
 
     def learned(n):
@@ -452,7 +456,7 @@ def _learned_call(run: Run, q: dict) -> dict:
         return mtheory.identifier(learned(n))
 
     def state(n, s):
-        m = run.mapping.get("attributes", {}).get(learned(n))
+        m = run.mapping["attributes"].get(learned(n))
         if not m or "states" not in m:
             return s
         back = {name: k for k, name in m["states"].items()}
@@ -553,8 +557,8 @@ def queries(run: Run, runner: Runner, on_question: Callable[[int, int], None] | 
             lr = _answer(runner(learned_model, _learned_call(run, q)))
         row = {"question": q["question"], "original": o, "learned": lr}
         if "error" not in o and "error" not in lr:
-            attr_of = {v["resident"]: k for k, v in run.mapping.get("attributes", {}).items()}
-            m = run.mapping.get("attributes", {}).get(attr_of.get(q["question"]["node"], ""), {})
+            attr_of = {v["resident"]: k for k, v in run.mapping["attributes"].items()}
+            m = run.mapping["attributes"].get(attr_of.get(q["question"]["node"], ""), {})
             names = m.get("states", {})
             lm = {_state_name(st, names): v for st, v in zip(lr["states"], lr["marginals"])}
             # a state of the original that the sample never drew is not a learned state: the learned model gives it 0 (#2580)
@@ -632,7 +636,7 @@ def build(
         if (folder / name).exists():
             inputs[name] = sha256_file(folder / name)
     original_names = set(run.original_theory["families"]) if run.original_theory else set()
-    mapped = {m["resident"] for m in run.mapping.get("attributes", {}).values()}
+    mapped = {m["resident"] for m in run.mapping["attributes"].values()}
     learned_names = {run.attr_to_original(a) for a in run.learned["families"]}
     rep = {
         "schema": SCHEMA,

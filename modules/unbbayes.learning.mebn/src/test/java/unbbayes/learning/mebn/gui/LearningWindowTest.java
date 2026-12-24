@@ -436,6 +436,12 @@ public class LearningWindowTest {
 		});
 	}
 
+	private static FakeHost hostOf(LearningWindow w) throws Exception {
+		java.lang.reflect.Field f = LearningWindow.class.getDeclaredField("host");
+		f.setAccessible(true);
+		return (FakeHost) f.get(w);
+	}
+
 	private static void answer(LearningWindow w, final File file) {
 		start(w).asker = new StartPage.Asker() {
 			public File ask(Component over, String title, File proposed, String filter, String... extensions) {
@@ -480,7 +486,10 @@ public class LearningWindowTest {
 			public Void call() {
 				answer(w, new File("Open.ubf"));
 				click(w, "chooseMTheory");
-				assertEquals("[check Open.ubf]", host.calls.toString());
+				assertEquals("check.setup", w.getStep().getId());
+				assertEquals("MEBN Learning: Open", w.getTitle());
+				assertEquals("the window has its own page for it", "[]", host.calls.toString());
+				click(w, "startPage");
 
 				plainTables(w);
 				click(w, "chooseTables");
@@ -521,7 +530,7 @@ public class LearningWindowTest {
 				open(runs);
 				assertEquals("check.compare", w.getStep().getId());
 				click(w, "main");
-				assertEquals("show done", host.calls.get(1));
+				assertEquals("[show done]", host.calls.toString());
 				click(w, "step.check.learn");
 				click(w, "detailsToggle");
 				assertTrue(((javax.swing.JTextArea) named(w, "details")).getText().contains("Read the tables: done"));
@@ -1024,7 +1033,7 @@ public class LearningWindowTest {
 	public void anOlderProgramCanStillBeUsed() throws Exception {
 		Assume.assumeFalse("the program is a shell script", WINDOWS);
 		File old = olderProgram("0.2.0"), bin = uv(INSTALLS);
-		LearningWindow w = missing(release(true), bin);
+		final LearningWindow w = missing(release(true), bin);
 		String page = page(w);
 		assertTrue(page, page.contains(words.getString("updateTitle")) && page.contains(say("updateText", "0.2.0", "0.3.0")) && page.contains(say("updateOwnData", "0.2.0"))
 				&& page.contains(say("updateStays", "0.2.0", old.getParent())) && page.contains(words.getString("installPython")));
@@ -1039,6 +1048,15 @@ public class LearningWindowTest {
 		assertEquals("Using mebn-learning 0.2.0. This window is made for 0.3.0.", textOf(w, "usingOlder"));
 		assertTrue(on(w, "chooseMTheory"));
 		assertFalse(on(w, "chooseTables"));
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				answer(w, new File("Open.ubf"));
+				return null;
+			}
+		});
+		clickNow(w, "chooseMTheory"); // it can't describe a model or report its progress: the dialog of 0.2.0 asks neither
+		assertEquals("[check Open.ubf]", hostOf(w).calls.toString());
+		assertNull(w.getStep());
 		LearningWindow again = missing(release(true), bin);
 		assertNotNull("remembered", named(again, "usingOlder"));
 		LearningWindow newer = window(new FakeHost(), false, new RunFolders(new File(tmp.getRoot(), "none.jsonl")),
