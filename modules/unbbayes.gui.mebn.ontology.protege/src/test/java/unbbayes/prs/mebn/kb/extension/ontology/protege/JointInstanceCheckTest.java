@@ -203,6 +203,20 @@ public class JointInstanceCheckTest {
 			if (!reasoner.isConsistent()) {
 				continue;
 			}
+			// the names of each individual (#3807)
+			Set<OWLNamedIndividual> all = ontology.getIndividualsInSignature();
+			for (OWLNamedIndividual individual : all) {
+				Set<OWLNamedIndividual> names = new HashSet<OWLNamedIndividual>();
+				for (OWLNamedIndividual other : all) {
+					reasoner.getTableau(); // clears what the question before added, which would count here
+					if (reasoner.isEntailed(f.getOWLSameIndividualAxiom(individual, other))) {
+						names.add(other);
+					}
+				}
+				assertEquals("names of " + individual + " in " + ontology.getAxioms(), names, SameIndividuals.of(individual, reasoner));
+				assertEquals("{" + individual + "} in " + ontology.getAxioms(), names,
+						CheapInstanceRetrieval.instances(f.getOWLObjectOneOf(individual), reasoner));
+			}
 			for (int k = 0; k < 6; k++) {
 				OWLClassExpression expression = question(random, 2);
 				Set<OWLNamedIndividual> joint = JointInstanceCheck.instances(expression, reasoner);
