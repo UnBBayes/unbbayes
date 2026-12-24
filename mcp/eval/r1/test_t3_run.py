@@ -82,6 +82,54 @@ class Direct(unittest.TestCase):
         _, score, _ = self.run_arm(reply([[0.5, 0.5], [0.8, 0.2]]), original)
         self.assertEqual(score["matches_original"], [True, False])
 
+    def test_one_reply_is_scored_on_the_twins_with_the_same_prompt(self):
+        original = t3_run.T3Item("t3_screen", SPEC, None, QUERIES, "screen", "original",
+                                 twins={"random": [[0.3, 0.7], [0.9, 0.1]], "plausible": [TRUTH, [0.5, 0.5]]})
+        with tempfile.TemporaryDirectory() as d:
+            result = t3_run.run("no-tools", original, arms.StubModel([reply([TRUTH, [0.9, 0.1]])]), d)
+        score = t3_run.score(result, original)
+        self.assertTrue(score["exact_recall"])
+        self.assertEqual(score["twins"]["random"]["errors"], [round(abs(TRUTH[0] - 0.3), 6), 0.0])
+        self.assertEqual(score["twins"]["plausible"]["errors"], [0.0, 0.4])
+        self.assertFalse(score["twins"]["plausible"]["exact_recall"])
+
+
+class Items(unittest.TestCase):
+    """The committed manifest, with made-up specs: UnBBayes builds the real ones."""
+
+    def folder(self, d, change=None):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "t3-manifest.json")) as f:
+            manifest = json.load(f)
+        entries = [e for n in manifest["networks"].values() for e in n["versions"].values()] + list(manifest["baselines"].values())
+        for e in entries:
+            nodes = [{"name": "A", "description": "other" if e["id"] == change else "a", "states": ["x", "y"]}]
+            with open(os.path.join(d, e["id"] + ".spec.json"), "w") as f:
+                json.dump({"name": e["id"], "nodes": nodes}, f)
+        return manifest
+
+    def test_the_twins_with_the_same_prompt_go_with_their_original(self):
+        with tempfile.TemporaryDirectory() as d:
+            manifest = self.folder(d)
+            items = t3_run.items(manifest, d)
+        self.assertEqual([i.id for i in items], t3_run.item_ids(manifest))
+        self.assertEqual(len(items), 16)
+        for i in items:
+            self.assertEqual(set(i.twins), {"random", "plausible"} if i.version == "original" else set(), i.id)
+        truths = [q["truth"] for q in manifest["networks"]["asia"]["versions"]["plausible"]["queries"]]
+        self.assertEqual(items[0].twins["plausible"], truths)
+
+    def test_the_questions_of_these_twins_are_their_originals(self):
+        with tempfile.TemporaryDirectory() as d:
+            manifest = self.folder(d)
+        for network in manifest["networks"].values():
+            asked = [[(q["target"], q["evidence"], q["states"]) for q in network["versions"][v]["queries"]]
+                     for v in ("original",) + t3_run.SAME_PROMPT]
+            self.assertEqual(asked[1:], asked[:1] * 2)
+
+    def test_a_twin_with_another_prompt_is_refused(self):
+        with tempfile.TemporaryDirectory() as d, self.assertRaisesRegex(ValueError, "t3_child_random has another prompt"):
+            t3_run.items(self.folder(d, "t3_child_random"), d)
+
 
 class BuildingClient:
     """Stands in for the MCP server: accepts every call but the ones named in `refuse`."""

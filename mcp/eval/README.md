@@ -127,6 +127,7 @@ parallel; Ollama runs one model at a time.
   as `context`, where Ollama by default would drop the oldest messages without an error. The two paid adapters refuse to call out without a link to the
   approval of the budget. Each local model has one context size for every arm, and a time limit that `runner.py timing` measured.
   `r1/t3_run.py` is T3's two arms, `no-tools` and `knowledge` (the model writes a JSON spec that UnBBayes builds).
+  The random and the plausible twin have their original's prompt, so they are not asked: the original's reply is scored on all three.
   `r1/reference.py` runs one correct program per code arm on every T1 query, without a model; `reference.json` (not made yet) will have the
   queries an engine can't answer within the limits.
   `r1/runner.py` runs T1 to T4 and writes one line per run: `prepare` builds the networks and checks them against the
@@ -141,6 +142,8 @@ parallel; Ollama runs one model at a time.
   analyses refuse a model until every primary arm has a line for every run of the schedule.
   `r1/analysis_h1.py` and `r1/analysis_h2.py` are the analyses of H1 and H2, one model at a time. `r1/power.py` simulates studies, to show how
   often each test finds an effect that is there; no model runs.
+  `r1/analysis_h5.py` names, for one model, which of T3's four published networks it recalls exactly, as originals and as twins with
+  other names. It is no test, because four networks are too few, and what it may say was fixed before any run.
   A paid model needs `--paid-approval`, `--price` and `--max-dollars`; `costs.jsonl` in the results folder has what each reply
   cost, and `run` stops before a request that could pass the amount. The amount is per results folder, so use one folder per approval.
   `plan --price ... --like RESULTS` estimates the dollars first.
