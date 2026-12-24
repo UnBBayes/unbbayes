@@ -11,6 +11,7 @@ import java.util.List;
 
 import org.junit.Test;
 
+import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -166,6 +167,35 @@ public class RememberedFindingTest {
 		node(net, "B").addLikeliHood(new float[] { .3f, .6f });
 		algorithm.propagate();
 		assertSame(allAtOnce(new float[] { .3f, .6f }), net);
+	}
+
+	/** The second-order algorithm saves and restores the findings itself; at the end it propagates the original tables. */
+	@Test
+	public void secondOrderAlgorithmKeepsEveryKindOfFinding() throws Exception {
+		File file = new File("src/test/resources/N1N2N3_counts.net");
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(file);
+		IterativeSecondOrderJunctionTreeAlgorithm algorithm = new IterativeSecondOrderJunctionTreeAlgorithm() {
+			@Override
+			public INode addVirtualNode(Graph graph, List<INode> parentNodes) throws Exception {
+				throw new IllegalArgumentException("no virtual nodes in this test");
+			}
+		};
+		algorithm.setNet(net);
+		algorithm.setMaxIterations(20);
+		algorithm.setToPropagateOriginalTableAfterSecondOrderPropagation(true);
+		algorithm.run();
+
+		ProbabilisticNetwork expected = (ProbabilisticNetwork) new CountCompatibleNetIO().load(file);
+		JunctionTreeAlgorithm exact = compile(new NoVirtualNodeFor(expected, "N1"));
+		for (ProbabilisticNetwork n : new ProbabilisticNetwork[] { net, expected }) {
+			node(n, "N1").addLikeliHood(new float[] { .2f, .9f });
+			node(n, "N3").addFinding(0, true);
+		}
+		exact.propagate();
+		for (int i = 0; i < 3; i++) {
+			algorithm.propagate();
+			assertSame(expected, net);
+		}
 	}
 
 	/** One finding of each kind: a likelihood without a virtual node, "not this state" and "this state". */
