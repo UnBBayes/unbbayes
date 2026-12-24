@@ -135,7 +135,7 @@ class EvidencePanel extends TabPanel {
 			list.add(Box.createVerticalStrut(UIScale.scale(4)));
 		}
 		if (shown < known.size()) {
-			JButton rest = Look.link("allObservations", words.get("showAll", known.size()));
+			JButton rest = Pause.stays(Look.link("allObservations", words.get("showAll", known.size())));
 			rest.addActionListener(e -> {
 				all = true;
 				refresh();
@@ -143,6 +143,7 @@ class EvidencePanel extends TabPanel {
 			list.add(rest);
 		}
 		refreshForm();
+		tellRefreshed();
 		revalidate();
 		repaint();
 	}

@@ -5,6 +5,8 @@ when that passes a limit; write the kept rows (**import**); **test**: learn with
 of the rows and predict them (``heldout.py``); **learn** the model that is saved, on all the rows; **export** it for UnBBayes;
 **halves**: learn again on random halves, to see which of its arcs come back; **report**. The window computes no measure of its own: what it shows is in ``report.json``.
 
+A run that stopped can go on in its folder (``go_on``, ``--continue``), as ``e2e`` can: the finished steps are kept (steps.py).
+
 There is no original model to compare with. So the report never speaks of a right structure, only of what helps to predict
 rows the model hasn't seen.
 """
@@ -21,7 +23,7 @@ from typing import TextIO
 
 import numpy as np
 
-from . import __version__, bytime, estimate, heldout, mtheory
+from . import __version__, bytime, estimate, heldout, mtheory, uses
 from .e2e import (
     InputError,
     JavaRunner,
@@ -35,7 +37,7 @@ from .heldout import AGGREGATORS, BETTER, FEW, FIRM, LEAST_ROWS, UNTESTED, WORSE
 from .jobs import Pool
 from .progress import Progress
 from .relational import _is_missing, _label
-from .steps import Steps
+from .steps import Steps, is_new
 
 FORMAT = "mebn-learning/own-data-report/1"
 NOT_READY, DATE_TO_PICK = "not-ready", "date-to-pick"
@@ -48,12 +50,13 @@ JOB_CELL_BYTES = 350  # the same in each of several processes, with its copy of 
 CELL_BYTES = 200  # memory for preparing the tables again and again, for each cell: 56 to 186 measured
 OUTPUTS = {
     "import": ["check"],
-    "test": ["scores.json"],
+    "test": ["scores.json", "uses.json"],
     "learn": ["learned/theory.json", "learned/report.md"],
     "export": ["learned/learned.*", "learned/export-report.json", "learned/mapping.json"],
     "halves": ["halves.json", "reversed.json"],
     "report": ["report.json", "report.md"],
 }
+JAVA_STEPS = ("export",)  # no other step reads what it writes, so it can be done again alone
 
 
 class NotReadyError(InputError):
@@ -268,7 +271,9 @@ def count_halves(tables: heldout.Tables, found: dict[str, heldout.Tested], arcs:
     ]
 
 
-def build_report(done: dict, halves: list[dict], settings: dict, checked: dict, reversed_order: dict) -> dict:
+def build_report(
+    done: dict, halves: list[dict], settings: dict, checked: dict, reversed_order: dict, test_uses: int | None = 1
+) -> dict:
     """``report.json``: the scores, a label for each column, the arcs of the saved model with what supports each one, and what
     may be said about it all."""
     has_arc, is_parent, arcs = {a["child"] for a in halves}, {a["parent"] for a in halves}, []
@@ -318,6 +323,7 @@ def build_report(done: dict, halves: list[dict], settings: dict, checked: dict, 
         **settings,
         "check": checked,
         "score": "given-all-known",
+        "test_uses": test_uses,
         "level": round(done["level"], 4),
         "columns": columns,
         "halves": heldout.HALVES,
@@ -519,6 +525,17 @@ def _says(r: dict) -> dict:
             notes[-1] += (
                 f" For {_names(unsure)}, the test doesn't show that it does better than {whose} overall frequencies."
             )
+    if most_rows and r["test_uses"] is None:
+        notes.append(
+            "This test couldn't be counted, because UnBBayes can't write to its settings folder. If you tested on these rows before with "
+            "other choices, the score isn't independent."
+        )
+    elif most_rows and r["test_uses"] > 1:
+        notes.append(
+            f"These rows were used for {r['test_uses']} tests on this computer, each with different choices. The score is no longer "
+            "independent: choices made after seeing a score can fit these rows, and then it looks better than on new ones. For an "
+            "independent score, test on rows that weren't used yet."
+        )
     if any(c["label"] == WORSE for c in columns):
         worse = ", ".join(c["column"] for c in columns if c["label"] == WORSE)
         notes.append(
@@ -593,6 +610,14 @@ def _by(c: dict) -> str:
 def _over(links: list[str]) -> str:
     said = [x if not x.startswith("~") else f"{x[1:]} backwards" for x in links]
     return f", over {' and '.join(said)}" if said else ""
+
+
+def _changed(a: dict) -> str:
+    """One of the user's changes to the model, in words."""
+    arc = f"{a['parent']} → {a['child']}{_over(a['links'])}"
+    if a["choice"] == heldout.REMOVE:
+        return f"**Removed:** {arc}. {a['child']} was learned and tested again without it."
+    return f"**Path chosen:** {arc}. Another path leads every row to the same rows, so the data can't tell which one is right."
 
 
 def _arc_table(arcs: list[dict], level: str, halves: int, unit: str) -> list[str]:
@@ -683,6 +708,11 @@ def render(r: dict) -> str:
             f"*Better* and *Worse* need at least {FIRM} separate {unit}s and a range wholly on one side of zero. Below {FEW} {unit}s there is no "
             f"range. The range resamples whole {unit}s, and is wider with more columns."
         ),
+        *(
+            ["", f"These rows were used for {_count(r['test_uses'], 'test')} on this computer."]
+            if r["test_uses"]
+            else []
+        ),
         "",
         "## Each column, from its parents only",
         "",
@@ -714,6 +744,8 @@ def render(r: dict) -> str:
             "",
             f"With the column order reversed, {x['joined']} of the {x['of']} still join the same two columns.",
         ]
+    if r.get("arc_choices"):
+        lines += ["", "## Your changes", "", *(f"- {_changed(a)}" for a in r["arc_choices"])]
     return "\n".join(lines) + "\n"
 
 
@@ -733,28 +765,63 @@ def run(
     events: TextIO | None = None,
     limits: Limits = Limits(),
     dates: Dates = Dates(),
+    go_on: bool = False,
 ) -> int:
-    """Learn from ``source`` into the new or empty folder ``out`` and return the exit code: 0 done, 2 for what the user can
+    """Learn from ``source`` into the new or empty folder ``out``, or with ``go_on`` go on with the run that stopped there, and return the exit code: 0 done, 2 for what the user can
     settle (the tables, a choice, Java), 3 when a file can't be written, 4 when a step fails, 5 when it would pass a limit and
     nobody said to go ahead."""
     progress = Progress(events)
     given = (Path(source), Path(out), choices, seed, max_parents, min_support, classpath, java, runner)
+    steps = Steps(progress, OUTPUTS, java=JAVA_STEPS, alone=JAVA_STEPS)
 
-    def steps() -> int:
+    def work() -> str:
         with Pool() as pool:  # how many jobs is known after the estimate
-            return _steps(*given, limits, dates, events is None, Steps(progress, OUTPUTS), pool)
+            return _steps(*given, limits, dates, go_on, events is None, steps, pool)
 
-    return guarded(progress, steps)
+    return guarded(progress, work)
+
+
+def _read_json(path: Path) -> dict | list:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _choices(done, tables: heldout.Tables, settings: dict, dated: dict | None) -> dict:
+    """What the user can change that changes the scores: when any of it is another, a test is another use of its rows (uses.py). As it was
+    applied, so that a choice that is written down and the same one by default are one."""
+    r = done.report
+
+    def arc(a: dict) -> dict:
+        """Removing an arc removes its equal paths too, so whichever of them was named is one choice."""
+        if a["choice"] != heldout.REMOVE:
+            return a
+        first = tables.first_links(tables.whole.schema.attr(a["child"]).etype)
+        return a | {"links": list(first[tuple(a["links"])])}
+
+    return {
+        "keys": {t["table"]: t["key"] for t in r["tables"] if t["used"]},
+        "links": [[k["table"], k["columns"], k["references"], k["ref_columns"], k["used"]] for k in r["links"]],
+        "problems": [[p["problem"], p["table"], p["columns"], p.get("references"), p["choice"]] for p in r["problems"]],
+        "columns": [[c["table"], c["column"], c["treat"]] for c in r["columns"] if c["learn"]],
+        "arcs": sorted(json.dumps(arc(a), sort_keys=True) for a in settings.get("arc_choices", [])),
+        # Without a later period, rows are hidden at random, whatever the column
+        "dates": settings["dates"] if dated and dated["split"] == LATER else None,
+        **{k: settings[k] for k in ("seed", "max_parents")},
+    }
 
 
 def _agreed(
     tables: heldout.Tables, planned: heldout.Plan, max_parents: int, limits: Limits, terminal: bool, steps
 ) -> dict:
-    """The step ``estimate``: the time of all the learnings, those of the test and the last one, and the question if that or
-    the memory passes a limit. Raises :class:`estimate.NotAgreedError`."""
+    """The step ``estimate``: the time of all the learnings that are left, those of the test and the last one, and the question if that
+    or the memory passes a limit. Raises :class:`estimate.NotAgreedError`."""
     data = tables.whole
-    halves = planned.halves(tables)
-    times = {c: 2 + n + halves[c] for c, n in planned.learnings(tables).items()}
+    test, learn, halve = (not steps.finished(x) for x in ("test", "learn", "halves"))
+    if not (test or learn or halve):
+        steps.progress.kept("estimate", {})
+        return {}
+    rounds, halves = planned.learnings(tables), planned.halves(tables)
+    # The saved model and the reversed order each learn every column once
+    times = {c: test * rounds[c] + learn + halve * (1 + halves[c]) for c in rounds}
     memory = estimate.computer_memory()
     cells = sum(len(t.columns) * len(next(iter(t.data.values()), ())) for t in tables.db.tables.values())
     prepared = CELL_BYTES * cells
@@ -774,14 +841,20 @@ def _agreed(
         for e in est["parents"].values():
             e["bytes"] += prepared
         if est["parents"][str(max_parents)]["seconds"] is not None:
-            # Each round also prepares the tables again, which takes longer than learning when there are many rows
+            # Each round and each half also prepares the tables again, all their rows, which takes longer than learning when there are many
             t = time.perf_counter()
             tables.seen_by_learning({x: np.zeros(n, bool) for x, n in data.skeleton.n.items()})
             rounds = planned.all_rounds()
-            groups = len({id(x.way.groups) for x in planned.tested.values()})
-            est["prepare"] = (len(rounds) + groups * heldout.HALVES / 2) * (time.perf_counter() - t)
+            groups = len({id(x.way.groups) for x in planned.tested.values() if x.known_groups > 1})
+            est["prepare"] = (test * len(rounds) + halve * groups * heldout.HALVES) * (time.perf_counter() - t)
+            if test and est["columns"]:
+                # The one-row method tries every pair too, whatever the limit: timed for the column with most of them, once a round for each
+                pairs = {c["column"]: c["parents"]["2"]["sets"] for c in est["columns"]}
+                most = max(pairs, key=pairs.get)
+                each = heldout.time_one_row(tables, most) / max(pairs[most], 1)
+                est["one_row"] = each * sum(pairs[c] for columns, _ in rounds for c in columns)
             for e in est["parents"].values():
-                e["seconds"] += est["prepare"]
+                e["seconds"] += est["prepare"] + est.get("one_row", 0.0)
         each = estimate.PROCESS_BYTES + (JOB_CELL_BYTES - CELL_BYTES) * cells
         estimate.share_out(est, each, heldout.HALVES, limits.jobs, room)
         return est
@@ -803,7 +876,21 @@ def _agreed(
 
 
 def _steps(
-    source, out, choices, seed, max_parents, min_support, classpath, java, runner, limits, dates, terminal, steps, pool
+    source,
+    out,
+    choices,
+    seed,
+    max_parents,
+    min_support,
+    classpath,
+    java,
+    runner,
+    limits,
+    dates,
+    go_on,
+    terminal,
+    steps,
+    pool,
 ) -> str:
     from . import owndata
     from .learn import learn_theory
@@ -814,8 +901,11 @@ def _steps(
             raise InputError("--max-parents is 2 or 3")
         if out.exists() and not out.is_dir():
             raise InputError(f"{out.name}: this is a file; choose a new or empty folder")
-        if out.is_dir() and any(out.iterdir()):
-            raise InputError(f"{out.name}: this folder isn't empty; choose a new or empty one")
+        go_on = go_on and not is_new(out)
+        if not go_on and not is_new(out):
+            raise InputError(
+                f"{out.name}: this folder isn't empty; choose a new or empty one, or go on with the run in it (--continue)"
+            )
         try:
             owndata.check_place(source, out)
             done = owndata.check_data(source, owndata.read_choices(choices) if choices else None)
@@ -823,11 +913,9 @@ def _steps(
             raise InputError(e) from None
         if not done.loaded:
             left = "\n".join(f"TO SETTLE {x}" for x in done.report["to_settle"])
-            raise NotReadyError(f"the tables aren't ready to learn from; 'check-data' has the details\n{left}")
-        java_side = None
-        if runner is None:  # before any work: without Java there is no model to open
-            runner = java_runner(classpath, java)
-            java_side = java_side_sha256(classpath)
+            raise NotReadyError(
+                f"the tables aren't ready to learn from. Run 'check-data', and give your choices with --choices\n{left}"
+            )
         settings = {"seed": seed, "max_parents": max_parents, "min_support": min_support, "aggregators": AGGREGATORS}
         settings = json.loads(json.dumps(settings))
         checked = {
@@ -835,86 +923,143 @@ def _steps(
             "links_not_used": [f"{k['table']}.{'+'.join(k['columns'])}" for k in done.report["links"] if not k["used"]],
         }
         data = done.loaded
-        tables = heldout.Tables(done.db, done.links, data)
+        arcs = [heldout.ArcChoice(a["child"], a["parent"], tuple(a["links"]), a["choice"]) for a in done.choices.arcs]
+        try:
+            tables = heldout.Tables(done.db, done.links, data, arcs)
+        except ValueError as e:
+            raise InputError(e) from None
+        if arcs:
+            settings["arc_choices"] = done.choices.arcs
         days, dated = by_time(tables, dates)
         if dated and dated["column"]:
             settings["dates"] = {k: dated.get(k) for k in ("column", "unit", "test_from")}
         planned = heldout.plan(tables, seed, days)
+        java_side = None
+        if runner is None:  # before it learns: without a Java side that can do it, there is no model to open
+            runner = java_runner(classpath, java)
+            java_side = java_side_sha256(classpath)
         detail.update(tables=len(data.schema.types), rows=sum(data.skeleton.n.values()), columns=len(data.order))
+        # What has to be the same for a run to go on. ``--java`` isn't in it: another Java is what mends a run that found no good one
+        record = {
+            "command": "learn-data",
+            "inputs": dict(sorted(done.source.db.inputs.items())),
+            "choices": uses.fingerprint([done.choices, sorted(done.choices.treat.items()), done.choices.order]),
+            "settings": settings,
+            "versions": {"mebn_learning": __version__, "numpy": np.__version__},
+            "java_side": java_side,
+        }
+        if go_on:
+            steps.open(out, record, go_on)
+            if steps.again:
+                print(
+                    f"The Java part has changed since the step {', '.join(steps.again)} finished, so it is done again."
+                )
     est = _agreed(tables, planned, max_parents, limits, terminal, steps)
-    seconds, jobs = (est["parents"][str(max_parents)][k] for k in ("seconds", "jobs"))
+    seconds, jobs = (est["parents"][str(max_parents)][k] for k in ("seconds", "jobs")) if est else (0.0, 1)
     pool.share(jobs, tables)
-    # Only now, so that a "no" leaves no folder behind
-    steps.open(out, {"command": "learn-data", "version": __version__, "settings": settings, "java_side": java_side})
-    with steps.step("import"):
-        owndata.write_check(done, out / "check")
-    with steps.step("test") as detail:
-        in_test, in_halves = (sum(x.values()) for x in (planned.learnings(tables), planned.halves(tables)))
-        after = (in_halves + 2 * len(data.order)) / max(in_test, 1e-9)  # the work after the rounds, in tests
-        start, spent = time.perf_counter(), 0.0
+    if not go_on:  # only now, so that a "no" leaves no folder behind
+        steps.open(out, record)
+    if not steps.kept("import"):
+        with steps.step("import"):
+            owndata.write_check(done, out / "check")
+    in_test, in_halves = (sum(x.values()) for x in (planned.learnings(tables), planned.halves(tables)))
+    start, spent = time.perf_counter(), None
+    if not steps.kept("test"):
+        with steps.step("test") as detail:
+            after = (in_halves + 2 * len(data.order)) / max(in_test, 1e-9)  # the work after the rounds, in tests
 
-        def on_round(k: int, of: int) -> None:
-            """The rounds that are done say how long the rest of the run takes, and before the first one, the estimate does."""
-            nonlocal spent
+            def on_round(k: int, of: int) -> None:
+                """The rounds that are done say how long the rest of the run takes, and before the first one, the estimate does."""
+                nonlocal spent
+                spent = time.perf_counter() - start
+                left = seconds
+                if k > 1:  # with several jobs, as many rounds as jobs take about as long as one
+                    each = spent / math.ceil((k - 1) / jobs)
+                    left = each * (math.ceil((of - k + 1) / jobs) + of * after / jobs)
+                steps.progress.update(round=k, of=of, seconds_left=round(left, 3))
+
+            tested = scores(tables, heldout.score_hidden_rows(tables, seed, max_parents, on_round, planned, pool)) | {
+                "dates": dated
+            }
+            if planned.random_days:
+                tested["random_days"] = scores(tables, planned.random_days.tested)
+            _write_json(out / "scores.json", tested)
+            # Counted as soon as there is a score to see. When nothing could be tested, no row was used
+            used = (
+                uses.count(uses.of_data(done.source.db), _choices(done, tables, settings, dated))
+                if any(c["rows"] for c in tested["columns"])
+                else 0
+            )
+            _write_json(out / "uses.json", {"test_uses": used})
             spent = time.perf_counter() - start
-            left = seconds
-            if k > 1:  # with several jobs, as many rounds as jobs take about as long as one
-                each = spent / math.ceil((k - 1) / jobs)
-                left = each * (math.ceil((of - k + 1) / jobs) + of * after / jobs)
-            steps.progress.update(round=k, of=of, seconds_left=round(left, 3))
-
-        found = heldout.score_hidden_rows(tables, seed, max_parents, on_round, planned, pool)
-        tested = scores(tables, found) | {"dates": dated}
-        if planned.random_days:
-            tested["random_days"] = scores(tables, planned.random_days.tested)
-        _write_json(out / "scores.json", tested)
-        spent = time.perf_counter() - start
     learned = out / "learned"
-    with steps.step("learn") as detail:
-        learned.mkdir()
-        theory = learn_theory(
-            data.schema,
-            data.order,
-            data.skeleton,
-            data.values,
-            max_parents=max_parents,
-            min_support=min_support,
-            aggregators=list(AGGREGATORS),
-            pool=pool,
-        )
-        (learned / "theory.json").write_text(json.dumps(theory, indent=2) + "\n", encoding="utf-8")
-        (learned / "report.md").write_text(render_report(theory), encoding="utf-8")
-        detail["arcs"] = sum(len(f["map"]["features"]) for f in theory["families"].values())
-    with steps.step("export"):
-        args = mtheory.export_args(
-            learned / "theory.json",
-            learned / "learned.ubf",
-            None,
-            learned / "export-report.json",
-            None,
-            out / "check" / owndata.DATA_FOLDER,
-            learned / "mapping.json",
-        )
-        _java_step(runner, "export", args, mtheory.MAIN_CLASS, out)
-    with steps.step("halves"):
-        start = time.perf_counter()
+    if not steps.kept("learn"):
+        with steps.step("learn") as detail:
+            learned.mkdir(exist_ok=True)
+            theory = learn_theory(
+                data.schema,
+                data.order,
+                data.skeleton,
+                data.values,
+                max_parents=max_parents,
+                min_support=min_support,
+                aggregators=list(AGGREGATORS),
+                among=tables.among,
+                pool=pool,
+            )
+            (learned / "theory.json").write_text(json.dumps(theory, indent=2) + "\n", encoding="utf-8")
+            (learned / "report.md").write_text(render_report(theory), encoding="utf-8")
+            detail["arcs"] = sum(len(f["map"]["features"]) for f in theory["families"].values())
+    if not steps.kept("export"):
+        with steps.step("export"):
+            args = mtheory.export_args(
+                learned / "theory.json",
+                learned / "learned.ubf",
+                None,
+                learned / "export-report.json",
+                None,
+                out / "check" / owndata.DATA_FOLDER,
+                learned / "mapping.json",
+            )
+            _java_step(runner, "export", args, mtheory.MAIN_CLASS, out)
+    if not steps.kept("halves"):
+        with steps.step("halves"):
+            theory = json.loads((learned / "theory.json").read_text(encoding="utf-8"))
+            start = time.perf_counter()
+            # Before the first half: from the rounds, or from the estimate if those were kept. A half learns from about half of the rows
+            one = (seconds / max(in_halves, 1.0) if spent is None else spent / max(in_test, 1.0)) / 2
 
-        def on_half(k: int, of: int, learned: int, to_learn: int) -> None:
-            """As in the rounds, by the columns learned. The arcs are known by now, so halves of shared tables count from the first one."""
-            each = (time.perf_counter() - start) / learned if k > jobs else spent / max(in_test, 1.0) / 2
-            left = each * (to_learn - learned)
-            steps.progress.update(half=k, of=of, seconds_left=round(left, 3))
+            def on_half(k: int, of: int, learned: int, to_learn: int) -> None:
+                """As in the rounds, by the columns learned. The arcs are known by now, so halves of shared tables count from the first one."""
+                each = (time.perf_counter() - start) / learned if k > jobs else one
+                left = each * (to_learn - learned)
+                steps.progress.update(half=k, of=of, seconds_left=round(left, 3))
 
-        again = count_halves(
-            tables, found, saved_arcs(theory), seed=seed, max_parents=max_parents, on_half=on_half, days=days, pool=pool
-        )
-        _write_json(out / "halves.json", again)
-        pairs = heldout.reversed_pairs(tables, max_parents, pool)
-        reversed_order = {"joined": sum(frozenset({a["parent"], a["child"]}) in pairs for a in again), "of": len(again)}
-        _write_json(out / "reversed.json", reversed_order)
-    with steps.step("report") as detail:
-        report = build_report(tested, again, settings, checked, reversed_order)
-        _write_json(out / "report.json", report)
-        (out / "report.md").write_text(render(report), encoding="utf-8")
-        detail["better"] = sum(c["label"] == BETTER for c in report["columns"])
+            again = count_halves(
+                tables,
+                planned.tested,
+                saved_arcs(theory),
+                seed=seed,
+                max_parents=max_parents,
+                on_half=on_half,
+                days=days,
+                pool=pool,
+            )
+            _write_json(out / "halves.json", again)
+            pairs = heldout.reversed_pairs(tables, max_parents, pool)
+            reversed_order = {
+                "joined": sum(frozenset({a["parent"], a["child"]}) in pairs for a in again),
+                "of": len(again),
+            }
+            _write_json(out / "reversed.json", reversed_order)
+    if not steps.kept("report"):
+        with steps.step("report") as detail:
+            tested, used, again, reversed_order = (
+                _read_json(out / f"{x}.json") for x in ("scores", "uses", "halves", "reversed")
+            )
+            report = build_report(tested, again, settings, checked, reversed_order, used["test_uses"])
+            _write_json(out / "report.json", report)
+            (out / "report.md").write_text(render(report), encoding="utf-8")
+            detail["better"] = sum(c["label"] == BETTER for c in report["columns"])
+    report = _read_json(out / "report.json")
     return f"{report['says']['headline']}\nwrote {out} (report.md, report.json, learned/learned.ubf)"

@@ -355,6 +355,128 @@ def test_a_key_is_looked_for_in_all_rows_and_each_column_is_converted_once(monke
     assert keys.propose_key(tables["T"], tables) == ["p0_id", "p1_id", "p2_id", "p3_id"]
 
 
+CARRIER = ["carrier_id,country", "AA,US", "BB,BR", "CC,US"]
+TRIP = ["trip_id,carrier_id,late", "1,AA,yes", "2,,no", "3,BB,yes", "4,CC,no", "5,,yes", "6,AA,no"]
+ITS_KEY = {"problem": "no-key", "columns": [], "choice": "choose-key"}
+CONFIRMED = [{**ITS_KEY, "table": "Carrier", "key": ["carrier_id"]}, {**ITS_KEY, "table": "Trip", "key": ["trip_id"]}]
+TO_CARRIER = {"links": [{"columns": ["carrier_id"], "references": "Carrier"}]}
+
+
+@pytest.mark.parametrize(
+    ("choices", "listed"),
+    [
+        ([], ["empty-key"]),  # the key and the link are proposed
+        (CONFIRMED, []),  # the link is listed and not used
+        ([CONFIRMED[0], {**CONFIRMED[1], **TO_CARRIER}], ["empty-key"]),
+        ([CONFIRMED[0], {**CONFIRMED[1], "links": []}], ["empty-value"]),  # the user says that it is no link
+    ],
+)
+def test_a_link_is_never_listed_as_a_column_to_learn(tmp_path, choices, listed):
+    done = check_data(bare(tmp_path, {"Carrier": CARRIER, "Trip": TRIP}), choices)
+    assert [p["problem"] for p in done.report["problems"] if p["columns"] == ["carrier_id"]] == listed
+    learned = [c["column"] for c in done.report["columns"] if c["learn"]]
+    assert ("carrier_id" in learned) == (listed == ["empty-value"])
+
+
+def test_a_table_without_a_key_says_that_its_links_come_next(tmp_path):
+    trip = ["day,carrier_id,late", "1,AA,yes", "1,,no", "2,BB,yes", "2,CC,no", "2,AA,yes"]
+    src = bare(tmp_path, {"Carrier": CARRIER, "Trip": trip})
+    r = check_data(src).report
+    [carrier, said] = [p for p in r["problems"] if p["problem"] == "no-key"]
+    assert "links_later" not in carrier
+    assert owndata.problem_text(said) == (
+        "Trip: no key is stated. Links between it and other tables can only be proposed once it has a key."
+    )
+    assert "carrier_id" not in [
+        c for p in r["problems"] for c in p["columns"]
+    ]  # a link to be, so not a column to learn
+    for t in ("Carrier", "Trip"):  # and they do follow
+        lines = (src / f"{t}.csv").read_text(encoding="utf-8").splitlines()
+        lines = [f"{i or 'id'},{line}" for i, line in enumerate(lines)] if t == "Trip" else lines
+        (src / f"{t}.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    [_, trips] = [p for p in check_data(src).report["problems"] if p["problem"] == "no-key"]
+    assert trips["proposed"] == {
+        "key": ["id"],
+        "links": [owndata._link_json(ForeignKey("Trip", ("carrier_id",), "Carrier", ("carrier_id",)))],
+    }
+
+
+def test_links_are_not_announced_where_none_can_be_proposed(tmp_path):
+    [alone] = check_data(bare(tmp_path, {"Trip": ["day,late", "1,yes", "1,no"]})).report["problems"]
+    assert alone["links_later"] is False
+    assert owndata.problem_text(alone) == "Trip: no key is stated."
+
+
+HOURLY = [f"{a},{d}-{h},{'yes' if (d + h) % 3 else 'no'}" for a in ("JFK", "LGA") for d in range(5) for h in range(10)]
+LATER = [f"{i},{a},{d}-{h}" for i, (a, d, h) in enumerate([("JFK", 0, 1), ("LGA", 3, 2), ("JFK", 4, 9)])]
+
+
+def test_a_key_that_almost_works_says_how_close_it_is(tmp_path):
+    weather = ["origin,time,rain", *HOURLY, HOURLY[7], HOURLY[30]]  # two of the hours are there twice
+    r = check_data(bare(tmp_path, {"Weather": weather, "Flight": ["id,origin,time", *LATER]})).report
+    [p] = [p for p in r["problems"] if (p["problem"], p["table"]) == ("no-key", "Weather")]
+    assert p["closest"] == {"key": ["origin", "time"], "repeats": 4, "empty": 0, "example": ["JFK", "0-7"]}
+    assert "proposed" not in p
+    assert owndata.problem_text(p) == (
+        "Weather: no key is stated. origin + time comes closest: of 102 rows, it is the same in 4 (such as JFK + 0-7). "
+        "Links between it and other tables can only be proposed once it has a key."
+    )
+
+
+def test_empty_cells_count_as_in_the_way_of_a_key(tmp_path):
+    lines = ["trip_id,late", *(f"{i},{'yes' if i % 2 else 'no'}" for i in range(39)), ",no"]
+    [p] = check_data(bare(tmp_path, {"Trip": lines})).report["problems"]
+    assert owndata.problem_text(p) == "Trip: no key is stated. trip_id comes closest: of 40 rows, it is empty in 1."
+
+
+@pytest.mark.parametrize(("same", "close"), [(5, True), (6, False)])
+def test_only_columns_that_nearly_name_the_rows_are_close(same, close):
+    t = raw("T", t_id=[*range(100 - same), *[1000] * same])
+    assert bool(keys.closest_key(t, {"T": t})) is close
+
+
+def test_a_proposed_key_beside_a_stated_link_is_said_without_links(tmp_path):
+    trip = ["trip_id,carrier_id,late", "1,AA,yes", "2,BB,no", "3,AA,no"]
+    links = [("Trip", "carrier_id", "Carrier")]
+    src = folder(tmp_path, {"Carrier": CARRIER, "Trip": trip}, links, keys={"Carrier": ["carrier_id"], "Trip": []})
+    [p] = check_data(src).report["problems"]
+    assert p["proposed"] == {"key": ["trip_id"]}
+    assert owndata.problem_text(p) == "Trip: no key is stated. Proposed key: trip_id."
+
+
+def test_the_closest_of_the_close_ones_is_named():
+    near, nearer = [*range(98), 0, 1], [*range(99), 0]
+    t = raw("T", t_id=near, t_code=nearer)
+    assert keys.closest_key(raw("T", t_id=near), {})["repeats"] == 4  # close too
+    assert keys.closest_key(t, {"T": t})["key"] == ["t_code"]
+
+
+def test_a_long_table_has_a_closest_key_too_and_few_are_counted_on_all_rows(monkeypatch):
+    n = 6000  # the last row repeats the first
+    cols = {f"p{i}_id": [(r // 20**i) % 20 for r in range(n - 1)] + [0] for i in range(4)}
+    cols |= {f"q{i}_id": [r % 1000 for r in range(n - 1)] + [0] for i in range(4)}
+    tables = {"T": raw("T", **cols), **{f"{x}{i}": raw(f"{x}{i}", id=range(20)) for i in range(4) for x in "PQ"}}
+    whole = []
+    real = keys.row_keys
+    monkeypatch.setattr(
+        keys, "row_keys", lambda t, c, rows=None: (whole.append(c) if rows is None else None, real(t, c, rows))[1]
+    )
+    close = keys.closest_key(tables["T"], tables)
+    assert (len(close["key"]), close["repeats"], close["empty"]) == (2, 2, 0)
+    assert len(whole) <= keys._COUNTED
+
+
+def test_the_closest_key_has_the_fewest_columns():
+    a, b = zip(*[(i, j) for i in range(10) for j in range(10)] + [(0, 0)], strict=True)
+    tables = {"T": raw("T", a_id=a, b_id=b, c_id=[*[1] * 100, 1]), **{x: raw(x, id=range(10)) for x in "abc"}}
+    assert keys.closest_key(tables["T"], tables) == {
+        "key": ["a_id", "b_id"],
+        "repeats": 2,
+        "empty": 0,
+        "example": ["0", "0"],
+    }
+
+
 def test_a_measurement_in_the_first_column_is_not_a_key():
     t = raw("T", price=["1.5", "2.25", "3.75"], x="aba")
     assert keys.propose_key(t, {"T": t}) is None

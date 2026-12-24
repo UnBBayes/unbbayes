@@ -70,3 +70,99 @@ export function joinFailure(error: unknown): 'broken' | 'full' | 'signed-out' | 
   }
   return 'failed';
 }
+
+/** What a link or a member may do. */
+export type Role = 'viewer' | 'editor';
+
+export interface ShareLink {
+  id: string;
+  role: Role;
+  createdAt: string;
+  /** Missing for one that works until it is revoked. */
+  expiresAt?: string;
+}
+
+/** A link just made: the only time its token is known. */
+export interface NewShareLink extends ShareLink {
+  token: string;
+}
+
+export interface Member {
+  id: string;
+  displayName: string;
+  /** The ids of the providers they sign in with. */
+  providers: string[];
+  role: Role;
+  addedAt: string;
+}
+
+const of = (id: string, what: string) => `/api/networks/${encodeURIComponent(id)}/${what}`;
+
+/** The links that work now, the oldest first. Only the network's owner may ask, as for all that follows. */
+export async function listLinks(id: string, fetcher: typeof fetch): Promise<ShareLink[]> {
+  return (await (await call(fetcher, 'GET', of(id, 'share-links'))).json()) as ShareLink[];
+}
+
+export async function makeLink(id: string, role: Role, end: Date | null, fetcher: typeof fetch): Promise<NewShareLink> {
+  return (await (await call(fetcher, 'POST', of(id, 'share-links'), { role, ...(end ? { expiresAt: end.toISOString() } : {}) })).json()) as NewShareLink;
+}
+
+/** Does `run`, content if what it takes away is gone already: another tab was faster. */
+async function gone(code: string, run: Promise<unknown>): Promise<void> {
+  await run.catch((error: unknown) => {
+    if (!(error instanceof AccountError && error.code === code)) {
+      throw error;
+    }
+  });
+}
+
+export async function revokeLink(id: string, link: string, fetcher: typeof fetch): Promise<void> {
+  await gone('unknown_link', call(fetcher, 'DELETE', of(id, `share-links/${encodeURIComponent(link)}`)));
+}
+
+/** The people who joined, the first at the top. */
+export async function listMembers(id: string, fetcher: typeof fetch): Promise<Member[]> {
+  return (await (await call(fetcher, 'GET', of(id, 'members'))).json()) as Member[];
+}
+
+export async function changeRole(id: string, member: string, role: Role, fetcher: typeof fetch): Promise<Member> {
+  return (await (await call(fetcher, 'PATCH', of(id, `members/${encodeURIComponent(member)}`), { role })).json()) as Member;
+}
+
+export async function removeMember(id: string, member: string, fetcher: typeof fetch): Promise<void> {
+  await gone('unknown_member', call(fetcher, 'DELETE', of(id, `members/${encodeURIComponent(member)}`)));
+}
+
+/** The address of a share link. The token is after the #, which a browser sends to no server. */
+export function linkAddress(id: string, token: string, origin: string = location.origin): string {
+  return `${origin}/n/${encodeURIComponent(id)}#s=${token}`;
+}
+
+/** How many days a link can last, besides never ending and a date of the person's choice. */
+export const LINK_DAYS = [7, 30, 90] as const;
+export type LinkEnd = 'never' | 'pick' | (typeof LINK_DAYS)[number];
+
+/** When a new link ends: null for never, undefined if no day still to come was picked. A picked day is included. */
+export function linkEnd(ends: LinkEnd, day: string, now: Date = new Date()): Date | null | undefined {
+  if (ends === 'never') {
+    return null;
+  }
+  if (ends !== 'pick') {
+    return new Date(now.getTime() + ends * 24 * 60 * 60 * 1000);
+  }
+  const end = new Date(`${day}T23:59:59`); // no zone: the person's own
+  return end > now ? end : undefined;
+}
+
+/** Copies a text, and answers whether the browser let it. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A day written out, in the page's language. */
+export const longDay = (at: string) => new Date(at).toLocaleDateString(document.documentElement.lang || undefined, { dateStyle: 'long' });

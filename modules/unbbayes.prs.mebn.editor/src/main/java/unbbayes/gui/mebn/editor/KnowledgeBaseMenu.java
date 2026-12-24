@@ -4,7 +4,9 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Font;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.function.BiFunction;
 
@@ -20,6 +22,8 @@ import unbbayes.controller.FileHistoryController;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.SimpleFileFilter;
 import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
+import unbbayes.prs.mebn.kb.FindingsFile;
+import unbbayes.prs.mebn.kb.FindingsLoad;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.ssbn.EngineBusyException;
 
@@ -49,6 +53,20 @@ class KnowledgeBaseMenu {
 		/** Asks before something is lost. @param action the word on the button that does it */
 		boolean confirm(String question, String action);
 
+		/** Shows a line in the status line, with a word that shows what wasn't loaded. @param source the file's name, or null */
+		void say(String text, List<FindingsLoad.Problem> problems, String source);
+
+		/**
+		 * Asks which values win where the model has another one than the file.
+		 *
+		 * @param source the file's name; null if there is no file
+		 * @return null to load nothing
+		 */
+		FindingsLoad.Choice choose(FindingsLoad load, String source);
+
+		/** @return why nothing can be loaded, saved or cleared now; null when it can. While it can't, a question uses the knowledge base (#2880) */
+		String paused();
+
 		/** The model's entities and observations are others now. */
 		void modelChanged();
 
@@ -75,45 +93,86 @@ class KnowledgeBaseMenu {
 		this.host = host;
 	}
 
+	/** What the knowledge base and the plug-in's section say. */
+	private static class Said {
+		/** The section's title and details; empty without a section. */
+		private final List<String> lines = new ArrayList<String>();
+		private boolean hasSection, loadsAndSaves, loadsFiles, savesFiles;
+	}
+
+	/** What was said before the question that is being answered. */
+	private Said before;
+
+	/** Asks the knowledge base now for what the menu says: while a question is being answered it can't be asked. */
+	void remember() {
+		before = read();
+	}
+
+	private Said said() {
+		return host.paused() != null && before != null ? before : read();
+	}
+
+	private Said read() {
+		Said said = new Said();
+		KnowledgeBase used = commands.getKnowledgeBaseInUse();
+		KnowledgeBaseSection section = host.section();
+		said.hasSection = section != null;
+		if (section != null) {
+			try {
+				said.lines.add(section.getTitle(used));
+				said.lines.addAll(section.getDetails(used));
+			} catch (RuntimeException | LinkageError e) {
+				host.failed(e);
+			}
+		}
+		said.loadsAndSaves = asksToLoadAndSave(section, used);
+		said.loadsFiles = hasFiles(used, true);
+		said.savesFiles = hasFiles(used, false);
+		return said;
+	}
+
 	/** @return the menu, for what is loaded now */
 	JPopupMenu menu() {
 		JPopupMenu menu = new JPopupMenu();
 		menu.setName("knowledgeBaseMenu");
-		KnowledgeBase used = commands.getKnowledgeBaseInUse();
-		KnowledgeBaseSection section = host.section();
-		if (section != null) {
-			try {
-				addLine(menu, section.getTitle(used), Font.BOLD, false);
-				for (String detail : section.getDetails(used)) {
-					addLine(menu, detail, Font.PLAIN, true);
-				}
-			} catch (RuntimeException | LinkageError e) {
-				host.failed(e);
+		Said said = said();
+		if (said.hasSection) {
+			int style = Font.BOLD;
+			for (String line : said.lines) {
+				addLine(menu, line, style, style == Font.PLAIN);
+				style = Font.PLAIN;
 			}
 			menu.addSeparator();
 		}
-		boolean loads = loadsAndSaves();
+		boolean loads = said.loadsAndSaves;
 		if (loads) {
 			addLine(menu, whatIsLoaded(), Font.BOLD, false);
 			if (!loaded.isEmpty()) {
 				addLine(menu, words.get("loadedFrom", String.join(", ", loaded)), Font.PLAIN, true);
 			}
 			menu.addSeparator();
-			item(menu, "loadEvidence", hasFiles(used, true) ? "loadEvidence" : "loadEvidenceNoFile", this::load);
-			item(menu, "saveEvidence", hasFiles(used, false) ? "saveEvidence" : "saveEvidenceNoFile", this::save);
+			item(menu, "loadEvidence", said.loadsFiles ? "loadEvidence" : "loadEvidenceNoFile", this::load);
+			item(menu, "saveEvidence", said.savesFiles ? "saveEvidence" : "saveEvidenceNoFile", this::save);
 		}
 		// not only with files: what was added in the editor is cleared too
 		item(menu, "clearEvidence", "clearEvidence", this::clear).setEnabled(entities.count() + evidence.count() > 0);
 		menu.addSeparator();
 		item(menu, "chooseKnowledgeBase", "chooseKnowledgeBase", host::showOptions);
+		if (host.paused() != null) {
+			Pause.apply(menu, host.paused());
+		}
 		return menu;
 	}
 
 	/** @return whether evidence is loaded and saved here; false if it stays where it is, as in a triplestore */
 	boolean loadsAndSaves() {
-		KnowledgeBaseSection section = host.section();
+		return host.paused() != null && before != null ? before.loadsAndSaves
+				: asksToLoadAndSave(host.section(), commands.getKnowledgeBaseInUse());
+	}
+
+	private boolean asksToLoadAndSave(KnowledgeBaseSection section, KnowledgeBase used) {
 		try {
-			return section == null || section.canLoadAndSave(commands.getKnowledgeBaseInUse());
+			return section == null || section.canLoadAndSave(used);
 		} catch (RuntimeException | LinkageError e) {
 			host.failed(e);
 			return true;
@@ -165,6 +224,10 @@ class KnowledgeBaseMenu {
 	 * @param problem the key of what a warning says when it fails, before the reason
 	 */
 	private void work(String problem, Work work) {
+		if (host.paused() != null) {
+			host.say(host.paused());
+			return;
+		}
 		Cursor before = window.isCursorSet() ? window.getCursor() : null;
 		window.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 		try {
@@ -195,21 +258,44 @@ class KnowledgeBaseMenu {
 					return;
 				}
 			}
-			boolean allRead;
+			String source = file == null ? null : file.getName();
+			FindingsLoad load;
 			try {
-				allRead = commands.loadFindings(file);
-				if (file != null) {
-					loaded.add(file.getName());
+				load = commands.readFindings(file); // nothing is loaded yet
+			} catch (FindingsFile.UnreadableException e) {
+				host.warn(words.get("loadUnreadable", source, String.valueOf(e.getLine())));
+				return;
+			}
+			FindingsLoad.Choice choice = null;
+			if (!load.getDifferences().isEmpty()) {
+				choice = host.choose(load, source);
+				if (choice == null) {
+					return;
+				}
+			}
+			try {
+				commands.loadFindings(load, choice);
+				if (source != null) {
+					loaded.add(source);
 				}
 			} finally {
-				host.modelChanged(); // also when it stopped halfway: what it read is in the model
+				host.modelChanged(); // also when it stopped halfway: what it loaded is in the model
 			}
-			if (allRead) {
-				host.say(words.get("loadedNow", whatIsLoaded()));
-			} else {
-				host.warn(words.get("loadedInPart"));
-			}
+			sayLoaded(load, source);
 		});
+	}
+
+	private void sayLoaded(FindingsLoad load, String source) {
+		int leftOut = (int) load.getProblems().stream().filter(FindingsLoad.Problem::isLeftOut).count();
+		String text = words.get("loadedNow", whatIsLoaded()) + (leftOut == 0 ? "" : " " + words.count("notLoaded", leftOut));
+		if (load.getProblems().isEmpty()) {
+			host.say(text);
+		} else {
+			host.say(text, load.getProblems(), source);
+		}
+		if (!load.getUnread().isEmpty()) {
+			host.warn(words.get("loadedInPart"));
+		}
 	}
 
 	void save() {
@@ -240,7 +326,9 @@ class KnowledgeBaseMenu {
 	}
 
 	void clear() {
-		if (host.confirm(words.get(loadsAndSaves() ? "clearQuestion" : "clearQuestionTriplestore"), words.get("clear"))) {
+		if (host.paused() != null) {
+			host.say(host.paused());
+		} else if (host.confirm(words.get(loadsAndSaves() ? "clearQuestion" : "clearQuestionTriplestore"), words.get("clear"))) {
 			work("clearFailed", () -> {
 				commands.clearFindings();
 				loaded.clear();

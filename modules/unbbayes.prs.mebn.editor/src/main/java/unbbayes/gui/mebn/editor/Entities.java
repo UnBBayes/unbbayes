@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -23,6 +22,7 @@ import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
+import unbbayes.prs.mebn.entity.Type;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.entity.exception.ObjectEntityHasInstancesException;
@@ -94,24 +94,38 @@ class Entities {
 		return types;
 	}
 
-	/** @return a type's own entities: by name, or in the order of an ordered type */
+	/** @return a type's own entities: by name, or in the order of an ordered type; those without a place in it come last */
 	List<ObjectEntityInstance> entitiesOf(ObjectEntity type) {
+		if (type.isOrdereable()) {
+			return new ArrayList<ObjectEntityInstance>(ObjectEntityInstanceOrdereable.inOrder(type));
+		}
 		List<ObjectEntityInstance> named = new ArrayList<ObjectEntityInstance>(type.getInstanceList());
 		named.sort(Comparator.comparing(ObjectEntityInstance::getName, BY_NAME));
-		if (!type.isOrdereable()) {
-			return named;
+		return named;
+	}
+
+	/** @return the entities of a type and then those of the types below it, for a question about any of them */
+	List<ObjectEntityInstance> entitiesWithin(ObjectEntity type) {
+		List<ObjectEntityInstance> found = entitiesOf(type);
+		for (ObjectEntity subtype : typesUnder(type)) {
+			found.addAll(entitiesWithin(subtype));
 		}
-		List<ObjectEntityInstanceOrdereable> linked = new ArrayList<ObjectEntityInstanceOrdereable>();
-		for (ObjectEntityInstance entity : named) {
-			if (entity instanceof ObjectEntityInstanceOrdereable) {
-				linked.add((ObjectEntityInstanceOrdereable) entity);
+		return found;
+	}
+
+	/** @return the type of an argument; null if the model has none by that name */
+	ObjectEntity typeFor(OrdinaryVariable argument) {
+		return all().getObjectEntityByType(argument.getValueType());
+	}
+
+	/** @return the entity with this name, whatever its capitals; null for none */
+	ObjectEntityInstance find(String name) {
+		for (ObjectEntityInstance entity : all().getListEntityInstances()) {
+			if (entity.getName().equalsIgnoreCase(name)) {
+				return entity;
 			}
 		}
-		// one that the links don't reach, as in a file with two first ones, comes last instead of being hidden
-		Set<ObjectEntityInstance> ordered = new LinkedHashSet<ObjectEntityInstance>(
-				ObjectEntityInstanceOrdereable.ordererList(linked));
-		ordered.addAll(named);
-		return new ArrayList<ObjectEntityInstance>(ordered);
+		return null;
 	}
 
 	/** @return how many entities the model has, of all types */
@@ -206,6 +220,20 @@ class Entities {
 	/** By identity: a state and a type with the same name aren't the same. */
 	private static boolean has(Set<Entity> wanted, Object one) {
 		return wanted.stream().anyMatch(other -> other == one);
+	}
+
+	/** @return whether a type is another one, or below it */
+	boolean isWithin(Type type, Type other) {
+		ObjectEntity above = all().getObjectEntityByType(other);
+		return type == other || above != null
+				&& within(above).stream().anyMatch(one -> one instanceof ObjectEntity && one.getType() == type);
+	}
+
+	/** @return whether a formula names one of some entities or states */
+	static boolean names(NodeFormulaTree formula, Collection<? extends Entity> states) {
+		Set<Entity> wanted = Collections.newSetFromMap(new java.util.IdentityHashMap<Entity, Boolean>());
+		wanted.addAll(states);
+		return names(formula, wanted);
 	}
 
 	private static boolean names(NodeFormulaTree formula, Set<Entity> wanted) {

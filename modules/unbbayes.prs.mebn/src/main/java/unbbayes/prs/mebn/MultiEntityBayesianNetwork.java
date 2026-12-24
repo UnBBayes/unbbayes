@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Consumer;
 
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
@@ -79,6 +80,8 @@ public class MultiEntityBayesianNetwork extends Network {
 	/** What the model held when it was opened, created or last saved; null while nobody asked to know its changes. */
 	private transient MTheoryContent savedContent;
 
+	private transient Consumer<String> saveNotices;
+
     /**
 	 * Contructs a new MEBN with empty mFrag's lists.
 	 * @param name The name of the MEBN.
@@ -130,6 +133,25 @@ public class MultiEntityBayesianNetwork extends Network {
 	 */
 	public void markSaved() {
 		savedContent = contentNow();
+	}
+
+	/**
+	 * Sets who hears what the user should check after this model was saved, such as steps that had no order (#3550). A window shows
+	 * it. Without a call to this method it goes to the error stream.
+	 *
+	 * @param saveNotices gets a text in the user's language; null for the error stream
+	 */
+	public void setSaveNotices(Consumer<String> saveNotices) {
+		this.saveNotices = saveNotices;
+	}
+
+	/** For the file formats: passes on what the user should check in the file that was just written. */
+	public void giveSaveNotice(String text) {
+		if (saveNotices == null) {
+			System.err.println(text);
+		} else {
+			saveNotices.accept(text);
+		}
 	}
 
 	/**

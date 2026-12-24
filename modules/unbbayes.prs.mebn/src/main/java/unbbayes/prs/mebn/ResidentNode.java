@@ -2,6 +2,7 @@ package unbbayes.prs.mebn;
 
 import java.awt.Color;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -426,7 +427,8 @@ public class ResidentNode extends MultiEntityNode
 	 * @see unbbayes.prs.mebn.IResidentNode#removeInputInstanceFromList(unbbayes.prs.mebn.InputNode)
 	 */
 	public void removeInputInstanceFromList(InputNode node){
-		if (getInputInstanceFromList().remove(node)) {
+		// this very node: another one that says the same is equal, and has to stay in the list (#3384)
+		if (getInputInstanceFromList().removeIf(one -> one == node)) {
 			// the following code initiates an infinite loop when inputInstanceFromList does not contain node...
 			// that's why I included a test to avoid such situation...
 			try{
@@ -577,6 +579,45 @@ public class ResidentNode extends MultiEntityNode
 		updateFormulaLabels();
 	}
 	
+	/**
+	 * Puts an argument at another place in the list. The formulas, input nodes and findings that use this node keep what they say: each
+	 * of their values goes with its argument. Tables name the arguments, so they don't change.
+	 *
+	 * @param from the argument's place now, from 0
+	 * @param to   its new place; the arguments in between move by one
+	 * @throws IndexOutOfBoundsException if there is no such place
+	 */
+	public void moveArgument(int from, int to) {
+		List<OrdinaryVariable> variables = getOrdinaryVariableList();
+		if (from < 0 || from >= variables.size() || to < 0 || to >= variables.size()) {
+			throw new IndexOutOfBoundsException(from + " to " + to + " of " + variables.size());
+		}
+		moveWithin(variables, from, to);
+		for (Argument argument : getArgumentList()) {
+			for (int i = 0; i < variables.size(); i++) {
+				if (argument.getOVariable() == variables.get(i)) {
+					argument.setArgNumber(i + 1);
+				}
+			}
+		}
+		sortArguments();
+		for (ResidentNodePointer pointer : getAllResidentNodePointers()) {
+			pointer.moveArgument(from, to);
+		}
+		for (RandomVariableFinding finding : getRandomVariableFindingList()) {
+			if (finding.getArguments().length == variables.size()) { // one with another number of values fits no order
+				moveWithin(Arrays.asList(finding.getArguments()), from, to);
+			}
+		}
+		updateLabel();
+		updateFormulaLabels();
+	}
+
+	/** Moves one element; the size of the list stays, so the list can be a view of an array. */
+	static <T> void moveWithin(List<T> list, int from, int to) {
+		Collections.rotate(list.subList(Math.min(from, to), Math.max(from, to) + 1), from < to ? -1 : 1);
+	}
+
 	/* (non-Javadoc)
 	 * @see unbbayes.prs.mebn.IResidentNode#containsArgument(unbbayes.prs.mebn.OrdinaryVariable)
 	 */

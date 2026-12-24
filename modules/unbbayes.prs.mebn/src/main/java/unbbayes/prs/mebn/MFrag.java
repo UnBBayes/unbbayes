@@ -124,9 +124,18 @@ public class MFrag implements Graph{
 	
 	/**
 	 * Method responsible for deleting this MFrag but not its nodes and 
-	 * variables. Only their relationship.
+	 * variables. Only their relationship. Input nodes of other MFrags that stand for one of its resident nodes become empty.
 	 */
 	public void delete() {
+		
+		for (ResidentNode resident : residentNodeList) {
+			for (InputNode input : new ArrayList<InputNode>(resident.getInputInstanceFromList())) {
+				if (input.getMFrag() != this) {
+					resident.removeInputInstanceFromList(input);
+					input.setInputInstanceOf(); // as in the saved file, which has no such node (#3384)
+				}
+			}
+		}
 		
 		nodeList.clear();
 		

@@ -619,6 +619,18 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
   possible, the double-precision one is the answer, and its `getPrecision()` says `float64`. (Without findings a state
   can still read 0 when it is only below about 1e-45; `doublePosterior(true)` gives it in double.) If that
   check cannot run, the code is `EVIDENCE_UNDERFLOW`.
+- **Entities of one call.** `query` can also take entities that count for that call only: a map from each type's name to
+  its entities' names, before the findings. For an ordered type, such as time steps, **the order you give is their
+  order**, the first one first. They come after the steps that the model and its situation file already have. You can
+  name the model's own steps too, but only in the model's order: another order is the error `BAD_ARGUMENTS`. Before MEBN
+  1.24.0 the steps of a call had no order, and a question about a later step got the first step's answer
+  ([#3550](https://github.com/UnBBayes/unbbayes/issues/3550)).
+- **Steps without an order.** Steps that your program adds with `ObjectEntity.addInstance` have no order until
+  you call `ObjectEntityInstanceOrdereable.link` with all steps of the type, the first one first. A step that a
+  facts file uses but never declares has no place in the order either; declare each step with a line such as
+  `(ASSERT (TIMESTEP_LABEL T4))`, the first one first. From MEBN 1.24.0 a question that needs the step before
+  stops, and the message names the steps. In a call to `query` its code is `SSBN_FAILED`. Other questions are
+  answered. A PR-OWL file (`.owl`) doesn't keep the order, so open the `.ubf` file beside it.
 - **More in the result.** `result.toJson()` gives the whole answer as JSON, with the SSBN's size and SHA-256
   hashes of the model, the situation and the findings. `new HeadlessMebn.Options()` switches pruning off, caps
   the cells of the largest clique (`maxCells`, the guard to set on large models), sets a time limit or adds a

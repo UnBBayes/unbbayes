@@ -31,6 +31,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.ssbn.StepOrder;
 
 /**
  * What the inspector shows about an entity type or an entity (#2879). A type has its name, whether it is ordered, its entities
@@ -81,6 +82,7 @@ class EntityPanel extends TabPanel {
 	private final DefaultListModel<ObjectEntityInstance> order = new DefaultListModel<ObjectEntityInstance>();
 	private final JList<ObjectEntityInstance> list = new JList<ObjectEntityInstance>(order);
 	private final JPanel listPart = new JPanel(new BorderLayout(0, UIScale.scale(6)));
+	private final JTextArea noOrder = Look.wrapped("");
 	private JButton up, down, remove;
 	private final JTextArea none = Look.wrapped("");
 	private final NameField newEntity;
@@ -198,6 +200,9 @@ class EntityPanel extends TabPanel {
 		onKey(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), "deleteEntity", remove);
 		list.addListSelectionListener(e -> showListButtons());
 		listPart.setOpaque(false);
+		noOrder.setText(words.get("noOrder"));
+		noOrder.setName("noOrder");
+		listPart.add(noOrder, BorderLayout.NORTH);
 		listPart.add(new JScrollPane(list), BorderLayout.CENTER);
 		WrapRow buttons = new WrapRow();
 		buttons.add(up);
@@ -267,6 +272,7 @@ class EntityPanel extends TabPanel {
 		} else {
 			refreshEntity((ObjectEntityInstance) element);
 		}
+		tellRefreshed();
 		revalidate();
 		repaint();
 	}
@@ -281,6 +287,7 @@ class EntityPanel extends TabPanel {
 		none.setVisible(all.isEmpty());
 		chips.setVisible(!all.isEmpty() && !hasOrder);
 		listPart.setVisible(!all.isEmpty() && hasOrder);
+		noOrder.setVisible(StepOrder.isMissing(type));
 		if (hasOrder) {
 			fillList(all);
 		} else {
@@ -290,12 +297,12 @@ class EntityPanel extends TabPanel {
 		users.removeAll();
 		int shown = allUsers || nodes.size() <= NODES + 1 ? nodes.size() : NODES; // "Show all 4" would hide only one
 		for (Node node : nodes.subList(0, shown)) {
-			JButton row = Look.row("user", new PartIcon(Part.of(node)), Part.label(node, words));
+			JButton row = Pause.stays(Look.row("user", new PartIcon(Part.of(node)), Part.label(node, words)));
 			row.addActionListener(e -> commands.show(node));
 			users.add(row);
 		}
 		if (shown < nodes.size()) {
-			JButton rest = Look.link("allUsers", words.get("showAll", nodes.size()));
+			JButton rest = Pause.stays(Look.link("allUsers", words.get("showAll", nodes.size())));
 			rest.addActionListener(e -> {
 				allUsers = true;
 				refresh();
@@ -315,12 +322,12 @@ class EntityPanel extends TabPanel {
 		chips.removeAll();
 		int shown = allChips || all.size() <= CHIPS + 1 ? all.size() : CHIPS;
 		for (ObjectEntityInstance entity : all.subList(0, shown)) {
-			JButton chip = Look.chip("entity", entity.getName());
+			JButton chip = Pause.stays(Look.chip("entity", entity.getName()));
 			chip.addActionListener(e -> commands.show(entity));
 			chips.add(chip);
 		}
 		if (shown < all.size()) {
-			JButton rest = Look.link("allEntities", words.get("showAll", all.size()));
+			JButton rest = Pause.stays(Look.link("allEntities", words.get("showAll", all.size())));
 			rest.addActionListener(e -> {
 				allChips = true;
 				refresh();
@@ -349,7 +356,7 @@ class EntityPanel extends TabPanel {
 	private void refreshEntity(ObjectEntityInstance entity) {
 		ObjectEntity type = entity.getInstanceOf();
 		users.removeAll();
-		JButton row = Look.row("typeOfEntity", new PartIcon(Part.ENTITY_TYPE), type.getName());
+		JButton row = Pause.stays(Look.row("typeOfEntity", new PartIcon(Part.ENTITY_TYPE), type.getName()));
 		row.addActionListener(e -> commands.show(type));
 		users.add(row);
 		int observations = entities.observationsOf(entity);
@@ -411,6 +418,7 @@ class EntityPanel extends TabPanel {
 	private void applyTheme() {
 		Look.theme(nameLabel, Font.PLAIN, -1, true);
 		Look.theme(orderedLine, Font.PLAIN, -1, true);
+		Look.theme(noOrder, Font.PLAIN, 0, true);
 		Look.theme(entitiesTitle, Font.BOLD, 0, false);
 		Look.theme(usersTitle, Font.BOLD, 0, false);
 		Look.theme(none, Font.PLAIN, 0, true);

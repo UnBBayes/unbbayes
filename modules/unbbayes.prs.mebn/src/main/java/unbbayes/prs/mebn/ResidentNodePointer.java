@@ -234,6 +234,21 @@ public class ResidentNodePointer {
 		}
 	}
 
+	/**
+	 * Follows the resident node, whose argument went to another place. An input node gets its new label; see
+	 * {@link #removeArgument(int)} for a formula.
+	 */
+	void moveArgument(int from, int to) {
+		if (Math.max(from, to) >= numberArguments) {
+			return;
+		}
+		ResidentNode.moveWithin(Arrays.asList(ordinaryVariableList), from, to);
+		ResidentNode.moveWithin(Arrays.asList(typesOfOrdinaryVariableList), from, to);
+		if (node instanceof InputNode) {
+			((InputNode) node).updateLabel();
+		}
+	}
+
 	public ResidentNode getResidentNode() {
 		return residentNode;
 	}

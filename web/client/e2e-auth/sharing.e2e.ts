@@ -110,6 +110,9 @@ test('someone who may only view reads everything, tries a state, and opens a cop
   const note = page.getByRole('dialog', { name: 'View only' });
   await expect(chip).toHaveAccessibleDescription('You can view this network, not change it. To try evidence, open a copy.');
   const node = page.getByTestId('node-Rain');
+  // the strip pushes the canvas down when it comes, and hover waits until the state holds still: a forced click does not
+  await expect(strip(page)).toBeVisible();
+  await node.getByRole('button', { name: /^yes/ }).hover();
   // forced: Playwright would wait for aria-disabled to go away, and a person clicks
   await node.getByRole('button', { name: /^yes/ }).click({ force: true });
   await expect(note).toBeVisible();
@@ -170,6 +173,110 @@ test('a member hears that the role changed while the network is open', async ({ 
   await ana.close();
 });
 
+test('the owner shares a network with a link, changes a role, and keeps somebody out', async ({ page, browser }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await signIn(page, 'Ana Souza');
+  const { id } = await call<{ id: string }>(page, 'POST', '/api/networks', { name: 'Orchard' });
+  await call(page, 'POST', `/api/v1/networks/${id}/actions/add_node`, { name: 'Rain', states: ['yes', 'no'] });
+  await page.goto(`/?network=${id}`);
+  await page.getByRole('button', { name: 'Share' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Share "Orchard"' });
+  await expect(dialog.getByRole('button', { name: 'New link' })).toBeFocused();
+  await shot(page, '60-share-empty');
+  await dialog.getByRole('combobox', { name: 'What the link allows' }).selectOption('Can edit');
+  await dialog.getByRole('combobox', { name: 'ends' }).selectOption('30 days');
+  await dialog.getByRole('button', { name: 'New link' }).click();
+  await expect(dialog.getByRole('button', { name: 'Copy' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Link copied. Anyone with it can edit the network.')).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+
+  // Bruno opens exactly what was copied
+  const other = await browser.newContext();
+  const bruno = await other.newPage();
+  await signIn(bruno, 'Bruno Lima');
+  await bruno.goto(link);
+  await strip(bruno).getByRole('button', { name: 'Join' }).click();
+  await expect(strip(bruno)).toHaveCount(0);
+  await bruno.getByRole('button', { name: 'Share' }).click();
+  await expect(bruno.getByRole('dialog', { name: 'Share' })).toHaveText('Only the owner can share this network. Ask Ana Souza.');
+  await shot(bruno, '61-share-not-owner');
+
+  // opened again, the dialog has Bruno, and the link without its address
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Share' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('button', { name: 'Copy' })).toHaveCount(0);
+  await expect(dialog).toContainText('Lost a link? Revoke it and make a new one.');
+  const role = dialog.getByRole('combobox', { name: /Bruno Lima \(Test University\) · joined/ });
+  await role.selectOption('Can view');
+  await expect(dialog).toContainText('Bruno Lima can edit again with an edit link that still works. Revoke it first.');
+  await shot(page, '62-share-people');
+
+  await dialog.getByRole('button', { name: 'Revoke' }).click();
+  await shot(page, '63-share-revoke');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Revoke' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Links' })).toBeFocused();
+  await expect(dialog).not.toContainText('can edit again');
+  // until now the edit link he opened let him go on editing, as the dialog said
+  await expect(bruno.getByText('You can now only view this network.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Remove' }).click();
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toContainText("Remove Bruno Lima? Bruno Lima can't open this network any more.");
+  await ask.getByRole('button', { name: 'Remove' }).click();
+  await expect(dialog).not.toContainText('Bruno Lima');
+  await expect(bruno.getByText('You no longer have access to this network.')).toBeVisible();
+  // Tab goes round inside the dialog
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press('Tab');
+    expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+  }
+  await other.close();
+});
+
+test('a guest who presses Share signs in, keeps the network, and is back at Share', async ({ page }) => {
+  const net = 'net\n{\n}\nnode A\n{\n states = ("a" "b");\n position = (50 50);\n}\npotential (A)\n{\n data = (0.5 0.5);\n}\n';
+  await page.goto('/');
+  await page.locator('input[type=file]').setInputFiles({ name: 'Picnic.net', mimeType: 'text/plain', buffer: Buffer.from(net) });
+  await expect(page.locator('.react-flow__node')).toHaveCount(1);
+  const name = `Picnic ${Date.now()}`;
+  await call(page, 'PATCH', `/api/networks/${new URL(page.url()).searchParams.get('network')}`, { name });
+  await expect(title(page, name)).toBeVisible();
+  const address = page.url();
+  await page.getByRole('button', { name: 'Share' }).click();
+  await expect(page.getByRole('dialog', { name: 'Sign in to UnBBayes' })).toContainText('Sign in to share this network with links and roles.');
+  await shot(page, '64-share-guest');
+  await choose(page, 'Ana Souza');
+  await page.getByRole('dialog', { name: 'Keep the networks you made here?' }).getByRole('button', { name: 'Keep 1 network' }).click();
+  await expect(page.getByRole('dialog', { name: `Share "${name}"` })).toBeVisible();
+  expect(page.url()).toBe(address);
+  // once: not again with the next visit
+  await page.reload();
+  await expect(page.locator('.react-flow__node')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Share' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('the Share dialog in Portuguese, in the dark and on a phone', async ({ browser }) => {
+  const context = await browser.newContext({ colorScheme: 'dark', locale: 'pt-BR', viewport: { width: 375, height: 700 } });
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.getByRole('banner').getByRole('button', { name: 'Entrar' }).click();
+  await page.getByRole('button', { name: 'Continuar com Test University' }).click();
+  await page.getByRole('link', { name: 'Continue as Ana Souza' }).click();
+  await expect(page.getByRole('button', { name: 'Conta: Ana Souza' })).toBeVisible();
+  const { id } = await call<{ id: string }>(page, 'POST', '/api/networks', { name: 'Pomar' });
+  await page.goto(`/?network=${id}`);
+  await page.getByRole('button', { name: 'Compartilhar' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Compartilhar "Pomar"' });
+  await dialog.getByRole('button', { name: 'Novo link' }).click();
+  await expect(dialog.getByText('Copie este link agora. Você não o verá de novo.')).toBeVisible();
+  expect(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
+  await shot(page, '65-share-phone-dark-pt');
+  await context.close();
+});
+
 test('a private network opened by a link leaves the start page when the sign-in ends', async ({ page, browser }) => {
   const ana = await owner(browser, 'Salaries');
   const { path } = await ana.link('viewer');
@@ -200,7 +307,7 @@ test("a guest's network leaves the start page once it is kept", async ({ page })
   await expect(page.locator('.react-flow__node')).toHaveCount(1);
   await call(page, 'PATCH', `/api/networks/${new URL(page.url()).searchParams.get('network')}`, { name: diary });
   await expect(title(page, diary)).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('unbbayes.recent'))).toContain(diary);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('unbbayes.recent'))).toContain(diary);
   await signIn(page, 'Ana Souza');
   await page.getByRole('dialog', { name: 'Keep the networks you made here?' }).getByRole('button', { name: 'Keep 1 network' }).click();
   await expect(page.getByText("Kept 1 network. It's in My networks.")).toBeVisible();

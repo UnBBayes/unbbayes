@@ -8,6 +8,7 @@ import signal
 import subprocess
 import sys
 import time
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -67,16 +68,25 @@ def test_the_theory_is_the_same_byte_for_byte_with_several_jobs(dataset, jobs):
     assert sorted(seen) == sorted(args[1]) and not multiprocessing.active_children()
 
 
+def _all_of(tables, jobs):
+    data = tables.whole
+    with Pool(jobs, tables) as pool:
+        tested = heldout.score_hidden_rows(tables, pool=pool)
+        theory = learn_theory(data.schema, data.order, data.skeleton, data.values, among=tables.among, pool=pool)
+        halves = learndata.count_halves(tables, tested, learndata.saved_arcs(theory), pool=pool)
+        return learndata.scores(tables, tested), theory, halves, heldout.reversed_pairs(tables, pool=pool)
+
+
 def test_learn_data_finds_the_same_with_several_jobs(tmp_path):
+    """Also when the user left out an arc: every process has to know that."""
     tables = loaded(flights(tmp_path / "flights"))
-    data, found = tables.whole, []
-    for jobs in (1, 3):
-        with Pool(jobs, tables) as pool:
-            tested = heldout.score_hidden_rows(tables, pool=pool)
-            theory = learn_theory(data.schema, data.order, data.skeleton, data.values, pool=pool)
-            halves = learndata.count_halves(tables, tested, learndata.saved_arcs(theory), pool=pool)
-            found.append((learndata.scores(tables, tested), theory, halves, heldout.reversed_pairs(tables, pool=pool)))
-    assert found[0] == found[1] and found[0][2]
+    one = _all_of(tables, 1)
+    assert one == _all_of(tables, 3) and one[2]
+    child, feature = next((c, f["map"]["features"][0]) for c, f in one[1]["families"].items() if f["map"]["features"])
+    links = tuple(x["fk"] for x in feature["path"])
+    fewer = replace(tables, arc_choices=[heldout.ArcChoice(child, feature["attr"], links, heldout.REMOVE)])
+    two = _all_of(fewer, 1)
+    assert two == _all_of(fewer, 3) and two[1] != one[1]
 
 
 def _wait(shared, seconds):

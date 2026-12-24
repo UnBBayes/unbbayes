@@ -11,11 +11,12 @@ import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
+import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.StringTokenizer;
@@ -43,6 +44,7 @@ import unbbayes.prs.mebn.builtInRV.BuiltInRVNot;
 import unbbayes.prs.mebn.builtInRV.BuiltInRVOr;
 import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.context.EnumType;
+import unbbayes.prs.mebn.context.IncompleteConditions;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
@@ -51,6 +53,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.entity.exception.TypeException;
+import unbbayes.prs.mebn.kb.FindingsFile;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.KnowledgeBaseQueryException;
 import unbbayes.prs.mebn.kb.SearchResult;
@@ -228,6 +231,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public synchronized void loadModule(File file, boolean findingModule) throws UBIOException{
 		requireAlive();
+		useOwnModule();
 		Debug.println("Loading module " + file);
 		
 		// a temporary file of its own (#2689): the rewritten copy used to be "Temp.plm" in the working directory, which two
@@ -255,22 +259,15 @@ public class PowerLoomKB implements KnowledgeBase {
 		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
 			
 			boolean hasOrder = entity.isOrdereable();	// use a local variable, so that we don't need to call isOrderable in next loop
-			// the order the model has, read before the load adds instances to it (#3311)
-			List<ObjectEntityInstanceOrdereable> ordered = hasOrder ? modelOrder(entity) : null;
+			// read before the load adds instances to the model (#3311)
+			List<String> order = hasOrder ? orderWithFile(entity, file) : null;
 			List<String> instanceNames = getEntityByType(entity.getType().getName());
-			if (hasOrder) {
-				instanceNames = inFileOrder(instanceNames, entity.getType().getName(), file);
-			}
 			
 			for (String instanceName : instanceNames) {
 				ObjectEntityInstance instance = entity.getInstanceByName(instanceName);
 				try {
 					if (instance == null) {
 						instance = entity.addInstance(instanceName);
-					}
-					// an ordered instance that the model did not have in its order comes after those it had
-					if (hasOrder && !ordered.contains(instance)) {
-						ordered.add((ObjectEntityInstanceOrdereable) instance);
 					}
 					if (mebn.getObjectEntityContainer().getEntityInstanceByName(instance.getName()) == null) {
 						mebn.getObjectEntityContainer().addEntityInstance(instance);
@@ -281,12 +278,47 @@ public class PowerLoomKB implements KnowledgeBase {
 					Debug.println(getClass(), e.getClass().getName(), e);
 				}
 			}
-			if (hasOrder) {
-				link(ordered);
+			if (order != null) {
+				linkInOrder(entity, order);
 			}
 		}
 		
 		Debug.println("Entity instances loaded from file: " + file);
+	}
+
+	/**
+	 * Makes this knowledge base's module the current one of the engine. A new knowledge base takes that place from the others, and
+	 * PowerLoom prints a name of any other module with its path: a load in one window after another window had made its knowledge
+	 * base added every entity a second time, as /PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_1/FINDINGS_MODULE_1/ST1 (#3388).
+	 */
+	private void useOwnModule() {
+		PLI.sChangeModule(moduleFindingName, environment);
+	}
+
+	/** Reads the file by itself: PowerLoom isn't asked, and nothing is loaded (#3388). */
+	@Override
+	public FindingsFile readFindings(File file) throws UBIOException {
+		return new PowerLoomFile(file);
+	}
+
+	/** Asks PowerLoom, in modules of its own that are removed again. A name such as UNKNOWN is a STELLA class (#2731). */
+	@Override
+	public boolean refuses(String value) {
+		PowerLoomKB probe = getNewInstanceKB();
+		try {
+			probe.requireAlive();
+			PLI.sEvaluate("(defconcept REFUSED_PROBE)", probe.moduleGenerativeName, environment);
+			return PLI.sEvaluate("(assert (REFUSED_PROBE " + PowerLoomNames.symbol(value) + "))",
+					probe.moduleGenerativeName, environment) == null;
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "PowerLoom refused the value " + value, e);
+			return true;
+		} finally {
+			if (!destroyed) {
+				useOwnModule(); // the probe took it
+			}
+			probe.destroy();
+		}
 	}
 
 	/**
@@ -320,58 +352,57 @@ public class PowerLoomKB implements KnowledgeBase {
 	}
 
 	/**
-	 * Sorts the names of an entity's instances by where the file first declares them, as in {@code (ASSERT (TIMESTEP_LABEL T0))}.
-	 * PowerLoom can't tell: it gives the instances of a concept in an order of its own, often the last one first, whatever
-	 * the file's order is (#3311).
+	 * The order that an ordered entity's instances have with a file of facts: first the model's own, then those that only the file
+	 * declares, as in {@code (ASSERT (TIMESTEP_LABEL T0))}, in the file's order. PowerLoom can't tell: it gives the instances of a
+	 * concept in an order of its own, often the last one first, whatever the file's order is (#3311).
 	 *
-	 * @param names the names as PowerLoom gives them
-	 * @param type the name of the entity's type, a concept in the file
-	 * @param file the file that was loaded
-	 * @return a new list; names that the file doesn't declare come last, in the order given
+	 * @param entity an ordered entity of the model, before the file is loaded
+	 * @param file   the facts, or null for the model alone
+	 * @return the names; null if the model has instances without an order and the file doesn't declare them: nobody can tell
+	 *         where they belong (#3550)
 	 * @throws UBIOException if the file can't be read
 	 */
-	private static List<String> inFileOrder(List<String> names, String type, File file) throws UBIOException {
-		String text;
-		try {
-			text = new String(Files.readAllBytes(file.toPath()), Charset.defaultCharset());	// as preLoad reads it
-		} catch (IOException e) {
-			throw new UBIOException(UBIOException.ED_READWRITE_FILE, e);
+	public static List<String> orderWithFile(ObjectEntity entity, File file) throws UBIOException {
+		Map<String, String> order = new LinkedHashMap<String, String>(); // names are compared without case, as ObjectEntity.getInstanceByName does
+		for (ObjectEntityInstanceOrdereable instance : modelOrder(entity)) {
+			order.put(instance.getName().toLowerCase(Locale.ROOT), instance.getName());
 		}
-		final Map<String, Integer> position = new HashMap<String, Integer>();
-		Matcher declaration = INSTANCE_DECLARATION.matcher(text);
-		while (declaration.find()) {
-			if (PowerLoomNames.fromPowerLoom(declaration.group(1)).equalsIgnoreCase(type)) {
-				// names are compared without case, as ObjectEntity.getInstanceByName does
-				String name = PowerLoomNames.fromPowerLoom(declaration.group(2)).toLowerCase(Locale.ROOT);
-				if (!position.containsKey(name)) {
-					position.put(name, position.size());
+		if (file != null) {
+			String text;
+			try {
+				text = new String(Files.readAllBytes(file.toPath()), Charset.defaultCharset());	// as preLoad reads it
+			} catch (IOException e) {
+				throw new UBIOException(UBIOException.ED_READWRITE_FILE, e);
+			}
+			Matcher declaration = INSTANCE_DECLARATION.matcher(text);
+			while (declaration.find()) {
+				if (PowerLoomNames.fromPowerLoom(declaration.group(1)).equalsIgnoreCase(entity.getType().getName())) {
+					String name = PowerLoomNames.fromPowerLoom(declaration.group(2));
+					order.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
 				}
 			}
 		}
-		List<String> sorted = new ArrayList<String>(names);
-		Collections.sort(sorted, new Comparator<String>() {	// a stable sort
-			public int compare(String a, String b) {
-				return Integer.compare(of(a), of(b));
+		for (ObjectEntityInstance instance : entity.getInstanceList()) {
+			if (!order.containsKey(instance.getName().toLowerCase(Locale.ROOT))) {
+				return null;
 			}
-			private int of(String name) {
-				Integer found = position.get(name.toLowerCase(Locale.ROOT));
-				return found == null ? Integer.MAX_VALUE : found;
-			}
-		});
-		return sorted;
+		}
+		return new ArrayList<String>(order.values());
 	}
 
 	/**
-	 * Links ordered instances to their neighbours, in the order of the list. The ends are cleared too: a link left over from
-	 * another order made a loop (#3311).
-	 *
-	 * @param ordered the instances, first one first
+	 * Links the instances in the list, as it gives them. A name without an instance is left out, and an instance that isn't in the
+	 * list gets no place: a file can use a step that it never declares, and PowerLoom's order of those isn't the file's (#3550).
 	 */
-	private static void link(List<ObjectEntityInstanceOrdereable> ordered) {
-		for (int i = 0; i < ordered.size(); i++) {
-			ordered.get(i).setPrev(i == 0 ? null : ordered.get(i - 1));
-			ordered.get(i).setProc(i == ordered.size() - 1 ? null : ordered.get(i + 1));
+	public static void linkInOrder(ObjectEntity entity, List<String> names) {
+		Set<ObjectEntityInstanceOrdereable> ordered = new LinkedHashSet<ObjectEntityInstanceOrdereable>();
+		for (String name : names) {
+			ObjectEntityInstance instance = entity.getInstanceByName(name);
+			if (instance != null) {
+				ordered.add((ObjectEntityInstanceOrdereable) instance);
+			}
 		}
+		ObjectEntityInstanceOrdereable.link(new ArrayList<ObjectEntityInstanceOrdereable>(ordered));
 	}
 
 	/**
@@ -776,6 +807,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	public void createGenerativeKnowledgeBase(
 			MultiEntityBayesianNetwork mebn) {
 		requireAlive();
+		useOwnModule(); // every question starts here
 		
 		this.mebn = mebn;
 		
@@ -946,6 +978,7 @@ public class PowerLoomKB implements KnowledgeBase {
 
 		String formula = "";
 
+		IncompleteConditions.check(context);
 		NodeFormulaTree formulaTree = (NodeFormulaTree) context
 				.getFormulaTree();
 
@@ -987,6 +1020,7 @@ public class PowerLoomKB implements KnowledgeBase {
     	
     	String formula = ""; 
 		
+		IncompleteConditions.check(context);
 		NodeFormulaTree formulaTree = (NodeFormulaTree)context.getFormulaTree(); 
 		
 		List<OrdinaryVariable> ovFaultList = context.getOVFaultForOVInstanceSet(ovInstances); 
@@ -1037,6 +1071,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		
     	String formula = ""; 
 		
+		IncompleteConditions.check(context);
 		NodeFormulaTree formulaTree = (NodeFormulaTree)context.getFormulaTree(); 
 		
 		OrdinaryVariable ovFaultArray[] = context.getOVFaultForOVInstanceSet(ovInstances).toArray(
@@ -1118,6 +1153,9 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public Map<OrdinaryVariable, List<String>> evaluateMultipleSearchContextNodeFormula(List<ContextNode> contextList, List<OVInstance> ovInstances){
 		requireAlive();
+		for (ContextNode context : contextList) {
+			IncompleteConditions.check(context);
+		}
 	
 		
 		HashMap<OrdinaryVariable, List<String>> values = new HashMap<OrdinaryVariable, List<String>>(); 
@@ -1647,6 +1685,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public void fillFindings(ResidentNode resident) {
 		requireAlive();
+		useOwnModule();
 		final boolean NONBOOLEAN = false;
 		final boolean ISBOOLEAN = true;
 		boolean booleanValue = false;

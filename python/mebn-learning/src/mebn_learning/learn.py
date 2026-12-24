@@ -25,6 +25,7 @@ from .core import (
     Grounder,
     Schema,
     Skeleton,
+    Slot,
     candidate_slots,
     check_prior,
     config_index,
@@ -95,7 +96,7 @@ def learn_family(
     g: Grounder,
     values: dict[str, np.ndarray],
     child: str,
-    max_len: int,
+    cand: list[Slot],
     max_parents: int,
     search_gates: bool,
     noisy_or_candidate: bool,
@@ -104,9 +105,8 @@ def learn_family(
     allowed: frozenset[str] | None,
     prior: str,
 ) -> dict:
-    """One column of :func:`learn_theory`, as it is in the theory."""
+    """One column of :func:`learn_theory`, as it is in the theory, with ``cand`` as its candidate parents."""
     attr = schema.attr(child)
-    cand = candidates(schema, order, child, max_len, allowed)
     if not cand:
         # The first templates of the order have no candidate parent: their theory is the marginal.
         marginal = fitted_table(values[child], attr.r, [], [], prior=prior)
@@ -154,6 +154,7 @@ def learn_theory(
     aggregators: Iterable[str] | None = None,
     prior: str = PRIOR_BDEU1,
     on_column: Callable[[str], None] | None = None,
+    among: Callable[[str], Callable[[Slot], bool] | None] | None = None,
     jobs: int = 1,
     pool: Pool | None = None,
 ) -> dict:
@@ -176,6 +177,7 @@ def learn_theory(
     With ``CELL1`` the theory carries ``"prior": "CELL1"``; with the default it has no such key, so ``theory.json`` is
     the learner's as before, byte for byte (``report.md`` gains one sentence naming the prior). The subclass shares (``subclass_shares``) are not a learned family and keep
     their smoothing under either prior.
+    ``among`` gives for a column which of its candidate parents it may have, or None for all (default: all, for every column).
     ``on_column`` is called with each column's name when it is learned (for progress); it changes nothing.
     ``jobs`` is how many columns are learned at once, each in a process of its own; the theory is the same, byte for byte. A program
     that asks for more than one needs ``if __name__ == "__main__":`` around its start. ``pool`` is one that is
@@ -185,7 +187,6 @@ def learn_theory(
     allowed = None if aggregators is None else frozenset(check_aggregators(aggregators))
     families: dict[str, dict] = {}
     kw = {
-        "max_len": max_len,
         "max_parents": max_parents,
         "search_gates": search_gates,
         "noisy_or_candidate": noisy_or_candidate,
@@ -194,10 +195,16 @@ def learn_theory(
         "allowed": allowed,
         "prior": prior,
     }
+
+    def item(child: str) -> tuple[str, dict]:
+        """``among`` is asked here: its answer is a function, which can't be sent to another process."""
+        cand, stays = candidates(schema, order, child, max_len, allowed), among and among(child)
+        return child, {**kw, "cand": cand if stays is None else [s for s in cand if stays(s)]}
+
     with Pool(jobs, Work(schema, order, skel, values)) if pool is None else nullcontext(pool) as run:
         # With several jobs the last columns first: they have the most candidate parents, so no job is left with one at the end
         children = order if run.jobs == 1 else order[::-1]
-        for i, family in run.run(_learn_one, [(child, kw) for child in children]):
+        for i, family in run.run(_learn_one, [item(child) for child in children]):
             families[children[i]] = family
             if on_column:
                 on_column(children[i])

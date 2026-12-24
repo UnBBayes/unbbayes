@@ -11,8 +11,10 @@ import java.io.StreamTokenizer;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 import unbbayes.io.exception.LoadException;
@@ -26,12 +28,15 @@ import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.context.NodeFormulaTree;
+import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.exception.ObjectEntityHasInstancesException;
 import unbbayes.prs.mebn.entity.exception.TypeException;
+import unbbayes.prs.mebn.ssbn.StepOrder;
 import unbbayes.util.Debug;
 
 /**
@@ -52,6 +57,9 @@ public class UbfIO implements MebnIO {
 		unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.io.mebn.resources.IoUbfResources.class.getName());	
 	
 	private MebnIO prowlIO = null;	// stores files w/ .owl extension
+
+	/** Whether {@link #saveMebn} already looked for steps without an order. */
+	private boolean askedToCheckSteps;
 		
 	
 	private String[][] tokens = { // tokens used for .ubf file construction
@@ -127,6 +135,26 @@ public class UbfIO implements MebnIO {
 	
 	
 	/**
+	 * Goes to the next word, number or sign of the line. Every loop over a line uses it: at the end of the file the tokenizer
+	 * gives TT_EOF again and again, so a loop that waits for the end of the line alone never ends (#3499).
+	 *
+	 * @return false at the end of the line or of the file
+	 */
+	private static boolean nextInLine(StreamTokenizer st) throws IOException {
+		return st.nextToken() != StreamTokenizer.TT_EOL && st.ttype != StreamTokenizer.TT_EOF;
+	}
+	
+	/** Goes to the next number of the line, skipping what comes before it. @return false if the line has no more numbers */
+	private static boolean nextNumber(StreamTokenizer st) throws IOException {
+		while (nextInLine(st)) {
+			if (st.ttype == StreamTokenizer.TT_NUMBER) {
+				return true;
+			}
+		}
+		return false;
+	}
+	
+	/**
 	 * Reads the name after a declarator such as "Node=". A name that starts with a digit is one word too: older versions
 	 * of the editor took such names (#3243), and as a number and a word they were not found, so the file didn't open (#3246).
 	 *
@@ -137,7 +165,7 @@ public class UbfIO implements MebnIO {
 		st.ordinaryChars('0', '9'); // digits are letters now, and no longer the start of a number
 		st.wordChars('0', '9');
 		try {
-			while (st.nextToken() != StreamTokenizer.TT_EOL && st.ttype != StreamTokenizer.TT_EOF) {
+			while (nextInLine(st)) {
 				if (st.ttype == StreamTokenizer.TT_WORD) {
 					return st.sval;
 				}
@@ -145,6 +173,39 @@ public class UbfIO implements MebnIO {
 			return null;
 		} finally {
 			st.parseNumbers();
+		}
+	}
+	
+	/**
+	 * Reads the names up to the end of the line. As in {@link #readName(StreamTokenizer)}, one can start with a digit.
+	 *
+	 * @param st right after the declarator
+	 */
+	private static List<String> readNames(StreamTokenizer st) throws IOException {
+		List<String> names = new ArrayList<String>();
+		for (String name = readName(st); name != null; name = readName(st)) {
+			names.add(name);
+		}
+		return names;
+	}
+	
+	/**
+	 * Puts a node's states in the order of the file (#3293). {@link IResidentNode#getPossibleValueIndex(String)} is no help here:
+	 * it is the place in the alphabetical order, which the compiler uses.
+	 *
+	 * @param states the node's own list
+	 * @param names  in the order of the file; one that isn't a state is skipped, and states that aren't named come last
+	 */
+	private static void orderStates(List<StateLink> states, List<String> names) {
+		int next = 0;
+		for (String name : names) {
+			for (int i = next; i < states.size(); i++) {
+				Entity state = states.get(i).getState();
+				if (state != null && name.equals(state.getName())) {
+					states.add(next++, states.remove(i));
+					break;
+				}
+			}
 		}
 	}
 	
@@ -224,7 +285,7 @@ public class UbfIO implements MebnIO {
 		while (st.nextToken() != st.TT_EOF) {
 			if ( ( st.ttype == st.TT_WORD ) 
 					&& ( this.getToken("PrOwlFileDeclarator").equals(st.sval)) ) {
-				if (st.nextToken() != st.TT_EOL) {
+				if (nextInLine(st) && st.sval != null) {
 					return st.sval;
 				}  else {
 					break;
@@ -271,12 +332,8 @@ public class UbfIO implements MebnIO {
 				continue;
 			}
 			if ( this.getToken("NextMFragDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mebn.setDomainMFragNum((int)st.nval);
-						//System.out.println("Setting mfrag number to " + st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mebn.setDomainMFragNum((int)st.nval);
 				}
 			}
 			
@@ -284,12 +341,8 @@ public class UbfIO implements MebnIO {
 				continue;
 			}
 			if ( this.getToken("NextResidentDeclarator").equals(st.sval)  )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mebn.setDomainResidentNodeNum((int)st.nval);
-						//System.out.println("Setting NextResidentDeclarator to " + st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mebn.setDomainResidentNodeNum((int)st.nval);
 				}
 			}
 			
@@ -297,12 +350,8 @@ public class UbfIO implements MebnIO {
 				continue;
 			}
 			if ( this.getToken("NextInputDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mebn.setGenerativeInputNodeNum((int)st.nval);
-						//System.out.println("Setting NextInputDeclarator to " + st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mebn.setGenerativeInputNodeNum((int)st.nval);
 				}
 			}
 			
@@ -310,12 +359,8 @@ public class UbfIO implements MebnIO {
 				continue;
 			}
 			if ( this.getToken("NextContextDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mebn.setContextNodeNum((int)st.nval);
-						//System.out.println("Setting NextContextDeclarator to " + st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mebn.setContextNodeNum((int)st.nval);
 				}
 			}
 			
@@ -323,12 +368,8 @@ public class UbfIO implements MebnIO {
 				continue;
 			}
 			if ( this.getToken("NextEntityDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mebn.setEntityNum((int)st.nval);
-						//System.out.println("Setting NextEntityDeclarator to " + st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mebn.setEntityNum((int)st.nval);
 				}
 			} 
 			
@@ -398,12 +439,8 @@ public class UbfIO implements MebnIO {
 			}
 			// Set NextOrdinalVarDeclarator
 			if ( this.getToken("NextOrdinalVarDeclarator").equals(st.sval)  )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mfrag.setOrdinaryVariableNum((int)st.nval);
-						//System.out.println("Setting OV to " + st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mfrag.setOrdinaryVariableNum((int)st.nval);
 				}
 			}
 			
@@ -480,7 +517,7 @@ public class UbfIO implements MebnIO {
 			// Set NextOrdinalVarDeclarator
 			if ( this.getToken("EntityInstancesDeclarator").equals(st.sval) )  {
 				ObjectEntityInstanceOrdereable prev = null; 
-				while (st.nextToken() != st.TT_EOL) {
+				while (nextInLine(st)) {
 					if (st.ttype == st.TT_WORD) {
 						String name = st.sval;
 						if (!owlDeclaredInstanceNames.contains(name)) {
@@ -506,6 +543,36 @@ public class UbfIO implements MebnIO {
 		} // while not EOF
 	}
 	
+	/**
+	 * The instances of an ordered entity are made again in the order of the .ubf file, after the .owl file's formulas were read.
+	 * A formula that names one gets the new instance. With the old one, it would keep the old name when the entity is renamed (#3545).
+	 */
+	private static void useNewInstancesInFormulas(MultiEntityBayesianNetwork mebn) {
+		Map<String, ObjectEntityInstance> instances = new HashMap<String, ObjectEntityInstance>();
+		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
+			for (ObjectEntityInstance instance : entity.getInstanceList()) {
+				instances.put(instance.getName(), instance);
+			}
+		}
+		for (MFrag mfrag : mebn.getDomainMFragList()) {
+			for (ContextNode context : mfrag.getContextNodeList()) {
+				useNewInstances(context.getFormulaTree(), instances);
+			}
+		}
+	}
+
+	private static void useNewInstances(NodeFormulaTree formula, Map<String, ObjectEntityInstance> instances) {
+		if (formula == null) {
+			return;
+		}
+		if (formula.getEntity() instanceof ObjectEntityInstance && instances.containsKey(formula.getEntity().getName())) {
+			formula.setNodeVariable(instances.get(formula.getEntity().getName()));
+		}
+		for (NodeFormulaTree child : formula.getChildren()) {
+			useNewInstances(child, instances);
+		}
+	}
+
 	private void updateNode(StreamTokenizer st, MFrag mfrag) throws IOException {
 		
 		Node node = null;
@@ -603,18 +670,10 @@ public class UbfIO implements MebnIO {
 			}
 			// Set node position
 			if ( this.getToken("PositionDeclarator").equals(st.sval)  )  {
-				int posx = 15;
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						posx = (int)st.nval;
-						while (st.nextToken() != st.TT_EOL) {
-							if (st.ttype == st.TT_NUMBER) {
-								node.setPosition(posx,(int)st.nval);
-								//System.out.println("Setting node pos:" + posx + "," + st.nval);
-								break;
-							}
-						}
-						break;
+				if (nextNumber(st)) {
+					int posx = (int)st.nval;
+					if (nextNumber(st)) {
+						node.setPosition(posx,(int)st.nval);
 					}
 				}
 			}
@@ -624,25 +683,13 @@ public class UbfIO implements MebnIO {
 			}
 //			 Set node size (height,width)
 			if ( this.getToken("SizeDeclarator").equals(st.sval)  )  {
-				double width = 100;
-				double height = 100;
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						//by young						
-						width = Math.max(node.getWidth(), st.nval);
-												
-						while (st.nextToken() != st.TT_EOL) {
-							if (st.ttype == st.TT_NUMBER) {
-								
-								//by young
-								height = Math.max(node.getHeight(), st.nval);
-//								System.out.println("Setting node size:" + width + "," + height);
-								node.setSize(width,height);
-								
-								break;
-							}
-						}
-						break;
+				if (nextNumber(st)) {
+					//by young
+					double width = Math.max(node.getWidth(), st.nval);
+					if (nextNumber(st)) {
+						//by young
+						double height = Math.max(node.getHeight(), st.nval);
+						node.setSize(width,height);
 					}
 				}
 			}
@@ -650,14 +697,9 @@ public class UbfIO implements MebnIO {
 			//by young
 			// determine node color 
 			if ( this.getToken("ColorDeclarator").equals(st.sval)  )  {
-				
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						Color c = new Color((int)st.nval);
-						node.setColor(c);
-						}
-						break;
-					}
+				if (nextNumber(st)) {
+					node.setColor(new Color((int)st.nval));
+				}
 			}
 			
 			
@@ -666,66 +708,11 @@ public class UbfIO implements MebnIO {
 			}
 			// determine the order of possible values
 			if ( this.getToken("PossibleValuesOrder").equals(st.sval)  )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_WORD || st.ttype == st.TT_NUMBER) { // accept numbers as possible values (for future releases)
-						String name = st.sval;
-						// only update resident nodes
-						if (node instanceof IResidentNode) {
-							Debug.println(this.getClass() , "Solving the order of possible values of " + node.getName());
-							
-							IResidentNode resident = (IResidentNode)node;
-							if (name == null || !resident.hasPossibleValue(name)) { // null for a number
-								// we should only add the instances also declared previously in OWL file
-								continue;
-							}
-							
-							try {
-								// solve order of possible values
-								int possibleValueIndex = 0; // this index will be used to order the possible values
-								do { // because the cursor is already at the 1st possible value, we use do-while instead of just while
-									if (st.ttype == st.TT_EOL) {
-										Debug.println(this.getClass() , "End of line found.");
-										break;
-									} else if (st.ttype == st.TT_WORD) {
-										if (this.isToUseOrderOfUBFFile()) {
-											// find the name of the state
-											Debug.println(this.getClass() , "Reordering the possible value: " + st.sval);
-											int oldIndex = resident.getPossibleValueIndex(st.sval);
-											if (oldIndex >= 0 ) {
-												Debug.println(this.getClass() , "Swapping indexes: " + possibleValueIndex + " - " + oldIndex);
-												try {
-													Collections.swap(resident.getPossibleValueLinkList(), possibleValueIndex, oldIndex);
-													possibleValueIndex++; // only update indexes if swap was successful
-												} catch (Exception e) {
-													Debug.println(this.getClass(), "Could not reorder state indexes: " 
-															+ possibleValueIndex
-															+ ", " + oldIndex, e);
-												}
-												try {
-													Debug.println(this.getClass() , "Altered values: " 
-															+ resident.getPossibleValueLinkList().get(possibleValueIndex - 1).getState().getName()
-															+ ", " 
-															+ resident.getPossibleValueLinkList().get(oldIndex).getState().getName());
-												} catch (Throwable t) {
-													t.printStackTrace();
-												}
-											} else {
-												Debug.println(this.getClass() , "State was not found: " + st.sval);
-											}
-										}
-									}
-								} while (st.nextToken() != st.TT_EOF );
-							} catch(Exception ex){
-								ex.printStackTrace(); 
-							}
-						} else {
-							Debug.println(this.getClass(), node.getName() + " is not a resident node, thus no order is appliable.");
-						}
-					}
+				List<String> names = readNames(st);
+				if (node instanceof IResidentNode && this.isToUseOrderOfUBFFile()) {
+					orderStates(((IResidentNode)node).getPossibleValueLinkList(), names);
 				}
 			}
-			
-			
 				
 		} // while not EOF
 	}
@@ -758,8 +745,21 @@ public class UbfIO implements MebnIO {
 	 * @see unbbayes.io.BaseIO#save(java.io.File, unbbayes.prs.Graph)
 	 */
 	public void save(File output, Graph net) throws IOException {
+		askedToCheckSteps = false;
 		this.saveMebn(output, (MultiEntityBayesianNetwork)net);
 		((MultiEntityBayesianNetwork)net).markSaved(); // here, because the PR-OWL 2 formats have a saveMebn of their own
+		if (!askedToCheckSteps) { // the same goes for this
+			askToCheckSteps((MultiEntityBayesianNetwork) net);
+		}
+	}
+
+	/** Says so when steps had no order: the file gives them one, so opening it won't show that it was missing (#3550). */
+	private void askToCheckSteps(MultiEntityBayesianNetwork mebn) {
+		askedToCheckSteps = true;
+		String unordered = StepOrder.savedWithoutOrder(mebn);
+		if (unordered != null) {
+			mebn.giveSaveNotice(unordered);
+		}
 	}
 	
 	/**
@@ -900,6 +900,7 @@ public class UbfIO implements MebnIO {
 
 	    // treating object entity (instances) information (mainly, ordenable entities)
 		updateObjectEntities(st, mebn);
+		useNewInstancesInFormulas(mebn);
 
 		reader.close();
 		
@@ -913,6 +914,7 @@ public class UbfIO implements MebnIO {
 			throws IOException, IOMebnException {
 		// both files are complete before an old one is replaced, and the .ubf comes last (#3242)
 		SafeSave.write(withExtension(file), written -> writeFiles(written, mebn));
+		askToCheckSteps(mebn);
 	}
 
 	/** Writes the .ubf file, and its .owl beside it. */
@@ -923,7 +925,7 @@ public class UbfIO implements MebnIO {
 		// save .owl
 		try {
 			this.prowlIO.saveMebn(prowlFile,mebn);
-		} catch(DeletedNodeInFormulaException e) {
+		} catch(ConditionNotSavedException e) {
 			throw e; // it says what the user can repair
 		} catch(Exception e) {
 			e.printStackTrace();

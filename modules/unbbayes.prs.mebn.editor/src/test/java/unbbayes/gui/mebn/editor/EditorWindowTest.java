@@ -17,6 +17,7 @@ import java.io.File;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Callable;
@@ -42,7 +43,9 @@ import javax.swing.text.JTextComponent;
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import com.formdev.flatlaf.FlatLightLaf;
 
@@ -54,6 +57,7 @@ import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.TypeContainer;
 
 /**
@@ -67,6 +71,8 @@ public class EditorWindowTest {
 	private LookAndFeel before;
 	private JFrame main;
 	private JDesktopPane desktop;
+	@Rule
+	public TemporaryFolder folder = new TemporaryFolder();
 	private MEBNEditorWindow window;
 	private MEBNEditor editor;
 	/** What the editor asked about, and what the test answers. */
@@ -213,7 +219,7 @@ public class EditorWindowTest {
 		});
 		on(() -> {
 			assertTrue("it stays open and follows the selection", editor.getColumns().isPanelOpen());
-			assertEquals("DangerToSelf", ((JTextComponent) find(editor, "inspectorName")).getText().replaceAll("\\(.*", ""));
+			assertEquals("DangerToSelf", ((JTextComponent) find(editor, "nodeName")).getText());
 			button("details").doClick();
 			assertFalse(editor.getColumns().isPanelOpen());
 			assertFalse(button("details").isSelected());
@@ -307,7 +313,7 @@ public class EditorWindowTest {
 			assertFalse(editor.getColumns().isPanelOpen());
 			press(editor.getCanvas(), KeyEvent.VK_ENTER);
 			assertTrue(editor.getColumns().isPanelOpen());
-			assertSame("the first thing to use in it", button("editTable"), editor.getFocusAskedFor());
+			assertSame("the first thing to use in it", find(editor, "nodeName"), editor.getFocusAskedFor());
 			editor.getColumns().setPanelOpen(false);
 			press(editor.getModelTree().getTree(), KeyEvent.VK_ENTER);
 			assertTrue("from the tree too", editor.getColumns().isPanelOpen());
@@ -413,6 +419,28 @@ public class EditorWindowTest {
 		});
 		assertFalse("they close with the editor", table.isDisplayable() || other.isDisplayable());
 		assertEquals("closing leaves the question to the main window", 3, asked.size());
+	}
+
+	/** The file gives steps an order that they didn't have, so the user is asked to check it (#3550). */
+	@Test
+	public void savingStepsWithoutAnOrderAsksToCheckIt() throws Exception {
+		List<String> told = new ArrayList<>();
+		File file = new File(folder.getRoot(), "steps.ubf");
+		on(() -> {
+			editor.setWarn(told::add);
+			window.getIO().save(file, window.getPersistingGraph());
+			return null;
+		});
+		assertEquals("they have one", Collections.emptyList(), told);
+		on(() -> {
+			ObjectEntityContainer all = editor.getModel().getObjectEntityContainer();
+			all.addEntityInstance(all.getObjectEntityByName("TimeStep").addInstance("Extra"));
+			window.getIO().save(file, window.getPersistingGraph());
+			return null;
+		});
+		on(() -> null);
+		assertEquals(told.toString(), 1, told.size());
+		assertTrue(told.get(0), told.get(0).contains("TimeStep") && told.get(0).contains("T3, Extra"));
 	}
 
 	/** An open table gets the new name between what the user typed; one that can't be read is told, and keeps its text (#3253). */

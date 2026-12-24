@@ -9,6 +9,7 @@ import unbbayes.io.log.IdentationLevel;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.context.EnumSubType;
+import unbbayes.prs.mebn.context.IncompleteConditions;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.SearchResult;
@@ -61,6 +62,9 @@ public class MFragContextNodeAvaliator  implements IMFragContextNodeAvaliator {
 		IdentationLevel level4 = new IdentationLevel(level3); 
 		IdentationLevel level5 = new IdentationLevel(level4); 
 		
+		for (ContextNode contextNode : mFragInstance.getContextNodeList()) {
+			IncompleteConditions.check(contextNode); // before any is asked: half a formula has no answer (#3545)
+		}
 		//Consider that the Tree with the know ordinary variables are already mounted. 
 		//Consider that the only ordinary variables filled are the already know OV
 		List<OVInstance> ovInstances = mFragInstance.getOVInstanceList(); 

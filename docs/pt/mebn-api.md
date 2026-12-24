@@ -621,6 +621,19 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
   possível, a resposta é a da precisão dupla, e o `getPrecision()` dela diz `float64`. (Sem evidências, um estado ainda
   pode dar 0 quando está só abaixo de cerca de 1e-45; `doublePosterior(true)` o dá em precisão dupla.) Se
   essa conferência não puder rodar, o código é `EVIDENCE_UNDERFLOW`.
+- **Entidades de uma chamada.** `query` também aceita entidades que valem só para aquela chamada: um mapa do nome de cada
+  tipo para os nomes das suas entidades, antes das evidências. Num tipo ordenado, como passos de tempo, **a ordem em que
+  você os dá é a ordem deles**, o primeiro no começo. Eles vêm depois dos passos que o modelo e o seu arquivo de situação
+  já têm. Você também pode citar os passos do próprio modelo, mas só na ordem do modelo: outra ordem dá o erro
+  `BAD_ARGUMENTS`. Antes do MEBN 1.24.0, os passos de uma chamada não tinham ordem, e uma pergunta sobre um passo
+  posterior recebia a resposta do primeiro ([#3550](https://github.com/UnBBayes/unbbayes/issues/3550)).
+- **Passos sem ordem.** Os passos que o seu programa acrescenta com `ObjectEntity.addInstance` não têm ordem até
+  você chamar `ObjectEntityInstanceOrdereable.link` com todos os passos do tipo, o primeiro no começo. Um passo
+  que um arquivo de fatos usa, mas nunca declara, também não tem lugar na ordem; declare cada passo com uma
+  linha como `(ASSERT (TIMESTEP_LABEL T4))`, o primeiro no começo. A partir do MEBN 1.24.0, uma pergunta que
+  precisa do passo anterior para, e a mensagem diz quais são os passos. Numa chamada a `query`, o código é
+  `SSBN_FAILED`. As outras perguntas são respondidas. Um arquivo PR-OWL (`.owl`) não guarda a ordem; abra o
+  arquivo `.ubf` que fica ao lado dele.
 - **Mais no resultado.** `result.toJson()` dá a resposta inteira em JSON, com o tamanho da SSBN e hashes SHA-256
   do modelo, da situação e das evidências. `new HeadlessMebn.Options()` desliga a poda, limita as células do maior
   clique (`maxCells`, a proteção a definir em modelos grandes), define um limite de tempo ou acrescenta uma

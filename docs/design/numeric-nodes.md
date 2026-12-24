@@ -455,6 +455,10 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | part of 3 cases | parte de 3 casos |
 | A decision can't use a number yet. Put a node with states between them. | Uma decisão ainda não pode usar um número. Ponha um nó com estados entre eles. |
 | A utility node can't use a number yet. Put a node with states between them. | Um nó de utilidade ainda não pode usar um número. Ponha um nó com estados entre eles. |
+| Alarm wasn't pasted: its distribution uses Temperature, which isn't in this network. | Alarme não foi colado: a distribuição dele usa Temperatura, que não está nesta rede. |
+| Alarm wasn't pasted: its distribution uses nodes that aren't in this network: Temperature, Load. | Alarme não foi colado: a distribuição dele usa nós que não estão nesta rede: Temperatura, Carga. |
+| And 3 more. | E mais 3. |
+| With this change, the table of Temperature couldn't be calculated. | Com esta mudança, não seria possível calcular a tabela de Temperatura. |
 | Make Faulty? a number? · Keep the states · Make it a number | Transformar Defeito? em número? · Manter os estados · Transformar em número |
 
 *Desvio* stands for *desvio padrão*, which is the tooltip.

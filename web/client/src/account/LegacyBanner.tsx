@@ -8,12 +8,11 @@ import { Icon } from '../shell/Icon';
 import { useAccount } from './AccountProvider';
 import { claimFailure, claimNetwork } from './claim';
 import { useDialogKeys } from './useDialogKeys';
+import { longDay as day } from './sharing';
 import { useOpenCopy } from './useOpenCopy';
 
 /** From how long before its link ends the banner warns. */
 const SOON_MS = 14 * 24 * 60 * 60 * 1000;
-
-const day = (at: string) => new Date(at).toLocaleDateString(document.documentElement.lang || undefined, { dateStyle: 'long' });
 
 /**
  * The dates to show for a network that did not open, if that is because its link's time is over and this browser can still
@@ -33,14 +32,16 @@ export interface LegacyBannerProps {
   ends: string | null;
   /** Set once the link has ended: until when it can be claimed. */
   claimBy?: string;
+  /** Whether it asks to claim it; `Share` asks too (§8). */
+  asking: boolean;
+  onAsking: (asking: boolean) => void;
   /** The open network is the account's now, so the editor connects again. */
   onClaimed: () => void;
   fetcher?: typeof fetch;
 }
 
-export function LegacyBanner({ messages, networkId, name, ends, claimBy, onClaimed, fetcher = fetch }: LegacyBannerProps) {
+export function LegacyBanner({ messages, networkId, name, ends, claimBy, asking, onAsking, onClaimed, fetcher = fetch }: LegacyBannerProps) {
   const { state, account, openSignIn, notify, claimed, goWith } = useAccount();
-  const [asking, setAsking] = useState(false);
   const { copying, openCopy } = useOpenCopy(messages, networkId, name, fetcher);
   const words = messages.account;
   if (state !== 'on') {
@@ -54,7 +55,7 @@ export function LegacyBanner({ messages, networkId, name, ends, claimBy, onClaim
   const action = !account?.signedIn
     ? { label: mine ? words.signInToClaim : words.signInToCopy, run: () => openSignIn() }
     : mine
-      ? { label: words.claim, run: () => setAsking(true) }
+      ? { label: words.claim, run: () => onAsking(true) }
       : { label: words.saveCopy, run: () => void openCopy() };
   return (
     <>
@@ -71,15 +72,15 @@ export function LegacyBanner({ messages, networkId, name, ends, claimBy, onClaim
           networkId={networkId}
           name={title}
           fetcher={fetcher}
-          onClose={() => setAsking(false)}
+          onClose={() => onAsking(false)}
           onClaimed={() => {
-            setAsking(false);
+            onAsking(false);
             claimed(networkId);
             if (over) {
-              goWith(words.claimedNow(title));
+              goWith({ text: words.claimedNow(title), share: true });
             } else {
               onClaimed();
-              notify({ text: words.claimedNow(title) });
+              notify({ text: words.claimedNow(title), share: true });
             }
           }}
         />
@@ -88,7 +89,7 @@ export function LegacyBanner({ messages, networkId, name, ends, claimBy, onClaim
   );
 }
 
-interface ClaimDialogProps {
+export interface ClaimDialogProps {
   messages: Messages;
   networkId: string;
   name: string;
@@ -98,7 +99,7 @@ interface ClaimDialogProps {
 }
 
 /** Asks before claiming, because it closes the link for whoever else uses it. */
-function ClaimDialog({ messages, networkId, name, fetcher, onClaimed, onClose }: ClaimDialogProps) {
+export function ClaimDialog({ messages, networkId, name, fetcher, onClaimed, onClose }: ClaimDialogProps) {
   const { explain } = useAccount();
   const words = messages.account;
   const [busy, setBusy] = useState(false);

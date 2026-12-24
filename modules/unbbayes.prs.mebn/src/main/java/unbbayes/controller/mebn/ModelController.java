@@ -47,15 +47,18 @@ import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
 import unbbayes.prs.mebn.extension.IMEBNPluginNode;
+import unbbayes.prs.mebn.kb.FindingsLoad;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.CancellableSSBNGenerator;
+import unbbayes.prs.mebn.ssbn.EngineBusyException;
 import unbbayes.prs.mebn.ssbn.EngineLock;
 import unbbayes.prs.mebn.ssbn.IMediatorAwareSSBNGenerator;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.SimpleSSBNNodeUtils;
 import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
@@ -181,6 +184,9 @@ public class ModelController {
 	 * <p>
 	 * The entities that the file names become part of the model. They are in that file, so a model without unsaved changes
 	 * still has none after it (#3068).
+	 * <p>
+	 * It can't say what the file has that wasn't loaded, or that a node now has two values for the same entities: use
+	 * {@link #readFindings(File)}, which tells (#3388).
 	 *
 	 * @param file the file, or null for a knowledge base that isn't in a file
 	 * @return true if the findings of every node were read
@@ -211,6 +217,64 @@ public class ModelController {
 			if (!changed) {
 				model.markSaved();
 			}
+		}
+	}
+
+	/**
+	 * Reads a file of findings and compares it with the model, which stays as it was (#3388). Unlike {@link #loadFindings(File)}, it
+	 * says which lines can't be used and which observations have another value here.
+	 *
+	 * @param file the file, or null for a knowledge base that isn't in a file
+	 * @return what was read; {@link #loadFindings(FindingsLoad, FindingsLoad.Choice)} puts it into the model
+	 */
+	public FindingsLoad readFindings(File file) throws UBIOException {
+		boolean changed = model.hasUnsavedChanges();
+		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
+			return FindingsLoad.read(model, getKnowledgeBase(), file);
+		} finally {
+			keepSaved(changed);
+		}
+	}
+
+	/**
+	 * Puts findings that were read into the model. The model must be as it was when they were read.
+	 *
+	 * @param load   what {@link #readFindings(File)} gave
+	 * @param choice which values win where the model has another one; null only if there are none
+	 */
+	public void loadFindings(FindingsLoad load, FindingsLoad.Choice choice) {
+		boolean changed = model.hasUnsavedChanges();
+		// the engine first: when it is busy, nothing changes
+		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
+			load.apply(choice);
+			if (!load.getDifferences().isEmpty()) {
+				resetKnowledgeBase(); // it has the values that were read, and some may have lost
+			} else if (load.hadFindings()) {
+				load.complete(getKnowledgeBase()); // it has only what was read
+			}
+		} finally {
+			keepSaved(changed);
+		}
+	}
+
+	/**
+	 * Whether the knowledge base can't store a finding with a value, because it keeps the word for itself (#3388).
+	 *
+	 * @param value the name of a state or an entity
+	 * @return true if it would refuse it; false if it stores it, or if the engine is busy and can't be asked
+	 */
+	public boolean refuses(String value) {
+		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
+			return getKnowledgeBase().refuses(value);
+		} catch (EngineBusyException e) {
+			return false;
+		}
+	}
+
+	/** The entities that findings bring are in their file, so a model without unsaved changes still has none (#3068). */
+	private void keepSaved(boolean changed) {
+		if (!changed) {
+			model.markSaved();
 		}
 	}
 
@@ -256,8 +320,14 @@ public class ModelController {
 	 */
 	public SSBN query(List<Query> queries, BooleanSupplier cancelled) throws MEBNException {
 		try (EngineLock.Hold hold = holdForQuery()) {
-			resetKnowledgeBase();
-			return generateSSBN(queries, null, cancelled);
+			try {
+				resetKnowledgeBase();
+				return generateSSBN(queries, null, cancelled);
+			} finally {
+				// So that a model can be freed when its window is closed. The nodes are one map for the whole program, so only while the
+				// engine is still held: after it, or when it was refused, they are another question's.
+				SimpleSSBNNodeUtils.forgetNodes();
+			}
 		}
 	}
 
@@ -865,9 +935,11 @@ public class ModelController {
 			throw new EntityInstanceAlreadyExistsException();
 		}
 		try {
+			// with no order to add it to, it gets none either, and the user is still told so (#3550)
+			boolean unordered = ObjectEntityInstanceOrdereable.withoutPrevious(entity).size() > 1;
 			ObjectEntityInstanceOrdereable instance = (ObjectEntityInstanceOrdereable) entity.addInstance(name);
-			instance.setPrev(previous);
-			if (previous != null) {
+			if (previous != null && !unordered) {
+				instance.setPrev(previous);
 				previous.setProc(instance);
 			}
 			addInstance(instance);

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import sys
 import time
 from contextlib import nullcontext
@@ -24,7 +25,7 @@ from .learn import learn_theory
 from .measure import Settings, run_h6c
 from .measure import render as render_h6c
 from .noisy_or import REGISTERED_MARGIN
-from .progress import BAD_INPUT, CANNOT_WRITE, OVER_LIMIT, STEP_FAILED, Cancelled, Progress, cancellable
+from .progress import BAD_INPUT, CANNOT_WRITE, OVER_LIMIT, STEP_FAILED, UNEXPECTED, Cancelled, Progress, cancellable
 from .relational import RULE_SETS, dry_load_report, load_relbench, preprocess, read_declaration, render_dry_load
 from .report import render_report
 from .seeds import SeedPlan, checked_out_commit
@@ -222,6 +223,12 @@ def _build_parser() -> argparse.ArgumentParser:
     d.add_argument(
         "--choices", type=Path, default=None, help="your choices, in the form of the run folder's choices.json"
     )
+    d.add_argument(
+        "--progress",
+        choices=["text", "json"],
+        default="text",
+        help="json: also write which table is being read to standard error, one JSON object a line (docs/events.md)",
+    )
 
     ld = sub.add_parser(
         "learn-data",
@@ -234,7 +241,18 @@ def _build_parser() -> argparse.ArgumentParser:
         "source", type=Path, help="a folder of CSV files, with database.json for the keys, or a SQLite file"
     )
     ld.add_argument("run", type=Path, help="the run folder: new or empty")
-    ld.add_argument("--choices", type=Path, default=None, help="your choices: the choices.json of a check-data run")
+    ld.add_argument(
+        "--continue",
+        dest="go_on",
+        action="store_true",
+        help="go on with the run that failed or was cancelled in RUN: keep its finished steps",
+    )
+    ld.add_argument(
+        "--choices",
+        type=Path,
+        default=None,
+        help="your choices: the choices.json of a check-data run, with how columns are treated and their order",
+    )
     ld.add_argument(
         "--date",
         metavar="TABLE.COLUMN",
@@ -619,6 +637,11 @@ def _learn(args) -> int:
     progress = Progress(sys.stderr if args.progress == "json" else None)
     reason = BAD_INPUT
     try:
+        run = args.folder.parent
+        if not args.folder.exists() and args.folder.name == "data" and (run / "check.json").is_file():
+            raise ValueError(
+                f"{run}: 'check-data' still has something to settle there, so there is nothing to learn from yet"
+            )
         with cancellable() if args.progress == "json" else nullcontext():
             with progress.step("estimate") as detail:
                 schema, order, skel, values = read_dataset(args.folder)
@@ -702,25 +725,48 @@ def _learn(args) -> int:
 
 def _check_data(args) -> int:
     """``check-data``: 0 when the tables are ready to learn, 2 when something is left to settle, 3 when RUN can't be written."""
+    progress = Progress(sys.stderr if args.progress == "json" else None)
+    try:
+        return _check_tables(args, progress)
+    except Exception:
+        progress.failed(1, UNEXPECTED)  # what the window waits for; the error itself is still shown
+        raise
+
+
+def _check_tables(args, progress: Progress) -> int:
     from . import owndata
 
+    def failed(code: int, reason: str, e: Exception) -> int:
+        print(f"mebn-learning: error: {e}", file=sys.stderr)
+        progress.failed(code, reason)
+        return code
+
     try:
-        done = owndata.check_to_folder(args.source, args.run, args.choices)
+        with cancellable() if args.progress == "json" else nullcontext(), progress.step("check") as detail:
+            done = owndata.check_to_folder(
+                args.source, args.run, args.choices, lambda t, i, k: progress.update(table=t, number=i, of=k)
+            )
+            r = done.report
+            detail |= {"tables": len(r["tables"]), "rows": sum(t["rows"] for t in r["tables"]), "ready": r["ready"]}
+    except Cancelled:
+        progress.cancelled()
+        return EXIT_CANCELLED
     except (OSError, owndata.NotOurFolder) as e:
-        print(f"mebn-learning: error: {e}", file=sys.stderr)
-        return 3
+        return failed(3, CANNOT_WRITE, e)
     except owndata.DataCheckError as e:
-        print(f"mebn-learning: error: {e}", file=sys.stderr)
-        return 2
-    r = done.report
+        return failed(2, BAD_INPUT, e)
     for p in r["problems"]:
-        print(f"{owndata.problem_text(p)} Choice: {p['choice'] or 'to decide'}.")
+        print(f"{owndata.problem_text(p)} Choice: {owndata.choice_text(p)}.")
     if r["ready"]:
         for k in (k for k in r["links"] if k["by"] == owndata.PROPOSED):
             link = f"{k['table']}.{' + '.join(k['columns'])} to {k['references']}"
             print(f"WARN not used: the proposed link {link}. Name it in the choices to use it", file=sys.stderr)
     for c in r["choices_not_used"]:
-        print(f"WARN no such problem in these tables: {c['problem']} in {c['table']}", file=sys.stderr)
+        where = ".".join([c["table"], *([" + ".join(c["columns"])] if c.get("columns") else [])])
+        said = f"WARN no such problem in these tables: {c['problem']} in {where}"
+        if c["choice"] == owndata.LEAVE_COLUMN_OUT:
+            said += '. To leave out a column without empty cells, list it under "columns" with "treat": "leave-out"'
+        print(said, file=sys.stderr)
     for text in r["to_settle"]:
         print(f"TO SETTLE {text}", file=sys.stderr)
     out = sum(t["left_out"] for t in r["tables"])
@@ -728,6 +774,27 @@ def _check_data(args) -> int:
         f"wrote {args.run} ({len(r['tables'])} tables, {out:,} rows left out)"
         + ("" if r["ready"] else "; not ready to learn")
     )
+    choices = "" if args.choices is None else f" --choices {shlex.quote(str(args.choices))}"
+    if r["ready"]:
+        waiting = sum(k["by"] == owndata.PROPOSED for k in r["links"])
+        first = f"to use the proposed link{'s' * (waiting > 1)}, name {'them' if waiting > 1 else 'it'} in the choices and check again. Then: "
+        dates = [f"{d['table']}.{d['column']}" for d in r["dates"]]
+        which = " --date COLUMN" if len(dates) > 1 else ""
+        print(
+            f"Next: {first * bool(waiting)}mebn-learning learn-data {shlex.quote(str(args.source))} NEW_FOLDER{choices}{which}"
+        )
+        if which:
+            print(
+                f"COLUMN is the column of dates that orders the rows: {', '.join(dates)}. Or none, to test on random rows"
+            )
+    elif not r["files_not_read"]:
+        mine = shlex.quote(str(args.run / owndata.CHOICES_FILE))
+        accept = any("proposed" in p for p in r["problems"])
+        print(
+            f"Next: copy {mine}, fill in what is to settle, and check again with --choices and your copy (docs/own-data.md)"
+            + '. To accept a proposed key, delete "by": "proposed" from its entry' * accept
+        )
+    progress.done()
     return 0 if r["ready"] else 2
 
 
@@ -895,6 +962,7 @@ def _run_command(args) -> int:
                 args.java,
                 limits=learndata.Limits(args.limit_minutes, args.limit_memory, args.go_ahead, args.jobs),
                 dates=learndata.Dates(args.date, args.period, args.test_periods),
+                go_on=args.go_on,
                 events=sys.stderr if args.progress == "json" else None,
             )
         elif args.command == "report":

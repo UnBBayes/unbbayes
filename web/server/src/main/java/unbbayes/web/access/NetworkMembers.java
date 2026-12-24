@@ -122,12 +122,13 @@ public class NetworkMembers implements Members {
 		return removed;
 	}
 
-	/** The networks this account is a member of, with its role there. */
-	public Map<String, Role> of(UUID user) {
-		Map<String, Role> roles = new HashMap<>();
-		jdbc.query("SELECT network_id, role FROM network_members WHERE user_id = ?",
-				rs -> { roles.put(rs.getString("network_id"), role(rs)); }, user);
-		return roles;
+	/** The networks this account is a member of, with its role there and the owner's name. */
+	public Map<String, Grant> of(UUID user) {
+		Map<String, Grant> grants = new HashMap<>();
+		jdbc.query("SELECT m.network_id, m.role, u.display_name, " + PROVIDERS + " FROM network_members m"
+				+ " JOIN network n ON n.id = m.network_id JOIN users u ON u.id = n.owner_user_id WHERE m.user_id = ?",
+				rs -> { grants.put(rs.getString("network_id"), new Grant("", role(rs), null, owner(rs), true)); }, user);
+		return grants;
 	}
 
 	private static Role role(ResultSet rs) throws SQLException {

@@ -12,4 +12,18 @@ abstract class TabPanel extends JPanel {
 
 	/** Reads the model again, and keeps what is being typed. */
 	abstract void refresh();
+
+	/** Told after the panel has filled itself, because it can have new controls then. */
+	private transient Runnable refreshed;
+
+	final void setRefreshed(Runnable refreshed) {
+		this.refreshed = refreshed;
+	}
+
+	/** For the end of {@link #refresh}. */
+	final void tellRefreshed() {
+		if (refreshed != null) {
+			refreshed.run();
+		}
+	}
 }

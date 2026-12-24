@@ -71,6 +71,7 @@ OUTPUTS = {
     "record": ["mapping.json", "queries.json", "run.json"],
     "compare": ["report.json", "report.md"],
 }
+JAVA_STEPS = ("sample", "export", "compare")
 
 EXIT_OK, EXIT_UNEXPECTED, EXIT_INPUT, EXIT_WRITE, EXIT_STEP = 0, 1, 2, 3, 4
 EXIT_CANCELLED = 130  # what a shell reports for Ctrl+C
@@ -191,9 +192,9 @@ def copy_original(mtheory_file: Path, out: Path) -> Path:
 def java_runner(classpath: str | None = None, java: str | None = None) -> JavaRunner:
     """Runs a main class of the Java side as ``export`` does (``--classpath``, ``$MEBN_LEARNING_CLASSPATH``, the bridge
     jar), with its stdout and stderr in the step's log file."""
-    # fail now, before any step, if there is no Java side; Java first, as the bridge jar is of no use without it
+    # fail now, before any step, if there is no Java side or an old one; Java first, as the bridge jar is of no use without it
     mtheory.check_java(java)
-    mtheory.java_command([], classpath, java)
+    mtheory.check_java_side(classpath, java)
 
     def run(step: str, args: list[str], main_class: str, log: Path) -> int:
         cmd = mtheory.java_command(args, classpath, java, main_class=main_class)
@@ -485,7 +486,7 @@ def run(
             max_cells,
             timeout_ms,
             runner,
-            Steps(progress, OUTPUTS),
+            Steps(progress, OUTPUTS, java=JAVA_STEPS),
             go_on,
         )
         return summary(Path(out))

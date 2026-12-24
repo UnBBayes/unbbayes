@@ -113,6 +113,21 @@ public class ArcTurnEditTest {
 		assertEquals(Collections.singletonList(c), a.getParents());
 	}
 
+	/** The check of an arc that is about to be drawn. */
+	@Test
+	public void anArcThatIsNotThereYet() throws Exception {
+		ProbabilisticNode d = add(new ProbabilisticNode(), "D");
+		arc(c, d);
+		assertEquals("A to C to D", Refusal.CYCLE, ArcTurnEdit.refusalOfNew(net, d, a));
+		assertNull(ArcTurnEdit.refusalOfNew(net, a, d));
+		assertEquals(Refusal.CYCLE, ArcTurnEdit.refusalOfNew(net, a, a));
+		assertEquals("the same arc", Refusal.ARC_EXISTS, ArcTurnEdit.refusalOfNew(net, a, c));
+		assertEquals("the other way", Refusal.ARC_EXISTS, ArcTurnEdit.refusalOfNew(net, c, a));
+		arc(d, b);
+		assertTrue(net.hasCycle());
+		assertNull("B, C and D make a cycle, but not with this arc", ArcTurnEdit.refusalOfNew(net, a, b));
+	}
+
 	@Test
 	public void refusesASecondArcTheSameWay() throws Exception {
 		arc(c, a);

@@ -8,6 +8,10 @@ was stopped half-way is never in it, however the program ended.
 Continuing keeps the finished steps up to the first one that isn't, and removes what the others had written. It never
 writes over a file somebody changed: then, or when the record differs, it refuses and nothing in the folder changes.
 
+The Java side may differ (#3546), since a new one is what mends a run that stopped at an old one. The finished steps that don't
+use it are kept. One that used it is done again if no other step reads what it wrote (``alone``); otherwise the run is refused,
+because the results would come from two Java sides.
+
 ``state.json`` holds no path and no time, so the same run gives the same bytes, continued or not. A command uses it
 through :class:`Steps`::
 
@@ -34,6 +38,7 @@ from .progress import Progress
 
 SCHEMA = "mebn-learning/run-state/1"
 STATE_FILE = "state.json"
+JAVA_SIDE = "java_side"  # its place in the record
 _PART = STATE_FILE + ".part"  # only a run killed while it wrote STATE_FILE leaves this
 
 
@@ -59,13 +64,21 @@ class Steps:
     """The steps of one run, in order, with the files each one writes.
 
     ``outputs`` gives for each step the glob patterns of its files and folders, relative to the run folder. Only what
-    they match is ever removed.
+    they match is ever removed. ``java`` names the steps that use the Java side, and ``alone`` those of them whose files no
+    other step reads. ``again`` then has the finished steps that are done again because the Java side changed.
     """
 
-    def __init__(self, progress: Progress, outputs: Mapping[str, Sequence[str]]):
+    def __init__(
+        self,
+        progress: Progress,
+        outputs: Mapping[str, Sequence[str]],
+        java: Sequence[str] = (),
+        alone: Sequence[str] = (),
+    ):
         self.progress = progress
         self.continued = False
-        self._outputs = outputs
+        self.again: list[str] = []
+        self._outputs, self._java, self._alone = outputs, java, alone
         self._folder: Path | None = None
         self._state: dict = {}
         self._kept: dict[str, dict] = {}
@@ -75,8 +88,13 @@ class Steps:
         saved there. Raises :class:`CannotContinueError` or ``OSError``."""
         if go_on and not is_new(folder):
             state = _read_state(folder)
-            _check_record(state, record)
+            new_java = _check_record(state, record)
+            if new_java:
+                self.again = self._to_do_again(state)
             _check_files(folder, state)
+            if new_java:
+                state["record"][JAVA_SIDE] = record[JAVA_SIDE]
+                state["finished"] = [s for s in state["finished"] if s["step"] not in self.again]
             self._folder, self._state = folder, state
             self._keep_finished()
             self.continued = True
@@ -86,6 +104,10 @@ class Steps:
             self._state = {"schema": SCHEMA, "record": json.loads(json.dumps(record)), "finished": []}
             self._save()
         self.progress.save_in(folder, continued=self.continued)
+
+    def finished(self, name: str) -> bool:
+        """Whether :meth:`kept` will say yes, to know beforehand how much is left."""
+        return name in self._kept
 
     def kept(self, name: str) -> bool:
         """Whether the step was finished before the run was continued; if so, its event says so and it must not run."""
@@ -108,15 +130,31 @@ class Steps:
             yield detail
             files = {f.relative_to(self._folder).as_posix(): sha256_file(f) for f in self._files(name)}
             self._state["finished"].append({"step": name, "detail": dict(detail), "files": files})
+            order = list(self._outputs)  # a step done again alone comes before others that were kept
+            self._state["finished"].sort(key=lambda s: order.index(s["step"]))
             self._save()
 
     # --- inside
 
+    def _to_do_again(self, state: Mapping) -> list[str]:
+        """The finished steps that used the Java side of before."""
+        used = [s["step"] for s in state["finished"] if s["step"] in self._java]
+        others = [name for name in used if name not in self._alone]
+        if others:
+            raise CannotContinueError(
+                f"cannot continue: the Java side has changed since the step '{others[0]}' finished, and the steps after it "
+                "use what it wrote. Start a run in another folder"
+            )
+        return used
+
     def _keep_finished(self) -> None:
-        """Keep the finished steps up to the first gap, and remove what the steps after it wrote."""
+        """Keep the finished steps up to the first gap, and remove what the steps after it wrote. A step that no other reads
+        makes no gap."""
         finished = {s["step"]: s for s in self._state["finished"]}
         for name in self._outputs:
             if name not in finished or not all((self._folder / f).is_file() for f in finished[name]["files"]):
+                if name in self._alone:
+                    continue
                 break
             self._kept[name] = finished[name]
         self._state["finished"] = list(self._kept.values())
@@ -166,15 +204,17 @@ def _read_state(folder: Path) -> dict:
     return state
 
 
-def _check_record(state: Mapping, record: Mapping) -> None:
+def _check_record(state: Mapping, record: Mapping) -> bool:
+    """Refuses another run. Whether the Java side differs, which alone doesn't make it another run."""
     then, now = _flat(state["record"]), _flat(json.loads(json.dumps(record)))
     differ = [
         f"{key} was {_short(then.get(key))}, now {_short(now.get(key))}"
         for key in [*then, *(k for k in now if k not in then)]
-        if then.get(key) != now.get(key)
+        if then.get(key) != now.get(key) and key != JAVA_SIDE
     ]
     if differ:
         raise CannotContinueError("cannot continue: this isn't the same run: " + "; ".join(differ))
+    return then.get(JAVA_SIDE) != now.get(JAVA_SIDE)
 
 
 def _check_files(folder: Path, state: Mapping) -> None:

@@ -7,10 +7,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -113,6 +116,8 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 	private HashMap<String, ObjectEntity> mapObjectEntity = new HashMap<String, ObjectEntity>();
 	private HashMap<String, CategoricalStateEntity> mapCategoricalStates = new HashMap<String, CategoricalStateEntity>();
 	private HashMap<String, BooleanStateEntity> mapBooleanStates = new HashMap<String, BooleanStateEntity>();
+	/** The entities' instances, by the name of their individual in the file. */
+	private Map<String, ObjectEntityInstance> mapEntityInstances = new HashMap<String, ObjectEntityInstance>();
 
 	private HashMap<String, List<String>> mapObjectEntityGloballyObjects = new HashMap<String, List<String>>();
 	private HashMap<String, List<String>> mapCategoricalStateGloballyObjects = new HashMap<String, List<String>>();
@@ -133,6 +138,9 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 
 	public static final String ORDINARY_VAR_SCOPE_SEPARATOR = "\\.";
 	public static final String POSSIBLE_VALUE_SCOPE_SEPARATOR = ".";
+
+	/** What a formula shows where the file doesn't say what was there. */
+	private static final String MISSING = "\u2026";
 
 	// names of the classes in PR_OWL FIle
 	// private static final String CATEGORICAL_STATE = "CategoricalRVState";
@@ -227,6 +235,15 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 		loadOrdinaryVariable();
 		updateProgress(65, "");
 
+		// Load object entity individuals (ObjectEntityInstances), which the arguments of a formula can be
+		try {
+			loadObjectEntityIndividuals();
+			updateProgress(70, "");
+		} catch (TypeException te) {
+			te.printStackTrace();
+			throw new IOMebnException(te.getMessage());
+		}
+
 		loadArgRelationship();
 		updateProgress(75, "");
 
@@ -237,16 +254,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 		updateProgress(90, "");
 
 		setFormulasOfContextNodes();
-		updateProgress(95, "");
-
-		// Load object entity individuals (ObjectEntityInstances)
-		try {
-			loadObjectEntityIndividuals();
-			updateProgress(100, "");
-		} catch (TypeException te) {
-			te.printStackTrace();
-			throw new IOMebnException(te.getMessage());
-		}
+		updateProgress(100, "");
 
 		restoreNamesThatStartWithDigit(file);
 
@@ -334,6 +342,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 		mapObjectEntity = new HashMap<String, ObjectEntity>();
 		mapCategoricalStates = new HashMap<String, CategoricalStateEntity>();
 		mapBooleanStates = new HashMap<String, BooleanStateEntity>();
+		mapEntityInstances = new HashMap<String, ObjectEntityInstance>();
 		mapObjectEntityGloballyObjects = new HashMap<String, List<String>>();
 		mapCategoricalStateGloballyObjects = new HashMap<String, List<String>>();
 		mapBooleanStateGloballyObjects = new HashMap<String, List<String>>();
@@ -610,6 +619,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 			state.setLabel(getLabel(individualOne));
 
 			mebn.getNamesUsed().add(individualOne.getBrowserText());
+			mapCategoricalStates.put(individualOne.getBrowserText(), state); // for the formulas
 
 			globallyExclusiveObjects = individualOne
 					.getPropertyValues(isGloballyExclusive);
@@ -1217,6 +1227,8 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 
 			/* -> hasPossibleValues */
 			{
+				// a state's mark names the node as the file does: SaverPrOwlIO writes it with a prefix, older files have none (#3293)
+				String nameInFile = individualOne.getBrowserText();
 				CategoricalStateEntity state = null;
 				objectProperty = (OWLObjectProperty) owlModel
 						.getOWLObjectProperty("hasPossibleValues");
@@ -1233,8 +1245,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 										.getTrueStateEntity());
 						List<String> globallyObjects = mapBooleanStateGloballyObjects
 								.get("true");
-						if (globallyObjects.contains(domainResidentNode
-								.getName())) {
+						if (globallyObjects.contains(nameInFile)) {
 							link.setGloballyExclusive(true);
 						} else {
 							link.setGloballyExclusive(false);
@@ -1249,8 +1260,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 											.getFalseStateEntity());
 							List<String> globallyObjects = mapBooleanStateGloballyObjects
 									.get("false");
-							if (globallyObjects.contains(domainResidentNode
-									.getName())) {
+							if (globallyObjects.contains(nameInFile)) {
 								link.setGloballyExclusive(true);
 							} else {
 								link.setGloballyExclusive(false);
@@ -1265,8 +1275,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 												.getAbsurdStateEntity());
 								List<String> globallyObjects = mapBooleanStateGloballyObjects
 										.get("absurd");
-								if (globallyObjects.contains(domainResidentNode
-										.getName())) {
+								if (globallyObjects.contains(nameInFile)) {
 									link.setGloballyExclusive(true);
 								} else {
 									link.setGloballyExclusive(false);
@@ -1281,13 +1290,9 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 									StateLink link = domainResidentNode
 											.addPossibleValueLink(mapTypes
 													.get(stateName));
-									// List<String> globallyObjects =
-									// mapObjectEntityGloballyObjects.get(stateName);
-									// if(globallyObjects.contains(domainResidentNode.getName())){
-									// link.setGloballyExclusive(true);
-									// }else{
-									// link.setGloballyExclusive(false);
-									// }
+									// the writer keeps the mark of an entity too
+									link.setGloballyExclusive(individualTwo.getPropertyValues(
+											owlModel.getOWLObjectProperty("isGloballyExclusive")).contains(individualOne));
 									domainResidentNode
 											.setTypeOfStates(IResidentNode.OBJECT_ENTITY);
 
@@ -1304,9 +1309,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 
 										List<String> globallyObjects = mapCategoricalStateGloballyObjects
 												.get(state.getName());
-										if (globallyObjects
-												.contains(domainResidentNode
-														.getName())) {
+										if (globallyObjects.contains(nameInFile)) {
 											link.setGloballyExclusive(true);
 										} else {
 											link.setGloballyExclusive(false);
@@ -1639,6 +1642,9 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 												.getBooleanStatesEntityContainer()
 												.getAbsurdStateEntity());
 										argument.setType(Argument.BOOLEAN_STATE);
+									} else if (mapEntityInstances.containsKey(individualTwo.getBrowserText())) {
+										argument.setEntityTerm(mapEntityInstances.get(individualTwo.getBrowserText()));
+										argument.setType(Argument.OBJECT_ENTITY_INSTANCE_STATE);
 									}
 								}
 							}
@@ -1860,7 +1866,6 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 	protected NodeFormulaTree buildFormulaTree(ContextNode contextNode) {
 
 		NodeFormulaTree nodeFormulaRoot;
-		NodeFormulaTree nodeFormulaChild;
 
 		nodeFormulaRoot = new NodeFormulaTree("formula", EnumType.FORMULA,
 				EnumSubType.NOTHING, null);
@@ -1908,49 +1913,25 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 					subType, builtIn);
 			nodeFormulaRoot.setMnemonic(builtIn.getMnemonic());
 
-			List<Argument> argumentList = putArgumentListInOrder(contextNode
-					.getArgumentList());
-
-			for (Argument argument : argumentList) {
-				if (argument.getOVariable() != null) {
-					OrdinaryVariable ov = argument.getOVariable();
-					nodeFormulaChild = new NodeFormulaTree(ov.getName(),
-							EnumType.OPERAND, EnumSubType.OVARIABLE, ov);
-					nodeFormulaRoot.addChild(nodeFormulaChild);
-				} else {
-					if (argument.getArgumentTerm() != null) {
-
-						MultiEntityNode multiEntityNode = argument
-								.getArgumentTerm();
-
-						if (multiEntityNode instanceof IResidentNode) {
-							ResidentNodePointer residentNodePointer = new ResidentNodePointer(
-									(ResidentNode) multiEntityNode, contextNode);
-							nodeFormulaChild = new NodeFormulaTree(
-									multiEntityNode.getName(),
-									EnumType.OPERAND, EnumSubType.NODE,
-									residentNodePointer);
-							nodeFormulaRoot.addChild(nodeFormulaChild);
-
-							// Adjust the arguments of the resident node
-
-						} else {
-							if (multiEntityNode instanceof ContextNode) {
-								NodeFormulaTree child = buildFormulaTree((ContextNode) multiEntityNode);
-								nodeFormulaRoot.addChild(child);
-							}
-						}
-					} else {
-						if (argument.getEntityTerm() != null) {
-							nodeFormulaChild = new NodeFormulaTree(argument
-									.getEntityTerm().getName(),
-									EnumType.OPERAND, EnumSubType.ENTITY,
-									argument.getEntityTerm());
-							nodeFormulaRoot.addChild(nodeFormulaChild);
+			List<Argument> argumentList = putArgumentListInOrder(contextNode.getArgumentList());
+			if (type == EnumType.QUANTIFIER_OPERATOR) {
+				addQuantifierParts(nodeFormulaRoot, argumentList, contextNode);
+			} else {
+				// each argument goes to its place, also when the file has nothing for one of the others
+				for (int number = 1; number <= builtIn.getNumOperandos(); number++) {
+					Argument atPlace = null;
+					for (Argument argument : argumentList) {
+						if (argument.getArgNumber() == number) {
+							atPlace = argument;
+							break;
 						}
 					}
+					argumentList.remove(atPlace);
+					nodeFormulaRoot.addChild(buildOperand(atPlace, contextNode));
 				}
-
+				for (Argument argument : argumentList) { // too many, or without a number: the condition isn't complete
+					nodeFormulaRoot.addChild(buildOperand(argument, contextNode));
+				}
 			}
 
 		} else {
@@ -1996,24 +1977,63 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 	 */
 	protected List<Argument> putArgumentListInOrder(
 			List<Argument> argumentListOriginal) {
-
-		ArrayList<Argument> argumentList = new ArrayList<Argument>();
-		int i = 1; /* number of the actual argument */
-		while (argumentListOriginal.size() > 0) {
-			Argument argumentActual = null;
-			for (Argument argument : argumentListOriginal) {
-				if (argument.getArgNumber() == i) {
-					argumentActual = argument;
-					break;
-				}
+		// a file can lack a number or have one twice, so counting up to find each one might never end
+		List<Argument> argumentList = new ArrayList<Argument>(argumentListOriginal);
+		argumentListOriginal.clear();
+		Collections.sort(argumentList, new Comparator<Argument>() {
+			public int compare(Argument one, Argument other) {
+				return Integer.compare(one.getArgNumber(), other.getArgNumber());
 			}
-			argumentList.add(argumentActual);
-			argumentListOriginal.remove(argumentActual);
-			i++;
-		}
-
+		});
 		return argumentList;
+	}
 
+	/**
+	 * Adds the variables and the formula of &#8704; or &#8707;. In the file, the last argument is the formula and the ones before
+	 * it are the variables (#3545). Files of the MEBN module up to 1.23.0 have one empty argument in place of the variables: then
+	 * the quantifier gets none, and the condition isn't complete. The variables aren't guessed from the formula, because one in it
+	 * can also be free.
+	 */
+	private void addQuantifierParts(NodeFormulaTree quantifier, List<Argument> arguments, ContextNode contextNode) {
+		NodeFormulaTree variables = new NodeFormulaTree("Var", EnumType.VARIABLE_SEQUENCE, EnumSubType.NOTHING, null);
+		quantifier.addChild(variables);
+		int last = arguments.size() - 1;
+		if (last == 0 && arguments.get(0).getOVariable() != null) {
+			last = 1; // only a variable, and no formula
+		}
+		for (Argument argument : arguments.subList(0, Math.max(last, 0))) {
+			OrdinaryVariable variable = argument.getOVariable();
+			if (variable != null || last > 1) { // a missing one among others shows as a gap
+				variables.addChild(new NodeFormulaTree(variable == null ? MISSING : variable.getName(), EnumType.VARIABLE,
+						EnumSubType.VARIABLE, variable));
+			}
+		}
+		quantifier.addChild(buildOperand(last >= 0 && last < arguments.size() ? arguments.get(last) : null, contextNode));
+	}
+
+	/**
+	 * @param argument an argument of an operator; null when the file has none at this place
+	 * @return the part of the formula for it. When the file doesn't say what the argument is, it is an empty place, as in the
+	 *         formula editor, so that the condition opens and is known to be incomplete
+	 */
+	private NodeFormulaTree buildOperand(Argument argument, ContextNode contextNode) {
+		if (argument != null && argument.getOVariable() != null) {
+			return new NodeFormulaTree(argument.getOVariable().getName(), EnumType.OPERAND, EnumSubType.OVARIABLE,
+					argument.getOVariable());
+		}
+		if (argument != null && argument.getArgumentTerm() instanceof IResidentNode) {
+			ResidentNode resident = (ResidentNode) argument.getArgumentTerm();
+			return new NodeFormulaTree(resident.getName(), EnumType.OPERAND, EnumSubType.NODE,
+					new ResidentNodePointer(resident, contextNode));
+		}
+		if (argument != null && argument.getArgumentTerm() instanceof ContextNode) {
+			return buildFormulaTree((ContextNode) argument.getArgumentTerm());
+		}
+		if (argument != null && argument.getEntityTerm() != null) {
+			return new NodeFormulaTree(argument.getEntityTerm().getName(), EnumType.OPERAND, EnumSubType.ENTITY,
+					argument.getEntityTerm());
+		}
+		return new NodeFormulaTree(MISSING, EnumType.OPERAND, EnumSubType.NOTHING, null);
 	}
 
 	/**
@@ -2130,12 +2150,15 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 
 					ObjectEntityInstance instance = mebnEntity.addInstance(individualName);
 					this.mebn.getObjectEntityContainer().addEntityInstance(instance);
+					mapEntityInstances.put(individual.getBrowserText(), instance);
 
 					// the explanation (description and alternative label)
 					instance.setDescription(getDescription(individual));
 					instance.setLabel(getLabel(individual));
 
 				} catch (EntityInstanceAlreadyExistsException eiaee) {
+					mapEntityInstances.putIfAbsent(individual.getBrowserText(),
+							mebn.getObjectEntityContainer().getEntityInstanceByName(individual.getName()));
 					// Duplicated instance/individuals are not a major problem
 					// for now
 					Debug.println("Duplicated instance/individual declaration found at OWL Loader");

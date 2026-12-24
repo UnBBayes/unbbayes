@@ -14,7 +14,9 @@ def fake_java(tmp_path):
     """A 'java' that writes its arguments to a file and exits with the code in $FAKE_JAVA_EXIT."""
     log = tmp_path / "args.txt"
     script = tmp_path / "java"
-    script.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{log}"\nexit "${{FAKE_JAVA_EXIT:-0}}"\n')
+    knows = " ".join(mtheory.NEW_OPTIONS)
+    help_ = f'for a; do :; done\n[ "$a" = --help ] && echo "{knows}" && exit 0\n'
+    script.write_text(f'#!/bin/sh\n{help_}printf "%s\\n" "$@" > "{log}"\nexit "${{FAKE_JAVA_EXIT:-0}}"\n')
     script.chmod(script.stat().st_mode | stat.S_IEXEC)
     return script, log
 

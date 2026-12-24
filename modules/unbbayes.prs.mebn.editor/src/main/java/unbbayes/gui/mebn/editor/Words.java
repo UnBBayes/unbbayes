@@ -48,6 +48,11 @@ class Words {
 		return new DecimalFormat("0.######", DecimalFormatSymbols.getInstance(bundle.getLocale())).format(percent) + "%";
 	}
 
+	/** @return a whole number as "4,100,625", with the language's sign between the thousands */
+	String number(long number) {
+		return new DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(bundle.getLocale())).format(number);
+	}
+
 	/** @return "5 entities", or "4 entities, ordered" */
 	String entities(ObjectEntity type) {
 		int n = type.getInstanceList().size();

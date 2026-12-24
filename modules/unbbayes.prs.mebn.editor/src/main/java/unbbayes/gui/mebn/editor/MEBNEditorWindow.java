@@ -8,9 +8,11 @@ import javax.swing.JInternalFrame;
 import javax.swing.plaf.basic.BasicHTML;
 
 import unbbayes.controller.mebn.MEBNController;
+import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.EditableCanvasWindow;
 import unbbayes.gui.UnBBayesFrame;
+import unbbayes.gui.mebn.IncompleteConditionsMessage;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.io.BaseIO;
 import unbbayes.io.mebn.UbfIO;
@@ -40,6 +42,7 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 	public MEBNEditorWindow(MultiEntityBayesianNetwork model) {
 		super(asText(model.getName()));
 		editor = new MEBNEditor(model, this::openExample, this::openInClassicEditor);
+		editor.setOpenAnswer(this::openAnswer);
 		setLayout(new BorderLayout());
 		add(editor, BorderLayout.CENTER);
 		setResizable(true);
@@ -52,6 +55,7 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 				editor.close(); // setClosed(true) doesn't dispose
 			}
 		});
+		model.setSaveNotices(editor::warnLater);
 		model.startTrackingChanges(); // last: from here on the changes are the user's
 	}
 
@@ -63,7 +67,12 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 
 		@Override
 		public void save(File output, Graph net) throws IOException {
-			editor.applyTables();
+			if (!editor.savesNow()) {
+				throw new IOException(words.get("saveWaits")); // the main window shows it
+			}
+			if (!editor.isPaused()) { // else nothing is typed that isn't in the model: that was asked before the question
+				editor.applyTables();
+			}
 			Runnable undo = editor.writeShownPlaces();
 			boolean saved = false;
 			try {
@@ -121,6 +130,20 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		return editor;
 	}
 
+	@Override
+	public void setFile(File file) {
+		super.setFile(file);
+		editor.setFileName(file == null ? null : file.getName());
+	}
+
+	private void openAnswer(NetworkWindow answer) {
+		UnBBayesFrame main = getUnbbayesFrame();
+		if (main != null) {
+			main.addWindow(answer);
+			answer.setVisible(true);
+		}
+	}
+
 	private void openExample() {
 		UnBBayesFrame main = getUnbbayesFrame();
 		if (main != null) {
@@ -169,6 +192,7 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		window.setFile(file);
 		window.editor.sayOpened(file.getName());
 		dispose();
+		IncompleteConditionsMessage.showFor(window, (MultiEntityBayesianNetwork) graph);
 		return window;
 	}
 
