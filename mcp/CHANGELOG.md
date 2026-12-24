@@ -5,7 +5,7 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
-## Unreleased (1.3.0)
+## 1.3.0 (2026-12-24)
 
 Two new tools, and the core moves from 4.49.0 to 4.51.0. The learning tools once planned as 1.3.0 are now 1.4.0.
 
