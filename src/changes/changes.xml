@@ -136,9 +136,6 @@
 			<action dev="Rommel Carvalho" type="fix" issue="3119">
 				An XMLBIF file (.xml, versions 0.4 to 0.6) with a picture in it opens again; it failed on Java 9 and later. UnBBayes doesn't show the picture and doesn't write it when you save. A damaged picture is left out, and the rest of the file opens. (3119)
 			</action>
-			<action dev="Rommel Carvalho" type="fix" issue="2877">
-				Plug-in MEBN 1.24.0: after a resident node is renamed, the open window with its table can be closed again, and editing the table doesn't open a second one. (2877)
-			</action>
 		</release>
 		<release version="4.51.1" date="unreleased" description="Fixes after 4.51.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="2916">
