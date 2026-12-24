@@ -25,11 +25,14 @@ The model is fitted by the Laplace approximation, as lme4's glmer does; the inte
 variances at their estimates, as lme4's do. Needs numpy and scipy, which pgmpy (requirements-r1.txt) brings along.
 """
 import collections
+import json
 import math
+import os
 
 import numpy as np
 from scipy import optimize, special, stats
 
+import models
 import results
 
 PRIOR_SD = 2.5
@@ -138,6 +141,25 @@ def check_line(line):
     results.validate_line(line)
     if line.get("measured") is False:
         raise results.ResultError("a smoke line is not a result")
+
+
+def all_in(lines, blocks=None):
+    """The T1 lines of the questions this model answers, after checking that every one is there: the first 210, or 420 for
+    the models of models.T1_BLOCKS_OF. Nobody looks at a part of a model's results, so with a question missing this raises.
+    `blocks=1` leaves out the second block of a model whose second block was dropped for lack of time; the log says so."""
+    one_model(lines)
+    lines = [l for l in lines if l["task"] == "T1"]
+    if not lines:
+        raise results.ResultError("no T1 lines")
+    blocks = blocks or models.T1_BLOCKS_OF.get(lines[0]["model_id"], 1)
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "t1-manifest.json")) as f:
+        asked = {q["id"] for q in json.load(f)["queries"] if q["block"] <= blocks}
+    for arm in sorted({l["arm"] for l in lines}):
+        missing = asked - {l["item"] for l in lines if l["arm"] == arm and l["seed"] == 1}
+        if missing:
+            raise results.ResultError("%s has no line yet for %d of its %d questions: no analysis before a model's last run"
+                                      % (arm, len(missing), len(asked)))
+    return [l for l in lines if l["item"] in asked]
 
 
 def observations(lines, excluded_as_wrong=False):
@@ -264,13 +286,15 @@ def judged(passed):
             else "shown in the main result, not shown with: " + ", ".join(failed))
 
 
-def report(lines):
+def report(lines, blocks=None):
     """Everything the preregistration asks of H2 for one model: the main result, the same with each check and with the wider
     prior, and what each of the three tests shows. A test passed in the main result but not in a check names the check.
     A version that cannot be computed, for example because the networks that fit have no hard question, is
     {"not_computed": the reason}; it counts as not shown, and the other results stay.
     `h2_holds` needs the two registered parts, in the main result and on the networks that fit (section 7 and its log claim
-    H2 only then), and no ceiling for a frontier model. The other checks are reported beside it, and so is H2c."""
+    H2 only then), and no ceiling for a frontier model. The other checks are reported beside it, and so is H2c. All the
+    model's questions must have their lines (all_in)."""
+    lines = all_in(lines, blocks)
     asked = {MAIN: (lines, {}), FIT: (results.on_networks_that_fit(lines), {}),
              "findings and prompt length added": (lines, {"adjusted": True}),
              "networks of 50 and 100 nodes": ([l for l in lines if l.get("nodes", 0) >= 50], {}),

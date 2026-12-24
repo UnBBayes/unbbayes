@@ -915,6 +915,23 @@ public class AskPageTest {
 		settle(w);
 	}
 
+	/** The program doesn't go on working for a window that is gone. */
+	@Test
+	public void closingTheWindowEndsItsQuestion() throws Exception {
+		final LearningWindow w = open();
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				((JComboBox<?>) Ui.named(w, "askColumn")).setSelectedIndex(1);
+				type(w, "rqx396");
+				assertEquals("it is being asked", 394, program.last().row); // two rows before it were left out
+				assertEquals(0, program.cancelled);
+				w.close();
+				assertEquals(1, program.cancelled);
+				return null;
+			}
+		});
+	}
+
 	/** Tables that are read after the user opened another run aren't that run's. */
 	@Test
 	public void tablesOfAnotherRunAreDropped() throws Exception {

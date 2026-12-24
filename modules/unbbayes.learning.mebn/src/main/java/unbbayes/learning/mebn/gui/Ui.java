@@ -14,22 +14,34 @@ import java.awt.LayoutManager;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Stroke;
+import java.awt.event.ActionEvent;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
+import java.awt.event.KeyEvent;
+import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
+import java.util.List;
 
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTable;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.event.ListSelectionEvent;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.TableModel;
 import javax.swing.plaf.basic.BasicHTML;
 import javax.swing.text.View;
 
@@ -180,8 +192,15 @@ final class Ui {
 
 	/** A rounded card: white, or in the warning colours. */
 	static JPanel card(boolean warning, JComponent... parts) {
-		final Color fill = warning ? palette().warningFill() : palette().nodeFill();
-		final Color line = warning ? palette().warning() : palette().nodeBorder();
+		return card(warning ? palette().warningFill() : palette().nodeFill(), warning ? palette().warning() : palette().nodeBorder(), parts);
+	}
+
+	/** Something to know, inside a card. */
+	static JPanel note(JComponent... parts) {
+		return pad(card(palette().canvas(), palette().nodeBorder(), parts), 10, 12, 10, 12);
+	}
+
+	private static JPanel card(final Color fill, final Color line, JComponent... parts) {
 		JPanel p = new Outliner(new BorderLayout()) {
 			private static final long serialVersionUID = 1L;
 
@@ -237,6 +256,13 @@ final class Ui {
 	static JLabel wrapped(String s, int width, float size, Color color) {
 		JLabel l = label(Font.PLAIN, size, color);
 		l.setText("<html><body style='width:" + width + "px'>" + escape(s) + "</body></html>");
+		return l;
+	}
+
+	/** As {@link #wrapped}, of text that is HTML already: every name in it went through {@link #escape}. */
+	static JLabel html(String s, int width, float size, Color color) {
+		JLabel l = label(Font.PLAIN, size, color);
+		l.setText("<html><body style='width:" + width + "px'>" + s + "</body></html>");
 		return l;
 	}
 
@@ -352,7 +378,153 @@ final class Ui {
 		return box;
 	}
 
+	// ---- tables
+
+	/** The column names start where the cells' text does. */
+	static final class HeadCell extends DefaultTableCellRenderer {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Component getTableCellRendererComponent(JTable table, Object value, boolean selected, boolean focus, int row, int column) {
+			super.getTableCellRendererComponent(table, value, false, false, row, column);
+			setFont(font(Font.BOLD, SMALL));
+			setForeground(palette().text());
+			setBackground(palette().tableHeader());
+			setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, palette().divider()),
+					BorderFactory.createEmptyBorder(6, 10, 6, 6)));
+			return this;
+		}
+	}
+
+	/** A table whose rows can be chosen, not edited. The arrow keys move between them, Tab leaves the table, and the row that has the keyboard is outlined. */
+	static final class RowTable extends JTable {
+		private static final long serialVersionUID = 1L;
+
+		RowTable(TableModel rows) {
+			super(rows);
+			addFocusListener(repainter(this));
+			leave(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0), "leave", false);
+			leave(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, KeyEvent.SHIFT_DOWN_MASK), "leaveBack", true);
+		}
+
+		private void leave(KeyStroke stroke, String name, final boolean back) {
+			getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(stroke, name);
+			getActionMap().put(name, new AbstractAction() {
+				private static final long serialVersionUID = 1L;
+
+				public void actionPerformed(ActionEvent e) {
+					if (back) {
+						transferFocusBackward();
+					} else {
+						transferFocus();
+					}
+				}
+			});
+		}
+
+		int outlinedRow() {
+			return Math.max(0, getSelectedRow());
+		}
+
+		@Override
+		public void valueChanged(ListSelectionEvent e) {
+			super.valueChanged(e);
+			repaint(); // the outline may leave a row whose selection didn't change
+		}
+
+		@Override
+		protected void paintComponent(Graphics g0) {
+			super.paintComponent(g0);
+			if (isFocusOwner() && getRowCount() > 0) {
+				Graphics2D g = smooth(g0);
+				g.setColor(palette().text());
+				g.setStroke(new BasicStroke(2f));
+				g.draw(new Rectangle2D.Double(1, outlinedRow() * getRowHeight() + 1, getWidth() - 2, getRowHeight() - 3));
+				g.dispose();
+			}
+		}
+	}
+
+	/**
+	 * A small table of labels and controls, in the colours of a big one.
+	 *
+	 * @param widths each column's width; the last one takes the rest
+	 * @param rows the cells: a String or a component
+	 */
+	static JPanel grid(int[] widths, int rowHeight, String[] head, List<Object[]> rows) {
+		JPanel all = panel(null);
+		all.setLayout(new BoxLayout(all, BoxLayout.Y_AXIS));
+		all.setAlignmentX(0);
+		all.add(line(widths, rowHeight, head, true, !rows.isEmpty()));
+		for (int i = 0; i < rows.size(); i++) {
+			all.add(line(widths, rowHeight, rows.get(i), false, i + 1 < rows.size()));
+		}
+		all.setBorder(BorderFactory.createLineBorder(palette().nodeBorder()));
+		return all;
+	}
+
+	private static JPanel line(int[] widths, int height, Object[] cells, boolean head, boolean lined) {
+		JPanel line = filled(null, head ? palette().tableHeader() : palette().nodeFill());
+		line.setLayout(new BoxLayout(line, BoxLayout.X_AXIS));
+		line.setAlignmentX(0);
+		int total = 10;
+		for (int i = 0; i < cells.length; i++) {
+			JComponent c = cells[i] instanceof JComponent ? (JComponent) cells[i]
+					: text(String.valueOf(cells[i]), head ? Font.BOLD : Font.PLAIN, head ? SMALL : BODY, palette().text());
+			if (c instanceof JLabel) {
+				((JLabel) c).setToolTipText(((JLabel) c).getPreferredSize().width > widths[i] - 8 ? escaped(((JLabel) c).getText()) : null);
+			}
+			Dimension d = new Dimension(widths[i] - 8, Math.min(height - 2, Math.max(c.getPreferredSize().height, 16)));
+			c.setPreferredSize(d);
+			c.setMinimumSize(d);
+			c.setMaximumSize(i == cells.length - 1 && !(c instanceof JButton) ? new Dimension(Integer.MAX_VALUE, d.height) : d);
+			c.setAlignmentY(.5f);
+			line.add(c);
+			line.add(Box.createHorizontalStrut(8));
+			total += widths[i];
+		}
+		line.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, lined ? 1 : 0, 0, palette().divider()), BorderFactory.createEmptyBorder(0, 10, 0, 0)));
+		line.setPreferredSize(new Dimension(total, height));
+		line.setMinimumSize(new Dimension(10, height));
+		line.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
+		return line;
+	}
+
+	/** A tooltip that shows a name of the user's as it is: one that starts like HTML would be read as HTML. */
+	static String escaped(String s) {
+		return "<html>" + escape(s) + "</html>";
+	}
+
 	// ---- drawing
+
+	/** The sign beside something that needs a decision. */
+	static Icon warning() {
+		return new Icon() {
+			public int getIconWidth() {
+				return 18;
+			}
+
+			public int getIconHeight() {
+				return 16;
+			}
+
+			public void paintIcon(Component c, Graphics g0, int x, int y) {
+				Graphics2D g = smooth(g0);
+				g.translate(x, y);
+				Path2D sign = new Path2D.Double();
+				sign.moveTo(9, 1.5);
+				sign.lineTo(17, 15);
+				sign.lineTo(1, 15);
+				sign.closePath();
+				g.setColor(palette().warning());
+				g.setStroke(line(1.6f));
+				g.draw(sign);
+				g.draw(new Line2D.Double(9, 6, 9, 10));
+				g.fill(new Ellipse2D.Double(8.1, 11.7, 1.8, 1.8));
+				g.dispose();
+			}
+		};
+	}
 
 	static void arrow(Graphics2D g, double x1, double y1, double x2, double y2, Color color, Stroke stroke) {
 		double a = Math.atan2(y2 - y1, x2 - x1);

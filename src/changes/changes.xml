@@ -36,6 +36,84 @@
 			<action dev="Rommel Carvalho" type="fix" issue="3311, 2419">
 				Plug-in MEBN 1.23.3: loading a knowledge base file keeps the order of time steps and other ordered entities. It could reverse it, and questions over time steps then got wrong answers with no message, so answers can change after a load. A model saved after such a load has the wrong order in its file: put it right in the panel of entity instances and save. (3311, 2419)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3149">
+				Plug-in MEBN 1.24.0: the Starship examples use what a sensor report says about a ship's distance; a typing mistake in their scripts had left it out. The tutorial's answer, DangerToSelf(ST0, T0) = Un, is now 74.43 % instead of 74.51 %. (3149)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2877">
+				Plug-in MEBN 1.24.0: after a resident node is renamed, the open window with its table can be closed again, and editing the table doesn't open a second one. (2877)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3185">
+				Plug-in MEBN 1.24.0: The MEBN window says so when findings can't all be true, instead of showing 0 for every state with no message. The findings stay, and the other nodes show their probabilities without any findings until one is removed or changed. (3185)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2593">
+				Plug-in MEBN 1.24.0: a query can answer some nodes that it refused because their table was too large, by using a chain of small tables with the same answer. The script's conditions with any, all or CARDINALITY must all be over the same variables; other large nodes are still refused, and the message now says why. (2593)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3282">
+				Plug-in MEBN 1.24.0: MEBN models free what their tables used to find user-defined functions. (3282)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3068">
+				Plug-in MEBN 1.24.0: Closing a MEBN model or quitting asks whether to save its changes, in the classic editor too. Needs core 4.52.0 or later. (3068)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3245">
+				Plug-in MEBN 1.24.0: The MEBN editor asks before it deletes a node, a variable or an MFrag that the formula of a context node names. The question lists those context nodes with their MFrags and formulas, and Cancel is the default. Before, nothing was said: the model often could not be saved any more, or a formula was saved without one of its arguments. (3245)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3323">
+				Plug-in MEBN 1.24.0: Deleting an ordinary variable that is an argument of a resident node now asks first when formulas or input nodes use that node, in any MFrag, and lists them. They lose the argument too, and the editor now shows it. Before, nothing was said, the editor showed the old arguments, and the saved file always left out the last argument, even if another one was deleted. (3323)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2879">
+				Plug-in MEBN 1.24.0: An entity can be renamed to its own name in other small or capital letters, such as st1 to ST1. Before, the editor said that the name was already in use. (2879)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3406">
+				Plug-in MEBN 1.24.0: Changing the arguments of a resident node in its panel now keeps the formulas and input nodes that use the node right, in any MFrag. Taking an argument off asks first and lists them; they lose that argument too. Before, nothing was said, the editor showed the old arguments, and the saved file left out the last argument, even if another one was taken off. Adding an argument gives them an empty place for it; before, input nodes lost all their arguments, and a formula's empty place only showed after the model was saved and opened again. (3406)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3246">
+				Plug-in MEBN 1.24.0: MEBN models that an older editor saved with a name that starts with a digit, such as `1abc`, open again: a node, an MFrag or a variable with such a name gave `Stream closed`. An entity and the model keep their name; they came back as `_1abc`, and the entity lost the order of its instances. A model that was saved through a linked folder, with the full path of its `.owl` in the `.ubf`, opens too. If a probability table names a variable such as `1abc`, give the variable another name in the editor and in the table: the table's language doesn't read such a name. (3246)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3253">
+				Plug-in MEBN 1.24.0: Renaming a resident node also changes its name in the probability tables that use it. The editor lists the tables where it can't do that. (3253)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3472">
+				Plug-in MEBN 1.24.0: Renaming an ordinary variable also changes its name in the probability tables that use it. Before, queries could then answer without the evidence and say nothing. (3472)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3425">
+				Plug-in MEBN 1.24.0: Deleting a resident node whose parent is an input node now takes the arc between them away too. Before, the arc stayed in the open model, and the editor drew it into a new node that got the old name. Saved files were right. (3425)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3481">
+				Plug-in MEBN 1.24.0: A likelihood on a node no longer hides the other evidence about that node. The answer left that evidence out, with no message: for example, a report on a vehicle didn't count if the vehicle's type also had a likelihood. This needs the option for uncertain evidence, which is off by default. (3481)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3472">
+				Plug-in MEBN 1.24.0: A query warns when its answer comes from a probability table that names a variable its MFrag doesn't have, as files from earlier versions can after a variable was renamed. (3472)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3388">
+				Plug-in MEBN 1.24.0: loading a knowledge base in one MEBN window after another window used its own no longer adds every entity a second time, and HeadlessMebn says which lines of a PowerLoom file it couldn't use, and why. A file with another value than the model's own finding is now an error. (3388)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3293">
+				Plug-in MEBN 1.24.0: A state's "globally exclusive" mark and the order of a node's states are kept when a model is saved and opened again. (3293)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3545">
+				Plug-in MEBN 1.24.0: the conditions of context nodes keep their states, their entities and the variables of "for all" and "there exists" when a model is saved and opened. For models of earlier versions, a message lists the conditions to write again. (3545)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3499">
+				Plug-in MEBN 1.24.0: a .ubf file without a line break at the end, or cut off, no longer hangs the program when it is opened. (3499)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3384">
+				Plug-in MEBN 1.24.0: deleting a resident node or an MFrag lists the input nodes that will be empty and asks first, and the classic window shows them empty. (3384)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3550">
+				Plug-in MEBN 1.24.0: time steps that a program gives with its question have the order of the call; they had none, which gave wrong answers with no warning. A question that needs the step before stops when the steps have no order, and saving no longer drops such steps. (3550)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3584">
+				Plug-in MEBN 1.24.0: opening a .ubf file that was cut off says what is missing, and steps that the file doesn't name, or whose names are numbers, no longer disappear. (3584)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3548">
+				Plug-in MEBN 1.24.0: conditions of context nodes that compare with a state, an entity or true and false, or have "for all" or "there exists", are answered instead of stopping the question with an internal error. (3548)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3596">
+				Plug-in MEBN 1.24.0: an entity can no longer get the name of an MFrag, a node or anything else that isn't an entity. (3596)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3620">
+				Plug-in MEBN 1.24.0: After an MFrag is deleted, the names of its nodes are free again. A new node or an entity could not get such a name: the message said that an object with this name exists, although nothing in the model had it. In an older version, save the model and open it again to free the names. (3620)
+			</action>
 		</release>
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="3354">

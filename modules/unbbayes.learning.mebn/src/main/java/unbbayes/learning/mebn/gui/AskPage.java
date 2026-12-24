@@ -575,7 +575,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 			setIntercellSpacing(new Dimension(0, 0));
 			setBackground(Ui.palette().nodeFill());
 			getTableHeader().setReorderingAllowed(false);
-			getTableHeader().setDefaultRenderer(new Head());
+			getTableHeader().setDefaultRenderer(new Ui.HeadCell());
 			setDefaultRenderer(Object.class, new Cell());
 			getColumnModel().getColumn(USE).setCellRenderer(new Tick());
 			getColumnModel().getColumn(VALUE).setCellEditor(new Editor());
@@ -833,20 +833,6 @@ final class AskPage extends JPanel implements AskModel.Listener {
 				setBorder(line(row));
 				getAccessibleContext().setAccessibleName(say.say("head.use") + ", " + say.place(AskPage.this.model.getKnown().known.get(row)));
 				getAccessibleContext().setAccessibleDescription(idleTip(AskPage.this.model.getKnown().known.get(row)));
-				return this;
-			}
-		}
-
-		private final class Head extends DefaultTableCellRenderer {
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public Component getTableCellRendererComponent(JTable table, Object value, boolean selected, boolean focus, int row, int column) {
-				super.getTableCellRendererComponent(table, value, false, false, row, column);
-				setFont(Ui.font(Font.BOLD, Ui.SMALL));
-				setForeground(Ui.palette().text());
-				setBackground(Ui.palette().tableHeader());
-				setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Ui.palette().divider()), BorderFactory.createEmptyBorder(6, 10, 6, 6)));
 				return this;
 			}
 		}

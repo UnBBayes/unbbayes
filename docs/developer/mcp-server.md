@@ -503,6 +503,8 @@ puts the published plug-in into `lib/` as `unbbayes.learning.jar`. Its version, 
       line says "learning from data" for each. The Apple-silicon zip isn't started on a pull request, and the workflow
       doesn't fail when a macOS check does, so read those jobs on the release branch.
 - [ ] `lib/unbbayes.learning.jar` is in all six files on the draft release.
+- [ ] The [worked example](../tutorials/mcp-expert-data.md) passes on the zip that needs Java, unzipped from the draft release:
+      `python3 mcp/eval/demo_expert_data.py --server <its folder>` ends with "All checks passed."
 - [ ] The "Learning from data" section above is on the live site **before** the release is published: the server's
       instructions link to it.
 

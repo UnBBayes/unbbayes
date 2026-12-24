@@ -104,7 +104,7 @@ public class LearningModule extends UnBBayesModule implements UnBBayesModuleBuil
 
 			@Override
 			public void internalFrameClosed(InternalFrameEvent e) {
-				window.closed();
+				window.close();
 			}
 		});
 		setContentPane(window);

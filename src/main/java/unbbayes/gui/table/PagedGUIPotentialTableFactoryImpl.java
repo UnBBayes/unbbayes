@@ -361,7 +361,7 @@ public class PagedGUIPotentialTableFactoryImpl
 			 * | Node State 3 |    0    |    0    |    0    |    0    |
 			 * |------------------------------------------------------|
 			 */
-			DefaultTableModel model = new DefaultTableModel();
+			DefaultTableModel model = new CptTableModel(potentialTable);
 			model.setDataVector(data, column);
 
 			final JTable table = new JTable();
