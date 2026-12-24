@@ -227,7 +227,8 @@ closed form. The same network always gets the same edges, whatever order its nod
 **A chain of numeric nodes** (each one normal around the one before) was within 0.0006 of the closed form after 10 steps
 with 32 bins, and within 0.00025 with 64. So 32 stays.
 
-**`bins { … }` has only the edges its author wrote.** Nothing is known inside such a bin, so it can't be split and gets no
+**`bins { … }` has only the edges its author wrote.** An outer bin without an end is written
+`-inf..13` or `41..inf`. Nothing is known inside such a bin, so it can't be split and gets no
 automatic edges. A child that compares the node with a constant that isn't one of those edges is **refused**, and the
 message lists the edges. For the same reason, the first release also refuses a child that uses the node's value in a
 formula or a link, because that needs a mean inside each bin.

@@ -97,15 +97,29 @@ final class Mixture {
 
 	/** @return the mean of the values from low up to high, not included, or NaN if they have no probability to speak of */
 	double mean(double low, double high) {
+		if (whole && high - low == 1) {
+			return low; // the bin has one number
+		}
 		double mass = 0;
 		double sum = 0;
 		for (int i = 0; i < rows.length; i++) {
 			double each = weights[i] * rows[i].probability(low, high);
-			if (each > 1e-200) { // below that, a row can't be cut to the bin, and it counts for nothing
-				mass += each;
-				sum += each * rows[i].truncate(low, whole ? high - 1 : high).mean();
+			if (each > 0) {
+				double mean = mean(rows[i], low, whole ? high - 1 : high);
+				if (!Double.isNaN(mean)) {
+					mass += each;
+					sum += each * mean;
+				}
 			}
 		}
 		return sum / mass;
+	}
+
+	private static double mean(NumericDistribution row, double low, double high) {
+		try {
+			return row.truncate(low, high).mean();
+		} catch (NumericModelException e) {
+			return Double.NaN; // so far out in a tail that its probability is too small to divide by
+		}
 	}
 }

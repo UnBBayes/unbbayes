@@ -476,6 +476,53 @@ public class NumericTablesTest {
 		assertEquals(0.35, y.getMarginalAt(0), 1e-6);
 	}
 
+	/** From the review of part 2c: a bin with one number has that number as its mean, with a bin for each one or only for 3. */
+	@Test
+	public void aBinWithOneWholeNumber() {
+		ProbabilisticNode n = number("N", NumericType.whole(0, 5), "uniform(0, 5)", NONE, 32);
+		ProbabilisticNode y = child("Y", "bernoulli(logistic(N - 2))", n);
+		ProbabilisticNode m = number("M", NumericType.whole(0, 100), "uniform(0, 100)", NONE, 1);
+		child("IsThree", "case { M = 3 -> true; else -> false }", m);
+		ProbabilisticNode z = child("Z", "bernoulli(M / 200)", m);
+		NumericTables.compute(network);
+		assertEquals(Arrays.asList("0", "1", "2", "3", "4", "5"), states(n));
+		for (int i = 0; i <= 5; i++) {
+			assertEquals("N = " + i, 1 / (1 + Math.exp(2 - i)), table(y)[2 * i], 1e-7);
+		}
+		assertEquals(Arrays.asList("0..2", "3", "4..100"), states(m));
+		assertArrayEquals(new float[] { 0.005f, 0.995f, 0.015f, 0.985f, 0.26f, 0.74f }, table(z), 1e-7f);
+	}
+
+	/** From the review of part 2c: beyond 37 standard deviations a normal can't be cut to a bin. */
+	@Test
+	public void aBinTooFarOutForAMean() {
+		ProbabilisticNode x = number("X", NumericType.REAL, "truncate(normal(0, 1), 26, 60)", Arrays.asList(37.1), 2);
+		ProbabilisticNode y = child("Y", "bernoulli(X / 100)", x);
+		NumericTables.compute(network);
+		assertEquals(0.2604, table(y)[0], 1e-4);
+		assertEquals("the last bin has no upper end, so its lower edge stands for it", 0.371, table(y)[2], 1e-6);
+	}
+
+	/** Bins without an end, for whole and for real numbers: MEBN Learning writes them. */
+	@Test
+	public void writtenBinsWithOpenEnds() {
+		for (NumericType type : new NumericType[] { NumericType.INT, NumericType.REAL }) {
+			NumericTablesTest each = new NumericTablesTest();
+			ProbabilisticNode d = each.discrete("D", 0.3f, 0.7f);
+			ProbabilisticNode x = each.number("X", type, "case { D = true -> bins { -inf..13: 0.2, 13..41: 0.5, 41..inf: 0.3 };"
+					+ " else -> bins { -inf..13: 0.6, 13..41: 0.3, 41..inf: 0.1 } }", NONE, 32, d);
+			ProbabilisticNode below = each.child("Below", "case { X < 13 -> true; else -> false }", x);
+			ProbabilisticNode above = each.child("Above", "case { X >= 41 -> true; else -> false }", x);
+			NumericTables.compute(each.network);
+			assertEquals(type.isWhole() ? Arrays.asList("-inf..12", "13..40", "41..inf") : Arrays.asList("-inf..13", "13..41", "41..inf"),
+					states(x));
+			assertArrayEquals(new float[] { 0.2f, 0.5f, 0.3f, 0.6f, 0.3f, 0.1f }, table(x), 1e-7f);
+			each.compile();
+			assertEquals(type + " below 13", 0.48, below.getMarginalAt(0), 1e-6);
+			assertEquals(type + " from 41", 0.16, above.getMarginalAt(0), 1e-6);
+		}
+	}
+
 	/** The parent's rows count as much as they are probable, through a hand-written table above them too. */
 	@Test
 	public void automaticEdgesUnderParentsAreEquallyProbable() {
