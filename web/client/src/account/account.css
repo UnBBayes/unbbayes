@@ -274,6 +274,11 @@
   flex: none;
 }
 
+/* on a line of its own on the start page; in the editor's strip it follows the text, so that the strip stays low (#3863) */
+.guest-banner .guest-terms {
+  display: block;
+}
+
 .editor > .guest-banner {
   grid-area: strip;
   min-height: 32px;
@@ -287,6 +292,10 @@
 /* room above and below several lines; one line still fits the 32 px */
 .editor > .guest-banner p {
   padding: 5px 0;
+}
+
+.editor > .guest-banner .guest-terms {
+  display: inline;
 }
 
 .editor:has(> .guest-banner) {
