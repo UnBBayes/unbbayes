@@ -79,6 +79,8 @@ public class Resources_pt extends ListResourceBundle {
 		{"NoChain.VirtualNode","a opção que limita o número de pais já o divide"},
 		{"NoChain.TwoNamings","o pai {0} é pai com mais de um conjunto de variáveis"},
 		{"NoChain.Compiler","outro compilador preenche a sua tabela"},
+		{"NoChain.NotNormalized","o seu compilador está configurado para não fazer as probabilidades de uma coluna somarem 1"},
+		{"NoChain.ExactMatch","o seu compilador está configurado para ler um pai só quando ele tem exatamente as variáveis da condição"},
 		{"NoChain.Script","o seu script não pode ser lido"},
 		{"NoChain.TableOverBudget","uma tabela da cadeia teria {0} células"},
 	};
