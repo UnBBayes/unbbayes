@@ -47,11 +47,21 @@ BUG LIST
 Number	Request ID	Summary
 1	2916		The probability of the evidence is right with many findings. It was kept as one float, so on a chain with 240 observed readings it was far too large, and with 100 or more findings that agree on one node it and that node's probabilities were NaN. The status line, query, query_scenarios and set_evidence now also give a probability that is too small for a float; they called such evidence impossible or showed a wrong number. Ordinary results keep every digit.
 2	2923, 3049	A finding stays what you entered when you propagate again. In an influence diagram, likelihood evidence became certain at the second propagation; and after observations that can't all be true, removing one of them gave normal looking, wrong numbers.
+3	2923		When findings can't all be true, UnBBayes says so instead of showing 0 for every probability. The network window shows a message, keeps the findings, shows the other nodes without any findings, and says that in the status line until you change something. In the few cases that UnBBayes can't compute, such as very improbable findings in an influence diagram, it says that they are too improbable, not impossible. The actions of the Assistant and of the MCP server keep returning an error for both.
+4	2923		Findings that contradict each other, or that are very improbable together, get the right answer. On a node with three states, 15 observations for each state were enough to give a wrong one, with no error. When digits were lost and the findings are that improbable, UnBBayes repeats the propagation in double precision with logarithms. All other answers keep every digit and take as long as before.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
 1	2916		New method IJunctionTree.getLogN(), the natural logarithm of the probability of the evidence: minus infinity for impossible evidence, NaN when a float cannot tell impossible from too improbable. It is a default method, so existing implementations keep working. getN() is unchanged for ordinary results, and is 0 when the probability is too small for a float.
 2	2923		New method TreeVariable.isNegativeFinding(): true if the evidence says that the node is not in the state getEvidence(). Use it instead of looking for a marginal of 0. Restoring such a finding with addFinding(int) and the old marginals still works through setMarginalProbabilities. TreeVariable also gains getVectorFinding(): the likelihood of each state when the evidence is a likelihood in an influence diagram, null otherwise.
+3	2923		New method JunctionTreeAlgorithm.checkEvidence(IInferenceAlgorithm), to call after propagate(): it throws the new ImpossibleEvidenceException if there is no answer for the findings; isTooImprobable() tells the two reasons apart. propagate() itself still returns without a warning.
+
+KNOWN LIMITS
+- 3185: the MEBN window still shows 0 for every state, with no message, when the findings can't all be true.
+- 2923: many findings that are very improbable together may have no answer in an influence diagram. A message says that they are too improbable to compute.
+- 2923: after findings were made permanent (JunctionTreeAlgorithm.setAsPermanentEvidence) in a network with extreme tables, more later findings get that message than before: 76 of 300 in a trial, 19 before. None of the answers given was wrong; 4 were before.
+- 3190: with this version, headless MEBN 1.23.1 can show a probability below about 1e-45 as 0. With Core 4.51.0 it gave the number. Update the MEBN plug-in to 1.23.2, which gives it with both.
+- 2923: the most and least probable explanation (LPE plug-in) and MarkovEngine show no message for findings that can't all be true. They use the same tables, and MarkovEngine keeps amounts of money in them, where 0 is an ordinary value.
 
 UNBBAYES VERSION 4.51.0
 -----------------------------
