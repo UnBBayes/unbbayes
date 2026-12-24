@@ -6,7 +6,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -35,6 +34,8 @@ import unbbayes.util.ResourceController;
  * <li>An observation, taking one back and <i>Clear evidence</i> are steps in <i>Beliefs</i>.</li>
  * <li>{@link #undoWhereMade()} goes to the view where the step was made, and takes it back there.</li>
  * </ul>
+ * What the beliefs refuse is no step: {@link BeliefUpdates#getObservations()} is right, and the steps follow it.
+ * <p>
  * Without a {@link Window} it is an ordinary undo manager. Call it on the interface thread.
  */
 final class ViewSteps extends UndoManager {
@@ -67,7 +68,7 @@ final class ViewSteps extends UndoManager {
 		}
 
 		private boolean isNone() {
-			return sameInOrder(before, after);
+			return before.equals(after);
 		}
 	}
 
@@ -99,8 +100,11 @@ final class ViewSteps extends UndoManager {
 	private transient Map<String, KeptObservation> shown = kept;
 	/** The steps that change what is observed. An edit is in it only if an observation went with it. */
 	private final transient Map<UndoableEdit, Change> changes = new WeakHashMap<UndoableEdit, Change>();
-	/** The name of what the user just did in <i>Beliefs</i>, until the update that belongs to it ends. */
-	private transient String pending;
+	/** The {@link #kept} that {@link #updates} has. In <i>Model</i> it can be behind. */
+	private transient Map<String, KeptObservation> given = kept;
+	/** What the user just did in <i>Beliefs</i>, until the update that belongs to it ends; and its name. */
+	private transient Change pending;
+	private transient String pendingName;
 
 	/** @param network gives the network, or null while there is none */
 	ViewSteps(Supplier<? extends Graph> network) {
@@ -131,13 +135,12 @@ final class ViewSteps extends UndoManager {
 
 			@Override
 			public void beliefsChanged() {
-				recordPending();
+				follow();
 				beliefs.beliefsChanged();
 			}
 
 			@Override
 			public void refused(TreeVariable node, Observation observation, ImpossibleEvidenceException why) {
-				forget(node.getName(), new KeptObservation(node, observation));
 				beliefs.refused(node, observation, why);
 			}
 
@@ -166,19 +169,25 @@ final class ViewSteps extends UndoManager {
 		} else {
 			name = text(observation.isNot() ? "stepObserveNot" : "stepObserve", title, node.getStateAt(observation.getState()));
 		}
-		return act(name, () -> updates.observe(node, observation));
+		Map<String, KeptObservation> after = new LinkedHashMap<String, KeptObservation>(kept);
+		after.remove(node.getName()); // a new one comes last
+		if (observation != null) {
+			after.put(node.getName(), new KeptObservation(node, observation));
+		}
+		return act(name, after, () -> updates.observe(node, observation));
 	}
 
 	/** <i>Clear evidence</i>, which is one step. @return false if nothing happened */
 	boolean clear() {
-		return act(text("stepClearEvidence"), updates::clear);
+		return act(text("stepClearEvidence"), new LinkedHashMap<String, KeptObservation>(), updates::clear);
 	}
 
-	private boolean act(String name, Supplier<Boolean> action) {
+	private boolean act(String name, Map<String, KeptObservation> after, Supplier<Boolean> action) {
 		if (updates.isRunning()) {
 			return false;
 		}
-		pending = name;
+		pending = new Change(kept, after);
+		pendingName = name;
 		boolean done = action.get();
 		if (!done) {
 			pending = null;
@@ -186,20 +195,32 @@ final class ViewSteps extends UndoManager {
 		return done;
 	}
 
-	private void recordPending() {
-		if (pending == null || updates.isRunning()) {
+	/** Records what the user did, once its update has ended, and follows the beliefs if they refused something. */
+	private void follow() {
+		if (updates.isRunning()) {
 			return;
 		}
-		Change change = new Change(kept, observedNow());
-		String name = pending;
-		pending = null;
-		if (!change.isNone()) {
-			ObservationStep step = new ObservationStep(name);
+		Map<String, KeptObservation> now = observedNow();
+		if (pending != null) {
+			Change change = pending;
+			pending = null;
+			if (now.equals(kept)) {
+				return; // refused, so nothing happened, and what was undone before can still be done again
+			}
+			ObservationStep step = new ObservationStep(pendingName);
 			changes.put(step, change);
 			super.addEdit(step);
-			kept = change.after;
+			keep(change.after);
 			shown = kept;
 		}
+		if (given == kept && !now.equals(kept)) {
+			correct(now);
+		}
+	}
+
+	private void keep(Map<String, KeptObservation> observations) {
+		kept = observations;
+		given = kept;
 	}
 
 	private Map<String, KeptObservation> observedNow() {
@@ -211,69 +232,77 @@ final class ViewSteps extends UndoManager {
 	}
 
 	/**
-	 * There is no answer for an observation, so it isn't observed any more. No later undo or redo may bring it back, except by
-	 * undoing the edit in <i>Model</i> that made it impossible: then it belongs to that step.
+	 * The beliefs refused observations, so the last step leaves {@code now} and not what is kept. The steps before and after it
+	 * that have a refused observation too get what is observed instead, or nothing. That goes back to the step that brought
+	 * the observation, or to the last edit in <i>Model</i>: if the observation was there before the edit, it belongs to that
+	 * step, and undoing the edit brings it back.
 	 */
-	private void forget(String node, KeptObservation observation) {
-		kept = without(kept, node, observation, null);
-		int from = 0;
-		for (int i = 0; i < edits.size() && edits.get(i).canUndo(); i++) {
-			if (!(edits.get(i) instanceof ObservationStep)) {
-				from = i;
-			}
+	private void correct(Map<String, KeptObservation> now) {
+		Map<String, KeptObservation> refused = new LinkedHashMap<String, KeptObservation>(kept);
+		refused.entrySet().removeIf(each -> each.getValue().equals(now.get(each.getKey())));
+		shown = replace(shown, refused, now); // the window tells a refusal by itself
+		int next = 0;
+		while (next < edits.size() && edits.get(next).canUndo()) {
+			next++;
 		}
-		KeptObservation instead = null;
-		for (int i = from; i < edits.size(); i++) {
-			UndoableEdit edit = edits.get(i);
-			boolean isEdit = !(edit instanceof ObservationStep);
-			if (isEdit && i > from) {
-				return; // an edit that is undone now; what was observed with it is another matter
-			}
+
+		Map<String, KeptObservation> left = new LinkedHashMap<String, KeptObservation>(refused);
+		Map<String, KeptObservation> state = kept;
+		int first = next;
+		while (first > 0 && !left.isEmpty()) {
+			UndoableEdit edit = edits.get(--first);
 			Change change = changes.get(edit);
-			if (isEdit) {
-				if (change == null) {
-					change = new Change(beforeStep(from + 1), null);
-					change.after = change.before;
-				}
-				change.after = without(change.after, node, observation, null);
-				if (!change.isNone()) {
-					changes.put(edit, change);
-				}
-				continue;
+			if (!(edit instanceof ObservationStep)) {
+				changes.put(edit, new Change(change == null ? state : change.before, replace(state, left, now)));
+				break;
 			}
-			change.before = without(change.before, node, observation, instead);
-			if (observation.equals(change.after.get(node)) && !observation.equals(change.before.get(node))) {
-				instead = change.before.get(node); // this step brought it, in the place of that one
-			}
-			change.after = without(change.after, node, observation, instead);
+			change.after = replace(state, left, now);
+			state = change.before;
+			keepOnly(left, state);
+			change.before = replace(state, left, now);
 		}
-		for (int i = edits.size() - 1; i >= from; i--) {
+
+		left = new LinkedHashMap<String, KeptObservation>(refused);
+		state = kept;
+		int end = next;
+		while (end < edits.size() && !left.isEmpty()) {
+			UndoableEdit edit = edits.get(end++);
+			Change change = changes.get(edit);
+			if (!(edit instanceof ObservationStep)) {
+				changes.put(edit, new Change(replace(state, left, now), change == null ? state : change.after));
+				break;
+			}
+			change.before = replace(state, left, now);
+			state = change.after;
+			keepOnly(left, state);
+			change.after = replace(state, left, now);
+		}
+		keep(now);
+
+		for (int i = end - 1; i >= first; i--) {
 			if (edits.get(i) instanceof ObservationStep && changes.get(edits.get(i)).isNone()) {
 				trimEdits(i, i);
 			}
 		}
 	}
 
-	/** @return what was observed before the step with this index, which is what the one before it left */
-	private Map<String, KeptObservation> beforeStep(int index) {
-		return index < edits.size() && edits.get(index) instanceof ObservationStep ? changes.get(edits.get(index)).before
-				: updatesStartedWith;
+	/** Leaves only those of {@code some} that are in {@code all} too. */
+	private static void keepOnly(Map<String, KeptObservation> some, Map<String, KeptObservation> all) {
+		some.entrySet().removeIf(each -> !each.getValue().equals(all.get(each.getKey())));
 	}
 
-	/** What the beliefs were asked to count when the network was compiled last. */
-	private transient Map<String, KeptObservation> updatesStartedWith = kept;
-
-	private static Map<String, KeptObservation> without(Map<String, KeptObservation> all, String node,
-			KeptObservation observation, KeptObservation instead) {
-		if (!observation.equals(all.get(node))) {
-			return all;
+	/** @return {@code all}, but with what is observed now about the nodes of {@code refused} */
+	private static Map<String, KeptObservation> replace(Map<String, KeptObservation> all, Map<String, KeptObservation> refused,
+			Map<String, KeptObservation> now) {
+		Map<String, KeptObservation> ret = new LinkedHashMap<String, KeptObservation>();
+		for (Map.Entry<String, KeptObservation> each : all.entrySet()) {
+			KeptObservation observation = each.getValue().equals(refused.get(each.getKey())) ? now.get(each.getKey())
+					: each.getValue();
+			if (observation != null) {
+				ret.put(each.getKey(), observation);
+			}
 		}
-		Map<String, KeptObservation> rest = new LinkedHashMap<String, KeptObservation>(all);
-		rest.remove(node);
-		if (instead != null) {
-			rest.put(node, instead);
-		}
-		return rest;
+		return ret;
 	}
 
 	// ---- steps in Model
@@ -316,13 +345,17 @@ final class ViewSteps extends UndoManager {
 	 * {@link BeliefUpdates#observeOnly(Map)} if nothing had to be compiled.
 	 */
 	Map<TreeVariable, Observation> getObservations() {
-		kept = fitting(kept); // a change that is no step, such as a plug-in's, can remove one too
-		updatesStartedWith = kept;
+		keep(fitting(kept)); // a change that is no step, such as a plug-in's, can remove one too
 		Map<TreeVariable, Observation> all = new LinkedHashMap<TreeVariable, Observation>();
 		for (Map.Entry<String, KeptObservation> each : kept.entrySet()) {
 			all.put((TreeVariable) node(each.getKey()), on(each.getKey(), each.getValue()));
 		}
 		return all;
+	}
+
+	/** @return what is remembered as observed, by the names of the nodes; for tests */
+	Map<String, KeptObservation> getKept() {
+		return Collections.unmodifiableMap(kept);
 	}
 
 	/**
@@ -338,6 +371,18 @@ final class ViewSteps extends UndoManager {
 
 	// ---- undo and redo
 
+	/** An update that runs belongs to the last step, so nothing is taken back until it ends. */
+	@Override
+	public synchronized boolean canUndo() {
+		return super.canUndo() && (updates == null || !updates.isRunning());
+	}
+
+	/** See {@link #canUndo()}. */
+	@Override
+	public synchronized boolean canRedo() {
+		return super.canRedo() && (updates == null || !updates.isRunning());
+	}
+
 	/** What the canvas and the Assistant call: takes the last step back, whatever view shows. */
 	@Override
 	public synchronized void undo() {
@@ -346,7 +391,7 @@ final class ViewSteps extends UndoManager {
 		Change change = changes.get(step);
 		if (change != null) {
 			kept = change.before;
-			follow(step);
+			show(step);
 		}
 	}
 
@@ -358,12 +403,12 @@ final class ViewSteps extends UndoManager {
 		Change change = changes.get(step);
 		if (change != null) {
 			kept = change.after;
-			follow(step);
+			show(step);
 		}
 	}
 
 	/** Brings the beliefs along, if they show. */
-	private void follow(UndoableEdit step) {
+	private void show(UndoableEdit step) {
 		if (step instanceof ObservationStep) {
 			shown = kept;
 			if (window != null && window.getView() == View.BELIEFS) {
@@ -383,7 +428,7 @@ final class ViewSteps extends UndoManager {
 	}
 
 	private void goThere(UndoableEdit step, Runnable action) {
-		if (step == null || updates.isRunning()) {
+		if (step == null) {
 			return;
 		}
 		View there = viewOf(step);
@@ -432,12 +477,12 @@ final class ViewSteps extends UndoManager {
 
 	/** @return the tooltip of <i>Undo</i>, which names the step, and the view if it isn't the one that shows; null if there is none */
 	String getUndoTip() {
-		return tip("undoStep", canUndo() ? editToBeUndone() : null);
+		return tip("undoStep", super.canUndo() ? editToBeUndone() : null);
 	}
 
 	/** @return the tooltip of <i>Redo</i>, see {@link #getUndoTip()} */
 	String getRedoTip() {
-		return tip("redoStep", canRedo() ? editToBeRedone() : null);
+		return tip("redoStep", super.canRedo() ? editToBeRedone() : null);
 	}
 
 	private String tip(String key, UndoableEdit step) {
@@ -451,10 +496,5 @@ final class ViewSteps extends UndoManager {
 
 	private static String text(String key, Object... values) {
 		return MessageFormat.format(WORDS.getString(key), values);
-	}
-
-	/** Two maps are equal in any order, but undo must bring back the order too. */
-	private static boolean sameInOrder(Map<String, KeptObservation> one, Map<String, KeptObservation> other) {
-		return Objects.equals(new ArrayList<Object>(one.entrySet()), new ArrayList<Object>(other.entrySet()));
 	}
 }

@@ -11,7 +11,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.TreeMap;
 import java.util.concurrent.CountDownLatch;
 
 import javax.swing.SwingUtilities;
@@ -64,7 +66,7 @@ public class ViewStepsTest {
 				return;
 			}
 			dropped.clear();
-			if (content().equals(compiled)) {
+			if (content().equals(compiled) && net.getJunctionTree() != null) { // an edit that is undone drops the tree
 				updates.observeOnly(steps.getObservations());
 			} else {
 				compilations++;
@@ -363,6 +365,61 @@ public class ViewStepsTest {
 		assertEquals("", observed());
 	}
 
+	/** The observation that a refused one should replace stays, also after a visit to <i>Model</i> (review of #3813). */
+	@Test
+	public void theObservationThatStaysAfterARefusalIsKept() {
+		onEdt(() -> updates.setAtOnce(false));
+		observe("E", Observation.is(0));
+		observe("L", Observation.is(0));
+		onEdt(updates::update);
+		observe("E", Observation.is(1));
+		onEdt(updates::update);
+		assertEquals(Arrays.asList("E"), window.refused);
+		assertEquals("E: yes; L: yes;", observed());
+		showView(ViewSteps.View.MODEL);
+		showView(ViewSteps.View.BELIEFS);
+		assertEquals("E: yes; L: yes;", observed());
+		assertTrue("no edit removed one", window.dropped.isEmpty());
+		assertEquals("Undo: observe Has lung cancer = yes", steps.getUndoTip());
+	}
+
+	/** One undo takes back one step, also when an earlier one was refused later (review of #3813). */
+	@Test
+	public void anUndoAfterALateRefusalChangesOneObservation() {
+		onEdt(() -> updates.setAtOnce(false));
+		observe("T", Observation.is(0));
+		observe("E", Observation.is(0));
+		observe("E", Observation.is(1));
+		observe("B", Observation.is(0));
+		observe("B", null);
+		onEdt(updates::update);
+		assertEquals(Arrays.asList("E"), window.refused);
+		assertEquals("T: yes;", observed());
+		undo();
+		assertEquals("T: yes; B: yes;", observed());
+		undo();
+		assertEquals("T: yes;", observed());
+		undo();
+		assertEquals("T: yes; E: yes;", observed());
+		redo();
+		redo();
+		assertEquals("T: yes; B: yes;", observed());
+	}
+
+	/** A refused observation leaves everything as it was, in the same order and with the same step to redo (review of #3813). */
+	@Test
+	public void aRefusedReplacementIsNoStep() {
+		observe("E", Observation.is(0));
+		observe("L", Observation.is(0));
+		observe("B", Observation.is(0));
+		undo();
+		observe("E", Observation.is(1));
+		assertEquals(Arrays.asList("E"), window.refused);
+		assertEquals("E: yes; L: yes;", observed());
+		assertEquals("Undo: observe Has lung cancer = yes", steps.getUndoTip());
+		assertEquals("Redo: observe Has bronchitis = yes", steps.getRedoTip());
+	}
+
 	/** An observation that an edit made impossible comes back when the edit is undone. */
 	@Test
 	public void anEditThatMakesAnObservationImpossibleTakesItAlong() {
@@ -398,6 +455,7 @@ public class ViewStepsTest {
 			assertTrue(updates.isRunning());
 			steps.undoWhereMade();
 			assertFalse(steps.clear());
+			assertFalse("not by the canvas or the Assistant either", steps.canUndo());
 			assertEquals("Undo: observe Visit to Asia? = yes", steps.getUndoTip());
 		});
 		release.countDown();
@@ -469,6 +527,97 @@ public class ViewStepsTest {
 		showView(ViewSteps.View.BELIEFS);
 		assertEquals(where, Collections.emptySet(), content().differences(networks.get(step)));
 		assertEquals(where, observations.get(step), observed());
+	}
+
+	@Test
+	public void theStepsFollowWhatTheBeliefsRefuse() {
+		undoAndRedoWithRefusals(true);
+	}
+
+	@Test
+	public void theStepsFollowWhatAWaitingUpdateRefuses() {
+		undoAndRedoWithRefusals(false);
+	}
+
+	/**
+	 * Random work on E = <i>T or L</i> with impossible evidence, and edits that make evidence impossible. What is kept is always
+	 * what is observed, and as long as nothing new is refused, each undo changes something and redo brings it back.
+	 */
+	private void undoAndRedoWithRefusals(boolean atOnce) {
+		String[] names = { "E", "L", "T", "E", "B" };
+		int refusals = 0;
+		for (int seed = 0; seed < 60; seed++) {
+			Random random = new Random(seed);
+			boolean[] exact = { true };
+			onEdt(() -> {
+				updates.setAtOnce(atOnce);
+				window.refused.clear();
+			});
+			for (int i = 0; i < 14; i++) {
+				String name = names[random.nextInt(names.length)];
+				int state = random.nextInt(2), kind = random.nextInt(6), action = random.nextInt(12);
+				if (action < 7) {
+					showView(ViewSteps.View.BELIEFS);
+					observe(name, kind == 0 ? null : kind == 1 ? Observation.isNot(state) : Observation.is(state));
+				} else if (action < 9) {
+					exact[0] = !exact[0];
+					edit("set_cpt", exact[0] ? "{'node': 'E', 'probabilities': [[1, 0], [1, 0], [1, 0], [0, 1]]}"
+							: "{'node': 'E', 'probabilities': [[0.9, 0.1], [0.8, 0.2], [0.7, 0.3], [0.1, 0.9]]}");
+				} else if (action == 9) {
+					undo();
+				} else if (action == 10) {
+					redo();
+				} else {
+					showView(ViewSteps.View.BELIEFS);
+					onEdt(updates::update);
+				}
+				if (window.view == ViewSteps.View.BELIEFS) {
+					assertKeptIsObserved(atOnce, seed);
+				}
+			}
+			showView(ViewSteps.View.BELIEFS);
+			onEdt(updates::update);
+			while (steps.canUndo()) {
+				Map<String, String> before = kept();
+				NetworkContent network = content();
+				int refused = window.refused.size();
+				undo();
+				if (window.refused.size() == refused) {
+					String where = "at once " + atOnce + ", seed " + seed + ": " + before;
+					assertFalse(where, before.equals(kept()) && content().differences(network).isEmpty());
+					redo();
+					if (window.refused.size() == refused) {
+						assertEquals(where, before, kept());
+						assertEquals(where, Collections.emptySet(), content().differences(network));
+					}
+					undo();
+				}
+			}
+			showView(ViewSteps.View.BELIEFS);
+			assertEquals("", observed());
+			refusals += window.refused.size();
+			onEdt(steps::discardAllEdits);
+		}
+		assertTrue("refused " + refusals, refusals > 5);
+	}
+
+	private void assertKeptIsObserved(boolean atOnce, int seed) {
+		Map<String, String> observed = SwingThreads.callAndWait(() -> {
+			Map<String, String> all = new TreeMap<String, String>();
+			updates.getObservations().forEach((node, observation) -> all.put(node.getName(),
+					new KeptObservation(node, observation).toString()));
+			return all;
+		});
+		assertEquals("at once " + atOnce + ", seed " + seed, observed, kept());
+	}
+
+	/** @return what the steps remember, in any order */
+	private Map<String, String> kept() {
+		return SwingThreads.callAndWait(() -> {
+			Map<String, String> all = new TreeMap<String, String>();
+			steps.getKept().forEach((name, observation) -> all.put(name, observation.toString()));
+			return all;
+		});
 	}
 
 	/** With the setting off, the canvas has the undo manager of today. */

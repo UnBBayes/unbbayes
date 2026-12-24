@@ -365,7 +365,7 @@ public class BeliefUpdates {
 	/** @return the observations that have an answer together */
 	private Map<TreeVariable, Observation> addOneByOne(IInferenceAlgorithm algorithm, Map<TreeVariable, Observation> before,
 			Map<TreeVariable, Observation> after, List<Refusal> refusals) {
-		Map<TreeVariable, Observation> kept = new LinkedHashMap<TreeVariable, Observation>(before);
+		final Map<TreeVariable, Observation> kept = new LinkedHashMap<TreeVariable, Observation>(before);
 		kept.entrySet().removeIf(each -> !each.getValue().equals(after.get(each.getKey()))); // taken back or replaced
 		for (Map.Entry<TreeVariable, Observation> each : after.entrySet()) {
 			TreeVariable node = each.getKey();
@@ -373,7 +373,10 @@ public class BeliefUpdates {
 				add(algorithm, node, before.get(node), kept, refusals); // it no longer replaces the old one
 			}
 		}
-		return kept;
+		Map<TreeVariable, Observation> ordered = new LinkedHashMap<TreeVariable, Observation>(before);
+		ordered.entrySet().removeIf(each -> !each.getValue().equals(kept.get(each.getKey())));
+		kept.forEach(ordered::putIfAbsent); // the old ones in their old order, so a refused change is no change
+		return ordered;
 	}
 
 	/** Adds an observation to those kept if there is an answer for all together, else to those refused. */
