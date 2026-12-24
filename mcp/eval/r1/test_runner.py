@@ -33,7 +33,7 @@ class Scripted:
     """A ChatModel whose replies are texts, or exceptions to raise. One script serves a whole run."""
 
     def __init__(self, script, healthy=True, num_ctx=8):
-        self.script, self.is_healthy, self.num_ctx, self.made = script, healthy, num_ctx, []
+        self.script, self.is_healthy, self.num_ctx, self.made, self.warmed = script, healthy, num_ctx, [], 0
 
     def __call__(self, seed, temperature):                      # the runner's make_model
         self.made.append((seed, temperature))
@@ -45,10 +45,15 @@ class Scripted:
     def healthy(self):
         return self.is_healthy
 
+    def warm(self):
+        self.warmed += 1
+
     def chat(self, messages, tools=None):
         step = self.script.pop(0)
         if isinstance(step, Exception):
             raise step
+        if isinstance(step, arms.Reply):
+            return step
         return arms.Reply(text=step, input_tokens=10, output_tokens=2, thinking="so", raw={"secret": 1})
 
 
@@ -61,7 +66,7 @@ class InFolder(unittest.TestCase):
     def cells(self, script, plan, facts=FACTS, identity=IDENTITY, **more):
         r = runner.Runner(self.out, facts, log=lambda *a: None)
         model = script if isinstance(script, Scripted) else Scripted(script, **more)
-        return r.cells("T1", "no-tools", items(5), identity, plan, model)
+        return r.cells("T1", ["no-tools"], items(5), identity, plan, model)
 
     def lines(self, name="T1.jsonl"):
         return results.read_lines(os.path.join(self.out, name))
@@ -118,7 +123,9 @@ class Running(InFolder):
         self.assertEqual((first["attempts"], first["correct"]), (2, True))
         self.assertEqual((second["excluded"], second["attempts"]), ("timed out", 2))
         self.assertNotIn("correct", second)
-        self.assertEqual(list(results.accuracy_table(self.lines()).values()), [{"n": 2, "correct": 2, "accuracy": 1.0}])
+        self.assertEqual(list(results.accuracy_table(self.lines()).values()), [{"n": 2, "correct": 2, "excluded": 1, "accuracy": 1.0}])
+        self.assertEqual([c["n"] for c in results.accuracy_table(self.lines(), excluded_as_wrong=True).values()], [3])
+        self.assertEqual(second["network"], "screen")
         self.assertEqual(self.cells([], PLAN), 0)                                  # and it is not tried a third time
 
     def test_a_server_that_is_down_costs_no_run(self):
@@ -130,6 +137,46 @@ class Running(InFolder):
         with self.assertRaisesRegex(runner.Stop, "two runs in a row"):
             self.cells([models.ModelUnavailable("x")] * 6, PLAN)
         self.assertEqual(len(self.lines()), 2)
+
+    def test_the_arms_answer_an_item_side_by_side_in_a_drawn_order(self):
+        names, plan = ["no-tools", "mcp", "problog"], [(1, 0, "i%d" % n) for n in range(5)]
+        ran = []
+
+        def one(self, key, item, identity, temperature, model, place):
+            ran.append((key[4], key[1], place))
+            return {**FACTS, **IDENTITY, "client": "c", "client_version": "1", "access_date": "2026-12-24", "task": "T1",
+                    "arm": key[1], "settings": model.settings(), "seed": key[3], "item": key[4], "sandbox": "sandbox-exec/" + "0" * 64, "excluded": None,
+                    "correct": True, "max_abs_error": 0.0, "failure": None}
+        model = Scripted([])
+        with mock.patch.object(runner.Runner, "one", one):
+            r = runner.Runner(self.out, FACTS, log=lambda *a: None)
+            self.assertEqual(r.cells("T1", names, items(5), IDENTITY, plan, model), 15)
+            self.assertEqual(r.cells("T1", names, items(5), IDENTITY, plan, model), 0)
+        self.assertEqual([i for i, _, _ in ran], ["i%d" % n for n in range(5) for _ in names])
+        orders = [tuple(a for i, a, _ in ran if i == "i%d" % n) for n in range(5)]
+        self.assertTrue(all(sorted(o) == sorted(names) for o in orders))
+        self.assertGreater(len(set(orders)), 1)
+        self.assertEqual([p for _, _, p in ran], [1, 2, 3] * 5)
+        self.assertEqual(runner.arm_order("T1", names, 1, "i0"), runner.arm_order("T1", names[::-1], 1, "i0"))
+        self.assertEqual(model.warmed, 1)                       # before the first run, and not when nothing is left
+
+    def test_the_model_is_loaded_again_after_a_failure(self):
+        model = Scripted([models.ModelUnavailable("x"), ANSWER])
+        self.cells(model, PLAN[:1])
+        self.assertEqual(model.warmed, 2)
+
+    def test_a_network_that_does_not_fit_is_wrong_and_reported_apart(self):
+        short = arms.Reply(text=ANSWER, input_tokens=9, output_tokens=2, fits=False)       # right, by luck, in little room
+        cut = arms.Reply(text="", stop="length", usage={"eval_duration": 7})
+        self.cells([short, ANSWER, cut], PLAN)
+        first, second, third = self.lines()
+        self.assertEqual((first["failure"], first["correct"], first["answer"]), ("context", False, None))
+        self.assertEqual(third["ollama_ns"], {"load_duration": 0, "prompt_eval_duration": 0, "eval_duration": 7})
+        self.assertNotIn("ollama_ns", second)
+        self.assertEqual(results.failure_table(self.lines()), {("small-local", "m:1", "T1", "screen", "no-tools"): {
+            "runs": 3, "excluded": 0, "context": 1, "replies": 3, "cut_off": 1}})
+        self.assertEqual(results.on_networks_that_fit(self.lines()), [])
+        self.assertEqual(results.on_networks_that_fit([second, third]), [second, third])
 
     def test_a_refused_request_is_never_scored(self):
         with self.assertRaises(models.RequestRefused):
@@ -224,7 +271,7 @@ class Command(InFolder):
 
     def args(self, **changes):
         given = {"tasks": "T1", "models": "ollama:m:1", "arms": "no-tools", "nets": self.out, "out": self.out, "smoke": True,
-                 "limit": 2, "tier": "small-local", "num_ctx": 4096, "max_output": 50, "paid_approval": None}
+                 "limit": 2, "tier": "small-local", "num_ctx": None, "max_output": None, "paid_approval": None}
         return argparse.Namespace(**{**given, **changes})
 
     def run_it(self, **changes):
@@ -239,14 +286,45 @@ class Command(InFolder):
                              "/api/chat": [(200, ollama_reply(ANSWER))]})
         self.addCleanup(server.close)
         with mock.patch.object(models, "OLLAMA_URL", server.url):
-            self.assertEqual(self.run_it(), 4)                   # two items at temperature 0, one of them twice more
-            self.assertEqual(self.run_it(), 0)
+            limits = {"num_ctx": 4096, "max_output": 50}
+            self.assertEqual(self.run_it(**limits), 4)           # two items at temperature 0, one of them twice more
+            self.assertEqual(self.run_it(**limits), 0)
         lines = self.lines("smoke-T1.jsonl")
         self.assertEqual({(l["seed"], l["temperature"]) for l in lines}, {(1, 0), (2, 0.7), (3, 0.7)})
         self.assertEqual(lines[0]["settings"], {"temperature": 0, "seed": 1, "num_ctx": 4096, "num_predict": 50, "timeout_s": 1800})
         self.assertEqual((lines[0]["model_digest"], lines[0]["provider_version"]), ("abc", "ollama 0.40.25"))
         chats = [r["body"]["options"]["seed"] for r in server.requests if r["path"] == "/api/chat"]
-        self.assertEqual(chats, [1, 1, 2, 3])
+        self.assertEqual(chats, [1, 1, 1, 2, 3])                 # the first one loads the model
+
+    def test_a_measured_run_needs_its_arms_together_and_a_measured_time_limit(self):
+        measured = {"smoke": False, "limit": None, "models": "ollama:qwen3:8b", "tier": None}
+        with mock.patch.object(runner, "check_frozen", lambda: "a" * 40), \
+                mock.patch("urllib.request.urlopen", side_effect=AssertionError("a call was made")):
+            for changes, why in (({"arms": "mcp"}, "run together"), ({"arms": "engine,mcp-min"}, "no time limit"),
+                                 ({"arms": ""}, "no time limit"), ({"num_ctx": 9}, "--num-ctx"), ({"max_output": 9}, "--max-output")):
+                with self.assertRaisesRegex(runner.Stop, why):
+                    self.run_it(**{**measured, **changes})
+
+    def test_t3_allows_a_longer_reply(self):
+        made = []
+
+        def cells(self, task, names, items, identity, plan, make):
+            made.append((task, make(1, 0).settings()["num_predict"]))
+            return 0
+        with mock.patch.object(runner.Runner, "cells", cells), \
+                mock.patch.object(models.OllamaModel, "identity", lambda self: dict(IDENTITY)):
+            self.run_it(tasks="T1,T3")
+        self.assertEqual(made, [("T1", 12000), ("T3", 24000)])
+
+    def test_the_time_limit_is_twice_the_longest_prompt_and_a_full_reply(self):
+        seconds = 10 ** 9
+        server = FakeServer({"/api/chat": [(200, ollama_reply(ANSWER)), (200, ollama_reply(
+            ANSWER, eval_count=100, prompt_eval_duration=100 * seconds, eval_duration=5 * seconds))]})
+        self.addCleanup(server.close)
+        args = argparse.Namespace(nets=self.out, models="ollama:m:1")
+        with mock.patch.object(runner, "check_prepared"), mock.patch.object(runner, "load_items", lambda *a: items(2)), \
+                mock.patch.object(models, "OLLAMA_URL", server.url):
+            self.assertEqual(runner.timing(args, log=lambda *a: None), {"m:1": 2640})      # 2 * (100 + 24000 / 20), whole minutes
 
     def test_what_cannot_run_is_refused_before_any_call(self):
         with mock.patch("urllib.request.urlopen", side_effect=AssertionError("a call was made")):
@@ -272,7 +350,7 @@ class Tasks(InFolder):
 
     def cell(self, task, arm, item, replies):
         r = runner.Runner(self.out, FACTS, log=lambda *a: None)
-        r.cells(task, arm, [item], IDENTITY, [(1, 0, item.id)], Scripted(replies))
+        r.cells(task, [arm], [item], IDENTITY, [(1, 0, item.id)], Scripted(replies))
         return self.lines(task + ".jsonl")[0]
 
     def test_a_t3_line(self):

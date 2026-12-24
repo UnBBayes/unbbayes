@@ -133,9 +133,12 @@ class Tiers(unittest.TestCase):
                 + [good(model_id="claude-sonnet-5-5", correct=c) for c in (True, True, True, False)]
                 + [good(model_id="llama3.3:70b", provider="ollama", tier="mid-open", correct=True)])
 
+    def test_h2_levels_go_by_the_measured_treewidth(self):
+        self.assertEqual([results.treewidth_level(w) for w in (2, 4, 5, 9, 10, 14)], ["easy", "easy", None, None, "hard", "hard"])
+
     def test_the_table_is_per_tier_and_model_with_no_overall_row(self):
         table = results.accuracy_table(self.lines())
-        self.assertEqual(table[("small-local", "qwen3:8b", "T1", "mcp")], {"n": 3, "correct": 1, "accuracy": 1 / 3})
+        self.assertEqual(table[("small-local", "qwen3:8b", "T1", "mcp")], {"n": 3, "correct": 1, "excluded": 0, "accuracy": 1 / 3})
         self.assertEqual(table[("frontier", "claude-sonnet-5-5", "T1", "mcp")]["accuracy"], 0.75)
         self.assertEqual(len(table), 3)
         self.assertTrue(all(len(key) == 4 for key in table))
