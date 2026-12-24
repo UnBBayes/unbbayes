@@ -724,10 +724,10 @@ The algorithm can be stopped: true
 With a limit of 1 ms:
   stopped, no answer
 With a limit of 600000 ms:
-  Hi      13.91 %
-  Low      4.37 %
-  Medium   7.14 %
-  Un      74.58 %
+  Hi      13.75 %
+  Low      4.76 %
+  Medium   7.05 %
+  Un      74.43 %
 ```
 
 The second answer is the first program's: a stopped query leaves nothing behind, and the same model can be asked again.
@@ -741,8 +741,8 @@ The second answer is the first program's: a stopped query leaves nothing behind,
   filling the knowledge base, before the SSBN, and compiling the network, after it
   ([#2913](https://github.com/UnBBayes/unbbayes/issues/2913)). If the time runs out during one of them, the query stops
   when that step ends. Compiling a large SSBN can take several seconds.
-- **`HeadlessMebn` is different.** Its time limit (`timeoutMillis`) gives your program back the control, but the
-  query goes on in the background until it ends.
+- **`HeadlessMebn` is different.** Its time limit (`timeoutMillis`) returns control to your program, but the query
+  goes on in the background. The next call waits until the old query ends.
 
 ## Next steps
 

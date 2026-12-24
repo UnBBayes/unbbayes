@@ -726,10 +726,10 @@ The algorithm can be stopped: true
 With a limit of 1 ms:
   stopped, no answer
 With a limit of 600000 ms:
-  Hi      13.91 %
-  Low      4.37 %
-  Medium   7.14 %
-  Un      74.58 %
+  Hi      13.75 %
+  Low      4.76 %
+  Medium   7.05 %
+  Un      74.43 %
 ```
 
 A segunda resposta é a do primeiro programa: uma consulta parada não deixa nada para trás, e o mesmo modelo pode ser
@@ -741,12 +741,12 @@ consultado de novo.
   **Cancelar** muda.
 - **Quais algoritmos podem parar.** `isQueryCancellable()` diz se o escolhido pode. O Algoritmo Padrão (*Default
   Algorithm*) pode. O Noisy-MAX e a amostragem de Gibbs ainda não: eles ignoram o sinal e rodam até o fim.
-- **Quando para.** Enquanto a SSBN e as suas tabelas são montadas, quase na hora. Dois passos não olham o sinal:
-  preencher a base de conhecimento, antes da SSBN, e compilar a rede, depois dela
+- **Quando para.** Enquanto a SSBN e as suas tabelas são montadas, quase imediatamente. Dois passos não olham o
+  sinal: preencher a base de conhecimento, antes da SSBN, e compilar a rede, depois dela
   ([#2913](https://github.com/UnBBayes/unbbayes/issues/2913)). Se o tempo acaba durante um deles, a consulta para quando
   esse passo termina. Compilar uma SSBN grande pode levar vários segundos.
 - **`HeadlessMebn` é diferente.** O limite de tempo dele (`timeoutMillis`) devolve o controle ao seu programa, mas a
-  consulta continua em segundo plano até terminar.
+  consulta continua em segundo plano. A próxima chamada espera até que a consulta antiga termine.
 
 ## Próximos passos
 
