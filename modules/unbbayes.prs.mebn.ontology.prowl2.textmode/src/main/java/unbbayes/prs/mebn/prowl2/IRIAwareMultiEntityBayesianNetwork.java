@@ -4,12 +4,16 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import javax.annotation.Nonnull;
 
 import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.OWLOntology;
 
+import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIStorageImplementorDecorator;
 import unbbayes.prs.mebn.Argument;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
 
@@ -70,6 +74,36 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 */
 	public static MultiEntityBayesianNetwork getInstance(String name) {
 		return new IRIAwareMultiEntityBayesianNetwork(name);
+	}
+
+	/**
+	 * The OWL property of each node, how its arguments fit, and what the ontology imports: without this, UnBBayes would close
+	 * the window without a question after only one of these was changed (#2217). A MEBN before 1.25.0 doesn't ask for it.
+	 */
+	protected Object getFormatContent() {
+		Map<String, Object> content = new HashMap<String, Object>();
+		for (MFrag mfrag : getDomainMFragList()) {
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				content.put("property/" + node.getName(), getDefineUncertaintyFromMEBN(this, node));
+				for (Argument argument : node.getArgumentList()) {
+					String key = "/" + node.getName() + "/" + argument.getArgNumber();
+					content.put("subject" + key, copy(getIsSubjectFromMEBN(this, argument)));
+					content.put("object" + key, copy(getIsObjectFromMEBN(this, argument)));
+				}
+			}
+		}
+		if (getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
+			OWLOntology ontology = ((IOWLAPIStorageImplementorDecorator) getStorageImplementor()).getAdaptee();
+			if (ontology != null) {
+				content.put("imports", ontology.importsDeclarations().collect(Collectors.toSet()));
+			}
+		}
+		return content;
+	}
+
+	/** @return a set of its own, because the maps' collections change; an argument that nothing is said about may have none or an empty one */
+	private static Collection<IRI> copy(Collection<IRI> some) {
+		return some == null ? new HashSet<IRI>() : new HashSet<IRI>(some);
 	}
 
 //	/* (non-Javadoc)

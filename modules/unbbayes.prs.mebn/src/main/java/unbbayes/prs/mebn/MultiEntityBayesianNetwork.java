@@ -186,6 +186,16 @@ public class MultiEntityBayesianNetwork extends Network {
 		return savedContent != null && !contentNow().equals(savedContent);
 	}
 
+	/**
+	 * What the model holds only because of its file format, such as the OWL properties of PR-OWL 2, for
+	 * {@link #hasUnsavedChanges()}. A format with a kind of model of its own overrides this.
+	 *
+	 * @return a value that later changes of the model don't change, and with equals by content; null if there is nothing
+	 */
+	protected Object getFormatContent() {
+		return null;
+	}
+
 	/** @return what the model holds; a model that can't be read counts as changed, so that nothing is lost silently */
 	private MTheoryContent contentNow() {
 		try {

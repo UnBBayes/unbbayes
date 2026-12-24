@@ -3,8 +3,11 @@ package unbbayes.gui.mebn.editor;
 import java.awt.BorderLayout;
 import java.io.File;
 import java.io.IOException;
+import java.util.List;
+import java.util.ResourceBundle;
 
 import javax.swing.JInternalFrame;
+import javax.swing.JOptionPane;
 import javax.swing.plaf.basic.BasicHTML;
 
 import unbbayes.controller.mebn.MEBNController;
@@ -15,10 +18,12 @@ import unbbayes.gui.UnBBayesFrame;
 import unbbayes.gui.mebn.OpenedModelMessage;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.io.BaseIO;
-import unbbayes.io.mebn.UbfIO;
+import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.util.ResourceController;
 import unbbayes.util.extension.UnBBayesModule;
+import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 
 /**
  * The window of the new MEBN editor in UnBBayes' main window. The editor itself is {@link MEBNEditor}.
@@ -30,7 +35,8 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 	private static final long serialVersionUID = 1L;
 
 	private final transient Words words = new Words();
-	private final transient BaseIO io = new WindowIO();
+	private final transient UnBBayesPluginContextHolder holder;
+	private final transient ModelFormats io;
 	private final MEBNEditor editor;
 
 	/** A window with a new model, which has no MFrag. */
@@ -40,8 +46,16 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 
 	/** @param model the model to edit */
 	public MEBNEditorWindow(MultiEntityBayesianNetwork model) {
+		this(model, UnBBayesPluginContextHolder.newInstance());
+	}
+
+	/** @param holder has the plug-ins; a test has its own */
+	MEBNEditorWindow(MultiEntityBayesianNetwork model, UnBBayesPluginContextHolder holder) {
 		super(asText(model.getName()));
-		editor = new MEBNEditor(model, this::openExample, this::openInClassicEditor);
+		this.holder = holder;
+		io = new ModelFormats(this::save, holder);
+		editor = new MEBNEditor(model, this::openExample, this::openInClassicEditor,
+				ResourceController.newInstance().getDefaultLocale(), holder);
 		editor.setOpenAnswer(this::openAnswer);
 		setLayout(new BorderLayout());
 		add(editor, BorderLayout.CENTER);
@@ -63,31 +77,22 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 	 * Writes the model as the user sees it: with the text that is typed in the table windows, and with the nodes where the canvas
 	 * shows them.
 	 */
-	private class WindowIO extends UbfIO {
-
-		@Override
-		public void save(File output, Graph net) throws IOException {
-			if (!editor.savesNow()) {
-				throw new IOException(words.get("saveWaits")); // the main window shows it
-			}
-			if (!editor.isPaused()) { // else nothing is typed that isn't in the model: that was asked before the question
-				editor.applyTables();
-			}
-			Runnable undo = editor.writeShownPlaces();
-			boolean saved = false;
-			try {
-				super.save(output, net);
-				saved = true;
-			} finally {
-				if (!saved) {
-					undo.run();
-				}
-			}
+	private void save(ModelFormats.Write write) throws IOException {
+		if (!editor.savesNow()) {
+			throw new IOException(words.get("saveWaits")); // the main window shows it
 		}
-
-		@Override
-		protected boolean claimsUbfVersion(double declared) {
-			return super.claimsUbfVersion(declared); // a subclass that doesn't say so is taken for one that reads every version
+		if (!editor.isPaused()) { // else nothing is typed that isn't in the model: that was asked before the question
+			editor.applyTables();
+		}
+		Runnable undo = editor.writeShownPlaces();
+		boolean saved = false;
+		try {
+			write.run();
+			saved = true;
+		} finally {
+			if (!saved) {
+				undo.run();
+			}
 		}
 	}
 
@@ -183,17 +188,37 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 	/** @return a new window with the file's model. This window is disposed of */
 	@Override
 	public UnBBayesModule openFile(File file) throws IOException {
-		Graph graph = io.load(file);
+		Graph graph;
+		try {
+			graph = io.load(file);
+		} catch (FileExtensionIODelegator.MoreThanOneCompatibleIOException several) {
+			BaseIO chosen = askFormat(several.getIOs());
+			if (chosen == null) {
+				dispose();
+				return null; // the main window takes it that the user cancelled
+			}
+			graph = chosen.load(file);
+		}
 		if (!(graph instanceof MultiEntityBayesianNetwork)) {
 			throw new IOException(words.get("notAModel", file.getName()));
 		}
-		MEBNEditorWindow window = new MEBNEditorWindow((MultiEntityBayesianNetwork) graph);
+		MEBNEditorWindow window = new MEBNEditorWindow((MultiEntityBayesianNetwork) graph, holder);
+		window.io.openedBy(io);
 		window.setTitle(((MultiEntityBayesianNetwork) graph).getName() + " \u2014 " + file.getName());
 		window.setFile(file);
 		window.editor.sayOpened(file.getName());
 		dispose();
 		OpenedModelMessage.showFor(window, (MultiEntityBayesianNetwork) graph);
 		return window;
+	}
+
+	/** Asks which format to read a file in, with the question of the classic editor. @return null if the user cancelled */
+	BaseIO askFormat(List<BaseIO> formats) {
+		ResourceBundle main = ResourceController.newInstance().getBundle(unbbayes.gui.resources.GuiResources.class.getName());
+		String[] names = FileExtensionIODelegator.getNamesFromIOs(formats);
+		Object chosen = JOptionPane.showInputDialog(this, main.getString("IOConflictMessage"), main.getString("IOConflictTitle"),
+				JOptionPane.INFORMATION_MESSAGE, null, names, names[0]);
+		return chosen == null ? null : FileExtensionIODelegator.findIOByName(formats, (String) chosen);
 	}
 
 	@Override
