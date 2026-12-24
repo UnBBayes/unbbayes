@@ -190,6 +190,9 @@
          "is": "value",
          "rows": 3
         }
+       ],
+       "can_depend_on": [
+        "Sale.Paid"
        ]
       },
       {
@@ -232,12 +235,15 @@
          "is": "value",
          "rows": 14
         }
+       ],
+       "can_depend_on": [
+        "Shop.Size"
        ]
       }
      ],
      "dates": []
     },
-    "left_out": "table,row,key,reason\n"
+    "left_out": "table,row,key,reason,why\n"
    }
   ]
  },
@@ -646,6 +652,10 @@
          "is": "value",
          "rows": 3
         }
+       ],
+       "can_depend_on": [
+        "Sale.Paid",
+        "Line.Kind"
        ]
       },
       {
@@ -693,6 +703,10 @@
          "is": "missing",
          "rows": 2
         }
+       ],
+       "can_depend_on": [
+        "Shop.Size",
+        "Line.Kind"
        ]
       },
       {
@@ -735,12 +749,16 @@
          "is": "value",
          "rows": 10
         }
+       ],
+       "can_depend_on": [
+        "Shop.Size",
+        "Sale.Paid"
        ]
       }
      ],
      "dates": []
     },
-    "left_out": "table,row,key,reason\nSale,4,c3,Shop is empty\nSale,5,c4,Shop is empty\nSale,6,c5,\"Shop names s9, which isn't in Shop\"\nLine,4,l3,it belongs to a row of Sale that is left out\nLine,5,l4,it belongs to a row of Sale that is left out\nLine,6,l5,it belongs to a row of Sale that is left out\n"
+    "left_out": "table,row,key,reason,why\nSale,4,c3,Shop is empty,\"{\"\"code\"\": \"\"empty\"\", \"\"columns\"\": [\"\"Shop\"\"]}\"\nSale,5,c4,Shop is empty,\"{\"\"code\"\": \"\"empty\"\", \"\"columns\"\": [\"\"Shop\"\"]}\"\nSale,6,c5,\"Shop names s9, which isn't in Shop\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Shop\"\"], \"\"value\"\": \"\"s9\"\", \"\"table\"\": \"\"Shop\"\"}\"\nLine,4,l3,it belongs to a row of Sale that is left out,\"{\"\"code\"\": \"\"belongs\"\", \"\"table\"\": \"\"Sale\"\"}\"\nLine,5,l4,it belongs to a row of Sale that is left out,\"{\"\"code\"\": \"\"belongs\"\", \"\"table\"\": \"\"Sale\"\"}\"\nLine,6,l5,it belongs to a row of Sale that is left out,\"{\"\"code\"\": \"\"belongs\"\", \"\"table\"\": \"\"Sale\"\"}\"\n"
    },
    {
     "choices": [
@@ -1024,6 +1042,9 @@
        "match": 21,
        "used": false,
        "reason": "you chose to keep the rows and not use this link",
+       "why": {
+        "code": "drop-link"
+       },
        "parts": [
         {
          "column": "Shop",
@@ -1093,7 +1114,8 @@
          "is": "value",
          "rows": 3
         }
-       ]
+       ],
+       "can_depend_on": []
       },
       {
        "table": "Sale",
@@ -1140,6 +1162,9 @@
          "is": "missing",
          "rows": 2
         }
+       ],
+       "can_depend_on": [
+        "Line.Kind"
        ]
       },
       {
@@ -1182,12 +1207,15 @@
          "is": "value",
          "rows": 12
         }
+       ],
+       "can_depend_on": [
+        "Sale.Paid"
        ]
       }
      ],
      "dates": []
     },
-    "left_out": "table,row,key,reason\n"
+    "left_out": "table,row,key,reason,why\n"
    }
   ]
  },
@@ -1365,7 +1393,7 @@
      "columns": [],
      "dates": []
     },
-    "left_out": "table,row,key,reason\n"
+    "left_out": "table,row,key,reason,why\n"
    },
    {
     "choices": [
@@ -1543,7 +1571,7 @@
      "columns": [],
      "dates": []
     },
-    "left_out": "table,row,key,reason\n"
+    "left_out": "table,row,key,reason,why\n"
    },
    {
     "choices": [
@@ -1741,7 +1769,7 @@
      "columns": [],
      "dates": []
     },
-    "left_out": "table,row,key,reason\n"
+    "left_out": "table,row,key,reason,why\n"
    },
    {
     "choices": [
@@ -1945,6 +1973,9 @@
        "match": null,
        "used": false,
        "reason": "it is only proposed; name it in the table's links to use it",
+       "why": {
+        "code": "only-proposed"
+       },
        "if_not_a_link": []
       }
      ],
@@ -1980,7 +2011,8 @@
          "is": "value",
          "rows": 3
         }
-       ]
+       ],
+       "can_depend_on": []
       },
       {
        "table": "Reading",
@@ -2022,12 +2054,13 @@
          "is": "value",
          "rows": 4
         }
-       ]
+       ],
+       "can_depend_on": []
       }
      ],
      "dates": []
     },
-    "left_out": "table,row,key,reason\n"
+    "left_out": "table,row,key,reason,why\n"
    },
    {
     "choices": [
@@ -2293,6 +2326,9 @@
          "is": "value",
          "rows": 3
         }
+       ],
+       "can_depend_on": [
+        "Reading.Heat"
        ]
       },
       {
@@ -2335,12 +2371,15 @@
          "is": "value",
          "rows": 4
         }
+       ],
+       "can_depend_on": [
+        "Machine.Age"
        ]
       }
      ],
      "dates": []
     },
-    "left_out": "table,row,key,reason\n"
+    "left_out": "table,row,key,reason,why\n"
    },
    {
     "choices": [
@@ -2564,7 +2603,8 @@
          "is": "value",
          "rows": 3
         }
-       ]
+       ],
+       "can_depend_on": []
       },
       {
        "table": "Reading",
@@ -2606,12 +2646,13 @@
          "is": "value",
          "rows": 4
         }
-       ]
+       ],
+       "can_depend_on": []
       }
      ],
      "dates": []
     },
-    "left_out": "table,row,key,reason\n"
+    "left_out": "table,row,key,reason,why\n"
    },
    {
     "choices": [
@@ -2879,7 +2920,7 @@
      "columns": [],
      "dates": []
     },
-    "left_out": "table,row,key,reason\nReading,1,m0 + d0,\"Day names d0, which isn't in Machine\"\nReading,2,m1 + d0,\"Day names d0, which isn't in Machine\"\nReading,3,m2 + d0,\"Day names d0, which isn't in Machine\"\nReading,4,m3 + d0,\"Day names d0, which isn't in Machine\"\nReading,5,m4 + d0,\"Day names d0, which isn't in Machine\"\nReading,6,m5 + d0,\"Day names d0, which isn't in Machine\"\nReading,7,m0 + d1,\"Day names d1, which isn't in Machine\"\nReading,8,m1 + d1,\"Day names d1, which isn't in Machine\"\nReading,9,m2 + d1,\"Day names d1, which isn't in Machine\"\nReading,10,m3 + d1,\"Day names d1, which isn't in Machine\"\nReading,11,m4 + d1,\"Day names d1, which isn't in Machine\"\nReading,12,m5 + d1,\"Day names d1, which isn't in Machine\"\nReading,13,m0 + d2,\"Day names d2, which isn't in Machine\"\nReading,14,m1 + d2,\"Day names d2, which isn't in Machine\"\nReading,15,m2 + d2,\"Day names d2, which isn't in Machine\"\nReading,16,m3 + d2,\"Day names d2, which isn't in Machine\"\nReading,17,m4 + d2,\"Day names d2, which isn't in Machine\"\nReading,18,m5 + d2,\"Day names d2, which isn't in Machine\"\n"
+    "left_out": "table,row,key,reason,why\nReading,1,m0 + d0,\"Day names d0, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d0\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,2,m1 + d0,\"Day names d0, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d0\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,3,m2 + d0,\"Day names d0, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d0\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,4,m3 + d0,\"Day names d0, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d0\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,5,m4 + d0,\"Day names d0, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d0\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,6,m5 + d0,\"Day names d0, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d0\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,7,m0 + d1,\"Day names d1, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d1\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,8,m1 + d1,\"Day names d1, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d1\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,9,m2 + d1,\"Day names d1, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d1\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,10,m3 + d1,\"Day names d1, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d1\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,11,m4 + d1,\"Day names d1, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d1\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,12,m5 + d1,\"Day names d1, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d1\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,13,m0 + d2,\"Day names d2, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d2\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,14,m1 + d2,\"Day names d2, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d2\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,15,m2 + d2,\"Day names d2, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d2\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,16,m3 + d2,\"Day names d2, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d2\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,17,m4 + d2,\"Day names d2, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d2\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,18,m5 + d2,\"Day names d2, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d2\"\", \"\"table\"\": \"\"Machine\"\"}\"\n"
    },
    {
     "choices": [
@@ -3089,12 +3130,13 @@
          "is": "value",
          "rows": 3
         }
-       ]
+       ],
+       "can_depend_on": []
       }
      ],
      "dates": []
     },
-    "left_out": "table,row,key,reason\n"
+    "left_out": "table,row,key,reason,why\n"
    }
   ]
  },
@@ -3302,6 +3344,9 @@
        "match": null,
        "used": false,
        "reason": "it is only proposed; name it in the table's links to use it",
+       "why": {
+        "code": "only-proposed"
+       },
        "if_not_a_link": [
         {
          "column": "Machine",
@@ -3326,6 +3371,9 @@
        "match": null,
        "used": false,
        "reason": "it is only proposed; name it in the table's links to use it",
+       "why": {
+        "code": "only-proposed"
+       },
        "if_not_a_link": [
         {
          "column": "Owner",
@@ -3370,7 +3418,8 @@
          "is": "value",
          "rows": 3
         }
-       ]
+       ],
+       "can_depend_on": []
       },
       {
        "table": "Owner",
@@ -3402,7 +3451,8 @@
          "is": "value",
          "rows": 4
         }
-       ]
+       ],
+       "can_depend_on": []
       },
       {
        "table": "Repair",
@@ -3454,12 +3504,13 @@
          "is": "value",
          "rows": 8
         }
-       ]
+       ],
+       "can_depend_on": []
       }
      ],
      "dates": []
     },
-    "left_out": "table,row,key,reason\n"
+    "left_out": "table,row,key,reason,why\n"
    },
    {
     "choices": [
@@ -3755,6 +3806,10 @@
          "is": "value",
          "rows": 3
         }
+       ],
+       "can_depend_on": [
+        "Owner.City",
+        "Repair.Cost"
        ]
       },
       {
@@ -3787,6 +3842,10 @@
          "is": "value",
          "rows": 4
         }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Repair.Cost"
        ]
       },
       {
@@ -3839,12 +3898,16 @@
          "is": "value",
          "rows": 8
         }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Owner.City"
        ]
       }
      ],
      "dates": []
     },
-    "left_out": "table,row,key,reason\n"
+    "left_out": "table,row,key,reason,why\n"
    }
   ]
  },
@@ -4158,6 +4221,9 @@
        "match": null,
        "used": false,
        "reason": "it is only proposed; name it in the table's links to use it",
+       "why": {
+        "code": "only-proposed"
+       },
        "if_not_a_link": [
         {
          "column": "Machine",
@@ -4193,6 +4259,9 @@
        "match": null,
        "used": false,
        "reason": "it is only proposed; name it in the table's links to use it",
+       "why": {
+        "code": "only-proposed"
+       },
        "if_not_a_link": [
         {
          "column": "Machine",
@@ -4251,7 +4320,8 @@
          "is": "value",
          "rows": 3
         }
-       ]
+       ],
+       "can_depend_on": []
       },
       {
        "table": "Reading",
@@ -4293,7 +4363,8 @@
          "is": "value",
          "rows": 4
         }
-       ]
+       ],
+       "can_depend_on": []
       },
       {
        "table": "Repair",
@@ -4345,12 +4416,13 @@
          "is": "value",
          "rows": 12
         }
-       ]
+       ],
+       "can_depend_on": []
       }
      ],
      "dates": []
     },
-    "left_out": "table,row,key,reason\n"
+    "left_out": "table,row,key,reason,why\n"
    }
   ]
  },
@@ -4377,7 +4449,12 @@
       {
        "file": "Shop.csv",
        "line": 4,
-       "reason": "the line has 3 cells and the header has 2"
+       "reason": "the line has 3 cells and the header has 2",
+       "why": {
+        "code": "cells",
+        "cells": 3,
+        "header": 2
+       }
       }
      ],
      "files_not_listed": [],
@@ -4389,7 +4466,7 @@
      "columns": [],
      "dates": []
     },
-    "left_out": "table,row,key,reason\n"
+    "left_out": "table,row,key,reason,why\n"
    }
   ]
  },
@@ -4411,7 +4488,10 @@
       {
        "file": "mine",
        "line": null,
-       "reason": "there are no CSV files in this folder"
+       "reason": "there are no CSV files in this folder",
+       "why": {
+        "code": "no-csv"
+       }
       }
      ],
      "files_not_listed": [],
@@ -4423,7 +4503,7 @@
      "columns": [],
      "dates": []
     },
-    "left_out": "table,row,key,reason\n"
+    "left_out": "table,row,key,reason,why\n"
    }
   ]
  }

@@ -16,6 +16,7 @@ on the "Unreleased" heading.
 | 736 | `load_data`, `learn_network` and `fit_cpts` say when to use them and list the shape of their results, and `fit_cpts` warns that a high `prior_weight` on a wrong model makes the numbers worse. Without UnBBayes Learning, the server's instructions say that it isn't installed and how to add it. The MCP tutorial has a new step 11, in English and Portuguese. |
 | 1981 | An optional call log: `--call-log FILE`, `UNBBAYES_MCP_CALL_LOG` or the extension's *Call log file* setting adds one JSON line per tool call (time, tool, status, duration, the arguments' names). Off by default. The answers are never written, and the arguments' values only with `--call-log-args`. A file that can't be written gives a warning and stops nothing. |
 | 1010 | A worked example, EN and PT (`docs/tutorials/mcp-expert-data.md`): an expert's arcs and 100 deliveries together answer better than either alone, how much data is enough, and what a forgotten arc does. The tests run its calls and compare its numbers (`mcp/eval/demo_expert_data.py`). |
+| 2228 | The MCP tutorial, EN and PT, has the steps it lacked: a second test result and one you aren't sure of (`bayes_update`), the skill, the ready-made requests, and the server behind a tunnel for the ChatGPT app. |
 
 ### Bugs fixed
 

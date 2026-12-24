@@ -1,6 +1,7 @@
 """Tests of demo_expert_data.py that need no server: python3 -m unittest test_demo_expert_data, in mcp/eval."""
 import json
 import unittest
+from unittest import mock
 
 import demo_expert_data as demo
 
@@ -30,6 +31,13 @@ class DemoExpertDataTest(unittest.TestCase):
         self.assertEqual(1, len(demo.page_faults(page, [[14.3]])))
         self.assertEqual(1, len(demo.page_faults(page, [[14.1], [2.0]])))
         self.assertEqual(1, len(demo.page_faults(page.replace("10}", "100}"), [[14.1]])))
+
+    def test_a_server_that_cannot_learn_gets_one_sentence(self):
+        old = mock.Mock(tools=lambda: [{"name": "query"}])
+        for start in (mock.Mock(side_effect=ValueError), mock.Mock(return_value=old)):      # no jar there; no Learning
+            with mock.patch.object(demo.run_eval, "Mcp", start), mock.patch.object(demo.run_eval, "JAR", ""):
+                with self.assertRaisesRegex(SystemExit, "folder/unbbayes-mcp.jar. Is .* 1.4.0 or later"):
+                    demo.Tools("root", "folder")
 
     def test_questions_without_an_answer_are_left_out(self):
         self.assertAlmostEqual(10, demo.off([[None, 0.4], [None, 0.6]], [0.9, 0.5]))

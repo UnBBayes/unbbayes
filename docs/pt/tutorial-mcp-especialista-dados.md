@@ -72,7 +72,7 @@ uma. A tabela mostra a distância média entre as respostas e as certas, em pont
 - **Com poucos dados, use os dois.** Com 50 entregas, os dados sozinhos erram mais que o especialista.
 - **Com muitos dados, os palpites deixam de pesar.** A partir de umas 1.000 entregas, os dois jeitos dão quase no mesmo.
 - **Aqui os dados sozinhos tiveram ajuda:** o `learn_network` recebeu a ordem das causas. E, com poucas entregas, às vezes ele
-  ficou sem resposta, porque a tabela não tinha nenhum endereço errado. A média deixa essas perguntas de fora.
+  ficou sem resposta, porque a tabela não tinha nenhum endereço errado, ou nenhuma reclamação. A média deixa essas perguntas de fora.
 
 ## Quando dá errado
 

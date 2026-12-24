@@ -1,10 +1,11 @@
 # O Assistente UnBBayes
 
 !!! warning "Prévia"
-    O assistente é novo e ainda não está numa versão lançada (issues #488 e #489). Ele precisa
-    de um modelo de linguagem, no seu computador ou num serviço na nuvem, e pode errar. Os
-    números são todos calculados pelo UnBBayes. Se o assistente citar um número que nenhuma
-    ferramenta do UnBBayes produziu, o painel marca o número em vermelho.
+    O assistente é novo e ainda não está numa versão lançada (issues #488 e #489). Ele precisa de
+    um modelo de linguagem, no seu computador ou num serviço na nuvem, e pode errar. O UnBBayes
+    calcula as probabilidades com os números das tabelas da rede. Numa tabela que o assistente
+    preenche, eles são estimativas dele. Se o assistente citar um número que nenhuma ferramenta do
+    UnBBayes produziu, o painel marca o número em vermelho.
 
 O assistente é um ajudante prático ao lado do editor, que trabalha na sua janela. Ele monta
 ou corrige a sua rede, preenche tabelas e mostra como as evidências mudam as probabilidades,
@@ -50,11 +51,19 @@ leem como botões. Elas somem quando você envia uma mensagem, e **Nova conversa
 
 Se nenhuma rede estiver aberta, o assistente começa uma nova. Peça, por exemplo: "Monte uma rede
 sobre por que a grama está molhada: chuva ou irrigador." Ele cria os nós e as setas, preenche cada
-tabela com estimativas próprias e mostra o resultado na janela, compilado, com as barras. Depois
-diz o que fez: uma lista **O que preenchi**, com cada tabela em palavras; uma linha **Experimente**
-com algo para clicar; e uma pergunta, se você quer mudar algum número, acrescentar um nó ou passar
-pelas tabelas passo a passo. As estimativas ficam marcadas como do assistente (fonte *llm*); mude
-qualquer uma no editor de tabelas ou pedindo a ele.
+tabela com estimativas próprias e mostra o resultado na janela, compilado, com as barras. Depois diz
+o que fez, em geral com uma lista **O que preenchi**, com cada tabela em palavras; uma linha
+**Experimente** com algo para clicar; e uma pergunta, se você quer mudar algum número, acrescentar
+um nó ou passar pelas tabelas passo a passo. As estimativas ficam marcadas como do assistente (fonte
+*llm*); mude qualquer uma no editor de tabelas ou pedindo a ele.
+
+**Olhe cada tabela antes de usar a rede.** Os números são sempre estimativas do próprio assistente,
+mesmo quando ele não avisa. Leia-os na rede, não na resposta. Um modelo pode preencher números que
+não fazem sentido, e a rede compila mesmo assim. Clique em **Retornar ao modo de edição** e depois
+no nó. Na rede da grama molhada, a chance de a grama estar molhada com chuva e irrigador tem de ser
+pelo menos tão alta quanto com só um dos dois. Se não for, digite você mesmo os
+números certos na tabela. Quando você pede para mudar uma linha, o assistente às vezes muda outras
+tabelas também.
 
 Um modelo pequeno às vezes para antes de preencher todas as tabelas. O assistente então o manda
 terminar, até cinco vezes, e ele mesmo organiza e compila a rede se só faltar isso. Se mesmo assim a
