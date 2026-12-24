@@ -99,6 +99,27 @@ public class ScriptErrorsTest {
 		assertTrue("another compiler", ScriptErrors.warnings(new IdentityNodeCompiler(), node, script).isEmpty());
 	}
 
+	/** A script with the marker is checked as LPD 2, and a part that isn't built yet is an error with a place (#2594). */
+	@Test
+	public void aScriptInLpd2() throws Exception {
+		JTextArea editor = new JTextArea("lpd2 case { any { st : HarmPotentail(st, t) } -> { Un: mean { st : 1 } }; else -> Loww }");
+		List<LpdDiagnostic> errors = errorsOf(editor.getText());
+		String[] selected = { "HarmPotentail", "mean", "Loww" };
+		assertEquals(selected.length, errors.size());
+		for (int i = 0; i < selected.length; i++) {
+			ScriptErrors.select(editor, errors.get(i));
+			assertEquals(selected[i], editor.getSelectedText());
+		}
+
+		String script = "lpd2 case { any { st : st = ST99 and HarmPotential(st, t) } -> Un; else -> Low }";
+		ICompiler compiler = Compiler.getInstance(node);
+		compiler.init(script);
+		compiler.parse();
+		List<LpdDiagnostic> warnings = ScriptErrors.warnings(compiler, node, script);
+		assertEquals(1, warnings.size());
+		assertEquals("ST99", script.substring(warnings.get(0).getStart(), warnings.get(0).getEnd()));
+	}
+
 	/** The script compiled, so the editor must say so and not show the check's own failure as an error in it (#3161). */
 	@Test
 	public void aFailureOfTheWarningCheckGivesNoWarnings() throws Exception {
