@@ -94,6 +94,8 @@ rede, 1000 por padrão).
 - **Nova rede** começa uma rede vazia.
 - **Abrir um arquivo…** (ou soltar um arquivo na página) importa um `.net` do Hugin, um `.dne` do Netica
   ou um arquivo XMLBIF `.xml`.
+- **Da galeria ou de uma URL…** abre um modelo clássico ou um arquivo na web
+  ([veja abaixo](#abrir-um-modelo-da-galeria-ou-um-arquivo-na-web)).
 - **Exemplos** abre uma cópia da Clínica de tórax (Asia), do Irrigador, da Prospecção de petróleo ou de Alarm.
   Cada visitante recebe uma cópia só sua: o que você informa ou muda nunca aparece para outro visitante
   que abra o mesmo exemplo. Abrir o mesmo exemplo de novo neste navegador reabre a sua cópia enquanto você
@@ -110,6 +112,21 @@ rede, 1000 por padrão).
   em que ele roda. Inclua-as ao relatar um problema.
 
 ![A linha de uma rede excluída oferece Restaurar](../assets/user-guide/web-pt/delete.png)
+
+### Abrir um modelo da galeria ou um arquivo na web
+
+Escolha **Da galeria ou de uma URL…** na página inicial ou no menu **Arquivo**. **Abrir no UnBBayes**, na
+[página da galeria](galeria-baixar.md), vai direto para um modelo.
+
+1. **Escolha um modelo.** Busque por nome ou autor. A lista mostra o tamanho, a licença e a fonte de cada modelo.
+2. **Leia a licença e o crédito** e escolha **Abrir modelo**. Cite o modelo se usá-lo no seu trabalho.
+3. **Para Water, Mildew, ANDES e HEPAR II, baixe você o arquivo.** Só podemos indicar o link desses quatro, e a fonte
+   deles não deixa outro site abrir os seus arquivos. Escolha **Página da fonte**, baixe o arquivo lá e escolha
+   **Abrir um arquivo…**. O editor confere se é o arquivo esperado. Se não for, você ainda pode abri-lo, sem o crédito do modelo.
+
+Para abrir qualquer outro arquivo, digite o endereço dele em **URL**. O endereço deve começar com `https://` e terminar em
+`.net`, `.net.gz`, `.dne` ou `.xml`. O editor não tem como conferir o que é esse arquivo. Se o site recusar, baixe o
+arquivo e use **Abrir um arquivo…**.
 
 ## O editor
 
@@ -242,6 +259,7 @@ O que a cópia pública em <https://web.unbbayes.org> conta e guarda (a página 
 - **Contagem de visitas.** O GoatCounter conta visualizações de página. O GoatCounter não define cookie e recebe só o nome fixo de uma página: nunca o link, o nome ou o conteúdo de uma rede.
 - **Um cookie técnico.** A hospedagem (Google Cloud Run) define o `GAESA`, para afinidade de sessão, por cerca de 30 dias. Ele não carrega informação sobre você.
 - **O armazenamento do seu navegador.** Suas redes recentes, as chaves para editar as que você criou, as suas cópias dos exemplos e as suas preferências de exibição (tema, painéis) ficam guardadas só no armazenamento local deste navegador; o seu nome de autor do histórico de edições fica no armazenamento de sessão da aba. Nada disso é enviado para outro lugar.
+- **Arquivos que você abre da web.** O seu navegador pede o arquivo direto ao site dele, sem cookies, e esse site vê o seu endereço IP, como em qualquer download. O nosso servidor não busca o arquivo, mas recebe e guarda a rede que você abre, como acontece com qualquer arquivo.
 
 ## Limitações conhecidas
 

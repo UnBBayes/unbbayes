@@ -8,6 +8,7 @@ Um modelo só tem botão de download quando podemos distribuir o arquivo dele: a
 
 ## Abrir um download
 
+- **No navegador, sem instalar nada:** **Abrir no UnBBayes** abre o modelo no [editor web](editor-web.md#abrir-um-modelo-da-galeria-ou-um-arquivo-na-web), depois de mostrar a licença e o crédito.
 - **Desktop:** escolha **File > Open** e selecione o arquivo `.net`. Na versão 4.50.0: **File > Open from Gallery...** também vai buscar um modelo na sua fonte ([Abrir um modelo da galeria](abrir-da-galeria.md)).
 - **Baixar todos:** descompacte o arquivo na pasta de exemplos do UnBBayes. Cada modelo tem a sua própria pasta, com o arquivo `.net` e um `CREDITS.txt` com a citação, a fonte, a evidência da licença e a data da verificação.
 

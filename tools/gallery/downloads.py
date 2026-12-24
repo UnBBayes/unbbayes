@@ -55,6 +55,7 @@ ZIP_TIME = (2026, 1, 1, 0, 0, 0)
 COPY = {
     "en": {
         "download": "Download .net",
+        "open": "Open in UnBBayes",
         "source": "Source",
         "linked_only": "We link to this model: its file isn't in the gallery yet.",
         "cite": "Cite this model",
@@ -70,6 +71,7 @@ COPY = {
     },
     "pt": {
         "download": "Baixar .net",
+        "open": "Abrir no UnBBayes",
         "source": "Fonte",
         "linked_only": "Indicamos o link deste modelo: o arquivo dele ainda não está na galeria.",
         "cite": "Como citar este modelo",
@@ -240,6 +242,10 @@ def render_download_all(manifest, prefix, lang="en"):
     )
 
 
+#: The public web editor's page that opens a gallery model by its id, after its licence and credit (#1800).
+OPEN_IN_EDITOR = "https://web.unbbayes.org/open?gallery="
+
+
 def render_entry(model_id, manifest, prefix, lang="en"):
     """One model's entry (spec section 1): title, size, the buttons, the credit line, "Cite this model"."""
     c = COPY[lang]
@@ -258,6 +264,10 @@ def render_entry(model_id, manifest, prefix, lang="en"):
             '<a class="md-button md-button--primary gallery-source" href="%s">%s ↗</a> %s'
             % (html.escape(catalogue.source_page(model_id)), c["source"], html.escape(c["linked_only"]))
         )
+    # right after the main button, for every model: the editor explains what to do for the ones we only link to
+    main_button, rest = actions.split("</a> ", 1)
+    actions = '%s</a> <a class="md-button gallery-open" href="%s%s">%s</a> %s' % (
+        main_button, OPEN_IN_EDITOR, model_id, html.escape(c["open"]), rest)
     credit = html.escape(model_by_text(model_id, lang))
     if m["doi"]:
         credit += ' · <a href="https://doi.org/%s">doi:%s</a>' % (html.escape(m["doi"]), html.escape(m["doi"]))
