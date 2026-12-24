@@ -14,13 +14,15 @@ import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.exception.ArgumentNodeAlreadySetException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.OVariableAlreadyExistsInArgumentList;
+import unbbayes.gui.mebn.editor.extension.EditorContext;
+import unbbayes.gui.mebn.editor.extension.EditorContextAware;
 import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 
 /**
  * @author Shou Matsumoto
  *
  */
-public class IdentityNode extends ResidentNode implements IMEBNPluginNode {
+public class IdentityNode extends ResidentNode implements IMEBNPluginNode, EditorContextAware {
 
 
 	public static final Color IDENTITY_NODE_COLOR = new Color(220, 220, 220);
@@ -67,8 +69,13 @@ public class IdentityNode extends ResidentNode implements IMEBNPluginNode {
 		this.mediator = mediator;
 	}
 	
+	/** The MEBN 2.0 editor has all this node needs: the node reads the model from its MFrag. */
+	public void setEditorContext(EditorContext context) {
+		// nothing to keep
+	}
+	
 	/**
-	 * @return the mediator
+	 * @return the mediator, or null outside the classic editor
 	 */
 	public IMEBNMediator getMediator() {
 		return this.mediator;
@@ -133,7 +140,7 @@ public class IdentityNode extends ResidentNode implements IMEBNPluginNode {
 		// extract the entity associated with OV
 		ObjectEntity entity = null;
 		try {
-			entity = getMediator().getMultiEntityBayesianNetwork().getObjectEntityContainer().getObjectEntityByType(ov.getValueType());
+			entity = getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getObjectEntityByType(ov.getValueType());
 		} catch (Exception e) {
 			throw new IllegalArgumentException(this.getResource().getString("CouldNotExtractTypeEntity"), e);
 		}

@@ -35,6 +35,7 @@ class Header extends JPanel {
 		views.setNameAt(2, "viewBeliefs");
 		views.setEnabledAt(2, false, words.get("beliefsLater"));
 		knowledgeBase = Look.button("knowledgeBase", words.get("knowledgeBaseEmpty"), words.get("knowledgeBaseLater"));
+		knowledgeBase.putClientProperty("html.disable", Boolean.TRUE); // a plug-in may write a file's name in it
 		more = Look.button("more", words.get("more"), null);
 		more.setToolTipText(words.get("moreHint"));
 		Look.opensMenu(more);
@@ -49,8 +50,20 @@ class Header extends JPanel {
 		applyTheme();
 	}
 
+	/**
+	 * Puts a plug-in's words on the <i>Knowledge base</i> button and turns it on. {@link #setObservations} puts the editor's own back.
+	 */
+	void setKnowledgeBase(String title) {
+		knowledgeBase.setText(title);
+		knowledgeBase.getAccessibleContext().setAccessibleName(title);
+		knowledgeBase.setToolTipText(null);
+		knowledgeBase.setEnabled(true);
+	}
+
 	/** Says how many observations the model has. */
 	void setObservations(int observations) {
+		knowledgeBase.setEnabled(false); // until its menu is there (#2879)
+		knowledgeBase.setToolTipText(words.get("knowledgeBaseLater"));
 		knowledgeBase.setText(observations == 0 ? words.get("knowledgeBaseEmpty")
 				: words.count("knowledgeBase", observations));
 		knowledgeBase.getAccessibleContext().setAccessibleName(observations == 0 ? words.get("knowledgeBaseLongEmpty")

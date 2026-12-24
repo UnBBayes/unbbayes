@@ -16,6 +16,7 @@ import unbbayes.io.mebn.SaverPrOwlIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.IMultiEntityNode;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
@@ -41,6 +42,7 @@ import unbbayes.prs.mebn.exception.MEBNConstructionException;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
+import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.CancellableSSBNGenerator;
@@ -99,6 +101,11 @@ public class ModelController {
 				knowledgeBase = PowerLoomKB.getNewInstanceKB();
 			}
 		}
+		return knowledgeBase;
+	}
+
+	/** @return the knowledge base, or null if none was set or needed yet; it never makes one, unlike {@link #getKnowledgeBase()} */
+	public KnowledgeBase getKnowledgeBaseInUse() {
 		return knowledgeBase;
 	}
 
@@ -443,6 +450,55 @@ public class ModelController {
 		variable.setDescription(variable.getName());
 		variable.getMFrag().addOrdinaryVariable(variable);
 		return variable;
+	}
+
+	/**
+	 * Puts a node that was made elsewhere, such as in a plug-in, in the current MFrag. A resident node keeps its name,
+	 * which must be free. A plug-in's node is told of its MFrag, and may take another name then.
+	 *
+	 * @param node a node that is in no MFrag yet. MEBN's own nodes must be made for the current MFrag
+	 * @throws IllegalArgumentException   if it was made for another one
+	 * @throws MFragDoesNotExistException if there is no current MFrag
+	 * @throws DuplicatedNameException    if something in the model, or for a variable in the MFrag, has the name
+	 * @throws ReservedWordException      if the file format or the knowledge base uses the word
+	 */
+	public void addNode(Node node, double x, double y)
+			throws MFragDoesNotExistException, DuplicatedNameException, ReservedWordException {
+		MFrag mfrag = currentMFrag();
+		if (node instanceof IMEBNPluginNode) {
+			node.setPosition(x, y);
+			mfrag.addNode(node);
+			((IMEBNPluginNode) node).onAddToMFrag(mfrag);
+			return;
+		}
+		if (node instanceof IMultiEntityNode && ((IMultiEntityNode) node).getMFrag() != mfrag
+				|| node instanceof OrdinaryVariable && ((OrdinaryVariable) node).getMFrag() != mfrag) {
+			throw new IllegalArgumentException(node + " was made for another MFrag than " + mfrag);
+		}
+		if (node instanceof OrdinaryVariable) {
+			if (mfrag.getOrdinaryVariableByName(node.getName()) != null) {
+				throw new DuplicatedNameException(node.getName());
+			}
+			checkReservedWord(node.getName());
+			node.setPosition(x, y);
+			mfrag.addOrdinaryVariable((OrdinaryVariable) node);
+			return;
+		}
+		checkName(node.getName());
+		String description = node.getDescription();
+		place(node, x, y);
+		if (description != null && !description.isEmpty()) {
+			node.setDescription(description); // it came with its own
+		}
+		if (node instanceof ResidentNode) {
+			mfrag.addResidentNode((ResidentNode) node);
+		} else if (node instanceof InputNode) {
+			mfrag.addInputNode((InputNode) node);
+		} else if (node instanceof ContextNode) {
+			mfrag.addContextNode((ContextNode) node);
+		} else {
+			mfrag.addNode(node);
+		}
 	}
 
 	/** Adds an ordinary variable to the current MFrag, with no position or description of its own. */
