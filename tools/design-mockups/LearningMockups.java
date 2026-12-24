@@ -34,14 +34,14 @@ public final class LearningMockups {
 			s.put("03-gaps", () -> PlugInKit.steps(t("Learning: contact-lenses_missing", "Aprendizado: contact-lenses_missing"), t("Learn a network", "Aprender uma rede"), "contact-lenses_missing.txt", STEPS, lines(t("24 rows, 5 variables", "24 linhas, 5 variáveis")), 0, gaps(),
 					t("12 of 120 values are missing, in 10 rows.", "Faltam 12 de 120 valores, em 10 linhas."), DesignKit.button(t("Back", "Voltar")), next(t("Continue to Variables", "Continuar para Variáveis"))));
 			s.put("04-variables", () -> own(1, variables(), t("8 of 8 variables will be learned.", "8 de 8 variáveis serão aprendidas."), next(t("Continue to Learn", "Continuar para Aprender"))));
-			s.put("05-learn", () -> own(2, learn(0), t("About 2 seconds for this data.", "Cerca de 2 segundos para estes dados."), next(t("Learn the network", "Aprender a rede"))));
+			s.put("05-learn", () -> own(2, learn(0), t("Ready to learn from 1,000 rows.", "Pronto para aprender de 1.000 linhas."), next(t("Learn the network", "Aprender a rede"))));
 			s.put("06-known", () -> own(2, known(), t("1 arc required, 2 rules about order.", "1 arco exigido, 2 regras de ordem."), next(t("Learn the network", "Aprender a rede"))));
 			s.put("07-order", () -> own(2, learn(2), t("K2 needs an order. Yours is the order of the file.", "O K2 precisa de uma ordem. A sua é a ordem do arquivo."), next(t("Learn the network", "Aprender a rede"))));
 			s.put("08-running", () -> own(2, running(), t("You can keep working in the other tabs.", "Você pode continuar trabalhando nas outras abas."), DesignKit.button(t("Cancel", "Cancelar"))));
 			s.put("09-review", () -> own(3, review(0), t("7 arcs learned with GES and BIC.", "7 arcos aprendidos com GES e BIC."), DesignKit.button(t("Compare…", "Comparar…")), DesignKit.primary(t("Open the network", "Abrir a rede"))));
 			s.put("10-direction", () -> own(3, review(1), t("2 arcs have a direction the data can't tell.", "Os dados não dizem a direção de 2 arcos."), DesignKit.button(t("Compare…", "Comparar…")), DesignKit.primary(t("Open the network", "Abrir a rede"))));
 			s.put("11-conflict", () -> own(3, review(2), t("You changed 2 directions.", "Você mudou 2 direções."), DesignKit.button(t("Compare…", "Comparar…")), DesignKit.primary(t("Open the network", "Abrir a rede"))));
-			s.put("12-compare", () -> own(3, compare(), t("Both learned from the same 1,000 rows.", "As duas aprendidas das mesmas 1.000 linhas."), DesignKit.button(t("Save the comparison…", "Salvar a comparação…")), DesignKit.primary(t("Keep A", "Ficar com A"))));
+			s.put("12-compare", () -> own(3, compare(), t("Both learned from the same 1,000 rows.", "As duas aprendidas das mesmas 1.000 linhas."), DesignKit.button(t("Save the comparison…", "Salvar a comparação…")), DesignKit.button(t("Keep B", "Ficar com B")), DesignKit.primary(t("Keep A", "Ficar com A"))));
 			s.put("13-learned", LearningMockups::learned);
 			s.put("14-update", () -> update(0, updateData(), t("500 new rows, the same 8 columns.", "500 linhas novas, as mesmas 8 colunas."), DesignKit.button(t("Back", "Voltar")), DesignKit.primary(t("Update the network", "Atualizar a rede"))));
 			s.put("15-update-review", () -> update(1, updateReview(), t("2 arcs added, none removed.", "2 arcos adicionados, nenhum removido."), DesignKit.button(t("Discard", "Descartar")), DesignKit.primary(t("Save as…", "Salvar como…"))));
@@ -267,7 +267,7 @@ public final class LearningMockups {
 		}
 		JComponent table = DesignKit.column(DesignKit.row(12, DesignKit.link(t("Select all", "Marcar todas")), DesignKit.link(t("Select none", "Desmarcar todas")), DesignKit.push()), g(8),
 				MebnLearningMockups.table(new int[] { 34, 130, 180, 180 }, 38, 0, new String[] { "", t("Variable", "Variável"), t("States", "Estados"), t("Share of rows", "Parte das linhas"), t("Worth knowing", "Vale saber") }, r));
-		JComponent side = MebnLearningMockups.card(DesignKit.section("Asia"), g(10), MebnLearningMockups.draw(230, 50, g -> MebnLearningMockups.bars(g, 236, new Object[][] { { "No_Visit", .99 }, { "Visit", .01 } }, 70)), g(8), PlugInKit.say(t("10 of the 1,000 rows say <b>Visit</b>. That is too few to show what a visit changes, so expect no arc here.", "10 das 1.000 linhas dizem <b>Visit</b>. É pouco para mostrar o que uma visita muda, então não espere um arco aqui."), 235), g(10),
+		JComponent side = MebnLearningMockups.card(DesignKit.section("Asia"), g(10), MebnLearningMockups.draw(230, 50, g -> MebnLearningMockups.bars(g, 236, new Object[][] { { "No_Visit", .99 }, { "Visit", .01 } }, 70)), g(8), PlugInKit.say(t("10 of the 1,000 rows say <b>Visit</b>. With so few, an arc here can be missed even if it is real.", "10 das 1.000 linhas dizem <b>Visit</b>. Com tão poucas, um arco aqui pode não ser encontrado mesmo que exista."), 235), g(10),
 				PlugInKit.quiet(t("If you know of one, add it in the next step.", "Se você conhece um, adicione-o no próximo passo."), 235));
 		return page(t("Which columns should the network have?", "Quais colunas a rede deve ter?"), t("Each one becomes a node, and its values become the states.", "Cada uma vira um nó, e seus valores viram os estados."), MebnLearningMockups.beside(PlugInKit.north(table), PlugInKit.north(side), 280));
 	}
@@ -383,11 +383,11 @@ public final class LearningMockups {
 		List<PlugInKit.Arc> arcs = List.of(arc("Cance", "TbOrca", "100%", false, false), arc("Tuberculose", "TbOrca", ">99%", false, false), arc("TbOrca", "XRay", ">99%", false, false), arc("Bronquite", "Dispneia", "100%", false, false), arc("Cance", "Dispneia", "51%", false, mode == 0),
 				c ? arc("Cance", "Fumante", "73% · " + you, false, true) : arc("Cance", "Fumante", "73%", true, false), c ? arc("Bronquite", "Fumante", "100% · " + you, false, true) : arc("Fumante", "Bronquite", "100%", true, mode == 1));
 		JComponent legend = DesignKit.row(18, DesignKit.caption(t("73%: found in 73% of 200 resamples", "73%: encontrado em 73% de 200 reamostras")), PlugInKit.arcKey(PlugInKit.Look.DASHED, t("the data can't tell the direction; click to turn it", "os dados não dizem a direção; clique para inverter")), DesignKit.push());
-		JComponent above = c ? null : DesignKit.row(6, DesignKit.tool(DesignKit.arrowIcon(), t("Select", "Seleção"), true), DesignKit.tool(DesignKit.edgeIcon(), t("Arc", "Arco"), false), DesignKit.push(), DesignKit.caption(t("Hide arcs below", "Esconder arcos abaixo de")), DesignKit.fixed(DesignKit.combo("50%"), 84));
+		JComponent above = c ? null : DesignKit.row(6, DesignKit.tool(DesignKit.arrowIcon(), t("Select", "Seleção"), true), DesignKit.tool(DesignKit.edgeIcon(), t("Arc", "Arco"), false), DesignKit.push(), DesignKit.caption(t("Leave out arcs below", "Deixar de fora arcos abaixo de")), DesignKit.fixed(DesignKit.combo("50%"), 84));
 		JComponent board = PlugInKit.board(new PlugInKit.Graph(nodes(false), arcs), above, legend);
 		if (c) {
 			JPanel x = DesignKit.panel(new BorderLayout(0, 10));
-			x.add(DesignKit.note(t("<b>These two directions no longer fit the data equally well.</b> With both arcs pointing at Fumante, smoking becomes an effect of cancer and bronchitis.", "<b>Estas duas direções não se ajustam mais tão bem aos dados.</b> Com os dois arcos apontando para Fumante, fumar vira um efeito do câncer e da bronquite."), 520, true), BorderLayout.NORTH);
+			x.add(DesignKit.note(t("<b>These two directions no longer fit the data equally well.</b> With both arcs pointing at Fumante, the network says something new: that Cance and Bronquite change it together.", "<b>Estas duas direções não se ajustam mais tão bem aos dados.</b> Com os dois arcos apontando para Fumante, a rede diz algo novo: que Cance e Bronquite o mudam juntos."), 520, true), BorderLayout.NORTH);
 			x.add(board);
 			board = x;
 		}
@@ -397,7 +397,7 @@ public final class LearningMockups {
 	static JComponent unsure() {
 		JComponent rows = MebnLearningMockups.table(new int[] { 168 }, 28, 0, new String[] { t("Arc", "Arco"), t("Resamples", "Reamostras") }, new Object[] { "Cance → Dispneia", "51%" }, new Object[] { "TbOrca → Dispneia", "48%" });
 		return MebnLearningMockups.card(DesignKit.section("Cance → Dispneia"), g(10), DesignKit.strong(t("Two arcs compete here", "Dois arcos competem aqui")), g(6), rows, g(10),
-				PlugInKit.say(t("Only 6 rows have tuberculosis, so <b>TbOrca</b> (tuberculosis or cancer) is almost the same column as <b>Cance</b>. The data can hardly tell which one leads to <b>Dispneia</b>.", "Só 6 linhas têm tuberculose, então <b>TbOrca</b> (tuberculose ou câncer) é quase a mesma coluna que <b>Cance</b>. Os dados mal distinguem qual leva a <b>Dispneia</b>."), 256), g(14),
+				PlugInKit.say(t("<b>TbOrca</b> and <b>Cance</b> differ in only 6 of the 1,000 rows. The data can hardly tell which one goes with <b>Dispneia</b>.", "<b>TbOrca</b> e <b>Cance</b> só diferem em 6 das 1.000 linhas. Os dados mal distinguem qual anda junto com <b>Dispneia</b>."), 256), g(14),
 				DesignKit.row(0, DesignKit.button(t("Use TbOrca → Dispneia", "Usar TbOrca → Dispneia")), DesignKit.push()), g(6), DesignKit.row(0, DesignKit.button(t("Remove this arc", "Remover este arco")), DesignKit.push()), g(16),
 				DesignKit.strong(t("Left out", "Ficaram de fora")), g(6), fact("TbOrca → Fumante", "15%"), g(4), fact("XRay → Fumante", "13%"), g(4), fact("Dispneia → Asia", "9%"));
 	}
@@ -431,7 +431,7 @@ public final class LearningMockups {
 		x.add(MebnLearningMockups.grid(2, 14, half("A", t("GES, BIC · 7 arcs", "GES, BIC · 7 arcos"), a), half("B", t("MMHC, BIC · 5 arcs", "MMHC, BIC · 5 arcos"), both)));
 		x.add(MebnLearningMockups.table(new int[] { 300, 250, 250 }, 30, -1, new String[] { t("Where they differ", "Onde diferem"), t("A: found in", "A: encontrado em"), t("B: found in", "B: encontrado em"), "" },
 				new Object[] { t("Cance and Fumante", "Cance e Fumante"), t("73% of resamples", "73% das reamostras"), t("38% of resamples", "38% das reamostras"), "" }, new Object[] { t("Cance and Dispneia", "Cance e Dispneia"), t("51% of resamples", "51% das reamostras"), t("14% of resamples", "14% das reamostras"), "" }), BorderLayout.SOUTH);
-		return page(t("5 arcs in both, 2 only in A", "5 arcos nas duas, 2 só em A"), t("Each network keeps the arcs that most of its 200 resamples agree on.", "Cada rede mantém os arcos com que a maioria das suas 200 reamostras concorda."), x);
+		return page(t("5 arcs in both, 2 only in A", "5 arcos nas duas, 2 só em A"), t("Each network is what its method found in all the rows. The resamples say how sure each arc is.", "Cada rede é o que o método encontrou em todas as linhas. As reamostras dizem a certeza de cada arco."), x);
 	}
 
 	// ---- the learned network ----
@@ -488,7 +488,7 @@ public final class LearningMockups {
 			r[i] = new Object[] { NAMES[i] + " = " + st[i], DesignKit.percent(v[i][0]), big ? DesignKit.strong(DesignKit.percent(v[i][1])) : DesignKit.percent(v[i][1]) };
 		}
 		JComponent side = MebnLearningMockups.card(DesignKit.section(t("What changed", "O que mudou")), g(8), MebnLearningMockups.table(new int[] { 172, 64 }, 28, -1, new String[] { t("Belief", "Crença"), t("Before", "Antes"), t("Now", "Agora") }, r), g(12),
-				PlugInKit.say(t("In the new rows, half of the patients visited Asia, and tuberculosis goes with the visit.", "Nas linhas novas, metade dos pacientes visitou a Ásia, e a tuberculose anda junto com a visita."), 280), g(14), DesignKit.strong(t("The two new arcs", "Os dois arcos novos")), g(6), turn("Tuberculose → Asia"), g(4), turn("Dispneia → Tuberculose"));
+				PlugInKit.say(t("<b>Asia</b> changed most: Visit went from 1.1% to 51.4%.", "<b>Asia</b> mudou mais: Visit foi de 1,1% para 51,4%."), 280), g(14), DesignKit.strong(t("The two new arcs", "Os dois arcos novos")), g(6), turn("Tuberculose → Asia"), g(4), turn("Dispneia → Tuberculose"));
 		return page(t("2 arcs added, 7 kept", "2 arcos adicionados, 7 mantidos"), t("Nothing is saved yet. Your clinic.net stays as it is until you save.", "Nada foi salvo ainda. Seu clinic.net fica como está até você salvar."), MebnLearningMockups.beside(board, PlugInKit.north(side), 330));
 	}
 
