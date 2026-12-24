@@ -262,7 +262,7 @@ Não há login. Rode no seu próprio computador, ou em uma rede privada em que v
 servidor pode ler, alterar e apagar todas as redes. O jar e o arquivo compose só escutam em `127.0.0.1`.
 A exceção é a cópia pública (**Experimente online**, no começo desta página): também sem login,
 qualquer pessoa com o link de uma rede pode abri-la e editá-la; lá, excluir está desligado e cada
-cliente tem no máximo 10 conexões e 10 redes novas por minuto. A lista de redes mostra só modelos
+cliente tem no máximo 50 editores abertos e 10 redes novas por minuto. A lista de redes mostra só modelos
 selecionados da galeria, nenhum ainda (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, desde a Web 1.0.0-rc5): ninguém acha as suas
 redes pela lista, mas o link ainda abre a rede. Se você opera um servidor que outras pessoas alcançam, configure
 isso também: veja o [aviso de segurança](seguranca-lista-redes-web.md). Por isso o servidor também se protege contra um
@@ -274,13 +274,20 @@ cliente que o esgote. Os limites (com o padrão) são propriedades `unbbayes.web
 |---|---|---|
 | `networks` | 200 | criar ou importar é recusado (`507`, `network_limit`): apague redes |
 | `create-per-minute` | 10 | por cliente: `429` com `Retry-After` |
-| `edits-per-second` / `edit-burst` | 20 / 50 | por cliente, no WebSocket: resposta `busy` com `retryAfterMs` |
-| `connections-per-client` | 10 | a conexão é fechada com o motivo |
+| `edits-per-second` / `edit-burst` | 20 / 50 | por pessoa, no WebSocket: resposta `busy` com `retryAfterMs`; o editor envia a edição de novo sozinho |
+| `address.edits-per-second` / `address.edit-burst` | 100 / 300 | a mesma resposta, para todas as pessoas sem conta atrás de um endereço, juntas (desde a Web 1.2.0) |
+| `connections-per-client` | 10 | editores abertos por pessoa: a conexão é fechada (4429) com o motivo |
+| `connections-per-address` | 50 | editores abertos de todas as pessoas atrás de um endereço, juntas, com ou sem conta: fechada com 4430 (desde a Web 1.2.0) |
 | `ops-per-network` | 20 000 | a edição é recusada (`op_limit`): exporte e importe como nova rede |
 | `storage-bytes` | 1 GB | criar e editar são recusados (`storage_limit`) |
 | `body-bytes` | 1 MB | `413`; o envio de arquivo continua em 5 MB |
 | `compile-cells` | 10 milhões | a compilação é recusada antes de alocar, nomeando a maior clique |
 | `open-networks` / `idle-minutes` | 50 / 30 | transparente: a rede menos usada é descarregada e recarregada do registro no próximo uso |
+
+"Pessoa" é a conta, em todos os aparelhos; sem conta, é o navegador (pelo cookie de visitante ou de quem abriu um link de
+compartilhamento). Assim, uma turma atrás de um só endereço não divide um único limite. Quem não tem nada disso, e todos
+quando o login está desligado, contam só pelo endereço. Um editor sem lugar diz o motivo e se conecta sozinho quando
+houver lugar.
 
 "Cliente" é o endereço remoto da conexão; atrás de um proxy, defina `unbbayes.web.trust-proxy=true` para
 usar o último endereço do `X-Forwarded-For` (o que o proxy acrescentou; os anteriores vêm do cliente e

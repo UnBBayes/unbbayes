@@ -45,7 +45,7 @@ import { ShareNote } from '../account/ShareNote';
 import { SharedStrip } from '../account/SharedStrip';
 import { ViewOnlyChip, ViewOnlyNote, onlyExplains } from '../account/ViewOnly';
 import { LegacyBanner, useEndedLegacy } from '../account/LegacyBanner';
-import { DroppedEdits, EndedStrip } from '../account/SessionStrips';
+import { DroppedEdits, EndedStrip, FullStrip } from '../account/SessionStrips';
 import { StatusBar, ToolRail, TopBar } from '../shell/Shell';
 import { Tip } from '../shell/Tip';
 import { ServiceVersions } from '../shell/Versions';
@@ -148,7 +148,7 @@ function saveLeftPanel(open: boolean) {
 }
 
 function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
-  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, viewOnly, ended, signInEnded, dropped } = useNetwork(store);
+  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, viewOnly, ended, full, waiting, signInEnded, dropped } = useNetwork(store);
   const { state: signIn, account, metLimit, refused, refresh, notify, openSignIn, shareWanted, wantShare } = useAccount();
   const accountId = account?.signedIn ? account.id : undefined;
   useEffect(() => {
@@ -906,7 +906,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     return list;
   }, [doc, canEdit, messages, newNetwork, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename]);
 
-  const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
+  const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : full ? messages.account.statusFull : messages.statusConnecting;
 
   const connected = status === 'ready';
   return (
@@ -1102,6 +1102,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? recentNetworks().find((n) => n.id === store.networkId)?.name ?? null} ends={endedLegacy.end} claimBy={endedLegacy.claimBy} asking={claiming} onAsking={setClaiming} onClaimed={() => undefined} />
       ) : ended ? (
         <EndedStrip messages={messages} ended={ended} kept={store.keptCount} />
+      ) : full ? (
+        <FullStrip messages={messages} full={full} signedIn={account?.signedIn === true} edits={waiting} />
       ) : legacy && !deleted ? (
         <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? null} ends={linkEnds} asking={claiming} onAsking={setClaiming} onClaimed={() => store.reconnect()} />
       ) : shared && !deleted ? (

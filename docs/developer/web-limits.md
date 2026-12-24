@@ -13,8 +13,10 @@ when it starts.
 |---|---|---|
 | `networks` | 200 | create or import is refused: `507`, code `network_limit`, hint to delete some networks. A deleted network still counts until the purge removes it, `unbbayes.web.delete.retention` later (7 days by default, #1283) |
 | `create-per-minute` | 10 | per client, for create and import (and, separately, for delete, #1261): `429` with `Retry-After`, code `rate_limited`; enforced in `NetworkService.create(client)`, so it holds however the URL is spelled |
-| `edits-per-second` / `edit-burst` | 20 / 50 | per client, over the WebSocket: the answer is `busy` with code `rate_limited` and `retryAfterMs` |
-| `connections-per-client` | 10 | the connection is closed (1008) with the reason |
+| `edits-per-second` / `edit-burst` | 20 / 50 | per person, over the WebSocket: the answer is `busy` with code `rate_limited` and `retryAfterMs`. The editor sends the edit again by itself |
+| `address.edits-per-second` / `address.edit-burst` | 100 / 300 | the same answer, for all the people without an account behind one address together (from Web 1.2.0) |
+| `connections-per-client` | 10 | open editors per person: the connection is closed (4429) with the reason |
+| `connections-per-address` | 50 | open editors of all the people behind one address together, with or without an account: closed with 4430 (from Web 1.2.0) |
 | `ops-per-network` | 20 000 | the edit is refused: `507`, code `op_limit`, hint to export and import as a new network |
 | `storage-bytes` | 1 073 741 824 | create and edits are refused: `507`, code `storage_limit` (the size is the text of every logged op) |
 | `body-bytes` | 1 048 576 | a REST body or WebSocket message over it: `413`, code `too_large`. An upload keeps its own limit, 5 MB |
@@ -44,7 +46,8 @@ as a guest, within smaller limits. Each one is a property too, checked by the se
 `unbbayes.web.max-nodes`, `compile-cells` and the upload size.
 
 **Rates.** An account has the create and edit rates of the first table for itself, wherever it signs in, so a classroom
-behind one address doesn't share them. A guest has the guest's rates, and also shares the rates of their address.
+behind one address doesn't share them. A guest has the guest's rates, and also shares the rates of their address: the
+create rate of the first table, and the higher edit rate for an address ([who is a person](#more-about-the-limits)).
 
 **Who is a guest.** A visitor becomes one with the first network they create or import in the editor, not by looking
 around. The server then sets the cookie `__Host-ubb_guest`, which the page's scripts can't read, and keeps only its
@@ -114,6 +117,20 @@ visitors' unedited example copies, so set `none` there, see the
 instance sets `gallery`: every other network is still reachable by its id, so anyone with a link can
 open it, but no one can find it. The start page then lists the networks this browser opened, from
 its local storage (#1332).
+
+**Who is a person (#3592).** For open editors and edits, a school's or a company's many people behind one address are
+counted one by one, and the address has higher limits of its own:
+
+| Who edits | Counted by |
+|---|---|
+| Somebody signed in | their account, on all their devices together. Their edits don't count for the address, their open editors do |
+| A guest | the browser's guest cookie, with the guest's edit rate |
+| Whoever opened a share link without signing in | the browser's own cookie, not the link: thirty people with one link are thirty people |
+| Anybody else, and everybody with sign-in off | nothing of their own, so only the address and its limits |
+
+An editor that finds no room says why, and connects by itself when there is some. The server asks every open editor
+each 20 seconds whether it is still there (`unbbayes.web.ws-ping-ms`), and gives back the place of one that hasn't
+answered for a minute, such as a laptop that was shut.
 
 **Who is a client.** The remote address of the connection. Behind a reverse proxy set
 `unbbayes.web.trust-proxy=true` and the **last** address of `X-Forwarded-For` is used instead: the

@@ -256,13 +256,13 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
   The jar and the compose file listen on `127.0.0.1` only, and the server refuses to start on another
   address unless you set `unbbayes.web.allow-remote=true`. The exception is the public copy (see
   **Try it online** at the top of this page): it has no login either, so anyone with a network's link
-  can open and edit it. Deleting is turned off there, and each client is capped at 10 connections and
-  10 new networks a minute. Its network list shows only curated gallery models, none yet
+  can open and edit it. Deleting is turned off there, and one internet connection is capped at 50 open
+  editors and 10 new networks a minute. Its network list shows only curated gallery models, none yet
   (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, from Web 1.0.0-rc5), so no one can find your networks by listing,
   but a link still opens its network. The start page also lists the networks your browser opened. If you run
   a server that others can reach, set it too: see the
   [security note](../project/security-web-network-list.md).
-- **Safety limits:** the server caps the number of networks (200), how fast one client creates or edits
-  them, the size of files, the storage it uses and the cost of compiling a network. Each limit is a
+- **Safety limits:** the server caps the number of networks (200), how many editors one person and one
+  internet connection have open, how fast one client creates or edits networks, the size of files, the storage it uses and the cost of compiling a network. Each limit is a
   setting; the list, the defaults and what happens past each one are in
   [docs/developer/web-limits.md](https://github.com/UnBBayes/unbbayes/blob/main/docs/developer/web-limits.md).

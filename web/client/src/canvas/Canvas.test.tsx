@@ -106,6 +106,33 @@ describe('Canvas', () => {
   });
 
   it.each([
+    ['en', 4429, 'You have UnBBayes open in too many tabs or windows. Close one, and this one connects by itself.'],
+    ['en', 4430, "Too many people are using UnBBayes from the same internet connection, such as a school's or a company's. This page connects by itself when there is room."],
+    ['pt', 4429, 'Você está com o UnBBayes aberto em abas ou janelas demais. Feche uma, e esta se conecta sozinha.'],
+    ['pt', 4430, 'Há pessoas demais usando o UnBBayes pela mesma conexão de internet, como a de uma escola ou empresa. Esta página se conecta sozinha quando houver lugar.'],
+  ] as const)('says in %s why there is no room after a second %i, until there is (#3592)', (locale, code, text) => {
+    const [status, keep] = locale === 'en'
+      ? ['Waiting for room', 'Keep this page open: your latest changes are sent then.']
+      : ['Aguardando lugar', 'Deixe esta página aberta: suas últimas alterações serão enviadas nesse momento.'];
+    render(<Canvas store={store} messages={messagesFor(locale)} fitView={false} />);
+    act(join);
+    const refuse = () => act(() => {
+      socket.onclose?.({ code });
+      store.connect();
+    });
+    refuse();
+    expect(screen.queryByText(text)).toBeNull();
+    refuse();
+    expect(screen.getByText(text).closest('[role="status"]')).toBeTruthy();
+    expect(screen.getByText(status)).toBeTruthy();
+    act(() => void store.edit('move_node', { name: 'Rain', x: 1, y: 2 }));
+    expect(screen.getByText(`${text} ${keep}`)).toBeTruthy();
+    act(join);
+    expect(document.querySelector('.guest-banner')).toBeNull();
+    expect(screen.queryByText(status)).toBeNull();
+  });
+
+  it.each([
     ['en', 1, "You've been signed out. 1 change is kept in this browser for 30 days. Sign in with the same account to save it."],
     ['en', 2, "You've been signed out. 2 changes are kept in this browser for 30 days. Sign in with the same account to save them."],
     ['pt', 1, 'Sua sessão terminou. 1 alteração fica guardada neste navegador por 30 dias. Entre com a mesma conta para salvá-la.'],

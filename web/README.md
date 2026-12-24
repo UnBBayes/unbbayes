@@ -102,7 +102,8 @@ issue #525). Phase 1, the service, is tracked in #715.
 
     Anyone else gets `404 unknown_network`, exactly as for an id that does not exist; a WebSocket is closed with 4401
     (not signed in) or 4403 (signed in). Signing out closes the editors that sign-in opened, with 4401; a session that
-    expires closes them within the hour. A visitor who creates or
+    expires closes them within the hour. With no room for one more editor it is closed with 4429 (this person's limit) or 4430
+    (the address's), sign-in on or off (`docs/developer/web-limits.md`). A visitor who creates or
     imports a network in the editor becomes a guest, with smaller limits and a cookie that opens it again (#1348,
     `docs/developer/web-limits.md`); under `/api/v1`, and for a script without cookies, both answer `401 login_required`.
     `GET /api/networks` lists the caller's own networks only. A network made over MCP belongs to nobody: only
