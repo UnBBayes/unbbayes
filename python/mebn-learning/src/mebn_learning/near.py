@@ -67,6 +67,11 @@ class Question:
         return bool(self.left_out)
 
 
+def key_words(key: Mapping[str, str]) -> str:
+    """``id O194``, or ``airport JFK, day 3`` for a key of several columns."""
+    return ", ".join(f"{column} {value}" for column, value in key.items())
+
+
 class Near:
     """The learned arcs over the rows of one data set."""
 
@@ -79,6 +84,9 @@ class Near:
         for attr, fam in theory["families"].items():
             self.features[attr] = [feature_from_dict(f) for f in fam["map"]["features"]]
             self.gates[attr] = gate_from_dict(fam["map"]["gate"])
+        self.key_of: Callable[[str, int], dict | None] = lambda etype, i: (
+            None
+        )  # a row's key in the user's tables; ``ask`` sets it
         self._readers: dict[str, list[tuple[str, Path]]] = {}  # attribute -> (who reads it, the path back to that one)
         for attr, feats in self.features.items():
             for path in dict.fromkeys((f.slot.attr, f.slot.path) for f in feats):
@@ -116,6 +124,11 @@ class Near:
     def name(etype: str, i: int) -> str:
         """The name of a row in UnBBayes, as the findings file writes it."""
         return entity_name(identifier(etype), i)
+
+    def called(self, etype: str, i: int) -> str:
+        """What a message calls a row: its own key when it's known, as in ``id O194``, else its name in UnBBayes."""
+        key = self.key_of(etype, i)
+        return key_words(key) if key else self.name(etype, i)
 
     def row(self, node: Node) -> Row:
         return self.type_of[node[0]], node[1]
@@ -237,7 +250,7 @@ class Near:
         count, (child, i), path, attr = best
         via = " and ".join(dict.fromkeys(s.fk for s in path))
         return (
-            f"{child} of {self.name(self.type_of[child], i)} depends on {attr} in {count} linked rows (through {via})"
+            f"{child} of {self.called(self.type_of[child], i)} depends on {attr} in {count} linked rows (through {via})"
         )
 
     # --- what UnBBayes gets ------------------------------------------------------------------------------------------

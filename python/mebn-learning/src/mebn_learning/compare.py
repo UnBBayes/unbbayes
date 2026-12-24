@@ -445,7 +445,7 @@ def headless_runner(
         except ValueError:
             return {"error": {"code": "BAD_OUTPUT", "message": out[-200:]}}
         if "error" not in result and any("doubleMarginals" not in a for a in result["answers"]):
-            # it doesn't know "checked" and ignored it. Not in TOO_LARGE: fewer rows wouldn't help
+            # it doesn't know "checked" and ignored it. Not in TOO_LARGE: the question's size has nothing to do with it
             return {"error": {"code": "OLD_JAVA_SIDE", "message": f"no answer: {mtheory.OLD_JAVA_SIDE}"}}
         return result
 
@@ -536,7 +536,8 @@ class _Linked:
         return answer
 
 
-# the engine's codes for a question that didn't fit, or that it couldn't build
+# the engine's codes for a question that didn't fit, or that it couldn't build: the message then also names the largest link.
+# Nothing is asked again with fewer rows here
 TOO_LARGE = ("CELL_CAP_EXCEEDED", "SSBN_FAILED", "NOT_CHECKED", "EVIDENCE_UNDERFLOW", "NO_OUTPUT", "TIMEOUT")
 
 
