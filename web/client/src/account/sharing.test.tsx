@@ -239,6 +239,37 @@ describe('the list of networks opened in this browser', () => {
     expect(screen.queryByRole('button', { name: 'Join' })).toBeNull();
   });
 
+  it.each([
+    ['nobody is signed in any more', GUEST],
+    ['somebody else is signed in', { ...BRUNO, id: 'carla', displayName: 'Carla' }],
+  ])('leaves a private name out when the sign-in ended but the editor is still connected (%s)', async (_who, next) => {
+    let account: Account = BRUNO;
+    const { fetcher } = server(BRUNO, { join: refusal(401, 'login_required') });
+    const changing = (async (path: string, init?: RequestInit) => (path === '/api/account' ? Response.json(account) : fetcher(path, init))) as typeof fetch;
+    const real = globalThis.fetch;
+    vi.stubGlobal('fetch', changing); // the strip in the editor calls this one
+    const { store, socket } = connectedStore();
+    render(
+      <AccountProvider messages={messagesFor('en')} fetcher={changing}>
+        <Canvas store={store} messages={messagesFor('en')} fitView={false} />
+      </AccountProvider>,
+    );
+    socket().push({ type: 'state', ...doc });
+    socket().push({ type: 'ready', networkId: 'n1', version: 1, shared: BY_LINK });
+    await waitFor(() => expect(recentNetworks()).toMatchObject([{ id: 'n1', account: 'bruno' }]));
+    account = next;
+    // the answer to Join is the first this page hears of it
+    fireEvent.click(await screen.findByRole('button', { name: 'Join' }));
+    await screen.findByText("You've been signed out. Sign in again to go on.");
+    await waitFor(() => expect(recentNetworks()).toEqual([]));
+    // nor does it come back with the next change
+    socket().push({ type: 'op', networkId: 'n1', version: 2, clientOpId: 'x', author: 'ana', action: 'rename_network', args: { name: 'Secret 2' } });
+    expect(await screen.findByRole('heading', { level: 1, name: /Secret 2/ })).toBeTruthy();
+    expect(store.status).toBe('ready');
+    expect(recentNetworks()).toEqual([]);
+    vi.stubGlobal('fetch', real);
+  });
+
   it('never shows the next person a private name, not even before the server has answered', async () => {
     rememberNetwork('n1', 'Secret', new Date(), 'bruno');
     rememberNetwork('n2', 'Class example');

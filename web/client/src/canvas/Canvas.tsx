@@ -212,12 +212,18 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   // this browser's own networks, for the start page: a public server lists only its gallery (#1332)
   const openedId = doc?.networkId;
   const openedName = doc?.name ?? null;
+  /** The account this page was opened with: what `ready` says about the network is for it. */
+  const openedAs = useRef<string | undefined>(undefined);
   useEffect(() => {
+    openedAs.current ??= accountId;
+    if (openedAs.current !== accountId && (accountId || !signInEnded)) {
+      return; // the sign-in ended or is another's, but the connection is still the first one's: its networks are not noted
+    }
     // once `ready` has said whose it is, and the server who is signed in: that decides whether it is noted (#1349)
     if (openedId && status === 'ready' && signIn !== 'unknown' && (signIn === 'off' || account)) {
       noteOpened(openedId, openedName, accountId ?? null, legacy ? 'legacy' : shared && !shared.member ? 'link' : 'own');
     }
-  }, [openedId, openedName, status, signIn, account, accountId, legacy, shared]);
+  }, [openedId, openedName, status, signIn, account, accountId, legacy, shared, signInEnded]);
 
   useEffect(() => {
     if (doc && spread === undefined) {
