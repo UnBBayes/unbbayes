@@ -174,12 +174,6 @@ No Windows, separe o class path com `;` em vez de `:`. Antes das suas próprias 
 inofensivas. Para tirar as linhas do carregador da saída padrão, acrescente
 `-Dlog4j.configuration=file:/dev/null` depois de `java`.
 
-!!! note "`KnowledgeBase_Situation1.plm` não foi encontrado?"
-    Os zips do plug-in MEBN até a versão 1.20.18 não trazem esse arquivo
-    ([#569](https://github.com/UnBBayes/unbbayes/issues/569)). Baixe
-    [KnowledgeBase_Situation1.plm](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm)
-    para `$M/examples/mebn/StarTrek/`.
-
 ```text title="Output"
 Loaded 16 entities and 36 findings.
 Situation 1, an SSBN of 38 nodes:
@@ -220,10 +214,12 @@ With StarshipClass(ST3) = Freighter:
 
 São as probabilidades dos passos 3 e 4 do [tutorial com o editor](mebn.md), com todos os estados.
 
-!!! note "74.58 % em vez de 74.43 %?"
-    Você tem o MEBN 1.23.1 ou anterior. O modelo de exemplo dessas versões tem um erro de digitação no script de
-    `SRDistance`, e por isso um relatório de sensor não diz nada sobre a distância de uma nave. O MEBN 1.24.0
-    corrige o erro ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)).
+!!! note "74,51 % ou 74,58 % em vez de 74,43 %?"
+    Você tem uma versão anterior do MEBN: a 1.23.3 responde 74,51 %, e a 1.23.2 e as mais antigas respondem 74,58 %. O
+    modelo de exemplo delas tem um erro de digitação no script de `SRDistance`, e por isso um relatório de sensor não diz nada
+    sobre a distância de uma nave ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)). As versões anteriores à 1.23.3 também
+    mudam a ordem dos passos de tempo quando carregam a situação ([#3311](https://github.com/UnBBayes/unbbayes/issues/3311)). O MEBN
+    1.24.0 não tem nenhuma das duas falhas.
 
 ## Como funciona
 
@@ -238,8 +234,8 @@ São as probabilidades dos passos 3 e 4 do [tutorial com o editor](mebn.md), com
    preenche de novo a base de conhecimento a partir da MTheory (assim as evidências acrescentadas depois contam),
    monta a SSBN com o gerador e a compila. `LaskeySSBNGenerator` é o **Algoritmo Padrão** (*Default Algorithm*)
    do editor. Os nós da SSBN são `ProbabilisticNode`s comuns, com o nome
-   `<RandomVariable>__<argument>_<argument>`. O algoritmo imprime um rastro na saída padrão
-   ([#557](https://github.com/UnBBayes/unbbayes/issues/557)); o programa o silencia enquanto ele roda.
+   `<RandomVariable>__<argument>_<argument>`. Versões antigas do algoritmo imprimem um longo rastro na saída padrão
+   ([#557](https://github.com/UnBBayes/unbbayes/issues/557)); por isso o programa o silencia durante a consulta.
 4. **Acrescentar uma evidência.** Um `RandomVariableFinding` (uma variável aleatória, os seus argumentos e um
    estado) acrescentado ao nó residente é o que **Adicionar evidência** (*Add finding*) cria no painel de
    evidências. A consulta seguinte a vê.
@@ -539,7 +535,8 @@ A partir da versão 1.22.0, o plug-in MEBN tem `HeadlessMebn`, que faz os passos
 chamada: abre a MTheory e o seu arquivo de situação uma vez, e cada `query` monta a SSBN com o Algoritmo Padrão
 (*Default Algorithm*) e devolve, para cada pergunta, os estados com as suas probabilidades. Nenhuma janela se abre,
 e as evidências que você passa valem só para aquela chamada. Na 1.22.0, uma consulta cuja SSBN não pode ser montada
-pode fazer falhar as chamadas seguintes no mesmo programa; a próxima versão do MEBN corrige isso (#1771). Aqui ele pergunta que
+pode fazer falhar as chamadas seguintes no mesmo programa; o MEBN 1.23.0 corrige isso
+([#1771](https://github.com/UnBBayes/unbbayes/issues/1771)). Aqui ele pergunta que
 tipo de objeto é `Obj1` no exemplo *VehicleIdentification*, primeiro só com o arquivo de situação, depois com um
 laudo de imagem que diz que o objeto parece ter rodas (*Wheeled*).
 
@@ -638,6 +635,17 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
   não cita ficam no modelo, sem ordem. `getOpeningNotices()`, no `MultiEntityBayesianNetwork` aberto, diz quais
   são, e avisa quando o arquivo termina antes do fim; a lista é vazia para um arquivo completo. O mesmo texto vai
   para a saída de erro ([#3584](https://github.com/UnBBayes/unbbayes/issues/3584)).
+- **Linhas do arquivo de situação que não podem ser usadas.** A partir do MEBN 1.24.0, `result.getKnowledgeBaseProblems()` as lista,
+  cada uma com o seu número e o motivo: por exemplo, um valor que não é um dos estados do nó, ou dois valores para as mesmas
+  entidades, dos quais nenhum é usado. Um arquivo com um valor diferente do de uma evidência do próprio modelo dá o erro
+  `BAD_INPUT`; por isso, um programa que antes rodava pode parar aqui
+  ([#3388](https://github.com/UnBBayes/unbbayes/issues/3388)).
+- **Avisos.** A partir do MEBN 1.24.0, `result.getWarnings()` diz o que pode deixar uma resposta errada mesmo tendo sido calculada,
+  por exemplo uma tabela que cita uma variável que a sua MFrag não tem
+  ([#3472](https://github.com/UnBBayes/unbbayes/issues/3472)). Olhe as duas listas antes de confiar numa resposta.
+- **Limites das condições.** A busca pelas entidades que cumprem uma condição pode deixar algumas de fora, sem mensagem nem aviso:
+  [O que uma condição pode dizer](mebn.md#o-que-uma-condição-pode-dizer) diz quando
+  ([#3595](https://github.com/UnBBayes/unbbayes/issues/3595)).
 - **Mais no resultado.** `result.toJson()` dá a resposta inteira em JSON, com o tamanho da SSBN e hashes SHA-256
   do modelo, da situação e das evidências. `new HeadlessMebn.Options()` desliga a poda, limita as células do maior
   clique (`maxCells`, a proteção a definir em modelos grandes), define um limite de tempo ou acrescenta uma
@@ -646,8 +654,9 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
   perguntas de um arquivo JSON e imprime o resultado em JSON. A página
   [Usar o UnBBayes como biblioteca Java](biblioteca-java.md) descreve a ferramenta e as opções.
 - **O que ainda não lê.** Arquivos PR-OWL 2 (passo 2 da
-  [#358](https://github.com/UnBBayes/unbbayes/issues/358)). Alguns exemplos distribuídos ainda não respondem a
-  nenhuma consulta sem janela ([#2480](https://github.com/UnBBayes/unbbayes/issues/2480)).
+  [#358](https://github.com/UnBBayes/unbbayes/issues/358)). Alguns exemplos distribuídos são modelos
+  inacabados e não respondem a nenhuma consulta; o erro diz o que falta
+  ([#2480](https://github.com/UnBBayes/unbbayes/issues/2480)).
 
 ## Parar uma consulta que demora demais
 
