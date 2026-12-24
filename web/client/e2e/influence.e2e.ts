@@ -14,3 +14,21 @@ test('the oil wildcatter shows the desktop expected utilities', async ({ page })
     }
   }
 });
+
+test('once a decision is made, the other option shows a dash and says why (#3521)', async ({ page }) => {
+  await openFile(page, 'oil-wildcatter.net');
+  const card = page.getByTestId('node-Test');
+  const row = (state: string) => card.locator('.belief-bar').filter({ has: page.locator('.belief-state', { hasText: new RegExp(`^${state}$`) }) });
+  const [first, second] = await card.locator('.belief-state').allTextContents();
+  await expect(row(second).locator('.belief-value')).toHaveText(/\d/);
+  await row(first).getByRole('button').click();
+  const why = `Not chosen: you decided Test = ${first}.`;
+  await expect(row(second).locator('.belief-value')).toHaveText('–');
+  await expect(row(second)).toHaveAttribute('title', why);
+  await expect(row(first).locator('.belief-value')).toHaveText(/\d/);
+  const panel = page.getByRole('complementary', { name: 'Evidence and nodes' });
+  await expect(panel.getByRole('button', { name: `Observe Test = ${second}. ${why}` })).toContainText('–');
+  // and back
+  await row(first).getByRole('button').click();
+  await expect(row(second).locator('.belief-value')).toHaveText(/\d/);
+});
