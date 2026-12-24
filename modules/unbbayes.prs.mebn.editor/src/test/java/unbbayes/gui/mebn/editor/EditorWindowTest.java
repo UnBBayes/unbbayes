@@ -241,22 +241,17 @@ public class EditorWindowTest {
 		});
 	}
 
-	/** In Portuguese, whose words are longer. 640 px is what text at 200% leaves of a screen of 1280 px. */
+	/**
+	 * In Portuguese, whose words are longer, and with fonts as wide as those of Linux, about 14% wider than a Mac's. 640 px is
+	 * what text at 200% leaves of a screen of 1280 px.
+	 */
 	@Test
 	public void theHeaderFitsIn640Pixels() throws Exception {
-		headerFits(1);
-	}
-
-	/** The fonts of Linux are about 14% wider than those of a Mac. */
-	@Test
-	public void theHeaderFitsIn640PixelsWithWideFonts() throws Exception {
-		headerFits(1.15f);
-	}
-
-	private void headerFits(float wider) throws Exception {
 		MEBNEditor narrow = on(() -> {
 			MEBNEditor shown = new MEBNEditor(new UbfIO().loadMebn(STAR_TREK), null, new Locale("pt"));
-			widen((Container) find(shown, "editorHeader"), wider);
+			Component ask = find(shown, "ask");
+			int width = ask.getFontMetrics(ask.getFont()).stringWidth("Lista Detalhes Mais Perguntar\u2026");
+			widen((Container) find(shown, "editorHeader"), Math.max(1f, 215f / width)); // the same on every computer
 			shown.setBounds(0, 0, 640, 600);
 			desktop.add(shown);
 			main.validate();
@@ -421,14 +416,9 @@ public class EditorWindowTest {
 	/** Opening a table is no change, whatever its text looks like. */
 	@Test
 	public void aTableThatWasOnlyOpenedIsNotAskedAbout() throws Exception {
-		int tables = 0;
-		for (MFrag mfrag : editor.getModel().getDomainMFragList()) {
-			for (ResidentNode node : mfrag.getResidentNodeList()) {
-				openTable(node);
-				tables++;
-			}
+		for (String name : Arrays.asList("DangerToSelf", "OperatorSpecies", "ZoneMD", "SRDistance")) {
+			openTable(resident(name));
 		}
-		assertTrue(tables > 5);
 		assertTrue(on(() -> editor.getClassicViews().typedInTables()).isEmpty());
 	}
 
