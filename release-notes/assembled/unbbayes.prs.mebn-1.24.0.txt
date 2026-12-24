@@ -18,8 +18,8 @@ doesn't open a second one.
 The MEBN window says so when findings can't all be true, after a query, a new finding or a reset. It showed 0 for every
 state, with no message. The findings stay; the other nodes show their probabilities without any findings, and the status
 line says so, until a finding is removed or changed. Findings too improbable to compute with get their own message. In
-English and Portuguese. Findings that contradict each other but are possible can still give a wrong answer in the window
-(2923).
+English and Portuguese. With an UnBBayes before 4.51.1, findings that
+contradict each other but are possible can still give a wrong answer (2923).
 
 changes.xml: The MEBN window says so when findings can't all be true, instead of showing 0 for every state with no
 message. The findings stay, and the other nodes show their probabilities without any findings until one is removed or
