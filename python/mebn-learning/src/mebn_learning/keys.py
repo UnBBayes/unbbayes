@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Callable
 from itertools import combinations
+
+import numpy as np
 
 from .relational import ForeignKey, RawTable
 
@@ -106,12 +109,38 @@ def _same(a: str, b: str) -> bool:
 # --- proposing
 
 
-def _tells_apart(t: RawTable, columns: tuple[str, ...]) -> bool:
-    for rows in (_FIRST, None) if t.n > _FIRST else (None,):
-        keys = row_keys(t, columns, rows)
-        if None in keys or len(set(keys)) < len(keys):
+class _Numbered:
+    """The columns of a table with their values numbered, each converted once however many keys are tried."""
+
+    def __init__(self, t: RawTable):
+        self.t, self.done = t, {}
+
+    def column(self, c: str) -> tuple[np.ndarray, int] | None:
+        """The number of each cell's value, and how many different values there are; None when a cell is blank."""
+        if c not in self.done:
+            cells, of = self.t.data[c], {}
+            blanks = any(map(blank, cells))
+            numbers = None if blanks else np.array([of.setdefault(key_part(v), len(of)) for v in cells], dtype=np.int64)
+            self.done[c] = None if blanks else (numbers, len(of))
+        return self.done[c]
+
+    def tells_apart(self, columns: tuple[str, ...]) -> bool:
+        """Whether ``columns`` together are never blank and differ in every row."""
+        n = self.t.n
+        if n > _FIRST:
+            keys = row_keys(self.t, columns, _FIRST)
+            if None in keys or len(set(keys)) < len(keys):
+                return False
+        parts = [self.column(c) for c in columns]
+        if None in parts or math.prod(k for _, k in parts) < n:
             return False
-    return True
+        key, size = parts[0]
+        for numbers, k in parts[1:]:
+            if size * k >= 2**62:
+                key = np.unique(key, return_inverse=True)[1]
+                size = n
+            key, size = key * k + numbers, size * k
+        return len(np.unique(key)) == n
 
 
 def propose_key(t: RawTable, tables: dict[str, RawTable]) -> list[str] | None:
@@ -124,13 +153,14 @@ def propose_key(t: RawTable, tables: dict[str, RawTable]) -> list[str] | None:
     own = sorted((c for c in t.columns if _generic(c) or _names(c, t.name)), key=lambda c: not _generic(c))
     shared = [c for c in t.columns if any(_same(c, x) for o in others for x in o.columns)]
     first = [c for c in t.columns[:1] if not any(isinstance(v, float) or "." in str(v) for v in t.data[c][:_FIRST])]
+    numbered = _Numbered(t)
     for c in dict.fromkeys([*own, *shared, *first]):
-        if _tells_apart(t, (c,)):
+        if numbered.tells_apart((c,)):
             return [c]
     parts = [c for c in t.columns if c in shared or any(_names(c, o.name) for o in others)][:_TRIED]
     for size in range(2, min(_LARGEST, len(parts)) + 1):
         for some in combinations(parts, size):
-            if _tells_apart(t, some):
+            if numbered.tells_apart(some):
                 return list(some)
     return None
 
@@ -140,6 +170,13 @@ def propose_links(t: RawTable, tables: dict[str, RawTable], key: dict[str, list[
     with the name of each part of its key. The better match wins when a column could go to two tables. Then the columns whose
     name says nothing, but whose values do (:func:`_by_value`)."""
     order = list(tables)
+    named_rows: dict[str, set[Key]] = {}  # table -> its keys
+
+    def rows_of(to: str) -> set[Key]:
+        if to not in named_rows:
+            named_rows[to] = {k for k in row_keys(tables[to], key[to]) if k is not None}
+        return named_rows[to]
+
     found: dict[tuple[str, ...], tuple[tuple, ForeignKey]] = {}
     for to, there in key.items():
         if to == t.name:
@@ -152,23 +189,26 @@ def propose_links(t: RawTable, tables: dict[str, RawTable], key: dict[str, list[
         for columns, score in could:
             if not score or (list(columns) == key.get(t.name) and order.index(t.name) < order.index(to)):
                 continue  # two tables with the same key: the later one points at the earlier
-            targets = {k for k in row_keys(tables[to], there) if k is not None}
+            targets = rows_of(to)
             mine = [k for k in row_keys(t, columns) if k is not None]
             fits = sum(k in targets for k in mine) / len(mine) if mine else 0.0
             if fits >= 0.5 and (columns not in found or (score, fits) > found[columns][0]):
                 found[columns] = (score, fits), ForeignKey(t.name, columns, to, tuple(there))
     links = [fk for _, fk in found.values()]
     taken = {c for fk in links for c in fk.columns} | set(key.get(t.name, ()))
-    return links + [fk for c in t.columns if c not in taken and (fk := _by_value(t, c, tables, key))]
+    return links + [fk for c in t.columns if c not in taken and (fk := _by_value(t, c, key, rows_of))]
 
 
-def _by_value(t: RawTable, column: str, tables: dict[str, RawTable], key: dict[str, list[str]]) -> ForeignKey | None:
+def _by_value(
+    t: RawTable, column: str, key: dict[str, list[str]], rows_of: Callable[[str], set[Key]]
+) -> ForeignKey | None:
     """A link for a column like ``Location`` that holds ``r21``, a Region: every value is a key of one other table, and of no
     second one. Numbers don't count: a column of small numbers fits any table numbered from 1."""
-    mine = {k for k in row_keys(t, [column]) if k is not None}
-    if len(mine) < 2 or any(as_number(k[0]) for k in mine):
-        return None
-    fits = [
-        to for to, there in key.items() if to != t.name and len(there) == 1 and mine <= set(row_keys(tables[to], there))
-    ]
-    return ForeignKey(t.name, (column,), fits[0], tuple(key[fits[0]])) if len(fits) == 1 else None
+    fits = {to: there for to, there in key.items() if to != t.name and len(there) == 1}
+    for rows in (50, None):  # most columns fail in the first rows
+        mine = {k for k in row_keys(t, [column], rows) if k is not None}
+        fits = {to: there for to, there in fits.items() if mine <= rows_of(to)}
+        if not fits or any(as_number(k[0]) for k in mine):
+            return None
+    [to, *others] = fits
+    return ForeignKey(t.name, (column,), to, tuple(fits[to])) if not others and len(mine) > 1 else None

@@ -524,6 +524,10 @@ def _check_data(args) -> int:
     r = done.report
     for p in r["problems"]:
         print(f"{owndata.problem_text(p)} Choice: {p['choice'] or 'to decide'}.")
+    if r["ready"]:
+        for k in (k for k in r["links"] if k["by"] == owndata.PROPOSED):
+            link = f"{k['table']}.{' + '.join(k['columns'])} to {k['references']}"
+            print(f"WARN not used: the proposed link {link}. Name it in the choices to use it", file=sys.stderr)
     for c in r["choices_not_used"]:
         print(f"WARN no such problem in these tables: {c['problem']} in {c['table']}", file=sys.stderr)
     for text in r["to_settle"]:

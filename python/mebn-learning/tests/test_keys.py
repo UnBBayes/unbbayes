@@ -87,6 +87,21 @@ def test_a_key_with_one_empty_part_is_empty_and_one_with_a_wrong_part_is_unmatch
     assert by_table(kept.report)["Flight"] == (8, 0) and kept.loaded.schema.fks == []
 
 
+def test_a_country_called_na_is_a_part_like_any_other(tmp_path):
+    place = ["country,no,z", "NA,1,a", "NA,2,b", "BR,1,a"]
+    visit = ["id,country,no,y", "1,NA,1,u", "2,NA,99,v", "3,NA,NA,u", "4,BR,1,v", "5,null,1,v"]
+    links = [link("Visit", ["country", "no"], "Place")]
+    keys_of = {"Place": ["country", "no"], "Visit": ["id"]}
+    c = check_data(folder(tmp_path, {"Place": place, "Visit": visit}, keys=keys_of, foreign_keys=links))
+    assert [(x["row"], x["reason"]) for x in c.left_out] == [
+        (2, "country + no names NA + 99, which isn't in Place"),
+        (3, "no is empty"),
+        (5, "country is empty"),
+    ]
+    (empty,) = (p for p in c.report["problems"] if p["problem"] == "empty-key")
+    assert {(w["value"], w["rows"]) for w in empty["written_as"]} == {("NA", 1), ("null", 1)}
+
+
 def test_the_parts_go_by_the_order_of_the_named_columns(tmp_path):
     flight = [",".join(np.array(line.split(","))[[0, 3, 1, 2, 4]]) for line in FLIGHT]
     links = [link("Flight", ["hour", "airport", "day"], "Weather", ref_columns=["hour", "airport", "day"])]
@@ -215,10 +230,34 @@ def test_a_key_confirmed_without_links_still_lists_what_was_proposed(tmp_path):
     assert c.report["ready"] and (k["by"], k["used"]) == ("proposed", False) and "only proposed" in k["reason"]
 
 
-def test_stated_keys_and_links_are_never_second_guessed(tmp_path):
-    tables = {"Region": ["id,z", "1,a", "2,b"], "Report": ["id,region_id,y", "1,1,u", "2,2,v"]}
-    r = check_data(folder(tmp_path, tables)).report
-    assert r["ready"] and r["links"] == [] and proposals(r) == {}
+REPORTS = {"Region": ["id,z", "1,a", "2,b"], "Report": ["id,region_id,y", "1,1,u", "2,2,v", "3,1,v"]}
+
+
+def test_a_source_that_states_no_link_at_all_says_which_it_seems_to_have(tmp_path, capsys):
+    """Many SQLite files have primary keys and no foreign keys. Their tables would be learned without any connection."""
+    db = tmp_path / "mine.sqlite"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE Region (id INTEGER PRIMARY KEY, z TEXT)")
+    con.execute("CREATE TABLE Report (id INTEGER PRIMARY KEY, region_id INTEGER, y TEXT)")
+    con.executemany("INSERT INTO Region VALUES (?, ?)", [(1, "a"), (2, "b")])
+    con.executemany("INSERT INTO Report VALUES (?, ?, ?)", [(1, 1, "u"), (2, 2, "v"), (3, 1, "v")])
+    con.commit()
+    con.close()
+    assert main(["check-data", str(db), str(tmp_path / "run")]) == 0  # still ready
+    assert "WARN not used: the proposed link Report.region_id to Region." in capsys.readouterr().err
+    c = check_data(db)
+    (k,) = c.report["links"]
+    assert (k["by"], k["used"], k["references"]) == ("proposed", False, "Region") and "only proposed" in k["reason"]
+    assert c.report["problems"] == [] and c.loaded.schema.fks == []
+    named = [{"columns": ["region_id"], "references": "Region"}]
+    used = check_data(db, [pick("no-key", "Report", [], "choose-key", key=["id"], links=named)])
+    assert [(k["by"], k["used"], k["match"]) for k in used.report["links"]] == [("user", True, 3)]
+
+
+def test_a_source_that_states_some_links_is_not_second_guessed(tmp_path):
+    tables = {**REPORTS, "Note": ["id,report_id,w", "1,1,p", "2,3,q"]}
+    r = check_data(folder(tmp_path, tables, [("Note", "report_id", "Report")])).report
+    assert r["ready"] and [(k["table"], k["by"]) for k in r["links"]] == [("Note", "stated")] and proposals(r) == {}
 
 
 def raw(name, /, **columns):
@@ -249,6 +288,19 @@ def test_no_key_is_proposed_when_none_tells_the_rows_apart():
     assert keys.propose_key(t, {"T": t}) is None
     empty = raw("E", id="")
     assert keys.propose_key(empty, {"E": empty}) is None
+
+
+def test_a_key_is_looked_for_in_all_rows_and_each_column_is_converted_once(monkeypatch):
+    n = 6000  # the last row repeats the first: only a look at all rows shows it
+    cols = {f"p{i}_id": [(r // 20**i) % 20 for r in range(n - 1)] + [0] for i in range(4)}
+    tables = {"T": raw("T", **cols), **{f"P{i}": raw(f"P{i}", id=range(20)) for i in range(4)}}
+    calls = []
+    real = keys.key_part
+    monkeypatch.setattr(keys, "key_part", lambda v: calls.append(1) or real(v))
+    assert keys.propose_key(tables["T"], tables) is None
+    assert len(calls) < 4 * n + 11 * 4 * keys._FIRST  # once for each column, and the first rows for each key tried
+    tables["T"].data["p3_id"][-1] = 5
+    assert keys.propose_key(tables["T"], tables) == ["p0_id", "p1_id", "p2_id", "p3_id"]
 
 
 def test_a_measurement_in_the_first_column_is_not_a_key():
@@ -360,6 +412,17 @@ def test_a_parent_with_many_rows_is_said_with_the_limit_for_these_tables(tmp_pat
     assert (k["most_rows"], k["ask_limit"], k["ask_limit_column"], k["above_limit"]) == (13, 12, "x", 1)
     text = owndata.render_check(check_data(src).report)
     assert "one row of P has 13 rows of C" in text and "Above about 12" in text
+
+
+def test_a_learned_column_with_one_state_sets_no_limit(tmp_path):
+    """``database.json`` can declare a column with one value as a category."""
+    tables = {"P": ["id,z", "1,a", "2,b", "3,a"], "C": ["id,p,x", "1,1,u", "2,1,u", "3,2,u"]}
+    src = folder(tmp_path, tables, [("C", "p", "P")])
+    spec = json.loads((src / "database.json").read_text())
+    spec["tables"]["C"]["columns"] = {"x": "categorical"}
+    (src / "database.json").write_text(json.dumps(spec))
+    (k,) = check_data(src).report["links"]
+    assert k["most_rows"] == 2 and "ask_limit" not in k
 
 
 def test_picture_03_has_one_region_with_thirteen_reports():

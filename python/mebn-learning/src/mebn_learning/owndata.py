@@ -414,11 +414,20 @@ class _Link:
     unused: str | None = None  # why the link isn't used, or None
     there: tuple[str, ...] = ()  # the columns it points at
     target: np.ndarray | None = None  # row pointed at, -1 where there is none
+    words: tuple[set[str], ...] = ()  # for each column, the words for "missing" that are a value in the other table
     problems: list[dict] = field(default_factory=list)
 
     def cells(self, db: RawDatabase, i: int) -> list:
         """The cells of row ``i`` that make the link's key."""
         return [db.tables[self.fk.table].data[c][i] for c in self.fk.columns]
+
+    def empty(self, cells) -> list[int]:
+        """Which of the key's cells are empty. NA isn't, where the other table has it in that column: it can be a country."""
+        return [
+            i
+            for i, (v, words) in enumerate(zip(cells, self.words, strict=True))
+            if blank(v) or (_is_missing(v) and key_part(v) not in words)
+        ]
 
 
 @dataclass
@@ -430,6 +439,10 @@ class Check:
     choices: list[dict]
     left_out: list[dict]  # {table, row, key, reason}: row counts from 1, without the header
     loaded: Loaded | None
+
+
+def _columns(k: int) -> str:
+    return "1 column" if k == 1 else f"{k} columns"
 
 
 def _words(key: Key) -> str:
@@ -555,14 +568,15 @@ class _Checker:
 
     def _gather_links(self, users: dict[str, list[ForeignKey]], to_confirm: dict[str, dict]) -> None:
         """The links of each table: the user's, else the stated ones. A table that states neither its key nor a link gets
-        proposed ones, for the user to confirm with the key."""
+        proposed ones, for the user to confirm with the key. When no table states a link, as in many SQLite files, they all
+        get proposed ones, so that the user hears that the tables aren't connected; without a choice they aren't used."""
         stated: dict[str, list[ForeignKey]] = {}
         for f in self.db.foreign_keys:
             stated.setdefault(f.table, []).append(f)
         for name, t in self.db.tables.items():
             if name in users:
                 self.fks += [(f, USER) for f in users[name]]
-            elif stated.get(name) or t.primary_key:
+            elif stated.get(name) or (t.primary_key and stated):
                 self.fks += [(f, STATED) for f in stated.get(name, [])]
             elif name in self.key:  # confirmed without links: they are still listed, and not used
                 proposed = propose_links(t, self.db.tables, self.key)
@@ -600,7 +614,7 @@ class _Checker:
             elif f.table not in self.key or f.references not in self.key:
                 link.unused = "not checked: one of its tables has no key yet"
             elif len(f.columns) != len(there):
-                link.unused = f"it has {len(f.columns)} columns, and the key {' + '.join(there)} has {len(there)}"
+                link.unused = f"it has {_columns(len(f.columns))}, and the key {' + '.join(there)} has {len(there)}"
             elif by == PROPOSED and self.key_by[f.table] != PROPOSED:
                 link.unused = "it is only proposed; name it in the table's links to use it"
             elif link.name in seen:
@@ -623,6 +637,7 @@ class _Checker:
                 )
                 return
         row_of = {k: i for i, k in enumerate(named) if k is not None}
+        link.words = tuple({k[i] for k in row_of if _is_missing(k[i])} for i in range(len(there)))
         keys = row_keys(self.db.tables[f.table], f.columns)
         link.target = np.full(len(keys), -1, dtype=np.int64)
         empty: Counter = Counter()
@@ -630,8 +645,10 @@ class _Checker:
         for i, key in enumerate(keys):
             if key is not None and key in row_of:  # before the words for "missing": NA can be a country
                 link.target[i] = row_of[key]
-            elif key is None or any(map(_is_missing, key)):  # one empty part makes the whole key empty
-                empty[next((p for p in key or () if _is_missing(p)), "")] += 1
+            elif key is None:
+                empty[""] += 1
+            elif parts := link.empty(key):  # one empty part makes the whole key empty
+                empty[key[parts[0]]] += 1
             else:
                 unmatched[key] += 1
         where = {"references": f.references}
@@ -664,7 +681,7 @@ class _Checker:
         for k in inuse:
             for i in np.flatnonzero(k.target < 0).tolist():
                 cells = k.cells(self.db, i)
-                empty = [c for c, v in zip(k.fk.columns, cells, strict=True) if blank(v) or _is_missing(v)]
+                empty = [k.fk.columns[j] for j in k.empty(cells)]
                 named = _words(tuple(map(key_part, cells))) if not empty else ""
                 reason = "is empty" if empty else f"names {named}, which isn't in {k.fk.references}"
                 self._leave(k.fk.table, [i], f"{' + '.join(empty or k.fk.columns)} {reason}")
@@ -916,7 +933,8 @@ def _related(ch: _Checker, k: _Link, columns: list[dict]) -> dict:
     kept = k.target[~ch.out[k.fk.table]]
     each = np.bincount(kept[kept >= 0]) if (kept >= 0).any() else np.zeros(1, dtype=int)
     found = {"most_rows": int(each.max())}
-    limits = [(ask_limit(len(c["states"])), c["column"]) for c in columns if c["table"] == k.fk.table and c["learn"]]
+    sizes = [(len(c["states"]), c["column"]) for c in columns if c["table"] == k.fk.table and c["learn"]]
+    limits = [(ask_limit(r), column) for r, column in sizes if r > 1]  # with one state there is only one combination
     if limits:
         limit, column = min(limits, key=lambda x: x[0])
         found |= {"ask_limit": limit, "ask_limit_column": column, "above_limit": int((each > limit).sum())}

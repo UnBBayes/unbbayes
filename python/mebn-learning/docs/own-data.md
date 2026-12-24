@@ -68,6 +68,9 @@ write another key or other links there:
 
 - `links` replaces all the links of that table; `[]` means none. Without `links`, stated links stay, and proposed ones are listed but not used.
 - The same choice changes a key or the links of a table that does state them.
+- When tables state their keys but no table states a link, as in many SQLite files, the links are proposed too, listed and not used. The data
+  is ready, but its tables aren't connected until you name the links: choose the same key again, with `links`. When some link is stated, none is proposed
+  for a table with a stated key.
 - A link from a table to itself is never proposed. You can still state one.
 
 `check.json` has what you need to judge a key and a link:
