@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.compiler;
 
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -2710,9 +2711,15 @@ public class Compiler implements ICompiler {
 			boolean expressionWasEvaluated = false;
 			// verdicts of isSameOVsameEntity on single states and pairs of states, valid until this evaluation ends (issue 2670)
 			SameOVMemo sameOVMemo = obtainSameOVMemo();
+			if (sameOVMemo.acceptedCombinations() != null) {
+				// an earlier row of this table walked all combinations: visit only those it accepted (issue 3628)
+				return evaluateAcceptedCombinations(sameOVMemo.acceptedCombinations(), parentsList);
+			}
+			CombinationRecorder recorder = new CombinationRecorder(parentsList);
 			while (hasMoreCombination) {
 				// TODO the test below might be dangerous in multithread application...?
 				if (isSameOVsameEntity(sameOVMemo)) { // only evaluates same entities for same OVs
+					recorder.addCurrent();
 					if (this.isAny()) {	// if ANY, then OR 
 						boolean evaluation = this.getBooleanExpressionTree().evaluate();
 						ret = ret || evaluation;
@@ -2757,6 +2764,8 @@ public class Compiler implements ICompiler {
 					}
 				}
 			}	
+			// only here has the walk seen every combination: an "ALL" that is false returns before, with an incomplete list
+			sameOVMemo.setAcceptedCombinations(recorder.combinations());
 			
 			if (expressionWasEvaluated) {
 				// since the expression was actually evaluated, ret would be the result of evaluation.
@@ -2771,6 +2780,73 @@ public class Compiler implements ICompiler {
 //			Debug.println("   It happens when the parents expected by the pseudocode was never linked by the SSBN Algorithm");
 //			Debug.println("   or all connected parents was not expected by the pseudocode (invalidated by the boolean expression)");
 			return false;
+		}
+		
+		/**
+		 * Evaluates the expression at the given combinations of the leaves' states only, with the result, the
+		 * {@link #getValidParentSetCount()} and the final states of the leaves that the walk over all combinations in
+		 * {@link #evaluateBooleanExpressionTree(Map)} gives. Most combinations of a table are rejected by
+		 * {@link #isSameOVsameEntity(SameOVMemo)}, for every row alike (issue 3628).
+		 * @param combinations the accepted combinations in the order of the walk (see {@link SameOVMemo#acceptedCombinations()})
+		 * @param leaves the leaves of the expression, with the states of this row set
+		 */
+		private boolean evaluateAcceptedCombinations(int[] combinations, List<TempTableHeader> leaves) {
+			boolean any = this.isAny();
+			// without any accepted combination the expression is invalid: false for ALL too
+			boolean ret = !any && combinations.length > 0;
+			for (int next = 0; next < combinations.length; ) {
+				// all the indexes first (by position, since two leaves can be equal), then the expression
+				for (int pos = 0; pos < leaves.size(); pos++) {
+					leaves.get(pos).currentEvaluationIndex = combinations[next++];
+				}
+				if (this.getBooleanExpressionTree().evaluate()) {
+					this.increaseValidParentSetCount();
+					ret = true;
+				} else if (!any) {
+					return false; // as the walk: the leaves stay at this combination
+				}
+			}
+			for (TempTableHeader leaf : leaves) {
+				leaf.resetEvaluationList(); // where a complete walk leaves them
+			}
+			return ret;
+		}
+		
+		/**
+		 * Collects the combinations of the leaves' states that a walk accepts, up to {@link SameOVMemo#MAX_COMBINATION_INDEXES}.
+		 */
+		private final class CombinationRecorder {
+			private final List<TempTableHeader> leaves;
+			/** The index of the current state of each leaf, by position, one combination after the other; null when they are too many. */
+			private int[] indexes = new int[16];
+			private int size = 0;
+			
+			CombinationRecorder(List<TempTableHeader> leaves) {
+				this.leaves = leaves;
+			}
+			
+			/** Adds the combination of the leaves' current states. */
+			void addCurrent() {
+				if (indexes == null) {
+					return;
+				}
+				int newSize = size + leaves.size();
+				if (newSize > SameOVMemo.MAX_COMBINATION_INDEXES) {
+					indexes = null; // too much memory: every row walks all combinations, as before issue 3628
+					return;
+				}
+				if (newSize > indexes.length) {
+					indexes = Arrays.copyOf(indexes, Math.max(newSize, 2 * indexes.length));
+				}
+				for (int pos = 0; pos < leaves.size(); pos++) {
+					indexes[size++] = leaves.get(pos).currentEvaluationIndex;
+				}
+			}
+			
+			/** @return the combinations added, or null if they were too many to keep */
+			int[] combinations() {
+				return (indexes == null) ? null : Arrays.copyOf(indexes, size);
+			}
 		}
 		
 		/**
@@ -2987,7 +3063,13 @@ public class Compiler implements ICompiler {
 			static final byte UNKNOWN = 0, ACCEPTED = 1, REJECTED = 2;
 			/** Most verdicts kept for one pair of leaves (4 MiB): above it the memo would cost more memory than the old code needed. */
 			static final long MAX_PAIRS_PER_TABLE = 1L << 22;
+			/** Most indexes kept for the accepted combinations of one if-clause (4 MiB): above it every row walks all combinations. */
+			static final int MAX_COMBINATION_INDEXES = 1 << 20;
 			final List<TempTableHeader> leaves;
+			/** For each leaf, whether its value was known when the verdicts were computed: a known leaf rules nothing out. */
+			private final boolean[] knownSeen;
+			/** See {@link #acceptedCombinations()}. */
+			private int[] acceptedCombinations = null;
 			/** {@link Compiler#isExactMatchStrongOV()} when the memo was made: a leaf's verdict depends on it. */
 			final boolean exactMatchStrongOV = isExactMatchStrongOV();
 			final Set<String> varSetNames;
@@ -3005,6 +3087,7 @@ public class Compiler implements ICompiler {
 				this.childArgs = childArgs;
 				int n = leaves.size();
 				this.argumentsSeen = new Object[n][];
+				this.knownSeen = new boolean[n];
 				this.firstPosition = new int[n];
 				for (int i = 0; i < n; i++) {
 					this.firstPosition[i] = leaves.indexOf(leaves.get(i));
@@ -3021,6 +3104,11 @@ public class Compiler implements ICompiler {
 			 */
 			void keepOnlyVerdictsOf(List<TempTableHeader> leaves) {
 				for (int pos = 0; pos < leaves.size(); pos++) {
+					if (this.knownSeen[pos] != leaves.get(pos).isKnownValue()) {
+						// the verdicts on states stay right, but not which combinations are accepted
+						this.knownSeen[pos] = leaves.get(pos).isKnownValue();
+						this.acceptedCombinations = null;
+					}
 					List<EntityAndArguments> states = leaves.get(pos).evaluationList;
 					Object[] seen = this.argumentsSeen[pos];
 					boolean same = (states == null) ? (seen == null) : (seen != null && seen.length == states.size());
@@ -3030,6 +3118,7 @@ public class Compiler implements ICompiler {
 					if (same) {
 						continue;
 					}
+					this.acceptedCombinations = null;
 					this.leafVerdicts[pos] = null;
 					for (int other = 0; other < leaves.size(); other++) {
 						this.pairVerdicts[pos][other] = null;
@@ -3045,6 +3134,19 @@ public class Compiler implements ICompiler {
 						this.argumentsSeen[pos] = seen;
 					}
 				}
+			}
+			/**
+			 * The combinations of the leaves' states that {@link TempTableHeaderCell#isSameOVsameEntity(SameOVMemo)} accepts, in
+			 * the order of the walk: for each, the index of the state of each leaf, by the leaf's position. It depends on
+			 * what the verdicts depend on and on which leaves are known, so the rows of one table share it (issue 3628).
+			 * @return null if no walk has reached the end yet, or if the combinations are too many to keep
+			 */
+			int[] acceptedCombinations() {
+				return this.acceptedCombinations;
+			}
+			/** @param combinations all accepted combinations, found by a walk that reached the end; null if they are too many */
+			void setAcceptedCombinations(int[] combinations) {
+				this.acceptedCombinations = combinations;
 			}
 			byte[] leafVerdicts(int pos, TempTableHeader leaf) {
 				if (this.leafVerdicts[pos] == null) {
