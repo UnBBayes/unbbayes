@@ -63,9 +63,12 @@ SUBSET_SEED, SUBSET_SHARE = 20261224, 0.2           # the items that are also ru
 SPREAD_TEMPERATURE = 0.7
 ORDER_SEED = 20261225                               # the order of the arms on each item
 ATTEMPTS = 2                                        # section 7: a harness failure is re-run once
-# The tier each model is reported in (never pooled). A model that is not here needs --tier.
+# The tier each model is reported in (never pooled). A model that is not here needs --tier; for one that is
+# here, any other --tier is refused. The vendor's own small line decides which closed model is small-closed, before the first
+# run and never by results.
 TIER_OF = {"qwen3:8b": "small-local", "gpt-oss:20b": "mid-open", "muse-glimmer-1.5:30b": "mid-open",
-           "llama3.3:70b": "mid-open"}
+           "llama3.3:70b": "mid-open", "claude-haiku-5-5": "small-closed",
+           "claude-sonnet-5-5": "frontier", "claude-sonnet-5-6": "frontier"}
 
 
 class Stop(RuntimeError):
@@ -650,12 +653,16 @@ def run(args, log=print):
     for provider, name in chosen:
         cls = models.PROVIDERS[provider]
         tier = args.tier or TIER_OF.get(name)
+        if tier != TIER_OF.get(name, tier):
+            raise Stop("%s is in the tier %s, not %s. Run it without --tier" % (name, TIER_OF[name], tier))
         if tier not in results.TIERS:
             raise Stop("which tier is %s in? Give --tier, one of %s" % (name, ", ".join(results.TIERS)))
         if cls.paid and not args.paid_approval:
             raise Stop("%s:%s costs money: give --paid-approval, the link to Rommel's approval of the budget" % (provider, name))
         if cls.paid and not re.match(APPROVAL, args.paid_approval):
             raise Stop("--paid-approval is the link to the comment where the budget was approved, not %r" % args.paid_approval)
+        if cls.paid != (tier in results.CLOSED_TIERS):
+            raise Stop("%s:%s is %s model, so its tier isn't %s" % (provider, name, "a closed" if cls.paid else "an open", tier))
         identity = {**(cls(name).identity()), "provider": provider, "tier": tier}
         if cls.paid:
             if "%s:%s" % (provider, name) not in price_of or not args.max_dollars:

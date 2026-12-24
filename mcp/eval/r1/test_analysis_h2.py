@@ -5,6 +5,7 @@ import math
 import os
 import random
 import unittest
+from unittest import mock
 
 import results
 
@@ -179,7 +180,18 @@ class H2(unittest.TestCase):
         r = analysis_h2.report(filled(perfect))
         self.assertTrue(r["ceiling"])
         self.assertFalse(r["h2_holds"])
-        self.assertFalse(analysis_h2.report(filled([dict(l, tier="mid-open") for l in perfect]))["ceiling"])
+        for tier in ("mid-open", "small-closed"):
+            r = analysis_h2.report(filled([dict(l, tier=tier) for l in perfect]))
+            self.assertEqual((r["ceiling"], r["no_tools_at_ceiling"]), (False, True))       # said, and changes no verdict
+
+    def test_a_ceiling_changes_no_verdict_of_a_small_closed_model(self):
+        # both parts of H2 pass although no-tools is never below 95%: only a frontier model fails by the ceiling
+        falls = made_up(lambda arm, q: 1.0, tier="small-closed", provider="anthropic")
+        for tier, holds in (("small-closed", True), ("frontier", False)):
+            passed = {"no_tools_falls": True, "mcp_equivalent": True, "h2c": True}
+            with mock.patch.object(analysis_h2, "h2", return_value=passed):
+                r = analysis_h2.report(filled([dict(l, tier=tier) for l in falls]))
+            self.assertEqual((r["h2_holds"], r["no_tools_at_ceiling"]), (holds, True))
 
     def test_a_drop_that_the_findings_explain_is_reported_so(self):
         # accuracy goes by the findings alone; the wide questions have more of them
