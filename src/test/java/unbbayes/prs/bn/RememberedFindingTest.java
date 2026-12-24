@@ -16,6 +16,7 @@ import unbbayes.io.NetIO;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.hybridbn.ContinuousNode;
 
 /**
  * A node remembers its finding: "this state", "not this state" or a likelihood (#3049, #2923). A new propagation used to
@@ -196,6 +197,75 @@ public class RememberedFindingTest {
 			algorithm.propagate();
 			assertSame(expected, net);
 		}
+	}
+
+	/** Plug-ins from before 4.51.1 restore "not this state" as a finding followed by the old marginals. */
+	@Test
+	public void findingRestoredWithItsMarginals() throws Exception {
+		for (boolean negative : new boolean[] { true, false }) {
+			ProbabilisticNetwork net = asia();
+			JunctionTreeAlgorithm algorithm = compile(new JunctionTreeAlgorithm(net));
+			TreeVariable smoker = node(net, "S");
+			smoker.addFinding(0, negative);
+			algorithm.propagate();
+			float[] marginals = { smoker.getMarginalAt(0), smoker.getMarginalAt(1) };
+			float cancer = node(net, "L").getMarginalAt(0);
+
+			smoker.resetEvidence();
+			algorithm.propagate();
+			smoker.addFinding(0);
+			smoker.setMarginalProbabilities(marginals);
+			assertEquals(negative, smoker.isNegativeFinding());
+			algorithm.propagate();
+			assertEquals(negative ? 0f : 1f, smoker.getMarginalAt(0), TOLERANCE);
+			assertEquals(cancer, node(net, "L").getMarginalAt(0), TOLERANCE);
+		}
+	}
+
+	/** Restored after impossible evidence, when every marginal is 0, "this state" stays "this state". */
+	@Test
+	public void findingRestoredWithAllZeros() throws Exception {
+		ProbabilisticNetwork net = asia();
+		JunctionTreeAlgorithm algorithm = compile(new JunctionTreeAlgorithm(net));
+		TreeVariable smoker = node(net, "S");
+		smoker.addFinding(0);
+		algorithm.propagate();
+		float cancer = node(net, "L").getMarginalAt(0);
+		smoker.resetEvidence();
+		algorithm.propagate();
+		smoker.addFinding(0);
+		smoker.setMarginalProbabilities(new float[] { 0f, 0f });
+		algorithm.propagate();
+		assertEquals(1f, smoker.getMarginalAt(0), TOLERANCE);
+		assertEquals(cancer, node(net, "L").getMarginalAt(0), TOLERANCE);
+	}
+
+	/** The marginals turn "this" into "not", never back, and not when all are 0 or for a likelihood. */
+	@Test
+	public void marginalsThatDoNotChangeTheKindOfFinding() throws Exception {
+		TreeVariable smoker = node(asia(), "S");
+		smoker.initMarginalList();
+		smoker.addFinding(0);
+		smoker.setMarginalProbabilities(new float[] { 0f, 0f }); // after impossible evidence
+		assertFalse(smoker.isNegativeFinding());
+		smoker.addFinding(0, true);
+		smoker.setMarginalProbabilities(new float[] { 1f, 0f });
+		assertTrue("never back", smoker.isNegativeFinding());
+		smoker.resetEvidence();
+		smoker.setMarginalProbabilities(new float[] { 0f, 1f });
+		assertFalse("no finding", smoker.isNegativeFinding());
+
+		smoker.addVectorFinding(new float[] { 0f, .4f });
+		assertFalse("a likelihood", smoker.isNegativeFinding());
+		assertArrayEquals(new float[] { 0f, .4f }, smoker.getVectorFinding(), 0f);
+		smoker.setMarginalProbabilities(new float[] { 0f, 1f });
+		assertFalse("the result of a likelihood", smoker.isNegativeFinding());
+
+		ContinuousNode continuous = new ContinuousNode();
+		continuous.initMarginalList();
+		continuous.addFinding(0);
+		continuous.setMarginalProbabilities(new float[] { 0f, 1f }); // mean 0, variance 1
+		assertFalse("mean and variance", continuous.isNegativeFinding());
 	}
 
 	/** One finding of each kind: a likelihood without a virtual node, "not this state" and "this state". */

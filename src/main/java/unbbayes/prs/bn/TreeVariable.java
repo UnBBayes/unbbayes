@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import unbbayes.prs.INode;
+import unbbayes.prs.hybridbn.ContinuousNode;
 import unbbayes.prs.Node;
 import unbbayes.util.Debug;
 
@@ -158,11 +159,38 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
         marginalList[index] = value;
     }
     
+    /**
+     * Sets the marginals of all the states.
+     * <p>
+     * Plug-ins from before UnBBayes 4.51.1 restore a "not this state" finding with {@link #addFinding(int)} followed by
+     * the old marginals. So that they still work, a finding on a state becomes "not this state"
+     * ({@link #isNegativeFinding()}) if the new marginal of that state is 0 and another one is above 0. It never works
+     * the other way, and all zeros, which is what impossible evidence leaves, change nothing (#2923). New code must not
+     * rely on this: say which kind it is with {@link #addFinding(int, boolean)}.
+     * @param marginalProbabilities the marginal of each state
+     */
     public void setMarginalProbabilities(float marginalProbabilities[]) {
     	System.arraycopy( marginalProbabilities, 0, marginalList, 0, marginalProbabilities.length);
+    	if (isMarginalsOfNegativeFinding(marginalProbabilities)) {
+    		negativeFinding = true;
+    	}
 //        for (int i = 0; i < getStatesSize(); i++) {
 //            setMarginalAt(i, marginalProbabilities[i]);
 //        }
+    }
+
+    /** @return true if this node has a finding on one state, and the vector is 0 there and above 0 somewhere else */
+    private boolean isMarginalsOfNegativeFinding(float[] vector) {
+    	if (evidence < 0 || evidence >= vector.length || likelihood != null || vectorFinding != null
+    			|| vector[evidence] != 0f || this instanceof ContinuousNode) { // its two numbers are mean and variance
+    		return false;
+    	}
+    	for (float value : vector) {
+    		if (value > 0f) {
+    			return true;
+    		}
+    	}
+    	return false;
     }
 
     /**
@@ -185,6 +213,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     	addFinding(0);
     	setMarginalProbabilities(vector);
     	vectorFinding = vector.clone();
+    	negativeFinding = false; // setMarginalProbabilities takes a likelihood of 0 for the first state for "not"
     }
 
     /**

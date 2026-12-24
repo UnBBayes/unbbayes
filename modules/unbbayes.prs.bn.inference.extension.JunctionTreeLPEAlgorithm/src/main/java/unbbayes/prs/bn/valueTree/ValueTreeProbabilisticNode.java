@@ -148,9 +148,7 @@ public class ValueTreeProbabilisticNode extends ProbabilisticNode implements IPl
 		// this.getPosition().getY());
 		
 		if (this.hasEvidence()) {
-			// Say whether the finding is "not this state": since core 4.51.1 a node remembers that, and the marginals
-			// copied below no longer tell the engine (#2923). Not isNegativeFinding(), which older cores don't have.
-			cloned.addFinding(this.getEvidence(), super.marginalList != null && this.getMarginalAt(this.getEvidence()) == 0f);
+			cloned.addFinding(this.getEvidence());
 		}
 		cloned.setInternalIdentificator(this.getInternalIdentificator());
 		// NOTE do not clone states in this method, because states will be automatically appended when we add shadow nodes while we clone the value tree
