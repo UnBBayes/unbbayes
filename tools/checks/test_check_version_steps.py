@@ -184,11 +184,33 @@ class TagsTest(unittest.TestCase):
         self.assertEqual(1, self.run_main("--target", "release/4.51.0")[0])
 
     def test_the_core_itself_may_not_step_back(self):
+        # 4.50.0 is tagged: its patch branch can't go back to 4.49.0, though a tag did release that number
         self.carry("1.23.1", core="4.49.0")
         self.commit({"pom.xml": _pom("unbbayes", "4.49.0")}, "learning-v1.15.0", "2026-12-17T12:00:00Z")
-        code, out = self.run_main("--target", "release/4.49.0")
-        self.assertEqual(1, code)
-        self.assertIn("unbbayes: next 4.49.0, but it last shipped 4.50.0", out)
+        for target in ("release/4.50.1", "main"):
+            code, out = self.run_main("--target", target)
+            self.assertEqual(1, code, target)
+            self.assertIn("unbbayes: next 4.49.0, but it last shipped 4.50.0", out)
+
+    def test_a_patch_of_an_older_line_passes_when_a_newer_core_is_cut_or_tagged(self):
+        # #3290: release/4.52.0 was cut while release/4.51.1 was open, and every pull request into 4.51.1 failed
+        self.build_mebn()
+        self.commit({"pom.xml": _pom("unbbayes", "4.51.0"), cvs.VERSIONS: "unbbayes 4.51.0\n"}, "v4.51.0", "2026-12-17T12:00:00Z")
+        self.run_git("checkout", "-q", "-b", "release/4.52.0")
+        self.commit({"pom.xml": _pom("unbbayes", "4.52.0"), cvs.VERSIONS: "unbbayes 4.52.0\n"}, None, "2026-12-18T12:00:00Z")
+        self.run_git("checkout", "-q", "main")
+        for tagged in (False, True):
+            if tagged:
+                self.run_git("tag", "-a", "v4.52.0", "-m", "v4.52.0", "release/4.52.0", date="2026-12-19T12:00:00Z")
+            # before and after the version commit; then a skip, and a number nobody may take on this branch
+            for core, code in (("4.51.0", 0), ("4.51.1", 0), ("4.51.2", 1), ("4.50.0", 1)):
+                (self.repo / cvs.VERSIONS).write_text(f"unbbayes {core}\n")
+                for target in ("release/4.51.1", "refs/tags/v4.51.1"):
+                    got, out = self.run_main("--target", target)
+                    self.assertEqual(code, got, f"{core} on {target}, 4.52.0 tagged: {tagged}\n{out}")
+            # main is where the newer core counts
+            (self.repo / cvs.VERSIONS).write_text("unbbayes 4.51.1\n")
+            self.assertEqual(1, self.run_main("--target", "main")[0])
 
     def test_main_runs_on_the_repository(self):
         self.build_history()
