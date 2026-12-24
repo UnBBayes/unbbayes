@@ -88,8 +88,9 @@ public class ThemeTest {
 	/** Light keeps FlatLaf's defaults; dark overrides the internal-frame title bars. */
 	@Test
 	public void uiOverridesOnlyChangeDarkTitleBars() {
-		assertTrue(Theme.uiOverrides(false).isEmpty());
-		assertTrue(Theme.uiOverrides(true).containsKey("InternalFrame.activeTitleBackground"));
+		assertTrue(Theme.uiOverrides(false, WindowStyle.CLASSIC).isEmpty());
+		assertEquals(new java.util.HashSet<String>(java.util.Arrays.asList("InternalFrame.activeTitleBackground",
+				"InternalFrame.inactiveTitleBackground")), Theme.uiOverrides(true, WindowStyle.CLASSIC).keySet());
 	}
 
 	/**

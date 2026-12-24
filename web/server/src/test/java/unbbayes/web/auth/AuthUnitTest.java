@@ -5,16 +5,191 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.session.MapSessionRepository;
 
 /** The pieces of the security baseline that need no server (#1351). */
 class AuthUnitTest {
 
+	/** The settings from {@code name=value} pairs, names relative to {@code unbbayes.web.auth.} unless they have a dot path of their own. */
+	private static AuthProperties settings(String... pairs) {
+		MockEnvironment env = new MockEnvironment();
+		for (String pair : pairs) {
+			int at = pair.indexOf('=');
+			env.setProperty(pair.substring(0, at), pair.substring(at + 1));
+		}
+		return new AuthProperties(env);
+	}
+
 	private static AuthProperties props(String mode, String google, String github, String origins, String address,
 			String db) {
-		return new AuthProperties(mode, google, github, origins.isEmpty() ? new String[0] : origins.split(","),
-				address, db);
+		return settings("unbbayes.web.auth.mode=" + mode, "unbbayes.web.auth.google.client-id=" + google,
+				"unbbayes.web.auth.google.client-secret=" + (google.isEmpty() ? "" : "s"),
+				"unbbayes.web.auth.github.client-id=" + github,
+				"unbbayes.web.auth.github.client-secret=" + (github.isEmpty() ? "" : "s"),
+				"unbbayes.web.auth.base-url=https://web.example", "unbbayes.web.allowed-origins=" + origins,
+				"server.address=" + address, "spring.datasource.url=" + db);
+	}
+
+	private static final String[] GOOD = { "unbbayes.web.auth.mode=on", "server.address=127.0.0.1",
+			"spring.datasource.url=jdbc:postgresql://x/y", "unbbayes.web.auth.base-url=https://web.example/",
+			"unbbayes.web.auth.google.client-id=id", "unbbayes.web.auth.google.client-secret= s3cret\n" };
+
+	private static AuthProperties good(String... more) {
+		return settings(java.util.stream.Stream.concat(java.util.Arrays.stream(GOOD), java.util.Arrays.stream(more))
+				.toArray(String[]::new));
+	}
+
+	@Test
+	void aProviderIsConfigurationOnly() {
+		AuthProperties auth = good("unbbayes.web.auth.oidc.campus.issuer-uri=https://id.example",
+				"unbbayes.web.auth.oidc.campus.client-id=c", "unbbayes.web.auth.oidc.campus.client-secret=t",
+				"unbbayes.web.auth.oidc.campus.name=Campus");
+		auth.validate();
+		assertEquals(java.util.List.of("google", "campus"),
+				auth.providers().stream().map(AuthProperties.Provider::id).toList());
+		assertEquals("Campus", auth.providers().get(1).name());
+		// a secret store's trailing newline is not part of the secret, and the secret never prints
+		assertEquals("s3cret", auth.providers().get(0).clientSecret());
+		assertFalse(auth.providers().toString().contains("s3cret"));
+		// Google first, then by name, whatever order they were written in
+		assertEquals(java.util.List.of("Google", "Campus", "Lab"), good("unbbayes.web.auth.oidc.a.issuer-uri=https://id.example",
+				"unbbayes.web.auth.oidc.a.client-id=c", "unbbayes.web.auth.oidc.a.client-secret=t",
+				"unbbayes.web.auth.oidc.a.name=Lab", "unbbayes.web.auth.oidc.b.issuer-uri=https://id.example",
+				"unbbayes.web.auth.oidc.b.client-id=c", "unbbayes.web.auth.oidc.b.client-secret=t",
+				"unbbayes.web.auth.oidc.b.name=Campus").providers().stream().map(AuthProperties.Provider::name).toList());
+		assertEquals("https://web.example", auth.baseUrl());
+	}
+
+	/** The names an operator gives the secrets as environment variables (web/README.md). */
+	@Test
+	void theSecretsCanComeFromEnvironmentVariables() {
+		var env = new org.springframework.core.env.StandardEnvironment();
+		env.getPropertySources().replace("systemEnvironment",
+				new org.springframework.core.env.SystemEnvironmentPropertySource("systemEnvironment",
+						java.util.Map.of("UNBBAYES_WEB_AUTH_GOOGLE_CLIENT_ID", "g", "UNBBAYES_WEB_AUTH_GOOGLE_CLIENT_SECRET",
+								"gs", "UNBBAYES_WEB_AUTH_OIDC_CAMPUS_CLIENTID", "c", "UNBBAYES_WEB_AUTH_OIDC_CAMPUS_CLIENTSECRET",
+								"cs", "UNBBAYES_WEB_AUTH_OIDC_CAMPUS_ISSUERURI", "https://id.example")));
+		org.springframework.boot.context.properties.source.ConfigurationPropertySources.attach(env);
+		assertEquals(java.util.List.of("g/gs", "c/cs"), new AuthProperties(env).providers().stream()
+				.map(p -> p.clientId() + "/" + p.clientSecret()).toList());
+	}
+
+	@Test
+	void aHalfConfiguredProviderStopsTheServer() {
+		for (String[] bad : new String[][] { { "unbbayes.web.auth.google.client-secret=" },
+				{ "unbbayes.web.auth.google.client-id=" }, { "unbbayes.web.auth.github.client-id=x" },
+				{ "unbbayes.web.auth.oidc.campus.client-id=c", "unbbayes.web.auth.oidc.campus.client-secret=t" },
+				{ "unbbayes.web.auth.oidc.campus.client-id=c", "unbbayes.web.auth.oidc.campus.client-secret=t",
+						"unbbayes.web.auth.oidc.campus.issuer-uri=http://id.example" },
+				{ "unbbayes.web.auth.oidc.google.client-id=c", "unbbayes.web.auth.oidc.google.client-secret=t",
+						"unbbayes.web.auth.oidc.google.issuer-uri=https://id.example" } }) {
+			assertThrows(IllegalStateException.class, () -> good(bad).validate(), String.join(" ", bad));
+		}
+	}
+
+	@Test
+	void theBaseUrlMustBeThisServersSecureAddress() {
+		for (String bad : new String[] { "", "web.example", "http://web.example", "https://web.example/app",
+				"https://web.example?x=1", "https://me@web.example", "javascript:alert(1)" }) {
+			assertThrows(IllegalStateException.class, () -> good("unbbayes.web.auth.base-url=" + bad).validate(), bad);
+		}
+		good("unbbayes.web.auth.base-url=http://localhost:8080").validate();
+	}
+
+	@Test
+	void theReturnPathIsAPageOfThisServer() {
+		String id = "0f8fad5b-d9cb-469f-a165-70867728950e";
+		assertEquals("https://w/?network=" + id + "&signin=done&provider=github",
+				ReturnPath.parse("/?network=" + id).url("https://w", "done", "github"));
+		assertEquals("https://w/account/tokens?signin=failed",
+				ReturnPath.parse("/account/tokens").url("https://w", "failed", null));
+		assertEquals("/?network=" + id, ReturnPath.parse("/?network=" + id).asText());
+		for (String bad : new String[] { null, "", "account", "https://evil.example", "//evil", "//1249763844", "/a//b",
+				"/\\evil", "/%2Fevil", "/#x", "/?network=x", "/?network=" + id + "&a=1", "/?a=1", "/?network=" + id + "#x",
+				"/account\n", "/?network=" + id + "\n", "/a:b", "/@evil", "/.evil" }) {
+			assertEquals(ReturnPath.HOME, ReturnPath.parse(bad), bad);
+		}
+	}
+
+	@Test
+	void onlyTheSchemeComesFromTheProxyAndOnlyWhenTrusted() {
+		assertEquals("https", ProxySchemeFilter.forwardedScheme("https", true));
+		// the last entry is the trusted proxy's; what comes before is the client's own text
+		assertEquals("https", ProxySchemeFilter.forwardedScheme("http, https", true));
+		assertEquals(null, ProxySchemeFilter.forwardedScheme("https", false));
+		assertEquals(null, ProxySchemeFilter.forwardedScheme("javascript", true));
+		assertEquals(null, ProxySchemeFilter.forwardedScheme(null, true));
+	}
+
+	@Test
+	void theProxysSchemeMakesTheRequestSecureButNeverChangesItsHost() throws Exception {
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/info");
+		request.setServerName("web.example");
+		request.addHeader("X-Forwarded-Proto", "https");
+		request.addHeader("X-Forwarded-Host", "evil.example");
+		request.addHeader("X-Forwarded-Port", "666");
+		MockFilterChain chain = new MockFilterChain();
+		new ProxySchemeFilter(true).doFilter(request, new MockHttpServletResponse(), chain);
+		var seen = (jakarta.servlet.http.HttpServletRequest) chain.getRequest();
+		assertTrue(seen.isSecure());
+		assertEquals("https://web.example/api/info", seen.getRequestURL().toString());
+	}
+
+	@Test
+	void aSessionEndsNinetyDaysAfterSignInHoweverMuchItIsUsed() {
+		Instant start = Instant.parse("2026-01-01T00:00:00Z");
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		SignedInSession signedIn = new SignedInSession(UUID.randomUUID(), "Ana", "google", start.minusSeconds(60));
+		signedIn.store(request.getSession(true), start);
+		assertEquals(signedIn, SignedInSession.of(request, start.plus(Duration.ofDays(90)).minusSeconds(1)));
+		assertEquals(null, SignedInSession.of(request, start.plus(Duration.ofDays(90))));
+		assertEquals(null, request.getSession(false), "the session is gone, not only ignored");
+	}
+
+	@Test
+	void theCallerIsTheSessionsUserKeyedOnTheAddress() throws Exception {
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/networks");
+		request.addHeader("X-Forwarded-For", "6.6.6.6, 203.0.113.9");
+		SignedInSession signedIn = new SignedInSession(UUID.randomUUID(), "Ana", "google", Instant.now());
+		signedIn.store(request.getSession(true), Instant.now());
+		new CallerFilter(true, good()).doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+		Caller caller = (Caller) request.getAttribute(CallerFilter.ATTRIBUTE);
+		assertEquals(Caller.Kind.USER, caller.kind());
+		assertEquals(signedIn.userId().toString(), caller.principalId());
+		// the forged first entry does not choose the rate-limit key
+		assertEquals("203.0.113.9", caller.clientKey());
+	}
+
+	@Test
+	void aSessionsLastAccessIsWrittenAtMostOnceAMinute() {
+		var sessions = new ThrottledSessions<>(new MapSessionRepository(new ConcurrentHashMap<>()));
+		var session = sessions.createSession();
+		Instant start = session.getLastAccessedTime();
+		session.setLastAccessedTime(start.plusSeconds(59));
+		assertEquals(start, session.getLastAccessedTime());
+		session.setLastAccessedTime(start.plusSeconds(60));
+		assertEquals(start.plusSeconds(60), session.getLastAccessedTime());
+	}
+
+	@Test
+	void aProvidersNameIsMadeSafeToShow() {
+		assertEquals("Ana Lúcia", UserStore.cleanName("  Ana \n Lúcia "));
+		// a right-to-left override would reorder the text around the name
+		assertEquals("Ananimda", UserStore.cleanName("Ana\u202Enimda\u0007"));
+		assertEquals("User", UserStore.cleanName("\u200B"));
+		assertEquals("User", UserStore.cleanName(null));
+		// counted as characters, so an emoji is never cut in half
+		assertEquals("😀".repeat(40), UserStore.cleanName("😀".repeat(41)));
 	}
 
 	@Test
@@ -58,6 +233,7 @@ class AuthUnitTest {
 
 	private static MockHttpServletRequest req(String method, String cookie, String authorization) {
 		MockHttpServletRequest request = new MockHttpServletRequest(method, "/api/networks");
+		request.setServletPath("/api/networks");
 		if (cookie != null) {
 			request.setCookies(new jakarta.servlet.http.Cookie(cookie, "v"));
 		}
@@ -82,11 +258,18 @@ class AuthUnitTest {
 		// nothing of ours to ride on: no cookie, or a cookie that is not ours
 		assertFalse(SecurityConfig.needsCsrf(req("POST", null, null)));
 		assertFalse(SecurityConfig.needsCsrf(req("POST", "other", null)));
+		// signing in always needs it: a visitor with no cookie yet is the one a forged sign-in targets
+		for (String path : new String[] { "/auth/login/google", "/auth/logout", "/account/link/github", "/anything" }) {
+			MockHttpServletRequest request = req("POST", null, "Bearer t");
+			request.setServletPath(path);
+			assertTrue(SecurityConfig.needsCsrf(request), path);
+		}
 	}
 
 	@Test
 	void reservedAuthorsAreRecognised() {
-		for (String reserved : new String[] { "admin", " Admin ", "rest", "rest:x", "user:1", "GUEST:ab", "link:3" }) {
+		for (String reserved : new String[] { "admin", " Admin ", "rest", "rest:x", "user:1", "GUEST:ab", "link:3", "mcp-agent",
+				"Anonymous" }) {
 			assertTrue(ReservedAuthors.isReserved(reserved), reserved);
 		}
 		for (String free : new String[] { null, "", "ana", "restaurant", "administrator", "users", "userx:1" }) {
@@ -102,5 +285,22 @@ class AuthUnitTest {
 		// behind a trusted proxy the last X-Forwarded-For entry, as the limits already use
 		assertEquals("5.6.7.8", CallerFilter.resolve("10.1.1.1", "1.2.3.4, 5.6.7.8", true).clientKey());
 		assertTrue(direct.scopes().isEmpty());
+	}
+
+	/** A sign-out must be able to find the sockets its session opened; an anonymous socket has no session to name. */
+	@Test
+	void aSignedInSocketKnowsItsSession() {
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/ws/networks/x");
+		var attributes = new java.util.HashMap<String, Object>();
+		request.setAttribute(CallerFilter.ATTRIBUTE, Caller.anonymous("a"));
+		new CallerHandshakeInterceptor().beforeHandshake(
+				new org.springframework.http.server.ServletServerHttpRequest(request), null, null, attributes);
+		assertFalse(attributes.containsKey(CallerHandshakeInterceptor.SESSION_ID));
+		String id = request.getSession(true).getId();
+		request.setAttribute(CallerFilter.ATTRIBUTE,
+				new Caller(Caller.Kind.USER, UUID.randomUUID().toString(), "Ana", "a", java.util.Set.of()));
+		new CallerHandshakeInterceptor().beforeHandshake(
+				new org.springframework.http.server.ServletServerHttpRequest(request), null, null, attributes);
+		assertEquals(id, attributes.get(CallerHandshakeInterceptor.SESSION_ID));
 	}
 }

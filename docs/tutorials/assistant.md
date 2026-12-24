@@ -31,8 +31,9 @@ in step 6 is that tutorial.
     ```
 
     It is about 7 GB and runs on a 16 GB Mac. UnBBayes selects Ollama by itself when it is
-    running with a model. Without one, choose **Google Gemini** and click **Get a key** for a
-    free key, or use a paid OpenAI or Anthropic key.
+    running with a model. Without one, pick a hosted service and use your own key:
+    [Use a hosted model](../user-guide/assistant-hosted.md) says how, and what is sent. With **Google Gemini**, read the
+    two notes on the screen first.
 3. Click **Save and start**. Your key, if any, stays in `~/.unbbayes/assistant.properties`.
 
 ![Setting up the assistant: the service, the model and the key](../assets/user-guide/assistant-setup-light.png#only-light)

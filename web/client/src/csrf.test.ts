@@ -4,8 +4,8 @@ import { csrfToken, installCsrf, withCsrf } from './csrf';
 const ORIGIN = 'https://web.example';
 
 describe('csrfToken', () => {
-  it('reads the XSRF-TOKEN cookie among others, decoded', () => {
-    expect(csrfToken('a=1; XSRF-TOKEN=abc%2Bdef; b=2')).toBe('abc+def');
+  it('reads the __Host-XSRF-TOKEN cookie among others, decoded', () => {
+    expect(csrfToken('a=1; __Host-XSRF-TOKEN=abc%2Bdef; b=2')).toBe('abc+def');
   });
 
   it('is null when the server set none (sign-in off)', () => {
@@ -59,10 +59,11 @@ describe('installCsrf', () => {
       }) as unknown as typeof fetch,
       location: { origin: ORIGIN },
     };
-    document.cookie = 'XSRF-TOKEN=tok9';
+    // only a server can set a __Host- cookie, and only over https, so the test's page is given one to read
+    const cookie = vi.spyOn(document, 'cookie', 'get').mockReturnValue('__Host-XSRF-TOKEN=tok9');
     installCsrf(target);
     await target.fetch('/api/networks', { method: 'POST' });
     expect(new Headers(calls[0].headers).get('X-XSRF-TOKEN')).toBe('tok9');
-    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    cookie.mockRestore();
   });
 });

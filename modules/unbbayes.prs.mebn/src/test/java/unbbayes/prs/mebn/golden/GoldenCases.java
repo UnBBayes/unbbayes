@@ -71,6 +71,12 @@ final class GoldenCases {
 	static final String REGENERATE = "golden.regenerate";
 	/** Marginals are float32 numbers: equal within this. */
 	static final double TOL = 1e-6;
+
+	/**
+	 * How far from 1 an answer's sum may be: what core 4.49.0 leaves alone. It rescales a table only when its sum is more than
+	 * this from 1; 4.50.0 does so from 1e-6 (#2091), so the two give the same answer up to a scale factor (#2851).
+	 */
+	static final double SUM_TOL = 5e-5;
 	/** The folder of the stored LPD tables (#2012). */
 	static final File TABLES = new File("src/test/resources/golden/tables");
 	/** The stored tables are the compiler's own float32 cells: equal within this, which is equality of the floats (#2012). */

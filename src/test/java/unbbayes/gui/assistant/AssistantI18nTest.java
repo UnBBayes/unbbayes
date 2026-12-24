@@ -1,6 +1,7 @@
 package unbbayes.gui.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -52,7 +53,8 @@ public class AssistantI18nTest {
 	private static Map<String, String> contents(Object[][] contents) {
 		Map<String, String> map = new TreeMap<String, String>();
 		for (Object[] pair : contents) {
-			map.put((String) pair[0], String.valueOf(pair[1]));
+			// a repeated key silently takes the last text, so one message showed another's (#2930)
+			assertNull("the key " + pair[0] + " is there twice", map.put((String) pair[0], String.valueOf(pair[1])));
 		}
 		return map;
 	}

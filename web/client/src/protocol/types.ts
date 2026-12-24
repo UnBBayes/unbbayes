@@ -151,7 +151,7 @@ export interface BeliefsMessage {
 
 export type ServerMessage =
   | ({ type: 'state' } & NetworkDoc)
-  | { type: 'ready'; networkId: string; version: number }
+  | { type: 'ready'; networkId: string; version: number; /** Only the owner token's holder may rename (#2972). */ renameNeedsToken?: boolean }
   | OpMessage
   | OpAnswer
   | BeliefsMessage

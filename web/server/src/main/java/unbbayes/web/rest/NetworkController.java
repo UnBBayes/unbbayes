@@ -46,11 +46,16 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import unbbayes.actions.ActionException;
+import unbbayes.web.access.Authorizer;
+import unbbayes.web.access.Authorizer.Need;
+import unbbayes.web.auth.Caller;
+import unbbayes.web.auth.CallerFilter;
 import unbbayes.web.network.LimitExceededException;
 import unbbayes.web.network.NetworkFiles;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
 import unbbayes.web.network.OpResult;
+import unbbayes.web.network.Ownership;
 
 /**
  * The REST API over the network service (design D5, issue #747): create, import, read, export and
@@ -75,7 +80,7 @@ public class NetworkController {
 	/** The name of a network created without one. */
 	static final String DEFAULT_NAME = "Untitled";
 
-	/** Who REST calls act as until there is a login (phase 3). */
+	/** Who REST calls act as when nobody is signed in; else see {@link Authorizer#author}. */
 	static final String AUTHOR = "anonymous";
 
 	private static final MediaType XML = MediaType.APPLICATION_XML;
@@ -83,6 +88,7 @@ public class NetworkController {
 	private static final MediaType GZIP = new MediaType("application", "gzip");
 
 	private final NetworkService networks;
+	private final Authorizer authorizer;
 	private final long timeoutSeconds;
 
 	/**
@@ -92,10 +98,11 @@ public class NetworkController {
 	 */
 	private final String engineTag;
 
-	public NetworkController(NetworkService networks,
+	public NetworkController(NetworkService networks, Authorizer authorizer,
 			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds,
 			ObjectProvider<BuildProperties> build) {
 		this.networks = networks;
+		this.authorizer = authorizer;
 		this.timeoutSeconds = timeoutSeconds;
 		this.engineTag = engineTag(ActionsController.engineVersion(build.getIfAvailable()));
 	}
@@ -125,15 +132,20 @@ public class NetworkController {
 
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	@Operation(summary = "Create an empty network", description = "Starts a new, empty network and returns it.")
-	@ApiResponse(responseCode = "201", description = "Created; Location is the network's URL")
+	@ApiResponse(responseCode = "201", description = "Created; Location is the network's URL. It has an ownerToken "
+			+ "unless the network belongs to the signed-in caller, who needs none")
+	@ApiResponse(responseCode = "401", description = "With sign-in on, creating a network needs an account (code login_required)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<NetworkView> create(@RequestBody(required = false) CreateNetworkRequest request,
 			HttpServletRequest http) {
 		String name = request == null || request.name() == null ? DEFAULT_NAME : request.name();
 		String client = clientOf(http);
-		String id = call(() -> networks.create(client));
-		run(id, null, "new_network", new JSONObject().put("name", name), false);
-		String token = call(() -> networks.issueOwnerToken(id));
-		return created(http, id, run(id, null, "describe_network", new JSONObject(), true).withOwnerToken(token));
+		Ownership ownership = call(() -> authorizer.ownershipFor(caller(http)));
+		String author = author(http);
+		String id = call(() -> networks.create(client, ownership));
+		run(id, null, "new_network", new JSONObject().put("name", name), author);
+		String token = ownership.needsToken() ? call(() -> networks.issueOwnerToken(id)) : null;
+		return created(http, id, run(id, null, "describe_network", new JSONObject(), null).withOwnerToken(token));
 	}
 
 	@PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
@@ -142,6 +154,8 @@ public class NetworkController {
 			description = "Reads a .net (Hugin), .net.gz (Hugin, gzipped), .dne (Netica) or .xml (XMLBIF) file into a new network and returns it, with any "
 					+ "warnings from reading the file under data.warnings.")
 	@ApiResponse(responseCode = "201", description = "Imported; Location is the network's URL")
+	@ApiResponse(responseCode = "401", description = "With sign-in on, importing a network needs an account (code login_required)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "200", description = "Not returned since #1879: an import always makes a network of its own (201). Kept in the document so a v1 client built on it stays valid")
 	@ApiResponse(responseCode = "413", description = "The file or the network is too large",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
@@ -151,6 +165,8 @@ public class NetworkController {
 					+ "network as that example's copy. It is always a new network of its own (#1879)")
 			@RequestPart(name = "example", required = false) String example,
 			HttpServletRequest http) throws IOException {
+		Ownership ownership = call(() -> authorizer.ownershipFor(caller(http)));
+		String author = author(http);
 		String fileName = file.getOriginalFilename();
 		if (fileName == null || fileName.isBlank()) {
 			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "the file has no name",
@@ -158,9 +174,9 @@ public class NetworkController {
 		}
 		byte[] content = file.getBytes();
 		String client = clientOf(http);
-		OpResult result = await(call(() -> networks.importNetwork(AUTHOR, fileName, content, client, example)));
+		OpResult result = await(call(() -> networks.importNetwork(author, fileName, content, client, example, ownership)));
 		NetworkView view = view(result.networkId(), result);
-		String token = result.isAccepted() ? call(() -> networks.issueOwnerToken(result.networkId())) : null;
+		String token = result.isAccepted() && ownership.needsToken() ? call(() -> networks.issueOwnerToken(result.networkId())) : null;
 		return created(http, result.networkId(), view.withOwnerToken(token));
 	}
 
@@ -169,21 +185,49 @@ public class NetworkController {
 		return networks.clientOf(http.getRemoteAddr(), http.getHeader("X-Forwarded-For"));
 	}
 
+	private static Caller caller(HttpServletRequest http) {
+		return Authorizer.callerOf(http.getAttribute(CallerFilter.ATTRIBUTE));
+	}
+
+	/** Who this request's edits are logged as. */
+	private String author(HttpServletRequest http) {
+		return authorizer.author(caller(http), AUTHOR);
+	}
+
+	/** Refuses a caller who may not do this with the network (#1349). */
+	private void require(HttpServletRequest http, String id, Need need) {
+		call(() -> {
+			authorizer.require(caller(http), id, need, http.getHeader(OWNER_TOKEN));
+			return null;
+		});
+	}
+
 	/** The most networks one list returns. */
 	static final int LIST_LIMIT = 200;
 
 	@GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
 	@Operation(summary = "List networks",
 			description = "The networks on this server, the most recently changed first: id, name, version (how many "
-					+ "edits), when each was created and last changed. Lists every network while there is no login.")
+					+ "edits), when each was created and last changed. With sign-in on, the signed-in caller's own networks "
+					+ "and nobody else's; without sign-in, what unbbayes.web.list-networks says.")
 	@ApiResponse(responseCode = "200", description = "The networks")
-	public List<NetworkService.Listed> list(
-			@Parameter(description = "At most this many (1 to 200)") @RequestParam(defaultValue = "50") int limit) {
+	public ResponseEntity<List<NetworkService.Listed>> list(
+			@Parameter(description = "At most this many (1 to 200)") @RequestParam(defaultValue = "50") int limit,
+			HttpServletRequest http) {
 		if (limit < 1 || limit > LIST_LIMIT) {
 			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "limit must be between 1 and " + LIST_LIMIT,
 					"Send a smaller limit.");
 		}
-		return networks.list(limit);
+		if (!authorizer.enabled()) {
+			return ResponseEntity.ok(networks.listLegacy(limit));
+		}
+		Caller caller = caller(http);
+		// everyone else sees the gallery only, which has no models before web-1.3.0 (#1882); never the server's
+		// networks, whatever unbbayes.web.list-networks says
+		List<NetworkService.Listed> own = caller.kind() == Caller.Kind.USER
+				? networks.listOwned(UUID.fromString(caller.principalId()), limit) : List.of();
+		return ResponseEntity.ok().cacheControl(CacheControl.noCache().cachePrivate())
+				.header("Vary", "Cookie", "Authorization").body(own);
 	}
 
 	@DeleteMapping(path = "/{id}")
@@ -205,7 +249,9 @@ public class NetworkController {
 	public ResponseEntity<Void> delete(@PathVariable String id, HttpServletRequest http) {
 		String client = clientOf(http);
 		String token = http.getHeader(OWNER_TOKEN);
-		if (!call(() -> networks.delete(id, client, token))) {
+		boolean deleted = call(() -> authorizer.requireManager(caller(http), id, token) == Authorizer.Proof.PRINCIPAL
+				? networks.deleteAsOwner(id, client) : networks.delete(id, client, token));
+		if (!deleted) {
 			throw ApiException.of(ErrorCodes.UNKNOWN_NETWORK, "no network " + id, "Check the id.");
 		}
 		return ResponseEntity.noContent().build();
@@ -227,11 +273,23 @@ public class NetworkController {
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public NetworkView restore(@PathVariable String id, HttpServletRequest http) {
 		String token = http.getHeader(OWNER_TOKEN);
-		if (!call(() -> networks.restore(id, token))) {
+		boolean restored = call(() -> {
+			Authorizer.Proof proof;
+			try {
+				proof = authorizer.requireManager(caller(http), id, token);
+			} catch (LimitExceededException e) {
+				if (ErrorCodes.UNKNOWN_NETWORK.equals(e.getCode())) {
+					return false; // said below, in the same words whether it is hidden, purged or never was
+				}
+				throw e;
+			}
+			return proof == Authorizer.Proof.PRINCIPAL ? networks.restoreAsOwner(id) : networks.restore(id, token);
+		});
+		if (!restored) {
 			throw ApiException.of(ErrorCodes.UNKNOWN_NETWORK, "no deleted network " + id,
 					"It may have been purged: deleted networks are kept for a limited time.");
 		}
-		return run(id, null, "describe_network", new JSONObject(), true);
+		return run(id, null, "describe_network", new JSONObject(), null);
 	}
 
 	@GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -245,7 +303,8 @@ public class NetworkController {
 	public ResponseEntity<NetworkView> read(@PathVariable String id,
 			@Parameter(description = "An earlier version to read; the current one when omitted")
 			@RequestParam(required = false) Long version,
-			@RequestHeader(name = "If-None-Match", required = false) String ifNoneMatch) {
+			@RequestHeader(name = "If-None-Match", required = false) String ifNoneMatch, HttpServletRequest http) {
+		require(http, id, Need.READ);
 		CacheControl cache = CacheControl.noCache().cachePrivate();
 		// ETag = the network's version (ADR #1315 section 5, #1466). A revalidation is answered from the op
 		// log's head, without opening the network.
@@ -255,7 +314,7 @@ public class NetworkController {
 				return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(current).cacheControl(cache).build();
 			}
 		}
-		NetworkView view = run(id, version, "describe_network", new JSONObject(), true);
+		NetworkView view = run(id, version, "describe_network", new JSONObject(), null);
 		return ResponseEntity.ok().eTag(networkTag(view.version())).cacheControl(cache).body(view);
 	}
 
@@ -268,9 +327,11 @@ public class NetworkController {
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
-	public NetworkView rename(@PathVariable String id, @RequestBody(required = false) RenameRequest request) {
-		run(id, null, "rename_network", new JSONObject().put("name", request == null || request.name() == null ? "" : request.name()), false);
-		return run(id, null, "describe_network", new JSONObject(), true);
+	public NetworkView rename(@PathVariable String id, @RequestBody(required = false) RenameRequest request,
+			HttpServletRequest http) {
+		require(http, id, Need.MANAGE);
+		run(id, null, "rename_network", new JSONObject().put("name", request == null || request.name() == null ? "" : request.name()), author(http));
+		return run(id, null, "describe_network", new JSONObject(), null);
 	}
 
 	@PostMapping(path = "/{id}/query", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -286,7 +347,8 @@ public class NetworkController {
 	public NetworkView query(@PathVariable String id,
 			@Parameter(description = "An earlier version to query; the current one when omitted")
 			@RequestParam(required = false) Long version,
-			@RequestBody(required = false) QueryRequest request) {
+			@RequestBody(required = false) QueryRequest request, HttpServletRequest http) {
+		require(http, id, Need.READ);
 		JSONObject args = new JSONObject();
 		if (request != null && request.targets() != null) {
 			args.put("targets", request.targets());
@@ -294,7 +356,7 @@ public class NetworkController {
 		if (request != null && request.evidence() != null) {
 			args.put("evidence", new JSONObject(request.evidence()));
 		}
-		return run(id, version, "query", args, true);
+		return run(id, version, "query", args, null);
 	}
 
 	@GetMapping(path = "/{id}/export", produces = { MediaType.TEXT_PLAIN_VALUE, MediaType.APPLICATION_XML_VALUE,
@@ -309,7 +371,8 @@ public class NetworkController {
 	public ResponseEntity<byte[]> export(@PathVariable String id,
 			@Parameter(description = "net, net.gz, xml or dne",
 					schema = @Schema(allowableValues = { "net", "net.gz", "xml", "dne" }))
-			@RequestParam(defaultValue = "net") String format) {
+			@RequestParam(defaultValue = "net") String format, HttpServletRequest http) {
+		require(http, id, Need.READ);
 		String lower = format.toLowerCase(Locale.ROOT);
 		if (!NetworkFiles.EXPORT_FORMATS.contains(lower)) {
 			throw ApiException.of(ActionException.UNSUPPORTED_FORMAT, "cannot export as " + format,
@@ -329,11 +392,16 @@ public class NetworkController {
 				.header("X-Network-Version", Long.toString(export.version())).body(content);
 	}
 
-	/** Runs one action on a network at the current version (version null) or replays to an earlier one. */
-	private NetworkView run(String id, Long version, String action, JSONObject args, boolean readOnly) {
+	/**
+	 * Runs one action on a network at the current version (version null) or replays to an earlier one.
+	 *
+	 * @param author who an edit is logged as; null for a read, which is not logged
+	 */
+	private NetworkView run(String id, Long version, String action, JSONObject args, String author) {
+		boolean readOnly = author == null;
 		OpResult result;
 		if (version == null) {
-			result = await(call(() -> networks.submit(id, new Op(AUTHOR, readOnly ? null : UUID.randomUUID()
+			result = await(call(() -> networks.submit(id, new Op(readOnly ? AUTHOR : author, readOnly ? null : UUID.randomUUID()
 					.toString(), readOnly ? 0 : networks.version(id), action, args))));
 		} else {
 			if (version < 0) {

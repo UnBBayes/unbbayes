@@ -1,7 +1,7 @@
 # The UnBBayes MCP server: user guide
 
 The MCP server lets an AI assistant use UnBBayes. It runs on your computer and the assistant calls its
-**36 tools** to open, build, edit, save and query Bayesian networks and influence diagrams. Every
+**38 tools** to open, build, edit, save and query Bayesian networks and influence diagrams. Every
 probability in an answer comes from UnBBayes' exact inference, not from the language model. This page is
 the reference for using it; if you are new, start with the [tutorial](../tutorials/mcp.md). Installing and
 connecting each client is on the [install page](../developer/mcp-server.md).
@@ -40,6 +40,7 @@ folder; a path outside it is refused (`path_not_allowed`).
 | `set_states` | sets the states of a node |
 | `add_edge`, `remove_edge` | adds or removes an arrow from a parent to a child |
 | `move_node` | moves a node on the canvas |
+| `layout_network` | arranges the whole network in layers, causes above effects; from MCP 1.3.0 ([tutorial, step 10](../tutorials/mcp.md#10-a-tidy-drawing)) |
 | `set_explanation` | makes a node an explanation node, with text and phrases |
 | `set_hierarchy` | groups chance nodes into folders |
 | `set_node_color` | colours a node |
@@ -77,7 +78,7 @@ a proposal first.
 | `query` | exact posterior probabilities of the nodes you ask about, given the evidence |
 | `query_scenarios` | one query per scenario, each on its own, like the desktop's CSV scenarios |
 | `evidence_impact` | explains why a probability moved: how much each finding contributes |
-| `bounds` | when tables have ranges (`set_cpt`'s `range`), the lowest and highest probability of each state, exact or a labelled outer interval ([tutorial, step 9](../tutorials/mcp.md#9-how-sure-is-the-answer-ranges-and-bounds)) |
+| `bounds` | when tables have ranges (`set_cpt`'s `range`), the lowest and highest probability of each state, exact or a labelled outer interval; from MCP 1.3.0 ([tutorial, step 9](../tutorials/mcp.md#9-how-sure-is-the-answer-ranges-and-bounds)) |
 | `bayes_update` | the whole "base rate, test, result" question in one call: how likely is it now? |
 
 Example: *"What do we know about tuberculosis, lung cancer and bronchitis if the X-ray is positive?"*
@@ -117,7 +118,8 @@ X-ray result.)
 
 Example, in `oil-wildcatter.net`: `expected_utilities` `{}` gives "Best option for Test: yes. Best option for
 Drill: yes." with the utilities 22.5 (test) and 20.0 (no test). With `{"evidence": {"Test": "yes", "Seismic": "diffuse"}}`
-the best Drill option is no (−10 against −40.49). The probability of the evidence assumes the decisions
+the best Drill option is no (−10 against −40.49). While a decision is open, read what comes after it in `bestPlan`:
+here, drill if Seismic is closed or open and not if it is diffuse, assuming the test is made. The probability of the evidence assumes the decisions
 not yet made are chosen uniformly at random (#936).
 
 ## Undo, redo and batch
@@ -279,7 +281,7 @@ A network too big to compile within the limits is refused with a message that sa
   background. Retry later, raise `--timeout-seconds`, or restart the server.
 - **`401` or `403` over HTTP.** The token is missing or wrong (`Authorization: Bearer <token>`), or the request
   came from a web page on another site; see the install page.
-- **Which version is installed?** Run `unbbayes-mcp --version` in the unzipped folder (coming in 1.2.1); it prints
+- **Which version is installed?** Run `unbbayes-mcp --version` in the unzipped folder (1.2.1 and later); it prints
   the version and exits. A misspelt option is named in the error: `unknown option: --x`.
 - **The client says the server failed to start.** Run the launcher in a terminal: errors are printed on stderr.
   It looks for Java in `UNBBAYES_JAVA`, `runtime/` next to it, `JAVA_HOME`, the usual install places and

@@ -98,7 +98,7 @@ public class PrmCompiler {
 		// Resultant network
 		ProbabilisticNetwork resultNet = networkBuilder
 				.buildNetwork("RESULTANT BN for " + qColumn.getName() + "="
-						+ String.valueOf(qValue) + "with id" + indexValue);
+						+ String.valueOf(qValue) + " with id " + indexValue);
 
 		// // //// Create a node for the query instance /////
 		Attribute queryAtt = new Attribute(qTable, qColumn);
@@ -247,6 +247,17 @@ public class PrmCompiler {
 							new Attribute(childTable, childTable
 									.getPrimaryKeyColumns()[0]), String
 									.valueOf(indexValue));
+				}
+
+				// An empty foreign key (a person whose mother is not in the
+				// table) means no parent instance: stop here, as the children
+				// branch below does. Binding the text "null" to an INTEGER key
+				// made Derby fail the whole compilation (#2384).
+				if (initInstanceValue == null
+						|| initInstanceValue.equalsIgnoreCase("null")) {
+					log.debug("Foreign key is null: no parent instance for "
+							+ queryNode.getName());
+					continue;
 				}
 
 				// Get instances.

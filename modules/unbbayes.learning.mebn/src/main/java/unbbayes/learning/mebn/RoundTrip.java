@@ -82,7 +82,8 @@ public final class RoundTrip {
 	/**
 	 * Same, with the MEBN plug-in's default cell budgets in force (#2592): an SSBN with a node table or an estimated junction tree over
 	 * them is refused, before any table is built, with its {@code SSBNTableTooLargeException}. For {@code Main query}, which lists such a
-	 * query as not built. Every other query of this class, H9's and the sizes pass included, runs without the budgets (see
+	 * query as not built. With findings, its marginals are checked by {@link LogPosterior} (#2712), and {@link Result#doubleMarginals} stays null.
+	 * Every other query of this class, H9's and the sizes pass included, runs without the budgets and the check (see
 	 * {@link #noEngineBudgets(LaskeySSBNGenerator)}).
 	 */
 	public static Result queryWithEngineBudgets(MultiEntityBayesianNetwork mebn, Map<String, String> gates, String resident,
@@ -110,6 +111,9 @@ public final class RoundTrip {
 
 	/** Set by the pruner identity check (R31): called with the SSBN just before the d-separation pruner would run; the build then stops with {@link ProbeDone}. */
 	static java.util.function.Consumer<SSBN> pruneProbe;
+
+	/** For tests only: called with every query's finished SSBN network, whose nodes hold the tables the LPD compiler filled (#2602). */
+	static java.util.function.Consumer<ProbabilisticNetwork> networkProbe;
 
 	/** Thrown after {@link #pruneProbe} ran. */
 	static final class ProbeDone extends RuntimeException {
@@ -314,8 +318,9 @@ public final class RoundTrip {
 		MEBNQueryService service = new MEBNQueryService();
 		Query query = service.createQuery(mebn, resident, arguments);
 		SSBN ssbn;
-		PowerLoomKB kb = PowerLoomKB.getNewInstanceKB();
-		try {
+		// waits for the engine if an editor's window has it (#2959)
+		try (EngineUse engine = EngineUse.begin("MEBN Learning")) {
+			PowerLoomKB kb = PowerLoomKB.getNewInstanceKB();
 			try {
 				ssbn = service.executeQuery(mebn, kb, generator, Collections.singletonList(query));
 			} finally {
@@ -326,7 +331,8 @@ public final class RoundTrip {
 			// a relation finding that is missing is an unknown context for UnBBayes' evaluator (open world, #2118); for the key of a hub count
 			// the evaluator stops with an UnknownContextNodeException (MEBN 1.23.0, #2480; a NullPointerException before, #2273): say which
 			// relation finding is missing instead. The class is matched by name: the Python bridge compiles this module against the released
-			// MEBN plug-in (build_bridge.py's MEBN_PLUGIN_VERSION), which has no UnknownContextNodeException and still throws the NullPointerException
+			// MEBN plug-in, and the plug-in zip against the oldest one it accepts, 1.22.0, which has no UnknownContextNodeException and throws the
+			// NullPointerException
 			List<String> missing = new ArrayList<String>();
 			for (String w : warnings) {
 				if (w.startsWith("the relation ")) {
@@ -345,6 +351,9 @@ public final class RoundTrip {
 			throw e;
 		}
 		Network net = ssbn.getNetwork();
+		if (networkProbe != null) {
+			networkProbe.accept((ProbabilisticNetwork) net);
+		}
 		StringBuilder name = new StringBuilder(resident).append("_");
 		for (int i = 0; i < arguments.length; i++) {
 			name.append(i == 0 ? "_" : "_").append(arguments[i]);
@@ -391,6 +400,10 @@ public final class RoundTrip {
 				total += cells;
 			}
 		}
+		if (engineBudgets) {
+			marginals = checked(resident + "(" + String.join(", ", arguments) + ")", resident, (ProbabilisticNetwork) net, node, marginals, warnings);
+			return new Result(marginals, warnings, failures, largest, total);
+		}
 		Result result = new Result(marginals, warnings, failures, largest, total);
 		try {
 			result.doubleMarginals = inLearnerOrder(resident, node, DoublePass.marginal((ProbabilisticNetwork) net, node));
@@ -400,6 +413,91 @@ public final class RoundTrip {
 			result.doubleError = e.getClass().getSimpleName() + ": " + e.getMessage();
 		}
 		return result;
+	}
+
+	/** How far the engine's float marginals may be from the pass in logarithms before the pass answers. */
+	static final double FLOAT_TOLERANCE = 1e-5;
+
+	/**
+	 * The posterior that {@code Main query} answers with (#2712). The junction tree keeps floats. Findings that are too improbable for them, or
+	 * that many related instances pull opposite ways, leave marginals that are all zero, or that lost a state and still sum to one. So the sum
+	 * proves nothing: with findings, {@link LogPosterior} always checks the floats, and answers when the two differ.
+	 */
+	private static double[] checked(String question, String resident, ProbabilisticNetwork net, ProbabilisticNode node, double[] floats,
+			List<String> warnings) {
+		List<String> findings = new ArrayList<String>();
+		for (unbbayes.prs.Node n : net.getNodes()) {
+			if (n instanceof ProbabilisticNode && ((ProbabilisticNode) n).hasEvidence()) {
+				findings.add(n.getName() + " = " + n.getStateAt(((ProbabilisticNode) n).getEvidence()));
+			}
+		}
+		if (findings.isEmpty()) {
+			return floats;
+		}
+		double[] exact = null;
+		String why = null;
+		try {
+			LogPosterior pass = LogPosterior.of(net, node);
+			if (pass.logWeight == Double.NEGATIVE_INFINITY) {
+				int shown = Math.min(10, findings.size());
+				throw new ImpossibleFindings("the findings have probability zero under the model, so " + question + " has no posterior. The model rules out "
+						+ "these findings, alone or together: " + String.join("; ", findings.subList(0, shown))
+						+ (findings.size() > shown ? "; and " + (findings.size() - shown) + " more" : "") + ". (An exported MTheory writes "
+						+ LpdScript.DECIMALS + " decimals, so a smaller probability is zero in it.)");
+			}
+			exact = inLearnerOrder(resident, node, pass.posterior);
+		} catch (ImpossibleFindings e) {
+			throw e;
+		} catch (OutOfMemoryError | RuntimeException e) {
+			why = whyUnchecked(net, e);
+		}
+		return choose(question, floats, exact, why, warnings);
+	}
+
+	/**
+	 * The engine's floats, or the exact posterior when they differ from it, with a warning that says so. Floats that nothing could check are
+	 * refused: they may sum to one and be wrong, and the engine's own probability of the findings can't vouch for them, since in core 4.50.0 it can
+	 * come out far too large (#2916).
+	 *
+	 * @param exact the posterior of {@link LogPosterior}; null when the pass could not run, and {@code why} says why
+	 * @throws IllegalStateException when the pass could not run
+	 */
+	static double[] choose(String question, double[] floats, double[] exact, String why, List<String> warnings) {
+		if (exact == null) {
+			throw new IllegalStateException("can't answer " + question + " safely: with findings, UnBBayes' single-precision tables can give a wrong answer, "
+					+ "and the check in double precision could not run: " + why);
+		}
+		for (int i = 0; i < floats.length; i++) {
+			if (!(Math.abs(floats[i] - exact[i]) <= FLOAT_TOLERANCE)) { // true for a NaN too
+				warnings.add("answered in double precision: the findings are too improbable for UnBBayes' single-precision tables");
+				return exact;
+			}
+		}
+		return floats;
+	}
+
+	/** Why {@link LogPosterior} could not run, and what the user can do about it. */
+	static String whyUnchecked(ProbabilisticNetwork net, Throwable e) {
+		String message = String.valueOf(e.getMessage());
+		if (e instanceof OutOfMemoryError || message.startsWith("a clique with at least")) {
+			return "the network is too big for it (" + (e instanceof OutOfMemoryError ? "out of memory" : message) + "). Ask with fewer entities or fewer "
+					+ "observed attributes" + (e instanceof OutOfMemoryError ? ", or give Java more memory: set JAVA_TOOL_OPTIONS=-Xmx8g, for example." : ".");
+		}
+		for (unbbayes.prs.Node n : net.getNodes()) {
+			if (n instanceof ProbabilisticNode && ((ProbabilisticNode) n).hasLikelihood()) {
+				return "it can't use soft evidence (a likelihood), which " + n.getName() + " has. Give that finding as one observed state, or leave it out.";
+			}
+		}
+		return e.getClass().getSimpleName() + ": " + message + ". This is a defect: please report it at https://github.com/UnBBayes/unbbayes/issues.";
+	}
+
+	/** Findings that the model gives probability zero. */
+	static final class ImpossibleFindings extends IllegalStateException {
+		private static final long serialVersionUID = 1L;
+
+		ImpossibleFindings(String message) {
+			super(message);
+		}
 	}
 
 	/**

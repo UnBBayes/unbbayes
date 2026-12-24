@@ -1,0 +1,138 @@
+package unbbayes.controller.mebn;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+
+import org.junit.Test;
+
+import unbbayes.prs.Edge;
+import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.InputNode;
+import unbbayes.prs.mebn.MFrag;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
+import unbbayes.prs.mebn.entity.TypeContainer;
+import unbbayes.prs.mebn.exception.DuplicatedNameException;
+import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
+import unbbayes.prs.mebn.exception.ReservedWordException;
+
+/** The commands that edit a model, with no window and no display (#2959). */
+public class ModelControllerEditingTest {
+
+	private final MultiEntityBayesianNetwork model = new MultiEntityBayesianNetwork("Shop");
+	private final ModelController controller = new ModelController(model);
+
+	@Test
+	public void aNodeNeedsAnMFrag() {
+		Set<String> names = new HashSet<>(model.getNamesUsed());
+		try {
+			controller.insertResidentNode(1, 2);
+			fail("there is no MFrag to put it in");
+		} catch (MFragDoesNotExistException expected) {
+			assertEquals("no name was taken", names, model.getNamesUsed());
+		}
+	}
+
+	@Test
+	public void newNodesGetFreeNamesAndDeletingFreesThem() throws Exception {
+		MFrag mfrag = controller.insertMFrag();
+		ResidentNode first = controller.insertResidentNode(10, 20);
+		ResidentNode second = controller.insertResidentNode(30, 40);
+		assertFalse(first.getName().equals(second.getName()));
+		assertEquals(3, first.getPossibleValueLinkList().size());
+		assertEquals(30, second.getPosition().getX(), 0);
+		InputNode input = controller.insertInputNode(50, 60);
+		ContextNode context = controller.insertContextNode(70, 80);
+		OrdinaryVariable variable = controller.insertOrdinaryVariable(90, 100);
+		assertEquals(5, mfrag.getNodes().size());
+
+		Edge edge = new Edge(input, first);
+		assertTrue(controller.insertEdge(edge));
+		controller.delete(edge);
+		assertTrue(mfrag.getEdges().isEmpty());
+		for (Object node : Arrays.asList(first, second, input, context, variable)) {
+			controller.delete(node);
+		}
+		assertTrue(mfrag.getNodes().isEmpty());
+		assertFalse(model.getNamesUsed().contains(first.getName()));
+		assertFalse(model.getNamesUsed().contains(context.getName()));
+	}
+
+	@Test
+	public void removingTheCurrentMFragMakesAnotherOneCurrent() {
+		MFrag first = controller.insertMFrag();
+		MFrag second = controller.insertMFrag();
+		MFrag third = controller.insertMFrag();
+		controller.removeMFrag(second);
+		assertSame("it wasn't the current one", third, model.getCurrentMFrag());
+		controller.removeMFrag(third);
+		assertSame(first, model.getCurrentMFrag());
+		controller.removeMFrag(first);
+		assertNull(model.getCurrentMFrag());
+	}
+
+	@Test
+	public void aNameInUseIsRefusedUnlessItMakesAnAlias() throws Exception {
+		controller.insertMFrag();
+		ResidentNode first = controller.insertResidentNode(0, 0);
+		controller.renameResidentNode(first, "IsLate");
+		MFrag other = controller.insertMFrag();
+		ResidentNode second = controller.insertResidentNode(0, 0);
+		String name = second.getName();
+		try {
+			controller.renameResidentNode(second, "IsLate");
+			fail("the name is in use");
+		} catch (DuplicatedNameException expected) {
+			assertEquals(name, second.getName());
+		}
+		try {
+			controller.addPossibleValue(second, "exists");
+			fail("the knowledge base uses the word");
+		} catch (ReservedWordException expected) {
+			assertFalse(controller.existsPossibleValue("exists"));
+		}
+		controller.setPolymorphismEnabled(true);
+		controller.renameResidentNode(second, "IsLate");
+		assertEquals(other.getName() + ".IsLate", second.getName());
+	}
+
+	@Test
+	public void variablesGetTheFirstTypeThatIsNotTheRoot() throws Exception {
+		controller.insertMFrag();
+		assertEquals(TypeContainer.getDefaultType(), controller.insertOrdinaryVariable(0, 0).getValueType());
+		ObjectEntity order = controller.createObjectEntity(null);
+		assertTrue(controller.renameObjectEntity(order, "Order"));
+		assertEquals(order.getType(), controller.addOrdinaryVariable().getValueType());
+
+		ObjectEntity duplicate = controller.createObjectEntity(null);
+		assertFalse("it was removed: there is an Order", controller.renameObjectEntity(duplicate, "Order"));
+		assertNull(model.getObjectEntityContainer().getObjectEntityByName(duplicate.getName()));
+	}
+
+	@Test
+	public void removingAnOrderedInstanceJoinsItsNeighbours() throws Exception {
+		ObjectEntity step = controller.createObjectEntity(null);
+		step.setOrdereable(true);
+		ObjectEntityInstanceOrdereable previous = null;
+		for (String name : new String[] {"T0", "T1", "T2"}) {
+			controller.createOrderableEntityInstance(step, name, previous);
+			previous = (ObjectEntityInstanceOrdereable) model.getObjectEntityContainer().getEntityInstanceByName(name);
+		}
+		ObjectEntityInstanceOrdereable middle = previous.getPrev();
+		controller.removeOrderableEntityInstance(middle);
+		assertEquals("T0", previous.getPrev().getName());
+		assertSame(previous, previous.getPrev().getProc());
+		assertFalse(model.getNamesUsed().contains("T1"));
+	}
+}

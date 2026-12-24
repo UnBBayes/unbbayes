@@ -12,7 +12,8 @@ The tests are in `modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/gold
   case names one, a PowerLoom knowledge base (`.plm`) with the situation's facts. It asks a fixed set of questions through
   the headless API (`HeadlessMebn`), one SSBN per question, with the example's own findings. For each question it
   compares the answer with the committed expected file: the same SSBN size, the same states, the same posteriors within
-  1e-6. A question the engine cannot answer today must fail with the same error code.
+  1e-6 (see [How answers are compared](#how-answers-are-compared)). A question the engine cannot answer today must fail
+  with the same error code.
 - `MebnExampleListTest` makes the test list the example list. It scans the example folders for `.ubf` and `.plm` files.
   Each one must be the model or knowledge base of a case, or be excluded with a reason and the issue that will give it a
   test. A new example with neither fails the build. It also checks that every case has its expected file.
@@ -35,6 +36,30 @@ of more than 1,024 cells is stored by its cell count and SHA-256 only, which is 
 about 1 MB (all the values would be 150 MB). A stored SHA-256 is computed again from the stored values, so a hand edit is
 caught.
 
+- `LpdScriptGoldenTest` covers forms of the LPD language that no shipped example's SSBN uses
+  ([#2602](https://github.com/UnBBayes/unbbayes/issues/2602)): `Parent(x,y) = Parent(v,w)`, `CARDINALITY` after `all`, `any`
+  and `all` over no matching instance, and others. Each case puts one short script on a node of a small test model and
+  compares that node's table with a stored one, with the same rules as the tables above. Its `pins` text says which
+  behaviour it holds. A case with an `error` must be refused with that code.
+
+## How answers are compared
+
+Each answer, stored and computed, is divided by its own sum, and then every probability must agree within 1e-6. A separate
+check requires each sum to be 1 within 5e-5, so the division cannot hide a wrong sum. `GoldenCompareTest` tests both rules.
+
+The reason is a difference between core versions, not between answers
+([#2851](https://github.com/UnBBayes/unbbayes/issues/2851)). Core 4.49.0 rescales a table when its sum is more than 5e-5
+from 1; core 4.50.0 does so from 1e-6 ([#2091](https://github.com/UnBBayes/unbbayes/issues/2091)). So an answer whose sum
+is 1.0000015 on 4.49.0 sums to 1 on 4.50.0, with the same proportions.
+
+The files were generated on core 4.49.0, the released core the plug-in is built on (`unbbayes.core.release` in its
+`pom.xml`). To run the tests on another core that is in your Maven repository, from the root of the repository:
+
+```sh
+mvn test -f modules/pom.xml -pl unbbayes.prs.mebn -am -Dtest='*Golden*' -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dunbbayes.core.release=4.50.0
+```
+
 ## The files
 
 `modules/unbbayes.prs.mebn/src/test/resources/golden/`:
@@ -44,6 +69,9 @@ caught.
 - `expected/<id>.json`: one file per case, with the questions and the answers.
 - `tables/<id>.json`: one file per case, with the LPD tables of its SSBNs, one table per line: `key`, `variables`,
   `cells`, `sha256` and, up to 1,024 cells, `values` (the first variable varies fastest).
+- `scripts.json` and `script-tables.json`: the cases of `LpdScriptGoldenTest` and their tables, one per line. To rewrite the
+  tables on purpose, run it with `-Dtest=LpdScriptGoldenTest -Dgolden.regenerate=true`, and derive a new case's table by
+  hand before you commit it.
 
 A case looks like this:
 
@@ -91,6 +119,11 @@ are the same). The files are in `src/test/resources/golden-theories/<theory>/`: 
 queries, and `golden.json` with the answers. The committed answers are UnBBayes's own; when they were recorded, each
 agreed with the learner's own probability within 1e-4 (the round-trip test's tolerance), so they are checked from outside
 UnBBayes as well as being regression values.
+
+The same run compares the LPD tables of those SSBNs with `tables.json` beside each theory, exactly (by SHA-256; tables of up to 64
+cells also keep their values, to read a difference). They hold the scripts the exporter writes, which no shipped example has
+([#2602](https://github.com/UnBBayes/unbbayes/issues/2602)). `HubCountTest` does the same for the shared count nodes of
+[#2174](https://github.com/UnBBayes/unbbayes/issues/2174), in `src/test/resources/golden/hub-count-tables.json`.
 
 They run whenever the MEBN golden tests do: the learning module needs the MEBN plug-in, so CI tests it whenever the
 plug-in or its golden cases change (`tools/ci/test_select_jobs.py` pins that). To record them again on purpose, in

@@ -8,7 +8,53 @@
 	</properties>
 	<body>
 	
+		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3055">
+				Plug-in MEBN 1.24.0: a model given by its file name alone, with no folder, opens (HeadlessMebnCli --model model.ubf). UbfIO failed with a NullPointerException, and only ./model.ubf or a full path worked. (3055)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2940">
+				UnBBayes Assistant: if a model service redirects a message to another address, the message is no longer sent there. The assistant names the address, in English or Portuguese, so you can choose it in Settings if you trust it. A redirect within the same server is still followed. (2940)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2930">
+				UnBBayes Assistant: when the settings can't be saved, the setup screen says so, instead of "Could not save the conversation"; and while the assistant works, the panel says "Thinking..." instead of "Model thinking". (2930)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2905">
+				File > Open Example lists the networks that come with UnBBayes and with each plug-in, with a search, and the main window offers a new network, Open and three examples while nothing is open. An example opens as a copy, so the example itself is never changed. (2905)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2905">
+				Save and Save as ask before they replace another file, and cancelling Save as no longer makes the window forget its file. (2905)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="627">
+				Influence diagrams: expected_utilities also returns bestPlan, what follows from the best choice while a decision is open: the probabilities of later results and the best choice of a later decision for each result. New public class unbbayes.prs.id.BestPlan. (627)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2908">
+				Closing a network with unsaved changes and quitting UnBBayes ask first, and name what a file format can't keep. New method UnBBayesModule.hasUnsavedChanges(), false by default. (2908)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2959">
+				For plug-ins: a network canvas (GraphPane) can be used in a window that isn't a NetworkWindow; adding a node or going back to the selection tool no longer fails there with a NullPointerException. (2959)
+			</action>
+		</release>
+		<release version="4.51.1" date="unreleased" description="Fixes after 4.51.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2916">
+				The probability of the evidence is right with many findings: it was far too large on long chains, and NaN with 100 or more findings that agree on one node, as were that node's probabilities. New method IJunctionTree.getLogN() gives its natural logarithm, however small it is.
+			</action>
+		</release>
 		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2959">
+				Plug-in MEBN 1.24.0: two things no longer use the MEBN engine at the same moment in one program. While a query runs, or a knowledge base is loaded, saved, cleared or created, the same actions in another MEBN window show a message that says what is using the engine and change nothing. Headless queries and MEBN Learning wait for their turn. (2959)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2997">
+				Plug-in MEBN 1.24.0: one reader (UbfIO or PrOwlIO) can open several different MEBN files. The PR-OWL loader kept the nodes of the file before, so the next, different file failed as "invalid pr-owl format"; each load now starts empty, also after a file that failed. The MEBN window was not affected, because it makes a new reader for each window. (2997)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2906">
+				UnBBayes Assistant: the setup screen shows two of Google's rules when Google Gemini is chosen, before a key is saved: people in the European Economic Area, Switzerland or the United Kingdom need a paid key, and on the free tier Google may use what is sent, and people may read it. Gemini is no longer selected by itself when Ollama isn't running, and its name no longer says "free key". (2906)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2385">
+				Main window toolbars: every button has an accessible name, its tooltip in English or Portuguese, so VoiceOver and UI automation no longer read blank buttons.
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="1782">
+				Plug-ins also load from ~/.unbbayes/plugins, a folder of your own that UnBBayes creates on first start, besides the plugins folder of the installation. A plug-in there with the same id as an installed one is refused. The system property unbbayes.user.plugins moves the folder.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="520">
 				Plug-in Japanese OOBN resources 1.1.2: four texts of the OOBN module were in English in Japanese, the module's name, a new network's name, and the node's right-click items "Resize to fit text" and "Change color". They now have Japanese texts, and a test checks that every key of each English OOBN bundle has a Japanese and a Portuguese text.
 			</action>
@@ -25,11 +71,17 @@
 			<action dev="Rommel Carvalho" type="add" issue="2589">
 				Interval answers, step 4: a new bounds action, also a tool of the MCP server, gives the lowest and highest probability of each state when the tables' numbers have ranges, says whether the interval is exact, and refuses a finding it cannot use. The desktop shows the same answer under the evidence tree for a network saved with ranges, and the MCP tutorial has a new step 9 in English and Portuguese with the known-answer example, checked by a test.
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2384">
+				Plug-in PRM (RU) 0.3.1: asking for a blood type in the BloodType example failed with a database error when a mother was not in the table (the compiler bound the text "null" of her empty key to the INTEGER id); the compiler now stops at an empty foreign key, as it already did for children. The PRM tutorial has a PRM - RU query step in English and Portuguese (a dependency on the mother's blood type, its table, and XX's blood type), checked by a test. (2384)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3002">
+				Plug-ins UnBMiner 1.3.1 and PRM (RU) 0.3.1: their file windows started in the folder UnBBayes was started from, which is the root of the disk in the macOS desktop app. They now start in the folder that File &gt; Open uses, and File &gt; Open follows them when you pick a file in another folder.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2775">
 				PR-OWL 2 1.2.15: opening a PR-OWL 2 file, and a MEDG decision model that is read through it, no longer waits for the reasoner in whole 0.9-second steps; the reasoner's status is read every 25 ms, with the same longest wait. On a 2-core machine each load spent one to three of those steps.
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2377">
-				A plug-in whose prerequisite plug-in is not installed is now named in a notice in the main window, not only on the console, which users who start UnBBayes from the launcher never see. The notice says which plug-in is missing, to unzip its ZIP into the plugins folder, and links the install page. It appears once per session: reloading the plug-ins shows it again only for a new problem, and the console warning is printed once too. (2377)
+				A plug-in whose prerequisite plug-in is not installed is now named in a notice in the main window. The notice says which plug-in is missing, to unzip its ZIP into the plugins folder, and gives the address of the install page. It appears once per session: reloading the plug-ins shows it again only for a new problem, and the console warning is printed once too. (2377)
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2588">
 				Interval answers, step 3b: the bounds of a node are computed for the findings the user has set now, so setting a finding changes them. A finding that is not "the node is in state S" is refused with its name instead of being left out.
@@ -47,13 +99,19 @@
 				The progress dialog of loading and saving data (more than 1,000 rows) closed only at the next tick of its half-second timer, so every such load or save took at least half a second; it now closes as soon as the work ends. Plug-ins Learning 1.17.0, Monte Carlo Simulation 1.2.1 and PRM (RU) 0.3.1 are faster too: structure learning counts rows with plain arithmetic, empirical-distribution sampling computes its bin bounds once and buffers its files, and PRM (RU) reads the database schema once per connection.
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2694">
-				Plug-ins: faster independence tests and sampling, and no needless wait when opening PR-OWL 2 RL files. Learning 1.17.0: the counts of the constraint-based searches (PC-stable, MMHC) go into an array read column by column, with bit-for-bit the same statistics. Gibbs Simulation 1.4.1: one-chain sampling reads the tables through precomputed positions, with the same samples for the same seed. PR-OWL 2 RL 1.0.10: the reasoner's status is read every 25 ms instead of after a whole 8-second sleep, which every load on a 2-core machine spent.
+				Plug-ins: faster independence tests and sampling, and no needless wait when opening PR-OWL 2 RL files. Learning 1.17.0: the counts of the constraint-based searches (PC-stable, MMHC) go into an array read column by column, with bit-for-bit the same statistics. Gibbs Simulation 1.4.1: one-chain sampling reads the tables through precomputed positions, with the same samples for the same seed. PR-OWL 2 RL 1.0.11: the reasoner's status is read every 25 ms instead of after a whole 8-second sleep, which every load on a 2-core machine spent.
 			</action>
 			<action dev="Rommel Carvalho" type="update" issue="2745">
 				Plug-in Gibbs Sampling 1.4.1: a block-Gibbs move (the default four chains, and MEBN Gibbs queries) is faster, with the same results for a given seed. A move multiplied every table of the block for each joint state of the block; it now orders the tables so the ones that hold the fastest-changing block member come last, keeps the product of the ones that did not change, and moves the table indexes only for the members that changed. When a product is zero in a table the faster members do not touch, every state left with the same slower members is zero too and is skipped. The tables are multiplied in another order, so a probability could in principle differ in its last bit; on the OR and Starship queries of the tests (nine seeded runs, every node) every marginal is the same to the last digit. On the MEBN Starship query the Gibbs examples test class takes 6.8 s instead of 8.3 s on a Mac. (2745)
 			</action>
 			<action dev="Rommel Carvalho" type="update" issue="2693">
 				Core: compiling a large network into a junction tree is faster, with the same junction tree. Matching each node to its smallest clique and separator (associateCliques), and dropping the cliques contained in another (cliques), compared every node or clique with every other; they now look only at the cliques and separators that hold the node, from an index, in the same order and with the same tests. The dynamic compilation of a network of 2,000 nodes in the MarkovEngine tests takes under a quarter of the time it did (86 s to 19 s on a Mac), and the whole MarkovEngineTest class 58 s instead of 152 s. A test runs the old and the new code on the bundled networks, influence diagrams and random networks and finds the same cliques, associations and links.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2926">
+				Plug-in MEBN 1.23.1: headless queries with many strong findings that contradict each other no longer give a confident wrong answer. With findings, every answer is also computed in double precision, in logarithms, and that answer is given when the two differ by more than 1e-5. The MEBN window has no such check yet (2923).
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2684">
+				Plug-in MEBN 1.23.1: the terms of an LPD's expressions (sums, products, MIN, MAX, the rest of the probability) give their number directly (IExpressionValue.getNumber()) instead of writing it as text and reading it back for every cell of a table, and a term that cannot be computed yet no longer costs an exception. The numbers are the same bit for bit. The 56 golden examples take 25.4 s instead of 27.2 s (median of three runs each). (2684)
 			</action>
 			<action dev="Rommel Carvalho" type="update" issue="2770">
 				Plug-in MEBN 1.23.0: building the tables of an SSBN is faster again, with the same numbers. The memo of 2670 was made anew for every row of a table, because each row got new copies of the parents' argument lists and of the ordinary variables' possible values, although they are the same for every row. The compiler now builds them once per table and every row shares them, so an if-clause keeps one memo for the whole table; at each row the memo checks, by identity, that each leaf still carries the same argument lists and forgets the verdicts of a leaf whose lists changed. Nothing is kept across nodes, queries or findings. The 56 golden examples give byte-identical expected and table files, and the test class takes 25.6 s instead of 30.0 s on the same machine (three runs each). (2770)
@@ -64,8 +122,14 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2012">
 				Plug-in MEBN 1.23.0: LPD scripts accept a chain of arithmetic (0.1 + 0.2 + 0.3, and the same for -, * and /, with the usual precedence and left associativity), and MIN and MAX of two or more arguments. A parse error names the token and its line and column instead of a misleading message, and an operand that is not a number is an error instead of being dropped. The MEBN golden tests now also store the LPD table of every SSBN node they build, with its SHA-256, and the change leaves them all unchanged. (2012)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2866">
+				A missing prerequisite plug-in opens one window at start-up, the notice of 2377, instead of two: the older "Plugin dependency error" log no longer opens. The notice now also names a plug-in that needs an unusable one, and one that is installed but does not start; before, only the older window named those. When a plug-in needs another version of a plug-in or of UnBBayes, the notice gives both versions and says which one to change.
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2587">
 				Core API, unbbayes.prs.bn: PosteriorBounds.compute gives a lower and an upper posterior for every state of a node from ranges on rows of the tables (RowRanges), instead of one number. The result (BoundsResult) is exact up to 4096 combinations of row vertices and otherwise a labelled outer bound; a request that cannot be answered (an empty range set, decision or utility nodes, evidence of probability zero, a table too large) is refused with a BoundsRefusedException naming the cause. The network is not changed and findings already on its nodes are ignored. Design: docs/design/interval-answers.md. (2587)
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2684">
+				Core, unbbayes.prs.bn: PotentialTable sums a variable out of a table, and multiplies two tables, with plain loops instead of a recursive call per cell. The order of the additions is the same, so the results are the same bit for bit; a marginalisation operation other than the addition (the maximum of the LPE plug-in, for example) still takes the general code. The 56 golden MEBN examples run on this core in 28 s instead of 33 s (median of three runs each). (2684)
 			</action>
 			<action dev="Rommel Carvalho" type="update" issue="2692">
 				Core, unbbayes.prs.bn: SingleEntityNetwork.isConnected(), which the junction tree algorithm calls after every propagation, keeps the visited nodes in a set instead of a list, so the check is linear instead of quadratic in the number of nodes. An EM fit of the 729 tables of a network from 300 rows with missing values (60,000 propagations) takes 77 s instead of 103 s; the results are the same. (2692)
@@ -119,7 +183,7 @@
 				Plug-ins PR-OWL 2 1.2.15, PR-OWL 2 Textmode 1.1.1, MEBN Gibbs Sampling 0.1.6, MEBN Noisy MAX 0.0.6, MEDG 0.1.1 and UMP-ST 1.2.2: the README.txt in each zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page. The READMEs of the SSMSBN, question generator and HMLP plug-ins, which no release ships, say the same. (2544)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="1843">
-				MCP server and action layer: nodes placed by default (add_node without x and y, create_network, bayes_update) are a belief card's width apart (300 px across, 200 px down) instead of 160, so their cards do not overlap once the network is compiled.
+				MCP server and action layer: nodes placed by default (add_node without x and y, create_network, bayes_update) are a belief card's width apart (300 px across, 254 px down) instead of 160, so their cards do not overlap once the network is compiled.
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="1090">
 				learn_network takes time_limit_seconds: the whole call's time, above 0 and at most the session's learning limit (its default); past it the call fails with timeout. The search gets 80% of it (DataLearner.Request.getSearchSeconds, a five-argument Request): a learner that supports it keeps the best network so far when that runs out and the result says stopped_early, so the tables still have the remaining 20%. A four-argument Request has no search limit, as before. (1090)
@@ -138,6 +202,15 @@
 			</action>
 			<action dev="Rommel Carvalho" type="update" issue="1771">
 				Plug-in MEBN 1.23.0: golden tests for the shipped MEBN examples. Each PR-OWL 1 example the MEBN plug-in loads (52 cases over examples/mebn and the plug-in's own examples, with their PowerLoom situation files) is queried through the headless API, and every posterior is compared with a committed expected file within 1e-6, so an engine change that moves a shipped example's numbers fails the build. The test list is the example list: an example with no case fails the build unless it is excluded with the issue that will test it (PR-OWL 2 and other plug-ins' examples, #2476). How to add a case and regenerate an expected file: docs/developer/mebn-golden-tests.md. (1771)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2236">
+				Plug-ins PR-OWL 2 1.2.15 and PR-OWL 2 RL 1.0.11: every PR-OWL 2, PR-OWL 2 RL or MEDG file opened through Protege added its definitions mappers once more to the list that every later Protege editor kit gets, so the list grew by one or two entries per file for the whole session. A mapper that resolves the same ontology to the same file now takes the place of the earlier one; what a file opens to is unchanged. (2236)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2958">
+				Plug-in Monte Carlo 1.2.1: the network file window of Logic Sampling, Gibbs Sampling and Likelihood Weighting started in the folder UnBBayes was started from, which is the root of the disk in the macOS desktop app. It now starts in the folder that File &gt; Open uses, and File &gt; Open follows it when you open a network from another folder.
+			</action>
+			<action dev="Rommel Carvalho" type="update" issue="2617">
+				Plug-in PR-OWL 2 1.2.15: queries that name an individual (inverse P value i, P value i, {i}) run 2 to 3 times faster with the Protege knowledge base, with the same answers. They are answered from the reasoner's property values instead of one HermiT satisfiability test per individual of the ontology.
 			</action>
 		</release>
 

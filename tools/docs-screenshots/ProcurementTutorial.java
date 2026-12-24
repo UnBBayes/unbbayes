@@ -1,11 +1,17 @@
+import java.awt.Window;
 import java.io.File;
+
+import javax.swing.JDialog;
+import javax.swing.JInternalFrame;
+
+import unbbayes.gui.UnBBayesFrame;
 
 /**
  * Screenshot scenario for "A second example: public procurement red flags" in {@code docs/tutorials/prowl2.md} and
- * {@code docs/pt/prowl2.md} (#1983). It opens {@code examples/mebn/ProcurementRedFlags/ProcurementRedFlags.ubf} with the
- * text-mode plug-in's reader and shows Rigging_MF, the MFrag where Collusion is defined, and nothing else: the file holds
- * the MTheory without a scene, so the editor has no individuals to query (the tested numbers are those of
- * {@code ProcurementRedFlagsTest}). Two images: the reader question and the MTheory.
+ * {@code docs/pt/prowl2.md} (#1983, #2654). It opens {@code examples/mebn/ProcurementRedFlags/ProcurementRedFlags.ubf} with
+ * the text-mode plug-in's reader and shows Rigging_MF, the MFrag where Collusion is defined; then it loads the scene,
+ * {@code ProcurementRedFlags-Scene.plm} in the same folder, into the default knowledge base and asks Collusion(L1).
+ * {@code ProcurementRedFlagsTest} checks the answer. Four images: the reader question, the MTheory, the query and the SSBN.
  * <p>
  * Usage: {@code ProcurementTutorial <image-folder> <ubf-file>}, as {@code capture.sh} calls it, with {@code UNBBAYES_HOME}
  * set to a download with the MEBN and PR-OWL 2 text-mode plug-ins.
@@ -28,10 +34,32 @@ public class ProcurementTutorial {
 			steps.ssbnImage = null;
 			steps.query = false;
 			Prowl2Tutorial.run(new File(args[1]), new File(args[0]), steps);
+			query(new File(args[1]), new File(args[0]));
 			Shots.quit();
 		} catch (Throwable t) {
 			t.printStackTrace();
 			System.exit(1);
 		}
+	}
+
+	/** Load Knowledge Base with the scene, then Execute Query for Collusion(L1). */
+	private static void query(File ubf, File out) throws Exception {
+		UnBBayesFrame frame = null;
+		for (Window w : Window.getWindows()) {
+			if (w instanceof UnBBayesFrame && w.isShowing()) {
+				frame = (UnBBayesFrame) w;
+			}
+		}
+		JInternalFrame window = MebnTutorial.waitForWindow(frame, "MEBNNetworkWindow");
+		Dialogs.clickLater(MebnTutorial.buttons(MebnTutorial.find(window, "DefaultKBToolBar")).get(0));
+		Dialogs.chooseFile(Dialogs.waitForFileChooser(), new File(ubf.getParentFile(), "ProcurementRedFlags-Scene.plm"));
+		JDialog loaded = MebnTutorial.waitForMessage("Knowledge Base was successfully loaded",
+				"Base de conhecimento carregado com sucesso");
+		Dialogs.click(loaded, "OK");
+		Shots.settle();
+		MebnTutorial.query(frame, window, out, null, "03-query.png", "Collusion", "L1");
+		MebnTutorial.waitForSsbn(window);
+		Prowl2Tutorial.printSsbn(window);
+		Shots.shoot(frame, out, "04-ssbn.png");
 	}
 }

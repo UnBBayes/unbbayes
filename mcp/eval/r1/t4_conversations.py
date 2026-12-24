@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """R1 task T4: the long what-if conversations (#2565, PREREGISTRATION-R1.md section 5).
 
-`ads` and `incident`: twelve what-if questions in one conversation, each answer a single probability, linked by
-five identities that hold in any single joint distribution (the pilot's design, run_eval.py). Arms: `no-tools`
-(the network in the prompt) and `mcp` (the network file in UnBBayes, the harness's own tool loop). The models
+`ads`, `incident` and the two never-seen networks: twelve what-if questions in one conversation, each answer a
+single probability, linked by five identities that hold in any single joint distribution (the pilot's design,
+run_eval.py). Arms: `no-tools` (the network in the prompt) and `mcp` (the network file in UnBBayes, the harness's own tool loop). The models
 come in through arms.ChatModel, so the offline tests use arms.StubModel.
 
     python3 mcp/eval/r1/t4_conversations.py generate --out DIR      # needs Java; writes the networks
@@ -15,8 +15,7 @@ error against UnBBayes. An answer that is missing or outside [0, 1] is None, and
 no residual: a model failure is a gap in the data, counted in `answered`, never a zero. The mixed model of H6
 (residual ~ turn x arm + (1 | conversation)) is the analysis's job, not this file's.
 
-The preregistration lists two more networks written after the last model's training cut-off. They are not
-here: they have to be written first. `conversation_for` takes any network and situation, so adding them is data.
+The two networks written for R1 (#2854, never_seen.py) bring their own situation, found by code from the writer's story.
 """
 import argparse
 import json
@@ -93,17 +92,24 @@ def write_request(net, questions):
     return path
 
 
+def cases():
+    """{name: (spec, situation)} of the four conversations."""
+    import never_seen
+    out = {name: (spec_from_tuples(name, rows), SITUATIONS[name]) for name, rows in NETWORKS.items()}
+    out.update({spec["name"]: (spec, situation) for spec, situation in never_seen.networks()})
+    return out
+
+
 def generate(out, log=print):
     """Writes the networks (spec and .net) and returns the conversations, truths included."""
     os.makedirs(out, exist_ok=True)
     convs = []
-    for name, rows in NETWORKS.items():
-        spec = spec_from_tuples(name, rows)
+    for name, (spec, situation) in cases().items():
         with open(os.path.join(out, "t4_%s.spec.json" % name), "w") as f:
             json.dump(spec, f)
         net = os.path.join(out, "t4_%s.net" % name)
         t1.kit("build", os.path.join(out, "t4_%s.spec.json" % name), net)
-        conv = conversation_for(name, spec, net, SITUATIONS[name])
+        conv = conversation_for(name, spec, net, situation)
         try:
             conv.truth = truths(net, conv.questions)
         finally:

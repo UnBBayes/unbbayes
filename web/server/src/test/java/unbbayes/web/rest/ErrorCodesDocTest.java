@@ -32,8 +32,8 @@ import unbbayes.web.network.NetworkService;
  */
 class ErrorCodesDocTest {
 
-	/** Codes the table already lists for the login ADR (section 7); registered when login ships (#1352). */
-	static final Set<String> LOGIN_CODES = Set.of("unauthenticated", "login_required", "forbidden_role");
+	/** Codes the table already lists for the login ADR (section 7); registered with personal tokens (#1352). */
+	static final Set<String> LOGIN_CODES = Set.of("unauthenticated");
 
 	private static final Pattern ROW = Pattern.compile("^\\| (\\d{3}) \\|(.*)\\|\\s*$");
 	private static final Pattern CODE = Pattern.compile("`([a-z][a-z_]*)`");

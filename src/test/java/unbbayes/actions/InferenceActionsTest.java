@@ -277,4 +277,45 @@ public class InferenceActionsTest extends ActionTestSupport {
 		}
 		return false;
 	}
+
+	/** 40 independent nodes, each with this probability of its first state, and the finding of that state on all. */
+	private String improbableFindings(double probability) {
+		ok("new_network", "{'name': 'Improbable'}");
+		StringBuilder evidence = new StringBuilder("{'evidence': {");
+		for (int i = 0; i < 40; i++) {
+			ok("add_node", "{'name': 'N" + i + "', 'states': ['yes', 'no']}");
+			ok("set_cpt", "{'node': 'N" + i + "', 'probabilities': [" + probability + ", " + (1 - probability) + "]}");
+			evidence.append(i == 0 ? "" : ", ").append("'N").append(i).append("': 'yes'");
+		}
+		return evidence.append("}").toString();
+	}
+
+	/** P(evidence) = 0.05^40, about 9e-53, is too small for a float but possible (#2916). */
+	@Test
+	public void evidenceTooImprobableForAFloatIsNotImpossible() {
+		String findings = improbableFindings(0.05);
+		double expected = Math.pow(0.05, 40);
+		JSONObject q = ok("query", findings + ", 'targets': ['N0']}");
+		assertEquals(expected, q.getDouble("probabilityOfEvidence"), expected * 1e-4);
+		assertEquals(0, q.getJSONArray("notes").length());
+		JSONObject s = ok("query_scenarios", "{'scenarios': [" + findings.substring("{'evidence': ".length())
+				+ "], 'targets': ['N0']}");
+		assertEquals(expected, s.getJSONArray("scenarios").getJSONObject(0).getDouble("probabilityOfEvidence"),
+				expected * 1e-4);
+		assertEquals(expected, ok("set_evidence", findings + "}").getDouble("probabilityOfEvidence"), expected * 1e-4);
+	}
+
+	/** Below a double's range too, the number is 0 and a note says that the evidence is possible (#2916). */
+	@Test
+	public void evidenceTooImprobableForADoubleGetsANote() {
+		String findings = improbableFindings(1e-9);
+		String right = "10^-360.0";
+		JSONObject q = ok("query", findings + ", 'targets': ['N0']}");
+		assertEquals(0, q.getDouble("probabilityOfEvidence"), 0);
+		assertTrue(q.toString(), q.getJSONArray("notes").getString(0).contains(right));
+		JSONObject s = ok("query_scenarios", "{'scenarios': [" + findings.substring("{'evidence': ".length())
+				+ "], 'targets': ['N0']}");
+		assertTrue(s.toString(), s.getJSONArray("notes").getString(0).startsWith("Scenario 1: P(evidence) is about " + right));
+		assertTrue(ok("set_evidence", findings + "}").getJSONArray("notes").getString(0).contains(right));
+	}
 }
