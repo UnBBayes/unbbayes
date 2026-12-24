@@ -24,7 +24,7 @@ How it is calculated, and the language of the formulas, are in [LPD 2 and numeri
 "Yes to numeric nodes" (2026-12-24, [#2804](https://github.com/UnBBayes/unbbayes/issues/2804)): this direction, in today's window first.
 
 An independent reviewer looked at the design, and a reviewer of the Core team checked the [list of functions](#where-every-function-goes) against the code.
-Neither drew it. Their findings are answered here.
+Neither drew it. The Core reviewer then read this page too, and the Uber TL ruled on its engine questions ([#3386](https://github.com/UnBBayes/unbbayes/pull/3386)). All findings are answered here.
 
 ## Words
 
@@ -51,13 +51,14 @@ One word for one thing, everywhere:
   is the middle of the scale and the standard deviation a fifth of its length. They stop following when the person types one of them, or when an end is empty.
 - **Without anything it depends on,** the distribution is one line, without *When*.
 - **Std. dev.** is explained with the node's own numbers: *about 2 in 3 values fall between 30 and 70*. The sentence is for the line that has the focus, or the first one with plain numbers.
+- **When an end cuts off a visible part,** the average that is typed isn't the average that comes out. With 10 and 20 on a scale from 0 to 100, it is 20.2. If the difference is more than 1 % of the scale, the title line says so: *Kept between 0 and 100, the average becomes 20.2*. The sentence with *2 in 3* is always calculated from what is kept.
 - **An empty Lowest or Highest** means that there is no end on that side. Then nothing is kept inside, and the title line doesn't say *Kept between*.
 
 ![From states to a number: what goes away, before it happens](../assets/design/numeric-nodes/light/11-replace.png#only-light)
 ![From states to a number: what goes away, before it happens](../assets/design/numeric-nodes/dark/11-replace.png#only-dark)
 
-**From states to a number, or back,** asks first only when numbers that somebody typed would go away, in this node or in another. It names
-them. The main button keeps things as they are. *Undo* brings everything back. A new node with an untouched table changes at once.
+**From states to a number, or back,** asks first only when numbers that somebody typed would go away. It names them. The main button keeps things as they are. *Undo* brings everything back. A new node with an untouched
+table changes at once. Every table that came from a file counts as typed, because a file doesn't say who typed it. A line in another node that names the old states stays, and is marked until it has a new condition.
 
 ## The distribution
 
@@ -66,6 +67,9 @@ them. The main button keeps things as they are. *Undo* brings everything back. A
 
 ![The same in UnBBayes 4.x, above the network, where the table is today](../assets/design/numeric-nodes/light/20-today-distribution.png#only-light)
 ![The same in UnBBayes 4.x, above the network, where the table is today](../assets/design/numeric-nodes/dark/20-today-distribution.png#only-dark)
+
+**In 4.x** the tab *Distribution* stands where *Table* is, with *Accuracy* beside it. The line to the right of the tabs is the title line of 5.0: it says that all is well, or what is wrong, with the button that corrects it. **Name** is the short
+name that formulas and files use: only letters, digits and `_`. **Description** is the long one, such as *Faulty?*. A formula with a long name gets the short one as its correction.
 
 - **The first line that matches is used.** Lines can be dragged, or moved with Alt+↑ and Alt+↓. **Otherwise** is always last and can't be removed.
 - **When** opens a small list: a node, *is* or *is not*, and a state; for a number, *below*, *from … up* or *between*. **and** adds one more. *or* is only for **As text**.
@@ -81,11 +85,16 @@ them. The main button keeps things as they are. *Undo* brings everything back. A
 **Each line says how many cases it is used for.** A line that is used for none, because earlier lines take them all, says *never used* in the
 warning colour. That is allowed.
 
+**A case is one combination of the states above.** A line with a condition on a number, such as *Load below 50*, covers only a part of a case: *part of 3 cases*. It says *never used* only when lines without such a condition take everything before it.
+
 ![All 12 cases in a table](../assets/design/numeric-nodes/light/13-all-cases.png#only-light)
 ![All 12 cases in a table](../assets/design/numeric-nodes/dark/13-all-cases.png#only-dark)
 
 **Show all 12 cases** opens every combination as a line, the way Core shows a large table. **Join equal cases into lines** goes back. If the
-person changed nothing, the lines are exactly those from before.
+person changed nothing, the lines are exactly those from before. The button is off when a line has a condition on a number, because a table can't show that; its tooltip says so. With more than 200 cases the table comes in pages, as Core's large tables do, and the lists at the top show a part of it.
+
+![All cases in UnBBayes 4.x, in a window of its own](../assets/design/numeric-nodes/light/28-today-all-cases.png#only-light)
+![All cases in UnBBayes 4.x, in a window of its own](../assets/design/numeric-nodes/dark/28-today-all-cases.png#only-dark)
 
 **As text** shows the same distribution in the language of the [design note](lpd2.md). Both sides stay in step. A text that the lines can't show, for example one
 with *or*, stays a text: the lines are off, and one sentence says why.
@@ -97,11 +106,14 @@ Three ways, with a sentence that says what each one means:
 | Way | The sentence | For |
 |---|---|---|
 | **By limits** | The chances change at a value of Temperature | Any number of states |
-| **By a curve** | The chance grows little by little with Temperature | Two states and one number. Otherwise it is off, and its tooltip says to use *As text* |
+| **By a curve** | The chance grows little by little with Temperature | Two states and one number whose steps have a shape inside, so not *Shares you fill in*. Otherwise it is off, and its tooltip says why |
 | **My own table** | One column for each calculation step | Someone who has a table already |
 
 ![By limits: each side has its own chances](../assets/design/numeric-nodes/light/02-limits.png#only-light)
 ![By limits: each side has its own chances](../assets/design/numeric-nodes/dark/02-limits.png#only-dark)
+
+![The same in UnBBayes 4.x](../assets/design/numeric-nodes/light/24-today-limits.png#only-light)
+![The same in UnBBayes 4.x](../assets/design/numeric-nodes/dark/24-today-limits.png#only-dark)
 
 ![Three states, and a second node above](../assets/design/numeric-nodes/light/14-three-states.png#only-light)
 ![Three states, and a second node above](../assets/design/numeric-nodes/dark/14-three-states.png#only-dark)
@@ -112,12 +124,18 @@ last step and copies its chances, so nothing changes until a number is typed.
 ![By a curve, from two points](../assets/design/numeric-nodes/light/03-formula.png#only-light)
 ![By a curve, from two points](../assets/design/numeric-nodes/dark/03-formula.png#only-dark)
 
-**The curve needs two points:** where the chance is 50 %, and where it is 90 %. If the second value is below the first, the curve falls. The points give the formula:
+**The curve needs two points:** where the chance is 50 %, and where it is 90 %. If the second value is below the first, the curve falls. The list before the points chooses the state. At first it is the first state of the node. The points give the formula:
 
 ```text
 P(yes | x) = logistic(a·x + b),  a = ln 9 / (x90 − x50),  b = −a · x50
-x50 = 95, x90 = 106  →  a ≈ 0.2, b ≈ −19  →  logistic(0.2 * Temp - 19)
+x50 = 95, x90 = 106  →  a = 0.19975, b = −18.976
+As text, for the states yes and no:   categorical(softmax([0.19975 * Temp - 18.976, 0]))
+When the curve is for no:             categorical(softmax([0, 0.19975 * Temp - 18.976]))
 ```
+
+- **The file keeps all digits.** The window shows them rounded. With one digit, points at 2000 and 3000 would give 88 % and not 90 %.
+- **Both values equal** is refused: *The two values must be different.*
+- **From text back to points:** the two forms above, and `bernoulli(logistic(…))` for states called *true* and *false*, with one number and a slope that isn't 0. Any other text stays a text.
 
 **My own table** fixes the steps of the number above it. The title line says so: *Temperature keeps these 8 steps while this table is here.*
 
@@ -130,20 +148,51 @@ x50 = 95, x90 = 106  →  a ≈ 0.2, b ≈ −19  →  logistic(0.2 * Temp - 19)
 ![The same in UnBBayes 4.x, with a small window](../assets/design/numeric-nodes/dark/21-today-beliefs.png#only-dark)
 
 - **The card** has the curve, a mark at the average, the average in words, and both ends of what is shown.
-- **What is shown** is the part of the scale where the values are: from the step where the first 0.1 % ends to the one where the last 0.1 % starts, rounded outwards. If that isn't the whole scale, the panel says so. It doesn't change while evidence is added, so curves can be compared.
+- **What is shown** is the part of the scale where the values are: from the value with 0.1 % below it to the one with 0.1 % above it, rounded outwards. If that isn't the whole scale, the panel says so. It is chosen without evidence and stays while evidence is added, so curves can be compared. A value observed outside it stands as a green arrow at that edge, with the value in words.
 - **The panel** has the average, where 9 of 10 cases fall, and **Chance of … or more** for a value the person types. It starts with the first limit, if there is one.
 - **In 4.x** a double-click on the node, in the tree or on the canvas, opens a small window with the same content, or *Enter*. It stays open and follows the selected number. It never covers the node it belongs to. The tree has the average and the 9 of 10 cases.
 
-All of it comes from the probabilities `p[k]` of the steps, which go from `e[k]` to `e[k+1]`:
+### Where the numbers come from
+
+**The engine answers one question: how probable is a value below `v`?** Everything on the card and in the panel comes from it. A step can't be taken as flat inside: the outer ones are wide, and nearly all their values are at one end.
 
 ```text
-curve      height of step k = p[k] / (e[k+1] − e[k]), joined through the middles of the steps
-average    Σ p[k] · m[k]                       m[k]: the average inside step k, from the engine
-9 of 10    from q(0.05) to q(0.95)             q: walk through the steps, straight inside a step
-chance ≥ v Σ p[k] for the steps above v, plus the part above v of the step that holds v
+below(v)   = Σ p[k] for the steps before v
+           + Σ over the rows r of the node's table:  p[r, k] · (F_r(v) − F_r(e[k])) / (F_r(e[k+1]) − F_r(e[k]))
+             k: the step that holds v, from e[k] to e[k+1]
+             p[r, k]: the belief that row r and step k hold together, with the evidence
+             F_r: the cumulative probability of row r's own distribution
+
+curve      height at v = (below(v + h) − below(v − h)) / 2h     h: 1/240 of what is shown
+average    Σ p[r, k] · m_r[k]                                   m_r[k]: the average of row r inside step k
+9 of 10    from the v with below(v) = 0.05 to the one with 0.95
+chance ≥ v 1 − below(v)
+shown      from the v with below(v) = 0.001 to the one with 0.999, without evidence
 ```
 
-An open first or last step has no middle and no length. There the curve ends at the outer 0.1 %.
+It also works in an open first or last step, because each row knows its own distribution there. `p[r, k]` is a belief about the node and its parents together. They always share a clique of the junction tree, so nothing new has to be calculated.
+With evidence *from 80 to 92*, the numbers come from the calculation's own copy, where the steps are split. So nothing above 92 is drawn.
+
+Checked with a small script on the machine, with a limit at 90. *Flat* is what the first version of this page asked for:
+
+| Question | Flat, 32 steps | This rule, 8 steps | This rule, 32 steps | Fine grid |
+|---|---|---|---|---|
+| Nothing observed: 9 of 10 cases | 55.4 to 95.6 | 55.8 to 95.1 | 55.6 to 95.3 | 55.6 to 95.3 |
+| Nothing observed: 110 °C or more | 2.8 % | 0.67 % | 0.67 % | 0.67 % |
+| Alarm is on: 9 of 10 cases | 90.7 to 187.4 | 90.6 to 112.8 | 90.6 to 112.6 | 90.6 to 112.6 |
+| Alarm is on: 110 °C or more | 35.8 % | 8.8 % | 8.5 % | 8.5 % |
+
+### Shares you fill in
+
+![A number whose steps the person filled in: flat steps, and no average](../assets/design/numeric-nodes/light/23-shares.png#only-light)
+![A number whose steps the person filled in: flat steps, and no average](../assets/design/numeric-nodes/dark/23-shares.png#only-dark)
+
+**Nothing is known inside such a step,** so UnBBayes makes nothing up:
+
+- The card has flat steps and names the most likely one. A small box and the tree do the same: *5 to 10 years, 40.0 %*.
+- There is no average and no *9 of 10*, and the panel says why. A screen reader hears *Most likely 5 to 10 years, 40.0 percent*.
+- **Chance of … or more** and **From … to** offer only the ends of its steps, in lists. **It is** is off.
+- A formula or a curve in another node can't use it: *Machine age has no value inside its steps, so a formula can't use it. Use limits at 0, 5, 10 or 20.*
 
 ### What do you know about it?
 
@@ -157,15 +206,18 @@ An open first or last step has no middle and no length. There the curve ends at 
 ![The same in UnBBayes 4.x](../assets/design/numeric-nodes/dark/22-today-between.png#only-dark)
 
 - **It is** a value, or **From … to** two values. One end may stay empty: *From 90* means 90 or more.
-- **Evidence stays as typed.** If 92 isn't the end of a calculation step, the steps are split there for this answer only. The network, its file and the tables stay as they are, and clearing the evidence takes the split away. The panel says that this happened. ***To be confirmed by the Uber TL for #2803.*** If the engine can't do it, the answer is less close, and the sentence under ≈ says that and nothing else changes.
-- **A node with the shape *Shares you fill in*** can't be observed at a value: nothing is known inside a step. *It is* is off, and its tooltip says why. *From … to* works.
+- **Evidence stays as typed.** If 92 isn't the end of a calculation step, the steps are split there for this answer only, on a copy. The network, its file and the tables stay as they are, also when another node has a table of its own for these steps. The panel says that this happened.
+- **If the split makes a table too large,** the evidence isn't used, and the panel says so: *With ends at 80 and 92, Temperature is too large to calculate.* **Use 24 steps** is the way out. The answer never gets less close without a word.
+- **With *Whole numbers only*,** both ends count: *From 3 to 5* is 3, 4 or 5. The same holds for *between* in a line.
+- **Not a value** (*not this state*, which Core has for states) isn't there for a number. *From … to* with one empty end says most of it.
+- **While a decision above it is open,** a number can't be observed, as for nodes with states: *Decide Cool? first.*
 - **Uncertain evidence** isn't there, because the engine has none for numbers. For a reading that can be wrong, a node *Reading* that depends on the number does the same.
 - **On the card** there is nothing to click to observe a number. A click opens the panel.
 
 ### Close, not exact
 
-- **≈** stands on the card, in front of numbers in the tree of 4.x, and in the panel with the reason. The one function of #2803 decides it, for every place.
-- **An average, a 9 of 10 and a chance of passing a value** have their own label in the engine. A card has ≈ if any number on it is approximate.
+- **≈** stands on the card, and in front of the number in small boxes, lists and the tree. The panel has it once, with the reason. The one function of #2803 decides it, for every place, also for expected utilities and the best choice.
+- **In the first version every average is approximate,** because the engine says so for all of them. So every number that isn't observed has ≈, and it says nothing special about that node. On nodes with states it does: there it is missing when the answer is exact.
 - **The status line** explains the sign once: *≈ is close, not exact*. It isn't there in a network without approximate answers.
 - **No size of the error is shown,** because the engine doesn't give one.
 - **The probability of the evidence** isn't shown when a real number is observed at a value. *How it was calculated…* says: *There is no probability here, because one exact value of Temperature has none.*
@@ -180,12 +232,18 @@ An open first or last step has no middle and no length. There the curve ends at 
 ![Accuracy: how many steps, and where one always ends](../assets/design/numeric-nodes/light/04-accuracy.png#only-light)
 ![Accuracy: how many steps, and where one always ends](../assets/design/numeric-nodes/dark/04-accuracy.png#only-dark)
 
+![The same in UnBBayes 4.x, in a tab](../assets/design/numeric-nodes/light/26-today-accuracy.png#only-light)
+![The same in UnBBayes 4.x, in a tab](../assets/design/numeric-nodes/dark/26-today-accuracy.png#only-dark)
+
 - **Nobody has to open it.** The panel has only one line, *32 calculation steps*.
 - **Steps** is the number to fill up to. **A step always ends at** lists the values: the person's own with ×, and those that another node needs without it, with the name of that node.
 - **The title line has the size of the table,** so the price of more steps is visible before it is paid.
 
 ![A node that is too large to calculate](../assets/design/numeric-nodes/light/17-too-large.png#only-light)
 ![A node that is too large to calculate](../assets/design/numeric-nodes/dark/17-too-large.png#only-dark)
+
+![The same in UnBBayes 4.x](../assets/design/numeric-nodes/light/27-today-too-large.png#only-light)
+![The same in UnBBayes 4.x](../assets/design/numeric-nodes/dark/27-today-too-large.png#only-dark)
 
 **Too large.** The line above the network names the node, its size and the limit. The panel has two ways out, and the button does the first for all nodes involved. It offers the largest of 24, 16, 12 or 8 steps that fits. UnBBayes never takes fewer steps by itself. The network can be saved like this. A network whose tables all fit can still be too large together: then Core's own message for that comes.
 
@@ -194,11 +252,14 @@ An open first or last step has no middle and no length. There the curve ends at 
 ![A name in a formula that isn't known](../assets/design/numeric-nodes/light/15-wrong-formula.png#only-light)
 ![A name in a formula that isn't known](../assets/design/numeric-nodes/dark/15-wrong-formula.png#only-dark)
 
+![The same in UnBBayes 4.x](../assets/design/numeric-nodes/light/25-today-wrong.png#only-light)
+![The same in UnBBayes 4.x](../assets/design/numeric-nodes/dark/25-today-wrong.png#only-dark)
+
 ![A value above the highest one](../assets/design/numeric-nodes/light/16-outside.png#only-light)
 ![A value above the highest one](../assets/design/numeric-nodes/dark/16-outside.png#only-dark)
 
 The rule is the one of [Core's table](core-5.md): the text stays, the field has an outline, the title line says what is wrong, and a button corrects it if that is clear. No message box. The network can be saved. *See beliefs* then
-stays in the model and opens this place. In 4.x, *Compile* does the same.
+stays in the model and opens this place. In 4.x, *Compile* does the same. The value outside looks the same there, in the small window.
 
 **When a parent, a state or a short name changes:**
 
@@ -206,6 +267,7 @@ stays in the model and opens this place. In 4.x, *Compile* does the same.
 |---|---|
 | A short name | Formulas and lines follow |
 | A state's name | Lines follow |
+| A node above changes from states to a number, or back | The same as when a state goes away |
 | A parent or a state goes away | Lines and formulas that name it keep their text and are marked, with **Remove this line**. All others stay |
 | A new parent | Nothing changes until a line or a formula uses it. The panel says *Load isn't used yet* |
 
@@ -233,7 +295,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Today | New design |
 |---|---|
 | Adding or removing an arc, or a state of a parent, silently sets **every** average to 0, every variance to 1 and every multiplier to 0 | Everything that doesn't name the parent stays. A line or a formula that names a parent or a state that is gone keeps its text, marked as in [When something is wrong](#when-something-is-wrong), with **Remove this line**. |
-| Allowed parents: chance nodes and continuous nodes. Others are refused with a message | Chance nodes of both kinds. A **decision** as a parent works like a parent with states. A **utility** node that depends on a number is refused, with the reason: *A utility node can't use a number yet. Put a node with states between them.* |
+| Allowed parents: chance nodes and continuous nodes. Others are refused with a message | Chance nodes of both kinds. A **decision** above a number works like a parent with states; the engine was tried with it. A **decision** or a **utility** node that depends on a number is refused, with the reason: *A decision can't use a number yet. Put a node with states between them.* |
 | A continuous node can only have continuous children | States and numbers can depend on it |
 
 **Beliefs**
@@ -242,9 +304,9 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 |---|---|
 | No card and no result in the window: a network with one continuous node **doesn't compile**, and says *Junction tree cannot handle continuous nodes…* | The curve and the average on the card, and more in the panel ([Beliefs](#beliefs)) |
 | In text mode, *Gaussian Mixture* prints an average and a variance: `C2=7.7,34.11`. It is marked as out of date, and evidence doesn't change its numbers | It stays as it is for old nodes. For the new ones, text mode prints the average, the standard deviation and the chance of each step. Taking *Gaussian Mixture* away would need its own yes from Rommel. |
-| Evidence isn't possible in the window, because the network doesn't compile. In text mode it is accepted and changes nothing | **It is…** for a value ([What do you know about it?](#what-do-you-know-about-it)), **From… to…** for a part of the scale. What you type is never changed |
+| Evidence isn't possible in the window, because the network doesn't compile. In text mode it is accepted and changes nothing | **It is…** for a value ([What do you know about it?](#what-do-you-know-about-it)), **From… to…** for a part of the scale. What you type is never changed. Not for a value when you filled in shares ([Shares you fill in](#shares-you-fill-in)) |
 | Uncertain evidence: not possible | Not in the first version: the engine has no such evidence for numbers. For a reading that can be wrong, add a node *Reading* that depends on the number |
-| Nothing says how good an answer is | A quiet **≈** on each answer that is close and not exact, and why in the panel. Nothing on an exact one. Screen readers say *approximate* |
+| Nothing says how good an answer is | A quiet **≈** on each answer that is close and not exact, and why in the panel. Nothing on an exact one. In the first version every average has it. Screen readers say *approximate* |
 | The probability of the evidence is shown for states | Not shown when a real number is observed, because it isn't a probability there. *How it was calculated…* says so. With **Whole numbers only** it is shown |
 | A network with many nodes | Small boxes and one open card, as Core draws them ([Close, not exact](#close-not-exact)) |
 
@@ -252,11 +314,11 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 
 | Today | New design |
 |---|---|
-| An old `.xml` file opens, its continuous nodes can be changed, and it saves again | **The same form stays** until the converter is there (#2914), and after that for a node it can't convert. Nobody loses a file. |
+| An old `.xml` file opens, its continuous nodes can be changed, and it saves again | **The same form stays**, also in the windows of Core 5.0 and 5.1, until the converter is there (#2914), and after that for a node it can't convert. Nobody loses a file. |
 | A variance of 0 is accepted, so a node can be a plain formula of others | The new node needs a standard deviation above 0. An old node with 0 keeps the old form, and the converter says why. |
 | Old files, the form, the web editor and the Assistant use the **variance** | The converter takes the square root, and says so once: *The numbers look different because UnBBayes now shows the standard deviation, not the variance.* |
 | **Naive Bayes** in Data Mining makes a node with an average and a standard deviation for each class. Core's window shows them | They are still shown as today. Then the converter turns each one into a numeric node with one line for each class. Not in #2914 yet. |
-| A Netica file (`.dne`) with levels opens as states: *0To10, 10To20* | The same. **A number** then offers these levels as **Shares you fill in**. |
+| A Netica file (`.dne`) with levels opens as states: *0To10, 10To20* | The same. Offering these levels as **Shares you fill in** is for later, and has no issue yet. |
 | A `.net` file with a *continuous node* doesn't open: a raw error. The documentation says that it does | A bug of today, to be fixed by itself |
 
 **Files, printing and the rest**
@@ -266,7 +328,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | `.xml` keeps everything. `.net` and `.dne` refuse to save a continuous node | A numeric node is saved in `.net` and `.xml` as states with extra lines. An older UnBBayes opens it as states, and **loses the numbers if it saves the file**. The documentation says so. `.dne` keeps the states only, and asks first. |
 | Name, description, colour, size, alignment, distribution on the canvas | The same as for every chance node |
 | *Print table* prints only the words *Mean* and *Variance* | It prints the lines of the distribution, as in [The distribution](#the-distribution) |
-| The web editor shows the distribution, read-only, and says that beliefs need the desktop program | The same for old nodes. For new ones until #3361: the curve and the lines, read-only, and never the 32 states as a table to edit. |
+| The web editor shows the distribution, read-only, and says that beliefs need the desktop program | The same for old nodes. New ones wait for #3361, and a web release doesn't take Core 4.53.0 before that is decided. |
 | The Assistant and other tools can read a continuous node, and refuse to change or observe it | The same for old nodes. New ones: read, change and observe with #3360, with the same words for what is refused. |
 | *Evaluate a network* refuses | Still refuses in the first version, and says so. Sampling, sensitivity and interval answers refuse a numeric node too, naming it. |
 | Object-oriented networks: *not implemented yet* | The same |
@@ -283,18 +345,29 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | — | *From* above *to*: *The first number must be the smaller one.* **Swap them** |
 | — | A table that is too large ([Accuracy](#accuracy)). UnBBayes never takes fewer steps by itself: you press the button |
 | — | A limit that would change a table you filled in: *Alarm has its own table with a column for each step, so the steps can't change. Edit the table of Alarm first.* |
-| — | A limit that isn't an end of your own shares: *Load has steps that end at 20, 50 and 80 only. Use one of them.* |
+| — | A limit that isn't an end of your own shares: *Load has steps that end at 20, 50 and 80 only. Use one of them.* The same for evidence that ends inside such a step |
 | — | Evidence that is impossible: Core's own page and words |
 | — | Evidence too extreme to calculate: *These observations are so unlikely together that UnBBayes can't calculate a reliable answer.* The beliefs from before stay |
+| — | Evidence whose ends make a table too large: *With ends at 80 and 92, Temperature is too large to calculate.* **Use 24 steps** |
+| — | A value while a decision above it is open: *Decide Cool? first.* |
+| — | A formula or a curve that uses a node with shares: *Machine age has no value inside its steps, so a formula can't use it. Use limits at 0, 5, 10 or 20.* |
+| — | A curve with the same value twice: *The two values must be different.* |
 | A negative variance is accepted | *The standard deviation must be above 0.* |
 
 **Planned, and where it goes**
 
 | Planned | Where it goes |
 |---|---|
-| Web editor (#3361) | The same words, card and panel. Not drawn yet: it gets its own pictures |
+| Web editor (#3361), with the old nodes of #971 and #1211 | The same words, card and panel. Not drawn yet: it gets its own pictures. Old nodes stay read-only there until they are converted |
 | MCP, for AI agents (#3360) | The same words for what is refused, and the sign *approximate* with every such answer |
-| The converter for old nodes (#2914), Core 4.54.0 | A question when an old file opens: what changes, **Convert a copy** and **Keep as it is**. The file on the disk doesn't change until you save |
+| The converter for old nodes (#2914), Core 5.2 | Nothing converts by itself, and opening a file asks nothing. The old form gets a button, **Make it a number…**, which shows what changes first. The file on the disk doesn't change until you save |
+| Core 5.2: value of information (#1041) | Refused at first, naming the node: the engine measures it over states |
+| Core 5.2: do-intervention (#1042) | *Set it to a value*, in the same place as **It is**. Its numbers have ≈ |
+| Core 5.2: choosing the way to calculate (#1044) | The junction tree works. The others are refused, naming the node, until each has its own rule |
+| Core 5.2: most likely combination (#1003) | Refused at first. The most likely step depends on how the steps are cut, so it would mislead |
+| Core 5.2: joint and marginal questions (#303, #275) | They work with *from … to* for a number, not with one exact value |
+| Learning from columns of numbers | Not in Learning 2.0. The design note gives it its own release; it has no issue yet |
+| Three real examples with measurements (#1306) | They test these screens. To be tried on paper before the lines are built |
 | MEBN: numeric resident nodes (#2595) | The same distribution lines in the MEBN editor's panel, where **When** may also use the MFrag's other nodes |
 | Exact answers for straight-line formulas | Nothing new on the screen: the sign ≈ goes away |
 | Answers by sampling | A choice in *Options › Calculation*, as Core's other ways to calculate |
@@ -330,6 +403,12 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Temperature is too large to calculate: 33.6 million numbers. The limit is 4.2 million. | Temperatura é grande demais para calcular: 33,6 milhões de números. O limite é 4,2 milhões. |
 | ! A name in the formula isn't known · Use Load | ! Um nome na fórmula é desconhecido · Usar Carga |
 | This isn't used. Temperature goes from 0 to 200 °C. · Change the highest value | Isto não é usado. Temperatura vai de 0 a 200 °C. · Mudar o valor máximo |
+| Most likely 5 to 10 years: 40.0%. | O mais provável é 5 a 10 anos: 40,0%. |
+| There is no average, because you filled in the chance of each step and nothing inside it. | Não há média, porque você preencheu a chance de cada passo e nada dentro dele. |
+| Kept between 0 and 100, the average becomes 20.2 | Mantida entre 0 e 100, a média passa a ser 20,2 |
+| part of 3 cases | parte de 3 casos |
+| A decision can't use a number yet. Put a node with states between them. | Uma decisão ainda não pode usar um número. Ponha um nó com estados entre eles. |
+| A utility node can't use a number yet. Put a node with states between them. | Um nó de utilidade ainda não pode usar um número. Ponha um nó com estados entre eles. |
 | Make Faulty? a number? · Keep the states · Make it a number | Transformar Defeito? em número? · Manter os estados · Transformar em número |
 
 *Desvio* stands for *desvio padrão*, which is the tooltip.
@@ -368,6 +447,7 @@ classDiagram
     }
     class NumericSummary {
         <<value>>
+        +below(value) double
         +average() double
         +between(share) double[]
         +chanceFrom(value) double
@@ -388,11 +468,12 @@ classDiagram
     CaseLines ..> NumericPart : reads
     DistributionPanel --> EditNumericNode : on leaving a field
     EditNumericNode --> NumericPart : replaces
-    NumericSummary ..> NumericPart : steps and beliefs
+    NumericSummary ..> NumericPart : rows, steps and beliefs
     NumberCard --> NumericSummary
     KnownPanel --> NumericSummary
 ```
 
+- **`NumericSummary` belongs beside the engine,** because it needs the rows' distributions, the beliefs about a node with its parents, and the copy that holds the evidence. For *Shares you fill in* its `average()` and `between()` are empty, and `below()` answers only at the ends of steps.
 - **`CaseLines` and `NumericSummary` don't know Swing.** They are tested without a window. The web editor (#3361) and MCP (#3360) use the same rules.
 - **The panels are ordinary Swing panels without a window around them,** so 4.x puts them in its split pane and in a small window, and 5.0 in its columns. Nothing is drawn twice.
 - **`EditNumericNode`** goes through the actions of [the action layer](../research/design/action-layer.md), so *Undo* works as for a table.
@@ -400,18 +481,22 @@ classDiagram
 
 ## Plan
 
-For **Core 4.53.0**, in the window of 4.x (#2804), after #2803:
+For **Core 4.53.0**, in the window of 4.x (#2804), after #2803. **Each refusal is built in the piece that makes it possible.** Until piece 4 is in, *Values* shows only with a start-up setting, so 4.53.0 can ship with #2803 alone.
 
 | Piece | Builds | Done when |
 |---|---|---|
-| 1 | *Values*, the scale, one line without *When*, and the change from states | A new node becomes a number and back; the question comes only when typed numbers would go away; Undo restores the network exactly |
-| 2 | All lines, *All cases*, the picture, *As text* | Lines → text → lines gives the same lines, in a test with random distributions; what the lines can't show stays a text |
-| 3 | States that depend on a number, the three ways | The example gives the numbers of the pictures within 0.5 points; the curve's formula matches its two points |
-| 4 | Card, tree, small window, the three kinds of evidence, ≈ | `NumericSummary` agrees with direct integration on the example; evidence reads back exactly as typed |
-| 5 | *Accuracy*, *too large*, and all that can be wrong | Each refusal in *What UnBBayes refuses, and its words* has a test for its words |
-| 6 | Tutorial and user guide, English and Portuguese | A new user builds the machine and observes 88 °C from the tutorial alone |
+| 0 | `NumericSummary` with `below(v)`, in the engine | On the machine, with nothing observed, with Alarm on, with 80 to 92 °C and with an empty highest value, at 8 and at 32 steps: the average and the *9 of 10* are within 0.5 % of the scale of direct integration, and the chance of 110 °C or more within 0.5 points |
+| 1 | *Values*, the scale, one line without *When*, and the change from states, with their refusals: not a number, the ends, the standard deviation, a decision or a utility node under a number | A new node becomes a number and back; the question comes only when typed numbers would go away; Undo restores the network exactly |
+| 2 | All lines, *All cases*, the picture, *As text*, and what is wrong in a formula | Lines → text → lines gives the same lines, in a test with random distributions; what the lines can't show stays a text |
+| 3 | States that depend on a number, the three ways, with their refusals | The example gives the numbers of the pictures within 0.5 points; the curve keeps its two points through a file, also at 2000 and 3000 |
+| 4 | Card, tree, small window, the three kinds of evidence and what they refuse, ≈, *too large* with its button, *Shares you fill in* | Evidence reads back exactly as typed; after clearing it, the saved file is the same byte for byte |
+| 5 | The tab *Accuracy* | A limit of another node can't be removed; the size in the title line is the real one |
+| 6 | *Print table*, text mode, the question before saving `.dne`, and the words of *Evaluate*, sampling, sensitivity and interval answers | Each has a test with a numeric node |
+| 7 | Tutorial and user guide, English and Portuguese | A new user builds the machine and observes 88 °C from the tutorial alone |
 
-If piece 5 is late, *Accuracy* can wait, but the refusals can't. For **Core 5.0** the same panels move to the new window.
+Pieces 5 and 6 can come one release later, except the refusals in 6. For **Core 5.0** the same panels move to the new window. **The old form** for old continuous nodes must keep working in the windows of 4.53.0, 5.0 and 5.1: the converter comes with Core 5.2.
+
+**Not in this plan:** the ranges of a Netica file as shares, and everything in the web editor (#3361). A web release must not take Core 4.53.0 before #3361 says what it does with a numeric node.
 
 ## Risks
 
@@ -419,16 +504,16 @@ If piece 5 is late, *Accuracy* can wait, but the refusals can't. For **Core 5.0*
 - **People trust an average too much.** A curve with two hills has an average where almost no values are. That is why the curve always stands beside it, and never the average alone in a card.
 - **An older UnBBayes loses the numbers when it saves the file.** It can't be prevented there. The documentation and the release note say so.
 - **The numbers in the pictures aren't UnBBayes's.** They come from a fine grid, and with 32 steps they can differ a little.
+- **The three real examples of #1306** come after these screens. They may show that a common need is missing, so they should be tried on paper before piece 2.
 
 ## Open questions
 
 | Question | Who | Until then |
 |---|---|---|
-| Can the engine split the steps for one answer, also when a child has its own table? | Uber TL, #2803 | Drawn as yes |
-| Does a decision node as a parent work in the engine? | Uber TL, #2803 | Refused with a reason if not: *Temperature can't depend on a decision yet* |
+| Can the engine give `below(v)`, with the beliefs about a node and its parents together, also on the copy with the split steps? | Uber TL, #2803 | Drawn as yes. Without it, the curve, *9 of 10* and *Chance of … or more* wait, and the card shows only the average |
 | Which file formats save a numeric node? | Core team, #2803 | `.net` and `.xml` |
 | The nodes of Naive Bayes in the converter | PM, #2914 | They stay as they are |
 
 ## About the pictures
 
-They are Swing components painted off screen, not a working program. The machine and the workshop are invented examples. Their numbers were calculated by adding up over a fine grid, and an independent reviewer calculated the main ones again. Source: `tools/design-mockups/NumericMockups.java`.
+They are Swing components painted off screen, not a working program. The machine and the workshop are invented examples. Their numbers were calculated by adding up over a fine grid, and an independent reviewer calculated the main ones again. The curves show 40 to 130 °C; the rule above gives 40 to 120. Source: `tools/design-mockups/NumericMockups.java`.

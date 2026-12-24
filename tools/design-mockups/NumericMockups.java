@@ -49,9 +49,15 @@ public final class NumericMockups {
 			s.put("16-outside", () -> between(true));
 			s.put("17-too-large", NumericMockups::tooLarge);
 			s.put("18-large-network", NumericMockups::large);
-			s.put("20-today-distribution", NumericMockups::todayDistribution);
+			s.put("20-today-distribution", () -> todayDistribution(false));
 			s.put("21-today-beliefs", () -> todayBeliefs(false));
 			s.put("22-today-between", () -> todayBeliefs(true));
+			s.put("23-shares", NumericMockups::shares);
+			s.put("24-today-limits", NumericMockups::todayLimits);
+			s.put("25-today-wrong", () -> todayDistribution(true));
+			s.put("26-today-accuracy", NumericMockups::todayAccuracy);
+			s.put("27-today-too-large", NumericMockups::todayTooLarge);
+			s.put("28-today-all-cases", NumericMockups::todayAllCases);
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
 					DesignKit.paint(v.get(), W, H, new File(a[0], k + ".png"));
@@ -328,6 +334,14 @@ public final class NumericMockups {
 			double a = plot.getX() + plot.getWidth() * (v.seen[0] - v.lo) / (v.hi - v.lo), b = plot.getX() + plot.getWidth() * (v.seen[1] - v.lo) / (v.hi - v.lo);
 			g.setColor(point ? ev : DesignKit.alpha(ev, 70));
 			g.fill(new Rectangle2D.Double(point ? a - 1.5 : a, plot.getY(), point ? 3 : b - a, plot.getHeight()));
+		} else if (v.p == null) {
+			flatSteps(g, plot);
+			g.setColor(DesignKit.outline());
+			g.fill(new Rectangle2D.Double(plot.getX(), plot.getMaxY(), plot.getWidth(), 1));
+			words(g, "5" + t(" to ", " a ") + "10" + ": " + DesignKit.percent(.4), x + w / 2, y + 101, Font.BOLD, 12f, DesignKit.p.text(), 0);
+			words(g, "0", plot.getX(), y + 101, Font.PLAIN, 11f, DesignKit.p.mutedText(), -1);
+			words(g, "20", plot.getMaxX(), y + 101, Font.PLAIN, 11f, DesignKit.p.mutedText(), 1);
+			return;
 		} else {
 			words(g, v.label, x + w - 12, y + 20, Font.PLAIN, 11f, DesignKit.p.mutedText(), 1);
 			curve(g, plot, v.p, v.lo, v.hi, top(v.p), DesignKit.p.accent(), true);
@@ -573,7 +587,7 @@ public final class NumericMockups {
 		JPanel d = new DesignKit.Rounded(DesignKit.panel(), DesignKit.outline(), 11);
 		d.setLayout(new BorderLayout());
 		d.add(DesignKit.pad(DesignKit.column(DesignKit.text(t("Make Faulty? a number?", "Transformar Defeito? em número?"), Font.BOLD, 17f, DesignKit.p.text()), DesignKit.gap(10), PlugInKit.say(t("This takes away:", "Isto remove:"), 470), DesignKit.gap(6),
-				PlugInKit.say(t("•  its states, yes and no, and the numbers you typed for them", "•  os estados, sim e não, e os números que você digitou para eles"), 470), DesignKit.gap(4), PlugInKit.say(t("•  in Temperature, the line <b>Faulty? = yes</b>", "•  em Temperatura, a linha <b>Defeito? = sim</b>"), 470), DesignKit.gap(10),
+				PlugInKit.say(t("•  its states, yes and no", "•  os estados, sim e não"), 470), DesignKit.gap(4), PlugInKit.say(t("•  the numbers you typed for them", "•  os números que você digitou para eles"), 470), DesignKit.gap(4), PlugInKit.say(t("In Temperature, the line <b>Faulty? = yes</b> stays, but it needs a new condition.", "Em Temperatura, a linha <b>Defeito? = sim</b> fica, mas precisa de uma nova condição."), 470), DesignKit.gap(10),
 				PlugInKit.quiet(t("Undo brings everything back.", "Desfazer traz tudo de volta."), 470), DesignKit.gap(16), DesignKit.row(8, DesignKit.push(), DesignKit.button(t("Make it a number", "Transformar em número")), DesignKit.primary(t("Keep the states", "Manter os estados")))), 20, 24, 18, 24));
 		JComponent back = app(0, side("F"), model("F", DesignKit.gap(1)), stateInspector(faulty(), CoreMockups.yes(), CoreMockups.no(), t("2 states, all add up to 1", "2 estados, todos somam 1"), false), t("5 nodes · 4 arcs", "5 nós · 4 arcos"));
 		return CoreStatesMockups.modal(back, d);
@@ -621,7 +635,7 @@ public final class NumericMockups {
 		return DesignKit.row(8, line, DesignKit.fixed(DesignKit.caption(n + t(n.equals("1") ? " case" : " cases", n.equals("1") ? " caso" : " casos")), 90));
 	}
 
-	static JComponent allCases() {
+	static JComponent casesPage(boolean today) {
 		List<JComponent> l = new ArrayList<>();
 		int a = 150, b = 150, c = 116, d = 190, e = 80;
 		l.add(DesignKit.row(12, DesignKit.fixed(DesignKit.strong(type()), a), DesignKit.fixed(DesignKit.strong(age()), b), DesignKit.fixed(DesignKit.strong(t("Shape", "Forma")), c), DesignKit.fixed(DesignKit.strong(t("Average", "Média")), d), DesignKit.fixed(DesignKit.strong(t("Std. dev.", "Desvio")), e), DesignKit.strong(t("When Load is 60 kW", "Quando a Carga é 60 kW")), DesignKit.push()));
@@ -643,12 +657,16 @@ public final class NumericMockups {
 			l.add(DesignKit.gap(i % 3 == 2 ? 11 : 4));
 		}
 		JPanel head = DesignKit.filled(new BorderLayout(), DesignKit.panel());
-		head.add(DesignKit.pad(DesignKit.row(12, DesignKit.button(t("‹ Back to the network", "‹ Voltar à rede")), DesignKit.section(t("Distribution of ", "Distribuição de ") + temperature()), mute(t("12 cases, all filled in", "12 casos, todos preenchidos")), DesignKit.push(), DesignKit.button(t("Join equal cases into lines", "Juntar casos iguais em linhas"))), 8, 12, 8, 12));
+		head.add(DesignKit.pad(DesignKit.row(12, today ? DesignKit.gap(1) : DesignKit.button(t("‹ Back to the network", "‹ Voltar à rede")), DesignKit.section(t("Distribution of ", "Distribuição de ") + temperature()), mute(t("12 cases, all filled in", "12 casos, todos preenchidos")), DesignKit.push(), DesignKit.button(t("Join equal cases into lines", "Juntar casos iguais em linhas"))), 8, 12, 8, 12));
 		JPanel x = DesignKit.filled(new BorderLayout(), DesignKit.panel());
 		x.add(DesignKit.edge(head, 0, 0, 1, 0), BorderLayout.NORTH);
 		x.add(DesignKit.pad(PlugInKit.north(DesignKit.column(l.toArray(new JComponent[0]))), 14, 20, 0, 16));
 		x.add(DesignKit.pad(DesignKit.row(0, DesignKit.caption(t("Select several lines to change them together. Copy and paste work with a spreadsheet. The curves show 40 to 130 °C.", "Selecione várias linhas para mudá-las juntas. Copiar e colar funcionam com uma planilha. As curvas mostram de 40 a 130 °C."))), 6, 20, 10, 16), BorderLayout.SOUTH);
-		return AssistantMockups.window(false, new String[] { t("Start", "Início"), t("workshop.net", "oficina.net") }, 1, x, t("4 nodes · 3 arcs", "4 nós · 3 arcos"), null);
+		return x;
+	}
+
+	static JComponent allCases() {
+		return AssistantMockups.window(false, new String[] { t("Start", "Início"), t("workshop.net", "oficina.net") }, 1, casesPage(false), t("4 nodes · 3 arcs", "4 nós · 3 arcos"), null);
 	}
 
 	/** A row of a fixed width: a row itself takes all the room it gets. */
@@ -709,7 +727,7 @@ public final class NumericMockups {
 		return DesignKit.row(0, DesignKit.segments(on, t("By limits", "Por limites"), t("By a curve", "Por uma curva"), t("My own table", "Minha própria tabela")), DesignKit.push());
 	}
 
-	static JComponent limits() {
+	static JComponent limitsBody() {
 		JComponent rows = DesignKit.column(ways(0), DesignKit.gap(5), mute(t("The chances change at a value of Temperature.", "As chances mudam em um valor da Temperatura.")), DesignKit.gap(10), DesignKit.row(8, label(temperature(), 210), label(on(), 72), label(off(), 72), DesignKit.push()), DesignKit.gap(3),
 				DesignKit.row(8, cell(DesignKit.row(6, DesignKit.body(t("below", "abaixo de")), small("90", 56), DesignKit.body("°C"), DesignKit.push()), 210), small("0%", 72), small("100%", 72), DesignKit.push()), DesignKit.gap(6), DesignKit.row(8, DesignKit.fixed(DesignKit.body(t("from 90 °C up", "de 90 °C para cima")), 210), small("100%", 72), small("0%", 72), DesignKit.push()), DesignKit.gap(9),
 				DesignKit.row(0, DesignKit.link(t("Add a limit", "Adicionar um limite")), DesignKit.push()));
@@ -729,14 +747,18 @@ public final class NumericMockups {
 			words(g, "90", x, 112, Font.BOLD, 11f, DesignKit.p.text(), 0);
 			words(g, "130 °C", 226, 112, Font.PLAIN, 11f, DesignKit.p.mutedText(), 1);
 		}), 230);
-		return app(0, side("A"), model("A", panel(t("Table of ", "Tabela de ") + alarm(), mute(t("✓ Every line adds up to 100%", "✓ Todas as linhas somam 100%")), DesignKit.row(14, rows, plot), DesignKit.link(t("As text", "Como texto")))),
+		return DesignKit.row(14, rows, plot);
+	}
+
+	static JComponent limits() {
+		return app(0, side("A"), model("A", panel(t("Table of ", "Tabela de ") + alarm(), mute(t("✓ Every line adds up to 100%", "✓ Todas as linhas somam 100%")), limitsBody(), DesignKit.link(t("As text", "Como texto")))),
 				stateInspector(alarm(), on(), off(), t("By limits: on from 90 °C up", "Por limites: ligado a partir de 90 °C"), true), t("5 nodes · 4 arcs", "5 nós · 4 arcos"));
 	}
 
 	static JComponent formula() {
 		String yes = CoreMockups.yes();
-		JComponent rows = DesignKit.column(ways(1), DesignKit.gap(5), mute(t("The chance grows little by little with Temperature.", "A chance cresce aos poucos com a Temperatura.")), DesignKit.gap(10), DesignKit.row(8, DesignKit.fixed(DesignKit.body(t("Chance of ", "Chance de ") + yes + t(" is 50% at", " é 50% em")), 200), small("95", 56), DesignKit.body("°C"), DesignKit.push()), DesignKit.gap(8), DesignKit.row(8, DesignKit.fixed(DesignKit.body(t("and 90% at", "e 90% em")), 200), small("106", 56), DesignKit.body("°C"), DesignKit.push()), DesignKit.gap(10),
-				PlugInKit.quiet(t("As a formula: logistic(0.2 * Temp - 19). To type one, open As text.", "Como fórmula: logistic(0.2 * Temp - 19). Para digitar uma, abra Como texto."), 430));
+		JComponent rows = DesignKit.column(ways(1), DesignKit.gap(5), mute(t("The chance grows little by little with Temperature.", "A chance cresce aos poucos com a Temperatura.")), DesignKit.gap(10), DesignKit.row(8, cell(DesignKit.row(6, DesignKit.body(t("Chance of", "Chance de")), pick(66, yes), DesignKit.body(t("is 50% at", "é 50% em")), DesignKit.push()), 226), small("95", 56), DesignKit.body("°C"), DesignKit.push()), DesignKit.gap(8), DesignKit.row(8, DesignKit.fixed(DesignKit.body(t("and 90% at", "e 90% em")), 226), small("106", 56), DesignKit.body("°C"), DesignKit.push()), DesignKit.gap(10),
+				PlugInKit.quiet(t("As text: categorical(softmax([0.2 * Temp - 19, 0]))", "Como texto: categorical(softmax([0.2 * Temp - 19, 0]))"), 430));
 		JComponent plot = DesignKit.fixed(MebnLearningMockups.draw(230, 126, g -> {
 			Path2D c = new Path2D.Double();
 			for (int i = 0; i <= 100; i++) {
@@ -781,7 +803,7 @@ public final class NumericMockups {
 		return e;
 	}
 
-	static JComponent accuracy() {
+	static JComponent stepsBody() {
 		JComponent plot = DesignKit.pref(MebnLearningMockups.draw(700, 122, g -> {
 			double w = 700;
 			Rectangle2D r = new Rectangle2D.Double(0, 20, w, 78);
@@ -802,6 +824,11 @@ public final class NumericMockups {
 		}), 700, 122);
 		JComponent body = DesignKit.column(DesignKit.wide(plot), DesignKit.gap(8), DesignKit.row(8, DesignKit.body(t("Steps", "Passos")), small("32", 48), DesignKit.gap(1), DesignKit.body(t("A step always ends at", "Um passo sempre termina em")), DesignKit.chip("80  ×"), DesignKit.chip(t("90 · for Alarm", "90 · para Alarme")), DesignKit.chip("100  ×"), small("", 48), DesignKit.button(t("Add", "Adicionar")), DesignKit.push()), DesignKit.gap(8),
 				PlugInKit.quiet(t("UnBBayes calculates with numbers in steps, like a ruler. More steps are closer and take longer. 90 can't be removed while Alarm changes there.", "O UnBBayes calcula com números em passos, como em uma régua. Mais passos são mais próximos e demoram mais. 90 não pode ser removido enquanto o Alarme muda ali."), 690));
+		return body;
+	}
+
+	static JComponent accuracy() {
+		JComponent body = stepsBody();
 		return app(0, side("T"), model("T", panel(t("Accuracy of ", "Precisão de ") + temperature(), mute(t("2,048 numbers to calculate", "2.048 números para calcular")), body)), numberInspector(true), t("5 nodes · 4 arcs", "5 nós · 4 arcos"));
 	}
 
@@ -819,7 +846,9 @@ public final class NumericMockups {
 	}
 
 	static String[] likely(Answer a) {
-		return new String[] { CoreMockups.no() + "  " + DesignKit.percent(1 - a.faulty), t("avg. ", "média ") + one(mean(a.load)) + KW, a.seen == null ? t("avg. ", "média ") + one(mean(a.temp)) + C : a.seen[0] == a.seen[1] ? (int) a.seen[0] + C : (int) a.seen[0] + t(" to ", " a ") + (int) a.seen[1] + C, off() + "  " + DesignKit.percent(1 - a.alarm), CoreMockups.no() + "  " + DesignKit.percent(1 - a.stops) };
+		boolean point = a.seen != null && a.seen[0] == a.seen[1];
+		String f = a.seen == null ? "" : CLOSE + " ", c = point ? "" : CLOSE + " ";
+		return new String[] { CoreMockups.no() + "  " + f + DesignKit.percent(1 - a.faulty), CLOSE + " " + one(mean(a.load)) + KW, CLOSE + " " + one(mean(a.temp)) + C, off() + "  " + c + DesignKit.percent(1 - a.alarm), CoreMockups.no() + "  " + c + DesignKit.percent(1 - a.stops) };
 	}
 
 	/** The distribution in the panel: now in blue, before the evidence as a dashed line. */
@@ -948,28 +977,28 @@ public final class NumericMockups {
 			run *= 1 - a.stops;
 			String i = " " + (k + 1), c = open ? t("on", "ligado") : a.alarm > .5 ? on() : off();
 			double d = open ? .09 : .055;
-			n.add(new PlugInKit.Node("F" + k, t("Fault", "Defeito") + i, CH, col[k] - d, .1).sub(best(a.faulty)));
-			n.add(new PlugInKit.Node("L" + k, load() + i, CH, col[k] + d, open ? .1 : .23).sub(one(mean(a.load)) + KW));
+			n.add(new PlugInKit.Node("F" + k, t("Fault", "Defeito") + i, CH, col[k] - d, .1).sub(best(a.faulty, open)));
+			n.add(new PlugInKit.Node("L" + k, load() + i, CH, col[k] + d, open ? .1 : .23).sub(CLOSE + " " + one(mean(a.load)) + KW));
 			PlugInKit.Node x = new PlugInKit.Node("T" + k, t("Temp.", "Temp.") + i, CH, col[k], .41);
-			n.add(open ? x.rows(new Object[] { "", 0d }).sel() : x.sub(one(mean(a.temp)) + C));
+			n.add(open ? x.rows(new Object[] { "", 0d }).sel() : x.sub(CLOSE + " " + one(mean(a.temp)) + C));
 			if (open) {
 				numbers.put("T1", new Num(a.temp, 40, 130, C, null, CLOSE));
 			}
-			n.add(new PlugInKit.Node("A" + k, alarm() + i, CH, col[k] - d, .62).sub(open ? "✓ " + c : c + " " + DesignKit.percent(Math.max(a.alarm, 1 - a.alarm))));
-			n.add(new PlugInKit.Node("S" + k, t("Stops", "Para") + i, CH, col[k] + d, .74).sub(best(a.stops)));
+			n.add(new PlugInKit.Node("A" + k, alarm() + i, CH, col[k] - d, .62).sub(open ? "✓ " + c : c + " " + CLOSE + " " + DesignKit.percent(Math.max(a.alarm, 1 - a.alarm))));
+			n.add(new PlugInKit.Node("S" + k, t("Stops", "Para") + i, CH, col[k] + d, .74).sub(best(a.stops, true)));
 			for (String[] e : new String[][] { { "F", "T" }, { "L", "T" }, { "T", "A" }, { "T", "S" } }) {
 				arcs.add(new PlugInKit.Arc(e[0] + k, e[1] + k, PlugInKit.Look.PLAIN, null, false));
 			}
 			arcs.add(new PlugInKit.Arc("S" + k, "E"));
-			list.add(new String[] { temperature() + i, one(mean(a.temp)) + C });
+			list.add(new String[] { temperature() + i, CLOSE + " " + one(mean(a.temp)) + C });
 			if (open) {
 				openAnswer = a;
 			}
 		}
-		n.add(new PlugInKit.Node("E", t("Production stops?", "A produção para?"), CH, .5, .91).sub(best(1 - run)));
+		n.add(new PlugInKit.Node("E", t("Production stops?", "A produção para?"), CH, .5, .91).sub(best(1 - run, true)));
 		System.out.printf("wrote large: production stops %.4f%n", 1 - run);
 		List<JComponent> l = new ArrayList<>(List.of(DesignKit.row(0, DesignKit.section(t("Evidence", "Evidências")), DesignKit.push(), DesignKit.caption("1")), DesignKit.gap(6), DesignKit.item(0, CoreMockups.seenIcon(), alarm() + " 2", on() + "  ×", false), DesignKit.gap(14), DesignKit.section(t("Nodes", "Nós")), DesignKit.gap(8), DesignKit.search(t("Filter nodes", "Filtrar nós")), DesignKit.gap(8)));
-		l.add(DesignKit.item(0, DesignKit.glyph(CH), t("Production stops?", "A produção para?"), best(1 - run), false));
+		l.add(DesignKit.item(0, DesignKit.glyph(CH), t("Production stops?", "A produção para?"), best(1 - run, true), false));
 		for (int k = 0; k < 4; k++) {
 			for (int q = 0; q < n.size(); q++) {
 				PlugInKit.Node x = n.get(q);
@@ -979,15 +1008,15 @@ public final class NumericMockups {
 			}
 		}
 		Answer a = openAnswer;
-		JComponent right = inspector(t("Temp. 2", "Temp. 2"), CoreMockups.head(t("What to expect", "O que esperar"), null), DesignKit.gap(6), big(a.temp, null, 40, 130, C), DesignKit.gap(2), zoomed(), DesignKit.gap(8), expect(a, 250), DesignKit.gap(16), know(0, "", ""), DesignKit.gap(16), above(t("Fault", "Defeito") + " 2", best(a.faulty), load() + " 2", one(mean(a.load)) + KW), DesignKit.gap(16), close(t("UnBBayes calculates each number in 32 steps.", "O UnBBayes calcula cada número em 32 passos.")));
+		JComponent right = inspector(t("Temp. 2", "Temp. 2"), CoreMockups.head(t("What to expect", "O que esperar"), null), DesignKit.gap(6), big(a.temp, null, 40, 130, C), DesignKit.gap(2), zoomed(), DesignKit.gap(8), expect(a, 250), DesignKit.gap(16), know(0, "", ""), DesignKit.gap(16), above(t("Fault", "Defeito") + " 2", best(a.faulty, true), load() + " 2", CLOSE + " " + one(mean(a.load)) + KW), DesignKit.gap(16), close(t("UnBBayes calculates each number in 32 steps.", "O UnBBayes calcula cada número em 32 passos.")));
 		JComponent page = CoreMockups.document(1, null, CoreMockups.top(DesignKit.column(l.toArray(new JComponent[0]))), new Net(n, arcs, numbers), right);
 		return AssistantMockups.window(false, new String[] { t("Start", "Início"), t("workshop floor.net", "chão de fábrica.net") }, 1, page, t("Alarm 2 observed: on · 21 nodes, 8 of them numbers · ≈ is close, not exact", "Alarme 2 observado: ligado · 21 nós, 8 deles números · ≈ é próximo, não exato"), null);
 	}
 
 	static Answer openAnswer;
 
-	static String best(double yes) {
-		return yes > .5 ? CoreMockups.yes() + " " + DesignKit.percent(yes) : CoreMockups.no() + " " + DesignKit.percent(1 - yes);
+	static String best(double yes, boolean close) {
+		return (yes > .5 ? CoreMockups.yes() : CoreMockups.no()) + (close ? " " + CLOSE + " " : " ") + DesignKit.percent(Math.max(yes, 1 - yes));
 	}
 
 	// ---- 20 to 22: the same in the window of UnBBayes 4.x ----
@@ -1015,18 +1044,118 @@ public final class NumericMockups {
 		return n;
 	}
 
-	static JComponent todayDistribution() {
-		Num any = new Num(null, 0, 0, "", null, "");
-		JComponent name = DesignKit.row(10, DesignKit.body(t("Name:", "Nome:")), DesignKit.fixed(DesignKit.field(temperature(), ""), 250), DesignKit.bar(), DesignKit.body(t("Values:", "Valores:")), DesignKit.segments(1, t("States", "Estados"), t("A number", "Um número")), DesignKit.bar(), DesignKit.body(t("Description:", "Descrição:")), DesignKit.fixed(DesignKit.field(temperature(), ""), 380), DesignKit.push());
-		JComponent range = DesignKit.column(DesignKit.row(8, label(t("Lowest", "Mínimo"), 64), label(t("Highest", "Máximo"), 64), label(t("Unit", "Unidade"), 64), DesignKit.push()), DesignKit.gap(3), DesignKit.row(8, small("0", 64), small("200", 64), small("°C", 64), DesignKit.push()), DesignKit.gap(8), CoreMockups.box(t("Whole numbers only", "Só números inteiros"), false), DesignKit.gap(12), DesignKit.strong(t("Accuracy", "Precisão")), DesignKit.gap(3),
-				DesignKit.row(12, DesignKit.caption(t("32 calculation steps", "32 passos de cálculo")), DesignKit.link(t("Change…", "Mudar…")), DesignKit.push()));
-		JComponent rows = DesignKit.column(caseLines(false), DesignKit.row(20, DesignKit.link(t("Add a case", "Adicionar um caso")), DesignKit.link(t("As text", "Como texto")), mute(t("✓ Kept between 0 and 200 °C", "✓ Mantida entre 0 e 200 °C")), DesignKit.push()), DesignKit.gap(9), PlugInKit.quiet(t("The first line that matches is used. Drag a line to move it.", "Vale a primeira linha que combina. Arraste uma linha para movê-la."), 480), DesignKit.gap(4), PlugInKit.quiet(t("Std. dev. 10: about 2 in 3 values fall between 85 and 105.", "Desvio 10: cerca de 2 em cada 3 valores ficam entre 85 e 105."), 480));
-		JComponent tab = DesignKit.column(DesignKit.pad(DesignKit.tabs(0, t("Distribution", "Distribuição")), 0, 10, 0, 10), DesignKit.pad(DesignKit.row(24, DesignKit.fixed(range, 240), DesignKit.fixed(rows, 520), twoCurves(), DesignKit.push()), 8, 14, 10, 14));
+	static final String[] EDIT = { "printer", "scan-eye", "image-down", "table-print", "table-preview", "table-save", null, "mouse-pointer-2", "bn-node-probabilistic", "bn-node-decision", "bn-node-utility", "bn-edge", "trash-2", null, "bn-compile", "gauge", null, "settings", "list-tree", null, "search", "funnel", "expand" };
+
+	/** The editor of 4.x: the name, the tabs of the node with a line that says how it is, their content, and the network. */
+	static JComponent todayEditor(String brief, String name, int values, int tab, JComponent[] ok, JComponent body, Net net) {
+		JComponent head = DesignKit.row(10, DesignKit.body(t("Name:", "Nome:")), DesignKit.fixed(DesignKit.field(brief, ""), 200), DesignKit.bar(), DesignKit.body(t("Values:", "Valores:")), DesignKit.segments(values, t("States", "Estados"), t("A number", "Um número")), DesignKit.bar(), DesignKit.body(t("Description:", "Descrição:")), DesignKit.fixed(DesignKit.field(name, ""), 380), DesignKit.push());
+		List<JComponent> l = new ArrayList<>(List.of(cell(values == 1 ? DesignKit.tabs(tab, t("Distribution", "Distribuição"), t("Accuracy", "Precisão")) : DesignKit.tabs(0, t("Table", "Tabela")), values == 1 ? 210 : 90)));
+		l.addAll(Arrays.asList(ok));
+		l.add(DesignKit.push());
+		JComponent tabs = DesignKit.column(DesignKit.pad(DesignKit.row(12, l.toArray(new JComponent[0])), 0, 10, 0, 14), DesignKit.pad(body, 8, 14, 10, 14));
 		JPanel inner = DesignKit.filled(new BorderLayout(), DesignKit.panel());
-		inner.add(DesignKit.edge(todayTitle(DesignKit.pad(DesignKit.row(0, AssistantMockups.icons("printer", "scan-eye", "image-down", "table-print", "table-preview", "table-save", null, "mouse-pointer-2", "bn-node-probabilistic", "bn-node-decision", "bn-node-utility", "bn-edge", "trash-2", null, "bn-compile", "gauge", null, "settings", "list-tree", null, "search", "funnel", "expand"), DesignKit.push()), 5, 12, 8, 12), DesignKit.pad(name, 2, 12, 6, 12), tab), 0, 0, 1, 0), BorderLayout.NORTH);
-		inner.add(PlugInKit.still(new Net(plain("T"), arcs("T"), Map.of("L", any, "T", any))));
+		inner.add(DesignKit.edge(todayTitle(DesignKit.pad(DesignKit.row(0, AssistantMockups.icons(EDIT), DesignKit.push()), 5, 12, 8, 12), DesignKit.pad(head, 2, 12, 6, 12), tabs), 0, 0, 1, 0), BorderLayout.NORTH);
+		inner.add(PlugInKit.still(net));
 		inner.add(status(t("Ready", "Pronto")), BorderLayout.SOUTH);
 		return todayWindow(inner);
+	}
+
+	static Net todayNet(String sel) {
+		Num any = new Num(null, 0, 0, "", null, "");
+		return new Net(plain(sel), arcs(sel), Map.of("L", any, "T", any));
+	}
+
+	static JComponent todayRange() {
+		return DesignKit.column(DesignKit.row(8, label(t("Lowest", "Mínimo"), 64), label(t("Highest", "Máximo"), 64), label(t("Unit", "Unidade"), 64), DesignKit.push()), DesignKit.gap(3), DesignKit.row(8, small("0", 64), small("200", 64), small("°C", 64), DesignKit.push()), DesignKit.gap(8), CoreMockups.box(t("Whole numbers only", "Só números inteiros"), false));
+	}
+
+	static JComponent todayDistribution(boolean wrong) {
+		JComponent rows = DesignKit.column(caseLines(wrong), DesignKit.row(20, DesignKit.link(t("Add a case", "Adicionar um caso")), DesignKit.link(t("As text", "Como texto")), DesignKit.push()), DesignKit.gap(9),
+				wrong ? PlugInKit.say(t("<b>Laod</b> isn't a node that Temperature depends on. A formula can use Load.", "<b>Laod</b> não é um nó de que Temperatura depende. Uma fórmula pode usar Carga."), 480) : PlugInKit.quiet(t("The first line that matches is used. Drag a line to move it.", "Vale a primeira linha que combina. Arraste uma linha para movê-la."), 480), DesignKit.gap(4),
+				wrong ? PlugInKit.quiet(t("Your text stays here. Compiling waits until the formula is right.", "Seu texto fica aqui. A compilação espera até a fórmula estar certa."), 480) : PlugInKit.quiet(t("Std. dev. 10: about 2 in 3 values fall between 85 and 105.", "Desvio 10: cerca de 2 em cada 3 valores ficam entre 85 e 105."), 480));
+		return todayEditor("Temp", temperature(), 1, 0, wrong ? new JComponent[] { DesignKit.fixed(warn(t("! A name in the formula isn't known", "! Um nome na fórmula é desconhecido")), 262), DesignKit.button(t("Use Load", "Usar Carga")) } : new JComponent[] { mute(t("✓ Kept between 0 and 200 °C", "✓ Mantida entre 0 e 200 °C")) },
+				DesignKit.row(24, DesignKit.fixed(todayRange(), 240), DesignKit.fixed(rows, 520), twoCurves(), DesignKit.push()), todayNet("T"));
+	}
+
+	static JComponent todayLimits() {
+		return todayEditor(alarm(), alarm(), 0, 0, new JComponent[] { mute(t("✓ Every line adds up to 100%", "✓ Todas as linhas somam 100%")), DesignKit.link(t("As text", "Como texto")) }, DesignKit.row(24, cell(limitsBody(), 760), DesignKit.push()), todayNet("A"));
+	}
+
+	static JComponent todayAccuracy() {
+		return todayEditor("Temp", temperature(), 1, 1, new JComponent[] { mute(t("2,048 numbers to calculate", "2.048 números para calcular")) }, DesignKit.row(0, cell(stepsBody(), 760), DesignKit.push()), todayNet("T"));
+	}
+
+	static JComponent todayTooLarge() {
+		List<PlugInKit.Node> n = List.of(new PlugInKit.Node("L", load(), CH, .2, .2), new PlugInKit.Node("V", speed(), CH, .4, .2), new PlugInKit.Node("R", room(), CH, .6, .2), new PlugInKit.Node("W", flow(), CH, .8, .2), new PlugInKit.Node("T", temperature(), CH, .5, .72).sel());
+		List<PlugInKit.Arc> a = new ArrayList<>();
+		Map<String, Num> m = new HashMap<>();
+		for (PlugInKit.Node x : n) {
+			m.put(x.id, new Num(null, 0, 0, "", null, ""));
+			if (!x.id.equals("T")) {
+				a.add(new PlugInKit.Arc(x.id, "T", PlugInKit.Look.PLAIN, null, true));
+			}
+		}
+		JComponent body = DesignKit.column(PlugInKit.say(t("UnBBayes calculates each of these 5 nodes in 32 steps: 32 × 32 × 32 × 32 × 32 = 33.6 million numbers. The limit is 4.2 million.", "O UnBBayes calcula cada um destes 5 nós em 32 passos: 32 × 32 × 32 × 32 × 32 = 33,6 milhões de números. O limite é 4,2 milhões."), 700), DesignKit.gap(12),
+				DesignKit.row(12, DesignKit.button(t("Use 16 steps for these 5", "Usar 16 passos nestes 5")), DesignKit.caption(t("1 million numbers. The answers get less close.", "1 milhão de números. As respostas ficam menos próximas.")), DesignKit.push()), DesignKit.gap(12), PlugInKit.say(t("Or let Temperature depend on fewer nodes. You can save the network as it is.", "Ou faça Temperatura depender de menos nós. Você pode salvar a rede como está."), 700));
+		return todayEditor("Temp", temperature(), 1, 1, new JComponent[] { DesignKit.fixed(warn(t("! Temperature is too large to calculate", "! Temperatura é grande demais para calcular")), 320) }, DesignKit.row(0, cell(body, 760), DesignKit.push()), new Net(n, a, m));
+	}
+
+	static JComponent todayAllCases() {
+		JPanel inner = DesignKit.filled(new BorderLayout(), DesignKit.panel());
+		inner.add(DesignKit.pad(DesignKit.row(6, DesignKit.body(temperature() + t(" [workshop.net]", " [oficina.net]")), DesignKit.push(), DesignKit.body("–   □   ×")), 6, 12, 4, 12), BorderLayout.NORTH);
+		inner.add(casesPage(true));
+		return todayWindow(inner);
+	}
+
+	// ---- 23: a number whose chances the user filled in by steps, so nothing is known inside a step ----
+
+	/** Ends of the steps, and the chance of each. The curve is replaced by flat steps where this is set. */
+	static double[][] flat;
+
+	static final double[][] AGE = { { 0, 5, 10, 20 }, { .3, .4, .3 } };
+
+	static void flatSteps(Graphics2D g, Rectangle2D r) {
+		double[] e = flat[0], p = flat[1];
+		double top = 0, w = e[e.length - 1] - e[0];
+		for (int i = 0; i < p.length; i++) {
+			top = Math.max(top, p[i] / (e[i + 1] - e[i]));
+		}
+		for (int i = 0; i < p.length; i++) {
+			double x = r.getX() + r.getWidth() * (e[i] - e[0]) / w, h = r.getHeight() * p[i] / (e[i + 1] - e[i]) / top, b = r.getWidth() * (e[i + 1] - e[i]) / w;
+			Rectangle2D s = new Rectangle2D.Double(x, r.getMaxY() - h, b, h);
+			g.setColor(DesignKit.alpha(DesignKit.p.accent(), DesignKit.p.isDarkPalette() ? 80 : 50));
+			g.fill(s);
+			g.setColor(DesignKit.p.accent());
+			g.setStroke(new BasicStroke(1.5f));
+			g.draw(s);
+		}
+	}
+
+	static JComponent shares() {
+		String age = t("Machine age", "Idade"), years = t(" years", " anos");
+		double bad = .3 * .02 + .4 * .08 + .3 * .2;
+		System.out.printf("wrote shares: faulty %.4f%n", bad);
+		flat = AGE;
+		PlugInKit.Node a = new PlugInKit.Node("G", age, CH, .5, .25).rows(new Object[] { "", 0d }).sel(), f = new PlugInKit.Node("F", faulty(), CH, .5, .7).rows(new Object[] { CoreMockups.yes(), bad }, new Object[] { CoreMockups.no(), 1 - bad });
+		Net net = new Net(List.of(a, f), List.of(new PlugInKit.Arc("G", "F")), Map.of("G", new Num(null, 0, 20, years, null, "")));
+		String most = "5" + t(" to ", " a ") + "10" + years;
+		JComponent list = CoreMockups.top(DesignKit.column(DesignKit.section(t("Nodes", "Nós")), DesignKit.gap(8), DesignKit.search(t("Filter nodes", "Filtrar nós")), DesignKit.gap(8), DesignKit.item(0, bellIcon(), age, most, true), DesignKit.item(0, DesignKit.glyph(CH), faulty(), best(bad, false), false)));
+		JComponent plot = DesignKit.wide(MebnLearningMockups.draw(254, 112, g -> {
+			flatSteps(g, new Rectangle2D.Double(1, 6, 252, 82));
+			for (double v : AGE[0]) {
+				words(g, (int) v + (v == 20 ? years : ""), 252 * v / 20 + (v == 0 ? 0 : v == 20 ? 2 : 0), 105, Font.PLAIN, 11f, DesignKit.p.mutedText(), v == 0 ? -1 : v == 20 ? 1 : 0);
+			}
+		}));
+		JRadioButton is = new JRadioButton(t("It is", "É"));
+		is.setOpaque(false);
+		is.setEnabled(false);
+		is.setFont(DesignKit.font(Font.PLAIN, 13f));
+		JComponent know = DesignKit.column(DesignKit.strong(t("What do you know about it?", "O que você já sabe?")), DesignKit.gap(6), CoreMockups.radio(t("Nothing yet", "Nada ainda"), true), DesignKit.gap(4), DesignKit.row(6, tight(t("From", "De"), false), pick(60, "0"), DesignKit.body(t("to", "a")), pick(60, "5"), DesignKit.body(years.trim()), DesignKit.push()), DesignKit.gap(4), DesignKit.row(4, is, DesignKit.push()),
+				DesignKit.pad(PlugInKit.quiet(t("One exact value can't be used, because nothing is known inside a step.", "Um valor exato não pode ser usado, porque nada se sabe dentro de um passo."), 225), 0, 22, 0, 0));
+		JComponent right = inspector(age, CoreMockups.head(t("What to expect", "O que esperar"), null), DesignKit.gap(6), plot, DesignKit.gap(6), PlugInKit.say(t("Most likely <b>5 to 10 years</b>: 40.0%.", "O mais provável é <b>5 a 10 anos</b>: 40,0%."), 250), DesignKit.gap(4), PlugInKit.quiet(t("There is no average, because you filled in the chance of each step and nothing inside it.", "Não há média, porque você preencheu a chance de cada passo e nada dentro dele."), 250), DesignKit.gap(10),
+				DesignKit.row(6, DesignKit.body(t("Chance of", "Chance de")), pick(56, "10"), DesignKit.body(t("or more", "ou mais")), DesignKit.push(), DesignKit.strong(DesignKit.percent(.3))), DesignKit.gap(16), know);
+		JComponent page = CoreMockups.document(1, null, list, net, right);
+		return AssistantMockups.window(false, new String[] { t("Start", "Início"), t("machine age.net", "idade da máquina.net") }, 1, page, t("Junction tree · 0.01 s", "Árvore de junção · 0,01 s"), null);
 	}
 
 	static JComponent treeNode(Icon i, String name, boolean on, String... rows) {
@@ -1039,7 +1168,7 @@ public final class NumericMockups {
 	}
 
 	static String[] numbers(double[] p, String unit) {
-		return new String[] { t("average", "média"), CLOSE + " " + one(mean(p)) + unit, t("9 of 10 cases", "9 de 10 casos"), Math.round(quantile(p, .05)) + t(" to ", " a ") + Math.round(quantile(p, .95)) + unit };
+		return new String[] { t("average", "média"), CLOSE + " " + one(mean(p)) + unit, t("9 of 10 cases", "9 de 10 casos"), CLOSE + " " + Math.round(quantile(p, .05)) + t(" to ", " a ") + Math.round(quantile(p, .95)) + unit };
 	}
 
 	/** In 4.x a small window beside the network has what the right panel of 5.0 has. It opens with a double-click on the node. */
