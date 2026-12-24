@@ -62,10 +62,11 @@ with any number.** Without `--jobs`:
 
 - **up to 4 processes,** and no more than the computer has cores;
 - **one** when learning takes less than about 2 seconds, because starting the others takes 0.2 to 0.6 seconds;
-- **only as many as the memory limit has room for,** also when `--jobs` asks for more. Each process needs about 60 MB for Python, a copy of the tables, and the
-  memory of learning one column. With one process nothing is copied.
+- **only as many as the memory limit has room for,** also when `--jobs` asks for more. Each process is counted with about 60 MB for
+  Python, two copies of the tables, and the memory of learning one column. With one process nothing is copied.
 
-The numbers that it says before learning are those of all processes together. *Cancel*, an error, or the end of the program itself leaves none of them running.
+The numbers that it says before learning are those of all these processes together. The program that starts them, with its own copy of the tables, comes on top.
+*Cancel*, an error, or the end of the program itself leaves none of them running.
 
 Seconds on one Mac that other programs were using too (2026-12-24, the median of three runs). The numbers of jobs were set by hand, also where the program itself would
 use one:
