@@ -44,6 +44,12 @@ public class Resources extends ControllerResources {
 		{"engineHolderKnowledgeBase", "the knowledge base of {0}"},
 		{"engineHolderHeadless", "a question from a script or a plug-in"},
 
+		/* No answer for the findings (#3185); the core's network window says the same */
+		{"impossibleFindings", "These findings can't all be true: together they have probability 0 in this model. Remove or change one of them."},
+		{"tooImprobableFindings", "These findings are so improbable together that UnBBayes can't compute an answer. Remove or change some of them."},
+		{"numbersWithoutFindings", "Until then, the other nodes show their probabilities without any findings."},
+		{"statusWithoutFindings", "No answer for these findings. The numbers shown don't include them."},
+
 		/* Exceptions MEBN */
 		{"withoutMFrag", "No MFrag found"}, 
 		
