@@ -132,6 +132,14 @@ contract (§1):
     of `RELEASE.txt` and its pom at the SVN import) is retired, since every plug-in has a base by now.
   - `RELEASE.txt` keeps its FEATURE LIST and BUG LIST, numbered per release instead of as running
     totals.
+  - **Fragments decide the next version** (the Uber TL's ruling, 2026-12-24, #2797). From the first release after Core
+    4.52.0's cut, a pull request adds a file in `release-notes/` and leaves `versions.txt` alone. `tools/release/fragments.py
+    assemble` works out the number at release prep: the last released version, raised by the highest type among the
+    component's fragments. A number raised by hand stays if it is higher. A major needs `--allow-major`, and a release
+    branch refuses a fragment that asks for more than the version it ships.
+    - **Until then main shows a changed plug-in with the number it had after the last release.** So that number doesn't say
+      whether a plug-in changed: `fragments.py next` does. A ZIP built from main isn't published.
+    - `--check-shipped-notes` fails on a release branch or tag while a fragment of what it ships is left.
   - **Every version that ships gets a section** (the Uber TL's ruling, 2026-12-17, #2318). Any version of a
     module that a release publishes in a ZIP has a `RELEASE.txt` section, even one that only says "released with
     UnBBayes 4.49.0, no bug fixes or features". v4.49.0 shipped 17 module versions without one.
