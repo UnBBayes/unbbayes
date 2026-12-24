@@ -140,7 +140,7 @@
 <!-- 			<dependency> -->
 <!-- 				<groupId>org.unbbayes</groupId> -->
 <!-- 				<artifactId>unbbayes.prs.mebn</artifactId> -->
-<!-- 				<version>1.23.2</version> -->
+<!-- 				<version>1.23.3</version> -->
 <!-- 				<optional>false</optional> -->
 <!-- 			</dependency> -->
 			<dependency>

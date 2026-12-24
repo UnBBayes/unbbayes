@@ -91,12 +91,12 @@ O UnBBayes monta a *rede bayesiana específica da situação* (SSBN) para a perg
 
 | Nó | Estado | Probabilidade |
 |---|---|---|
-| DangerToSelf__ST0_T0 | Un | 74,58 % |
-| DangerToSelf__ST0_T0 | Hi | 13,91 % |
-| DangerToSelf__ST0_T0 | Medium | 7,14 % |
-| DangerToSelf__ST0_T0 | Low | 4,37 % |
+| DangerToSelf__ST0_T0 | Un | 74,51 % |
+| DangerToSelf__ST0_T0 | Hi | 13,84 % |
+| DangerToSelf__ST0_T0 | Medium | 7,10 % |
+| DangerToSelf__ST0_T0 | Low | 4,55 % |
 
-O perigo para a nossa nave é *Un* (inaceitável) com 74,58 %. [Um primeiro modelo MEBN e uma consulta](mebn.md)
+O perigo para a nossa nave é *Un* (inaceitável) com 74,51 %. [Um primeiro modelo MEBN e uma consulta](mebn.md)
 explica por quê, e o que muda quando chega um novo relatório de sensor.
 
 ## Quanto tempo leva

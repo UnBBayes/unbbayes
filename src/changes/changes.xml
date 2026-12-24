@@ -178,6 +178,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2236">
 				Plug-ins PR-OWL 2 1.2.15 and PR-OWL 2 RL 1.0.11: every PR-OWL 2, PR-OWL 2 RL or MEDG file opened through Protege added its definitions mappers once more to the list that every later Protege editor kit gets, so the list grew by one or two entries per file for the whole session. A mapper that resolves the same ontology to the same file now takes the place of the earlier one; what a file opens to is unchanged. (2236)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3311, 2419">
+				Plug-in MEBN 1.23.3: loading a knowledge base file keeps the order of time steps and other ordered entities. It could reverse it, and questions over time steps then got wrong answers with no message, so answers can change after a load. A model saved after such a load has the wrong order in its file: put it right in the panel of entity instances and save. (3311, 2419)
+			</action>
 		</release>
 
 		<release version="4.50.0" date="2026-12-23" description="Logging, and the gallery's bundled bnlearn networks. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
