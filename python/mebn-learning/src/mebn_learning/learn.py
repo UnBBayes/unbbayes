@@ -11,7 +11,7 @@ probable parent set (MAP). Every arc carries its ``source``: ``data`` here (no e
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 import numpy as np
 
@@ -51,6 +51,17 @@ def check_aggregators(names: Iterable[str]) -> list[str]:
     return names
 
 
+def candidates(schema: Schema, order: list[str], child: str, max_len: int, allowed: frozenset[str] | None) -> list:
+    """The candidate parent slots of ``child``: on the columns before it in ``order``, with an aggregator to use."""
+    cand = candidate_slots(schema, child, max_len, allowed=set(order[: order.index(child)]))
+    return cand if allowed is None else [sl for sl in cand if variants(schema, sl, allowed)]
+
+
+def candidate_gates(schema: Schema, etype: str, search_gates: bool = True) -> list[Gate | None]:
+    """The gating contexts searched for the columns of ``etype``: each subclass, and not that subclass."""
+    return [Gate(s, side) for s in schema.subs.get(etype, []) for side in (True, False)] if search_gates else []
+
+
 def learn_theory(
     schema: Schema,
     order: list[str],
@@ -64,6 +75,7 @@ def learn_theory(
     min_support: int = MIN_SUPPORT,
     aggregators: Iterable[str] | None = None,
     prior: str = PRIOR_BDEU1,
+    on_column: Callable[[str], None] | None = None,
 ) -> dict:
     """Learn a theory and return it as a JSON-ready dict (see ``report.render_report`` for the reading).
 
@@ -84,22 +96,24 @@ def learn_theory(
     With ``CELL1`` the theory carries ``"prior": "CELL1"``; with the default it has no such key, so ``theory.json`` is
     the learner's as before, byte for byte (``report.md`` gains one sentence naming the prior). The subclass shares (``subclass_shares``) are not a learned family and keep
     their smoothing under either prior.
+    ``on_column`` is called with each column's name when it is learned (for progress); it changes nothing.
     """
     check_prior(prior)
     allowed = None if aggregators is None else frozenset(check_aggregators(aggregators))
     g = Grounder(schema, skel)
     families: dict[str, dict] = {}
-    for i, child in enumerate(order):
+    done = on_column or (lambda child: None)
+    for child in order:
+        m = fs = None  # the scores of the column before: millions of sets, so don't hold two columns' at once
         attr = schema.attr(child)
-        cand = candidate_slots(schema, child, max_len, allowed=set(order[:i]))
-        if allowed is not None:
-            cand = [sl for sl in cand if variants(schema, sl, allowed)]
+        cand = candidates(schema, order, child, max_len, allowed)
         if not cand:
             # The first templates of the order have no candidate parent: their theory is the marginal.
             marginal = fitted_table(values[child], attr.r, [], [], prior=prior)
             families[child] = _family_json(schema, child, [], [], None, 0.0, marginal, 0.0, "data", 1.0)
             _add_support(families[child], schema, g, values, child, [], None, min_support)
             families[child]["local_distribution"] = "table"
+            done(child)
             continue
         m = map_family(schema, g, values, child, cand, max_parents, search_gates, allowed, prior)
         fs, w, pip, evidence, best = m["fs"], m["w"], m["pip"], m["evidence"], m["best"]
@@ -128,6 +142,7 @@ def learn_theory(
         families[child]["local_distribution"] = (
             "noisy-or" if families[child].get("noisy_or", {}).get("chosen") else "table"
         )
+        done(child)
     out = {
         "format": FORMAT,
         "min_support": min_support,
@@ -264,10 +279,7 @@ def map_family(
     cells in the scores and the table (``BDeu1``, the default, or ``CELL1``; see :func:`learn_theory`).
     """
     attr = schema.attr(child)
-    gates: list[Gate | None] = []
-    if search_gates:
-        for s in schema.subs.get(attr.etype, []):
-            gates += [Gate(s, True), Gate(s, False)]
+    gates = candidate_gates(schema, attr.etype, search_gates)
     logit = np.full(len(cand), math.log(1.0 / len(cand)))
     fs = score_family(
         schema, g, values, child, cand, max_parents=max_parents, gates=gates, aggregators=aggregators, prior=prior

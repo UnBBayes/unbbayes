@@ -53,13 +53,25 @@ public class MEBNEditorWindow extends UnBBayesModule {
 		model.startTrackingChanges(); // last: from here on the changes are the user's
 	}
 
-	/** Writes the model with the text that is typed in the table windows, because the user sees it there as part of the model. */
+	/**
+	 * Writes the model as the user sees it: with the text that is typed in the table windows, and with the nodes where the canvas
+	 * shows them.
+	 */
 	private class WindowIO extends UbfIO {
 
 		@Override
 		public void save(File output, Graph net) throws IOException {
 			editor.applyTables();
-			super.save(output, net);
+			Runnable undo = editor.writeShownPlaces();
+			boolean saved = false;
+			try {
+				super.save(output, net);
+				saved = true;
+			} finally {
+				if (!saved) {
+					undo.run();
+				}
+			}
 		}
 
 		@Override
