@@ -16,6 +16,7 @@ import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.prs.mebn.ssbn.polymorphism.AliasNodeBuilderStructure;
 import unbbayes.util.Debug;
+import java.util.function.BooleanSupplier;
 
 /**
  * Runs MEBN queries without a GUI (issue #346): fills a knowledge base from an MTheory and its
@@ -77,9 +78,24 @@ public class MEBNQueryService {
 	 */
 	public SSBN generateSSBN(List<Query> queries, KnowledgeBase knowledgeBase, ISSBNGenerator generator)
 			throws Exception {
+		return generateSSBN(queries, knowledgeBase, generator, null);
+	}
+
+	/**
+	 * Like {@link #generateSSBN(List, KnowledgeBase, ISSBNGenerator)}, for a query that can be stopped (#2960).
+	 *
+	 * @param cancelled says whether to stop; null for never. An algorithm that can't be cancelled
+	 *                  ({@link CancellableSSBNGenerator#isCancellable()}) never looks at it and runs to its end.
+	 * @throws unbbayes.prs.mebn.ssbn.exception.QueryCancelledException if it stopped
+	 */
+	public SSBN generateSSBN(List<Query> queries, KnowledgeBase knowledgeBase, ISSBNGenerator generator,
+			BooleanSupplier cancelled) throws Exception {
 		if (generator == null) {
 			throw new IllegalArgumentException("No SSBN generator was given");
 		}
+		// asked before the builder for polymorphism goes in: that one checks the signal like the default one it extends
+		boolean stoppable = cancelled != null && generator instanceof CancellableSSBNGenerator
+				&& ((CancellableSSBNGenerator) generator).isCancellable();
 		IBuilderStructure backup = null;
 		try {
 			if (isPolymorphismEnabled() && (generator instanceof LaskeySSBNGenerator)) {
@@ -87,7 +103,8 @@ public class MEBNQueryService {
 				((LaskeySSBNGenerator) generator).setBuilderStructure(AliasNodeBuilderStructure.newInstance());
 				Debug.println(getClass(), "Enabled simple polymorphism in builder structure.");
 			}
-			return generator.generateSSBN(queries, knowledgeBase);
+			return stoppable ? ((CancellableSSBNGenerator) generator).generateSSBN(queries, knowledgeBase, cancelled)
+					: generator.generateSSBN(queries, knowledgeBase);
 		} finally {
 			if (backup != null) {
 				((LaskeySSBNGenerator) generator).setBuilderStructure(backup);
