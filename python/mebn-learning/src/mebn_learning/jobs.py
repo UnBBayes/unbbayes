@@ -85,9 +85,15 @@ class Pool:
             for _ in range(self.jobs):
                 here, there = context.Pipe()
                 process = context.Process(target=_serve, args=(there,), daemon=True)
-                process.start()
+                with self._ended(BrokenPipeError):  # newer Pythons see at once that nobody reads what they send
+                    process.start()
                 self._processes[here] = process
-                there.close()  # now only the process has this end
+                there.close()  # on Windows the program has this end once more, until the process takes it over
+        for pipe, process in self._processes.items():
+            with self._ended():
+                if pipe not in connection.wait([pipe, process.sentinel]):
+                    raise EOFError  # only here: a process that ended before it was ready may never end its pipe
+                pipe.recv()  # it is ready, so now only the process has the other end
         arrays: list[pickle.PickleBuffer] = []
         rest = pickle.dumps(self.shared, 5, buffer_callback=arrays.append)
         for pipe in self._processes:
@@ -95,11 +101,11 @@ class Pool:
                 _send_shared(pipe, rest, [x.raw() for x in arrays])
 
     @contextmanager
-    def _ended(self) -> Iterator[None]:
+    def _ended(self, errors=(EOFError, OSError)) -> Iterator[None]:
         """What it means when the pipe has no other end any more."""
         try:
             yield
-        except (EOFError, OSError) as e:
+        except errors as e:
             raise ProcessEndedError(
                 f"one of the {self.jobs} processes was ended from outside, perhaps because the memory ran out; "
                 "--jobs 1 needs the least"
@@ -175,6 +181,7 @@ def _serve(pipe: connection.Connection) -> None:
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     threading.Thread(target=_end_with_parent, daemon=True).start()
     try:
+        pipe.send(None)  # ready
         shared = _received(pipe)
         while True:
             work, item = pipe.recv()

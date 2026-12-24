@@ -15,8 +15,8 @@ modules/unbbayes.learning/bench/setup-python.sh     # optional: pgmpy in a virtu
 modules/unbbayes.learning/bench/run.sh              # writes the results page and the CSV
 ```
 
-`run.sh` builds the Learning plug-in, downloads the networks, samples the data, runs the pgmpy
-baselines (if `setup-python.sh` was run) and the R bnlearn baselines (if `Rscript` and bnlearn
+`run.sh` builds the Learning plug-in, loads the networks (it downloads Asia and Alarm), samples
+the data, runs the pgmpy baselines (if `setup-python.sh` was run) and the R bnlearn baselines (if `Rscript` and bnlearn
 are installed), runs the UnBBayes learners and writes both files. Options go to the Java runner:
 `--networks asia,sachs --sizes 100,1000 --seeds 1 --timeout 300`. Set `BENCH_OUT` to write the
 results somewhere else than the docs. The full run took about 70 minutes on an Apple M5 Max; 50 of them are the five CBL runs that hit the time limit.
@@ -26,8 +26,12 @@ Details are in the [bench README](https://github.com/UnBBayes/unbbayes/tree/main
 
 **Networks.** Asia (8 nodes, 8 arcs), Sachs (11, 17), Child (20, 25), Insurance (27, 52) and
 Alarm (37, 46) from the [bnlearn repository](https://www.bnlearn.com/bnrepository/). They are
-downloaded at run time and checked against SHA-256 digests, not committed: the repository's
-pages are CC BY-SA and each network comes from its own publication.
+checked against SHA-256 digests. Sachs, Child and Insurance are bundled in the plug-in (#1895):
+they are the gallery's copies (#1894), redistributed with the permission of bnlearn's author,
+Prof. Marco Scutari (by email, 14 Dec 2026), with their parameters from the
+[HUJI repository](https://www.cs.huji.ac.il/w~galel/Repository/) (Insurance), Spiegelhalter and
+Cowell (1992) (Child) and bnlearn's re-learning on the data of Sachs et al. (2005), *Science*
+308:523-529 (Sachs). Asia and Alarm are not bundled and are downloaded at run time.
 
 **Data.** For each seed (1, 2, 3), 10,000 cases are drawn by forward sampling with
 `new Random(seed)`; the 100- and 1,000-case samples are the first cases of that draw. A separate
@@ -254,11 +258,12 @@ resample (they are a property of the search, not of the sample). A tool that tel
 data are should report the strength as evidence, not as a probability, and say that strengths below 1 are
 uncertain.
 
-Reproduce the calibration (after `run.sh` has downloaded the networks):
+Reproduce the calibration (`--download true` allows downloading Asia and Alarm, if `run.sh` hasn't done it yet):
 
 ```sh
 java -cp "modules/unbbayes.learning/target/classes:$(cat modules/unbbayes.learning/bench/work/classpath.txt)" \
-    unbbayes.learning.bench.BootstrapCalibration --cache modules/unbbayes.learning/bench/work/networks
+    unbbayes.learning.bench.BootstrapCalibration --download true \
+    --cache modules/unbbayes.learning/bench/work/networks
 ```
 
 ## PC-stable's cost bound (#884, 2026-12-16)

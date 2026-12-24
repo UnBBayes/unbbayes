@@ -273,7 +273,7 @@ public final class NumericNodes {
 	}
 
 	/** @return one step with this name; its edits are undone from the last to the first */
-	static UndoableEdit together(String name, List<? extends UndoableEdit> edits) {
+	public static UndoableEdit together(String name, List<? extends UndoableEdit> edits) {
 		CompoundEdit all = new CompoundEdit() {
 			private static final long serialVersionUID = 1L;
 

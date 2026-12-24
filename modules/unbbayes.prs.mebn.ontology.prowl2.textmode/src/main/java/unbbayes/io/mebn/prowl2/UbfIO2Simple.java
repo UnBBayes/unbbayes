@@ -27,6 +27,7 @@ import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.io.mebn.exceptions.IOMebnException;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
+import unbbayes.io.mebn.prowl2.owlapi.Conditions;
 import unbbayes.io.mebn.prowl2.owlapi.ReadingWarnings;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
@@ -260,6 +261,7 @@ public class UbfIO2Simple extends UbfIO {
 
 	    // treating object entity (instances) information (mainly, ordenable entities)
 		this.updateObjectEntities(st, mebn);
+		Conditions.useInstancesOf(mebn);
 
 		reader.close();
 		
@@ -850,17 +852,18 @@ public class UbfIO2Simple extends UbfIO {
 		String noExtensionFileName = file.getName().substring(0,file.getName().lastIndexOf(this.getUBFFileExtension()));
 		File prowlFile = new File(file.getParent(), noExtensionFileName + this.getProwlFileExtension());
 		
-		// create output stream for .ubf files
-		PrintStream out = new PrintStream(new FileOutputStream(file));
-		
 		// save .owl
 		try {
 			this.getProwlIO().saveMebn(prowlFile,mebn);
+		} catch(IOMebnException e) {
+			throw e; // it says what the user can repair
 		} catch(Exception e) {
-			out.close();
 			throw new IOException("Failed  to write associated PR-OWL (.owl) file: " + e.getLocalizedMessage(), e);
 		}
 		
+		
+		// create output stream for the .ubf file; only now, so that the old one stays when the .owl can't be saved (#3564)
+		PrintStream out = new PrintStream(new FileOutputStream(file));
 		
 		// Extract relative prowlFile URI
 		//File root = new File("root");

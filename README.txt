@@ -58,6 +58,7 @@ list the fix again. Running either of them twice changes nothing.
 last tag name and that have no line in the RELEASE.txt. Add a BUG LIST line for each, or re-run with
 --ignore N:reason for a fix that only touched tests, the build or the docs, and paste the output on the
 release issue. 4.48.85 shipped with 12 fixes missing from its notes (#1000) for want of this step.
+No check finds a missing feature: before the release commit, compare the issues listed for the release with the notes.
 2c. A released section never changes: a fix merged after a release goes under the next version's section,
 not under the header of a version already tagged. CI checks it against the newest v* tag (#1556):
 python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen

@@ -28,6 +28,9 @@ SECRETS = {
     "UNBBAYES_WEB_AUTH_GITHUB_CLIENT_SECRET": "unbbayes-github-client-secret",
 }
 DATABASE_SECRET = {"SPRING_DATASOURCE_PASSWORD": "unbbayes-db-password"}
+# What every preview takes from service.yaml, whatever the live revision has (#3592).
+LIMITS = {name: re.search(r'- name: %s\b.*\n +value: "?([^"\n]+)' % name, (CLOUDRUN / "service.yaml").read_text())[1]
+          for name in ("JAVA_TOOL_OPTIONS", "UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT")}
 
 # Cloud Run, as far as the script uses it. state.json: revisions (oldest first), live, tags, secrets and their states.
 GCLOUD = r'''#!/usr/bin/env python3
@@ -235,7 +238,7 @@ class SignInDeployTest(unittest.TestCase):
             result, _ = self.works(PREVIEW="v121", LIVE_DATABASE="1")
             new = self.latest()
             self.assertIn("sign-in: off", result.stdout)
-            self.assertEqual({**before["env"], "UNBBAYES_WEB_ALLOWED_ORIGINS": "%s,https://v121---%s" % (PUBLIC, HOST)}, new["env"])
+            self.assertEqual({**before["env"], **LIMITS, "UNBBAYES_WEB_ALLOWED_ORIGINS": "%s,https://v121---%s" % (PUBLIC, HOST)}, new["env"])
             self.assertEqual(before["secrets"], new["secrets"])
 
     def test_the_next_release_keeps_sign_in_as_it_is_on_the_live_service(self):

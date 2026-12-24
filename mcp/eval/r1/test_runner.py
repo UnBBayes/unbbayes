@@ -62,6 +62,11 @@ class InFolder(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.out = folder.name
+        # sandbox.HIDDEN has the temporary folders of a Mac. On Linux (CI, #3697) this one is elsewhere, and the runner would
+        # rightly refuse it: a program could read it.
+        hidden = mock.patch.object(runner.sandbox, "HIDDEN", (*runner.sandbox.HIDDEN, os.path.realpath(tempfile.gettempdir())))
+        hidden.start()
+        self.addCleanup(hidden.stop)
 
     def cells(self, script, plan, facts=FACTS, identity=IDENTITY, **more):
         r = runner.Runner(self.out, facts, log=lambda *a: None)
