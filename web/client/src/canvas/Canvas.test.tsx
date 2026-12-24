@@ -539,6 +539,34 @@ describe('Canvas', () => {
       localStorage.setItem('unbbayes.leftPanel', 'closed');
     });
 
+    it.each([
+      ['en', {}, 'Observe Drill = no', 'Not chosen: you decided Drill = yes.'],
+      ['pt', {}, 'Observar Drill = no', 'Não escolhida: você decidiu Drill = yes.'],
+      // the label of somebody who may only view names the option, not what a click would do
+      ['en', { shared: { role: 'viewer', member: true, by: 'Ana', byProviders: [] } }, 'no', 'Not chosen: you decided Drill = yes.'],
+    ] as const)('has a dash for the options not chosen once a decision is made, on the card and in the panel (%s, %o, #3521)', async (locale, access, label, why) => {
+      localStorage.removeItem('unbbayes.leftPanel');
+      render(<Canvas store={store} messages={messagesFor(locale)} />);
+      socket.push({ type: 'state', ...oil, evidence: { Drill: 'yes' } });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3, ...access });
+      const read = socket.sent.filter((m) => m.action === 'expected_utilities').at(-1)!;
+      await act(async () =>
+        socket.answer('accepted', read, 3, { logged: false, result: { ok: true, action: 'expected_utilities', data: { decisions: [{ node: 'Drill', options: ['yes', 'no'], expectedUtilities: [18, 0], impossible: [], best: 'yes', fixedByEvidence: true }] } } }),
+      );
+      const card = screen.getByTestId('node-Drill').querySelectorAll('.belief-bar');
+      const panel = [...document.querySelectorAll('.evidence-node')].find((n) => n.textContent!.includes('Drill'))!.querySelectorAll('.evidence-row');
+      for (const [rows, value] of [[card, '.belief-value'], [panel, '.evidence-value']] as const) {
+        expect(rows[0].querySelector(value)!.textContent).toBe('18');
+        expect(rows[0].querySelector('.belief-track')).toBeTruthy();
+        expect(rows[1].querySelector(value)!.textContent).toBe('–');
+        expect(rows[1].querySelector('.belief-track')).toBeNull();
+        expect(rows[1].getAttribute('title')).toBe(why);
+        expect(rows[1].querySelector('button')!.getAttribute('title')).toBeNull(); // it would hide the row's
+        expect(rows[1].querySelector('button')!.getAttribute('aria-label')).toBe(`${label}. ${why}`);
+      }
+      localStorage.setItem('unbbayes.leftPanel', 'closed');
+    });
+
     it('says why there are no expected utilities when the read fails', async () => {
       render(<Canvas store={store} messages={messagesFor('en')} />);
       joinOil();

@@ -34,6 +34,7 @@ def render_import_report(ld: Loaded) -> str:
 WARNINGS_FILE = "import-warnings.json"
 # in the data folder: the values behind each "other" state, for `export --mapping` (#3013). Only `check-data` writes it
 MERGED_FILE = "merged.json"
+GROUPS_FILE = "groups.json"
 # in the data folder: the key that each row has in the user's tables, for `ask --key` (#3239). Only `check-data` writes it
 KEYS_FILE = "keys.json"
 
@@ -55,7 +56,7 @@ def import_database(source: str | Path, out: str | Path, rules: Rules = MAIN) ->
     """
     ld = preprocess(load_database(source), rules)
     folder = Path(out)
-    for f in (KEYS_FILE, MERGED_FILE):
+    for f in (KEYS_FILE, MERGED_FILE, GROUPS_FILE):
         (folder / f).unlink(missing_ok=True)  # an earlier check-data's: these are other tables now
     write_dataset(folder, ld.schema, ld.order, ld.skeleton, ld.values)
     (folder / "labels.json").write_text(json.dumps(ld.labels, indent=2) + "\n")
@@ -70,6 +71,7 @@ def import_database(source: str | Path, out: str | Path, rules: Rules = MAIN) ->
 
 
 __all__ = [
+    "GROUPS_FILE",
     "KEYS_FILE",
     "MERGED_FILE",
     "RULE_SETS",
