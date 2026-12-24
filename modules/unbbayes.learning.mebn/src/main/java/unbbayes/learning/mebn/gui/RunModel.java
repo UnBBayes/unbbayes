@@ -61,6 +61,8 @@ public final class RunModel implements ProgressListener {
 	/** What was there before the program was started again: a refusal changes nothing, and a step that is kept took that time. */
 	private Map<String, ProgramStep> before = new LinkedHashMap<String, ProgramStep>();
 	private String stoppedBefore;
+	/** The program looks at what it can keep, and hasn't begun to work: until then, what was finished is still shown as finished. */
+	private boolean lookingBack;
 
 	/**
 	 * @param path the way to learn
@@ -98,6 +100,7 @@ public final class RunModel implements ProgressListener {
 		finished.addAll(path.steps().subList(0, learn));
 		before = new LinkedHashMap<String, ProgramStep>(program);
 		stoppedBefore = stoppedIn;
+		lookingBack = !before.isEmpty();
 		program.clear();
 		lines.clear();
 		run = StepState.RUNNING;
@@ -133,7 +136,10 @@ public final class RunModel implements ProgressListener {
 
 	/** @return a step of the program, by its name in events.md */
 	public ProgramStep programStep(String name) {
-		ProgramStep step = program.get(name);
+		ProgramStep step = program.get(name), earlier = before.get(name);
+		if (lookingBack && earlier != null && (step == null || step.state != StepState.DONE)) {
+			return earlier.state == StepState.DONE ? earlier : new ProgramStep(run, -1, new JSONObject());
+		}
 		return step == null ? NOT_RUN : step;
 	}
 
@@ -143,7 +149,7 @@ public final class RunModel implements ProgressListener {
 		int at = phases.indexOf(phase), last = -1;
 		for (int i = 0; i < phases.size(); i++) {
 			for (String s : phases.get(i).getProgramSteps()) {
-				if (program.containsKey(s) || s.equals(stoppedIn)) {
+				if (programStep(s) != NOT_RUN || s.equals(stoppedIn)) {
 					last = i;
 				}
 			}
@@ -207,6 +213,7 @@ public final class RunModel implements ProgressListener {
 	public void step(String name, String state, double seconds, JSONObject detail) {
 		boolean done = ProgressEvent.DONE.equals(state) || ProgressEvent.KEPT.equals(state);
 		double took = ProgressEvent.KEPT.equals(state) && seconds < 0 && before.containsKey(name) ? before.get(name).seconds : seconds;
+		lookingBack &= done || name.equals(path.programSteps().get(0));
 		program.put(name, new ProgramStep(done ? StepState.DONE : StepState.RUNNING, took, detail));
 		changed();
 	}
@@ -261,6 +268,7 @@ public final class RunModel implements ProgressListener {
 
 	private void ended(StepState state, String step, String why) {
 		run = state;
+		lookingBack = false;
 		reason = why;
 		stoppedIn = state == StepState.DONE ? null : step;
 		if (state != StepState.DONE && !before.isEmpty() && Collections.singleton(path.programSteps().get(0)).containsAll(program.keySet())) {

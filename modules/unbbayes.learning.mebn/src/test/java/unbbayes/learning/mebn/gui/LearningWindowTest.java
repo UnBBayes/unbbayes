@@ -1331,6 +1331,15 @@ public class LearningWindowTest {
 		m.refused("step-failed");
 		assertEquals("stopped between two steps", "DDFL", phases(m));
 		assertEquals("write", m.goesOnWith().getId());
+		m.starting();
+		assertEquals("what is kept stays while the program looks at it", "DDRL", phases(m));
+		m.step("check", "running", -1, new JSONObject());
+		m.step("check", "done", 0.1, new JSONObject());
+		m.step("sample", "kept", -1, new JSONObject());
+		assertEquals("DDRL", phases(m));
+		assertEquals("write", m.goesOnWith().getId());
+		m.step("import", "running", -1, new JSONObject());
+		assertEquals("the program does it again after all", "RLLL", phases(m));
 		RunWords say = new RunWords(words, Locale.US);
 		assertEquals(Arrays.asList("", "0.01 s", "1.5 s", "12 s", "3 min 12 s", "1 h 20 min"),
 				Arrays.asList(say.took(-1), say.took(0.01), say.took(1.5), say.took(12.2), say.took(192), say.took(4800)));
@@ -1350,6 +1359,7 @@ public class LearningWindowTest {
 				assertFalse("Details starts closed", named(w, "details").getParent().getParent().isVisible());
 				click(w, "main");
 				assertEquals(StepState.RUNNING, w.getModel().getRun());
+				assertEquals("DDDR", phases(w.getModel()));
 				return null;
 			}
 		});

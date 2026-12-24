@@ -161,6 +161,7 @@ public class Resources extends ListResourceBundle {
 			{ "phaseRunning", "Running…" },
 			{ "phaseDone", "Done" },
 			{ "phaseWaiting", "Not started yet" },
+			{ "phaseCancelled", "Cancelled" },
 			{ "phaseNotRun", "Not run" },
 			{ "phaseFailed", "It stopped here" },
 			{ "phaseTables", "{0} tables, {1} rows, {2} columns to learn" },

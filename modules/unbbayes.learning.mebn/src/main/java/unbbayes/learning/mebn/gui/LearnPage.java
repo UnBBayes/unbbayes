@@ -27,9 +27,11 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.Timer;
+import javax.swing.text.DefaultCaret;
 
 import unbbayes.draw.CanvasPalette;
 
@@ -112,6 +114,7 @@ final class LearnPage extends JPanel {
 		});
 		details.setName("details");
 		details.setEditable(false);
+		((DefaultCaret) details.getCaret()).setUpdatePolicy(DefaultCaret.NEVER_UPDATE); // new lines must not move what the user reads
 		details.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
 		details.setBackground(p.nodeFill());
 		details.setForeground(p.text());
@@ -305,9 +308,13 @@ final class LearnPage extends JPanel {
 	private void tell() {
 		String text = output();
 		if (!text.equals(details.getText())) {
-			boolean atEnd = details.getCaretPosition() == details.getDocument().getLength() && details.getDocument().getLength() > 0;
+			final JScrollBar bar = scroll.getVerticalScrollBar();
+			boolean atEnd = bar.getValue() > 0 && bar.getValue() + bar.getVisibleAmount() >= bar.getMaximum();
 			details.setText(text);
-			details.setCaretPosition(atEnd ? text.length() : 0);
+			if (atEnd) { // who reads the last lines sees the new ones
+				scroll.validate();
+				bar.setValue(bar.getMaximum());
+			}
 		}
 	}
 

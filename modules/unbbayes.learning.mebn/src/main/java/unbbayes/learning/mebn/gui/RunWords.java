@@ -82,7 +82,7 @@ final class RunWords {
 			return words.getString(model.getRun() == StepState.RUNNING ? "phaseWaiting" : "phaseNotRun");
 		}
 		if (state == StepState.CANCELLED) {
-			return words.getString("resultCancelled");
+			return words.getString("phaseCancelled");
 		}
 		if (state == StepState.FAILED) {
 			String why = model.getReason() == null ? null : optional("reason." + model.getReason());

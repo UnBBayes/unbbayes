@@ -160,6 +160,7 @@ public class Resources_pt extends ListResourceBundle {
 			{ "phaseRunning", "Em andamento…" },
 			{ "phaseDone", "Concluído" },
 			{ "phaseWaiting", "Ainda não começou" },
+			{ "phaseCancelled", "Cancelado" },
 			{ "phaseNotRun", "Não executado" },
 			{ "phaseFailed", "Parou aqui" },
 			{ "phaseTables", "{0} tabelas, {1} linhas, {2} colunas a aprender" },
