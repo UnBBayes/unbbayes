@@ -1,4 +1,4 @@
-package unbbayes.gui.mebn.extension.prowl2;
+package unbbayes.gui.mebn.plugin.ontology;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -19,7 +19,6 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
-import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -33,36 +32,26 @@ import javax.swing.UIManager;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableCellRenderer;
 
-import org.semanticweb.owlapi.model.IRI;
-import org.semanticweb.owlapi.model.OWLProperty;
 
 import unbbayes.draw.CanvasPalette;
 import unbbayes.gui.SvgIcons;
-import unbbayes.gui.mebn.extension.ArgumentMappingDialog;
-import unbbayes.gui.mebn.extension.PropertySelectionDialog;
 import unbbayes.gui.mebn.plugin.EditorContext;
 import unbbayes.gui.mebn.plugin.EditorContextListener;
-import unbbayes.gui.mebn.plugin.EditorPanel;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.Argument;
-import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
-import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
 
 /**
  * <i>Properties to nodes</i>, above the editor: for each resident node, the OWL property that holds its facts, and which part of
  * the property each of its arguments is. An argument that nothing is said about is a warning, because its facts can't be read.
+ * <p>
+ * <b>Not yet public API:</b> nothing in MEBN 1.x uses it, and it may change until MEBN 2.0 ships.
  */
-public class PropertiesToNodesTab implements EditorPanel {
+public abstract class PropertiesToNodesTab extends OntologyTab {
 
 	@Override
-	public boolean isFor(MultiEntityBayesianNetwork model) {
-		return Ontologies.of(model) != null;
-	}
-
-	@Override
-	public JComponent create(EditorContext context) {
-		return new View(context);
+	JComponent create(EditorContext context, ModelOntology ontology) {
+		return new View(context, ontology);
 	}
 
 	/** What the table says about one node. */
@@ -70,19 +59,19 @@ public class PropertiesToNodesTab implements EditorPanel {
 
 		final ResidentNode node;
 		/** Null if the node has none. */
-		final IRI property;
+		final String property;
 		/** What is known of the arguments, such as "obj is the subject"; may be empty. */
 		final String said;
 		/** What isn't, such as "t: Not said"; empty if nothing is missing. */
 		final String missing;
 
-		Row(MultiEntityBayesianNetwork model, ResidentNode node) {
+		Row(ModelOntology ontology, ResidentNode node) {
 			this.node = node;
-			property = IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(model, node);
+			property = ontology.getProperty(node);
 			List<String> known = new ArrayList<String>(), unknown = new ArrayList<String>();
 			if (property != null) {
 				for (Argument argument : node.getArgumentList()) {
-					String words = words(model, argument);
+					String words = words(ontology, argument);
 					if (words == null) {
 						unknown.add(name(argument));
 					} else {
@@ -102,9 +91,9 @@ public class PropertiesToNodesTab implements EditorPanel {
 			}
 		}
 
-		private String words(MultiEntityBayesianNetwork model, Argument argument) {
-			Collection<IRI> subject = IRIAwareMultiEntityBayesianNetwork.getIsSubjectFromMEBN(model, argument);
-			Collection<IRI> object = IRIAwareMultiEntityBayesianNetwork.getIsObjectFromMEBN(model, argument);
+		private String words(ModelOntology ontology, Argument argument) {
+			Collection<String> subject = ontology.getSubjectOf(argument);
+			Collection<String> object = ontology.getObjectOf(argument);
 			if (subject != null && subject.contains(property)) {
 				return Texts.get("isSubject", name(argument));
 			}
@@ -112,11 +101,11 @@ public class PropertiesToNodesTab implements EditorPanel {
 				return Texts.get("isObject", name(argument));
 			}
 			// a relation of more than two things has a property for each
-			IRI other = first(subject) != null ? first(subject) : first(object);
-			return other == null ? null : Texts.get("argumentProperty", name(argument), Ontologies.name(other));
+			String other = first(subject) != null ? first(subject) : first(object);
+			return other == null ? null : Texts.get("argumentProperty", name(argument), OwlProperty.nameOf(other));
 		}
 
-		private static IRI first(Collection<IRI> some) {
+		private static String first(Collection<String> some) {
 			return some == null || some.isEmpty() ? null : some.iterator().next();
 		}
 
@@ -134,7 +123,7 @@ public class PropertiesToNodesTab implements EditorPanel {
 		}
 
 		String propertyWords() {
-			return property == null ? Texts.get("none") : Ontologies.name(property);
+			return property == null ? Texts.get("none") : OwlProperty.nameOf(property);
 		}
 
 		boolean isWarning() {
@@ -152,6 +141,7 @@ public class PropertiesToNodesTab implements EditorPanel {
 		private static final long serialVersionUID = 1L;
 
 		private final transient EditorContext context;
+		private final transient ModelOntology ontology;
 		private transient List<Row> rows = new ArrayList<Row>();
 		private final Rows model = new Rows();
 		final JTable table = new JTable(model);
@@ -161,9 +151,10 @@ public class PropertiesToNodesTab implements EditorPanel {
 		final JLabel count = new JLabel();
 		private final JLabel title = new JLabel(Texts.get("nodesTitle"));
 
-		View(EditorContext context) {
+		View(EditorContext context, ModelOntology ontology) {
 			super(new BorderLayout(0, 12));
 			this.context = context;
+			this.ontology = ontology;
 			setBorder(BorderFactory.createEmptyBorder(16, 16, 12, 16));
 
 			JPanel top = new JPanel();
@@ -279,8 +270,8 @@ public class PropertiesToNodesTab implements EditorPanel {
 			ResidentNode selected = selected() == null ? null : selected().node;
 			List<Row> read = new ArrayList<Row>();
 			int warnings = 0;
-			for (ResidentNode node : Ontologies.nodes(context.getModel())) {
-				Row row = new Row(context.getModel(), node);
+			for (ResidentNode node : OntologyTab.nodes(context.getModel())) {
+				Row row = new Row(ontology, node);
 				read.add(row);
 				warnings += row.isWarning() ? 1 : 0;
 			}
@@ -332,9 +323,9 @@ public class PropertiesToNodesTab implements EditorPanel {
 
 		private void choose() {
 			ResidentNode node = selected().node;
-			OWLProperty chosen = askProperty();
+			String chosen = askProperty();
 			if (chosen != null) {
-				context.edit(() -> IRIAwareMultiEntityBayesianNetwork.addDefineUncertaintyToMEBN(context.getModel(), node, chosen.getIRI()));
+				context.edit(() -> ontology.setProperty(node, chosen));
 			}
 		}
 
@@ -342,7 +333,7 @@ public class PropertiesToNodesTab implements EditorPanel {
 			Row before = selected();
 			askArguments(before.node);
 			// the window writes to the model itself; a cancel changes nothing, and then the model must not count as changed
-			if (!new Row(context.getModel(), before.node).argumentWords().equals(before.argumentWords())) {
+			if (!new Row(ontology, before.node).argumentWords().equals(before.argumentWords())) {
 				context.edit(() -> { });
 			}
 		}
@@ -353,36 +344,18 @@ public class PropertiesToNodesTab implements EditorPanel {
 				return;
 			}
 			context.edit(() -> {
-				MultiEntityBayesianNetwork mebn = context.getModel();
-				IRIAwareMultiEntityBayesianNetwork.addDefineUncertaintyToMEBN(mebn, row.node, null);
-				for (Argument argument : row.node.getArgumentList()) {
-					IRIAwareMultiEntityBayesianNetwork.clearObjectMappingOfMEBN(mebn, argument);
-					IRIAwareMultiEntityBayesianNetwork.clearSubjectMappingOfMEBN(mebn, argument);
-				}
+				ontology.setProperty(row.node, null);
+				row.node.getArgumentList().forEach(ontology::clear);
 			});
 		}
 
-		/** Asks with the classic window. A test answers in its place, as for the two below. */
-		OWLProperty askProperty() {
-			PropertySelectionDialog dialog = PropertySelectionDialog.newInstance(context.getModel());
-			OWLProperty[] chosen = new OWLProperty[1];
-			dialog.getOkButton().addActionListener(e -> chosen[0] = dialog.getSelectedValue());
-			show(dialog);
-			return chosen[0];
+		/** Asks with a window. A test answers in its place, as for the two below. */
+		String askProperty() {
+			return ontology.askProperty(this);
 		}
 
-		/** Lets the classic window change how the node's arguments fit. */
 		void askArguments(ResidentNode node) {
-			ArgumentMappingDialog dialog = ArgumentMappingDialog.newInstance(context.getModel(), null, node);
-			dialog.pack();
-			show(dialog);
-		}
-
-		private void show(JDialog dialog) {
-			dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-			dialog.setLocationRelativeTo(this);
-			dialog.setVisible(true); // until it is closed
-			dialog.dispose();
+			ontology.askArguments(this, node);
 		}
 
 		boolean confirms(String question) {
@@ -456,7 +429,7 @@ public class PropertiesToNodesTab implements EditorPanel {
 				said.setFont(in.getFont());
 				missing.setFont(in.getFont());
 				String words = value.toString();
-				setToolTipText(column == 1 && row.property != null ? row.property.toString() : words.isEmpty() ? null : words);
+				setToolTipText(column == 1 && row.property != null ? row.property : words.isEmpty() ? null : words);
 				getAccessibleContext().setAccessibleName(words);
 				return this;
 			}

@@ -1,4 +1,4 @@
-package unbbayes.gui.mebn.extension.prowl2;
+package unbbayes.gui.mebn.plugin.ontology;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -17,6 +17,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.gui.mebn.extension.prowl2.Prowl2Tabs;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 
@@ -45,8 +46,13 @@ public class ImportsTabTest {
 				+ "<owl:ObjectProperty rdf:about=\"" + NEW + "#hasColor\"/></rdf:RDF>").getBytes(StandardCharsets.UTF_8));
 	}
 
+	private ModelOntology ontology() {
+		OntologyTab tab = new Prowl2Tabs.Imports();
+		return tab.ontologyOf(model);
+	}
+
 	private ImportsTab.View view() {
-		return new ImportsTab.View(editor.context(model)) {
+		return new ImportsTab.View(editor.context(model), ontology()) {
 			private static final long serialVersionUID = 1L;
 
 			@Override
@@ -83,14 +89,14 @@ public class ImportsTabTest {
 			assertEquals(1, editor.edits);
 			assertTrue(rows(view).toString(), rows(view).contains(NEW));
 			assertTrue("its properties are the model's to use",
-					Ontologies.properties(model).stream().anyMatch(p -> p.getIRI().toString().equals(NEW + "#hasColor")));
+					OntologyTab.properties(ontology()).stream().anyMatch(p -> p.getAddress().equals(NEW + "#hasColor")));
 
 			view.tree.setSelectionRow(0);
 			assertFalse("the model's own ontology is no import", view.remove.isEnabled());
 			view.tree.setSelectionRow(rows(view).indexOf(NEW));
 			view.remove.doClick(0);
 			assertEquals(before, rows(view));
-			assertFalse(Ontologies.properties(model).stream().anyMatch(p -> p.getIRI().toString().equals(NEW + "#hasColor")));
+			assertFalse(OntologyTab.properties(ontology()).stream().anyMatch(p -> p.getAddress().equals(NEW + "#hasColor")));
 		});
 	}
 

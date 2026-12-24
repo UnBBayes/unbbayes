@@ -1,14 +1,12 @@
-package unbbayes.gui.mebn.extension.prowl2;
+package unbbayes.gui.mebn.plugin.ontology;
 
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.Transferable;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.List;
 
-import org.semanticweb.owlapi.model.OWLProperty;
 
 import unbbayes.gui.mebn.plugin.CanvasDropHandler;
 import unbbayes.gui.mebn.plugin.EditorContext;
@@ -17,9 +15,6 @@ import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.exception.MEBNException;
-import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
-import unbbayes.prs.mebn.prowl2.OWLPropertyDTO;
-import unbbayes.prs.mebn.prowl2.PROWL2MEBNFactory;
 
 /**
  * Makes a resident node of each OWL property that is dropped on the canvas, as the classic tab does on its own canvas: a yes-or-no
@@ -34,27 +29,23 @@ class PropertyDrop implements CanvasDropHandler {
 	static final int NAMED = 3;
 
 	private final EditorContext context;
+	private final ModelOntology ontology;
 
-	PropertyDrop(EditorContext context) {
+	PropertyDrop(EditorContext context, ModelOntology ontology) {
 		this.context = context;
+		this.ontology = ontology;
 	}
 
 	@Override
 	public boolean accepts(DataFlavor[] flavors) {
-		return Arrays.asList(flavors).contains(OWLPropertyDTO.DEFAULT_DATA_FLAVORS[0]);
+		return Arrays.asList(flavors).contains(OwlPropertyTransfer.FLAVOR);
 	}
 
 	@Override
 	public boolean drop(Transferable data, double x, double y) throws Exception {
-		Object dropped = data.getTransferData(OWLPropertyDTO.DEFAULT_DATA_FLAVORS[0]);
-		if (!(dropped instanceof Collection)) {
-			return false; // another plug-in's: the form of the data says only that it is a Java object
-		}
-		List<OWLProperty> properties = new ArrayList<OWLProperty>();
-		for (Object one : (Collection<?>) dropped) {
-			if (one instanceof OWLProperty) {
-				properties.add((OWLProperty) one);
-			}
+		List<OwlProperty> properties = new ArrayList<OwlProperty>();
+		for (Object one : (List<?>) data.getTransferData(OwlPropertyTransfer.FLAVOR)) {
+			properties.add((OwlProperty) one);
 		}
 		return addAll(properties, new Point2D.Double(x, y)) > 0;
 	}
@@ -66,14 +57,14 @@ class PropertyDrop implements CanvasDropHandler {
 	 * @param place where the first one goes, or null for the middle of what the canvas shows
 	 * @return how many were added
 	 */
-	int addAll(List<OWLProperty> properties, Point2D place) {
+	int addAll(List<OwlProperty> properties, Point2D place) {
 		if (properties.isEmpty() || context.isEditingPaused()) {
 			return 0;
 		}
 		ResidentNode first = null;
 		int added = 0;
 		List<String> problems = new ArrayList<String>();
-		for (OWLProperty property : properties) {
+		for (OwlProperty property : properties) {
 			String name = nodeName(property);
 			ResidentNode taken = nodeCalled(name);
 			if (taken != null) {
@@ -121,7 +112,7 @@ class PropertyDrop implements CanvasDropHandler {
 	}
 
 	private ResidentNode nodeCalled(String name) {
-		for (ResidentNode node : Ontologies.nodes(context.getModel())) {
+		for (ResidentNode node : OntologyTab.nodes(context.getModel())) {
 			if (node.getName().equals(name)) {
 				return node;
 			}
@@ -130,14 +121,14 @@ class PropertyDrop implements CanvasDropHandler {
 	}
 
 	/** <code>rdf:type</code> is the one name with a sign that a file can't have in a node's name; the link keeps the property. */
-	private static String nodeName(OWLProperty property) {
-		return Ontologies.name(property.getIRI()).replace(':', '_');
+	private static String nodeName(OwlProperty property) {
+		return property.getName().replace(':', '_');
 	}
 
-	private ResidentNode add(OWLProperty property, String name, Point2D place) throws MEBNException {
+	private ResidentNode add(OwlProperty property, String name, Point2D place) throws MEBNException {
 		MultiEntityBayesianNetwork model = context.getModel();
 		MFrag mfrag = context.getCurrentMFrag();
-		ResidentNode node = PROWL2MEBNFactory.getInstance().createResidentNode(name, mfrag);
+		ResidentNode node = ontology.createNode(name, mfrag);
 		node.setDescription(name);
 		node.addPossibleValueLink(model.getBooleanStatesEntityContainer().getFalseStateEntity());
 		node.addPossibleValueLink(model.getBooleanStatesEntityContainer().getTrueStateEntity());
@@ -150,7 +141,7 @@ class PropertyDrop implements CanvasDropHandler {
 		}
 		// after the node is in the model, so that a name that is refused leaves no link behind; and as an edit of its own, so
 		// that what shows the links hears of it
-		context.edit(() -> IRIAwareMultiEntityBayesianNetwork.addDefineUncertaintyToMEBN(model, node, property.getIRI()));
+		context.edit(() -> ontology.setProperty(node, property.getAddress()));
 		return node;
 	}
 }

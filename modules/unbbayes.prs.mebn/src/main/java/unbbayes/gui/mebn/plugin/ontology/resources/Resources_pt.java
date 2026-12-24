@@ -1,8 +1,8 @@
-package unbbayes.gui.mebn.extension.prowl2.resources;
+package unbbayes.gui.mebn.plugin.ontology.resources;
 
 import java.util.ListResourceBundle;
 
-/** The Portuguese words of PR-OWL 2's tabs in the MEBN 2.0 editor. */
+/** The Portuguese words of the tabs of a model in an ontology in the MEBN 2.0 editor. */
 public class Resources_pt extends ListResourceBundle {
 
 	@Override

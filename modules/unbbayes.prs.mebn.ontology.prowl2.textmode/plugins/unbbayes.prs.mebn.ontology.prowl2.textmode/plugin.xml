@@ -320,15 +320,15 @@
     
     <!-- The same in the MEBN 2.0 editor (#2217). A MEBN without these points ignores them. -->
     <extension plugin-id="unbbayes.prs.mebn" point-id="EditorTab" id="Imports">
-        <parameter id="class" value="unbbayes.gui.mebn.extension.prowl2.ImportsTab" />
+        <parameter id="class" value="unbbayes.gui.mebn.extension.prowl2.Prowl2Tabs$Imports" />
         <parameter id="name" value="Imports" />
     </extension>
     <extension plugin-id="unbbayes.prs.mebn" point-id="EditorTab" id="PropertiesToNodes">
-        <parameter id="class" value="unbbayes.gui.mebn.extension.prowl2.PropertiesToNodesTab" />
+        <parameter id="class" value="unbbayes.gui.mebn.extension.prowl2.Prowl2Tabs$PropertiesToNodes" />
         <parameter id="name" value="Properties to nodes" />
     </extension>
     <extension plugin-id="unbbayes.prs.mebn" point-id="EditorSideBarTab" id="OwlProperties">
-        <parameter id="class" value="unbbayes.gui.mebn.extension.prowl2.OwlPropertiesTab" />
+        <parameter id="class" value="unbbayes.gui.mebn.extension.prowl2.Prowl2Tabs$OwlProperties" />
         <parameter id="name" value="OWL properties" />
     </extension>
     

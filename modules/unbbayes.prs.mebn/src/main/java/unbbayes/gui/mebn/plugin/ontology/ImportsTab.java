@@ -1,4 +1,4 @@
-package unbbayes.gui.mebn.extension.prowl2;
+package unbbayes.gui.mebn.plugin.ontology;
 
 import java.awt.BorderLayout;
 import java.awt.Cursor;
@@ -9,7 +9,6 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -28,33 +27,21 @@ import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
 
-import org.semanticweb.owlapi.model.IRI;
-import org.semanticweb.owlapi.model.OWLImportsDeclaration;
-import org.semanticweb.owlapi.model.OWLOntology;
-import org.semanticweb.owlapi.model.OWLOntologyChangeListener;
-import org.semanticweb.owlapi.model.RemoveImport;
 
 import unbbayes.draw.CanvasPalette;
-import unbbayes.gui.mebn.extension.OWLImportTreePanelBuilder;
 import unbbayes.gui.mebn.plugin.EditorContext;
 import unbbayes.gui.mebn.plugin.EditorContextListener;
-import unbbayes.gui.mebn.plugin.EditorPanel;
-import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 
 /**
- * <i>Imports</i>, above the editor: the ontologies that the model's own one imports, and what those import. The work itself is the
- * classic tab's ({@link OWLImportTreePanelBuilder}).
+ * <i>Imports</i>, above the editor: the ontologies that the model's own one imports, and what those import.
+ * <p>
+ * <b>Not yet public API:</b> nothing in MEBN 1.x uses it, and it may change until MEBN 2.0 ships.
  */
-public class ImportsTab implements EditorPanel {
+public abstract class ImportsTab extends OntologyTab {
 
 	@Override
-	public boolean isFor(MultiEntityBayesianNetwork model) {
-		return Ontologies.of(model) != null;
-	}
-
-	@Override
-	public JComponent create(EditorContext context) {
-		return new View(context);
+	JComponent create(EditorContext context, ModelOntology ontology) {
+		return new View(context, ontology);
 	}
 
 	/** An ontology in the tree. */
@@ -62,24 +49,18 @@ public class ImportsTab implements EditorPanel {
 
 		private static final long serialVersionUID = 1L;
 
-		OntologyNode(OWLOntology ontology) {
+		OntologyNode(ImportedOntology ontology) {
 			super(ontology);
 		}
 
-		OWLOntology ontology() {
-			return (OWLOntology) getUserObject();
+		ImportedOntology ontology() {
+			return (ImportedOntology) getUserObject();
 		}
 
 		@Override
 		public String toString() {
-			return address(ontology()).toString();
+			return ontology().getAddress();
 		}
-	}
-
-	/** @return the ontology's IRI, or where it was read from if it has none */
-	private static IRI address(OWLOntology ontology) {
-		return ontology.getOntologyID().getOntologyIRI()
-				.orElseGet(() -> ontology.getOWLOntologyManager().getOntologyDocumentIRI(ontology));
 	}
 
 	/** The tree with its buttons. */
@@ -88,6 +69,7 @@ public class ImportsTab implements EditorPanel {
 		private static final long serialVersionUID = 1L;
 
 		private final transient EditorContext context;
+		private final transient ModelOntology ontology;
 		final JTree tree = new JTree();
 		final JButton addFile = button("importFile");
 		final JButton addAddress = button("importAddress");
@@ -95,11 +77,12 @@ public class ImportsTab implements EditorPanel {
 		/** Why the last import failed; empty if it didn't. */
 		final Muted problem = Muted.wrapped("");
 		private final JLabel title = new JLabel(Texts.get("importsTitle"));
-		private final transient OWLOntologyChangeListener ontologyListener = changes -> SwingUtilities.invokeLater(this::fill);
+		private final transient Runnable ontologyListener = () -> SwingUtilities.invokeLater(this::fill);
 
-		View(EditorContext context) {
+		View(EditorContext context, ModelOntology ontology) {
 			super(new BorderLayout(0, 12));
 			this.context = context;
+			this.ontology = ontology;
 			setBorder(BorderFactory.createEmptyBorder(16, 16, 12, 16));
 
 			JPanel top = new JPanel();
@@ -189,33 +172,26 @@ public class ImportsTab implements EditorPanel {
 		@Override
 		public void addNotify() {
 			super.addNotify();
-			OWLOntology ontology = Ontologies.of(context.getModel());
-			if (ontology != null) {
-				ontology.getOWLOntologyManager().addOntologyChangeListener(ontologyListener);
-			}
+			ontology.addListener(ontologyListener);
 			fill();
 		}
 
 		@Override
 		public void removeNotify() {
-			OWLOntology ontology = Ontologies.of(context.getModel());
-			if (ontology != null) {
-				ontology.getOWLOntologyManager().removeOntologyChangeListener(ontologyListener);
-			}
+			ontology.removeListener(ontologyListener);
 			super.removeNotify();
 		}
 
 		/** Reads the imports again. The same ontology stays selected, if it is still there. */
 		final void fill() {
-			OWLOntology own = Ontologies.of(context.getModel());
 			OntologyNode selected = selected();
-			OntologyNode root = own == null ? null : node(own, new ArrayList<OWLOntology>());
+			OntologyNode root = node(ontology.getOntology(), new ArrayList<ImportedOntology>());
 			tree.setModel(new DefaultTreeModel(root));
 			for (int i = 0; i < tree.getRowCount(); i++) {
 				tree.expandRow(i);
 			}
 			for (int i = 0; i < tree.getRowCount() && selected != null; i++) {
-				if (((OntologyNode) tree.getPathForRow(i).getLastPathComponent()).ontology() == selected.ontology()) {
+				if (((OntologyNode) tree.getPathForRow(i).getLastPathComponent()).ontology().equals(selected.ontology())) {
 					tree.setSelectionRow(i);
 					break;
 				}
@@ -224,13 +200,13 @@ public class ImportsTab implements EditorPanel {
 		}
 
 		/** @param above the ontologies on the way to this one: two may import each other */
-		private static OntologyNode node(OWLOntology ontology, List<OWLOntology> above) {
+		private static OntologyNode node(ImportedOntology ontology, List<ImportedOntology> above) {
 			OntologyNode node = new OntologyNode(ontology);
 			if (!above.contains(ontology)) {
 				above.add(ontology);
-				List<OWLOntology> imports = ontology.getOWLOntologyManager().directImports(ontology).distinct()
-						.sorted(Comparator.comparing(ImportsTab::address)).collect(Collectors.toList());
-				for (OWLOntology one : imports) {
+				List<ImportedOntology> imports = new ArrayList<ImportedOntology>(ontology.getImports());
+				imports.sort(Comparator.comparing(ImportedOntology::getAddress));
+				for (ImportedOntology one : imports) {
 					node.add(node(one, above));
 				}
 				above.remove(ontology);
@@ -253,13 +229,13 @@ public class ImportsTab implements EditorPanel {
 
 		/** Imports an ontology into the selected one, or into the model's own if none is selected. */
 		private void add(URI address) {
-			OWLOntology to = selected() == null ? Ontologies.of(context.getModel()) : selected().ontology();
+			ImportedOntology to = selected() == null ? ontology.getOntology() : selected().ontology();
 			problem.setText("");
 			setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR)); // it may come from the web
 			try {
 				context.edit(() -> {
 					try {
-						new OWLImportTreePanelBuilder().addOWLImportDeclarationToOntology(to, address);
+						ontology.addImport(to, address);
 					} catch (Exception e) { // also a runtime exception of a parser: the file isn't an ontology
 						e.printStackTrace();
 						problem.setText(Texts.get("importFailed", address, firstLine(e)));
@@ -280,23 +256,15 @@ public class ImportsTab implements EditorPanel {
 
 		private void remove() {
 			OntologyNode node = selected();
-			OWLOntology from = ((OntologyNode) node.getParent()).ontology();
+			ImportedOntology from = ((OntologyNode) node.getParent()).ontology();
 			problem.setText("");
-			context.edit(() -> {
-				// a file may name an import by its IRI or by where it is
-				List<OWLImportsDeclaration> declarations = from.importsDeclarations()
-						.filter(one -> node.ontology().equals(from.getOWLOntologyManager().getImportedOntology(one)))
-						.collect(Collectors.toList());
-				for (OWLImportsDeclaration one : declarations) {
-					from.getOWLOntologyManager().applyChange(new RemoveImport(from, one));
-				}
-			});
+			context.edit(() -> ontology.removeImport(from, node.ontology()));
 			fill();
 		}
 
 		/** Asks with a window. A test answers in its place, as for the one below. */
 		File askFile() {
-			return new OWLImportTreePanelBuilder().chooseFile();
+			return ontology.askFile(this);
 		}
 
 		String askAddress() {

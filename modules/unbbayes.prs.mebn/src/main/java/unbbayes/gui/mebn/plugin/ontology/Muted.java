@@ -1,4 +1,4 @@
-package unbbayes.gui.mebn.extension.prowl2;
+package unbbayes.gui.mebn.plugin.ontology;
 
 import javax.swing.BorderFactory;
 import javax.swing.JTextArea;

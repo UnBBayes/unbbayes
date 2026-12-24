@@ -9,17 +9,18 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.Point;
+import java.awt.datatransfer.Clipboard;
+import java.awt.datatransfer.Transferable;
 import java.io.File;
 import java.nio.file.Files;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Locale;
 
 import javax.swing.AbstractButton;
 import javax.swing.JList;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
+import javax.swing.TransferHandler;
 
 import org.junit.After;
 import org.junit.Assume;
@@ -27,14 +28,14 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
-import org.semanticweb.owlapi.model.OWLProperty;
+import org.semanticweb.owlapi.model.IRI;
 
+import unbbayes.gui.mebn.plugin.ontology.OwlProperty;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
-import unbbayes.prs.mebn.prowl2.OWLPropertyDTO;
 import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 
 /** PR-OWL 2's plug-in, with its own plugin.xml, in this editor (#2217). */
@@ -151,24 +152,29 @@ public class Prowl2TabsTest {
 		on(() -> {
 			click(ID + ".OwlProperties"); // the tab adds the drop handler when it is made
 			JList<?> list = (JList<?>) find(editor, "owlProperties");
-			List<OWLProperty> three = new ArrayList<OWLProperty>();
 			for (int i = 0; i < list.getModel().getSize(); i++) {
-				OWLProperty property = (OWLProperty) list.getModel().getElementAt(i);
-				if (Arrays.asList("MTI", "MTI_hasReport", "MTI_hasTimeStep").contains(property.getIRI().getShortForm())) {
-					three.add(property);
+				if (Arrays.asList("MTI", "MTI_hasReport", "MTI_hasTimeStep").contains(((OwlProperty) list.getModel().getElementAt(i)).getName())) {
+					list.addSelectionInterval(i, i);
 				}
 			}
-			assertEquals(3, three.size());
-			assertTrue(editor.drop(OWLPropertyDTO.newInstance(three), new Point(60, 60)));
+			assertEquals(3, list.getSelectedIndices().length);
+			assertTrue(editor.drop(dragged(list), new Point(60, 60)));
 			ResidentNode first = model.getDomainResidentNode("MTI_hasReport");
 			assertEquals(editor.getController().getCurrentMFrag(), first.getMFrag());
-			assertEquals(three.get(1).getIRI(), IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(model, first));
+			assertEquals(IRI.create(((OwlProperty) list.getSelectedValuesList().get(1)).getAddress()), IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(model, first));
 			assertNotNull(model.getDomainResidentNode("MTI_hasTimeStep"));
 			assertEquals(first, editor.getController().getSelection());
 			assertEquals("2 of the 3 nodes were added. MTI wasn't: there is already a node with this name, in Speed_MFrag.",
 					((javax.swing.text.JTextComponent) find(editor, "noteText")).getText());
 		});
 		on(() -> assertTrue("no node covers another", !shape("MTI_hasReport").getBody().intersects(shape("MTI_hasTimeStep").getBody())));
+	}
+
+	/** What the list gives to the mouse when the user starts to drag. */
+	private static Transferable dragged(JList<?> list) {
+		Clipboard clipboard = new Clipboard("test");
+		list.getTransferHandler().exportToClipboard(list, clipboard, TransferHandler.COPY);
+		return clipboard.getContents(null);
 	}
 
 	private MFragNodeShape shape(String name) {

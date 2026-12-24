@@ -1,4 +1,4 @@
-package unbbayes.gui.mebn.extension.prowl2;
+package unbbayes.gui.mebn.plugin.ontology;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;

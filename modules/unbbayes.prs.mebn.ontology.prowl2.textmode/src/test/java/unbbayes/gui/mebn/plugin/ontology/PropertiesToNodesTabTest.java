@@ -1,4 +1,4 @@
-package unbbayes.gui.mebn.extension.prowl2;
+package unbbayes.gui.mebn.plugin.ontology;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -20,9 +20,9 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.semanticweb.owlapi.model.IRI;
-import org.semanticweb.owlapi.model.OWLProperty;
 
-import unbbayes.gui.mebn.extension.prowl2.PropertiesToNodesTab.Row;
+import unbbayes.gui.mebn.extension.prowl2.Prowl2Tabs;
+import unbbayes.gui.mebn.plugin.ontology.PropertiesToNodesTab.Row;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -39,7 +39,7 @@ public class PropertiesToNodesTabTest {
 
 	private final FakeEditor editor = new FakeEditor();
 	private MultiEntityBayesianNetwork model;
-	private OWLProperty chosen;
+	private String chosen;
 	private Runnable matching;
 	private boolean yes;
 	private String question;
@@ -50,12 +50,17 @@ public class PropertiesToNodesTabTest {
 		model = (MultiEntityBayesianNetwork) OWLAPICompatiblePROWL2IO.newInstance().load(file);
 	}
 
+	private ModelOntology ontology() {
+		OntologyTab tab = new Prowl2Tabs.Imports();
+		return tab.ontologyOf(model);
+	}
+
 	private PropertiesToNodesTab.View view() {
-		return new PropertiesToNodesTab.View(editor.context(model)) {
+		return new PropertiesToNodesTab.View(editor.context(model), ontology()) {
 			private static final long serialVersionUID = 1L;
 
 			@Override
-			OWLProperty askProperty() {
+			String askProperty() {
 				return chosen;
 			}
 
@@ -73,7 +78,7 @@ public class PropertiesToNodesTabTest {
 	}
 
 	private ResidentNode withArguments(int n) {
-		for (ResidentNode node : Ontologies.nodes(model)) {
+		for (ResidentNode node : OntologyTab.nodes(model)) {
 			if (node.getArgumentList().size() == n) {
 				return node;
 			}
@@ -106,31 +111,31 @@ public class PropertiesToNodesTabTest {
 		IRI property = IRI.create("http://example.org/other#hasSpeed");
 		IRIAwareMultiEntityBayesianNetwork.addDefineUncertaintyToMEBN(model, node, null);
 		forget(node);
-		Row row = new Row(model, node);
+		Row row = new Row(ontology(), node);
 		assertEquals(node.getName() + "(" + a + ", " + b + ")", row.nodeWords());
 		assertEquals("None", row.propertyWords());
 		assertEquals("", row.argumentWords());
 		assertFalse("a node without a property is no warning", row.isWarning());
 
 		IRIAwareMultiEntityBayesianNetwork.addDefineUncertaintyToMEBN(model, node, property);
-		row = new Row(model, node);
+		row = new Row(ontology(), node);
 		assertEquals("hasSpeed", row.propertyWords());
 		assertEquals("Not said", row.argumentWords());
 		assertTrue(row.isWarning());
 
 		IRIAwareMultiEntityBayesianNetwork.addSubjectToMEBN(model, one, property);
-		row = new Row(model, node);
+		row = new Row(ontology(), node);
 		assertEquals(a + " is the subject", row.said);
 		assertEquals(b + ": Not said", row.missing);
 		IRIAwareMultiEntityBayesianNetwork.addObjectToMEBN(model, two, property);
-		row = new Row(model, node);
+		row = new Row(ontology(), node);
 		assertEquals(a + " is the subject, " + b + " is the object", row.argumentWords());
 		assertFalse(row.isWarning());
 
 		forget(node);
 		IRIAwareMultiEntityBayesianNetwork.addSubjectToMEBN(model, one, OTHER);
 		IRIAwareMultiEntityBayesianNetwork.addSubjectToMEBN(model, two, property);
-		assertEquals(a + ": hasReport, " + b + " is the subject", new Row(model, node).argumentWords());
+		assertEquals(a + ": hasReport, " + b + " is the subject", new Row(ontology(), node).argumentWords());
 	}
 
 	@Test
@@ -139,8 +144,8 @@ public class PropertiesToNodesTabTest {
 			PropertiesToNodesTab.View view = view();
 			List<String> names = new ArrayList<String>();
 			int warnings = 0;
-			for (ResidentNode node : Ontologies.nodes(model)) {
-				Row row = new Row(model, node);
+			for (ResidentNode node : OntologyTab.nodes(model)) {
+				Row row = new Row(ontology(), node);
 				names.add(row.nodeWords());
 				warnings += row.isWarning() ? 1 : 0;
 			}
@@ -150,7 +155,7 @@ public class PropertiesToNodesTabTest {
 				assertEquals(names.get(i), view.table.getValueAt(i, 0));
 			}
 			assertEquals(names.size() + " nodes, " + warnings + " to look at.", view.count.getText());
-			for (ResidentNode node : Ontologies.nodes(model)) {
+			for (ResidentNode node : OntologyTab.nodes(model)) {
 				IRIAwareMultiEntityBayesianNetwork.addDefineUncertaintyToMEBN(model, node, null);
 			}
 			view.fill();
@@ -183,7 +188,7 @@ public class PropertiesToNodesTabTest {
 	@Test
 	public void theNodeOfTheEditorIsSelectedAndEnterGoesBackToIt() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
-			ResidentNode node = Ontologies.nodes(model).get(2);
+			ResidentNode node = OntologyTab.nodes(model).get(2);
 			editor.selected = node;
 			PropertiesToNodesTab.View view = view();
 			assertEquals(rowOf(view.table, node), view.table.getSelectedRow());
@@ -191,7 +196,7 @@ public class PropertiesToNodesTabTest {
 			Object key = view.table.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
 					.get(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
 			view.table.getActionMap().get(key).actionPerformed(null);
-			assertSame(Ontologies.nodes(model).get(0), editor.selected);
+			assertSame(OntologyTab.nodes(model).get(0), editor.selected);
 		});
 	}
 
@@ -205,17 +210,17 @@ public class PropertiesToNodesTabTest {
 			PropertiesToNodesTab.View view = view();
 			view.choose.doClick(0);
 			assertEquals("cancelled", 0, editor.edits);
-			chosen = Ontologies.properties(model).get(0);
+			chosen = OntologyTab.properties(ontology()).get(0).getAddress();
 			view.choose.doClick(0);
 			assertEquals(1, editor.edits);
-			assertEquals(chosen.getIRI(), IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(model, node));
-			String property = Ontologies.name(chosen.getIRI());
+			assertEquals(IRI.create(chosen), IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(model, node));
+			String property = OwlProperty.nameOf(chosen);
 			assertEquals(property, view.table.getValueAt(view.table.getSelectedRow(), 1));
 
 			matching = () -> { };
 			view.match.doClick(0);
 			assertEquals("cancelled", 1, editor.edits);
-			matching = () -> IRIAwareMultiEntityBayesianNetwork.addSubjectToMEBN(model, one, chosen.getIRI());
+			matching = () -> IRIAwareMultiEntityBayesianNetwork.addSubjectToMEBN(model, one, IRI.create(chosen));
 			view.match.doClick(0);
 			assertEquals(2, editor.edits);
 			assertTrue(view.table.getValueAt(view.table.getSelectedRow(), 2).toString().contains(" is the subject, "));
