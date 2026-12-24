@@ -28,7 +28,7 @@ import unbbayes.web.network.Ownership;
  * <tr><th></th><th>legacy</th><th>guest</th><th>private</th></tr>
  * <tr><td>read</td><td>anyone with the id</td><td>its guest; with no guest, its owner-token holder</td><td>its account, and
  * its members, and whoever opened one of its share links</td></tr>
- * <tr><td>edit</td><td>anyone with the id</td><td>its guest</td><td>its account, and
+ * <tr><td>edit, and read earlier versions</td><td>anyone with the id</td><td>its guest</td><td>its account, and
  * its members who are editors, and whoever opened a link for editors</td></tr>
  * <tr><td>rename, delete, restore</td><td>its owner-token holder</td><td>its guest</td><td>its account</td></tr>
  * <tr><td>share</td><td></td><td></td><td>its account</td></tr>
@@ -61,8 +61,13 @@ public class Authorizer {
 
 	/** What a caller wants to do with a network. */
 	public enum Need {
-		/** Open, query or export it. */
+		/** Open, query or export it, as it is now. */
 		READ,
+		/**
+		 * Read what it was before: an earlier version, or its past edits (#3885). For the same people as {@link #EDIT}, since
+		 * something that was removed is still in there; for a script, the scope to read is enough.
+		 */
+		HISTORY,
 		/** Change it. */
 		EDIT,
 		/** Rename, delete or restore it. */
@@ -177,7 +182,7 @@ public class Authorizer {
 			return;
 		}
 		if (allowed(caller, networkId, ownership, need, token)) {
-			requireScope(caller, need == Need.READ ? Caller.READ : Caller.WRITE);
+			requireScope(caller, scopeOf(need));
 			if (need == Need.READ) {
 				checkNotCleanedUp(caller, networkId);
 			}
@@ -187,6 +192,11 @@ public class Authorizer {
 			throw unknown(networkId);
 		}
 		checkNotCleanedUp(caller, networkId);
+		if (need == Need.HISTORY) {
+			throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE,
+					"only people who may edit this network can read its earlier versions",
+					enabled && ownership.needsToken() ? CLAIM_IT : "Leave out the version to read the current one.");
+		}
 		if (ownership.state() == Ownership.State.LEGACY) {
 			throw new LimitExceededException(NetworkService.NOT_OWNER, "only whoever made this network may do that",
 					"Do it from the browser that made it.");
@@ -203,6 +213,26 @@ public class Authorizer {
 			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "sign in to do that with this network", hint);
 		}
 		throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE, "you can read this network but not do that with it", hint);
+	}
+
+	/**
+	 * Refuses a caller who may not read this version of a network: the current one is for all who may {@link Need#READ read}
+	 * it, an earlier one takes {@link Need#HISTORY} (#3885). Ask before anything is answered from a cache.
+	 *
+	 * @param version the version asked for; null for the current one
+	 * @param token   the owner token the caller sent, or null
+	 * @throws LimitExceededException as {@link #require}
+	 */
+	public void requireVersion(Caller caller, String networkId, Long version, String token) {
+		require(caller, networkId, Need.READ, token);
+		if (version != null && version < networks.version(networkId)) {
+			require(caller, networkId, Need.HISTORY, token);
+		}
+	}
+
+	/** The scope a token needs for this. */
+	private static String scopeOf(Need need) {
+		return need == Need.READ || need == Need.HISTORY ? Caller.READ : Caller.WRITE;
 	}
 
 	/** Refuses a token without this scope. */
@@ -228,7 +258,7 @@ public class Authorizer {
 	/** Whether the caller may do this; false too for a network that does not exist. */
 	public boolean may(Caller caller, String networkId, Need need, String token) {
 		return ownership(networkId)
-				.map(ownership -> unasked(ownership) || caller.covers(need == Need.READ ? Caller.READ : Caller.WRITE)
+				.map(ownership -> unasked(ownership) || caller.covers(scopeOf(need))
 						&& allowed(caller, networkId, ownership, need, token)).orElse(false);
 	}
 
@@ -266,7 +296,7 @@ public class Authorizer {
 			case READ -> ownership.state() == Ownership.State.LEGACY
 					|| ownership.equals(Ownership.TOKEN_ONLY) && networks.holdsOwnerToken(networkId, token)
 					|| grant(caller, networkId, ownership).isPresent();
-			case EDIT -> ownership.state() == Ownership.State.LEGACY
+			case EDIT, HISTORY -> ownership.state() == Ownership.State.LEGACY
 					|| grant(caller, networkId, ownership).filter(g -> g.role() == LinkGrants.Role.EDITOR).isPresent();
 			case MANAGE -> networks.isOperatorToken(token)
 					|| ownership.state() == Ownership.State.LEGACY && networks.holdsOwnerToken(networkId, token);
