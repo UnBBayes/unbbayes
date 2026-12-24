@@ -46,7 +46,6 @@ can't use them.
 
 | Issue | Summary |
 |---|---|
-| 3803 | Evaluation: a target state that can't happen no longer counts as never recognized, so the PCC is higher for such a target. The exact method now answers for it; it used to fail. |
 | 3488 | Influence diagrams: P(evidence) and the probabilities of the chance nodes were wrong while a decision was open and evidence depended on it; an observed state could show 50%. They are right now, so these numbers can change from 1.1.0. |
 | 3491 | Influence diagrams: a utility that has no connection to the decision is counted. It was left out, and every option could show 0. |
 | 3490 | Influence diagrams: an option under which the evidence is impossible says **impossible** instead of an expected utility of 0, and is never marked as the best one. |
@@ -59,6 +58,7 @@ can't use them.
 | 3737 | An edit that arrives just as a busy server unloads its network waits a moment and goes to the reopened network. Before, it was refused, and the person had to make it again. |
 | 3075 | The Evidence panel no longer cuts off the percentages of a network that is read-only. |
 | 3592 | An editor whose computer went away, such as a laptop that was shut, gives back its place after about a minute. |
+| 3803 | Evaluation: a target state that can't happen no longer counts as never recognized, so the PCC is higher for such a target. The exact method now answers for it; it used to fail. |
 | 1349, 1351 | A WebSocket client may no longer pick the author names that the server uses itself, such as `admin` or `user:...`. |
 
 ## 1.1.0 (2026-12-23)
