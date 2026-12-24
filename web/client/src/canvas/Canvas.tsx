@@ -1018,7 +1018,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
           ],
         ]}
       />
-      {ended ? <EndedStrip messages={messages} ended={ended} /> : guest && <GuestBanner messages={messages} />}
+      {ended ? <EndedStrip messages={messages} ended={ended} kept={store.keptCount} /> : guest && <GuestBanner messages={messages} />}
       <DroppedEdits messages={messages} edits={dropped} closed={status === 'closed'} onClose={() => store.dismissDropped()} />
       <div className="editor-body">
         {leftPanel && doc && (

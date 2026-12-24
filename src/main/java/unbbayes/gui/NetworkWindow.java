@@ -75,7 +75,7 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * @version 02/13/2010 - MEBN code was moved to unbbayes.gui.mebn.MEBNNetworkWindow
  * 
  */
-public class NetworkWindow extends UnBBayesModule {
+public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindow {
 	
 	// since this implements IPersistenceAwareWindow, let's store them
 //	private static final String[] SUPPORTED_FILE_EXTENSIONS = { "net", "xml"};
@@ -300,6 +300,12 @@ public class NetworkWindow extends UnBBayesModule {
 	 */
 	public GraphPane getGraphPane() {
 		return this.graphPane;
+	}
+
+	/** @return the canvas while the network is being edited; null while it is compiled, because its structure is fixed then */
+	@Override
+	public GraphPane getEditableCanvas() {
+		return isCompiled() ? null : getGraphPane();
 	}
 
 	/**
