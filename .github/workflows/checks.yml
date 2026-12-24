@@ -147,6 +147,8 @@ jobs:
           git fetch --quiet --no-tags --depth=1 origin '+refs/heads/release/*:refs/remotes/origin/release/*' || true
           python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen-pr --base HEAD^1 \
             --target "$TARGET" --repo "$GITHUB_REPOSITORY"
+          # the issues that the pull request's new release-note fragments name exist (#2797); GitHub out of reach only warns
+          python3 tools/release/fragments.py check --base HEAD^1 --repo "$GITHUB_REPOSITORY"
 
       # The Python package's lint, inside this required check (#2839). python.yml does not start in the merge queue and
       # none of its jobs is required, so a pull request with a failed `lint` merged (#2821) and main's Python run was

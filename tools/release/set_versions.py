@@ -35,7 +35,8 @@ Usage::
     tools/release/set_versions.py tools/release/versions.txt --compare-notes release/4.51.1
         # before a release is tagged: does GitHub's main have the notes that the tag will freeze? Names each difference (#3112)
     tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes [--shipped-all FILE]
-        # every current and every shipped version has a RELEASE.txt section (#2319)
+        # every current and every shipped version has a RELEASE.txt section (#2319), and on a release branch or tag
+        # no release-note fragment of what it ships is left (#2797)
 
 The versions file has one ``artifactId version`` pair per line; ``#`` starts a comment, and
 ``@core`` as a version means the core's version (for the ``unbbayes.modules`` aggregator).
@@ -1049,12 +1050,19 @@ def main(argv=None):
         skipped = []
         missing = missing_notes_sections(root, read_versions(args.versions), shipped_module_versions(records, since),
                                          is_release(args.target), skipped)
+        pending = []
+        if is_release(args.target):  # what this release ships must be assembled (#2797)
+            import fragments  # imports this module
+            pending, carried = fragments.pending_for(root, args.target)
+            skipped += [f"note: {line}" for line in carried]
         for line in skipped:
             print(line)
+        for line in pending:
+            print(f"error: {line}", file=sys.stderr)
         for folder, artifact, version, why in missing:
             print(f"error: {folder}/RELEASE.txt: no section for {artifact} {version} ({why}); every version that "
                   f"ships gets one, even 'released with UnBBayes <core>, no changes' (#2319, #2318)", file=sys.stderr)
-        return 1 if missing else 0
+        return 1 if missing or pending else 0
     if args.check_frozen_pr:
         refs, errors = frozen_refs(root, args.since if args.since != "all" else None, args.repo, args.target)
         errors += unread_release_branches(root)
