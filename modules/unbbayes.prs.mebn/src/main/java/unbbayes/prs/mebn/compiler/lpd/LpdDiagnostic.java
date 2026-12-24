@@ -3,7 +3,7 @@ package unbbayes.prs.mebn.compiler.lpd;
 import java.text.MessageFormat;
 import java.util.ResourceBundle;
 
-/** One error in an LPD script: where it is, a code that does not change with the language, and a message for the author (#2602). */
+/** One error or warning in an LPD script: where it is, a code that does not change with the language, and a message for the author (#2602). */
 public final class LpdDiagnostic {
 
 	/** What is wrong. */
@@ -25,7 +25,11 @@ public final class LpdDiagnostic {
 		/** a state gets a probability before a nested {@code if} */
 		STATE_BEFORE_IF,
 		/** neither the language nor a plug-in has this function */
-		UNKNOWN_FUNCTION
+		UNKNOWN_FUNCTION,
+		/** a warning: a variable of the script that nothing uses, which is often a misspelt state */
+		UNUSED_VARIABLE,
+		/** a warning: a name after {@code any} or {@code all} that is not a variable of the MFrag */
+		UNKNOWN_VARIABLE
 	}
 
 	private final Code code;

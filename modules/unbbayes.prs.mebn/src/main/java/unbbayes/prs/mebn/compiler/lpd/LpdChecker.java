@@ -3,6 +3,8 @@ package unbbayes.prs.mebn.compiler.lpd;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -63,6 +65,8 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
  * <li>a name without a value as an argument of a plug-in's function: the function gets a null and can't tell which name it was.</li>
  * </ul>
  *
+ * <p>{@link #warnings(String, ResidentNode)} finds what the compiler accepts but the author probably did not mean.</p>
+ *
  * <p>It does not check values: that probabilities are not negative and add up to 1 depends on the evaluation.</p>
  */
 public final class LpdChecker {
@@ -74,6 +78,8 @@ public final class LpdChecker {
 	private static final class Scope {
 		final Scope outer;
 		final Map<String, Boolean> variables = new HashMap<String, Boolean>();
+		/** the entry that gave each variable its value */
+		final Map<String, Entry> entries = new HashMap<String, Entry>();
 		/** the states given a probability so far, as written */
 		final Set<String> states = new LinkedHashSet<String>();
 
@@ -84,6 +90,11 @@ public final class LpdChecker {
 		Boolean variable(String name) {
 			Boolean text = variables.get(name);
 			return text != null || outer == null ? text : outer.variable(name);
+		}
+
+		/** @return the entry of a variable that {@link #variable(String)} finds */
+		Entry entry(String name) {
+			return entries.containsKey(name) || outer == null ? entries.get(name) : outer.entry(name);
 		}
 
 		String similar(String name) {
@@ -97,6 +108,11 @@ public final class LpdChecker {
 	private final Collection<String> functions;
 	private final MultiEntityBayesianNetwork mebn;
 	private final List<LpdDiagnostic> errors = new ArrayList<LpdDiagnostic>();
+	private final List<LpdDiagnostic> warnings = new ArrayList<LpdDiagnostic>();
+	/** the variables that nothing has used so far */
+	private final Set<Entry> unused = new LinkedHashSet<Entry>();
+	/** the names after {@code any} or {@code all} that already have a warning: one place each is enough */
+	private final Set<String> unknown = new LinkedHashSet<String>();
 
 	private LpdChecker(String source, ResidentNode node, Collection<String> functions) {
 		this.source = source;
@@ -121,6 +137,39 @@ public final class LpdChecker {
 		return checker.errors;
 	}
 
+	/**
+	 * What the compiler accepts although it is probably a mistake: a variable that nothing uses, because {@code [ Hgih = .2 ]} gives a
+	 * variable a value when the state {@code High} is misspelt, and the row's probabilities are then not the ones the author meant; and a
+	 * name after {@code any} or {@code all} that is not a variable of the MFrag.
+	 *
+	 * @param script a script that the compiler accepts
+	 * @param node   the node that has it, in its MFrag and model
+	 * @return the warnings, in the order of the text; empty if there are none, or if the script doesn't parse
+	 */
+	public static List<LpdDiagnostic> warnings(String script, ResidentNode node) {
+		LpdParser.Result parsed = LpdParser.parse(script);
+		if (parsed.getScript() == null || parsed.getScript().body == null) {
+			return Collections.emptyList();
+		}
+		LpdChecker checker = new LpdChecker(script, node, Collections.<String>emptySet());
+		checker.body(parsed.getScript().body, null);
+		for (Entry entry : checker.unused) {
+			checker.warn(Code.UNUSED_VARIABLE, entry.start, entry.start + entry.name.length(), "UnusedVariable", entry.name, node.getName(),
+					listed(checker.values(node.getName())));
+		}
+		Collections.sort(checker.warnings, new Comparator<LpdDiagnostic>() {
+			@Override
+			public int compare(LpdDiagnostic a, LpdDiagnostic b) {
+				return Integer.compare(a.getStart(), b.getStart());
+			}
+		});
+		return checker.warnings;
+	}
+
+	private void warn(Code code, int start, int end, String pattern, String... args) {
+		warnings.add(LpdDiagnostic.at(source, code, start, end, pattern, args));
+	}
+
 	private void error(Code code, LpdTree.Node at, String pattern, String... args) {
 		errors.add(LpdDiagnostic.at(source, code, at.start, at.end, pattern, args));
 	}
@@ -131,6 +180,7 @@ public final class LpdChecker {
 		if (body instanceof Case) {
 			Case c = (Case) body;
 			for (Arm arm : c.arms) {
+				varset(arm.guard);
 				condition(arm.guard.head);
 				body(arm.body, outer);
 			}
@@ -149,6 +199,49 @@ public final class LpdChecker {
 		body(let.body, scope);
 	}
 
+	/**
+	 * Looks up the names after {@code any} or {@code all}. The tree has no place for each, so it is found in the text. A parent without
+	 * arguments matches any name, so the names matter only when the condition reads a parent that has arguments.
+	 */
+	private void varset(LpdTree.Quantified guard) {
+		if (!readsArguments(guard.head)) {
+			return;
+		}
+		int from = guard.start + guard.kind.name().length();
+		for (String name : guard.varset) {
+			int start = source.indexOf(name, from);
+			from = start + name.length();
+			if (node.getMFrag().getOrdinaryVariableByName(name) == null && unknown.add(name)) {
+				warn(Code.UNKNOWN_VARIABLE, start, from, "UnknownVariable", name, variables());
+			}
+		}
+	}
+
+	/** @return whether the condition reads a parent that has arguments */
+	private boolean readsArguments(Condition c) {
+		if (c instanceof Or || c instanceof And) {
+			for (Condition operand : c instanceof Or ? ((Or) c).operands : ((And) c).operands) {
+				if (readsArguments(operand)) {
+					return true;
+				}
+			}
+			return false;
+		}
+		if (c instanceof Not) {
+			return readsArguments(((Not) c).operand);
+		}
+		return hasArguments(((Compare) c).left.name) || hasArguments(((Compare) c).right.name);
+	}
+
+	private boolean hasArguments(String parentName) {
+		for (MultiEntityNode parent : parents(parentName)) {
+			if (!parent.getOrdinaryVariablesInArgument().isEmpty()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private void entries(List<Entry> entries, Scope scope, boolean onlyVariables) {
 		for (Entry entry : entries) {
 			boolean state = node.getPossibleValueIndex(entry.name) >= 0;
@@ -160,6 +253,8 @@ public final class LpdChecker {
 				scope.states.add(entry.name);
 			} else {
 				scope.variables.put(entry.name, value(entry.value, scope));
+				scope.entries.put(entry.name, entry);
+				unused.add(entry);
 			}
 		}
 	}
@@ -181,6 +276,9 @@ public final class LpdChecker {
 		if (e instanceof NameValue) {
 			String name = ((NameValue) e).name;
 			Boolean text = scope.variable(name);
+			if (text != null) {
+				unused.remove(scope.entry(name));
+			}
 			if (text == null && ignoringCase(scope.states, name) == null) {
 				String similar = scope.similar(name);
 				error(Code.UNDECLARED_VALUE, e, "UndeclaredValue", name, similar == null ? "" : didYouMean(similar));
@@ -349,6 +447,15 @@ public final class LpdChecker {
 			out.add(variable.getName());
 		}
 		return out;
+	}
+
+	/** @return the ordinary variables of the MFrag, for a message */
+	private String variables() {
+		List<String> out = new ArrayList<String>();
+		for (OrdinaryVariable variable : node.getMFrag().getOrdinaryVariableList()) {
+			out.add(variable.getName());
+		}
+		return listed(out);
 	}
 
 	/** @return the states of a node, or the entities of a variable's type */
