@@ -62,6 +62,14 @@ public class Resources_pt extends GuiResources_pt {
 		{"removingEntityWarning","Remover esta entidade tamb�m remover� todos os seus descendentes. Deseja Continuar?"},
 		{"removeRootWarning","Root node cannot be removed!"},
 		
+		// before something is deleted that a context node's formula names (#3245)
+		{"deletedNodeInFormulas", "Estes n\u00f3s de contexto t\u00eam {0} em suas f\u00f3rmulas:"},
+		{"formulaOfContextNode", "- {0} em {1}: {2}"},
+		{"moreFormulas", "- e mais {0}"},
+		{"deleteAndRepair", "O modelo n\u00e3o poder\u00e1 ser salvo enquanto voc\u00ea n\u00e3o os alterar ou excluir.\nExcluir mesmo assim?"},
+		{"deleteAnyway", "Excluir mesmo assim"},
+		{"cancelDeleting", "Cancelar"},
+		
 		//Menus MEBN
 		{"menuDelete", "Delete"}, 
 		{"menuAddContext", "Adic. Contexto"}, 
