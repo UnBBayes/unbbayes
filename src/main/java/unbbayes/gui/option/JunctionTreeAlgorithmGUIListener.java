@@ -9,6 +9,7 @@ import java.util.Locale;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
+import unbbayes.controller.BeliefUpdates;
 import unbbayes.controller.INetworkMediator;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
@@ -204,10 +205,22 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 			NetworkWindow screen = getScreen(algorithm);
 			if (screen != null) {
 				// if we have access to the controller, update status label
-				screen.setStatus(JunctionTreeAlgorithm.getResource().getString("statusReady"));
+				setStatus(screen, JunctionTreeAlgorithm.getResource().getString("statusReady"));
 			}
 		} catch (Exception e) {
 			throw new IllegalStateException(e);
+		}
+	}
+
+	/**
+	 * For an update on its own thread (#2988) the event thread sets it, later: it may wait for that update just now. Any
+	 * other caller finds it set, as before.
+	 */
+	private static void setStatus(final NetworkWindow screen, final String text) {
+		if (BeliefUpdates.isUpdateThread()) {
+			SwingUtilities.invokeLater(() -> screen.setStatus(text));
+		} else {
+			screen.setStatus(text);
 		}
 	}
 
@@ -241,7 +254,7 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 			if (screen != null && algorithm instanceof JunctionTreeAlgorithm) {
 				// if we have access to the controller, update status label
 				SingleEntityNetwork net = ((JunctionTreeAlgorithm) algorithm).getNet();
-				screen.setStatus(JunctionTreeAlgorithm.getResource().getString("statusEvidenceProbabilistic")
+				setStatus(screen, JunctionTreeAlgorithm.getResource().getString("statusEvidenceProbabilistic")
 						+ percentText(net.PET(), net.getJunctionTree().getLogN()));
 			}
 		} catch (Exception e) {
