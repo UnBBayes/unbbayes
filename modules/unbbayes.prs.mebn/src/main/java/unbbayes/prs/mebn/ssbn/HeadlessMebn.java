@@ -47,6 +47,7 @@ import unbbayes.prs.mebn.kb.FindingsLoad;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
+import unbbayes.prs.mebn.ssbn.exception.ImpossibleNumbersException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
@@ -1038,6 +1039,9 @@ public final class HeadlessMebn {
 				for (Throwable t = e; t != null; t = t.getCause()) {
 					if (t instanceof FamilyTooLarge || t instanceof SSBNTableTooLargeException) {
 						throw new HeadlessMebnException(ErrorCode.CELL_CAP_EXCEEDED, t.getMessage(), t);
+					}
+					if (t instanceof ImpossibleNumbersException) {
+						throw new HeadlessMebnException(ErrorCode.IMPOSSIBLE_EVIDENCE, t.getMessage(), t);
 					}
 				}
 				// these say what is wrong

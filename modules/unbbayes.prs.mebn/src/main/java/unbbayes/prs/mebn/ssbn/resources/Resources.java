@@ -67,6 +67,9 @@ public class Resources extends ListResourceBundle {
 		{"tableWarnings", "Some conditions in the tables name something that isn't there at the moment. The answer was calculated without it.\nIf you didn't expect this, check the names."},
 		{"tableOfNode", "Table of {0} in {1}"},
 		
+		//ImpossibleNumbersException (#3482)
+		{"impossibleNumbers", "{0} can''t be {1}, because of the other evidence, but you gave it {2}. Set that number to 0, or remove an observation."},
+		
 		//MFragContextFailException
 		{"EmptyTree", "The new values for context node ordinary variables are inconsistent with previous. Empty evaluation tree."},
 		

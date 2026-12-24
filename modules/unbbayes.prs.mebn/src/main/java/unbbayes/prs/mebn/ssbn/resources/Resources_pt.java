@@ -67,6 +67,9 @@ public class Resources_pt extends ListResourceBundle {
 		{"tableWarnings", "Algumas condições das tabelas citam algo que não existe no momento. A resposta foi calculada sem isso.\nSe você não esperava isso, confira os nomes."},
 		{"tableOfNode", "Tabela de {0} em {1}"},
 		
+		//ImpossibleNumbersException (#3482)
+		{"impossibleNumbers", "{0} não pode ser {1}, por causa das outras evidências, mas você deu {2} a esse estado. Mude esse número para 0 ou remova uma observação."},
+		
 		//MFragContextFailException
 		{"EmptyTree", "Novos valores para as variáveis ordinárias do nó de contexto são inconsistentes com os anteriores. Arvore de avaliação vazia."},
 		
