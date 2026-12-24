@@ -47,6 +47,9 @@ a `detail`. In a run that was continued, a step that was already finished gives 
 | `halves` | –. While it runs: `half`, `of` (20, and 20 more for each shared table), `seconds_left` |
 | `report` | `better`, the number of columns that are predicted better |
 
+`check-data` has one step, `check`. While it reads: `table`, its `number` from 1, and `of`. When done: `tables`, `rows` and `ready`, which is
+`false` when something is left to settle. The last event is `done` then too, with exit code 2. These events are only shown: its folder has no `events.jsonl`.
+
 ## The last event
 
 | `state` | also has |

@@ -25,7 +25,7 @@ from .learn import learn_theory
 from .measure import Settings, run_h6c
 from .measure import render as render_h6c
 from .noisy_or import REGISTERED_MARGIN
-from .progress import BAD_INPUT, CANNOT_WRITE, OVER_LIMIT, STEP_FAILED, Cancelled, Progress, cancellable
+from .progress import BAD_INPUT, CANNOT_WRITE, OVER_LIMIT, STEP_FAILED, UNEXPECTED, Cancelled, Progress, cancellable
 from .relational import RULE_SETS, dry_load_report, load_relbench, preprocess, read_declaration, render_dry_load
 from .report import render_report
 from .seeds import SeedPlan, checked_out_commit
@@ -222,6 +222,12 @@ def _build_parser() -> argparse.ArgumentParser:
     d.add_argument("run", type=Path, help="the run folder: new, empty, or one of an earlier check")
     d.add_argument(
         "--choices", type=Path, default=None, help="your choices, in the form of the run folder's choices.json"
+    )
+    d.add_argument(
+        "--progress",
+        choices=["text", "json"],
+        default="text",
+        help="json: also write which table is being read to standard error, one JSON object a line (docs/events.md)",
     )
 
     ld = sub.add_parser(
@@ -700,17 +706,36 @@ def _learn(args) -> int:
 
 def _check_data(args) -> int:
     """``check-data``: 0 when the tables are ready to learn, 2 when something is left to settle, 3 when RUN can't be written."""
+    progress = Progress(sys.stderr if args.progress == "json" else None)
+    try:
+        return _check_tables(args, progress)
+    except Exception:
+        progress.failed(1, UNEXPECTED)  # what the window waits for; the error itself is still shown
+        raise
+
+
+def _check_tables(args, progress: Progress) -> int:
     from . import owndata
 
+    def failed(code: int, reason: str, e: Exception) -> int:
+        print(f"mebn-learning: error: {e}", file=sys.stderr)
+        progress.failed(code, reason)
+        return code
+
     try:
-        done = owndata.check_to_folder(args.source, args.run, args.choices)
+        with cancellable() if args.progress == "json" else nullcontext(), progress.step("check") as detail:
+            done = owndata.check_to_folder(
+                args.source, args.run, args.choices, lambda t, i, k: progress.update(table=t, number=i, of=k)
+            )
+            r = done.report
+            detail |= {"tables": len(r["tables"]), "rows": sum(t["rows"] for t in r["tables"]), "ready": r["ready"]}
+    except Cancelled:
+        progress.cancelled()
+        return EXIT_CANCELLED
     except (OSError, owndata.NotOurFolder) as e:
-        print(f"mebn-learning: error: {e}", file=sys.stderr)
-        return 3
+        return failed(3, CANNOT_WRITE, e)
     except owndata.DataCheckError as e:
-        print(f"mebn-learning: error: {e}", file=sys.stderr)
-        return 2
-    r = done.report
+        return failed(2, BAD_INPUT, e)
     for p in r["problems"]:
         print(f"{owndata.problem_text(p)} Choice: {owndata.choice_text(p)}.")
     if r["ready"]:
@@ -750,6 +775,7 @@ def _check_data(args) -> int:
             f"Next: copy {mine}, fill in what is to settle, and check again with --choices and your copy (docs/own-data.md)"
             + '. To accept a proposed key, delete "by": "proposed" from its entry' * accept
         )
+    progress.done()
     return 0 if r["ready"] else 2
 
 
