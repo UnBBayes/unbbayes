@@ -922,6 +922,21 @@ public class QualityPageTest {
 	}
 
 	@Test
+	public void anotherRunStartsWithItsOwnPicks() throws Exception {
+		open(report("flights").toString(), new Check() {
+			public void on(LearningWindow w, File dir) {
+				click(w, "moreUntested");
+				((JComboBox<?>) Ui.named(w, "pickColumn")).setSelectedIndex(1);
+				RunModel next = new RunModel(LearningPaths.OWN_DATA, "other tables");
+				next.replay(Arrays.asList(ProgressEvent.parse("{\"v\": 1, \"event\": \"run\", \"state\": \"done\"}")));
+				w.open(next, new RunFolder(dir));
+				assertEquals(0, ((JComboBox<?>) Ui.named(w, "pickColumn")).getSelectedIndex());
+				assertNotNull("the list of untested columns is short again", Ui.named(w, "moreUntested"));
+			}
+		});
+	}
+
+	@Test
 	public void theLinkThatWaitsIsAboveTheTable() throws Exception {
 		JSONObject report = report("by-month");
 		report.getJSONObject("check").put("links_proposed", new JSONArray().put(json("{'link': 'Object.Location', 'references': 'Region', 'not_learned': []}")));
