@@ -741,6 +741,13 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | ST9 is not in the knowledge base. The answer uses only the general model. | ST9 não está na base de conhecimento. A resposta usa só o modelo geral. |
 | Building the network… 3 s · Stopping… | Construindo a rede… 3 s · Parando… |
 | Available when the answer is ready | Disponível quando a resposta estiver pronta |
+| Uses the {0} observations in the knowledge base. · There are no observations yet: the answer uses only the general model. | Usa as {0} observações da base de conhecimento. · Ainda não há observações: a resposta usa só o modelo geral. |
+| {0} is an entity of {1}, not of {2}. · Choose an entity for {0} · Choose a node first | {0} é uma entidade de {1}, não de {2}. · Escolha uma entidade para {0} · Escolha antes um nó |
+| This model has no resident nodes yet. · This model has no {0} entities yet. · Load evidence, or add them in the Entities tab. | Este modelo ainda não tem nós residentes. · Este modelo ainda não tem entidades de {0}. · Carregue evidências ou adicione as entidades na aba Entidades. |
+| The question was stopped. You can edit again. · This is taking long. Another algorithm in More › Options may be faster. | A pergunta foi interrompida. Você já pode editar de novo. · Está demorando. Outro algoritmo em Mais › Opções pode ser mais rápido. |
+| The network could not be built. The problem is in {0}. · Show details · There isn't enough memory for this network. | Não foi possível construir a rede. O problema está em {0}. · Mostrar detalhes · Não há memória suficiente para esta rede. |
+| The evidence leaves no answer. · These observations can't all be true: together they have probability 0 in this model. Remove or change one of them. | As evidências não deixam resposta. · Estas observações não podem ser todas verdadeiras: juntas, elas têm probabilidade 0 neste modelo. Remova ou mude uma delas. |
+| This model is in an ontology, which the question is reading. Save again when the answer is ready. | Este modelo está em uma ontologia, que a pergunta está lendo. Salve de novo quando a resposta estiver pronta. |
 | You can look around. Saving and editing resume when the answer is ready. | Você pode navegar. Salvar e editar voltam quando a resposta estiver pronta. |
 | {0} can't be deleted while the model uses it, in {1}. | Não dá para excluir {0} enquanto o modelo usa esse nome, em {1}. |
 | Delete {0} and what goes with it: {1}? This can't be undone. | Excluir {0} e o que vai junto: {1}? Não dá para desfazer. |

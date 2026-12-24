@@ -57,6 +57,7 @@ import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.SimpleSSBNNodeUtils;
 import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
@@ -318,6 +319,8 @@ public class ModelController {
 		try (EngineLock.Hold hold = holdForQuery()) {
 			resetKnowledgeBase();
 			return generateSSBN(queries, null, cancelled);
+		} finally {
+			SimpleSSBNNodeUtils.forgetNodes(); // so that a model can be freed when its window is closed
 		}
 	}
 

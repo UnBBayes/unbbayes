@@ -1,0 +1,793 @@
+package unbbayes.gui.mebn.editor;
+
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.DefaultComboBoxModel;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.Icon;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JMenuItem;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JProgressBar;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.Timer;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.TreePath;
+
+import com.formdev.flatlaf.icons.FlatSearchIcon;
+import com.formdev.flatlaf.util.UIScale;
+
+import unbbayes.draw.CanvasPalette;
+import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+
+/**
+ * The <i>Ask a question</i> panel (#2880): a node, the entities it is about, and <b>Ask</b>. While the question is answered it shows how
+ * long it takes and stops it. It keeps what was chosen when it is closed. The page <code>docs/design/mebn-editor-2.md</code>, section
+ * "Asking a question", says how it works.
+ */
+class QueryPanel extends JPanel {
+
+	private static final long serialVersionUID = 1L;
+
+	/** How many nodes show without scrolling. */
+	private static final int ROWS = 6;
+
+	/** After so many seconds a line suggests another algorithm. */
+	static final int LONG = 60;
+
+	/** How often it looks whether another window still has the engine, in milliseconds. */
+	private static final int LOOK_AGAIN = 500;
+
+	/** What the panel asks for. */
+	interface Commands {
+
+		/** @param names an entity for each argument, in their order; one needn't be in the knowledge base */
+		void ask(ResidentNode node, List<String> names);
+
+		/** Stops the question, or stops waiting for it. */
+		void stop();
+
+		/** @return whether the menu can load evidence */
+		boolean loadsEvidence();
+
+		void loadEvidence();
+
+		void addResident();
+
+		void showOnCanvas(ResidentNode node);
+
+		/** @return who else has the engine, as a sentence; null if it is free, or has this window's question */
+		String busy();
+
+		/** Shows the whole error. */
+		void showDetails(String log);
+	}
+
+	private final Words words;
+	private final transient Evidence evidence;
+	private final transient Entities entities;
+	private final transient Commands commands;
+
+	private final JLabel nodeTitle = new JLabel();
+	private final JTextField filter = new JTextField();
+	private final Tree tree = new Tree();
+	private final JScrollPane scroll = new JScrollPane(tree);
+	private final JTextArea nothing = Look.wrapped("");
+	private final JLabel entitiesTitle = new JLabel();
+	private final JPanel form = column();
+	private final JTextArea uses = Look.wrapped("");
+	private final JButton ask;
+	private final JTextArea busyLine = Look.wrapped("");
+	private final JTextArea progress = Look.wrapped("");
+	private final JProgressBar bar = new JProgressBar();
+	private final JButton stop;
+	private final JTextArea lookAround = Look.wrapped("");
+	private final JTextArea slow = Look.wrapped("");
+	private final Message message = new Message();
+	private final JButton load;
+	private final JButton details;
+	private final JButton addResident;
+
+	private transient ResidentNode node;
+	private final transient List<Argument> arguments = new ArrayList<Argument>();
+	/** What was chosen last for the first, second... argument of a type, so that the next node begins with it. */
+	private final transient Map<String, String> chosen = new HashMap<String, String>();
+	/** On while the panel fills itself, so that it doesn't answer itself. */
+	private boolean quiet;
+	private boolean running;
+	/** The user no longer waits for the answer. */
+	private boolean stopped;
+	/** What the last question ended with; it goes when another question is made. */
+	private String failure, failureText, log;
+	private final Timer look = new Timer(LOOK_AGAIN, e -> showState());
+
+	QueryPanel(Words words, Evidence evidence, Entities entities, Commands commands) {
+		this.words = words;
+		this.evidence = evidence;
+		this.entities = entities;
+		this.commands = commands;
+		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+		setOpaque(false);
+		setName("queryPanel");
+		nodeTitle.setText(words.get("askWhat"));
+		filter.setName("queryFilter");
+		filter.putClientProperty("JTextField.placeholderText", words.get("filterNodes"));
+		filter.putClientProperty("JTextField.showClearButton", true);
+		filter.putClientProperty("JTextField.leadingIcon", new FlatSearchIcon());
+		filter.getAccessibleContext().setAccessibleName(words.get("filterNodes"));
+		onChange(filter, this::fillTree);
+		tree.setName("queryNodes");
+		tree.getAccessibleContext().setAccessibleName(words.get("askWhat"));
+		tree.addTreeSelectionListener(e -> {
+			if (!quiet && e.getNewLeadSelectionPath() != null) {
+				setNode((ResidentNode) RowTree.elementOf(e.getNewLeadSelectionPath()));
+			}
+		});
+		nothing.setName("queryNothing");
+		entitiesTitle.setText(words.get("askWho"));
+		uses.setName("queryUses");
+		ask = Look.button("askNow", words.get("askNow"), null);
+		Look.primary(ask);
+		ask.addActionListener(e -> askNow());
+		busyLine.setName("queryBusy");
+		progress.setName("queryProgress");
+		bar.setIndeterminate(true);
+		bar.setMaximumSize(new Dimension(Integer.MAX_VALUE, bar.getPreferredSize().height));
+		stop = Look.button("queryStop", words.get("cancel"), null);
+		stop.addActionListener(e -> commands.stop());
+		lookAround.setName("queryLookAround");
+		slow.setName("querySlow");
+		slow.setText(words.get("askSlow"));
+		message.setName("queryMessage");
+		load = Look.button("queryLoad", words.get("loadEvidence"), null);
+		load.addActionListener(e -> commands.loadEvidence());
+		details = Look.button("queryDetails", words.get("showDetails"), null);
+		details.addActionListener(e -> commands.showDetails(log));
+		addResident = Look.button("queryAddResident", words.get("menuAddResident"), null);
+		addResident.addActionListener(e -> commands.addResident());
+		add(0, nodeTitle);
+		add(6, filter);
+		add(6, scroll);
+		add(0, nothing);
+		add(18, entitiesTitle);
+		add(4, form);
+		add(6, uses);
+		add(0, message);
+		add(10, ask);
+		add(10, load);
+		add(10, details);
+		add(10, addResident);
+		add(6, busyLine);
+		add(0, progress);
+		add(6, bar);
+		add(10, stop);
+		add(8, lookAround);
+		add(8, slow);
+		applyTheme();
+		refresh();
+	}
+
+	private static JPanel column() {
+		JPanel column = new JPanel();
+		column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+		column.setOpaque(false);
+		return column;
+	}
+
+	/** Adds a part with a space above it, which goes when the part does. */
+	private void add(int above, JComponent part) {
+		Component space = Box.createVerticalStrut(UIScale.scale(above));
+		add(space);
+		part.setAlignmentX(LEFT_ALIGNMENT);
+		add(part);
+		part.addComponentListener(new java.awt.event.ComponentAdapter() {
+			@Override
+			public void componentShown(java.awt.event.ComponentEvent e) {
+				space.setVisible(true);
+			}
+
+			@Override
+			public void componentHidden(java.awt.event.ComponentEvent e) {
+				space.setVisible(false);
+			}
+		});
+	}
+
+	private static void onChange(JTextField field, Runnable action) {
+		field.getDocument().addDocumentListener(new DocumentListener() {
+			@Override
+			public void insertUpdate(DocumentEvent e) {
+				action.run();
+			}
+
+			@Override
+			public void removeUpdate(DocumentEvent e) {
+				action.run();
+			}
+
+			@Override
+			public void changedUpdate(DocumentEvent e) {
+				// only styles: there are none
+			}
+		});
+	}
+
+	// ---- the question ----
+
+	/** Reads the model again, and keeps what was chosen. */
+	final void refresh() {
+		if (node != null && !evidence.has(node)) {
+			node = null;
+		}
+		fillTree();
+		fillForm();
+	}
+
+	/** Makes the question about this node. */
+	void setNode(ResidentNode node) {
+		if (running || node == this.node) {
+			return;
+		}
+		this.node = node;
+		forgetFailure();
+		showRow();
+		fillForm();
+	}
+
+	/** @return the node the question is about; null for none */
+	ResidentNode getNode() {
+		return node;
+	}
+
+	private void fillTree() {
+		String wanted = filter.getText().trim().toLowerCase(Locale.ROOT);
+		DefaultMutableTreeNode root = new DefaultMutableTreeNode();
+		List<ResidentNode> nodes = evidence.nodes();
+		for (ResidentNode one : nodes) {
+			if (Part.label(one, words).toLowerCase(Locale.ROOT).contains(wanted)) {
+				root.add(new DefaultMutableTreeNode(one));
+			}
+		}
+		quiet = true;
+		tree.setModel(new RowTree.Rows(root));
+		quiet = false;
+		showRow();
+		int rows = Math.min(ROWS, Math.max(1, nodes.size())); // not of the rows that match: the panel would jump while one types
+		int high = rows * tree.getRowHeight();
+		scroll.setPreferredSize(new Dimension(UIScale.scale(100), high));
+		scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, high));
+		scroll.setMinimumSize(new Dimension(0, high));
+		boolean none = root.getChildCount() == 0;
+		nothing.setText(words.get("filterNodesNothing", filter.getText().trim()));
+		scroll.setVisible(!none);
+		nothing.setVisible(none && !nodes.isEmpty());
+		showState();
+	}
+
+	private void showRow() {
+		quiet = true;
+		tree.clearSelection();
+		DefaultMutableTreeNode root = (DefaultMutableTreeNode) tree.getModel().getRoot();
+		for (int i = 0; i < root.getChildCount(); i++) {
+			DefaultMutableTreeNode row = (DefaultMutableTreeNode) root.getChildAt(i);
+			if (row.getUserObject() == node && node != null) {
+				tree.setSelectionPath(new TreePath(row.getPath()));
+				tree.scrollPathToVisible(tree.getSelectionPath());
+			}
+		}
+		quiet = false;
+	}
+
+	/** Makes a field for each argument, with what was chosen last for its type. */
+	private void fillForm() {
+		quiet = true;
+		form.removeAll();
+		arguments.clear();
+		if (node != null) {
+			Map<String, Integer> seen = new HashMap<String, Integer>();
+			for (OrdinaryVariable variable : node.getOrdinaryVariableList()) {
+				String type = String.valueOf(variable.getValueType());
+				Argument argument = new Argument(variable, type + " " + seen.merge(type, 1, Integer::sum));
+				arguments.add(argument);
+				argument.addTo(form);
+			}
+		}
+		quiet = false;
+		showState();
+	}
+
+	private void changed() {
+		if (!quiet) {
+			for (Argument argument : arguments) {
+				chosen.put(argument.key, argument.typed());
+			}
+			forgetFailure();
+			showState();
+		}
+	}
+
+	private void forgetFailure() {
+		failure = null;
+		failureText = null;
+		log = null;
+	}
+
+	/** Asks, if everything is there. */
+	void askNow() {
+		showState(); // another window may have started a question meanwhile
+		if (ask.isVisible() && ask.isEnabled()) {
+			List<String> names = new ArrayList<String>();
+			for (Argument argument : arguments) {
+				names.add(argument.name());
+			}
+			forgetFailure();
+			showState();
+			commands.ask(node, names);
+		}
+	}
+
+	// ---- what shows ----
+
+	/** Brings every part in line with the question, the run and the engine. */
+	final void showState() {
+		if (addResident == null) {
+			return; // it is being made
+		}
+		boolean empty = evidence.nodes().isEmpty();
+		nodeTitle.setVisible(!empty);
+		filter.setVisible(!empty);
+		addResident.setVisible(empty);
+		entitiesTitle.setVisible(!arguments.isEmpty());
+		form.setVisible(!arguments.isEmpty());
+
+		Set<String> missing = new LinkedHashSet<String>();
+		boolean canType = true;
+		String why = node == null ? words.get("askNoNode") : null;
+		for (Argument argument : arguments) {
+			String problem = argument.check();
+			if (argument.isWithoutEntities()) {
+				missing.add(argument.type);
+				canType &= !argument.isOrdered();
+			}
+			why = why == null ? problem : why;
+		}
+		String title = null, text = "";
+		if (empty) {
+			title = words.get("askNoNodes");
+		} else if (failure != null) {
+			title = failure;
+			text = failureText;
+		} else if (!missing.isEmpty()) {
+			title = words.get("askNoEntities", either(missing));
+			text = words.get(commands.loadsEvidence() ? "askNoEntitiesDo" : "askNoEntitiesDoNoLoading")
+					+ (canType ? " " + words.get("askNoEntitiesType") : "");
+		}
+		message.show(running ? null : title, text);
+		load.setVisible(!running && !empty && failure == null && !missing.isEmpty() && commands.loadsEvidence());
+		details.setVisible(!running && log != null);
+
+		int known = evidence.count();
+		uses.setText(known == 0 ? words.get("askUsesZero") : words.count("askUses", known));
+		uses.setVisible(!running && !empty && missing.isEmpty() && failure == null);
+
+		String busy = running ? null : commands.busy();
+		busyLine.setText(busy);
+		busyLine.setVisible(busy != null && !empty);
+		ask.setVisible(!running && !empty);
+		ask.setEnabled(why == null && busy == null);
+		ask.setToolTipText(busy != null ? busy : why);
+		ask.getAccessibleContext().setAccessibleDescription(ask.getToolTipText());
+
+		progress.setVisible(running && !stopped);
+		bar.setVisible(running);
+		if (!running) {
+			stop.setVisible(false);
+			lookAround.setVisible(false);
+			slow.setVisible(false);
+		}
+		for (Argument argument : arguments) {
+			argument.choice.setEnabled(!running && !argument.isFixedEmpty());
+			argument.choice.setToolTipText(running ? words.get("whenReady") : null);
+		}
+		filter.setEnabled(!running);
+		filter.setToolTipText(running ? words.get("whenReady") : null);
+		tree.setEnabled(!running);
+		revalidate();
+		repaint();
+	}
+
+	/** @return "Starship or TimeStep" */
+	private String either(Set<String> names) {
+		List<String> all = new ArrayList<String>(names);
+		String last = all.remove(all.size() - 1);
+		return all.isEmpty() ? last : String.join(", ", all) + " " + words.get("or") + " " + last;
+	}
+
+	// ---- while it runs ----
+
+	/**
+	 * The question is being answered.
+	 *
+	 * @param cancellable whether the algorithm can be stopped
+	 * @param saves       whether the model can be saved meanwhile
+	 */
+	void showRunning(boolean cancellable, boolean saves) {
+		running = true;
+		stopped = false;
+		showSeconds(0);
+		stop.setText(words.get(cancellable ? "cancel" : "stopWaiting"));
+		stop.setEnabled(true);
+		stop.setVisible(true);
+		lookAround.setText(words.get(saves ? "askLookAround" : "askLookAroundNoSaving"));
+		lookAround.setVisible(true);
+		slow.setVisible(false);
+		showState();
+	}
+
+	void showSeconds(long seconds) {
+		progress.setText(words.get("askBuilding", seconds));
+		if (running && seconds >= LONG && !slow.isVisible()) {
+			slow.setVisible(true);
+			revalidate();
+		}
+	}
+
+	/** The user has stopped it, or no longer waits for it. The engine hasn't ended yet. */
+	void showStopping(boolean cancellable) {
+		slow.setVisible(false);
+		if (cancellable) {
+			progress.setText(words.get("askStopping"));
+			stop.setEnabled(false);
+		} else {
+			stopped = true;
+			progress.setVisible(false);
+			stop.setVisible(false);
+			lookAround.setText(words.get("askFinishing"));
+		}
+		revalidate();
+	}
+
+	/** The engine has ended. */
+	void showEnded() {
+		running = false;
+		refresh();
+	}
+
+	/**
+	 * Says why there is no answer. The question stays as it was asked.
+	 *
+	 * @param log everything about it, for <i>Show details</i>; null for none
+	 */
+	void showFailure(String title, String text, String log) {
+		failure = title;
+		failureText = text;
+		this.log = log;
+		showState();
+	}
+
+	/** @return what gets the focus when the panel opens: the first thing that is still to choose, or <i>Ask</i> */
+	Component firstToChoose() {
+		if (node == null) {
+			return addResident.isVisible() ? addResident : filter;
+		}
+		for (Argument argument : arguments) {
+			if (argument.choice.isEnabled() && (argument.typed().isEmpty() || arguments.get(0) == argument)) {
+				return argument.focus();
+			}
+		}
+		return ask.isEnabled() ? ask : filter;
+	}
+
+	/** Another window can take the engine or give it back while this panel shows. */
+	@Override
+	public void addNotify() {
+		super.addNotify();
+		look.start();
+	}
+
+	@Override
+	public void removeNotify() {
+		look.stop();
+		super.removeNotify();
+	}
+
+	@Override
+	public void updateUI() {
+		super.updateUI();
+		if (addResident != null) { // null while JPanel's constructor calls this
+			applyTheme();
+			fillForm(); // the captions have the theme's colours
+		}
+	}
+
+	private void applyTheme() {
+		CanvasPalette palette = CanvasPalette.current();
+		Look.theme(nodeTitle, Font.BOLD, 0, false);
+		Look.theme(entitiesTitle, Font.BOLD, 0, false);
+		Look.theme(nothing, Font.PLAIN, 0, true);
+		Look.theme(uses, Font.PLAIN, -1, true);
+		Look.theme(busyLine, Font.PLAIN, -1, true);
+		Look.theme(progress, Font.PLAIN, 0, false);
+		Look.theme(lookAround, Font.PLAIN, -1, true);
+		Look.theme(slow, Font.PLAIN, -1, false);
+		filter.setMargin(new java.awt.Insets(2, 4, 2, 4));
+		filter.setMaximumSize(new Dimension(Integer.MAX_VALUE, filter.getPreferredSize().height));
+		scroll.setBorder(BorderFactory.createEmptyBorder());
+		scroll.getViewport().setBackground(palette.nodeFill());
+		tree.applyTheme(palette);
+		tree.setBorder(BorderFactory.createEmptyBorder());
+		message.applyTheme();
+	}
+
+	/** An argument of the node: its name and type, a field with the entities, and a line about what was typed. */
+	private class Argument {
+
+		private final String type;
+		private final String key;
+		private final OrdinaryVariable variable;
+		private final List<ObjectEntityInstance> found;
+		private final JComboBox<String> choice;
+		private final JTextArea note = Look.wrapped("");
+
+		Argument(OrdinaryVariable variable, String key) {
+			this.variable = variable;
+			this.key = key;
+			type = String.valueOf(variable.getValueType());
+			ObjectEntity of = entities.typeFor(variable);
+			found = of == null ? Collections.<ObjectEntityInstance>emptyList() : entities.entitiesWithin(of);
+			choice = new JComboBox<String>() {
+
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public Dimension getMaximumSize() {
+					return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+				}
+
+				/** A long name is cut; it doesn't make the inspector wider. */
+				@Override
+				public Dimension getMinimumSize() {
+					return new Dimension(UIScale.scale(60), super.getMinimumSize().height);
+				}
+			};
+			choice.setName("argument");
+			choice.setRenderer(new DefaultListCellRenderer() {
+
+				private static final long serialVersionUID = 1L;
+
+				{
+					putClientProperty("html.disable", Boolean.TRUE); // a name is text
+				}
+
+				@Override
+				public Component getListCellRendererComponent(JList<?> of, Object value, int index, boolean selected, boolean focus) {
+					String text = value != null ? (String) value : isWithoutEntities() ? words.get("askNoEntitiesHere") : " ";
+					return super.getListCellRendererComponent(of, text, index, selected, focus);
+				}
+			});
+			DefaultComboBoxModel<String> names = new DefaultComboBoxModel<String>();
+			for (ObjectEntityInstance entity : found) {
+				names.addElement(entity.getName());
+			}
+			choice.setModel(names);
+			choice.setEditable(!isOrdered());
+			String before = chosen.get(key);
+			if (choice.isEditable()) {
+				JTextField field = (JTextField) choice.getEditor().getEditorComponent();
+				field.setName("argumentField");
+				if (isWithoutEntities()) {
+					field.putClientProperty("JTextField.placeholderText", words.get("askNoEntitiesHere"));
+				}
+				choice.setSelectedItem(before != null && !before.isEmpty() ? before : found.isEmpty() ? "" : found.get(0).getName());
+				onChange(field, QueryPanel.this::changed);
+			} else if (before != null && names.getIndexOf(before) >= 0) {
+				choice.setSelectedItem(before);
+			}
+			choice.addActionListener(e -> changed());
+			note.setName("argumentNote");
+			note.setAlignmentX(LEFT_ALIGNMENT);
+		}
+
+		void addTo(JPanel form) {
+			JLabel caption = Look.plain(variable.getName() + " \u00b7 " + type); // a type's text is its name without the _label it has inside
+			Look.theme(caption, Font.PLAIN, -1, true);
+			caption.setAlignmentX(LEFT_ALIGNMENT);
+			caption.setLabelFor(focus());
+			((JComponent) focus()).getAccessibleContext().setAccessibleName(caption.getText());
+			choice.setAlignmentX(LEFT_ALIGNMENT);
+			form.add(caption);
+			form.add(Box.createVerticalStrut(UIScale.scale(3)));
+			form.add(choice);
+			form.add(note);
+			form.add(Box.createVerticalStrut(UIScale.scale(8)));
+		}
+
+		/** @return what takes the keys */
+		Component focus() {
+			return choice.isEditable() ? choice.getEditor().getEditorComponent() : choice;
+		}
+
+		/** Only the entities of an ordered type can be asked about: a name that isn't in the order has no place in it. */
+		boolean isOrdered() {
+			ObjectEntity of = entities.typeFor(variable);
+			return of != null && of.isOrdereable();
+		}
+
+		boolean isWithoutEntities() {
+			return found.isEmpty();
+		}
+
+		boolean isFixedEmpty() {
+			return isOrdered() && isWithoutEntities();
+		}
+
+		String typed() {
+			Object shown = choice.isEditable() ? ((JTextField) choice.getEditor().getEditorComponent()).getText() : choice.getSelectedItem();
+			return shown == null ? "" : shown.toString().trim();
+		}
+
+		/** @return the name to ask about: the entity's own when only capitals differ, which the engine doesn't tell apart */
+		String name() {
+			String typed = typed();
+			String other = null;
+			for (ObjectEntityInstance entity : found) {
+				if (entity.getName().equals(typed)) {
+					return typed;
+				}
+				if (entity.getName().equalsIgnoreCase(typed)) {
+					other = entity.getName();
+				}
+			}
+			return other == null ? typed : other;
+		}
+
+		/** Says under the field what there is to say about the name. @return why it can't be asked about; null if it can */
+		String check() {
+			String name = name(), problem = null, line = null;
+			ObjectEntityInstance known = entities.find(name);
+			if (name.isEmpty()) {
+				problem = words.get("askNoName", type);
+			} else if (found.stream().noneMatch(entity -> entity.getName().equals(name))) {
+				problem = known != null ? words.get("askOtherType", known.getName(), known.getInstanceOf().getName(), type)
+						: Names.problem(name, words);
+				line = problem != null ? problem : words.get("askUnknown", name);
+			}
+			if (!String.valueOf(line).equals(String.valueOf(note.getText()))) {
+				note.setText(line);
+			}
+			note.setVisible(line != null);
+			Look.theme(note, Font.PLAIN, -1, problem == null);
+			if (problem != null) {
+				note.setForeground(CanvasPalette.current().warning());
+			}
+			((JComponent) focus()).getAccessibleContext().setAccessibleDescription(line);
+			return problem;
+		}
+	}
+
+	/** What stands in the way of an answer: a title in bold and a text, in a box. */
+	private static class Message extends JPanel {
+
+		private static final long serialVersionUID = 1L;
+
+		private final JTextArea title = Look.wrapped("");
+		private final JTextArea text = Look.wrapped("");
+
+		Message() {
+			super(new BorderLayout(0, UIScale.scale(2)));
+			title.setName("queryMessageTitle");
+			text.setName("queryMessageText");
+			add(title, BorderLayout.NORTH);
+			add(text, BorderLayout.CENTER);
+		}
+
+		void show(String title, String text) {
+			setVisible(title != null);
+			this.title.setText(title);
+			this.text.setText(text);
+			this.text.setVisible(text != null && !text.isEmpty());
+			getAccessibleContext().setAccessibleName(title == null ? null : title + " " + text);
+		}
+
+		void applyTheme() {
+			CanvasPalette palette = CanvasPalette.current();
+			setBackground(palette.warningFill());
+			setBorder(BorderFactory.createCompoundBorder(
+					new com.formdev.flatlaf.ui.FlatLineBorder(new java.awt.Insets(1, 1, 1, 1), palette.warning(), 1, 8),
+					BorderFactory.createEmptyBorder(UIScale.scale(8), UIScale.scale(9), UIScale.scale(8), UIScale.scale(9))));
+			Look.theme(title, Font.BOLD, 0, false);
+			Look.theme(text, Font.PLAIN, 0, false);
+		}
+	}
+
+	/** The rows: a node with its arguments. */
+	private class Tree extends RowTree {
+
+		private static final long serialVersionUID = 1L;
+
+		Tree() {
+			setRootVisible(false);
+			setShowsRootHandles(false);
+		}
+
+		@Override
+		String label(Object element) {
+			return Part.label((ResidentNode) element, words);
+		}
+
+		@Override
+		Icon icon(Object element) {
+			return new PartIcon(Part.of(element));
+		}
+
+		@Override
+		String count(Object element) {
+			return "";
+		}
+
+		@Override
+		String spoken(Object element) {
+			return label(element);
+		}
+
+		@Override
+		boolean canRename(Object element) {
+			return false; // a node is renamed in the Model tab
+		}
+
+		@Override
+		void rename(Object element) {
+			// see canRename
+		}
+
+		/** Enter goes on to the entities. */
+		@Override
+		void inspect() {
+			firstToChoose().requestFocusInWindow();
+		}
+
+		@Override
+		JPopupMenu menuOf(Object element) {
+			JPopupMenu menu = new JPopupMenu();
+			menu.setName("queryMenu");
+			JMenuItem show = new JMenuItem(words.get("showOnCanvas"));
+			show.setName("showOnCanvas");
+			show.addActionListener(e -> commands.showOnCanvas((ResidentNode) element));
+			menu.add(show);
+			return menu;
+		}
+	}
+
+	/** @return the names in the fields, for tests */
+	List<String> getNames() {
+		List<String> names = new ArrayList<String>();
+		arguments.forEach(argument -> names.add(argument.typed()));
+		return Collections.unmodifiableList(names);
+	}
+}

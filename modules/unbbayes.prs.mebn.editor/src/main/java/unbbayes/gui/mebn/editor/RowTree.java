@@ -47,6 +47,9 @@ abstract class RowTree extends JTree {
 
 	private static final long serialVersionUID = 1L;
 
+	/** Why nothing can be renamed or done from a menu now; null when it can (#2880). */
+	private String paused;
+
 	RowTree() {
 		super(new DefaultTreeModel(new DefaultMutableTreeNode()));
 		getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
@@ -75,7 +78,7 @@ abstract class RowTree extends JTree {
 			}
 
 			private void popup(MouseEvent e) {
-				if (e.isPopupTrigger()) {
+				if (e.isPopupTrigger() && isEnabled()) {
 					showMenu(rowForMenu(e.getX(), e.getY()), e.getX(), e.getY());
 				}
 			}
@@ -151,13 +154,34 @@ abstract class RowTree extends JTree {
 	private void showMenu(TreePath path, int x, int y) {
 		if (path != null && !isEditing()) {
 			setSelectionPath(path); // the menu is about the row that is marked
-			menuOf(elementOf(path)).show(this, x, y);
+			menuFor(elementOf(path)).show(this, x, y);
 		}
+	}
+
+	/** @return the menu of a row, with what edits turned off while editing is paused */
+	final JPopupMenu menuFor(Object element) {
+		JPopupMenu menu = menuOf(element);
+		if (paused != null) {
+			Pause.apply(menu, paused);
+		}
+		return menu;
+	}
+
+	/** Turns renaming and the menus off. A name that is being typed is given up. @param why the tooltip; null turns them on */
+	final void setPaused(String why) {
+		if (why != null) {
+			cancelEditing();
+		}
+		paused = why;
+	}
+
+	final boolean isPaused() {
+		return paused != null;
 	}
 
 	@Override
 	public boolean isPathEditable(TreePath path) {
-		return canRename(elementOf(path));
+		return paused == null && canRename(elementOf(path));
 	}
 
 	void applyTheme(CanvasPalette palette) {

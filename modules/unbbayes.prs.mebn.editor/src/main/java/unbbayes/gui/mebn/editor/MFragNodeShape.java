@@ -61,6 +61,9 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 		/** Adds what can be done with this node to its menu. */
 		void fillMenu(JPopupMenu menu, Node node);
 
+		/** @return whether the user may move nodes now */
+		boolean canMove();
+
 		/** The user moves a node, so what is on the canvas is now how the user wants it. */
 		void nodeMoved();
 
@@ -370,6 +373,13 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 	public void mousePressed(MouseEvent e) {
 		pressedAt = getLocation();
 		super.mousePressed(e);
+	}
+
+	@Override
+	public void mouseDragged(MouseEvent e) {
+		if (host.canMove()) {
+			super.mouseDragged(e);
+		}
 	}
 
 	@Override

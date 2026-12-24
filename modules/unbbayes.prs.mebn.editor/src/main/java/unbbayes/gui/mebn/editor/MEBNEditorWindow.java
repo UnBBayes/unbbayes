@@ -8,6 +8,7 @@ import javax.swing.JInternalFrame;
 import javax.swing.plaf.basic.BasicHTML;
 
 import unbbayes.controller.mebn.MEBNController;
+import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.UnBBayesFrame;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.io.BaseIO;
@@ -38,6 +39,7 @@ public class MEBNEditorWindow extends UnBBayesModule {
 	public MEBNEditorWindow(MultiEntityBayesianNetwork model) {
 		super(asText(model.getName()));
 		editor = new MEBNEditor(model, this::openExample, this::openInClassicEditor);
+		editor.setOpenAnswer(this::openAnswer);
 		setLayout(new BorderLayout());
 		add(editor, BorderLayout.CENTER);
 		setResizable(true);
@@ -61,7 +63,12 @@ public class MEBNEditorWindow extends UnBBayesModule {
 
 		@Override
 		public void save(File output, Graph net) throws IOException {
-			editor.applyTables();
+			if (!editor.savesNow()) {
+				throw new IOException(words.get("saveWaits")); // the main window shows it
+			}
+			if (!editor.isPaused()) { // else nothing is typed that isn't in the model: that was asked before the question
+				editor.applyTables();
+			}
 			Runnable undo = editor.writeShownPlaces();
 			boolean saved = false;
 			try {
@@ -111,6 +118,20 @@ public class MEBNEditorWindow extends UnBBayesModule {
 	/** @return the editor in this window */
 	public MEBNEditor getEditor() {
 		return editor;
+	}
+
+	@Override
+	public void setFile(File file) {
+		super.setFile(file);
+		editor.setFileName(file == null ? null : file.getName());
+	}
+
+	private void openAnswer(NetworkWindow answer) {
+		UnBBayesFrame main = getUnbbayesFrame();
+		if (main != null) {
+			main.addWindow(answer);
+			answer.setVisible(true);
+		}
 	}
 
 	private void openExample() {

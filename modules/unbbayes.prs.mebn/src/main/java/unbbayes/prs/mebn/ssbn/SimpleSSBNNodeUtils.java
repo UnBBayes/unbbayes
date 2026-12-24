@@ -27,6 +27,14 @@ import unbbayes.util.Debug;
 public class SimpleSSBNNodeUtils {
 	
 	public static Map<SimpleSSBNNode, SSBNNode> correspondencyMap;
+
+	/**
+	 * Lets go of the nodes of the last translation, which would keep their model in memory until the next query (#2880). To call when a query
+	 * has ended: nothing reads them after that.
+	 */
+	public static void forgetNodes() {
+		correspondencyMap = null;
+	}
 	
 	/**
 	 * Translate the SimpleSSBNNode's for the SSBNNode and add the informations 

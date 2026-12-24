@@ -251,7 +251,7 @@ class EvidenceTree extends JPanel {
 		JPopupMenu menuOf(Object element) {
 			JPopupMenu menu = new JPopupMenu();
 			menu.setName("evidenceMenu");
-			JMenuItem show = new JMenuItem(words.get("showOnCanvas"));
+			JMenuItem show = Pause.stays(new JMenuItem(words.get("showOnCanvas")));
 			show.setName("showOnCanvas");
 			show.addActionListener(e -> commands.showOnCanvas((ResidentNode) element));
 			menu.add(show);
