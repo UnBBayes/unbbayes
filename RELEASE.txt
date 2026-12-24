@@ -19,6 +19,7 @@ Number	Request ID	Summary
 7	2617		CSVMultiEvidenceIO's appendEvidenceDataByColumn and mergeEvidenceDataByColumn write large files faster. They wrote every value to the disk on its own; the files are the same.
 8	3069		UnBBayes Assistant: when you ask for a network and leave the numbers to it, the assistant checks that the network is finished: a small model that stops early is sent back to fill in the missing tables.
 9	2271		UnBBayes Assistant: a request to build a network with a larger table no longer ends with a question about the numbers, unless you asked to give or check them.
+10	3154		UnBBayes Assistant: it asks Ollama for the context it needs, 32,768 tokens. On a computer with less than 24 GiB of graphics memory, Ollama read only 4,096 tokens and dropped the rest without saying so, so a build could stop after one node. A request that is still cut, or a model that doesn't fit in memory, now stops with a message that says what to do. Tried on a Mac with 128 GB; not on Windows or Linux, nor on a computer where the model does not fit in memory.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
