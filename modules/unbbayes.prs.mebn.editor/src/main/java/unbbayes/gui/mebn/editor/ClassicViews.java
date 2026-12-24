@@ -155,6 +155,13 @@ class ClassicViews {
 		return typed;
 	}
 
+	/** Turns off what is in the open table windows. @param why the tooltip; null turns it on */
+	void pauseTables(String why) {
+		for (JFrame table : openTables().values()) {
+			Pause.apply(table.getRootPane(), why);
+		}
+	}
+
 	/** Puts what was typed in a table's window in the model, as the window's own button does. */
 	void keepTable(ResidentNode node, String text) {
 		controller().saveCPT(node, text);

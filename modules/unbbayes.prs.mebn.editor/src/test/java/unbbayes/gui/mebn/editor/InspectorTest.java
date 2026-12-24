@@ -398,8 +398,12 @@ public class InspectorTest {
 
 	@Test
 	public void nothingChangesWhileEditingIsPaused() throws Exception {
-		on(() -> editor.setEditingPaused(true));
 		click("editArguments");
+		on(() -> {
+			editor.setEditingPaused(true);
+			assertFalse("the page is off", find("moveDown").isEnabled());
+			find("moveDown").setEnabled(true); // the command checks it too
+		});
 		click("moveDown", 0);
 		assertEquals(Arrays.asList("s", "t"), names(danger.getOrdinaryVariableList()));
 		assertNotNull(said());
