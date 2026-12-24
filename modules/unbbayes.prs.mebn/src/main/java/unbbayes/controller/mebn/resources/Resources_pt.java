@@ -44,6 +44,12 @@ public class Resources_pt extends ControllerResources_pt {
 		{"engineHolderKnowledgeBase", "a base de conhecimento de {0}"},
 		{"engineHolderHeadless", "uma pergunta de um script ou plug-in"},
 
+		/* No answer for the findings (#3185); the core's network window says the same */
+		{"impossibleFindings", "Estas evid\u00eancias n\u00e3o podem ser todas verdadeiras: juntas, elas t\u00eam probabilidade 0 neste modelo. Remova ou mude uma delas."},
+		{"tooImprobableFindings", "Estas evid\u00eancias s\u00e3o t\u00e3o improv\u00e1veis juntas que o UnBBayes n\u00e3o consegue calcular uma resposta. Remova ou mude algumas delas."},
+		{"numbersWithoutFindings", "At\u00e9 l\u00e1, os outros n\u00f3s mostram suas probabilidades sem nenhuma evid\u00eancia."},
+		{"statusWithoutFindings", "Sem resposta para estas evid\u00eancias. Os n\u00fameros mostrados n\u00e3o as incluem."},
+
 		/* Exceptions MEBN */
 		{"withoutMFrag", "Nenhuma MFrag encontrada"}, 
 		

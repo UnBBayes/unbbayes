@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -35,7 +37,19 @@ class AuthorizerTest {
 	private static final Caller LINK = caller(Kind.LINK, ANA);
 	private static final Caller OPERATOR = caller(Kind.ADMIN, "");
 
-	private final NetworkService networks = new NetworkService(new InMemoryOpLog(), new CoreSetup(), 64);
+	/** What happens once, just before an owner token is next looked up; null for nothing. */
+	private Runnable beforeToken;
+	private final NetworkService networks = new NetworkService(new InMemoryOpLog() {
+		@Override
+		public Optional<String> ownerHash(String networkId) {
+			Runnable now = beforeToken;
+			beforeToken = null;
+			if (now != null) {
+				now.run();
+			}
+			return super.ownerHash(networkId);
+		}
+	}, new CoreSetup(), 64);
 	private final Authorizer on = authorizer("on");
 
 	private Authorizer authorizer(String mode) {
@@ -146,6 +160,140 @@ class AuthorizerTest {
 		assertThrows(LimitExceededException.class, () -> on.requireManager(OTHER, mine, null));
 		// a legacy network's token is the service's to check, after its rate limit
 		assertEquals(Authorizer.Proof.TOKEN, on.requireManager(OWNER, networks.create(), null));
+	}
+
+	/** "ok", or the code of the refusal. */
+	private String claim(Authorizer authorizer, Caller caller, String id, String token) {
+		try {
+			authorizer.claim(caller, id, token);
+			return "ok";
+		} catch (LimitExceededException e) {
+			return e.getCode();
+		}
+	}
+
+	@Test
+	void onlyASignedInTokenHolderClaimsANetwork() {
+		networks.setAdminToken("operator-secret");
+		for (Ownership from : new Ownership[] { Ownership.LEGACY, Ownership.TOKEN_ONLY }) {
+			boolean legacy = from == Ownership.LEGACY;
+			String id = networks.create(null, from);
+			String token = networks.issueOwnerToken(id);
+			// the link alone does not make it theirs, nor does another network's token or the operator's
+			for (String wrong : new String[] { null, "", "wrong", "operator-secret" }) {
+				assertEquals(legacy ? "not_owner" : "unknown_network", claim(on, OWNER, id, wrong));
+			}
+			assertEquals("login_required", claim(on, NOBODY, id, token));
+			assertEquals("login_required", claim(on, GUEST, id, token));
+			assertEquals(from, networks.ownership(id).orElseThrow());
+
+			assertEquals("ok", claim(on, OWNER, id, token));
+			assertEquals(Ownership.ofUser(UUID.fromString(ANA)), networks.ownership(id).orElseThrow());
+			assertEquals("ok", claim(on, OWNER, id, token), "again does nothing");
+			assertEquals("unknown_network", claim(on, OTHER, id, token), "it is taken, and hidden");
+			check(id, NOBODY, token, "unknown_network", "unknown_network", "unknown_network");
+		}
+	}
+
+	/** The other claim lands after this one read whose the network is, and before it looks at the token, which is gone then. */
+	@Test
+	void ofTwoClaimsAtOnceTheSameAccountsBothSucceedAndAStrangersFails() {
+		for (Ownership from : new Ownership[] { Ownership.LEGACY, Ownership.TOKEN_ONLY }) {
+			for (Caller winner : new Caller[] { OWNER, OTHER }) {
+				String id = networks.create(null, from);
+				String token = networks.issueOwnerToken(id);
+				beforeToken = () -> assertEquals("ok", claim(on, winner, id, token));
+				assertEquals(winner == OWNER ? "ok" : "unknown_network", claim(on, OWNER, id, token), from + " " + winner);
+				assertEquals(Ownership.ofUser(UUID.fromString(winner.principalId())), networks.ownership(id).orElseThrow());
+			}
+		}
+	}
+
+	private static final Instant GRACE_END = Instant.parse("2030-01-31T00:00:00Z");
+
+	/** With a date for the end of the grace period, at this time. */
+	private Authorizer at(String mode, Instant now) {
+		Authorizer ret = new Authorizer(new AuthProperties(new MockEnvironment().withProperty("unbbayes.web.auth.mode", mode)
+				.withProperty("unbbayes.web.auth.legacy-grace-end", GRACE_END.toString())), networks);
+		ret.setClock(() -> now);
+		return ret;
+	}
+
+	@Test
+	void aLegacyNetworkOpensByItsLinkUntilTheGracePeriodEnds() {
+		String id = networks.create();
+		String token = networks.issueOwnerToken(id);
+		String own = networks.create(null, Ownership.ofUser(UUID.fromString(ANA)));
+		Authorizer before = at("on", GRACE_END.minusMillis(1));
+		assertEquals("ok", ask(before, NOBODY, id, Need.EDIT, null));
+		assertEquals(Optional.of(GRACE_END), before.linkEnds(id));
+		assertEquals(Optional.empty(), before.linkEnds(own));
+		assertEquals(Optional.empty(), before.linkEnds("no-such-network"));
+		assertEquals(Optional.empty(), on.linkEnds(id), "no date is set");
+
+		Authorizer after = at("on", GRACE_END);
+		assertEquals(Optional.empty(), after.linkEnds(id));
+		for (Need need : Need.values()) {
+			for (Caller anyone : new Caller[] { NOBODY, OWNER, GUEST, LINK }) {
+				assertEquals("unknown_network", ask(after, anyone, id, need, null), need + " " + anyone.kind());
+				assertEquals("unknown_network", ask(after, anyone, id, need, "wrong"), need + " " + anyone.kind());
+			}
+			assertEquals("ok", ask(after, OPERATOR, id, need, null));
+		}
+		// its maker reads it, and does the rest once it is theirs
+		assertEquals("ok", ask(after, NOBODY, id, Need.READ, token));
+		assertEquals("login_required", ask(after, NOBODY, id, Need.EDIT, token));
+		assertEquals("forbidden_role", ask(after, OWNER, id, Need.MANAGE, token));
+		assertThrows(LimitExceededException.class, () -> after.requireManager(NOBODY, id, null));
+		assertEquals(Authorizer.CLAIM_IT,
+				assertThrows(LimitExceededException.class, () -> after.requireManager(OWNER, id, token)).getHint());
+		assertEquals("ok", ask(after, OWNER, own, Need.MANAGE, null));
+
+		// nothing was converted: a later date, or sign-in off, opens it again
+		assertEquals("ok", ask(on, NOBODY, id, Need.EDIT, null));
+		assertEquals("ok", ask(at("off", GRACE_END), NOBODY, id, Need.EDIT, null));
+	}
+
+	@Test
+	void afterTheGracePeriodTheTokenHolderClaimsANetworkEvenDeletedUntilThePurge() {
+		Authorizer after = at("on", GRACE_END.plusSeconds(1));
+		for (boolean deleted : new boolean[] { false, true }) {
+			String id = networks.create();
+			String token = networks.issueOwnerToken(id);
+			if (deleted) {
+				networks.delete(id);
+			}
+			assertEquals("unknown_network", claim(after, OWNER, id, null));
+			assertEquals("login_required", claim(after, NOBODY, id, token));
+			assertEquals("ok", claim(after, OWNER, id, token));
+			assertTrue(networks.exists(id), "live, also if it had been deleted");
+			assertEquals(Ownership.ofUser(UUID.fromString(ANA)), networks.ownership(id).orElseThrow());
+			assertEquals("ok", claim(after, OWNER, id, token), "again does nothing");
+			assertEquals("unknown_network", claim(after, OTHER, id, token));
+		}
+		// one made over MCP is no legacy network: whoever deleted it meant to
+		String agents = networks.create(null, Ownership.TOKEN_ONLY);
+		String token = networks.issueOwnerToken(agents);
+		networks.delete(agents);
+		assertEquals("deleted_network", claim(after, OWNER, agents, token));
+		networks.setRetention(java.time.Duration.ZERO);
+		String purged = networks.create();
+		String purgedToken = networks.issueOwnerToken(purged);
+		networks.delete(purged);
+		assertEquals("unknown_network", claim(after, OWNER, purged, purgedToken));
+	}
+
+	@Test
+	void someNetworksCannotBeClaimed() {
+		String guests = networks.create(null, Ownership.ofGuest(GUEST.principalId()));
+		assertEquals("unknown_network", claim(on, OWNER, guests, networks.issueOwnerToken(guests)));
+		assertEquals("unknown_network", claim(on, OWNER, UUID.randomUUID().toString(), "x"));
+		String deleted = networks.create();
+		String token = networks.issueOwnerToken(deleted);
+		networks.delete(deleted, null, token);
+		assertEquals("deleted_network", claim(on, OWNER, deleted, token));
+		String plain = networks.create();
+		assertEquals("not_allowed", claim(authorizer("off"), NOBODY, plain, networks.issueOwnerToken(plain)));
 	}
 
 	@Test

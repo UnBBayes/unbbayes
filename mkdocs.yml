@@ -144,6 +144,7 @@ nav:
           - Abrir e salvar outros formatos com a API: pt/formatos-de-arquivo-api.md
           - Tomar uma decisão com um diagrama de influência: pt/diagramas-de-influencia.md
           - Tomar uma decisão com um diagrama de influência com a API: pt/diagramas-de-influencia-api.md
+          - Veja quão certa é uma resposta: pt/respostas-em-intervalo.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
           - Aprender uma rede a partir de dados com a API: pt/aprendizagem-api.md
           - Atualizar uma rede com dados novos: pt/aprendizagem-incremental.md
@@ -198,13 +199,18 @@ nav:
           - Por que seus números mudaram: pt/por-que-seus-numeros-mudaram.md
           - Seu primeiro plug-in, nomes traduzidos e ícones: pt/primeiro-plugin.md
           - Avaliar uma rede: pt/avaliacao.md
+          - Algoritmos de inferência e de aprendizagem: pt/algoritmos.md
+          - Onde o UnBBayes guarda suas configurações: pt/configuracao.md
           - O que editar faz com as tabelas: pt/editar-tabelas.md
           - Usar o UnBBayes como biblioteca Java: pt/biblioteca-java.md
+          - Como contribuir: pt/contribuir.md
           - Arquitetura: pt/arquitetura.md
           - Plug-ins: pt/plugins.md
+          - Como citar o UnBBayes: pt/como-citar.md
           - História: pt/historia.md
           - Novidades:
               - pt/novidades/index.md
+              - pt/novidades/4.51.0.md
               - pt/novidades/4.50.0.md
               - pt/novidades/4.48.85.md
               - pt/novidades/4.38.64.md
@@ -220,6 +226,7 @@ nav:
       - Open and save other formats with the API: tutorials/file-formats-tutorial-api.md
       - Make a decision with an influence diagram: tutorials/influence-diagrams.md
       - Make a decision with the API: tutorials/influence-diagrams-api.md
+      - See how sure an answer is: tutorials/interval-answers.md
       - Learn a network from data: tutorials/learning.md
       - Learn a network from data with the API: tutorials/learning-api.md
       - Update a network with new data: tutorials/incremental-learning.md
@@ -287,6 +294,7 @@ nav:
       - Monte Carlo samples: wiki/a-tutorial-on-how-to-create-monte-carlo-samples.md
   - Developer:
       - developer/index.md
+      - Contributing: developer/contributing.md
       - Using UnBBayes as a library: developer/library.md
       - Using UnBBayes as API (wiki): wiki/using-unbbayes-as-api.md
       - Architecture: developer/architecture.md
@@ -316,6 +324,7 @@ nav:
       - reference/index.md
       - File formats: reference/file-formats.md
       - Inference and learning algorithms: reference/algorithms.md
+      - Where UnBBayes keeps your settings: reference/configuration.md
       - Download a model from the gallery: gallery/index.md
       - Gallery models: gallery/list.md
   - Design:
@@ -338,6 +347,8 @@ nav:
       - Core 5.0 windows: design/core-5.md
       - MEBN editor 2.0: design/mebn-editor-2.md
       - MEBN Learning 0.3.0: design/mebn-learning-0.3.md
+      - Learning 2.0: design/learning-2.md
+      - What Java 21 and 25 break: design/java-21-inventory.md
       - MEBN on Java 21 and 25: design/mebn-java-21-25.md
       - Interval answers: design/interval-answers.md
       - LPD 2 and numeric nodes: design/lpd2.md
@@ -367,6 +378,7 @@ nav:
       - History: project/history.md
       - What's new:
           - project/whats-new/index.md
+          - project/whats-new/4.51.0.md
           - project/whats-new/4.50.0.md
           - project/whats-new/4.48.85.md
           - project/whats-new/4.38.64.md

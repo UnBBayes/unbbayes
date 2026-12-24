@@ -195,8 +195,8 @@ public final class HeadlessMebn {
 
 		/**
 		 * @return the precision of {@link #getMarginals()}: {@code float32}, the junction tree's, for nearly every answer, or
-		 *         {@code float64} when the floats were more than 1e-5 away from the double-precision pass, or gave no posterior,
-		 *         and the answer is that pass's (#2792, #2926)
+		 *         {@code float64} when the floats were more than 1e-5 away from the double-precision pass, gave 0 for a state that
+		 *         it finds possible, or gave no posterior, and the answer is that pass's (#2792, #2926, #3190)
 		 */
 		public String getPrecision() {
 			return precision;
@@ -260,11 +260,18 @@ public final class HeadlessMebn {
 		private final String node;
 		private final List<String> variables;
 		private final float[] cells;
+		private final boolean helper;
 
-		NodeTable(String node, List<String> variables, float[] cells) {
+		NodeTable(String node, List<String> variables, float[] cells, boolean helper) {
 			this.node = node;
 			this.variables = Collections.unmodifiableList(variables);
 			this.cells = cells;
+			this.helper = helper;
+		}
+
+		/** @return whether this is a helper node, which the model does not have: see {@link Result#getHelperNodes()} */
+		public boolean isHelper() {
+			return helper;
 		}
 
 		/** @return the SSBN node's name, such as {@code DangerToSelf__ST0_T0} */
@@ -300,6 +307,7 @@ public final class HeadlessMebn {
 		private final boolean pruningRan;
 		private final boolean doublePosterior;
 		private final int ssbnNodes;
+		private final int helperNodes;
 		private final int largestClique;
 		private final long largestCliqueCells;
 		private final long totalCells;
@@ -309,12 +317,13 @@ public final class HeadlessMebn {
 		private final String findingsSha256;
 		private SortedMap<String, NodeTable> nodeTables = Collections.unmodifiableSortedMap(new TreeMap<String, NodeTable>());
 
-		Result(List<Answer> answers, boolean pruningRan, boolean doublePosterior, int ssbnNodes, int largestClique, long largestCliqueCells,
-				long totalCells, Model model, String findingsSha256) {
+		Result(List<Answer> answers, boolean pruningRan, boolean doublePosterior, int ssbnNodes, int helperNodes, int largestClique,
+				long largestCliqueCells, long totalCells, Model model, String findingsSha256) {
 			this.answers = Collections.unmodifiableList(answers);
 			this.pruningRan = pruningRan;
 			this.doublePosterior = doublePosterior;
 			this.ssbnNodes = ssbnNodes;
+			this.helperNodes = helperNodes;
 			this.largestClique = largestClique;
 			this.largestCliqueCells = largestCliqueCells;
 			this.totalCells = totalCells;
@@ -357,9 +366,17 @@ public final class HeadlessMebn {
 			return doublePosterior;
 		}
 
-		/** @return the number of nodes of the SSBN */
+		/** @return the number of nodes of the SSBN, without the {@link #getHelperNodes() helper nodes} */
 		public int getSsbnNodes() {
 			return ssbnNodes;
+		}
+
+		/**
+		 * @return the number of helper nodes that the network has besides the nodes of the model, because a node's table would have been
+		 *         over the budget (#2593); 0 for most SSBNs
+		 */
+		public int getHelperNodes() {
+			return helperNodes;
 		}
 
 		/** @return the number of variables in the largest clique of the SSBN's junction tree */
@@ -399,7 +416,7 @@ public final class HeadlessMebn {
 
 		/**
 		 * @return the result as JSON: {@code {"precision":..,"algorithm":..,"pruningRan":..,"ssbn":{"nodes":n,"largestClique":c,
-		 *         "largestCliqueCells":..,"totalCells":..},"provenance":{"engineVersion":..,"buildId":..,"modelSha256":..,
+		 *         "largestCliqueCells":..,"totalCells":..}, and "helperNodes":h after "nodes" if there are any (#2593),"provenance":{"engineVersion":..,"buildId":..,"modelSha256":..,
 		 *         "knowledgeBaseSha256":..,"findingsSha256":..},"answers":[{"node":..,"arguments":[..],"ssbnNode":..,
 		 *         "states":[..],"marginals":[..],"precision":..}]}}; marginals are the float32 values written in their shortest
 		 *         decimal form, unless the answer's own precision is float64 (#2792)
@@ -409,7 +426,8 @@ public final class HeadlessMebn {
 			sb.append("{\"precision\":").append(quote(PRECISION)).append(",\"algorithm\":").append(quote(ALGORITHM))
 					.append(",\"pruningRan\":").append(pruningRan)
 					.append(",\"doublePosterior\":").append(doublePosterior ? quote(DOUBLE_LABEL) : "null")
-					.append(",\"ssbn\":{\"nodes\":").append(ssbnNodes).append(",\"largestClique\":").append(largestClique)
+					.append(",\"ssbn\":{\"nodes\":").append(ssbnNodes)
+					.append(helperNodes > 0 ? ",\"helperNodes\":" + helperNodes : "").append(",\"largestClique\":").append(largestClique)
 					.append(",\"largestCliqueCells\":").append(largestCliqueCells).append(",\"totalCells\":").append(totalCells)
 					.append("},\"provenance\":{\"engineVersion\":").append(quote(engineVersion()))
 					.append(",\"buildId\":").append(quote(buildId)).append(",\"modelSha256\":").append(quote(modelSha256))
@@ -899,7 +917,7 @@ public final class HeadlessMebn {
 	/**
 	 * The Laskey generator with the parameters of the GUI's query: initialise, build, prune (unless switched off), generate the
 	 * tables. With a cell cap, the tables are not generated when one of them alone would pass the cap (#2477): see
-	 * {@link #largestFamily(SSBN, long)}.
+	 * {@link #largestFamily(SSBN, long, CountingChains)}.
 	 *
 	 * @param prune    whether the SSBN step prunes
 	 * @param maxCells the call's {@link Options#maxCells(long)}; 0 for no cap
@@ -912,16 +930,22 @@ public final class HeadlessMebn {
 		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
 		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(parameters) {
 			@Override
-			protected void buildLocalDistribution(SSBN ssbn) throws MEBNException, SSBNNodeGeneralException {
+			protected void checkTables(SSBN ssbn, CountingChains chains) throws SSBNTableTooLargeException {
 				// Filling the tables is the step that cannot be stopped and may run for hours: a node whose own table would
 				// pass the cap is refused before it starts, since the clique that holds that table would pass it anyway.
+				// A node with a counting chain (#2593) never gets that table.
 				if (maxCells > 0) {
-					String refused = largestFamily(ssbn, maxCells);
+					String refused = largestFamily(ssbn, maxCells, chains);
 					if (refused != null) {
 						throw new FamilyTooLarge(refused);
 					}
 				}
-				super.buildLocalDistribution(ssbn);
+				super.checkTables(ssbn, chains);
+			}
+
+			@Override
+			protected boolean isAbleToUseCountingChains() {
+				return isUsingOwnTableStep(); // only the check above differs from the generator itself
 			}
 		};
 		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
@@ -948,20 +972,23 @@ public final class HeadlessMebn {
 	 *
 	 * @param ssbn     the SSBN after the structure step, with its simple nodes
 	 * @param maxCells the cap, more than 0
-	 * @return a message that names the first node over the cap and its size, or null when every table fits
+	 * @param chains   the chains of the SSBN: a node with one never gets its full table (#2593); null for none
+	 * @return a message that names the first node over the cap, its size and why it has no chain, or null when every table fits
 	 */
-	static String largestFamily(SSBN ssbn, long maxCells) {
+	static String largestFamily(SSBN ssbn, long maxCells, CountingChains chains) {
 		for (SimpleSSBNNode node : ssbn.getSimpleSsbnNodeList()) {
 			long cells = states(node);
 			for (SimpleSSBNNode parent : node.getParents()) {
 				cells = saturatedProduct(cells, states(parent));
 			}
-			if (cells > maxCells) {
+			if (cells > maxCells && (chains == null || chains.getChain(node) == null)) {
+				String reason = chains == null ? null : chains.getReason(node);
 				// the same words as the clique check of answers(), "N cells (V variables)": the node and its parents
 				return "The table of SSBN node " + node + " has "
 						+ (cells == Long.MAX_VALUE ? "more than " + Long.MAX_VALUE : String.valueOf(cells))
 						+ " cells (" + (node.getParents().size() + 1) + " variables), more than the cap of " + maxCells
-						+ "; it was refused before it was built";
+						+ "; it was refused before it was built"
+						+ (reason == null ? "" : "." + SSBNTableBudget.noChain(reason));
 			}
 		}
 		return null;
@@ -999,10 +1026,14 @@ public final class HeadlessMebn {
 		return false;
 	}
 
-	/** @return whether a marginal is more than {@link #FLOAT_TOLERANCE} from the pass's, or not a number */
+	/**
+	 * @return whether the double-precision pass must give the answer: a float marginal is more than {@link #FLOAT_TOLERANCE} from the
+	 *         pass's, or not a number, or 0 for a state that the pass says is possible (#3190). Such a zero is within the tolerance, but
+	 *         it says "impossible", and its logarithm is minus infinity
+	 */
 	private static boolean differs(double[] marginals, double[] exact) {
 		for (int i = 0; i < marginals.length; i++) {
-			if (!(Math.abs(marginals[i] - exact[i]) <= FLOAT_TOLERANCE)) {
+			if (!(Math.abs(marginals[i] - exact[i]) <= FLOAT_TOLERANCE) || marginals[i] == 0 && exact[i] > 0) {
 				return true;
 			}
 		}
@@ -1172,16 +1203,17 @@ public final class HeadlessMebn {
 			}
 			answers.add(new Answer(q.node, q.arguments, node.getName(), states, marginals, doubleMarginals, doubleError, precision));
 		}
-		Result result = new Result(answers, opt.prune, opt.doublePosterior, net.getNodeCount(), largest, largestCells, totalCells, model,
+		Result result = new Result(answers, opt.prune, opt.doublePosterior, net.getNodeCount() - ssbn.getHelperNodes().size(),
+				ssbn.getHelperNodes().size(), largest, largestCells, totalCells, model,
 				findingsHash);
 		if (opt.nodeTables) {
-			result.nodeTables = Collections.unmodifiableSortedMap(nodeTables(net));
+			result.nodeTables = Collections.unmodifiableSortedMap(nodeTables(net, ssbn.getHelperNodes()));
 		}
 		return result;
 	}
 
 	/** The table of every probabilistic node of the network, by node name (#2012). */
-	private static SortedMap<String, NodeTable> nodeTables(ProbabilisticNetwork net) {
+	private static SortedMap<String, NodeTable> nodeTables(ProbabilisticNetwork net, java.util.Set<Node> helpers) {
 		SortedMap<String, NodeTable> tables = new TreeMap<String, NodeTable>();
 		for (Node n : net.getNodes()) {
 			if (!(n instanceof ProbabilisticNode)) {
@@ -1198,7 +1230,7 @@ public final class HeadlessMebn {
 			for (int i = 0; i < cells.length; i++) {
 				cells[i] = cpt.getValue(i);
 			}
-			tables.put(n.getName(), new NodeTable(n.getName(), variables, cells));
+			tables.put(n.getName(), new NodeTable(n.getName(), variables, cells, helpers.contains(n)));
 		}
 		return tables;
 	}

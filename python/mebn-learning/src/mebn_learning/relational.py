@@ -102,6 +102,20 @@ class RawDatabase:
     inputs: dict[str, str] = field(default_factory=dict)  # file read -> its sha256, checked against a declaration
 
 
+@dataclass(frozen=True)
+class Column:
+    """What the preprocessing decided about one column. It is recorded while the column is prepared, so whoever shows it
+    (``owndata.py``) shows what the learner gets."""
+
+    table: str
+    column: str
+    kind: str  # one of _KINDS
+    reason: str  # a code: the ones of _classify, "key", "link" or "one-group"
+    learned: bool
+    cuts: tuple[float, ...] = ()  # numeric: group i holds the values up to cuts[i]
+    merged: tuple[str, ...] = ()  # categorical: the values in "other", the most frequent of the training rows first
+
+
 @dataclass
 class Loaded:
     """A database in the learner's data model, with what was done to get there."""
@@ -116,6 +130,7 @@ class Loaded:
     row_counts: dict[str, int]  # table -> rows (= entities of the type)
     notes: list[dict]  # {table, column, action, reason}
     dates: dict[str, dict[str, list]] = field(default_factory=dict)  # table -> date column -> raw values
+    columns: list[Column] = field(default_factory=list)  # every column of every table, in the order they were read
 
 
 # --------------------------------------------------------------------------------------
@@ -585,36 +600,31 @@ def _to_float(v) -> float | None:
         return None
 
 
-def _classify(table: str, col: str, cells: list, declared: str | None, rules: Rules) -> tuple[str, str]:
-    """The kind of a non-key column and the reason, applying the plan's drop rules."""
+def _classify(table: str, col: str, cells: list, declared: str | None, rules: Rules) -> tuple[str, str, str]:
+    """The kind of a non-key column, the reason in words and the reason as a code, applying the plan's drop rules."""
     present = [v for v in cells if not _is_missing(v)]
     n_missing = len(cells) - len(present)
     if declared:
-        return declared, "declared in the schema file"
+        return declared, "declared in the schema file", "declared"
     if len({str(v) for v in present}) + (1 if n_missing else 0) <= 1:
-        return "drop", "one value only (constant)"
+        return "drop", "one value only (constant)", "one-value" if present else "all-empty"
     nums = [_to_float(v) for v in present]
     if present and all(x is not None for x in nums):
         distinct = len(set(nums))
         integral = all(float(x).is_integer() for x in nums)  # type: ignore[arg-type]
         if integral and distinct == len(present) and len(present) > 1 and re.search(r"(^|_)id$", col, re.IGNORECASE):
-            return "id", "integer column named like an identifier, unique per row"
-        return (
-            ("categorical", "numeric with few distinct values: one state each")
-            if distinct <= rules.max_plain
-            else (
-                "numeric",
-                "numeric",
-            )
-        )
+            return "id", "integer column named like an identifier, unique per row", "identifier"
+        if distinct <= rules.max_plain:
+            return "categorical", "numeric with few distinct values: one state each", "few-numbers"
+        return "numeric", "numeric", "numbers"
     strs = [str(v) for v in present]
     if all(_DATE.match(s.strip()) for s in strs):
-        return "date", "dates are dropped (kept only to order a split)"
+        return "date", "dates are dropped (kept only to order a split)", "date"
     if strs and sum(len(s) for s in strs) / len(strs) >= 40:
-        return "text", "free text (mean length 40 or more)"
+        return "text", "free text (mean length 40 or more)", "free-text"
     if len(set(strs)) == len(strs) and len(strs) > 1:
-        return "id", "string column with a different value in every row"
-    return "categorical", "categorical"
+        return "id", "string column with a different value in every row", "identifier"
+    return "categorical", "categorical", "values"
 
 
 def _sort_key(label: str):
@@ -641,28 +651,27 @@ def _encode_numeric(cells: list, train: np.ndarray, rules: Rules) -> tuple[np.nd
     return state.astype(np.int64), labels, cuts
 
 
-def _encode_categorical(cells: list, train: np.ndarray, rules: Rules) -> tuple[np.ndarray, list[str]]:
-    """One state per value, or the most frequent values plus "other"; missing gets its own state."""
+def _encode_categorical(cells: list, train: np.ndarray, rules: Rules) -> tuple[np.ndarray, list[str], list[str]]:
+    """One state per value, or the most frequent values plus "other"; missing gets its own state. Also returns the values
+    that are in "other", the most frequent first."""
     strs = [None if _is_missing(v) else _label(v) for v in cells]
     distinct = sorted({s for s in strs if s is not None}, key=_sort_key)
     if len(distinct) <= rules.max_plain:
-        keep = distinct
-        other = False
+        keep, merged = distinct, []
     else:
         counts: dict[str, int] = {}
         for s, t in zip(strs, train, strict=True):
             if s is not None and t:
                 counts[s] = counts.get(s, 0) + 1
         ranked = sorted(distinct, key=lambda s: (-counts.get(s, 0), s))
-        keep = sorted(ranked[: rules.keep_values], key=_sort_key)
-        other = True
-    labels = list(keep) + (["other"] if other else [])
+        keep, merged = sorted(ranked[: rules.keep_values], key=_sort_key), ranked[rules.keep_values :]
+    labels = list(keep) + (["other"] if merged else [])
     index = {s: i for i, s in enumerate(keep)}
     state = np.array([-1 if s is None else index.get(s, len(keep)) for s in strs], dtype=np.int64)
     if (state < 0).any():
         state[state < 0] = len(labels)
         labels.append("missing")
-    return state, labels
+    return state, labels, merged
 
 
 def _label(v) -> str:
@@ -677,13 +686,14 @@ def _label(v) -> str:
 # --------------------------------------------------------------------------------------
 
 
-def _table_order(db: RawDatabase) -> list[str]:
-    """Tables sorted so that referenced tables come first; ties, and the tables of a cycle, go by table name.
+def _table_order(db: RawDatabase, by_name: bool = True) -> list[str]:
+    """Tables sorted so that referenced tables come first; ties, and the tables of a cycle, go by table name (or, for a
+    user's own data, in the order of the source: ``by_name=False``).
 
-    This is the plan's rule (section 2.3), so two schema files that list the same tables in different orders give
+    By name is the plan's rule (section 2.3), so two schema files that list the same tables in different orders give
     the same order. Columns stay in the order of the source.
     """
-    names = sorted(db.tables)
+    names = sorted(db.tables) if by_name else list(db.tables)
     deps = {t: {f.references for f in db.foreign_keys if f.table == t and f.references != t} for t in names}
     out: list[str] = []
     while len(out) < len(names):
@@ -692,12 +702,20 @@ def _table_order(db: RawDatabase) -> list[str]:
     return out
 
 
-def preprocess(db: RawDatabase, rules: Rules = MAIN, train_rows: dict[str, np.ndarray] | None = None) -> Loaded:
+def preprocess(
+    db: RawDatabase,
+    rules: Rules = MAIN,
+    train_rows: dict[str, np.ndarray] | None = None,
+    links: dict[str, np.ndarray | str] | None = None,
+) -> Loaded:
     """Apply the plan's preprocessing and return the database in the learner's data model.
 
     ``train_rows`` maps a table to a boolean mask of its training rows; cut points of numeric columns and the
     ranking of frequent categorical values use only those rows (default: all rows). Raises ``ValueError`` naming
     the table when a foreign key points at a row that does not exist or a key is not unique.
+
+    ``links`` is for a caller that has matched the keys itself (``owndata.py``): for each foreign key's name, the row it
+    points at for every row, or the reason why it isn't used. No key is looked at then. The evaluation never gives it.
     """
     notes: list[dict] = []
 
@@ -736,6 +754,14 @@ def preprocess(db: RawDatabase, rules: Rules = MAIN, train_rows: dict[str, np.nd
         fk_columns[f.table].update(f.columns)
     for f in db.foreign_keys:
         name = f"{f.table}.{'+'.join(f.columns)}"
+        if links is not None:
+            given = links[name]
+            if isinstance(given, str):
+                note(f.table, "+".join(f.columns), "relation skipped", given)
+            else:
+                fks.append(FK(name, f.table, f.references))
+                fk_arrays[name] = np.asarray(given, dtype=np.int64)
+            continue
         if len(f.columns) != 1:
             note(f.table, "+".join(f.columns), "relation skipped", "composite foreign key (not supported)")
             continue
@@ -792,6 +818,7 @@ def preprocess(db: RawDatabase, rules: Rules = MAIN, train_rows: dict[str, np.nd
     values: dict[str, np.ndarray] = {}
     labels: dict[str, list[str]] = {}
     dates: dict[str, dict[str, list]] = {}
+    columns: list[Column] = []
     by_table: dict[str, list[str]] = {t: [] for t in types}
     for t in types:
         raw = db.tables[t]
@@ -804,29 +831,35 @@ def preprocess(db: RawDatabase, rules: Rules = MAIN, train_rows: dict[str, np.nd
         for c in raw.columns:
             if c in key_cols:
                 note(t, c, "dropped", "primary or foreign key (an identifier)")
+                columns.append(Column(t, c, "id", "link" if c in fk_columns[t] else "key", False))
                 continue
-            kind, why = _classify(t, c, raw.data[c], raw.kinds.get(c), rules)
+            kind, why, code = _classify(t, c, raw.data[c], raw.kinds.get(c), rules)
             if kind in ("id", "text", "drop"):
                 note(t, c, "dropped", why)
+                columns.append(Column(t, c, kind, code, False))
                 continue
             if kind == "date":
                 note(t, c, "dropped", why)
+                columns.append(Column(t, c, kind, code, False))
                 dates.setdefault(t, {})[c] = list(raw.data[c])
                 continue
             if kind == "numeric":
                 state, lab, cuts = _encode_numeric(raw.data[c], train, rules)
                 if len(lab) - (1 if lab[-1] == "missing" else 0) < 2:
                     note(t, c, "dropped", "one bin after cutting at the training quantiles")
+                    columns.append(Column(t, c, "drop", "one-group", False))
                     continue
                 note(t, c, "binned", f"{len(cuts) + 1} bins, cut points {[round(x, 6) for x in cuts]}")
+                columns.append(Column(t, c, kind, code, True, cuts=tuple(cuts)))
             else:
-                state, lab = _encode_categorical(raw.data[c], train, rules)
+                state, lab, merged = _encode_categorical(raw.data[c], train, rules)
                 note(
                     t,
                     c,
                     "kept",
                     f"categorical, {len(lab)} states" + (" (most frequent values and other)" if "other" in lab else ""),
                 )
+                columns.append(Column(t, c, kind, code, True, merged=tuple(merged)))
             name = f"{t}.{c}"
             attrs.append(Attr(name, t, len(lab)))
             values[name] = state
@@ -840,4 +873,4 @@ def preprocess(db: RawDatabase, rules: Rules = MAIN, train_rows: dict[str, np.nd
         template_order = list(db.order)
     schema = Schema(list(types), fks, attrs, {})
     skel = Skeleton(dict(n), fk_arrays, {})
-    return Loaded(db.name, rules, schema, template_order, skel, values, labels, dict(n), notes, dates)
+    return Loaded(db.name, rules, schema, template_order, skel, values, labels, dict(n), notes, dates, columns)

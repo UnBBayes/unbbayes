@@ -79,6 +79,29 @@ public class InferenceActionsTest extends ActionTestSupport {
 		fails(ActionException.IMPOSSIBLE_EVIDENCE, "query", "{'evidence': {'Disease': 'yes'}}");
 	}
 
+	/** Findings whose probability is far below the end of a float get the right answer (#2923). */
+	@Test
+	public void extremelyImprobableEvidenceIsAnswered() {
+		StringBuilder nodes = new StringBuilder("{'name': 'T', 'states': ['a', 'b', 'c'], 'cpt': [{'probabilities': [0.2, 0.3, 0.5]}]}");
+		StringBuilder evidence = new StringBuilder();
+		for (int i = 0; i < 180; i++) {
+			StringBuilder rows = new StringBuilder();
+			for (int s = 0; s < 3; s++) {
+				rows.append(s == 0 ? "" : ", ").append("{'given': {'T': '").append("abc".charAt(s)).append("'}, 'probabilities': ")
+						.append(s == i / 60 ? "[0.98, 0.02]}" : "[0.01, 0.99]}");
+			}
+			nodes.append(", {'name': 'R").append(i).append("', 'states': ['y', 'n'], 'parents': ['T'], 'cpt': [")
+					.append(rows).append("]}");
+			evidence.append(i == 0 ? "" : ", ").append("'R").append(i).append("': 'y'");
+		}
+		ok("create_network", "{'name': 'extreme', 'nodes': [" + nodes + "]}");
+		// 60 findings for each state, and 120 against it: together they tell nothing about T
+		double[] answer = posterior(ok("query", "{'evidence': {" + evidence + "}}"), "T");
+		assertEquals(0.2, answer[0], 1e-4);
+		assertEquals(0.3, answer[1], 1e-4);
+		assertEquals("the next query is right", 0.2, posterior(ok("query", null), "T")[0], EPS);
+	}
+
 	/** Bad findings are reported with the node's states in the hint. */
 	@Test
 	public void badFindings() {

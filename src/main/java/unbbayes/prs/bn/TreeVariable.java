@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import unbbayes.prs.INode;
+import unbbayes.prs.hybridbn.ContinuousNode;
 import unbbayes.prs.Node;
 import unbbayes.util.Debug;
 
@@ -29,6 +30,9 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
 
 	/** See {@link #getVectorFinding()}. */
 	private float[] vectorFinding = null;
+
+	/** See {@link #isNegativeFinding()}. */
+	private boolean negativeFinding = false;
 	
 	private List<INode> likelihoodParents = new ArrayList<INode>();
 
@@ -155,11 +159,38 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
         marginalList[index] = value;
     }
     
+    /**
+     * Sets the marginals of all the states.
+     * <p>
+     * Plug-ins from before UnBBayes 4.51.1 restore a "not this state" finding with {@link #addFinding(int)} followed by
+     * the old marginals. So that they still work, a finding on a state becomes "not this state"
+     * ({@link #isNegativeFinding()}) if the new marginal of that state is 0 and another one is above 0. It never works
+     * the other way, and all zeros, which is what impossible evidence leaves, change nothing (#2923). New code must not
+     * rely on this: say which kind it is with {@link #addFinding(int, boolean)}.
+     * @param marginalProbabilities the marginal of each state
+     */
     public void setMarginalProbabilities(float marginalProbabilities[]) {
     	System.arraycopy( marginalProbabilities, 0, marginalList, 0, marginalProbabilities.length);
+    	if (isMarginalsOfNegativeFinding(marginalProbabilities)) {
+    		negativeFinding = true;
+    	}
 //        for (int i = 0; i < getStatesSize(); i++) {
 //            setMarginalAt(i, marginalProbabilities[i]);
 //        }
+    }
+
+    /** @return true if this node has a finding on one state, and the vector is 0 there and above 0 somewhere else */
+    private boolean isMarginalsOfNegativeFinding(float[] vector) {
+    	if (evidence < 0 || evidence >= vector.length || likelihood != null || vectorFinding != null
+    			|| vector[evidence] != 0f || this instanceof ContinuousNode) { // its two numbers are mean and variance
+    		return false;
+    	}
+    	for (float value : vector) {
+    		if (value > 0f) {
+    			return true;
+    		}
+    	}
+    	return false;
     }
 
     /**
@@ -168,6 +199,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     public void resetEvidence() {
         evidence = -1;
         vectorFinding = null;
+        negativeFinding = false;
         this.resetLikelihood();
     }
 
@@ -181,6 +213,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     	addFinding(0);
     	setMarginalProbabilities(vector);
     	vectorFinding = vector.clone();
+    	negativeFinding = false; // setMarginalProbabilities takes a likelihood of 0 for the first state for "not"
     }
 
     /**
@@ -189,6 +222,17 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
      */
     public float[] getVectorFinding() {
     	return vectorFinding == null ? null : vectorFinding.clone();
+    }
+
+    /**
+     * Tells the finding "not this state" from "this state". The node remembers it, because the marginals can't tell:
+     * they hold the finding only until the next propagation, and after an impossible observation all of them are 0
+     * (#2923).
+     * @return true if the evidence says that the node is <b>not</b> in the state {@link #getEvidence()}; false for any
+     *         other evidence, and without evidence
+     */
+    public boolean isNegativeFinding() {
+    	return negativeFinding && hasEvidence() && !hasLikelihood();
     }
 
 
@@ -256,6 +300,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
 //        setMarginalProbabilities(likelihood);
         evidence = stateIndex;
         vectorFinding = null;
+        negativeFinding = isNegative;
         for (int i = 0; i < getStatesSize(); i++) {
         	// if not isNegative, set marginal to 1 if stateindex == i; 0 otherwise.
         	// if isNegative, set marginal to 0 if stateindex == i; 1 otherwise.
@@ -291,6 +336,7 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     public void addLikeliHood(float likelihood[], final List<INode> dependencies) {
     	this.likelihood = likelihood;
     	this.vectorFinding = null;
+    	this.negativeFinding = false;
     	if (dependencies != null) {
     		this.setLikelihoodParents(new ArrayList<INode>(dependencies));
     	} else {

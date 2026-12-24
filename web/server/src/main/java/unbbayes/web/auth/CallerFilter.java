@@ -14,10 +14,13 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import unbbayes.web.limits.ClientAddress;
+import unbbayes.web.rest.ApiV1;
 
 /**
  * Resolves the {@link Caller} once per HTTP request and keeps it in the request attribute {@link #ATTRIBUTE}
- * (design docs/design/web-login.md §2). A browser whose session holds a sign-in is that {@link Caller.Kind#USER};
+ * (design docs/design/web-login.md §2). A browser whose session holds a sign-in is that {@link Caller.Kind#USER}; one
+ * with a guest cookie is that {@link Caller.Kind#GUEST}, and using the editor renews the cookie (#1348). The
+ * public API ({@link ApiV1}) is for accounts and tokens only (design §4), so to it a guest is nobody;
  * everyone else, and everyone with {@code auth.mode=off}, is anonymous. Limits are keyed on the client's address
  * either way. It runs after Spring Security's chain, and so after the session is available.
  */
@@ -33,8 +36,11 @@ public class CallerFilter extends OncePerRequestFilter {
 
 	private final boolean trustProxy;
 	private final AuthProperties auth;
+	private final GuestCookies guests;
 
-	public CallerFilter(@Value("${unbbayes.web.trust-proxy:false}") boolean trustProxy, AuthProperties auth) {
+	public CallerFilter(@Value("${unbbayes.web.trust-proxy:false}") boolean trustProxy, AuthProperties auth,
+			GuestCookies guests) {
+		this.guests = guests;
 		this.trustProxy = trustProxy;
 		this.auth = auth;
 	}
@@ -52,6 +58,15 @@ public class CallerFilter extends OncePerRequestFilter {
 		if (signedIn != null) {
 			caller = new Caller(Caller.Kind.USER, signedIn.userId().toString(), signedIn.displayName(),
 					caller.clientKey(), Set.of());
+		} else {
+			String guest = ApiV1.isV1(request) ? null : guests.principal(request).orElse(null);
+			if (guest != null) {
+				caller = GuestCookies.guest(guest, caller.clientKey());
+				// a call or a connection of the editor's; not its files, which caches may share
+				if (request.getServletPath().startsWith("/api/") || request.getServletPath().startsWith("/ws/")) {
+					guests.renew(request, response);
+				}
+			}
 		}
 		request.setAttribute(ATTRIBUTE, caller);
 		chain.doFilter(request, response);

@@ -186,6 +186,40 @@ public class CompilerExpressionTest {
 		fail("no cell for Un");
 	}
 
+	/** After a comma, any name that starts with a lowercase "i" was taken for an "if", and an "IF" in capitals was not (#2951). */
+	@Test
+	public void onlyTheWordIfAfterACommaIsAnIf() throws Exception {
+		assertUn(0.4f, "0.4, i = 0.1, Hi = i, Medium = 0.1, Low = 0.4");
+		assertUn(0.4f, "0.4, iffy = 0.1, Hi = iffy, Medium = 0.1, Low = 0.4");
+		String nested = " any st have ( HarmPotential = true ) [ Un = x ] else [ Un = 1 ] ]";
+		compiler().parse("[ x = 1, if" + nested);
+		compiler().parse("[ x = 1, IF" + nested);
+	}
+
+	/**
+	 * The block of the last "else" is used to extend a script when a context is uncertain. When it was inside another block, it came with
+	 * the bracket of that block too, and the extended script could not be read (#2602).
+	 */
+	@Test
+	public void theDefaultBlockEndsAtItsOwnBracket() {
+		String condition = " any st have ( HarmPotential = true ) [ Hi = 1 ] else ";
+		assertEquals("[ Un = 1 ]", compiler().getDefaultScriptBlock("if" + condition + "[ Un = 1 ]"));
+		assertEquals("[ Un = 1 ]", compiler().getDefaultScriptBlock("if" + condition + "[ if" + condition + "[ Un = 1 ]]"));
+	}
+
+	/** After an error, the index is just after the first character that is wrong, in the script as written. */
+	@Test
+	public void theIndexOfAnErrorIsItsPlace() throws Exception {
+		String script = "[\n\n   Un = 0.1 0.2 ]";
+		Compiler c = compiler();
+		try {
+			c.parse(script);
+			fail("no error");
+		} catch (TableFunctionMalformedException expected) {
+			assertEquals(script.indexOf("0.2") + 1, c.getIndex());
+		}
+	}
+
 	/**
 	 * A cell's number comes straight from the terms, not through strings (#2684), and is bit for bit the float that writing
 	 * each term as a string and reading it back gives.

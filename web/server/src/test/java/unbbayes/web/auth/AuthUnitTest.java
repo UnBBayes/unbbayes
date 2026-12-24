@@ -17,6 +17,8 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.session.MapSessionRepository;
 
+import unbbayes.web.limits.AccountLimits;
+
 /** The pieces of the security baseline that need no server (#1351). */
 class AuthUnitTest {
 
@@ -107,6 +109,20 @@ class AuthUnitTest {
 	}
 
 	@Test
+	void theEndOfTheGracePeriodIsATimeOrNothing() {
+		String name = "unbbayes.web.auth.legacy-grace-end=";
+		assertEquals(java.util.Optional.empty(), good().legacyGraceEnd());
+		for (String same : new String[] { "2030-01-31T00:00:00Z", " 2030-01-30T21:00:00-03:00\n" }) {
+			good(name + same).validate();
+			assertEquals(java.time.Instant.parse("2030-01-31T00:00:00Z"), good(name + same).legacyGraceEnd().orElseThrow());
+		}
+		for (String bad : new String[] { "2030-01-31", "2030-01-31T00:00:00", "P90D", "soon" }) {
+			assertThrows(IllegalStateException.class, () -> good(name + bad).validate(), bad);
+		}
+		assertEquals(java.util.Optional.empty(), settings("unbbayes.web.auth.mode=off", name + "soon").legacyGraceEnd());
+	}
+
+	@Test
 	void theReturnPathIsAPageOfThisServer() {
 		String id = "0f8fad5b-d9cb-469f-a165-70867728950e";
 		assertEquals("https://w/?network=" + id + "&signin=done&provider=github",
@@ -162,7 +178,8 @@ class AuthUnitTest {
 		request.addHeader("X-Forwarded-For", "6.6.6.6, 203.0.113.9");
 		SignedInSession signedIn = new SignedInSession(UUID.randomUUID(), "Ana", "google", Instant.now());
 		signedIn.store(request.getSession(true), Instant.now());
-		new CallerFilter(true, good()).doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+		new CallerFilter(true, good(), new GuestCookies(good(), Duration.ofDays(90), AccountLimits.DEFAULTS, Duration.ofDays(7)))
+				.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
 		Caller caller = (Caller) request.getAttribute(CallerFilter.ATTRIBUTE);
 		assertEquals(Caller.Kind.USER, caller.kind());
 		assertEquals(signedIn.userId().toString(), caller.principalId());

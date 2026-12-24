@@ -40,13 +40,8 @@ Globais** (*Global Option*) da janela de uma rede (passo 2).
 
 ## 1. Abra o exemplo
 
-1. Escolha **Arquivo > Abrir...** (*File > Open...*) e abra `examples/bn/net/asia.net` da sua pasta do
-   UnBBayes ([`examples/bn/net/asia.net`](../../examples/bn/net/asia.net) no código-fonte).
-2. Com este plug-in instalado, o UnBBayes tem dois leitores de arquivos `.net` e pergunta qual usar
-   ([#531](https://github.com/UnBBayes/unbbayes/issues/531)). Mantenha **NET** e clique em **OK**.
-
-![A pergunta "Mais de um componente de E/S é compatível esta extensão de arquivo", com NET escolhido](../assets/tutorials/most-probable-explanation-pt/light/01-io-conflict.png#only-light)
-![A pergunta "Mais de um componente de E/S é compatível esta extensão de arquivo", com NET escolhido](../assets/tutorials/most-probable-explanation-pt/dark/01-io-conflict.png#only-dark)
+Escolha **Arquivo > Abrir...** (*File > Open...*) e abra `examples/bn/net/asia.net` da sua pasta do
+UnBBayes ([`examples/bn/net/asia.net`](../../examples/bn/net/asia.net) no código-fonte).
 
 A rede *Asia* abre no modo de edição. Os nós estão descritos em [Sua primeira rede bayesiana](primeira-rede.md#a-história):
 `A` visitou a Ásia, `S` fumante, `T` tuberculose, `L` câncer de pulmão, `B` bronquite, `E` tuberculose ou
@@ -143,8 +138,10 @@ acontecer. Ela é mesmo muito improvável:
 
 ## Problemas conhecidos
 
-- [#531](https://github.com/UnBBayes/unbbayes/issues/531): com o plug-in instalado, abrir um arquivo `.net`
-  pergunta qual de dois leitores usar; mantenha **NET**.
+- [#3183](https://github.com/UnBBayes/unbbayes/issues/3183): com o plug-in instalado, salvar um arquivo `.net` pergunta qual de
+  dois formatos gravar; mantenha **NET**, a não ser que a rede tenha árvores de valores.
+- [#531](https://github.com/UnBBayes/unbbayes/issues/531): até a versão 2.0.5 do plug-in, abrir um arquivo `.net` faz uma
+  pergunta parecida; mantenha **NET**.
 - [#532](https://github.com/UnBBayes/unbbayes/issues/532): o diálogo **Opções Globais** corta nomes longos de
   algoritmos e lista os algoritmos numa ordem diferente a cada vez.
 - [#537](https://github.com/UnBBayes/unbbayes/issues/537): *Árvore de Junção - LPE* também imprime a LPE, com a

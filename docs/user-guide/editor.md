@@ -22,14 +22,14 @@ window. Several networks can be open at the same time.
 |---|---|
 | **File** | **New...** > **BN** (Ctrl+N), **Open...** (Ctrl+O), **Save** (Ctrl+S), **Save as...** (Ctrl+I), **Recent Files**, **Exit** |
 | **View** | **Toolbars** (check boxes: **New Project Toolbar**, **File Toolbar**, **View Toolbar**, **Tools Toolbar**, **Window Toolbar**, **Help Toolbar**, **Plugin Toolbar**), **Look and Feel** (**Metal**, **Motif**, **Home**) |
-| **Window** | **Cascade**, **Tile**, **Tile** (the second one tiles the windows the other way; both have the same label, see [#159](https://github.com/UnBBayes/unbbayes/issues/159)) |
+| **Window** | **Cascade**, **Tile top to bottom**, **Tile side by side** |
 | **Plugins** | **Reload Plugins** |
 | **Help** | **User guide** (F1; ⇧⌘/ on macOS) opens this site in your browser, in Portuguese when the UI is in Portuguese; **About UnBBayes** |
 
 ![The Help menu with User guide and About UnBBayes](../assets/user-guide/help-menu-light.png#only-light)
 ![The Help menu with User guide and About UnBBayes](../assets/user-guide/help-menu-dark.png#only-dark)
 
-The program also builds a **Tools** and a **Sampling** menu, but on `main` no core feature fills them, so
+The program also builds a **Tools** and a **Sampling** menu, but no core feature fills them, so
 they are not shown. Plug-ins can add items to them, and to **New...**.
 
 In Portuguese some shortcuts change, because they follow the menu's mnemonic letter: **Abrir...** is
@@ -195,11 +195,8 @@ mode*:
 | **Return to edit mode** | Back to editing. The evidence is dropped: the next compilation starts from the prior probabilities. |
 | **Information about Compilation (Log)** | Open the **System Log** window. |
 | **Reset beliefs (Ctrl + R)** | Remove all evidence and show the prior probabilities again. |
-| **Reset beliefs (Ctrl + Shift + R)** | Remove the evidence of the selected node only. |
+| **Remove evidence of selected node (Ctrl + Shift + R)** | Remove the evidence of the selected node only. |
 | **Filter Node (Ctrl + L)** | As in edit mode. |
-
-The two **Reset beliefs** buttons have the same tooltip on `main` ([#159](https://github.com/UnBBayes/unbbayes/issues/159)).
-The first one is the one with Ctrl + R.
 
 ### Enter evidence
 
@@ -218,11 +215,16 @@ In the evidence tree:
 Then click **Propagate evidence** (or press Ctrl + P). Enter more evidence the same way and propagate
 again.
 
+### Bounds from the tables' ranges
+
+For a network saved with ranges, a box under the evidence tree gives the lowest and the highest probability of each
+state of the chosen node (from version 4.51.0). See [See how sure an answer is](../tutorials/interval-answers.md).
+
 ### Remove evidence
 
 - **Reset beliefs (Ctrl + R)** removes all evidence.
-- To remove the evidence of one node, click its name in the evidence tree, then click the second **Reset
-  beliefs** button (Ctrl + Shift + R). The probabilities are propagated again.
+- To remove the evidence of one node, click its name in the evidence tree, then click **Remove
+  evidence of selected node** (Ctrl + Shift + R). The probabilities are propagated again.
 
 ## Evaluate a network
 
@@ -232,7 +234,7 @@ node and the evidence nodes, type a **Sample Size:**, and click **Run**. The pan
 **Probability of Correct Classification:** and, for each evidence node, **MPCC (%)**, **MI (%)**, **IPCC
 (%)**, **Cost** and **Marginal Cost**. **Return to edit mode** goes back. The evaluation samples the network
 with likelihood weighting, see [Inference and learning algorithms](../reference/algorithms.md#evaluation).
-A page on the evaluation is planned in [issue #151](https://github.com/UnBBayes/unbbayes/issues/151).
+What the numbers mean is in [Evaluating a network](evaluation.md).
 
 ## Open and save
 
@@ -243,6 +245,9 @@ A page on the evaluation is planned in [issue #151](https://github.com/UnBBayes/
 - **File > Save as...** (Ctrl+I) asks for a file name. The filter is **Net (.net), XMLBIF (.xml), NET in
   GZIP (.net.gz)**: the format follows the extension you type. A message **File saved** confirms it, and the
   window title shows the new name.
+- **When a file is already there**, UnBBayes asks *Do you want to replace it?* before it writes anything. The question
+  names every file that would be replaced: a MEBN model, for example, is saved as `X.ubf`, `X.owl` and
+  `X.repository`, and an MSBN as one file for each section, in the folder you choose.
 - **File > Recent Files** lists the files opened before.
 - **Closing a network with unsaved changes** asks *Save changes to asia.net?*, with **Save**, **Don't save** and
   **Cancel**. A change counts by content: what you change and change back is not a change, and neither are compiling

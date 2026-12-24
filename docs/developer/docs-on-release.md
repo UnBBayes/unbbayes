@@ -49,6 +49,10 @@ branch. The tag needs the `docs-v*` pattern in the `github-pages` environment an
 
 **Release kit (#2439):** every non-desktop publish says `--latest=false` (`python3 tools/release/check_latest.py --flags` fails a workflow that doesn't, in the `checks` job). Before and after every publish, run `python3 tools/release/check_latest.py --latest`: it fails, and the kit stays open, unless GitHub's latest release is the newest `v4.*` desktop tag. If it fails, reset it with `gh release edit v<core> --latest`.
 
+**Maven Central (#2979):** once the release's Maven Central uploads are published, and before its notes go out, run
+`python3 tools/release/check_central.py`. It fails if a module's README or newest notes name a version that isn't on
+Maven Central. If it can't reach Maven Central, it only warns, so run it again.
+
 ## Release checklist line
 
 Every component's release checklist gets one more check after publishing:
@@ -98,6 +102,19 @@ its deploy), and by hand (Actions → Docs site → Run workflow). Never on a pu
 through a pull request to `main` (a core or docs release changes `site.tag`). If the pages were written after the
 product's tag was cut, name the docs release that carries them (the web pages name `docs-v4.49.0.3`). A product page
 that is new must already be in the `site` tag's nav, or the strict build fails.
+
+**A product that isn't released yet** (#2722): its pages can be on `main`, and in a core or docs release, before the
+product's tag has them. Give its manifest entry `"unreleased": true`. Its `tag` can be an earlier release of the product.
+The composed site then leaves out:
+
+- the pages its `pages` globs match;
+- their nav entries, and any section that this empties;
+- the table rows that link only to those pages, such as its row in the tutorials index.
+
+Any other link to one of those pages fails the compose, which names the page and the line. Pictures that only those
+pages use stay in the site's files, but no page shows them. In the pull request that sets the `tag` to the release,
+remove `"unreleased"`; the compose fails while both are there. Without the mark, a product whose tag has none of its
+pages fails too, so a typo in a tag or a glob can't take live pages off the site.
 
 **Rolling back:** change the line back through a pull request, then run **Docs site** by hand.
 
