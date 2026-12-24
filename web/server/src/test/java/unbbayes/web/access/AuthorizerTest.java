@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -35,7 +36,19 @@ class AuthorizerTest {
 	private static final Caller LINK = caller(Kind.LINK, ANA);
 	private static final Caller OPERATOR = caller(Kind.ADMIN, "");
 
-	private final NetworkService networks = new NetworkService(new InMemoryOpLog(), new CoreSetup(), 64);
+	/** What happens once, just before an owner token is next looked up; null for nothing. */
+	private Runnable beforeToken;
+	private final NetworkService networks = new NetworkService(new InMemoryOpLog() {
+		@Override
+		public Optional<String> ownerHash(String networkId) {
+			Runnable now = beforeToken;
+			beforeToken = null;
+			if (now != null) {
+				now.run();
+			}
+			return super.ownerHash(networkId);
+		}
+	}, new CoreSetup(), 64);
 	private final Authorizer on = authorizer("on");
 
 	private Authorizer authorizer(String mode) {
@@ -146,6 +159,66 @@ class AuthorizerTest {
 		assertThrows(LimitExceededException.class, () -> on.requireManager(OTHER, mine, null));
 		// a legacy network's token is the service's to check, after its rate limit
 		assertEquals(Authorizer.Proof.TOKEN, on.requireManager(OWNER, networks.create(), null));
+	}
+
+	/** "ok", or the code of the refusal. */
+	private String claim(Authorizer authorizer, Caller caller, String id, String token) {
+		try {
+			authorizer.claim(caller, id, token);
+			return "ok";
+		} catch (LimitExceededException e) {
+			return e.getCode();
+		}
+	}
+
+	@Test
+	void onlyASignedInTokenHolderClaimsANetwork() {
+		networks.setAdminToken("operator-secret");
+		for (Ownership from : new Ownership[] { Ownership.LEGACY, Ownership.TOKEN_ONLY }) {
+			boolean legacy = from == Ownership.LEGACY;
+			String id = networks.create(null, from);
+			String token = networks.issueOwnerToken(id);
+			// the link alone does not make it theirs, nor does another network's token or the operator's
+			for (String wrong : new String[] { null, "", "wrong", "operator-secret" }) {
+				assertEquals(legacy ? "not_owner" : "unknown_network", claim(on, OWNER, id, wrong));
+			}
+			assertEquals("login_required", claim(on, NOBODY, id, token));
+			assertEquals("login_required", claim(on, GUEST, id, token));
+			assertEquals(from, networks.ownership(id).orElseThrow());
+
+			assertEquals("ok", claim(on, OWNER, id, token));
+			assertEquals(Ownership.ofUser(UUID.fromString(ANA)), networks.ownership(id).orElseThrow());
+			assertEquals("ok", claim(on, OWNER, id, token), "again does nothing");
+			assertEquals("unknown_network", claim(on, OTHER, id, token), "it is taken, and hidden");
+			check(id, NOBODY, token, "unknown_network", "unknown_network", "unknown_network");
+		}
+	}
+
+	/** The other claim lands after this one read whose the network is, and before it looks at the token, which is gone then. */
+	@Test
+	void ofTwoClaimsAtOnceTheSameAccountsBothSucceedAndAStrangersFails() {
+		for (Ownership from : new Ownership[] { Ownership.LEGACY, Ownership.TOKEN_ONLY }) {
+			for (Caller winner : new Caller[] { OWNER, OTHER }) {
+				String id = networks.create(null, from);
+				String token = networks.issueOwnerToken(id);
+				beforeToken = () -> assertEquals("ok", claim(on, winner, id, token));
+				assertEquals(winner == OWNER ? "ok" : "unknown_network", claim(on, OWNER, id, token), from + " " + winner);
+				assertEquals(Ownership.ofUser(UUID.fromString(winner.principalId())), networks.ownership(id).orElseThrow());
+			}
+		}
+	}
+
+	@Test
+	void someNetworksCannotBeClaimed() {
+		String guests = networks.create(null, Ownership.ofGuest(GUEST.principalId()));
+		assertEquals("unknown_network", claim(on, OWNER, guests, networks.issueOwnerToken(guests)));
+		assertEquals("unknown_network", claim(on, OWNER, UUID.randomUUID().toString(), "x"));
+		String deleted = networks.create();
+		String token = networks.issueOwnerToken(deleted);
+		networks.delete(deleted, null, token);
+		assertEquals("deleted_network", claim(on, OWNER, deleted, token));
+		String plain = networks.create();
+		assertEquals("not_allowed", claim(authorizer("off"), NOBODY, plain, networks.issueOwnerToken(plain)));
 	}
 
 	@Test

@@ -41,7 +41,15 @@ barra de ferramentas ganha um botão para uma nova MEBN. As duas últimas seçõ
 O MEBN Gibbs precisa de mais dois plug-ins, instalados do mesmo jeito: o plug-in de amostragem de Gibbs
 (`unbbayes.simulation.sampling.GibbsSampling-<versão>-dist.zip`) e o que ele usa, a amostragem de Monte Carlo
 (`unbbayes.simulation.montecarlo.sampling-<versão>-dist.zip`). Se faltar um deles, **Grounded Gibbs Sampling**
-não aparece na lista **SSBN Algorithm**, e o UnBBayes escreve um aviso no console com o nome do plug-in que falta.
+não aparece na lista **SSBN Algorithm**, e o UnBBayes mostra na abertura um aviso com o nome do plug-in que falta:
+descompacte o ZIP dele também e abra o UnBBayes de novo. (A frase que cita os plug-ins ainda aparece em inglês.)
+
+![O aviso na abertura: a amostragem de Gibbs não pode ser usada, porque precisa do plug-in de amostragem de Monte Carlo](../assets/tutorials/mebn-pt/light/missing-plugin.png#only-light)
+![O aviso na abertura: a amostragem de Gibbs não pode ser usada, porque precisa do plug-in de amostragem de Monte Carlo](../assets/tutorials/mebn-pt/dark/missing-plugin.png#only-dark)
+
+Você também pode descompactar plug-ins em **`~/.unbbayes/plugins`**, uma pasta só sua, dentro da sua pasta pessoal,
+que o UnBBayes cria na primeira vez que abre. Os plug-ins de lá continuam quando você troca a instalação. Ponha cada
+plug-in em uma só das duas pastas: uma segunda cópia é recusada.
 
 ### Encontre o plug-in
 
@@ -269,6 +277,52 @@ na hora com um erro que diz o nó (ou o maior clique), o seu tamanho, o limite e
 depois. Consulte com menos entidades, acrescente evidências que reduzam os pais, ou aumente um limite iniciando o
 UnBBayes com `-Dunbbayes.mebn.maxTableCells=<células>` ou `-Dunbbayes.mebn.maxJunctionTreeCells=<células>` (0
 desliga a verificação).
+
+## 7. Encontre os erros de um script
+
+A tabela de probabilidades de um nó residente é um script, e **Compilar** o verifica. O MEBN 1.24.0 e os seguintes
+mostram todos os erros de uma vez; as versões anteriores param no primeiro. Volte ao modo de edição, clique duas vezes em
+**DangerToSelf(s, t)** na árvore da MTheory e clique em **Editar Tabela** (*Edit Table*), o botão com uma grade no
+painel do nó residente que se abre. No editor de script, troque o script por este e clique em **Compilar** (*Compile*):
+
+```text
+if any st have ( Operatorspecies = Klingon ) [
+  Un = 1 - Hgih,
+  Hi = .2
+] else [
+  Un = "a"
+]
+```
+
+![O editor de script com a mensagem "Erros no script: 3" e os três erros; Operatorspecies está selecionado no script](../assets/tutorials/mebn-script-pt/light/01-errors.png#only-light)
+![O editor de script com a mensagem "Erros no script: 3" e os três erros; Operatorspecies está selecionado no script](../assets/tutorials/mebn-script-pt/dark/01-errors.png#only-dark)
+
+O primeiro erro fica selecionado no script, e a lista diz onde está cada um:
+
+| Linha | Coluna | Erro |
+|---|---|---|
+| 1 | 18 | `Operatorspecies` não é pai do nó; a mensagem sugere `OperatorSpecies`. |
+| 2 | 12 | `Hgih` não tem valor: é `Hi` escrito errado. |
+| 5 | 8 | `"a"` é texto, e uma probabilidade é um número. |
+
+Um script também pode compilar e não dizer o que você queria. Compile este:
+
+```text
+[
+  Un = .5,
+  Hgih = .5
+]
+```
+
+![A mensagem "O script compila, com avisos: 1": Hgih não é um estado de DangerToSelf, então é uma variável, e nada a usa](../assets/tutorials/mebn-script-pt/light/02-warning.png#only-light)
+![A mensagem "O script compila, com avisos: 1": Hgih não é um estado de DangerToSelf, então é uma variável, e nada a usa](../assets/tutorials/mebn-script-pt/dark/02-warning.png#only-dark)
+
+Um nome que não é um estado é uma variável, então `Hi` não recebe o .5 que você escreveu para ele: os estados sem
+probabilidade (`Hi`, `Low` e `Medium`) o dividem em partes iguais. O aviso diz que nada usa `Hgih` e lista os estados.
+Também há um aviso para um nome depois de `any` ou `all` que não é uma variável da MFrag, quando a condição lê um pai com
+argumentos: esse nome não corresponde a nenhum deles.
+
+Clique em **OK** e depois em **Fechar** (*Exit*). **Compilar** não muda o modelo; só **Salvar** (*Save*) muda.
 
 ## Problemas conhecidos
 

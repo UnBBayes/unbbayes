@@ -114,6 +114,8 @@ public final class LpdParser {
 	private int at;
 	/** how many parentheses are open, to tell the commas between entries from those between arguments */
 	private int depth;
+	/** whether the condition of an "if" is being read */
+	private boolean inCondition;
 
 	private LpdParser(String source) {
 		this.source = source;
@@ -267,7 +269,7 @@ public final class LpdParser {
 			errors.add(LpdDiagnostic.at(source, code, offset, to, "MissingElse"));
 		} else {
 			String was = found.type == Type.END ? text("EndOfScript") : "'" + source.substring(found.start, found.end) + "'";
-			errors.add(LpdDiagnostic.at(source, code, offset, to, "ExpectedButFoundAt", what, was));
+			errors.add(LpdDiagnostic.expected(source, offset, to, what, was, inCondition));
 		}
 		return new Bail();
 	}
@@ -352,7 +354,9 @@ public final class LpdParser {
 			List<String> varset = varset();
 			keyword("have");
 			symbol("(");
+			inCondition = true;
 			Condition head = or();
+			inCondition = false;
 			symbol(")");
 			if (!isSymbol("[")) {
 				throw expected("'['");
@@ -363,6 +367,7 @@ public final class LpdParser {
 				next();
 			}
 			depth = guardDepth;
+			inCondition = false;
 			return null;
 		}
 	}
@@ -373,7 +378,7 @@ public final class LpdParser {
 		while (isSymbol(".") || isSymbol(",")) {
 			Token separator = next();
 			if (look().start != separator.end) {
-				// today's compiler refuses a space here; say so instead of "a name expected, but found a name"
+				// the language has never allowed a space here; say so instead of "a name expected, but found a name"
 				throw error(Code.EXPECTED, text("NameWithoutSpace"), separator, separator.start);
 			}
 			names.add(name().text);

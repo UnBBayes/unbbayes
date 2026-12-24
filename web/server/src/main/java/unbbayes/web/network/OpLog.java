@@ -77,6 +77,16 @@ public interface OpLog {
 	/** As {@link #list(int)}, only the networks this account owns (#1349). */
 	List<Entry> listOwned(java.util.UUID user, int limit);
 
+	/** As {@link #list(int)}, only the networks this guest owns (#1348). */
+	List<Entry> listOwnedByGuest(String principal, int limit);
+
+	/**
+	 * How many live networks this account or guest has (#1348); soft-deleted ones do not count.
+	 *
+	 * @param owner an ownership with an account or a guest in it
+	 */
+	long countOwned(Ownership owner);
+
 	/** How many networks exist (#1263: the cap on networks). */
 	long count();
 
@@ -116,15 +126,39 @@ public interface OpLog {
 	/**
 	 * Undoes {@link #markDeleted} (#1283).
 	 *
+	 * @param at when, which counts as a change for {@link #guestNetworksUnchangedSince}
 	 * @return false if there is no such network, or it is not deleted
 	 */
-	boolean restore(String networkId);
+	boolean restore(String networkId, Instant at);
+
+	/**
+	 * The live networks that a guest holds and that nobody has edited or restored since {@code cutoff} (#1348). One
+	 * with no guest is not among them: only its owner token opens it, and it has no such lifetime.
+	 */
+	List<String> guestNetworksUnchangedSince(Instant cutoff);
+
+	/**
+	 * Soft-deletes a network as {@link #markDeleted} does, but only if it is still one of
+	 * {@link #guestNetworksUnchangedSince}, checked in the same step: an edit that comes first keeps it, and so does
+	 * an account that claims it.
+	 *
+	 * @return true if it was deleted
+	 */
+	boolean expireGuestNetwork(String networkId, Instant cutoff, Instant at);
 
 	/** When the network was soft-deleted (#1283); empty if it is live or does not exist. */
 	Optional<Instant> deletedAt(String networkId);
 
 	/** The networks soft-deleted before {@code cutoff}, which the purge removes (#1283). */
 	List<String> deletedBefore(Instant cutoff);
+
+	/**
+	 * Gives a network to an account and forgets its owner token, in one step and only if it still belongs to
+	 * {@code from} (#1349): of two people claiming at once, one gets it.
+	 *
+	 * @return false if it was given away, deleted or purged in the meantime
+	 */
+	boolean claim(String networkId, Ownership from, java.util.UUID user);
 
 	/** Keeps the SHA-256 of a network's owner token (#1283); null clears it. */
 	void setOwnerHash(String networkId, String hash);

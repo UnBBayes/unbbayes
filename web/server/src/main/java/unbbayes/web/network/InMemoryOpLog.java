@@ -24,9 +24,11 @@ public class InMemoryOpLog implements OpLog {
 		final List<OpRecord> ops = new ArrayList<>();
 		final Map<String, OpRecord> byClientOp = new HashMap<>();
 		final Instant created = Instant.now();
-		final Ownership ownership;
+		volatile Ownership ownership;
 		/** When it was soft-deleted (#1283); null while live. */
 		volatile Instant deletedAt;
+		/** When it was last restored (#1348); null if never. */
+		Instant restoredAt;
 		/** SHA-256 of its owner token (#1283); null when it has none. */
 		volatile String ownerHash;
 
@@ -130,7 +132,42 @@ public class InMemoryOpLog implements OpLog {
 	}
 
 	@Override
-	public boolean restore(String networkId) {
+	public List<String> guestNetworksUnchangedSince(Instant cutoff) {
+		List<String> ids = new ArrayList<>();
+		networks.forEach((id, log) -> {
+			synchronized (log) {
+				if (isGuestsUnchangedSince(log, cutoff)) {
+					ids.add(id);
+				}
+			}
+		});
+		return ids;
+	}
+
+	@Override
+	public boolean expireGuestNetwork(String networkId, Instant cutoff, Instant at) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return false;
+		}
+		synchronized (log) {
+			if (!isGuestsUnchangedSince(log, cutoff)) {
+				return false;
+			}
+			log.deletedAt = at;
+			return true;
+		}
+	}
+
+	/** Call it holding the log's lock. */
+	private static boolean isGuestsUnchangedSince(NetworkLog log, Instant cutoff) {
+		Instant changed = log.ops.isEmpty() ? log.created : log.ops.get(log.ops.size() - 1).time();
+		return log.deletedAt == null && log.ownership.ownerGuest() != null && changed.isBefore(cutoff)
+				&& (log.restoredAt == null || log.restoredAt.isBefore(cutoff));
+	}
+
+	@Override
+	public boolean restore(String networkId, Instant at) {
 		NetworkLog log = networks.get(networkId);
 		if (log == null) {
 			return false;
@@ -140,6 +177,7 @@ public class InMemoryOpLog implements OpLog {
 				return false;
 			}
 			log.deletedAt = null;
+			log.restoredAt = at;
 			return true;
 		}
 	}
@@ -160,6 +198,22 @@ public class InMemoryOpLog implements OpLog {
 			}
 		});
 		return ids;
+	}
+
+	@Override
+	public boolean claim(String networkId, Ownership from, java.util.UUID user) {
+		NetworkLog log = networks.get(networkId);
+		if (log == null) {
+			return false;
+		}
+		synchronized (log) {
+			if (log.deletedAt != null || !log.ownership.equals(from)) {
+				return false;
+			}
+			log.ownership = Ownership.ofUser(user);
+			log.ownerHash = null;
+			return true;
+		}
 	}
 
 	@Override
@@ -261,6 +315,25 @@ public class InMemoryOpLog implements OpLog {
 	public List<Entry> listOwned(java.util.UUID user, int limit) {
 		java.util.Objects.requireNonNull(user, "user");
 		return list(limit, owner -> user.equals(owner.ownerUser()));
+	}
+
+	@Override
+	public List<Entry> listOwnedByGuest(String principal, int limit) {
+		java.util.Objects.requireNonNull(principal, "principal");
+		return list(limit, owner -> principal.equals(owner.ownerGuest()));
+	}
+
+	@Override
+	public long countOwned(Ownership owner) {
+		requireOwner(owner);
+		return networks.values().stream().filter(log -> log.deletedAt == null && log.ownership.equals(owner)).count();
+	}
+
+	/** Refuses an ownership with nobody in it: counting those networks would count strangers'. */
+	private static void requireOwner(Ownership owner) {
+		if (owner.needsToken()) {
+			throw new IllegalArgumentException("nobody owns these networks");
+		}
 	}
 
 	/** @param listed which networks to list, by who they belong to */

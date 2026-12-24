@@ -1,3 +1,13 @@
+UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.16
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 1.2.15 (release/plugins-4.50.0-p3).
+
+BUG LIST
+Number	Request ID	Summary
+1	3055		A program that opens a PR-OWL 2 model with UbfIO2 can give the file name alone, with no folder (new File("model.ubf")). It failed with a NullPointerException, and only ./model.ubf or a full path worked. File > Open was not affected.
+
+
 UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.15
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
