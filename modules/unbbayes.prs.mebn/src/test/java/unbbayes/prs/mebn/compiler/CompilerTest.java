@@ -1239,6 +1239,13 @@ public class CompilerTest extends TestCase {
 				assertTrue(e.getMessage(), e.getMessage().startsWith(node + " : "));
 			}
 		}
+		// a compiler can also be made without a node
+		try {
+			new Compiler().parse("[ true = nothing ]");
+			fail("nothing has no value");
+		} catch (MEBNException e) {
+			assertFalse(e.getMessage(), e.getMessage().contains("null"));
+		}
 	}
 
 	/**
