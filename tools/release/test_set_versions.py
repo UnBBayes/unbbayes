@@ -873,7 +873,36 @@ class FrozenPullRequestTest(unittest.TestCase):
         self.assertEqual((None, "4.50.0"), sv.branch_release("release/4.50.0"))
         self.assertEqual(("web", "1.1.0"), sv.branch_release("release/web-1.1.0"))
         self.assertEqual(("mebn-learning", "0.2.0"), sv.branch_release("release/mebn-learning-0.2.0"))
-        self.assertIsNone(sv.branch_release("release/next"))
+        self.assertEqual(("plugins", "4.50.0-p3"), sv.branch_release("release/plugins-4.50.0-p3"))
+        for name in ("release/next", "release/plugins-4.50.0-p3-commit", "release/plugins-4.50.0-p3-notes-commit",
+                     "release/web-1.0.0-rc1", "release/4.50.0-commit", "release/4.50.0-p3", "release/plugins-p2-commit"):
+            self.assertIsNone(sv.branch_release(name), name)
+        self.assertFalse(sv.is_core_release("release/plugins-4.50.0-p3"))
+
+    def cut_plugins_branch(self, version):
+        """release/plugins-4.50.0-p3 with the 0.2.0 notes, and ``version`` in sbn's pom there; main has the same notes."""
+        pom = self.notes.parent / "pom.xml"
+        main_pom = pom.read_text()
+        self.git("checkout", "-q", "-b", "release/plugins-4.50.0-p3")
+        pom.write_text(main_pom.replace("0.1.4-SNAPSHOT", version))
+        self.notes.write_text(self.NEW + self.RELEASED)
+        self.commit("the plug-ins release")
+        self.git("checkout", "-q", "main")
+        self.notes.write_text(self.NEW + self.RELEASED)
+        self.commit("0.2.0 on main")
+
+    def test_a_cut_plugins_branch_freezes_the_final_versions_in_its_poms(self):
+        self.cut_plugins_branch("0.2.0")
+        edited = self.NEW.replace("New.", "New, and more.") + self.RELEASED
+        found = self.problems(edited)
+        self.assertEqual(1, len(found), found)
+        self.assertIn("0.2.0 section, already on the cut release branch release/plugins-4.50.0-p3", found[0])
+        self.assertEqual([], self.problems(edited, target="release/plugins-4.50.0-p3"))
+        self.assertEqual([], self.problems(self.NEW.replace("0.2.0", "0.2.1") + self.NEW + self.RELEASED))
+
+    def test_a_plugins_branch_with_snapshot_poms_freezes_nothing_yet(self):
+        self.cut_plugins_branch("0.2.0-SNAPSHOT")
+        self.assertEqual([], self.problems(self.NEW.replace("New.", "New, and more.") + self.RELEASED))
 
     def test_the_branch_a_pr_targets_is_skipped(self):
         self.git("branch", "release/4.50")
