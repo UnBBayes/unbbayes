@@ -793,6 +793,124 @@ The deadline starts when the budget is made, so make a new budget for each run. 
 share bounds their time together. MMHC stops in its skeleton phase if the deadline passes there: no arc may be
 added then, and the result is the start network.
 
+## One request, one run, one result (preview)
+
+!!! note "Preview"
+    The classes in `unbbayes.learning.api` are new in Learning 1.18.0 and can still change until Learning 2.0.
+
+These classes do all the steps above in the same way for every method: read the data, say what you know, learn, see how
+sure each arc is, correct the arcs and make the network. None of them needs a window.
+
+<!-- api-tutorial: plugin=unbbayes.learning main=LearnAndReview args=modules/unbbayes.learning/examples/Chest_Clinic.txt -->
+
+```java title="LearnAndReview.java"
+import java.io.File;
+import java.util.Locale;
+
+import unbbayes.learning.StructureConstraints;
+import unbbayes.learning.api.*;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+
+/** Learns the arcs of Chest_Clinic.txt, says how sure each one is, and corrects them. */
+public class LearnAndReview {
+
+    public static void main(String[] args) throws Exception {
+        // 1. The data: a table with the names in its first row
+        LearningData data = LearningData.read(new File(args.length > 0 ? args[0] : "Chest_Clinic.txt"));
+
+        // 2. What to learn, and what you already know. The rest keeps the recommended values
+        LearningRequest request = LearningRequest.of(data)
+                .knowledge(new StructureConstraints().require("Asia", "Tuberculose").forbid("XRay", "Cance"))
+                .resamples(200) // the default; 0 finds only the arcs, which is much faster
+                .build();
+
+        // 3. Learn. Another thread can call run.stopAndKeep() or run.cancel()
+        LearningRun run = new LearningRun(request);
+        run.setListener(progress -> {
+            if (progress.getResamplesDone() % 100 == 0) {
+                System.out.println(progress);
+            }
+        });
+        LearningResult result = run.learn();
+        System.out.println("Arcs:");
+        for (LearnedArc arc : result.getArcs()) {
+            System.out.println(String.format(Locale.ROOT, "  %s -> %s  %.0f%%%s", arc.getFrom(), arc.getTo(),
+                    100 * arc.getStrength().getAsDouble(),
+                    arc.isRequired() ? ", required" : arc.isOpen() ? ", could point either way" : ""));
+        }
+        System.out.println("Left out:");
+        for (LeftOutPair pair : result.getLeftOut()) {
+            if (pair.getStrength() >= 0.05) {
+                System.out.println(String.format(Locale.ROOT, "  %s -> %s  %.0f%%", pair.getFrom(), pair.getTo(),
+                        100 * pair.getStrength()));
+            }
+        }
+
+        // 4. Correct it, and make the network
+        ReviewModel review = new ReviewModel(result);
+        review.leaveOutBelow(0.8);
+        review.direct("Fumante", "Bronquite");
+        ProbabilisticNetwork network = review.createNetwork();
+        System.out.println("After the review:");
+        for (LearnedArc arc : review.getArcs()) {
+            System.out.println("  " + arc.getFrom() + " -> " + arc.getTo() + (arc.isOpen() ? ", could point either way" : ""));
+        }
+        System.out.println(network.getNodeCount() + " variables, " + network.getEdges().size() + " arcs");
+    }
+}
+```
+
+It takes about two seconds. The output:
+
+```text title="Output"
+DATA
+ARCS
+SHARES: 0 of 200
+SHARES: 100 of 200
+SHARES: 200 of 200
+Arcs:
+  Asia -> Tuberculose  100%, required
+  Cance -> Fumante  73%, could point either way
+  Tuberculose -> TbOrca  100%
+  Cance -> TbOrca  100%
+  TbOrca -> XRay  100%
+  Fumante -> Bronquite  100%, could point either way
+  Cance -> Dispneia  51%
+  Bronquite -> Dispneia  100%
+Left out:
+  TbOrca -> Dispneia  48%
+  TbOrca -> Fumante  15%
+  XRay -> Fumante  13%
+  Cance -> Bronquite  5%
+After the review:
+  Asia -> Tuberculose
+  Tuberculose -> TbOrca
+  Cance -> TbOrca
+  TbOrca -> XRay
+  Fumante -> Bronquite
+  Bronquite -> Dispneia
+8 variables, 6 arcs
+```
+
+How to read it:
+
+- **The arcs** come from all the rows. **The percentage** says in how many of the 200 resamples the two variables were
+  connected, in either direction. It says nothing about the direction.
+- **Could point either way:** the data and what you know fit the other direction just as well.
+- **Left out:** pairs that some resamples connected, but that have no arc.
+- **`leaveOutBelow(0.8)`** took out *Cance → Fumante* (73%) and *Cance → Dispneia* (51%). A lower value brings them back.
+  An arc that you required, drew or directed always stays. `review.undo()` takes back one step.
+
+More choices:
+
+- **Large data:** 200 resamples take about as long as finding the arcs 200 times. Use fewer, or `resamples(0)` for the
+  arcs alone. `run.stopAndKeep()`, from any thread, returns what is there so far. `run.cancel()` makes `learn()` throw a
+  `LearningCancelledException`.
+- **No percentages:** `result.getNoShares()` says why. For example, resamples need rows without missing values.
+- **Another method:** `.method(LearningMethod.TABU)`, for example. `request.check()` tells you which choices the method
+  doesn't use, and what would stop the run.
+- **A column that counts the rows:** `LearningData.from(file).countColumn("count").read()`.
+
 ## Learn through the action layer
 
 Since Learning 1.16.0 the same learning runs as three actions of the core's
