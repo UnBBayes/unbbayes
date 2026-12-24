@@ -712,7 +712,7 @@ def _check_data(args) -> int:
         return 2
     r = done.report
     for p in r["problems"]:
-        print(f"{owndata.problem_text(p)} Choice: {p['choice'] or 'to decide'}.")
+        print(f"{owndata.problem_text(p)} Choice: {owndata.choice_text(p)}.")
     if r["ready"]:
         for k in (k for k in r["links"] if k["by"] == owndata.PROPOSED):
             link = f"{k['table']}.{' + '.join(k['columns'])} to {k['references']}"
@@ -732,11 +732,17 @@ def _check_data(args) -> int:
     )
     choices = "" if args.choices is None else f" --choices {shlex.quote(str(args.choices))}"
     if r["ready"]:
-        print(f"Next: mebn-learning learn-data {shlex.quote(str(args.source))} NEW_FOLDER{choices}")
+        waiting = sum(k["by"] == owndata.PROPOSED for k in r["links"])
+        first = f"to use the proposed link{'s' * (waiting > 1)}, name {'them' if waiting > 1 else 'it'} in the choices and check again. Then: "
+        print(
+            f"Next: {first * bool(waiting)}mebn-learning learn-data {shlex.quote(str(args.source))} NEW_FOLDER{choices}"
+        )
     elif not r["files_not_read"]:
         mine = shlex.quote(str(args.run / owndata.CHOICES_FILE))
+        accept = any("proposed" in p for p in r["problems"])
         print(
             f"Next: copy {mine}, fill in what is to settle, and check again with --choices and your copy (docs/own-data.md)"
+            + '. To accept a proposed key, delete "by": "proposed" from its entry' * accept
         )
     return 0 if r["ready"] else 2
 

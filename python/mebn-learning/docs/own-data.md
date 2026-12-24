@@ -188,7 +188,7 @@ in `database.json` wins. (`import` puts tables by name where no link decides.)
 - As text, with the spaces around them removed. `5` and `5.0` are the same key; `007` and `7` are not. When unmatched keys would match as numbers,
   the report says so, for example *388 of them would match if 007 and 7 were the same key* (`as_numbers` in `check.json`). It changes nothing.
 - An empty cell is a blank, NULL, or one of the words `null`, `na`, `n/a`, `nan`, `none` and `?`. A word counts as empty only when no row has it
-  as its key, so a country called `NA` works. `written_as` lists the words that were counted as empty.
+  as its key, so a country called `NA` works. `written_as` lists the words that were counted as empty. An `empty-value` of a column that you leave out under `columns` has `"treat": "leave-out"`, whatever its choice.
 - A key of several columns is compared part by part. If any part is empty, the whole key is empty.
 
 ## Files that can't be read

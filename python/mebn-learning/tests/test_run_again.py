@@ -422,6 +422,53 @@ def test_check_data_says_what_to_do_next(tmp_path, capsys):
     assert "| T | day | leave out | no | It names the table's rows, so it isn't learned. |" in text
 
 
+def test_check_data_says_how_to_accept_what_it_proposes(tmp_path, capsys):
+    source, out = tables(tmp_path / "tables"), tmp_path / "check"
+    text = (source / "Object.csv").read_text().replace("wheels", "", 1)
+    (source / "Object.csv").write_text(text)
+    (source / "database.json").unlink()
+    assert cli.main(["check-data", str(source), str(out)]) == 2
+    assert 'To accept a proposed key, delete "by": "proposed" from its entry' in capsys.readouterr().out
+    # The keys are accepted, and the link isn't
+    keys = [
+        {"problem": "no-key", "table": t, "columns": [], "choice": "choose-key", "key": ["id"]}
+        for t in ("Region", "Object")
+    ]
+    kind = {"table": "Object", "column": "Kind", "treat": "leave-out"}
+    mine = choose(tmp_path, choices=keys, columns=[kind])
+    assert cli.main(["check-data", str(source), str(out), "--choices", str(mine)]) == 0
+    said = capsys.readouterr().out
+    assert (
+        "Next: to use the proposed link, name it in the choices and check again. Then: mebn-learning learn-data" in said
+    )
+    assert "Object.Kind is empty in 1 of 200 rows. Choice: you left the column out." in said
+    text = (out / "import-report.md").read_text()
+    assert "| the column isn't learned, because you left it out |" in text
+    assert (
+        "| Object | region | leave out | no | It is in a proposed link that you haven't confirmed. It isn't learned either way. |"
+        in text
+    )
+    # Named, it is used, and nothing waits
+    keys[1]["links"] = [{"columns": ["region"], "references": "Region"}]
+    mine = choose(tmp_path, choices=keys)
+    assert cli.main(["check-data", str(source), str(out), "--choices", str(mine)]) == 0
+    assert "Next: mebn-learning learn-data" in capsys.readouterr().out
+    assert "It is a link to another table, so it isn't learned." in (out / "import-report.md").read_text()
+
+
+def test_the_columns_of_a_link_that_is_not_used_would_be_used(tmp_path):
+    parents = [{"day": d, "place": p, "Sky": "xy"[(d + p) % 2]} for d in range(6) for p in range(5)]
+    children = [{"id": i, "day": i % 6, "place": i % 5, "Late": "yn"[i % 2]} for i in range(60)]
+    source = write(tmp_path / "t", {"Weather": parents, "Flight": children}, {}, [])
+    (source / "database.json").unlink()
+    keys = [("Weather", ["day", "place"]), ("Flight", ["id"])]
+    chosen = [{"problem": "no-key", "table": t, "columns": [], "choice": "choose-key", "key": k} for t, k in keys]
+    for links, said in (([], "would be"), ([{"columns": ["day", "place"], "references": "Weather"}], "are")):
+        r = owndata.check_data(source, [chosen[0], chosen[1] | {"links": links}] if links else chosen).report
+        assert r["ready"]
+        assert f"**The columns day and place {said} used to find the row in Weather" in owndata.render_check(r)
+
+
 # --- with dates (#3011) ----------------------------------------------------------------------------------------------
 
 

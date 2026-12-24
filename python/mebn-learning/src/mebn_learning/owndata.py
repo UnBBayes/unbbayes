@@ -786,6 +786,8 @@ class _Checker:
                 p = self.problem(EMPTY_VALUE, t, [c], sum(written.values()), written_as=spelled[:EXAMPLES])
                 if p["choice"] == LEAVE_COLUMN_OUT:
                     dropped.add((t, c))
+                elif self.treat.get((t, c)) == LEAVE_OUT:
+                    p["treat"] = LEAVE_OUT  # whatever the choice for its empty cells
         return dropped
 
     def who_is_left_out(self) -> list[dict]:
@@ -1185,6 +1187,13 @@ _DONE = {
 }
 
 
+def choice_text(p: dict) -> str:
+    """The choice for a problem in the terminal."""
+    if p.get("treat") == LEAVE_OUT:
+        return "you left the column out"
+    return p["choice"] or "to decide"
+
+
 def _cell(v) -> str:
     """Text of the user's, safe inside a Markdown table."""
     return re.sub(r"\s+", " ", str(v)).replace("\\", "\\\\").replace("|", "\\|")
@@ -1201,7 +1210,9 @@ def render_check(r: dict) -> str:
         out += ["## Problems and choices", "", "| problem | choice | made by |", "|---|---|---|"]
         for p in r["problems"]:
             done = (
-                f"its key is {' + '.join(p['key'])}"
+                "the column isn't learned, because you left it out"
+                if p.get("treat") == LEAVE_OUT
+                else f"its key is {' + '.join(p['key'])}"
                 if p["choice"] == CHOOSE_KEY
                 else _DONE.get(p["choice"], "**to decide**")
             )
@@ -1245,9 +1256,10 @@ def render_check(r: dict) -> str:
     for k in r["links"]:
         if len(k["columns"]) > 1 and (k["used"] or k["by"] == PROPOSED):
             *first, last = map(_cell, k["columns"])
+            used = "would be" if r["ready"] and k["by"] == PROPOSED else "are"
             out += [
                 (
-                    f"**The columns {', '.join(first)} and {last} are used to find the row in {_cell(k['references'])}, so they aren't learned "
+                    f"**The columns {', '.join(first)} and {last} {used} used to find the row in {_cell(k['references'])}, so they aren't learned "
                     f"themselves.** If one of them matters, add a copy of it to {_cell(k['table'])} under another name, then check the tables "
                     "again. The copy can be learned, unless it is a date."
                 ),
@@ -1277,12 +1289,22 @@ def render_check(r: dict) -> str:
         )
         out += ["", f"{said} This is the column where they differ most: {c['points']:.0f} percentage points.", ""]
     if shown := r["columns"]:
+        by = {}  # who made the links that a column is in
+        for k in r["links"]:
+            for c in k["columns"]:
+                by.setdefault((k["table"], c), set()).add(k["by"])
+
+        def why(c: dict) -> str:
+            if c["reason"] == "link" and by.get((c["table"], c["column"])) == {PROPOSED}:
+                return "It is in a proposed link that you haven't confirmed. It isn't learned either way."
+            return column_text(c)
+
         out += ["## How each column will be treated", ""]
         out += ["In the order to start with: a column can only depend on those above it.", ""]
         out += ["| table | column | treated as | learned | why |", "|---|---|---|---|---|"]
         out += [
             f"| {_cell(c['table'])} | {_cell(c['column'])} | {c['treat'].replace('-', ' ')} | "
-            f"{'yes' if c['learn'] else 'no'} | {_cell(column_text(c))} |"
+            f"{'yes' if c['learn'] else 'no'} | {_cell(why(c))} |"
             for c in shown
         ]
         out.append("")
