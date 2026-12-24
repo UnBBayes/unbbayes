@@ -617,7 +617,10 @@ if [ -n "$PREVIEW" ]; then
     --no-traffic --tag "$PREVIEW" --max-instances 1 --concurrency "$concurrency" \
     --update-env-vars "^|^$updates" ${removes:+--remove-env-vars "$removes"} "${secrets[@]}"
   if [ "$(setting "$(tr '|' '\n' <<< "$updates")" UNBBAYES_WEB_AUTH_PRIVACY_NOTICE)" = "$OWN_NOTICE" ]; then
-    read_notice "$preview_url$OWN_NOTICE"
+    (read_notice "$preview_url$OWN_NOTICE") || {
+      echo "The preview \"$PREVIEW\" is there already, with 0% traffic. Don't promote it: PROMOTE refuses it too." >&2
+      exit 1
+    }
   fi
   if [ -n "$DRY_RUN" ]; then exit 0; fi
   echo "preview deployed with 0% traffic: $preview_url"

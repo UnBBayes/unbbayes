@@ -322,6 +322,7 @@ class SignInDeployTest(unittest.TestCase):
                 result, _ = self.deploy(PREVIEW="v122", LIVE_DATABASE="1", **more)
                 self.assertEqual(1, result.returncode, result.stdout)
                 self.assertIn(why, result.stderr)
+                self.assertIn("with 0% traffic. Don't promote it", result.stderr)
                 self.assertNotIn("then:", result.stdout, "no command that promotes it")
 
     def test_the_notice_in_the_program_works_before_sign_in_goes_on(self):
