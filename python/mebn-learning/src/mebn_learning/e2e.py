@@ -10,7 +10,7 @@
 6. write ``mapping.json``, ``queries.json`` and ``run.json``; then
 7. **compare** the learned MTheory with the original (``mebn-learning compare``, #2581): ``report.json`` and ``report.md``.
 
-The run folder is the one docs/comparison-report.md describes. Everything in it but ``cost.json`` and ``logs/`` is
+The run folder is the one docs/comparison-report.md describes. Everything in it but ``cost.json``, ``events.jsonl`` and ``logs/`` is
 determined by the inputs and the seed: no time, path, host or memory goes into the other files, so a second run with
 the same inputs gives the same bytes. See docs/e2e.md.
 """
@@ -27,9 +27,21 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import TextIO
 
 from . import __version__, bridge, mtheory
 from .core import PRIOR_BDEU1
+from .progress import (
+    BAD_INPUT,
+    CANNOT_WRITE,
+    JAVA_NOT_FOUND,
+    JAVA_SIDE_MISSING,
+    STEP_FAILED,
+    UNEXPECTED,
+    Cancelled,
+    Progress,
+    cancellable,
+)
 
 SCHEMA = "mebn-learning/e2e-run/1"
 SAMPLE_CLASS = "unbbayes.learning.mebn.sample.SampleTables"
@@ -39,7 +51,8 @@ WORLDS = 1  # mapping.json names entities in the population's spelling, which is
 DEFAULT_AGGREGATORS = ("VALUE", "ANY")
 MAX_QUERIES = 10  # each question costs two JVM starts (original and learned); 10 keeps a run well under a minute
 
-EXIT_OK, EXIT_INPUT, EXIT_WRITE, EXIT_STEP = 0, 2, 3, 4
+EXIT_OK, EXIT_UNEXPECTED, EXIT_INPUT, EXIT_WRITE, EXIT_STEP = 0, 1, 2, 3, 4
+EXIT_CANCELLED = 130  # what a shell reports for Ctrl+C
 
 # A step that runs Java: (step name, arguments of the main class, main class, log file) -> exit code.
 JavaRunner = Callable[[str, list[str], str, Path], int]
@@ -158,6 +171,7 @@ def java_runner(classpath: str | None = None, java: str | None = None) -> JavaRu
     """Runs a main class of the Java side as ``export`` does (``--classpath``, ``$MEBN_LEARNING_CLASSPATH``, the bridge
     jar), with its stdout and stderr in the step's log file."""
     mtheory.java_command([], classpath, java)  # fail now, before any step, if there is no Java side
+    mtheory.check_java(java)
 
     def run(step: str, args: list[str], main_class: str, log: Path) -> int:
         cmd = mtheory.java_command(args, classpath, java, main_class=main_class)
@@ -200,7 +214,7 @@ def _java_step(runner: JavaRunner, step: str, args: list[str], main_class: str, 
 # --- steps 3 and 4: import and learn -------------------------------------------------------------------------------
 
 
-def import_and_learn(out: Path, options: LearnOptions, costs: _Costs) -> dict:
+def import_and_learn(out: Path, options: LearnOptions, costs: _Costs, progress: Progress) -> dict:
     """``import`` data/ into learned/data, then ``learn`` it; returns the theory."""
     from .dataio import read_dataset
     from .importer import import_database
@@ -208,10 +222,15 @@ def import_and_learn(out: Path, options: LearnOptions, costs: _Costs) -> dict:
     from .report import render_report
 
     learned = out / "learned"
-    try:
-        costs.timed("import", import_database, out / "data", learned / "data")
-    except ValueError as e:
-        raise StepError(f"step 'import' failed: {e}") from None
+    with progress.step("import") as detail:
+        try:
+            loaded = costs.timed("import", import_database, out / "data", learned / "data")
+        except ValueError as e:
+            raise StepError(f"step 'import' failed: {e}") from None
+        types = loaded.schema.types
+        detail.update(
+            tables=len(types), rows=sum(int(loaded.skeleton.n[t]) for t in types), columns=len(loaded.schema.attrs)
+        )
 
     def learn():
         schema, order, skel, values = read_dataset(learned / "data")
@@ -227,9 +246,11 @@ def import_and_learn(out: Path, options: LearnOptions, costs: _Costs) -> dict:
             prior=options.prior,
         )
 
-    theory = costs.timed("learn", learn)
-    (learned / "theory.json").write_text(json.dumps(theory, indent=2) + "\n", encoding="utf-8")
-    (learned / "report.md").write_text(render_report(theory), encoding="utf-8")
+    with progress.step("learn") as detail:
+        theory = costs.timed("learn", learn)
+        (learned / "theory.json").write_text(json.dumps(theory, indent=2) + "\n", encoding="utf-8")
+        (learned / "report.md").write_text(render_report(theory), encoding="utf-8")
+        detail["arcs"] = sum(len(f["map"]["features"]) for f in theory["families"].values())
     return theory
 
 
@@ -369,30 +390,99 @@ def run(
     max_cells: int | None = None,
     timeout_ms: int | None = None,
     runner: JavaRunner | None = None,
+    events: TextIO | None = None,
 ) -> int:
-    """Run the whole cycle into ``out``; the exit code (0 done, 2 bad input, 3 cannot write, 4 a step failed).
+    """Run the whole cycle into ``out``; the exit code (0 done, 2 bad input or no Java, 3 cannot write, 4 a step failed,
+    130 cancelled).
 
     ``runner`` replaces the Java side (tests); by default it is :func:`java_runner`. The comparison is
-    :func:`mebn_learning.compare.report` with the same Java side; ``queries_off`` leaves out its part (c).
+    :func:`mebn_learning.compare.report` with the same Java side; ``queries_off`` leaves out its part (c). The progress
+    events (docs/events.md) go to ``events``, if given, and always to ``events.jsonl`` in the run folder.
     """
+    progress = Progress(events)
+    code, reason = EXIT_UNEXPECTED, UNEXPECTED
+    try:
+        with cancellable():
+            _cycle(
+                Path(mtheory_file),
+                Path(population),
+                seed,
+                Path(out),
+                classpath,
+                java,
+                options,
+                queries_off,
+                max_queries,
+                max_cells,
+                timeout_ms,
+                runner,
+                progress,
+            )
+            print(summary(Path(out)), flush=True)
+    except Cancelled:
+        print("mebn-learning: cancelled", file=sys.stderr)
+        progress.cancelled()
+        return EXIT_CANCELLED
+    except _CompareError as e:  # compare has printed its message
+        code, reason = e.code, BAD_INPUT if e.code == EXIT_INPUT else CANNOT_WRITE
+    except InputError as e:
+        code, reason = _say(EXIT_INPUT, e), BAD_INPUT
+    except mtheory.JavaNotFoundError as e:
+        code, reason = _say(EXIT_INPUT, e), JAVA_NOT_FOUND
+    except (mtheory.JavaSideError, bridge.BridgeError) as e:
+        code, reason = _say(EXIT_INPUT, e), JAVA_SIDE_MISSING
+    except StepError as e:
+        code, reason = _say(EXIT_STEP, e), STEP_FAILED
+    except OSError as e:
+        code, reason = _say(EXIT_WRITE, f"cannot write the run folder: {e}"), CANNOT_WRITE
+    except BaseException:
+        progress.failed(code, reason)
+        raise
+    else:
+        progress.done()
+        return EXIT_OK
+    progress.failed(code, reason)
+    return code
+
+
+class _CompareError(Exception):
+    def __init__(self, code: int):
+        super().__init__(code)
+        self.code = code
+
+
+def _say(code: int, message: object) -> int:
+    print(f"mebn-learning: error: {message}", file=sys.stderr)
+    return code
+
+
+def _cycle(
+    mtheory_file: Path,
+    population: Path,
+    seed: int,
+    out: Path,
+    classpath: str | None,
+    java: str | None,
+    options: LearnOptions,
+    queries_off: bool,
+    max_queries: int,
+    max_cells: int | None,
+    timeout_ms: int | None,
+    runner: JavaRunner | None,
+    progress: Progress,
+) -> None:
     from . import compare
 
-    mtheory_file, population, out = Path(mtheory_file), Path(population), Path(out)
     costs = _Costs()
-    try:
+    with progress.step("check"):
         pop = check_inputs(mtheory_file, population, seed, out)
         if runner is None:
             runner = java_runner(classpath, java)
-    except (InputError, mtheory.JavaSideError) as e:
-        print(f"mebn-learning: error: {e}", file=sys.stderr)
-        return EXIT_INPUT
-    try:
         (out / "learned").mkdir(parents=True, exist_ok=True)
-    except OSError as e:
-        print(f"mebn-learning: error: cannot write {out}: {e}", file=sys.stderr)
-        return EXIT_WRITE
-    try:
+        progress.save_in(out)
+    with progress.step("copy"):
         original = costs.timed("copy", copy_original, mtheory_file, out)
+    with progress.step("sample") as detail:
         costs.timed(
             "sample",
             _java_step,
@@ -407,8 +497,11 @@ def run(
         if sampler.is_file():
             costs.steps["sample"]["sampler"] = json.loads(sampler.read_text(encoding="utf-8"))
             sampler.unlink()
-        import_and_learn(out, options, costs)
-        learned = out / "learned"
+        sample = json.loads((out / "data" / "sample.json").read_text(encoding="utf-8"))
+        detail.update({k: sample[k] for k in ("ground_nodes", "sampled_nodes") if k in sample})
+    import_and_learn(out, options, costs, progress)
+    learned = out / "learned"
+    with progress.step("export"):
         costs.timed(
             "export",
             _java_step,
@@ -420,22 +513,29 @@ def run(
             mtheory.MAIN_CLASS,
             out,
         )
+    with progress.step("record"):
         mapping = build_mapping(out, pop)
         _write_json(out / "mapping.json", mapping)
         _write_json(out / "queries.json", build_queries(out, pop, mapping, max_queries))
         _write_json(out / "run.json", build_run_record(mtheory_file, population, seed, out, options, max_queries))
-    except InputError as e:
-        print(f"mebn-learning: error: {e}", file=sys.stderr)
-        return EXIT_INPUT
-    except StepError as e:
-        print(f"mebn-learning: error: {e}", file=sys.stderr)
-        return EXIT_STEP
-    except OSError as e:
-        print(f"mebn-learning: error: cannot write the run folder: {e}", file=sys.stderr)
-        return EXIT_WRITE
+    with progress.step("compare") as detail:
+        _compare(compare, out, classpath, java, max_cells, timeout_ms, queries_off, costs, progress)
+        counts = json.loads((out / "report.json").read_text(encoding="utf-8"))["structure"]["counts"]
+        detail.update({"recovered": counts["in_both"], "of": _original_arcs(counts)})
 
+
+def _compare(compare, out, classpath, java, max_cells, timeout_ms, queries_off, costs, progress) -> None:
+    """Step 7, and cost.json, which holds the times of all the steps."""
     t = time.perf_counter()
-    code = compare.report(out, classpath, java, max_cells, timeout_ms, queries_off=queries_off)
+    code = compare.report(
+        out,
+        classpath,
+        java,
+        max_cells,
+        timeout_ms,
+        queries_off=queries_off,
+        on_question=lambda k, n: progress.update(question=k, of=n),
+    )
     compare_cost = {"seconds": round(time.perf_counter() - t, 3)}
     if (out / "cost.json").is_file():  # compare writes its own cost.json; it becomes the compare step's entry
         compare_cost = json.loads((out / "cost.json").read_text(encoding="utf-8"))
@@ -447,14 +547,14 @@ def run(
         "peak_child_memory_mb": _peak_mb(children=True),  # the largest JVM this process waited for
         "java_side": classpath_label(classpath),
     }
-    try:
-        _write_json(out / "cost.json", cost)
-    except OSError as e:
-        print(f"mebn-learning: error: cannot write cost.json: {e}", file=sys.stderr)
-        return EXIT_WRITE
-    if code == EXIT_OK:
-        print(summary(out))
-    return code
+    _write_json(out / "cost.json", cost)
+    if code != EXIT_OK:
+        raise _CompareError(code)
+
+
+def _original_arcs(counts: Mapping) -> int:
+    """The original's arcs that the learner can express; an added arc is not one of them."""
+    return sum(counts.get(k, 0) for k in ("in_both", "other_path", "reversed", "missing"))
 
 
 def summary(out: Path) -> str:
@@ -463,7 +563,7 @@ def summary(out: Path) -> str:
     1 added), 5 questions (1 failed)``. A question failed when either model gave an error for it."""
     report = json.loads((out / "report.json").read_text(encoding="utf-8"))
     c = report.get("structure", {}).get("counts", {})
-    arcs = sum(c.get(k, 0) for k in ("in_both", "other_path", "reversed", "missing"))
+    arcs = _original_arcs(c)
     parts = [f"{c.get('in_both', 0)} in both", f"{c.get('other_path', 0)} by another path"]
     if c.get("reversed"):
         parts.append(f"{c['reversed']} reversed")

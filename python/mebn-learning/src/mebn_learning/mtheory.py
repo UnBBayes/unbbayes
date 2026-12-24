@@ -46,6 +46,35 @@ class JavaSideError(RuntimeError):
     """Java or the class path is missing, or the Java command failed; the message says what to do."""
 
 
+class JavaNotFoundError(JavaSideError):
+    """There is no Java to run: none on the PATH, or ``--java`` names none, or what it names is not a Java that starts."""
+
+
+def find_java(java: str | None = None) -> str:
+    """The Java program: ``java`` if it names one that can be run, else the one on the PATH. Raises
+    :class:`JavaNotFoundError`."""
+    exe = shutil.which(java or "java")
+    if exe:
+        return exe
+    if java:
+        raise JavaNotFoundError(f"there is no Java at {java}: check --java, or leave it out to use the one on the PATH")
+    raise JavaNotFoundError(
+        "no 'java' on the PATH: install a JDK (21 builds it; the code targets Java 8) or pass --java"
+    )
+
+
+def check_java(java: str | None = None) -> None:
+    """:func:`find_java`, and ask it for its version: macOS has a ``/usr/bin/java`` even with no Java installed, and it
+    only fails when it is run."""
+    exe = find_java(java)
+    try:
+        done = subprocess.run([exe, "-version"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    except OSError as e:
+        raise JavaNotFoundError(f"{exe} does not start: {e.strerror or e}") from None
+    if done.returncode != 0:
+        raise JavaNotFoundError(f"{exe} is not a working Java ('java -version' failed): install a JDK or pass --java")
+
+
 def java_command(
     args: list[str],
     classpath: str | None = None,
@@ -77,7 +106,7 @@ def java_command(
         )
     exe = java or shutil.which("java")
     if not exe:
-        raise JavaSideError(
+        raise JavaNotFoundError(
             "no 'java' on the PATH: install a JDK (21 builds it; the code targets Java 8) or pass --java"
         )
     return [exe, "-Djava.awt.headless=true", *jvm_options, *jvm, "-cp", cp, main_class, *args]
@@ -86,6 +115,7 @@ def java_command(
 def run_java(args: list[str], classpath: str | None = None, java: str | None = None) -> int:
     """Runs the Java command; its stdout and stderr pass through; returns its exit code (0 done, 1 failed, 2 usage)."""
     cmd = java_command(args, classpath, java)
+    find_java(java)
     done = subprocess.run(cmd, stdout=sys.stdout, stderr=sys.stderr, check=False)
     return done.returncode
 

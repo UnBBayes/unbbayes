@@ -187,7 +187,10 @@ def coverage_reference(owl: Path) -> tuple[u.Theory, int, dict]:
     number of steps, each gate a gate on its child; and the arcs the language cannot state, with their reasons."""
     from . import coverage
 
-    c = coverage.analyse_file(owl)
+    return _reference(coverage.analyse_file(owl), owl)
+
+
+def _reference(c, owl: Path) -> tuple[u.Theory, int, dict]:
     slots = []
     for a in c.stated_arcs:
         m = _ARC.match(a.label)
@@ -198,15 +201,41 @@ def coverage_reference(owl: Path) -> tuple[u.Theory, int, dict]:
     return u.Theory(slots, gates), c.not_stated, c.not_stated_reasons()
 
 
+_CHILD_PARENT = re.compile(r"^\s*(\w+)\(.*<-\s*(\w+)\(")
+
+
+def _unstated(c) -> list[dict]:
+    """The arcs of the original that the learner has no way to express, by name, each with coverage's reason (#3012)."""
+    rows = []
+    for a in c.counted:
+        if a.stated:
+            continue
+        m = _CHILD_PARENT.match(a.label)
+        rows.append(
+            {
+                "child": m.group(1) if m else None,
+                "parent": m.group(2) if m else None,
+                "arc": a.label,
+                "reason": a.status.removeprefix("not stated: "),
+            }
+        )
+    return sorted(rows, key=lambda r: r["arc"])
+
+
 def structure(run: Run) -> dict:
     if run.original_theory is not None:
         route = "theory"
         ref = u.theory_from_families(_families(run.original_theory))
-        unstated, reasons = 0, {}
+        unstated, reasons, unstated_arcs = 0, {}, []
         learned = learned_theory(run, steps_only=False)
     else:
         route = "coverage"
-        ref, unstated, reasons = coverage_reference(run.folder / "original.owl")
+        from . import coverage
+
+        owl = run.folder / "original.owl"
+        c = coverage.analyse_file(owl)
+        ref, unstated, reasons = _reference(c, owl)
+        unstated_arcs = _unstated(c)
         learned = learned_theory(run, steps_only=True)
 
     both = ref.slots & learned.slots
@@ -265,6 +294,7 @@ def structure(run: Run) -> dict:
             "unstated_arcs": effort.unstated_arcs,
         },
         "unstated_reasons": reasons,
+        "unstated_arcs": unstated_arcs,
     }
 
 
@@ -459,11 +489,14 @@ def _answer(result: dict) -> dict:
     }
 
 
-def queries(run: Run, runner: Runner) -> dict:
+def queries(run: Run, runner: Runner, on_question: Callable[[int, int], None] | None = None) -> dict:
+    """``on_question(k, n)`` is called before question ``k`` of ``n``."""
     out = {}
     learned_model = run.folder / "learned" / "learned.ubf"
     original_model = run.folder / "original.ubf"
-    for q in run.queries:
+    for k, q in enumerate(run.queries, 1):
+        if on_question is not None:
+            on_question(k, len(run.queries))
         call = {"entities": q.get("entities", {}), "findings": q.get("findings", []), "queries": [q["question"]]}
         o = _answer(runner(original_model, call))
         lr = _answer(runner(learned_model, _learned_call(run, q)))
@@ -508,7 +541,32 @@ def _state_name(learned_state: str, names: Mapping[str, str]) -> str:
 # --- the report --------------------------------------------------------------------------------------------------
 
 
-def build(run: Run, runner: Runner | None, not_run: str | None = None) -> dict:
+def _averages(distances: Sequence[float]) -> dict:
+    return {
+        "tv_mean": float(np.mean(distances)) if distances else None,
+        "tv_worst": float(np.max(distances)) if distances else None,
+    }
+
+
+def summary(params: Mapping, questions: Mapping) -> dict:
+    """The two averages that say how close the learned model came (#3012), so that no reader computes a measure itself:
+    over the attributes of part (b) that have a distance, of their mean total variation; and over the questions of part
+    (c) that both models answered, of theirs. ``tv_worst`` is the largest of the same numbers, and ``None`` stands for
+    "nothing to average"."""
+    tv = [p["tv_mean"] for p in params.values() if p.get("tv_mean") is not None]
+    answered = [q["tv"] for q in questions.values() if "tv" in q]
+    return {
+        "parameters": {"attributes": len(tv), "not_compared": len(params) - len(tv), **_averages(tv)},
+        "queries": {"questions": len(answered), "not_compared": len(questions) - len(answered), **_averages(answered)},
+    }
+
+
+def build(
+    run: Run,
+    runner: Runner | None,
+    not_run: str | None = None,
+    on_question: Callable[[int, int], None] | None = None,
+) -> dict:
     folder = run.folder
     export_report_path = folder / "learned" / "export-report.json"
     export_report = json.loads(export_report_path.read_text()) if export_report_path.exists() else None
@@ -540,8 +598,9 @@ def build(run: Run, runner: Runner | None, not_run: str | None = None) -> dict:
         },
         "structure": structure(run),
         "parameters": parameters(run, export_report),
-        "queries": queries(run, runner) if runner is not None else {},
+        "queries": queries(run, runner, on_question) if runner is not None else {},
     }
+    rep["summary"] = summary(rep["parameters"], rep["queries"])
     if runner is None:
         rep["queries_not_run"] = not_run or "no runner"
     return rep
@@ -635,6 +694,7 @@ def report(
     timeout_ms: int | None = None,
     runner: Runner | None = None,
     queries_off: bool = False,
+    on_question: Callable[[int, int], None] | None = None,
 ) -> int:
     """Write report.json, report.md and cost.json into ``run_dir``; the exit code of the command.
 
@@ -652,7 +712,7 @@ def report(
                 runner = headless_runner(classpath, java, max_cells, timeout_ms, costs)
             except mtheory.JavaSideError as e:
                 not_run = f"no Java side ({e})"
-        rep = build(run, None if queries_off else runner, not_run)
+        rep = build(run, None if queries_off else runner, not_run, on_question)
     except InputError as e:
         print(f"mebn-learning: error: {e}", file=sys.stderr)
         return EXIT_INPUT
