@@ -8,6 +8,8 @@ CI or docs are not listed.
 
 ## Unreleased
 
+- A change that is too large to send no longer keeps the editor from saving the ones after it. The page says that it wasn't made and goes on, in English and Portuguese. Before you delete or cut so much that it can't be undone, the page asks first (#3670).
+- An edit that arrives just as a busy server unloads its network waits a moment and goes to the reopened network. Before, it was refused, and the person had to make it again (#3737).
 - On a phone, or in a narrow window, the editor no longer scrolls sideways. The top bar keeps the network's name and `Share`, and its new `⋯` menu has every other command with its word, in English and Portuguese (#3645).
 - Influence diagrams: an option under which the evidence is impossible says **impossible** instead of an expected utility of 0, and is never marked as the best one (#3490).
 - Influence diagrams: once a decision is made, the options not chosen show a dash instead of an expected utility of 0, and say which option was chosen (#3521).
@@ -57,6 +59,7 @@ CI or docs are not listed.
 - With sign-in on, `Esc` closes the account's dialogs also after a click on their text. After `Remove` in the `Share` dialog, the focus goes straight to `People`; for a moment it was on the page behind (#3444, #3713).
 - With sign-in on, a script with an API token shares the rate of its account's browsers: `POST` and `PATCH` calls to `/api/v1` count like edits in the editor, 20 a second after a burst of 50, and answer `429 rate_limited` with `Retry-After` past it. `GET` reads are counted per account instead of per address. With sign-in off nothing changes (#3696).
 - The public copy turns the REST API, `/api/v1`, on and off together with sign-in, so that API tokens work there (#3696).
+- `Fit the network on screen`, and opening a network, show every card with a free edge around them, also on a phone and for large networks. The margin was missing, and the canvas couldn't zoom out far enough. Showing or hiding the evidence panel fits the network again, unless you have moved it (#3638).
 
 ## 1.1.0 (2026-12-23)
 

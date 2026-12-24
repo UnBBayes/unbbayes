@@ -322,6 +322,27 @@ public class AnswerPrecisionTest {
 		assertTrue(counts, exact > 400 && approximate > 150 && changed > 0.9 * approximate);
 	}
 
+	/** Two nodes together: each alone can be exact while what one says about the other isn't, and what is known counts as for one. */
+	@Test
+	public void severalNodesTogether() {
+		ProbabilisticNode a = written("A", YES_NO, new float[] { 0.3f, 0.7f });
+		ProbabilisticNode x = number("X", "case { A = true -> normal(1, 1); else -> normal(-1, 2) }", 4, a);
+		ProbabilisticNode b = written("B", YES_NO, new float[] { 0.6f, 0.4f });
+		ProbabilisticNode c = child("C", "case { B = true -> bernoulli(logistic(X)); else -> bernoulli(0.5) }", x, b);
+		NumericTables.compute(network);
+		NumericEvidence evidence = NumericEvidence.of(network, NOTHING);
+		assertTrue(evidence.precision(Arrays.asList(a, b)).isExact());
+		assertTrue(evidence.precision(a).isExact());
+		assertEquals("approximate: C uses the value of X", evidence.precision(Arrays.asList(a, c)).toString());
+		// with C known, A and B have to do with each other through its table
+		((TreeVariable) evidence.copyOf(c)).addFinding(0);
+		assertEquals("approximate: C uses the value of X", evidence.precision(Arrays.asList(a, b)).toString());
+		// a node that is known adds nothing, whatever its table reads
+		assertTrue(evidence.precision(Collections.singletonList(c)).isExact());
+		evidence = NumericEvidence.of(network, Collections.singletonMap(x, NumericFinding.value(0.5)));
+		assertTrue(evidence.precision(Arrays.asList(a, b, c)).isExact());
+	}
+
 	/** Two discrete nodes, three numbers and three discrete children; some use values, and some only thresholds. */
 	private void random(Random random, int bins, double[][][] answers, AnswerPrecision[][] labels, int at) {
 		network = new ProbabilisticNetwork("random");

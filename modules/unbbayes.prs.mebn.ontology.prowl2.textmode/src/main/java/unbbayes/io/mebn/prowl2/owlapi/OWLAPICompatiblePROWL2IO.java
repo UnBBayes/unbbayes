@@ -3945,7 +3945,8 @@ public class OWLAPICompatiblePROWL2IO
 		
 		// dispose the reasoner if we are saving a completely new ontology
 		// (because the reasoner is associated with the previous ontology)
-		if (!ontology.equals(getLastOWLOntology())) {
+		// not equals: it compares the addresses only, and a new ontology for the same file has the old one's (#3564)
+		if (ontology != getLastOWLOntology()) {
 			// this will force the reasoner to be re-instantiated in the getter
 			this.setLastOWLReasoner(null);
 		}
@@ -4033,10 +4034,12 @@ public class OWLAPICompatiblePROWL2IO
 		this.saveDomainResidentNodes(mebn, ontology);
 		this.saveContextNodes(mebn, ontology);
 		this.saveGenerativeInputNodes(mebn, ontology);
-		this.checkConditionsKept(mebn, ontology);
+		this.checkConditionsKept(mebn, ontology, file);
 
 		// save the ontology itself as owl xml file
 		writeOntology(file, ontology);
+
+		ontology.getOWLOntologyManager().setOntologyDocumentIRI(ontology, IRI.create(file)); // its imports are looked for there
 
 		// mark it as the last used ontology
 		this.setLastOWLOntology(ontology);
@@ -4076,9 +4079,10 @@ public class OWLAPICompatiblePROWL2IO
 	 * Stops a save that would lose a part of a condition (#3564): reads the ontology that is about to be written, and compares.
 	 * No file was touched yet.
 	 *
+	 * @param file the file to write
 	 * @throws IOMebnException if a condition isn't the same; it names the context nodes and their MFrags
 	 */
-	protected void checkConditionsKept(MultiEntityBayesianNetwork mebn, OWLOntology ontology) throws IOMebnException {
+	protected void checkConditionsKept(MultiEntityBayesianNetwork mebn, OWLOntology ontology, File file) throws IOMebnException {
 		if (!Conditions.isAny(mebn)) {
 			return;
 		}
@@ -4090,11 +4094,11 @@ public class OWLAPICompatiblePROWL2IO
 		try {
 			reader.loadMEBNFromOntology(written, ontology, reasoner);
 		} catch (RuntimeException e) {
-			throw Conditions.notChecked(e);
+			throw Conditions.notChecked(e, file);
 		} finally {
 			reasoner.dispose();
 		}
-		Conditions.checkKept(mebn, written);
+		Conditions.checkKept(mebn, written, file);
 	}
 
 	/** @return a new reader of the files that this class writes */
@@ -9600,6 +9604,8 @@ public class OWLAPICompatiblePROWL2IO
 				resetCache();
 			}
 			this.setLastOWLOntology(loadedOntology);
+			// it was read from a stream, so the manager doesn't know in what folder its imports are looked for
+			manager.setOntologyDocumentIRI(loadedOntology, IRI.create(file));
 			OWLAPIObjectEntityContainer.joinDividedClasses(this.getLastOWLOntology()); // before the reasoner starts (#3598)
 		}
 

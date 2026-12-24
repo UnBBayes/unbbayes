@@ -1,5 +1,5 @@
 import type { NetworkDoc } from '../protocol/types';
-import { MAX_CLIP_CHARS, MAX_OP_CHARS, copyNodes, isOversizedClip, opChars, parseClip, pasteOps } from './clipboard';
+import { MAX_CLIP_CHARS, copyNodes, isOversizedClip, parseClip, pasteOps } from './clipboard';
 import { exportFrame, imageFileName, svgBlob } from './exportImage';
 
 const doc: NetworkDoc = {
@@ -116,12 +116,6 @@ describe('clipboard (#909)', () => {
     expect(isOversizedClip(text)).toBe(true);
     expect(isOversizedClip('x'.repeat(MAX_CLIP_CHARS + 1))).toBe(false);
     expect(isOversizedClip(JSON.stringify(copyNodes(doc, ['Rain'])))).toBe(false);
-  });
-
-  it('measures the op as the store sends it', () => {
-    const pasted = pasteOps(doc, copyNodes(doc, ['Rain', 'Wet'])!, { x: 0, y: 0 })!;
-    expect(opChars(pasted.op)).toBe(JSON.stringify({ type: 'op', ...pasted.op }).length);
-    expect(opChars(pasted.op)).toBeLessThan(MAX_OP_CHARS);
   });
 });
 

@@ -37,7 +37,8 @@ import org.json.JSONTokener;
  * <li>{@code tables}: {@code check-data}, with the answers that the real program gave (check-data.json, #3019; python/mebn-learning's
  * test_window_answers.py records them). The name of the tables' folder says which; choices without an answer are an error.</li>
  * <li>{@code tables} also answers {@code learn-data --estimate-only}: 4 minutes with 2 parents, and with 3 over an hour, which is over the limit.
- * {@code tables-long} is over it with 2 too, {@code tables-large} needs too much memory with 3, {@code tables-slow} takes a while to say it, and
+ * {@code tables-long} is over it with 2 too, {@code tables-large} needs too much memory with 3 and never says a time,
+ * {@code tables-larger} says none only when it is asked with 3, as the real program does ({@code tables-larger-long}: and 2 take long), {@code tables-slow} takes a while to say it, and
  * {@code tables-untimed} can't. Without that option, it is a run that ends well; {@code tables-over} can't say it either, and refuses a run over
  * the limits that nobody has agreed to.</li>
  * <li>{@code tables-wait}: starts to read the tables, as its events say, then waits; it waits with the time, too.</li>
@@ -161,10 +162,10 @@ public final class FakeMebnLearning {
 		if ("tables-wait".equals(mode)) {
 			Thread.sleep(600000L);
 		}
-		boolean large = "tables-large".equals(mode), all = "tables-long".equals(mode);
+		boolean large = "tables-large".equals(mode) || mode.startsWith("tables-larger") && "3".equals(arg(args, "--max-parents")), all = "tables-long".equals(mode) || "tables-larger-long".equals(mode);
 		JSONObject three = new JSONObject().put("sets", 900).put("seconds", large ? JSONObject.NULL : 4999).put("bytes", large ? 12.2e9 : 2e8);
 		JSONObject two = new JSONObject().put("sets", 90).put("seconds", large ? JSONObject.NULL : all ? 1500 : 250).put("bytes", 1e8);
-		JSONObject over = new JSONObject().put("2", new JSONArray(all ? Arrays.asList("time") : Arrays.asList())).put("3", new JSONArray(Arrays.asList(large ? "memory" : "time")));
+		JSONObject over = new JSONObject().put("2", new JSONArray(all ? Arrays.asList("time") : Arrays.asList())).put("3", new JSONArray(large ? Arrays.asList("memory") : mode.startsWith("tables-larger") ? Arrays.asList("time", "memory") : Arrays.asList("time")));
 		JSONObject detail = new JSONObject().put("max_parents", Integer.parseInt(arg(args, "--max-parents"))).put("parents", new JSONObject().put("2", two).put("3", three)).put("over_with", over)
 				.put("computer_memory", 16e9);
 		System.err.println(new JSONObject().put("v", 1).put("event", "step").put("step", "estimate").put("state", "done").put("seconds", 0.1).put("detail", detail));

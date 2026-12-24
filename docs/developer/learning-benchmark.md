@@ -97,6 +97,19 @@ UnBBayes PC-stable included (issue #1080), next to pgmpy's hill climbing and PC-
 seeds and time limit as the first results below; the full run took about 70 minutes on an Apple
 M5 Max (again mostly the CBL time-outs); the rerun after #1444 took about 60.
 
+!!! note "Some rows are older than the learners"
+    All rows are from 12 December, and Learning 1.16.0 changed some learners after that. Until the benchmark is run again
+    ([#3732](https://github.com/UnBBayes/unbbayes/issues/3732)), these rows show the learners as they were before:
+
+    - **Tabu, HC, MMHC and the bootstrap averages of Tabu:** when several moves are equally good, the search now takes the
+      first one, where rounding used to decide ([#2249](https://github.com/UnBBayes/unbbayes/pull/2249)). Over 600 seeds on
+      Sachs, Child and Insurance, Tabu (BIC) is about 2% further from the true network (mean CPDAG SHD 19.3 before, 19.7
+      after), with no loss in BIC, and HC (BDeu 10) is as close as before (24.9). A single data set can differ more, either way.
+    - **PC-stable** needs more data before it takes two variables for dependent
+      ([#2265](https://github.com/UnBBayes/unbbayes/pull/2265)).
+    - **GES (BDeu 10)** has a turning phase ([#2449](https://github.com/UnBBayes/unbbayes/pull/2449)). The rows of GES (BIC)
+      that a test checks on each build are unchanged.
+
 **CPDAG SHD at 10,000 cases** (mean over 3 seeds; lower is better)
 
 | Learner | Asia | Sachs | Child | Insurance | Alarm |

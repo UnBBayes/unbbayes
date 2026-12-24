@@ -189,6 +189,8 @@ UnBBayes solved the diagram.
 - **impossible** means that the option can't be true together with the evidence. This diagram has no such case. Take a
   drug and a reaction that only the drug can cause: once the reaction is seen, *no drug* is impossible. It has no
   expected utility, so it can't be the best option.
+  From UnBBayes 4.53.0 you can also rule out an option yourself, without choosing between the others: hold Ctrl (⌘ on a
+  Mac), double-click it and propagate. If only one option is left, it counts as your choice, and the others show **–**.
 - **?** means that the number can't be calculated yet, because another decision is still open and some of the evidence
   depends on it. This diagram has no such case either. The status line says what to do: make that decision, add evidence
   on what is known by then, or remove the evidence that depends on it.

@@ -18,7 +18,7 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.lpd.LpdRename;
 
 /**
- * The windows in which tables are being edited, while a resident node or a variable gets another name (#3253, #3472). Without this, a window that is open
+ * The windows, or the text, in which tables are being edited, while a resident node or a variable gets another name (#3253, #3472). Without this, a window that is open
  * would write the old name back when the user saves it. Made before it gets its name; {@link #apply()} comes after.
  */
 public final class OpenTables {
@@ -32,19 +32,34 @@ public final class OpenTables {
 	 * @param newName the name it is about to get
 	 */
 	public OpenTables(Map<ResidentNode, JFrame> windows, Node renamed, String newName) {
-		int length = LpdRename.inTables(renamed.getName()).length();
-		String name = LpdRename.inTables(newName);
 		for (Map.Entry<ResidentNode, JFrame> window : windows.entrySet()) {
 			JTextComponent text = textIn(window.getValue().getContentPane());
-			if (text == null) {
-				continue; // a plug-in's window, without a text
+			if (text != null) { // else a plug-in's window, without a text
+				add(text, window.getKey(), renamed, newName);
 			}
-			List<Integer> places = LpdRename.places(textOf(text), window.getKey(), renamed, newName);
-			if (places == null) {
-				left.add(window.getKey());
-			} else if (!places.isEmpty()) {
-				edits.add(() -> replace(text.getDocument(), places, length, name));
-			}
+		}
+	}
+
+	/**
+	 * For an editor that shows one table in its own window (#2883).
+	 *
+	 * @param text    what the user types in
+	 * @param node    the node whose table it is
+	 * @param renamed the resident node or variable, which still has its old name
+	 * @param newName the name it is about to get
+	 */
+	public OpenTables(JTextComponent text, ResidentNode node, Node renamed, String newName) {
+		add(text, node, renamed, newName);
+	}
+
+	private void add(JTextComponent text, ResidentNode node, Node renamed, String newName) {
+		List<Integer> places = LpdRename.places(textOf(text), node, renamed, newName);
+		if (places == null) {
+			left.add(node);
+		} else if (!places.isEmpty()) {
+			int length = LpdRename.inTables(renamed.getName()).length();
+			String name = LpdRename.inTables(newName);
+			edits.add(() -> replace(text.getDocument(), places, length, name));
 		}
 	}
 

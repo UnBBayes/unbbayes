@@ -32,7 +32,6 @@ import unbbayes.controller.mebn.MEBNController;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.gui.TextTabs;
-import unbbayes.gui.mebn.cpt.RSyntaxFrameFactory;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.ssbn.EngineBusyException;
 import unbbayes.prs.mebn.ssbn.EngineLock;
@@ -57,7 +56,6 @@ class OptionsWindow extends JDialog {
 	private final ChoicePage<KnowledgeBase> bases;
 	private final ChoicePage<ISSBNGenerator> algorithms;
 	private final JCheckBox softEvidence;
-	private final JCheckBox tableEditor;
 	private final JCheckBox aliases;
 	/** What the check boxes do. */
 	private final List<JTextArea> lines = new ArrayList<JTextArea>();
@@ -74,7 +72,6 @@ class OptionsWindow extends JDialog {
 		algorithms = new ChoicePage<ISSBNGenerator>(words, words.get("algorithmQuestion"), OptionChoice.algorithms(words, plugins));
 		OptionStack others = new OptionStack();
 		softEvidence = addSwitch(others, "optionSoftEvidence", 0);
-		tableEditor = addSwitch(others, "optionTableEditor", 12);
 		aliases = addSwitch(others, "optionAliases", 12);
 
 		tabs = new TextTabs(words.get("optionsTitle"));
@@ -164,7 +161,6 @@ class OptionsWindow extends JDialog {
 		}
 		algorithms.selectInUse(controller.getSSBNGenerator());
 		softEvidence.setSelected(controller.isToIncludeSoftEvidences());
-		tableEditor.setSelected(controller.getLPDFrameFactory() != MEBNController.DEFAULT_CPT_FRAME_FACTORY);
 		aliases.setSelected(controller.isPolymorphismEnabled());
 		say(null);
 	}
@@ -183,10 +179,6 @@ class OptionsWindow extends JDialog {
 		}
 		controller.setSSBNGenerator(algorithms.getSelected().getEngine());
 		controller.setToIncludeSoftEvidences(softEvidence.isSelected());
-		boolean own = controller.getLPDFrameFactory() == MEBNController.DEFAULT_CPT_FRAME_FACTORY;
-		if (tableEditor.isSelected() == own) {
-			controller.setLPDFrameFactory(own ? new RSyntaxFrameFactory() : MEBNController.DEFAULT_CPT_FRAME_FACTORY);
-		}
 		controller.setPolymorphismEnabled(aliases.isSelected());
 		setVisible(false);
 	}
@@ -275,7 +267,6 @@ class OptionsWindow extends JDialog {
 		classic.setPolymorphismEnabled(used.isPolymorphismEnabled());
 		if (shown != null) {
 			classic.setToIncludeSoftEvidences(shown.isToIncludeSoftEvidences());
-			classic.setLPDFrameFactory(shown.getLPDFrameFactory());
 		}
 	}
 

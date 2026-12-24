@@ -143,6 +143,11 @@ um arco e pressione Delete para removê-lo. **Organizar automaticamente** (L) ar
 Toda edição pode ser desfeita com **Desfazer** (⌘Z / Ctrl+Z) e refeita com **Refazer** (⇧⌘Z / Ctrl+Y).
 Se você abrir a mesma rede em duas abas, as duas veem cada mudança.
 
+Em uma rede muito grande, uma edição pode ser grande demais para desfazer de uma vez. Antes de remover ou recortar
+tanto assim, o editor pergunta, e você pode cancelar e exportar a rede antes. Depois de qualquer outra edição desse
+tipo, ele avisa que o desfazer recomeça. Uma alteração que é ela mesma grande demais não é feita, e o editor avisa:
+faça-a em partes menores ou use o aplicativo para computador. As alterações seguintes são salvas normalmente.
+
 ## Evidências
 
 - Clique num estado para observá-lo; clique de novo para limpar.

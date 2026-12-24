@@ -429,7 +429,8 @@ Os intervalos são salvos com a rede, em `DiseaseTest.net.provenance.json` ao la
 
 O editor do desktop mostra a mesma resposta, a partir do UnBBayes 4.51.0. Salve a rede
 (`save_network`), abra o arquivo `.net` no UnBBayes e compile: sob a árvore de evidências, **Limites pelos intervalos das tabelas** dá a menor e a maior probabilidade de
-cada estado do nó escolhido, com o método, e acompanha os achados que você informa com um clique duplo num estado.
+cada estado do nó escolhido, com o método. Para vê-los com uma evidência, dê um
+duplo clique num estado e clique em **Propagar as evidências**.
 Ele lê os intervalos do arquivo de procedência e só aparece para uma rede salva com intervalos. (A figura mostra a
 interface em inglês.)
 

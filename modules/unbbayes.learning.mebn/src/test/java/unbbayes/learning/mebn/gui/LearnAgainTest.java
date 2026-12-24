@@ -315,13 +315,33 @@ public class LearnAgainTest extends OwnTablesCase {
 		return (TablesCheck) f.get(w);
 	}
 
+	/** The tables are the same, and only the choices about the arcs are others (#3784). */
+	@Test
+	public void theTimeIsWorkedOutAgainForAnotherArc() throws Exception {
+		review("tables");
+		toColumns();
+		assertEquals("5 columns to learn, from 2 tables. Takes at least 4 minutes.", text("status"));
+		click("step.own.review");
+		on(() -> {
+			((javax.swing.AbstractButton) Ui.named(w, "remove")).doClick(0);
+			assertEquals("that was the time with the arc", "Working out the time\u2026", plain(((javax.swing.JLabel) Ui.named(w, "againTime")).getText()));
+			return null;
+		});
+		timed();
+		assertEquals("Takes at least 4 minutes.", text("againTime"));
+	}
+
 	@Test
 	public void aLongRunStillAsks() throws Exception {
 		review("tables-long");
 		click("remove");
 		timed();
 		assertEquals("Takes at least 25 minutes.", text("againTime"));
-		click("main");
+		on(() -> {
+			((javax.swing.AbstractButton) Ui.named(w, "main")).doClick(0);
+			assertNotNull("the time is known, so it isn't worked out twice", Ui.named(w, "backToColumns"));
+			return null;
+		});
 		assertEquals("own.columns", step());
 		assertEquals("This will take at least 25 minutes", text("cardTitle"));
 		assertFalse("nothing has started", new File(tmp.getRoot(), "columns-learned").exists());
