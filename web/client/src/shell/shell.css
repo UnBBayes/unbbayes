@@ -8,7 +8,8 @@
     'top top'
     'rail body'
     'status status';
-  height: 100vh;
+  /* less the cookie bar while it is open (#3558) */
+  height: calc(100vh - var(--ub-cookie-bar, 0px));
   background: var(--ub-chrome);
 }
 
