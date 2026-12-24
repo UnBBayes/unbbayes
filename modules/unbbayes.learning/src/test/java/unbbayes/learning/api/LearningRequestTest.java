@@ -81,7 +81,7 @@ public class LearningRequestTest {
 		List<Consumer<LearningRequest.Builder>> wrong = Arrays.asList(b -> b.resamples(-1), b -> b.significance(0),
 				b -> b.significance(Double.NaN), b -> b.shareToKeep(1), b -> b.leastGain(-1), b -> b.mostParents(-1),
 				b -> b.mostParents("a", -1), b -> b.mostParents("nobody", 1), b -> b.equivalentRows(0),
-				b -> b.changesAtRestart(0), b -> b.method(null), b -> b.score(null), b -> b.order(Arrays.asList("a", "a")),
+				b -> b.changesAtRestart(0), b -> b.stepsWithoutGain(0), b -> b.method(null), b -> b.score(null), b -> b.order(Arrays.asList("a", "a")),
 				b -> b.variables(Collections.singleton("nobody")));
 		for (int i = 0; i < wrong.size(); i++) {
 			LearningRequest.Builder builder = LearningRequest.of(ABC);
@@ -108,6 +108,9 @@ public class LearningRequestTest {
 		assertProblems(LearningRequest.of(ABC).significance(0.01).equivalentRows(10).mostParents("a", 2),
 				"SETTING_NOT_USED[]EQUIVALENT_ROWS", "SETTING_NOT_USED[]SIGNIFICANCE");
 		assertProblems(LearningRequest.of(ABC).score(LearningScore.BDEU).equivalentRows(10));
+		LearningRequest.Builder climbing = LearningRequest.of(ABC).method(LearningMethod.HILL_CLIMBING).changesAtRestart(2);
+		assertProblems(climbing, "SETTING_NOT_USED[]CHANGES_AT_RESTART");
+		assertProblems(climbing.restarts(1));
 		assertProblems(LearningRequest.of(ABC).method(LearningMethod.PC_STABLE).mostParents("a", 2),
 				"SETTING_NOT_USED[]MOST_PARENTS");
 		StructureConstraints fact = new StructureConstraints().forbid("a", "b");
