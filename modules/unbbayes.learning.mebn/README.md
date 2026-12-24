@@ -113,7 +113,7 @@ never on Maven Central. It needs core 4.50.0 or later and the MEBN plug-in 1.22.
 
 ### The *Quality* page of Tools > MEBN Learning...
 
-The page (#3021) shows a finished `learn-data` run, from the `report.json` in its folder ([format](../../python/mebn-learning/docs/learn-data.md#reportjson)):
+The page (#3021) shows a finished `learn-data` run, from the `report.json` in its folder ([format](../../python/mebn-learning/docs/learn-data.md)):
 
 - `HeldOutResults` reads the file. It works out no number, and refuses a format that it doesn't know; the page then says so.
 - `QualityWords` makes every sentence in the user's language. `QualityPage` and `QualityExport` (a web page or Markdown) both show these, so they can't differ.
