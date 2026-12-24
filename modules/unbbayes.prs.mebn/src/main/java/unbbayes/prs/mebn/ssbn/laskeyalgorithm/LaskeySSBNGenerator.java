@@ -1,8 +1,13 @@
 package unbbayes.prs.mebn.ssbn.laskeyalgorithm;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 
@@ -34,6 +39,7 @@ import unbbayes.prs.mebn.ssbn.IBuilderLocalDistribution;
 import unbbayes.prs.mebn.ssbn.IBuilderStructure;
 import unbbayes.prs.mebn.ssbn.LiteralEntityInstance;
 import unbbayes.prs.mebn.ssbn.MFragContextNodeEvaluationFactoryImpl;
+import unbbayes.prs.mebn.ssbn.NewProbabilities;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.Parameters;
 import unbbayes.prs.mebn.ssbn.Query;
@@ -45,11 +51,14 @@ import unbbayes.prs.mebn.ssbn.SimpleSSBNNode;
 import unbbayes.prs.mebn.ssbn.SimpleSSBNNodeUtils;
 import unbbayes.prs.mebn.ssbn.cptgeneration.CPTForSSBNNodeGeneratorBuilder;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
+import unbbayes.prs.mebn.ssbn.exception.ImpossibleNumbersException;
 import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
+import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
 import unbbayes.prs.mebn.ssbn.pruner.IPruneStructure;
 import unbbayes.prs.mebn.ssbn.pruner.impl.PruneStructureImpl;
+import unbbayes.prs.mebn.ssbn.pruner.impl.ReachabilityMSeparationUtility;
 import unbbayes.prs.mebn.ssbn.util.SSBNDebugInformationUtil;
 import unbbayes.util.Debug;
 import unbbayes.util.PositionAdjustmentUtils;
@@ -95,6 +104,9 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 
 	/** The stop signal of the query that runs now; null when there is none (#2960). */
 	private BooleanSupplier cancelled;
+
+	/** Whether the question that runs now is only a step of {@link #checkPrunedEvidence}, which leaves the user's new probabilities out. */
+	private boolean withoutNewProbabilities;
 
 //	private INetworkMediator mediator;
 	
@@ -223,7 +235,9 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 				logManager.skipLine(); 
 			}
 			
+			Map<SimpleSSBNNode, Set<SimpleSSBNNode>> behind = evidenceBehindNewProbabilities(ssbn);
 			pruneStruture(ssbn); 
+			checkPrunedEvidence(ssbn, behind, knowledgeBase);
 			
 			if (logManager != null) {
 				logManager.printText(null, false, resourceLog.getString("010_StepFinished")); 
@@ -339,6 +353,8 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 				this.compileAndInitializeSSBN(ssbn);
 			} catch (SSBNTableTooLargeException e) {
 				throw e; // its message says what to do: keep it as it is
+			} catch (ImpossibleNumbersException e) {
+				throw e; // the same
 			} catch (Exception e) {
 				throw new MEBNException(e);
 			}
@@ -516,6 +532,9 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 				for(ResidentNode residentNode: mFrag.getResidentNodeList()){
 					for(RandomVariableFinding finding: residentNode.getRandomVariableFindingList()){
 						
+						if (withoutNewProbabilities && NewProbabilities.areGivenBy(finding.getState())) {
+							continue;
+						}
 						if (logManager != null) {
 							logManager.printText(in1, false, " - " + finding); 
 						}
@@ -636,6 +655,78 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 	 */
 	protected void pruneStruture(SSBN ssbn){
 		getPruneStructure().pruneStructure(ssbn); 
+	}
+	
+	/** @return for each node that the user gave new probabilities, the other evidence that says something about it; empty for no such node */
+	private Map<SimpleSSBNNode, Set<SimpleSSBNNode>> evidenceBehindNewProbabilities(SSBN ssbn) {
+		Map<SimpleSSBNNode, Set<SimpleSSBNNode>> behind = new LinkedHashMap<SimpleSSBNNode, Set<SimpleSSBNNode>>();
+		if (withoutNewProbabilities) {
+			return behind;
+		}
+		Set<INode> evidence = new HashSet<INode>();
+		for (SimpleSSBNNode finding : ssbn.getFindingList()) {
+			if (NewProbabilities.areGivenTo(finding)) {
+				behind.put(finding, new HashSet<SimpleSSBNNode>());
+			} else {
+				evidence.add(finding);
+			}
+		}
+		for (Map.Entry<SimpleSSBNNode, Set<SimpleSSBNNode>> each : behind.entrySet()) {
+			Set<INode> separated = ReachabilityMSeparationUtility.newInstance().getAllDSeparatedNodes(evidence,
+					Collections.<INode>singleton(each.getKey()), evidence);
+			for (INode finding : evidence) {
+				if (!separated.contains(finding)) {
+					each.getValue().add((SimpleSSBNNode) finding);
+				}
+			}
+		}
+		return behind;
+	}
+
+	/**
+	 * Refuses new probabilities for a node with a state that evidence makes impossible, when the pruner took that evidence away (#3482). The pruner may do
+	 * so, because a node that ends on given numbers separates its two sides, but then nothing in the network says that the state is impossible,
+	 * and the answer would come from numbers that can't be. {@link SSBN#addFindings()} finds the case when the evidence is still there.
+	 * <p>
+	 * It asks for the probabilities of each such node, given all evidence but new probabilities. That question has a network of its own, and is asked
+	 * only if the pruner took evidence away that says something about the node.
+	 *
+	 * @param behind what {@link #evidenceBehindNewProbabilities} gave before the pruner ran
+	 */
+	private void checkPrunedEvidence(SSBN ssbn, Map<SimpleSSBNNode, Set<SimpleSSBNNode>> behind, KnowledgeBase knowledgeBase)
+			throws ImpossibleNumbersException {
+		if (!Boolean.valueOf(getParameters().getParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION))
+				|| !Boolean.valueOf(getParameters().getParameterValue(LaskeyAlgorithmParameters.COMPILE_AND_INITIALIZE_SSBN))) {
+			return; // this run gives no numbers
+		}
+		Set<SimpleSSBNNode> left = new HashSet<SimpleSSBNNode>(ssbn.getSimpleSsbnNodeList());
+		for (Map.Entry<SimpleSSBNNode, Set<SimpleSSBNNode>> each : behind.entrySet()) {
+			SimpleSSBNNode node = each.getKey();
+			if (!left.contains(node) || left.containsAll(each.getValue())) {
+				continue;
+			}
+			List<OVInstance> arguments = new ArrayList<OVInstance>();
+			for (int i = 0; i < node.getOvArray().length; i++) {
+				arguments.add(OVInstance.getInstance(node.getOvArray()[i], node.getEntityArray()[i]));
+			}
+			Query query = new Query(node.getResidentNode(), arguments);
+			SSBN alone = null;
+			withoutNewProbabilities = true;
+			try {
+				alone = generateSSBN(Collections.singletonList(query), knowledgeBase);
+			} catch (QueryCancelledException e) {
+				throw e;
+			} catch (Exception e) {
+				// such as a network that is too large, while the pruned one isn't. The user's own question can still be answered
+				Debug.println(getClass(), "Could not check the numbers given to " + node, e);
+			} finally {
+				withoutNewProbabilities = false;
+			}
+			if (alone != null && alone.getAlgorithm() instanceof JunctionTreeAlgorithm && query.getSSBNNode().getProbNode() != null) {
+				ProbabilisticNode found = query.getSSBNNode().getProbNode();
+				new NewProbabilities(node, found).ratioTo(found);
+			}
+		}
 	}
 	
 	/**

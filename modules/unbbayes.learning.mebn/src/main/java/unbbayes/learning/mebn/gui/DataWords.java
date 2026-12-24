@@ -69,6 +69,11 @@ final class DataWords {
 		return format("tablesAndRows", format("tablesOf", tables.size()), rows(rows));
 	}
 
+	/** @return a path of links in words, as the page Review says it: <i>by ReportedObject, then Location</i> */
+	String path(List<String> links) {
+		return ReviewWords.path(words, locale, links);
+	}
+
 	// ---- problems
 
 	String title(JSONObject p) {

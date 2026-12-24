@@ -1577,6 +1577,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		return this.utilResource.getString("junctionTreeAlgorithmName");
 	}
 
+	/** @return true for this class only: plug-ins extend it, and theirs calculate something else (#3847) */
+	@Override
+	public boolean canCalculateDistributions() {
+		return getClass() == JunctionTreeAlgorithm.class;
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 

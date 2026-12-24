@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ServiceError, editorUrl, fetchInfo, type ServiceInfo } from '../api';
 import { forgetOtherAccounts } from '../home/recent';
 import type { Messages } from '../i18n';
+import { noticeAddress } from '../privacy/notice';
 import { forgetExpired } from '../protocol/unsent';
 import { AccountError, fetchAccount, type Account, type GuestLimit, type Outcome } from './account';
 import { fetchClaimable, type Claimable } from './claim';
@@ -199,7 +200,8 @@ export function AccountProvider({
         return;
       }
       setLegacyLinks(info?.legacyLinks ?? null);
-      setPrivacyNotice((info?.signIn === true && info.privacyNotice) || null);
+      const address = info?.signIn === true && info.privacyNotice;
+      setPrivacyNotice(address ? noticeAddress(address, document.documentElement.lang) : null);
       setCountsVisits(Boolean(info?.analytics));
       if (info?.signIn !== true) {
         if (info) {

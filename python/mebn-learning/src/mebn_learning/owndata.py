@@ -428,6 +428,7 @@ def read_choices(path: str | Path) -> Choices:
     Two more, if the user decided them: ``"columns": [{table, column, treat}]``, where ``treat`` is one of :data:`TREATMENTS` and a column
     that isn't there has its usual one, and ``"order"``, the columns to learn as ``table.column``, a column only after those it can depend on.
     And ``"arcs": [{child, parent, links, choice}]``, for ``learn-data``: ``remove`` an arc, or ``use`` one of several equal paths.
+    An arc can have its ``same_rows`` from the report: the paths that were equal when the user decided.
     """
     try:
         d = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -465,7 +466,11 @@ def read_choices(path: str | Path) -> Choices:
             raise DataCheckError(f"{where}: arc {i} needs 'child', 'parent' and 'links', as in the run's report.json")
         if a.get("choice") not in ARC_CHOICES:
             raise DataCheckError(f"{where}: arc {i}: 'choice' is one of {', '.join(ARC_CHOICES)}")
-    arcs = [{k: a[k] for k in ("child", "parent", "links", "choice")} for a in arcs]
+        same = a.get("same_rows")
+        if same is not None and not (isinstance(same, list) and all(_names(x) for x in same)):
+            raise DataCheckError(f"{where}: arc {i}: 'same_rows' isn't a list of paths, as in the run's report.json")
+    keys = "child", "parent", "links", "choice", "same_rows"
+    arcs = [{k: a[k] for k in keys if a.get(k) is not None} for a in arcs]
     return Choices(check_choices(d["choices"], where), treat, order, arcs)
 
 

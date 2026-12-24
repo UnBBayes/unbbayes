@@ -37,6 +37,7 @@ import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.DistributionRefusedException;
 import unbbayes.prs.bn.numeric.OptionWeights;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.MissingUtilities;
@@ -320,6 +321,7 @@ public class EditorWorkspace implements Workspace {
 					"this window cannot run inference"));
 		}
 		try {
+			DistributionRefusedException.check(window.getNet(), sen.getInferenceAlgorithm());
 			boolean compiledNow = false;
 			if (!onSwingThread(() -> window.isCompiled())) {
 				ActionResult failed = compile(sen);
@@ -332,6 +334,8 @@ public class EditorWorkspace implements Workspace {
 			return onSwingThread(() -> evidence(sen, args, compiled));
 		} catch (ActionException e) {
 			return ActionResult.failed(SHOW, e);
+		} catch (DistributionRefusedException e) {
+			return ActionResult.failed(SHOW, new ActionException(ActionException.UNSUPPORTED_NODE, e.getMessage(), null, e));
 		} catch (Exception e) {
 			return ActionResult.failed(SHOW,
 					new ActionException(ActionException.INTERNAL, "could not show it: " + e.getMessage(), null, e));
