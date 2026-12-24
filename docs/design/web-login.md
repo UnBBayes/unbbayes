@@ -213,6 +213,8 @@ record Caller(Kind kind, String principalId, String displayName, String clientKe
     start if that isn't longer than guest retention plus the soft delete, so it never orphans a live network;
   - only a request that echoes the CSRF cookie gets one, so a script without cookies still gets `401 login_required`
     and not a network it could never open again;
+  - requests that a browser sends before the first cookie is back (a double click, two tabs) make one guest: for a
+    minute, the server gives the same CSRF token the same new guest. That minute is in the memory of the one server;
   - `/api/v1` ignores it: the public API has no guests (§4).
 - **CSRF:** `CookieCsrfTokenRepository` (a `__Host-XSRF-TOKEN` cookie echoed in `X-XSRF-TOKEN`; the prefix
   stops another site under the same domain from planting one) on signing in and on every

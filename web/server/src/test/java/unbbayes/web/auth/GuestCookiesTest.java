@@ -35,12 +35,16 @@ class GuestCookiesTest {
 
 	/** The editor's request: it repeats its CSRF cookie in the header. */
 	private static MockHttpServletRequest editor(String path, Cookie... more) {
+		return editor("tok", path, more);
+	}
+
+	private static MockHttpServletRequest editor(String token, String path, Cookie... more) {
 		MockHttpServletRequest request = new MockHttpServletRequest("POST", path);
 		request.setServletPath(path);
 		Cookie[] all = java.util.Arrays.copyOf(more, more.length + 1);
-		all[more.length] = new Cookie(SecurityConfig.CSRF_COOKIE, "tok");
+		all[more.length] = new Cookie(SecurityConfig.CSRF_COOKIE, token);
 		request.setCookies(all);
-		request.addHeader(SecurityConfig.CSRF_HEADER, "tok");
+		request.addHeader(SecurityConfig.CSRF_HEADER, token);
 		return request;
 	}
 
@@ -67,12 +71,38 @@ class GuestCookiesTest {
 		String value = response.getCookie(GuestCookies.NAME).getValue();
 		assertEquals(43, value.length(), "256 bits");
 		assertTrue(guest.principalId().matches("[0-9a-f]{64}"), "a hash of it, never the value: " + guest.principalId());
-		assertNotEquals(value, guest().getValue());
 
 		// the browser comes back as the same guest
 		MockHttpServletRequest next = editor("/api/networks", new Cookie(GuestCookies.NAME, value));
 		assertEquals(guest.principalId(), guests.principal(next).orElseThrow());
 		assertEquals(guest, guests.orNewGuest(guest, next, new MockHttpServletResponse()));
+	}
+
+	/** The guest that a request without a guest cookie makes. */
+	private String newGuest(String token) {
+		return guests.orNewGuest(VISITOR, editor(token, "/api/networks"), new MockHttpServletResponse()).principalId();
+	}
+
+	@Test
+	void requestsOfOneBrowserAtOnceMakeOneGuest() {
+		long[] now = { 0 };
+		guests.nanos = () -> now[0];
+		String guest = newGuest("tok");
+		now[0] = GuestCookies.NEW_FOR.toNanos();
+		assertEquals(guest, newGuest("tok"));
+		assertNotEquals(guest, newGuest("another browser"));
+		now[0]++;
+		assertNotEquals(guest, newGuest("tok"), "the browser no longer has the cookie: someone new");
+	}
+
+	@Test
+	void aFloodOfNewGuestsIsNotRemembered() {
+		guests.nanos = () -> 0;
+		String first = newGuest("tok");
+		for (int i = 0; i < 10_000; i++) {
+			newGuest("flood" + i);
+		}
+		assertNotEquals(first, newGuest("tok"));
 	}
 
 	@Test

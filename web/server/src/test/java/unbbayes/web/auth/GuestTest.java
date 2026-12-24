@@ -8,6 +8,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -105,6 +107,68 @@ class GuestTest {
 
 		assertEquals(204, guest.script("DELETE", at, null).statusCode());
 		assertEquals(200, guest.script("POST", at + "/restore", "{}").statusCode());
+	}
+
+	@Test
+	void twoFirstNetworksAtOnceBelongToOneGuest() throws Exception {
+		TestBrowser guest = visitor();
+		String first = made(create(guest));
+		// the second request left before the first answer, with its cookie, was back
+		guest.cookies.remove(GuestCookies.NAME);
+		String second = made(create(guest));
+		assertEquals(200, guest.send("GET", "/api/networks/" + first, null).statusCode());
+		assertEquals(200, guest.send("GET", "/api/networks/" + second, null).statusCode());
+		assertEquals(2, guest.account().getJSONObject("guest").getInt("networksUsed"));
+	}
+
+	@Test
+	void anAccountHasAnEditRateOfItsOwnAndGuestsShareTheirAddresss() throws Exception {
+		SERVER.provider.deny = false;
+		TestBrowser[] people = { new TestBrowser(), new TestBrowser() };
+		people[1].headers.putAll(people[0].headers); // a classroom: one address
+		WebSocket[] sockets = new WebSocket[2];
+		List<LinkedBlockingQueue<JSONObject>> messages = List.of(new LinkedBlockingQueue<>(), new LinkedBlockingQueue<>());
+		for (int i = 0; i < 2; i++) {
+			SERVER.provider.person = new Person("rate-" + UUID.randomUUID(), "Ana", null, null);
+			people[i].signIn("mock", "/");
+			sockets[i] = open(people[i], made(create(people[i])), messages.get(i));
+			next(messages.get(i), "ready");
+		}
+		move(sockets[0], 200); // 50 at once, then 20 a second
+		assertTrue(next(messages.get(0), "busy").getJSONObject("error").getString("message").contains("this account"));
+		move(sockets[1], 40);
+		for (int i = 0; i < 40; i++) {
+			JSONObject answer;
+			do {
+				answer = messages.get(1).poll(20, TimeUnit.SECONDS);
+				assertTrue(answer != null, "no answer to edit " + i);
+			} while (!answer.has("clientOpId"));
+			assertEquals("rejected", answer.getString("type"), "the other account's edits don't count: " + answer);
+		}
+
+		// five guests with 20 each are under their own rate, and over the 50 of their address
+		TestBrowser first = visitor();
+		LinkedBlockingQueue<JSONObject> all = new LinkedBlockingQueue<>();
+		List<WebSocket> guests = new ArrayList<>();
+		for (int i = 0; i < 5; i++) {
+			TestBrowser guest = visitor();
+			guest.headers.putAll(first.headers);
+			guests.add(open(guest, made(create(guest)), all));
+			next(all, "ready");
+		}
+		guests.forEach(socket -> move(socket, 20));
+		assertTrue(next(all, "busy").getJSONObject("error").getString("message").contains("this address"));
+		for (WebSocket socket : sockets) {
+			socket.abort();
+		}
+		guests.forEach(WebSocket::abort);
+	}
+
+	/** Sends so many edits, which change nothing: there is no such node. */
+	private static void move(WebSocket socket, int times) {
+		for (int i = 0; i < times; i++) {
+			send(socket, "move_node", "{\"name\":\"Nobody\",\"x\":" + i + ",\"y\":1}");
+		}
 	}
 
 	@Test
