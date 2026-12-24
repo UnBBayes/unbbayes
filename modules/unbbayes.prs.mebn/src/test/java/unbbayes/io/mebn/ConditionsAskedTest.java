@@ -420,8 +420,13 @@ public class ConditionsAskedTest {
 		List<String[]> found = kb.evaluateSearchContextNodeFormula(context, new ArrayList<OVInstance>()).getValuesResultList();
 		assertEquals(1, found.size());
 		assertEquals("[st0, st0]", Arrays.toString(found.get(0)));
-		// this one stopped with an internal error
-		assertEquals(ships("ST1"), found(not(and(own(model.s), equal(variable(model.s), variable(model.s))))));
+	}
+
+	/** As one question, this one stops with an error inside PowerLoom. */
+	@Test
+	public void notOverAVariableComparedWithItself() throws Exception {
+		fill();
+		assertPairs("ST0 ST1, ST1 ST0", not(and(equal(variable(model.s), variable(model.st)), equal(variable(model.s), variable(model.s)))));
 	}
 
 	private NodeFormulaTree random(Random random, int depth) throws Exception {
