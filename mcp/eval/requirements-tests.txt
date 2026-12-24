@@ -1,0 +1,4 @@
+# What the evaluation's Python tests need in CI (.github/workflows/mcp-eval-tests.yml): the analyses of H1 and H2 and the
+# power simulation. Everything else in mcp/eval runs on the standard library. The analyses were written with these versions.
+numpy==2.5.5
+scipy==1.18.1

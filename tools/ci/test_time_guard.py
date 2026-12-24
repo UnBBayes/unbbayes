@@ -58,6 +58,7 @@ class Thresholds(unittest.TestCase):
         self.assertEqual(10, T["min_runs"])
         self.assertEqual(10, T["new_class_seconds"])
         self.assertEqual({"over_p50_ratio": 1.2, "over_p50_seconds": 30}, T["job"])
+        self.assertEqual({"over_p90_times": 3, "over_seconds": 120}, T["job_unknown_speed"])
         self.assertEqual((300, 300, False), (T["job_limit_seconds"], T["run_wall_seconds"], T["run_wall_fails"]))
         self.assertEqual(["modules shard (rest)", "newer-java", "plugins"], T["known_debt_jobs"])
         self.assertEqual((["markov-sbn"], "ci-time:accepted"), (T["never_fails"], T["accepted_label"]))
@@ -170,6 +171,45 @@ class JobFlags(unittest.TestCase):
         b = base(jobs={"modules shard (learning-mebn)": {"n": 20, "p50": 260.0, "p90": 302.0}})
         self.assertEqual([("job-limit", "modules shard (learning-mebn)", False)],
                          kinds(tg.compare(b, cur(jobs={"modules shard (learning-mebn)": 307.0}), T)))
+
+    def test_a_job_far_over_main_fails_on_a_runner_of_unknown_speed(self):
+        name = "modules shard (optimizer)"
+        far = lambda b, now, job=name: [f for f in kinds(tg.compare(b, cur(jobs={job: now}), T)) if f[0] == "job-far-over"]
+        b = base(jobs={name: {"n": 20, "p50": 180.0, "p90": 219.0}})
+        self.assertEqual([], far(b, 657.0), "3 times is not over 3 times")
+        self.assertEqual([("job-far-over", name, True)], far(b, 658.0))
+        small = base(jobs={name: {"n": 20, "p50": 20.0, "p90": 30.0}})
+        self.assertEqual([], far(small, 120.0), "a small job needs 120 s too")
+        self.assertEqual([("job-far-over", name, True)], far(small, 121.0))
+        self.assertEqual([], far(base(jobs={name: {"n": 9, "p50": 20.0, "p90": 30.0}}), 200.0), "too few runs on main")
+        self.assertEqual([], far(base(jobs={"headless": {"n": 20, "p50": 20.0, "p90": 30.0}}), 200.0, "headless"),
+                         "with a known speed the finer rule decides")
+        quiet = "modules shard (markov-sbn)"
+        self.assertEqual([("job-far-over", quiet, False)], far(base(jobs={quiet: {"n": 20, "p50": 20.0, "p90": 30.0}}), 200.0, quiet))
+
+    def test_a_job_that_main_does_not_have_fails_on_the_300_line_on_any_runner(self):
+        name = "modules shard (brand-new)"
+        b = base(jobs={f"modules shard ({x})": {"n": 20, "p50": 200.0, "p90": 230.0} for x in ("rest", "protege")})
+        flags = tg.compare(b, cur(jobs={name: 700.0}), T)
+        self.assertEqual([("job-limit", name, True)], kinds(flags))
+        self.assertIn("doesn't have this job yet", flags[0]["why"])
+        self.assertEqual([], tg.compare(b, cur(jobs={name: 300.0}), T))
+        none = tg.compare({"runs": 0, "jobs": {}, "classes": {}}, cur(jobs={name: 700.0}), T)
+        self.assertEqual([("job-limit", name, False)], kinds(none), "without a baseline every job would look new")
+        thin = tg.compare(base(jobs={name: {"n": 3, "p50": 200.0, "p90": 210.0}}), cur(jobs={name: 700.0}), T)
+        self.assertEqual([("job-limit", name, False)], kinds(thin), "main has it, in too few runs to say more")
+
+    def test_a_shard_that_moved_to_the_mac_is_not_a_new_job(self):
+        name = "modules shard (rest) on Mac"
+        shards = {f"modules shard ({x})": {"n": 20, "p50": 200.0, "p90": 230.0} for x in ("rest", "protege")}
+        flags = tg.compare(base(jobs=shards), cur(jobs={name: 430.0}), T)
+        self.assertEqual([("job-limit", name, False)], kinds(flags))
+        self.assertIn("moved to the Mac", flags[0]["why"])
+        # once main has 10 runs of it there, the ordinary rules apply
+        shards[name] = {"n": 10, "p50": 100.0, "p90": 110.0}
+        there = [f"rest (Mac)|m|a.T{i}" for i in range(5)]
+        b = base({k: {"n": 10, "p50": 2.0, "p90": 2.2} for k in there}, shards)
+        self.assertIn(("job", name, True), kinds(tg.compare(b, cur({k: 2.0 for k in there}, {name: 190.0}), T)))
 
     def test_known_debt_gets_no_reprieve_from_the_job_flag(self):
         # the TL's ruling: rest is excused from the 300 s line, not from getting slower than main

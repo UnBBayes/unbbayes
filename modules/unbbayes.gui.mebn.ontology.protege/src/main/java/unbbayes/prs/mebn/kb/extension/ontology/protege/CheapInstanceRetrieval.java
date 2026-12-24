@@ -33,7 +33,8 @@ import org.semanticweb.owlapi.reasoner.OWLReasoner;
  * <p>
  * Every other shape (<code>some</code>, <code>only</code>, negation, ...) is not handled: {@link #instances(OWLClassExpression, OWLReasoner)} returns <code>null</code> and the caller asks the
  * reasoner as before. A conjunction is handled when at least one operand is cheap to list; each remaining operand is
- * then checked for those candidates only, by the reasoner's entailment test, so the answer stays exact.
+ * then checked for those candidates only, by the reasoner's entailment test, so the answer stays exact. If there are more than two
+ * candidates, {@link JointInstanceCheck} tests those that don't fit together.
  */
 public final class CheapInstanceRetrieval {
 
@@ -127,6 +128,12 @@ public final class CheapInstanceRetrieval {
 				return null; // nothing cheap to start from
 			}
 			for (OWLClassExpression other : others) {
+				// one test for all that don't fit, not one for each: the reader of .owl files asks this for every random variable (#3628)
+				Set<OWLNamedIndividual> fitting = candidates.size() > 2 ? JointInstanceCheck.among(candidates, other, reasoner) : null;
+				if (fitting != null) {
+					candidates.retainAll(fitting);
+					continue;
+				}
 				for (java.util.Iterator<OWLNamedIndividual> it = candidates.iterator(); it.hasNext();) {
 					if (!isInstance(other, it.next(), reasoner)) {
 						it.remove();

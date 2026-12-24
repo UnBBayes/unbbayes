@@ -1,0 +1,39 @@
+{
+  "Region.TerrainType": [
+    "OffRoad",
+    "Road",
+    "VeryRough"
+  ],
+  "Region.Weather": [
+    "Clear",
+    "Cloudy"
+  ],
+  "Object.ObjectType": [
+    "NonVehicle",
+    "Tracked",
+    "Wheeled"
+  ],
+  "Report.GISReport": [
+    "OffRoad",
+    "Road",
+    "VeryRough"
+  ],
+  "Report.ImageTypeReport": [
+    "NonVehicle",
+    "Tracked",
+    "Wheeled"
+  ],
+  "Object_TimeStep.Speed": [
+    "Fast",
+    "Medium",
+    "Slow",
+    "Stationary",
+    "VeryFast"
+  ],
+  "Report_TimeStep.MTI": [
+    "Fast",
+    "Medium",
+    "NoReport",
+    "Slow"
+  ]
+}
