@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 from mebn_learning import bridge
-from mebn_learning.owndata import MERGED_FILE
+from mebn_learning.importer import MERGED_FILE
 
 MAIN_CLASS = "unbbayes.learning.mebn.Main"
 CLASSPATH_ENV = "MEBN_LEARNING_CLASSPATH"

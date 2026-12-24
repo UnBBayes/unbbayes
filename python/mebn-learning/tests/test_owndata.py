@@ -455,6 +455,19 @@ def test_the_mapping_of_an_exported_model_names_what_went_to_other(tmp_path):
     assert mapping.read_bytes() == before
 
 
+def test_an_import_into_the_folder_of_a_check_forgets_its_merged_values(tmp_path):
+    """#3013: else the mapping would name values of the earlier tables, or a state that isn't there."""
+    src = folder(tmp_path, {"T": lines(x=[*"aaabbbcccdddeeefg", "h"])})
+    check_to_folder(src, tmp_path / "run")
+    data = tmp_path / "run" / "data"
+    assert (data / owndata.MERGED_FILE).exists()
+    (src / "T.csv").write_text("\n".join(lines(x=["a", "b"] * 4)) + "\n")
+    import_database(src, data)
+    import_database(src, tmp_path / "new")
+    assert not (data / owndata.MERGED_FILE).exists()
+    assert all((data / f.name).read_bytes() == f.read_bytes() for f in (tmp_path / "new").iterdir())
+
+
 @pytest.mark.parametrize(("different", "treat", "reason"), [(6, "category", "few-numbers"), (7, "number", "numbers")])
 def test_six_different_whole_numbers_are_a_category_and_seven_a_number(tmp_path, different, treat, reason):
     f = facts(check_data(folder(tmp_path, {"T": lines(stops=[i % different for i in range(42)])})).report)["T", "stops"]

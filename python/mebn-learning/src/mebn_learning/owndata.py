@@ -48,7 +48,7 @@ from pathlib import Path
 import numpy as np
 
 from .dataio import write_dataset
-from .importer import WARNINGS_FILE, render_import_report, skipped_relations
+from .importer import MERGED_FILE, WARNINGS_FILE, render_import_report, skipped_relations
 from .relational import (
     _KINDS,
     MAIN,
@@ -69,7 +69,6 @@ from .relational import (
 )
 
 CHECK_FILE = "check.json"
-MERGED_FILE = "merged.json"  # in the data folder: the values behind each "other" state, for `export --mapping` (#3013)
 CHOICES_FILE = "choices.json"
 LEFT_OUT_FILE = "left-out.csv"
 REPORT_FILE = "import-report.md"
