@@ -239,6 +239,17 @@ public class EditorWindowTest {
 	}
 
 	@Test
+	public void askStaysInTheHeaderOfAVeryNarrowWindow() throws Exception {
+		width(680); // the Portuguese words need 660
+		on(() -> {
+			assertTrue(button("list").isShowing() && button("details").isShowing());
+			assertTrue("all of it shows", button("ask").getX() + button("ask").getWidth() <= editor.getWidth());
+			assertEquals(button("ask").getPreferredSize().width, button("ask").getWidth());
+			return null;
+		});
+	}
+
+	@Test
 	public void enterOnANodeGoesToTheInspector() throws Exception {
 		width(900);
 		on(() -> {

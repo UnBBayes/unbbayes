@@ -3,8 +3,19 @@
 A pull request that adds a feature or fixes a bug adds one small file here. It doesn't edit `RELEASE.txt`,
 `src/changes/changes.xml` or `tools/release/versions.txt`, so two pull requests don't conflict in them (#2797).
 
-> **Not yet: use fragments only after Core 4.52.0 is cut.** Until then, keep editing the three files, or 4.52.0's notes
-> would be half here and half there. The issue says when it starts.
+In use on `main` since Core 4.52.0 was cut (2026-12-24). An entry that was already in the three files stays there: the
+release step adds the fragments below it.
+
+**Web, MCP and the Python packages** aren't in `versions.txt`: they keep their own `CHANGELOG.md` and use no fragments. The
+plug-in `unbbayes.learning.mebn` does use them, for changes of the plug-in itself.
+
+**A release branch without `tools/release/fragments.py`,** such as `release/4.51.1` or a branch cut from an older tag, can't
+assemble. `release/4.52.0` has the script. On a branch without it:
+1. The fix goes to `main` first, with its fragment as usual. When you pick it to the branch, leave the fragment out and write
+   the entry by hand in the branch's three files.
+2. Before the tag, one pull request into `main` brings the branch's section over (`README.txt`, step 2e) and its entries in
+   `changes.xml`, and deletes the fragments of every fix that the branch ships. If one stays, `main` announces that fix again
+   in the next version.
 
 ## The file
 

@@ -1,6 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
 import java.awt.Component;
+import java.awt.Dimension;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -121,6 +122,8 @@ class Header extends JPanel {
 	private void applyTheme() {
 		CanvasPalette palette = CanvasPalette.current();
 		setBackground(palette.nodeFill());
+		// when the row is too short, these words are cut, and not the main button after them
+		knowledgeBase.setMinimumSize(new Dimension(UIScale.scale(48), knowledgeBase.getPreferredSize().height));
 		setBorder(BorderFactory.createCompoundBorder(
 				BorderFactory.createMatteBorder(0, 0, UIScale.scale(1), 0, palette.divider()),
 				BorderFactory.createEmptyBorder(UIScale.scale(8), UIScale.scale(12), UIScale.scale(8),

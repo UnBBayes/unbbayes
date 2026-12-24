@@ -25,6 +25,9 @@ later on the PATH for the Java side, and the network once, for step 2.
    uv run mebn-learning setup-java
    ```
 
+   With `--sha256 HEX`, the jar must have that fingerprint instead of the one published beside it, and a jar already in the cache is checked too.
+   `--check` downloads nothing: it says whether the Java side is there, and exits with 1 when it is missing.
+
 3. Make the findings file from the data and the theory, export, then query. The example's first attribute is `A0` and its first entity
    `T0x0`; use the names of your own data:
 
