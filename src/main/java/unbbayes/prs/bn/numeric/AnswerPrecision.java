@@ -99,16 +99,30 @@ public final class AnswerPrecision {
 
 	/** For the probabilities of a node, with findings that may be in a copy of the network. */
 	static AnswerPrecision of(Network network, Node query, Known known) {
-		if (isFixed(query, known)) {
+		return of(network, Collections.singleton(query), known);
+	}
+
+	/**
+	 * For the probabilities of several nodes together, with findings that may be in a copy of the network. If they are exact, so is
+	 * every number that follows from them, such as the probability of one of the nodes given the others.
+	 */
+	static AnswerPrecision of(Network network, Collection<? extends Node> asked, Known known) {
+		List<Node> queries = new ArrayList<Node>();
+		for (Node node : asked) {
+			if (!isFixed(node, known)) {
+				queries.add(node);
+			}
+		}
+		if (queries.isEmpty()) {
 			return EXACT;
 		}
 		for (Node node : network.getNodes()) {
 			if (node instanceof DecisionNode && !isFixed(node, known)) {
 				// what is chosen there depends on the utilities, and on all that they depend on
-				return check(network, allAbove(network, Collections.singleton(query), known), known);
+				return check(network, allAbove(network, queries, known), known);
 			}
 		}
-		return check(network, relevant(query, known), known);
+		return check(network, relevant(queries, known), known);
 	}
 
 	/** For the expected utilities of a network with decisions, and so for its best choices. */
@@ -276,15 +290,15 @@ public final class AnswerPrecision {
 
 
 	/**
-	 * Bayes-Ball (Shachter 1998): the nodes whose tables can change the probabilities of the query. They are the ones where another
-	 * parent wouldn't be d-separated from the query.
+	 * Bayes-Ball (Shachter 1998): the nodes whose tables can change the probabilities of the queries together. They are the ones where
+	 * another parent wouldn't be d-separated from all the queries.
 	 */
-	private static Set<Node> relevant(Node query, Known known) {
+	private static Set<Node> relevant(Collection<Node> queries, Known known) {
 		Set<Node> tables = identitySet();
 		Set<Node> passedDown = identitySet();
 		Deque<Node> fromChild = new ArrayDeque<Node>();
 		Deque<Node> fromParent = new ArrayDeque<Node>();
-		fromChild.add(query);
+		fromChild.addAll(queries);
 		while (!fromChild.isEmpty() || !fromParent.isEmpty()) {
 			boolean up = !fromChild.isEmpty();
 			Node node = up ? fromChild.poll() : fromParent.poll();
