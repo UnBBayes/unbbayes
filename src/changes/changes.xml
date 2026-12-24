@@ -9,6 +9,12 @@
 	<body>
 	
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3069">
+				UnBBayes Assistant: when you ask for a network and leave the numbers to it, the assistant checks that the network is finished. If a small model stops early, it is sent back to fill in the missing tables, and the assistant arranges and compiles the network itself if only that is left. If tables are still missing, the answer names them.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2271">
+				UnBBayes Assistant: a request to build a network with a larger table no longer ends with a question about the numbers, unless you asked to give or check them.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="3116">
 				Plug-ins Medical Metaphor 1.3.2 and AFIN Metaphor 1.3.2: with either one installed, File &gt; Open asked which module to use for every .net and XMLBIF file. The network now opens in the editor with no question, and the plug-ins' own windows open and save networks as before. (3116)
 			</action>
