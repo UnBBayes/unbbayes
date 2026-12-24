@@ -74,10 +74,9 @@ public final class BestPlan {
 		/** No numbers until {@link Entry#getDecision()} is decided. */
 		DECIDE_FIRST,
 		/**
-		 * No numbers: the diagram is too large (#3531). Either the plan can't be calculated exactly
-		 * ({@link JunctionTreeAlgorithm#isDecisionLinksLeftOut()}), or it would take too long, because there are many results to list in a
-		 * large diagram. In the second case, it can help to enter what is already known: there are fewer results then. Every node has
-		 * this status, and {@link Entry#getDecision()} is null, because making a decision usually doesn't help.
+		 * No numbers: the diagram is too large (#3531). The plan would take too long, usually because there are many results to list in a
+		 * large diagram. It can help to enter what is already known: there are fewer results then. Every node has this status, and
+		 * {@link Entry#getDecision()} is null, because making a decision usually doesn't help.
 		 */
 		TOO_LARGE
 	}
@@ -241,8 +240,7 @@ public final class BestPlan {
 			@Override
 			public List<INode> triangulate(ProbabilisticNetwork copy) {
 				List<INode> order = super.triangulate(copy);
-				if (isDecisionLinksLeftOut()
-						|| getLastTriangulationReport().getChosenLargestCliqueCells() > MAX_CELLS_TIMES_RESULTS / resultsToList) {
+				if (getLastTriangulationReport().getChosenLargestCliqueCells() > MAX_CELLS_TIMES_RESULTS / resultsToList) {
 					throw new TooLarge();
 				}
 				return order;
@@ -250,11 +248,11 @@ public final class BestPlan {
 		};
 		/** The results for each of which the junction tree is calculated again; at least 1. */
 		private long resultsToList = 1;
-		/** Utilities closer than this are equal: the junction tree works with float numbers. */
-		private double tolerance;
+		private final BestOptions bestOptions;
 
 		Solver(ProbabilisticNetwork net, int maxResults, BestPlan plan) {
 			this.net = net;
+			this.bestOptions = new BestOptions(net);
 			this.maxResults = maxResults;
 			this.plan = plan;
 		}
@@ -310,7 +308,7 @@ public final class BestPlan {
 			}
 			if (utilities != null) {
 				putUtilities(first, utilities, assumed);
-				List<Integer> best = best(utilities);
+				List<Integer> best = bestOptions.of(utilities);
 				if (best.size() > 1) {
 					for (Node node : net.getNodes()) {
 						if (after.contains(node)) {
@@ -375,7 +373,7 @@ public final class BestPlan {
 			// one answer is a choice like the first one; otherwise what follows assumes one choice for each result
 			Map<Node, Integer> chosen = new LinkedHashMap<Node, Integer>(assumed);
 			if (utilities != null) {
-				chosen.put(next, best(utilities).get(0));
+				chosen.put(next, bestOptions.of(utilities).get(0));
 			}
 			for (Map.Entry<Node, double[]> sum : sums.entrySet()) {
 				if (tie) {
@@ -406,7 +404,7 @@ public final class BestPlan {
 				return;
 			}
 			double[] utilities = marginals(next);
-			List<Integer> best = best(utilities);
+			List<Integer> best = bestOptions.of(utilities);
 			Map<String, String> given = new LinkedHashMap<String, String>();
 			for (Node node : unknown) {
 				given.put(node.getName(), node.getStateAt(findings.get(node)));
@@ -530,13 +528,6 @@ public final class BestPlan {
 					if (table != null) {
 						table(copies.get(node)).setValues(table.getValues());
 					}
-					if (node instanceof UtilityNode) {
-						double largest = 0;
-						for (int i = 0; i < table.tableSize(); i++) {
-							largest = Math.max(largest, Math.abs(table.getValue(i)));
-						}
-						tolerance += 1e-6 * largest;
-					}
 				}
 			} catch (InvalidParentException e) {
 				throw new IllegalStateException(e.getMessage(), e);
@@ -606,7 +597,7 @@ public final class BestPlan {
 			double[] ret = results.get(0).utilities;
 			for (Result result : results) {
 				for (int i = 0; i < ret.length; i++) {
-					if (Math.abs(result.utilities[i] - ret[i]) > tolerance) {
+					if (!bestOptions.areEqual(result.utilities[i], ret[i])) {
 						return null;
 					}
 				}
@@ -617,23 +608,9 @@ public final class BestPlan {
 		private void putUtilities(DecisionNode decision, double[] utilities, Map<Node, Integer> assumed) {
 			Entry entry = new Entry(decision, Status.EXPECTED_UTILITIES);
 			entry.values = utilities;
-			entry.best = names(decision, best(utilities));
+			entry.best = names(decision, bestOptions.of(utilities));
 			entry.assumed = choices(assumed);
 			plan.entries.put(decision, entry);
-		}
-
-		private List<Integer> best(double[] utilities) {
-			double highest = Double.NEGATIVE_INFINITY;
-			for (double utility : utilities) {
-				highest = Math.max(highest, utility);
-			}
-			List<Integer> ret = new ArrayList<Integer>();
-			for (int i = 0; i < utilities.length; i++) {
-				if (utilities[i] >= highest - tolerance) {
-					ret.add(i);
-				}
-			}
-			return ret;
 		}
 
 		private static List<String> names(Node node, List<Integer> states) {

@@ -377,12 +377,12 @@ final class StartPage extends JPanel {
 		JButton sqlite = Ui.button(words.getString("chooseSqlite"));
 		act(folder, "chooseTables", new Runnable() {
 			public void run() {
-				own(asker.ask(StartPage.this, words.getString("chooseTables"), null, null, (String[]) null));
+				chooseTables(StartPage.this, false);
 			}
 		});
 		act(sqlite, "chooseSqlite", new Runnable() {
 			public void run() {
-				own(asker.ask(StartPage.this, words.getString("chooseSqlite"), null, words.getString("sqliteFilter"), "db", "sqlite", "sqlite3"));
+				chooseTables(StartPage.this, true);
 			}
 		});
 		JButton example = Ui.link(words.getString("tryExample"));
@@ -407,6 +407,12 @@ final class StartPage extends JPanel {
 	/** When the ways that are off can be used. */
 	private String whenOn() {
 		return words.getString(isOlder() ? "afterUpdate" : "afterInstall");
+	}
+
+	/** Asks for the user's tables, and opens them: a folder of CSV files, or an SQLite file. */
+	void chooseTables(Component over, boolean sqlite) {
+		own(sqlite ? asker.ask(over, words.getString("chooseSqlite"), null, words.getString("sqliteFilter"), "db", "sqlite", "sqlite3")
+				: asker.ask(over, words.getString("chooseTables"), null, null, (String[]) null));
 	}
 
 	private void own(File tables) {
@@ -732,7 +738,7 @@ final class StartPage extends JPanel {
 	// ---- the runs
 
 	private JComponent recent() {
-		final RunsTable table = new RunsTable();
+		final Ui.RowTable table = new Ui.RowTable(new RunsModel());
 		table.setName("recent");
 		table.getAccessibleContext().setAccessibleName(words.getString("recent"));
 		table.setRowHeight(42);
@@ -745,29 +751,12 @@ final class StartPage extends JPanel {
 		table.setSelectionForeground(Ui.palette().text());
 		table.setDefaultRenderer(Object.class, new RunCell());
 		table.getTableHeader().setReorderingAllowed(false);
-		table.getTableHeader().setDefaultRenderer(new HeadCell());
+		table.getTableHeader().setDefaultRenderer(new Ui.HeadCell());
 		int[] widths = { 210, 290, 370, 150, 90 };
 		for (int i = 0; i < widths.length; i++) {
 			table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
 		}
 		table.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "openRun");
-		// Tab leaves the table: its cells can't be edited, and the arrow keys move between the runs
-		table.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0), "leave");
-		table.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, KeyEvent.SHIFT_DOWN_MASK), "leaveBack");
-		table.getActionMap().put("leave", new AbstractAction() {
-			private static final long serialVersionUID = 1L;
-
-			public void actionPerformed(ActionEvent e) {
-				table.transferFocus();
-			}
-		});
-		table.getActionMap().put("leaveBack", new AbstractAction() {
-			private static final long serialVersionUID = 1L;
-
-			public void actionPerformed(ActionEvent e) {
-				table.transferFocusBackward();
-			}
-		});
 		table.getActionMap().put("openRun", new AbstractAction() {
 			private static final long serialVersionUID = 1L;
 
@@ -806,37 +795,6 @@ final class StartPage extends JPanel {
 	}
 
 	/** With the keyboard, it has an outline around the selected run, or the first one: the one Enter opens. */
-	private final class RunsTable extends JTable {
-		private static final long serialVersionUID = 1L;
-
-		RunsTable() {
-			super(new RunsModel());
-			addFocusListener(Ui.repainter(this));
-		}
-
-		int outlinedRow() {
-			return Math.max(0, getSelectedRow());
-		}
-
-		@Override
-		public void valueChanged(ListSelectionEvent e) {
-			super.valueChanged(e);
-			repaint(); // the outline may leave a row whose selection didn't change
-		}
-
-		@Override
-		protected void paintComponent(Graphics g0) {
-			super.paintComponent(g0);
-			if (isFocusOwner() && getRowCount() > 0) {
-				Graphics2D g = Ui.smooth(g0);
-				g.setColor(Ui.palette().text());
-				g.setStroke(new BasicStroke(2f));
-				g.draw(new Rectangle2D.Double(1, outlinedRow() * getRowHeight() + 1, getWidth() - 2, getRowHeight() - 3));
-				g.dispose();
-			}
-		}
-	}
-
 	private final class RunsModel extends AbstractTableModel {
 		private static final long serialVersionUID = 1L;
 
@@ -857,22 +815,6 @@ final class StartPage extends JPanel {
 			Row r = rows.get(row);
 			return column == 0 ? r.run.getName() : column == 1 ? r.from : column == 2 ? r.result : column == 3 ? r.when
 					: r.model == null ? "" : words.getString("open");
-		}
-	}
-
-	/** The column names start where the cells' text does. */
-	private static final class HeadCell extends DefaultTableCellRenderer {
-		private static final long serialVersionUID = 1L;
-
-		@Override
-		public Component getTableCellRendererComponent(JTable table, Object value, boolean selected, boolean focus, int row, int column) {
-			super.getTableCellRendererComponent(table, value, false, false, row, column);
-			setFont(Ui.font(Font.BOLD, Ui.SMALL));
-			setForeground(Ui.palette().text());
-			setBackground(Ui.palette().tableHeader());
-			setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Ui.palette().divider()),
-					BorderFactory.createEmptyBorder(6, 10, 6, 6)));
-			return this;
 		}
 	}
 

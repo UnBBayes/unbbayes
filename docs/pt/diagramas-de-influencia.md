@@ -120,16 +120,17 @@ Leia primeiro a primeira decisão, e entre a decisão antes de ler qualquer nó 
 ### O que os números mostram antes de uma decisão ser entrada
 
 Logo depois de compilar, `Drill` e `Seismic` também mostram números, mas eles vêm *antes* de o teste ser
-decidido, e o UnBBayes não usa nenhum plano para `Test` ali. Ele conta as duas opções de `Test` como igualmente
-prováveis (como se ela escolhesse jogando uma moeda) e, em `Drill`, deixa de fora o custo do teste. Por exemplo:
+decidido:
 
-- `Drill` mostra 20 para *yes* e 0 para *no*. São os números de "sem teste": falta o custo do teste (-10). Depois
-  de `Test = yes`, as mesmas opções valem 10 e -10 (passo 4).
+- `Drill` mostra 20 para *yes* e 0 para *no*. Numa decisão que vem depois, o número de uma opção é a maior utilidade
+  esperada que você ainda pode alcançar se ficar com essa opção desde já, não importa o que descubra antes, e escolher a
+  melhor opção em todas as outras decisões. Se ela já decide perfurar, o teste não muda nada, e o melhor é não pagar por
+  ele: 20. Depois de `Test = yes`, as mesmas opções valem 10 e -10 (passo 4).
 - `Seismic` mostra closed 28,67 %, open 34,17 %, diffuse 37,17 %. É a média de "com teste" (24, 35 e 41 %) e de
-  "sem teste" (um terço cada). Não é o resultado do melhor plano (testar: 24, 35, 41 %) nem algo em que ela
+  "sem teste" (um terço cada), como se ela escolhesse jogando uma moeda. Não é o resultado do melhor plano (testar: 24, 35, 41 %) nem algo em que ela
   possa se basear.
 
-Os números não estão errados para o que calculam; eles só respondem a uma pergunta que ninguém fez. Só a
+Os números não estão errados para o que calculam; eles só respondem a outra pergunta. Só a
 primeira decisão do diagrama tem números finais logo depois de compilar (`Test`: 22,5 e 20). Então:
 
 - **Leia uma decisão só depois de entrar todas as decisões e observações antes dela**, na ordem da história:

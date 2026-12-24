@@ -223,6 +223,24 @@ public class BeliefPartsTest {
 		assertArcsAreClear(net.getNodes());
 	}
 
+	/** Beside a taller card, an arc that turned at the bottom of its own card ran behind the taller one. */
+	@Test
+	public void noArcRunsBehindATallerCardBesideItsOwn() {
+		ProbabilisticNetwork uneven = new ProbabilisticNetwork("uneven");
+		ProbabilisticNode left = node(uneven, "left"), tall = node(uneven, "tall"), right = node(uneven, "right");
+		for (int i = 0; i < 6; i++) {
+			tall.appendState("state" + i);
+		}
+		tall.initMarginalList();
+		ProbabilisticNode first = node(uneven, "first"), second = node(uneven, "second"), third = node(uneven, "third");
+		for (ProbabilisticNode child : new ProbabilisticNode[] {first, second, third}) {
+			join(left, child);
+			join(tall, child);
+			join(right, child);
+		}
+		assertArcsAreClear(uneven.getNodes());
+	}
+
 	/** One node with many parents, each of which has the same parent. */
 	private static ProbabilisticNetwork wide(int parents) {
 		ProbabilisticNetwork wide = new ProbabilisticNetwork("wide");
