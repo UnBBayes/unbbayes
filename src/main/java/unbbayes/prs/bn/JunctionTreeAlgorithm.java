@@ -608,7 +608,10 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 								// store hard evidence, so that it can be
 								// retrieved after reset
 								int evidenceIndex = node.getEvidence();
-								if (node.getMarginalAt(evidenceIndex) == 0) {
+								if (node.getVectorFinding() != null) {
+									// a likelihood that was propagated without a virtual node: enter it again (#3049)
+									likelihoodMap.put(node.getName(), node.getVectorFinding());
+								} else if (node.isNegativeFinding()) {
 									// this is a "NOT" evidence (evidence about
 									// "NOT" in a given state)
 									negativeEvidenceNodeNames
@@ -636,8 +639,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						// virtual node has failed)
 						// so, use old routine for likelihood evidence
 						((TreeVariable) net.getNode(name))
-								.setMarginalProbabilities(
-										likelihoodMap.get(name));
+								.addVectorFinding(likelihoodMap.get(name));
 					}
 				}
 
@@ -871,8 +873,10 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						// after reset
 						int evidenceIndex = ((ProbabilisticNode) node)
 								.getEvidence();
-						if (((ProbabilisticNode) node)
-								.getMarginalAt(evidenceIndex) == 0) {
+						if (((ProbabilisticNode) node).getVectorFinding() != null) {
+							// a likelihood that was propagated without a virtual node: enter it again (#3049)
+							likelihoodMap.put(node.getName(), ((ProbabilisticNode) node).getVectorFinding());
+						} else if (((ProbabilisticNode) node).isNegativeFinding()) {
 							// this is a "NOT" evidence (evidence about "NOT" in
 							// a given state)
 							negativeEvidenceNodeNames.add(node.getName());
@@ -917,7 +921,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					// failed)
 					// so, use old routine for likelihood evidence
 					((TreeVariable) ((JunctionTreeAlgorithm) algorithm).getNet()
-							.getNode(name)).setMarginalProbabilities(
+							.getNode(name)).addVectorFinding(
 									likelihoodMap.get(name));
 				}
 			}
@@ -3684,12 +3688,16 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// store the hard findings (virtual nodes included), as the listener does
 		Map<String, Integer> evidenceMap = new HashMap<String, Integer>();
 		Set<String> negative = new HashSet<String>();
+		// likelihoods that were propagated without a virtual node (#3049)
+		Map<String, float[]> vectors = new HashMap<String, float[]>();
 		for (Node n : new ArrayList<Node>(getNet().getNodes())) {
 			if (n instanceof TreeVariable && !pending.contains(n)) {
 				TreeVariable var = (TreeVariable) n;
 				if (var.hasEvidence() && !var.hasLikelihood()) {
 					int index = var.getEvidence();
-					if (var.getMarginalAt(index) == 0) {
+					if (var.getVectorFinding() != null) {
+						vectors.put(var.getName(), var.getVectorFinding());
+					} else if (var.isNegativeFinding()) {
 						negative.add(var.getName());
 					}
 					evidenceMap.put(var.getName(), index);
@@ -3703,7 +3711,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			beforePropagateDepth--;
 		}
 		for (String name : evidenceMap.keySet()) {
-			((TreeVariable) getNet().getNode(name)).addFinding(evidenceMap.get(name), negative.contains(name));
+			TreeVariable var = (TreeVariable) getNet().getNode(name);
+			if (vectors.containsKey(name)) {
+				var.addVectorFinding(vectors.get(name));
+			} else {
+				var.addFinding(evidenceMap.get(name), negative.contains(name));
+			}
 		}
 		try {
 			getNet().updateEvidences();

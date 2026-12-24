@@ -155,4 +155,68 @@ public class LikelihoodEvidenceRetractGuiTest {
 			}
 		});
 	}
+
+	/**
+	 * In an influence diagram a likelihood stays what it is when another finding is entered later (#3049). It turned
+	 * into certainty in the first state.
+	 */
+	@Test
+	public void likelihoodInInfluenceDiagramSurvivesAnotherPropagation() throws Throwable {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		final ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO()
+				.load(new File("examples/bn/net/oil-wildcatter.net"));
+		onEdt(new ThrowingRunnable() {
+			public void run() throws Exception {
+				NetworkWindow window = new NetworkWindow(net);
+				try {
+					if (!window.getController().compileNetwork()) {
+						throw new IllegalStateException("Could not compile " + net);
+					}
+					window.changeToPNCompilationPane();
+					TreeVariable oil = (TreeVariable) net.getNode("Oil");
+					oil.addLikeliHood(new float[] { .8f, .5f, .2f });
+					window.getController().propagate();
+					window.getController().propagate();
+					((TreeVariable) net.getNode("Test")).addFinding(0);
+					window.getController().propagate();
+					assertEquals(.67797f, oil.getMarginalAt(0), 1e-4f);
+					assertEquals(.17797f, ((TreeVariable) net.getNode("Seismic")).getMarginalAt(0), 1e-4f);
+				} finally {
+					window.dispose();
+				}
+			}
+		});
+	}
+
+	/**
+	 * The steps of #2923: an observation that contradicts the ones before is entered and then removed. The numbers must
+	 * be the ones from before it; they were those for "not lung cancer".
+	 */
+	@Test
+	public void removingAContradictingObservationRestoresTheNumbers() throws Throwable {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		final ProbabilisticNetwork net = loadAsia();
+		final List<String> names = names(net);
+		onEdt(new ThrowingRunnable() {
+			public void run() throws Exception {
+				NetworkWindow window = new NetworkWindow(net);
+				try {
+					if (!window.getController().compileNetwork()) {
+						throw new IllegalStateException("Could not compile " + net);
+					}
+					window.changeToPNCompilationPane();
+					((TreeVariable) net.getNode("L")).addFinding(0);
+					window.getController().propagate();
+					Map<String, float[]> before = marginals(net, names);
+					// E is "tuberculosis or cancer", so E = no is impossible now
+					((TreeVariable) net.getNode("E")).addFinding(1);
+					window.getController().propagate();
+					window.getController().removeEvidence(net.getNode("E"));
+					assertSameMarginals("after removing E", before, marginals(net, names));
+				} finally {
+					window.dispose();
+				}
+			}
+		});
+	}
 }
