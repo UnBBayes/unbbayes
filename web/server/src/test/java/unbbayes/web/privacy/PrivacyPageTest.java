@@ -17,14 +17,15 @@ import org.springframework.core.env.StandardEnvironment;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.env.MockEnvironment;
 import unbbayes.web.auth.AuthProperties;
-import unbbayes.web.privacy.PrivacyNotice.Language;
+import unbbayes.web.privacy.SiteText.Kind;
+import unbbayes.web.privacy.SiteText.Language;
 
 /** The privacy notice's page (#3830), on a server that asks for it, with sign-in off. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "unbbayes.web.auth.privacy-notice=/privacy")
 class PrivacyPageTest {
 
-	private static final PrivacyNotice SHIPPED = new PrivacyNotice("privacy");
-	private static final PrivacyNotice PUBLISHED = new PrivacyNotice("privacy-published");
+	private static final SiteText SHIPPED = new SiteText(Kind.PRIVACY, "privacy");
+	private static final SiteText PUBLISHED = new SiteText(Kind.PRIVACY, "privacy-published");
 
 	@Autowired
 	private Environment environment;
@@ -74,7 +75,7 @@ class PrivacyPageTest {
 	/** Nobody signs in without a notice to read: such a server does not start. */
 	@Test
 	void signInDoesNotStartWithAPlaceholder() {
-		PrivacyNotice placeholder = new PrivacyNotice("privacy-placeholder");
+		SiteText placeholder = new SiteText(Kind.PRIVACY, "privacy-placeholder");
 		assertFalse(placeholder.isPublished());
 		IllegalStateException refusal = assertThrows(IllegalStateException.class, () -> new PrivacyPage(auth("on"), placeholder));
 		assertTrue(refusal.getMessage().contains("placeholder"), refusal.getMessage());

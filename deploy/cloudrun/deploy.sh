@@ -66,6 +66,8 @@ DRY_RUN="${DRY_RUN:-}"
 SIGN_IN_TAG=signin
 # The server's own page with the privacy notice (#3830), as the server's setting names it (AuthProperties.OWN_NOTICE).
 OWN_NOTICE=/privacy
+# Its terms of use (#3863, AuthProperties.OWN_TERMS). They come with its own notice: both are the public copy's.
+OWN_TERMS=/terms
 modes=0
 for mode in "$PREVIEW" "$PROMOTE" "$BUILD" "$GATE" "$GATE_DROP"; do
   [ -z "$mode" ] || modes=$((modes + 1))
@@ -102,6 +104,10 @@ if [ -n "$SIGN_IN$GRACE_END" ]; then
   fi
   if [ -z "$PRIVACY_NOTICE" ]; then
     echo "refusing: SIGN_IN=on needs PRIVACY_NOTICE, the address of the published privacy notice. Without it there is no cookie bar." >&2
+    exit 1
+  fi
+  if [ "$PRIVACY_NOTICE" != "$OWN_NOTICE" ]; then
+    echo "refusing: SIGN_IN=on needs PRIVACY_NOTICE=$OWN_NOTICE, which also brings the terms of use, $OWN_TERMS. A notice somewhere else brings none." >&2
     exit 1
   fi
   if [ "$ACCOUNT_PURGE" != delete ]; then
@@ -300,21 +306,23 @@ info() {
   { curl -fsS --max-time 90 "$1/api/info" || true; } | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p"
 }
 
-# read_notice <address>: stops unless a privacy notice opens there. An answer of 200 is not enough: the web server gives its
-# start page for any address it doesn't know. While the notice in the program is a placeholder, it answers 503.
-read_notice() {
+# read_page <address> <name> <pattern>: stops unless the page opens and its text, not only its address, has the pattern. An
+# answer of 200 is not enough: the web server gives its start page for any address it doesn't know. While a page of the
+# program is a placeholder, it answers 503.
+read_page() {
   local page
   if [ -n "$DRY_RUN" ]; then show curl "$1"; return; fi
   page="$(curl -fsSL --max-time 90 "$1")" || {
-    echo "refusing: the privacy notice at $1 doesn't open. Publish it first." >&2
+    echo "refusing: the $2 at $1 doesn't open. Publish it first." >&2
     exit 1
   }
-  # "privacy" and "privacidade", in the page itself and not only in its address
-  if ! grep -qi 'privac[yi]' <<< "${page//"$1"/}"; then
-    echo "refusing: the page at $1 says nothing about privacy, so it isn't the notice. Publish it first." >&2
+  if ! grep -qiE "$3" <<< "${page//"$1"/}"; then
+    echo "refusing: the page at $1 isn't the $2: its text doesn't have the words. Publish it first." >&2
     exit 1
   fi
 }
+read_notice() { read_page "$1" "privacy notice" 'privac[yi]'; } # "privacy" and "privacidade"
+read_terms() { read_page "$1" "page with the terms of use" 'terms of use|termos de uso'; }
 
 # Says which database a new version is about to start on, and asks for the switch when it is the live one.
 check_database() {
@@ -412,6 +420,10 @@ if [ -n "$PROMOTE" ]; then
       echo "refusing: tag \"$PROMOTE\" has sign-in on and no privacy notice, so no cookie bar. Make the preview again, with PRIVACY_NOTICE." >&2
       exit 1
     fi
+    if signs_in "$promoted" && [ -z "$(setting "$promoted" UNBBAYES_WEB_AUTH_TERMS_OF_USE)" ]; then
+      echo "refusing: tag \"$PROMOTE\" has sign-in on and no terms of use. Make the preview again, with PRIVACY_NOTICE=$OWN_NOTICE." >&2
+      exit 1
+    fi
     if signs_in "$promoted" && [ "$(setting "$promoted" UNBBAYES_WEB_ACCOUNT_PURGE)" != delete ]; then
       echo "refusing: tag \"$PROMOTE\" has sign-in on and would keep a record of deleted accounts, against the privacy notice. Make the preview again, with ACCOUNT_PURGE=delete." >&2
       exit 1
@@ -422,7 +434,14 @@ if [ -n "$PROMOTE" ]; then
       exit 1
     fi
   fi
-  if [ "$(setting "${promoted:-}" UNBBAYES_WEB_AUTH_PRIVACY_NOTICE)" = "$OWN_NOTICE" ]; then read_notice "$url$OWN_NOTICE"; fi
+  if [ "$(setting "${promoted:-}" UNBBAYES_WEB_AUTH_PRIVACY_NOTICE)" = "$OWN_NOTICE" ]; then
+    if [ "$(setting "$promoted" UNBBAYES_WEB_AUTH_TERMS_OF_USE)" != "$OWN_TERMS" ]; then
+      echo "refusing: tag \"$PROMOTE\" has the program's own privacy notice and not its terms of use. Make the preview again, with PRIVACY_NOTICE=$OWN_NOTICE." >&2
+      exit 1
+    fi
+    read_notice "$url$OWN_NOTICE"
+    read_terms "$url$OWN_TERMS"
+  fi
   commit="$(info "$url" commit)"
   head="$(git rev-parse HEAD)"
   if [ -z "$DRY_RUN" ] && { [ "${#commit}" -lt 7 ] || [ "${head#"$commit"}" = "$head" ]; }; then
@@ -467,10 +486,11 @@ as_live() { # keeps the live revision's value of each setting, or its absence
 }
 # The privacy notice's address (#1353): the one given, once a notice opens there; otherwise the live revision's, or its absence.
 privacy_notice() {
-  if [ -z "$PRIVACY_NOTICE" ]; then as_live UNBBAYES_WEB_AUTH_PRIVACY_NOTICE; return; fi
+  if [ -z "$PRIVACY_NOTICE" ]; then as_live UNBBAYES_WEB_AUTH_PRIVACY_NOTICE UNBBAYES_WEB_AUTH_TERMS_OF_USE; return; fi
   # the program's own page opens only once the preview runs, so it is read then
   if [ "$PRIVACY_NOTICE" != "$OWN_NOTICE" ]; then read_notice "$PRIVACY_NOTICE"; fi
   set_to UNBBAYES_WEB_AUTH_PRIVACY_NOTICE "$PRIVACY_NOTICE"
+  if [ "$PRIVACY_NOTICE" = "$OWN_NOTICE" ]; then set_to UNBBAYES_WEB_AUTH_TERMS_OF_USE "$OWN_TERMS"; else as_live UNBBAYES_WEB_AUTH_TERMS_OF_USE; fi
 }
 # in_file <name>: a setting's value in service.yaml. Stops when it isn't there, so that a preview can't go without it.
 in_file() {
@@ -665,7 +685,7 @@ if [ -n "$PREVIEW" ]; then
     --no-traffic --tag "$PREVIEW" --max-instances 1 --concurrency "$concurrency" \
     --update-env-vars "^|^$updates" ${removes:+--remove-env-vars "$removes"} "${secrets[@]}"
   if [ "$(setting "$(tr '|' '\n' <<< "$updates")" UNBBAYES_WEB_AUTH_PRIVACY_NOTICE)" = "$OWN_NOTICE" ]; then
-    (read_notice "$preview_url$OWN_NOTICE") || {
+    (read_notice "$preview_url$OWN_NOTICE" && read_terms "$preview_url$OWN_TERMS") || {
       echo "The preview \"$PREVIEW\" is there already, with 0% traffic. Don't promote it: PROMOTE refuses it too." >&2
       exit 1
     }
